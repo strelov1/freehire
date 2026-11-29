@@ -8,6 +8,7 @@ export const messages = defineMessages(
     fields: {
       authorizedCountries: 'Authorized to work in',
       authorizedCountriesPlaceholder: 'Add a country',
+      allEU: 'European Union (all 27)',
       visaSponsorship: 'Need visa sponsorship?',
       relocate: 'Willing to relocate?',
       age18: '18 or older?',
@@ -42,6 +43,7 @@ export const messages = defineMessages(
       fields: {
         authorizedCountries: 'Есть разрешение на работу в',
         authorizedCountriesPlaceholder: 'Добавить страну',
+        allEU: 'Евросоюз (все 27)',
         visaSponsorship: 'Нужна визовая поддержка?',
         relocate: 'Готовы к переезду?',
         age18: '18 лет или больше?',
