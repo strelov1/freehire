@@ -81,7 +81,7 @@ func bankedChoice(f MergedField, answers map[string]string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	value, stated := firstStated(answers, answerKeysFor(f))
+	value, stated := firstStated(answers, withoutOtherPayPeriods(f, answers, answerKeysFor(f)))
 	if !stated || value != strings.TrimSpace(answers[bankKey]) {
 		return "", false
 	}
