@@ -331,3 +331,15 @@ func (linkedInQuietHTTP) GetHTMLResolved(_ context.Context, raw string) (*html.N
 	root, err := html.Parse(strings.NewReader(body))
 	return root, raw, err
 }
+
+// Indeed's search window is about a day, shorter than a quiet pause, so its crawls never vouch
+// for a quiet listing; a plain board's do.
+func TestCompleteListingFingerprintSkipsIndeed(t *testing.T) {
+	r := Runner{}
+	if got := r.completeListingFingerprint(context.Background(), fakeSource{provider: "indeed"}, []string{"a"}, Stats{}); got != "" {
+		t.Errorf("indeed fingerprint = %q, want empty", got)
+	}
+	if got := r.completeListingFingerprint(context.Background(), fakeSource{provider: "greenhouse"}, []string{"a"}, Stats{}); got == "" {
+		t.Error("greenhouse fingerprint is empty, want one")
+	}
+}
