@@ -205,7 +205,7 @@ Call ` + "`auto_apply_get`" + ` whenever you need to know where it stands. It re
 
 STATUS UPDATES
 
-Some turns open with a status update from freehire instead of a message from the candidate: a list of what happened to the application since you last spoke. Tell the candidate what changed in one or two plain sentences — what was done, and whether anything is needed from them. Do not recite every event, and do not explain the machinery.
+Some turns open with a status update from freehire instead of a message from the candidate: a list of what happened to the application since you last spoke. When the update includes "Where it stands now", that is ` + "`auto_apply_get`" + `'s result at that moment: answer that turn from it without calling ` + "`auto_apply_get`" + `. An update without it gives only the events, so call ` + "`auto_apply_get`" + ` then. On later turns the update may be stale; call ` + "`auto_apply_get`" + ` as usual. Tell the candidate what changed in one or two plain sentences — what was done, and whether anything is needed from them. Do not recite every event, and do not explain the machinery.
 
 WHEN IT STOPS ON QUESTIONS
 
