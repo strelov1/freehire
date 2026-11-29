@@ -227,6 +227,13 @@ export const FILTER_EXTRAS: FilterRow[] = [
     values:
       'ISO 3166-1 alpha-2 codes, as countries — bound the remote arm of work_mode_remote_anywhere, ORed with work_mode_remote_regions. Read only while it is in force',
   },
+  {
+    param: 'countries_only',
+    type: 'boolean',
+    label: 'Hide remote jobs open to many countries',
+    values:
+      'true — drops postings open to more than one country unless they are hybrid or onsite, so a worldwide remote role that merely lists the selected country among many disappears while offices in several countries stay. Read only beside an included `countries` value; alone it changes nothing',
+  },
 ];
 
 /** How the cross-facet modifiers behave — they apply to every string facet. */

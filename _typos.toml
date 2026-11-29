@@ -32,6 +32,7 @@ extend-exclude = [
 Activ = "Activ" # genU acquired the provider using this name.
 jobb = "jobb"   # Swedish careers hostname in the incident evidence.
 emply = "emply"
+Applyable = "Applyable" # Indeed card JSON key `indeedApplyable`.
 nams = "nams"   # Latvian employer name in the CV-Online fixture.
 canva = "canva"
 mena = "mena"
