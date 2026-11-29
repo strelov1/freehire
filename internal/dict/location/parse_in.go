@@ -139,7 +139,6 @@ func (p *parseState) cleanToken(tok string) (_ string, parenthetical, ok bool) {
 	}
 	tok = stripCityPrefix(tok)
 	tok = stripAreaWords(tok)
-	tok = stripStoreCode(tok)
 	tok = stripPostalPrefix(tok)
 	if p.foreignPostcodes {
 		// The postcode alone, or after its town ("Saint-Denis 97400, La Réunion").
@@ -160,6 +159,8 @@ func (p *parseState) cleanToken(tok string) (_ string, parenthetical, ok bool) {
 	// string. Skipping also keeps it out of the dash-split below.
 	// "Remote within Canada" -> "canada"; see stripPlacePreposition.
 	tok = stripWorkmodeWords(stripPlacePreposition(tok))
+	// After the work-mode strip, so the known-place guard sees the same token that resolves.
+	tok = stripStoreCode(tok)
 	return tok, parenthetical, tok != ""
 }
 

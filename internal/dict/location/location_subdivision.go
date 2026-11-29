@@ -37,7 +37,8 @@ func stripPostalPrefix(tok string) string {
 var storeCodeRE = regexp.MustCompile(`^\p{L}-(\p{L}{3}.*)$`)
 
 // stripStoreCode returns the place after a leading store code, or the token unchanged. It
-// runs after stripAreaWords, so "s-gravendeel en omgeving" is checked as "s-gravendeel".
+// runs after stripAreaWords and stripWorkmodeWords, so "s-gravendeel en omgeving" and
+// "s-gravendeel remote" are checked as "s-gravendeel".
 func stripStoreCode(tok string) string {
 	if m := storeCodeRE.FindStringSubmatch(tok); m != nil && !knownPlaceToken(tok) {
 		return m[1]

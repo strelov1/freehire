@@ -34,6 +34,7 @@ func TestParseStoreCodeKeepsPlaceNames(t *testing.T) {
 		"X-Can, Mexico":                         {"X-Cán"},
 		"s-Gravendeel, Netherlands":             {"s-Gravendeel"},
 		"s-Gravendeel en omgeving, Netherlands": {"s-Gravendeel"},
+		"s-Gravendeel Remote, Netherlands":      {"s-Gravendeel"},
 		"J-Florence, KY":                        {"Florence"},
 	} {
 		if got := Parse(loc).Cities; !reflect.DeepEqual(got, want) {
