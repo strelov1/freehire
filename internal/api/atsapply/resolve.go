@@ -261,41 +261,37 @@ func firstStated(answers map[string]string, keys []string) (string, bool) {
 }
 
 // withoutOtherPayPeriods drops, for a salary question naming a pay period, every key whose
-// figure names a different one: "5000 USD/month" must not answer "expected yearly salary".
+// figure names only other ones: "5000 USD/month" must not answer "expected yearly salary".
 // A figure naming no period is kept.
 func withoutOtherPayPeriods(f MergedField, answers map[string]string, keys []string) []string {
-	asked := payPeriod(f.Label)
-	if asked == "" || !slices.Contains(keys, "desired_salary") {
+	asked := payPeriods(f.Label)
+	if len(asked) == 0 || !slices.Contains(keys, "desired_salary") {
 		return keys
 	}
 	return slices.DeleteFunc(slices.Clone(keys), func(key string) bool {
-		stated := payPeriod(answers[key])
-		return stated != "" && stated != asked
+		stated := payPeriods(answers[key])
+		return len(stated) > 0 && !slices.ContainsFunc(stated, func(p string) bool { return slices.Contains(asked, p) })
 	})
 }
 
-// payPeriodWords maps a word to the pay period it names.
+// payPeriodWords maps a word to the pay period it names; "day" matches the profile's
+// salary periods (formatDesiredSalary writes "500 USD/day").
 var payPeriodWords = map[string]string{
 	"year": "year", "years": "year", "yearly": "year", "annual": "year", "annually": "year", "annum": "year", "yr": "year",
 	"month": "month", "months": "month", "monthly": "month", "mo": "month",
+	"day": "day", "daily": "day",
 	"hour": "hour", "hourly": "hour", "hr": "hour",
 }
 
-// payPeriod returns the pay period text names ("year", "month", "hour"), or "" when it names
-// none or more than one.
-func payPeriod(text string) string {
-	found := ""
+// payPeriods returns every pay period text names, once each.
+func payPeriods(text string) []string {
+	var periods []string
 	for _, word := range strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) }) {
-		period, ok := payPeriodWords[word]
-		if !ok || period == found {
-			continue
+		if period, ok := payPeriodWords[word]; ok && !slices.Contains(periods, period) {
+			periods = append(periods, period)
 		}
-		if found != "" {
-			return ""
-		}
-		found = period
 	}
-	return found
+	return periods
 }
 
 // resumeLabelWords are what a résumé upload is called in the languages employers label

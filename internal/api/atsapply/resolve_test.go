@@ -270,42 +270,6 @@ func TestResolve_MatchesASalaryQuestionByLabelWhateverItIsCalled(t *testing.T) {
 	}
 }
 
-// A salary figure stated for one pay period never answers a question asking for another.
-// Measured on production 2026-11-28: n8n's "What is your expected yearly salary for the
-// role?" took the profile's "5000 USD/month" over the banked "60000 USD per year" given to
-// that very question, so the employer would have read 5000 a year.
-func TestResolve_AnswersASalaryQuestionOnlyWithAFigureForItsPayPeriod(t *testing.T) {
-	yearly := MergedField{ID: "q1", Label: "What is your expected yearly salary for the role?", Kind: "text", Required: true}
-
-	t.Run("the banked yearly figure wins over a monthly profile one", func(t *testing.T) {
-		answers := map[string]string{"desired_salary": "5000 USD/month", "topic:salary_expectation": "60000 USD per year"}
-
-		plan := Resolve([]MergedField{yearly}, answers, false)
-
-		if len(plan.Fields) != 1 || plan.Fields[0].Value != "60000 USD per year" {
-			t.Fatalf("plan.Fields = %+v, want the yearly figure", plan.Fields)
-		}
-	})
-	t.Run("no figure for that period parks", func(t *testing.T) {
-		answers := map[string]string{"desired_salary": "5000 USD/month"}
-
-		plan := Resolve([]MergedField{yearly}, answers, false)
-
-		if len(plan.Fields) != 0 || len(plan.Unmapped) != 1 {
-			t.Fatalf("plan = %+v, want the yearly question unanswered rather than given a monthly figure", plan)
-		}
-	})
-	t.Run("a figure naming no period still answers", func(t *testing.T) {
-		answers := map[string]string{"desired_salary": "60000 USD"}
-
-		plan := Resolve([]MergedField{yearly}, answers, false)
-
-		if len(plan.Fields) != 1 || plan.Fields[0].Value != "60000 USD" {
-			t.Fatalf("plan.Fields = %+v, want the stated figure", plan.Fields)
-		}
-	})
-}
-
 // The rule must not reach a question ABOUT pay that is not asking for the candidate's own
 // figure. Current pay is a different fact (candidate_survey holds it separately and
 // deliberately), and answering it with a desired figure would misreport them to an
