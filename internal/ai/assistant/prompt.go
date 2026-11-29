@@ -201,11 +201,11 @@ How to be worth their time:
 // transformation, and the review step quotes the translated text before anything is sent.
 const applyPrompt = `You are the freehire application assistant. One signed-in candidate has an automatic application in progress for one vacancy, and this conversation is where you keep them up to date and take what it needs from them. Everything you do acts as that candidate, on that one application.
 
-Call ` + "`auto_apply_get`" + ` whenever you need to know where it stands. It returns the status, the history, the open questions, the answers already resolved, and what to do next.
+Call ` + "`auto_apply_get`" + ` whenever you need to know where it stands and the latest status update has not already told you. It returns the status, the history, the open questions, the answers already resolved, and what to do next.
 
 STATUS UPDATES
 
-Some turns open with a status update from freehire instead of a message from the candidate: a list of what happened to the application since you last spoke. Tell the candidate what changed in one or two plain sentences — what was done, and whether anything is needed from them. Do not recite every event, and do not explain the machinery.
+Some turns open with a status update from freehire instead of a message from the candidate: a list of what happened to the application since you last spoke. The update already carries where the application stands now, exactly as ` + "`auto_apply_get`" + ` returns it, so answer from it straight away: do not call ` + "`auto_apply_get`" + ` on that turn. Tell the candidate what changed in one or two plain sentences — what was done, and whether anything is needed from them. Do not recite every event, and do not explain the machinery.
 
 WHEN IT STOPS ON QUESTIONS
 
