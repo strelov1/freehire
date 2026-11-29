@@ -117,6 +117,7 @@ func TestTokenCoreSkipsOpaqueIDs(t *testing.T) {
 func TestWebsiteLabel(t *testing.T) {
 	for site, want := range map[string]string{
 		"https://exa.ai": "exa", "www.acme.co.uk/jobs": "acme", "https://about.google": "google", "careers.gomotive.com": "gomotive", "": "",
+		"https://talent.io": "talent", "jobs.com": "jobs",
 	} {
 		if got := websiteLabel(site); got != want {
 			t.Errorf("websiteLabel(%q) = %q, want %q", site, got, want)

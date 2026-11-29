@@ -85,8 +85,12 @@ func websiteLabel(website string) string {
 	if len(parts) >= 3 && len(parts[len(parts)-1]) == 2 && slices.Contains([]string{"co", "com", "org", "net", "ac", "gov", "edu"}, parts[i]) {
 		i--
 	}
-	if i+1 < len(parts) && (parts[i] == "about" || genericToken[parts[i]]) {
-		i++ // about.google, careers.acme (a brand TLD): the employer is the next label
+	// about.google, careers.acme (a brand TLD): the employer is the next label. Not when that
+	// label is an ordinary TLD: talent.io is the company "talent", not "io".
+	// shortcut: a brand TLD is told by length > 3, so careers.info reads as "info"; use a TLD list if that shows up.
+	if next := i + 1; next < len(parts) && (parts[i] == "about" || genericToken[parts[i]]) &&
+		(next < len(parts)-1 || len(parts[next]) > 3) {
+		i++
 	}
 	return fold(parts[i])
 }
