@@ -66,39 +66,42 @@ jobs:
           quiet=$(date -u -d '6 hours ago' +%Y-%m-%dT%H:%M:%SZ)
           recent=$(date -u -d '12 hours ago' +%Y-%m-%dT%H:%M:%SZ)
 
-          # Merge state, commits and comments are read per PR: the list often reports
-          # mergeStateStatus UNKNOWN (GitHub computes it lazily), and asking for commits
-          # and comments in the list trips GitHub's GraphQL node limit.
+          # Merge state, checks, commits and comments are read per PR: the list often
+          # reports mergeStateStatus UNKNOWN (GitHub computes it lazily), and asking for
+          # commits and comments in the list trips GitHub's GraphQL node limit.
           gh pr list --state open --limit 500 \
-            --json number,isDraft,isCrossRepository,author,body,statusCheckRollup \
+            --json number,isDraft,isCrossRepository,author,body \
             --jq ".[]
               | select(.isDraft | not) | select(.isCrossRepository | not)
               | select(.author.login != \"app/dependabot\" and .author.login != \"dependabot\")
-              | {number,
-                 known: ((.body // \"\") | test(\"/work-order/[0-9]+\")),
-                 failing: ([.statusCheckRollup[]
-                   | select((.conclusion // .state) as \$s | [\"FAILURE\",\"ERROR\",\"TIMED_OUT\"] | index(\$s))
-                   | (.name // .context)] | unique),
-                 pending: ([.statusCheckRollup[]
-                   | select((.status // \"COMPLETED\") != \"COMPLETED\" or .state == \"PENDING\")] | length)}" > open.jsonl
+              | {number, known: ((.body // \"\") | test(\"/work-order/[0-9]+\"))}" > open.jsonl
 
           failed=0
           while IFS= read -r pr; do
             number=$(jq -r .number <<<"$pr")
-            failing=$(jq -r '.failing | join(", ")' <<<"$pr")
-            view=$(gh pr view "$number" --json mergeStateStatus,commits,comments --jq "{
+            # A check name is green when any of its runs passed: a superseded run is
+            # often CANCELLED next to the newer run of the same check that passed.
+            view=$(gh pr view "$number" --json mergeStateStatus,statusCheckRollup,commits,comments --jq "{
               state: .mergeStateStatus,
+              failing: ([.statusCheckRollup[]
+                | select((.conclusion // .state) as \$s | [\"FAILURE\",\"ERROR\",\"TIMED_OUT\"] | index(\$s))
+                | (.name // .context)] | unique | join(\", \")),
+              green: ([.statusCheckRollup[]
+                | {n: (.name // .context), ok: ((.conclusion // .state) as \$s | [\"SUCCESS\",\"NEUTRAL\",\"SKIPPED\"] | index(\$s) != null)}]
+                | group_by(.n) | all(any(.ok))),
               quiet: (.commits[-1].committedDate < \"$quiet\"),
               wakeable: ([.comments[] | select(.body | contains(\"$marker\")) | .createdAt] as \$w
                          | (\$w | length) < 3 and (\$w | max // \"\") < \"$recent\")}")
             state=$(jq -r .state <<<"$view")
+            failing=$(jq -r .failing <<<"$view")
             if [ "$(jq -r .quiet <<<"$view")" != true ]; then
               echo "#$number is busy"
               continue
             fi
 
-            if [ "$state" = BEHIND ]; then
-              if [ -n "$failing" ] || [ "$(jq -r .pending <<<"$pr")" != 0 ]; then
+            # Behind and red falls through to the wake below, like any red PR.
+            if [ "$state" = BEHIND ] && [ -z "$failing" ]; then
+              if [ "$(jq -r .green <<<"$view")" != true ]; then
                 echo "#$number is behind main but not green yet"
               elif [ -z "$UPDATE_TOKEN" ]; then
                 echo "::notice::#$number is green and behind main; set CONTRIBUTORS_TOKEN to update it"
