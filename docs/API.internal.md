@@ -74,7 +74,7 @@ Single items are wrapped as `{ "data": ... }`. Collections add pagination metada
 
 List and search endpoints page with `limit` (default 20, max 100) and `offset` (default 0). `meta.total` reports the total matching the current filters, so you can compute the number of pages.
 
-Pagination is bounded on **every** list endpoint: `offset + limit` may not exceed 10000 (`pagination too deep` → 400). This is deep-paging protection, not a cap on the reported total — use filters to narrow rather than paging that far.
+Pagination is bounded on **every** list endpoint: `offset + limit` may not exceed 10000, or 2000 on `GET /companies/{slug}/closed-jobs` (`pagination too deep` → 400). This is deep-paging protection, not a cap on the reported total — use filters to narrow rather than paging that far.
 
 The bound is a refusal rather than a clamp, deliberately: a clamped page would answer 200 carrying rows you did not ask for, and a client walking pages would loop over the same page forever without being able to tell. A 400 means "there is no such page", which is the truth.
 
@@ -88,7 +88,14 @@ The public read endpoints answer without a key for personal and non-commercial u
 
 Send a full-access key as `Authorization: Bearer <token>`, or use the OAuth access token of a signed-in MCP or CLI connection.
 
-The API plan allows 1,200 requests per 60-second window. On the original-link endpoints (`/data/jobs/search`, `/data/jobs/{slug}`) each plan is counted apart: 1,200 for the API plan, 6,000 for the Data plan, which holds the API plan's 1,200 everywhere else. Neither paid API plan has a daily request cap.
+| Tier | Key | Account | Commercial use | Requests per 60 s | Results per page | Price |
+| --- | --- | --- | --- | --- | --- | --- |
+| Guest | none | none | no | 300 per IP for ordinary reads (`/jobs/search`, `/jobs/{slug}` and the rest), plus a separate 300 per IP for `/agent/jobs/search` | 100 | free |
+| Free account | full-access key or OAuth (without one, the request is a guest's) | free sign-up | no | 300 per account, shared by ordinary reads and agent search | 100 | free |
+| API plan | full-access key or OAuth | any freehire account | yes, under the data licence | 1,200 per account, shared by ordinary reads and agent search; the original-link endpoints are counted apart, also at 1,200 | 100 | $29 / month ($39 from 1 December 2026) |
+| Data plan | full-access key or OAuth | any freehire account | yes, under the data licence | 6,000 per account on the original-link endpoints (`/data/jobs/search`, `/data/jobs/{slug}`), counted apart; the API plan's 1,200 everywhere else | 100 | $99 / month ($129 from 1 December 2026) |
+
+Pro and Ultra accounts (the AI job-search plans, which do not license the data) read at 800 and 1,000 requests per 60 seconds. Every tier gets the same filters, and no paid or free tier has a daily request cap. Prices are monthly, as of November 2026; [freehire.me/pricing](https://freehire.me/pricing) shows what is charged today.
 
 Job reads do not carry the employer's own links: `url` is empty and `source_url` absent wherever `apply_url`, the freehire redirect to the same page, is set. The `/data/jobs` endpoints serve both to either paid API plan. The account shares one budget across its full-access API keys and OAuth connections, including public REST reads and agent search. A browser session cookie does not select the paid API rate.
 
@@ -99,6 +106,8 @@ Pagination returns 20 listings by default and up to 100 with `limit=100`. Reques
 The gateway returns `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` (seconds until reset). A window starts with its first request. Exceeding a request limit returns HTTP 429. Gateway rejections include `Retry-After` in seconds; nginx rejections can omit these headers and return a non-JSON body. Pause for `Retry-After` when present; otherwise back off before retrying.
 
 ## Data freshness and closed jobs
+
+Freshness in one line: each posting is re-read on its source's crawl schedule (no fixed interval is promised), and a posting a complete crawl stops listing is closed after 48 hours unseen by default (some sources wait longer, up to 35 days, when the source itself keeps postings up that long).
 
 A posting is **open** until something closes it, and a closed posting carries `closed_at` and a `closed_reason`. Nothing is deleted. These are the closers, with the `closed_reason` each writes:
 
@@ -113,7 +122,7 @@ A posting is **open** until something closes it, and a closed posting carries `c
 
 Postings closed before the reason was recorded carry an empty `closed_reason`. A closed posting can **reopen**: when its source lists it again, or a moderator reopens it, `closed_at` is cleared.
 
-How often a posting is re-checked is set by each source's crawl schedule, and it differs by source; this API does not promise a figure. Search also withholds an open posting its source has not shown for 14 days, but only for sources where a missing listing is evidence: some sources have a longer window of their own, and self-closing, liveness-probed and manually added sources are excluded. An old `last_seen_at` alone does not prove a posting is out of search. Such a posting stays open and `GET /jobs/{slug}` serves it.
+How often a posting is re-checked is set by each source's crawl schedule, and it differs by source; this API does not promise a figure. Every posting states its own age: `last_seen_at` is when a crawl last confirmed it live (an unchanged posting still gets it stamped; a posting no crawl has seen, such as a manually added one, carries the time freehire created it), `updated_at` is when the record last changed (content, or opening or closing) and `created_at` is when freehire first saw it. `GET /jobs/{slug}` serves the current `last_seen_at`; a search hit carries the value from when its document was last written, which a crawl that changed nothing does not rewrite, so it can be older. Search also withholds an open posting its source has not shown for 14 days, but only for sources where a missing listing is evidence: some sources have a longer window of their own, and self-closing, liveness-probed and manually added sources are excluded. An old `last_seen_at` alone does not prove a posting is out of search. Such a posting stays open and `GET /jobs/{slug}` serves it.
 
 Closed postings never appear in `GET /jobs`, in search or in a company's open postings. `GET /jobs/{slug}` keeps serving them, with `closed_at` set, so a link you stored still resolves. A company's recent closed postings are at `GET /companies/{slug}/closed-jobs`. Interview prep also serves a closed public posting when the caller has a signed-in session and an application at the interview stage.
 
@@ -322,6 +331,8 @@ Every facet below supports repeat-OR, `_mode=and`, and `_exclude` as described a
 | `work_mode_remote_regions` | Remote arm: regions | Region values, as regions — bound the remote arm of work_mode_remote_anywhere. Read only while it is in force |
 
 | `work_mode_remote_countries` | Remote arm: countries | ISO 3166-1 alpha-2 codes, as countries — bound the remote arm of work_mode_remote_anywhere, ORed with work_mode_remote_regions. Read only while it is in force |
+
+| `countries_only` | Hide remote jobs open to many countries | true — drops postings open to more than one country unless they are hybrid or onsite, so a worldwide remote role that merely lists the selected country among many disappears while offices in several countries stay. Read only beside an included `countries` value; alone it changes nothing |
 
 ### Recipes
 
