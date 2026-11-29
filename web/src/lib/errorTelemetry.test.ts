@@ -369,12 +369,26 @@ it('drops errors thrown inside an extension wrapper around a DOM method our code
     '    at wn (https://freehire.test/_app/immutable/chunks/BDwGBI6l.js:1:16908)',
     '    at oa (https://freehire.test/_app/immutable/chunks/DoJrUSKq.js:11:1736)',
   ].join('\n');
-  const firefox = new Error('wrapped');
+  const firefox = new DOMException('Node was not found', 'NotFoundError');
   firefox.stack =
     'execute@moz-extension://visitor/content.js:1:2\nrender@https://freehire.test/_app/immutable/chunks/app.js:3:4';
   for (const error of [wrapped, firefox]) target.dispatchEvent(Object.assign(new Event('error'), { error }));
   target.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: wrapped }));
   expect(capture).not.toHaveBeenCalled();
+});
+
+it('keeps other errors that pass through an extension wrapper above our frames', () => {
+  const capture = vi.fn();
+  const target = new EventTarget();
+  installErrorListeners(target, { capture });
+  const ours = new TypeError("Cannot read properties of null (reading 'parentNode')");
+  ours.stack = [
+    "TypeError: Cannot read properties of null (reading 'parentNode')",
+    '    at u.proto.<computed> [as appendChild] (chrome-extension://visitor/executors/101.js:1:3567)',
+    '    at wn (https://freehire.test/_app/immutable/chunks/BDwGBI6l.js:1:16908)',
+  ].join('\n');
+  target.dispatchEvent(Object.assign(new Event('error'), { error: ours }));
+  expect(capture).toHaveBeenCalledTimes(1);
 });
 
 it('drops errors whose every frame is a script injected into the page', () => {
