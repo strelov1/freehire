@@ -36,15 +36,15 @@ func TestResolve_AnswersASalaryQuestionOnlyWithAFigureForItsPayPeriod(t *testing
 			t.Fatalf("plan.Fields = %+v, want the stated figure", plan.Fields)
 		}
 	})
-	t.Run("a daily figure does not answer a yearly question", func(t *testing.T) {
-		answers := map[string]string{"desired_salary": "500 USD/day"}
+	for _, figure := range []string{"500 USD/day", "2000 USD per week"} {
+		t.Run(figure+" does not answer a yearly question", func(t *testing.T) {
+			plan := Resolve([]MergedField{yearly}, map[string]string{"desired_salary": figure}, false)
 
-		plan := Resolve([]MergedField{yearly}, answers, false)
-
-		if len(plan.Fields) != 0 {
-			t.Fatalf("plan.Fields = %+v, want a daily figure kept off a yearly question", plan.Fields)
-		}
-	})
+			if len(plan.Fields) != 0 {
+				t.Fatalf("plan.Fields = %+v, want %q kept off a yearly question", plan.Fields, figure)
+			}
+		})
+	}
 	t.Run("a label naming two periods still filters", func(t *testing.T) {
 		annualForAWeek := MergedField{ID: "q2", Label: "Expected annual salary for a 40-hour work week?", Kind: "text", Required: true}
 		answers := map[string]string{"desired_salary": "5000 USD/month", "topic:salary_expectation": "60000 USD per year"}

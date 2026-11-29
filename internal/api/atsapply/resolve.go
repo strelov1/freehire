@@ -279,6 +279,7 @@ func withoutOtherPayPeriods(f MergedField, answers map[string]string, keys []str
 var payPeriodWords = map[string]string{
 	"year": "year", "years": "year", "yearly": "year", "annual": "year", "annually": "year", "annum": "year", "yr": "year",
 	"month": "month", "months": "month", "monthly": "month", "mo": "month",
+	"week": "week", "weekly": "week", "wk": "week",
 	"day": "day", "daily": "day",
 	"hour": "hour", "hourly": "hour", "hr": "hour",
 }
