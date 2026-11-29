@@ -222,8 +222,9 @@ function fromForeignCodeOnly(error: unknown): boolean {
         .replace(/^at\s+(?:.*?\s+\()?/, '')
         .replace(/^.*?@/, ''),
     );
-  if (locations.length === 0) return false;
-  if (EXTENSION_FRAME.test(locations[0])) return true;
+  const [innermost] = locations;
+  if (innermost === undefined) return false;
+  if (EXTENSION_FRAME.test(innermost)) return true;
   return locations.every((location) => EXTENSION_FRAME.test(location) || NOT_SHIPPED_FRAME.test(location));
 }
 
