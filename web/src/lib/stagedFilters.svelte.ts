@@ -152,6 +152,10 @@ export class StagedFilters implements FacetStore {
     };
   }
 
+  setCountriesOnly(on: boolean): void {
+    this.#f = { ...this.#f, countriesOnly: on };
+  }
+
   /** Reset every staged filter. */
   clear(): void {
     this.#f = emptyFilters();
@@ -183,6 +187,8 @@ export class StagedFilters implements FacetStore {
   }
 
   #setFacet(param: string, st: FacetState): void {
-    this.#f = { ...this.#f, facets: { ...this.#f.facets, [param]: st } };
+    // The country-only modifier lives only beside an included country; drop it with the last one.
+    const countriesOnly = this.#f.countriesOnly && (param !== 'countries' || st.include.length > 0);
+    this.#f = { ...this.#f, countriesOnly, facets: { ...this.#f.facets, [param]: st } };
   }
 }
