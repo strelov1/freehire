@@ -32,7 +32,7 @@ func TestFilterFromValues_CountriesOnly(t *testing.T) {
 		{
 			name:  "a country both included and excluded leaves nothing to restrict",
 			query: "countries=ch&countries_exclude=ch&countries_only=true",
-			want:  [][]string{{`countries != "ch"`}, {`countries = "ch"`}},
+			want:  [][]string{{`countries != "ch"`}},
 		},
 		{
 			name:  "an unrelated exclude keeps the modifier",

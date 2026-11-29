@@ -2,6 +2,7 @@ package search
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -304,9 +305,17 @@ func filterFromValues(v url.Values, now time.Time) any {
 	// as a disjunction over the location group.
 	remoteAnywhere := remoteAnywhereActive(v)
 	for param, attr := range StringFacets {
-		included := splitFacetValues(v[param])
-		for i, val := range included {
-			included[i] = facetValue(param, val)
+		excluded := splitFacetValues(v[param+"_exclude"])
+		for i, val := range excluded {
+			excluded[i] = facetValue(param, val)
+		}
+		// A value both included and excluded counts as excluded only, matching the SPA
+		// (filtersFromParams); keeping both would AND `= x` with `!= x` and match nothing.
+		var included []string
+		for _, val := range splitFacetValues(v[param]) {
+			if val = facetValue(param, val); !slices.Contains(excluded, val) {
+				included = append(included, val)
+			}
 		}
 		includeUnspecified := param == "seniority" && isTrue(v, SeniorityIncludeUnspecifiedParam)
 		switch {
@@ -337,8 +346,8 @@ func filterFromValues(v url.Values, now time.Time) any {
 			groups = append(groups, group)
 		}
 		// Excluded values: each is its own AND group so all are filtered out.
-		for _, val := range splitFacetValues(v[param+"_exclude"]) {
-			groups = append(groups, []string{facetNeq(param, attr, facetValue(param, val))})
+		for _, val := range excluded {
+			groups = append(groups, []string{facetNeq(param, attr, val)})
 		}
 	}
 	// Under remote-anywhere the location group is consumed into the disjunction's physical
