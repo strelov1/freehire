@@ -63,7 +63,8 @@
         name: 'API',
         blurb: 'For a job board, a bot or an agent that reads the catalogue.',
         perks: [
-          'Every search filter, every field, company data',
+          'Every search filter and company data',
+          'The original employer link of every job',
           'Store and show the postings in your product, under the data licence',
         ],
       },

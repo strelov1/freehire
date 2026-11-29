@@ -211,7 +211,7 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool) (R
 	if len(keys) == 0 {
 		return ResolvedField{}, fmt.Sprintf("no known answer source for %q", f.ID), false
 	}
-	value, stated := firstStated(answers, keys)
+	value, stated := firstStated(answers, withoutOtherPayPeriods(f, answers, keys))
 	if !stated {
 		// Named after the most specific key; the others were tried and are empty too.
 		return ResolvedField{}, fmt.Sprintf("candidate has not stated %q", keys[0]), false
@@ -258,6 +258,48 @@ func firstStated(answers map[string]string, keys []string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// withoutOtherPayPeriods drops, for a salary question naming a pay period, every key whose
+// figure names only other ones: "5000 USD/month" must not answer "expected yearly salary".
+// A figure naming no period is kept.
+func withoutOtherPayPeriods(f MergedField, answers map[string]string, keys []string) []string {
+	asked := payPeriods(f.Label)
+	if len(asked) == 0 || !isSalaryQuestion(f.Label, keys) {
+		return keys
+	}
+	return slices.DeleteFunc(slices.Clone(keys), func(key string) bool {
+		stated := payPeriods(answers[key])
+		return len(stated) > 0 && !slices.ContainsFunc(stated, func(p string) bool { return slices.Contains(asked, p) })
+	})
+}
+
+// isSalaryQuestion reports whether a field asks for pay, by the salary rule or its wording:
+// a bank-only phrasing ("annual salary requirements") reaches no rule.
+func isSalaryQuestion(label string, keys []string) bool {
+	label = strings.ToLower(label)
+	return slices.Contains(keys, "desired_salary") || strings.Contains(label, "salary") || strings.Contains(label, "compensation")
+}
+
+// payPeriodWords maps a word to the pay period it names; "day" matches the profile's
+// salary periods (formatDesiredSalary writes "500 USD/day").
+var payPeriodWords = map[string]string{
+	"year": "year", "years": "year", "yearly": "year", "annual": "year", "annually": "year", "annum": "year", "yr": "year",
+	"month": "month", "months": "month", "monthly": "month", "mo": "month",
+	"week": "week", "weekly": "week", "wk": "week",
+	"day": "day", "daily": "day",
+	"hour": "hour", "hourly": "hour", "hr": "hour",
+}
+
+// payPeriods returns every pay period text names, once each.
+func payPeriods(text string) []string {
+	var periods []string
+	for _, word := range strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if period, ok := payPeriodWords[word]; ok && !slices.Contains(periods, period) {
+			periods = append(periods, period)
+		}
+	}
+	return periods
 }
 
 // resumeLabelWords are what a résumé upload is called in the languages employers label

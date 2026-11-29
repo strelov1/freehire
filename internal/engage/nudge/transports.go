@@ -95,7 +95,11 @@ func (n telegramCopy) batchHeadline(kind string, count int) string {
 // jobLine renders one nudged job as a bullet linking to its freehire page.
 func (n telegramCopy) jobLine(m Message) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "• <a href=%q>%s</a>", n.origin+"/jobs/"+m.Slug, html.EscapeString(m.JobTitle))
+	url := n.origin + "/jobs/" + m.Slug
+	if stoppedAttempt(m.Kind) {
+		url = n.origin + "/my/tracking/" + m.Slug + "?tab=auto_apply"
+	}
+	fmt.Fprintf(&b, "• <a href=%q>%s</a>", url, html.EscapeString(m.JobTitle))
 	if m.Company != "" {
 		fmt.Fprintf(&b, " — %s", html.EscapeString(m.Company))
 	}
@@ -153,12 +157,12 @@ func (n telegramCopy) renderOne(m Message) string {
 			title, company, applicationURL)
 	case KindAutoApplyBlocked:
 		return fmt.Sprintf(
-			"⚠️ Auto-apply couldn't finish <b>%s</b> at <b>%s</b> — a required question needs your own answer.\n<a href=\"%s\">Open your application →</a>",
-			title, company, applicationURL)
+			"⚠️ Auto-apply couldn't finish <b>%s</b> at <b>%s</b> — a required question needs your own answer.\n<a href=\"%s\">Answer it in the chat →</a>",
+			title, company, applicationURL+"?tab=auto_apply")
 	case KindAutoApplyFailed:
 		return fmt.Sprintf(
-			"Auto-apply couldn't submit <b>%s</b> at <b>%s</b>, and won't try again.\n<a href=\"%s\">Open your application →</a>",
-			title, company, applicationURL)
+			"Auto-apply couldn't submit <b>%s</b> at <b>%s</b>, and won't try again.\n<a href=\"%s\">Open the chat →</a>",
+			title, company, applicationURL+"?tab=auto_apply")
 	case KindAutoApplyReviewReady:
 		return fmt.Sprintf(
 			"📝 Your application to <b>%s</b> at <b>%s</b> is tailored and waiting for your OK.\n<a href=\"%s\">Review and send →</a>",
@@ -193,14 +197,12 @@ func newEmailCopy(origin string) emailCopy {
 
 // render renders the batch as one mail: a single nudge keeps its own wording, a
 // batch shares one list template. Every message of a batch carries the group's
-// kind, so the first one names it.
+// kind, so the first one names it. An error means there is no mail to send.
 func (n emailCopy) render(ms []Message, unsubscribe string) (subject, htmlBody, textBody string, err error) {
 	if len(ms) == 1 {
-		subject, htmlBody, textBody = n.renderOne(ms[0], unsubscribe)
-		return subject, htmlBody, textBody, nil
+		return n.renderOne(ms[0], unsubscribe)
 	}
-	subject, htmlBody, textBody = n.renderBatch(ms[0].Kind, ms, unsubscribe)
-	return subject, htmlBody, textBody, nil
+	return n.renderBatch(ms[0].Kind, ms, unsubscribe)
 }
 
 // batchBody is what the batch template renders from. Jobs carries the source data,
@@ -227,7 +229,7 @@ var batchTemplate = template.Must(mailtpl.Partials().New("nudge-batch").Parse(`
 {{template "button" (mailLink .URL .CTA)}}`))
 
 // renderBatch builds the multi-nudge mail for one kind.
-func (n emailCopy) renderBatch(kind string, ms []Message, unsubscribe string) (subject, htmlBody, textBody string) {
+func (n emailCopy) renderBatch(kind string, ms []Message, unsubscribe string) (subject, htmlBody, textBody string, err error) {
 	shown, more := notify.Listed(ms)
 	rows := make([]mailtpl.Job, 0, len(shown))
 	for _, m := range shown {
@@ -238,9 +240,9 @@ func (n emailCopy) renderBatch(kind string, ms []Message, unsubscribe string) (s
 	url, cta := n.batchCTA(kind)
 
 	var content bytes.Buffer
-	// The template is a trusted constant and the data is escaped in context, so this
-	// fails only on a template bug — caught by the golden previews.
-	_ = batchTemplate.Execute(&content, batchBody{Jobs: rows, More: more, Lead: lead, URL: url, CTA: cta})
+	if err := batchTemplate.Execute(&content, batchBody{Jobs: rows, More: more, Lead: lead, URL: url, CTA: cta}); err != nil {
+		return "", "", "", fmt.Errorf("nudge: render %s batch for %d nudges: %w", kind, len(ms), err)
+	}
 
 	htmlBody = n.layout.Render(mailtpl.Body{
 		Preheader:      pre,
@@ -263,7 +265,7 @@ func (n emailCopy) renderBatch(kind string, ms []Message, unsubscribe string) (s
 		fmt.Fprintf(&b, "\n+ %d more\n", more)
 	}
 	fmt.Fprintf(&b, "\n%s: %s\n", cta, url)
-	return subject, htmlBody, b.String()
+	return subject, htmlBody, b.String(), nil
 }
 
 // batchCopy is the per-kind wording for a batch of `count` nudges.
@@ -321,7 +323,16 @@ func (n emailCopy) batchCTA(kind string) (url, label string) {
 
 // jobURL is the on-platform freehire job page, tagged with an email UTM source.
 func (n emailCopy) jobURL(m Message) string {
+	if stoppedAttempt(m.Kind) {
+		return n.origin + "/my/tracking/" + m.Slug + "?utm_source=email&tab=auto_apply"
+	}
 	return n.origin + "/jobs/" + m.Slug + "?utm_source=email"
+}
+
+// stoppedAttempt is a kind whose job links open the application chat, where a stopped
+// auto-apply attempt is answered and retried, rather than the job page.
+func stoppedAttempt(kind string) bool {
+	return kind == KindAutoApplyBlocked || kind == KindAutoApplyFailed
 }
 
 // nudgeBody is what the body templates render from. Job carries the source data,
@@ -363,7 +374,7 @@ var bodies = template.Must(mailtpl.Partials().New("nudge").Parse(`
 
 {{define "auto_apply_blocked"}}{{template "job-row" .Job}}
 <div style="height:18px;"></div>
-{{template "p" "Auto-apply couldn't finish this application — a required question needs your own answer."}}
+{{template "p" "Auto-apply couldn't finish this application — a required question needs your own answer. Answer it in the chat and auto-apply picks the application back up."}}
 {{template "button" (mailLink .URL .CTA)}}{{end}}
 
 {{define "auto_apply_failed"}}{{template "job-row" .Job}}
@@ -377,7 +388,7 @@ var bodies = template.Must(mailtpl.Partials().New("nudge").Parse(`
 {{template "button" (mailLink .URL .CTA)}}{{end}}
 `))
 
-func (n emailCopy) renderOne(m Message, unsubscribe string) (subject, htmlBody, textBody string) {
+func (n emailCopy) renderOne(m Message, unsubscribe string) (subject, htmlBody, textBody string, err error) {
 	trackingURL := n.origin + "/my/tracking?utm_source=email"
 	jobURL := n.origin + "/jobs/" + m.Slug + "?utm_source=email"
 	applicationURL := n.origin + "/my/tracking/" + m.Slug + "?utm_source=email"
@@ -417,14 +428,14 @@ func (n emailCopy) renderOne(m Message, unsubscribe string) (subject, htmlBody, 
 	case KindAutoApplyBlocked:
 		block, head, pre = "auto_apply_blocked", "Needs your attention", "Auto-apply couldn't finish this application"
 		subject = fmt.Sprintf("Needs your attention: %s at %s", m.JobTitle, m.Company)
-		data.URL, data.CTA = applicationURL, "Open your application"
-		textBody = fmt.Sprintf("Auto-apply couldn't finish %s at %s — a required question needs your own answer.\n\nOpen your application: %s\n",
+		data.URL, data.CTA = applicationURL+"&tab=auto_apply", "Answer it in the chat"
+		textBody = fmt.Sprintf("Auto-apply couldn't finish %s at %s — a required question needs your own answer.\n\nAnswer it in the chat: %s\n",
 			m.JobTitle, m.Company, data.URL)
 	case KindAutoApplyFailed:
 		block, head, pre = "auto_apply_failed", "Auto-apply couldn't submit this application", "Auto-apply couldn't submit this application"
 		subject = fmt.Sprintf("Couldn't submit: %s at %s", m.JobTitle, m.Company)
-		data.URL, data.CTA = applicationURL, "Open your application"
-		textBody = fmt.Sprintf("Auto-apply couldn't submit %s at %s, and won't try again.\n\nOpen your application: %s\n",
+		data.URL, data.CTA = applicationURL+"&tab=auto_apply", "Open the chat"
+		textBody = fmt.Sprintf("Auto-apply couldn't submit %s at %s, and won't try again.\n\nOpen the chat: %s\n",
 			m.JobTitle, m.Company, data.URL)
 	case KindAutoApplyReviewReady:
 		block, head, pre = "auto_apply_review_ready", "Ready to send", "Your application is waiting for your OK"
@@ -439,9 +450,9 @@ func (n emailCopy) renderOne(m Message, unsubscribe string) (subject, htmlBody, 
 	}
 
 	var content bytes.Buffer
-	// The templates are trusted constants and the data is escaped in context, so
-	// this fails only on a template bug — caught by the golden previews.
-	_ = bodies.ExecuteTemplate(&content, block, data)
+	if err := bodies.ExecuteTemplate(&content, block, data); err != nil {
+		return "", "", "", fmt.Errorf("nudge: render %s nudge for job %s: %w", m.Kind, m.Slug, err)
+	}
 
 	htmlBody = n.layout.Render(mailtpl.Body{
 		Preheader:      pre,
@@ -450,5 +461,5 @@ func (n emailCopy) renderOne(m Message, unsubscribe string) (subject, htmlBody, 
 		Content:        template.HTML(content.String()), //nolint:gosec // rendered by the trusted templates above
 		Footer:         "You’re getting this because you are tracking this application on freehire.",
 	})
-	return subject, htmlBody, textBody
+	return subject, htmlBody, textBody, nil
 }

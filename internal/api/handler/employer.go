@@ -33,6 +33,9 @@ type employerHandlers struct {
 	// candidate. Its routes then answer 501 (employer_applications.go).
 	inbox    *directapply.Inbox
 	messages *directapply.ApplicationMessages
+	// prefiller reads a pasted vacancy link for the publish form; nil in tests that do not
+	// exercise it.
+	prefiller *jobPrefiller
 	// adminOnly lives here, not in the shared middleware: revoke is the only admin-gated route.
 	adminOnly fiber.Handler
 }
@@ -65,9 +68,11 @@ func (h *employerHandlers) register(api fiber.Router, mw middleware, contract fi
 	api.Get("/employer/jobs/:slug/analytics", mw.cookie, employerNoStore, contract)
 	api.Get("/employer/jobs/:slug/outbound-clicks", mw.cookie, employerNoStore, contract)
 	api.Post("/employer/jobs", mw.cookie, contract)
+	api.Post("/employer/jobs/prefill", mw.cookie, contract)
 	api.Patch("/employer/jobs/:slug", mw.cookie, contract)
 	api.Post("/employer/jobs/:slug/close", mw.cookie, contract)
 	api.Post("/employer/jobs/:slug/reopen", mw.cookie, contract)
+	api.Delete("/employer/jobs/:slug", mw.cookie, contract)
 	api.Get("/employer/applications", mw.cookie, employerNoStore, contract)
 	api.Post("/employer/applications/search", mw.cookie, employerNoStore, contract)
 	api.Patch("/employer/applications/:id/workspace", mw.cookie, employerNoStore, contract)
@@ -184,52 +189,6 @@ func employerPendingClaimsOut(rows []employer.PendingClaim) []apigen.EmployerPen
 		}
 	}
 	return out
-}
-
-// ClaimEmployerCompany starts a company-account claim: resolves the company slug, refuses a
-// public-webmail work email, reserves the slug, and mails a verification code. Returns the
-// pending account with 201.
-func (h *employerHandlers) ClaimEmployerCompany(ctx context.Context, req *apigen.EmployerClaim) (*apigen.ClaimEmployerCompanyCreated, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	acc, err := h.employer.Claim(ctx, userID, req.CompanyName.Or(""), req.WorkEmail.Or(""))
-	if err != nil {
-		return nil, employerError(err)
-	}
-	return &apigen.ClaimEmployerCompanyCreated{Data: employerAccountOut(acc)}, nil
-}
-
-// ConfirmEmployerClaim consumes the mailed code. The account activates immediately when the
-// work email's domain matches the company's already-known website; otherwise it stays
-// pending, visible to moderators. Either way the response is 200 with the (possibly still
-// pending) account.
-func (h *employerHandlers) ConfirmEmployerClaim(ctx context.Context, req *apigen.EmployerConfirm) (*apigen.ConfirmEmployerClaimOK, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	acc, err := h.employer.ConfirmClaim(ctx, userID, req.Code.Or(""))
-	if err != nil {
-		return nil, employerError(err)
-	}
-	return &apigen.ConfirmEmployerClaimOK{Data: employerAccountOut(acc)}, nil
-}
-
-// ResendEmployerClaimCode mails a fresh work-email code for the caller's still-unconfirmed
-// claim. 409 when there is no pending claim or its email is already confirmed; 429 inside
-// the resend cooldown.
-func (h *employerHandlers) ResendEmployerClaimCode(ctx context.Context) (*apigen.ResendEmployerClaimCodeOK, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	acc, err := h.employer.ResendClaimCode(ctx, userID)
-	if err != nil {
-		return nil, employerError(err)
-	}
-	return &apigen.ResendEmployerClaimCodeOK{Data: employerAccountOut(acc)}, nil
 }
 
 // companyInfoField reads a string key out of a company's company_info JSONB, "" for a
@@ -377,105 +336,6 @@ func vacancyRaw(j job.Job, extras job.Extras) (jx.Raw, error) {
 	return json.Marshal(view)
 }
 
-// ListEmployerVacancies returns every vacancy the caller has published through this path,
-// newest first — the dashboard's own list. Active-account-only.
-func (h *employerHandlers) ListEmployerVacancies(ctx context.Context) (*apigen.ListEmployerVacanciesOK, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	jobs, extras, err := h.employer.ListVacancies(ctx, userID)
-	if err != nil {
-		return nil, employerError(err)
-	}
-	out := make([]jx.Raw, len(jobs))
-	for i := range jobs {
-		if out[i], err = vacancyRaw(jobs[i], extras[i]); err != nil {
-			return nil, err
-		}
-	}
-	return &apigen.ListEmployerVacanciesOK{Data: out}, nil
-}
-
-// CreateEmployerVacancy publishes a new vacancy for the caller's own claimed company, or
-// idempotently updates/reopens one the caller already owns at the same URL — see
-// employer.Service.CreateVacancy. A URL already owned by a different employer is a 409.
-func (h *employerHandlers) CreateEmployerVacancy(ctx context.Context, req *apigen.EmployerVacancyCreate) (*apigen.CreateEmployerVacancyCreated, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	domainJob, extras, err := h.employer.CreateVacancy(ctx, userID, vacancyInput(req))
-	if err != nil {
-		return nil, employerError(err)
-	}
-	raw, err := vacancyRaw(domainJob, extras)
-	if err != nil {
-		return nil, err
-	}
-	return &apigen.CreateEmployerVacancyCreated{Data: raw}, nil
-}
-
-// UpdateEmployerVacancy edits a vacancy the caller's own account owns, addressed by public
-// slug. Any other slug (missing, another owner's, another source's) is a 404. An absent or
-// null field is left unchanged. The URL and company identity are not editable; apply_mode may
-// only restate the vacancy's mode; questions replace a freehire vacancy's questions.
-func (h *employerHandlers) UpdateEmployerVacancy(ctx context.Context, req *apigen.EmployerVacancyPatch, params apigen.UpdateEmployerVacancyParams) (*apigen.UpdateEmployerVacancyOK, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	patch := employer.VacancyPatch{
-		Title:       ptrOf(req.Title.Get),
-		Location:    ptrOf(req.Location.Get),
-		Remote:      ptrOf(req.Remote.Get),
-		Description: ptrOf(req.Description.Get),
-		PostedAt:    ptrOf(req.PostedAt.Get),
-	}
-	if mode, ok := req.ApplyMode.Get(); ok {
-		m := employer.ApplyMode(mode)
-		patch.ApplyMode = &m
-	}
-	if in, ok := req.Questions.Get(); ok {
-		qs := toEmployerQuestions(in)
-		patch.Questions = &qs
-	}
-	domainJob, extras, err := h.employer.UpdateVacancy(ctx, userID, params.Slug, patch)
-	if err != nil {
-		return nil, employerError(err)
-	}
-	raw, err := vacancyRaw(domainJob, extras)
-	if err != nil {
-		return nil, err
-	}
-	return &apigen.UpdateEmployerVacancyOK{Data: raw}, nil
-}
-
-// CloseEmployerVacancy soft-closes a vacancy the caller's own account owns.
-func (h *employerHandlers) CloseEmployerVacancy(ctx context.Context, params apigen.CloseEmployerVacancyParams) (*apigen.CloseEmployerVacancyOK, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.employer.CloseVacancy(ctx, userID, params.Slug); err != nil {
-		return nil, employerError(err)
-	}
-	return &apigen.CloseEmployerVacancyOK{Data: apigen.EmployerClosed{Closed: true}}, nil
-}
-
-// ReopenEmployerVacancy undoes the caller's own close of their vacancy — the only way back
-// for a vacancy taking applications on freehire, which has no URL to re-create under.
-func (h *employerHandlers) ReopenEmployerVacancy(ctx context.Context, params apigen.ReopenEmployerVacancyParams) (*apigen.ReopenEmployerVacancyOK, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.employer.ReopenVacancy(ctx, userID, params.Slug); err != nil {
-		return nil, employerError(err)
-	}
-	return &apigen.ReopenEmployerVacancyOK{Data: apigen.EmployerClosed{Closed: false}}, nil
-}
-
 // ListEmployerPendingClaims is the moderator review queue: every claim that could not
 // auto-activate. Role-gated, so reaching this handler already implies a moderator.
 func (h *employerHandlers) ListEmployerPendingClaims(ctx context.Context) (*apigen.ListEmployerPendingClaimsOK, error) {
@@ -534,4 +394,12 @@ func (h *employerHandlers) RevokeEmployerAccount(ctx context.Context, params api
 		return nil, employerError(err)
 	}
 	return &apigen.RevokeEmployerAccountOK{Data: employerAccountOut(acc)}, nil
+}
+
+// companyClaimed says an employer account already holds the company, so the "I am the
+// employer" offer is moot. Best-effort like the other detail flags: a lookup error leaves it
+// false, and a claim that then loses the race still answers 409.
+func companyClaimed(ctx context.Context, q *db.Queries, companySlug string) bool {
+	claimed, err := q.CompanyIsClaimed(ctx, companySlug)
+	return err == nil && claimed
 }

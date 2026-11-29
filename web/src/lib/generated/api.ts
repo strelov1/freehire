@@ -521,9 +521,9 @@ export interface paths {
         };
         /**
          * List companies with job counts and denormalized facets; optional filters.
-         * @description Most active first. Facet params are repeatable and filter by array overlap (OR within a
-         *     facet, AND across facets), composably with `q`. `meta.total` reports the count matching
-         *     the full filter.
+         * @description Most active first. Facet params repeat and filter by array overlap (OR within a facet,
+         *     AND across), composable with `q`; `meta.total` counts the full filter. `countries` is
+         *     where open jobs are, `hq_country` the headquarters (ISO alpha-2).
          */
         get: operations["listCompanies"];
         put?: never;
@@ -846,6 +846,50 @@ export interface paths {
          * @description The registered CV templates and their display metadata.
          */
         get: operations["listCVTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/data/jobs/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search open jobs with their original links (API and Data plans).
+         * @description The same text query and filters as `GET /jobs/search` (the "Filtering jobs" section), with
+         *     each job's `url` (the employer's own posting) and `source_url` where it differs. The public
+         *     job reads leave both out and link only through `apply_url`. Needs a paid API plan (API or
+         *     Data): any other account gets `403`. Never cached: the answer is private to the plan holder.
+         */
+        get: operations["searchDataJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/data/jobs/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A single job with its original links (API and Data plans).
+         * @description The same answer as `GET /jobs/{slug}`, with the job's `url` and `source_url`. Needs a paid
+         *     API plan (API or Data): any other account gets `403`.
+         */
+        get: operations["getDataJob"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1212,11 +1256,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Every vacancy the caller published, newest first. */
+        /**
+         * @description The caller's dashboard list, open first: the vacancies its team published (`source` is
+         *     `employer`, editable; at most 200) and the open ones of its company collected from other
+         *     sources (read-only; at most 200).
+         */
         get: operations["listEmployerVacancies"];
         put?: never;
         /** @description Publishes, or idempotently updates the caller's own vacancy at the same URL. */
         post: operations["createEmployerVacancy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/employer/jobs/prefill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reads a vacancy link into draft values for the publish form; writes nothing. A vacancy already in the catalogue returns its stored fields. */
+        post: operations["prefillEmployerVacancy"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1233,7 +1298,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** @description Deletes a vacancy the caller's team published; collected vacancies cannot be deleted. Final: reopen does not bring it back. */
+        delete: operations["deleteEmployerVacancy"];
         options?: never;
         head?: never;
         patch: operations["updateEmployerVacancy"];
@@ -1962,24 +2028,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/jobs/{slug}/fit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Alias of `getMatchAnalysis`. */
-        get: operations["getJobFit"];
-        put?: never;
-        /** @description Alias of `runMatchAnalysis`. */
-        post: operations["runJobFit"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/jobs/{slug}/ghost-report": {
         parameters: {
             query?: never;
@@ -2584,6 +2632,106 @@ export interface paths {
          */
         post: operations["runAutofill"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my availability.
+         * @description The caller's availability: hours, zone and booking-link settings.
+         */
+        get: operations["getAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/availability/booking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save my booking-link settings.
+         * @description Save the zone, meeting length and notice of booking links. Pro or Ultra only (402); a bad duration or notice is 422.
+         */
+        put: operations["saveAvailabilityBooking"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/availability/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a dated override.
+         * @description Add one dated override: a narrowed day, an extra day, or (equal start and end) a closure.
+         */
+        post: operations["addAvailabilityDated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/availability/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace my weekly hours.
+         * @description Swap the recurring week; dated overrides stay.
+         */
+        put: operations["replaceAvailabilityWeekly"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/availability/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one availability rule.
+         * @description Remove one of the caller's own rules.
+         */
+        delete: operations["deleteAvailabilityEntry"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7190,6 +7338,52 @@ export interface components {
             required: boolean;
             reason: string;
         };
+        AvailabilityBookingBody: {
+            /** @description IANA zone the hours are stated in. */
+            timezone: string;
+            /** Format: int64 */
+            duration_min: number;
+            /** Format: int64 */
+            notice_hours: number;
+        };
+        AvailabilityBookingOut: {
+            /**
+             * Format: int64
+             * @description Meeting length of a booking link: 15, 30, 45 or 60.
+             */
+            duration_min: number;
+            /**
+             * Format: int64
+             * @description Shortest notice before a booking-link meeting, in hours (0 to 168).
+             */
+            notice_hours: number;
+        };
+        AvailabilityOut: {
+            /** @description Weekly rules and dated overrides together. */
+            rules: components["schemas"]["BuddyMockRuleOut"][];
+            /** @description The zone the hours are stated in; null until settings were saved. */
+            timezone: string | null;
+            /** @description False while the user has neither hours nor settings, so booking links still use their default week (Mon-Fri 10-18, 30 min, 12 h). */
+            saved: boolean;
+            booking: components["schemas"]["AvailabilityBookingOut"];
+        };
+        AvailabilityRuleBody: {
+            /** @description 0 (Sunday) through 6; null for a dated override. */
+            weekday?: number | null;
+            /** @description YYYY-MM-DD; null for a weekly rule. */
+            date?: string | null;
+            /** @description HH:MM. */
+            start?: string;
+            /** @description HH:MM; 24:00 means until midnight. */
+            end?: string;
+            /** @description IANA zone the hours are stated in; stored when present, 422 if invalid. */
+            timezone?: string;
+        };
+        AvailabilityWeeklyBody: {
+            rules?: components["schemas"]["BuddyMockRule"][];
+            /** @description IANA zone the hours are stated in; stored when present, 422 if invalid. */
+            timezone?: string;
+        };
         BanRequest: {
             /** @description 1 to 500 characters. */
             reason?: string;
@@ -7808,6 +8002,12 @@ export interface components {
             tagline: string | null;
             industries: string[];
             hq_country: string | null;
+            /** @description The company's own site as recorded (its website, else its homepage); null when unknown. */
+            website: string | null;
+            /** @description The company's LinkedIn page; null when unknown. */
+            linkedin: string | null;
+            /** @description Headcount; null when unknown. Filter with `employee_count_min` / `employee_count_max`. */
+            employee_count: number | null;
             /** @description Curated company tags; the catalogue card renders the backer marks from these. */
             collections: string[];
             /** Format: int64 */
@@ -7826,6 +8026,8 @@ export interface components {
             jobs?: components["schemas"]["Job"][];
             /** @description Whether an employee referral offer exists for this company. */
             referral_available?: boolean;
+            /** @description Whether an employer account holds this company. */
+            company_claimed?: boolean;
             parent?: components["schemas"]["CompanyRef"];
             /** @description Companies this one owns. Each is a separate employer with its own jobs. Omitted when there are none. */
             subsidiaries?: components["schemas"]["CompanyRef"][];
@@ -8452,7 +8654,10 @@ export interface components {
             meta: components["schemas"]["EmployerApplicationsMeta"];
         };
         EmployerClaim: {
+            /** @description The company's name, for one the catalogue may not list yet. Ignored when `company_slug` is set. */
             company_name?: string;
+            /** @description The slug of a company the catalogue lists (`company_slug` of a job or company page). */
+            company_slug?: string;
             work_email?: string;
         };
         /** @enum {string} */
@@ -9104,15 +9309,15 @@ export interface components {
             company: string;
             company_slug?: string;
             /**
-             * @description The employer's own application URL, as published. Match pages and deduplicate on this;
-             *     do not send people to it. Empty when `direct_apply` is true: that vacancy has no page
-             *     elsewhere.
+             * @description The employer's own application URL, as published. Served only by the paid API plans'
+             *     `/data/jobs` endpoints: every other job read leaves it empty wherever `apply_url` is set.
+             *     Empty too when `direct_apply` is true: that vacancy has no page elsewhere.
              */
             url?: string;
             /**
              * @description Where to send an applicant: a freehire redirect (`https://freehire.me/api/v1/go/{public_slug}?src=...`)
-             *     that counts the click and forwards to `url`. Set `src` to the surface handing the link out:
-             *     `web`, `mcp`, `ojcp`, `assistant`, `email`, `telegram` or `api`. Absent when `url` is.
+             *     that counts the click and forwards to the employer's page. Set `src` to the surface handing the link out:
+             *     `web`, `mcp`, `ojcp`, `assistant`, `email`, `telegram` or `api`. Absent for a vacancy taking applications on freehire.
              */
             apply_url?: string;
             /**
@@ -9128,7 +9333,8 @@ export interface components {
             external_id?: string;
             /**
              * @description The original posting when `url` points at a separately verified application
-             *     destination. Absent when both links are the same.
+             *     destination. Absent when both links are the same, and outside the paid API plans'
+             *     `/data/jobs` endpoints.
              */
             source_url?: string;
             /**
@@ -9137,8 +9343,8 @@ export interface components {
              */
             application_deadline?: string;
             /**
-             * @description The department or team the posting's ATS files it under, verbatim (Greenhouse, Lever and
-             *     Ashby state one). Absent when the source states none; not a taxonomy, so values differ
+             * @description The department or team the posting's ATS files it under, verbatim (Greenhouse, Lever,
+             *     Ashby, Gem, Recruitee and Employment Hero state one). Absent when the source states none; not a taxonomy, so values differ
              *     between employers.
              */
             team?: string;
@@ -9233,6 +9439,20 @@ export interface components {
              *     ends at the job. `url` stays the organic link.
              */
             sponsored_url?: string;
+            /**
+             * @description The employment type, the same value as `enrichment.employment_type`, lifted to the top
+             *     level. Served by `getJob` only; absent when not known.
+             */
+            employment_type?: string;
+            /** @description The pay range, the same values as `enrichment.salary_*`. Served by `getJob` only; absent when no bound is stated. */
+            salary?: components["schemas"]["JobSalary"];
+            /** @description The employer's own site as its company record states it. Served by `getJob` only; absent when none is on record. */
+            company_website?: string;
+            /**
+             * @description The employer's logo through freehire's logo proxy, resolved by the site's domain. The
+             *     proxy answers 404 when it has no mark. Served by `getJob` only, beside `company_website`.
+             */
+            company_logo?: string;
             posted_at?: string | null;
             /** @description When freehire first saw the posting. */
             created_at?: string | null;
@@ -9565,6 +9785,14 @@ export interface components {
             text: string;
             /** @enum {string} */
             priority: "required" | "preferred";
+        };
+        /** @description A posting's pay range: either bound may be absent, never both. */
+        JobSalary: {
+            min?: number;
+            max?: number;
+            /** @description ISO 4217 (e.g. `USD`). */
+            currency?: string;
+            period?: string;
         };
         JobSearchMeta: {
             /** Format: int64 */
@@ -11036,7 +11264,7 @@ export interface components {
             seniority?: string;
             skills?: string[];
             source?: string;
-            /** @description Set, with every other field empty, when the catalogue already carries the vacancy. */
+            /** @description Set when the catalogue already carries the vacancy. On `/submissions/prefill` every other field is then empty; on `/employer/jobs/prefill` they hold the stored vacancy. */
             existing_job_slug?: string;
         };
         /** @description A vacancy to submit. url, title and company are required; the service refuses a body without them with a 400. */
@@ -12704,6 +12932,9 @@ export interface operations {
                      *             "payments"
                      *           ],
                      *           "hq_country": "DE",
+                     *           "website": "https://acme.example",
+                     *           "linkedin": "https://www.linkedin.com/company/acme",
+                     *           "employee_count": 40,
                      *           "collections": [
                      *             "yc"
                      *           ],
@@ -13562,6 +13793,85 @@ export interface operations {
                      */
                     "application/json": {
                         data: unknown;
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    searchDataJobs: {
+        parameters: {
+            query?: {
+                /** @description Full-text query, as on `/jobs/search`. (e.g. `golang`) */
+                q?: string;
+                /** @description As on `/jobs/search`. (e.g. `title`) */
+                q_fields?: string;
+                /** @description As on `/jobs/search`. (e.g. `true`) */
+                q_prefix?: string;
+                /** @description As on `/jobs/search`. (e.g. `posted_at`) */
+                sort?: string;
+                /** @description `asc` or `desc` (default `desc`). (e.g. `desc`) */
+                order?: string;
+                /** @description Page size, 1–100. (e.g. `100`) */
+                limit?: string;
+                /** @description Rows to skip; `offset + limit` ≤ 10000. (e.g. `0`) */
+                offset?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobSearchPage"];
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getDataJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`) */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Job"];
                     };
                 };
             };
@@ -14478,6 +14788,79 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["Job"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    prefillEmployerVacancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "url": "https://example.com/jobs/123"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PrefillRequest"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SubmissionPrefill"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteEmployerVacancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["EmployerRemoved"];
                     };
                 };
             };
@@ -16487,77 +16870,6 @@ export interface operations {
             };
         };
     };
-    getJobFit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The request has succeeded. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FitAnalysisResponse"];
-                };
-            };
-            /** @description An unexpected error response. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    runJobFit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The request has succeeded. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FitAnalysisResponse"];
-                };
-            };
-            /** @description Client error */
-            402: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FitRefusal"];
-                };
-            };
-            /** @description An unexpected error response. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     createGhostReport: {
         parameters: {
             query?: never;
@@ -18288,6 +18600,167 @@ export interface operations {
                         data: unknown;
                     };
                 };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AvailabilityOut"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    saveAvailabilityBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityBookingBody"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AvailabilityBookingOut"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addAvailabilityDated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityRuleBody"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded and a new resource has been created as a result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BuddyMockRuleOut"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replaceAvailabilityWeekly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityWeeklyBody"];
+            };
+        };
+        responses: {
+            /** @description There is no content to send for this request, but the headers may be useful. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteAvailabilityEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no content to send for this request, but the headers may be useful. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An unexpected error response. */
             default: {
