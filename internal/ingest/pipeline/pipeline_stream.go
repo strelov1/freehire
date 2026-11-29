@@ -96,10 +96,11 @@ func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sou
 // cannot vouch for that: the board failed, the run's deadline interrupted it, the context ended,
 // a posting it listed could not be read (Unreadable) or saved (Skipped) — both are retried by
 // the next crawl, which a quiet pause would postpone — or the source is self-closing and emits
-// changes rather than its listing, or the source reads only a bounded search slice.
+// changes rather than its listing, or the source reads only a bounded search slice. Indeed is such a slice: a keyword search over
+// the past day or so, which a 72h quiet pause would outlast and so drop postings published in it.
 func (r Runner) completeListingFingerprint(ctx context.Context, src sources.Source, listed []string, st Stats) string {
 	if ctx.Err() != nil || st.Failed > 0 || st.Interrupted > 0 || st.Unreadable > 0 || st.Skipped > 0 ||
-		src == nil || sources.SelfCloses(src) || sources.ProbeCloses(src) {
+		src == nil || sources.SelfCloses(src) || sources.ProbeCloses(src) || src.Provider() == "indeed" {
 		return ""
 	}
 	return listingFingerprint(listed)
@@ -110,13 +111,18 @@ func (r Runner) completeListingFingerprint(ctx context.Context, src sources.Sour
 // the upsert (via normalizeJob) and the stream-driven close derive identity here, so a
 // removal closes exactly the row a live emit would have upserted.
 func jobIdentity(e sources.CompanyEntry, j sources.Job) (source, externalID string) {
-	if e.Provider == "linkedin" {
+	switch e.Provider {
+	case "linkedin":
 		// LinkedIn posting IDs are global; search keywords and regions only select
 		// discovery slices and must not create another identity for the same job.
 		if id := sources.LinkedInPostingID(j.URL); id != "" && id == j.ExternalID {
 			return e.Provider, id
 		}
 		return e.Provider, ""
+	case "indeed":
+		// An Indeed job key is global the same way: one posting two keyword searches find is
+		// one row.
+		return e.Provider, sources.IndeedJobKey(j.ExternalID)
 	}
 	return e.Provider, externalid.Namespace(e.Board, j.ExternalID)
 }
