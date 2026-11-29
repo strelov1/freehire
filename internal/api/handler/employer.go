@@ -33,6 +33,9 @@ type employerHandlers struct {
 	// candidate. Its routes then answer 501 (employer_applications.go).
 	inbox    *directapply.Inbox
 	messages *directapply.ApplicationMessages
+	// prefiller reads a pasted vacancy link for the publish form; nil in tests that do not
+	// exercise it.
+	prefiller *jobPrefiller
 	// adminOnly lives here, not in the shared middleware: revoke is the only admin-gated route.
 	adminOnly fiber.Handler
 }
@@ -65,6 +68,7 @@ func (h *employerHandlers) register(api fiber.Router, mw middleware, contract fi
 	api.Get("/employer/jobs/:slug/analytics", mw.cookie, employerNoStore, contract)
 	api.Get("/employer/jobs/:slug/outbound-clicks", mw.cookie, employerNoStore, contract)
 	api.Post("/employer/jobs", mw.cookie, contract)
+	api.Post("/employer/jobs/prefill", mw.cookie, contract)
 	api.Patch("/employer/jobs/:slug", mw.cookie, contract)
 	api.Post("/employer/jobs/:slug/close", mw.cookie, contract)
 	api.Post("/employer/jobs/:slug/reopen", mw.cookie, contract)
@@ -185,52 +189,6 @@ func employerPendingClaimsOut(rows []employer.PendingClaim) []apigen.EmployerPen
 		}
 	}
 	return out
-}
-
-// ClaimEmployerCompany starts a company-account claim: resolves the company slug, refuses a
-// public-webmail work email, reserves the slug, and mails a verification code. Returns the
-// pending account with 201.
-func (h *employerHandlers) ClaimEmployerCompany(ctx context.Context, req *apigen.EmployerClaim) (*apigen.ClaimEmployerCompanyCreated, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	acc, err := h.employer.Claim(ctx, userID, req.CompanyName.Or(""), req.WorkEmail.Or(""))
-	if err != nil {
-		return nil, employerError(err)
-	}
-	return &apigen.ClaimEmployerCompanyCreated{Data: employerAccountOut(acc)}, nil
-}
-
-// ConfirmEmployerClaim consumes the mailed code. The account activates immediately when the
-// work email's domain matches the company's already-known website; otherwise it stays
-// pending, visible to moderators. Either way the response is 200 with the (possibly still
-// pending) account.
-func (h *employerHandlers) ConfirmEmployerClaim(ctx context.Context, req *apigen.EmployerConfirm) (*apigen.ConfirmEmployerClaimOK, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	acc, err := h.employer.ConfirmClaim(ctx, userID, req.Code.Or(""))
-	if err != nil {
-		return nil, employerError(err)
-	}
-	return &apigen.ConfirmEmployerClaimOK{Data: employerAccountOut(acc)}, nil
-}
-
-// ResendEmployerClaimCode mails a fresh work-email code for the caller's still-unconfirmed
-// claim. 409 when there is no pending claim or its email is already confirmed; 429 inside
-// the resend cooldown.
-func (h *employerHandlers) ResendEmployerClaimCode(ctx context.Context) (*apigen.ResendEmployerClaimCodeOK, error) {
-	userID, err := requireUserIDFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	acc, err := h.employer.ResendClaimCode(ctx, userID)
-	if err != nil {
-		return nil, employerError(err)
-	}
-	return &apigen.ResendEmployerClaimCodeOK{Data: employerAccountOut(acc)}, nil
 }
 
 // companyInfoField reads a string key out of a company's company_info JSONB, "" for a
@@ -436,4 +394,12 @@ func (h *employerHandlers) RevokeEmployerAccount(ctx context.Context, params api
 		return nil, employerError(err)
 	}
 	return &apigen.RevokeEmployerAccountOK{Data: employerAccountOut(acc)}, nil
+}
+
+// companyClaimed says an employer account already holds the company, so the "I am the
+// employer" offer is moot. Best-effort like the other detail flags: a lookup error leaves it
+// false, and a claim that then loses the race still answers 409.
+func companyClaimed(ctx context.Context, q *db.Queries, companySlug string) bool {
+	claimed, err := q.CompanyIsClaimed(ctx, companySlug)
+	return err == nil && claimed
 }

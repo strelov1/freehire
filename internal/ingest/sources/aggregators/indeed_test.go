@@ -70,6 +70,7 @@ func indeedEntry() kit.CompanyEntry {
 }
 
 func newIndeedFake(t *testing.T) *indeedFake {
+	t.Helper()
 	page := indeedFixture(t)
 	return &indeedFake{answers: map[string]indeedAnswer{
 		indeedListURL: {body: page, final: indeedListURL + "&vjk=" + indeedOpened},
