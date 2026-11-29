@@ -73,7 +73,11 @@
         price: dataPrice,
         name: 'Data',
         blurb: 'For mirroring the catalogue at volume.',
-        perks: ['Everything in API', '6,000 requests per minute on the original-link endpoints', 'Daily bulk catalogue files'],
+        perks: [
+          'Everything in API',
+          '6,000 requests per minute on the original-link endpoints',
+          'Daily bulk catalogue files',
+        ],
       },
     ].filter((c) => !!c);
   });
