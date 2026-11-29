@@ -55,4 +55,17 @@ func TestResolve_AnswersASalaryQuestionOnlyWithAFigureForItsPayPeriod(t *testing
 			t.Fatalf("plan.Fields = %+v, want the yearly figure", plan.Fields)
 		}
 	})
+	t.Run("a question no salary rule reaches still filters", func(t *testing.T) {
+		requirements := MergedField{ID: "q3", Label: "What are your annual salary requirements?", Kind: "text", Required: true}
+		key, ok := matchBankAnswerKey(requirements)
+		if !ok {
+			t.Fatal("want the question banked")
+		}
+
+		plan := Resolve([]MergedField{requirements}, map[string]string{key: "5000 USD/month"}, false)
+
+		if len(plan.Fields) != 0 {
+			t.Fatalf("plan.Fields = %+v, want a monthly figure kept off an annual question", plan.Fields)
+		}
+	})
 }

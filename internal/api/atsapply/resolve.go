@@ -265,13 +265,20 @@ func firstStated(answers map[string]string, keys []string) (string, bool) {
 // A figure naming no period is kept.
 func withoutOtherPayPeriods(f MergedField, answers map[string]string, keys []string) []string {
 	asked := payPeriods(f.Label)
-	if len(asked) == 0 || !slices.Contains(keys, "desired_salary") {
+	if len(asked) == 0 || !isSalaryQuestion(f.Label, keys) {
 		return keys
 	}
 	return slices.DeleteFunc(slices.Clone(keys), func(key string) bool {
 		stated := payPeriods(answers[key])
 		return len(stated) > 0 && !slices.ContainsFunc(stated, func(p string) bool { return slices.Contains(asked, p) })
 	})
+}
+
+// isSalaryQuestion reports whether a field asks for pay, by the salary rule or its wording:
+// a bank-only phrasing ("annual salary requirements") reaches no rule.
+func isSalaryQuestion(label string, keys []string) bool {
+	label = strings.ToLower(label)
+	return slices.Contains(keys, "desired_salary") || strings.Contains(label, "salary") || strings.Contains(label, "compensation")
 }
 
 // payPeriodWords maps a word to the pay period it names; "day" matches the profile's
