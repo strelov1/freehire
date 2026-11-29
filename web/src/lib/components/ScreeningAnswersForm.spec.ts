@@ -32,6 +32,34 @@ describe('ScreeningAnswersForm — autosave', () => {
     await waitFor(() => expect(updateScreeningAnswers).toHaveBeenCalledWith({ authorized_countries: ['de'] }));
   });
 
+  const EU = 'at be bg cy cz de dk ee es fi fr gr hr hu ie it lt lu lv mt nl pl pt ro se si sk'.split(' ');
+
+  it('adds all 27 EU countries from one shortcut, saving only country codes', async () => {
+    render(ScreeningAnswersForm, { props: { answers: { authorized_countries: ['br', 'de'] } } });
+
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Authorized to work in' }), {
+      target: { value: 'EU' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /European Union/ }));
+
+    await waitFor(() => expect(updateScreeningAnswers).toHaveBeenCalled());
+    const saved = updateScreeningAnswers.mock.lastCall?.[0].authorized_countries as string[];
+    expect([...saved].sort()).toEqual(['br', ...EU].sort());
+  });
+
+  it('removes every EU country when the shortcut is picked with all of them present', async () => {
+    render(ScreeningAnswersForm, { props: { answers: { authorized_countries: ['br', ...EU] } } });
+
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Authorized to work in' }), {
+      target: { value: 'EU' },
+    });
+    const pill = screen.getByRole('button', { name: /European Union/ });
+    expect(pill.getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(pill);
+
+    await waitFor(() => expect(updateScreeningAnswers).toHaveBeenCalledWith({ authorized_countries: ['br'] }));
+  });
+
   it('offers only the countries the server accepts', async () => {
     render(ScreeningAnswersForm, { props: { answers: {} } });
 

@@ -65,7 +65,16 @@
     const names = new Intl.DisplayNames([locale()], { type: 'region' });
     return acceptedCountries.map((o) => ({ ...o, label: names.of(o.value.toUpperCase()) ?? o.label }));
   });
-  const countryAliases = Object.fromEntries(acceptedCountries.map((o) => [o.value, [o.label]]));
+  // A shortcut, not a country: picking it adds the 27 EU members (or removes them all when
+  // every one is already there), so only real country codes are ever saved.
+  const ALL_EU = 'all-eu';
+  const EU_MEMBERS = 'at be bg cy cz de dk ee es fi fr gr hr hu ie it lt lu lv mt nl pl pt ro se si sk'.split(' ');
+  const countryAliases = {
+    ...Object.fromEntries(acceptedCountries.map((o) => [o.value, [o.label]])),
+    [ALL_EU]: ['EU', 'European Union', 'ЕС', 'Евросоюз'],
+  };
+
+  const pickerOptions = $derived([{ value: ALL_EU, label: s.fields.allEU }, ...countryOptions]);
 
   let authorizedCountries = $state<string[]>(answers?.authorized_countries ?? []);
   let visaSponsorshipNeeded = $state<TriState>(toTriState(answers?.visa_sponsorship_needed));
@@ -204,7 +213,16 @@
     commit();
   }
 
+  const allEUPicked = $derived(EU_MEMBERS.every((c) => authorizedCountries.includes(c)));
+
   function toggleCountry(code: string) {
+    if (code === ALL_EU) {
+      authorizedCountries = allEUPicked
+        ? authorizedCountries.filter((c) => !EU_MEMBERS.includes(c))
+        : [...new Set([...authorizedCountries, ...EU_MEMBERS])];
+      picked();
+      return;
+    }
     authorizedCountries = authorizedCountries.includes(code)
       ? authorizedCountries.filter((c) => c !== code)
       : [...authorizedCountries, code];
@@ -242,8 +260,8 @@
     <div class="flex flex-col gap-1 text-sm sm:col-span-2">
       <span class="text-muted-foreground">{s.fields.authorizedCountries}</span>
       <SearchSelect
-        options={countryOptions}
-        include={authorizedCountries}
+        options={pickerOptions}
+        include={allEUPicked ? [ALL_EU, ...authorizedCountries] : authorizedCountries}
         placeholder={s.fields.authorizedCountriesPlaceholder}
         onToggle={toggleCountry}
         label={s.fields.authorizedCountries}
