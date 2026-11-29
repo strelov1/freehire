@@ -213,7 +213,7 @@ const NOT_SHIPPED_FRAME = /^https?:\/\/[^/]+\/(?!_app\/)/i;
 // is innermost the stack still reports, whatever extension frames sit below it.
 // Only the DOM-mutation failures a wrapper throws: any other error with an extension frame on
 // top may be ours passing through a wrapper that delegates to the native method, so it reports.
-const DOM_WRAPPER_ERRORS = new Set(['HierarchyRequestError', 'NotFoundError']);
+const DOM_WRAPPER_ERROR = /^(?:HierarchyRequest|NotFound)Error$/;
 function fromForeignCodeOnly(error: unknown): boolean {
   if (!(error instanceof Error) || typeof error.stack !== 'string') return false;
   const locations = error.stack
@@ -227,7 +227,7 @@ function fromForeignCodeOnly(error: unknown): boolean {
     );
   const [innermost] = locations;
   if (innermost === undefined) return false;
-  if (EXTENSION_FRAME.test(innermost) && DOM_WRAPPER_ERRORS.has(error.name)) return true;
+  if (EXTENSION_FRAME.test(innermost) && DOM_WRAPPER_ERROR.test(error.name)) return true;
   return locations.every((location) => EXTENSION_FRAME.test(location) || NOT_SHIPPED_FRAME.test(location));
 }
 
