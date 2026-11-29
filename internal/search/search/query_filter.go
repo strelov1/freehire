@@ -429,10 +429,19 @@ func dayCutoff(now time.Time, n int) int {
 }
 
 // hasCountryInclude reports whether the caller included any `countries` value for the
-// country-only modifier to restrict. The facet is open (any ISO code is a valid ask), so a
-// value's presence is the whole test.
+// country-only modifier to restrict. A value also in `countries_exclude` does not count,
+// matching the SPA, which drops it from the include list (filtersFromParams).
 func hasCountryInclude(v url.Values) bool {
-	return len(splitFacetValues(v["countries"])) > 0
+	excluded := map[string]bool{}
+	for _, val := range splitFacetValues(v["countries_exclude"]) {
+		excluded[facetValue("countries", val)] = true
+	}
+	for _, val := range splitFacetValues(v["countries"]) {
+		if !excluded[facetValue("countries", val)] {
+			return true
+		}
+	}
+	return false
 }
 
 // splitFacetValues splits each raw query value on comma and flattens the
