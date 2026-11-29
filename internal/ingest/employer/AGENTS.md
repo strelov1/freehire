@@ -21,11 +21,16 @@ for the full design record.
   outlive the row that motivated it, so it lives in its own table (migration 0174) with its
   own `UNIQUE(company_slug)` — which is also the whole race guard for two concurrent claims
   on the same company (one wins the insert, the other gets a mapped conflict).
-- **`Account.CompanyName` is fixed at claim time and never re-typed.** Every vacancy this
-  account creates or edits passes this exact string into derivation
-  (`normalize.CompanySlug`), which is what keeps `company_slug` from drifting between two
-  postings from the same employer. The company name in a create/update HTTP request is
-  never read for this reason — see `job.go`'s `CreateVacancy`/`UpdateVacancy`.
+- **A claim names its company by slug when the catalogue lists it.** The "I'm the employer"
+  link in the company page header opens `/my/employer?company=<slug>`; `ClaimBySlug` reserves
+  exactly that company (via the alias registry), so a typed name that normalises differently
+  cannot land on a new one. `Claim` (a typed name) stays for unlisted companies.
+  `company_claimed` on the company read is any account row on the slug, in any status.
+- **`Account.CompanyName` is fixed at claim time and never re-typed.** A vacancy is created
+  with it and with `company_slug` pinned to `Account.CompanySlug` (`CanonicalCompanySlug`),
+  so a name that slugs differently cannot move it to another company. An edit keeps the
+  posting's own stored company and slug. A company name in a create/update HTTP request is
+  never read — see `job.go`'s `CreateVacancy`/`UpdateVacancy`.
 - **The website-seed side effect belongs to moderator *approval*, never to the automatic
   domain-match path.** `ConfirmClaim` activates on a match but never writes — by
   construction, a match can only happen when the website was already known and equal to
@@ -70,6 +75,18 @@ for the full design record.
   are scoped to "any manually-authored job" (`created_by IS NOT NULL`), correct for trusted
   staff and wrong for a self-service actor. `UpdateEmployerJob`/`CloseEmployerJob` add
   `created_by = ANY(ARRAY(SELECT employer_team(actor_id))) AND source = 'employer'` to the same shape.
+- **Delete is a soft close that hides the row from `jobs_read`.** `DeleteEmployerJob` sets
+  `closed_reason='employer_deleted'` (migration 0318); `jobs_read` excludes that reason
+  (migration 0320), so every public read, the employer's own `BySlug`/list and its analytics
+  stop seeing it with no filter of their own. Applications read the `jobs` table and keep it;
+  the candidate's tracked-application detail reads `jobs_read_all` (`GetJobBySlugForApplicant`),
+  the same projection without the filter, so a sent application stays readable. A migration
+  that adds a column replaces `jobs_read_all` AND `jobs_read`. `ReopenEmployerJob` only undoes
+  `employer_closed`, so a deleted vacancy stays gone; re-creating the same URL is the one way back.
+- **The dashboard list is authored plus collected.** `ListMine` merges `ListEmployerJobs` (the
+  team's own, scoped by `employer_team`) with `ListEmployerCollectedJobs` (the open postings of
+  the active company's slug, `active_employer_company`), read-only: edit, close and delete stay
+  scoped to authorship. Analytics and outbound clicks follow the company rule too.
 - **Facet derivation never touches moderation's private `derive()`.** Both `job.go`'s
   `deriveEmployer` and moderation's own `derive()` are thin wrappers around the same shared,
   exported primitives (`job.New`/`jobderive.Input`) — see
