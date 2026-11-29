@@ -68,7 +68,11 @@ model EmployerPendingClaim {
 }
 
 model EmployerClaim {
+  /** The company's name, for one the catalogue may not list yet. Ignored when `company_slug` is set. */
   company_name?: string;
+
+  /** The slug of a company the catalogue lists (`company_slug` of a job or company page). */
+  company_slug?: string;
   work_email?: string;
 }
 
@@ -86,47 +90,6 @@ model EmployerCompanyPatch {
   employee_count?: int64 | null;
   hq_country?: string | null;
   subindustry?: string | null;
-}
-
-/** `type` is "text", "boolean" or "select"; `options` are a select's choices. */
-model EmployerQuestion {
-  label?: string;
-  type?: string;
-  required?: boolean;
-  options?: string[];
-}
-
-/** `title` is required, and `url` too unless `apply_mode` is "freehire". */
-model EmployerVacancyCreate {
-  apply_mode?: string;
-  questions?: EmployerQuestion[];
-  url?: string;
-  title?: string;
-  location?: string;
-  remote?: boolean;
-  description?: string;
-  posted_at?: utcDateTime | null;
-  skills?: string[];
-  regions?: string[];
-  cities?: string[];
-  work_mode?: string;
-  employment_type?: string;
-  seniority?: string;
-  salary_min?: int64 | null;
-  salary_max?: int64 | null;
-  salary_currency?: string;
-  salary_period?: string;
-}
-
-/** An absent or null field is kept. */
-model EmployerVacancyPatch {
-  apply_mode?: string | null;
-  questions?: EmployerQuestion[] | null;
-  title?: string | null;
-  location?: string | null;
-  remote?: boolean | null;
-  description?: string | null;
-  posted_at?: utcDateTime | null;
 }
 
 model EmployerClosed {
@@ -169,7 +132,11 @@ op getEmployerCompany(): Data<EmployerCompany> | Problem;
 @patch
 op updateEmployerCompany(@body body: EmployerCompanyPatch): Data<EmployerCompany> | Problem;
 
-/** Every vacancy the caller published, newest first. */
+/**
+ * The caller's dashboard list, open first: the vacancies its team published (`source` is
+ * `employer`, editable; at most 200) and the open ones of its company collected from other
+ * sources (read-only; at most 200).
+ */
 @tag("Employer")
 @route("/employer/jobs")
 @get
@@ -193,6 +160,12 @@ op updateEmployerVacancy(@path slug: string, @body body: EmployerVacancyPatch): 
 @route("/employer/jobs/{slug}/close")
 @post
 op closeEmployerVacancy(@path slug: string): Data<EmployerClosed> | Problem;
+
+/** Deletes a vacancy the caller's team published; collected vacancies cannot be deleted. Final: reopen does not bring it back. */
+@tag("Employer")
+@route("/employer/jobs/{slug}")
+@delete
+op deleteEmployerVacancy(@path slug: string): Data<EmployerRemoved> | Problem;
 
 @tag("Employer")
 @route("/employer/jobs/{slug}/reopen")

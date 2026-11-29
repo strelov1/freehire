@@ -39,6 +39,19 @@ func encodeAddAtomResponse(response *AddAtomCreated, w http.ResponseWriter) erro
 	return nil
 }
 
+func encodeAddAvailabilityDatedResponse(response *AddAvailabilityDatedCreated, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(201)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeAddAvailabilityOverrideResponse(response *AddAvailabilityOverrideCreated, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
@@ -1108,6 +1121,12 @@ func encodeDeleteAtomResponse(response *DeleteAtomNoContent, w http.ResponseWrit
 	return nil
 }
 
+func encodeDeleteAvailabilityEntryResponse(response *DeleteAvailabilityEntryNoContent, w http.ResponseWriter) error {
+	w.WriteHeader(204)
+
+	return nil
+}
+
 func encodeDeleteAvailabilityRuleResponse(response *DeleteAvailabilityRuleNoContent, w http.ResponseWriter) error {
 	w.WriteHeader(204)
 
@@ -1154,6 +1173,19 @@ func encodeDeleteCompanyFeedbackResponse(response *DeleteCompanyFeedbackOK, w ht
 
 func encodeDeleteEmailResponse(response *DeleteEmailNoContent, w http.ResponseWriter) error {
 	w.WriteHeader(204)
+
+	return nil
+}
+
+func encodeDeleteEmployerVacancyResponse(response *DeleteEmployerVacancyOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
 
 	return nil
 }
@@ -1576,6 +1608,19 @@ func encodeGetAutofillProfileResponse(response *GetAutofillProfileOK, w http.Res
 	return nil
 }
 
+func encodeGetAvailabilityResponse(response *GetAvailabilityOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeGetBillingAttemptsResponse(response *BillingAttemptsHeaders, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	// Encoding response headers.
@@ -1736,6 +1781,19 @@ func encodeGetCVJobMatchResponse(response *GetCVJobMatchOK, w http.ResponseWrite
 }
 
 func encodeGetCVTailorContextResponse(response *GetCVTailorContextOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeGetDataJobResponse(response *GetDataJobOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -1973,19 +2031,6 @@ func encodeGetInviteResponse(response *GetInviteOK, w http.ResponseWriter) error
 }
 
 func encodeGetJobResponse(response *GetJobOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeGetJobFitResponse(response *FitAnalysisResponse, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -4086,6 +4131,19 @@ func encodePostJobAutoApplyRetryResponse(response *PostJobAutoApplyRetryOK, w ht
 	return nil
 }
 
+func encodePrefillEmployerVacancyResponse(response *PrefillEmployerVacancyOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodePrefillSubmissionResponse(response *PrefillSubmissionOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
@@ -4375,6 +4433,12 @@ func encodeReopenEmployerVacancyResponse(response *ReopenEmployerVacancyOK, w ht
 	if _, err := e.WriteTo(w); err != nil {
 		return errors.Wrap(err, "write")
 	}
+
+	return nil
+}
+
+func encodeReplaceAvailabilityWeeklyResponse(response *ReplaceAvailabilityWeeklyNoContent, w http.ResponseWriter) error {
+	w.WriteHeader(204)
 
 	return nil
 }
@@ -4699,7 +4763,7 @@ func encodeRunAutofillResponse(response *RunAutofillOK, w http.ResponseWriter) e
 	return nil
 }
 
-func encodeRunJobFitResponse(response RunJobFitRes, w http.ResponseWriter) error {
+func encodeRunMatchAnalysisResponse(response RunMatchAnalysisRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *FitAnalysisResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -4730,35 +4794,17 @@ func encodeRunJobFitResponse(response RunJobFitRes, w http.ResponseWriter) error
 	}
 }
 
-func encodeRunMatchAnalysisResponse(response RunMatchAnalysisRes, w http.ResponseWriter) error {
-	switch response := response.(type) {
-	case *FitAnalysisResponse:
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(200)
+func encodeSaveAvailabilityBookingResponse(response *SaveAvailabilityBookingOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
 
-		e := new(jx.Encoder)
-		response.Encode(e)
-		if _, err := e.WriteTo(w); err != nil {
-			return errors.Wrap(err, "write")
-		}
-
-		return nil
-
-	case *FitRefusal:
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(402)
-
-		e := new(jx.Encoder)
-		response.Encode(e)
-		if _, err := e.WriteTo(w); err != nil {
-			return errors.Wrap(err, "write")
-		}
-
-		return nil
-
-	default:
-		return errors.Errorf("unexpected response type: %T", response)
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
 	}
+
+	return nil
 }
 
 func encodeSaveBankedAnswerResponse(response *SaveBankedAnswerOK, w http.ResponseWriter) error {
@@ -4806,6 +4852,38 @@ func encodeSearchCitiesResponse(response *SearchCitiesOK, w http.ResponseWriter)
 
 	e := new(jx.Encoder)
 	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeSearchDataJobsResponse(response *JobSearchPageHeaders, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	// Encoding response headers.
+	{
+		h := uri.NewHeaderEncoder(w.Header())
+		// Encode "Cache-Control" header.
+		{
+			cfg := uri.HeaderParameterEncodingConfig{
+				Name:    "Cache-Control",
+				Explode: false,
+			}
+			if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+				if val, ok := response.CacheControl.Get(); ok {
+					return e.EncodeValue(conv.StringToString(val))
+				}
+				return nil
+			}); err != nil {
+				return errors.Wrap(err, "encode Cache-Control header")
+			}
+		}
+	}
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Response.Encode(e)
 	if _, err := e.WriteTo(w); err != nil {
 		return errors.Wrap(err, "write")
 	}

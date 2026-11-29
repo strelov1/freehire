@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	xhtml "golang.org/x/net/html"
 	"golang.org/x/time/rate"
 )
 
@@ -37,9 +38,20 @@ type sitemapBoard struct {
 	ignoreTelecommute bool
 	// parseDeadline is set only for providers whose stated calendar deadline is mapped.
 	parseDeadline func(json.RawMessage) *time.Time
-	http          sitemapBoardHTTP
-	limiter       waiter
-	maxNew        int
+	// applyURL reads the employer's own apply link off the posting page; nil or "" records none.
+	applyURL func(*xhtml.Node) string
+	// applicantCountries reads the countries from applicantLocationRequirements when jobLocation
+	// names none, for a remote board that states where the work may be done from.
+	applicantCountries bool
+	// maxAge drops a posting whose datePosted is older, for a board that keeps every posting in
+	// its sitemap long after the employer closed it. It also re-reads the stored postings each
+	// run instead of refreshing them by identity, since a stored posting ages too and only its
+	// page states its date; one dropped there is left out of the run, so the stale sweep closes it.
+	maxAge  time.Duration
+	now     func() time.Time
+	http    sitemapBoardHTTP
+	limiter waiter
+	maxNew  int
 }
 
 type sitemapBoardHTTP interface {
@@ -56,6 +68,7 @@ func newSitemapBoard(c sitemapBoardHTTP, provider, sitemapURL, country string, i
 		id:         id,
 		country:    country,
 		http:       c,
+		now:        time.Now,
 		limiter:    rate.NewLimiter(rate.Every(every), 1),
 		maxNew:     maxNew,
 	}
@@ -81,15 +94,18 @@ func (b sitemapBoard) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 	if len(locs) == 0 {
 		return nil, fmt.Errorf("%s: sitemap names no posting", b.provider)
 	}
-	var unseen []string
+	var unseen, stored []string
 	var jobs []Job
 	for _, loc := range locs {
 		id := b.id(loc)
-		if seen(id) {
+		switch {
+		case seen(id) && b.maxAge > 0:
+			stored = append(stored, loc)
+		case seen(id):
 			jobs = append(jobs, Job{ExternalID: id, URL: loc, SeenRefresh: true})
-			continue
+		default:
+			unseen = append(unseen, loc)
 		}
-		unseen = append(unseen, loc)
 	}
 	// A random slice, not the sitemap's first: a page that stays unreadable or is rejected stays
 	// unseen, and a fixed prefix would hand it the same slot every run while later pages starve.
@@ -98,6 +114,8 @@ func (b sitemapBoard) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 		log.Printf("%s: %d new postings past this run's bound of %d, deferred to later runs", b.provider, deferred, b.maxNew)
 		unseen = unseen[:b.maxNew]
 	}
+	// Stored postings are outside the bound: one left unread would be closed as gone.
+	unseen = append(unseen, stored...)
 	var answered atomic.Int64
 	read := fetchDetails(unseen, sitemapBoardDetailWorkers, func(loc string) (Job, bool) {
 		job, ok, err := b.detail(ctx, loc)
@@ -143,13 +161,16 @@ func (b sitemapBoard) detail(ctx context.Context, loc string) (Job, bool, error)
 		Title:          title,
 		Company:        company,
 		Location:       strings.Join(p.localities(), "; "),
-		Countries:      countriesFromCodes(p.countryCodes()),
+		Countries:      countriesFromCodes(b.countryCodes(p)),
 		Description:    sanitizeHTML(html.UnescapeString(p.Description)),
 		Remote:         remote,
 		WorkMode:       workModeFromRemote(remote),
 		EmploymentType: schemaEmploymentRaw(p.EmploymentType),
 		PostedAt:       NotFuture(parseRFC3339OrDate(p.DatePosted)),
 		IsTechHint:     b.techHint,
+	}
+	if b.maxAge > 0 && job.PostedAt != nil && b.now().Sub(*job.PostedAt) > b.maxAge {
+		return Job{}, false, nil
 	}
 	if b.parseDeadline != nil {
 		job.ApplicationDeadline = b.parseDeadline(p.ValidThrough)
@@ -160,6 +181,11 @@ func (b sitemapBoard) detail(ctx context.Context, loc string) (Job, bool, error)
 			salary.apply(&job, currency)
 		}
 	}
+	if b.applyURL != nil {
+		if target := b.applyURL(root); target != "" {
+			job.ApplyMethod, job.ExternalApplyURL = ApplyExternal, target
+		}
+	}
 	if job.Countries == nil && b.country != "" {
 		job.FallbackCountries = []string{b.country}
 	}
@@ -168,15 +194,18 @@ func (b sitemapBoard) detail(ctx context.Context, loc string) (Job, bool, error)
 
 // sitemapBoardPosting is the part of a posting page's JobPosting the board adapters read.
 type sitemapBoardPosting struct {
-	Title              string             `json:"title"`
-	Description        string             `json:"description"`
-	DatePosted         string             `json:"datePosted"`
-	ValidThrough       json.RawMessage    `json:"validThrough"`
-	EmploymentType     json.RawMessage    `json:"employmentType"`
-	JobLocationType    string             `json:"jobLocationType"`
-	JobLocation        sitemapBoardPlaces `json:"jobLocation"`
-	HiringOrganization sitemapldjsonOrg   `json:"hiringOrganization"`
-	BaseSalary         sitemapBoardSalary `json:"baseSalary"`
+	Title           string             `json:"title"`
+	Description     string             `json:"description"`
+	DatePosted      string             `json:"datePosted"`
+	ValidThrough    json.RawMessage    `json:"validThrough"`
+	EmploymentType  json.RawMessage    `json:"employmentType"`
+	JobLocationType string             `json:"jobLocationType"`
+	JobLocation     sitemapBoardPlaces `json:"jobLocation"`
+	// ApplicantLocationRequirements is read only by a board that sets applicantCountries.
+	// Kept raw so a shape the decoder rejects cannot fail a posting on a board that never reads it.
+	ApplicantLocationRequirements json.RawMessage    `json:"applicantLocationRequirements"`
+	HiringOrganization            sitemapldjsonOrg   `json:"hiringOrganization"`
+	BaseSalary                    sitemapBoardSalary `json:"baseSalary"`
 }
 
 // sitemapBoardSalary decodes baseSalary when it is a MonetaryAmount. schema.org also allows a bare
@@ -249,4 +278,14 @@ func (p sitemapBoardPosting) countryCodes() []string {
 		out = append(out, a.AddressCountry)
 	}
 	return out
+}
+
+func (b sitemapBoard) countryCodes(p sitemapBoardPosting) []string {
+	if codes := p.countryCodes(); b.applicantCountries && !slices.ContainsFunc(codes, func(c string) bool { return c != "" }) {
+		var areas schemaNamedAreas
+		if json.Unmarshal(p.ApplicantLocationRequirements, &areas) == nil {
+			return areas.Names()
+		}
+	}
+	return p.countryCodes()
 }

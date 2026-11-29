@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
+	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/ingest/applyform"
@@ -64,6 +65,9 @@ func (h *jobsHandlers) register(api fiber.Router, mw middleware, contract fiber.
 	api.Get("/jobs/:slug/copies", contract)
 	api.Get("/jobs/:slug/apply-form", contract)
 	api.Get("/jobs/:slug/skill-fit", contract)
+	// The paid API plans' reads with the employer links the public ones hide (data_jobs.go).
+	api.Get("/data/jobs/search", mw.key, mw.dataPlan, contract)
+	api.Get("/data/jobs/:slug", mw.key, mw.dataPlan, contract)
 	registerInterviewPrep(api, mw, contract)
 
 	// Moderator-authored jobs: create a hand-curated vacancy and edit it. Authenticated
@@ -101,6 +105,7 @@ func (h *jobsHandlers) ListJobs(ctx context.Context, _ apigen.ListJobsParams) (*
 		return nil, err
 	}
 	h.attachGhostToRows(ctx, jobs, views)
+	hideOrigins(ctx, views)
 
 	data, err := marshalRaws(views)
 	if err != nil {
@@ -212,13 +217,16 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 		view.ReferralAvailable = avail
 	}
 
-	// Recruiter contacts: offered only where a lookup can run, so nobody pays a click for a
-	// 422. Best-effort like the referral flag.
-	if h.recruiterContacts {
-		if d, err := h.queries.GetJobRecruiterDomain(ctx, job.PublicSlug); err == nil {
-			view.RecruiterContactsAvailable = d.Domain != ""
-		}
+	// The employer's site and logo, beside the employment type and pay range lifted out of
+	// enrichment. The same site host decides whether recruiter contacts are offered: only
+	// where a lookup can run, so nobody pays a click for a 422. Best-effort like the
+	// referral flag: a failed read leaves the site fields absent and contacts off.
+	var website, host string
+	if site, err := h.queries.GetCompanySite(ctx, job.CompanySlug); err == nil {
+		website, host = site.Website, site.Host
 	}
+	view.DetailFacts(website, host)
+	view.RecruiterContactsAvailable = h.recruiterContacts && host != ""
 
 	// Caller's own thumbs vote, overlaid only when signed in (OptionalAuth attaches
 	// the id on this public read). Best-effort: a lookup error leaves my_vote 0.
@@ -229,17 +237,21 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 	}
 
 	// Caller's own auto-apply status, a signed-in-only overlay like MyVote above. No row is
-	// the common case (nil, not logged); a lookup failure also degrades to nil. Scoped to
-	// autoApplyEnqueueSources so other jobs skip a query that could only come back empty.
-	if userID, ok := auth.UserIDFromContext(ctx); ok && autoApplyEnqueueSources[job.Source] {
+	// the common case (nil, not logged); a lookup failure also degrades to nil. Scoped to the
+	// sources auto-apply can queue (autoapply.Queueable, the enqueue gate) so other jobs skip
+	// a query that could only come back empty.
+	if userID, ok := auth.UserIDFromContext(ctx); ok && autoapply.Queueable(job.Source) {
 		if entry, err := h.queries.GetAutoApplyQueueEntryForJob(ctx, db.GetAutoApplyQueueEntryForJobParams{
 			UserID: userID, JobID: job.ID,
 		}); err == nil {
-			status := autoApplyEntryStatus(entry.ReviewDecision, entry.FailedAt, entry.BlockedAt)
+			status := string(autoapply.EntryStatusOf(entry.ReviewDecision, entry.FailedAt, entry.BlockedAt))
 			view.AutoApplyStatus = &status
 		}
 	}
 
+	if !isDataPlanRequest(ctx) {
+		view.HideOrigin()
+	}
 	raw, err := json.Marshal(view)
 	if err != nil {
 		return nil, err
