@@ -2,19 +2,35 @@ name: Wake SuperPlane on stuck PRs
 
 # Nothing else notices a pull request that went stale. SuperPlane's "Fix pull request
 # checks" fires only on a push to the PR (opened/reopened/synchronize) and gives up after
-# three attempts; nothing at all reacts to a conflict, because main moving on sends the
-# PR no event. So a PR with a red check or a conflict sits until a person looks.
+# three attempts; nothing at all reacts to a conflict or to main moving on, because main
+# moving on sends the PR no event. So a PR that is red, conflicting or just behind main
+# sits until a person looks.
 #
-# This posts a comment starting with `@superplaneagent` on such a PR, which wakes the
-# "Address PR feedback" canvas on the same PR. The comment is authored by
-# github-actions[bot], so that canvas's `On PR Comment` trigger must list it in
-# `allowedBots`, or the comment is dropped silently. A new task is deliberately NOT
-# opened: a task takes the PR over, and the original task then never closes.
+# Two things happen to an open, same-repo, non-draft, non-Dependabot PR (dependabot-stuck.yml
+# owns those) whose last commit is 6h+ old, so a branch somebody is still pushing to is
+# left alone:
 #
-# Stuck = a conflict (merge state DIRTY) or a failing check, on a same-repo, non-draft,
-# non-Dependabot PR (dependabot-stuck.yml owns those) whose last commit is 6h+ old, so
-# a branch somebody is still pushing to is left alone. At most one wake per 12h and three
-# per PR ever: after that it needs a person, and waking again only spends a run.
+# 1. Behind main with every check green: its branch is updated from main. Branch protection
+#    is strict, so such a PR cannot merge until it is, and nothing else updates it. The
+#    update goes out as CONTRIBUTORS_TOKEN, because a push made with GITHUB_TOKEN starts no
+#    workflows and the PR would wait forever for its required checks. Without that secret
+#    the step only says what it would have updated.
+#
+# 2. Conflicting (merge state DIRTY) or with a failing check, and SuperPlane's own: a
+#    comment starting with `@superplaneagent` wakes the "Address PR feedback" canvas on
+#    the same PR. That canvas first looks the PR up among its work orders and drops it
+#    silently when it is not there, so waking a PR SuperPlane does not know only spends a
+#    run (1100+ of them did, in November 2026). SuperPlane's own = the body links its work
+#    order (`.../work-order/<n>`), which every PR its Implement line opens carries.
+#    shortcut: a PR linked to a task afterwards through `link_pull_request` has no such
+#    link and is reported as needing a person; read the link from SuperPlane's API if that
+#    ever becomes common.
+#    The comment is authored by github-actions[bot], so the canvas's `On PR Comment`
+#    trigger must list it in `allowedBots`. A new task is deliberately NOT opened: a task
+#    takes the PR over, and the original task then never closes. At most one wake per 12h
+#    and three per PR ever: after that it needs a person.
+#
+# Any other stuck PR is listed in the run's notices as needing a person.
 #
 # Never checks out or runs PR code; it reads metadata through the API only.
 
@@ -32,7 +48,7 @@ concurrency:
 jobs:
   wake:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       pull-requests: write
       issues: write
@@ -41,45 +57,82 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      UPDATE_TOKEN: ${{ secrets.CONTRIBUTORS_TOKEN }}
     steps:
-      - name: Comment on each stuck PR
+      - name: Update or wake each stuck PR
         run: |
           set -euo pipefail
           marker='<!-- superplane-wake -->'
           quiet=$(date -u -d '6 hours ago' +%Y-%m-%dT%H:%M:%SZ)
           recent=$(date -u -d '12 hours ago' +%Y-%m-%dT%H:%M:%SZ)
 
-          # Commits and comments are read per candidate: asking for them in the list
-          # trips GitHub's GraphQL node limit well before every open PR is listed.
+          # Merge state, checks, commits and comments are read per PR: the list often
+          # reports mergeStateStatus UNKNOWN (GitHub computes it lazily), and asking for
+          # commits and comments in the list trips GitHub's GraphQL node limit.
           gh pr list --state open --limit 500 \
-            --json number,isDraft,isCrossRepository,author,mergeStateStatus,statusCheckRollup \
+            --json number,isDraft,isCrossRepository,author,body \
             --jq ".[]
               | select(.isDraft | not) | select(.isCrossRepository | not)
               | select(.author.login != \"app/dependabot\" and .author.login != \"dependabot\")
-              | .failing = ([.statusCheckRollup[]
-                  | select((.conclusion // .state) as \$s | [\"FAILURE\",\"ERROR\",\"TIMED_OUT\"] | index(\$s))
-                  | (.name // .context)] | unique)
-              | select(.mergeStateStatus == \"DIRTY\" or (.failing | length > 0))
-              | {number, conflict: (.mergeStateStatus == \"DIRTY\"), failing}" > stuck.jsonl
+              | {number, known: ((.body // \"\") | test(\"/work-order/[0-9]+\"))}" > open.jsonl
 
           failed=0
           while IFS= read -r pr; do
             number=$(jq -r .number <<<"$pr")
-            due=$(gh pr view "$number" --json commits,comments --jq "
-              (.commits[-1].committedDate < \"$quiet\")
-              and ([.comments[] | select(.body | contains(\"$marker\")) | .createdAt] as \$w
-                   | (\$w | length) < 3 and (\$w | max // \"\") < \"$recent\")")
-            if [ "$due" != true ]; then
-              echo "#$number is busy or already woken"
+            # Only the latest run of each check counts: a superseded run (often CANCELLED,
+            # or a FAILURE a rerun fixed) sits next to the newer run of the same check.
+            view=$(gh pr view "$number" --json mergeStateStatus,statusCheckRollup,commits,comments --jq "
+              ([.statusCheckRollup[]
+                | {n: ((.workflowName // \"\") + \"/\" + (.name // .context)), label: (.name // .context),
+                   s: (.conclusion // .state), t: (.startedAt // \"\")}]
+               | group_by(.n) | map(max_by(.t))) as \$latest
+              | {
+              state: .mergeStateStatus,
+              failing: ([\$latest[] | select(.s as \$s | [\"FAILURE\",\"ERROR\",\"TIMED_OUT\"] | index(\$s)) | .label]
+                        | unique | join(\", \")),
+              green: (\$latest | all(.s as \$s | [\"SUCCESS\",\"NEUTRAL\",\"SKIPPED\"] | index(\$s) != null)),
+              quiet: (.commits[-1].committedDate < \"$quiet\"),
+              wakeable: ([.comments[] | select(.body | contains(\"$marker\")) | .createdAt] as \$w
+                         | (\$w | length) < 3 and (\$w | max // \"\") < \"$recent\")}")
+            state=$(jq -r .state <<<"$view")
+            failing=$(jq -r .failing <<<"$view")
+            if [ "$(jq -r .quiet <<<"$view")" != true ]; then
+              echo "#$number is busy"
+              continue
+            fi
+
+            # Behind and red falls through to the wake below, like any red PR.
+            if [ "$state" = BEHIND ] && [ -z "$failing" ]; then
+              if [ "$(jq -r .green <<<"$view")" != true ]; then
+                echo "#$number is behind main but not green yet"
+              elif [ -z "$UPDATE_TOKEN" ]; then
+                echo "::notice::#$number is green and behind main; set CONTRIBUTORS_TOKEN to update it"
+              elif GH_TOKEN="$UPDATE_TOKEN" gh pr update-branch "$number"; then
+                echo "#$number updated from main"
+              else
+                echo "::warning::update of #$number failed"
+                failed=1
+              fi
+              continue
+            fi
+
+            if [ "$state" != DIRTY ] && [ -z "$failing" ]; then
+              continue
+            fi
+            if [ "$(jq -r .known <<<"$pr")" != true ]; then
+              echo "::notice::#$number is stuck (${state}${failing:+, failing: $failing}) and is not SuperPlane's; it needs a person"
+              continue
+            fi
+            if [ "$(jq -r .wakeable <<<"$view")" != true ]; then
+              echo "#$number was already woken"
               continue
             fi
             {
               echo "@superplaneagent this pull request is stuck; get it mergeable."
               echo
-              if [ "$(jq -r .conflict <<<"$pr")" = true ]; then
+              if [ "$state" = DIRTY ]; then
                 echo "- It conflicts with main. Run \`git fetch origin main\` (unshallow first if the clone is shallow), merge \`origin/main\` into this branch, resolve the conflicts keeping both sides' intent, commit the merge and push. Merge, do not rebase: a rebase needs a force push."
               fi
-              failing=$(jq -r '.failing | join(", ")' <<<"$pr")
               if [ -n "$failing" ]; then
                 echo "- Failing checks: $failing. Read their logs (\`gh run view --log-failed\`), fix the cause, push. A flake gets \`gh run rerun --failed\`, never a weakened check."
               fi
@@ -92,5 +145,5 @@ jobs:
               echo "::warning::wake of #$number failed"
               failed=1
             fi
-          done < stuck.jsonl
+          done < open.jsonl
           exit "$failed"
