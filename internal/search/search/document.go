@@ -48,8 +48,9 @@ type JobDocument struct {
 	// the attribute, so omitting it would make source_type_exclude=aggregator drop every
 	// unclassified posting.
 	SourceType string `json:"source_type"`
-	// MultiCountry is true when the posting names more than one country: its geography is a
-	// reach list (a worldwide remote role), not one place. It backs `countries_only`. Written
+	// MultiCountry is true when the posting names more than one country and is not hybrid or
+	// onsite: its geography is a reach list (a worldwide remote role), not one place. Offices in
+	// several countries stay single-place postings, so they keep showing under countries_only. It backs `countries_only`. Written
 	// only when true, so the negative is asked as NOT of the positive (see countries_only in
 	// query_filter.go), which also reaches documents indexed before the attribute existed.
 	MultiCountry bool `json:"multi_country,omitempty"`
@@ -116,7 +117,7 @@ func FromJob(j db.Job, sourceType string) (JobDocument, error) {
 		AIArchetype:  aiarchetype.Derive(j.Skills, category),
 		RoleType:     roletype.Derive(j.Title),
 		SourceType:   sourceType,
-		MultiCountry: len(view.Countries) > 1,
+		MultiCountry: multiCountry(view),
 		AIInterview:  view.AIInterviewReports > 0,
 	}
 	if eff := jobview.EffectivePostedAt(j.PostedAt, j.CreatedAt, time.Now()); eff.Valid {
@@ -137,7 +138,12 @@ func FromJob(j db.Job, sourceType string) (JobDocument, error) {
 // every writer that merges a closure gets the refreshed marker.
 func (d *JobDocument) MergeClosureGeography(g jobview.ClosureGeo) {
 	d.Job.MergeClosureGeography(g)
-	d.MultiCountry = len(d.Countries) > 1
+	d.MultiCountry = multiCountry(d.Job)
+}
+
+// multiCountry: an unknown work mode counts as reach, since most remote postings omit it.
+func multiCountry(j jobview.Job) bool {
+	return len(j.Countries) > 1 && j.WorkMode != "hybrid" && j.WorkMode != "onsite"
 }
 
 // AttachApplyQuestions sets the document's apply_questions from a batch's counts

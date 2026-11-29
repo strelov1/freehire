@@ -36,7 +36,7 @@ describe('countriesOnly', () => {
   });
 
   it('labels the filter without naming a selection it may not enforce', () => {
-    expect(COUNTRIES_ONLY_LABEL).toBe('Only jobs located in one country');
+    expect(COUNTRIES_ONLY_LABEL).toBe('Hide remote jobs open to many countries');
   });
 
   // The digest matcher replays the stored query, so the alert must mail the same set.

@@ -293,10 +293,10 @@ export function appliesCountriesOnly(f: JobFilters): boolean {
   return f.countriesOnly && (f.facets.countries?.include.length ?? 0) > 0;
 }
 
-/** The modifier's checkbox and chip text. It names what the filter does — keep postings
- *  bound to one country — rather than the selection, which can be several countries or sit
+/** The modifier's checkbox and chip text. It names what the filter does — drop remote
+ *  postings that reach many countries — rather than the selection, which can be several countries or sit
  *  beside a region that widens the geography group. */
-export const COUNTRIES_ONLY_LABEL = 'Only jobs located in one country';
+export const COUNTRIES_ONLY_LABEL = 'Hide remote jobs open to many countries';
 
 export const isPhysicalMode = (m: string) => m === 'hybrid' || m === 'onsite';
 

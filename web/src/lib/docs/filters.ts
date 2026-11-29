@@ -230,9 +230,9 @@ export const FILTER_EXTRAS: FilterRow[] = [
   {
     param: 'countries_only',
     type: 'boolean',
-    label: 'Only inside the selected country',
+    label: 'Hide remote jobs open to many countries',
     values:
-      'true — keeps only postings whose geography is one country, dropping a worldwide remote role that merely lists the selected country among many. Read only beside an included `countries` value; alone it changes nothing',
+      'true — drops postings open to more than one country unless they are hybrid or onsite, so a worldwide remote role that merely lists the selected country among many disappears while offices in several countries stay. Read only beside an included `countries` value; alone it changes nothing',
   },
 ];
 

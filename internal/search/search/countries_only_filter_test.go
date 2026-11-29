@@ -65,6 +65,13 @@ func TestFromJob_MultiCountry(t *testing.T) {
 	if !many.MultiCountry {
 		t.Error("a two-country posting must be multi_country")
 	}
+	offices, err := FromJob(db.Job{ID: 3, PublicSlug: "of", Countries: []string{"ch", "de"}, WorkMode: "hybrid"}, "")
+	if err != nil {
+		t.Fatalf("FromJob: %v", err)
+	}
+	if offices.MultiCountry {
+		t.Error("a hybrid posting with offices in two countries must not be multi_country")
+	}
 }
 
 // The closure union widens Countries AFTER FromJob, so the marker must follow it; a

@@ -21,7 +21,7 @@ describe('country-only checkbox', () => {
     const store = new FilterStore(new URLSearchParams('countries=ch'));
     render(LocationPane, { store });
 
-    await fireEvent.click(screen.getByRole('checkbox', { name: /Only jobs located in one country/ }));
+    await fireEvent.click(screen.getByRole('checkbox', { name: /Hide remote jobs open to many countries/ }));
 
     expect(store.value.countriesOnly).toBe(true);
     expect(store.params.get('countries_only')).toBe('true');
@@ -32,9 +32,19 @@ describe('country-only checkbox', () => {
     staged.seed(new FilterStore(new URLSearchParams('countries=ch')).value);
     render(LocationPane, { store: staged });
 
-    await fireEvent.click(screen.getByRole('checkbox', { name: /Only jobs located in one country/ }));
+    await fireEvent.click(screen.getByRole('checkbox', { name: /Hide remote jobs open to many countries/ }));
 
     expect(staged.value.countriesOnly).toBe(true);
     expect(staged.params().get('countries_only')).toBe('true');
+  });
+
+  it('drops the staged modifier with the last included country', () => {
+    const staged = new StagedFilters();
+    staged.seed(new FilterStore(new URLSearchParams('countries=ch&countries_only=true')).value);
+
+    staged.remove('countries', 'ch');
+    staged.add('countries', 'de');
+
+    expect(staged.value.countriesOnly).toBe(false);
   });
 });
