@@ -92,12 +92,12 @@ Send a full-access key as `Authorization: Bearer <token>`, or use the OAuth acce
 | --- | --- | --- | --- | --- | --- | --- |
 | Guest | none | none | no | 300 per IP for ordinary reads (`/jobs/search`, `/jobs/{slug}` and the rest), plus a separate 300 per IP for `/agent/jobs/search` | 100 | free |
 | Free account | full-access key or OAuth (without one, the request is a guest's) | free sign-up | no | 300 per account, shared by ordinary reads and agent search | 100 | free |
-| API plan | full-access key or OAuth | any freehire account | yes, under the data licence | 1,200 per account, shared by ordinary reads and agent search | 100 | $29 / month ($39 from 1 December 2026) |
-| Data plan | full-access key or OAuth | any freehire account | yes, under the data licence | 6,000 per account on the Data endpoints (`/data/jobs/search`, `/data/jobs/{slug}`), counted apart; the API plan's 1,200 everywhere else | 100 | $99 / month ($129 from 1 December 2026) |
+| API plan | full-access key or OAuth | any freehire account | yes, under the data licence | 1,200 per account, shared by ordinary reads and agent search; the original-link endpoints are counted apart, also at 1,200 | 100 | $29 / month ($39 from 1 December 2026) |
+| Data plan | full-access key or OAuth | any freehire account | yes, under the data licence | 6,000 per account on the original-link endpoints (`/data/jobs/search`, `/data/jobs/{slug}`), counted apart; the API plan's 1,200 everywhere else | 100 | $99 / month ($129 from 1 December 2026) |
 
 Pro and Ultra accounts (the AI job-search plans, which do not license the data) read at 800 and 1,000 requests per 60 seconds. Every tier gets the same filters, and no paid or free tier has a daily request cap. Prices are monthly, as of November 2026; [freehire.me/pricing](https://freehire.me/pricing) shows what is charged today.
 
-Job reads do not carry the employer's own links: `url` is empty and `source_url` absent wherever `apply_url`, the freehire redirect to the same page, is set. The Data plan's endpoints serve both. The account shares one budget across its full-access API keys and OAuth connections, including public REST reads and agent search. A browser session cookie does not select the paid API rate.
+Job reads do not carry the employer's own links: `url` is empty and `source_url` absent wherever `apply_url`, the freehire redirect to the same page, is set. The `/data/jobs` endpoints serve both to either paid API plan. The account shares one budget across its full-access API keys and OAuth connections, including public REST reads and agent search. A browser session cookie does not select the paid API rate.
 
 The limit counts HTTP requests, not returned listings or unique vacancies. A page containing 100 listings costs one request. Re-fetching the same page or vacancy costs another request, including when the data has not changed. There is no separate cooldown for refreshing a vacancy.
 
@@ -193,8 +193,6 @@ Endpoints marked “Session or API key” accept either; endpoints marked “Ses
 This reference covers every endpoint you can call. A handful are deliberately left out because calling them directly is meaningless: the Gmail and calendar consent redirects (`/me/gmail/connect`, `/me/calendar/connect`, and their callbacks), which only a browser can complete; the Telegram bot webhook; the browser-tool websocket relay; the sitemap-cursor helpers behind `/sitemap.xml`; and the `/og/*.png` social-preview cards, which render an image rather than answer with JSON.
 
 Managing API keys (`POST`, `GET` and `DELETE` on `/me/api-keys`) is not documented here, because no API client can call it. Those endpoints accept only the browser session cookie, and additionally require a freshly proven identity — a password re-entry or a sign-in-provider check — that a script has no way to supply. Create and revoke keys in your account instead, at [freehire.me/my/integrations/api-keys](https://freehire.me/my/integrations/api-keys); the plaintext token is shown exactly once, at creation, so store it then.
-
-The `/jobs/{slug}/fit` endpoints are pre-rename aliases of `/jobs/{slug}/match-analysis` and hit the same handlers. They still work, so existing clients do not break — use the match-analysis paths in new code.
 
 Most of this API is also a CLI. If you are writing an agent rather than an integration, `freehire` covers the same surface with less ceremony — search, tracking, the inbox and CV tailoring — over one API key.
 
@@ -4849,7 +4847,8 @@ Starts a claim: reserves the company and mails a code to the work email.
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
-| `company_name` | string | no |  |
+| `company_name` | string | no | The company's name, for one the catalogue may not list yet. Ignored when `company_slug` is set. |
+| `company_slug` | string | no | The slug of a company the catalogue lists (`company_slug` of a job or company page). |
 | `work_email` | string | no |  |
 
 ```bash
@@ -5014,6 +5013,22 @@ Publishes, or idempotently updates the caller's own vacancy at the same URL.
 
 ```bash
 curl -X POST "https://freehire.me/api/v1/employer/jobs" -b cookies.txt
+```
+
+### `POST /employer/jobs/prefill`
+
+**Auth:** Session only
+
+Reads a vacancy link into draft values for the publish form; writes nothing. A vacancy already in the catalogue returns its stored fields.
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `url` | string | no | The job posting URL to parse. |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/employer/jobs/prefill" -b cookies.txt -H 'Content-Type: application/json' -d '{"url":"https://example.com/jobs/123"}'
 ```
 
 ### `PATCH /employer/jobs/{slug}`

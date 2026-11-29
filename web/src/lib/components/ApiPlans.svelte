@@ -65,6 +65,7 @@
         perks: [
           '1,200 requests per minute, up to 100 results per page',
           'Every search filter and company data',
+          'The original employer link of every job',
           'Store and show the postings in your product, under the data licence',
         ],
       },
@@ -75,7 +76,6 @@
         perks: [
           'Everything in API',
           '6,000 requests per minute on the Data endpoints',
-          'The original employer link of every job',
           'Daily bulk catalogue files',
         ],
       },
