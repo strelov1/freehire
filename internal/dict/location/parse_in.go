@@ -159,6 +159,8 @@ func (p *parseState) cleanToken(tok string) (_ string, parenthetical, ok bool) {
 	// string. Skipping also keeps it out of the dash-split below.
 	// "Remote within Canada" -> "canada"; see stripPlacePreposition.
 	tok = stripWorkmodeWords(stripPlacePreposition(tok))
+	// After the work-mode strip, so the known-place guard sees the same token that resolves.
+	tok = stripStoreCode(tok)
 	return tok, parenthetical, tok != ""
 }
 
