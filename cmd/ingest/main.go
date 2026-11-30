@@ -175,6 +175,11 @@ func run() int {
 	// tally records which of the two writes each posting took (see writeTally).
 	tally := newWriteTally()
 	store := newDBStore(pool, enrich.Version, crawled, tally, seen)
+	// Fail the run rather than ingest every blocked company because the list could not be read.
+	if store.blocked, err = loadCompanyBlocklist(ctx, db.New(pool)); err != nil {
+		log.Printf("database: %v", err)
+		return 1
+	}
 	runner := pipeline.Runner{
 		Registry:    registry,
 		Store:       store,

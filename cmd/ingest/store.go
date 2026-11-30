@@ -33,6 +33,8 @@ type dbStore struct {
 	targetVersion int32
 	crawled       *crawledSet
 	tally         *writeTally
+	// blocked is ingest_company_blocklist; nil blocks nothing. Set once in main before the first save.
+	blocked *companyBlocklist
 	// seen decides what the seen-set withholds, and so what a hydrating adapter re-fetches.
 	seen seenPolicy
 	// websites holds the company slugs whose website this run has already offered, so one
@@ -117,13 +119,19 @@ var errCheapFenced = errors.New("cheap write fenced by a concurrent state change
 // maxFencedAttempts bounds how often one posting's cheap write may lose to a concurrent change before save reports an error; the next crawl retries it.
 const maxFencedAttempts = 3
 
+// errCompanyBlocked is persist's report that the resolved identity is on the blocklist.
+var errCompanyBlocked = errors.New("company blocked")
+
 // persist refreshes activity when the stored posting matches, leaving the jobs tuple alone.
 // Edited, closed and absent postings take the full write. A fenced match must be retried in a
 // fresh transaction before either path can run again.
-func persist(ctx context.Context, tx pgx.Tx, qtx *db.Queries, p db.UpsertJobParams) (written, error) {
+func persist(ctx context.Context, tx pgx.Tx, qtx *db.Queries, p db.UpsertJobParams, blocked *companyBlocklist) (written, error) {
 	p, err := job.ResolveUpsertIdentity(ctx, tx, p)
 	if err != nil {
 		return written{}, err
+	}
+	if blocked.blocks(p.CompanySlug, p.Source) {
+		return written{}, errCompanyBlocked
 	}
 	cheap, err := qtx.RefreshUnchangedJob(ctx, db.RefreshUnchangedJobParams{
 		Source:               p.Source,
@@ -274,8 +282,18 @@ func (s *dbStore) saveOnce(ctx context.Context, j job.Job, form *applyform.Form,
 		// an existing URL after a title edit. An unchanged recrawl must stay cheap.
 	}
 
+	// Checked before and (in persist) after identity resolution; the early exit spares the transaction's lookups.
+	if s.blocked.blocks(params.CompanySlug, params.Source) {
+		s.tally.recordBlocked(params.Source)
+		return nil
+	}
+
 	qtx := s.q.WithTx(tx)
-	saved, err := persist(ctx, tx, qtx, params)
+	saved, err := persist(ctx, tx, qtx, params, s.blocked)
+	if errors.Is(err, errCompanyBlocked) {
+		s.tally.recordBlocked(params.Source)
+		return nil
+	}
 	if err != nil {
 		return err
 	}

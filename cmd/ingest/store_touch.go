@@ -39,7 +39,8 @@ func (s *dbStore) Touch(ctx context.Context, source, externalID string, deadline
 			return "", fmt.Errorf("touch job %s/%s: %w", source, externalID, err)
 		}
 		companySlug = touched.CompanySlug
-		if touched.Deferred {
+		// A re-listing must not undo a takedown: a blocked company's closed posting stays closed.
+		if touched.Deferred && !s.blocked.blocks(companySlug, source) {
 			if companySlug, err = s.reopenAndRederive(ctx, params); err != nil {
 				return "", fmt.Errorf("reopen job %s/%s: %w", source, externalID, err)
 			}
@@ -50,6 +51,12 @@ func (s *dbStore) Touch(ctx context.Context, source, externalID string, deadline
 	// saved) would fall out of the crawled-set and its removed offers would never close.
 	if s.crawled != nil {
 		s.crawled.record(source, companySlug)
+	}
+	// The touch only learns the company from the stored row, so a blocked company's posting is
+	// closed here instead of kept alive (a no-op for one that is already closed).
+	if s.blocked.blocks(companySlug, source) {
+		s.tally.recordBlocked(source)
+		return companySlug, s.Close(ctx, source, externalID)
 	}
 	// A touch IS the cheap write for a hydrating source: TouchJob refreshes liveness and writes
 	// no content, the same bargain RefreshUnchangedJob makes on the board path. Counting it keeps

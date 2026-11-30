@@ -19,10 +19,22 @@ type writeTally struct {
 	// fenced counts attempts a concurrent state change refused (job_activity's state fence), so a
 	// provider that keeps racing its own closers or rekeys shows up in the run's one summary line.
 	fenced map[string]int
+	// blocked counts postings skipped by ingest_company_blocklist.
+	blocked map[string]int
 }
 
 func newWriteTally() *writeTally {
-	return &writeTally{cheap: map[string]int{}, total: map[string]int{}, fenced: map[string]int{}}
+	return &writeTally{cheap: map[string]int{}, total: map[string]int{}, fenced: map[string]int{}, blocked: map[string]int{}}
+}
+
+// recordBlocked notes one posting skipped by the company blocklist. Nil-safe, like record.
+func (w *writeTally) recordBlocked(provider string) {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.blocked[provider]++
 }
 
 // recordFenced notes one fenced attempt. Nil-safe, like record.
@@ -63,9 +75,12 @@ func (w *writeTally) summary() string {
 		seen[p] = true
 		providers = append(providers, p)
 	}
-	for p := range w.fenced {
-		if !seen[p] {
-			providers = append(providers, p)
+	for _, m := range []map[string]int{w.fenced, w.blocked} {
+		for p := range m {
+			if !seen[p] {
+				seen[p] = true
+				providers = append(providers, p)
+			}
 		}
 	}
 	sort.Strings(providers)
@@ -78,6 +93,9 @@ func (w *writeTally) summary() string {
 		}
 		if n := w.fenced[p]; n > 0 {
 			part += fmt.Sprintf(" fenced=%d", n)
+		}
+		if n := w.blocked[p]; n > 0 {
+			part += fmt.Sprintf(" blocked=%d", n)
 		}
 		parts = append(parts, part)
 	}
