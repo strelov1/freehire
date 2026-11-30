@@ -251,3 +251,23 @@ func TestTouch_CountsAsACheapWrite(t *testing.T) {
 		t.Errorf("tally = %q, want %q — the touch is a cheap write and must be counted", got, want)
 	}
 }
+
+// A posting from a blocklisted company is dropped without a write, and counted.
+func TestSave_BlockedCompanyIsNotWritten(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	tally := newWriteTally()
+	store := newDBStore(pool, 1, newCrawledSet(), tally, defaultSeenPolicy())
+	store.blocked = newCompanyBlocklist([]db.ListIngestCompanyBlocklistRow{{CompanySlug: "acme"}})
+
+	if err := store.Save(ctx, cheapPosting("acme:blocked-1", "Backend Engineer")); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE external_id = 'acme:blocked-1'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("jobs written = %d (err %v), want 0", n, err)
+	}
+	if got, want := tally.summary(), "lever blocked=1"; got != want {
+		t.Errorf("tally = %q, want %q", got, want)
+	}
+}

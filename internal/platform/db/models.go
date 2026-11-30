@@ -966,6 +966,16 @@ type InboxDigestDelivery struct {
 	SchedulingActivityIds []int64            `json:"scheduling_activity_ids"`
 }
 
+// Companies cmd/ingest skips: a job whose company slug matches (and whose source matches, or the row has no source) is not written. Loaded once per ingest process.
+type IngestCompanyBlocklist struct {
+	// jobs.company_slug of the blocked employer, matched exactly.
+	CompanySlug string `json:"company_slug"`
+	// jobs.source the block applies to; NULL blocks the company on every source.
+	Source    pgtype.Text        `json:"source"`
+	Reason    string             `json:"reason"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 // Per (provider, shard) scheduling state: when the run is next due, whether a tick has claimed it, and how the last run ended. Machine-owned; curator settings live in ingest_schedule.
 type IngestRunState struct {
 	Provider       string             `json:"provider"`
