@@ -1,6 +1,6 @@
 // Builds web/static/geo-cities.json, the city coordinates the jobs map places bubbles
-// with, from GeoNames' cities15000 dump (cities over 15,000 people; CC BY 4.0, credited
-// on the map). Run it again to refresh:
+// with, from GeoNames' cities15000 dump (cities over 15,000 people, and capitals; CC BY
+// 4.0, credited on the map). Run it again to refresh:
 //
 //   curl -sSfO https://download.geonames.org/export/dump/cities15000.zip
 //   unzip cities15000.zip && node web/scripts/build-geo-cities.mjs cities15000.txt
@@ -21,7 +21,7 @@ const OUT_PATH = fileURLToPath(new URL('../static/geo-cities.json', import.meta.
 const ALTERNATES_MIN_POPULATION = 500_000;
 
 // Latin-script names only: sources write Latin, and other scripts would only add bytes.
-const LATIN = /^[\u0000-ɏḀ-ỿ]+$/;
+const LATIN = /^[ -ɏḀ-ỿ]+$/;
 
 /** The key `placeCities` looks names up by; must stay identical to `cityKey` in
  *  src/lib/worldMap.ts (the test checks the two agree through `placeCities`). */
