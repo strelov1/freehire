@@ -106,41 +106,44 @@
   const PANEL_ID = 'sidepanel-panel';
   let activeTab = $state<'match' | 'chat'>('match');
 
+  // The listeners onMount registers below. They read only this instance's state, so
+  // they live at its top level: one closure per panel, not one per mount.
+  // Re-run the match when the user switches tabs or a page finishes loading,
+  // so the card tracks whatever job page is in front — like the reference.
+  // The same event is what notices a genuine page change for the chat: see
+  // `handlePageChange`.
+  const refresh = () => {
+    if (user) void handlePageChange();
+    else pageRequestId++;
+  };
+  const onUpdated = (_id: number, info: { status?: string }) => {
+    if (info.status === 'complete') refresh();
+  };
+
+  // An answer the user types on the page themselves has to move the panel's
+  // counter, or the plan reports the form as less finished than it is. The page
+  // says only that something changed (debounced there); the plan is rebuilt from
+  // a fresh read, which is the one account that cannot drift.
+  const onPageMessage = (message: RuntimeMessage) => {
+    if (message.kind === 'FORM_CHANGED') void refreshPlan();
+  };
+
+  // The panel regaining focus is the other moment worth re-reading on: the user
+  // has just been on the page, quite possibly answering a question there.
+  const onFocus = () => {
+    if (user) void refreshPlan();
+    else pageRequestId++;
+  };
+
   onMount(() => {
     track('panel_open');
     // The conversation is created lazily on the first message, so an idle panel
     // starts nothing; a conversation held earlier is repainted here.
     void restoreSession().finally(() => (authReady = true));
 
-    // Re-run the match when the user switches tabs or a page finishes loading,
-    // so the card tracks whatever job page is in front — like the reference.
-    // The same event is what notices a genuine page change for the chat: see
-    // `handlePageChange`.
-    const refresh = () => {
-      if (user) void handlePageChange();
-      else pageRequestId++;
-    };
     browser.tabs.onActivated.addListener(refresh);
-    const onUpdated = (_id: number, info: { status?: string }) => {
-      if (info.status === 'complete') refresh();
-    };
     browser.tabs.onUpdated.addListener(onUpdated);
-
-    // An answer the user types on the page themselves has to move the panel's
-    // counter, or the plan reports the form as less finished than it is. The page
-    // says only that something changed (debounced there); the plan is rebuilt from
-    // a fresh read, which is the one account that cannot drift.
-    const onPageMessage = (message: RuntimeMessage) => {
-      if (message.kind === 'FORM_CHANGED') void refreshPlan();
-    };
     browser.runtime.onMessage.addListener(onPageMessage);
-
-    // The panel regaining focus is the other moment worth re-reading on: the user
-    // has just been on the page, quite possibly answering a question there.
-    const onFocus = () => {
-      if (user) void refreshPlan();
-      else pageRequestId++;
-    };
     window.addEventListener('focus', onFocus);
 
     return () => {
