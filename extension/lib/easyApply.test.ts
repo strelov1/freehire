@@ -131,12 +131,14 @@ describe('the Easy Apply upload button expression', () => {
   it('points at "Upload resume" on the resume step', () => {
     load('step2-resume');
     Element.prototype.scrollIntoView ??= () => {};
+    // oxlint-disable-next-line no-eval -- the expression is JS source for CDP's Runtime.evaluate; running the string is the test
     const point = (0, eval)(easyApplyUploadButtonExpression()) as { x: number; y: number } | null;
     expect(point).not.toBeNull();
   });
 
   it('finds nothing on a step without the resume picker', () => {
     load('step3-questions');
+    // oxlint-disable-next-line no-eval -- the same page expression, run the way the debugger runs it
     expect((0, eval)(easyApplyUploadButtonExpression())).toBeNull();
   });
 });
