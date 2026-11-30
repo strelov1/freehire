@@ -201,7 +201,11 @@
           {:else if focusCountry && cityTable === null}
             {s.citiesFailed}
           {:else if cityPlaces.length && countries.length === 1}
-            {format(s.placedShare, { placed: fmt(placed), total: fmt(countryTotal) })}
+            <span>{format(s.placedShare, { placed: fmt(placed), total: fmt(countryTotal) })}</span>
+            <!-- City coordinates are GeoNames data, whose CC BY licence asks for this credit. -->
+            · <a href="https://www.geonames.org/" target="_blank" rel="noopener" class="underline hover:text-foreground"
+              >GeoNames</a
+            >
           {/if}
         </span>
       </div>
