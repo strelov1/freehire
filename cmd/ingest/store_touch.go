@@ -39,16 +39,18 @@ func (s *dbStore) Touch(ctx context.Context, source, externalID string, deadline
 			return "", fmt.Errorf("touch job %s/%s: %w", source, externalID, err)
 		}
 		companySlug = touched.CompanySlug
-		if touched.Deferred {
-			// A re-listing must not undo a takedown: a blocked company's closed posting stays closed.
-			if s.blocked.blocks(companySlug, source) {
-				s.tally.recordBlocked(source)
-				return companySlug, nil
-			}
+		// A re-listing must not undo a takedown: a blocked company's closed posting stays closed.
+		if touched.Deferred && !s.blocked.blocks(companySlug, source) {
 			if companySlug, err = s.reopenAndRederive(ctx, params); err != nil {
 				return "", fmt.Errorf("reopen job %s/%s: %w", source, externalID, err)
 			}
 		}
+	}
+	// The touch only learns the company from the stored row, so a blocked company's posting is
+	// closed here instead of kept alive (a no-op for one that is already closed).
+	if s.blocked.blocks(companySlug, source) {
+		s.tally.recordBlocked(source)
+		return companySlug, s.Close(ctx, source, externalID)
 	}
 	// Record the company as crawled, exactly as Save does, so the post-run stale sweep keeps
 	// this company in scope. Otherwise a company whose offers were all touched (none newly
