@@ -34,8 +34,8 @@ importers:
         specifier: 10.6.5
         version: 10.6.5(storybook@10.6.7(prettier@3.9.10)(react@19.2.8))
       '@storybook/svelte':
-        specifier: 10.6.5
-        version: 10.6.5(storybook@10.6.7(prettier@3.9.10)(react@19.2.8))(svelte@5.57.3(@typescript-eslint/types@8.73.0))
+        specifier: 10.6.7
+        version: 10.6.7(storybook@10.6.7(prettier@3.9.10)(react@19.2.8))(svelte@5.57.3(@typescript-eslint/types@8.73.0))
       '@storybook/svelte-vite':
         specifier: 10.6.5
         version: 10.6.5(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3(@typescript-eslint/types@8.73.0))(vite@8.3.8(esbuild@0.28.2)(jiti@2.7.0)))(storybook@10.6.7(prettier@3.9.10)(react@19.2.8))(svelte@5.57.3(@typescript-eslint/types@8.73.0))(vite@8.3.8(esbuild@0.28.2)(jiti@2.7.0))
@@ -1172,6 +1172,12 @@ packages:
     resolution: {integrity: sha512-GWwaOFD/PKEfhj241mbEhv5rIqvkwfO5t/rwHj91NYUCkr822n2qPHgS2kIl82tDU4xVKsbAvKqdZR9wCmdhHA==}
     peerDependencies:
       storybook: ^10.6.5
+      svelte: ^5.0.0
+
+  '@storybook/svelte@10.6.7':
+    resolution: {integrity: sha512-Q9FZcmfrgsX0mSROe4YdVFA2INLxlLSWWEpBK+qbG6El9pIoToAh+JSIH9+ipxBAo9+opm8iTlu7uok+KbmZ1A==}
+    peerDependencies:
+      storybook: ^10.6.7
       svelte: ^5.0.0
 
   '@sveltejs/acorn-typescript@1.0.13':
@@ -3537,6 +3543,13 @@ snapshots:
       vite: 8.3.8(esbuild@0.28.2)(jiti@2.7.0)
 
   '@storybook/svelte@10.6.5(storybook@10.6.7(prettier@3.9.10)(react@19.2.8))(svelte@5.57.3(@typescript-eslint/types@8.73.0))':
+    dependencies:
+      storybook: 10.6.7(prettier@3.9.10)(react@19.2.8)
+      svelte: 5.57.3(@typescript-eslint/types@8.73.0)
+      ts-dedent: 2.3.0
+      type-fest: 5.10.0
+
+  '@storybook/svelte@10.6.7(storybook@10.6.7(prettier@3.9.10)(react@19.2.8))(svelte@5.57.3(@typescript-eslint/types@8.73.0))':
     dependencies:
       storybook: 10.6.7(prettier@3.9.10)(react@19.2.8)
       svelte: 5.57.3(@typescript-eslint/types@8.73.0)
