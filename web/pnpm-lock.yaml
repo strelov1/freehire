@@ -70,8 +70,8 @@ importers:
         specifier: ^0.3.2
         version: 0.3.2
       simple-icons:
-        specifier: ^16.38.0
-        version: 16.38.0
+        specifier: ^16.38.1
+        version: 16.38.1
       svelte-dnd-action:
         specifier: ^0.9.80
         version: 0.9.80(svelte@5.59.1(@typescript-eslint/types@8.73.0))
@@ -3265,8 +3265,8 @@ packages:
   siginfo@2.0.0:
     resolution: {integrity: sha512-ybx0WO1/8bSBLEWXZvEd7gMW3Sn3JFlW3TvX1nREbDLRNQNaeNN8WK0meBwPdAaOI7TtRRRJn/Es1zhrrCHu7g==}
 
-  simple-icons@16.38.0:
-    resolution: {integrity: sha512-B0Wws90eL0Fm65aH35CA8kM+7/Zzgsaytt0DndBx7VFm3+o9HurVIVRQZ1hvqqYYIyNJq7ycn3kQm2v2FhiWSQ==}
+  simple-icons@16.38.1:
+    resolution: {integrity: sha512-q4JnGp1cgeASp4jzEsmSh/7BD/e2y7aYO8XST+QBEvOJ5wzZ/9WRmKsI+QUwkfPUSiXC+sfh2+QetD38zl3N0g==}
     engines: {node: '>=0.12.18'}
 
   sirv@3.0.2:
@@ -7288,7 +7288,7 @@ snapshots:
 
   siginfo@2.0.0: {}
 
-  simple-icons@16.38.0: {}
+  simple-icons@16.38.1: {}
 
   sirv@3.0.2:
     dependencies:
