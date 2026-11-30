@@ -201,13 +201,24 @@
           {:else if focusCountry && cityTable === null}
             {s.citiesFailed}
           {:else if cityPlaces.length && countries.length === 1}
-            <span>{format(s.placedShare, { placed: fmt(placed), total: fmt(countryTotal) })}</span>
-            <!-- City coordinates are GeoNames data, whose CC BY licence asks for this credit. -->
-            · <a href="https://www.geonames.org/" target="_blank" rel="noopener" class="underline hover:text-foreground"
-              >GeoNames</a
-            >
+            {format(s.placedShare, { placed: fmt(placed), total: fmt(countryTotal) })}
           {/if}
         </span>
+        <!-- City coordinates are GeoNames data (CC BY 4.0): credited whenever city bubbles are
+             drawn, whatever the status line says. The full notice is on /sources. -->
+        {#if cityPlaces.length}
+          <span class="text-xs text-muted-foreground">
+            <a href="https://www.geonames.org/" target="_blank" rel="noopener" class="underline hover:text-foreground"
+              >GeoNames</a
+            >,
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/"
+              target="_blank"
+              rel="noopener"
+              class="underline hover:text-foreground">CC BY 4.0</a
+            >
+          </span>
+        {/if}
       </div>
 
       <BubbleMap {places} label={s.mapAria} onpick={pick} busy={loading} class="sm:max-h-96" />
