@@ -40,6 +40,11 @@ func (s *dbStore) Touch(ctx context.Context, source, externalID string, deadline
 		}
 		companySlug = touched.CompanySlug
 		if touched.Deferred {
+			// A re-listing must not undo a takedown: a blocked company's closed posting stays closed.
+			if s.blocked.blocks(companySlug, source) {
+				s.tally.recordBlocked(source)
+				return companySlug, nil
+			}
 			if companySlug, err = s.reopenAndRederive(ctx, params); err != nil {
 				return "", fmt.Errorf("reopen job %s/%s: %w", source, externalID, err)
 			}

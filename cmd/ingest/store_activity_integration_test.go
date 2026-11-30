@@ -392,6 +392,38 @@ func TestTouch_ClosedPostingReopensAndIsObserved(t *testing.T) {
 	}
 }
 
+// A closed posting of a blocklisted company is not reopened by a re-listing, and the touch
+// is counted as blocked.
+func TestTouch_ClosedPostingOfBlockedCompanyStaysClosed(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	tally := newWriteTally()
+	store := newDBStore(pool, 1, nil, tally, defaultSeenPolicy())
+	seedEnriched(t, pool, store, "act:touch-blocked")
+	var slug string
+	if err := pool.QueryRow(ctx,
+		`UPDATE jobs SET closed_at = now() - interval '2 days', closed_reason = 'moderated'
+		 WHERE external_id = 'act:touch-blocked' RETURNING company_slug`).Scan(&slug); err != nil {
+		t.Fatal(err)
+	}
+	store.blocked = newCompanyBlocklist([]db.ListIngestCompanyBlocklistRow{{CompanySlug: slug}})
+
+	if _, err := store.Touch(ctx, "himalayas", "act:touch-blocked", nil); err != nil {
+		t.Fatalf("Touch: %v", err)
+	}
+
+	var closed bool
+	if err := pool.QueryRow(ctx, `SELECT closed_at IS NOT NULL FROM jobs WHERE external_id = 'act:touch-blocked'`).Scan(&closed); err != nil {
+		t.Fatal(err)
+	}
+	if !closed {
+		t.Error("blocked company's closed posting was reopened by the touch")
+	}
+	if got, want := tally.summary(), "himalayas blocked=1"; got != want {
+		t.Errorf("tally = %q, want %q", got, want)
+	}
+}
+
 // --- covered refresh: bulk, then one waiting retry per unwritten id -------------------------------
 
 func TestRefreshCovered_RetriesARowAWriterHeldAndRecordsItsCompanyOnce(t *testing.T) {
