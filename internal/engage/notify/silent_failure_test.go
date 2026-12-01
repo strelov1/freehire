@@ -184,3 +184,15 @@ func TestDeliver_CancellationStopsWalkingClaimedSubscriptions(t *testing.T) {
 		t.Errorf("failed = %d, want 0 — a cancelled run has not observed any delivery failing", stats.Failed)
 	}
 }
+
+// The run goes red only when queries ran and every one failed: a pass with nothing
+// to search (no active subscriptions, or none due) is not a collapse.
+func TestMatchingCollapsed_AnEmptyPassIsNotACollapse(t *testing.T) {
+	if (Stats{}).MatchingCollapsed() {
+		t.Fatal("an empty pass reads as collapsed")
+	}
+	stats, err := New(&fakeStore{}, &fakeSearcher{}, &fakeNotifier{}, DefaultConfig()).Run(context.Background())
+	if err != nil || stats.MatchingCollapsed() {
+		t.Fatalf("stats = %+v, %v", stats, err)
+	}
+}
