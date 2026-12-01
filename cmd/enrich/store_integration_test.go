@@ -175,3 +175,45 @@ func TestReapSkipsLiveClaims(t *testing.T) {
 		t.Fatalf("live claim reaped: %d, %v", left, err)
 	}
 }
+
+// Jobs the title dictionary left without a category go first: the model's answer is the only
+// category they get. A fresher categorized job waits, and an uncategorized job the model has
+// already answered for (enriched_at set, column still empty) gets no priority.
+func TestClaimTakesUncategorizedJobsFirst(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	q := db.New(pool)
+	ids := map[string]int64{}
+	for _, c := range []struct {
+		slug, category string
+		ageHours       int
+		enriched       bool
+	}{
+		{"cat-fresh", "backend", 1, false},
+		{"uncat-old", "", 48, false},
+		{"uncat-done", "", 2, true},
+	} {
+		j, err := q.UpsertJob(ctx, db.UpsertJobParams{Source: "test", ExternalID: c.slug, URL: "https://example.com/" + c.slug, Title: "Engineer", Company: "Acme", PublicSlug: c.slug, CompanySlug: "acme", Description: "Build things.", IsTech: pgtype.Bool{Bool: true, Valid: true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE jobs SET category = $2, posted_at = now() - make_interval(hours => $3),
+			enriched_at = CASE WHEN $4 THEN now() END WHERE id = $1`, j.ID, c.category, c.ageHours, c.enriched); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := q.EnqueueJobEnrichment(ctx, db.EnqueueJobEnrichmentParams{JobID: j.ID, TargetVersion: int32(enrich.Version)}); err != nil {
+			t.Fatal(err)
+		}
+		ids[c.slug] = j.ID
+	}
+
+	store := newDBStore(pool, false)
+	got, err := store.Claim(ctx, 1, 300)
+	if err != nil || len(got) != 1 || got[0].JobID != ids["uncat-old"] {
+		t.Fatalf("first claim = %+v, %v; want only uncat-old", got, err)
+	}
+	got, err = store.Claim(ctx, 5, 300)
+	if err != nil || len(got) != 2 || got[0].JobID != ids["cat-fresh"] || got[1].JobID != ids["uncat-done"] {
+		t.Fatalf("second claim = %+v, %v; want cat-fresh then uncat-done in freshness order", got, err)
+	}
+}
