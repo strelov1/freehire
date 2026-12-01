@@ -175,3 +175,48 @@ func TestReapSkipsLiveClaims(t *testing.T) {
 		t.Fatalf("live claim reaped: %d, %v", left, err)
 	}
 }
+
+// Jobs the title dictionary left without a category go first: the model's answer is the only
+// category they get. A fresher categorized job waits, and an uncategorized job the model has
+// already answered for (enriched_at set, column still empty) gets no priority.
+func TestClaimTakesUncategorizedJobsFirst(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	q := db.New(pool)
+	ids := map[string]int64{}
+	for _, c := range []struct {
+		slug, category string
+		ageHours       int
+		enriched       bool
+	}{
+		{"cat-fresh", "backend", 1, false},
+		{"uncat-old", "", 48, false},
+		{"uncat-done", "", 2, true},
+	} {
+		j, err := q.UpsertJob(ctx, db.UpsertJobParams{Source: "test", ExternalID: c.slug, URL: "https://example.com/" + c.slug, Title: "Engineer", Company: "Acme", PublicSlug: c.slug, CompanySlug: "acme", Description: "Build things.", IsTech: pgtype.Bool{Bool: true, Valid: true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE jobs SET category = $2, posted_at = now() - make_interval(hours => $3),
+			enriched_at = CASE WHEN $4 THEN now() END WHERE id = $1`, j.ID, c.category, c.ageHours, c.enriched); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := q.EnqueueJobEnrichment(ctx, db.EnqueueJobEnrichmentParams{JobID: j.ID, TargetVersion: int32(enrich.Version)}); err != nil {
+			t.Fatal(err)
+		}
+		ids[c.slug] = j.ID
+	}
+
+	store := newDBStore(pool, false)
+	got, err := store.Claim(ctx, 1, 300)
+	if err != nil || len(got) != 1 || got[0].JobID != ids["uncat-old"] {
+		t.Fatalf("first claim = %+v, %v; want only uncat-old", got, err)
+	}
+	// Batch size 1 each: UPDATE ... RETURNING does not promise the inner ORDER BY's row order.
+	for _, want := range []string{"cat-fresh", "uncat-done"} {
+		got, err = store.Claim(ctx, 1, 300)
+		if err != nil || len(got) != 1 || got[0].JobID != ids[want] {
+			t.Fatalf("claim = %+v, %v; want only %s", got, err, want)
+		}
+	}
+}

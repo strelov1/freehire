@@ -73,6 +73,67 @@ func (q *Queries) ClaimEnrichmentBatch(ctx context.Context, arg ClaimEnrichmentB
 	return items, nil
 }
 
+const claimUncategorizedEnrichmentBatch = `-- name: ClaimUncategorizedEnrichmentBatch :many
+WITH claimable AS (
+    SELECT o.id
+    FROM jobs j
+    JOIN enrichment_outbox o ON o.job_id = j.id
+    WHERE j.closed_at IS NULL
+      AND j.duplicate_of IS NULL
+      AND j.category = ''
+      AND j.enriched_at IS NULL
+      AND j.description <> ''
+      AND o.failed_at IS NULL
+      AND (o.claimed_at IS NULL
+           OR o.claimed_at < now() - make_interval(secs => $1::int))
+    ORDER BY COALESCE(j.posted_at, j.created_at) DESC, j.id DESC
+    FOR UPDATE OF o SKIP LOCKED
+    LIMIT $2
+)
+UPDATE enrichment_outbox o
+SET claimed_at = now()
+FROM claimable c
+WHERE o.id = c.id
+RETURNING o.id, o.job_id, o.target_version
+`
+
+type ClaimUncategorizedEnrichmentBatchParams struct {
+	LeaseSeconds int32 `json:"lease_seconds"`
+	BatchSize    int32 `json:"batch_size"`
+}
+
+type ClaimUncategorizedEnrichmentBatchRow struct {
+	ID            int64 `json:"id"`
+	JobID         int64 `json:"job_id"`
+	TargetVersion int32 `json:"target_version"`
+}
+
+// ClaimEnrichmentBatch restricted to jobs with no dictionary category that the model has not
+// yet answered for. The runner calls it first and fills the rest of a wave with
+// ClaimEnrichmentBatch, so the postings that only the model can file go ahead of the
+// rest of the queue. The WHERE clause repeats jobs_open_uncategorized_enrich_idx's predicate
+// so the planner walks that partial index in freshness order; locking and the lease
+// behave as in ClaimEnrichmentBatch.
+func (q *Queries) ClaimUncategorizedEnrichmentBatch(ctx context.Context, arg ClaimUncategorizedEnrichmentBatchParams) ([]ClaimUncategorizedEnrichmentBatchRow, error) {
+	rows, err := q.db.Query(ctx, claimUncategorizedEnrichmentBatch, arg.LeaseSeconds, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClaimUncategorizedEnrichmentBatchRow{}
+	for rows.Next() {
+		var i ClaimUncategorizedEnrichmentBatchRow
+		if err := rows.Scan(&i.ID, &i.JobID, &i.TargetVersion); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteEnrichmentEntry = `-- name: DeleteEnrichmentEntry :exec
 DELETE FROM enrichment_outbox
 WHERE id = $1

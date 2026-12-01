@@ -62,6 +62,35 @@ WHERE company_slug = ANY(sqlc.arg(company_slugs)::text[])
   AND description <> ''
 ON CONFLICT (job_id, target_version) DO NOTHING;
 
+-- name: ClaimUncategorizedEnrichmentBatch :many
+-- ClaimEnrichmentBatch restricted to jobs with no dictionary category that the model has not
+-- yet answered for. The runner calls it first and fills the rest of a wave with
+-- ClaimEnrichmentBatch, so the postings that only the model can file go ahead of the
+-- rest of the queue. The WHERE clause repeats jobs_open_uncategorized_enrich_idx's predicate
+-- so the planner walks that partial index in freshness order; locking and the lease
+-- behave as in ClaimEnrichmentBatch.
+WITH claimable AS (
+    SELECT o.id
+    FROM jobs j
+    JOIN enrichment_outbox o ON o.job_id = j.id
+    WHERE j.closed_at IS NULL
+      AND j.duplicate_of IS NULL
+      AND j.category = ''
+      AND j.enriched_at IS NULL
+      AND j.description <> ''
+      AND o.failed_at IS NULL
+      AND (o.claimed_at IS NULL
+           OR o.claimed_at < now() - make_interval(secs => sqlc.arg(lease_seconds)::int))
+    ORDER BY COALESCE(j.posted_at, j.created_at) DESC, j.id DESC
+    FOR UPDATE OF o SKIP LOCKED
+    LIMIT sqlc.arg(batch_size)
+)
+UPDATE enrichment_outbox o
+SET claimed_at = now()
+FROM claimable c
+WHERE o.id = c.id
+RETURNING o.id, o.job_id, o.target_version;
+
 -- name: ClaimEnrichmentBatch :many
 -- Claim a batch of live, unleased entries for OPEN jobs, freshest job first, by
 -- stamping claimed_at. The jobs join lets the claim order by posting freshness and

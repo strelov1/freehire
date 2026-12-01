@@ -56,21 +56,36 @@ func (s *dbStore) Enqueue(ctx context.Context, targetVersion int) (int64, error)
 	}
 }
 
+// Claim takes a wave of queue entries, jobs with no dictionary category first: the model's
+// answer is the only category those postings get, so they go ahead of the rest of the queue.
+// The rest of the wave comes from the general freshest-first claim. The two claims commit
+// separately; an entry the first took carries a fresh lease, so the second cannot take it again.
 func (s *dbStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]enrich.Claimed, error) {
-	rows, err := s.q.ClaimEnrichmentBatch(ctx, db.ClaimEnrichmentBatchParams{
+	first, err := s.q.ClaimUncategorizedEnrichmentBatch(ctx, db.ClaimUncategorizedEnrichmentBatchParams{
 		LeaseSeconds: int32(leaseSeconds),
 		BatchSize:    int32(batch),
 	})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]enrich.Claimed, len(rows))
-	for i, r := range rows {
-		out[i] = enrich.Claimed{
-			OutboxID:      r.ID,
-			JobID:         r.JobID,
-			TargetVersion: int(r.TargetVersion),
-		}
+	out := make([]enrich.Claimed, 0, batch)
+	for _, r := range first {
+		out = append(out, enrich.Claimed{OutboxID: r.ID, JobID: r.JobID, TargetVersion: int(r.TargetVersion)})
+	}
+	if len(out) >= batch {
+		return out, nil
+	}
+
+	rest, err := s.q.ClaimEnrichmentBatch(ctx, db.ClaimEnrichmentBatchParams{
+		LeaseSeconds: int32(leaseSeconds),     //nolint:gosec // the lease is a few hundred seconds
+		BatchSize:    int32(batch - len(out)), //nolint:gosec // smaller than batch, which the first claim already took as int32
+	})
+	if err != nil {
+		// The first claim committed; its entries return to the queue when their lease expires.
+		return nil, err
+	}
+	for _, r := range rest {
+		out = append(out, enrich.Claimed{OutboxID: r.ID, JobID: r.JobID, TargetVersion: int(r.TargetVersion)})
 	}
 	return out, nil
 }
