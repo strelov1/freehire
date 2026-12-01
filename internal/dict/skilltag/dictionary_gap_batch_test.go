@@ -96,4 +96,7 @@ func TestDictionaryGapBatch(t *testing.T) {
 			t.Errorf("Parse(%q, backend) = %v: a telephone area code is not DDD", text, got)
 		}
 	}
+	if got := Parse("DDD\n12-factor applications in Go", WithAcronymCategory("backend")); !slices.Contains(got, "domain-driven-design") {
+		t.Errorf("DDD before a line break = %v, want domain-driven-design", got)
+	}
 }
