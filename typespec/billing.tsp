@@ -114,7 +114,15 @@ model BillingStoreSync {
 @tag("Billing")
 @route("/billing/checkout")
 @get
-op getBillingCheckout(@query price?: string): Data<BillingCheckout> | Problem;
+op getBillingCheckout(
+  @query price?: string,
+
+  /** The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for attribution. */
+  @query source?: string,
+
+  /** The site path visited before `source`, or the referring host. Stored on the checkout session for attribution. */
+  @query from?: string,
+): Data<BillingCheckout> | Problem;
 
 /** 404 when there is no subscription to manage. Cookie session only. */
 @tag("Billing")
