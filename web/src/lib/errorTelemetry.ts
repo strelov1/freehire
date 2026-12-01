@@ -214,7 +214,9 @@ const NOT_SHIPPED_FRAME = /^https?:\/\/[^/]+\/(?!_app\/)/i;
 // Only the DOM-mutation failures a wrapper throws: any other error with an extension frame on
 // top may be ours passing through a wrapper that delegates to the native method, so it reports.
 const DOM_WRAPPER_ERROR = /^(?:HierarchyRequest|NotFound)Error$/;
-function fromForeignCodeOnly(error: unknown): boolean {
+// Also used by the web client's handleError: an error thrown while hydrating or rendering
+// never reaches the window listeners, SvelteKit catches it and hands it to handleError.
+export function fromForeignCodeOnly(error: unknown): boolean {
   if (!(error instanceof Error) || typeof error.stack !== 'string') return false;
   const locations = error.stack
     .split('\n')
