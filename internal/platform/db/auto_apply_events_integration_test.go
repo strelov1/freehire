@@ -6,13 +6,13 @@ package db
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func autoApplyEventKinds(t *testing.T, q *Queries, userID, jobID int64) []string {

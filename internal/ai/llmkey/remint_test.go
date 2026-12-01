@@ -2,12 +2,13 @@ package llmkey
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // A credential the gateway refused is blocked, not deleted (Forget), so its name stays taken.

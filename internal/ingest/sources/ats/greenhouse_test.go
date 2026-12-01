@@ -2,7 +2,6 @@ package ats
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"reflect"
 	"strconv"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestGreenhouseProvider(t *testing.T) {

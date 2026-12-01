@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,11 +11,13 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 const GmailSendScope = "https://www.googleapis.com/auth/gmail.send"

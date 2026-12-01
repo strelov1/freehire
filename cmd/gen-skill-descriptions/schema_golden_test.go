@@ -1,10 +1,11 @@
 package main
 
 import (
-	"encoding/json"
 	"os"
 	"reflect"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // TestSchemaGolden pins the schema sent to the model as an LLM contract: any change

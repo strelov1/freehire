@@ -2,10 +2,10 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/tmc/langchaingo/llms"
 )
 

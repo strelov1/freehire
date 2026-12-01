@@ -2,12 +2,13 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // feinaactivaFake serves the real listing page (fetched 2026-10-27) trimmed to three offers — a

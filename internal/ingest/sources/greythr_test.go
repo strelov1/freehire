@@ -2,11 +2,12 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // greythrHTTP answers the listing POST and the category GET from canned bodies.

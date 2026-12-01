@@ -3,7 +3,6 @@ package aggregators
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"net/url"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // careerjetHTTP serves the testdata/careerjet fixtures by page number and records each request.

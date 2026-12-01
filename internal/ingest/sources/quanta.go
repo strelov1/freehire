@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // quanta adapts Quanta Computer's own recruitment site (hr.quantatw.com), the Taiwan catalogue.

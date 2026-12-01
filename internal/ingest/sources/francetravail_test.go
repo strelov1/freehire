@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -12,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // francetravailFake is the API: the token endpoint, and a search over a synthetic département

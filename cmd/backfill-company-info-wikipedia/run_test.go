@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/job/wikicompany"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fakeStore is a tiny in-memory stand-in for the companies table, reimplementing

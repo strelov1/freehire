@@ -8,10 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/dict/skilltag"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // golangJobs adapts Golang Jobs (golangjobs.tech), a niche board of Go developer postings, each

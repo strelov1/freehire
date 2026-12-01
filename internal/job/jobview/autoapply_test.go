@@ -1,12 +1,12 @@
 package jobview
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/job/job"
 	"github.com/strelov1/freehire/internal/job/jobderive"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // TestAutoApplyProviders_ExactExpectedSet is a local snapshot check, not a

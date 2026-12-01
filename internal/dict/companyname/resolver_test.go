@@ -2,8 +2,9 @@ package companyname
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 type fakeText map[string]string

@@ -14,6 +14,11 @@ reports the whole graph at once, including imports that exist only in test files
 
 ## Packages
 
-`aigateway` `arch/layering` `blobstore` `cache` `config` `database` `db` `externalid` `flexjson` `htmltext` `isoweek` `jev` `llm` `llmschema` `mailmeta` `migrate` `modroot` `observability` `outbox` `pgconv` `pgerr` `safehttp` `stringset` `testdb` `tokencrypt` `tracerlink` `worker`
+`aigateway` `arch/layering` `blobstore` `cache` `config` `database` `db` `externalid` `flexjson` `htmltext` `isoweek` `jev` `json` `llm` `llmschema` `mailmeta` `migrate` `modroot` `observability` `outbox` `pgconv` `pgerr` `regexp` `safehttp` `stringset` `testdb` `tokencrypt` `tracerlink` `worker`
+
+`regexp` and `json` are the only place the repository picks its regexp engine and JSON codec
+(moego today); every other package imports them instead of `regexp`, `encoding/json` or moego,
+and `depguard` (`regexp-json-facades`) enforces it. Swapping the engine back to the standard
+library is a one-line import change in each.
 
 `tracerlink` names a CV in its vocabulary and reads as the exception to the line above. It is not one, and the argument for keeping it here sits beside its entry in [arch/layering/blocks.go](arch/layering/blocks.go) — read it before moving the package.

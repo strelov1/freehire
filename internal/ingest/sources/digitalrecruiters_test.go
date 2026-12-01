@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/url"
 	"os"
@@ -12,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // drFake serves the captured API answers (recrute.ouicare.com, 2026-10-28) keyed by request

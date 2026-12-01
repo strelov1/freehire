@@ -7,7 +7,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http/httptest"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/job/companyrelation"

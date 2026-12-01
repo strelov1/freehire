@@ -1,6 +1,6 @@
 package classify
 
-import "github.com/MoeForge/moego/regexp"
+import "github.com/strelov1/freehire/internal/platform/regexp"
 
 // polishSeniorityTable lists the Polish grade aliases, stems on the folded title as in
 // polishCategoryTable, in precedence order.

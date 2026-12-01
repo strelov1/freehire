@@ -4,13 +4,13 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
 	"testing"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/ingest/pipeline"

@@ -4,13 +4,14 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // nofluffjobsFake serves the streamed listing and routes detail calls by the slug in the URL.

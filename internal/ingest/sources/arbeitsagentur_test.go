@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -12,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // arbeitsagenturFake routes search calls by their page param and detail calls by the base64

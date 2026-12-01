@@ -1,6 +1,6 @@
 package aggregators
 
-import "encoding/json"
+import "github.com/strelov1/freehire/internal/platform/json"
 
 // looseID reads a posting id that an API emits as a JSON string for some postings and as a bare
 // number for others (Adzuna does, observed live; Jooble documents an integer). A page hitting

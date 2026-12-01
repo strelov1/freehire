@@ -4,12 +4,12 @@ package db
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The keyset scans of the whole catalogue (cmd/reindex, cmd/backfill-derive, cmd/search-drain's

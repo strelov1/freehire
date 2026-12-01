@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/engage/slots"
 	"github.com/strelov1/freehire/internal/identity/username"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // The moderation statuses a profile can hold. Pausing is not one: it is the mentor's own

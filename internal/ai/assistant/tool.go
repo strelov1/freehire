@@ -3,13 +3,13 @@ package assistant
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"strconv"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/tmc/langchaingo/llms"
 )
 

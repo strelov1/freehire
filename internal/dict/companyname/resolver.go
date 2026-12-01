@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // textGetter fetches a URL's raw body (careers-page HTML). Matches

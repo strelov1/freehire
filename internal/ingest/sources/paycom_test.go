@@ -2,12 +2,13 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // paycomFake stands in for the three transport roles the Paycom adapter uses: GetText (the

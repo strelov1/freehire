@@ -15,13 +15,13 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 
 	"github.com/strelov1/freehire/internal/platform/modroot"
 	"github.com/strelov1/freehire/internal/platform/testdb"

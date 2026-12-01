@@ -3,7 +3,7 @@ package classify
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // frenchWorkplaceTable lists the WORKPLACES a title names — the bank, the insurer, the

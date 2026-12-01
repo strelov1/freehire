@@ -1,9 +1,8 @@
 package mailclassify
 
 import (
-	"encoding/json"
-
 	"github.com/strelov1/freehire/internal/platform/flexjson"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // UnmarshalJSON tolerates a confidence the model quotes ("0.8") and a matched job id it

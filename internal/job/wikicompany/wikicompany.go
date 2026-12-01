@@ -6,12 +6,13 @@ package wikicompany
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Match is a company confidently resolved on Wikidata/Wikipedia. Tagline and

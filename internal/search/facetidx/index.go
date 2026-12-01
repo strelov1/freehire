@@ -4,13 +4,13 @@
 package facetidx
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/RoaringBitmap/roaring/v2"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ErrUnsupportedFilter is returned for any filter shape the evaluator does not know. The

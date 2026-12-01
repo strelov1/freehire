@@ -3,11 +3,12 @@ package sources
 import (
 	"context"
 	"embed"
-	"encoding/json"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 //go:embed testdata/efinancialcareers

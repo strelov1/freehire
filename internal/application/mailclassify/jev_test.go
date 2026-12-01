@@ -2,7 +2,6 @@ package mailclassify
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/jev"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // jevRequest is the wire body as the test server reads it.

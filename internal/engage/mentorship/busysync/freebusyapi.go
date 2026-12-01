@@ -3,13 +3,13 @@ package busysync
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"time"
 
 	"github.com/strelov1/freehire/internal/application/gmailsync"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // freeBusyURL reads the mentor's primary calendar only, as calsync does: other calendars

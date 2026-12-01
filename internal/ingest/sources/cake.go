@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -10,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // cake adapts Cake (www.cake.me), a Taiwanese job board that also lists postings for Japan,

@@ -3,7 +3,7 @@ package location
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // postalPrefixRE matches a continental postal code written BEFORE its town: German and

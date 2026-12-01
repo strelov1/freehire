@@ -3,10 +3,11 @@ package db
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // realCloseReasons is the one answer to "did this posting really close?" for every

@@ -1,11 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"reflect"
 	"testing"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/api/ojcp"
 	"github.com/strelov1/freehire/internal/api/ojcpmcp"

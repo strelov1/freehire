@@ -1,7 +1,6 @@
 package jobview
 
 import (
-	"encoding/json"
 	"os"
 	"reflect"
 	"slices"
@@ -9,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/enrich"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // contractFile is the compiled HTTP contract, relative to this package. jobview (layer 5)

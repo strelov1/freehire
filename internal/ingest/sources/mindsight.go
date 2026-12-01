@@ -2,10 +2,11 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // mindsightBase is the single host Mindsight serves every tenant's public career page

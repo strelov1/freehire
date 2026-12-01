@@ -2,13 +2,14 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // hcsFake answers GetJSON from real responses keyed by URL. An unknown URL is a 404, the

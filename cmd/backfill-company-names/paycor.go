@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 	"log"
-	"regexp"
 
 	"github.com/strelov1/freehire/internal/dict/companyname"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 const paycorVendor = "Paycor"

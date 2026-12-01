@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // CloseSpacedForms closes up the Polish "o.o." written with a space inside it, "Sp. z o. o.". Split there, it is two words of the letter

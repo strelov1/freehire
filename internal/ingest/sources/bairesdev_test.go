@@ -3,11 +3,12 @@ package sources
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // bairesDevFake routes the calls the adapter makes: GetText → the talent listing HTML, GetJSON →

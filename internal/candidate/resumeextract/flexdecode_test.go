@@ -1,10 +1,10 @@
 package resumeextract
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The model is asked for structured {"year":N,"month":N} dates, but it frequently emits

@@ -5,9 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Classification is the seniority and role category parsed from a job title.

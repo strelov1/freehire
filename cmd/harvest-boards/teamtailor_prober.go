@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"log"
 	"net/url"
-	"regexp"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // teamtailorProber probes a Teamtailor career site, whose board is the host itself (vendor

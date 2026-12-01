@@ -26,9 +26,8 @@ package perks
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // rule is one perk's matcher: any pattern asserts it, unless the match is denied, is a

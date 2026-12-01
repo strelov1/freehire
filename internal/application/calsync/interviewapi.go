@@ -3,7 +3,6 @@ package calsync
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/application/gmailsync"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ErrConferencePending means the calendar event exists and Google is still creating its Meet link.

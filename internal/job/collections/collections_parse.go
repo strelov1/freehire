@@ -3,10 +3,11 @@ package collections
 import (
 	_ "embed"
 	"encoding/csv"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ParseSlugList parses a newline-delimited slug list (the embedded eastern_roots.txt

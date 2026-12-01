@@ -1,12 +1,12 @@
 package coverletter
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/candidate/experience"
 	"github.com/strelov1/freehire/internal/candidate/matchanalysis"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/llm"
 )
 

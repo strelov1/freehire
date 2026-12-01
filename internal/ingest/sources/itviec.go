@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"html"
 	"log"
@@ -13,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	xhtml "golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/dict/location"

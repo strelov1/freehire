@@ -3,7 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
-	"regexp"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // hcshiringProber validates an HCS Hiring board (the <tenant> of <tenant>.hcshiring.com) by

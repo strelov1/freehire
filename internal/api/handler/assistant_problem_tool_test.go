@@ -1,11 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/engage/problemreport"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestProblemToolFailsClosedAndIsOAuthOnly(t *testing.T) {

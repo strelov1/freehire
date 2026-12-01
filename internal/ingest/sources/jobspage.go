@@ -2,11 +2,12 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // jobspage adapts Jobspage (jobspage.co), a free careers-page builder and ATS for small

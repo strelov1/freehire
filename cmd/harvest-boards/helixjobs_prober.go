@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"html"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // helixjobsProber validates a helixjobs iid (the <board> of helixjobs.com/_/joblist?iid=146) by

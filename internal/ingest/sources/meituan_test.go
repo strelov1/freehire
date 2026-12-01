@@ -2,10 +2,11 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // meituanFake serves five trimmed real technology postings (2026-10-15) — three experienced,

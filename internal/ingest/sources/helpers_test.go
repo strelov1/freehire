@@ -2,10 +2,10 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"encoding/xml"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 )
 

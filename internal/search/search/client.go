@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/MoeForge/moego/json"
 	"github.com/meilisearch/meilisearch-go"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 const (

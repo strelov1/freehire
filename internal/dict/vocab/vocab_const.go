@@ -1,6 +1,6 @@
 package vocab
 
-import "github.com/MoeForge/moego/regexp"
+import "github.com/strelov1/freehire/internal/platform/regexp"
 
 // The two EquityValues, named because the derivation writes them.
 const (

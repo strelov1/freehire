@@ -2,10 +2,10 @@ package search
 
 import (
 	"html"
-	"regexp"
 	"strings"
 
 	"github.com/microcosm-cc/bluemonday"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // plainTextPolicy strips ALL HTML to bare text for embedding, unlike

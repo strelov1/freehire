@@ -3,7 +3,7 @@ package location
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Indian postings state the arrangement in a register of their own: "WFO" (work from

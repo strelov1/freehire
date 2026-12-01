@@ -8,11 +8,12 @@
 package browsertools
 
 import (
-	"encoding/json"
 	"errors"
 	"strconv"
 	"sync"
 	"sync/atomic"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Role names one end of a user's channel.

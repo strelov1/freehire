@@ -1,11 +1,11 @@
 package main
 
 import (
-	"encoding/json"
-	"regexp"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	xhtml "golang.org/x/net/html"
 )
 

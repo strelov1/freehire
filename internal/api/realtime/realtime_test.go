@@ -2,13 +2,14 @@ package realtime
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // captured is what the fake gateway saw, so a test can assert on the request the

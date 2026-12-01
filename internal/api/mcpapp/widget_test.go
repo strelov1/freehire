@@ -2,12 +2,12 @@ package mcpapp
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // A host caches a UI resource by its URI, so a changed page under an unchanged URI is a

@@ -1,9 +1,8 @@
 package telegram
 
 import (
-	"encoding/json"
-
 	"github.com/strelov1/freehire/internal/platform/flexjson"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // UnmarshalJSON tolerates a "remote" flag the model returns as "true"/"yes" or 1 instead

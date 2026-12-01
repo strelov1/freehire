@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/job/liveness"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // jobtech (Arbetsförmedlingen) closes its own postings from JobStream's change feed: each run reads the last 72h of changes and closes every ad reported removed. A removal the crawl fails to apply inside those 72h is never sent again, and nothing else closes the ad: the source is self-closing, so the unseen sweep skips it, and a live unchanged ad is not re-sent. This pass is the backstop for a removal the feed carried and the crawl missed.

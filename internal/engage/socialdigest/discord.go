@@ -3,12 +3,13 @@ package socialdigest
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ChannelDiscord is the ledger's name for this publisher. Stored in

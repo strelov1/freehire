@@ -1,8 +1,9 @@
 package matchanalysis
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The recruiter stage is prompted for integer dimension scores, but the model can return

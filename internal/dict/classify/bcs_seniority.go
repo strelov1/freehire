@@ -1,6 +1,6 @@
 package classify
 
-import "github.com/MoeForge/moego/regexp"
+import "github.com/strelov1/freehire/internal/platform/regexp"
 
 // matchBCSSeniority resolves the grade of a lowercased title the other tables left
 // unresolved: the main table once more on the transliterated, gender-cut title, then

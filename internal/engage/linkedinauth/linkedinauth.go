@@ -13,13 +13,14 @@ package linkedinauth
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Channel is the name this credential is stored and logged under. It matches the

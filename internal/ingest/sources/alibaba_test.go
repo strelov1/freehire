@@ -2,11 +2,12 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // alibabaFake serves two trimmed real search pages (2026-10-15) of the technology category,

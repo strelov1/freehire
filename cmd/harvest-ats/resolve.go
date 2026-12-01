@@ -2,10 +2,10 @@ package main
 
 import (
 	"net/url"
-	"regexp"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/atsdetect"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // careerPaths are the common careers/jobs locations probed on a company site, in

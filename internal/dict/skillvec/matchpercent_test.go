@@ -1,9 +1,10 @@
 package skillvec
 
 import (
-	"encoding/json"
 	"os"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The browser holds the same cases (web/src/lib/jobMatch.test.ts): the percent the filter

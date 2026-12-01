@@ -2,10 +2,10 @@ package resumeextract
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/tmc/langchaingo/llms"
 
 	"github.com/strelov1/freehire/internal/platform/llm"

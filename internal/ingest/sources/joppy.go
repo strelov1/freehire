@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"sort"
@@ -10,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/strelov1/freehire/internal/dict/skilltag"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // joppy adapts Joppy (joppy.me), a Spain-only tech hiring platform with no search API: postings

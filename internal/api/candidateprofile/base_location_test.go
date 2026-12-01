@@ -2,10 +2,10 @@ package candidateprofile
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/identity/userprofile"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestFormatBase(t *testing.T) {

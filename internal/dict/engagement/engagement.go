@@ -45,9 +45,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // rule is one value's matcher. A pattern asserts the value unless a guard rejects the

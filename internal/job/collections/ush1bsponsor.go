@@ -7,9 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // The USCIS H-1B Employer Data Hub bulk-file archive: one CSV per completed fiscal

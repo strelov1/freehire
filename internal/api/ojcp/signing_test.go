@@ -7,13 +7,13 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/json"
 	"encoding/pem"
 	"math/big"
 	"testing"
 	"time"
 
 	"github.com/gowebpki/jcs"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 var signedAt = time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC)

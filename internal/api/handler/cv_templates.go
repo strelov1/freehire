@@ -2,11 +2,11 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/candidate/cv"
 	"github.com/strelov1/freehire/internal/candidate/cvedit"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ListCVTemplates returns the registered CV templates and their display metadata (id, label,

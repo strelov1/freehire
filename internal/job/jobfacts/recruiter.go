@@ -3,9 +3,8 @@ package jobfacts
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // reViaRecruiter matches a posting's own statement that it is written by an

@@ -2,13 +2,13 @@ package calsync
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"time"
 
 	"github.com/strelov1/freehire/internal/application/gmailsync"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // eventsURL reads the candidate's primary calendar. Only the primary one: a person's

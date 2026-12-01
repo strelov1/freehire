@@ -2,9 +2,10 @@ package searchintent
 
 import (
 	"bytes"
-	"encoding/json"
 	"strconv"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The schema makes these decoders unreachable on a gateway that honours strict mode.

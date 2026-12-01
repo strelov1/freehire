@@ -13,10 +13,11 @@ package perioddate
 
 import (
 	"bytes"
-	"encoding/json"
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // PeriodDate is a candidate-facing period boundary: a year, and optionally a month (1-12;

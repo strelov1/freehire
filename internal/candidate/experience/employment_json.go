@@ -1,10 +1,9 @@
 package experience
 
 import (
-	"encoding/json"
-
 	"github.com/google/uuid"
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // employmentWire is the kind-aware JSON shape for an Employment. Jobs keep `company`;

@@ -6,13 +6,13 @@ package userprofile
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Sentinel errors mapped to HTTP statuses by the handler.

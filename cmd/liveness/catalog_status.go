@@ -5,11 +5,11 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/strelov1/freehire/internal/job/liveness"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 var catalogTenant = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)

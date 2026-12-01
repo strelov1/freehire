@@ -9,9 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // tencent adapts Tencent's own careers site, careers.tencent.com — the mainland-China

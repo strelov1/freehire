@@ -2,12 +2,12 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/ingest/screeninganswers"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // screeningToolsFor builds the screening-answers tool over the given fake repo, and

@@ -2,13 +2,14 @@ package llm
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // bodyRecorder answers any chat request with a fixed reply and keeps what it was sent.

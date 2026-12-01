@@ -1,8 +1,9 @@
 package applyform
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The payload is decoded from what the platform actually sends, so the fixtures here are

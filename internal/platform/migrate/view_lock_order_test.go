@@ -2,9 +2,10 @@ package migrate
 
 import (
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 var (

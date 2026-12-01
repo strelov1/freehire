@@ -1,13 +1,13 @@
 package sources
 
 import (
-	"encoding/json"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/strelov1/freehire/internal/platform/flexjson"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Optius inserts employer text into these JSON string fields without escaping quotation

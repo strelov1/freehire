@@ -2,12 +2,13 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // tbankFake is the test transport for T-Bank: sitemaps are GETs routed by URL, and each

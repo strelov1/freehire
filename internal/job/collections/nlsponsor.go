@@ -3,8 +3,9 @@ package collections
 import (
 	"errors"
 	"html"
-	"regexp"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // nlSponsorURL is the IND public register of recognised sponsors for the "work"

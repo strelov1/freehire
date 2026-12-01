@@ -2,10 +2,11 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // recrutei adapts Recrutei (jobs.recrutei.com.br), a Brazilian multi-tenant ATS. The board is

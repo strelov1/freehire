@@ -4,7 +4,6 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -13,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // adzunaHTTP is a paging-aware test JSONGetter, mirroring echojobsHTTP: it serves pages[i] for a

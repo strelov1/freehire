@@ -2,11 +2,11 @@ package userprofile_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/identity/userprofile"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // decodeLoc unmarshals the location block the fake repo captured.

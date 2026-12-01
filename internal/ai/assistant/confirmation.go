@@ -1,8 +1,9 @@
 package assistant
 
 import (
-	"encoding/json"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // UserConfirmed accepts only the latest user turn; a topic change revokes an old approval.

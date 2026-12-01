@@ -1,12 +1,13 @@
 package mcpapp
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The transport is STATELESS, and this file is why.

@@ -2,11 +2,11 @@ package sources_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fakeJSON serves one canned JSON body per URL and records what was asked for.

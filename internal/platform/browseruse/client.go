@@ -7,12 +7,13 @@ package browseruse
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 const defaultBaseURL = "https://api.browser-use.com/api/v4"

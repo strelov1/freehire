@@ -3,7 +3,6 @@ package scraplingfetch
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -11,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fakeService stands in for services/scrapling-fetch: it records the /fetch request it was

@@ -3,7 +3,7 @@ package classify
 import (
 	"slices"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // aliasEntry pairs a lowercase title alias with its enrich-vocabulary canonical.

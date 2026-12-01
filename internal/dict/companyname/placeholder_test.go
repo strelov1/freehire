@@ -2,8 +2,9 @@ package companyname
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fakeHTTP serves canned bodies keyed by URL for both GetText and GetJSON, since the

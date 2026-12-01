@@ -4,7 +4,6 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/dict/skilltag"
 	"github.com/strelov1/freehire/internal/dict/vocab"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // nofluffjobs adapts nofluffjobs.com, a Polish/CEE IT job board.

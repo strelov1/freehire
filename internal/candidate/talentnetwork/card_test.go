@@ -1,11 +1,11 @@
 package talentnetwork
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/candidate/resumeextract"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // leak is a token that appears nowhere in any dictionary, so if it shows up in a

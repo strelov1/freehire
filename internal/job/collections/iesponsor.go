@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	"github.com/xuri/excelize/v2"
 )
 

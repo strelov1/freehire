@@ -2,7 +2,6 @@ package userprofile_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/identity/userprofile"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // upsertArgs captures the primitive params the repository's Upsert is handed, so the

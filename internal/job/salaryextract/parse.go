@@ -3,10 +3,11 @@ package salaryextract
 import (
 	"html"
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 type Salary struct {

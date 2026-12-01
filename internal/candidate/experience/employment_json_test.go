@@ -1,10 +1,10 @@
 package experience
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestEmploymentMarshalJobKeepsCompany(t *testing.T) {

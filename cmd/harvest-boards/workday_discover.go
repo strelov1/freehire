@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"net/url"
-	"regexp"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // workdayCDXPattern is the Common Crawl query that enumerates Workday career sites. Each tenant has

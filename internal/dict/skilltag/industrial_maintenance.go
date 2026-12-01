@@ -3,7 +3,7 @@ package skilltag
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // These disciplines and plant tools name industrial work; none corroborates an ambiguous software word such as "react".

@@ -2,15 +2,14 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
-	moejson "github.com/MoeForge/moego/json"
 	"github.com/go-faster/jx"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/candidate/experience"
@@ -188,7 +187,7 @@ func marshalRaws[T any](vs []T) ([]jx.Raw, error) {
 	out := make([]jx.Raw, 0, len(vs))
 	for _, v := range vs {
 		// Faster drop-in for encoding our own values; request bodies stay on encoding/json.
-		raw, err := moejson.Marshal(v)
+		raw, err := json.Marshal(v)
 		if err != nil {
 			return nil, err
 		}

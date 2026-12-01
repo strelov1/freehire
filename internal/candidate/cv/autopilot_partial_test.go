@@ -1,8 +1,9 @@
 package cv
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestReportCannotCloseARequirementWithAnUnverifiedPart(t *testing.T) {

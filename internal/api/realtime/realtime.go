@@ -9,12 +9,12 @@ package realtime
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/aigateway"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ErrUpstream is what every failure on the gateway's side wraps: a refusal, a fault, an

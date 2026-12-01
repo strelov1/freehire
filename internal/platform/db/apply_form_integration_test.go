@@ -9,10 +9,10 @@ package db
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // applyFormPayload returns a minimal captured-form document. The store is deliberately

@@ -1,11 +1,12 @@
 package cvedit
 
 import (
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
 	"unicode"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Diff derives the operations that turn one state into another.

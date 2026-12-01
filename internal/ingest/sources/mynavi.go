@@ -12,8 +12,8 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/strelov1/freehire/internal/platform/flexjson"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // mynavi adapts マイナビ転職 (tenshoku.mynavi.jp), one of Japan's largest job boards. Board-based

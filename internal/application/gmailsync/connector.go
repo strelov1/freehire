@@ -2,7 +2,6 @@ package gmailsync
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/endpoints"
 

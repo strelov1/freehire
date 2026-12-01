@@ -3,12 +3,12 @@ package cv
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"os/exec"
 	"strings"
 	"testing"
 
 	"github.com/ledongthuc/pdf"
+	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
 )

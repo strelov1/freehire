@@ -15,8 +15,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // InvitePercent is the first-month discount an invitee gets and, equally, the credit the

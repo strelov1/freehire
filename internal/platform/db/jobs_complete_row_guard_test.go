@@ -3,9 +3,10 @@ package db
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // The complete job row (db.Job) is the jobs_read view: jobs plus job_activity's liveness

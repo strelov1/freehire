@@ -3,7 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
-	"regexp"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // apploiProber probes an apploi employer board (slug = numeric employer id) via the public

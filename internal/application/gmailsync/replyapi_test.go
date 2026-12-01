@@ -3,13 +3,14 @@ package gmailsync
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/mail"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestSendReplyUsesTheOriginalGmailThreadAndRFCMessageID(t *testing.T) {

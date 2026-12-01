@@ -1,8 +1,9 @@
 package enrich
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The model occasionally emits a semantically correct value in the wrong JSON

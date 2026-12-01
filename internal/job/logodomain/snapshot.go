@@ -1,11 +1,12 @@
 package logodomain
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Version is the snapshot format version. The proxy refuses a version it does not

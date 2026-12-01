@@ -2,9 +2,10 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // scalis adapts Scalis, a multi-tenant ATS (<board>.scalis.ai). The board is the tenant

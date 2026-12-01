@@ -2,9 +2,10 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func reportJobTool(t *testing.T, h *assistantHandlers) func(string) error {

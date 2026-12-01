@@ -1,9 +1,10 @@
 package plan
 
 import (
-	"regexp"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 func TestConfigFromEnvDefaultsToTheShippedConfig(t *testing.T) {

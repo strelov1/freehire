@@ -2,13 +2,13 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"strconv"
 	"strings"
 	"sync/atomic"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	xhtml "golang.org/x/net/html"
 )
 

@@ -2,9 +2,10 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // remotedotcom adapts remote.com's public board, a curated remote-jobs aggregator. Boardless

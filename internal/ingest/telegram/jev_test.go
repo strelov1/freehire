@@ -2,13 +2,13 @@ package telegram
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/jev"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // jevAnswering stands in for the Jev API, recording the request and answering one score.

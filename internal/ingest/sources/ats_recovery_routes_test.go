@@ -3,11 +3,12 @@ package sources
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestBullhornUsesConfiguredProxy(t *testing.T) {

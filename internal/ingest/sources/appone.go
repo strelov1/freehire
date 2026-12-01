@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // appone adapts AppOne, Paychex's applicant-tracking product. A board is the employer's job

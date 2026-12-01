@@ -1,8 +1,9 @@
 package community
 
 import (
-	"regexp"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 var handlePattern = regexp.MustCompile(`^[a-z]+-[a-z]+-[0-9]{2}$`)

@@ -2,7 +2,6 @@ package mailingest
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +10,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // SESSource is the production InboundSource: SES stores the raw MIME in S3 and

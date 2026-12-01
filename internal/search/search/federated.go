@@ -1,10 +1,10 @@
 package search
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/meilisearch/meilisearch-go"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // buildFederatedSearch turns a q with several OR alternatives into ONE federated

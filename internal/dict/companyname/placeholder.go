@@ -2,7 +2,6 @@ package companyname
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"html"
 	"maps"
@@ -12,7 +11,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // NewPlaceholderRegistry wires the resolvers for a board whose company is still its own board

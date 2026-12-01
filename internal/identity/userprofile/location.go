@@ -1,12 +1,12 @@
 package userprofile
 
 import (
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Location-preference sentinel errors, mapped to 400 by the handler.

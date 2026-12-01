@@ -2,10 +2,10 @@ package candidateprofile
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/text/language"
 	"golang.org/x/text/language/display"
 

@@ -2,7 +2,6 @@ package webhooknotify
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/engage/changehook"
 	"github.com/strelov1/freehire/internal/engage/notify"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestSend_PostsJSONBody(t *testing.T) {

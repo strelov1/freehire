@@ -1,12 +1,12 @@
 package jobview
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestJobJSON_HidesIDExposesSlug(t *testing.T) {

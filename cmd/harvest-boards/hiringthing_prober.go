@@ -3,7 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
-	"regexp"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // hiringthingProber probes a HiringThing career site, whose board is the full careers host: the

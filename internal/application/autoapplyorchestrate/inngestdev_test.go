@@ -5,7 +5,6 @@ package autoapplyorchestrate
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/inngest/inngestgo"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 )

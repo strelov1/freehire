@@ -2,13 +2,13 @@ package reminder
 
 import (
 	"context"
-	"encoding/json"
 	"strconv"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/engage/notify"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fakeStore is a DB-free reminder.Store. It serves canned delivery rows keyed by

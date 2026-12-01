@@ -2,10 +2,11 @@ package mcpapp
 
 import (
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // The page keeps wire data in three variables only — `result`, `job` and `req` — so every

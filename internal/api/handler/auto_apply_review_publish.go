@@ -3,7 +3,6 @@ package handler
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/application/autoapplyorchestrate"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // autoApplyEventPublisher publishes the two events that drive the durable orchestrator

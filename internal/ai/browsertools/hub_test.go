@@ -1,10 +1,10 @@
 package browsertools_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/browsertools"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fakeSocket records what the hub handed it.

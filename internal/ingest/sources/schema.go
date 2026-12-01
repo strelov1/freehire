@@ -2,10 +2,11 @@ package sources
 
 import (
 	"bytes"
-	"encoding/json"
 	"math"
 	"slices"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Shared schema.org JobPosting decode helpers. ATS boards that server-render (or inline) a

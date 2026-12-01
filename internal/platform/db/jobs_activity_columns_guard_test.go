@@ -3,9 +3,10 @@ package db
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Release B moves every write of last_seen_at, hydrated_at and liveness_strikes to job_activity.

@@ -3,8 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
-	"regexp"
 
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
 )
 

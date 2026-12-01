@@ -2,8 +2,9 @@ package collections
 
 import (
 	"errors"
-	"regexp"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // dkSponsorURL is SIRI's list of companies certified for the Danish Fast-track

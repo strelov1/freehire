@@ -8,7 +8,6 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/json"
 	"encoding/pem"
 	"math/big"
 	"net/http"
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // testAppleRSAKey generates a throwaway RSA key pair and serves it as Apple's

@@ -9,13 +9,13 @@ package experience
 
 import (
 	"errors"
-	"regexp"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
 	"github.com/strelov1/freehire/internal/dict/skilltag"
 	"github.com/strelov1/freehire/internal/platform/llm"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // This file holds ONLY the wire shape and its sanitizer, apart from the server-only Store

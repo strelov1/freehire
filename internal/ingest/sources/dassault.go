@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // dassault adapts Dassault Systèmes' careers catalogue (www.3ds.com/careers/jobs), a

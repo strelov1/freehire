@@ -9,8 +9,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/abadojack/whatlanggo"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // minRunes is the smallest cleaned-text length worth detecting; shorter text (a

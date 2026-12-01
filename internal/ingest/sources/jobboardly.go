@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // jobboardly adapts Jobboardly (jobboardly.com), a hosted job-board builder: every board is a

@@ -1,9 +1,10 @@
 package qualityaudit
 
 import (
-	"encoding/json"
 	"net/url"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // probeURL selects the source's posting resource. AppOne's public Angular route returns

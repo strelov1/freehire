@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"net/url"
@@ -11,11 +10,12 @@ import (
 	"time"
 	_ "time/tzdata" // wuzzuf dates are Cairo wall time, and Egypt observes DST
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/time/rate"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/dict/skilltag"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // wuzzuf adapts WUZZUF (wuzzuf.net), Egypt's largest general job board, whose postings each

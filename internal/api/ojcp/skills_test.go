@@ -1,9 +1,10 @@
 package ojcp
 
 import (
-	"encoding/json"
 	"slices"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // requirementsJSON builds the stored enrichment for a posting whose requirements the

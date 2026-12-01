@@ -2,8 +2,9 @@ package wikicompany
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // qidPattern matches a Wikidata entity ID: an uppercase Q followed by digits, and

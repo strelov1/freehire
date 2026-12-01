@@ -9,7 +9,6 @@ package catalogexport
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/blobstore"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // SchemaVersion is the shape of a line of jobs.jsonl.gz (jobview.Job). Bump it when a field is

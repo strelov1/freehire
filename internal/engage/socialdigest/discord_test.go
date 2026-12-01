@@ -2,7 +2,6 @@ package socialdigest
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +9,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func sampleDigest() Digest {

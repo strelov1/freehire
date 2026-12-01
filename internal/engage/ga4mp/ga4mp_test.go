@@ -2,13 +2,14 @@ package ga4mp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestFromEnvIsInertWithoutSecret(t *testing.T) {

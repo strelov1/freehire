@@ -31,6 +31,17 @@ linters:
   settings:
     depguard:
       rules:
+        # One package picks the regexp engine and one the JSON codec, so swapping either (or
+        # dropping moego) is an edit to that file alone.
+        regexp-json-facades:
+          files: ["$all", "!**/internal/platform/regexp/**", "!**/internal/platform/json/**"]
+          deny:
+            - pkg: regexp
+              desc: "import github.com/strelov1/freehire/internal/platform/regexp"
+            - pkg: encoding/json
+              desc: "import github.com/strelov1/freehire/internal/platform/json"
+            - pkg: github.com/MoeForge/moego
+              desc: "moego is used only behind internal/platform/regexp and internal/platform/json"
         # Generated from internal/platform/arch/layering/blocks.go — one rule per
         # block, denying every block at or above its layer. Same-layer pairs are denied
         # in both directions: two blocks that can see each other are one block under two

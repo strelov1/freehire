@@ -1,12 +1,12 @@
 package feed
 
 import (
-	"encoding/json"
 	"maps"
 	"os"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/identity/userprofile"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 

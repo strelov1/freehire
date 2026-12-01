@@ -1,8 +1,9 @@
 package notify
 
 import (
-	"encoding/json"
 	"fmt"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // SnapshotJob is one entry of user_notifications.jobs: the {title, company, slug}

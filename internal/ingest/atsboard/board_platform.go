@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // platformLabels are the leftmost DNS labels a multi-tenant ATS uses for its own product hosts

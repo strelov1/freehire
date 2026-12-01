@@ -2,11 +2,11 @@ package mcpapp
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Driven through the SDK client, not by calling FilterValues: the SDK validates the

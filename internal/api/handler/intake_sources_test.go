@@ -3,13 +3,13 @@ package handler
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestIntakeSourcesRoutesOnlyLinkedInThroughConfiguredScrapling(t *testing.T) {

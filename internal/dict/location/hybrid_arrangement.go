@@ -3,7 +3,7 @@ package location
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // HybridArrangementStated reads explicit work-model statements

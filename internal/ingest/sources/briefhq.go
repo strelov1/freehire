@@ -2,9 +2,10 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"html"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // briefhq adapts a hand-rolled static careers page (briefhq.ai/careers) that inlines every

@@ -1,8 +1,9 @@
 package atscheck
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The review is prompted for an integer content-quality score, but the model can return

@@ -11,8 +11,8 @@ import (
 	xhtml "golang.org/x/net/html"
 	"golang.org/x/time/rate"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // nsz adapts the job search of Serbia's National Employment Service (Nacionalna služba za

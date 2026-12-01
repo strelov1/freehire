@@ -13,7 +13,6 @@ package autoapplyorchestrate
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -23,6 +22,7 @@ import (
 	"github.com/inngest/inngestgo"
 	inngesterrors "github.com/inngest/inngestgo/errors"
 	"github.com/inngest/inngestgo/step"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // EventSubmit starts one durable run per auto-apply queue entry submission.

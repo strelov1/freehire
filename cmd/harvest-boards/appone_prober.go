@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"net/url"
-	"regexp"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/atsboard"
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // apponeProber validates an AppOne portal slug with the same one request the adapter lists it

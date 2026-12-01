@@ -2,10 +2,10 @@ package cv
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // AppearanceDefaults is the template/typography/margins a user has saved to seed every new

@@ -2,11 +2,11 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 
 	"github.com/go-faster/jx"
 	"github.com/strelov1/freehire/internal/api/apigen"
+	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"

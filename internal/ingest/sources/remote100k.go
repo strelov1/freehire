@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	xhtml "golang.org/x/net/html"
 )
 

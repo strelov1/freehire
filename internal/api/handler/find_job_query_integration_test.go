@@ -5,11 +5,11 @@ package handler
 import (
 	"context"
 	"net/url"
-	"regexp"
 	"slices"
 	"testing"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 
 	"github.com/strelov1/freehire/internal/ingest/linksource"
 	"github.com/strelov1/freehire/internal/ingest/sources"

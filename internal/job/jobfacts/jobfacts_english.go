@@ -3,7 +3,7 @@ package jobfacts
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // English-level detection. Precision-first like the matchers above: it resolves an

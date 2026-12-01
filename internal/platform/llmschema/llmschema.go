@@ -8,13 +8,13 @@
 package llmschema
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
 	"slices"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Schema is a JSON Schema document for the `schema` member of a `json_schema` response format.
