@@ -42,6 +42,8 @@ describe('buildCityTable', () => {
   it('keys names the way placeCities looks them up, an English exonym included', () => {
     const placed = placeCities('br', [['SÃO PAULO', 3]], table);
     expect(placed).toEqual([{ name: 'SÃO PAULO', count: 3, lat: -23.55, lng: -46.64 }]);
-    expect(placeCities('de', [['Frankfurt', 2]], table)).toEqual([{ name: 'Frankfurt', count: 2, lat: 50.12, lng: 8.68 }]);
+    expect(placeCities('de', [['Frankfurt', 2]], table)).toEqual([
+      { name: 'Frankfurt', count: 2, lat: 50.12, lng: 8.68 },
+    ]);
   });
 });

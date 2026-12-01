@@ -61,10 +61,17 @@ export function buildCityTable(tsv) {
   for (const city of cities) {
     if (city.population < ALTERNATES_MIN_POPULATION) continue;
     // All-caps alternates are codes (airport, postal), not names.
-    claim(city, city.alternates.filter((n) => LATIN.test(n) && n !== n.toUpperCase()));
+    claim(
+      city,
+      city.alternates.filter((n) => LATIN.test(n) && n !== n.toUpperCase()),
+    );
   }
   // Countries in a stable order, so a rerun on the same dump is a no-op diff.
-  return Object.fromEntries(Object.keys(table).sort().map((cc) => [cc, table[cc]]));
+  return Object.fromEntries(
+    Object.keys(table)
+      .sort()
+      .map((cc) => [cc, table[cc]]),
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
