@@ -138,7 +138,7 @@
       plan = next;
       conversation = [...conversation, { kind: 'plan', plan: next }];
       // A refinement made from Results re-runs the overview rather than asking again.
-      if (stage === 'results') await runOverview(next);
+      if (stage === 'results') await runOverview(next, turn);
     } catch (e) {
       if (turn !== generation) return;
       if (isPlanRefusal(e)) say(s.planRefused, 'plan-limit');
@@ -171,27 +171,32 @@
     };
   }
 
-  async function runOverview(p: Interpretation) {
+  async function runOverview(p: Interpretation, turn: number) {
     try {
-      overview = await loadOverview(p);
-      const { found, companiesTotal } = overview;
-      conversation = [...conversation, { kind: 'found', found, companies: companiesTotal }];
+      const next = await loadOverview(p);
+      if (turn !== generation) return;
+      overview = next;
+      conversation = [...conversation, { kind: 'found', found: next.found, companies: next.companiesTotal }];
     } catch (e) {
+      if (turn !== generation) return;
       say(errorMessage(e, s.runFailed));
+      // The figures on screen belong to the previous plan; keeping them would put its
+      // count on "Show N jobs" for this one. Back to the plan, where the error note and
+      // Run search are in reach at every width.
+      overview = null;
+      stage = 'plan';
     }
   }
 
   async function run() {
     if (!plan || busy) return;
     stage = 'results';
+    const turn = generation;
     busy = true;
     try {
-      await runOverview(plan);
-      // Nothing to show: go back to the plan, where the error note and Run search are
-      // in reach at every width, rather than leave an empty Results pane.
-      if (!overview) stage = 'plan';
+      await runOverview(plan, turn);
     } finally {
-      busy = false;
+      if (turn === generation) busy = false;
     }
   }
 
