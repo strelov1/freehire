@@ -274,7 +274,7 @@ func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string,
 	// A price the browser named must be one we actually sell, or a caller could name a free one.
 	if priceID == "" {
 		priceID = s.cfg.CheckoutPrice()
-	} else if !s.cfg.Sells(priceID) {
+	} else if !s.sells(ctx, priceID) {
 		return "", Discount{}, fmt.Errorf("%w: price %q is not offered", ErrNoCheckout, priceID)
 	}
 

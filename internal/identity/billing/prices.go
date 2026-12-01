@@ -119,14 +119,22 @@ type priceTier struct {
 }
 
 // readTiers reads one product's prices, failing as a whole on the first failure.
+//
+// Only the first price of each tier and interval is listed. A later one is an old price kept
+// configured so its existing subscribers stay entitled at what they pay; it is not sold again.
 func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPrice, error) {
 	var out []PublicPrice
 	for _, list := range tiers {
+		listed := map[string]bool{}
 		for i, id := range list.ids {
 			p, err := s.client.price(ctx, id)
 			if err != nil {
 				return nil, err
 			}
+			if listed[p.Interval] {
+				continue
+			}
+			listed[p.Interval] = true
 			// The first of each list is that tier's default.
 			p.Default = i == 0
 			p.Tier = list.tier
@@ -155,6 +163,38 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 		Currency:    raw.Currency,
 		Interval:    raw.Recurring.Interval,
 	}, nil
+}
+
+// sells reports whether checkout may open for this price: a configured one, and not an old
+// price that a newer one of the same tier and interval replaced on the page. When the page
+// lists nothing for the price's tier (provider unreachable), the configuration alone decides.
+func (s *Service) sells(ctx context.Context, priceID string) bool {
+	if !s.cfg.Sells(priceID) {
+		return false
+	}
+	tier := s.cfg.tierOf(priceID)
+	tierListed := false
+	for _, p := range s.PublicPrices(ctx) {
+		if p.ID == priceID {
+			return true
+		}
+		tierListed = tierListed || p.Tier == tier
+	}
+	return !tierListed
+}
+
+// tierOf names the configured list a price appears in, as PublicPrice.Tier spells it.
+func (c Config) tierOf(priceID string) string {
+	switch {
+	case slices.Contains(c.Prices, priceID):
+		return tierPro
+	case slices.Contains(c.UltraPrices, priceID):
+		return tierUltra
+	case slices.Contains(c.APIPrices, priceID):
+		return string(APITierAPI)
+	default:
+		return string(APITierData)
+	}
 }
 
 // Sells reports whether this price is one we offer. Checkout asks first because the price
