@@ -9,7 +9,10 @@ function inlineNodes(nodes: Node[]): string {
   let out = '';
   for (const child of nodes) {
     if (child.nodeType === Node.TEXT_NODE) {
-      out += child.textContent ?? '';
+      // Whitespace in HTML is layout, not content: the "\n" a renderer writes after <br> would
+      // otherwise double the break and turn a line break into a paragraph on the next save.
+      const text = (child.textContent ?? '').replace(/\s+/g, ' ');
+      out += out.endsWith('\n') ? text.trimStart() : text;
       continue;
     }
     if (child.nodeType !== Node.ELEMENT_NODE) continue;

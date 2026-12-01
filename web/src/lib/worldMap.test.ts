@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTRY_OPTIONS } from './facets';
-import { COUNTRY_CENTROIDS, LAND_PATH, WORLD_VIEW, bubbleRadius, fitView, placeCities, projectToMap } from './worldMap';
+import {
+  COUNTRY_CENTROIDS,
+  LAND_PATH,
+  WORLD_VIEW,
+  bubbleRadius,
+  fitView,
+  layoutBubbles,
+  placeCities,
+  projectToMap,
+} from './worldMap';
 
 describe('world map geometry', () => {
   // The facet vocabulary is the list of codes a search can return; a code missing here
@@ -47,6 +56,43 @@ describe('bubbleRadius', () => {
 
   it('does not grow past full size on the whole-world view', () => {
     expect(bubbleRadius(10, 10, 720)).toBe(bubbleRadius(10, 10, 360));
+  });
+});
+
+describe('layoutBubbles', () => {
+  const place = (key: string, count: number, lat: number, lng: number) => ({ key, label: key, count, lat, lng });
+  // Berlin, a district touching it, Hamburg 250 km off; Luxembourg beside Germany.
+  const berlin = place('Berlin', 1000, 52.52, 13.4);
+  const spandau = place('Spandau', 5, 52.53, 13.2);
+  const hamburg = place('Hamburg', 600, 53.55, 10);
+
+  // Nine cities far apart along the equator, busier than Spandau: Spandau is 12th.
+  const busiest = Array.from({ length: 9 }, (_, i) => place(`c${i}`, 100 - i, 0, 30 + i * 5));
+
+  it('drops a city touching a busier one once the busiest ten are drawn', () => {
+    const { bubbles } = layoutBubbles([spandau, hamburg, berlin, ...busiest], true);
+    expect(bubbles.map((b) => b.place.key)).not.toContain('Spandau');
+    expect(bubbles.map((b) => b.place.key)).toContain('Hamburg');
+  });
+
+  it('always draws the busiest ten, touching or not', () => {
+    const { bubbles } = layoutBubbles([spandau, hamburg, berlin], true);
+    expect(bubbles.map((b) => b.place.key)).toEqual(['Berlin', 'Hamburg', 'Spandau']);
+  });
+
+  it('zooms closer and draws smaller for cities than for countries', () => {
+    const asCities = layoutBubbles([berlin, hamburg], true);
+    const asCountries = layoutBubbles([berlin, hamburg]);
+    expect(asCities.view.w).toBeLessThan(asCountries.view.w);
+    // On screen: radius as a share of the view width, so zoom alone cannot pass this.
+    const shown = (l: ReturnType<typeof layoutBubbles>) => (l.bubbles[0]?.r ?? 0) / l.view.w;
+    expect(shown(asCities)).toBeCloseTo(0.6 * shown(asCountries));
+  });
+
+  it('never drops a country, however close', () => {
+    const lu = place('lu', 10, 49.8, 6.1);
+    const de = place('de', 1000, 51, 10);
+    expect(layoutBubbles([lu, de]).bubbles.map((b) => b.place.key)).toEqual(['de', 'lu']);
   });
 });
 

@@ -3,6 +3,7 @@ package employer
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/applyform"
@@ -531,5 +532,50 @@ func TestCreateVacancy_OnSiteClosesTheVacancyWhenItsQuestionsCannotBeStored(t *t
 	}
 	if len(jobs.closed) != 1 {
 		t.Errorf("closed vacancies = %d, want the half-made one closed", len(jobs.closed))
+	}
+}
+
+// The dashboard's textarea sends Markdown or plain text; it must reach the page as HTML,
+// or its paragraphs, line breaks and lists collapse into one block.
+func TestVacancyDescriptionIsRenderedFromMarkdown(t *testing.T) {
+	const md = "About us\nWe build things.\n\n## Requirements\n- Go\n- SQL"
+	jobs := newFakeJobRepo()
+	minter := &fakeMinter{repo: jobs}
+	s := activeService(t, 1, jobs, minter)
+	j, _, err := s.CreateVacancy(context.Background(), 1, VacancyInput{Description: md, URL: "https://acme.test/jobs/1", Title: "Go Engineer"})
+	if err != nil {
+		t.Fatalf("CreateVacancy: %v", err)
+	}
+	for _, want := range []string{"About us<br>", "<h2>Requirements</h2>", "<li>Go</li>"} {
+		if !strings.Contains(minter.calls[0].Description, want) {
+			t.Errorf("created description %q lacks %q", minter.calls[0].Description, want)
+		}
+	}
+
+	slug := j.Fields().PublicSlug
+	edited := "First line\nSecond line\n\nNext paragraph"
+	if _, _, err := s.UpdateVacancy(context.Background(), 1, slug, VacancyPatch{Description: &edited}); err != nil {
+		t.Fatalf("UpdateVacancy: %v", err)
+	}
+	if got := jobs.bySlug[slug].Description; !strings.Contains(got, "First line<br") || !strings.Contains(got, "<p>Next paragraph</p>") {
+		t.Errorf("updated description = %q, want breaks and paragraphs kept", got)
+	}
+}
+
+// A description of Markdown syntax alone renders to no text, so search would withhold it.
+func TestVacancyDescriptionOfOnlyMarkupIsRefused(t *testing.T) {
+	s := activeService(t, 1, newFakeJobRepo(), &fakeMinter{})
+	_, _, err := s.CreateVacancy(context.Background(), 1, VacancyInput{Description: "---", URL: "https://acme.test/jobs/1", Title: "Go Engineer"})
+	if !errors.Is(err, ErrInvalid) {
+		t.Errorf("CreateVacancy(\"---\") err = %v, want ErrInvalid", err)
+	}
+
+	j, _, err := s.CreateVacancy(context.Background(), 1, VacancyInput{Description: "We build things", URL: "https://acme.test/jobs/2", Title: "Go Engineer"})
+	if err != nil {
+		t.Fatalf("CreateVacancy: %v", err)
+	}
+	markup := "---"
+	if _, _, err := s.UpdateVacancy(context.Background(), 1, j.Fields().PublicSlug, VacancyPatch{Description: &markup}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("UpdateVacancy(\"---\") err = %v, want ErrInvalid", err)
 	}
 }
