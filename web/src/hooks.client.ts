@@ -1,4 +1,4 @@
-import { installErrorListeners } from '#lib/errorTelemetry.js';
+import { fromForeignCodeOnly, installErrorListeners } from '#lib/errorTelemetry.js';
 import { webErrorTelemetry as telemetry } from '#lib/webErrorTelemetry.js';
 import { startTrackersIfAllowed } from '#lib/trackers.js';
 import { claimModuleReload } from '#lib/moduleReload.js';
@@ -24,11 +24,13 @@ if (telemetry) {
  *  code to quote (shown by +error.svelte, sent as `error.id`) and a failed module load is
  *  reported even though it reads as transient noise. That failure usually means stale
  *  cached markup or chunks, so the page reloads once (claimModuleReload stops a loop)
- *  after the report is flushed. */
+ *  after the report is flushed. A stack the foreign-code filter rejects is not reported: an
+ *  extension wrapping appendChild throws inside our hydration, which lands here rather than
+ *  on the window listeners. */
 export const handleError: HandleClientError = ({ error }) => {
   const id = Math.random().toString(36).slice(2, 10); // a lookup code, not a secret
   const moduleLoad = isModuleLoadFailure(error);
-  telemetry?.capture(error, { errorId: id, reportNoise: moduleLoad });
+  if (!fromForeignCodeOnly(error)) telemetry?.capture(error, { errorId: id, reportNoise: moduleLoad });
   if (moduleLoad && claimModuleReload(sessionStorageOrUndefined(), location.href, Date.now())) {
     void Promise.resolve(telemetry?.flush()).finally(() => location.reload());
   }
