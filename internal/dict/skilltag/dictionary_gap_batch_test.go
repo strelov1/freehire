@@ -91,4 +91,9 @@ func TestDictionaryGapBatch(t *testing.T) {
 			t.Errorf("Parse(%q) without category = %v, must not contain %s", c.text, got, c.want)
 		}
 	}
+	for _, text := range []string{"Call our DDD 11 office; Python is a plus.", "Contato: DDD (21) 9999-0000, Go backend."} {
+		if got := Parse(text, WithAcronymCategory("backend")); slices.Contains(got, "domain-driven-design") {
+			t.Errorf("Parse(%q, backend) = %v: a telephone area code is not DDD", text, got)
+		}
+	}
 }
