@@ -25,21 +25,33 @@ const FIT_PADDING = 24;
 // The tightest window, in degrees of longitude: closer than this a single city's
 // bubble fills the map and the coastline that says where it is goes out of frame.
 const MIN_VIEW_WIDTH = 60;
+// A country's cities fill the map instead: Germany inside a 60° window is a thumbnail
+// its hundreds of cities cover in one blob. One city alone still gets a 12° window.
+const CITY_FIT = { padding: 4, minWidth: 12 };
+// City bubbles at this share of a country bubble's size, so neighbouring cities stay
+// apart (checked on prod data: Rio stays clear of São Paulo, Hamburg of Berlin).
+const CITY_SCALE = 0.6;
+// The busiest cities are always drawn, even touching a busier one (Pune beside Mumbai):
+// as many as the map dialog lists, so every listed city is on the map.
+const CITY_ALWAYS = 10;
 // Past this width a fitted window is most of the world anyway, and the world view
 // reads better than a window that crops one coast.
 const WORLD_THRESHOLD = 240;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 
-/** The view that fits `points`: padded, never narrower than 60°, in the outline's 2:1
+/** The view that fits `points`: padded, never narrower than 60° (by default), in the outline's 2:1
  *  aspect, kept inside the inhabited band — or the whole inhabited world when there is
  *  nothing to fit or the points span most of it. */
-export function fitView(points: readonly { x: number; y: number }[]): MapView {
+export function fitView(
+  points: readonly { x: number; y: number }[],
+  { padding, minWidth } = { padding: FIT_PADDING, minWidth: MIN_VIEW_WIDTH },
+): MapView {
   if (points.length === 0) return WORLD_VIEW;
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const w = Math.max(maxX - minX + FIT_PADDING, 2 * (maxY - minY + FIT_PADDING), MIN_VIEW_WIDTH);
+  const w = Math.max(maxX - minX + padding, 2 * (maxY - minY + padding), minWidth);
   if (w >= WORLD_THRESHOLD) return WORLD_VIEW;
   const h = w / 2;
   return {
@@ -55,6 +67,30 @@ export function fitView(points: readonly { x: number; y: number }[]): MapView {
  *  down with a zoomed-in view, or a city map would draw country-sized bubbles. */
 export function bubbleRadius(count: number, max: number, viewWidth: number): number {
   return (2 + 12 * Math.sqrt(count / Math.max(1, max))) * Math.min(1, viewWidth / 360);
+}
+
+/** Where each place's bubble goes and how big it is, busiest first (so a small bubble
+ *  draws over the big one it overlaps), and the view that fits them. `cities` is for a
+ *  country's cities: a tighter view, smaller bubbles, and past the busiest ten a bubble
+ *  touching a busier one is dropped. Countries are never dropped: Luxembourg must not
+ *  vanish under Germany. */
+export function layoutBubbles<T extends MapPlace>(
+  places: readonly T[],
+  cities = false,
+): { view: MapView; bubbles: { place: T; x: number; y: number; r: number }[] } {
+  const points = [...places]
+    .sort((a, b) => b.count - a.count)
+    .map((p) => ({ place: p, ...projectToMap(p.lat, p.lng) }));
+  const view = cities ? fitView(points, CITY_FIT) : fitView(points);
+  const max = Math.max(1, ...places.map((p) => p.count));
+  const scale = cities ? CITY_SCALE : 1;
+  const bubbles: { place: T; x: number; y: number; r: number }[] = [];
+  for (const p of points) {
+    const b = { ...p, r: scale * bubbleRadius(p.place.count, max, view.w) };
+    if (!cities || bubbles.length < CITY_ALWAYS || bubbles.every((k) => Math.hypot(k.x - b.x, k.y - b.y) >= k.r + b.r))
+      bubbles.push(b);
+  }
+  return { view, bubbles };
 }
 
 /** City coordinates by lowercase ISO country code, then by `cityKey` of the name. */

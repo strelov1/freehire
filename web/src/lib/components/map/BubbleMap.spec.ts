@@ -18,6 +18,21 @@ beforeEach(() => {
 });
 
 describe('BubbleMap — interactive', () => {
+  it('drawing cities, drops a small bubble touching a busier one past the busiest ten', () => {
+    const far = Array.from({ length: 10 }, (_, i): MapPlace => ({
+      key: `city:c${i}`,
+      label: `c${i}`,
+      count: 100 - i,
+      lat: 40,
+      lng: i * 3,
+    }));
+    const berlin: MapPlace = { key: 'city:Berlin', label: 'Berlin', count: 1000, lat: 52.52, lng: 13.4 };
+    const spandau: MapPlace = { key: 'city:Spandau', label: 'Spandau', count: 5, lat: 52.53, lng: 13.2 };
+    render(BubbleMap, { places: [spandau, berlin, ...far], label: 'Jobs map', onpick: vi.fn(), cities: true });
+    expect(screen.getAllByRole('button')).toHaveLength(11);
+    expect(screen.queryByRole('button', { name: /Spandau/ })).toBeNull();
+  });
+
   it('draws every place as a named button carrying its count', () => {
     render(BubbleMap, { places: PLACES, label: 'Jobs map', onpick: vi.fn() });
     expect(screen.getByRole('button', { name: 'Brazil: 12,345 jobs' })).toBeTruthy();
