@@ -52,13 +52,6 @@
 
   // One toggle drives both plans, so the two columns can never show different intervals.
   let interval = $state<'month' | 'quarter' | 'year'>('month');
-  // Falls back to whichever Ultra price exists, because the column's presence must depend on
-  // whether Ultra is SOLD and not on which toggle is showing. Without it, a deployment
-  // offering only a monthly Ultra loses the whole column the moment a reader flips to
-  // Yearly — the plan vanishing as a side effect of looking at the other one. The interval
-  // shown is read off the price itself, so a fallback says "$19 / month" rather than
-  // implying an annual price that does not exist.
-  const ultraChosen = $derived((interval === 'year' ? ultraAnnual : ultraMonthly) ?? ultraMonthly ?? ultraAnnual);
 
   const money = (p: PublicPrice) => formatMinorUnits(p.amount_cents, p.currency, undefined, { trimWhole: true });
 
@@ -89,6 +82,13 @@
   // The picked tab, or the first one sold when it is not (a deployment with no monthly price).
   const activeTab = $derived(tabs.find((t) => t.id === interval) ?? tabs[0] ?? null);
   const chosen = $derived(activeTab?.price ?? null);
+  // Falls back to whichever Ultra price exists, because the column's presence must depend on
+  // whether Ultra is SOLD and not on which toggle is showing. Without it, a deployment
+  // offering only a monthly Ultra loses the whole column the moment a reader flips to
+  // Yearly — the plan vanishing as a side effect of looking at the other one. The interval
+  // shown is read off the price itself, so a fallback says "$19 / month" rather than
+  // implying an annual price that does not exist.
+  const ultraChosen = $derived((activeTab?.id === 'year' ? ultraAnnual : ultraMonthly) ?? ultraMonthly ?? ultraAnnual);
 
   // What each metered feature is called here. The API's names are stable identifiers; these
   // are what a candidate would call the thing they just did.
