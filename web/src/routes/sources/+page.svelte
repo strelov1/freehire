@@ -35,8 +35,11 @@
 
   <p class="mt-10 max-w-2xl text-xs leading-relaxed text-muted-foreground">
     Place names and coordinates:
-    <a class="underline underline-offset-4" href="https://www.geonames.org/" rel="noopener">GeoNames</a> (CC BY 4.0).
-    Metro areas:
+    <a class="underline underline-offset-4" href="https://www.geonames.org/" rel="noopener">GeoNames</a>, licensed under
+    <a class="underline underline-offset-4" href="https://creativecommons.org/licenses/by/4.0/" rel="noopener"
+      >CC BY 4.0</a
+    >. The jobs map's city table is derived from it: cities over 15,000 people and capitals, coordinates rounded,
+    alternate names kept only for cities over 500,000. Metro areas:
     <a
       class="underline underline-offset-4"
       href="https://human-settlement.emergency.copernicus.eu/ghs_fua.php"
