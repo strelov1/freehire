@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/yuin/goldmark"
+	gmhtml "github.com/yuin/goldmark/renderer/html"
 
 	"github.com/strelov1/freehire/internal/ingest/applyform"
 	"github.com/strelov1/freehire/internal/ingest/moderation"
@@ -162,6 +164,22 @@ func (p VacancyPatch) validate() error {
 	return nil
 }
 
+// descriptionMarkdown renders the employer's description, written as Markdown or plain text in
+// the dashboard's textarea, to the HTML every description is stored and shown as. Hard wraps
+// keep a single line break a break; raw HTML passes through for the sanitizer downstream, so a
+// client that already sends HTML keeps working.
+var descriptionMarkdown = goldmark.New(goldmark.WithRendererOptions(gmhtml.WithHardWraps(), gmhtml.WithUnsafe()))
+
+// descriptionHTML is descriptionMarkdown applied to one description. A render error (it writes
+// to memory, so in practice none) keeps the text as given.
+func descriptionHTML(md string) string {
+	var b strings.Builder
+	if err := descriptionMarkdown.Convert([]byte(md), &b); err != nil {
+		return md
+	}
+	return b.String()
+}
+
 // requireDescription refuses a vacancy whose description reads as nothing once its markup
 // is stripped. Search keeps such a posting out (search.DescriptionMissing), so an employer
 // would publish it and never find it again; refusing it here is the honest version of that.
@@ -270,7 +288,7 @@ func (in VacancyInput) createInput(actorID int64, acc Account, url, externalID s
 		Company:     acc.CompanyName,
 		Location:    in.Location,
 		Remote:      in.Remote,
-		Description: in.Description,
+		Description: descriptionHTML(in.Description),
 		PostedAt:    in.PostedAt,
 
 		Skills:         in.Skills,
@@ -311,9 +329,13 @@ func (s *Service) UpdateVacancy(ctx context.Context, userID int64, slug string, 
 
 	title := stringOr(patch.Title, curF.Title)
 	location := stringOr(patch.Location, curF.Location)
-	// Sanitize a supplied description before persisting (stored XSS), matching every other
-	// manual write path; re-sanitizing the already-clean current value is idempotent.
-	description := htmltext.Sanitize(stringOr(patch.Description, curF.Description))
+	// A supplied description is Markdown, the current one already stored HTML. Sanitize before
+	// persisting (stored XSS), matching every other manual write path; it is idempotent.
+	description := curF.Description
+	if patch.Description != nil {
+		description = descriptionHTML(*patch.Description)
+	}
+	description = htmltext.Sanitize(description)
 	remote := curF.Remote
 	if patch.Remote != nil {
 		remote = *patch.Remote
