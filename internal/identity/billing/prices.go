@@ -173,32 +173,30 @@ func (s *Service) sells(ctx context.Context, priceID string) bool {
 	if !s.cfg.Sells(priceID) {
 		return false
 	}
-	listed, err := s.fetchPrices(ctx)
+	listed, err := s.readTiers(ctx, []priceTier{s.cfg.listOf(priceID)})
 	if err != nil {
 		log.Printf("billing: reading prices for checkout: %v (trusting the configuration)", err)
+		return true
 	}
-	tier := s.cfg.tierOf(priceID)
-	tierListed := false
 	for _, p := range listed {
 		if p.ID == priceID {
 			return true
 		}
-		tierListed = tierListed || p.Tier == tier
 	}
-	return !tierListed
+	return false
 }
 
-// tierOf names the configured list a price appears in, as PublicPrice.Tier spells it.
-func (c Config) tierOf(priceID string) string {
+// listOf returns the configured list a price appears in, named as PublicPrice.Tier spells it.
+func (c Config) listOf(priceID string) priceTier {
 	switch {
 	case slices.Contains(c.Prices, priceID):
-		return tierPro
+		return priceTier{tierPro, c.Prices}
 	case slices.Contains(c.UltraPrices, priceID):
-		return tierUltra
+		return priceTier{tierUltra, c.UltraPrices}
 	case slices.Contains(c.APIPrices, priceID):
-		return string(APITierAPI)
+		return priceTier{string(APITierAPI), c.APIPrices}
 	default:
-		return string(APITierData)
+		return priceTier{string(APITierData), c.APIDataPrices}
 	}
 }
 
