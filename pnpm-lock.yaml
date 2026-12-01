@@ -7,6 +7,7 @@ settings:
 overrides:
   undici@>=7.0.0 <7.30.1: 7.30.1
   undici@>=8.0.0 <8.12.4: 8.12.4
+  tar@>=7.5.22 <8.0.0: 7.5.21
 
 importers:
 
@@ -966,8 +967,8 @@ packages:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
 
-  tar@7.5.22:
-    resolution: {integrity: sha512-MFO/QzvtAOmJbkhOaCTvbGcFN9L9b+JunIsDwaKljSOdcLMea3NJ1k9Usz/rjdfSXTq4dfzfeS7W4p4YOAAHeA==}
+  tar@7.5.21:
+    resolution: {integrity: sha512-XdhtCvlMywwxpCW8YEq3lOXBJpUPTR2OHHcwLPO3HwsJqOHa2Ok/oJ7ruGzp+JrKoRPVCzJwAdEjqLW/vNRPHA==}
     engines: {node: '>=18'}
 
   temporal-polyfill@1.0.8:
@@ -1539,7 +1540,7 @@ snapshots:
       picocolors: 1.1.1
       prettier: 3.9.10
       semver: 7.8.6
-      tar: 7.5.22
+      tar: 7.5.21
       temporal-polyfill: 1.0.8
       vscode-languageserver: 10.1.2
       vscode-languageserver-textdocument: 1.0.16
@@ -1905,7 +1906,7 @@ snapshots:
 
   tagged-tag@1.0.0: {}
 
-  tar@7.5.22:
+  tar@7.5.21:
     dependencies:
       '@isaacs/fs-minipass': 4.0.1
       chownr: 3.0.0
