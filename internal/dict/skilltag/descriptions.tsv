@@ -1187,3 +1187,54 @@ tamil	Tamil is a Dravidian language spoken primarily in southern India and Sri L
 telugu	Telugu is a Dravidian language spoken primarily in the Indian states of Andhra Pradesh and Telangana.
 indonesian	Indonesian, also called Bahasa Indonesia, is the official language of Indonesia.
 thai	Thai is the official language of Thailand.
+celery	Celery is a Python distributed task queue that runs background jobs and scheduled tasks through a message broker such as Redis or RabbitMQ.
+axios	Axios is a promise-based JavaScript HTTP client for the browser and Node.js.
+typeorm	TypeORM is an object-relational mapper for TypeScript and JavaScript that maps classes to tables in SQL databases.
+storyblok	Storyblok is a headless content management system with a visual editor for building component-based websites.
+lightgbm	LightGBM is a fast gradient boosting library for decision trees, used for ranking, classification and regression on tabular data.
+catboost	CatBoost is a gradient boosting library that handles categorical features natively, used for tabular machine learning.
+optuna	Optuna is a Python framework for automated hyperparameter optimization of machine learning models.
+dvc	DVC (Data Version Control) is a tool that versions datasets and machine learning pipelines alongside code in Git.
+dagshub	DagsHub is a collaboration platform for machine learning projects that hosts code, data, experiments and models.
+bm25	BM25 is a ranking function used by search engines to score how relevant a document is to a text query.
+twilio	Twilio is a cloud communications platform with APIs for sending SMS, making voice calls and building messaging features.
+wireguard	WireGuard is a modern, lightweight VPN protocol and implementation for building encrypted network tunnels.
+opnsense	OPNsense is an open-source firewall and routing platform based on FreeBSD.
+freshservice	Freshservice is a cloud IT service management platform for help desk, incident and asset management.
+openiam	OpenIAM is an identity and access management platform for provisioning, governance and single sign-on.
+wwise	Wwise is an audio middleware used by game developers to design, implement and mix interactive sound.
+metasounds	MetaSounds is the high-performance procedural audio system in Unreal Engine for building sound graphs.
+bitrix24	Bitrix24 is a cloud suite for CRM, task management and team collaboration.
+amocrm	amoCRM is a sales CRM that manages leads, deals and customer messaging, popular in Russian-speaking markets.
+prince2	PRINCE2 is a structured project management method that divides a project into controlled stages.
+internationalization	Internationalization (i18n) is designing software so it can be adapted to different languages, regions and locales.
+expo	Expo is a framework and toolchain for building and deploying React Native mobile apps.
+material-ui	Material UI (MUI) is a React component library that implements Google's Material Design.
+shap	SHAP is a Python library that explains machine learning model predictions using Shapley values.
+tanstack-query	TanStack Query (React Query) is a library for fetching, caching and synchronizing server state in web applications.
+react-hook-form	React Hook Form is a React library for building performant forms with simple validation.
+headless-ui	Headless UI is a set of unstyled, accessible UI components designed to be styled with Tailwind CSS.
+random-forest	Random forest is a machine learning method that combines many decision trees to improve prediction accuracy.
+whisper	Whisper is OpenAI's open-source speech recognition model that transcribes and translates audio.
+ping-identity	Ping Identity is a vendor of identity and access management products such as PingFederate, PingOne and PingAccess.
+wso2-identity-server	WSO2 Identity Server is an open-source identity and access management product for single sign-on and federation.
+microsoft-identity-manager	Microsoft Identity Manager is an on-premises product for identity synchronization, lifecycle management and credential provisioning.
+midpoint	midPoint is an open-source identity governance and administration platform from Evolveum.
+apache-impala	Apache Impala is a massively parallel SQL query engine for data stored in Hadoop clusters.
+draw-io	draw.io (diagrams.net) is a free diagramming tool for flowcharts, network diagrams and architecture drawings.
+google-adk	Google Agent Development Kit (ADK) is an open-source framework for building and deploying AI agents.
+group-policy	Group Policy is a Windows feature for centrally managing settings and security configuration of users and computers in Active Directory.
+archer-grc	Archer is a governance, risk and compliance platform for managing risk registers, audits and policies.
+power-pivot	Power Pivot is an Excel add-in for building data models and running fast analysis on large datasets.
+sap-ibp	SAP Integrated Business Planning (IBP) is a cloud supply chain planning product for demand, supply and sales and operations planning.
+microsoft-365	Microsoft 365 is Microsoft's cloud subscription suite of Office apps, email, Teams and collaboration services.
+google-sheets	Google Sheets is a web-based spreadsheet application from Google.
+powerpoint	Microsoft PowerPoint is a presentation application for building slide decks.
+incident-response	Incident response is the process of detecting, containing and recovering from security or operational incidents.
+disaster-recovery	Disaster recovery is planning and tooling to restore systems and data after an outage or catastrophic failure.
+user-acceptance-testing	User acceptance testing (UAT) is the final testing phase where business users confirm a system meets their needs before release.
+kyc	KYC (Know Your Customer) is the process financial institutions use to verify customer identity and assess risk.
+gmp	GMP (Good Manufacturing Practice) is the set of quality rules that regulate how pharmaceuticals, food and medical products are manufactured.
+quality-management-system	A quality management system (QMS) is the documented set of processes an organization uses to meet quality requirements, such as ISO 9001.
+statistical-process-control	Statistical process control (SPC) uses control charts and statistics to monitor and stabilize a manufacturing process.
+8d	8D (Eight Disciplines) is a structured problem-solving method for finding root causes and preventing recurrence, common in manufacturing quality.
