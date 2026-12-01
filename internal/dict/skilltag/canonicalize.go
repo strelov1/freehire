@@ -152,9 +152,14 @@ func stripQualifiers(tok string) (string, bool) {
 		return "", false
 	}
 	if _, ok := listVendors[strings.ToLower(words[0])]; ok {
-		// A vendor product whose bare name is an ambiguous word is another product, not the
-		// canonical that word stands for: "Adobe Express" is not the Node.js framework.
-		if len(words) == 2 && ambiguousWords[strings.ToLower(words[1])] {
+		// A vendor product named after another technology is that vendor's own product: "Adobe
+		// Express" (or "Adobe Express 2024") is not the Node.js framework. properNounWords are
+		// exactly those names; "Adobe Illustrator" and "Apache Maven" still resolve.
+		product := words[1:]
+		if len(product) > 1 && versionRE.MatchString(product[len(product)-1]) {
+			product = product[:len(product)-1]
+		}
+		if len(product) == 1 && properNounWords[strings.ToLower(product[0])] {
 			return "", false
 		}
 		return strings.Join(words[1:], " "), true
