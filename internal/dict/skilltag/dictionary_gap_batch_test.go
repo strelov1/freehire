@@ -69,6 +69,9 @@ func TestDictionaryGapBatch(t *testing.T) {
 		{"Retail analyst: AI-powered merchandising, KYC and GMP checks.", "ai"},
 		{"Nurse: Microsoft 365 and Google Sheets for scheduling, React quickly to emergencies.", "react"},
 		{"Mui bonito: Vietnamese mui.", "material-ui"},
+		{"Prepare carrots, celery and onions.", "celery"},
+		{"Office administrator: M365 and CRM.", "crm"},
+		{"Office administrator: O365, PRINCE2 and CRM.", "crm"},
 	} {
 		if got := Parse(c.text); slices.Contains(got, c.not) {
 			t.Errorf("Parse(%q) = %v, must not contain %s", c.text, got, c.not)

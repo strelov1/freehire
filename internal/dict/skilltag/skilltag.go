@@ -400,6 +400,10 @@ func Parse(text string, opts ...Option) []string {
 					}
 				}
 				weak[c] = struct{}{}
+			} else if nonCorroboratingPhrases[c] {
+				// The phrase and acronym passes route these to standalone; a word alias
+				// ("m365", "prince2") must not vouch either.
+				standalone[c] = struct{}{}
 			} else {
 				strong[c] = struct{}{}
 			}
