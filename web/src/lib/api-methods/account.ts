@@ -67,7 +67,9 @@ export function accountApi({ call, request, requestData }: Http) {
       params.set('source', source);
       if (from) params.set('from', from);
     }
-    const q = params.size ? `?${params}` : '';
+    // Not params.size: Safari before 17 lacks it, which would drop the chosen price.
+    const qs = params.toString();
+    const q = qs ? `?${qs}` : '';
     // No code here. This is a GET, and `SameSite=Lax` sends the session cookie on a
     // cross-site top-level navigation — so a GET that redeemed a code would let any page
     // burn a visitor's one lifetime redemption by linking to it. Redemption is its own

@@ -212,9 +212,15 @@ func TestCheckoutURLOpensACheckoutSessionForAKnownCustomerWithNoSubscription(t *
 	bindCustomer(t, pool, userID, "cus_lapsed")
 
 	offered := Discount{PercentOff: 20, Label: "invite", Key: "k2"}
-	url, applied, err := s.CheckoutURL(ctx, userID, proPrice, offered, true, nil)
+	url, applied, err := s.CheckoutURL(ctx, userID, proPrice, offered, true,
+		map[string]string{"checkout_source": "/pricing", "checkout_from": "/assistant"})
 	if err != nil {
 		t.Fatalf("CheckoutURL: %v", err)
+	}
+	for _, want := range []string{"metadata%5Bcheckout_source%5D=%2Fpricing", "metadata%5Bcheckout_from%5D=%2Fassistant"} {
+		if !strings.Contains(router.checkoutForm, want) {
+			t.Errorf("checkout form %q is missing %q", router.checkoutForm, want)
+		}
 	}
 
 	if router.updateCalled {

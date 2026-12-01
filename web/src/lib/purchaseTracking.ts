@@ -71,7 +71,10 @@ export function notePreviousPath(from: string, to: string): void {
 
 /** Where a checkout was opened: this page, and the in-app page (or, after a full load, the
  *  referring path or host) that led to it. Paths only; a query string can carry a token. */
-export function checkoutOrigin(loc: Pick<Location, 'pathname' | 'origin'>, referrer: string): { source: string; from: string } {
+export function checkoutOrigin(
+  loc: Pick<Location, 'pathname' | 'origin'>,
+  referrer: string,
+): { source: string; from: string } {
   let from = previousPath;
   if (!from && referrer) {
     try {

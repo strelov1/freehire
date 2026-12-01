@@ -12655,9 +12655,9 @@ export interface operations {
         parameters: {
             query?: {
                 price?: string;
-                /** @description The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for attribution. */
+                /** @description The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and the checkout still succeeds. */
                 source?: string;
-                /** @description The site path visited before `source`, or the referring host. Stored on the checkout session for attribution. */
+                /** @description The site path visited before `source`, or the referring host. Same rule as `source`: stored when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout. */
                 from?: string;
             };
             header?: never;

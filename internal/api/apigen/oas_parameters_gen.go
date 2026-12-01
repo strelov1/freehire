@@ -5836,10 +5836,11 @@ func decodeGetAssistantSessionParams(args [1]string, argsEscaped bool, r *http.R
 type GetBillingCheckoutParams struct {
 	Price OptString `json:",omitempty,omitzero"`
 	// The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for
-	// attribution.
+	// attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and
+	// the checkout still succeeds.
 	Source OptString `json:",omitempty,omitzero"`
-	// The site path visited before `source`, or the referring host. Stored on the checkout session for
-	// attribution.
+	// The site path visited before `source`, or the referring host. Same rule as `source`: stored when it
+	// is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout.
 	From OptString `json:",omitempty,omitzero"`
 }
 

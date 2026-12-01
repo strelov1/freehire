@@ -84,7 +84,10 @@ describe('checkoutOrigin', () => {
 
   it('reports the referring host or same-site path after a full load', () => {
     expect(checkoutOrigin(loc, 'https://chatgpt.com/c/abc?x=1')).toEqual({ source: '/pricing', from: 'chatgpt.com' });
-    expect(checkoutOrigin(loc, 'https://freehire.me/assistant?q=secret')).toEqual({ source: '/pricing', from: '/assistant' });
+    expect(checkoutOrigin(loc, 'https://freehire.me/assistant?q=secret')).toEqual({
+      source: '/pricing',
+      from: '/assistant',
+    });
     expect(checkoutOrigin(loc, '')).toEqual({ source: '/pricing', from: '' });
   });
 
