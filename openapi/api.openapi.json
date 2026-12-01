@@ -36392,6 +36392,7 @@
         "enum": [
           "week",
           "month",
+          "quarter",
           "year"
         ]
       },
