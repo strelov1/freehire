@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/yuin/goldmark"
+	gmhtml "github.com/yuin/goldmark/renderer/html"
 
 	"github.com/strelov1/freehire/internal/ingest/applyform"
 	"github.com/strelov1/freehire/internal/ingest/moderation"
@@ -162,6 +164,22 @@ func (p VacancyPatch) validate() error {
 	return nil
 }
 
+// descriptionMarkdown renders the employer's description, written as Markdown or plain text in
+// the dashboard's textarea, to the HTML every description is stored and shown as. Hard wraps
+// keep a single line break a break; raw HTML passes through for the sanitizer downstream, so a
+// client that already sends HTML keeps working.
+var descriptionMarkdown = goldmark.New(goldmark.WithRendererOptions(gmhtml.WithHardWraps(), gmhtml.WithUnsafe()))
+
+// descriptionHTML is descriptionMarkdown applied to one description. A render error (it writes
+// to memory, so in practice none) keeps the text as given.
+func descriptionHTML(md string) string {
+	var b strings.Builder
+	if err := descriptionMarkdown.Convert([]byte(md), &b); err != nil {
+		return md
+	}
+	return b.String()
+}
+
 // requireDescription refuses a vacancy whose description reads as nothing once its markup
 // is stripped. Search keeps such a posting out (search.DescriptionMissing), so an employer
 // would publish it and never find it again; refusing it here is the honest version of that.
@@ -196,6 +214,8 @@ func (s *Service) CreateVacancy(ctx context.Context, userID int64, in VacancyInp
 	if err != nil {
 		return job.Job{}, job.Extras{}, err
 	}
+	// Rendered before the check, so it reads what search will index ("---" is only an <hr>).
+	in.Description = descriptionHTML(in.Description)
 	if err := requireDescription(in.Description); err != nil {
 		return job.Job{}, job.Extras{}, err
 	}
@@ -292,6 +312,11 @@ func (in VacancyInput) createInput(actorID int64, acc Account, url, externalID s
 // than moderation's "any manually-authored job" ones. The company identity, URL, and
 // external id are never touched.
 func (s *Service) UpdateVacancy(ctx context.Context, userID int64, slug string, patch VacancyPatch) (job.Job, job.Extras, error) {
+	// Rendered before validation, so the emptiness check reads what search will index.
+	if patch.Description != nil {
+		rendered := descriptionHTML(*patch.Description)
+		patch.Description = &rendered
+	}
 	if err := patch.validate(); err != nil {
 		return job.Job{}, job.Extras{}, err
 	}
