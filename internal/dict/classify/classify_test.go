@@ -307,3 +307,29 @@ func TestParse_RoleExpansionBatch(t *testing.T) {
 		}
 	}
 }
+
+// TestCategoriesContainsParseCategory pins that Categories finds the category Parse gives the same text: the folded titles and the per-language tables.
+func TestCategoriesContainsParseCategory(t *testing.T) {
+	for _, title := range []string{
+		"Chef de projet informatique",
+		"Technicien de maintenance CFO/CFA",
+		"Operador(a) de Caixa",
+		"Voditelj trgovine (m/ž)",
+		"Preventista",
+		"Facharzt/Fachärztin (m/w/d) Innere Medizin",
+		"Oberarzt (m/w/d) Neuropädiatrie",
+		"Higienistka Stomatologiczna / Higienista Stomatologiczny - CS Wilanów",
+		"Psycholog/Psycholożka- Wrocław",
+		"Yazılım Mühendisi",
+		"Veri Ambarı Analisti",
+	} {
+		want := Parse(title).Category
+		if want == "" {
+			t.Errorf("Parse(%q) resolves no category; the case proves nothing", title)
+			continue
+		}
+		if got := Categories(title); !slices.Contains(got, want) {
+			t.Errorf("Categories(%q) = %v, want it to contain Parse's %q", title, got, want)
+		}
+	}
+}

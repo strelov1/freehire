@@ -27,45 +27,53 @@ func Parse(title string) Classification {
 	}
 }
 
+// foldCategoryText is the title as the category tables read it: the Brazilian-Portuguese gender parentheticals folded ("Operador(a) de Caixa" must not be recognised as non-technical yet filed nowhere, as IsNonTech folds them), the French "chef de ..."/"CFO" folded, and runs of spaces collapsed. Parse and Categories read the same text.
+func foldCategoryText(lower string) string {
+	return collapseCategorySpaces(unchefFrench(ptGenderSuffix.Replace(lower)))
+}
+
 // matchCategory resolves the role category of an already-lowercased title: the ordered table walk plus one translation, categoryNone (the sentinel a blind alias carries) is served as "".
-//
-// The Brazilian-Portuguese gender parentheticals are folded first, as IsNonTech folds them: "Operador(a) de Caixa" must not be recognised as non-technical yet filed nowhere.
 func matchCategory(lower string) string {
-	lower = collapseCategorySpaces(unchefFrench(ptGenderSuffix.Replace(lower)))
+	lower = foldCategoryText(lower)
 	c := matchOrdered(koreanCategoryNoise.Replace(cutBackEndShifts(lower)), categoryTable)
 	if c == "" {
-		// Nothing in the main table: try the German (german.go), Dutch, Danish, Spanish, Portuguese (unless the Spanish table vetoed the title), French, Polish, Croatian/Serbian (bcs.go), Turkish (turkish.go) and Vietnamese (vietnamese.go) heads in that order.
-		if c := matchHeads(lower, germanCategoryTable); c != "" {
-			return c
-		}
-		if c := matchHeads(lower, dutchCategoryTable); c != "" {
-			return c
-		}
-		if c := matchHeads(lower, danishCategoryTable); c != "" {
-			return c
-		}
-		c = matchSpanishCategory(lower)
-		if c == "" {
-			c = matchPortugueseCategory(lower)
-		}
-		if c == "" {
-			c = matchFrenchCategory(lower)
-		}
-		if c == "" {
-			c = matchPolishCategory(lower)
-		}
-		if c == "" {
-			c = matchBCSCategory(lower)
-		}
-		if c == "" {
-			c = matchTurkishCategory(lower)
-		}
-		if c == "" {
-			c = matchVietnameseCategory(lower)
-		}
+		c = matchLanguageCategory(lower)
+	}
+	if c == "" {
+		c = matchVietnameseCategory(lower)
 	}
 	if c == categoryNone {
 		return ""
+	}
+	return c
+}
+
+// matchLanguageCategory is the per-language fallback for a folded title the main table left empty: the German (german.go), Dutch and Danish heads, then Spanish, Portuguese (unless the Spanish table vetoed the title), French, Polish, Croatian/Serbian (bcs.go) and Turkish (turkish.go), in that order. Vietnamese (vietnamese.go) is not part of it: Parse and Categories read it differently. Parse and Categories share this chain so they cannot drift.
+func matchLanguageCategory(lower string) string {
+	if c := matchHeads(lower, germanCategoryTable); c != "" {
+		return c
+	}
+	if c := matchHeads(lower, dutchCategoryTable); c != "" {
+		return c
+	}
+	if c := matchHeads(lower, danishCategoryTable); c != "" {
+		return c
+	}
+	c := matchSpanishCategory(lower)
+	if c == "" {
+		c = matchPortugueseCategory(lower)
+	}
+	if c == "" {
+		c = matchFrenchCategory(lower)
+	}
+	if c == "" {
+		c = matchPolishCategory(lower)
+	}
+	if c == "" {
+		c = matchBCSCategory(lower)
+	}
+	if c == "" {
+		c = matchTurkishCategory(lower)
 	}
 	return c
 }
@@ -164,11 +172,19 @@ var (
 
 // Categories resolves every category the text mentions (each alias that occurs as a whole word), distinct and in precedence order. Unlike Parse, which keeps the single strongest, it surfaces the full set a résumé spans (a backend engineer who also does ML). Empty when nothing resolves.
 //
-// A blind alias contributes nothing: categoryNone is not a category.
+// A blind alias contributes nothing: categoryNone is not a category. The text is folded and, when the main table finds nothing, read through the per-language chain exactly as Parse reads it, so the category Parse gives a title is among the ones Categories returns.
 func Categories(text string) []string {
-	lower := collapseCategorySpaces(strings.ToLower(text))
+	lower := foldCategoryText(strings.ToLower(text))
 	out := matchAllOrdered(koreanCategoryNoise.Replace(cutBackEndShifts(lower)), categoryTable)
 	out = slices.DeleteFunc(out, func(c string) bool { return c == categoryNone })
+	if len(out) == 0 {
+		// Per line: the language folds join whitespace, which would let an alias span a line break of a résumé.
+		for _, line := range strings.Split(lower, "\n") {
+			if c := matchLanguageCategory(line); c != "" && c != categoryNone && !slices.Contains(out, c) {
+				out = append(out, c)
+			}
+		}
+	}
 	return appendVietnameseCategories(out, lower)
 }
 
