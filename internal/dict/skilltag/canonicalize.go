@@ -152,6 +152,11 @@ func stripQualifiers(tok string) (string, bool) {
 		return "", false
 	}
 	if _, ok := listVendors[strings.ToLower(words[0])]; ok {
+		// A vendor product whose bare name is an ambiguous word is another product, not the
+		// canonical that word stands for: "Adobe Express" is not the Node.js framework.
+		if len(words) == 2 && ambiguousWords[strings.ToLower(words[1])] {
+			return "", false
+		}
 		return strings.Join(words[1:], " "), true
 	}
 	if versionRE.MatchString(words[len(words)-1]) {

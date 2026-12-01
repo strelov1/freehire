@@ -141,7 +141,7 @@ func TestCanonicalizeStripsVendorAndVersion(t *testing.T) {
 // the token.
 func TestCanonicalizeStrippedRemainderMustResolveWhole(t *testing.T) {
 	for _, in := range []string{
-		"Microsoft 365", "Microsoft Word", "Office 365", "Web 2.0", "Apache", "2.0",
+		"Adobe Express", "Microsoft 365", "Microsoft Word", "Office 365", "Web 2.0", "Apache", "2.0",
 		"Microsoft experience with Kafka", "Apache Kafka developers",
 	} {
 		if got := Canonicalize([]string{in}); got != nil {
