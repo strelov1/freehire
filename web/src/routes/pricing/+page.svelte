@@ -86,7 +86,9 @@
   );
   const PERIOD: Record<string, string> = { quarter: '3 months', year: 'year' };
   const per = (p: PublicPrice) => PERIOD[p.interval] ?? 'month';
-  const chosen = $derived(tabs.find((t) => t.id === interval)?.price ?? null);
+  // The picked tab, or the first one sold when it is not (a deployment with no monthly price).
+  const activeTab = $derived(tabs.find((t) => t.id === interval) ?? tabs[0] ?? null);
+  const chosen = $derived(activeTab?.price ?? null);
 
   // What each metered feature is called here. The API's names are stable identifiers; these
   // are what a candidate would call the thing they just did.
@@ -239,22 +241,22 @@
 
   <SectionLabel text="For job seekers" class="-mb-6 text-center" />
 
-  {#if monthly && annual}
+  {#if tabs.length > 1}
     <div class="flex justify-center">
       <div
         class="inline-flex rounded-lg border border-border p-1"
         role="tablist"
         aria-label="Billing interval"
-        use:tablist={interval}
+        use:tablist={activeTab?.id}
       >
         {#each tabs as t (t.id)}
           <button
             type="button"
             role="tab"
             id="pricing-tab-{t.id}"
-            aria-selected={interval === t.id}
+            aria-selected={activeTab?.id === t.id}
             aria-controls="pricing-plans"
-            class="rounded-md px-4 py-1.5 text-sm font-medium {interval === t.id
+            class="rounded-md px-4 py-1.5 text-sm font-medium {activeTab?.id === t.id
               ? 'bg-secondary text-foreground shadow-xs'
               : 'text-muted-foreground'}"
             onclick={() => (interval = t.id)}
@@ -303,12 +305,12 @@
   <!-- Three tracks only when there is a third card to fill one: a grid fixed at
      lg:grid-cols-3 with two children leaves the third an empty gap on wide screens instead
      of the two cards sharing the row the way they already do at the sm breakpoint.
-     The billing-interval tabs above (rendered only when both intervals are sold) control
+     The billing-interval tabs above (rendered when more than one interval is sold) control
      the prices on these cards, so the grid is their tabpanel. -->
   <div
     id="pricing-plans"
-    role={monthly && annual ? 'tabpanel' : undefined}
-    aria-labelledby={monthly && annual ? `pricing-tab-${interval}` : undefined}
+    role={tabs.length > 1 ? 'tabpanel' : undefined}
+    aria-labelledby={tabs.length > 1 ? `pricing-tab-${activeTab?.id}` : undefined}
     class="grid gap-4 sm:grid-cols-2 {ultraChosen ? 'lg:grid-cols-3' : ''}"
   >
     <!-- Free. As tall as its own content (`self-start`): stretched to Pro's height it opened a
