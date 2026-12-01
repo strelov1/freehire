@@ -245,7 +245,11 @@ func FromDomain(j job.Job, x job.Extras) (Job, error) {
 	// under enrichment. Category is the column too, unless the column is empty: then the
 	// model's answer files the posting, when it names a real category (#4412).
 	e.Seniority = f.Seniority
-	if f.Category != "" || e.Category == "other" || !slices.Contains(vocab.CategoryValues, e.Category) {
+	// One exception to the column winning: the dictionary files a bare "Software Engineer" under
+	// the generic software_engineering because the title names no sub-discipline, while the model
+	// read the description and can. Only a sub-discipline of that bucket refines it.
+	refines := f.Category == "software_engineering" && slices.Contains(softwareSubdisciplines, e.Category)
+	if !refines && (f.Category != "" || e.Category == "other" || !slices.Contains(vocab.CategoryValues, e.Category)) {
 		e.Category = f.Category
 	}
 	e.PostingLanguage = f.PostingLanguage
@@ -357,6 +361,12 @@ func FromDomain(j job.Job, x job.Extras) (Job, error) {
 
 // isTechFacet renders the tri-state is_tech as its facet value: "tech", "non_tech", or
 // "" (omitted) for unknown, so an unclassified job filters as empty.
+// softwareSubdisciplines are the categories that name which kind of software work a generic
+// software_engineering posting is, so the model's answer may refine the dictionary's bucket.
+// Measured on prod 2026-11-30: backend and fullstack were most of the model's disagreements
+// with that bucket.
+var softwareSubdisciplines = []string{"backend", "frontend", "fullstack", "mobile", "embedded"}
+
 func isTechFacet(isTech *bool) string {
 	if isTech == nil {
 		return ""
