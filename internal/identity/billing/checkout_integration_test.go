@@ -63,6 +63,13 @@ func (r *checkoutRouter) handler() http.HandlerFunc {
 			_, _ = fmt.Fprintf(w, `{"id":%q}`, id)
 		case strings.HasPrefix(req.URL.Path, "/coupons/"):
 			_, _ = fmt.Fprintf(w, `{"valid":%t}`, !r.spent[strings.TrimPrefix(req.URL.Path, "/coupons/")])
+		case strings.HasPrefix(req.URL.Path, "/prices/"):
+			id := strings.TrimPrefix(req.URL.Path, "/prices/")
+			interval := "month"
+			if strings.Contains(id, "annual") {
+				interval = "year"
+			}
+			_, _ = fmt.Fprintf(w, `{"id":%q,"unit_amount":500,"currency":"usd","recurring":{"interval":%q}}`, id, interval) //nolint:gosec // a test fake answering JSON, not a page
 		case strings.HasPrefix(req.URL.Path, "/subscriptions/"):
 			r.updateCalled = true
 			r.updatePath = req.URL.Path

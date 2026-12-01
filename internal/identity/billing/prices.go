@@ -119,14 +119,22 @@ type priceTier struct {
 }
 
 // readTiers reads one product's prices, failing as a whole on the first failure.
+//
+// Only the first price of each tier and interval is listed. A later one is an old price kept
+// configured so its existing subscribers stay entitled at what they pay; it is not sold again.
 func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPrice, error) {
 	var out []PublicPrice
 	for _, list := range tiers {
+		listed := map[string]bool{}
 		for i, id := range list.ids {
 			p, err := s.client.price(ctx, id)
 			if err != nil {
 				return nil, err
 			}
+			if listed[p.Interval] {
+				continue
+			}
+			listed[p.Interval] = true
 			// The first of each list is that tier's default.
 			p.Default = i == 0
 			p.Tier = list.tier
@@ -155,6 +163,41 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 		Currency:    raw.Currency,
 		Interval:    raw.Recurring.Interval,
 	}, nil
+}
+
+// sells reports whether checkout may open for this price: a configured one, and not an old
+// price that a newer one of the same tier and interval replaced on the page. It reads the
+// provider, not the page's cache, which is empty while another request fills it. When the
+// price's tier cannot be read, the configuration alone decides.
+func (s *Service) sells(ctx context.Context, priceID string) bool {
+	if !s.cfg.Sells(priceID) {
+		return false
+	}
+	listed, err := s.readTiers(ctx, []priceTier{s.cfg.listOf(priceID)})
+	if err != nil {
+		log.Printf("billing: reading prices for checkout: %v (trusting the configuration)", err)
+		return true
+	}
+	for _, p := range listed {
+		if p.ID == priceID {
+			return true
+		}
+	}
+	return false
+}
+
+// listOf returns the configured list a price appears in, named as PublicPrice.Tier spells it.
+func (c Config) listOf(priceID string) priceTier {
+	switch {
+	case slices.Contains(c.Prices, priceID):
+		return priceTier{tierPro, c.Prices}
+	case slices.Contains(c.UltraPrices, priceID):
+		return priceTier{tierUltra, c.UltraPrices}
+	case slices.Contains(c.APIPrices, priceID):
+		return priceTier{string(APITierAPI), c.APIPrices}
+	default:
+		return priceTier{string(APITierData), c.APIDataPrices}
+	}
 }
 
 // Sells reports whether this price is one we offer. Checkout asks first because the price

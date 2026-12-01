@@ -3,6 +3,8 @@ package billing
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -127,5 +129,41 @@ func TestPublicPricesServesTheHeldAnswerWhileRefreshing(t *testing.T) {
 	<-refreshed
 	if *calls != 2 {
 		t.Fatalf("want one call to prime and one to refresh, got %d", *calls)
+	}
+}
+
+// TestAReplacedPriceIsKeptButNotSold is the price-rise rule: the new price goes first in the
+// list, the old one stays so its subscribers keep their plan, and only the new one is sold.
+func TestAReplacedPriceIsKeptButNotSold(t *testing.T) {
+	amounts := map[string]string{"price_new_month": "900", "price_week": "200", "price_old_month": "500"}
+	intervals := map[string]string{"price_new_month": "month", "price_week": "week", "price_old_month": "month"}
+	s, _ := pricedService(t, func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"` + id + `","unit_amount":` + amounts[id] + `,"currency":"usd","recurring":{"interval":"` + intervals[id] + `"}}`)) //nolint:gosec // a test fake answering JSON, not a page
+	})
+	s.cfg.Prices = []string{"price_new_month", "price_week", "price_old_month"}
+	ctx := context.Background()
+
+	var ids []string
+	for _, p := range s.PublicPrices(ctx) {
+		ids = append(ids, p.ID)
+	}
+	if !slices.Equal(ids, []string{"price_new_month", "price_week"}) {
+		t.Fatalf("listed %v, want the new monthly and the weekly price only", ids)
+	}
+	if !s.sells(ctx, "price_new_month") || !s.sells(ctx, "price_week") {
+		t.Fatal("a listed price must be sold")
+	}
+	if s.sells(ctx, "price_old_month") {
+		t.Fatal("the replaced price must not be sold again")
+	}
+	if !slices.Contains(s.cfg.Prices, "price_old_month") {
+		t.Fatal("the replaced price must stay configured so its subscribers stay entitled")
+	}
+
+	s.cfg.UltraPrices = []string{"price_unreadable"} // another tier failing must not reopen Pro's old price
+	if s.sells(ctx, "price_old_month") {
+		t.Fatal("an unreadable Ultra tier let the replaced Pro price be sold")
 	}
 }
