@@ -84,7 +84,9 @@ describe('layoutBubbles', () => {
     const asCities = layoutBubbles([berlin, hamburg], true);
     const asCountries = layoutBubbles([berlin, hamburg]);
     expect(asCities.view.w).toBeLessThan(asCountries.view.w);
-    expect(asCities.bubbles[0]?.r).toBeLessThan(asCountries.bubbles[0]?.r ?? 0);
+    // On screen: radius as a share of the view width, so zoom alone cannot pass this.
+    const shown = (l: ReturnType<typeof layoutBubbles>) => (l.bubbles[0]?.r ?? 0) / l.view.w;
+    expect(shown(asCities)).toBeCloseTo(0.6 * shown(asCountries));
   });
 
   it('never drops a country, however close', () => {
