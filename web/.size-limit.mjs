@@ -23,7 +23,10 @@ const clientManifestPath = '.svelte-kit/output/client/.vite/manifest.json';
 const nodeKey = (n) => `.svelte-kit/generated/build/client-optimized/nodes/${n}.js`;
 
 // Each limit is the size measured on 2026-11-07 plus about 10%, in bytes.
-const ENTRY_LIMIT = 73_200;
+// 2026-11-30: svelte 5.59.1 (from 5.57.3) grows the entry by 3.93 kB brotli, 69.90 → 73.83 kB
+// measured, and every route by 170–490 B; about 3.5 kB of the entry's growth already arrives
+// with 5.58.1. 77.3 kB keeps the ~5% headroom the 73.2 kB limit had over its 69.9 kB.
+const ENTRY_LIMIT = 77_300;
 const ROUTE_LIMITS = {
   '/': 366_500,
   '/jobs': 258_700,
@@ -31,13 +34,15 @@ const ROUTE_LIMITS = {
   // then adds ~220 B through the confirmation transport this page already loads
   // (recentAuth.ts, the auth API client); the link flow itself lives in providerLink.ts,
   // which this page does not load. 355.5 kB: the measured 354.48 kB plus ~1 kB of room.
-  '/jobs/[slug]': 355_500,
+  // 2026-11-30: svelte 5.59.1 adds 320 B; 356.6 kB: the measured 355.59 kB plus ~1 kB of room.
+  '/jobs/[slug]': 356_600,
   '/companies/[slug]': 275_900,
   // The CV-first flow replaced the seven-step tour on 2026-11-12: 180.9 kB measured, plus ~10%.
   '/onboarding': 199_000,
   '/my/tracking': 315_700,
   '/agents': 312_200,
-  '/docs/api': 177_000,
+  // 2026-11-30: svelte 5.59.1 adds 210 B; 178.2 kB: the measured 177.19 kB plus ~1 kB of room.
+  '/docs/api': 178_200,
 };
 
 function fail(message) {
