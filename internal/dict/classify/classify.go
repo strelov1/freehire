@@ -35,7 +35,7 @@ func foldCategoryText(lower string) string {
 // matchCategory resolves the role category of an already-lowercased title: the ordered table walk plus one translation, categoryNone (the sentinel a blind alias carries) is served as "".
 func matchCategory(lower string) string {
 	lower = foldCategoryText(lower)
-	c := matchOrdered(koreanCategoryNoise.Replace(cutBackEndShifts(lower)), categoryTable)
+	c := matchOrdered(mainCategoryView(lower), categoryTable)
 	if c == "" {
 		c = matchLanguageCategory(lower)
 	}
@@ -172,20 +172,31 @@ var (
 
 // Categories resolves every category the text mentions (each alias that occurs as a whole word), distinct and in precedence order. Unlike Parse, which keeps the single strongest, it surfaces the full set a résumé spans (a backend engineer who also does ML). Empty when nothing resolves.
 //
-// A blind alias contributes nothing: categoryNone is not a category. The text is folded and, when the main table finds nothing, read through the per-language chain exactly as Parse reads it, so the category Parse gives a title is among the ones Categories returns.
+// A blind alias contributes nothing: categoryNone is not a category.
+//
+// The text is folded and, on every line the main table resolves nothing for, read through the per-language chain exactly as Parse reads a title, so the category Parse gives a title is among the ones Categories returns. Both steps run per line: the folds look at the whole string they get (the French "CFO" rewrite fires on any French maintenance word), and the language folds join whitespace, which would let an alias span a line break of a résumé.
 func Categories(text string) []string {
-	lower := foldCategoryText(strings.ToLower(text))
-	out := matchAllOrdered(koreanCategoryNoise.Replace(cutBackEndShifts(lower)), categoryTable)
+	lines := strings.Split(strings.ToLower(text), "\n")
+	for i, line := range lines {
+		lines[i] = foldCategoryText(line)
+	}
+	lower := strings.Join(lines, "\n")
+	out := matchAllOrdered(mainCategoryView(lower), categoryTable)
 	out = slices.DeleteFunc(out, func(c string) bool { return c == categoryNone })
-	if len(out) == 0 {
-		// Per line: the language folds join whitespace, which would let an alias span a line break of a résumé.
-		for _, line := range strings.Split(lower, "\n") {
-			if c := matchLanguageCategory(line); c != "" && c != categoryNone && !slices.Contains(out, c) {
-				out = append(out, c)
-			}
+	for _, line := range lines {
+		if matchOrdered(mainCategoryView(line), categoryTable) != "" {
+			continue
+		}
+		if c := matchLanguageCategory(line); c != "" && c != categoryNone && !slices.Contains(out, c) {
+			out = append(out, c)
 		}
 	}
 	return appendVietnameseCategories(out, lower)
+}
+
+// mainCategoryView is the folded text as the main category table reads it.
+func mainCategoryView(folded string) string {
+	return koreanCategoryNoise.Replace(cutBackEndShifts(folded))
 }
 
 var repeatedCategorySpaces = regexp.MustCompile(` {2,}`)

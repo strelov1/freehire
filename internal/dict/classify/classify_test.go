@@ -333,3 +333,12 @@ func TestCategoriesContainsParseCategory(t *testing.T) {
 		}
 	}
 }
+
+func TestCategoriesFoldsAndFallsBackPerLine(t *testing.T) {
+	if got := Categories("CFO\nGestion de contrats de maintenance"); !slices.Contains(got, "finance") {
+		t.Errorf("a CFO line beside French maintenance prose lost finance: %v", got)
+	}
+	if got := Categories("Preventista\nBackend Engineer"); !slices.Contains(got, "sales") || !slices.Contains(got, "backend") {
+		t.Errorf("a fallback-only line beside a main-table line: %v, want sales and backend", got)
+	}
+}

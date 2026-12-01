@@ -178,3 +178,11 @@ func TestTitleCategoryCreditsFieldOfForeignLanguageTitle(t *testing.T) {
 		t.Errorf("earned %d of %d, want full marks: %+v", score.Earned, score.Weight, score)
 	}
 }
+
+func TestTitleCategoryCreditsFallbackRoleBesideMainTableRole(t *testing.T) {
+	score := titleCategory("Preventista", "Preventista\nBackend Engineer")
+
+	if score.Earned != score.Weight {
+		t.Errorf("earned %d of %d, want full marks: %+v", score.Earned, score.Weight, score)
+	}
+}
