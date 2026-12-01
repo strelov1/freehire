@@ -166,15 +166,20 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 }
 
 // sells reports whether checkout may open for this price: a configured one, and not an old
-// price that a newer one of the same tier and interval replaced on the page. When the page
-// lists nothing for the price's tier (provider unreachable), the configuration alone decides.
+// price that a newer one of the same tier and interval replaced on the page. It reads the
+// provider, not the page's cache, which is empty while another request fills it. When the
+// price's tier cannot be read, the configuration alone decides.
 func (s *Service) sells(ctx context.Context, priceID string) bool {
 	if !s.cfg.Sells(priceID) {
 		return false
 	}
+	listed, err := s.fetchPrices(ctx)
+	if err != nil {
+		log.Printf("billing: reading prices for checkout: %v (trusting the configuration)", err)
+	}
 	tier := s.cfg.tierOf(priceID)
 	tierListed := false
-	for _, p := range s.PublicPrices(ctx) {
+	for _, p := range listed {
 		if p.ID == priceID {
 			return true
 		}
