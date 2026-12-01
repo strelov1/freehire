@@ -176,7 +176,7 @@
     workMode = job.work_mode ?? '';
     employmentType = job.enrichment.employment_type ?? '';
     seniority = job.enrichment.seniority ?? '';
-    descriptionMd = job.description;
+    descriptionMd = htmlToMarkdown(job.description);
     skills = job.skills;
     formError = null;
     formOpen = true;
