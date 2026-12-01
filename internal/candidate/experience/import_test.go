@@ -89,8 +89,11 @@ func TestImportMinesSkillsFromTheBulletNotTheRoleStack(t *testing.T) {
 	if !contains(mongo.Skills, "mongodb") {
 		t.Errorf("the MongoDB bullet has skills %q, want mongodb mined from its own text", mongo.Skills)
 	}
-	if len(sla.Skills) != 0 {
-		t.Errorf("the uptime bullet has skills %q, want none — the role's stack must not be copied onto every bullet", sla.Skills)
+	// The bullet's own "incident response" is a skill; the role's stack must not join it.
+	for _, stack := range []string{"typescript", "go", "mongodb"} {
+		if contains(sla.Skills, stack) {
+			t.Errorf("the uptime bullet has skills %q — the role's stack must not be copied onto every bullet", sla.Skills)
+		}
 	}
 }
 

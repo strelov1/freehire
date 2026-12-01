@@ -323,6 +323,10 @@ func WithSkillList() Option {
 // must also be written with a leading capital somewhere in the text, because a
 // non-tech post that names Zendesk still says "react quickly" in lowercase. Unambiguous forms (reactjs, "react native",
 // "spring boot") stay strong, so a genuinely-named stack never needs corroboration.
+// dddAreaCodeRE matches "DDD" written as a Brazilian telephone area code ("DDD 11", "DDD (21)"),
+// on one line: "DDD\n12-factor apps" is the method.
+var dddAreaCodeRE = regexp.MustCompile(`\bDDD:?[ \t]*\(?\d{2}\b`)
+
 func Parse(text string, opts ...Option) []string {
 	var o options
 	for _, fn := range opts {
@@ -349,8 +353,10 @@ func Parse(text string, opts ...Option) []string {
 	// canonical string, but a categoryScopedAcronym also carries the allow-list
 	// matchAcronyms has no way to consult.
 	if o.acronymCategory != "" {
+		// "DDD 11" is a Brazilian telephone area code, not domain-driven design.
+		scoped := dddAreaCodeRE.ReplaceAllString(cased, " ")
 		for surface, ca := range categoryScopedAcronyms {
-			if ca.allowedCategories[o.acronymCategory] && wordmatch.Contains(cased, surface, wordmatch.UnicodeBoundary) {
+			if ca.allowedCategories[o.acronymCategory] && wordmatch.Contains(scoped, surface, wordmatch.UnicodeBoundary) {
 				if nonCorroboratingPhrases[ca.canonical] {
 					standalone[ca.canonical] = struct{}{}
 				} else {
@@ -400,6 +406,10 @@ func Parse(text string, opts ...Option) []string {
 					}
 				}
 				weak[c] = struct{}{}
+			} else if nonCorroboratingPhrases[c] {
+				// The phrase and acronym passes route these to standalone; a word alias
+				// ("m365", "prince2") must not vouch either.
+				standalone[c] = struct{}{}
 			} else {
 				strong[c] = struct{}{}
 			}

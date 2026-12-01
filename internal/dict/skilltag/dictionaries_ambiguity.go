@@ -44,7 +44,11 @@ var ambiguousWords = map[string]bool{
 	"1c":        true,
 	"amplitude": true,
 	"soap":      true,
-	"s3":        true,
+	// "expo" is a trade show, "mui" is Vietnamese for smell/nose, "shap" a surname: a named stack beside them decides.
+	"expo": true, "mui": true, "shap": true,
+	// "celery" is the vegetable in every kitchen and food-production posting.
+	"celery": true,
+	"s3":     true,
 	// "clio" is a common first name, the Clio Awards and the Renault Clio at least as often as it
 	// names the legal practice management platform.
 	"clio": true,
