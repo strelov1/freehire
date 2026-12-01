@@ -34,7 +34,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@storybook/addon-themes": "10.6.5",
-    "@storybook/svelte": "10.6.5",
+    "@storybook/svelte": "10.6.7",
     "@storybook/svelte-vite": "10.6.5",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tailwindcss/vite": "^4.3.5",
@@ -56,7 +56,7 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.3.8",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.1"
   },
   "peerDependencies": {
     "svelte": "^5",
