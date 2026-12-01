@@ -569,4 +569,13 @@ func TestVacancyDescriptionOfOnlyMarkupIsRefused(t *testing.T) {
 	if !errors.Is(err, ErrInvalid) {
 		t.Errorf("CreateVacancy(\"---\") err = %v, want ErrInvalid", err)
 	}
+
+	j, _, err := s.CreateVacancy(context.Background(), 1, VacancyInput{Description: "We build things", URL: "https://acme.test/jobs/2", Title: "Go Engineer"})
+	if err != nil {
+		t.Fatalf("CreateVacancy: %v", err)
+	}
+	markup := "---"
+	if _, _, err := s.UpdateVacancy(context.Background(), 1, j.Fields().PublicSlug, VacancyPatch{Description: &markup}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("UpdateVacancy(\"---\") err = %v, want ErrInvalid", err)
+	}
 }
