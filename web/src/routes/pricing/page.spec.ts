@@ -93,3 +93,25 @@ describe('/pricing — the headline', () => {
     ).toBeTruthy();
   });
 });
+
+describe('/pricing — the billing interval tabs', () => {
+  it('offers three months between the month and the year, with its saving', async () => {
+    const pro = price('pro', 'price_m');
+    renderPricing({
+      ...plans,
+      prices: [
+        { ...pro, amount_cents: 900 },
+        { ...pro, id: 'price_q', interval: 'quarter', amount_cents: 2200, default: false },
+        { ...pro, id: 'price_y', interval: 'year', amount_cents: 7900, default: false },
+      ],
+    });
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Monthly',
+      '3 months −19%',
+      'Yearly −27%',
+    ]);
+    screen.getByRole('tab', { name: /3 months/ }).click();
+    expect(await screen.findByText('/ 3 months')).toBeTruthy();
+  });
+});

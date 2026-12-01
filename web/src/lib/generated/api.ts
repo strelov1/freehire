@@ -10362,7 +10362,7 @@ export interface components {
             tier: components["schemas"]["PlanPriceTier"];
         };
         /** @enum {string} */
-        PlanPriceInterval: "week" | "month" | "year";
+        PlanPriceInterval: "week" | "month" | "quarter" | "year";
         /** @enum {string} */
         PlanPriceTier: "pro" | "ultra" | "api" | "api_data";
         /**

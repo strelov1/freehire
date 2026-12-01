@@ -38,6 +38,7 @@ export const messages = defineMessages(
       interval: {
         week: 'week',
         month: 'month',
+        quarter: '3 months',
         year: 'year',
       },
       status: {
@@ -119,7 +120,9 @@ export const messages = defineMessages(
       subscription: {
         heading: 'Подписка',
         interval: {
+          week: 'неделя',
           month: 'месяц',
+          quarter: '3 месяца',
           year: 'год',
         },
         status: {

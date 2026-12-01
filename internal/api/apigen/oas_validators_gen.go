@@ -7183,6 +7183,8 @@ func (s PlanPriceInterval) Validate() error {
 		return nil
 	case "month":
 		return nil
+	case "quarter":
+		return nil
 	case "year":
 		return nil
 	default:
