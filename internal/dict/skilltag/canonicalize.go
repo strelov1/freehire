@@ -1,6 +1,7 @@
 package skilltag
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/stringset"
@@ -72,6 +73,8 @@ var canonicalSetResume = func() map[string]struct{} {
 //
 // "Never guess" is unchanged: a token outside the dictionary emits nothing. Nor does it mine: a
 // token must resolve as a WHOLE (acronym, word alias or phrase alias); a sentence yields nothing.
+// A token that fails whole is retried without a leading vendor word or a trailing version
+// (stripQualifiers), and the remainder must again resolve whole.
 //
 // Like Parse, the zero set is job-safe: the résumé-scoped acronym tier (resumeAcronyms, e.g. RAG)
 // is OFF unless WithResumeAcronyms() is passed, because cvmatch canonicalizes n-grams mined from
@@ -126,8 +129,39 @@ func canonicalizeToken(tok string, o options) (string, bool) {
 			return norm, true
 		}
 	}
+	if bare, ok := stripQualifiers(cased); ok {
+		return canonicalizeToken(bare, o)
+	}
 	return "", false
 }
+
+// listVendors are the vendor words a structured skill list writes before a product the
+// dictionary holds bare: "Apache Kafka", "Adobe Photoshop", "Microsoft SQL Server". Measured
+// on prod 2026-11-30 among the LLM's skill lists. Deliberately absent: aws, azure and google,
+// whose products are their own canonicals or would collapse into a generic word ("Azure
+// DevOps" is not the devops practice).
+var listVendors = map[string]struct{}{"apache": {}, "adobe": {}, "microsoft": {}, "ms": {}}
+
+// stripQualifiers drops ONE qualifier from a token that failed to resolve whole: a leading
+// vendor word, else a trailing version number ("OAuth 2.0", "Angular 17"). One at a time, so
+// "Microsoft Dynamics 365" is retried as "Dynamics 365" (a canonical's alias) before the
+// version goes. It never mines: the caller retries the remainder as a whole token.
+func stripQualifiers(tok string) (string, bool) {
+	words := strings.Fields(tok)
+	if len(words) < 2 {
+		return "", false
+	}
+	if _, ok := listVendors[strings.ToLower(words[0])]; ok {
+		return strings.Join(words[1:], " "), true
+	}
+	if versionRE.MatchString(words[len(words)-1]) {
+		return strings.Join(words[:len(words)-1], " "), true
+	}
+	return "", false
+}
+
+// versionRE matches a bare version number: "2.0", "v17", "3.11".
+var versionRE = regexp.MustCompile(`^[vV]?\d+(\.\d+)*$`)
 
 // emittable is Canonicals as a set, built once for Resolve.
 var emittable = func() map[string]struct{} {
