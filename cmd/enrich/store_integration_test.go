@@ -212,8 +212,11 @@ func TestClaimTakesUncategorizedJobsFirst(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].JobID != ids["uncat-old"] {
 		t.Fatalf("first claim = %+v, %v; want only uncat-old", got, err)
 	}
-	got, err = store.Claim(ctx, 5, 300)
-	if err != nil || len(got) != 2 || got[0].JobID != ids["cat-fresh"] || got[1].JobID != ids["uncat-done"] {
-		t.Fatalf("second claim = %+v, %v; want cat-fresh then uncat-done in freshness order", got, err)
+	// Batch size 1 each: UPDATE ... RETURNING does not promise the inner ORDER BY's row order.
+	for _, want := range []string{"cat-fresh", "uncat-done"} {
+		got, err = store.Claim(ctx, 1, 300)
+		if err != nil || len(got) != 1 || got[0].JobID != ids[want] {
+			t.Fatalf("claim = %+v, %v; want only %s", got, err, want)
+		}
 	}
 }

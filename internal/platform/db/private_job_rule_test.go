@@ -47,14 +47,15 @@ var privatePredicateExemptions = map[string]string{
 
 	// --- Writes back to the private row itself: the effect stays inside the row, so it
 	// reaches its creator and nobody else. ---
-	"EnqueuePendingJobs":               "queues a row for enrichment; the model's answer is written back to that same row",
-	"EnqueueEnrichmentForCompanySlugs": "the same queue, scoped to named company slugs",
-	"ClaimEnrichmentBatch":             "leases enrichment entries; the jobs join only orders them by freshness and skips closed rows",
-	"DeleteIneligibleEnrichmentOutbox": "the same queue's reaper; the open-and-canonical probe only decides whether a row's own entry is deleted, and the claim takes private rows too",
-	"EnqueuePendingSemanticJobs":       "queues embeddings for a row; index writers exclude private jobs before publishing vectors",
-	"SelectOrphanLivenessCandidates":   "the liveness probe's candidate set; a strike or a close changes what the creator sees, not what anyone else does",
-	"SelectStaleRegisteredCandidates":  "the same probe's registered-source candidate set",
-	"MarkLivenessExpired":              "the strike write for one probed row",
+	"EnqueuePendingJobs":                "queues a row for enrichment; the model's answer is written back to that same row",
+	"EnqueueEnrichmentForCompanySlugs":  "the same queue, scoped to named company slugs",
+	"ClaimEnrichmentBatch":              "leases enrichment entries; the jobs join only orders them by freshness and skips closed rows",
+	"ClaimUncategorizedEnrichmentBatch": "leases enrichment entries like ClaimEnrichmentBatch; the jobs join only filters and orders them, and the answer is written back to the same posting",
+	"DeleteIneligibleEnrichmentOutbox":  "the same queue's reaper; the open-and-canonical probe only decides whether a row's own entry is deleted, and the claim takes private rows too",
+	"EnqueuePendingSemanticJobs":        "queues embeddings for a row; index writers exclude private jobs before publishing vectors",
+	"SelectOrphanLivenessCandidates":    "the liveness probe's candidate set; a strike or a close changes what the creator sees, not what anyone else does",
+	"SelectStaleRegisteredCandidates":   "the same probe's registered-source candidate set",
+	"MarkLivenessExpired":               "the strike write for one probed row",
 	// cmd/backfill-derive's narrowed scan. The pass re-derives a row's facets,
 	// role_fingerprint and slugs and writes them back to THAT row, so the effect stays
 	// inside it.
