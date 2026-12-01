@@ -1,7 +1,7 @@
 <script lang="ts">
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { format, plural, t } from '#lib/i18n/t.js';
-  import { LAND_PATH, bubbleRadius, fitView, projectToMap, type MapPlace } from '#lib/worldMap.js';
+  import { LAND_PATH, layoutBubbles, type MapPlace } from '#lib/worldMap.js';
   import { messages } from './BubbleMap.messages';
 
   // Where jobs are, drawn as one bubble per place over the land outline, the view fitted
@@ -12,18 +12,21 @@
   // itself through the platform's own <title> tooltip: it is not focusable, and a static
   // element carrying pointer handlers is an accessibility smell for nothing gained.
   //
-  // `class` sizes the svg; the host decides how much height the map may take.
+  // `class` sizes the svg; the host decides how much height the map may take. `cities`
+  // marks the places as one country's cities, laid out to stay apart (layoutBubbles).
   let {
     places,
     label,
     onpick,
     busy = false,
+    cities = false,
     class: className = '',
   }: {
     places: MapPlace[];
     label: string;
     onpick?: (place: MapPlace) => void;
     busy?: boolean;
+    cities?: boolean;
     class?: string;
   } = $props();
 
@@ -31,12 +34,8 @@
   const s = $derived(t(messages, loc));
   const jobs = (n: number) => format(plural(loc, n, s.jobs), { count: n.toLocaleString(loc) });
 
-  // Busiest first, so a small bubble is drawn over the big one it overlaps, not under it.
-  const points = $derived(
-    [...places].sort((a, b) => b.count - a.count).map((p) => ({ place: p, ...projectToMap(p.lat, p.lng) })),
-  );
-  const view = $derived(fitView(points));
-  const max = $derived(Math.max(1, ...places.map((p) => p.count)));
+  const layout = $derived(layoutBubbles(places, cities));
+  const view = $derived(layout.view);
 
   let wrap = $state<HTMLDivElement>();
   let tip = $state<{ place: MapPlace; left: number; top: number } | null>(null);
@@ -76,12 +75,12 @@
     aria-busy={busy}
   >
     <path d={LAND_PATH} class="fill-muted stroke-border" stroke-width="0.4" vector-effect="non-scaling-stroke" />
-    {#each points as { place, x, y } (place.key)}
+    {#each layout.bubbles as { place, x, y, r } (place.key)}
       {#if onpick}
         <circle
           cx={x}
           cy={y}
-          r={bubbleRadius(place.count, max, view.w)}
+          {r}
           class="cursor-pointer fill-brand/40 stroke-brand transition-colors hover:fill-brand/70 focus-visible:fill-brand/70 focus-visible:stroke-foreground focus-visible:stroke-2 focus-visible:outline-none"
           stroke-width="1"
           vector-effect="non-scaling-stroke"
@@ -99,7 +98,7 @@
         <circle
           cx={x}
           cy={y}
-          r={bubbleRadius(place.count, max, view.w)}
+          {r}
           class="fill-brand/40 stroke-brand"
           stroke-width="1"
           vector-effect="non-scaling-stroke"

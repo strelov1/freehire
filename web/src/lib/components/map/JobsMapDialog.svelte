@@ -221,7 +221,14 @@
         {/if}
       </div>
 
-      <BubbleMap {places} label={s.mapAria} onpick={pick} busy={loading} class="sm:max-h-96" />
+      <BubbleMap
+        {places}
+        label={s.mapAria}
+        onpick={pick}
+        busy={loading}
+        cities={cityPlaces.length > 0}
+        class="sm:max-h-96"
+      />
 
       <!-- The busiest places as rows with their share drawn as a bar, built from what the
            map draws, so a city list holds only cities in the focus country. Two columns
