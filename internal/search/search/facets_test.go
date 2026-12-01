@@ -2,7 +2,6 @@ package search
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"reflect"
@@ -11,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/meilisearch/meilisearch-go"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestDisjunctiveFacetCounts(t *testing.T) {

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"html"
 	"net/http"
-	"regexp"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // meincheckinProber validates a CHECK-IN tenant (the <board> of www.mein-check-in.de/<board>) by

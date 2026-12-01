@@ -19,9 +19,8 @@ import (
 	"go/format"
 	"os"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/skilltag"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // target is relative to the package directory, which is where `go generate` runs.

@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -11,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // cbopFake serves a catalogue of total offers built from the real rows in testdata/cbop/page.json

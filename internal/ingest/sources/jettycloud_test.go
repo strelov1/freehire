@@ -2,10 +2,11 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // jcListingHTML builds the careers listing, which links each vacancy by slug. The decorative

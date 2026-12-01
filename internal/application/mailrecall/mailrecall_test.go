@@ -2,7 +2,6 @@ package mailrecall
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"reflect"
@@ -10,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/llm"
 )
 

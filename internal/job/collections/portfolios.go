@@ -2,13 +2,14 @@ package collections
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"html"
 	"io"
 	"net/http"
-	"regexp"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Venture portfolios, read from each firm's own site. Every parser here drops companies the

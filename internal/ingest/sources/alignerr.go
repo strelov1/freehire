@@ -2,11 +2,11 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // alignerr adapts Alignerr's careers site (www.alignerr.com), a single-company source with no

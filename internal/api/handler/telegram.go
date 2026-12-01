@@ -6,12 +6,12 @@ import (
 	"errors"
 	"html"
 	"log"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 
 	"github.com/strelov1/freehire/internal/engage/telegramnotify"
 	"github.com/strelov1/freehire/internal/ingest/contribution"

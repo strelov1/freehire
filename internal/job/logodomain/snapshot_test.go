@@ -1,11 +1,12 @@
 package logodomain
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestNewSnapshotDeclaresTheContract(t *testing.T) {

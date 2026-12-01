@@ -2,12 +2,13 @@ package search
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // meiliSearchProbe stands in for the engine on the /search route and records the one

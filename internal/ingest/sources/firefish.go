@@ -25,9 +25,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // firefish adapts one tenant's career site (see the package comment above).

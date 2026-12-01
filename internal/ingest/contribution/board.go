@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // This file holds the link parsing specific to the contribution service: pulling a job id

@@ -2,12 +2,12 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // wsApp mounts a route behind RequireAuthWS that reports the resolved user id,

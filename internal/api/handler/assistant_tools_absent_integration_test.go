@@ -4,11 +4,11 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // A tool whose surface is not wired must REFUSE, and every preset is offered the discovery

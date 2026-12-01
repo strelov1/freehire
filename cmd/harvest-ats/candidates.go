@@ -2,10 +2,10 @@ package main
 
 import (
 	"net/url"
-	"regexp"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // hit is one (provider, board) the resolve step wants written to a seed: detected on a

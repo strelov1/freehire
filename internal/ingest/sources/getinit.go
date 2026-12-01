@@ -3,7 +3,7 @@ package sources
 import (
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // getinit adapts Get in IT (www.get-in-it.de), the German entry-level IT job board, mostly

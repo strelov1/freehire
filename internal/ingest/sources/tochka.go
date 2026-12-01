@@ -2,12 +2,12 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"html"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // tochka adapts Tochka Bank's own careers site (hr.tochka.com), a single-company source with no

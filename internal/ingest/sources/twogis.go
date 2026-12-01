@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // twogis adapts the 2GIS careers site (job.2gis.ru), a single-company source with no per-tenant

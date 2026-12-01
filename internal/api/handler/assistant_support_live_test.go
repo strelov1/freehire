@@ -11,11 +11,11 @@ package handler
 import (
 	"context"
 	"os"
-	"regexp"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	"github.com/tmc/langchaingo/llms"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"

@@ -2,17 +2,17 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/time/rate"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // mojposao adapts MojPosao, Alma Career's job board on its "borg" platform: mojposao.hr (Croatia)

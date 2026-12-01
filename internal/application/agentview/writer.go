@@ -1,13 +1,14 @@
 package agentview
 
 import (
-	"encoding/json"
 	"log"
 	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // bufferSize bounds how many events may wait for the disk. A full buffer drops the

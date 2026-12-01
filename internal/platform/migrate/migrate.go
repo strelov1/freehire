@@ -15,12 +15,12 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // noTxMarker, as the WHOLE content of a comment line in a migration's leading comment

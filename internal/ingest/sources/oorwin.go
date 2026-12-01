@@ -6,9 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // oorwin adapts Oorwin (oorwin.com), an ATS/CRM suite used by IT staffing firms. Each customer's

@@ -12,11 +12,11 @@ package resumeextract
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/llm"
 )
 

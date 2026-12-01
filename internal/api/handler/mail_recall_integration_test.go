@@ -10,7 +10,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +19,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/tmc/langchaingo/llms"
 
 	"github.com/strelov1/freehire/internal/application/mailrecall"

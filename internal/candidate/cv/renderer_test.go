@@ -3,7 +3,6 @@ package cv
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"image"
 	"image/color"
@@ -15,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/ledongthuc/pdf"
+	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
 )

@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 )
 

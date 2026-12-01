@@ -7,13 +7,13 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/gowebpki/jcs"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // signatureLifetime is how long a manifest signature stays valid (the spec's recommended

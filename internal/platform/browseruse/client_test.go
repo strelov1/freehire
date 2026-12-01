@@ -2,12 +2,13 @@ package browseruse
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestCreateRun_HappyPath(t *testing.T) {

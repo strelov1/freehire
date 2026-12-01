@@ -5,10 +5,9 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // bairesdev resolves BairesDev vacancies reached from an apply link

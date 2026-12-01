@@ -2,7 +2,6 @@ package agentview
 
 import (
 	"bufio"
-	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -10,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // DayFile is one day's log file.

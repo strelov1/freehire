@@ -1,8 +1,9 @@
 package applyform
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Raw JSON rather than struct literals: the option pair's naming is inverted relative to

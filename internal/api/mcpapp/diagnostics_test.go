@@ -2,7 +2,6 @@ package mcpapp
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http/httptest"
@@ -13,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
 	"github.com/jackc/pgx/v5"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/valyala/fasthttp"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"

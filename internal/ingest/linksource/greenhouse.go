@@ -6,11 +6,10 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/ingest/sources/ats"
 	"github.com/strelov1/freehire/internal/platform/externalid"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // greenhouse resolves Greenhouse-hosted vacancies. Greenhouse is multi-tenant, so a TG

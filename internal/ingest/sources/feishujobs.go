@@ -6,9 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // feishuJobs adapts Feishu Hire (飞书招聘, internally "ATSX"), ByteDance's applicant-tracking

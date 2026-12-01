@@ -1,8 +1,9 @@
 package mailclassify
 
 import (
-	"regexp"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // KeywordConfidence is the confidence a keyword hit reports, high enough to clear

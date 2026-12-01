@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/json"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/charset"
 )

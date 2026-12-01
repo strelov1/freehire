@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"

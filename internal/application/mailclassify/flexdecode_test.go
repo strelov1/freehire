@@ -1,8 +1,9 @@
 package mailclassify
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The classifier is prompted for a numeric confidence and a matched job id, but the model

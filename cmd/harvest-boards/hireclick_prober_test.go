@@ -2,8 +2,9 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestHireClickProbe(t *testing.T) {

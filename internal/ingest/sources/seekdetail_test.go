@@ -2,11 +2,12 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // seekRateLimitedBody is the reply SEEK sent on 2026-10-15 to every jobDetails request once it had

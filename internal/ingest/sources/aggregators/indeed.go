@@ -4,15 +4,15 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
 	"golang.org/x/time/rate"
 )

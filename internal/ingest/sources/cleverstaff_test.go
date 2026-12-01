@@ -2,12 +2,13 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/url"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // cleverstaffHTTP is a route-aware test JSONGetter. CleverStaff has one public endpoint,

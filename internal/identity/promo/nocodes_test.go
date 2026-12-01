@@ -3,11 +3,11 @@ package promo
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/modroot"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // This repository is public. A promo code readable from the source is a promo code that

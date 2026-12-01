@@ -2,11 +2,12 @@ package contactfinder
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func fake(t *testing.T, handle func(path string, body map[string]any) (int, string)) *Client {

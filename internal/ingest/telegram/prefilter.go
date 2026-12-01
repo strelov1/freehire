@@ -4,7 +4,7 @@ import (
 	"context"
 	"log"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // vacancyMarkers matches signals that a post plausibly advertises a job: hiring

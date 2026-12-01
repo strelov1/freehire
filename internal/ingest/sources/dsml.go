@@ -3,7 +3,7 @@ package sources
 import (
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // dsml adapts the job board of DSML Kazakhstan (dsml.kz), the Kazakh data-science and ML

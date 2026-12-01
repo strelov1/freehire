@@ -9,7 +9,6 @@ package speech
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/aigateway"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ErrUpstream wraps every failure on the gateway's side (a refusal, a fault, an

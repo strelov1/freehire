@@ -2,9 +2,10 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // talenthr adapts TalentHR (talenthr.io), a multi-tenant ATS. Each tenant's public careers

@@ -9,9 +9,9 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // mojedelo adapts MojeDelo (www.mojedelo.com), Slovenia's largest general job board: every trade,

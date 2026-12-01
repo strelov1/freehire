@@ -9,9 +9,10 @@
 package viewlog
 
 import (
-	"regexp"
 	"strconv"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Record is the subset of an access-log line the aggregator needs.

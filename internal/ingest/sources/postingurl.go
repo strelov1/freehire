@@ -4,9 +4,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/platform/externalid"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // PostingRef is a catalog identity — the (source, external_id) key jobs are

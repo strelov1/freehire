@@ -1,8 +1,9 @@
 package telegram
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The extraction prompt says remote is a boolean, but the model can emit "true"/"yes" or

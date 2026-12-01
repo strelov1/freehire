@@ -10,10 +10,9 @@ package jobfacts
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/candidate/hardconstraint/credentials"
 	"github.com/strelov1/freehire/internal/dict/edulevel"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // reDegreeOptional matches a posting that offers a degree with an

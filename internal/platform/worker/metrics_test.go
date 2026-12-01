@@ -3,10 +3,11 @@ package worker
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 func TestRunInstance(t *testing.T) {

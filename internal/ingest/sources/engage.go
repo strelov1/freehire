@@ -3,7 +3,6 @@ package sources
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"html"
 	"log"
@@ -12,11 +11,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/text/unicode/norm"
 	"golang.org/x/time/rate"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/strelov1/freehire/internal/platform/flexjson"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // engage adapts en-gage.net, エン・ジャパン's free ATS, through the cross-tenant job search its own

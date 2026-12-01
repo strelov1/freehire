@@ -3,7 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
-	"regexp"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // isolvedSitemapJobID captures the numeric posting id from a /jobs/<id> URL in an iSolved

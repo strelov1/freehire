@@ -3,7 +3,6 @@ package llm
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Tracer observes LLM generations. A nil Tracer is a valid no-op; callers nil-check.

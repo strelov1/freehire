@@ -2,10 +2,11 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // epamNextDataScript builds the __NEXT_DATA__ script EPAM's vacancy pages embed, carrying the

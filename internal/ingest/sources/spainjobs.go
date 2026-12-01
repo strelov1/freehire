@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"slices"
@@ -10,11 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 	"golang.org/x/time/rate"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // spainjobs adapts SpainJobs.io (www.spainjobs.io), an English-language board that gathers the

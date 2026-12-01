@@ -2,11 +2,11 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/candidate/hardconstraint"
 	"github.com/strelov1/freehire/internal/candidate/jobmatch"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // jobMatchResponse is the profile-match payload: the deterministic skill coverage

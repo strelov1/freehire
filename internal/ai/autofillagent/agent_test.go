@@ -2,11 +2,11 @@ package autofillagent_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/autofillagent"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fakeTools answers read_form from a canned form and records what fill_simple

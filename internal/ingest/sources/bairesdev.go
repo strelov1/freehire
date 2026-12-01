@@ -3,11 +3,11 @@ package sources
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // bairesdev adapts BairesDev, a Latin-American software-outsourcing company. It has no crawlable

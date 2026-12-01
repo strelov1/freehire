@@ -2,10 +2,10 @@ package buddy
 
 import (
 	"reflect"
-	"regexp"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/candidate/resumeextract"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 func cvWithTitle(title string) resumeextract.Structured {

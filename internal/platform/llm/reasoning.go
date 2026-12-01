@@ -3,10 +3,11 @@ package llm
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ReasoningEffort is how much deliberation a call asks the model for, sent as the

@@ -1,9 +1,10 @@
 package jobhash
 
 import (
-	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // RoleKey returns a cross-source role identity: the company slug and the

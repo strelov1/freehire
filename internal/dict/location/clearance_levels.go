@@ -4,10 +4,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // ClearanceLevelsFromDescription names the security-clearance levels a job description

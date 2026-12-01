@@ -1,5 +1,11 @@
 # Knowledge update history
 
+## 2026-11-30
+
+Regexp and JSON go through `internal/platform/regexp` and `internal/platform/json`, which
+wrap moego; depguard denies direct `regexp`, `encoding/json` and moego imports elsewhere.
+Evidence is the facade packages, the depguard rule and the full test suite on the branch.
+
 ## 2026-11-23
 
 Documented unresolved LinkedIn ATS journal events and the provenance of their

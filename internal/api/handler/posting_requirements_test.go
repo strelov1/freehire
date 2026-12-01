@@ -1,10 +1,10 @@
 package handler
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // postingRequirements is the seam that carries a posting's stated requirements into the

@@ -11,8 +11,8 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/strelov1/freehire/internal/platform/flexjson"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // authenticjobs adapts Authentic Jobs (authenticjobs.com), a design, creative and developer job

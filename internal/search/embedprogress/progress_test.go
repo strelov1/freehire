@@ -1,9 +1,10 @@
 package embedprogress
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestBuild_EverythingMeasured(t *testing.T) {

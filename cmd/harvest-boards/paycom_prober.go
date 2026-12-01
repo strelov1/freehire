@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // paycomProber validates a Paycom portal "<clientkey>" by reading the per-portal session JWT

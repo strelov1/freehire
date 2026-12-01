@@ -3,7 +3,7 @@ package location
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // polishWorkModePhrases is the Polish counterpart of frenchWorkModePhrases, built from the

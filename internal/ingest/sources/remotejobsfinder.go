@@ -3,7 +3,7 @@ package sources
 import (
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // remotejobsfinder adapts remotejobsfinder.co, a US-focused remote/hybrid board whose postings

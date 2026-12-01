@@ -1,8 +1,9 @@
 package enrich
 
 import (
-	"encoding/json"
 	"math"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Tolerant JSON decoding for Enrichment. The model picks the right value but sometimes

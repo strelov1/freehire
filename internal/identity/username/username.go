@@ -5,9 +5,10 @@ package username
 
 import (
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 const (

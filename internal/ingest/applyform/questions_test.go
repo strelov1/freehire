@@ -2,12 +2,12 @@ package applyform
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // loadStoredForm reads a payload exactly as apply_forms stores it — one real open

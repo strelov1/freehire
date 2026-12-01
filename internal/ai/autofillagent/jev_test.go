@@ -2,12 +2,12 @@ package autofillagent
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/jev"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // jevServer replays the given answer for any /v1/systemone call.

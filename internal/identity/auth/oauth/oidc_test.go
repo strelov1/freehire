@@ -2,12 +2,12 @@ package oauth
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/oauth2"
 )
 

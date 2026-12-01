@@ -3,9 +3,10 @@ package db
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // assignsDuplicateOf matches an ASSIGNMENT to duplicate_of — `SET duplicate_of =` or a bare

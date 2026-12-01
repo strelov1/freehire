@@ -1,10 +1,10 @@
 package notify
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/strelov1/freehire/internal/engage/pushnotify"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // NewPushNotifier builds the digest's push notifier (notify.Push): it renders a

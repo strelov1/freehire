@@ -2,17 +2,16 @@ package ats
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"html"
 	"strconv"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // GreenhouseBaseURL is the Greenhouse public boards API root. Unlike Lever, Greenhouse

@@ -5,10 +5,10 @@ import (
 	"encoding/xml"
 	"errors"
 	"net/http"
-	"regexp"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // homerunProber validates a Homerun tenant (the <board> of douglas.homerun.co) by counting the

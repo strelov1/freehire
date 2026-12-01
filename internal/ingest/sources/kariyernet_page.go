@@ -1,13 +1,14 @@
 package sources
 
 import (
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // A Kariyer.net posting page is a Nuxt 2 server render whose state is one JavaScript function:

@@ -1,9 +1,10 @@
 package main
 
 import (
-	"encoding/json"
 	"reflect"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestCandidates(t *testing.T) {

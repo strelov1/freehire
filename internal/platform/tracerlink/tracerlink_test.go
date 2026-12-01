@@ -1,9 +1,10 @@
 package tracerlink
 
 import (
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // The hosts a deployment serves, as configuration would supply them.

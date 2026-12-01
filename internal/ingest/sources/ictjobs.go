@@ -1,10 +1,11 @@
 package sources
 
 import (
-	"encoding/json"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ictjobs adapts ictjobs.ch, Switzerland's IT job board (WordPress, JobCloud-independent): about

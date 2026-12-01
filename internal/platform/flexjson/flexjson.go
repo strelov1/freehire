@@ -16,10 +16,11 @@ package flexjson
 
 import (
 	"bytes"
-	"encoding/json"
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Int decodes from a JSON number (rounded to nearest) OR a string, taking the leading

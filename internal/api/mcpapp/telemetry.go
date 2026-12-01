@@ -3,8 +3,6 @@ package mcpapp
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -13,6 +11,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 var mcpClientCalls = promauto.NewCounterVec(prometheus.CounterOpts{

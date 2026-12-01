@@ -3,16 +3,16 @@ package speech
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/aigateway"
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 const elevenLabsURL = "https://api.elevenlabs.io/v1"

@@ -1,8 +1,9 @@
 package searchintent
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The schema is derived from the proposal type by reflection, so a change to a FIELD's

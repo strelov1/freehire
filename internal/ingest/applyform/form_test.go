@@ -1,8 +1,9 @@
 package applyform
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The payload is stored as jsonb and read back by whatever consumes it, so surviving a

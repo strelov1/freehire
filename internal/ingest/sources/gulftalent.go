@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // gulftalent adapts GulfTalent.com, a major Gulf job board. It is a boardless multi-company

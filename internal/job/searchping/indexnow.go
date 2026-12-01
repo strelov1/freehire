@@ -3,13 +3,14 @@ package searchping
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // IndexNowEngine announces URLs through IndexNow, the protocol Bing, Yandex, Seznam and

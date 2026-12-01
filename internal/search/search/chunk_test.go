@@ -1,10 +1,11 @@
 package search
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // chunkText must leave a short, well-under-budget description as a single chunk — the

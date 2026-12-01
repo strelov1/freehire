@@ -2,12 +2,13 @@ package mailingest
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"io"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // SES answers "who was this addressed to" twice, and only one of the two answers is the

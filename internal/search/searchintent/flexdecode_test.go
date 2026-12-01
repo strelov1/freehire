@@ -1,9 +1,10 @@
 package searchintent
 
 import (
-	"encoding/json"
 	"slices"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Observed against the live gateway: asked for "seniority": ["senior"] under a strict

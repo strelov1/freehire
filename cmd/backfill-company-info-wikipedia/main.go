@@ -14,13 +14,13 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"flag"
 	"log"
 	"time"
 
 	"github.com/strelov1/freehire/internal/job/wikicompany"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/pgconv"
 	"github.com/strelov1/freehire/internal/platform/safehttp"
 	"github.com/strelov1/freehire/internal/platform/worker"

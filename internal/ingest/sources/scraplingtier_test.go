@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/time/rate"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/ats"

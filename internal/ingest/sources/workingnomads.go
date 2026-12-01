@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // workingnomads adapts workingnomads.com, a remote-jobs aggregator. Boardless (one public

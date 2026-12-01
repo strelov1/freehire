@@ -4,9 +4,8 @@ import (
 	"html"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // SanitizeHTML is the package-local name for the description sanitizer in

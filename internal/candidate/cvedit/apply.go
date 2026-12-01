@@ -2,13 +2,14 @@ package cvedit
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // OpKind is the closed set of things an edit can do. The four structural operations reach

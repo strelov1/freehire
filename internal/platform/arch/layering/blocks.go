@@ -46,8 +46,8 @@ var blocks = map[string][]string{
 		// browseruse. Its caller is api/handler.
 		"contactfinder",
 		"database", "db",
-		"externalid", "flexjson", "htmltext", "isoweek", "jev", "llm", "llmschema", "migrate",
-		"mailmeta", "modroot", "observability", "outbox", "pgconv", "pgerr", "safehttp", "stringset", "testdb",
+		"externalid", "flexjson", "htmltext", "isoweek", "jev", "json", "llm", "llmschema", "migrate",
+		"mailmeta", "modroot", "observability", "outbox", "pgconv", "pgerr", "regexp", "safehttp", "stringset", "testdb",
 		"tokencrypt",
 		// tracerlink names a CV but holds none of it: link normalisation, an opaque token, a
 		// user-agent classifier and a salted visitor hash, like tokencrypt, importing nothing of

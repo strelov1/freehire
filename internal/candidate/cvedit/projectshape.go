@@ -2,10 +2,11 @@ package cvedit
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
+
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // ErrProjectLooksLikeJob is returned when an agent batch writes a projects[] entry whose name

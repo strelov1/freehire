@@ -6,12 +6,12 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	xhtml "golang.org/x/net/html"
 	"golang.org/x/net/publicsuffix"
 

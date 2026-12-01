@@ -7,11 +7,12 @@ package jev
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 const (

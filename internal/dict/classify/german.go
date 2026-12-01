@@ -4,9 +4,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // German titles name their role in a COMPOUND, and the compound's head is its last

@@ -3,13 +3,14 @@ package telegramnotify
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // defaultAPIBase is the Telegram Bot API host. A fixed, trusted host — no SSRF

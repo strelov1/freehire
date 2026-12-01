@@ -1,12 +1,13 @@
 package search
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestRebuildPushSendsBoundedNDJSON(t *testing.T) {

@@ -1,10 +1,10 @@
 package resumeextract
 
 import (
-	"regexp"
 	"strconv"
 
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Every date the model returns is a claim about the CV text; Sanitize only sees a

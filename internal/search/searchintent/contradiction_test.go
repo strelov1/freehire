@@ -1,9 +1,10 @@
 package searchintent
 
 import (
-	"encoding/json"
 	"slices"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // All three of these were found by running the feature against the live gateway. None

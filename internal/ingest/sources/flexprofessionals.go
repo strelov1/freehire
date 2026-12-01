@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // flexprofessionals adapts FlexProfessionals (flexprofessionalsllc.com), a Washington DC / Boston

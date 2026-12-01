@@ -2,8 +2,9 @@ package resumeextract
 
 import (
 	"reflect"
-	"regexp"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // scrubContactReferences keeps extracted contacts out of facts imported into the

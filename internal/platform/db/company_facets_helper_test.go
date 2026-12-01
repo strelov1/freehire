@@ -2,7 +2,8 @@ package db
 
 import (
 	"context"
-	"encoding/json"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // refreshCompanyFacetsParams is cmd/recount-companies' input: the unseen windows go to the

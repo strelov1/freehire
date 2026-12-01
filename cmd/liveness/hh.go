@@ -6,11 +6,11 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/strelov1/freehire/internal/job/liveness"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // hh.ru's crawl reads only the newest ~2000 postings of the last 7 days per professional role (see internal/ingest/sources/hhru.go), so a posting that ages out is never listed again and stays open after hh.ru archives or deletes it. This is that leak's evidence path.

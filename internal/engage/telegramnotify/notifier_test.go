@@ -2,7 +2,6 @@ package telegramnotify
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/strelov1/freehire/internal/engage/notify"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestNotifier_Render(t *testing.T) {

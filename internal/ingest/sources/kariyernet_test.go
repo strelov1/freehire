@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"embed"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -11,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // kariyernetFixtures holds the posting page the fake serves: the Franklin Electric page fetched

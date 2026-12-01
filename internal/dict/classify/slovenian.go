@@ -1,6 +1,6 @@
 package classify
 
-import "github.com/MoeForge/moego/regexp"
+import "github.com/strelov1/freehire/internal/platform/regexp"
 
 // Slovenian titles reach the BCS fallback (bcs.go) and are read by its machinery: the same
 // folding (the "(m/ž)" notices cut, the diacritics dropped) and the same inflected stems.

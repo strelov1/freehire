@@ -2,11 +2,12 @@ package collections
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // speedrunDirectoryURL is the talent network's public company directory. The

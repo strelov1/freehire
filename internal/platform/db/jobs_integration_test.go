@@ -9,12 +9,12 @@ package db
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // jsonEqual compares two JSON documents by value, ignoring Postgres JSONB whitespace

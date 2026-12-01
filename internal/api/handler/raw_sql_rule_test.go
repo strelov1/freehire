@@ -3,9 +3,10 @@ package handler
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // rawSQLCall matches a query issued straight against a pgx pool or connection —

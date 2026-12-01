@@ -3,7 +3,7 @@ package industrytag
 import (
 	"testing"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // slugForm is the shape a canonical value must have to survive a filter URL.

@@ -3,10 +3,9 @@ package jobfacts
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Equity reports what a posting states about equity compensation: vocab.EquityOnly

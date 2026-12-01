@@ -1,9 +1,10 @@
 package resumeextract
 
 import (
-	"encoding/json"
 	"slices"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func schemaProperties(t *testing.T) map[string]any {

@@ -1,13 +1,13 @@
 package resumeextract
 
 import (
-	"encoding/json"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fullStructured is a Structured with every field populated, so a projection test can

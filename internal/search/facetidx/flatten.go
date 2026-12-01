@@ -2,11 +2,12 @@ package facetidx
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // indexedAttrs is the set of attributes facetd indexes: exactly the filterable attributes of

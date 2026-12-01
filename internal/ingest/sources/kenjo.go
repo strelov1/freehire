@@ -8,9 +8,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // kenjo adapts Kenjo (kenjo.io), a German HR suite for small and mid-sized companies whose

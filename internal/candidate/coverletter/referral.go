@@ -2,13 +2,13 @@ package coverletter
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/strelov1/freehire/internal/candidate/experience"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Referral is supplied for one request only. Neither this input nor its result

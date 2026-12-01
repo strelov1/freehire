@@ -1,10 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // decodeJSON reads resp's body into v and returns the status code.

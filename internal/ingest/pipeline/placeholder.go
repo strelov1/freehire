@@ -2,7 +2,8 @@ package pipeline
 
 import (
 	"errors"
-	"regexp"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // errPlaceholderPosting is normalizeJob's answer for a posting an employer published to try its

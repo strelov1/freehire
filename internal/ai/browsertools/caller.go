@@ -2,10 +2,11 @@ package browsertools
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Caller is an in-process harness end: hire's own autofill agent drives the user's

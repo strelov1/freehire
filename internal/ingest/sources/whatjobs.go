@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // whatjobs adapts the WhatJobs FeedAPI, a CPC network where freehire is a publisher. Unlike the

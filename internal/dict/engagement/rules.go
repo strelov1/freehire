@@ -1,6 +1,6 @@
 package engagement
 
-import "github.com/MoeForge/moego/regexp"
+import "github.com/strelov1/freehire/internal/platform/regexp"
 
 var rules = []rule{
 	// ---- United Kingdom ----

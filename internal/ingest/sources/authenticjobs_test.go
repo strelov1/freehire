@@ -3,10 +3,11 @@ package sources
 import (
 	"context"
 	"embed"
-	"encoding/json"
 	"errors"
 	"net/url"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 //go:embed testdata/authenticjobs

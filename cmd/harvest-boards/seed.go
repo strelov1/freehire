@@ -1,9 +1,10 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // seedItem is one candidate board from a seed file: a plain board token, or a {board, company}

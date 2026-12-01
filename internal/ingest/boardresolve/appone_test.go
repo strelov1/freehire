@@ -2,10 +2,10 @@ package boardresolve
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 type appOneFixture struct {

@@ -7,7 +7,6 @@
 package rederive
 
 import (
-	"encoding/json"
 	"slices"
 
 	"github.com/strelov1/freehire/internal/dict/normalize"
@@ -16,6 +15,7 @@ import (
 	"github.com/strelov1/freehire/internal/job/jobhash"
 	"github.com/strelov1/freehire/internal/job/reqextract"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 

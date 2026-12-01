@@ -2,7 +2,6 @@ package billing
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -13,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // One-off payments that fund a sponsored job campaign (openspec add-sponsored-jobs-cpc).

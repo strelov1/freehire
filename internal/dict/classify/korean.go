@@ -4,9 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Korean titles. Saramin and JobKorea headline a posting the way the employer wrote the advertisement: "[알라딘] AI 데이터 엔지니어 (경력직)", "서버 / 네트워크 운영 엔지니어 경력직 채용". Measured 2026-11-22 on 2,419 distinct titles from both sites, the English dictionary resolved a category for 1.9% of them: it reads no Hangul.

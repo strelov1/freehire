@@ -1,6 +1,6 @@
 package sources
 
-import "github.com/MoeForge/moego/regexp"
+import "github.com/strelov1/freehire/internal/platform/regexp"
 
 // brazilRegimeTerm finds the two contract regimes a Brazilian board's "Tipo de contrato"
 // picklist names: "CLT (Efetivo)", "Efetivo – CLT", "Efetivo (CLT)" for employment under

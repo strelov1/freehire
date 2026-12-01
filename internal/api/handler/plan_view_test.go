@@ -1,12 +1,12 @@
 package handler
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/strelov1/freehire/internal/ai/plan"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // A plan that includes NONE of a feature must never be reported as one the caller used up.

@@ -3,10 +3,10 @@ package talentnetwork
 import (
 	"crypto/rand"
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/classify"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // The catalogue handle: the one public identifier of a member's card, at /talent/<handle>.

@@ -2,11 +2,11 @@ package autofillagent_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/autofillagent"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fakeWidgets answers read_form plus the four combobox primitives, recording the

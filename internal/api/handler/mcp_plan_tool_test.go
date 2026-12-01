@@ -1,13 +1,13 @@
 package handler
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/ai/plan"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // get_plan reports what is left of each allowance, and leaves a limit and a remainder out

@@ -2,7 +2,6 @@ package browsertools_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/ai/browsertools"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // echoExtension answers every call the hub forwards it with a fixed result,

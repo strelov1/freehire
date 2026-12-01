@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 var byteDancePosition = regexp.MustCompile(`^/(?:campus|experienced)/position/[0-9]+/detail/?$`)

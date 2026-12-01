@@ -2,9 +2,10 @@ package resumeextract
 
 import (
 	"bytes"
-	"encoding/json"
 	"strconv"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // truncInt decodes from a JSON number OR a string ("5", "5+ years"), taking the LEADING

@@ -2,12 +2,12 @@ package experience
 
 import (
 	"errors"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Merge refuse reasons. Worded for the model: the assistant tool returns them

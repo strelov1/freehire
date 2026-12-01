@@ -2,9 +2,10 @@ package telegramnotify
 
 import (
 	"errors"
-	"regexp"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 func TestLinkTokens_RoundTrip(t *testing.T) {

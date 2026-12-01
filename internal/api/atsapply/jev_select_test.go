@@ -2,7 +2,6 @@ package atsapply
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/candidate/experience"
 	"github.com/strelov1/freehire/internal/platform/jev"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // jevSelectServer replays the given answer for any /v1/systemone call, and records the

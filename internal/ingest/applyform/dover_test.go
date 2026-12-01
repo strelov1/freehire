@@ -1,8 +1,9 @@
 package applyform
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // doverFixture mirrors the application_questions[] captured live from a real Dover posting

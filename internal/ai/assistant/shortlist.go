@@ -1,6 +1,6 @@
 package assistant
 
-import "encoding/json"
+import "github.com/strelov1/freehire/internal/platform/json"
 
 // ShortlistPrompt binds the familiar chat surface to a fixed, persisted search.
 // The JSON is candidate data, not another source of system instructions.

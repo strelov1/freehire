@@ -5,11 +5,10 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/externalid"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // habrCareer resolves Habr Career vacancies. Channels link them through the u.habr.com

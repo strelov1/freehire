@@ -2,10 +2,11 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // gr8peopleJobsHTML mirrors the tenant's /jobs page: a Next.js __NEXT_DATA__ blob embeds the

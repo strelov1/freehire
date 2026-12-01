@@ -1,8 +1,9 @@
 package applyform
 
 import (
-	"encoding/json"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Ashby returns each control's descriptor as an opaque JSON blob inside the entry, so the

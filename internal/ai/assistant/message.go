@@ -4,10 +4,10 @@
 package assistant
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/tmc/langchaingo/llms"
 )
 

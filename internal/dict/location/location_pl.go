@@ -1,6 +1,6 @@
 package location
 
-import "github.com/MoeForge/moego/regexp"
+import "github.com/strelov1/freehire/internal/platform/regexp"
 
 // Polish location lines come in a few shapes the parser used to miss:
 //

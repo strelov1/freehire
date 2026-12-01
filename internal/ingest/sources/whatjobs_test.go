@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
 	"reflect"
 	"sort"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // recordingJSON is a JSONGetter that records every URL it is asked for and replies with the first

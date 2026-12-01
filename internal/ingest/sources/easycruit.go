@@ -9,9 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // easycruit adapts Visma EasyCruit (easycruit.com), an ATS used across the Netherlands and the

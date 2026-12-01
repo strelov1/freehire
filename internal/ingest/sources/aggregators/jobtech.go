@@ -6,13 +6,14 @@ import (
 	"bufio"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/url"
 	"os"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // jobtech adapts the Swedish Public Employment Service (Arbetsförmedlingen) feed behind

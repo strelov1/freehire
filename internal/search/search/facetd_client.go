@@ -3,11 +3,12 @@ package search
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // FacetdClient is a FacetEngine that talks to the facetd service over HTTP.

@@ -7,9 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // dynamitejobs adapts Dynamite Jobs (dynamitejobs.com), a remote-only job board across every

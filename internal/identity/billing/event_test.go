@@ -1,9 +1,10 @@
 package billing
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestParseEvent(t *testing.T) {

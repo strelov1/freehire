@@ -22,10 +22,9 @@ package roletype
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // managerMarkers name a person who has reports, whatever the craft. Matched as whole

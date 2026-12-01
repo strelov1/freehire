@@ -2,11 +2,11 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/candidate/jobmatch"
 	"github.com/strelov1/freehire/internal/dict/skilltag"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // textMatch derives skills from a posting's title+text with the same skilltag

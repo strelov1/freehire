@@ -2,9 +2,10 @@ package cache
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // GetJSON reads key and decodes it into T. It is a free function because methods cannot

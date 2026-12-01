@@ -1,6 +1,6 @@
 package classify
 
-import "github.com/MoeForge/moego/regexp"
+import "github.com/strelov1/freehire/internal/platform/regexp"
 
 // matchPortugueseCategory resolves the category of a lowercased title the Spanish
 // table left unresolved. A blind alias answers categoryNone; the caller translates it.

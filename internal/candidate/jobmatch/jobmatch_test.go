@@ -1,10 +1,11 @@
 package jobmatch
 
 import (
-	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestCompute_WorkedExample(t *testing.T) {

@@ -3,7 +3,7 @@ package normalize
 import (
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Some ATS boards jam raw coordinates into the free-text location field

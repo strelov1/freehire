@@ -2,13 +2,14 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // recruitifyFixture reads an answer captured verbatim from api.recruitify.ai for the motife

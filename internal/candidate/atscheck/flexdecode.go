@@ -1,9 +1,8 @@
 package atscheck
 
 import (
-	"encoding/json"
-
 	"github.com/strelov1/freehire/internal/platform/flexjson"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // UnmarshalJSON tolerates a content-quality score the model returns as a string ("85") or

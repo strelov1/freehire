@@ -1,11 +1,11 @@
 package jobview
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/enrich"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestDetailFacts_LiftsEmploymentTypeSalaryAndSite(t *testing.T) {

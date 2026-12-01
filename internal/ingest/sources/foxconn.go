@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // foxconn adapts Hon Hai (Foxconn)'s own Taiwan recruitment portal (recruit.foxconn.com, the

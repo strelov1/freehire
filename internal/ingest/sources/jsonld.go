@@ -2,10 +2,10 @@ package sources
 
 import (
 	"bytes"
-	"encoding/json"
 	"reflect"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"

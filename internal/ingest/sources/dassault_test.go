@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // dassaultFake serves canned Exalead answers keyed by the request's start offset.

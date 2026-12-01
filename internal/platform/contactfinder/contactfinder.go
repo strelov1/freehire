@@ -6,12 +6,13 @@ package contactfinder
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // ErrUnavailable is any failure to get an answer: the service is down, refused, or answered

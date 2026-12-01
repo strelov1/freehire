@@ -2,8 +2,9 @@ package applyform
 
 import (
 	"bytes"
-	"encoding/json"
 	"strconv"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // platformValue decodes a JSON string OR a bare number, keeping the scalar token

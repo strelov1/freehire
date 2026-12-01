@@ -3,11 +3,12 @@
 package autoapplyorchestrate
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // recordedCall is one request the fake hire server received.

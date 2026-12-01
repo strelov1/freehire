@@ -7,13 +7,13 @@ package buddy_test
 import (
 	"context"
 	"errors"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
 )

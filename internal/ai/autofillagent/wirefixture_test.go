@@ -2,13 +2,13 @@ package autofillagent_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/autofillagent"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fillCallFixture is the `fill_simple` frame this package emits, kept as a file the

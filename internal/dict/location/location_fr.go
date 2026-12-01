@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // French location lines come in a few shapes the parser used to miss, each handled here:

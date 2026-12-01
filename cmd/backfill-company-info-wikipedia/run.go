@@ -2,10 +2,10 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/strelov1/freehire/internal/job/wikicompany"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // candidate is a company eligible for the backfill: no tagline yet, never checked.

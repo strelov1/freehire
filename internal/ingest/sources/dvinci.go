@@ -9,9 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // dvinci adapts d.vinci (dvinci.de), a German ATS. Each tenant's careers site serves its whole

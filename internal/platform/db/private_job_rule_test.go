@@ -3,9 +3,10 @@ package db
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // privatePredicateExemptions names every statement that reads the open catalogue and may

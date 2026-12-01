@@ -4,9 +4,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Croatian, Serbian, Bosnian and Montenegrin (BCS) titles share one table. Two things set

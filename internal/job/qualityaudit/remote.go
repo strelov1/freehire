@@ -3,18 +3,18 @@ package qualityaudit
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"math/rand/v2"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/llm"
 	"github.com/strelov1/freehire/internal/platform/llmschema"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // The judge's vocabulary. They are also the values remote_audit_judgements stores, so the

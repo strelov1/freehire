@@ -4,10 +4,10 @@ package htmltext
 
 import (
 	"html"
-	"regexp"
 	"strings"
 
 	"github.com/microcosm-cc/bluemonday"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	xhtml "golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 )

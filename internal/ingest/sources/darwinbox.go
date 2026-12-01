@@ -6,9 +6,8 @@ import (
 	"html"
 	"strings"
 
-	"github.com/MoeForge/moego/regexp"
-
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // darwinbox adapts Darwinbox career portals, the HRMS most large Indian (and a growing share of

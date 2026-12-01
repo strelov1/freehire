@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // techtree adapts jobs.techtree.dev, a boardless, multi-company job board (it stays in the source

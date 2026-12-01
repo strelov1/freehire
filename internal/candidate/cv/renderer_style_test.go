@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"context"
 	"os/exec"
-	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // absolutePointSize matches a `size:` given in points. The one legitimate occurrence is the

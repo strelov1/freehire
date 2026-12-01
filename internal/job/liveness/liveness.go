@@ -9,10 +9,10 @@
 package liveness
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/htmltext"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Verdict is the outcome of a probe. Three states so the worker can tell a live

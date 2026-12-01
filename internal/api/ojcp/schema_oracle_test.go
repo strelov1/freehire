@@ -2,7 +2,6 @@ package ojcp
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -11,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The vendored schemas, named by the $id they publish themselves under. Tests refer to

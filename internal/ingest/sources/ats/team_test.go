@@ -2,10 +2,10 @@ package ats
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // Team is the ATS's own department label: Greenhouse's most specific department, Lever's and

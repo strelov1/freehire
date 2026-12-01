@@ -1,10 +1,11 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // writeSeeds writes one JSON seed file per provider into dir, named "<provider>.json", each

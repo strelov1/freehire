@@ -2,10 +2,10 @@ package handler
 
 import (
 	"context"
-	"regexp"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 )

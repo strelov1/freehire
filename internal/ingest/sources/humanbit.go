@@ -2,11 +2,11 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/skilltag"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // humanbit adapts HumanBit, a multi-tenant ATS (jobs.humanbit.ai/<board>); the board is the

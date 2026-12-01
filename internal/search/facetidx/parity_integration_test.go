@@ -4,7 +4,6 @@ package facetidx_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
 	"math/rand"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 

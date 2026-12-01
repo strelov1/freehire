@@ -1,10 +1,10 @@
 package cvmatch_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/candidate/cvmatch"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The four weights are the denominator of a score served out of 100. A re-weighting that

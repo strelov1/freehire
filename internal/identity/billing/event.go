@@ -1,9 +1,10 @@
 package billing
 
 import (
-	"encoding/json"
 	"errors"
 	"strconv"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The provider name is part of the idempotency key so two providers' event ids cannot

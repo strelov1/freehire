@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/regexp"
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/charset"
 )

@@ -2,10 +2,11 @@ package ats
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // fakeHTTP is a test JSONGetter: it records the requested URL and decodes a canned body,

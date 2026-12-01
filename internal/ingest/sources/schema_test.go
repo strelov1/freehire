@@ -1,9 +1,10 @@
 package sources
 
 import (
-	"encoding/json"
 	"slices"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestSchemaEmploymentType(t *testing.T) {

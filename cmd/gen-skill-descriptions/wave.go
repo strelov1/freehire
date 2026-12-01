@@ -2,10 +2,11 @@ package main
 
 import (
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // wave is the next batch to draft: the canonicals nobody has described yet, most
