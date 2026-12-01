@@ -77,8 +77,8 @@ func (s *dbStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]enrich.
 	}
 
 	rest, err := s.q.ClaimEnrichmentBatch(ctx, db.ClaimEnrichmentBatchParams{
-		LeaseSeconds: int32(leaseSeconds),
-		BatchSize:    int32(batch - len(out)),
+		LeaseSeconds: int32(leaseSeconds),     //nolint:gosec // the lease is a few hundred seconds
+		BatchSize:    int32(batch - len(out)), //nolint:gosec // smaller than batch, which the first claim already took as int32
 	})
 	if err != nil {
 		// The first claim committed; its entries return to the queue when their lease expires.
