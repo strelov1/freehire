@@ -561,3 +561,12 @@ func TestVacancyDescriptionIsRenderedFromMarkdown(t *testing.T) {
 		t.Errorf("updated description = %q, want breaks and paragraphs kept", got)
 	}
 }
+
+// A description of Markdown syntax alone renders to no text, so search would withhold it.
+func TestVacancyDescriptionOfOnlyMarkupIsRefused(t *testing.T) {
+	s := activeService(t, 1, newFakeJobRepo(), &fakeMinter{})
+	_, _, err := s.CreateVacancy(context.Background(), 1, VacancyInput{Description: "---", URL: "https://acme.test/jobs/1", Title: "Go Engineer"})
+	if !errors.Is(err, ErrInvalid) {
+		t.Errorf("CreateVacancy(\"---\") err = %v, want ErrInvalid", err)
+	}
+}

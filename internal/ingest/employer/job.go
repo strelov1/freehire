@@ -214,6 +214,8 @@ func (s *Service) CreateVacancy(ctx context.Context, userID int64, in VacancyInp
 	if err != nil {
 		return job.Job{}, job.Extras{}, err
 	}
+	// Rendered before the check, so it reads what search will index ("---" is only an <hr>).
+	in.Description = descriptionHTML(in.Description)
 	if err := requireDescription(in.Description); err != nil {
 		return job.Job{}, job.Extras{}, err
 	}
@@ -288,7 +290,7 @@ func (in VacancyInput) createInput(actorID int64, acc Account, url, externalID s
 		Company:     acc.CompanyName,
 		Location:    in.Location,
 		Remote:      in.Remote,
-		Description: descriptionHTML(in.Description),
+		Description: in.Description,
 		PostedAt:    in.PostedAt,
 
 		Skills:         in.Skills,
@@ -310,6 +312,11 @@ func (in VacancyInput) createInput(actorID int64, acc Account, url, externalID s
 // than moderation's "any manually-authored job" ones. The company identity, URL, and
 // external id are never touched.
 func (s *Service) UpdateVacancy(ctx context.Context, userID int64, slug string, patch VacancyPatch) (job.Job, job.Extras, error) {
+	// Rendered before validation, so the emptiness check reads what search will index.
+	if patch.Description != nil {
+		rendered := descriptionHTML(*patch.Description)
+		patch.Description = &rendered
+	}
 	if err := patch.validate(); err != nil {
 		return job.Job{}, job.Extras{}, err
 	}
@@ -329,13 +336,9 @@ func (s *Service) UpdateVacancy(ctx context.Context, userID int64, slug string, 
 
 	title := stringOr(patch.Title, curF.Title)
 	location := stringOr(patch.Location, curF.Location)
-	// A supplied description is Markdown, the current one already stored HTML. Sanitize before
-	// persisting (stored XSS), matching every other manual write path; it is idempotent.
-	description := curF.Description
-	if patch.Description != nil {
-		description = descriptionHTML(*patch.Description)
-	}
-	description = htmltext.Sanitize(description)
+	// Sanitize a supplied description before persisting (stored XSS), matching every other
+	// manual write path; re-sanitizing the already-clean current value is idempotent.
+	description := htmltext.Sanitize(stringOr(patch.Description, curF.Description))
 	remote := curF.Remote
 	if patch.Remote != nil {
 		remote = *patch.Remote
