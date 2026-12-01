@@ -292,4 +292,14 @@ var wordAliases3 = map[string]string{
 	"virtualizaciju":    "virtualization",
 	"virtualizacijom":   "virtualization",
 	"virtualizaciji":    "virtualization",
+	// dictionary requests batch (2026-11): product names and coined tokens with no ordinary reading.
+	"celery": "celery", "axios": "axios", "typeorm": "typeorm", "storyblok": "storyblok",
+	"lightgbm": "lightgbm", "catboost": "catboost", "optuna": "optuna", "dvc": "dvc",
+	"dagshub": "dagshub", "bm25": "bm25", "twilio": "twilio", "wireguard": "wireguard",
+	"opnsense": "opnsense", "freshservice": "freshservice", "openiam": "openiam",
+	"wwise": "wwise", "metasounds": "metasounds", "bitrix24": "bitrix24", "amocrm": "amocrm",
+	"prince2": "prince2", "i18n": "internationalization", "m365": "microsoft-365", "o365": "microsoft-365",
+	"pingfederate": "ping-identity", "pingone": "ping-identity", "pingaccess": "ping-identity",
+	// Gated (ambiguousWords): "expo" is a trade show, "mui" Vietnamese, "shap" a surname.
+	"expo": "expo", "mui": "material-ui", "shap": "shap",
 }

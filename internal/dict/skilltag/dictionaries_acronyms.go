@@ -115,6 +115,24 @@ var nonCorroboratingPhrases = func() map[string]bool {
 		"topdesk":      true,
 		"nis2":         true,
 		"nen-7510":     true,
+		// dictionary requests batch (2026-11): office suites, practices and regimes a clerk, an auditor, a
+		// quality engineer or an HSE officer names in passing. Each tags, none vouches.
+		"group-policy":                true,
+		"archer-grc":                  true,
+		"power-pivot":                 true,
+		"sap-ibp":                     true,
+		"microsoft-365":               true,
+		"google-sheets":               true,
+		"powerpoint":                  true,
+		"incident-response":           true,
+		"disaster-recovery":           true,
+		"user-acceptance-testing":     true,
+		"kyc":                         true,
+		"gmp":                         true,
+		"quality-management-system":   true,
+		"statistical-process-control": true,
+		"8d":                          true,
+		"prince2":                     true,
 	}
 	// Occupational safety, derived rather than listed, for the reason already stated about naming a
 	// regime. "First aid", "corrective action" and "risk assessment" are in every childcare, warehouse,
@@ -144,6 +162,9 @@ var sharedAcronyms = map[string]string{
 	"MTTR": "mttr",
 	"HVAC": "hvac",
 	// Request for quotation / proposal. "RFI" is absent: radio-frequency interference.
+	// Quality and compliance acronyms: uppercase only, so "kyc"/"capa"/"qms" never match inside prose.
+	"UAT": "user-acceptance-testing", "KYC": "kyc", "GMP": "gmp", "cGMP": "gmp",
+	"QMS": "quality-management-system", "CAPA": "corrective-action",
 	"RFQ": "rfx", "RFQs": "rfx", "RFP": "rfx", "RFPs": "rfx", "RFx": "rfx",
 }
 
@@ -194,6 +215,11 @@ var categoryScopedAcronyms = map[string]categoryScopedAcronym{
 	"APM": {canonical: "asset-performance-management", allowedCategories: industrialMaintenanceCategories},
 	"ППР": {canonical: "preventive-maintenance", allowedCategories: industrialMaintenanceCategories},
 	"RAG": {canonical: "rag", allowedCategories: map[string]bool{"ai_engineering": true, "ml_ai": true}},
+	// DDD is a Brazilian telephone area code, SPC a flooring material and a company form, 8D an audio
+	// gimmick: each is unambiguous only inside the postings that use it as a method.
+	"DDD": {canonical: "domain-driven-design", allowedCategories: map[string]bool{"backend": true, "fullstack": true}},
+	"SPC": {canonical: "statistical-process-control", allowedCategories: procurementCategories},
+	"8D":  {canonical: "8d", allowedCategories: procurementCategories},
 	// MRP is a maximum retail price in an Indian retail posting and a review panel in a medical one.
 	"MRP": {canonical: "mrp", allowedCategories: procurementCategories},
 	// Each collides with another meaning in general job text (CSM with Customer Success Manager,
