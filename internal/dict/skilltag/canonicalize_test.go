@@ -115,3 +115,37 @@ func TestCanonicalizeResumeAcronymsFullPhraseNeedsNoOptIn(t *testing.T) {
 		t.Errorf("Canonicalize([retrieval augmented generation]) = %q, want [rag] unconditionally", got)
 	}
 }
+
+// A structured list writes the vendor and the version a prose mention leaves out; the dictionary
+// holds the bare product. Measured among the enrichment model's skill lists (2026-11-30).
+func TestCanonicalizeStripsVendorAndVersion(t *testing.T) {
+	for in, want := range map[string]string{
+		"Apache Kafka":           "kafka",
+		"apache spark":           "spark",
+		"Adobe Photoshop":        "photoshop",
+		"Adobe Premiere Pro":     "premiere-pro",
+		"Microsoft SQL Server":   "sql-server",
+		"Microsoft Entra ID":     "entra-id",
+		"Microsoft Dynamics 365": "microsoft-dynamics",
+		"OAuth 2.0":              "oauth",
+		"Python 3.11":            "python",
+		"Angular v17":            "angular",
+	} {
+		if got := Canonicalize([]string{in}); !reflect.DeepEqual(got, []string{want}) {
+			t.Errorf("Canonicalize(%q) = %v, want [%s]", in, got, want)
+		}
+	}
+}
+
+// The remainder must resolve whole: stripping is a retry, not a license to read a word out of
+// the token.
+func TestCanonicalizeStrippedRemainderMustResolveWhole(t *testing.T) {
+	for _, in := range []string{
+		"Adobe Express", "Adobe Express 2024", "Microsoft 365", "Microsoft Word", "Office 365", "Web 2.0", "Apache", "2.0",
+		"Microsoft experience with Kafka", "Apache Kafka developers",
+	} {
+		if got := Canonicalize([]string{in}); got != nil {
+			t.Errorf("Canonicalize(%q) = %v, want nil", in, got)
+		}
+	}
+}
