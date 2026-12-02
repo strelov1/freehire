@@ -45,10 +45,11 @@ func TestParseSpecExpandsBlocksAndAnchors(t *testing.T) {
 
 func TestParseSpecRefuses(t *testing.T) {
 	for name, raw := range map[string]string{
-		"empty":            "searches: []",
-		"unknown provider": "searches: [{providers: [nope], keywords: [x]}]",
-		"unknown field":    "searches: [{providers: [linkedin], keyword: [x], regions: [Germany]}]",
-		"no keywords":      "searches: [{providers: [linkedin], regions: [Germany]}]",
+		"empty":               "searches: []",
+		"unknown provider":    "searches: [{providers: [nope], keywords: [x]}]",
+		"unknown field":       "searches: [{providers: [linkedin], keyword: [x], regions: [Germany]}]",
+		"no keywords":         "searches: [{providers: [linkedin], regions: [Germany]}]",
+		"linkedin, no region": "searches: [{providers: [linkedin], keywords: [x]}]",
 	} {
 		if _, err := parseSpec([]byte(raw), sources.Taxonomy()); err == nil {
 			t.Errorf("%s: want an error", name)

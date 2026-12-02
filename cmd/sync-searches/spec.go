@@ -66,6 +66,9 @@ func parseSpec(raw []byte, registry map[string]sources.Source) (desired, error) 
 		}
 		for _, p := range b.Providers {
 			p = strings.TrimSpace(p)
+			if regionRequired[p] && len(b.Regions) == 0 {
+				return desired{}, fmt.Errorf("searches[%d]: %s needs regions", i, p)
+			}
 			out.Managed[p] = true
 			for _, k := range keywords {
 				for _, r := range regions {
@@ -115,9 +118,15 @@ func flattenKeywords(nodes []yaml.Node) ([]string, error) {
 	return out, nil
 }
 
+// boardKey folds case in board and region alike, as the inserter's duplicate check does, so a
+// re-capitalised region in the file neither adds a duplicate nor retires the stored board.
 func boardKey(provider, board, region string) string {
-	return provider + "\x00" + strings.ToLower(strings.TrimSpace(board)) + "\x00" + region
+	return provider + "\x00" + strings.ToLower(strings.TrimSpace(board)) + "\x00" + strings.ToLower(strings.TrimSpace(region))
 }
+
+// regionRequired names the providers whose search cannot run without a location; Validate does
+// not know it, and such a board would sit pending forever in place of the regional ones.
+var regionRequired = map[string]bool{"linkedin": true}
 
 // syncPlan is the difference between the file and the live catalogue.
 type syncPlan struct {

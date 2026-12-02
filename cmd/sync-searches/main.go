@@ -119,7 +119,10 @@ func syncSearches(ctx context.Context, repo catalogue, ins inserter, want desire
 	for _, b := range p.Retire {
 		r, err := repo.Retire(ctx, b.Provider, b.Board, b.Region)
 		if err != nil {
-			return fmt.Errorf("retire %s %q %q: %w", b.Provider, b.Board, b.Region, err)
+			// Retire is not one transaction: a board it marked retired may keep open postings, and
+			// this command no longer sees it. Re-retiring through add-board closes them.
+			return fmt.Errorf("retire %s %q %q: %w (finish with: add-board --retire --provider=%s --board=%q --region=%q --apply)",
+				b.Provider, b.Board, b.Region, err, b.Provider, b.Board, b.Region)
 		}
 		closed += r.Closed
 	}
