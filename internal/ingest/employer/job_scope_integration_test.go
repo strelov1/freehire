@@ -121,6 +121,7 @@ var jobScopeOps = []struct {
 			return false, r.Close(ctx, actor, slug)
 		},
 		want: func(t *testing.T, got jobState) {
+			t.Helper()
 			if got.ClosedAt == nil || got.ClosedReason != "employer_closed" || !got.DeleteQueued || got.IndexQueued {
 				t.Errorf("closed own job = %+v, want closed as employer_closed with a delete queued", got)
 			}
@@ -132,6 +133,7 @@ var jobScopeOps = []struct {
 			return false, r.Delete(ctx, actor, slug)
 		},
 		want: func(t *testing.T, got jobState) {
+			t.Helper()
 			if got.ClosedAt == nil || got.ClosedReason != "employer_deleted" || !got.DeleteQueued || got.IndexQueued {
 				t.Errorf("deleted own job = %+v, want closed as employer_deleted with a delete queued", got)
 			}
@@ -144,6 +146,7 @@ var jobScopeOps = []struct {
 			return r.Reopen(ctx, actor, slug)
 		},
 		want: func(t *testing.T, got jobState) {
+			t.Helper()
 			if got.ClosedAt != nil || got.ClosedReason != "" || got.DeleteQueued || !got.IndexQueued {
 				t.Errorf("reopened own job = %+v, want open, no pending delete, queued for the index", got)
 			}
@@ -159,6 +162,7 @@ func TestEmployerJobScope(t *testing.T) {
 			// seed builds a fresh world: A's own vacancy, B's vacancy, and an ATS posting of
 			// company A that A's actor authored too, so only source separates it from a-own.
 			seed := func(t *testing.T) scopeFixture {
+				t.Helper()
 				f := newScopeFixture(t)
 				f.job(t, "a-own", "employer", "Acme", "acme", f.actorA, op.closed)
 				f.job(t, "b-own", "employer", "Globex", "globex", f.actorB, op.closed)
