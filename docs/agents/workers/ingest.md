@@ -7,6 +7,11 @@ Part of the [worker index](../workers.md): what each `cmd/<name>` worker does, w
   at 1 req/s). Needs `SCRAPLING_FETCH_URL`/`TOKEN`; the state file makes a killed run resume
   where it stopped. Its stdout feeds `harvest-ats resolve`. Expect few new boards: a 200-card
   sample found an ATS on ~11% of sites, nearly all already in the catalogue.
+- `sync-searches` — makes the keyword-search boards of the aggregators (linkedin, indeed,
+  careerjet, whatjobs-*) match one shared YAML kept in freehire-ops, not here, so the list grows
+  without a release: blocks of providers × keywords × regions; a missing search is added pending,
+  a curator board of a provider the file names and the file lacks is retired. Dry run by default,
+  `--apply` writes, `--max-retire` (default 25) refuses a mass retirement.
 - `harvest-linkedin` — hand-run discovery and search registration. The default
   `harvest-linkedin <queries.yml> [company-slugs.txt]` exports candidate companies for
   `harvest-ats resolve`. `harvest-linkedin --register-searches <queries.yml>` previews
