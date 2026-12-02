@@ -130,16 +130,16 @@ func (m *Mailer) render(step Step, unsubscribe string) (rendered, error) {
 
 func (m *Mailer) content() content {
 	return content{
-		AlertsURL:         m.baseURL + "/my/notifications?utm_source=email",
-		AdvancedSearchURL: m.baseURL + "/features/advanced-search?utm_source=email",
-		ExtensionURL:      m.baseURL + "/features/extension?utm_source=email",
-		TailorURL:         m.baseURL + "/features/tailor?utm_source=email",
-		BuddiesURL:        m.baseURL + "/features/interview-buddies?utm_source=email",
+		AlertsURL:         m.baseURL + "/my/notifications?utm_source=email&utm_medium=email",
+		AdvancedSearchURL: m.baseURL + "/features/advanced-search?utm_source=email&utm_medium=email",
+		ExtensionURL:      m.baseURL + "/features/extension?utm_source=email&utm_medium=email",
+		TailorURL:         m.baseURL + "/features/tailor?utm_source=email&utm_medium=email",
+		BuddiesURL:        m.baseURL + "/features/interview-buddies?utm_source=email&utm_medium=email",
 		BuddiesDemoURL:    m.baseURL + "/email-buddies-demo.gif",
-		PricingURL:        m.baseURL + "/pricing?utm_source=email",
+		PricingURL:        m.baseURL + "/pricing?utm_source=email&utm_medium=email",
 		StoreURL:          storeURL,
 		FirefoxURL:        firefoxURL,
-		ScreeningURL:      m.baseURL + "/my/profile/screening?utm_source=email",
+		ScreeningURL:      m.baseURL + "/my/profile/screening?utm_source=email&utm_medium=email",
 		GitHubIcon:        m.baseURL + "/email-icon-github.png",
 		ChromeIcon:        m.baseURL + "/email-icon-chrome.png",
 		DiscordIcon:       m.baseURL + "/email-icon-discord.png",
