@@ -2,6 +2,7 @@ package sources
 
 import (
 	"os"
+	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/aggregators"
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
@@ -12,7 +13,7 @@ import (
 // their own (a cookie session, a long timeout, a TLS fingerprint). It follows All's rule: on the
 // taxonomy path (c == nil) every provider registers, transport-free.
 func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
-	// usajobs, reed, whatjobs, adzuna, careerjet, jooble and arc are the keyed sources: each needs a credential read from
+	// usajobs, reed, whatjobs, adzuna, careerjet, jooble, joveo and arc are the keyed sources: each needs a credential read from
 	// the environment, never from a board file. The credential gates the CRAWL registry only — a
 	// host without it must not register a provider whose every board would fail to authenticate,
 	// so its board file fails config validation before a request goes out. The taxonomy path
@@ -59,6 +60,13 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// sees US listings only). The key is a URL path segment, so the adapter redacts it from errors.
 	if key := os.Getenv("JOOBLE_API_KEY"); c == nil || key != "" {
 		registry["jooble"] = aggregators.NewJooble(c, key)
+	}
+	// Joveo: JOVEO_FEEDS is a comma-separated "name:url" list (name = board, e.g. workada); the url
+	// may carry a publisher token, so it lives in the env, never in a board file. Split on the
+	// FIRST colon only, since the url holds more.
+	joveoFeeds := parseJoveoFeeds(os.Getenv("JOVEO_FEEDS"))
+	if c == nil || len(joveoFeeds) > 0 {
+		registry["joveo"] = aggregators.NewJoveo(c, joveoFeeds)
 	}
 	// whatjobs' credential is a publisher id rather than an API key, and it is per-country — one
 	// account per market, each under its own provider name (whatjobsMarkets). Rather than one
@@ -314,4 +322,17 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 		// Darwinbox's careers API sits behind Cloudflare, which 403s the plain Go fingerprint.
 		registry["darwinbox"] = NewDarwinbox(fp)
 	}
+}
+
+// parseJoveoFeeds reads JOVEO_FEEDS's "name:url,name:url" shape into a name -> url map. A pair
+// without a name or url is skipped, so one typo does not take the other feeds down.
+func parseJoveoFeeds(raw string) map[string]string {
+	out := make(map[string]string)
+	for _, pair := range strings.Split(raw, ",") {
+		name, u, ok := strings.Cut(strings.TrimSpace(pair), ":")
+		if name, u = strings.TrimSpace(name), strings.TrimSpace(u); ok && name != "" && u != "" {
+			out[name] = u
+		}
+	}
+	return out
 }

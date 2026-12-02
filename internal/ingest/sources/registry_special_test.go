@@ -48,3 +48,15 @@ func TestCrawlRegistryRequiresJoobleKey(t *testing.T) {
 		}
 	}
 }
+
+func TestCrawlRegistryRequiresJoveoFeeds(t *testing.T) {
+	for feeds, want := range map[string]bool{"": false, "junk": false, "workada:https://f.example/a?t=1": true} {
+		t.Setenv("JOVEO_FEEDS", feeds)
+		if _, registered := All(NewClient())["joveo"]; registered != want {
+			t.Errorf("All(client) registered joveo with feeds %q = %t, want %t", feeds, registered, want)
+		}
+	}
+	if got := parseJoveoFeeds("a:https://h/x?k=1:2, b:https://h/y"); got["a"] != "https://h/x?k=1:2" || got["b"] != "https://h/y" {
+		t.Errorf("parseJoveoFeeds = %v", got)
+	}
+}

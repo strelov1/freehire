@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<source>
+  <publisher>Joveo</publisher>
+  <job>
+    <title><![CDATA[Remote Freelance Writer]]></title>
+    <date><![CDATA[Mon, 30 Nov 2026 10:00:00 GMT]]></date>
+    <referencenumber><![CDATA[W-1001]]></referencenumber>
+    <url><![CDATA[https://click.joveo.com/track?id=W-1001&pub=tok]]></url>
+    <company><![CDATA[Workada]]></company>
+    <city><![CDATA[Austin]]></city>
+    <state><![CDATA[TX]]></state>
+    <country><![CDATA[US]]></country>
+    <description><![CDATA[<p>Write <b>things</b> &amp; more.</p>]]></description>
+  </job>
+  <job>
+    <title>No reference</title>
+    <url>https://click.joveo.com/track?id=none</url>
+    <company>Workada</company>
+  </job>
+  <job>
+    <title>Toronto editor</title>
+    <referencenumber>W-1002</referencenumber>
+    <url>https://click.joveo.com/track?id=W-1002</url>
+    <company>Workada</company>
+    <city>Toronto</city>
+    <country>CA</country>
+    <date>not a date</date>
+    <description>Plain text</description>
+  </job>
+</source>

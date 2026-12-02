@@ -159,12 +159,12 @@ const staleCutoff = sources.DefaultSweepGrace
 //
 // A prefix, not a list: whatjobs runs one registered provider per country ("whatjobs" for
 // the US, "whatjobs-<cc>" otherwise), so a new market is covered automatically.
-var expireDespiteRegisteredPrefixes = []string{"whatjobs", "adzuna", "careerjet", "jooble", "indeed"}
+var expireDespiteRegisteredPrefixes = []string{"whatjobs", "adzuna", "careerjet", "jooble", "joveo", "indeed"}
 
 // optionalExpirePrefixes are expireDespiteRegisteredPrefixes members a host may crawl without:
 // careerjet and jooble are new and optional, and registeredAgeFallback reads membership from
 // taxonomy, so a host without its credential still age-expires it. Only the crawl-registry guard skips them.
-var optionalExpirePrefixes = []string{"careerjet", "jooble"}
+var optionalExpirePrefixes = []string{"careerjet", "jooble", "joveo"}
 
 // guardedExpirePrefixes are the prefixes whose absence from the crawl registry stops the run.
 func guardedExpirePrefixes() []string {
