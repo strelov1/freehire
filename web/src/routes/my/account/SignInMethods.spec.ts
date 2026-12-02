@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '#lib/types.js';
 import SignInMethods from './SignInMethods.svelte';
 
-const { connectedIdentities, reauthenticatePassword, beginProviderLink, replaceState, pageState, user } = vi.hoisted(
+const { connectedIdentities, reauthenticatePassword, unlinkIdentity, beginProviderLink, replaceState, pageState, user } = vi.hoisted(
   () => ({
     connectedIdentities: vi.fn(),
+    unlinkIdentity: vi.fn(),
     reauthenticatePassword: vi.fn(),
     beginProviderLink: vi.fn(),
     replaceState: vi.fn(),
@@ -26,8 +27,16 @@ vi.mock('$app/state', () => ({
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p, base: '', assets: '' }));
 vi.mock('$app/navigation', () => ({ replaceState, goto: vi.fn(), invalidateAll: vi.fn() }));
 vi.mock('#lib/api.js', () => ({
-  api: { connectedIdentities, reauthenticatePassword },
-  ApiError: class extends Error {},
+  api: { connectedIdentities, reauthenticatePassword, unlinkIdentity },
+  ApiError: class extends Error {
+    constructor(
+      public status: number,
+      message: string,
+      public body?: Record<string, unknown>,
+    ) {
+      super(message);
+    }
+  },
 }));
 vi.mock('#lib/auth.svelte.js', () => ({ currentUser: () => user.current }));
 vi.mock('#lib/oauthProviders.js', () => ({
@@ -44,6 +53,7 @@ beforeEach(() => {
     identities: [{ provider: 'google', linked_at: '2026-01-02T00:00:00Z', status: 'active', can_unlink: true }],
   });
   reauthenticatePassword.mockReset().mockResolvedValue('2099-01-01T00:00:00Z');
+  unlinkIdentity.mockReset().mockResolvedValue(undefined);
   beginProviderLink.mockReset().mockResolvedValue(undefined);
   replaceState.mockReset();
 });
@@ -95,5 +105,37 @@ describe('SignInMethods', () => {
     render(SignInMethods);
     expect(await screen.findByText('Confirm your email to connect')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
+  });
+
+  it('disconnects a provider after confirming and reloads the list', async () => {
+    render(SignInMethods);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    await fireEvent.input(screen.getByLabelText('Password'), { target: { value: 'hunter2' } });
+    connectedIdentities.mockResolvedValue({ has_password: true, identities: [] });
+    await fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+    await vi.waitFor(() => expect(unlinkIdentity).toHaveBeenCalledWith('google'));
+    expect(reauthenticatePassword).toHaveBeenCalledWith('hunter2');
+    expect(await screen.findByText('Google is disconnected. You can no longer sign in with it.')).toBeTruthy();
+    expect(beginProviderLink).not.toHaveBeenCalled();
+  });
+
+  it('offers no Disconnect for the only sign-in method', async () => {
+    connectedIdentities.mockResolvedValue({
+      has_password: false,
+      identities: [{ provider: 'google', linked_at: '2026-01-02T00:00:00Z', status: 'active', can_unlink: false }],
+    });
+    render(SignInMethods);
+    expect(await screen.findByText('Only sign-in method')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+  });
+
+  it('words the last-method refusal', async () => {
+    const { ApiError } = await import('#lib/api.js');
+    unlinkIdentity.mockRejectedValue(new ApiError(409, 'x', { code: 'last_sign_in_method' }));
+    render(SignInMethods);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    await fireEvent.input(screen.getByLabelText('Password'), { target: { value: 'hunter2' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+    expect(await screen.findByText(/This is your only way to sign in/)).toBeTruthy();
   });
 });
