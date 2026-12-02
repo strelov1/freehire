@@ -3,3 +3,62 @@
 id = "GHSA-fc5q-39xc-vjpf"
 reason = "No patched picomatch release (affects <=4.0.7). Only build, test and lint tools match globs, and every pattern comes from checked-in config, never from request input, so the extglob ReDoS is unreachable in production."
 effectiveUntil = 2026-12-18
+
+# tar through @typespec/compiler: build-time only, the extract path is never run. Drop these
+# once typespec moves to tar 8.
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-ph3c-p786-j4rp"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh"
+reason = "tar 7.5.21 is held by the override in pnpm-workspace.yaml: 8.x drops the tar/extract export @typespec/compiler imports at startup, so tsp compile fails, and 7.5.22+ hang in UnpackSync. The compiler calls tar only to download packages (tsp install); the repo runs only tsp compile on checked-in typespec/ sources, so no archive is ever extracted."
+effectiveUntil = 2026-12-31
