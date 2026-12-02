@@ -107,6 +107,18 @@ func (f scopeFixture) state(t *testing.T, slug string) jobState {
 	return s
 }
 
+// states snapshots every seeded job, so work queued for a job other than the target is seen too.
+func (f scopeFixture) states(t *testing.T) map[string]jobState {
+	t.Helper()
+	all := make(map[string]jobState, len(jobScopeSlugs))
+	for _, slug := range jobScopeSlugs {
+		all[slug] = f.state(t, slug)
+	}
+	return all
+}
+
+var jobScopeSlugs = []string{"a-own", "b-own", "a-ats", "a-greenhouse"}
+
 // jobScopeOps are the three statements under test, each with the state its target starts in.
 var jobScopeOps = []struct {
 	name   string
@@ -159,29 +171,31 @@ func TestEmployerJobScope(t *testing.T) {
 		t.Run(op.name, func(t *testing.T) {
 			ctx := context.Background()
 
-			// seed builds a fresh world: A's own vacancy, B's vacancy, and an ATS posting of
-			// company A that A's actor authored too, so only source separates it from a-own.
+			// seed builds a fresh world: A's own vacancy, B's vacancy, and two postings of
+			// company A that A's actor authored too (a manual one and an ingested ATS one), so
+			// only source separates them from a-own.
 			seed := func(t *testing.T) scopeFixture {
 				t.Helper()
 				f := newScopeFixture(t)
 				f.job(t, "a-own", "employer", "Acme", "acme", f.actorA, op.closed)
 				f.job(t, "b-own", "employer", "Globex", "globex", f.actorB, op.closed)
 				f.job(t, "a-ats", "manual", "Acme", "acme", f.actorA, op.closed)
+				f.job(t, "a-greenhouse", "greenhouse", "Acme", "acme", f.actorA, op.closed)
 				f.resetOutboxes(t)
 				if op.closed {
 					// A reopened row must lose its pending delete; one that stays closed keeps it.
-					for _, slug := range []string{"a-own", "b-own", "a-ats"} {
+					for _, slug := range jobScopeSlugs {
 						f.queueDelete(t, slug)
 					}
 				}
 				return f
 			}
 
-			for _, slug := range []string{"b-own", "a-ats"} {
+			for _, slug := range []string{"b-own", "a-ats", "a-greenhouse"} {
 				t.Run("leaves "+slug+" untouched", func(t *testing.T) {
 					f := seed(t)
-					before := f.state(t, slug)
-					if op.closed && !before.DeleteQueued {
+					before := f.states(t)
+					if op.closed && !before[slug].DeleteQueued {
 						t.Fatalf("seed: %s has no pending delete to lose", slug)
 					}
 
@@ -192,8 +206,8 @@ func TestEmployerJobScope(t *testing.T) {
 					if reopened {
 						t.Errorf("%s(%s) as A reported a change", op.name, slug)
 					}
-					if after := f.state(t, slug); !reflect.DeepEqual(after, before) {
-						t.Errorf("%s(%s) as A changed the row:\n before %+v\n after  %+v", op.name, slug, before, after)
+					if after := f.states(t); !reflect.DeepEqual(after, before) {
+						t.Errorf("%s(%s) as A changed a row or an outbox:\n before %+v\n after  %+v", op.name, slug, before, after)
 					}
 				})
 			}
