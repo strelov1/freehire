@@ -219,6 +219,18 @@ describe('track → Google Analytics', () => {
     expect(lastCommand()).toEqual(['event', 'purchase', { plan: 'pro' }]);
   });
 
+  it('tags GA with the account id, even when sign-in came before GA started', async () => {
+    const analytics = await freshAnalytics();
+    analytics.identifyUser({ id: 42 });
+    expect(queued()).toHaveLength(0);
+    analytics.initTrackers({ key: '', apiHost: '/ingest' });
+    expect(queued().map((c) => Array.from(c as ArrayLike<unknown>))).toContainEqual(['set', { user_id: '42' }]);
+    analytics.resetIdentity();
+    expect(lastCommand()).toEqual(['set', { user_id: null }]);
+    analytics.identifyUser({ id: 7 });
+    expect(lastCommand()).toEqual(['set', { user_id: '7' }]);
+  });
+
   it('keeps the typed search text out of GA', async () => {
     const analytics = await freshAnalytics();
     analytics.initTrackers({ key: '', apiHost: '/ingest' });

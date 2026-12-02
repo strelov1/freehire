@@ -150,6 +150,7 @@ function redactBookingEvent<T extends (PersonProps & { properties?: Record<strin
 // True once GA has been injected, so a repeated initTrackers() (e.g. Accept after a
 // re-open) does not load gtag.js twice.
 let gaLoaded = false;
+let gaUserId: string | null = null;
 
 // Push a command onto GA's dataLayer, creating it on first use. At module scope (it
 // captures no locals) so it isn't recreated on each init.
@@ -196,6 +197,7 @@ function initGoogleAnalytics(): void {
   document.head.appendChild(script);
   window.gtag = gtag;
   gtag('js', new Date());
+  if (gaUserId) gtag('set', { user_id: gaUserId });
   gtag('config', GA_MEASUREMENT_ID, isHandoffReferrer(document.referrer) ? { ignore_referrer: true } : {});
 }
 
@@ -319,11 +321,17 @@ export function track(event: string, props?: Record<string, unknown>): void {
 /** Bind analytics identity to a signed-in user by id only — never PII. */
 export function identifyUser(user: { id: number }): void {
   withPostHog((sdk) => sdk.identify(String(user.id)));
+  // GA's user_id ties one account's devices together, so a purchase made on another
+  // device is credited to the source that brought the account. Held until GA starts.
+  gaUserId = String(user.id);
+  if (gaLoaded) gtag('set', { user_id: gaUserId });
 }
 
 /** Drop identity so subsequent events are anonymous (on sign-out). */
 export function resetIdentity(): void {
   withPostHog((sdk) => sdk.reset());
+  gaUserId = null;
+  if (gaLoaded) gtag('set', { user_id: null });
 }
 
 /** Start or stop session recording based on route privacy. Queued like the rest,
