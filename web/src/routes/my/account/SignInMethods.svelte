@@ -154,6 +154,8 @@
       if (!(await identity?.prove())) return;
       if (mode === 'unlink') {
         await api.unlinkIdentity(target);
+        // The server spent the proof; forget it so the next action asks again.
+        identity?.refused();
         open = false;
         notice = { key: 'unlinked', provider: target };
         load();
@@ -193,7 +195,8 @@
           <div class="flex items-center gap-2">
             <Badge variant="secondary">{s.signIn.connected}</Badge>
             {#if row.canUnlink}
-              <Button variant="outline" size="sm" onclick={() => disconnect(row.provider)}>{s.signIn.disconnect}</Button>
+              <Button variant="outline" size="sm" onclick={() => disconnect(row.provider)}>{s.signIn.disconnect}</Button
+              >
             {:else}
               <span class="text-sm text-muted-foreground">{s.signIn.onlyMethod}</span>
             {/if}
@@ -221,7 +224,10 @@
 
 <Dialog
   bind:open
-  title={fill(mode === 'unlink' ? s.signIn.unlinkTitle : s.signIn.dialogTitle, target)} dismissible={!busy} class="sm:max-w-md">
+  title={fill(mode === 'unlink' ? s.signIn.unlinkTitle : s.signIn.dialogTitle, target)}
+  dismissible={!busy}
+  class="sm:max-w-md"
+>
   <form class="flex flex-col gap-3" onsubmit={proceed}>
     <p class="text-sm text-muted-foreground">
       {fill(mode === 'unlink' ? s.signIn.unlinkNote : s.signIn.dialogNote, target)}

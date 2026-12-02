@@ -3,17 +3,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '#lib/types.js';
 import SignInMethods from './SignInMethods.svelte';
 
-const { connectedIdentities, reauthenticatePassword, unlinkIdentity, beginProviderLink, replaceState, pageState, user } = vi.hoisted(
-  () => ({
-    connectedIdentities: vi.fn(),
-    unlinkIdentity: vi.fn(),
-    reauthenticatePassword: vi.fn(),
-    beginProviderLink: vi.fn(),
-    replaceState: vi.fn(),
-    pageState: { url: new URL('http://localhost/my/account') },
-    user: { current: null as User | null },
-  }),
-);
+const {
+  connectedIdentities,
+  reauthenticatePassword,
+  unlinkIdentity,
+  beginProviderLink,
+  replaceState,
+  pageState,
+  user,
+} = vi.hoisted(() => ({
+  connectedIdentities: vi.fn(),
+  unlinkIdentity: vi.fn(),
+  reauthenticatePassword: vi.fn(),
+  beginProviderLink: vi.fn(),
+  replaceState: vi.fn(),
+  pageState: { url: new URL('http://localhost/my/account') },
+  user: { current: null as User | null },
+}));
 
 vi.mock('$app/state', () => ({
   page: {
@@ -46,6 +52,7 @@ vi.mock('#lib/oauthProviders.js', () => ({
 vi.mock('#lib/providerLink.js', () => ({ beginProviderLink }));
 
 beforeEach(() => {
+  sessionStorage.clear();
   user.current = { id: 1, email: 'a@b.test', has_password: true, email_verified: true } as User;
   pageState.url = new URL('http://localhost/my/account');
   connectedIdentities.mockReset().mockResolvedValue({
@@ -117,6 +124,19 @@ describe('SignInMethods', () => {
     expect(reauthenticatePassword).toHaveBeenCalledWith('hunter2');
     expect(await screen.findByText('Google is disconnected. You can no longer sign in with it.')).toBeTruthy();
     expect(beginProviderLink).not.toHaveBeenCalled();
+  });
+
+  it('forgets the spent confirmation after disconnecting', async () => {
+    // A proof held from an earlier provider round trip.
+    sessionStorage.setItem('freehire.reauth.expires', String(Date.now() + 60_000));
+    render(SignInMethods);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+    await vi.waitFor(() => expect(unlinkIdentity).toHaveBeenCalledWith('google'));
+    // The server spent it, so connecting next asks for the password again.
+    await fireEvent.click(await screen.findByRole('button', { name: 'Connect' }));
+    expect(screen.getByLabelText('Password')).toBeTruthy();
   });
 
   it('offers no Disconnect for the only sign-in method', async () => {
