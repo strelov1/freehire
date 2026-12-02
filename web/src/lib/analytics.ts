@@ -309,7 +309,10 @@ const GA_EVENT_NAMES: Readonly<Record<string, string>> = {
 export function track(event: string, props?: Record<string, unknown>): void {
   withPostHog((sdk) => sdk.capture(event, props));
   if (!gaLoaded) return;
-  const { q: _q, ...gaProps } = props ?? {};
+  const { q: _q, source, ...gaProps } = props ?? {};
+  // gtag reads an event's `source` as the campaign source and re-attributes the
+  // session to it, so a job's provider (workday, wttj, …) went out as "wttj / (not set)".
+  if (source !== undefined) gaProps.job_source = source;
   gtag('event', GA_EVENT_NAMES[event] ?? event, gaProps);
 }
 
