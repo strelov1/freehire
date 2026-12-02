@@ -109,3 +109,27 @@ func TestHideOriginKeepsAdzunasOwnPage(t *testing.T) {
 		t.Error("an Adzuna job lost the page its attribution links")
 	}
 }
+
+func TestHideOriginKeepsOnlyTheCeruleanListingForAttribution(t *testing.T) {
+	const listing = "https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/"
+	for _, target := range []string{"", "https://employer.example/apply/123"} {
+		row := db.Job{Source: "cerulean", URL: listing, ApplicationUrl: target, PublicSlug: "software-engineer"}
+		posting, err := jobview.FromRow(row)
+		if err != nil {
+			t.Fatal(err)
+		}
+		posting.HideOrigin()
+		if posting.SourceURL != listing || posting.URL != "" || posting.ApplyURL == "" {
+			t.Errorf("target %q: got source_url=%q url=%q apply_url=%q", target, posting.SourceURL, posting.URL, posting.ApplyURL)
+		}
+	}
+}
+
+func TestHideOriginDoesNotExposeEmployerURLsMislabelledAsCerulean(t *testing.T) {
+	const employer = "https://employer.example/apply/123"
+	posting := jobview.Job{Source: "cerulean", URL: employer, SourceURL: employer, ApplyURL: "/api/v1/go/software-engineer"}
+	posting.HideOrigin()
+	if posting.URL != "" || posting.SourceURL != "" {
+		t.Fatalf("employer links visible on public read: url=%q source_url=%q", posting.URL, posting.SourceURL)
+	}
+}

@@ -54,6 +54,7 @@ func (p Projector) JobSummary(j jobview.Job) JobSummary {
 		FirstSeenAt:     deref(j.CreatedAt),
 		Summary:         preview(j.Description),
 		Source:          j.Source,
+		SourceURL:       j.PublicSourceURL(),
 		URL:             p.pageURL("/jobs/", j.PublicSlug),
 		ApplyURL:        j.ApplyURLFor(outboundurl.SrcMCP),
 	}

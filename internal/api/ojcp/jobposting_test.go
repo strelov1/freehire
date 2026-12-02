@@ -136,6 +136,18 @@ func TestOfficialJobURLIsAbsentForAnAggregatorSource(t *testing.T) {
 	}
 }
 
+func TestCeruleanPostingLinksAndCreditsTheOriginal(t *testing.T) {
+	const listing = "https://ceruleanjobs.com/jobs/example-software-engineer/"
+	for _, employerURL := range []string{"", "https://employer.example/jobs/8"} {
+		row := openPostingRow()
+		row.Source, row.URL, row.ApplicationUrl = "cerulean", listing, employerURL
+		posting := projector().JobPosting(viewOf(row), nil)
+		if posting.URL != listing || !strings.Contains(posting.AgentNotes, "Listed on Cerulean.") || posting.OfficialJobURL != "" {
+			t.Fatalf("url=%q notes=%q official_job_url=%q", posting.URL, posting.AgentNotes, posting.OfficialJobURL)
+		}
+	}
+}
+
 func TestOfficialJobURLIsPresentForADirectATS(t *testing.T) {
 	posting := projector().JobPosting(openPosting(), nil)
 

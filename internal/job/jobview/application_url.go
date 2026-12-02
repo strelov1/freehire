@@ -43,10 +43,24 @@ func applicationDestination(f job.Fields) string {
 }
 
 func originalPosting(f job.Fields) string {
+	// Cerulean credits link to the exact listing supplied by its API, even when a
+	// separate application destination has been verified.
+	if f.Source == "cerulean" {
+		return f.URL
+	}
 	if f.ApplicationURL == "" || f.ApplicationURL == f.URL || job.IsDirectApply(f.Source, f.ExternalID) {
 		return ""
 	}
 	return outboundurl.Tag(f.URL)
+}
+
+// PublicSourceURL is the board's original listing when its attribution terms require a
+// public link. Never expose a separately resolved employer application destination.
+func (j Job) PublicSourceURL() string {
+	if j.Source == "cerulean" && outboundurl.CeruleanSlug(j.SourceURL) != "" {
+		return j.SourceURL
+	}
+	return ""
 }
 
 // HideOrigin drops the employer's own links (URL, SourceURL) from a job served on a public
@@ -55,8 +69,10 @@ func originalPosting(f job.Fields) string {
 // without a redirect (a private job read by its owner, a direct-apply vacancy) keeps URL,
 // its only link. An Adzuna job keeps them too: its url is Adzuna's own page, not the
 // employer's, and the attribution Adzuna's terms require names that page's local domain.
+// Cerulean requires the original listing for attribution. Only SourceURL is public.
 func (j *Job) HideOrigin() {
 	if j.ApplyURL != "" && j.Source != "adzuna" {
-		j.URL, j.SourceURL = "", ""
+		j.URL = ""
+		j.SourceURL = j.PublicSourceURL()
 	}
 }

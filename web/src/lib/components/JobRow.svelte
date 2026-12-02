@@ -375,7 +375,14 @@
 
     {#if 'source' in job && job.source}
       <div class="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
-        <SourceBadge source={job.source} />
+        {#if job.source === 'cerulean' && job.source_url}
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- source attribution links to the original external listing -->
+          <a href={job.source_url} target="_blank" rel="noopener noreferrer" class="relative z-20 hover:underline">
+            <SourceBadge source={job.source} />
+          </a>
+        {:else}
+          <SourceBadge source={job.source} />
+        {/if}
       </div>
     {/if}
 

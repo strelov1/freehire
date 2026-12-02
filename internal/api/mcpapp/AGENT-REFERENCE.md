@@ -185,8 +185,9 @@ shows. Neither is a trade worth making.
 - **Serve the employer's own URL.** Do not: it belongs to the Data plan, whose REST endpoints
   (`/data/jobs/*`) are the only surface that serves it. Hand out `apply_url`
   (`outboundurl.ApplyURL`, `src=mcp`): it counts the click and forwards to the employer. A
-  posting taking applications on freehire has no `apply_url`. The research `url` falls back to
-  `apply_url` when no origin is set.
+  posting taking applications on freehire has no `apply_url`. For Cerulean, `source_url` is
+  the board's public attribution link and the research citation. Other research citations
+  fall back to `apply_url` when no origin is set.
 - **Narrow on a value the catalogue cannot filter on.** Measured against production on
   2026-09-18: `/jobs/search?category=ai` answers 0 results and reports nothing ignored. Over
   REST that is a client's problem; here the client summarises the zero as "freehire has no

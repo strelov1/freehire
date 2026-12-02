@@ -37,11 +37,12 @@ type Job struct {
 	// endpoints; every other surface drops it with HideOrigin.
 	URL string `json:"url"`
 	// ApplyURL is the freehire redirect to URL (outboundurl.ApplyURL, src=web), which counts
-	// the click. Every link a person is sent out by uses it; URL is for matching, not clicking.
+	// the click. Application links use it; an attribution link can use the original SourceURL.
 	// Another surface rewrites src with outboundurl.ApplyURL(PublicSlug, src). Empty with URL.
 	ApplyURL string `json:"apply_url,omitempty"`
 	// SourceURL is the original posting when URL points to a separately verified
-	// application destination. Omitted when both links are the same.
+	// application destination. Cerulean postings always include their original listing for
+	// public attribution. Other sources omit it when both links are the same.
 	SourceURL   string `json:"source_url,omitempty"`
 	Title       string `json:"title"`
 	Company     string `json:"company"`

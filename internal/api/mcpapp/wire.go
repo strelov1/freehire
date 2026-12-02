@@ -45,8 +45,9 @@ type JobSummary struct {
 	// Source names the board this posting was collected from. It travels with every result:
 	// a posting repeated without its source reads as though freehire were the employer. The
 	// employer's own link is not served here; the paid API plans' /data/jobs REST endpoints carry it.
-	Source string `json:"source" jsonschema:"the job board this posting was collected from"`
-	URL    string `json:"url" jsonschema:"the posting's page on freehire"`
+	Source    string `json:"source" jsonschema:"the job board this posting was collected from"`
+	SourceURL string `json:"source_url,omitempty" jsonschema:"the original listing to link when crediting the source board"`
+	URL       string `json:"url" jsonschema:"the posting's page on freehire"`
 	// ApplyURL is the link to hand a person who wants to apply: it counts the click and sends
 	// them to the employer.
 	ApplyURL string `json:"apply_url,omitempty" jsonschema:"the link to give a person who wants to apply; it opens the employer's application. Absent when the posting takes applications on freehire itself — use url then"`

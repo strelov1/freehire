@@ -110,6 +110,9 @@
          in the provenance row beside the source chip, which is where a reader already looks
          to find out where a posting came from. -->
     <AdzunaAttribution {jobUrl} />
+  {:else if source === 'cerulean' && jobUrl}
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the external listing required by Cerulean's terms -->
+    <a href={jobUrl} target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">View on Cerulean</a>
   {:else if source === 'devglobaljobs'}
     <!-- Required by Dev Global Jobs API terms: visible link to https://devglobaljobs.com
          wherever postings from their feed are shown. -->

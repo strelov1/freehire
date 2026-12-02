@@ -30,15 +30,23 @@ func researchDocument(j JobResult) ResearchDocument {
 // researchTitle names the employer in the title: a research report lists sources by title,
 // and "Senior Go Engineer" alone says nothing about whose role it is.
 func researchTitle(j JobSummary) string {
-	if j.Company == "" {
-		return j.Title
+	title := j.Title
+	if j.Company != "" {
+		title += " — " + j.Company
 	}
-	return j.Title + " — " + j.Company
+	// The research search shape has no separate field for the source credit.
+	if j.Source == "cerulean" {
+		title += " (via Cerulean)"
+	}
+	return title
 }
 
-// researchURL is the posting's freehire page, or the apply redirect where this deployment has
-// no origin configured — a citation needs SOME link a person can follow.
+// Cite the original posting where its source requires attribution. Other listings use the
+// freehire page, or the apply redirect when the deployment has no origin configured.
 func researchURL(j JobSummary) string {
+	if j.SourceURL != "" {
+		return j.SourceURL
+	}
 	if j.URL != "" {
 		return j.URL
 	}

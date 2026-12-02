@@ -60,7 +60,7 @@ type ApplyPath struct {
 func (p Projector) JobPosting(j jobview.Job, form *applyform.Form) JobPosting {
 	posting := jobPostingFrom(j, p.Origin)
 	posting.OfficialJobURL = sources.EmployerURL(p.CanonicalURLProviders, j.Source, j.URL)
-	if j.SourceURL != "" {
+	if j.SourceURL != "" && j.SourceURL != j.URL {
 		// A form captured from the original source says nothing about a separately
 		// verified destination's fields, ATS provider or submission capability.
 		form = nil

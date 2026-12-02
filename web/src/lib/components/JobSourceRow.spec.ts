@@ -115,6 +115,13 @@ describe('JobSourceRow', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/Could not save that/);
   });
 
+  it('offers the original Cerulean listing to signed-out readers', () => {
+    authMock.signedIn = false;
+    const url = 'https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/';
+    render(JobSourceRow, { source: 'cerulean', jobUrl: url });
+    expect(screen.getByRole('link', { name: 'View on Cerulean' }).getAttribute('href')).toBe(url);
+  });
+
   it('carries the Adzuna attribution only for Adzuna', () => {
     // Required by Adzuna's API terms, not a courtesy credit.
     const { container } = render(JobSourceRow, { ...props, source: 'adzuna' });

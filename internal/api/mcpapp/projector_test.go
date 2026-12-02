@@ -93,6 +93,28 @@ func TestEverySearchResultNamesItsSourceAndItsLinks(t *testing.T) {
 	}
 }
 
+func TestCeruleanResearchAndCardsKeepTheSourceCitation(t *testing.T) {
+	const listing = "https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/"
+	const employer = "https://employer.example/apply/123"
+	p := NewProjector(testOrigin)
+	row := aJob(t, func(j *db.Job) {
+		j.Source, j.URL, j.ApplicationUrl = "cerulean", listing, employer
+	})
+	summary := p.JobSummary(row)
+	detail := p.JobDetail(row, nil)
+	hit := researchResults(SearchJobsResult{Jobs: []JobSummary{summary}}).Results[0]
+	doc := researchDocument(detail)
+	if summary.SourceURL != listing || detail.SourceURL != listing || hit.URL != listing || doc.URL != listing {
+		t.Fatalf("source URLs: summary=%q detail=%q hit=%q doc=%q", summary.SourceURL, detail.SourceURL, hit.URL, doc.URL)
+	}
+	if summary.URL != testOrigin+"/jobs/"+row.PublicSlug || summary.ApplyURL != testOrigin+"/api/v1/go/"+row.PublicSlug+"?src=mcp" {
+		t.Errorf("freehire links changed: page=%q apply=%q", summary.URL, summary.ApplyURL)
+	}
+	if doc.Metadata.Source != "cerulean" || !strings.Contains(hit.Title, "via Cerulean") {
+		t.Errorf("missing source credit: title=%q source=%q", hit.Title, doc.Metadata.Source)
+	}
+}
+
 func TestAnUnconfiguredOriginResearchLinkIsTheRedirect(t *testing.T) {
 	got := NewProjector("").JobSummary(aJob(t))
 

@@ -38,7 +38,8 @@ type JobPosting struct {
 	DatePosted string   `json:"datePosted,omitempty"`
 
 	ValidThrough string `json:"validThrough,omitempty"`
-	// URL is our own page for the posting. OfficialJobURL is the employer's own, filled by
+	// URL is the public posting page, including a source's original listing for required credit.
+	// OfficialJobURL is the employer's own, filled by
 	// Projector.JobPosting only for a source that publishes one — see officialJobURL.
 	// Keeping both carries source attribution into this channel.
 	URL            string `json:"url,omitempty"`
@@ -140,7 +141,10 @@ func jobPostingFrom(j jobview.Job, origin string) JobPosting {
 	}
 	posting.SkillsRequired, posting.SkillsPreferred = skillsFor(j)
 	// Without an origin the URL would be a relative path, which `format: uri` rejects.
-	if j.PublicSlug != "" && origin != "" {
+	if creditURL := j.PublicSourceURL(); creditURL != "" {
+		posting.URL = creditURL
+		posting.AgentNotes = strings.TrimSpace("Listed on Cerulean. " + posting.AgentNotes)
+	} else if j.PublicSlug != "" && origin != "" {
 		posting.URL = strings.TrimSuffix(origin, "/") + "/jobs/" + j.PublicSlug
 	}
 	return posting
