@@ -5835,6 +5835,13 @@ func decodeGetAssistantSessionParams(args [1]string, argsEscaped bool, r *http.R
 // GetBillingCheckoutParams is parameters of getBillingCheckout operation.
 type GetBillingCheckoutParams struct {
 	Price OptString `json:",omitempty,omitzero"`
+	// The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for
+	// attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and
+	// the checkout still succeeds.
+	Source OptString `json:",omitempty,omitzero"`
+	// The site path visited before `source`, or the referring host. Same rule as `source`: stored when it
+	// is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout.
+	From OptString `json:",omitempty,omitzero"`
 }
 
 func unpackGetBillingCheckoutParams(packed middleware.Parameters) (params GetBillingCheckoutParams) {
@@ -5845,6 +5852,24 @@ func unpackGetBillingCheckoutParams(packed middleware.Parameters) (params GetBil
 		}
 		if v, ok := packed[key]; ok {
 			params.Price = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "source",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Source = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "from",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.From = v.(OptString)
 		}
 	}
 	return params
@@ -5889,6 +5914,88 @@ func decodeGetBillingCheckoutParams(args [0]string, argsEscaped bool, r *http.Re
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "price",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: source.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "source",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSourceVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSourceVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Source.SetTo(paramsDotSourceVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "source",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: from.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "from",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotFromVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotFromVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.From.SetTo(paramsDotFromVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "from",
 			In:   "query",
 			Err:  err,
 		}

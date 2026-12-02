@@ -24508,9 +24508,10 @@ func (s *PlanPrice) SetTier(val PlanPriceTier) {
 type PlanPriceInterval string
 
 const (
-	PlanPriceIntervalWeek  PlanPriceInterval = "week"
-	PlanPriceIntervalMonth PlanPriceInterval = "month"
-	PlanPriceIntervalYear  PlanPriceInterval = "year"
+	PlanPriceIntervalWeek    PlanPriceInterval = "week"
+	PlanPriceIntervalMonth   PlanPriceInterval = "month"
+	PlanPriceIntervalQuarter PlanPriceInterval = "quarter"
+	PlanPriceIntervalYear    PlanPriceInterval = "year"
 )
 
 // AllValues returns all PlanPriceInterval values.
@@ -24518,6 +24519,7 @@ func (PlanPriceInterval) AllValues() []PlanPriceInterval {
 	return []PlanPriceInterval{
 		PlanPriceIntervalWeek,
 		PlanPriceIntervalMonth,
+		PlanPriceIntervalQuarter,
 		PlanPriceIntervalYear,
 	}
 }
@@ -24528,6 +24530,8 @@ func (s PlanPriceInterval) MarshalText() ([]byte, error) {
 	case PlanPriceIntervalWeek:
 		return []byte(s), nil
 	case PlanPriceIntervalMonth:
+		return []byte(s), nil
+	case PlanPriceIntervalQuarter:
 		return []byte(s), nil
 	case PlanPriceIntervalYear:
 		return []byte(s), nil
@@ -24544,6 +24548,9 @@ func (s *PlanPriceInterval) UnmarshalText(data []byte) error {
 		return nil
 	case PlanPriceIntervalMonth:
 		*s = PlanPriceIntervalMonth
+		return nil
+	case PlanPriceIntervalQuarter:
+		*s = PlanPriceIntervalQuarter
 		return nil
 	case PlanPriceIntervalYear:
 		*s = PlanPriceIntervalYear
