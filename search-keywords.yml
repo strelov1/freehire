@@ -1,0 +1,205 @@
+# Shared keyword searches for the aggregator boards (hire: cmd/sync-searches).
+#
+# Each block is providers x keywords x regions. A provider named anywhere here is MANAGED:
+# its curator boards that this file does not list are retired on the next sync, and a search
+# listed here and missing from the catalogue is added as pending. Providers not named here
+# (hh, trudvsem, seek: their boards are ids, not keywords) are never touched.
+#
+# regions: omitted = the provider default (whole country / the account). tenants: only used when
+# a search is first added; an existing board keeps what it has. Keyword groups can be shared with
+# YAML anchors under `groups:` and spliced into keywords: [*name, ...].
+#
+# Production syncs this file from main every hour, so a merged edit is live within the hour.
+# To add a search, add the keyword (or region) to a block and open a pull request. Keep the
+# keyword as a job seeker would type it into the board's own search box.
+searches:
+  - providers: [linkedin]
+    keywords: [".net developer", "account executive", "accountant", "administrative assistant", "ai engineer", "analytics engineer", "android developer", "business analyst", "business development manager", "civil engineer", "cloud engineer", "computer vision engineer", "content writer", "customer service representative", "customer success manager", "data analyst", "data scientist", "developer advocate", "devsecops engineer", "digital marketing specialist", "electrical engineer", "embedded software engineer", "engineering manager", "financial analyst", "full stack developer", "generative ai engineer", "golang developer", "graphic designer", "hr manager", "ios developer", "it support", "llm engineer", "logistics coordinator", "machine learning engineer", "marketing manager", "mechanical engineer", "mlops engineer", "mobile developer", "network engineer", "nurse", "operations manager", "penetration tester", "platform engineer", "product designer", "product owner", "project manager", "qa engineer", "recruiter", "sales manager", "sales representative", "scrum master", "sdet", "security engineer", "site reliability engineer", "soc analyst", "solutions architect", "staff engineer", "supply chain analyst", "systems administrator", "teacher", "technical writer", "test automation engineer", "ui designer", "ux designer", "web developer"]
+    regions: ["Australia", "Brazil", "Canada", "France", "Germany", "India", "Ireland", "Israel", "Italy", "Mexico", "Netherlands", "Poland", "Portugal", "Singapore", "Spain", "Sweden", "Switzerland", "United Arab Emirates", "United Kingdom", "United States"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["angular developer", "aws engineer", "azure engineer", "bi analyst", "blockchain developer", "c++ developer", "cybersecurity", "data architect", "flutter developer", "game developer", "kotlin developer", "kubernetes engineer", "node.js developer", "php developer", "power bi developer", "react developer", "react native developer", "ruby on rails developer", "rust developer", "salesforce developer", "sap consultant", "scala developer", "servicenow developer", "typescript developer", "unity developer", "vue developer"]
+    regions: ["Australia", "Brazil", "Canada", "France", "Germany", "India", "Italy", "Netherlands", "Poland", "Spain", "United Kingdom", "United States"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["*"]
+    regions: ["Albania", "Argentina", "Arizona, United States", "Armenia", "Australia", "Austria", "Azerbaijan", "Bahrain", "Bangladesh", "Belgium", "Bengaluru, Karnataka, India", "Bolivia", "Bosnia and Herzegovina", "Brazil", "Bulgaria", "California, United States", "Cambodia", "Canada", "Chennai, Tamil Nadu, India", "Chile", "China", "Colombia", "Colorado, United States", "Costa Rica", "Croatia", "Cyprus", "Czechia", "Delhi, India", "Denmark", "Dominican Republic", "Ecuador", "Egypt", "Estonia", "Ethiopia", "Finland", "Florida, United States", "France", "Georgia", "Georgia, United States", "Germany", "Ghana", "Greece", "Guatemala", "Gurugram, Haryana, India", "Hong Kong", "Hungary", "Hyderabad, Telangana, India", "Iceland", "Illinois, United States", "India", "Indonesia", "Ireland", "Israel", "Italy", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kuwait", "Latvia", "Lebanon", "Lithuania", "Luxembourg", "Malaysia", "Malta", "Massachusetts, United States", "Mauritius", "Mexico", "Moldova", "Montenegro", "Morocco", "Mumbai, Maharashtra, India", "Nepal", "Netherlands", "New Jersey, United States", "New York, United States", "New Zealand", "Nigeria", "Noida, Uttar Pradesh, India", "North Carolina, United States", "North Macedonia", "Norway", "Ohio, United States", "Oman", "Pakistan", "Panama", "Paraguay", "Pennsylvania, United States", "Peru", "Philippines", "Poland", "Portugal", "Puerto Rico", "Pune, Maharashtra, India", "Qatar", "Romania", "Rwanda", "Saudi Arabia", "Serbia", "Singapore", "Slovakia", "Slovenia", "South Africa", "South Korea", "Spain", "Sri Lanka", "Sweden", "Switzerland", "Taiwan", "Tanzania", "Texas, United States", "Thailand", "Tunisia", "Turkey", "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "Uruguay", "Uzbekistan", "Vietnam", "Virginia, United States", "Washington, United States", "Worldwide"]
+    tenants: {pages: "1", jobage: "30", jobage_hours: "24", easyapply_pages: "70"}
+  - providers: [linkedin]
+    keywords: ["backend developer", "data engineer", "devops engineer", "frontend developer"]
+    regions: ["Australia", "Brazil", "Canada", "France", "Germany", "India", "Ireland", "Israel", "Italy", "Mexico", "Netherlands", "Poland", "Portugal", "Singapore", "Spain", "Sweden", "Switzerland", "United Arab Emirates", "United Kingdom", "United States", "Worldwide"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["software engineer"]
+    regions: ["Albania", "Argentina", "Armenia", "Australia", "Austria", "Azerbaijan", "Bahrain", "Bangladesh", "Belgium", "Bosnia and Herzegovina", "Brazil", "Bulgaria", "Cambodia", "Chile", "China", "Colombia", "Croatia", "Cyprus", "Czechia", "Denmark", "Egypt", "Ethiopia", "Finland", "France", "Georgia", "Ghana", "Greece", "Hong Kong", "Hungary", "Iceland", "India", "Indonesia", "Ireland", "Israel", "Italy", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kuwait", "Lebanon", "Luxembourg", "Malaysia", "Malta", "Mauritius", "Mexico", "Moldova", "Montenegro", "Morocco", "Nepal", "Nigeria", "North Macedonia", "Norway", "Oman", "Pakistan", "Philippines", "Portugal", "Qatar", "Romania", "Rwanda", "Saudi Arabia", "Serbia", "Singapore", "Slovakia", "Slovenia", "South Africa", "South Korea", "Spain", "Sri Lanka", "Sweden", "Switzerland", "Taiwan", "Tanzania", "Thailand", "Tunisia", "Turkey", "Uganda", "Ukraine", "United Arab Emirates", "Uzbekistan", "Vietnam", "Worldwide"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["product manager"]
+    regions: ["Australia", "Brazil", "Canada", "France", "Germany", "India", "Ireland", "Israel", "Italy", "Mexico", "Netherlands", "Poland", "Portugal", "Remote", "Singapore", "Spain", "Sweden", "Switzerland", "United Arab Emirates", "United Kingdom", "United States"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["python developer"]
+    regions: ["Australia", "Brazil", "Canada", "Czechia", "France", "Germany", "India", "Ireland", "Israel", "Italy", "Mexico", "Netherlands", "Poland", "Portugal", "Singapore", "Spain", "Sweden", "Switzerland", "United Arab Emirates", "United Kingdom", "United States"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["java developer"]
+    regions: ["Australia", "Brazil", "Canada", "France", "Germany", "India", "Ireland", "Israel", "Italy", "Mexico", "Netherlands", "Poland", "Portugal", "Romania", "Singapore", "Spain", "Sweden", "Switzerland", "United Arab Emirates", "United Kingdom", "United States"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["desarrollador"]
+    regions: ["Argentina", "Bolivia", "Chile", "Colombia", "Costa Rica", "Dominican Republic", "Ecuador", "Guatemala", "Mexico", "Panama", "Paraguay", "Peru", "Puerto Rico", "Uruguay"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["software engineer"]
+    regions: ["Canada", "Germany", "Netherlands", "Poland", "United Kingdom", "United States"]
+    tenants: {easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["software developer"]
+    regions: ["Canada", "Estonia", "Finland", "Latvia", "Lithuania", "New Zealand"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["programador"]
+    regions: ["Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Costa Rica", "Dominican Republic", "Ecuador", "Guatemala", "Mexico", "Panama", "Paraguay", "Peru", "Portugal", "Puerto Rico", "Spain", "Uruguay"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["entwickler", "golang"]
+    regions: ["Germany"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["backend engineer"]
+    regions: ["Netherlands", "United States"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["devops"]
+    regions: ["Australia", "United Kingdom"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["desenvolvedor", "engenheiro de software"]
+    regions: ["Brazil", "Portugal"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["développeur", "ingénieur logiciel"]
+    regions: ["Belgium", "France", "Switzerland"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["programmatore", "sviluppatore"]
+    regions: ["Italy"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["softwareentwickler"]
+    regions: ["Germany", "Switzerland"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["developer"]
+    regions: ["Norway"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["fullstack developer"]
+    regions: ["Portugal"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["programista"]
+    regions: ["Poland"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["ontwikkelaar"]
+    regions: ["Netherlands"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  # IT searches for countries with many IT job seekers on freehire and only the one-page "*" search before.
+  - providers: [linkedin]
+    keywords: [".net developer", "ai engineer", "android developer", "backend developer", "cloud engineer", "data analyst", "data engineer", "data scientist", "devops engineer", "frontend developer", "full stack developer", "ios developer", "java developer", "machine learning engineer", "mobile developer", "node.js developer", "php developer", "product designer", "product manager", "project manager", "python developer", "qa engineer", "react developer", "security engineer", "ux designer"]
+    regions: ["Argentina", "Armenia", "Bangladesh", "Colombia", "Egypt", "Georgia", "Indonesia", "Kazakhstan", "Morocco", "Nigeria", "Pakistan", "Philippines", "Romania", "Saudi Arabia", "Serbia", "Sri Lanka", "Tunisia", "Turkey", "Ukraine", "Vietnam"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["entwickler"]
+    regions: ["Austria", "Switzerland"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [linkedin]
+    keywords: ["yazılım geliştirici"]
+    regions: ["Turkey"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  - providers: [careerjet]
+    keywords: ["android developer", "backend engineer", "frontend engineer", "golang", "ios developer", "kubernetes engineer", "node.js developer", "python developer", "react developer", "rust developer"]
+    regions: ["en_GB", "en_US"]
+  - providers: [indeed]
+    keywords: ["data engineer", "devops engineer", "full stack engineer", "machine learning engineer", "python developer", "software engineer"]
+    regions: ["Atlanta, GA", "Austin, TX", "Boston, MA", "Chicago, IL", "Dallas, TX", "Denver, CO", "Los Angeles, CA", "New York, NY", "Raleigh, NC", "Remote", "San Diego, CA", "San Francisco, CA", "San Jose, CA", "Seattle, WA", "Washington, DC"]
+  - providers: [indeed]
+    keywords: ["android developer", "backend engineer", "cloud engineer", "frontend engineer", "golang", "ios developer", "java developer", "qa engineer", "react developer", "security engineer", "site reliability engineer", "typescript developer"]
+    regions: ["Remote"]
+  - providers: [indeed]
+    keywords: ["data engineer", "devops engineer", "frontend developer", "full stack engineer", "java developer", "machine learning engineer", "python developer", "software engineer"]
+    regions: ["United Kingdom"]
+    tenants: {site: "uk"}
+  - providers: [indeed]
+    keywords: ["data engineer", "devops engineer", "frontend developer", "full stack engineer", "java developer", "machine learning engineer", "python developer", "software engineer"]
+    regions: ["Deutschland"]
+    tenants: {site: "de"}
+  - providers: [indeed]
+    keywords: ["data engineer", "devops engineer", "frontend developer", "full stack engineer", "java developer", "machine learning engineer", "python developer", "software engineer"]
+    regions: ["Canada"]
+    tenants: {site: "ca"}
+  - providers: [indeed]
+    keywords: ["data engineer", "devops engineer", "python developer", "software engineer"]
+    regions: ["Australia"]
+    tenants: {site: "au"}
+  - providers: [indeed]
+    keywords: ["data engineer", "devops engineer", "python developer", "software engineer"]
+    regions: ["Nederland"]
+    tenants: {site: "nl"}
+  - providers: [indeed]
+    keywords: ["data engineer", "devops engineer", "python developer", "software engineer"]
+    regions: ["Ireland"]
+    tenants: {site: "ie"}
+  - providers: [indeed]
+    keywords: ["data engineer", "devops engineer", "python developer", "software engineer"]
+    regions: ["India"]
+    tenants: {site: "in"}
+  - providers: [whatjobs]
+    keywords: ["kubernetes engineer", "rust developer"]
+  - providers: [whatjobs, whatjobs-ae, whatjobs-ar, whatjobs-bh, whatjobs-br, whatjobs-ca, whatjobs-ch, whatjobs-cl, whatjobs-co, whatjobs-dk, whatjobs-es, whatjobs-fi, whatjobs-fr, whatjobs-hk, whatjobs-hu, whatjobs-id, whatjobs-ie, whatjobs-in, whatjobs-it, whatjobs-kw, whatjobs-lu, whatjobs-mx, whatjobs-my, whatjobs-nl, whatjobs-no, whatjobs-nz, whatjobs-om, whatjobs-pe, whatjobs-ph, whatjobs-pk, whatjobs-pl, whatjobs-pt, whatjobs-sa, whatjobs-sg, whatjobs-th, whatjobs-uk, whatjobs-vn, whatjobs-za]
+    keywords: ["python developer"]
+  - providers: [whatjobs, whatjobs-ar, whatjobs-be, whatjobs-br, whatjobs-ca, whatjobs-cl, whatjobs-co, whatjobs-fr, whatjobs-in, whatjobs-mx, whatjobs-sg, whatjobs-uk]
+    keywords: ["react developer"]
+  - providers: [whatjobs, whatjobs-ar, whatjobs-br, whatjobs-cl, whatjobs-co, whatjobs-fr, whatjobs-tr, whatjobs-uk, whatjobs-vn]
+    keywords: ["ios developer"]
+  - providers: [whatjobs, whatjobs-br]
+    keywords: ["backend engineer", "frontend engineer", "golang"]
+  - providers: [whatjobs, whatjobs-br, whatjobs-cl, whatjobs-co, whatjobs-fr, whatjobs-tr, whatjobs-uk, whatjobs-vn]
+    keywords: ["android developer"]
+  - providers: [whatjobs, whatjobs-br, whatjobs-vn]
+    keywords: ["node.js developer"]
+  - providers: [whatjobs-ae, whatjobs-ar, whatjobs-at, whatjobs-au, whatjobs-be, whatjobs-bh, whatjobs-ca, whatjobs-ch, whatjobs-cl, whatjobs-co, whatjobs-de, whatjobs-dk, whatjobs-es, whatjobs-fi, whatjobs-fr, whatjobs-hk, whatjobs-hu, whatjobs-id, whatjobs-ie, whatjobs-in, whatjobs-it, whatjobs-kw, whatjobs-lu, whatjobs-mx, whatjobs-my, whatjobs-nl, whatjobs-no, whatjobs-nz, whatjobs-om, whatjobs-pe, whatjobs-ph, whatjobs-pk, whatjobs-pl, whatjobs-pt, whatjobs-qa, whatjobs-sa, whatjobs-se, whatjobs-sg, whatjobs-sv, whatjobs-th, whatjobs-tr, whatjobs-uk, whatjobs-ve, whatjobs-vn, whatjobs-za]
+    keywords: ["data engineer"]
+  - providers: [whatjobs-ae, whatjobs-ar, whatjobs-au, whatjobs-be, whatjobs-bh, whatjobs-ca, whatjobs-ch, whatjobs-cl, whatjobs-co, whatjobs-dk, whatjobs-es, whatjobs-fi, whatjobs-hk, whatjobs-hu, whatjobs-id, whatjobs-ie, whatjobs-in, whatjobs-it, whatjobs-kw, whatjobs-lu, whatjobs-mx, whatjobs-my, whatjobs-nl, whatjobs-no, whatjobs-nz, whatjobs-om, whatjobs-pe, whatjobs-ph, whatjobs-pk, whatjobs-pl, whatjobs-pt, whatjobs-qa, whatjobs-se, whatjobs-sg, whatjobs-th, whatjobs-tr, whatjobs-uk, whatjobs-ve, whatjobs-vn, whatjobs-za]
+    keywords: ["full stack developer"]
+  - providers: [whatjobs-ae, whatjobs-ar, whatjobs-be, whatjobs-bh, whatjobs-br, whatjobs-ca, whatjobs-ch, whatjobs-cl, whatjobs-co, whatjobs-dk, whatjobs-es, whatjobs-fi, whatjobs-fr, whatjobs-hk, whatjobs-hu, whatjobs-id, whatjobs-ie, whatjobs-in, whatjobs-it, whatjobs-kw, whatjobs-lu, whatjobs-mx, whatjobs-my, whatjobs-nl, whatjobs-no, whatjobs-nz, whatjobs-om, whatjobs-pe, whatjobs-ph, whatjobs-pk, whatjobs-pl, whatjobs-pt, whatjobs-qa, whatjobs-sa, whatjobs-se, whatjobs-sg, whatjobs-tr, whatjobs-uk, whatjobs-ve, whatjobs-vn, whatjobs-za]
+    keywords: ["java developer"]
+  - providers: [whatjobs-ae, whatjobs-ar, whatjobs-be, whatjobs-bh, whatjobs-br, whatjobs-ca, whatjobs-ch, whatjobs-cl, whatjobs-co, whatjobs-dk, whatjobs-es, whatjobs-fi, whatjobs-hk, whatjobs-hu, whatjobs-id, whatjobs-ie, whatjobs-in, whatjobs-it, whatjobs-kw, whatjobs-lu, whatjobs-mx, whatjobs-my, whatjobs-nl, whatjobs-no, whatjobs-nz, whatjobs-om, whatjobs-pe, whatjobs-ph, whatjobs-pk, whatjobs-pl, whatjobs-pt, whatjobs-qa, whatjobs-sa, whatjobs-se, whatjobs-sg, whatjobs-tr, whatjobs-uk, whatjobs-ve, whatjobs-vn, whatjobs-za]
+    keywords: ["devops engineer"]
+  - providers: [whatjobs-ae, whatjobs-ar, whatjobs-be, whatjobs-bh, whatjobs-ca, whatjobs-ch, whatjobs-co, whatjobs-dk, whatjobs-es, whatjobs-fi, whatjobs-hk, whatjobs-id, whatjobs-ie, whatjobs-in, whatjobs-my, whatjobs-pk, whatjobs-pl, whatjobs-qa, whatjobs-sa, whatjobs-sg, whatjobs-tr, whatjobs-uk, whatjobs-vn, whatjobs-za]
+    keywords: ["frontend developer"]
+  - providers: [whatjobs-ae, whatjobs-be, whatjobs-bh, whatjobs-ca, whatjobs-ch, whatjobs-dk, whatjobs-es, whatjobs-fi, whatjobs-hk, whatjobs-hu, whatjobs-id, whatjobs-ie, whatjobs-in, whatjobs-it, whatjobs-kw, whatjobs-lu, whatjobs-mx, whatjobs-my, whatjobs-nl, whatjobs-no, whatjobs-nz, whatjobs-om, whatjobs-pe, whatjobs-ph, whatjobs-pk, whatjobs-pl, whatjobs-pt, whatjobs-qa, whatjobs-sa, whatjobs-sg, whatjobs-tr, whatjobs-uk, whatjobs-vn, whatjobs-za]
+    keywords: ["backend developer"]
+  - providers: [whatjobs-ar, whatjobs-cl, whatjobs-co, whatjobs-es, whatjobs-mx, whatjobs-pe, whatjobs-ve]
+    keywords: ["desarrollador backend"]
+  - providers: [whatjobs-at, whatjobs-ch, whatjobs-de]
+    keywords: ["softwareentwickler"]
+  - providers: [whatjobs-at, whatjobs-de]
+    keywords: ["backend entwickler", "devops ingenieur", "frontend entwickler", "full stack entwickler", "java entwickler", "python entwickler", "qa ingenieur"]
+  - providers: [whatjobs-be, whatjobs-nl]
+    keywords: ["software ontwikkelaar"]
+  - providers: [whatjobs-bh, whatjobs-eg, whatjobs-gr, whatjobs-ke, whatjobs-kw, whatjobs-lu, whatjobs-no, whatjobs-om, whatjobs-py, whatjobs-qa, whatjobs-sa, whatjobs-se, whatjobs-tr]
+    keywords: ["software engineer"]
+  - providers: [whatjobs-cl]
+    keywords: ["desarrollador frontend"]
+  - providers: [whatjobs-cr, whatjobs-do, whatjobs-dz, whatjobs-ec, whatjobs-gt, whatjobs-ma, whatjobs-ng, whatjobs-pa, whatjobs-pr, whatjobs-ru, whatjobs-tz, whatjobs-ug, whatjobs-uy]
+    keywords: ["*"]
+  - providers: [whatjobs-de]
+    keywords: ["cloud ingenieur"]
+  - providers: [whatjobs-fr]
+    keywords: ["développeur backend", "développeur frontend", "développeur full stack", "ingénieur devops"]
+  - providers: [whatjobs-it]
+    keywords: ["sviluppatore backend", "sviluppatore software"]
+  - providers: [whatjobs-pt]
+    keywords: ["desenvolvedor backend"]
