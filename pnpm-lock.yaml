@@ -10,7 +10,7 @@ overrides:
   '@typespec/compiler>tar': 8.0.5
 
 patchedDependencies:
-  '@typespec/compiler@1.17.0': e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8
+  '@typespec/compiler@1.17.0': 48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef
 
 importers:
 
@@ -24,16 +24,16 @@ importers:
         version: 21.2.4
       '@typespec/compiler':
         specifier: ^1.17.0
-        version: 1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)
+        version: 1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)
       '@typespec/http':
         specifier: ^1.17.0
-        version: 1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))
+        version: 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))
       '@typespec/openapi':
         specifier: ^1.17.0
-        version: 1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)))
+        version: 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)))
       '@typespec/openapi3':
         specifier: ^1.17.0
-        version: 1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)))(@typespec/openapi@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))))
+        version: 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)))(@typespec/openapi@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))))
       knip:
         specifier: ^6.33.0
         version: 6.33.0
@@ -1500,11 +1500,11 @@ snapshots:
       tslib: 2.8.1
     optional: true
 
-  '@typespec/asset-emitter@0.79.3(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))':
+  '@typespec/asset-emitter@0.79.3(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))':
     dependencies:
-      '@typespec/compiler': 1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)
+      '@typespec/compiler': 1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)
 
-  '@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)':
+  '@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)':
     dependencies:
       '@babel/code-frame': 8.0.6
       '@inquirer/checkbox': 5.2.8
@@ -1528,26 +1528,26 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))':
+  '@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))':
     dependencies:
-      '@typespec/compiler': 1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)
+      '@typespec/compiler': 1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)
 
-  '@typespec/openapi3@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)))(@typespec/openapi@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))))':
+  '@typespec/openapi3@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)))(@typespec/openapi@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))))':
     dependencies:
       '@scalar/json-magic': 0.13.5
       '@scalar/openapi-parser': 0.29.20
       '@scalar/openapi-types': 0.9.8
       '@scalar/types': 0.19.0
-      '@typespec/asset-emitter': 0.79.3(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))
-      '@typespec/compiler': 1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)
-      '@typespec/http': 1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))
-      '@typespec/openapi': 1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)))
+      '@typespec/asset-emitter': 0.79.3(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))
+      '@typespec/compiler': 1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)
+      '@typespec/http': 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))
+      '@typespec/openapi': 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)))
       yaml: 2.9.0
 
-  '@typespec/openapi@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)))':
+  '@typespec/openapi@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)))':
     dependencies:
-      '@typespec/compiler': 1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8)
-      '@typespec/http': 1.17.0(@typespec/compiler@1.17.0(patch_hash=e06a583d47171cfb704b7851b2675d83cacdad8df9b9d5916126b2a6942be7b8))
+      '@typespec/compiler': 1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)
+      '@typespec/http': 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))
 
   agent-base@7.1.4: {}
 

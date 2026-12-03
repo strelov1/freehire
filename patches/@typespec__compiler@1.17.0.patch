@@ -1,5 +1,5 @@
 diff --git a/dist/src/package-manger/npm-package-download.js b/dist/src/package-manger/npm-package-download.js
-index 3c2cd93d4cae07ae90c007e5bb1e9032aa8d9f81..8448a2da6572ee6b5912d1080894382cd29f0919 100644
+index 3c2cd93d4cae07ae90c007e5bb1e9032aa8d9f81..db60a346b63efd03a0e2596d27988d99a081a467 100644
 --- a/dist/src/package-manger/npm-package-download.js
 +++ b/dist/src/package-manger/npm-package-download.js
 @@ -1,8 +1,7 @@
@@ -12,7 +12,7 @@ index 3c2cd93d4cae07ae90c007e5bb1e9032aa8d9f81..8448a2da6572ee6b5912d1080894382c
  import { fetchPackageManifest, NpmRegistryError } from "./npm-registry.js";
  export async function downloadPackageVersion(packageName, version, dest) {
      const manifest = await fetchPackageManifest(packageName, version);
-@@ -26,24 +25,15 @@ async function downloadAndExtractTarball(url, dest, hashAlgorithm = "sha512") {
+@@ -26,29 +25,29 @@ async function downloadAndExtractTarball(url, dest, hashAlgorithm = "sha512") {
      if (res.body === null) {
          throw new NpmRegistryError(`Request to ${url} returned an empty response.`);
      }
@@ -33,15 +33,29 @@ index 3c2cd93d4cae07ae90c007e5bb1e9032aa8d9f81..8448a2da6572ee6b5912d1080894382c
 -    });
 -    tarballStream.pipe(extractor);
 +    const hash = createHash(hashAlgorithm);
-+    const input = res.body.pipeThrough(new TransformStream({
-+        transform(chunk, controller) {
-+            hash.update(chunk);
-+            controller.enqueue(chunk);
-+        },
-+    }));
++    const reader = res.body.getReader();
++    async function* archiveChunks() {
++        for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
++            hash.update(chunk.value);
++            yield chunk.value;
++        }
++    }
      try {
 -        await p;
-+        await tarX({ cwd: dest, strip: 1, input });
++        await tarX({ cwd: dest, strip: 1, input: archiveChunks() });
++        // tar may stop at the end of the archive before the HTTP body ends.
++        for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
++            hash.update(chunk.value);
++        }
      }
      catch (error) {
++        await reader.cancel().catch(() => {});
          const message = error instanceof Error ? `: ${error.message}` : "";
+         throw new NpmRegistryError(`Failed to extract package from ${url}${message}`);
+     }
++    finally {
++        reader.releaseLock();
++    }
+     return { dest, hash: { algorithm: hashAlgorithm, value: hash.digest("hex") } };
+ }
+ //# sourceMappingURL=npm-package-download.js.map
