@@ -206,12 +206,12 @@ func (n *Notifier) manageURL() string { return n.jobBaseURL + "/my/notifications
 // live results, since its own page would list fewer jobs than the mail announced.
 func (n *Notifier) viewAllURL(d notify.Digest) string {
 	if d.Overflowed() {
-		return n.jobBaseURL + d.SearchPath("email")
+		return n.jobBaseURL + d.SearchPath("email") + "&utm_medium=email"
 	}
 	if d.NotificationID == 0 {
 		return n.manageURL()
 	}
-	return n.jobBaseURL + "/my/notifications/" + strconv.FormatInt(d.NotificationID, 10) + "/jobs?utm_source=email"
+	return n.jobBaseURL + "/my/notifications/" + strconv.FormatInt(d.NotificationID, 10) + "/jobs?utm_source=email&utm_medium=email"
 }
 
 // jobURL is the job's click redirect to the employer, counted as an email click. A job with no
@@ -221,7 +221,7 @@ func (n *Notifier) jobURL(j notify.DigestJob) string {
 	if !j.StaysOnSite {
 		return outboundurl.ApplyURL(j.Slug, outboundurl.SrcEmail)
 	}
-	return n.jobBaseURL + "/jobs/" + j.Slug + "?utm_source=email"
+	return n.jobBaseURL + "/jobs/" + j.Slug + "?utm_source=email&utm_medium=email"
 }
 
 // htmlTemplate is the digest body, the job list only; the surrounding chrome

@@ -133,6 +133,12 @@ export function authApi({ call, requestData }: Http) {
     return { ...result, identities: result.identities ?? [] };
   }
 
+  /** Remove a provider from the caller's sign-in methods. Needs a recent-auth proof (428
+   *  without one); 409 `last_sign_in_method` when it is the only way in. */
+  async function unlinkIdentity(provider: string): Promise<void> {
+    await call(`/api/v2/auth/identities/${encodeURIComponent(provider)}`, { method: 'DELETE' });
+  }
+
   /** Sign out everywhere: revokes every session for the account, including this one. */
   async function logoutEverywhere(): Promise<void> {
     await call('/api/v1/auth/logout-all', { method: 'POST' });
@@ -155,6 +161,7 @@ export function authApi({ call, requestData }: Http) {
     exchangeOAuthReauthentication,
     exchangeOAuthLink,
     connectedIdentities,
+    unlinkIdentity,
     logoutEverywhere,
   };
 }
