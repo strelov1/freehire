@@ -1,0 +1,61 @@
+diff --git a/dist/src/package-manger/npm-package-download.js b/dist/src/package-manger/npm-package-download.js
+index 3c2cd93d4cae07ae90c007e5bb1e9032aa8d9f81..db60a346b63efd03a0e2596d27988d99a081a467 100644
+--- a/dist/src/package-manger/npm-package-download.js
++++ b/dist/src/package-manger/npm-package-download.js
+@@ -1,8 +1,7 @@
+ // Node.js-specific helpers for downloading and extracting npm packages.
+ // For browser-safe registry types and fetch functions, use ./npm-registry.js
+ import { createHash } from "crypto";
+-import { Readable } from "stream";
+-import { extract as tarX } from "tar/extract";
++import { extract as tarX } from "tar";
+ import { fetchPackageManifest, NpmRegistryError } from "./npm-registry.js";
+ export async function downloadPackageVersion(packageName, version, dest) {
+     const manifest = await fetchPackageManifest(packageName, version);
+@@ -26,29 +25,29 @@ async function downloadAndExtractTarball(url, dest, hashAlgorithm = "sha512") {
+     if (res.body === null) {
+         throw new NpmRegistryError(`Request to ${url} returned an empty response.`);
+     }
+-    const tarballStream = Readable.fromWeb(res.body);
+-    const hash = tarballStream.pipe(createHash(hashAlgorithm));
+-    const extractor = tarX({
+-        strip: 1,
+-        cwd: dest,
+-    });
+-    const p = new Promise((resolve, reject) => {
+-        extractor.on("end", () => {
+-            resolve();
+-        });
+-        extractor.on("error", (er) => {
+-            reject(er);
+-        });
+-        tarballStream.on("error", (er) => reject(er));
+-    });
+-    tarballStream.pipe(extractor);
++    const hash = createHash(hashAlgorithm);
++    const reader = res.body.getReader();
++    async function* archiveChunks() {
++        for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
++            hash.update(chunk.value);
++            yield chunk.value;
++        }
++    }
+     try {
+-        await p;
++        await tarX({ cwd: dest, strip: 1, input: archiveChunks() });
++        // tar may stop at the end of the archive before the HTTP body ends.
++        for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
++            hash.update(chunk.value);
++        }
+     }
+     catch (error) {
++        await reader.cancel().catch(() => {});
+         const message = error instanceof Error ? `: ${error.message}` : "";
+         throw new NpmRegistryError(`Failed to extract package from ${url}${message}`);
+     }
++    finally {
++        reader.releaseLock();
++    }
+     return { dest, hash: { algorithm: hashAlgorithm, value: hash.digest("hex") } };
+ }
+ //# sourceMappingURL=npm-package-download.js.map
