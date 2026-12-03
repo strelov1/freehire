@@ -58,6 +58,20 @@ func ApplyURL(slug string, src Src) string {
 	return origin + goPath + slug + "?src=" + string(src)
 }
 
+// untaggedProviders are the sources whose destination must reach the visitor byte for byte: a
+// paid feed that attributes its conversions by the URL's own parameters and forbids any change
+// to it (joveo, see internal/ingest/sources/providers/joveo.md).
+var untaggedProviders = map[string]bool{"joveo": true}
+
+// TagFor is Tag for a job from source: the destination of an untaggedProviders source is
+// returned unchanged, every other one tagged.
+func TagFor(source, raw string) string {
+	if untaggedProviders[source] {
+		return raw
+	}
+	return Tag(raw)
+}
+
 // Tag returns raw with utm_source=freehire.me appended, after removing any utm_source
 // the source published. Every other byte of the query is kept as the source wrote it:
 // re-encoding through url.Values reorders parameters and escapes characters a source
