@@ -110,6 +110,7 @@ func TestJoveoFailsRatherThanReturnAnEmptyCatalogue(t *testing.T) {
 	for name, h := range map[string]*joveoHTTP{
 		"transport error": {err: errors.New("unexpected status 503")},
 		"empty feed":      {body: "<source><publisher>x</publisher></source>"},
+		"no usable rows":  {body: "<source><job><title>T</title><referencenumber>r1</referencenumber></job></source>"},
 	} {
 		if _, err := NewJoveo(h).Fetch(context.Background(), kit.CompanyEntry{Board: joveoTestFeedURL}); err == nil {
 			t.Errorf("%s: want an error, got none", name)

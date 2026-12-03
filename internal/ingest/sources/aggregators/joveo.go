@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"net/url"
 	"sort"
@@ -71,7 +70,8 @@ type joveoJob struct {
 	URL         string `xml:"url"`
 }
 
-// Fetch reads the whole feed. A feed that parses to no jobs at all is an error rather than an
+// Fetch reads the whole feed. A feed left with no usable job (none listed, or every row missing
+// its title, url or reference number) is an error rather than an
 // empty catalogue: FullCatalog would otherwise let one bad response close every posting.
 func (j joveo) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, error) {
 	if err := j.ValidateBoard(e.Board); err != nil {
@@ -81,10 +81,11 @@ func (j joveo) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, error)
 	if err := j.http.GetXML(ctx, strings.TrimSpace(e.Board), &feed); err != nil {
 		return nil, fmt.Errorf("joveo: read feed: %w", err)
 	}
-	if len(feed.Jobs) == 0 {
-		return nil, errors.New("joveo: feed lists no jobs")
+	jobs := collapseJoveo(feed.Jobs)
+	if len(jobs) == 0 {
+		return nil, fmt.Errorf("joveo: feed lists no usable jobs (%d rows)", len(feed.Jobs))
 	}
-	return collapseJoveo(feed.Jobs), nil
+	return jobs, nil
 }
 
 // collapseJoveo turns the feed's per-city copies into one job per title and description.
