@@ -18,7 +18,11 @@ overrides:
   # GHSA-g3hv-75wg-m249: glob preprocessing can amplify attacker-controlled
   # patterns. ESLint and typescript-eslint still request minimatch 10.x;
   # the first fixed release is 11.0.1, so this is a deliberate major override.
-  'minimatch@>=7.0.0 <11.0.1': 11.0.1
+  # GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4 are fixed by 11.0.8.
+  'minimatch@>=7.0.0 <11.0.8': 11.0.8
+  # GHSA-6jpm-p5cq-9q44: terser is only vite's optional peer (we minify with vite's default),
+  # so an update does not move it; 5.51.3 is the first fixed release.
+  'terser@>=5.0.0 <5.51.3': 5.51.3
   cookie@<0.7.0: 0.7.2
   # GHSA-6g55-p6wh-862q: postcss reads an attacker-controlled sourceMappingURL
   # path when `from` is unset, letting a crafted stylesheet exfiltrate

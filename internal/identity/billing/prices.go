@@ -18,7 +18,7 @@ type PublicPrice struct {
 	// formats; nothing here rounds.
 	AmountCents int64  `json:"amount_cents"`
 	Currency    string `json:"currency"`
-	// Interval is "week", "month" or "year".
+	// Interval is "week", "month", "quarter" or "year".
 	Interval string `json:"interval"`
 	// Default marks the price a new subscriber is sold unless they choose otherwise.
 	Default bool `json:"default"`
@@ -151,7 +151,8 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 		UnitAmount int64  `json:"unit_amount"`
 		Currency   string `json:"currency"`
 		Recurring  struct {
-			Interval string `json:"interval"`
+			Interval      string `json:"interval"`
+			IntervalCount int    `json:"interval_count"`
 		} `json:"recurring"`
 	}
 	if err := c.do(ctx, http.MethodGet, "/prices/"+url.PathEscape(id), nil, "", &raw); err != nil {
@@ -161,8 +162,17 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 		ID:          raw.ID,
 		AmountCents: raw.UnitAmount,
 		Currency:    raw.Currency,
-		Interval:    raw.Recurring.Interval,
+		Interval:    intervalName(raw.Recurring.Interval, raw.Recurring.IntervalCount),
 	}, nil
+}
+
+// intervalName folds Stripe's interval and count into one word. A quarter is "month" x3 in
+// Stripe; left as "month" it would collide with the monthly price on the page.
+func intervalName(interval string, count int) string {
+	if interval == "month" && count == 3 {
+		return "quarter"
+	}
+	return interval
 }
 
 // sells reports whether checkout may open for this price: a configured one, and not an old

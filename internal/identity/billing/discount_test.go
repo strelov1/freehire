@@ -56,7 +56,7 @@ func TestCheckoutSessionCarriesNoDiscountWhenThereIsNone(t *testing.T) {
 	})
 
 	if _, err := c.createCheckoutSession(context.Background(), 7, "a@b.test",
-		"price_1", "https://x.test", "https://x.test", "", ""); err != nil {
+		"price_1", "https://x.test", "https://x.test", "", "", nil); err != nil {
 		t.Fatalf("createCheckoutSession: %v", err)
 	}
 	if strings.Contains(gotBody, "discounts") {
@@ -76,7 +76,7 @@ func TestCheckoutSessionAttachesTheCoupon(t *testing.T) {
 	})
 
 	if _, err := c.createCheckoutSession(context.Background(), 7, "a@b.test",
-		"price_1", "https://x.test", "https://x.test", "", "co_abc"); err != nil {
+		"price_1", "https://x.test", "https://x.test", "", "co_abc", nil); err != nil {
 		t.Fatalf("createCheckoutSession: %v", err)
 	}
 	if !strings.Contains(gotBody, "discounts%5B0%5D%5Bcoupon%5D=co_abc") {

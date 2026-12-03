@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beginCheckoutTracking, claimCheckoutPurchase } from './purchaseTracking';
+import { beginCheckoutTracking, checkoutOrigin, claimCheckoutPurchase, notePreviousPath } from './purchaseTracking';
 import type { BillingPaymentAttempt } from './types';
 
 function storage() {
@@ -76,5 +76,24 @@ describe('checkout purchase attribution', () => {
     const store = storage();
     store.setItem('fh:checkout', '{');
     expect(claimCheckoutPurchase(7, [charge], store, now)).toBeNull();
+  });
+});
+
+describe('checkoutOrigin', () => {
+  const loc = { pathname: '/pricing', origin: 'https://freehire.me' };
+
+  it('reports the referring host or same-site path after a full load', () => {
+    expect(checkoutOrigin(loc, 'https://chatgpt.com/c/abc?x=1')).toEqual({ source: '/pricing', from: 'chatgpt.com' });
+    expect(checkoutOrigin(loc, 'https://freehire.me/assistant?q=secret')).toEqual({
+      source: '/pricing',
+      from: '/assistant',
+    });
+    expect(checkoutOrigin(loc, '')).toEqual({ source: '/pricing', from: '' });
+  });
+
+  it('prefers the in-app page navigated from, ignoring same-page navigations', () => {
+    notePreviousPath('/jobs/abc', '/pricing');
+    notePreviousPath('/pricing', '/pricing');
+    expect(checkoutOrigin(loc, 'https://chatgpt.com/')).toEqual({ source: '/pricing', from: '/jobs/abc' });
   });
 });

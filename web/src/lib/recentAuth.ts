@@ -53,7 +53,8 @@ export type ReauthDraft =
   | { surface: 'revoke-oauth-grant'; grantId: number }
   | { surface: 'delete-account' }
   | { surface: 'change-email'; email: string }
-  | { surface: 'link-provider'; provider: string };
+  | { surface: 'link-provider'; provider: string }
+  | { surface: 'unlink-provider'; provider: string };
 
 /** When the proof obtained by the last provider round trip stops being valid, as the SERVER
  *  stated it — both issuing routes answer with `recent_auth_expires_at`, so this is a
@@ -99,6 +100,7 @@ function isDraftFor<S extends ReauthDraft['surface']>(
     case 'change-email':
       return typeof d.email === 'string';
     case 'link-provider':
+    case 'unlink-provider':
       return typeof d.provider === 'string';
     default:
       // `delete-account` carries nothing but its own name, on purpose: the typed address

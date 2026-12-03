@@ -199,7 +199,8 @@ type checkoutSession struct {
 //
 // The account id travels in two places: client_reference_id attributes the first purchase
 // (no customer binding yet), and the customer metadata attributes later renewals.
-func (c *client) createCheckoutSession(ctx context.Context, userID int64, email, priceID, successURL, cancelURL, existingCustomer, couponID string) (checkoutSession, error) {
+// meta lands on the session itself (where the purchase was started), not on the customer.
+func (c *client) createCheckoutSession(ctx context.Context, userID int64, email, priceID, successURL, cancelURL, existingCustomer, couponID string, meta map[string]string) (checkoutSession, error) {
 	id := strconv.FormatInt(userID, 10)
 
 	form := url.Values{}
@@ -210,6 +211,9 @@ func (c *client) createCheckoutSession(ctx context.Context, userID int64, email,
 	form.Set("success_url", successURL)
 	form.Set("cancel_url", cancelURL)
 	form.Set("subscription_data[metadata][freehire_user_id]", id)
+	for k, v := range meta {
+		form.Set("metadata["+k+"]", v)
+	}
 
 	if existingCustomer != "" {
 		// Reuse the known customer so a second purchase does not split one person in two.
