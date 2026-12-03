@@ -240,11 +240,11 @@ func TestNotifier_OverflowedTailLinksToTheSavedSearch(t *testing.T) {
 	d.SearchQuery = "seniority=senior"
 	got := mustRender(t, n, msgOf(d), testUnsubscribeURL(t))
 
-	const want = "https://freehire.me/jobs?seniority=senior&utm_source=email"
+	const want = "https://freehire.me/jobs?seniority=senior&utm_source=email&utm_medium=email"
 	if !strings.Contains(got.text, "+ 590 more at "+want) {
 		t.Errorf("text tail does not link to %q: %s", want, got.text)
 	}
-	if !strings.Contains(got.html, "https://freehire.me/jobs?seniority=senior&amp;utm_source=email") {
+	if !strings.Contains(got.html, "https://freehire.me/jobs?seniority=senior&amp;utm_source=email&amp;utm_medium=email") {
 		t.Errorf("HTML tail does not link to the saved search: %s", got.html)
 	}
 	if strings.Contains(got.html, "/my/notifications/42/jobs") {
@@ -326,7 +326,7 @@ func TestNotifier_RenderSponsoredJob(t *testing.T) {
 // freehire page.
 func TestNotifier_PageOnlyJobKeepsItsPage(t *testing.T) {
 	n := NewNotifier(&fakeSender{}, "notifications@freehire.me", "https://freehire.me", testLinks())
-	if got, want := n.jobURL(notify.DigestJob{Slug: "native-acme", StaysOnSite: true}), "https://freehire.me/jobs/native-acme?utm_source=email"; got != want {
+	if got, want := n.jobURL(notify.DigestJob{Slug: "native-acme", StaysOnSite: true}), "https://freehire.me/jobs/native-acme?utm_source=email&utm_medium=email"; got != want {
 		t.Errorf("jobURL = %q, want %q", got, want)
 	}
 }

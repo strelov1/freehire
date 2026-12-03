@@ -34,13 +34,15 @@ func TestIsBadRequest(t *testing.T) {
 	}
 }
 
-// A full search queue answers 503: queryErr must tag it ErrBusy (503 + Retry-After, not
-// reported) and leave other engine failures untagged faults.
+// A full search queue answers 503 and a query that timed out in it 408: queryErr must tag
+// both ErrBusy (503 + Retry-After, not reported) and leave other engine failures untagged faults.
 func TestQueryErrTagsAFullSearchQueueAsBusy(t *testing.T) {
 	ctx := context.Background()
-	busy := &meilisearch.Error{StatusCode: http.StatusServiceUnavailable}
-	if err := queryErr(ctx, "search: query", busy); !errors.Is(err, ErrBusy) || errors.Is(err, ErrBadQuery) {
-		t.Errorf("503: err = %v, want ErrBusy only", err)
+	for _, code := range []int{http.StatusServiceUnavailable, http.StatusRequestTimeout} {
+		busy := &meilisearch.Error{StatusCode: code}
+		if err := queryErr(ctx, "search: query", busy); !errors.Is(err, ErrBusy) || errors.Is(err, ErrBadQuery) {
+			t.Errorf("%d: err = %v, want ErrBusy only", code, err)
+		}
 	}
 	if err := queryErr(ctx, "search: query", &meilisearch.Error{StatusCode: http.StatusInternalServerError}); errors.Is(err, ErrBusy) {
 		t.Errorf("500: err = %v, want no ErrBusy", err)

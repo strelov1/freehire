@@ -496,3 +496,22 @@ func TestDeliver_RecipientGoneSoftSkipsEvenIfUnlinkFails(t *testing.T) {
 		t.Errorf("SoftSkips = %d, Failed = %d, want 1 and 0", stats.SoftSkips, stats.Failed)
 	}
 }
+
+// webhooknotify refuses to send unsigned and the engine counts that as a failed
+// delivery (toward the webhook's auto-disable): the secret must travel with the message.
+func TestDeliver_WebhookMessageCarriesTheSigningSecret(t *testing.T) {
+	store := &fakeStore{
+		claimed: []db.ClaimSubscriptionMatchesRow{{SubscriptionID: 1, JobID: 10, UserID: 42, Channel: ChannelWebhook}},
+		delivery: map[int64]db.GetSubscriptionForDeliveryRow{1: {ID: 1, UserID: 42, Channel: ChannelWebhook, SavedSearchName: "Go",
+			SavedSearchQuery: "q=go", WebhookSecret: pgtype.Text{String: "s3cret", Valid: true}, WebhookEnabled: true, WebhookUrl: pgtype.Text{String: "https://example.test/hook", Valid: true}}},
+		digestJobs:         map[int64]db.GetJobsForDigestRow{10: {ID: 10, Title: "A", PublicSlug: "a"}},
+		nextNotificationID: 7,
+	}
+	n := &fakeNotifier{}
+	if _, err := New(store, &fakeSearcher{}, n, DefaultConfig()).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(n.messages) != 1 || n.messages[0].WebhookSecret != "s3cret" {
+		t.Fatalf("messages = %+v", n.messages)
+	}
+}
