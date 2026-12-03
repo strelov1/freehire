@@ -1,0 +1,47 @@
+diff --git a/dist/src/package-manger/npm-package-download.js b/dist/src/package-manger/npm-package-download.js
+index 3c2cd93d4cae07ae90c007e5bb1e9032aa8d9f81..8448a2da6572ee6b5912d1080894382cd29f0919 100644
+--- a/dist/src/package-manger/npm-package-download.js
++++ b/dist/src/package-manger/npm-package-download.js
+@@ -1,8 +1,7 @@
+ // Node.js-specific helpers for downloading and extracting npm packages.
+ // For browser-safe registry types and fetch functions, use ./npm-registry.js
+ import { createHash } from "crypto";
+-import { Readable } from "stream";
+-import { extract as tarX } from "tar/extract";
++import { extract as tarX } from "tar";
+ import { fetchPackageManifest, NpmRegistryError } from "./npm-registry.js";
+ export async function downloadPackageVersion(packageName, version, dest) {
+     const manifest = await fetchPackageManifest(packageName, version);
+@@ -26,24 +25,15 @@ async function downloadAndExtractTarball(url, dest, hashAlgorithm = "sha512") {
+     if (res.body === null) {
+         throw new NpmRegistryError(`Request to ${url} returned an empty response.`);
+     }
+-    const tarballStream = Readable.fromWeb(res.body);
+-    const hash = tarballStream.pipe(createHash(hashAlgorithm));
+-    const extractor = tarX({
+-        strip: 1,
+-        cwd: dest,
+-    });
+-    const p = new Promise((resolve, reject) => {
+-        extractor.on("end", () => {
+-            resolve();
+-        });
+-        extractor.on("error", (er) => {
+-            reject(er);
+-        });
+-        tarballStream.on("error", (er) => reject(er));
+-    });
+-    tarballStream.pipe(extractor);
++    const hash = createHash(hashAlgorithm);
++    const input = res.body.pipeThrough(new TransformStream({
++        transform(chunk, controller) {
++            hash.update(chunk);
++            controller.enqueue(chunk);
++        },
++    }));
+     try {
+-        await p;
++        await tarX({ cwd: dest, strip: 1, input });
+     }
+     catch (error) {
+         const message = error instanceof Error ? `: ${error.message}` : "";

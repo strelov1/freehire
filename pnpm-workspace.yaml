@@ -7,7 +7,7 @@ overrides:
   # 7.30.1 for the 7.x line @scalar/json-magic 0.13 pins, 8.12.4 for the 8.x line.
   'undici@>=7.0.0 <7.30.1': 7.30.1
   'undici@>=8.0.0 <8.12.4': 8.12.4
-  # GHSA-25mm-r35j-6hgm: tar reaches the root only through @typespec/compiler, at build
-  # time. 7.5.22 through 7.x hang in UnpackSync; 8.0.0 fixes it but breaks the compiler's
-  # imports, so hold the last unaffected 7.x until typespec moves.
-  'tar@>=7.5.22 <8.0.0': 7.5.21
+  # tar 8 removes tar/extract. The compiler patch imports extract from tar's public entry point.
+  '@typespec/compiler>tar': 8.0.5
+patchedDependencies:
+  '@typespec/compiler@1.17.0': patches/@typespec__compiler@1.17.0.patch
