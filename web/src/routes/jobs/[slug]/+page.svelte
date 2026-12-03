@@ -93,7 +93,14 @@
   );
 </script>
 
-<Seo title={jobPageTitle(data.job)} {description} {canonical} image={ogImage} />
+<!-- A closed posting stays readable (its history is the record), but drops out of search results. -->
+<Seo
+  title={jobPageTitle(data.job)}
+  {description}
+  {canonical}
+  image={ogImage}
+  robots={data.job.closed_at ? 'noindex, follow' : undefined}
+/>
 
 <svelte:head>
   <!-- JobPosting structured data — eligible for Google Jobs. -->

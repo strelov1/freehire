@@ -22,6 +22,7 @@ model PlanFeature {
 union PlanPriceInterval {
   "week",
   "month",
+  "quarter",
   "year",
 }
 
