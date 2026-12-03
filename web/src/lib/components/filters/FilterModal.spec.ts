@@ -57,6 +57,39 @@ describe('Hiring again in the Company filter pane', () => {
     expect(store.params.get('former_employers')).toBe('true');
   });
 
+  it('shows no facet counts while Hiring again is staged', async () => {
+    const facetCounts = { total: 48000, facets: { company_type: { startup: 900 } }, stats: {} };
+    const stagedCounts = vi.fn(() => Promise.resolve(facetCounts));
+    const previewCount = vi.fn(() => Promise.resolve(37));
+    render(FilterModal, {
+      store: new FilterStore(),
+      formerEmployersAvailable: true,
+      open: true,
+      onClose() {},
+      counts: facetCounts,
+      stagedCounts,
+      previewCount,
+    });
+
+    // Control: the mock reaches the UI, so the absence checks below are not vacuous.
+    await fireEvent.click(screen.getByRole('button', { name: /Industry/ }));
+    await waitFor(() => expect(screen.getByText('900')).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show 48,000 jobs' })).toBeTruthy());
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Company' }));
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Hiring again' }));
+    stagedCounts.mockClear();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show 37 jobs' })).toBeTruthy(), {
+      timeout: 1500,
+    });
+    expect(stagedCounts).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Show 48,000 jobs' })).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: /Industry/ }));
+    expect(screen.queryByText('900')).toBeNull();
+  });
+
   it.each([
     { signedIn: false, standalone: true },
     { signedIn: true, standalone: false },

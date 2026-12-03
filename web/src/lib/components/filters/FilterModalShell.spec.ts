@@ -20,7 +20,7 @@ const pane = createRawSnippet((entry: () => RailEntry) => ({
 function setup(props: Record<string, unknown> = {}) {
   const staged = { active: 0, params: () => new URLSearchParams(), clear: vi.fn() };
   const onClose = vi.fn();
-  render(FilterModalShell, {
+  const view = render(FilterModalShell, {
     props: {
       open: true,
       onClose,
@@ -34,7 +34,7 @@ function setup(props: Record<string, unknown> = {}) {
       ...props,
     },
   });
-  return { staged, onClose };
+  return { staged, onClose, view };
 }
 
 describe('FilterModalShell', () => {
@@ -59,6 +59,15 @@ describe('FilterModalShell', () => {
     setup({ countsFetch: () => Promise.resolve({ total: 1234, facets: {} }) });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Show 1,234 jobs' })).toBeTruthy());
     expect(screen.getByText('1,234 jobs match').getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('stops counting when the count source goes away mid-request', async () => {
+    const { view } = setup({ countsFetch: () => new Promise(() => {}) });
+    await waitFor(() => expect(screen.getByText('(counting)')).toBeTruthy());
+
+    await view.rerender({ countsFetch: undefined, previewCount: () => Promise.resolve(5) });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show 5 jobs' })).toBeTruthy());
+    expect(screen.queryByText('(counting)')).toBeNull();
   });
 
   it('resets the staged copy on Clear all', async () => {
