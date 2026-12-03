@@ -82,6 +82,10 @@ func run() int {
 		})
 	}
 
+	if err := checkAdapterEgress(); err != nil {
+		log.Printf("config: %v", err)
+		return 1
+	}
 	p, ok := proberFor(provider)
 	if !ok {
 		log.Printf("harvest-boards: no prober for provider %q, and no board-keyed adapter to fall "+
