@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// utmSource is the default referral source for outbound links.
+// utmSource is FreeHire’s canonical domain, used on all outbound referral links.
 const utmSource = "freehire.me"
 
 // origin is the public site the redirect lives on. Fixed like utmSource: the brand domain, not a
@@ -57,8 +57,8 @@ func ApplyURL(slug string, src Src) string {
 	return origin + goPath + slug + "?src=" + string(src)
 }
 
-// Tag adds FreeHire's referral parameters: the agreed feed campaign for Cerulean listings
-// and utm_source=freehire.me for other destinations. Unrelated query bytes stay as published:
+// Tag adds FreeHire's referral source and, on original Cerulean listings, the feed campaign.
+// Unrelated query bytes stay as published:
 // re-encoding through url.Values reorders parameters and escapes characters a source
 // may read raw (ESS opens "?idp=3419120/" but shows an empty page for "?idp=3419120%2F").
 // An empty or unparseable URL is returned unchanged.
@@ -76,7 +76,7 @@ func Tag(raw string) string {
 func tagURL(u *url.URL, cerulean bool) string {
 	tags := "utm_source=" + utmSource
 	if cerulean {
-		tags = "utm_source=freehire&utm_medium=feed&utm_campaign=jobs-feed"
+		tags += "&utm_medium=feed&utm_campaign=jobs-feed"
 	}
 	kept := withoutParams(u.RawQuery, func(param string) bool {
 		key, _, _ := strings.Cut(param, "=")

@@ -94,7 +94,7 @@ func TestApplyURL(t *testing.T) {
 
 func TestCeruleanReferrals(t *testing.T) {
 	const listing = "https://ceruleanjobs.com/jobs/software-engineer/"
-	const campaign = "utm_source=freehire&utm_medium=feed&utm_campaign=jobs-feed"
+	const campaign = "utm_source=freehire.me&utm_medium=feed&utm_campaign=jobs-feed"
 	const other = "extra=1&state=a%2Fb+%20c"
 	tagged := listing + "?" + other + "&" + campaign + "#apply"
 	input := listing + "?utm%5Fsource=old&" + other + "&utm_medium=x&utm_campaign=y&utm_source=z#apply"

@@ -143,7 +143,7 @@ func TestGoRedirectsCeruleanApplicantsToTheTaggedListing(t *testing.T) {
 	app := goApp(store)
 	for _, src := range []string{"web", "mcp", "ojcp", "email", "telegram"} {
 		response := goGet(t, app, "/api/v1/go/"+row.PublicSlug+"?src="+src, nil)
-		want := row.URL + "?utm_source=freehire&utm_medium=feed&utm_campaign=jobs-feed"
+		want := row.URL + "?utm_source=freehire.me&utm_medium=feed&utm_campaign=jobs-feed"
 		if response.StatusCode != http.StatusFound || response.Header.Get("Location") != want {
 			t.Errorf("%s: got %d %q, want 302 %q", src, response.StatusCode, response.Header.Get("Location"), want)
 		}

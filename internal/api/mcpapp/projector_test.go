@@ -104,7 +104,7 @@ func TestCeruleanResearchAndCardsKeepTheSourceCitation(t *testing.T) {
 	detail := p.JobDetail(row, nil)
 	hit := researchResults(SearchJobsResult{Jobs: []JobSummary{summary}}).Results[0]
 	doc := researchDocument(detail)
-	const referral = listing + "?utm_source=freehire&utm_medium=feed&utm_campaign=jobs-feed"
+	const referral = listing + "?utm_source=freehire.me&utm_medium=feed&utm_campaign=jobs-feed"
 	if summary.SourceURL != referral || detail.SourceURL != referral || hit.URL != referral || doc.URL != referral {
 		t.Fatalf("source URLs: summary=%q detail=%q hit=%q doc=%q", summary.SourceURL, detail.SourceURL, hit.URL, doc.URL)
 	}

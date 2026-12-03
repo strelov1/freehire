@@ -118,7 +118,7 @@ describe('JobSourceRow', () => {
   it('offers the original Cerulean listing to signed-out readers', () => {
     authMock.signedIn = false;
     const url =
-      'https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/?utm_source=freehire&utm_medium=feed&utm_campaign=jobs-feed';
+      'https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/?utm_source=freehire.me&utm_medium=feed&utm_campaign=jobs-feed';
     render(JobSourceRow, { source: 'cerulean', jobUrl: url });
     expect(screen.getByRole('link', { name: 'View on Cerulean' }).getAttribute('href')).toBe(url);
   });

@@ -119,7 +119,7 @@ func TestHideOriginKeepsOnlyTheCeruleanListingForAttribution(t *testing.T) {
 			t.Fatal(err)
 		}
 		posting.HideOrigin()
-		if posting.SourceURL != listing+"?utm_source=freehire&utm_medium=feed&utm_campaign=jobs-feed" || posting.URL != "" || posting.ApplyURL == "" {
+		if posting.SourceURL != listing+"?utm_source=freehire.me&utm_medium=feed&utm_campaign=jobs-feed" || posting.URL != "" || posting.ApplyURL == "" {
 			t.Errorf("target %q: got source_url=%q url=%q apply_url=%q", target, posting.SourceURL, posting.URL, posting.ApplyURL)
 		}
 	}
