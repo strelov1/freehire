@@ -183,8 +183,7 @@ func phraseMatches(text, p string) bool {
 		start, end := offset+i, offset+i+len(p)
 		perk := (guarded && travelPerkQualified(text, start, end)) ||
 			(allowancePhrases[p] && opensWithNoun(text[end:], allowanceUnits)) ||
-			((p == "work from home" || p == "work-from-home") &&
-				(opensWithNoun(text[end:], homeWorkingPerks) || boundedHomeWeek.MatchString(text[end:])))
+			((p == "work from home" || p == "work-from-home") && homeWorkingPerk(text[:start], text[end:]))
 		if !perk && !opensWithNoun(text[end:], collectiveNouns) {
 			return true
 		}
@@ -194,6 +193,15 @@ func phraseMatches(text, p string) bool {
 }
 
 var boundedHomeWeek = regexp.MustCompile(`^ up to (?:[1-4]|one|two|three|four) days?(?:\s*/\s*| per | a )week\b`)
+
+var homeWorkingRole = regexp.MustCompile(`\b(?:this(?: (?:role|job|position))?|the (?:role|job|position)) is a $`)
+
+func homeWorkingPerk(before, after string) bool {
+	if opensWithNoun(after, []string{"opportunity"}) {
+		return !homeWorkingRole.MatchString(before)
+	}
+	return opensWithNoun(after, homeWorkingPerks) || boundedHomeWeek.MatchString(after)
+}
 
 // travelPerkPhrases are the remote-family phrases that are ALSO a common idiom for a bounded
 // travel/PTO allowance ("the freedom to work from anywhere in the world for up to a month")
@@ -220,7 +228,7 @@ var allowanceUnits = []string{"days", "day", "weeks", "week"}
 
 // homeWorkingPerks follow "work from home" in benefits such as "work from home opportunities".
 var homeWorkingPerks = []string{
-	"opportunities", "opportunity", "allowances", "allowance", "stipends", "stipend",
+	"opportunities", "allowances", "allowance", "stipends", "stipend",
 	"budgets", "budget", "flexibility", "options", "option", "policies", "policy", "equipment",
 }
 
