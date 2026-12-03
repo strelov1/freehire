@@ -223,7 +223,9 @@ func (n emailCopy) renderBatch(ms []ReminderMessage, unsubscribe string) (subjec
 }
 
 // savedURL is the saved-jobs list, tagged with an email UTM source.
-func (n emailCopy) savedURL() string { return n.jobBaseURL + "/my/activity?utm_source=email" }
+func (n emailCopy) savedURL() string {
+	return n.jobBaseURL + "/my/activity?utm_source=email&utm_medium=email"
+}
 
 // renderBatchText builds the plain-text alternative for a batch, mirroring the HTML
 // body so non-HTML clients (and spam scorers) see the same content.
@@ -250,5 +252,5 @@ func (n emailCopy) jobURL(m ReminderMessage) string {
 	if !m.StaysOnSite {
 		return outboundurl.ApplyURL(m.Slug, outboundurl.SrcEmail)
 	}
-	return n.jobBaseURL + "/jobs/" + m.Slug + "?utm_source=email"
+	return n.jobBaseURL + "/jobs/" + m.Slug + "?utm_source=email&utm_medium=email"
 }
