@@ -65,7 +65,8 @@ afterEach(() => {
 
 describe('MCP job-card actions over the host bridge', () => {
   it('links the Cerulean credit to the original listing on both search and detail cards', async () => {
-    const sourceURL = 'https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/';
+    const sourceURL =
+      'https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/?utm_source=freehire&utm_medium=feed&utm_campaign=jobs-feed';
     const posting = {
       ...job,
       source: 'cerulean',

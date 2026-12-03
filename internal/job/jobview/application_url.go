@@ -43,10 +43,10 @@ func applicationDestination(f job.Fields) string {
 }
 
 func originalPosting(f job.Fields) string {
-	// Cerulean credits link to the exact listing supplied by its API, even when a
-	// separate application destination has been verified.
+	// Cerulean credits link to its listing with FreeHire’s referral tags, even when
+	// a separate application destination has been verified.
 	if f.Source == "cerulean" {
-		return f.URL
+		return outboundurl.CeruleanReferralURL(f.URL)
 	}
 	if f.ApplicationURL == "" || f.ApplicationURL == f.URL || job.IsDirectApply(f.Source, f.ExternalID) {
 		return ""
@@ -57,8 +57,8 @@ func originalPosting(f job.Fields) string {
 // PublicSourceURL is the board's original listing when its attribution terms require a
 // public link. Never expose a separately resolved employer application destination.
 func (j Job) PublicSourceURL() string {
-	if j.Source == "cerulean" && outboundurl.CeruleanSlug(j.SourceURL) != "" {
-		return j.SourceURL
+	if j.Source == "cerulean" {
+		return outboundurl.CeruleanReferralURL(j.SourceURL)
 	}
 	return ""
 }

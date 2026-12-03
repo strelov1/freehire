@@ -220,7 +220,8 @@ describe('JobView application completion', () => {
 });
 
 it('links the source credit on a Cerulean result to the original listing', () => {
-  const url = 'https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/';
+  const url =
+    'https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/?utm_source=freehire&utm_medium=feed&utm_campaign=jobs-feed';
   render(JobRow, { job: { ...job, source: 'cerulean', source_url: url, url: '', apply_url: '/api/v1/go/acme-job' } });
   expect(screen.getByRole('link', { name: /Cerulean/ }).getAttribute('href')).toBe(url);
 });

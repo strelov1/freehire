@@ -91,3 +91,24 @@ func TestApplyURL(t *testing.T) {
 		t.Errorf("ApplyURL = %q, want %q", got, want)
 	}
 }
+
+func TestCeruleanReferrals(t *testing.T) {
+	const listing = "https://ceruleanjobs.com/jobs/software-engineer/"
+	const campaign = "utm_source=freehire&utm_medium=feed&utm_campaign=jobs-feed"
+	const other = "extra=1&state=a%2Fb+%20c"
+	tagged := listing + "?" + other + "&" + campaign + "#apply"
+	input := listing + "?utm%5Fsource=old&" + other + "&utm_medium=x&utm_campaign=y&utm_source=z#apply"
+	for _, raw := range []string{input, tagged} {
+		if got := CeruleanReferralURL(raw); got != tagged || Tag(raw) != tagged {
+			t.Fatalf("credit=%q redirect=%q want=%q", got, Tag(raw), tagged)
+		}
+	}
+	if CeruleanSlug(tagged) != "" || CeruleanSlug(listing) != "software-engineer" {
+		t.Fatal("storage and liveness need the untagged canonical listing")
+	}
+	for _, raw := range []string{"https://ceruleanjobs.com.evil.example/jobs/a/", "https://other@ceruleanjobs.com/jobs/a/", "https://ceruleanjobs.com/jobs/a%2fb/", "https://ceruleanjobs.com/api/search", "http://ceruleanjobs.com/jobs/a/"} {
+		if got := CeruleanReferralURL(raw); got != "" || Tag(raw) != raw+"?utm_source=freehire.me" {
+			t.Errorf("unexpected credit or campaign for %q: credit=%q redirect=%q", raw, got, Tag(raw))
+		}
+	}
+}

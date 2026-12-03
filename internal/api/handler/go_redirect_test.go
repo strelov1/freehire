@@ -135,6 +135,21 @@ func TestGoFlagsBotsButStillRedirects(t *testing.T) {
 	}
 }
 
+func TestGoRedirectsCeruleanApplicantsToTheTaggedListing(t *testing.T) {
+	row := openJob()
+	row.Source = "cerulean"
+	row.URL = "https://ceruleanjobs.com/jobs/software-engineer/"
+	store := &fakeGoStore{jobs: map[string]db.Job{row.PublicSlug: row}}
+	app := goApp(store)
+	for _, src := range []string{"web", "mcp", "ojcp", "email", "telegram"} {
+		response := goGet(t, app, "/api/v1/go/"+row.PublicSlug+"?src="+src, nil)
+		want := row.URL + "?utm_source=freehire&utm_medium=feed&utm_campaign=jobs-feed"
+		if response.StatusCode != http.StatusFound || response.Header.Get("Location") != want {
+			t.Errorf("%s: got %d %q, want 302 %q", src, response.StatusCode, response.Header.Get("Location"), want)
+		}
+	}
+}
+
 func TestGoRedirectsEvenWhenTheClickWriteFails(t *testing.T) {
 	store := &fakeGoStore{jobs: map[string]db.Job{openJob().PublicSlug: openJob()}, recordErr: errors.New("pool exhausted")}
 	if resp := goGet(t, goApp(store), "/api/v1/go/go-engineer-acme-1a2b3c4d", nil); resp.StatusCode != fiber.StatusFound {
