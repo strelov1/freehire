@@ -4,10 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // The Cornerstone and Taleo probes run the real (network + stateful) source adapters,
@@ -204,5 +208,59 @@ func TestAdapterProbeReadsErrBoardGoneAsASkip(t *testing.T) {
 
 	if name != "" || n != 0 || err != nil {
 		t.Fatalf("probe = (%q, %d, %v), want (\"\", 0, nil): the platform's own \"not a board\" is a skip, not a failure", name, n, err)
+	}
+}
+
+// The adapter probe must reach a platform the way the crawl does. NEOGOV times out at TCP
+// connect from the crawl host and is crawled only through the Scrapling tier; a probe on a
+// plain client failed every candidate.
+func TestNeogovProbeGoesThroughTheScraplingTier(t *testing.T) {
+	var (
+		mu   sync.Mutex
+		seen []string
+	)
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			URL   string `json:"url"`
+			Proxy bool   `json:"proxy"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		mu.Lock()
+		seen = append(seen, req.URL)
+		mu.Unlock()
+		if !req.Proxy {
+			t.Errorf("neogov fetched without the proxy: %s", req.URL)
+		}
+		// An empty listing page: a live request that proves the board holds nothing.
+		_ = json.NewEncoder(w).Encode(map[string]any{"status": 200, "url": req.URL, "body": ""})
+	}))
+	defer service.Close()
+	t.Setenv("SOURCES_PROXY_URL", "")
+	t.Setenv("SOURCES_ROTATING_PROXY_URL", "")
+	t.Setenv("SCRAPLING_FETCH_URL", service.URL)
+	t.Setenv("SCRAPLING_FETCH_TOKEN", "tok")
+
+	reg, err := buildAdapterRegistry()
+	if err != nil {
+		t.Fatalf("buildAdapterRegistry: %v", err)
+	}
+	p := adapterProber{provider: "neogov", newSource: func() sources.Source { return reg["neogov"] }}
+	if _, _, err := p.probeSeeded(context.Background(), nil, "governmentjobs.com/example", "Example"); err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seen) == 0 || !strings.Contains(seen[0], "governmentjobs.com/careers/home/index?agency=example") {
+		t.Fatalf("Scrapling service saw %v, want the neogov listing request", seen)
+	}
+}
+
+// A half-configured tier fails the run before any probe, as it fails cmd/ingest's startup.
+func TestAdapterRegistryRefusesAHalfConfiguredTier(t *testing.T) {
+	t.Setenv("SOURCES_PROXY_URL", "")
+	t.Setenv("SCRAPLING_FETCH_URL", "http://127.0.0.1:8098")
+	t.Setenv("SCRAPLING_FETCH_TOKEN", "")
+	if _, err := buildAdapterRegistry(); err == nil {
+		t.Fatal("buildAdapterRegistry: want an error for a Scrapling URL without a token")
 	}
 }
