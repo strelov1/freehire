@@ -12,6 +12,8 @@ describe('isTransientNoise', () => {
   it.each([
     ['FREEHIRE-WEB-A: the SSR read timeout', apiError(504, 'The API did not answer within 10000ms: /api/v1/jobs/x')],
     ['FREEHIRE-WEB-1P: the visitor navigated away', apiError(499, 'client closed request')],
+    ['a search-queue stall the API answered busy', apiError(503, 'search is busy, try again shortly')],
+    ['a search the API timed out', apiError(503, 'search temporarily unavailable')],
     ['FREEHIRE-WEB-1K: undici could not reach the API', new TypeError('fetch failed')],
     ['FREEHIRE-WEB-X: Safari', new TypeError('Load failed')],
     ['FREEHIRE-WEB-F: Chrome', new TypeError('Failed to fetch')],
@@ -56,6 +58,7 @@ describe('isTransientNoise', () => {
     // A status alone proves nothing: only our own ApiError carries one that means "the
     // upstream was slow", so the same number on anything else must still be reported.
     ['a 504 on something that is not an ApiError', Object.assign(new Error('boom'), { status: 504 })],
+    ['a 503 on something that is not an ApiError', Object.assign(new Error('boom'), { status: 503 })],
   ])('reports %s', (_, err) => {
     expect(isTransientNoise(err)).toBe(false);
   });

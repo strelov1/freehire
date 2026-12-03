@@ -25,16 +25,20 @@
 // in the plain-Node vitest env and the filter cannot drag the API client into either hook's
 // startup path.
 
-/** Two statuses, reached two different ways — and they are listed apart because saying
- *  "both" about them was wrong in both directions:
+/** Three statuses, reached different ways — and they are listed apart because saying
+ *  "all of them" about them was wrong in every direction:
  *
  *  - **504** is ours. Nothing answers with it; `#lib/api`'s `call()` MINTS it when its own
  *    SSR read timeout fires (api.ts, `AbortSignal.timeout`). It is not in the Go handler's
  *    vocabulary at all.
  *  - **499** is the API's. `internal/api/handler/errors.go` names it
  *    (`statusClientClosedRequest`) for a visitor who navigated away mid-request, and it
- *    arrives here on a real response through `toApiError`. */
-const TRANSIENT_API_STATUS = new Set([499, 504]);
+ *    arrives here on a real response through `toApiError`.
+ *  - **503** is the API's too, and the API has already ruled it a condition: `classify` in
+ *    `internal/api/handler/errors.go` never reports it. It answers it for a search engine
+ *    that is busy or stalled ("search is busy, try again shortly", "search temporarily
+ *    unavailable") — one short stall turns into one report per visitor per page here. */
+const TRANSIENT_API_STATUS = new Set([499, 503, 504]);
 
 /** The module-load wording of TRANSIENT_MESSAGES: each browser's words for "a JS chunk did
  *  not load". It stays noise for the window listeners (a tab left open across a deploy), but
