@@ -71516,6 +71516,8 @@ func (s *PlanPriceInterval) Decode(d *jx.Decoder) error {
 		*s = PlanPriceIntervalWeek
 	case PlanPriceIntervalMonth:
 		*s = PlanPriceIntervalMonth
+	case PlanPriceIntervalQuarter:
+		*s = PlanPriceIntervalQuarter
 	case PlanPriceIntervalYear:
 		*s = PlanPriceIntervalYear
 	default:

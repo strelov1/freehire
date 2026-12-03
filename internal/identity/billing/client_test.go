@@ -139,14 +139,14 @@ func TestClientCheckoutSession(t *testing.T) {
 	})
 
 	session, err := c.createCheckoutSession(context.Background(), 601, "buyer@example.com",
-		"price_pro_monthly", "https://freehire.me/my/plan", "https://freehire.me/my/plan", "", "")
+		"price_pro_monthly", "https://freehire.me/my/plan", "https://freehire.me/my/plan", "", "", map[string]string{"checkout_source": "/pricing"})
 	if err != nil {
 		t.Fatalf("want no error, got %v", err)
 	}
 	if session.URL != "https://checkout.stripe.com/c/pay/cs_test_123" {
 		t.Fatalf("url: got %q", session.URL)
 	}
-	for _, want := range []string{"client_reference_id=601", "freehire_user_id", "mode=subscription", "price_pro_monthly"} {
+	for _, want := range []string{"client_reference_id=601", "freehire_user_id", "mode=subscription", "price_pro_monthly", "metadata%5Bcheckout_source%5D=%2Fpricing"} {
 		if !strings.Contains(gotForm, want) {
 			t.Errorf("form %q is missing %q", gotForm, want)
 		}
@@ -164,7 +164,7 @@ func TestClientCheckoutReusesAKnownCustomer(t *testing.T) {
 	})
 
 	if _, err := c.createCheckoutSession(context.Background(), 601, "buyer@example.com",
-		"price_pro_monthly", "https://freehire.me/my/plan", "https://freehire.me/my/plan", "cus_9", ""); err != nil {
+		"price_pro_monthly", "https://freehire.me/my/plan", "https://freehire.me/my/plan", "cus_9", "", nil); err != nil {
 		t.Fatalf("want no error, got %v", err)
 	}
 	if !strings.Contains(gotForm, "customer=cus_9") {
@@ -189,7 +189,7 @@ func TestClientCheckoutNeverSendsCustomerCreation(t *testing.T) {
 		})
 
 		if _, err := c.createCheckoutSession(context.Background(), 601, "buyer@example.com",
-			"price_pro_monthly", "https://freehire.me/my/plan", "https://freehire.me/my/plan", existing, ""); err != nil {
+			"price_pro_monthly", "https://freehire.me/my/plan", "https://freehire.me/my/plan", existing, "", nil); err != nil {
 			t.Fatalf("want no error, got %v", err)
 		}
 		if strings.Contains(gotForm, "customer_creation") {

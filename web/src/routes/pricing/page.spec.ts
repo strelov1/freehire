@@ -93,3 +93,39 @@ describe('/pricing — the headline', () => {
     ).toBeTruthy();
   });
 });
+
+describe('/pricing — the billing interval tabs', () => {
+  it('offers three months between the month and the year, with its saving', async () => {
+    const pro = price('pro', 'price_m');
+    renderPricing({
+      ...plans,
+      prices: [
+        { ...pro, amount_cents: 900 },
+        { ...pro, id: 'price_q', interval: 'quarter', amount_cents: 2200, default: false },
+        { ...pro, id: 'price_y', interval: 'year', amount_cents: 7900, default: false },
+      ],
+    });
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Monthly',
+      '3 months −19%',
+      'Yearly −27%',
+    ]);
+    screen.getByRole('tab', { name: /3 months/ }).click();
+    expect(await screen.findByText('/ 3 months')).toBeTruthy();
+  });
+});
+
+describe('/pricing — whichever intervals are sold', () => {
+  it('offers the tabs for a month and a quarter with no year', async () => {
+    const pro = price('pro', 'price_m');
+    renderPricing({ ...plans, prices: [pro, { ...pro, id: 'price_q', interval: 'quarter', amount_cents: 1200 }] });
+    expect((await screen.findAllByRole('tab')).length).toBe(2);
+  });
+
+  it('shows the only price sold when it is not monthly', async () => {
+    renderPricing({ ...plans, prices: [{ ...price('pro', 'price_q'), interval: 'quarter', amount_cents: 2200 }] });
+    expect(await screen.findByText('/ 3 months')).toBeTruthy();
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+});

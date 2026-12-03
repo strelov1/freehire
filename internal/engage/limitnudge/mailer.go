@@ -62,7 +62,7 @@ type content struct {
 
 func (m *Mailer) render(unsubscribe string) (rendered, error) {
 	c := content{
-		PricingURL:   m.baseURL + "/pricing?utm_source=email",
+		PricingURL:   m.baseURL + "/pricing?utm_source=email&utm_medium=email",
 		LinkedInURL:  mailtpl.LinkedInURL,
 		LinkedInIcon: m.baseURL + "/email-icon-linkedin.png",
 		PortraitURL:  m.baseURL + "/ilya.jpg",

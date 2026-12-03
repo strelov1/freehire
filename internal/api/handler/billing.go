@@ -12,6 +12,7 @@ import (
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/identity/billing"
 	"github.com/strelov1/freehire/internal/identity/promo"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // billingHandlers serve the Pro subscription: where a candidate buys it and where the provider reports back.
@@ -174,7 +175,8 @@ func (h *billingHandlers) GetBillingCheckout(ctx context.Context, params apigen.
 	// The price comes from the pricing page's monthly/annual choice. It is validated
 	// against the configured list inside the service — never trusted as sent.
 	recordFeedback, _ := ctx.Value(localsCheckoutFeedback).(bool)
-	url, applied, err := h.billing.CheckoutURL(ctx, userID, params.Price.Value, discount, recordFeedback)
+	url, applied, err := h.billing.CheckoutURL(ctx, userID, params.Price.Value, discount, recordFeedback,
+		checkoutMeta(params.Source.Value, params.From.Value))
 	if billingAbsent(err) {
 		// Checkout is unconfigured or the price is not offered: the surface omits the offer.
 		return nil, fiber.NewError(fiber.StatusNotFound, "checkout is not available")
@@ -189,6 +191,24 @@ func (h *billingHandlers) GetBillingCheckout(ctx context.Context, params apigen.
 		DiscountPercent: int64(applied.PercentOff),
 		DiscountSource:  applied.Label,
 	}}, nil
+}
+
+// checkoutPathish admits a site path or a host and nothing else: the browser sends these, and they
+// land in the provider's records, so a query string (tokens, emails) or free text must not.
+var checkoutPathish = regexp.MustCompile(`^[A-Za-z0-9/_.:-]{1,200}$`)
+
+// checkoutMeta is where this purchase was started, stored on the checkout session so a paid
+// invoice can be traced to the page that sold it. A value that is not path-like is dropped,
+// never an error: attribution must not block a payment.
+func checkoutMeta(source, from string) map[string]string {
+	meta := map[string]string{}
+	if checkoutPathish.MatchString(source) {
+		meta["checkout_source"] = source
+	}
+	if checkoutPathish.MatchString(from) {
+		meta["checkout_from"] = from
+	}
+	return meta
 }
 
 // discountFor reads the ONE discount this checkout may carry, and writes nothing.

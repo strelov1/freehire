@@ -10362,7 +10362,7 @@ export interface components {
             tier: components["schemas"]["PlanPriceTier"];
         };
         /** @enum {string} */
-        PlanPriceInterval: "week" | "month" | "year";
+        PlanPriceInterval: "week" | "month" | "quarter" | "year";
         /** @enum {string} */
         PlanPriceTier: "pro" | "ultra" | "api" | "api_data";
         /**
@@ -12655,6 +12655,10 @@ export interface operations {
         parameters: {
             query?: {
                 price?: string;
+                /** @description The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and the checkout still succeeds. */
+                source?: string;
+                /** @description The site path visited before `source`, or the referring host. Same rule as `source`: stored when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout. */
+                from?: string;
             };
             header?: never;
             path?: never;
