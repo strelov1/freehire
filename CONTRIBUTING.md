@@ -12,7 +12,8 @@ schema and one wire shape.
 in the `boards` catalog — submit it through the "contribute a board" form on the
 site, no PR needed. Adding an ATS platform is one new adapter in
 `internal/ingest/sources` plus one line in `sources.All`. Adding a Telegram channel is
-one row in `telegram_channels`. If your feature fits that shape, it is welcome.
+one row in `telegram_channels`. Adding a LinkedIn, Indeed or Careerjet search (a
+keyword, a country) is one line in [`search-keywords.yml`](search-keywords.yml). If your feature fits that shape, it is welcome.
 
 Changes that bloat the core — new abstractions, config knobs, or error handling
 that no current feature needs — are a harder sell. Build each feature correctly
