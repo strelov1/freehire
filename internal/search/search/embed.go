@@ -154,6 +154,12 @@ func (c *Client) embedBatch(ctx context.Context, inputs []string) ([][]float64, 
 			select {
 			case sem <- struct{}{}:
 			case <-ctx.Done():
+				// Unrecorded, this chunk's vectors go missing and the batch returns a nil error.
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = ctx.Err()
+				}
+				mu.Unlock()
 				return
 			}
 			defer func() { <-sem }()
@@ -178,6 +184,9 @@ func (c *Client) embedBatch(ctx context.Context, inputs []string) ([][]float64, 
 	out := make([][]float64, 0, len(inputs))
 	for _, r := range results {
 		out = append(out, r...)
+	}
+	if len(out) != len(inputs) {
+		return nil, fmt.Errorf("search: embed: got %d vectors for %d inputs", len(out), len(inputs))
 	}
 	return out, nil
 }
