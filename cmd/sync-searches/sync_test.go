@@ -124,3 +124,15 @@ func TestSyncRefusesMassRetirement(t *testing.T) {
 		t.Fatalf("refused run wrote: added=%v retired=%v", repo.added, repo.retired)
 	}
 }
+
+// TestCommittedSpecParses keeps the repository's search-keywords.yml loadable: production syncs
+// it from main, so a broken edit must fail CI, not the hourly sync.
+func TestCommittedSpecParses(t *testing.T) {
+	want, err := loadSpec("../../search-keywords.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(want.Boards) == 0 {
+		t.Fatal("search-keywords.yml expands to no searches")
+	}
+}
