@@ -28,6 +28,8 @@
 
   const monthly = $derived(proPrices.find((p) => p.interval === 'month') ?? null);
   const annual = $derived(proPrices.find((p) => p.interval === 'year') ?? null);
+  // Three months at a discount, between the month and the year; a tab only when it is sold.
+  const quarterly = $derived(proPrices.find((p) => p.interval === 'quarter') ?? null);
   // A weekly Pro for somebody who only wants to try it; shown only when the deployment sells one.
   const weekly = $derived(proPrices.find((p) => p.interval === 'week') ?? null);
   // Offered only to a signed-in free account: checkout moves a live subscription onto the
@@ -49,15 +51,7 @@
   const ultraAnnual = $derived(ultraPrices.find((p) => p.interval === 'year') ?? null);
 
   // One toggle drives both plans, so the two columns can never show different intervals.
-  let interval = $state<'month' | 'year'>('month');
-  const chosen = $derived(interval === 'year' ? annual : monthly);
-  // Falls back to whichever Ultra price exists, because the column's presence must depend on
-  // whether Ultra is SOLD and not on which toggle is showing. Without it, a deployment
-  // offering only a monthly Ultra loses the whole column the moment a reader flips to
-  // Yearly — the plan vanishing as a side effect of looking at the other one. The interval
-  // shown is read off the price itself, so a fallback says "$19 / month" rather than
-  // implying an annual price that does not exist.
-  const ultraChosen = $derived((interval === 'year' ? ultraAnnual : ultraMonthly) ?? ultraMonthly ?? ultraAnnual);
+  let interval = $state<'month' | 'quarter' | 'year'>('month');
 
   const money = (p: PublicPrice) => formatMinorUnits(p.amount_cents, p.currency, undefined, { trimWhole: true });
 
@@ -66,15 +60,35 @@
   // the plan gives. Zero is "not on this plan" rather than "nothing today".
   const allowanceText = (a: PlanTierAllowance) => (a.unlimited ? 'Unlimited' : a.limit > 0 ? `${a.limit} / day` : '—');
 
-  // What the annual price saves against twelve monthly ones, as a whole percentage. Shown
-  // only when both prices exist and the saving is real — a "save 0%" badge is worse than
-  // none.
-  const saving = $derived.by(() => {
-    if (!monthly || !annual) return 0;
-    const full = monthly.amount_cents * 12;
-    if (full <= annual.amount_cents) return 0;
-    return Math.round(((full - annual.amount_cents) / full) * 100);
-  });
+  // What a longer price saves against the same months paid monthly, as a whole percentage.
+  // Zero when there is no real saving — a "save 0%" badge is worse than none.
+  const savingOf = (p: PublicPrice | null, months: number) => {
+    if (!monthly || !p) return 0;
+    const full = monthly.amount_cents * months;
+    if (full <= p.amount_cents) return 0;
+    return Math.round(((full - p.amount_cents) / full) * 100);
+  };
+  const tabs = $derived(
+    (
+      [
+        { id: 'month', label: 'Monthly', price: monthly, saving: 0 },
+        { id: 'quarter', label: '3 months', price: quarterly, saving: savingOf(quarterly, 3) },
+        { id: 'year', label: 'Yearly', price: annual, saving: savingOf(annual, 12) },
+      ] as const
+    ).filter((t) => t.price),
+  );
+  const PERIOD: Record<string, string> = { quarter: '3 months', year: 'year' };
+  const per = (p: PublicPrice) => PERIOD[p.interval] ?? 'month';
+  // The picked tab, or the first one sold when it is not (a deployment with no monthly price).
+  const activeTab = $derived(tabs.find((t) => t.id === interval) ?? tabs[0] ?? null);
+  const chosen = $derived(activeTab?.price ?? null);
+  // Falls back to whichever Ultra price exists, because the column's presence must depend on
+  // whether Ultra is SOLD and not on which toggle is showing. Without it, a deployment
+  // offering only a monthly Ultra loses the whole column the moment a reader flips to
+  // Yearly — the plan vanishing as a side effect of looking at the other one. The interval
+  // shown is read off the price itself, so a fallback says "$19 / month" rather than
+  // implying an annual price that does not exist.
+  const ultraChosen = $derived((activeTab?.id === 'year' ? ultraAnnual : ultraMonthly) ?? ultraMonthly ?? ultraAnnual);
 
   // What each metered feature is called here. The API's names are stable identifiers; these
   // are what a candidate would call the thing they just did.
@@ -227,46 +241,35 @@
 
   <SectionLabel text="For job seekers" class="-mb-6 text-center" />
 
-  {#if monthly && annual}
+  {#if tabs.length > 1}
     <div class="flex justify-center">
       <div
         class="inline-flex rounded-lg border border-border p-1"
         role="tablist"
         aria-label="Billing interval"
-        use:tablist={interval}
+        use:tablist={activeTab?.id}
       >
-        <button
-          type="button"
-          role="tab"
-          id="pricing-tab-month"
-          aria-selected={interval === 'month'}
-          aria-controls="pricing-plans"
-          class="rounded-md px-4 py-1.5 text-sm font-medium {interval === 'month'
-            ? 'bg-secondary text-foreground shadow-xs'
-            : 'text-muted-foreground'}"
-          onclick={() => (interval = 'month')}
-        >
-          Monthly
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="pricing-tab-year"
-          aria-selected={interval === 'year'}
-          aria-controls="pricing-plans"
-          class="rounded-md px-4 py-1.5 text-sm font-medium {interval === 'year'
-            ? 'bg-secondary text-foreground shadow-xs'
-            : 'text-muted-foreground'}"
-          onclick={() => (interval = 'year')}
-        >
-          Yearly
-          {#if saving > 0}
-            <!-- The saving is the reason to pick this tab, so it gets the accent, not a fade. -->
-            <span class="ml-1 rounded-full bg-brand-muted px-1.5 py-0.5 text-xs font-semibold text-brand-strong"
-              >−{saving}%</span
-            >
-          {/if}
-        </button>
+        {#each tabs as t (t.id)}
+          <button
+            type="button"
+            role="tab"
+            id="pricing-tab-{t.id}"
+            aria-selected={activeTab?.id === t.id}
+            aria-controls="pricing-plans"
+            class="rounded-md px-4 py-1.5 text-sm font-medium {activeTab?.id === t.id
+              ? 'bg-secondary text-foreground shadow-xs'
+              : 'text-muted-foreground'}"
+            onclick={() => (interval = t.id)}
+          >
+            {t.label}
+            {#if t.saving > 0}
+              <!-- The saving is the reason to pick this tab, so it gets the accent, not a fade. -->
+              <span class="ml-1 rounded-full bg-brand-muted px-1.5 py-0.5 text-xs font-semibold text-brand-strong"
+                >−{t.saving}%</span
+              >
+            {/if}
+          </button>
+        {/each}
       </div>
     </div>
   {/if}
@@ -302,12 +305,12 @@
   <!-- Three tracks only when there is a third card to fill one: a grid fixed at
      lg:grid-cols-3 with two children leaves the third an empty gap on wide screens instead
      of the two cards sharing the row the way they already do at the sm breakpoint.
-     The billing-interval tabs above (rendered only when both intervals are sold) control
+     The billing-interval tabs above (rendered when more than one interval is sold) control
      the prices on these cards, so the grid is their tabpanel. -->
   <div
     id="pricing-plans"
-    role={monthly && annual ? 'tabpanel' : undefined}
-    aria-labelledby={monthly && annual ? `pricing-tab-${interval}` : undefined}
+    role={tabs.length > 1 ? 'tabpanel' : undefined}
+    aria-labelledby={tabs.length > 1 ? `pricing-tab-${activeTab?.id}` : undefined}
     class="grid gap-4 sm:grid-cols-2 {ultraChosen ? 'lg:grid-cols-3' : ''}"
   >
     <!-- Free. As tall as its own content (`self-start`): stretched to Pro's height it opened a
@@ -342,9 +345,7 @@
                 >{formatMinorUnits(next, chosen.currency, undefined, { trimWhole: true })}</s
               >{/if}
             {money(chosen)}
-            <span class="text-base font-normal text-muted-foreground"
-              >/ {chosen.interval === 'year' ? 'year' : 'month'}</span
-            >
+            <span class="text-base font-normal text-muted-foreground">/ {per(chosen)}</span>
           </p>
           {#if next}
             <p class="text-sm font-medium text-brand">
@@ -442,9 +443,7 @@
           <h2 class="text-lg font-semibold">Ultra</h2>
           <p class="text-3xl font-semibold tracking-tight">
             {money(ultraChosen)}
-            <span class="text-base font-normal text-muted-foreground"
-              >/ {ultraChosen.interval === 'year' ? 'year' : 'month'}</span
-            >
+            <span class="text-base font-normal text-muted-foreground">/ {per(ultraChosen)}</span>
           </p>
           <p class="text-sm text-muted-foreground">
             Everything in Pro, and apply to as many jobs as you like, unattended.

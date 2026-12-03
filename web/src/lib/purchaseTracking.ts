@@ -60,3 +60,29 @@ export function claimCheckoutPurchase(
     return null;
   }
 }
+
+// The in-app page visited before the current one. Paywalls link to /pricing and /my/plan without
+// saying who sent the visitor, so the checkout reports this alongside its own page.
+let previousPath = '';
+
+export function notePreviousPath(from: string, to: string): void {
+  if (from !== to) previousPath = from;
+}
+
+/** Where a checkout was opened: this page, and the in-app page (or, after a full load, the
+ *  referring path or host) that led to it. Paths only; a query string can carry a token. */
+export function checkoutOrigin(
+  loc: Pick<Location, 'pathname' | 'origin'>,
+  referrer: string,
+): { source: string; from: string } {
+  let from = previousPath;
+  if (!from && referrer) {
+    try {
+      const ref = new URL(referrer);
+      from = ref.origin === loc.origin ? ref.pathname : ref.host;
+    } catch {
+      // A malformed referrer is simply not reported.
+    }
+  }
+  return { source: loc.pathname, from };
+}

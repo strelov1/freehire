@@ -351,9 +351,10 @@ type SearchResult struct {
 var ErrBadQuery = errors.New("bad query")
 
 // ErrBusy marks a query Meilisearch turned away because its search queue was full (503,
-// "Too many search requests running at the same time"): the engine is overloaded or briefly
-// stalled, e.g. while an index compaction finishes. Handlers answer 503 with Retry-After and
-// do not report it as a fault (see handler.classify). Match with errors.Is.
+// "Too many search requests running at the same time") or timed it out in that queue (408,
+// with an empty body): the engine is overloaded or briefly stalled, e.g. while an index
+// compaction or the last batches of a full rebuild finish. Handlers answer 503 with
+// Retry-After and do not report it as a fault (see handler.classify). Match with errors.Is.
 var ErrBusy = errors.New("search engine busy")
 
 // BusyRetryAfter is how long Meilisearch asks a turned-away caller to wait.
@@ -361,7 +362,8 @@ const BusyRetryAfter = 10 * time.Second
 
 func isBusy(err error) bool {
 	var me *meilisearch.Error
-	return errors.As(err, &me) && me.StatusCode == http.StatusServiceUnavailable
+	return errors.As(err, &me) &&
+		(me.StatusCode == http.StatusServiceUnavailable || me.StatusCode == http.StatusRequestTimeout)
 }
 
 // isBadRequest reports whether err is a Meilisearch API rejection with a 400
@@ -374,7 +376,7 @@ func isBadRequest(err error) bool {
 
 // queryErr reports a query failure under the caller's op prefix. Cancellation and
 // deadlines take priority over engine errors so a disconnected client does not
-// read as a fault. A 400 is tagged ErrBadQuery and a 503 ErrBusy.
+// read as a fault. A 400 is tagged ErrBadQuery and a 503 or 408 ErrBusy.
 // A free function because disjunctiveFacetCounts is one and has no client in scope.
 func queryErr(ctx context.Context, op string, err error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
