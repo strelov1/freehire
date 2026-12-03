@@ -1,12 +1,14 @@
 package aggregators
 
 import (
+	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 
 	"context"
 	"encoding/xml"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -127,5 +129,30 @@ func TestJoveoRejectsANonHTTPSBoard(t *testing.T) {
 	}
 	if err := src.ValidateBoard(joveoTestFeedURL); err != nil {
 		t.Errorf("ValidateBoard(feed URL) = %v", err)
+	}
+}
+
+func TestJoveoFallsBackToTheFeedCategoryOnlyForAnUnplacedTitle(t *testing.T) {
+	for _, c := range []struct{ title, feedCategory, want string }{
+		// The title dictionary places it: the pipeline decides, the adapter stays silent.
+		{"Graphic Designer (Remote)", "Design & Graphics", ""},
+		// The title says nothing the dictionary knows: the feed's category fills it.
+		{"Document Specialist (Remote)", "3D & CAD", "creative"},
+		{"HubSpot Consultant", "CRM & Sales", "sales"},
+		// An unknown feed value leaves it to the pipeline.
+		{"Document Specialist (Remote)", "Something New", ""},
+	} {
+		got := joveoJob{Title: c.title, Category: c.feedCategory}.category()
+		if got != c.want {
+			t.Errorf("category(%q, %q) = %q, want %q", c.title, c.feedCategory, got, c.want)
+		}
+	}
+}
+
+func TestJoveoCategoriesAreVocabularyValues(t *testing.T) {
+	for feed, cat := range joveoCategories {
+		if !slices.Contains(vocab.CategoryValues, cat) {
+			t.Errorf("%q maps to %q, not a vocab.CategoryValues member", feed, cat)
+		}
 	}
 }
