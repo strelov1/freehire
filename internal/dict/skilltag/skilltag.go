@@ -69,7 +69,7 @@ var urlRE = regexp.MustCompile(`(?i)\b(?:https?://|www\.)\S+`)
 // ("AI tools", "accessibility standards", "WCAG") is left alone, and so is "train AI
 // models": that is the duty of an ML engineer as often as the pitch of a gig.
 var notASkillRE = regexp.MustCompile(`(?i)\baccessibility\s+permissions?\b` +
-	`|\bteach(?:es|ing)?\s+(?:the\s+)?(?:ai|artificial intelligence)\s+(?:systems?|models?)\b` +
+	`|\bhelps?\s+teach\s+(?:the\s+)?(?:ai|artificial intelligence)\s+(?:systems?|models?)\b` +
 	`|\bhow\s+(?:ai|artificial intelligence)\s+learns\b`)
 
 // stripMarkup drops HTML tags, URLs, phrases that only spell a skill (notASkillRE) and
