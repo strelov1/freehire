@@ -7,7 +7,10 @@ settings:
 overrides:
   undici@>=7.0.0 <7.30.1: 7.30.1
   undici@>=8.0.0 <8.12.4: 8.12.4
-  tar@>=7.5.22 <8.0.0: 7.5.21
+  '@typespec/compiler>tar': 8.0.5
+
+patchedDependencies:
+  '@typespec/compiler@1.17.0': 48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef
 
 importers:
 
@@ -21,16 +24,16 @@ importers:
         version: 21.2.4
       '@typespec/compiler':
         specifier: ^1.17.0
-        version: 1.17.0
+        version: 1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)
       '@typespec/http':
         specifier: ^1.17.0
-        version: 1.17.0(@typespec/compiler@1.17.0)
+        version: 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))
       '@typespec/openapi':
         specifier: ^1.17.0
-        version: 1.17.0(@typespec/compiler@1.17.0)(@typespec/http@1.17.0(@typespec/compiler@1.17.0))
+        version: 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)))
       '@typespec/openapi3':
         specifier: ^1.17.0
-        version: 1.17.0(@typespec/compiler@1.17.0)(@typespec/http@1.17.0(@typespec/compiler@1.17.0))(@typespec/openapi@1.17.0(@typespec/compiler@1.17.0)(@typespec/http@1.17.0(@typespec/compiler@1.17.0)))
+        version: 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)))(@typespec/openapi@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))))
       knip:
         specifier: ^6.33.0
         version: 6.33.0
@@ -214,10 +217,6 @@ packages:
     peerDependenciesMeta:
       '@types/node':
         optional: true
-
-  '@isaacs/fs-minipass@4.0.1':
-    resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
-    engines: {node: '>=18.0.0'}
 
   '@napi-rs/wasm-runtime@1.2.3':
     resolution: {integrity: sha512-UMduMbqO5s5zF2NkNacMT/yK5Y5QiKvWr2+50bzIIxFDwVJ2h49b+oyjaCGPhJxd2/gC2x39EHv/gHVuu36x2Q==}
@@ -659,10 +658,6 @@ packages:
   change-case@5.4.4:
     resolution: {integrity: sha512-HRQyTk2/YPEkt9TnUPbOpr64Uw3KOicFWPVBb+xiHvd6eBx/qPr9xqfBFDT8P2vWsvvz4jbEkfDe71W3VyNu2w==}
 
-  chownr@3.0.0:
-    resolution: {integrity: sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==}
-    engines: {node: '>=18'}
-
   cli-width@4.1.0:
     resolution: {integrity: sha512-ouuZd4/dm2Sw5Gmqy6bGyNNNe1qt9RpmxveLSO7KcgsTnU7RXfsw+/bukWGo1abgBiMAic068rclZsO4IWmmxQ==}
     engines: {node: '>= 12'}
@@ -840,14 +835,6 @@ packages:
     resolution: {integrity: sha512-7o1wEA2RyMP7Iu7GNba9vc0RWWGACJOCZBJX2GJWip0ikV+wcOsgVuY9uE8CPiyQhkGFSlhuSkZPavN7u1c2Fw==}
     engines: {node: '>=10'}
 
-  minipass@7.1.3:
-    resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
-    engines: {node: '>=16 || 14 >=14.17'}
-
-  minizlib@3.1.0:
-    resolution: {integrity: sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==}
-    engines: {node: '>= 18'}
-
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
 
@@ -967,9 +954,9 @@ packages:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
 
-  tar@7.5.21:
-    resolution: {integrity: sha512-XdhtCvlMywwxpCW8YEq3lOXBJpUPTR2OHHcwLPO3HwsJqOHa2Ok/oJ7ruGzp+JrKoRPVCzJwAdEjqLW/vNRPHA==}
-    engines: {node: '>=18'}
+  tar@8.0.5:
+    resolution: {integrity: sha512-iYroSHv/iVs5Bfy7uXCZVTye64oecqEETP3jvxksDcJlf8E3hreHYyhT+Qu7b+JgniditLaQbk4ZujNAnPEX9w==}
+    engines: {node: '>=22'}
 
   temporal-polyfill@1.0.8:
     resolution: {integrity: sha512-RCCGa0GddT099XG49ijdD0tDf86L8vfuZun1+JyJiO4Y2NP9PACQsG0OnvNPXwVLisdvhr/zqL2nhKQmXXx08A==}
@@ -1051,10 +1038,6 @@ packages:
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
     engines: {node: '>=10'}
-
-  yallist@5.0.0:
-    resolution: {integrity: sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==}
-    engines: {node: '>=18'}
 
   yaml-ast-parser@0.0.43:
     resolution: {integrity: sha512-2PTINUwsRqSd+s8XxKaJWQlUuEMHJQyEuh2edBbW8KNJz0SJPwUSD2zRWqezFEdN7IzAgeuYHFUCF7o8zRdZ0A==}
@@ -1273,10 +1256,6 @@ snapshots:
       '@inquirer/type': 4.2.1
 
   '@inquirer/type@4.2.1': {}
-
-  '@isaacs/fs-minipass@4.0.1':
-    dependencies:
-      minipass: 7.1.3
 
   '@napi-rs/wasm-runtime@1.2.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)':
     dependencies:
@@ -1521,11 +1500,11 @@ snapshots:
       tslib: 2.8.1
     optional: true
 
-  '@typespec/asset-emitter@0.79.3(@typespec/compiler@1.17.0)':
+  '@typespec/asset-emitter@0.79.3(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))':
     dependencies:
-      '@typespec/compiler': 1.17.0
+      '@typespec/compiler': 1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)
 
-  '@typespec/compiler@1.17.0':
+  '@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)':
     dependencies:
       '@babel/code-frame': 8.0.6
       '@inquirer/checkbox': 5.2.8
@@ -1540,7 +1519,7 @@ snapshots:
       picocolors: 1.1.1
       prettier: 3.9.10
       semver: 7.8.6
-      tar: 7.5.21
+      tar: 8.0.5
       temporal-polyfill: 1.0.8
       vscode-languageserver: 10.1.2
       vscode-languageserver-textdocument: 1.0.16
@@ -1549,26 +1528,26 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@typespec/http@1.17.0(@typespec/compiler@1.17.0)':
+  '@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))':
     dependencies:
-      '@typespec/compiler': 1.17.0
+      '@typespec/compiler': 1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)
 
-  '@typespec/openapi3@1.17.0(@typespec/compiler@1.17.0)(@typespec/http@1.17.0(@typespec/compiler@1.17.0))(@typespec/openapi@1.17.0(@typespec/compiler@1.17.0)(@typespec/http@1.17.0(@typespec/compiler@1.17.0)))':
+  '@typespec/openapi3@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)))(@typespec/openapi@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))))':
     dependencies:
       '@scalar/json-magic': 0.13.5
       '@scalar/openapi-parser': 0.29.20
       '@scalar/openapi-types': 0.9.8
       '@scalar/types': 0.19.0
-      '@typespec/asset-emitter': 0.79.3(@typespec/compiler@1.17.0)
-      '@typespec/compiler': 1.17.0
-      '@typespec/http': 1.17.0(@typespec/compiler@1.17.0)
-      '@typespec/openapi': 1.17.0(@typespec/compiler@1.17.0)(@typespec/http@1.17.0(@typespec/compiler@1.17.0))
+      '@typespec/asset-emitter': 0.79.3(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))
+      '@typespec/compiler': 1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)
+      '@typespec/http': 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))
+      '@typespec/openapi': 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)))
       yaml: 2.9.0
 
-  '@typespec/openapi@1.17.0(@typespec/compiler@1.17.0)(@typespec/http@1.17.0(@typespec/compiler@1.17.0))':
+  '@typespec/openapi@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))(@typespec/http@1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)))':
     dependencies:
-      '@typespec/compiler': 1.17.0
-      '@typespec/http': 1.17.0(@typespec/compiler@1.17.0)
+      '@typespec/compiler': 1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef)
+      '@typespec/http': 1.17.0(@typespec/compiler@1.17.0(patch_hash=48b348578092231736caa4fc67f6d6e748e6ff5c27d4a055aac2de7a1f719eef))
 
   agent-base@7.1.4: {}
 
@@ -1606,8 +1585,6 @@ snapshots:
   callsites@3.1.0: {}
 
   change-case@5.4.4: {}
-
-  chownr@3.0.0: {}
 
   cli-width@4.1.0: {}
 
@@ -1764,12 +1741,6 @@ snapshots:
     dependencies:
       brace-expansion: 2.1.7
 
-  minipass@7.1.3: {}
-
-  minizlib@3.1.0:
-    dependencies:
-      minipass: 7.1.3
-
   ms@2.1.3: {}
 
   mustache@4.2.0: {}
@@ -1906,13 +1877,7 @@ snapshots:
 
   tagged-tag@1.0.0: {}
 
-  tar@7.5.21:
-    dependencies:
-      '@isaacs/fs-minipass': 4.0.1
-      chownr: 3.0.0
-      minipass: 7.1.3
-      minizlib: 3.1.0
-      yallist: 5.0.0
+  tar@8.0.5: {}
 
   temporal-polyfill@1.0.8:
     dependencies:
@@ -1975,8 +1940,6 @@ snapshots:
       strip-ansi: 7.2.0
 
   y18n@5.0.8: {}
-
-  yallist@5.0.0: {}
 
   yaml-ast-parser@0.0.43: {}
 
