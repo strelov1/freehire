@@ -56,7 +56,7 @@ typography:
     fontSize: "1.25rem"
     fontWeight: 600
     lineHeight: 1.25
-  title:
+  card-title:
     fontFamily: "ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
     fontSize: "1.125rem"
     fontWeight: 600
@@ -146,7 +146,7 @@ components:
     height: "36px"
   input:
     textColor: "{colors.foreground}"
-    typography: "{typography.body-sm}"
+    typography: "{typography.body}"
     rounded: "{rounded.lg}"
     padding: "0 12px"
     height: "36px"
@@ -225,8 +225,9 @@ borders on the page, and the **-muted** soft tint behind `-strong` text.
   too light to read.
 - **Oat Milk** (`brand-muted`, #e5eacd): soft tint behind `brand-strong` text in brand badges
   and chips.
-- **Pale Oats** (`brand-ring`, #b2c248): an outline on brand surfaces only; too pale for a
-  focus ring on the page (1.9:1).
+- **Pale Oats** (`brand-ring`, #b2c248): in light, an outline on brand surfaces only; too pale
+  for a focus ring on the page (1.9:1). In dark, `ring` and `brand-ring` share one value,
+  oklch(0.6 0.09 118), so the dark focus ring is this colour.
 
 ### Neutral
 - **Canvas** (`background`, oklch(0.997 0.003 130)): the single page fill, a hair warm.
@@ -275,7 +276,7 @@ Hierarchy comes from size and weight, never from a second display face.
 - **Display** (700, 36px, 1.25): hero heading. Hero subheading is 30px.
 - **Headline** (700, 24px, 1.25): page headings.
 - **Section** (600, 20px, 1.25): section headings.
-- **Title** (600, 18px, 1.25): card titles.
+- **Card title** (600, 18px, 1.25): card titles.
 - **Body** (400, 16px, 1.5): body text; 1.75 line-height for long-form reading (blog `prose`).
 - **Body small** (400, 14px, 1.5): secondary text, buttons, and input text from `sm` up.
 - **Label** (500, 12px): badges, chips, section labels, captions, fine print.
@@ -344,7 +345,8 @@ App code imports every primitive from `#lib/ui`, never from `freehire-design-sys
 
 ### Inputs / Fields
 - 36px high, 10px radius, `input`-coloured border, transparent fill (`input / 30%` in dark),
-  12px horizontal padding, muted placeholder.
+  12px horizontal padding, muted placeholder. Text is 16px below `sm` and 14px from `sm` up,
+  set globally in `app.css`; don't add a `text-sm` to an input.
 - **Focus:** the border turns `ring` and a 2px ring appears. Wrap a control in `FormField` for its
   label, description, error and ARIA wiring.
 
