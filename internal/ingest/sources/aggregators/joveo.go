@@ -1,6 +1,7 @@
 package aggregators
 
 import (
+	"github.com/strelov1/freehire/internal/dict/classify"
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 
 	"context"
@@ -68,6 +69,38 @@ type joveoJob struct {
 	Title       string `xml:"title"`
 	Description string `xml:"description"`
 	URL         string `xml:"url"`
+	Category    string `xml:"category"`
+}
+
+// joveoCategories maps the feed's own <category> (the advertiser's product line, one per
+// posting) into vocab.CategoryValues. It is the fallback for a title the classify dictionary
+// cannot place ("Document Specialist", "HubSpot Consultant"): without a category a posting is
+// withheld from search. The title still decides when it resolves, because it is the finer
+// signal ("3D & CAD" holds both drafters and 3D artists). An unmapped value leaves the
+// category to the pipeline.
+var joveoCategories = map[string]string{
+	"Finance & Accounting":         "finance",
+	"Automation":                   "operations",
+	"Video":                        "creative",
+	"Productivity & Collaboration": "administration",
+	"Website Builders":             "design",
+	"Design & Graphics":            "design",
+	"Customer Support":             "support",
+	"E-commerce":                   "retail",
+	"Development":                  "software_engineering",
+	"Project Management":           "project_management",
+	"Cloud Infrastructure":         "devops",
+	"Data & Analytics":             "data_analytics",
+	"3D & CAD":                     "creative",
+	"CRM & Sales":                  "sales",
+}
+
+// category is the feed's category, used only when the title resolves none.
+func (p joveoJob) category() string {
+	if classify.Parse(p.Title).Category != "" {
+		return ""
+	}
+	return joveoCategories[strings.TrimSpace(p.Category)]
 }
 
 // Fetch reads the whole feed. A feed left with no usable job (none listed, or every row missing
@@ -139,6 +172,7 @@ func (p joveoJob) toJob(id string) kit.Job {
 		Description: strings.TrimSpace(p.Description),
 		Remote:      true,
 		WorkMode:    "remote",
+		Category:    p.category(),
 		// "2026-12-03 17:35:43.000 UTC"
 		PostedAt: kit.ParseLayout("2006-01-02 15:04:05.000 MST", strings.TrimSpace(p.Date)),
 	}
