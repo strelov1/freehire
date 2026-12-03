@@ -170,3 +170,19 @@ func TestTitleCategoryReportsItsNominalWeightWhenUnavailable(t *testing.T) {
 		t.Errorf("weight = %d, want the nominal %d", c.Weight, WeightTitle)
 	}
 }
+
+func TestTitleCategoryCreditsFieldOfForeignLanguageTitle(t *testing.T) {
+	score := titleCategory("Operador(a) de Caixa", "JANE DOE\nOperador(a) de Caixa at Mercado\nServed customers.")
+
+	if score.Earned != score.Weight {
+		t.Errorf("earned %d of %d, want full marks: %+v", score.Earned, score.Weight, score)
+	}
+}
+
+func TestTitleCategoryCreditsFallbackRoleBesideMainTableRole(t *testing.T) {
+	score := titleCategory("Preventista", "Preventista\nBackend Engineer")
+
+	if score.Earned != score.Weight {
+		t.Errorf("earned %d of %d, want full marks: %+v", score.Earned, score.Weight, score)
+	}
+}
