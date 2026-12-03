@@ -167,3 +167,22 @@ func TestAReplacedPriceIsKeptButNotSold(t *testing.T) {
 		t.Fatal("an unreadable Ultra tier let the replaced Pro price be sold")
 	}
 }
+
+// A quarterly price is Stripe's "month" x3; read as "month" it would knock the monthly price
+// off the page, since only one price per tier and interval is listed.
+func TestPublicPricesListAQuarterBesideTheMonth(t *testing.T) {
+	s, _ := pricedService(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/price_pro_quarterly") {
+			_, _ = w.Write([]byte(`{"id":"price_pro_quarterly","unit_amount":2200,"currency":"usd","recurring":{"interval":"month","interval_count":3}}`))
+			return
+		}
+		_, _ = w.Write([]byte(monthlyPriceBody))
+	})
+	s.cfg.Prices = []string{"price_pro_monthly", "price_pro_quarterly"}
+
+	got := s.PublicPrices(context.Background())
+	if len(got) != 2 || got[0].Interval != "month" || got[1].Interval != "quarter" || got[1].AmountCents != 2200 {
+		t.Fatalf("want the monthly and the quarterly price, got %+v", got)
+	}
+}

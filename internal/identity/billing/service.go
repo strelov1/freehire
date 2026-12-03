@@ -266,7 +266,7 @@ func NewWithBase(cfg Config, q *db.Queries, baseURL string) *Service {
 //
 // The returned Discount is what was actually APPLIED: an in-place update never applies one, and
 // echoing the input would tell a subscriber a discount was used when their bill never showed it.
-func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string, discount Discount, recordFeedback bool) (string, Discount, error) {
+func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string, discount Discount, recordFeedback bool, meta map[string]string) (string, Discount, error) {
 	if !s.cfg.CanCheckout() {
 		return "", Discount{}, ErrNoCheckout
 	}
@@ -347,7 +347,7 @@ func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string,
 
 	// Success and cancel differ by one marker; see Config.SuccessURL.
 	session, err := s.client.createCheckoutSession(ctx, userID, "",
-		priceID, s.cfg.SuccessURL(), s.cfg.ReturnURL(), customerID, couponID)
+		priceID, s.cfg.SuccessURL(), s.cfg.ReturnURL(), customerID, couponID, meta)
 	if err != nil {
 		return "", Discount{}, err
 	}

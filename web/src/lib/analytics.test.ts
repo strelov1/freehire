@@ -195,8 +195,17 @@ describe('track → Google Analytics', () => {
     const analytics = await freshAnalytics();
     analytics.initTrackers({ key: '', apiHost: '/ingest' });
     analytics.track('job_apply', { slug: 'x', source: 'greenhouse' });
-    expect(lastCommand()).toEqual(['event', 'job_apply', { slug: 'x', source: 'greenhouse' }]);
+    expect(lastCommand()).toEqual(['event', 'job_apply', { slug: 'x', job_source: 'greenhouse' }]);
     expect(Object.prototype.toString.call(queued().at(-1))).toBe('[object Arguments]');
+  });
+
+  it('never sends `source`, which gtag would take as the session campaign source', async () => {
+    const analytics = await freshAnalytics();
+    analytics.initTrackers({ key: '', apiHost: '/ingest' });
+    analytics.track('job_view', { slug: 'x', source: 'workday' });
+    expect(lastCommand()[2]).not.toHaveProperty('source');
+    analytics.track('job_view', { slug: 'x' });
+    expect(lastCommand()[2]).toEqual({ slug: 'x' });
   });
 
   it('renames the funnel steps to the events GA4 reports on', async () => {
@@ -208,6 +217,18 @@ describe('track → Google Analytics', () => {
     expect(lastCommand()).toEqual(['event', 'begin_checkout', { price_id: 'default' }]);
     analytics.track('subscribe', { plan: 'pro' });
     expect(lastCommand()).toEqual(['event', 'purchase', { plan: 'pro' }]);
+  });
+
+  it('tags GA with the account id, even when sign-in came before GA started', async () => {
+    const analytics = await freshAnalytics();
+    analytics.identifyUser({ id: 42 });
+    expect(queued()).toHaveLength(0);
+    analytics.initTrackers({ key: '', apiHost: '/ingest' });
+    expect(queued().map((c) => Array.from(c as ArrayLike<unknown>))).toContainEqual(['set', { user_id: '42' }]);
+    analytics.resetIdentity();
+    expect(lastCommand()).toEqual(['set', { user_id: null }]);
+    analytics.identifyUser({ id: 7 });
+    expect(lastCommand()).toEqual(['set', { user_id: '7' }]);
   });
 
   it('keeps the typed search text out of GA', async () => {
