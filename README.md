@@ -39,11 +39,14 @@
 </a>
 <a href="https://trendshift.io/repositories/55060?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-55060" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/55060" alt="strelov1%2Ffreehire | Trendshift" width="250" height="55"/></a>
 
+<!-- Datacircle's ranking and our sponsor, side by side. Byteful's link is their own,
+     UTM tags included, as they asked for it. -->
 <a href="https://datacircle.dev/best-full-job-posting-api"><img src="docs/assets/readme-datacircle.svg" alt="Freehire ranked #1 for job postings APIs by Datacircle in November 2026" width="250" height="54"></a>
+<a href="https://byteful.com/?utm_source=github&amp;utm_medium=github-sponsor&amp;utm_campaign=freehire_github_sponsorship"><img src="docs/assets/readme-byteful.svg" alt="Sponsored by Byteful: ethical proxies. Code FREEHIRE10 for 10% off residential proxies" width="250" height="54"></a>
 
 <br>
 
-<a href="https://www.linkedin.com/in/istrelov/"><img src="docs/assets/readme-linkedin.svg" alt="Follow Igor Strelov on LinkedIn" width="250" height="54"></a>
+<a href="https://www.linkedin.com/in/istrelov/"><img src="docs/assets/readme-linkedin.svg" alt="Follow Ilya Strelov on LinkedIn" width="250" height="54"></a>
 <a href="https://x.com/strelov1"><img src="docs/assets/readme-x.svg" alt="Follow @strelov1 on X" width="250" height="54"></a>
 <a href="https://discord.gg/79cgB9RRfx"><img src="docs/assets/readme-discord.svg" alt="Join the Freehire Discord community" width="250" height="54"></a>
 
