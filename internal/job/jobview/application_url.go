@@ -46,7 +46,7 @@ func originalPosting(f job.Fields) string {
 	if f.ApplicationURL == "" || f.ApplicationURL == f.URL || job.IsDirectApply(f.Source, f.ExternalID) {
 		return ""
 	}
-	return outboundurl.Tag(f.URL)
+	return outboundurl.TagFor(f.Source, f.URL)
 }
 
 // HideOrigin drops the employer's own links (URL, SourceURL) from a job served on a public
