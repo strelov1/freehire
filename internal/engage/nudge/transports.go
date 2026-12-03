@@ -318,15 +318,15 @@ func (n emailCopy) batchCopy(kind string, count int) (subject, head, pre, lead s
 // UTM source.
 func (n emailCopy) batchCTA(kind string) (url, label string) {
 	path, label := batchDestination(kind)
-	return n.origin + path + "?utm_source=email", label
+	return n.origin + path + "?utm_source=email&utm_medium=email", label
 }
 
 // jobURL is the on-platform freehire job page, tagged with an email UTM source.
 func (n emailCopy) jobURL(m Message) string {
 	if stoppedAttempt(m.Kind) {
-		return n.origin + "/my/tracking/" + m.Slug + "?utm_source=email&tab=auto_apply"
+		return n.origin + "/my/tracking/" + m.Slug + "?utm_source=email&utm_medium=email&tab=auto_apply"
 	}
-	return n.origin + "/jobs/" + m.Slug + "?utm_source=email"
+	return n.origin + "/jobs/" + m.Slug + "?utm_source=email&utm_medium=email"
 }
 
 // stoppedAttempt is a kind whose job links open the application chat, where a stopped
@@ -389,9 +389,9 @@ var bodies = template.Must(mailtpl.Partials().New("nudge").Parse(`
 `))
 
 func (n emailCopy) renderOne(m Message, unsubscribe string) (subject, htmlBody, textBody string, err error) {
-	trackingURL := n.origin + "/my/tracking?utm_source=email"
-	jobURL := n.origin + "/jobs/" + m.Slug + "?utm_source=email"
-	applicationURL := n.origin + "/my/tracking/" + m.Slug + "?utm_source=email"
+	trackingURL := n.origin + "/my/tracking?utm_source=email&utm_medium=email"
+	jobURL := n.origin + "/jobs/" + m.Slug + "?utm_source=email&utm_medium=email"
+	applicationURL := n.origin + "/my/tracking/" + m.Slug + "?utm_source=email&utm_medium=email"
 
 	// block names the body template; head and pre are the heading and inbox preview.
 	var block, head, pre string

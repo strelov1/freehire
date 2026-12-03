@@ -196,7 +196,7 @@ func TestReminderLinks_PageOnlyJobKeepsItsPage(t *testing.T) {
 	if got, want := newTelegramCopy("https://freehire.me").jobURL(m), "https://freehire.me/jobs/native-acme?utm_source=telegram-bot"; got != want {
 		t.Errorf("telegram jobURL = %q, want %q", got, want)
 	}
-	if got, want := newEmailCopy("https://freehire.me").jobURL(m), "https://freehire.me/jobs/native-acme?utm_source=email"; got != want {
+	if got, want := newEmailCopy("https://freehire.me").jobURL(m), "https://freehire.me/jobs/native-acme?utm_source=email&utm_medium=email"; got != want {
 		t.Errorf("email jobURL = %q, want %q", got, want)
 	}
 }
