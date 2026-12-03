@@ -24,6 +24,9 @@ func TestParse_GigBoilerplateIsNotASkill(t *testing.T) {
 		{"ai as a requirement",
 			"Build features with Python and AI tools; you will train AI models on our data.",
 			[]string{"ai", "python"}, nil},
+		{"explaining how ai is trained",
+			"Python engineer: explain how AI is trained and evaluated.",
+			[]string{"ai", "python"}, nil},
 	}
 	for _, c := range cases {
 		got := Parse(c.in)
