@@ -1,8 +1,6 @@
 package aggregators
 
 import (
-	"github.com/strelov1/freehire/internal/ingest/sources/kit"
-
 	"compress/gzip"
 	"context"
 	"encoding/xml"
@@ -11,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"golang.org/x/net/html/charset"
 )
 
@@ -79,7 +78,7 @@ func (j joveo) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, error)
 		if err != nil {
 			return nil, fmt.Errorf("joveo: board %q: %w", e.Board, err)
 		}
-		defer zr.Close()
+		defer func() { _ = zr.Close() }()
 		r = zr
 	}
 	var feed joveoFeed

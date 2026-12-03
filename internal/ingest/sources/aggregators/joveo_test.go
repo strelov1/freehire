@@ -70,8 +70,12 @@ func TestJoveoFetchReadsFeedAndDropsJobsWithoutReference(t *testing.T) {
 func TestJoveoFetchReadsGzippedFeed(t *testing.T) {
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
-	zw.Write([]byte(`<source><job><referencenumber>1</referencenumber><url>https://x/1</url></job></source>`))
-	zw.Close()
+	if _, err := zw.Write([]byte(`<source><job><referencenumber>1</referencenumber><url>https://x/1</url></job></source>`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
 	jobs, err := joveoFetch(t, &joveoHTTP{body: buf.String()})
 	if err != nil || len(jobs) != 1 {
 		t.Fatalf("jobs=%v err=%v", jobs, err)
