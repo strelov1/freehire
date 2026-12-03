@@ -85,8 +85,8 @@ type data struct {
 func (m *Mailer) data(l Letter) (data, error) {
 	d := data{
 		Overall: l.Overall, Potential: l.Potential, Gaps: l.Gaps, Keywords: l.Keywords,
-		ReportURL:    m.baseURL + "/my/profile/cv-readiness?utm_source=email",
-		TailorURL:    m.baseURL + "/features/tailor?utm_source=email",
+		ReportURL:    m.baseURL + "/my/profile/cv-readiness?utm_source=email&utm_medium=email",
+		TailorURL:    m.baseURL + "/features/tailor?utm_source=email&utm_medium=email",
 		PortraitURL:  m.baseURL + "/ilya.jpg",
 		LinkedInIcon: m.baseURL + "/email-icon-linkedin.png",
 		LinkedInURL:  mailtpl.LinkedInURL,
@@ -96,9 +96,9 @@ func (m *Mailer) data(l Letter) (data, error) {
 			return data{}, fmt.Errorf("cvlifecycle: step %d needs the paywall hit it answers", l.Step)
 		}
 		d.AttemptGeneric, d.Attempt = l.Paywall.described()
-		d.PricingURL = m.baseURL + "/pricing?utm_source=email"
+		d.PricingURL = m.baseURL + "/pricing?utm_source=email&utm_medium=email"
 		if l.Paywall.JobSlug != "" {
-			d.JobURL = m.baseURL + "/jobs/" + url.PathEscape(l.Paywall.JobSlug) + "?utm_source=email"
+			d.JobURL = m.baseURL + "/jobs/" + url.PathEscape(l.Paywall.JobSlug) + "?utm_source=email&utm_medium=email"
 			d.JobLabel = l.Paywall.posting()
 		}
 	}
@@ -110,7 +110,7 @@ func (m *Mailer) data(l Letter) (data, error) {
 		}
 		d.Percent = l.Offer.Percent
 		d.Code = l.Offer.Code
-		d.OfferURL = m.baseURL + "/pricing?utm_source=email&promo=" + url.QueryEscape(l.Offer.Code)
+		d.OfferURL = m.baseURL + "/pricing?utm_source=email&utm_medium=email&promo=" + url.QueryEscape(l.Offer.Code)
 	}
 	return d, nil
 }
