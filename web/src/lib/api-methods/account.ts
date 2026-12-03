@@ -20,7 +20,7 @@ import type {
   WebhookConfig,
 } from '../types';
 import { track } from '../analytics';
-import { beginCheckoutTracking } from '../purchaseTracking';
+import { beginCheckoutTracking, checkoutOrigin } from '../purchaseTracking';
 import { jsonBody, query } from '../api-core';
 import type { components } from '#lib/generated/api.js';
 
@@ -60,7 +60,16 @@ export function accountApi({ call, request, requestData }: Http) {
         // Storage can be disabled independently of the payment provider.
       }
     }
-    const q = priceID ? `?price=${encodeURIComponent(priceID)}` : '';
+    const params = new URLSearchParams();
+    if (priceID) params.set('price', priceID);
+    if (typeof location !== 'undefined') {
+      const { source, from } = checkoutOrigin(location, document.referrer);
+      params.set('source', source);
+      if (from) params.set('from', from);
+    }
+    // Not params.size: Safari before 17 lacks it, which would drop the chosen price.
+    const qs = params.toString();
+    const q = qs ? `?${qs}` : '';
     // No code here. This is a GET, and `SameSite=Lax` sends the session cookie on a
     // cross-site top-level navigation — so a GET that redeemed a code would let any page
     // burn a visitor's one lifetime redemption by linking to it. Redemption is its own

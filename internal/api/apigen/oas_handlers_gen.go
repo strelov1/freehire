@@ -11791,6 +11791,14 @@ func (s *Server) handleGetBillingCheckoutRequest(args [0]string, argsEscaped boo
 					Name: "price",
 					In:   "query",
 				}: params.Price,
+				{
+					Name: "source",
+					In:   "query",
+				}: params.Source,
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
 			},
 			Raw: r,
 		}

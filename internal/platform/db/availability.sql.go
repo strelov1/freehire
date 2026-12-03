@@ -89,63 +89,14 @@ func (q *Queries) EnsureUserAvailabilityZoneFromMentor(ctx context.Context, id i
 	return err
 }
 
-const getUserAvailabilitySettings = `-- name: GetUserAvailabilitySettings :one
-SELECT user_id, timezone, booking_duration_min, booking_notice_min, updated_at FROM user_availability_settings WHERE user_id = $1
-`
-
-func (q *Queries) GetUserAvailabilitySettings(ctx context.Context, userID int64) (UserAvailabilitySetting, error) {
-	row := q.db.QueryRow(ctx, getUserAvailabilitySettings, userID)
-	var i UserAvailabilitySetting
-	err := row.Scan(
-		&i.UserID,
-		&i.Timezone,
-		&i.BookingDurationMin,
-		&i.BookingNoticeMin,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const listUserAvailability = `-- name: ListUserAvailability :many
-SELECT id, user_id, weekday, on_date, start_time, end_time, created_at FROM user_availability WHERE user_id = $1 ORDER BY id
-`
-
-// Every availability row of a user, both shapes: an override only means anything beside the
-// weekly rules it replaces.
-func (q *Queries) ListUserAvailability(ctx context.Context, userID int64) ([]UserAvailability, error) {
-	rows, err := q.db.Query(ctx, listUserAvailability, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []UserAvailability{}
-	for rows.Next() {
-		var i UserAvailability
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.Weekday,
-			&i.OnDate,
-			&i.StartTime,
-			&i.EndTime,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listUserAvailabilityForUsers = `-- name: ListUserAvailabilityForUsers :many
 SELECT id, user_id, weekday, on_date, start_time, end_time, created_at FROM user_availability
 WHERE user_id = ANY ($1::bigint[])
 ORDER BY user_id, id
 `
 
+// Every availability row of the users, both shapes: an override only means anything beside
+// the weekly rules it replaces.
 func (q *Queries) ListUserAvailabilityForUsers(ctx context.Context, userIds []int64) ([]UserAvailability, error) {
 	rows, err := q.db.Query(ctx, listUserAvailabilityForUsers, userIds)
 	if err != nil {

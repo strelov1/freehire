@@ -6,6 +6,7 @@
   import { initTheme } from '#lib/theme.svelte.js';
   import { adoptBrowserTimezone, currentUser, isAuthenticated } from '#lib/auth.svelte.js';
   import { reportSigninSession } from '#lib/webErrorTelemetry.js';
+  import { notePreviousPath } from '#lib/purchaseTracking.js';
   import { confirmTailorDialog, settleConfirmTailorDialog } from '#lib/confirmTailorDialog.svelte.js';
   import { onboardingGate, routeAccount } from '#lib/onboardingGate.svelte.js';
   import { isAccountArea, isFullBleedRoute } from '#lib/shellLayout.js';
@@ -197,10 +198,11 @@
     if (confirmTailorDialog.open) settleConfirmTailorDialog(false);
   });
 
-  afterNavigate(({ shallow }) => {
+  afterNavigate(({ shallow, from, to }) => {
     // SvelteKit 3 fires this for shallow routing too; a filter's URL write is not a
     // pageview.
     if (shallow) return;
+    if (from && to) notePreviousPath(from.url.pathname, to.url.pathname);
     capturePageview();
     syncReplayForRoute(page.url.pathname);
   });
