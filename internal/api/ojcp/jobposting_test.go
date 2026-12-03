@@ -140,10 +140,15 @@ func TestCeruleanPostingLinksAndCreditsTheOriginal(t *testing.T) {
 	const listing = "https://ceruleanjobs.com/jobs/example-software-engineer/"
 	for _, employerURL := range []string{"", "https://employer.example/jobs/8"} {
 		row := openPostingRow()
-		row.Source, row.URL, row.ApplicationUrl = "cerulean", listing, employerURL
+		row.Source, row.ExternalID, row.URL, row.ApplicationUrl = "cerulean", "example-software-engineer", listing, employerURL
 		posting := projector().JobPosting(viewOf(row), nil)
-		if posting.URL != listing+"?utm_source=freehire.me&utm_medium=feed&utm_campaign=jobs-feed" || !strings.Contains(posting.AgentNotes, "Listed on Cerulean.") || posting.OfficialJobURL != "" {
+		wantPage := testOrigin + "/jobs/" + row.PublicSlug
+		wantApply := testOrigin + "/api/v1/go/" + row.PublicSlug + "?src=ojcp"
+		if posting.URL != wantPage || !strings.Contains(posting.AgentNotes, "Listed on Cerulean: "+listing) || posting.OfficialJobURL != "" {
 			t.Fatalf("url=%q notes=%q official_job_url=%q", posting.URL, posting.AgentNotes, posting.OfficialJobURL)
+		}
+		if len(posting.ApplyPaths) != 1 || posting.ApplyPaths[0].URL != wantApply {
+			t.Fatalf("apply_paths=%+v, want counted FreeHire redirect %q", posting.ApplyPaths, wantApply)
 		}
 	}
 }

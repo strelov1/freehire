@@ -131,7 +131,7 @@ func pacedPasses(client *http.Client) []pacedPass {
 		jobtechPass(client, jobtechAdAPI),
 		linkedInPass(linkedInClient(client)),
 		dicePass(client),
-		ceruleanPass(client, ceruleanSearchAPI),
+		ceruleanPass(client, ceruleanJobsAPI),
 		workdayPass(client),
 	}, catalogStatusPasses(client)...)
 }

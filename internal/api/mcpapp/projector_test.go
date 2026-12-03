@@ -98,21 +98,18 @@ func TestCeruleanResearchAndCardsKeepTheSourceCitation(t *testing.T) {
 	const employer = "https://employer.example/apply/123"
 	p := NewProjector(testOrigin)
 	row := aJob(t, func(j *db.Job) {
-		j.Source, j.URL, j.ApplicationUrl = "cerulean", listing, employer
+		j.Source, j.ExternalID, j.URL, j.ApplicationUrl = "cerulean", "netjets-software-engineer-columbus-2026-11-23", listing, employer
 	})
 	summary := p.JobSummary(row)
 	detail := p.JobDetail(row, nil)
 	hit := researchResults(SearchJobsResult{Jobs: []JobSummary{summary}}).Results[0]
 	doc := researchDocument(detail)
-	const referral = listing + "?utm_source=freehire.me&utm_medium=feed&utm_campaign=jobs-feed"
-	if summary.SourceURL != referral || detail.SourceURL != referral || hit.URL != referral || doc.URL != referral {
-		t.Fatalf("source URLs: summary=%q detail=%q hit=%q doc=%q", summary.SourceURL, detail.SourceURL, hit.URL, doc.URL)
+	page := testOrigin + "/jobs/" + row.PublicSlug
+	if summary.SourceURL != listing || detail.SourceURL != listing || !strings.Contains(hit.Title, "via Cerulean") || !strings.Contains(doc.Text, "Listed on Cerulean: "+listing) {
+		t.Fatalf("missing source credit: summary=%q detail=%q text=%q", summary.SourceURL, detail.SourceURL, doc.Text)
 	}
-	if summary.URL != testOrigin+"/jobs/"+row.PublicSlug || summary.ApplyURL != testOrigin+"/api/v1/go/"+row.PublicSlug+"?src=mcp" {
-		t.Errorf("freehire links changed: page=%q apply=%q", summary.URL, summary.ApplyURL)
-	}
-	if doc.Metadata.Source != "cerulean" || !strings.Contains(hit.Title, "via Cerulean") {
-		t.Errorf("missing source credit: title=%q source=%q", hit.Title, doc.Metadata.Source)
+	if summary.URL != page || hit.URL != page || doc.URL != page || summary.ApplyURL != testOrigin+"/api/v1/go/"+row.PublicSlug+"?src=mcp" {
+		t.Errorf("FreeHire links changed: page=%q hit=%q doc=%q apply=%q", summary.URL, hit.URL, doc.URL, summary.ApplyURL)
 	}
 }
 

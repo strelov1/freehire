@@ -190,14 +190,13 @@ export interface Job {
   url: string;
   /**
    * ApplyURL is the freehire redirect to URL (outboundurl.ApplyURL, src=web), which counts
-   * the click. Application links use it; an attribution link can use the original SourceURL.
+   * the click. Every link a person is sent out by uses it; URL is for matching, not clicking.
    * Another surface rewrites src with outboundurl.ApplyURL(PublicSlug, src). Empty with URL.
    */
   apply_url?: string;
   /**
    * SourceURL is the original posting when URL points to a separately verified
-   * application destination. Cerulean postings always include their original listing for
-   * public attribution. Other sources omit it when both links are the same.
+   * application destination. Omitted when both links are the same.
    */
   source_url?: string;
   title: string;

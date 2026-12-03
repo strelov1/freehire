@@ -13,7 +13,8 @@ import (
 	"strings"
 )
 
-// utmSource is FreeHire’s canonical domain, used on all outbound referral links.
+// utmSource is the utm_source value stamped on every outbound link: the canonical
+// brand domain.
 const utmSource = "freehire.me"
 
 // origin is the public site the redirect lives on. Fixed like utmSource: the brand domain, not a
@@ -57,8 +58,8 @@ func ApplyURL(slug string, src Src) string {
 	return origin + goPath + slug + "?src=" + string(src)
 }
 
-// Tag adds FreeHire's referral source and, on original Cerulean listings, the feed campaign.
-// Unrelated query bytes stay as published:
+// Tag returns raw with utm_source=freehire.me appended, after removing any utm_source
+// the source published. Every other byte of the query is kept as the source wrote it:
 // re-encoding through url.Values reorders parameters and escapes characters a source
 // may read raw (ESS opens "?idp=3419120/" but shows an empty page for "?idp=3419120%2F").
 // An empty or unparseable URL is returned unchanged.
@@ -70,23 +71,15 @@ func Tag(raw string) string {
 	if err != nil {
 		return raw
 	}
-	return tagURL(u, isCeruleanListing(*u))
-}
-
-func tagURL(u *url.URL, cerulean bool) string {
-	tags := "utm_source=" + utmSource
-	if cerulean {
-		tags += "&utm_medium=feed&utm_campaign=jobs-feed"
-	}
 	kept := withoutParams(u.RawQuery, func(param string) bool {
 		key, _, _ := strings.Cut(param, "=")
 		decoded, err := url.QueryUnescape(key)
-		return err == nil && (decoded == "utm_source" || (cerulean && (decoded == "utm_medium" || decoded == "utm_campaign")))
+		return err == nil && decoded == "utm_source"
 	})
 	if kept != "" {
 		kept += "&"
 	}
-	u.RawQuery = kept + tags
+	u.RawQuery = kept + "utm_source=" + utmSource
 	return u.String()
 }
 

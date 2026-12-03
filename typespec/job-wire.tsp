@@ -54,8 +54,8 @@ model Job {
 
   /**
    * The original posting when `url` points at a separately verified application
-   * destination. Cerulean postings always include their original listing for public attribution.
-   * Other sources omit this when both links are the same and outside the paid plans' `/data/jobs` endpoints.
+   * destination. Absent when both links are the same, and outside the paid API plans'
+   * `/data/jobs` endpoints.
    */
   source_url?: string;
 

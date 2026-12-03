@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import CeruleanAttribution from './CeruleanAttribution.svelte';
   import { sourceFamily, sourceLabel } from '#lib/sourceLabels.js';
   import { SOURCE_LOGO_DOMAINS, sourceLogoUrl } from '#lib/logo.js';
   import { loadSourceKinds } from '#lib/sourceKinds.js';
   import type { ProviderKind } from '#lib/types.js';
   import { EntityLogo } from '#lib/ui/index.js';
 
-  let { source, framed = true }: { source: string; framed?: boolean } = $props();
+  let { source, externalId, framed = true }: { source: string; externalId?: string; framed?: boolean } = $props();
   const family = $derived(sourceFamily(source.toLowerCase()));
   const label = $derived(sourceLabel(family));
   let kinds = $state.raw<ReadonlyMap<string, ProviderKind>>(new Map());
@@ -48,3 +49,6 @@
     <span class="shrink-0 border-l border-border pl-1.5 text-xs font-normal">{labels[kind]}</span>
   {/if}
 </span>
+{#if source === 'cerulean' && externalId}
+  <CeruleanAttribution {externalId} />
+{/if}

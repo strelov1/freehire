@@ -43,24 +43,10 @@ func applicationDestination(f job.Fields) string {
 }
 
 func originalPosting(f job.Fields) string {
-	// Cerulean credits link to its listing with FreeHire’s referral tags, even when
-	// a separate application destination has been verified.
-	if f.Source == "cerulean" {
-		return outboundurl.CeruleanReferralURL(f.URL)
-	}
 	if f.ApplicationURL == "" || f.ApplicationURL == f.URL || job.IsDirectApply(f.Source, f.ExternalID) {
 		return ""
 	}
 	return outboundurl.Tag(f.URL)
-}
-
-// PublicSourceURL is the board's original listing when its attribution terms require a
-// public link. Never expose a separately resolved employer application destination.
-func (j Job) PublicSourceURL() string {
-	if j.Source == "cerulean" {
-		return outboundurl.CeruleanReferralURL(j.SourceURL)
-	}
-	return ""
 }
 
 // HideOrigin drops the employer's own links (URL, SourceURL) from a job served on a public
@@ -69,10 +55,8 @@ func (j Job) PublicSourceURL() string {
 // without a redirect (a private job read by its owner, a direct-apply vacancy) keeps URL,
 // its only link. An Adzuna job keeps them too: its url is Adzuna's own page, not the
 // employer's, and the attribution Adzuna's terms require names that page's local domain.
-// Cerulean requires the original listing for attribution. Only SourceURL is public.
 func (j *Job) HideOrigin() {
 	if j.ApplyURL != "" && j.Source != "adzuna" {
-		j.URL = ""
-		j.SourceURL = j.PublicSourceURL()
+		j.URL, j.SourceURL = "", ""
 	}
 }

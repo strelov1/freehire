@@ -11,10 +11,14 @@ func researchResults(r SearchJobsResult) ResearchResults {
 
 // researchDocument adapts a get_job answer to the deep-research fetch shape.
 func researchDocument(j JobResult) ResearchDocument {
+	text := j.Description
+	if j.SourceURL != "" {
+		text += "\n\nListed on Cerulean: " + j.SourceURL
+	}
 	return ResearchDocument{
 		ID:    j.Slug,
 		Title: researchTitle(j.JobSummary),
-		Text:  j.Description,
+		Text:  text,
 		URL:   researchURL(j.JobSummary),
 		Metadata: ResearchMetadata{
 			Company:    j.Company,
@@ -34,19 +38,15 @@ func researchTitle(j JobSummary) string {
 	if j.Company != "" {
 		title += " — " + j.Company
 	}
-	// The research search shape has no separate field for the source credit.
-	if j.Source == "cerulean" {
+	if j.SourceURL != "" {
 		title += " (via Cerulean)"
 	}
 	return title
 }
 
-// Cite the original posting where its source requires attribution. Other listings use the
-// freehire page, or the apply redirect when the deployment has no origin configured.
+// researchURL is the posting's freehire page, or the apply redirect where this deployment has
+// no origin configured — a citation needs SOME link a person can follow.
 func researchURL(j JobSummary) string {
-	if j.SourceURL != "" {
-		return j.SourceURL
-	}
 	if j.URL != "" {
 		return j.URL
 	}

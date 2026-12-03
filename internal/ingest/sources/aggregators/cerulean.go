@@ -27,7 +27,7 @@ func (cerulean) Provider() string { return "cerulean" }
 func (cerulean) Aggregator()      {}
 
 // A bounded keyword search cannot tell whether a missing posting closed. The liveness
-// worker independently queries its exact slug in the complete public index.
+// worker independently reads the status on the posting’s detail endpoint.
 func (cerulean) ProbeClosing()   {}
 func (cerulean) LivenessProbed() {}
 

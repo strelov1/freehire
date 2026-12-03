@@ -10,25 +10,28 @@ import (
 	"github.com/strelov1/freehire/internal/job/liveness"
 )
 
-func TestCeruleanExactSlugSearch(t *testing.T) {
-	const live = `{"total":1,"hasMore":false,"results":[{"slug":"one-job"}]}`
-	const gone = `{"total":0,"hasMore":false,"results":[]}`
+func TestCeruleanListingStatus(t *testing.T) {
+	const open = `{"job":{"slug":"one-job"},"status":"open","canApply":true}`
+	const closed = `{"job":{"slug":"one-job"},"status":"closed","canApply":false}`
+	uncertain := pacedVerdict{verdict: liveness.Uncertain}
 	cases := []struct {
 		name   string
 		status int
 		body   string
 		want   pacedVerdict
 	}{
-		{"open", 200, live, pacedVerdict{verdict: liveness.Live}},
-		{"absent from open index", 200, gone, pacedVerdict{verdict: liveness.Expired, reason: "cerulean_not_listed"}},
-		{"different listing", 200, `{"total":1,"hasMore":false,"results":[{"slug":"other"}]}`, pacedVerdict{verdict: liveness.Uncertain}},
-		{"missing result page", 200, `{"total":0,"hasMore":false}`, pacedVerdict{verdict: liveness.Uncertain}},
-		{"inconsistent total", 200, `{"total":1,"hasMore":false,"results":[]}`, pacedVerdict{verdict: liveness.Uncertain}},
-		{"more pages", 200, `{"total":0,"hasMore":true,"results":[]}`, pacedVerdict{verdict: liveness.Uncertain}},
-		{"filter warning", 200, `{"total":0,"hasMore":false,"results":[],"warnings":[{"code":"unknown_param"}]}`, pacedVerdict{verdict: liveness.Uncertain}},
-		{"truncated JSON", 200, `{"results":[]`, pacedVerdict{verdict: liveness.Uncertain}},
-		{"missing API endpoint", 404, gone, pacedVerdict{verdict: liveness.Uncertain}},
-		{"API unavailable", 503, gone, pacedVerdict{verdict: liveness.Uncertain}},
+		{"open", 200, open, pacedVerdict{verdict: liveness.Live}},
+		{"open without an apply link", 200, `{"job":{"slug":"one-job"},"status":"open","canApply":false}`, pacedVerdict{verdict: liveness.Live}},
+		{"explicit closure", 200, closed, pacedVerdict{verdict: liveness.Expired, reason: "cerulean_closed"}},
+		{"different closed listing", 200, `{"job":{"slug":"other"},"status":"closed","canApply":false}`, uncertain},
+		{"missing identity", 200, `{"status":"closed","canApply":false}`, uncertain},
+		{"missing status", 200, `{"job":{"slug":"one-job"},"canApply":false}`, uncertain},
+		{"missing apply state", 200, `{"job":{"slug":"one-job"},"status":"closed"}`, uncertain},
+		{"contradictory closure", 200, `{"job":{"slug":"one-job"},"status":"closed","canApply":true}`, uncertain},
+		{"unknown status", 200, `{"job":{"slug":"one-job"},"status":"paused","canApply":false}`, uncertain},
+		{"truncated JSON", 200, `{"job":`, uncertain},
+		{"unknown or outside index cap", 404, `{"error":{"code":"not_found"}}`, uncertain},
+		{"API unavailable", 503, closed, uncertain},
 		{"forbidden", 403, "", pacedVerdict{verdict: liveness.Uncertain, refused: true}},
 		{"rate limit", 429, "", pacedVerdict{verdict: liveness.Uncertain, refused: true}},
 	}
@@ -36,8 +39,8 @@ func TestCeruleanExactSlugSearch(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/api/search" || r.URL.RawQuery != "limit=1&slug=one-job" || r.UserAgent() != liveness.UserAgent {
-					t.Errorf("unexpected search: %s (User-Agent %q)", r.URL, r.UserAgent())
+				if r.URL.Path != "/api/jobs/one-job" || r.URL.RawQuery != "" || r.UserAgent() != liveness.UserAgent {
+					t.Errorf("unexpected listing request: %s (User-Agent %q)", r.URL, r.UserAgent())
 				}
 				w.WriteHeader(tc.status)
 				if _, err := io.WriteString(w, tc.body); err != nil {
@@ -45,7 +48,7 @@ func TestCeruleanExactSlugSearch(t *testing.T) {
 				}
 			}))
 			t.Cleanup(server.Close)
-			got := ceruleanPass(server.Client(), server.URL+"/api/search").check(context.Background(), c)
+			got := ceruleanPass(server.Client(), server.URL+"/api/jobs/").check(context.Background(), c)
 			if got != tc.want {
 				t.Fatalf("got %+v, want %+v", got, tc.want)
 			}
@@ -71,16 +74,16 @@ func TestCeruleanChecksTheStoredPostingIdentity(t *testing.T) {
 
 func TestCeruleanRedirectCannotCloseAListing(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/search" {
-			http.Redirect(w, r, "/another-search", http.StatusFound)
+		if r.URL.Path == "/api/jobs/one-job" {
+			http.Redirect(w, r, "/another-listing", http.StatusFound)
 			return
 		}
-		if _, err := io.WriteString(w, `{"total":0,"hasMore":false,"results":[]}`); err != nil {
+		if _, err := io.WriteString(w, `{"job":{"slug":"one-job"},"status":"closed","canApply":false}`); err != nil {
 			t.Error(err)
 		}
 	}))
 	t.Cleanup(server.Close)
-	got := checkCeruleanSlug(context.Background(), server.Client(), server.URL+"/api/search", "one-job")
+	got := checkCeruleanSlug(context.Background(), server.Client(), server.URL+"/api/jobs/", "one-job")
 	if got.verdict != liveness.Uncertain {
 		t.Errorf("redirected lookup: got %+v, want uncertain", got)
 	}
