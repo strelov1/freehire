@@ -536,6 +536,19 @@ func TestFromRow_DescriptionGeographySurvivesEnrichment(t *testing.T) {
 			t.Errorf("geography = %v / %v / %v, want [] / [global] / []", view.Countries, view.Regions, view.Cities)
 		}
 	})
+	t.Run("hybrid job keeps its office geography despite a worldwide description", func(t *testing.T) {
+		view, err := FromRow(db.Job{ID: 1, PublicSlug: "x-1", WorkMode: "hybrid",
+			Regions: []string{"global"}, Location: "Remote / Boston / San Francisco",
+			Description: "We accommodate 100% remote work, with teammates living around the globe and paid in their local currency.",
+			Enrichment:  []byte(`{"countries":["us"],"regions":["north_america"],"cities":["Boston"]}`),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(view.Countries, []string{"us"}) || !slices.Equal(view.Regions, []string{"north_america"}) || !slices.Equal(view.Cities, []string{"Boston"}) {
+			t.Errorf("geography = %v / %v / %v, want [us] / [north_america] / [Boston]", view.Countries, view.Regions, view.Cities)
+		}
+	})
 	t.Run("region-only fallback cannot restore global after an exclusion", func(t *testing.T) {
 		view, err := FromRow(db.Job{ID: 1, PublicSlug: "x-1", WorkMode: "remote",
 			Description: "This role is remote worldwide, except in Germany.",
