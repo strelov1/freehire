@@ -315,14 +315,11 @@ type SearchParams struct {
 	// LiteralQuery treats stored text as words, without the user-query DSL or
 	// Meilisearch's phrase/exclusion syntax. Similar jobs pass an employer's title.
 	LiteralQuery bool
-	// PhraseQuery sends Query as one Meilisearch phrase: words adjacent, in order, no typo
-	// tolerance ("W-2", "contract to hire"). As separate words "W-2" matches every "2".
-	PhraseQuery bool
-	Query       string
-	Filter      any
-	Sort        []string
-	Limit       int
-	Offset      int
+	Query        string
+	Filter       any
+	Sort         []string
+	Limit        int
+	Offset       int
 	// Vector ranks results by cosine against it using SkillEmbedder instead of text
 	// relevance (the match sort); it composes with Filter in one query.
 	// Sort must be empty with it: an explicit sort silently overrides vector ranking.
@@ -414,9 +411,7 @@ func buildSearchRequest(p SearchParams) *meilisearch.SearchRequest {
 func (c *Client) Search(ctx context.Context, p SearchParams) (SearchResult, error) {
 	p.Filter = withOpenJobs(p.Filter)
 	alts := []Alternative{{Text: literalSearchText(p.Query)}}
-	if p.PhraseQuery {
-		alts = []Alternative{{Text: `"` + literalSearchText(p.Query) + `"`}}
-	} else if !p.LiteralQuery {
+	if !p.LiteralQuery {
 		var err error
 		alts, err = ParseQuery(p.Query)
 		if err != nil {
