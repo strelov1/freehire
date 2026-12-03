@@ -1,9 +1,6 @@
--- name: ListUserAvailability :many
--- Every availability row of a user, both shapes: an override only means anything beside the
--- weekly rules it replaces.
-SELECT * FROM user_availability WHERE user_id = $1 ORDER BY id;
-
 -- name: ListUserAvailabilityForUsers :many
+-- Every availability row of the users, both shapes: an override only means anything beside
+-- the weekly rules it replaces.
 SELECT * FROM user_availability
 WHERE user_id = ANY (sqlc.arg(user_ids)::bigint[])
 ORDER BY user_id, id;
@@ -32,9 +29,6 @@ RETURNING *;
 -- name: DeleteUserAvailabilityRule :execrows
 -- The user_id guard scopes the delete to the owner's own schedule.
 DELETE FROM user_availability WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
-
--- name: GetUserAvailabilitySettings :one
-SELECT * FROM user_availability_settings WHERE user_id = $1;
 
 -- name: ListUserAvailabilitySettings :many
 SELECT * FROM user_availability_settings WHERE user_id = ANY (sqlc.arg(user_ids)::bigint[]);
