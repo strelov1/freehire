@@ -200,22 +200,31 @@ func fetchForResolve(ctx context.Context, adapter sources.Source, e sources.Comp
 	}
 	want := postingRefs(raw)
 	seen := func(externalID string) bool {
-		return !slices.ContainsFunc(want, func(seg string) bool { return segmentNamesID(seg, externalID) })
+		return !slices.ContainsFunc(want, func(seg string) bool {
+			return segmentNamesID(seg, externalID) || segmentEndsWithID(seg, externalID)
+		})
 	}
 	return hs.FetchNew(ctx, e, seen)
 }
 
-// segmentNamesID reports whether a URL path segment names the posting id: the whole segment,
+// segmentNamesID reports whether a URL path segment names the posting id: the whole segment, or
 // the id followed by a readable slug — SmartRecruiters' "<id>-<title-slug>", where the id is
-// never a segment of its own — or a long numeric id after the slug, as an Eightfold vanity
-// career site spells it ("<title-slug>-563465375027473" on careers.telekom.com).
+// never a segment of its own.
 func segmentNamesID(seg, id string) bool {
 	// Complete paths identify one posting exactly; a hyphen suffix may name a sibling.
 	if strings.HasPrefix(seg, "/") {
 		return sameRef(seg, id)
 	}
-	return id != "" && (sameRef(seg, id) || strings.HasPrefix(seg, id+"-") ||
-		(longNumericID.MatchString(id) && strings.HasSuffix(seg, "-"+id)))
+	return id != "" && (sameRef(seg, id) || strings.HasPrefix(seg, id+"-"))
+}
+
+// segmentEndsWithID reports whether a path segment ends in a long numeric posting id after a
+// slug, as an Eightfold vanity career site spells it ("<title-slug>-563465375027473" on
+// careers.telekom.com). It is weaker evidence than segmentNamesID: a SmartRecruiters
+// "<id>-<slug>" whose slug happens to end in a sibling's id names the leading id, so callers
+// try it only after segmentNamesID found nothing.
+func segmentEndsWithID(seg, id string) bool {
+	return !strings.HasPrefix(seg, "/") && longNumericID.MatchString(id) && strings.HasSuffix(seg, "-"+id)
 }
 
 // longNumericID is an id long enough that a slug ending in it cannot be a title's own number
@@ -268,13 +277,17 @@ func pickPosting(jobs []sources.Job, raw string) (sources.Job, bool) {
 			return j, true
 		}
 	}
-	for _, seg := range postingRefs(raw) {
-		for _, j := range jobs {
-			if j.Unreadable || !queryAgrees(raw, j.URL) {
-				continue
-			}
-			if segmentNamesID(seg, j.ExternalID) {
-				return j, true
+	// A leading or whole-segment id outranks an id at the end of a slug (segmentEndsWithID).
+	refs := postingRefs(raw)
+	for _, names := range []func(seg, id string) bool{segmentNamesID, segmentEndsWithID} {
+		for _, seg := range refs {
+			for _, j := range jobs {
+				if j.Unreadable || !queryAgrees(raw, j.URL) {
+					continue
+				}
+				if names(seg, j.ExternalID) {
+					return j, true
+				}
 			}
 		}
 	}

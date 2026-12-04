@@ -3,7 +3,8 @@
 ### Requirement: Recognize a Deutsche Telekom careers.telekom.com posting link
 
 The system SHALL recognize a posting link on `careers.telekom.com` — matched on the EXACT
-host — shaped `/<lang>/jobs/<slug>-<numeric posting id>` with locale `en` or `de`, as an
+host — shaped `/<lang>/jobs/<slug>-<numeric posting id>` with locale `en` or `de`, a
+lower-case slug (`a-z`, `0-9`, `-`) and a posting id of at least ten digits, as an
 `eightfold` board whose id is `telekom-growthhub.eightfold.ai/telekom-growthhub.com`: the
 tenant's vendor host and tenant domain, the `"<host>/<domain>"` form the eightfold ingest
 adapter addresses boards by and the same board the generic `<tenant>.eightfold.ai`

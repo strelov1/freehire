@@ -385,9 +385,22 @@ func TestResolveOnBoardHydratesASlugSuffixedNumericID(t *testing.T) {
 }
 
 // A short id at the end of a slug is a title's own number, not a posting reference.
-func TestSegmentNamesIDIgnoresAShortSlugSuffix(t *testing.T) {
-	if segmentNamesID("senior-go-engineer-2", "2") {
-		t.Error(`segmentNamesID("senior-go-engineer-2", "2") = true, want false`)
+func TestSegmentEndsWithIDIgnoresAShortSlugSuffix(t *testing.T) {
+	if segmentEndsWithID("senior-go-engineer-2", "2") {
+		t.Error(`segmentEndsWithID("senior-go-engineer-2", "2") = true, want false`)
+	}
+}
+
+// A SmartRecruiters "<id>-<slug>" whose slug ends in a sibling's id names the LEADING id, even
+// when the board lists the sibling first.
+func TestPickPostingPrefersTheLeadingIDOverASlugSuffix(t *testing.T) {
+	jobs := []sources.Job{
+		{ExternalID: "744000011111111", URL: "https://jobs.smartrecruiters.com/Acme/744000011111111-junior-go", Title: "Junior Go"},
+		{ExternalID: "744000022222222", URL: "https://jobs.smartrecruiters.com/Acme/744000022222222-senior-go", Title: "Senior Go"},
+	}
+	job, ok := pickPosting(jobs, "https://jobs.smartrecruiters.com/Acme/744000022222222-senior-go-744000011111111")
+	if !ok || job.ExternalID != "744000022222222" {
+		t.Errorf("pickPosting = (%q, %v), want 744000022222222", job.ExternalID, ok)
 	}
 }
 
