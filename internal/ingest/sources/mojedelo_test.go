@@ -211,6 +211,22 @@ func TestMojeDeloFailsTheCrawlOnAnEmptyPageShortOfTheStatedTotal(t *testing.T) {
 	}
 }
 
+func TestMojeDeloShortOfTotal(t *testing.T) {
+	for _, c := range []struct {
+		read, total int
+		want        bool
+	}{
+		{3960, 3963, false}, // the API's own overstatement, measured live
+		{3963, 3963, false},
+		{3900, 3963, true}, // a page lost
+		{5, 500, true},
+	} {
+		if got := mojedeloShortOfTotal(c.read, c.total); got != c.want {
+			t.Errorf("mojedeloShortOfTotal(%d, %d) = %v, want %v", c.read, c.total, got, c.want)
+		}
+	}
+}
+
 func TestMojeDeloIsAFullCatalog(t *testing.T) {
 	if !isFullCatalog(NewMojeDelo(nil)) {
 		t.Error("mojedelo is not registered as a fullCatalog source")

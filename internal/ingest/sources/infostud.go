@@ -215,6 +215,9 @@ func (s infostud) list(ctx context.Context) ([]infostudCard, error) {
 			}
 			break
 		}
+		if len(r.Jobs.Primary) == 0 && page < pages {
+			return nil, fmt.Errorf("infostud: listing page %d of %d carries no posting", page, pages)
+		}
 		for _, c := range r.Jobs.Primary {
 			if c.ID <= 0 || seen[c.ID] || collapseSpace(c.Title) == "" || collapseSpace(c.Company) == "" {
 				continue

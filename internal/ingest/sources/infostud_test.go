@@ -20,6 +20,8 @@ type infostudFake struct {
 	archived bool
 	// total overrides the 34 postings page 1 states.
 	total string
+	// emptyLater answers every page after the first as itself but with no posting.
+	emptyLater bool
 
 	mu      sync.Mutex
 	listed  []string
@@ -33,6 +35,11 @@ func (f *infostudFake) GetText(_ context.Context, u string) (string, error) {
 		f.listed = append(f.listed, u)
 		if !strings.HasSuffix(u, "page=1") && f.laterErr != nil {
 			return "", f.laterErr
+		}
+		if f.emptyLater && !strings.HasSuffix(u, "page=1") {
+			n := u[strings.LastIndex(u, "=")+1:]
+			return `<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"initialSearchResults":` +
+				`{"totalPrimaryItems":120,"page":` + n + `,"jobs":{"primary":[]}}}}}</script>`, nil
 		}
 		page := infostudFixture("list_page1.html")
 		if f.total != "" {
@@ -184,6 +191,14 @@ func TestInfostudListingEndingPagesEarlyFailsTheCrawl(t *testing.T) {
 		func(string) bool { return false }, DetailGate{})
 	if err == nil {
 		t.Fatal("a listing ending at page 2 of 4 reported success")
+	}
+}
+
+func TestInfostudEmptyPageInsideTheListingFailsTheCrawl(t *testing.T) {
+	_, err := newInfostudTest(&infostudFake{total: "120", emptyLater: true}).FetchNewGated(context.Background(), CompanyEntry{},
+		func(string) bool { return false }, DetailGate{})
+	if err == nil {
+		t.Fatal("an empty page 2 of 4 reported success")
 	}
 }
 
