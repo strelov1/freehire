@@ -46,6 +46,27 @@ func TestApplicationDestinationPreservesSourcePosting(t *testing.T) {
 	}
 }
 
+func TestSameApplicationAndPostingLinkHasNoSourceURL(t *testing.T) {
+	const link = "https://boards.example/1"
+	// Read the persisted shape independently of the Go field mapping.
+	payload, _ := json.Marshal(map[string]string{"source": "greenhouse", "external_id": "1", "url": link, "application_url": link, "title": "Engineer", "public_slug": "engineer-1"})
+	var row db.Job
+	if err := json.Unmarshal(payload, &row); err != nil {
+		t.Fatal(err)
+	}
+	domain, extras, err := job.FromRow(row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := jobview.FromDomain(domain, extras)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.URL != link || got.SourceURL != "" {
+		t.Fatalf("url=%q source_url=%q; want %q and no source_url when both links match", got.URL, got.SourceURL, link)
+	}
+}
+
 func TestApplyURLForRetagsTheSurfaceAndStaysEmptyForDirectApply(t *testing.T) {
 	web := jobview.Job{PublicSlug: "x", ApplyURL: "https://freehire.me/api/v1/go/x?src=web"}
 	if got, want := web.ApplyURLFor(outboundurl.SrcAssistant), "https://freehire.me/api/v1/go/x?src=assistant"; got != want {
