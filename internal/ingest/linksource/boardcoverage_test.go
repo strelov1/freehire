@@ -358,6 +358,39 @@ func TestResolveOnBoardMatchesAnIDPrefixedSegmentWithAStaleSlug(t *testing.T) {
 	}
 }
 
+// An Eightfold vanity career site (careers.telekom.com) writes the posting id at the END of its
+// last path segment, after the title slug, and links to its own host rather than the vendor
+// URL the adapter returns. The trailing id must still pick, and hydrate only, that posting.
+func TestResolveOnBoardHydratesASlugSuffixedNumericID(t *testing.T) {
+	board := &fakeHydratingBoard{
+		provider: "eightfold",
+		jobs: []sources.Job{
+			{ExternalID: "563465375003909", URL: "https://telekom-growthhub.eightfold.ai/careers/job/563465375003909", Title: "Junior Go"},
+			{ExternalID: "563465375027473", URL: "https://telekom-growthhub.eightfold.ai/careers/job/563465375027473", Title: "Machine Vision Trainee"},
+		},
+	}
+	reg := map[string]sources.Source{"eightfold": board}
+
+	raw := "https://careers.telekom.com/en/jobs/machine-vision-trainee-m-f-d-563465375027473"
+	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "eightfold", "telekom-growthhub.eightfold.ai/telekom-growthhub.com", raw)
+	if err != nil || !ok {
+		t.Fatalf("ResolveOnBoard = (ok %v, err %v), want the linked vacancy", ok, err)
+	}
+	if job.Title != "Machine Vision Trainee" || job.SeenRefresh {
+		t.Errorf("resolved %+v, want the hydrated Machine Vision Trainee posting", job)
+	}
+	if want := []string{"563465375027473"}; !slices.Equal(board.hydrated, want) {
+		t.Errorf("hydrated postings = %v, want only %v", board.hydrated, want)
+	}
+}
+
+// A short id at the end of a slug is a title's own number, not a posting reference.
+func TestSegmentNamesIDIgnoresAShortSlugSuffix(t *testing.T) {
+	if segmentNamesID("senior-go-engineer-2", "2") {
+		t.Error(`segmentNamesID("senior-go-engineer-2", "2") = true, want false`)
+	}
+}
+
 // TestImportRegistryOrder pins the resolver order the import path depends on. Getting it
 // wrong is silent and expensive: board coverage ahead of the host-scoped adapters would fetch
 // a whole board where a per-job API call would do, and anything after generic would never be

@@ -7,11 +7,18 @@
 - [x] 1.2 Gate on the posting path (`telekomJobPath`: `/en|de/jobs/<slug>-<10+ digit id>`),
       declining listing, landing and foreign-locale pages.
 - [x] 1.3 Positive test cases: the submitted posting link resolves to
-      `(eightfold, growthhub.telekom.com/telekom-growthhub.com)`; the German-locale
+      `(eightfold, telekom-growthhub.eightfold.ai/telekom-growthhub.com)`; the German-locale
       spelling of the same posting resolves to the same board and canonical.
 - [x] 1.4 Negative test cases: the listing `/en/jobs`, a query-parametered listing link, a
       foreign locale, a posting path without a numeric id, and the corporate
       `www.telekom.com` host are all declined.
+- [x] 1.5 The tenant's vendor-host link resolves to the same board (no duplicate board).
+
+## 1b. Link import
+
+- [x] 1b.1 Board coverage matches a 10+ digit id at the END of a slug segment
+      (`<slug>-563465375027473`), so an imported careers.telekom.com link finds and hydrates
+      its posting; a short slug suffix is not taken as an id.
 
 ## 2. Adapter
 

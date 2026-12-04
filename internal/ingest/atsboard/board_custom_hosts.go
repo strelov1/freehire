@@ -24,20 +24,20 @@ func recognizeCustomCareerHost(u *url.URL) (source, board, canonical string, ok 
 	case "careers.telekom.com":
 		// Deutsche Telekom's careers site is a vanity Eightfold AI host: the page names its
 		// platform (job_source "eightfold") and the tenant domain telekom-growthhub.com is
-		// spelled in every apply URL. The tenant's API host is growthhub.telekom.com; the
-		// careers host's edge proxy (which serves the pages fine) 403s every /api path, so
-		// the board MUST be spelled with the API host — sources/eightfold.go paths every
-		// request at the board's host, and a careers-host board would 403 its first crawl.
-		// Verified live 2026-12-03: GET https://growthhub.telekom.com/api/pcsx/search
-		// ?domain=telekom-growthhub.com lists the tenant's ~3,000 positions (pages 1 and 2
-		// fetched twice) and /api/pcsx/position_details + the shared legacy detail endpoint
-		// return full postings; every /api path on careers.telekom.com answers 403 to
-		// plain and header-faked clients alike (all headers, ten probes).
+		// spelled in every apply URL. The careers host's edge proxy (which serves the pages
+		// fine) 403s every /api path, and sources/eightfold.go paths every request at the
+		// board's host, so the board cannot be spelled with the careers host. It is spelled
+		// with the vendor host instead — the spelling the generic eightfold.ai recognizer
+		// gives the same tenant, so both links collapse to ONE board and a second submission
+		// cannot mint a duplicate. Verified live 2026-12-04: telekom-growthhub.eightfold.ai and
+		// the tenant's own API host growthhub.telekom.com answer /api/pcsx/search
+		// ?domain=telekom-growthhub.com with the same positions, and /api/pcsx/position_details
+		// returns full postings on both.
 		if !telekomJobPath.MatchString(u.Path) {
 			return "", "", "", false
 		}
-		return "eightfold", "growthhub.telekom.com/telekom-growthhub.com",
-			"https://growthhub.telekom.com/careers?domain=telekom-growthhub.com", true
+		return "eightfold", "telekom-growthhub.eightfold.ai/telekom-growthhub.com",
+			"https://telekom-growthhub.eightfold.ai/careers?domain=telekom-growthhub.com", true
 	case "careers.arnoldclark.com":
 		// Firefish reads this host's RSS even after a posting page returns 410.
 		return "firefish", host, "https://" + host, true

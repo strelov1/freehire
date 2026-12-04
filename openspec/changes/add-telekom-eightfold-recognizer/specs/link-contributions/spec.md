@@ -4,10 +4,11 @@
 
 The system SHALL recognize a posting link on `careers.telekom.com` — matched on the EXACT
 host — shaped `/<lang>/jobs/<slug>-<numeric posting id>` with locale `en` or `de`, as an
-`eightfold` board whose id is `growthhub.telekom.com/telekom-growthhub.com`: the tenant's
-API host and tenant domain, the `"<host>/<domain>"` form the eightfold ingest adapter
-addresses boards by. The canonical URL SHALL collapse to the tenant's listing
-(`https://growthhub.telekom.com/careers?domain=telekom-growthhub.com`), so every posting
+`eightfold` board whose id is `telekom-growthhub.eightfold.ai/telekom-growthhub.com`: the
+tenant's vendor host and tenant domain, the `"<host>/<domain>"` form the eightfold ingest
+adapter addresses boards by and the same board the generic `<tenant>.eightfold.ai`
+recognition derives for the tenant, so both links name one board. The canonical URL SHALL collapse to the tenant's listing
+(`https://telekom-growthhub.eightfold.ai/careers?domain=telekom-growthhub.com`), so every posting
 link maps to one board. The careers host itself SHALL NOT be used as the board's host: its
 edge proxy serves pages but answers 403 on every `/api` path, so a careers-host board would
 fail its first crawl. Non-posting pages on the host (the `/en/jobs` listing, locale landing
@@ -19,8 +20,8 @@ host (`www.telekom.com` included).
 - **WHEN** a user submits
   `https://careers.telekom.com/en/jobs/machine-vision-trainee-m-f-d-563465375027473`
 - **THEN** it derives source `eightfold`, board
-  `growthhub.telekom.com/telekom-growthhub.com`, canonical
-  `https://growthhub.telekom.com/careers?domain=telekom-growthhub.com`
+  `telekom-growthhub.eightfold.ai/telekom-growthhub.com`, canonical
+  `https://telekom-growthhub.eightfold.ai/careers?domain=telekom-growthhub.com`
 
 #### Scenario: The German-locale spelling maps to the same board
 

@@ -9,17 +9,18 @@ link fell into the manual-review queue even though the company is crawlable toda
 
 The tenant was live-verified on 2026-12-03: the page names its platform
 (`job_source: "eightfold"`, `<span id="job-source">eightfold</span>`) and every apply URL
-spells the tenant domain `telekom-growthhub.com`. The tenant's API lives on
-`growthhub.telekom.com`; the careers host's edge proxy serves pages fine but 403s every
-`/api` path, so the board must be spelled with the API host.
+spells the tenant domain `telekom-growthhub.com`. The careers host's edge
+proxy serves pages fine but 403s every `/api` path, so the board is spelled with the
+tenant's vendor host `telekom-growthhub.eightfold.ai` — the board the generic eightfold.ai
+recognizer already derives for this tenant (and which the catalogue already holds).
 
 ## What Changes
 
 - Add a verified-custom-career-host row for `careers.telekom.com` in
   `internal/ingest/atsboard`: a posting link (`/<lang>/jobs/<slug>-<numeric id>`, lang `en`
-  or `de`) resolves to `(eightfold, growthhub.telekom.com/telekom-growthhub.com)` with the
+  or `de`) resolves to `(eightfold, telekom-growthhub.eightfold.ai/telekom-growthhub.com)` with the
   canonical collapsing to the tenant's listing URL
-  `https://growthhub.telekom.com/careers?domain=telekom-growthhub.com`.
+  `https://telekom-growthhub.eightfold.ai/careers?domain=telekom-growthhub.com`.
 - No adapter changes: the board string is exactly the `"<host>/<domain>"` form
   `sources/eightfold.go` already parses (`parseEightfoldBoard`); the host selects the API
   base and the domain the `?domain=` parameter. The tenant answers on the newer pcsx list
@@ -42,4 +43,7 @@ spells the tenant domain `telekom-growthhub.com`. The tenant's API lives on
 - Positive and negative test cases in `board_recognize_cases3_test.go`.
 - No adapter changes (`internal/ingest/sources/eightfold.go` untouched). No new provider
   key, so generated `SOURCE_VALUES` are unchanged. No schema migration.
-- Adding the board still needs `cmd/add-board --provider=eightfold --board="growthhub.telekom.com/telekom-growthhub.com"` (manual step, as for every recognized link).
+- Board coverage (`internal/ingest/linksource`) matches a 10+ digit id at the end of a slug
+  segment, so importing a careers.telekom.com link finds its posting.
+- The board `telekom-growthhub.eightfold.ai/telekom-growthhub.com` is already in the
+  catalogue (pending contribution); no `cmd/add-board` run is needed.

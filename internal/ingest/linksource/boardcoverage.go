@@ -205,16 +205,22 @@ func fetchForResolve(ctx context.Context, adapter sources.Source, e sources.Comp
 	return hs.FetchNew(ctx, e, seen)
 }
 
-// segmentNamesID reports whether a URL path segment names the posting id: the whole segment, or
+// segmentNamesID reports whether a URL path segment names the posting id: the whole segment,
 // the id followed by a readable slug — SmartRecruiters' "<id>-<title-slug>", where the id is
-// never a segment of its own.
+// never a segment of its own — or a long numeric id after the slug, as an Eightfold vanity
+// career site spells it ("<title-slug>-563465375027473" on careers.telekom.com).
 func segmentNamesID(seg, id string) bool {
 	// Complete paths identify one posting exactly; a hyphen suffix may name a sibling.
 	if strings.HasPrefix(seg, "/") {
 		return sameRef(seg, id)
 	}
-	return id != "" && (sameRef(seg, id) || strings.HasPrefix(seg, id+"-"))
+	return id != "" && (sameRef(seg, id) || strings.HasPrefix(seg, id+"-") ||
+		(longNumericID.MatchString(id) && strings.HasSuffix(seg, "-"+id)))
 }
+
+// longNumericID is an id long enough that a slug ending in it cannot be a title's own number
+// (a year, a version, a headcount): only such an id is matched at the end of a slug.
+var longNumericID = regexp.MustCompile(`^[0-9]{10,}$`)
 
 // guidShape is a GUID in its canonical 8-4-4-4-12 hex spelling.
 var guidShape = regexp.MustCompile(`^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$`)

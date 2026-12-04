@@ -36,14 +36,14 @@ The tenant's Eightfold career site lives on `growthhub.telekom.com`.
 - `GET https://growthhub.telekom.com/api/apply/v2/jobs/563465374522889?domain=telekom-growthhub.com`
   → 200, the legacy detail the adapter hydrates with: `job_description` 5.4 KB,
   `canonicalPositionUrl: https://telekom-growthhub.eightfold.ai/careers/job/563465374522889`.
-- `GET https://growthhub.telekom.com/careers?domain=telekom-growthhub.com` → 200 (the listing URL the canonical collapses to).
+- `GET https://telekom-growthhub.eightfold.ai/careers?domain=telekom-growthhub.com` → 200 (the listing URL the canonical collapses to).
 - `GET …/api/pcsx/search?domain=growthhub.telekom.com` → 404: the domain key is the tenant
   domain, not the API host.
 
 ## Goals
 
 - A `careers.telekom.com` posting link resolves to the Eightfold board the tenant is
-  actually crawlable through, `growthhub.telekom.com/telekom-growthhub.com`.
+  actually crawlable through, `telekom-growthhub.eightfold.ai/telekom-growthhub.com`.
 - The canonical collapses to the tenant's listing, so every posting link maps to one board.
 - Anything but a posting path on the careers host is declined: the host serves locale
   landing pages (`/en`, `/en/careers`), the listing (`/en/jobs`) and student-program pages
@@ -68,14 +68,16 @@ query mode keys on a URL parameter — which a Telekom posting link does not car
 maps the host to the board directly; the `?domain=` tenant key is configuration, not
 something the link spells.
 
-**The board's host is `growthhub.telekom.com`, NOT `careers.telekom.com`.** The adapter
+**The board's host is `telekom-growthhub.eightfold.ai`, NOT `careers.telekom.com`.** The adapter
 paths every request at the board's host. The careers host 403s every `/api` path (verified
 with the browser UA and the full Sec-Fetch header set — the edge blocks the path, not the
-client), so a careers-host board would 403 its first crawl. `growthhub.telekom.com` answers
-the same tenant with no edge on `/api`. The canonical spelling
-`telekom-growthhub.eightfold.ai` (returned in `canonicalPositionUrl`) was also declined:
-though it would likely answer too, the API host `growthhub.telekom.com` is the one the
-tenant's own pages and robots.txt point at.
+client), so a careers-host board would 403 its first crawl. Both the tenant's API host
+`growthhub.telekom.com` and the vendor host `telekom-growthhub.eightfold.ai` answer the same
+tenant (verified 2026-12-04: identical pcsx search results and position_details 200 on both).
+The vendor host wins because it is the spelling the generic `<tenant>.eightfold.ai`
+recognizer derives: the catalogue already held `telekom-growthhub.eightfold.ai/telekom-growthhub.com`
+(a pending contribution from 2026-12-02), and an API-host board would have been a second board
+for the same tenant — duplicate crawled postings and a second contribution reward.
 
 **Gate: posting paths only (`telekomJobPath`).** The recognizer must not derive a board
 from the listing or landing pages — not because they would resolve wrongly (the mapping is
@@ -93,8 +95,8 @@ fails and the board is retired like any dead board.
 
 - `hostTable` row with `modeQuery`/`tenantHost`: needs a URL-carried parameter; Telekom
   links carry none.
-- Mapping to `telekom-growthhub.eightfold.ai/telekom-growthhub.com`: probably answers, but
-  nothing on the tenant points at it — the canonical spelling is an Eightfold-internal
-  artifact surfaced in `canonicalPositionUrl` only.
+- Mapping to `growthhub.telekom.com/telekom-growthhub.com` (the tenant's own API host): it
+  answers, but it is a different board string from the vendor-host spelling the generic
+  recognizer derives, so the same tenant would get two boards.
 - Broadening the gate to any `/en/jobs` path (listing links included): mints duplicate-board
   rewards through the contributions flow.
