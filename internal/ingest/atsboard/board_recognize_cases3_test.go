@@ -92,6 +92,17 @@ var recognizeCases3 = []recognizeCase{
 	{"ford oracle custom careers site", "https://apply.ford.com/en/sites/CX_1/jobs?ref=x", "oracle", "efds.fa.em5.oraclecloud.com/CX_1", "https://efds.fa.em5.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1", true},
 	{"ford oracle unverified site", "https://apply.ford.com/en/sites/other/jobs", "", "", "", false},
 	{"ford corporate site", "https://www.ford.com/en/sites/CX_1/jobs", "", "", "", false},
+	// Deutsche Telekom: a vanity Eightfold host whose board is the tenant's vendor-host
+	// spelling (the careers host's edge 403s every /api path), the same board the generic
+	// eightfold.ai recognizer gives the tenant. Verified live 2026-12-04; see board_custom_hosts.go.
+	{"telekom posting resolves to the eightfold tenant board", "https://careers.telekom.com/en/jobs/machine-vision-trainee-m-f-d-563465375027473", "eightfold", "telekom-growthhub.eightfold.ai/telekom-growthhub.com", "https://telekom-growthhub.eightfold.ai/careers?domain=telekom-growthhub.com", true},
+	{"telekom german posting resolves to the same board", "https://careers.telekom.com/de/jobs/machine-vision-trainee-m-f-d-563465375027473", "eightfold", "telekom-growthhub.eightfold.ai/telekom-growthhub.com", "https://telekom-growthhub.eightfold.ai/careers?domain=telekom-growthhub.com", true},
+	{"telekom non-job page is declined", "https://careers.telekom.com/en/jobs", "", "", "", false},
+	{"telekom listing query link is declined", "https://careers.telekom.com/en/jobs?keywords=engineer", "", "", "", false},
+	{"telekom foreign locale is declined", "https://careers.telekom.com/fr/jobs/some-role-563465375027473", "", "", "", false},
+	{"telekom posting without numeric id is declined", "https://careers.telekom.com/en/jobs/some-role", "", "", "", false},
+	{"telekom vendor-host link is the same board", "https://telekom-growthhub.eightfold.ai/careers/job/563465375027473?domain=telekom-growthhub.com", "eightfold", "telekom-growthhub.eightfold.ai/telekom-growthhub.com", "https://telekom-growthhub.eightfold.ai/careers?domain=telekom-growthhub.com", true},
+	{"telekom corporate site is not the careers host", "https://www.telekom.com/en/jobs/machine-vision-trainee-m-f-d-563465375027473", "", "", "", false},
 	{"firefish dedicated Arnold Clark careers host", "https://careers.arnoldclark.com/job/graduate-cyber-security-analyst-92632.aspx", "firefish", "careers.arnoldclark.com", "https://careers.arnoldclark.com", true},
 	{"firefish declines Arnold Clark corporate links", "https://www.arnoldclark.com/", "", "", "", false},
 	{"firefish declines Arnold Clark careers subdomain", "https://other.careers.arnoldclark.com/", "", "", "", false},

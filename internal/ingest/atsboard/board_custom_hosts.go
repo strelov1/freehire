@@ -9,6 +9,11 @@ import (
 
 var fordRecruitingSite = regexp.MustCompile(`^/(?i:[a-z_-]+/sites)/CX_1(?:/|$)`)
 
+// telekomJobPath is Deutsche Telekom's posting path on its careers host:
+// "/<lang>/jobs/<slug>-<id>" with the numeric posting id last. The locale segment is
+// spelled en or de — anything else is not a link the site serves.
+var telekomJobPath = regexp.MustCompile(`^/(?:en|de)/jobs/[a-z0-9-]+-[0-9]{10,}$`)
+
 // recognizeCustomCareerHost covers verified employer domains whose job pages
 // may be unreachable even while the corresponding board's feed is available.
 func recognizeCustomCareerHost(u *url.URL) (source, board, canonical string, ok bool) {
@@ -16,6 +21,23 @@ func recognizeCustomCareerHost(u *url.URL) (source, board, canonical string, ok 
 		return "", "", "", false
 	}
 	switch host := strings.ToLower(u.Hostname()); host {
+	case "careers.telekom.com":
+		// Deutsche Telekom's careers site is a vanity Eightfold AI host: the page names its
+		// platform (job_source "eightfold") and the tenant domain telekom-growthhub.com is
+		// spelled in every apply URL. The careers host's edge proxy (which serves the pages
+		// fine) 403s every /api path, and sources/eightfold.go paths every request at the
+		// board's host, so the board cannot be spelled with the careers host. It is spelled
+		// with the vendor host instead — the spelling the generic eightfold.ai recognizer
+		// gives the same tenant, so both links collapse to ONE board and a second submission
+		// cannot mint a duplicate. Verified live 2026-12-04: telekom-growthhub.eightfold.ai and
+		// the tenant's own API host growthhub.telekom.com answer /api/pcsx/search
+		// ?domain=telekom-growthhub.com with the same positions, and /api/pcsx/position_details
+		// returns full postings on both.
+		if !telekomJobPath.MatchString(u.Path) {
+			return "", "", "", false
+		}
+		return "eightfold", "telekom-growthhub.eightfold.ai/telekom-growthhub.com",
+			"https://telekom-growthhub.eightfold.ai/careers?domain=telekom-growthhub.com", true
 	case "careers.arnoldclark.com":
 		// Firefish reads this host's RSS even after a posting page returns 410.
 		return "firefish", host, "https://" + host, true
