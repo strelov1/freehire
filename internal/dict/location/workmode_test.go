@@ -165,6 +165,8 @@ func TestWorkModeFromDescriptionHomeWorkingOptionsAndWeekLimit(t *testing.T) {
 		{"Benefits: Work From Home Opportunity", ""},
 		{"This is a work from home opportunity. You must be onsite for quarterly planning.", "remote"},
 		{"This position is a work-from-home opportunity.", "remote"},
+		{"This is a great 100% work from home opportunity.", "remote"},
+		{"This role is an exciting work-from-home opportunity.", "remote"},
 		{"We offer work from home options for employees.", ""},
 		{"This is an on-site role. Benefits include work-from-home flexibility.", "onsite"},
 		{"We offer work from home opportunities. In this role, you will work from home every day.", "remote"},

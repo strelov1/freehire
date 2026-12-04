@@ -194,8 +194,14 @@ func phraseMatches(text, p string) bool {
 
 var boundedHomeWeek = regexp.MustCompile(`^ up to (?:[1-4]|one|two|three|four) days?(?:\s*/\s*| per | a )week\b`)
 
-var homeWorkingRole = regexp.MustCompile(`\b(?:this(?: (?:role|job|position))?|the (?:role|job|position)) is a $`)
+// homeWorkingRole matches the text before "work from home opportunity" when the sentence
+// states the role itself ("this is a great work from home opportunity"), allowing a few
+// modifiers between the article and the phrase.
+var homeWorkingRole = regexp.MustCompile(`\b(?:this(?: (?:role|job|position))?|the (?:role|job|position)|it) is an? (?:[a-z0-9%-]+ ){0,3}$`)
 
+// homeWorkingPerk reports whether "work from home", between before and after, names a
+// benefit ("work from home opportunities", "a work-from-home stipend") rather than the
+// role's arrangement.
 func homeWorkingPerk(before, after string) bool {
 	if opensWithNoun(after, []string{"opportunity"}) {
 		return !homeWorkingRole.MatchString(before)
