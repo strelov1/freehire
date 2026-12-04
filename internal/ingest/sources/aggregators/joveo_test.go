@@ -71,6 +71,12 @@ func TestJoveoCollapsesCityCopiesIntoOnePosting(t *testing.T) {
 	if fa.Company != "Example Co" || fa.Location != joveoLocation || !fa.Remote || fa.WorkMode != "remote" {
 		t.Errorf("unexpected posting fields: %+v", fa)
 	}
+	if fa.EmploymentType != "freelance" {
+		t.Errorf("EmploymentType = %q, want freelance", fa.EmploymentType)
+	}
+	if !slices.Contains(vocab.EmploymentTypeValues, fa.EmploymentType) {
+		t.Errorf("EmploymentType %q is not in vocab.EmploymentTypeValues", fa.EmploymentType)
+	}
 	if fa.PostedAt == nil || fa.PostedAt.Format("2006-01-02") != "2026-12-03" {
 		t.Errorf("PostedAt = %v, want 2026-12-03", fa.PostedAt)
 	}

@@ -3241,7 +3241,8 @@
               "part_time",
               "contract",
               "internship",
-              "fellowship"
+              "fellowship",
+              "freelance"
             ]
           }
         }
@@ -3261,7 +3262,8 @@
               "part_time",
               "contract",
               "internship",
-              "fellowship"
+              "fellowship",
+              "freelance"
             ]
           }
         }
