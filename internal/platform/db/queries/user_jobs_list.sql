@@ -18,6 +18,13 @@
 -- Only the geography arrives raw: the wire value is a dict-then-LLM hybrid, so both sides have
 -- to reach the projection. They are pulled out of the enrichment by key instead of shipping
 -- the whole JSONB.
+--
+-- The description reaches the card in one case only: geo_description. The model's geography
+-- is cleaned against the description before it is served (a worldwide arrangement drops it,
+-- refused countries are removed), and that clean-up matters only when the dictionary pinned
+-- no place (no country, regions at most 'global') and the model has geography to offer — the
+-- jobview.geoPinned test and the fallback in jobview.NewCard. CASE skips the de-TOAST for
+-- every other row, so the bulk of the list still ships no description.
 SELECT jobs.id, jobs.public_slug, jobs.title, jobs.company, jobs.company_slug, jobs.closed_at, jobs.application_deadline,
        jobs.location, jobs.work_mode, jobs.seniority, jobs.employment_type,
        jobs.countries, jobs.regions, jobs.skills, jobs.collections,
@@ -38,6 +45,12 @@ SELECT jobs.id, jobs.public_slug, jobs.title, jobs.company, jobs.company_slug, j
         END)::text AS blurb,
        ARRAY(SELECT jsonb_array_elements_text(jobs.enrichment -> 'countries'))::text[] AS llm_countries,
        ARRAY(SELECT jsonb_array_elements_text(jobs.enrichment -> 'regions'))::text[]   AS llm_regions,
+       (CASE WHEN cardinality(jobs.countries) = 0
+                  AND jobs.regions <@ ARRAY['global']::text[]
+                  AND (jobs.enrichment ?| ARRAY['countries','regions'])
+             THEN jobs.description
+             ELSE ''
+        END)::text AS geo_description,
        uj.viewed_at, uj.saved_at, a.applied_at, a.stage, a.notes,
        -- When tracking was recorded, not the user-editable historical apply date.
        -- Preparing has no applied_at; passive views and notes alone do not join the board.
