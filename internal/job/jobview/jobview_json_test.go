@@ -48,6 +48,34 @@ func TestJobJSON_OmitsRawRemoteFlag(t *testing.T) {
 	}
 }
 
+// The top-level "remote" mirrors work_mode: true only for a remote job, false for
+// hybrid and onsite, and absent when the work mode is unknown.
+func TestJobJSON_RemoteMirrorsWorkMode(t *testing.T) {
+	for _, tc := range []struct {
+		workMode string
+		want     string
+	}{
+		{"remote", "true"},
+		{"hybrid", "false"},
+		{"onsite", "false"},
+		{"", ""},
+	} {
+		t.Run("work_mode="+tc.workMode, func(t *testing.T) {
+			fields := marshalToFields(t, db.Job{ID: 1, Title: "x", PublicSlug: "x-1", WorkMode: tc.workMode})
+			got, present := fields["remote"]
+			if tc.want == "" {
+				if present {
+					t.Fatalf("remote = %s, want it absent", got)
+				}
+				return
+			}
+			if string(got) != tc.want {
+				t.Fatalf("remote = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 // Un-enriched job: enrichment is {} (not null), enriched_at is null,
 // enrichment_version is 0.
 func TestJobJSON_Unenriched(t *testing.T) {
