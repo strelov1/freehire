@@ -12,6 +12,7 @@ import (
 func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Source {
 	return []Source{
 		// Multi-company aggregators (boardless): one global feed, company per posting.
+		aggregators.NewCerulean(c), // Keyword boards with an optional location.
 		NewLinkedIn(c),
 		NewTecla(c),
 		NewTeamex(c),
