@@ -202,7 +202,8 @@
           "part_time",
           "contract",
           "internship",
-          "fellowship"
+          "fellowship",
+          "freelance"
         ],
         "type": "string"
       },
