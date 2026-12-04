@@ -352,6 +352,7 @@ func (r *QueriesRepository) ListInteractions(
 			PostedAt:            pgconv.TimePtr(row.PostedAt),
 			CreatedAt:           pgconv.TimePtr(row.CreatedAt),
 			Blurb:               row.Blurb,
+			Description:         row.GeoDescription,
 		})
 		items = append(items, TrackedJob{
 			ID:             row.PublicSlug,
