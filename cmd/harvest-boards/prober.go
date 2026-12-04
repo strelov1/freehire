@@ -438,5 +438,7 @@ var probers = map[string]prober{
 	"profession":  newProfessionProber(),
 	"cornerstone": adapterProber{provider: "cornerstone", newSource: func() sources.Source { return sources.NewCornerstone(sources.NewClient()) }},
 	"taleo":       adapterProber{provider: "taleo", newSource: func() sources.Source { return sources.NewTaleo(sources.NewCookieClient()) }},
-	"neogov":      adapterProber{provider: "neogov", newSource: func() sources.Source { return sources.NewNeogov(sources.NewClient()) }},
+	// The crawl host's IP times out at TCP connect; the crawl reads it through the Scrapling
+	// tier, so the probe takes the registry's adapter, wired the same way.
+	"neogov": adapterProber{provider: "neogov", newSource: func() sources.Source { return adapterRegistry()["neogov"] }},
 }

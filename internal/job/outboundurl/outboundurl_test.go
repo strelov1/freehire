@@ -91,3 +91,13 @@ func TestApplyURL(t *testing.T) {
 		t.Errorf("ApplyURL = %q, want %q", got, want)
 	}
 }
+
+func TestTagForLeavesAPaidFeedURLUntouched(t *testing.T) {
+	const tracked = "https://tracking.example.com/v2/job?jx=abc&jz=def&utm_source=partner"
+	if got := TagFor("joveo", tracked); got != tracked {
+		t.Errorf("TagFor(joveo) = %q, want it unchanged", got)
+	}
+	if got, want := TagFor("greenhouse", "https://example.com/j?id=1"), "https://example.com/j?id=1&utm_source=freehire.me"; got != want {
+		t.Errorf("TagFor(greenhouse) = %q, want %q", got, want)
+	}
+}

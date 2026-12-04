@@ -45,7 +45,7 @@ describe('HomeLandingView hero', () => {
   // A cold snapshot must not make the hero say nothing, or overstate: the fallback is a floor.
   it('falls back to the last measured floor when the snapshot is missing', () => {
     render(HomeLandingView, { props: { counts: null, scale: null } });
-    expect(screen.getByText(/4\.9M\+ live postings/)).toBeTruthy();
+    expect(screen.getByText(/8\.2M\+ live postings/)).toBeTruthy();
   });
 
   it('links the agent and API doors from the hero sentence', () => {

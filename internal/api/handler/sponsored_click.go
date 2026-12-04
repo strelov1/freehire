@@ -76,7 +76,7 @@ func (s *sponsoredClicks) handle(c *fiber.Ctx) error {
 		return s.redirect(c, jobsPage)
 	}
 	// A freehire-hosted job has no outside destination: its Apply lives on its own page.
-	target := outboundurl.Tag(view.URL)
+	target := outboundurl.TagFor(view.Source, view.URL)
 	if target == "" {
 		target = s.origin + "/jobs/" + view.PublicSlug
 	}

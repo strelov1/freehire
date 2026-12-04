@@ -1,5 +1,6 @@
 <script lang="ts">
   import { APP_STORE_URL } from '#lib/appLinks.js';
+  import { BYTEFUL_URL } from '#lib/sponsorLinks.js';
   import { PUBLIC_MATCHES } from '$app/env/public';
   import { resolve } from '$app/paths';
   import { Trophy } from '@lucide/svelte';
@@ -221,19 +222,17 @@
 
       <!-- The badge and the store buttons are one size, w-64 h-14 (256x56): the
            badge is a 250x54 image, so object-contain scales it to the box instead
-           of an arbitrary h-[54px], which check:tokens refuses. They never wrap: a wide
-           viewport splits one row into five equal columns; a narrower one scrolls them
-           sideways as a carousel, bleeding to the screen edge. -->
-      <div
-        class="-mx-4 mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 xl:mx-0 xl:grid xl:grid-cols-5 xl:overflow-visible xl:px-0"
-      >
+           of an arbitrary h-[54px], which check:tokens refuses. They keep that size at
+           every width and never wrap: what does not fit scrolls sideways as a carousel,
+           bleeding to the screen edge. -->
+      <div class="-mx-4 mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4">
         <!-- Greyed until hovered: in full colour the red badge was the loudest thing in the footer. -->
         <!-- eslint-disable svelte/no-navigation-without-resolve -- external Product Hunt page opened in a new tab; not an internal route -->
         <a
           href={productHunt.href}
           target="_blank"
           rel="noopener noreferrer"
-          class="h-14 w-64 shrink-0 xl:w-auto snap-start opacity-70 grayscale transition hover:opacity-100 hover:grayscale-0 focus-visible:opacity-100 focus-visible:grayscale-0"
+          class="h-14 w-64 shrink-0 snap-start opacity-70 grayscale transition hover:opacity-100 hover:grayscale-0 focus-visible:opacity-100 focus-visible:grayscale-0"
         >
           <img
             src={productHunt.light}
@@ -253,6 +252,21 @@
           />
         </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
 
+        <!-- Our proxy sponsor, drawn like the store buttons; second, so it shows without scrolling the strip. -->
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- external sponsor site opened in a new tab; not an internal route -->
+        <a
+          href={BYTEFUL_URL}
+          target="_blank"
+          rel="noopener sponsored"
+          class="inline-flex h-14 w-64 shrink-0 snap-start items-center gap-3 rounded-lg border border-border px-4 text-foreground transition-colors hover:bg-muted"
+        >
+          <img src="/brands/byteful-mark.svg" alt="" width="28" height="28" loading="lazy" class="size-7 shrink-0" />
+          <span class="flex flex-col leading-tight">
+            <span class="text-xs text-muted-foreground">Sponsored by</span>
+            <span class="text-sm font-semibold">Byteful</span>
+          </span>
+        </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
+
         <!-- Datacircle's benchmark ranking, drawn like the store buttons: their own badge
              is a 240x162 card that does not fit this strip. shortcut: "#1" is typed here
              (as in /jobs-api's static/brands/datacircle-ranked.svg); change both if the
@@ -262,7 +276,7 @@
           href="https://datacircle.dev/best-full-job-posting-api"
           target="_blank"
           rel="noopener"
-          class="inline-flex h-14 w-64 shrink-0 xl:w-auto snap-start items-center gap-3 rounded-lg border border-border px-4 text-foreground transition-colors hover:bg-muted"
+          class="inline-flex h-14 w-64 shrink-0 snap-start items-center gap-3 rounded-lg border border-border px-4 text-foreground transition-colors hover:bg-muted"
         >
           <Trophy class="size-7 shrink-0" aria-hidden="true" />
           <span class="flex flex-col leading-tight">
@@ -277,7 +291,7 @@
             href={store.href}
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex h-14 w-64 shrink-0 xl:w-auto snap-start items-center gap-3 rounded-lg border border-border px-4 text-foreground transition-colors hover:bg-muted"
+            class="inline-flex h-14 w-64 shrink-0 snap-start items-center gap-3 rounded-lg border border-border px-4 text-foreground transition-colors hover:bg-muted"
           >
             <ProviderIcon provider={store.provider} class="size-7 shrink-0" />
             <span class="flex flex-col leading-tight">
@@ -349,7 +363,14 @@
           class="font-medium text-foreground transition-colors hover:text-muted-foreground"
         >
           View source on GitHub
-        </a>.
+        </a>. Crawling runs on
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- external sponsor site opened in a new tab; not an internal route -->
+        <a
+          href={BYTEFUL_URL}
+          target="_blank"
+          rel="noopener sponsored"
+          class="font-medium text-foreground transition-colors hover:text-muted-foreground">Byteful</a
+        >'s infrastructure.<!-- eslint-enable svelte/no-navigation-without-resolve -->
       </p>
     </div>
   </div>

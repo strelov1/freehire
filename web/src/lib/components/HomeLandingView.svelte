@@ -124,7 +124,7 @@
    *  floored to a tenth of a million (4,968,000 → "4.9M+", never "5M+"): a "+" figure
    *  must not overstate the catalogue. The fallback is the last measured floor. */
   const jobsFigure = $derived(
-    scale?.unique_open_jobs ? `${formatCount(Math.floor(scale.unique_open_jobs / 1e5) * 1e5)}+` : '4.9M+',
+    scale?.unique_open_jobs ? `${formatCount(Math.floor(scale.unique_open_jobs / 1e5) * 1e5)}+` : '8.2M+',
   );
 
   const figures = $derived(

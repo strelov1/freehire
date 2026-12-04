@@ -60,12 +60,25 @@ var sepRE = regexp.MustCompile(`[-_\s]+`)
 // HTML tags, so hrefs inside <a …> are already gone and only visible link text remains).
 var urlRE = regexp.MustCompile(`(?i)\b(?:https?://|www\.)\S+`)
 
-// stripMarkup drops HTML tags, URLs, and currency amounts from raw description text,
-// replacing each with a space (not empty) to preserve word boundaries so
+// notASkillRE matches phrases that spell a skill alias without asking for the skill.
+// AI-training gigs (screen-record your real work so a model can learn from it) say what
+// the recordings are for — "help teach AI systems", "shape how AI learns" — and ask the
+// contributor to "grant Screen Recording and Accessibility permissions" to the recorder:
+// a macOS settings toggle, not web accessibility. Read as skills, every such posting
+// carried ai and accessibility whatever its craft. The skill named as a requirement
+// ("AI tools", "accessibility standards", "WCAG") is left alone, and so is "train AI
+// models": that is the duty of an ML engineer as often as the pitch of a gig.
+var notASkillRE = regexp.MustCompile(`(?i)\baccessibility\s+permissions?\b` +
+	`|\bhelps?\s+teach\s+(?:the\s+)?(?:ai|artificial intelligence)\s+(?:systems?|models?)\b` +
+	`|\bshape\s+how\s+(?:ai|artificial intelligence)\s+learns\b`)
+
+// stripMarkup drops HTML tags, URLs, phrases that only spell a skill (notASkillRE) and
+// currency amounts from raw description text, replacing each with a space (not empty) to preserve word boundaries so
 // "<b>Go</b>Engineer" cannot fuse and a URL's segments cannot tokenize into skill
 // aliases. Used by both the case-preserved acronym pass and normalize.
 func stripMarkup(text string) string {
-	return stripCurrencyAmounts(urlRE.ReplaceAllString(htmlTagRE.ReplaceAllString(text, " "), " "))
+	text = urlRE.ReplaceAllString(htmlTagRE.ReplaceAllString(text, " "), " ")
+	return stripCurrencyAmounts(notASkillRE.ReplaceAllString(text, " "))
 }
 
 // currencyCodes are the ISO 4217 codes a skill alias also spells: PHP is the

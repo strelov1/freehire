@@ -11,6 +11,7 @@ const EMPLOYMENT_TYPE: Record<string, string> = {
   part_time: 'PART_TIME',
   contract: 'CONTRACTOR',
   internship: 'INTERN',
+  freelance: 'CONTRACTOR',
 };
 
 // schema.org QuantitativeValue.unitText, from the enrich salary_period vocab

@@ -68,7 +68,7 @@ func (h *goHandlers) Redirect(c *fiber.Ctx) error {
 		return err
 	}
 
-	dest := outboundurl.Tag(jobview.RowDestination(row))
+	dest := outboundurl.TagFor(row.Source, jobview.RowDestination(row))
 	if !isWebURL(dest) {
 		return c.Status(fiber.StatusGone).Type("html").SendString(gonePage("This job posting has no application link."))
 	}
