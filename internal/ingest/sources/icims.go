@@ -37,7 +37,7 @@ func (icims) FullBoardListing() {}
 
 func (s icims) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	host := IcimsHost(e.Board)
-	locs, err := s.jobLocs(ctx, host, e.Board)
+	locs, err := icimsJobLocs(ctx, s.http, host, e.Board)
 	if err != nil {
 		return nil, err
 	}
@@ -65,18 +65,25 @@ func IcimsHost(board string) string {
 	return "careers-" + board + ".icims.com"
 }
 
-// jobLocs collects the board's job-posting URLs from its sitemap, following a sitemap index
+// IcimsJobLocs lists the board's job-posting locs exactly as the crawl reads them. Exported for
+// cmd/harvest-boards, whose prober must judge a board by the same listing (sitemap index,
+// classic and careers-home loc forms) rather than restate it.
+func IcimsJobLocs(ctx context.Context, c XMLGetter, board string) ([]string, error) {
+	return icimsJobLocs(ctx, c, IcimsHost(board), board)
+}
+
+// icimsJobLocs collects the board's job-posting URLs from its sitemap, following a sitemap index
 // one level deep (vanity/careers-home sites nest their <url> entries under sub-sitemaps) and
 // keeping only locs with a parseable /jobs/<id> segment — dropping the /jobs/search and
 // /jobs/intro entries, which carry no numeric id.
-func (s icims) jobLocs(ctx context.Context, host, board string) ([]string, error) {
-	root, err := getSitemap(ctx, s.http, fmt.Sprintf("https://%s/sitemap.xml", host))
+func icimsJobLocs(ctx context.Context, c XMLGetter, host, board string) ([]string, error) {
+	root, err := getSitemap(ctx, c, fmt.Sprintf("https://%s/sitemap.xml", host))
 	if err != nil {
 		return nil, fmt.Errorf("icims: sitemap %s: %w", board, err)
 	}
 	entries := root.URLs
 	for _, sm := range root.Sitemaps {
-		sub, err := getSitemap(ctx, s.http, sm.Loc)
+		sub, err := getSitemap(ctx, c, sm.Loc)
 		if err != nil {
 			// A sub-sitemap's postings are part of the board's full listing, so a failure here must fail
 			// the whole crawl rather than return the other sub-sitemaps' postings as the complete board
