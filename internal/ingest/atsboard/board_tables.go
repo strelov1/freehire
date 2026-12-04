@@ -97,6 +97,19 @@ var queryBoards = map[string]struct {
 		listingPath:  "/career/CareerHome.action",
 		boardPattern: regexp.MustCompile(`^[0-9a-f]{32}$`),
 	},
+	// HireBridge addresses an employer's career center by a numeric company id that every
+	// page on recruit.hirebridge.com carries as ?cid=<board>: the listing /v3/CareerCenter/v2/
+	// and a posting /v3/CareerCenter/v2/details.aspx?cid=<board>&jid=<posting>&locvalue=<loc>.
+	// Nothing but the parameter names the board — the path is the same for every employer.
+	// The listing the ingest adapter reads is /CareerCenter/v2/ itself, so the canonical is
+	// that path with the board parameter. Cids observed range 4–7 digits with no other shape
+	// the API distinguishes, so digits-only is the pattern; a link without a cid (the bare
+	// details.aspx the submissions queue received) names no board and is declined.
+	"recruit.hirebridge.com": {
+		param:        "cid",
+		listingPath:  "/v3/CareerCenter/v2/",
+		boardPattern: regexp.MustCompile(`^[0-9]{1,10}$`),
+	},
 	// HR-Manager addresses a customer by its ALIAS, and only the customer-level pages carry it:
 	// /vacancies/list.aspx?customer=<alias> (the listing) and the job-agent signup
 	// /Agent/Subscription.aspx?customer=<alias>. A posting (/ApplicationInit.aspx?cid=316&…)
