@@ -151,31 +151,11 @@ func run() int {
 	kept, failures, mismatches := probeAll(ctx, client, p, candidates, expected, *workers)
 	log.Printf("harvest-boards: live boards found=%d probe-failures=%d mismatches=%d refused=%d answered=%d",
 		len(kept), failures, mismatches, client.refused(), client.answered())
-	// A run the platform mostly turned away found nothing because it was not allowed to look. The
-	// probers report a refusal as an absent board, so this is the only guard that tells a truncated
-	// harvest from an exhausted one.
-	if refusalsDominated(client.refused(), client.answered()) {
-		log.Printf("harvest-boards: %d requests refused against %d answered — the platform is "+
-			"rate-limiting this run; nothing written. Retry later, or lower -pace",
-			client.refused(), client.answered())
-		return 1
-	}
-	// Every candidate erroring means the probe itself is broken (API change, auth wall, outage),
-	// not "no new boards". Fail loudly so the empty result is not mistaken for an exhausted list.
-	if failures > 0 && failures == len(candidates) {
-		log.Printf("harvest-boards: all %d probes failed", failures)
-		return 1
-	}
-	// Every live board disagreeing with its seed means the gate itself is wrong (a prober reporting
-	// a platform-wide name, a seed built against the wrong employers, ids from a different id
-	// space), not "no new boards". Same as the all-probes-failed guard: do not exit 0. A single
-	// rejection is the gate working, so the alarm needs more than one.
-	if mismatches > 1 && len(kept) == 0 {
-		log.Printf("harvest-boards: every live board (%d) disagreed with what its seed expected", mismatches)
-		return 1
-	}
-	if len(kept) == 0 {
-		return 0
+	if exit, stop, msg := probeVerdict(len(candidates), len(kept), failures, mismatches, client.refused(), client.answered()); stop {
+		if msg != "" {
+			log.Print(msg)
+		}
+		return exit
 	}
 	sort.Slice(kept, func(i, j int) bool { return kept[i].Board < kept[j].Board })
 
@@ -187,6 +167,34 @@ func run() int {
 		return 0
 	}
 	return addBoards(ctx, repo, provider, kept)
+}
+
+// probeVerdict decides whether a finished probe pass may go on to be reported or written. stop
+// ends the run with exit; msg, when not empty, is its log line. The checks run in this order.
+func probeVerdict(candidates, kept, failures, mismatches, refused, answered int) (exit int, stop bool, msg string) {
+	// A run the platform mostly turned away found nothing because it was not allowed to look. The
+	// probers report a refusal as an absent board, so this is the only guard that tells a truncated
+	// harvest from an exhausted one.
+	if refusalsDominated(refused, answered) {
+		return 1, true, fmt.Sprintf("harvest-boards: %d requests refused against %d answered — the platform is "+
+			"rate-limiting this run; nothing written. Retry later, or lower -pace", refused, answered)
+	}
+	// Every candidate erroring means the probe itself is broken (API change, auth wall, outage),
+	// not "no new boards". Fail loudly so the empty result is not mistaken for an exhausted list.
+	if failures > 0 && failures == candidates {
+		return 1, true, fmt.Sprintf("harvest-boards: all %d probes failed", failures)
+	}
+	// Every live board disagreeing with its seed means the gate itself is wrong (a prober reporting
+	// a platform-wide name, a seed built against the wrong employers, ids from a different id
+	// space), not "no new boards". Same as the all-probes-failed guard: do not exit 0. A single
+	// rejection is the gate working, so the alarm needs more than one.
+	if mismatches > 1 && kept == 0 {
+		return 1, true, fmt.Sprintf("harvest-boards: every live board (%d) disagreed with what its seed expected", mismatches)
+	}
+	if kept == 0 {
+		return 0, true, ""
+	}
+	return 0, false, ""
 }
 
 // addBoards persists the probed-live boards at status='pending'. A duplicate is counted, not an
