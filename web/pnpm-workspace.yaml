@@ -45,7 +45,9 @@ overrides:
   # Raised to 3.4.18 for GHSA-qm7q-q8h9-jg8q: another SAFE_FOR_TEMPLATES
   # bypass, where template expressions reassemble when the sanitized output is
   # reparsed (nested <form> and orphaned end tags). Reached via posthog-js.
-  dompurify@<3.4.18: 3.4.18
+  # Raised to 3.5.0 for GHSA-hrxw-jjj6-2g2j: one more nested-<form>
+  # SAFE_FOR_TEMPLATES reassembly the 3.4.x line never closed.
+  dompurify@<3.5.0: 3.5.0
   # Nine advisories fixed in 8.10.2, two of them critical: BalancedPool drops
   # function-valued connection options, so a custom checkServerIdentity is
   # silently stripped and a malicious certificate passes validation
