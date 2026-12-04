@@ -79,6 +79,11 @@ func (mojedelo) Boardless() {}
 // Thousands of employers and staffing agencies post here, each named per posting.
 func (mojedelo) Aggregator() {}
 
+// The search walk reads every page the listing's total implies and fails short of it, so a
+// stored posting no finished run names is gone. Without this the company-scoped sweep never
+// reaches the postings of an employer that left the listing entirely (freehire#4412).
+func (mojedelo) FullCatalog() {}
+
 // One country's market (see nationalMarket).
 func (mojedelo) marketCountries(CompanyEntry) []string { return []string{"si"} }
 
@@ -175,7 +180,13 @@ func (s mojedelo) list(ctx context.Context) ([]mojedeloItem, error) {
 			return nil, fmt.Errorf("mojedelo: search page %d: %w", page+1, err)
 		}
 		if len(res.Data.Items) == 0 {
-			// A posting withdrawn mid-walk shrinks the total; the walk ends where the rows do.
+			// A posting withdrawn mid-walk shrinks the total; the walk ends where the rows do. The
+			// empty page's own total is the current one, so a page that comes back empty short of
+			// it is a truncated listing, which the source-scoped sweep (fullCatalog) would read as
+			// every posting past it gone.
+			if read < res.Data.Total {
+				return nil, fmt.Errorf("mojedelo: search ended at %d postings, short of its stated total %d", read, res.Data.Total)
+			}
 			break
 		}
 		read += len(res.Data.Items)
