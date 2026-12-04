@@ -18,7 +18,7 @@
 
 <Seo
   title="freehire — the open-source search engine for tech jobs"
-  description="Search 4.9M+ tech jobs straight from company career boards — here, from your AI agent over MCP and the CLI, or through the Jobs API. Deduplicated, tagged by stack, seniority and location. Free search, open source."
+  description="Search 8.2M+ tech jobs straight from company career boards — here, from your AI agent over MCP and the CLI, or through the Jobs API. Deduplicated, tagged by stack, seniority and location. Free search, open source."
   canonical="{origin}/"
 />
 

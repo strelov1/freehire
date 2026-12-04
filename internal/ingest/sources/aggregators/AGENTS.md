@@ -6,7 +6,7 @@ The multi-employer feeds: job boards and public employment services that list po
 many companies, so each posting names its own employer. Today: `adzuna`, `careerjet` and `jooble` (keyed search APIs),
 `indeed` (a keyword search read through the crawl host's browser),
 `eures` (the EU network, board = country), `jobnet` (Denmark), `jobtech` (Sweden's JobSearch
-stream) and `nofluffjobs` (Poland). The rest of the family (the SEEK network, the Russian, BR
+stream), `nofluffjobs` (Poland) and `joveo` (a paid publisher feed, board = feed URL). The rest of the family (the SEEK network, the Russian, BR
 and PL boards) still lives in `sources` and moves here one PR at a time (#4586).
 
 ## Always true
@@ -31,4 +31,6 @@ and PL boards) still lives in `sources` and moves here one PR at a time (#4586).
   cannot be probed: a 14-day `SweepGrace`, and `cmd/liveness` age-expires it
   (`expireDespiteRegisteredPrefixes`; optional there, so a liveness host needs no credential).
 - **`jooble` is credential-gated** on `JOOBLE_API_KEY`. Its `link` is a tracking URL with no probe: a 14-day `SweepGrace`, and `cmd/liveness` age-expires it (optional there, so a liveness host needs no key).
-- Provider notes: [adzuna](../providers/adzuna.md), [careerjet](../providers/careerjet.md), [indeed](../providers/indeed.md), [jooble](../providers/jooble.md), [jobnet](../providers/jobnet.md).
+- **`joveo` is a paid publisher feed**: its `url` carries Joveo's conversion tracking and must reach the
+  visitor unmodified (`outboundurl.TagFor`). `FullCatalog`: the feed is the whole campaign.
+- Provider notes: [adzuna](../providers/adzuna.md), [careerjet](../providers/careerjet.md), [indeed](../providers/indeed.md), [jooble](../providers/jooble.md), [jobnet](../providers/jobnet.md), [joveo](../providers/joveo.md).

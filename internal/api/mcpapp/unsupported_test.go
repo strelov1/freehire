@@ -45,7 +45,7 @@ func TestEveryClosedVocabularyIsChecked(t *testing.T) {
 		{"work_mode", SearchInput{WorkMode: []string{"anywhere"}}},
 		{"seniority", SearchInput{Seniority: []string{"rockstar"}}},
 		{"category", SearchInput{Category: []string{"ai"}}},
-		{"employment_type", SearchInput{EmploymentType: []string{"freelance"}}},
+		{"employment_type", SearchInput{EmploymentType: []string{"gig"}}},
 		{"english_level", SearchInput{EnglishLevel: []string{"fluent"}}},
 		{"regions", SearchInput{Regions: []string{"europe"}}},
 		{"relocation", SearchInput{Relocation: []string{"yes"}}},

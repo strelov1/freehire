@@ -68,6 +68,7 @@ Each is self-contained and can be read independently.
 | **SPA** (SvelteKit, auth flow, API conventions) | [web/AGENTS.md](web/AGENTS.md) |
 | **Host configuration** — NOT in this repo | the private `freehire-ops`: `provision/host2/AGENTS.md` |
 | **Design system** (tokens, Tailwind @source, shared deps) | [design-system/AGENTS.md](design-system/AGENTS.md) |
+| **Visual design** (palette, type, components, do/don't for new UI) | [DESIGN.md](DESIGN.md) |
 | **`internal/platform`** block | [internal/platform/AGENTS.md](internal/platform/AGENTS.md) |
 | **SQL layer** (sqlc, queries, migrations) | [internal/platform/db/AGENTS.md](internal/platform/db/AGENTS.md) |
 | **Cron worker plumbing** | [internal/platform/worker/AGENTS.md](internal/platform/worker/AGENTS.md) |
