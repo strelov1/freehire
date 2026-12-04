@@ -210,7 +210,7 @@ func recognizeQuery(u *url.URL, host, src, mode, apex string) (source, board, ca
 		query[k] = v
 	}
 	u.Fragment = ""
-	u.Path = q.listingPath
+	u.Path, u.RawPath = q.listingPath, ""
 	u.RawQuery = query.Encode()
 	return src, board, u.String(), true
 }
