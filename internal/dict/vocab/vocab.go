@@ -27,7 +27,9 @@ var (
 		"global", "north_america", "latam", "eu", "uk",
 		"mena", "africa", "apac", "cis",
 	}
-	EmploymentTypeValues = []string{"full_time", "part_time", "contract", "internship", "fellowship"}
+	// EmploymentTypeValues: "freelance" is per-task gig work (paid per assignment, no
+	// hours, no tenure), set by a source that states it; "contract" is a fixed-term role.
+	EmploymentTypeValues = []string{"full_time", "part_time", "contract", "internship", "fellowship", "freelance"}
 	RelocationValues     = []string{"not_supported", "supported", "required"}
 	SalaryPeriodValues   = []string{"year", "month", "day", "hour"}
 	SeniorityValues      = []string{"intern", "junior", "middle", "senior", "lead", "staff", "principal", "c_level"}
