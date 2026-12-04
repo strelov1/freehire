@@ -173,6 +173,10 @@ func (p joveoJob) toJob(id string) kit.Job {
 		Remote:      true,
 		WorkMode:    "remote",
 		Category:    p.category(),
+		// Every posting is a per-task gig on the employer's marketplace (Workada):
+		// paid per assignment, no hours, no tenure. The text says "contract", which
+		// would file it beside months-long contractor roles.
+		EmploymentType: "freelance",
 		// "2026-12-03 17:35:43.000 UTC"
 		PostedAt: kit.ParseLayout("2006-01-02 15:04:05.000 MST", strings.TrimSpace(p.Date)),
 	}
