@@ -50,6 +50,18 @@ func TestFromRow_EnrichmentSalaryWinsOverLabel(t *testing.T) {
 	}
 }
 
+func TestFromRow_MaxOnlyEnrichmentSalaryWinsOverLabel(t *testing.T) {
+	row := salaryRow("<p>Salary: $120,000 - 185,000 per year</p>")
+	row.Enrichment = []byte(`{"salary_max":90000,"salary_currency":"USD","salary_period":"year"}`)
+	view, err := FromRow(row)
+	if err != nil {
+		t.Fatalf("FromRow: %v", err)
+	}
+	if view.Enrichment.SalaryMin != nil || view.Enrichment.SalaryMax == nil || *view.Enrichment.SalaryMax != 90000 {
+		t.Fatalf("salary = %+v, want only the stated maximum 90000", view.Enrichment)
+	}
+}
+
 func TestFromRow_SourceSalaryWinsOverLabel(t *testing.T) {
 	row := salaryRow("<p>Salary: $120,000 - 185,000 per year</p>")
 	row.SalaryMinSource = pgtype.Int4{Int32: 90000, Valid: true}
