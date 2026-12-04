@@ -25,20 +25,25 @@
 // in the plain-Node vitest env and the filter cannot drag the API client into either hook's
 // startup path.
 
-/** Three statuses, reached different ways — and they are listed apart because saying
- *  "all of them" about them was wrong in every direction:
+/** Two statuses, reached two different ways — and they are listed apart because saying
+ *  "both" about them was wrong in both directions:
  *
  *  - **504** is ours. Nothing answers with it; `#lib/api`'s `call()` MINTS it when its own
  *    SSR read timeout fires (api.ts, `AbortSignal.timeout`). It is not in the Go handler's
  *    vocabulary at all.
  *  - **499** is the API's. `internal/api/handler/errors.go` names it
  *    (`statusClientClosedRequest`) for a visitor who navigated away mid-request, and it
- *    arrives here on a real response through `toApiError`.
- *  - **503** is the API's too, and the API has already ruled it a condition: `classify` in
- *    `internal/api/handler/errors.go` never reports it. It answers it for a search engine
- *    that is busy or stalled ("search is busy, try again shortly", "search temporarily
- *    unavailable") — one short stall turns into one report per visitor per page here. */
-const TRANSIENT_API_STATUS = new Set([499, 503, 504]);
+ *    arrives here on a real response through `toApiError`. */
+const TRANSIENT_API_STATUS = new Set([499, 504]);
+
+/** A 503 is noise only with one of these messages: the API's words for a search engine that
+ *  is busy or stalled (`classify` for `search.ErrBusy`, and the search handler's timeout in
+ *  `internal/api/handler/search.go`). One short stall would otherwise be one report per
+ *  visitor per page. The API answers 503 for many other things too — a Postgres read that
+ *  failed in the session check, a deployment wired without search, a plan it cannot verify —
+ *  and `classify` reports none of them, so the web report is their only signal. Hence the
+ *  status alone is not enough here. */
+const SEARCH_BUSY_MESSAGES = new Set(['search is busy, try again shortly', 'search temporarily unavailable']);
 
 /** The module-load wording of TRANSIENT_MESSAGES: each browser's words for "a JS chunk did
  *  not load". It stays noise for the window listeners (a tab left open across a deploy), but
@@ -114,10 +119,20 @@ export function isTransientNoise(err: unknown): boolean {
   if (e.name === 'ApiError' && typeof e.status === 'number' && TRANSIENT_API_STATUS.has(e.status)) {
     return true;
   }
+  if (isSearchBusy(err)) return true;
 
   if (typeof e.message !== 'string') return false;
   const message = e.message.toLowerCase();
   return TRANSIENT_MESSAGES.some((fragment) => message.includes(fragment));
+}
+
+/** True when this failure is the API's 503 for a busy or stalled search engine. */
+export function isSearchBusy(err: unknown): boolean {
+  if (err == null || typeof err !== 'object') return false;
+  const e = err as { name?: unknown; message?: unknown; status?: unknown };
+  return (
+    e.name === 'ApiError' && e.status === 503 && typeof e.message === 'string' && SEARCH_BUSY_MESSAGES.has(e.message)
+  );
 }
 
 /** True when this failure is a browser's report that a JS module (chunk) did not load. */
