@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
+	"unicode"
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -118,13 +120,16 @@ func (s hirebridge) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 // FetchNew is the hydrating crawl: it lists the board, then fetches a posting's detail (the
 // description the listing omits) only for a posting the catalogue does not already have. A seen
 // posting yields the list-only job as a liveness refresh; an unseen posting whose detail fails
-// still ingests list-only, so one dead detail never drops a live posting.
+// still ingests list-only, so one dead detail never drops a live posting. When it asked for at
+// least one detail and none answered, the crawl fails (see AGENT-REFERENCE.md, "A crawl that
+// reads nothing of what it listed must fail").
 func (s hirebridge) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	rows, err := s.list(ctx, e.Board)
 	if err != nil {
 		return nil, err
 	}
-	return fetchDetails(rows, defaultDetailWorkers, func(p hirebridgeListing) (Job, bool) {
+	var asked, answered atomic.Int64
+	jobs := fetchDetails(rows, defaultDetailWorkers, func(p hirebridgeListing) (Job, bool) {
 		base, ok := p.toJob()
 		if !ok {
 			return Job{}, false
@@ -135,11 +140,21 @@ func (s hirebridge) FetchNew(ctx context.Context, e CompanyEntry, seen func(exte
 			base.SeenRefresh = true
 			return base, true
 		}
-		if d, ok := s.detail(ctx, e.Board, p); ok {
+		asked.Add(1)
+		d, found, err := s.detail(ctx, e.Board, p)
+		if err != nil {
+			return base, true
+		}
+		answered.Add(1)
+		if found {
 			hydrateHirebridge(&base, d)
 		}
 		return base, true
-	}), nil
+	})
+	if n := asked.Load(); n > 0 && answered.Load() == 0 {
+		return nil, fmt.Errorf("hirebridge: board %s: requested %d posting details and none answered", e.Board, n)
+	}
+	return jobs, nil
 }
 
 // list fetches the board's whole open-posting listing. A cid that exists but has no open
@@ -157,22 +172,23 @@ func (s hirebridge) list(ctx context.Context, board string) ([]hirebridgeListing
 	return rows, nil
 }
 
-// detail fetches one posting's full detail. ok=false means the detail could not be read — the
-// caller falls back to the list-only job rather than dropping the posting.
-func (s hirebridge) detail(ctx context.Context, board string, p hirebridgeListing) (hirebridgeDetail, bool) {
+// detail fetches one posting's full detail. err means the detail could not be read; found=false
+// with a nil err means the API answered but holds no such posting (an unknown jid answers []).
+// Either way the caller keeps the list-only job rather than dropping the posting.
+func (s hirebridge) detail(ctx context.Context, board string, p hirebridgeListing) (d hirebridgeDetail, found bool, err error) {
 	var env hirebridgeEnvelope
 	url := fmt.Sprintf(hirebridgeDetailURL, board, p.JobListID, p.JobLoc)
 	if err := s.http.GetJSON(ctx, url, &env); err != nil {
-		return hirebridgeDetail{}, false
+		return hirebridgeDetail{}, false, err
 	}
 	var rows []hirebridgeDetail
 	if err := json.Unmarshal(env, &rows); err != nil {
-		return hirebridgeDetail{}, false
+		return hirebridgeDetail{}, false, err
 	}
 	if len(rows) == 0 {
-		return hirebridgeDetail{}, false
+		return hirebridgeDetail{}, false, nil
 	}
-	return rows[0], true
+	return rows[0], true, nil
 }
 
 // externalID is the posting's stable identity: the company id and the posting's own
@@ -226,19 +242,22 @@ func hydrateHirebridge(job *Job, d hirebridgeDetail) {
 
 // hirebridgeEmploymentType maps HireBridge's jobtypename picklist onto
 // vocab.EmploymentTypeValues. The picklist's spellings are the employer's free text (observed
-// "Intern", "Full time", "Part time"), so match on the unit words; anything else leaves the
-// field unset for the pipeline's dictionaries rather than guessing.
+// "Intern", "Full time", "Part time"), so match whole words — "Internal transfer" and "Partner"
+// are not internships or part-time work; anything else leaves the field unset for the
+// pipeline's dictionaries rather than guessing.
 func hirebridgeEmploymentType(t string) string {
-	switch v := strings.ToLower(strings.TrimSpace(t)); {
-	case v == "", v == "n/a", v == "other":
-		return ""
-	case strings.Contains(v, "intern"):
+	words := strings.FieldsFunc(strings.ToLower(t), func(r rune) bool { return !unicode.IsLetter(r) })
+	has := func(terms ...string) bool {
+		return slices.ContainsFunc(words, func(w string) bool { return slices.Contains(terms, w) })
+	}
+	switch {
+	case has("intern", "internship"):
 		return "internship"
-	case strings.Contains(v, "part"):
+	case has("part", "parttime"):
 		return "part_time"
-	case strings.Contains(v, "contract"), strings.Contains(v, "temporary"):
+	case has("contract", "contractor", "temporary", "temp"):
 		return "contract"
-	case strings.Contains(v, "full"):
+	case has("full", "fulltime"):
 		return "full_time"
 	default:
 		return ""

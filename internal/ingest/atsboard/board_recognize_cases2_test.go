@@ -26,6 +26,7 @@ var recognizeCases2 = []recognizeCase{
 	{"hirebridge posting lower-case path", "https://recruit.hirebridge.com/v3/careercenter/v2/details.aspx?cid=7866&jid=612836", "hirebridge", "7866", "https://recruit.hirebridge.com/v3/CareerCenter/v2/?cid=7866", true},
 	{"hirebridge board listing", "https://recruit.hirebridge.com/v3/careercenter/v2/?cid=7866", "hirebridge", "7866", "https://recruit.hirebridge.com/v3/CareerCenter/v2/?cid=7866", true},
 	{"hirebridge login page is not a board", "https://recruit.hirebridge.com/v3/login.aspx", "", "", "", false},
+	{"hirebridge login page with a cid is not a board", "https://recruit.hirebridge.com/v3/login.aspx?cid=7866", "", "", "", false},
 	{"hirebridge details.aspx without a cid", "https://recruit.hirebridge.com/v3/CareerCenter/v2/details.aspx", "", "", "", false},
 	{"hirebridge empty cid is not a board", "https://recruit.hirebridge.com/v3/CareerCenter/v2/details.aspx?cid=&jid=1", "", "", "", false},
 	{"hirebridge non-numeric cid is not a board", "https://recruit.hirebridge.com/v3/CareerCenter/v2/details.aspx?cid=applause", "", "", "", false},

@@ -170,8 +170,10 @@ func TestHirebridgeFetchNewHydratesUnseenOnly(t *testing.T) {
 }
 
 func TestHirebridgeFetchNewDetailFailureIngestsListOnly(t *testing.T) {
+	// One detail fails beside one that answers: the failed posting still ingests list-only.
 	fake := &hirebridgeFake{
-		listings:  map[string]string{"7866": hirebridgeListingJSON("7866", "BAD")},
+		listings:  map[string]string{"7866": hirebridgeListingJSON("7866", "BAD", "OK")},
+		details:   map[string]string{"7866/OK": hirebridgeDetailJSON("7866", "OK", "<p>Body</p>")},
 		detailErr: map[string]bool{"7866/BAD": true},
 	}
 	jobs, err := NewHirebridge(fake).(HydratingSource).FetchNew(context.Background(),
@@ -179,8 +181,52 @@ func TestHirebridgeFetchNewDetailFailureIngestsListOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	if len(jobs) != 1 || jobs[0].Description != "" {
+	byID := map[string]Job{}
+	for _, j := range jobs {
+		byID[j.ExternalID] = j
+	}
+	if bad, ok := byID["7866_BAD"]; !ok || bad.Description != "" {
 		t.Fatalf("a failed detail must still ingest list-only, got %+v", jobs)
+	}
+	if byID["7866_OK"].Description != "<p>Body</p>" {
+		t.Fatalf("the answered detail must hydrate, got %+v", jobs)
+	}
+}
+
+func TestHirebridgeFetchNewAllDetailsFailedFailsBoard(t *testing.T) {
+	fake := &hirebridgeFake{
+		listings:  map[string]string{"7866": hirebridgeListingJSON("7866", "A", "B")},
+		detailErr: map[string]bool{"7866/A": true, "7866/B": true},
+	}
+	if _, err := NewHirebridge(fake).(HydratingSource).FetchNew(context.Background(),
+		CompanyEntry{Board: "7866"}, func(string) bool { return false }); err == nil {
+		t.Fatal("a crawl whose every detail failed must fail the board")
+	}
+}
+
+func TestHirebridgeFetchNewAllSeenSucceeds(t *testing.T) {
+	// No detail is asked for, so a failing detail endpoint cannot fail the crawl.
+	fake := &hirebridgeFake{
+		listings:  map[string]string{"7866": hirebridgeListingJSON("7866", "A")},
+		detailErr: map[string]bool{"7866/A": true},
+	}
+	jobs, err := NewHirebridge(fake).(HydratingSource).FetchNew(context.Background(),
+		CompanyEntry{Board: "7866"}, func(string) bool { return true })
+	if err != nil || len(jobs) != 1 || !jobs[0].SeenRefresh {
+		t.Fatalf("all-seen crawl: jobs=%+v err=%v", jobs, err)
+	}
+}
+
+func TestHirebridgeFetchNewUnknownPostingCountsAsAnswered(t *testing.T) {
+	// An unknown jid answers []: the API responded, so the crawl succeeds list-only.
+	fake := &hirebridgeFake{
+		listings: map[string]string{"7866": hirebridgeListingJSON("7866", "GONE")},
+		details:  map[string]string{"7866/GONE": "[]"},
+	}
+	jobs, err := NewHirebridge(fake).(HydratingSource).FetchNew(context.Background(),
+		CompanyEntry{Board: "7866"}, func(string) bool { return false })
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("jobs=%+v err=%v", jobs, err)
 	}
 }
 
@@ -206,14 +252,18 @@ func TestHirebridgeListErrorFailsBoard(t *testing.T) {
 
 func TestHirebridgeEmploymentTypeVocabulary(t *testing.T) {
 	cases := map[string]string{
-		"Full time": "full_time",
-		"Part time": "part_time",
-		"Intern":    "internship",
-		"Contract":  "contract",
-		"Temporary": "contract",
-		"":          "",
-		"Other":     "",
-		"Volunteer": "",
+		"Full time":         "full_time",
+		"Part time":         "part_time",
+		"Intern":            "internship",
+		"Contract":          "contract",
+		"Temporary":         "contract",
+		"":                  "",
+		"Other":             "",
+		"Volunteer":         "",
+		"Full-time":         "full_time",
+		"Internship":        "internship",
+		"Internal transfer": "",
+		"Partner":           "",
 	}
 	for in, want := range cases {
 		if got := hirebridgeEmploymentType(in); got != want {

@@ -42,7 +42,7 @@ query-parameter recognizer mode.
   catalogue with full posting detail, following the existing hydrating-adapter shape (getro,
   livehire).
 - Recognize HireBridge board/posting URLs for board-contribution intake without misfiring on
-  the vendor's login page, its API host, or a cid-less `details.aspx`.
+  the vendor's login page (with or without a cid), its API host, or a cid-less `details.aspx`.
 
 **Non-Goals:**
 - Discovering HireBridge tenants automatically (no public tenant directory; boards are added
@@ -78,7 +78,7 @@ closes through the unseen-job sweep like any non-self-closing source; the adapte
 neither `selfClosing` nor `UnseenSweepExemptProviders`.
 
 **Employment type: unit-word map over the free-text picklist, unknown → unset.** `jobtypename`
-is the employer's own text ("Full time", "Intern"). Only the unit words are matched onto
+is the employer's own text ("Full time", "Intern"). Only whole unit words are matched onto
 `vocab.EmploymentTypeValues`; anything else leaves the field empty for the pipeline's
 dictionaries. A compile-time guard pins the mapped values inside the vocabulary.
 

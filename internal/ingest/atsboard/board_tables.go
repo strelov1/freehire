@@ -86,6 +86,9 @@ var queryBoards = map[string]struct {
 	// capture group is the board. It is read only when param is absent or not a board.
 	altParam   string
 	altPattern *regexp.Regexp
+	// pathPrefix, when set, is the lower-cased path prefix a link must carry to name a board,
+	// for a platform whose other pages (a login) carry the same parameter.
+	pathPrefix string
 }{
 	// Paycor Recruiting addresses an employer's portal by a 32-hex clientId: the listing is
 	// /career/CareerHome.action?clientId=<board> and a posting is
@@ -109,6 +112,7 @@ var queryBoards = map[string]struct {
 		param:        "cid",
 		listingPath:  "/v3/CareerCenter/v2/",
 		boardPattern: regexp.MustCompile(`^[0-9]{1,10}$`),
+		pathPrefix:   "/v3/careercenter/",
 	},
 	// HR-Manager addresses a customer by its ALIAS, and only the customer-level pages carry it:
 	// /vacancies/list.aspx?customer=<alias> (the listing) and the job-agent signup

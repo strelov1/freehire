@@ -68,6 +68,12 @@ re-listed as a liveness refresh carrying only identity, without a detail request
 - **THEN** that posting is still returned with its listing-stage fields (no description) and
   every other posting on the board is returned with full detail
 
+#### Scenario: Every requested detail failing fails the crawl
+
+- **WHEN** the listing names unseen postings and every detail fetch for them fails
+- **THEN** the crawl returns an error rather than a list-only success, so board health sees
+  the outage; a crawl that requested no detail (empty board, all postings seen) still succeeds
+
 #### Scenario: A seen posting costs no detail request
 
 - **WHEN** a listing returns a posting the catalogue already has

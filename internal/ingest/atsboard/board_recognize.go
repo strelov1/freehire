@@ -178,6 +178,9 @@ func recognizeQuery(u *url.URL, host, src, mode, apex string) (source, board, ca
 	if !configured || q.boardPattern == nil {
 		return "", "", "", false
 	}
+	if q.pathPrefix != "" && !strings.HasPrefix(strings.ToLower(u.Path), q.pathPrefix) {
+		return "", "", "", false // a page outside the career center (a login) names no board
+	}
 	value := u.Query().Get(q.param)
 	if !q.keepCase {
 		value = strings.ToLower(value)
