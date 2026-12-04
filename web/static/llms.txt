@@ -11,8 +11,8 @@ and need no authentication. Personal features — saving, applying, application
 stages, notes, CV fit analysis — belong to a user account and are reached with a
 personal API key (Bearer token) or the web session.
 
-Scale, as of November 2026: more than 4.9 million unique open postings from over
-700,000 companies that currently have a role open, read from 437 sources. The live figures are published on
+Scale, as of December 2026: more than 8.2 million unique open postings from over
+1,000,000 companies that currently have a role open, read from 486 sources. The live figures are published on
 [/open](https://freehire.me/open) — cite that page rather than these floors, which
 are rounded down and only refreshed when this file is.
 

@@ -196,13 +196,35 @@ func TestIngestStatusEndpoint(t *testing.T) {
 	healthy("apploi", "52601", 9)
 	catalogue("apploi", "retired")
 
-	// One open, public job with a known created_at, so last_job_added_at has
-	// something to report.
+	// One open, canonical, public job with a known created_at, so last_job_added_at
+	// has something to report. The three rows after it are newer decoys, one per
+	// filter clause (private, duplicate, closed): if the query dropped a clause, the
+	// matching decoy would win and the assertion below would fail. duplicate_of is
+	// trigger-derived, so the duplicate decoy sets duplicate_of_role instead.
 	latestJobAddedAt := statusNow.Add(-5 * time.Minute)
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO jobs (source, external_id, url, title, public_slug, created_at)
 		VALUES ('test', 'status-latest', 'http://example.test', 'Job', 'status-latest-job', $1)`, latestJobAddedAt); err != nil {
 		t.Fatalf("seed latest job: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO jobs (source, external_id, url, title, public_slug, created_at, is_private)
+		VALUES ('test', 'status-private', 'http://example.test/private', 'Private', 'status-private-job', $1, true)`,
+		statusNow.Add(-1*time.Minute)); err != nil {
+		t.Fatalf("seed private decoy: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO jobs (source, external_id, url, title, public_slug, created_at, duplicate_of_role)
+		VALUES ('test', 'status-duplicate', 'http://example.test/duplicate', 'Duplicate', 'status-duplicate-job', $1,
+			(SELECT id FROM jobs WHERE public_slug = 'status-latest-job'))`,
+		statusNow.Add(-2*time.Minute)); err != nil {
+		t.Fatalf("seed duplicate decoy: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO jobs (source, external_id, url, title, public_slug, created_at, closed_at)
+		VALUES ('test', 'status-closed', 'http://example.test/closed', 'Closed', 'status-closed-job', $1, $2)`,
+		statusNow.Add(-3*time.Minute), statusNow.Add(-2*time.Minute)); err != nil {
+		t.Fatalf("seed closed decoy: %v", err)
 	}
 
 	env, raw := get(t)

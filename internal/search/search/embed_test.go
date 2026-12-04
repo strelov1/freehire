@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -316,5 +317,54 @@ func TestEmbedBatchRejectsCountMismatch(t *testing.T) {
 
 	if _, err := c.embedBatch(context.Background(), []string{"a", "b"}); err == nil {
 		t.Fatal("expected an error on vector/input count mismatch, got nil")
+	}
+}
+
+// A cancelled context must surface as an error. A chunk still waiting for a concurrency
+// slot used to bail out without recording one, so embedBatch returned fewer vectors than
+// inputs and a nil error, and EmbedJobChunks stored empty vectors as embedded. The race is
+// between a free slot and the cancelled context, so the call is repeated.
+func TestEmbedJobChunksCancelledContextReturnsError(t *testing.T) {
+	srv := teiEcho(t)
+	defer srv.Close()
+	c := &Client{embedURL: srv.URL, embedConcurrency: 1}
+
+	// One passage per job, so the batch spans several TEI-sized chunks.
+	jobs := make([]db.Job, teiMaxBatch*3)
+	for i := range jobs {
+		jobs[i] = db.Job{ID: int64(i + 1), Title: "A", Company: "Acme", Description: "Short role."}
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for i := 0; i < 200; i++ {
+		got, err := c.EmbedJobChunks(ctx, jobs)
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("call %d: err = %v (result %v), want context.Canceled", i, err, got)
+		}
+	}
+}
+
+// After the first chunk fails, the remaining chunks must not call the backend: during an
+// outage every further call is a wasted one.
+func TestEmbedBatchStopsCallingBackendAfterFirstFailure(t *testing.T) {
+	shrinkEmbedRetryBase(t)
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		http.Error(w, "bad request", http.StatusBadRequest)
+	}))
+	defer srv.Close()
+	c := &Client{embedURL: srv.URL, embedConcurrency: 1}
+
+	inputs := make([]string, teiMaxBatch*3)
+	for i := range inputs {
+		inputs[i] = strconv.Itoa(i)
+	}
+	if _, err := c.embedBatch(context.Background(), inputs); err == nil {
+		t.Fatal("expected an error when the backend rejects the first chunk, got nil")
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("backend saw %d requests, want exactly 1 (remaining chunks must be cancelled)", got)
 	}
 }

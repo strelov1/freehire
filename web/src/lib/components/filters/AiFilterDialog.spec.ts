@@ -257,6 +257,59 @@ describe('AiFilterDialog', () => {
     expect(screen.queryByRole('button', { name: /^Show / })).toBeNull();
   });
 
+  it('does not offer Show N jobs with the old plan count when a refinement run fails', async () => {
+    render(AiFilterDialog, { store: store(), onclose: vi.fn() });
+    await describeSearch('Product designer in Brazil');
+    await screen.findByText(BRAZIL.summary);
+    await fireEvent.click(screen.getByRole('button', { name: 'Run search' }));
+    await screen.findByRole('button', { name: 'Show 799 jobs' });
+    const remote = {
+      ...BRAZIL,
+      summary: 'Remote product designer roles in Brazil.',
+      facets: { ...BRAZIL.facets, work_mode: ['remote'] },
+    };
+    interpretSearch.mockResolvedValueOnce(remote);
+    facetCounts.mockRejectedValueOnce(new Error('boom'));
+
+    const field = screen.getByRole('textbox', { name: 'Message to the assistant' });
+    await fireEvent.input(field, { target: { value: 'remote only' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+
+    expect(await screen.findByText('boom')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Show 799 jobs' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Run search' })).toBeTruthy();
+  });
+
+  it('drops a refinement overview that resolves after Start over', async () => {
+    interpretSearch.mockResolvedValueOnce(BRAZIL).mockResolvedValueOnce(EMPTY);
+    render(AiFilterDialog, { store: store(), onclose: vi.fn() });
+    await describeSearch('Product designer in Brazil');
+    await screen.findByText(BRAZIL.summary);
+    await fireEvent.click(screen.getByRole('button', { name: 'Run search' }));
+    await screen.findByRole('button', { name: 'Show 799 jobs' });
+
+    const field = screen.getByRole('textbox', { name: 'Message to the assistant' });
+    await fireEvent.input(field, { target: { value: 'xyz' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await screen.findByText(/couldn't turn that into a search/);
+
+    let counted!: (r: FacetCounts) => void;
+    interpretSearch.mockResolvedValueOnce({ ...BRAZIL, summary: 'Remote product designer roles in Brazil.' });
+    facetCounts.mockReturnValueOnce(new Promise((r) => (counted = r)));
+    await fireEvent.input(field, { target: { value: 'remote only' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(facetCounts).toHaveBeenCalledTimes(2));
+    await fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+    counted({ total: 120, facets: { countries: { br: 120 } }, stats: {}, companies_total: 30, top_companies: [] });
+    await new Promise((r) => setTimeout(r));
+
+    interpretSearch.mockResolvedValueOnce(BRAZIL);
+    await describeSearch('Data engineer');
+    await screen.findByText(BRAZIL.summary);
+    expect(screen.queryByText('I found 120 jobs at 30 companies.')).toBeNull();
+  });
+
   it('drops an answer that arrives after Start over', async () => {
     interpretSearch.mockResolvedValueOnce(EMPTY);
     render(AiFilterDialog, { store: store(), onclose: vi.fn() });

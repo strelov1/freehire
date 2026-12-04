@@ -119,6 +119,8 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		// and partner-board feeds across EU/EFTA countries. Board-based (board =
 		// country), aggregator-marked (see eures.go for the confirmed re-listing evidence).
 		aggregators.NewEures(c),
+		// Joveo: a paid publisher feed, board = the campaign's XML feed URL. See joveo.go.
+		aggregators.NewJoveo(c),
 		// International single-company adapters (boardless).
 		NewTelegramCareers(c),
 		NewAmazon(c),

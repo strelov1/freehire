@@ -33,9 +33,37 @@ func proberFor(provider string) (prober, bool) {
 
 // adapterRegistry builds the source registry once and shares it across probes, which is how
 // cmd/ingest uses it too — the adapters hold a concurrency-safe client and no per-crawl state.
-var adapterRegistry = sync.OnceValue(func() map[string]sources.Source {
-	return sources.All(sources.NewClient())
-})
+// It carries the egress cmd/ingest wires (proxy, then the Scrapling tier, in that order): an
+// adapter probe is a crawl, and a platform that refuses the crawl host's own IP refuses its
+// probe too, so a plain-client probe would fail every candidate the crawl itself can read.
+// Both steps are no-ops without their environment, which leaves the registry as it was.
+func adapterRegistry() map[string]sources.Source {
+	reg, err := adapterRegistryOnce()
+	if err != nil {
+		panic(err) // checkAdapterEgress has already refused this configuration at startup
+	}
+	return reg
+}
+
+var adapterRegistryOnce = sync.OnceValues(buildAdapterRegistry)
+
+func buildAdapterRegistry() (map[string]sources.Source, error) {
+	reg := sources.All(sources.NewClient())
+	if err := sources.ApplyProxyEgress(reg); err != nil {
+		return nil, err
+	}
+	if err := sources.ApplyScraplingEgress(reg); err != nil {
+		return nil, err
+	}
+	return reg, nil
+}
+
+// checkAdapterEgress fails the run up front on a set-but-unusable proxy or Scrapling
+// configuration, as cmd/ingest does, rather than panicking on the first adapter probe.
+func checkAdapterEgress() error {
+	_, err := adapterRegistryOnce()
+	return err
+}
 
 // adapterProber validates a board by running the real source adapter and counting the
 // postings it returns. It suits platforms (Taleo, Cornerstone) whose crawl is too stateful to
