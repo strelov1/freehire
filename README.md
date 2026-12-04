@@ -11,7 +11,7 @@
 <!-- rumdl-disable-next-line MD001 -->
 ### Every tech job, straight from the source — for you and your agent.
 
-**5M+ live postings pulled directly from company career pages — no recruiters, no reposts, no dead links. Fully open source.**
+**8.2M+ live postings pulled directly from company career pages — no recruiters, no reposts, no dead links. Fully open source.**
 
 [**Try it live →**](https://freehire.me/?utm_source=github&utm_medium=readme&utm_campaign=hero) · [Features](docs/features.md) · [Architecture](docs/architecture.md) · [Sources](#sources) · [API](#api) · [Add a source](#adding-a-source) · [Contributing](CONTRIBUTING.md)
 
@@ -52,7 +52,7 @@
 
 <br>
 
-<img src="docs/assets/freehire.gif" alt="freehire — faceted search narrowing 4.9M+ live postings by region, work format, specialization and seniority, each linking straight to the company's own careers page" width="860">
+<img src="docs/assets/freehire.gif" alt="freehire — faceted search narrowing 8.2M+ live postings by region, work format, specialization and seniority, each linking straight to the company's own careers page" width="860">
 
 </div>
 
@@ -74,9 +74,9 @@
   workspace on top of the catalogue — see [Beyond the catalogue](#beyond-the-catalogue).
   Use the hosted site, run your own, or build on top.
 
-Aggregating **4.9M+ unique live postings** from **700,000+ companies** across
-**168 ATS platforms**, a long tail of aggregators and direct feeds, and **97
-Telegram channels** — **437 sources** in all, see [Sources](#sources) for the full
+Aggregating **8.2M+ unique live postings** from **1,000,000+ companies** across
+**184 ATS platforms**, a long tail of aggregators and direct feeds, and **97
+Telegram channels** — **486 sources** in all, see [Sources](#sources) for the full
 breakdown. Reposts of one job across boards are collapsed, so every figure here is
 what [freehire.me/jobs](https://freehire.me/jobs?utm_source=github&utm_medium=readme&utm_campaign=stats) actually shows.
 
@@ -281,21 +281,23 @@ search-filter vocabulary: [freehire.me/docs/api](https://freehire.me/docs/api?ut
 
 ## Sources
 
-Snapshot of 2026-10-30 — **4,785,488 unique open postings** across **701,972
-companies**, from **421 sources**; **400** of them carry a posting today. Counts are
+Snapshot of 2026-12-03 — **8,296,795 unique open postings** across **1,026,809
+companies**, from **486 registered source adapters**, 432 of them in the per-source snapshot;
+**412** carry a posting today, 409 across the three kinds below and 3 manual-import
+feeds. Counts are
 unique open postings: a job reposted on several boards is counted once (the
 per-kind sums below run slightly higher, since a posting two sources carry is
 counted under each). Every source is one of three kinds:
 
 - **ATS platforms** — one adapter per multi-tenant applicant-tracking system,
   each serving many companies (Workday, Greenhouse, Lever, iCIMS…).
-  **160 platforms with postings · 3,827,693 open postings.**
+  **176 platforms with postings · 5,672,182 open postings.**
 - **Aggregators & job boards** — third-party feeds that republish many
-  companies' postings (Adzuna, trudvsem, himalayas, **97 Telegram channels**…).
-  **179 with postings · 937,728 open postings.**
+  companies' postings (Adzuna, francetravail, himalayas, **97 Telegram channels**…).
+  **173 with postings · 2,597,090 open postings.**
 - **Company career sites** — direct single-company feeds crawled from a
   company's own careers page (Amazon, Apple, Google, Yandex, Sber…).
-  **58 feeds with postings · 25,350 open postings.**
+  **60 feeds with postings · 34,151 open postings.**
 
 A source's kind is not configuration but a property of the adapter's own Go type,
 so `internal/ingest/sources` classifies every provider without a network call.
