@@ -2,7 +2,7 @@
 
 The [README](../README.md) covers what freehire is; this is the full per-source
 breakdown behind the "8.2M+ jobs" headline. Snapshot of 2026-12-03 —
-**8,296,795 unique open postings** from **419** sources that currently carry one
+**8,296,795 unique open postings** from **412** sources that currently carry one
 (**432** adapters are registered in all). A posting is counted once: reposts of
 the same job across boards are collapsed (a posting two sources carry is still
 counted under each, so the sections sum slightly higher), and these are the figures
@@ -13,7 +13,7 @@ source is one of three kinds:
 - **ATS platforms** — one adapter per multi-tenant applicant-tracking system,
   each serving many companies (Workday, Greenhouse, Lever, iCIMS…).
 - **Aggregators & job boards** — third-party feeds that republish many
-  companies' postings (Adzuna, trudvsem, himalayas, jobtech, Telegram…).
+  companies' postings (Adzuna, francetravail, himalayas, jobtech, Telegram…).
 - **Company career sites** — direct single-company feeds crawled from a
   company's own careers page (Amazon, Apple, Google, Yandex, Sber…).
 

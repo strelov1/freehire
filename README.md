@@ -11,7 +11,7 @@
 <!-- rumdl-disable-next-line MD001 -->
 ### Every tech job, straight from the source — for you and your agent.
 
-**8M+ live postings pulled directly from company career pages — no recruiters, no reposts, no dead links. Fully open source.**
+**8.2M+ live postings pulled directly from company career pages — no recruiters, no reposts, no dead links. Fully open source.**
 
 [**Try it live →**](https://freehire.me/?utm_source=github&utm_medium=readme&utm_campaign=hero) · [Features](docs/features.md) · [Architecture](docs/architecture.md) · [Sources](#sources) · [API](#api) · [Add a source](#adding-a-source) · [Contributing](CONTRIBUTING.md)
 
@@ -282,7 +282,9 @@ search-filter vocabulary: [freehire.me/docs/api](https://freehire.me/docs/api?ut
 ## Sources
 
 Snapshot of 2026-12-03 — **8,296,795 unique open postings** across **1,026,809
-companies**, from **432 sources**; **419** of them carry a posting today. Counts are
+companies**, from **486 registered source adapters**, 432 of them in the per-source snapshot;
+**412** carry a posting today, 409 across the three kinds below and 3 manual-import
+feeds. Counts are
 unique open postings: a job reposted on several boards is counted once (the
 per-kind sums below run slightly higher, since a posting two sources carry is
 counted under each). Every source is one of three kinds:
@@ -291,7 +293,7 @@ counted under each). Every source is one of three kinds:
   each serving many companies (Workday, Greenhouse, Lever, iCIMS…).
   **176 platforms with postings · 5,672,182 open postings.**
 - **Aggregators & job boards** — third-party feeds that republish many
-  companies' postings (Adzuna, trudvsem, himalayas, **97 Telegram channels**…).
+  companies' postings (Adzuna, francetravail, himalayas, **97 Telegram channels**…).
   **173 with postings · 2,597,090 open postings.**
 - **Company career sites** — direct single-company feeds crawled from a
   company's own careers page (Amazon, Apple, Google, Yandex, Sber…).
