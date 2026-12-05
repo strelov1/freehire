@@ -73,17 +73,19 @@ func (h *assistantHandlers) planMCPTool(origin string) assistant.Tool {
 		Title:      "Read my plan and today's AI allowances",
 		Effect:     assistant.EffectReads,
 		Idempotent: true,
-		// Phrased around auto-apply, the one metered feature an MCP tool spends; the rest are
-		// listed so the agent can read the result. The stop rule is the plan's own
+		// Phrased around auto-apply and match, the metered features an MCP tool spends; the rest
+		// are listed so the agent can read the result. The stop rule is the plan's own
 		// (internal/ai/plan/decide.go): free is refused whatever the allowance, an unlimited plan's
 		// fair-use guard ignores enforcement, and a charge is per posting, so retries are free.
 		Description: "Read the signed-in account's plan (\"free\", \"pro\" or \"ultra\") and today's allowance of " +
 			"each metered AI feature: limit, used and remaining, all resetting at resets_at (UTC). " +
 			"paid_until is the end of the current paid period (it may renew; see plan_url). " +
-			"Here the metered feature is \"auto-apply\" (applications prepared for review): starting one for a new " +
+			"Here the metered features are \"auto-apply\" (applications prepared for review): starting one for a new " +
 			"posting uses one; retrying, reviewing or cancelling an existing attempt, or starting the same posting " +
-			"again, uses nothing. The others (\"tailor\", \"match\", \"cover-letter\", \"assistant\", \"dictation\", \"mail-reply\", \"recruiter-contact\") " +
-			"are used on the website. The free plan includes no AI features and is refused every new auto-apply: " +
+			"again, uses nothing. \"match\" is the AI fit analysis: one per vacancy not analysed before, a recompute " +
+			"uses nothing. The others (\"tailor\", \"cover-letter\", \"assistant\", \"dictation\", \"mail-reply\", \"recruiter-contact\") " +
+			"are used on the website. The free plan includes no AI features and is refused every new auto-apply " +
+			"and fit analysis: " +
 			"tell the person to upgrade at plan_url rather than retrying. On a paid plan, an enforced limit with " +
 			"nothing remaining refuses new starts until resets_at; an unenforced limit is only measured, so it " +
 			"carries no remaining. An unlimited feature still has a high fair-use cap. " +

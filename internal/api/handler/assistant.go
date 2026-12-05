@@ -62,7 +62,10 @@ type assistantHandlers struct {
 	// experienceH serves the MCP experience-bank tools (mcp_cv_tools.go): the handler behind
 	// /me/experience, so the two doors cannot disagree. Set by routes before mountMCP.
 	experienceH *experienceHandlers
-	cv          *cvHandlers
+	// matchH serves the MCP fit-analysis tools (mcp_fit_tools.go): the handler behind
+	// /jobs/:slug/match-analysis. Set by routes before mountMCP.
+	matchH *matchHandlers
+	cv     *cvHandlers
 	// profile backs the get_profile tool. Reusing the profile handlers keeps the tool and
 	// GET /me/profile on one assembly.
 	profile *profileHandlers

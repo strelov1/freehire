@@ -26,6 +26,8 @@ var deferredTools = map[string]bool{
 	"experience_update_employment": true, "experience_update_achievement": true,
 	"experience_remove_achievement": true, "experience_remove_employment": true,
 	"cv_list": true, "cv_get": true, "cv_context": true, "cv_tailor": true, "cv_edit": true, "cv_render": true,
+	// The fit analysis and the ATS report (2026-12-04): new here too.
+	"fit_analysis_get": true, "fit_analysis_run": true, "ats_report": true, "ats_review": true,
 }
 
 // isDeferred also covers every interview-buddy tool: 13 of them, about one call a month.

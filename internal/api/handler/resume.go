@@ -77,9 +77,11 @@ func (h *resumeHandlers) register(api fiber.Router, mw middleware, contract fibe
 	// The verdict is a profile sub-resource, cookie-only like the profile (no profile → 404).
 	api.Get("/me/profile/verdict", mw.cookie, contract)
 	// ATS report: GET scores the stored CV (structure + role keyword-match); POST runs and caches
-	// the optional LLM review.
-	api.Get("/me/profile/ats-report", mw.cookie, contract)
-	api.Post("/me/profile/ats-report", mw.cookie, mw.paidAI(unmeteredAI), contract)
+	// the optional LLM review. Cookie or full-scope key, so a person's own agent can read the
+	// feedback on their CV; unlike the tailored CV's job-match and ats-delta, which stay
+	// cookie-only, nothing here scores a CV an agent is editing.
+	api.Get("/me/profile/ats-report", mw.key, contract)
+	api.Post("/me/profile/ats-report", mw.key, mw.paidAI(unmeteredAI), contract)
 
 	// Optional session. Signed in with S3 configured, it also stores the résumé (the single upload
 	// point); otherwise it is stateless. Signed out (the AI search lets a visitor attach a CV) it

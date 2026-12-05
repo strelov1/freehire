@@ -26818,8 +26818,9 @@ func (s *Server) handlePostAssistantVoiceTurnRequest(args [1]string, argsEscaped
 
 // handlePostAtsReportRequest handles postAtsReport operation.
 //
-// Runs the LLM review over your stored CV and folds it into the report (`reviewed: true`).
-// Best-effort: an unconfigured or failing LLM returns the deterministic report (200).
+// Runs the LLM review over your stored CV and folds it into the report (`reviewed: true`). Needs a
+// paid plan (`402` otherwise); it draws on no daily allowance. Best-effort: an unconfigured or failing
+// LLM returns the deterministic report (200).
 //
 // POST /me/profile/ats-report
 func (s *Server) handlePostAtsReportRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
