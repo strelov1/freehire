@@ -169,10 +169,8 @@ func startsWordAny(s string, from int, words []string) bool {
 }
 
 // phraseMatches reports whether p occurs in text (already lowercased) unguarded. A match
-// qualified by travelPerkPhrases, counted by allowancePhrases ("45 work-from-anywhere days"),
-// or qualifying collectiveNouns ("fully remote teams") does not end the search for p: a
-// description may hedge one occurrence as a bounded perk and state another plainly, and that
-// one still stands (see TestRemoteContradictedReadsPastAQualifiedDenial).
+// that describes a perk or qualifies a collective noun ("fully remote teams") does not end
+// the search for p. The same description can still state the arrangement elsewhere.
 func phraseMatches(text, p string) bool {
 	guarded := travelPerkPhrases[p]
 	rest := text
@@ -185,8 +183,7 @@ func phraseMatches(text, p string) bool {
 		start, end := offset+i, offset+i+len(p)
 		perk := (guarded && travelPerkQualified(text, start, end)) ||
 			(allowancePhrases[p] && opensWithNoun(text[end:], allowanceUnits)) ||
-			((p == "work from home" || p == "work-from-home") &&
-				(strings.HasPrefix(text[end:], " options available") || boundedHomeWeek.MatchString(text[end:])))
+			((p == "work from home" || p == "work-from-home") && homeWorkingPerk(text[:start], text[end:]))
 		if !perk && !opensWithNoun(text[end:], collectiveNouns) {
 			return true
 		}
@@ -196,6 +193,21 @@ func phraseMatches(text, p string) bool {
 }
 
 var boundedHomeWeek = regexp.MustCompile(`^ up to (?:[1-4]|one|two|three|four) days?(?:\s*/\s*| per | a )week\b`)
+
+// homeWorkingRole matches the text before "work from home opportunity" when the sentence
+// states the role itself ("this is a great work from home opportunity"), allowing a few
+// modifiers between the article and the phrase.
+var homeWorkingRole = regexp.MustCompile(`\b(?:this(?: (?:role|job|position))?|the (?:role|job|position)|it) is an? (?:[a-z0-9%-]+ ){0,3}$`)
+
+// homeWorkingPerk reports whether "work from home", between before and after, names a
+// benefit ("work from home opportunities", "a work-from-home stipend") rather than the
+// role's arrangement.
+func homeWorkingPerk(before, after string) bool {
+	if opensWithNoun(after, []string{"opportunity"}) {
+		return !homeWorkingRole.MatchString(before)
+	}
+	return opensWithNoun(after, homeWorkingPerks) || boundedHomeWeek.MatchString(after)
+}
 
 // travelPerkPhrases are the remote-family phrases that are ALSO a common idiom for a bounded
 // travel/PTO allowance ("the freedom to work from anywhere in the world for up to a month")
@@ -219,6 +231,12 @@ var allowancePhrases = map[string]bool{
 
 // allowanceUnits are the nouns a counted home-working perk is measured in.
 var allowanceUnits = []string{"days", "day", "weeks", "week"}
+
+// homeWorkingPerks follow "work from home" in benefits such as "work from home opportunities".
+var homeWorkingPerks = []string{
+	"opportunities", "allowances", "allowance", "stipends", "stipend",
+	"budgets", "budget", "flexibility", "options", "option", "policies", "policy", "equipment",
+}
 
 // collectiveNouns are the plural nouns an arrangement phrase can qualify without stating this
 // posting's arrangement: "experience working with distributed or fully remote teams" describes
