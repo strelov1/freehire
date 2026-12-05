@@ -5,6 +5,23 @@ package classify
 var spanishCategoryTable = []aliasEntry{
 	// Band 1: a head and field whose answer is not the field's.
 
+	// People development and change, as the English L&D, OD and change titles. The ITIL
+	// change desk writes "gestión de cambios" and is no alias; a bare "formador" stays
+	// the teacher.
+	{"cambio climatico", "occupational_safety"}, // the sustainability seat, as in English
+	{"gestion del cambio itil", "devops"},
+	{"gestion del cambio (itil)", "devops"},
+	{"itil gestion del cambio", "devops"},
+	{"itil en gestion del cambio", "devops"},
+	{"gestion del cambio", "project_management"},
+	{"gestor del cambio", "project_management"},
+	{"desarrollo organizacional", "hr"},
+	{"responsable de formacion", "hr"},
+	{"tecnico de formacion", "hr"},
+	{"coordinador de formacion", "hr"},
+	{"formacion y desarrollo", "hr"},
+	{"formador interno", "hr"},
+
 	// The machine shop and the plant, before the developer: a CNC programmer runs a
 	// machining centre, a PLC or robot programmer automates a plant (the main table
 	// blinds "programista plc" the same way), and a production programmer schedules

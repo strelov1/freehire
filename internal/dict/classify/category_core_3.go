@@ -155,6 +155,39 @@ var coreCategoryTable3 = []aliasEntry{
 	{"release train engineer", "project_management"},
 	{"agile transformation lead", "project_management"},
 	{"agile transformation manager", "project_management"},
+	// Organisational change and transformation delivery. A change manager, a transformation
+	// office and a strategy-execution team run a portfolio of change the way a PMO runs
+	// projects, beside the agile coach above. Three readings of "change" are someone else's
+	// and are pinned first: the plant's engineering change order, the sustainability seat
+	// (filed with the environmental manager) and the ITIL change desk (filed with the
+	// release manager). Transformation needs its role noun, and a data transformation is
+	// the data pipeline's.
+	{"engineering change", "industrial_engineering"},
+	{"climate change", "occupational_safety"},
+	{"data transformation", "data_engineering"},
+	{"it change manager", "devops"},
+	{"itil change", "devops"},
+	{"it change management", "devops"},
+	{"change manager (itil)", "devops"},
+	{"change management (itil)", "devops"},
+	{"change manager - itil", "devops"},
+	{"change management - itil", "devops"},
+	{"configuration and change", "devops"},
+	{"change and release", "devops"},
+	{"change & release", "devops"},
+	{"release and change", "devops"},
+	{"release & change", "devops"},
+	{"change manager", "project_management"},
+	{"change management", "project_management"},
+	{"change lead", "project_management"},
+	{"change consultant", "project_management"},
+	{"transformation manager", "project_management"},
+	{"transformation lead", "project_management"},
+	{"transformation director", "project_management"},
+	{"transformation consultant", "project_management"},
+	{"transformation office", "project_management"},
+	{"head of transformation", "project_management"},
+	{"strategy execution", "project_management"},
 	// Only qualified SAFe phrases resolve: bare "safe" is a common English word ("Safe Driving Instructor").
 	// "SAFe Scrum Master" needs no entry; it contains "scrum master" above.
 	{"scaled agile framework", "project_management"},

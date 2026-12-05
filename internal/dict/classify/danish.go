@@ -338,6 +338,20 @@ var danishCategoryTable = []aliasEntry{
 	{"-hr-medarbejder", "hr"},
 	{"-hr-konsulent", "hr"},
 	{"-rekrutteringskonsulent", "recruiting"},
+	// People development: the learning consultant and partner, leader development and
+	// organisational development (OD). A bare "træner" is mostly the sports coach
+	// (fodboldtræner, fitnesstræner) and a bare "proceskonsulent" a production-process
+	// role as often as a facilitator, so neither is a head.
+	{"-læringskonsulent", "hr"},
+	{"-læringskonsulenter", "hr"},
+	{"-læringspartner", "hr"},
+	{"l&d-partner", "hr"},
+	{"-lederudvikling", "hr"},
+	{"-lederudvikler", "hr"},
+	{"-organisationsudvikling", "hr"},
+	{"-organisationsudvikler", "hr"},
+	{"-od-konsulent", "hr"},
+	{"-od-konsulenter", "hr"},
 
 	// Science: the laboratory.
 	{"-bioanalytiker", "science"},
@@ -361,6 +375,11 @@ var danishCategoryTable = []aliasEntry{
 	{"-projektleder", "project_management"},
 	{"-projektledere", "project_management"},
 	{"-projektkoordinator", "project_management"},
+	// The change leader, filed with the English change manager.
+	{"-forandringsleder", "project_management"},
+	{"-forandringsledere", "project_management"},
+	{"-forandringskonsulent", "project_management"},
+	{"forandringsledelse", "project_management"},
 
 	// Sales and customer service.
 	{"-kundeservicemedarbejder", "support"},
