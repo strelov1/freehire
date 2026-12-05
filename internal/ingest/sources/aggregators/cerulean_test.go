@@ -74,6 +74,8 @@ func TestCeruleanSearchBoundAndFailures(t *testing.T) {
 		{"response changed", "dev", []string{`{"error":"unexpected"}`}, 1, true},
 		{"zero rows with more pages", "dev", []string{`{"results":[],"hasMore":true}`}, 1, true},
 		{"failed second request", "dev", []string{`{"results":[{}],"hasMore":true}`}, 2, true},
+		{"failed second request keeps the first page", "dev", []string{`{"results":[{"slug":"a","url":"https://ceruleanjobs.com/jobs/a/","title":"Analyst","brand":{"name":"House"}}],"hasMore":true}`}, 2, false},
+		{"incomplete second page keeps the first page", "dev", []string{`{"results":[{"slug":"a","url":"https://ceruleanjobs.com/jobs/a/","title":"Analyst","brand":{"name":"House"}}],"hasMore":true}`, `{"hasMore":false}`}, 2, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &ceruleanPages{pages: tc.pages}

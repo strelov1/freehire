@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"log"
 	"net/url"
 	"strconv"
 	"strings"
@@ -57,6 +58,15 @@ func (s cerulean) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, err
 	}
 	var jobs []kit.Job
 	seen := make(map[string]bool)
+	// The pipeline discards every job returned alongside an error. A later page's failure
+	// keeps what earlier pages read: no unseen sweep acts on this listing (ProbeClosing).
+	stop := func(err error) ([]kit.Job, error) {
+		if len(jobs) > 0 {
+			log.Printf("cerulean: keeping %d postings after partial search %q: %v", len(jobs), keyword, err)
+			return jobs, nil
+		}
+		return nil, err
+	}
 	for page, offset := 0, 0; page < ceruleanMaxPages; page++ {
 		params.Set("offset", strconv.Itoa(offset))
 		var data struct {
@@ -64,10 +74,10 @@ func (s cerulean) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, err
 			HasMore *bool             `json:"hasMore"`
 		}
 		if err := s.http.GetJSON(ctx, ceruleanSearchURL+"?"+params.Encode(), &data); err != nil {
-			return nil, fmt.Errorf("cerulean: search at offset %d: %w", offset, err)
+			return stop(fmt.Errorf("cerulean: search at offset %d: %w", offset, err))
 		}
 		if data.Results == nil || data.HasMore == nil || (*data.HasMore && len(data.Results) == 0) {
-			return nil, fmt.Errorf("cerulean: incomplete search page at offset %d", offset)
+			return stop(fmt.Errorf("cerulean: incomplete search page at offset %d", offset))
 		}
 		for _, row := range data.Results {
 			id := outboundurl.CeruleanSlug(row.URL)
