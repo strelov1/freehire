@@ -14,6 +14,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/job/jobview"
+	"github.com/strelov1/freehire/internal/job/outboundurl"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
 )
 
@@ -137,6 +138,9 @@ func jobPostingFrom(j jobview.Job, origin string) JobPosting {
 		JobLocation:     jobLocationFor(j),
 		BaseSalary:      salaryFrom(j),
 		AgentNotes:      agentNotesFor(j),
+	}
+	if credit := outboundurl.CeruleanCreditURL(j.Source, j.ExternalID); credit != "" {
+		posting.AgentNotes = strings.TrimSpace("Listed on Cerulean: " + credit + "\n" + posting.AgentNotes)
 	}
 	posting.SkillsRequired, posting.SkillsPreferred = skillsFor(j)
 	// Without an origin the URL would be a relative path, which `format: uri` rejects.
