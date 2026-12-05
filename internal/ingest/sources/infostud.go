@@ -71,6 +71,11 @@ func (infostud) Boardless() {}
 // Thousands of employers post here, each named per posting.
 func (infostud) Aggregator() {}
 
+// The search walk reads every page the listing's total implies and fails short of it, so a
+// stored posting no finished run names is gone. Without this the company-scoped sweep never
+// reaches the postings of an employer that left the listing entirely (freehire#4412).
+func (infostud) FullCatalog() {}
+
 // One country's market (see nationalMarket).
 func (infostud) marketCountries(CompanyEntry) []string { return []string{"rs"} }
 
@@ -202,8 +207,16 @@ func (s infostud) list(ctx context.Context) ([]infostudCard, error) {
 		}
 		if r.Page != page {
 			// Postings closing during the walk shrink the search, so its end can come a page
-			// before the total read on page 1 implied.
+			// before the total read on page 1 implied — but only that one page: an earlier end is
+			// a truncated listing, which the source-scoped sweep (fullCatalog) would read as every
+			// posting past it gone.
+			if page < pages {
+				return nil, fmt.Errorf("infostud: listing ended at page %d of the %d its total implies", page, pages)
+			}
 			break
+		}
+		if len(r.Jobs.Primary) == 0 && page < pages {
+			return nil, fmt.Errorf("infostud: listing page %d of %d carries no posting", page, pages)
 		}
 		for _, c := range r.Jobs.Primary {
 			if c.ID <= 0 || seen[c.ID] || collapseSpace(c.Title) == "" || collapseSpace(c.Company) == "" {
