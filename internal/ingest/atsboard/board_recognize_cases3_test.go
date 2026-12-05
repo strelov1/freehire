@@ -103,6 +103,16 @@ var recognizeCases3 = []recognizeCase{
 	{"telekom posting without numeric id is declined", "https://careers.telekom.com/en/jobs/some-role", "", "", "", false},
 	{"telekom vendor-host link is the same board", "https://telekom-growthhub.eightfold.ai/careers/job/563465375027473?domain=telekom-growthhub.com", "eightfold", "telekom-growthhub.eightfold.ai/telekom-growthhub.com", "https://telekom-growthhub.eightfold.ai/careers?domain=telekom-growthhub.com", true},
 	{"telekom corporate site is not the careers host", "https://www.telekom.com/en/jobs/machine-vision-trainee-m-f-d-563465375027473", "", "", "", false},
+	// BT Group: a custom-domain SuccessFactors RMK hub the successfactors adapter reads by
+	// its careers host. Verified live 2026-12-04; see board_custom_hosts.go.
+	{"bt posting resolves to the successfactors board", "https://jobs.bt.com/BT/job/AI-Architect-Principal/64390-en_GB", "successfactors", "jobs.bt.com", "https://jobs.bt.com", true},
+	{"bt tenant-less posting resolves to the same board", "https://jobs.bt.com/job/Register-Your-Interest-Grads-&-Apprenticeships-2027/1370472257/", "successfactors", "jobs.bt.com", "https://jobs.bt.com", true},
+	{"bt other-brand posting resolves to the same board", "https://jobs.bt.com/Openreach/job/Birmingham-Solution-Architect-Robotics-B4-6GA/1371598957/", "successfactors", "jobs.bt.com", "https://jobs.bt.com", true},
+	{"bt non-posting page is declined", "https://jobs.bt.com/search-jobs", "", "", "", false},
+	{"bt bare host is declined", "https://jobs.bt.com/", "", "", "", false},
+	{"bt posting without numeric id is declined", "https://jobs.bt.com/BT/job/some-role/", "", "", "", false},
+	{"bt job-directory segment without posting shape is declined", "https://jobs.bt.com/BT/job/", "", "", "", false},
+	{"bt similar host is not recognized", "https://jobs.bt.com.evil.example/BT/job/AI-Architect-Principal/64390-en_GB", "", "", "", false},
 	{"firefish dedicated Arnold Clark careers host", "https://careers.arnoldclark.com/job/graduate-cyber-security-analyst-92632.aspx", "firefish", "careers.arnoldclark.com", "https://careers.arnoldclark.com", true},
 	{"firefish declines Arnold Clark corporate links", "https://www.arnoldclark.com/", "", "", "", false},
 	{"firefish declines Arnold Clark careers subdomain", "https://other.careers.arnoldclark.com/", "", "", "", false},
