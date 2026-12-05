@@ -219,6 +219,17 @@ describe('JobView application completion', () => {
   }, 20_000);
 });
 
+it('links the card and detail credits to the Cerulean posting independently of Apply', () => {
+  const slug = 'netjets-software-engineer-columbus-2026-11-23';
+  const posting = { ...job, source: 'cerulean', external_id: slug, url: '', apply_url: '/api/v1/go/acme-job' };
+  const original = `https://ceruleanjobs.com/jobs/${slug}/`;
+  const card = render(JobRow, { job: posting });
+  expect(screen.getByRole('link', { name: 'View on Cerulean' }).getAttribute('href')).toBe(original);
+  card.unmount();
+  render(JobView, { job: posting });
+  expect(screen.getByRole('link', { name: 'View on Cerulean' }).getAttribute('href')).toBe(original);
+});
+
 it('includes the applied employer in the card link description', () => {
   markAppliedToCompany('acme');
   render(JobRow, { job });
