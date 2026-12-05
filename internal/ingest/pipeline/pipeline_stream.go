@@ -119,6 +119,9 @@ func jobIdentity(e sources.CompanyEntry, j sources.Job) (source, externalID stri
 			return e.Provider, id
 		}
 		return e.Provider, ""
+	case "cerulean":
+		// The adapter verifies the globally unique slug against the canonical posting URL.
+		return e.Provider, j.ExternalID
 	case "indeed":
 		// An Indeed job key is global the same way: one posting two keyword searches find is
 		// one row.
