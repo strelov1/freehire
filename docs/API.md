@@ -3681,6 +3681,81 @@ curl -X POST "https://freehire.me/api/v1/market/coverage" -H "Authorization: Bea
 }
 ```
 
+### `GET /me/profile/ats-report`
+
+**Auth:** Session or API key
+
+CV ATS-readiness report (deterministic + any cached LLM review).
+
+Scores your stored CV’s structure and its keyword match against the selected role.
+`has_cv` is false when no CV is stored; no profile is a `404`; `503` when search is
+unavailable.
+
+```bash
+curl "https://freehire.me/api/v1/me/profile/ats-report" -H "Authorization: Bearer $FREEHIRE_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "has_cv": true,
+    "report": {
+      "overall": 78,
+      "potential": 90,
+      "categories": [
+        {
+          "id": "structure",
+          "label": "Structure",
+          "score": 18,
+          "max": 20,
+          "items": [
+            {
+              "...": "..."
+            }
+          ]
+        }
+      ],
+      "strong_keywords": [
+        "go",
+        "postgresql"
+      ],
+      "recommended_keywords": [
+        "kubernetes"
+      ],
+      "reviewed": false
+    }
+  }
+}
+```
+
+### `POST /me/profile/ats-report`
+
+**Auth:** Session or API key
+
+Run the optional LLM qualitative ATS review and cache it.
+
+Runs the LLM review over your stored CV and folds it into the report
+(`reviewed: true`). Needs a paid plan (`402` otherwise); it draws on no daily
+allowance. Best-effort: an unconfigured or failing LLM returns the deterministic
+report (200).
+
+```bash
+curl -X POST "https://freehire.me/api/v1/me/profile/ats-report" -H "Authorization: Bearer $FREEHIRE_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "has_cv": true,
+    "report": {
+      "overall": 78,
+      "reviewed": true,
+      "...": "..."
+    }
+  }
+}
+```
+
 ## Account
 
 ### `GET /me/agent-permissions`
