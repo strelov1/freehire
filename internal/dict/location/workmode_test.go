@@ -160,6 +160,16 @@ func TestRemoteContradictedReadsPastAQualifiedDenial(t *testing.T) {
 func TestWorkModeFromDescriptionHomeWorkingOptionsAndWeekLimit(t *testing.T) {
 	for _, tc := range []struct{ desc, want string }{
 		{"Flexible work from home options available.", ""},
+		{"Benefits: Work From Home Opportunities + we'll pay for any equipment you need.", ""},
+		{"Benefits include a work-from-home stipend and flexible hours.", ""},
+		{"Benefits: Work From Home Opportunity", ""},
+		{"This is a work from home opportunity. You must be onsite for quarterly planning.", "remote"},
+		{"This position is a work-from-home opportunity.", "remote"},
+		{"This is a great 100% work from home opportunity.", "remote"},
+		{"This role is an exciting work-from-home opportunity.", "remote"},
+		{"We offer work from home options for employees.", ""},
+		{"This is an on-site role. Benefits include work-from-home flexibility.", "onsite"},
+		{"We offer work from home opportunities. In this role, you will work from home every day.", "remote"},
 		{"Flex Week: Work from home up to 2 days/week (depending on your team's needs)", ""},
 		{"Work from home up to 3 days/week", ""},
 		{"Work-from-home up to three days per week", ""},
