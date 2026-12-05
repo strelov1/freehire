@@ -69,6 +69,10 @@ func All(c HTTPClient) map[string]Source {
 			// hydrated from the posting API for new postings only. Paced: its edge refuses a fast
 			// client with a 403 (see pacer.go).
 			NewAppOne(pacedAppOneGetter(c)),
+			// HireBridge: board = the numeric company id (cid) every page on recruit.hirebridge.com
+			// carries; one keyless JSON request to the hbapi host returns the whole listing (no
+			// pagination), bodies hydrated for new postings only.
+			NewHirebridge(c),
 			NewSolides(c),
 			NewPersonio(c),
 			NewPeopleForce(c),

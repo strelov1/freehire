@@ -76,6 +76,11 @@ var atsBoardsA = []struct{ host, source, mode string }{
 
 	// --- query: board = a named query parameter (see queryBoards) ---
 	{"recruitingbypaycor.com", "paycor", modeQuery},
+	// HireBridge career centers: every tenant is served from the same host under ?cid=<numeric
+	// company id> (the listing /v3/CareerCenter/v2/ and a posting /v3/CareerCenter/v2/details.aspx
+	// ?cid=<board>&jid=<posting>). The path is the same for every employer; only the parameter
+	// names the board (see queryBoards).
+	{"recruit.hirebridge.com", "hirebridge", modeQuery},
 	{"candidate.hr-manager.net", "hrmanager", modeQuery},
 	{"pulse.tenstreet.com", "tenstreet", modeQuery},
 	{"skk.erecruiter.pl", "erecruiter", modeQuery},
