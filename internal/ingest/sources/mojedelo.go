@@ -49,8 +49,11 @@ const (
 	// mojedeloMaxNewPerRun bounds the posting reads of one run so the search pages, the reads at one
 	// a second and the writes after them fit the scheduler's 2,400 s crawl budget. A cold catalogue
 	// is taken in slices.
-	mojedeloMaxNewPerRun   = 1200
-	mojedeloDeadlineMargin = 5 * time.Minute
+	mojedeloMaxNewPerRun = 1200
+	// mojedeloTotalSlackPercent is how far short of its stated total a finished walk may end:
+	// the API's total runs a few rows above what it serves, while a lost page is ~2.5% of it.
+	mojedeloTotalSlackPercent = 1
+	mojedeloDeadlineMargin    = 5 * time.Minute
 )
 
 // mojedeloHeaders name the tenant every API request must carry ("Tenant header missing"
@@ -78,6 +81,11 @@ func (mojedelo) Boardless() {}
 
 // Thousands of employers and staffing agencies post here, each named per posting.
 func (mojedelo) Aggregator() {}
+
+// The search walk reads every page the listing's total implies and fails short of it, so a
+// stored posting no finished run names is gone. Without this the company-scoped sweep never
+// reaches the postings of an employer that left the listing entirely (freehire#4412).
+func (mojedelo) FullCatalog() {}
 
 // One country's market (see nationalMarket).
 func (mojedelo) marketCountries(CompanyEntry) []string { return []string{"si"} }
@@ -175,7 +183,13 @@ func (s mojedelo) list(ctx context.Context) ([]mojedeloItem, error) {
 			return nil, fmt.Errorf("mojedelo: search page %d: %w", page+1, err)
 		}
 		if len(res.Data.Items) == 0 {
-			// A posting withdrawn mid-walk shrinks the total; the walk ends where the rows do.
+			// A posting withdrawn mid-walk shrinks the total; the walk ends where the rows do. The
+			// API states a few more than it serves (3,963 for 3,960 rows), so a shortfall up to
+			// mojedeloTotalSlackPercent is that; a larger one is a truncated listing, which the
+			// source-scoped sweep (fullCatalog) would read as every posting past it gone.
+			if mojedeloShortOfTotal(read, res.Data.Total) {
+				return nil, fmt.Errorf("mojedelo: search ended at %d postings, short of its stated total %d", read, res.Data.Total)
+			}
 			break
 		}
 		read += len(res.Data.Items)
@@ -195,6 +209,12 @@ func (s mojedelo) list(ctx context.Context) ([]mojedeloItem, error) {
 		return nil, fmt.Errorf("mojedelo: search listed no posting")
 	}
 	return out, nil
+}
+
+// mojedeloShortOfTotal reports whether a walk that read `read` rows ended further short of the
+// stated total than the API's own overstatement explains.
+func mojedeloShortOfTotal(read, total int) bool {
+	return (total-read)*100 > total*mojedeloTotalSlackPercent
 }
 
 // mojedeloHiddenEmployer reports whether the row names no employer of its own. An anonymous
