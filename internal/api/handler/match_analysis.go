@@ -316,12 +316,15 @@ func (h *matchHandlers) runMatchAnalysis(ctx context.Context, slug string) (*api
 		Claim: h.fit.Claim(userID, job.ID),
 	}
 	var analysis *matchanalysis.Analysis
+	stale := false
 	if req.Claim.IsLeader() {
 		req.Analyzer = analyzer
 		req.Input = h.buildAnalysisInput(ctx, job, userID, profile, blockers, language)
 		analysis, err = h.fit.Run(ctx, req, nil)
-	} else {
-		analysis, err = h.fit.Follow(ctx, req)
+	} else if analysis, err = h.fit.Follow(ctx, req); err == nil {
+		// The leader analysed the CV it captured, which a re-upload since may have replaced:
+		// judge the row it left as GET does, so the two answers agree.
+		stale = h.followedStale(ctx, userID, job, cvUploadedAt)
 	}
 	if err != nil {
 		// Best-effort: log (never the CV/job text) and serve no analysis.
@@ -337,8 +340,18 @@ func (h *matchHandlers) runMatchAnalysis(ctx context.Context, slug string) (*api
 	// Cache holds the uncapped LLM analysis; cap the served copy from the blockers we
 	// already computed for the prompt (same recompute-on-read the GET path does).
 	applyBlockers(analysis, blockers)
-	out, err := fitAnalysisResponse(true, false, analysis, nil, nil)
+	out, err := fitAnalysisResponse(true, stale, analysis, nil, nil)
 	return out, nil, err
+}
+
+// followedStale reports whether the row a followed leader cached is stale for this caller, by
+// GET's rule. A failed read counts as stale: claiming fresh is the claim that must be earned.
+func (h *matchHandlers) followedStale(ctx context.Context, userID int64, job db.Job, cvUploadedAt *time.Time) bool {
+	_, stored, err := h.fit.Cached(ctx, userID, job.ID)
+	if err != nil {
+		return true
+	}
+	return !h.liveStamps(ctx, userID, job, cvUploadedAt).Fresh(stored)
 }
 
 // buildAnalysisInput assembles the fit chain's input from the candidate's profile and the

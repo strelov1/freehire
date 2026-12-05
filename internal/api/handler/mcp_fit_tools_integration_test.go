@@ -3,7 +3,8 @@
 // The fit-analysis and ATS tools of the signed-in MCP server run the REST routes' own handlers
 // behind the paid gate those routes sit behind: a free account is refused before any model
 // call, a run caches what the cached read then serves, a fresh analysis is not paid for twice,
-// and a run that outlasts the wait answers "running" and lands in the cache anyway.
+// a run that outlasts the wait answers "running" and lands in the cache anyway, and a run that
+// follows it says when the vacancy changed meanwhile.
 package handler
 
 import (
@@ -131,11 +132,22 @@ func TestMCPFitTools_ASlowRunAnswersRunningAndLandsInTheCache(t *testing.T) {
 		t.Fatalf("slow run = %v, want status running", run)
 	}
 	<-model.started
-	// Asked again mid-run, it follows the run in flight rather than starting a second chain.
-	if run := mcpc.ok("fit_analysis_run", args); run["status"] != "running" {
-		t.Fatalf("second slow run = %v, want status running", run)
+	// The vacancy is re-crawled mid-run, so the analysis in flight is of its older text.
+	if _, err := pool.Exec(context.Background(), `UPDATE jobs SET content_hash = 'recrawled' WHERE public_slug = $1`, args["job_slug"]); err != nil {
+		t.Fatalf("change the job: %v", err)
 	}
+	// Asked again mid-run, it follows the run in flight rather than starting a second chain,
+	// and says the analysis it was handed is of a vacancy text since replaced.
+	fitToolWait = 10 * time.Second
+	second := make(chan map[string]any, 1)
+	go func() { second <- mcpc.ok("fit_analysis_run", args) }()
+	time.Sleep(100 * time.Millisecond) // let the second call reach the claim before the leader finishes
 	close(model.release)
+	run := <-second
+	fit, _ := run["fit"].(map[string]any)
+	if run["status"] != "done" || fit["analysis"] == nil || fit["stale"] != true {
+		t.Fatalf("followed run after a re-upload = %v, want the leader's analysis flagged stale", run)
+	}
 
 	deadline := time.Now().Add(10 * time.Second)
 	for {

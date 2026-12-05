@@ -132,7 +132,7 @@ func (h *assistantHandlers) fitMCPTools() []assistant.Tool {
 			},
 		},
 		{
-			Name: "ats_review", Title: "Run the AI review of my CV", Effect: assistant.EffectAdds, Idempotent: true,
+			Name: "ats_review", Title: "Run the AI review of my CV", Effect: assistant.EffectOverwrites,
 			Description: "Runs the AI review of the CV stored on the site (structure, wording, impact, as a recruiter " +
 				"and an ATS read it), caches it in place of any earlier review, and returns the ATS report with it " +
 				"folded in (reviewed: true). Needs a paid plan (402 otherwise); it draws on no daily allowance. When no " +
@@ -160,9 +160,10 @@ func (h *assistantHandlers) fitMCPTools() []assistant.Tool {
 }
 
 // runFitTool answers a fresh cached analysis as is, and otherwise runs POST's own use case
-// (runMatchAnalysis) on a detached context, waiting up to fitToolWait for it. A refusal comes
-// back in milliseconds (the allowance is reserved before any model call), so a 402 always
-// reaches the agent; only the chain itself can outlast the wait.
+// (runMatchAnalysis) on a detached context, waiting up to fitToolWait for it. The allowance is
+// reserved before any model call, normally in milliseconds, so a 402 reaches the agent on this
+// call. Only if that reservation itself outlasts the wait does the agent see "running" and meet
+// the 402 on its next run.
 //
 // The run is detached because the call may end first: the allowance is already spent by then,
 // so, as with the stream, finishing caches the analysis for the next read. A second run for
