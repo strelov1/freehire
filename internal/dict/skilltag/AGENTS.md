@@ -31,8 +31,8 @@ gate off `ai` or `crm`. Rules that are easy to undo by accident:
 
 ## People-development vocabulary
 
-`people_development.go` holds the craft of changing how an organisation works, in English and
-Danish: change management (`forandringsledelse`), Prosci/ADKAR, facilitation (`facilitering`,
+`people_development.go` holds the craft of changing how an organisation works, in English,
+Danish, German, Dutch, French, Spanish, Portuguese and Polish: change management (`forandringsledelse`), Prosci/ADKAR, facilitation (`facilitering`,
 `proceskonsulent`), learning and instructional design (`ADDIE`), leadership development
 (`lederudvikling`), organisational development (`organisationsudvikling`, `OD-konsulent`), OKRs,
 service design, applied improv. Like procurement, its canonicals are derived into
@@ -44,6 +44,10 @@ service design, applied improv. Like procurement, its canonicals are derived int
   "leadership development opportunities" perk are blanked only while their own canonical is read.
 - **No bare `facilitation`, `facilitate` or `change manager`**: "facilitation payments" is
   anti-bribery boilerplate, the verb is everywhere, the change manager is also ITIL's.
+- **Only the singular, organisational change is an alias in other languages**: the plural
+  change desks ("gestion des changements", "gestión de cambios", "gestão de mudanças",
+  "zarządzanie zmianami") are ITIL's, German "Änderungsmanagement" is engineering change, and
+  Polish "rozwój organizacji" is "help the company grow" boilerplate.
 - **`OKR` and `ADDIE` are uppercase acronyms only**: "okr." is a Czech district, Addie a name.
 - **"Stakeholder engagement" is an alias of `stakeholder-management`**, and "AI change
   management" of `ai-enablement`, not new canonicals. `stakeholder-management` is

@@ -85,3 +85,83 @@ func TestPeopleDevelopmentTitlesDoNotOverreach(t *testing.T) {
 		}
 	}
 }
+
+// TestPeopleDevelopmentTitlesByLanguage pins the same roles in German, Dutch, French,
+// Spanish, Portuguese and Polish, each read by its own fallback table, beside the titles
+// that share a word and are another job.
+func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
+	cases := []struct {
+		title, category string
+	}{
+		// German.
+		{"Change-Manager (m/w/d)", "project_management"},
+		{"Referent Veränderungsmanagement (m/w/d)", "project_management"},
+		{"Transformationsmanager (m/w/d)", "project_management"},
+		{"Personalentwickler (m/w/d)", "hr"},
+		{"Referent Personalentwicklung (m/w/d)", "hr"},
+		{"Organisationsentwicklerin (m/w/d)", "hr"},
+		{"Referent Führungskräfteentwicklung (m/w/d)", "hr"},
+		{"Inhouse-Trainer (m/w/d)", "hr"},
+		{"IT-Change-Manager (m/w/d)", "devops"},                            // the ITIL change desk
+		{"Konstrukteur Änderungsmanagement (m/w/d)", "engineering_design"}, // engineering change
+		{"Trainer (m/w/d)", ""},                                            // the sports coach as often
+		{"Fitnesstrainer (m/w/d)", ""},                                     //
+
+		// Dutch.
+		{"Verandermanager", "project_management"},
+		{"Adviseur verandermanagement", "project_management"},
+		{"Organisatieontwikkelaar", "hr"},
+		{"Adviseur organisatieontwikkeling", "hr"},
+		{"Adviseur leiderschapsontwikkeling", "hr"},
+		{"L&D-adviseur", "hr"},
+		{"Opleidingsadviseur", "hr"},
+		{"Bedrijfstrainer", "hr"},
+		{"Trainer/coach", ""},
+		{"Transitiemanager", ""}, // the energy transition as often
+
+		// French.
+		{"Consultant en conduite du changement H/F", "project_management"},
+		{"Chargé de gestion du changement", "project_management"},
+		{"Chargé de développement organisationnel", "hr"}, // not the business developer
+		{"Responsable formation H/F", "hr"},
+		{"Chargée de formation H/F", "hr"},
+		{"Formateur interne H/F", "hr"},
+		{"Ingénieur pédagogique H/F", "technical_writing"},
+		{"Formateur", "education"},
+		{"Gestionnaire des changements ITIL", ""},
+		{"Facilitateur", ""},
+
+		// Spanish.
+		{"Consultor de gestión del cambio", "project_management"},
+		{"Técnico de desarrollo organizacional", "hr"},
+		{"Responsable de formación", "hr"},
+		{"Técnico de formación", "hr"},
+		{"Formador", "education"},
+		{"Técnico de gestión de cambios ITIL", ""},
+		{"Facilitador", ""},
+
+		// Portuguese.
+		{"Consultor de gestão da mudança", "project_management"},
+		{"Gestor de mudança organizacional", "project_management"},
+		{"Especialista em desenvolvimento organizacional", "hr"},
+		{"Analista de treinamento e desenvolvimento", "hr"},
+		{"Analista de gestão de mudanças ITIL", ""},
+
+		// Polish.
+		{"Specjalista ds. zarządzania zmianą", "project_management"},
+		{"Specjalista ds. rozwoju organizacji", "hr"},
+		{"Specjalista ds. szkoleń i rozwoju", "hr"},
+		{"Trener wewnętrzny", "hr"},
+		{"Trener biznesu (k/m)", "hr"},
+		{"Specjalista ds. zarządzania zmianami IT", ""}, // the ITIL desk manages "zmianami"
+		{"Trener personalny", "personal_services"},
+		{"Trener piłki nożnej", ""},
+		{"Dyrektor ds. rozwoju biznesu", "sales"},
+		{"Kierowca - szkolenie zapewniamy", "logistics"},
+	}
+	for _, c := range cases {
+		if got := Parse(c.title).Category; got != c.category {
+			t.Errorf("Parse(%q).Category = %q, want %q", c.title, got, c.category)
+		}
+	}
+}

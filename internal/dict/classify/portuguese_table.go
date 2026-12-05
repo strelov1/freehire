@@ -29,6 +29,17 @@ package classify
 var portugueseCategoryTable = []aliasEntry{
 	// Band 1: a head and field whose answer is not the field's.
 
+	// Change and people development, as the English change and L&D titles. The ITIL
+	// change desk writes "gestão de mudanças" and is no alias.
+	{"gestao da mudanca", "project_management"},
+	{"gestor da mudanca", "project_management"},
+	{"mudanca organizacional", "project_management"},
+	{"analista de treinamento", "hr"},
+	{"coordenador de treinamento", "hr"},
+	{"formacao e desenvolvimento", "hr"},
+	{"tecnico de formacao", "hr"},
+	{"formador interno", "hr"},
+
 	// Software, before the business and product developer: "desenvolvedor" alone is
 	// the software developer on the Brazilian crawl, but the business developer sells
 	// and the product developer of a food or fashion house develops recipes.

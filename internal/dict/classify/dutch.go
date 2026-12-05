@@ -22,7 +22,7 @@ var dutchCategoryTable = []aliasEntry{
 	{"-gebiedsontwikkelaar", categoryNone},
 	{"-planontwikkelaar", categoryNone},
 	{"-conceptontwikkelaar", categoryNone},
-	{"-organisatieontwikkelaar", categoryNone},
+	{"-organisatieontwikkelaar", "hr"}, // organisational development, as below
 	{"-onderwijsontwikkelaar", categoryNone},
 	{"-leerontwikkelaar", categoryNone},
 	{"-vervoerontwikkelaar", categoryNone},
@@ -311,6 +311,14 @@ var dutchCategoryTable = []aliasEntry{
 	{"-hr-medewerker", "hr"},
 	{"-hr-adviseur", "hr"},
 	{"-personeelsadviseur", "hr"},
+	// People development, as the English L&D and OD titles. A bare "trainer" is the
+	// sports coach's, so only the company trainer resolves.
+	{"-opleidingsadviseur", "hr"},
+	{"l&d-adviseur", "hr"},
+	{"l&d adviseur", "hr"},
+	{"-organisatieontwikkeling", "hr"},
+	{"-leiderschapsontwikkeling", "hr"},
+	{"-bedrijfstrainer", "hr"},
 
 	// The office.
 	{"administratief medewerker", "administration"},
@@ -335,6 +343,10 @@ var dutchCategoryTable = []aliasEntry{
 	{"-projectmanager", "project_management"},
 	{"-programmamanager", "project_management"},
 	{"-projectcoördinator", "project_management"},
+	// The change manager ("veranderkundige" is the Dutch change specialist).
+	{"-verandermanager", "project_management"},
+	{"-verandermanagement", "project_management"},
+	{"-veranderkundige", "project_management"},
 
 	// Sales: the account manager, the inside-sales desk, the estate agent.
 	{"-accountmanager", "sales"},

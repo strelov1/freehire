@@ -43,6 +43,16 @@ package classify
 var polishCategoryTable = []aliasEntry{
 	// Band 1: vetoes and the heads whose field is not their answer.
 
+	// Change and people development, as the English change and L&D titles. Only the
+	// singular "zmianą" is organisational change: the ITIL desk manages "zmianami".
+	{"zarzadzani* zmiana", "project_management"},
+	{"rozwoj* organizacj*", "hr"},
+	{"rozwoj* pracownik*", "hr"},
+	{"ds szkolen*", "hr"},
+	{"szkolen* i rozwoj*", "hr"},
+	{"trener* wewnetrzn*", "hr"},
+	{"trener* biznes*", "hr"},
+
 	// Not a posting: a talent pool, a referral programme, a "send us your CV".
 	{"aplikacj* spontaniczn*", categoryNone},
 	{"rekrutacj* spontaniczn*", categoryNone},

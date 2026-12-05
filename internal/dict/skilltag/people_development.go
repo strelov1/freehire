@@ -4,9 +4,11 @@ import "github.com/strelov1/freehire/internal/platform/regexp"
 
 // peopleDevelopmentPhraseAliases is the craft of changing how an organisation works: change
 // management, facilitation, learning and instructional design, leadership and organisational
-// development, OKRs, service design, applied improvisation. English and Danish, because a
-// Danish posting writes the Danish compound ("forandringsledelse", "lederudvikling") where
-// an English one writes the phrase.
+// development, OKRs, service design, applied improvisation. English, Danish, German, Dutch,
+// French, Spanish, Portuguese and Polish, because a posting in those languages writes its
+// own established term ("forandringsledelse", "Veränderungsmanagement", "conduite du
+// changement", "zarządzanie zmianą") where an English one writes the phrase. Accented and
+// unaccented spellings are both listed: the phrase pass does not fold accents.
 //
 // Every canonical here is derived into nonCorroboratingPhrases: a method names the posting's
 // subject, never a technology, so none may lift the gate off a neighbouring ambiguous word.
@@ -21,6 +23,12 @@ import "github.com/strelov1/freehire/internal/platform/regexp"
 //   - the verb "facilitate", in either language: every posting facilitates something.
 //   - "learning and development": a benefits line as often as a skill.
 //   - "change manager": it is also the ITIL change desk's role.
+//   - the plural change desks: French "gestion des changements", Spanish "gestión de
+//     cambios", Portuguese "gestão de mudanças", Polish "zarządzanie zmianami" are ITIL's;
+//     only the singular organisational forms are aliases. German "Änderungsmanagement" is
+//     the design office's engineering change.
+//   - Polish "rozwój organizacji": "przyczynić się do rozwoju organizacji" is boilerplate
+//     for "help the company grow"; only "rozwój organizacyjny" is the discipline.
 var peopleDevelopmentPhraseAliases = []phraseAlias{
 	{"change management", "change-management"},
 	{"change leadership", "change-management"},
@@ -63,6 +71,54 @@ var peopleDevelopmentPhraseAliases = []phraseAlias{
 	{"service blueprinting", "service-design"},
 	{"servicedesign", "service-design"}, {"servicedesigner", "service-design"},
 	{"applied improv", "applied-improv"}, {"applied improvisation", "applied-improv"},
+
+	// German.
+	{"veränderungsmanagement", "change-management"}, {"changemanagement", "change-management"},
+	{"organisationsentwicklung", "organisational-development"},
+	{"führungskräfteentwicklung", "leadership-development"},
+	{"workshopmoderation", "facilitation"}, {"moderation von workshops", "facilitation"},
+	{"moderationstechniken", "facilitation"},
+	// Dutch. "Procesbegeleider" is the facilitator (dutch.go vetoes it as a care worker).
+	{"verandermanagement", "change-management"}, {"veranderkunde", "change-management"},
+	{"organisatieontwikkeling", "organisational-development"},
+	{"leiderschapsontwikkeling", "leadership-development"},
+	{"procesbegeleiding", "facilitation"}, {"procesbegeleider", "facilitation"},
+	// French.
+	{"conduite du changement", "change-management"},
+	{"accompagnement du changement", "change-management"}, {"accompagnement au changement", "change-management"},
+	{"gestion du changement", "change-management"},
+	{"développement organisationnel", "organisational-development"},
+	{"developpement organisationnel", "organisational-development"},
+	{"développement du leadership", "leadership-development"},
+	{"developpement du leadership", "leadership-development"},
+	{"ingénierie pédagogique", "instructional-design"}, {"ingenierie pedagogique", "instructional-design"},
+	{"facilitateur", "facilitation"}, {"facilitatrice", "facilitation"},
+	{"animation d'ateliers", "facilitation"},
+	// Spanish.
+	{"gestión del cambio", "change-management"}, {"gestion del cambio", "change-management"},
+	{"desarrollo organizacional", "organisational-development"},
+	{"desarrollo de liderazgo", "leadership-development"},
+	{"diseño instruccional", "instructional-design"}, {"diseno instruccional", "instructional-design"},
+	{"diseño de servicios", "service-design"},
+	// Spanish and Portuguese share the facilitator.
+	{"facilitador", "facilitation"}, {"facilitadora", "facilitation"}, {"facilitadores", "facilitation"},
+	// Portuguese.
+	{"gestão da mudança", "change-management"}, {"gestao da mudanca", "change-management"},
+	{"gestão de mudança organizacional", "change-management"},
+	{"desenvolvimento organizacional", "organisational-development"},
+	{"desenvolvimento de liderança", "leadership-development"},
+	{"desenvolvimento de lideranças", "leadership-development"},
+	{"design instrucional", "instructional-design"},
+	{"design de serviços", "service-design"},
+	// Polish.
+	{"zarządzanie zmianą", "change-management"}, {"zarządzania zmianą", "change-management"},
+	{"zarządzaniu zmianą", "change-management"}, {"zarządzaniem zmianą", "change-management"},
+	{"rozwój organizacyjny", "organisational-development"},
+	{"rozwoju organizacyjnego", "organisational-development"},
+	{"rozwój przywództwa", "leadership-development"}, {"rozwoju przywództwa", "leadership-development"},
+	{"facylitacja", "facilitation"}, {"facylitacji", "facilitation"},
+	{"facylitator", "facilitation"}, {"facylitatorka", "facilitation"},
+	{"projektowanie usług", "service-design"}, {"projektowania usług", "service-design"},
 }
 
 // itilChangeManagementRE is change management on the IT service desk (ITIL): a change request
@@ -88,7 +144,7 @@ var engineeringServiceDesignRE = regexp.MustCompile(
 var machineLearningDesignRE = regexp.MustCompile(`\b(?:machine|deep|reinforcement|federated|statistical)[-_\s]+learning[-_\s]+design`)
 
 // paymentFacilitatorRE is the payment facilitator (PayFac) of card acquiring.
-var paymentFacilitatorRE = regexp.MustCompile(`\bpayments?[-_\s]+facilitators?\b`)
+var paymentFacilitatorRE = regexp.MustCompile(`\bpayments?[-_\s]+facilitators?\b|\bfacilitador(?:a|es)?\s+de\s+pag(?:os?|amentos?)\b`)
 
 // leadershipDevelopmentPerkRE is the benefits line, not the craft.
 var leadershipDevelopmentPerkRE = regexp.MustCompile(`\bleadership[-_\s]+development[-_\s]+opportunit(?:y|ies)\b`)

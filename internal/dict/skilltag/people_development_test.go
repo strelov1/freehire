@@ -97,3 +97,69 @@ func TestParse_PeopleDevelopmentDoesNotCorroborate(t *testing.T) {
 		}
 	}
 }
+
+// The same craft in German, Dutch, French, Spanish, Portuguese and Polish.
+func TestParse_PeopleDevelopmentByLanguage(t *testing.T) {
+	cases := []struct{ text, want string }{
+		// German.
+		{"Erfahrung im Veränderungsmanagement ist ein Muss.", "change-management"},
+		{"Sie begleiten die Organisationsentwicklung des Konzerns.", "organisational-development"},
+		{"Konzeption der Führungskräfteentwicklung.", "leadership-development"},
+		{"Sicher in Workshopmoderation und Moderationstechniken.", "facilitation"},
+		// Dutch.
+		{"Ervaring met verandermanagement en veranderkunde.", "change-management"},
+		{"Je werkt aan organisatieontwikkeling.", "organisational-development"},
+		{"Je ontwerpt programma's voor leiderschapsontwikkeling.", "leadership-development"},
+		{"Ervaring met procesbegeleiding van teams.", "facilitation"},
+		// French.
+		{"Expérience en conduite du changement exigée.", "change-management"},
+		{"Vous pilotez l'accompagnement au changement.", "change-management"},
+		{"Expert en développement organisationnel.", "organisational-development"},
+		{"Maîtrise de l'ingénierie pédagogique.", "instructional-design"},
+		{"Vous êtes facilitatrice de séminaires.", "facilitation"},
+		// Spanish.
+		{"Experiencia en gestión del cambio.", "change-management"},
+		{"Formación en desarrollo organizacional.", "organisational-development"},
+		{"Programas de desarrollo de liderazgo.", "leadership-development"},
+		{"Experiencia en diseño instruccional.", "instructional-design"},
+		{"Buscamos un facilitador de talleres.", "facilitation"},
+		{"Experiencia en diseño de servicios públicos.", "service-design"},
+		// Portuguese.
+		{"Experiência em gestão da mudança.", "change-management"},
+		{"Atuação em desenvolvimento organizacional.", "organisational-development"},
+		{"Programas de desenvolvimento de lideranças.", "leadership-development"},
+		{"Conhecimento de design instrucional.", "instructional-design"},
+		{"Experiência com design de serviços.", "service-design"},
+		// Polish.
+		{"Doświadczenie w zarządzaniu zmianą.", "change-management"},
+		{"Wspieranie rozwoju organizacyjnego firmy.", "organisational-development"},
+		{"Programy rozwoju przywództwa.", "leadership-development"},
+		{"Prowadzenie warsztatów i facylitacja spotkań.", "facilitation"},
+		{"Znajomość metod projektowania usług.", "service-design"},
+	}
+	for _, tc := range cases {
+		if got := Parse(tc.text); !slices.Contains(got, tc.want) {
+			t.Errorf("Parse(%q) = %v, want it to contain %q", tc.text, got, tc.want)
+		}
+	}
+}
+
+// The other languages' homonyms: ITIL's plural change desk, the engineering change, the
+// payment facilitator, the "help the company grow" boilerplate.
+func TestParse_PeopleDevelopmentHomonymsByLanguage(t *testing.T) {
+	cases := []struct{ text, unwanted string }{
+		{"Pflege des Änderungsmanagements in der Konstruktion.", "change-management"},
+		{"Processus ITIL : gestion des incidents et gestion des changements.", "change-management"},
+		{"Gestión de incidencias, problemas y gestión de cambios (ITIL).", "change-management"},
+		{"Processos ITIL de gestão de mudanças e incidentes.", "change-management"},
+		{"Znajomość ITIL: zarządzanie zmianami i incydentami.", "change-management"},
+		{"Przyczynisz się do rozwoju organizacji.", "organisational-development"},
+		{"Integración con un facilitador de pagos.", "facilitation"},
+		{"Integração com facilitadores de pagamentos.", "facilitation"},
+	}
+	for _, tc := range cases {
+		if got := Parse(tc.text); slices.Contains(got, tc.unwanted) {
+			t.Errorf("Parse(%q) = %v, must not contain %q", tc.text, got, tc.unwanted)
+		}
+	}
+}
