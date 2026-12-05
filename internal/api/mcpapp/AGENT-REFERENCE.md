@@ -54,7 +54,8 @@ suggestions, problem reports and the interview-buddy tools. Dictionary suggestio
 buddy tools (`internal/api/handler/buddy_mcp_tools.go`: membership, mock hosts, slots,
 booking, cancelling and the hosting schedule) preserve the cookie-only REST gate, and so do
 the guided-setup tools below; problem reports use the signed-in agent's reporting workflow.
-`update_profile` (`assistant_profile_write_tool.go`: a partial update of the saved job-search
+The fit-analysis and ATS-report tools are served to a key too, as their REST routes take one
+(see [unlisted tools](AGENT-REFERENCE-TOOL-SEARCH.md)). `update_profile` (`assistant_profile_write_tool.go`: a partial update of the saved job-search
 profile: preferences plus the headline and summary text, never a CV document) is the one
 exception: PUT /me/profile stays cookie-only, but a key gets the MCP tool so `freehire-mcp`
 can keep the profile's skills in step with the experience bank.

@@ -18462,12 +18462,20 @@
         },
         "tags": [
           "Résumé"
+        ],
+        "security": [
+          {
+            "CookieSession": []
+          },
+          {
+            "PersonalApiKey": []
+          }
         ]
       },
       "post": {
         "operationId": "postAtsReport",
         "summary": "Run the optional LLM qualitative ATS review and cache it.",
-        "description": "Runs the LLM review over your stored CV and folds it into the report\n(`reviewed: true`). Best-effort: an unconfigured or failing LLM returns the\ndeterministic report (200).",
+        "description": "Runs the LLM review over your stored CV and folds it into the report\n(`reviewed: true`). Needs a paid plan (`402` otherwise); it draws on no daily\nallowance. Best-effort: an unconfigured or failing LLM returns the deterministic\nreport (200).",
         "parameters": [],
         "responses": {
           "200": {
@@ -18510,6 +18518,14 @@
         },
         "tags": [
           "Résumé"
+        ],
+        "security": [
+          {
+            "CookieSession": []
+          },
+          {
+            "PersonalApiKey": []
+          }
         ]
       }
     },
