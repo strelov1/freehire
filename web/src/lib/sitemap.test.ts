@@ -7,6 +7,9 @@ import {
   blogPaths,
   roleLandingPaths,
   skillGlossaryPaths,
+  searchSitemap,
+  urlsetXml,
+  xmlResponse,
 } from './sitemap';
 
 describe('sitemap static paths', () => {
@@ -159,5 +162,26 @@ describe('skillGlossaryPaths', () => {
   // that reason — the caller reads it from the same catalog the route does.
   it('lists nothing but the index when nothing is described', () => {
     expect(skillGlossaryPaths([])).toEqual(['/skills']);
+  });
+});
+
+describe('searchSitemap', () => {
+  const apiError = (status: number, message: string) => Object.assign(new Error(message), { name: 'ApiError', status });
+
+  it('answers a busy search engine as an uncached 503 a crawler retries', async () => {
+    const res = await searchSitemap(() => Promise.reject(apiError(503, 'search is busy, try again shortly')));
+    expect(res.status).toBe(503);
+    expect(res.headers.get('retry-after')).toBe('10');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('rethrows any other failure so it is reported', async () => {
+    const err = apiError(503, 'search is not available');
+    await expect(searchSitemap(() => Promise.reject(err))).rejects.toBe(err);
+  });
+
+  it('passes a built sitemap through', async () => {
+    const res = await searchSitemap(async () => xmlResponse(urlsetXml([])));
+    expect(res.status).toBe(200);
   });
 });

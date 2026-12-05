@@ -48,3 +48,19 @@ func TestQueryErrTagsAFullSearchQueueAsBusy(t *testing.T) {
 		t.Errorf("500: err = %v, want no ErrBusy", err)
 	}
 }
+
+// A sitemap page read during a search-queue stall is a busy engine, not a fault, but a 400 on
+// the sitemap's own filter stays an untagged fault.
+func TestSitemapErrTagsOnlyABusyEngine(t *testing.T) {
+	for _, code := range []int{http.StatusServiceUnavailable, http.StatusRequestTimeout} {
+		if err := sitemapErr("search: sitemap page", &meilisearch.Error{StatusCode: code}); !errors.Is(err, ErrBusy) {
+			t.Errorf("%d: err = %v, want ErrBusy", code, err)
+		}
+	}
+	for _, code := range []int{http.StatusBadRequest, http.StatusInternalServerError} {
+		err := sitemapErr("search: sitemap page", &meilisearch.Error{StatusCode: code})
+		if errors.Is(err, ErrBusy) || errors.Is(err, ErrBadQuery) {
+			t.Errorf("%d: err = %v, want an untagged fault", code, err)
+		}
+	}
+}
