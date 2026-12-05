@@ -23,6 +23,9 @@ type mojedeloFake struct {
 	laterErr error
 	// detailErr fails every posting resource.
 	detailErr error
+	// truncated answers every search page after the first empty while still stating the 500
+	// rows the first page claims.
+	truncated bool
 
 	mu      sync.Mutex
 	urls    []string
@@ -56,6 +59,9 @@ func (f *mojedeloFake) GetJSONWithHeaders(_ context.Context, u string, headers m
 		if f.laterErr != nil {
 			return f.laterErr
 		}
+		if f.truncated {
+			return json.Unmarshal([]byte(`{"data":{"items":[],"total":500}}`), v)
+		}
 		return json.Unmarshal([]byte(`{"data":{"items":[],"total":0}}`), v)
 	case u == fmt.Sprintf(mojedeloJobURL, mdLogatec), u == fmt.Sprintf(mojedeloJobURL, mdMunich), u == fmt.Sprintf(mojedeloJobURL, mdAustria):
 		path = "testdata/mojedelo/job_" + u[len(u)-36:] + ".json"
@@ -69,7 +75,7 @@ func (f *mojedeloFake) GetJSONWithHeaders(_ context.Context, u string, headers m
 	if err := json.Unmarshal(raw, v); err != nil {
 		return err
 	}
-	if s, ok := v.(*mojedeloSearch); ok && f.laterErr != nil {
+	if s, ok := v.(*mojedeloSearch); ok && (f.laterErr != nil || f.truncated) {
 		s.Data.Total = 500
 	}
 	return nil
@@ -194,6 +200,36 @@ func TestMojeDeloFailsTheCrawlOnAnySearchPage(t *testing.T) {
 	}
 	if _, err := newTestMojeDelo(&mojedeloFake{laterErr: boom}).Fetch(context.Background(), CompanyEntry{}); !errors.Is(err, boom) {
 		t.Errorf("later page failing: err = %v, want the crawl failed", err)
+	}
+}
+
+// mojedelo is swept by source, so a listing that stops short must fail the crawl rather than
+// read as a smaller catalogue.
+func TestMojeDeloFailsTheCrawlOnAnEmptyPageShortOfTheStatedTotal(t *testing.T) {
+	if _, err := newTestMojeDelo(&mojedeloFake{truncated: true}).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a search ending short of its stated total reported success")
+	}
+}
+
+func TestMojeDeloShortOfTotal(t *testing.T) {
+	for _, c := range []struct {
+		read, total int
+		want        bool
+	}{
+		{3960, 3963, false}, // the API's own overstatement, measured live
+		{3963, 3963, false},
+		{3900, 3963, true}, // a page lost
+		{5, 500, true},
+	} {
+		if got := mojedeloShortOfTotal(c.read, c.total); got != c.want {
+			t.Errorf("mojedeloShortOfTotal(%d, %d) = %v, want %v", c.read, c.total, got, c.want)
+		}
+	}
+}
+
+func TestMojeDeloIsAFullCatalog(t *testing.T) {
+	if !isFullCatalog(NewMojeDelo(nil)) {
+		t.Error("mojedelo is not registered as a fullCatalog source")
 	}
 }
 
