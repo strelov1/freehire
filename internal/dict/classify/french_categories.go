@@ -35,31 +35,11 @@ import "slices"
 // left unresolved must not be read as French. Before it, the main table is asked once
 // more of the gender-cut title: "Data Analyst (F/H)" reads fine, but "Développeur.se
 // Full Stack" and "Ingénieur·e DevOps" hide an alias behind the notice.
-var frenchCategoryTable = slices.Concat(frenchCategoryHeads, frenchCategoryTrades)
+var frenchCategoryTable = slices.Concat(frenchPeopleDevelopment, frenchCategoryHeads, frenchCategoryTrades)
 
 // frenchCategoryHeads is band 1; bands 2 to 4 are frenchCategoryTrades.
 var frenchCategoryHeads = []aliasEntry{
 	// Band 1: a head and field whose answer is not the field's.
-
-	// People development and change, as the English L&D, OD and change titles, before
-	// the business developer's "chargé de développement" and the teacher's "formateur".
-	// The ITIL change desk writes "gestion des changements" and is no alias.
-	{"changement climatique", "occupational_safety"}, // the sustainability seat, as in English
-	{"gestion du changement itil", "devops"},
-	{"gestion du changement (itil)", "devops"},
-	{"itil gestion du changement", "devops"},
-	{"itil en gestion du changement", "devops"},
-	{"conduite du changement", "project_management"},
-	{"accompagnement du changement", "project_management"},
-	{"accompagnement au changement", "project_management"},
-	{"gestion du changement", "project_management"},
-	{"developpement organisationnel", "hr"},
-	{"responsable formation", "hr"},
-	{"responsable de formation", "hr"},
-	{"responsable de la formation", "hr"},
-	{"charge de formation", "hr"},
-	{"formateur interne", "hr"},
-	{"ingenieur pedagogique", "technical_writing"}, // the instructional designer
 
 	// The business, property and network developer, before the software one: French
 	// "développeur" names all of them.
