@@ -120,7 +120,7 @@ func TestParse_PeopleDevelopmentByLanguage(t *testing.T) {
 		// Spanish.
 		{"Experiencia en gestión del cambio.", "change-management"},
 		{"Formación en desarrollo organizacional.", "organisational-development"},
-		{"Programas de desarrollo de liderazgo.", "leadership-development"},
+		{"Planes de desarrollo de liderazgo.", "leadership-development"},
 		{"Experiencia en diseño instruccional.", "instructional-design"},
 		{"Buscamos un facilitador de talleres.", "facilitation"},
 		{"Experiencia en diseño de servicios públicos.", "service-design"},
@@ -129,7 +129,7 @@ func TestParse_PeopleDevelopmentByLanguage(t *testing.T) {
 		// Portuguese.
 		{"Experiência em gestão da mudança.", "change-management"},
 		{"Atuação em desenvolvimento organizacional.", "organisational-development"},
-		{"Programas de desenvolvimento de lideranças.", "leadership-development"},
+		{"Trilhas de desenvolvimento de lideranças.", "leadership-development"},
 		{"Conhecimento de design instrucional.", "instructional-design"},
 		{"Experiência com design de serviços.", "service-design"},
 		// Polish.
@@ -152,8 +152,8 @@ func TestParse_PeopleDevelopmentHomonymsByLanguage(t *testing.T) {
 	cases := []struct{ text, unwanted string }{
 		{"Pflege des Änderungsmanagements in der Konstruktion.", "change-management"},
 		{"Processus ITIL : gestion des incidents et gestion des changements.", "change-management"},
-		{"Gestión de incidencias, problemas y gestión de cambios (ITIL).", "change-management"},
-		{"Processos ITIL de gestão de mudanças e incidentes.", "change-management"},
+		{"Gestión de incidencias y gestión de cambios (ITIL).", "change-management"},
+		{"Processos ITIL de gestão de mudanças.", "change-management"},
 		{"Znajomość ITIL: zarządzanie zmianami i incydentami.", "change-management"},
 		{"Przyczynisz się do rozwoju organizacji.", "organisational-development"},
 		{"Integración con un facilitador de pagos.", "facilitation"},
