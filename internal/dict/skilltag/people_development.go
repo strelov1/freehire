@@ -142,7 +142,9 @@ var engineeringServiceDesignRE = regexp.MustCompile(
 		`(?:[-_\s]*(?:/|&|\band\b)[-_\s]*|[-_\s]+)service[-_\s]+design\b` +
 		`|\bservice[-_\s]+design[-_\s]+(?:patterns?|package)\b` +
 		// The Spanish and Portuguese spelling, followed by the software it designs.
-		`|\b(?:design|dise(?:ñ|n)o)[-_\s]+de[-_\s]+servi\p{L}*[-_\s]+(?:(?:e|y|and)[-_\s]+)?(?:rest|restful|grpc|web|backend|soap|apis?|microservi\p{L}*|microsservi\p{L}*)`)
+		// Each qualifier ends at a word edge: "aplicaciones" and "restauración" are no API.
+		`|\b(?:design|dise(?:ñ|n)o)[-_\s]+de[-_\s]+servi\p{L}*[-_\s]+(?:(?:e|y|and|de|para)[-_\s]+)?` +
+		`(?:(?:rest|restful|grpc|web|backend|soap|apis?|software)(?:[^\p{L}\p{N}]|$)|micross?ervi\p{L}*)`)
 
 // machineLearningDesignRE is the design of a model or a training system.
 var machineLearningDesignRE = regexp.MustCompile(`\b(?:machine|deep|reinforcement|federated|statistical)[-_\s]+learning[-_\s]+design`)

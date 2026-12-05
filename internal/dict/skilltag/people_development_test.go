@@ -124,6 +124,8 @@ func TestParse_PeopleDevelopmentByLanguage(t *testing.T) {
 		{"Experiencia en diseño instruccional.", "instructional-design"},
 		{"Buscamos un facilitador de talleres.", "facilitation"},
 		{"Experiencia en diseño de servicios públicos.", "service-design"},
+		{"Diseño de servicios aplicados a la atención ciudadana.", "service-design"},
+		{"Design de serviços aplicados à restauração.", "service-design"},
 		// Portuguese.
 		{"Experiência em gestão da mudança.", "change-management"},
 		{"Atuação em desenvolvimento organizacional.", "organisational-development"},
@@ -159,6 +161,7 @@ func TestParse_PeopleDevelopmentHomonymsByLanguage(t *testing.T) {
 		{"Intégration avec un facilitateur de paiement.", "facilitation"},
 		{"Experiência com design de serviços REST e APIs em microsserviços.", "service-design"},
 		{"Experiencia en diseño de servicios web.", "service-design"},
+		{"Experiencia en diseño de servicios de software y APIs.", "service-design"},
 		{"Plan de gestion du changement climatique.", "change-management"},
 		{"Gestión del cambio climático en la región.", "change-management"},
 		{"Gestão da mudança climática.", "change-management"},
