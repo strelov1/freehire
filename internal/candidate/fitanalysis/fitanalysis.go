@@ -85,8 +85,8 @@ type Request struct {
 	Reserved bool
 
 	// Claim is this caller's role in the coalesced compute, from Claim. Nil means not
-	// coalescing (the plain POST run); the two paths that can collide, the visible stream and
-	// the autopilot fill, both claim.
+	// coalescing; every path that can collide (the visible stream, the POST run and the
+	// autopilot fill) claims.
 	Claim *Claim
 }
 

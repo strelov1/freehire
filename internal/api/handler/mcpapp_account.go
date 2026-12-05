@@ -60,6 +60,9 @@ func mcpKeyTools(assistants *assistantHandlers, origin string) []assistant.Tool 
 	// The experience bank and tailored CVs: every route behind them takes a key over REST
 	// (the npm package reaches them so), and each tool runs that route's own handler.
 	all = append(all, assistants.cvMCPTools(origin)...)
+	// The fit analysis and the ATS report: their routes take a key over REST too, and each tool
+	// runs that route's handler, behind the paid gate where the route has one.
+	all = append(all, assistants.fitMCPTools()...)
 	// An MCP client keeps every result in its context, so it gets the bounded facets.
 	// search_jobs, get_job and get_company are listed only so the instructions and prompts see
 	// them as served; the catalogue's own tools answer those names.

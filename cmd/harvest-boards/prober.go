@@ -8,7 +8,6 @@ import (
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/ingest/sources/ats"
-	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // httpClient is the transport a prober needs: GetJSON, PostJSON (Workday CXS), GetXML (iCIMS/Deel
@@ -255,13 +254,10 @@ func (workdayProber) probe(ctx context.Context, c httpClient, boardID string) (s
 	return "", n, nil
 }
 
-// icimsProber judges liveness from the XML sitemap (no JSON API): a live board lists ≥1 /jobs/<id>/
-// URL. A missing site 404s; an empty one lists only /jobs/search and /jobs/intro. The name is the slug.
+// icimsProber judges liveness by the adapter's own listing (sources.IcimsJobLocs): a live board
+// lists ≥1 job loc, in either the classic or the careers-home form, flat or under a sitemap index.
+// A missing site fails the listing; an empty one lists no job locs. The name is the slug.
 type icimsProber struct{}
-
-// icimsJobLocPattern matches the /jobs/<id>/ segment the adapter keys off; duplicated to avoid
-// widening the sources API.
-var icimsJobLocPattern = regexp.MustCompile(`/jobs/\d+/`)
 
 // dedupKey folds "careers-<slug>.icims.com" to "<slug>", since the catalogue holds both spellings.
 // Only that form folds: "pppl-princeton.icims.com" and bare "pppl-princeton" are different hosts.
@@ -276,24 +272,11 @@ func (icimsProber) dedupKey(boardID string) string {
 }
 
 func (icimsProber) probe(ctx context.Context, c httpClient, slug string) (string, int, error) {
-	var sitemap struct {
-		URLs []struct {
-			Loc string `xml:"loc"`
-		} `xml:"url"`
-	}
-	if err := c.GetXML(ctx, "https://"+sources.IcimsHost(slug)+"/sitemap.xml", &sitemap); err != nil {
+	locs, err := sources.IcimsJobLocs(ctx, c, slug)
+	if err != nil || len(locs) == 0 {
 		return "", 0, nil
 	}
-	n := 0
-	for _, u := range sitemap.URLs {
-		if icimsJobLocPattern.MatchString(u.Loc) {
-			n++
-		}
-	}
-	if n == 0 {
-		return "", 0, nil
-	}
-	return "", n, nil
+	return "", len(locs), nil
 }
 
 // discoverer is the opt-in capability of a prober that enumerates its own candidate board ids;
@@ -389,7 +372,6 @@ var probers = map[string]prober{
 	"recruitify":        recruitifyProber{},
 	"isolvedhire":       isolvedProber{host: "isolvedhire.com"},
 	"applicantpro":      isolvedProber{host: "applicantpro.com"},
-	"apploi":            apploiProber{},
 	"paylocity":         paylocityProber{},
 	"hireology":         hireologyProber{},
 	"higherme":          highermeProber{},

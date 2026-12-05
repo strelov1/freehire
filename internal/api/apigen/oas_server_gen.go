@@ -1925,8 +1925,9 @@ type Handler interface {
 	PostAssistantVoiceTurn(ctx context.Context, req *AssistantVoiceTurn, params PostAssistantVoiceTurnParams) error
 	// PostAtsReport implements postAtsReport operation.
 	//
-	// Runs the LLM review over your stored CV and folds it into the report (`reviewed: true`).
-	// Best-effort: an unconfigured or failing LLM returns the deterministic report (200).
+	// Runs the LLM review over your stored CV and folds it into the report (`reviewed: true`). Needs a
+	// paid plan (`402` otherwise); it draws on no daily allowance. Best-effort: an unconfigured or failing
+	// LLM returns the deterministic report (200).
 	//
 	// POST /me/profile/ats-report
 	PostAtsReport(ctx context.Context) (*PostAtsReportOK, error)

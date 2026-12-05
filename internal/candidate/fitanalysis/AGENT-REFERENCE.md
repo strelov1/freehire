@@ -14,8 +14,8 @@ The chain has four entry points and only one of them speaks HTTP:
 
 | Caller | Enters through | Charged? |
 |---|---|---|
-| `GET /jobs/:slug/match-analysis` | `Cached` | never (no LLM at all) |
-| `POST /jobs/:slug/match-analysis` | `Reserve` → `Run` | first analysis of that job only, released if it produces nothing |
+| `GET /jobs/:slug/match-analysis` + the MCP `fit_analysis_get` tool | `Cached` | never (no LLM at all) |
+| `POST /jobs/:slug/match-analysis` + the MCP `fit_analysis_run` tool | `Reserve` → `Claim` → `Run` or `Follow` | first analysis of that job only, released if it produces nothing |
 | `GET …/match-analysis/stream` | `Reserve` → `Claim` → `Run` or `Follow` | same rule, per caller |
 | the autopilot's cold-start fill and post-run refresh | `Ensure` / `Refresh` | **never** |
 | `GET /me/cvs/:id/tailor-context` + the agent's `cv_context` tool | `TailoringContext` | never (read only) |

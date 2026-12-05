@@ -4883,8 +4883,9 @@ export interface paths {
         /**
          * Run the optional LLM qualitative ATS review and cache it.
          * @description Runs the LLM review over your stored CV and folds it into the report
-         *     (`reviewed: true`). Best-effort: an unconfigured or failing LLM returns the
-         *     deterministic report (200).
+         *     (`reviewed: true`). Needs a paid plan (`402` otherwise); it draws on no daily
+         *     allowance. Best-effort: an unconfigured or failing LLM returns the deterministic
+         *     report (200).
          */
         post: operations["postAtsReport"];
         delete?: never;

@@ -143,6 +143,11 @@ var scraplingProviders = map[string]scraplingProvider{
 	"cryptojobslist": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
 		return NewCryptoJobsList(f, f)
 	}},
+	// Cloudflare challenges a plain client on every path, sitemap included; the impersonating
+	// fetcher is served from the crawl host's own IP, no proxy (2026-12-04).
+	"jobbankdk": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		return NewJobbankDK(f, f)
+	}},
 	// Only the posting pages: Akamai bot management holds a plain request open without
 	// answering, and the impersonating fetcher is served from the crawl host's own IP. The
 	// active-offers sitemap is not behind it and stays on a plain client.
