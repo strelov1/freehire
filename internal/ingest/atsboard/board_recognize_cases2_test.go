@@ -19,6 +19,20 @@ var recognizeCases2 = []recognizeCase{
 	// must have the shape of a client key — the same guard pageup's pathnumeric mode carries.
 	{"paycor malformed client id is not a board", "https://recruitingbypaycor.com/career/CareerHome.action?clientId=not-a-board", "", "", "", false},
 	{"paycor truncated client id is not a board", "https://recruitingbypaycor.com/career/JobIntroduction.action?clientId=4028f88b24c330a2&id=1", "", "", "", false},
+
+	// hirebridge: every tenant career center is ?cid=<numeric company id> on the one shared
+	// host; the posting, the board listing and a deep subpage all collapse to the listing.
+	{"hirebridge posting", "https://recruit.hirebridge.com/v3/CareerCenter/v2/details.aspx?cid=7866&jid=612836&locvalue=1011&language=", "hirebridge", "7866", "https://recruit.hirebridge.com/v3/CareerCenter/v2/?cid=7866", true},
+	{"hirebridge posting lower-case path", "https://recruit.hirebridge.com/v3/careercenter/v2/details.aspx?cid=7866&jid=612836", "hirebridge", "7866", "https://recruit.hirebridge.com/v3/CareerCenter/v2/?cid=7866", true},
+	{"hirebridge board listing", "https://recruit.hirebridge.com/v3/careercenter/v2/?cid=7866", "hirebridge", "7866", "https://recruit.hirebridge.com/v3/CareerCenter/v2/?cid=7866", true},
+	{"hirebridge escaped path collapses to the canonical listing", "https://recruit.hirebridge.com/v3/%43areerCenter/v2/?cid=7866", "hirebridge", "7866", "https://recruit.hirebridge.com/v3/CareerCenter/v2/?cid=7866", true},
+	{"hirebridge login page is not a board", "https://recruit.hirebridge.com/v3/login.aspx", "", "", "", false},
+	{"hirebridge login page with a cid is not a board", "https://recruit.hirebridge.com/v3/login.aspx?cid=7866", "", "", "", false},
+	{"hirebridge dot-dot escape to login is not a board", "https://recruit.hirebridge.com/v3/careercenter/../login.aspx?cid=7866", "", "", "", false},
+	{"hirebridge details.aspx without a cid", "https://recruit.hirebridge.com/v3/CareerCenter/v2/details.aspx", "", "", "", false},
+	{"hirebridge empty cid is not a board", "https://recruit.hirebridge.com/v3/CareerCenter/v2/details.aspx?cid=&jid=1", "", "", "", false},
+	{"hirebridge non-numeric cid is not a board", "https://recruit.hirebridge.com/v3/CareerCenter/v2/details.aspx?cid=applause", "", "", "", false},
+	{"hirebridge api host is not a board", "https://hbapi.hirebridge.com/careercenter/v2/GetJobListings?cid=7866&language=", "", "", "", false},
 	// HR-Manager: the board is the customer alias, named only by the customer-level pages.
 	{"hrmanager listing", "https://candidate.hr-manager.net/vacancies/list.aspx?customer=energinet", "hrmanager", "energinet", "https://candidate.hr-manager.net/vacancies/list.aspx?customer=energinet", true},
 	{"hrmanager job agent folds case", "https://candidate.hr-manager.net/Agent/Subscription.aspx?customer=GFforsikring_tr", "hrmanager", "gfforsikring_tr", "https://candidate.hr-manager.net/vacancies/list.aspx?customer=gfforsikring_tr", true},
