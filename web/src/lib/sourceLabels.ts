@@ -22,6 +22,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   jobscz: 'Jobs.cz',
   clearancejobs: 'ClearanceJobs',
   jobbankca: 'Job Bank',
+  jobbankdk: 'Akademikernes Jobbank',
   naukrigulf: 'Naukrigulf',
   cvonline: 'CV-Online',
   cvbankas: 'CVbankas',
