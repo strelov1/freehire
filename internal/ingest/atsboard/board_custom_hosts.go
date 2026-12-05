@@ -9,6 +9,13 @@ import (
 
 var fordRecruitingSite = regexp.MustCompile(`^/(?i:[a-z_-]+/sites)/CX_1(?:/|$)`)
 
+// btJobPath is BT Group's posting path on its careers host: "[/tenant]/job/<slug>/<id>",
+// the numeric posting id last, optionally suffixed with a locale ("-en_GB"). The tenant
+// segment is one of the group's brands (BT, BTGroup, EE, Openreach) or absent — the
+// platform's tenant-less spelling its sitemap also lists. The slug may carry parentheses,
+// commas and non-ASCII characters, so it is matched escaped.
+var btJobPath = regexp.MustCompile(`^/(?:(?i:[a-z0-9-]+)/)?job/(?i:[a-z0-9._%~&'+-]+)/(?i:[0-9]{4,}(?:-[a-z]{2}_[a-z]{2})?)/?$`)
+
 // telekomJobPath is Deutsche Telekom's posting path on its careers host:
 // "/<lang>/jobs/<slug>-<id>" with the numeric posting id last. The locale segment is
 // spelled en or de — anything else is not a link the site serves.
@@ -21,6 +28,22 @@ func recognizeCustomCareerHost(u *url.URL) (source, board, canonical string, ok 
 		return "", "", "", false
 	}
 	switch host := strings.ToLower(u.Hostname()); host {
+	case "jobs.bt.com":
+		// BT Group's careers site is a custom-domain SAP SuccessFactors recruiting-marketing
+		// (RMK) hub for the group's brands (BT, BTGroup, EE, Openreach; asset id 44ea18da on
+		// rmkcdn.successfactors.com). The successfactors ingest adapter already reads such
+		// sites: its board is the careers host, its listing is the site's job_sitemap.xml and
+		// its details are the pages' schema.org JobPosting microdata. Verified live
+		// 2026-12-04: GET https://jobs.bt.com/job_sitemap.xml lists the whole board (~150
+		// postings across the four tenants), and posting pages (both the /BT/job/<slug>/<id>
+		// and the submitted /BT/job/<slug>/<id>-en_GB spelling) return 200 carrying the
+		// JobPosting itemtype; sfJobID reads the numeric id from either spelling. Non-posting
+		// pages on the host (the /search-jobs listing, the bare host) are declined, and the
+		// mapping covers no other host.
+		if !btJobPath.MatchString(u.Path) {
+			return "", "", "", false
+		}
+		return "successfactors", host, "https://" + host, true
 	case "careers.telekom.com":
 		// Deutsche Telekom's careers site is a vanity Eightfold AI host: the page names its
 		// platform (job_source "eightfold") and the tenant domain telekom-growthhub.com is
