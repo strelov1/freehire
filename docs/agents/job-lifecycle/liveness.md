@@ -6,6 +6,7 @@ Part of the [job lifecycle conventions](../job-lifecycle.md): mechanisms (2), (2
 
 **(2b) Backstop for a registered provider's scope leak** (`probeDespiteRegistered` in `cmd/liveness`): the sweep still owns the provider's regular closes, but the provider is also a probe candidate, restricted via `SelectStaleRegisteredCandidates` to jobs past the sweep's 48h window (mirroring `cmd/ingest`'s `staleAfter`), so it picks up only what (1) cannot reach. Members are recency-ordered aggregators whose crawl budget (page cap, offset ceiling, freshness window) is smaller than the live catalogue:
 
+- `cerulean`: a keyword search is bounded, so its gaps never close a posting. The [exact-slug probe](../../../internal/ingest/sources/providers/cerulean.md) reads the listing API’s explicit open or closed status. A 404 is inconclusive.
 - `himalayas`, `echojobs`, `jobicy`, `remoteok`.
 - `hh`: board-scoped (one board per professional role), but each board is read only as its newest ~2000 postings of the last 7 days.
 - `empregos`: no budget, but it reads only postings that name a state and cannot prove it read the location-less rest, so it is not `fullCatalog` and its sweep is company-scoped.

@@ -4,6 +4,7 @@
   import { sourceFamily, sourceLabel } from '#lib/sourceLabels.js';
   import { filterHref } from '#lib/enrichment.js';
   import SourceBadge from './SourceBadge.svelte';
+  import CeruleanAttribution from './CeruleanAttribution.svelte';
   import { profileStore } from '#lib/profile.svelte.js';
   import { syncProfileAlert } from '#lib/profileAlertSync.js';
   import { promptSignIn } from '#lib/signin.js';
@@ -18,8 +19,9 @@
   let {
     source: posted,
     jobUrl,
+    externalId,
     manuallyAdded = false,
-  }: { source: string; jobUrl: string; manuallyAdded?: boolean } = $props();
+  }: { source: string; jobUrl: string; externalId?: string; manuallyAdded?: boolean } = $props();
 
   // A regional market (whatjobs-uk) is shown, linked and avoided as its brand.
   const source = $derived(sourceFamily(posted.toLowerCase()));
@@ -110,6 +112,8 @@
          in the provenance row beside the source chip, which is where a reader already looks
          to find out where a posting came from. -->
     <AdzunaAttribution {jobUrl} />
+  {:else if source === 'cerulean'}
+    <CeruleanAttribution {externalId} />
   {:else if source === 'devglobaljobs'}
     <!-- Required by Dev Global Jobs API terms: visible link to https://devglobaljobs.com
          wherever postings from their feed are shown. -->
