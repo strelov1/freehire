@@ -60,6 +60,7 @@ func TestParse_PeopleDevelopmentHomonyms(t *testing.T) {
 		{"Run IT change management and the CAB.", "change-management"},
 		{"Database change management with Liquibase.", "change-management"},
 		{"Log every deployment in the change management system.", "change-management"},
+		{"Maintain our change management tooling in ServiceNow.", "change-management"},
 		{"Engineering change management in Teamcenter.", "change-management"},
 		{"Strong REST API and service design skills.", "service-design"},
 		{"Microservice design and service design patterns.", "service-design"},
