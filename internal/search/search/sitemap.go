@@ -71,7 +71,7 @@ func (c *Client) sitemapPage(ctx context.Context, idx meilisearch.IndexManager, 
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, 0, fmt.Errorf("search: sitemap page: %w", ctxErr)
 		}
-		return nil, 0, fmt.Errorf("search: sitemap page: %w", err)
+		return nil, 0, sitemapErr("search: sitemap page", err)
 	}
 	// Decoded through a map because the slug attribute is named per index.
 	var raw []map[string]any
@@ -79,6 +79,16 @@ func (c *Client) sitemapPage(ctx context.Context, idx meilisearch.IndexManager, 
 		return nil, 0, fmt.Errorf("search: sitemap page: decode: %w", err)
 	}
 	return sitemapDocs(raw, slugField), resp.Total, nil
+}
+
+// sitemapErr tags a busy engine (a full or stalled search queue) as ErrBusy, so a crawler
+// fetching a sitemap page then is told to retry instead of the API reporting a fault. Unlike
+// queryErr it leaves a 400 untagged: the sitemap filter is ours, so a rejected one is a defect.
+func sitemapErr(op string, err error) error {
+	if isBusy(err) {
+		return fmt.Errorf("%s: %w: %w", op, ErrBusy, err)
+	}
+	return fmt.Errorf("%s: %w", op, err)
 }
 
 // sitemapDocs projects decoded index rows onto the sitemap's slim shape. Both readers share it:
@@ -147,7 +157,7 @@ func (c *Client) ListFreshSitemapPage(ctx context.Context, offset, limit int) ([
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, fmt.Errorf("search: fresh sitemap page: %w", ctxErr)
 		}
-		return nil, fmt.Errorf("search: fresh sitemap page: %w", err)
+		return nil, sitemapErr("search: fresh sitemap page", err)
 	}
 	// Decoded through a map for the same reason as sitemapPage.
 	var raw []map[string]any
