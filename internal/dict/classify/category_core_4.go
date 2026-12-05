@@ -195,7 +195,8 @@ var coreCategoryTable4 = []aliasEntry{
 	{"chro", "hr"},
 	{"learning and development", "hr"},
 	// The rest of the people-development function: L&D, leadership and talent development,
-	// organisational development (OD) and the corporate trainer. Leadership and talent
+	// organisational development (OD) and the corporate trainer. "L&D" is also labor and
+	// delivery on a hospital's titles ("L&D RN", "L&D Manager"), and leadership and talent
 	// development need a role noun: a "Leadership Development Program - Supply Chain" is a
 	// graduate rotation in the function it names. "OD" alone is an outside diameter on a
 	// grinder's title, so it resolves only beside a role noun. A bare "Facilitator" runs
@@ -203,7 +204,11 @@ var coreCategoryTable4 = []aliasEntry{
 	// resolve here; instructional and learning design stay the authoring craft
 	// (technical_writing).
 	{"learning & development", "hr"},
-	{"l&d", "hr"},
+	{"l&d partner", "hr"},
+	{"l&d business partner", "hr"},
+	{"l&d consultant", "hr"},
+	{"l&d specialist", "hr"},
+	{"head of l&d", "hr"},
 	{"learning partner", "hr"},
 	{"learning business partner", "hr"},
 	{"learning consultant", "hr"},

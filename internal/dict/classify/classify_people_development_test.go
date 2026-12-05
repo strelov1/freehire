@@ -59,9 +59,13 @@ func TestPeopleDevelopmentTitlesDoNotOverreach(t *testing.T) {
 	cases := []struct {
 		title, category string
 	}{
-		{"IT Change Manager", "devops"},                                // the ITIL change desk
-		{"Release and Change Manager", "devops"},                       // filed with the release manager
-		{"Change Manager (ITIL)", "devops"},                            //
+		{"IT Change Manager", "devops"},          // the ITIL change desk
+		{"Release and Change Manager", "devops"}, // filed with the release manager
+		{"Change Manager (ITIL)", "devops"},
+		{"Change Manager - ITIL", "devops"},
+		{"IT Change Management Lead", "devops"},
+		{"L&D Technician", ""},                                         // labor and delivery
+		{"RN - L&D", "healthcare"},                                     // the nurse on the labor and delivery unit
 		{"Engineering Change Coordinator", "industrial_engineering"},   // a PLM change order
 		{"Climate Change Manager", "occupational_safety"},              // the sustainability seat
 		{"Data Transformation Engineer", "data_engineering"},           // a data pipeline

@@ -75,12 +75,12 @@ var itilChangeManagementRE = regexp.MustCompile(
 		`|\bchange[-_\s]*(?:,|/|&|\band\b|\bog\b)[-_\s]*(?:release|incident|problem|configuration)[-_\s]+management\b` +
 		`|\b(?:itil|it|servicenow|database|schema|engineering)[-_\s]+change[-_\s]+management\b` +
 		`|\bchange[-_\s]+management\s*\(\s*itil` +
-		`|\bchange[-_\s]+management[-_\s]+(?:tickets?|requests?|records?|tool(?:s|ing)?|systems?|board|cab)\b`)
+		`|\bchange[-_\s]+management[-_\s]+(?:tickets?|requests?|records?|systems?|board|cab)\b`)
 
 // engineeringServiceDesignRE is the design of a software service: an API, a microservice, a
 // backend. ITIL's own "Service Design" stage is masked with it.
 var engineeringServiceDesignRE = regexp.MustCompile(
-	`\b(?:api|apis|web|rest|restful|grpc|backend|back[-_\s]end|cloud|distributed|system|systems|software|platform|itil)` +
+	`\b(?:api|apis|web|rest|restful|grpc|backend|back[-_\s]end|microservices?|cloud|distributed|software|platform|itil)` +
 		`(?:[-_\s]*(?:/|&|\band\b)[-_\s]*|[-_\s]+)service[-_\s]+design\b` +
 		`|\bservice[-_\s]+design[-_\s]+(?:patterns?|package)\b`)
 

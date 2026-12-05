@@ -46,7 +46,8 @@ service design, applied improv. Like procurement, its canonicals are derived int
   anti-bribery boilerplate, the verb is everywhere, the change manager is also ITIL's.
 - **`OKR` and `ADDIE` are uppercase acronyms only**: "okr." is a Czech district, Addie a name.
 - **"Stakeholder engagement" is an alias of `stakeholder-management`**, and "AI change
-  management" of `ai-enablement`, not new canonicals.
+  management" of `ai-enablement`, not new canonicals. `stakeholder-management` is
+  non-corroborating too: every coordinating role names it.
 
 ## The three sides of a canonical
 

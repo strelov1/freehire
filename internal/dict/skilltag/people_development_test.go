@@ -33,6 +33,8 @@ func TestParse_PeopleDevelopmentCraft(t *testing.T) {
 		{"Set and track team OKRs every quarter.", "okrs"},
 		{"Experience with objectives and key results.", "okrs"},
 		{"Run service design sprints with frontline staff.", "service-design"},
+		{"Lead systems and service design for citizen services.", "service-design"},
+		{"Experience with change management tools such as Prosci and ADKAR.", "change-management"},
 		{"Du har baggrund i servicedesign.", "service-design"},
 		{"Training in applied improvisation is welcome.", "applied-improv"},
 		{"Lead stakeholder engagement across the region.", "stakeholder-management"},
@@ -61,6 +63,7 @@ func TestParse_PeopleDevelopmentHomonyms(t *testing.T) {
 		{"Engineering change management in Teamcenter.", "change-management"},
 		{"Strong REST API and service design skills.", "service-design"},
 		{"Microservice design and service design patterns.", "service-design"},
+		{"Design backend APIs using microservice service design.", "service-design"},
 		{"Machine learning design reviews for ranking models.", "learning-design"},
 		{"Integrate with our payment facilitator partners.", "facilitation"},
 		{"We comply with anti-bribery law and forbid facilitation payments.", "facilitation"},
@@ -83,6 +86,9 @@ func TestParse_PeopleDevelopmentDoesNotCorroborate(t *testing.T) {
 	got := Parse("Lead change management and workshop facilitation as we bring in AI.")
 	if slices.Contains(got, "ai") {
 		t.Errorf("Parse = %v, the change vocabulary must not corroborate ai", got)
+	}
+	if got := Parse("Lead stakeholder engagement as we bring in AI."); slices.Contains(got, "ai") || !slices.Contains(got, "stakeholder-management") {
+		t.Errorf("Parse = %v, want stakeholder-management without ai", got)
 	}
 	for _, c := range []string{"change-management", "facilitation"} {
 		if !slices.Contains(got, c) {

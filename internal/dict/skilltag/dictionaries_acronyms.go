@@ -21,6 +21,8 @@ var nonCorroboratingPhrases = func() map[string]bool {
 		"structured-cabling":    true,
 		// A design discipline: "AI-powered digital product design" is no AI requirement.
 		"product-design": true,
+		// A duty of every coordinating role: "stakeholder engagement as we bring in AI" is no AI requirement.
+		"stakeholder-management": true,
 
 		// An electrician installs "sieci komputerowe" too.
 		"networking":                     true,
