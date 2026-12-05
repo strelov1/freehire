@@ -37,7 +37,7 @@ type atsResponse struct {
 
 // GetATSReport serves the CV ATS-readiness report for one of the caller's profiles:
 // the deterministic structural + keyword score merged with any cached LLM review.
-// Cookie-only, owner-scoped (404); 503 when search is unconfigured; 200 with
+// Cookie or full-scope key, owner-scoped (404); 503 when search is unconfigured; 200 with
 // has_cv=false when no CV is stored.
 func (h *resumeHandlers) GetAtsReport(ctx context.Context) (*apigen.GetAtsReportOK, error) {
 	userID, profile, err := h.atsContext(ctx)
@@ -73,8 +73,8 @@ func atsReportOK[T any, PT interface {
 
 // PostATSReport runs the optional LLM qualitative review over the caller's stored
 // CV, caches it per user, and returns the report with it folded in. Best-effort: an
-// unconfigured or failing LLM returns the deterministic report (200). Cookie-only,
-// owner-scoped.
+// unconfigured or failing LLM returns the deterministic report (200). Cookie or
+// full-scope key, owner-scoped.
 func (h *resumeHandlers) PostAtsReport(ctx context.Context) (*apigen.PostAtsReportOK, error) {
 	userID, profile, err := h.atsContext(ctx)
 	if err != nil {
