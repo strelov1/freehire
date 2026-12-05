@@ -78,14 +78,16 @@ func parseEightfoldBoard(board string) (eightfoldBoard, error) {
 // eightfoldPosition is one list item, decoding both generations' field names: the newer pcsx
 // list uses postedTs/workLocationOption and only locations[]; the legacy v2 list uses
 // t_create/work_location_option and a single-string location (plus a canonical URL). Unused
-// fields stay zero, so one struct decodes either shape.
+// fields stay zero, so one struct decodes either shape. The timestamps are float64: a tenant
+// (telekom-growthhub, 2026-12) sends some as 0.0, which an int64 field refuses, failing the
+// whole listing.
 type eightfoldPosition struct {
 	ID                   int64    `json:"id"`
 	Name                 string   `json:"name"`
 	Location             string   `json:"location"`  // legacy v2 single-string
 	Locations            []string `json:"locations"` // both generations
-	PostedTs             int64    `json:"postedTs"`  // pcsx
-	TCreate              int64    `json:"t_create"`  // legacy v2
+	PostedTs             float64  `json:"postedTs"`  // pcsx
+	TCreate              float64  `json:"t_create"`  // legacy v2
 	WorkLocationOption   string   `json:"workLocationOption"`
 	WorkLocationOptionV2 string   `json:"work_location_option"`
 	CanonicalPositionURL string   `json:"canonicalPositionUrl"` // present in the legacy v2 list
@@ -293,6 +295,6 @@ func (s eightfold) detail(ctx context.Context, e CompanyEntry, b eightfoldBoard,
 		Description: sanitizeHTML(d.JobDescription),
 		Remote:      workMode == "remote" || isRemote(location),
 		WorkMode:    workMode,
-		PostedAt:    parseEpochSeconds(postedTs),
+		PostedAt:    parseEpochSeconds(int64(postedTs)),
 	}, true
 }
