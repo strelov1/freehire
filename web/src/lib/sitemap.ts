@@ -8,6 +8,7 @@ import { COLLECTION_SECTIONS } from './collectionSections';
 import { contributorGroups } from './contributors';
 import type { ContributorsSnapshot } from './contributors';
 import contributorsSnapshot from './data/contributors.json';
+import { isSearchBusy } from './transientNoise';
 
 // Must equal the backend's companySitemapChunk — the page size the offsets are
 // computed with — so each sub-sitemap holds exactly one index page. Well under the
@@ -317,4 +318,16 @@ export function xmlResponse(body: string): Response {
       'cache-control': 'public, max-age=3600',
     },
   });
+}
+
+/** Build a sitemap that reads the search engine, answering a busy engine as 503 with
+ *  Retry-After (the API's `search.BusyRetryAfter`) and no caching, so a crawler retries
+ *  shortly instead of recording a 500. Any other failure still throws and is reported. */
+export async function searchSitemap(build: () => Promise<Response>): Promise<Response> {
+  try {
+    return await build();
+  } catch (err) {
+    if (!isSearchBusy(err)) throw err;
+    return new Response(null, { status: 503, headers: { 'retry-after': '10', 'cache-control': 'no-store' } });
+  }
 }
