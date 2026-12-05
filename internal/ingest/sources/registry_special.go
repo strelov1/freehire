@@ -233,6 +233,11 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// posting pages need the Scrapling tier (see scraplingProviders), so over this plain client
 	// only the sitemap is read. See turijobs.go.
 	registry["turijobs"] = NewTurijobs(c, c)
+	// Akademikernes Jobbank (jobbank.dk): the Danish graduates' board, enumerated from its jobs
+	// sitemap, each new posting read from its page's JobPosting. Cloudflare challenges a plain
+	// client on every path, so over this client nothing is read; see scraplingProviders and
+	// jobbankdk.go.
+	registry["jobbankdk"] = NewJobbankDK(c, c)
 	// CryptoJobsList: the web3 job board, enumerated from its jobs sitemap, each new posting read
 	// from its page's Next.js state. Cloudflare refuses a plain client on every path, so over
 	// this client nothing is read; see scraplingProviders and cryptojobslist.go.
