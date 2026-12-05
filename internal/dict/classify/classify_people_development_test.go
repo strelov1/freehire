@@ -106,6 +106,8 @@ func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
 		{"Konstrukteur Änderungsmanagement (m/w/d)", "engineering_design"}, // engineering change
 		{"Trainer (m/w/d)", ""},                                            // the sports coach as often
 		{"Fitnesstrainer (m/w/d)", ""},                                     //
+		{"IT Change-Manager (m/w/d)", "devops"},
+		{"Foreign-Exchange-Manager (m/w/d)", ""},
 
 		// Dutch.
 		{"Verandermanager", "project_management"},
@@ -129,6 +131,8 @@ func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
 		{"Ingénieur pédagogique H/F", "technical_writing"},
 		{"Formateur", "education"},
 		{"Gestionnaire des changements ITIL", ""},
+		{"Consultant ITIL en gestion du changement", "devops"},
+		{"Chargé de mission changement climatique", "occupational_safety"},
 		{"Facilitateur", ""},
 
 		// Spanish.
@@ -138,6 +142,8 @@ func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
 		{"Técnico de formación", "hr"},
 		{"Formador", "education"},
 		{"Técnico de gestión de cambios ITIL", ""},
+		{"Consultor de gestión del cambio ITIL", "devops"},
+		{"Técnico de gestión del cambio climático", "occupational_safety"},
 		{"Facilitador", ""},
 
 		// Portuguese.
@@ -146,6 +152,7 @@ func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
 		{"Especialista em desenvolvimento organizacional", "hr"},
 		{"Analista de treinamento e desenvolvimento", "hr"},
 		{"Analista de gestão de mudanças ITIL", ""},
+		{"Analista de gestão da mudança climática", "occupational_safety"},
 
 		// Polish.
 		{"Specjalista ds. zarządzania zmianą", "project_management"},
@@ -158,6 +165,7 @@ func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
 		{"Trener piłki nożnej", ""},
 		{"Dyrektor ds. rozwoju biznesu", "sales"},
 		{"Kierowca - szkolenie zapewniamy", "logistics"},
+		{"Aplikacja spontaniczna — specjalista ds. szkoleń", ""}, // not a posting
 	}
 	for _, c := range cases {
 		if got := Parse(c.title).Category; got != c.category {

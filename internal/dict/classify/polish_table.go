@@ -43,6 +43,12 @@ package classify
 var polishCategoryTable = []aliasEntry{
 	// Band 1: vetoes and the heads whose field is not their answer.
 
+	// Not a posting: a talent pool, a referral programme, a "send us your CV".
+	{"aplikacj* spontaniczn*", categoryNone},
+	{"rekrutacj* spontaniczn*", categoryNone},
+	{"program* polecen*", categoryNone},
+	{"przyszl* rekrutac*", categoryNone},
+
 	// Change and people development, as the English change and L&D titles. Only the
 	// singular "zmianą" is organisational change: the ITIL desk manages "zmianami".
 	{"zarzadzani* zmiana", "project_management"},
@@ -52,12 +58,6 @@ var polishCategoryTable = []aliasEntry{
 	{"szkolen* i rozwoj*", "hr"},
 	{"trener* wewnetrzn*", "hr"},
 	{"trener* biznes*", "hr"},
-
-	// Not a posting: a talent pool, a referral programme, a "send us your CV".
-	{"aplikacj* spontaniczn*", categoryNone},
-	{"rekrutacj* spontaniczn*", categoryNone},
-	{"program* polecen*", categoryNone},
-	{"przyszl* rekrutac*", categoryNone},
 	// The machine shop's programmer, before the software one, as the main table pins it.
 	{"programist* cnc", "manufacturing"},
 	{"programist* plc", categoryNone},

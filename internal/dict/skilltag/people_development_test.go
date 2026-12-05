@@ -156,6 +156,13 @@ func TestParse_PeopleDevelopmentHomonymsByLanguage(t *testing.T) {
 		{"Przyczynisz się do rozwoju organizacji.", "organisational-development"},
 		{"Integración con un facilitador de pagos.", "facilitation"},
 		{"Integração com facilitadores de pagamentos.", "facilitation"},
+		{"Intégration avec un facilitateur de paiement.", "facilitation"},
+		{"Experiência com design de serviços REST e APIs em microsserviços.", "service-design"},
+		{"Experiencia en diseño de servicios web.", "service-design"},
+		{"Plan de gestion du changement climatique.", "change-management"},
+		{"Gestión del cambio climático en la región.", "change-management"},
+		{"Gestão da mudança climática.", "change-management"},
+		{"Lead climate change management programmes.", "change-management"},
 	}
 	for _, tc := range cases {
 		if got := Parse(tc.text); slices.Contains(got, tc.unwanted) {

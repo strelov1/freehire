@@ -44,6 +44,11 @@ var frenchCategoryHeads = []aliasEntry{
 	// People development and change, as the English L&D, OD and change titles, before
 	// the business developer's "chargé de développement" and the teacher's "formateur".
 	// The ITIL change desk writes "gestion des changements" and is no alias.
+	{"changement climatique", "occupational_safety"}, // the sustainability seat, as in English
+	{"gestion du changement itil", "devops"},
+	{"gestion du changement (itil)", "devops"},
+	{"itil gestion du changement", "devops"},
+	{"itil en gestion du changement", "devops"},
 	{"conduite du changement", "project_management"},
 	{"accompagnement du changement", "project_management"},
 	{"accompagnement au changement", "project_management"},

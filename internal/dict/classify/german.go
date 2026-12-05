@@ -361,7 +361,10 @@ var germanCategoryTable = []aliasEntry{
 	// Change and transformation, with the English change manager. The ITIL change desk
 	// goes to devops first; "Änderungsmanagement" is the design office's engineering
 	// change and is no alias.
+	{"-exchange-manager", categoryNone}, // a currency or stock exchange, not a change
+	{"-exchangemanager", categoryNone},
 	{"-it-change-manager", "devops"},
+	{"it change-manager", "devops"},
 	{"-change-manager", "project_management"},
 	{"-changemanager", "project_management"},
 	{"-veränderungsmanager", "project_management"},

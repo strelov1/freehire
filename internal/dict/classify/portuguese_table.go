@@ -31,6 +31,12 @@ var portugueseCategoryTable = []aliasEntry{
 
 	// Change and people development, as the English change and L&D titles. The ITIL
 	// change desk writes "gestão de mudanças" and is no alias.
+	{"mudanca climatica", "occupational_safety"}, // the sustainability seat, as in English
+	{"mudancas climaticas", "occupational_safety"},
+	{"gestao da mudanca itil", "devops"},
+	{"gestao da mudanca (itil)", "devops"},
+	{"itil gestao da mudanca", "devops"},
+	{"itil em gestao da mudanca", "devops"},
 	{"gestao da mudanca", "project_management"},
 	{"gestor da mudanca", "project_management"},
 	{"mudanca organizacional", "project_management"},

@@ -8,6 +8,11 @@ var spanishCategoryTable = []aliasEntry{
 	// People development and change, as the English L&D, OD and change titles. The ITIL
 	// change desk writes "gestión de cambios" and is no alias; a bare "formador" stays
 	// the teacher.
+	{"cambio climatico", "occupational_safety"}, // the sustainability seat, as in English
+	{"gestion del cambio itil", "devops"},
+	{"gestion del cambio (itil)", "devops"},
+	{"itil gestion del cambio", "devops"},
+	{"itil en gestion del cambio", "devops"},
 	{"gestion del cambio", "project_management"},
 	{"gestor del cambio", "project_management"},
 	{"desarrollo organizacional", "hr"},

@@ -131,20 +131,24 @@ var itilChangeManagementRE = regexp.MustCompile(
 		`|\bchange[-_\s]*(?:,|/|&|\band\b|\bog\b)[-_\s]*(?:release|incident|problem|configuration)[-_\s]+management\b` +
 		`|\b(?:itil|it|servicenow|database|schema|engineering)[-_\s]+change[-_\s]+management\b` +
 		`|\bchange[-_\s]+management\s*\(\s*itil` +
-		`|\bchange[-_\s]+management[-_\s]+(?:tickets?|requests?|records?|systems?|tooling|board|cab)\b`)
+		`|\bchange[-_\s]+management[-_\s]+(?:tickets?|requests?|records?|systems?|tooling|board|cab)\b` +
+		// Climate change is the sustainability seat's, in every language.
+		`|\bclimate[-_\s]+change\b|\b(?:changement|cambio|mudan(?:ç|c)a)[-_\s]+clim\p{L}*`)
 
 // engineeringServiceDesignRE is the design of a software service: an API, a microservice, a
 // backend. ITIL's own "Service Design" stage is masked with it.
 var engineeringServiceDesignRE = regexp.MustCompile(
 	`\b(?:api|apis|web|rest|restful|grpc|backend|back[-_\s]end|microservices?|cloud|distributed|software|platform|itil)` +
 		`(?:[-_\s]*(?:/|&|\band\b)[-_\s]*|[-_\s]+)service[-_\s]+design\b` +
-		`|\bservice[-_\s]+design[-_\s]+(?:patterns?|package)\b`)
+		`|\bservice[-_\s]+design[-_\s]+(?:patterns?|package)\b` +
+		// The Spanish and Portuguese spelling, followed by the software it designs.
+		`|\b(?:design|dise(?:ñ|n)o)[-_\s]+de[-_\s]+servi\p{L}*[-_\s]+(?:(?:e|y|and)[-_\s]+)?(?:rest|restful|grpc|web|backend|soap|apis?|microservi\p{L}*|microsservi\p{L}*)`)
 
 // machineLearningDesignRE is the design of a model or a training system.
 var machineLearningDesignRE = regexp.MustCompile(`\b(?:machine|deep|reinforcement|federated|statistical)[-_\s]+learning[-_\s]+design`)
 
 // paymentFacilitatorRE is the payment facilitator (PayFac) of card acquiring.
-var paymentFacilitatorRE = regexp.MustCompile(`\bpayments?[-_\s]+facilitators?\b|\bfacilitador(?:a|es)?\s+de\s+pag(?:os?|amentos?)\b`)
+var paymentFacilitatorRE = regexp.MustCompile(`\bpayments?[-_\s]+facilitators?\b|\bfacilitador(?:a|es)?\s+de\s+pag(?:os?|amentos?)\b|\bfacilitat(?:eur|rice)s?\s+de\s+paiements?\b`)
 
 // leadershipDevelopmentPerkRE is the benefits line, not the craft.
 var leadershipDevelopmentPerkRE = regexp.MustCompile(`\bleadership[-_\s]+development[-_\s]+opportunit(?:y|ies)\b`)
