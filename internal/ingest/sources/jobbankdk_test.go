@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"golang.org/x/net/html"
 )
@@ -144,6 +145,32 @@ func TestJobbankDKNoPageAnsweringFailsTheCrawl(t *testing.T) {
 		if _, err := newTestJobbankDK(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 			t.Errorf("%s: want an error", name)
 		}
+	}
+}
+
+func TestJobbankDKBacklogWindowReachesOlderPostings(t *testing.T) {
+	// Budget 4: three newest and one from the backlog window; the window starts at the
+	// hour's offset, so a run an hour later reads another old posting.
+	s := jobbankdk{maxNewPerRun: 4}
+	unseen := func() []jobbankdkPosting {
+		var out []jobbankdkPosting
+		for id := int64(10); id >= 1; id-- {
+			out = append(out, jobbankdkPosting{id: id})
+		}
+		return out
+	}
+	picks := map[int64]bool{}
+	for hour := int64(0); hour < 7; hour++ {
+		s.now = func() time.Time { return time.Unix(hour*3600, 0) }
+		u := unseen()
+		s.order(u)
+		if u[0].id != 10 || u[1].id != 9 || u[2].id != 8 {
+			t.Fatalf("hour %d: head = %v, want the newest three first", hour, u[:4])
+		}
+		picks[u[3].id] = true
+	}
+	if len(picks) != 7 {
+		t.Errorf("backlog picks over seven hours = %v, want every older posting once", picks)
 	}
 }
 

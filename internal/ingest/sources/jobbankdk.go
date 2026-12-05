@@ -32,6 +32,7 @@ type jobbankdk struct {
 	limiter        waiter
 	maxNewPerRun   int
 	deadlineMargin time.Duration
+	now            func() time.Time
 }
 
 const (
@@ -44,8 +45,9 @@ const (
 	jobbankdkRequestInterval = 500 * time.Millisecond
 	jobbankdkDetailWorkers   = 2
 	// jobbankdkMaxNewPerRun bounds how many unseen postings one run reads: 1,200 pages at two a
-	// second is ten minutes. The catalogue is ~11k postings, so the first runs take it in slices,
-	// newest first.
+	// second is ten minutes. The catalogue is ~11k postings, so the first runs take it in slices.
+	// A quarter of the budget is a moving backlog window: a posting the pipeline discards unsaved
+	// stays unseen, so newest-first alone would stall behind those.
 	jobbankdkMaxNewPerRun   = 1200
 	jobbankdkDeadlineMargin = 5 * time.Minute
 )
@@ -58,6 +60,7 @@ func NewJobbankDK(sitemap XMLGetter, pages HTMLGetter) Source {
 		limiter:        rate.NewLimiter(rate.Every(jobbankdkRequestInterval), 1),
 		maxNewPerRun:   jobbankdkMaxNewPerRun,
 		deadlineMargin: jobbankdkDeadlineMargin,
+		now:            time.Now,
 	}
 }
 
@@ -107,7 +110,8 @@ func (s jobbankdk) FetchNew(ctx context.Context, e CompanyEntry, seen func(exter
 }
 
 // FetchNewGated lists the sitemap, refreshes the postings already stored, and reads up to
-// maxNewPerRun of the rest, newest id first. The coverage gate cannot be asked before the page,
+// maxNewPerRun of the rest: the newest three quarters and a moving backlog window for the last
+// quarter (hydrationLanes). The coverage gate cannot be asked before the page,
 // since the sitemap names no employer. A posting whose page cannot be read is not yielded; a
 // later run tries again.
 func (s jobbankdk) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool, _ DetailGate) ([]Job, error) {
@@ -117,10 +121,17 @@ func (s jobbankdk) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(
 	}
 	return hydrateNew(ctx, hydration{Provider: "jobbankdk", Noun: "posting", Plural: "postings", Unit: "posting pages",
 		MaxNewPerRun: s.maxNewPerRun, Workers: jobbankdkDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, DetailGate{},
-		nil,
+		s.order,
 		func(p jobbankdkPosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
 		func(p jobbankdkPosting) any { return p.id },
 		s.detail)
+}
+
+// order moves the postings this run buys to the head of the unseen slice, newest first then
+// the backlog window; hydrateNew reads the head up to maxNewPerRun.
+func (s jobbankdk) order(unseen []jobbankdkPosting) {
+	backlog := s.maxNewPerRun / 4
+	copy(unseen, hydrationLanes(unseen, s.maxNewPerRun-backlog, backlog, s.now()))
 }
 
 // list reads the jobs sitemap, newest id first. It failing fails the crawl.
