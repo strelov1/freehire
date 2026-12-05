@@ -305,14 +305,24 @@ func (h *matchHandlers) runMatchAnalysis(ctx context.Context, slug string) (*api
 	// (below) and the same list caps the served score (applyBlockers, after caching).
 	blockers := h.jobBlockers(ctx, userID, job, profile)
 
-	analysis, err := h.fit.Run(ctx, fitanalysis.Request{
+	req := fitanalysis.Request{
 		UserID:       userID,
 		Job:          job,
-		Analyzer:     analyzer,
-		Input:        h.buildAnalysisInput(ctx, job, userID, profile, blockers, language),
 		CVUploadedAt: cvUploadedAt,
 		Reserved:     reserved,
-	}, nil)
+		// Coalesced like the stream: a second run for the same pair while one is in flight (an
+		// MCP agent asking again before the first answered, a double-click) waits for that one
+		// instead of paying for a second chain.
+		Claim: h.fit.Claim(userID, job.ID),
+	}
+	var analysis *matchanalysis.Analysis
+	if req.Claim.IsLeader() {
+		req.Analyzer = analyzer
+		req.Input = h.buildAnalysisInput(ctx, job, userID, profile, blockers, language)
+		analysis, err = h.fit.Run(ctx, req, nil)
+	} else {
+		analysis, err = h.fit.Follow(ctx, req)
+	}
 	if err != nil {
 		// Best-effort: log (never the CV/job text) and serve no analysis.
 		log.Printf("matchanalysis: analyze failed for user %d job %d: %v", userID, job.ID, err)

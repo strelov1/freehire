@@ -140,6 +140,12 @@ func TestMCPAccountTools_DeclareTheirEffect(t *testing.T) {
 		"answer_bank_delete":    assistant.EffectOverwrites,
 		"screening_answers_set": assistant.EffectOverwrites,
 
+		"fit_analysis_get": assistant.EffectReads,
+		"ats_report":       assistant.EffectReads,
+		// Each caches a model's reading of the candidate; nothing the person wrote is touched.
+		"fit_analysis_run": assistant.EffectAdds,
+		"ats_review":       assistant.EffectAdds,
+
 		// Lists headers without touching read_at.
 		"list_unread_mail": assistant.EffectReads,
 

@@ -120,6 +120,10 @@ func (h *resumeHandlers) cvSkillSets(ctx context.Context, userID int64) (declare
 // specializations.
 func roleValues(query url.Values, profile userprofile.Profile) url.Values {
 	vals := maps.Clone(query)
+	if vals == nil {
+		// A caller with no request query (an MCP tool) reads the profile's role.
+		vals = url.Values{}
+	}
 	stripSkillParams(vals)
 	if !hasNonEmpty(vals["category"]) {
 		vals["category"] = profile.Specializations
