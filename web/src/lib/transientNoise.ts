@@ -36,6 +36,15 @@
  *    arrives here on a real response through `toApiError`. */
 const TRANSIENT_API_STATUS = new Set([499, 504]);
 
+/** A 503 is noise only with one of these messages: the API's words for a search engine that
+ *  is busy or stalled (`classify` for `search.ErrBusy`, and the search handler's timeout in
+ *  `internal/api/handler/search.go`). One short stall would otherwise be one report per
+ *  visitor per page. The API answers 503 for many other things too — a Postgres read that
+ *  failed in the session check, a deployment wired without search, a plan it cannot verify —
+ *  and `classify` reports none of them, so the web report is their only signal. Hence the
+ *  status alone is not enough here. */
+const SEARCH_BUSY_MESSAGES = new Set(['search is busy, try again shortly', 'search temporarily unavailable']);
+
 /** The module-load wording of TRANSIENT_MESSAGES: each browser's words for "a JS chunk did
  *  not load". It stays noise for the window listeners (a tab left open across a deploy), but
  *  when SvelteKit's handleError sees it the visitor is already looking at the error page, so
@@ -110,10 +119,20 @@ export function isTransientNoise(err: unknown): boolean {
   if (e.name === 'ApiError' && typeof e.status === 'number' && TRANSIENT_API_STATUS.has(e.status)) {
     return true;
   }
+  if (isSearchBusy(err)) return true;
 
   if (typeof e.message !== 'string') return false;
   const message = e.message.toLowerCase();
   return TRANSIENT_MESSAGES.some((fragment) => message.includes(fragment));
+}
+
+/** True when this failure is the API's 503 for a busy or stalled search engine. */
+export function isSearchBusy(err: unknown): boolean {
+  if (err == null || typeof err !== 'object') return false;
+  const e = err as { name?: unknown; message?: unknown; status?: unknown };
+  return (
+    e.name === 'ApiError' && e.status === 503 && typeof e.message === 'string' && SEARCH_BUSY_MESSAGES.has(e.message)
+  );
 }
 
 /** True when this failure is a browser's report that a JS module (chunk) did not load. */
