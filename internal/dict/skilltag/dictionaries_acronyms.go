@@ -144,7 +144,7 @@ var nonCorroboratingPhrases = func() map[string]bool {
 	// Not covered, because neither is a phrase: the EHS platforms (Enablon, Cority are products you
 	// administer, like "Ahrefs") and the word aliases osha/epa/nfpa/rcra/hazop, where a regulator's
 	// name is not English prose. Both stay corroborating.
-	for _, p := range slices.Concat(occupationalSafetyPhraseAliases, industrialMaintenancePhraseAliases, procurementPhraseAliases, languageWorkPhraseAliases) {
+	for _, p := range slices.Concat(occupationalSafetyPhraseAliases, industrialMaintenancePhraseAliases, procurementPhraseAliases, languageWorkPhraseAliases, peopleDevelopmentPhraseAliases) {
 		out[p.canonical] = true
 	}
 	return out
@@ -166,6 +166,9 @@ var sharedAcronyms = map[string]string{
 	"UAT": "user-acceptance-testing", "KYC": "kyc", "GMP": "gmp", "cGMP": "gmp",
 	"QMS": "quality-management-system", "CAPA": "corrective-action",
 	"RFQ": "rfx", "RFQs": "rfx", "RFP": "rfx", "RFPs": "rfx", "RFx": "rfx",
+	// Objectives and key results, and the ADDIE model of instructional design. Lowercase "okr"
+	// is the Czech and Slovak abbreviation of a district ("okr. Praha-východ"), "addie" a name.
+	"OKR": "okrs", "OKRs": "okrs", "ADDIE": "instructional-design",
 }
 
 // resumeAcronyms resolve ONLY when parsing résumés (Parse with WithResumeAcronyms).

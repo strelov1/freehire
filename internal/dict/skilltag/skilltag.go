@@ -320,6 +320,22 @@ func WithSkillList() Option {
 	return func(o *options) { o.skillList = true }
 }
 
+// dddAreaCodeRE matches "DDD" written as a Brazilian telephone area code ("DDD 11", "DDD (21)"),
+// on one line: "DDD\n12-factor apps" is the method.
+var dddAreaCodeRE = regexp.MustCompile(`\bDDD:?[ \t]*\(?\d{2}\b`)
+
+// phraseHomonyms blanks, before one canonical's phrases are read, the phrases that spell
+// one of its aliases and name another thing: a site reliability engineer is no equipment
+// reliability engineer, an ITIL change request no organisational change.
+var phraseHomonyms = map[string]*regexp.Regexp{
+	"reliability-engineering": siteReliabilityEngineeringRE,
+	"change-management":       itilChangeManagementRE,
+	"service-design":          engineeringServiceDesignRE,
+	"learning-design":         machineLearningDesignRE,
+	"facilitation":            paymentFacilitatorRE,
+	"leadership-development":  leadershipDevelopmentPerkRE,
+}
+
 // Parse scans free text and returns the curated canonical skill slugs it contains,
 // sorted and deduplicated. Returns nil when nothing resolves. It runs three passes
 // that union into a set: a case-preserving acronym pass over the HTML-stripped
@@ -335,10 +351,6 @@ func WithSkillList() Option {
 // must also be written with a leading capital somewhere in the text, because a
 // non-tech post that names Zendesk still says "react quickly" in lowercase. Unambiguous forms (reactjs, "react native",
 // "spring boot") stay strong, so a genuinely-named stack never needs corroboration.
-// dddAreaCodeRE matches "DDD" written as a Brazilian telephone area code ("DDD 11", "DDD (21)"),
-// on one line: "DDD\n12-factor apps" is the method.
-var dddAreaCodeRE = regexp.MustCompile(`\bDDD:?[ \t]*\(?\d{2}\b`)
-
 func Parse(text string, opts ...Option) []string {
 	var o options
 	for _, fn := range opts {
@@ -384,11 +396,12 @@ func Parse(text string, opts ...Option) []string {
 	}
 	for _, m := range phraseMatchers {
 		phraseText := norm
-		if m.canonical == "reliability-engineering" {
-			phraseText = siteReliabilityEngineeringRE.ReplaceAllString(norm, " ")
-			if !industrialMaintenanceCategories[o.acronymCategory] && !equipmentReliabilityEngineering.matches(phraseText) {
-				continue
-			}
+		if mask, ok := phraseHomonyms[m.canonical]; ok {
+			phraseText = mask.ReplaceAllString(norm, " ")
+		}
+		if m.canonical == "reliability-engineering" && !industrialMaintenanceCategories[o.acronymCategory] &&
+			!equipmentReliabilityEngineering.matches(phraseText) {
+			continue
 		}
 		if m.matches(phraseText) {
 			// A phrase that names a discipline rather than a technology tags itself

@@ -19,6 +19,10 @@ var professionalPhraseAliases = []phraseAlias{
 	{"ai enablement", "ai-enablement"},
 	{"ai adoption", "ai-enablement"},
 	{"ai transformation", "ai-enablement"},
+	// The change manager whose change is AI adoption. A bare "change manager" is also the
+	// ITIL change desk, so only the AI-qualified forms resolve here.
+	{"ai change management", "ai-enablement"}, {"ai change manager", "ai-enablement"},
+	{"ai forandringsledelse", "ai-enablement"},
 	// recruiting
 	{"boolean search", "boolean-search"},
 	{"talent sourcing", "talent-sourcing"},
@@ -64,6 +68,11 @@ var professionalPhraseAliases = []phraseAlias{
 	{"program management", "program-management"},
 	{"strategic planning", "strategic-planning"},
 	{"stakeholder management", "stakeholder-management"},
+	// Engagement is the same work under its public-sector and change-management name, not a
+	// second canonical. The Danish spell the stakeholder "interessent".
+	{"stakeholder engagement", "stakeholder-management"},
+	{"stakeholderhåndtering", "stakeholder-management"}, {"interessenthåndtering", "stakeholder-management"},
+	{"interessentinddragelse", "stakeholder-management"},
 	// agile/PM certifications — spelled-out forms are unambiguous strong matches;
 	// the acronym forms (CSM/PSM/PMP/SAFe) collide with other meanings in general
 	// job text and resolve only via categoryScopedAcronyms below.

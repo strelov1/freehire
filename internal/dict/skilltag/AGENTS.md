@@ -29,6 +29,25 @@ gate off `ai` or `crm`. Rules that are easy to undo by accident:
   `MRP` resolves as an acronym only inside an operations-like category (`procurementCategories`).
 - CIPS is a credential, so it lives in `internal/dict/certification` and only affects CVs.
 
+## People-development vocabulary
+
+`people_development.go` holds the craft of changing how an organisation works, in English and
+Danish: change management (`forandringsledelse`), Prosci/ADKAR, facilitation (`facilitering`,
+`proceskonsulent`), learning and instructional design (`ADDIE`), leadership development
+(`lederudvikling`), organisational development (`organisationsudvikling`, `OD-konsulent`), OKRs,
+service design, applied improv. Like procurement, its canonicals are derived into
+`nonCorroboratingPhrases`. Rules that are easy to undo by accident:
+
+- **Homonyms are masked per canonical** (`phraseHomonyms` in `skilltag.go`), not dropped: the ITIL
+  change desk ("incident, problem and change management", "IT change management"), API and
+  microservice "service design", "machine learning design", the payment facilitator and the
+  "leadership development opportunities" perk are blanked only while their own canonical is read.
+- **No bare `facilitation`, `facilitate` or `change manager`**: "facilitation payments" is
+  anti-bribery boilerplate, the verb is everywhere, the change manager is also ITIL's.
+- **`OKR` and `ADDIE` are uppercase acronyms only**: "okr." is a Czech district, Addie a name.
+- **"Stakeholder engagement" is an alias of `stakeholder-management`**, and "AI change
+  management" of `ai-enablement`, not new canonicals.
+
 ## The three sides of a canonical
 
 A canonical slug carries three things, all owned here because the canonical set is owned

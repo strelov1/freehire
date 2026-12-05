@@ -35,6 +35,7 @@ var displayNames = map[string]string{
 	"pos-terminals":   "POS Terminals",
 	"cctv":            "CCTV",
 	"rfx":             "RFx (RFQ/RFP/RFI)",
+	"okrs":            "OKRs",
 	"mrp":             "MRP",
 	// Industrial maintenance: acronyms and module names.
 	"sap-pm":                           "SAP PM",
