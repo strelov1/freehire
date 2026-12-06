@@ -1,18 +1,35 @@
-import { render, screen } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Signed out on purpose: the warning has to reach somebody who has not signed in yet,
+// Signed out by default: the warning has to reach somebody who has not signed in yet,
 // because that is the state a first-time visitor reads the page in. If it were nested
 // under the authenticated branch it would only ever appear to people who had already
-// got past the decision it is meant to inform.
-vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => false }));
-vi.mock('#lib/signin.js', () => ({ promptSignIn: vi.fn() }));
-vi.mock('#lib/api.js', () => ({ api: { promoPreview: vi.fn(), promoRedeem: vi.fn(), billingCheckout: vi.fn() } }));
+// got past the decision it is meant to inform. The buy flow below signs in.
+const { promptSignIn, promoPreview, promoRedeem, getApiPlan, myPlan, openCheckout, authed } = vi.hoisted(() => ({
+  promptSignIn: vi.fn(),
+  myPlan: vi.fn().mockResolvedValue({ plan: 'free' }),
+  promoPreview: vi.fn(),
+  promoRedeem: vi.fn(),
+  getApiPlan: vi.fn(),
+  openCheckout: vi.fn(),
+  authed: { value: false },
+}));
+vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => authed.value }));
+vi.mock('#lib/signin.js', () => ({ promptSignIn }));
+vi.mock('#lib/api.js', () => ({
+  api: { promoPreview, promoRedeem, getApiPlan, myPlan },
+}));
+vi.mock('#lib/checkout.js', () => ({ openCheckout }));
 
 import type { PlansMatrix, PublicPrice } from '#lib/types.js';
 
 import Page from './+page.svelte';
 import type { PageData } from './$types';
+
+beforeEach(() => {
+  authed.value = false;
+  vi.clearAllMocks();
+});
 
 const price = (tier: PublicPrice['tier'], id: string): PublicPrice => ({
   id,
@@ -60,6 +77,41 @@ describe('/pricing — the API plans', () => {
     await Promise.resolve();
     expect(screen.queryByRole('heading', { name: 'Jobs API', level: 2 })).toBeNull();
     expect(screen.queryByText('For builders')).toBeNull();
+  });
+
+  it('shows every price as the live one, with no coming price struck through', async () => {
+    renderPricing({
+      ...plans,
+      prices: [...plans.prices, price('api', 'price_api'), price('api_data', 'price_data')],
+    });
+    await screen.findByRole('heading', { name: 'API', level: 3 });
+    expect(screen.queryByText(/Price goes up on/)).toBeNull();
+    expect(document.querySelector('s')).toBeNull();
+  });
+
+  it('hands the chosen price to the shared checkout flow and waits while it opens', async () => {
+    authed.value = true;
+    getApiPlan.mockResolvedValue({ tier: '' });
+    openCheckout.mockReturnValue(new Promise<void>(() => {}));
+    renderPricing();
+    const upgrade = screen.getByRole('button', { name: 'Upgrade to Pro' }) as HTMLButtonElement;
+    await fireEvent.click(upgrade);
+    expect(openCheckout).toHaveBeenCalledWith('price_pro');
+    // Busy while the session is being created, so a second click cannot open a second one.
+    expect(upgrade.textContent?.trim()).toBe('Opening checkout…');
+    expect(upgrade.disabled).toBe(true);
+    expect(openCheckout).toHaveBeenCalledOnce();
+    await fireEvent.click(upgrade);
+    expect(openCheckout).toHaveBeenCalledOnce();
+  });
+
+  it('says so when the checkout does not open', async () => {
+    authed.value = true;
+    getApiPlan.mockResolvedValue({ tier: '' });
+    openCheckout.mockRejectedValue(new Error('down'));
+    renderPricing();
+    await fireEvent.click(screen.getByRole('button', { name: 'Upgrade to Pro' }));
+    expect(await screen.findByText(/Checkout is not available/)).toBeTruthy();
   });
 });
 

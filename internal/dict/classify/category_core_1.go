@@ -112,6 +112,7 @@ var coreCategoryTable1 = []aliasEntry{
 	{"llm", "ai_engineering"},
 	{"devops", "devops"},
 	{"девопс", "devops"},
+	{"power platform engineer", "software_engineering"},
 	{"platform engineer", "devops"},
 	// The discipline/team-noun form: "Platform Engineering Team Leader" carries no
 	// "platform engineer" substring, so it needs its own entry.
@@ -156,6 +157,7 @@ var coreCategoryTable1 = []aliasEntry{
 	{"ml ops", "devops"},
 	{"sre", "sre"},
 	{"site reliability", "sre"},
+	{"database reliability engineer", "sre"},
 	{"telecommunications network engineer", "telecommunications_engineering"},
 	{"telecommunications engineer", "telecommunications_engineering"},
 	{"telecommunication engineer", "telecommunications_engineering"},
@@ -297,6 +299,7 @@ var coreCategoryTable1 = []aliasEntry{
 	// bare language ("Java Developer") would be.
 	{"react developer", "frontend"},
 	{"react.js developer", "frontend"},
+	{"react js developer", "frontend"},
 	{"reactjs developer", "frontend"},
 	{"angular developer", "frontend"},
 	{"vue developer", "frontend"},

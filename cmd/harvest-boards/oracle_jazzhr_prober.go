@@ -68,8 +68,7 @@ func (jazzhrProber) probe(ctx context.Context, c httpClient, slug string) (strin
 		return "", 0, nil
 	}
 	tokens := map[string]bool{}
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode && n.Data == "a" {
 			for _, a := range n.Attr {
 				if a.Key == "href" {
@@ -79,11 +78,7 @@ func (jazzhrProber) probe(ctx context.Context, c httpClient, slug string) (strin
 				}
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			walk(ch)
-		}
-	}
-	walk(root)
+	})
 	if len(tokens) == 0 {
 		return "", 0, nil
 	}

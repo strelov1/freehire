@@ -176,8 +176,8 @@ func All(c HTTPClient) map[string]Source {
 			NewRecruiterCoKR(c),
 			// Abacus Umantis: board is the careers host (recruitingapp-<n>.umantis.com or a customer's
 			// vanity domain). Paced provider-wide: the tenant hosts share one origin that rate-limits
-			// per client IP (see umantisRequestInterval). See umantis.go.
-			NewUmantis(pacedHTMLGetter(c, umantisRequestInterval, umantisRequestBurst)),
+			// per client IP (see UmantisRequestInterval). See umantis.go.
+			NewUmantis(pacedHTMLGetter(c, UmantisRequestInterval, umantisRequestBurst)),
 			NewBetterteam(c),
 			// White-labelled ATS: the board is the full careers host, because the same tenant is
 			// served under the vendor's domain and under each reseller's.
@@ -246,6 +246,7 @@ func All(c HTTPClient) map[string]Source {
 			NewSpeedrun(c),
 		},
 		aggregatorSources(c, seekNetworkDetail),
+		dutchSources(c),
 		indeedSources(c),
 		boardlessJobBoardSources(c),
 		remoteBoardSources(c),
