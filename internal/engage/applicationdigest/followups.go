@@ -29,22 +29,26 @@ const maxFollowups = 5
 // and such an application is not offered. followed_up_at is carried beside the verdict
 // and never inside it: a chase the candidate sent is not a reply.
 func followups(apps []application, now time.Time) []Followup {
-	out := make([]Followup, 0, len(apps))
+	silent := make([]application, 0, len(apps))
 	for _, a := range apps {
-		days := silence.Days(now, a.LastActivityAt)
-		if silence.StateFor(a.Stage, days, a.HasPendingSuggestion) != silence.Silent {
-			continue
+		if silence.StateFor(a.Stage, silence.Days(now, a.LastActivityAt), a.HasPendingSuggestion) == silence.Silent {
+			silent = append(silent, a)
 		}
-		out = append(out, Followup{ID: a.ID, RoleTitle: a.RoleTitle, CompanySlug: a.CompanySlug, JobSlug: a.JobSlug, Stage: a.Stage, DaysSilent: days, FollowedUpAt: a.FollowedUpAt})
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].DaysSilent == out[j].DaysSilent {
-			return out[i].ID < out[j].ID
+	// Oldest activity first, by the timestamp rather than the whole-day count: applications
+	// that share a day count must still be cut by which went quiet first.
+	sort.Slice(silent, func(i, j int) bool {
+		if !silent[i].LastActivityAt.Equal(silent[j].LastActivityAt) {
+			return silent[i].LastActivityAt.Before(silent[j].LastActivityAt)
 		}
-		return out[i].DaysSilent > out[j].DaysSilent
+		return silent[i].ID < silent[j].ID
 	})
-	if len(out) > maxFollowups {
-		out = out[:maxFollowups]
+	if len(silent) > maxFollowups {
+		silent = silent[:maxFollowups]
+	}
+	out := make([]Followup, 0, len(silent))
+	for _, a := range silent {
+		out = append(out, Followup{ID: a.ID, RoleTitle: a.RoleTitle, CompanySlug: a.CompanySlug, JobSlug: a.JobSlug, Stage: a.Stage, DaysSilent: silence.Days(now, a.LastActivityAt), FollowedUpAt: a.FollowedUpAt})
 	}
 	return out
 }
