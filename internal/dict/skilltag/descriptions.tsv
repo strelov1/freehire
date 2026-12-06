@@ -1248,3 +1248,7 @@ organisational-development	Organisational development is the planned improvement
 okrs	OKRs (objectives and key results) are a goal-setting framework that pairs a qualitative objective with a few measurable results used to track progress toward it.
 service-design	Service design is the practice of planning and organising the people, processes and touchpoints of a service around the experience of its users and the staff who deliver it.
 applied-improv	Applied improv is the use of improvisational theatre techniques to develop communication, collaboration and adaptability in teams and leaders.
+gitlab-ci	GitLab CI/CD runs jobs that build, test and deploy software using pipelines defined alongside the code.
+sap-ecc	SAP ECC is an enterprise resource planning system that supports processes such as finance, procurement, production and sales.
+infoblox	Infoblox provides tools for managing DNS, DHCP and IP addresses across networks.
+cursor	Cursor is a code editor with AI features for writing, navigating and changing code.

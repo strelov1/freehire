@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // scriptedIDProber is a scriptedProber that also reports each board's live posting ids, so
@@ -120,7 +121,7 @@ func TestProbeAllExpectedPostingIDGate(t *testing.T) {
 	}
 	candidates := []string{"acme", "doodle", "picnic"}
 
-	kept, failures, mismatches := probeAll(context.Background(), nil, prober, candidates, expected, defaultProbeWorkers)
+	kept, failures, mismatches := probeAll(context.Background(), nil, prober, candidates, expected, defaultProbeWorkers, time.Minute)
 
 	got := make(map[string]string, len(kept))
 	for _, e := range kept {
@@ -149,7 +150,7 @@ func TestProbeAllExpectedPostingIDIsInertWithoutIDProber(t *testing.T) {
 	prober := scriptedProber{"acme": {company: "Acme Inc", openJobs: 12}}
 	expected := map[string]expectation{"acme": {postingID: "no-such-posting"}}
 
-	kept, failures, mismatches := probeAll(context.Background(), nil, prober, []string{"acme"}, expected, defaultProbeWorkers)
+	kept, failures, mismatches := probeAll(context.Background(), nil, prober, []string{"acme"}, expected, defaultProbeWorkers, time.Minute)
 
 	if len(kept) != 1 || kept[0].Company != "Acme Inc" {
 		t.Errorf("an expected id must be inert on a prober that reports none, kept %v", kept)
@@ -172,14 +173,14 @@ func TestExpectIDOnlySeedRejectsWrongBoard(t *testing.T) {
 	if expected["acme"].postingID != "4698693006" {
 		t.Fatalf("expectations = %+v", expected)
 	}
-	kept, failures, mismatches := probeAll(context.Background(), nil, p, boards, expected, defaultProbeWorkers)
+	kept, failures, mismatches := probeAll(context.Background(), nil, p, boards, expected, defaultProbeWorkers, time.Minute)
 	if len(kept) != 0 || failures != 0 || mismatches != 1 {
 		t.Fatalf("kept=%v failures=%d mismatches=%d", kept, failures, mismatches)
 	}
 }
 func TestEmptyPostingIDsKeepLiveBoard(t *testing.T) {
 	p := scriptedIDProber{scriptedProber: scriptedProber{"acme": {company: "Acme", openJobs: 2}}, ids: map[string][]string{"acme": {}}}
-	kept, failures, mismatches := probeAll(context.Background(), nil, p, []string{"acme"}, map[string]expectation{"acme": {postingID: "1"}}, defaultProbeWorkers)
+	kept, failures, mismatches := probeAll(context.Background(), nil, p, []string{"acme"}, map[string]expectation{"acme": {postingID: "1"}}, defaultProbeWorkers, time.Minute)
 	if len(kept) != 1 || failures != 0 || mismatches != 0 {
 		t.Fatalf("kept=%v failures=%d mismatches=%d", kept, failures, mismatches)
 	}

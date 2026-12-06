@@ -29,8 +29,7 @@ func (applicantstackProber) probe(ctx context.Context, c httpClient, slug string
 	}
 	var pager *html.Node
 	hasTable := false
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode {
 			if sources.Attr(n, "id") == "data-table" {
 				hasTable = true
@@ -39,11 +38,7 @@ func (applicantstackProber) probe(ctx context.Context, c httpClient, slug string
 				pager = n
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			walk(ch)
-		}
-	}
-	walk(root)
+	})
 	if !hasTable || pager == nil {
 		return "", 0, nil
 	}

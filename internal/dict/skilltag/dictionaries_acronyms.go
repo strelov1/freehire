@@ -1,6 +1,10 @@
 package skilltag
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
+)
 
 // nonCorroboratingPhrases are the phrase canonicals that tag on their own but do NOT vouch for
 // the gated single-word canonicals in ambiguousWords. Every other phrase match is strong, and a
@@ -98,6 +102,7 @@ var nonCorroboratingPhrases = func() map[string]bool {
 		// German market: a clerk's tools named in a requirement clause ("SAP-Kenntnisse", "Erfahrung mit
 		// DATEV"), so the tool tags and does not vouch.
 		"sap":      true,
+		"sap-ecc":  true,
 		"sap-fico": true,
 		"datev":    true,
 		"erp":      true,
@@ -243,4 +248,20 @@ var categoryScopedAcronyms = map[string]categoryScopedAcronym{
 	// this table must resolve to an existing canonical, and those three name credentials, not skills,
 	// so they live in `internal/dict/certification` beside PMP and CISSP.
 	"BBS": {canonical: "behavior-based-safety", allowedCategories: map[string]bool{"occupational_safety": true}},
+}
+
+// casedContextPhrase is a surface that resolves ONLY by its capitalization and ONLY beside a
+// context: both facts are stated here, and Parse carries neither. It is NOT an alias tier for
+// aliasIndex: "Cursor" is the ordinary word for a pointer in every other sentence, so listing it
+// as a spelling of the skill would tell the glossary that "cursor" means the editor.
+type casedContextPhrase struct {
+	surface, canonical string
+	// requiresContext is matched against the case-preserved text (the acronym pass's input).
+	requiresContext *regexp.Regexp
+}
+
+// casedContextPhrases: "Cursor" is a bare capitalised word, unlike the lowercase phrases above
+// ("cursor ide") that already resolve it unconditionally.
+var casedContextPhrases = []casedContextPhrase{
+	{"Cursor", "cursor", besideAnotherCodingTool},
 }

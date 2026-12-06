@@ -38,7 +38,7 @@ Danish, German, Dutch, French, Spanish, Portuguese and Polish: change management
 service design, applied improv. Like procurement, its canonicals are derived into
 `nonCorroboratingPhrases`. Rules that are easy to undo by accident:
 
-- **Homonyms are masked per canonical** (`phraseHomonyms` in `skilltag.go`), not dropped: the ITIL
+- **Homonyms are masked per canonical** (`phraseGates` in `skilltag.go`), not dropped: the ITIL
   change desk ("incident, problem and change management", "IT change management"), API and
   microservice "service design", "machine learning design", the payment facilitator and the
   "leadership development opportunities" perk are blanked only while their own canonical is read.
@@ -123,4 +123,5 @@ nothing, because Russian postings write the term with a space or a hyphen.
 
 - `internal/dict/skilltag/` owns the dictionary parser and canonical vocabulary.
 - Adding a skill: add an alias→canonical mapping in the dictionary source. The canonical set is owned by `internal/dict/skilltag` alone — skills are a free source fact with no controlled `enrich` vocabulary (unlike regions/seniority/category, there is no `enrich.*Values` for skills).
+- **A phrase that is only a skill in some contexts is gated in the dictionary, never in `Parse`.** Add an entry to `phraseGates` (`industrial_maintenance.go`) keyed by the canonical: `requiresContext` (a regexp the text must also match), `allowedCategories` (a `WithAcronymCategory` that satisfies the gate instead), `excludes` (a longer phrase to erase first, because it names a different skill). `incident-response` needs a security context; `reliability-engineering` is the plant discipline, so SRE wording is erased and the rest needs an industrial category or the equipment phrase. `Parse` evaluates the one table and knows no canonical by name — a new `if m.canonical == …` in it is the thing this replaces. A surface that resolves only by its CAPITAL and only beside a context ("Cursor" beside another AI coding tool) goes in `casedContextPhrases` (`dictionaries_acronyms.go`) instead, and that tier is deliberately kept out of `aliasIndex`/`Aliases()`: as a bare spelling it is the ordinary word, and the glossary must not say "cursor" names the editor. Whether a phrase counts is a dictionary fact; the only home for it is one of these tables.
 - No LLM dependency — instant, deterministic.

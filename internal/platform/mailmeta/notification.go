@@ -6,7 +6,11 @@ const InboxDigest = "inbox-digest"
 
 const ApplicationDigest = "application-digest"
 
-// IsDigest requires both headers so unrelated automated mail remains visible.
-func IsDigest(kind, submitted string) bool {
-	return submitted == "auto-generated" && (kind == InboxDigest || kind == ApplicationDigest)
+// IsOwnNotification reports mail this product generated: a non-empty kind under the
+// NotificationHeader marker beside Auto-Submitted: auto-generated. The kind is not
+// enumerated — every notification mail sets both (emailnotify.Message.headers), so
+// a new kind needs no registration here — and both are required so unrelated
+// automated mail, or a message that merely quotes the marker, stays visible.
+func IsOwnNotification(kind, submitted string) bool {
+	return kind != "" && submitted == "auto-generated"
 }

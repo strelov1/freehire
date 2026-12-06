@@ -133,7 +133,9 @@ func (r Runner) run(ctx context.Context, opt RunOptions, oneWave bool) (Stats, e
 
 // reap bounds housekeeping across the whole invocation, not each cooperative wave.
 func reap(ctx context.Context, store Store) int {
-	n, err := store.Reap(ctx, reapLimit)
+	reapCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	n, err := store.Reap(reapCtx, reapLimit)
 	if err != nil {
 		log.Printf("search-drain: reap ineligible entries (continuing): %v", err)
 		return 0
