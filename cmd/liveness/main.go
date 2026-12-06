@@ -236,32 +236,10 @@ func run() int {
 	defer release()
 
 	if *requested {
-		// The full run's strike and a requested strike must not land minutes apart: that
-		// would collapse the two-consecutive-reads grace LivenessLockKey protects. So a
-		// requested run yields to a running full run. LivenessRequestedLockKey above only
-		// serializes requested runs among themselves; this one is checked and let go at once.
-		releaseFull, fullFree, err := worker.TryLock(ctx, pool, worker.LivenessLockKey)
-		if err != nil {
-			log.Printf("liveness lock: %v", err)
-			return 1
+		claimed, code, ok := claimRequested(ctx, pool, queries)
+		if !ok {
+			return code
 		}
-		releaseFull()
-		if !fullFree {
-			log.Print("liveness: a full run is active — -requested exiting without claiming")
-			return 0
-		}
-		// The claim marks the rows probed, so an uncertain verdict is not retried until a
-		// view at least 6 h later re-queues the job (see RequestLivenessProbe).
-		claimed, err := queries.ClaimLivenessProbeRequests(ctx, requestedMax())
-		if err != nil {
-			log.Printf("liveness: claim requested probes: %v", err)
-			return 1
-		}
-		if len(claimed) == 0 {
-			log.Print("liveness: no requested probes pending")
-			return 0
-		}
-		log.Printf("liveness: claimed %d requested probes", len(claimed))
 		jobIDs = claimed
 	}
 
@@ -444,18 +422,8 @@ func run() int {
 	st.applyPacedPasses(ctx, queries, pacedStale, paced)
 
 	if *requested {
-		// Claimed jobs a paced pass never reached (cut by its per-run cap or a refusal) go
-		// back to the queue; ones the targeted selection dropped as ineligible stay probed.
-		if ids := st.skippedIDs(); len(ids) > 0 {
-			rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-			if err := queries.ReleaseLivenessProbeRequests(rctx, ids); err != nil {
-				st.failed.Add(1)
-				log.Printf("liveness: release %d unprobed requests: %v", len(ids), err)
-			} else {
-				log.Printf("liveness: released %d unprobed requests back to the queue", len(ids))
-			}
-			cancel()
-		}
+		// Only here, after every pass: a run that returns earlier leaves its lease to expire.
+		finishRequested(ctx, queries, jobIDs, &st)
 	}
 
 	probed, closed, struck, failed := st.probed.Load(), st.closed.Load(), st.struck.Load(), st.failed.Load()

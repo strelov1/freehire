@@ -1585,6 +1585,7 @@ type LinkedinPostingsRead struct {
 type LivenessProbeRequest struct {
 	JobID       int64              `json:"job_id"`
 	RequestedAt pgtype.Timestamptz `json:"requested_at"`
+	ClaimedAt   pgtype.Timestamptz `json:"claimed_at"`
 	ProbedAt    pgtype.Timestamptz `json:"probed_at"`
 }
 

@@ -108,7 +108,9 @@ func TestApplyPacedRecordsSkippedIDs(t *testing.T) {
 	p := pacedPass{source: "x", interval: time.Millisecond, maxPerRun: 3,
 		check: func(context.Context, candidate) pacedVerdict { return pacedVerdict{refused: true} }}
 	st.applyPaced(context.Background(), nil, cands, p)
-	if got := st.skippedIDs(); len(got) != 5 {
-		t.Fatalf("skipped = %v, want all 5 IDs", got)
+	got := st.skippedIDs()
+	slices.Sort(got)
+	if !slices.Equal(got, []int64{1, 2, 3, 4, 5}) {
+		t.Fatalf("skipped = %v, want [1 2 3 4 5]", got)
 	}
 }

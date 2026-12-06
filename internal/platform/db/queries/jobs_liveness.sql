@@ -222,28 +222,33 @@ WHERE NOT EXISTS (
       AND (probed_at IS NULL OR probed_at >= now() - interval '6 hours')
 )
 ON CONFLICT (job_id) DO UPDATE
-SET requested_at = now(), probed_at = NULL
+SET requested_at = now(), claimed_at = NULL, probed_at = NULL
 WHERE liveness_probe_requests.probed_at IS NOT NULL
   AND liveness_probe_requests.probed_at < now() - interval '6 hours';
 
+
 -- name: ClaimLivenessProbeRequests :many
--- Claims the oldest pending requests for one `liveness -requested` run: marks them probed and
--- returns their job ids. SKIP LOCKED keeps two claimers from taking the same row.
+-- Leases the oldest pending requests to one `liveness -requested` run for an hour and returns
+-- their job ids. The lease, not probed_at, marks the claim: a run that dies or returns before it
+-- probes leaves rows an hour later's run retakes. SKIP LOCKED keeps two claimers apart.
 UPDATE liveness_probe_requests
-SET probed_at = now()
+SET claimed_at = now()
 WHERE job_id IN (
     SELECT r.job_id
     FROM liveness_probe_requests r
     WHERE r.probed_at IS NULL
+      AND (r.claimed_at IS NULL OR r.claimed_at < now() - interval '1 hour')
     ORDER BY r.requested_at
     LIMIT @lim
     FOR UPDATE SKIP LOCKED
 )
 RETURNING job_id;
 
--- name: ReleaseLivenessProbeRequests :exec
--- Puts claimed requests back in the queue (probed_at = NULL) for jobs a -requested run
--- claimed but never reached, so they are not lost until a view 6 hours later.
+-- name: FinishLivenessProbeRequests :exec
+-- Ends a -requested run's lease on every job it claimed. The jobs it judged (probed, or dropped
+-- as ineligible) are marked probed, which starts the 6-hour cooldown; the ones a pass never
+-- reached (`unreached`: cut by its per-run cap, or after a refusal) go straight back to pending.
 UPDATE liveness_probe_requests
-SET probed_at = NULL
-WHERE job_id = ANY(@job_ids::bigint[]);
+SET claimed_at = NULL,
+    probed_at = CASE WHEN job_id = ANY(@unreached::bigint[]) THEN NULL ELSE now() END
+WHERE job_id = ANY(@claimed::bigint[]);

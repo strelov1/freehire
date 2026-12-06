@@ -13,11 +13,12 @@ import (
 
 const claimLivenessProbeRequests = `-- name: ClaimLivenessProbeRequests :many
 UPDATE liveness_probe_requests
-SET probed_at = now()
+SET claimed_at = now()
 WHERE job_id IN (
     SELECT r.job_id
     FROM liveness_probe_requests r
     WHERE r.probed_at IS NULL
+      AND (r.claimed_at IS NULL OR r.claimed_at < now() - interval '1 hour')
     ORDER BY r.requested_at
     LIMIT $1
     FOR UPDATE SKIP LOCKED
@@ -25,8 +26,9 @@ WHERE job_id IN (
 RETURNING job_id
 `
 
-// Claims the oldest pending requests for one `liveness -requested` run: marks them probed and
-// returns their job ids. SKIP LOCKED keeps two claimers from taking the same row.
+// Leases the oldest pending requests to one `liveness -requested` run for an hour and returns
+// their job ids. The lease, not probed_at, marks the claim: a run that dies or returns before it
+// probes leaves rows an hour later's run retakes. SKIP LOCKED keeps two claimers apart.
 func (q *Queries) ClaimLivenessProbeRequests(ctx context.Context, lim int32) ([]int64, error) {
 	rows, err := q.db.Query(ctx, claimLivenessProbeRequests, lim)
 	if err != nil {
@@ -167,6 +169,26 @@ func (q *Queries) CloseStaleUnsignalledJobs(ctx context.Context, arg CloseStaleU
 	return count, err
 }
 
+const finishLivenessProbeRequests = `-- name: FinishLivenessProbeRequests :exec
+UPDATE liveness_probe_requests
+SET claimed_at = NULL,
+    probed_at = CASE WHEN job_id = ANY($1::bigint[]) THEN NULL ELSE now() END
+WHERE job_id = ANY($2::bigint[])
+`
+
+type FinishLivenessProbeRequestsParams struct {
+	Unreached []int64 `json:"unreached"`
+	Claimed   []int64 `json:"claimed"`
+}
+
+// Ends a -requested run's lease on every job it claimed. The jobs it judged (probed, or dropped
+// as ineligible) are marked probed, which starts the 6-hour cooldown; the ones a pass never
+// reached (`unreached`: cut by its per-run cap, or after a refusal) go straight back to pending.
+func (q *Queries) FinishLivenessProbeRequests(ctx context.Context, arg FinishLivenessProbeRequestsParams) error {
+	_, err := q.db.Exec(ctx, finishLivenessProbeRequests, arg.Unreached, arg.Claimed)
+	return err
+}
+
 const markLivenessExpired = `-- name: MarkLivenessExpired :one
 WITH locked AS MATERIALIZED (
     SELECT j.id, j.closed_at, a.liveness_strikes
@@ -242,19 +264,6 @@ func (q *Queries) MarkLivenessExpired(ctx context.Context, arg MarkLivenessExpir
 	return i, err
 }
 
-const releaseLivenessProbeRequests = `-- name: ReleaseLivenessProbeRequests :exec
-UPDATE liveness_probe_requests
-SET probed_at = NULL
-WHERE job_id = ANY($1::bigint[])
-`
-
-// Puts claimed requests back in the queue (probed_at = NULL) for jobs a -requested run
-// claimed but never reached, so they are not lost until a view 6 hours later.
-func (q *Queries) ReleaseLivenessProbeRequests(ctx context.Context, jobIds []int64) error {
-	_, err := q.db.Exec(ctx, releaseLivenessProbeRequests, jobIds)
-	return err
-}
-
 const requestLivenessProbe = `-- name: RequestLivenessProbe :exec
 INSERT INTO liveness_probe_requests (job_id)
 SELECT $1::bigint
@@ -264,7 +273,7 @@ WHERE NOT EXISTS (
       AND (probed_at IS NULL OR probed_at >= now() - interval '6 hours')
 )
 ON CONFLICT (job_id) DO UPDATE
-SET requested_at = now(), probed_at = NULL
+SET requested_at = now(), claimed_at = NULL, probed_at = NULL
 WHERE liveness_probe_requests.probed_at IS NOT NULL
   AND liveness_probe_requests.probed_at < now() - interval '6 hours'
 `

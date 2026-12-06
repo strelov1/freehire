@@ -49,20 +49,39 @@ func TestLivenessProbeRequestQueue(t *testing.T) {
 		t.Fatalf("pending request rewritten: age=%v err=%v", age, err)
 	}
 
-	// Claim takes the oldest first, capped, and marks them probed.
+	// Claim takes the oldest first, capped, and leases them without marking them probed.
 	ids, err := q.ClaimLivenessProbeRequests(ctx, 1)
 	if err != nil || len(ids) != 1 || ids[0] != c {
 		t.Fatalf("claim = %v err=%v, want [%d]", ids, err, c)
 	}
-	if probedAt(c) {
-		t.Fatal("claimed row still pending")
+	if !probedAt(c) {
+		t.Fatal("a claim alone marked the row probed")
 	}
 	rest, err := q.ClaimLivenessProbeRequests(ctx, 500)
 	if err != nil || len(rest) != 2 {
 		t.Fatalf("second claim = %v err=%v", rest, err)
 	}
 	if again, _ := q.ClaimLivenessProbeRequests(ctx, 500); len(again) != 0 {
-		t.Fatalf("nothing should be pending, got %v", again)
+		t.Fatalf("leased rows were claimed again: %v", again)
+	}
+
+	// A run that died: its lease expires after an hour and the next run retakes the rows.
+	if _, err := pool.Exec(ctx, `UPDATE liveness_probe_requests SET claimed_at = now() - interval '2 hours' WHERE job_id = $1`, c); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := q.ClaimLivenessProbeRequests(ctx, 500); len(again) != 1 || again[0] != c {
+		t.Fatalf("expired lease not retaken: %v", again)
+	}
+
+	// Finishing marks the judged rows probed and puts the unreached one straight back.
+	if err := q.FinishLivenessProbeRequests(ctx, db.FinishLivenessProbeRequestsParams{Claimed: []int64{a, b, c}, Unreached: []int64{b}}); err != nil {
+		t.Fatal(err)
+	}
+	if probedAt(a) || probedAt(c) || !probedAt(b) {
+		t.Fatalf("after finish: a pending=%v b pending=%v c pending=%v", probedAt(a), probedAt(b), probedAt(c))
+	}
+	if again, _ := q.ClaimLivenessProbeRequests(ctx, 500); len(again) != 1 || again[0] != b {
+		t.Fatalf("unreached row not back in the queue: %v", again)
 	}
 
 	// Recently probed: no change. 7 h ago: re-armed.
