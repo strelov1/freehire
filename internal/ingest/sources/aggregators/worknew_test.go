@@ -23,6 +23,7 @@ import (
 type worknewFake struct {
 	t           *testing.T
 	sitemapErr  error
+	sitemapBody []byte
 	detailErr   error
 	mu          sync.Mutex
 	detailCalls []string
@@ -34,6 +35,9 @@ func (f *worknewFake) GetXML(_ context.Context, u string, v any) error {
 	}
 	if u != worknewSitemapURL {
 		return fmt.Errorf("unexpected sitemap url %s", u)
+	}
+	if f.sitemapBody != nil {
+		return xml.Unmarshal(f.sitemapBody, v)
 	}
 	b, err := os.ReadFile("testdata/worknew/sitemap.xml")
 	if err != nil {
@@ -92,6 +96,14 @@ func worknewByID(jobs []kit.Job) map[string]kit.Job {
 	return out
 }
 
+func TestWorkNewEmptySitemapFailsTheCrawl(t *testing.T) {
+	s, fake := newTestWorkNew(t)
+	fake.sitemapBody = []byte(`<urlset><url><loc>https://www.worknew.co/</loc></url></urlset>`)
+	if _, err := s.Fetch(context.Background(), kit.CompanyEntry{Provider: "worknew"}); err == nil {
+		t.Fatal("a sitemap naming no posting must fail the crawl, or the full-catalogue sweep closes everything")
+	}
+}
+
 func keys(m map[string]kit.Job) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
@@ -110,6 +122,9 @@ func TestWorkNewIsABoardlessHydratingAggregator(t *testing.T) {
 	}
 	if _, ok := s.(interface{ Aggregator() }); !ok {
 		t.Error("worknew must be an aggregator: the end client is read per posting")
+	}
+	if _, ok := s.(interface{ FullCatalog() }); !ok {
+		t.Error("worknew must be a full catalogue: the sitemap names every open posting, so the sweep may close by source")
 	}
 	if _, ok := s.(kit.HydratingSource); !ok {
 		t.Error("worknew must be a HydratingSource: the body costs a request")

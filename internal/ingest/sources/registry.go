@@ -246,6 +246,7 @@ func All(c HTTPClient) map[string]Source {
 			NewSpeedrun(c),
 		},
 		aggregatorSources(c, seekNetworkDetail),
+		dutchSources(c),
 		indeedSources(c),
 		boardlessJobBoardSources(c),
 		remoteBoardSources(c),

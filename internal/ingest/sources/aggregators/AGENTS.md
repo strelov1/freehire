@@ -15,11 +15,11 @@ and PL boards) still lives in `sources` and moves here one PR at a time (#4586).
   in the cross-source dedup pass's aggregator set. `TestMovedAggregatorsKeepTheirRegistryStanding`
   in `sources` holds the registry to it.
 - **How a removal is detected differs per adapter, and is declared by marker, not assumed by
-  family**: `jobnet` lists its whole catalogue (`FullCatalog`), `eures` reads each country
+  family**: `jobnet` and `worknew` list their whole catalogue (`FullCatalog`), `eures` reads each country
   board to its stated total (`FullBoardListing`), `jobtech` closes its own postings from its
   stream (`SelfClosing`), `adzuna` reads only the newest slice and leaves removals to
   `cmd/adzuna-liveness` (`LivenessProbed`, a 14-day `SweepGrace`), `indeed` (no probe can read a posting) closes on a 30-day `SweepGrace` and `cmd/liveness`'s age rule, `jooble` is bounded like adzuna but has no probe, so it takes no marker (only the 14-day
-  `SweepGrace` and `cmd/liveness`'s age rule), `cerulean` is a bounded search whose gaps never close a posting (`ProbeClosing`, `LivenessProbed`; `cmd/liveness` reads each slug's explicit status), and `nofluffjobs` and `worknew` rely on the default sweep. Read the marker's doc comment in `sources/markers.go` before granting
+  `SweepGrace` and `cmd/liveness`'s age rule), `cerulean` is a bounded search whose gaps never close a posting (`ProbeClosing`, `LivenessProbed`; `cmd/liveness` reads each slug's explicit status), and `nofluffjobs` relies on the default sweep. Read the marker's doc comment in `sources/markers.go` before granting
   one to a new member.
 - **Import `sources/kit` (and `applyform`) and nothing else of ingest**, the same rule as
   every family (`.golangci.yml`, rule `sources-families`).

@@ -2,6 +2,7 @@ package aggregators
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"math"
@@ -75,6 +76,12 @@ func (worknew) Boardless() {}
 // Many public bodies and companies are placed through it, each named per posting.
 func (worknew) Aggregator() {}
 
+// FullCatalog: every run reads the whole sitemap, and every listed posting either refreshes or
+// is a candidate for hydration; a sitemap that cannot be read or names no posting fails the run.
+// So a stored posting the run did not see is genuinely gone, even when its client has vanished
+// from the catalogue altogether. See the fullCatalog interface (sources/markers.go) for the bar.
+func (worknew) FullCatalog() {}
+
 type worknewPosting struct {
 	id      string
 	url     string
@@ -133,6 +140,11 @@ func (s worknew) list(ctx context.Context) ([]worknewPosting, error) {
 		}
 		seen[m[1]] = true
 		out = append(out, worknewPosting{id: m[1], url: loc, lastMod: strings.TrimSpace(u.LastMod)})
+	}
+	// An empty listing is a broken sitemap, not a closed catalogue: FullCatalog would otherwise
+	// let it close every stored posting.
+	if len(out) == 0 {
+		return nil, errors.New("worknew: sitemap names no posting")
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].lastMod > out[j].lastMod })
 	return out, nil
