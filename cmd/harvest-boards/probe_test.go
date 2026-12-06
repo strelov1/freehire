@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 // scriptedProber answers each board with a canned (company, openJobs, err) triple, so the
@@ -55,7 +56,7 @@ func TestProbeAllNameGate(t *testing.T) {
 		"acme.wd1.myworkdayjobs.com/careers",
 	}
 
-	kept, failures, mismatches := probeAll(context.Background(), nil, prober, candidates, seed, defaultProbeWorkers)
+	kept, failures, mismatches := probeAll(context.Background(), nil, prober, candidates, seed, defaultProbeWorkers, time.Minute)
 
 	got := make(map[string]string, len(kept))
 	for _, e := range kept {
@@ -86,5 +87,26 @@ func TestProbeAllNameGate(t *testing.T) {
 	}
 	if failures != 1 {
 		t.Errorf("failures = %d, want 1 (the errored probe only)", failures)
+	}
+}
+
+// hangingProber blocks until its context ends, like a board whose server accepts the
+// connection and never answers.
+type hangingProber struct{}
+
+func (hangingProber) probe(ctx context.Context, _ httpClient, _ string) (string, int, error) {
+	<-ctx.Done()
+	return "", 0, ctx.Err()
+}
+
+func TestProbeAllCutsAHungProbeAtTheProbeTimeout(t *testing.T) {
+	start := time.Now()
+	kept, failures, _ := probeAll(context.Background(), nil, hangingProber{}, []string{"a", "b"}, nil, 1, 50*time.Millisecond)
+
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("probeAll took %v; the per-probe deadline did not bound the hung candidates", elapsed)
+	}
+	if len(kept) != 0 || failures != 2 {
+		t.Errorf("kept=%d failures=%d, want 0 and 2 — a timed-out probe is a failure", len(kept), failures)
 	}
 }
