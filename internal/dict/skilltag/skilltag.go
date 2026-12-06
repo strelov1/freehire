@@ -60,6 +60,13 @@ var sepRE = regexp.MustCompile(`[-_\s]+`)
 // HTML tags, so hrefs inside <a …> are already gone and only visible link text remains).
 var urlRE = regexp.MustCompile(`(?i)\b(?:https?://|www\.)\S+`)
 
+const codingAssistant = `(?i:\b(?:claude(?:\s+code)?|github\s+copilot|codex|windsurf)\b)`
+const toolListSeparator = `[\s,、，・/&]+(?:(?i:and|or)\s+)?`
+
+// besideAnotherCodingTool is the context a bare "Cursor" needs: named in a list with another
+// AI coding tool, on either side.
+var besideAnotherCodingTool = regexp.MustCompile(codingAssistant + toolListSeparator + `\bCursor\b|\bCursor\b` + toolListSeparator + codingAssistant)
+
 // notASkillRE matches phrases that spell a skill alias without asking for the skill.
 // AI-training gigs (screen-record your real work so a model can learn from it) say what
 // the recordings are for — "help teach AI systems", "shape how AI learns" — and ask the
@@ -324,17 +331,47 @@ func WithSkillList() Option {
 // on one line: "DDD\n12-factor apps" is the method.
 var dddAreaCodeRE = regexp.MustCompile(`\bDDD:?[ \t]*\(?\d{2}\b`)
 
-// phraseHomonyms blanks, before one canonical's phrases are read, the phrases that spell
-// one of its aliases and name another thing: a site reliability engineer is no equipment
-// reliability engineer, an ITIL change request no organisational change.
-var phraseHomonyms = map[string]*regexp.Regexp{
-	"reliability-engineering": siteReliabilityEngineeringRE,
-	"change-management":       itilChangeManagementRE,
-	"service-design":          engineeringServiceDesignRE,
-	"learning-design":         machineLearningDesignRE,
-	"facilitation":            paymentFacilitatorRE,
-	"leadership-development":  leadershipDevelopmentPerkRE,
+// phraseGate is the condition a phrase canonical matches under. Each field is optional; a
+// canonical with no entry in phraseGates always matches.
+type phraseGate struct {
+	// excludes erases its matches from the normalized text before the phrase is read: the
+	// phrases that spell one of the canonical's aliases and name another thing.
+	excludes *regexp.Regexp
+	// requiresContext must also hold on that text for the phrase to count.
+	requiresContext func(string) bool
+	// allowedCategories satisfies the gate for a call whose WithAcronymCategory is on the
+	// list, standing in for requiresContext there. The same allow-list notion
+	// categoryScopedAcronyms uses.
+	allowedCategories map[string]bool
 }
+
+// phraseGates is the per-canonical condition a phrase resolves under, keyed by canonical so the
+// dictionary entry stays a plain {alias, canonical} pair. Every canonical here must be one some
+// phrase alias emits (a gate on nothing would be a typo that silently never fires).
+var phraseGates = map[string]phraseGate{
+	// A site reliability engineer is no equipment reliability engineer: the site-reliability
+	// phrase is erased, and what remains counts only in an industrial category or beside the
+	// equipment qualification.
+	"reliability-engineering": {
+		excludes:          siteReliabilityEngineeringRE,
+		requiresContext:   equipmentReliabilityEngineering.matches,
+		allowedCategories: industrialMaintenanceCategories,
+	},
+	// An ITIL change request is no organisational change, an API's service design no
+	// service-design practice, and so on: each is erased before its canonical is read.
+	"change-management":      {excludes: itilChangeManagementRE},
+	"service-design":         {excludes: engineeringServiceDesignRE},
+	"learning-design":        {excludes: machineLearningDesignRE},
+	"facilitation":           {excludes: paymentFacilitatorRE},
+	"leadership-development": {excludes: leadershipDevelopmentPerkRE},
+	// Also a fire drill and a warehouse exercise: "incident response" is the technical
+	// discipline only beside a security context.
+	"incident-response": {requiresContext: incidentResponseContextRE.MatchString},
+}
+
+// Separators are any run of space, hyphen or underscore: markup and line breaks reach this
+// text as whitespace, and normalize keeps them as they came.
+var incidentResponseContextRE = regexp.MustCompile(`\b(?:cyber[-_\s]*security|(?:cyber|security)[-_\s]+incident[-_\s]+response|information[-_\s]+security|security[-_\s]+operations|infosec|threat[-_\s]+hunting|siem|csoc)\b`)
 
 // Parse scans free text and returns the curated canonical skill slugs it contains,
 // sorted and deduplicated. Returns nil when nothing resolves. It runs three passes
@@ -369,6 +406,12 @@ func Parse(text string, opts ...Option) []string {
 	// carries no punctuation, so the dotted/hyphenated-suffix guard has nothing to
 	// protect here.
 	cased := stripMarkup(text)
+	for _, p := range casedContextPhrases {
+		// A capital is a fact here, not a preference: "cursor" lowercase is the pointer.
+		if strings.Contains(cased, p.surface) && p.requiresContext.MatchString(cased) {
+			strong[p.canonical] = struct{}{}
+		}
+	}
 	matchAcronyms(cased, sharedAcronyms, strong, standalone)
 	if o.resumeAcronyms {
 		matchAcronyms(cased, resumeAcronyms, strong, standalone)
@@ -395,23 +438,28 @@ func Parse(text string, opts ...Option) []string {
 		tagLanguageWorkTitle(o.jobTitle, standalone)
 	}
 	for _, m := range phraseMatchers {
+		// A gated canonical (phraseGates): its excluded occurrences are erased, and the
+		// remaining match counts only when the call's category is allowed or the required
+		// context is present.
 		phraseText := norm
-		if mask, ok := phraseHomonyms[m.canonical]; ok {
-			phraseText = mask.ReplaceAllString(norm, " ")
+		gate, gated := phraseGates[m.canonical]
+		if gated && gate.excludes != nil {
+			phraseText = gate.excludes.ReplaceAllString(norm, " ")
 		}
-		if m.canonical == "reliability-engineering" && !industrialMaintenanceCategories[o.acronymCategory] &&
-			!equipmentReliabilityEngineering.matches(phraseText) {
+		if !m.matches(phraseText) {
 			continue
 		}
-		if m.matches(phraseText) {
-			// A phrase that names a discipline rather than a technology tags itself
-			// but must not rescue the gated single-word canonicals: "AI-powered
-			// content marketing" describes the prose, not an AI requirement.
-			if nonCorroboratingPhrases[m.canonical] {
-				standalone[m.canonical] = struct{}{}
-			} else {
-				strong[m.canonical] = struct{}{}
-			}
+		if gated && gate.requiresContext != nil && !gate.allowedCategories[o.acronymCategory] &&
+			!gate.requiresContext(phraseText) {
+			continue
+		}
+		// A phrase that names a discipline rather than a technology tags itself
+		// but must not rescue the gated single-word canonicals: "AI-powered
+		// content marketing" describes the prose, not an AI requirement.
+		if nonCorroboratingPhrases[m.canonical] {
+			standalone[m.canonical] = struct{}{}
+		} else {
+			strong[m.canonical] = struct{}{}
 		}
 	}
 	// Whether a proper-noun word is written only in lowercase, decided once per word

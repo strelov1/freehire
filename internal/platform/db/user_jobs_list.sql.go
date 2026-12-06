@@ -170,15 +170,10 @@ SELECT jobs.id, jobs.public_slug, jobs.title, jobs.company, jobs.company_slug, j
        -- clock that only starts once mail arrives would never fire on the applications ignored
        -- outright, which are the ones worth reporting. NULL on a row that is not an
        -- application: a job merely viewed or saved is not waiting on anyone.
-       (CASE WHEN a.applied_at IS NOT NULL
-             THEN GREATEST(a.applied_at, mail.newest_mail_at,
-                   (SELECT max(ev.occurred_at)
-                      FROM application_events ev
-                     WHERE ev.application_id = a.id
-                       AND ev.kind = 'stage_set'
-                       AND ev.source = 'employer'
-                       AND ev.retracted_at IS NULL))
-        END)::timestamptz AS last_activity_at,
+       --
+       -- The rule is application_last_activity (0324), shared with the drawer, the follow-up
+       -- nudge, the weekly digest and the ghost signal; this board is where it was defined.
+       application_last_activity(a)::timestamptz AS last_activity_at,
        -- The raw columns behind the card's auto-apply badge. aaq.id is the presence marker:
        -- a LEFT JOIN with no match leaves every column NULL, which is indistinguishable from
        -- a real attempt that has not been tailored yet unless the row's own existence is
@@ -198,7 +193,6 @@ LEFT JOIN applications a ON a.user_id = uj.user_id AND a.job_id = uj.job_id
 LEFT JOIN auto_apply_queue aaq ON aaq.user_id = uj.user_id AND aaq.job_id = jobs.id
 LEFT JOIN LATERAL (
     SELECT count(*) FILTER (WHERE e.job_id = jobs.id)                AS email_count,
-           max(e.received_at) FILTER (WHERE e.job_id = jobs.id)      AS newest_mail_at,
            bool_or(e.suggested_job_id = jobs.id
                    AND e.application_id IS NULL)                     AS suggestion_pending
       FROM emails e
@@ -304,7 +298,7 @@ type ListUserJobsRow struct {
 // no place (no country, regions at most 'global') and the model has geography to offer — the
 // jobview.geoPinned test and the fallback in jobview.NewCard. CASE skips the de-TOAST for
 // every other row, so the bulk of the list still ships no description.
-// One pass over this job's mail for all three facts. They were three correlated subqueries
+// One pass over this job's mail for both facts. They were correlated subqueries
 // over the same rows with the same predicate written three times; the "pending" test in
 // particular has to stay the one the follow-up gate, the ghost signal and the inbox's link
 // filter make, and three spellings of it were three chances to drift.

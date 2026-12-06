@@ -156,6 +156,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   werkenvoornederland: 'Werken voor Nederland',
   gemeentebanen: 'Gemeentebanen',
   academictransfer: 'AcademicTransfer',
+  worknew: 'WorkNew',
   jobsacuk: 'Jobs.ac.uk',
   meincheckin: 'CHECK-IN',
   instahyre: 'Instahyre',

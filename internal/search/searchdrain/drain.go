@@ -7,14 +7,13 @@ import (
 )
 
 // Drain alternates deletion and indexing waves with independent per-queue budgets.
-// A short claim ends that queue's pass, allowing incoming trickles to accumulate
-// until the next scheduled run instead of submitting many tiny index mutations.
+// A short indexing claim ends its pass so incoming trickles accumulate. Removals
+// are checked before every indexing wave, including after a short removal claim.
 func Drain(ctx context.Context, indexing Runner, removals DeletionRunner, opt RunOptions) (Stats, DeletionStats, error) {
 	var indexed Stats
 	if opt.BatchSize < 1 {
 		return indexed, DeletionStats{}, fmt.Errorf("search-drain: batch size must be positive")
 	}
-	indexed.Reaped = reap(ctx, indexing.Store)
 	var deleted DeletionStats
 	indexDone, deleteDone := false, false
 	for !indexDone || !deleteDone {
@@ -27,7 +26,7 @@ func Drain(ctx context.Context, indexing Runner, removals DeletionRunner, opt Ru
 			log.Printf("search-drain: paused, stopping after indexed=%d deleted=%d", indexed.Indexed, deleted.Deleted)
 			return indexed, deleted, nil
 		}
-		if !deleteDone {
+		if opt.MaxPerRun <= 0 || deleted.Claimed < opt.MaxPerRun {
 			waveOpt := waveOptions(opt, deleted.Claimed)
 			stats, err := removals.run(ctx, waveOpt, true)
 			deleted.Claimed += stats.Claimed

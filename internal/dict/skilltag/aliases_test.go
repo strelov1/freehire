@@ -58,6 +58,19 @@ func TestAliasesCoversEveryAliasTable(t *testing.T) {
 	for alias, scoped := range categoryScopedAcronyms {
 		present(t, "categoryScopedAcronyms", alias, scoped.canonical)
 	}
+
+	// The one tier deliberately left out. A casedContextPhrase surface resolves only beside
+	// its context, so as a bare spelling it is wrong: the glossary must not tell a reader that
+	// "cursor" names the editor. Its canonical is still reachable through an ordinary alias —
+	// a canonical ONLY this tier emitted would have no glossary entry at all.
+	for _, p := range casedContextPhrases {
+		if slices.Contains(Aliases(p.canonical), p.surface) {
+			t.Errorf("Aliases(%q) lists %q: a context-gated surface must stay out of the glossary", p.canonical, p.surface)
+		}
+		if len(Aliases(p.canonical)) == 0 {
+			t.Errorf("Aliases(%q) is empty: a canonical emitted only by casedContextPhrases would have no glossary entry", p.canonical)
+		}
+	}
 }
 
 // The glossary renders this list, so it must be stable between builds — Go's map

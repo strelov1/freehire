@@ -193,7 +193,11 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 		}
 		defer cancelBrowser()
 
-		pageHTML, err := renderedHTML(browserCtx, layout.applyURL(claimed.JobURL), layout.formSelector)
+		formURL, err := layout.formURL(claimed.ExternalID, claimed.JobURL)
+		if err != nil {
+			return autoapply.SidecarResult{}, err
+		}
+		pageHTML, err := renderedHTML(browserCtx, formURL, layout.formSelector)
 		if err != nil {
 			if result, parked := unscannableFormResult(err); parked {
 				return result, nil
@@ -240,7 +244,9 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 			}
 			if !browserUseEnforce() {
 				log.Printf("atsapply: browser-use fallback would attempt job %d (%s) — shadow mode, still parking", claimed.JobID, claimed.Provider)
-			} else if result, handled, err := c.browserUse.submit(ctx, plan, merged, agentTargetURL(claimed.Provider, claimed.JobURL)); handled {
+			} else if target, err := agentTargetURL(claimed); err != nil {
+				return autoapply.SidecarResult{}, err
+			} else if result, handled, err := c.browserUse.submit(ctx, plan, merged, target); handled {
 				return result, err
 			}
 		}

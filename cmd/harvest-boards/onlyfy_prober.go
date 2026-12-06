@@ -39,8 +39,7 @@ func (onlyfyProber) probe(ctx context.Context, c httpClient, board string) (stri
 		return "", 0, err
 	}
 	total, first := -1, ""
-	var visit func(*html.Node)
-	visit = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode && n.Data == "script" && n.FirstChild != nil {
 			if m := sources.OnlyfyTotal.FindStringSubmatch(n.FirstChild.Data); m != nil {
 				total, _ = strconv.Atoi(m[1])
@@ -51,11 +50,7 @@ func (onlyfyProber) probe(ctx context.Context, c httpClient, board string) (stri
 				first = m[1]
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			visit(ch)
-		}
-	}
-	visit(root)
+	})
 	if total < 0 {
 		return "", 0, fmt.Errorf("onlyfy probe: %s: listing states no posting count", board)
 	}

@@ -19,8 +19,7 @@ import type {
   User,
   WebhookConfig,
 } from '../types';
-import { track } from '../analytics';
-import { beginCheckoutTracking, checkoutOrigin } from '../purchaseTracking';
+import { checkoutOrigin } from '../purchaseTracking';
 import { jsonBody, query } from '../api-core';
 import type { components } from '#lib/generated/api.js';
 
@@ -38,30 +37,9 @@ export function accountApi({ call, request, requestData }: Http) {
    *  up — both answer 404. Callers treat that as "no upgrade offer here" and hide the
    *  entry point, never as an error to show. */
   async function billingCheckout(priceID?: string): Promise<CheckoutSession> {
-    // Intent, recorded before the answer: this is the step between reaching the plan page
-    // and paying, and it is the only one that says a visitor meant to buy. A failure to
-    // create the session is then visible as intent without a purchase rather than as
-    // nothing at all.
-    track('checkout_start', { price_id: priceID ?? 'default' });
-    try {
-      if (typeof sessionStorage !== 'undefined') {
-        const [user, attempts] = await Promise.all([requestData<User>('/api/v1/auth/me'), billingAttempts()]);
-        beginCheckoutTracking(
-          user.id,
-          attempts.map((a) => a.id),
-          sessionStorage,
-        );
-      }
-    } catch {
-      // A provider or analytics failure must not prevent payment.
-      try {
-        sessionStorage.removeItem('fh:checkout');
-      } catch {
-        // Storage can be disabled independently of the payment provider.
-      }
-    }
     const params = new URLSearchParams();
     if (priceID) params.set('price', priceID);
+    // Where the checkout was opened, so the provider's session records which page sold it.
     if (typeof location !== 'undefined') {
       const { source, from } = checkoutOrigin(location, document.referrer);
       params.set('source', source);

@@ -32,8 +32,7 @@ func (manatalProber) probe(ctx context.Context, c httpClient, board string) (str
 	}
 	ids := map[string]bool{}
 	var title string
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode {
 			switch n.Data {
 			case "a":
@@ -50,11 +49,7 @@ func (manatalProber) probe(ctx context.Context, c httpClient, board string) (str
 				}
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			walk(ch)
-		}
-	}
-	walk(root)
+	})
 	if len(ids) == 0 {
 		return "", 0, nil
 	}

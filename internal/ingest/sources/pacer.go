@@ -150,7 +150,7 @@ const (
 // 57 of 60 answered 429, while one board's 8-way fetch of 25 pages was served in full. The run
 // is ~850 requests, so 2 req/s finishes it in ~7 minutes. Tune from the run's unreadable count.
 const (
-	umantisRequestInterval = 500 * time.Millisecond // 2 req/s across every Umantis board
+	UmantisRequestInterval = 500 * time.Millisecond // 2 req/s across every Umantis board
 	umantisRequestBurst    = 2
 )
 

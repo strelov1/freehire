@@ -194,6 +194,7 @@ var engineeringPhraseAliases2 = []phraseAlias{
 	{"cosmos db", "cosmos-db"}, {"cosmosdb", "cosmos-db"},
 	{"data factory", "azure-data-factory"},
 	{"microsoft purview", "microsoft-purview"},
+	{"microsoft office 365", "microsoft-365"},
 	{"microsoft sentinel", "microsoft-sentinel"},
 	{"microsoft defender", "microsoft-defender"}, {"defender for endpoint", "microsoft-defender"},
 	// Bare "autopilot" is Tesla's too, and "workspace one" reads "a shared workspace one day a week".
