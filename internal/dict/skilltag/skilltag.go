@@ -61,7 +61,7 @@ var sepRE = regexp.MustCompile(`[-_\s]+`)
 var urlRE = regexp.MustCompile(`(?i)\b(?:https?://|www\.)\S+`)
 
 const codingAssistant = `(?i:\b(?:claude(?:\s+code)?|github\s+copilot|codex|windsurf)\b)`
-const toolListSeparator = `[\s,、，・/]+(?:(?i:and|or)\s+)?`
+const toolListSeparator = `[\s,、，・/&]+(?:(?i:and|or)\s+)?`
 
 // besideAnotherCodingTool is the context a bare "Cursor" needs: named in a list with another
 // AI coding tool, on either side.
