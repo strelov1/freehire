@@ -118,15 +118,18 @@ func TestApplyPacedRecordsSkippedIDs(t *testing.T) {
 func TestApplyPacedRecordsCandidatesLeftByACancelledRun(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var st stats
+	var probed int64
 	p := pacedPass{source: "x", interval: time.Hour, maxPerRun: 10,
-		check: func(context.Context, candidate) pacedVerdict {
+		check: func(_ context.Context, c candidate) pacedVerdict {
+			probed = c.id
 			cancel()
 			return pacedVerdict{verdict: liveness.Uncertain}
 		}}
 	st.applyPaced(ctx, nil, []candidate{{id: 1, source: "x"}, {id: 2, source: "x"}, {id: 3, source: "x"}}, p)
 	got := st.skippedIDs()
 	slices.Sort(got)
-	if len(got) != 2 {
-		t.Fatalf("skipped = %v, want the two candidates after the first", got)
+	want := slices.DeleteFunc([]int64{1, 2, 3}, func(id int64) bool { return id == probed })
+	if !slices.Equal(got, want) {
+		t.Fatalf("skipped = %v, want %v (everything but the probed %d)", got, want, probed)
 	}
 }

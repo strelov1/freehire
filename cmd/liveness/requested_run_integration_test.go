@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/strelov1/freehire/internal/platform/worker"
@@ -38,18 +40,7 @@ func TestRequestedRunClaimsYieldsAndFinishes(t *testing.T) {
 
 	// A full run holds its lock: the requested run yields without claiming (and without
 	// calling the nil release TryLock hands back when it does not take the lock).
-	releaseFull, ok, err := worker.TryLock(ctx, pool, worker.LivenessLockKey)
-	if err != nil || !ok {
-		t.Fatalf("take full-run lock: ok=%v err=%v", ok, err)
-	}
-	if _, code, ok := claimRequested(ctx, pool, q); ok || code != 0 {
-		t.Fatalf("full run active: ok=%v code=%d, want false 0", ok, code)
-	}
-	var leased int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM liveness_probe_requests WHERE claimed_at IS NOT NULL`).Scan(&leased); err != nil || leased != 0 {
-		t.Fatalf("a yielding run leased %d rows (err %v)", leased, err)
-	}
-	releaseFull()
+	assertYieldsToFullRun(t, ctx, pool, q)
 
 	claimed, code, ok := claimRequested(ctx, pool, q)
 	slices.Sort(claimed)
@@ -72,5 +63,23 @@ func TestRequestedRunClaimsYieldsAndFinishes(t *testing.T) {
 	}
 	if aPending || !bPending {
 		t.Fatalf("after finish: a pending=%v (want false), b pending=%v (want true)", aPending, bPending)
+	}
+}
+
+// assertYieldsToFullRun holds the full run's lock while a requested run tries to claim, and
+// releases it however the assertions end, so a failure cannot leave the pool unable to close.
+func assertYieldsToFullRun(t *testing.T, ctx context.Context, pool *pgxpool.Pool, q *db.Queries) {
+	t.Helper()
+	releaseFull, ok, err := worker.TryLock(ctx, pool, worker.LivenessLockKey)
+	if err != nil || !ok {
+		t.Fatalf("take full-run lock: ok=%v err=%v", ok, err)
+	}
+	defer releaseFull()
+	if _, code, ok := claimRequested(ctx, pool, q); ok || code != 0 {
+		t.Fatalf("full run active: ok=%v code=%d, want false 0", ok, code)
+	}
+	var leased int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM liveness_probe_requests WHERE claimed_at IS NOT NULL`).Scan(&leased); err != nil || leased != 0 {
+		t.Fatalf("a yielding run leased %d rows (err %v)", leased, err)
 	}
 }
