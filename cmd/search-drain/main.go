@@ -71,7 +71,8 @@ func run() int {
 	}
 
 	// Alternate one wave of each queue so an indexing backlog cannot hold up
-	// removals. A short wave ends that queue's pass until the next scheduled run.
+	// removals. A short indexing wave ends its pass; removals are rechecked while
+	// an indexing backlog keeps this invocation running.
 	deletions := searchdrain.DeletionRunner{
 		Store:   newDeletionStore(pool),
 		Deleter: facetDeleter{client: client, q: db.New(pool), mirror: facetd.mirror()},
