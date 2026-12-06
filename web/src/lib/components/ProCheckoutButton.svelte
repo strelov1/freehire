@@ -5,7 +5,7 @@
      already on a paid tier is sent to its plan page instead, never to checkout. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { api } from '#lib/api.js';
+  import { openCheckout } from '#lib/checkout.js';
   import { currentUser, isAuthenticated } from '#lib/auth.svelte.js';
   import { priceLabel } from '#lib/proPrice.js';
   import { promptSignIn } from '#lib/signin.js';
@@ -26,8 +26,7 @@
     busy = true;
     error = null;
     try {
-      const { url } = await api.billingCheckout(price.id);
-      window.location.href = url;
+      await openCheckout(price.id);
     } catch {
       error = 'Checkout is not available right now. Please try again in a moment.';
       busy = false;

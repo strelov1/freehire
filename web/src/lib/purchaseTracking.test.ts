@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { beginCheckoutTracking, checkoutOrigin, claimCheckoutPurchase, notePreviousPath } from './purchaseTracking';
+import {
+  beginCheckoutTracking,
+  cancelCheckoutTracking,
+  checkoutOrigin,
+  claimCheckoutPurchase,
+  notePreviousPath,
+} from './purchaseTracking';
 import type { BillingPaymentAttempt } from './types';
 
 function storage() {
@@ -95,5 +101,23 @@ describe('checkoutOrigin', () => {
     notePreviousPath('/jobs/abc', '/pricing');
     notePreviousPath('/pricing', '/pricing');
     expect(checkoutOrigin(loc, 'https://chatgpt.com/')).toEqual({ source: '/pricing', from: '/jobs/abc' });
+  });
+});
+
+describe('cancelCheckoutTracking', () => {
+  it('drops an armed checkout on request, and never throws when storage refuses', () => {
+    const store = storage();
+    beginCheckoutTracking(7, [], store, now);
+    cancelCheckoutTracking(store);
+    expect(store.getItem('fh:checkout')).toBeNull();
+    expect(() =>
+      cancelCheckoutTracking({
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {
+          throw new Error('QuotaExceededError');
+        },
+      }),
+    ).not.toThrow();
   });
 });
