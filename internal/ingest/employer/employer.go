@@ -104,8 +104,10 @@ type Repository interface {
 	// when the user holds none.
 	GetByUserID(ctx context.Context, userID int64) (Account, error)
 	// ListPending is the moderator review queue, oldest first: pending claims whose work
-	// email is confirmed.
-	ListPending(ctx context.Context) ([]PendingClaim, error)
+	// email is confirmed, each with the catalogue's current website for its company (""
+	// when it has no companies row). A pure read model — the review reason is not stored
+	// and is never a repository's to fill in; Service.ListPendingClaims derives it.
+	ListPending(ctx context.Context) ([]PendingAccount, error)
 	// ConfirmEmail records that the claimant consumed the work-email code.
 	// ErrClaimNotPending when the account is missing or not pending.
 	ConfirmEmail(ctx context.Context, userID int64) (Account, error)

@@ -34,9 +34,10 @@ type fakeStore struct {
 	failCalls       []failCall
 	attempts        map[int64]int // outbox id -> attempts so far
 
-	reapCalls []int // max_rows per Reap call
-	reaped    int64 // rows Reap reports removed
-	reapErr   error
+	reapDeadline time.Time
+	reapCalls    []int // max_rows per Reap call
+	reaped       int64 // rows Reap reports removed
+	reapErr      error
 }
 
 type failCall struct {
@@ -109,9 +110,10 @@ func (s *fakeStore) Fail(_ context.Context, outboxID int64, msg string, maxAttem
 	return s.attempts[outboxID] >= maxAttempts, nil
 }
 
-func (s *fakeStore) Reap(_ context.Context, maxRows int) (int64, error) {
+func (s *fakeStore) Reap(ctx context.Context, maxRows int) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.reapDeadline, _ = ctx.Deadline()
 	s.reapCalls = append(s.reapCalls, maxRows)
 	return s.reaped, s.reapErr
 }
@@ -655,5 +657,14 @@ func TestRunnerZeroMaxPerRunDrainsEverything(t *testing.T) {
 	}
 	if stats.Indexed != 5 || len(store.pending) != 0 {
 		t.Errorf("stats = %+v, pending = %d, want the whole queue drained", stats, len(store.pending))
+	}
+}
+
+func TestHousekeepingHasBoundedDeadline(t *testing.T) {
+	store := newFakeStore()
+	start := time.Now()
+	reap(context.Background(), store)
+	if store.reapDeadline.IsZero() || store.reapDeadline.After(start.Add(6*time.Second)) {
+		t.Fatalf("housekeeping deadline = %v, want within six seconds", store.reapDeadline)
 	}
 }

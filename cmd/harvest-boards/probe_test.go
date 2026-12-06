@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 // scriptedProber answers each board with a canned (company, openJobs, err) triple, so the
@@ -55,7 +56,7 @@ func TestProbeAllNameGate(t *testing.T) {
 		"acme.wd1.myworkdayjobs.com/careers",
 	}
 
-	kept, failures, mismatches := probeAll(context.Background(), nil, prober, candidates, seed, defaultProbeWorkers)
+	kept, failures, mismatches := probeAll(context.Background(), nil, prober, candidates, seed, defaultProbeWorkers, time.Minute)
 
 	got := make(map[string]string, len(kept))
 	for _, e := range kept {

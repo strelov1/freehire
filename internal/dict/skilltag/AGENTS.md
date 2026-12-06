@@ -53,6 +53,23 @@ service design, applied improv. Like procurement, its canonicals are derived int
   management" of `ai-enablement`, not new canonicals. `stakeholder-management` is
   non-corroborating too: every coordinating role names it.
 
+## Procurement vocabulary
+
+`procurement.go` holds the buyer's craft (strategic sourcing, purchase orders, inventory and
+supply-chain management, category management, spend analysis, `rfx`, `mrp`, `excel`), mined from
+live Purchasing/Procurement Specialist postings. Its canonicals are derived into
+`nonCorroboratingPhrases`: a duty names the posting's trade, not a technology, so none may lift the
+gate off `ai` or `crm`. Rules that are easy to undo by accident:
+
+- **No bare `sourcing`, `procurement`, `supply chain` or `excel`**: talent sourcing is a recruiter's
+  skill (`talent-sourcing`), the others are boilerplate or an English verb. Excel resolves only through
+  qualified phrases ("Microsoft Excel", "advanced Excel", "proficient in Excel").
+- **`supplier management` and `supplier relationship management` are aliases of `vendor-management`**,
+  not a second canonical.
+- **`RFI` is not an acronym alias** (radio-frequency interference); `RFQ`/`RFP` are, uppercase only.
+  `MRP` resolves as an acronym only inside an operations-like category (`procurementCategories`).
+- CIPS is a credential, so it lives in `internal/dict/certification` and only affects CVs.
+
 ## The three sides of a canonical
 
 A canonical slug carries three things, all owned here because the canonical set is owned
@@ -123,4 +140,5 @@ nothing, because Russian postings write the term with a space or a hyphen.
 
 - `internal/dict/skilltag/` owns the dictionary parser and canonical vocabulary.
 - Adding a skill: add an alias→canonical mapping in the dictionary source. The canonical set is owned by `internal/dict/skilltag` alone — skills are a free source fact with no controlled `enrich` vocabulary (unlike regions/seniority/category, there is no `enrich.*Values` for skills).
+- **A phrase that is only a skill in some contexts is gated in the dictionary, never in `Parse`.** Add an entry to `phraseGates` (`industrial_maintenance.go`) keyed by the canonical: `requiresContext` (a regexp the text must also match), `allowedCategories` (a `WithAcronymCategory` that satisfies the gate instead), `excludes` (a longer phrase to erase first, because it names a different skill). `incident-response` needs a security context; `reliability-engineering` is the plant discipline, so SRE wording is erased and the rest needs an industrial category or the equipment phrase. `Parse` evaluates the one table and knows no canonical by name — a new `if m.canonical == …` in it is the thing this replaces. A surface that resolves only by its CAPITAL and only beside a context ("Cursor" beside another AI coding tool) goes in `casedContextPhrases` (`dictionaries_acronyms.go`) instead, and that tier is deliberately kept out of `aliasIndex`/`Aliases()`: as a bare spelling it is the ordinary word, and the glossary must not say "cursor" names the editor. Whether a phrase counts is a dictionary fact; the only home for it is one of these tables.
 - No LLM dependency — instant, deterministic.

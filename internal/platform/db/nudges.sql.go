@@ -103,18 +103,10 @@ SELECT n.id, n.user_id, n.job_id, n.kind,
        ns.quiet_hours_end AS quiet_hours_end,
        a.stage,
        (a.user_id IS NOT NULL)::bool AS application_exists,
-       -- The same last-activity rule ListFollowUpCandidates matched on, employer moves
-       -- included, so the re-check before send reaches the verdict MATCH did. The employer
-       -- term counts only while the application is applied: a candidate who cleared their
-       -- progress must not have an old employer move keep the follow-up alive.
-       GREATEST(a.applied_at, mail.newest_mail_at,
-                CASE WHEN a.applied_at IS NOT NULL THEN
-                (SELECT max(ev.occurred_at)
-                   FROM application_events ev
-                  WHERE ev.application_id = a.id
-                    AND ev.kind = 'stage_set'
-                    AND ev.source = 'employer'
-                    AND ev.retracted_at IS NULL) END)::timestamptz AS last_activity_at,
+       -- The same last-activity rule ListFollowUpCandidates matched on: the shared
+       -- application_last_activity (0324), so the re-check before send reaches the verdict
+       -- MATCH did. A missing applications row (LEFT JOIN, no match) yields NULL, as before.
+       application_last_activity(a)::timestamptz AS last_activity_at,
        COALESCE(mail.suggestion_pending, false)::boolean AS has_pending_suggestion,
        mail_recipient(u.email, u.email_verified, u.last_active_at, u.banned_at)::text AS account_email,
        u.timezone AS timezone,
@@ -127,11 +119,10 @@ LEFT JOIN notification_settings ns ON ns.user_id = n.user_id
 LEFT JOIN applications a ON a.user_id = n.user_id AND a.job_id = n.job_id
 LEFT JOIN telegram_links tl ON tl.user_id = n.user_id AND u.banned_at IS NULL
 LEFT JOIN LATERAL (
-    SELECT max(e.received_at) FILTER (WHERE e.job_id = n.job_id)               AS newest_mail_at,
-           bool_or(e.suggested_job_id = n.job_id AND e.application_id IS NULL) AS suggestion_pending
+    SELECT bool_or(e.suggested_job_id = n.job_id AND e.application_id IS NULL) AS suggestion_pending
       FROM emails e
      WHERE e.user_id = n.user_id
-       AND (e.job_id = n.job_id OR e.suggested_job_id = n.job_id)
+       AND e.suggested_job_id = n.job_id AND e.application_id IS NULL
        AND e.deleted_at IS NULL AND e.direction = 'incoming'
 ) mail ON true
 WHERE n.id = $1
@@ -385,30 +376,20 @@ func (q *Queries) ListAutoApplySubmittedCandidates(ctx context.Context, windowDa
 
 const listFollowUpCandidates = `-- name: ListFollowUpCandidates :many
 SELECT a.user_id, a.job_id, a.stage,
-       GREATEST(a.applied_at, mail.newest_mail_at, emp.newest_move_at)::timestamptz AS last_activity_at,
+       application_last_activity(a)::timestamptz AS last_activity_at,
        COALESCE(mail.suggestion_pending, false)::boolean AS has_pending_suggestion
 FROM applications a
 JOIN notification_settings ns ON ns.user_id = a.user_id AND ns.enabled
 JOIN jobs j ON j.id = a.job_id AND j.closed_at IS NULL
 LEFT JOIN LATERAL (
-    SELECT max(e.received_at) FILTER (WHERE e.job_id = a.job_id)                  AS newest_mail_at,
-           bool_or(e.suggested_job_id = a.job_id AND e.application_id IS NULL)    AS suggestion_pending
+    SELECT bool_or(e.suggested_job_id = a.job_id AND e.application_id IS NULL)    AS suggestion_pending
       FROM emails e
      WHERE e.user_id = a.user_id
-       AND (e.job_id = a.job_id OR e.suggested_job_id = a.job_id)
+       AND e.suggested_job_id = a.job_id AND e.application_id IS NULL
        AND e.deleted_at IS NULL AND e.direction = 'incoming'
 ) mail ON true
-LEFT JOIN LATERAL (
-    SELECT max(ev.occurred_at) AS newest_move_at
-      FROM application_events ev
-     WHERE ev.application_id = a.id
-       AND ev.kind = 'stage_set'
-       AND ev.source = 'employer'
-       AND ev.retracted_at IS NULL
-) emp ON true
 WHERE a.applied_at IS NOT NULL
-  AND GREATEST(a.applied_at, mail.newest_mail_at, emp.newest_move_at)
-      > now() - make_interval(days => $1::int)
+  AND application_last_activity(a) > now() - make_interval(days => $1::int)
 `
 
 type ListFollowUpCandidatesRow struct {
@@ -425,8 +406,11 @@ type ListFollowUpCandidatesRow struct {
 // backlog as nudges). Returns the raw ingredients for silence.StateFor —
 // the silence verdict itself is a Go-side decision, not a SQL one, same as every
 // other silence-state reader in this codebase.
-// The employer's newest move in their freehire pipeline counts as activity, as in
-// ListUserJobs; a stage the candidate typed does not.
+//
+// The activity clock is application_last_activity (0324), the one definition the
+// board, the drawer, the weekly digest and the ghost signal read. The JOIN below
+// still requires an OPEN posting: a closed application is settled by
+// SettleClosedApplications and is nobody's to chase.
 func (q *Queries) ListFollowUpCandidates(ctx context.Context, windowDays int32) ([]ListFollowUpCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, listFollowUpCandidates, windowDays)
 	if err != nil {

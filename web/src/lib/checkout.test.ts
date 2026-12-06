@@ -1,0 +1,91 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openCheckout } from './checkout';
+import { beginCheckoutTracking } from './purchaseTracking';
+
+const { billingCheckout, billingAttempts, track, user } = vi.hoisted(() => ({
+  billingCheckout: vi.fn(),
+  billingAttempts: vi.fn(),
+  track: vi.fn(),
+  user: { value: { id: 7 } as { id: number } | null },
+}));
+vi.mock('./api.js', () => ({ api: { billingCheckout, billingAttempts } }));
+vi.mock('./analytics.js', () => ({ track }));
+vi.mock('./auth.svelte.js', () => ({ currentUser: () => user.value }));
+
+function storage() {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+    removeItem: (key: string) => {
+      values.delete(key);
+    },
+  };
+}
+const session = storage();
+const attempt = { id: 'ch_x', date: new Date().toISOString(), amount_cents: 500, currency: 'usd', status: 'succeeded' };
+const pending = () => JSON.parse(session.getItem('fh:checkout') ?? 'null');
+
+// The `unit` project runs in plain Node with no `window`: one is stubbed so the redirect has
+// somewhere to land, and the test reads it back.
+const navigated = vi.fn();
+beforeEach(() => {
+  vi.clearAllMocks();
+  user.value = { id: 7 };
+  // A marker left by an earlier attempt: it must not outlive this one.
+  beginCheckoutTracking(7, ['ch_older'], session, Date.now() - 1000);
+  vi.stubGlobal('sessionStorage', session);
+  vi.stubGlobal('window', {
+    location: {
+      set href(url: string) {
+        navigated(url);
+      },
+    },
+  });
+  billingAttempts.mockResolvedValue([{ ...attempt, id: 'ch_before' }]);
+  billingCheckout.mockResolvedValue({ url: 'https://checkout.example/s' });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('openCheckout', () => {
+  it('records the intent, arms the purchase for the account, then opens the session', async () => {
+    await openCheckout('price_m');
+    expect(track).toHaveBeenCalledWith('checkout_start', { price_id: 'price_m' });
+    expect(billingAttempts).toHaveBeenCalledOnce();
+    expect(pending()).toMatchObject({ userId: 7, chargeIds: ['ch_before'] });
+    expect(Date.now() - pending().started).toBeLessThan(5000);
+    expect(billingCheckout).toHaveBeenCalledWith('price_m');
+    expect(navigated).toHaveBeenCalledWith('https://checkout.example/s');
+  });
+
+  it('disarms when the session is not created, and rethrows for the caller to word', async () => {
+    billingCheckout.mockRejectedValue(new Error('down'));
+    await expect(openCheckout('price_m')).rejects.toThrow('down');
+    expect(track).toHaveBeenCalledWith('checkout_start', { price_id: 'price_m' });
+    expect(pending()).toBeNull();
+  });
+
+  it('clears a stale marker when nobody is signed in', async () => {
+    user.value = null;
+    await openCheckout('price_m');
+    expect(billingCheckout).toHaveBeenCalledWith('price_m');
+    expect(pending()).toBeNull();
+  });
+
+  it('never lets a failing attribution read stop the payment', async () => {
+    billingAttempts.mockRejectedValue(new Error('down'));
+    await openCheckout('price_m');
+    expect(billingCheckout).toHaveBeenCalledWith('price_m');
+    expect(pending()).toBeNull();
+  });
+
+  it('is inert without a window: the intent is still recorded, no read, no redirect crash', async () => {
+    vi.stubGlobal('sessionStorage', undefined);
+    await openCheckout('price_m');
+    expect(track).toHaveBeenCalledWith('checkout_start', { price_id: 'price_m' });
+    expect(billingAttempts).not.toHaveBeenCalled();
+    expect(billingCheckout).toHaveBeenCalledWith('price_m');
+  });
+});

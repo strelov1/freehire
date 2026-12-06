@@ -80,8 +80,7 @@ func (paycorProber) readListing(ctx context.Context, c httpClient, clientID stri
 	}
 	seen := map[string]bool{}
 	placeholderSeen := map[string]bool{}
-	var visit func(*html.Node)
-	visit = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode && n.Data == "title" && title == "" && n.FirstChild != nil {
 			title = n.FirstChild.Data
 		}
@@ -104,11 +103,7 @@ func (paycorProber) readListing(ctx context.Context, c httpClient, clientID stri
 				}
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			visit(ch)
-		}
-	}
-	visit(root)
+	})
 	return ids, placeholderTitles, title, nil
 }
 
@@ -120,16 +115,11 @@ func paycorListingTitle(n *html.Node) string {
 		}
 	}
 	var title strings.Builder
-	var visit func(*html.Node)
-	visit = func(node *html.Node) {
+	walk(n, func(node *html.Node) {
 		if node.Type == html.TextNode {
 			title.WriteString(node.Data)
 		}
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			visit(child)
-		}
-	}
-	visit(n)
+	})
 	return strings.TrimSpace(title.String())
 }
 

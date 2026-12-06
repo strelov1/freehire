@@ -328,6 +328,7 @@ func (workdayProber) boardID(seedToken string) string {
 
 // probers maps a provider key to its prober. Adding an ATS is one entry here plus the prober type.
 var probers = map[string]prober{
+	"umantis":           umantisProber{},
 	"adp":               adpProber{},
 	"adpmyjobs":         adpMyJobsProber{},
 	"greenhouse":        greenhouseProber{},

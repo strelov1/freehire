@@ -24,8 +24,7 @@ func (careerplugProber) probe(ctx context.Context, c httpClient, slug string) (s
 		return "", 0, nil
 	}
 	ids := map[string]bool{}
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode && n.Data == "a" {
 			for _, a := range n.Attr {
 				if a.Key == "href" {
@@ -35,11 +34,7 @@ func (careerplugProber) probe(ctx context.Context, c httpClient, slug string) (s
 				}
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			walk(ch)
-		}
-	}
-	walk(root)
+	})
 	if len(ids) == 0 {
 		return "", 0, nil
 	}
