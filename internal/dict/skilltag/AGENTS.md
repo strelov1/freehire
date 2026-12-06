@@ -38,7 +38,7 @@ Danish, German, Dutch, French, Spanish, Portuguese and Polish: change management
 service design, applied improv. Like procurement, its canonicals are derived into
 `nonCorroboratingPhrases`. Rules that are easy to undo by accident:
 
-- **Homonyms are masked per canonical** (`phraseHomonyms` in `skilltag.go`), not dropped: the ITIL
+- **Homonyms are masked per canonical** (`phraseGates` in `skilltag.go`), not dropped: the ITIL
   change desk ("incident, problem and change management", "IT change management"), API and
   microservice "service design", "machine learning design", the payment facilitator and the
   "leadership development opportunities" perk are blanked only while their own canonical is read.
@@ -52,23 +52,6 @@ service design, applied improv. Like procurement, its canonicals are derived int
 - **"Stakeholder engagement" is an alias of `stakeholder-management`**, and "AI change
   management" of `ai-enablement`, not new canonicals. `stakeholder-management` is
   non-corroborating too: every coordinating role names it.
-
-## Procurement vocabulary
-
-`procurement.go` holds the buyer's craft (strategic sourcing, purchase orders, inventory and
-supply-chain management, category management, spend analysis, `rfx`, `mrp`, `excel`), mined from
-live Purchasing/Procurement Specialist postings. Its canonicals are derived into
-`nonCorroboratingPhrases`: a duty names the posting's trade, not a technology, so none may lift the
-gate off `ai` or `crm`. Rules that are easy to undo by accident:
-
-- **No bare `sourcing`, `procurement`, `supply chain` or `excel`**: talent sourcing is a recruiter's
-  skill (`talent-sourcing`), the others are boilerplate or an English verb. Excel resolves only through
-  qualified phrases ("Microsoft Excel", "advanced Excel", "proficient in Excel").
-- **`supplier management` and `supplier relationship management` are aliases of `vendor-management`**,
-  not a second canonical.
-- **`RFI` is not an acronym alias** (radio-frequency interference); `RFQ`/`RFP` are, uppercase only.
-  `MRP` resolves as an acronym only inside an operations-like category (`procurementCategories`).
-- CIPS is a credential, so it lives in `internal/dict/certification` and only affects CVs.
 
 ## The three sides of a canonical
 

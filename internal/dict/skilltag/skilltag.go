@@ -60,7 +60,7 @@ var sepRE = regexp.MustCompile(`[-_\s]+`)
 // HTML tags, so hrefs inside <a …> are already gone and only visible link text remains).
 var urlRE = regexp.MustCompile(`(?i)\b(?:https?://|www\.)\S+`)
 
-const codingAssistant = `(?i:\b(?:claude(?: code)?|github copilot|codex|windsurf)\b)`
+const codingAssistant = `(?i:\b(?:claude(?:\s+code)?|github\s+copilot|codex|windsurf)\b)`
 const toolListSeparator = `[\s,、，・/]+(?:(?i:and|or)\s+)?`
 
 // besideAnotherCodingTool is the context a bare "Cursor" needs: named in a list with another

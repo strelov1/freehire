@@ -139,6 +139,7 @@ func TestCasedContextPhrasesNeedCaseAndContext(t *testing.T) {
 		"Claude Code and Cursor",
 		"Cursor and Codex are both installed.",
 		"Cursor/ Claude Code",
+		"Cursor, GitHub\nCopilot",
 	} {
 		if got := Parse(s); !slices.Contains(got, "cursor") {
 			t.Errorf("Parse(%q) = %v, missing cursor", s, got)
