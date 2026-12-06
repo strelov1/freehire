@@ -6,6 +6,7 @@ import { resolveSeeAlsoMark } from '#lib/seeAlsoMark.js';
 import { serverApi } from '#lib/server/api.js';
 import { rethrowUpstream } from '#lib/server/upstream.js';
 import type { FacetCounts, Job } from '#lib/types.js';
+import type { paths } from '#lib/generated/api.js';
 import type { PageServerLoad } from './$types';
 import { must } from '#lib/utils.js';
 
@@ -92,11 +93,36 @@ async function buildSeeAlso(job: Job, api: Api): Promise<SeeAlsoCard[]> {
   });
 }
 
+// A single literal path segment: not nested ("a/b") and not a parameter ("{slug}").
+type LiteralSegment<W extends string> = W extends `${string}/${string}` | `{${string}` ? never : W;
+
+// Static API routes under /jobs/ (from the OpenAPI contract), e.g. "changes".
+type ContractJobRoute = {
+  [P in keyof paths]: P extends `/jobs/${infer W}` ? LiteralSegment<W> : never;
+}[keyof paths];
+
+// Backend routes under /jobs/ that are not job slugs. "sitemap" is served
+// outside the contract (sitemap.go), so it is listed by hand.
+const RESERVED_SLUGS = ['changes', 'find', 'search', 'facets', 'resolve', 'sitemap'] as const satisfies readonly (
+  | ContractJobRoute
+  | 'sitemap'
+)[];
+
+// Fails type-checking when the contract gains a /jobs/<word> route missing above.
+const reservedCoversContract: Exclude<ContractJobRoute, (typeof RESERVED_SLUGS)[number]> extends never ? true : never =
+  true;
+void reservedCoversContract;
+
+const isReservedSlug = (slug: string) => (RESERVED_SLUGS as readonly string[]).includes(slug.toLowerCase());
+
 // Server-render the job detail: fetch by slug so the article content is in the
 // initial HTML. All fetches stay awaited (not streamed) so every section is in
 // the SSR HTML for internal-link crawlability.
 export const load: PageServerLoad = async ({ params, fetch, url }) => {
   const api = serverApi(fetch);
+  if (isReservedSlug(params.slug)) {
+    error(404, 'Job not found');
+  }
 
   const jobPromise = api.getJob(params.slug).catch((e) => {
     if (e instanceof ApiError && e.status === 404) error(404, 'Job not found');

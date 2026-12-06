@@ -40,15 +40,15 @@ var browserUseProviders = map[string]bool{
 	"lever": true,
 }
 
-// agentTargetURL is the page the cloud agent is told to open for a posting. Not simply the
-// posting URL: Lever's form lives at the posting URL plus /apply (see layout.go), and the
-// wrong URL would park a page that has no form on it.
-func agentTargetURL(provider, postingURL string) string {
-	layout, ok := layoutFor(provider)
+// agentTargetURL is the page the cloud agent is told to open for a posting: the same form
+// page the local browser opens (formURL) for a platform with a layout. A platform without one
+// gets its posting URL, as before; the agent runs in browser-use's network, not ours.
+func agentTargetURL(claimed autoapply.Claimed) (string, error) {
+	layout, ok := layoutFor(claimed.Provider)
 	if !ok {
-		return postingURL
+		return claimed.JobURL, nil
 	}
-	return layout.applyURL(postingURL)
+	return layout.formURL(claimed.ExternalID, claimed.JobURL)
 }
 
 // browserUseOutcome is the terminal signal buildTask asks the agent's report to end with.
