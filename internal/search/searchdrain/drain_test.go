@@ -110,7 +110,7 @@ func TestDrainRejectsInvalidBatchSize(t *testing.T) {
 	}
 }
 
-func TestDrainReapsOnceAcrossWaves(t *testing.T) {
+func TestDrainDoesNotRunHousekeeping(t *testing.T) {
 	store := queuedIndexStore(1, 2, 3, 4)
 	_, _, err := Drain(context.Background(), Runner{Store: store, Indexer: newFakeIndexer()}, DeletionRunner{
 		Store: newFakeDeleteStore(), Deleter: &fakeDeleter{},
@@ -118,7 +118,7 @@ func TestDrainReapsOnceAcrossWaves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(store.reapCalls) != 1 || len(store.pending) != 0 {
+	if len(store.reapCalls) != 0 || len(store.pending) != 0 {
 		t.Fatalf("reap calls=%v, pending=%d", store.reapCalls, len(store.pending))
 	}
 }
@@ -146,5 +146,30 @@ func TestDrainStopsBetweenWavesWhenAsked(t *testing.T) {
 	}
 	if len(store.pending) == 0 {
 		t.Fatal("what was not reached must stay queued")
+	}
+}
+
+func TestDrainRechecksRemovalsWhileIndexingBacklog(t *testing.T) {
+	store := queuedIndexStore(1, 2, 3, 4)
+	removals := newFakeDeleteStore(11)
+	var events []string
+	runner := Runner{Store: store, Indexer: indexBatchFunc(func(context.Context, []db.Job) error {
+		events = append(events, "index")
+		removals.pending = append(removals.pending, Claimed{OutboxID: 12, JobID: 12})
+		return nil
+	})}
+	deletions := DeletionRunner{Store: removals, Deleter: deleteBatchFunc(func(context.Context, []int64) error {
+		events = append(events, "delete")
+		return nil
+	})}
+	opts := deleteOptions()
+	opts.MaxPerRun = 4
+	_, deleted, err := Drain(context.Background(), runner, deletions, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"delete", "index", "delete", "index"}
+	if !reflect.DeepEqual(events, want) || deleted.Deleted != 2 {
+		t.Fatalf("waves=%v deleted=%d, want %v and 2 removals", events, deleted.Deleted, want)
 	}
 }

@@ -55,6 +55,7 @@ func run() int {
 	// prober must support it), 2 = provider plus seed path.
 	pace := flag.Float64("pace", 0, "cap the probe rate at this many requests per second (0 = unpaced)")
 	workers := flag.Int("workers", defaultProbeWorkers, "concurrent probes in flight")
+	probeTimeout := flag.Duration("probe-timeout", 60*time.Second, "deadline for each board probe, including identity checks")
 	apply := flag.Bool("apply", false, "actually add the boards it kept; without it the run only reports")
 	auditFeeds := flag.Bool("audit-feeds", false, "compare documented feeds with the current adapter (scalis, teamtailor); read-only JSON lines")
 	auditLimit := flag.Int("audit-limit", 20, "maximum boards for -audit-feeds; uses the catalog when no seed is supplied")
@@ -73,6 +74,10 @@ func run() int {
 	}
 	if *workers < 1 {
 		log.Printf("harvest-boards: -workers must be at least 1")
+		return 2
+	}
+	if *probeTimeout <= 0 {
+		log.Printf("harvest-boards: -probe-timeout must be positive")
 		return 2
 	}
 	if *auditFeeds {
@@ -148,7 +153,7 @@ func run() int {
 	log.Printf("harvest-boards: %s candidates=%d existing=%d new-candidates=%d",
 		provider, len(raw), len(existing), len(candidates))
 
-	kept, failures, mismatches := probeAll(ctx, client, p, candidates, expected, *workers)
+	kept, failures, mismatches := probeAll(ctx, client, p, candidates, expected, *workers, *probeTimeout)
 	log.Printf("harvest-boards: live boards found=%d probe-failures=%d mismatches=%d refused=%d answered=%d",
 		len(kept), failures, mismatches, client.refused(), client.answered())
 	if exit, stop, msg := probeVerdict(len(candidates), len(kept), failures, mismatches, client.refused(), client.answered()); stop {
@@ -309,7 +314,7 @@ func resolveSeeds(ctx context.Context, r seedResolver, c httpClient, tokens []st
 // (chooseCompany), and/or the id of a posting the board should carry.
 // Mismatches are counted apart from failures: a wave of mismatches means the candidates or the
 // prober's name extraction are wrong, which the failure count would hide.
-func probeAll(ctx context.Context, client httpClient, p prober, candidates []string, expected map[string]expectation, workers int) ([]entry, int, int) {
+func probeAll(ctx context.Context, client httpClient, p prober, candidates []string, expected map[string]expectation, workers int, timeout time.Duration) ([]entry, int, int) {
 	sem := make(chan struct{}, workers)
 	var (
 		mu         sync.Mutex
@@ -324,6 +329,8 @@ func probeAll(ctx context.Context, client httpClient, p prober, candidates []str
 		go func(slug string) {
 			defer wg.Done()
 			defer func() { <-sem }()
+			ctx, cancel := context.WithTimeout(ctx, timeout)
+			defer cancel()
 			want := expected[slug]
 			var (
 				name string
@@ -334,6 +341,9 @@ func probeAll(ctx context.Context, client httpClient, p prober, candidates []str
 				name, n, err = sp.probeSeeded(ctx, client, slug, want.company)
 			} else {
 				name, n, err = p.probe(ctx, client, slug)
+			}
+			if err == nil {
+				err = ctx.Err()
 			}
 			if err != nil {
 				log.Printf("harvest-boards: probe %s: %v", slug, err)
@@ -346,7 +356,21 @@ func probeAll(ctx context.Context, client httpClient, p prober, candidates []str
 				return
 			}
 			// The board is live. It still has to be the board we were looking for.
-			if reason := mismatchReason(ctx, client, p, slug, name, want); reason != "" {
+			reason, err := mismatchReason(ctx, client, p, slug, name, want)
+			// The identity check makes requests of its own under the same deadline. One that
+			// ran out (a cancelled context, or a pacer that could not admit the request before
+			// it) is a failed probe, never a fallback to the weaker name check.
+			if err == nil {
+				err = ctx.Err()
+			}
+			if err != nil {
+				log.Printf("harvest-boards: probe %s: identity check: %v", slug, err)
+				mu.Lock()
+				failures++
+				mu.Unlock()
+				return
+			}
+			if reason != "" {
 				log.Printf("harvest-boards: %s: %s — skipped", slug, reason)
 				mu.Lock()
 				mismatches++
