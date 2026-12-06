@@ -19,6 +19,15 @@ export function beginCheckoutTracking(
   }
 }
 
+/** Drop an armed checkout, so nothing later is attributed to it. */
+export function cancelCheckoutTracking(store: CheckoutStore): void {
+  try {
+    store.removeItem(key);
+  } catch {
+    // Analytics must not prevent checkout when storage is unavailable.
+  }
+}
+
 export function claimCheckoutPurchase(
   userId: number,
   attempts: BillingPaymentAttempt[],
@@ -54,7 +63,7 @@ export function claimCheckoutPurchase(
     );
     if (!charge) return null;
     const value = minorUnitsValue(charge.amount_cents, charge.currency);
-    store.removeItem(key);
+    cancelCheckoutTracking(store);
     return { transaction_id: charge.id, value, currency: charge.currency.toUpperCase() };
   } catch {
     return null;

@@ -3,8 +3,8 @@
   import { page } from '$app/state';
   import { ApiError, api } from '#lib/api.js';
   import { promptSignIn } from '#lib/signin.js';
+  import { openCheckout } from '#lib/checkout.js';
   import { formatMinorUnits } from '#lib/money.js';
-  import { PRICE_INCREASE_LABEL, upcomingCents } from '#lib/priceIncrease.js';
   import { isAuthenticated } from '#lib/auth.svelte.js';
   import { PRO_PERKS } from '#lib/proPerks.js';
   import Seo from '#lib/components/Seo.svelte';
@@ -168,8 +168,7 @@
     busy = true;
     error = null;
     try {
-      const { url } = await api.billingCheckout(ultraChosen.id);
-      window.location.href = url;
+      await openCheckout(ultraChosen.id);
     } catch {
       error = 'Checkout is not available right now. Please try again in a moment.';
       busy = false;
@@ -211,8 +210,7 @@
     }
 
     try {
-      const { url } = await api.billingCheckout(price.id);
-      window.location.href = url;
+      await openCheckout(price.id);
     } catch {
       error = 'Checkout is not available right now. Please try again in a moment.';
       busy = false;
@@ -339,19 +337,10 @@
       <div class="flex flex-col gap-1">
         <h2 class="text-lg font-semibold">Pro</h2>
         {#if chosen}
-          {@const next = upcomingCents(chosen)}
           <p class="text-3xl font-semibold tracking-tight">
-            {#if next}<s class="mr-1 text-xl font-normal text-muted-foreground"
-                >{formatMinorUnits(next, chosen.currency, undefined, { trimWhole: true })}</s
-              >{/if}
             {money(chosen)}
             <span class="text-base font-normal text-muted-foreground">/ {per(chosen)}</span>
           </p>
-          {#if next}
-            <p class="text-sm font-medium text-brand">
-              Price goes up on {PRICE_INCREASE_LABEL}. Subscribe now and keep {money(chosen)}.
-            </p>
-          {/if}
         {:else}
           <p class="text-3xl font-semibold tracking-tight text-muted-foreground">—</p>
         {/if}
