@@ -18,7 +18,7 @@ describe('formatMinorUnits', () => {
       [500, 'isk', 5],
       [500, '', 5],
     ] as const) {
-      expect(formatMinorUnits(minor, code, 'en')).toBe(asCurrency(value, code ? code.toUpperCase() : 'USD'));
+      expect(formatMinorUnits(minor, code)).toBe(asCurrency(value, code ? code.toUpperCase() : 'USD'));
     }
   });
 

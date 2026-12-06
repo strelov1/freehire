@@ -1,6 +1,5 @@
 import { api } from './api.js';
 import { track } from './analytics';
-import { currentUser } from './auth.svelte.js';
 import { beginCheckoutTracking, cancelCheckoutTracking } from './purchaseTracking';
 
 /** The tab's session storage, or null where there is none or the browser refuses access:
@@ -13,8 +12,8 @@ function checkoutStore(): Storage | null {
   }
 }
 
-/** Arm the purchase attribution for the signed-in account, or clear a stale marker when
- *  there is none. Never throws: this is analytics, and it must not stand in the way of
+/** Arm the purchase attribution for the account the server says is signed in, or clear a
+ *  stale marker when there is none. Never throws: this is analytics, and it must not stand in the way of
  *  the payment that follows. */
 async function armCheckout(priceID: string | undefined): Promise<void> {
   // Intent, recorded before the answer: this is the step between reaching the plan page
@@ -25,18 +24,17 @@ async function armCheckout(priceID: string | undefined): Promise<void> {
   const store = checkoutStore();
   if (!store) return;
   try {
-    // Read before the await: `page.data` is what the signed-in account is known by here.
-    const userId = currentUser()?.id;
-    const attempts = await api.billingAttempts();
-    // An earlier checkout's marker must not outlive this attempt, whoever is signed in:
-    // a later unrelated charge would otherwise be attributed to it.
+    // The account comes from the server, not the page: the cookie this checkout is paid with
+    // may belong to an account another tab signed in to since this page loaded. Signed out,
+    // the read throws and the marker is cleared below.
+    const [user, attempts] = await Promise.all([api.me(), api.billingAttempts()]);
+    // An earlier checkout's marker must not outlive this attempt.
     cancelCheckoutTracking(store);
-    if (userId !== undefined)
-      beginCheckoutTracking(
-        userId,
-        attempts.map((a) => a.id),
-        store,
-      );
+    beginCheckoutTracking(
+      user.id,
+      attempts.map((a) => a.id),
+      store,
+    );
   } catch {
     cancelCheckoutTracking(store);
   }

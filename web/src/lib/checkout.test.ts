@@ -2,15 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openCheckout } from './checkout';
 import { beginCheckoutTracking } from './purchaseTracking';
 
-const { billingCheckout, billingAttempts, track, user } = vi.hoisted(() => ({
+const { billingCheckout, billingAttempts, me, track } = vi.hoisted(() => ({
   billingCheckout: vi.fn(),
   billingAttempts: vi.fn(),
+  me: vi.fn(),
   track: vi.fn(),
-  user: { value: { id: 7 } as { id: number } | null },
 }));
-vi.mock('./api.js', () => ({ api: { billingCheckout, billingAttempts } }));
+vi.mock('./api.js', () => ({ api: { billingCheckout, billingAttempts, me } }));
 vi.mock('./analytics.js', () => ({ track }));
-vi.mock('./auth.svelte.js', () => ({ currentUser: () => user.value }));
 
 function storage() {
   const values = new Map<string, string>();
@@ -33,7 +32,7 @@ const pending = () => JSON.parse(session.getItem('fh:checkout') ?? 'null');
 const navigated = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
-  user.value = { id: 7 };
+  me.mockResolvedValue({ id: 7 });
   // A marker left by an earlier attempt: it must not outlive this one.
   beginCheckoutTracking(7, ['ch_older'], session, Date.now() - 1000);
   vi.stubGlobal('sessionStorage', session);
@@ -68,10 +67,17 @@ describe('openCheckout', () => {
   });
 
   it('clears a stale marker when nobody is signed in', async () => {
-    user.value = null;
+    me.mockRejectedValue(new Error('401'));
     await openCheckout('price_m');
     expect(billingCheckout).toHaveBeenCalledWith('price_m');
     expect(pending()).toBeNull();
+  });
+
+  it('arms for the account the server reports, not the one the page loaded with', async () => {
+    // Another tab signed in as account 8 since this page rendered for account 7.
+    me.mockResolvedValue({ id: 8 });
+    await openCheckout('price_m');
+    expect(pending()).toMatchObject({ userId: 8 });
   });
 
   it('never lets a failing attribution read stop the payment', async () => {
