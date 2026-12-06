@@ -185,6 +185,7 @@ func run() int {
 	// (or age-expiring) the rest of the catalogue in the same run.
 	sourceFilter := flag.String("source", "", "restrict this run to one source, for debugging (empty = every eligible source)")
 	jobIDsFlag := flag.String("job-ids", "", "probe only these comma-separated IDs (max 500); skips all bulk expiry")
+	requested := flag.Bool("requested", false, "probe the jobs visitors queued by opening them (claims up to LIVENESS_REQUESTED_MAX, default 500); exclusive with -job-ids and -source")
 	flag.Parse()
 	explicitJobIDs := false
 	flag.Visit(func(f *flag.Flag) {
@@ -194,6 +195,10 @@ func run() int {
 	})
 	if explicitJobIDs && *jobIDsFlag == "" {
 		log.Print("liveness: explicit job-ids must not be empty")
+		return 1
+	}
+	if *requested && (explicitJobIDs || *sourceFilter != "") {
+		log.Print("liveness: -requested cannot be combined with -job-ids or -source")
 		return 1
 	}
 	jobIDs, err := parseProbeJobIDs(*jobIDsFlag)
@@ -213,7 +218,13 @@ func run() int {
 	// Single-flight: hold a session-scoped advisory lock on a dedicated connection
 	// for the whole run so overlapping cron invocations can't strike the same orphan
 	// twice within one burst. A run that can't take the lock exits cleanly.
-	release, locked, err := worker.TryLock(ctx, pool, worker.LivenessLockKey)
+	// A -requested run takes its own key: it serializes requested runs among themselves, and the
+	// check below makes them yield to a running full run.
+	lockKey := worker.LivenessLockKey
+	if *requested {
+		lockKey = worker.LivenessRequestedLockKey
+	}
+	release, locked, err := worker.TryLock(ctx, pool, lockKey)
 	if err != nil {
 		log.Printf("liveness lock: %v", err)
 		return 1
@@ -223,6 +234,36 @@ func run() int {
 		return 0
 	}
 	defer release()
+
+	if *requested {
+		// The full run's strike and a requested strike must not land minutes apart: that
+		// would collapse the two-consecutive-reads grace LivenessLockKey protects. So a
+		// requested run yields to a running full run. LivenessRequestedLockKey above only
+		// serializes requested runs among themselves; this one is checked and let go at once.
+		releaseFull, fullFree, err := worker.TryLock(ctx, pool, worker.LivenessLockKey)
+		if err != nil {
+			log.Printf("liveness lock: %v", err)
+			return 1
+		}
+		releaseFull()
+		if !fullFree {
+			log.Print("liveness: a full run is active — -requested exiting without claiming")
+			return 0
+		}
+		// The claim marks the rows probed, so an uncertain verdict is not retried until a
+		// view at least 6 h later re-queues the job (see RequestLivenessProbe).
+		claimed, err := queries.ClaimLivenessProbeRequests(ctx, requestedMax())
+		if err != nil {
+			log.Printf("liveness: claim requested probes: %v", err)
+			return 1
+		}
+		if len(claimed) == 0 {
+			log.Print("liveness: no requested probes pending")
+			return 0
+		}
+		log.Printf("liveness: claimed %d requested probes", len(claimed))
+		jobIDs = claimed
+	}
 
 	// The candidate set is "every open job whose source is not a registered ATS
 	// provider" — the taxonomy keys are the exclusion list, so a new adapter never
@@ -401,6 +442,21 @@ func run() int {
 	// Last, because they are slow: each paces itself against its own site (see paced.go),
 	// side by side.
 	st.applyPacedPasses(ctx, queries, pacedStale, paced)
+
+	if *requested {
+		// Claimed jobs a paced pass never reached (cut by its per-run cap or a refusal) go
+		// back to the queue; ones the targeted selection dropped as ineligible stay probed.
+		if ids := st.skippedIDs(); len(ids) > 0 {
+			rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+			if err := queries.ReleaseLivenessProbeRequests(rctx, ids); err != nil {
+				st.failed.Add(1)
+				log.Printf("liveness: release %d unprobed requests: %v", len(ids), err)
+			} else {
+				log.Printf("liveness: released %d unprobed requests back to the queue", len(ids))
+			}
+			cancel()
+		}
+	}
 
 	probed, closed, struck, failed := st.probed.Load(), st.closed.Load(), st.struck.Load(), st.failed.Load()
 	log.Printf("liveness done: probed=%d closed=%d struck=%d failed=%d", probed, closed, struck, failed)

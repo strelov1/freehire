@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/job/liveness"
 )
@@ -94,5 +95,20 @@ func TestEveryProbedSourceHasExactlyOneEvidencePath(t *testing.T) {
 		if paths != 1 {
 			t.Errorf("%q reaches %d evidence paths, want 1", src, paths)
 		}
+	}
+}
+
+func TestApplyPacedRecordsSkippedIDs(t *testing.T) {
+	var cands []candidate
+	for i := int64(1); i <= 5; i++ {
+		cands = append(cands, candidate{id: i, source: "x"})
+	}
+	var st stats
+	// Cap of 3 skips two; the refusal on the first probe skips the other two it had kept.
+	p := pacedPass{source: "x", interval: time.Millisecond, maxPerRun: 3,
+		check: func(context.Context, candidate) pacedVerdict { return pacedVerdict{refused: true} }}
+	st.applyPaced(context.Background(), nil, cands, p)
+	if got := st.skippedIDs(); len(got) != 5 {
+		t.Fatalf("skipped = %v, want all 5 IDs", got)
 	}
 }

@@ -34,6 +34,8 @@ func (f *fakeGoStore) GetJobBySlug(_ context.Context, slug string) (db.Job, erro
 
 func (f *fakeGoStore) ListJobsBySlugCode(context.Context, string) ([]db.Job, error) { return nil, nil }
 
+func (f *fakeGoStore) RequestLivenessProbe(context.Context, int64) error { return nil }
+
 func (f *fakeGoStore) RecordJobOutboundClick(_ context.Context, p db.RecordJobOutboundClickParams) error {
 	f.clicks = append(f.clicks, p)
 	return f.recordErr

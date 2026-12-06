@@ -207,3 +207,43 @@ RETURNING jobs.id, b.strikes AS liveness_strikes, jobs.closed_at;
 UPDATE job_activity
 SET liveness_strikes = 0
 WHERE job_id = sqlc.arg(id) AND liveness_strikes <> 0;
+
+-- name: RequestLivenessProbe :exec
+-- Queues one job for a liveness probe when a visitor opens it. A pending request is never
+-- rewritten (no write per page view), and a probed one is re-armed only after 6 hours, so a
+-- popular posting costs at most four probes a day. The caller owns eligibility. The NOT EXISTS
+-- guard keeps a view of a pending or recent job from touching (locking, WAL-logging) its row;
+-- the conflict clause only decides the rare race and the re-arm.
+INSERT INTO liveness_probe_requests (job_id)
+SELECT @job_id::bigint
+WHERE NOT EXISTS (
+    SELECT 1 FROM liveness_probe_requests
+    WHERE job_id = @job_id
+      AND (probed_at IS NULL OR probed_at >= now() - interval '6 hours')
+)
+ON CONFLICT (job_id) DO UPDATE
+SET requested_at = now(), probed_at = NULL
+WHERE liveness_probe_requests.probed_at IS NOT NULL
+  AND liveness_probe_requests.probed_at < now() - interval '6 hours';
+
+-- name: ClaimLivenessProbeRequests :many
+-- Claims the oldest pending requests for one `liveness -requested` run: marks them probed and
+-- returns their job ids. SKIP LOCKED keeps two claimers from taking the same row.
+UPDATE liveness_probe_requests
+SET probed_at = now()
+WHERE job_id IN (
+    SELECT r.job_id
+    FROM liveness_probe_requests r
+    WHERE r.probed_at IS NULL
+    ORDER BY r.requested_at
+    LIMIT @lim
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING job_id;
+
+-- name: ReleaseLivenessProbeRequests :exec
+-- Puts claimed requests back in the queue (probed_at = NULL) for jobs a -requested run
+-- claimed but never reached, so they are not lost until a view 6 hours later.
+UPDATE liveness_probe_requests
+SET probed_at = NULL
+WHERE job_id = ANY(@job_ids::bigint[]);

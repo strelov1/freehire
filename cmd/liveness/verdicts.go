@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -43,6 +44,27 @@ func echoJobsJudge(client *http.Client) judge {
 // and the exit code is read off failed.
 type stats struct {
 	probed, closed, struck, failed atomic.Int64
+
+	// skipped holds the IDs a paced pass chose not to probe this run (cut by maxPerRun, or
+	// left behind by a refusal). A -requested run releases them back to the queue.
+	skippedMu sync.Mutex
+	skipped   []int64
+}
+
+// skip records candidates a pass did not probe.
+func (s *stats) skip(cs []candidate) {
+	s.skippedMu.Lock()
+	defer s.skippedMu.Unlock()
+	for _, c := range cs {
+		s.skipped = append(s.skipped, c.id)
+	}
+}
+
+// skippedIDs returns the IDs recorded by skip.
+func (s *stats) skippedIDs() []int64 {
+	s.skippedMu.Lock()
+	defer s.skippedMu.Unlock()
+	return slices.Clone(s.skipped)
 }
 
 // applyVerdicts judges every candidate at `concurrency` and applies each verdict as it

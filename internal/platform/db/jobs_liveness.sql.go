@@ -11,6 +11,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimLivenessProbeRequests = `-- name: ClaimLivenessProbeRequests :many
+UPDATE liveness_probe_requests
+SET probed_at = now()
+WHERE job_id IN (
+    SELECT r.job_id
+    FROM liveness_probe_requests r
+    WHERE r.probed_at IS NULL
+    ORDER BY r.requested_at
+    LIMIT $1
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING job_id
+`
+
+// Claims the oldest pending requests for one `liveness -requested` run: marks them probed and
+// returns their job ids. SKIP LOCKED keeps two claimers from taking the same row.
+func (q *Queries) ClaimLivenessProbeRequests(ctx context.Context, lim int32) ([]int64, error) {
+	rows, err := q.db.Query(ctx, claimLivenessProbeRequests, lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var job_id int64
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closeStaleUnseenUnprobeableJobs = `-- name: CloseStaleUnseenUnprobeableJobs :one
 WITH cand AS (
     SELECT j.id
@@ -204,6 +240,43 @@ func (q *Queries) MarkLivenessExpired(ctx context.Context, arg MarkLivenessExpir
 	var i MarkLivenessExpiredRow
 	err := row.Scan(&i.ID, &i.LivenessStrikes, &i.ClosedAt)
 	return i, err
+}
+
+const releaseLivenessProbeRequests = `-- name: ReleaseLivenessProbeRequests :exec
+UPDATE liveness_probe_requests
+SET probed_at = NULL
+WHERE job_id = ANY($1::bigint[])
+`
+
+// Puts claimed requests back in the queue (probed_at = NULL) for jobs a -requested run
+// claimed but never reached, so they are not lost until a view 6 hours later.
+func (q *Queries) ReleaseLivenessProbeRequests(ctx context.Context, jobIds []int64) error {
+	_, err := q.db.Exec(ctx, releaseLivenessProbeRequests, jobIds)
+	return err
+}
+
+const requestLivenessProbe = `-- name: RequestLivenessProbe :exec
+INSERT INTO liveness_probe_requests (job_id)
+SELECT $1::bigint
+WHERE NOT EXISTS (
+    SELECT 1 FROM liveness_probe_requests
+    WHERE job_id = $1
+      AND (probed_at IS NULL OR probed_at >= now() - interval '6 hours')
+)
+ON CONFLICT (job_id) DO UPDATE
+SET requested_at = now(), probed_at = NULL
+WHERE liveness_probe_requests.probed_at IS NOT NULL
+  AND liveness_probe_requests.probed_at < now() - interval '6 hours'
+`
+
+// Queues one job for a liveness probe when a visitor opens it. A pending request is never
+// rewritten (no write per page view), and a probed one is re-armed only after 6 hours, so a
+// popular posting costs at most four probes a day. The caller owns eligibility. The NOT EXISTS
+// guard keeps a view of a pending or recent job from touching (locking, WAL-logging) its row;
+// the conflict clause only decides the rare race and the re-arm.
+func (q *Queries) RequestLivenessProbe(ctx context.Context, jobID int64) error {
+	_, err := q.db.Exec(ctx, requestLivenessProbe, jobID)
+	return err
 }
 
 const resetLivenessStrikes = `-- name: ResetLivenessStrikes :exec
