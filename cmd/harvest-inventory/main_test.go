@@ -60,12 +60,17 @@ func TestMalformedInputDoesNotLookLikeCompletedScan(t *testing.T) {
 // A regional board is not offered: harvest-boards cannot probe or insert one, and an EU Lever
 // slug would otherwise be checked against the default-region board of the same name.
 func TestRegionalURLIsNotACandidate(t *testing.T) {
-	var found bytes.Buffer
-	input := `{"id":7,"source":"himalayas","description":"Apply: https://jobs.eu.lever.co/coinspaid/0f9e8d7c-1111-2222-3333-444455556666"}`
-	if err := extract(strings.NewReader(input), &found, false); err != nil {
-		t.Fatal(err)
-	}
-	if found.Len() != 0 {
-		t.Fatalf("regional board emitted: %s", found.String())
+	for _, url := range []string{
+		"https://jobs.eu.lever.co/coinspaid/0f9e8d7c-1111-2222-3333-444455556666",
+		"https://www.jobs.eu.lever.co/coinspaid",
+	} {
+		var found bytes.Buffer
+		input := `{"id":7,"source":"himalayas","description":"Apply: ` + url + `"}`
+		if err := extract(strings.NewReader(input), &found, false); err != nil {
+			t.Fatal(err)
+		}
+		if found.Len() != 0 {
+			t.Fatalf("regional board %s emitted: %s", url, found.String())
+		}
 	}
 }

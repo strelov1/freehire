@@ -14,8 +14,10 @@ It carries an exact posting ID (`expect_id`) for Greenhouse, Ashby and Lever whe
 ID is in the URL path (`atsboard.PostingID`). For Greenhouse, a numeric ID in the
 `token` query parameter is also extracted. Other query parameters, such as `gh_jid`,
 are not extracted; such a candidate is checked by board and company name alone.
-A board on a regional host (EU Lever, for one) is not emitted: `harvest-boards`
-probes and inserts default-region boards only.
+A board on an EU Lever (`jobs.eu.lever.co`, `api.eu.lever.co`) or MokaHR R1
+(`hire-r1.mokahr.com`) host is not emitted: `harvest-boards` probes and inserts
+default-region boards only. Other regional hosts (a Personio `.de` board, for one)
+are not detected and pass through as default-region candidates.
 It needs no database or paid AI credentials.
 
 Discovery reads the local PostgreSQL standby on operator and refuses a primary
