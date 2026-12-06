@@ -92,14 +92,14 @@ func (r *QueriesRepository) GetByUserID(ctx context.Context, userID int64) (Acco
 	}, nil
 }
 
-func (r *QueriesRepository) ListPending(ctx context.Context) ([]PendingClaim, error) {
+func (r *QueriesRepository) ListPending(ctx context.Context) ([]PendingAccount, error) {
 	rows, err := r.q.ListPendingCompanyAccounts(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]PendingClaim, len(rows))
+	out := make([]PendingAccount, len(rows))
 	for i, row := range rows {
-		out[i] = PendingClaim{Account: fromRow(row.CompanyAccount), Website: row.Website}
+		out[i] = PendingAccount{Account: fromRow(row.CompanyAccount), Website: row.Website}
 	}
 	return out, nil
 }

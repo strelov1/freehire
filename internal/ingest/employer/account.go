@@ -164,7 +164,7 @@ func (s *Service) ConfirmClaim(ctx context.Context, userID int64, code string) (
 	if err != nil {
 		return Account{}, err
 	}
-	if !found || domainReviewReason(website, acc.WorkEmail) != "" {
+	if !found || !domainVerified(website, acc.WorkEmail) {
 		return acc, nil
 	}
 	return s.repo.Activate(ctx, userID)
@@ -199,14 +199,17 @@ func (s *Service) ResendClaimCode(ctx context.Context, userID int64) (Account, e
 // confirmed. A claim whose code was never entered is not shown — nobody proved they can read
 // that address, so there is nothing for a moderator to vouch for yet.
 func (s *Service) ListPendingClaims(ctx context.Context) ([]PendingClaim, error) {
-	claims, err := s.repo.ListPending(ctx)
+	rows, err := s.repo.ListPending(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for i := range claims {
-		claims[i].ReviewReason = domainReviewReason(claims[i].Website, claims[i].WorkEmail)
-		if claims[i].ReviewReason == "" {
-			claims[i].ReviewReason = ReviewManual
+	claims := make([]PendingClaim, len(rows))
+	for i, row := range rows {
+		// The reason is derived here, never stored: reading the queue must not activate a claim
+		// whose domains have since come to match, so it stays listed as ReviewManual.
+		claims[i] = PendingClaim{
+			PendingAccount: row,
+			ReviewReason:   reviewReasonOf(row.Website, row.WorkEmail),
 		}
 	}
 	return claims, nil
