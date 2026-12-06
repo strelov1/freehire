@@ -10,10 +10,12 @@ The host runbook is `provision/host2/harvest-aggregators.md` there.
 aggregator jobs and emits candidate ATS boards using the application's taxonomy,
 URL recognizer and board identity folding. `-sources` emits the current aggregator
 provider names; `-boards` folds catalogue rows into the same deduplication keys.
-It carries an exact posting ID (`expect_id`) for Greenhouse, Ashby and Lever when the
-ID is in the URL path (`atsboard.PostingID`). For Greenhouse, a numeric ID in the
-`token` query parameter is also extracted. Other query parameters, such as `gh_jid`,
-are not extracted; such a candidate is checked by board and company name alone.
+It carries an exact posting ID (`expect_id`, from `atsboard.PostingID`) for a recognized
+board URL of these shapes: Ashby or Lever `/<board>/<uuid>`, Greenhouse
+`/<board>/jobs/<number>`, or a Greenhouse board URL with a numeric `token` query
+parameter. Any other shape (a Greenhouse API path, `gh_jid`, an embed URL the
+recognizer declines) yields no `expect_id`; such a candidate is checked by board and
+company name alone.
 A board on an EU Lever (`jobs.eu.lever.co`, `api.eu.lever.co`) or MokaHR R1
 (`hire-r1.mokahr.com`) host is not emitted: `harvest-boards` probes and inserts
 default-region boards only. Other regional hosts (a Personio `.de` board, for one)
