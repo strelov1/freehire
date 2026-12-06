@@ -88,4 +88,22 @@ describe('openCheckout', () => {
     expect(billingAttempts).not.toHaveBeenCalled();
     expect(billingCheckout).toHaveBeenCalledWith('price_m');
   });
+
+  it('still opens the session when the browser refuses storage access', async () => {
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      },
+    });
+    try {
+      await openCheckout('price_m');
+      billingCheckout.mockRejectedValueOnce(new Error('provider down'));
+      await expect(openCheckout('price_m')).rejects.toThrow('provider down');
+    } finally {
+      Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, writable: true, value: undefined });
+    }
+    expect(billingCheckout).toHaveBeenCalledWith('price_m');
+    expect(navigated).toHaveBeenCalledWith('https://checkout.example/s');
+  });
 });
