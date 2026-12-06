@@ -1,6 +1,10 @@
 package atsapply
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/strelov1/freehire/internal/application/autoapply"
+)
 
 // Lever's forms carry an invisible hCaptcha — measured 2026-09-10 on 10 of 12 live
 // postings — and this package's own headless Chrome passes it about one attempt in eight,
@@ -23,8 +27,10 @@ func TestLeverGoesThroughTheCloudAgent(t *testing.T) {
 func TestCloudAgentIsSentTheFormsOwnPage(t *testing.T) {
 	posting := "https://jobs.lever.co/acme/abc-123"
 
-	got := agentTargetURL("lever", posting)
-
+	got, err := agentTargetURL(autoapply.Claimed{Provider: "lever", ExternalID: "acme:abc-123", JobURL: posting})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if want := posting + "/apply"; got != want {
 		t.Errorf("agentTargetURL = %q, want %q", got, want)
 	}
@@ -34,7 +40,11 @@ func TestCloudAgentIsSentTheFormsOwnPage(t *testing.T) {
 func TestCloudAgentTargetIsUnchangedWhereTheFormLivesOnThePosting(t *testing.T) {
 	posting := "https://jobs.ashbyhq.com/acme/abc-123"
 
-	if got := agentTargetURL("ashby", posting); got != posting {
+	got, err := agentTargetURL(autoapply.Claimed{Provider: "ashby", ExternalID: "acme:abc-123", JobURL: posting})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != posting {
 		t.Errorf("agentTargetURL = %q, want it unchanged", got)
 	}
 }

@@ -108,7 +108,11 @@ func (p *PreviewClient) previewByLayout(ctx context.Context, claimed autoapply.C
 		// failure would let a later caller scan with a zero-valued layout.
 		return autoapply.PreviewResult{}, fmt.Errorf("no form layout for %q", claimed.Provider)
 	}
-	pageHTML, err := renderedHTML(browserCtx, layout.applyURL(claimed.JobURL), layout.formSelector)
+	formURL, err := layout.formURL(claimed.ExternalID, claimed.JobURL)
+	if err != nil {
+		return autoapply.PreviewResult{}, err
+	}
+	pageHTML, err := renderedHTML(browserCtx, formURL, layout.formSelector)
 	if err != nil {
 		if result, parked := unscannableFormResult(err); parked {
 			return autoapply.PreviewResult{Parked: true, Reason: result.Reason}, nil

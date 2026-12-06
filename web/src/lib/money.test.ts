@@ -9,6 +9,19 @@ const asCurrency = (amount: number, code: string) =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: code }).format(amount);
 
 describe('formatMinorUnits', () => {
+  it('yields the unit amount that its own rendering divides by, in every currency class', () => {
+    // One formatter for both the divisor and the string: the two cannot disagree.
+    for (const [minor, code, value] of [
+      [500, 'usd', 5],
+      [1234, 'jpy', 1234],
+      [5000, 'kwd', 5],
+      [500, 'isk', 5],
+      [500, '', 5],
+    ] as const) {
+      expect(formatMinorUnits(minor, code)).toBe(asCurrency(value, code ? code.toUpperCase() : 'USD'));
+    }
+  });
+
   it('divides by a hundred where the currency has two decimals', () => {
     expect(formatMinorUnits(500, 'usd')).toBe(asCurrency(5, 'USD'));
     expect(formatMinorUnits(4900, 'eur')).toBe(asCurrency(49, 'EUR'));

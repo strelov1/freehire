@@ -52,9 +52,13 @@ first, then indexing**, and that order is load-bearing rather than incidental.
 
 `searchdrain.Drain` alternates ONE wave of removals and ONE wave of indexing, with
 removals first. Each queue keeps its own `SEARCH_DRAIN_MAX_PER_RUN` budget; deferred
-waves count as claimed work without spending attempts. A short wave ends that queue's
-pass until the next scheduled invocation, so incoming trickles accumulate instead of
-forcing repeated small index mutations. Housekeeping remains bounded once per invocation.
+waves count as claimed work without spending attempts. A short indexing wave ends the
+indexing pass until the next scheduled invocation, so incoming trickles accumulate. Removals
+are rechecked before every indexing wave while their budget remains, even after a short
+removal wave: during a long indexing backlog a closure that arrives mid-run is hidden in
+the same invocation, at the cost of one more small index mutation per such wave. The drain
+does no housekeeping: `search-drain -cleanup`, on its own daily timer, reaps the entries
+Claim can never take.
 This replaces two exhaustion-based passes: even with a 5,000-entry budget, the indexing
 pass spent fifteen minutes sending tiny waves while the next deletion pass waited.
 

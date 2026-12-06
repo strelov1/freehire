@@ -7,7 +7,7 @@
 // proves a purchase or an entitlement, and a missing or invalid record just means there is
 // nothing to resume, never a blocked checkout.
 import { track } from './analytics';
-import { api } from './api';
+import { startCheckout } from './checkout';
 import type { PublicPrice } from './types';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -96,6 +96,5 @@ export async function startTailorCheckout(
 ): Promise<string> {
   if (store && userId !== undefined) saveTailorContext(userId, ctx, store);
   track('contextual_pro_checkout_start', { surface, interval: price.interval });
-  const { url } = await api.billingCheckout(price.id);
-  return url;
+  return startCheckout(price.id);
 }

@@ -80,6 +80,7 @@ var engineeringPhraseAliases1 = []phraseAlias{
 	// spellings collapse to one canonical to keep the facet un-fragmented.
 	{"data pipeline", "data-pipelines"}, {"data pipelines", "data-pipelines"},
 	{"infrastructure as code", "infrastructure-as-code"},
+	{"gitlab ci", "gitlab-ci"}, {"gitlab ci/cd", "gitlab-ci"},
 	{"sql server", "sql-server"}, {"t-sql", "sql-server"},
 	{"data science", "data-science"},
 	{"data engineering", "data-engineering"},
@@ -176,6 +177,7 @@ var engineeringPhraseAliases1 = []phraseAlias{
 	// No {"sap s4hana"}: the bare "s4hana" alias declared with the mined batch below
 	// matches inside it, so the two-word form is dead weight.
 	{"s/4hana", "sap-s4hana"},
+	{"sap ecc", "sap-ecc"}, {"sap erp ecc", "sap-ecc"},
 	{"sap mm", "sap-mm"},
 	{"siemens nx", "siemens-nx"},
 	{"premiere pro", "premiere-pro"},
@@ -183,6 +185,7 @@ var engineeringPhraseAliases1 = []phraseAlias{
 	{"google tag manager", "google-tag-manager"},
 	{"monday.com", "monday-com"},
 	{"claude code", "claude-code"},
+	{"cursor ide", "cursor"}, {"cursor editor", "cursor"}, {"cursor ai", "cursor"},
 	{"unreal engine", "unreal-engine"},
 	{"hyper-v", "hyper-v"}, {"hyper v", "hyper-v"},
 	{"sd-wan", "sd-wan"},

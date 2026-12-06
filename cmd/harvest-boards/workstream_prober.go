@@ -93,8 +93,7 @@ func workstreamEmployer(title string) string {
 // posting from its title, its row and its arrow, so counting links would treble the figure.
 func workstreamPostingCount(root *html.Node) int {
 	ids := map[string]bool{}
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode && n.Data == "a" {
 			for _, a := range n.Attr {
 				if a.Key != "href" {
@@ -107,11 +106,7 @@ func workstreamPostingCount(root *html.Node) int {
 				}
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			walk(ch)
-		}
-	}
-	walk(root)
+	})
 	return len(ids)
 }
 
@@ -119,8 +114,7 @@ func workstreamPostingCount(root *html.Node) int {
 // listing URL. The block carries no id, so the blocks are read together.
 func workstreamScriptText(root *html.Node) string {
 	var b strings.Builder
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode && n.Data == "script" {
 			for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
 				if ch.Type == html.TextNode {
@@ -129,10 +123,6 @@ func workstreamScriptText(root *html.Node) string {
 			}
 			b.WriteByte('\n')
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			walk(ch)
-		}
-	}
-	walk(root)
+	})
 	return b.String()
 }

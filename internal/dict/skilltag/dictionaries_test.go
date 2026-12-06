@@ -88,6 +88,78 @@ func TestNonCorroboratingPhrasesAllExist(t *testing.T) {
 	}
 }
 
+// phraseGates names canonicals by hand for the same reason, and a gate on a canonical no
+// alias emits would be a typo that never fires. The same pin, one table over.
+func TestPhraseGatesAllExist(t *testing.T) {
+	declared := make(map[string]bool, len(phraseAliases))
+	for _, p := range phraseAliases {
+		declared[p.canonical] = true
+	}
+	for c, g := range phraseGates {
+		if !declared[c] {
+			t.Errorf("phraseGates names %q, which no phrase alias emits", c)
+		}
+		if g.excludes == nil && g.requiresContext == nil {
+			t.Errorf("phraseGates[%q] gates nothing: neither excludes nor requiresContext is set", c)
+		}
+	}
+}
+
+// A gate with a requiresContext and no allowedCategories is a pure text condition; one with
+// both is the industrial shape (category OR corroborating phrase). Both forms are read in
+// Parse, so each is exercised here on a canonical that declares it.
+func TestPhraseGatesReadByParse(t *testing.T) {
+	// Text-only gate: the bare phrase is refused, the phrase in its context is tagged.
+	if got := Parse("Practice emergency incident response for warehouse staff."); slices.Contains(got, "incident-response") {
+		t.Errorf("fire-drill incident response tagged: %v", got)
+	}
+	if got := Parse("Conduct incident response and threat hunting."); !slices.Contains(got, "incident-response") {
+		t.Errorf("security incident response not tagged: %v", got)
+	}
+	// Category OR corroborating phrase: a software SRE post is refused even in an industrial
+	// category (the site-reliability phrase is erased first), the plant phrase is let in.
+	if got := Parse("Site reliability engineering using Python.", WithAcronymCategory("manufacturing")); slices.Contains(got, "reliability-engineering") {
+		t.Errorf("SRE phrase tagged in an industrial category: %v", got)
+	}
+	if got := Parse("SRE team applies reliability engineering to Kubernetes.", WithAcronymCategory("manufacturing")); !slices.Contains(got, "reliability-engineering") {
+		t.Errorf("industrial reliability engineering not tagged: %v", got)
+	}
+	if got := Parse("Site reliability engineering and equipment reliability engineering."); !slices.Contains(got, "reliability-engineering") {
+		t.Errorf("equipment qualification did not open the gate: %v", got)
+	}
+}
+
+// A casedContextPhrase needs BOTH of its facts: the capital, and the neighbouring AI coding
+// tool. Either one alone is the ordinary word — "cursor" lowercase is the pointer, and a bare
+// "Cursor" in a job post is still most likely the pointer.
+func TestCasedContextPhrasesNeedCaseAndContext(t *testing.T) {
+	for _, s := range []string{
+		"Use AI coding assistants (e.g. Cursor, Claude Code, Copilot).",
+		"Develop with Claude Code, GitHub Copilot, Cursor, or similar.",
+		"Claude Code and Cursor",
+		"Cursor and Codex are both installed.",
+		"Cursor/ Claude Code",
+		"Cursor, GitHub\nCopilot",
+		"Cursor & Claude Code",
+	} {
+		if got := Parse(s); !slices.Contains(got, "cursor") {
+			t.Errorf("Parse(%q) = %v, missing cursor", s, got)
+		}
+	}
+	for _, s := range []string{
+		"Customize the mouse cursor with CSS.",
+		"Cursor behavior in CSS. Use Claude Code for test generation.",
+		"Cursor",
+		// The capital is the fact: lowercase or uppercased, it is still the pointer.
+		"use claude code and the cursor",
+		"CURSOR and Claude Code",
+	} {
+		if got := Parse(s); slices.Contains(got, "cursor") {
+			t.Errorf("Parse(%q) = %v, must not tag cursor", s, got)
+		}
+	}
+}
+
 func TestParse_SalesAndSupportVocab(t *testing.T) {
 	cases := []struct {
 		name string

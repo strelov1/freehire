@@ -46,8 +46,7 @@ func (talentsoftProber) probe(ctx context.Context, c httpClient, board string) (
 // Talentsoft listing. The platform's empty result counts as zero.
 func talentsoftProbeTotal(root *html.Node) (int, bool) {
 	var total, empty *html.Node
-	var visit func(*html.Node)
-	visit = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode {
 			id := sources.Attr(n, "id")
 			switch {
@@ -57,11 +56,7 @@ func talentsoftProbeTotal(root *html.Node) (int, bool) {
 				empty = n
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			visit(ch)
-		}
-	}
-	visit(root)
+	})
 	if total == nil {
 		return 0, empty != nil
 	}

@@ -3,13 +3,11 @@ package applicationdigest
 import (
 	"context"
 	"fmt"
-	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/platform/json"
 
-	"github.com/strelov1/freehire/internal/job/silence"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
@@ -41,43 +39,21 @@ func (s *DBStore) Snapshot(ctx context.Context, c Candidate, now time.Time) (Sna
 	for _, stage := range stages {
 		out.StageCounts[stage.Stage] = stage.Count
 	}
-	rows, err := s.q.ListApplicationDigestSilentCandidates(ctx, db.ListApplicationDigestSilentCandidatesParams{UserID: c.UserID, NowAt: pgconv.Instant(now)})
+	rows, err := s.q.ListApplicationDigestSilentCandidates(ctx, c.UserID)
 	if err != nil {
 		return Snapshot{}, err
 	}
-	out.Followups = selectFollowups(rows, now)
-	return out, nil
-}
-func selectFollowups(rows []db.ListApplicationDigestSilentCandidatesRow, now time.Time) []Followup {
-	var out []Followup
+	apps := make([]application, 0, len(rows))
 	for _, r := range rows {
-		if !r.AppliedAt.Valid {
-			continue
-		}
-		last := r.AppliedAt.Time
-		if r.LastActivityAt.Valid {
-			last = r.LastActivityAt.Time
-		}
-		days := silence.Days(now, last)
-		if silence.StateFor(r.Stage, days, r.HasPendingSuggestion) != silence.Silent {
-			continue
-		}
-		item := Followup{ID: r.ID, RoleTitle: r.RoleTitle, CompanySlug: r.CompanySlug, JobSlug: r.JobSlug, Stage: r.Stage, DaysSilent: days}
-		if r.FollowedUpAt.Valid {
-			item.FollowedUpAt = r.FollowedUpAt.Time
-		}
-		out = append(out, item)
+		// The query's gate (application_awaits_reply) admits only applied entries, and
+		// application_last_activity is non-NULL for every one of them.
+		apps = append(apps, application{
+			ID: r.ID, RoleTitle: r.RoleTitle, CompanySlug: r.CompanySlug, JobSlug: r.JobSlug, Stage: r.Stage,
+			LastActivityAt: r.LastActivityAt.Time, FollowedUpAt: r.FollowedUpAt.Time, HasPendingSuggestion: r.HasPendingSuggestion,
+		})
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].DaysSilent == out[j].DaysSilent {
-			return out[i].ID < out[j].ID
-		}
-		return out[i].DaysSilent > out[j].DaysSilent
-	})
-	if len(out) > 5 {
-		out = out[:5]
-	}
-	return out
+	out.Followups = followups(apps, now)
+	return out, nil
 }
 func (s *DBStore) Claim(ctx context.Context, c Candidate, _ Snapshot, now time.Time) (bool, error) {
 	n, err := s.q.ClaimApplicationDigest(ctx, db.ClaimApplicationDigestParams{UserID: c.UserID, Email: c.Email, Timezone: c.Timezone, EnabledAt: pgconv.Instant(c.EnabledAt), NowAt: pgconv.Instant(now), LocalWeek: localWeek(c, now)})
