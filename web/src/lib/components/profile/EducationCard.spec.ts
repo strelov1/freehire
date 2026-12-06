@@ -84,4 +84,18 @@ describe('EducationCard — autosave', () => {
       ),
     );
   });
+
+  it('keeps a cleared certifications list owned', async () => {
+    render(EducationCard, { props: { structured: { ...structured, certifications: ['AWS SAA'] } } });
+    const box = screen.getByRole('textbox', { name: 'Certifications' });
+
+    await fireEvent.input(box, { target: { value: '' } });
+    await fireEvent.focusOut(box);
+
+    await waitFor(() =>
+      expect(putResumeContacts).toHaveBeenCalledWith(
+        expect.objectContaining({ certifications: [], certifications_set: true }),
+      ),
+    );
+  });
 });
