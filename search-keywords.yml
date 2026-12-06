@@ -114,8 +114,19 @@ searches:
     keywords: ["entwickler"]
     regions: ["Austria", "Switzerland"]
     tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  # Turkey, in the words Turkish postings are titled with. Software roles:
   - providers: [linkedin]
-    keywords: ["yazılım geliştirici"]
+    keywords: ["yazılım geliştirici", "yazılım mimarı", "yazılım mühendisi", "yazılım uzmanı", "ön yüz geliştirici"]
+    regions: ["Turkey"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  # Turkey, engineering leadership:
+  - providers: [linkedin]
+    keywords: ["engineering manager", "tech lead", "yazılım müdürü"]
+    regions: ["Turkey"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  # Turkey, e-commerce and SEO:
+  - providers: [linkedin]
+    keywords: ["e-ticaret uzmanı", "seo uzmanı"]
     regions: ["Turkey"]
     tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
   - providers: [careerjet]
