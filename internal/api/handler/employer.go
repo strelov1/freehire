@@ -169,24 +169,51 @@ func employerAccountOut(a employer.Account) apigen.EmployerAccount {
 	return out
 }
 
+// employerPendingClaimOut is a queue row. The account half goes through employerAccountOut
+// so a field added to EmployerAccount cannot be dropped here; only the two queue-only
+// fields are copied by hand.
+func employerPendingClaimOut(r employer.PendingClaim) apigen.EmployerPendingClaim {
+	a := employerAccountOut(r.Account)
+	return apigen.EmployerPendingClaim{
+		UserID:         a.UserID,
+		CompanySlug:    a.CompanySlug,
+		CompanyName:    a.CompanyName,
+		WorkEmail:      a.WorkEmail,
+		Status:         a.Status,
+		VerifiedAt:     a.VerifiedAt,
+		EmailConfirmed: a.EmailConfirmed,
+		Member:         a.Member,
+		Role:           a.Role,
+		CreatedAt:      a.CreatedAt,
+		Website:        r.Website,
+		ReviewReason:   employerReviewReasonOut(r.ReviewReason),
+	}
+}
+
+// employerReviewReasonOut maps each domain reason onto its wire value by name. A switch
+// on a string type needs no default to compile, so a reason added in internal/ingest/employer
+// without a case here would silently fall through to ManualReview — the test enumerating
+// the constants is what catches that, not the compiler.
+func employerReviewReasonOut(r employer.ReviewReason) apigen.EmployerClaimReviewReason {
+	switch r {
+	case employer.ReviewUnknownWebsite:
+		return apigen.EmployerClaimReviewReasonUnknownWebsite
+	case employer.ReviewDomainMismatch:
+		return apigen.EmployerClaimReviewReasonDomainMismatch
+	case employer.ReviewAcademicDomain:
+		return apigen.EmployerClaimReviewReasonAcademicDomain
+	case employer.ReviewManual:
+		return apigen.EmployerClaimReviewReasonManualReview
+	default:
+		// Unreachable through the Service, which derives a reason for every row.
+		return apigen.EmployerClaimReviewReasonManualReview
+	}
+}
+
 func employerPendingClaimsOut(rows []employer.PendingClaim) []apigen.EmployerPendingClaim {
 	out := make([]apigen.EmployerPendingClaim, len(rows))
 	for i, r := range rows {
-		a := employerAccountOut(r.Account)
-		out[i] = apigen.EmployerPendingClaim{
-			UserID:         a.UserID,
-			CompanySlug:    a.CompanySlug,
-			CompanyName:    a.CompanyName,
-			WorkEmail:      a.WorkEmail,
-			Status:         a.Status,
-			VerifiedAt:     a.VerifiedAt,
-			EmailConfirmed: a.EmailConfirmed,
-			Member:         a.Member,
-			Role:           a.Role,
-			CreatedAt:      a.CreatedAt,
-			Website:        r.Website,
-			ReviewReason:   apigen.EmployerClaimReviewReason(r.ReviewReason),
-		}
+		out[i] = employerPendingClaimOut(r)
 	}
 	return out
 }
