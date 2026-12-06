@@ -64,7 +64,11 @@
   // maps-style autocomplete) instead of a country dropdown beside a separate city search
   // — picking a result sets both at once. Mirrors CompanyPicker.svelte's typeahead pattern.
   // svelte-ignore state_referenced_locally
-  let baseQuery = $state(baseCity && baseCountry ? `${baseCity}, ${countryLabel(baseCountry)}` : baseCity);
+  let baseQuery = $state(
+    baseCity && baseCountry
+      ? `${baseCity}, ${countryLabel(baseCountry)}`
+      : baseCity || (baseCountry ? countryLabel(baseCountry) : ''),
+  );
   // Per instance — ProfileForm and the Location view can both be mounted.
   const baseId = $props.id();
   const baseInputId = `${baseId}-base`;
