@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"path"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Recognize parses a pasted job link into the company board it belongs to: the source
@@ -310,4 +312,38 @@ func subdomainLabel(host, apex string) string {
 		return ""
 	}
 	return sub
+}
+
+var (
+	postingUUID   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	postingNumber = regexp.MustCompile(`^[0-9]+$`)
+)
+
+// PostingID returns the posting id a job URL carries in the platform's own id space — the
+// value the ingest adapter stores as external_id — or "" when the URL names none. source is the
+// provider key Recognize returned for rawURL; a provider outside this table yields "".
+//
+// Only the platforms whose URL states the id where the adapter reads it are listed. A harvest
+// uses it as evidence that a board carries a given posting (a seed's expect_id), so an id read
+// from anywhere but the adapter's own position would vouch for the wrong thing.
+func PostingID(source, rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	switch source {
+	case "ashby", "lever":
+		if len(parts) >= 2 && postingUUID.MatchString(parts[1]) {
+			return parts[1]
+		}
+	case "greenhouse":
+		if len(parts) >= 3 && parts[1] == "jobs" && postingNumber.MatchString(parts[2]) {
+			return parts[2]
+		}
+		if id := u.Query().Get("token"); postingNumber.MatchString(id) {
+			return id
+		}
+	}
+	return ""
 }
