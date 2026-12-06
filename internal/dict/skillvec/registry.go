@@ -1246,4 +1246,8 @@ var registry = []string{
 	"organisational-development",
 	"prosci",
 	"service-design",
+	"cursor",
+	"gitlab-ci",
+	"infoblox",
+	"sap-ecc",
 }

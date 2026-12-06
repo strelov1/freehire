@@ -16,7 +16,7 @@ import "github.com/strelov1/freehire/internal/platform/regexp"
 // "proceskonsulent" is facilitation, which is what a Danish process consultant sells.
 //
 // Each alias that an engineering posting also writes with another meaning is masked before
-// that canonical is read (phraseHomonyms): the ITIL change desk, the API's service design,
+// that canonical is read (phraseGates): the ITIL change desk, the API's service design,
 // machine-learning design, the payment facilitator. What is deliberately absent:
 //   - bare "facilitation": "facilitation payments" is anti-bribery boilerplate and "trade
 //     facilitation" a customs duty; only the practice's own phrases resolve.
