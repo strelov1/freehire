@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
+
+	"golang.org/x/time/rate"
 )
 
 type deadlineProber struct{}
@@ -63,5 +66,42 @@ func TestUmantisProbeIsRateCapped(t *testing.T) {
 	p, _ := proberFor("umantis")
 	if got := effectivePace(p, 0); got != 2 {
 		t.Fatalf("effectivePace = %v, want 2 requests a second", got)
+	}
+}
+
+// A limiter refuses a request whose deadline comes before its next slot without cancelling
+// the context. That refusal must read as a deadline, not as an ordinary failure.
+func TestPaceCallReportsAnUnmeetableSlotAsDeadline(t *testing.T) {
+	limiter := rate.NewLimiter(0.5, 1)
+	limiter.Allow() // the one token is gone; the next comes in two seconds
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	err := paceCall(ctx, limiter, func() error { t.Fatal("probe ran without admission"); return nil })
+	if !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+		t.Fatalf("err = %v, ctx.Err() = %v; want DeadlineExceeded with the context still live", err, ctx.Err())
+	}
+}
+
+// pacedIDProber answers liveness at once, then its posting listing is refused by a paced
+// client that cannot fit it before the deadline.
+type pacedIDProber struct{ limiter *rate.Limiter }
+
+func (pacedIDProber) probe(context.Context, httpClient, string) (string, int, error) {
+	return "", 3, nil
+}
+
+func (p pacedIDProber) postingIDs(ctx context.Context, _ httpClient, _ string) ([]string, error) {
+	return paceGated(ctx, p.limiter, func() ([]string, error) { return []string{"other"}, nil })
+}
+
+// The paced refusal fails the probe instead of falling back to the (absent) name check,
+// which would otherwise accept a board whose listing was never read.
+func TestPacedIdentityRefusalFailsTheProbe(t *testing.T) {
+	limiter := rate.NewLimiter(0.5, 1)
+	limiter.Allow()
+	expected := map[string]expectation{"acme": {postingID: "42"}}
+	kept, failed, mismatches := probeAll(context.Background(), nil, pacedIDProber{limiter}, []string{"acme"}, expected, 1, 200*time.Millisecond)
+	if len(kept) != 0 || failed != 1 || mismatches != 0 {
+		t.Fatalf("kept=%v failed=%d mismatches=%d, want the board failed", kept, failed, mismatches)
 	}
 }

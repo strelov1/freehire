@@ -2,9 +2,10 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestInventoryExtractsBoardAndPostingEvidence(t *testing.T) {
@@ -53,5 +54,30 @@ func TestBoardCatalogKeysFoldICIMSIdentity(t *testing.T) {
 func TestMalformedInputDoesNotLookLikeCompletedScan(t *testing.T) {
 	if err := extract(strings.NewReader(`{"id":`), &bytes.Buffer{}, false); err == nil {
 		t.Fatal("wanted input error")
+	}
+}
+
+// A regional board found in a posting URL keys the same as its catalogue row, so a harvest
+// never mistakes a known EU Lever board for a new one.
+func TestRegionalURLKeysLikeTheCatalogue(t *testing.T) {
+	var catalogue bytes.Buffer
+	if err := extract(strings.NewReader(`{"provider":"lever","board":"coinspaid","region":"eu"}`), &catalogue, true); err != nil {
+		t.Fatal(err)
+	}
+	var want string
+	if err := json.Unmarshal(catalogue.Bytes(), &want); err != nil {
+		t.Fatal(err)
+	}
+	var found bytes.Buffer
+	input := `{"id":7,"source":"himalayas","description":"Apply: https://jobs.eu.lever.co/coinspaid/0f9e8d7c-1111-2222-3333-444455556666"}`
+	if err := extract(strings.NewReader(input), &found, false); err != nil {
+		t.Fatal(err)
+	}
+	var got candidate
+	if err := json.Unmarshal(found.Bytes(), &got); err != nil {
+		t.Fatalf("decode %q: %v", found.String(), err)
+	}
+	if got.Key != want {
+		t.Fatalf("URL key %q, catalogue key %q", got.Key, want)
 	}
 }

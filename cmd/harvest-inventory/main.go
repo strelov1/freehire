@@ -4,19 +4,19 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"html"
 	"io"
 	"os"
-	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/atsboard"
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 type inventoryRow struct {
@@ -101,7 +101,8 @@ func extract(in io.Reader, out io.Writer, boards bool) error {
 			if !ok {
 				continue
 			}
-			key, ok := sources.BoardDedupeKey(sources.CompanyEntry{Provider: provider, Board: board})
+			// The region a URL names is part of the board's identity, as it is for a catalogue row.
+			key, ok := sources.BoardDedupeKey(sources.CompanyEntry{Provider: provider, Board: board, Region: atsboard.Region(raw)})
 			if !ok || seen[key+"\x00"+atsboard.PostingID(provider, raw)] {
 				continue
 			}

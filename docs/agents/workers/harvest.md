@@ -10,7 +10,10 @@ The host runbook is `provision/host2/harvest-aggregators.md` there.
 aggregator jobs and emits candidate ATS boards using the application's taxonomy,
 URL recognizer and board identity folding. `-sources` emits the current aggregator
 provider names; `-boards` folds catalogue rows into the same deduplication keys.
-It carries exact posting IDs for Greenhouse, Ashby and Lever when a URL names one.
+It carries an exact posting ID (`expect_id`) for Greenhouse, Ashby and Lever when the
+ID is in the URL path (`atsboard.PostingID`). An ID carried only in a query
+parameter, such as Greenhouse's `gh_jid`, is not extracted; such a candidate is
+checked by board and company name alone.
 It needs no database or paid AI credentials.
 
 Discovery reads the local PostgreSQL standby on operator and refuses a primary
@@ -31,7 +34,12 @@ Only `harvest-boards --apply` writes boards, through `boardcatalog.Insert`, at
 `pending`. Each probe has a 45-second deadline and the child process a 75-second
 limit. A fresh primary catalogue read verifies each successful insertion, rather
 than trusting a zero exit or log text. Umantis checks one listing page instead
-of hydrating every posting. Name and exact-posting-ID gates remain in place.
+of hydrating every posting. The identity gate checks `expect_id` against the
+board's live postings when the prober can list them. When it cannot (no ID, a
+prober that cannot list postings, a failed or empty listing), it falls back to the
+company name. A missing name on either side passes, so an inserted board was
+not necessarily matched by posting ID. A listing that runs out of the probe
+deadline fails the probe instead of falling back.
 
 The run has a 45-minute budget. Daily and weekly scan slices have 15-minute
 budgets; discovered candidates and the weekly cursor survive interruption.
