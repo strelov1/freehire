@@ -17,6 +17,8 @@ func TestSkillsFoundInEnrichmentAudit(t *testing.T) {
 		{"DNS and IP address management using Infoblox.", "infoblox"},
 		{"Develop cyber incident response playbooks.", "incident-response"},
 		{"Conduct incident response and threat hunting.", "incident-response"},
+		{"Lead <b>Security</b> incident response.", "incident-response"},
+		{"Security\nincident response on call.", "incident-response"},
 		{"Use AI coding assistants (e.g. Cursor, Claude Code, Copilot).", "cursor"},
 		{"Develop with Claude Code, GitHub Copilot, Cursor, or similar.", "cursor"},
 		{"Write tests using the Cursor IDE.", "cursor"},

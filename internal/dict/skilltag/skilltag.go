@@ -369,7 +369,9 @@ var phraseGates = map[string]phraseGate{
 	"incident-response": {requiresContext: incidentResponseContextRE.MatchString},
 }
 
-var incidentResponseContextRE = regexp.MustCompile(`\b(?:cyber[ -]?security|cyber incident response|security incident response|information security|security operations|infosec|threat hunting|siem|csoc)\b`)
+// Separators are any run of space, hyphen or underscore: markup and line breaks reach this
+// text as whitespace, and normalize keeps them as they came.
+var incidentResponseContextRE = regexp.MustCompile(`\b(?:cyber[-_\s]*security|(?:cyber|security)[-_\s]+incident[-_\s]+response|information[-_\s]+security|security[-_\s]+operations|infosec|threat[-_\s]+hunting|siem|csoc)\b`)
 
 // Parse scans free text and returns the curated canonical skill slugs it contains,
 // sorted and deduplicated. Returns nil when nothing resolves. It runs three passes
