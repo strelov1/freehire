@@ -356,7 +356,18 @@ func probeAll(ctx context.Context, client httpClient, p prober, candidates []str
 				return
 			}
 			// The board is live. It still has to be the board we were looking for.
-			if reason := mismatchReason(ctx, client, p, slug, name, want); reason != "" {
+			reason := mismatchReason(ctx, client, p, slug, name, want)
+			// The identity check makes requests of its own under the same deadline. One that
+			// ran out reads as "unanswerable" and would fall back to the name, or accept, so a
+			// timeout here is a failed probe, never a pass.
+			if err := ctx.Err(); err != nil {
+				log.Printf("harvest-boards: probe %s: identity check: %v", slug, err)
+				mu.Lock()
+				failures++
+				mu.Unlock()
+				return
+			}
+			if reason != "" {
 				log.Printf("harvest-boards: %s: %s — skipped", slug, reason)
 				mu.Lock()
 				mismatches++

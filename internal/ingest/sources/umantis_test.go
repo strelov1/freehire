@@ -233,7 +233,7 @@ func TestUmantisIsPacedProviderWide(t *testing.T) {
 		t.Fatal("umantis is not paced")
 	}
 	limiter := paced.limiter.(*rate.Limiter)
-	if limiter.Limit() != rate.Every(umantisRequestInterval) || limiter.Burst() != umantisRequestBurst {
+	if limiter.Limit() != rate.Every(UmantisRequestInterval) || limiter.Burst() != umantisRequestBurst {
 		t.Fatal("umantis budget changed")
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
 )
@@ -36,4 +37,10 @@ func (umantisProber) probe(ctx context.Context, c httpClient, board string) (str
 		}
 	}
 	return "", len(ids), nil
+}
+
+// maxRequestsPerSecond holds the probe to the crawl's own pace: the tenant hosts share one
+// origin that answers a burst with 429 per client IP (see sources.UmantisRequestInterval).
+func (umantisProber) maxRequestsPerSecond() float64 {
+	return float64(time.Second) / float64(sources.UmantisRequestInterval)
 }

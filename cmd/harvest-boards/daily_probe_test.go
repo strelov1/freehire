@@ -34,3 +34,34 @@ func TestUmantisProbeOnlyNeedsFirstListing(t *testing.T) {
 		t.Fatalf("count=%d err=%v", count, err)
 	}
 }
+
+// slowIDProber answers the liveness probe at once and then spends the whole deadline on the
+// expected-posting check.
+type slowIDProber struct{}
+
+func (slowIDProber) probe(context.Context, httpClient, string) (string, int, error) {
+	return "", 3, nil
+}
+
+func (slowIDProber) postingIDs(ctx context.Context, _ httpClient, _ string) ([]string, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+// An identity check cut off by the deadline is a failed probe: a timed-out posting check
+// must not fall back to accepting the board.
+func TestProbeDeadlineDuringIdentityCheckFails(t *testing.T) {
+	expected := map[string]expectation{"acme": {postingID: "42"}}
+	kept, failed, mismatches := probeAll(context.Background(), nil, slowIDProber{}, []string{"acme"}, expected, 1, 10*time.Millisecond)
+	if len(kept) != 0 || failed != 1 || mismatches != 0 {
+		t.Fatalf("kept=%v failed=%d mismatches=%d, want the board failed", kept, failed, mismatches)
+	}
+}
+
+// The Umantis probe keeps the crawl's provider-wide pace: its tenants share one origin.
+func TestUmantisProbeIsRateCapped(t *testing.T) {
+	p, _ := proberFor("umantis")
+	if got := effectivePace(p, 0); got != 2 {
+		t.Fatalf("effectivePace = %v, want 2 requests a second", got)
+	}
+}
