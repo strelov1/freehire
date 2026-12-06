@@ -24,7 +24,7 @@ type waiter interface {
 func paceCall(ctx context.Context, limiter waiter, probe func() error) error {
 	if err := limiter.Wait(ctx); err != nil {
 		if ctx.Err() == nil {
-			return fmt.Errorf("%w: %v", context.DeadlineExceeded, err)
+			return fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
 		}
 		return err
 	}
