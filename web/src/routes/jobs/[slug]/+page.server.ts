@@ -92,11 +92,17 @@ async function buildSeeAlso(job: Job, api: Api): Promise<SeeAlsoCard[]> {
   });
 }
 
+// Backend routes under /jobs/ that are not job slugs.
+const RESERVED_SLUGS = ['changes', 'find', 'search', 'facets', 'sitemap', 'resolve'];
+
 // Server-render the job detail: fetch by slug so the article content is in the
 // initial HTML. All fetches stay awaited (not streamed) so every section is in
 // the SSR HTML for internal-link crawlability.
 export const load: PageServerLoad = async ({ params, fetch, url }) => {
   const api = serverApi(fetch);
+  if (RESERVED_SLUGS.includes(params.slug)) {
+    error(404, 'Job not found');
+  }
 
   const jobPromise = api.getJob(params.slug).catch((e) => {
     if (e instanceof ApiError && e.status === 404) error(404, 'Job not found');
