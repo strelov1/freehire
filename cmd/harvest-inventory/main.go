@@ -101,8 +101,13 @@ func extract(in io.Reader, out io.Writer, boards bool) error {
 			if !ok {
 				continue
 			}
-			// The region a URL names is part of the board's identity, as it is for a catalogue row.
-			key, ok := sources.BoardDedupeKey(sources.CompanyEntry{Provider: provider, Board: board, Region: atsboard.Region(raw)})
+			// harvest-boards probes and inserts default-region boards only (its Lever probe reads
+			// api.lever.co), so a regional board would be dropped as dead or, sharing a slug,
+			// confused with its default-region namesake. It is not offered until that exists.
+			if atsboard.Region(raw) != "" {
+				continue
+			}
+			key, ok := sources.BoardDedupeKey(sources.CompanyEntry{Provider: provider, Board: board})
 			if !ok || seen[key+"\x00"+atsboard.PostingID(provider, raw)] {
 				continue
 			}

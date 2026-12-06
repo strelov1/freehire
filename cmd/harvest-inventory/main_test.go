@@ -57,27 +57,15 @@ func TestMalformedInputDoesNotLookLikeCompletedScan(t *testing.T) {
 	}
 }
 
-// A regional board found in a posting URL keys the same as its catalogue row, so a harvest
-// never mistakes a known EU Lever board for a new one.
-func TestRegionalURLKeysLikeTheCatalogue(t *testing.T) {
-	var catalogue bytes.Buffer
-	if err := extract(strings.NewReader(`{"provider":"lever","board":"coinspaid","region":"eu"}`), &catalogue, true); err != nil {
-		t.Fatal(err)
-	}
-	var want string
-	if err := json.Unmarshal(catalogue.Bytes(), &want); err != nil {
-		t.Fatal(err)
-	}
+// A regional board is not offered: harvest-boards cannot probe or insert one, and an EU Lever
+// slug would otherwise be checked against the default-region board of the same name.
+func TestRegionalURLIsNotACandidate(t *testing.T) {
 	var found bytes.Buffer
 	input := `{"id":7,"source":"himalayas","description":"Apply: https://jobs.eu.lever.co/coinspaid/0f9e8d7c-1111-2222-3333-444455556666"}`
 	if err := extract(strings.NewReader(input), &found, false); err != nil {
 		t.Fatal(err)
 	}
-	var got candidate
-	if err := json.Unmarshal(found.Bytes(), &got); err != nil {
-		t.Fatalf("decode %q: %v", found.String(), err)
-	}
-	if got.Key != want {
-		t.Fatalf("URL key %q, catalogue key %q", got.Key, want)
+	if found.Len() != 0 {
+		t.Fatalf("regional board emitted: %s", found.String())
 	}
 }
