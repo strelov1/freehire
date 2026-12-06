@@ -80,7 +80,7 @@ describe('job page load: reserved slugs', () => {
     api.facetCounts.mockResolvedValue(null);
   });
 
-  it.each(['changes', 'find', 'search', 'facets', 'sitemap', 'resolve'])(
+  it.each(['changes', 'find', 'search', 'facets', 'sitemap', 'resolve', 'Changes', 'SEARCH'])(
     'returns 404 for /jobs/%s without asking the API',
     async (slug) => {
       await expect(run(slug)).rejects.toMatchObject({ status: 404 });

@@ -100,7 +100,7 @@ const RESERVED_SLUGS = ['changes', 'find', 'search', 'facets', 'sitemap', 'resol
 // the SSR HTML for internal-link crawlability.
 export const load: PageServerLoad = async ({ params, fetch, url }) => {
   const api = serverApi(fetch);
-  if (RESERVED_SLUGS.includes(params.slug)) {
+  if (RESERVED_SLUGS.includes(params.slug.toLowerCase())) {
     error(404, 'Job not found');
   }
 
