@@ -332,6 +332,10 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		NewWerkenVoorNederland(c),
 		NewGemeentebanen(c),
 		NewAcademicTransfer(c),
+		// WorkNew: a Dutch intermediary placing contractors with public bodies and companies. The
+		// sitemap names the open postings; each new one is read from the job-details JSON its
+		// Softr page loads. See aggregators/worknew.go.
+		aggregators.NewWorkNew(c),
 		NewJobsACUK(c),
 		pacedCharityJob(c),
 		// CHECK-IN (mein-check-in.de): a German applicant portal of savings banks, cooperative
