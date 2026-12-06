@@ -40,6 +40,9 @@ type formLayout struct {
 	// path on them, a format taking the board then the posting id. formURL builds the page
 	// from these and the posting's board-namespaced id, never from the stored posting URL.
 	host, euHost, pagePath string
+	// idsInQuery is set when pagePath carries the board and posting id as query values
+	// rather than path segments, which decides how they are escaped.
+	idsInQuery bool
 }
 
 // formURL is the page this platform's application form is on, built from the posting's
@@ -52,37 +55,42 @@ type formLayout struct {
 // serves the identical form and does not redirect.
 //
 // The posting URL only picks between the platform's two regional hosts, both fixed here, as
-// internal/ingest/applyform's fetchers do. A board or posting id that is not a single plain
-// path segment is refused rather than escaped into a different page.
+// internal/ingest/applyform's fetchers do. The board and posting id are escaped for where
+// pagePath puts them, so neither can leave its segment or query value.
 func (l formLayout) formURL(externalID, postingURL string) (string, error) {
 	board, posting, ok := strings.Cut(externalID, ":")
-	if !ok || !isPathSegment(board) || !isPathSegment(posting) {
+	if !ok {
 		return "", fmt.Errorf("atsapply: external id %q is not a board:posting pair", externalID)
+	}
+	escape := url.PathEscape
+	if l.idsInQuery {
+		escape = url.QueryEscape
+	}
+	ids := make([]any, 0, 2)
+	for _, id := range []string{board, posting} {
+		id = unescapeID(id)
+		if id == "" || id == "." || id == ".." {
+			return "", fmt.Errorf("atsapply: external id %q is not a board:posting pair", externalID)
+		}
+		ids = append(ids, escape(id))
 	}
 	host := l.host
 	if u, err := url.Parse(postingURL); err == nil && u.Hostname() == l.euHost {
 		host = l.euHost
 	}
-	return "https://" + host + fmt.Sprintf(l.pagePath, board, posting), nil
+	return "https://" + host + fmt.Sprintf(l.pagePath, ids...), nil
 }
 
-// isPathSegment reports whether s is one board name or posting id: an ATS slug, a numeric
-// id or a UUID, possibly carrying the percent-encoding the board file stores names with.
-// Anything that could end the segment or the path ('/', '?', '#', '@', '\\'), and the dot
-// segments, are refused.
-func isPathSegment(s string) bool {
-	if s == "" || s[0] == '.' {
-		return false
+// unescapeID undoes the percent-encoding a board name may be stored with: names from the
+// board file are already encoded for a URL path ("stony%20creek%20homes"), while names taken
+// from a job link's path are decoded ("1840&Company"). Escaping the decoded form serves both
+// without encoding a name twice. A name that is not valid encoding is taken literally.
+func unescapeID(id string) string {
+	decoded, err := url.PathUnescape(id)
+	if err != nil {
+		return id
 	}
-	for _, r := range s {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
-		case strings.ContainsRune("-._~%", r):
-		default:
-			return false
-		}
-	}
-	return true
+	return decoded
 }
 
 // layouts is every platform this package can drive a browser against. Submit and the
@@ -93,6 +101,7 @@ var layouts = map[string]formLayout{
 	"greenhouse": {
 		formSelector: "application-form", submitSelector: "#submit_app", addressBy: byID,
 		host: "job-boards.greenhouse.io", euHost: "job-boards.eu.greenhouse.io", pagePath: "/embed/job_app?for=%s&token=%s",
+		idsInQuery: true,
 	},
 	// Lever renders the posting and its form on two pages; the form is the posting plus /apply.
 	"lever": {

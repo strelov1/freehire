@@ -18,6 +18,7 @@ func TestLayoutFor_KnowsTheTwoProvidersWithAFillPath(t *testing.T) {
 	want := formLayout{
 		formSelector: "application-form", submitSelector: "#submit_app", addressBy: byID,
 		host: "job-boards.greenhouse.io", euHost: "job-boards.eu.greenhouse.io", pagePath: "/embed/job_app?for=%s&token=%s",
+		idsInQuery: true,
 	}
 	if gh != want {
 		t.Errorf("greenhouse layout = %+v, want %+v", gh, want)
@@ -155,15 +156,46 @@ func TestFormURL_IgnoresWherePostingURLPoints(t *testing.T) {
 	}
 }
 
-// The board and posting id are spliced into the platform's page, so one carrying URL syntax
-// could still steer the browser elsewhere on (or, with '@' or a backslash, off) that host.
-// Such an id is refused, and the attempt fails rather than opening a guessed page.
-func TestFormURL_RefusesAnIDThatIsNotTwoPlainSegments(t *testing.T) {
+// The board and posting id are spliced into the platform's page, so each is escaped for
+// where it lands: a name carrying URL syntax stays one path segment or one query value and
+// cannot steer the browser elsewhere on (or, with '@' or a backslash, off) that host. A name
+// stored percent-encoded is not encoded twice, and one decoded from a job link (Lever's
+// "1840&Company") still reaches its form.
+func TestFormURL_KeepsEachIDInItsSegment(t *testing.T) {
+	cases := []struct {
+		provider, externalID, want string
+	}{
+		{"lever", "1840&Company:abc-123", "https://jobs.lever.co/1840&Company/abc-123/apply"},
+		{"lever", "stony%20creek:abc-123", "https://jobs.lever.co/stony%20creek/abc-123/apply"},
+		{"lever", "acme:42/../../x", "https://jobs.lever.co/acme/42%2F..%2F..%2Fx/apply"},
+		{"lever", "evil.example/x:42", "https://jobs.lever.co/evil.example%2Fx/42/apply"},
+		{"lever", "acme:42?x=1#y", "https://jobs.lever.co/acme/42%3Fx=1%23y/apply"},
+		{"lever", `acme\evil:42`, "https://jobs.lever.co/acme%5Cevil/42/apply"},
+		{"greenhouse", "1840&Company:42", "https://job-boards.greenhouse.io/embed/job_app?for=1840%26Company&token=42"},
+		{"greenhouse", "stony%20creek:42", "https://job-boards.greenhouse.io/embed/job_app?for=stony+creek&token=42"},
+		{"greenhouse", "acme&token=1:42", "https://job-boards.greenhouse.io/embed/job_app?for=acme%26token%3D1&token=42"},
+	}
+	for _, c := range cases {
+		layout, _ := layoutFor(c.provider)
+		got, err := layout.formURL(c.externalID, "")
+		if err != nil {
+			t.Errorf("%s formURL(%q): %v", c.provider, c.externalID, err)
+			continue
+		}
+		if got != c.want {
+			t.Errorf("%s formURL(%q) = %q, want %q", c.provider, c.externalID, got, c.want)
+		}
+		if u, err := url.Parse(got); err != nil || u.Host != layout.host {
+			t.Errorf("%s formURL(%q) = %q, left %s", c.provider, c.externalID, got, layout.host)
+		}
+	}
+}
+
+// An id with no board, no posting, or a dot segment for either names no page; the attempt
+// fails rather than opening a guessed one.
+func TestFormURL_RefusesAnIDThatIsNotABoardAndAPosting(t *testing.T) {
 	layout, _ := layoutFor("lever")
-	for _, externalID := range []string{
-		"", "acme", "acme:", ":42", "acme:42/../../x", "..:42", "acme:..", "evil.example/x:42",
-		"acme@evil.example:42", "acme:42?x=1", "acme:42#x", `acme\evil:42`, "acme:4 2",
-	} {
+	for _, externalID := range []string{"", "acme", "acme:", ":42", "..:42", "acme:..", "acme:.", "%2E%2E:42"} {
 		if got, err := layout.formURL(externalID, "https://jobs.lever.co/acme/42"); err == nil {
 			t.Errorf("formURL(%q) = %q, want it refused", externalID, got)
 		}
