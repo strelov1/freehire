@@ -14,7 +14,6 @@ const REPORT_KEY = 'freehire:module-report';
 const WINDOW_MS = 5 * 60_000;
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
-type LastReload = { href?: unknown; at?: unknown } | null;
 
 /** True (and recorded) when this URL has not been auto-reloaded within the window. */
 export function claimModuleReload(store: Store | undefined, href: string, now: number): boolean {
@@ -33,20 +32,34 @@ export function claimModuleReport(store: Store | undefined, href: string, now: n
 function claim(store: Store | undefined, key: string, href: string, now: number): boolean | undefined {
   if (!store) return undefined;
   try {
-    const last = readLast(store, key);
-    if (last?.href === href && typeof last.at === 'number' && now - last.at < WINDOW_MS) return false;
-    store.setItem(key, JSON.stringify({ href, at: now }));
+    const claims = readClaims(store.getItem(key), now);
+    if (claims.has(href)) return false;
+    claims.set(href, now);
+    store.setItem(key, JSON.stringify(Object.fromEntries(claims)));
     return true;
   } catch {
     return undefined;
   }
 }
 
-/** The last recorded claim, or null when there is none or it cannot be parsed. */
-function readLast(store: Store, key: string): LastReload {
+function readClaims(raw: string | null, now: number): Map<string, number> {
+  const claims = new Map<string, number>();
+  if (!raw) return claims;
+  let saved: unknown;
   try {
-    return JSON.parse(store.getItem(key) ?? 'null') as LastReload;
+    saved = JSON.parse(raw);
   } catch {
-    return null; // a corrupted record is no record
+    return claims;
   }
+  if (typeof saved !== 'object' || saved === null) return claims;
+
+  // Existing tabs may still have the previous single claim.
+  const entries: [string, unknown][] =
+    'href' in saved && 'at' in saved && typeof saved.href === 'string'
+      ? [[saved.href, saved.at]]
+      : Object.entries(saved);
+  for (const [href, at] of entries) {
+    if (typeof at === 'number' && now - at < WINDOW_MS) claims.set(href, at);
+  }
+  return claims;
 }
