@@ -3,6 +3,7 @@
 -- never sent at all: of those prepared 30-60 days before 2026-12-07, 58 were applied and
 -- 398 expired with the listing still unanswered.
 
+-- squawk-ignore ban-drop-constraint -- replaced by the wider CHECK below in the same transaction; every existing kind stays allowed.
 ALTER TABLE public.application_nudges DROP CONSTRAINT IF EXISTS application_nudges_kind_check;
 
 ALTER TABLE public.application_nudges
