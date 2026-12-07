@@ -26,7 +26,8 @@ Fiber HTTP handlers: feature handler structs, route registration, auth surface, 
   arguments to an exported `Register`, and `contractHandlers` embeds it under a name unique
   across surfaces (`*jobs.GeoHandlers`). Route tests that go through `newContract` or
   `Register` stay in `handler`; the surface keeps its own unit tests. Moved so far:
-  `jobs/geo.go` (city autocomplete). `web/static/openapi.yaml` does not change on a move.
+  `jobs/geo.go` (city autocomplete) and `jobs/suggest.go` (search-box completion, `GET /suggest`).
+  `web/static/openapi.yaml` does not change on a move.
 - Two couplings worth knowing: `cvHandlers` holds a `*matchHandlers` (it reuses the
   blocker/plan helpers for tailoring), and `jobs_moderation.go` carries the
   moderator-authored writes behind the `moderator` gate.

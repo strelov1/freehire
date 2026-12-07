@@ -234,7 +234,7 @@ func Register(app *fiber.App, cfg Config) {
 	searchH := newSearchHandlers(jobSearch, facets, queries, cfg.Cache, profileSvc)
 	searchH.agentViews = cfg.AgentViews
 	ojcpH, mcpappH := newAgentSurfaces(cfg, queries, sb)
-	suggestH := newSuggestHandlers(cfg)
+	suggestH := jobs.NewSuggestHandlers(suggestService(cfg))
 	// Reads the same saved profile as the assistant, so a profile-seeded search and a
 	// profile-aware conversation agree.
 	intentH := newIntentHandlers(llmBinding{client: cmp.Or(cfg.SearchIntentLLM, cfg.LLM), keys: llmKeys})
@@ -352,7 +352,7 @@ func Register(app *fiber.App, cfg Config) {
 		buddyHandlers:                buddyH,
 		companyWatchHandlers:         companyWatchH,
 		GeoHandlers:                  geoH,
-		suggestHandlers:              suggestH,
+		SuggestHandlers:              suggestH,
 		agentPermissionHandlers:      agentPermissionsH,
 		autoApplySettingsHandlers:    autoApplySettingsH,
 		usageHandlers:                usageH,
