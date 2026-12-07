@@ -249,3 +249,12 @@ func TestJobgetherIsABoardlessAggregator(t *testing.T) {
 		t.Error("not an aggregator")
 	}
 }
+
+// TestJobgetherIsFullCatalog pins the marker that lets a clean run close its unseen postings by
+// source: without it a company whose last posting left the sitemap never re-enters the
+// crawled-company scope, so that posting was never swept (freehire#5329).
+func TestJobgetherIsFullCatalog(t *testing.T) {
+	if !slices.Contains(FullCatalogProviders(All(nil)), "jobgether") {
+		t.Error("jobgether must be registered as fullCatalog")
+	}
+}

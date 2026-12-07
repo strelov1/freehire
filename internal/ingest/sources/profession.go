@@ -102,6 +102,12 @@ func (profession) Provider() string { return "profession" }
 // the cross-source duplicate suppression set.
 func (profession) Aggregator() {}
 
+// Each board is one category sitemap, read whole in one request or failed (see list), so the
+// post-run sweep may close an unseen posting within the board it crawled — retiring a company
+// whose last posting left the category, which the crawled-company scope cannot reach
+// (freehire#5356). Not fullCatalog: only the platform's IT categories are crawled.
+func (profession) FullBoardListing() {}
+
 const (
 	professionBaseURL = "https://www.profession.hu"
 	// professionSitemapIndex lists one sitemap per category. The crawl reads it rather
@@ -195,6 +201,13 @@ func (s profession) list(ctx context.Context, e CompanyEntry) ([]string, error) 
 	locs, err := sitemapJobLocs(ctx, s.http, sitemap, professionExternalID)
 	if err != nil {
 		return nil, fmt.Errorf("profession: category %s: %w", e.Board, err)
+	}
+	// A complete category sitemap always names postings, and a board-scoped close takes an empty
+	// list as the category having emptied. A well-formed document that is not a urlset (an error
+	// page served as 200) decodes to nothing, so it must fail rather than read as empty. A body cut
+	// short already fails in GetXML, which reads the document to its end.
+	if len(locs) == 0 {
+		return nil, fmt.Errorf("profession: category %s sitemap %s names no posting", e.Board, sitemap)
 	}
 	return locs, nil
 }

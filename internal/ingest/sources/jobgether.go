@@ -67,6 +67,13 @@ func (jobgether) Boardless() {}
 // already hold, which the aggregator-duplicate pass relies on this marker to settle.
 func (jobgether) Aggregator() {}
 
+// Every run reads the whole offers sitemap or fails (see locs), so the post-run sweep may close
+// an unseen posting by source alone — retiring a company whose last posting left the sitemap,
+// which the crawled-company scope cannot reach (freehire#5329). Stored postings are re-emitted as
+// SeenRefresh without a page request, and maxNew defers only postings nothing has stored yet, so
+// neither hides a live posting from a finished run.
+func (jobgether) FullCatalog() {}
+
 // jobgetherID returns the posting id a sitemap URL carries, or "".
 func jobgetherID(loc string) string {
 	if m := jobgetherPostingPath.FindStringSubmatch(loc); m != nil {
