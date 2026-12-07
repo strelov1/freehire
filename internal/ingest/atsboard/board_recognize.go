@@ -356,6 +356,23 @@ func PostingID(source, rawURL string) string {
 		if id := u.Query().Get("token"); postingNumber.MatchString(id) {
 			return id
 		}
+	case "smartrecruiters":
+		// The posting segment leads with the id the adapter stores (a number or a UUID), the
+		// title slug after the hyphen. The slug is never read: a slug that merely ends in a
+		// sibling's id (boardcoverage's segmentEndsWithID case) would vouch for the wrong row.
+		if n := len(parts); n >= 2 {
+			// The UUID spelling carries hyphens of its own, so the id is matched, not Cut.
+			if seg := parts[n-1]; smartrecruitersPosting.MatchString(seg) {
+				return strings.TrimSuffix(seg[:smartrecruitersPosting.FindStringIndex(seg)[1]], "-")
+			}
+		}
+	case "teamtailor":
+		// <board>/jobs/<numeric id>[-<title slug>], the id the adapter reads with ttJobID.
+		if n := len(parts); n >= 2 && parts[n-2] == "jobs" {
+			if id, _, _ := strings.Cut(parts[n-1], "-"); postingNumber.MatchString(id) {
+				return id
+			}
+		}
 	}
 	return ""
 }
