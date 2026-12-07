@@ -133,3 +133,47 @@ func TestApplyPacedRecordsCandidatesLeftByACancelledRun(t *testing.T) {
 		t.Fatalf("skipped = %v, want %v (everything but the probed %d)", got, want, probed)
 	}
 }
+
+// A pass that tolerates refusals skips each refused candidate and carries on; a probe that
+// answers resets the count, and only refusalsToStop refusals in a row end the pass.
+func TestApplyPacedSkipsRefusedCandidatesUntilTheStopBound(t *testing.T) {
+	cands := make([]candidate, 10)
+	for i := range cands {
+		cands[i] = candidate{id: int64(i), source: "x"}
+	}
+	var order []int64
+	// The pass shuffles, so the refusals follow probe order rather than ids: probes 1-2 are
+	// refused, 3 answers, then everything from probe 4 on is refused.
+	p := pacedPass{source: "x", interval: time.Millisecond, maxPerRun: 10, refusalsToStop: 3,
+		check: func(_ context.Context, c candidate) pacedVerdict {
+			order = append(order, c.id)
+			n := len(order)
+			return pacedVerdict{verdict: liveness.Uncertain, refused: n != 3}
+		}}
+	var st stats
+	st.applyPaced(context.Background(), nil, cands, p)
+
+	if len(order) != 6 {
+		t.Fatalf("probed %d candidates, want 6 (two refused, one answered, three refused in a row)", len(order))
+	}
+	if n := st.probed.Load(); n != 1 {
+		t.Errorf("probed stat = %d, want 1 (refused probes record no verdict)", n)
+	}
+	got := st.skippedIDs()
+	slices.Sort(got)
+	want := slices.DeleteFunc([]int64{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, func(id int64) bool { return id == order[2] })
+	if !slices.Equal(got, want) {
+		t.Errorf("skipped = %v, want every candidate but the answered %d", got, order[2])
+	}
+}
+
+// Through the rotating proxy LinkedIn's pass rides out a few refused candidates; direct it
+// still stops at the first.
+func TestLinkedInPassToleratesRefusalsOnlyWhenProxied(t *testing.T) {
+	if got := linkedInPass(nil, false).refusalsToStop; got > 1 {
+		t.Errorf("direct pass refusalsToStop = %d, want the first refusal to stop it", got)
+	}
+	if got := linkedInPass(nil, true).refusalsToStop; got != linkedInRefusalsToStop {
+		t.Errorf("proxied pass refusalsToStop = %d, want %d", got, linkedInRefusalsToStop)
+	}
+}

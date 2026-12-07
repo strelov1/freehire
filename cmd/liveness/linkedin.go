@@ -43,11 +43,19 @@ func linkedInClient(direct *http.Client) (*http.Client, bool) {
 	return &http.Client{Transport: tr}, true
 }
 
+// linkedInRefusalsToStop is how many proxied candidates in a row, each refused on every
+// attempt, read as LinkedIn refusing the proxy as a whole rather than a run of bad exits.
+const linkedInRefusalsToStop = 5
+
 // LinkedIn's guest search is only a recent slice, so absence is never a removal. The job's own
 // explicit closed notice is evidence even though it returns HTTP 200, and so is a 404/410 for the
 // guest posting URL itself (an unknown id answers 404; every listed posting sampled answered 200).
 // Through the proxy each request leaves from a new exit IP, so a refusal names one throttled exit
-// and is retried; only a refusal on every attempt stops the pass.
+// and is retried. A candidate refused on every attempt is skipped, and only
+// linkedInRefusalsToStop such candidates in a row stop the pass: the proxy shares LinkedIn's
+// limit with the crawl, which draws a 429 on about a third of its requests in bursts
+// (2026-12-07), so one unlucky candidate stopped 9 of 14 requested runs well short of their
+// claim.
 func linkedInPass(client *http.Client, proxied bool) pacedPass {
 	p := pacedPass{source: "linkedin", interval: 2 * time.Second, maxPerRun: 300}
 	attempts, timeout := 1, probeTimeout
@@ -55,6 +63,7 @@ func linkedInPass(client *http.Client, proxied bool) pacedPass {
 		// The fetch tier retries a stalled exit itself (up to ~40 s each); a shorter deadline here
 		// would cancel that recovery and turn it into an uncertain verdict.
 		p.interval, attempts, timeout = time.Second, 3, linkedInProxyTimeout
+		p.refusalsToStop = linkedInRefusalsToStop
 		p.maxPerRun = int(worker.EnvInt32OrDefault("LINKEDIN_LIVENESS_MAX_PER_RUN", 6000))
 	}
 	p.check = func(ctx context.Context, c candidate) pacedVerdict {

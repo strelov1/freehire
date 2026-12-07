@@ -14,8 +14,8 @@ import (
 )
 
 // pacedVerdict is one paced probe's outcome: the verdict, its close reason, and whether the
-// source refused to answer (a rate limit, a captcha) — the signal to stop probing that source
-// for the rest of the run.
+// source refused to answer (a rate limit, a captcha) — the signal that, repeated
+// pacedPass.refusalsToStop times in a row, stops probing that source for the rest of the run.
 type pacedVerdict struct {
 	verdict liveness.Verdict
 	reason  string
@@ -32,11 +32,16 @@ type pacedPass struct {
 	// maxPerRun bounds one run, so a backlog is worked off across runs instead of in one
 	// pass that outlives the timer.
 	maxPerRun int
-	check     func(ctx context.Context, c candidate) pacedVerdict
+	// refusalsToStop is how many consecutive refused candidates end the pass; zero means the
+	// first one does. A source reached through a rotating proxy sees refusals from single
+	// throttled exits, which say nothing about the next candidate, so it sets a higher bound.
+	refusalsToStop int
+	check          func(ctx context.Context, c candidate) pacedVerdict
 }
 
 // applyPaced probes a bounded sample of one source's candidates one at a time, spaced by
-// p.interval, and stops at the first refusal.
+// p.interval. A refused candidate is skipped; p.refusalsToStop refusals in a row (the first,
+// by default) end the pass.
 //
 // The sample puts struck candidates first (a close takes two consecutive Expired reads) and
 // shuffles the rest so successive runs reach every row of a backlog bigger than one run.
@@ -54,6 +59,7 @@ func (s *stats) applyPaced(ctx context.Context, queries *db.Queries, candidates 
 	}
 	tick := time.NewTicker(p.interval)
 	defer tick.Stop()
+	refusedInARow := 0
 	for i, c := range candidates {
 		if i > 0 {
 			select {
@@ -65,10 +71,17 @@ func (s *stats) applyPaced(ctx context.Context, queries *db.Queries, candidates 
 		}
 		v := p.check(ctx, c)
 		if v.refused {
-			log.Printf("liveness: %s refused probe %d of %d — stopping %s for this run", p.source, i+1, len(candidates), p.source)
-			s.skip(candidates[i:])
-			return
+			refusedInARow++
+			if refusedInARow >= max(p.refusalsToStop, 1) {
+				log.Printf("liveness: %s refused probe %d of %d (%d in a row) — stopping %s for this run",
+					p.source, i+1, len(candidates), refusedInARow, p.source)
+				s.skip(candidates[i:])
+				return
+			}
+			s.skip(candidates[i : i+1])
+			continue
 		}
+		refusedInARow = 0
 		s.apply(ctx, queries, c, v.verdict, v.reason)
 	}
 }
