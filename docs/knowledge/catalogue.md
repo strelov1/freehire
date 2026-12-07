@@ -4,7 +4,7 @@ title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
   by: codex
-  at: 2026-11-23T13:46:18Z
+  at: 2026-12-07T19:24:51Z
 sources:
   - resource: ../../docs/agents/public-figures.md
   - resource: ../../internal/platform/db/queries/insights_role_demand.sql
@@ -12,6 +12,8 @@ sources:
   - resource: ../../internal/ingest/sources/providers/charityjob.md
   - resource: ../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md
   - resource: ../../tools/gen-contracts/vocab.go
+  - resource: ../../internal/dict/classify/learning.go
+  - resource: ../../web/src/lib/filterSections.ts
   - resource: ../../internal/job/job/upsert.go
   - resource: ../../internal/platform/db/queries/jobs_linkedin_identity.sql
   - resource: ../../cmd/harvest-linkedin/register.go
@@ -58,6 +60,11 @@ use a PostgreSQL snapshot of publication counts by specialty.
 The [title dictionaries](../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md)
 resolve role categories and seniority during ingestion. The [web contract generator](../../tools/gen-contracts/vocab.go)
 builds role picker search terms from the shared alias tables.
+
+The Specialization picker groups L&D programs, instructional design, digital
+learning, and learning strategy under Learning & Development. Selecting the
+entire group sends the four category values in one filter change. The skill
+dictionary separately tags explicit methods and tools in the description.
 
 ## Investigating a missing posting
 

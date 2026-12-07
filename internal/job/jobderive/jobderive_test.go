@@ -263,6 +263,24 @@ func TestDerive_SourceSkillsUnionWithDictionary(t *testing.T) {
 	}
 }
 
+func TestDeriveLearningDevelopmentFacets(t *testing.T) {
+	got := Derive(Input{
+		Title:       "LMS Administrator",
+		Company:     "Acme",
+		Source:      "greenhouse",
+		ExternalID:  "1",
+		Description: "You will own LMS administration and publish SCORM courses.",
+	})
+	if got.Category != "digital_learning" {
+		t.Errorf("Category = %q, want digital_learning", got.Category)
+	}
+	for _, skill := range []string{"lms-administration", "scorm"} {
+		if !slices.Contains(got.Skills, skill) {
+			t.Errorf("Skills = %v, want %q", got.Skills, skill)
+		}
+	}
+}
+
 // The job's resolved category is passed into skilltag.Parse's category-scoped
 // acronym tier (refine-ai-role-classification), so a bare "RAG" mention resolves
 // to the "rag" skill on an AI-category job — closing the under-tagging gap the
