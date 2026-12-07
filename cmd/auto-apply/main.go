@@ -186,11 +186,12 @@ func run() int {
 		return 1
 	}
 
-	log.Printf("auto-apply done: applied=%d blocked=%d failed=%d dead_lettered=%d; previews resolved=%d parked=%d failed=%d dead_lettered=%d",
-		stats.Applied, stats.Blocked, stats.Failed, stats.DeadLettered,
+	log.Printf("auto-apply done: applied=%d blocked=%d failed=%d deferred=%d dead_lettered=%d; previews resolved=%d parked=%d failed=%d dead_lettered=%d",
+		stats.Applied, stats.Blocked, stats.Failed, stats.Deferred, stats.DeadLettered,
 		previewStats.Resolved, previewStats.Parked, previewStats.Failed, previewStats.DeadLettered)
 	// Deliberately not worker.ExitCode: a parked attempt is not a fault to alert on (see
-	// autoapply.RunStats.Degraded and PreviewStats.Degraded).
+	// autoapply.RunStats.Degraded and PreviewStats.Degraded). A deferred attempt IS: the paid
+	// browser-use provider is out of credit or down and will not recover on its own.
 	if stats.Degraded() || previewStats.Degraded() {
 		return 1
 	}
