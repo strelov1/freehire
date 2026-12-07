@@ -48,6 +48,18 @@ func TestListApplyPendingCandidates(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2)`, autoUser, autoJob); err != nil {
 		t.Fatal(err)
 	}
+	optedOut, _ := seed("ap-opted-out", "preparing", 3*day, true, false)
+	if _, err := pool.Exec(ctx, `INSERT INTO notification_settings (user_id, enabled) VALUES ($1, false)`, optedOut); err != nil {
+		t.Fatal(err)
+	}
+	// A cancelled reminder never reached anybody, so it does not start the cooldown.
+	cancelledUser, cancelledJob := seed("ap-cancelled", "preparing", 3*day, true, false)
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO application_nudges (user_id, job_id, kind, episode_key, status, created_at)
+		 VALUES ($1, $2, 'apply_pending', now() - interval '20 days', 'cancelled', now() - interval '1 day')`,
+		cancelledUser, cancelledJob); err != nil {
+		t.Fatal(err)
+	}
 	cooledUser, cooledJob := seed("ap-cooldown", "preparing", 3*day, true, false)
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO application_nudges (user_id, job_id, kind, episode_key, created_at)
@@ -60,8 +72,12 @@ func TestListApplyPendingCandidates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 || rows[0].UserID != wantUser || rows[0].JobID.Int64 != wantJob {
-		t.Fatalf("candidates = %+v, want only user %d job %d", rows, wantUser, wantJob)
+	got := map[int64]int64{}
+	for _, row := range rows {
+		got[row.UserID] = row.JobID.Int64
+	}
+	if len(got) != 2 || got[wantUser] != wantJob || got[cancelledUser] != cancelledJob {
+		t.Fatalf("candidates = %+v, want user %d job %d and user %d job %d", rows, wantUser, wantJob, cancelledUser, cancelledJob)
 	}
 
 	// The match records it; the next pass finds the account inside its cooldown.
