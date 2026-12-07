@@ -2,9 +2,11 @@ package browseruse
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -278,5 +280,32 @@ func TestUploadFile_NonSuccessStatusIsAnError(t *testing.T) {
 	c := New("test-key", "https://unused.example.test", nil)
 	if err := c.UploadFile(context.Background(), srv.URL, "application/pdf", []byte("data")); err == nil {
 		t.Fatal("want an error for a non-2xx response")
+	}
+}
+
+// A 402 on run creation must arrive typed, so the auto-apply runner can tell "the provider
+// will not serve anyone right now" from a verdict on this request and defer rather than
+// charge the application an attempt (#5339).
+func TestCreateRun_InsufficientBalanceIsATypedUnavailableError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusPaymentRequired)
+		_, _ = w.Write([]byte(`{"detail":"Insufficient balance: your credits are used up"}`))
+	}))
+	defer srv.Close()
+
+	c := New("test-key", srv.URL, nil)
+	_, err := c.CreateRun(context.Background(), "task", 0, RunOptions{})
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("CreateRun error = %v, want *APIError", err)
+	}
+	if apiErr.StatusCode != http.StatusPaymentRequired || apiErr.Op != "POST /runs" {
+		t.Errorf("APIError = %+v, want 402 POST /runs", *apiErr)
+	}
+	if !strings.Contains(err.Error(), "Insufficient balance") {
+		t.Errorf("error text = %q, want the provider's detail kept for the log", err)
+	}
+	if !IsUnavailable(err) {
+		t.Error("IsUnavailable(402) = false, want true")
 	}
 }
