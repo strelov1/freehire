@@ -8895,6 +8895,46 @@
         ]
       }
     },
+    "/jobs/{slug}/viewed": {
+      "post": {
+        "operationId": "markJobViewed",
+        "summary": "Mark a job page as viewed in a browser.",
+        "description": "The job page's beacon, sent from the browser once it has loaded. A visit by a person\nmay queue a stale LinkedIn posting for a liveness re-check; a bot's visit does not.\nAlways answers `204`, whatever the slug, so it tells nothing about a job.",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "description": "The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "There is no content to send for this request, but the headers may be useful."
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {}
+        ],
+        "x-audience": "hidden"
+      }
+    },
     "/jobs/{slug}/vote": {
       "post": {
         "operationId": "voteJob",
