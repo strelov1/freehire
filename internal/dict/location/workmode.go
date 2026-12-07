@@ -40,6 +40,7 @@ var descriptionWorkModePhrases = []struct {
 		"on-site position", "onsite position", "in-office position",
 		"work from our office", "based in our office", "based in the office",
 		"on-site role", "onsite role",
+		"full-time onsite", "full time onsite", "full-time on-site",
 	}},
 }
 
@@ -181,7 +182,8 @@ func phraseMatches(text, p string) bool {
 			return false
 		}
 		start, end := offset+i, offset+i+len(p)
-		perk := (guarded && travelPerkQualified(text, start, end)) ||
+		perk := (negatableOnsitePhrases[p] && englishOnsiteGuards.withdraws(text, start, end)) ||
+			(guarded && travelPerkQualified(text, start, end)) ||
 			(allowancePhrases[p] && opensWithNoun(text[end:], allowanceUnits)) ||
 			((p == "work from home" || p == "work-from-home") && homeWorkingPerk(text[:start], text[end:]))
 		if !perk && !opensWithNoun(text[end:], collectiveNouns) {
@@ -193,6 +195,27 @@ func phraseMatches(text, p string) bool {
 }
 
 var boundedHomeWeek = regexp.MustCompile(`^ up to (?:[1-4]|one|two|three|four) days?(?:\s*/\s*| per | a )week\b`)
+
+// boundedHomeOccasion qualifies "work from home" as an allowance rather than the arrangement:
+// "work from home during holiday periods", "occasionally", "on fridays". A weekday that opens
+// a range ("on monday through friday", "monday to friday") is the whole working week, which
+// homeWorkingWeekRange takes back out.
+var boundedHomeOccasion = regexp.MustCompile(`^(?: during (?:the )?(?:school |annual )?(?:holidays?|holiday periods?|term breaks?|breaks)| occasionally| when needed| on (?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?)| some days)\b`)
+
+// homeWorkingWeekRange matches a weekday immediately followed by a range conjunction.
+var homeWorkingWeekRange = regexp.MustCompile(`^ on (?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?) (?:through|to|-|–|and |or )`)
+
+// negatableOnsitePhrases are the onsite phrases that also occur under a negation in prose
+// ("this job does not require full-time onsite attendance"). The older onsite phrases are left
+// as they are: none of them has shown that shape, and guarding them is a separate decision.
+var negatableOnsitePhrases = map[string]bool{
+	"full-time onsite": true, "full time onsite": true, "full-time on-site": true,
+}
+
+// englishOnsiteGuards withdraws a negatableOnsitePhrases occurrence the way the Dutch and
+// Spanish lists withdraw theirs: a negation earlier in its own clause. It carries no refusals
+// or perks, so only that negation applies.
+var englishOnsiteGuards = phraseGuards{negations: []string{"not ", "no ", "never ", "without "}}
 
 // homeWorkingRole matches the text before "work from home opportunity" when the sentence
 // states the role itself ("this is a great work from home opportunity"), allowing a few
@@ -206,7 +229,8 @@ func homeWorkingPerk(before, after string) bool {
 	if opensWithNoun(after, []string{"opportunity"}) {
 		return !homeWorkingRole.MatchString(before)
 	}
-	return opensWithNoun(after, homeWorkingPerks) || boundedHomeWeek.MatchString(after)
+	return opensWithNoun(after, homeWorkingPerks) || boundedHomeWeek.MatchString(after) ||
+		(boundedHomeOccasion.MatchString(after) && !homeWorkingWeekRange.MatchString(after))
 }
 
 // travelPerkPhrases are the remote-family phrases that are ALSO a common idiom for a bounded

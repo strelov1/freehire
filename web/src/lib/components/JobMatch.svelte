@@ -97,6 +97,12 @@
   // fetched match otherwise.
   const view = $derived(overlay ?? match);
 
+  // The server decides what is comparable: it leaves a skill that is not a personal
+  // competency out of the match (freehire#4605), so a job whose every skill is one answers
+  // total 0. That is the same nothing-to-compare case as a job with no skills, and renders
+  // the same line — never "0% / 0 of 0 skills".
+  const nothingToCompare = $derived(blockState === 'no-skills' || view?.total === 0);
+
   /** Put the block back to a reading it showed before — dropping the overlay when that
    *  reading is the fetched match itself, so an abandoned claim leaves no overlay behind. */
   function restore(reading: JobMatchResult | null) {
@@ -307,7 +313,7 @@
 <section class="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0" aria-label="Profile match">
   <p class="text-xs font-semibold text-muted-foreground">Profile match</p>
 
-  {#if blockState === 'no-skills'}
+  {#if nothingToCompare}
     <p class="text-sm text-muted-foreground">Not enough data to compare this job to your profile.</p>
   {:else if blockState === 'guest' || blockState === 'no-profile'}
     <!-- Locked state: one line and the action that unlocks it. It used to show blurred

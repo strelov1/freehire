@@ -26,6 +26,7 @@ const CATEGORY_GROUP_ORDER = [
   'Product & Management',
   'Go-to-market & Support',
   'People',
+  'Learning & Development',
   'Business & Legal',
   // The consumer industries a broad multi-industry crawl carries in. None of the
   // groups above fits a nurse or a line cook, and a category with no group is
@@ -100,6 +101,10 @@ const CATEGORY_GROUP: Record<Category, CategoryGroup> = {
   developer_relations: 'Go-to-market & Support',
   recruiting: 'People',
   hr: 'People',
+  learning_development: 'Learning & Development',
+  instructional_design: 'Learning & Development',
+  digital_learning: 'Learning & Development',
+  learning_strategy: 'Learning & Development',
   finance: 'Business & Legal',
   legal: 'Business & Legal',
   operations: 'Business & Legal',
@@ -134,7 +139,10 @@ export function searchCategoryGroups(query: string): CategorySection[] {
   if (!query.trim()) return CATEGORY_GROUPS;
   return CATEGORY_GROUPS.map((g) => ({
     ...g,
-    options: g.options.filter((o) => optionMatches(o, query, SPECIALIZATION_ALIASES)),
+    options:
+      g.name === 'Learning & Development' && /^(learning (?:and|&) development|l&d)$/i.test(query.trim())
+        ? g.options
+        : g.options.filter((o) => optionMatches(o, query, SPECIALIZATION_ALIASES)),
   })).filter((g) => g.options.length > 0);
 }
 

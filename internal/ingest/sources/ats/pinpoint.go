@@ -1,8 +1,10 @@
-package sources
+package ats
 
 import (
 	"context"
 	"fmt"
+
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
 // pinpoint adapts the Pinpoint public postings API. Each board is its own subdomain and
@@ -10,15 +12,15 @@ import (
 // HTML sections (description, responsibilities, skills, benefits), so no per-posting
 // detail request is needed.
 type pinpoint struct {
-	http JSONGetter
+	http kit.JSONGetter
 }
 
 // NewPinpoint builds the Pinpoint adapter over the given HTTP client.
-func NewPinpoint(c JSONGetter) Source { return pinpoint{http: c} }
+func NewPinpoint(c kit.JSONGetter) kit.Source { return pinpoint{http: c} }
 
 func (pinpoint) Provider() string { return "pinpoint" }
 
-func (p pinpoint) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
+func (p pinpoint) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, error) {
 	url := fmt.Sprintf("https://%s.pinpointhq.com/postings.json", e.Board)
 
 	var resp struct {
@@ -42,11 +44,11 @@ func (p pinpoint) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		return nil, fmt.Errorf("pinpoint: fetch board %s: %w", e.Board, err)
 	}
 
-	jobs := make([]Job, 0, len(resp.Data))
+	jobs := make([]kit.Job, 0, len(resp.Data))
 	for _, d := range resp.Data {
 		// Pinpoint splits the body across separate HTML sections.
 		body := d.Description + d.KeyResponsibilities + d.SkillsKnowledgeExpertise + d.Benefits
-		jobs = append(jobs, Job{
+		jobs = append(jobs, kit.Job{
 			ExternalID: d.ID,
 			URL:        d.URL,
 			Title:      d.Title,
@@ -54,10 +56,10 @@ func (p pinpoint) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 			// Prefer the structured city/province; some boards leave both empty and
 			// only fill the human-readable name ("Remote", "Pittsburgh, PA"), so fall
 			// back to it rather than yielding a blank location.
-			Location:    firstNonEmpty(joinNonEmpty(d.Location.City, d.Location.Province), d.Location.Name),
-			Description: sanitizeHTML(body),
+			Location:    kit.FirstNonEmpty(kit.JoinNonEmpty(d.Location.City, d.Location.Province), d.Location.Name),
+			Description: kit.SanitizeHTML(body),
 			Remote:      d.WorkplaceType == "remote",
-			WorkMode:    workplaceTypeMode(d.WorkplaceType),
+			WorkMode:    kit.WorkplaceTypeMode(d.WorkplaceType),
 			PostedAt:    nil, // the postings feed carries no publish date
 		})
 	}

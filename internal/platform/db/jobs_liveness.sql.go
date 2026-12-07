@@ -304,7 +304,8 @@ func (q *Queries) ResetLivenessStrikes(ctx context.Context, id int64) error {
 }
 
 const selectOrphanLivenessCandidates = `-- name: SelectOrphanLivenessCandidates :many
-SELECT j.id, j.source, j.url, j.public_slug, COALESCE(a.liveness_strikes, 0)::integer AS liveness_strikes
+SELECT j.id, j.source, j.url, j.public_slug, a.last_seen_at, a.liveness_probed_at,
+       COALESCE(a.liveness_strikes, 0)::integer AS liveness_strikes
 FROM jobs j
 LEFT JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
@@ -313,11 +314,13 @@ WHERE j.closed_at IS NULL
 `
 
 type SelectOrphanLivenessCandidatesRow struct {
-	ID              int64  `json:"id"`
-	Source          string `json:"source"`
-	URL             string `json:"url"`
-	PublicSlug      string `json:"public_slug"`
-	LivenessStrikes int32  `json:"liveness_strikes"`
+	ID               int64              `json:"id"`
+	Source           string             `json:"source"`
+	URL              string             `json:"url"`
+	PublicSlug       string             `json:"public_slug"`
+	LastSeenAt       pgtype.Timestamptz `json:"last_seen_at"`
+	LivenessProbedAt pgtype.Timestamptz `json:"liveness_probed_at"`
+	LivenessStrikes  int32              `json:"liveness_strikes"`
 }
 
 // Orphan-job liveness (probe-orphan-job-liveness): open jobs whose source is NOT a
@@ -326,7 +329,8 @@ type SelectOrphanLivenessCandidatesRow struct {
 // ATS provider set from the sources registry; <> ALL excludes them, so a new adapter
 // never silently becomes a probe target. Closed jobs are skipped (already not open), and
 // so is a posting with no outside page (an employer vacancy taking applications on
-// freehire): there is nothing to request, and its employer closes it.
+// freehire): there is nothing to request, and its employer closes it. last_seen_at rides along
+// for the paced passes' read order (cmd/liveness/paced.go); NULL when no activity row exists.
 func (q *Queries) SelectOrphanLivenessCandidates(ctx context.Context, atsProviders []string) ([]SelectOrphanLivenessCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, selectOrphanLivenessCandidates, atsProviders)
 	if err != nil {
@@ -341,6 +345,8 @@ func (q *Queries) SelectOrphanLivenessCandidates(ctx context.Context, atsProvide
 			&i.Source,
 			&i.URL,
 			&i.PublicSlug,
+			&i.LastSeenAt,
+			&i.LivenessProbedAt,
 			&i.LivenessStrikes,
 		); err != nil {
 			return nil, err
@@ -415,7 +421,7 @@ func (q *Queries) SelectScraplingLivenessCandidates(ctx context.Context, arg Sel
 }
 
 const selectStaleRegisteredCandidates = `-- name: SelectStaleRegisteredCandidates :many
-SELECT j.id, j.source, j.url, j.external_id, j.public_slug, a.liveness_strikes
+SELECT j.id, j.source, j.url, j.external_id, j.public_slug, a.last_seen_at, a.liveness_probed_at, a.liveness_strikes
 FROM jobs j
 JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
@@ -429,12 +435,14 @@ type SelectStaleRegisteredCandidatesParams struct {
 }
 
 type SelectStaleRegisteredCandidatesRow struct {
-	ID              int64  `json:"id"`
-	Source          string `json:"source"`
-	URL             string `json:"url"`
-	ExternalID      string `json:"external_id"`
-	PublicSlug      string `json:"public_slug"`
-	LivenessStrikes int32  `json:"liveness_strikes"`
+	ID               int64              `json:"id"`
+	Source           string             `json:"source"`
+	URL              string             `json:"url"`
+	ExternalID       string             `json:"external_id"`
+	PublicSlug       string             `json:"public_slug"`
+	LastSeenAt       pgtype.Timestamptz `json:"last_seen_at"`
+	LivenessProbedAt pgtype.Timestamptz `json:"liveness_probed_at"`
+	LivenessStrikes  int32              `json:"liveness_strikes"`
 }
 
 // Liveness backstop for a registered provider whose ingest sweep cannot reach every open
@@ -462,6 +470,8 @@ func (q *Queries) SelectStaleRegisteredCandidates(ctx context.Context, arg Selec
 			&i.URL,
 			&i.ExternalID,
 			&i.PublicSlug,
+			&i.LastSeenAt,
+			&i.LivenessProbedAt,
 			&i.LivenessStrikes,
 		); err != nil {
 			return nil, err
@@ -472,4 +482,17 @@ func (q *Queries) SelectStaleRegisteredCandidates(ctx context.Context, arg Selec
 		return nil, err
 	}
 	return items, nil
+}
+
+const touchLivenessProbes = `-- name: TouchLivenessProbes :exec
+UPDATE job_activity
+SET liveness_probed_at = now()
+WHERE job_id = ANY($1::bigint[])
+`
+
+// Probe memory for the paced passes' read order: one UPDATE for every posting a pass
+// actually probed this run (Live, Uncertain or Expired; a refused probe does not count).
+func (q *Queries) TouchLivenessProbes(ctx context.Context, jobIds []int64) error {
+	_, err := q.db.Exec(ctx, touchLivenessProbes, jobIds)
+	return err
 }

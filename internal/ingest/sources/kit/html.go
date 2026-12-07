@@ -1,40 +1,73 @@
-package sources
+package kit
 
 import (
 	"bytes"
 	"reflect"
 	"strings"
 
-	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// LDJobPosting is the exported form of ldJobPosting, for sibling packages that parse a
-// server-rendered detail page into a sources.Job (e.g. internal/ingest/linksource).
-func LDJobPosting(root *html.Node, v any) bool { return ldJobPosting(root, v) }
+// DOM and schema.org helpers shared by the adapters whose detail page is server-rendered
+// HTML. They carry no platform-specific logic; an adapter selects the elements it needs by
+// tag/attr/itemprop.
 
-// ldJobPosting decodes the first application/ld+json JobPosting block on the page into v,
-// returning false when the page carries no such block. Shared by the HTML detail adapters
-// (teamtailor, breezy) whose job pages server-render a schema.org JobPosting; each passes
-// a struct selecting just the fields it needs. The JobPosting may sit at the block's top
-// level, inside an array of nodes, or under a @graph wrapper (see jobPostingNode).
+// Walk visits nodes depth-first, descending into a node's children only while visit returns
+// true for it.
+func Walk(n *html.Node, visit func(*html.Node) bool) {
+	if !visit(n) {
+		return
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		Walk(c, visit)
+	}
+}
+
+// Attr returns the value of the named attribute, or "".
+func Attr(n *html.Node, name string) string {
+	for _, a := range n.Attr {
+		if a.Key == name {
+			return a.Val
+		}
+	}
+	return ""
+}
+
+// TextContent returns the concatenated text of n's descendants, trimmed.
+func TextContent(n *html.Node) string {
+	var b strings.Builder
+	Walk(n, func(c *html.Node) bool {
+		if c.Type == html.TextNode {
+			b.WriteString(c.Data)
+		}
+		return true
+	})
+	return strings.TrimSpace(b.String())
+}
+
+// LDJobPosting decodes the first application/ld+json JobPosting block on the page into v,
+// returning false when the page carries no such block. Used by the HTML detail adapters
+// (teamtailor, breezy) whose job pages server-render a schema.org JobPosting; each passes a
+// struct selecting just the fields it needs. The JobPosting may sit at the block's top level,
+// inside an array of nodes, or under a @graph wrapper (see JobPostingNode).
 //
 // Each block decodes into a copy of v's starting value, and only the accepted one is stored, so
 // fields a rejected block decoded before its error never reach the result.
-func ldJobPosting(root *html.Node, v any) bool {
+func LDJobPosting(root *html.Node, v any) bool {
 	dst := reflect.ValueOf(v).Elem()
 	start := reflect.New(dst.Type()).Elem()
 	start.Set(dst)
 	found := false
-	walk(root, func(n *html.Node) bool {
+	Walk(root, func(n *html.Node) bool {
 		if found {
 			return false
 		}
 		if n.Type == html.ElementNode && n.Data == "script" &&
 			Attr(n, "type") == "application/ld+json" {
-			if msg, ok := jobPostingNode(flexjson.SanitizeControlChars([]byte(textContent(n)))); ok {
+			if msg, ok := JobPostingNode(flexjson.SanitizeControlChars([]byte(TextContent(n)))); ok {
 				try := reflect.New(dst.Type())
 				try.Elem().Set(start)
 				if json.Unmarshal(msg, try.Interface()) == nil {
@@ -51,36 +84,36 @@ func ldJobPosting(root *html.Node, v any) bool {
 
 // LDJobPostings decodes EVERY schema.org JobPosting block on the page, for listing pages that
 // inline multiple postings as separate ld+json blocks (e.g. a static careers page that renders
-// each vacancy's JobPosting alongside it). Unlike ldJobPosting (first block only) it walks all
+// each vacancy's JobPosting alongside it). Unlike LDJobPosting (first block only) it walks all
 // ld+json scripts and returns each posting's raw JSON so a multi-job adapter maps every one.
 func LDJobPostings(root *html.Node) []json.RawMessage {
 	var out []json.RawMessage
-	walk(root, func(n *html.Node) bool {
+	Walk(root, func(n *html.Node) bool {
 		if n.Type == html.ElementNode && n.Data == "script" &&
 			Attr(n, "type") == "application/ld+json" {
-			out = append(out, jobPostingNodes(flexjson.SanitizeControlChars([]byte(textContent(n))))...)
+			out = append(out, JobPostingNodes(flexjson.SanitizeControlChars([]byte(TextContent(n))))...)
 		}
 		return true
 	})
 	return out
 }
 
-// jobPostingNode finds the first schema.org JobPosting node inside one ld+json block, whatever
-// its top-level shape (see jobPostingNodes). It returns that node's raw JSON so the caller
+// JobPostingNode finds the first schema.org JobPosting node inside one ld+json block, whatever
+// its top-level shape (see JobPostingNodes). It returns that node's raw JSON so the caller
 // decodes just the fields it needs, or ok=false when the block carries no JobPosting.
-func jobPostingNode(raw []byte) (json.RawMessage, bool) {
-	nodes := jobPostingNodes(raw)
+func JobPostingNode(raw []byte) (json.RawMessage, bool) {
+	nodes := JobPostingNodes(raw)
 	if len(nodes) == 0 {
 		return nil, false
 	}
 	return nodes[0], true
 }
 
-// jobPostingNodes returns every schema.org JobPosting node inside one ld+json block, whatever its
-// top-level shape: a bare JobPosting object, an array of nodes ([{...}, ...], as Langford emits),
-// or a graph wrapper ({"@graph":[...]}). Most pages carry one, but a listing block may inline
-// several — so this returns all and jobPostingNode takes the first.
-func jobPostingNodes(raw []byte) []json.RawMessage {
+// JobPostingNodes returns every schema.org JobPosting node inside one ld+json block, whatever
+// its top-level shape: a bare JobPosting object, an array of nodes ([{...}, ...], as Langford
+// emits), or a graph wrapper ({"@graph":[...]}). Most pages carry one, but a listing block may
+// inline several — so this returns all and JobPostingNode takes the first.
+func JobPostingNodes(raw []byte) []json.RawMessage {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
 		return nil
