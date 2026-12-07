@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
@@ -69,6 +70,13 @@ func (j jobvite) detail(ctx context.Context, e CompanyEntry, jobURL string) (Job
 	if !ldJobPosting(root, &p) {
 		return unreadableDetail(id, jobURL, e.Company), true
 	}
+	posted := parseDate(p.DatePosted)
+	// An abandoned careersite keeps serving its frozen job list, job pages and all, so the
+	// board sweep never reaches its years-old postings: age is the only staleness signal and
+	// it gates on the way in, like instaffo.
+	if posted != nil && time.Since(*posted) > jobviteMaxAge {
+		return Job{}, false
+	}
 	location := p.location()
 	return Job{
 		ExternalID: id,
@@ -82,9 +90,14 @@ func (j jobvite) detail(ctx context.Context, e CompanyEntry, jobURL string) (Job
 		// Jobvite states no structured jobLocationType, so remote is inferred from the location
 		// text alone; WorkMode stays empty (the pipeline parses the location).
 		Remote:   isRemote(location),
-		PostedAt: parseDate(p.DatePosted),
+		PostedAt: posted,
 	}, true
 }
+
+// jobviteMaxAge is how old a posting may be and still be ingested (freehire#5313). Jobvite
+// never retires a posting from a careersite its employer stopped using, and nothing
+// downstream can close one it keeps listing; a year is the instaffo precedent.
+const jobviteMaxAge = 365 * 24 * time.Hour
 
 // JobviteJobIDPattern captures the alphanumeric posting code from a /<board>/job/<code> path,
 // terminated by a slash, query, fragment, or end of string. The /<board>/jobs listing and the
