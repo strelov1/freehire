@@ -1,9 +1,11 @@
-package sources
+package ats
 
 import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
 func TestPinpointProvider(t *testing.T) {
@@ -36,7 +38,7 @@ func TestPinpointFetch(t *testing.T) {
 		}
 	]}`}
 
-	jobs, err := NewPinpoint(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewPinpoint(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Acme", Provider: "pinpoint", Board: "acme",
 	})
 	if err != nil {

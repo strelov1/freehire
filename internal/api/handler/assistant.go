@@ -288,8 +288,12 @@ func (h *assistantHandlers) PostAssistantRetry(c *fiber.Ctx) error {
 		return err
 	}
 	// Asked of the role, not the text: a message that was only an attached document has no text
-	// and is still something to retry.
-	if !slices.ContainsFunc(transcript, func(m assistant.Message) bool { return m.Role == assistant.RoleUser }) {
+	// and is still something to retry. A status note counts too — the runner resumes on one
+	// (Runner.Continue), and an apply conversation's first input is a sync's note with no user
+	// message behind it. Refusing here would leave a failed narration with no way back.
+	if !slices.ContainsFunc(transcript, func(m assistant.Message) bool {
+		return m.Role == assistant.RoleUser || m.Role == assistant.RoleNote
+	}) {
 		return fiber.NewError(fiber.StatusConflict, "nothing to retry — send a message first")
 	}
 	turn := turnBounds(sess, lastUserText(transcript))

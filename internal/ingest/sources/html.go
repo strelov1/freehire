@@ -14,41 +14,6 @@ import (
 // is server-rendered HTML (successfactors, vk, …) and by jsonld.go. They carry no
 // platform-specific logic; an adapter selects the elements it needs by tag/attr/itemprop.
 
-// walk visits nodes depth-first, descending into a node's children only while visit
-// returns true for it.
-func walk(n *html.Node, visit func(*html.Node) bool) {
-	if !visit(n) {
-		return
-	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		walk(c, visit)
-	}
-}
-
-// Attr returns the value of the named attribute, or "". Exported for sibling ingest
-// packages (internal/ingest/telegram, internal/ingest/applyform) that parse
-// server-rendered HTML the same way this package's adapters do.
-func Attr(n *html.Node, name string) string {
-	for _, a := range n.Attr {
-		if a.Key == name {
-			return a.Val
-		}
-	}
-	return ""
-}
-
-// textContent returns the concatenated text of n's descendants, trimmed.
-func textContent(n *html.Node) string {
-	var b strings.Builder
-	walk(n, func(c *html.Node) bool {
-		if c.Type == html.TextNode {
-			b.WriteString(c.Data)
-		}
-		return true
-	})
-	return strings.TrimSpace(b.String())
-}
-
 // scriptTextByID returns the text of the first <script> element with the given id, or "".
 func scriptTextByID(root *html.Node, id string) string {
 	var found *html.Node

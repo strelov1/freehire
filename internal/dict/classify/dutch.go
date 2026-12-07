@@ -313,12 +313,12 @@ var dutchCategoryTable = []aliasEntry{
 	{"-personeelsadviseur", "hr"},
 	// People development, as the English L&D and OD titles. A bare "trainer" is the
 	// sports coach's, so only the company trainer resolves.
-	{"-opleidingsadviseur", "hr"},
-	{"l&d-adviseur", "hr"},
-	{"l&d adviseur", "hr"},
+	{"-opleidingsadviseur", "learning_development"},
+	{"l&d-adviseur", "learning_development"},
+	{"l&d adviseur", "learning_development"},
 	{"-organisatieontwikkeling", "hr"},
 	{"-leiderschapsontwikkeling", "hr"},
-	{"-bedrijfstrainer", "hr"},
+	{"-bedrijfstrainer", "learning_development"},
 
 	// The office.
 	{"administratief medewerker", "administration"},

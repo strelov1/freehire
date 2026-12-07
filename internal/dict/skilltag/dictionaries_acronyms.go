@@ -176,6 +176,7 @@ var sharedAcronyms = map[string]string{
 	// Objectives and key results, and the ADDIE model of instructional design. Lowercase "okr"
 	// is the Czech and Slovak abbreviation of a district ("okr. Praha-východ"), "addie" a name.
 	"OKR": "okrs", "OKRs": "okrs", "ADDIE": "instructional-design",
+	"SCORM": "scorm", "xAPI": "xapi", "XAPI": "xapi",
 }
 
 // resumeAcronyms resolve ONLY when parsing résumés (Parse with WithResumeAcronyms).

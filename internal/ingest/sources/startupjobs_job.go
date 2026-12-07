@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"sync/atomic"
 )
 
@@ -19,6 +20,10 @@ import (
 // Once the edge refuses one request (403/429) the rest of the run's hydration is deferred too:
 // the refusal is about the IP, and every further request would be refused alike and only
 // prolong the penalty.
+//
+// The same stop follows a run of consecutive unreadable pages (not only a 403/429) and the
+// window's end coming inside startupjobsDeadlineMargin: both defer what is left, and what is
+// deferred is simply new on a later run.
 func (s startupjobs) hydrate(ctx context.Context, c startupjobsCrawl, covered map[string]bool) ([]Job, error) {
 	out := c.refreshes
 	var toHydrate []Job
@@ -41,34 +46,72 @@ func (s startupjobs) hydrate(ctx context.Context, c startupjobsCrawl, covered ma
 		log.Printf("startupjobs: hydration budget %d reached; %d new postings wait for a later run", s.maxNewPerRun, deferred)
 	}
 
-	var refused atomic.Bool
-	var failed atomic.Int64
+	// stopped ends the run's hydration early — the edge refused, five pages in a row went
+	// unread, or the window's end is inside the margin — and what it leaves is deferred. The
+	// unreadable run is counted on RESULTS, which the two workers interleave, hence the lock.
+	var stopped, outOfRun atomic.Bool
+	var failed, outOfTime, gone atomic.Int64
+	var mu sync.Mutex
+	unreadableRun := 0
 	hydrated := fetchDetails(toHydrate, startupjobsDetailWorkers, func(j Job) (Job, bool) {
-		if refused.Load() {
+		if s.nearDeadline(ctx) && !stopped.Swap(true) {
+			outOfRun.Store(true)
+		}
+		if stopped.Load() {
+			if outOfRun.Load() && ctx.Err() == nil { // the context ended under this board: the run's end, not a deferral
+				outOfTime.Add(1)
+			}
 			return Job{}, false
 		}
 		body, err := s.body(ctx, j.URL)
 		if err != nil {
-			if isRateLimited(err) && !refused.Swap(true) {
-				log.Printf("startupjobs: posting pages refused (%v); deferring the rest of this run's hydration", err)
+			if ctx.Err() != nil { // the run ended under the read: not what the site answered
+				outOfTime.Add(1)
+				return Job{}, false
 			}
-			if detailUnreadable(err) { // a 404/410 is the posting gone, which is an answer
+			switch {
+			case isRateLimited(err):
 				failed.Add(1)
+				if !stopped.Swap(true) {
+					log.Printf("startupjobs: posting pages refused (%v); deferring the rest of this run's hydration", err)
+				}
+			case !detailUnreadable(err): // a 404/410 is the posting gone, which is an answer
+				gone.Add(1)
+				mu.Lock()
+				unreadableRun = 0
+				mu.Unlock()
+			default:
+				failed.Add(1)
+				mu.Lock()
+				unreadableRun++
+				n := unreadableRun
+				mu.Unlock()
+				if n == startupjobsMaxConsecutiveUnreadable && !stopped.Swap(true) {
+					log.Printf("startupjobs: %d posting pages in a row could not be read (%v); deferring the rest of this run's hydration", n, err)
+				}
 			}
 			return Job{}, false
 		}
+		mu.Lock()
+		unreadableRun = 0
+		mu.Unlock()
 		j.Description = sanitizeHTML(body)
 		return j, true
 	})
 	if n := failed.Load(); n > 0 {
 		log.Printf("startupjobs: %d/%d posting pages could not be read; deferred to a later run", n, len(toHydrate))
 	}
+	if n := outOfTime.Load(); n > 0 {
+		log.Printf("startupjobs: %d/%d new postings left unread as the run neared its deadline; deferred to later runs", n, len(toHydrate))
+	}
 	// A run that needed bodies and could read none of them is a failure, not a quiet source —
 	// see AGENTS.md's "a crawl that reads nothing of what it listed must fail". The Cloudflare
 	// wall is exactly the failure this would otherwise hide behind a green unit. Postings that
-	// were merely gone are an answer, not a failure.
-	if failed.Load() > 0 && len(hydrated) == 0 {
-		return nil, fmt.Errorf("startupjobs: needed %d posting pages and read none of them", len(toHydrate))
+	// were merely gone are an answer, not a failure, and so are pages left for want of time. A
+	// gone answer counts too: the stop can defer a readable page that followed it, and a run the
+	// site did answer must keep its refreshes and its sweep.
+	if asked := int64(len(toHydrate)) - outOfTime.Load(); failed.Load() > 0 && gone.Load() == 0 && asked > 0 && len(hydrated) == 0 {
+		return nil, fmt.Errorf("startupjobs: needed %d posting pages and read none of them", asked)
 	}
 	return append(out, hydrated...), nil
 }
