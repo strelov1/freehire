@@ -21,7 +21,6 @@ import {
   facetAdd,
   facetRemove,
   facetSetSign,
-  type Sign,
   type FacetState,
   type FilterStore,
   type JobFilters,
@@ -54,11 +53,10 @@ export class StagedFilters implements FacetStore {
     this.#setFacet(param, facetCycle(this.facet(param), v));
   }
 
-  setSigns(param: string, values: readonly string[], sign: Sign): void {
-    this.#setFacet(
-      param,
-      values.reduce((selection, value) => facetSetSign(selection, value, sign), this.facet(param)),
-    );
+  setAlternatives(param: string, values: readonly string[], selected: boolean): void {
+    const sign = selected ? 'include' : 'off';
+    const selection = values.reduce((facet, value) => facetSetSign(facet, value, sign), this.facet(param));
+    this.#setFacet(param, selected ? { ...selection, matchAll: false } : selection);
   }
 
   pick(param: string, v: string): void {

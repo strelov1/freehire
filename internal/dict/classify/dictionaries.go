@@ -145,8 +145,8 @@ var categoryTable = slices.Concat(japaneseCategoryTable, coreCategoryTable, japa
 
 var coreCategoryTable = slices.Concat(
 	coreCategoryTable1,
-	learningCategoryTable,
 	coreCategoryTable2,
+	learningCategoryTable,
 	coreCategoryTable3,
 	coreCategoryTable4,
 	coreCategoryTable5,

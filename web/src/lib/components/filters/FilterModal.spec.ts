@@ -37,13 +37,15 @@ beforeEach(() => {
 
 describe('Learning & Development specializations', () => {
   it('applies all four roles as one filter and preserves unrelated selections', async () => {
-    const store = new FilterStore(new URLSearchParams('category=hr&category_exclude=digital_learning'));
+    const store = new FilterStore(
+      new URLSearchParams('category=hr,recruiting&category_mode=and&category_exclude=digital_learning'),
+    );
     render(FilterModal, { store, open: true, onClose() {} });
     await fireEvent.click(screen.getByRole('button', { name: /^Specialization/ }));
     const allLearning = screen.getByRole('button', { name: 'All Learning & Development' });
     await fireEvent.click(allLearning);
     expect(allLearning.getAttribute('aria-pressed')).toBe('true');
-    expect(store.facet('category').include).toEqual(['hr']);
+    expect(store.facet('category').include).toEqual(['hr', 'recruiting']);
 
     await fireEvent.click(allLearning);
     expect(allLearning.getAttribute('aria-pressed')).toBe('false');
@@ -51,7 +53,14 @@ describe('Learning & Development specializations', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Show jobs' }));
 
     expect(store.facet('category')).toEqual({
-      include: ['hr', 'learning_development', 'instructional_design', 'digital_learning', 'learning_strategy'],
+      include: [
+        'hr',
+        'recruiting',
+        'learning_development',
+        'instructional_design',
+        'digital_learning',
+        'learning_strategy',
+      ],
       exclude: [],
       matchAll: false,
     });

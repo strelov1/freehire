@@ -20,7 +20,7 @@ var spanishCategoryTable = []aliasEntry{
 	{"tecnico de formacion", "learning_development"},
 	{"coordinador de formacion", "hr"},
 	{"formacion y desarrollo", "hr"},
-	{"formador interno", "hr"},
+	{"formador interno", "learning_development"},
 
 	// The machine shop and the plant, before the developer: a CNC programmer runs a
 	// machining centre, a PLC or robot programmer automates a plant (the main table

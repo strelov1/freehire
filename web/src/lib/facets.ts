@@ -107,7 +107,7 @@ export interface FacetStore {
   add(param: string, raw: string): void;
   remove(param: string, v: string): void;
   clearFacet(param: string): void;
-  setSigns?(param: string, values: readonly string[], sign: 'include' | 'off'): void;
+  setAlternatives?(param: string, values: readonly string[], selected: boolean): void;
   setMatchAll(param: string, on: boolean): void;
 }
 

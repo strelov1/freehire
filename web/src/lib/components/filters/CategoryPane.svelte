@@ -97,12 +97,12 @@
     </h3>
     {#if !isCollapsed}
       <div class="flex flex-wrap gap-2 pb-3">
-        {#if !plain && g.name === 'Learning & Development' && store.setSigns}
+        {#if !plain && g.name === 'Learning & Development' && store.setAlternatives}
           <button
             type="button"
             class={pillClass(allLearningSelected, false, 'px-3 py-1.5 text-sm')}
             aria-pressed={allLearningSelected}
-            onclick={() => store.setSigns?.('category', learningCategories, allLearningSelected ? 'off' : 'include')}
+            onclick={() => store.setAlternatives?.('category', learningCategories, !allLearningSelected)}
           >
             All Learning & Development
           </button>

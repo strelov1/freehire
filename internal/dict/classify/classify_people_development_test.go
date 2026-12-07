@@ -1,6 +1,9 @@
 package classify
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // TestPeopleDevelopmentTitles pins the change, transformation, L&D and organisational
 // development titles in English and Danish.
@@ -74,6 +77,7 @@ func TestPeopleDevelopmentTitlesDoNotOverreach(t *testing.T) {
 		{"Head of Learning Support", "education"},
 		{"Machine Learning Operations Engineer", "ml_ai"},
 		{"Technical Writer", "technical_writing"},
+		{"Technical Writer - Learning and Development", "technical_writing"},
 		{"HR Business Partner", "hr"},                                  // the nurse on the labor and delivery unit
 		{"Engineering Change Coordinator", "industrial_engineering"},   // a PLM change order
 		{"Climate Change Manager", "occupational_safety"},              // the sustainability seat
@@ -148,6 +152,7 @@ func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
 		{"Consultor de gestión del cambio", "project_management"},
 		{"Técnico de desarrollo organizacional", "hr"},
 		{"Responsable de formación", "learning_development"},
+		{"Formador interno", "learning_development"},
 		{"Técnico de formación", "learning_development"},
 		{"Formador", "education"},
 		{"Técnico de gestión de cambios ITIL", ""},
@@ -167,6 +172,7 @@ func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
 		{"Specjalista ds. zarządzania zmianą", "project_management"},
 		{"Specjalista ds. rozwoju organizacji", "hr"},
 		{"Specjalista ds. szkoleń i rozwoju", "learning_development"},
+		{"Specjalista ds. szkoleń i rozwoju pracowników", "learning_development"},
 		{"Trener wewnętrzny", "learning_development"},
 		{"Trener biznesu (k/m)", "learning_development"},
 		{"Specjalista ds. zarządzania zmianami IT", ""}, // the ITIL desk manages "zmianami"
@@ -179,6 +185,18 @@ func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
 	for _, c := range cases {
 		if got := Parse(c.title).Category; got != c.category {
 			t.Errorf("Parse(%q).Category = %q, want %q", c.title, got, c.category)
+		}
+	}
+}
+
+func TestLearningDesignCategories(t *testing.T) {
+	for title, category := range map[string]string{
+		"Digital Learning Designer": "digital_learning",
+		"E-Learning Designer":       "digital_learning",
+		"Learning Designer":         "instructional_design",
+	} {
+		if got := Categories(title); !slices.Equal(got, []string{category}) {
+			t.Errorf("Categories(%q) = %v, want [%s]", title, got, category)
 		}
 	}
 }
