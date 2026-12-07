@@ -1,9 +1,10 @@
-package sources
+package ats
 
 import (
 	"context"
 	"fmt"
 
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"golang.org/x/net/html"
 )
 
@@ -15,8 +16,8 @@ import (
 // adapters.
 // breezyHTTP is the transport breezy needs: a JSON listing plus HTML detail pages.
 type breezyHTTP interface {
-	JSONGetter
-	HTMLGetter
+	kit.JSONGetter
+	kit.HTMLGetter
 }
 
 type breezy struct {
@@ -24,7 +25,7 @@ type breezy struct {
 }
 
 // NewBreezy builds the Breezy adapter over the given HTTP client.
-func NewBreezy(c breezyHTTP) Source { return breezy{http: c} }
+func NewBreezy(c breezyHTTP) kit.Source { return breezy{http: c} }
 
 func (breezy) Provider() string { return "breezy" }
 
@@ -53,7 +54,7 @@ type breezyPosting struct {
 	PublishedDate string `json:"published_date"`
 }
 
-func (b breezy) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
+func (b breezy) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, error) {
 	url := fmt.Sprintf("https://%s.breezy.hr/json", e.Board)
 
 	var postings []breezyPosting
@@ -61,10 +62,10 @@ func (b breezy) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		return nil, fmt.Errorf("breezy: list board %s: %w", e.Board, err)
 	}
 	if postings == nil {
-		return nil, errListingAbsent("breezy", e.Board, "postings")
+		return nil, kit.ErrListingAbsent("breezy", e.Board, "postings")
 	}
 
-	return fetchDetails(postings, defaultDetailWorkers, func(p breezyPosting) (Job, bool) {
+	return kit.FetchDetails(postings, kit.DefaultDetailWorkers, func(p breezyPosting) (kit.Job, bool) {
 		return b.detail(ctx, e, p)
 	}), nil
 }
@@ -75,32 +76,32 @@ func (b breezy) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 // (ok=false) while a page this crawl could not read, or that answered with no description at
 // all, comes back as an unreadableDetail marker: the page is the only source of the body, and
 // a dropped posting is indistinguishable from one taken down.
-func (b breezy) detail(ctx context.Context, e CompanyEntry, p breezyPosting) (Job, bool) {
+func (b breezy) detail(ctx context.Context, e kit.CompanyEntry, p breezyPosting) (kit.Job, bool) {
 	root, err := b.http.GetHTML(ctx, p.URL)
 	if err != nil {
-		if detailUnreadable(err) {
-			return unreadableDetail(p.ID, p.URL, e.Company), true
+		if kit.DetailUnreadable(err) {
+			return kit.UnreadableDetail(p.ID, p.URL, e.Company), true
 		}
-		return Job{}, false
+		return kit.Job{}, false
 	}
 	desc, ok := breezyDescription(root)
 	if !ok {
-		return unreadableDetail(p.ID, p.URL, e.Company), true
+		return kit.UnreadableDetail(p.ID, p.URL, e.Company), true
 	}
 
-	location := joinNonEmpty(p.Location.City, p.Location.Country.Name)
-	return Job{
+	location := kit.JoinNonEmpty(p.Location.City, p.Location.Country.Name)
+	return kit.Job{
 		ExternalID:  p.ID,
 		URL:         p.URL,
 		Title:       p.Name,
 		Company:     e.Company,
 		Location:    location,
-		Description: sanitizeHTML(html.UnescapeString(desc)),
+		Description: kit.SanitizeHTML(html.UnescapeString(desc)),
 		// is_remote is the authoritative structured signal; isRemote(location) is only a
 		// fallback (never the title, which false-positives on "Remote …" role names).
-		Remote:   p.Location.IsRemote || isRemote(location),
-		WorkMode: workModeFromRemote(p.Location.IsRemote),
-		PostedAt: parseRFC3339(p.PublishedDate),
+		Remote:   p.Location.IsRemote || kit.IsRemote(location),
+		WorkMode: kit.WorkModeFromRemote(p.Location.IsRemote),
+		PostedAt: kit.ParseRFC3339(p.PublishedDate),
 	}, true
 }
 
@@ -110,7 +111,7 @@ func breezyDescription(root *html.Node) (string, bool) {
 	var p struct {
 		Description string `json:"description"`
 	}
-	if !ldJobPosting(root, &p) || p.Description == "" {
+	if !kit.LDJobPosting(root, &p) || p.Description == "" {
 		return "", false
 	}
 	return p.Description, true
