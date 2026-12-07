@@ -48,6 +48,12 @@ func jobviteDetailHTML(title, code string) string {
 </body></html>`
 }
 
+// jobviteDetailHTMLNoDate is a job page whose JobPosting states no datePosted, which parseDate
+// reads as undated.
+func jobviteDetailHTMLNoDate(title, code string) string {
+	return strings.Replace(jobviteDetailHTML(title, code), `"datePosted":"2026-06-30",`, "", 1)
+}
+
 // jobviteRemoteSingleLocationHTML is a job page whose jobLocation is a SINGLE object (not an
 // array) with a Remote locality — proving the flexible single-or-array decode and the
 // location-derived remote signal (Jobvite gives no structured jobLocationType).
@@ -240,5 +246,41 @@ func TestJobviteGoneDetailDropsThePosting(t *testing.T) {
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != "keptKept11" {
 		t.Fatalf("got %v, want only the kept posting — a 404 is evidence, not a hole", jobs)
+	}
+}
+
+// An abandoned careersite keeps serving its frozen job list forever — job pages and apply
+// pages still answer 200 — so the board-scoped sweep, which only closes what left the listing,
+// never reaches its years-old postings. Age is the only staleness signal, so it gates on the
+// way in (the instaffo precedent): a posting past the cap is dropped and leaves the batch.
+func TestJobviteDropsPostingsOlderThanMaxAge(t *testing.T) {
+	board := "hbg"
+	// datePosted is date-only and read back as a UTC midnight, so stamp the fixture in UTC
+	// too (see TestInstaffoDropsPostingsOlderThanMaxAge).
+	aged := func(d time.Duration) string {
+		return time.Now().UTC().Add(-d).Format("2006-01-02")
+	}
+	detail := func(code, date string) string {
+		return strings.Replace(jobviteDetailHTML("Editorial Assistant", code), "2026-06-30", date, 1)
+	}
+	fake := (&routedHTTP{}).
+		route("/"+board+"/jobs", jobviteListingHTML(board, "freshFresh11", "oldOldOld22", "noDateDate33")).
+		route("/"+board+"/job/freshFresh11", detail("freshFresh11", aged(jobviteMaxAge-7*24*time.Hour))).
+		route("/"+board+"/job/oldOldOld22", detail("oldOldOld22", aged(jobviteMaxAge+24*time.Hour))).
+		route("/"+board+"/job/noDateDate33", jobviteDetailHTMLNoDate("Editorial Assistant", "noDateDate33"))
+
+	jobs, err := NewJobvite(fake).Fetch(context.Background(), CompanyEntry{
+		Company: "Hachette Book Group", Provider: "jobvite", Board: board,
+	})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if len(jobs) != 2 {
+		t.Fatalf("got %d jobs, want 2 (only the postings inside the age window; an undated one carries no age evidence)", len(jobs))
+	}
+	for _, j := range jobs {
+		if j.ExternalID == "oldOldOld22" {
+			t.Errorf("a posting older than jobviteMaxAge was ingested: %+v", j)
+		}
 	}
 }
