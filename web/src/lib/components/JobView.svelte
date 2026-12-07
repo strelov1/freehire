@@ -32,7 +32,6 @@
   import JobScrollPadding from './JobScrollPadding.svelte';
   import JobProvenanceLine from './JobProvenanceLine.svelte';
   import JobClosedNotice from './JobClosedNotice.svelte';
-  import ReportDialog from './ReportDialog.svelte';
 
   // The job is server-rendered: it arrives as a prop from the route's `load`, so
   // the article's content is in the initial HTML. Only the per-user interactions
@@ -63,8 +62,8 @@
   // Signed-out gate: the "Apply" click offers sign-in before opening the posting.
   let showSignInPrompt = $state(false);
   let mobileSignInFeedback: HTMLDivElement | undefined = $state();
-  // The report dialog (a problem-with-this-job complaint) opens over the page.
-  let showReport = $state(false);
+  let reportSlug = $state<string | null>(null);
+  const reportDialog = new LazyDialog(() => import('./ReportDialog.svelte'));
   // The application form of a vacancy its employer publishes here (job.direct_apply). The
   // dialog is imported on the click that opens it, like ReferralBlock's modal: only those
   // few vacancies ever show it, so it stays out of every other job page's module graph.
@@ -118,6 +117,8 @@
     showSignInPrompt = false;
     directApply.close();
     referralMessage.close();
+    reportSlug = null;
+    reportDialog.close();
     directApplied = false;
     if (!isAuthenticated()) return; // effects run client-only, so no browser guard needed
     untrack(ensureAppliedCompaniesLoaded);
@@ -186,7 +187,8 @@
       promptSignIn();
       return;
     }
-    showReport = true;
+    reportSlug = job.public_slug;
+    void reportDialog.show();
   }
 
   // Auto-apply (openspec/changes/archive/2026-11-25-auto-apply-submit-trigger): Pro (or above) and one of the
@@ -422,6 +424,10 @@
       <span role="alert" class="text-sm text-destructive">Could not open the draft form. Please try again.</span>
     {/if}
 
+    {#if reportSlug === job.public_slug && reportDialog.failed}
+      <span role="alert" class="text-sm text-destructive">Could not open the report form. Please try again.</span>
+    {/if}
+
     <JobApplyNotices
       askApplied={tracking.askApplied && !applied}
       justApplied={tracking.justApplied}
@@ -487,8 +493,8 @@
   {/if}
 </article>
 
-{#if showReport}
-  <ReportDialog slug={job.public_slug} companySlug={job.company_slug} onClose={() => (showReport = false)} />
+{#if reportSlug === job.public_slug && reportDialog.open && reportDialog.component}
+  <reportDialog.component slug={job.public_slug} companySlug={job.company_slug} onClose={reportDialog.close} />
 {/if}
 
 {#if referralMessage.open && referralMessage.component}

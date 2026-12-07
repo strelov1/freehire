@@ -51,6 +51,32 @@ var peopleDevelopmentPhraseAliases = []phraseAlias{
 	{"instructional design", "instructional-design"},
 	{"instructional designer", "instructional-design"}, {"instructional designers", "instructional-design"},
 	{"instructional systems design", "instructional-design"},
+	{"training needs analysis", "training-needs-analysis"},
+	{"training needs assessment", "training-needs-analysis"},
+	{"learning needs analysis", "training-needs-analysis"},
+	{"learning needs assessment", "training-needs-analysis"},
+	{"training evaluation", "training-evaluation"},
+	{"learning evaluation", "training-evaluation"},
+	{"kirkpatrick model", "training-evaluation"},
+	{"curriculum design", "curriculum-design"},
+	{"curriculum development", "curriculum-design"},
+	{"adult learning", "adult-learning"},
+	{"andragogy", "adult-learning"},
+	{"articulate storyline", "articulate-storyline"},
+	{"storyline 360", "articulate-storyline"},
+	{"rise 360", "rise-360"},
+	{"articulate rise", "rise-360"},
+	{"sharable content object reference model", "scorm"},
+	{"learning experience api", "xapi"},
+	{"lms administration", "lms-administration"},
+	{"lms administrator", "lms-administration"},
+	{"learning management system administration", "lms-administration"},
+	{"learning management systems administration", "lms-administration"},
+	{"learning strategy", "learning-strategy"},
+	{"learning strategies", "learning-strategy"},
+	{"learning analytics", "learning-analytics"},
+	{"competency framework", "competency-frameworks"},
+	{"competency frameworks", "competency-frameworks"},
 	{"leadership development", "leadership-development"},
 	{"lederudvikling", "leadership-development"}, {"lederudviklingen", "leadership-development"},
 	{"lederudviklingsforløb", "leadership-development"},
@@ -146,8 +172,13 @@ var engineeringServiceDesignRE = regexp.MustCompile(
 		`|\b(?:design|dise(?:ñ|n)o)[-_\s]+de[-_\s]+servi\p{L}*[-_\s]+(?:(?:e|y|and|de|para)[-_\s]+)?` +
 		`(?:(?:rest|restful|grpc|web|backend|soap|apis?|software)(?:[^\p{L}\p{N}]|$)|micross?ervi\p{L}*)`)
 
-// machineLearningDesignRE is the design of a model or a training system.
-var machineLearningDesignRE = regexp.MustCompile(`\b(?:machine|deep|reinforcement|federated|statistical)[-_\s]+learning[-_\s]+design`)
+var machineLearningMethodRE = regexp.MustCompile(
+	`\b(?:(?:machine|deep|reinforcement|federated|statistical|supervised|unsupervised|transfer)[-_\s]+learning[-_\s]+` +
+		`(?:design(?:ers?)?|strateg(?:y|ies)|(?:training[-_\s]+)?evaluation|analytics)` +
+		`|ai[-_\s]+learning[-_\s]+analytics[-_\s]+(?:pipelines?[-_\s]+)?(?:for|on)[-_\s]+` +
+		`(?:(?:ranking|machine[-_\s]+learning)[-_\s]+)?models?` +
+		`|active[-_\s]+learning[-_\s]+strateg(?:y|ies)[-_\s]+(?:for|to[-_\s]+(?:select|label|sample))` +
+		`[-_\s]+unlabell?ed[-_\s]+data)\b`)
 
 // paymentFacilitatorRE is the payment facilitator (PayFac) of card acquiring.
 var paymentFacilitatorRE = regexp.MustCompile(`\bpayments?[-_\s]+facilitators?\b|\bfacilitador(?:a|es)?\s+de\s+pag(?:os?|amentos?)\b|\bfacilitat(?:eur|rice)s?\s+de\s+paiements?\b`)

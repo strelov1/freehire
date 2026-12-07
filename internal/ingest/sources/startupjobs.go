@@ -60,6 +60,8 @@ type startupjobs struct {
 	now          func() time.Time
 	// pick chooses which of n backlog chunks a run reads (see lookupBacklog).
 	pick func(n int) int
+	// deadlineMargin is the time hydration leaves the run's fetch window (startupjobsDeadlineMargin).
+	deadlineMargin time.Duration
 }
 
 const (
@@ -116,6 +118,17 @@ const (
 	// to start refusing an IP after a long run, so the pace stays low.
 	startupjobsDetailInterval = time.Second
 	startupjobsDetailBurst    = 1
+	// startupjobsDeadlineMargin is the time hydration leaves the run's fetch window for the
+	// pipeline's own writes. Past it no posting page is started: the rest are deferred, as the
+	// count budget defers them, so the board finishes inside the window. A board that runs
+	// into it is interrupted and the run truncated, and a truncated run drops the source sweep
+	// — which is the only sweep a fullCatalog provider has (#5228).
+	startupjobsDeadlineMargin = 5 * time.Minute
+	// startupjobsMaxConsecutiveUnreadable is how many posting pages in a row may go unread
+	// before the rest of the run's hydration is deferred, as a refusal defers it. The edge now
+	// fails most pages without a 403/429 (750-987 of 1,000 a run, #5228), and reading them all
+	// costs the whole fetch window at one request a second.
+	startupjobsMaxConsecutiveUnreadable = 5
 )
 
 // startupjobsIdentifier is the shape of an Algolia application id or index name.
@@ -139,7 +152,13 @@ func NewStartupJobs(site HTMLGetter, feed XMLGetter, search HeaderJSONPoster, ma
 	if maxNewPerRun <= 0 {
 		maxNewPerRun = startupjobsDefaultMaxNewPerRun
 	}
-	return startupjobs{site: site, feed: feed, search: search, maxNewPerRun: maxNewPerRun, now: time.Now, pick: rand.N[int]}
+	return startupjobs{site: site, feed: feed, search: search, maxNewPerRun: maxNewPerRun, now: time.Now, pick: rand.N[int],
+		deadlineMargin: startupjobsDeadlineMargin}
+}
+
+// nearDeadline reports that hydration is inside its margin of the run's fetch window.
+func (s startupjobs) nearDeadline(ctx context.Context) bool {
+	return nearDeadline(ctx, s.deadlineMargin)
 }
 
 // pacedStartupJobsSite paces every Cloudflare-fronted request one run makes through one

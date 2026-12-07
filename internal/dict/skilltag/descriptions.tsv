@@ -1252,3 +1252,15 @@ gitlab-ci	GitLab CI/CD runs jobs that build, test and deploy software using pipe
 sap-ecc	SAP ECC is an enterprise resource planning system that supports processes such as finance, procurement, production and sales.
 infoblox	Infoblox provides tools for managing DNS, DHCP and IP addresses across networks.
 cursor	Cursor is a code editor with AI features for writing, navigating and changing code.
+training-needs-analysis	Training needs analysis identifies gaps in knowledge or performance to determine where training would help.
+training-evaluation	Training evaluation measures whether a learning program improved knowledge, behavior, or work outcomes.
+curriculum-design	Curriculum design sequences learning objectives, content, activities, and assessments into a program.
+adult-learning	Adult learning applies the needs and experience of adult learners to the design and delivery of instruction.
+articulate-storyline	Articulate Storyline is an authoring tool for interactive e-learning courses.
+rise-360	Rise 360 is Articulate’s web authoring tool for responsive e-learning courses.
+scorm	SCORM standardizes how packaged e-learning courses run in a learning management system and report completion.
+xapi	The Experience API records learning activities as statements that can be sent to a learning record store.
+lms-administration	LMS administration covers configuration, enrollment, course publishing, and reporting in a learning management system.
+learning-strategy	Learning strategy sets the priorities and approach for building the capabilities an organization needs.
+learning-analytics	Learning analytics uses data about learner activity and outcomes to improve instruction and programs.
+competency-frameworks	Competency frameworks define the skills and behaviors expected for roles and levels of proficiency.
