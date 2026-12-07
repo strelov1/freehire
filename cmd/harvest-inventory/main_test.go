@@ -64,6 +64,7 @@ func TestRegionalURLIsACandidateWithItsRegion(t *testing.T) {
 	for _, url := range []string{
 		"https://jobs.eu.lever.co/coinspaid/0f9e8d7c-1111-2222-3333-444455556666",
 		"https://www.jobs.eu.lever.co/coinspaid",
+		"https://api.eu.lever.co/v0/postings/coinspaid?mode=json",
 	} {
 		var found bytes.Buffer
 		input := `{"id":7,"source":"himalayas","description":"Apply: ` + url + `"}`
