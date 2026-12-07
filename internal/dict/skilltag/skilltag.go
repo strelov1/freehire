@@ -328,8 +328,7 @@ var phraseGates = map[string]phraseGate{
 	// service-design practice, and so on: each is erased before its canonical is read.
 	"change-management":      {excludes: itilChangeManagementRE},
 	"service-design":         {excludes: engineeringServiceDesignRE},
-	"learning-design":        {excludes: machineLearningMethodRE},
-	"learning-strategy":      {excludes: machineLearningMethodRE},
+	"learning-design":        {excludes: machineLearningDesignRE},
 	"facilitation":           {excludes: paymentFacilitatorRE},
 	"leadership-development": {excludes: leadershipDevelopmentPerkRE},
 	// Also a fire drill and a warehouse exercise: "incident response" is the technical

@@ -44,6 +44,8 @@ func TestPeopleDevelopmentTitles(t *testing.T) {
 		{"Learning Experience Designer", "instructional_design", ""},
 		{"Head of Learning Design", "instructional_design", "c_level"},
 		{"LMS Administrator", "digital_learning", ""},
+		{"Digital Learning Designer", "digital_learning", ""},
+		{"E-Learning Designer", "digital_learning", ""},
 		{"Asst Dir Learning Strategy", "learning_strategy", ""},
 		{"Sr. Tech Learning Programs Specialist", "learning_strategy", "senior"},
 	}
