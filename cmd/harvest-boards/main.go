@@ -61,7 +61,6 @@ func run() int {
 	auditLimit := flag.Int("audit-limit", 20, "maximum boards for -audit-feeds; uses the catalog when no seed is supplied")
 	auditTimeout := flag.Duration("audit-timeout", 2*time.Minute, "per-board deadline for -audit-feeds, including the adapter comparison")
 	rotating := flag.Bool("rotating", false, "probe every request through SOURCES_ROTATING_PROXY_URL instead of the provider's usual egress")
-	probeTimeout := flag.Duration("probe-timeout", time.Minute, "deadline for each board probe, including identity checks")
 	flag.Parse()
 	args := flag.Args()
 	if len(args) != 1 && len(args) != 2 {
