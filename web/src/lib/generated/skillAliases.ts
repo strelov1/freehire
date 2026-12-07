@@ -1227,7 +1227,7 @@ export const SKILL_ALIASES = {
   'wso2-identity-server': ['wso2 identity server'],
   'wwise': ['wwise'],
   'xamarin': ['xamarin'],
-  'xapi': ['XAPI', 'experience api', 'xAPI'],
+  'xapi': ['XAPI', 'learning experience api', 'xAPI'],
   'xcode': ['xcode'],
   'xdr': ['xdr'],
   'xero': ['xero'],

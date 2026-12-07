@@ -67,7 +67,7 @@ var peopleDevelopmentPhraseAliases = []phraseAlias{
 	{"rise 360", "rise-360"},
 	{"articulate rise", "rise-360"},
 	{"sharable content object reference model", "scorm"},
-	{"experience api", "xapi"},
+	{"learning experience api", "xapi"},
 	{"lms administration", "lms-administration"},
 	{"lms administrator", "lms-administration"},
 	{"learning management system administration", "lms-administration"},
@@ -173,7 +173,7 @@ var engineeringServiceDesignRE = regexp.MustCompile(
 		`(?:(?:rest|restful|grpc|web|backend|soap|apis?|software)(?:[^\p{L}\p{N}]|$)|micross?ervi\p{L}*)`)
 
 var machineLearningMethodRE = regexp.MustCompile(
-	`\b(?:machine|deep|reinforcement|federated|statistical)[-_\s]+learning[-_\s]+(?:design|strateg(?:y|ies))`)
+	`\b(?:machine|deep|reinforcement|federated|statistical)[-_\s]+learning[-_\s]+(?:design|strateg(?:y|ies)|evaluation)`)
 
 // paymentFacilitatorRE is the payment facilitator (PayFac) of card acquiring.
 var paymentFacilitatorRE = regexp.MustCompile(`\bpayments?[-_\s]+facilitators?\b|\bfacilitador(?:a|es)?\s+de\s+pag(?:os?|amentos?)\b|\bfacilitat(?:eur|rice)s?\s+de\s+paiements?\b`)
