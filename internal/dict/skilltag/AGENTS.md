@@ -91,6 +91,22 @@ through `Parse`.
   that render it must not print a placeholder — but no canonical reaches that path any
   more, which is why the chip's reveal is unconditional.
 
+### Not a personal competency
+
+`competency.go` (`notACompetency`, read through `NotACompetency`) lists the canonicals that name
+something a **job** is or uses rather than something a person knows: a delivery or business model
+(`saas`, `iaas`) and a vendor (`openai`, `anthropic`, `mistral` — the companies; their products
+`claude` and `chatgpt` are not in the set). One flat `skills` list serves two meanings: as a
+search facet `/jobs?skills=saas` is a useful filter, as a candidate skill gap "Missing: SaaS" is
+meaningless (freehire#4605).
+
+- **Read by the match panel only** (`internal/candidate/jobmatch`): the facet, `jobs.skills`, the
+  Meilisearch index and the glossary keep these tags, so a change to the set needs no
+  `cmd/backfill-derive` and no `cmd/reindex`.
+- **Standards, regulations and tools are deliberately not in it** (`gdpr`, `iso-27001`, `soc-2`,
+  `datadog`, `newrelic`): a role is really about them and people put them on a CV. Add a slug only
+  when nobody would ever write it on a CV as a skill they hold.
+
 ## What a word boundary is, and why it is not ASCII
 
 Every alias here is ASCII, which is exactly what made it tempting to test a boundary
