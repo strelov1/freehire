@@ -69,6 +69,7 @@ A posting is **open** until something closes it, and a closed posting carries `c
 - A source with no close signal at all is closed by age (`expired`), and so is a posting whose application deadline has passed. The age rule is a guess, which is why the reason says so.
 - A board whose crawl has failed for a long time (`board_unreachable`, `board_gone`) or has listed nothing for a long time (`feed_empty`), or a board that was retired (`board_retired`).
 - An aggregator's copy of a posting whose employer's own board freehire already crawls closes in favour of that copy (`ats_covered`).
+- A post that only relays another site's vacancy (a Telegram post linking to an employer's ATS page) closes once the catalogue's own posting for that vacancy has been closed on evidence (`twin_closed`). This needs the link to name the posting's id on a platform freehire can read it from (Ashby, Lever, Greenhouse, SmartRecruiters, Teamtailor); when it does not, or the catalogue holds no such posting, the relay stays open until another closer (the age rule) reaches it.
 - A moderator (`moderated`), or the employer on a posting they published themselves (`employer_closed`).
 - The employer deleting a posting they published themselves (`employer_deleted`). Unlike every other closer this is final: the posting leaves every list and `GET /jobs/{slug}` answers 404. The row is kept for the applications that reference it.
 
