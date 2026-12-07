@@ -1,4 +1,4 @@
-package handler
+package jobs
 
 import (
 	"context"
@@ -10,10 +10,10 @@ import (
 	"github.com/strelov1/freehire/internal/search/suggest"
 )
 
-// suggester is the completion service the handler depends on. *suggest.Service
-// satisfies it; tests inject a fake. Nil means the dictionary is not configured (no
+// Suggester is the completion service the handler depends on. *suggest.Service
+// satisfies it; tests inject a fake. A nil one means the dictionary is not configured (no
 // MEILI_MASTER_KEY), and the endpoint reports 503 like the other search reads.
-type suggester interface {
+type Suggester interface {
 	Suggest(ctx context.Context, query string, limit int) ([]suggest.Suggestion, error)
 }
 
@@ -23,9 +23,13 @@ const (
 	suggestMaxLimit     = 20
 )
 
-type suggestHandlers struct{ suggest suggester }
+type SuggestHandlers struct{ suggest Suggester }
 
-func (h *suggestHandlers) register(api fiber.Router, contract fiber.Handler) {
+// NewSuggestHandlers returns the completion handlers; a nil service reports 503.
+func NewSuggestHandlers(s Suggester) *SuggestHandlers { return &SuggestHandlers{suggest: s} }
+
+// Register mounts the routes; contract is the generated server's handler.
+func (h *SuggestHandlers) Register(api fiber.Router, contract fiber.Handler) {
 	api.Get("/suggest", contract)
 }
 
@@ -33,7 +37,7 @@ func (h *suggestHandlers) register(api fiber.Router, contract fiber.Handler) {
 //
 // An empty `q` gets an empty list: what an empty box offers is the web's own category
 // grouping, and serving it here would duplicate that order (see suggest.Service.Suggest).
-func (h *suggestHandlers) Suggest(ctx context.Context, params apigen.SuggestParams) (*apigen.SuggestOK, error) {
+func (h *SuggestHandlers) Suggest(ctx context.Context, params apigen.SuggestParams) (*apigen.SuggestOK, error) {
 	if h.suggest == nil {
 		return nil, fiber.NewError(fiber.StatusServiceUnavailable, "search is not configured")
 	}
@@ -62,4 +66,13 @@ func suggestLimit(raw string) int {
 		return suggestDefaultLimit
 	}
 	return min(n, suggestMaxLimit)
+}
+
+// optString is an omitempty string: unset when empty. The handler package has its own; a
+// surface imports nothing of handler.
+func optString(s string) apigen.OptString {
+	if s == "" {
+		return apigen.OptString{}
+	}
+	return apigen.NewOptString(s)
 }
