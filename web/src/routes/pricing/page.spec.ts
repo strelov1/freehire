@@ -181,3 +181,30 @@ describe('/pricing — whichever intervals are sold', () => {
     expect(screen.queryByRole('tab')).toBeNull();
   });
 });
+
+describe('/pricing — the billing interval', () => {
+  const pro = (id: string, interval: PublicPrice['interval'], amount_cents: number): PublicPrice => ({
+    ...price('pro', id),
+    interval,
+    amount_cents,
+    default: interval === 'month',
+  });
+
+  it('opens on three months, priced per month, when a quarterly price is sold', async () => {
+    renderPricing({
+      ...plans,
+      prices: [pro('m', 'month', 900), pro('q', 'quarter', 2200), pro('y', 'year', 7900)],
+    });
+    const tab = await screen.findByRole('tab', { name: /3 months/ });
+    expect(tab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText(/\$22/)).toBeTruthy();
+    expect(screen.getByText(/≈ \$7\.33 a month/)).toBeTruthy();
+  });
+
+  it('falls back to monthly when no quarterly price is sold', async () => {
+    renderPricing({ ...plans, prices: [pro('m', 'month', 900), pro('y', 'year', 7900)] });
+    const tab = await screen.findByRole('tab', { name: /Monthly/ });
+    expect(tab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByText(/≈/)).toBeNull();
+  });
+});
