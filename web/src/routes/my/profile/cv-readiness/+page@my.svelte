@@ -21,9 +21,8 @@
   import { t } from '#lib/i18n/t.js';
 
   // CV readiness: the ATS-readiness score and the optional AI review, scored against a
-  // role the reader picks. Not one of the profile's views (see /my/profile's toolbar); the
-  // one way in is /roast's sign-up CTA, which lands the new account here with the CV it
-  // checked (#lib/roastDraft), stored and folded into the profile on arrival.
+  // role the reader picks. The /roast sign-up CTA offers the checked CV here for the reader
+  // to save to their account.
   //
   // `@my` in the filename resets past `my/profile/+layout.svelte` (the section tab strip
   // and its "no profile yet" gate — both wrong here) straight to `my/+layout.svelte`,
@@ -99,7 +98,7 @@
 
   // The draft stays local until the reader confirms which account should receive it.
   let carrying = $state(false);
-  let carryFailed = $state(false);
+  let carryFailure = $state<'store' | 'profile' | null>(null);
   let offered = $state.raw<RoastDraft | null>(null);
 
   async function arrive() {
@@ -111,25 +110,26 @@
   async function acceptOffer() {
     if (!offered || carrying) return;
     carrying = true;
-    carryFailed = false;
+    carryFailure = null;
     try {
       const cv = await uploadCvIntoProfile(draftUpload(offered));
-      if (!cv.stored || !cv.profile) {
-        carryFailed = true;
+      if (!cv.stored) {
+        carryFailure = 'store';
         return;
       }
-      offered = null;
+      carryFailure = cv.profile ? null : 'profile';
+      if (cv.profile) offered = null;
       reviewNeedsPlan = false;
       reviewUnavailable = false;
-      if (filters && seedProfileRole(filters, profileStore.profile?.specializations ?? [])) {
+      ats = null;
+      loadError = false;
+      if (cv.profile && filters && seedProfileRole(filters, profileStore.profile?.specializations ?? [])) {
         ++reloadGeneration;
-        ats = null;
-        loadError = false;
       } else {
         await reload();
       }
     } catch {
-      carryFailed = true;
+      carryFailure = 'store';
     } finally {
       carrying = false;
     }
@@ -204,8 +204,8 @@
 
 <div class="flex gap-6">
   <main class="flex min-w-0 flex-1 flex-col gap-6">
-    {#if carryFailed}
-      <p class="text-sm text-muted-foreground">{s.carry.failed}</p>
+    {#if carryFailure}
+      <p class="text-sm text-muted-foreground">{carryFailure === 'profile' ? s.carry.profileFailed : s.carry.failed}</p>
     {/if}
     {#if offered}
       <div class="flex flex-col items-start gap-3 rounded-xl border border-border p-4">

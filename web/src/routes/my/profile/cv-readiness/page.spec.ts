@@ -117,16 +117,31 @@ describe('cv-readiness page', () => {
     expect(screen.getByText('80')).toBeTruthy();
   });
 
-  it.each([{ stored: false }, { stored: true }])(
-    'keeps the offer when saving the CV or merging the profile failed',
-    async (result) => {
-      draft.take.mockResolvedValue({ cv: 'My CV text', fileName: '', savedAt: Date.now() });
-      profileStore.uploadCv.mockResolvedValueOnce(result);
-      render(Page);
-      await settle();
-      await fireEvent.click(screen.getByRole('button', { name: 'Save CV' }));
-      await settle();
-      expect(screen.getByRole('button', { name: 'Save CV' })).toBeTruthy();
-    },
-  );
+  it('keeps the offer when storing the CV fails', async () => {
+    draft.take.mockResolvedValue({ cv: 'My CV text', fileName: '', savedAt: Date.now() });
+    profileStore.uploadCv.mockResolvedValueOnce({ stored: false });
+    render(Page);
+    await settle();
+    await fireEvent.click(screen.getByRole('button', { name: 'Save CV' }));
+    await settle();
+    expect(screen.getByRole('button', { name: 'Save CV' })).toBeTruthy();
+    expect(api.getATSReport).toHaveBeenCalledOnce();
+  });
+
+  it('refreshes the stored CV report and keeps the offer when the profile merge fails', async () => {
+    api.getATSReport
+      .mockResolvedValueOnce({ has_cv: true, report: { overall: 40, potential: 40 } })
+      .mockResolvedValueOnce({ has_cv: true, report: { overall: 80, potential: 80 } });
+    draft.take.mockResolvedValue({ cv: 'My CV text', fileName: '', savedAt: Date.now() });
+    profileStore.uploadCv.mockResolvedValueOnce({ stored: true });
+    render(Page);
+    expect(await screen.findByText('40')).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Save CV' }));
+
+    expect(await screen.findByText('80')).toBeTruthy();
+    expect(screen.queryByText('40')).toBeNull();
+    expect(screen.getByText('CV saved. Try again to add its roles and skills to your profile.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save CV' })).toBeTruthy();
+  });
 });
