@@ -1,5 +1,10 @@
 # Knowledge update history
 
+## 2026-12-07
+
+- Documented the Learning & Development categories, group filter, and skill tags.
+  Evidence is the title dictionary, filter tests, and skill dictionary tests.
+
 ## 2026-11-30
 
 Regexp and JSON go through `internal/platform/regexp` and `internal/platform/json`, which

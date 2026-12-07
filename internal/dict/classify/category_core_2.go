@@ -198,16 +198,6 @@ var coreCategoryTable2 = []aliasEntry{
 	{"audio transcription specialist", "technical_writing"},
 	{"linguist", "technical_writing"},
 	{"linguists", "technical_writing"},
-	// Instructional/curriculum design is a content craft (courses, learning materials), not product design, so it
-	// must precede the bare "designer" entry. It stays out of `hr`'s "learning and development" alias: L&D is the
-	// internal-training function, this is the authoring craft, and it appears at companies with no L&D team.
-	{"instructional designer", "technical_writing"},
-	{"instructional design", "technical_writing"},
-	{"curriculum designer", "technical_writing"},
-	{"learning designer", "technical_writing"},
-	{"learning experience designer", "technical_writing"},
-	{"e-learning developer", "technical_writing"},
-	{"elearning developer", "technical_writing"},
 	// Bare "translator"/"переводчик" names one craft in every industry, so no qualifier is needed. NOT "translation":
 	// it also names an NLP/MT discipline ("Machine Translation Engineer" is ml_ai/software), so a bare entry would
 	// misfile those.

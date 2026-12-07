@@ -178,6 +178,7 @@ var (
 		// IT-company roles: 4 technical, 6 business.
 		"business_analysis", "solutions_engineering", "developer_relations", "technical_writing",
 		"recruiting", "hr", "finance", "legal", "operations", "customer_success",
+		"learning_development", "instructional_design", "digital_learning", "learning_strategy",
 		"other",
 	}
 	// NonTechCategories are the CategoryValues for confidently non-technical roles: a
@@ -192,6 +193,7 @@ var (
 	NonTechCategories = []string{
 		"marketing", "sales", "support",
 		"recruiting", "hr", "finance", "legal", "operations", "customer_success",
+		"learning_development", "instructional_design", "digital_learning", "learning_strategy",
 		"engineering_design", "industrial_engineering", "occupational_safety",
 		"healthcare", "skilled_trades", "retail", "hospitality",
 		"logistics", "education", "personal_services", "administration",
