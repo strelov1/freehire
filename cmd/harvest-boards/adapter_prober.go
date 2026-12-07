@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/strelov1/freehire/internal/ingest/atsboard"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 )
 
@@ -74,7 +75,16 @@ func checkAdapterEgress() error {
 // likely a dead platform or broken adapter as a dead board, and "0 postings" would hide that.
 type adapterProber struct {
 	provider  string
+	region    string
 	newSource func() sources.Source
+}
+
+// inRegion probes the boards of a data-residency region (MokaHR's r1) through the adapter,
+// which picks the region's host from the entry. Only a region the adapter reads is accepted:
+// most adapters ignore the entry's region, so they would probe the default board under it.
+func (a adapterProber) inRegion(region string) (prober, bool) {
+	a.region = region
+	return a, atsboard.HasRegion(a.provider, region)
 }
 
 func (a adapterProber) probe(ctx context.Context, c httpClient, board string) (string, int, error) {
@@ -89,7 +99,7 @@ func (a adapterProber) probeSeeded(ctx context.Context, _ httpClient, board, com
 	if company == "" {
 		company = board
 	}
-	e := sources.CompanyEntry{Provider: a.provider, Board: board, Company: company}
+	e := sources.CompanyEntry{Provider: a.provider, Board: board, Region: a.region, Company: company}
 	src := a.newSource()
 	// A hydrating adapter is asked for its listing alone: every posting reads as already held,
 	// so the probe skips detail requests whose bodies it would throw away.

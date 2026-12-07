@@ -51,7 +51,9 @@
   const ultraAnnual = $derived(ultraPrices.find((p) => p.interval === 'year') ?? null);
 
   // One toggle drives both plans, so the two columns can never show different intervals.
-  let interval = $state<'month' | 'quarter' | 'year'>('month');
+  // Three months is the default: a job search outlasts one month, and monthly buyers mostly
+  // cancelled at their first renewal. Falls back to the first tab sold (see activeTab).
+  let interval = $state<'month' | 'quarter' | 'year'>('quarter');
 
   const money = (p: PublicPrice) => formatMinorUnits(p.amount_cents, p.currency, undefined, { trimWhole: true });
 
@@ -79,6 +81,12 @@
   );
   const PERIOD: Record<string, string> = { quarter: '3 months', year: 'year' };
   const per = (p: PublicPrice) => PERIOD[p.interval] ?? 'month';
+  // What a longer price comes to a month, so it reads against the monthly price beside it.
+  const MONTHS: Record<string, number> = { quarter: 3, year: 12 };
+  const perMonth = (p: PublicPrice) => {
+    const months = MONTHS[p.interval];
+    return months ? money({ ...p, amount_cents: Math.round(p.amount_cents / months) }) : null;
+  };
   // The picked tab, or the first one sold when it is not (a deployment with no monthly price).
   const activeTab = $derived(tabs.find((t) => t.id === interval) ?? tabs[0] ?? null);
   const chosen = $derived(activeTab?.price ?? null);
@@ -341,6 +349,12 @@
             {money(chosen)}
             <span class="text-base font-normal text-muted-foreground">/ {per(chosen)}</span>
           </p>
+          {#if perMonth(chosen)}
+            <p class="text-sm text-muted-foreground">
+              ≈ {perMonth(chosen)} a month
+              {#if chosen.interval === 'quarter'}· a job search usually takes a few months{/if}
+            </p>
+          {/if}
         {:else}
           <p class="text-3xl font-semibold tracking-tight text-muted-foreground">—</p>
         {/if}
