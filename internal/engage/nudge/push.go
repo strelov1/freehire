@@ -50,7 +50,7 @@ func renderNudgeBatch(kind string, ms []Message) (title, body string) {
 	case KindAutoApplyReviewReady:
 		return "📝 Ready to send", fmt.Sprintf("%d tailored applications are waiting for your OK before auto-apply sends them.", len(ms))
 	case KindApplyPending:
-		return "✉️ Not applied yet", fmt.Sprintf("You tailored your CV for %d jobs that are still open.", len(ms))
+		return "✉️ Not applied yet", fmt.Sprintf("You started %d applications for jobs that are still open.", len(ms))
 	default:
 		return "🔔 Jobs you're tracking", fmt.Sprintf("%d updates on jobs you are tracking.", len(ms))
 	}
@@ -74,7 +74,7 @@ func renderNudge(m Message) (title, body string) {
 	case KindAutoApplyReviewReady:
 		return "📝 Ready to send", fmt.Sprintf("Your application to %s at %s is tailored and waiting for your OK.", m.JobTitle, m.Company)
 	case KindApplyPending:
-		return "✉️ Not applied yet", fmt.Sprintf("You tailored your CV for %s at %s, and it's still open.", m.JobTitle, m.Company)
+		return "✉️ Not applied yet", fmt.Sprintf("You started an application for %s at %s, and it's still open.", m.JobTitle, m.Company)
 	default:
 		return "🔔 A job you're tracking", fmt.Sprintf("%s at %s", m.JobTitle, m.Company)
 	}
