@@ -15,6 +15,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/tmc/langchaingo/llms"
 
+	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/llm"
 )
@@ -201,6 +202,97 @@ func TestApplySyncKeepsTheCursorWhenTheTurnFails(t *testing.T) {
 	_, _ = io.ReadAll(resp.Body)
 	if cur := narratedCursor(t, pool, sess.ID.String()); cur != nil {
 		t.Errorf("the cursor advanced to %d past a narration that failed", *cur)
+	}
+}
+
+// A failed narration is retried by the next sync, or by Retry. Retry resumes the turn on the
+// note alone (there is no candidate message to re-send), and once it has answered the cursor
+// must have moved: nothing else is going to move it, and the next sync would otherwise read
+// the same events, append the note again and narrate them a second time.
+func TestApplyRetryResumesAFailedNarrationAndMovesTheCursor(t *testing.T) {
+	pool := startPostgres(t)
+	iss := auth.NewIssuer("test-secret", time.Hour)
+	model := &narrationModel{fail: true}
+	app, h := newAssistantApp(pool, iss, model)
+	userID, cookie := assistantUser(t, pool, iss, "apply-retry@example.test", true)
+	jobID := seedApplication(t, pool, userID, "apply-retry-1", "applied")
+	sess, err := h.store.CreateSession(context.Background(), userID, "apply", nil, &jobID)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := pool.Exec(context.Background(),
+		`INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2)`, userID, jobID); err != nil {
+		t.Fatalf("queue attempt: %v", err)
+	}
+	post := func(route string) (int, string) {
+		resp := assistantRequest(t, app, fiber.MethodPost, "/api/v1/assistant/sessions/"+sess.ID.String()+route, cookie, nil)
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(body)
+	}
+
+	// The narration fails, so the cursor stays where it was and the note stays in the transcript.
+	if status, _ := post("/sync"); status != fiber.StatusOK {
+		t.Fatalf("sync: status %d, want the stream to open before the model fails", status)
+	}
+	if cur := narratedCursor(t, pool, sess.ID.String()); cur != nil {
+		t.Fatalf("the cursor advanced to %d past a narration that failed", *cur)
+	}
+	notes := func() int {
+		var n int
+		if err := pool.QueryRow(context.Background(),
+			`SELECT count(*) FROM assistant_messages WHERE session_id = $1 AND role = 'system'`, sess.ID).Scan(&n); err != nil {
+			t.Fatalf("count notes: %v", err)
+		}
+		return n
+	}
+	if notes() != 1 {
+		t.Fatalf("the transcript holds %d notes, want the failed narration's", notes())
+	}
+
+	// The candidate presses Retry; the model is back.
+	model.fail = false
+	status, body := post("/retry")
+	if status != fiber.StatusOK {
+		t.Fatalf("retry: status %d (%s), want 200 — the turn resumes on the note", status, body)
+	}
+	if !strings.Contains(body, "waiting for two answers") {
+		t.Errorf("the retried narration did not reach the stream: %s", body)
+	}
+	if cur := narratedCursor(t, pool, sess.ID.String()); cur == nil {
+		t.Fatal("the cursor did not move after the retried narration; the next sync will repeat it")
+	}
+	if notes() != 1 {
+		t.Errorf("the transcript holds %d notes after the retry, want the original alone", notes())
+	}
+
+	// So the next sync has nothing to say.
+	if status, _ := post("/sync"); status != fiber.StatusNoContent {
+		t.Errorf("the sync after a retried narration: status %d, want 204", status)
+	}
+}
+
+// A retry on an apply conversation that has only a note — no candidate message yet, which is
+// exactly the state a failed first narration leaves — is not refused as "nothing to retry".
+func TestApplyRetryOnANoteOnlySessionIsNotAConflict(t *testing.T) {
+	pool := startPostgres(t)
+	iss := auth.NewIssuer("test-secret", time.Hour)
+	app, h := newAssistantApp(pool, iss, &narrationModel{})
+	userID, cookie := assistantUser(t, pool, iss, "apply-retry-note@example.test", true)
+	jobID := seedApplication(t, pool, userID, "apply-retry-note-1", "applied")
+	sess, err := h.store.CreateSession(context.Background(), userID, "apply", nil, &jobID)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	note, _ := assistant.EncodeNote("queued")
+	if _, err := h.store.Append(context.Background(), sess.ID, note); err != nil {
+		t.Fatalf("append note: %v", err)
+	}
+
+	resp := assistantRequest(t, app, fiber.MethodPost, "/api/v1/assistant/sessions/"+sess.ID.String()+"/retry", cookie, nil)
+	defer resp.Body.Close()
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("retry on a note-only apply session: status %d, want 200", resp.StatusCode)
 	}
 }
 

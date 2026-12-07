@@ -26,6 +26,11 @@ func (h *assistantHandlers) streamTurn(c *fiber.Ctx, sess assistant.Session, pro
 }
 
 // streamContinue is streamTurn for a retry: same SSE machinery, no new prompt.
+//
+// On an apply conversation a retry may be resuming a sync's failed narration. The cursor
+// then still sits where that sync read it, and nothing but a sync moves it: the next one would
+// find the same unseen events again and narrate them a second time. So once the resumed turn
+// has answered from a status note, the retry moves the cursor the way the sync would have.
 func (h *assistantHandlers) streamContinue(c *fiber.Ctx, sess assistant.Session, turn assistant.TurnConfig) error {
 	return h.streamSSE(c, sess, h.meterRetry, func(ctx context.Context, runner *assistant.Runner, reg *assistant.Registry, system string, emit func(assistant.Event)) error {
 		if sess.SearchContext != nil {
@@ -42,8 +47,44 @@ func (h *assistantHandlers) streamContinue(c *fiber.Ctx, sess assistant.Session,
 			reg = assistant.NewRegistry(h.shortlistDiscoveryTools(sess, shown)...)
 			reg.MaxResultBytes = assistantResultCap
 		}
-		return runner.Continue(ctx, sess, reg, system, turn, emit)
+		err := runner.Continue(ctx, sess, reg, system, turn, emit)
+		if err == nil && sess.Preset == assistant.PresetApply && sess.JobID != nil {
+			h.narratedByRetry(ctx, sess)
+		}
+		return err
 	})
+}
+
+// narratedByRetry advances an apply session's cursor when the turn that just ended answered
+// from a status note. Read fresh, after the turn: the note is what the model last replied to
+// only if no later message follows it.
+func (h *assistantHandlers) narratedByRetry(ctx context.Context, sess assistant.Session) {
+	transcript, err := h.store.Transcript(ctx, sess.ID)
+	if err != nil {
+		log.Printf("assistant: apply session %s: reading the transcript after a retry: %v", sess.ID, err)
+		return
+	}
+	last := assistant.Message{}
+	for _, m := range transcript {
+		if m.Role != assistant.RoleAssistant {
+			last = m
+		}
+	}
+	if last.Role != assistant.RoleNote {
+		return
+	}
+	// The retry does not know which events the note was built from; the cursor does. The
+	// events after it are the ones the note narrated, exactly as the sync that wrote it read them.
+	cursor, unseen, err := h.unnarrated(ctx, sess)
+	if err != nil || len(unseen) == 0 {
+		if err != nil {
+			log.Printf("assistant: apply session %s: reading the narration cursor: %v", sess.ID, err)
+		}
+		return
+	}
+	if err := h.advanceNarrated(ctx, sess, cursor, unseen[len(unseen)-1].ID); err != nil {
+		log.Printf("assistant: apply session %s: moving the narration cursor after a retry: %v", sess.ID, err)
+	}
 }
 
 // streamSSE owns the SSE headers, turn claim/queue, keepalive and writer. start is the
