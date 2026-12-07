@@ -151,6 +151,38 @@ WHERE q.review_decision IS NULL
   AND q.failed_at IS NULL
   AND q.created_at > now() - make_interval(days => sqlc.arg(window_days)::int);
 
+-- name: ListApplyPendingCandidates :many
+-- Applications the candidate prepared (a CV tailored for the job, stage 'preparing') and
+-- never sent, on a job still open, at least min_age_days old so somebody mid-way through
+-- is left alone, and inside the window so a first deploy does not mail the backlog. The
+-- application's created_at is the episode: one reminder per prepared application.
+--
+-- A cooldown per ACCOUNT, not per application: an account reminded within cooldown_days
+-- matches nothing, so applications crossing min_age_days on different days still reach
+-- one mail every few days rather than one a pass. Everything matched in the same pass
+-- shares that pass's mail, because the runner batches by (account, kind).
+--
+-- No notification_settings requirement: the candidate started each of these, like an
+-- auto-apply attempt, and most accounts never saved a notification rule. The mail still
+-- carries the activity-group unsubscribe link.
+SELECT a.user_id, a.job_id, a.created_at
+FROM applications a
+JOIN jobs j ON j.id = a.job_id AND j.closed_at IS NULL
+WHERE a.stage = 'preparing'
+  AND a.applied_at IS NULL
+  AND a.created_at < now() - make_interval(days => sqlc.arg(min_age_days)::int)
+  AND a.created_at > now() - make_interval(days => sqlc.arg(window_days)::int)
+  -- Auto-apply puts a job on the board at 'preparing' when an attempt starts, and has its
+  -- own reminders for that attempt (review-ready, blocked, failed). A queue row of any
+  -- state means auto-apply owns this application, so it is not one the candidate left.
+  AND NOT EXISTS (
+      SELECT 1 FROM auto_apply_queue q
+       WHERE q.user_id = a.user_id AND q.job_id = a.job_id)
+  AND NOT EXISTS (
+      SELECT 1 FROM application_nudges n
+       WHERE n.user_id = a.user_id AND n.kind = 'apply_pending'
+         AND n.created_at > now() - make_interval(days => sqlc.arg(cooldown_days)::int));
+
 -- name: RecordNudge :execrows
 -- Record one matched nudge candidate. The unique index on
 -- (user_id, job_id, kind, episode_key) makes this idempotent — re-scanning the

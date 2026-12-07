@@ -45,6 +45,8 @@ type jobsHandlers struct {
 	estimator catalogstats.Estimator
 	// recruiterContacts says the contact finder is configured, so the detail read may offer it.
 	recruiterContacts bool
+	// views is the job page beacon's store; nil means queries. Tests put a fake here.
+	views livenessViewStore
 }
 
 func newJobsHandlers(queries *db.Queries, moderation *moderation.Service, postings sources.PostingURLResolver, c cache.Cache) *jobsHandlers {
@@ -65,6 +67,8 @@ func (h *jobsHandlers) register(api fiber.Router, mw middleware, contract fiber.
 	api.Get("/jobs/:slug/copies", contract)
 	api.Get("/jobs/:slug/apply-form", contract)
 	api.Get("/jobs/:slug/skill-fit", contract)
+	// The job page's beacon: a person's view may queue a liveness probe (liveness_request.go).
+	api.Post("/jobs/:slug/viewed", markHumanClient, contract)
 	// The paid API plans' reads with the employer links the public ones hide (data_jobs.go).
 	api.Get("/data/jobs/search", mw.key, mw.dataPlan, contract)
 	api.Get("/data/jobs/:slug", mw.key, mw.dataPlan, contract)
@@ -161,8 +165,6 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 	if err := jobVisibleToCaller(job, callerID, signedIn); err != nil {
 		return nil, err
 	}
-	requestLivenessProbe(h.queries, job, time.Now())
-
 	view, err := jobview.FromRow(job)
 	if err != nil {
 		return nil, err

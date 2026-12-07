@@ -426,6 +426,34 @@ func TestRemotedotcomWalkStopsOnAnEmptyPage(t *testing.T) {
 	}
 }
 
+// remote.com emptied its board behind a well-formed listing ("No jobs match that search",
+// totalCount 0, every stored posting 404). Read as a quiet board it was a clean success with
+// ingested=0, so board_health stayed green and nothing swept the 3.2k dead postings (#5355).
+func TestRemotedotcomEmptyFirstPageIsBoardError(t *testing.T) {
+	fake := &remotedotcomHTTP{pages: map[int]string{
+		1: remotedotcomListFlight(`{"jobs":[],"totalCount":0,"totalPages":0}`),
+	}}
+	s := NewRemotedotcom(fake)
+	for name, fetch := range map[string]func() ([]Job, error){
+		"Fetch": func() ([]Job, error) { return s.Fetch(context.Background(), CompanyEntry{}) },
+		"FetchNew": func() ([]Job, error) {
+			return s.(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
+		},
+		"FetchNewGated": func() ([]Job, error) {
+			return s.(CoverageGated).FetchNewGated(context.Background(), CompanyEntry{},
+				func(string) bool { return false }, DetailGate{Covered: func([]string) map[string]bool { return nil }})
+		},
+	} {
+		jobs, err := fetch()
+		if err == nil || len(jobs) != 0 {
+			t.Errorf("%s: got %d jobs, err %v; want an empty board error", name, len(jobs), err)
+		}
+	}
+	if !slices.Equal(fake.gotPages, []int{1, 1, 1}) {
+		t.Errorf("walked pages %v, want page 1 only per fetch", fake.gotPages)
+	}
+}
+
 func TestRemotedotcomMissingJobsDataIsAnError(t *testing.T) {
 	fake := &remotedotcomHTTP{pages: map[int]string{1: `2:["$","div",null,{"children":[]}]`}}
 	if _, err := NewRemotedotcom(fake).Fetch(context.Background(), CompanyEntry{}); err == nil {

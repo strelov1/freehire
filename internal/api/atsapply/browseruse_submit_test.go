@@ -295,3 +295,37 @@ func TestSubmit_BrowserUseFallback_UnconfiguredClientParksAsBefore(t *testing.T)
 		t.Fatalf("result = %+v, want parked/%s", result, reasonSubmissionNotImplemented)
 	}
 }
+
+// Before a run exists, an empty provider balance is not this application's fault: the error
+// must reach the runner typed as browseruse.IsUnavailable so it is deferred, not charged an
+// attempt. Contrast ARunThatErrorsMidFlightIsUnconfirmedNotRetryable above, which stays
+// unconfirmed because a run WAS created (#5339).
+func TestSubmit_BrowserUseFallback_InsufficientBalanceBeforeTheRunIsDeferredNotFailed(t *testing.T) {
+	t.Setenv("AUTO_APPLY_BROWSERUSE_ENFORCE", "1")
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Method != http.MethodPost || r.URL.Path != "/runs" {
+			t.Fatalf("unexpected browser-use request: %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusPaymentRequired)
+		_, _ = w.Write([]byte(`{"detail":"Insufficient balance: your credits are used up"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	c := (&Client{fetchers: map[string]applyform.Fetcher{"ashby": fakeAshbyFetcher{}}}).
+		WithBrowserUse(newTestBrowserUseExecutor(srv.URL))
+
+	_, err := c.Submit(context.Background(), autoapply.Claimed{
+		Provider: "ashby", JobURL: "https://jobs.ashbyhq.com/example/123",
+	}, map[string]string{"email": "ada@example.com"})
+	if err == nil {
+		t.Fatal("Submit: want an error, not a StatusUnconfirmed — no run was created")
+	}
+	if !browseruse.IsUnavailable(err) {
+		t.Errorf("Submit error = %v, want browseruse.IsUnavailable", err)
+	}
+	if calls != 1 {
+		t.Errorf("browser-use calls = %d, want exactly 1", calls)
+	}
+}

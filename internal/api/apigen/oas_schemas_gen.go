@@ -18772,6 +18772,9 @@ func (s *MarkEmployerApplicationRepliesReadOK) SetData(val EmployerApplicationRe
 	s.Data = val
 }
 
+// MarkJobViewedNoContent is response for MarkJobViewed operation.
+type MarkJobViewedNoContent struct{}
+
 // MarkNotificationReadNoContent is response for MarkNotificationRead operation.
 type MarkNotificationReadNoContent struct{}
 

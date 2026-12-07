@@ -1275,11 +1275,12 @@ type Job struct {
 }
 
 type JobActivity struct {
-	JobID           int64              `json:"job_id"`
-	LastSeenAt      pgtype.Timestamptz `json:"last_seen_at"`
-	HydratedAt      pgtype.Timestamptz `json:"hydrated_at"`
-	LivenessStrikes int32              `json:"liveness_strikes"`
-	StateVersion    int64              `json:"state_version"`
+	JobID            int64              `json:"job_id"`
+	LastSeenAt       pgtype.Timestamptz `json:"last_seen_at"`
+	HydratedAt       pgtype.Timestamptz `json:"hydrated_at"`
+	LivenessStrikes  int32              `json:"liveness_strikes"`
+	StateVersion     int64              `json:"state_version"`
+	LivenessProbedAt pgtype.Timestamptz `json:"liveness_probed_at"`
 }
 
 type JobAll struct {

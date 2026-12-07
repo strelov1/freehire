@@ -89,7 +89,7 @@ func (s *stats) applyVerdicts(ctx context.Context, queries *db.Queries, candidat
 // apply writes one verdict: advances/closes on Expired, clears strikes on Live, and leaves
 // Uncertain untouched. Every evidence path in this worker ends here, so the
 // close/strike/reset semantics live in exactly one place.
-func (s *stats) apply(ctx context.Context, queries *db.Queries, c candidate, verdict liveness.Verdict, reason string) {
+func (s *stats) apply(ctx context.Context, queries verdictStore, c candidate, verdict liveness.Verdict, reason string) {
 	s.probed.Add(1)
 	switch verdict {
 	case liveness.Expired:

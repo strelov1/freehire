@@ -51,10 +51,12 @@ func TestProbeVerdict(t *testing.T) {
 type fakeRepo struct {
 	insertCalls int
 	insertErr   error
+	inserted    []boardcatalog.InsertInput
 }
 
 func (f *fakeRepo) InsertRow(_ context.Context, in boardcatalog.InsertInput, status boardcatalog.Status, reason string) (boardcatalog.Board, error) {
 	f.insertCalls++
+	f.inserted = append(f.inserted, in)
 	if f.insertErr != nil {
 		return boardcatalog.Board{}, f.insertErr
 	}
@@ -82,7 +84,7 @@ func TestAddBoardsStopsAtTheFirstRejectedRow(t *testing.T) {
 	repo := &fakeRepo{}
 	kept := []entry{{Company: "Acme", Board: "acme"}, {Company: "Beta", Board: "beta"}}
 	// A provider missing from the registry makes validation reject every board.
-	if got := addBoards(context.Background(), repo, "no-such-provider", kept); got != 1 {
+	if got := addBoards(context.Background(), repo, "no-such-provider", "", kept); got != 1 {
 		t.Fatalf("addBoards = %d, want 1", got)
 	}
 	if repo.insertCalls != 1 {
@@ -93,7 +95,7 @@ func TestAddBoardsStopsAtTheFirstRejectedRow(t *testing.T) {
 func TestAddBoardsCountsADuplicateAndKeepsGoing(t *testing.T) {
 	repo := &fakeRepo{insertErr: boardcatalog.ErrDuplicateBoard}
 	kept := []entry{{Company: "Acme", Board: "acme"}, {Company: "Beta", Board: "beta"}}
-	if got := addBoards(context.Background(), repo, "greenhouse", kept); got != 0 {
+	if got := addBoards(context.Background(), repo, "greenhouse", "", kept); got != 0 {
 		t.Fatalf("addBoards = %d, want 0", got)
 	}
 	if repo.insertCalls != 2 {
@@ -104,7 +106,7 @@ func TestAddBoardsCountsADuplicateAndKeepsGoing(t *testing.T) {
 func TestAddBoardsFailsOnAPersistenceError(t *testing.T) {
 	repo := &fakeRepo{insertErr: errors.New("connection reset")}
 	kept := []entry{{Company: "Acme", Board: "acme"}, {Company: "Beta", Board: "beta"}}
-	if got := addBoards(context.Background(), repo, "greenhouse", kept); got != 1 {
+	if got := addBoards(context.Background(), repo, "greenhouse", "", kept); got != 1 {
 		t.Fatalf("addBoards = %d, want 1", got)
 	}
 	if repo.insertCalls != 1 {
@@ -115,7 +117,7 @@ func TestAddBoardsFailsOnAPersistenceError(t *testing.T) {
 func TestAddBoardsStoresValidBoardsAsPending(t *testing.T) {
 	repo := &fakeRepo{}
 	kept := []entry{{Company: "Acme", Board: "acme"}, {Company: "Beta", Board: "beta"}}
-	if got := addBoards(context.Background(), repo, "greenhouse", kept); got != 0 {
+	if got := addBoards(context.Background(), repo, "greenhouse", "", kept); got != 0 {
 		t.Fatalf("addBoards = %d, want 0", got)
 	}
 	if repo.insertCalls != 2 {
