@@ -1,5 +1,7 @@
 package sources
 
+import "github.com/strelov1/freehire/internal/ingest/sources/aggregators"
+
 // registerLongTimeoutTransports adds the adapters whose answers outlast the standard 15s client
 // timeout and so ride the long-timeout transport (registerSpecialTransports' slow group). It
 // follows All's rule: on the taxonomy path (c == nil) every provider registers, transport-free.
@@ -96,6 +98,14 @@ func registerLongTimeoutTransports(registry map[string]Source, c HTTPClient) {
 		registry["herkey"] = NewHerKey(nil)
 	} else {
 		registry["herkey"] = NewHerKey(pacedHerKeyGetter(longTimeout))
+	}
+	// Job-Room (job-room.ch): Switzerland's public job portal, read whole from its search API a
+	// publication-day range at a time, 8,000 whole postings (~38 MB) a page. A page took ~15s on
+	// a home line, at the standard 15s timeout. See aggregators/jobroom.go.
+	if c == nil {
+		registry["jobroom"] = aggregators.NewJobroom(nil)
+	} else {
+		registry["jobroom"] = aggregators.NewJobroom(longTimeout)
 	}
 	// ESS: the Employment Service of Slovenia's job search, read through the public JSON API its
 	// search page calls, each new vacancy's body from the detail endpoint. A listing page of 500

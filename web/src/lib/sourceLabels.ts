@@ -144,6 +144,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   builtin: 'Built In',
   xing: 'XING',
   jobsch: 'jobs.ch',
+  jobroom: 'Job-Room',
   swissdevjobs: 'SwissDevJobs',
   getinit: 'Get in IT',
   remotejobsfinder: 'RemoteJobsFinder',
