@@ -98,10 +98,14 @@ SELECT n.id, n.user_id, n.job_id, n.kind,
                  AND q.failed_at IS NULL)::bool AS auto_apply_review_pending,
        COALESCE(n.episode_key = j.closed_at, false)::bool AS job_closed_episode_current,
        COALESCE(ns.enabled, false)::bool AS notifications_enabled,
+       -- A missing row and an explicit enabled = false read the same above; apply-pending,
+       -- sent without the opt-in, must still honour the second (the unsubscribe link).
+       (ns.user_id IS NOT NULL)::bool AS has_notification_settings,
        COALESCE(ns.channels, '{}'::text[]) AS channels,
        ns.quiet_hours_start AS quiet_hours_start,
        ns.quiet_hours_end AS quiet_hours_end,
        a.stage,
+       a.applied_at,
        (a.user_id IS NOT NULL)::bool AS application_exists,
        -- The same last-activity rule ListFollowUpCandidates matched on: the shared
        -- application_last_activity (0324), so the re-check before send reaches the verdict
@@ -141,10 +145,12 @@ type GetNudgeForDeliveryRow struct {
 	AutoApplyReviewPending  bool               `json:"auto_apply_review_pending"`
 	JobClosedEpisodeCurrent bool               `json:"job_closed_episode_current"`
 	NotificationsEnabled    bool               `json:"notifications_enabled"`
+	HasNotificationSettings bool               `json:"has_notification_settings"`
 	Channels                []string           `json:"channels"`
 	QuietHoursStart         pgtype.Time        `json:"quiet_hours_start"`
 	QuietHoursEnd           pgtype.Time        `json:"quiet_hours_end"`
 	Stage                   pgtype.Text        `json:"stage"`
+	AppliedAt               pgtype.Timestamptz `json:"applied_at"`
 	ApplicationExists       bool               `json:"application_exists"`
 	LastActivityAt          pgtype.Timestamptz `json:"last_activity_at"`
 	HasPendingSuggestion    bool               `json:"has_pending_suggestion"`
@@ -183,10 +189,12 @@ func (q *Queries) GetNudgeForDelivery(ctx context.Context, id int64) (GetNudgeFo
 		&i.AutoApplyReviewPending,
 		&i.JobClosedEpisodeCurrent,
 		&i.NotificationsEnabled,
+		&i.HasNotificationSettings,
 		&i.Channels,
 		&i.QuietHoursStart,
 		&i.QuietHoursEnd,
 		&i.Stage,
+		&i.AppliedAt,
 		&i.ApplicationExists,
 		&i.LastActivityAt,
 		&i.HasPendingSuggestion,
@@ -206,6 +214,9 @@ WHERE a.stage = 'preparing'
   AND a.applied_at IS NULL
   AND a.created_at < now() - make_interval(days => $1::int)
   AND a.created_at > now() - make_interval(days => $2::int)
+  AND NOT EXISTS (
+      SELECT 1 FROM notification_settings ns
+       WHERE ns.user_id = a.user_id AND NOT ns.enabled)
   -- Auto-apply puts a job on the board at 'preparing' when an attempt starts, and has its
   -- own reminders for that attempt (review-ready, blocked, failed). A queue row of any
   -- state means auto-apply owns this application, so it is not one the candidate left.
@@ -215,7 +226,8 @@ WHERE a.stage = 'preparing'
   AND NOT EXISTS (
       SELECT 1 FROM application_nudges n
        WHERE n.user_id = a.user_id AND n.kind = 'apply_pending'
-         AND n.created_at > now() - make_interval(days => $3::int))
+         AND n.status <> 'cancelled'
+         AND COALESCE(n.delivered_at, n.created_at) > now() - make_interval(days => $3::int))
 `
 
 type ListApplyPendingCandidatesParams struct {
@@ -240,9 +252,13 @@ type ListApplyPendingCandidatesRow struct {
 // one mail every few days rather than one a pass. Everything matched in the same pass
 // shares that pass's mail, because the runner batches by (account, kind).
 //
-// No notification_settings requirement: the candidate started each of these, like an
-// auto-apply attempt, and most accounts never saved a notification rule. The mail still
-// carries the activity-group unsubscribe link.
+// No opt-in required: the candidate started each of these, like an auto-apply attempt,
+// and most accounts never saved a notification rule. An account whose activity group is
+// OFF is skipped, though: the activity unsubscribe link writes enabled = false, and a row
+// left false for any other reason is read the same way, since the two cannot be told apart.
+//
+// The cooldown counts a reminder that is still pending or was delivered, from its
+// delivery when there was one: a cancelled reminder never reached anybody.
 func (q *Queries) ListApplyPendingCandidates(ctx context.Context, arg ListApplyPendingCandidatesParams) ([]ListApplyPendingCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, listApplyPendingCandidates, arg.MinAgeDays, arg.WindowDays, arg.CooldownDays)
 	if err != nil {
