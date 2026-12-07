@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
@@ -20,6 +21,7 @@ import (
 type goStore interface {
 	jobSlugReader
 	RecordJobOutboundClick(ctx context.Context, arg db.RecordJobOutboundClickParams) error
+	livenessRequester
 }
 
 type goHandlers struct {
@@ -67,6 +69,8 @@ func (h *goHandlers) Redirect(c *fiber.Ctx) error {
 		// A pool timeout is not "gone": it must not tell a reader the posting was removed.
 		return err
 	}
+
+	requestLivenessProbe(h.store, row, time.Now())
 
 	dest := outboundurl.TagFor(row.Source, jobview.RowDestination(row))
 	if !isWebURL(dest) {

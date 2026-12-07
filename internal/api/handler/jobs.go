@@ -161,6 +161,7 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 	if err := jobVisibleToCaller(job, callerID, signedIn); err != nil {
 		return nil, err
 	}
+	requestLivenessProbe(h.queries, job, time.Now())
 
 	view, err := jobview.FromRow(job)
 	if err != nil {

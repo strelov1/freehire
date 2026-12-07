@@ -11,6 +11,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimLivenessProbeRequests = `-- name: ClaimLivenessProbeRequests :many
+UPDATE liveness_probe_requests
+SET claimed_at = now()
+WHERE job_id IN (
+    SELECT r.job_id
+    FROM liveness_probe_requests r
+    WHERE r.probed_at IS NULL
+      AND (r.claimed_at IS NULL OR r.claimed_at < now() - interval '1 hour')
+    ORDER BY r.requested_at
+    LIMIT $1
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING job_id
+`
+
+// Leases the oldest pending requests to one `liveness -requested` run for an hour and returns
+// their job ids. The lease, not probed_at, marks the claim: a run that dies or returns before it
+// probes leaves rows an hour later's run retakes. SKIP LOCKED keeps two claimers apart.
+func (q *Queries) ClaimLivenessProbeRequests(ctx context.Context, lim int32) ([]int64, error) {
+	rows, err := q.db.Query(ctx, claimLivenessProbeRequests, lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var job_id int64
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closeStaleUnseenUnprobeableJobs = `-- name: CloseStaleUnseenUnprobeableJobs :one
 WITH cand AS (
     SELECT j.id
@@ -131,6 +169,26 @@ func (q *Queries) CloseStaleUnsignalledJobs(ctx context.Context, arg CloseStaleU
 	return count, err
 }
 
+const finishLivenessProbeRequests = `-- name: FinishLivenessProbeRequests :exec
+UPDATE liveness_probe_requests
+SET claimed_at = NULL,
+    probed_at = CASE WHEN job_id = ANY($1::bigint[]) THEN NULL ELSE now() END
+WHERE job_id = ANY($2::bigint[])
+`
+
+type FinishLivenessProbeRequestsParams struct {
+	Unreached []int64 `json:"unreached"`
+	Claimed   []int64 `json:"claimed"`
+}
+
+// Ends a -requested run's lease on every job it claimed. The jobs it judged (probed, or dropped
+// as ineligible) are marked probed, which starts the 6-hour cooldown; the ones a pass never
+// reached (`unreached`: cut by its per-run cap, or after a refusal) go straight back to pending.
+func (q *Queries) FinishLivenessProbeRequests(ctx context.Context, arg FinishLivenessProbeRequestsParams) error {
+	_, err := q.db.Exec(ctx, finishLivenessProbeRequests, arg.Unreached, arg.Claimed)
+	return err
+}
+
 const markLivenessExpired = `-- name: MarkLivenessExpired :one
 WITH locked AS MATERIALIZED (
     SELECT j.id, j.closed_at, a.liveness_strikes
@@ -204,6 +262,30 @@ func (q *Queries) MarkLivenessExpired(ctx context.Context, arg MarkLivenessExpir
 	var i MarkLivenessExpiredRow
 	err := row.Scan(&i.ID, &i.LivenessStrikes, &i.ClosedAt)
 	return i, err
+}
+
+const requestLivenessProbe = `-- name: RequestLivenessProbe :exec
+INSERT INTO liveness_probe_requests (job_id)
+SELECT $1::bigint
+WHERE NOT EXISTS (
+    SELECT 1 FROM liveness_probe_requests
+    WHERE job_id = $1
+      AND (probed_at IS NULL OR probed_at >= now() - interval '6 hours')
+)
+ON CONFLICT (job_id) DO UPDATE
+SET requested_at = now(), claimed_at = NULL, probed_at = NULL
+WHERE liveness_probe_requests.probed_at IS NOT NULL
+  AND liveness_probe_requests.probed_at < now() - interval '6 hours'
+`
+
+// Queues one job for a liveness probe when a visitor opens it. A pending request is never
+// rewritten (no write per page view), and a probed one is re-armed only after 6 hours, so a
+// popular posting costs at most four probes a day. The caller owns eligibility. The NOT EXISTS
+// guard keeps a view of a pending or recent job from touching (locking, WAL-logging) its row;
+// the conflict clause only decides the rare race and the re-arm.
+func (q *Queries) RequestLivenessProbe(ctx context.Context, jobID int64) error {
+	_, err := q.db.Exec(ctx, requestLivenessProbe, jobID)
+	return err
 }
 
 const resetLivenessStrikes = `-- name: ResetLivenessStrikes :exec

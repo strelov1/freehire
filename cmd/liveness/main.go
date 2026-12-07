@@ -185,6 +185,7 @@ func run() int {
 	// (or age-expiring) the rest of the catalogue in the same run.
 	sourceFilter := flag.String("source", "", "restrict this run to one source, for debugging (empty = every eligible source)")
 	jobIDsFlag := flag.String("job-ids", "", "probe only these comma-separated IDs (max 500); skips all bulk expiry")
+	requested := flag.Bool("requested", false, "probe the jobs visitors queued by opening them (claims up to LIVENESS_REQUESTED_MAX, default 500); exclusive with -job-ids and -source")
 	flag.Parse()
 	explicitJobIDs := false
 	flag.Visit(func(f *flag.Flag) {
@@ -194,6 +195,10 @@ func run() int {
 	})
 	if explicitJobIDs && *jobIDsFlag == "" {
 		log.Print("liveness: explicit job-ids must not be empty")
+		return 1
+	}
+	if *requested && (explicitJobIDs || *sourceFilter != "") {
+		log.Print("liveness: -requested cannot be combined with -job-ids or -source")
 		return 1
 	}
 	jobIDs, err := parseProbeJobIDs(*jobIDsFlag)
@@ -213,7 +218,13 @@ func run() int {
 	// Single-flight: hold a session-scoped advisory lock on a dedicated connection
 	// for the whole run so overlapping cron invocations can't strike the same orphan
 	// twice within one burst. A run that can't take the lock exits cleanly.
-	release, locked, err := worker.TryLock(ctx, pool, worker.LivenessLockKey)
+	// A -requested run takes its own key: it serializes requested runs among themselves, and the
+	// check below makes them yield to a running full run.
+	lockKey := worker.LivenessLockKey
+	if *requested {
+		lockKey = worker.LivenessRequestedLockKey
+	}
+	release, locked, err := worker.TryLock(ctx, pool, lockKey)
 	if err != nil {
 		log.Printf("liveness lock: %v", err)
 		return 1
@@ -223,6 +234,14 @@ func run() int {
 		return 0
 	}
 	defer release()
+
+	if *requested {
+		claimed, code, ok := claimRequested(ctx, pool, queries)
+		if !ok {
+			return code
+		}
+		jobIDs = claimed
+	}
 
 	// The candidate set is "every open job whose source is not a registered ATS
 	// provider" — the taxonomy keys are the exclusion list, so a new adapter never
@@ -401,6 +420,11 @@ func run() int {
 	// Last, because they are slow: each paces itself against its own site (see paced.go),
 	// side by side.
 	st.applyPacedPasses(ctx, queries, pacedStale, paced)
+
+	if *requested {
+		// Only here, after every pass: a run that returns earlier leaves its lease to expire.
+		finishRequested(ctx, queries, jobIDs, &st)
+	}
 
 	probed, closed, struck, failed := st.probed.Load(), st.closed.Load(), st.struck.Load(), st.failed.Load()
 	log.Printf("liveness done: probed=%d closed=%d struck=%d failed=%d", probed, closed, struck, failed)

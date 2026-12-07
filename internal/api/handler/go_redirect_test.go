@@ -7,9 +7,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/job/job"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -20,6 +22,9 @@ type fakeGoStore struct {
 	lookupErr error
 	recordErr error
 	clicks    []db.RecordJobOutboundClickParams
+	// probes receives the job ids the redirect queued for a liveness probe (written from the
+	// helper's goroutine, so a channel rather than a slice). Nil drops them.
+	probes chan int64
 }
 
 func (f *fakeGoStore) GetJobBySlug(_ context.Context, slug string) (db.Job, error) {
@@ -33,6 +38,13 @@ func (f *fakeGoStore) GetJobBySlug(_ context.Context, slug string) (db.Job, erro
 }
 
 func (f *fakeGoStore) ListJobsBySlugCode(context.Context, string) ([]db.Job, error) { return nil, nil }
+
+func (f *fakeGoStore) RequestLivenessProbe(_ context.Context, id int64) error {
+	if f.probes != nil {
+		f.probes <- id
+	}
+	return nil
+}
 
 func (f *fakeGoStore) RecordJobOutboundClick(_ context.Context, p db.RecordJobOutboundClickParams) error {
 	f.clicks = append(f.clicks, p)
@@ -188,5 +200,35 @@ func TestCountryKeepsOnlyACloudflareCode(t *testing.T) {
 		if got := country(in); got != want {
 			t.Errorf("country(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestGoQueuesAStaleLinkedInPostingForAProbe(t *testing.T) {
+	stale := pgtype.Timestamptz{Time: time.Now().Add(-72 * time.Hour), Valid: true}
+	linkedin := func(id int64, slug string) db.Job {
+		return db.Job{ID: id, Source: "linkedin", ExternalID: slug, PublicSlug: slug,
+			URL: "https://www.linkedin.com/jobs/view/" + slug + "/", LastSeenAt: stale}
+	}
+	open := linkedin(7, "4495797161")
+	closed := linkedin(8, "4495797162")
+	closed.ClosedAt = stale
+	store := &fakeGoStore{probes: make(chan int64, 4), jobs: map[string]db.Job{
+		open.PublicSlug: open, closed.PublicSlug: closed,
+	}}
+	app := goApp(store)
+
+	if resp := goGet(t, app, "/api/v1/go/"+closed.PublicSlug, nil); resp.StatusCode != fiber.StatusFound {
+		t.Fatalf("closed posting status = %d, want 302", resp.StatusCode)
+	}
+	if resp := goGet(t, app, "/api/v1/go/"+open.PublicSlug, nil); resp.StatusCode != fiber.StatusFound {
+		t.Fatalf("open posting status = %d, want 302", resp.StatusCode)
+	}
+	select {
+	case id := <-store.probes:
+		if id != open.ID {
+			t.Fatalf("queued job %d, want %d (the closed one must not queue)", id, open.ID)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the redirect queued no probe for a stale open LinkedIn posting")
 	}
 }

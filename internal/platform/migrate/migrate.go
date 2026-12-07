@@ -39,6 +39,8 @@ const noTxMarker = "migrate: no-transaction"
 //
 //	728391      internal/platform/migrate     — this one, a blocking pg_advisory_lock
 //	0x66686c76  cmd/liveness         — "fhlv", a non-blocking pg_try_advisory_lock
+//	0x66686c72  cmd/liveness -requested — "fhlr", likewise; its own key so the long scheduled run
+//	            never blocks the view-triggered probe
 //	0x66686763  cmd/ghost-crosscheck — "fhgc", likewise
 //	0x66687363  cmd/ingest-scheduler — "fhsc", likewise; it makes the fleet's concurrency
 //	                                   cap atomic, which a check-then-act pair is not
