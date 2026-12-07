@@ -60,11 +60,12 @@ func run() int {
 	auditFeeds := flag.Bool("audit-feeds", false, "compare documented feeds with the current adapter (scalis, teamtailor); read-only JSON lines")
 	auditLimit := flag.Int("audit-limit", 20, "maximum boards for -audit-feeds; uses the catalog when no seed is supplied")
 	auditTimeout := flag.Duration("audit-timeout", 2*time.Minute, "per-board deadline for -audit-feeds, including the adapter comparison")
+	region := flag.String("region", "", "probe and add boards of this data-residency region (lever: eu, mokahr: r1); needs a seed file")
 	rotating := flag.Bool("rotating", false, "probe every request through SOURCES_ROTATING_PROXY_URL instead of the provider's usual egress")
 	flag.Parse()
 	args := flag.Args()
 	if len(args) != 1 && len(args) != 2 {
-		log.Printf("usage: harvest-boards [-pace N] [-workers N] <provider> [seed.json]")
+		log.Printf("usage: harvest-boards [-pace N] [-workers N] [-region R] <provider> [seed.json]")
 		return 2
 	}
 	provider := args[0]
@@ -95,6 +96,16 @@ func run() int {
 	if !ok {
 		log.Printf("harvest-boards: no prober for provider %q, and no board-keyed adapter to fall "+
 			"back on", provider)
+		return 2
+	}
+	p, err := proberInRegion(provider, p, *region)
+	if err != nil {
+		log.Printf("harvest-boards: %v", err)
+		return 2
+	}
+	// Discovery sweeps the default region's hosts, so a regional run probes what a seed names.
+	if *region != "" && seedPath == "" {
+		log.Printf("harvest-boards: -region needs a seed file")
 		return 2
 	}
 	if a, viaAdapter := p.(adapterProber); viaAdapter {
@@ -144,10 +155,7 @@ func run() int {
 		log.Printf("harvest-boards: load catalog for %s: %v", provider, err)
 		return 1
 	}
-	existing := make(map[string]bool, len(listed))
-	for _, e := range listed {
-		existing[e.Board] = true
-	}
+	existing := boardsInRegion(listed, *region)
 
 	candidates := newBoards(raw, existing, dedupKeyOf(p))
 	log.Printf("harvest-boards: %s candidates=%d existing=%d new-candidates=%d",
@@ -171,7 +179,7 @@ func run() int {
 		log.Printf("harvest-boards: %d boards would be added — re-run with --apply to persist", len(kept))
 		return 0
 	}
-	return addBoards(ctx, repo, provider, kept)
+	return addBoards(ctx, repo, provider, *region, kept)
 }
 
 // probeVerdict decides whether a finished probe pass may go on to be reported or written. stop
@@ -205,13 +213,14 @@ func probeVerdict(candidates, kept, failures, mismatches, refused, answered int)
 // addBoards persists the probed-live boards at status='pending'. A duplicate is counted, not an
 // error: a concurrent harvest or curator landing the same board first is the unique index doing
 // its job.
-func addBoards(ctx context.Context, repo boardcatalog.Repository, provider string, kept []entry) int {
+func addBoards(ctx context.Context, repo boardcatalog.Repository, provider, region string, kept []entry) int {
 	ins := boardcatalog.NewInserter(repo, sources.All(sources.NewClient()))
 	added, duplicate := 0, 0
 	for _, e := range kept {
 		b, err := ins.Insert(ctx, boardcatalog.InsertInput{
 			Provider: provider,
 			Board:    e.Board,
+			Region:   region,
 			Company:  e.Company,
 			Surface:  "cli",
 		}, boardcatalog.StatusPending)

@@ -243,6 +243,60 @@ func TestATurnRefusedTheSessionSlotGivesItsAllowanceBack(t *testing.T) {
 	<-running
 }
 
+// The precheck above is a read; the claim is the guard. Between the two the meter runs, and a
+// message that queues in that window is refused the slot AFTER it was charged — so that turn
+// must give its charge back. The window is reproduced by filling the registry from inside the
+// meter, which is where the time is spent in production.
+func TestATurnRefusedTheSlotAfterMeteringGivesItsAllowanceBack(t *testing.T) {
+	pool := startPostgres(t)
+	iss := auth.NewIssuer("test-secret", time.Hour)
+	cfg := plan.DefaultConfig().Enforcing().WithProCeiling(plan.FeatureAssistant, 1)
+	app, h := newAssistantApp(pool, iss, &turnModel{replies: []*llms.ContentChoice{{Content: "hello"}}})
+	h.plans = plan.NewStore(db.New(pool), pool, cfg)
+	userID, cookie := assistantSubscriber(t, pool, iss, "turn-claim-refused@example.test", false)
+	sessionID := createAssistantSession(t, app, cookie, assistant.PresetChat)
+
+	// A route standing where PostAssistantMessage stands, so the request is a real one and the
+	// meter runs on a live context the way production's does.
+	var running *turnSlot
+	probe := fiber.New(fiber.Config{ErrorHandler: RenderError})
+	probe.Post("/probe", markPaidAI(plan.FeatureAssistant), func(c *fiber.Ctx) error {
+		sess := assistant.Session{ID: uuid.MustParse(sessionID), UserID: userID, Preset: assistant.PresetChat}
+		return h.streamSSE(c, sess, func(fc *fiber.Ctx, s assistant.Session) (turnCharge, bool, error) {
+			charge, refused, err := h.meterTurn(fc, s)
+			if refused || err != nil {
+				return charge, refused, err
+			}
+			// Charged, and on the ledger: what follows must give exactly this back.
+			if charge.ref == "" {
+				t.Errorf("the meter returned no reference for a charged turn")
+			}
+			if used := usedToday(t, pool, userID, plan.FeatureAssistant); used != 1 {
+				t.Errorf("assistant usage after metering = %d, want the one turn just charged", used)
+			}
+			// A turn starts and a message queues behind it while this one is being charged.
+			running, _, _ = h.turns.claim(s.ID, func() {})
+			_, _, _ = h.turns.claim(s.ID, func() {})
+			return charge, false, nil
+		}, func(context.Context, *assistant.Runner, *assistant.Registry, string, func(assistant.Event)) error {
+			t.Error("a turn refused the slot reached the runner")
+			return nil
+		})
+	})
+	resp, err := probe.Test(httptest.NewRequestWithContext(context.Background(), fiber.MethodPost, "/probe", nil), 10000)
+	if err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, resp.Body)
+	if resp.StatusCode != fiber.StatusConflict {
+		t.Fatalf("probe: status %d, want the 409 of a refused claim", resp.StatusCode)
+	}
+	h.turns.release(uuid.MustParse(sessionID), running)
+	waitFor(t, func() bool { return usedToday(t, pool, userID, plan.FeatureAssistant) == 0 },
+		"the turn refused the slot kept its charge; it never ran, so it owes the allowance back")
+}
+
 func TestARetriedTurnIsNotChargedTwice(t *testing.T) {
 	pool := startPostgres(t)
 	iss := auth.NewIssuer("test-secret", time.Hour)

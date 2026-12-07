@@ -45,7 +45,7 @@ Listing/detail fields (verified on all 14 rows + one detail): `jobPostingId` (nu
 `jobPostingName`, `jobPostingType`/`jobPostingTypeText` (null on every current MatrixCare row;
 `jobTypes` picklist = 01 Full Time, 02 Part Time - Flex, 03 Part Time - Seasonal — "Part Time"
 picklists map to part_time), `candidatePlacementTypeText` (Direct Hire / Contract / Contract
-To Hire → vocab.EngagementValues: contract, contract_to_hire), `isRemote` (boolean),
+To Hire → vocab.EngagementValues: contract_to_hire; Direct Hire and Contract stay unset), `isRemote` (boolean),
 `jobPublishDTTM` (epoch ms), `jobPayRateLow`/`jobPayRateHigh`/`jobCurrencyCode`/`jobPayUOMText`
 ("Year", "Day" → vocab.SalaryPeriodValues), `facility` {city, state, country (ISO-2, spelled
 "US")}, `companyName` ("MatrixCare" — the employer's display name, so no placeholder label),
@@ -102,10 +102,9 @@ catalogue decides what exists.
 
 **Structured facets only, free text unset.** Employment type maps the `jobTypes` picklist
 (01→full_time, 02/03→part_time); unknown → unset. Engagement maps the placement picklist
-(02→contract, 03→contract_to_hire); Direct Hire → unset (the default the field leaves
-unstated). Work mode: `isRemote:true` → "remote" (structured boolean); false states nothing
+(03→contract_to_hire); Direct Hire and plain Contract → unset. Work mode: `isRemote:true` → "remote" (structured boolean); false states nothing
 about hybrid/onsite, so nothing is set. Salary from the stated low/high/currency and the
-`jobPayUOMText` word ("Year"→year, "Month"→month, "Week"→week, "Day"→day, "Hour"→hour);
+`jobPayUOMText` word ("Year"→year, "Month"→month, "Day"→day, "Hour"→hour);
 unmapped → unset. Country from `facility.country` (ISO-2). Posted from `jobPublishDTTM`
 (epoch ms).
 

@@ -155,7 +155,7 @@ func (c *Client) UploadFile(ctx context.Context, uploadURL, contentType string, 
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		respBody, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("browseruse: upload file: status %d: %s", resp.StatusCode, string(respBody))
+		return &APIError{StatusCode: resp.StatusCode, Op: "PUT upload", Body: string(respBody)}
 	}
 	return nil
 }
@@ -250,7 +250,7 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body, out any)
 		return fmt.Errorf("browseruse: read response: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("browseruse: %s %s: status %d: %s", method, path, resp.StatusCode, string(data))
+		return &APIError{StatusCode: resp.StatusCode, Op: method + " " + path, Body: string(data)}
 	}
 	if out != nil {
 		if err := json.Unmarshal(data, out); err != nil {

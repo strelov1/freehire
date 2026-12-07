@@ -35,6 +35,16 @@
     };
   });
 
+  // The view beacon: a person's visit may queue the posting for a liveness re-check. Sent from
+  // the browser only (an $effect never runs in SSR), so server renders queue nothing; crawlers
+  // that run JavaScript are dropped by the server's user-agent check.
+  // Once per posting (keyed on the slug, so a reload of the same job's data does not resend);
+  // a failure is ignored and never shows on the page.
+  const viewedSlug = $derived(data.job.public_slug);
+  $effect(() => {
+    api.markJobViewed(viewedSlug).catch(() => {});
+  });
+
   const marketLink = $derived(categoryLandingLink(data.job.enrichment.category));
   const origin = $derived(page.url.origin);
   const canonical = $derived(`${origin}/jobs/${data.job.public_slug}`);

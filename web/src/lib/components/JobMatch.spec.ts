@@ -178,6 +178,31 @@ describe('JobMatch', () => {
     expect(screen.queryByText('74%')).toBeNull();
   });
 
+  // freehire#4605: the server leaves a skill that is not a personal competency out of the
+  // match, so a job whose only skills are those answers total 0. That is "nothing to
+  // compare", and must read as the existing insufficient-data line, never as "0 of 0 skills".
+  it('shows the insufficient-data line when the match has nothing comparable', async () => {
+    getJobMatch.mockResolvedValue({ ...matchResult, total: 0, missing: [] });
+    render(JobMatch, { props: { job: { public_slug: 'vendor-job', skills: ['openai'] } as Job, matchAnalysis: null } });
+
+    expect(await screen.findByText('Not enough data to compare this job to your profile.')).toBeTruthy();
+    expect(screen.queryByText(/0 of 0 skills/)).toBeNull();
+    expect(screen.queryByText('0%')).toBeNull();
+  });
+
+  // freehire#4605: the server leaves a skill that is not a personal competency out of the
+  // match, so a job whose only skills are those answers total 0. The server is the source of
+  // truth for what is comparable, and total 0 is its "nothing to compare": that must read
+  // as the existing insufficient-data line, never as "0% / 0 of 0 skills".
+  it('shows the insufficient-data line when the server reports nothing comparable', async () => {
+    getJobMatch.mockResolvedValue({ ...matchResult, total: 0, missing: [] });
+    render(JobMatch, { props: { job: { public_slug: 'vendor-job', skills: ['openai'] } as Job, matchAnalysis: null } });
+
+    expect(await screen.findByText('Not enough data to compare this job to your profile.')).toBeTruthy();
+    expect(screen.queryByText(/0 of 0 skills/)).toBeNull();
+    expect(screen.queryByText('0%')).toBeNull();
+  });
+
   it('calls syncProfileAlert again after undoing a claim', async () => {
     render(JobMatch, { props: { job, matchAnalysis: null } });
     await openClaimRow();

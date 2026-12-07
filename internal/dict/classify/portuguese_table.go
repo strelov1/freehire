@@ -40,11 +40,11 @@ var portugueseCategoryTable = []aliasEntry{
 	{"gestao da mudanca", "project_management"},
 	{"gestor da mudanca", "project_management"},
 	{"mudanca organizacional", "project_management"},
-	{"analista de treinamento", "hr"},
-	{"coordenador de treinamento", "hr"},
-	{"formacao e desenvolvimento", "hr"},
-	{"tecnico de formacao", "hr"},
-	{"formador interno", "hr"},
+	{"analista de treinamento", "learning_development"},
+	{"coordenador de treinamento", "learning_development"},
+	{"formacao e desenvolvimento", "learning_development"},
+	{"tecnico de formacao", "learning_development"},
+	{"formador interno", "learning_development"},
 
 	// Software, before the business and product developer: "desenvolvedor" alone is
 	// the software developer on the Brazilian crawl, but the business developer sells
@@ -59,7 +59,7 @@ var portugueseCategoryTable = []aliasEntry{
 	// Human and organisational development is HR, not software.
 	{"desenvolvimento humano", "hr"},
 	{"desenvolvimento organizacional", "hr"},
-	{"treinamento e desenvolvimento", "hr"},
+	{"treinamento e desenvolvimento", "learning_development"},
 	{"desenvolvedor", "software_engineering"},
 	{"desenvolvedora", "software_engineering"},
 	{"desenvolvedores", "software_engineering"},

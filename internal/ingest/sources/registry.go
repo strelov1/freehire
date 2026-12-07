@@ -84,7 +84,7 @@ func All(c HTTPClient) map[string]Source {
 			NewOpencats(c),
 			NewOdoo(c),
 			NewTalentLyft(c),
-			NewPinpoint(c),
+			ats.NewPinpoint(c),
 			NewRippling(c),
 			NewBambooHR(c),
 			NewWorkday(c),
@@ -129,7 +129,7 @@ func All(c HTTPClient) map[string]Source {
 			NewRadancy(c),
 			NewJazzHR(c),
 			NewWPYoast(c),
-			NewBreezy(c),
+			ats.NewBreezy(c),
 			NewHerp(c),
 			NewTrinetHire(c),
 			// Rate-paced (gohirePacedGetter): the platform answers 429 to a modest burst and keeps
