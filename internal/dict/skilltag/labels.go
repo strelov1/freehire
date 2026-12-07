@@ -37,6 +37,11 @@ var displayNames = map[string]string{
 	"rfx":             "RFx (RFQ/RFP/RFI)",
 	"okrs":            "OKRs",
 	"mrp":             "MRP",
+
+	"scorm":              "SCORM",
+	"xapi":               "xAPI",
+	"lms-administration": "LMS Administration",
+
 	// Industrial maintenance: acronyms and module names.
 	"sap-pm":                           "SAP PM",
 	"reliability-centered-maintenance": "Reliability-Centered Maintenance (RCM)",
