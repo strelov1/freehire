@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/strelov1/freehire/internal/engage/telegramnotify"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -126,6 +127,20 @@ func TestEmailNotifier_ApplyPending_SingleAndBatch(t *testing.T) {
 	}
 	if !strings.Contains(sender.subject, "3 jobs") {
 		t.Errorf("batch subject = %q, want the count", sender.subject)
+	}
+	if strings.Contains(sender.html+sender.text, "tailored") {
+		t.Errorf("batch email claims tailored CVs, which manually prepared cards do not have")
+	}
+}
+
+func TestTelegram_SingleNudgeWithAHugeTitleFitsTheLimit(t *testing.T) {
+	long := strings.Repeat("<&>", 2000)
+	body := newTelegramCopy("https://freehire.me").render([]Message{{Kind: KindApplyPending, JobTitle: long, Company: long, Slug: "x"}})
+	if n := telegramnotify.UTF16Len(body); n > telegramnotify.MaxMessageLen {
+		t.Errorf("single message is %d UTF-16 units, over Telegram's %d", n, telegramnotify.MaxMessageLen)
+	}
+	if !strings.Contains(body, "…") {
+		t.Errorf("an over-long title should be visibly clipped")
 	}
 }
 

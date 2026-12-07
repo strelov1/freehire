@@ -141,10 +141,23 @@ func batchDestination(kind string) (path, label string) {
 	return "/my/tracking", "Open your tracking board"
 }
 
+// maxNameRunes caps a job title or company name in a single Telegram message. The
+// batch path drops lines that do not fit MaxMessageLen; a single message has nothing
+// to drop, so an unbounded title would make Telegram reject it on every retry. Even
+// fully HTML-escaped, two capped names plus the copy and links stay well under 4096.
+const maxNameRunes = 200
+
+func clipName(s string) string {
+	if r := []rune(s); len(r) > maxNameRunes {
+		return string(r[:maxNameRunes-1]) + "…"
+	}
+	return s
+}
+
 // renderOne is the single-nudge body; a batch of one must render as a real single
 // message, never as a one-item batch headline.
 func (n telegramCopy) renderOne(m Message) string {
-	title, company := html.EscapeString(m.JobTitle), html.EscapeString(m.Company)
+	title, company := html.EscapeString(clipName(m.JobTitle)), html.EscapeString(clipName(m.Company))
 	trackingURL, jobURL := n.origin+"/my/tracking", n.origin+"/jobs/"+m.Slug
 	applicationURL := n.origin + "/my/tracking/" + m.Slug
 	switch m.Kind {
@@ -321,7 +334,7 @@ func (n emailCopy) batchCopy(kind string, count int) (subject, head, pre, lead s
 			"Auto-apply tailored your CV for these jobs. Nothing is sent until you approve each one."
 	case KindApplyPending:
 		return fmt.Sprintf("You haven't applied to %d jobs yet", count),
-			"Your tailored CVs are ready to send",
+			"Your applications are waiting to be sent",
 			fmt.Sprintf("You started %d applications for jobs that are still open", count),
 			"You started applications for these jobs, and they're still open. Already applied to some? Mark them on your tracking board so we stop asking."
 	default:
