@@ -53,11 +53,11 @@ var polishCategoryTable = []aliasEntry{
 	// singular "zmianą" is organisational change: the ITIL desk manages "zmianami".
 	{"zarzadzani* zmiana", "project_management"},
 	{"rozwoj* organizacj*", "hr"},
+	{"szkolen* i rozwoj*", "learning_development"},
 	{"rozwoj* pracownik*", "hr"},
-	{"ds szkolen*", "hr"},
-	{"szkolen* i rozwoj*", "hr"},
-	{"trener* wewnetrzn*", "hr"},
-	{"trener* biznes*", "hr"},
+	{"ds szkolen*", "learning_development"},
+	{"trener* wewnetrzn*", "learning_development"},
+	{"trener* biznes*", "learning_development"},
 	// The machine shop's programmer, before the software one, as the main table pins it.
 	{"programist* cnc", "manufacturing"},
 	{"programist* plc", categoryNone},

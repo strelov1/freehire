@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/job/liveness"
 )
@@ -137,5 +138,16 @@ func TestLinkedInProbeRetriesRefusalOnlyWhenProxied(t *testing.T) {
 		if calls != tc.wantCalls || got.refused != tc.refused {
 			t.Errorf("proxied=%v refusals=%d: calls=%d verdict=%+v", tc.proxied, tc.refusals, calls, got)
 		}
+	}
+}
+
+// A proxied refusal names one exit, not the host: the pass waits it out and goes on, and
+// three in a row still end it. Without the proxy a refusal is the host's limit: stop at once.
+func TestLinkedInPassBacksOffOnlyThroughTheProxy(t *testing.T) {
+	if p := linkedInPass(nil, true); p.refusalPause != time.Minute || p.refusalLimit != 3 || p.oldestFirst {
+		t.Errorf("proxied pass pause=%s limit=%d oldestFirst=%v, want 1m 3 false", p.refusalPause, p.refusalLimit, p.oldestFirst)
+	}
+	if p := linkedInPass(nil, false); p.refusalPause != 0 {
+		t.Errorf("direct pass pauses %s on a refusal, want none", p.refusalPause)
 	}
 }

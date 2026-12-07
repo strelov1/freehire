@@ -8,6 +8,50 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
+// freehire#4605: a posting that says "SaaS" and "OpenAI" tagged both, and the panel told the
+// candidate they were missing them. A delivery model or a vendor is something a job is or
+// uses, not a competency a person holds, so the match panel leaves them out — on both sides:
+// not a gap when absent, not a match when held.
+func TestCompute_SkipsNonCompetencySkills(t *testing.T) {
+	got := Compute([]string{"python", "saas", "aws", "openai", "iso-27001"}, []string{"python"})
+	if got.Total != 3 {
+		t.Errorf("Total = %d, want 3", got.Total)
+	}
+	if !reflect.DeepEqual(got.Matched, []string{"python"}) {
+		t.Errorf("Matched = %v, want [python]", got.Matched)
+	}
+	if !reflect.DeepEqual(got.Missing, []string{"aws", "iso-27001"}) {
+		t.Errorf("Missing = %v, want [aws iso-27001]", got.Missing)
+	}
+	if got.CoveragePercent != 33 {
+		t.Errorf("CoveragePercent = %d, want 33 (1 of 3)", got.CoveragePercent)
+	}
+
+	// A profile that lists one anyway must not have it counted as coverage.
+	got = Compute([]string{"python", "saas"}, []string{"saas"})
+	if got.ExactCount != 0 || len(got.Matched) != 0 {
+		t.Errorf("Matched = %v, want []", got.Matched)
+	}
+	if got.CoveragePercent != 0 {
+		t.Errorf("CoveragePercent = %d, want 0", got.CoveragePercent)
+	}
+}
+
+// The reported job: only its non-competency tag leaves the match. Standards and tools stay —
+// they are the substance of the role (owner, freehire#4605).
+func TestCompute_ReportedInfosecJobKeepsStandardsAndTools(t *testing.T) {
+	job := []string{"ai", "api", "automation", "aws", "cloudtrail", "datadog", "gdpr", "git", "github",
+		"iam", "iso-27001", "newrelic", "python", "rest", "saas", "soc-2", "sql"}
+	got := Compute(job, nil)
+	if got.Total != len(job)-1 {
+		t.Errorf("Total = %d, want %d", got.Total, len(job)-1)
+	}
+	if !reflect.DeepEqual(got.Missing, []string{"ai", "api", "automation", "aws", "cloudtrail", "datadog", "gdpr",
+		"git", "github", "iam", "iso-27001", "newrelic", "python", "rest", "soc-2", "sql"}) {
+		t.Errorf("Missing = %v", got.Missing)
+	}
+}
+
 func TestCompute_WorkedExample(t *testing.T) {
 	// Job wants 5 skills; profile has react, typescript exactly and gcp
 	// (a neighbour of aws). 2 exact + 1 adjacent of 5 → 50%.

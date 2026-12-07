@@ -102,6 +102,14 @@ func (profession) Provider() string { return "profession" }
 // the cross-source duplicate suppression set.
 func (profession) Aggregator() {}
 
+// Each board is one category sitemap, read whole in one request or failed (see list), so the
+// post-run sweep may close an unseen posting within the board it crawled — retiring a company
+// whose last posting left the category, which the crawled-company scope cannot reach
+// (freehire#5356). Not fullCatalog: only the platform's IT categories are crawled. A listed
+// posting whose page the crawl could not read is yielded as an unreadable identity, so the sweep
+// withholds the board rather than closing a live posting.
+func (profession) FullBoardListing() {}
+
 const (
 	professionBaseURL = "https://www.profession.hu"
 	// professionSitemapIndex lists one sitemap per category. The crawl reads it rather
@@ -169,7 +177,11 @@ func (s profession) FetchNew(ctx context.Context, e CompanyEntry, seen func(exte
 		if seen(id) {
 			return Job{ExternalID: id, URL: loc, SeenRefresh: true}, true
 		}
-		return s.detail(ctx, loc, id)
+		job, ok, unreadable := s.detail(ctx, loc, id)
+		if unreadable {
+			return unreadableDetail(id, loc, ""), true
+		}
+		return job, ok
 	}), nil
 }
 
@@ -195,6 +207,13 @@ func (s profession) list(ctx context.Context, e CompanyEntry) ([]string, error) 
 	locs, err := sitemapJobLocs(ctx, s.http, sitemap, professionExternalID)
 	if err != nil {
 		return nil, fmt.Errorf("profession: category %s: %w", e.Board, err)
+	}
+	// A complete category sitemap always names postings, and a board-scoped close takes an empty
+	// list as the category having emptied. A well-formed document that is not a urlset (an error
+	// page served as 200) decodes to nothing, so it must fail rather than read as empty. A body cut
+	// short already fails in GetXML, which reads the document to its end.
+	if len(locs) == 0 {
+		return nil, fmt.Errorf("profession: category %s sitemap %s names no posting", e.Board, sitemap)
 	}
 	return locs, nil
 }
@@ -274,23 +293,28 @@ func ProfessionConfirmsTech(source, externalID string) bool {
 }
 
 // detail fetches one posting page and maps it. It reports ok=false, so the caller skips just
-// this posting, when the page carries no JobPosting block (a taken-down posting) or yields no body.
-// Deferring a posting by one crawl is recoverable; storing it body-less is not, because a stored
-// row is `seen` and is never hydrated again once past the pipeline's hydration-retry window.
-func (s profession) detail(ctx context.Context, loc, externalID string) (Job, bool) {
+// this posting, when the page carries no JobPosting block (a taken-down posting) or yields no
+// body. Deferring a posting by one crawl is recoverable; storing it body-less is not, because a
+// stored row is `seen` and is never hydrated again once past the pipeline's hydration-retry window.
+//
+// A page the crawl could not READ is a third outcome: unreadable=true, so the caller keeps the
+// listing's identity and the pipeline refreshes the stored row instead of closing a live posting
+// the board-scoped sweep then finds stale. A 404/410 is still a drop — the platform's own answer
+// that the posting is gone (sources.detailUnreadable).
+func (s profession) detail(ctx context.Context, loc, externalID string) (job Job, ok, unreadable bool) {
 	root, err := s.http.GetHTML(ctx, loc)
 	if err != nil {
-		return Job{}, false
+		return Job{}, false, detailUnreadable(err)
 	}
 	var ld professionLDPosting
 	if !LDJobPosting(root, &ld) {
-		return Job{}, false
+		return Job{}, false, false
 	}
 	description := sanitizeHTML(professionBody(root))
 	title := strings.TrimSpace(ld.Title)
 	company := strings.TrimSpace(ld.HiringOrganization.Name)
 	if description == "" || title == "" || company == "" {
-		return Job{}, false
+		return Job{}, false, false
 	}
 	workMode, place := professionPlace(professionAddressLine(root))
 	education, english := professionEducationAndLanguage(ld.EducationReqs)
@@ -314,7 +338,7 @@ func (s profession) detail(ctx context.Context, loc, externalID string) (Job, bo
 		// asserted for is_tech too, so these postings enter the enrichment queue instead of stalling when
 		// the title dictionary cannot resolve a category.
 		IsTechHint: true,
-	}, true
+	}, true, false
 }
 
 // professionExperienceLevels maps the platform's closed experience picklist onto the low end of

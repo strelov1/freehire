@@ -20,7 +20,9 @@ import (
 //
 // The turn's input is a status note, not a candidate message, so it is not charged to their
 // assistant allowance. The cursor moves only after the turn finished, so a failed narration is
-// retried by the next sync. A backlog longer than a page is narrated a page per sync.
+// retried by the next sync — or by Retry, which moves the cursor itself once it has resumed
+// the narration (advanceNarrated, called from streamContinue). A backlog longer than a page is
+// narrated a page per sync.
 func (h *assistantHandlers) PostAssistantSync(c *fiber.Ctx) error {
 	sess, err := h.ownedSession(c)
 	if err != nil {
@@ -58,17 +60,26 @@ func (h *assistantHandlers) PostAssistantSync(c *fiber.Ctx) error {
 		if err := runner.RunNote(ctx, sess, reg, system, note, assistant.TurnConfig{}, emit); err != nil {
 			return err
 		}
-		moved, err := h.queries.AdvanceAssistantNarratedEvent(context.WithoutCancel(ctx), db.AdvanceAssistantNarratedEventParams{
-			NarratedEventID: pgtype.Int8{Int64: unseen[len(unseen)-1].ID, Valid: true},
-			ID:              sess.ID,
-			UserID:          sess.UserID,
-			Previous:        cursor,
-		})
-		if err == nil && moved == 0 {
-			log.Printf("assistant: apply session %s cursor moved under a running narration", sess.ID)
-		}
-		return err
+		return h.advanceNarrated(ctx, sess, cursor, unseen[len(unseen)-1].ID)
 	})
+}
+
+// advanceNarrated moves the session's narrated-event cursor to lastID, but only from the
+// value the caller read: two narrations racing over the same events both run, and only the
+// first to finish moves the cursor, so the second neither rewinds it nor skips past an event
+// it never saw. Called once a narration ended without error, by the sync that ran it and by
+// a retry that resumed it (see streamContinue).
+func (h *assistantHandlers) advanceNarrated(ctx context.Context, sess assistant.Session, previous pgtype.Int8, lastID int64) error {
+	moved, err := h.queries.AdvanceAssistantNarratedEvent(context.WithoutCancel(ctx), db.AdvanceAssistantNarratedEventParams{
+		NarratedEventID: pgtype.Int8{Int64: lastID, Valid: true},
+		ID:              sess.ID,
+		UserID:          sess.UserID,
+		Previous:        previous,
+	})
+	if err == nil && moved == 0 {
+		log.Printf("assistant: apply session %s cursor moved under a running narration", sess.ID)
+	}
+	return err
 }
 
 // unnarrated reads the session's cursor and the application's events after it, oldest
