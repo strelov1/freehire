@@ -72,7 +72,7 @@
     "@scalar/server-side-rendering": "0.1.75",
     "@scalar/types": "0.32.0",
     "easymde": "^2.21.0",
-    "flag-icons": "^7.5.0",
+    "flag-icons": "^7.6.0",
     "freehire-design-system": "link:../design-system",
     "isomorphic-dompurify": "^4.8.0",
     "marked": "^18.1.3",
