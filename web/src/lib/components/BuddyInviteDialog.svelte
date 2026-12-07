@@ -27,11 +27,12 @@
     }
   });
 
+  function protectDraft(event: Event) {
+    if (body.trim()) event.preventDefault();
+  }
+
   $effect(() => {
     if (!open) return;
-    const protectDraft = (event: Event) => {
-      if (body.trim()) event.preventDefault();
-    };
     window.addEventListener(BEFORE_EDGE_RELOAD, protectDraft);
     return () => window.removeEventListener(BEFORE_EDGE_RELOAD, protectDraft);
   });
