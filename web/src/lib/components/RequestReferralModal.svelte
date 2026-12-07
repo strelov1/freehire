@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { Check, FilePen, FileUp, Paperclip } from '@lucide/svelte';
   import { api, ApiError, RESUME_MAX_MB } from '#lib/api.js';
+  import { uploadCvIntoProfile } from '#lib/profile.svelte.js';
   import type { ReferralCvOptions, ReferralRequestInput } from '#lib/types.js';
   import { Button, Dialog, FormField } from '#lib/ui/index.js';
   import { isLinkedInUrl } from '#lib/utils.js';
@@ -85,7 +86,7 @@
     uploading = true;
     uploadError = null;
     try {
-      await api.extractResumeProfile(file);
+      await uploadCvIntoProfile(file);
       const fresh = await api.getReferralCvOptions(companySlug, jobSlug);
       if (!fresh.has_resume) throw new Error('not stored');
       options = fresh;

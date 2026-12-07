@@ -10,6 +10,7 @@
   // never sent anywhere but the one POST — see RoastCV's own doc on the backend for why
   // nothing here writes. The one exception is the sign-up CTA: it parks the CV in this
   // browser (#lib/roastDraft) so the account it creates starts with it.
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { FileUp, LoaderCircle } from '@lucide/svelte';
@@ -24,6 +25,10 @@
   import { marketLine, roleDisplay } from './roastView';
 
   const canonical = $derived(`${page.url.origin}/roast`);
+
+  // Back on this page means any parked CV was not carried (the sign-up was abandoned, or the
+  // visitor came back to check another one): drop it, so it never waits in a shared browser.
+  onMount(() => void roastDraft.clear());
 
   let fileInput = $state<HTMLInputElement>();
   let dragActive = $state(false);

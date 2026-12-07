@@ -42,6 +42,14 @@ describe('roastDraft store', () => {
     expect(await store.take()).toBeNull();
   });
 
+  it('clears a draft nobody took', async () => {
+    const backend = memoryBackend();
+    const store = createRoastDraftStore(async () => backend);
+    await store.save({ cv: 'cv text', fileName: '', savedAt: 1 });
+    await store.clear();
+    expect(await store.take()).toBeNull();
+  });
+
   it('runs without a draft where IndexedDB is unavailable', async () => {
     const store = createRoastDraftStore(async () => null);
     await store.save({ cv: 'cv text', fileName: '', savedAt: 1 });

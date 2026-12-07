@@ -19,7 +19,7 @@ import { withExcluded, withoutExcluded } from '#lib/profileExclusions.js';
 import { capSpecializations } from '#lib/profileLimits.js';
 import { serialQueue } from '#lib/serialQueue.js';
 import { UserResource } from '#lib/userResource.svelte.js';
-import type { LocationPreferences, UserProfile } from '#lib/types.js';
+import type { LocationPreferences, ResumeProfile, UserProfile } from '#lib/types.js';
 
 class ProfileStore extends UserResource<UserProfile | null> {
   // Reassigned (never mutated in place) on every change, so $state.raw is enough and
@@ -279,3 +279,13 @@ class ProfileStore extends UserResource<UserProfile | null> {
 }
 
 export const profileStore = new ProfileStore();
+
+/** Upload a CV through POST /me/resume/extract, then read back the profile the server filled
+ *  from it (a signed-in upload adds the CV's roles and skills, or creates the profile). Without
+ *  the read-back the store keeps its pre-upload copy, and the next whole-row save from it (an
+ *  edit, or the profile layout creating a "missing" profile) would undo the merge. */
+export async function uploadCvIntoProfile(input: File | string): Promise<ResumeProfile> {
+  const cv = await api.extractResumeProfile(input);
+  if (cv.profile) await profileStore.refresh();
+  return cv;
+}

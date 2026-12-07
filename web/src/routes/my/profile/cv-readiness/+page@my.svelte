@@ -12,7 +12,7 @@
   import FilterModal from '#lib/components/filters/FilterModal.svelte';
   import FilterEdgeTab from '#lib/components/FilterEdgeTab.svelte';
   import States from '#lib/components/States.svelte';
-  import { profileStore } from '#lib/profile.svelte.js';
+  import { profileStore, uploadCvIntoProfile } from '#lib/profile.svelte.js';
   import { currentUser } from '#lib/auth.svelte.js';
   import { draftUpload, roastArrival, roastDraft, type RoastDraft } from '#lib/roastDraft.js';
   import type { ATSResponse, FacetCounts } from '#lib/types.js';
@@ -123,8 +123,7 @@
     carrying = true;
     carryFailed = false;
     try {
-      await api.extractResumeProfile(draftUpload(draft));
-      await profileStore.refresh();
+      await uploadCvIntoProfile(draftUpload(draft));
     } catch {
       carryFailed = true;
     } finally {

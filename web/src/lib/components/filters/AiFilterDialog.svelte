@@ -7,6 +7,7 @@
   import { focusTrap } from '#lib/actions/focusTrap.js';
   import { portal } from '#lib/actions/portal.js';
   import { ApiError, api, isPlanRefusal } from '#lib/api.js';
+  import { uploadCvIntoProfile } from '#lib/profile.svelte.js';
   import { isAuthenticated } from '#lib/auth.svelte.js';
   import { cvContext, planParams } from '#lib/aiFilter.js';
   import { promptLogin } from '#lib/signin.js';
@@ -83,7 +84,7 @@
     cvError = null;
     cvBusy = true;
     try {
-      cv = await api.extractResumeProfile(file);
+      cv = await uploadCvIntoProfile(file);
     } catch (err) {
       cvError = errorMessage(err, s.cvUnreadable);
       cvFile = null;

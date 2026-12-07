@@ -8,15 +8,15 @@ import Page from './+page@my.svelte';
 // skeleton forever. It must load the report once the profile read settles, profile or not.
 
 const { profileStore, api, draft, user } = vi.hoisted(() => ({
-  profileStore: { profile: null as unknown, ensureLoaded: vi.fn(), refresh: vi.fn() },
-  api: { getATSReport: vi.fn(), facetCounts: vi.fn(), runATSReview: vi.fn(), extractResumeProfile: vi.fn() },
+  profileStore: { profile: null as unknown, ensureLoaded: vi.fn(), uploadCv: vi.fn() },
+  api: { getATSReport: vi.fn(), facetCounts: vi.fn(), runATSReview: vi.fn() },
   draft: { take: vi.fn() },
   user: { created_at: null as string | null },
 }));
 
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/my/profile/cv-readiness') } }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
-vi.mock('#lib/profile.svelte.js', () => ({ profileStore }));
+vi.mock('#lib/profile.svelte.js', () => ({ profileStore, uploadCvIntoProfile: profileStore.uploadCv }));
 vi.mock('#lib/api.js', () => ({ api, isPlanRefusal: () => false }));
 vi.mock('#lib/auth.svelte.js', () => ({ currentUser: () => user }));
 vi.mock('#lib/roastDraft.js', async (importOriginal) => ({
@@ -34,8 +34,7 @@ async function settle() {
 beforeEach(() => {
   profileStore.profile = null;
   profileStore.ensureLoaded.mockReset().mockResolvedValue(undefined);
-  profileStore.refresh.mockReset().mockResolvedValue(undefined);
-  api.extractResumeProfile.mockReset().mockResolvedValue({ skills: [], categories: [] });
+  profileStore.uploadCv.mockReset().mockResolvedValue({ skills: [], categories: [] });
   draft.take.mockReset().mockResolvedValue(null);
   user.created_at = new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString();
   api.getATSReport.mockReset().mockResolvedValue({ has_cv: false, report: null });
@@ -65,10 +64,9 @@ describe('cv-readiness page', () => {
     draft.take.mockResolvedValue({ cv: 'My CV text', fileName: '', savedAt });
     render(Page);
     await settle();
-    expect(api.extractResumeProfile).toHaveBeenCalledWith('My CV text');
-    expect(profileStore.refresh).toHaveBeenCalled();
+    expect(profileStore.uploadCv).toHaveBeenCalledWith('My CV text');
     // The report loads after the CV is stored, so it reads the stored CV.
-    expect(api.extractResumeProfile.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(profileStore.uploadCv.mock.invocationCallOrder[0]).toBeLessThan(
       api.getATSReport.mock.invocationCallOrder[0] ?? Infinity,
     );
   });
@@ -77,9 +75,9 @@ describe('cv-readiness page', () => {
     draft.take.mockResolvedValue({ cv: 'My CV text', fileName: '', savedAt: Date.now() - 60_000 });
     render(Page);
     await settle();
-    expect(api.extractResumeProfile).not.toHaveBeenCalled();
+    expect(profileStore.uploadCv).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'Save CV' }));
     await settle();
-    expect(api.extractResumeProfile).toHaveBeenCalledWith('My CV text');
+    expect(profileStore.uploadCv).toHaveBeenCalledWith('My CV text');
   });
 });

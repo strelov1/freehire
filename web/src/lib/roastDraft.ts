@@ -4,8 +4,9 @@
 //
 // Same rules as the onboarding draft (#lib/onboardingDraft): IndexedDB, because the hop may
 // be an OAuth round trip and the CV a multi-megabyte PDF; written only when the visitor
-// leaves for the sign-in page; read back once and deleted; nothing about the CV reaches the
-// server before the account exists. Every operation is best-effort.
+// leaves for the sign-in page; read back once and deleted, or deleted unread when the visitor
+// is back on /roast; nothing about the CV reaches the server before the account exists. Every
+// operation is best-effort.
 
 import { openIndexedDb, PENDING_SIGNUP_MS, type DraftBackend } from './onboardingDraft';
 
@@ -39,18 +40,29 @@ function isRoastDraft(v: unknown): v is RoastDraft {
 }
 
 export function createRoastDraftStore(open: () => Promise<DraftBackend | null>) {
-  async function attempt<T>(fn: (b: DraftBackend) => Promise<T>, fallback: T): Promise<T> {
-    try {
-      const backend = await open();
-      return backend ? await fn(backend) : fallback;
-    } catch {
-      return fallback;
-    }
+  // One operation at a time, in the order asked: /roast's clear-on-arrival must not land
+  // after a save the visitor triggered a moment later.
+  let queue: Promise<unknown> = Promise.resolve();
+
+  function attempt<T>(fn: (b: DraftBackend) => Promise<T>, fallback: T): Promise<T> {
+    const run = queue.then(async () => {
+      try {
+        const backend = await open();
+        return backend ? await fn(backend) : fallback;
+      } catch {
+        return fallback;
+      }
+    });
+    queue = run;
+    return run;
   }
 
   return {
     save(draft: RoastDraft): Promise<void> {
       return attempt((b) => b.put(draft), undefined);
+    },
+    clear(): Promise<void> {
+      return attempt((b) => b.delete(), undefined);
     },
     /** The draft, deleted on the way: single use, whatever the caller does with it. */
     take(): Promise<RoastDraft | null> {
