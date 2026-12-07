@@ -46,8 +46,10 @@ func linkedInClient(direct *http.Client) (*http.Client, bool) {
 // LinkedIn's guest search is only a recent slice, so absence is never a removal. The job's own
 // explicit closed notice is evidence even though it returns HTTP 200, and so is a 404/410 for the
 // guest posting URL itself (an unknown id answers 404; every listed posting sampled answered 200).
-// Through the proxy each request leaves from a new exit IP, so a refusal names one throttled exit
-// and is retried; only a refusal on every attempt stops the pass.
+// Through the proxy each request leaves from a new exit IP, so a refusal names one throttled
+// exit and is retried; a refusal on every attempt pauses the pass, and only three in a row
+// stop it. Unstruck postings are read most recently unseen first: the stale pool grows faster
+// than the budget drains it, and the ones a visitor just saw are the ones still reported.
 func linkedInPass(client *http.Client, proxied bool) pacedPass {
 	p := pacedPass{source: "linkedin", interval: 2 * time.Second, maxPerRun: 300}
 	attempts, timeout := 1, probeTimeout
@@ -56,6 +58,7 @@ func linkedInPass(client *http.Client, proxied bool) pacedPass {
 		// would cancel that recovery and turn it into an uncertain verdict.
 		p.interval, attempts, timeout = time.Second, 3, linkedInProxyTimeout
 		p.maxPerRun = int(worker.EnvInt32OrDefault("LINKEDIN_LIVENESS_MAX_PER_RUN", 6000))
+		p.refusalPause, p.refusalLimit = time.Minute, 3
 	}
 	p.check = func(ctx context.Context, c candidate) pacedVerdict {
 		id := sources.LinkedInPostingID(c.url)
