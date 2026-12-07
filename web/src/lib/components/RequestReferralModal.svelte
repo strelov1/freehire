@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { Check, FilePen, FileUp, Paperclip } from '@lucide/svelte';
   import { api, ApiError, RESUME_MAX_MB } from '#lib/api.js';
+  import { BEFORE_EDGE_RELOAD } from '#lib/edgeChallenge.js';
   import type { ReferralCvOptions, ReferralRequestInput } from '#lib/types.js';
   import { Button, Dialog, FormField } from '#lib/ui/index.js';
   import { isLinkedInUrl } from '#lib/utils.js';
@@ -56,6 +57,18 @@
   let submitting = $state(false);
   let error = $state<string | null>(null);
   let done = $state(false);
+
+  function protectDraft(event: Event) {
+    if (uploading || linkedinUrl.trim() || contactTelegram.trim() || contactEmail.trim() || note.trim()) {
+      event.preventDefault();
+    }
+  }
+
+  $effect(() => {
+    if (!open || done) return;
+    window.addEventListener(BEFORE_EDGE_RELOAD, protectDraft);
+    return () => window.removeEventListener(BEFORE_EDGE_RELOAD, protectDraft);
+  });
 
   const linkedinValid = $derived(isLinkedInUrl(linkedinUrl));
   const canSubmit = $derived(
