@@ -73,6 +73,10 @@ func All(c HTTPClient) map[string]Source {
 			// carries; one keyless JSON request to the hbapi host returns the whole listing (no
 			// pagination), bodies hydrated for new postings only.
 			NewHirebridge(c),
+			// WorkLLama: board = the tenant company code the SPA's own subdomain spells; one
+			// keyless JSON POST to the shared hiring host returns the whole listing page
+			// (descriptions included), pages walked to the natural end.
+			NewWorkllama(c),
 			NewSolides(c),
 			NewPersonio(c),
 			NewPeopleForce(c),
