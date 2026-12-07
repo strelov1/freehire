@@ -31,11 +31,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
-// htmlTagRE matches an HTML tag; descriptions are raw ATS HTML, so tags are
-// replaced with a space before matching to keep markup tokens (div, href) out of
-// the result and to avoid gluing words across a tag boundary.
-var htmlTagRE = regexp.MustCompile(`<[^>]*>`)
-
 // wordTokenRE splits normalized text into bare alphanumeric tokens for the word
 // pass. Punctuated terms (c++, node.js) are handled separately by the phrase pass.
 //
@@ -53,40 +48,12 @@ var wordTokenRE = regexp.MustCompile(`[\p{L}\p{N}]+`)
 // guards (a leading '-' is not a word start) are preserved.
 var sepRE = regexp.MustCompile(`[-_\s]+`)
 
-// urlRE matches an absolute URL — a scheme-prefixed or bare "www." link — up to the
-// next whitespace. Descriptions embed apply-links whose host and path segments
-// tokenize into skill aliases: the ".html" in "about-us.html", a ".php" query. Those
-// name a location, not a tech requirement, so URLs are dropped before matching (after
-// HTML tags, so hrefs inside <a …> are already gone and only visible link text remains).
-var urlRE = regexp.MustCompile(`(?i)\b(?:https?://|www\.)\S+`)
-
 const codingAssistant = `(?i:\b(?:claude(?:\s+code)?|github\s+copilot|codex|windsurf)\b)`
 const toolListSeparator = `[\s,、，・/&]+(?:(?i:and|or)\s+)?`
 
 // besideAnotherCodingTool is the context a bare "Cursor" needs: named in a list with another
 // AI coding tool, on either side.
 var besideAnotherCodingTool = regexp.MustCompile(codingAssistant + toolListSeparator + `\bCursor\b|\bCursor\b` + toolListSeparator + codingAssistant)
-
-// notASkillRE matches phrases that spell a skill alias without asking for the skill.
-// AI-training gigs (screen-record your real work so a model can learn from it) say what
-// the recordings are for — "help teach AI systems", "shape how AI learns" — and ask the
-// contributor to "grant Screen Recording and Accessibility permissions" to the recorder:
-// a macOS settings toggle, not web accessibility. Read as skills, every such posting
-// carried ai and accessibility whatever its craft. The skill named as a requirement
-// ("AI tools", "accessibility standards", "WCAG") is left alone, and so is "train AI
-// models": that is the duty of an ML engineer as often as the pitch of a gig.
-var notASkillRE = regexp.MustCompile(`(?i)\baccessibility\s+permissions?\b` +
-	`|\bhelps?\s+teach\s+(?:the\s+)?(?:ai|artificial intelligence)\s+(?:systems?|models?)\b` +
-	`|\bshape\s+how\s+(?:ai|artificial intelligence)\s+learns\b`)
-
-// stripMarkup drops HTML tags, URLs, phrases that only spell a skill (notASkillRE) and
-// currency amounts from raw description text, replacing each with a space (not empty) to preserve word boundaries so
-// "<b>Go</b>Engineer" cannot fuse and a URL's segments cannot tokenize into skill
-// aliases. Used by both the case-preserved acronym pass and normalize.
-func stripMarkup(text string) string {
-	text = urlRE.ReplaceAllString(htmlTagRE.ReplaceAllString(text, " "), " ")
-	return stripCurrencyAmounts(notASkillRE.ReplaceAllString(text, " "))
-}
 
 // currencyCodes are the ISO 4217 codes a skill alias also spells: PHP is the
 // Philippine peso, CAD the Canadian dollar. A posting quoting pay as
