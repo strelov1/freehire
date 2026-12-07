@@ -64,6 +64,59 @@ func TestIntegration_RebuildPreparesTheSkillEmbedder(t *testing.T) {
 	}
 }
 
+func TestIntegration_RebuildPromotesWiderSkillVectors(t *testing.T) {
+	ctx := context.Background()
+	c := startMeili(t)
+	if err := c.EnsureIndex(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	const oldDimensions = 1280
+	awaitOK(t, ctx, c, func() (*meilisearch.TaskInfo, error) {
+		return c.facet.UpdateEmbedders(ctx, map[string]meilisearch.Embedder{
+			SkillEmbedder: {Source: meilisearch.UserProvidedEmbedderSource, Dimensions: oldDimensions},
+		})
+	})
+	oldVector := make([]float32, oldDimensions)
+	oldVector[0] = 1
+	awaitOK(t, ctx, c, func() (*meilisearch.TaskInfo, error) {
+		return c.facet.AddDocuments(ctx, []map[string]any{
+			{"id": 1, "title": "Previous document", "_vectors": map[string][]float32{SkillEmbedder: oldVector}},
+		}, nil)
+	})
+
+	const newSkill = "systems-analysis"
+	position, ok := skillvec.Position(newSkill)
+	if !ok || position < oldDimensions {
+		t.Fatalf("%s position = %d, want a new slot at or above %d", newSkill, position, oldDimensions)
+	}
+	doc, err := FromJob(db.Job{
+		ID: 2, Title: "Systems Analyst", PublicSlug: "systems-analyst", Skills: []string{newSkill},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r := c.NewFacetRebuild()
+	if err := r.Prepare(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Push(ctx, []JobDocument{doc}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Promote(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := c.Search(ctx, SearchParams{Vector: skillvec.ProfileVector([]string{newSkill}), Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Hits) != 1 || res.Hits[0].ID != doc.ID {
+		t.Fatalf("vector search after promotion = %v, want document %d", res.Hits, doc.ID)
+	}
+}
+
 // End to end against the engine: a document carrying a vector is accepted, and a
 // vector search over it ranks. This is what a 400 from a missing embedder would break.
 func TestIntegration_VectorSearchRanksByTheSkillVector(t *testing.T) {

@@ -1264,3 +1264,177 @@ lms-administration	LMS administration covers configuration, enrollment, course p
 learning-strategy	Learning strategy sets the priorities and approach for building the capabilities an organization needs.
 learning-analytics	Learning analytics uses data about learner activity and outcomes to improve instruction and programs.
 competency-frameworks	Competency frameworks define the skills and behaviors expected for roles and levels of proficiency.
+allure	A reporting tool that turns automated test results into navigable reports.
+aml	Detecting and preventing the movement of illicit funds through financial institutions and transactions.
+apache-beam	A programming model and SDK for batch and streaming data pipelines.
+appkit	Apple's framework for building native macOS application interfaces.
+art-direction	Guiding the visual style and creative execution of a project or campaign.
+azure-blob-storage	Microsoft Azure's object storage service for unstructured data.
+brand-identity	Designing and maintaining the visual and verbal elements that identify a brand.
+business-analysis	Eliciting business needs and defining requirements and options for process or system changes.
+care-coordination	Organizing care plans, referrals and handoffs across providers and services.
+case-management	Coordinating services, referrals and follow-up for clients, patients or legal cases.
+cluster-api	A Kubernetes project that manages the lifecycle of Kubernetes clusters using declarative APIs.
+computer-software-assurance	Applying risk-based assurance to software used in regulated production or quality systems.
+computer-system-validation	Documenting that a computerized system consistently meets its intended requirements in a regulated environment.
+content-strategy	Planning how content is created, maintained and distributed to meet audience needs.
+contract-testing	Checking whether interacting services meet the expectations defined in their integration contracts.
+corporate-actions	Processing issuer events such as dividends, splits and other changes to securities holdings.
+crossplane	A framework for building infrastructure control planes with Kubernetes APIs.
+demand-forecasting	Estimating future demand from history, market information and planning assumptions.
+demand-planning	Turning demand forecasts into coordinated inventory, supply and commercial plans.
+deno	A runtime for JavaScript and TypeScript with built-in tooling and explicit permission controls.
+digital-forensics	Preserving and analyzing digital evidence for investigations.
+discharge-planning	Preparing patients or residents for a safe transition to their next care setting.
+docker-compose	A tool for defining and running multi-container applications from a Compose configuration file.
+e-discovery	Identifying, preserving, collecting and reviewing electronically stored information for legal proceedings.
+entity-framework-core	An object-relational mapper for .NET applications.
+event-sourcing	An architecture pattern that stores state changes as a sequence of events.
+food-safety	Applying controls for safe food handling, preparation, storage and service.
+geospatial-analysis	Analyzing data tied to geographic locations to identify patterns or relationships.
+google-cloud-bigtable	Google Cloud's managed wide-column database.
+google-cloud-dataflow	Google Cloud's managed service for running batch and streaming data pipelines.
+google-cloud-pub-sub	Google Cloud's managed asynchronous messaging service for event-driven systems.
+haccp	A preventive food safety system based on hazard analysis and critical control points.
+legal-document-review	Reviewing legal documents for relevance, privilege, accuracy or compliance.
+legal-writing	Researching and preparing clear legal arguments, memoranda or other legal documents.
+litigation-support	Supporting litigation through case preparation, records, discovery and trial logistics.
+llm-evaluation	Measuring the quality, reliability and limitations of language model outputs.
+media-buying	Selecting and purchasing advertising placements across media channels.
+menu-planning	Designing menus around dietary needs, cost, ingredients and service constraints.
+multi-factor-authentication	Using multiple independent factors to verify a user's identity.
+performance-marketing	Managing advertising campaigns against measurable outcomes such as conversions or acquisition cost.
+postgis	A PostgreSQL extension for storing and querying geographic data.
+procurement	Managing the acquisition of goods and services, including supplier selection and purchasing controls.
+product-management	Setting product direction, prioritizing work and coordinating delivery against customer and business needs.
+project-reactor	A JVM library for building nonblocking reactive applications.
+psychosocial-assessment	Evaluating a person's psychological, social and practical needs to guide care or support.
+psychosocial-interventions	Providing structured support that addresses psychological and social needs.
+software-architecture	Defining a software system's structure, component boundaries and technical tradeoffs.
+sound-design	Creating, editing and integrating sound for games, film or other media.
+spark-sql	The Apache Spark module for querying structured data with SQL and DataFrame APIs.
+spring-ai	A Spring framework project that connects Java applications to AI models and related services.
+spring-boot-actuator	A Spring Boot module that exposes operational endpoints such as application health and metrics.
+spring-security	A Spring framework for authentication and authorization in Java applications.
+system-design	Designing the components, interfaces and constraints of a software system.
+testcontainers	Libraries that provision disposable containers for automated tests.
+tool-calling	Enabling a model to invoke external functions or services using structured inputs.
+traceability-matrix	Linking requirements to implementation and verification evidence in a structured record.
+valkey	An in-memory data store that provides Redis-compatible data structures and commands.
+warehouse-management	Managing inventory movements, storage, staffing and fulfillment in a warehouse.
+wazuh	A security monitoring platform for endpoints and workloads.
+xarray	A Python library for labeled multidimensional arrays and datasets.
+digital-asset-management	Organizing, cataloging and governing shared digital content throughout its lifecycle.
+3d-reconstruction	Recovering the three-dimensional shape of a scene or object from observations.
+accounting	Recording, reconciling and reporting an organization's financial transactions.
+audience-insights	Using research and behavioral data to understand an audience's needs and preferences.
+avaloq	A banking software platform used to run core banking and wealth management operations.
+bayesian-filtering	Updating estimates of a hidden state as new observations become available.
+bookkeeping	Maintaining transaction records and ledgers for a business.
+brand-systems	Maintaining guidelines, reusable elements and governance for consistent brand expression.
+capacitor	Ionic's runtime for packaging web applications as native mobile apps.
+cash-management	Managing cash balances, short-term liquidity and cash flows.
+codex	OpenAI's coding agent for software development tasks.
+commercial-strategy	Setting priorities for revenue growth, pricing, markets and routes to customers.
+compliance-monitoring	Checking ongoing adherence to applicable obligations, policies and internal controls.
+continental-cuisine	Preparing dishes and using techniques associated with continental European cooking.
+conversions-api	Meta's server-side interface for sending conversion events for advertising measurement.
+dapper	A lightweight object mapper for querying SQL databases from .NET applications.
+databricks-genie-ai-bi	A Databricks feature that lets users ask questions in natural language about governed data.
+desktop-support	Troubleshooting and maintaining end-user devices, applications and operating systems.
+docusign	An electronic signature platform for sending, signing and managing agreements.
+dynamics-365-business-central	Microsoft's cloud ERP application for financials, operations and supply chain management.
+employee-records-management	Maintaining and governing personnel records throughout the employee lifecycle.
+enterprise-sales	Selling complex products or services to large organizations with multiple decision-makers.
+escalation-resolution	Investigating and resolving issues escalated by customers, employees or operations teams.
+financial-planning	Forecasting financial resources and planning their allocation against objectives.
+gitpython	A Python library for working with Git repositories.
+gtsam	A software library for probabilistic inference and optimization using factor graphs.
+hardness-testing	Measuring a material's resistance to indentation or deformation.
+hr-shared-services	Delivering recurring HR operations through a centralized service function.
+meta-pixel	A website tracking tool for measuring events and conversions from Meta advertising.
+metallography	Preparing and examining metals to characterize their microstructure.
+microsoft-dynamics-nav	Microsoft's ERP system for accounting and business operations.
+monte-carlo-methods	Using repeated random sampling to estimate numerical results.
+nsq	A distributed messaging platform for routing messages between services.
+numerical-optimisation	Computational methods for finding values that optimize an objective under constraints.
+open3d	An open-source library for processing and visualizing three-dimensional data.
+operations-management	Planning and overseeing the processes and resources used to deliver services or products.
+oracle-erp	Oracle software for managing enterprise financial and operational processes.
+oracle-identity-governance	Oracle software for managing access requests, identity lifecycle and access reviews.
+patch-management	Tracking, prioritizing and applying updates to software and operating systems.
+pfsense	A network firewall and router platform based on FreeBSD.
+process-analysis	Examining workflows to identify bottlenecks, controls and opportunities for improvement.
+product-roadmap	Developing and maintaining a shared plan for how a product will evolve.
+pytest-bdd	A pytest extension that runs behavior-driven scenarios written in Gherkin.
+quality-control	Inspecting or testing outputs against defined quality requirements.
+react-datepicker	A React component library for selecting dates in forms.
+requirements-documentation	Recording functional, business or technical requirements in a form that can be reviewed and verified.
+resilience4j	A Java library providing resilience patterns for distributed applications.
+s-and-op	Aligning demand, supply and financial plans through a recurring cross-functional planning process.
+shopify-markets	Shopify features for managing international sales, storefront settings and localization.
+signalr	A .NET library for real-time communication between servers and clients.
+slam	Estimating a platform's location while building a map of its environment.
+state-estimation	Inferring the internal state of a system from measurements and a model.
+strategic-partnerships	Developing and managing partnerships that support long-term organizational goals.
+sysmon	A Windows system service that records detailed events for system monitoring and analysis.
+thehive	An incident response platform for organizing security cases and investigations.
+access-control	Managing and enforcing who can enter a facility or access systems and information.
+agent-evaluation	Measuring how well an AI agent completes tasks, uses tools and follows constraints.
+antenna-design	Designing and testing antennas against electrical, performance and physical requirements.
+augmented-analytics	Using automation or machine learning to assist with preparing, analyzing and explaining data.
+budgeting	Preparing and monitoring a plan for income, expenses and resource allocation.
+cpanel	A control panel for managing web hosting accounts, domains and server services.
+deal-structuring	Designing the commercial or financing terms of a transaction.
+dealersocket	A software platform for managing automotive dealership operations and customer relationships.
+dealertrack	Software for automotive dealership finance, registration and related workflows.
+dust-collection	Capturing airborne dust from equipment and work areas using extraction systems.
+employee-data-administration	Maintaining accurate employee information and processing updates across HR systems.
+employee-lifecycle-support	Coordinating administrative steps for joining, changing roles and leaving an organization.
+hris-database-operations	Maintaining employee records and operating workflows in a human resources information system.
+hydrology	Studying the distribution, movement and behavior of water on and below the Earth's surface.
+inventory-replenishment	Planning and ordering stock to maintain expected inventory availability.
+joiner-leaver-mover	Managing the identity and access changes associated with hiring, transfers and departures.
+malware-analysis	Examining malicious software to understand its behavior and impact.
+microwave-engineering	Designing and analyzing components and systems operating at microwave frequencies.
+multi-tenancy	Designing a shared system to serve multiple tenants while isolating their data and configuration.
+nas	Network-attached storage provides shared file access over a network.
+network-routing	Configuring how packets move across networks and troubleshooting routing behavior.
+network-switching	Configuring and troubleshooting how frames and traffic are forwarded within networks.
+process-optimization	Improving how a process runs against objectives such as cost, quality or throughput.
+production-monitoring	Tracking production output, process conditions and deviations during manufacturing.
+radar	Using reflected radio waves to detect and characterize objects.
+radio-frequency	Designing, measuring or testing radio-frequency systems and signals.
+radius	A protocol for centralized authentication, authorization and accounting for network access.
+routeone	An automotive finance platform that connects dealerships and financing providers.
+samba	An open-source implementation of the SMB protocol for file and printer sharing.
+security-operations-center	Monitoring and responding to security events as part of a centralized operations function.
+soar	Security orchestration, automation and response software coordinates security tasks and workflows.
+solid-principles	Applying five object-oriented design principles to maintainable software.
+spatial-analysis	Studying patterns and relationships in data tied to locations or geometries.
+systems-analysis	Analyzing how existing systems behave and defining changes to meet organizational needs.
+vauto	A software platform for automotive inventory valuation and merchandising.
+velocify	A lead management platform used to organize sales follow-up and outreach.
+wireless-communication	Designing and supporting communications systems that transmit information without physical cabling.
+xrd	X-ray diffraction identifies crystalline materials and characterizes their structure.
+liquid	A template language used to render dynamic content in storefronts and websites.
+shuffle	A security orchestration platform for automating incident-response workflows.
+minio	An object storage system with an S3-compatible interface.
+dirx	A family of directory, identity and access management products.
+eis-zakupki-zakupki-gov-ru	Russia's unified information system for public procurement notices and workflows.
+moneyplace	An analytics platform used by online marketplace sellers to track sales and product demand.
+mpstats	An analytics service for tracking sales, product listings and demand on online marketplaces.
+ozon-seller	Ozon's platform for sellers to manage listings, inventory and orders.
+wildberries-seller	Wildberries seller tools for managing listings, inventory and orders.
+encompass	ICE Mortgage Technology software for managing mortgage origination workflows.
+auto-mate	Dealership management software for automotive retailers.
+promax	Software for dealership customer relationship management and finance workflows.
+reynolds-and-reynolds	Automotive dealership management software and related workflows from Reynolds and Reynolds.
+erp-automation	Automating transactions, approvals and data flows in enterprise resource planning systems.
+pick-to-pack-automation	Automating the movement, verification and packing of picked items in a fulfillment operation.
+f-and-i-menu-selling	Presenting financing and insurance products to vehicle buyers using a structured menu.
+lender-diversification	Managing relationships across multiple lenders to broaden sources of financing.
+team-supervision	Coordinating day-to-day work, guidance and oversight for a team.
+business-operations	Operating and improving the systems and processes that support an organization.
+cross-functional-collaboration	Working across organizational functions to coordinate decisions and delivery.
+coaching	Helping individuals or teams develop performance or skills through structured feedback and practice.

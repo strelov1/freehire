@@ -37,6 +37,16 @@ func TestRequestedSkills(t *testing.T) {
 		{"structured cabling systems", "structured-cabling"},
 		{"MS Fabric", "microsoft-fabric"},
 		{"MS Purview", "microsoft-purview"},
+		{"Allure Report", "allure"},
+		{"Docker Compose", "docker-compose"},
+		{"Cloud Pub/Sub", "google-cloud-pub-sub"},
+		{"MITRE ATTCK", "mitre-attack"},
+		{"electronic discovery", "e-discovery"},
+		{"clinical case management", "case-management"},
+		{"psychosocial assessments", "psychosocial-assessment"},
+		{"computerised system validation", "computer-system-validation"},
+		{"procurement management", "procurement"},
+		{"digital asset management", "digital-asset-management"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.term, func(t *testing.T) {
@@ -51,7 +61,7 @@ func TestRequestedSkills(t *testing.T) {
 }
 
 func TestRequestedOccupationalSkillsDoNotCorroborateTech(t *testing.T) {
-	for _, term := range []string{"Lightroom", "Etix", "data reconciliation", "SOP development", "event ticketing", "box office management", "POS terminals", "CCTV", "structured cabling"} {
+	for _, term := range []string{"legal writing", "care coordination", "product management", "Lightroom", "Etix", "data reconciliation", "SOP development", "event ticketing", "box office management", "POS terminals", "CCTV", "structured cabling"} {
 		t.Run(term, func(t *testing.T) {
 			got := Parse(term + ": pick up the slack, sketch out staffing plans for the assembly line.")
 			for _, unwanted := range []string{"slack", "sketch", "assembly"} {
