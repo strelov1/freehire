@@ -272,6 +272,82 @@ func TestApplyRetryResumesAFailedNarrationAndMovesTheCursor(t *testing.T) {
 	}
 }
 
+// An event that lands between the failed sync and the retry was never narrated by the note the
+// retry resumed. The cursor must stop at that note, or the newcomer is skipped for good.
+func TestApplyRetryLeavesForTheNextSyncTheEventThatCameAfterTheNote(t *testing.T) {
+	pool := startPostgres(t)
+	iss := auth.NewIssuer("test-secret", time.Hour)
+	model := &narrationModel{fail: true}
+	app, h := newAssistantApp(pool, iss, model)
+	userID, cookie := assistantUser(t, pool, iss, "apply-retry-late@example.test", true)
+	jobID := seedApplication(t, pool, userID, "apply-retry-late-1", "applied")
+	sess, err := h.store.CreateSession(context.Background(), userID, "apply", nil, &jobID)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := pool.Exec(context.Background(),
+		`INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2)`, userID, jobID); err != nil {
+		t.Fatalf("queue attempt: %v", err)
+	}
+	post := func(route string) (int, string) {
+		resp := assistantRequest(t, app, fiber.MethodPost, "/api/v1/assistant/sessions/"+sess.ID.String()+route, cookie, nil)
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(body)
+	}
+	eventID := func(kind string) int64 {
+		var id int64
+		if err := pool.QueryRow(context.Background(), `SELECT id FROM auto_apply_events WHERE user_id = $1 AND job_id = $2 AND kind = $3`,
+			userID, jobID, kind).Scan(&id); err != nil {
+			t.Fatalf("event %q: %v", kind, err)
+		}
+		return id
+	}
+
+	if status, _ := post("/sync"); status != fiber.StatusOK {
+		t.Fatalf("sync: status %d, want the stream to open before the model fails", status)
+	}
+	// The event the failed note was built from, and its timestamp, are fixed history now.
+	queued := eventID("queued")
+	var noteAt time.Time
+	if err := pool.QueryRow(context.Background(),
+		`SELECT created_at FROM assistant_messages WHERE session_id = $1 AND role = 'system'`, sess.ID).Scan(&noteAt); err != nil {
+		t.Fatalf("note written at: %v", err)
+	}
+	// A new event lands before the candidate presses Retry, written after the note.
+	var late int64
+	if err := pool.QueryRow(context.Background(),
+		`INSERT INTO auto_apply_events (user_id, job_id, queue_id, kind, created_at)
+		 SELECT $1, $2, id, 'question_asked', $3 FROM auto_apply_queue WHERE user_id = $1 AND job_id = $2 RETURNING id`,
+		userID, jobID, noteAt.Add(time.Second)).Scan(&late); err != nil {
+		t.Fatalf("late event: %v", err)
+	}
+
+	model.fail = false
+	if status, body := post("/retry"); status != fiber.StatusOK {
+		t.Fatalf("retry: status %d (%s), want 200", status, body)
+	}
+	if cur := narratedCursor(t, pool, sess.ID.String()); cur == nil || *cur != queued {
+		t.Fatalf("cursor after the retry = %v, want %d — the last event the note narrated, not the late %d", cur, queued, late)
+	}
+
+	// The next sync finds the newcomer and narrates it.
+	if status, body := post("/sync"); status != fiber.StatusOK {
+		t.Fatalf("the sync after the retry: status %d (%s), want 200: the late event is still unnarrated", status, body)
+	}
+	if cur := narratedCursor(t, pool, sess.ID.String()); cur == nil || *cur != late {
+		t.Fatalf("cursor after the next sync = %v, want the late event %d", cur, late)
+	}
+	var notes int
+	if err := pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM assistant_messages WHERE session_id = $1 AND role = 'system'`, sess.ID).Scan(&notes); err != nil {
+		t.Fatalf("count notes: %v", err)
+	}
+	if notes != 2 {
+		t.Errorf("the transcript holds %d notes, want the failed one's and the late event's", notes)
+	}
+}
+
 // A retry on an apply conversation that has only a note — no candidate message yet, which is
 // exactly the state a failed first narration leaves — is not refused as "nothing to retry".
 func TestApplyRetryOnANoteOnlySessionIsNotAConflict(t *testing.T) {

@@ -8,8 +8,10 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/identity/auth"
+	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/valyala/fasthttp"
 )
 
@@ -30,7 +32,8 @@ func (h *assistantHandlers) streamTurn(c *fiber.Ctx, sess assistant.Session, pro
 // On an apply conversation a retry may be resuming a sync's failed narration. The cursor
 // then still sits where that sync read it, and nothing but a sync moves it: the next one would
 // find the same unseen events again and narrate them a second time. So once the resumed turn
-// has answered from a status note, the retry moves the cursor the way the sync would have.
+// has answered from a status note, the retry moves the cursor — as far as the events that note
+// was built from, and no further (narratedByRetry).
 func (h *assistantHandlers) streamContinue(c *fiber.Ctx, sess assistant.Session, turn assistant.TurnConfig) error {
 	return h.streamSSE(c, sess, h.meterRetry, func(ctx context.Context, runner *assistant.Runner, reg *assistant.Registry, system string, emit func(assistant.Event)) error {
 		if sess.SearchContext != nil {
@@ -58,31 +61,44 @@ func (h *assistantHandlers) streamContinue(c *fiber.Ctx, sess assistant.Session,
 // narratedByRetry advances an apply session's cursor when the turn that just ended answered
 // from a status note. Read fresh, after the turn: the note is what the model last replied to
 // only if no later message follows it.
+//
+// The cursor goes no further than the events the note was built from. Events may have arrived
+// between the sync that wrote the note and this retry; they are unseen now but were never
+// narrated, and the next sync must find them. The note row carries no event id, so its
+// created_at is the bound: it and the events' are the same database's now(), and an event was
+// in the note when it existed at the moment the note was written.
 func (h *assistantHandlers) narratedByRetry(ctx context.Context, sess assistant.Session) {
-	transcript, err := h.store.Transcript(ctx, sess.ID)
+	transcript, err := h.queries.ListAssistantMessages(ctx, sess.ID)
 	if err != nil {
 		log.Printf("assistant: apply session %s: reading the transcript after a retry: %v", sess.ID, err)
 		return
 	}
-	last := assistant.Message{}
+	var note db.AssistantMessage
 	for _, m := range transcript {
 		if m.Role != assistant.RoleAssistant {
-			last = m
+			note = m
 		}
 	}
-	if last.Role != assistant.RoleNote {
+	if note.Role != assistant.RoleNote {
 		return
 	}
-	// The retry does not know which events the note was built from; the cursor does. The
-	// events after it are the ones the note narrated, exactly as the sync that wrote it read them.
 	cursor, unseen, err := h.unnarrated(ctx, sess)
-	if err != nil || len(unseen) == 0 {
-		if err != nil {
-			log.Printf("assistant: apply session %s: reading the narration cursor: %v", sess.ID, err)
-		}
+	if err != nil {
+		log.Printf("assistant: apply session %s: reading the narration cursor: %v", sess.ID, err)
 		return
 	}
-	if err := h.advanceNarrated(ctx, sess, cursor, unseen[len(unseen)-1].ID); err != nil {
+	last := cursor
+	for _, e := range unseen {
+		// Events come oldest first; the first one written after the note ends the narration.
+		if !e.CreatedAt.Valid || e.CreatedAt.Time.After(note.CreatedAt.Time) {
+			break
+		}
+		last = pgtype.Int8{Int64: e.ID, Valid: true}
+	}
+	if !last.Valid || last.Int64 == cursor.Int64 {
+		return
+	}
+	if err := h.advanceNarrated(ctx, sess, cursor, last.Int64); err != nil {
 		log.Printf("assistant: apply session %s: moving the narration cursor after a retry: %v", sess.ID, err)
 	}
 }

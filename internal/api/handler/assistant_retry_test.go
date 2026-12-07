@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -19,6 +20,7 @@ import (
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/llm"
 )
 
@@ -26,11 +28,25 @@ const retrySession = "11111111-1111-4111-8111-111111111111"
 
 // transcriptQueries is an in-memory assistant.Queries: one session, its transcript, and
 // how many of its messages are the candidate's own.
+// seededMessageBase is when a message seeded straight into a fake transcript was written.
+var seededMessageBase = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+
 type transcriptQueries struct {
 	sess     assistant.Session
 	messages []assistant.Message
 	// seq is the last sequence number assigned, as the real INSERT computes the next one.
 	seq int32
+	// writtenAt is each message's created_at by seq, for the note that bounds a narration.
+	// A message with no entry was written a minute after the base time, in seq order.
+	writtenAt map[int32]time.Time
+}
+
+func (q *transcriptQueries) createdAt(seq int32) pgtype.Timestamptz {
+	if at, ok := q.writtenAt[seq]; ok {
+		return pgtype.Timestamptz{Time: at, Valid: true}
+	}
+	// Seeded directly rather than appended; the test did not say when, so: in seq order.
+	return pgtype.Timestamptz{Time: seededMessageBase.Add(time.Duration(seq) * time.Second), Valid: true}
 }
 
 func (q *transcriptQueries) CreateAssistantSession(context.Context, db.CreateAssistantSessionParams) (db.CreateAssistantSessionRow, error) {
@@ -78,7 +94,7 @@ func (q *transcriptQueries) AppendAssistantMessage(_ context.Context, arg db.App
 func (q *transcriptQueries) ListAssistantMessages(context.Context, uuid.UUID) ([]db.AssistantMessage, error) {
 	out := make([]db.AssistantMessage, 0, len(q.messages))
 	for _, m := range q.messages {
-		out = append(out, db.AssistantMessage{SessionID: q.sess.ID, Seq: m.Seq, Role: m.Role, Content: m.Content})
+		out = append(out, db.AssistantMessage{SessionID: q.sess.ID, Seq: m.Seq, Role: m.Role, Content: m.Content, CreatedAt: q.createdAt(m.Seq)})
 	}
 	return out, nil
 }
@@ -93,7 +109,7 @@ func (q *transcriptQueries) ListRecentAssistantMessages(_ context.Context, arg d
 	var out []db.AssistantMessage
 	for i := n - 1; i >= lo; i-- {
 		m := q.messages[i]
-		out = append(out, db.AssistantMessage{SessionID: q.sess.ID, Seq: m.Seq, Role: m.Role, Content: m.Content})
+		out = append(out, db.AssistantMessage{SessionID: q.sess.ID, Seq: m.Seq, Role: m.Role, Content: m.Content, CreatedAt: q.createdAt(m.Seq)})
 	}
 	return out, nil
 }
@@ -103,8 +119,11 @@ func (q *transcriptQueries) ListRecentAssistantMessages(_ context.Context, arg d
 type applyQueries struct {
 	turns    int64
 	cursor   pgtype.Int8
-	advanced []int64 // every id the cursor was moved to, in order
-	events   []int64 // event ids after the cursor
+	advanced []int64     // every id the cursor was moved to, in order
+	events   []int64     // event ids after the cursor
+	eventAt  []time.Time // each event's created_at; unset is one written before any note
+	// transcript answers ListAssistantMessages, which the retry reads for the note's time.
+	transcript *transcriptQueries
 }
 
 func (q *applyQueries) QueryRow(_ context.Context, query string, _ ...any) pgx.Row {
@@ -123,18 +142,57 @@ func (q *applyQueries) QueryRow(_ context.Context, query string, _ ...any) pgx.R
 }
 
 func (q *applyQueries) Query(_ context.Context, query string, _ ...any) (pgx.Rows, error) {
-	if !strings.Contains(query, "ListAutoApplyEventsAfter") {
-		return nil, errors.New("unexpected query: " + firstLine(query))
+	switch {
+	case strings.Contains(query, "ListAutoApplyEventsAfter"):
+		return &int64Rows{ids: q.events, at: q.eventAt}, nil
+	case strings.Contains(query, "ListAssistantMessages"):
+		rows, err := q.transcript.ListAssistantMessages(context.Background(), q.transcript.sess.ID)
+		if err != nil {
+			return nil, err
+		}
+		return &transcriptRows{rows: rows}, nil
 	}
-	return &int64Rows{ids: q.events}, nil
+	return nil, errors.New("unexpected query: " + firstLine(query))
 }
+
+// transcriptRows is pgx.Rows over ListAssistantMessages's columns: session_id, seq, role,
+// content, created_at.
+type transcriptRows struct {
+	rows []db.AssistantMessage
+	next int
+}
+
+func (r *transcriptRows) Next() bool { r.next++; return r.next <= len(r.rows) }
+func (r *transcriptRows) Scan(dest ...any) error {
+	m := r.rows[r.next-1]
+	*(dest[0].(*uuid.UUID)) = m.SessionID
+	*(dest[1].(*int32)) = m.Seq
+	*(dest[2].(*string)) = m.Role
+	*(dest[3].(*json.RawMessage)) = m.Content
+	*(dest[4].(*pgtype.Timestamptz)) = m.CreatedAt
+	return nil
+}
+func (r *transcriptRows) Err() error                                   { return nil }
+func (r *transcriptRows) Close()                                       {}
+func (r *transcriptRows) CommandTag() pgconn.CommandTag                { return pgconn.CommandTag{} }
+func (r *transcriptRows) FieldDescriptions() []pgconn.FieldDescription { return nil }
+func (r *transcriptRows) Conn() *pgx.Conn                              { return nil }
+func (r *transcriptRows) RawValues() [][]byte                          { return nil }
+func (r *transcriptRows) Values() ([]any, error)                       { return nil, nil }
+func (r *transcriptRows) TypeMap() *pgtype.Map                         { return nil }
 
 func (q *applyQueries) Exec(_ context.Context, query string, args ...any) (pgconn.CommandTag, error) {
 	if !strings.Contains(query, "AdvanceAssistantNarratedEvent") {
 		return pgconn.CommandTag{}, errors.New("unexpected exec: " + firstLine(query))
 	}
-	// Args as the generated code passes them: narrated_event_id, id, user_id, previous.
-	q.advanced = append(q.advanced, args[0].(pgtype.Int8).Int64)
+	// Args as the generated code passes them: narrated_event_id, id, user_id, previous. The
+	// move is the compare-and-swap the query is: only from the previous value the caller read.
+	next, previous := args[0].(pgtype.Int8), args[3].(pgtype.Int8)
+	if previous != q.cursor {
+		return pgconn.NewCommandTag("UPDATE 0"), nil
+	}
+	q.advanced = append(q.advanced, next.Int64)
+	q.cursor = next
 	return pgconn.NewCommandTag("UPDATE 1"), nil
 }
 
@@ -162,15 +220,31 @@ func (r oneInt64Row) Scan(dest ...any) error {
 	return nil
 }
 
-// int64Rows is pgx.Rows over one int64 column.
+// int64Rows is pgx.Rows over ListAutoApplyEventsAfter's columns: id, queue_id, kind, detail,
+// created_at.
 type int64Rows struct {
 	ids  []int64
+	at   []time.Time
 	next int
+}
+
+// writtenAt is the current event's created_at: the one the test gave, or the base time a
+// minute before seededMessageBase — before any note — in id order, as the table's default.
+func (r *int64Rows) writtenAt() time.Time {
+	if r.next-1 < len(r.at) {
+		return r.at[r.next-1]
+	}
+	return seededMessageBase.Add(-time.Minute + time.Duration(r.next-1)*time.Second)
 }
 
 func (r *int64Rows) Next() bool { r.next++; return r.next <= len(r.ids) }
 func (r *int64Rows) Scan(dest ...any) error {
-	*(dest[0].(*int64)) = r.ids[r.next-1]
+	i := r.next - 1
+	*(dest[0].(*int64)) = r.ids[i]
+	*(dest[1].(*int64)) = 0
+	*(dest[2].(*string)) = "submitted"
+	*(dest[3].(*[]byte)) = []byte("{}")
+	*(dest[4].(*pgtype.Timestamptz)) = pgtype.Timestamptz{Time: r.writtenAt(), Valid: true}
 	return nil
 }
 func (r *int64Rows) Err() error                                   { return nil }
@@ -179,7 +253,7 @@ func (r *int64Rows) CommandTag() pgconn.CommandTag                { return pgcon
 func (r *int64Rows) FieldDescriptions() []pgconn.FieldDescription { return nil }
 func (r *int64Rows) Conn() *pgx.Conn                              { return nil }
 func (r *int64Rows) RawValues() [][]byte                          { return nil }
-func (r *int64Rows) Values() ([]any, error)                       { return []any{r.ids[r.next-1]}, nil }
+func (r *int64Rows) Values() ([]any, error)                       { return nil, nil }
 func (r *int64Rows) TypeMap() *pgtype.Map                         { return nil }
 
 // lineModel answers every call with one line of text and counts the calls.
@@ -197,6 +271,7 @@ func (m *lineModel) Chat(_ context.Context, _ []llms.MessageContent, _ []llms.To
 func retryApp(t *testing.T, q *transcriptQueries, aq *applyQueries, model assistant.Model) (*fiber.App, *assistantHandlers) {
 	t.Helper()
 	store := assistant.NewStore(q)
+	aq.transcript = q
 	h := &assistantHandlers{store: store, runner: assistant.NewRunner(model, store, assistant.RunnerConfig{}), queries: db.New(aq), maxPrompt: defaultAssistantMaxPrompt}
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	gate := func(c *fiber.Ctx) error {
@@ -308,6 +383,34 @@ func TestARetriedNarrationMovesTheCursorSoTheNextSyncStaysQuiet(t *testing.T) {
 	}
 }
 
+// An event that lands between the failed sync and the retry was never narrated by the note the
+// retry resumed, so the cursor must stop at the note and leave the newcomer for the next sync
+// (which narrates it end to end: TestApplyRetryLeavesForTheNextSyncTheEventThatCameAfterTheNote).
+func TestARetriedNarrationStopsAtTheEventsTheNoteWasBuiltFrom(t *testing.T) {
+	jobID := int64(42)
+	sess := assistant.Session{ID: uuid.MustParse(retrySession), UserID: 7, Preset: assistant.PresetApply, JobID: &jobID}
+	note, _ := assistant.EncodeNote("the application was submitted")
+	noteAt := seededMessageBase.Add(time.Hour)
+	q := &transcriptQueries{
+		sess: sess, seq: 1,
+		messages:  []assistant.Message{{Seq: 1, Role: assistant.RoleNote, Content: note.Content}},
+		writtenAt: map[int32]time.Time{1: noteAt},
+	}
+	aq := &applyQueries{events: []int64{41, 42}, eventAt: []time.Time{noteAt.Add(-time.Minute), noteAt.Add(time.Minute)}}
+	model := &lineModel{}
+	app, _ := retryApp(t, q, aq, model)
+
+	if status, body := postAssistant(t, app, fiber.MethodPost, "/assistant/sessions/"+retrySession+"/retry"); status != fiber.StatusOK {
+		t.Fatalf("retry: status %d (%s), want 200", status, body)
+	}
+	if len(aq.advanced) != 1 || aq.advanced[0] != 41 {
+		t.Fatalf("cursor after the retry = %v, want one move to 41 alone — event 42 came after the note and was never narrated", aq.advanced)
+	}
+	if model.calls != 1 {
+		t.Errorf("model calls = %d, want the retry's alone", model.calls)
+	}
+}
+
 func countRole(msgs []assistant.Message, role string) int {
 	n := 0
 	for _, m := range msgs {
@@ -323,4 +426,5 @@ var (
 	_ db.DBTX           = (*applyQueries)(nil)
 	_ assistant.Model   = (*lineModel)(nil)
 	_ pgx.Rows          = (*int64Rows)(nil)
+	_ pgx.Rows          = (*transcriptRows)(nil)
 )
