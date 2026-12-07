@@ -249,3 +249,69 @@ func TestJobgetherIsABoardlessAggregator(t *testing.T) {
 		t.Error("not an aggregator")
 	}
 }
+
+// TestJobgetherIsFullCatalog pins the marker that lets a clean run close its unseen postings by
+// source: without it a company whose last posting left the sitemap never re-enters the
+// crawled-company scope, so that posting was never swept (freehire#5329).
+func TestJobgetherIsFullCatalog(t *testing.T) {
+	if !slices.Contains(FullCatalogProviders(All(nil)), "jobgether") {
+		t.Error("jobgether must be registered as fullCatalog")
+	}
+}
+
+// TestJobgetherKeepsADeferredPostingsIdentity pins what the fullCatalog marker rests on when the
+// seen-set withholds STORED rows (INGEST_REFETCH_ALL, a body refresh): a posting past the maxNew
+// bound is still named by the sitemap, so it must reach the pipeline as an identity. Yielding
+// nothing for it left a live stored posting with an old last_seen_at for the source-wide close.
+func TestJobgetherKeepsADeferredPostingsIdentity(t *testing.T) {
+	f := newJobgetherFake(t)
+	s := fastJobgether(f)
+	s.maxNew = 1 // the sitemap names four postings: one page is read, three are deferred
+	jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The listing as the adapter itself read it, before the bound was taken. Reading it again
+	// costs no page request; it is the same two shards.
+	listed := map[string]bool{}
+	locs, err := s.locs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, loc := range locs {
+		listed[jobgetherID(loc)] = true
+	}
+	if len(listed) != 4 {
+		t.Fatalf("fixture lists %d postings, want 4", len(listed))
+	}
+	deferred := map[string]bool{}
+	for _, j := range jobs {
+		if j.Unreadable {
+			if j.ExternalID != jobgetherID(j.URL) || j.URL == "" || j.SeenRefresh {
+				t.Errorf("a deferred identity must carry only the listing's id and url: %+v", j)
+			}
+			deferred[j.ExternalID] = true
+		}
+	}
+	// Which pages were requested is read back off the fake by id (the page URL carries a slug):
+	// a read page may legitimately yield no job (gone, lapsed), so the returned jobs cannot
+	// answer it. The bound admits exactly one page, and every OTHER listed posting is kept.
+	readIDs := map[string]bool{}
+	for _, u := range f.got {
+		if id := jobgetherID(u); id != "" {
+			readIDs[id] = true
+		}
+	}
+	if len(readIDs) != 1 {
+		t.Errorf("read %d posting pages, want the bound of 1", len(readIDs))
+	}
+	var missing []string
+	for id := range listed {
+		if !deferred[id] && !readIDs[id] {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) != 0 || len(deferred) != 3 {
+		t.Errorf("deferred identities = %d, want 3; listed postings neither read nor kept: %v", len(deferred), missing)
+	}
+}

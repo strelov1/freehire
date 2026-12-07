@@ -198,6 +198,10 @@ type startupjobsFakeSite struct {
 	posting []byte
 	status  map[string]int
 	asked   []string
+	// hangAfter is the number of posting pages served promptly; every later one takes hangFor
+	// to answer the same page (or fails, if the context ends first): a slow page read.
+	hangAfter int
+	hangFor   time.Duration
 }
 
 func newStartupjobsFakeSite(t *testing.T) *startupjobsFakeSite {
@@ -213,7 +217,7 @@ func newStartupjobsFakeSite(t *testing.T) *startupjobsFakeSite {
 	return &startupjobsFakeSite{home: home, posting: posting, status: map[string]int{}}
 }
 
-func (s *startupjobsFakeSite) GetHTML(_ context.Context, url string) (*html.Node, error) {
+func (s *startupjobsFakeSite) GetHTML(ctx context.Context, url string) (*html.Node, error) {
 	s.mu.Lock()
 	s.asked = append(s.asked, url)
 	code := s.status[url]
@@ -223,6 +227,17 @@ func (s *startupjobsFakeSite) GetHTML(_ context.Context, url string) (*html.Node
 	}
 	if url == startupjobsBaseURL+"/" {
 		return html.Parse(bytes.NewReader(s.home))
+	}
+	s.mu.Lock()
+	s.hangAfter--
+	hang := s.hangAfter < 0 && s.hangFor > 0
+	s.mu.Unlock()
+	if hang {
+		select {
+		case <-time.After(s.hangFor):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	return html.Parse(bytes.NewReader(s.posting))
 }

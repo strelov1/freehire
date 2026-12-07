@@ -10,10 +10,13 @@ import (
 func TestMovedATSAdaptersKeepTheirMarkers(t *testing.T) {
 	reg := All(nil)
 	full, empty := FullBoardListingProviders(reg), EmptyBoardListingProviders(reg)
-	for _, p := range []string{"greenhouse", "lever", "ashby", "recruitee"} {
+	for _, p := range []string{"greenhouse", "lever", "ashby", "recruitee", "breezy"} {
 		if !full[p] || !empty[p] {
 			t.Errorf("%s: FullBoardListing=%v EmptyBoardListing=%v, want both", p, full[p], empty[p])
 		}
+	}
+	if _, ok := reg["pinpoint"]; !ok {
+		t.Error("All() does not register pinpoint")
 	}
 }
 

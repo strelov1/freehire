@@ -40,7 +40,7 @@ type contractHandlers struct {
 	*talentCatalogHandlers
 	*companyWatchHandlers
 	*jobs.GeoHandlers
-	*suggestHandlers
+	*jobs.SuggestHandlers
 	*agentPermissionHandlers
 	*autoApplySettingsHandlers
 	*usageHandlers

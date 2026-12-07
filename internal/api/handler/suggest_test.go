@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/strelov1/freehire/internal/api/handler/jobs"
 	"github.com/strelov1/freehire/internal/search/suggest"
 )
 
@@ -25,10 +26,10 @@ func (f *fakeSuggester) Suggest(_ context.Context, q string, limit int) ([]sugge
 	}}}, nil
 }
 
-func suggestApp(s suggester) *fiber.App {
-	h := &suggestHandlers{suggest: s}
+func suggestApp(svc jobs.Suggester) *fiber.App {
+	h := jobs.NewSuggestHandlers(svc)
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
-	h.register(app.Group("/api/v1"), newContract(contractHandlers{suggestHandlers: h}))
+	h.Register(app.Group("/api/v1"), newContract(contractHandlers{SuggestHandlers: h}))
 	return app
 }
 
