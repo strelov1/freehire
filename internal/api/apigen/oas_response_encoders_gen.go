@@ -3748,6 +3748,12 @@ func encodeMarkEmployerApplicationRepliesReadResponse(response *MarkEmployerAppl
 	return nil
 }
 
+func encodeMarkJobViewedResponse(response *MarkJobViewedNoContent, w http.ResponseWriter) error {
+	w.WriteHeader(204)
+
+	return nil
+}
+
 func encodeMarkNotificationReadResponse(response *MarkNotificationReadNoContent, w http.ResponseWriter) error {
 	w.WriteHeader(204)
 
