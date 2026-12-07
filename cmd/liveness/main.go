@@ -441,6 +441,10 @@ type candidate struct {
 	externalID string
 	strikes    int32
 	seenBefore pgtype.Timestamptz
+	// lastSeenAt is when the crawl last saw the posting; lastProbedAt when a liveness pass
+	// last answered a probe on it (NULL: never). The paced passes order by both.
+	lastSeenAt   pgtype.Timestamptz
+	lastProbedAt pgtype.Timestamptz
 }
 
 func orphanCandidates(rows []db.SelectOrphanLivenessCandidatesRow) []candidate {
@@ -452,12 +456,12 @@ func orphanCandidates(rows []db.SelectOrphanLivenessCandidatesRow) []candidate {
 }
 
 func orphanCandidate(r db.SelectOrphanLivenessCandidatesRow) candidate {
-	return candidate{id: r.ID, publicSlug: r.PublicSlug, source: r.Source, url: r.URL, strikes: r.LivenessStrikes}
+	return candidate{id: r.ID, publicSlug: r.PublicSlug, source: r.Source, url: r.URL, strikes: r.LivenessStrikes, lastSeenAt: r.LastSeenAt, lastProbedAt: r.LivenessProbedAt}
 }
 
 func staleCandidate(r db.SelectStaleRegisteredCandidatesRow, cutoff time.Time) candidate {
 	return candidate{
 		id: r.ID, publicSlug: r.PublicSlug, source: r.Source, url: r.URL,
-		externalID: r.ExternalID, strikes: r.LivenessStrikes, seenBefore: pgconv.Instant(cutoff),
+		externalID: r.ExternalID, strikes: r.LivenessStrikes, lastSeenAt: r.LastSeenAt, lastProbedAt: r.LivenessProbedAt, seenBefore: pgconv.Instant(cutoff),
 	}
 }
