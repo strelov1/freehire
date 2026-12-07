@@ -20,6 +20,7 @@ type workllamaFake struct {
 	detailOK  map[int64]bool // ids that answer a posting (false/absent = none found)
 	detailErr map[int64]bool
 	listCode  string
+	firstPage string
 }
 
 func (f *workllamaFake) PostJSON(_ context.Context, url string, body, v any) error {
@@ -43,6 +44,9 @@ func (f *workllamaFake) PostJSON(_ context.Context, url string, body, v any) err
 		if string(actual) != want {
 			return fmt.Errorf("workllamaFake: listing body = %s, want %s", actual, want)
 		}
+	}
+	if req.ResultPage == 1 && f.firstPage != "" {
+		return json.Unmarshal([]byte(f.firstPage), v)
 	}
 	resp := workllamaListResponse{}
 	if f.errCode != "" {
@@ -107,9 +111,21 @@ func workllamaRow(id int64, name string) workllamaPosting {
 func TestWorkllamaFetchMapsListing(t *testing.T) {
 	fake := &workllamaFake{
 		listCode: "MATRIXCARE",
-		pages: map[int][]workllamaPosting{
-			1: {workllamaRow(7297834, "VP Quality Engineering")},
-		},
+		firstPage: `{"publishedJobs":[{
+			"jobPostingId":7297834,
+			"jobPostingName":"VP Quality Engineering",
+			"companyName":"MatrixCare",
+			"companyCode":"MATRIXCARE",
+			"isRemote":true,
+			"jobPublishDTTM":1796393081000,
+			"jobPayRateLow":220000,
+			"jobPayRateHigh":240000,
+			"jobPayUOMText":"Year",
+			"jobCurrencyCode":"USD",
+			"jobPostingTypeText":"Full Time",
+			"facility":{"city":"Remote","state":"US","country":"US"},
+			"jobPostingDescription":"<p>About MatrixCare</p><script>alert(1)</script>"
+		}]}`,
 	}
 	jobs, err := NewWorkllama(fake).Fetch(context.Background(), CompanyEntry{Board: "matrixcare"})
 	if err != nil {
