@@ -11,10 +11,12 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/strelov1/freehire/internal/platform/browseruse"
 	"github.com/strelov1/freehire/internal/platform/outbox"
 )
 
@@ -147,16 +149,21 @@ type RunStats struct {
 	Applied int
 	// Blocked counts attempts the sidecar could not fully resolve — parked, not failed:
 	// nothing was wrong, a required question simply had no known answer yet.
-	Blocked      int
-	Failed       int
+	Blocked int
+	Failed  int
+	// Deferred counts attempts put back untouched because the paid browser provider refused
+	// to serve anyone (an exhausted balance, rate limiting, an outage). No attempt is charged;
+	// the next run claims them again once the provider recovers.
+	Deferred     int
 	DeadLettered int
 }
 
 // Degraded reports whether a run deserves an alert. A parked attempt is the system
 // correctly declining to guess, so it never counts. A dead letter (including a submission
-// whose local record was lost) or a run that failed everything it touched does.
+// whose local record was lost), a run that failed everything it touched, or one that had to
+// defer work because a dependency is down does — the balance will not top itself up.
 func (s RunStats) Degraded() bool {
-	return s.DeadLettered > 0 || (s.Applied == 0 && s.Blocked == 0 && s.Failed > 0)
+	return s.Deferred > 0 || s.DeadLettered > 0 || (s.Applied == 0 && s.Blocked == 0 && s.Failed > 0)
 }
 
 // Run drains the queue and returns. Claim a wave, resolve each attempt against the
@@ -164,7 +171,16 @@ func (s RunStats) Degraded() bool {
 // wave comes back empty.
 func Run(ctx context.Context, s Store, answers AnswerSource, sidecar SidecarClient, opts RunOptions) (RunStats, error) {
 	rn := &run{store: s, answers: answers, sidecar: sidecar, opts: opts}
-	result, err := outbox.RunPool(ctx, &outbox.StopOnCancel[Claimed]{Inner: s}, outbox.RunOptions{
+	// Once the provider has refused a run, an empty batch ends RunPool at the next wave
+	// boundary: claiming more rows would only lease them for nothing until the provider is
+	// back. The wave already claimed still finishes, each in its own process.
+	result, err := outbox.RunPool(ctx, &outbox.StopOnCancel[Claimed]{Inner: outbox.ClaimFunc[Claimed](
+		func(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error) {
+			if rn.unavailable.Load() {
+				return nil, nil
+			}
+			return s.Claim(ctx, batch, leaseSeconds)
+		})}, outbox.RunOptions{
 		BatchSize:    opts.BatchSize,
 		LeaseSeconds: opts.LeaseSeconds,
 		Concurrency:  opts.Concurrency,
@@ -174,6 +190,7 @@ func Run(ctx context.Context, s Store, answers AnswerSource, sidecar SidecarClie
 		Applied:      result.Succeeded,
 		Blocked:      result.Discarded,
 		Failed:       result.Failed,
+		Deferred:     result.Deferred,
 		DeadLettered: result.DeadLettered,
 	}
 	if err != nil {
@@ -187,12 +204,24 @@ type run struct {
 	answers AnswerSource
 	sidecar SidecarClient
 	opts    RunOptions
+	// unavailable is set once the browser-use provider refused a run for a reason that is
+	// about the account, not the application (an empty balance). The rest of the current wave
+	// is put back untouched and Run claims nothing further. It lives for one run: the next cron
+	// firing asks again, which is the backoff. Guarded because RunPool processes a wave
+	// concurrently.
+	unavailable atomic.Bool
 }
 
 // process resolves one attempt end to end; outbox.RunPool tallies the result. Blocked
 // reuses outbox.Discarded ("left the rotation without a retry"); here it means "needs new
 // data".
 func (rn *run) process(ctx context.Context, c Claimed) outbox.Outcome {
+	// Claimed in the same wave as the attempt that drew the provider's refusal. Calling the
+	// sidecar again would hit the same empty balance and, before this guard, spend an attempt.
+	if rn.unavailable.Load() {
+		return outbox.Deferred
+	}
+
 	answers, err := rn.answers.Answers(ctx, c.UserID)
 	if err != nil {
 		return rn.fail(ctx, c, fmt.Errorf("assemble answers for user %d: %w", c.UserID, err))
@@ -207,6 +236,18 @@ func (rn *run) process(ctx context.Context, c Claimed) outbox.Outcome {
 
 	result, err := rn.sidecar.Submit(callCtx, c, answers)
 	if err != nil {
+		// The provider refused to create a run for a reason no retry of THIS application can
+		// fix (402 insufficient balance, 429, 503). Nothing touched the employer's form and no
+		// run exists, so the attempt is put back untouched: no attempt is charged, the lease
+		// expiring makes it claimable again, and the next run resumes once the provider is back.
+		// A failure AFTER a run was created never lands here — atsapply reports that as
+		// StatusUnconfirmed, which dead-letters below.
+		if browseruse.IsUnavailable(err) {
+			if rn.unavailable.CompareAndSwap(false, true) {
+				log.Printf("auto-apply: browser-use provider unavailable, deferring the rest of this run without charging attempts: %v", err)
+			}
+			return outbox.Deferred
+		}
 		return rn.fail(ctx, c, err)
 	}
 
