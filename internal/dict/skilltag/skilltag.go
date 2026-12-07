@@ -21,6 +21,7 @@
 package skilltag
 
 import (
+	"html"
 	"slices"
 	"strings"
 	"unicode"
@@ -79,12 +80,23 @@ var notASkillRE = regexp.MustCompile(`(?i)\baccessibility\s+permissions?\b` +
 	`|\bhelps?\s+teach\s+(?:the\s+)?(?:ai|artificial intelligence)\s+(?:systems?|models?)\b` +
 	`|\bshape\s+how\s+(?:ai|artificial intelligence)\s+learns\b`)
 
+// decodedSpacing turns the decoded characters that must not survive stripMarkup into spaces.
+var decodedSpacing = strings.NewReplacer("<", " ", ">", " ", "\u00a0", " ")
+
 // stripMarkup drops HTML tags, URLs, phrases that only spell a skill (notASkillRE) and
 // currency amounts from raw description text, replacing each with a space (not empty) to preserve word boundaries so
 // "<b>Go</b>Engineer" cannot fuse and a URL's segments cannot tokenize into skill
 // aliases. Used by both the case-preserved acronym pass and normalize.
+//
+// A description's text is entity-escaped, so "GD&amp;T" spells the gd&t alias only once
+// decoded. Entities are decoded after the tags are dropped, and a decoded "<" or ">"
+// becomes a space: an escaped "&lt;3kg" is text, and Parse strips the same text twice
+// (maskIndustrialAPI, then normalize), so a bracket left in would open a tag on the
+// second pass and swallow what follows. No alias spells a bracket. A no-break space
+// becomes a plain one so it still separates words.
 func stripMarkup(text string) string {
-	text = urlRE.ReplaceAllString(htmlTagRE.ReplaceAllString(text, " "), " ")
+	text = html.UnescapeString(htmlTagRE.ReplaceAllString(text, " "))
+	text = urlRE.ReplaceAllString(decodedSpacing.Replace(text), " ")
 	return stripCurrencyAmounts(notASkillRE.ReplaceAllString(text, " "))
 }
 
