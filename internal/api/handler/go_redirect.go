@@ -70,15 +70,19 @@ func (h *goHandlers) Redirect(c *fiber.Ctx) error {
 		return err
 	}
 
-	requestLivenessProbe(h.store, row, time.Now())
+	ua := string(c.Request().Header.UserAgent())
+	client := tracerlink.Classify(c.Method(), ua)
+	// A person's click may queue the posting for a liveness probe, even with no link to follow;
+	// a bot's never does.
+	if !client.IsBot {
+		requestLivenessProbe(h.store, row, time.Now())
+	}
 
 	dest := outboundurl.TagFor(row.Source, jobview.RowDestination(row))
 	if !isWebURL(dest) {
 		return c.Status(fiber.StatusGone).Type("html").SendString(gonePage("This job posting has no application link."))
 	}
 
-	ua := string(c.Request().Header.UserAgent())
-	client := tracerlink.Classify(c.Method(), ua)
 	// Its own deadline: a saturated pool must delay the click record, never the redirect.
 	ctx, cancel := context.WithTimeout(c.UserContext(), clickTimeout)
 	defer cancel()
