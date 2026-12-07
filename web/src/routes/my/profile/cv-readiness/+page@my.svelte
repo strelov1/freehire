@@ -1,6 +1,6 @@
 <script lang="ts">
   import AccountPageHeading from '#lib/components/AccountPageHeading.svelte';
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { ScanSearch } from '@lucide/svelte';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
@@ -84,22 +84,29 @@
     return new FilterStore(seed);
   }
 
-  // Build the filter only on the profile null↔exists transition, never on a plain edit —
-  // so refining the comparison role survives a skills/role save.
+  // The profile read has settled (loaded, empty, or failed). This page is the landing
+  // spot for a fresh /roast sign-up, which has no profile yet: waiting for a profile to
+  // exist left that reader on the loading skeleton forever. Wait for the read instead,
+  // then build the filter from whatever it found.
+  let profileSettled = $state(false);
+  onMount(() => {
+    void profileStore.ensureLoaded().then(() => (profileSettled = true));
+    return () => filters?.dispose();
+  });
+
+  // Build the filter once, after the profile read settles, never on a plain edit — so
+  // refining the comparison role survives a skills/role save. No profile → no seeded
+  // role; the report still loads and the reader can pick one.
   $effect(() => {
     const p = profile;
+    if (!profileSettled) return;
     untrack(() => {
-      if (p && !filters) {
-        filters = buildFilters(p.specializations);
-      } else if (!p && filters) {
-        filters.dispose();
-        filters = null;
-      }
+      if (!filters) filters = buildFilters(p?.specializations ?? []);
     });
   });
 
   // Reload the facet counts + ATS report whenever the applied (debounced) filters
-  // change. No filter (no profile) → nothing to compute.
+  // change. No filter yet (profile still loading) → nothing to compute.
   $effect(() => {
     const f = filters;
     if (!f) return;
