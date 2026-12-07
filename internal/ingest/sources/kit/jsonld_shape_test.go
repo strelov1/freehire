@@ -1,4 +1,4 @@
-package sources
+package kit
 
 import (
 	"strings"
@@ -30,7 +30,7 @@ func TestLDJobPostingShapes(t *testing.T) {
 				Value string `json:"value"`
 			} `json:"identifier"`
 		}
-		if !ldJobPosting(ldPage(body), &got) {
+		if !LDJobPosting(ldPage(body), &got) {
 			t.Errorf("%s: ldJobPosting = false, want true", name)
 			continue
 		}
@@ -40,10 +40,10 @@ func TestLDJobPostingShapes(t *testing.T) {
 	}
 	// A page with no JobPosting node anywhere yields false.
 	var sink struct{}
-	if ldJobPosting(ldPage(`[{"@type":"Organization"}]`), &sink) {
+	if LDJobPosting(ldPage(`[{"@type":"Organization"}]`), &sink) {
 		t.Error("ldJobPosting on non-JobPosting array = true, want false")
 	}
-	if ldJobPosting(ldPage(`{"@type":"WebPage","mainEntity":{"@type":"Article"}}`), &sink) {
+	if LDJobPosting(ldPage(`{"@type":"WebPage","mainEntity":{"@type":"Article"}}`), &sink) {
 		t.Error("ldJobPosting on a page whose mainEntity is no JobPosting = true, want false")
 	}
 }
