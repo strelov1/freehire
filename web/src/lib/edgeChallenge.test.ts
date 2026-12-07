@@ -6,6 +6,13 @@ function memoryStorage() {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
 }
 
+function browserTarget() {
+  return Object.assign(new EventTarget(), {
+    sessionStorage: memoryStorage(),
+    location: { reload: vi.fn() },
+  });
+}
+
 describe('isEdgeChallenge', () => {
   it('is the 403 Cloudflare marks as a challenge', () => {
     expect(isEdgeChallenge(new Response('', { status: 403, headers: { 'cf-mitigated': 'challenge' } }))).toBe(true);
@@ -18,29 +25,26 @@ describe('isEdgeChallenge', () => {
 
 describe('reloadForChallenge', () => {
   it('reloads the page', () => {
-    const reload = vi.fn();
-    expect(reloadForChallenge({ storage: memoryStorage(), now: 1_000_000, reload })).toBe(true);
-    expect(reload).toHaveBeenCalledOnce();
+    const target = browserTarget();
+    expect(reloadForChallenge(target, 1_000_000)).toBe(true);
+    expect(target.location.reload).toHaveBeenCalledOnce();
   });
 
   it('reloads at most once a minute, so a challenge it cannot pass does not loop', () => {
-    const storage = memoryStorage();
-    const reload = vi.fn();
-    reloadForChallenge({ storage, now: 1_000_000, reload });
-    expect(reloadForChallenge({ storage, now: 1_030_000, reload })).toBe(false);
-    expect(reloadForChallenge({ storage, now: 1_061_000, reload })).toBe(true);
-    expect(reload).toHaveBeenCalledTimes(2);
+    const target = browserTarget();
+    reloadForChallenge(target, 1_000_000);
+    expect(reloadForChallenge(target, 1_030_000)).toBe(false);
+    expect(reloadForChallenge(target, 1_061_000)).toBe(true);
+    expect(target.location.reload).toHaveBeenCalledTimes(2);
   });
 
   it('lets a draft block automatic recovery until the draft is cleared', () => {
-    const events = new EventTarget();
-    events.addEventListener(BEFORE_EDGE_RELOAD, (event) => event.preventDefault(), { once: true });
-    const reload = vi.fn();
-    const env = { storage: memoryStorage(), now: 1_000_000, reload, events };
-    expect(reloadForChallenge(env)).toBe(false);
-    expect(reload).not.toHaveBeenCalled();
-    expect(reloadForChallenge(env)).toBe(true);
-    expect(reload).toHaveBeenCalledOnce();
+    const target = browserTarget();
+    target.addEventListener(BEFORE_EDGE_RELOAD, (event) => event.preventDefault(), { once: true });
+    expect(reloadForChallenge(target, 1_000_000)).toBe(false);
+    expect(target.location.reload).not.toHaveBeenCalled();
+    expect(reloadForChallenge(target, 1_000_000)).toBe(true);
+    expect(target.location.reload).toHaveBeenCalledOnce();
   });
 
   it('does nothing outside a browser', () => {

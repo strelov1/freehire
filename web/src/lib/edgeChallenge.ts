@@ -20,38 +20,25 @@ export function isEdgeChallenge(res: Response): boolean {
   return res.status === 403 && res.headers.get('cf-mitigated') === 'challenge';
 }
 
-interface ReloadEnv {
-  storage: Pick<Storage, 'getItem' | 'setItem'>;
-  now: number;
-  reload: () => void;
-  events?: Pick<EventTarget, 'dispatchEvent'>;
-}
+type ReloadTarget = Pick<Window, 'dispatchEvent'> & {
+  sessionStorage: Pick<Storage, 'getItem' | 'setItem'>;
+  location: Pick<Location, 'reload'>;
+};
 
-function browserEnv(): ReloadEnv | null {
-  if (typeof window === 'undefined') return null;
+export function reloadForChallenge(
+  target: ReloadTarget | null = typeof window === 'undefined' ? null : window,
+  now = Date.now(),
+): boolean {
+  if (!target) return false;
   try {
-    return {
-      storage: window.sessionStorage,
-      now: Date.now(),
-      reload: () => window.location.reload(),
-      events: window,
-    };
-  } catch {
-    return null; // sessionStorage refused (privacy mode): no loop guard, so no reload
-  }
-}
-
-/** Reload the page so the browser passes the challenge again. Returns whether it did. */
-export function reloadForChallenge(env: ReloadEnv | null = browserEnv()): boolean {
-  if (!env) return false;
-  try {
-    const last = Number(env.storage.getItem(RELOADED_AT_KEY));
-    if (last && env.now - last < MIN_INTERVAL_MS) return false;
-    if (env.events?.dispatchEvent(new Event(BEFORE_EDGE_RELOAD, { cancelable: true })) === false) return false;
-    env.storage.setItem(RELOADED_AT_KEY, String(env.now));
+    const storage = target.sessionStorage;
+    const last = Number(storage.getItem(RELOADED_AT_KEY));
+    if (last && now - last < MIN_INTERVAL_MS) return false;
+    if (!target.dispatchEvent(new Event(BEFORE_EDGE_RELOAD, { cancelable: true }))) return false;
+    storage.setItem(RELOADED_AT_KEY, String(now));
   } catch {
     return false;
   }
-  env.reload();
+  target.location.reload();
   return true;
 }
