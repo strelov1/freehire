@@ -50,7 +50,7 @@ func (s startupjobs) hydrate(ctx context.Context, c startupjobsCrawl, covered ma
 	// unread, or the window's end is inside the margin — and what it leaves is deferred. The
 	// unreadable run is counted on RESULTS, which the two workers interleave, hence the lock.
 	var stopped, outOfRun atomic.Bool
-	var failed, outOfTime atomic.Int64
+	var failed, outOfTime, gone atomic.Int64
 	var mu sync.Mutex
 	unreadableRun := 0
 	hydrated := fetchDetails(toHydrate, startupjobsDetailWorkers, func(j Job) (Job, bool) {
@@ -76,6 +76,7 @@ func (s startupjobs) hydrate(ctx context.Context, c startupjobsCrawl, covered ma
 					log.Printf("startupjobs: posting pages refused (%v); deferring the rest of this run's hydration", err)
 				}
 			case !detailUnreadable(err): // a 404/410 is the posting gone, which is an answer
+				gone.Add(1)
 				mu.Lock()
 				unreadableRun = 0
 				mu.Unlock()
@@ -106,8 +107,10 @@ func (s startupjobs) hydrate(ctx context.Context, c startupjobsCrawl, covered ma
 	// A run that needed bodies and could read none of them is a failure, not a quiet source —
 	// see AGENTS.md's "a crawl that reads nothing of what it listed must fail". The Cloudflare
 	// wall is exactly the failure this would otherwise hide behind a green unit. Postings that
-	// were merely gone are an answer, not a failure, and so are pages left for want of time.
-	if asked := int64(len(toHydrate)) - outOfTime.Load(); failed.Load() > 0 && asked > 0 && len(hydrated) == 0 {
+	// were merely gone are an answer, not a failure, and so are pages left for want of time. A
+	// gone answer counts too: the stop can defer a readable page that followed it, and a run the
+	// site did answer must keep its refreshes and its sweep.
+	if asked := int64(len(toHydrate)) - outOfTime.Load(); failed.Load() > 0 && gone.Load() == 0 && asked > 0 && len(hydrated) == 0 {
 		return nil, fmt.Errorf("startupjobs: needed %d posting pages and read none of them", asked)
 	}
 	return append(out, hydrated...), nil

@@ -278,3 +278,25 @@ func TestStartupJobsHydrationStopsAfterConsecutiveUnreadablePages(t *testing.T) 
 		t.Errorf("err = %v, want the read-none failure", err)
 	}
 }
+
+// A gone page is an answer: when the consecutive-unreadable stop defers the readable pages that
+// would have followed it, the run must not fail as if the site had answered nothing.
+func TestStartupJobsGoneAnswerKeepsARunTheStopCutShort(t *testing.T) {
+	seen := func(id string) bool { return id == "100" || id == "200" }
+	feed, idx := startupjobsCatalogue(t)
+	for i := range 10 {
+		idx.records = append(idx.records, startupjobsRecord(t, 300+i, startupjobsSince-86400, "Backend Engineer", fmt.Sprintf("Co %d", i)))
+		feed.posts = append(feed.posts, fmt.Sprintf("https://startup.jobs/posting-%d", 300+i))
+	}
+	site := newStartupjobsFakeSite(t)
+	for _, id := range []int{201, 202, 101, 102} {
+		site.status[fmt.Sprintf("https://startup.jobs/posting-%d", id)] = http.StatusGone
+	}
+	for i := range 9 {
+		site.status[fmt.Sprintf("https://startup.jobs/posting-%d", 300+i)] = http.StatusBadGateway
+	}
+	// 309 stays readable but sits behind nine unreadable pages, so the stop defers it.
+	if _, err := newStartupjobsTest(site, feed, idx, 0).FetchNew(context.Background(), CompanyEntry{}, seen); err != nil {
+		t.Fatalf("a run the site answered with gone pages failed: %v", err)
+	}
+}
