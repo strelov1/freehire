@@ -52,10 +52,13 @@ func (q *Queries) ClaimLivenessProbeRequests(ctx context.Context, lim int32) ([]
 const closeRelayedPostingsOfClosedTwin = `-- name: CloseRelayedPostingsOfClosedTwin :one
 WITH cand AS (
     SELECT j.id
-    FROM unnest($1::bigint[]) AS u(id)
+    FROM unnest($1::bigint[]) WITH ORDINALITY AS u(id, idx)
     JOIN job_activity a ON a.job_id = u.id
     JOIN jobs j ON j.id = u.id
+    JOIN jobs twin ON twin.id = ($2::bigint[])[u.idx::integer]
     WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND twin.closed_at IS NOT NULL
+      AND twin.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
     ORDER BY j.id
     FOR NO KEY UPDATE OF a
 ), closed AS (
@@ -73,6 +76,11 @@ WITH cand AS (
 )
 SELECT count(*) FROM closed
 `
+
+type CloseRelayedPostingsOfClosedTwinParams struct {
+	RelayIds []int64 `json:"relay_ids"`
+	TwinIds  []int64 `json:"twin_ids"`
+}
 
 // Closes relay rows — ids as LockRelayedPostingsOfClosedTwin returned them, in the SAME
 // transaction — whose native row for the same posting was closed by evidence. The twin was
@@ -93,13 +101,13 @@ SELECT count(*) FROM closed
 // is left to its own closers (the age rule stays its backstop).
 //
 // This is the SECOND statement: jobs were locked first (the global lock order), the activity
-// row second, here. A relay another closer got to first is skipped by the closed_at IS NULL
-// re-check. Never reopens.
+// row second, here. Recheck the native twin in this statement's snapshot, so a twin
+// that reopened after the relay was locked cannot close its relay. Never reopens.
 //
 // The removal enqueue rides the statement for the reason CloseUnseenJobs gives.
 // :one rather than :execrows because the CTE moves the row count out of the command tag.
-func (q *Queries) CloseRelayedPostingsOfClosedTwin(ctx context.Context, relayIds []int64) (int64, error) {
-	row := q.db.QueryRow(ctx, closeRelayedPostingsOfClosedTwin, relayIds)
+func (q *Queries) CloseRelayedPostingsOfClosedTwin(ctx context.Context, arg CloseRelayedPostingsOfClosedTwinParams) (int64, error) {
+	row := q.db.QueryRow(ctx, closeRelayedPostingsOfClosedTwin, arg.RelayIds, arg.TwinIds)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -247,7 +255,7 @@ func (q *Queries) FinishLivenessProbeRequests(ctx context.Context, arg FinishLiv
 
 const lockRelayedPostingsOfClosedTwin = `-- name: LockRelayedPostingsOfClosedTwin :many
 WITH closed_twins AS MATERIALIZED (
-    SELECT r.relay_id, r.relay_url
+    SELECT DISTINCT r.relay_id, r.relay_url, t.id AS twin_id
     FROM unnest($1::text[]) AS s(spec),
     LATERAL (SELECT split_part(s.spec, '|', 1)::bigint AS relay_id,
                     split_part(s.spec, '|', 2) AS twin_source,
@@ -258,17 +266,21 @@ WITH closed_twins AS MATERIALIZED (
     WHERE t.closed_at IS NOT NULL
       AND t.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
       AND t.source <> relay.source
-    GROUP BY r.relay_id, r.relay_url
 )
-SELECT j.id
+SELECT j.id AS relay_id, c.twin_id
 FROM jobs j
-WHERE j.id IN (SELECT relay_id FROM closed_twins)
-  AND j.closed_at IS NULL
+JOIN closed_twins c ON c.relay_id = j.id
+WHERE j.closed_at IS NULL
   AND NOT j.is_private
-  AND normalize_job_url(j.url) IN (SELECT normalize_job_url(relay_url) FROM closed_twins c WHERE c.relay_id = j.id)
+  AND normalize_job_url(j.url) = normalize_job_url(c.relay_url)
 ORDER BY j.id
-FOR NO KEY UPDATE
+FOR NO KEY UPDATE OF j
 `
+
+type LockRelayedPostingsOfClosedTwinRow struct {
+	RelayID int64 `json:"relay_id"`
+	TwinID  int64 `json:"twin_id"`
+}
 
 // The FIRST statement of the twin close, in the same transaction as the close. It finds each
 // relay's native twin by its dedup key (source, external_id) — one index lookup per spec on
@@ -295,19 +307,19 @@ FOR NO KEY UPDATE
 // the resolution ran in an earlier statement, and a concurrent re-extraction of the post may
 // have rewritten jobs.url since (to a t.me link for several vacancies, say). A row whose url
 // no longer names the closed twin is left alone.
-func (q *Queries) LockRelayedPostingsOfClosedTwin(ctx context.Context, relays []string) ([]int64, error) {
+func (q *Queries) LockRelayedPostingsOfClosedTwin(ctx context.Context, relays []string) ([]LockRelayedPostingsOfClosedTwinRow, error) {
 	rows, err := q.db.Query(ctx, lockRelayedPostingsOfClosedTwin, relays)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []LockRelayedPostingsOfClosedTwinRow{}
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var i LockRelayedPostingsOfClosedTwinRow
+		if err := rows.Scan(&i.RelayID, &i.TwinID); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

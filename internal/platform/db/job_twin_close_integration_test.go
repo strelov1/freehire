@@ -65,14 +65,19 @@ func closeTwins(t *testing.T, pool *pgxpool.Pool, q *Queries, specs []string) in
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	qtx := q.WithTx(tx)
-	ids, err := qtx.LockRelayedPostingsOfClosedTwin(context.Background(), specs)
+	pairs, err := qtx.LockRelayedPostingsOfClosedTwin(context.Background(), specs)
 	if err != nil {
 		t.Fatalf("lock: %v", err)
 	}
-	if len(ids) == 0 {
+	if len(pairs) == 0 {
 		return 0
 	}
-	n, err := qtx.CloseRelayedPostingsOfClosedTwin(context.Background(), ids)
+	var args CloseRelayedPostingsOfClosedTwinParams
+	for _, pair := range pairs {
+		args.RelayIds = append(args.RelayIds, pair.RelayID)
+		args.TwinIds = append(args.TwinIds, pair.TwinID)
+	}
+	n, err := qtx.CloseRelayedPostingsOfClosedTwin(context.Background(), args)
 	if err != nil {
 		t.Fatalf("close: %v", err)
 	}
@@ -244,5 +249,37 @@ func TestSelectOpenUnsignalledPostings(t *testing.T) {
 	}
 	if rows, err := q.SelectOpenUnsignalledPostings(ctx, nil); err != nil || len(rows) != 0 {
 		t.Errorf("select with no sources = %d rows (%v), want 0", len(rows), err)
+	}
+}
+
+func TestTwinReopenedAfterRelayLockStaysOpen(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	truncate(t, pool)
+	ctx := context.Background()
+	native := seedTwinJob(t, q, pool, "ashby", "acme:1", nativeURL)
+	relay := seedTwinJob(t, q, pool, "telegram", "chan/1/0", carriedURL)
+	closeTwin(t, pool, native, "unseen")
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	qtx := q.WithTx(tx)
+	spec := fmt.Sprintf("%d|ashby|acme:1|%s", relay, carriedURL)
+	pairs, err := qtx.LockRelayedPostingsOfClosedTwin(ctx, []string{spec})
+	if err != nil || len(pairs) != 1 {
+		t.Fatalf("locked %v, err %v, want one pair", pairs, err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE jobs SET closed_at = NULL, closed_reason = '' WHERE id = $1", native); err != nil {
+		t.Fatal(err)
+	}
+	n, err := qtx.CloseRelayedPostingsOfClosedTwin(ctx, CloseRelayedPostingsOfClosedTwinParams{
+		RelayIds: []int64{pairs[0].RelayID},
+		TwinIds:  []int64{pairs[0].TwinID},
+	})
+	if err != nil || n != 0 {
+		t.Fatalf("closed %d, err %v, want the relay left open", n, err)
 	}
 }

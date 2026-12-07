@@ -300,7 +300,7 @@ WHERE j.closed_at IS NULL
 -- have rewritten jobs.url since (to a t.me link for several vacancies, say). A row whose url
 -- no longer names the closed twin is left alone.
 WITH closed_twins AS MATERIALIZED (
-    SELECT r.relay_id, r.relay_url
+    SELECT DISTINCT r.relay_id, r.relay_url, t.id AS twin_id
     FROM unnest(sqlc.arg(relays)::text[]) AS s(spec),
     LATERAL (SELECT split_part(s.spec, '|', 1)::bigint AS relay_id,
                     split_part(s.spec, '|', 2) AS twin_source,
@@ -311,16 +311,15 @@ WITH closed_twins AS MATERIALIZED (
     WHERE t.closed_at IS NOT NULL
       AND t.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
       AND t.source <> relay.source
-    GROUP BY r.relay_id, r.relay_url
 )
-SELECT j.id
+SELECT j.id AS relay_id, c.twin_id
 FROM jobs j
-WHERE j.id IN (SELECT relay_id FROM closed_twins)
-  AND j.closed_at IS NULL
+JOIN closed_twins c ON c.relay_id = j.id
+WHERE j.closed_at IS NULL
   AND NOT j.is_private
-  AND normalize_job_url(j.url) IN (SELECT normalize_job_url(relay_url) FROM closed_twins c WHERE c.relay_id = j.id)
+  AND normalize_job_url(j.url) = normalize_job_url(c.relay_url)
 ORDER BY j.id
-FOR NO KEY UPDATE;
+FOR NO KEY UPDATE OF j;
 
 -- name: CloseRelayedPostingsOfClosedTwin :one
 -- Closes relay rows — ids as LockRelayedPostingsOfClosedTwin returned them, in the SAME
@@ -342,17 +341,20 @@ FOR NO KEY UPDATE;
 -- is left to its own closers (the age rule stays its backstop).
 --
 -- This is the SECOND statement: jobs were locked first (the global lock order), the activity
--- row second, here. A relay another closer got to first is skipped by the closed_at IS NULL
--- re-check. Never reopens.
+-- row second, here. Recheck the native twin in this statement's snapshot, so a twin
+-- that reopened after the relay was locked cannot close its relay. Never reopens.
 --
 -- The removal enqueue rides the statement for the reason CloseUnseenJobs gives.
 -- :one rather than :execrows because the CTE moves the row count out of the command tag.
 WITH cand AS (
     SELECT j.id
-    FROM unnest(sqlc.arg(relay_ids)::bigint[]) AS u(id)
+    FROM unnest(sqlc.arg(relay_ids)::bigint[]) WITH ORDINALITY AS u(id, idx)
     JOIN job_activity a ON a.job_id = u.id
     JOIN jobs j ON j.id = u.id
+    JOIN jobs twin ON twin.id = (sqlc.arg(twin_ids)::bigint[])[u.idx::integer]
     WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND twin.closed_at IS NOT NULL
+      AND twin.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
     ORDER BY j.id
     FOR NO KEY UPDATE OF a
 ), closed AS (

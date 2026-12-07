@@ -59,12 +59,20 @@ func closeLockedRelays(ctx context.Context, pool *pgxpool.Pool, queries *db.Quer
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := queries.WithTx(tx)
-	ids, err := q.LockRelayedPostingsOfClosedTwin(ctx, specs)
+	locked, err := q.LockRelayedPostingsOfClosedTwin(ctx, specs)
 	if err != nil {
 		return 0, err
 	}
-	if len(ids) > 0 {
-		closed, err = q.CloseRelayedPostingsOfClosedTwin(ctx, ids)
+	if len(locked) > 0 {
+		args := db.CloseRelayedPostingsOfClosedTwinParams{
+			RelayIds: make([]int64, 0, len(locked)),
+			TwinIds:  make([]int64, 0, len(locked)),
+		}
+		for _, pair := range locked {
+			args.RelayIds = append(args.RelayIds, pair.RelayID)
+			args.TwinIds = append(args.TwinIds, pair.TwinID)
+		}
+		closed, err = q.CloseRelayedPostingsOfClosedTwin(ctx, args)
 		if err != nil {
 			return 0, err
 		}
