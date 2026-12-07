@@ -25,6 +25,8 @@ type fakeStore struct {
 	autoApplyBlock  []db.ListAutoApplyBlockedCandidatesRow
 	autoApplyFail   []db.ListAutoApplyFailedCandidatesRow
 	autoApplyReady  []db.ListAutoApplyReviewReadyCandidatesRow
+	applyPending    []db.ListApplyPendingCandidatesRow
+	applyPendingArg db.ListApplyPendingCandidatesParams
 	recorded        []db.RecordNudgeParams
 
 	due []int64
@@ -62,6 +64,10 @@ func (s *fakeStore) ListAutoApplyFailedCandidates(context.Context, int32) ([]db.
 }
 func (s *fakeStore) ListAutoApplyReviewReadyCandidates(context.Context, int32) ([]db.ListAutoApplyReviewReadyCandidatesRow, error) {
 	return s.autoApplyReady, nil
+}
+func (s *fakeStore) ListApplyPendingCandidates(_ context.Context, arg db.ListApplyPendingCandidatesParams) ([]db.ListApplyPendingCandidatesRow, error) {
+	s.applyPendingArg = arg
+	return s.applyPending, nil
 }
 func (s *fakeStore) RecordNudge(_ context.Context, arg db.RecordNudgeParams) (int64, error) {
 	for _, r := range s.recorded {
