@@ -55,17 +55,20 @@
   // into the report. When the server has no LLM the report comes back unreviewed — flag
   // that so the UI stops offering the button.
   async function runReview() {
+    const generation = reloadGeneration;
     reviewBusy = true;
     reviewUnavailable = false;
     reviewNeedsPlan = false;
     try {
       const params = filters ? filtersToParams(filters.applied) : undefined;
       const next = await api.runATSReview(params);
+      if (generation !== reloadGeneration) return;
       ats = next;
       if (next.has_cv && next.report && !next.report.reviewed) {
         reviewUnavailable = true;
       }
     } catch (e) {
+      if (generation !== reloadGeneration) return;
       reviewNeedsPlan = isPlanRefusal(e);
       reviewUnavailable = true;
     } finally {
@@ -76,14 +79,12 @@
   // Seed the comparison filter from the profile's specializations (unless the URL already
   // carries a category) — so it opens on the profile's own role, which the user can then
   // change to compare against another position without touching the saved profile.
-  function buildFilters(specializations: string[]): FilterStore {
-    const store = new FilterStore(page.url.searchParams);
+  function seedProfileRole(store: FilterStore, specializations: string[]): boolean {
     const params = store.params;
-    if (specializations.length && !params.getAll('category').some(Boolean)) {
-      for (const spec of specializations) params.append('category', spec);
-      store.apply(params.toString());
-    }
-    return store;
+    if (!specializations.length || params.getAll('category').some(Boolean)) return false;
+    for (const spec of specializations) params.append('category', spec);
+    store.apply(params.toString());
+    return true;
   }
 
   // The profile read has settled (loaded, empty, or failed). This page is the landing
@@ -113,12 +114,20 @@
     carryFailed = false;
     try {
       const cv = await uploadCvIntoProfile(draftUpload(offered));
-      if (!cv.stored) {
+      if (!cv.stored || !cv.profile) {
         carryFailed = true;
         return;
       }
       offered = null;
-      await reload();
+      reviewNeedsPlan = false;
+      reviewUnavailable = false;
+      if (filters && seedProfileRole(filters, profileStore.profile?.specializations ?? [])) {
+        ++reloadGeneration;
+        ats = null;
+        loadError = false;
+      } else {
+        await reload();
+      }
     } catch {
       carryFailed = true;
     } finally {
@@ -133,7 +142,10 @@
     const p = profile;
     if (!profileSettled) return;
     untrack(() => {
-      if (!filters) filters = buildFilters(p?.specializations ?? []);
+      if (filters) return;
+      const store = new FilterStore(page.url.searchParams);
+      seedProfileRole(store, p?.specializations ?? []);
+      filters = store;
     });
   });
 

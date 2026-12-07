@@ -29,6 +29,13 @@ vi.mock('#lib/components/filters/FilterSummary.svelte', () => ({ default: () => 
 vi.mock('#lib/components/filters/FilterModal.svelte', () => ({ default: () => {} }));
 vi.mock('#lib/components/FilterEdgeTab.svelte', () => ({ default: () => {} }));
 
+const mergedUpload = {
+  skills: [],
+  categories: ['backend'],
+  stored: true,
+  profile: { added_skills: 0, added_specializations: 1, dropped_specializations: 0 },
+};
+
 async function settle() {
   for (let i = 0; i < 10; i++) await tick();
 }
@@ -37,7 +44,7 @@ beforeEach(() => {
   history.replaceState({}, '', '/my/profile/cv-readiness');
   profileStore.profile = null;
   profileStore.ensureLoaded.mockReset().mockResolvedValue(undefined);
-  profileStore.uploadCv.mockReset().mockResolvedValue({ skills: [], categories: [], stored: true });
+  profileStore.uploadCv.mockReset().mockResolvedValue(mergedUpload);
   draft.take.mockReset().mockResolvedValue(null);
   api.getATSReport.mockReset().mockResolvedValue({ has_cv: false, report: null });
   api.facetCounts.mockReset().mockResolvedValue({ total: 0 });
@@ -77,19 +84,49 @@ describe('cv-readiness page', () => {
     expect(api.getATSReport).toHaveBeenCalled();
 
     api.getATSReport.mockClear();
+    profileStore.uploadCv.mockImplementationOnce(async () => {
+      profileStore.profile = { specializations: ['backend'], skills: [] };
+      return mergedUpload;
+    });
     await fireEvent.click(screen.getByRole('button', { name: 'Save CV' }));
     await settle();
     expect(profileStore.uploadCv).toHaveBeenCalledWith('My CV text');
-    expect(api.getATSReport).toHaveBeenCalled();
+    expect(api.getATSReport.mock.calls[0]?.[0]?.getAll('category')).toEqual(['backend']);
   });
 
-  it('keeps the offer for retry when extraction did not store the CV', async () => {
+  it('ignores a review response from before the CV was replaced', async () => {
+    const report = (overall: number, reviewed = false) => ({
+      has_cv: true,
+      report: { overall, potential: overall, reviewed },
+    });
+    const pending = Promise.withResolvers<ReturnType<typeof report>>();
+    api.getATSReport.mockResolvedValueOnce(report(40)).mockResolvedValue(report(80));
+    api.runATSReview.mockReturnValueOnce(pending.promise);
     draft.take.mockResolvedValue({ cv: 'My CV text', fileName: '', savedAt: Date.now() });
-    profileStore.uploadCv.mockResolvedValueOnce({ stored: false });
     render(Page);
     await settle();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Run AI review' }));
+    expect(api.runATSReview).toHaveBeenCalledOnce();
     await fireEvent.click(screen.getByRole('button', { name: 'Save CV' }));
+    expect(await screen.findByText('80')).toBeTruthy();
+    pending.resolve(report(60, true));
     await settle();
-    expect(screen.getByRole('button', { name: 'Save CV' })).toBeTruthy();
+
+    expect(screen.queryByText('60')).toBeNull();
+    expect(screen.getByText('80')).toBeTruthy();
   });
+
+  it.each([{ stored: false }, { stored: true }])(
+    'keeps the offer when saving the CV or merging the profile failed',
+    async (result) => {
+      draft.take.mockResolvedValue({ cv: 'My CV text', fileName: '', savedAt: Date.now() });
+      profileStore.uploadCv.mockResolvedValueOnce(result);
+      render(Page);
+      await settle();
+      await fireEvent.click(screen.getByRole('button', { name: 'Save CV' }));
+      await settle();
+      expect(screen.getByRole('button', { name: 'Save CV' })).toBeTruthy();
+    },
+  );
 });
