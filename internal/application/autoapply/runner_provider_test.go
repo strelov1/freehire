@@ -140,3 +140,32 @@ func TestIsUnavailableClassification(t *testing.T) {
 		}
 	}
 }
+
+// Once the provider has refused, Run must stop claiming: a further wave would only lease rows
+// for the whole lease window against a dependency that just said no. The wave already claimed
+// still finishes.
+func TestRunStopsClaimingOnceTheProviderRefused(t *testing.T) {
+	store := &fakeStore{waves: [][]Claimed{
+		{{QueueID: 1, UserID: 10, JobID: 100}},
+		{{QueueID: 2, UserID: 10, JobID: 101}},
+		{{QueueID: 3, UserID: 10, JobID: 102}},
+	}}
+	answers := &fakeAnswers{answers: map[string]string{}}
+	sidecar := &fakeSidecar{err: billingErr()}
+
+	stats, err := Run(context.Background(), store, answers, sidecar, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only the first, real claim reaches the store: the stop is the wrapper's empty batch, not
+	// a second claim (the fake's own empty-after-waves would have hidden the difference).
+	if store.calls != 1 {
+		t.Errorf("Store.Claim calls = %d, want 1: no claim after the refusal", store.calls)
+	}
+	if sidecar.calls != 1 {
+		t.Errorf("sidecar calls = %d, want 1", sidecar.calls)
+	}
+	if stats.Deferred != 1 || stats.Failed != 0 || stats.DeadLettered != 0 {
+		t.Errorf("stats = %+v, want Deferred 1 (only the claimed wave), nothing failed", stats)
+	}
+}

@@ -171,7 +171,16 @@ func (s RunStats) Degraded() bool {
 // wave comes back empty.
 func Run(ctx context.Context, s Store, answers AnswerSource, sidecar SidecarClient, opts RunOptions) (RunStats, error) {
 	rn := &run{store: s, answers: answers, sidecar: sidecar, opts: opts}
-	result, err := outbox.RunPool(ctx, &outbox.StopOnCancel[Claimed]{Inner: s}, outbox.RunOptions{
+	// Once the provider has refused a run, an empty batch ends RunPool at the next wave
+	// boundary: claiming more rows would only lease them for nothing until the provider is
+	// back. The wave already claimed still finishes, each in its own process.
+	result, err := outbox.RunPool(ctx, &outbox.StopOnCancel[Claimed]{Inner: outbox.ClaimFunc[Claimed](
+		func(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error) {
+			if rn.unavailable.Load() {
+				return nil, nil
+			}
+			return s.Claim(ctx, batch, leaseSeconds)
+		})}, outbox.RunOptions{
 		BatchSize:    opts.BatchSize,
 		LeaseSeconds: opts.LeaseSeconds,
 		Concurrency:  opts.Concurrency,
@@ -196,10 +205,10 @@ type run struct {
 	sidecar SidecarClient
 	opts    RunOptions
 	// unavailable is set once the browser-use provider refused a run for a reason that is
-	// about the account, not the application (an empty balance). Every other attempt in this
-	// run is then put back untouched instead of claiming the whole queue against a dead
-	// dependency. It lives for one run: the next cron firing asks again, which is the backoff.
-	// Guarded because RunPool processes a wave concurrently.
+	// about the account, not the application (an empty balance). The rest of the current wave
+	// is put back untouched and Run claims nothing further. It lives for one run: the next cron
+	// firing asks again, which is the backoff. Guarded because RunPool processes a wave
+	// concurrently.
 	unavailable atomic.Bool
 }
 
