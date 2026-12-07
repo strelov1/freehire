@@ -14,15 +14,19 @@ import (
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/liveness"
+	"github.com/strelov1/freehire/internal/platform/worker"
 )
 
-// Dice lists only the last day. Probe older listings at the crawler's pace and
-// cap this pass at the crawler's 500-detail-request budget.
+// Dice lists only the last day. Probe older listings at the crawler's pace, oldest first, with
+// a budget that covers the unseen backlog between two runs a day (500 closed at most ~250 a
+// day against a pool of 8–9k); DICE_LIVENESS_MAX_PER_RUN overrides it. 3000 fits one run at
+// 1 req/s (50 min) next to the linkedin pass, which already runs longer.
 func dicePass(client *http.Client) pacedPass {
 	return pacedPass{
-		source:    "dice",
-		interval:  time.Second,
-		maxPerRun: 500,
+		source:      "dice",
+		oldestFirst: true,
+		interval:    time.Second,
+		maxPerRun:   int(worker.EnvInt32OrDefault("DICE_LIVENESS_MAX_PER_RUN", 3000)),
 		check: func(ctx context.Context, c candidate) pacedVerdict {
 			return checkDiceLive(ctx, client, c)
 		},
