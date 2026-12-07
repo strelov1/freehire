@@ -98,8 +98,10 @@ SELECT count(*) FROM closed;
 -- ATS provider set from the sources registry; <> ALL excludes them, so a new adapter
 -- never silently becomes a probe target. Closed jobs are skipped (already not open), and
 -- so is a posting with no outside page (an employer vacancy taking applications on
--- freehire): there is nothing to request, and its employer closes it.
-SELECT j.id, j.source, j.url, j.public_slug, COALESCE(a.liveness_strikes, 0)::integer AS liveness_strikes
+-- freehire): there is nothing to request, and its employer closes it. last_seen_at rides along
+-- for the paced passes' read order (cmd/liveness/paced.go); NULL when no activity row exists.
+SELECT j.id, j.source, j.url, j.public_slug, a.last_seen_at, a.liveness_probed_at,
+       COALESCE(a.liveness_strikes, 0)::integer AS liveness_strikes
 FROM jobs j
 LEFT JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
@@ -117,7 +119,7 @@ WHERE j.closed_at IS NULL
 -- evidence the sweep is structurally unable to reach them, not a race with it.
 -- external_id rides along for sources verified by a per-posting API keyed on it rather
 -- than by fetching the stored url (echojobs: see cmd/liveness/echojobs.go).
-SELECT j.id, j.source, j.url, j.external_id, j.public_slug, a.liveness_strikes
+SELECT j.id, j.source, j.url, j.external_id, j.public_slug, a.last_seen_at, a.liveness_probed_at, a.liveness_strikes
 FROM jobs j
 JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
@@ -198,6 +200,13 @@ SET -- A close only when `locked` saw the row open: if another mechanism closed 
 FROM bumped b
 WHERE jobs.id = b.job_id
 RETURNING jobs.id, b.strikes AS liveness_strikes, jobs.closed_at;
+
+-- name: TouchLivenessProbes :exec
+-- Probe memory for the paced passes' read order: one UPDATE for every posting a pass
+-- actually probed this run (Live, Uncertain or Expired; a refused probe does not count).
+UPDATE job_activity
+SET liveness_probed_at = now()
+WHERE job_id = ANY(sqlc.arg(job_ids)::bigint[]);
 
 -- name: ResetLivenessStrikes :exec
 -- A healthy (not-expired) probe clears any accumulated strikes, so only CONSECUTIVE
