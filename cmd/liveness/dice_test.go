@@ -75,3 +75,13 @@ func TestDiceLivenessRequiresPostingEvidence(t *testing.T) {
 		})
 	}
 }
+
+func TestDicePassBudgetReadsEnv(t *testing.T) {
+	if p := dicePass(nil); p.maxPerRun != 3000 || !p.oldestFirst {
+		t.Errorf("default budget = %d oldestFirst=%v, want 3000 true", p.maxPerRun, p.oldestFirst)
+	}
+	t.Setenv("DICE_LIVENESS_MAX_PER_RUN", "1500")
+	if p := dicePass(nil); p.maxPerRun != 1500 {
+		t.Errorf("DICE_LIVENESS_MAX_PER_RUN=1500 gave budget %d", p.maxPerRun)
+	}
+}
