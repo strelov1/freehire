@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/strelov1/freehire/internal/dict/skilltag"
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -104,7 +105,7 @@ func refuseUngrounded(before State, ops []Op, evidence []Evidence) error {
 
 func checkClaim(source facts, ev Evidence, op Op, after State) error {
 	leaves := stringLeaves(op.Value)
-	if missing := unsupported(leaves, isChipPath(op.Path), source, factsOf(ev.Text)); len(missing) > 0 {
+	if missing := unsupported(leaves, op.Path, source, factsOf(ev.Text)); len(missing) > 0 {
 		return fmt.Errorf("%w: %q says %s, which neither the CV nor the cited evidence states. "+
 			"Rephrase, reorder and emphasise what is already there; to add a new fact, ask the "+
 			"candidate and record their answer with experience_add first",
@@ -130,7 +131,7 @@ func isChipPath(p Path) bool {
 // concepts ("analytics", "automation") that a rephrasing legitimately introduces, so on
 // production edits it refused faithful sentences; it is consulted for chips, and to accept a
 // name spelled differently from its source ("k8s" for Kubernetes).
-func unsupported(leaves []string, chips bool, sources ...facts) []string {
+func unsupported(leaves []string, path Path, sources ...facts) []string {
 	g := grounds(sources)
 	var missing []string
 	seen := map[string]bool{}
@@ -146,7 +147,7 @@ func unsupported(leaves []string, chips bool, sources ...facts) []string {
 			add(n)
 		}
 	}
-	if chips {
+	if isChipPath(path) {
 		for _, leaf := range leaves {
 			if !g.allWords(leaf) && !g.technology(leaf) {
 				add(leaf)
@@ -154,7 +155,7 @@ func unsupported(leaves []string, chips bool, sources ...facts) []string {
 		}
 		return missing
 	}
-	for _, w := range namedWords(text) {
+	for _, w := range namedWords(text, isProsePath(path)) {
 		if !g.allWords(w) && !g.technology(w) {
 			add(w)
 		}
@@ -193,11 +194,12 @@ func (g grounds) technology(term string) bool {
 
 // namedWords returns the capitalised words of text that read as names: every one in a name,
 // and past the first word of each sentence otherwise, since a sentence's opening verb is
-// capitalised by grammar, not because it names anything.
-func namedWords(text string) []string {
+// capitalised by grammar, not because it names anything. In prose (a summary or a bullet)
+// nothing is read as a name, so "Built REST APIs" does not have to ground "Built".
+func namedWords(text string, prose bool) []string {
 	var out []string
 	for _, leaf := range strings.Split(text, "\n") {
-		name := isName(leaf)
+		name := !prose && isName(leaf)
 		for _, sentence := range sentenceBreak.Split(leaf, -1) {
 			for i, w := range wordPattern.FindAllString(sentence, -1) {
 				if (i == 0 && !name) || w == "I" || !hasUpper(w) || isNumeric(w) {
@@ -208,6 +210,12 @@ func namedWords(text string) []string {
 		}
 	}
 	return out
+}
+
+// isProsePath reports whether a path holds sentences: the summary or a bullet.
+func isProsePath(p Path) bool {
+	shape := shapeOf(p)
+	return shape == "summary" || strings.HasSuffix(shape, ".summary") || strings.HasSuffix(shape, ".bullets[]")
 }
 
 // isName reports whether a string is a short run of capitalised words ("Acme Corp", "AWS
@@ -262,7 +270,7 @@ func checkEmployer(ev Evidence, op Op, text string, after State) error {
 		if j == i || len(c) < 3 || containsFold(here, c) {
 			continue
 		}
-		if containsFold(text, c) {
+		if mentions(text, c) {
 			return fmt.Errorf("%w: %q is under %q but names %q, another role on this CV. Keep each "+
 				"claim under the role where it happened", ErrUngrounded, op.Path, here, c)
 		}
@@ -271,6 +279,33 @@ func checkEmployer(ev Evidence, op Op, text string, after State) error {
 }
 
 func sameCompany(a, b string) bool { return containsFold(a, b) || containsFold(b, a) }
+
+// mentions reports whether text names name as a whole word: "Meta" is not in "metadata".
+func mentions(text, name string) bool {
+	text, name = strings.ToLower(text), strings.ToLower(strings.TrimSpace(name))
+	for from := 0; name != ""; {
+		i := strings.Index(text[from:], name)
+		if i < 0 {
+			return false
+		}
+		start, end := from+i, from+i+len(name)
+		if !wordRuneBefore(text, start) && !wordRuneAt(text, end) {
+			return true
+		}
+		from = start + 1
+	}
+	return false
+}
+
+func wordRuneBefore(s string, i int) bool {
+	r, _ := utf8.DecodeLastRuneInString(s[:i])
+	return i > 0 && (unicode.IsLetter(r) || unicode.IsDigit(r))
+}
+
+func wordRuneAt(s string, i int) bool {
+	r, _ := utf8.DecodeRuneInString(s[i:])
+	return i < len(s) && (unicode.IsLetter(r) || unicode.IsDigit(r))
+}
 
 func containsFold(s, sub string) bool {
 	sub = strings.TrimSpace(sub)

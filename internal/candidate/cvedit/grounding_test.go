@@ -143,3 +143,20 @@ func TestGroundingDoesNotApplyToTheCandidate(t *testing.T) {
 		t.Fatalf("the candidate's own words were checked: %v", err)
 	}
 }
+
+func TestGroundingLetsAShortBulletChangeItsVerb(t *testing.T) {
+	if err, _ := groundingEdit(t, Evidence{Text: "Developed REST APIs"}, Op{Kind: OpInsert,
+		Path: mustParse(t, "experience[0].bullets[0]"), Value: "Built REST APIs"}); err != nil {
+		t.Fatalf("a short rephrased bullet was refused for its opening verb: %v", err)
+	}
+}
+
+func TestGroundingMatchesAnotherEmployerOnlyAsAWord(t *testing.T) {
+	repo := newFakeRepo()
+	repo.state.Experience[1].Company = "Meta"
+	e, _ := newEditor(repo, citedBank{"ev": {Text: "Implemented metadata indexing", Company: "Acme"}})
+	if err := agentEdit(t, e, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"), EvidenceID: "ev",
+		Value: "Implemented metadata indexing"}); err != nil {
+		t.Fatalf("a word containing another employer's name was refused: %v", err)
+	}
+}
