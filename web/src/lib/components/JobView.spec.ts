@@ -27,7 +27,7 @@ vi.mock('#lib/auth.svelte.js', () => ({
 }));
 vi.mock('#lib/analytics.js', () => ({ track() {} }));
 
-const deferredReport = vi.hoisted(() => Promise.withResolvers<void>());
+const deferredReport = vi.hoisted(() => Promise.withResolvers<undefined>());
 vi.mock('./ReportDialog.svelte', async (importOriginal) => {
   await deferredReport.promise;
   return importOriginal();
@@ -182,7 +182,7 @@ it('only opens a report for the job the user clicked', async () => {
   if (!firstReport) throw new Error('Missing first job report button');
   await fireEvent.click(firstReport);
   await view.rerender({ job: { ...job, public_slug: 'another-job', company_slug: '' } });
-  deferredReport.resolve();
+  deferredReport.resolve(undefined);
   await import('./ReportDialog.svelte');
   await tick();
   expect(screen.queryByRole('dialog')).toBeNull();
