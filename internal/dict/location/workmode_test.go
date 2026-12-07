@@ -29,6 +29,8 @@ func TestWorkModeFromDescription(t *testing.T) {
 		{"on-site only", "This job is on-site only.", "onsite"},
 		{"must be on-site", "Candidates must be on-site in our HQ.", "onsite"},
 		{"in-office position", "An in-office position in Munich.", "onsite"},
+		{"full-time onsite", "Full-Time Onsite - Monday to Friday", "onsite"},
+		{"full time onsite", "Full Time Onsite - Monday to Friday", "onsite"},
 
 		// Priority — hybrid beats remote when both appear.
 		{"hybrid beats remote", "A hybrid role with some remote days.", "hybrid"},
@@ -169,6 +171,16 @@ func TestWorkModeFromDescriptionHomeWorkingOptionsAndWeekLimit(t *testing.T) {
 		{"This role is an exciting work-from-home opportunity.", "remote"},
 		{"We offer work from home options for employees.", ""},
 		{"This is an on-site role. Benefits include work-from-home flexibility.", "onsite"},
+		// freehire#5272: the home working is bounded in time, so it is a perk, not the arrangement.
+		{"Full-Time Onsite - Monday to Friday. Flexibility to work from home during holiday periods.", "onsite"},
+		{"Flexibility to work from home during holiday periods.", ""},
+		{"Flexibility to work from home during the school holidays.", ""},
+		{"You may work from home occasionally.", ""},
+		{"You may work from home when needed.", ""},
+		{"You may work from home on Fridays.", ""},
+		// Unbounded home working still states the arrangement.
+		{"You will work from home during the week.", "remote"},
+		{"You may work from home during your first week.", "remote"},
 		{"We offer work from home opportunities. In this role, you will work from home every day.", "remote"},
 		{"Flex Week: Work from home up to 2 days/week (depending on your team's needs)", ""},
 		{"Work from home up to 3 days/week", ""},

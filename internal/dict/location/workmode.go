@@ -40,6 +40,7 @@ var descriptionWorkModePhrases = []struct {
 		"on-site position", "onsite position", "in-office position",
 		"work from our office", "based in our office", "based in the office",
 		"on-site role", "onsite role",
+		"full-time onsite", "full time onsite", "full-time on-site",
 	}},
 }
 
@@ -194,6 +195,10 @@ func phraseMatches(text, p string) bool {
 
 var boundedHomeWeek = regexp.MustCompile(`^ up to (?:[1-4]|one|two|three|four) days?(?:\s*/\s*| per | a )week\b`)
 
+// boundedHomeOccasion qualifies "work from home" as an allowance rather than the arrangement:
+// "work from home during holiday periods", "occasionally", "on fridays".
+var boundedHomeOccasion = regexp.MustCompile(`^(?: during (?:the )?(?:school |annual )?(?:holidays?|holiday periods?|term breaks?|breaks)| occasionally| when needed| on (?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|weekdays)| some days)\b`)
+
 // homeWorkingRole matches the text before "work from home opportunity" when the sentence
 // states the role itself ("this is a great work from home opportunity"), allowing a few
 // modifiers between the article and the phrase.
@@ -206,7 +211,8 @@ func homeWorkingPerk(before, after string) bool {
 	if opensWithNoun(after, []string{"opportunity"}) {
 		return !homeWorkingRole.MatchString(before)
 	}
-	return opensWithNoun(after, homeWorkingPerks) || boundedHomeWeek.MatchString(after)
+	return opensWithNoun(after, homeWorkingPerks) || boundedHomeWeek.MatchString(after) ||
+		boundedHomeOccasion.MatchString(after)
 }
 
 // travelPerkPhrases are the remote-family phrases that are ALSO a common idiom for a bounded
