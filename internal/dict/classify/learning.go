@@ -1,6 +1,14 @@
 package classify
 
 var learningCategoryTable = []aliasEntry{
+	// Claim the full compound before the shorter L&D aliases in multi-category matches.
+	{"machine learning operations", "ml_ai"},
+	{"deep learning operations", "ml_ai"},
+	{"machine learning design", "ml_ai"},
+	{"deep learning design", "ml_ai"},
+	{"machine learning strategy", "ml_ai"},
+	{"deep learning strategy", "ml_ai"},
+
 	{"learning strategy", "learning_strategy"},
 	{"learning strategist", "learning_strategy"},
 	{"learning transformation", "learning_strategy"},

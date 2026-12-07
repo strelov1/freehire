@@ -1,10 +1,5 @@
 # Knowledge update history
 
-## 2026-12-07
-
-- Documented the Learning & Development categories and how their group filter
-  connects to title classification and skill tagging.
-
 ## 2026-11-30
 
 Regexp and JSON go through `internal/platform/regexp` and `internal/platform/json`, which

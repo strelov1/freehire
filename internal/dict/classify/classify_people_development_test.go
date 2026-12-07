@@ -50,6 +50,7 @@ func TestPeopleDevelopmentTitles(t *testing.T) {
 		{"Digital Learning Designer", "digital_learning", ""},
 		{"E-Learning Designer", "digital_learning", ""},
 		{"Asst Dir Learning Strategy", "learning_strategy", ""},
+		{"Learning Operations Specialist", "learning_strategy", ""},
 		{"Sr. Tech Learning Programs Specialist", "learning_strategy", "senior"},
 	}
 	for _, c := range cases {
@@ -189,11 +190,14 @@ func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
 	}
 }
 
-func TestLearningDesignCategories(t *testing.T) {
+func TestLearningCategories(t *testing.T) {
 	for title, category := range map[string]string{
-		"Digital Learning Designer": "digital_learning",
-		"E-Learning Designer":       "digital_learning",
-		"Learning Designer":         "instructional_design",
+		"Digital Learning Designer":            "digital_learning",
+		"E-Learning Designer":                  "digital_learning",
+		"Learning Designer":                    "instructional_design",
+		"Machine Learning Operations Engineer": "ml_ai",
+		"Machine Learning Design":              "ml_ai",
+		"Deep Learning Strategy":               "ml_ai",
 	} {
 		if got := Categories(title); !slices.Equal(got, []string{category}) {
 			t.Errorf("Categories(%q) = %v, want [%s]", title, got, category)
