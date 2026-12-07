@@ -4,10 +4,11 @@ import ProfileForm from './ProfileForm.svelte';
 
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/') } }));
 
-const { extractResumeProfile, getPhoto, mergeResumeExtraction } = vi.hoisted(() => ({
+const { extractResumeProfile, getPhoto, mergeResumeExtraction, refresh } = vi.hoisted(() => ({
   extractResumeProfile: vi.fn(),
   getPhoto: vi.fn(),
   mergeResumeExtraction: vi.fn(),
+  refresh: vi.fn(),
 }));
 
 vi.mock('#lib/api.js', async (importOriginal) => {
@@ -18,6 +19,7 @@ vi.mock('#lib/api.js', async (importOriginal) => {
 vi.mock('#lib/profile.svelte.js', () => ({
   profileStore: {
     mergeResumeExtraction,
+    refresh,
   },
 }));
 
@@ -35,6 +37,23 @@ beforeEach(() => {
 });
 
 describe('ProfileForm', () => {
+  it('reads back the profile the server filled from the CV instead of merging it again', async () => {
+    extractResumeProfile.mockReset().mockResolvedValue({
+      skills: ['rust'],
+      categories: ['backend'],
+      profile: { added_skills: 1, added_specializations: 1, dropped_specializations: 0 },
+    });
+    refresh.mockReset().mockResolvedValue(undefined);
+    const onSaved = vi.fn();
+    render(ProfileForm, { props: { hasCv: false, onSaved } });
+
+    await uploadResume(new File(['pdf'], 'cv.pdf', { type: 'application/pdf' }));
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+
+    expect(refresh).toHaveBeenCalled();
+    expect(mergeResumeExtraction).not.toHaveBeenCalled();
+  });
+
   it('calls onSaved after a CV re-upload merges new skills into an existing profile', async () => {
     extractResumeProfile.mockReset().mockResolvedValue({ skills: ['rust'], categories: [] });
     const onSaved = vi.fn();

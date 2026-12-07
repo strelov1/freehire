@@ -13,6 +13,8 @@
   import FilterEdgeTab from '#lib/components/FilterEdgeTab.svelte';
   import States from '#lib/components/States.svelte';
   import { profileStore } from '#lib/profile.svelte.js';
+  import { currentUser } from '#lib/auth.svelte.js';
+  import { draftUpload, roastArrival, roastDraft, type RoastDraft } from '#lib/roastDraft.js';
   import type { ATSResponse, FacetCounts } from '#lib/types.js';
   import { Button } from '#lib/ui/index.js';
   import { messages } from './messages';
@@ -20,9 +22,9 @@
   import { t } from '#lib/i18n/t.js';
 
   // CV readiness: the ATS-readiness score and the optional AI review, scored against a
-  // role the reader picks. Reachable by URL only — not one of the profile's views (see
-  // /my/profile's toolbar), and not linked from anywhere in the product yet. Kept because
-  // the report is still worth having, not because anything points to it.
+  // role the reader picks. Not one of the profile's views (see /my/profile's toolbar); the
+  // one way in is /roast's sign-up CTA, which lands the new account here with the CV it
+  // checked (#lib/roastDraft), stored and folded into the profile on arrival.
   //
   // `@my` in the filename resets past `my/profile/+layout.svelte` (the section tab strip
   // and its "no profile yet" gate — both wrong here) straight to `my/+layout.svelte`,
@@ -90,9 +92,53 @@
   // then build the filter from whatever it found.
   let profileSettled = $state(false);
   onMount(() => {
-    void profileStore.ensureLoaded().then(() => (profileSettled = true));
+    void arrive();
     return () => filters?.dispose();
   });
+
+  // The CV checked on /roast, when this browser just came from there. Carried at once into
+  // the account that sign-up created; offered to one that existed before (see roastArrival).
+  let carrying = $state(false);
+  let carryFailed = $state(false);
+  let offered = $state.raw<RoastDraft | null>(null);
+
+  async function arrive() {
+    const draft = await roastDraft.take();
+    if (draft) {
+      const created = Date.parse(currentUser()?.created_at ?? '');
+      const action = roastArrival(draft, {
+        accountCreatedAt: Number.isNaN(created) ? null : created,
+        now: Date.now(),
+      });
+      if (action === 'carry') await saveDraft(draft);
+      else if (action === 'offer') offered = draft;
+    }
+    await profileStore.ensureLoaded();
+    profileSettled = true;
+  }
+
+  // Store the CV: the upload also fills the profile from it (server-side), so the profile is
+  // read back before the comparison role is seeded from it.
+  async function saveDraft(draft: RoastDraft) {
+    carrying = true;
+    carryFailed = false;
+    try {
+      await api.extractResumeProfile(draftUpload(draft));
+      await profileStore.refresh();
+    } catch {
+      carryFailed = true;
+    } finally {
+      carrying = false;
+    }
+  }
+
+  async function acceptOffer() {
+    const draft = offered;
+    offered = null;
+    if (!draft) return;
+    await saveDraft(draft);
+    void reload();
+  }
 
   // Build the filter once, after the profile read settles, never on a plain edit — so
   // refining the comparison role survives a skills/role save. No profile → no seeded
@@ -160,9 +206,27 @@
 
 <div class="flex gap-6">
   <main class="flex min-w-0 flex-1 flex-col gap-6">
+    {#if carryFailed}
+      <p class="text-sm text-muted-foreground">{s.carry.failed}</p>
+    {/if}
+    {#if offered}
+      <div class="flex flex-col items-start gap-3 rounded-xl border border-border p-4">
+        <div>
+          <p class="text-sm font-medium">{s.carry.offerTitle}</p>
+          <p class="text-sm text-muted-foreground">{s.carry.offerBody}</p>
+        </div>
+        <div class="flex gap-2">
+          <Button variant="primary" onclick={() => void acceptOffer()}>{s.carry.save}</Button>
+          <Button variant="ghost" onclick={() => (offered = null)}>{s.carry.dismiss}</Button>
+        </div>
+      </div>
+    {/if}
+    {#if carrying}
+      <p class="text-sm text-muted-foreground">{s.carry.saving}</p>
+    {/if}
     {#if loadError}
       <States state="error" message={s.loadError} />
-    {:else if ats === null}
+    {:else if ats === null || carrying}
       <States state="loading" />
     {:else if ats.has_cv && ats.report}
       <div class="flex flex-col gap-5">

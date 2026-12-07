@@ -21,7 +21,6 @@ import (
 	"github.com/strelov1/freehire/internal/candidate/resumeextract"
 	classifydict "github.com/strelov1/freehire/internal/dict/classify"
 	"github.com/strelov1/freehire/internal/dict/skilltag"
-	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/identity/userprofile"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/llm"
@@ -202,45 +201,6 @@ func resumeProfile(text string) cvProfile {
 		Seniority:  classifydict.Parse(head).Seniority,
 		Categories: categories,
 	}
-}
-
-// ExtractResumeProfile turns an uploaded résumé into skill slugs, a seniority grade and
-// categories via the dictionaries (no LLM). It accepts a PDF (multipart field "file") or text
-// (JSON {text}), dispatched by Content-Type. For a signed-in caller with S3 configured it also
-// stores the résumé, best-effort (a hiccup must not fail extraction); a signed-out caller's
-// bytes die with the request. Oversize bodies are rejected by the global BodyLimit (413).
-func (h *resumeHandlers) ExtractResumeProfile(c *fiber.Ctx) error {
-	userID, signedIn := auth.UserID(c)
-	if !signedIn {
-		if err := refuseEncodedBody(c); err != nil {
-			return err
-		}
-	}
-
-	up, err := readResumeUpload(c)
-	if err != nil {
-		return err
-	}
-	if strings.TrimSpace(up.Text) == "" {
-		return fiber.NewError(fiber.StatusBadRequest, errResumeNoText)
-	}
-
-	prof := resumeProfile(up.Text)
-
-	if signedIn && h.resume.Enabled() {
-		// Best-effort: log (never the résumé bytes) and still return the profile.
-		if _, err := h.storeCV(c.Context(), userID, up); err != nil {
-			log.Printf("resume: store on extract failed for user %d: %v", userID, err)
-		}
-	}
-
-	// skills and categories are always arrays (possibly empty) so the client can treat
-	// them uniformly; seniority is omitted when unresolved so a client never sees a guess.
-	data := fiber.Map{"skills": prof.Skills, "categories": prof.Categories}
-	if prof.Seniority != "" {
-		data["seniority"] = prof.Seniority
-	}
-	return c.JSON(fiber.Map{"data": data})
 }
 
 // newResumeMeta builds the wire shape for résumé status. UploadedAt is RFC3339 or nil;

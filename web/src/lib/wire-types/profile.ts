@@ -71,6 +71,16 @@ export interface ResumeProfile {
   skills: string[];
   categories: string[];
   seniority?: string;
+  /** What a signed-in upload added to the profile (the server folds every signed-in CV into
+   *  it, creating one when there is none). Absent for a guest, or when that merge failed. */
+  profile?: ResumeProfileMerge;
+}
+
+/** Counts from the server's CV-into-profile merge (userprofile.ResumeMerge). */
+export interface ResumeProfileMerge {
+  added_skills: number;
+  added_specializations: number;
+  dropped_specializations: number;
 }
 
 /** The read-only structured résumé parsed from the uploaded CV by the LLM. */

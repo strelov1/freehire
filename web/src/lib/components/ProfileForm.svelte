@@ -12,7 +12,8 @@
   import HeadshotField from './HeadshotField.svelte';
 
   // Photo and CV management. Roles, skills and location autosave in their own
-  // sections; a CV import merges its extracted skills and roles into the same profile.
+  // sections; a CV import merges its extracted skills and roles into the same profile
+  // (server-side, see ExtractResumeProfile).
   let {
     hasCv,
     uploadedAt = null,
@@ -71,11 +72,20 @@
       track('cv_upload', { ok: true, origin: 'profile' });
       onCvUploaded?.();
 
-      const {
-        addedSkills,
-        addedSpecializations: addedSpecs,
-        droppedSpecializations: cappedSpecs,
-      } = await profileStore.mergeResumeExtraction(cv.skills, cv.categories);
+      // The server already folded the CV into the profile; read the result back. Only when
+      // that merge failed does the form merge from its own copy.
+      let merged: { addedSkills: number; addedSpecializations: number; droppedSpecializations: number };
+      if (cv.profile) {
+        await profileStore.refresh();
+        merged = {
+          addedSkills: cv.profile.added_skills,
+          addedSpecializations: cv.profile.added_specializations,
+          droppedSpecializations: cv.profile.dropped_specializations,
+        };
+      } else {
+        merged = await profileStore.mergeResumeExtraction(cv.skills, cv.categories);
+      }
+      const { addedSkills, addedSpecializations: addedSpecs, droppedSpecializations: cappedSpecs } = merged;
 
       if (addedSkills > 0 || addedSpecs > 0) {
         onSaved?.();
