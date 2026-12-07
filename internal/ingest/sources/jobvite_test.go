@@ -28,6 +28,10 @@ func jobviteListingHTML(board string, codes ...string) string {
 	return b.String()
 }
 
+// jobvitePostedDate is the datePosted every fixture states: a recent day, so the fixtures stay
+// inside jobviteMaxAge however long after it was written the suite runs.
+var jobvitePostedDate = time.Now().UTC().AddDate(0, 0, -30).Truncate(24 * time.Hour)
+
 // jobviteDetailHTML is a Jobvite job page: server-rendered HTML whose payload we read is the
 // schema.org JobPosting ld+json. jobLocation is an ARRAY (the shape Jobvite emits), the
 // description is RAW HTML (not entity-escaped) embedding a <script> that sanitizeHTML must
@@ -39,7 +43,7 @@ func jobviteDetailHTML(title, code string) string {
 "title":"` + title + `",
 "identifier":"` + code + `",
 "description":"<p>Build books.</p><script>alert(1)<\/script>",
-"datePosted":"2026-06-30",
+"datePosted":"` + jobvitePostedDate.Format("2006-01-02") + `",
 "employmentType":"Full-Time",
 "hiringOrganization":{"@type":"Organization","name":"Hachette (schema.org)"},
 "jobLocation":[{"@type":"Place","address":{"@type":"PostalAddress",
@@ -51,7 +55,7 @@ func jobviteDetailHTML(title, code string) string {
 // jobviteDetailHTMLNoDate is a job page whose JobPosting states no datePosted, which parseDate
 // reads as undated.
 func jobviteDetailHTMLNoDate(title, code string) string {
-	return strings.Replace(jobviteDetailHTML(title, code), `"datePosted":"2026-06-30",`, "", 1)
+	return strings.Replace(jobviteDetailHTML(title, code), `"datePosted":"`+jobvitePostedDate.Format("2006-01-02")+`",`, "", 1)
 }
 
 // jobviteRemoteSingleLocationHTML is a job page whose jobLocation is a SINGLE object (not an
@@ -62,7 +66,7 @@ func jobviteRemoteSingleLocationHTML(title, code string) string {
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"JobPosting",
 "title":"` + title + `","identifier":"` + code + `",
-"description":"<p>Work anywhere.</p>","datePosted":"2026-07-01",
+"description":"<p>Work anywhere.</p>","datePosted":"` + jobvitePostedDate.Format("2006-01-02") + `",
 "jobLocation":{"@type":"Place","address":{"@type":"PostalAddress",
 "addressLocality":"Remote","addressCountry":"United States"}}}
 </script></body></html>`
@@ -144,8 +148,8 @@ func TestJobviteFetchListingThenDetailAndMaps(t *testing.T) {
 	if !strings.Contains(j.Description, "Build books") {
 		t.Errorf("Description lost real content: %q", j.Description)
 	}
-	if j.PostedAt == nil || !j.PostedAt.Equal(time.Date(2026, 6, 30, 0, 0, 0, 0, time.UTC)) {
-		t.Errorf("PostedAt = %v, want 2026-06-30", j.PostedAt)
+	if j.PostedAt == nil || !j.PostedAt.Equal(jobvitePostedDate) {
+		t.Errorf("PostedAt = %v, want %v", j.PostedAt, jobvitePostedDate)
 	}
 	if j.Remote {
 		t.Errorf("Remote = true, want false for a New York location")
@@ -261,7 +265,7 @@ func TestJobviteDropsPostingsOlderThanMaxAge(t *testing.T) {
 		return time.Now().UTC().Add(-d).Format("2006-01-02")
 	}
 	detail := func(code, date string) string {
-		return strings.Replace(jobviteDetailHTML("Editorial Assistant", code), "2026-06-30", date, 1)
+		return strings.Replace(jobviteDetailHTML("Editorial Assistant", code), jobvitePostedDate.Format("2006-01-02"), date, 1)
 	}
 	fake := (&routedHTTP{}).
 		route("/"+board+"/jobs", jobviteListingHTML(board, "freshFresh11", "oldOldOld22", "noDateDate33")).
