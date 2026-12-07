@@ -34,7 +34,7 @@ func (a *API) mountRoutes(app *fiber.App, api fiber.Router, mw middleware, contr
 	// Job search surfaces first: their literal /jobs/* routes must precede the
 	// /jobs/:slug param route so they are not read as slugs (see searchHandlers).
 	h.searchHandlers.register(api, mw, contract)
-	h.suggestHandlers.register(api, contract)
+	h.SuggestHandlers.Register(api, contract)
 	h.dictionaryHandlers.register(api, mw, contract)
 	// Beside the search it builds a filter for, though it shares none of its
 	// dependencies: interpretation needs a model and the caller's profile, not the

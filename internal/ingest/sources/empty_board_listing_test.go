@@ -23,7 +23,7 @@ var emptyBoardListingAdapters = map[string]struct {
 	"lever":          {func(f *fakeHTTP) Source { return ats.NewLever(f) }, `[]`, []string{`null`}},
 	"workable":       {func(f *fakeHTTP) Source { return NewWorkable(f) }, `{"name":"Acme","description":"","jobs":[]}`, []string{`{}`, `{"name":"Acme"}`, `{"jobs":null}`}},
 	"recruitee":      {func(f *fakeHTTP) Source { return ats.NewRecruitee(f) }, `{"offers":[]}`, []string{`{}`, `{"offers":null}`}},
-	"breezy":         {func(f *fakeHTTP) Source { return NewBreezy(f) }, `[]`, []string{`null`}},
+	"breezy":         {func(f *fakeHTTP) Source { return ats.NewBreezy(f) }, `[]`, []string{`null`}},
 	"bamboohr":       {func(f *fakeHTTP) Source { return NewBambooHR(f) }, `{"meta":{"totalCount":0},"result":[]}`, []string{`{}`, `{"meta":{"totalCount":0}}`, `{"result":null}`}},
 	"workday":        {func(f *fakeHTTP) Source { return NewWorkday(f) }, `{"total":0,"jobPostings":[],"facets":[]}`, []string{`{}`, `{"total":0}`, `{"jobPostings":null}`, `{"total":5,"jobPostings":[]}`}},
 	"beehire":        {func(f *fakeHTTP) Source { return NewBeehire(f) }, `{"campaigns":[]}`, []string{`{}`, `{"campaigns":null}`}},

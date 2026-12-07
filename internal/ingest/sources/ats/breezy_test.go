@@ -1,40 +1,16 @@
-package sources
+package ats
 
 import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
 func TestBreezyProvider(t *testing.T) {
 	if got := NewBreezy(nil).Provider(); got != "breezy" {
 		t.Errorf("Provider() = %q, want %q", got, "breezy")
-	}
-}
-
-// Breezy earns fullBoardListing because the /json listing is a single unpaginated request
-// returning the board's whole postings array, so a listing failure aborts the whole Fetch.
-// Detail fetches are best-effort per posting.
-func TestBreezyMarkers(t *testing.T) {
-	s := NewBreezy(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("breezy should implement the fullBoardListing marker")
-	}
-}
-
-func TestBreezyRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["breezy"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include breezy")
-	}
-}
-
-// A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestBreezyMarkers' fullBoardListing claim rests on. An unrouted
-// fake (no /json route) fails exactly as a real listing error would.
-func TestBreezyFetchPropagatesAListingError(t *testing.T) {
-	fake := &routedHTTP{}
-	if _, err := NewBreezy(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {
-		t.Fatal("Fetch succeeded despite a listing error")
 	}
 }
 
@@ -47,8 +23,20 @@ func jobPostingHTML(title, desc string) string {
 		`</script></head><body>page</body></html>`
 }
 
+// A listing fetch failure must abort the whole Fetch, never return a partial result as
+// success — the property TestBreezyMarkers' fullBoardListing claim rests on. An unrouted
+// fake (no /json route) fails exactly as a real listing error would.
+func TestBreezyFetchPropagatesAListingError(t *testing.T) {
+	fake := &pageHTTP{}
+	if _, err := NewBreezy(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {
+		t.Fatal("Fetch succeeded despite a listing error")
+	}
+}
+
+// Breezy server-renders; the adapter reads only the description from it.
+
 func TestBreezyFetchListsAndFetchesDetail(t *testing.T) {
-	fake := (&routedHTTP{}).
+	fake := (&pageHTTP{}).
 		route("/p/52-senior-designer", jobPostingHTML("Senior Designer", "<p>Do the design.</p>")).
 		route("/p/53-remote-engineer", jobPostingHTML("Remote Engineer", "<p>Work anywhere.</p>")).
 		route("/json", `[
@@ -64,7 +52,7 @@ func TestBreezyFetchListsAndFetchesDetail(t *testing.T) {
 			 "published_date": "2025-02-01T00:00:00.000Z"}
 		]`)
 
-	jobs, err := NewBreezy(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewBreezy(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Acme", Provider: "breezy", Board: "acme",
 	})
 	if err != nil {
@@ -74,7 +62,7 @@ func TestBreezyFetchListsAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
+	byID := map[string]kit.Job{}
 	for _, j := range jobs {
 		byID[j.ExternalID] = j
 	}
@@ -110,22 +98,12 @@ func TestBreezyFetchListsAndFetchesDetail(t *testing.T) {
 	}
 }
 
-func TestBreezyRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["breezy"]
-	if !ok {
-		t.Fatal("All() missing provider breezy")
-	}
-	if s.Provider() != "breezy" {
-		t.Errorf("All()[breezy].Provider() = %q", s.Provider())
-	}
-}
-
 // A page that answered but carries no JobPosting yields no description, so the posting is
 // still not stored — but it is MARKED rather than dropped. The one cause that would explain an
 // empty page across a whole board is Breezy changing its markup, and reading that as "every
 // posting is gone" is a mass-close of a live board.
 func TestBreezyPositionWithoutDescriptionIsMarkedNotDropped(t *testing.T) {
-	fake := (&routedHTTP{}).
+	fake := (&pageHTTP{}).
 		route("/p/52-designer", jobPostingHTML("Designer", "<p>Real work.</p>")).
 		route("/p/53-broken", `<html><head></head><body>no job posting here</body></html>`).
 		route("/json", `[
@@ -137,7 +115,7 @@ func TestBreezyPositionWithoutDescriptionIsMarkedNotDropped(t *testing.T) {
 			 "published_date": "2025-01-14T00:00:00.000Z"}
 		]`)
 
-	jobs, err := NewBreezy(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewBreezy(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Acme", Provider: "breezy", Board: "acme",
 	})
 	if err != nil {

@@ -1,8 +1,10 @@
-package sources
+package kit
 
 import (
-	"context"
+	"strings"
 	"testing"
+
+	"golang.org/x/net/html"
 )
 
 // Live-verified on cryptocurrencyjobs.co: its JobPosting ld+json embeds the description with
@@ -13,15 +15,14 @@ func TestLdJobPostingToleratesRawNewlineInDescription(t *testing.T) {
 		"{\"@context\":\"https://schema.org/\",\"@type\":\"JobPosting\",\"title\":\"Engineer\"," +
 		"\"description\":\"Line one.\nLine two.\"}" +
 		`</script></head><body>page</body></html>`
-	fake := (&routedHTTP{}).route("/job", page)
-	node, err := fake.GetHTML(context.Background(), "https://example.com/job")
+	node, err := html.Parse(strings.NewReader(page))
 	if err != nil {
-		t.Fatalf("GetHTML: %v", err)
+		t.Fatalf("Parse: %v", err)
 	}
 	var p struct {
 		Description string `json:"description"`
 	}
-	if !ldJobPosting(node, &p) {
+	if !LDJobPosting(node, &p) {
 		t.Fatal("ldJobPosting returned false, want it to tolerate the raw newline")
 	}
 	if p.Description != "Line one.\nLine two." {
