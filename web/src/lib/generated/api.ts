@@ -2300,6 +2300,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{slug}/viewed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a job page as viewed in a browser.
+         * @description The job page's beacon, sent from the browser once it has loaded. A visit by a person
+         *     may queue a stale LinkedIn posting for a liveness re-check; a bot's visit does not.
+         *     Always answers `204`, whatever the slug, so it tells nothing about a job.
+         */
+        post: operations["markJobViewed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{slug}/vote": {
         parameters: {
             query?: never;
@@ -17681,6 +17703,36 @@ export interface operations {
                         data: components["schemas"]["Interaction"];
                     };
                 };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    markJobViewed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`) */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no content to send for this request, but the headers may be useful. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An unexpected error response. */
             default: {

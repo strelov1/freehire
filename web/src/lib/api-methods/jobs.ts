@@ -55,6 +55,12 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
     return requestData<Job[]>(`/api/v1/jobs/${slug}/similar`);
   }
 
+  /** The job page's beacon, sent once the page has loaded in a browser: a person's view may
+   *  queue a stale LinkedIn posting for a liveness re-check. Always 204; the answer is ignored. */
+  async function markJobViewed(slug: string): Promise<void> {
+    await call(`/api/v1/jobs/${encodeURIComponent(slug)}/viewed`, { method: 'POST' });
+  }
+
   /** Up to three people who recruit for the job's company. Paid: 402 without a plan or with
    *  today's allowance spent; a job already opened is free. 503 when the lookup is down. */
   async function findRecruiterContacts(slug: string): Promise<RecruiterContact[]> {
@@ -351,6 +357,7 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
     getResumeReviewPosting,
     getJob,
     getSimilarJobs,
+    markJobViewed,
     findRecruiterContacts,
     getApplyForm,
     getDirectApplyForm,
