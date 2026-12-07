@@ -133,8 +133,8 @@ var platformLabelPatternsByApex = map[string]*regexp.Regexp{
 var paradoxSite = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
 // smartrecruitersPosting matches a SmartRecruiters posting segment: the posting id (numeric or a
-// UUID) followed by the title slug.
-var smartrecruitersPosting = regexp.MustCompile(`^(?:[0-9]{6,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-`)
+// UUID) followed by the title slug, or a numeric id alone.
+var smartrecruitersPosting = regexp.MustCompile(`^(?:[0-9]{6,}(?:-|$)|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-)`)
 
 // smartrecruitersOneClick matches the one-click apply form the Apply button leads to, whose
 // path names the employer rather than starting with it:

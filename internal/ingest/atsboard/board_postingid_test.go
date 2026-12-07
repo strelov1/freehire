@@ -34,6 +34,8 @@ func TestPostingID(t *testing.T) {
 		{"smartrecruiters id under 6 digits is not a posting", "smartrecruiters", "https://jobs.smartrecruiters.com/BHFT/12345-senior-compliance-officer", ""},
 		// teamtailor: <host>/jobs/<numeric id>[-<title slug>]
 		{"teamtailor posting", "teamtailor", "https://acme.teamtailor.com/jobs/1234567-senior-engineer", "1234567"},
+		{"teamtailor application page", "teamtailor", "https://acme.teamtailor.com/jobs/1234567-senior-engineer/apply", "1234567"},
+		{"teamtailor application page without a slug", "teamtailor", "https://acme.teamtailor.com/jobs/1234567/apply", "1234567"},
 		{"teamtailor posting without a slug", "teamtailor", "https://acme.teamtailor.com/jobs/1234567", "1234567"},
 		{"teamtailor id outside /jobs/ is not a posting", "teamtailor", "https://acme.teamtailor.com/pages/1234567", ""},
 		{"teamtailor slug-only path", "teamtailor", "https://acme.teamtailor.com/jobs/senior-engineer", ""},

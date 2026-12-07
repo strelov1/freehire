@@ -10,6 +10,8 @@ func TestTwinIdentity(t *testing.T) {
 		{"lever apply path", "https://jobs.lever.co/offchainlabs/52c01c91-915c-4076-98f5-000000000000/apply", "lever|offchainlabs:52c01c91-915c-4076-98f5-000000000000"},
 		{"greenhouse", "https://job-boards.greenhouse.io/alpaca/jobs/5745893004", "greenhouse|alpaca:5745893004"},
 		{"smartrecruiters", "https://jobs.smartrecruiters.com/BHFT/744000139104759-senior-compliance-officer", "smartrecruiters|BHFT:744000139104759"},
+		{"smartrecruiters bare id behind a locale", "https://jobs.smartrecruiters.com/ni/BHFT/744000139104759", "smartrecruiters|BHFT:744000139104759"},
+		{"teamtailor application page", "https://acme.teamtailor.com/jobs/1234567/apply", "teamtailor|acme.teamtailor.com:1234567"},
 		{"teamtailor board is the host", "https://acme.teamtailor.com/jobs/1234567-senior-engineer", "teamtailor|acme.teamtailor.com:1234567"},
 		// Unresolvable: no twin can be looked up, so the relay stays with the age rule.
 		{"recruitee url carries only a slug", "https://acme.recruitee.com/o/senior-engineer-abc123", ""},
