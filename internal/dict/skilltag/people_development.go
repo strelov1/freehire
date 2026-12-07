@@ -173,7 +173,7 @@ var engineeringServiceDesignRE = regexp.MustCompile(
 		`(?:(?:rest|restful|grpc|web|backend|soap|apis?|software)(?:[^\p{L}\p{N}]|$)|micross?ervi\p{L}*)`)
 
 var machineLearningMethodRE = regexp.MustCompile(
-	`\b(?:machine|deep|reinforcement|federated|statistical)[-_\s]+learning[-_\s]+(?:design|strateg(?:y|ies)|evaluation)`)
+	`\b(?:machine|deep|reinforcement|federated|statistical|supervised|unsupervised|transfer)[-_\s]+learning[-_\s]+(?:design|strateg(?:y|ies)|evaluation|analytics)`)
 
 // paymentFacilitatorRE is the payment facilitator (PayFac) of card acquiring.
 var paymentFacilitatorRE = regexp.MustCompile(`\bpayments?[-_\s]+facilitators?\b|\bfacilitador(?:a|es)?\s+de\s+pag(?:os?|amentos?)\b|\bfacilitat(?:eur|rice)s?\s+de\s+paiements?\b`)

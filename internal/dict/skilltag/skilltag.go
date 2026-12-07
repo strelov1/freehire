@@ -330,6 +330,7 @@ var phraseGates = map[string]phraseGate{
 	"service-design":         {excludes: engineeringServiceDesignRE},
 	"learning-design":        {excludes: machineLearningMethodRE},
 	"learning-strategy":      {excludes: machineLearningMethodRE},
+	"learning-analytics":     {excludes: machineLearningMethodRE},
 	"training-evaluation":    {excludes: machineLearningMethodRE},
 	"facilitation":           {excludes: paymentFacilitatorRE},
 	"leadership-development": {excludes: leadershipDevelopmentPerkRE},
