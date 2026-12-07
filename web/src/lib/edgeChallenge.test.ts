@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isEdgeChallenge, reloadForChallenge } from './edgeChallenge';
+import { BEFORE_EDGE_RELOAD, isEdgeChallenge, reloadForChallenge } from './edgeChallenge';
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -30,6 +30,17 @@ describe('reloadForChallenge', () => {
     expect(reloadForChallenge({ storage, now: 1_030_000, reload })).toBe(false);
     expect(reloadForChallenge({ storage, now: 1_061_000, reload })).toBe(true);
     expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets a draft block automatic recovery until the draft is cleared', () => {
+    const events = new EventTarget();
+    events.addEventListener(BEFORE_EDGE_RELOAD, (event) => event.preventDefault(), { once: true });
+    const reload = vi.fn();
+    const env = { storage: memoryStorage(), now: 1_000_000, reload, events };
+    expect(reloadForChallenge(env)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(reloadForChallenge(env)).toBe(true);
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('does nothing outside a browser', () => {

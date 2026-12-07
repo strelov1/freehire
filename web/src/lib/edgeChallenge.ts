@@ -10,6 +10,8 @@
 // At most one reload a minute: if the challenge keeps coming back right after a reload (a
 // browser that cannot pass it), the page shows its ordinary error instead of reloading forever.
 
+export const BEFORE_EDGE_RELOAD = 'freehire:before-edge-reload';
+
 const RELOADED_AT_KEY = 'freehire:edge-challenge-reload';
 const MIN_INTERVAL_MS = 60_000;
 
@@ -22,12 +24,18 @@ interface ReloadEnv {
   storage: Pick<Storage, 'getItem' | 'setItem'>;
   now: number;
   reload: () => void;
+  events?: Pick<EventTarget, 'dispatchEvent'>;
 }
 
 function browserEnv(): ReloadEnv | null {
   if (typeof window === 'undefined') return null;
   try {
-    return { storage: window.sessionStorage, now: Date.now(), reload: () => window.location.reload() };
+    return {
+      storage: window.sessionStorage,
+      now: Date.now(),
+      reload: () => window.location.reload(),
+      events: window,
+    };
   } catch {
     return null; // sessionStorage refused (privacy mode): no loop guard, so no reload
   }
@@ -39,6 +47,7 @@ export function reloadForChallenge(env: ReloadEnv | null = browserEnv()): boolea
   try {
     const last = Number(env.storage.getItem(RELOADED_AT_KEY));
     if (last && env.now - last < MIN_INTERVAL_MS) return false;
+    if (env.events?.dispatchEvent(new Event(BEFORE_EDGE_RELOAD, { cancelable: true })) === false) return false;
     env.storage.setItem(RELOADED_AT_KEY, String(env.now));
   } catch {
     return false;
