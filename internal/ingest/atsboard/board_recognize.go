@@ -249,8 +249,9 @@ func recognizeAPI(u *url.URL, host string) (source, board, canonical string, ok 
 // (e.g. "zohorecruit") and matches a host containing ".<label>." whose remainder is exactly an
 // ICANN public suffix — a tenant subdomain on a real regional TLD (<tenant>.zohorecruit.eu/
 // .com/.com.au); a look-alike on a foreign domain (acme.zohorecruit.attacker.example) or a
-// private suffix (acme.zohorecruit.github.io) is declined. The bare apex ("zohorecruit.com")
-// does not match, so it is never taken as a board.
+// private suffix (acme.zohorecruit.github.io) is declined. The check validates the suffix, not
+// ownership of the vendor's domain under it. The bare apex ("zohorecruit.com") does not match,
+// so it is never taken as a board.
 func matchHost(host string) (source, mode, apex string, ok bool) {
 	for _, a := range atsBoards {
 		if a.mode == modeHost {
