@@ -5,6 +5,8 @@ import (
 	"path"
 	"strings"
 
+	"golang.org/x/net/publicsuffix"
+
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -244,9 +246,12 @@ func recognizeAPI(u *url.URL, host string) (source, board, canonical string, ok 
 
 // matchHost returns the ATS entry for a host. path/subdomain entries match the host exactly or
 // as a subdomain of the entry host (the returned apex). A host entry keys on a domain LABEL
-// (e.g. "zohorecruit") and matches any host containing ".<label>." — a tenant subdomain on any
-// regional TLD (<tenant>.zohorecruit.eu/.com/.in); the bare apex ("zohorecruit.com") does not
-// match, so it is never taken as a board.
+// (e.g. "zohorecruit") and matches a host containing ".<label>." whose remainder is exactly an
+// ICANN public suffix — a tenant subdomain on a real regional TLD (<tenant>.zohorecruit.eu/
+// .com/.com.au); a look-alike on a foreign domain (acme.zohorecruit.attacker.example) or a
+// private suffix (acme.zohorecruit.github.io) is declined. The check validates the suffix, not
+// ownership of the vendor's domain under it. The bare apex ("zohorecruit.com") does not match,
+// so it is never taken as a board.
 func matchHost(host string) (source, mode, apex string, ok bool) {
 	for _, a := range atsBoards {
 		if a.mode == modeHost {
@@ -258,7 +263,7 @@ func matchHost(host string) (source, mode, apex string, ok bool) {
 				}
 				continue
 			}
-			if strings.Contains(host, "."+a.host+".") {
+			if _, tld, found := strings.Cut(host, "."+a.host+"."); found && isICANNSuffix(tld) {
 				return a.source, a.mode, a.host, true
 			}
 			continue
@@ -268,6 +273,13 @@ func matchHost(host string) (source, mode, apex string, ok bool) {
 		}
 	}
 	return "", "", "", false
+}
+
+// isICANNSuffix reports whether s is exactly an ICANN-managed public suffix (com, com.au),
+// not a private one (github.io) and not a registrable domain beneath a suffix.
+func isICANNSuffix(s string) bool {
+	ps, icann := publicsuffix.PublicSuffix(s)
+	return icann && ps == s
 }
 
 // icimsBoardFromHost derives an iCIMS board from a *.icims.com host, mirroring the ingest
