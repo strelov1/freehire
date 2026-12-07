@@ -31,6 +31,10 @@ func TestWorkModeFromDescription(t *testing.T) {
 		{"in-office position", "An in-office position in Munich.", "onsite"},
 		{"full-time onsite", "Full-Time Onsite - Monday to Friday", "onsite"},
 		{"full time onsite", "Full Time Onsite - Monday to Friday", "onsite"},
+		// A negation earlier in the same clause withdraws the statement.
+		{"negated full-time onsite", "This job does not require full-time onsite attendance.", ""},
+		{"negated full time onsite", "This is not a full time onsite job.", ""},
+		{"negation in an earlier clause", "We are not a full-time onsite company. This role is full-time onsite.", "onsite"},
 
 		// Priority — hybrid beats remote when both appear.
 		{"hybrid beats remote", "A hybrid role with some remote days.", "hybrid"},
@@ -178,6 +182,11 @@ func TestWorkModeFromDescriptionHomeWorkingOptionsAndWeekLimit(t *testing.T) {
 		{"You may work from home occasionally.", ""},
 		{"You may work from home when needed.", ""},
 		{"You may work from home on Fridays.", ""},
+		// A weekday that opens a range is the whole working week: the arrangement, not a perk.
+		{"You will work from home on weekdays.", "remote"},
+		{"You will work from home on Monday through Friday.", "remote"},
+		{"You will work from home Monday to Friday.", "remote"},
+		{"You will work from home Mon-Fri.", "remote"},
 		// Unbounded home working still states the arrangement.
 		{"You will work from home during the week.", "remote"},
 		{"You may work from home during your first week.", "remote"},
