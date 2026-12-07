@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/job/liveness"
 )
@@ -94,5 +95,41 @@ func TestEveryProbedSourceHasExactlyOneEvidencePath(t *testing.T) {
 		if paths != 1 {
 			t.Errorf("%q reaches %d evidence paths, want 1", src, paths)
 		}
+	}
+}
+
+func TestApplyPacedRecordsSkippedIDs(t *testing.T) {
+	var cands []candidate
+	for i := int64(1); i <= 5; i++ {
+		cands = append(cands, candidate{id: i, source: "x"})
+	}
+	var st stats
+	// Cap of 3 skips two; the refusal on the first probe skips the other two it had kept.
+	p := pacedPass{source: "x", interval: time.Millisecond, maxPerRun: 3,
+		check: func(context.Context, candidate) pacedVerdict { return pacedVerdict{refused: true} }}
+	st.applyPaced(context.Background(), nil, cands, p)
+	got := st.skippedIDs()
+	slices.Sort(got)
+	if !slices.Equal(got, []int64{1, 2, 3, 4, 5}) {
+		t.Fatalf("skipped = %v, want [1 2 3 4 5]", got)
+	}
+}
+
+func TestApplyPacedRecordsCandidatesLeftByACancelledRun(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	var st stats
+	var probed int64
+	p := pacedPass{source: "x", interval: time.Hour, maxPerRun: 10,
+		check: func(_ context.Context, c candidate) pacedVerdict {
+			probed = c.id
+			cancel()
+			return pacedVerdict{verdict: liveness.Uncertain}
+		}}
+	st.applyPaced(ctx, nil, []candidate{{id: 1, source: "x"}, {id: 2, source: "x"}, {id: 3, source: "x"}}, p)
+	got := st.skippedIDs()
+	slices.Sort(got)
+	want := slices.DeleteFunc([]int64{1, 2, 3}, func(id int64) bool { return id == probed })
+	if !slices.Equal(got, want) {
+		t.Fatalf("skipped = %v, want %v (everything but the probed %d)", got, want, probed)
 	}
 }

@@ -30,6 +30,10 @@ const (
 	// and two runs probing the same orphan seconds apart would collapse the "two consecutive
 	// expired reads" grace into one burst and close a job on a transient blip. "fhlv".
 	LivenessLockKey int64 = 0x66686c76
+	// LivenessRequestedLockKey serializes cmd/liveness -requested runs among themselves, and
+	// only those: it is deliberately not LivenessLockKey, so the frequent view-triggered probe
+	// is never blocked by the long scheduled run. "fhlr".
+	LivenessRequestedLockKey int64 = 0x66686c72
 	// RewardLockKey serializes cmd/billing-sync's referral pass across processes, so the
 	// per-referrer reward ceiling is a bound. "fhrw".
 	RewardLockKey int64 = 0x66687277
