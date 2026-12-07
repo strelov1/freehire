@@ -342,12 +342,12 @@ var danishCategoryTable = []aliasEntry{
 	// organisational development (OD). A bare "træner" is mostly the sports coach
 	// (fodboldtræner, fitnesstræner) and a bare "proceskonsulent" a production-process
 	// role as often as a facilitator, so neither is a head.
-	{"-læringskonsulent", "hr"},
-	{"-læringskonsulenter", "hr"},
-	{"-læringspartner", "hr"},
-	{"l&d-partner", "hr"},
-	{"-lederudvikling", "hr"},
-	{"-lederudvikler", "hr"},
+	{"-læringskonsulent", "learning_development"},
+	{"-læringskonsulenter", "learning_development"},
+	{"-læringspartner", "learning_development"},
+	{"l&d-partner", "learning_development"},
+	{"-lederudvikling", "learning_development"},
+	{"-lederudvikler", "learning_development"},
 	{"-organisationsudvikling", "hr"},
 	{"-organisationsudvikler", "hr"},
 	{"-od-konsulent", "hr"},

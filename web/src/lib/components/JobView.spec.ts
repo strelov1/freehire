@@ -27,6 +27,12 @@ vi.mock('#lib/auth.svelte.js', () => ({
 }));
 vi.mock('#lib/analytics.js', () => ({ track() {} }));
 
+const deferredReport = vi.hoisted(() => Promise.withResolvers<undefined>());
+vi.mock('./ReportDialog.svelte', async (importOriginal) => {
+  await deferredReport.promise;
+  return importOriginal();
+});
+
 const {
   markJobApplied,
   listAppliedCompanySlugs,
@@ -168,6 +174,23 @@ it.each([true, false])('records an anonymous employer vacancy Apply click (direc
   if (!apply) throw new Error('Missing Apply control');
   await fireEvent.click(apply);
   expect(recordEmployerVacancyApplyClick).toHaveBeenCalledExactlyOnceWith('acme-job');
+});
+
+it('only opens a report for the job the user clicked', async () => {
+  const view = render(JobView, { job });
+  const [firstReport] = screen.getAllByRole('button', { name: 'Report this job' });
+  if (!firstReport) throw new Error('Missing first job report button');
+  await fireEvent.click(firstReport);
+  await view.rerender({ job: { ...job, public_slug: 'another-job', company_slug: '' } });
+  deferredReport.resolve(undefined);
+  await import('./ReportDialog.svelte');
+  await tick();
+  expect(screen.queryByRole('dialog')).toBeNull();
+
+  const [nextReport] = screen.getAllByRole('button', { name: 'Report this job' });
+  if (!nextReport) throw new Error('Missing second job report button');
+  await fireEvent.click(nextReport);
+  expect(await screen.findByRole('dialog')).toBeTruthy();
 });
 
 describe('JobView application completion', () => {
