@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
@@ -57,9 +58,9 @@ func TestMalformedInputDoesNotLookLikeCompletedScan(t *testing.T) {
 	}
 }
 
-// A regional board is not offered: harvest-boards cannot probe or insert one, and an EU Lever
-// slug would otherwise be checked against the default-region board of the same name.
-func TestRegionalURLIsNotACandidate(t *testing.T) {
+// A regional board is offered with its region, keyed apart from the default-region board of
+// the same slug, so the harvest probes it on its region's hosts.
+func TestRegionalURLIsACandidateWithItsRegion(t *testing.T) {
 	for _, url := range []string{
 		"https://jobs.eu.lever.co/coinspaid/0f9e8d7c-1111-2222-3333-444455556666",
 		"https://www.jobs.eu.lever.co/coinspaid",
@@ -69,8 +70,13 @@ func TestRegionalURLIsNotACandidate(t *testing.T) {
 		if err := extract(strings.NewReader(input), &found, false); err != nil {
 			t.Fatal(err)
 		}
-		if found.Len() != 0 {
-			t.Fatalf("regional board %s emitted: %s", url, found.String())
+		var c candidate
+		if err := json.Unmarshal(found.Bytes(), &c); err != nil {
+			t.Fatalf("%s: %v (%s)", url, err, found.String())
+		}
+		defaultKey, _ := sources.BoardDedupeKey(sources.CompanyEntry{Provider: "lever", Board: "coinspaid"})
+		if c.Provider != "lever" || c.Board != "coinspaid" || c.Region != "eu" || c.Key == defaultKey {
+			t.Fatalf("%s: candidate = %+v, want lever/coinspaid in eu keyed apart from %q", url, c, defaultKey)
 		}
 	}
 }

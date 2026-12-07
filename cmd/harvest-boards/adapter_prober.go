@@ -74,7 +74,16 @@ func checkAdapterEgress() error {
 // likely a dead platform or broken adapter as a dead board, and "0 postings" would hide that.
 type adapterProber struct {
 	provider  string
+	region    string
 	newSource func() sources.Source
+}
+
+// inRegion probes the boards of a data-residency region (MokaHR's r1) through the adapter,
+// which already picks the region's host from the entry; it refuses a region it does not
+// know, and that refusal fails the probe.
+func (a adapterProber) inRegion(region string) (prober, bool) {
+	a.region = region
+	return a, true
 }
 
 func (a adapterProber) probe(ctx context.Context, c httpClient, board string) (string, int, error) {
@@ -89,7 +98,7 @@ func (a adapterProber) probeSeeded(ctx context.Context, _ httpClient, board, com
 	if company == "" {
 		company = board
 	}
-	e := sources.CompanyEntry{Provider: a.provider, Board: board, Company: company}
+	e := sources.CompanyEntry{Provider: a.provider, Board: board, Region: a.region, Company: company}
 	src := a.newSource()
 	// A hydrating adapter is asked for its listing alone: every posting reads as already held,
 	// so the probe skips detail requests whose bodies it would throw away.
