@@ -311,7 +311,8 @@ func resolveSeeds(ctx context.Context, r seedResolver, c httpClient, tokens []st
 // logged and the candidate skipped; the caller fails the run when EVERY probe errored. expected
 // supplies what the seed claims about each candidate: the employer it should belong to, which
 // gates the board when the platform reports a name and labels it when it reports none
-// (chooseCompany), and/or the id of a posting the board should carry.
+// (chooseCompany), and/or the id of a posting the board should carry. timeout bounds each
+// candidate, identity checks included, so one hung board cannot hold the whole run.
 // Mismatches are counted apart from failures: a wave of mismatches means the candidates or the
 // prober's name extraction are wrong, which the failure count would hide.
 func probeAll(ctx context.Context, client httpClient, p prober, candidates []string, expected map[string]expectation, workers int, timeout time.Duration) ([]entry, int, int) {
