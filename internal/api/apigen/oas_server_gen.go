@@ -1792,6 +1792,14 @@ type Handler interface {
 	//
 	// POST /employer/applications/{id}/messages/read
 	MarkEmployerApplicationRepliesRead(ctx context.Context, req *EmployerApplicationRepliesRead, params MarkEmployerApplicationRepliesReadParams) (*MarkEmployerApplicationRepliesReadOK, error)
+	// MarkJobViewed implements markJobViewed operation.
+	//
+	// The job page's beacon, sent from the browser once it has loaded. A visit by a person may queue a
+	// stale LinkedIn posting for a liveness re-check; a bot's visit does not. Always answers `204`,
+	// whatever the slug, so it tells nothing about a job.
+	//
+	// POST /jobs/{slug}/viewed
+	MarkJobViewed(ctx context.Context, params MarkJobViewedParams) error
 	// MarkNotificationRead implements markNotificationRead operation.
 	//
 	// Returns `204 No Content`.

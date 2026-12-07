@@ -232,3 +232,28 @@ func TestGoQueuesAStaleLinkedInPostingForAProbe(t *testing.T) {
 		t.Fatal("the redirect queued no probe for a stale open LinkedIn posting")
 	}
 }
+
+// A bot's click still redirects and is counted, but queues no probe: the queue is for postings a
+// person opened.
+func TestGoDoesNotQueueAProbeForABot(t *testing.T) {
+	stale := pgtype.Timestamptz{Time: time.Now().Add(-72 * time.Hour), Valid: true}
+	j := db.Job{ID: 7, Source: "linkedin", ExternalID: "4495797161", PublicSlug: "4495797161",
+		URL: "https://www.linkedin.com/jobs/view/4495797161/", LastSeenAt: stale}
+	store := &fakeGoStore{probes: make(chan int64, 4), jobs: map[string]db.Job{j.PublicSlug: j}}
+	app := goApp(store)
+
+	for _, ua := range []string{"Mozilla/5.0 (compatible; Googlebot/2.1)", ""} {
+		if resp := goGet(t, app, "/api/v1/go/"+j.PublicSlug, map[string]string{"User-Agent": ua}); resp.StatusCode != fiber.StatusFound {
+			t.Fatalf("ua %q: status = %d, want 302", ua, resp.StatusCode)
+		}
+	}
+	if len(store.clicks) != 2 {
+		t.Fatalf("recorded %d clicks, want 2", len(store.clicks))
+	}
+	// The probe goroutine would have written within the request; give a stray one a moment.
+	select {
+	case id := <-store.probes:
+		t.Fatalf("a bot click queued job %d", id)
+	case <-time.After(100 * time.Millisecond):
+	}
+}

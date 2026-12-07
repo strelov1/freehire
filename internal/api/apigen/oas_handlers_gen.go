@@ -25038,6 +25038,103 @@ func (s *Server) handleMarkEmployerApplicationRepliesReadRequest(args [1]string,
 	}
 }
 
+// handleMarkJobViewedRequest handles markJobViewed operation.
+//
+// The job page's beacon, sent from the browser once it has loaded. A visit by a person may queue a
+// stale LinkedIn posting for a liveness re-check; a bot's visit does not. Always answers `204`,
+// whatever the slug, so it tells nothing about a job.
+//
+// POST /jobs/{slug}/viewed
+func (s *Server) handleMarkJobViewedRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: MarkJobViewedOperation,
+			ID:   "markJobViewed",
+		}
+	)
+	params, err := decodeMarkJobViewedParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *MarkJobViewedNoContent
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    MarkJobViewedOperation,
+			OperationSummary: "Mark a job page as viewed in a browser.",
+			OperationID:      "markJobViewed",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "slug",
+					In:   "path",
+				}: params.Slug,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = MarkJobViewedParams
+			Response = *MarkJobViewedNoContent
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackMarkJobViewedParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				err = s.h.MarkJobViewed(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		err = s.h.MarkJobViewed(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeMarkJobViewedResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleMarkNotificationReadRequest handles markNotificationRead operation.
 //
 // Returns `204 No Content`.
