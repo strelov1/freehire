@@ -8,6 +8,8 @@ var learningCategoryTable = []aliasEntry{
 	{"deep learning design", "ml_ai"},
 	{"machine learning strategy", "ml_ai"},
 	{"deep learning strategy", "ml_ai"},
+	{"machine learning strategist", "ml_ai"},
+	{"deep learning strategist", "ml_ai"},
 
 	{"learning strategy", "learning_strategy"},
 	{"learning strategist", "learning_strategy"},

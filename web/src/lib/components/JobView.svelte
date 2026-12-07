@@ -62,6 +62,7 @@
   // Signed-out gate: the "Apply" click offers sign-in before opening the posting.
   let showSignInPrompt = $state(false);
   let mobileSignInFeedback: HTMLDivElement | undefined = $state();
+  let reportSlug = $state<string | null>(null);
   const reportDialog = new LazyDialog(() => import('./ReportDialog.svelte'));
   // The application form of a vacancy its employer publishes here (job.direct_apply). The
   // dialog is imported on the click that opens it, like ReferralBlock's modal: only those
@@ -116,6 +117,8 @@
     showSignInPrompt = false;
     directApply.close();
     referralMessage.close();
+    reportSlug = null;
+    reportDialog.close();
     directApplied = false;
     if (!isAuthenticated()) return; // effects run client-only, so no browser guard needed
     untrack(ensureAppliedCompaniesLoaded);
@@ -184,6 +187,7 @@
       promptSignIn();
       return;
     }
+    reportSlug = job.public_slug;
     void reportDialog.show();
   }
 
@@ -420,6 +424,10 @@
       <span role="alert" class="text-sm text-destructive">Could not open the draft form. Please try again.</span>
     {/if}
 
+    {#if reportSlug === job.public_slug && reportDialog.failed}
+      <span role="alert" class="text-sm text-destructive">Could not open the report form. Please try again.</span>
+    {/if}
+
     <JobApplyNotices
       askApplied={tracking.askApplied && !applied}
       justApplied={tracking.justApplied}
@@ -485,7 +493,7 @@
   {/if}
 </article>
 
-{#if reportDialog.open && reportDialog.component}
+{#if reportSlug === job.public_slug && reportDialog.open && reportDialog.component}
   <reportDialog.component slug={job.public_slug} companySlug={job.company_slug} onClose={reportDialog.close} />
 {/if}
 

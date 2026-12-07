@@ -192,6 +192,9 @@ func TestPeopleDevelopmentTitlesByLanguage(t *testing.T) {
 
 func TestLearningCategories(t *testing.T) {
 	for title, category := range map[string]string{
+		"Machine Learning Strategist":          "ml_ai",
+		"Deep Learning Strategist":             "ml_ai",
+		"Learning Strategist":                  "learning_strategy",
 		"Digital Learning Designer":            "digital_learning",
 		"E-Learning Designer":                  "digital_learning",
 		"Learning Designer":                    "instructional_design",
