@@ -201,6 +201,18 @@ describe('/pricing — the billing interval', () => {
     expect(screen.getByText(/≈ \$7\.33 a month/)).toBeTruthy();
   });
 
+  it('sends the quarterly price to checkout when it is the default', async () => {
+    authed.value = true;
+    getApiPlan.mockResolvedValue({ tier: '' });
+    openCheckout.mockReturnValue(new Promise<void>(() => {}));
+    renderPricing({
+      ...plans,
+      prices: [pro('m', 'month', 900), pro('q', 'quarter', 2200), pro('y', 'year', 7900)],
+    });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+    expect(openCheckout).toHaveBeenCalledWith('q');
+  });
+
   it('falls back to monthly when no quarterly price is sold', async () => {
     renderPricing({ ...plans, prices: [pro('m', 'month', 900), pro('y', 'year', 7900)] });
     const tab = await screen.findByRole('tab', { name: /Monthly/ });
