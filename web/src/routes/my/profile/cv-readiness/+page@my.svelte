@@ -76,7 +76,7 @@
   // carries a category) — so it opens on the profile's own role, which the user can then
   // change to compare against another position without touching the saved profile.
   function buildFilters(specializations: string[]): FilterStore {
-    const store = new FilterStore(page.url.searchParams);
+    const store = new FilterStore(new URLSearchParams(page.url.search));
     const params = store.params;
     if (specializations.length && !params.getAll('category').some(Boolean)) {
       for (const spec of specializations) params.append('category', spec);
