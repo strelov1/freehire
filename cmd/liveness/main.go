@@ -11,6 +11,10 @@
 // arbeitnow.go). A source with the same leak but no readable evidence
 // (expireDespiteRegistered) falls back to an age-based guess instead of a verdict.
 //
+// A relay posting (a Telegram post whose link names an ATS page) is closed by a third path:
+// its native twin (the catalogue's own row for the same posting) closing on evidence closes the
+// relay with it (CloseRelayedPostingsOfClosedTwin).
+//
 // It is a run-once-and-exit worker: select candidates, probe each, apply the
 // strike/close/reset update, and exit. Re-running is safe. Only a definitive death
 // signal confirmed twice in a row closes a job, so orphans (which have no re-ingest to
@@ -57,10 +61,11 @@ const (
 // apply link it names is mostly LinkedIn, which answers a bot with a login wall.
 //
 // This one list is both the probe exclusion and the age-close set, so a source can never
-// be dropped from the probe without something else taking over its closes. The exception
-// is a posting whose stored URL is itself a LinkedIn or Workday posting (a channel that
-// relays the link): unsignalledPass routes it to that host's paced pass, and the age rule
-// stays its backstop.
+// be dropped from the probe without something else taking over its closes. Two paths reach
+// a posting that relays another site's link anyway: unsignalledPass routes a LinkedIn or
+// Workday posting URL to that host's paced pass, and a posting whose native twin row has
+// been closed on evidence is closed with it (CloseRelayedPostingsOfClosedTwin). The age
+// rule stays every one of them's backstop.
 var unsignalledSources = []string{"telegram"}
 
 // unsignalledPass names the paced pass that can judge an unsignalledSource posting by its
@@ -369,6 +374,15 @@ func run() int {
 			log.Printf("liveness: expire application deadlines: %v", err)
 		} else {
 			log.Printf("liveness: expired %d jobs past their application deadline", deadlineExpired)
+		}
+
+		// What its own evidence cannot judge, the native twin's evidence does: an unsignalled
+		// posting whose stored URL is another site's vacancy follows that site's own row. Runs
+		// before the age rule so an evidence-closed row keeps reason twin_closed rather than
+		// the age guess's expired — the reason is what insights counts a close by.
+		if err := closeRelaysOfClosedTwins(ctx, pool, queries, filterSources(unsignalledSources, *sourceFilter)); err != nil {
+			log.Printf("liveness: close relayed postings of closed twins: %v", err)
+			st.failed.Add(1)
 		}
 
 		// What the probe cannot judge, age judges. Runs before probing so a run that dies
