@@ -27,6 +27,7 @@ func TestPostingID(t *testing.T) {
 		// smartrecruiters: <board>/<id>-<title slug>, the id numeric or a UUID
 		{"smartrecruiters numeric id", "smartrecruiters", "https://jobs.smartrecruiters.com/BHFT/744000139104759-senior-compliance-officer?utm=x", "744000139104759"},
 		{"smartrecruiters uuid id", "smartrecruiters", "https://jobs.smartrecruiters.com/ni/BHFT/6fc8fa0d-1447-4887-9bae-945406ca8500-talent-acquisition-manager", "6fc8fa0d-1447-4887-9bae-945406ca8500"},
+		{"smartrecruiters uuid whose first group is all digits", "smartrecruiters", "https://jobs.smartrecruiters.com/BHFT/12345678-1447-4887-9bae-945406ca8500-talent-acquisition-manager", "12345678-1447-4887-9bae-945406ca8500"},
 		{"smartrecruiters numeric id without a slug", "smartrecruiters", "https://jobs.smartrecruiters.com/BHFT/744000139104759", "744000139104759"},
 		{"smartrecruiters one-click publication uuid is not the posting id", "smartrecruiters", "https://jobs.smartrecruiters.com/oneclick-ui/company/BHFT/publication/6fc8fa0d-1447-4887-9bae-945406ca8500", ""},
 		{"smartrecruiters board listing carries no posting", "smartrecruiters", "https://jobs.smartrecruiters.com/BHFT", ""},
