@@ -13,8 +13,7 @@
   import FilterEdgeTab from '#lib/components/FilterEdgeTab.svelte';
   import States from '#lib/components/States.svelte';
   import { profileStore, uploadCvIntoProfile } from '#lib/profile.svelte.js';
-  import { currentUser } from '#lib/auth.svelte.js';
-  import { draftUpload, roastArrival, roastDraft, type RoastDraft } from '#lib/roastDraft.js';
+  import { draftUpload, roastDraft, type RoastDraft } from '#lib/roastDraft.js';
   import type { ATSResponse, FacetCounts } from '#lib/types.js';
   import { Button } from '#lib/ui/index.js';
   import { messages } from './messages';
@@ -96,47 +95,34 @@
     return () => filters?.dispose();
   });
 
-  // The CV checked on /roast, when this browser just came from there. Carried at once into
-  // the account that sign-up created; offered to one that existed before (see roastArrival).
+  // The draft stays local until the reader confirms which account should receive it.
   let carrying = $state(false);
   let carryFailed = $state(false);
   let offered = $state.raw<RoastDraft | null>(null);
 
   async function arrive() {
-    const draft = await roastDraft.take();
-    if (draft) {
-      const created = Date.parse(currentUser()?.created_at ?? '');
-      const action = roastArrival(draft, {
-        accountCreatedAt: Number.isNaN(created) ? null : created,
-        now: Date.now(),
-      });
-      if (action === 'carry') await saveDraft(draft);
-      else if (action === 'offer') offered = draft;
-    }
+    offered = await roastDraft.take();
     await profileStore.ensureLoaded();
     profileSettled = true;
   }
 
-  // Store the CV: the upload also fills the profile from it (server-side), so the profile is
-  // read back before the comparison role is seeded from it.
-  async function saveDraft(draft: RoastDraft) {
+  async function acceptOffer() {
+    if (!offered || carrying) return;
     carrying = true;
     carryFailed = false;
     try {
-      await uploadCvIntoProfile(draftUpload(draft));
+      const cv = await uploadCvIntoProfile(draftUpload(offered));
+      if (!cv.stored) {
+        carryFailed = true;
+        return;
+      }
+      offered = null;
+      await reload();
     } catch {
       carryFailed = true;
     } finally {
       carrying = false;
     }
-  }
-
-  async function acceptOffer() {
-    const draft = offered;
-    offered = null;
-    if (!draft) return;
-    await saveDraft(draft);
-    void reload();
   }
 
   // Build the filter once, after the profile read settles, never on a plain edit — so
@@ -215,8 +201,8 @@
           <p class="text-sm text-muted-foreground">{s.carry.offerBody}</p>
         </div>
         <div class="flex gap-2">
-          <Button variant="primary" onclick={() => void acceptOffer()}>{s.carry.save}</Button>
-          <Button variant="ghost" onclick={() => (offered = null)}>{s.carry.dismiss}</Button>
+          <Button variant="primary" disabled={carrying} onclick={() => void acceptOffer()}>{s.carry.save}</Button>
+          <Button variant="ghost" disabled={carrying} onclick={() => (offered = null)}>{s.carry.dismiss}</Button>
         </div>
       </div>
     {/if}

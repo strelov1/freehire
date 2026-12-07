@@ -74,6 +74,7 @@ export interface ResumeProfile {
   /** What a signed-in upload added to the profile (the server folds every signed-in CV into
    *  it, creating one when there is none). Absent for a guest, or when that merge failed. */
   profile?: ResumeProfileMerge;
+  stored?: boolean;
 }
 
 /** Counts from the server's CV-into-profile merge (userprofile.ResumeMerge). */

@@ -143,7 +143,7 @@
   async function onSignIn() {
     // Written before leaving, and awaited: the sign-in may be an OAuth hop that unloads the
     // page, and the arrival page reads the draft back once and deletes it.
-    if (lastInput) {
+    if (lastInput && status !== 'busy') {
       await roastDraft.save({
         cv: lastInput,
         fileName: lastInput instanceof File ? lastInput.name : '',
@@ -273,7 +273,7 @@
         <p class="text-sm text-muted-foreground">
           Sign in to get an AI review of your CV's content and tailor it to a specific job.
         </p>
-        <Button variant="primary" onclick={() => void onSignIn()}>Sign in</Button>
+        <Button variant="primary" disabled={status === 'busy'} onclick={() => void onSignIn()}>Sign in</Button>
       </div>
     </div>
   {/if}

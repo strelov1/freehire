@@ -5,7 +5,7 @@
   import { ArrowUp, Check, Trash2 } from '@lucide/svelte';
   import { api, ApiError, RESUME_MAX_MB } from '#lib/api.js';
   import { cvUploadReason, track } from '#lib/analytics.js';
-  import { profileStore } from '#lib/profile.svelte.js';
+  import { profileStore, uploadCvIntoProfile } from '#lib/profile.svelte.js';
   import { MAX_SPECIALIZATIONS } from '#lib/profileLimits.js';
   import { Button, ConfirmDialog } from '#lib/ui/index.js';
   import { announce } from '#lib/announce.svelte.js';
@@ -68,7 +68,7 @@
     resumeError = null;
     resumeNote = null;
     try {
-      const cv = await api.extractResumeProfile(file);
+      const cv = await uploadCvIntoProfile(file);
       track('cv_upload', { ok: true, origin: 'profile' });
       onCvUploaded?.();
 
@@ -76,7 +76,6 @@
       // that merge failed does the form merge from its own copy.
       let merged: { addedSkills: number; addedSpecializations: number; droppedSpecializations: number };
       if (cv.profile) {
-        await profileStore.refresh();
         merged = {
           addedSkills: cv.profile.added_skills,
           addedSpecializations: cv.profile.added_specializations,

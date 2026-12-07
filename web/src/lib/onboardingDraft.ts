@@ -124,9 +124,13 @@ function done<T>(req: IDBRequest<T>): Promise<T> {
 
 let db: Promise<IDBDatabase> | null = null;
 
+export interface ConsumableDraftBackend extends DraftBackend {
+  take(): Promise<unknown>;
+}
+
 /** The one-record backend under `key` in the drafts database. Each sign-up-carrying flow
  *  keeps its draft under its own key (onboarding's `current`, /roast's `roast`). */
-export function openIndexedDb(key: string): Promise<DraftBackend | null> {
+export function openIndexedDb(key: string): Promise<ConsumableDraftBackend | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   if (!db) {
     const req = indexedDB.open(DB_NAME, 1);
@@ -152,6 +156,18 @@ export function openIndexedDb(key: string): Promise<DraftBackend | null> {
       get: () => done(store('readonly').get(key)),
       put: (value: unknown) => write((s) => s.put(value, key)),
       delete: () => write((s) => s.delete(key)),
+      async take() {
+        let value: unknown;
+        await write((s) => {
+          const req = s.get(key);
+          req.addEventListener('success', () => {
+            value = req.result;
+            s.delete(key);
+          });
+          return req;
+        });
+        return value;
+      },
     };
   });
 }

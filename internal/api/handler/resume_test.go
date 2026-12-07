@@ -137,6 +137,17 @@ func TestExtractResumeProfile_SignedInStillStores(t *testing.T) {
 	if len(blobs.objs) != 1 {
 		t.Errorf("stored %d objects for a signed-in caller, want 1", len(blobs.objs))
 	}
+	var result struct {
+		Data struct {
+			Stored bool `json:"stored"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !result.Data.Stored {
+		t.Error("the response did not confirm storage")
+	}
 }
 
 // A signed-in upload fills the profile from the CV, making one for an account with none,
@@ -162,10 +173,14 @@ func TestExtractResumeProfile_SignedInFillsTheProfile(t *testing.T) {
 	var body struct {
 		Data struct {
 			Profile *userprofile.ResumeMerge `json:"profile"`
+			Stored  *bool                    `json:"stored"`
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		t.Fatalf("decode: %v", err)
+	}
+	if body.Data.Stored == nil || *body.Data.Stored {
+		t.Error("the response must report that storage was unavailable")
 	}
 	if body.Data.Profile == nil || body.Data.Profile.AddedSkills != 2 {
 		t.Errorf("profile = %+v, want 2 skills added", body.Data.Profile)

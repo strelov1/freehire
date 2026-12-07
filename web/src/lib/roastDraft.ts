@@ -8,7 +8,7 @@
 // is back on /roast; nothing about the CV reaches the server before the account exists. Every
 // operation is best-effort.
 
-import { openIndexedDb, PENDING_SIGNUP_MS, type DraftBackend } from './onboardingDraft';
+import { openIndexedDb, PENDING_SIGNUP_MS, type ConsumableDraftBackend } from './onboardingDraft';
 
 export interface RoastDraft {
   /** The CV as roasted: a PDF, or pasted text. */
@@ -18,33 +18,26 @@ export interface RoastDraft {
   savedAt: number;
 }
 
-/** What the arrival page does with the draft. Only a fresh sign-up from this browser counts.
- *  The draft may be somebody else's in a shared browser, so it reaches an account on its own
- *  only when that account was created by this sign-up; one that existed before is merely
- *  offered it, to save with an explicit click. */
-export type RoastArrival = 'carry' | 'offer' | 'discard';
-
-/** How far the browser's clock may run ahead of the server's (see onboardingDraft). */
-const CLOCK_SKEW_MS = 2 * 60 * 1000;
-
-export function roastArrival(draft: RoastDraft, ctx: { accountCreatedAt: number | null; now: number }): RoastArrival {
-  if (ctx.now - draft.savedAt > PENDING_SIGNUP_MS) return 'discard';
-  const createdBySignup = ctx.accountCreatedAt != null && ctx.accountCreatedAt >= draft.savedAt - CLOCK_SKEW_MS;
-  return createdBySignup ? 'carry' : 'offer';
-}
-
 function isRoastDraft(v: unknown): v is RoastDraft {
-  if (!v || typeof v !== 'object') return false;
-  const d = v as Record<string, unknown>;
-  return (d.cv instanceof Blob || typeof d.cv === 'string') && typeof d.savedAt === 'number';
+  return (
+    v !== null &&
+    typeof v === 'object' &&
+    'cv' in v &&
+    (v.cv instanceof Blob || typeof v.cv === 'string') &&
+    'fileName' in v &&
+    typeof v.fileName === 'string' &&
+    'savedAt' in v &&
+    typeof v.savedAt === 'number' &&
+    Number.isFinite(v.savedAt)
+  );
 }
 
-export function createRoastDraftStore(open: () => Promise<DraftBackend | null>) {
+export function createRoastDraftStore(open: () => Promise<ConsumableDraftBackend | null>) {
   // One operation at a time, in the order asked: /roast's clear-on-arrival must not land
   // after a save the visitor triggered a moment later.
   let queue: Promise<unknown> = Promise.resolve();
 
-  function attempt<T>(fn: (b: DraftBackend) => Promise<T>, fallback: T): Promise<T> {
+  function attempt<T>(fn: (b: ConsumableDraftBackend) => Promise<T>, fallback: T): Promise<T> {
     const run = queue.then(async () => {
       try {
         const backend = await open();
@@ -67,10 +60,8 @@ export function createRoastDraftStore(open: () => Promise<DraftBackend | null>) 
     /** The draft, deleted on the way: single use, whatever the caller does with it. */
     take(): Promise<RoastDraft | null> {
       return attempt(async (b) => {
-        const v = await b.get();
-        if (v === undefined) return null;
-        await b.delete();
-        return isRoastDraft(v) ? v : null;
+        const v = await b.take();
+        return isRoastDraft(v) && Date.now() - v.savedAt <= PENDING_SIGNUP_MS ? v : null;
       }, null);
     },
   };

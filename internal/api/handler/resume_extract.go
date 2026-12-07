@@ -32,16 +32,22 @@ func (h *resumeHandlers) ExtractResumeProfile(c *fiber.Ctx) error {
 
 	prof := resumeProfile(up.Text)
 
+	stored := false
 	if signedIn && h.resume.Enabled() {
 		// Best-effort: log (never the résumé bytes) and still return the profile.
 		if _, err := h.storeCV(c.Context(), userID, up); err != nil {
 			log.Printf("resume: store on extract failed for user %d: %v", userID, err)
+		} else {
+			stored = true
 		}
 	}
 
 	// skills and categories are always arrays (possibly empty) so the client can treat
 	// them uniformly; seniority is omitted when unresolved so a client never sees a guess.
 	data := fiber.Map{"skills": prof.Skills, "categories": prof.Categories}
+	if signedIn {
+		data["stored"] = stored
+	}
 	if prof.Seniority != "" {
 		data["seniority"] = prof.Seniority
 	}

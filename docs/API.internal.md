@@ -1594,7 +1594,7 @@ curl -X POST "https://freehire.me/api/v1/me/resume/retry-extract" -b cookies.txt
 
 Extract a structured profile from an uploaded résumé (no LLM).
 
-Accepts a PDF (`multipart/form-data` field `file`) or plain text (`application/json` `{ "text": ... }`). Returns canonical skill slugs, the categories it spans, and the resolved seniority (omitted when unresolved). When storage is configured it also stores the résumé once. For a signed-in caller it also adds the CV's categories and skills to the profile (creating one from the CV, its seniority included, when there is none) and reports what it added in `profile`; `profile` is omitted for a guest or when that merge failed.
+Accepts a PDF (`multipart/form-data` field `file`) or plain text (`application/json` `{ "text": ... }`). Returns canonical skill slugs, the categories it spans, and the resolved seniority (omitted when unresolved). For a signed-in caller, `stored` reports whether the résumé was saved. The extract also adds the CV's categories and skills to the profile (creating one from the CV, its seniority included, when there is none) and reports what it added in `profile`; `profile` is omitted for a guest or when that merge failed.
 
 **Body**
 
@@ -1617,6 +1617,7 @@ curl -X POST "https://freehire.me/api/v1/me/resume/extract" -b cookies.txt -F 'f
       "backend"
     ],
     "seniority": "senior",
+    "stored": true,
     "profile": {
       "added_skills": 2,
       "added_specializations": 1,
