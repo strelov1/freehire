@@ -29,6 +29,10 @@ Read [Undo](AGENT-REFERENCE.md#undo) before work involving this topic.
 
 Read [Policy and the evidence gate](AGENT-REFERENCE.md#policy-and-the-evidence-gate) before work involving this topic.
 
+## Grounding: what a cited claim may say
+
+Read [Grounding: what a cited claim may say](AGENT-REFERENCE.md#grounding-what-a-cited-claim-may-say) before work involving this topic.
+
 ## Titles
 
 Read [Titles](AGENT-REFERENCE.md#titles) before work involving this topic.
