@@ -16,11 +16,20 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
   `StatusApplied` or `StatusParked` (with the unmapped reasons); there is no partial-fill
   outcome. A required field with no known answer parks the whole attempt — nothing here ever
   guesses.
-- **`Park` is not a retry.** A parked attempt needs new data, not another try — it is
+- **A `Park` is not a retry.** A parked attempt needs new data, not another try — it is
   excluded from reclaim (`blocked_at`) rather than counted against `MaxAttempts`. Only a
   genuine transient failure (`Fail`) spends the retry budget. Once the candidate supplies
   the data, THEY re-arm it (`RetryAutoApplyEntry`, from the drawer or the MCP
   `auto_apply_retry` tool) — nothing in this package ever un-parks a row.
+- **A provider that refuses to serve anyone is deferred, not failed.** When `SidecarClient.Submit`
+  errors with a `browseruse.IsUnavailable` error (402 insufficient balance, 429, 503 — all
+  before a run exists), `process` returns `outbox.Deferred`: no `Store.Fail`, so no attempt is
+  spent, the lease expiring makes the row claimable again, and nothing is reset. The first such
+  refusal marks the run and every other attempt in it is put back without calling the sidecar —
+  three 402s used to dead-letter every queued application against one empty balance (#5339).
+  `RunStats.Deferred` makes that run `Degraded`, so cron alerts: topping up is a human act. The
+  next cron firing asks the provider again, which is the whole backoff. A failure AFTER a run
+  was created is never classified here — atsapply reports it as `StatusUnconfirmed`.
 - **An attempt nobody is tailoring is given up on, not left "tailoring".** The orchestrator
   is started by a best-effort publish, and a run can die between steps; such an entry is
   claimable by neither pass and has no failure to retry. `cmd/auto-apply` marks it

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"github.com/strelov1/freehire/internal/api/atsapply"
+	"github.com/strelov1/freehire/internal/api/handler/jobs"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -51,13 +52,12 @@ func newAgentSurfaces(cfg Config, queries *db.Queries, sb searchBackends) (*ojcp
 	return ojcpH, mcpappH
 }
 
-// newSuggestHandlers wires the completion dictionary. Left nil when search is unconfigured: a
-// nil *suggest.Service in the interface would pass the handler's "not configured" check and
-// then dereference nil.
-func newSuggestHandlers(cfg Config) *suggestHandlers {
-	h := &suggestHandlers{}
+// suggestService is the completion dictionary behind NewSuggestHandlers. It stays a nil
+// interface when search is unconfigured, so the handler sees "not configured": a typed nil
+// *suggest.Service would pass that check and then dereference nil.
+func suggestService(cfg Config) jobs.Suggester {
 	if cfg.Suggest != nil {
-		h.suggest = cfg.Suggest
+		return cfg.Suggest
 	}
-	return h
+	return nil
 }
