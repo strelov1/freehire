@@ -49,12 +49,21 @@ const (
 // opens the path segment (the slug after it is the title and can change).
 var jobgetherPostingPath = regexp.MustCompile(`^https://jobgether\.com/offer/([0-9a-f]{24})-[^/?#]+$`)
 
-// NewJobgether builds the Jobgether adapter over the given client.
-func NewJobgether(c sitemapBoardHTTP) Source {
+// NewJobgether builds the Jobgether adapter over the given client, bounded to
+// jobgetherMaxNewPerRun new pages a run.
+func NewJobgether(c sitemapBoardHTTP) Source { return newJobgether(c, jobgetherMaxNewPerRun) }
+
+// NewJobgetherBounded is NewJobgether with an explicit page budget, for a caller that proves what
+// a run does with the postings past it (the sweep's integration test).
+func NewJobgetherBounded(c sitemapBoardHTTP, maxNewPerRun int) Source {
+	return newJobgether(c, maxNewPerRun)
+}
+
+func newJobgether(c sitemapBoardHTTP, maxNewPerRun int) jobgether {
 	return jobgether{
 		http:    c,
 		limiter: rate.NewLimiter(rate.Every(jobgetherRequestInterval), 1),
-		maxNew:  jobgetherMaxNewPerRun,
+		maxNew:  maxNewPerRun,
 	}
 }
 
@@ -94,7 +103,7 @@ func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 	if err != nil {
 		return nil, err
 	}
-	var unseen []string
+	var unseen, deferredJobs []string
 	jobs := make([]Job, 0, len(locs))
 	for _, loc := range locs {
 		id := jobgetherID(loc)
@@ -109,7 +118,7 @@ func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 	if deferred := len(unseen) - s.maxNew; deferred > 0 {
 		log.Printf("jobgether: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNew)
 		rand.Shuffle(len(unseen), func(i, j int) { unseen[i], unseen[j] = unseen[j], unseen[i] }) //nolint:gosec // Only selects which postings to crawl this run.
-		unseen = unseen[:s.maxNew]
+		unseen, deferredJobs = unseen[:s.maxNew], unseen[s.maxNew:]
 	}
 	var answered atomic.Int64
 	read := fetchDetails(unseen, sitemapBoardDetailWorkers, func(loc string) (Job, bool) {
@@ -123,6 +132,13 @@ func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 	})
 	if len(unseen) > 0 && answered.Load() == 0 {
 		return nil, fmt.Errorf("jobgether: requested %d posting pages and none answered", len(unseen))
+	}
+	// A deferred posting is still named by the sitemap, and under INGEST_REFETCH_ALL or a body
+	// refresh the seen-set withholds STORED rows too, so one of them may be a live stored posting.
+	// Yielding nothing for it would let the source-wide close retire a posting the catalogue
+	// still lists; an unreadable identity refreshes the stored row and withholds the close.
+	for _, loc := range deferredJobs {
+		jobs = append(jobs, unreadableDetail(jobgetherID(loc), loc, ""))
 	}
 	return append(jobs, read...), nil
 }
