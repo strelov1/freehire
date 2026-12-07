@@ -157,12 +157,13 @@ func (e *Editor) Commit(ctx context.Context, cvID uuid.UUID, userID int64, ch Ch
 	)
 	// Both checks run BEFORE the transaction opens: the gate reads the experience bank on its
 	// own connection, and doing that under the CV row lock risks a pool-exhaustion deadlock.
-	if err := e.authorize(ctx, userID, ch); err != nil {
+	evidence, err := e.authorize(ctx, userID, ch)
+	if err != nil {
 		return cv.Meta{}, Revision{}, err
 	}
-	err := e.repo.Edit(ctx, cvID, userID, func(ctx context.Context, tx Tx) error {
+	err = e.repo.Edit(ctx, cvID, userID, func(ctx context.Context, tx Tx) error {
 		var err error
-		meta, rev, err = e.commit(ctx, tx, cvID, userID, ch)
+		meta, rev, err = e.commit(ctx, tx, cvID, userID, ch, evidence)
 		return err
 	})
 	return meta, rev, err
@@ -175,23 +176,25 @@ func (e *Editor) Commit(ctx context.Context, cvID uuid.UUID, userID int64, ch Ch
 // downstream trusts it. pathTouches answers "no" both ways for an unreadable address (an empty
 // Path addresses the whole State and DefaultPolicy admits an agent to it), and Apply panics on
 // a negative index.
-func (e *Editor) authorize(ctx context.Context, userID int64, ch Change) error {
+//
+// It returns what each cited achievement says (see requireEvidence) for commit's grounding check.
+func (e *Editor) authorize(ctx context.Context, userID int64, ch Change) ([]Evidence, error) {
 	if len(ch.Ops) == 0 {
-		return fmt.Errorf("%w: a change with no operations", ErrInvalidOp)
+		return nil, fmt.Errorf("%w: a change with no operations", ErrInvalidOp)
 	}
 	for i, op := range ch.Ops {
 		if _, err := ParsePath(string(op.Path)); err != nil {
-			return fmt.Errorf("%w: operation %d: %s", ErrInvalidOp, i+1, err)
+			return nil, fmt.Errorf("%w: operation %d: %w", ErrInvalidOp, i+1, err)
 		}
 	}
 	if err := e.policy.Allows(ch.Actor, ch.Ops); err != nil {
-		return err
+		return nil, err
 	}
 	return e.requireEvidence(ctx, userID, ch)
 }
 
 // commit assumes authorize has already passed: it is the part that needs the locked row.
-func (e *Editor) commit(ctx context.Context, tx Tx, cvID uuid.UUID, userID int64, ch Change) (cv.Meta, Revision, error) {
+func (e *Editor) commit(ctx context.Context, tx Tx, cvID uuid.UUID, userID int64, ch Change, evidence []Evidence) (cv.Meta, Revision, error) {
 	before, baseVersion, err := tx.State(ctx)
 	if err != nil {
 		return cv.Meta{}, Revision{}, err
@@ -217,6 +220,12 @@ func (e *Editor) commit(ctx context.Context, tx Tx, cvID uuid.UUID, userID int64
 	if ch.Actor == ActorAgent {
 		if err := refuseIfProjectLooksLikeJob(ch.Ops); err != nil {
 			return cv.Meta{}, Revision{}, err
+		}
+		// Pure computation over the locked state and the evidence read before the lock.
+		if evidence != nil {
+			if err := refuseUngrounded(before, ch.Ops, evidence); err != nil {
+				return cv.Meta{}, Revision{}, err
+			}
 		}
 	}
 
@@ -389,10 +398,10 @@ func (e *Editor) CommitDocument(ctx context.Context, cvID uuid.UUID, userID int6
 		}
 		change := Change{Actor: actor, Origin: origin, Ops: ops}
 		// The actor guard above keeps ActorAgent out, so no bank read happens under the lock.
-		if err := e.authorize(ctx, userID, change); err != nil {
+		if _, err := e.authorize(ctx, userID, change); err != nil {
 			return err
 		}
-		meta, rev, err = e.commit(ctx, tx, cvID, userID, change)
+		meta, rev, err = e.commit(ctx, tx, cvID, userID, change, nil)
 		return err
 	})
 	return meta, rev, err
