@@ -184,7 +184,7 @@ func (e *Editor) authorize(ctx context.Context, userID int64, ch Change) ([]Evid
 	}
 	for i, op := range ch.Ops {
 		if _, err := ParsePath(string(op.Path)); err != nil {
-			return nil, fmt.Errorf("%w: operation %d: %s", ErrInvalidOp, i+1, err)
+			return nil, fmt.Errorf("%w: operation %d: %w", ErrInvalidOp, i+1, err)
 		}
 	}
 	if err := e.policy.Allows(ch.Actor, ch.Ops); err != nil {

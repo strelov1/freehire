@@ -22,7 +22,7 @@ func (b citedBank) Publishable(_ context.Context, _ int64, id string) (Evidence,
 
 // groundingEdit runs one agent batch against the sample CV (Engineer at Acme, Junior at
 // Initech, skills Go and SQL) and reports the error and whether anything was written.
-func groundingEdit(t *testing.T, ev Evidence, ops ...Op) (error, *fakeRepo) {
+func groundingEdit(t *testing.T, ev Evidence, ops ...Op) (*fakeRepo, error) {
 	t.Helper()
 	repo := newFakeRepo()
 	e, _ := newEditor(repo, citedBank{"ev": ev})
@@ -31,7 +31,7 @@ func groundingEdit(t *testing.T, ev Evidence, ops ...Op) (error, *fakeRepo) {
 			ops[i].EvidenceID = "ev"
 		}
 	}
-	return agentEdit(t, e, ops...), repo
+	return repo, agentEdit(t, e, ops...)
 }
 
 func requireUngrounded(t *testing.T, err error, repo *fakeRepo, mentions ...string) {
@@ -51,11 +51,11 @@ func requireUngrounded(t *testing.T, err error, repo *fakeRepo, mentions ...stri
 
 func TestGroundingRefusesANumberNeitherTheCVNorTheEvidenceStates(t *testing.T) {
 	ev := Evidence{Text: "Validated reconciliation across 120+ APIs"}
-	err, repo := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"),
+	repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"),
 		Value: "Validated reconciliation across 500+ APIs, cutting defects by 40%"})
 	requireUngrounded(t, err, repo, `"500"`, `"40"`)
 
-	if err, _ := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"),
+	if _, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"),
 		Value: "Reconciled responses across more than 120 APIs"}); err != nil {
 		t.Fatalf("a rephrasing of the evidence's own figure was refused: %v", err)
 	}
@@ -63,17 +63,17 @@ func TestGroundingRefusesANumberNeitherTheCVNorTheEvidenceStates(t *testing.T) {
 
 func TestGroundingRefusesATechnologyOrNameFromNowhere(t *testing.T) {
 	ev := Evidence{Text: "Automated the regression suite"}
-	err, repo := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"),
+	repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"),
 		Value: "Automated the regression suite with Playwright on Azure"})
 	requireUngrounded(t, err, repo, "Playwright", "Azure")
 
 	// Lowercase does not hide a technology: the skill dictionary still recognises it.
-	err, repo = groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "skills[0].items[0]"), Value: "kubernetes"})
+	repo, err = groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "skills[0].items[0]"), Value: "kubernetes"})
 	requireUngrounded(t, err, repo, "kubernetes")
 }
 
 func TestGroundingRefusesAnInventedRole(t *testing.T) {
-	err, repo := groundingEdit(t, Evidence{Text: "Led the platform team"}, Op{Kind: OpInsert,
+	repo, err := groundingEdit(t, Evidence{Text: "Led the platform team"}, Op{Kind: OpInsert,
 		Path:  mustParse(t, "experience[0]"),
 		Value: cv.ExperienceItem{Role: "Staff Engineer", Company: "Globex", Bullets: []string{"Led the platform team"}}})
 	requireUngrounded(t, err, repo, "Globex", "Staff")
@@ -81,7 +81,7 @@ func TestGroundingRefusesAnInventedRole(t *testing.T) {
 
 func TestGroundingAllowsRephrasingWhatTheCVAndEvidenceSay(t *testing.T) {
 	ev := Evidence{Text: "Kept the payment service up through peak season", Company: "Acme"}
-	err, repo := groundingEdit(t, ev,
+	repo, err := groundingEdit(t, ev,
 		Op{Kind: OpSet, Path: mustParse(t, "summary"), Value: "Engineer with ten years of Go and SQL, most recently at Acme"},
 		Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"), Value: "Kept Acme's payment service up through peak season"},
 	)
@@ -95,10 +95,10 @@ func TestGroundingAllowsRephrasingWhatTheCVAndEvidenceSay(t *testing.T) {
 
 func TestGroundingKeepsEvidenceUnderTheEmployerItWasBankedUnder(t *testing.T) {
 	ev := Evidence{Text: "Learned the billing system", Company: "Initech"}
-	err, repo := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"), Value: "Learned the billing system"})
+	repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"), Value: "Learned the billing system"})
 	requireUngrounded(t, err, repo, "Initech")
 
-	if err, _ := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[1].bullets[0]"), Value: "Learned the billing system"}); err != nil {
+	if _, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[1].bullets[0]"), Value: "Learned the billing system"}); err != nil {
 		t.Fatalf("evidence written under its own employer was refused: %v", err)
 	}
 }
@@ -106,7 +106,7 @@ func TestGroundingKeepsEvidenceUnderTheEmployerItWasBankedUnder(t *testing.T) {
 func TestGroundingRefusesABulletNamingAnotherRolesEmployer(t *testing.T) {
 	// Placeless evidence spanning employers must not become a bullet under one of them.
 	ev := Evidence{Text: "Used SQL at Acme and Initech"}
-	err, repo := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"), Value: "Used SQL at Acme and Initech"})
+	repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"), Value: "Used SQL at Acme and Initech"})
 	requireUngrounded(t, err, repo, "Initech")
 }
 
@@ -145,7 +145,7 @@ func TestGroundingDoesNotApplyToTheCandidate(t *testing.T) {
 }
 
 func TestGroundingLetsAShortBulletChangeItsVerb(t *testing.T) {
-	if err, _ := groundingEdit(t, Evidence{Text: "Developed REST APIs"}, Op{Kind: OpInsert,
+	if _, err := groundingEdit(t, Evidence{Text: "Developed REST APIs"}, Op{Kind: OpInsert,
 		Path: mustParse(t, "experience[0].bullets[0]"), Value: "Built REST APIs"}); err != nil {
 		t.Fatalf("a short rephrased bullet was refused for its opening verb: %v", err)
 	}
