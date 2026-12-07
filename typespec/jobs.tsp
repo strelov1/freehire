@@ -301,6 +301,19 @@ op findJob(/** The posting's URL in the wild. (e.g. `https://boards.greenhouse.i
 @get
 op getJob(/** The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`) */ @path slug: string): Data<Job> | Problem;
 
+/**
+ * The job page's beacon, sent from the browser once it has loaded. A visit by a person
+ * may queue a stale LinkedIn posting for a liveness re-check; a bot's visit does not.
+ * Always answers `204`, whatever the slug, so it tells nothing about a job.
+ */
+@summary("Mark a job page as viewed in a browser.")
+@extension("x-audience", "hidden")
+@useAuth(NoAuth)
+@tag("Jobs")
+@route("/jobs/{slug}/viewed")
+@post
+op markJobViewed(/** The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`) */ @path slug: string): NoContentResponse | Problem;
+
 model ToolJob {
   public_slug: string;
   title: string;
