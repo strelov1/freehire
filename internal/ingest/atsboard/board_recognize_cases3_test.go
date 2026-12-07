@@ -9,6 +9,7 @@ var recognizeCases3 = []recognizeCase{
 	{"icims classic vacancy", "https://careers-here.icims.com/jobs/81319/lead-agentic-ai-engineer/login", "icims", "here", "https://careers-here.icims.com", true},
 	{"icims classic board listing", "https://careers-here.icims.com/jobs/search", "icims", "here", "https://careers-here.icims.com", true},
 	{"icims vanity host without the careers- prefix", "https://uscareers-lennox.icims.com/jobs/54590/ux-designer/candidate", "icims", "uscareers-lennox.icims.com", "https://uscareers-lennox.icims.com", true},
+	{"icims careers- host nested under a region stays whole", "https://careers-acme.uk.icims.com/jobs/1/job", "icims", "careers-acme.uk.icims.com", "https://careers-acme.uk.icims.com", true},
 	{"icims bare apex is not a board", "https://www.icims.com/", "", "", "", false},
 	{"icims host outside icims.com is not recognized", "https://icims.example.com/jobs", "", "", "", false},
 
