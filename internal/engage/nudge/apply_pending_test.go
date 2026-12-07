@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/strelov1/freehire/internal/engage/telegramnotify"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -52,11 +53,20 @@ func TestActionable_ApplyPending(t *testing.T) {
 	if !r.actionable(row) {
 		t.Error("actionable() = false for a prepared application on an open job without the opt-in, want true")
 	}
+	enabled := row
+	enabled.HasNotificationSettings, enabled.NotificationsEnabled = true, true
+	if !r.actionable(enabled) {
+		t.Error("actionable() = false with the activity group on, want true")
+	}
 	for name, mutate := range map[string]func(*db.GetNudgeForDeliveryRow){
 		"applied since":    func(r *db.GetNudgeForDeliveryRow) { r.Stage = pgtype.Text{String: "applied", Valid: true} },
 		"withdrawn":        func(r *db.GetNudgeForDeliveryRow) { r.Stage = pgtype.Text{String: "withdrawn", Valid: true} },
 		"job closed":       func(r *db.GetNudgeForDeliveryRow) { r.JobOpen = false },
 		"application gone": func(r *db.GetNudgeForDeliveryRow) { r.ApplicationExists = false },
+		"applied_at kept on a card moved back": func(r *db.GetNudgeForDeliveryRow) {
+			r.AppliedAt = pgtype.Timestamptz{Time: fixedNow, Valid: true}
+		},
+		"activity mail turned off": func(r *db.GetNudgeForDeliveryRow) { r.HasNotificationSettings = true },
 	} {
 		t.Run(name, func(t *testing.T) {
 			lapsed := row
@@ -118,15 +128,34 @@ func TestEmailNotifier_ApplyPending_SingleAndBatch(t *testing.T) {
 	if !strings.Contains(sender.subject, "3 jobs") {
 		t.Errorf("batch subject = %q, want the count", sender.subject)
 	}
+	if strings.Contains(sender.html+sender.text, "tailored") {
+		t.Errorf("batch email claims tailored CVs, which manually prepared cards do not have")
+	}
+}
+
+func TestTelegram_SingleNudgeWithAHugeTitleFitsTheLimit(t *testing.T) {
+	long := strings.Repeat("<&>", 2000)
+	body := newTelegramCopy("https://freehire.me").render([]Message{{Kind: KindApplyPending, JobTitle: long, Company: long, Slug: "x"}})
+	if n := telegramnotify.UTF16Len(body); n > telegramnotify.MaxMessageLen {
+		t.Errorf("single message is %d UTF-16 units, over Telegram's %d", n, telegramnotify.MaxMessageLen)
+	}
+	if !strings.Contains(body, "…") {
+		t.Errorf("an over-long title should be visibly clipped")
+	}
 }
 
 func TestTelegramAndPush_ApplyPending(t *testing.T) {
 	tg := newTelegramCopy("https://freehire.me")
-	if got := tg.render([]Message{{Kind: KindApplyPending, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}}); !strings.Contains(got, "/jobs/go-dev-acme") {
-		t.Errorf("telegram single = %q, want a link to the job", got)
+	single := tg.render([]Message{{Kind: KindApplyPending, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}})
+	if !strings.Contains(single, "/jobs/go-dev-acme") || !strings.Contains(single, `"https://freehire.me/my/tracking"`) {
+		t.Errorf("telegram single = %q, want the job and the tracking board", single)
 	}
-	if got := tg.render(batchOf(KindApplyPending, 2)); !strings.Contains(got, "<b>2</b>") {
-		t.Errorf("telegram batch = %q, want the count", got)
+	batch := tg.render(batchOf(KindApplyPending, 2))
+	if !strings.Contains(batch, "<b>2</b>") || !strings.Contains(batch, "Already applied?") {
+		t.Errorf("telegram batch = %q, want the count and the already-applied path", batch)
+	}
+	if strings.Contains(single+batch, "tailored") {
+		t.Errorf("telegram copy claims a tailored CV, which a manually prepared card does not have")
 	}
 	if title, _ := renderNudgeBatch(KindApplyPending, batchOf(KindApplyPending, 2)); title != "✉️ Not applied yet" {
 		t.Errorf("push title = %q", title)

@@ -17,10 +17,12 @@ var frenchPeopleDevelopment = []aliasEntry{
 	{"accompagnement au changement", "project_management"},
 	{"gestion du changement", "project_management"},
 	{"developpement organisationnel", "hr"},
-	{"responsable formation", "hr"},
-	{"responsable de formation", "hr"},
-	{"responsable de la formation", "hr"},
-	{"charge de formation", "hr"},
-	{"formateur interne", "hr"},
-	{"ingenieur pedagogique", "technical_writing"}, // the instructional designer
+	{"responsable formation", "learning_development"},
+	{"responsable de formation", "learning_development"},
+	{"responsable de la formation", "learning_development"},
+	{"charge de formation", "learning_development"},
+	{"formateur interne", "learning_development"},
+	{"ingenieur pedagogique", "instructional_design"},
+	{"concepteur pedagogique", "instructional_design"},
+	{"concepteur digital learning", "digital_learning"},
 }
