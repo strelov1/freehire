@@ -2,8 +2,8 @@
 
 ## 2026-12-07
 
-- Documented the Learning & Development categories and how their group filter
-  connects to title classification and skill tagging.
+- Documented the Learning & Development categories, group filter, and skill tags.
+  Evidence is the title dictionary, filter tests, and skill dictionary tests.
 
 ## 2026-11-30
 
