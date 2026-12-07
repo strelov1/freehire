@@ -128,11 +128,16 @@ func TestGetATS_FacetsUnconfigured503(t *testing.T) {
 	}
 }
 
-func TestGetATS_NotOwned404(t *testing.T) {
+func TestGetATS_NoProfileOrCV(t *testing.T) {
 	repo := &fakeProfileRepo{getErr: userprofile.ErrNotFound}
-	app, token := atsApp(t, repo, atsFacets(), storeWithCV(t, "x"))
-	if status, _ := getATS(t, app, "/api/v1/me/profile/ats-report", token); status != fiber.StatusNotFound {
-		t.Fatalf("status = %d, want 404", status)
+	store := resume.New(newFakeResumeBlobs(), &fakeResumeRepo{})
+	app, token := atsApp(t, repo, atsFacets(), store)
+	status, body := getATS(t, app, "/api/v1/me/profile/ats-report", token)
+	if status != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	if data := body["data"].(map[string]any); data["has_cv"] != false {
+		t.Errorf("has_cv = %v, want false", data["has_cv"])
 	}
 }
 
