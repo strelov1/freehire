@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimModuleReload } from './moduleReload';
+import { claimModuleReload, claimModuleReport } from './moduleReload';
 
 function memoryStore() {
   const data = new Map<string, string>();
@@ -35,5 +35,26 @@ describe('claimModuleReload', () => {
     const store = memoryStore();
     store.setItem('freehire:module-reload', '{not json');
     expect(claimModuleReload(store, 'https://x/a', 0)).toBe(true);
+  });
+});
+
+describe('claimModuleReport', () => {
+  it('reports once per URL per window, independently of the reload claim', () => {
+    const store = memoryStore();
+    expect(claimModuleReload(store, 'https://x/a', 0)).toBe(true);
+    expect(claimModuleReport(store, 'https://x/a', 1_000)).toBe(true);
+    expect(claimModuleReport(store, 'https://x/a', 2_000)).toBe(false);
+    expect(claimModuleReport(store, 'https://x/a', 1_000 + 5 * 60_000)).toBe(true);
+  });
+
+  it('reports without working storage', () => {
+    expect(claimModuleReport(undefined, 'https://x/a', 0)).toBe(true);
+    const broken = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+    expect(claimModuleReport(broken, 'https://x/a', 0)).toBe(true);
   });
 });
