@@ -1582,6 +1582,13 @@ type LinkedinPostingsRead struct {
 	ReadAt      pgtype.Timestamptz `json:"read_at"`
 }
 
+type LivenessProbeRequest struct {
+	JobID       int64              `json:"job_id"`
+	RequestedAt pgtype.Timestamptz `json:"requested_at"`
+	ClaimedAt   pgtype.Timestamptz `json:"claimed_at"`
+	ProbedAt    pgtype.Timestamptz `json:"probed_at"`
+}
+
 // The shared one-optional-letter-a-day claim. PK (user_id, day), day in UTC; source says who took it.
 type MailDayClaim struct {
 	UserID    int64              `json:"user_id"`

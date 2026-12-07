@@ -49,6 +49,7 @@ func (s *stats) applyPaced(ctx context.Context, queries *db.Queries, candidates 
 		return cmp.Compare(min(b.strikes, 1), min(a.strikes, 1))
 	})
 	if len(candidates) > p.maxPerRun {
+		s.skip(candidates[p.maxPerRun:])
 		candidates = candidates[:p.maxPerRun]
 	}
 	tick := time.NewTicker(p.interval)
@@ -57,6 +58,7 @@ func (s *stats) applyPaced(ctx context.Context, queries *db.Queries, candidates 
 		if i > 0 {
 			select {
 			case <-ctx.Done():
+				s.skip(candidates[i:])
 				return
 			case <-tick.C:
 			}
@@ -64,6 +66,7 @@ func (s *stats) applyPaced(ctx context.Context, queries *db.Queries, candidates 
 		v := p.check(ctx, c)
 		if v.refused {
 			log.Printf("liveness: %s refused probe %d of %d — stopping %s for this run", p.source, i+1, len(candidates), p.source)
+			s.skip(candidates[i:])
 			return
 		}
 		s.apply(ctx, queries, c, v.verdict, v.reason)
