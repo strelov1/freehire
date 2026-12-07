@@ -257,8 +257,9 @@ func TestTailorPromptSelfChecksWithJobMatchBeforeReporting(t *testing.T) {
 	}
 }
 
-// The evidence-citation gate only checks that a bullet cites something real; it says
-// nothing about whether the wording stays inside what that evidence actually claims. The
+// The evidence-citation gate checks that a bullet cites something real and states no fact
+// (number, name, technology) beyond the CV and that evidence; it cannot judge whether the
+// wording overstates scope or seniority. The
 // instruction to check that itself has to sit beside the honesty rule it backs up — not
 // merely exist somewhere in the prompt — and has to say what to do about a bad result.
 func TestTailorPromptChecksItsOwnWordingAgainstTheEvidence(t *testing.T) {
