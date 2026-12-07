@@ -352,6 +352,9 @@ func mapCVError(err error) error {
 			strings.TrimPrefix(err.Error(), cvedit.ErrInvalidOp.Error()+": "))
 	case errors.Is(err, cvedit.ErrForbiddenPath), errors.Is(err, cvedit.ErrEvidenceRequired):
 		return fiber.NewError(fiber.StatusForbidden, err.Error())
+	case errors.Is(err, cvedit.ErrUngrounded):
+		// Model-facing: the error names the unsupported terms and how to recover.
+		return fiber.NewError(fiber.StatusUnprocessableEntity, err.Error())
 	case errors.Is(err, cvedit.ErrProjectLooksLikeJob):
 		// Model-facing: the error already names the project and the fix (experience[]).
 		return fiber.NewError(fiber.StatusUnprocessableEntity, err.Error())
