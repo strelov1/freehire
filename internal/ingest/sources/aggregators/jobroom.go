@@ -41,7 +41,7 @@ const (
 	jobroomWindow = 10000
 	// jobroomPageSize is one request's page. It must hold the busiest publication day and a
 	// first posting of the next (3,677 was the largest day on 2026-12-07); a posting is ~4.7 KB,
-	// so a page is ~38 MB, under the client's 64 MiB body cap.
+	// so a page is ~38 MB, under the client's 64 MiB body cap, and rides the long-timeout client.
 	jobroomPageSize = 8000
 )
 
@@ -129,13 +129,14 @@ type jobroomEmployment struct {
 // page shorter than the page size is the catalogue's end, every day in it complete.
 //
 // onlineSince counts days back from the portal's today, which the walk bounds from above by each
-// page's oldest day plus the onlineSince it asked for. An upper bound never skips a day: the next
-// request starts at or before the day the walk resumes at. When it starts before (the oldest day
-// asked for had no postings), the bound tightens and the request is repeated.
+// page's oldest day plus the onlineSince it asked for. A page that starts before the day the walk
+// resumes at only repeats days already read, which the seen set skips. A page that starts after
+// it skipped that day, which still had postings: the portal's day rolled over between requests,
+// so the walk widens the window by a day and asks again.
 //
-// Anything that leaves the read unproven fails the crawl: a request failing, an empty catalogue,
-// a full page holding a single day (that day outgrew the page), and a walk that does not move
-// forward.
+// Anything that leaves the read unproven fails the crawl: a request failing, an empty page, a full
+// page holding a single day (that day outgrew the page), and a page that neither moves the walk
+// forward nor can be narrowed.
 func (s jobroom) Fetch(ctx context.Context, _ kit.CompanyEntry) ([]kit.Job, error) {
 	seen := map[string]bool{}
 	var jobs []kit.Job
@@ -147,9 +148,6 @@ func (s jobroom) Fetch(ctx context.Context, _ kit.CompanyEntry) ([]kit.Job, erro
 			return nil, err
 		}
 		if len(page) == 0 {
-			if len(seen) == 0 {
-				return nil, fmt.Errorf("jobroom: the search lists no postings")
-			}
 			return nil, fmt.Errorf("jobroom: the search listed nothing online since %d days", since)
 		}
 		firstDay := page[0].JobAdvertisement.Publication.StartDate
@@ -159,15 +157,16 @@ func (s jobroom) Fetch(ctx context.Context, _ kit.CompanyEntry) ([]kit.Job, erro
 		if errFirst != nil || errLast != nil {
 			return nil, fmt.Errorf("jobroom: a posting has no publication date")
 		}
+		if !resumed.IsZero() && first.After(resumed) {
+			today = today.AddDate(0, 0, 1)
+			if since = jobroomOnlineSince(today, resumed); since > jobroomMaxDays {
+				return nil, fmt.Errorf("jobroom: the postings of %s left the catalogue mid-walk", resumed.Format(time.DateOnly))
+			}
+			continue
+		}
 		// first is at least today-since, so first+since bounds the portal's today from above.
 		if bound := first.AddDate(0, 0, since); today.IsZero() || bound.Before(today) {
 			today = bound
-		}
-		// A page starting before the day the walk resumes at means today was overstated (the
-		// oldest day of an earlier page had no postings): ask again from the tightened bound.
-		if !resumed.IsZero() && first.Before(resumed) {
-			since = jobroomOnlineSince(today, resumed)
-			continue
 		}
 		end := len(page) < s.pageSize
 		if !end && firstDay == lastDay {
@@ -189,12 +188,14 @@ func (s jobroom) Fetch(ctx context.Context, _ kit.CompanyEntry) ([]kit.Job, erro
 		if end {
 			return jobs, nil
 		}
-		// Each page must end on a later day than the one before, or the walk would loop.
-		if !last.After(resumed) {
-			return nil, fmt.Errorf("jobroom: the walk did not move past %s", lastDay)
+		// A page that ends no later than the walk's resume day made no progress; asking again
+		// helps only if the tightened bound narrows the window.
+		if last.After(resumed) {
+			resumed = last
+		} else if jobroomOnlineSince(today, resumed) >= since {
+			return nil, fmt.Errorf("jobroom: the walk did not move past %s", resumed.Format(time.DateOnly))
 		}
-		resumed = last
-		since = jobroomOnlineSince(today, last)
+		since = jobroomOnlineSince(today, resumed)
 	}
 }
 

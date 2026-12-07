@@ -22,16 +22,24 @@ import (
 // whose publication day is at most onlineSince days before its today, sorts them by that day
 // ascending, serves the first page and refuses a page past the window or an onlineSince of 0.
 type jobroomCatalogue struct {
-	today    time.Time
-	ads      []jobroomAd
-	failAt   map[int]bool
-	requests []jobroomQuery
-	sorts    []string
+	today time.Time
+	// rollAfter, when set, moves today a day forward once that many requests were answered.
+	rollAfter int
+	ads       []jobroomAd
+	failAt    map[int]bool
+	requests  []jobroomQuery
+	sorts     []string
 }
 
 func (f *jobroomCatalogue) PostJSON(_ context.Context, raw string, body, v any) error {
 	q := body.(jobroomQuery)
 	f.requests = append(f.requests, q)
+	if len(f.requests) > 200 {
+		return errors.New("jobroomCatalogue: the walk is looping")
+	}
+	if f.rollAfter > 0 && len(f.requests) == f.rollAfter+1 {
+		f.today = f.today.AddDate(0, 0, 1)
+	}
 	if f.failAt[len(f.requests)] {
 		return errors.New("jobroomCatalogue: boom")
 	}
@@ -133,6 +141,36 @@ func TestJobroomResumesAfterAnEmptyOldestDay(t *testing.T) {
 	if len(jobs) != 8 {
 		t.Errorf("listed %v, want all 8 postings", jobroomIDs(jobs))
 	}
+}
+
+func TestJobroomSurvivesThePortalsMidnight(t *testing.T) {
+	// The first page withholds the day 58 days back; the portal's day then rolls over, so the
+	// onlineSince that reached it now starts a day later. The walk must still read it.
+	f := &jobroomCatalogue{today: jobroomToday, rollAfter: 1, ads: jobroomDays(map[int]int{60: 2, 59: 1, 58: 3, 2: 1})}
+	jobs, err := jobroom{http: f, pageSize: 4}.Fetch(context.Background(), kit.CompanyEntry{})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if len(jobs) != 7 {
+		t.Errorf("listed %v, want all 7 postings", jobroomIDs(jobs))
+	}
+}
+
+func TestJobroomEndsOnToday(t *testing.T) {
+	// A page ending on today: the next window cannot start later than yesterday.
+	t.Run("the rest fits a page", func(t *testing.T) {
+		f := &jobroomCatalogue{today: jobroomToday, ads: jobroomDays(map[int]int{20: 2, 1: 1, 0: 2})}
+		jobs, err := jobroom{http: f, pageSize: 4}.Fetch(context.Background(), kit.CompanyEntry{})
+		if err != nil || len(jobs) != 5 {
+			t.Errorf("Fetch = %v, %v; want all 5 postings", jobroomIDs(jobs), err)
+		}
+	})
+	t.Run("yesterday and today outgrow a page", func(t *testing.T) {
+		f := &jobroomCatalogue{today: jobroomToday, ads: jobroomDays(map[int]int{20: 2, 1: 3, 0: 2})}
+		if _, err := (jobroom{http: f, pageSize: 4}).Fetch(context.Background(), kit.CompanyEntry{}); err == nil || strings.Contains(err.Error(), "looping") {
+			t.Errorf("Fetch error = %v, want the walk to stop as unproven", err)
+		}
+	})
 }
 
 func TestJobroomFailsAnUnprovenRead(t *testing.T) {
