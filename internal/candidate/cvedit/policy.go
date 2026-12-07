@@ -88,10 +88,11 @@ func nests(inner, outer string) bool {
 }
 
 // EvidenceGate answers whether a cited piece of banked evidence exists, belongs to this
-// candidate, and may be written into a CV. The experience bank implements it; the editor
-// only knows the question.
+// candidate, and may be written into a CV — and, when it may, what it says, which is what the
+// claim citing it is then checked against (see refuseUngrounded). The experience bank
+// implements it; the editor only knows the question.
 type EvidenceGate interface {
-	Publishable(ctx context.Context, userID int64, evidenceID string) error
+	Publishable(ctx context.Context, userID int64, evidenceID string) (Evidence, error)
 }
 
 // presentationShapes are the places that assert NOTHING about the candidate: how the CV
@@ -147,27 +148,32 @@ func assertsAClaim(op Op) bool {
 // prompt that a long conversation could lose.
 //
 // Each writing operation answers for itself, and one uncited operation refuses the whole batch.
-func (e *Editor) requireEvidence(ctx context.Context, userID int64, ch Change) error {
+// It returns what each cited achievement says, index-aligned with ch.Ops (nil when nothing was
+// cited), for the grounding check that needs the locked document.
+func (e *Editor) requireEvidence(ctx context.Context, userID int64, ch Change) ([]Evidence, error) {
 	if e.gate == nil {
-		return nil
+		return nil, nil
 	}
 	// Only the agent cites: the candidate is the source the bank records.
 	if ch.Actor != ActorAgent {
-		return nil
+		return nil, nil
 	}
-	for _, op := range ch.Ops {
+	evidence := make([]Evidence, len(ch.Ops))
+	for i, op := range ch.Ops {
 		if !assertsAClaim(op) {
 			continue
 		}
 		if strings.TrimSpace(op.EvidenceID) == "" {
-			return fmt.Errorf("%w: %q states something about the candidate, so it needs evidence_id — "+
+			return nil, fmt.Errorf("%w: %q states something about the candidate, so it needs evidence_id — "+
 				"the id of the banked achievement it rests on, from experience_search. If the bank holds "+
 				"nothing on this point, ask the candidate and record their answer with experience_add first",
 				ErrEvidenceRequired, op.Path)
 		}
-		if err := e.gate.Publishable(ctx, userID, strings.TrimSpace(op.EvidenceID)); err != nil {
-			return err
+		ev, err := e.gate.Publishable(ctx, userID, strings.TrimSpace(op.EvidenceID))
+		if err != nil {
+			return nil, err
 		}
+		evidence[i] = ev
 	}
-	return nil
+	return evidence, nil
 }
