@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/strelov1/freehire/internal/ingest/atsboard"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 )
 
@@ -79,11 +80,11 @@ type adapterProber struct {
 }
 
 // inRegion probes the boards of a data-residency region (MokaHR's r1) through the adapter,
-// which already picks the region's host from the entry; it refuses a region it does not
-// know, and that refusal fails the probe.
+// which picks the region's host from the entry. Only a region the adapter reads is accepted:
+// most adapters ignore the entry's region, so they would probe the default board under it.
 func (a adapterProber) inRegion(region string) (prober, bool) {
 	a.region = region
-	return a, true
+	return a, atsboard.HasRegion(a.provider, region)
 }
 
 func (a adapterProber) probe(ctx context.Context, c httpClient, board string) (string, int, error) {

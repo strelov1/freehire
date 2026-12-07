@@ -12,6 +12,7 @@ func TestProberInRegion(t *testing.T) {
 	lever, _ := proberFor("lever")
 	mokahr, _ := proberFor("mokahr")
 	greenhouse, _ := proberFor("greenhouse")
+	taleo, _ := proberFor("taleo") // adapter-probed, and its adapter ignores the entry's region
 	if got, err := proberInRegion("lever", lever, ""); err != nil || got != lever {
 		t.Fatalf("default region = %v, %v; want the prober itself", got, err)
 	}
@@ -24,7 +25,7 @@ func TestProberInRegion(t *testing.T) {
 	for _, tc := range []struct {
 		provider, region string
 		p                prober
-	}{{"lever", "us", lever}, {"greenhouse", "eu", greenhouse}} {
+	}{{"lever", "us", lever}, {"greenhouse", "eu", greenhouse}, {"taleo", "eu", taleo}, {"mokahr", "eu", mokahr}} {
 		if _, err := proberInRegion(tc.provider, tc.p, tc.region); err == nil {
 			t.Errorf("%s %s: want an error", tc.provider, tc.region)
 		}
