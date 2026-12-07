@@ -110,6 +110,9 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		NewInfoJobs(c),
 		aggregators.NewJobtech(c),
 		aggregators.NewJobnet(c),
+		// Job-Room (job-room.ch): Switzerland's public job portal, read whole from its search API
+		// one publication day range at a time. See aggregators/jobroom.go.
+		aggregators.NewJobroom(c),
 		NewJobdanmark(c),
 		NewJobindex(c),
 		NewEmagine(c, limitedEmagineGetter(c)),
