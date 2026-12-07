@@ -77,7 +77,7 @@ export interface ResumeProfile {
 }
 
 /** Counts from the server's CV-into-profile merge (userprofile.ResumeMerge). */
-export interface ResumeProfileMerge {
+interface ResumeProfileMerge {
   added_skills: number;
   added_specializations: number;
   dropped_specializations: number;
