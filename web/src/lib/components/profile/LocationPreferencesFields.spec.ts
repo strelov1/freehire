@@ -85,4 +85,46 @@ describe('LocationPreferencesFields', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
     expect((input as HTMLInputElement).value).toBe('Ber');
   });
+
+  it('shows a saved country-only base, which is what onboarding writes', () => {
+    render(LocationPreferencesFields, {
+      props: {
+        value: { work_modes: ['remote'], remote: {}, base: { country: 'br' }, relocation: { open: false } },
+        derivedLocation: null,
+        onChange: vi.fn(),
+      },
+    });
+
+    const input = screen.getByRole('combobox', { name: 'Где вы базируетесь' }) as HTMLInputElement;
+    expect(input.value).toBe('Brazil');
+  });
+
+  it('shows a CV-derived country before saving it with the next change', async () => {
+    const onChange = vi.fn();
+    render(LocationPreferencesFields, {
+      props: { value: null, derivedLocation: { countries: ['de'], regions: [], cities: [] }, onChange },
+    });
+
+    const input = screen.getByRole('combobox', { name: 'Где вы базируетесь' }) as HTMLInputElement;
+    expect(input.value).toBe('Germany');
+
+    await fireEvent.click(screen.getByText('Remote'));
+    expect(onChange.mock.lastCall?.[0]?.base?.country).toBe('de');
+  });
+
+  it('clears a country-only base once the user types into the field', async () => {
+    searchCities.mockReset().mockResolvedValue([]);
+    const onChange = vi.fn();
+    render(LocationPreferencesFields, {
+      props: {
+        value: { work_modes: ['remote'], remote: {}, base: { country: 'br' }, relocation: { open: false } },
+        derivedLocation: null,
+        onChange,
+      },
+    });
+
+    const input = screen.getByRole('combobox', { name: 'Где вы базируетесь' });
+    await fireEvent.input(input, { target: { value: 'Sao' } });
+    expect(onChange.mock.lastCall?.[0]?.base?.country).toBeUndefined();
+  });
 });
