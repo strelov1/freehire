@@ -113,19 +113,28 @@ func (greenhouseProber) dedupKey(boardID string) string { return strings.ToLower
 // leverProber probes the Lever postings API. The JSON-mode endpoint returns a bare array
 // of live postings, so a non-empty array is a live board. The posting API exposes no company
 // name, but the board's storefront titles itself after the employer, so the name is read
-// there once the board is known to be live.
-type leverProber struct{}
+// there once the board is known to be live. region "eu" asks Lever's EU data-residency hosts,
+// which serve a separate set of boards (see inRegion).
+type leverProber struct{ region string }
 
-func leverPostingsURL(slug string) string {
-	return fmt.Sprintf("https://api.lever.co/v0/postings/%s?mode=json", slug)
+// host is the Lever host prefix for the prober's region: "api.lever.co" or "api.eu.lever.co".
+func (p leverProber) host(sub string) string {
+	if p.region == "eu" {
+		return sub + ".eu.lever.co"
+	}
+	return sub + ".lever.co"
+}
+
+func (p leverProber) postingsURL(slug string) string {
+	return fmt.Sprintf("https://%s/v0/postings/%s?mode=json", p.host("api"), slug)
 }
 
 // postingIDs lists the live posting ids; one response carries the complete list.
-func (leverProber) postingIDs(ctx context.Context, c httpClient, slug string) ([]string, error) {
+func (p leverProber) postingIDs(ctx context.Context, c httpClient, slug string) ([]string, error) {
 	var postings []struct {
 		ID string `json:"id"`
 	}
-	if err := c.GetJSON(ctx, leverPostingsURL(slug), &postings); err != nil {
+	if err := c.GetJSON(ctx, p.postingsURL(slug), &postings); err != nil {
 		return nil, err
 	}
 	ids := make([]string, 0, len(postings))
@@ -135,17 +144,22 @@ func (leverProber) postingIDs(ctx context.Context, c httpClient, slug string) ([
 	return ids, nil
 }
 
-func (leverProber) probe(ctx context.Context, c httpClient, slug string) (string, int, error) {
+func (p leverProber) probe(ctx context.Context, c httpClient, slug string) (string, int, error) {
 	var postings []struct {
 		ID string `json:"id"`
 	}
-	if err := c.GetJSON(ctx, leverPostingsURL(slug), &postings); err != nil {
+	if err := c.GetJSON(ctx, p.postingsURL(slug), &postings); err != nil {
 		return "", 0, nil
 	}
 	if len(postings) == 0 {
 		return "", 0, nil
 	}
-	return storefrontEmployer(ctx, c, fmt.Sprintf("https://jobs.lever.co/%s", slug), ""), len(postings), nil
+	return storefrontEmployer(ctx, c, fmt.Sprintf("https://%s/%s", p.host("jobs"), slug), ""), len(postings), nil
+}
+
+// inRegion: Lever's only other region is EU.
+func (leverProber) inRegion(region string) (prober, bool) {
+	return leverProber{region: region}, region == "eu"
 }
 
 // ashbyProber probes the Ashby job-board API. A non-empty list is a live board; the name is read
