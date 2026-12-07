@@ -211,6 +211,16 @@ func TestWTTJProviderAndMarkers(t *testing.T) {
 	}
 }
 
+func TestWTTJWorkMode(t *testing.T) {
+	for remote, want := range map[string]string{
+		"fulltime": "remote", "partial": "hybrid", "punctual": "hybrid", "no": "onsite", "unknown": "", "": "",
+	} {
+		if got := wttjWorkMode(remote); got != want {
+			t.Errorf("wttjWorkMode(%q) = %q, want %q", remote, got, want)
+		}
+	}
+}
+
 func TestParseWTTJEnv(t *testing.T) {
 	c, err := parseWTTJEnv(wttjTestEnv)
 	if err != nil {
