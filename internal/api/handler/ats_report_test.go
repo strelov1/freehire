@@ -22,16 +22,20 @@ import (
 )
 
 // fakeATSCache is an in-memory atsReviewStore for the DB-less handler tests.
-type fakeATSCache struct{ blob map[int64][]byte }
+type fakeATSCache struct {
+	blob      map[int64][]byte
+	lastWrite db.SetUserATSAnalysisParams
+}
 
 func newFakeATSCache() *fakeATSCache { return &fakeATSCache{blob: map[int64][]byte{}} }
 
 func (f *fakeATSCache) GetUserATSAnalysis(_ context.Context, id int64) ([]byte, error) {
 	return f.blob[id], nil
 }
-func (f *fakeATSCache) SetUserATSAnalysis(_ context.Context, arg db.SetUserATSAnalysisParams) error {
+func (f *fakeATSCache) SetUserATSAnalysis(_ context.Context, arg db.SetUserATSAnalysisParams) (int64, error) {
+	f.lastWrite = arg
 	f.blob[arg.ID] = arg.ResumeAtsAnalysis
-	return nil
+	return 1, nil
 }
 
 // atsModel is a canned llms.Model for the LLM review path.
@@ -207,6 +211,9 @@ func TestPostATS_RunsLLMReviewAndCaches(t *testing.T) {
 	}
 	if len(cache.blob[1]) == 0 {
 		t.Errorf("review was not cached for the user")
+	}
+	if stamp := cache.lastWrite.ResumeUploadedAt; !stamp.Valid || !stamp.Time.Equal(resumeUploadedAt) {
+		t.Errorf("cached review stamp = %v, want %v", stamp, resumeUploadedAt)
 	}
 }
 

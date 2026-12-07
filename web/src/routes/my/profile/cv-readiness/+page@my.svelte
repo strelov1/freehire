@@ -113,17 +113,15 @@
     carryFailure = null;
     try {
       const cv = await uploadCvIntoProfile(draftUpload(offered));
-      if (!cv.stored) {
-        carryFailure = 'store';
-        return;
-      }
-      carryFailure = cv.profile ? null : 'profile';
-      if (cv.profile) offered = null;
+      carryFailure = !cv.stored ? 'store' : cv.profile ? null : 'profile';
+      if (cv.stored && cv.profile) offered = null;
+      const seeded = cv.profile && filters && seedProfileRole(filters, profileStore.profile?.specializations ?? []);
+      if (!cv.stored && !seeded) return;
       reviewNeedsPlan = false;
       reviewUnavailable = false;
       ats = null;
       loadError = false;
-      if (cv.profile && filters && seedProfileRole(filters, profileStore.profile?.specializations ?? [])) {
+      if (seeded) {
         ++reloadGeneration;
       } else {
         await reload();

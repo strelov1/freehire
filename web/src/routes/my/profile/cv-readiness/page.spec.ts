@@ -17,7 +17,14 @@ vi.mock('$app/env', () => ({ browser: true }));
 vi.mock('$app/navigation', () => ({
   replaceState: (url: string, state: object) => history.replaceState(state, '', url),
 }));
-vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/my/profile/cv-readiness') } }));
+vi.mock('$app/state', () => ({
+  page: {
+    data: {},
+    get url() {
+      return new URL(location.href);
+    },
+  },
+}));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore, uploadCvIntoProfile: profileStore.uploadCv }));
 vi.mock('#lib/api.js', () => ({ api, isPlanRefusal: () => false }));
@@ -126,6 +133,23 @@ describe('cv-readiness page', () => {
     await settle();
     expect(screen.getByRole('button', { name: 'Save CV' })).toBeTruthy();
     expect(api.getATSReport).toHaveBeenCalledOnce();
+  });
+
+  it('compares the existing CV against a newly added role when storing the new CV fails', async () => {
+    draft.take.mockResolvedValue({ cv: 'My CV text', fileName: '', savedAt: Date.now() });
+    profileStore.uploadCv.mockImplementationOnce(async () => {
+      profileStore.profile = { specializations: ['backend'], skills: [] };
+      return { ...mergedUpload, stored: false };
+    });
+    render(Page);
+    await settle();
+    expect(api.getATSReport.mock.calls[0]?.[0]?.getAll('category')).toEqual([]);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Save CV' }));
+    await settle();
+
+    expect(api.getATSReport.mock.lastCall?.[0]?.getAll('category')).toEqual(['backend']);
+    expect(screen.getByRole('button', { name: 'Save CV' })).toBeTruthy();
   });
 
   it('refreshes the stored CV report and keeps the offer when the profile merge fails', async () => {
