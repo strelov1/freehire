@@ -109,25 +109,44 @@ func TestProviderHealthCacheDoesNotStoreFailure(t *testing.T) {
 	}
 }
 
-// The visitor whose request started the shared load may leave (nginx 499) before it ends; the
-// load serves everyone who joined, so it must not inherit that caller's cancellation.
 func TestProviderHealthCacheLoadSurvivesCallerCancel(t *testing.T) {
-	fake := &fakeProviderHealth{started: make(chan struct{}, 1), release: make(chan struct{})}
-	s := &providerHealthCache{load: fake.load, now: time.Now}
-
+	started := make(chan context.Context, 1)
+	release := make(chan struct{})
+	cache := &providerHealthCache{
+		now: time.Now,
+		load: func(ctx context.Context) ([]db.ProviderHealthRollupRow, error) {
+			started <- ctx
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-release:
+				return []db.ProviderHealthRollupRow{{Provider: "greenhouse"}}, nil
+			}
+		},
+	}
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := s.get(ctx)
+		_, err := cache.get(ctx)
 		done <- err
 	}()
-	<-fake.started
-	cancel()
-	close(fake.release)
-	if err := <-done; err != nil {
-		t.Fatalf("cancelled caller: %v", err)
+	loadCtx := <-started
+	defer close(release)
+	if _, ok := loadCtx.Deadline(); !ok {
+		t.Fatal("shared rollup load has no deadline")
 	}
-	if _, ok := s.fresh(); !ok {
-		t.Fatal("the load finished under a cancelled caller was not stored")
+
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancelled caller: got %v, want context.Canceled", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("cancelled caller is still waiting for the rollup")
+	}
+	if err := loadCtx.Err(); err != nil {
+		t.Fatalf("shared rollup load cancelled with the caller: %v", err)
 	}
 }

@@ -16,6 +16,8 @@ import (
 // per crawl run, so a minute-old rollup is as true as a live one.
 const providerHealthCacheTTL = time.Minute
 
+const providerHealthLoadTimeout = 10 * time.Second
+
 // providerHealthCache keeps the provider health rollup in process for providerHealthCacheTTL, shared
 // by /sources and /status. Concurrent misses share one query through flight. A failed query is not
 // stored.
@@ -40,14 +42,16 @@ func (s *providerHealthCache) get(ctx context.Context) ([]db.ProviderHealthRollu
 	if rows, ok := s.fresh(); ok {
 		return rows, nil
 	}
-	v, err, _ := s.flight.Do("", func() (any, error) {
+	result := s.flight.DoChan("", func() (any, error) {
 		// A flight that finished between our miss and this call has already stored it.
 		if rows, ok := s.fresh(); ok {
 			return rows, nil
 		}
 		// Detached from the first caller's cancellation: the result serves every caller that joined
 		// the flight, and a visitor leaving the page must not fail the shared load for the rest.
-		rows, err := s.load(context.WithoutCancel(ctx))
+		loadCtx, cancel := context.WithTimeout(context.Background(), providerHealthLoadTimeout)
+		defer cancel()
+		rows, err := s.load(loadCtx)
 		if err != nil {
 			return nil, err
 		}
@@ -56,10 +60,15 @@ func (s *providerHealthCache) get(ctx context.Context) ([]db.ProviderHealthRollu
 		s.mu.Unlock()
 		return rows, nil
 	})
-	if err != nil {
-		return nil, err
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case loaded := <-result:
+		if loaded.Err != nil {
+			return nil, loaded.Err
+		}
+		return loaded.Val.([]db.ProviderHealthRollupRow), nil
 	}
-	return v.([]db.ProviderHealthRollupRow), nil
 }
 
 func (s *providerHealthCache) fresh() ([]db.ProviderHealthRollupRow, bool) {
