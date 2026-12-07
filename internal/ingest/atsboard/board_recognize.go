@@ -329,6 +329,10 @@ func subdomainLabel(host, apex string) string {
 var (
 	postingUUID   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	postingNumber = regexp.MustCompile(`^[0-9]+$`)
+	// smartrecruitersBareID is a SmartRecruiters posting segment carrying the numeric id alone,
+	// as long as smartrecruitersPosting's numeric form. A one-click /publication/<uuid> segment
+	// is a different identifier and stays unread.
+	smartrecruitersBareID = regexp.MustCompile(`^[0-9]{6,}$`)
 )
 
 // PostingID returns the posting id a job URL carries in the platform's own id space — the
@@ -364,6 +368,9 @@ func PostingID(source, rawURL string) string {
 			// The UUID spelling carries hyphens of its own, so the id is matched, not Cut.
 			if seg := parts[n-1]; smartrecruitersPosting.MatchString(seg) {
 				return strings.TrimSuffix(seg[:smartrecruitersPosting.FindStringIndex(seg)[1]], "-")
+			} else if smartrecruitersBareID.MatchString(seg) {
+				// A link may name the posting by its numeric id alone, with no slug.
+				return seg
 			}
 		}
 	case "teamtailor":
