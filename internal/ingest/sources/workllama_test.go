@@ -19,15 +19,30 @@ type workllamaFake struct {
 	details   map[int64]workllamaPosting
 	detailOK  map[int64]bool // ids that answer a posting (false/absent = none found)
 	detailErr map[int64]bool
+	listCode  string
 }
 
-func (f *workllamaFake) PostJSON(_ context.Context, _ string, body, v any) error {
+func (f *workllamaFake) PostJSON(_ context.Context, url string, body, v any) error {
 	if f.listErr {
 		return errors.New("list boom")
 	}
 	req, ok := body.(workllamaListRequest)
 	if !ok {
 		return fmt.Errorf("workllamaFake: unexpected body %T", body)
+	}
+	if f.listCode != "" {
+		if url != "https://hiring.workllama.com/wl-jobs-svc/api/anon/job-posting" {
+			return fmt.Errorf("workllamaFake: unexpected listing URL %q", url)
+		}
+		actual, err := json.Marshal(req)
+		if err != nil {
+			return err
+		}
+		want := fmt.Sprintf(`{"filter":{"companyCode":%q},"resultSize":100,"resultPage":%d,"keywords":""}`,
+			f.listCode, req.ResultPage)
+		if string(actual) != want {
+			return fmt.Errorf("workllamaFake: listing body = %s, want %s", actual, want)
+		}
 	}
 	resp := workllamaListResponse{}
 	if f.errCode != "" {
@@ -90,9 +105,12 @@ func workllamaRow(id int64, name string) workllamaPosting {
 }
 
 func TestWorkllamaFetchMapsListing(t *testing.T) {
-	fake := &workllamaFake{pages: map[int][]workllamaPosting{
-		1: {workllamaRow(7297834, "VP Quality Engineering")},
-	}}
+	fake := &workllamaFake{
+		listCode: "MATRIXCARE",
+		pages: map[int][]workllamaPosting{
+			1: {workllamaRow(7297834, "VP Quality Engineering")},
+		},
+	}
 	jobs, err := NewWorkllama(fake).Fetch(context.Background(), CompanyEntry{Board: "matrixcare"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
