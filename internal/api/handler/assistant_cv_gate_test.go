@@ -10,6 +10,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/candidate/experience"
+	"github.com/strelov1/freehire/internal/candidate/perioddate"
 )
 
 // stubBank is an in-memory experienceBankTools, so the gate — the one rule the whole
@@ -200,7 +201,7 @@ func TestCVEditGateRefusesEvidenceTheCandidateNeverGave(t *testing.T) {
 		Provenance: experience.ProvenanceAgentInferred,
 	})
 
-	err := gate.Publishable(ctx, 1, inferred.ID.String())
+	_, err := gate.Publishable(ctx, 1, inferred.ID.String())
 	if err == nil {
 		t.Fatal("an agent's own inference was allowed onto the CV")
 	}
@@ -227,8 +228,33 @@ func TestCVEditGateAllowsWhatTheCandidateAsserted(t *testing.T) {
 			Claim:      "Cut latency 20s to 1s via " + string(provenance),
 			Provenance: provenance,
 		})
-		if err := gate.Publishable(ctx, 1, atom.ID.String()); err != nil {
+		if _, err := gate.Publishable(ctx, 1, atom.ID.String()); err != nil {
 			t.Errorf("evidence with provenance %s was refused: %v", provenance, err)
+		}
+	}
+}
+
+// The grounding check reads a claim against what its evidence says, so the gate hands back
+// the achievement's own words and the role it was banked under: that role's employer is where
+// a bullet citing it must sit, and its title and dates are facts the candidate stated too.
+func TestCVEditGateReturnsWhatTheEvidenceSays(t *testing.T) {
+	h, bank := gateHandlers(t)
+	gate := bankGate{bank: h.experience}
+	place := bank.addEmployment(1, experience.Employment{Kind: experience.KindJob, Company: "Acme", Role: "Staff Engineer",
+		Start: &perioddate.PeriodDate{Year: 2019, Month: 4}})
+	atom := bank.add(1, experience.Atom{EmploymentID: &place.ID, Claim: "Cut latency", Context: "rewrote the cache",
+		Metrics: []string{"from 20s to 1s"}, Provenance: experience.ProvenanceManual})
+
+	ev, err := gate.Publishable(context.Background(), 1, atom.ID.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev.Company != "Acme" {
+		t.Errorf("Company = %q, want the employer the achievement was banked under", ev.Company)
+	}
+	for _, want := range []string{"Cut latency", "rewrote the cache", "from 20s to 1s", "Staff Engineer", "2019 4", "April"} {
+		if !strings.Contains(ev.Text, want) {
+			t.Errorf("evidence text %q is missing %q", ev.Text, want)
 		}
 	}
 }
@@ -240,7 +266,7 @@ func TestCVEditGateNamesTheIdThatMissed(t *testing.T) {
 	gate := bankGate{bank: h.experience}
 	missing := uuid.New()
 
-	err := gate.Publishable(context.Background(), 1, missing.String())
+	_, err := gate.Publishable(context.Background(), 1, missing.String())
 	if err == nil {
 		t.Fatal("an id matching no achievement was accepted")
 	}
@@ -254,20 +280,20 @@ func TestCVEditGateRefusesAnUnknownOrForeignAtom(t *testing.T) {
 	gate := bankGate{bank: h.experience}
 	ctx := context.Background()
 
-	if err := gate.Publishable(ctx, 1, uuid.New().String()); err == nil {
+	if _, err := gate.Publishable(ctx, 1, uuid.New().String()); err == nil {
 		t.Error("an id matching no achievement was accepted")
 	}
-	if err := gate.Publishable(ctx, 1, "not-a-uuid"); err == nil {
+	if _, err := gate.Publishable(ctx, 1, "not-a-uuid"); err == nil {
 		t.Error("a malformed id was accepted")
 	}
 	// Omitting the id must not be a way around the gate — that would make it decorative.
-	if err := gate.Publishable(ctx, 1, ""); err == nil {
+	if _, err := gate.Publishable(ctx, 1, ""); err == nil {
 		t.Error("an empty id was accepted")
 	}
 
 	// Another user's evidence is not evidence for this candidate.
 	theirs := bank.add(2, experience.Atom{Claim: "Ran the cluster", Provenance: experience.ProvenanceManual})
-	if err := gate.Publishable(ctx, 1, theirs.ID.String()); err == nil {
+	if _, err := gate.Publishable(ctx, 1, theirs.ID.String()); err == nil {
 		t.Error("one candidate cited another candidate's achievement")
 	}
 }
