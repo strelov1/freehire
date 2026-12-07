@@ -5,6 +5,7 @@ var recognizeCases5 = []recognizeCase{
 	// Workday's public URL may prefix the site with an xx-XX locale the CXS API omits — skip it
 	{"workday locale-prefixed site", "https://gm.wd5.myworkdayjobs.com/en-US/Careers_GM/job/x/Eng_JR-1", "workday", "gm.wd5.myworkdayjobs.com/Careers_GM", "https://gm.wd5.myworkdayjobs.com/Careers_GM", true},
 	{"workday bare-language posting", "https://repsol.wd3.myworkdayjobs.com/es/Repsol/job/Madrid/Tecnico_R123", "workday", "repsol.wd3.myworkdayjobs.com/Repsol", "https://repsol.wd3.myworkdayjobs.com/Repsol", true},
+	{"workday bare-language details posting", "https://repsol.wd3.myworkdayjobs.com/es/Repsol/details/Tecnico_R123", "workday", "repsol.wd3.myworkdayjobs.com/Repsol", "https://repsol.wd3.myworkdayjobs.com/Repsol", true},
 	{"workday two-letter site posting", "https://acme.wd1.myworkdayjobs.com/pt/job/Lisboa/Eng_R1", "workday", "acme.wd1.myworkdayjobs.com/pt", "https://acme.wd1.myworkdayjobs.com/pt", true},
 	{"workday two-letter site listing", "https://acme.wd1.myworkdayjobs.com/pt", "workday", "acme.wd1.myworkdayjobs.com/pt", "https://acme.wd1.myworkdayjobs.com/pt", true},
 

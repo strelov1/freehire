@@ -278,6 +278,7 @@ const (
 	MarkAppliedOperation                        OperationName = "MarkApplied"
 	MarkConversationReadOperation               OperationName = "MarkConversationRead"
 	MarkEmployerApplicationRepliesReadOperation OperationName = "MarkEmployerApplicationRepliesRead"
+	MarkJobViewedOperation                      OperationName = "MarkJobViewed"
 	MarkNotificationReadOperation               OperationName = "MarkNotificationRead"
 	MarketCoverageOperation                     OperationName = "MarketCoverage"
 	MatchTextOperation                          OperationName = "MatchText"

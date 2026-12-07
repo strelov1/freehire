@@ -18,9 +18,12 @@ Greenhouse API path, `gh_jid`) yields no `expect_id`; such a candidate is checke
 board and company name alone. A URL the recognizer declines, such as a Greenhouse
 embed URL, emits no candidate at all.
 A board on an EU Lever (`jobs.eu.lever.co`, `api.eu.lever.co`) or MokaHR R1
-(`hire-r1.mokahr.com`) host is not emitted: `harvest-boards` probes and inserts
-default-region boards only. Other regional hosts (a Personio `.de` board, for one)
-are not detected and pass through as default-region candidates.
+(`hire-r1.mokahr.com`) host is emitted with its `region` (`eu`, `r1`), keyed apart from
+the default-region board of the same slug; the harvest passes it to
+`harvest-boards -region <region>`, which probes that region's hosts, dedups against that
+region's boards and stores the board with its region. `-region` needs a seed file, since
+discovery sweeps default-region hosts only. Other regional hosts (a Personio `.de`
+board, for one) are not detected and pass through as default-region candidates.
 It needs no database or paid AI credentials.
 
 Discovery reads the local PostgreSQL standby on operator and refuses a primary

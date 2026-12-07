@@ -15643,6 +15643,72 @@ func decodeMarkEmployerApplicationRepliesReadParams(args [1]string, argsEscaped 
 	return params, nil
 }
 
+// MarkJobViewedParams is parameters of markJobViewed operation.
+type MarkJobViewedParams struct {
+	// The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`).
+	Slug string
+}
+
+func unpackMarkJobViewedParams(packed middleware.Parameters) (params MarkJobViewedParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "slug",
+			In:   "path",
+		}
+		params.Slug = packed[key].(string)
+	}
+	return params
+}
+
+func decodeMarkJobViewedParams(args [1]string, argsEscaped bool, r *http.Request) (params MarkJobViewedParams, _ error) {
+	// Decode path: slug.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "slug",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Slug = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "slug",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // MarkNotificationReadParams is parameters of markNotificationRead operation.
 type MarkNotificationReadParams struct {
 	// The notification id. (e.g. `5`).
