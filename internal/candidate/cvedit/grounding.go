@@ -44,12 +44,14 @@ const shortLeafWords = 4
 const duplicateSimilarity = 0.8
 
 var (
-	wordPattern     = regexp.MustCompile(`[\p{L}\p{N}][\p{L}\p{N}+#]*`)
-	numberPattern   = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
-	sentenceBreak   = regexp.MustCompile(`[.!?;:•]+(?:\s+|$)|\n+|\s+[—–-]\s+`)
-	experiencePath  = regexp.MustCompile(`^experience\[(\d+)\]`)
-	bulletPath      = regexp.MustCompile(`^(experience|projects)\[(\d+)\]\.bullets\[(\d+)\]$`)
-	thousandsMarker = regexp.MustCompile(`(\d),(\d{3})`)
+	wordPattern    = regexp.MustCompile(`[\p{L}\p{N}][\p{L}\p{N}+#]*`)
+	numberPattern  = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
+	sentenceBreak  = regexp.MustCompile(`[.!?;:•]+(?:\s+|$)|\n+|\s+[—–-]\s+`)
+	experiencePath = regexp.MustCompile(`^experience\[(\d+)\]`)
+	bulletPath     = regexp.MustCompile(`^(experience|projects)\[(\d+)\]\.bullets\[\d+\]$`)
+	bulletLeaf     = regexp.MustCompile(`bullets\[\d+\]$`)
+	entryPath      = regexp.MustCompile(`^(?:experience|projects)\[\d+\](?:\.bullets)?$`)
+	groupedInteger = regexp.MustCompile(`\d{1,3}(?:,\d{3})+\b`)
 )
 
 // facts is the vocabulary a text can be grounded in: its words, its numbers and the
@@ -75,7 +77,7 @@ func factsOf(text string) facts {
 }
 
 func numbersIn(text string) []string {
-	text = thousandsMarker.ReplaceAllString(text, "$1$2")
+	text = groupedInteger.ReplaceAllStringFunc(text, func(n string) string { return strings.ReplaceAll(n, ",", "") })
 	return numberPattern.FindAllString(text, -1)
 }
 
@@ -84,10 +86,12 @@ func numbersIn(text string) []string {
 // evidence that claim cites. Rephrasing and reordering pass; a new fact does not.
 //
 // Ops are applied one at a time so each is judged where it actually landed: an earlier insert
-// in the same batch shifts the indices a later op addresses.
+// in the same batch shifts the indices a later op addresses. Repeats are judged on the finished
+// batch, so swapping two bullets with two sets is not mistaken for writing one twice.
 func refuseUngrounded(before State, ops []Op, evidence []Evidence) error {
 	source := factsOf(stateText(before))
 	state := before
+	var touched []touchedList
 	for i, op := range ops {
 		next, _, err := Apply(state, []Op{op})
 		if err != nil {
@@ -97,25 +101,57 @@ func refuseUngrounded(before State, ops []Op, evidence []Evidence) error {
 			if err := checkClaim(source, evidence[i], op, next); err != nil {
 				return err
 			}
+			if m := bulletPath.FindStringSubmatch(string(op.Path)); m != nil {
+				entry, _ := strconv.Atoi(m[2])
+				touched = append(touched, touchedList{op.Path, m[1], entry, len(repeats(bulletsOf(state, m[1], entry)))})
+			}
 		}
 		state = next
+	}
+	for _, t := range touched {
+		if pairs := repeats(bulletsOf(state, t.section, t.entry)); len(pairs) > t.repeatsBefore {
+			return repeatError(t.path, pairs[len(pairs)-1])
+		}
 	}
 	return nil
 }
 
+// touchedList is a bullet list a claim wrote to, and how many repeats it held before that.
+type touchedList struct {
+	path          Path
+	section       string
+	entry         int
+	repeatsBefore int
+}
+
 func checkClaim(source facts, ev Evidence, op Op, after State) error {
-	leaves := stringLeaves(op.Value)
-	if missing := unsupported(leaves, op.Path, source, factsOf(ev.Text)); len(missing) > 0 {
+	leaves := leavesAt(op.Path, op.Value)
+	if missing := unsupported(leaves, source, factsOf(ev.Text)); len(missing) > 0 {
 		return fmt.Errorf("%w: %q says %s, which neither the CV nor the cited evidence states. "+
 			"Rephrase, reorder and emphasise what is already there; to add a new fact, ask the "+
 			"candidate and record their answer with experience_add first",
 			ErrUngrounded, op.Path, quoteList(missing))
 	}
-	text := strings.Join(leaves, "\n")
-	if err := checkEmployer(ev, op, text, after); err != nil {
+	texts := make([]string, len(leaves))
+	for i, l := range leaves {
+		texts[i] = l.text
+	}
+	if err := checkEmployer(ev, op, strings.Join(texts, "\n"), after); err != nil {
 		return err
 	}
-	return checkDuplicate(op, after)
+	// A whole entry or bullet list arrives at once: its own bullets must not repeat each other.
+	if entryPath.MatchString(string(op.Path)) {
+		var supplied []string
+		for _, l := range leaves {
+			if bulletLeaf.MatchString(string(l.path)) {
+				supplied = append(supplied, l.text)
+			}
+		}
+		if pairs := repeats(supplied); len(pairs) > 0 {
+			return repeatError(op.Path, pairs[0])
+		}
+	}
+	return nil
 }
 
 // isChipPath reports whether a path holds technology chips (a skill group, a role's stack
@@ -131,7 +167,7 @@ func isChipPath(p Path) bool {
 // concepts ("analytics", "automation") that a rephrasing legitimately introduces, so on
 // production edits it refused faithful sentences; it is consulted for chips, and to accept a
 // name spelled differently from its source ("k8s" for Kubernetes).
-func unsupported(leaves []string, path Path, sources ...facts) []string {
+func unsupported(leaves []leaf, sources ...facts) []string {
 	g := grounds(sources)
 	var missing []string
 	seen := map[string]bool{}
@@ -141,23 +177,22 @@ func unsupported(leaves []string, path Path, sources ...facts) []string {
 			missing = append(missing, term)
 		}
 	}
-	text := strings.Join(leaves, "\n")
-	for _, n := range numbersIn(text) {
-		if !g.has(func(f facts) bool { return f.numbers[n] }) {
-			add(n)
-		}
-	}
-	if isChipPath(path) {
-		for _, leaf := range leaves {
-			if !g.allWords(leaf) && !g.technology(leaf) {
-				add(leaf)
+	for _, l := range leaves {
+		for _, n := range numbersIn(l.text) {
+			if !g.has(func(f facts) bool { return f.numbers[n] }) {
+				add(n)
 			}
 		}
-		return missing
-	}
-	for _, w := range namedWords(text, isProsePath(path)) {
-		if !g.allWords(w) && !g.technology(w) {
-			add(w)
+		if isChipPath(l.path) {
+			if !g.allWords(l.text) && !g.technology(l.text) {
+				add(l.text)
+			}
+			continue
+		}
+		for _, w := range namedWords(l.text, isProsePath(l.path)) {
+			if !g.allWords(w) && !g.technology(w) {
+				add(w)
+			}
 		}
 	}
 	return missing
@@ -267,7 +302,7 @@ func checkEmployer(ev Evidence, op Op, text string, after State) error {
 	}
 	for j, other := range after.Experience {
 		c := strings.TrimSpace(other.Company)
-		if j == i || len(c) < 3 || containsFold(here, c) {
+		if j == i || len(c) < 3 || mentions(here, c) {
 			continue
 		}
 		if mentions(text, c) {
@@ -278,7 +313,7 @@ func checkEmployer(ev Evidence, op Op, text string, after State) error {
 	return nil
 }
 
-func sameCompany(a, b string) bool { return containsFold(a, b) || containsFold(b, a) }
+func sameCompany(a, b string) bool { return mentions(a, b) || mentions(b, a) }
 
 // mentions reports whether text names name as a whole word: "Meta" is not in "metadata".
 func mentions(text, name string) bool {
@@ -307,36 +342,32 @@ func wordRuneAt(s string, i int) bool {
 	return i < len(s) && (unicode.IsLetter(r) || unicode.IsDigit(r))
 }
 
-func containsFold(s, sub string) bool {
-	sub = strings.TrimSpace(sub)
-	return sub != "" && strings.Contains(strings.ToLower(s), strings.ToLower(sub))
-}
-
-// checkDuplicate refuses a bullet that restates another bullet of the same role.
-func checkDuplicate(op Op, after State) error {
-	m := bulletPath.FindStringSubmatch(string(op.Path))
-	if m == nil {
-		return nil
-	}
-	entry, _ := strconv.Atoi(m[2])
-	at, _ := strconv.Atoi(m[3])
-	var bullets []string
+func bulletsOf(s State, section string, entry int) []string {
 	switch {
-	case m[1] == "experience" && entry < len(after.Experience):
-		bullets = after.Experience[entry].Bullets
-	case m[1] == "projects" && entry < len(after.Projects):
-		bullets = after.Projects[entry].Bullets
-	}
-	if at >= len(bullets) {
-		return nil
-	}
-	for k, other := range bullets {
-		if k != at && similarity(bullets[at], other) >= duplicateSimilarity {
-			return fmt.Errorf("%w: %q repeats bullet %d of the same entry (%q). Rewrite that bullet "+
-				"instead of adding another", ErrUngrounded, op.Path, k, other)
-		}
+	case section == "experience" && entry < len(s.Experience):
+		return s.Experience[entry].Bullets
+	case section == "projects" && entry < len(s.Projects):
+		return s.Projects[entry].Bullets
 	}
 	return nil
+}
+
+// repeats lists the pairs of bullets that say the same thing.
+func repeats(bullets []string) [][2]string {
+	var out [][2]string
+	for i := range bullets {
+		for j := i + 1; j < len(bullets); j++ {
+			if similarity(bullets[i], bullets[j]) >= duplicateSimilarity {
+				out = append(out, [2]string{bullets[i], bullets[j]})
+			}
+		}
+	}
+	return out
+}
+
+func repeatError(p Path, pair [2]string) error {
+	return fmt.Errorf("%w: %q leaves two bullets of the same entry saying the same thing (%q and %q). "+
+		"Rewrite the existing bullet instead of adding another", ErrUngrounded, p, pair[0], pair[1])
 }
 
 // similarity is the Jaccard overlap of two texts' lowercased word sets.
@@ -363,11 +394,25 @@ func wordSet(s string) map[string]bool {
 }
 
 // stateText is every string and number in the CV, which is what a claim may rephrase.
-func stateText(s State) string { return strings.Join(stringLeaves(s.Document), "\n") }
+func stateText(s State) string {
+	leaves := leavesAt("", s.Document)
+	texts := make([]string, len(leaves))
+	for i, l := range leaves {
+		texts[i] = l.text
+	}
+	return strings.Join(texts, "\n")
+}
 
-// stringLeaves returns every string and number inside v, whatever its shape: an op's value
-// arrives as a string, a decoded JSON object or a typed struct.
-func stringLeaves(v any) []string {
+// leaf is one string or number inside a written value, with its own address: a whole role
+// holds prose (bullets), names (role, company) and chips (stack), each checked by its own rule.
+type leaf struct {
+	path Path
+	text string
+}
+
+// leavesAt returns every string and number inside v, addressed from at. An op's value arrives
+// as a string, a decoded JSON object or a typed struct.
+func leavesAt(at Path, v any) []leaf {
 	blob, err := json.Marshal(v)
 	if err != nil {
 		return nil
@@ -376,26 +421,30 @@ func stringLeaves(v any) []string {
 	if err := json.Unmarshal(blob, &generic); err != nil {
 		return nil
 	}
-	var out []string
-	var walk func(any)
-	walk = func(x any) {
+	var out []leaf
+	var walk func(Path, any)
+	walk = func(p Path, x any) {
 		switch t := x.(type) {
 		case string:
-			out = append(out, t)
+			out = append(out, leaf{p, t})
 		case float64:
 			// Dates and counts are facts too: a whole inserted role carries its years as numbers.
-			out = append(out, strconv.FormatFloat(t, 'f', -1, 64))
+			out = append(out, leaf{p, strconv.FormatFloat(t, 'f', -1, 64)})
 		case []any:
-			for _, e := range t {
-				walk(e)
+			for i, e := range t {
+				walk(Path(fmt.Sprintf("%s[%d]", p, i)), e)
 			}
 		case map[string]any:
-			for _, e := range t {
-				walk(e)
+			for k, e := range t {
+				if p == "" {
+					walk(Path(k), e)
+				} else {
+					walk(p+"."+Path(k), e)
+				}
 			}
 		}
 	}
-	walk(generic)
+	walk(at, generic)
 	return out
 }
 

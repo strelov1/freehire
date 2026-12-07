@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -445,5 +447,10 @@ func periodText(d *perioddate.PeriodDate) string {
 	if d == nil {
 		return ""
 	}
-	return fmt.Sprintf("%d %d", d.Year, d.Month)
+	if d.Month < 1 || d.Month > 12 {
+		return strconv.Itoa(d.Year)
+	}
+	// The month is a fact in every spelling a bullet may use: "4", "April", "Apr".
+	month := time.Month(d.Month).String()
+	return fmt.Sprintf("%d %d %s %s", d.Year, d.Month, month, month[:3])
 }

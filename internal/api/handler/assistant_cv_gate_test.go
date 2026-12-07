@@ -252,7 +252,7 @@ func TestCVEditGateReturnsWhatTheEvidenceSays(t *testing.T) {
 	if ev.Company != "Acme" {
 		t.Errorf("Company = %q, want the employer the achievement was banked under", ev.Company)
 	}
-	for _, want := range []string{"Cut latency", "rewrote the cache", "from 20s to 1s", "Staff Engineer", "2019 4"} {
+	for _, want := range []string{"Cut latency", "rewrote the cache", "from 20s to 1s", "Staff Engineer", "2019 4", "April"} {
 		if !strings.Contains(ev.Text, want) {
 			t.Errorf("evidence text %q is missing %q", ev.Text, want)
 		}

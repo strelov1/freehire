@@ -149,7 +149,12 @@ and its role's employer, title, dates and stack — `bankGate.evidenceOf`). It r
   concepts ("analytics", "automation") a faithful rephrasing introduces, and refused those;
 - a claim under `experience[i]` whose evidence was banked under a **different employer**, or that
   **names another role's employer**;
-- a bullet that **repeats** another bullet of the same entry (word-set Jaccard >= 0.8).
+- a bullet that **repeats** another bullet of the same entry (word-set Jaccard >= 0.8), judged on
+  the finished batch (a swap by two sets is not a repeat) and inside a whole entry written at once.
+
+Each string of a whole-entry write is judged by its own address (bullet = prose, stack = chip,
+role and company = names). Employer names match as whole words ("Meta" is not "Metabase"), and
+one name inside the other counts as the same employer ("Acme", "Acme Inc.").
 
 Ops are applied one at a time, so each is judged where it landed. It runs inside the locked
 transaction because it needs the document, but it is pure computation: the bank was read before

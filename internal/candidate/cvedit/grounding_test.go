@@ -116,7 +116,7 @@ func TestGroundingRefusesARepeatedBullet(t *testing.T) {
 	e, _ := newEditor(repo, citedBank{"ev": {Text: "Set up Jenkins jobs for Maven suites and API tests"}})
 	err := agentEdit(t, e, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[1]"), EvidenceID: "ev",
 		Value: "Set up Jenkins jobs to run Maven suites and API tests in the CI pipeline"})
-	requireUngrounded(t, err, repo, "repeats bullet 0")
+	requireUngrounded(t, err, repo, "saying the same thing")
 }
 
 func TestGroundingJudgesEachOpWhereItLanded(t *testing.T) {
@@ -159,4 +159,54 @@ func TestGroundingMatchesAnotherEmployerOnlyAsAWord(t *testing.T) {
 		Value: "Implemented metadata indexing"}); err != nil {
 		t.Fatalf("a word containing another employer's name was refused: %v", err)
 	}
+}
+
+func TestGroundingAllowsSwappingTwoBullets(t *testing.T) {
+	repo := newFakeRepo()
+	a, b := repo.state.Experience[0].Bullets[0], repo.state.Experience[0].Bullets[1]
+	e, _ := newEditor(repo, citedBank{"ev": {Text: a + ". " + b}})
+	if err := agentEdit(t, e,
+		Op{Kind: OpSet, Path: mustParse(t, "experience[0].bullets[0]"), EvidenceID: "ev", Value: b},
+		Op{Kind: OpSet, Path: mustParse(t, "experience[0].bullets[1]"), EvidenceID: "ev", Value: a},
+	); err != nil {
+		t.Fatalf("swapping two bullets was refused as a repeat: %v", err)
+	}
+}
+
+func TestGroundingRefusesRepeatsInsideAWholeRole(t *testing.T) {
+	repo, err := groundingEdit(t, Evidence{Text: "Engineer at Acme. Ran the payment service"}, Op{Kind: OpInsert,
+		Path:  mustParse(t, "experience[0]"),
+		Value: cv.ExperienceItem{Role: "Engineer", Company: "Acme", Bullets: []string{"Ran the payment service", "Ran the payment service"}}})
+	requireUngrounded(t, err, repo, "saying the same thing")
+}
+
+func TestGroundingJudgesEachLeafOfAWholeWriteByItsOwnRule(t *testing.T) {
+	// A bullet inside a whole list is prose: its opening verb is not a name.
+	if _, err := groundingEdit(t, Evidence{Text: "Developed REST APIs"}, Op{Kind: OpSet,
+		Path: mustParse(t, "experience[0].bullets"), Value: []string{"Built REST APIs"}}); err != nil {
+		t.Fatalf("a rephrased bullet inside a whole list was refused: %v", err)
+	}
+	// A stack chip inside a whole role is a chip, lowercase or not.
+	repo, err := groundingEdit(t, Evidence{Text: "Engineer at Acme"}, Op{Kind: OpSet,
+		Path: mustParse(t, "experience[0]"), Value: cv.ExperienceItem{Role: "Engineer", Company: "Acme", Stack: []string{"kubernetes"}}})
+	requireUngrounded(t, err, repo, "kubernetes")
+}
+
+func TestGroundingReadsGroupedNumbersWhole(t *testing.T) {
+	ev := Evidence{Text: "Processed 1,000,000 requests a day for 1,500 clients"}
+	if _, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"),
+		Value: "Processed 1000000 requests a day for 1500 clients"}); err != nil {
+		t.Fatalf("the same figures without separators were refused: %v", err)
+	}
+	repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"),
+		Value: "Processed 2,000,000 requests a day"})
+	requireUngrounded(t, err, repo, "2000000")
+}
+
+func TestGroundingTellsEmployersApartByWholeName(t *testing.T) {
+	repo := newFakeRepo()
+	repo.state.Experience[0].Company = "Metabase"
+	e, _ := newEditor(repo, citedBank{"ev": {Text: "Shipped it", Company: "Meta"}})
+	err := agentEdit(t, e, Op{Kind: OpInsert, Path: mustParse(t, "experience[0].bullets[0]"), EvidenceID: "ev", Value: "Shipped it"})
+	requireUngrounded(t, err, repo, "Meta")
 }
