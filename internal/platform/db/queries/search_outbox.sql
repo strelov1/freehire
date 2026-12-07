@@ -128,6 +128,33 @@ WHERE id IN (
     LIMIT sqlc.arg(max_rows)
 );
 
+-- name: SearchOutboxMaxID :one
+-- The cleanup's ceiling: entries enqueued after it starts wait for the next daily run.
+SELECT COALESCE(max(id), 0)::bigint AS max_id FROM search_outbox;
+
+-- name: ReapIneligibleSearchOutboxAfter :one
+-- The daily cleanup's step (search-drain -cleanup): the same predicate as
+-- DeleteIneligibleSearchOutbox, over the next max_rows live entries by id after after_id
+-- (up to ceiling). Walking the primary key in order reads each entry once; the unordered
+-- bounded DELETE rescans the rows it already kept on every batch, which made a whole pass
+-- take ~40 s on a 90k queue instead of ~1 s. last_id is the cursor for the next step and
+-- comes back 0 once nothing is left.
+WITH candidates AS MATERIALIZED (
+    SELECT id, job_id FROM search_outbox
+    WHERE id > sqlc.arg(after_id)::bigint AND id <= sqlc.arg(ceiling)::bigint
+      AND failed_at IS NULL
+    ORDER BY id
+    LIMIT sqlc.arg(max_rows)::int
+), removed AS (
+    DELETE FROM search_outbox o
+    USING candidates c LEFT JOIN jobs j ON j.id = c.job_id
+    WHERE o.id = c.id AND o.failed_at IS NULL
+      AND (j.id IS NULL OR j.closed_at IS NOT NULL OR j.duplicate_of IS NOT NULL OR j.is_private)
+    RETURNING o.id
+)
+SELECT COALESCE((SELECT max(id) FROM candidates), 0)::bigint AS last_id,
+       (SELECT count(*) FROM removed)::bigint AS reaped;
+
 -- name: RecordSearchOutboxFailure :one
 -- Count a failed attempt: bump attempts, record the error, and dead-letter (set
 -- failed_at) once attempts reach the max. The lease (claimed_at) is intentionally
