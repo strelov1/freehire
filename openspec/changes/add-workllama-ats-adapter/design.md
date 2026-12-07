@@ -25,7 +25,7 @@ Access facts, all verified live 2026-12-07 (MATRIXCARE, re-read consecutively):
   the geo filter actively excludes. Empty `keywords:""` is required; a non-empty one filters
   by title.
 - The listing rows carry the FULL `jobPostingDescription` HTML (6–13k chars, byte-identical to
-  the detail call's), so there is nothing to hydrate: one request per board is the whole crawl.
+  the detail call's), so no per-posting hydration is needed. The crawl requests pages until the first short page.
 - `resultSize`/`resultPage` paginate: page 2 at size 5 returns DIFFERENT postings, and a size
   beyond the count returns everything. The SPA asks size 25; the adapter walks pages of 100 to
   the first short page, so completeness is structural (fullBoardListing).
@@ -60,7 +60,7 @@ model, and the custom-career-host recognizer.
 
 **Goals:**
 - Crawl any WorkLLama tenant (one board = one company code) into the catalogue with full
-  posting detail from the one listing request.
+  posting detail on each listing page.
 - Recognize posting links on the verified vanity portal
   (`matrixcarejobs.agscandidateconnection.com`) for board-contribution intake without
   misfiring on the portal's non-posting pages or the domain's other (unverified) tenant hosts.
@@ -101,8 +101,7 @@ unknown code `NOSUCHCODE99` and for the SPA's geo-mangled request on a live tena
 catalogue decides what exists.
 
 **Structured facets only, free text unset.** Employment type maps the `jobTypes` picklist
-(01→full_time, 02/03→part_time); unknown → unset. Engagement maps the placement picklist
-(03→contract_to_hire); Direct Hire and plain Contract → unset. Work mode: `isRemote:true` → "remote" (structured boolean); false states nothing
+(01→full_time, 02/03→part_time); unknown → unset. Engagement maps `candidatePlacementTypeText`: “Contract To Hire” → `contract_to_hire`; Direct Hire and plain Contract stay unset. Work mode: `isRemote:true` → "remote" (structured boolean); false states nothing
 about hybrid/onsite, so nothing is set. Salary from the stated low/high/currency and the
 `jobPayUOMText` word ("Year"→year, "Month"→month, "Day"→day, "Hour"→hour);
 unmapped → unset. Country from `facility.country` (ISO-2). Posted from `jobPublishDTTM`
@@ -113,7 +112,7 @@ address the posting URL carries; no external URL is stated anywhere in the API. 
 request is spent on apply forms.
 
 **Recognizer: one verified vanity host, posting-shaped paths only.** A link on
-`matrixcarejobs.agscandidateconnection.com` whose path is `/job/<slug>-<digits>` resolves to
+`matrixcarejobs.agscandidateconnection.com` whose path is `/job/<slug>-<digits>` (at least four digits) resolves to
 `(workllama, matrixcare)` with the canonical
 `https://matrixcare.workllama.com/atsuser/jobdetails/<digits>` — the same spelling the
 catalogue's crawl stores (board `matrixcare` on vendor host `matrixcare.workllama.com`), so a
@@ -129,8 +128,7 @@ one more case naming its own host and code.
   pins the shared host so one board address has exactly one request target and a tenant
   host's edge quirks cannot affect the crawl.
 - If WorkLLama later requires the geo block the SPA sends, the minimal body may start failing;
-  crawls then fail visibly (board health) and the adapter is updated against the new shape —
-  the scrapling tier is the established escalation path, out of scope here.
+  an explicit API error is visible in board health. A successful response with `errorCode "1111"` is recorded as empty, so a sustained drop in listing counts is the signal to inspect the request shape.
 - The `errorCode "1111"` reading conflates "tenant exists, no postings" with "no such tenant";
   accepted, because an unknown code also answers `publishedJobs: []` and the catalogue is the
   authority on what exists (same trade as HireBridge's quiet-cid case).
