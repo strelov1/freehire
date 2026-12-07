@@ -12,6 +12,10 @@ const { profileStore, api } = vi.hoisted(() => ({
   api: { getATSReport: vi.fn(), facetCounts: vi.fn(), runATSReview: vi.fn() },
 }));
 
+vi.mock('$app/env', () => ({ browser: true }));
+vi.mock('$app/navigation', () => ({
+  replaceState: (url: string, state: object) => history.replaceState(state, '', url),
+}));
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/my/profile/cv-readiness') } }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore }));
@@ -25,6 +29,7 @@ async function settle() {
 }
 
 beforeEach(() => {
+  history.replaceState({}, '', '/my/profile/cv-readiness');
   profileStore.profile = null;
   profileStore.ensureLoaded.mockReset().mockResolvedValue(undefined);
   api.getATSReport.mockReset().mockResolvedValue({ has_cv: false, report: null });
@@ -44,7 +49,15 @@ describe('cv-readiness page', () => {
     profileStore.profile = { specializations: ['backend'], skills: [] };
     render(Page);
     await settle();
-    const params = api.getATSReport.mock.calls[0]?.[0] as URLSearchParams;
-    expect(params.getAll('category')).toEqual(['backend']);
+    const params = api.getATSReport.mock.calls[0]?.[0];
+    expect(params?.getAll('category')).toEqual(['backend']);
+    expect(location.search).toContain('category=backend');
+  });
+  it('keeps a role selected in the browser URL', async () => {
+    history.replaceState({}, '', '/my/profile/cv-readiness?category=frontend');
+    profileStore.profile = { specializations: ['backend'], skills: [] };
+    render(Page);
+    await settle();
+    expect(api.getATSReport.mock.calls[0]?.[0]?.getAll('category')).toEqual(['frontend']);
   });
 });

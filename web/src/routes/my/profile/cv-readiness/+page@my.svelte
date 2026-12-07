@@ -76,12 +76,13 @@
   // carries a category) — so it opens on the profile's own role, which the user can then
   // change to compare against another position without touching the saved profile.
   function buildFilters(specializations: string[]): FilterStore {
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- transient: seeds a FilterStore once, never stored as reactive state
-    const seed = new URLSearchParams(page.url.search);
-    if (!seed.getAll('category').some((c) => c !== '')) {
-      for (const spec of specializations) seed.append('category', spec);
+    const store = new FilterStore(page.url.searchParams);
+    const params = store.params;
+    if (specializations.length && !params.getAll('category').some(Boolean)) {
+      for (const spec of specializations) params.append('category', spec);
+      store.apply(params.toString());
     }
-    return new FilterStore(seed);
+    return store;
   }
 
   // The profile read has settled (loaded, empty, or failed). This page is the landing
