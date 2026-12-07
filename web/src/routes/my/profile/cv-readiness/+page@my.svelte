@@ -143,7 +143,7 @@
     if (!profileSettled) return;
     untrack(() => {
       if (filters) return;
-      const store = new FilterStore(page.url.searchParams);
+      const store = new FilterStore(new URLSearchParams(page.url.search));
       seedProfileRole(store, p?.specializations ?? []);
       filters = store;
     });
