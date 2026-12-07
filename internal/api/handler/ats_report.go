@@ -37,7 +37,7 @@ type atsResponse struct {
 
 // GetATSReport serves the CV ATS-readiness report for one of the caller's profiles:
 // the deterministic structural + keyword score merged with any cached LLM review.
-// Cookie or full-scope key, owner-scoped (404); 503 when search is unconfigured; 200 with
+// Cookie or full-scope key, owner-scoped; 503 when search is unconfigured; 200 with
 // has_cv=false when no CV is stored.
 func (h *resumeHandlers) GetAtsReport(ctx context.Context) (*apigen.GetAtsReportOK, error) {
 	userID, profile, err := h.atsContext(ctx)
@@ -123,15 +123,15 @@ func (h *resumeHandlers) PostAtsReport(ctx context.Context) (*apigen.PostAtsRepo
 	return atsReportOK[apigen.PostAtsReportOK](atsResponse{HasCV: true, Report: report})
 }
 
-// atsContext resolves the authenticated caller, their profile (404 when none), and
-// enforces that search is configured (503).
+// atsContext resolves the authenticated caller and their optional role defaults.
+// The stored CV belongs to the account and can exist without a profile.
 func (h *resumeHandlers) atsContext(ctx context.Context) (int64, userprofile.Profile, error) {
 	userID, err := requireUserIDFromContext(ctx)
 	if err != nil {
 		return 0, userprofile.Profile{}, err
 	}
 	profile, err := h.userProfile.Get(ctx, userID)
-	if err != nil {
+	if err != nil && !errors.Is(err, userprofile.ErrNotFound) {
 		return 0, userprofile.Profile{}, profileError(err)
 	}
 	if h.facets == nil {
