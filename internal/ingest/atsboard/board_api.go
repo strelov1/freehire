@@ -14,6 +14,7 @@ var apiBoards = []struct{ host, source, prefix string }{
 	{"api.ashbyhq.com", "ashby", "posting-api/job-board"},
 	{"boards-api.greenhouse.io", "greenhouse", "v1/boards"},
 	{"api.lever.co", "lever", "v0/postings"},
+	{"api.eu.lever.co", "lever", "v0/postings"}, // Lever EU data-residency API; Region reads "eu" off the host
 	// jobappnetwork (talentReef): the platform's own public apply link IS this shape
 	// (apply.jobappnetwork.com/clients/<clientId>/posting/<id>/…), so a person-pasted or
 	// harvested URL resolves through the same mechanism as the XHR-only hosts above.
