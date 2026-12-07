@@ -35,6 +35,7 @@ type inventoryRow struct {
 type candidate struct {
 	Provider string `json:"provider"`
 	Board    string `json:"board"`
+	Region   string `json:"region,omitempty"`
 	Company  string `json:"company"`
 	ExpectID string `json:"expect_id,omitempty"`
 	Key      string `json:"key"`
@@ -101,18 +102,16 @@ func extract(in io.Reader, out io.Writer, boards bool) error {
 			if !ok {
 				continue
 			}
-			// harvest-boards probes and inserts default-region boards only (its Lever probe reads
-			// api.lever.co), so a regional board would be dropped as dead or, sharing a slug,
-			// confused with its default-region namesake. It is not offered until that exists.
-			if atsboard.Region(raw) != "" {
-				continue
-			}
-			key, ok := sources.BoardDedupeKey(sources.CompanyEntry{Provider: provider, Board: board})
+			// A regional board (Lever EU, MokaHR r1) is a different board from its default-region
+			// namesake: it carries its region, which keys it apart and which the harvest passes to
+			// harvest-boards -region so the probe asks that region's hosts.
+			region := atsboard.Region(raw)
+			key, ok := sources.BoardDedupeKey(sources.CompanyEntry{Provider: provider, Board: board, Region: region})
 			if !ok || seen[key+"\x00"+atsboard.PostingID(provider, raw)] {
 				continue
 			}
 			seen[key+"\x00"+atsboard.PostingID(provider, raw)] = true
-			c := candidate{Provider: provider, Board: board, Company: row.Company, ExpectID: atsboard.PostingID(provider, raw), Key: key, JobID: row.ID, Source: row.Source, URL: raw}
+			c := candidate{Provider: provider, Board: board, Region: region, Company: row.Company, ExpectID: atsboard.PostingID(provider, raw), Key: key, JobID: row.ID, Source: row.Source, URL: raw}
 			if err := enc.Encode(c); err != nil {
 				return err
 			}

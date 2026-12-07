@@ -22,6 +22,8 @@ name: Performance
 #                       perf/lighthouse/lighthouserc.json). Catches regressions
 #                       k6 can't see: accessibility, render-blocking resources,
 #                       bundle bloat. A breach opens an issue, same as k6's.
+#                       Its job and company URLs are resolved at run time, since
+#                       a hard-coded posting goes noindex once it closes.
 #
 # NOTE: no workflow-level `paths:` filter — a path-filtered workflow never
 # reports its check on unrelated PRs, which would leave a required check stuck
@@ -243,16 +245,36 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Resolve an open job and its company
+        # A job page serves `noindex, follow` once its posting closes (and a
+        # company page once it has no open job), which drops the SEO score to
+        # ~0.69 without any site regression: every run since 2026-12-03 failed
+        # on one hard-coded slug (#5366). So pick the newest open tech job from
+        # the public API each run. The step fails when nothing is open rather
+        # than quietly auditing fewer pages.
+        id: urls
+        # The Lighthouse action splits its `urls` input on newlines; a multiline
+        # output keeps one URL per line.
+        run: |
+          {
+            echo "urls<<EOF"
+            python3 .github/scripts/lighthouse_urls.py
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Run Lighthouse against production (headroom-based score floors)
-        # URLs + score floors live in perf/lighthouse/lighthouserc.json. Floors
-        # are generous below the ~74/85/73/100 (perf/a11y/best-practices/seo)
-        # homepage baseline — tighten as baselines firm up, same as k6's SLOs
-        # above. The same floors apply to all four pages: companies and jobview
-        # both scored higher than the homepage when audited, so the shared floor
-        # has headroom everywhere, not just on the page it was measured against.
+        # The static URLs + score floors live in perf/lighthouse/lighthouserc.json;
+        # the job and company URLs come from the step above and replace that URL
+        # list, so the script prints the static pair too. Floors are generous
+        # below the ~74/85/73/100 (perf/a11y/best-practices/seo) homepage
+        # baseline — tighten as baselines firm up, same as k6's SLOs above. The
+        # same floors apply to all four pages: companies and jobview both scored
+        # higher than the homepage when audited, so the shared floor has
+        # headroom everywhere, not just on the page it was measured against.
         uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
         with:
           configPath: ./perf/lighthouse/lighthouserc.json
+          urls: ${{ steps.urls.outputs.urls }}
 
       - name: Open an issue on regression
         if: failure()
