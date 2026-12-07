@@ -53,10 +53,10 @@ def main():
     if not picked:
         sys.exit("No open tech job in /api/v1/jobs/search: nothing to audit.")
     job_slug, company_slug = picked
-    company = get_json(f"/api/v1/companies/{company_slug}").get("data") or {}
-    # The entity names the canonical slug of a company another one absorbed.
-    company_slug = company.get("slug") or company_slug
-    if all(job.get("closed_at") for job in company.get("jobs") or []):
+    page = get_json(f"/api/v1/companies/{company_slug}").get("data") or {}
+    # The page names the canonical slug of a company another one absorbed.
+    company_slug = (page.get("company") or {}).get("slug") or company_slug
+    if all(job.get("closed_at") for job in page.get("jobs") or []):
         sys.exit(f"/companies/{company_slug} lists no open job: nothing to audit.")
     print(f"{BASE}/")
     print(f"{BASE}/companies")
