@@ -207,3 +207,48 @@ RETURNING jobs.id, b.strikes AS liveness_strikes, jobs.closed_at;
 UPDATE job_activity
 SET liveness_strikes = 0
 WHERE job_id = sqlc.arg(id) AND liveness_strikes <> 0;
+
+-- name: RequestLivenessProbe :exec
+-- Queues one job for a liveness probe when a visitor opens it. A pending request is never
+-- rewritten (no write per page view), and a probed one is re-armed only after 6 hours, so a
+-- popular posting costs at most four probes a day. The caller owns eligibility. The NOT EXISTS
+-- guard keeps a view of a pending or recent job from touching (locking, WAL-logging) its row;
+-- the conflict clause only decides the rare race and the re-arm.
+INSERT INTO liveness_probe_requests (job_id)
+SELECT @job_id::bigint
+WHERE NOT EXISTS (
+    SELECT 1 FROM liveness_probe_requests
+    WHERE job_id = @job_id
+      AND (probed_at IS NULL OR probed_at >= now() - interval '6 hours')
+)
+ON CONFLICT (job_id) DO UPDATE
+SET requested_at = now(), claimed_at = NULL, probed_at = NULL
+WHERE liveness_probe_requests.probed_at IS NOT NULL
+  AND liveness_probe_requests.probed_at < now() - interval '6 hours';
+
+
+-- name: ClaimLivenessProbeRequests :many
+-- Leases the oldest pending requests to one `liveness -requested` run for an hour and returns
+-- their job ids. The lease, not probed_at, marks the claim: a run that dies or returns before it
+-- probes leaves rows an hour later's run retakes. SKIP LOCKED keeps two claimers apart.
+UPDATE liveness_probe_requests
+SET claimed_at = now()
+WHERE job_id IN (
+    SELECT r.job_id
+    FROM liveness_probe_requests r
+    WHERE r.probed_at IS NULL
+      AND (r.claimed_at IS NULL OR r.claimed_at < now() - interval '1 hour')
+    ORDER BY r.requested_at
+    LIMIT @lim
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING job_id;
+
+-- name: FinishLivenessProbeRequests :exec
+-- Ends a -requested run's lease on every job it claimed. The jobs it judged (probed, or dropped
+-- as ineligible) are marked probed, which starts the 6-hour cooldown; the ones a pass never
+-- reached (`unreached`: cut by its per-run cap, or after a refusal) go straight back to pending.
+UPDATE liveness_probe_requests
+SET claimed_at = NULL,
+    probed_at = CASE WHEN job_id = ANY(@unreached::bigint[]) THEN NULL ELSE now() END
+WHERE job_id = ANY(@claimed::bigint[]);
