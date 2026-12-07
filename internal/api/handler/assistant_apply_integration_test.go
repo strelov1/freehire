@@ -272,6 +272,68 @@ func TestApplyRetryResumesAFailedNarrationAndMovesTheCursor(t *testing.T) {
 	}
 }
 
+// A retry that calls a tool before answering leaves a tool row after the note. The cursor must
+// still move: the note is what the turn replied to, the tool row is its answer in progress.
+func TestApplyRetryMovesTheCursorWhenTheTurnCallsAToolFirst(t *testing.T) {
+	pool := startPostgres(t)
+	iss := auth.NewIssuer("test-secret", time.Hour)
+	model := &narrationModel{fail: true}
+	app, h := newAssistantApp(pool, iss, model)
+	userID, cookie := assistantUser(t, pool, iss, "apply-retry-tool@example.test", true)
+	jobID := seedApplication(t, pool, userID, "apply-retry-tool-1", "applied")
+	sess, err := h.store.CreateSession(context.Background(), userID, "apply", nil, &jobID)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := pool.Exec(context.Background(),
+		`INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2)`, userID, jobID); err != nil {
+		t.Fatalf("queue attempt: %v", err)
+	}
+	post := func(route string) (int, string) {
+		resp := assistantRequest(t, app, fiber.MethodPost, "/api/v1/assistant/sessions/"+sess.ID.String()+route, cookie, nil)
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(body)
+	}
+	var queued int64
+	if err := pool.QueryRow(context.Background(),
+		`SELECT id FROM auto_apply_events WHERE user_id = $1 AND job_id = $2`, userID, jobID).Scan(&queued); err != nil {
+		t.Fatalf("queued event: %v", err)
+	}
+
+	if status, _ := post("/sync"); status != fiber.StatusOK {
+		t.Fatalf("sync: status %d, want the stream to open before the model fails", status)
+	}
+	if cur := narratedCursor(t, pool, sess.ID.String()); cur != nil {
+		t.Fatalf("the cursor advanced to %d past a narration that failed", *cur)
+	}
+
+	// The retry lists the attempts first, then answers.
+	model.fail = false
+	toolThenAnswer := &turnModel{replies: []*llms.ContentChoice{
+		callReplyChoice("auto_apply_list", "{}"),
+		{Content: "Your application is waiting for two answers."},
+	}}
+	h.runner = assistant.NewRunner(toolThenAnswer, h.store, assistant.RunnerConfig{})
+	if status, body := post("/retry"); status != fiber.StatusOK {
+		t.Fatalf("retry: status %d (%s), want 200", status, body)
+	}
+	var toolRows int
+	if err := pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM assistant_messages WHERE session_id = $1 AND role = 'tool'`, sess.ID).Scan(&toolRows); err != nil {
+		t.Fatalf("count tool rows: %v", err)
+	}
+	if toolRows != 1 {
+		t.Fatalf("the transcript holds %d tool rows, want the one the scripted call wrote", toolRows)
+	}
+	if cur := narratedCursor(t, pool, sess.ID.String()); cur == nil || *cur != queued {
+		t.Fatalf("cursor after the retry = %v, want %d: the note is still the turn's input behind the tool row", cur, queued)
+	}
+	if status, _ := post("/sync"); status != fiber.StatusNoContent {
+		t.Errorf("the sync after the retried narration: status %d, want 204", status)
+	}
+}
+
 // An event that lands between the failed sync and the retry was never narrated by the note the
 // retry resumed. The cursor must stop at that note, or the newcomer is skipped for good.
 func TestApplyRetryLeavesForTheNextSyncTheEventThatCameAfterTheNote(t *testing.T) {

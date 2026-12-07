@@ -411,6 +411,29 @@ func TestARetriedNarrationStopsAtTheEventsTheNoteWasBuiltFrom(t *testing.T) {
 	}
 }
 
+// A retried turn may call a tool before it answers, which leaves a tool row after the note
+// (note, assistant, tool, assistant). The note is still what the turn replied to: the tool row
+// is its answer in progress. The cursor must still move.
+func TestARetriedNarrationMovesTheCursorAfterTheTurnCalledATool(t *testing.T) {
+	jobID := int64(42)
+	sess := assistant.Session{ID: uuid.MustParse(retrySession), UserID: 7, Preset: assistant.PresetApply, JobID: &jobID}
+	note, _ := assistant.EncodeNote("the application was submitted")
+	// The rows the runner writes for a tool call, in its stored shape (assistantContent and
+	// toolResultContent): the call, its result, the answer.
+	call := assistant.Message{Seq: 2, Role: assistant.RoleAssistant, Content: json.RawMessage(`{"tool_calls":[{"id":"call_1","name":"auto_apply_list","arguments":"{}"}]}`)}
+	result := assistant.Message{Seq: 3, Role: assistant.RoleTool, Content: json.RawMessage(`{"tool_call_id":"call_1","name":"auto_apply_list","result":"one attempt, waiting for two answers"}`)}
+	q := &transcriptQueries{sess: sess, seq: 3, messages: []assistant.Message{{Seq: 1, Role: assistant.RoleNote, Content: note.Content}, call, result}}
+	aq := &applyQueries{events: []int64{41}}
+	app, _ := retryApp(t, q, aq, &lineModel{})
+
+	if status, body := postAssistant(t, app, fiber.MethodPost, "/assistant/sessions/"+retrySession+"/retry"); status != fiber.StatusOK {
+		t.Fatalf("retry: status %d (%s), want 200", status, body)
+	}
+	if len(aq.advanced) != 1 || aq.advanced[0] != 41 {
+		t.Fatalf("cursor after the retry = %v, want one move to 41: the note is still the turn's input behind the tool row", aq.advanced)
+	}
+}
+
 func countRole(msgs []assistant.Message, role string) int {
 	n := 0
 	for _, m := range msgs {

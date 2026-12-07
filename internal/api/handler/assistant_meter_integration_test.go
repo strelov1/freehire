@@ -267,6 +267,13 @@ func TestATurnRefusedTheSlotAfterMeteringGivesItsAllowanceBack(t *testing.T) {
 			if refused || err != nil {
 				return charge, refused, err
 			}
+			// Charged, and on the ledger: what follows must give exactly this back.
+			if charge.ref == "" {
+				t.Errorf("the meter returned no reference for a charged turn")
+			}
+			if used := usedToday(t, pool, userID, plan.FeatureAssistant); used != 1 {
+				t.Errorf("assistant usage after metering = %d, want the one turn just charged", used)
+			}
 			// A turn starts and a message queues behind it while this one is being charged.
 			running, _, _ = h.turns.claim(s.ID, func() {})
 			_, _, _ = h.turns.claim(s.ID, func() {})

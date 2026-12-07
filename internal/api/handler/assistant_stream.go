@@ -73,9 +73,12 @@ func (h *assistantHandlers) narratedByRetry(ctx context.Context, sess assistant.
 		log.Printf("assistant: apply session %s: reading the transcript after a retry: %v", sess.ID, err)
 		return
 	}
+	// Asked of the turn's inputs, not of every non-assistant row: a retried turn that called a
+	// tool ends in a tool row (note, assistant, tool, assistant), and that row is the note's
+	// answer in progress, not what the model replied to.
 	var note db.AssistantMessage
 	for _, m := range transcript {
-		if m.Role != assistant.RoleAssistant {
+		if m.Role == assistant.RoleUser || m.Role == assistant.RoleNote {
 			note = m
 		}
 	}
