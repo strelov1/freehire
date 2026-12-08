@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
-import { expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { BEFORE_EDGE_RELOAD } from '#lib/edgeChallenge.js';
 import RequestReferralModal from './RequestReferralModal.svelte';
 
@@ -10,12 +10,41 @@ vi.mock('#lib/api.js', async (importOriginal) => {
   return { ...original, api: original.createApi(fetchMock) };
 });
 
+const canReload = () => window.dispatchEvent(new Event(BEFORE_EDGE_RELOAD, { cancelable: true }));
+
+beforeEach(() => fetchMock.mockReset());
+
+it('protects a pending file upload even with empty contact fields', async () => {
+  const upload = Promise.withResolvers<Response>();
+  fetchMock
+    .mockResolvedValueOnce(Response.json({ data: { tailored: [], has_resume: false } }))
+    .mockReturnValueOnce(upload.promise);
+  render(RequestReferralModal, { companySlug: 'example', companyName: 'Example', onClose: vi.fn() });
+  await screen.findByRole('button', { name: 'Upload my CV' });
+  const file = new File(['PDF'], 'cv.pdf', { type: 'application/pdf' });
+  const input = screen.getByLabelText(/upload my cv \(pdf/i);
+  expect(canReload()).toBe(true);
+
+  await fireEvent.change(input, { target: { files: [file] } });
+  expect(canReload()).toBe(false);
+  upload.resolve(Response.json({ error: 'Upload failed' }, { status: 422 }));
+  await waitFor(() => expect(canReload()).toBe(true));
+});
+
+it('protects a changed CV attachment with empty contact fields', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ data: { tailored: [], has_resume: true } }));
+  render(RequestReferralModal, { companySlug: 'example', companyName: 'Example', onClose: vi.fn() });
+  const selectUploadedCV = await screen.findByRole('button', { name: 'Use my uploaded CV' });
+  expect(canReload()).toBe(true);
+  await fireEvent.click(selectUploadedCV);
+  expect(canReload()).toBe(false);
+});
+
 it('keeps the referral draft when the edge challenges a submission', async () => {
   fetchMock
     .mockResolvedValueOnce(Response.json({ data: { tailored: [], has_resume: true } }))
     .mockResolvedValueOnce(new Response('challenge', { status: 403, headers: { 'cf-mitigated': 'challenge' } }));
   const dialog = render(RequestReferralModal, { companySlug: 'example', companyName: 'Example', onClose: vi.fn() });
-  const canReload = () => window.dispatchEvent(new Event(BEFORE_EDGE_RELOAD, { cancelable: true }));
   expect(canReload()).toBe(true);
   await fireEvent.click(await screen.findByRole('button', { name: 'Use my uploaded CV' }));
   await fireEvent.input(screen.getByRole('textbox', { name: 'Your LinkedIn profile' }), {

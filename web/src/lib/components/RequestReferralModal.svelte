@@ -59,7 +59,15 @@
   let done = $state(false);
 
   function protectDraft(event: Event) {
-    if (uploading || linkedinUrl.trim() || contactTelegram.trim() || contactEmail.trim() || note.trim()) {
+    const attachmentChanged = cvKind === 'original' || (cvKind === 'built' && cvId !== options?.tailored[0]?.id);
+    if (
+      attachmentChanged ||
+      uploading ||
+      linkedinUrl.trim() ||
+      contactTelegram.trim() ||
+      contactEmail.trim() ||
+      note.trim()
+    ) {
       event.preventDefault();
     }
   }
