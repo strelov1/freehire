@@ -202,11 +202,7 @@ func (h *searchHandlers) SearchJobs(ctx context.Context, _ apigen.SearchJobsPara
 
 	views := make([]jobview.Job, len(res.Hits))
 	for i, hit := range res.Hits {
-		views[i] = hit.Job
-		views[i].SourceType = hit.SourceType
-		if views[i].SourceType == "" {
-			views[i].SourceType = jobSourceType(hit.Source)
-		}
+		views[i] = jobViewFromHit(hit)
 	}
 	h.attachGhost(ctx, res.Hits, views)
 	h.markSponsored(res.Hits, views, out.ads)
@@ -396,11 +392,12 @@ func (h *searchHandlers) executeJobSearch(ctx context.Context, vals url.Values, 
 	var res search.SearchResult
 	degraded := false
 	useFirstPage := h.firstPage != nil && in.cacheFirstPage && firstPageQuery(vals, limit, offset)
-	if in.match != nil {
+	switch {
+	case in.match != nil:
 		res, err = in.match.scan(ctx, h.search, params)
-	} else if useFirstPage {
+	case useFirstPage:
 		res, err = h.firstPage.search(ctx, h.search, params)
-	} else {
+	default:
 		res, err = h.search.Search(ctx, params)
 	}
 

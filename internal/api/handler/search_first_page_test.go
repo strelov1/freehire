@@ -2,7 +2,9 @@ package handler
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -10,6 +12,59 @@ import (
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/search/search"
 )
+
+type blockedFirstPageSearcher struct {
+	release <-chan struct{}
+	calls   atomic.Int32
+}
+
+func (s *blockedFirstPageSearcher) Search(ctx context.Context, _ search.SearchParams) (search.SearchResult, error) {
+	s.calls.Add(1)
+	select {
+	case <-s.release:
+		return search.SearchResult{Hits: []search.JobDocument{{ID: 1}}, Total: 1}, nil
+	case <-ctx.Done():
+		return search.SearchResult{}, ctx.Err()
+	}
+}
+
+func TestFirstSearchPageSharesConcurrentRefresh(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		idx := &blockedFirstPageSearcher{release: release}
+		page := &firstSearchPage{visible: func(_ context.Context, ids []int64) ([]int64, error) {
+			return ids, nil
+		}}
+		params := search.SearchParams{Limit: defaultLimit}
+		loaded := make(chan error, 2)
+		for range 2 {
+			go func() {
+				result, err := page.search(t.Context(), idx, params)
+				if err == nil && (len(result.Hits) != 1 || result.Hits[0].ID != 1) {
+					t.Errorf("hits = %v, want job 1", result.Hits)
+				}
+				loaded <- err
+			}()
+		}
+		synctest.Wait()
+		calls := idx.calls.Load()
+		close(release)
+		if calls != 1 {
+			t.Errorf("concurrent index calls = %d, want 1", calls)
+		}
+		for range 2 {
+			if err := <-loaded; err != nil {
+				t.Errorf("concurrent search: %v", err)
+			}
+		}
+		if _, err := page.search(t.Context(), idx, params); err != nil {
+			t.Fatalf("cached search: %v", err)
+		}
+		if got := idx.calls.Load(); got != 1 {
+			t.Errorf("index calls after cached search = %d, want 1", got)
+		}
+	})
+}
 
 func TestSearchJobs_FirstPageSurvivesBusyIndex(t *testing.T) {
 	idx := &fakeSearcher{res: search.SearchResult{

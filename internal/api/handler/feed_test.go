@@ -101,7 +101,7 @@ func TestFeed_NoProfileSearchesNothing(t *testing.T) {
 }
 
 func TestFeed_RanksByProfileAndExplainsEachCard(t *testing.T) {
-	fake := &fakeSearcher{res: search.SearchResult{Total: 1, Hits: []search.JobDocument{{ID: 1, Job: jobview.Job{
+	fake := &fakeSearcher{res: search.SearchResult{Total: 1, Hits: []search.JobDocument{{ID: 1, SourceType: "ats", Job: jobview.Job{
 		PublicSlug: "go-dev", Title: "Go Dev", Skills: []string{"go", "kubernetes"}, WorkMode: "remote",
 	}}}}}
 	app, iss := feedApp(fake, feedProfile{p: userprofile.Profile{Skills: []string{"go"}, Seniorities: []string{"senior"}}})
@@ -116,7 +116,11 @@ func TestFeed_RanksByProfileAndExplainsEachCard(t *testing.T) {
 	if !filterHas(groups, `enrichment.seniority = "senior"`) || !filterHas(groups, "id NOT IN [10]") {
 		t.Errorf("profile filter or exclusions missing: %#v", fake.got.Filter)
 	}
-	m := body["data"].([]any)[0].(map[string]any)["match"].(map[string]any)
+	card := body["data"].([]any)[0].(map[string]any)
+	if got := card["source_type"]; got != "ats" {
+		t.Errorf("source_type = %v, want ats", got)
+	}
+	m := card["match"].(map[string]any)
 	if why := m["why"].([]any); len(why) != 1 || why[0] != "go" {
 		t.Errorf("why = %v", why)
 	}
