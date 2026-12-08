@@ -234,13 +234,17 @@
       <!-- The developer doors live in this one sentence rather than in a row of buttons
            under the box: the box stays the page's only task, and the hero stays two lines. -->
       <p class="text-balance text-base leading-relaxed text-muted-foreground">
-        {jobsFigure} live postings. Search them here, from
+        {jobsFigure} live postings. Search them here, on
+        <a
+          href={resolve('/app')}
+          class="whitespace-nowrap font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+          >your iPhone</a
+        >, from
         <a
           href={resolve('/agents')}
           class="whitespace-nowrap font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
           >your AI agent</a
-        >
-        or through
+        >, or through
         <a
           href={resolve('/jobs-api')}
           class="whitespace-nowrap font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
