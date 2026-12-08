@@ -193,6 +193,7 @@ func runServer(cfg config.Settings) error {
 		Bucket:    cfg.S3Bucket,
 		AccessKey: cfg.S3AccessKey,
 		SecretKey: cfg.S3SecretKey,
+		Region:    cfg.S3Region,
 	})
 	if err != nil {
 		return fmt.Errorf("blobstore: %w", err)

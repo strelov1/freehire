@@ -149,6 +149,7 @@ type Settings struct {
 	S3Bucket    string
 	S3AccessKey string
 	S3SecretKey string
+	S3Region    string
 
 	// Catalogue export (internal/search/catalogexport): a separate bucket from S3_* because
 	// that one holds résumés. Optional and inert when any of the first four is empty — the
@@ -369,6 +370,7 @@ func Load() Settings {
 		S3Bucket:    os.Getenv("S3_BUCKET"),
 		S3AccessKey: os.Getenv("S3_ACCESS_KEY"),
 		S3SecretKey: os.Getenv("S3_SECRET_KEY"),
+		S3Region:    os.Getenv("S3_REGION"),
 
 		ExportS3Endpoint:  os.Getenv("CATALOGUE_EXPORT_S3_ENDPOINT"),
 		ExportS3Bucket:    os.Getenv("CATALOGUE_EXPORT_S3_BUCKET"),
