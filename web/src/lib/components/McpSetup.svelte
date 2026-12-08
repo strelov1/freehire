@@ -13,8 +13,8 @@
   const url = $derived(`${page.url.origin}${MCP_PATH}`);
 
   // One tile per host. `domain` is what the logo proxy resolves the mark from — by
-  // name alone "Cursor" or "Grok" is ambiguous. `directory` is a one-click install from the host's own directory, drawn in that
-  // host's brand colour and mark (from simple-icons, like every other brand mark on the
+  // name alone "Grok" is ambiguous. `directory` is a one-click install from the host's
+  // own directory, drawn in that host's brand colour and mark (from simple-icons, like every other brand mark on the
   // site) so the button reads as the host's install, not ours. The label's ink is picked
   // per fill: white on Claude's terracotta measured 3.1:1, the near-black it gets instead 5.7:1.
   type Host = {
@@ -104,21 +104,21 @@
       snippet: (u) => `codex mcp add freehire --url ${u}`,
     },
     {
-      // Gemini's own web app has no way to add an MCP server; its CLI does.
       id: 'gemini-cli',
-      label: 'Gemini CLI',
-      domain: 'gemini.google.com',
-      steps: ['Run this once in your terminal, then ask Gemini CLI a job question.'],
-      snippet: (u) => `gemini mcp add --transport http freehire ${u}`,
+      label: 'Antigravity CLI',
+      domain: 'antigravity.google',
+      logo: '/brands/antigravity.svg',
+      steps: ['Run the command below, then open Antigravity CLI and ask a job question.'],
+      snippet: (u) => `agy mcp add --type http freehire ${u}`,
     },
     {
       id: 'cursor',
-      label: 'Cursor',
+      label: 'Grok Build',
       domain: 'cursor.com',
       directory: {
-        url: 'https://cursor.directory/plugins/freehire-mcp',
+        url: 'https://grok-build.directory/plugins/freehire-mcp',
         brand: siCursor,
-        note: 'Listed on cursor.directory',
+        note: 'Listed on grok-build.directory',
       },
       steps: ['Add this to your MCP config, then ask the agent a job question.'],
       file: '~/.cursor/mcp.json',
@@ -313,6 +313,8 @@
               {:else if h.id === 'claude-code'}
                 Then use <code>/mcp</code> inside Claude Code and choose Authenticate for freehire, and approve the connection
                 in your browser.
+              {:else if h.id === 'gemini-cli'}
+                For personal tools, open <code>/mcp</code> in Antigravity CLI, select freehire, and choose Authenticate.
               {:else}
                 If your assistant does not open sign-in on its own, use its sign-in or authentication control and
                 approve the freehire connection in your browser.
