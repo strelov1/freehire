@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -125,24 +126,34 @@ func TestWithBaseSeedLockSerializesPerUser(t *testing.T) {
 	}
 	r := NewQueriesRepositoryWithLocks(db.New(pool), pool)
 
+	lockCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	held, release := make(chan struct{}), make(chan struct{})
+	var releaseOnce sync.Once
+	releaseHolder := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(releaseHolder)
+	errs := make(chan error, 2)
 	go func() {
-		_ = r.WithBaseSeedLock(ctx, user, func(Repository) error { close(held); <-release; return nil })
+		errs <- r.WithBaseSeedLock(lockCtx, user, func(Repository) error { close(held); <-release; return nil })
 	}()
-	<-held
+	select {
+	case <-held:
+	case err := <-errs:
+		t.Fatalf("first lock was never taken: %v", err)
+	}
 	acquired := make(chan struct{})
 	go func() {
-		_ = r.WithBaseSeedLock(ctx, user, func(Repository) error { close(acquired); return nil })
+		errs <- r.WithBaseSeedLock(lockCtx, user, func(Repository) error { close(acquired); return nil })
 	}()
 	select {
 	case <-acquired:
 		t.Fatal("a second lock on the same user was taken while the first was held")
 	case <-time.After(300 * time.Millisecond):
 	}
-	if err := r.WithBaseSeedLock(ctx, other, func(Repository) error { return nil }); err != nil {
+	if err := r.WithBaseSeedLock(lockCtx, other, func(Repository) error { return nil }); err != nil {
 		t.Fatalf("another user's lock waited or failed: %v", err)
 	}
-	close(release)
+	releaseHolder()
 	select {
 	case <-acquired:
 	case <-time.After(5 * time.Second):
