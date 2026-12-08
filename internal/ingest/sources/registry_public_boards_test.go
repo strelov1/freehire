@@ -50,6 +50,20 @@ func TestPublicBoardParsers(t *testing.T) {
 		}
 	})
 
+	t.Run("TechReferrals job posting", func(t *testing.T) {
+		const loc = "https://techreferrals.in/p/00000000-0000-0000-0000-000000000002"
+		root := publicBoardHTML(t, `<script type="application/ld+json">{
+			"@type":"JobPosting","title":"Lead Designer","hiringOrganization":{"name":"Example"},
+			"jobLocation":{"address":{"addressCountry":"IN","addressLocality":"Bangalore"}},
+			"description":"Design reliable user interfaces."}</script>`)
+		board := newTechReferrals(nil).(techReferrals)
+		job, ok, err := board.parsePosting(root, loc)
+		if err != nil || !ok || job.Company != "Example" || job.Title != "Lead Designer" ||
+			job.Location != "Bangalore" || job.Description != "Design reliable user interfaces." {
+			t.Fatalf("unexpected job posting: %+v, %t, %v", job, ok, err)
+		}
+	})
+
 	t.Run("RemJobs worldwide preview", func(t *testing.T) {
 		const path = "/job/example/software-engineer-0000000000000001"
 		root := publicBoardHTML(t, `<ul><li>
