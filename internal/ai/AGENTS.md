@@ -16,4 +16,8 @@ reports the whole graph at once, including imports that exist only in test files
 
 ## Packages
 
-`aiarchetype` `assistant` `autofillagent` `browsertools` `embed` `enrich` `llmkey` `plan` `speech`
+`aiarchetype` `assistant` `autofillagent` `browsertools` `embed` `enrich` `evalkit` `llmkey` `plan` `speech`
+
+## Golden evals
+
+`enrich` and `autofillagent` carry a golden set (`testdata/golden/*.json`): invented inputs, the model answer recorded for each, and the fields a correct answer holds. `golden_test.go` replays the recordings through the real parse and gate code in plain `go test`; `golden_live_test.go` (tag `llmlive`) asks the configured model the same questions and scores them with `evalkit`. `make eval` scores the model and changes nothing, `make eval-record` also rewrites the recordings and each case's score floor, and `EVAL_LIMIT=n` caps the spend. A prompt, schema or model change is checked by `make eval` before it ships; re-record after an intended change and review the fixture diff. Cases use invented people and postings only.
