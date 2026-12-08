@@ -8,7 +8,9 @@
   // stores built for the signed-in CV surfaces, and this page's whole point is that no
   // account exists yet. The CV bytes live only in this component's own state and are
   // never sent anywhere but the one POST — see RoastCV's own doc on the backend for why
-  // nothing here writes.
+  // nothing here writes. The one exception is the sign-up CTA: it parks the CV in this
+  // browser (#lib/roastDraft) so the account it creates starts with it.
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { FileUp, LoaderCircle } from '@lucide/svelte';
@@ -19,9 +21,14 @@
   import { cn, Button } from '#lib/ui/index.js';
   import Seo from '#lib/components/Seo.svelte';
   import ATSReportView from '#lib/components/ATSReportView.svelte';
+  import { roastDraft } from '#lib/roastDraft.js';
   import { marketLine, roleDisplay } from './roastView';
 
   const canonical = $derived(`${page.url.origin}/roast`);
+
+  // Back on this page means any parked CV was not carried (the sign-up was abandoned, or the
+  // visitor came back to check another one): drop it, so it never waits in a shared browser.
+  onMount(() => void roastDraft.clear());
 
   let fileInput = $state<HTMLInputElement>();
   let dragActive = $state(false);
@@ -133,7 +140,16 @@
   // into, and returning to /roast would show the same anonymous page with the upload
   // gone. Instead this opens the REGISTER form (no `mode`) and lands a fresh account
   // straight on the signed-in continuation the CTA promised.
-  function onSignIn() {
+  async function onSignIn() {
+    // Written before leaving, and awaited: the sign-in may be an OAuth hop that unloads the
+    // page, and the arrival page reads the draft back once and deletes it.
+    if (lastInput && status !== 'busy') {
+      await roastDraft.save({
+        cv: lastInput,
+        fileName: lastInput instanceof File ? lastInput.name : '',
+        savedAt: Date.now(),
+      });
+    }
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- signinUrl() wraps resolve('/signin')
     void goto(signinUrl({ returnTo: '/my/profile/cv-readiness' }));
   }
@@ -257,7 +273,7 @@
         <p class="text-sm text-muted-foreground">
           Sign in to get an AI review of your CV's content and tailor it to a specific job.
         </p>
-        <Button variant="primary" onclick={onSignIn}>Sign in</Button>
+        <Button variant="primary" disabled={status === 'busy'} onclick={() => void onSignIn()}>Sign in</Button>
       </div>
     </div>
   {/if}
