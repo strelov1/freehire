@@ -27,9 +27,10 @@ here one PR at a time (#4586).
 - **The platform-keyed adapters are read in one request**: `pinpoint`'s listing carries every
   posting's full body, so it needs no detail fan-out; `breezy`'s `/json` omits the description,
   so each body comes from the position page's JobPosting ld+json (`kit.LDJobPosting`).
-- **BambooHR identifies missing boards by where the listing redirects.** A listing redirected
-  off its careers path returns `kit.ErrBoardGone`. An empty final URL indicates a transport
-  failure. [BambooHR provider notes](../providers/bamboohr.md) record the redirect cases.
+- **BambooHR uses redirects to classify failed listing requests.** A request or decode error
+  with a final URL off the board's careers path returns `kit.ErrBoardGone`. An empty final URL
+  gives no redirect evidence, so the adapter returns the original failure.
+  [BambooHR provider notes](../providers/bamboohr.md) record the redirect cases.
 - Provider notes: [greenhouse](../providers/greenhouse.md), [recruitee](../providers/recruitee.md).
   The rules every adapter meets are in [the sources reference](../AGENT-REFERENCE.md).
 
