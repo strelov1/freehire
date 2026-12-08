@@ -45,7 +45,7 @@ const ROUTE_LIMITS = {
   // 2026-11-30: svelte 5.59.1 adds 210 B; 178.2 kB: the measured 177.19 kB plus ~1 kB of room.
   // 2026-12-01: the reference documents checkout's source/from params; 179.3 kB: the measured 178.28 kB plus ~1 kB of room.
   // The L&D categories and skill labels bring the shared client bundle to 179,304 B.
-  // The CV upload changes put this route at 179,769 B brotli.
+  // Shared API client changes put the docs route at 179.6 kB brotli.
   '/docs/api': 180_200,
 };
 
