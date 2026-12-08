@@ -1,0 +1,42 @@
+id: no-bare-location-reload
+snapshots:
+  globalThis.location.reload(true):
+    labels:
+    - source: globalThis.location.reload(true)
+      style: primary
+      start: 0
+      end: 32
+    - source: globalThis.location.reload
+      style: secondary
+      start: 0
+      end: 26
+  location.reload():
+    labels:
+    - source: location.reload()
+      style: primary
+      start: 0
+      end: 17
+    - source: location.reload
+      style: secondary
+      start: 0
+      end: 15
+  target.location.reload():
+    labels:
+    - source: target.location.reload()
+      style: primary
+      start: 0
+      end: 24
+    - source: target.location.reload
+      style: secondary
+      start: 0
+      end: 22
+  window.location.reload():
+    labels:
+    - source: window.location.reload()
+      style: primary
+      start: 0
+      end: 24
+    - source: window.location.reload
+      style: secondary
+      start: 0
+      end: 22
