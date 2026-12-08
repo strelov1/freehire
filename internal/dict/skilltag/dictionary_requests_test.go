@@ -82,6 +82,7 @@ func TestRequestedSkillsInContext(t *testing.T) {
 		{"Apply sound design principles when building services.", nil, []string{"sound-design"}},
 		{"Audio production and sound design for video games.", []string{"sound-design"}, nil},
 		{"Required audio skill: sound design principles.", []string{"sound-design"}, nil},
+		{"Sound design for our upcoming game, in Wwise.", []string{"sound-design"}, nil},
 		{"Ensure a sound design for the new process.", nil, []string{"sound-design"}},
 		{"Electrical system design: pick up the slack.", nil, []string{"system-design", "slack"}},
 		{"Follow solid principles and pick up the slack.", nil, []string{"solid-principles", "slack"}},

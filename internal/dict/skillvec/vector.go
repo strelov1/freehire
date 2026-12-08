@@ -30,6 +30,8 @@ const (
 // to how much it asks — which is what makes coverage decide the order.
 func JobVector(skills []string) []float32 { return vector(skills, Dimensions, true) }
 
+// LegacyJobVector is JobVector at LegacyDimensions, for a live index not yet rebuilt at
+// the wider width. Skills positioned at or past its ballast slot add no component.
 func LegacyJobVector(skills []string) []float32 {
 	return vector(skills, LegacyDimensions, true)
 }
