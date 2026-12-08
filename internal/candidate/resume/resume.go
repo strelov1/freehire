@@ -306,9 +306,10 @@ func (s *Store) Structured(ctx context.Context, userID int64) (resumeextract.Str
 // Seed gates keep using Structured (ok=false when stale) and layer ProvisionalContacts
 // for identity while pending. See AGENTS.md for the identity table.
 type ProfileRead struct {
-	Structure resumeextract.Structured
-	Current   bool // stamp matches — Structure is the full current extract
-	Pending   bool // a résumé is present but the structure stamp does not match it
+	Structure  resumeextract.Structured
+	UploadedAt time.Time // upload stamp of the current structure
+	Current    bool      // stamp matches — Structure is the full current extract
+	Pending    bool      // a résumé is present but the structure stamp does not match it
 }
 
 // ProfileReadForUser returns what GET /me/resume needs for the profile Profile tab.
@@ -335,7 +336,7 @@ func (s *Store) ProfileReadForUser(ctx context.Context, userID int64) (ProfileRe
 		return ProfileRead{Pending: pending}, nil
 	}
 	if current {
-		return ProfileRead{Structure: st, Current: true}, nil
+		return ProfileRead{Structure: st, UploadedAt: row.ResumeUploadedAt.Time, Current: true}, nil
 	}
 	return ProfileRead{
 		Structure: provisionalContacts(st),
