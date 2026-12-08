@@ -129,7 +129,7 @@
 
   // A design token as a hex colour MapLibre can parse: the tokens are partly OKLCH,
   // which MapLibre cannot read, so the browser paints one pixel and reports its sRGB.
-  function token(name: string): string {
+  function tokenColor(name: string): string {
     const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     if (!ctx) return value;
@@ -154,9 +154,9 @@
 
       const dark = document.documentElement.classList.contains('dark');
       const view = viewFromParams(new URLSearchParams(page.url.search));
-      const fill = token('--chart-1');
-      const ink = token('--foreground');
-      const halo = token('--background');
+      const fill = tokenColor('--chart-1');
+      const ink = tokenColor('--foreground');
+      const halo = tokenColor('--background');
 
       map = new maplibregl.Map({
         container,
@@ -169,7 +169,6 @@
       });
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
-      map.addControl(new maplibregl.GeolocateControl({ fitBoundsOptions: { maxZoom: 9 } }), 'bottom-right');
 
       map.on('load', () => {
         if (!map) return;
@@ -433,7 +432,7 @@
     }
   }
 
-  /* MapLibre's zoom and locate buttons, restyled to match the pill and panel. */
+  /* MapLibre's zoom buttons, restyled to match the pill and panel. */
   .job-map :global(.maplibregl-ctrl-group:not(:empty)) {
     border: 1px solid var(--border);
     border-radius: var(--radius-xl);

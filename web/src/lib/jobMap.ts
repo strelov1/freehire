@@ -7,7 +7,7 @@
 
 export type MetroPoints = Record<string, [number, number]>;
 
-export interface MetroFeature {
+interface MetroFeature {
   type: 'Feature';
   geometry: { type: 'Point'; coordinates: [number, number] };
   properties: { metro: string; name: string; count: number };
