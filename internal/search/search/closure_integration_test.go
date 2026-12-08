@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/meilisearch/meilisearch-go"
+	"github.com/strelov1/freehire/internal/dict/skillvec"
 	"github.com/strelov1/freehire/internal/job/jobview"
 )
 
@@ -37,7 +38,7 @@ func TestIntegration_VisibilityUpdatesRetainContentAndHideFromAllReaders(t *test
 			for i := range docs {
 				docs[i].Reality = &jobview.Reality{Class: "fresh"}
 			}
-			docs[0].Vectors = DocumentVectors{Skills: make([]float32, 1280)}
+			docs[0].Vectors = DocumentVectors{Skills: make([]float32, skillvec.Dimensions)}
 			docs[0].Vectors.Skills[0] = 1
 			docs[1].Vectors = docs[0].Vectors
 			if err := c.IndexJobs(ctx, docs); err != nil {

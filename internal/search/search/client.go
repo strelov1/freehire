@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/meilisearch/meilisearch-go"
+	"github.com/strelov1/freehire/internal/dict/skillvec"
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
@@ -67,7 +69,8 @@ type Client struct {
 	embedConcurrency int
 	// router sends facet requests without query text to a second engine; nil means
 	// Meilisearch only (WithFacetEngine).
-	router *facetRouter
+	router     *facetRouter
+	skillWidth atomic.Pointer[liveSkillWidth]
 }
 
 // Option customizes a Client at construction (see NewClient).
@@ -204,7 +207,62 @@ func (c *Client) dropIndex(ctx context.Context, uid string) error {
 // producer supplies the full projection and both vector keys. Replacement clears
 // omitted facets after an edit; a partial update would retain their old values.
 func (c *Client) IndexJobs(ctx context.Context, docs []JobDocument) error {
-	return c.indexInto(ctx, c.facet, docs)
+	prepared, width, err := c.liveJobVectors(ctx, docs)
+	if err != nil {
+		return err
+	}
+	err = c.indexInto(ctx, c.facet, prepared)
+	if err == nil || width == 0 || ctx.Err() != nil {
+		return err
+	}
+	// A swap can land after the settings read. Retry the replacement only
+	// when the live width actually changed and every previous part settled.
+	next, nextWidth, readErr := c.liveJobVectors(ctx, docs)
+	if readErr == nil && nextWidth != width {
+		return c.indexInto(ctx, c.facet, next)
+	}
+	return err
+}
+
+type liveSkillWidth struct {
+	dimensions int
+	expires    time.Time
+}
+
+func (c *Client) liveSkillDimensions(ctx context.Context, cached bool) (int, error) {
+	if width := c.skillWidth.Load(); cached && width != nil && time.Now().Before(width.expires) {
+		return width.dimensions, nil
+	}
+	embedders, err := c.facet.GetEmbedders(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("search: read skill embedder: %w", err)
+	}
+	dimensions := embedders[SkillEmbedder].Dimensions
+	if dimensions != skillvec.LegacyDimensions && dimensions != skillvec.Dimensions {
+		return 0, fmt.Errorf("search: unsupported live skill vector width %d", dimensions)
+	}
+	c.skillWidth.Store(&liveSkillWidth{dimensions: dimensions, expires: time.Now().Add(time.Minute)})
+	return dimensions, nil
+}
+
+func (c *Client) liveJobVectors(ctx context.Context, docs []JobDocument) ([]JobDocument, int, error) {
+	for _, doc := range docs {
+		if len(doc.Vectors.Skills) == 0 {
+			continue
+		}
+		width, err := c.liveSkillDimensions(ctx, false)
+		if err != nil || width != skillvec.LegacyDimensions {
+			return docs, width, err
+		}
+		legacy := append([]JobDocument(nil), docs...)
+		for i := range legacy {
+			if len(legacy[i].Vectors.Skills) > 0 {
+				legacy[i].Vectors.Skills = skillvec.LegacyJobVector(legacy[i].Skills)
+			}
+		}
+		return legacy, width, nil
+	}
+	return docs, 0, nil
 }
 
 func (c *Client) indexInto(ctx context.Context, idx meilisearch.IndexManager, docs []JobDocument) error {
@@ -268,6 +326,10 @@ func ndjsonParts(docs []JobDocument, limit int) ([][]byte, error) {
 func (c *Client) SubmitJobs(ctx context.Context, docs []JobDocument) error {
 	if len(docs) == 0 {
 		return nil
+	}
+	docs, _, err := c.liveJobVectors(ctx, docs)
+	if err != nil {
+		return err
 	}
 	pk := primaryKey
 	if _, err := c.facet.AddDocuments(ctx, docs, &meilisearch.DocumentOptions{PrimaryKey: &pk}); err != nil {
@@ -409,6 +471,35 @@ func buildSearchRequest(p SearchParams) *meilisearch.SearchRequest {
 
 // Search runs a query against the jobs (facet/keyword) index and decodes the hits.
 func (c *Client) Search(ctx context.Context, p SearchParams) (SearchResult, error) {
+	if len(p.Vector) != skillvec.Dimensions {
+		return c.searchJobs(ctx, p)
+	}
+	width, err := c.liveSkillDimensions(ctx, true)
+	if err != nil {
+		return SearchResult{}, err
+	}
+	result, err := c.searchWithSkillWidth(ctx, p, width)
+	if !errors.Is(err, ErrBadQuery) {
+		return result, err
+	}
+	// A cached width can be stale immediately after a swap.
+	if next, readErr := c.liveSkillDimensions(ctx, false); readErr == nil && next != width {
+		return c.searchWithSkillWidth(ctx, p, next)
+	}
+	return result, err
+}
+
+func (c *Client) searchWithSkillWidth(ctx context.Context, p SearchParams, width int) (SearchResult, error) {
+	if width == skillvec.LegacyDimensions {
+		p.Vector = skillvec.LegacyProfileVector(p.Vector)
+		if len(p.Vector) == 0 {
+			return SearchResult{}, nil
+		}
+	}
+	return c.searchJobs(ctx, p)
+}
+
+func (c *Client) searchJobs(ctx context.Context, p SearchParams) (SearchResult, error) {
 	p.Filter = withOpenJobs(p.Filter)
 	alts := []Alternative{{Text: literalSearchText(p.Query)}}
 	if !p.LiteralQuery {
