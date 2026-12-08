@@ -42,11 +42,14 @@ it('protects a changed CV attachment with empty contact fields', async () => {
 
 it('keeps the referral draft when the edge challenges a submission', async () => {
   fetchMock
-    .mockResolvedValueOnce(Response.json({ data: { tailored: [], has_resume: true } }))
+    .mockResolvedValueOnce(
+      Response.json({ data: { tailored: [{ id: 'default', title: 'Default tailored CV' }], has_resume: false } }),
+    )
     .mockResolvedValueOnce(new Response('challenge', { status: 403, headers: { 'cf-mitigated': 'challenge' } }));
   const dialog = render(RequestReferralModal, { companySlug: 'example', companyName: 'Example', onClose: vi.fn() });
   expect(canReload()).toBe(true);
-  await fireEvent.click(await screen.findByRole('button', { name: 'Use my uploaded CV' }));
+  expect(await screen.findByText('Default tailored CV')).toBeTruthy();
+  expect(canReload()).toBe(true);
   await fireEvent.input(screen.getByRole('textbox', { name: 'Your LinkedIn profile' }), {
     target: { value: 'https://linkedin.com/in/example' },
   });
