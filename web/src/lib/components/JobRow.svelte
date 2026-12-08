@@ -375,7 +375,7 @@
 
     {#if 'source' in job && job.source}
       <div class="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
-        <SourceBadge source={job.source} externalId={job.external_id} />
+        <SourceBadge source={job.source} sourceType={job.source_type} externalId={job.external_id} />
       </div>
     {/if}
 

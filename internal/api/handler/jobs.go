@@ -53,6 +53,8 @@ func newJobsHandlers(queries *db.Queries, moderation *moderation.Service, postin
 	return &jobsHandlers{queries: queries, moderation: moderation, postings: postings, cache: c, estimator: queries}
 }
 
+var jobSourceType = sources.SourceTypes(sources.Taxonomy())
+
 func (h *jobsHandlers) register(api fiber.Router, mw middleware, contract fiber.Handler) {
 	// The literal /jobs/* routes (search, facets, sitemap) are registered before
 	// this param route (see Register) so they are not read as slugs. optionalAuth
@@ -107,6 +109,9 @@ func (h *jobsHandlers) ListJobs(ctx context.Context, _ apigen.ListJobsParams) (*
 	views, err := jobview.FromRows(jobs)
 	if err != nil {
 		return nil, err
+	}
+	for i := range views {
+		views[i].SourceType = jobSourceType(views[i].Source)
 	}
 	h.attachGhostToRows(ctx, jobs, views)
 	hideOrigins(ctx, views)
@@ -169,6 +174,7 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 	if err != nil {
 		return nil, err
 	}
+	view.SourceType = jobSourceType(view.Source)
 
 	// Widen the geography with the reposts this posting stands for, the same union its
 	// search document carries, so a role found under many countries does not name one on

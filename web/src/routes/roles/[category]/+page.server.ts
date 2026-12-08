@@ -2,7 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { collectionForCategory } from '#lib/collections.js';
 import { categoryFromSlug, categorySlug, landingCategories, publishedCountries } from '#lib/roleLandings.js';
 import { categoryLabel } from '#lib/labels.js';
-import { serverApi } from '#lib/server/api.js';
+import { serverApi, throwSearchPageError } from '#lib/server/api.js';
 import type { PageServerLoad } from './$types';
 
 // The per-category country table: where this category is hiring, and what it pays
@@ -25,9 +25,9 @@ export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
   const canonicalSlug = categorySlug(category);
   if (params.category !== canonicalSlug) redirect(308, `/roles/${canonicalSlug}`);
 
-  const counts = await serverApi(fetch).facetCounts(new URLSearchParams({ category }), {
-    facets: ['countries'],
-  });
+  const counts = await serverApi(fetch)
+    .facetCounts(new URLSearchParams({ category }), { facets: ['countries'] })
+    .catch((cause: unknown) => throwSearchPageError(cause, setHeaders));
 
   const countries = publishedCountries(counts.facets.countries ?? {});
   // A category nothing publishes under is a page with an empty table — the same thin

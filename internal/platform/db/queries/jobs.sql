@@ -337,6 +337,12 @@ LIMIT $2 OFFSET $3;
 -- backward probe of the primary key, so it stays cheap on the whole table.
 SELECT COALESCE(MAX(id), 0)::bigint FROM jobs;
 
+-- name: ListVisibleSearchJobIDs :many
+SELECT id
+FROM jobs
+WHERE id = ANY(sqlc.arg(ids)::bigint[])
+  AND closed_at IS NULL AND duplicate_of IS NULL AND NOT is_private;
+
 -- name: ListPendingSearchRemovals :many
 -- Which of these jobs are closed but still have a document in the live index: the ones
 -- search_delete_outbox has queued and the drain has not yet applied. A search page reads
