@@ -132,22 +132,24 @@ func TestWithBaseSeedLockSerializesPerUser(t *testing.T) {
 	var releaseOnce sync.Once
 	releaseHolder := func() { releaseOnce.Do(func() { close(release) }) }
 	t.Cleanup(releaseHolder)
-	errs := make(chan error, 2)
+	firstDone, secondDone := make(chan error, 1), make(chan error, 1)
 	go func() {
-		errs <- r.WithBaseSeedLock(lockCtx, user, func(Repository) error { close(held); <-release; return nil })
+		firstDone <- r.WithBaseSeedLock(lockCtx, user, func(Repository) error { close(held); <-release; return nil })
 	}()
 	select {
 	case <-held:
-	case err := <-errs:
+	case err := <-firstDone:
 		t.Fatalf("first lock was never taken: %v", err)
 	}
 	acquired := make(chan struct{})
 	go func() {
-		errs <- r.WithBaseSeedLock(lockCtx, user, func(Repository) error { close(acquired); return nil })
+		secondDone <- r.WithBaseSeedLock(lockCtx, user, func(Repository) error { close(acquired); return nil })
 	}()
 	select {
 	case <-acquired:
 		t.Fatal("a second lock on the same user was taken while the first was held")
+	case err := <-secondDone:
+		t.Fatalf("second lock failed instead of waiting: %v", err)
 	case <-time.After(300 * time.Millisecond):
 	}
 	if err := r.WithBaseSeedLock(lockCtx, other, func(Repository) error { return nil }); err != nil {
@@ -156,6 +158,8 @@ func TestWithBaseSeedLockSerializesPerUser(t *testing.T) {
 	releaseHolder()
 	select {
 	case <-acquired:
+	case err := <-secondDone:
+		t.Fatalf("second lock failed after the first was released: %v", err)
 	case <-time.After(5 * time.Second):
 		t.Fatal("the waiting lock was never taken after the first was released")
 	}
