@@ -86,7 +86,7 @@ func All(c HTTPClient) map[string]Source {
 			NewTalentLyft(c),
 			ats.NewPinpoint(c),
 			NewRippling(c),
-			NewBambooHR(c),
+			ats.NewBambooHR(c),
 			NewWorkday(c),
 			NewHuntflow(c),
 			// FriendWork: Russian ATS, board = career-portal token; one keyless JSON request returns

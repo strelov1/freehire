@@ -1,9 +1,11 @@
-package sources
+package ats
 
 import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
 // bambooHR adapts the BambooHR public careers API. Its list endpoint carries no
@@ -17,23 +19,23 @@ type bambooHR struct {
 // LISTING, whose redirect is the platform's "not serving this board" answer, and the plain
 // getter for each posting's detail, where a redirect carries no such meaning.
 type bambooHRHTTP interface {
-	JSONGetter
-	JSONResolvedGetter
+	kit.JSONGetter
+	kit.JSONResolvedGetter
 }
 
 // NewBambooHR builds the BambooHR adapter over the given HTTP client.
-func NewBambooHR(c bambooHRHTTP) Source { return bambooHR{http: c} }
+func NewBambooHR(c bambooHRHTTP) kit.Source { return bambooHR{http: c} }
 
 func (bambooHR) Provider() string { return "bamboohr" }
 
-// fullBoardListing: the list request is a single unpaginated call returning the board's whole
-// result array — no loop that could stop early. Detail fetches are best-effort per posting.
-// See the fullBoardListing interface for the bar.
+// FullBoardListing reports that the list request is a single unpaginated call returning the
+// board's whole result array — no loop that could stop early. Detail fetches are best-effort per posting.
+// See the registry marker for the bar.
 func (bambooHR) FullBoardListing() {}
 
-// emptyBoardListing: an unknown board redirects to an HTML page (ErrBoardGone or a decode
-// failure), and an emptied one answers 200 with "result": []; an envelope without the array fails
-// Fetch. See the emptyBoardListing interface for the bar.
+// EmptyBoardListing reports that an unknown board redirects to an HTML page
+// (kit.ErrBoardGone or a decode failure), and an emptied one answers 200 with "result": []; an envelope without the array fails
+// Fetch. See the registry marker for the bar.
 func (bambooHR) EmptyBoardListing() {}
 
 // bambooHRBoardGone reports whether a careers-list request was redirected off the board's
@@ -91,7 +93,7 @@ func bambooHRLocationType(t string) string {
 	}
 }
 
-func (b bambooHR) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
+func (b bambooHR) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, error) {
 	var list struct {
 		Result []bambooHRPosting `json:"result"`
 	}
@@ -102,26 +104,26 @@ func (b bambooHR) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		// error is what the redirect CAUSES: the landing page is HTML, so the failure reads
 		// as "invalid character '<'" and says nothing about the board.
 		if dest, gone := bambooHRBoardGone(e.Board, final); gone {
-			return nil, fmt.Errorf("bamboohr: board %q: %w (redirected to %s)", e.Board, ErrBoardGone, dest)
+			return nil, fmt.Errorf("bamboohr: board %q: %w (redirected to %s)", e.Board, kit.ErrBoardGone, dest)
 		}
 		return nil, fmt.Errorf("bamboohr: list board %s: %w", e.Board, err)
 	}
 	if list.Result == nil {
-		return nil, errListingAbsent("bamboohr", e.Board, "result")
+		return nil, kit.ErrListingAbsent("bamboohr", e.Board, "result")
 	}
 
 	// Each posting's description comes from its own detail request, fanned out under a
 	// bounded worker pool.
-	return fetchDetails(list.Result, defaultDetailWorkers, func(p bambooHRPosting) (Job, bool) {
+	return kit.FetchDetails(list.Result, kit.DefaultDetailWorkers, func(p bambooHRPosting) (kit.Job, bool) {
 		return b.detail(ctx, e, p)
 	}), nil
 }
 
-// detail fetches one posting's detail and maps it to a Job. A posting the platform reports
+// detail fetches one posting's detail and maps it to a kit.Job. A posting the platform reports
 // gone is dropped (ok=false); one this crawl merely could not read comes back as an
-// unreadableDetail marker, since the detail request is this adapter's only source for the
+// kit.UnreadableDetail marker, since the detail request is this adapter's only source for the
 // posting and a dropped one is indistinguishable from a posting taken down.
-func (b bambooHR) detail(ctx context.Context, e CompanyEntry, p bambooHRPosting) (Job, bool) {
+func (b bambooHR) detail(ctx context.Context, e kit.CompanyEntry, p bambooHRPosting) (kit.Job, bool) {
 	url := fmt.Sprintf("https://%s.bamboohr.com/careers/%s/detail", e.Board, p.ID)
 
 	var d struct {
@@ -139,10 +141,10 @@ func (b bambooHR) detail(ctx context.Context, e CompanyEntry, p bambooHRPosting)
 		} `json:"result"`
 	}
 	if err := b.http.GetJSON(ctx, url, &d); err != nil {
-		if detailUnreadable(err) {
-			return unreadableDetail(p.ID, url, e.Company), true
+		if kit.DetailUnreadable(err) {
+			return kit.UnreadableDetail(p.ID, url, e.Company), true
 		}
-		return Job{}, false
+		return kit.Job{}, false
 	}
 
 	jo := d.Result.JobOpening
@@ -151,19 +153,19 @@ func (b bambooHR) detail(ctx context.Context, e CompanyEntry, p bambooHRPosting)
 	// posting would look read while carrying no URL or description, yet count toward coverage and be
 	// closed by the sweep. jobOpeningShareUrl is the tell: every real jobOpening carries one.
 	if strings.TrimSpace(jo.ShareURL) == "" {
-		return unreadableDetail(p.ID, url, e.Company), true
+		return kit.UnreadableDetail(p.ID, url, e.Company), true
 	}
-	location := joinNonEmpty(jo.Location.City, jo.Location.State, jo.Location.AddressCountry)
-	mode := firstNonEmpty(bambooHRLocationType(p.LocationType), workModeFromRemote(p.IsRemote))
-	return Job{
+	location := kit.JoinNonEmpty(jo.Location.City, jo.Location.State, jo.Location.AddressCountry)
+	mode := kit.FirstNonEmpty(bambooHRLocationType(p.LocationType), kit.WorkModeFromRemote(p.IsRemote))
+	return kit.Job{
 		ExternalID:  p.ID,
 		URL:         jo.ShareURL,
 		Title:       p.Name,
 		Company:     e.Company,
 		Location:    location,
-		Description: sanitizeHTML(jo.Description),
+		Description: kit.SanitizeHTML(jo.Description),
 		Remote:      mode == "remote",
 		WorkMode:    mode,
-		PostedAt:    parseDate(jo.DatePosted),
+		PostedAt:    kit.ParseDate(jo.DatePosted),
 	}, true
 }

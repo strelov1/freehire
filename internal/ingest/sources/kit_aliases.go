@@ -66,6 +66,9 @@ func IsRemote(location string) bool          { return kit.IsRemote(location) }
 func UnescapeEncodedHTML(s string) string    { return kit.UnescapeEncodedHTML(s) }
 func LenientPercentUnescape(s string) string { return kit.LenientPercentUnescape(s) }
 
+// ErrBoardGone is the shared sentinel for a platform that explicitly says a board is gone.
+var ErrBoardGone = kit.ErrBoardGone
+
 var (
 	parseRFC3339             = kit.ParseRFC3339
 	parseDate                = kit.ParseDate
