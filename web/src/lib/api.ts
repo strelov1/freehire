@@ -11,6 +11,7 @@
 // requests from sharing (and racing on) a session.
 
 import { ApiError, type Http, MovedError, openCoverLetterStream, toApiError } from './api-core';
+import { isEdgeChallenge, reloadForChallenge } from './edgeChallenge';
 import { jobsApi } from './api-methods/jobs';
 import { companiesApi } from './api-methods/companies';
 import { mentorsApi } from './api-methods/mentors';
@@ -131,6 +132,8 @@ export function createApi(
       throw new MovedError(decodeURIComponent(slug));
     }
     if (!res.ok) {
+      // The edge's challenge, not our API: only a page load can pass it (#lib/edgeChallenge).
+      if (isEdgeChallenge(res)) reloadForChallenge();
       throw await toApiError(res);
     }
     return res;
