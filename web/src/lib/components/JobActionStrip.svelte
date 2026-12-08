@@ -76,7 +76,7 @@
   {#if applyUrl}
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the posting's own URL on its employer's site; there is no route to resolve --><a
       href={applyUrl}
-      class="inline-flex shrink-0 items-center gap-1.5 px-2 text-sm font-medium text-muted-foreground hover:text-foreground lg:hidden"
+      class="inline-flex shrink-0 items-center gap-1.5 px-2 text-sm font-medium text-muted-foreground hover:text-foreground max-lg:ml-auto lg:hidden"
       target="_blank"
       rel="nofollow noopener noreferrer"
       onclick={onApplyClick}
