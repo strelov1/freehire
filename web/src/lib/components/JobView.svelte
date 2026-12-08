@@ -376,11 +376,14 @@
          badges, so the dates read here instead — a caption under the title rather than
          right-aligned, which on one phone-width column would only look adrift. -->
 
-    <!-- Keep the metadata left and the compact actions at the right edge, even when
-         longer metadata wraps onto its own line. -->
-    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border pb-2 lg:hidden">
-      <JobPostingMeta {job} className="flex min-w-0 flex-wrap" />
-      <JobActionStrip className="ml-auto -mr-2 flex max-w-full flex-wrap justify-end" iconOnly {...strip} />
+    <!-- The metadata on one line, the compact actions on the next. They used to share a
+         wrapping row with the strip pushed right, but a phone never has room for both, so
+         the strip always wrapped and hung off the right edge with a hole to its left. On a
+         line of its own the icons start at the column's edge and the link out takes the
+         far end (its own `max-lg:ml-auto` in JobActionStrip). -->
+    <div class="flex flex-col gap-1 border-b border-border pb-2 lg:hidden">
+      <JobPostingMeta {job} className="flex min-w-0 flex-wrap gap-y-1" />
+      <JobActionStrip className="-mx-2 flex flex-wrap" iconOnly {...strip} />
     </div>
 
     <JobAsides {job} onTailor={() => void tailor.start()} />
@@ -460,13 +463,14 @@
 
   <!-- Mobile apply CTA. It sticks to the bottom of the viewport while the job
        scrolls, then releases at the article's end so it never covers the related
-       jobs below; the safe-area padding clears the home indicator. The bar is a
-       near-opaque panel with a top rule, full-bleed via negative margins that cancel
+       jobs below; the safe-area padding clears the home indicator. The bar is an
+       opaque panel with a top rule, full-bleed via negative margins that cancel
        the page gutter. Not frosted glass: a `backdrop-filter` on a sticky bar is
        re-rasterised on every scroll frame (the cost TopBar avoids for its own
        reasons), and over a 15% background the description read straight through
-       the buttons. pointer-events-none lets a swipe that starts on the bar's gutter
-       still scroll the page, with pointer-events-auto re-enabling the buttons.
+       the buttons. Fully opaque for the same reason: at 95% the description's text
+       still ghosted through behind the buttons on a dark theme. pointer-events-none
+       lets a swipe that starts on the bar's gutter still scroll the page, with pointer-events-auto re-enabling the buttons.
        Desktop uses the inline header buttons instead (hidden at lg).
        Two controls, side by side at half width each rather than stacked, so the bar is no
        taller than it was with one: `Tailor my CV` — the page's primary CTA, which must not
@@ -476,7 +480,7 @@
        title picks the apply link up whenever auto-apply has taken this bar. -->
   {#if !closed}
     <div
-      class="pointer-events-none sticky bottom-0 z-30 -mx-5 flex flex-col gap-2 border-t border-border bg-background/95 px-5 pb-safe pt-3 shadow-lg sm:-mx-4 sm:px-4 lg:hidden"
+      class="pointer-events-none sticky bottom-0 z-30 -mx-5 flex flex-col gap-2 border-t border-border bg-background px-5 pb-safe pt-3 shadow-lg sm:-mx-4 sm:px-4 lg:hidden"
     >
       <div class="pointer-events-auto lg:hidden" bind:this={mobileSignInFeedback}>
         {@render signInFeedback()}
