@@ -101,7 +101,11 @@ func runServer(cfg config.Settings) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := database.Connect(ctx, cfg.DatabaseURL, database.WithStatementTimeout(apiStatementTimeout))
+	statementTimeout := cfg.APIStatementTimeout
+	if statementTimeout < time.Millisecond {
+		statementTimeout = config.DefaultAPIStatementTimeout
+	}
+	pool, err := database.Connect(ctx, cfg.DatabaseURL, database.WithStatementTimeout(statementTimeout))
 	if err != nil {
 		return fmt.Errorf("database: %w", err)
 	}
@@ -491,13 +495,6 @@ const recentFeedPollInterval = 10 * time.Second
 // recentFeedBatchSize caps one poll tick's claim, so a burst (e.g. INGEST_REFETCH_ALL=1) leaves
 // the feed a tick behind instead of doing unbounded work.
 const recentFeedBatchSize = 500
-
-// apiStatementTimeout is how long Postgres lets one query on the API server's pool run before
-// cancelling it. It is the backstop for endpoints whose cost nobody anticipated; the
-// per-endpoint bounds (pagination window, limit ceilings) should do the real work. A cut
-// request answers an error rather than holding a connection while other callers queue.
-// LLM-backed routes are bounded by their own per-call timeout instead.
-const apiStatementTimeout = 30 * time.Second
 
 // siteStatusSampleInterval is how often the /status page's daily history sampler
 // (handler.StartSiteStatusSampler) records the site's current status.

@@ -6,6 +6,8 @@ generated:
   by: codex
   at: 2026-12-07T19:24:51Z
 sources:
+  - resource: ../../internal/api/handler/search_first_page.go
+  - resource: ../../internal/search/search/closure.go
   - resource: ../../docs/agents/public-figures.md
   - resource: ../../internal/platform/db/queries/insights_role_demand.sql
   - resource: ../../internal/ingest/sources/providers/jobsacuk.md
@@ -51,6 +53,11 @@ Postings are normalized and upserted with `(source, external_id)` as the dedup k
 Background enrichment uses `enrichment_outbox`; embedding uses `semantic_outbox`.
 Search indexing has its own drain and rebuild paths. PostgreSQL stores the
 catalogue, while Meilisearch serves search documents.
+
+Unfiltered anonymous job search can reuse its first page during Meilisearch
+overload. PostgreSQL rechecks cached job visibility before the response.
+The search drain timestamps closure markers for Meilisearch retention. A closed
+job remains in PostgreSQL for direct links and history.
 
 The [weekly hiring-demand figures](../agents/public-figures.md#weekly-hiring-demand)
 use a PostgreSQL snapshot of publication counts by specialty.
