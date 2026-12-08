@@ -54,6 +54,7 @@ func run() int {
 		Bucket:    cfg.S3Bucket,
 		AccessKey: cfg.S3AccessKey,
 		SecretKey: cfg.S3SecretKey,
+		Region:    cfg.S3Region,
 	})
 	if err != nil {
 		log.Printf("blobstore: %v", err)

@@ -202,3 +202,40 @@ func TestBucket_S3Requests(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBucket_PresignsForConfiguredEndpointRegion(t *testing.T) {
+	for _, tc := range []struct {
+		endpoint string
+		override string
+		want     string
+	}{
+		{"hel1.your-objectstorage.com", "", "hel1"},
+		{"s3.eu-central-1.amazonaws.com", "", "eu-central-1"},
+		{"s3-us-west-2.amazonaws.com", "", "us-west-2"},
+		{"s3.dualstack.cn-north-1.amazonaws.com.cn", "", "cn-north-1"},
+		{"s3.amazonaws.com", "", "us-east-1"},
+		{"s3.example.com", "eu-central-1", "eu-central-1"},
+		{"s3.us-west-2.amazonaws.com", "eu-central-1", "eu-central-1"},
+	} {
+		t.Run(tc.endpoint, func(t *testing.T) {
+			bucket, err := NewBucket(Config{
+				Endpoint: tc.endpoint, Bucket: "example-bucket", AccessKey: "ak", SecretKey: "sk", Region: tc.override,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			signed, err := bucket.PresignGet(t.Context(), "resumes/7", time.Minute)
+			if err != nil {
+				t.Fatal(err)
+			}
+			u, err := url.Parse(signed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			credential := u.Query().Get("X-Amz-Credential")
+			if !strings.HasSuffix(credential, "/"+tc.want+"/s3/aws4_request") {
+				t.Errorf("credential scope = %q, want region %s", credential, tc.want)
+			}
+		})
+	}
+}

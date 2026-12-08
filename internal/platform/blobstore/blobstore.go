@@ -129,10 +129,7 @@ func newS3(c Config) (*s3Store, error) {
 	}
 	region := c.Region
 	if region == "" {
-		region = "us-east-1"
-		if hostRegion, ok := strings.CutSuffix(u.Hostname(), ".your-objectstorage.com"); ok {
-			region = hostRegion
-		}
+		region = signingRegion(u.Hostname())
 	}
 	client := s3.New(s3.Options{
 		Credentials:                credentials.NewStaticCredentialsProvider(c.AccessKey, c.SecretKey, ""),
@@ -142,6 +139,22 @@ func newS3(c Config) (*s3Store, error) {
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 	})
 	return &s3Store{client: client, bucket: c.Bucket}, nil
+}
+
+func signingRegion(host string) string {
+	host = strings.ToLower(host)
+	if region, ok := strings.CutSuffix(host, ".your-objectstorage.com"); ok {
+		return region
+	}
+	if subdomain, ok := strings.CutSuffix(strings.TrimSuffix(host, ".cn"), ".amazonaws.com"); ok {
+		for _, prefix := range []string{"s3.dualstack.", "s3-fips.dualstack.", "s3-fips.", "s3.", "s3-"} {
+			if region, ok := strings.CutPrefix(subdomain, prefix); ok &&
+				!strings.Contains(region, ".") && strings.Count(region, "-") >= 2 {
+				return region
+			}
+		}
+	}
+	return "us-east-1"
 }
 
 type s3Store struct {
