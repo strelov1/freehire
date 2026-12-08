@@ -36,7 +36,9 @@ const ROUTE_LIMITS = {
   // which this page does not load. 355.5 kB: the measured 354.48 kB plus ~1 kB of room.
   // 2026-11-30: svelte 5.59.1 adds 320 B; 356.6 kB: the measured 355.59 kB plus ~1 kB of room.
   // 2026-12-01: checkout attribution (source/from on the Stripe session) adds ~100 B; 357.7 kB: the measured 356.7 kB plus ~1 kB of room.
-  '/jobs/[slug]': 357_700,
+  // 2026-12-08: the phone header fixes (reality facts rendered one by one, the backer mark
+  // moved beside the company) tip it 80 B over; 358.8 kB: the measured 357.78 kB plus ~1 kB of room.
+  '/jobs/[slug]': 358_800,
   '/companies/[slug]': 275_900,
   // The CV-first flow replaced the seven-step tour on 2026-11-12: 180.9 kB measured, plus ~10%.
   '/onboarding': 199_000,
