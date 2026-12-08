@@ -2,6 +2,7 @@ package ats
 
 import (
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"strings"
@@ -13,7 +14,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// fakeHTTP is a test JSONGetter: it records the requested URL and decodes a canned body,
+// fakeHTTP is a test client: it records the requested URL and decodes a canned body,
 // or fails with err. sources' own fakeHTTP serves the adapters still in that package.
 type fakeHTTP struct {
 	body   string
@@ -27,6 +28,22 @@ func (f *fakeHTTP) GetJSON(_ context.Context, url string, v any) error {
 		return f.err
 	}
 	return json.Unmarshal([]byte(f.body), v)
+}
+
+func (f *fakeHTTP) GetXML(_ context.Context, url string, v any) error {
+	f.gotURL = url
+	if f.err != nil {
+		return f.err
+	}
+	return xml.Unmarshal([]byte(f.body), v)
+}
+
+func (f *fakeHTTP) GetHTML(_ context.Context, url string) (*html.Node, error) {
+	f.gotURL = url
+	if f.err != nil {
+		return nil, f.err
+	}
+	return html.Parse(strings.NewReader(f.body))
 }
 
 // routedHTTP matches the first route whose pattern appears in the request URL.
@@ -62,18 +79,39 @@ func (r *routedHTTP) GetJSON(ctx context.Context, url string, v any) error {
 }
 
 func (r *routedHTTP) GetJSONResolved(_ context.Context, url string, v any) (string, error) {
+	rt := r.matchRoute(url)
+	if rt.err != nil {
+		return rt.final, rt.err
+	}
+	return rt.final, json.Unmarshal([]byte(rt.body), v)
+}
+
+func (r *routedHTTP) GetXML(_ context.Context, url string, v any) error {
+	rt := r.matchRoute(url)
+	if rt.err != nil {
+		return rt.err
+	}
+	return xml.Unmarshal([]byte(rt.body), v)
+}
+
+func (r *routedHTTP) GetHTML(_ context.Context, url string) (*html.Node, error) {
+	rt := r.matchRoute(url)
+	if rt.err != nil {
+		return nil, rt.err
+	}
+	return html.Parse(strings.NewReader(rt.body))
+}
+
+func (r *routedHTTP) matchRoute(url string) testRoute {
 	for _, rt := range r.routes {
 		if strings.Contains(url, rt.match) {
-			if rt.final != "" {
-				return rt.final, rt.err
+			if rt.final == "" {
+				rt.final = url
 			}
-			if rt.err != nil {
-				return url, rt.err
-			}
-			return url, json.Unmarshal([]byte(rt.body), v)
+			return rt
 		}
 	}
-	return url, fmt.Errorf("routedHTTP: no route for %s", url)
+	return testRoute{final: url, err: fmt.Errorf("routedHTTP: no route for %s", url)}
 }
 
 func (r *routedHTTP) PostJSON(ctx context.Context, url string, _, v any) error {

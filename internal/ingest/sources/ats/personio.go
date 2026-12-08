@@ -1,4 +1,4 @@
-package sources
+package ats
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
+
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
 // personio adapts the Personio public career site. Each board is its own subdomain and
@@ -24,9 +26,9 @@ import (
 // personioHTTP is the transport personio needs: the XML feed, the search.json fallback,
 // plus HTML detail pages.
 type personioHTTP interface {
-	XMLGetter
-	JSONGetter
-	HTMLGetter
+	kit.XMLGetter
+	kit.JSONGetter
+	kit.HTMLGetter
 }
 
 type personio struct {
@@ -34,15 +36,14 @@ type personio struct {
 }
 
 // NewPersonio builds the Personio adapter over the given HTTP client.
-func NewPersonio(c personioHTTP) Source { return personio{http: c} }
+func NewPersonio(c personioHTTP) kit.Source { return personio{http: c} }
 
 func (personio) Provider() string { return "personio" }
 
-// fullBoardListing: the default-locale feed — or, with the feed switched off, the German
+// FullBoardListing: the default-locale feed — or, with the feed switched off, the German
 // search.json — carries every open position in one document (no pagination), and its
 // failure fails the Fetch. The English and detail-page fallbacks are best-effort and only
-// affect body richness, never whether a position is counted. See the fullBoardListing
-// interface for the bar.
+// affect body richness, never whether a position is counted.
 func (personio) FullBoardListing() {}
 
 // Native XML roots and JSON arrays distinguish empty feeds from missing listings.
@@ -71,7 +72,7 @@ func (pos personioPosition) body() string {
 	return b.String()
 }
 
-func (p personio) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
+func (p personio) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, error) {
 	host := fmt.Sprintf("https://%s.jobs.personio.com", e.Board)
 
 	positions, err := p.feed(ctx, host, "")
@@ -91,14 +92,14 @@ func (p personio) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		return nil, fmt.Errorf("personio: fetch board %s: %w", e.Board, err)
 	}
 
-	jobs := make([]Job, 0, len(positions))
+	jobs := make([]kit.Job, 0, len(positions))
 	for _, pos := range positions {
 		body := pos.body()
 		if body == "" {
 			body = enBodies[pos.ID]
 		}
 		url := fmt.Sprintf("%s/job/%s", host, pos.ID)
-		description := sanitizeHTML(body)
+		description := kit.SanitizeHTML(body)
 		// Still empty (the posting is in neither the default nor the English feed): some
 		// boards' detail pages server-render the body as a schema.org JobPosting, so fall
 		// back to that as a last resort.
@@ -107,15 +108,15 @@ func (p personio) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 				description = d
 			}
 		}
-		jobs = append(jobs, Job{
+		jobs = append(jobs, kit.Job{
 			ExternalID:  pos.ID,
 			URL:         url,
 			Title:       pos.Name,
 			Company:     e.Company,
 			Location:    pos.Office,
 			Description: description,
-			Remote:      isRemote(pos.Office), // the feed has no remote flag
-			PostedAt:    parseRFC3339(pos.CreatedAt),
+			Remote:      kit.IsRemote(pos.Office), // the feed has no remote flag
+			PostedAt:    kit.ParseRFC3339(pos.CreatedAt),
 		})
 	}
 	return jobs, nil
@@ -189,10 +190,10 @@ func (p personio) detailDescription(ctx context.Context, url string) (string, bo
 	var ld struct {
 		Description string `json:"description"`
 	}
-	if !ldJobPosting(root, &ld) || ld.Description == "" {
+	if !kit.LDJobPosting(root, &ld) || ld.Description == "" {
 		return "", false
 	}
-	return sanitizeHTML(html.UnescapeString(ld.Description)), true
+	return kit.SanitizeHTML(html.UnescapeString(ld.Description)), true
 }
 
 // feedDisabled reports whether the XML feed request failed because the tenant has the
@@ -200,7 +201,7 @@ func (p personio) detailDescription(ctx context.Context, url string) (string, bo
 // search.json: a 5xx or a timeout is a failure of the board's listing and must surface as
 // one rather than be answered by a second listing.
 func feedDisabled(err error) bool {
-	var se *StatusError
+	var se *kit.StatusError
 	return errors.As(err, &se) && se.Code == http.StatusNotFound
 }
 
@@ -254,7 +255,7 @@ func (p personio) searchLocale(ctx context.Context, host, lang string) ([]person
 		return nil, err
 	}
 	if jobs == nil {
-		return nil, errListingAbsent("personio", host, "search.json")
+		return nil, kit.ErrListingAbsent("personio", host, "search.json")
 	}
 	seen := make(map[int64]bool)
 	for _, job := range jobs {

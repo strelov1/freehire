@@ -1,4 +1,4 @@
-package sources
+package ats
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
 func TestPersonioProvider(t *testing.T) {
@@ -14,28 +16,9 @@ func TestPersonioProvider(t *testing.T) {
 	}
 }
 
-// Personio earns fullBoardListing because Fetch's default-locale feed carries every open
-// position in one document (no pagination), and its fetch failing aborts the whole Fetch —
-// the English-feed and detail-page fallbacks are best-effort and only affect body richness,
-// never whether a position is counted.
-func TestPersonioMarkers(t *testing.T) {
-	s := NewPersonio(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("personio should implement the fullBoardListing marker")
-	}
-}
-
-func TestPersonioRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["personio"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include personio")
-	}
-}
-
-// A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestPersonioMarkers' fullBoardListing claim rests on.
 func TestPersonioFetchPropagatesAListingError(t *testing.T) {
 	fake := &fakeHTTP{err: errors.New("boom")}
-	if _, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {
+	if _, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {
 		t.Fatal("Fetch succeeded despite a listing error")
 	}
 }
@@ -67,7 +50,7 @@ func TestPersonioFetch(t *testing.T) {
   </position>
 </workzag-jobs>`}
 
-	jobs, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Acme", Provider: "personio", Board: "acme",
 	})
 	if err != nil {
@@ -136,7 +119,7 @@ func TestPersonioFetchFallsBackToDetailWhenFeedDescriptionEmpty(t *testing.T) {
 		route("/xml", feed).
 		route("/job/2514154", detail)
 
-	jobs, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "4screen", Provider: "personio", Board: "4screen",
 	})
 	if err != nil {
@@ -183,7 +166,7 @@ func TestPersonioFetchFallsBackToEnglishFeedWhenDefaultLocaleEmpty(t *testing.T)
 		route("language=en", enFeed).
 		route("/xml", defaultFeed)
 
-	jobs, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Tonies", Provider: "personio", Board: "tonies",
 	})
 	if err != nil {
@@ -199,7 +182,7 @@ func TestPersonioFetchFallsBackToEnglishFeedWhenDefaultLocaleEmpty(t *testing.T)
 
 func TestPersonioFetchEmptyFeed(t *testing.T) {
 	fake := &fakeHTTP{body: `<?xml version="1.0" encoding="UTF-8"?><workzag-jobs></workzag-jobs>`}
-	jobs, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Acme", Provider: "personio", Board: "acme",
 	})
 	if err != nil {
@@ -225,7 +208,7 @@ func personioFixture(t *testing.T, name string) string {
 }
 
 func personioXMLDisabled(board string) error {
-	return &StatusError{Method: "GET", Code: 404, URL: "https://" + board + ".jobs.personio.com/xml"}
+	return &kit.StatusError{Method: "GET", Code: 404, URL: "https://" + board + ".jobs.personio.com/xml"}
 }
 
 func TestPersonioFetchFallsBackToSearchJSONWhenXMLFeedIsDisabled(t *testing.T) {
@@ -234,7 +217,7 @@ func TestPersonioFetchFallsBackToSearchJSONWhenXMLFeedIsDisabled(t *testing.T) {
 		route("search.json?language=de", personioFixture(t, "aconium_search_de.json")).
 		route("search.json?language=en", personioFixture(t, "aconium_search_en.json"))
 
-	jobs, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "aconium", Provider: "personio", Board: "aconium",
 	})
 	if err != nil {
@@ -274,7 +257,7 @@ func TestPersonioSearchJSONFillsEnglishOnlyPostingsFromTheEnglishLocale(t *testi
 		route("search.json?language=de", personioFixture(t, "factworks_search_de.json")).
 		route("search.json?language=en", personioFixture(t, "factworks_search_en.json"))
 
-	jobs, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Factworks", Provider: "personio", Board: "factworks-gmbh",
 	})
 	if err != nil {
@@ -299,7 +282,7 @@ func TestPersonioSearchJSONListingErrorFailsTheFetch(t *testing.T) {
 	fake := (&routedHTTP{}).
 		routeErr("/xml", personioXMLDisabled("acme")).
 		routeErr("search.json", errors.New("boom"))
-	if _, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {
+	if _, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {
 		t.Fatal("Fetch succeeded although both listings failed")
 	}
 }
@@ -309,37 +292,32 @@ func TestPersonioSearchJSONListingErrorFailsTheFetch(t *testing.T) {
 // listing that would then be read as the board's whole state.
 func TestPersonioDoesNotFallBackOnATransientXMLFailure(t *testing.T) {
 	fake := (&routedHTTP{}).
-		routeErr("/xml", &StatusError{Method: "GET", Code: 503, URL: "https://acme.jobs.personio.com/xml"}).
+		routeErr("/xml", &kit.StatusError{Method: "GET", Code: 503, URL: "https://acme.jobs.personio.com/xml"}).
 		route("search.json", `[{"id":1,"name":"x","office":"Berlin","description":""}]`)
-	if _, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {
+	if _, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {
 		t.Fatal("Fetch succeeded on a 503 from the XML feed")
 	}
 }
 
 func TestPersonioRejectsNonNativeListing(t *testing.T) {
 	for _, body := range []string{`<html></html>`, `<workzag-jobs><position><name>Missing ID</name></position></workzag-jobs>`} {
-		_, err := NewPersonio(&fakeHTTP{body: body}).Fetch(context.Background(), CompanyEntry{Board: "acme"})
+		_, err := NewPersonio(&fakeHTTP{body: body}).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"})
 		if err == nil {
 			t.Fatalf("invalid native listing succeeded: %s", body)
 		}
 	}
 }
-func TestPersonioEmptyListingMarker(t *testing.T) {
-	if _, ok := NewPersonio(nil).(emptyBoardListing); !ok {
-		t.Fatal("missing explicit empty contract")
-	}
-}
 
 func TestPersonioSearchRequiresNativeArray(t *testing.T) {
 	for _, body := range []string{`null`, `{}`, `[{"id":0,"name":"Broken"}]`, `[{"id":1,"name":"One"},{"id":1,"name":"Again"}]`} {
-		fake := (&routedHTTP{}).routeErr("/xml", &StatusError{Code: 404}).route("search.json", body)
-		jobs, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"})
+		fake := (&routedHTTP{}).routeErr("/xml", &kit.StatusError{Code: 404}).route("search.json", body)
+		jobs, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"})
 		if err == nil || len(jobs) != 0 {
 			t.Fatalf("invalid fallback succeeded: %s: %v %v", body, jobs, err)
 		}
 	}
-	fake := (&routedHTTP{}).routeErr("/xml", &StatusError{Code: 404}).route("search.json", `[]`)
-	jobs, err := NewPersonio(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"})
+	fake := (&routedHTTP{}).routeErr("/xml", &kit.StatusError{Code: 404}).route("search.json", `[]`)
+	jobs, err := NewPersonio(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"})
 	if err != nil || len(jobs) != 0 {
 		t.Fatalf("native empty fallback failed: %v %v", jobs, err)
 	}
@@ -355,7 +333,7 @@ func TestPersonioRejectsUnexpectedXMLRootContent(t *testing.T) {
 		"malformed root":        `<workzag-jobs><position>`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			jobs, err := NewPersonio(&fakeHTTP{body: body}).Fetch(context.Background(), CompanyEntry{Board: "acme"})
+			jobs, err := NewPersonio(&fakeHTTP{body: body}).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"})
 			if err == nil || len(jobs) != 0 {
 				t.Fatalf("invalid XML listing returned %d jobs, error %v", len(jobs), err)
 			}
@@ -365,7 +343,7 @@ func TestPersonioRejectsUnexpectedXMLRootContent(t *testing.T) {
 
 func TestPersonioAcceptsVerifiedEmptyXMLForms(t *testing.T) {
 	for _, body := range []string{`<workzag-jobs/>`, "<?xml version=\"1.0\"?><workzag-jobs>\n\t <!-- no positions --> </workzag-jobs>"} {
-		jobs, err := NewPersonio(&fakeHTTP{body: body}).Fetch(context.Background(), CompanyEntry{Board: "acme"})
+		jobs, err := NewPersonio(&fakeHTTP{body: body}).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"})
 		if err != nil || len(jobs) != 0 {
 			t.Fatalf("native empty XML returned %d jobs, error %v", len(jobs), err)
 		}
