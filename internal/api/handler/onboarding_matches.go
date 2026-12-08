@@ -44,7 +44,7 @@ func (h *searchHandlers) OnboardingMatches(ctx context.Context, req *apigen.Onbo
 	res := out.res
 	views := make([]jobview.Job, len(res.Hits))
 	for i, hit := range res.Hits {
-		views[i] = hit.Job
+		views[i] = jobViewFromHit(hit)
 	}
 	h.attachGhost(ctx, res.Hits, views)
 	hideOrigins(ctx, views)
