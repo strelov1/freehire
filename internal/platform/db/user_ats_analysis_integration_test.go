@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
 func TestATSReviewCacheRejectsAReplacedCV(t *testing.T) {
@@ -22,7 +22,7 @@ func TestATSReviewCacheRejectsAReplacedCV(t *testing.T) {
 		t.Fatalf("cache before replacement = %d, %v, want 1, nil", rows, err)
 	}
 	if err := q.SetUserResume(ctx, SetUserResumeParams{
-		ID: id, ResumeObjectKey: pgtype.Text{String: "resumes/replacement", Valid: true},
+		ID: id, ResumeObjectKey: pgconv.TextValid("resumes/replacement"),
 	}); err != nil {
 		t.Fatalf("replace CV: %v", err)
 	}

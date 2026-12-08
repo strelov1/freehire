@@ -8,7 +8,6 @@ import (
 
 	"github.com/go-faster/jx"
 	"github.com/gofiber/fiber/v2"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
@@ -19,6 +18,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/userprofile"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/llm"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -116,7 +116,7 @@ func (h *resumeHandlers) PostAtsReport(ctx context.Context) (*apigen.PostAtsRepo
 			rows, err := h.atsCache.SetUserATSAnalysis(ctx, db.SetUserATSAnalysisParams{
 				ID:                userID,
 				ResumeAtsAnalysis: blob,
-				ResumeUploadedAt:  pgtype.Timestamptz{Time: uploadedAt, Valid: true},
+				ResumeUploadedAt:  pgconv.Instant(uploadedAt),
 			})
 			if err != nil {
 				log.Printf("atscheck: cache review for user %d: %v", userID, err)
