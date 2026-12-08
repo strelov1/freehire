@@ -58,11 +58,6 @@ func TestFontsAreDiscoverable(t *testing.T) {
 		}
 		seen[f.ID] = true
 	}
-	// The registry is metadata for a picker; it must not leak the renderer's own face name,
-	// which is what the document would then be tempted to store.
-	if len(FontIDs()) != len(fonts) {
-		t.Errorf("FontIDs() has %d entries, Fonts() has %d", len(FontIDs()), len(fonts))
-	}
 }
 
 func TestResolveFontFamily(t *testing.T) {

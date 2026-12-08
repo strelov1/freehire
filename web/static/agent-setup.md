@@ -1,6 +1,6 @@
 These are the official instructions from freehire (freehire.me) for setting up an AI agent to search IT jobs, compare them with the user's skills, and track applications. freehire is a free, open-source job aggregator; public search needs no account.
 
-Complete the steps below yourself by running the commands directly. Do not ask the user to run them, except where a step says the user must do something: approve a sign-in in their browser, start a new session, or run `/reload-plugins`.
+Complete the steps below yourself by running the commands directly. Do not ask the user to run them, except where a step says the user must do something: complete a sign-in, start a new session, or run `/reload-plugins`.
 
 - Connect the freehire MCP server
 - (Optional) Install the freehire CLI and its agent skills
@@ -29,13 +29,15 @@ codex mcp add freehire --url https://freehire.me/api/v1/mcp
 
 Codex may open a browser sign-in right after this command, because the server offers OAuth. Tell the user it is only needed for personal tools; search works without it. To sign in later, run `codex mcp login freehire`.
 
-### Gemini CLI
+### Antigravity CLI
 
 ```
-gemini mcp add --transport http freehire https://freehire.me/api/v1/mcp
+agy mcp add --type http freehire https://freehire.me/api/v1/mcp
 ```
 
-### Cursor — `~/.cursor/mcp.json`
+For personal tools, tell the user to open `/mcp` inside Antigravity CLI and choose Authenticate for freehire.
+
+### Grok Build — `~/.cursor/mcp.json`
 
 Add under `"mcpServers"`:
 
@@ -53,7 +55,7 @@ Chat apps with no terminal (Claude.ai, ChatGPT) cannot be set up from here: send
 
 ## (Optional) Install the freehire CLI and its agent skills
 
-Do this only if you run in a terminal on the user's machine (Claude Code, Codex, Gemini CLI, and similar). The CLI lets you work with the CV and notes stored locally.
+Do this only if you run in a terminal on the user's machine (Claude Code, Codex, Antigravity CLI, and similar). The CLI lets you work with the CV and notes stored locally.
 
 ```
 curl -fsSL https://freehire.me/install.sh | sh

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os/exec"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -217,5 +218,38 @@ func TestEveryTemplateHonoursASuppliedHref(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A tracer mint that fails leaves its slot empty; the link must keep its own absolute target
+// rather than render with none. Needs no typst binary.
+func TestResolveHrefsKeepsOwnLinkWhenMintFailed(t *testing.T) {
+	doc := Document{
+		Header:   Header{Links: []string{"github.com/ada", "linkedin.com/in/ada"}},
+		Projects: []Project{{Link: "github.com/ada/one"}, {Link: "github.com/ada/two"}},
+	}
+	got := resolveHrefs(doc, LinkHrefs{
+		Header:   []string{"", "https://hire.example/cv/t1"},
+		Projects: []string{"", "https://hire.example/cv/t2"},
+	})
+	if want := []string{"https://github.com/ada", "https://hire.example/cv/t1"}; !reflect.DeepEqual(got.Header, want) {
+		t.Errorf("header hrefs = %q, want %q", got.Header, want)
+	}
+	if want := []string{"https://github.com/ada/one", "https://hire.example/cv/t2"}; !reflect.DeepEqual(got.Projects, want) {
+		t.Errorf("project hrefs = %q, want %q", got.Projects, want)
+	}
+}
+
+func TestResolveHrefsSuppliedShorterThanLinks(t *testing.T) {
+	doc := Document{
+		Header:   Header{Links: []string{"github.com/ada", "linkedin.com/in/ada"}},
+		Projects: []Project{{Link: "github.com/ada/one"}},
+	}
+	got := resolveHrefs(doc, LinkHrefs{Header: []string{"https://hire.example/cv/t1"}})
+	if want := []string{"https://hire.example/cv/t1", "https://linkedin.com/in/ada"}; !reflect.DeepEqual(got.Header, want) {
+		t.Errorf("header hrefs = %q, want %q", got.Header, want)
+	}
+	if want := []string{"https://github.com/ada/one"}; !reflect.DeepEqual(got.Projects, want) {
+		t.Errorf("project hrefs = %q, want %q", got.Projects, want)
 	}
 }
