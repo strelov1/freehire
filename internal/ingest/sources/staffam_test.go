@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"net/http"
 	"testing"
 
 	"golang.org/x/net/html"
@@ -47,5 +48,61 @@ func TestStaffAMFetchOnlyEmployerVacancies(t *testing.T) {
 	if job.Title != "Data Engineer" || job.Company != "SoftConstruct" || job.Location != "Yerevan, AM" ||
 		job.URL != "https://staff.am/en/jobs/data/engineer" || job.Description != "<p>Build pipelines.</p>" {
 		t.Errorf("job = %+v", job)
+	}
+}
+
+func TestStaffAMKeepsListedPostingsWhenDetailsFail(t *testing.T) {
+	fake := (&routedHTTP{}).
+		route("/en/company/softconstruct", `<a class="jc-cover" href="/en/jobs/data/live"></a>
+			<a class="jc-cover" href="/en/jobs/data/refused"></a>
+			<a class="jc-cover" href="/en/jobs/data/changed"></a>
+			<a class="jc-cover" href="/en/jobs/data/gone"></a>`).
+		route("/en/jobs/data/live", `<script type="application/ld+json">{"@type":"JobPosting","title":"Data Engineer",
+			"description":"Build pipelines.","hiringOrganization":{"sameAs":"https://staff.am/company/softconstruct"}}</script>`).
+		routeErr("/en/jobs/data/refused", &StatusError{Code: http.StatusTooManyRequests}).
+		route("/en/jobs/data/changed", `<main>Posting unavailable</main>`).
+		routeErr("/en/jobs/data/gone", &StatusError{Code: http.StatusGone})
+	src := NewStaffAM(fake)
+	jobs, err := src.Fetch(context.Background(), CompanyEntry{Board: "softconstruct", Company: "SoftConstruct"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 3 {
+		t.Fatalf("jobs = %+v, want one readable posting and two unreadable markers", jobs)
+	}
+	byID := make(map[string]Job, len(jobs))
+	for _, job := range jobs {
+		byID[job.ExternalID] = job
+	}
+	if byID["data/live"].Title != "Data Engineer" || byID["data/live"].Unreadable {
+		t.Errorf("live = %+v", byID["data/live"])
+	}
+	for _, id := range []string{"data/refused", "data/changed"} {
+		job := byID[id]
+		if !job.Unreadable || job.Company != "SoftConstruct" || job.URL != "https://staff.am/en/jobs/"+id {
+			t.Errorf("%s = %+v, want unreadable marker", id, job)
+		}
+	}
+}
+
+func TestStaffAMRequiresAnExplicitEmptyListing(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		list    string
+		wantErr bool
+	}{
+		{name: "empty", list: `<meta property="og:url" content="https://staff.am/company/renderforest">
+			<span class="co-empty-text">No active jobs</span>`},
+		{name: "changed markup", list: `<meta property="og:url" content="https://staff.am/company/renderforest">`, wantErr: true},
+		{name: "incorrect company", list: `<meta property="og:url" content="https://staff.am/company/other">
+			<span class="co-empty-text">No active jobs</span>`, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := (&routedHTTP{}).route("/en/company/renderforest", tc.list)
+			jobs, err := NewStaffAM(fake).Fetch(context.Background(), CompanyEntry{Board: "renderforest", Company: "Renderforest"})
+			if (err != nil) != tc.wantErr || len(jobs) != 0 {
+				t.Fatalf("Fetch = (%+v, %v), want no jobs and error=%t", jobs, err, tc.wantErr)
+			}
+		})
 	}
 }

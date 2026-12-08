@@ -54,6 +54,11 @@ func (s staffAM) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		return true
 	})
 	if len(paths) == 0 {
+		empty := firstByClass(root, "co-empty-text")
+		if empty == nil || textContent(empty) != "No active jobs" ||
+			!staffAMCompanyMatches(metaProperty(root, "og:url"), e.Board) {
+			return nil, fmt.Errorf("staffam: no job cards or confirmed empty list for %s", e.Board)
+		}
 		return nil, nil
 	}
 
@@ -63,33 +68,41 @@ func (s staffAM) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		posting, err := s.http.GetHTML(ctx, staffAMOrigin+path)
+		link := staffAMOrigin + path
+		id := strings.TrimPrefix(path, "/en/jobs/")
+		posting, err := s.http.GetHTML(ctx, link)
 		if err != nil {
+			if detailUnreadable(err) {
+				jobs = append(jobs, unreadableDetail(id, link, e.Company))
+			} else {
+				answered++
+			}
 			continue
 		}
 		var p staffAMPosting
-		if !ldJobPosting(posting, &p) {
-			continue
-		}
-		answered++
-		if !p.belongsTo(e.Board) || strings.TrimSpace(p.Title) == "" {
+		if !ldJobPosting(posting, &p) || p.HiringOrganization.SameAs == "" {
+			jobs = append(jobs, unreadableDetail(id, link, e.Company))
 			continue
 		}
 		deadline := parseRFC3339OrDate(p.ValidThrough)
-		if deadline != nil && deadline.Before(time.Now()) {
+		if !staffAMCompanyMatches(p.HiringOrganization.SameAs, e.Board) || (deadline != nil && deadline.Before(time.Now())) {
+			answered++
 			continue
 		}
 		body := p.Description
 		if content := firstByClass(posting, "jv-body"); content != nil {
 			body = innerHTML(content)
 		}
-		if strings.TrimSpace(body) == "" {
+		title := strings.TrimSpace(p.Title)
+		if title == "" || strings.TrimSpace(body) == "" {
+			jobs = append(jobs, unreadableDetail(id, link, e.Company))
 			continue
 		}
+		answered++
 		jobs = append(jobs, Job{
-			ExternalID:          strings.TrimPrefix(path, "/en/jobs/"),
-			URL:                 staffAMOrigin + path,
-			Title:               strings.TrimSpace(p.Title),
+			ExternalID:          id,
+			URL:                 link,
+			Title:               title,
 			Company:             e.Company,
 			Description:         sanitizeHTML(body),
 			Location:            p.JobLocation.Address.Location(),
@@ -100,7 +113,7 @@ func (s staffAM) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		})
 	}
 	if answered == 0 {
-		return nil, fmt.Errorf("staffam: no readable JobPosting in %d listed jobs for %s", len(paths), e.Board)
+		return nil, fmt.Errorf("staffam: no definitive detail responses for %d listed jobs for %s", len(paths), e.Board)
 	}
 	return jobs, nil
 }
@@ -117,7 +130,7 @@ type staffAMPosting struct {
 	} `json:"hiringOrganization"`
 }
 
-func (p staffAMPosting) belongsTo(board string) bool {
-	homepage := strings.TrimSuffix(p.HiringOrganization.SameAs, "/")
+func staffAMCompanyMatches(rawURL, board string) bool {
+	homepage := strings.TrimSuffix(rawURL, "/")
 	return homepage == staffAMOrigin+"/company/"+board || homepage == staffAMOrigin+"/en/company/"+board
 }
