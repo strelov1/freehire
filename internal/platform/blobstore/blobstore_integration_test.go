@@ -26,6 +26,7 @@ func TestStore_RoundTrip(t *testing.T) {
 		Bucket:    os.Getenv("S3_BUCKET"),
 		AccessKey: os.Getenv("S3_ACCESS_KEY"),
 		SecretKey: os.Getenv("S3_SECRET_KEY"),
+		Region:    os.Getenv("S3_REGION"),
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
