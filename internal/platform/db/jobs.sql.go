@@ -1799,6 +1799,33 @@ func (q *Queries) ListPendingSearchRemovals(ctx context.Context, jobIds []int64)
 	return items, nil
 }
 
+const listVisibleSearchJobIDs = `-- name: ListVisibleSearchJobIDs :many
+SELECT id
+FROM jobs
+WHERE id = ANY($1::bigint[])
+  AND closed_at IS NULL AND duplicate_of IS NULL AND NOT is_private
+`
+
+func (q *Queries) ListVisibleSearchJobIDs(ctx context.Context, ids []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listVisibleSearchJobIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const maxJobID = `-- name: MaxJobID :one
 SELECT COALESCE(MAX(id), 0)::bigint FROM jobs
 `

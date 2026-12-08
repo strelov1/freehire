@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
+	"time"
 
 	"github.com/meilisearch/meilisearch-go"
 )
@@ -15,12 +17,13 @@ const openJobsFilter = "NOT is_closed = true AND NOT is_duplicate = true"
 // partial-document upsert it cannot create skeletal documents for jobs never indexed.
 // Needs the engine's edit-documents-by-function feature enabled.
 func (c *Client) CloseJobs(ctx context.Context, ids []int64) error {
-	return c.markJobs(ctx, ids, "is_closed")
+	closedTS := strconv.FormatInt(time.Now().Unix(), 10)
+	return c.markJobs(ctx, ids, "is_closed", "doc.closed_ts = "+closedTS+"; ")
 }
 
 // MarkDuplicateJobs hides existing copies without replacing their text or vectors.
 func (c *Client) MarkDuplicateJobs(ctx context.Context, ids []int64) error {
-	return c.markJobs(ctx, ids, "is_duplicate")
+	return c.markJobs(ctx, ids, "is_duplicate", "")
 }
 
 // retireDescVectors drops the stale `_vectors.desc` chunk vectors of the retired desc
@@ -32,13 +35,13 @@ const retireDescVectors = `if "_vectors" in doc { doc._vectors.desc = (); doc._v
 
 // markJobs sets marker on existing documents. Each marker has its own idempotency guard
 // (a closed duplicate still needs both), so the public-search predicate cannot gate it.
-func (c *Client) markJobs(ctx context.Context, ids []int64, marker string) error {
+func (c *Client) markJobs(ctx context.Context, ids []int64, marker, extraFields string) error {
 	if len(ids) == 0 {
 		return nil
 	}
 	task, err := c.facet.UpdateDocumentsByFunction(ctx, &meilisearch.UpdateDocumentByFunctionRequest{
 		Filter:   "(" + In("id", ids) + ") AND NOT " + marker + " = true",
-		Function: retireDescVectors + "doc." + marker + " = true;",
+		Function: retireDescVectors + extraFields + "doc." + marker + " = true;",
 	})
 	if err != nil {
 		return fmt.Errorf("search: update %s status: %w", marker, err)
