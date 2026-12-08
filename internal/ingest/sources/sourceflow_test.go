@@ -112,7 +112,7 @@ func TestSourceflowFetchWalksOffsetsToTotal(t *testing.T) {
 	}
 	fake := &sourceflowFake{total: 52, pages: map[int]string{
 		0:  "[" + strings.Join(first, ",") + "]",
-		50: "[" + sfRow("id-50", "slug-50") + "," + sfRow("id-0", "slug-0") + "]", // id-0 repeated
+		50: "[" + sfRow("id-50", "slug-50") + "," + sfRow("id-51", "slug-51") + "]",
 	}}
 	jobs, err := NewSourceflow(fake).Fetch(context.Background(), CompanyEntry{Board: "www.xcede.com", Company: "Xcede"})
 	if err != nil {
@@ -124,8 +124,30 @@ func TestSourceflowFetchWalksOffsetsToTotal(t *testing.T) {
 	if !strings.Contains(fake.bodies[1], `"offset":50`) {
 		t.Errorf("second page body = %s, want offset 50", fake.bodies[1])
 	}
-	if len(jobs) != 51 {
-		t.Errorf("len(jobs) = %d, want 51 (duplicate dropped)", len(jobs))
+	if len(jobs) != 52 {
+		t.Errorf("len(jobs) = %d, want 52", len(jobs))
+	}
+}
+
+// A repeated row reaches total_size by count but not by distinct postings: the posting it
+// displaced was never read, so the walk must fail rather than authorize the sweep.
+func TestSourceflowFetchFailsWhenARepeatHidesAPosting(t *testing.T) {
+	fake := &sourceflowFake{total: 2, pages: map[int]string{0: "[" + sfRow("a", "a") + "," + sfRow("a", "a") + "]"}}
+	if _, err := NewSourceflow(fake).Fetch(context.Background(), CompanyEntry{Board: "www.xcede.com"}); err == nil {
+		t.Fatal("Fetch = nil error, want failure: 2 rows but 1 distinct posting of 2")
+	}
+}
+
+// A listed posting missing its slug is yielded Unreadable, never dropped: an empty result
+// would read as an emptied board and close it.
+func TestSourceflowFetchYieldsAnIncompleteRowUnreadable(t *testing.T) {
+	fake := &sourceflowFake{total: 1, pages: map[int]string{0: `[{"job":{"id":"u-1","title":"Role"}}]`}}
+	jobs, err := NewSourceflow(fake).Fetch(context.Background(), CompanyEntry{Board: "www.xcede.com", Company: "Xcede"})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if len(jobs) != 1 || !jobs[0].Unreadable || jobs[0].ExternalID != "u-1" {
+		t.Fatalf("jobs = %+v, want one Unreadable posting u-1", jobs)
 	}
 }
 
@@ -143,10 +165,16 @@ func TestSourceflowFetchEmptyAndAbsentListings(t *testing.T) {
 		t.Fatalf("empty board: jobs=%d err=%v, want 0, nil", len(jobs), err)
 	}
 
-	absent := &sourceflowFake{raw: `{"error":"not found"}`}
-	_, err = NewSourceflow(absent).Fetch(context.Background(), CompanyEntry{Board: "www.kodastaff.com"})
-	if err == nil || !strings.Contains(err.Error(), `"results"`) {
-		t.Fatalf("absent results: err = %v, want the listing-absent failure", err)
+	for body, field := range map[string]string{
+		`{"error":"not found"}`:            `"results"`,
+		`{"results":[]}`:                   `"total_size"`,
+		`{"total_size":-1,"results":[]}`:   `"total_size"`,
+		`{"total_size":null,"results":[]}`: `"total_size"`,
+	} {
+		_, err = NewSourceflow(&sourceflowFake{raw: body}).Fetch(context.Background(), CompanyEntry{Board: "www.kodastaff.com"})
+		if err == nil || !strings.Contains(err.Error(), field) {
+			t.Errorf("%s: err = %v, want the listing-absent failure naming %s", body, err, field)
+		}
 	}
 
 	failing := &sourceflowFake{err: errors.New("boom")}

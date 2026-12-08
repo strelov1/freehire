@@ -71,9 +71,10 @@ type sourceflowSearch struct {
 }
 
 type sourceflowResponse struct {
-	TotalSize int `json:"total_size"`
-	// Results is a pointer so an answer without the array reads as absent, not as empty.
-	Results *[]struct {
+	// TotalSize and Results are pointers so an answer without them reads as absent, not as an
+	// empty board.
+	TotalSize *int `json:"total_size"`
+	Results   *[]struct {
 		Job sourceflowJob `json:"job"`
 	} `json:"results"`
 }
@@ -125,27 +126,40 @@ func (s sourceflow) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		if resp.Results == nil {
 			return nil, errListingAbsent("sourceflow", e.Board, "results")
 		}
+		if resp.TotalSize == nil || *resp.TotalSize < 0 {
+			return nil, errListingAbsent("sourceflow", e.Board, "total_size")
+		}
+		total := *resp.TotalSize
 		rows := *resp.Results
 		for _, r := range rows {
-			if j, ok := r.Job.toJob(e); ok && !seen[j.ExternalID] {
-				seen[j.ExternalID] = true
-				jobs = append(jobs, j)
+			if r.Job.ID == "" || seen[r.Job.ID] {
+				continue
 			}
+			seen[r.Job.ID] = true
+			jobs = append(jobs, r.Job.toJob(e))
 		}
+		// read advances the offset by raw rows; completeness is judged on distinct ids, since a
+		// repeated or id-less row says nothing about the posting it displaced.
 		read += len(rows)
-		if read >= resp.TotalSize {
+		if read >= total {
+			if len(seen) < total {
+				return nil, fmt.Errorf("sourceflow: listing %s read %d distinct of %d postings", e.Board, len(seen), total)
+			}
 			return jobs, nil
 		}
 		if len(rows) == 0 {
-			return nil, fmt.Errorf("sourceflow: listing %s ended at %d of %d postings", e.Board, read, resp.TotalSize)
+			return nil, fmt.Errorf("sourceflow: listing %s ended at %d of %d postings", e.Board, read, total)
 		}
 	}
 	return nil, fmt.Errorf("sourceflow: listing %s exceeded %d pages", e.Board, sourceflowMaxPages)
 }
 
-func (j sourceflowJob) toJob(e CompanyEntry) (Job, bool) {
-	if j.ID == "" || strings.TrimSpace(j.Title) == "" || j.URLSlug == "" {
-		return Job{}, false
+// toJob maps a listed row with an id. A row missing its title or slug is still a posting the
+// listing named, so it is yielded Unreadable (the pipeline withholds the board's close) rather
+// than dropped, which would let the sweep close it.
+func (j sourceflowJob) toJob(e CompanyEntry) Job {
+	if strings.TrimSpace(j.Title) == "" || j.URLSlug == "" {
+		return Job{ExternalID: j.ID, Company: e.Company, Unreadable: true}
 	}
 	job := Job{
 		ExternalID:  j.ID,
@@ -175,7 +189,7 @@ func (j sourceflowJob) toJob(e CompanyEntry) (Job, bool) {
 			}
 		}
 	}
-	return job, true
+	return job
 }
 
 // sourceflowEmploymentType maps the agency's own employment-type label onto
