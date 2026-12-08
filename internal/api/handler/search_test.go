@@ -26,7 +26,10 @@ func (f *fakeSearcher) Search(_ context.Context, p search.SearchParams) (search.
 }
 
 func searchApp(s searcher) *fiber.App {
-	h := &searchHandlers{search: s}
+	return searchHandlerApp(&searchHandlers{search: s})
+}
+
+func searchHandlerApp(h *searchHandlers) *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	app.Get("/api/v1/jobs/search", newContract(contractHandlers{searchHandlers: h}))
 	return app
@@ -52,7 +55,10 @@ func TestSearchJobs_DisabledReturns503(t *testing.T) {
 
 func TestSearchJobs_PassesParamsAndShapesResponse(t *testing.T) {
 	fake := &fakeSearcher{res: search.SearchResult{
-		Hits:  []search.JobDocument{{ID: 1, Job: jobview.Job{PublicSlug: "go-dev-acme-x", Title: "Go Dev"}}},
+		Hits: []search.JobDocument{{
+			ID: 1, SourceType: "ats",
+			Job: jobview.Job{PublicSlug: "go-dev-acme-x", Title: "Go Dev"},
+		}},
 		Total: 5,
 	}}
 	app := searchApp(fake)
@@ -60,6 +66,9 @@ func TestSearchJobs_PassesParamsAndShapesResponse(t *testing.T) {
 	status, body := doGet(t, app, "/api/v1/jobs/search?q=golang&limit=10&offset=20&seniority=senior&regions=latam")
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200", status)
+	}
+	if sourceType := body["data"].([]any)[0].(map[string]any)["source_type"]; sourceType != "ats" {
+		t.Fatalf("source_type = %v, want ats from the index", sourceType)
 	}
 
 	// Params mapped onto SearchParams.
@@ -139,7 +148,7 @@ func TestSearchJobs_BoundsBackendWorkAndReportsTimeout(t *testing.T) {
 	fake := &deadlineSearcher{}
 	started := time.Now()
 	status, body := doGet(t, searchApp(fake), "/api/v1/jobs/search?q=go")
-	if status != fiber.StatusServiceUnavailable || body["error"] != "search temporarily unavailable" {
+	if status != fiber.StatusServiceUnavailable || body["error"] != "search is busy, try again shortly" {
 		t.Fatalf("status = %d, body = %v, want a temporary search failure", status, body)
 	}
 	if fake.deadline.Before(started) || fake.deadline.After(time.Now().Add(8*time.Second)) {

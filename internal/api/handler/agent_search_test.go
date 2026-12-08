@@ -50,7 +50,9 @@ func TestFormatDescription(t *testing.T) {
 
 func TestAgentSearchJobs_HydratesFullDescriptionByDefault(t *testing.T) {
 	fake := &fakeSearcher{res: search.SearchResult{
-		Hits:  []search.JobDocument{{ID: 7, Job: jobview.Job{PublicSlug: "go-dev-x", Description: "<p>trunc...</p>"}}},
+		Hits: []search.JobDocument{{ID: 7, SourceType: "ats", Job: jobview.Job{
+			PublicSlug: "go-dev-x", Description: "<p>trunc...</p>",
+		}}},
 		Total: 3,
 	}}
 	desc := &fakeDescriptions{rows: []db.GetJobDescriptionsByIDsRow{{ID: 7, Description: "<p>the full verbatim description</p>"}}}
@@ -73,6 +75,9 @@ func TestAgentSearchJobs_HydratesFullDescriptionByDefault(t *testing.T) {
 	}
 	data, _ := body["data"].([]any)
 	first, _ := data[0].(map[string]any)
+	if got := first["source_type"]; got != "ats" {
+		t.Errorf("source_type = %v, want ats", got)
+	}
 	if first["description"] != "<p>the full verbatim description</p>" {
 		t.Errorf("description = %v, want full verbatim html", first["description"])
 	}

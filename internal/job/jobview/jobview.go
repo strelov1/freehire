@@ -28,6 +28,7 @@ import (
 type Job struct {
 	PublicSlug string `json:"public_slug"`
 	Source     string `json:"source"`
+	SourceType string `json:"source_type,omitempty"`
 	// ManuallyAdded marks a hand-curated posting added by a moderator (created_by set),
 	// decoupled from Source. The authoring user id is never exposed.
 	ManuallyAdded bool   `json:"manually_added"`

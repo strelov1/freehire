@@ -162,7 +162,7 @@ func visibleSimilar(ctx context.Context, q similarReader, sourceID int64, hits [
 			continue
 		}
 		delete(byID, hit.ID)
-		view, err := jobview.FromRow(row)
+		view, err := jobViewFromRow(row)
 		if err != nil {
 			return nil, err
 		}
