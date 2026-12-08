@@ -1,10 +1,12 @@
-package sources
+package ats
 
 import (
 	"context"
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
 func TestBambooHRProvider(t *testing.T) {
@@ -13,27 +15,9 @@ func TestBambooHRProvider(t *testing.T) {
 	}
 }
 
-// BambooHR earns fullBoardListing because Fetch's list request is a single unpaginated call
-// returning the board's whole result array — no loop that could stop early, so any listing
-// failure aborts the whole Fetch. Detail fetches are best-effort per posting.
-func TestBambooHRMarkers(t *testing.T) {
-	s := NewBambooHR(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("bamboohr should implement the fullBoardListing marker")
-	}
-}
-
-func TestBambooHRRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["bamboohr"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include bamboohr")
-	}
-}
-
-// A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestBambooHRMarkers' fullBoardListing claim rests on.
 func TestBambooHRFetchPropagatesAListingError(t *testing.T) {
-	fake := &fakeHTTP{err: errors.New("boom")}
-	if _, err := NewBambooHR(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {
+	fake := (&routedHTTP{}).routeErr("/careers/list", errors.New("boom"))
+	if _, err := NewBambooHR(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {
 		t.Fatal("Fetch succeeded despite a listing error")
 	}
 }
@@ -57,7 +41,7 @@ func TestBambooHRFetchListsAndFetchesDetail(t *testing.T) {
 			{"id": "53", "jobOpeningName": "Remote Engineer", "isRemote": true}
 		]}`)
 
-	jobs, err := NewBambooHR(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewBambooHR(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Acme", Provider: "bamboohr", Board: "acme",
 	})
 	if err != nil {
@@ -67,7 +51,7 @@ func TestBambooHRFetchListsAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
+	byID := map[string]kit.Job{}
 	for _, j := range jobs {
 		byID[j.ExternalID] = j
 	}
@@ -115,7 +99,7 @@ func TestBambooHRUnreadableDetailIsMarkedNotDropped(t *testing.T) {
 		route("/careers/52/detail", bambooDetail("52", "Designer")).
 		route("/careers/list", bambooTwoPostingList)
 
-	jobs, err := NewBambooHR(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewBambooHR(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Acme", Provider: "bamboohr", Board: "acme",
 	})
 	if err != nil {
@@ -139,10 +123,10 @@ func TestBambooHRUnreadableDetailIsMarkedNotDropped(t *testing.T) {
 func TestBambooHRGoneDetailDropsThePosting(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/careers/52/detail", bambooDetail("52", "Designer")).
-		routeErr("/careers/53/detail", &StatusError{Method: "GET", Code: 404, URL: "https://acme.bamboohr.com/careers/53/detail"}).
+		routeErr("/careers/53/detail", &kit.StatusError{Method: "GET", Code: 404, URL: "https://acme.bamboohr.com/careers/53/detail"}).
 		route("/careers/list", bambooTwoPostingList)
 
-	jobs, err := NewBambooHR(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewBambooHR(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Acme", Provider: "bamboohr", Board: "acme",
 	})
 	if err != nil {
@@ -166,13 +150,13 @@ func TestBambooHRFetchReadsLocationType(t *testing.T) {
 			{"id": "62", "jobOpeningName": "Security Engineer", "isRemote": null, "locationType": "2"}
 		]}`)
 
-	jobs, err := NewBambooHR(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewBambooHR(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Acme", Provider: "bamboohr", Board: "acme",
 	})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
+	byID := map[string]kit.Job{}
 	for _, j := range jobs {
 		byID[j.ExternalID] = j
 	}
@@ -198,7 +182,7 @@ func TestBambooHRFetchFallsBackToIsRemote(t *testing.T) {
 			{"id": "70", "jobOpeningName": "Support Lead", "isRemote": true}
 		]}`)
 
-	jobs, err := NewBambooHR(fake).Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewBambooHR(fake).Fetch(context.Background(), kit.CompanyEntry{
 		Company: "Acme", Provider: "bamboohr", Board: "acme",
 	})
 	if err != nil {
@@ -230,7 +214,7 @@ func TestBambooHREmptyDetailPayloadIsUnreadable(t *testing.T) {
 				route("/careers/52/detail", bambooDetail("52", "Designer")).
 				route("/careers/list", bambooTwoPostingList)
 
-			jobs, err := NewBambooHR(fake).Fetch(context.Background(), CompanyEntry{
+			jobs, err := NewBambooHR(fake).Fetch(context.Background(), kit.CompanyEntry{
 				Company: "Acme", Provider: "bamboohr", Board: "acme",
 			})
 			if err != nil {
@@ -260,9 +244,9 @@ func TestBambooHRFetchReportsBoardGoneOnRedirect(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := (&routedHTTP{}).routeRedirect("/careers/list", final)
-			_, err := NewBambooHR(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"})
-			if !errors.Is(err, ErrBoardGone) {
-				t.Fatalf("err = %v, want it to wrap ErrBoardGone", err)
+			_, err := NewBambooHR(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"})
+			if !errors.Is(err, kit.ErrBoardGone) {
+				t.Fatalf("err = %v, want it to wrap kit.ErrBoardGone", err)
 			}
 			// The destination has to survive into the message: these four do not mean the
 			// same thing to whoever decides whether to retire the board, and re-probing to
@@ -282,12 +266,12 @@ func TestBambooHRFetchReportsBoardGoneOnRedirect(t *testing.T) {
 // live board as gone.
 func TestBambooHRFetchKeepsAnOrdinaryFailureDistinct(t *testing.T) {
 	fake := (&routedHTTP{}).routeErr("/careers/list", errors.New("connection refused"))
-	_, err := NewBambooHR(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"})
+	_, err := NewBambooHR(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"})
 	if err == nil {
 		t.Fatal("a failed listing must fail the crawl")
 	}
-	if errors.Is(err, ErrBoardGone) {
-		t.Errorf("err = %v, want a transport failure, not ErrBoardGone", err)
+	if errors.Is(err, kit.ErrBoardGone) {
+		t.Errorf("err = %v, want a transport failure, not kit.ErrBoardGone", err)
 	}
 }
 
