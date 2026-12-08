@@ -9,15 +9,18 @@
   // staged filters (`store`).
   let { store, counts, exclude }: { store: StagedFilters; counts: FacetCounts | null; exclude: string[] } = $props();
 
-  // Same snap-to-Any rule as FilterModal's freshness slider: an off-preset bound (hand-edited or
-  // shared URL) has no exact stop, so the handle rests on the rightmost one. The
-  // LABEL still reports the real bound — see experienceLabel — so the two do not
-  // agree here on purpose: the handle says "no stop matches", the text says what
-  // is actually filtering.
-  const experienceIndex = $derived.by(() => {
-    const i = EXPERIENCE_PRESETS.findIndex((p) => p.years === store.value.experienceYearsMax);
-    return i < 0 ? EXPERIENCE_PRESETS.length - 1 : i;
+  const experienceStops = $derived.by(() => {
+    const years = store.value.experienceYearsMax;
+    if (years == null) return EXPERIENCE_PRESETS;
+    const next = EXPERIENCE_PRESETS.findIndex((preset) => preset.years == null || preset.years >= years);
+    if (EXPERIENCE_PRESETS[next]?.years === years) return EXPERIENCE_PRESETS;
+    return [
+      ...EXPERIENCE_PRESETS.slice(0, next),
+      { years, label: experienceLabel(years) },
+      ...EXPERIENCE_PRESETS.slice(next),
+    ];
   });
+  const experienceIndex = $derived(experienceStops.findIndex((stop) => stop.years === store.value.experienceYearsMax));
   const showSeniority = $derived(!exclude.includes('seniority'));
   const showRoleType = $derived(!exclude.includes('role_type'));
 </script>
@@ -58,10 +61,10 @@
   <input
     type="range"
     min="0"
-    max={EXPERIENCE_PRESETS.length - 1}
+    max={experienceStops.length - 1}
     step="1"
     value={experienceIndex}
-    oninput={(e) => store.setExperienceYearsMax(EXPERIENCE_PRESETS[Number(e.currentTarget.value)]?.years ?? null)}
+    oninput={(e) => store.setExperienceYearsMax(experienceStops[Number(e.currentTarget.value)]?.years ?? null)}
     aria-label="Maximum years of experience"
     aria-valuetext={experienceLabel(store.value.experienceYearsMax)}
     class="h-6 w-full accent-primary"
