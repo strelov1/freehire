@@ -147,3 +147,26 @@ func dot(a, b []float32) float64 {
 	}
 	return s
 }
+
+func TestLegacyVectorsKeepTheOldWidth(t *testing.T) {
+	old, wide := registry[0], registry[LegacyDimensions]
+	job := LegacyJobVector([]string{old, wide})
+	if len(job) != LegacyDimensions {
+		t.Fatalf("legacy job vector width = %d, want %d", len(job), LegacyDimensions)
+	}
+	if job[LegacyDimensions-1] == 0 {
+		t.Error("legacy job vector left its ballast slot empty")
+	}
+	if want := JobVector([]string{old}); job[0] != want[0] {
+		t.Errorf("a skill past the legacy width weighed in the legacy vector: %f, want %f", job[0], want[0])
+	}
+
+	profile := LegacyProfileVector(ProfileVector([]string{old, wide}))
+	if len(profile) != LegacyDimensions || profile[0] == 0 || profile[LegacyDimensions-1] != 0 {
+		t.Errorf("legacy profile = width %d, [0]=%f, ballast=%f; want width %d, the old skill set, no ballast",
+			len(profile), profile[0], profile[LegacyDimensions-1], LegacyDimensions)
+	}
+	if v := LegacyProfileVector(ProfileVector([]string{wide})); v != nil {
+		t.Error("a profile of only new skills projected onto the legacy index, want nil")
+	}
+}

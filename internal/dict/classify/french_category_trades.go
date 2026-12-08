@@ -84,6 +84,8 @@ var frenchCategoryTrades = []aliasEntry{
 	{"menuisier", "skilled_trades"},
 	{"charpentier", "skilled_trades"},
 	{"couvreur", "skilled_trades"},
+	{"bardeur", "skilled_trades"},
+	{"boulanger", "manufacturing"},
 	{"macon", "skilled_trades"},
 	{"carreleur", "skilled_trades"},
 	{"platrier", "skilled_trades"},

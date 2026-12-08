@@ -254,6 +254,9 @@ var portugueseCategoryTable = []aliasEntry{
 
 	// Hospitality. European "restauração" is the food-service trade, not restoration.
 	{"cozinheira", "hospitality"},
+	{"empregado de refeitorio", "hospitality"},
+	{"empregada de refeitorio", "hospitality"},
+	{"empregado/a de refeitorio", "hospitality"},
 	{"cozinheiros", "hospitality"},
 	{"cozinha", "hospitality"},
 	{"chapeiro", "hospitality"},
