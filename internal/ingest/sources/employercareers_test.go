@@ -37,7 +37,8 @@ func TestEmployerCareersReadsBanubaInlineVacancies(t *testing.T) {
 	pages := (&routedHTTP{}).route("/careers", `<section id="faq">
 		<div class="faq__title">Open vacancies</div>
 		<li class="faq-item"><button class="faq-item__header">Business Development Manager | Remote</button>
-			<div class="faq-item__text"><p>Build partnerships.</p></div></li></section>
+			<div class="faq-item__text"><p>Build partnerships.</p></div></li>
+		<li class="faq-item"><button class="faq-item__header">Data Engineer | Remote</button></li></section>
 		<section id="form">Submit your CV</section>`)
 	src := All(staffAMHTTPFake{pages: pages})["employercareers"]
 	jobs, err := src.Fetch(context.Background(), CompanyEntry{
@@ -46,8 +47,11 @@ func TestEmployerCareersReadsBanubaInlineVacancies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(jobs) != 1 || jobs[0].Title != "Business Development Manager" || !jobs[0].Remote ||
+	if len(jobs) != 2 || jobs[0].Title != "Business Development Manager" || !jobs[0].Remote ||
 		jobs[0].URL != "https://www.banuba.com/careers#faq" {
-		t.Fatalf("jobs = %+v, want the remote vacancy from the vacancies section", jobs)
+		t.Fatalf("jobs = %+v, want the remote vacancy and an unreadable marker", jobs)
+	}
+	if marker := jobs[1]; !marker.Unreadable || marker.ExternalID != "data-engineer" || marker.Company != "Banuba" {
+		t.Errorf("marker = %+v, want unreadable Data Engineer posting", marker)
 	}
 }

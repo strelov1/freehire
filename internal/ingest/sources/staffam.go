@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -63,6 +64,7 @@ func (s staffAM) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	}
 
 	var jobs []Job
+	var detailErrors []error
 	answered := 0
 	for path := range paths {
 		if err := ctx.Err(); err != nil {
@@ -73,6 +75,7 @@ func (s staffAM) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		posting, err := s.http.GetHTML(ctx, link)
 		if err != nil {
 			if detailUnreadable(err) {
+				detailErrors = append(detailErrors, err)
 				jobs = append(jobs, unreadableDetail(id, link, e.Company))
 			} else {
 				answered++
@@ -113,6 +116,9 @@ func (s staffAM) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		})
 	}
 	if answered == 0 {
+		if cause := errors.Join(detailErrors...); cause != nil {
+			return nil, fmt.Errorf("staffam: no definitive detail responses for %s: %w", e.Board, cause)
+		}
 		return nil, fmt.Errorf("staffam: no definitive detail responses for %d listed jobs for %s", len(paths), e.Board)
 	}
 	return jobs, nil

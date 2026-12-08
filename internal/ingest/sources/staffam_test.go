@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 
@@ -104,5 +105,16 @@ func TestStaffAMRequiresAnExplicitEmptyListing(t *testing.T) {
 				t.Fatalf("Fetch = (%+v, %v), want no jobs and error=%t", jobs, err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestStaffAMPropagatesDetailAdmissionRefusal(t *testing.T) {
+	refused := errors.New("rate: Wait(n=1) would exceed context deadline")
+	fake := (&routedHTTP{}).
+		route("/en/company/softconstruct", `<a class="jc-cover" href="/en/jobs/data/engineer"></a>`).
+		routeErr("/en/jobs/data/engineer", refused)
+	_, err := NewStaffAM(fake).Fetch(context.Background(), CompanyEntry{Board: "softconstruct", Company: "SoftConstruct"})
+	if !errors.Is(err, refused) {
+		t.Fatalf("Fetch error = %v, want rate limiter refusal", err)
 	}
 }

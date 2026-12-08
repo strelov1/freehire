@@ -167,19 +167,26 @@ func banubaVacancies(page *html.Node, listingURL, company string) ([]Job, error)
 			return true
 		}
 		titleNode := firstByClass(n, "faq-item__header")
-		body := firstByClass(n, "faq-item__text")
-		if titleNode == nil || body == nil || textContent(body) == "" {
+		if titleNode == nil {
 			return false
 		}
 		title, location, _ := strings.Cut(textContent(titleNode), "|")
 		title, location = strings.TrimSpace(title), strings.TrimSpace(location)
-		if slug := normalize.Slug(title); slug != "" {
-			jobs = append(jobs, Job{
-				ExternalID: slug, URL: listingURL + "#faq", Title: title, Company: company,
-				Location: location, Remote: isRemote(location), Description: sanitizeHTML(innerHTML(body)),
-				CompanyWebsite: "https://www.banuba.com",
-			})
+		slug := normalize.Slug(title)
+		if slug == "" {
+			return false
 		}
+		link := listingURL + "#faq"
+		body := firstByClass(n, "faq-item__text")
+		if body == nil || textContent(body) == "" {
+			jobs = append(jobs, unreadableDetail(slug, link, company))
+			return false
+		}
+		jobs = append(jobs, Job{
+			ExternalID: slug, URL: link, Title: title, Company: company,
+			Location: location, Remote: isRemote(location), Description: sanitizeHTML(innerHTML(body)),
+			CompanyWebsite: "https://www.banuba.com",
+		})
 		return false
 	})
 	return jobs, nil
