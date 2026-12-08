@@ -78,7 +78,7 @@ func All(c HTTPClient) map[string]Source {
 			// (descriptions included), pages walked to the natural end.
 			NewWorkllama(c),
 			NewSolides(c),
-			NewPersonio(c),
+			ats.NewPersonio(c),
 			NewPeopleForce(c),
 			NewCatsone(c),
 			NewOpencats(c),
@@ -86,7 +86,7 @@ func All(c HTTPClient) map[string]Source {
 			NewTalentLyft(c),
 			ats.NewPinpoint(c),
 			NewRippling(c),
-			NewBambooHR(c),
+			ats.NewBambooHR(c),
 			NewWorkday(c),
 			NewHuntflow(c),
 			// FriendWork: Russian ATS, board = career-portal token; one keyless JSON request returns
@@ -250,6 +250,7 @@ func All(c HTTPClient) map[string]Source {
 			NewSpeedrun(c),
 		},
 		aggregatorSources(c, seekNetworkDetail),
+		publicJobBoards(c),
 		dutchSources(c),
 		indeedSources(c),
 		boardlessJobBoardSources(c),

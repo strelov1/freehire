@@ -1,5 +1,9 @@
 # Knowledge update history
 
+## 2026-12-08
+
+- Recorded how Matches uses the background index cutoff when opening a feed.
+
 ## 2026-12-07
 
 - Documented the Learning & Development categories, group filter, and skill tags.

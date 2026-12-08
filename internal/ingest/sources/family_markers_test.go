@@ -10,7 +10,7 @@ import (
 func TestMovedATSAdaptersKeepTheirMarkers(t *testing.T) {
 	reg := All(nil)
 	full, empty := FullBoardListingProviders(reg), EmptyBoardListingProviders(reg)
-	for _, p := range []string{"greenhouse", "lever", "ashby", "recruitee", "breezy"} {
+	for _, p := range []string{"greenhouse", "lever", "ashby", "recruitee", "breezy", "bamboohr", "personio"} {
 		if !full[p] || !empty[p] {
 			t.Errorf("%s: FullBoardListing=%v EmptyBoardListing=%v, want both", p, full[p], empty[p])
 		}
