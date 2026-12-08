@@ -10,7 +10,7 @@ import ProfileLayout from './+layout.svelte';
 
 const { profileStore, resumeStore, auth } = vi.hoisted(() => ({
   auth: { user: { tier: 'free' } as { tier?: string } | null },
-  profileStore: { loaded: true, profile: { skills: [] } as unknown, ensureLoaded: vi.fn(), save: vi.fn() },
+  profileStore: { loaded: true, profile: { skills: [] } as unknown, ensureLoaded: vi.fn(), createIfMissing: vi.fn() },
   resumeStore: { meta: null, present: false, loaded: false, ensureLoaded: vi.fn() },
 }));
 
@@ -45,7 +45,7 @@ beforeEach(() => {
   auth.user = { tier: 'free' };
   profileStore.loaded = true;
   profileStore.profile = { skills: [] };
-  profileStore.save.mockReset().mockResolvedValue({ skills: [], specializations: [] });
+  profileStore.createIfMissing.mockReset().mockResolvedValue({ skills: [], specializations: [] });
   profileStore.ensureLoaded.mockReset().mockResolvedValue(undefined);
   resumeStore.ensureLoaded.mockReset();
   resumeStore.loaded = false;
@@ -59,7 +59,7 @@ describe('profile layout gate', () => {
     resumeStore.ensureLoaded.mockResolvedValue(undefined);
     render(ProfileLayout, { props: { children } });
     await settle();
-    expect(profileStore.save).not.toHaveBeenCalled();
+    expect(profileStore.createIfMissing).not.toHaveBeenCalled();
     expect(screen.getByText("Couldn't load your profile.")).toBeTruthy();
   });
 
@@ -68,10 +68,10 @@ describe('profile layout gate', () => {
     resumeStore.loaded = true;
     resumeStore.ensureLoaded.mockResolvedValue(undefined);
     const save = deferred();
-    profileStore.save.mockReturnValue(save.promise);
+    profileStore.createIfMissing.mockReturnValue(save.promise);
     render(ProfileLayout, { props: { children } });
     await settle();
-    expect(profileStore.save).toHaveBeenCalledWith([], [], [], [], [], null);
+    expect(profileStore.createIfMissing).toHaveBeenCalledOnce();
     expect(screen.queryByText('section content')).toBeNull();
     save.resolve();
     await settle();
@@ -83,7 +83,7 @@ describe('profile layout gate', () => {
     profileStore.profile = null;
     resumeStore.loaded = true;
     resumeStore.ensureLoaded.mockResolvedValue(undefined);
-    profileStore.save.mockRejectedValue(new Error('offline'));
+    profileStore.createIfMissing.mockRejectedValue(new Error('offline'));
     render(ProfileLayout, { props: { children } });
     await settle();
     expect(screen.getByText("Couldn't load your profile.")).toBeTruthy();

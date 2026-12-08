@@ -244,14 +244,7 @@ func (s *Service) mergeSkillsOnce(ctx context.Context, userID int64, skills []st
 	if !changed {
 		return nil
 	}
-	if profile.UpdatedAt == nil {
-		// No version to guard on, so write unconditionally. The real Repository always sets
-		// UpdatedAt (NOT NULL); only fakes leave it nil.
-		_, err = s.repo.Upsert(ctx, userID, profile.Specializations, merged, profile.Seniorities, profile.ExcludedSkills, profile.ExcludedSources, profile.JobLanguages, profile.LocationPreferences)
-		return err
-	}
-	_, err = s.repo.UpsertIfUnchanged(ctx, userID, profile.Specializations, merged, profile.Seniorities, profile.ExcludedSkills, profile.ExcludedSources, profile.JobLanguages, profile.LocationPreferences, *profile.UpdatedAt)
-	return err
+	return s.writeMerged(ctx, userID, profile, profile.Specializations, merged)
 }
 
 // mergeSkills appends additions that are neither held nor excluded, up to maxSkills,
