@@ -58,10 +58,11 @@ func ApplyURL(slug string, src Src) string {
 	return origin + goPath + slug + "?src=" + string(src)
 }
 
-// untaggedProviders are the sources whose destination must reach the visitor byte for byte: a
-// paid feed that attributes its conversions by the URL's own parameters and forbids any change
-// to it (joveo, see internal/ingest/sources/providers/joveo.md).
-var untaggedProviders = map[string]bool{"joveo": true}
+// untaggedProviders are the sources whose destination must reach the visitor byte for byte,
+// because the URL's own parameters carry the attribution we are paid on: a paid feed that
+// forbids any change to it (joveo, see internal/ingest/sources/providers/joveo.md), and
+// micro1's referral share link, whose utm_source=referral the tag would overwrite.
+var untaggedProviders = map[string]bool{"joveo": true, "micro1": true}
 
 // TagFor is Tag for a job from source: the destination of an untaggedProviders source is
 // returned unchanged, every other one tagged.
