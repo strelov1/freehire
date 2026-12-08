@@ -15,7 +15,7 @@ func facetSettings() *meilisearch.Settings {
 			// id backs the swipe deck's `id NOT IN [...]` exclusion. A new filterable attribute
 			// needs a reindex, and must be declared in the live settings BEFORE a binary that filters
 			// on it, or /jobs 500s. That applies to every attribute below.
-			"id", "is_closed", "is_duplicate",
+			"id", "is_closed", "closed_ts", "is_duplicate",
 			"source", "company_slug",
 			"work_mode", "regions", "countries", "cities", "metros", "skills", "collections",
 			// multi_country is derived at index time from the posting's country list; it backs

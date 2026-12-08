@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createApi } from '#lib/api.js';
+import { ApiError } from '#lib/api.js';
 
-vi.mock('#lib/server/api.js', () => ({
-  serverApi: (fetchImpl: typeof fetch) => createApi(fetchImpl),
-}));
+vi.mock('$app/env/private', () => ({ API_INTERNAL_URL: undefined, SSR_API_TIMEOUT_MS: undefined }));
 
 const { load } = await import('../routes/jobs/+page.server');
+type LoadEvent = Parameters<typeof load>[0];
 
-function event(query: string, fetchImpl: typeof fetch): Parameters<typeof load>[0] {
+function event(query: string, fetchImpl: typeof fetch): LoadEvent {
   const url = new URL('https://freehire.test/jobs');
   url.searchParams.set('q', query);
-  return { url, fetch: fetchImpl, request: new Request(url) } as Parameters<typeof load>[0];
+  const setHeaders: LoadEvent['setHeaders'] = vi.fn();
+  return { url, fetch: fetchImpl, request: new Request(url), setHeaders } as LoadEvent;
 }
 
 describe('jobs page search validation', () => {
@@ -32,6 +32,14 @@ describe('jobs page search validation', () => {
       .mockResolvedValue(Response.json({ error: 'internal server error' }, { status: 500 }));
 
     await expect(load(event('go', fetchImpl))).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('returns a retryable 503 when the search API is busy', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: 'busy' }, { status: 503 }));
+    const page = event('go', fetchImpl);
+
+    await expect(load(page)).rejects.toMatchObject({ status: 503 });
+    expect(page.setHeaders).toHaveBeenCalledExactlyOnceWith({ 'retry-after': '10' });
   });
 
   it('still renders valid search results with their filters', async () => {
