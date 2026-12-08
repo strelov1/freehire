@@ -221,7 +221,7 @@ func (h *statsHandlers) IngestStatus(ctx context.Context) (*apigen.IngestStatusO
 	}
 	site.History = siteHistoryFromRows(historyRows)
 
-	rows, err := h.queries.ProviderHealthRollup(ctx)
+	rows, err := h.providerHealth(ctx)
 	if err != nil {
 		return nil, err
 	}

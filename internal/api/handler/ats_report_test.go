@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"reflect"
 	"testing"
 	"time"
 
@@ -128,11 +130,37 @@ func TestGetATS_FacetsUnconfigured503(t *testing.T) {
 	}
 }
 
-func TestGetATS_NotOwned404(t *testing.T) {
+func TestGetATS_NoProfileOrCV(t *testing.T) {
 	repo := &fakeProfileRepo{getErr: userprofile.ErrNotFound}
-	app, token := atsApp(t, repo, atsFacets(), storeWithCV(t, "x"))
-	if status, _ := getATS(t, app, "/api/v1/me/profile/ats-report", token); status != fiber.StatusNotFound {
-		t.Fatalf("status = %d, want 404", status)
+	store := resume.New(newFakeResumeBlobs(), &fakeResumeRepo{})
+	app, token := atsApp(t, repo, atsFacets(), store)
+	status, body := getATS(t, app, "/api/v1/me/profile/ats-report", token)
+	if status != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	if data := body["data"].(map[string]any); data["has_cv"] != false {
+		t.Errorf("has_cv = %v, want false", data["has_cv"])
+	}
+}
+
+func TestGetATS_ScoresStoredCVWithoutProfile(t *testing.T) {
+	repo := &fakeProfileRepo{getErr: userprofile.ErrNotFound}
+	facets := atsFacets()
+	app, token := atsApp(t, repo, facets, storeWithCV(t, "Senior Backend Engineer\nGolang and Kafka"))
+	status, body := getATS(t, app, "/api/v1/me/profile/ats-report?category=backend", token)
+	if status != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	data := body["data"].(map[string]any)
+	if data["has_cv"] != true {
+		t.Fatalf("has_cv = %v, want true", data["has_cv"])
+	}
+	if report := data["report"].(map[string]any); report["overall"].(float64) <= 0 {
+		t.Errorf("overall = %v, want > 0", report["overall"])
+	}
+	want := search.FilterFromValues(url.Values{"category": {"backend"}})
+	if want == nil || !reflect.DeepEqual(facets.got.Filter, want) {
+		t.Errorf("facet filter = %v, want category backend (%v)", facets.got.Filter, want)
 	}
 }
 
