@@ -63,15 +63,14 @@ type excludedJobs interface {
 	FeedExcludedJobIDs(ctx context.Context, userID int64, before time.Time) ([]int64, error)
 }
 
-// feedState holds the per-source "seen" watermark and the search drain high-water.
+// feedState holds the per-source "seen" watermark and the latest index snapshot.
 // feedStateDB in production.
 type feedState interface {
 	// GetOrInitFeedSeen returns the watermark, storing initAt on the first read.
 	GetOrInitFeedSeen(ctx context.Context, userID int64, source string, initAt time.Time) (time.Time, error)
 	// AdvanceFeedSeen moves the watermark forward only.
 	AdvanceFeedSeen(ctx context.Context, userID int64, source string, at time.Time) error
-	// SearchDrainHighWater is the oldest recent open job not yet indexed; false when none.
-	SearchDrainHighWater(ctx context.Context) (time.Time, bool, error)
+	SearchSnapshotAt(now time.Time) int64
 	// FeedSource is the chosen saved search id; false means the profile (the default).
 	FeedSource(ctx context.Context, userID int64) (int64, bool, error)
 	// SetFeedSource stores the chosen source: a saved search id, or nil for the profile.
@@ -87,7 +86,10 @@ type feedSearch struct {
 	UpdatedAt time.Time
 }
 
-type feedStateDB struct{ q *db.Queries }
+type feedStateDB struct {
+	q        *db.Queries
+	snapshot *feed.IndexSnapshot
+}
 
 func (s feedStateDB) GetOrInitFeedSeen(ctx context.Context, userID int64, source string, initAt time.Time) (time.Time, error) {
 	v, err := s.q.GetOrInitFeedSeen(ctx, db.GetOrInitFeedSeenParams{UserID: userID, Source: source, InitAt: pgconv.Instant(initAt)})
@@ -98,9 +100,8 @@ func (s feedStateDB) AdvanceFeedSeen(ctx context.Context, userID int64, source s
 	return s.q.AdvanceFeedSeen(ctx, db.AdvanceFeedSeenParams{UserID: userID, Source: source, At: pgconv.Instant(at)})
 }
 
-func (s feedStateDB) SearchDrainHighWater(ctx context.Context) (time.Time, bool, error) {
-	v, err := s.q.SearchDrainHighWater(ctx)
-	return v.Time, v.Valid, err
+func (s feedStateDB) SearchSnapshotAt(now time.Time) int64 {
+	return s.snapshot.At(now)
 }
 
 func (s feedStateDB) FeedSource(ctx context.Context, userID int64) (int64, bool, error) {
@@ -154,6 +155,7 @@ func newFeedHandlers(on bool, s searcher, p profileReader, e excludedJobs, pl fe
 	if !on {
 		return nil
 	}
+	feedDuration.WithLabelValues("error")
 	return &feedHandlers{search: s, profiles: p, excluded: e, plans: pl, rank: newFeedReranker(jevKey, c), cvs: cvs, state: st, cursors: feed.NewSigner(cursorKey)}
 }
 
