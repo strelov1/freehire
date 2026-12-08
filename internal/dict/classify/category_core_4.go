@@ -244,6 +244,7 @@ var coreCategoryTable4 = []aliasEntry{
 	{"legal specialist", "legal"},
 	{"legal operations", "legal"},
 	{"legal analyst", "legal"},
+	{"executive assistant to", "administration"},
 	{"legal executive", "legal"},
 	{"solicitor", "legal"},
 	{"solicitors", "legal"},

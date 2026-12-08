@@ -38,6 +38,7 @@ func TestRequestedSkills(t *testing.T) {
 		{"MS Fabric", "microsoft-fabric"},
 		{"MS Purview", "microsoft-purview"},
 		{"Allure Report", "allure"},
+		{"product lifecycle management", "plm"},
 		{"Docker Compose", "docker-compose"},
 		{"Cloud Pub/Sub", "google-cloud-pub-sub"},
 		{"MITRE ATTCK", "mitre-attack"},
@@ -61,7 +62,7 @@ func TestRequestedSkills(t *testing.T) {
 }
 
 func TestRequestedOccupationalSkillsDoNotCorroborateTech(t *testing.T) {
-	for _, term := range []string{"legal writing", "care coordination", "product management", "Lightroom", "Etix", "data reconciliation", "SOP development", "event ticketing", "box office management", "POS terminals", "CCTV", "structured cabling"} {
+	for _, term := range []string{"DocuSign", "legal writing", "care coordination", "product management", "Lightroom", "Etix", "data reconciliation", "SOP development", "event ticketing", "box office management", "POS terminals", "CCTV", "structured cabling"} {
 		t.Run(term, func(t *testing.T) {
 			got := Parse(term + ": pick up the slack, sketch out staffing plans for the assembly line.")
 			for _, unwanted := range []string{"slack", "sketch", "assembly"} {
@@ -70,5 +71,30 @@ func TestRequestedOccupationalSkillsDoNotCorroborateTech(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRequestedSkillsInContext(t *testing.T) {
+	for _, tc := range []struct {
+		text         string
+		want, absent []string
+	}{
+		{"Apply sound design principles when building services.", nil, []string{"sound-design"}},
+		{"Audio production and sound design for video games.", []string{"sound-design"}, nil},
+		{"Brand system design: pick up the slack.", []string{"brand-systems"}, []string{"system-design", "slack"}},
+		{"Brand system design and distributed system design.", []string{"brand-systems", "system-design"}, nil},
+		{"We use product lifecycle management.", []string{"plm"}, []string{"product-management"}},
+	} {
+		got := Parse(tc.text)
+		for _, skill := range tc.want {
+			if !slices.Contains(got, skill) {
+				t.Errorf("Parse(%q) = %v, missing %s", tc.text, got, skill)
+			}
+		}
+		for _, skill := range tc.absent {
+			if slices.Contains(got, skill) {
+				t.Errorf("Parse(%q) = %v, unexpectedly includes %s", tc.text, got, skill)
+			}
+		}
 	}
 }

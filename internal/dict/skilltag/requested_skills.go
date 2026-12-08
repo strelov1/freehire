@@ -1,5 +1,10 @@
 package skilltag
 
+import "github.com/strelov1/freehire/internal/platform/regexp"
+
+var nonAudioSoundDesignRE = regexp.MustCompile(`\bsound[-_\s]+design[-_\s]+(?:principles|choices|decisions|practices)\b`)
+var brandSystemDesignRE = regexp.MustCompile(`\bbrand[-_\s]+system[-_\s]+design\b`)
+
 var requestedOccupationalPhraseAliases = []phraseAlias{
 	{"client case management", "case-management"},
 	{"clinical case management", "case-management"},
@@ -18,6 +23,7 @@ var requestedOccupationalPhraseAliases = []phraseAlias{
 	{"e-discovery", "e-discovery"},
 	{"ediscovery", "e-discovery"},
 	{"electronic discovery", "e-discovery"},
+	{"docusign", "docusign"},
 	{"legal writing", "legal-writing"},
 	{"legal memorandum drafting", "legal-writing"},
 	{"legal brief writing", "legal-writing"},
@@ -34,7 +40,7 @@ var requestedOccupationalPhraseAliases = []phraseAlias{
 	{"procurement processes", "procurement"},
 	{"procurement operations", "procurement"},
 	{"product management", "product-management"},
-	{"product lifecycle management", "product-management"},
+	{"product lifecycle management", "plm"},
 	{"business analysis", "business-analysis"},
 	{"corporate actions", "corporate-actions"},
 	{"food safety", "food-safety"},
@@ -178,7 +184,6 @@ var requestedTechnicalPhraseAliases = []phraseAlias{
 	{"codex cli", "codex"},
 	{"dapper orm", "dapper"},
 	{"dapper .net", "dapper"},
-	{"docusign", "docusign"},
 	{"gtsam", "gtsam"},
 	{"open3d", "open3d"},
 	{"nsq messaging", "nsq"},

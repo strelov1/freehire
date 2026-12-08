@@ -131,7 +131,6 @@ var coreCategoryTable3 = []aliasEntry{
 	// Audio is the only media-production craft declared HERE, above the bare "designer" alias, because it is the only
 	// one whose title contains that word. Every other creative alias is declared at the END of this table.
 	{"sound designer", "creative"},
-	{"game audio", "creative"},
 	{"audio designer", "creative"},
 	{"designer", "design"},
 	{"design", "design"},

@@ -58,6 +58,7 @@ var coreCategoryTable8 = []aliasEntry{
 	// No "reliability engineer": the suite pins it to no category because mechanical reliability and site reliability
 	// share the phrase, and only "site" tells them apart.
 	{"commissioning engineer", "industrial_engineering"},
+	{"game audio", "creative"},
 	{"validation engineer", "industrial_engineering"},
 	{"computer system validation", "industrial_engineering"},
 	{"computer systems validation", "industrial_engineering"},

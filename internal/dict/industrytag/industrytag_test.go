@@ -37,9 +37,19 @@ func TestCanonicalize(t *testing.T) {
 			want: []string{"medical-devices"},
 		},
 		{
-			name: "requested medical-device and pharmaceutical labels",
-			in:   []string{"Medical Device", "Medical Device Manufacturing", "Pharma"},
-			want: []string{"medical-devices", "pharmaceuticals"},
+			name: "requested medical-device label",
+			in:   []string{"Medical Device"},
+			want: []string{"medical-devices"},
+		},
+		{
+			name: "requested medical-device manufacturing label",
+			in:   []string{"Medical Device Manufacturing"},
+			want: []string{"medical-devices"},
+		},
+		{
+			name: "requested pharmaceutical label",
+			in:   []string{"Pharma"},
+			want: []string{"pharmaceuticals"},
 		},
 		{
 			name: "output is sorted and de-duplicated",
