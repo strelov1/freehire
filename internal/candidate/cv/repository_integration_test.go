@@ -159,7 +159,9 @@ func TestWithBaseSeedLockSerializesPerUser(t *testing.T) {
 	select {
 	case <-acquired:
 	case err := <-secondDone:
-		t.Fatalf("second lock failed after the first was released: %v", err)
+		if err != nil {
+			t.Fatalf("second lock failed after the first was released: %v", err)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the waiting lock was never taken after the first was released")
 	}
