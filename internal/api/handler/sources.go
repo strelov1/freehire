@@ -56,7 +56,7 @@ import (
 // Unauthenticated like the other public reads, and aggregate-only — per-source counts and
 // one host, no record-level data.
 func (h *statsHandlers) ListSources(ctx context.Context) (*apigen.ListSourcesOK, error) {
-	health, err := h.queries.ProviderHealthRollup(ctx)
+	health, err := h.providerHealth(ctx)
 	if err != nil {
 		return nil, err
 	}

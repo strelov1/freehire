@@ -24,6 +24,22 @@ func TestPostingID(t *testing.T) {
 		{"greenhouse board listing carries no posting", "greenhouse", "https://job-boards.greenhouse.io/alpaca", ""},
 		{"greenhouse id under another word is not read", "greenhouse", "https://job-boards.greenhouse.io/alpaca/other/5745893004", ""},
 		{"greenhouse token that is not a number", "greenhouse", "https://job-boards.greenhouse.io/embed/job_app?token=abc", ""},
+		// smartrecruiters: <board>/<id>-<title slug>, the id numeric or a UUID
+		{"smartrecruiters numeric id", "smartrecruiters", "https://jobs.smartrecruiters.com/BHFT/744000139104759-senior-compliance-officer?utm=x", "744000139104759"},
+		{"smartrecruiters uuid id", "smartrecruiters", "https://jobs.smartrecruiters.com/ni/BHFT/6fc8fa0d-1447-4887-9bae-945406ca8500-talent-acquisition-manager", "6fc8fa0d-1447-4887-9bae-945406ca8500"},
+		{"smartrecruiters uuid whose first group is all digits", "smartrecruiters", "https://jobs.smartrecruiters.com/BHFT/12345678-1447-4887-9bae-945406ca8500-talent-acquisition-manager", "12345678-1447-4887-9bae-945406ca8500"},
+		{"smartrecruiters numeric id without a slug", "smartrecruiters", "https://jobs.smartrecruiters.com/BHFT/744000139104759", "744000139104759"},
+		{"smartrecruiters one-click publication uuid is not the posting id", "smartrecruiters", "https://jobs.smartrecruiters.com/oneclick-ui/company/BHFT/publication/6fc8fa0d-1447-4887-9bae-945406ca8500", ""},
+		{"smartrecruiters board listing carries no posting", "smartrecruiters", "https://jobs.smartrecruiters.com/BHFT", ""},
+		{"smartrecruiters board with a locale only", "smartrecruiters", "https://jobs.smartrecruiters.com/ni/BHFT", ""},
+		{"smartrecruiters id under 6 digits is not a posting", "smartrecruiters", "https://jobs.smartrecruiters.com/BHFT/12345-senior-compliance-officer", ""},
+		// teamtailor: <host>/jobs/<numeric id>[-<title slug>]
+		{"teamtailor posting", "teamtailor", "https://acme.teamtailor.com/jobs/1234567-senior-engineer", "1234567"},
+		{"teamtailor application page", "teamtailor", "https://acme.teamtailor.com/jobs/1234567-senior-engineer/apply", "1234567"},
+		{"teamtailor application page without a slug", "teamtailor", "https://acme.teamtailor.com/jobs/1234567/apply", "1234567"},
+		{"teamtailor posting without a slug", "teamtailor", "https://acme.teamtailor.com/jobs/1234567", "1234567"},
+		{"teamtailor id outside /jobs/ is not a posting", "teamtailor", "https://acme.teamtailor.com/pages/1234567", ""},
+		{"teamtailor slug-only path", "teamtailor", "https://acme.teamtailor.com/jobs/senior-engineer", ""},
 		// the rest
 		{"a provider outside the table", "workable", "https://apply.workable.com/acme/j/1234/abc", ""},
 		{"an unparsable url", "ashby", "https://jobs.ashbyhq.com/%zz", ""},

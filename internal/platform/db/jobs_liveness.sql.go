@@ -49,6 +49,70 @@ func (q *Queries) ClaimLivenessProbeRequests(ctx context.Context, lim int32) ([]
 	return items, nil
 }
 
+const closeRelayedPostingsOfClosedTwin = `-- name: CloseRelayedPostingsOfClosedTwin :one
+WITH cand AS (
+    SELECT j.id
+    FROM unnest($1::bigint[]) WITH ORDINALITY AS u(id, idx)
+    JOIN job_activity a ON a.job_id = u.id
+    JOIN jobs j ON j.id = u.id
+    JOIN jobs twin ON twin.id = ($2::bigint[])[u.idx::integer]
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND twin.closed_at IS NOT NULL
+      AND twin.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
+    ORDER BY j.id
+    FOR NO KEY UPDATE OF a
+), closed AS (
+    UPDATE jobs j
+    SET closed_at     = now(),
+        closed_reason = 'twin_closed',
+        updated_at    = now()
+    FROM cand c
+    WHERE j.id = c.id AND j.closed_at IS NULL
+    RETURNING j.id
+), queued AS (
+    INSERT INTO search_delete_outbox (job_id)
+    SELECT id FROM closed
+    ON CONFLICT (job_id) DO NOTHING
+)
+SELECT count(*) FROM closed
+`
+
+type CloseRelayedPostingsOfClosedTwinParams struct {
+	RelayIds []int64 `json:"relay_ids"`
+	TwinIds  []int64 `json:"twin_ids"`
+}
+
+// Closes relay rows — ids as LockRelayedPostingsOfClosedTwin returned them, in the SAME
+// transaction — whose native row for the same posting was closed by evidence. The twin was
+// found by its dedup key (source, external_id), which the caller resolved from the relay's url
+// offline; see LockRelayedPostingsOfClosedTwin for the key, the twin rule and the locks.
+//
+// A relay row is one from an unsignalled source (telegram): no crawl re-visits it, so nothing
+// would ever stop listing it, and its stored url is the vacancy's own page on an ATS a probe
+// cannot read (an SPA shell). The same vacancy is usually also stored under its native source,
+// from the employer's board, and the ordinary unseen sweep closes THAT row correctly; before
+// this the two were unlinked, so the relay outlived the vacancy until the 45-day age guess
+// reached it.
+//
+// Only the EVIDENCE closers count as a twin's verdict — never 'expired', 'ats_covered',
+// 'native_source_pending' or this statement's own 'twin_closed', which are our guesses or
+// catalogue decisions rather than the market saying the vacancy is gone; a relay must not
+// chain onto another relay's close. A twin still OPEN proves nothing either way, so the relay
+// is left to its own closers (the age rule stays its backstop).
+//
+// This is the SECOND statement: jobs were locked first (the global lock order), the activity
+// row second, here. Recheck the native twin in this statement's snapshot, so a twin
+// that reopened after the relay was locked cannot close its relay. Never reopens.
+//
+// The removal enqueue rides the statement for the reason CloseUnseenJobs gives.
+// :one rather than :execrows because the CTE moves the row count out of the command tag.
+func (q *Queries) CloseRelayedPostingsOfClosedTwin(ctx context.Context, arg CloseRelayedPostingsOfClosedTwinParams) (int64, error) {
+	row := q.db.QueryRow(ctx, closeRelayedPostingsOfClosedTwin, arg.RelayIds, arg.TwinIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const closeStaleUnseenUnprobeableJobs = `-- name: CloseStaleUnseenUnprobeableJobs :one
 WITH cand AS (
     SELECT j.id
@@ -189,6 +253,80 @@ func (q *Queries) FinishLivenessProbeRequests(ctx context.Context, arg FinishLiv
 	return err
 }
 
+const lockRelayedPostingsOfClosedTwin = `-- name: LockRelayedPostingsOfClosedTwin :many
+WITH closed_twins AS MATERIALIZED (
+    SELECT DISTINCT r.relay_id, r.relay_url, t.id AS twin_id
+    FROM unnest($1::text[]) AS s(spec),
+    LATERAL (SELECT split_part(s.spec, '|', 1)::bigint AS relay_id,
+                    split_part(s.spec, '|', 2) AS twin_source,
+                    split_part(s.spec, '|', 3) AS twin_external_id,
+                    regexp_replace(s.spec, '^[^|]*\|[^|]*\|[^|]*\|', '') AS relay_url) AS r
+    JOIN jobs relay ON relay.id = r.relay_id
+    JOIN jobs t ON t.source = r.twin_source AND t.external_id = r.twin_external_id
+    WHERE t.closed_at IS NOT NULL
+      AND t.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
+      AND t.source <> relay.source
+)
+SELECT j.id AS relay_id, c.twin_id
+FROM jobs j
+JOIN closed_twins c ON c.relay_id = j.id
+WHERE j.closed_at IS NULL
+  AND NOT j.is_private
+  AND normalize_job_url(j.url) = normalize_job_url(c.relay_url)
+ORDER BY j.id
+FOR NO KEY UPDATE OF j
+`
+
+type LockRelayedPostingsOfClosedTwinRow struct {
+	RelayID int64 `json:"relay_id"`
+	TwinID  int64 `json:"twin_id"`
+}
+
+// The FIRST statement of the twin close, in the same transaction as the close. It finds each
+// relay's native twin by its dedup key (source, external_id) — one index lookup per spec on
+// jobs_source_extid_pattern_idx, never a normalize_job_url over closed rows, which has no
+// index (0291 dropped it on purpose) and would scan the table once per run — and returns the
+// ids of relays whose twin is closed on EVIDENCE, with their jobs tuples locked FOR NO KEY
+// UPDATE in id order.
+//
+// Only the evidence closers count as a twin's verdict — never 'expired', 'ats_covered',
+// 'native_source_pending' or this statement's own 'twin_closed', which are our guesses or
+// catalogue decisions rather than the market saying the vacancy is gone; a relay must not
+// chain onto another relay's close. A twin still OPEN proves nothing either way.
+//
+// One entry per relay, spelled "<relay id>|<twin source>|<twin external id>|<relay url>":
+// sqlc's analyzer rejects a multi-array unnest, and one text[] keeps the statement free of
+// composite types. The url is the REST of the entry after the third separator, so a url
+// carrying a '|' of its own is read whole. An empty list selects and locks nothing.
+//
+// The twin is a row of ANOTHER source than the relay's, found by its key: two vacancies from
+// one Telegram post share one url, and a sibling relay closed as moderated or probe_expired
+// must not close the other as twin_closed — a relay never chains onto another relay's close.
+//
+// The relay's url is rechecked under its lock against the url the spec was resolved from:
+// the resolution ran in an earlier statement, and a concurrent re-extraction of the post may
+// have rewritten jobs.url since (to a t.me link for several vacancies, say). A row whose url
+// no longer names the closed twin is left alone.
+func (q *Queries) LockRelayedPostingsOfClosedTwin(ctx context.Context, relays []string) ([]LockRelayedPostingsOfClosedTwinRow, error) {
+	rows, err := q.db.Query(ctx, lockRelayedPostingsOfClosedTwin, relays)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockRelayedPostingsOfClosedTwinRow{}
+	for rows.Next() {
+		var i LockRelayedPostingsOfClosedTwinRow
+		if err := rows.Scan(&i.RelayID, &i.TwinID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markLivenessExpired = `-- name: MarkLivenessExpired :one
 WITH locked AS MATERIALIZED (
     SELECT j.id, j.closed_at, a.liveness_strikes
@@ -301,6 +439,43 @@ WHERE job_id = $1 AND liveness_strikes <> 0
 func (q *Queries) ResetLivenessStrikes(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, resetLivenessStrikes, id)
 	return err
+}
+
+const selectOpenUnsignalledPostings = `-- name: SelectOpenUnsignalledPostings :many
+SELECT j.id, j.url
+FROM jobs j
+WHERE j.closed_at IS NULL
+  AND NOT j.is_private
+  AND j.source = ANY($1::text[])
+`
+
+type SelectOpenUnsignalledPostingsRow struct {
+	ID  int64  `json:"id"`
+	URL string `json:"url"`
+}
+
+// The unsignalled sources' open postings (id, url), for a caller that resolves each url to
+// another source's stored identity offline and looks THAT row up by key (see
+// CloseRelayedPostingsOfClosedTwin). Ids only, not rows to close: the close re-reads every
+// row under its lock. ANY() fails CLOSED on an empty list.
+func (q *Queries) SelectOpenUnsignalledPostings(ctx context.Context, sources []string) ([]SelectOpenUnsignalledPostingsRow, error) {
+	rows, err := q.db.Query(ctx, selectOpenUnsignalledPostings, sources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SelectOpenUnsignalledPostingsRow{}
+	for rows.Next() {
+		var i SelectOpenUnsignalledPostingsRow
+		if err := rows.Scan(&i.ID, &i.URL); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const selectOrphanLivenessCandidates = `-- name: SelectOrphanLivenessCandidates :many
