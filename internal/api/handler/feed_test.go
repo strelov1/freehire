@@ -40,6 +40,7 @@ func (f feedExcluded) FeedExcludedJobIDs(context.Context, int64, time.Time) ([]i
 type feedStateFake struct {
 	seen     *time.Time
 	hw       time.Time
+	snapshot *feed.IndexSnapshot
 	advanced []time.Time
 	source   int64 // 0 selects the profile
 	searches map[int64]feedSearch
@@ -59,8 +60,14 @@ func (f *feedStateFake) AdvanceFeedSeen(_ context.Context, _ int64, _ string, at
 	return nil
 }
 
-func (f *feedStateFake) SearchDrainHighWater(context.Context) (time.Time, bool, error) {
-	return f.hw, !f.hw.IsZero(), nil
+func (f *feedStateFake) SearchSnapshotAt(now time.Time) int64 {
+	if f.snapshot != nil {
+		return f.snapshot.At(now)
+	}
+	if !f.hw.IsZero() {
+		return min(f.hw.Unix(), now.Unix()) - 1
+	}
+	return now.Unix() - 1
 }
 
 type feedPlansFake struct{ err error }
@@ -500,6 +507,23 @@ func TestFeed_SnapshotStaysBelowTheDrainHighWater(t *testing.T) {
 	// Actions since the pending job still leave the feed: their cutoff is the session start.
 	if !ex.before[0].After(asked) {
 		t.Errorf("action cutoff %v follows the drain high-water, want after %v", ex.before[0], asked)
+	}
+}
+
+func TestFeed_OpensBeforeFirstIndexSnapshot(t *testing.T) {
+	state := &feedStateFake{snapshot: feed.NewIndexSnapshot(nil)}
+	searcher := &scriptedSearcher{restHits: docs("indexed")}
+	app, iss := feedStateApp(searcher, &feedExcludedAt{}, feedUpdated, state)
+
+	before := time.Now().Add(-24*time.Hour).Unix() - 1
+	status, body := deckGet(t, app, iss, "/api/v1/me/feed")
+	if status != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200: %v", status, body)
+	}
+	slugs, _ := slugsAndNew(body)
+	after := time.Now().Add(-24*time.Hour).Unix() - 1
+	if state.seen == nil || state.seen.Unix() < before || state.seen.Unix() > after || fmt.Sprint(slugs) != "[indexed]" {
+		t.Fatalf("cards = %v, seen = %v; want indexed cards at the conservative cutoff", slugs, state.seen)
 	}
 }
 
