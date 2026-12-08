@@ -78,7 +78,7 @@ func All(c HTTPClient) map[string]Source {
 			// (descriptions included), pages walked to the natural end.
 			NewWorkllama(c),
 			NewSolides(c),
-			NewPersonio(c),
+			ats.NewPersonio(c),
 			NewPeopleForce(c),
 			NewCatsone(c),
 			NewOpencats(c),
