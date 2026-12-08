@@ -9,6 +9,8 @@ import { titleCase } from './labels';
 // select, so a source with a real job count renders with its proper name.
 export const SOURCE_LABELS: Record<string, string> = {
   'wantapply-cy': 'WantApply Cyprus',
+  employercareers: 'Company careers',
+  staffam: 'Staff.am',
   telegram: 'Telegram',
   greenhouse: 'Greenhouse',
   smartrecruiters: 'SmartRecruiters',
