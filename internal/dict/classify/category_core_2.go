@@ -80,6 +80,11 @@ var coreCategoryTable2 = []aliasEntry{
 	{"cloud security", "security"},
 	{"infosec", "security"},
 	{"appsec", "security"},
+	{"cybersecurity lawyer", "legal"},
+	{"cybersecurity counsel", "legal"},
+	{"cybersecurity/data privacy lawyer", "legal"},
+	{"data privacy lawyer", "legal"},
+	{"data privacy counsel", "legal"},
 	{"cybersecurity", "security"},
 	{"cyber security", "security"},
 	{"безопасность", "security"},
@@ -116,6 +121,7 @@ var coreCategoryTable2 = []aliasEntry{
 	{"ciso", "security"},
 	// IT-specific audit (controls/access/compliance review), unlike the bare "internal auditor"/"auditor" nouns this
 	// file omits: those span every industry's financial and quality audit.
+	{"it internal auditor", "security"},
 	{"it auditor", "security"},
 	// DevSecOps stays security, not devops: the security responsibility (SAST/DAST, container/IaC scanning,
 	// policy-as-code) is why the title exists.

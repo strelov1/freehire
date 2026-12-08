@@ -42,6 +42,12 @@ var coreCategoryTable10 = []aliasEntry{
 	{"food scientist", "science"},
 	{"soil scientist", "science"},
 	{"forensic scientist", "science"},
+	{"bioinformatics scientist", "science"},
+	{"bioinformatics specialist", "science"},
+	{"bioinformatics analyst", "science"},
+	{"bioinformatician", "science"},
+	{"bioinformaticians", "science"},
+	{"bioinformatics", "science"},
 	{"materials scientist", "science"},
 	{"chemist", "science"},
 	{"chemists", "science"},
@@ -88,6 +94,8 @@ var coreCategoryTable10 = []aliasEntry{
 	// `logistics` above, so the bare "сборщик" here only reaches the assemblers.
 	{"production worker", "manufacturing"},
 	{"production technician", "manufacturing"},
+	{"manufacturing production coordinator", "manufacturing"},
+	{"plant production coordinator", "manufacturing"},
 	{"production lead", "manufacturing"},
 	{"production line", "manufacturing"},
 	{"line operator", "manufacturing"},
@@ -175,6 +183,10 @@ var coreCategoryTable10 = []aliasEntry{
 	{"food & beverage manager", "hospitality"},
 	{"f&b manager", "hospitality"},
 	{"catering manager", "hospitality"},
+	{"catering attendant", "hospitality"},
+	{"flight catering", "hospitality"},
+	{"airline catering", "hospitality"},
+	{"in-flight catering", "hospitality"},
 	{"bar manager", "hospitality"},
 	{"hotel manager", "hospitality"},
 	{"laundry attendant", "hospitality"},
@@ -205,6 +217,8 @@ var coreCategoryTable10 = []aliasEntry{
 	{"shop manager", "retail"},
 	{"retail manager", "retail"},
 	{"retail assistant manager", "retail"},
+	{"store assistant manager", "retail"},
+	{"assistant store manager", "retail"},
 	// German retail. The gender forms are separate words; "/in", "*in" and "(m/w/d)"
 	// are word boundaries and need nothing. An apprenticeship names the role it trains
 	// for ("Ausbildung Kaufmann im Einzelhandel"), so it resolves through the role;

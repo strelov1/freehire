@@ -18,7 +18,7 @@ package skillvec
 // occupied (each 256 dimensions costs gigabytes of index at catalogue scale). Widening
 // it later requires a full rebuild, and until that finishes the index rejects every
 // document carrying the new width.
-const Dimensions = 1280
+const Dimensions = 1536
 
 // positions indexes the registry for lookup.
 var positions = func() map[string]int {
