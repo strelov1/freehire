@@ -457,7 +457,6 @@ func (s *Store) read(ctx context.Context, userID int64) ([]byte, time.Time, erro
 	defer rc.Close()
 	data, err := io.ReadAll(rc)
 	if err != nil {
-		// MinIO/S3 GetObject is lazy: a missing key often surfaces only on the first read.
 		if blobstore.IsNotFound(err) {
 			return nil, time.Time{}, ErrNotStored
 		}
