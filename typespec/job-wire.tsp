@@ -49,6 +49,9 @@ model Job {
   /** Origin slug — the ATS or board this posting was crawled from. */
   source?: string;
 
+  /** Origin category (`ats`, `company`, `aggregator`, or `social`), when classified. */
+  source_type?: string;
+
   /** The source's own identifier for the posting. */
   external_id?: string;
 
