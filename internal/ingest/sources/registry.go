@@ -77,6 +77,9 @@ func All(c HTTPClient) map[string]Source {
 			// keyless JSON POST to the shared hiring host returns the whole listing page
 			// (descriptions included), pages walked to the natural end.
 			NewWorkllama(c),
+			// SourceFlow: UK recruitment-agency website platform; board = the agency site's host.
+			// One keyless JSON POST per 50-row page returns full descriptions, walked to total_size.
+			NewSourceflow(c),
 			NewSolides(c),
 			ats.NewPersonio(c),
 			NewPeopleForce(c),
