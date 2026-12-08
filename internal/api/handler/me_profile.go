@@ -73,6 +73,12 @@ type derivedLocation struct {
 	Cities    []string `json:"cities"`
 }
 
+type profileCVBlock struct {
+	resumeextract.Professional
+	// Preserve an explicitly entered zero on the wire.
+	TotalYears *int `json:"total_years,omitempty"`
+}
+
 // profileOut maps a stored profile to its wire shape (no user id). skills are canonical
 // lowercase tokens; location_preferences is the stored block, or null when none was set.
 //
@@ -83,7 +89,7 @@ type derivedLocation struct {
 //
 // The cv and location blocks are mapped through their JSON so the wire form stays what the
 // domain types marshal; the assistant's profile tool shares them and keeps its own types.
-func profileOut(p userprofile.Profile, cv *resumeextract.Professional, loc *derivedLocation) (apigen.Profile, error) {
+func profileOut(p userprofile.Profile, cv *profileCVBlock, loc *derivedLocation) (apigen.Profile, error) {
 	out := apigen.Profile{
 		Specializations:   p.Specializations,
 		Skills:            p.Skills,
@@ -121,11 +127,12 @@ func profileOut(p userprofile.Profile, cv *resumeextract.Professional, loc *deri
 // structuredCV reads the caller's structured résumé as its contact-free projection, or nil
 // when there is none. Best-effort: an unconfigured reader or failing lookup degrades to a
 // null cv block rather than denying the caller their own profile.
-func (h *profileHandlers) structuredCV(ctx context.Context, userID int64) *resumeextract.Professional {
+func (h *profileHandlers) structuredCV(ctx context.Context, userID int64) *profileCVBlock {
 	// The structure still owns education, languages, the summary and the years estimate and
 	// is read best-effort: absent or stale, the caller loses those sections, not the block.
 	// The work history comes from the bank either way.
 	var structured resumeextract.Structured
+	var totalYearsSet bool
 	if h.resume != nil {
 		if stored, ok, err := h.resume.Structured(ctx, userID); err == nil && ok {
 			structured = stored
@@ -134,6 +141,7 @@ func (h *profileHandlers) structuredCV(ctx context.Context, userID int64) *resum
 		// semantic-body fields, the same precedence GetResume composes with.
 		if owned, err := h.resume.CandidateOwned(ctx, userID); err == nil {
 			owned.ApplyBody(&structured)
+			totalYearsSet = owned.TotalYearsSet
 		}
 	}
 
@@ -149,15 +157,19 @@ func (h *profileHandlers) structuredCV(ctx context.Context, userID int64) *resum
 			professional = composed
 		}
 	}
+	var totalYears *int
+	if totalYearsSet || professional.TotalYears > 0 {
+		totalYears = &professional.TotalYears
+	}
 	// Nothing known at all reads as no CV: an empty object would tell an agent there is a
 	// profile to work from. Summary/Languages/Certifications are checked too, since a
 	// candidate can set them via the owned-overlay editors without any CV parse.
-	if len(professional.Experience) == 0 && len(professional.Education) == 0 &&
+	if totalYears == nil && len(professional.Experience) == 0 && len(professional.Education) == 0 &&
 		professional.Headline == "" && professional.Summary == "" &&
 		len(professional.Languages) == 0 && len(professional.Certifications) == 0 {
 		return nil
 	}
-	return &professional
+	return &profileCVBlock{Professional: professional, TotalYears: totalYears}
 }
 
 // profileError maps the user-profile sentinels onto HTTP: an unknown or over-long
