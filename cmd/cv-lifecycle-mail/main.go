@@ -192,6 +192,7 @@ func newContent(cfg config.Settings, queries *db.Queries) (*cvlifecycle.Content,
 		Bucket:    cfg.S3Bucket,
 		AccessKey: cfg.S3AccessKey,
 		SecretKey: cfg.S3SecretKey,
+		Region:    cfg.S3Region,
 	})
 	if err != nil {
 		return nil, err

@@ -84,6 +84,7 @@
     >
       <JobSourceRow
         source={job.source}
+        sourceType={job.source_type}
         externalId={job.external_id}
         jobUrl={job.source_url ?? job.url ?? ''}
         manuallyAdded={job.manually_added}

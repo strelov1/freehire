@@ -135,7 +135,7 @@
     {
       icon: Bot,
       title: 'MCP server',
-      body: 'Let Claude, ChatGPT, Cursor or your own agent search the catalogue through the Model Context Protocol.',
+      body: 'Let Claude, ChatGPT, Grok Build or your own agent search the catalogue through the Model Context Protocol.',
       href: resolve('/mcp'),
       cta: 'Connect over MCP',
     },

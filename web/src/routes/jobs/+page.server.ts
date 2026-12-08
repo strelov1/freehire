@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { ApiError } from '#lib/api.js';
-import { serverApi } from '#lib/server/api.js';
+import { serverApi, throwSearchPageError } from '#lib/server/api.js';
 import { pageExists, pageOffset, pageWithinWindow, parsePage } from '#lib/pagination.js';
 import type { PageServerLoad } from './$types';
 
@@ -16,7 +16,7 @@ const LIMIT = 20;
 // pagination URL shared while it did still resolves — the homepage loader 301s them
 // here — so this route inherits an audience that has been linking to it under the
 // other path for a year.
-export const load: PageServerLoad = async ({ url, fetch, request }) => {
+export const load: PageServerLoad = async ({ url, fetch, request, setHeaders }) => {
   const params = new URLSearchParams(url.searchParams);
   // `page` addresses the feed rather than filtering it; the API would ignore it,
   // and leaving it in would make it part of what the client seeds its filters from.
@@ -41,7 +41,7 @@ export const load: PageServerLoad = async ({ url, fetch, request }) => {
     .catch((cause: unknown) => {
       // Search validates the URL's query. A refusal is a bad request, not a broken page.
       if (cause instanceof ApiError && cause.status === 400) error(400, cause.message);
-      throw cause;
+      throwSearchPageError(cause, setHeaders);
     });
   // See the collections loader: a page past the last one the matches fill is an
   // empty, self-canonical 200 — a soft 404 dressed as a listing. Page 1 always

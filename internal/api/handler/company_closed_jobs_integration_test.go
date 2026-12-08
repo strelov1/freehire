@@ -26,7 +26,7 @@ func TestCompanyClosedJobs(t *testing.T) {
 		ext := fmt.Sprintf("acme-closed-%d", i)
 		if _, err := pool.Exec(ctx,
 			`INSERT INTO jobs (source, external_id, url, title, public_slug, company_slug, posted_at, closed_at)
-			 VALUES ('test', $1, 'https://e.test/'||$1, 'Engineer', $1, 'acme', now() - make_interval(days => $2), now())`,
+			 VALUES ('greenhouse', $1, 'https://e.test/'||$1, 'Engineer', $1, 'acme', now() - make_interval(days => $2), now())`,
 			ext, i); err != nil {
 			t.Fatalf("seed job: %v", err)
 		}
@@ -48,8 +48,9 @@ func TestCompanyClosedJobs(t *testing.T) {
 		}
 		var body struct {
 			Data []struct {
-				Slug     string  `json:"public_slug"`
-				ClosedAt *string `json:"closed_at"`
+				Slug       string  `json:"public_slug"`
+				ClosedAt   *string `json:"closed_at"`
+				SourceType string  `json:"source_type"`
 			} `json:"data"`
 			Meta struct {
 				HasMore bool `json:"has_more"`
@@ -61,6 +62,9 @@ func TestCompanyClosedJobs(t *testing.T) {
 		for _, j := range body.Data {
 			if j.ClosedAt == nil {
 				t.Errorf("job %s carries no closed_at", j.Slug)
+			}
+			if j.SourceType != "ats" {
+				t.Errorf("job %s source_type = %q, want ats", j.Slug, j.SourceType)
 			}
 			slugs = append(slugs, j.Slug)
 		}

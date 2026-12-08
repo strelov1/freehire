@@ -40,12 +40,14 @@ const ROUTE_LIMITS = {
   '/companies/[slug]': 275_900,
   // The CV-first flow replaced the seven-step tour on 2026-11-12: 180.9 kB measured, plus ~10%.
   '/onboarding': 199_000,
-  '/my/tracking': 315_700,
+  // The expanded skill catalogue measures 316.49 kB on this route.
+  '/my/tracking': 317_500,
   '/agents': 312_200,
   // 2026-11-30: svelte 5.59.1 adds 210 B; 178.2 kB: the measured 177.19 kB plus ~1 kB of room.
   // 2026-12-01: the reference documents checkout's source/from params; 179.3 kB: the measured 178.28 kB plus ~1 kB of room.
-  // The L&D categories and skill labels bring the shared client bundle to 179,304 B.
-  '/docs/api': 179_500,
+  // Shared API client changes put the docs route at 179.6 kB brotli before the dictionary expansion.
+  // The expanded skill catalogue adds about 2 kB to that route.
+  '/docs/api': 182_800,
 };
 
 function fail(message) {

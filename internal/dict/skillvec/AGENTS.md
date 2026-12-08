@@ -35,18 +35,24 @@ before that reuse would read the new skill's weight at the old skill's slot.
 quietly ranking as absent — it has no position until the registry is regenerated.
 
 ## Dimensions
-`Dimensions` (1280) is wider than the dictionary (1068 after the 2026-10 enrichment-
-mining batch) so growth needs no re-declaration. It is NOT free: Meilisearch stores the
-declared width whether or not the tail is occupied, and at catalogue scale each 256
-dimensions costs roughly 2.5 GB of index. Changing it forces a full rebuild, and until
-that rebuild finishes the index rejects every document carrying the new width.
+`Dimensions` (1536) is wider than the dictionary so growth needs no re-declaration. It
+is NOT free: Meilisearch stores the declared width whether or not the tail is occupied,
+and at catalogue scale each 256 dimensions costs roughly 2.5 GB of index. Changing it
+forces a full rebuild, and until that rebuild finishes the index rejects every document
+carrying the new width.
 
 **The registry never gives a position back** — a retired skill keeps its slot by design
 (see the rule above). It was widened from 1024 to 1280 in 2026-10, when a single mining
-batch of 142 canonicals met 98 free slots. A mining run that expects to add a hundred
-canonicals should check `RegistrySize()` against `Dimensions` BEFORE curating, not after:
-crossing it is not a bigger diff, it is a full reindex with a window where the live index
-rejects writes and the match sort fails.
+batch of 142 canonicals met 98 free slots, and from 1280 to 1536 in 2026-12, when the
+requested-skills batch took the registry past 1279. A mining run that expects to add a
+hundred canonicals should check `RegistrySize()` against `Dimensions` BEFORE curating,
+not after: crossing it is not a bigger diff, it is a full reindex.
+
+**The 1280 → 1536 rollout window.** `LegacyDimensions` (1280) keeps the old width
+readable while the live index still declares it: `search.Client` reads the live
+embedder width and writes `LegacyJobVector` / queries with `LegacyProfileVector` until
+the rebuild is promoted. Skills positioned past slot 1278 carry no weight in the old
+index. Remove the legacy pair once production runs the 1536-wide index.
 
 **Do not trust the number in this paragraph — run `go generate ./internal/dict/skillvec/`
 and read what it prints.** These counts have gone stale twice now, most recently when

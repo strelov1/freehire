@@ -1,7 +1,7 @@
 import { fromForeignCodeOnly, installErrorListeners } from '#lib/errorTelemetry.js';
 import { webErrorTelemetry as telemetry } from '#lib/webErrorTelemetry.js';
 import { startTrackersIfAllowed } from '#lib/trackers.js';
-import { claimModuleReload } from '#lib/moduleReload.js';
+import { claimModuleReload, claimModuleReport } from '#lib/moduleReload.js';
 import { isModuleLoadFailure } from '#lib/transientNoise.js';
 import type { HandleClientError } from '@sveltejs/kit/hooks';
 
@@ -24,16 +24,22 @@ if (telemetry) {
  *  code to quote (shown by +error.svelte, sent as `error.id`). A failed module load usually
  *  means stale cached markup or chunks, so the page reloads once (claimModuleReload stops a
  *  loop) without a report; only a failure the reload did not cure is reported, even though
- *  it reads as transient noise. Reporting the first failure as well turned every headless
- *  client whose chunk requests fail into one error per page view. A stack the foreign-code
- *  filter rejects is not reported: an extension wrapping appendChild throws inside our
- *  hydration, which lands here rather than on the window listeners. */
+ *  it reads as transient noise, and only once per URL per window (claimModuleReport): a
+ *  client reopening the same broken page would otherwise report it on every load. Reporting
+ *  the first failure as well turned every headless client whose chunk requests fail into
+ *  one error per page view. A stack the foreign-code filter rejects is not reported: an
+ *  extension wrapping appendChild throws inside our hydration, which lands here rather than
+ *  on the window listeners. */
 export const handleError: HandleClientError = ({ error }) => {
   const id = Math.random().toString(36).slice(2, 10); // a lookup code, not a secret
   const moduleLoad = isModuleLoadFailure(error);
-  if (moduleLoad && claimModuleReload(sessionStorageOrUndefined(), location.href, Date.now())) {
-    location.reload();
-    return { id };
+  if (moduleLoad) {
+    const store = sessionStorageOrUndefined();
+    if (claimModuleReload(store, location.href, Date.now())) {
+      location.reload();
+      return { id };
+    }
+    if (!claimModuleReport(store, location.href, Date.now())) return { id };
   }
   if (!fromForeignCodeOnly(error)) telemetry?.capture(error, { errorId: id, reportNoise: moduleLoad });
   return { id };

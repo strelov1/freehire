@@ -97,9 +97,14 @@ func (b boardCoverage) Match(u *url.URL) bool {
 // vacancy) — the caller should record the link rather than retry. A non-nil error is a board
 // fetch failure, which is worth retrying and must not be mistaken for "no such vacancy".
 func (b boardCoverage) Resolve(ctx context.Context, raw string) (sources.Job, bool, error) {
-	source, board, _, ok := atsboard.Recognize(raw)
+	source, board, canonical, ok := atsboard.Recognize(raw)
 	if !ok || board == "" {
 		return sources.Job{}, false, nil
+	}
+	// The WorkLLama vanity path embeds the posting ID in a slug on another host.
+	// The recognizer already extracted the exact posting URL for this board.
+	if source == "workllama" {
+		raw = canonical
 	}
 	return ResolveOnBoard(ctx, b.reg, b.catalog, source, board, raw)
 }
