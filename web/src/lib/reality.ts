@@ -2,14 +2,15 @@ import type { Reality } from './generated/contracts';
 
 /** A rendered job-reality badge: a tone and a compact chip label, plus two fuller
  *  strings. `tooltip` is the complete justification (age + evidence) shown on hover;
- *  `evidence` is the same minus the age the label already carries, so the detail view
- *  can show complementary facts without repeating "Open N days". `null` means show no
+ *  `evidence` is the same facts minus the age the label already carries, one entry per
+ *  fact, so the detail view can show them without repeating "Open N days" and can keep
+ *  each one whole when the line wraps. `null` means show no
  *  badge (a fresh or unclassified job). We state facts, never a bare accusation. */
 export interface RealityBadge {
   tone: 'warn' | 'muted';
   label: string;
   tooltip: string;
-  evidence: string;
+  evidence: string[];
 }
 
 /** evidenceParts is the observable evidence behind a non-fresh classification,
@@ -27,9 +28,8 @@ function evidenceParts(r: Reality): string[] {
  *  nothing to show (fresh or missing). */
 export function realityBadge(reality?: Reality | null): RealityBadge | null {
   if (!reality || reality.class === 'fresh') return null;
-  const parts = evidenceParts(reality);
-  const evidence = parts.join(' · ');
-  const tooltip = [`Open ${reality.age_days} days`, ...parts].join(' · ');
+  const evidence = evidenceParts(reality);
+  const tooltip = [`Open ${reality.age_days} days`, ...evidence].join(' · ');
   if (reality.class === 'likely-evergreen') {
     return { tone: 'warn', label: 'Likely evergreen', tooltip, evidence };
   }

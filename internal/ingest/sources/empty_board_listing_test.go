@@ -27,6 +27,7 @@ var emptyBoardListingAdapters = map[string]struct {
 	"bamboohr":       {func(f *fakeHTTP) Source { return ats.NewBambooHR(f) }, `{"meta":{"totalCount":0},"result":[]}`, []string{`{}`, `{"meta":{"totalCount":0}}`, `{"result":null}`}},
 	"workday":        {func(f *fakeHTTP) Source { return NewWorkday(f) }, `{"total":0,"jobPostings":[],"facets":[]}`, []string{`{}`, `{"total":0}`, `{"jobPostings":null}`, `{"total":5,"jobPostings":[]}`}},
 	"beehire":        {func(f *fakeHTTP) Source { return NewBeehire(f) }, `{"campaigns":[]}`, []string{`{}`, `{"campaigns":null}`}},
+	"sourceflow":     {func(f *fakeHTTP) Source { return NewSourceflow(f) }, `{"total_size":0,"results":[],"histogram_results":[],"metadata":{}}`, []string{`{}`, `{"total_size":0}`, `{"results":null}`, `{"results":[]}`, `{"total_size":5,"results":[]}`}},
 	"seamlesshiring": {func(f *fakeHTTP) Source { return NewSeamlessHiring(f) }, `{"status":"success","status_code":200,"data":{"jobs":{"data":[],"total":0,"current_page":1,"last_page":1,"per_page":100}}}`, []string{`{}`, `{"status":"success","status_code":200,"data":null}`, `{"status":"success","status_code":200,"data":{"jobs":null}}`, `{"status":"success","status_code":200,"data":{"jobs":{"total":0,"current_page":1,"last_page":1,"per_page":100,"data":null}}}`}},
 }
 
@@ -96,6 +97,9 @@ func TestEmptyBoardListingProvidersAreCheckedCompleteListings(t *testing.T) {
 func emptyBoardEntry(provider string) CompanyEntry {
 	if provider == "idealtraits" {
 		return CompanyEntry{Company: "Acme", Board: "8739"}
+	}
+	if provider == "sourceflow" {
+		return CompanyEntry{Company: "Acme", Board: "www.acme.co.uk"}
 	}
 	if provider == "workday" {
 		return CompanyEntry{Company: "Acme", Board: "acme.wd1.myworkdayjobs.com/Careers"}
