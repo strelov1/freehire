@@ -3,10 +3,12 @@ package sources
 import (
 	"context"
 	"fmt"
+	"html"
+	"slices"
 	"strings"
 	"time"
 
-	"golang.org/x/net/html"
+	xhtml "golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -53,10 +55,10 @@ func (s remJobs) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	return jobs, nil
 }
 
-func parseRemJobs(root *html.Node) []Job {
+func parseRemJobs(root *xhtml.Node) []Job {
 	jobs := []Job{}
-	kit.Walk(root, func(node *html.Node) bool {
-		if node.Type == html.ElementNode && node.Data == "li" {
+	kit.Walk(root, func(node *xhtml.Node) bool {
+		if node.Type == xhtml.ElementNode && node.Data == "li" {
 			if job, ok := parseRemJobsCard(node); ok {
 				jobs = append(jobs, job)
 				return false
@@ -67,12 +69,13 @@ func parseRemJobs(root *html.Node) []Job {
 	return jobs
 }
 
-func parseRemJobsCard(card *html.Node) (Job, bool) {
-	var heading, link, location *html.Node
+func parseRemJobsCard(card *xhtml.Node) (Job, bool) {
+	var heading, link, location *xhtml.Node
 	var company string
+	var labels []string
 	var postedAt *time.Time
-	kit.Walk(card, func(node *html.Node) bool {
-		if node.Type != html.ElementNode {
+	kit.Walk(card, func(node *xhtml.Node) bool {
+		if node.Type != xhtml.ElementNode {
 			return true
 		}
 		switch node.Data {
@@ -85,6 +88,12 @@ func parseRemJobsCard(card *html.Node) (Job, bool) {
 		case "p":
 			if link != nil && company == "" {
 				company = kit.TextContent(node)
+			}
+		case "span":
+			if slices.Contains(strings.Fields(kit.Attr(node, "class")), "bg-chip") {
+				if label := kit.TextContent(node); label != "" {
+					labels = append(labels, label)
+				}
 			}
 		case "time":
 			if link != nil && node.Parent != nil {
@@ -102,18 +111,21 @@ func parseRemJobsCard(card *html.Node) (Job, bool) {
 		return Job{}, false
 	}
 	var place strings.Builder
-	for node := location.FirstChild; node != nil && node.Type == html.TextNode; node = node.NextSibling {
+	for node := location.FirstChild; node != nil && node.Type == xhtml.TextNode; node = node.NextSibling {
 		place.WriteString(node.Data)
 	}
 	path := kit.Attr(link, "href")
+	workLocation := strings.TrimSpace(place.String())
+	preview := strings.Join(append([]string{title + " at " + company, workLocation}, labels...), " · ")
 	return Job{
-		ExternalID: firstSubmatch(remJobsPostingPath, path),
-		URL:        remJobsOrigin + path,
-		Title:      title,
-		Company:    company,
-		Location:   strings.TrimSpace(place.String()),
-		Remote:     true,
-		WorkMode:   "remote",
-		PostedAt:   postedAt,
+		ExternalID:  firstSubmatch(remJobsPostingPath, path),
+		URL:         remJobsOrigin + path,
+		Title:       title,
+		Company:     company,
+		Location:    workLocation,
+		Description: "<p>" + html.EscapeString(preview) + "</p>",
+		Remote:      true,
+		WorkMode:    "remote",
+		PostedAt:    postedAt,
 	}, true
 }

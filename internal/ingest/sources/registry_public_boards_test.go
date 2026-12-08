@@ -54,6 +54,7 @@ func TestPublicBoardParsers(t *testing.T) {
 		const path = "/job/example/software-engineer-0000000000000001"
 		root := publicBoardHTML(t, `<ul><li>
 			<h3><a href="`+path+`">Software Engineer</a></h3><p><span>Example</span></p>
+			<span class="rounded bg-chip">Software engineering</span>
 			<p><span>Remote, Worldwide<span> · </span><time datetime="2026-01-01T13:00:00Z">today</time></span></p>
 			</li></ul>`)
 		jobs := parseRemJobs(root)
@@ -62,7 +63,8 @@ func TestPublicBoardParsers(t *testing.T) {
 		}
 		job := jobs[0]
 		if job.ExternalID != "0000000000000001" || job.URL != remJobsOrigin+path || job.Company != "Example" ||
-			job.Location != "Remote, Worldwide" || job.PostedAt == nil || !job.Remote || job.ExternalApplyURL != "" {
+			job.Location != "Remote, Worldwide" || job.PostedAt == nil || !job.Remote || job.ExternalApplyURL != "" ||
+			job.Description != "<p>Software Engineer at Example · Remote, Worldwide · Software engineering</p>" {
 			t.Fatalf("unexpected preview: %+v", job)
 		}
 	})
