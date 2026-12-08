@@ -156,7 +156,7 @@ var engineeringPhraseAliases1 = []phraseAlias{
 	{"reverse engineering", "reverse-engineering"},
 	{"iso 27001", "iso-27001"}, {"iso27001", "iso-27001"},
 	{"soc 2", "soc-2"},
-	{"mitre att&ck", "mitre-attack"}, {"mitre attack", "mitre-attack"}, {"mitre attck", "mitre-attack"},
+	{"mitre att&ck", "mitre-attack"}, {"mitre attack", "mitre-attack"},
 	// embedded / systems
 	{"embedded linux", "embedded-linux"},
 	{"embedded software", "embedded-software"},

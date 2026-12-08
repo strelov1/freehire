@@ -2,7 +2,9 @@ package skilltag
 
 import "github.com/strelov1/freehire/internal/platform/regexp"
 
-var nonAudioSoundDesignRE = regexp.MustCompile(`\bsound[-_\s]+design[-_\s]+(?:principles|choices|decisions|practices)\b`)
+var adjectiveSoundDesignRE = regexp.MustCompile(`\b(?:a|the)[-_\s]+sound[-_\s]+design[-_\s]+for\b`)
+var audioDesignContextRE = regexp.MustCompile(`\b(?:audio|foley|sound[-_\s]+effects|recording|mixing|video[-_\s]+games?|music|acoustics)\b`)
+var softwareDesignContextRE = regexp.MustCompile(`\b(?:software|distributed[-_\s]+systems?|microservices?|backend|frontend|apis?|cloud|object[-_\s]+oriented|codebase|application[-_\s]+architecture)\b`)
 var brandSystemDesignRE = regexp.MustCompile(`\bbrand[-_\s]+system[-_\s]+design\b`)
 
 var requestedOccupationalPhraseAliases = []phraseAlias{
@@ -134,6 +136,8 @@ var requestedOccupationalPhraseAliases = []phraseAlias{
 }
 
 var requestedTechnicalPhraseAliases = []phraseAlias{
+	{"mitre attck", "mitre-attack"},
+	{"google agent development kit adk", "google-adk"},
 	{"allure report", "allure"},
 	{"allure testops", "allure"},
 	{"allure framework", "allure"},

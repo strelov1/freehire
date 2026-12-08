@@ -312,7 +312,6 @@ var engineeringPhraseAliases2 = []phraseAlias{
 	{"draw.io", "draw-io"}, {"diagrams.net", "draw-io"},
 	{"amo crm", "amocrm"},
 	{"google adk", "google-adk"}, {"agent development kit", "google-adk"},
-	{"google agent development kit adk", "google-adk"},
 	{"palo alto firewall", "palo-alto-networks"}, {"palo alto firewalls", "palo-alto-networks"},
 	{"pan-os", "palo-alto-networks"}, {"pan os", "palo-alto-networks"},
 	{"prince 2", "prince2"},

@@ -281,6 +281,8 @@ func TestParse_CatalogAndRequestedAliases(t *testing.T) {
 		{"Game Audio Software Engineer", "software_engineering"},
 		{"Game Audio", "creative"},
 		{"Executive Assistant to the Legal Executive", "administration"},
+		{"Executive Assistant to the Legal Advisor", "administration"},
+		{"Legal Advisor", "legal"},
 		{"Flight Catering Assistant", "hospitality"},
 		{"Bardeur H/F", "skilled_trades"},
 		{"Boulanger - Boulangère H/F", "manufacturing"},

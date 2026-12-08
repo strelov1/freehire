@@ -71,30 +71,40 @@ func TestIntegration_RebuildPromotesWiderSkillVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	const oldDimensions = 1280
-	awaitOK(t, ctx, c, func() (*meilisearch.TaskInfo, error) {
-		return c.facet.UpdateEmbedders(ctx, map[string]meilisearch.Embedder{
-			SkillEmbedder: {Source: meilisearch.UserProvidedEmbedderSource, Dimensions: oldDimensions},
-		})
-	})
-	oldVector := make([]float32, oldDimensions)
-	oldVector[0] = 1
-	awaitOK(t, ctx, c, func() (*meilisearch.TaskInfo, error) {
-		return c.facet.AddDocuments(ctx, []map[string]any{
-			{"id": 1, "title": "Previous document", "_vectors": map[string][]float32{SkillEmbedder: oldVector}},
-		}, nil)
-	})
-
 	const newSkill = "systems-analysis"
 	position, ok := skillvec.Position(newSkill)
-	if !ok || position < oldDimensions {
-		t.Fatalf("%s position = %d, want a new slot at or above %d", newSkill, position, oldDimensions)
+	if !ok || position < skillvec.LegacyDimensions {
+		t.Fatalf("%s position = %d, want a position outside the old index", newSkill, position)
+	}
+
+	awaitOK(t, ctx, c, func() (*meilisearch.TaskInfo, error) {
+		return c.facet.UpdateEmbedders(ctx, map[string]meilisearch.Embedder{
+			SkillEmbedder: {Source: meilisearch.UserProvidedEmbedderSource, Dimensions: skillvec.LegacyDimensions},
+		})
+	})
+
+	legacy, err := FromJob(db.Job{
+		ID: 1, Title: "Go Engineer", PublicSlug: "go-engineer", Skills: []string{"go", newSkill},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
 	}
 	doc, err := FromJob(db.Job{
 		ID: 2, Title: "Systems Analyst", PublicSlug: "systems-analyst", Skills: []string{newSkill},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
+	}
+	profile := skillvec.ProfileVector([]string{"go", newSkill})
+	if err := c.IndexJobs(ctx, []JobDocument{legacy, doc}); err != nil {
+		t.Fatalf("write to the old index: %v", err)
+	}
+	old, err := c.Search(ctx, SearchParams{Vector: profile, Limit: 10})
+	if err != nil || len(old.Hits) == 0 || old.Hits[0].ID != legacy.ID {
+		t.Fatalf("vector search on the old index = %v, %v; want document %d first", old.Hits, err, legacy.ID)
+	}
+	if len(legacy.Vectors.Skills) != skillvec.Dimensions {
+		t.Fatal("the live write modified the caller's document for the wider rebuild")
 	}
 
 	r := c.NewFacetRebuild()
@@ -108,12 +118,15 @@ func TestIntegration_RebuildPromotesWiderSkillVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := c.Search(ctx, SearchParams{Vector: skillvec.ProfileVector([]string{newSkill}), Limit: 10})
+	res, err := c.Search(ctx, SearchParams{Vector: profile, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(res.Hits) != 1 || res.Hits[0].ID != doc.ID {
 		t.Fatalf("vector search after promotion = %v, want document %d", res.Hits, doc.ID)
+	}
+	if err := c.IndexJobs(ctx, []JobDocument{legacy}); err != nil {
+		t.Fatalf("write to the wider index: %v", err)
 	}
 }
 
