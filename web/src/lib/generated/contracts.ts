@@ -176,6 +176,7 @@ surfaces from drifting.
 export interface Job {
   public_slug: string;
   source: string;
+  source_type?: string;
   /**
    * ManuallyAdded marks a hand-curated posting added by a moderator (created_by set),
    * decoupled from Source. The authoring user id is never exposed.

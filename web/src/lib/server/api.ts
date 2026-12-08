@@ -1,5 +1,6 @@
 import { API_INTERNAL_URL, SSR_API_TIMEOUT_MS } from '$app/env/private';
-import { createApi } from '#lib/api.js';
+import { error, type RequestEvent } from '@sveltejs/kit';
+import { ApiError, createApi } from '#lib/api.js';
 import { withDailyFacetCache, withFacetCache } from './facetCache.js';
 
 /** Build an API client for use inside a SvelteKit server `load` or endpoint.
@@ -24,6 +25,14 @@ export function serverApi(fetchImpl: typeof fetch, cookie?: string | null) {
     facetCounts: withFacetCache(api.facetCounts),
     facetCountsDaily: withDailyFacetCache(api.facetCounts),
   };
+}
+
+export function throwSearchPageError(cause: unknown, setHeaders: RequestEvent['setHeaders']): never {
+  if (cause instanceof ApiError && cause.status === 503) {
+    setHeaders({ 'retry-after': '10' });
+    error(503, 'Job search is busy. Reload this page in a moment.');
+  }
+  throw cause;
 }
 
 /** How long a server-side API call may take before it is aborted. Every SSR call is

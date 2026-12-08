@@ -4878,6 +4878,10 @@
             "type": "string",
             "description": "Origin slug — the ATS or board this posting was crawled from."
           },
+          "source_type": {
+            "type": "string",
+            "description": "Origin category (`ats`, `company`, `aggregator`, or `social`), when classified."
+          },
           "external_id": {
             "type": "string",
             "description": "The source's own identifier for the posting."
