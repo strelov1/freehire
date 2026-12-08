@@ -45,6 +45,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/llm"
 	"github.com/strelov1/freehire/internal/platform/observability"
 	"github.com/strelov1/freehire/internal/search/embedprogress"
+	"github.com/strelov1/freehire/internal/search/feed"
 	"github.com/strelov1/freehire/internal/search/search"
 	"github.com/strelov1/freehire/internal/search/suggest"
 
@@ -331,6 +332,12 @@ func runServer(cfg config.Settings) error {
 	embedProgress := embedprogress.NewSampler(db.New(pool), cache.NewRedisCache(redisClient), time.Now)
 	go embedProgress.Run(ctx, embedprogress.SampleInterval)
 
+	var feedSnapshot *feed.IndexSnapshot
+	if cfg.MeFeedEnabled {
+		feedSnapshot = feed.NewIndexSnapshot(db.New(pool))
+		go feedSnapshot.Run(ctx)
+	}
+
 	// Postings served to agents, logged for cmd/rollup-views (internal/application/agentview).
 	// Closed explicitly after app.Shutdown below, not deferred: a Write after Close panics,
 	// and only once the server has stopped serving can none arrive.
@@ -378,6 +385,7 @@ func runServer(cfg config.Settings) error {
 		OAuthRegistry:                  oauthRegistry,
 		AuthV2Enabled:                  cfg.AuthV2Enabled,
 		MeFeedEnabled:                  cfg.MeFeedEnabled,
+		FeedIndexSnapshot:              feedSnapshot,
 		MobileAuthCallbacks:            cfg.MobileAuthCallbacks,
 		RecentAuthTTL:                  cfg.RecentAuthTTL,
 		AppleNative:                    appleNative,
