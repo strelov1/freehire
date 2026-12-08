@@ -82,6 +82,22 @@ describe('Apply my profile', () => {
   );
 });
 
+it('keeps the exact experience stop while adjusting the slider', async () => {
+  const store = new FilterStore(new URLSearchParams('experience_years_max=4'));
+  render(FilterModal, { store, open: true, onClose() {} });
+  await fireEvent.click(screen.getByRole('button', { name: /^Experience/ }));
+  const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Maximum years of experience' });
+  const step = slider.valueAsNumber;
+
+  await fireEvent.input(slider, { target: { value: String(step + 1) } });
+  expect(slider.getAttribute('aria-valuetext')).toBe('Up to 5 years');
+  expect(slider).toHaveProperty('value', String(step + 1));
+
+  await fireEvent.input(slider, { target: { value: String(step + 2) } });
+  expect(slider.getAttribute('aria-valuetext')).toBe('Up to 8 years');
+  expect(slider).toHaveProperty('value', String(step + 2));
+});
+
 describe('Learning & Development specializations', () => {
   it('applies all four roles as one filter and preserves unrelated selections', async () => {
     const store = new FilterStore(

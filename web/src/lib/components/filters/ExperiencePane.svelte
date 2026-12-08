@@ -9,11 +9,13 @@
   // staged filters (`store`).
   let { store, counts, exclude }: { store: StagedFilters; counts: FacetCounts | null; exclude: string[] } = $props();
 
+  let retainedYears = $state<number | null>(null);
+  const isPreset = (years: number | null) => EXPERIENCE_PRESETS.some((preset) => preset.years === years);
   const experienceStops = $derived.by(() => {
-    const years = store.value.experienceYearsMax;
+    const selected = store.value.experienceYearsMax;
+    const years = isPreset(selected) ? retainedYears : selected;
     if (years == null) return EXPERIENCE_PRESETS;
-    const next = EXPERIENCE_PRESETS.findIndex((preset) => preset.years == null || preset.years >= years);
-    if (EXPERIENCE_PRESETS[next]?.years === years) return EXPERIENCE_PRESETS;
+    const next = EXPERIENCE_PRESETS.findIndex((preset) => preset.years == null || preset.years > years);
     return [
       ...EXPERIENCE_PRESETS.slice(0, next),
       { years, label: experienceLabel(years) },
@@ -21,6 +23,13 @@
     ];
   });
   const experienceIndex = $derived(experienceStops.findIndex((stop) => stop.years === store.value.experienceYearsMax));
+
+  function selectExperience(index: number) {
+    const years = store.value.experienceYearsMax;
+    if (!isPreset(years)) retainedYears = years;
+    store.setExperienceYearsMax(experienceStops[index]?.years ?? null);
+  }
+
   const showSeniority = $derived(!exclude.includes('seniority'));
   const showRoleType = $derived(!exclude.includes('role_type'));
 </script>
@@ -64,7 +73,7 @@
     max={experienceStops.length - 1}
     step="1"
     value={experienceIndex}
-    oninput={(e) => store.setExperienceYearsMax(experienceStops[Number(e.currentTarget.value)]?.years ?? null)}
+    oninput={(e) => selectExperience(e.currentTarget.valueAsNumber)}
     aria-label="Maximum years of experience"
     aria-valuetext={experienceLabel(store.value.experienceYearsMax)}
     class="h-6 w-full accent-primary"
