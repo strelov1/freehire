@@ -151,6 +151,10 @@ func (b sitemapBoard) detail(ctx context.Context, loc string) (Job, bool, error)
 		job.ExternalID, job.URL = b.id(loc), loc
 		return job, ok, err
 	}
+	return b.schemaPosting(root, loc)
+}
+
+func (b sitemapBoard) schemaPosting(root *xhtml.Node, loc string) (Job, bool, error) {
 	var p sitemapBoardPosting
 	if !ldJobPosting(root, &p) {
 		return Job{}, false, errNoPosting

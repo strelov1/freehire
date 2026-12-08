@@ -1,6 +1,7 @@
 package sources
 
 import (
+	"errors"
 	"html"
 	"strings"
 	"time"
@@ -26,7 +27,14 @@ func newTechReferrals(c sitemapBoardHTTP) Source {
 		time.Second,
 		120,
 	)
-	board.parsePosting = parseTechReferral
+	schemaPosting := board.schemaPosting
+	board.parsePosting = func(root *xhtml.Node, loc string) (Job, bool, error) {
+		job, ok, err := parseTechReferral(root, loc)
+		if errors.Is(err, errNoPosting) {
+			return schemaPosting(root, loc)
+		}
+		return job, ok, err
+	}
 	return techReferrals{sitemapBoard: board}
 }
 
