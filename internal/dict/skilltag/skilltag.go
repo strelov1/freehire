@@ -334,6 +334,9 @@ var phraseGates = map[string]phraseGate{
 	"training-evaluation":    {excludes: machineLearningMethodRE},
 	"facilitation":           {excludes: paymentFacilitatorRE},
 	"leadership-development": {excludes: leadershipDevelopmentPerkRE},
+	"sound-design":           {excludes: adjectiveSoundDesignRE, requiresContext: audioDesignContextRE.MatchString},
+	"system-design":          {excludes: brandSystemDesignRE, requiresContext: softwareDesignContextRE.MatchString},
+	"solid-principles":       {requiresContext: softwareDesignContextRE.MatchString},
 	// Also a fire drill and a warehouse exercise: "incident response" is the technical
 	// discipline only beside a security context.
 	"incident-response": {requiresContext: incidentResponseContextRE.MatchString},
