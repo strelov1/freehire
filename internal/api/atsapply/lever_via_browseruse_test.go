@@ -81,3 +81,19 @@ func TestSubmittableProvidersOmitsTheCloudAgentInShadowMode(t *testing.T) {
 		t.Errorf("SubmittableProviders() = %v in shadow mode", got)
 	}
 }
+
+// Recruitee's form is on the posting page itself: measured 2026-11-27 on three open live
+// postings (a *.recruitee.com board and a custom careers domain), each answering 200 with
+// <form id="offer-application-form"> and no redirect. So, like Ashby, it needs no URL
+// derivation — the posting URL is the form page.
+func TestCloudAgentTargetIsThePostingURLForRecruitee(t *testing.T) {
+	posting := "https://careers.acme.com/o/staff-backend-engineer"
+
+	got, err := agentTargetURL(autoapply.Claimed{Provider: "recruitee", ExternalID: "acme:2709227", JobURL: posting})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != posting {
+		t.Errorf("agentTargetURL = %q, want the posting URL unchanged", got)
+	}
+}

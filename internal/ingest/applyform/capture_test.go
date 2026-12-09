@@ -13,7 +13,7 @@ func TestCaptureProvidersMatchTheFetcherRegistry(t *testing.T) {
 			t.Errorf("provider %q has a fetcher but is never queued", provider)
 		}
 	}
-	for _, provider := range []string{"greenhouse", "ashby", "workable", "lever"} {
+	for _, provider := range []string{"greenhouse", "ashby", "workable", "lever", "teamtailor"} {
 		if !NeedsRequestCapture(provider) {
 			t.Errorf("NeedsRequestCapture(%q) = false, want true", provider)
 		}

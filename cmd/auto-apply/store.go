@@ -57,6 +57,9 @@ func (s *dbStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]autoapp
 		if r.TailoredCvID != nil {
 			c.TailoredCVID = *r.TailoredCvID
 		}
+		if r.ClaimedAt.Valid {
+			c.ClaimedAt = r.ClaimedAt.Time
+		}
 		out = append(out, c)
 	}
 	return out, nil
@@ -126,6 +129,25 @@ func (s *dbStore) DeadLetterUncertain(ctx context.Context, queueID int64, reason
 	return s.q.MarkAutoApplySubmitUncertain(ctx, db.MarkAutoApplySubmitUncertainParams{ID: queueID, LastError: reason})
 }
 
+// Withdraw is dbStore's half of a closed posting: retire the row and record why, in one
+// statement (WithdrawAutoApplyEntry), fenced on the claim that produced the verdict so a
+// worker whose lease was taken over cannot delete the replacement's attempt. A count of 0
+// means the entry was already gone, reclaimed, or is an uncertain submission neither path may
+// delete — reported rather than assumed away, since the runner would otherwise count a
+// withdrawal that did not happen.
+func (s *dbStore) Withdraw(ctx context.Context, c autoapply.Claimed, reason string) error {
+	withdrawn, err := s.q.WithdrawAutoApplyEntry(ctx, db.WithdrawAutoApplyEntryParams{
+		ID: c.QueueID, Reason: reason, ClaimedAt: pgtype.Timestamptz{Time: c.ClaimedAt, Valid: !c.ClaimedAt.IsZero()},
+	})
+	if err != nil {
+		return err
+	}
+	if withdrawn == 0 {
+		return fmt.Errorf("queue entry %d was not withdrawn: gone, reclaimed or uncertain", c.QueueID)
+	}
+	return nil
+}
+
 // FailCaptcha is Fail's counterpart for the one refusal safe to retry, on captcha_attempts
 // rather than attempts. It shares failed_at: running out of asks is still the entry giving up.
 // The separate counter stops the captcha's generous budget from spending down the one a
@@ -179,6 +201,9 @@ func (s *dbStore) ClaimForPreview(ctx context.Context, batch, leaseSeconds int) 
 		// Never nil in practice, as in Claim.
 		if r.TailoredCvID != nil {
 			c.TailoredCVID = *r.TailoredCvID
+		}
+		if r.ClaimedAt.Valid {
+			c.ClaimedAt = r.ClaimedAt.Time
 		}
 		out = append(out, c)
 	}
