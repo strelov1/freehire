@@ -77,6 +77,7 @@ type contractHandlers struct {
 	*submissionHandlers
 	*trackingHandlers
 	*experienceHandlers
+	*profileTransferHandlers
 	*employerHandlers
 	*referralHandlers
 	*billingHandlers

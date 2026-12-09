@@ -60,6 +60,8 @@ func mcpKeyTools(assistants *assistantHandlers, origin string) []assistant.Tool 
 	// The experience bank and tailored CVs: every route behind them takes a key over REST
 	// (the npm package reaches them so), and each tool runs that route's own handler.
 	all = append(all, assistants.cvMCPTools(origin)...)
+	// The whole profile as JSON: GET /me/profile/export and POST /me/profile/import take a key.
+	all = append(all, assistants.profileTransferMCPTools()...)
 	// The fit analysis and the ATS report: their routes take a key over REST too, and each tool
 	// runs that route's handler, behind the paid gate where the route has one.
 	all = append(all, assistants.fitMCPTools()...)

@@ -49,6 +49,7 @@ func (a *API) mountRoutes(app *fiber.App, api fiber.Router, mw middleware, contr
 	// Its experience-bank and fit-analysis tools run the /me/experience and
 	// /jobs/:slug/match-analysis handlers themselves.
 	h.experienceH = h.experienceHandlers
+	h.transferH = h.profileTransferHandlers
 	h.matchH = h.matchHandlers
 	mountMCP(api, h.assistantHandlers, h.mcpapp)
 	h.jobsHandlers.register(api, mw, contract)
@@ -156,6 +157,7 @@ func (a *API) mountRoutes(app *fiber.App, api fiber.Router, mw middleware, contr
 	h.surveyHandlers.register(api, mw, contract)
 	h.marketPulseHandlers.register(api, mw, contract)
 	h.experienceHandlers.register(api, mw, contract)
+	h.profileTransferHandlers.register(api, mw, contract)
 	h.talentNetworkHandlers.register(api, mw, contract)
 	h.talentCatalogHandlers.register(api, contract)
 

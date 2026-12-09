@@ -652,6 +652,22 @@ type Handler interface {
 	//
 	// POST /me/profile/excluded-companies
 	ExcludeCompany(ctx context.Context, req *ExcludeCompanyRequest) (*ExcludeCompanyOK, error)
+	// ExportProfile implements exportProfile operation.
+	//
+	// The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep or to
+	// load back with `POST /me/profile/import`. Three sections:
+	//
+	//  - `profile`: the job-search preferences (specializations, skills, seniorities, excluded skills,
+	//    sources and companies, job languages, location preferences).
+	//  - `about`: the profile text: headline, summary, total years, languages, certifications, education.
+	//  - `experience`: the experience bank: `employments` (each with its `achievements`) and `unplaced`
+	//    achievements. Every achievement carries its `provenance`.
+	//
+	// A section with nothing in it is left out. Contacts (name, email, phone, links) are never exported.
+	// `400` for an unknown section.
+	//
+	// GET /me/profile/export
+	ExportProfile(ctx context.Context, params ExportProfileParams) (*ExportProfileOK, error)
 	// FileProcessReport implements fileProcessReport operation.
 	//
 	// 409 when the caller already reported this kind.
@@ -1229,6 +1245,26 @@ type Handler interface {
 	//
 	// POST /company-feedback/{id}/hide
 	HideCompanyFeedback(ctx context.Context, params HideCompanyFeedbackParams) error
+	// ImportProfile implements importProfile operation.
+	//
+	// Loads a document in the export's shape, whole or in parts: send any subset of the three sections,
+	// and any subset of the places and achievements.
+	//
+	//  - `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a list); a field
+	//    left out, or `null`, is kept. `location_preferences: null` clears it. Skills the skill dictionary
+	//    does not know are not saved and come back in `not_in_dictionary`.
+	//  - `experience` is additive: a place matches an existing one on company and role (only its blank
+	//    fields are filled), an achievement already in the bank under any spelling is skipped, and nothing
+	//    is deleted. So a large bank can be sent in several calls, and repeating a call changes nothing.
+	//    An achievement's `provenance` can only lower its standing: one marked `agent_inferred` (or with
+	//    an unknown label) stays out of CVs until confirmed; any other is recorded as `manual`.
+	//
+	// Each section is applied on its own; `imported` lists those that landed and `failed` the reason for
+	// any that did not. `400` for a malformed document, `413` past 300 places or 3000 achievements in one
+	// call.
+	//
+	// POST /me/profile/import
+	ImportProfile(ctx context.Context, req jx.Raw) (*ImportProfileOK, error)
 	// ImportWatchlist implements importWatchlist operation.
 	//
 	// Adds the companies the names identify and reports what it could not resolve.

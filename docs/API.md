@@ -3826,6 +3826,136 @@ curl "https://freehire.me/api/v1/me/profile" -H "Authorization: Bearer $FREEHIRE
 }
 ```
 
+### `GET /me/profile/export`
+
+**Auth:** Session or API key
+
+Export your profile and experience bank as JSON.
+
+The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep
+or to load back with `POST /me/profile/import`. Three sections:
+
+- `profile`: the job-search preferences (specializations, skills, seniorities, excluded
+skills, sources and companies, job languages, location preferences).
+- `about`: the profile text: headline, summary, total years, languages, certifications,
+education.
+- `experience`: the experience bank: `employments` (each with its `achievements`) and
+`unplaced` achievements. Every achievement carries its `provenance`.
+
+A section with nothing in it is left out. Contacts (name, email, phone, links) are never
+exported. `400` for an unknown section.
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sections` | string | no | Comma-separated sections to export: `profile`, `about`, `experience`. Default: all three. |
+
+```bash
+curl "https://freehire.me/api/v1/me/profile/export" -H "Authorization: Bearer $FREEHIRE_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "format": "freehire.profile",
+    "version": 1,
+    "exported_at": "2026-12-09T10:00:00Z",
+    "profile": {
+      "specializations": [
+        "backend"
+      ],
+      "skills": [
+        "golang",
+        "postgresql"
+      ],
+      "seniorities": [
+        "senior"
+      ],
+      "excluded_skills": [],
+      "excluded_sources": [],
+      "excluded_companies": [],
+      "job_languages": [
+        "en"
+      ],
+      "location_preferences": {
+        "work_modes": [
+          "remote"
+        ]
+      }
+    },
+    "experience": {
+      "employments": [
+        {
+          "kind": "job",
+          "company": "Acme",
+          "role": "Senior Backend Engineer",
+          "start": "2023-02",
+          "current": true,
+          "achievements": [
+            {
+              "claim": "Cut p99 checkout latency by 40%",
+              "metrics": [
+                "40%"
+              ],
+              "skills": [
+                "golang"
+              ],
+              "provenance": "cv_import"
+            }
+          ]
+        }
+      ],
+      "unplaced": []
+    }
+  }
+}
+```
+
+### `POST /me/profile/import`
+
+**Auth:** Session or API key
+
+Import a profile and experience bank from JSON, whole or in parts.
+
+Loads a document in the export's shape, whole or in parts: send any subset of the three
+sections, and any subset of the places and achievements.
+
+- `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a
+list); a field left out, or `null`, is kept. `location_preferences: null` clears it.
+Skills the skill dictionary does not know are not saved and come back in
+`not_in_dictionary`.
+- `experience` is additive: a place matches an existing one on company and role (only its
+blank fields are filled), an achievement already in the bank under any spelling is
+skipped, and nothing is deleted. So a large bank can be sent in several calls, and
+repeating a call changes nothing. An achievement's `provenance` can only lower its
+standing: one marked `agent_inferred` (or with an unknown label) stays out of CVs until
+confirmed; any other is recorded as `manual`.
+
+Each section is applied on its own; `imported` lists those that landed and `failed` the
+reason for any that did not. `400` for a malformed document, `413` past 300 places or
+3000 achievements in one call.
+
+```bash
+curl -X POST "https://freehire.me/api/v1/me/profile/import" -H "Authorization: Bearer $FREEHIRE_API_KEY" -H 'Content-Type: application/json' -d '{"experience":{"employments":[{"kind":"job","company":"Acme","role":"Senior Backend Engineer","achievements":[{"claim":"Cut p99 checkout latency by 40%"}]}]}}'
+```
+
+```json
+{
+  "data": {
+    "imported": [
+      "experience"
+    ],
+    "experience": {
+      "employments_created": 1,
+      "employments_matched": 0,
+      "achievements_created": 1,
+      "achievements_skipped": 0
+    }
+  }
+}
+```
+
 ### `GET /me/screening-answers`
 
 **Auth:** Session or API key

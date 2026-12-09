@@ -13148,6 +13148,21 @@ func (s *ExperienceProvenance) UnmarshalText(data []byte) error {
 	}
 }
 
+// A single item: `{"data": ...}`.
+type ExportProfileOK struct {
+	Data jx.Raw `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ExportProfileOK) GetData() jx.Raw {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ExportProfileOK) SetData(val jx.Raw) {
+	s.Data = val
+}
+
 // Ref: #/components/schemas/FacetRange
 type FacetRange struct {
 	Min int32 `json:"min"`
@@ -15069,6 +15084,21 @@ func (s *IgnoredParam) SetParam(val string) {
 // SetDidYouMean sets the value of DidYouMean.
 func (s *IgnoredParam) SetDidYouMean(val OptString) {
 	s.DidYouMean = val
+}
+
+// A single item: `{"data": ...}`.
+type ImportProfileOK struct {
+	Data jx.Raw `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ImportProfileOK) GetData() jx.Raw {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ImportProfileOK) SetData(val jx.Raw) {
+	s.Data = val
 }
 
 // A single item: `{"data": ...}`.
