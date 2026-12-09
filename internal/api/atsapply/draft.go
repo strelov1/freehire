@@ -61,7 +61,7 @@ func draftable(f MergedField) bool {
 		return false
 	}
 	switch f.Kind {
-	case "text", "textarea", "select":
+	case "text", "textarea", "select", "number":
 	default:
 		return false
 	}

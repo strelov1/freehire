@@ -40,9 +40,14 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
   already resolved and already rendered.
 - **Confirmation is a strict marker, never inferred from narrative text.** `buildTask`
   requires the agent's report to end in exactly one of `CONFIRMED: <text>` / `UNCONFIRMED`
-  / `PARKED: <reason>`; `parseOutcome` treats anything else — including a marker not on the
-  report's own last line — as unconfirmed, the same "ambiguous means not confirmed" rule
+  / `PARKED: <label> | <why>`; `parseOutcome` treats anything else — including a marker not on
+  the report's own last line — as unconfirmed, the same "ambiguous means not confirmed" rule
   chromedp's own `fillAndSubmit` already follows for `StatusUnconfirmed`.
+- **A value is changed in FORMAT only, never in meaning, and only inside `buildTask`**, so
+  `Resolve`'s output — the preview the candidate approves — keeps the stated value. The rules
+  (E.164 phone from the profile's own location, a bare figure for a number input, a
+  multi-city location's first city, same-city autocomplete) are documented on `taskValue`
+  (`browseruse_task_values.go`).
 - **Ships OFF by default** (`AUTO_APPLY_BROWSERUSE_ENFORCE`, a plain per-call env read, not
   memoized — memoizing would freeze whichever value the first call saw for the rest of the
   process, breaking `t.Setenv`-based tests the same way `add-auto-apply-eligibility-gate`'s

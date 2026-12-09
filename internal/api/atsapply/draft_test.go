@@ -315,3 +315,11 @@ func TestResolveWithDrafting_NeverMapsABankedAnswerToAnUnlabeledChoice(t *testin
 		t.Fatalf("calls = %v, plan = %+v; want no model call and the field parked", drafter.calls, plan)
 	}
 }
+
+// A number input is a short free-text answer like any text input: mapping applyform's number
+// type onto its own Kind must not silently make a required numeric question undraftable.
+func TestDraftable_ANumberFieldIsDraftableLikeText(t *testing.T) {
+	if !draftable(MergedField{ID: "q", Label: "How many years of Go experience do you have?", Kind: "number", Required: true}) {
+		t.Error("a required number question should be draftable, the same as a text one")
+	}
+}
