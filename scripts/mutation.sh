@@ -36,7 +36,13 @@ for pkg in "$@"; do
   json="$out/$(echo "$pkg" | tr / -).json"
   rm -f "$json"
   # Through heavy.sh so a local run queues behind other checkouts; CI runs it directly.
-  sh scripts/heavy.sh gremlins unleash "./$pkg" -o "$json" || echo "gremlins failed on $pkg" >&2
+  # No threshold is set, so a non-zero exit is an analysis failure (for example exit 19, no
+  # mutant got a verdict: all timed out or errored), not a low score. Keep the report it
+  # wrote, but fail the run.
+  if ! sh scripts/heavy.sh gremlins unleash "./$pkg" -o "$json"; then
+    echo "gremlins failed on $pkg" >&2
+    failed=1
+  fi
   if [ ! -s "$json" ]; then
     echo "| \`$pkg\` | no result | | | | | |" >> "$report"
     failed=1
