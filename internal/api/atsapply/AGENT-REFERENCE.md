@@ -29,11 +29,13 @@ markers and the default-off flag are specified in
 - **Never guesses an answer.** A select/checkbox's answer must match one of the platform's
   own offered option labels, or the field parks. An optional field with no known answer is
   left alone entirely (neither filled nor reported) — nothing here drafts text for it.
-- **A platform is driven only if `layouts` (`layout.go`) describes its page.** That
-  description is three values — the element the form renders under, the button a person
+- **The DOM driver runs only if `layouts` (`layout.go`) describes the platform's page.**
+  That description is three values — the element the form renders under, the button a person
   clicks, and which attribute identifies a control — and each was read off a real posting.
-  Greenhouse and Lever have one; everything else reconciles against `applyform.Form` alone
-  (`mergedFromAPIOnly`) and parks as not-implemented however completely it resolved.
+  Greenhouse and Lever have one. Everything else reconciles against `applyform.Form` alone
+  (`mergedFromAPIOnly`): a provider in `browserUseProviders` (Ashby, Workable, Recruitee,
+  Teamtailor) hands that resolved `Plan` to the cloud agent, and a provider in neither set
+  parks as not-implemented however completely it resolved.
 
   **The three values are measured, never inferred, and that is not a style preference.**
   Locating the form as "the element with the most inputs", or the button by its text, is

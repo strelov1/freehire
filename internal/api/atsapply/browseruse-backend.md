@@ -7,8 +7,8 @@ reached the size limit.
 `openspec/changes/archive/2026-09-07-add-browseruse-atsapply-fallback`). This does not reopen the
 chromedp-vs-sidecar decision in the index — it is a plain HTTP client (`internal/platform/browseruse`), no second language or
 process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
-- **`browserUseProviders` is Ashby, Workable, Recruitee, Lever and Greenhouse; `fillProviders` is
-  empty.** Ashby, Workable and Recruitee have no chromedp fill path at all. Lever (2026-09-10)
+- **`browserUseProviders` is Ashby, Workable, Recruitee, Teamtailor, Lever and Greenhouse; `fillProviders` is
+  empty.** Ashby, Workable, Recruitee and Teamtailor have no chromedp fill path at all. Lever (2026-09-10)
   and Greenhouse (2026-10-25) have one and were moved anyway: this host's Chrome lost their
   invisible captchas most of the time, and it submitted every candidate's application from
   the host's own address. Their DOM is still scanned here first, so a field the platform API
@@ -26,6 +26,18 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
   than touch a field it was not given, so a form that gained a required question parks. Before
   2026-11-27 a fully-resolved `Plan` parked with `reasonSubmissionNotImplemented`. Drafting and
   its paid-plan check now run for it too.
+  **Teamtailor is sent to its form page, derived from the posting's own URL.** Its form is a
+  separate server-rendered page (`<form id="job-application-form">`) at the posting URL plus
+  `/applications/new`, on whatever host serves the posting — a company's own domain as often
+  as a `*.teamtailor.com` one — so there is no `formLayout` and `agentTargetURL` calls
+  `applyform.TeamtailorFormURL`, which refuses a posting whose URL is not its own `/jobs/<id>`
+  address rather than deriving a form page for some other posting (that is a second,
+  unneeded place a stale link could send a real application). It has no chromedp path and
+  needs none of this host's own address: no captcha was measured on a live apply page
+  (2026-12-09, one tenant). Its schema comes from that page's markup through the registered
+  fetcher, so a résumé upload is resolved as for Greenhouse. **This route depends on
+  `optionLabelFor` (above): its radios and checkboxes submit numeric ids and `true`/`false`,
+  not the text a candidate reads.**
 - **Only an already fully-resolved `Plan`** (`Plan.FullyResolved()`) — this backend is
   handed exact field values to type and never a decision about what to answer. Every
   invariant `resolve.go`/`draft.go`/`sensitive.go`/`geography.go` already enforce (never

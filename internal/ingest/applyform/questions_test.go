@@ -57,6 +57,10 @@ func TestRequiredQuestionsOnRealForms(t *testing.T) {
 		// A required cover letter is still a standard field; salary, hours and the
 		// "where did you find us" select are the employer's.
 		{"recruitee", 3, "three required numeric-id questions"},
+		// Twelve of the thirteen candidate[answers_attributes] questions are required (the
+		// conditional preferred-name one is not); name, email, phone and the uploads are the
+		// standard application, and the consent boxes are not questions.
+		{"teamtailor", 12, "twelve required employer questions"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.provider, func(t *testing.T) {
@@ -70,7 +74,7 @@ func TestRequiredQuestionsOnRealForms(t *testing.T) {
 // The count is the required half of the list the job page shows under it, so the two
 // cannot disagree.
 func TestRequiredQuestionsMatchesDisplay(t *testing.T) {
-	for _, provider := range []string{"greenhouse", "ashby", "lever", "workable", "recruitee"} {
+	for _, provider := range []string{"greenhouse", "ashby", "lever", "workable", "recruitee", "teamtailor"} {
 		f := loadStoredForm(t, provider)
 		n := 0
 		for _, q := range f.ForDisplay().Questions {

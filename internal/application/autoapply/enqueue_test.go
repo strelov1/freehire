@@ -84,7 +84,7 @@ func TestQueueable_IsTheFacetPlusUnadvertised(t *testing.T) {
 		}
 	}
 	for source, want := range map[string]bool{
-		"greenhouse": true, "lever": true, "ashby": true, "workable": true, "recruitee": true,
+		"greenhouse": true, "lever": true, "ashby": true, "workable": true, "recruitee": true, "teamtailor": true,
 		"smartrecruiters": false, "workday": false, "": false,
 	} {
 		if got := Queueable(source); got != want {
@@ -105,7 +105,7 @@ func TestQueueable_IsTheFacetPlusUnadvertised(t *testing.T) {
 	}
 
 	// QueueableSources enumerates that same set, sorted, for callers that must loop over it.
-	if want := []string{"ashby", "greenhouse", "lever", "recruitee", "workable"}; !slices.Equal(QueueableSources(), want) {
+	if want := []string{"ashby", "greenhouse", "lever", "recruitee", "teamtailor", "workable"}; !slices.Equal(QueueableSources(), want) {
 		t.Errorf("QueueableSources() = %v, want %v", QueueableSources(), want)
 	}
 }
