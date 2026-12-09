@@ -32,7 +32,13 @@ func resolveHearAbout(f MergedField, answers map[string]string) (ResolvedField, 
 	fill := func(value string) (ResolvedField, bool) {
 		return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: value}, true
 	}
+	// The fixed answer is for free text only. An optionless select is not free text: Lever's
+	// parser can keep a select with only an empty-valued placeholder, and "Job board" would be
+	// written where no offered option has that value.
 	if len(f.Options) == 0 {
+		if f.Kind != "text" && f.Kind != "textarea" {
+			return ResolvedField{}, false
+		}
 		return fill("Job board")
 	}
 	for _, pick := range []func(applyform.Option) bool{

@@ -69,7 +69,8 @@ markers and the default-off flag are specified in
   display-captured row instead of a fresh fetch for providers that already work fine. A
   live fetcher, when one is registered, is always tried first; `c.forms` is reached only
   when no live fetcher exists or its fetch fails. **This does not make
-  Recruitee submit** — see this file's own note on `browserUseProviders`, above: reaching a
+  Recruitee submit** — see the note on `browserUseProviders` in
+  [browseruse-backend.md](browseruse-backend.md): reaching a
   `Plan` is not the same as having anything to hand it to. See
   `openspec/changes/archive/2026-11-25-atsapply-recruitee-stored-schema`.
 - **A posting whose form cannot be scanned parks with a named reason instead of
@@ -131,8 +132,10 @@ markers and the default-off flag are specified in
   path) before it is used.
 - **The standard, non-free-text questions are answered from a structured fact, or park —
   never by the model.** `resolveStandard` (`standard.go`) runs first for every required
-  field: answered, a park reason, or "not mine". Rules and the hazards a replay of captured
-  forms found: [standard-questions/README.md](standard-questions/README.md).
+  field: answered, a park reason, or "not mine". One exception is a POLICY choice, not a
+  fact: a required demographic select with ONE offered decline option is declined, since the
+  candidate approved that policy and the decline asserts nothing about them. Rules and the
+  hazards a replay of captured forms found: [standard-questions/README.md](standard-questions/README.md).
 - **A cover-letter free-text field prefers the candidate's own already-drafted letter over
   the generic `Drafter`, when one exists.** `isCoverLetterTextField` (`resolve.go`)
   recognizes the field (Greenhouse's `cover_letter_text` id, the free-text sibling of the

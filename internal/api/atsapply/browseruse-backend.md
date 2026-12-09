@@ -17,7 +17,8 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
   DOM scan is what failed there; a posting with a detected reCAPTCHA footprint
   parks with `reasonCaptchaProtected` before the executor — that would be an attempt to bypass a
   platform's bot protection, not this backend's purpose. **Recruitee reaches a `Plan` now
-  (its schema-fetch gap is closed — see `fetchSchema`'s stored-form fallback, below) but was never added
+  (its schema-fetch gap is closed — see `fetchSchema`'s stored-form fallback in
+  [AGENT-REFERENCE.md](AGENT-REFERENCE.md)) but was never added
   here**: it is in neither `fillProviders` (no live DOM-scan built for it) nor
   `browserUseProviders`, so a fully-resolved Recruitee `Plan` still parks with
   `reasonSubmissionNotImplemented`, the same outcome Ashby/Workable get without the spend

@@ -34,7 +34,10 @@ func resolveWorkMode(f MergedField, answers map[string]string) (ResolvedField, b
 		return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: value}, true
 	}
 	label := strings.ToLower(f.Label)
-	if strings.Contains(label, "relocat") && !containsAnyWholePhrase(f.Label, residencyTerms) && !containsAnyTerm(label, []string{"commut"}) {
+	// Assistance, a status or a need is not willingness: "Do you require relocation
+	// assistance?" answered Yes claims the candidate is asking the employer to fund a move.
+	if strings.Contains(label, "relocat") && !containsAnyWholePhrase(f.Label, residencyTerms) &&
+		!containsAnyTerm(label, []string{"commut", "assist", "status", "need", "require"}) {
 		// The screening answer first (the candidate's own yes/no for application forms, and one
 		// they can withdraw); an OPEN job-search preference states "yes" when they gave none.
 		// It never states "no": a closed flag with no destinations chosen is not a refusal.

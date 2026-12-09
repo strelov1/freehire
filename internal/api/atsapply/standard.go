@@ -115,21 +115,14 @@ func declineOption(f MergedField) (string, bool) {
 	return found, matches == 1
 }
 
-// isDeclineOption reports whether an option label is a decline: the whole label, or — for the
-// UK-style group lists ("White - Prefer not to say") — one that merely ENDS in a "prefer
-// not to" phrase. No other suffix is accepted: "I am a protected veteran, but I choose not
-// to self-identify the classifications to which I belong" is a veteran value.
+// isDeclineOption reports whether an option label is a decline: the WHOLE label, never a
+// suffix. A UK-style group list entry that merely ends in a "prefer not to" phrase ("White
+// - Prefer not to say") still names a racial group, and picking it with no ethnicity fact
+// would assert that group to the employer; a form offering only those leaves the question
+// with the candidate. So does "I am a protected veteran, but I choose not to self-identify
+// the classifications to which I belong": a veteran value.
 func isDeclineOption(label string) bool {
-	folded := foldOption(label)
-	if slices.Contains(declineOptionLabels, folded) {
-		return true
-	}
-	for _, suffix := range []string{" prefer not to say", " prefer not to respond", " prefer not to answer"} {
-		if strings.HasSuffix(folded, suffix) {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(declineOptionLabels, foldOption(label))
 }
 
 // foldOption makes an option label comparable: lower-case, accented Latin letters folded to
@@ -259,6 +252,13 @@ func resolveStandard(f MergedField, answers map[string]string, facts Facts) (res
 	if !f.Required {
 		return ResolvedField{}, "", false
 	}
+	// A compound ask across two categories ("willing to work on-site AND legally authorized to
+	// work in this country"): the first resolver would answer from its own fact alone, and the
+	// other category's conflicting fact would never be consulted. No one resolver establishes
+	// the whole answer, so it parks.
+	if categories(f.Label) > 1 {
+		return ResolvedField{}, "the question spans two standard categories, and no single fact answers it whole", false
+	}
 	for _, resolve := range []func(MergedField, map[string]string) (ResolvedField, bool){
 		resolveDecline, resolveEnglishLevel, resolveHearAbout, resolveWorkMode,
 	} {
@@ -297,8 +297,19 @@ func resolveStandard(f MergedField, answers map[string]string, facts Facts) (res
 // fact answers it. draftable and bankedChoice refuse them all: a standard question is
 // answered by its fact or parks, and the model must not undo the park with a guess.
 func isStandardLabel(label string) bool {
-	return isWorkModeLabel(label) || isWorkAuthLabel(label) || isDemographicLabel(label) ||
-		isEnglishLevelLabel(label) || containsAnyTerm(label, hearAboutTerms)
+	return categories(label) > 0
+}
+
+// categories counts how many of this file's categories a label belongs to.
+func categories(label string) int {
+	n := 0
+	for _, is := range []func(string) bool{isWorkModeLabel, isWorkAuthLabel, isDemographicLabel, isEnglishLevelLabel,
+		func(l string) bool { return containsAnyTerm(l, hearAboutTerms) }} {
+		if is(label) {
+			n++
+		}
+	}
+	return n
 }
 
 // isWorkModeLabel reports whether a question is a relocation or an on-site/hybrid ask —

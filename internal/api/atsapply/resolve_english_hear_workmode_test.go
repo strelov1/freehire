@@ -317,3 +317,48 @@ func TestPreviewAnswers_ShowsWhatTheSubmitPassResolves(t *testing.T) {
 		t.Fatalf("preview.Pending = %+v, want only the question with no decline option", preview.Pending)
 	}
 }
+
+// Willingness to move is not a NEED for relocation assistance: "Do you require relocation
+// assistance?" answered Yes claims the candidate is asking the employer to fund a move.
+func TestResolve_RelocationAssistanceIsNotWillingness(t *testing.T) {
+	f := MergedField{ID: "q", Label: "Do you require relocation assistance?", Kind: "select", Required: true,
+		Options: []applyform.Option{{Label: "Yes", Value: "yes"}, {Label: "No", Value: "no"}}}
+	answers := map[string]string{"willing_to_relocate": "yes"}
+	if plan := Resolve([]MergedField{f}, answers, false); plan.FullyResolved() {
+		t.Errorf("answered relocation assistance from willingness: %+v", plan.Fields)
+	}
+	// The plain willingness question stays answerable.
+	plain := MergedField{ID: "q", Label: "Are you willing to relocate?", Kind: "select", Required: true, Options: f.Options}
+	if plan := Resolve([]MergedField{plain}, answers, false); len(plan.Fields) != 1 || plan.Fields[0].Value != "yes" {
+		t.Errorf("plain relocation question: plan = %+v, want yes", plan.Fields)
+	}
+}
+
+// A compound ask across two standard categories — work mode AND work authorization. The
+// mode resolver would answer Yes from work_modes alone, and the conflicting authorization
+// fact would never be consulted. No single resolver establishes the whole answer: it parks.
+func TestResolve_CompoundQuestionAcrossCategoriesParks(t *testing.T) {
+	f := MergedField{ID: "q", Label: "Are you willing to work on-site and legally authorized to work in this country?", Kind: "select", Required: true,
+		Options: []applyform.Option{{Label: "Yes", Value: "yes"}, {Label: "No", Value: "no"}}}
+	answers := map[string]string{"work_modes": "onsite", "authorized_countries": "BR"}
+	plan := Resolve([]MergedField{f}, answers, false, Facts{JobCountries: []string{"us"}})
+	if plan.FullyResolved() {
+		t.Errorf("compound ask answered from the mode alone: %+v", plan.Fields)
+	}
+}
+
+// An optionless select is not free text: a parser can keep a select whose only option was an
+// empty-valued placeholder, and the fixed "Job board" would be written where no offered
+// option has that value. Only text and textarea take the fixed answer.
+func TestResolve_HearAboutFixedAnswerIsForFreeTextOnly(t *testing.T) {
+	for _, tc := range []struct {
+		kind string
+		want bool
+	}{{"text", true}, {"textarea", true}, {"select", false}} {
+		f := MergedField{ID: "q", Label: "How did you hear about us?", Kind: tc.kind, Required: true}
+		plan := Resolve([]MergedField{f}, map[string]string{}, false)
+		if got := len(plan.Fields) == 1 && plan.Fields[0].Value == "Job board"; got != tc.want {
+			t.Errorf("kind %s: plan = %+v, want answered=%v", tc.kind, plan.Fields, tc.want)
+		}
+	}
+}

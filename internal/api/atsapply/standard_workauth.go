@@ -12,6 +12,13 @@ var workAuthTerms = []string{
 	"work visa", "visa", "sponsor", "employment eligibility", "legally entitled to work",
 }
 
+// authorizationTerms are the authorization wording alone, without the visa and sponsorship
+// words that every option of a sponsorship pair carries.
+var authorizationTerms = []string{
+	"authoriz", "authoris", "eligib", "work permit", "permit to work", "right to work",
+	"employment eligibility", "legally entitled to work",
+}
+
 // needTerms are the asking verbs: "do you NEED / REQUIRE / will you NEED sponsorship".
 var needTerms = []string{"need", "require", "requir", "will you", "now or in the future", "in future", "seek", "want"}
 
@@ -70,6 +77,12 @@ func resolveWorkAuth(f MergedField, answers map[string]string, facts Facts) (Res
 		yes, no, ok = sponsorshipStatements(f)
 		sponsorship = ok
 	}
+	if ok && sponsorship && statementsAssertAuthorization(f) && !authorizedForPosting(answers, facts) {
+		// "I am legally authorized to work in Canada and do not require sponsorship": the
+		// sponsorship fact alone does not establish the Canadian authorization, so the pair is
+		// not mapped unless that claim holds on its own.
+		ok = false
+	}
 	if !ok {
 		return ResolvedField{}, false
 	}
@@ -115,6 +128,30 @@ func sponsorshipStatements(f MergedField) (yes, no string, ok bool) {
 		}
 	}
 	return positive, negative, positive != "" && negative != ""
+}
+
+// statementsAssertAuthorization reports whether a statement option also claims the right to
+// work ("I am legally authorized to work in Canada and do not require sponsorship"). Only
+// the authorization wording counts: every option of a sponsorship pair mentions sponsorship.
+func statementsAssertAuthorization(f MergedField) bool {
+	for _, opt := range f.Options {
+		if containsAnyTerm(opt.Label, authorizationTerms) {
+			return true
+		}
+	}
+	return false
+}
+
+// authorizedForPosting reports whether authorized_countries covers one of the posting's
+// countries. Unknown posting countries do not count: nothing is established against them.
+func authorizedForPosting(answers map[string]string, facts Facts) bool {
+	authorized := authorizedSet(answers["authorized_countries"])
+	for _, country := range facts.JobCountries {
+		if authorized[strings.ToLower(country)] {
+			return true
+		}
+	}
+	return false
 }
 
 // authorizedSet parses the authorized_countries answer ("US, BR") into a lookup set.

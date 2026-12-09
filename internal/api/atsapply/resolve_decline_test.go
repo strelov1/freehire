@@ -23,7 +23,6 @@ func TestResolve_DemographicQuestionsTakeTheOfferedDeclineOption(t *testing.T) {
 		{"What sexual orientation do you most closely identify with?", []string{"Bisexual", "Heterosexual", "Prefer not to say"}, "Prefer not to say", true},
 		{"What gender identity do you most closely identify with?", []string{"Non-binary", "Male", "Prefer to self-describe.", "I elect not to self-identify.", "Female"}, "I elect not to self-identify.", false},
 		{"I identify my ethnicity as (mark all that apply)", []string{"White", "I choose not to provide this information", "Asian"}, "I choose not to provide this information", true},
-		{"Race/Ethnic Background: What ethnicity do you most closely identify with?", []string{"White - Prefer not to say", "White - Irish", "Asian"}, "White - Prefer not to say", false},
 		{"Você é uma pessoa com deficiência?", []string{"Sim", "Não", "Prefiro não responder"}, "Prefiro não responder", false},
 	}
 	for _, tc := range cases {
@@ -113,5 +112,23 @@ func TestResolve_DeclineRuleLeavesOtherSensitiveQuestionsAlone(t *testing.T) {
 		if plan := Resolve([]MergedField{f}, map[string]string{}, false); plan.FullyResolved() {
 			t.Errorf("%q: filled %q, want left for its own source", tc.label, plan.Fields[0].Value)
 		}
+	}
+}
+
+// A UK-style group list entry that MERELY ends in a decline ("White - Prefer not to say")
+// still names a racial group: chosen with no ethnicity fact it would assert "White" to the
+// employer. It is picked only when the candidate's own ethnicity fact states that group;
+// with no category-neutral decline on the form, the question is the candidate's own.
+func TestResolve_GroupSpecificDeclineNeedsTheCategoryFact(t *testing.T) {
+	options := []applyform.Option{{Label: "White - Prefer not to say", Value: "w"}, {Label: "White - Irish", Value: "i"}, {Label: "Asian", Value: "a"}}
+	f := MergedField{ID: "q", Label: "Race/Ethnic Background: What ethnicity do you most closely identify with?", Kind: "select", Required: true, Options: options}
+	if plan := Resolve([]MergedField{f}, map[string]string{}, false); plan.FullyResolved() {
+		t.Errorf("picked a racial group's decline with no ethnicity fact: %+v", plan.Fields)
+	}
+	// A group-neutral decline beside the group-specific ones is still taken.
+	withNeutral := f
+	withNeutral.Options = append([]applyform.Option{{Label: "Prefer not to say", Value: "n"}}, options...)
+	if plan := Resolve([]MergedField{withNeutral}, map[string]string{}, false); len(plan.Fields) != 1 || plan.Fields[0].Value != "n" {
+		t.Errorf("group-neutral decline: plan = %+v, want n", plan.Fields)
 	}
 }

@@ -14,7 +14,10 @@ Preview and submit go through the same `Resolve` with the same `Facts` (`Preview
 Gender, race/ethnicity, veteran, disability, sexual orientation, transgender, national
 origin, religion: the form's ONE offered decline option is taken — the whole folded label
 ("Decline To Self Identify", "I don't wish to answer", "Prefer not to say", "Would rather not
-say"), or a UK group list entry that merely ENDS in one ("White - Prefer not to say"). No
+say"). **This is the one standard answer taken with no candidate fact at all**: the candidate
+approved the policy, not each form, and the decline asserts nothing about them. A UK group
+list entry that merely ENDS in a decline ("White - Prefer not to say") still names a racial
+group, and is NOT taken: chosen with no ethnicity fact it would assert that group. No
 decline offered, or two worded differently, parks. A demographic VALUE is never picked.
 
 A bare "Decline" is NOT on the list: every one in the captured forms is an ATTESTATION's
@@ -30,7 +33,10 @@ Only from the candidate's own stated facts:
   plain Yes/No pair or onto a pair of sponsorship STATEMENTS (the negated one is "No": "I
   require employer sponsorship" / "…and do not require sponsorship"). A requirement verb must
   be present: "Do you HAVE a valid work permit?" is an authorization question, and the
-  sponsorship answer copied onto it comes out inverted.
+  sponsorship answer copied onto it comes out inverted. A statement that ALSO asserts the
+  right to work ("I am legally authorized to work in Canada and do not require sponsorship")
+  is chosen only when `authorized_countries` covers the posting's country on its own: the
+  sponsorship fact does not establish that authorization.
 - "Are you authorized to work in [country]?" ← `authorized_countries` against the posting's
   own `jobs.countries` (`Facts.JobCountries`, carried on `autoapply.Claimed`): Yes when a
   posting country is on the list, No when none is. An empty posting country parks — a country
@@ -75,6 +81,21 @@ either way ("2 days from the office" may be the very hybrid they accept): that p
 A "Yes" is withheld when the question asks more than the mode: a schedule ("3 days a week"),
 a named place or the employer (`hasProperNoun`, "on-site in Fort Worth, Texas" — a capitalised
 word that is not sentence-initial), or relocation / commuting / travel beside it ("willing to
-relocate or commute": even the refusal parks, since "No" would refuse the relocation). No
-preference stated parks. `hasProperNoun` is a heuristic that may park a plain question which
-happens to capitalise a word — the safe direction.
+relocate or commute": even the refusal parks, since "No" would refuse the relocation). A
+relocation question about ASSISTANCE, status or need ("Do you require relocation assistance?")
+is not answered from willingness: Yes would claim the candidate is asking the employer to
+fund a move. No preference stated parks. `hasProperNoun` is a heuristic that may park a plain
+question which happens to capitalise a word — the safe direction.
+
+## A question spanning two categories parks
+
+"Are you willing to work on-site AND legally authorized to work in this country?" — the mode
+rule would answer Yes from `work_modes` alone, and the conflicting authorization fact would
+never be consulted. When a label matches two standard categories no single resolver
+establishes the whole answer, so it parks before any of them runs.
+
+## "How did you hear" free text
+
+The fixed "Job board" is written into a `text`/`textarea` field only. An optionless *select*
+is not free text (a parser can keep a select whose only option was an empty-valued
+placeholder), and it parks rather than have a value typed where no offered option has it.

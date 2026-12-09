@@ -8,8 +8,9 @@ import (
 )
 
 // A sponsorship question whose options are STATEMENTS about needing sponsorship, not Yes/No.
-// The candidate's own visa_sponsorship_needed names which statement is theirs; the posting's
-// country is irrelevant to it, so it resolves with no Facts at all.
+// The candidate's own visa_sponsorship_needed names which statement is theirs. Here the
+// statements ALSO assert Canadian authorization, so that claim must hold on its own
+// (authorized_countries against the posting's country) before either is chosen.
 func TestResolve_SponsorshipQuestionWithStatementOptions(t *testing.T) {
 	options := []applyform.Option{
 		{Label: "I am legally authorized to work in Canada and do not require sponsorship.", Value: "0"},
@@ -18,7 +19,8 @@ func TestResolve_SponsorshipQuestionWithStatementOptions(t *testing.T) {
 	f := MergedField{ID: "question_1", Label: "What is your current work authorization status in Canada?", Kind: "select", Required: true, Options: options}
 	cases := map[string]string{"no": "0", "yes": "1"}
 	for stored, want := range cases {
-		plan := Resolve([]MergedField{f}, map[string]string{"visa_sponsorship_needed": stored}, false)
+		answers := map[string]string{"visa_sponsorship_needed": stored, "authorized_countries": "CA"}
+		plan := Resolve([]MergedField{f}, answers, false, Facts{JobCountries: []string{"ca"}})
 		if len(plan.Fields) != 1 || plan.Fields[0].Value != want {
 			t.Errorf("visa_sponsorship_needed=%s: plan = %+v, want option %s", stored, plan.Fields, want)
 		}
@@ -157,5 +159,40 @@ func TestResolve_SponsorshipQuestionIsNeverAnsweredNoWithoutTheFact(t *testing.T
 		map[string]string{"authorized_countries": "US"}, false, Facts{JobCountries: []string{"us"}})
 	if plan.FullyResolved() {
 		t.Fatalf("a sponsorship question was answered from authorized_countries: %+v", plan.Fields)
+	}
+}
+
+// A statement option may assert MORE than sponsorship — "I am legally authorized to work in
+// Canada and do not require sponsorship". The sponsorship fact alone does not establish the
+// Canadian authorization, so the option is not picked without it. With authorized_countries
+// covering the posting's country, both claims hold and the statement is chosen.
+func TestResolve_SponsorshipStatementMustNotAssertUnverifiedAuthorization(t *testing.T) {
+	options := []applyform.Option{
+		{Label: "I am legally authorized to work in Canada and do not require sponsorship.", Value: "0"},
+		{Label: "I require employer sponsorship.", Value: "1"},
+	}
+	f := MergedField{ID: "question_1", Label: "What is your current work authorization status in Canada?", Kind: "select", Required: true, Options: options}
+	for _, tc := range []struct {
+		name, auth, want string
+		facts            Facts
+	}{
+		{"authorization unstated parks", "", "", Facts{JobCountries: []string{"ca"}}},
+		{"authorized elsewhere parks", "BR", "", Facts{JobCountries: []string{"ca"}}},
+		{"authorized in the posting country answers", "CA", "0", Facts{JobCountries: []string{"ca"}}},
+	} {
+		answers := map[string]string{"visa_sponsorship_needed": "no"}
+		if tc.auth != "" {
+			answers["authorized_countries"] = tc.auth
+		}
+		plan := Resolve([]MergedField{f}, answers, false, tc.facts)
+		if tc.want == "" {
+			if plan.FullyResolved() {
+				t.Errorf("%s: answered %+v from the sponsorship fact alone", tc.name, plan.Fields)
+			}
+			continue
+		}
+		if len(plan.Fields) != 1 || plan.Fields[0].Value != tc.want {
+			t.Errorf("%s: plan = %+v, want option %s", tc.name, plan.Fields, tc.want)
+		}
 	}
 }
