@@ -55,11 +55,19 @@ const toolListSeparator = `[\s,、，・/&]+(?:(?i:and|or)\s+)?`
 // AI coding tool, on either side.
 var besideAnotherCodingTool = regexp.MustCompile(codingAssistant + toolListSeparator + `\bCursor\b|\bCursor\b` + toolListSeparator + codingAssistant)
 
-const automationTool = `(?i:\b(?:zapier|n8n|integromat|gohighlevel|airtable|pipedream|power\s+automate)\b)`
+const automationTool = `(?i:\b(?:zapier|n8n|integromat|gohighlevel|go\s+high\s*level|highlevel\s+crm|airtable|pipedream|power\s+automate)\b)`
 
-// besideAnotherAutomationTool is the context a bare "Make" needs: the capitalised name in a
-// list with another no-code automation tool ("Zapier, Make or n8n"), on either side.
-var besideAnotherAutomationTool = regexp.MustCompile(automationTool + toolListSeparator + `\bMake\b|\bMake\b` + toolListSeparator + automationTool)
+// automationListSeparator is toolListSeparator without the bare space: "Zapier Make sure" is
+// two sentences that stripMarkup joined, not a list.
+const automationListSeparator = `(?:\s*[,、，・/&]\s*(?:(?i:and|or)\s+)?|\s+(?i:and|or)\s+)`
+
+// makeItemEnd closes "Make" as a list item, so a capitalised verb after a tool ("Zapier, Make
+// sure …") is not read as the product.
+const makeItemEnd = `(?:\s*[,、，・/&;:)]|\s+(?i:and|or)\b|\.(?:\s|$)|\s*$)`
+
+// besideAnotherAutomationTool is the context a bare "Make" needs: the capitalised name as an
+// item in a list with another no-code automation tool ("Zapier, Make or n8n"), on either side.
+var besideAnotherAutomationTool = regexp.MustCompile(automationTool + automationListSeparator + `\bMake` + makeItemEnd + `|\bMake` + automationListSeparator + automationTool)
 
 // currencyCodes are the ISO 4217 codes a skill alias also spells: PHP is the
 // Philippine peso, CAD the Canadian dollar. A posting quoting pay as
