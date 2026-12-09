@@ -59,7 +59,8 @@ func normalizeShortlistQuery(raw string) (string, error) {
 		}
 		value := vals.Get(name)
 		switch name {
-		case "salary_min", "salary_max", "experience_years_min", "experience_years_max", "posted_within_days", "open_within_days", search.ApplyQuestionsMaxParam:
+		case "salary_min", "salary_max", "experience_years_min", "experience_years_max", "posted_within_days", "open_within_days", search.ApplyQuestionsMaxParam,
+			search.HoursPerWeekMinParam, search.HoursPerWeekMaxParam:
 			n, err := strconv.Atoi(value)
 			if err != nil || n < 0 || search.FilterFromValues(url.Values{name: {value}}) == nil {
 				return "", fmt.Errorf("invalid search bound: %s", name)

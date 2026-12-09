@@ -79,6 +79,14 @@ var checkedScalars = map[string]func(string) bool{
 		_, ok := applyQuestionsMax(val)
 		return ok
 	},
+	HoursPerWeekMinParam: func(val string) bool {
+		_, ok := hoursBound(val)
+		return ok
+	},
+	HoursPerWeekMaxParam: func(val string) bool {
+		_, ok := hoursBound(val)
+		return ok
+	},
 	// Anything but a case-insensitive true leaves the modifier unset, which widens the
 	// answer, so a mis-spelled value is named.
 	WorkModeRemoteAnywhereParam:             oneOf(boolValues),

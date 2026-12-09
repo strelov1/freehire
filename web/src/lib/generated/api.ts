@@ -9454,6 +9454,18 @@ export interface components {
              *     database may omit it.
              */
             apply_questions?: number;
+            /**
+             * @description The lower end of the weekly working hours the posting states ("20 hours per week",
+             *     "10-20 hrs/week"). Equal to `hours_per_week_max` for a single figure; absent for a
+             *     ceiling ("up to 30 hours a week") and when the posting states no weekly figure.
+             *     "Part-time" alone is not a figure. Filter with `hours_per_week_min`/`hours_per_week_max`.
+             */
+            hours_per_week_min?: number;
+            /**
+             * @description The upper end of the weekly working hours the posting states. Absent for a floor ("at
+             *     least 20 hours a week", "20+ hours") and when the posting states no weekly figure.
+             */
+            hours_per_week_max?: number;
             /** @description Mirror of `enrichment.seniority`. Absent when unknown. */
             experience_level?: string;
             /** @description Mirror of `enrichment.category`. Absent when unknown. */
