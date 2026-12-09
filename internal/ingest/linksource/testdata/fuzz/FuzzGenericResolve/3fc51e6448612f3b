@@ -1,0 +1,3 @@
+go test fuzz v1
+string("<html><head>\n<script type=\"application/ld+json\">\n{\"@context\":\"https://schema.org/\",\"@type\":\"JobPosting\",\n \"title\":\"Senior Backend Engineer (Java / Go)\",\n \"datePosted\":\"2026-07-01\",\n \"jobLocationType\":\"TELECOMMUTE\",\n \"description\":\"<p>Build &amp; scale.</p><script>evil()<\\/script>\",\n \"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"Vairix\"}}\n</script></head><body></body></html>")
+string("https://000000000000000000000000000000000000000000000?")
