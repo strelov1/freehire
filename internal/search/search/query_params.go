@@ -89,9 +89,18 @@ var scalarModifiers = []string{
 	CountriesOnlyParam,
 }
 
-// qSearchableFields are the fields `q` matches, in the order of the jobs index's
-// SearchableAttributes (facetSettings in client.go). q_fields restricts `q` to a subset.
+// qSearchableFields are the public names of the fields `q` matches, in the order of the jobs
+// index's SearchableAttributes (facetSettings). q_fields restricts `q` to a subset.
 var qSearchableFields = []string{"title", "company", "description", "location"}
+
+// qFieldAttribute maps a public q_fields name to its index attribute: "description" is
+// searched through its plain-text copy.
+func qFieldAttribute(name string) string {
+	if name == "description" {
+		return descriptionTextField
+	}
+	return name
+}
 
 // QFieldsFromValues resolves q_fields into the AttributesToSearchOn list for
 // buildSearchRequest. Fields come back in qSearchableFields' canonical order whatever order the
@@ -116,7 +125,7 @@ func QFieldsFromValues(v url.Values) (fields []string, ignored []UnknownParam) {
 	}
 	for _, field := range qSearchableFields {
 		if requested[field] {
-			fields = append(fields, field)
+			fields = append(fields, qFieldAttribute(field))
 		}
 	}
 	return fields, nil

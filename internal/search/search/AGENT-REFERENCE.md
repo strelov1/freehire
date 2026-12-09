@@ -109,7 +109,7 @@ HNSW index were dropped by `0228_drop_precomputed_similar_jobs.sql` and
   `internal/search/searchdrain`), collapsing many small pushes into few, fat, awaited ones.
 - `swapIndexes` calls `POST /swap-indexes` over raw HTTP, not the SDK: the pinned
   meilisearch-go always serializes a `rename` field that engine v1.13 rejects.
-- Indexed descriptions are capped at `maxIndexedDescriptionRunes`; `maxTotalHits` is the
+- Indexed descriptions are capped at `maxIndexedDescriptionRunes` (displayed HTML) and the searched plain text `description_text` at `maxSearchedDescriptionRunes`; the q_fields name `description` resolves to `description_text`. Making `description_text` searchable is a settings change: the live index declares it only after a rebuild swaps in, and until then a `q_fields=description` request asks Meili for an attribute it does not search, so run the reindex before the binary; `maxTotalHits` is the
   count-honesty cap, **not** the pagination guard (that's `maxPageWindow` in the handler,
   which bounds the Postgres-backed lists too since the 2026-09-14 deep-offset outage).
 - **Both indexes are also what the sitemaps page** (`sitemap.go` → `/api/v1/jobs/sitemap`

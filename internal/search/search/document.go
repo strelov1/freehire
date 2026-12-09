@@ -11,10 +11,22 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// maxIndexedDescriptionRunes caps the description text in the search document. The full
-// text stays in Postgres; the index only needs the opening for keyword matching, and the
-// inverted index over description dominates facet index size and rebuild disk use.
+// maxIndexedDescriptionRunes caps the description HTML the search document carries for
+// display (the swipe deck renders a hit's description). It is not searched: keyword matching
+// reads descriptionTextField. The full text stays in Postgres.
 const maxIndexedDescriptionRunes = 1000
+
+// maxSearchedDescriptionRunes caps the plain text `q` matches in a description. Searching the
+// HTML spent the cap on markup (a 1000-rune cap held about a quarter of the text) and indexed
+// tag names as words. 2000 runes of text cover about half of it. The inverted index over this
+// field dominates index size, and a swap rebuild holds the old and new index side by side:
+// measured on 35k prod documents (2026-12-09), 2000 grows the index 1.40x, 4000 1.75x, which
+// no longer fits the Meilisearch host's disk twice.
+const maxSearchedDescriptionRunes = 2000
+
+// descriptionTextField is the searchable plain-text description; the public q_fields name
+// "description" resolves to it (QFieldsFromValues).
+const descriptionTextField = "description_text"
 
 // JobDocument is a job as stored in the Meilisearch index: the internal id (primary key)
 // plus the public jobview.Job wire shape, flattened into one JSON object. The id is never
@@ -27,6 +39,9 @@ type JobDocument struct {
 	IsDuplicate bool  `json:"is_duplicate,omitempty"`
 	ID          int64 `json:"id"`
 	jobview.Job
+	// DescriptionText is the description as plain text, capped at maxSearchedDescriptionRunes:
+	// what `q` matches. It never reaches a client, which serves the embedded jobview.Job.
+	DescriptionText string `json:"description_text,omitempty"`
 	// PostedTS is the effective posting date in unix seconds, for the "posted within N days"
 	// range filter (Meili ranges need a number). Kept off jobview.Job so it is never served.
 	PostedTS int64 `json:"posted_ts"`
@@ -108,17 +123,19 @@ func FromJob(j db.Job, sourceType string) (JobDocument, error) {
 		view.Enrichment.Category = "other"
 	}
 	// Cap the indexed description; the detail endpoint serves the full text from its own FromRow.
+	descriptionText := truncateRunes(stripToPlainText(view.Description), maxSearchedDescriptionRunes)
 	view.Description = truncateRunes(view.Description, maxIndexedDescriptionRunes)
 	doc := JobDocument{
-		ID:           j.ID,
-		IsClosed:     j.ClosedAt.Valid,
-		IsDuplicate:  j.DuplicateOf.Valid,
-		Job:          view,
-		AIArchetype:  aiarchetype.Derive(j.Skills, category),
-		RoleType:     roletype.Derive(j.Title),
-		SourceType:   sourceType,
-		MultiCountry: multiCountry(view),
-		AIInterview:  view.AIInterviewReports > 0,
+		ID:              j.ID,
+		DescriptionText: descriptionText,
+		IsClosed:        j.ClosedAt.Valid,
+		IsDuplicate:     j.DuplicateOf.Valid,
+		Job:             view,
+		AIArchetype:     aiarchetype.Derive(j.Skills, category),
+		RoleType:        roletype.Derive(j.Title),
+		SourceType:      sourceType,
+		MultiCountry:    multiCountry(view),
+		AIInterview:     view.AIInterviewReports > 0,
 	}
 	if eff := jobview.EffectivePostedAt(j.PostedAt, j.CreatedAt, time.Now()); eff.Valid {
 		doc.PostedTS = eff.Time.Unix()

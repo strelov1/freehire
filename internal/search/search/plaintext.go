@@ -25,7 +25,8 @@ var blockBoundary = regexp.MustCompile(`(?i)</(h[1-6]|p|li|div|tr|td|th|table|bl
 // block elements do not each add a blockBoundary newline.
 var collapseBlankLines = regexp.MustCompile(`\n[ \t]*\n(\n[ \t]*)*`)
 
-// stripToPlainText renders description HTML into plain prose for embedding only. It keeps
+// stripToPlainText renders description HTML into plain prose, for embedding and for the
+// searched description_text. It keeps
 // paragraph, list and table-row boundaries as line breaks for chunkText.
 func stripToPlainText(rawHTML string) string {
 	marked := blockBoundary.ReplaceAllString(rawHTML, "$0\n")

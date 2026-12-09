@@ -354,3 +354,13 @@ func TestUnknownParams_KeepsRoleTypeWhenRoleGoes(t *testing.T) {
 		t.Errorf("UnknownParams = %#v, want none — role_type is its own facet", got)
 	}
 }
+
+func TestQFieldsFromValues_DescriptionSearchesItsPlainText(t *testing.T) {
+	fields, ignored := QFieldsFromValues(url.Values{"q_fields": {"description,title"}})
+	if !slices.Equal(fields, []string{"title", descriptionTextField}) {
+		t.Errorf("fields = %v, want [title %s]", fields, descriptionTextField)
+	}
+	if ignored != nil {
+		t.Errorf("ignored = %v, want nil", ignored)
+	}
+}

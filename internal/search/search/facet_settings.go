@@ -8,7 +8,7 @@ import (
 // facetSettings is the single source of truth for the jobs index configuration.
 func facetSettings() *meilisearch.Settings {
 	return &meilisearch.Settings{
-		SearchableAttributes: []string{"title", "company", "description", "location"},
+		SearchableAttributes: []string{"title", "company", descriptionTextField, "location"},
 		// Enrichment facets are nested and filtered via dot paths; geography (regions,
 		// countries), work_mode and skills are served top-level and filtered on the bare attribute.
 		FilterableAttributes: []string{
