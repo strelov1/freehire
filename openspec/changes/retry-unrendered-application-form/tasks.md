@@ -9,7 +9,11 @@
       (`/embed/job_board?` together with `error=true`), fixture-tested; a bare sentence about a
       job being unavailable is deliberately not a footprint.
 - [x] 1.4 A closed posting withdraws the attempt (`autoapply.StatusJobClosed`, `Store.Withdraw`,
-      `WithdrawAutoApplyEntry`) in both passes; an uncertain submission is never withdrawn.
+      `WithdrawAutoApplyEntry`) in both passes; an uncertain submission is never withdrawn;
+      the delete is fenced on the producing claim (`Claimed.ClaimedAt`).
+- [x] 1.5 The closed-posting footprint in page HTML counts only on Greenhouse's own hosts.
+- [x] 1.6 Ashby: a null posting WITH GraphQL `errors` is a transient error, not `ErrPostingGone`.
+- [x] 1.7 A withdrawal counts as healthy in `RunStats.Degraded` / `PreviewStats.Degraded`.
       Integration test covers the delete, the event and the refusal.
 
 ## 2. Retry a form that never rendered

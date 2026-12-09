@@ -43,7 +43,10 @@ The parked rows stored no URL or page detail, so neither cause could be told apa
   `autoapply.StatusJobClosed` and parks only a challenge-protected form.
 - `internal/application/autoapply`: a new sidecar status `job_closed`; the runner calls
   `Store.Withdraw` for it (both passes). `cmd/auto-apply` implements it with the new
-  `WithdrawAutoApplyEntry` query.
+  `WithdrawAutoApplyEntry` query, fenced on the claim that produced the verdict so a worker
+  whose lease was taken over cannot retire the attempt now in flight. The Ashby form fetch
+  only reports a posting gone on a clean null answer; a GraphQL execution error returned
+  with HTTP 200 is a transient failure, since "gone" now deletes the attempt.
 - Both the submit pass and the preview pass of `cmd/auto-apply` go through these, so both
   retry. Neither reaches the billed browser-use fallback on a render failure.
 - Entries already parked with `unrecognized_form_layout` stay parked; re-arming them is a

@@ -102,7 +102,7 @@ SET claimed_at = now()
 FROM claimable c
 JOIN jobs j ON j.id = c.job_id
 WHERE q.id = c.id
-RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries
+RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries, q.claimed_at
 `
 
 type ClaimAutoApplyBatchParams struct {
@@ -111,14 +111,15 @@ type ClaimAutoApplyBatchParams struct {
 }
 
 type ClaimAutoApplyBatchRow struct {
-	ID           int64      `json:"id"`
-	UserID       int64      `json:"user_id"`
-	JobID        int64      `json:"job_id"`
-	TailoredCvID *uuid.UUID `json:"tailored_cv_id"`
-	Source       string     `json:"source"`
-	ExternalID   string     `json:"external_id"`
-	URL          string     `json:"url"`
-	Countries    []string   `json:"countries"`
+	ID           int64              `json:"id"`
+	UserID       int64              `json:"user_id"`
+	JobID        int64              `json:"job_id"`
+	TailoredCvID *uuid.UUID         `json:"tailored_cv_id"`
+	Source       string             `json:"source"`
+	ExternalID   string             `json:"external_id"`
+	URL          string             `json:"url"`
+	Countries    []string           `json:"countries"`
+	ClaimedAt    pgtype.Timestamptz `json:"claimed_at"`
 }
 
 // Claim a batch of live, unleased submission attempts by stamping claimed_at. Mirrors
@@ -142,6 +143,8 @@ type ClaimAutoApplyBatchRow struct {
 // API calls rather than re-deriving them.
 // j.countries (ISO 3166-1 alpha-2) rides along for the work-authorization resolver
 // (atsapply.Facts): "Are you authorized to work in [this posting's country]?".
+// q.claimed_at is returned too: it identifies THIS claim, and is what WithdrawAutoApplyEntry
+// fences a withdrawal on.
 func (q *Queries) ClaimAutoApplyBatch(ctx context.Context, arg ClaimAutoApplyBatchParams) ([]ClaimAutoApplyBatchRow, error) {
 	rows, err := q.db.Query(ctx, claimAutoApplyBatch, arg.LeaseSeconds, arg.BatchSize)
 	if err != nil {
@@ -160,6 +163,7 @@ func (q *Queries) ClaimAutoApplyBatch(ctx context.Context, arg ClaimAutoApplyBat
 			&i.ExternalID,
 			&i.URL,
 			&i.Countries,
+			&i.ClaimedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -191,7 +195,7 @@ SET claimed_at = now()
 FROM claimable c
 JOIN jobs j ON j.id = c.job_id
 WHERE q.id = c.id
-RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries
+RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries, q.claimed_at
 `
 
 type ClaimAutoApplyPreviewBatchParams struct {
@@ -200,14 +204,15 @@ type ClaimAutoApplyPreviewBatchParams struct {
 }
 
 type ClaimAutoApplyPreviewBatchRow struct {
-	ID           int64      `json:"id"`
-	UserID       int64      `json:"user_id"`
-	JobID        int64      `json:"job_id"`
-	TailoredCvID *uuid.UUID `json:"tailored_cv_id"`
-	Source       string     `json:"source"`
-	ExternalID   string     `json:"external_id"`
-	URL          string     `json:"url"`
-	Countries    []string   `json:"countries"`
+	ID           int64              `json:"id"`
+	UserID       int64              `json:"user_id"`
+	JobID        int64              `json:"job_id"`
+	TailoredCvID *uuid.UUID         `json:"tailored_cv_id"`
+	Source       string             `json:"source"`
+	ExternalID   string             `json:"external_id"`
+	URL          string             `json:"url"`
+	Countries    []string           `json:"countries"`
+	ClaimedAt    pgtype.Timestamptz `json:"claimed_at"`
 }
 
 // Claim a batch of tailored entries that have no resolved answer preview yet, for
@@ -224,6 +229,8 @@ type ClaimAutoApplyPreviewBatchRow struct {
 // outcome the real submission would hit, so there is nothing a retry here would fix either.
 // j.countries (ISO 3166-1 alpha-2) rides along for the work-authorization resolver
 // (atsapply.Facts): "Are you authorized to work in [this posting's country]?".
+// q.claimed_at is returned too: it identifies THIS claim, and is what WithdrawAutoApplyEntry
+// fences a withdrawal on.
 func (q *Queries) ClaimAutoApplyPreviewBatch(ctx context.Context, arg ClaimAutoApplyPreviewBatchParams) ([]ClaimAutoApplyPreviewBatchRow, error) {
 	rows, err := q.db.Query(ctx, claimAutoApplyPreviewBatch, arg.LeaseSeconds, arg.BatchSize)
 	if err != nil {
@@ -242,6 +249,7 @@ func (q *Queries) ClaimAutoApplyPreviewBatch(ctx context.Context, arg ClaimAutoA
 			&i.ExternalID,
 			&i.URL,
 			&i.Countries,
+			&i.ClaimedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -936,42 +944,4 @@ func (q *Queries) SetAutoApplyResolvedPreview(ctx context.Context, arg SetAutoAp
 		&i.AutoApproved,
 	)
 	return i, err
-}
-
-const withdrawAutoApplyEntry = `-- name: WithdrawAutoApplyEntry :one
-WITH deleted AS (
-    DELETE FROM auto_apply_queue q
-    WHERE q.id = $1
-      AND q.submit_uncertain_at IS NULL
-    RETURNING q.id, q.user_id, q.job_id
-), recorded AS (
-    INSERT INTO auto_apply_events (user_id, job_id, queue_id, kind, detail)
-    SELECT user_id, job_id, id, 'cancelled',
-           jsonb_build_object('reason', $2::text) FROM deleted
-)
-SELECT count(*) FROM deleted
-`
-
-type WithdrawAutoApplyEntryParams struct {
-	ID     int64  `json:"id"`
-	Reason string `json:"reason"`
-}
-
-// Retires one attempt whose posting the BOARD reported closed, the way
-// CancelAutoApplyEntriesForClosedJobs does for attempts whose job our own catalogue closed:
-// delete, and record `cancelled` with the reason. The caller is the worker, on a row its own
-// claim leased, so there is no mid-submission window to refuse — the browser driver has
-// already come back with the verdict and nothing was submitted. CancelAutoApplyEntry's other
-// guard stands unchanged: an uncertain submission is never deleted, because the row is the
-// only record that the employer may hold the application.
-//
-// Returns how many entries were deleted, read from the CTE rather than from the command
-// tag: the statement's own tag is that of the final SELECT, always 1 row, whether or not
-// anything was deleted. 0 means the entry is gone or uncertain; the caller reports that
-// rather than assuming success.
-func (q *Queries) WithdrawAutoApplyEntry(ctx context.Context, arg WithdrawAutoApplyEntryParams) (int64, error) {
-	row := q.db.QueryRow(ctx, withdrawAutoApplyEntry, arg.ID, arg.Reason)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
 }

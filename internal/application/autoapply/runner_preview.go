@@ -30,7 +30,7 @@ type PreviewStore interface {
 	FailPreview(ctx context.Context, queueID int64, errMsg string, maxAttempts int) (deadLettered bool, err error)
 	// Withdraw retires an entry whose posting the board reported closed: Store.Withdraw's
 	// own contract, reached when PreviewResult.Reason is ReasonJobClosed.
-	Withdraw(ctx context.Context, queueID int64, reason string) error
+	Withdraw(ctx context.Context, c Claimed, reason string) error
 }
 
 // PreviewStats is what a preview run did.
@@ -48,7 +48,8 @@ type PreviewStats struct {
 // Degraded reports whether a preview run deserves an alert, mirroring RunStats.Degraded's
 // own reasoning: a parked attempt is the system correctly declining to guess, never a fault.
 func (s PreviewStats) Degraded() bool {
-	return s.DeadLettered > 0 || (s.Resolved == 0 && s.Parked == 0 && s.Failed > 0)
+	// Withdrawn counts as a healthy outcome in the total-failure test; see RunStats.Degraded.
+	return s.DeadLettered > 0 || (s.Resolved == 0 && s.Parked == 0 && s.Withdrawn == 0 && s.Failed > 0)
 }
 
 // RunPreviews claims entries that have a tailored CV and no resolved preview yet, resolves
@@ -107,7 +108,7 @@ func (rn *previewRun) process(ctx context.Context, c Claimed) outbox.Outcome {
 	if result.Parked && result.Reason == ReasonJobClosed {
 		// The posting is gone: asking the candidate to review a CV for it would be a request
 		// nobody can act on.
-		if err := rn.store.Withdraw(ctx, c.QueueID, result.Reason); err != nil {
+		if err := rn.store.Withdraw(ctx, c, result.Reason); err != nil {
 			log.Printf("auto-apply: withdraw closed-posting preview attempt %d (job %d): %v", c.QueueID, c.JobID, err)
 			return outbox.Failed
 		}

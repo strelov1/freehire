@@ -28,10 +28,14 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
   deletes the row and records `cancelled` with the reason in its history — the same act as
   `CancelAutoApplyEntriesForClosedJobs` for a job our own catalogue closed, seen earlier from
   the board itself. A park needs data nobody can supply for a gone job; a `Fail` would spend
-  a budget on a posting that will not come back. It counts as healthy (`RunStats.Withdrawn`,
-  not `Degraded`): the employer closed the job. A failed withdrawal write is reported as
-  `Failed` and never falls through to `Fail`, which would re-arm the row. Like every delete
-  path, it refuses an uncertain submission.
+  a budget on a posting that will not come back. It counts as healthy (`RunStats.Withdrawn`;
+  a withdrawal alongside a transient failure is not "everything failed" in `Degraded`): the
+  employer closed the job. A failed withdrawal write is reported as `Failed` and never falls
+  through to `Fail`, which would re-arm the row. Like every delete path, it refuses an
+  uncertain submission — and, because a claimed row can outlive its lease and be reclaimed
+  while a slower worker is still on it, it is **fenced on the claim that produced the
+  verdict** (`Claimed.ClaimedAt`): the stale worker's refusal is that same `Failed`, and the
+  replacement's in-flight attempt is left alone.
 - **A provider that refuses to serve anyone is deferred, not failed.** When `SidecarClient.Submit`
   errors with a `browseruse.IsUnavailable` error (402 insufficient balance, 429, 503 — all
   before a run exists), `process` returns `outbox.Deferred`: no `Store.Fail`, so no attempt is
@@ -123,9 +127,10 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
 `SidecarClient.Submit` → map the result to `Store.Submit` (success; composes
 `LockJobForApply` + `MarkJobApplied` + queue retirement in one transaction, in
 `cmd/auto-apply/store.go`) / `Store.Park` (unresolved) / `Store.Fail` (transient error) /
-`Store.Withdraw` (the board reported the posting closed).
-`RunStats.Degraded` treats a parked attempt as healthy (the system correctly declined to
-guess, not a fault) — only a dead letter or a run that failed everything counts.
+`Store.Withdraw` (the board reported the posting closed; takes the whole `Claimed`).
+`RunStats.Degraded` treats a parked or withdrawn attempt as healthy (the system correctly
+declined to guess, or the employer closed the job — not faults) — only a dead letter, a
+deferral, or a run that failed everything counts.
 
 `Run` only ever claims what is already in `auto_apply_queue`; `Enqueuer.Start` is what puts it
 there (the worker's side: `openspec/changes/archive/2026-11-25-auto-apply-worker/design.md`).

@@ -23,10 +23,18 @@ no live browser needed):
    reason — the event `CancelAutoApplyEntriesForClosedJobs` already writes when our own
    catalogue closes the job. **A park is for missing answers; a withdrawal is for a job
    that is gone.** An uncertain submission is never withdrawn, for `CancelAutoApplyEntry`'s
-   reason. The live error page is an empty React shell whose message renders client-side, so
+   reason, and the withdrawal is fenced on the claim that produced the verdict, so a worker
+   whose lease was taken over cannot retire the attempt now in flight (see
+   `WithdrawAutoApplyEntry`).
+   The same fact from the schema fetch: a stored form is used when one exists, else
+   `applyform.ErrPostingGone` means the platform confirmed the posting is gone. For Ashby
+   that is 200 + a null posting with **no GraphQL `errors`**; a null WITH execution errors
+   is an upstream failure and a transient error, never a closure. The live error page is an empty React shell whose message renders client-side, so
    there is no sentence to match — and a bare "no longer available" is ordinary copy on
    careers pages, where a false positive would withdraw a live application. Text is
-   deliberately not a footprint.
+   deliberately not a footprint. The footprint is evidence only on Greenhouse's own hosts
+   (`greenhousePage`, the same pair `postingClosedURL` accepts); the same text on any other
+   page is not a closure.
 2. **A reCAPTCHA-gated form → `StatusParked` with `form_captcha_protected`.**
    `"recaptcha"` appearing anywhere in the page's HTML (an unscoped substring search, not
    parsed against a specific iframe/script element — see `hasRecaptchaMarker`'s doc

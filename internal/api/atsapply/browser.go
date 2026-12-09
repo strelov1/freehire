@@ -162,7 +162,11 @@ func (e *unscannableFormError) Error() string {
 // token with a redirect, but the location read after Navigate can miss it (the redirect
 // lands during the selector wait), and then the captured page is the error page itself.
 func classifyUnscannableForm(pageURL, pageHTML string) unscannableFormReason {
-	if postingClosedURL(pageURL) || postingClosedPage(pageHTML) {
+	// The page's own footprint is only evidence on Greenhouse's own hosts, the same ones
+	// postingClosedURL accepts: on any other page (a Lever form that mentions a Greenhouse
+	// board, say) the same shape is not a closure, and acting on it would withdraw a live
+	// application. The URL branch keeps its own host check.
+	if postingClosedURL(pageURL) || (greenhousePage(pageURL) && postingClosedPage(pageHTML)) {
 		return reasonPostingClosed
 	}
 	if hasRecaptchaMarker(pageHTML) {
@@ -185,6 +189,18 @@ func postingClosedURL(pageURL string) bool {
 	return (host == gh.host || host == gh.euHost) &&
 		u.Path == "/embed/job_board" &&
 		u.Query().Get("error") == "true"
+}
+
+// greenhousePage reports whether a page URL is on one of Greenhouse's hosted-form hosts,
+// where its error page's footprint is evidence of a closed posting.
+func greenhousePage(pageURL string) bool {
+	u, err := url.Parse(pageURL)
+	if err != nil {
+		return false
+	}
+	gh := layouts["greenhouse"]
+	host := u.Hostname()
+	return host == gh.host || host == gh.euHost
 }
 
 // postingClosedPage reports whether rendered HTML is Greenhouse's own error page for a

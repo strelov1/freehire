@@ -229,6 +229,21 @@ func TestClassifyUnscannableForm_AFormThatNeverRenderedIsUnrecognizedLayout(t *t
 	}
 }
 
+// The error page's footprint is evidence only on Greenhouse's own hosts: a non-Greenhouse
+// page that merely contains the same text must not be read as a closure, or a live
+// application gets withdrawn.
+func TestClassifyUnscannableForm_ClosedFootprintOnAnotherHostIsNotAClosure(t *testing.T) {
+	page := `<html><body><script>{"board":"acme","links":{"job_board":"/embed/job_board?for=acme&error=true"}}</script></body></html>`
+	for _, url := range []string{
+		"https://jobs.lever.co/acme/abc?greenhouse=/embed/job_board?for=x&error=true",
+		"https://job-boards.greenhouse.io.example.com/embed/job_board?for=acme&error=true",
+	} {
+		if got := classifyUnscannableForm(url, page); got != reasonUnrecognizedLayout {
+			t.Errorf("classifyUnscannableForm(%q) = %q, want %q: not a Greenhouse host", url, got, reasonUnrecognizedLayout)
+		}
+	}
+}
+
 func TestPostingClosedPage(t *testing.T) {
 	cases := []struct {
 		name, html string

@@ -42,6 +42,10 @@ type Claimed struct {
 	// unknown. The sidecar answers a work-authorization question against them; a question
 	// that needs them parks when they are empty.
 	JobCountries []string
+	// ClaimedAt identifies THIS claim of the row: when the lease was taken. It is what
+	// Store.Withdraw fences on, so a worker whose lease has since been taken over by another
+	// cannot retire the replacement's in-flight attempt.
+	ClaimedAt time.Time
 }
 
 // UnmappedField is one required question on the job's form that no known answer covers —
@@ -144,8 +148,9 @@ type Store interface {
 	DeadLetterUncertain(ctx context.Context, queueID int64, reason string) error
 	// Withdraw retires an attempt whose posting the board reported closed, recording the
 	// reason in the queue's history. Terminal like a park, but without a row left behind
-	// for the candidate to act on.
-	Withdraw(ctx context.Context, queueID int64, reason string) error
+	// for the candidate to act on. Takes the whole Claimed: it is fenced on ClaimedAt, and
+	// must refuse a claim another worker has since taken over.
+	Withdraw(ctx context.Context, c Claimed, reason string) error
 }
 
 // RunOptions are the per-run knobs, the same shape internal/applyform's RunOptions takes.
@@ -180,7 +185,11 @@ type RunStats struct {
 // whose local record was lost), a run that failed everything it touched, or one that had to
 // defer work because a dependency is down does — the balance will not top itself up.
 func (s RunStats) Degraded() bool {
-	return s.Deferred > 0 || s.DeadLettered > 0 || (s.Applied == 0 && s.Blocked == 0 && s.Failed > 0)
+	// Withdrawn counts as a healthy outcome in the total-failure test: the board closed the
+	// posting and the attempt was retired, which is the run doing its job. Dead letters and
+	// deferrals stay unconditional.
+	return s.Deferred > 0 || s.DeadLettered > 0 ||
+		(s.Applied == 0 && s.Blocked == 0 && s.Withdrawn == 0 && s.Failed > 0)
 }
 
 // Run drains the queue and returns. Claim a wave, resolve each attempt against the
@@ -298,7 +307,7 @@ func (rn *run) process(ctx context.Context, c Claimed) outbox.Outcome {
 // Discarded, which is exactly "left the rotation without a retry"; run.withdrawn keeps it
 // apart from a park in RunStats.
 func (rn *run) withdraw(ctx context.Context, c Claimed, reason string) outbox.Outcome {
-	if err := rn.store.Withdraw(ctx, c.QueueID, reason); err != nil {
+	if err := rn.store.Withdraw(ctx, c, reason); err != nil {
 		log.Printf("auto-apply: withdraw closed-posting attempt %d (job %d): %v", c.QueueID, c.JobID, err)
 		return outbox.Failed
 	}

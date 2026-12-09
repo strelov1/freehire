@@ -38,7 +38,9 @@ JOIN jobs j ON j.id = c.job_id
 WHERE q.id = c.id
 -- j.countries (ISO 3166-1 alpha-2) rides along for the work-authorization resolver
 -- (atsapply.Facts): "Are you authorized to work in [this posting's country]?".
-RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries;
+-- q.claimed_at is returned too: it identifies THIS claim, and is what WithdrawAutoApplyEntry
+-- fences a withdrawal on.
+RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries, q.claimed_at;
 
 -- name: ClaimAutoApplyPreviewBatch :many
 -- Claim a batch of tailored entries that have no resolved answer preview yet, for
@@ -74,7 +76,9 @@ JOIN jobs j ON j.id = c.job_id
 WHERE q.id = c.id
 -- j.countries (ISO 3166-1 alpha-2) rides along for the work-authorization resolver
 -- (atsapply.Facts): "Are you authorized to work in [this posting's country]?".
-RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries;
+-- q.claimed_at is returned too: it identifies THIS claim, and is what WithdrawAutoApplyEntry
+-- fences a withdrawal on.
+RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries, q.claimed_at;
 
 -- name: DeleteAutoApplyEntry :exec
 -- Retire an attempt that submitted successfully. jobtracking's MarkJobApplied (called in
@@ -350,31 +354,6 @@ WITH deleted AS (
     SELECT user_id, job_id, id, 'cancelled' FROM deleted
 )
 SELECT id FROM deleted;
-
--- name: WithdrawAutoApplyEntry :one
--- Retires one attempt whose posting the BOARD reported closed, the way
--- CancelAutoApplyEntriesForClosedJobs does for attempts whose job our own catalogue closed:
--- delete, and record `cancelled` with the reason. The caller is the worker, on a row its own
--- claim leased, so there is no mid-submission window to refuse — the browser driver has
--- already come back with the verdict and nothing was submitted. CancelAutoApplyEntry's other
--- guard stands unchanged: an uncertain submission is never deleted, because the row is the
--- only record that the employer may hold the application.
---
--- Returns how many entries were deleted, read from the CTE rather than from the command
--- tag: the statement's own tag is that of the final SELECT, always 1 row, whether or not
--- anything was deleted. 0 means the entry is gone or uncertain; the caller reports that
--- rather than assuming success.
-WITH deleted AS (
-    DELETE FROM auto_apply_queue q
-    WHERE q.id = sqlc.arg(id)
-      AND q.submit_uncertain_at IS NULL
-    RETURNING q.id, q.user_id, q.job_id
-), recorded AS (
-    INSERT INTO auto_apply_events (user_id, job_id, queue_id, kind, detail)
-    SELECT user_id, job_id, id, 'cancelled',
-           jsonb_build_object('reason', sqlc.arg(reason)::text) FROM deleted
-)
-SELECT count(*) FROM deleted;
 
 -- name: CancelAutoApplyEntriesForClosedJobs :execrows
 -- Withdraws every undecided attempt whose job closed more than closed_seconds ago, the way

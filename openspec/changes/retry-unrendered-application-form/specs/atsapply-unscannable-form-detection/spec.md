@@ -72,11 +72,23 @@ one.
 - **WHEN** an attempt may already have reached the employer
 - **THEN** it is not withdrawn, and the failure to withdraw it is reported
 
+#### Scenario: The error page's footprint appears on a page that is not Greenhouse's
+
+- **WHEN** the captured page is not on one of Greenhouse's hosted-form hosts
+- **THEN** its HTML is not read as a closed posting, whatever it contains
+- **AND** the attempt falls through to the challenge check and the unrendered-form retry
+
+#### Scenario: A stale worker reports a closure for a claim it no longer holds
+
+- **WHEN** a worker's claim has expired and another worker has reclaimed the attempt
+- **AND** the first worker's late verdict is that the posting closed
+- **THEN** it is not withdrawn, the failure is reported, and the in-flight attempt is untouched
+
 #### Scenario: The platform answers that the posting no longer exists
 
 - **WHEN** fetching a queued attempt's application form returns the platform's not-found
   answer and no stored form for the job stands in for it
 - **THEN** the attempt is withdrawn with a reason identifying the closed posting, before any
   browser is opened
-- **AND** any other fetch failure (transport, rate limit, server error) is still retried as a
-  transient failure
+- **AND** any other fetch failure (transport, rate limit, server error, or a GraphQL
+  execution error returned with HTTP 200) is still retried as a transient failure

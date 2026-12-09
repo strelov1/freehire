@@ -25,11 +25,11 @@ type fakePreviewStore struct {
 	withdrawErr error
 }
 
-func (f *fakePreviewStore) Withdraw(ctx context.Context, queueID int64, reason string) error {
+func (f *fakePreviewStore) Withdraw(ctx context.Context, c Claimed, reason string) error {
 	if f.withdrawErr != nil {
 		return f.withdrawErr
 	}
-	f.withdrawn = append(f.withdrawn, queueID)
+	f.withdrawn = append(f.withdrawn, c.QueueID)
 	return nil
 }
 
@@ -132,6 +132,29 @@ func TestRunPreviews_ASidecarErrorIsTreatedAsATransientFailure(t *testing.T) {
 		t.Errorf("failed = %v, want queue entry 1 recorded as a failure", store.failed)
 	}
 	_ = stats
+}
+
+func TestPreviewStatsDegraded(t *testing.T) {
+	cases := []struct {
+		name string
+		s    PreviewStats
+		want bool
+	}{
+		{"clean run", PreviewStats{Resolved: 5}, false},
+		{"some parked, none failed", PreviewStats{Resolved: 3, Parked: 2}, false},
+		{"a dead letter", PreviewStats{Resolved: 5, DeadLettered: 1}, true},
+		{"failed everything", PreviewStats{Failed: 3}, true},
+		// Withdrawing a closed posting is a healthy outcome, not a near-miss of total failure.
+		{"withdrew one, another failed", PreviewStats{Withdrawn: 1, Failed: 1}, false},
+		{"only withdrew", PreviewStats{Withdrawn: 2}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := c.s.Degraded(); got != c.want {
+				t.Errorf("Degraded() = %v, want %v", got, c.want)
+			}
+		})
+	}
 }
 
 // A posting the board reported closed withdraws an unreviewed entry too: otherwise the

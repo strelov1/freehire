@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,6 +33,18 @@ func insertUserForTest(t *testing.T, pool *pgxpool.Pool, email string) int64 {
 		t.Fatalf("insert user: %v", err)
 	}
 	return id
+}
+
+// insertCVForTest creates the tailored CV row a claimable queue entry must reference
+// (auto_apply_queue_tailored_cv_id_fkey), the same row the SetPreview test creates inline.
+func insertCVForTest(t *testing.T, pool *pgxpool.Pool, user int64) uuid.UUID {
+	t.Helper()
+	var cvID uuid.UUID
+	if err := pool.QueryRow(context.Background(),
+		`INSERT INTO cvs (user_id, title, data) VALUES ($1, 'CV', '{}') RETURNING id`, user).Scan(&cvID); err != nil {
+		t.Fatalf("insert cv: %v", err)
+	}
+	return cvID
 }
 
 func insertJobForTest(t *testing.T, pool *pgxpool.Pool, externalID string) int64 {
@@ -317,7 +330,13 @@ func TestDBStore_Withdraw(t *testing.T) {
 			t.Fatalf("insert queue entry: %v", err)
 		}
 
-		if err := store.Withdraw(ctx, queueID, "posting_closed"); err != nil {
+		// Not claimable by Claim (no tailored CV, unreviewed): the preview pass reaches it.
+		// Its claim is stamped by hand to the value the row carries, as the preview claim does.
+		var claimedAt time.Time
+		if err := pool.QueryRow(ctx, "UPDATE auto_apply_queue SET claimed_at = now() WHERE id = $1 RETURNING claimed_at", queueID).Scan(&claimedAt); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Withdraw(ctx, autoapply.Claimed{QueueID: queueID, ClaimedAt: claimedAt}, "posting_closed"); err != nil {
 			t.Fatalf("Withdraw: %v", err)
 		}
 		var n int
@@ -336,18 +355,25 @@ func TestDBStore_Withdraw(t *testing.T) {
 		}
 	})
 
-	t.Run("deletes an approved row that is not mid-submission", func(t *testing.T) {
+	t.Run("deletes an approved row under the worker's own claim", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
 		user := insertUserForTest(t, pool, "withdraw-approved@example.test")
 		job := insertJobForTest(t, pool, "withdraw-approved")
+		cvID := insertCVForTest(t, pool, user)
 		var queueID int64
-		if err := pool.QueryRow(ctx, `INSERT INTO auto_apply_queue (user_id, job_id, review_decision) VALUES ($1, $2, 'approved') RETURNING id`, user, job).Scan(&queueID); err != nil {
+		if err := pool.QueryRow(ctx, `INSERT INTO auto_apply_queue (user_id, job_id, review_decision, tailored_cv_id) VALUES ($1, $2, 'approved', $3) RETURNING id`, user, job, cvID).Scan(&queueID); err != nil {
 			t.Fatalf("insert queue entry: %v", err)
 		}
 
-		// The worker calls Withdraw while it still holds the lease the claim gave it, so the
-		// mid-submission guard must not refuse its own row.
-		if err := store.Withdraw(ctx, queueID, "posting_closed"); err != nil {
+		// Claim it for real, so the lease is the one the worker would hold.
+		claimed, err := store.Claim(ctx, 10, 3600)
+		if err != nil || len(claimed) != 1 || claimed[0].QueueID != queueID {
+			t.Fatalf("Claim = %+v, %v, want the one approved entry", claimed, err)
+		}
+		if claimed[0].ClaimedAt.IsZero() {
+			t.Fatal("Claim left ClaimedAt zero: the withdrawal fence has nothing to compare")
+		}
+		if err := store.Withdraw(ctx, claimed[0], "posting_closed"); err != nil {
 			t.Fatalf("Withdraw: %v", err)
 		}
 		var n int
@@ -359,6 +385,48 @@ func TestDBStore_Withdraw(t *testing.T) {
 		}
 	})
 
+	t.Run("refuses a claim another worker has since taken over", func(t *testing.T) {
+		truncateForAutoApply(t, pool)
+		user := insertUserForTest(t, pool, "withdraw-stale@example.test")
+		job := insertJobForTest(t, pool, "withdraw-stale")
+		cvID := insertCVForTest(t, pool, user)
+		var queueID int64
+		if err := pool.QueryRow(ctx, `INSERT INTO auto_apply_queue (user_id, job_id, review_decision, tailored_cv_id) VALUES ($1, $2, 'approved', $3) RETURNING id`, user, job, cvID).Scan(&queueID); err != nil {
+			t.Fatalf("insert queue entry: %v", err)
+		}
+
+		// Worker A claims; its lease then expires; worker B reclaims and is pressing submit.
+		stale, err := store.Claim(ctx, 10, 3600)
+		if err != nil || len(stale) != 1 {
+			t.Fatalf("first Claim = %+v, %v", stale, err)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = now() - interval '2 hours' WHERE id = $1", queueID); err != nil {
+			t.Fatal(err)
+		}
+		fresh, err := store.Claim(ctx, 10, 3600)
+		if err != nil || len(fresh) != 1 || !fresh[0].ClaimedAt.After(stale[0].ClaimedAt) {
+			t.Fatalf("second Claim = %+v, %v, want a newer claim of the same row", fresh, err)
+		}
+
+		// A's late "posting closed" verdict must not delete B's in-flight attempt: B may
+		// already have pressed submit, and the row is the only place its uncertainty can be
+		// recorded.
+		if err := store.Withdraw(ctx, stale[0], "posting_closed"); err == nil {
+			t.Error("Withdraw on a stale claim = nil error, want it refused")
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM auto_apply_queue WHERE id = $1", queueID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 1 {
+			t.Errorf("queue rows left = %d, want 1", n)
+		}
+		// B's own withdrawal still works: the fence is on the claim, not on the row.
+		if err := store.Withdraw(ctx, fresh[0], "posting_closed"); err != nil {
+			t.Errorf("Withdraw on the current claim = %v, want it to succeed", err)
+		}
+	})
+
 	t.Run("never deletes an uncertain submission", func(t *testing.T) {
 		truncateForAutoApply(t, pool)
 		user := insertUserForTest(t, pool, "withdraw-uncertain@example.test")
@@ -367,10 +435,14 @@ func TestDBStore_Withdraw(t *testing.T) {
 		if err := pool.QueryRow(ctx, `INSERT INTO auto_apply_queue (user_id, job_id, review_decision, submit_uncertain_at) VALUES ($1, $2, 'approved', now()) RETURNING id`, user, job).Scan(&queueID); err != nil {
 			t.Fatalf("insert queue entry: %v", err)
 		}
+		var claimedAt time.Time
+		if err := pool.QueryRow(ctx, "UPDATE auto_apply_queue SET claimed_at = now() WHERE id = $1 RETURNING claimed_at", queueID).Scan(&claimedAt); err != nil {
+			t.Fatal(err)
+		}
 
 		// The refusal is an error, not a silent no-op: a Withdraw that reported success here
 		// would have the runner count a withdrawal for a row that is still in the queue.
-		if err := store.Withdraw(ctx, queueID, "posting_closed"); err == nil {
+		if err := store.Withdraw(ctx, autoapply.Claimed{QueueID: queueID, ClaimedAt: claimedAt}, "posting_closed"); err == nil {
 			t.Error("Withdraw on an uncertain submission = nil error, want it refused")
 		}
 		var n int

@@ -88,11 +88,11 @@ func (f *fakeStore) Fail(ctx context.Context, queueID int64, errMsg string, maxA
 	return f.failAttempts[queueID] >= maxAttempts, nil
 }
 
-func (f *fakeStore) Withdraw(ctx context.Context, queueID int64, reason string) error {
+func (f *fakeStore) Withdraw(ctx context.Context, c Claimed, reason string) error {
 	if f.withdrawErr != nil {
 		return f.withdrawErr
 	}
-	f.withdrawn = append(f.withdrawn, queueID)
+	f.withdrawn = append(f.withdrawn, c.QueueID)
 	f.withdrawnWhy = append(f.withdrawnWhy, reason)
 	return nil
 }
@@ -334,6 +334,11 @@ func TestRunDegradedOnDeadLetterOrTotalFailure(t *testing.T) {
 		{"a dead letter", RunStats{Applied: 5, DeadLettered: 1}, true},
 		{"failed everything", RunStats{Failed: 3}, true},
 		{"failed some, applied some", RunStats{Applied: 2, Failed: 1}, false},
+		// A withdrawal is a healthy outcome: the board closed the posting and the attempt was
+		// retired. Paired with a transient failure it is not "everything failed" — counting it
+		// so would page someone for a run that did its job.
+		{"withdrew one, another failed", RunStats{Withdrawn: 1, Failed: 1}, false},
+		{"only withdrew", RunStats{Withdrawn: 2}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
