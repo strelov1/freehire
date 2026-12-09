@@ -27,7 +27,7 @@
   } = $props();
 
   const badge = $derived(realityBadge(reality));
-  const detail = $derived(badge?.evidence ?? '');
+  const detail = $derived(badge?.evidence ?? []);
 
   const toneClass: Record<'warn' | 'muted', string> = {
     warn: 'border-warning/40 bg-warning/10 text-warning-strong',
@@ -41,12 +41,22 @@
       title={badge.tooltip}
       class={plain && badge.tone === 'muted'
         ? 'text-xs font-medium text-muted-foreground'
-        : cn('inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium', toneClass[badge.tone])}
+        : cn(
+            'inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium',
+            toneClass[badge.tone],
+          )}
     >
       {badge.label}
     </span>
-    {#if detailed && detail}
-      <span class="text-xs text-muted-foreground">{detail}</span>
+    {#if detailed && detail.length > 0}
+      <!-- Each fact is one unbreakable unit, so a narrow column wraps BETWEEN them
+         instead of splitting "posting date / refreshed" mid-phrase. The gap alone
+         separates them: no " · " between the facts. -->
+      <span class="flex min-w-0 flex-wrap gap-x-3 text-xs text-muted-foreground">
+        {#each detail as part (part)}
+          <span class="whitespace-nowrap">{part}</span>
+        {/each}
+      </span>
     {/if}
   </span>
 {/if}

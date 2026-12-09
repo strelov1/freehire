@@ -1,0 +1,16 @@
+# Gremlins (mutation testing) defaults for `make mutation` and the nightly mutation workflow
+# (.github/workflows/mutation.yml). Nothing here is a gate: results are read, not enforced.
+unleash:
+  # A mutant that makes a loop spin forever is stopped at this multiple of the package's
+  # normal test time and counted as caught (TIMED OUT). 3 was enough on every package in
+  # scripts/mutation.sh; it is spelled out because it is the knob to turn if a slow runner
+  # reports caught mutants as LIVED.
+  timeout-coefficient: 3
+  # Print only the mutants that point at a missing test (LIVED) or a line no test runs
+  # (NOT COVERED); the full picture is in the JSON that scripts/mutation.sh writes with -o.
+  output-statuses: "lc"
+  # A floor under that timeout. A loaded machine (parallel agents locally, a busy runner) slows
+  # a package's tests past 3x their gathering-time run and an innocent mutant is reported
+  # TIMED OUT: searchintent showed 10 of 18 that way. A genuine infinite loop costs this
+  # much once.
+  timeout-min: 30s

@@ -68,7 +68,8 @@ func TestStart_WithoutACVBuilderRefusesBeforeAnyRead(t *testing.T) {
 	f.nothingHappened(t)
 }
 
-// Queueable is the auto_apply_available facet plus an explicit, exact extra. The facet is
+// Queueable is exactly the auto_apply_available facet, plus an explicit, exact extra that
+// is empty today. The facet is
 // jobview.AutoApplyProviders, which atsapply's own test holds equal to its executor sets
 // (fillProviders ∪ browserUseProviders) — so this is the one place the queueable set is
 // named, and a provider that becomes submittable is queueable with no edit here.
@@ -76,14 +77,14 @@ func TestStart_WithoutACVBuilderRefusesBeforeAnyRead(t *testing.T) {
 // The exact set is pinned rather than only "the facet is covered": a second
 // queueable-but-unsubmittable provider spends a daily tailoring turn on attempts that cannot
 // end in a submission, which is a product decision to make on purpose, not one to drift into.
-func TestQueueable_IsTheFacetPlusRecruitee(t *testing.T) {
+func TestQueueable_IsTheFacetPlusUnadvertised(t *testing.T) {
 	for provider := range jobview.AutoApplyProviders {
 		if !Queueable(provider) {
 			t.Errorf("the auto-apply facet advertises %q, which cannot be queued", provider)
 		}
 	}
 	for source, want := range map[string]bool{
-		"greenhouse": true, "lever": true, "ashby": true, "workable": true, "recruitee": true,
+		"greenhouse": true, "lever": true, "ashby": true, "workable": true, "recruitee": true, "teamtailor": true,
 		"smartrecruiters": false, "workday": false, "": false,
 	} {
 		if got := Queueable(source); got != want {
@@ -99,12 +100,12 @@ func TestQueueable_IsTheFacetPlusRecruitee(t *testing.T) {
 		extra = append(extra, provider)
 	}
 	slices.Sort(extra)
-	if want := []string{"recruitee"}; !slices.Equal(extra, want) {
+	if want := []string(nil); !slices.Equal(extra, want) {
 		t.Errorf("queueable but not advertised = %v, want exactly %v", extra, want)
 	}
 
 	// QueueableSources enumerates that same set, sorted, for callers that must loop over it.
-	if want := []string{"ashby", "greenhouse", "lever", "recruitee", "workable"}; !slices.Equal(QueueableSources(), want) {
+	if want := []string{"ashby", "greenhouse", "lever", "recruitee", "teamtailor", "workable"}; !slices.Equal(QueueableSources(), want) {
 		t.Errorf("QueueableSources() = %v, want %v", QueueableSources(), want)
 	}
 }

@@ -32,7 +32,7 @@ func TestMatch_ApplyPending_RecordsEachPreparedApplication(t *testing.T) {
 	}
 	var got []int64
 	for _, rec := range store.recorded {
-		if rec.Kind != KindApplyPending {
+		if Kind(rec.Kind) != KindApplyPending {
 			continue
 		}
 		if !rec.EpisodeKey.Time.Equal(created) {
@@ -80,7 +80,7 @@ func TestActionable_ApplyPending(t *testing.T) {
 
 // An account with no notification rule still gets the reminder, by email.
 func TestChannelsFor_ApplyPendingFallsBackToEmail(t *testing.T) {
-	if got := channelsFor(db.GetNudgeForDeliveryRow{Kind: KindApplyPending}); len(got) != 1 || got[0] != "email" {
+	if got := channelsFor(db.GetNudgeForDeliveryRow{Kind: string(KindApplyPending)}); len(got) != 1 || got[0] != "email" {
 		t.Errorf("channelsFor(apply-pending, no rule) = %v, want [email]", got)
 	}
 }

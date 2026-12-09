@@ -162,6 +162,15 @@ func newCVHandlers(pool *pgxpool.Pool, queries *db.Queries, cvStore *cv.Store, a
 // nothing to seed from" and "the seeder was not wired" are different statements:
 // collapsing them hands a client that asked for a pre-filled CV a blank one, and passing
 // the nil interface down to cv.Store.Tailor panics on the first tailoring bootstrap.
+// newCVRenderer returns the shared Typst renderer, or a nil cv.Renderer when no typst binary
+// was resolved. Assign only a NON-NIL renderer: a typed nil would defeat the 501 gate.
+func newCVRenderer(typstBin string) cv.Renderer {
+	if r := cv.NewTypstRenderer(typstBin); r != nil {
+		return r
+	}
+	return nil
+}
+
 func (h *cvHandlers) seedSource() cv.Seeder {
 	if h.seeder != nil {
 		return h.seeder

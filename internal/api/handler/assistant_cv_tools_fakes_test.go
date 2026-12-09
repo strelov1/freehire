@@ -54,8 +54,11 @@ func (r *cvRepo) Update(_ context.Context, id uuid.UUID, userID int64, title, te
 func (r *cvRepo) Create(context.Context, int64, string, string, []byte) (db.CreateCVRow, error) {
 	return db.CreateCVRow{}, nil
 }
-func (r *cvRepo) List(context.Context, int64) ([]db.ListCVsByUserRow, error) { return nil, nil }
-func (r *cvRepo) Delete(context.Context, uuid.UUID, int64) (int64, error)    { return 0, nil }
+func (r *cvRepo) Delete(context.Context, uuid.UUID, int64) (int64, error) { return 0, nil }
+
+func (r *cvRepo) WithBaseSeedLock(_ context.Context, _ int64, fn func(cv.Repository) error) error {
+	return fn(r)
+}
 func (r *cvRepo) GetBase(context.Context, int64) (db.GetBaseCVByUserRow, error) {
 	return db.GetBaseCVByUserRow{}, cv.ErrNotFound
 }

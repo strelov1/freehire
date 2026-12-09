@@ -45,6 +45,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/llm"
 	"github.com/strelov1/freehire/internal/platform/observability"
 	"github.com/strelov1/freehire/internal/search/embedprogress"
+	"github.com/strelov1/freehire/internal/search/feed"
 	"github.com/strelov1/freehire/internal/search/search"
 	"github.com/strelov1/freehire/internal/search/suggest"
 
@@ -101,7 +102,11 @@ func runServer(cfg config.Settings) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := database.Connect(ctx, cfg.DatabaseURL, database.WithStatementTimeout(apiStatementTimeout))
+	statementTimeout := cfg.APIStatementTimeout
+	if statementTimeout < time.Millisecond {
+		statementTimeout = config.DefaultAPIStatementTimeout
+	}
+	pool, err := database.Connect(ctx, cfg.DatabaseURL, database.WithStatementTimeout(statementTimeout))
 	if err != nil {
 		return fmt.Errorf("database: %w", err)
 	}
@@ -189,6 +194,7 @@ func runServer(cfg config.Settings) error {
 		Bucket:    cfg.S3Bucket,
 		AccessKey: cfg.S3AccessKey,
 		SecretKey: cfg.S3SecretKey,
+		Region:    cfg.S3Region,
 	})
 	if err != nil {
 		return fmt.Errorf("blobstore: %w", err)
@@ -326,6 +332,12 @@ func runServer(cfg config.Settings) error {
 	embedProgress := embedprogress.NewSampler(db.New(pool), cache.NewRedisCache(redisClient), time.Now)
 	go embedProgress.Run(ctx, embedprogress.SampleInterval)
 
+	var feedSnapshot *feed.IndexSnapshot
+	if cfg.MeFeedEnabled {
+		feedSnapshot = feed.NewIndexSnapshot(db.New(pool))
+		go feedSnapshot.Run(ctx)
+	}
+
 	// Postings served to agents, logged for cmd/rollup-views (internal/application/agentview).
 	// Closed explicitly after app.Shutdown below, not deferred: a Write after Close panics,
 	// and only once the server has stopped serving can none arrive.
@@ -373,6 +385,7 @@ func runServer(cfg config.Settings) error {
 		OAuthRegistry:                  oauthRegistry,
 		AuthV2Enabled:                  cfg.AuthV2Enabled,
 		MeFeedEnabled:                  cfg.MeFeedEnabled,
+		FeedIndexSnapshot:              feedSnapshot,
 		MobileAuthCallbacks:            cfg.MobileAuthCallbacks,
 		RecentAuthTTL:                  cfg.RecentAuthTTL,
 		AppleNative:                    appleNative,
@@ -491,13 +504,6 @@ const recentFeedPollInterval = 10 * time.Second
 // recentFeedBatchSize caps one poll tick's claim, so a burst (e.g. INGEST_REFETCH_ALL=1) leaves
 // the feed a tick behind instead of doing unbounded work.
 const recentFeedBatchSize = 500
-
-// apiStatementTimeout is how long Postgres lets one query on the API server's pool run before
-// cancelling it. It is the backstop for endpoints whose cost nobody anticipated; the
-// per-endpoint bounds (pagination window, limit ceilings) should do the real work. A cut
-// request answers an error rather than holding a connection while other callers queue.
-// LLM-backed routes are bounded by their own per-call timeout instead.
-const apiStatementTimeout = 30 * time.Second
 
 // siteStatusSampleInterval is how often the /status page's daily history sampler
 // (handler.StartSiteStatusSampler) records the site's current status.

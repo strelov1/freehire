@@ -308,3 +308,57 @@ func TestStoreTailorReportsWhetherItCreated(t *testing.T) {
 		t.Error("second bootstrap: created = true, want false — it reused the existing copy")
 	}
 }
+
+// seedLockRepo holds a real mutex where the production repository holds the user's advisory
+// lock: WithBaseSeedLock is the only way through to the fake, so two Tailor calls cannot be
+// inside the "is there a base?" read and the insert at the same time.
+type seedLockRepo struct {
+	*fakeRepo
+	mu sync.Mutex
+}
+
+func (r *seedLockRepo) WithBaseSeedLock(_ context.Context, _ int64, fn func(Repository) error) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return fn(r.fakeRepo)
+}
+
+// Two concurrent first tailors for different vacancies, with a résumé but no base CV, end with
+// ONE base and both report it: the seed check and insert run under the user's lock, so the
+// second caller finds the first one's base and reuses it instead of adding its own.
+func TestStoreTailorConcurrentFirstTailorsSeedOneBase(t *testing.T) {
+	repo := &seedLockRepo{fakeRepo: newFakeRepo()}
+	s := NewStore(repo)
+	ctx := context.Background()
+	seeder := fakeSeeder{ok: true, st: resumeextract.Structured{FullName: "Ada Lovelace", Summary: "Eng"}}
+
+	var wg sync.WaitGroup
+	bases := make([]Meta, 2)
+	errs := make([]error, 2)
+	for i, jobID := range []int64{100, 200} {
+		wg.Add(1)
+		go func(i int, jobID int64) {
+			defer wg.Done()
+			bases[i], _, _, errs[i] = s.Tailor(ctx, 7, jobID, uuid.Nil, "T", seeder, nil)
+		}(i, jobID)
+	}
+	wg.Wait()
+
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("tailor call %d: %v", i, err)
+		}
+	}
+	list, err := s.Bases(ctx, 7)
+	if err != nil {
+		t.Fatalf("bases: %v", err)
+	}
+	if len(list) != 1 {
+		t.Fatalf("bases = %d, want 1", len(list))
+	}
+	for i, b := range bases {
+		if b.ID != list[0].ID {
+			t.Errorf("call %d returned base %s, want the one base %s", i, b.ID, list[0].ID)
+		}
+	}
+}

@@ -35,10 +35,10 @@ func TestBuildSourceEntriesClassifiesByTheAdapterRegistry(t *testing.T) {
 
 	got := entriesBySource(buildSourceEntries(sources.Taxonomy(), nil, snap, sourcesNow))
 
-	if string(got["greenhouse"].Kind) != sources.KindATS {
+	if string(got["greenhouse"].Kind) != string(sources.KindATS) {
 		t.Errorf("greenhouse kind = %q, want %q", got["greenhouse"].Kind, sources.KindATS)
 	}
-	if string(got["adzuna"].Kind) != sources.KindAggregator {
+	if string(got["adzuna"].Kind) != string(sources.KindAggregator) {
 		t.Errorf("adzuna kind = %q, want %q", got["adzuna"].Kind, sources.KindAggregator)
 	}
 }
@@ -108,7 +108,7 @@ func TestBuildSourceEntriesHasNoHealthBlockWithoutAHealthRecord(t *testing.T) {
 	if !ok {
 		t.Fatal("a source with postings but no adapter was dropped")
 	}
-	if string(tg.Kind) != sources.KindSocial {
+	if string(tg.Kind) != string(sources.KindSocial) {
 		t.Errorf("telegram kind = %q, want %q", tg.Kind, sources.KindSocial)
 	}
 	if tg.Adapter {

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/minio/minio-go/v7"
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
 
 // fakeBucket is an in-memory blobstore.Bucket.
@@ -37,7 +37,7 @@ func (f *fakeBucket) Get(_ context.Context, key string) (io.ReadCloser, error) {
 	defer f.mu.Unlock()
 	b, ok := f.objs[key]
 	if !ok {
-		return nil, minio.ErrorResponse{Code: minio.NoSuchKey}
+		return nil, &s3types.NoSuchKey{}
 	}
 	return io.NopCloser(bytes.NewReader(b)), nil
 }

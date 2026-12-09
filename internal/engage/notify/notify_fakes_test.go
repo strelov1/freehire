@@ -126,11 +126,12 @@ type fakeStore struct {
 	// open that window — a test that wants it has to say so.
 	beforeDedupRead func(*fakeStore)
 	// expireCalls records every ExpireStaleSubscriptionMatches call; expireResults
-	// is what successive calls return (0 once exhausted) and expireErr fails them.
+	// is what successive calls return (an empty window once exhausted) and expireErr
+	// fails them.
 	// calls logs the order of the expire and claim statements, since expiring
 	// AFTER the claim would hand a stale match to a digest.
 	expireCalls   []db.ExpireStaleSubscriptionMatchesParams
-	expireResults []int64
+	expireResults []db.ExpireStaleSubscriptionMatchesRow
 	expireErr     error
 	calls         []string
 
@@ -304,17 +305,17 @@ func (s *fakeStore) ListDeliveryCandidates(context.Context) ([]db.ListDeliveryCa
 	return rows, nil
 }
 
-func (s *fakeStore) ExpireStaleSubscriptionMatches(_ context.Context, a db.ExpireStaleSubscriptionMatchesParams) (int64, error) {
+func (s *fakeStore) ExpireStaleSubscriptionMatches(_ context.Context, a db.ExpireStaleSubscriptionMatchesParams) (db.ExpireStaleSubscriptionMatchesRow, error) {
 	s.calls = append(s.calls, "expire")
 	s.expireCalls = append(s.expireCalls, a)
 	if s.expireErr != nil {
-		return 0, s.expireErr
+		return db.ExpireStaleSubscriptionMatchesRow{}, s.expireErr
 	}
 	i := len(s.expireCalls) - 1
 	if i < len(s.expireResults) {
 		return s.expireResults[i], nil
 	}
-	return 0, nil
+	return db.ExpireStaleSubscriptionMatchesRow{}, nil
 }
 
 func (s *fakeStore) CountCoveredMatches(_ context.Context, a db.CountCoveredMatchesParams) (int64, error) {

@@ -40,15 +40,15 @@ describe('realityBadge', () => {
     expect(b?.tooltip).toContain('120');
   });
 
-  it('keeps the age out of the evidence string so it is not shown twice', () => {
+  it('keeps the age out of the evidence so it is not shown twice', () => {
     const b = realityBadge(base({ class: 'stale', age_days: 120, repost_count: 3 }));
-    expect(b?.evidence).toBe('reposted 3×');
-    expect(b?.evidence).not.toContain('120');
-    expect(b?.evidence).not.toContain('Open');
+    expect(b?.evidence).toEqual(['reposted 3×']);
+    expect(b?.evidence.join(' ')).not.toContain('120');
+    expect(b?.evidence.join(' ')).not.toContain('Open');
   });
 
   it('leaves the evidence empty when a stale job has no evidence beyond its age', () => {
     const b = realityBadge(base({ class: 'stale', age_days: 30 }));
-    expect(b?.evidence).toBe('');
+    expect(b?.evidence).toEqual([]);
   });
 });

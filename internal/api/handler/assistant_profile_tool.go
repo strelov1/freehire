@@ -12,7 +12,6 @@ import (
 	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/candidate/experience"
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
-	"github.com/strelov1/freehire/internal/candidate/resumeextract"
 	"github.com/strelov1/freehire/internal/dict/skilltag"
 	"github.com/strelov1/freehire/internal/identity/userprofile"
 )
@@ -29,8 +28,8 @@ type noProfileResult struct {
 	// Background and CV (its deprecated alias, see profileToolResult) are still served: the
 	// headline and summary live apart from the preferences row, so a candidate can have text
 	// and no saved preferences, and update_profile can write one without the other.
-	Background *resumeextract.Professional `json:"background,omitempty"`
-	CV         *resumeextract.Professional `json:"cv,omitempty"`
+	Background *profileCVBlock `json:"background,omitempty"`
+	CV         *profileCVBlock `json:"cv,omitempty"`
 }
 
 // maskAccountEmail keeps the first character of the local part and the domain: j***@gmail.com.
@@ -116,12 +115,12 @@ type profileToolResult struct {
 	// Background is the candidate's professional self-description: headline, summary,
 	// years, education, languages (work history is left to Experience). It is profile data,
 	// not a CV document, which is why it is named for what it is and not "cv".
-	Background *resumeextract.Professional `json:"background,omitempty"`
+	Background *profileCVBlock `json:"background,omitempty"`
 	// CV is the same block under its original name, kept so older readers do not break.
 	//
 	// Deprecated: drop it once agents read `background`; it doubles this block in every transcript.
-	CV         *resumeextract.Professional `json:"cv,omitempty"`
-	Experience *experienceSummary          `json:"experience,omitempty"`
+	CV         *profileCVBlock    `json:"cv,omitempty"`
+	Experience *experienceSummary `json:"experience,omitempty"`
 }
 
 // experienceSummary is the bank at a glance.
@@ -156,14 +155,13 @@ type employmentSummary struct {
 // profileTextBlock is the candidate's headline, summary, years, education and languages, or
 // nil when nothing is known. The block already carries the whole work history, which is the
 // very thing the experience summary exists to keep out of the transcript, so it is dropped.
-func (h *assistantHandlers) profileTextBlock(ctx context.Context, userID int64) *resumeextract.Professional {
+func (h *assistantHandlers) profileTextBlock(ctx context.Context, userID int64) *profileCVBlock {
 	block := h.profile.structuredCV(ctx, userID)
 	if block == nil {
 		return nil
 	}
-	trimmed := *block
-	trimmed.Experience = nil
-	return &trimmed
+	block.Experience = nil
+	return block
 }
 
 // profileToolResult assembles the agent's view of a caller's profile.

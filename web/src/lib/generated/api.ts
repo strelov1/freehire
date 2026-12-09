@@ -9352,6 +9352,8 @@ export interface components {
             location?: string;
             /** @description Origin slug — the ATS or board this posting was crawled from. */
             source?: string;
+            /** @description Origin category (`ats`, `company`, `aggregator`, or `social`), when classified. */
+            source_type?: string;
             /** @description The source's own identifier for the posting. */
             external_id?: string;
             /**

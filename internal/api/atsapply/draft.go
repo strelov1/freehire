@@ -61,11 +61,13 @@ func draftable(f MergedField) bool {
 		return false
 	}
 	switch f.Kind {
-	case "text", "textarea", "select":
+	case "text", "textarea", "select", "number":
 	default:
 		return false
 	}
-	return !isSensitiveLabel(f.Label) && !isGeographyLabel(f.Label)
+	// isWorkModeLabel with it: a relocation or on-site ask parks unless the candidate's stated
+	// preferences answer it (standard.go). The model must not turn it into a "Yes".
+	return !isSensitiveLabel(f.Label) && !isGeographyLabel(f.Label) && !isStandardLabel(f.Label)
 }
 
 // bankedChoice returns the answer the candidate banked for an option field when that answer
@@ -74,7 +76,7 @@ func draftable(f MergedField) bool {
 // and an unlabeled or sensitive question never reaches the model even to map the candidate's
 // own words: an unlabeled one cannot be verified non-sensitive, as in draftable.
 func bankedChoice(f MergedField, answers map[string]string) (string, bool) {
-	if len(f.Options) == 0 || f.Label == "" || isSensitiveLabel(f.Label) {
+	if len(f.Options) == 0 || f.Label == "" || isSensitiveLabel(f.Label) || isStandardLabel(f.Label) {
 		return "", false
 	}
 	bankKey, ok := matchBankAnswerKey(f)
@@ -96,8 +98,8 @@ func bankedChoice(f MergedField, answers map[string]string) (string, bool) {
 // A nil drafter returns the deterministic Plan unchanged. A non-nil letters makes
 // cover-letter fields prefer the candidate's existing letter for (userID, jobID);
 // userID/jobID are used only for that lookup.
-func ResolveWithDrafting(ctx context.Context, fields []MergedField, answers map[string]string, drafter Drafter, grounding GroundingContext, hasApprovedCV bool, letters LetterReader, userID, jobID int64) (Plan, error) {
-	plan := Resolve(fields, answers, hasApprovedCV)
+func ResolveWithDrafting(ctx context.Context, fields []MergedField, answers map[string]string, drafter Drafter, grounding GroundingContext, hasApprovedCV bool, letters LetterReader, userID, jobID int64, facts ...Facts) (Plan, error) {
+	plan := Resolve(fields, answers, hasApprovedCV, facts...)
 	if drafter == nil {
 		return plan, nil
 	}

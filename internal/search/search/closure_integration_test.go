@@ -7,8 +7,10 @@ import (
 	"maps"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/meilisearch/meilisearch-go"
+	"github.com/strelov1/freehire/internal/dict/skillvec"
 	"github.com/strelov1/freehire/internal/job/jobview"
 )
 
@@ -36,7 +38,7 @@ func TestIntegration_VisibilityUpdatesRetainContentAndHideFromAllReaders(t *test
 			for i := range docs {
 				docs[i].Reality = &jobview.Reality{Class: "fresh"}
 			}
-			docs[0].Vectors = DocumentVectors{Skills: make([]float32, 1280)}
+			docs[0].Vectors = DocumentVectors{Skills: make([]float32, skillvec.Dimensions)}
 			docs[0].Vectors.Skills[0] = 1
 			docs[1].Vectors = docs[0].Vectors
 			if err := c.IndexJobs(ctx, docs); err != nil {
@@ -69,6 +71,7 @@ func TestIntegration_VisibilityUpdatesRetainContentAndHideFromAllReaders(t *test
 			if before["_vectors"].(map[string]any)["desc"] == nil {
 				t.Fatal("legacy desc vectors were not stored")
 			}
+			markStart := time.Now().Unix()
 			if err := status.mark(c, ctx, []int64{1, 999}); err != nil {
 				t.Fatal(err)
 			}
@@ -90,6 +93,13 @@ func TestIntegration_VisibilityUpdatesRetainContentAndHideFromAllReaders(t *test
 			delete(vectorsBefore, "desc")
 			content := maps.Clone(raw)
 			delete(content, status.marker)
+			if status.marker == "is_closed" {
+				closedTS, ok := content["closed_ts"].(float64)
+				if !ok || closedTS < float64(markStart) || closedTS > float64(time.Now().Unix()) {
+					t.Fatalf("closed_ts=%v, want the Unix timestamp of the close", content["closed_ts"])
+				}
+				delete(content, "closed_ts")
+			}
 			if !reflect.DeepEqual(content, before) {
 				t.Fatal("status update changed content beyond its marker and retired vectors")
 			}
@@ -133,6 +143,13 @@ func TestIntegration_VisibilityUpdatesRetainContentAndHideFromAllReaders(t *test
 			}
 			if err := c.IndexJobs(ctx, docs[:1]); err != nil {
 				t.Fatal(err)
+			}
+			var reopenedRaw map[string]any
+			if err := c.facet.GetDocument(ctx, "1", nil, &reopenedRaw); err != nil {
+				t.Fatal(err)
+			}
+			if _, ok := reopenedRaw["closed_ts"]; ok {
+				t.Fatal("reopened document retained its closing timestamp")
 			}
 			reopened, err := c.Search(ctx, SearchParams{Query: "Golang", Limit: 10})
 			if err != nil || len(reopened.Hits) != 2 {

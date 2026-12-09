@@ -218,21 +218,25 @@ func (q *Queries) LockUserResumeUpload(ctx context.Context, userID int64) error 
 	return err
 }
 
-const setUserATSAnalysis = `-- name: SetUserATSAnalysis :exec
+const setUserATSAnalysis = `-- name: SetUserATSAnalysis :execrows
 UPDATE users
 SET resume_ats_analysis = $2
-WHERE id = $1
+WHERE id = $1 AND resume_uploaded_at = $3
 `
 
 type SetUserATSAnalysisParams struct {
-	ID                int64  `json:"id"`
-	ResumeAtsAnalysis []byte `json:"resume_ats_analysis"`
+	ID                int64              `json:"id"`
+	ResumeAtsAnalysis []byte             `json:"resume_ats_analysis"`
+	ResumeUploadedAt  pgtype.Timestamptz `json:"resume_uploaded_at"`
 }
 
-// Cache the derived CV ATS review for the user (keyed to their stored CV).
-func (q *Queries) SetUserATSAnalysis(ctx context.Context, arg SetUserATSAnalysisParams) error {
-	_, err := q.db.Exec(ctx, setUserATSAnalysis, arg.ID, arg.ResumeAtsAnalysis)
-	return err
+// Cache the review only if the CV it analyzed is still current.
+func (q *Queries) SetUserATSAnalysis(ctx context.Context, arg SetUserATSAnalysisParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserATSAnalysis, arg.ID, arg.ResumeAtsAnalysis, arg.ResumeUploadedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setUserCandidateContacts = `-- name: SetUserCandidateContacts :exec

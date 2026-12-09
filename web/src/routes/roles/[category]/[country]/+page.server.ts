@@ -13,7 +13,7 @@ import {
   neighbourCountries,
   publishableSalaryBands,
 } from '#lib/roleLandings.js';
-import { serverApi } from '#lib/server/api.js';
+import { serverApi, throwSearchPageError } from '#lib/server/api.js';
 import type { PageServerLoad } from './$types';
 
 const LIMIT = 20;
@@ -90,7 +90,7 @@ export const load: PageServerLoad = async ({ params, url, fetch, setHeaders }) =
     api.facetCounts(new URLSearchParams({ countries: countryCode }), { facets: ['category'] }),
     api.insightsSalaryByCategoryInCountry(category, countryCode),
     api.searchJobs(feedFacets, LIMIT, pageOffset(pageNumber)),
-  ]);
+  ]).catch((cause: unknown) => throwSearchPageError(cause, setHeaders));
 
   const countryCounts = byCountry.facets.countries ?? {};
   if (!isPairPublished(countryCounts, countryCode)) error(404, 'Not found');
