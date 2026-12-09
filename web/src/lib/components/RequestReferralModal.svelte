@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { Check, FilePen, FileUp, Paperclip } from '@lucide/svelte';
   import { api, ApiError, RESUME_MAX_MB } from '#lib/api.js';
+  import { BEFORE_EDGE_RELOAD } from '#lib/edgeChallenge.js';
+  import { uploadCvIntoProfile } from '#lib/profile.svelte.js';
   import type { ReferralCvOptions, ReferralRequestInput } from '#lib/types.js';
   import { Button, Dialog, FormField } from '#lib/ui/index.js';
   import { isLinkedInUrl } from '#lib/utils.js';
@@ -57,6 +59,26 @@
   let error = $state<string | null>(null);
   let done = $state(false);
 
+  function protectDraft(event: Event) {
+    const attachmentChanged = cvKind === 'original' || (cvKind === 'built' && cvId !== options?.tailored[0]?.id);
+    if (
+      attachmentChanged ||
+      uploading ||
+      linkedinUrl.trim() ||
+      contactTelegram.trim() ||
+      contactEmail.trim() ||
+      note.trim()
+    ) {
+      event.preventDefault();
+    }
+  }
+
+  $effect(() => {
+    if (!open || done) return;
+    window.addEventListener(BEFORE_EDGE_RELOAD, protectDraft);
+    return () => window.removeEventListener(BEFORE_EDGE_RELOAD, protectDraft);
+  });
+
   const linkedinValid = $derived(isLinkedInUrl(linkedinUrl));
   const canSubmit = $derived(
     linkedinValid &&
@@ -85,7 +107,7 @@
     uploading = true;
     uploadError = null;
     try {
-      await api.extractResumeProfile(file);
+      await uploadCvIntoProfile(file);
       const fresh = await api.getReferralCvOptions(companySlug, jobSlug);
       if (!fresh.has_resume) throw new Error('not stored');
       options = fresh;

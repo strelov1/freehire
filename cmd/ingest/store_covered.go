@@ -16,7 +16,7 @@ import (
 
 // ExistingExternalIDs returns the external_ids already stored for the board about to be crawled: the seen-set for a hydrating source, so detail is fetched only for postings the catalogue lacks. Implements pipeline.seenLookup.
 //
-// A board-bearing provider reads only its own namespace; a boardless adapter reads the provider's whole set. Each id maps to its tech evidence (is_tech IS TRUE), which the refresh path needs because a re-listed posting carries no description.
+// A board-bearing provider reads only its own namespace; a boardless adapter reads the provider's whole set. The boardless read is cached for the run (seenCache), so it costs one read per provider, not one per board. Each id maps to its tech evidence (is_tech IS TRUE), which the refresh path needs because a re-listed posting carries no description.
 //
 // Rows withheld from the set, so the crawl re-reads them:
 //   - no description, until pipeline.HydrationRetryWindow old (retries a lost detail fetch);
@@ -32,25 +32,13 @@ func (s *dbStore) ExistingExternalIDs(ctx context.Context, source, board string)
 	bodyCutoff := pgconv.Instant(s.seen.bodies.Cutoff)
 	deadlineFrom := pgtype.Date{Time: time.Now().UTC().Add(-pipeline.DeadlineRecheckWindow), Valid: true}
 	if board == "" {
-		rows, err := s.q.ExistingExternalIDs(ctx, db.ExistingExternalIDsParams{
-			Source:              source,
-			HydrationCutoff:     cutoff,
-			BodyRefreshCutoff:   bodyCutoff,
-			BodyRefreshSlices:   s.seen.bodies.Slices,
-			BodyRefreshSlot:     s.seen.bodies.Slot,
-			DeadlineRecheckFrom: deadlineFrom,
-		})
-		if err != nil {
-			return nil, err
+		load := func(ctx context.Context) (map[string]bool, error) {
+			return s.providerSeenSet(ctx, source, cutoff, bodyCutoff, deadlineFrom)
 		}
-		for _, r := range rows {
-			set[r.ExternalID] = r.IsTech.Valid && r.IsTech.Bool
+		if s.seenSets == nil {
+			return load(ctx)
 		}
-		if source == "linkedin" {
-			// Non-native postings are never stored; the read cache is their seen-set.
-			s.addLinkedInReads(ctx, set)
-		}
-		return set, nil
+		return s.seenSets.get(ctx, source, time.Now, load)
 	}
 	rows, err := s.q.ExistingExternalIDsByBoard(ctx, db.ExistingExternalIDsByBoardParams{
 		Source:              source,
@@ -66,6 +54,31 @@ func (s *dbStore) ExistingExternalIDs(ctx context.Context, source, board string)
 	}
 	for _, r := range rows {
 		set[r.ExternalID] = r.IsTech.Valid && r.IsTech.Bool
+	}
+	return set, nil
+}
+
+// providerSeenSet reads a boardless provider's whole seen-set. It is the costly read seenCache
+// exists to spare: the provider's every row plus a job_activity probe each.
+func (s *dbStore) providerSeenSet(ctx context.Context, source string, cutoff, bodyCutoff pgtype.Timestamptz, deadlineFrom pgtype.Date) (map[string]bool, error) {
+	rows, err := s.q.ExistingExternalIDs(ctx, db.ExistingExternalIDsParams{
+		Source:              source,
+		HydrationCutoff:     cutoff,
+		BodyRefreshCutoff:   bodyCutoff,
+		BodyRefreshSlices:   s.seen.bodies.Slices,
+		BodyRefreshSlot:     s.seen.bodies.Slot,
+		DeadlineRecheckFrom: deadlineFrom,
+	})
+	if err != nil {
+		return nil, err
+	}
+	set := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		set[r.ExternalID] = r.IsTech.Valid && r.IsTech.Bool
+	}
+	if source == "linkedin" {
+		// Non-native postings are never stored; the read cache is their seen-set.
+		s.addLinkedInReads(ctx, set)
 	}
 	return set, nil
 }

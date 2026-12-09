@@ -114,6 +114,7 @@ services:
       S3_BUCKET: "${S3_BUCKET:-hire-resumes}"
       S3_ACCESS_KEY: "${S3_ACCESS_KEY:-s3mock}"
       S3_SECRET_KEY: "${S3_SECRET_KEY:-s3mock}"
+      S3_REGION: "${S3_REGION:-}"
       AWS_REGION: "${AWS_REGION:-us-east-1}"
       # LLM-backed features (enrich, fit analysis, résumé structuring, the assistant, …)
       # were silently unreachable locally: these were never passed through from .env at

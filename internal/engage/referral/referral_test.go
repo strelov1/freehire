@@ -500,7 +500,7 @@ func TestAuthorizeCVAccess(t *testing.T) {
 }
 
 // withCV returns a copy of in with the CV choice replaced.
-func withCV(in RequestInput, kind string, id *uuid.UUID) RequestInput {
+func withCV(in RequestInput, kind CVKind, id *uuid.UUID) RequestInput {
 	in.CVKind = kind
 	in.CVID = id
 	return in

@@ -5,7 +5,7 @@
 The platform-keyed ATS family: one board is one employer's tenant on a hosted ATS, addressed
 by the tenant's slug, read through the platform's public JSON board API. Today: `greenhouse`,
 `lever`, `ashby` (plus `ashbygraphql`, its GraphQL fallback for boards the REST API refuses)
-`pinpoint`, `breezy` and `recruitee`. The rest of the family still lives in `sources` and moves
+`pinpoint`, `breezy`, `recruitee`, `bamboohr` and `personio`. The rest of the family still lives in `sources` and moves
 here one PR at a time (#4586).
 
 ## Always true
@@ -27,6 +27,14 @@ here one PR at a time (#4586).
 - **The platform-keyed adapters are read in one request**: `pinpoint`'s listing carries every
   posting's full body, so it needs no detail fan-out; `breezy`'s `/json` omits the description,
   so each body comes from the position page's JobPosting ld+json (`kit.LDJobPosting`).
+- **BambooHR uses redirects to classify failed listing requests.** A request or decode error
+  with a final URL off the board's careers path returns `kit.ErrBoardGone`. An empty final URL
+  gives no redirect evidence, so the adapter returns the original failure.
+  [BambooHR provider notes](../providers/bamboohr.md) record the redirect cases.
+- **Personio falls back to `search.json` only after the XML feed returns HTTP 404.**
+  English feeds and detail pages may fill missing descriptions without changing which
+  positions the default listing includes. [Personio provider notes](../providers/personio.md)
+  record the valid and invalid empty responses.
 - Provider notes: [greenhouse](../providers/greenhouse.md), [recruitee](../providers/recruitee.md).
   The rules every adapter meets are in [the sources reference](../AGENT-REFERENCE.md).
 

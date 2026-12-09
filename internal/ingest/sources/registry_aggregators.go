@@ -2,6 +2,7 @@ package sources
 
 import (
 	"os"
+	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/aggregators"
 )
@@ -124,6 +125,7 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		aggregators.NewJoveo(c),
 		// International single-company adapters (boardless).
 		NewTelegramCareers(c),
+		NewEmployerCareers(pacedHTMLGetter(c, time.Second, 1)),
 		NewAmazon(c),
 		NewGoogle(c),
 		NewApple(c),
@@ -233,8 +235,8 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		// read-timeouts), so its in-flight requests are capped to a gentle few.
 		NewTrudvsem(limitedTrudvsemGetter(c)),
 		// hh.ru: multi-company aggregator, enumerated by professional_role (board), reading the
-		// server-rendered search page's embedded state.
-		NewHH(c),
+		// server-rendered search page's embedded state. Detail is paced (see hhDetailInterval).
+		NewHHWithDetailGetter(c, pacedHHDetail(c)),
 		// SolidJobs: Polish job board, multi-company aggregator enumerated by division (board),
 		// same keyword-as-board shape as whatjobs.
 		NewSolidJobs(c),
@@ -256,6 +258,7 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		// to a fixed depth). Region is an optional URL glob. Pages with no JobPosting
 		// are skipped. Hydrating, with a per-run cap on new detail fetches.
 		NewSitemapLDJSON(c),
+		NewStaffAM(pacedHTMLGetter(c, time.Second, 1)),
 		// Get in IT: German entry-level IT board. The public sitemap names the whole catalogue;
 		// posting pages carry a schema.org JobPosting. Paced, see getinit.go.
 		NewGetInIT(c),

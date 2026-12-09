@@ -228,6 +228,8 @@ extension/*.zip
 
 # Go / Vitest coverage profiles and HTML (make cover, pnpm test:coverage).
 /coverage/
+# make mutation output (scripts/mutation.sh).
+/mutation/
 /web/coverage/
 
 # Playwright e2e run artifacts (pnpm --dir web run test:e2e).

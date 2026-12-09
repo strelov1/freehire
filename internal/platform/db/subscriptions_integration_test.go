@@ -571,11 +571,14 @@ func TestSavedSearchQueryRevisionGuardsStaleMatches(t *testing.T) {
 	}
 	expire := func() int64 {
 		t.Helper()
-		n, err := q.ExpireStaleSubscriptionMatches(ctx, ExpireStaleSubscriptionMatchesParams{LeaseSeconds: 0, FreshnessSeconds: 86400, BatchSize: 100})
+		res, err := q.ExpireStaleSubscriptionMatches(ctx, ExpireStaleSubscriptionMatchesParams{
+			AfterMatchedAt: pgtype.Timestamptz{InfinityModifier: pgtype.NegativeInfinity, Valid: true},
+			ScanRows:       100, LeaseSeconds: 0, FreshnessSeconds: 86400,
+		})
 		if err != nil {
 			t.Fatalf("expire: %v", err)
 		}
-		return n
+		return res.Expired
 	}
 	record := func(sub, job int64, rev int32) int64 {
 		t.Helper()

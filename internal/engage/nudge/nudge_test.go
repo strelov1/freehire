@@ -127,13 +127,13 @@ type fakeNotifier struct {
 }
 
 type sentGroup struct {
-	kind string
+	kind Kind
 	msgs []Message
 }
 
 func (n *fakeNotifier) Send(_ context.Context, channel, dest string, ms []Message) error {
 	// A batch is one kind; the group's kind rides on every message.
-	kind := ""
+	var kind Kind
 	if len(ms) > 0 {
 		kind = ms[0].Kind
 	}
@@ -176,7 +176,7 @@ func TestMatch_FollowUp_SilentApplicationIsRecorded(t *testing.T) {
 		t.Fatalf("recorded = %d, want 1", len(store.recorded))
 	}
 	got := store.recorded[0]
-	if got.UserID != 1 || got.JobID != 2 || got.Kind != KindFollowUp {
+	if got.UserID != 1 || got.JobID != 2 || Kind(got.Kind) != KindFollowUp {
 		t.Errorf("recorded = %+v, want (1,2,follow_up)", got)
 	}
 	if !got.EpisodeKey.Time.Equal(last) {
@@ -235,7 +235,7 @@ func TestMatch_InterviewPrep_RecordsCandidate(t *testing.T) {
 		t.Fatalf("recorded = %d, want 1", len(store.recorded))
 	}
 	got := store.recorded[0]
-	if got.UserID != 3 || got.JobID != 4 || got.Kind != KindInterviewPrep {
+	if got.UserID != 3 || got.JobID != 4 || Kind(got.Kind) != KindInterviewPrep {
 		t.Errorf("recorded = %+v, want (3,4,interview_prep)", got)
 	}
 	if !got.EpisodeKey.Time.Equal(occurred) {
@@ -276,9 +276,9 @@ func TestDeliver_JobClosed_DeliversAfterAutomaticExpiry(t *testing.T) {
 
 // --- DELIVER -----------------------------------------------------------------
 
-func deliveryRow(kind string, stage string, daysSilent int, notificationsEnabled, jobOpen bool, channels []string, chatID *int64, email string) db.GetNudgeForDeliveryRow {
+func deliveryRow(kind Kind, stage string, daysSilent int, notificationsEnabled, jobOpen bool, channels []string, chatID *int64, email string) db.GetNudgeForDeliveryRow {
 	row := db.GetNudgeForDeliveryRow{
-		ID: 1, JobID: 2, Kind: kind,
+		ID: 1, JobID: 2, Kind: string(kind),
 		Title: "Go Dev", Company: "Acme", PublicSlug: "go-dev-acme", URL: "https://ats/x",
 		JobOpen: jobOpen, NotificationsEnabled: notificationsEnabled, Channels: channels,
 		Stage:                   pgtype.Text{String: stage, Valid: stage != ""},
@@ -297,7 +297,7 @@ func deliveryRow(kind string, stage string, daysSilent int, notificationsEnabled
 
 // groupRow is deliveryRow's multi-nudge variant: a deliverable row of `kind` for
 // `userID`, naming its own job, so a test can put several nudges in one pass.
-func groupRow(id, userID int64, kind string) db.GetNudgeForDeliveryRow {
+func groupRow(id, userID int64, kind Kind) db.GetNudgeForDeliveryRow {
 	row := deliveryRow(kind, stageFor(kind), 25, true, true, []string{"email"}, nil, "a@b.c")
 	row.ID, row.UserID, row.JobID = id, userID, id
 	row.Title = "Job " + strconv.FormatInt(id, 10)
@@ -306,7 +306,7 @@ func groupRow(id, userID int64, kind string) db.GetNudgeForDeliveryRow {
 }
 
 // stageFor is the stage each kind's actionable() check needs to pass.
-func stageFor(kind string) string {
+func stageFor(kind Kind) string {
 	if kind == KindInterviewPrep {
 		return "interview"
 	}
@@ -361,7 +361,7 @@ func TestDeliver_DifferentKindsStayInSeparateSends(t *testing.T) {
 	if len(notifier.groups) != 2 {
 		t.Fatalf("groups = %v, want one message per kind", notifier.groups)
 	}
-	byKind := map[string]int{}
+	byKind := map[Kind]int{}
 	for _, g := range notifier.groups {
 		byKind[g.kind] = len(g.msgs)
 	}
@@ -393,7 +393,7 @@ func TestDeliver_EachGroupRecordsItsOwnKindedNotification(t *testing.T) {
 	for _, rec := range store.recordedNotifications {
 		byKind[rec.Kind] = rec
 	}
-	multi, ok := byKind["nudge_"+KindFollowUp]
+	multi, ok := byKind["nudge_"+string(KindFollowUp)]
 	if !ok {
 		t.Fatalf("kinds recorded = %v, want a nudge_follow_up row", byKind)
 	}
@@ -403,7 +403,7 @@ func TestDeliver_EachGroupRecordsItsOwnKindedNotification(t *testing.T) {
 	if len(multi.Jobs) == 0 {
 		t.Errorf("Jobs is empty, want the group's job list")
 	}
-	single, ok := byKind["nudge_"+KindInterviewPrep]
+	single, ok := byKind["nudge_"+string(KindInterviewPrep)]
 	if !ok {
 		t.Fatalf("kinds recorded = %v, want a nudge_interview_prep row", byKind)
 	}

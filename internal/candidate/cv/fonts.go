@@ -76,15 +76,6 @@ func Fonts() []FontInfo {
 	return out
 }
 
-// FontIDs returns the registered font ids, for validation.
-func FontIDs() []string {
-	ids := make([]string, len(fontRegistry))
-	for i, e := range fontRegistry {
-		ids[i] = e.ID
-	}
-	return ids
-}
-
 // ResolveFontFamily maps a registry id to the family name Typst asks for. The empty id does
 // NOT resolve: it means "whatever the template uses", so the renderer must leave the
 // template's own font alone.

@@ -177,7 +177,7 @@ func (c *Client) GetJSONOrNoContent(ctx context.Context, url string, headers map
 // GetJSONResolved fetches url and decodes its JSON body into v, additionally returning the
 // FINAL URL after redirects — the JSON counterpart of GetHTMLResolved, for adapters whose
 // platform answers "no such board" by redirecting rather than by a status code (BambooHR;
-// see bamboohr.go). The decode still runs, so a redirect that lands on real JSON is an
+// see ats/bamboohr.go). The decode still runs, so a redirect that lands on real JSON is an
 // ordinary success and the caller simply ignores the URL.
 func (c *Client) GetJSONResolved(ctx context.Context, url string, v any) (string, error) {
 	var final string

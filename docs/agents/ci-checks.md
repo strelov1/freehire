@@ -212,6 +212,29 @@ backlog blocks nothing.
 - diff-cover is installed from `.github/requirements/diff-cover.txt` (hash-pinned, in a
   virtualenv); `COVERAGE_FAIL_UNDER=<n>` overrides both thresholds for one local run.
 
+## Mutation testing: gremlins
+
+`.github/workflows/mutation.yml` runs [gremlins](https://github.com/go-gremlins/gremlins)
+nightly (and on manual dispatch) over four pure-logic packages: `internal/candidate/cvmatch`,
+`internal/dict/normalize`, `internal/search/searchintent` and `internal/job/jobhash`. It
+never runs on a pull request and gates nothing. The score table and every surviving mutant
+land in the job summary; the per-package JSON is the `mutation-results` artifact.
+
+A mutant is the code with one small change (a flipped comparison, a shifted bound). KILLED
+means a test failed, TIMED OUT counts as caught (the change made a loop spin), and LIVED means
+every test still passed, so no assertion depends on that line being right. NOT COVERED means
+no test runs it. Efficacy is killed over killed plus lived. Read a LIVED entry as a missing
+test case, usually a boundary (`>` against `>=`) the fixtures never sit on; a score is only
+worth comparing with its own history. Boundary and arithmetic mutants in size hints or
+capacities are often equivalent, behavior-preserving changes and need no test.
+
+Locally: `make mutation` runs the nightly set, `make mutation PKG=./internal/dict/normalize`
+one package (several are space-separated). It needs `gremlins` and `jq` on PATH (`mise install`
+has the pinned gremlins) and writes `mutation/report.md` plus a JSON per package; a package
+takes one to two minutes. Add a package to `DEFAULT_PKGS` in `scripts/mutation.sh` only while
+its tests are unit-only and fast, since gremlins runs them once per mutant. Settings live in
+`.gremlins.yaml`; the version is pinned in the workflow and `.mise.toml`, so bump both.
+
 ## Python lint: Ruff
 
 Every tracked `.py` file (`services/scrapling-fetch`, `scripts/`,

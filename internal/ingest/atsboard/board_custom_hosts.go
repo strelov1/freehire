@@ -21,6 +21,11 @@ var btJobPath = regexp.MustCompile(`^/(?:(?i:[a-z0-9-]+)/)?job/(?i:[a-z0-9._%~&'
 // spelled en or de — anything else is not a link the site serves.
 var telekomJobPath = regexp.MustCompile(`^/(?:en|de)/jobs/[a-z0-9-]+-[0-9]{10,}$`)
 
+// matrixcareVanityJobPath is MatrixCare's posting path on its vanity candidate-connection
+// portal: "/job/<slug>-<numeric posting id>". The slug may carry word characters; the
+// numeric id last is what the path is matched on.
+var matrixcareVanityJobPath = regexp.MustCompile(`^/job/[a-z0-9-]+-[0-9]{4,}$`)
+
 // recognizeCustomCareerHost covers verified employer domains whose job pages
 // may be unreachable even while the corresponding board's feed is available.
 func recognizeCustomCareerHost(u *url.URL) (source, board, canonical string, ok bool) {
@@ -64,6 +69,26 @@ func recognizeCustomCareerHost(u *url.URL) (source, board, canonical string, ok 
 	case "careers.arnoldclark.com":
 		// Firefish reads this host's RSS even after a posting page returns 410.
 		return "firefish", host, "https://" + host, true
+	case "matrixcarejobs.agscandidateconnection.com":
+		// MatrixCare's jobs site is a vanity candidate-connection storefront (ApostropheCMS
+		// pages behind an AR/Prisma WAAS that refuses plain clients) replicating the tenant's
+		// postings from WorkLLama: the pages' ids are the WorkLLama jobPostingIds and the
+		// pages' LD+JSON names the tenant host matrixcare.workllama.com. The workllama ingest
+		// adapter reads the tenant by its company code on the shared API host, so the board is
+		// spelled with the SPA's own subdomain — the spelling the tenant's own portal links
+		// carry, so a vanity link and the crawled board collapse to ONE row. Verified live
+		// 2026-12-07: the anon API lists the tenant's 14 postings and the detail endpoint
+		// answers, both on the shared hiring.workllama.com host; the canonical
+		// /atsuser/jobdetails/<id> answers 200 (the trailing slug is decoration — a wrong one
+		// answers 200 too). Non-posting pages (the bare host, /search-jobs) and the domain's
+		// other tenant portals are declined: none is verified, and a wrong board is the
+		// expensive direction.
+		if !matrixcareVanityJobPath.MatchString(u.Path) {
+			return "", "", "", false
+		}
+		id := u.Path[strings.LastIndexByte(u.Path, '-')+1:]
+		return "workllama", "matrixcare",
+			"https://matrixcare.workllama.com/atsuser/jobdetails/" + id, true
 	case "apply.ford.com":
 		// Ford's branded entry point serves Oracle's CX_1 site from this pod.
 		if fordRecruitingSite.MatchString(u.Path) {

@@ -21,10 +21,15 @@
 -- deploys killed it and rolled it back, and its uncommitted rows blocked ingest's own
 -- enqueue on the same keys; a chunk commits on its own. Zero before_id and zero chunk_size
 -- mean no cursor and no limit (one pass, as the integration tests use it).
+--
+-- above_id is the walk's floor (0 for none). The run's top pass sets it to the highest id the
+-- previous run reached, so it reads only what was written since instead of the catalogue: an
+-- unbounded chunk scans down until it has chunk_size eligible rows, however far that is.
 WITH batch AS (
     SELECT id
     FROM jobs
     WHERE id < COALESCE(NULLIF(sqlc.arg(before_id)::bigint, 0), 9223372036854775807)
+      AND id > sqlc.arg(above_id)::bigint
       AND closed_at IS NULL
       AND duplicate_of IS NULL
       AND (enriched_at IS NULL OR enrichment_version < sqlc.arg(target_version)::int)

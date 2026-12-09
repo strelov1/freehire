@@ -15,7 +15,7 @@ last adapter leaves, `kit_aliases.go` re-exports the kernel under its old names;
 code in a family calls `kit.X` directly. A marker is a method with an exported name
 (`FullBoardListing()`), so a family adapter can declare it.
 
-Families so far: [`sources/ats`](ats/AGENTS.md) (greenhouse, lever, ashby, recruitee, pinpoint, breezy) and
+Families so far: [`sources/ats`](ats/AGENTS.md) (greenhouse, lever, ashby, recruitee, pinpoint, breezy, bamboohr, personio) and
 [`sources/aggregators`](aggregators/AGENTS.md) (adzuna, careerjet, cerulean, eures, indeed, jobnet, jobtech, jooble, joveo, nofluffjobs).
 Each family carries the traps that are its own in its AGENTS.md; this file and
 [its reference](AGENT-REFERENCE.md) keep only the shared ones. A family imports only `kit`

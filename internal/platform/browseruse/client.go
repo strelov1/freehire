@@ -45,6 +45,9 @@ type RunResult struct {
 	Result       string
 	Error        string
 	TotalCostUSD float64
+	// SessionID is the session the run belongs to; pass it in RunOptions.SessionID to start a
+	// follow-up turn that reuses this run's open browser.
+	SessionID string
 }
 
 // terminalStatuses are the run states Wait stops polling on: every documented value except
@@ -58,6 +61,11 @@ type RunOptions struct {
 	// sees only files uploaded into the workspace it names.
 	WorkspaceID     string
 	AttachedFileIDs []string
+	// SessionID continues an existing session (a follow-up turn); empty starts a new one.
+	SessionID string
+	// KeepAliveSeconds keeps the session's browser open this long after the run ends, so a
+	// follow-up reuses the same page (API range 120-14400; 0 leaves the default 120).
+	KeepAliveSeconds int
 }
 
 // CreateRun starts one run with the given task instruction and returns its id.
@@ -68,7 +76,12 @@ func (c *Client) CreateRun(ctx context.Context, task string, maxCostUSD float64,
 		MaxCostUSD      float64  `json:"maxCostUsd,omitempty"`
 		WorkspaceID     string   `json:"workspaceId,omitempty"`
 		AttachedFileIDs []string `json:"attachedFileIds,omitempty"`
-	}{Task: task, MaxCostUSD: maxCostUSD, WorkspaceID: opts.WorkspaceID, AttachedFileIDs: opts.AttachedFileIDs}
+		SessionID       string   `json:"sessionId,omitempty"`
+		KeepAlive       int      `json:"keepAlive,omitempty"`
+	}{
+		Task: task, MaxCostUSD: maxCostUSD, WorkspaceID: opts.WorkspaceID, AttachedFileIDs: opts.AttachedFileIDs,
+		SessionID: opts.SessionID, KeepAlive: opts.KeepAliveSeconds,
+	}
 
 	var resp struct {
 		ID string `json:"id"`
@@ -180,11 +193,12 @@ func (c *Client) GetResult(ctx context.Context, runID string) (RunResult, error)
 		Result       *string `json:"result"`
 		Error        *string `json:"error"`
 		TotalCostUsd string  `json:"totalCostUsd"`
+		SessionID    string  `json:"sessionId"`
 	}
 	if err := c.doJSON(ctx, http.MethodGet, "/runs/"+runID, nil, &resp); err != nil {
 		return RunResult{}, err
 	}
-	out := RunResult{ID: resp.ID, Status: resp.Status}
+	out := RunResult{ID: resp.ID, Status: resp.Status, SessionID: resp.SessionID}
 	if resp.Result != nil {
 		out.Result = *resp.Result
 	}
@@ -196,6 +210,12 @@ func (c *Client) GetResult(ctx context.Context, runID string) (RunResult, error)
 		out.TotalCostUSD = cost
 	}
 	return out, nil
+}
+
+// EndSession ends a session and cancels its run, so a kept-alive browser stops billing now
+// instead of when keepAlive lapses. Only call it once the session's run is terminal.
+func (c *Client) EndSession(ctx context.Context, sessionID string) error {
+	return c.doJSON(ctx, http.MethodDelete, "/sessions/"+sessionID, nil, nil)
 }
 
 // Wait polls status every pollInterval until the run reaches a terminal state or timeout

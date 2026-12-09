@@ -95,6 +95,8 @@ func TestRequirementsCategoryCarriesTheCachedStatusOnlyWhenUnverifiable(t *testi
 			if r.CachedStatus == "" {
 				t.Errorf("unverifiable requirement %q dropped its cached status", r.Text)
 			}
+		case Covered, Missing:
+			fallthrough
 		default:
 			if r.CachedStatus != "" {
 				t.Errorf("re-derived requirement %q carried a cached status %q", r.Text, r.CachedStatus)

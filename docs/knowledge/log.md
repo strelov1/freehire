@@ -1,5 +1,11 @@
 # Knowledge update history
 
+## 2026-12-08
+
+- Recorded how Matches uses the background index cutoff when opening a feed.
+- Documented how the Jobs filter uses CV experience when applying a profile, including
+  the profile API's distinction between zero and unknown years.
+
 ## 2026-12-07
 
 - Documented the Learning & Development categories, group filter, and skill tags.

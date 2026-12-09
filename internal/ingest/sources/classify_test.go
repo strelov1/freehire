@@ -12,7 +12,7 @@ import (
 // company's own careers page, a boardless many-company adapter is an aggregator,
 // and an unregistered provider is "other".
 func TestProviderKind(t *testing.T) {
-	cases := map[string]string{
+	cases := map[string]Kind{
 		"greenhouse":                KindATS,
 		"workday":                   KindATS,
 		"lever":                     KindATS,
@@ -65,12 +65,12 @@ func TestEveryProviderKindIsASearchableSourceTypeOrOther(t *testing.T) {
 	reg := Taxonomy()
 	for provider := range reg {
 		kind := ProviderKind(reg, provider)
-		if kind != KindOther && !slices.Contains(vocab.SourceTypeValues, kind) {
+		if kind != KindOther && !slices.Contains(vocab.SourceTypeValues, string(kind)) {
 			t.Errorf("ProviderKind(%q) = %q, which is not in vocab.SourceTypeValues", provider, kind)
 		}
 	}
 	for _, kind := range vocab.SourceTypeValues {
-		if kind == KindOther {
+		if Kind(kind) == KindOther {
 			t.Errorf("vocab.SourceTypeValues offers %q, which no document carries", kind)
 		}
 	}
@@ -78,7 +78,7 @@ func TestEveryProviderKindIsASearchableSourceTypeOrOther(t *testing.T) {
 
 func TestSourceTypesLeavesUnclassifiedSourcesBlank(t *testing.T) {
 	typeOf := SourceTypes(Taxonomy())
-	if got := typeOf("greenhouse"); got != KindATS {
+	if got := typeOf("greenhouse"); got != string(KindATS) {
 		t.Errorf("greenhouse = %q, want %q", got, KindATS)
 	}
 	for _, source := range []string{"weblink", "sitemapldjson"} {
