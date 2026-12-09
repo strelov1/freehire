@@ -100,14 +100,14 @@ func TestTeamtailorFormResolvesWithoutGuessing(t *testing.T) {
 		"candidate[email]": "ada@example.com", "candidate[phone]": "+15550100",
 	} {
 		f := mergedField(t, merged, id)
-		got, _, ok := resolveOne(f, answers, false)
+		got, _, ok := resolveOne(f, answers, false, Facts{})
 		if !ok || got.Value != want {
 			t.Errorf("%s resolved to %+v, %v; want %q", id, got, ok, want)
 		}
 	}
 	for _, id := range []string{"candidate[answers_attributes][0][boolean]", "candidate[answers_attributes][5][choice]", "candidate[answers_attributes][7][text]"} {
 		f := mergedField(t, merged, id)
-		if _, reason, ok := resolveOne(f, answers, false); ok {
+		if _, reason, ok := resolveOne(f, answers, false, Facts{}); ok {
 			t.Errorf("%s resolved to an answer the candidate never gave", id)
 		} else if !strings.Contains(reason, "not stated") && !strings.Contains(reason, "no known answer source") {
 			t.Errorf("%s parked for %q, want an unanswered-question park", id, reason)
@@ -124,7 +124,7 @@ func TestTeamtailorFormResolvesWithoutGuessing(t *testing.T) {
 func TestTeamtailorConsentTicksWithItsOwnSubmitValue(t *testing.T) {
 	merged := mergedFromAPIOnly(loadTeamtailorForm(t))
 	f := mergedField(t, merged, "candidate[consent_given_sms]")
-	if got, _, ok := resolveOne(f, map[string]string{"privacy_consent": "yes"}, false); ok {
+	if got, _, ok := resolveOne(f, map[string]string{"privacy_consent": "yes"}, false, Facts{}); ok {
 		t.Errorf("the SMS opt-in was ticked from a privacy consent: %+v — it is a marketing opt-in, not the condition of applying", got)
 	}
 	if f.Options[0].Value != "1" {
@@ -142,11 +142,11 @@ func TestTeamtailorYesNoMapsAKnownAnswerOntoTheRadioValue(t *testing.T) {
 	if !ok {
 		t.Fatal("the yes/no question has no bank key, so a candidate could never answer it")
 	}
-	got, _, ok := resolveOne(f, map[string]string{key: "Yes"}, false)
+	got, _, ok := resolveOne(f, map[string]string{key: "Yes"}, false, Facts{})
 	if !ok || got.Value != "true" {
 		t.Errorf("resolveOne(Yes) = %+v, %v; want the radio value %q", got, ok, "true")
 	}
-	if _, _, ok := resolveOne(f, map[string]string{key: "maybe"}, false); ok {
+	if _, _, ok := resolveOne(f, map[string]string{key: "maybe"}, false, Facts{}); ok {
 		t.Error("an answer matching neither offered alternative was accepted")
 	}
 }
@@ -173,7 +173,7 @@ func TestTeamtailorTaskNamesTheOptionBehindEachValue(t *testing.T) {
 	}
 	plan := Resolve(merged, answers, false)
 
-	task := buildTask(plan, merged, "https://careers.example.com/jobs/123/applications/new")
+	task := buildTask(buildTaskInput{Plan: plan, Merged: merged, ApplyURL: "https://careers.example.com/jobs/123/applications/new"})
 
 	for _, want := range []string{
 		fmt.Sprintf("- %q (id %q): true (the option labelled %q)", yesno.Label, yesno.ID, "Yes"),

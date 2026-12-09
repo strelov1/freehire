@@ -163,6 +163,11 @@ var labelAnswerKeyFor = []struct {
 	{"first_name", []string{"chosen name"}, nil, nil},
 }
 
+// freeTextFacts are label-matched facts that are never one of a form's offered options. A
+// field with options whose label names one asks ABOUT it ("Do you have a preferred first
+// name?" Yes/No) rather than for it, so the fact is not a source for that field.
+var freeTextFacts = map[string]bool{"first_name": true, "phone": true, "github": true, "portfolio": true}
+
 // matchLabelAnswerKey returns the answer key a field's label matches, if any.
 func matchLabelAnswerKey(label string) (string, bool) {
 	for _, rule := range labelAnswerKeyFor {
@@ -264,11 +269,6 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 	// than falling through: the answer bank and the drafter must not supply what these
 	// declined to (a demographic value, an authorization for a country nothing here knows, a
 	// relocation "Yes" the candidate never stated).
-	// Before the keyed sources: each of these decides from the label and a structured fact.
-	// When the label is one of theirs and no fact answers it, the question PARKS here rather
-	// than falling through: the answer bank and the drafter must not supply what these
-	// declined to (a demographic value, an authorization for a country nothing here knows, a
-	// relocation "Yes" the candidate never stated).
 	if resolved, park, ok := resolveStandard(f, answers, facts); ok || park != "" {
 		return resolved, park, ok
 	}
@@ -277,17 +277,25 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 	if len(keys) == 0 {
 		return ResolvedField{}, fmt.Sprintf("no known answer source for %q", f.ID), false
 	}
-	value, stated := firstStated(answers, withoutOtherPayPeriods(f, answers, keys))
+	sources := withoutOtherPayPeriods(f, answers, keys)
+	value, stated := firstStated(answers, sources)
 	if !stated {
 		// Named after the most specific key; the others were tried and are empty too.
 		return ResolvedField{}, fmt.Sprintf("candidate has not stated %q", keys[0]), false
 	}
 
-	platformValue, matched := matchOption(f, value)
-	if !matched {
-		return ResolvedField{}, fmt.Sprintf("answer %q matches none of this field's offered options", value), false
+	// A stated fact that fits none of the offered options does not shadow a later source
+	// that does: "Do you have a preferred first name?" (Yes/No) matches the preferred-name
+	// rule, and the candidate's own banked "Yes" to that question must still answer it. Each
+	// candidate value is still checked against the options, so nothing here is guessed.
+	for _, key := range sources {
+		if v := strings.TrimSpace(answers[key]); v != "" {
+			if platformValue, matched := matchOption(f, v); matched {
+				return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: platformValue}, "", true
+			}
+		}
 	}
-	return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: platformValue}, "", true
+	return ResolvedField{}, fmt.Sprintf("answer %q matches none of this field's offered options", value), false
 }
 
 // answerKeysFor returns every answers-map key this field may be answered from, most
@@ -304,7 +312,7 @@ func answerKeysFor(f MergedField) []string {
 	}
 	// An opaque id (a custom question): match its label against the known categories. An id
 	// match is more trustworthy and is never shadowed by this.
-	if key, ok := matchLabelAnswerKey(f.Label); ok {
+	if key, ok := matchLabelAnswerKey(f.Label); ok && !(len(f.Options) > 0 && freeTextFacts[key]) {
 		keys = append(keys, key)
 	}
 	// The bank: an answer given to this same question earlier. Last, so a typed fact always
