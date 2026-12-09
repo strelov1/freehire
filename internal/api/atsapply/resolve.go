@@ -49,7 +49,12 @@ var answerKeyFor = map[string]string{
 	"address":   "location",
 	"full_name": "full_name",
 	// Recruitee's control name for the same field.
-	"name":                    "full_name",
+	"name": "full_name",
+	// Teamtailor's control names, all under candidate[...] (ingest/applyform/teamtailor.go).
+	"candidate[first_name]":   "first_name",
+	"candidate[last_name]":    "last_name",
+	"candidate[email]":        "email",
+	"candidate[phone]":        "phone",
 	"email":                   "email",
 	"phone":                   "phone",
 	"location":                "location",

@@ -13,7 +13,7 @@ import (
 // jobview.Job, not as a document-only field. These tests cover FromJob's own
 // wiring: that the value jobview computed reaches the document JSON unchanged.
 func TestFromJob_AutoApplyAvailable(t *testing.T) {
-	for _, provider := range []string{"greenhouse", "lever", "ashby", "workable", "recruitee"} {
+	for _, provider := range []string{"greenhouse", "lever", "ashby", "workable", "recruitee", "teamtailor"} {
 		doc, err := FromJob(db.Job{ID: 1, PublicSlug: "s", Source: provider}, "")
 		if err != nil {
 			t.Fatalf("FromJob(%q): %v", provider, err)

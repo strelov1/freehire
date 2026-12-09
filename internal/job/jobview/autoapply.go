@@ -1,8 +1,8 @@
 package jobview
 
 // AutoApplyProviders is a manually-synced mirror of internal/api/atsapply's
-// fillProviders (empty) union browserUseProviders (ashby, workable, recruitee, greenhouse,
-// lever). This
+// fillProviders (empty) union browserUseProviders (ashby, workable, recruitee, teamtailor,
+// greenhouse, lever). This
 // package cannot import atsapply (job is layer 5, api layer 8).
 //
 // It lives here so jobview.FromDomain, the one projection every list/detail/search
@@ -22,4 +22,5 @@ var AutoApplyProviders = map[string]bool{
 	"ashby":      true,
 	"workable":   true,
 	"recruitee":  true,
+	"teamtailor": true,
 }

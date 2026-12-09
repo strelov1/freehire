@@ -24,6 +24,7 @@ func TestAutoApplyProviders_ExactExpectedSet(t *testing.T) {
 		"ashby":      true,
 		"workable":   true,
 		"recruitee":  true,
+		"teamtailor": true,
 	}
 	if len(AutoApplyProviders) != len(want) {
 		t.Fatalf("AutoApplyProviders = %v, want exactly %v", AutoApplyProviders, want)

@@ -93,6 +93,11 @@ func isStandard(provider string, f Field) bool {
 		// name, email, phone, the profile links, the CV, the consent boxes — is the
 		// standard application. Same kind of marker, read the same inverted way.
 		return !strings.HasPrefix(f.ID, "cards[")
+	case "teamtailor":
+		// Teamtailor names an employer's question `candidate[answers_attributes][N][…]`;
+		// everything else (name, email, phone, the uploads, the consent boxes) is the
+		// standard application. The same inverted marker as Lever and Workable.
+		return !strings.HasPrefix(f.ID, "candidate[answers_attributes][")
 	}
 	if strings.HasPrefix(f.ID, "_systemfield_") {
 		return true
