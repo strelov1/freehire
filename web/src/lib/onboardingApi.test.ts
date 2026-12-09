@@ -53,6 +53,31 @@ describe('onboarding CV parse', () => {
   });
 });
 
+describe('onboarding LinkedIn import', () => {
+  it('posts the profile link as JSON and returns the read with the profile text', async () => {
+    const seen: Seen = {};
+    const api = createApi(answering(seen, 200, { data: { first_name: 'Ana', cv_text: 'Ana Lima\nEngineer' } }));
+    const parse = await api.onboardingParseLinkedIn('linkedin.com/in/ana');
+    expect(seen.url).toBe('/api/v1/onboarding/linkedin');
+    expect(seen.init?.method).toBe('POST');
+    expect(JSON.parse(seen.init?.body as string)).toEqual({ url: 'linkedin.com/in/ana' });
+    expect(parse.first_name).toBe('Ana');
+    expect(parse.cv_text).toBe('Ana Lima\nEngineer');
+  });
+
+  it('maps a 429 to the daily-limit error and keeps other refusals as worded', async () => {
+    const limited = await createApi(answering({}, 429, { error: 'rate limited' }))
+      .onboardingParseLinkedIn('linkedin.com/in/ana')
+      .catch((e: unknown) => e);
+    expect((limited as ApiError).message).toBe(ONBOARDING_DAILY_LIMIT_MESSAGE);
+    const private_ = await createApi(answering({}, 422, { error: 'profile is private' }))
+      .onboardingParseLinkedIn('linkedin.com/in/ana')
+      .catch((e: unknown) => e);
+    expect((private_ as ApiError).status).toBe(422);
+    expect((private_ as ApiError).message).toBe('profile is private');
+  });
+});
+
 describe('onboarding matches', () => {
   it('posts skills and the query as JSON and returns jobs with the total', async () => {
     const seen: Seen = {};

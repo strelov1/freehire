@@ -5,18 +5,20 @@
   import { isAuthenticated } from '#lib/auth.svelte.js';
   import { onboardingGate } from '#lib/onboardingGate.svelte.js';
   import { signinUrl } from '#lib/signin.js';
-  import { Button } from '#lib/ui/index.js';
+  import { Button, Input, ProviderIcon } from '#lib/ui/index.js';
   import FlowStep from './FlowStep.svelte';
 
-  // Onboarding's first step: the CV drop (a file picker under a drop target), what went
-  // wrong with the last file, and the ways past it for someone without a CV to hand.
-  // The page reads the file (`onfile`).
+  // Onboarding's first step: the CV drop (a file picker under a drop target), a LinkedIn
+  // profile link as the other way in, what went wrong with the last read, and the ways past
+  // it for someone without a CV to hand. The page reads the file (`onfile`) or the profile
+  // (`onlinkedin`).
   let {
     dropError,
     limited,
     here,
     returnTo,
     onfile,
+    onlinkedin,
     onskip,
   }: {
     dropError: string | null;
@@ -27,10 +29,18 @@
     /** Where the visitor was headed before onboarding, if anywhere. */
     returnTo: string | null | undefined;
     onfile: (file: File) => void;
+    onlinkedin: (url: string) => void;
     onskip: () => void;
   } = $props();
 
   let fileInput = $state<HTMLInputElement>();
+  let linkedInUrl = $state('');
+
+  function onLinkedIn(e: SubmitEvent) {
+    e.preventDefault();
+    const url = linkedInUrl.trim();
+    if (url) onlinkedin(url);
+  }
   let dragActive = $state(false);
 
   function onPick(e: Event) {
@@ -76,6 +86,25 @@
     <Button variant="primary" onclick={() => fileInput?.click()}>Choose a PDF</Button>
     <p class="text-xs text-muted-foreground">PDF with selectable text, up to {RESUME_MAX_MB}&nbsp;MB.</p>
   </div>
+  <form class="flex flex-col gap-2" onsubmit={onLinkedIn} data-testid="onboarding-linkedin">
+    <label for="onboarding-linkedin-url" class="flex items-center gap-1.5 text-sm font-medium">
+      <ProviderIcon provider="linkedin" />
+      No CV to hand? Import your LinkedIn profile
+    </label>
+    <div class="flex gap-2">
+      <Input
+        id="onboarding-linkedin-url"
+        class="flex-1"
+        type="text"
+        inputmode="url"
+        autocomplete="url"
+        placeholder="linkedin.com/in/your-name"
+        bind:value={linkedInUrl}
+      />
+      <Button type="submit" variant="outline" disabled={linkedInUrl.trim() === ''}>Import</Button>
+    </div>
+    <p class="text-xs text-muted-foreground">Your public profile is read once, the same way as a CV.</p>
+  </form>
   {#if dropError}
     <div class="flex flex-col gap-2 text-sm" role="alert">
       <p class="text-destructive">{dropError}</p>

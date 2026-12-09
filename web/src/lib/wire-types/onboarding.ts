@@ -28,6 +28,13 @@ export interface OnboardingParse {
   report: ATSReport;
 }
 
+/** What `POST /api/v1/onboarding/linkedin` read from a public LinkedIn profile: the same
+ *  read as a CV's, plus the profile as CV text, which the browser keeps in place of a PDF
+ *  and stores as the account's CV once there is one. */
+export interface OnboardingLinkedInParse extends OnboardingParse {
+  cv_text: string;
+}
+
 /** One ranked job from `POST /api/v1/onboarding/matches`: the same job view the search
  *  serves, plus how well its skills match the posted ones. */
 export type OnboardingMatch = Omit<components['schemas']['OnboardingMatch'], 'job'> & { job: Job };

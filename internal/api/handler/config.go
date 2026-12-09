@@ -12,6 +12,7 @@ import (
 	"github.com/strelov1/freehire/internal/api/realtime"
 	"github.com/strelov1/freehire/internal/application/agentview"
 	"github.com/strelov1/freehire/internal/application/gmailsync"
+	"github.com/strelov1/freehire/internal/candidate/linkedinprofile"
 	"github.com/strelov1/freehire/internal/engage/sponsored"
 	"github.com/strelov1/freehire/internal/identity/apiusage"
 	appleauth "github.com/strelov1/freehire/internal/identity/auth/apple"
@@ -118,6 +119,9 @@ type Config struct {
 	// LLMKeys mints the per-user gateway credential each account's model calls are spent under. Nil means spend is not
 	// attributed: every call goes out on the service credential.
 	LLMKeys *llmkey.Client
+	// LinkedInProfiles reads a public LinkedIn profile for the onboarding's import. Nil is the
+	// deployment without the Scrapling fetch tier: POST /onboarding/linkedin answers 501.
+	LinkedInProfiles *linkedinprofile.Fetcher
 	// Speech transcribes dictated audio for the composer. Nil is the deployment with
 	// no speech gateway: the endpoint answers 501 and the SPA offers no microphone.
 	Speech *speech.Client

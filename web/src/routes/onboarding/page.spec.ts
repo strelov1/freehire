@@ -33,6 +33,7 @@ vi.mock('#lib/analytics.js', () => ({ track() {} }));
 const h = vi.hoisted(() => ({
   api: {
     onboardingParseCv: vi.fn(),
+    onboardingParseLinkedIn: vi.fn(),
     onboardingMatches: vi.fn(),
     facetCounts: vi.fn(),
     updateSurvey: vi.fn(),
@@ -84,6 +85,7 @@ beforeEach(() => {
   onboardingGate.reset();
   sessionStorage.clear();
   h.api.onboardingParseCv.mockResolvedValue(parse);
+  h.api.onboardingParseLinkedIn.mockResolvedValue({ ...parse, cv_text: 'Ana Lima\nPlatform Engineer' });
   h.api.facetCounts.mockResolvedValue({ total: 900, facets: { category: { backend: 600, devops: 300 } }, stats: {} });
   h.api.updateSurvey.mockResolvedValue({});
   h.api.onboardingMatches.mockResolvedValue({ data: topMatches, meta: { total: 526, limit: 10, offset: 0 } });
@@ -291,6 +293,34 @@ describe('/onboarding', () => {
     await dropCv();
     expect(await screen.findByText("You've hit today's limit for anonymous CV reads.")).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sign in or create an account' })).toBeTruthy();
+  });
+
+  it("imports a LinkedIn profile instead of a CV and stores it as the account's CV text", async () => {
+    session.set('id', 7);
+    render(Page);
+    await fireEvent.input(screen.getByLabelText(/Import your LinkedIn profile/), {
+      target: { value: 'linkedin.com/in/ana' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    expect(h.api.onboardingParseLinkedIn).toHaveBeenCalledWith('linkedin.com/in/ana');
+    expect(await screen.findByRole('heading', { name: "Read Ana's LinkedIn profile" })).toBeTruthy();
+    await answerAll();
+    await fireEvent.click(await screen.findByRole('button', { name: 'Save and go to my feed' }));
+    await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
+    expect(h.api.putResume).toHaveBeenCalledWith('Ana Lima\nPlatform Engineer');
+  });
+
+  it('says why a LinkedIn profile could not be imported', async () => {
+    h.api.onboardingParseLinkedIn.mockRejectedValue(
+      new ApiError(422, 'We could not open that profile.', { error: 'We could not open that profile.' }),
+    );
+    render(Page);
+    await fireEvent.input(screen.getByLabelText(/Import your LinkedIn profile/), {
+      target: { value: 'linkedin.com/in/ana' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    expect(await screen.findByText('We could not open that profile.')).toBeTruthy();
+    expect(h.api.onboardingParseCv).not.toHaveBeenCalled();
   });
 
   it('carries the CV, profile and alert for a signed-in account and lands on the feed', async () => {

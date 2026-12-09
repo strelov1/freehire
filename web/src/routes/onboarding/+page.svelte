@@ -47,6 +47,7 @@
     type QuestionKey,
   } from '#lib/onboardingFlow.js';
   import { onboardingGate } from '#lib/onboardingGate.svelte.js';
+  import { cvFailure, importFailure, importLinkedIn, isPdf, isProfileText } from '#lib/onboardingRead.js';
   import { profileStore } from '#lib/profile.svelte.js';
   import { enableProfileAlert } from '#lib/profileAlert.js';
   import { syncProfileAlert } from '#lib/profileAlertSync.js';
@@ -148,23 +149,23 @@
   let limited = $state(false);
   let readGen = 0;
 
-  const isPdf = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
-
-  async function read(f: File) {
-    if (!isPdf(f)) {
-      dropError = 'Please choose a PDF file.';
-      return;
-    }
+  /** Read a CV in: a PDF, or a LinkedIn profile as its text. `label` names it while it is read. */
+  async function readIn(
+    label: string,
+    load: () => Promise<{ file: File; parse: OnboardingParse }>,
+    failure: (e: unknown) => string,
+  ) {
     const gen = ++readGen;
     dropError = null;
     limited = false;
-    file = f;
-    fileName = f.name;
+    fileName = label;
     step('file');
     try {
-      const result = await api.onboardingParseCv(f);
+      const read = await load();
       if (gen !== readGen) return;
-      parse = result;
+      file = read.file;
+      fileName = read.file.name;
+      parse = read.parse;
       answers = {};
       reopened = null;
       step('parsed');
@@ -173,15 +174,26 @@
       if (gen !== readGen) return;
       file = null;
       limited = e instanceof ApiError && e.status === 429;
-      dropError =
-        e instanceof ApiError && (e.status === 429 || e.status === 413)
-          ? e.message
-          : "We couldn't read that file. Try a PDF with selectable text.";
+      dropError = failure(e);
       step('failed');
     }
   }
 
-  const cvTitle = $derived(parse?.first_name ? `Read ${parse.first_name}'s CV` : 'Read your CV');
+  function read(f: File) {
+    if (!isPdf(f)) {
+      dropError = 'Please choose a PDF file.';
+      return;
+    }
+    void readIn(f.name, async () => ({ file: f, parse: await api.onboardingParseCv(f) }), cvFailure);
+  }
+
+  const readLinkedIn = (url: string) => void readIn('your LinkedIn profile', () => importLinkedIn(url), importFailure);
+  const fromLinkedIn = $derived(file !== null && isProfileText(file));
+
+  const cvTitle = $derived.by(() => {
+    const what = fromLinkedIn ? 'LinkedIn profile' : 'CV';
+    return parse?.first_name ? `Read ${parse.first_name}'s ${what}` : `Read your ${what}`;
+  });
   const cvLine = $derived.by(() => {
     if (!parse) return undefined;
     if (!parse.structured_available) return 'We read your skills and level; the rest of the CV did not come through.';
@@ -296,8 +308,9 @@
   const carryDeps: CarryDeps = {
     async uploadCv(f) {
       // The plain store, which fails when the file was not stored (a 501 when storage is
-      // off) — unlike the extract route, which would answer 200 either way.
-      await api.putResume(f);
+      // off) — unlike the extract route, which would answer 200 either way. A LinkedIn
+      // import is stored as its text.
+      await api.putResume(isProfileText(f) ? await f.text() : f);
       resumeStore.noteUpload();
     },
     async saveProfile(d) {
@@ -437,7 +450,15 @@
 
   <Card class="p-5 sm:p-6">
     {#if phase === 'drop'}
-      <CvDropStep {dropError} {limited} {here} {returnTo} onfile={(f) => void read(f)} onskip={skipToSignUp} />
+      <CvDropStep
+        {dropError}
+        {limited}
+        {here}
+        {returnTo}
+        onfile={read}
+        onlinkedin={readLinkedIn}
+        onskip={skipToSignUp}
+      />
     {:else}
       <FlowStep icon={UserRound} title={cvTitle} subtitle={cvLine} state={parse ? 'done' : 'working'}>
         {#if !parse}
