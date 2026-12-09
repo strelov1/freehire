@@ -1,0 +1,904 @@
+ {2,}
+"([A-Za-z0-9_.-]+)"
+"([^"\n]{4,32})"
+"(https://[a-z0-9]{20}\.supabase\.co)"\s*,\s*"(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)"
+"archived": "(true|false)"
+"candidateCorrespondenceClientName"\s*:\s*("(?:[^"\\]|\\.)*")
+"description": "(?:[^"\\]|\\.)*"
+"endpoints"\s*:\s*\{[^}]*"cloud"\s*:\s*"(https?://[^"]+)"
+"sessionJWT":"([^"]+)"
+"token"\s*:\s*"([A-Za-z0-9]{20,})"
+"token"\s*:\s*"(eyJ[^"]+)"
+"totalCount":(\d+)
+#pageInfoTotalCount'\)\.text\((\d+)\)
+&amp;lt;/?[a-zA-Z]
+&lt;(/?)(b|strong|i|em|u)&gt;
+&lt;/?[a-zA-Z]
+&lt;/?[a-zA-Z][a-zA-Z0-9]*( [^&]*)?/?&gt;
+'([^']*)'
+'Vakgebied':\s*'([^']*)'
+'section'\s*:\s*'([^']+)'
+(>\s*)\\n|\\n(\s*<)
+(?:19|20)\d{2}
+(?:\+\d[\d\s().\-]{7,}\d)|(?:\(\d{3}\)\s?\d{3}[\s.\-]?\d{4})|(?:\b\d{3}[\s.\-]\d{3}[\s.\-]\d{4}\b)
+(?:\b(?:diversity|inclusion|debt)[\s,&-]*(?:and\s+)?|\b(?:pay|internal|health|racial|social|brand|home|employment|gender|digital|educational|education|departmental|peer|team|private|public|global|vehicle|negative|shareholders?'?|stockholders?'?)[\s-]+)$
+(?:\bnot|\bno|\bnon|\blong|\bshort)[\s-]+(?:an? )?$
+(?:\p{L}{3}(?:owy|owa|owe|owej|owych|owego|owym|nego|cji|osci)|(?:^|[^\p{L}])danych)(?:$|[^\p{L}])
+(?:^|,\s+)([A-Za-z][^,:]*):\s?
+(?:^|-)\d+$
+(?:^|/)vagas/[^/?#]+(?:$|[?#])
+(?:^|[^A-Za-z0-9])(?:boards|job-boards)\.greenhouse\.io/([a-z0-9][a-z0-9-]*)
+(?:^|[^A-Za-z0-9])(?:boards|job-boards)\.greenhouse\.io/embed/job_board(?:/js)?\?for=([a-z0-9][a-z0-9-]*)
+(?:^|[^A-Za-z0-9])jobs\.ashbyhq\.com/([a-z0-9][a-z0-9-]*)
+(?:^|[^A-Za-z0-9])jobs\.lever\.co/([a-z0-9][a-z0-9-]*)
+(?:^|[^\p{L}\p{N}_])(?:cfa|maintenance|multitechnique|[ée]lectri\p{L}*|travaux|chantier|technicien\p{L}*|[ée]tudes?|affaires|courants?|ing[ée]nieur\p{L}*|r[ée]f[ée]rent\p{L}*)(?:$|[^\p{L}\p{N}_])
+(?:^|[^\p{L}])(?:ds|specjalist\p{L}*|kierowni\p{L}*|pracowni\p{L}*|programist\p{L}*|inzynier\p{L}*|ksiegow\p{L}*|magazynier\p{L}*|kierowc\p{L}*|przedstawiciel\p{L}*|sprzedawc\p{L}*|handlowiec|handlowc\p{L}*|asystent\p{L}*|doradc\p{L}*|doradczyni|konsultantk\p{L}*|opiekun\p{L}*|pielegniar\p{L}*|koordynatork\p{L}*|starsz[ayae]\p{L}*|mlodsz[ayae]\p{L}*|stazyst\p{L}*|praktykant\p{L}*|analityk\p{L}*|analityczk\p{L}*|architektk\p{L}*|kosztorysant|tokarz|lekarz\p{L}*|lekark\p{L}*|higienistk\p{L}*|kurierzy|kurierk\p{L}*|przewoznik\p{L}*|zastepc\p{L}*|zastepczyni|liderk\p{L}*|menedzer\p{L}*|menadzer\p{L}*|inspektork\p{L}*|referentk\p{L}*|wsparcie|stanowisk\p{L}*|techniczk\p{L}*|instruktork\p{L}*|operatork\p{L}*|administratork\p{L}*|dyrektor\p{L}*|prezes\p{L}*|zespol\p{L}*|dzial\p{L}*|obslugi|sprzedazy|zatrudnimy|radca|radczyni)(?:$|[^\p{L}])
+(?:^|[^\p{L}])(?:pełn\p{L}* etat|pełen etat|cały etat|pełn\p{L}* wymiar)
+(?:^|[^\p{L}])(?:poland|polska|pl|pomorskie|pomeranian|gdańsk|gdansk|gdynia|sopot)(?:$|[^\p{L}])
+(?:^|[^\p{L}])(?:staż|stażyst\p{L}*|praktykant\p{L}*|praktyki|program staż\p{L}*)(?:$|[^\p{L}])
+(?:^|[^\p{L}])(?:програмер|возач|продавац|продавачиц|конобар|кувар|сарадни[кц]|саветни[кц]|медицинск[аи]|рачуновод|магацин|оператер|техничар|приправни[кц]|чистачиц|електричар|стручни|референт за|менаџ)
+(?:^|\s)-\s*
+(?:english|английск\w*)[^.\n]{0,20}\b([abc][12])\b
+(?i) at ([^|]*)
+(?i)"cultureID"\s*:\s*(\d+)
+(?i)"cultureName"\s*:\s*"([^"]+)"
+(?i)((?:^|[^\p{L}\p{N}])d)\.[\s\p{Zs}]+d\.?([\s\p{Zs})\]]*)$
+(?i)((?:^|[^\p{L}\p{N}])d)\.[\s\p{Zs}]+o\.[\s\p{Zs}]+o\.?((?:[\s\p{Zs},]+k\.d\.?)?[\s\p{Zs})\]]*)$
+(?i)((?:^|[^\p{L}\p{N}])d\.[\s\p{Zs}]*(?:o\.[\s\p{Zs}]*o\.?|d\.?))[\s\p{Zs}]*,[\s\p{Zs}]*\p{L}[\p{L}\s\p{Zs}.\-]*$
+(?i)(19|20)\d{2}\s*(-|–|—|to)\s*((19|20)\d{2}|present|current)
+(?i)(?:&copy;|&#169;|&#xa9;|©)\s*([^<"]{2,120})
+(?i)(?:^|[^A-Za-z0-9])linkedin\.com/\S+
+(?i)(?:^|[^\pL])clt(?:$|[^\pL])
+(?i)(?:^|[^\pL])pj(?:$|[^\pL])
+(?i)(?:ca\$|au\$|a\$|c\$|nz\$|us\$|s\$|hk\$|rp|£|€|\$|zł)\s*(\d[\d.,]*)\+?|(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?)\+?
+(?i)(?:ca\$|au\$|a\$|c\$|nz\$|us\$|s\$|hk\$|rp|£|€|\$|zł)\s*\d[\d.,]*\+?\s*[-–—]\s*\d
+(?i)(?:per\s+annum|per\s+year|/\s*year|/\s*yr\b|p\.a\.|annually|yearly)
+(?i)(?:per\s+day|/\s*day\b|p/d\b|man-day|/\s*md\b)
+(?i)(?:per\s+hour|per\s+hr|/\s*hour|/\s*hr\b|p/h\b|hourly|an hour)
+(?i)(?:per\s+month|/\s*month|p/m\b|monthly)
+(?i)([\s\p{Zs}.]z[\s\p{Zs}]+)o\.[\s\p{Zs}]+o\.?[\s\p{Zs})\]]*$
+(?i)(\b(?:no|not|can't|cannot|unable|doesn't|doesn’t|won't|won’t)\b|não|не подходит)
+(?i)(\b(?:yes|works|fine|confirm|perfect|great|available|sounds good|sí|perfecto|confirma|funciona|sim|ótimo)\b|подходит|согласен|согласна|подтверждаю)
+(?i)(\d+)\s*an
+(?i)(\s*<br\s*/?>)*\s*https?://www\.net-empregos\.com/\d+/\S*\s*$
+(?i)(^|[/.])(log-?in|sign[-_]?(in|up)|register|maintenance-page|invalid-url)([/.]|$)
+(?i)(american petroleum institute\s*\(\s*)api\b
+(?i)(equivalent(?:\s+\w+){0,2}\s+experience|degree\s+or\s+equivalent)
+(?i)(vacan|opening|apply|position|current-|search.?job|job.?search|opportunit)
+(?i)<(p|div|br|ul|ol|li|h[1-6]|strong|b)[\s>/]
+(?i)<(p|ul|ol|li|div|table|h[1-6])[\s/>]
+(?i)</(h[1-6]|p|li|div|tr|td|th|table|blockquote|pre)\s*>|<(br|hr)\s*/?>
+(?i)</?(?:p|div|li|br|h[1-6])\b[^>]*>
+(?i)<\s*/?\s*(?:p|div|br|li|h[1-6]|tr)\b[^>]*>
+(?i)<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:url["']
+(?i)<meta[^>]+property="og:site_name"[^>]+content="([^"]*)"
+(?i)<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']
+(?i)<p\b[^>]*>
+(?i)<script
+(?i)<title>([^<]*)</title>
+(?i)AppliTrackJobId(?:=|%3D)(\d+)
+(?i)Code\.ashx\?cfg=([0-9A-Fa-f]{32})
+(?i)Displaying\s+[0-9,]+\s*-\s*[0-9,]+\s+of\s+([0-9,]+)
+(?i)[);\]\r\n]|\.(?:\s|$)|\b(including|includes|inclusive of|plus|but|however)\b
+(?i)[?&]error=true
+(?i)\\?"segment_ids\\?"\s*,\s*\\?"segment\\?"\s*,\s*\\?"(\d+)\\?"
+(?i)\b((?:19|20)\d{2})\s*[-–—]\s*(?:present|(?:[a-z]+\.?\s+)?(?:19|20)\d{2})\b
+(?i)\b(?:first|(?:option|slot)\s*#?1|1(?:st)?)\b
+(?i)\b(?:https?://|www\.)\S+
+(?i)\b(?:second|(?:option|slot)\s*#?2|2(?:nd)?)\b
+(?i)\b(?:third|(?:option|slot)\s*#?3|3(?:rd)?)\b
+(?i)\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b
+(?i)\b(do\s*n[o']?t\s+apply|please\s+ignore)\b
+(?i)\b(engineer|engineering|developer|designer|scientist|analyst|architect|manager|programmer|devops|sre|researcher)\b
+(?i)\b(excluding|excludes|exclusive of|without)\b
+(?i)\b(last_seen_at|hydrated_at|liveness_strikes)\b
+(?i)\b(s\.?\s?l\.?u?|s\.?\s?a\.?u?|sccl|s\.?\s?coop)\b\.?$
+(?i)\b(usd|aud|cad|nzd|hkd|sgd|gbp|eur|pln|idr)$
+(?i)\b(your (plan|subscription)|valid until|expires?|renews?|you have \d+|\d+ (left|remaining))\b
+(?i)\bBearer\s+\S+
+(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b
+(?i)\b[a-z0-9_-]*(?:token|password|passwd|secret|api[_-]?key|authorization|credentials?)["']?\s*[:=]\s*(?:"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|(?:(?:basic|bearer)\s+)?[^\s,;"']+)
+(?i)\b[a-z][a-z0-9+.-]*://[^\s)"'<>]+
+(?i)\b\w*pool\.(Query|QueryRow|Exec|SendBatch)\(
+(?i)\bannual(ly)?\b|\byearly\b|\bper year\b|\ba year\b|/\s?yr\b|\bannuel(le)?\b|\bjährlich\b|\bjahresgehalt\b|\banual\b
+(?i)\bapi(?:\s*[/,]\s*asme\b|\s+industry certifications?\b)
+(?i)\bbonus|\bcommission|\bequity\b|\bstock\b|\bincentive
+(?i)\bclearance(?:\s+[a-z]+){0,4}?\s*[:\-]\s*([^\n]{1,60})
+(?i)\bduplicate_of\s*[,)]
+(?i)\bfrom\b
+(?i)\bhour(ly)?\b|\bper hr\b|/\s?hr\b|\bhoraire\b|\bstündlich\b|\bstundenlohn\b|\bpor hora\b
+(?i)\bmonth(ly)?\b|\bper month\b|\bmensuel(le)?\b|\bmonatlich\b|\bmensual\b
+(?i)\bof\s+(\d+)
+(?i)\btest(ing)?\b
+(?i)\bup to\b
+(?i)\d[\d.,]+\s*(?:us\$|ca\$|au\$|nz\$|hk\$|a\$|c\$|s\$|rp|zł|£|€|\$|usd|aud|cad|nzd|hkd|sgd|gbp|eur|pln|idr)\s*[-–—]\s*\d
+(?i)\s*[-–(]?\s*m\s*/\s*ž\s*\)?\s*$
+(?i)\s*[-–—|]\s*careers\s*$
+(?i)^(.*?\b(?:j\.\s?d\.\s?o\.\s?o\.|d\.\s?o\.\s?o\.|d\.\s?d\.))\s+(?:za|u)\s.*$
+(?i)^(?:copyright\s*)?(?:(?:19|20)\d\d\s*)?,?\s*(?:by\s+)?
+(?i)^(?:https?://|www\.)\S+$|^[\w-]+(?:\.[\w-]+)+(?:/\S*)?$
+(?i)^(?:jobs|careers|employment opportunities|open (?:roles|positions|jobs)) at (.+)$
+(?i)^(full[ -]?time|part[ -]?time|contract(or)?|intern(ship)?s?|permanent|freelance)$
+(?i)^(salary(?: range)?|pay|compensation|remuneration)\s*:\s*(.*)$
+(?i)^(sr|jr|senior|junior|staff|principal|lead|founding|head|director|vp|chief)\b
+(?i)^(usd|aud|cad|nzd|hkd|sgd|gbp|eur|pln|idr)\b
+(?i)^(vacatures\s*[-–|:]\s*)?(werken bij|working at|jobs at|careers at)\s+
+(?i)^(от|до)?\s*(\d[\d\s.]*\d|\d)\s*(тенге|тг|₸)?$
+(?i)^ALTER\s+TABLE\b
+(?i)^CREATE\s+OR\s+REPLACE\s+VIEW\s+(?:public\.)?(\w+)
+(?i)^LOCK\s+(?:TABLE\s+)?(?:ONLY\s+)?(?:public\.)?(\w+)\s+IN\s+ACCESS\s+EXCLUSIVE\s+MODE
+(?i)^\s*(Annuel|Mensuel|Horaire)\s+de\s+([\d\s.,]+?)\s*Euros(?:\s+à\s+([\d\s.,]+?)\s*Euros)?
+(?i)^\s*(set\s+)?duplicate_of\s*=
+(?i)^\s*(test|testing|dummy|sample)(\s+(job|opening|posting|position|role|vacancy|listing|req|requisition))?\s*\d*\s*$
+(?i)^\s*locations?(\s+preferences?)?\s*:\s*
+(?i)^https?://([a-z0-9_-]+)\.gupy\.io/
+(?i)^salari (mensual|anual) brut (?:des de '([\d.,]+)' fins a '([\d.,]+)'|([\d.,]+))
+(?i)^опыт от (\d+)
+(?i)candidatura[s]? espont|spontane? sollicitatie|spontaneous application|open application|open sollicitatie|candidature spontan|initiativbewerbung
+(?i)de\s+([\d.]+)\s*€\s+a\s+([\d.]+)\s*€
+(?i)href="(/en/publications/employment-permit-stati\w*-(\d{4})\.html)"
+(?i)href="([^"]*/publication-files/[^"]*issued-to-companies-\d{4}\.xlsx)"
+(?i)https?://[^\s<>]+
+(?i)initiativ
+(?i)initiativbewerbung
+(?i)jibeapply
+(?i)k12jobspot\.com/[^'">]*['"]?\s*>\s*([^<]+?)\s+teaching jobs\s*</a>
+(?i)phenompeople
+(?i)talentbrew
+(?i)teamtailor
+(?i)url\s*=\s*
+(?i)who is hiring
+(?im)^\s*(id|public_slug|source|external_id)\s*=
+(?is)<a\b([^>]*)>(.*?)</a>
+(?is)<a\b[^>]*\bhref=["']([^"']*)["'][^>]*>(.*?)</a>
+(?is)<a\s+href="([^"]*h1b_datahubexport-(\d{4})\.csv)"[^>]*>
+(?is)<h1[^>]*>\s*Open Positions for\s+(.*?)\s*</h1>
+(?is)<meta\s+name="description"\s*content="Praca w ([^":<]+):
+(?is)<p>\s*</p>|<li>\s*</li>|<div>\s*</div>|<blockquote>\s*</blockquote>|<td>\s*</td>|<h[1-6]>\s*</h[1-6]>
+(?is)<title[^>]*>(.*?)</title>
+(?is)\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))
+(?is)\s*<p>\s*Originally posted on\s*(?:<a\b[^>]*href="https?://himalayas\.app/?"[^>]*>\s*)?Himalayas\s*(?:</a>\s*)?</p>\s*$
+(?m)^[ \t]*[-*•‣●·][ \t]+\S
+(?m)^\t"([^"]+)",$
+(?s)("(?:description|responsibilities|jobBenefits)"\s*:\s*")(.*?)("\s*(?:,\s*"(?:[^"\\]|\\.)*"\s*:|}))
+(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)
+(?s)<a href="/companies/[^"]+/" class="companies__relationships__list__item__link">\s*(.*?)\s*(?:<span|</a>)
+(?s)<h1[^>]*>(.*?)</h1>
+(?s)<h5>\s*(.*?)\s*</h5>
+(?s)<li class="company-name">.*?<span>([^<]+)</span>
+(?s)<p[^>]*>(.*?)</p>
+(?s)<script id="__NEXT_DATA__" type="application/json">(.*?)</script>
+(?s)<script type="application/ld\+json">(.*?)</script>
+(?s)<strong>(\s*)(.*?)(\s*)</strong>
+(?s)<strong>Status</strong>\s*<span>\s*(.*?)\s*</span>
+(?s)<title>\s*Job Listing\s*\|\s*(.+?)\s*</title>
+(?s)ARRAY\[(.*?)\]
+(?s)Tag--neutral[^>]*>\s*(.*?)\s*</span>
+(?s)\bselect\s+(distinct\s+)?\*\s*(,[^;]*?)?\bfrom\s+(public\.)?jobs\b
+(?s)^\s*<ul class="matador-job-meta.*?</ul>
+(?s)class="IconWithText"\s*>\s*(?:<svg.*?</svg>\s*)?<span\s+class="accessibility-hidden"\s*>\s*(.*?)\s*</span>((?:\s*<p[^>]*>.*?</p>)+)
+(?s)class="result-text"[^>]*>.*?<strong>\s*([0-9][0-9.]*)\s*</strong>\s*Treffer
+(?s)data-test="jd-info-location"[^>]*>(.*?)</a>
+(?s)data-test="jd-salary".*?<p[^>]*>(.*?)</p>
+(?s)data-test="serp-locality"[^>]*>\s*(.*?)\s*</li>
+(?s)data:(\[.*?\]), sideChannel
+(?s)matador-job-meta-label">([^<]*):</span>\s*<span class="matador-job-meta-value">(.*?)</span>\s*</li>
+([0-9]+)\s+Stellen?\s+gefunden
+([0-9][0-9.]*)\s*Treffer
+(\d)[\s\x{00a0}.,](\d{3})\b
+(\d+)
+(\d+)\s*(일|시간|분)\s*전
+(\d+)\s+años?
+(\d{2})\.(\d{2})\.(\d{4})
+(\d{4})/(\d{2})/(\d{2})
+(\pL)\s*/\s*(?:ica|ice|ka|ke|a|e)\b
+(\p{L})(?:[·•]|\.|/\s?|-)(?:e|es|ne|nes|le|les|se|euse|euses|rice|rices|trice|trices|ère|ere|ères|eres|ice|fe|ve|sse)(?:[·•.]s)?\b
+(\p{L})(?:\s*\(\s*-?\s*(?:ka|a|tka|czka|y|i)\s*\)|/\s*-?\s*(?:ka|a|tka|czka)(?:$|[^\p{L}])|\(k\)a)
+(\p{L})/(?:ica|ice|ka|ke|kinja|a|e)([\s,;:()]|$)
+(\p{L})[/-](?:as|os|es|a|o|ra|ora)\b
+(\p{L})\((?:e|es|ne|le|se|euse|rice|trice|ère|ere|ice|fe|ve|s|sse)\)s?
+(\s*,\s*|\s+[|@]\s*|\s+[-–—]\s*)[^,|@\-–—]*$
+(^|[^\p{L}])mł\.\s*
+(^|[^\p{L}])st\.\s*(specjalist|inzynier|ksiegow|analityk|programist|referent|asystent|konsultant|technik|administrator|koordynator|ekspert|inspektor|kierownik)
+(freehire_worker_last_run_timestamp_seconds\{[^}]*\} )\d+
+(wyższy\s+)?średni\w*
+(выше\s+)?средн\w*
+-([0-9]+)\.html$
+-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$
+-(\d+)/?$
+-[a-z]{2,3}-j(\d+)\.html$
+/(\d+)(?:-[^/]*)?/?$
+/(\d+)/?$
+/(\d+)/description/?$
+/(it|back_office|publisher)_\d+\.xml$
+/1-(\d+)$
+/JobDetail/[^/]+/(\d+)/?$
+/[a-z]{2}_[A-Z]{2}/
+/_/jobad\?prj=([1-9][0-9]*)[Pp][0-9]+
+/allas/[^/]+-(\d+)(?:/|$)
+/api/job/detail/([^?]+)
+/api/offers/(\d+)
+/apply/([A-Za-z0-9]+)/
+/assets/v5/(app\.[0-9a-f]{8}\.js)
+/careers/(\w+)
+/careers/\d+/jobs/(\d+)
+/careers/v/(\d+)
+/company/([a-z0-9][a-z0-9-]*)
+/company/careers/positions/([^/?#]+)
+/cw/en/job/(\d+)/
+/de/job/([^/?#]+-[0-9a-f]{12})$
+/detail/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?$
+/employee/jobs/preview/([0-9]+)
+/employee/jobs/search\?page=([0-9]+)$
+/en/vacancy/[^/?#]*-(blt[a-z0-9]+)_en(?:[/?#]|$)
+/jb/[^/]+/view/(\d+)
+/job-category/([a-z0-9-]+)/
+/job-details/
+/job-id-([0-9]+)\.html$
+/job-openings/([a-z0-9-]+)(?:[/?#]|$)
+/job/([0-9a-fA-F-]{36})
+/job/([A-Za-z0-9=_-]+)(?:$|[/?#])
+/job/([A-Za-z0-9]+)
+/job/([A-Za-z0-9]+)(?:[/?#]|$)
+/job/([^/?#]+)/?$
+/job/(\d+)(?:[/?#]|$)
+/job/(\d+)-
+/job/(\d+)/(\d+)/apply
+/job/.*/(\d+)/?$
+/job_details/(\d+)/?$
+/jobapi/v4/job/(\d+)\?microsite=y$
+/jobdetail/([A-Za-z0-9]+)/?$
+/jobinfo-(\d+-\d+-\d+-\d+)/
+/jobs/(?:detail/)?[^"?#]*?-(\d+)(?:[/?#]|$)
+/jobs/([0-9a-fA-F-]{36})(?:$|[?#])
+/jobs/([0-9a-fA-F]{12,})
+/jobs/([A-Za-z0-9][A-Za-z0-9_.~%-]*)/?$
+/jobs/([A-Za-z0-9_-]{12})(?:[/?#]|$)
+/jobs/([^/?#]+)$
+/jobs/(\d+)
+/jobs/(\d+)(?:[/?#]|$)
+/jobs/(\d+)/
+/jobs/.+-([A-Za-z0-9]{3,})$
+/jobs/[A-Za-z0-9_-]{12}(?:[/?#]|$)
+/jobs/[^/?#]*-(\d+)(?:[/?#]|$)
+/jobs/[^/?#]*-(\d+)/
+/jobs/[^/]+-(\d+)/?$
+/jobs/\d+
+/jobs/jobs/(\d+)$
+/jobsearch/jobposting/(\d+)
+/offers/(\d+)
+/open/jobs/(\d+)$
+/organizations/([^/]+)/jobs/([^/]+)$
+/properties/([A-Za-z0-9_.-]+)
+/public-vacancies/(\d+)
+/remote-jobs/j/[a-z0-9-]*-([a-z0-9]+)$
+/search/(\d+)
+/sitemap-jobs/\d+\.xml$
+/sitemap-listings-([a-z0-9-]+)-hu\.xml$
+/tfwp_(\d{4})q([1-4])_pos_en\.xlsx$
+/vacancies/(\d+)
+/vacancies/[^/]+/(\d+)
+/vacancies/[a-z0-9_-]+/(\d+)(?:[/?#]|$)
+/vacancy/([0-9a-f]{24})(?:$|[?#])
+/vagas/v(\d+)
+/venture-capital-jobs/([a-z0-9][a-z0-9-]*)(?:$|[?#])
+/vite/assets/custom-companies-[A-Za-z0-9_-]+\.js
+/x/detail/([A-Za-z0-9_-]+)
+0x[0-9a-f]{8}
+:[0-9]*$
+:undefined([,}\]])
+</?[a-zA-Z]
+<[^>]*>
+<[^>]+>
+<body[^>]*\bclass="home\b
+<div class="listing-title">\s*<h3><a href="https://www\.eu-startups\.com/directory/([^"/?#]+)/"
+<img[^>]*class="[^"]*\blogo\b[^"]*"[^>]*>
+<img[^>]*class="[^"]*logo[^"]*"[^>]*>
+<li class="post-(\d+) job_listing[^>]*>\s*<a href="([^"]+)"
+<li[^>]*\bdata-company-id="[^"]*"[^>]*\bdata-investor="[^"]*"[^>]*>
+<loc>([^<]+)</loc>
+<meta name="author" content="([^"]*)"
+<meta name="keywords" content="([^",]*)
+<span>\s*\d+(?:\s*-\s*\d+)?\s+Tage?\s+pro\s+Woche\s+Homeoffice\s*</span>
+<title>([^<]*?)\s*Onlinebewerbung\s*</title>
+<title>([^<]*?)\s*\|\s*EU-Startups</title>
+Categoria:\s*</b>([^<]*)
+Našli jsme <strong>([^<]*)</strong>
+Page\s+(\d+)\s+of\s+(\d+)
+Page\s+\d+\s+of\s+(\d+)
+R\$ ?([\d.]+),\d\d
+R\$\s*([\d.]+)(?:,\d{2})?
+SearchResultCard__footerItem"\s*>\s*<span translate="no">(.*?)</span>
+Show\s+([\d,]+)\s+results
+Total ofertas:\s*(\d+)
+WebSifra=(\d+)
+Wuzzuf\.initialStoreState\s*=\s*
+Zona:\s*</b>([^<]*)
+[ \t]+
+["'„“”]([^"'„“”]{2,})["'„“”]
+['’](\d{2})\b|\b(?:0?[1-9]|1[0-2])[./-](\d{2})\b|(?i:\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)(\d{2})\b
+[()]
+[(\[]([^()\[\]]+)[)\]]\s*$
+[-_\s]+
+[-–—]\s*([^-–—()\[\]]+)$
+[.!?;:•]+(?:\s+|$)|\n+|\s+[—–-]\s+
+[.]+$
+[/?#].*$
+[?&]ID=(\d+)
+[?&]page=(\d+)
+[?&]sn=([0-9a-fA-F-]{36})\b
+[?&]x=([^&]+)
+[A-Za-z0-9]+
+[\p{L}\p{N}]+
+[\p{L}\p{N}][\p{L}\p{N}+#]*
+[\s\p{Zs}]+[•·*●▪][\s\p{Zs}]+
+[\t\r \x{00a0}]+
+[\x{1F1E6}-\x{1F1FF}]{2}
+[^0-9a-f]([0-9a-f]+):T([0-9a-f]+),
+[^<>]*###[^<>]*
+[^\p{L}\p{N} ]+
+[^\p{L}\p{N}]+
+[^a-z0-9]+
+[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}
+[éèêàçùâîôûëï]|\b[hf]\s*/\s*[hf]\b|\b(?:d|l|qu)'\p{L}|\b(?:de|des|du|et|en|pour|au|aux|chez|avec|sur)\b|\b(?:cdi|cdd|alternance|alternant|stagiaire|apprenti|interim)\b|\p{L}[·•]\p{L}|\((?:e|ne|euse|trice|rice)\)
+[ąćęłńśźż]
+\$([0-9][0-9,]*(?:\.[0-9]+)?)
+\((\d+)\)\s*$
+\(?\b[hfm]\s*[/\-|]\s*[hfm](?:\s*[/\-|]\s*(?:x|n|nb|d))?\b\)?
+\(\s*(?:k\s*/\s*m|m\s*/\s*k)(?:\s*[/|,]\s*[nxd])?\s*\)|(?:^|\s)(?:k\s*/\s*m|m\s*/\s*k)(?:\s*/\s*[nx])?(?:$|\s)
+\(\s*(\w+\.)?closed_at\s+is\s+null\s*\)
+\(\s*[hmwdfxv](?:\s*[/|,·]\s*[hmwdfxv])+\s*\)
+\(\s*[mwdfxv](?:\s*[/|,·]\s*[mwdfxv])+\s*\)
+\(\s*[mžz]\s*/\s*[mžz](?:\s*/\s*[xdo])?\s*\)|(?:^|\s|-)[mž]\s*/\s*[žm](?:\s*/\s*[xd])?(?:$|\s|[,;)])
+\.bizneo\.cloud$
+\.prefilledStatus=(?:\{[^{}]*\}|[^;{}]*);[A-Za-z_$][\w$]*\.status="([a-z]+)"
+\[([^\[\]]*)\]|\(([^()]*)\)
+\[\d+\]
+\\n
+\\x22Date_Opened\\x22:\\x22([0-9\\-]+)\\x22
+\\x22Job_Description\\x22:\\x22(.*?)\\x22,\\x22[A-Za-z_]
+\b((?:19|20)\d{2})[./-](0?[1-9]|1[0-2])\b
+\b(0?[1-9]|1[0-2])[./-]((?:19|20)\d{2})\b
+\b(?:(?:assistente|auxiliar|adjunt[oa]|secretari[oa])\s+(?:(?:d[oa]s?|a[os]?|ao)\s+)?(?:chef[ei]a?|coordenador[a]?|diretor[a]?\s+(?:geral|executiv[oa]|financeir[oa]|presidente)|diretoria)|subchefe|subcoordenador[a]?)\b
+\b(?:(?:ayudante|asistente|adjunto|adjunta|auxiliar|secretari[oa])\s+(?:(?:del?|al|a la)\s+)?(?:jef[ea]s?|director[a]?\s+(?:general|ejecutiv[oa]|financier[oa])|direccion\s+(?:general|financiera)|gerente\s+general)|subjef[ea]s?|segund[oa]\s+jef[ea])\b
+\b(?:(?:voditelj(?:ica|a|ice)?|sef(?:ica|a|ice)?|vodj[ae])\s+(?:poslovnice|maloprodajnog\s+mj?esta|prodajnog\s+mj?esta|trgovine|prodavaonice|prodavnice|odjela|odeljenja|sluzbe|sektora|smjene|smene|restorana|poslovalnice|poslovne\s+enote|izmene|oddelka|sektorja|skupine|prodajalne|restavracije)|(?:poslovodj|izmenovodj|skupinovodj)[aeiu]|direktor(?:ica|ka)?|(?:zamj?enik|zamj?enica|namestnik|namestnica)\s+(?:(?:generaln|izvrsn)\w*\s+)?direktor(?:a|ja|ice))\b
+\b(?:19|20)\d{2}\b|\b\d{1,2}[/.\-]\d{4}\b
+\b(?:19|20)\d{2}\s*[–—-]\s*(\d{2})\b([./-]\d)?
+\b(?:analista|assistente|auxiliar|tecnic[oa]|especialista|desenvolvedor[a]?|engenheir[oa]|programador[a]?|consultor[a]?|operador[a]?|advogad[oa]|comprador[a]?|contador[a]?|projetista|atendente|agente|executiv[oa]|coordenador[a]?)\b[^|()\-–,:]*?[\s/](pl|iii|ii|i)(?:\s*$|\s*[|()\-–,/:]|\s+(?:remoto|presencial|hibrido|home|temporario|\d))
+\b(?:assistant|secretaire|adjoint|bras droit)\s+(?:(?:de\s+(?:la\s+)?|du\s+|au\s+|a\s+la\s+|des\s+)?)(?:direction generale|directeur general|pdg|chef d'equipe|chef de groupe|daf|directeur financier)\b
+\b(?:asystent\p{L}*|zastepc\p{L}*|zastepczyni|sekretar\p{L}*)\s+(?:(?:i|lub)\s+\p{L}+\s+)?(?:prezes\p{L}*|wiceprezes\p{L}*|dyrektor\p{L}*|kierownik\p{L}*|kierowniczk\p{L}*|lider\p{L}*|koordynator\p{L}*)(?:\s+(?:zespol\p{L}*|generaln\p{L}*|finansow\p{L}*|wykonawcz\p{L}*|zarzadu))?|\bds\s+(?:\p{L}+\s+i\s+)?(?:staz\p{L}*|praktyk\p{L}*)
+\b(?:audio|foley|sound[-_\s]+effects|recording|mixing|video[-_\s]+games?|games?|wwise|fmod|sfx|film|music|acoustics)\b
+\b(?:a|the)[-_\s]+sound[-_\s]+design[-_\s]+for\b
+\b(?:cdi|cdd|poste|contrat|emploi)\s*(?:[:\-–]\s*)?(?:à |a |en )?(?:temps[ -]partiel|mi-temps)\b|\b(?:temps[ -]partiel|mi-temps)\s*(?:[(:\-–]\s*)?\d{1,2}\s*h\b
+\b(?:cyber[-_\s]*security|(?:cyber|security)[-_\s]+incident[-_\s]+response|information[-_\s]+security|security[-_\s]+operations|infosec|threat[-_\s]+hunting|siem|csoc)\b
+\b(?:darmowy|bezplatny|zapewniony|zapewniamy)\s+(?:transport|dojazd)\b
+\b(?:days?|nights?|cww)[\s,()-]*back[\s-]?end\b
+\b(?:developpeur|developpement|logiciel|logiciels|informatique|si|it|data|donnees|cloud|ia|cyber\w*|devops|sap|erp|crm|dba|reseau|reseaux|systeme|systemes|web|digital|numerique|tech|java|python)\b
+\b(?:developpeur|developpeuse|ingenieur|ingenieure|technicien|technicienne|conseiller|conseillere|vendeur|vendeuse|responsable|chargee|gestionnaire|infirmier|infirmiere|preparateur|cariste|magasinier|serveur|serveuse|cuisinier|comptable|secretaire|employe|ouvrier|caissier|caissiere|electricien|mecanicien|commerciale|commerciaux|auxiliaire|aide-soignant|aide-soignante|educateur|educatrice|animateur|animatrice|formateur|formatrice|enseignant|enseignante|directeur|directrice|chauffeur|livreur|coiffeur|coiffeuse|logistique|informatique|alternance|stagiaire|juriste|barbier|avocat|medecin|kinesitherapeute|plombier|soudeur|macon|couvreur|menuisier|operateur|operatrice|agente|assistante|analyste|architecte|administrateur|administratrice|consultante|testeur|receptionniste|negociateur|acheteur|approvisionneur|projeteur|dessinateur|automaticien|logisticien|manutentionnaire|plongeur|veterinaire|opticien|pharmacien|psychologue|orthophoniste|chimiste|laborantin|metallier|chaudronnier|carrossier|chauffagiste|frigoriste)\b
+\b(?:director|manager|co-?ordinator|officer|head|dean|advis[eo]r|administrator)(?: of| for|,)? graduate program(?:me)?s\b
+\b(?:early|seed|late|growth|multi|any|pre-?seed|series [a-d])[\s-]stage\b|\bstage[\s-](?:manager|hand|door|gate|technician|crew)\b
+\b(?:early|seed|late|growth|multi|pre-?seed)[\s-]stage\b|\bstage[\s-](?:manager|hand|door|crew|technician|director|designer|electrician|carpenter|rigger|lighting|sound|production|management|coordinator|supervisor|combat)\b|\bapprentissage automatique\b
+\b(?:fh[km]_|sk-|gh[pousr]_)[A-Za-z0-9_-]+|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+
+\b(?:graduate|(?:(?:industrial|industry|work|summer|student|sandwich) )?placement(?: year| student)?)(?: program(?:me)?s?)? (?:co-?ordinator|manager|director|officer|advis[eo]r|administrator|recruiter|recruiting|recruitment|admissions|school|studies|office|medical education|student cent(?:er|re))\b
+\b(?:location|work mode|work type|mode of work|work location|job location|working mode)\s*[:\-–]\s*(?:wfh|work from home)\b
+\b(?:next\.?js|nuxt|ssg|csr|server[\s-]side|rendering)\b
+\b(?:osob\p{L}*|pan\p{L}*|ludzi|pacjent\p{L}*|senior\p{L}*)\s+starsz\p{L}*|\bstarsz\p{L}*\s+(?:osob\p{L}*|pan\p{L}*|ludzi|pacjent\p{L}*|wiek\p{L}*|dzieci|mieszkan\p{L}*)
+\b(?:pomo[cć]ni(?:k|ca)|asistent(?:ica)?|zamjeni(?:k|ca)|zameni(?:k|ca)|sekretar(?:ica)?|tajni(?:k|ca))\s+(?:(?:glavnog|generalnog|izvr[sš]nog|financijskog|finansijskog)\s+)?(?:direktor|voditelj|vo(?:dj|đ)|[sš]ef|predsjednik|predsednik)\p{L}*
+\b(?:pomo[cč]ni(?:k|ca)|namestni(?:k|ca)|asistent(?:ka)?)\s+(?:(?:glavnega|generalnega|izvr[sš]nega|finan[cč]nega)\s+)?(?:direktor|vodj|vodij)\p{L}*
+\b(?:prac[aey]|pracowac|model\p{L}*|tryb\p{L}*|form\p{L}*)\s+(?:w\s+(?:trybie|modelu)\s+)?(?:stacjonarn|zdaln|hybrydow)\p{L}*(?:,\s*(?:stacjonarn|zdaln|hybrydow)\p{L}*)*\s+(?:lub|i|albo|badz)\s+(?:w\s+pelni\s+)?(?:stacjonarn|zdaln|hybrydow)
+\b(?:pripravni(?:k|ca|ci)|praksa|praktikant(?:ica)?|sta(?:ž|z)ist(?:a|kinja)?)\b
+\b(?:receive|receives|includes?|including|offers?|eligible for|participate in|get|earn)\s+(?:an? |the |our |company )?equity\b
+\b(?:responsable|gestionnaire|coordinateur|charge|chef de projet)\s+(?:(?:des|de l'|de la|du|de)\s+)?(?:relations? ecoles?(?:\s+et\s+(?:stages?|alternance))?|alternance|stages|pole alternance)\b
+\b(?:software|distributed[-_\s]+systems?|microservices?|backend|frontend|apis?|cloud|object[-_\s]+oriented|codebase|application[-_\s]+architecture)\b
+\b(?:ssg|csr|isr|server[\s-]side|rendering)\b
+\b(?:tajni(?:k|ca)|sekretar(?:ka|ica)?|asistent(?:ka|ica)?|administrator(?:ka|ica)?|referent(?:ka|ica)?)\s+(?:voditelj|vodj|sef|direktor)\w*
+\b(?:this(?: (?:role|job|position))?|the (?:role|job|position)|it) is an? (?:[a-z0-9%-]+ ){0,3}$
+\b(?:with or )?without (?:an? )?(?:ci |fs |full[- ]scope |lifestyle )?poly(?:graph)?\b
+\b([1-6]|one|two|three|four|five|six)\s*-?\s*days?\s*(?:a week|per week|/\s*week|in a week|weekly)?\s*(?:-\s*)?(wfo|wfh|work(?:ing)? from (?:the )?(?:office|home)|from (?:the )?office|(?:in|at) (?:the )?office|office)\b
+\b([a-z]{1,2})\d[a-z\d]? \d[abd-hjlnp-uw-z]{2}\b
+\b([abc][12])\b[^.\n]{0,10}\.?[^.\n]{0,20}angielsk\w*
+\b([abc][12])\b[^.\n]{0,20}(?:english|английск\w*)
+\b(\d{1,2})\s*(?:-|–|to)\s*\d{1,2}\s*(?:years?|yrs?)
+\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)
+\b(\w+)\.(last_seen_at|hydrated_at|liveness_strikes)\b
+\b(b2b|c2c)\b[\s:/.-]*(only|contract|contractor|candidates?|welcome|accepted|basis|engagement|employment|position|arrangement|w2)\b
+\b(b\.?sc\.?|b\.?s\.?|bachelor(?:['’]s)?(?:\s+degree)?(?:\s+of\s+[a-z]+(?:\s+[a-z]+)*)?)\b
+\b(bachelor['’]?s|bachelor degree|b\.?sc|undergraduate degree)\b
+\b(cdd|int[ée]rimaire|mission d'int[ée]rim|en int[ée]rim)\b|\bintérim\b
+\b(contractor|contract|freelancer|freelance|fixed[\s-]?term|temporary|1099|corp[\s-]?to[\s-]?corp)\b
+\b(convention de stage|stage de fin d'[ée]tudes|stage de \d+ mois|stage conventionn[ée]e?|offre de stage|contrat d'apprentissage|contrat de professionnalisation)(?:$|[^\p{L}\p{N}_])
+\b(from|join)\s+(jobs|jobs_effective_salary|jobs_read)\b
+\b(from|join|update|into)\s+([\w.]+)(\s+as)?(\s+(\w+))?
+\b(from|join|update|into)\s+(public\.)?jobs\b
+\b(full[\s-]?time|permanent)\b
+\b(insert\s+into|update)\s+(public\.)?jobs\b
+\b(internship|intern|co-?op|working student|praktikum|werkstudent)\b
+\b(last_seen_at|hydrated_at|liveness_strikes)\b
+\b(m\.?sc\.?|m\.?s\.?|mba|master(?:['’]s)?(?:\s+degree)?(?:\s+of\s+[a-z]+(?:\s+[a-z]+)*)?)\b
+\b(master['’]?s|master degree|m\.?sc|mba|graduate degree)\b
+\b(no (?:degree|diploma)|degree not required|without a degree|no degree required)\b
+\b(ph\.?\s?d\.?|phd|doctorate|doctoral)\b
+\b(ph\.?\s?d|phd|doctorate|doctoral)\b
+\b(remote|location)\b
+\b(result|job|req)\.([A-Za-z0-9_]+)
+\b(stagiaire|alternance|alternante?|apprentie?|en apprentissage)\b|(?:^|[\-–|(:/]\s*)stage\b|\bstage\s*(?:$|[\-–|):/])|\bstage (?:de|d'|en)\b
+\b(temps[ -]partiel|mi-temps|temps[ -]plein|temps[ -]complet)\b
+\b(upper[\s-]?|pre[\s-]?)?intermediate\b
+\b(wfo|work from office)\s*(?:-|:|–)?\s*\(?([1-6]|five|six)\s*days?\b
+\bDDD:?[ \t]*\(?\d{2}\b
+\b[0-9]+(?:\.[0-9]+)?\s?%\s*(?:[-–]\s*[0-9]+(?:\.[0-9]+)?\s?%\s*)?(?:of\s+)?equity\b
+\b[1-9]\d? ?% (?:presencial|presencialidad|remoto|remota|en remoto|home office|teletrabajo)\b|\basistencias semanales\b
+\b[1-9]\d? ?% (?:zdalnie|zdalna|zdalnej|pracy zdalnej|w biurze|stacjonarnie|z biura)\b
+\b\w+\.(last_seen_at|hydrated_at|liveness_strikes)\b
+\bagreement\s+contract\b|\bbreach\s+of\s+contract\b|\bcontract\s+law\b
+\bassisten(?:z|t|tin|t:in|t\*in|t/in)?\s+(?:(?:der|des|dem|zur|im)\s+)?\p{L}*(?:leitung|leiters?|leiterin)\b
+\bassistente?\s+\p{L}*(?:leider|leidster|hoofd)\b
+\bback[\s-]?end[\s,()-]*(?:days?|nights?|shift|relief)\b
+\bbasic\b|базов\w*|podstawow\w*
+\bbrand[-_\s]+system[-_\s]+design\b
+\bcdi\b|\b(?:cdd|poste|contrat|emploi)\s*(?:[:\-–]\s*)?(?:à |a |en )?temps[ -](?:plein|complet)\b
+\bcfo\b
+\bchef((?:/fe|\(fe\)|[·.]fe)?\s+(?:d['’]\s*|de\s+(?:la\s+|l['’]\s*)?|des\s+|du\s+))(\p{L}+)
+\bclosed_at\s+is\s+null\b
+\bconversational\b|разговорн\w*|komunikatywn\w*
+\belementary\b|\bbeginner\b|начальн\w*|początkując\w*
+\bequity\s*(?:\+|&|and|plus|,|/)\s*(?:an? )?(?:competitive |performance[- ]?(?:based|linked) )?(?:salary|base|bonus|cash|benefits|incentive)
+\bequity\s+(?:package|grants?|awards?|plan|program(?:me)?|component|stake|incentives?|refresh(?:ers?)?|ownership|participation|pool|allocation|upside|offer|opportunit(?:y|ies)|rewards?)\b
+\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b
+\bfellowship\b
+\bfull[\s-]?time\s+(?:roles|positions|employees|staff)\b
+\bleadership[-_\s]+development[-_\s]+opportunit(?:y|ies)\b
+\bna neodre(?:đ|dj|d)eno\b|\bpuno radno vr(?:ij)?eme\b|\bstalni ugovor\b|\bstalni radni odnos\b
+\bna odre(?:đ|dj|d)eno\b|\bugovor(?:u|a)? (?:o d(?:j)?elu|na odre(?:đ|dj|d)eno)\b|\bautorski ugovor\b
+\bnative\b|родн\w*|носител\w*
+\bnepuno radno vr(?:ij)?eme\b
+\bno (?:cash |fixed |base )?(?:salary|compensation)\b|\bno cash\b|\bnot a (?:salaried|paid) (?:role|position)\b|\bwithout (?:a )?salary\b
+\bno\s+(?:prior\s+|previous\s+)?experience\s+(?:is\s+)?(?:required|necessary|needed)\b
+\bnot\s+(\w+\.)?is_private\b
+\bof\s+(\d+)
+\boptional(?:ly)?\s*$
+\bpart[\s-]?time\b
+\bpart[\s-]?time\s+(?:roles|positions|employees|staff)\b
+\bpayments?[-_\s]+facilitators?\b|\bfacilitador(?:a|es)?\s+de\s+pag(?:os?|amentos?)\b|\bfacilitat(?:eur|rice)s?\s+de\s+paiements?\b
+\bpermanent\s+(?:resident|residency|authorization|address)\b
+\bpermanent\s+(?:roles|positions|employees|staff)\b
+\bpk_[A-Za-z0-9_-]{12,}\b
+\bpl[\s/-]?sql\b
+\bpro[\s-]?rat
+\breturning\s+(\*)?
+\bsemi[\s-]?(?:senior|sr)\b
+\bsite[-_\s]+reliability[-_\s]+engineering\b
+\bssr\b
+\btemporary\s+(?:visa|accommodation|housing|permit|resident|residency)\b
+\btop[ -]secret\b|\bts (?:security )?clearance\b
+\d
+\d+
+\d+(?: \d{3})*
+\d+(?:[.,]\d+)*
+\d+(?:\.\d+)?\s?%|\$\s?\d|\b\d+x\b
+\d[\d,]*
+\d{1,2}\s*years?\s*(?:of age|old)
+\d{1,3}(?:,\d{3})+\b
+\n[ \t]*\n(\n[ \t]*)*
+\n\s*\n
+\p{L}\s*(?:/\s*-?|\(\s*-?)\s*(?:ka|tka|czka)(?:$|[^\p{L}])
+\s*#J-\d+-Ljbffr\s*$
+\s*(\|\s*-?\d+(\.\d+)?\s*)+$
+\s*\(([^()]+?)\s+only\)\s*$
+\s*\(([^)]*)\)\s*$
+\s*\([^)]*\)\s*$
+\s*\(\d+\)\s*$
+\s*\+\s*\d+\s+cidades?\s*$
+\s*\|\s*|\s+[-–—:](?:\s+|$)
+\s+
+\s+(?:19|20)\d\d$
+\s+-\s+[A-Z]{2}\s*(,|$)
+\s{2,}
+\{[^}]+\}
+^ on (?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?) (?:through|to|-|–|and |or )
+^ up to (?:[1-4]|one|two|three|four) days?(?:\s*/\s*| per | a )week\b
+^#\d+\s+
+^(.*) at (.+?)(?: \([^)]*\))? \| SpainJobs\.io$
+^(.+),\s*([A-Za-z]{2})$
+^(.+?) - (?:Trabalhe Conosco|Trabaja con nosotros) \| Pandap
+^(.+?) - .+? - \d{4,5} (.+)$
+^(.+?)\s*\(([^()]*,[^()]*)\)\s*$
+^(0[1-9]|[1-8][0-9]|9[0-5]|2A|2B|97[1-6])$
+^(?: during (?:the )?(?:school |annual )?(?:holidays?|holiday periods?|term breaks?|breaks)| occasionally| when needed| on (?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?)| some days)\b
+^(?:(?i:rest|iam)|\.+)$
+^(?:/other)?(?:\s+[a-z]+){0,3}?\s*\**\s*:\s*([^\n]{0,30})
+^(?:More than )?(\d+)\b
+^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-|[0-9]{6,}(?:-|$))
+^(?:[\s,&-]*(?:and\s+)?(?:diversity|inclusion|access|belonging|justice)|\s*@|[\s-]+(?:partners?|firms?|funds?|investors?|investments?|backed|research|markets?|capital|derivatives|analysts?|traders?|trading|donations?|issuers?|fundraising|financing|mining|valuations?|transactions?|deals?|portfolio|securities|index|indices|holders?|line|loans?|options?|contributions?)\b)
+^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$
+^(?:[a-z]+/)+[a-z0-9]+(?:-[a-z0-9]+)*$
+^(?:[a-z]{1,2}-)?(?:\d{4,5}|\d{2}-\d{3})\s+(\pL.*)$
+^(?:\s+[a-z]+){0,2}\s*\?([?*\s]*[a-z]*)
+^(?:bizx[0-9]*|rmk-map-[0-9]+)$
+^(?:experience|projects)\[\d+\](?:\.bullets)?$
+^(?:https?://[^/]+)?/job/\d+
+^(?:inr )?(up ?to )?(?:inr )?([0-9][0-9,]*(?:\.[0-9]+)?) ?(l|lac|lacs|lakh|lakhs|lpa|cr|crore|crores)?\b(?: ?(?:-|to) ?(?:inr )?([0-9][0-9,]*(?:\.[0-9]+)?) ?(l|lac|lacs|lakh|lakhs|lpa|cr|crore|crores)?\b)?(?: ?(?:inr))?(?: ?(pa|per annum|per year|/ ?year|/ ?yr|annually|a year|pm|per month|/ ?month|/ ?mo|monthly|a month))?$
+^(?:in|ind) ([a-z]{2}) (.+)$
+^(?:in|ind|india)\s*[-.]\s*(.+)$
+^(?:paid|compensated) (?:in|with|through) equity\s*(?:and|plus|[+&])\s*(?:an? )?(?:competitive |base )?(?:cash|salary)\b
+^(?:signup|hidden-vacancy|extension-removed|account-not-found|vacancy-.*)$
+^(?i)[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$
+^(?i)[a-z]{2}-[a-z]{2}$
+^(?i:home)$
+^(?i:job|jobs|login|logout|signin|signup|sign_in|sign_up|register|users|password|dashboard|settings|admin|api|help|support|privacy|terms)$
+^(?i:robots\.txt|sitemap.*|favicon.*|[a-z]{2}|wday|static|assets|api|images?)$
+^([0-9]{1,3}(?:\.[0-9]{3})*|[0-9]+)(?:,[0-9]{1,2})?\s*EUR\s+bruto\s+mesečno$
+^([1-9][0-9]*)[Pp]([0-9]+)$
+^([1-9][0-9]*)p[0-9]+$
+^([A-Z]{3}) ([\d,]+(?:\.\d+)?)(?: - ([\d,]+(?:\.\d+)?))? per (hour|day|month|year)$
+^([A-Za-z0-9_-]+)/([1-9][0-9]*)$
+^([\d,]+) Search results?$
+^([\d.]+) Vagas? de Emprego
+^([a-z0-9-]+)/([a-z0-9_-]+)/(\d+)$
+^([a-z][a-z0-9]+)-\d+$
+^(\S+) \S+ \S+ \[([^\]]*)\] "([A-Z]+) (\S+) [^"]*" (\d{3}) \S+ "[^"]*" "([^"]*)"(?: "([^"]*)")?
+^(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?\s+([A-Za-z]+)$
+^(\d+) - (\d+) EUR Gross$
+^(\d+) años? de experiencia$
+^(\d+)(h|d|w|mo|y)\s+ago$
+^(\d+)\+? to \d+ years?$
+^(\d+)\s*-\s*\d+\s+let
+^(\d[\d.]*)(?:,\d{1,2})?\s*€$
+^(\d{1,2}) de ([a-záéíóú]+),? (\d{4})$
+^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$
+^(\d{1,2})\.(\d{1,2})\.(\d{4})\.?$
+^(\d{1,2})\.(\d{1,2})\.(\d{4})\.?\s*-\s*(\d{1,2})\.(\d{1,2})\.(\d{4})\.?
+^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\.?$
+^(\d{1,2})\s+godin
+^(\s*</[a-z0-9]+>)+|(<[a-z0-9]+>\s*)+$
+^(experience|projects)\[(\d+)\]\.bullets\[\d+\]$
+^(paris|lyon|marseille)\s*(?:-\s*)?\d{1,2}\s*(?:e|er|eme|ème|ieme|ième)?(?:\s+arr(?:ondissement|\.)?)?$
+^(www|[a-z]{2})$
+^.*@
+^/(?:(?i:[a-z0-9-]+)/)?job/(?i:[a-z0-9._%~&'+-]+)/(?i:[0-9]{4,}(?:-[a-z]{2}_[a-z]{2})?)/?$
+^/(?:[A-Za-z0-9-]*-)?([1-9][0-9]{0,8})(?:/|$)
+^/(?:[a-z]{2}/)?company/([a-z0-9][a-z0-9-]*?)(?:\.json)?(?:/|$)
+^/(?:campus|experienced)/position/[0-9]+/detail/?$
+^/(?:career|careerrss)/([A-Za-z0-9][A-Za-z0-9_-]{0,127})/?$
+^/(?:en|de)/jobs/[a-z0-9-]+-[0-9]{10,}$
+^/(?:portal/[a-z0-9-]+|link)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/detail$
+^/(?:pt|en|es)/([a-z0-9-]+)/jobs(?:/|$)
+^/(?i:[a-z_-]+/sites)/CX_1(?:/|$)
+^/(?i:hcmui/candidateexperience/[a-z_-]+/sites)/([A-Za-z0-9_]+)(?:/|$)
+^/([0-9]+)/([0-9]+)/pub/([0-9a-z]+)/index\.html$
+^/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:$|[/?#])
+^/([A-Za-z0-9][A-Za-z0-9-]*)(?:/redirect)?/?$
+^/([A-Za-z0-9][A-Za-z0-9-]*)/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?:/[A-Za-z0-9][A-Za-z0-9-]*)?$
+^/([A-Za-z0-9][A-Za-z0-9_-]*)/?$
+^/([A-Za-z0-9][A-Za-z0-9_-]*)/jobdetail/[A-Za-z0-9]+/?$
+^/([A-Za-z0-9][A-Za-z0-9_-]*)/jobs(?:/|$)
+^/([^/]+)/([0-9a-fA-F-]{36})(?:/apply)?/?$
+^/([^/]+)/([0-9a-fA-F-]{36})/?$
+^/([^/]+)/?$
+^/([^/]+)/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?:/[^/]+)?$
+^/([^/]+)/j/([0-9A-Za-z]+)(?:/apply)?/?$
+^/([^/]+)/jobs/(\d+)/?$
+^/([^/]+-\d+)$
+^/([a-z0-9][a-z0-9-]*-[a-z0-9]{8})(?:/|$)
+^/([a-z]{2})/companies/([a-z0-9-]+)$
+^/([a-z]{2})/job-offers/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-([a-z0-9-]+)$
+^/(en-[a-z]{2})/for-women/employer/([^/]+)/job/([0-9]+)(?:/[^/]*)?/?$
+^/Date\((-?\d+)(?:[+-]\d{4})?\)/$
+^/Date\((-?\d+)\)/$
+^/Detail/(\d+)$
+^/Vacancies/(\d+)/Description/\d+
+^/[A-Za-z0-9_-]+/work_([0-9]+)/$
+^/[^/]+-(\d+)$
+^/[^/]+/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:/[^/]+)?$
+^/[^/]+/[^/]*-(\d+)/?$
+^/[a-z0-9-]+-([A-Za-z0-9]{12})/?$
+^/[a-z]{2}-[a-z]{2}/oferta-trabajo/[^/]+/([^/]+)/(\d+)/?$
+^/[a-z]{2}/vacancy/(\d+)(?:/|$)
+^/career/vacancies/(\d+)$
+^/careers/([A-Za-z0-9_-]+)(?:/|$)
+^/careers/([^/?#]+)/?$
+^/careersection/([A-Za-z0-9_.+-]+)(?:/|$)
+^/companies/([1-9][0-9]{0,17})(?:/jobs/[1-9][0-9]*(?:/.*)?|/(?:v2/)?apply)?/?$
+^/companies/([^/]+)/([^/]+)--([0-9a-f]{6,})/?$
+^/companies/(\d+(?:-[a-z0-9-]+)?)(?:/|$)
+^/companies/(c[a-z0-9]{24})(?:/c[a-z0-9]{24})?/?$
+^/companies/[^/]+/?$
+^/companies/[^/]+/jobs/(\d+)(?:-[^/]*)?$
+^/companies/[^/]+/jobs/\d+
+^/company/(.+)-\d+/?$
+^/company/([A-Za-z0-9][A-Za-z0-9-]{0,127})(?:/|$)
+^/empleo/oferta/[0-9]+-[A-Za-z0-9-]+$
+^/en/jobs/[a-z0-9-]+/[a-z0-9-]+$
+^/fr-fr/emploi/(?:domaine|metier|mot-cle|ville)_[A-Za-z0-9_-]+\.html$
+^/fr-fr/emplois/([0-9]+)\.html$
+^/fr-fr/emplois/(\d+)\.html$
+^/hrsmart/ats/Posting/view/([0-9]+)(?:/.*)?$
+^/hub/[0-9]+/[a-z0-9-]+/(?:graduate-job|work-placement-internship|degree-apprenticeship)/([0-9]+)/[a-z0-9-]+/?$
+^/hub/\d+/[^/]+/([a-z-]+)/(\d+)(?:/|$)
+^/i/([a-z0-9-]+?)(?:-vacancies)?(?:/description)?/?$
+^/iskalci/prosta-delovna-mesta/[a-z0-9-]+-(\d+)-(\d+)/$
+^/job/([0-9a-f]{24})/?$
+^/job/([A-Z]{3}[0-9]{3})/[^/?#]+$
+^/job/([a-z0-9]+)$
+^/job/(\d+)(?:-[^/]*)?/?$
+^/job/(\d+)(?:/|$)
+^/job/(\d+)/(\d+)(?:/apply)?/?$
+^/job/(\d+)/?$
+^/job/.+-(\d{4,})$
+^/job/[^/]+-(\d+)/?$
+^/job/[a-z0-9-]+-[0-9]{4,}$
+^/job/[a-z0-9-]+/[a-z0-9-]+-([a-f0-9]{16})$
+^/jobs/([0-9]+)/$
+^/jobs/([A-Za-z0-9_.-]+/[0-9A-Za-z]{2}\.[0-9A-Za-z]{3})(?:/|$)
+^/jobs/([^/]+)/([^/]+)/(\d+)/?$
+^/jobs/([a-z0-9][a-z0-9-]*)\.html$
+^/jobs/(\d+)$
+^/jobs/(\d+)(?:-[^/]+)?/?$
+^/jobs/(\d+)-([^/?#]+)$
+^/jobs/(\d+)/[^/]+/?$
+^/jobs/[^/]+/[^/]+/([0-9]+)$
+^/jobs/[a-z0-9-]+-([0-9]+)/?$
+^/jobs/get_vacancy/([0-9a-f]{24})$
+^/jobs/organisations/([a-z0-9]+(?:-[a-z0-9]+)*)/?$
+^/jobsuche/jobdetail/([0-9]+-[A-Za-z0-9_]+-[A-Z])/?$
+^/nmh/en-us/job/(\d+)/
+^/oferta/(\d+)(?:/[^/?#]*)?$
+^/ofertas-de-trabajo/oferta-de-trabajo-de-[^/?#]*-([0-9A-F]{32})$
+^/ofertasdetrabajo/[^/]+/[^/]+/(\d+)/?$
+^/offre-emploi/([a-z0-9-]+?)-reference-([a-z0-9-]+)/?$
+^/oglasi/[^/]+/(\d+)/$
+^/oneclick-ui/company/([^/]+)/publication/[^/]+/?$
+^/prj/shw/[0-9a-f]+_[0-9]+/([0-9]+)/
+^/rest-services/([A-Za-z0-9]+)/(?:entity/JobOrder/[0-9]+|search/JobOrder)/?$
+^/sitemap_(?:(?:.*-)?(?:smoketest|testing|test)(?:-.*)?|[0-9-]+-dualoo-ag)\.xml$
+^/social-recruitment/([A-Za-z0-9_-]+/[1-9][0-9]*)/?$
+^/v4/ats/web\.php/portal/([0-9A-Fa-f]{32})(?:/|$)
+^/vacancies/(\d+)/?$
+^/vacancies/(\d+)/[^/]+\.html$
+^/vacancy/([0-9a-zA-Z]+)/?$
+^/vagas/[^/]+/(\d+)/?$
+^<[^<>@[:space:][:cntrl:]]+@[^<>@[:space:][:cntrl:]]+>$
+^Acquired \d{4}$
+^Category/(.*) Type/(.*) Country/(.*) City/(.*) Products/(.*) Year/(.*)$
+^D-(\d+)$
+^GA\d+\.\d+\.(\d+\.\d+)$
+^GS\d\.\d\.s?(\d+)
+^HRS_AGNT_RSLT_I\$0_row_(\d+)$
+^Hace (\d+) (minutos?|horas?|días?)$
+^J(\d{2})(\d{2})-(\d+)$
+^Jornada de (\d+) horas semanales$
+^Q[0-9]+$
+^[0-9A-Fa-f]{32}$
+^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$
+^[0-9]+$
+^[0-9]+(-[^/?#\s]*)?$
+^[0-9][0-9_]*$
+^[0-9]{1,10}$
+^[0-9]{1,12}$
+^[0-9]{1,12}\.[0-9]{1,12}$
+^[0-9]{10,}$
+^[0-9]{7,12}$
+^[0-9a-fA-F]{32}$
+^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+^[0-9a-f]{16}$
+^[0-9a-f]{24}$
+^[0-9a-f]{32}$
+^[0-9a-f]{8}$
+^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$
+^[0-9a-f]{8}-[0-9a-f]{4}-
+^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+^[1-9][0-9]*$
+^[1-9][0-9]{0,8}$
+^[1-9][0-9]{0,9}$
+^[1-9][0-9]{5}$
+^[A-Z0-9]{4,32}$
+^[A-Z0-9_]+$
+^[A-Z][A-Za-z&/ -]*[A-Za-z]$
+^[A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)*$
+^[A-Z]{1,4}[0-9]{3,}\s+
+^[A-Z]{2}$
+^[A-Z]{3,4}[0-9]+$
+^[A-Z]{3}$
+^[A-Za-z0-9._~-]{43,128}$
+^[A-Za-z0-9/_.:-]{1,200}$
+^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$
+^[A-Za-z0-9][A-Za-z0-9-]*$
+^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$
+^[A-Za-z0-9]{6,16}$
+^[A-Za-z0-9_-]+$
+^[A-Za-z0-9_-]{16,64}$
+^[A-Za-z0-9_-]{43}$
+^[A-Za-z0-9_.-]+$
+^[A-Za-z0-9_]+$
+^[\s:*,(\-]*(?:(?:security\s+)?clearances?[\s:*,(\-]*)?(?:(?:is|are|though|but|but is)\s+)?(?:not|no|none|n/a)\b
+^[\s:,()-]*(?:(?:is|are|will be)\s+)?(?:not (?:offered|available|included|provided)|unavailable)\b
+^[^,]+ \([A-Z]{2}\)$
+^[^:\d]{1,30}:\s*
+^[^\p{L}\p{N}]*lider(?:ka)?\b
+^[^\p{L}\p{N}]*lider\b
+^[^\p{L}\p{N}]*ssr\b
+^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$
+^[a-z0-9-]+(?:\.[a-z0-9-]+)+$
+^[a-z0-9-]+(\.[a-z0-9-]+)*\.paradox\.ai$
+^[a-z0-9-]+-[a-z0-9]{5}$
+^[a-z0-9-]+\.fa\.[a-z0-9-]+\.oraclecloud\.com$
+^[a-z0-9-]+\.jobs\.feishu\.cn$
+^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$
+^[a-z0-9.-]+\.[a-z]{2,}$
+^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$
+^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
+^[a-z0-9]([a-z0-9-]*[a-z0-9])?$
+^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$
+^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[A-Za-z0-9._-]+)*$
+^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
+^[a-z0-9]+(-[a-z0-9]+)*$
+^[a-z0-9]+(-[a-z0-9]+)+$
+^[a-z0-9]+(?:-+[a-z0-9]+)*$
+^[a-z0-9]+(?:-[a-z0-9]+)*$
+^[a-z0-9][a-z0-9-]*$
+^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*\.brassring\.com$
+^[a-z0-9][a-z0-9-]*-[a-z0-9]{8}$
+^[a-z0-9][a-z0-9-]*\.darwinbox\.(?:in|com)$
+^[a-z0-9][a-z0-9-]*\.greythr\.com$
+^[a-z0-9][a-z0-9-]{0,127}$
+^[a-z0-9][a-z0-9.-]*\.hrdepartment\.com$
+^[a-z0-9][a-z0-9_-]*$
+^[a-z0-9][a-z0-9_-]{0,127}$
+^[a-z0-9_-]*[a-z][a-z0-9_-]*$
+^[a-z0-9_.-]+$
+^[a-zA-Z0-9]{10,40}$
+^[a-z]+-[a-z]+-[0-9]{2}$
+^[a-z]+-[a-z]+-[1-9][0-9]{1,3}$
+^[a-z][a-z0-9+.-]*://
+^[a-z]{2}$
+^[a-z]{2}-[A-Za-z]{2}$
+^[vV]?\d+(\.\d+)*$
+^\$ ([\d.]+),\d{2} \(Mensual\)
+^\$([\d,]+(?:\.\d+)?) - \$([\d,]+(?:\.\d+)?) per ([a-z]+)$
+^\$(\d+)/hr$
+^\$?(\d[\d,]*(?:\.\d{1,2})?)$
+^\$[0-9a-f]+$
+^\d+$
+^\d+(-[a-z0-9-]+)?$
+^\d+[.,]\d{1,2}$
+^\d+\s+\pL
+^\d{1,2}(?:e|er|eme|ème|st|nd|rd|th)\s+arrondissement\s+(?:of|de)\s+(paris|lyon|marseille)$
+^\d{1,3}(,\d{3})+(\.\d+)?$
+^\d{1,3}(\.\d{3})+$
+^\d{1,3}(\.\d{3})+,\d+$
+^\d{10}$
+^\d{2}\.\d{2}\.\d{2}$
+^\d{4}-\d{2}-\d{2}$
+^\d{4}\s?[a-z]{2}\s+(\pL.*)$
+^\d{6,20}$
+^\p{L}-(\p{L}{3}.*)$
+^\s*(?:(?:work )?(?:arrangements?|models?|schedules?|options?)\s+)?(?:(?:is|are|remains?|may be|can be)\s+)?(?:(?:entirely|completely|totally|fully|purely|wholly|always|strictly)\s+){0,2}optional(?:ly)?\b
+^\s*(?:history|histories|requirements?|expectations?|information|range|ranges|cap|negotiation|disclosure|questions?)\b
+^\s*(?:if|when) you (?:choose|select|opt for) (?:the |an? )?optional hybrid\b
+^\s*(?:with|in|using)\b
+^\s*(\d+)\s+vagas
+^\s*(\d{2,3}|2A|2B)\s+-\s+
+^careers$
+^dref-[^-]+-(\d+)$
+^experience\[(\d+)\]
+^https://aarivi\.com/job/[a-z0-9-]+-([a-f0-9]{10})$
+^https://app\.idealtraits\.com/career/[^/]+/(\d+)[A-Za-z]*$
+^https://assets\.bizneo\.com/vite/assets/custom-companies
+^https://ceruleanjobs\.com/jobs/([a-z0-9][a-z0-9_-]{0,199})/$
+^https://dsml\.kz/jobs/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$
+^https://gladiator\.hirist\.tech/job/category/\?categoryId=16&page=(\d+)&size=100$
+^https://gladiator\.hirist\.tech/job/detail\?jobcode=(\d+)$
+^https://glints\.com/[a-z]{2}/opportunities/jobs/([^/]+)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$
+^https://glints\.com/sitemap_job_[a-z]{2}_\d+\.xml$
+^https://hr\.tochka\.com/vacancies/catalog/([^/?#]+)/?$
+^https://job\.kaspi\.kz/vacancy/([^/]+)/?$
+^https://jobgether\.com/offer/([0-9a-f]{24})-[^/?#]+$
+^https://jobmesh\.in/jobs/([a-f0-9]{24})$
+^https://jobs\.gohire\.io/[^/]+/[^/]*-\d+/?$
+^https://people\.uzum\.com/career/ru/vacancies/(\d+)/?$
+^https://remote100k\.com/remote-job/([a-z0-9][a-z0-9-]*)/?$
+^https://remotejobsfinder\.co/en/(?:remote|hybrid)-jobs/[^/]+/[^/?#]+_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$
+^https://techreferrals\.in/p/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$
+^https://torre\.ai/post/([A-Za-z0-9]+)(?:-[^/?#]*)?$
+^https://www\.academictransfer\.com/(?:en|nl)/jobs/(\d+)/
+^https://www\.gemeentebanen\.nl/vacatures/(\d+)/
+^https://www\.get-in-it\.de/jobsuche/p(\d+)/?$
+^https://www\.jobkorea\.co\.kr/Recruit/GI_Read/(\d+)/?$
+^https://www\.tbank\.ru/career/([a-z-]+)/vacancy/([^/]+)/[^/]+/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/$
+^https://www\.werkenvoornederland\.nl/vacatures/[^/?#]+-([A-Za-z]+[0-9]*-[0-9]{4}-[0-9]+)/?$
+^https://www\.worknew\.co/job/[^/?#]+/r/(rec[A-Za-z0-9]{14})$
+^https://www\.xing\.com/jobs/[a-z0-9-]+-(\d+)$
+^https?://(?:www\.)?airswift\.com/jobs/[a-z0-9-]+-(\d+)/?$
+^https?://(?:www\.)?energyjobline\.com/job/[a-z0-9-]+-(\d+)/?$
+^https?://dynamitejobs\.com/company/([a-z0-9_-]+)/remote-job/([a-z0-9_-]+)/?$
+^https?://www\.dataart\.team/vacancies/([a-z0-9]+)/?$
+^https?://www\.onstrider\.com/jobs/[a-z0-9-]+-[0-9a-f]{8}/?$
+^k[0-9]{3,7}$
+^projects\[\d+\]$
+^projects\[\d+\]\.name$
+^public-rest([0-9]+)\.bullhornstaffing\.com$
+^rec-(\d+)$
+^tags[0-9]*$
+^~\s*(\d{1,2})\.(\d{1,2})
+^경력\s*(\d+)\s*(?:년|~)
+_(\d+)\.aspx$
+_(\d+)_W_
+all forms of (?:pay|compensation)|wage rates|"wages"|discriminat
+alt="([^"]*)"
+angielsk\w*[^.\n]{0,20}\.?[^.\n]{0,10}\b([abc][12])\b
+apiKey:"([^"]+)"
+apiKey:\s*"([A-Za-z0-9]{16,64})"\s*,\s*appId:\s*"([A-Za-z0-9]{6,16})"
+board no longer exists|status 404|status 410|no such host
+bullets\[\d+\]$
+class="base-card__full-link[^"]*"[^>]*href="([^"]+)"
+class="base-search-card__subtitle"[^>]*>([\s\S]*?)</h4>
+class="base-search-card__title"[^>]*>([\s\S]*?)</h3>
+class="jobLink"[^>]*\bdata-jobid="([0-9]+)"
+class="mainmenu_position_link" href="/[^/"]+/position-(\d+)">\s*([^<]*)
+class="stellensum">[^<]*keine offenen Stellen
+class="stellensum">\s*([0-9]+)\s+Stellen?\s+gefunden
+closed_reason\s+IN\s*\(([^)]*)\)
+data-companies="([^"]*)"
+data-entity-urn="urn:li:jobPosting:
+data-jobad-id="(\d+)"
+data-test-ad-title="([^"]*)"
+data-widget-config="([A-Za-z0-9+/=]+)"
+dataLayerProps\.country\s*=\s*'([^']*)'
+discounted\s+$
+english|английск|angielsk
+fellowship[^\n]{0,50}\b(manager|coordinator|director|officer|administrator)\b|\b(manager|coordinator|director|officer|administrator)\b[^\n]{0,50}fellowship
+fluen\w*|\badvanced\b|свободн\w*|продвинут\w*|biegł\w*|zaawansowan\w*
+href="([^"]+)"
+href="/\?companyGuid=([0-9a-fA-F-]{36})[^"]*?section=([0-9a-f-]{36})"
+https?://[^\s"'<>)\\]+
+https?://[^\s)\]}>,]+
+https?://[^\s]+
+https?://www\.net-empregos\.com/(\d+)/[^\s/"<>]+/
+id="job-postings-number">\s*(\d+)
+insert\s+into\s+(public\.)?jobs\s*\([^)]*\b(last_seen_at|hydrated_at|liveness_strikes)\b
+jobDetails/([^?]+)
+location(?:\.href)?\s*=\s*["']([^"']+)["']
+location\.(?:replace|assign)\(\s*["']([^"']+)["']
+location\.href\s*=\s*['"]([^'"]+)['"]
+name="originalRequestToken" value="([^"]+)"
+new_profession\.sub_category_reference:"([^"]+)"
+niepełn\p{L}* (?:etat|wymiar)|częś\p{L}* etatu|pół etatu|\b[1-4]/[2-5] etatu|\b(?:[1-9]\d)\s?% etatu|\b0[,.]\d+ etatu|praca dodatkowa
+no english|english (?:is )?not required|without english|без английск\w*|bez angielsk\w*
+offset=(\d+)
+openJob\('([^']+)'
+p=showJob
+page=(\d+)
+pageIndex=(\d+)
+page\s+\d+\s+sur\s+(\d+)
+page_no=(\d+)
+portal-applicant-tracking\.[a-z0-9-]+\.paycomonline\.net
+portalNo:\s*'(\d+)'
+proxyDiscoveryDocument\(\s*fetch,\s*'([^']+)'
+pub_api__cpl__(\d+)__\d+
+published_at_timestamp >= (\d+) AND published_at_timestamp < (\d+)
+resource_metadata="([^"]+)"
+self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)
+share_app_show_active_jobs\.php\?([^'"\s]+)
+sitemap_jobs(\d+)\.xml
+sites/([A-Za-z0-9]+)/searchIndex-([A-Za-z0-9]+)\.json
+size:\s*[\d.]+\s*pt
+src="/(assets/index-[A-Za-z0-9_-]+\.js)"
+start=(\d+)
+streamController\.enqueue\s*\(\s*("(?:\\.|[^"\\])*")\s*\)
+umow\p{L}* o prac[eęy]|\buop\b|(?:^|[^\p{L}])(?:pełn\p{L}* etat|pełen etat|pełn\p{L}* wymiar\p{L}*|cały etat)|na czas nieokreślony
+umow\p{L}* o staż|płatn\p{L}* staż|program\p{L}* stażow|ofert\p{L}* stażu|praktyk\p{L}* studenck
+umow\p{L}*[ -]zleceni|umow\p{L}* o dzieło|(?:umow\p{L}*|kontrakt|kontraktu|kontraktem|współprac\p{L}*|na|on|w oparciu o|(?:zatrudnieni\p{L}*|współprac\p{L}*|prac\p{L}*) w modelu)\s+b2b\b|(?:forma|rodzaj)\s+(?:współpracy|zatrudnienia|umowy)\s*:\s*(?:kontrakt\s+)?b2b\b|(?:pln|zł|zl|eur)(?:$|[^\p{L}])[^\n.]{0,30}\(b2b\)|umow\p{L}* na zastępstwo|czas określony|kontrakt gospodarcz
+unexpected additional properties \[([^\]]*)\]
+update\s+(public\.)?jobs\b[^;]*?\bset\b[^;]*?\b(last_seen_at|hydrated_at|liveness_strikes)\s*=
+vacancies-inner/\d+(?:[/?#]|$)
+var searchBaseUrl = '([^']+)'
+var totalPages = (\d+)
+window\.AlgoliaOpts\s*=\s*
+window\.__INITIAL_PROPS__\s*=\s*JSON\.parse\(
+window\.allOffers\s*=\s*
+wpbdp-field-website[^>]*>\s*<span class="field-label">[^<]*</span>\s*<div class="value">([^<]*)</div>
+£([\d,]+)
+Всего:\s*(\d+)
+в городе\s+(.+?)\s*$
+全\s*([\d,]+)\s*件
+신입\s*[/·,.&+~\s]*(?:및|또는|혹은)?\s*경력|경력\s*[/·,.&+~\s]*(?:및|또는|혹은)?\s*신입|신입\s*(?:도\s*)?(?:가능|환영|무관|경단)|대리점|대리운전|대리인|신입생|주차장

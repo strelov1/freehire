@@ -93,6 +93,8 @@ func boardProviders(reg map[string]sources.Source) []string {
 		switch sources.ProviderKind(reg, name) {
 		case sources.KindATS, sources.KindCompany:
 			out = append(out, name)
+		case sources.KindAggregator, sources.KindSocial, sources.KindOther:
+			// Not a company's own hiring surface: nothing to check an aggregator posting against.
 		}
 	}
 	sort.Strings(out)

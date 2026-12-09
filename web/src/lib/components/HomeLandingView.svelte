@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import { ArrowRight } from '@lucide/svelte';
   import HeaderSearch from './HeaderSearch.svelte';
+  import GlitchWord from './GlitchWord.svelte';
   import RecentJobsFeed from './RecentJobsFeed.svelte';
   import { ROLE_PLACEHOLDER } from '#lib/placeholderRoles.js';
   import { api } from '#lib/api.js';
@@ -55,6 +56,11 @@
    *  page makes; the shortcuts are a convenience, so the shortcuts give way. */
   const CHIP_LIMIT = 6;
   const COUNTRY_CHIP_LIMIT = 3;
+
+  /** The headline's swapping word: "tech" first (it is what the server renders and what
+   *  a screen reader hears), then other specializations the catalogue carries. Short
+   *  ones only, so "Every … job," still fits one line on a phone. */
+  const HERO_WORDS = ['tech', 'legal', 'marketing', 'sales', 'design', 'finance', 'data', 'product', 'HR'];
 
   type Chip = { href: string; label: string; count?: number };
 
@@ -229,7 +235,9 @@
          it said anything. -->
     <div class="flex flex-col items-center gap-5 text-center">
       <h1 class="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
-        Every tech job, straight from the source.
+        <!-- A hard break after the comma: the swapping word changes width, and without it
+             the line would rewrap — and the whole heading jump — on every swap. -->
+        Every <GlitchWord words={HERO_WORDS} /> job,<br />straight from the source.
       </h1>
       <!-- The developer doors live in this one sentence rather than in a row of buttons
            under the box: the box stays the page's only task, and the hero stays two lines. -->

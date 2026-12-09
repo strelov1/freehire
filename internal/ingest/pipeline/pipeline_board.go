@@ -28,6 +28,7 @@ func (r Runner) ingestBoard(ctx context.Context, e sources.CompanyEntry) Stats {
 		return Stats{Cooled: 1, SkippedBoards: skippedBoard(e)}
 	case pausedQuiet:
 		return Stats{Quiet: 1, SkippedBoards: skippedBoard(e)}
+	case notPaused:
 	}
 
 	src, ok := r.Registry[e.Provider]
