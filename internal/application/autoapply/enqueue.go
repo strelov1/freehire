@@ -157,6 +157,8 @@ func (e *Enqueuer) Start(ctx context.Context, userID int64, slug string) error {
 			}
 			// cmd/auto-apply gave up on this entry; "queued" would hide that it is stuck. It is retryable.
 			return &Refusal{Reason: RefusalStuck}
+		case EntryQueued:
+			fallthrough
 		default:
 			// A live, undecided entry exists (page reload, second tab): idempotent success, not a fault.
 			return nil
@@ -238,14 +240,11 @@ type AllowanceRefusal struct{ Decision plan.Decision }
 func (r *AllowanceRefusal) Error() string { return "autoapply: start refused: allowance spent" }
 
 // queueableUnadvertised are the providers auto-apply queues but the auto_apply_available
-// facet does not advertise. Recruitee: its attempts tailor and are reviewed, then park with a
-// named reason because no submit path drives them (atsapply has no schema fetcher for it).
-//
-// A product decision to make on purpose, never one to drift into: each entry spends a daily
-// tailoring turn on attempts that cannot end in a submission.
-var queueableUnadvertised = map[string]bool{
-	"recruitee": true,
-}
+// facet does not advertise. Empty today: Recruitee left it once it gained a submit path
+// (atsapply's browserUseProviders). Each entry spends a daily tailoring turn on attempts
+// that cannot end in a submission, so it is a product decision to make on purpose, never
+// one to drift into.
+var queueableUnadvertised = map[string]bool{}
 
 // Queueable reports whether auto-apply may queue an attempt against a posting from source:
 // every provider the auto_apply_available facet advertises, plus queueableUnadvertised.

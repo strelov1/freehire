@@ -96,7 +96,7 @@ WHERE EXISTS (
 -- A canon must be open AND not itself a duplicate, or marking would build a chain (A -> B -> C)
 -- that no reader expects. The row being written is excluded by its own dedup identity, because
 -- a re-import of the same URL would otherwise find itself. Served by the partial
--- jobs_open_role_cluster_idx (migration 0013), with jobs_company_role_fingerprint_idx as the
+-- jobs_open_role_cluster_idx (migration 0013), with jobs_company_role_fingerprint_closed_idx as the
 -- non-partial fallback.
 -- A canon must not be private either. InsertPrivateJob derives company_slug and
 -- role_fingerprint like every other write path, so a pasted JD can land in a public

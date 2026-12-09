@@ -192,7 +192,7 @@ func TestPreviewClient_ParksAPostingTheSchemaFetchFoundGone(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: Preview: %v", provider, err)
 		}
-		if !result.Parked || result.Reason != string(reasonPostingClosed) {
+		if !result.Parked || result.Reason != autoapply.ReasonJobClosed {
 			t.Errorf("%s: result = %+v, want parked/%s", provider, result, reasonPostingClosed)
 		}
 	}

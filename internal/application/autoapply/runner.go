@@ -38,6 +38,14 @@ type Claimed struct {
 	// returns entries that carry one (an approved review is part of the claim predicate), so it
 	// is never zero here; internal/api/atsapply renders it to the PDF for the résumé upload.
 	TailoredCVID uuid.UUID
+	// JobCountries are the posting's ISO 3166-1 alpha-2 codes (jobs.countries), empty when
+	// unknown. The sidecar answers a work-authorization question against them; a question
+	// that needs them parks when they are empty.
+	JobCountries []string
+	// ClaimedAt identifies THIS claim of the row: when the lease was taken. It is what
+	// Store.Withdraw fences on, so a worker whose lease has since been taken over by another
+	// cannot retire the replacement's in-flight attempt.
+	ClaimedAt time.Time
 }
 
 // UnmappedField is one required question on the job's form that no known answer covers —
@@ -68,6 +76,12 @@ const (
 	// application was created. It is the ONE post-submit outcome safe to retry: every other
 	// uncertainty may mean the employer already has the application.
 	StatusCaptchaRefused SubmitStatus = "captcha_refused"
+	// StatusJobClosed means the board itself reported the posting closed (Greenhouse's
+	// error page for a gone token), before anything was filled. Nothing was submitted and
+	// nothing the candidate does can reopen it, so process withdraws the attempt — the same
+	// act as a cancel — instead of parking it for data nobody can supply or retrying a
+	// posting that will not come back.
+	StatusJobClosed SubmitStatus = "job_closed"
 )
 
 // captchaMaxAttempts is the retry budget for StatusCaptchaRefused, far more generous than
@@ -132,6 +146,11 @@ type Store interface {
 	// mark is what keeps a candidate's retry from re-arming it: Fail at its last attempt
 	// looks identical to an ordinary exhausted budget, which IS safe to retry.
 	DeadLetterUncertain(ctx context.Context, queueID int64, reason string) error
+	// Withdraw retires an attempt whose posting the board reported closed, recording the
+	// reason in the queue's history. Terminal like a park, but without a row left behind
+	// for the candidate to act on. Takes the whole Claimed: it is fenced on ClaimedAt, and
+	// must refuse a claim another worker has since taken over.
+	Withdraw(ctx context.Context, c Claimed, reason string) error
 }
 
 // RunOptions are the per-run knobs, the same shape internal/applyform's RunOptions takes.
@@ -156,6 +175,9 @@ type RunStats struct {
 	// the next run claims them again once the provider recovers.
 	Deferred     int
 	DeadLettered int
+	// Withdrawn counts attempts retired because the board reported the posting closed.
+	// Healthy, like a park: the employer closed the job, nothing here is at fault.
+	Withdrawn int
 }
 
 // Degraded reports whether a run deserves an alert. A parked attempt is the system
@@ -163,7 +185,11 @@ type RunStats struct {
 // whose local record was lost), a run that failed everything it touched, or one that had to
 // defer work because a dependency is down does — the balance will not top itself up.
 func (s RunStats) Degraded() bool {
-	return s.Deferred > 0 || s.DeadLettered > 0 || (s.Applied == 0 && s.Blocked == 0 && s.Failed > 0)
+	// Withdrawn counts as a healthy outcome in the total-failure test: the board closed the
+	// posting and the attempt was retired, which is the run doing its job. Dead letters and
+	// deferrals stay unconditional.
+	return s.Deferred > 0 || s.DeadLettered > 0 ||
+		(s.Applied == 0 && s.Blocked == 0 && s.Withdrawn == 0 && s.Failed > 0)
 }
 
 // Run drains the queue and returns. Claim a wave, resolve each attempt against the
@@ -188,10 +214,11 @@ func Run(ctx context.Context, s Store, answers AnswerSource, sidecar SidecarClie
 	}, rn.process)
 	stats := RunStats{
 		Applied:      result.Succeeded,
-		Blocked:      result.Discarded,
+		Blocked:      result.Discarded - int(rn.withdrawn.Load()),
 		Failed:       result.Failed,
 		Deferred:     result.Deferred,
 		DeadLettered: result.DeadLettered,
+		Withdrawn:    int(rn.withdrawn.Load()),
 	}
 	if err != nil {
 		return stats, fmt.Errorf("claim auto-apply attempts: %w", err)
@@ -210,6 +237,9 @@ type run struct {
 	// firing asks again, which is the backoff. Guarded because RunPool processes a wave
 	// concurrently.
 	unavailable atomic.Bool
+	// withdrawn counts the attempts retired as closed postings, which outbox tallies as
+	// Discarded along with parks; RunStats keeps the two apart.
+	withdrawn atomic.Int64
 }
 
 // process resolves one attempt end to end; outbox.RunPool tallies the result. Blocked
@@ -259,6 +289,8 @@ func (rn *run) process(ctx context.Context, c Claimed) outbox.Outcome {
 			log.Printf("auto-apply: record parked attempt %d (job %d): %v", c.QueueID, c.JobID, err)
 		}
 		return outbox.Discarded
+	case StatusJobClosed:
+		return rn.withdraw(ctx, c, result.Reason)
 	case StatusUnconfirmed:
 		return rn.deadLetterImmediately(ctx, c, "submission unconfirmed: neither a confirmation nor a refusal was seen")
 	case StatusCaptchaRefused:
@@ -266,6 +298,21 @@ func (rn *run) process(ctx context.Context, c Claimed) outbox.Outcome {
 	default:
 		return rn.fail(ctx, c, fmt.Errorf("sidecar returned unknown status %q", result.Status))
 	}
+}
+
+// withdraw retires an attempt whose posting the board reported closed. Like recordApplied,
+// the sidecar has already decided; a failed local write must not fall through to Fail, which
+// would re-arm the row for a posting that is not there — so it is reported as a failure of
+// this run and the row simply stays until the lease expires. Reported to outbox as
+// Discarded, which is exactly "left the rotation without a retry"; run.withdrawn keeps it
+// apart from a park in RunStats.
+func (rn *run) withdraw(ctx context.Context, c Claimed, reason string) outbox.Outcome {
+	if err := rn.store.Withdraw(ctx, c, reason); err != nil {
+		log.Printf("auto-apply: withdraw closed-posting attempt %d (job %d): %v", c.QueueID, c.JobID, err)
+		return outbox.Failed
+	}
+	rn.withdrawn.Add(1)
+	return outbox.Discarded
 }
 
 // recordApplied handles the outcome that must never take the ordinary retry path: the

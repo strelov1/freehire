@@ -389,6 +389,7 @@ func (r *Runner) runStep(ctx context.Context, step Step, stats *Stats) error {
 				return nil
 			case outcomeSent, outcomeFailed:
 				budget--
+			case outcomeSkipped:
 			}
 			if budget == 0 {
 				return nil

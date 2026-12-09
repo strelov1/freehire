@@ -119,9 +119,10 @@ var scraplingProviders = map[string]scraplingProvider{
 	}},
 	// Only detail hydration: through the proxy the detail pages redirect to a DDoS-Guard
 	// captcha, and the impersonating fetcher reads them direct. The listing keeps a fresh plain
-	// client, never a proxied one: its own pages were never blocked.
+	// client, never a proxied one: its own pages were never blocked. Detail is paced: a burst
+	// of vacancy pages gets the IP a captcha (see hhDetailInterval).
 	"hh": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
-		return NewHHWithDetailGetter(NewClient(), f)
+		return NewHHWithDetailGetter(NewClient(), pacedHHDetail(f))
 	}},
 	// Only its Cloudflare-challenged pages, still paced: the sitemap CDN and the public Algolia
 	// index have no Cloudflare in front and stay on the plain client.

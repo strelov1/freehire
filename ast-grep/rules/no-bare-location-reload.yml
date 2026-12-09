@@ -1,0 +1,46 @@
+id: no-bare-location-reload
+language: TypeScript
+severity: error
+message: "a bare location.reload() throws away whatever the visitor has not saved; fix: go through reloadForChallenge (web/src/lib/edgeChallenge.ts), which dispatches the cancelable BEFORE_EDGE_RELOAD event drafts listen for and refuses to loop"
+note: >-
+  A full reload drops every unsent message, referral note, chosen CV and half-filled form on
+  the page. The edge-challenge reload is the one automatic reload that can fire while
+  someone is typing, so it is centralised: reloadForChallenge lets a composer cancel it,
+  and allows at most one a minute. Review flagged the unsent-draft loss on that reload
+  four times across the messaging dock, the referral modal and the API client; a reload
+  that skipped the gate would bring every one of them back. The two other callers are
+  scoped out in this rule's ignores: hooks.client.ts reloads a page whose JS chunk failed to
+  load (nothing on it is alive to lose, and claimModuleReload stops a loop), and
+  CookieConsent.svelte reloads on the visitor's own click to withdraw consent. A new caller
+  that is neither belongs in reloadForChallenge, or in ignores with its reason.
+rule:
+  kind: call_expression
+  has:
+    field: function
+    kind: member_expression
+    all:
+      - has:
+          field: property
+          regex: ^reload$
+      - has:
+          field: object
+          any:
+            - regex: ^location$
+            - kind: member_expression
+              has:
+                field: property
+                regex: ^location$
+files:
+  - web/**/*.ts
+  - web/**/*.svelte
+  - design-system/**/*.ts
+  - design-system/**/*.svelte
+  - extension/**/*.ts
+  - extension/**/*.svelte
+ignores:
+  - "**/*.spec.ts"
+  - "**/*.test.ts"
+  - "**/node_modules/**"
+  - web/src/lib/edgeChallenge.ts
+  - web/src/hooks.client.ts
+  - web/src/lib/components/CookieConsent.svelte

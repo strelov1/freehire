@@ -145,7 +145,7 @@ func micro1WorkMode(locationType string) string {
 // Joining into one blob keeps that ability; the cost is that a lone ambiguous entry needs a
 // second strong term (corroboration rule).
 func micro1Skills(skills []string) []string {
-	return skilltag.Parse(strings.Join(skills, " "), skilltag.WithSkillList())
+	return skilltag.Parse(strings.Join(skills, "\n"), skilltag.WithSkillList())
 }
 
 // micro1PostPattern captures the posting UUID from a canonical board posting URL
