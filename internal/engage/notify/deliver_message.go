@@ -56,6 +56,7 @@ func (r *Runner) deliverMessage(ctx context.Context, subIDs []int64, claims map[
 		releaseAll()
 		stats.SoftSkips++
 		return
+	case holdNone:
 	}
 
 	ready := parts[:0]
