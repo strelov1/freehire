@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
 
@@ -32,28 +35,99 @@ func newDBStore(pool *pgxpool.Pool, includeNonTech bool) *dbStore {
 // commits in seconds, so ingest's enqueue never waits long on its keys.
 const enqueueChunk = 5000
 
-// Enqueue walks the catalogue newest-first in committed chunks, so a run stopped mid-pass
-// keeps what it queued.
-// shortcut: no persisted cursor, every run restarts the pass from the newest id; persist one
-// if the repeated scan shows up as load.
+// enqueuePassChunks bounds the catalogue pass one run advances. The pass used to restart from
+// the newest id every hourly run and read every open posting (~900 chunks, ~25 minutes of disk
+// reads an hour); now each run takes this slice and the pass resumes where the last run left it,
+// a full lap in about fifteen runs. New postings do not wait for the lap: the top pass covers them.
+const enqueuePassChunks = 60
+
+// Cursor names in marker_pass_cursors.
+const (
+	// enqueueTopCursor is the highest job id the last top pass covered.
+	enqueueTopCursor = "enrich-enqueue-top"
+	// enqueueSweepCursor is where the catalogue pass resumes: the lowest id it took ("" = the top).
+	enqueueSweepCursor = "enrich-enqueue-sweep"
+	// reapCursor is the queue job_id the reap resumes after ("" = the start).
+	reapCursor = "enrich-reap"
+)
+
+// Enqueue queues what a run should consider, in committed chunks, so a run stopped mid-way keeps
+// what it queued. Two walks, both newest-first:
+//   - the top pass, everything written since the last run's top pass (id above its cursor), so a
+//     fresh posting is queued on the next run;
+//   - a bounded slice of the catalogue pass, which catches what the top pass cannot: an older
+//     posting that became eligible later (a body hydrated afterwards, a target version bump).
 func (s *dbStore) Enqueue(ctx context.Context, targetVersion int) (int64, error) {
-	var total, before int64
-	for {
+	top, err := s.q.MaxJobID(ctx)
+	if err != nil {
+		return 0, err
+	}
+	floor, err := s.cursor(ctx, enqueueTopCursor)
+	if err != nil {
+		return 0, err
+	}
+	total, _, err := s.enqueueWalk(ctx, targetVersion, 0, floor, math.MaxInt)
+	if err != nil {
+		return total, err
+	}
+	if err := s.setCursor(ctx, enqueueTopCursor, top); err != nil {
+		return total, err
+	}
+
+	before, err := s.cursor(ctx, enqueueSweepCursor)
+	if err != nil {
+		return total, err
+	}
+	n, next, err := s.enqueueWalk(ctx, targetVersion, before, 0, enqueuePassChunks)
+	total += n
+	if err != nil {
+		return total, err
+	}
+	return total, s.setCursor(ctx, enqueueSweepCursor, next)
+}
+
+// enqueueWalk queues chunks below before (0 = the top) and above floor, at most maxChunks of
+// them, and returns where a later walk resumes: 0 once nothing is left below.
+func (s *dbStore) enqueueWalk(ctx context.Context, targetVersion int, before, floor int64, maxChunks int) (int64, int64, error) {
+	var total int64
+	for range maxChunks {
 		r, err := s.q.EnqueuePendingJobs(ctx, db.EnqueuePendingJobsParams{
 			BeforeID:       before,
+			AboveID:        floor,
 			TargetVersion:  int32(targetVersion), //nolint:gosec // enrich.Version, a small constant
 			IncludeNonTech: s.includeNonTech,
 			ChunkSize:      enqueueChunk,
 		})
 		if err != nil {
-			return total, err
+			return total, before, err
 		}
 		total += r.Enqueued
 		if r.LastID == 0 {
-			return total, nil
+			return total, 0, nil
 		}
 		before = r.LastID
 	}
+	return total, before, nil
+}
+
+// cursor reads a resume point; an absent or empty one is 0.
+func (s *dbStore) cursor(ctx context.Context, name string) (int64, error) {
+	v, err := s.q.GetMarkerPassCursor(ctx, name)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && v == "") {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	id, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("cursor %s: %w", name, err)
+	}
+	return id, nil
+}
+
+func (s *dbStore) setCursor(ctx context.Context, name string, id int64) error {
+	return s.q.SetMarkerPassCursor(ctx, db.SetMarkerPassCursorParams{Pass: name, AfterCompany: strconv.FormatInt(id, 10)})
 }
 
 // Claim takes a wave of queue entries, jobs with no dictionary category first: the model's
@@ -94,10 +168,21 @@ func (s *dbStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]enrich.
 // statement stays short however long the queue grows.
 const reapChunk = 100_000
 
-// Reap walks the queue in job_id chunks until it has deleted maxRows entries or read them all.
+// reapChunksPerRun bounds the queue one run reads. Each chunk probes jobs for every entry, and
+// a multi-million queue read whole every hour was one of the database's largest disk readers;
+// claims skip an ineligible entry anyway, so reaping it a few runs later costs nothing.
+const reapChunksPerRun = 10
+
+// Reap walks the queue in job_id chunks from where the last run stopped, until it has deleted
+// maxRows entries or read reapChunksPerRun chunks, and wraps to the start at the queue's end. A
+// chunk cut short by maxRows is read again next run, so its remaining entries are not skipped.
 func (s *dbStore) Reap(ctx context.Context, maxRows int) (int64, error) {
+	after, err := s.cursor(ctx, reapCursor)
+	if err != nil {
+		return 0, err
+	}
 	var reaped int64
-	for after := int64(0); reaped < int64(maxRows); {
+	for range reapChunksPerRun {
 		r, err := s.q.DeleteIneligibleEnrichmentOutbox(ctx, db.DeleteIneligibleEnrichmentOutboxParams{
 			AfterJobID: after,
 			ChunkSize:  reapChunk,
@@ -107,12 +192,15 @@ func (s *dbStore) Reap(ctx context.Context, maxRows int) (int64, error) {
 			return reaped, err
 		}
 		reaped += r.Deleted
-		if r.LastJobID == 0 {
+		if reaped >= int64(maxRows) {
 			break
 		}
 		after = r.LastJobID
+		if after == 0 {
+			break
+		}
 	}
-	return reaped, nil
+	return reaped, s.setCursor(ctx, reapCursor, after)
 }
 
 func (s *dbStore) Job(ctx context.Context, id int64) (enrich.JobInput, error) {

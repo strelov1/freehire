@@ -47,7 +47,7 @@ func (h *trackingHandlers) SwipeDeck(c *fiber.Ctx) error {
 
 	views := make([]jobview.Job, len(res.Hits))
 	for i, hit := range res.Hits {
-		views[i] = hit.Job
+		views[i] = jobViewFromHit(hit)
 	}
 	hideOrigins(c.Context(), views)
 	return listResponseWithIgnored(c, views, res.Total, limit, offset, ignoredParams(queryValues(c), searchParams), ignoredJobValues(queryValues(c)))

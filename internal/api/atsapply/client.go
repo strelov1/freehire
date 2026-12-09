@@ -61,9 +61,10 @@ func SubmittableProviders() map[string]bool {
 	return out
 }
 
-// reasonSubmissionNotImplemented is the one park reason for two gaps that both mean nothing
-// here can ever act on this attempt: fillProviders excluding a provider whose schema DID
-// fetch (Ashby, Workable), and errNoSchemaFetcher (Recruitee).
+// reasonSubmissionNotImplemented is the park reason when nothing here can act on this
+// attempt: a provider that fully resolved but is in neither fillProviders nor an enforced,
+// configured browserUseProviders, and errNoSchemaFetcher (a provider with no fetcher and no
+// stored form).
 const reasonSubmissionNotImplemented = "submission not yet implemented for this provider"
 
 // errNoSchemaFetcher reports that applyform.Fetchers has no entry for a provider, distinct
@@ -101,7 +102,8 @@ type Client struct {
 	// deployment: such a form parks with reasonSubmissionNotImplemented.
 	browserUse *BrowserUseExecutor
 	// forms reads a job's previously-captured application form, so fetchSchema can reach it for
-	// a provider with no live fetcher (today: Recruitee). Nil is the unconfigured deployment.
+	// a provider with no live fetcher (today: Recruitee), which is also the schema its cloud-agent
+	// submission is resolved from. Nil is the unconfigured deployment.
 	forms StoredFormReader
 	// entitlement answers whether the candidate is still on a paid plan before a draft call
 	// spends for them. Required, not optional like the dependencies above: a nil one means
@@ -174,6 +176,11 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 		if errors.Is(err, errNoSchemaFetcher) {
 			return autoapply.SidecarResult{Status: autoapply.StatusParked, Reason: reasonSubmissionNotImplemented}, nil
 		}
+		// The platform answered 404 for the posting and no stored form stands in for it: the
+		// same closed posting renderedHTML recognises from Greenhouse's redirect.
+		if errors.Is(err, applyform.ErrPostingGone) {
+			return autoapply.SidecarResult{Status: autoapply.StatusJobClosed, Reason: autoapply.ReasonJobClosed}, nil
+		}
 		return autoapply.SidecarResult{}, fmt.Errorf("fetch %s schema: %w", claimed.Provider, err)
 	}
 
@@ -230,7 +237,7 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 	}
 
 	if !fillProviders[claimed.Provider] {
-		// browser-use fallback: for Ashby/Workable, whose schema-only Reconcile already produced
+		// browser-use fallback: for Ashby/Workable/Recruitee, whose schema-only Reconcile already produced
 		// this fully-resolved plan, execute it through the cloud agent instead of parking, unless
 		// the spend guard refuses (then the usual park). The résumé is rendered by
 		// attachApprovedResume, and the executor uploads those bytes into its own workspace.
@@ -246,7 +253,7 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 				log.Printf("atsapply: browser-use fallback would attempt job %d (%s) — shadow mode, still parking", claimed.JobID, claimed.Provider)
 			} else if target, err := agentTargetURL(claimed); err != nil {
 				return autoapply.SidecarResult{}, err
-			} else if result, handled, err := c.browserUse.submit(ctx, plan, merged, target); handled {
+			} else if result, handled, err := c.browserUse.submit(ctx, claimed, plan, merged, target, answers); handled {
 				return result, err
 			}
 		}
@@ -300,22 +307,23 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 // on a draft Submit would discard.
 func (c *Client) resolve(ctx context.Context, claimed autoapply.Claimed, merged []MergedField, answers map[string]string) (Plan, error) {
 	hasApprovedCV := claimed.TailoredCVID != uuid.Nil
+	facts := Facts{JobCountries: claimed.JobCountries}
 	// A nil c.atoms disables ResolveWithDrafting entirely, including cover-letter reuse even when
 	// c.letters IS configured: atoms and letters are not independent switches. Not reachable
 	// today (cmd/auto-apply/main.go wires both), so a plain deterministic Resolve.
 	if c.atoms == nil || !c.submits(claimed.Provider) {
-		return Resolve(merged, answers, hasApprovedCV), nil
+		return Resolve(merged, answers, hasApprovedCV, facts), nil
 	}
 	// Nothing left to draft needs no model, and so no paid plan: a candidate whose answers
 	// already cover the form is not parked over an entitlement this attempt never uses.
-	if plan := Resolve(merged, answers, hasApprovedCV); plan.FullyResolved() {
+	if plan := Resolve(merged, answers, hasApprovedCV, facts); plan.FullyResolved() {
 		return plan, nil
 	}
 
 	grounding, err := buildGroundingContext(ctx, c.atoms, claimed.UserID)
 	if err != nil {
 		log.Printf("atsapply: read grounding context for user %d: %v — drafting nothing for this attempt", claimed.UserID, err)
-		return Resolve(merged, answers, hasApprovedCV), nil
+		return Resolve(merged, answers, hasApprovedCV, facts), nil
 	}
 
 	// Every model call made for a person needs them on a paid plan, and this worker sits behind
@@ -327,7 +335,7 @@ func (c *Client) resolve(ctx context.Context, claimed autoapply.Claimed, merged 
 	}
 	bound := llmkey.Bind(ctx, c.llmKeys, c.llmClient, claimed.UserID, llm.Feature(tagAutoApplyDrafting))
 	drafter := NewJevSelectDrafter(NewLLMDrafter(bound), c.typesafeAPIKey)
-	return ResolveWithDrafting(ctx, merged, answers, drafter, grounding, hasApprovedCV, c.letters, claimed.UserID, claimed.JobID)
+	return ResolveWithDrafting(ctx, merged, answers, drafter, grounding, hasApprovedCV, c.letters, claimed.UserID, claimed.JobID, facts)
 }
 
 // submits reports whether Submit can complete an application on provider: through this
@@ -419,59 +427,24 @@ func (c *Client) renderResumeToTempFile(ctx context.Context, claimed autoapply.C
 	return f.Name(), nil
 }
 
-// fetchSchema reuses internal/applyform's per-provider fetcher, live-fetching whenever one is
-// registered. Deliberately NOT the storage-first order PreviewClient.schemaFor uses: a real
-// submission must not read a possibly stale row captured for the job page's display.
-//
-// c.forms is reached only when a live fetch cannot answer: no fetcher registered, or a fetch
-// that FAILED (a rate-limited host would otherwise fail every approved application before the
-// browser). The stored row is also the one the candidate reviewed, and the fill still runs
-// against the live page, which refuses a field the form no longer has. With nothing stored,
-// the live fetch's own error is returned, so a transient failure stays retryable.
-func (c *Client) fetchSchema(ctx context.Context, claimed autoapply.Claimed) (applyform.Form, error) {
-	fetcher, ok := c.fetchers[claimed.Provider]
-	if !ok {
-		if form, storedOK, err := c.storedForm(ctx, claimed.JobID); err != nil || storedOK {
-			return form, err
-		}
-		return applyform.Form{}, fmt.Errorf("%w: %q", errNoSchemaFetcher, claimed.Provider)
-	}
-	form, fetchErr := fetcher.Fetch(ctx, applyform.Claimed{
-		JobID:      claimed.JobID,
-		Provider:   claimed.Provider,
-		ExternalID: claimed.ExternalID,
-		URL:        claimed.JobURL,
-	})
-	if fetchErr == nil {
-		return form, nil
-	}
-	stored, storedOK, err := c.storedForm(ctx, claimed.JobID)
-	if err != nil || !storedOK {
-		return applyform.Form{}, fetchErr
-	}
-	log.Printf("atsapply: live %s form fetch for job %d failed (%v) — using the stored form", claimed.Provider, claimed.JobID, fetchErr)
-	return stored, nil
-}
-
-// storedForm reads the job's captured form, reporting false when no reader is wired.
-func (c *Client) storedForm(ctx context.Context, jobID int64) (applyform.Form, bool, error) {
-	if c.forms == nil {
-		return applyform.Form{}, false, nil
-	}
-	return c.forms.GetStoredForm(ctx, jobID)
-}
-
 // unscannableFormResult reports whether err is renderedHTML's classified outcome for a form
-// it could not scan (a white-label DOM shape or a reCAPTCHA-gated form), and if so the parked
-// result Submit returns instead of a plain error. Neither case is transient, so it parks
-// rather than spending the retry/dead-letter budget. Pure, so it is unit-testable without a
+// it could not scan that Submit answers with a verdict rather than a plain error — a closed
+// posting (StatusJobClosed: the runner withdraws the attempt) or a reCAPTCHA-gated form
+// (StatusParked: it stays for a person to look at) — and if so that result. A form that
+// merely never appeared (reasonUnrecognizedLayout) gets neither: it stays an ordinary error,
+// so the runner retries it on the transient-failure budget and dead-letters it, with the page
+// in last_error, only when every attempt timed out. Pure, so it is unit-testable without a
 // browser.
 func unscannableFormResult(err error) (autoapply.SidecarResult, bool) {
 	var unscannable *unscannableFormError
-	if !errors.As(err, &unscannable) {
+	if !errors.As(err, &unscannable) || unscannable.reason == reasonUnrecognizedLayout {
 		return autoapply.SidecarResult{}, false
 	}
-	return autoapply.SidecarResult{Status: autoapply.StatusParked, Reason: string(unscannable.reason)}, true
+	status := autoapply.StatusParked
+	if unscannable.reason == reasonPostingClosed {
+		status = autoapply.StatusJobClosed
+	}
+	return autoapply.SidecarResult{Status: status, Reason: string(unscannable.reason)}, true
 }
 
 // mergedFromAPIOnly builds a merged-field list straight from the platform's declared schema,
@@ -505,8 +478,12 @@ func domKindFor(t applyform.FieldType) string {
 		return "select"
 	case applyform.TypeFile:
 		return "file"
+	case applyform.TypeNumber:
+		return "number"
 	case applyform.TypeBoolean:
 		return "checkbox_group"
+	case applyform.TypeText, applyform.TypeDate, applyform.TypeHidden, applyform.TypeInfo:
+		return "text"
 	default:
 		return "text"
 	}

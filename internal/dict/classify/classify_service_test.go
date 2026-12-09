@@ -262,3 +262,45 @@ func TestParse_ServiceSectors(t *testing.T) {
 		}
 	}
 }
+
+func TestParse_CatalogAndRequestedAliases(t *testing.T) {
+	for _, tc := range []struct{ title, want string }{
+		{"Remote | Bioinformatics Scientist", "science"},
+		{"PhD in Bioinformatics and Data Science", "data_science"},
+		{"Computer System Validation Engineer", "industrial_engineering"},
+		{"Computer Software Assurance Specialist", "industrial_engineering"},
+		{"Store Assistant Manager", "retail"},
+		{"Entry-level Lube Tech/Technician", "skilled_trades"},
+		{"Property Manager", "operations"},
+		{"Plant Production Coordinator", "manufacturing"},
+		{"Production Coordinator", ""},
+		{"Internal Auditor", ""},
+		{"IT Internal Auditor", "security"},
+		{"NetSuite Functional Consultant", "solutions_engineering"},
+		{"Game Audio Designer", "creative"},
+		{"Game Audio Software Engineer", "software_engineering"},
+		{"Game Audio", "creative"},
+		{"Executive Assistant to the Legal Executive", "administration"},
+		{"Executive Assistant to the Legal Advisor", "administration"},
+		{"Legal Advisor", "legal"},
+		{"Flight Catering Assistant", "hospitality"},
+		{"Bardeur H/F", "skilled_trades"},
+		{"Boulanger - Boulangère H/F", "manufacturing"},
+		{"Empregado/a de Refeitório", "hospitality"},
+		{"Commercial Litigation Associate", "legal"},
+		{"Property Solicitor - Belfast", "legal"},
+		{"Military Legal Advisor - Remote", "legal"},
+		{"Junior Legal Specialist", "legal"},
+		{"Legal Operations Manager", "legal"},
+		{"Senior Compliance Counsel / Medical Device", "legal"},
+		{"Cybersecurity/Data Privacy Lawyer", "legal"},
+		{"Executive Compensation and Benefits Associate Attorney", "legal"},
+		{"Docketly-Senior Full-Cycle Recruiter — Attorneys", "recruiting"},
+		{"Cybersecurity Engineer", "security"},
+		{"Legal Secretary", "administration"},
+	} {
+		if got := Parse(tc.title).Category; got != tc.want {
+			t.Errorf("Parse(%q).Category = %q, want %q", tc.title, got, tc.want)
+		}
+	}
+}

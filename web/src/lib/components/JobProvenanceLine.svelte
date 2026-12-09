@@ -50,12 +50,15 @@
     {/if}
   </p>
 
-  <div class="flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-2 lg:gap-x-3">
-    <!-- Who backed the employer: the marks alone, as on the feed card, at most three.
-         Labelled pills for every backer (Stripe has six) took a whole line and buried the
-         title under them; each mark links its collection, and the rest fold into "+N". -->
-    <BackerBadge collections={job.collections} max={3} linked />
+  <!-- Who backed the employer: the marks alone, as on the feed card, at most three.
+       Labelled pills for every backer (Stripe has six) took a whole line and buried the
+       title under them; each mark links its collection, and the rest fold into "+N".
+       Beside the company name rather than inside the badge group below: the marks are
+       a fact about the EMPLOYER, and when the group wrapped to a line of its own on a
+       phone the mark went with it and ended up alone on a middle line. -->
+  <BackerBadge collections={job.collections} max={3} linked />
 
+  <div class="flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-2 lg:gap-x-3">
     <!-- How long this has really been open, on the provenance line rather than under
          the title: it is a fact ABOUT the posting, like the company and the backer,
          and a chip on its own row read as a headline. The ghost checklist stays below

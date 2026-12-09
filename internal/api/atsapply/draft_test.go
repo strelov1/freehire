@@ -28,14 +28,16 @@ func (f *fakeDrafter) Draft(ctx context.Context, question MergedField, grounding
 }
 
 func TestResolveWithDrafting_DraftsAnOtherwiseUnmappedFreeTextField(t *testing.T) {
-	fields := []MergedField{{ID: "question_1", Label: "Where did you hear about us?", Kind: "text", Required: true}}
-	drafter := &fakeDrafter{answer: "Found it on the freehire job board.", ok: true}
+	// Not a "how did you hear" question: that one has a deterministic answer now (standard.go)
+	// and never reaches the drafter.
+	fields := []MergedField{{ID: "question_1", Label: "What interests you about this role?", Kind: "text", Required: true}}
+	drafter := &fakeDrafter{answer: "The team's scale and its testing culture.", ok: true}
 
 	plan, err := ResolveWithDrafting(context.Background(), fields, map[string]string{}, drafter, GroundingContext{}, false, nil, 0, 0)
 	if err != nil {
 		t.Fatalf("ResolveWithDrafting: %v", err)
 	}
-	if len(plan.Fields) != 1 || plan.Fields[0].Value != "Found it on the freehire job board." {
+	if len(plan.Fields) != 1 || plan.Fields[0].Value != "The team's scale and its testing culture." {
 		t.Fatalf("plan.Fields = %+v, want the drafted answer", plan.Fields)
 	}
 	if len(plan.Unmapped) != 0 {
@@ -101,7 +103,7 @@ func TestResolveWithDrafting_ADraftMatchingNoOfferedOptionStillParks(t *testing.
 
 func TestResolveWithDrafting_ADraftMatchingAnOfferedOptionUsesThePlatformValue(t *testing.T) {
 	fields := []MergedField{{
-		ID: "question_5", Label: "Are you willing to relocate?", Kind: "select", Required: true,
+		ID: "question_5", Label: "Which best describes your experience with Go?", Kind: "select", Required: true,
 		Options: []applyform.Option{{Label: "Yes", Value: "1"}, {Label: "No", Value: "0"}},
 	}}
 	drafter := &fakeDrafter{answer: "Yes", ok: true}
@@ -311,5 +313,13 @@ func TestResolveWithDrafting_NeverMapsABankedAnswerToAnUnlabeledChoice(t *testin
 	}
 	if len(drafter.calls) != 0 || len(plan.Unmapped) != 1 {
 		t.Fatalf("calls = %v, plan = %+v; want no model call and the field parked", drafter.calls, plan)
+	}
+}
+
+// A number input is a short free-text answer like any text input: mapping applyform's number
+// type onto its own Kind must not silently make a required numeric question undraftable.
+func TestDraftable_ANumberFieldIsDraftableLikeText(t *testing.T) {
+	if !draftable(MergedField{ID: "q", Label: "How many years of Go experience do you have?", Kind: "number", Required: true}) {
+		t.Error("a required number question should be draftable, the same as a text one")
 	}
 }

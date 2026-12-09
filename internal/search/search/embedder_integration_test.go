@@ -64,6 +64,72 @@ func TestIntegration_RebuildPreparesTheSkillEmbedder(t *testing.T) {
 	}
 }
 
+func TestIntegration_RebuildPromotesWiderSkillVectors(t *testing.T) {
+	ctx := context.Background()
+	c := startMeili(t)
+	if err := c.EnsureIndex(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	const newSkill = "systems-analysis"
+	position, ok := skillvec.Position(newSkill)
+	if !ok || position < skillvec.LegacyDimensions {
+		t.Fatalf("%s position = %d, want a position outside the old index", newSkill, position)
+	}
+
+	awaitOK(t, ctx, c, func() (*meilisearch.TaskInfo, error) {
+		return c.facet.UpdateEmbedders(ctx, map[string]meilisearch.Embedder{
+			SkillEmbedder: {Source: meilisearch.UserProvidedEmbedderSource, Dimensions: skillvec.LegacyDimensions},
+		})
+	})
+
+	legacy, err := FromJob(db.Job{
+		ID: 1, Title: "Go Engineer", PublicSlug: "go-engineer", Skills: []string{"go", newSkill},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := FromJob(db.Job{
+		ID: 2, Title: "Systems Analyst", PublicSlug: "systems-analyst", Skills: []string{newSkill},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := skillvec.ProfileVector([]string{"go", newSkill})
+	if err := c.IndexJobs(ctx, []JobDocument{legacy, doc}); err != nil {
+		t.Fatalf("write to the old index: %v", err)
+	}
+	old, err := c.Search(ctx, SearchParams{Vector: profile, Limit: 10})
+	if err != nil || len(old.Hits) == 0 || old.Hits[0].ID != legacy.ID {
+		t.Fatalf("vector search on the old index = %v, %v; want document %d first", old.Hits, err, legacy.ID)
+	}
+	if len(legacy.Vectors.Skills) != skillvec.Dimensions {
+		t.Fatal("the live write modified the caller's document for the wider rebuild")
+	}
+
+	r := c.NewFacetRebuild()
+	if err := r.Prepare(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Push(ctx, []JobDocument{doc}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Promote(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := c.Search(ctx, SearchParams{Vector: profile, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Hits) != 1 || res.Hits[0].ID != doc.ID {
+		t.Fatalf("vector search after promotion = %v, want document %d", res.Hits, doc.ID)
+	}
+	if err := c.IndexJobs(ctx, []JobDocument{legacy}); err != nil {
+		t.Fatalf("write to the wider index: %v", err)
+	}
+}
+
 // End to end against the engine: a document carrying a vector is accepted, and a
 // vector search over it ranks. This is what a 400 from a missing embedder would break.
 func TestIntegration_VectorSearchRanksByTheSkillVector(t *testing.T) {

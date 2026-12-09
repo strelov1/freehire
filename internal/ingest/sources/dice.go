@@ -55,7 +55,11 @@ const (
 	// 31 days after the posting's modifiedDate.
 	diceSweepGrace = 31 * 24 * time.Hour
 
-	diceDefaultMaxNewPerRun = 500
+	// diceDefaultMaxNewPerRun is sized to the day: Dice posted ~5.5k a day in December 2026 and
+	// the scheduler runs dice about every 3h, so 500 a run deferred hundreds every run, some of
+	// them out of the window. 1000 pages at the pace below take ~20 min, well inside the run
+	// timeout (ingestsched.DefaultRunTimeout).
+	diceDefaultMaxNewPerRun = 1000
 	// The pacer serializes requests, so more workers would only queue on it.
 	diceDetailWorkers = 2
 )

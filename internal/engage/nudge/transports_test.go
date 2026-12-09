@@ -32,7 +32,7 @@ func (s *captureSender) Send(_ context.Context, m emailnotify.Message) error {
 
 // batchOf builds n distinct nudges of one kind, so a test can push a message past
 // its bounds without hand-writing the list.
-func batchOf(kind string, n int) []Message {
+func batchOf(kind Kind, n int) []Message {
 	ms := make([]Message, n)
 	for i := range ms {
 		id := strconv.Itoa(i)
@@ -94,8 +94,8 @@ func TestEmailNotifier_InterviewPrepBatchLeadsToTheTrackingBoard(t *testing.T) {
 // follow-up and interview-prep single-message notifications still lead to the
 // general tracking board — only the three auto-apply outcome kinds deep-link.
 func TestEmailNotifier_FollowUpAndInterviewPrepSingle_LeadToTheGeneralBoard(t *testing.T) {
-	for _, kind := range []string{KindFollowUp, KindInterviewPrep} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []Kind{KindFollowUp, KindInterviewPrep} {
+		t.Run(string(kind), func(t *testing.T) {
 			sender := &captureSender{}
 			n := NewEmailNotifier(sender, "jobs@freehire.me", "https://freehire.me", testLinks())
 			ms := []Message{{UserID: testUserID, Kind: kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}}
@@ -118,7 +118,7 @@ func TestEmailNotifier_FollowUpAndInterviewPrepSingle_LeadToTheGeneralBoard(t *t
 // follow-up/interview-prep, deep-links straight to that application's drawer.
 func TestEmailNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 	cases := []struct {
-		kind        string
+		kind        Kind
 		wantSubject string
 	}{
 		{KindAutoApplySubmitted, "Submitted"},
@@ -127,7 +127,7 @@ func TestEmailNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 		{KindAutoApplyReviewReady, "Ready to send"},
 	}
 	for _, c := range cases {
-		t.Run(c.kind+"/single", func(t *testing.T) {
+		t.Run(string(c.kind)+"/single", func(t *testing.T) {
 			sender := &captureSender{}
 			n := NewEmailNotifier(sender, "jobs@freehire.me", "https://freehire.me", testLinks())
 			ms := []Message{{UserID: testUserID, Kind: c.kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}}
@@ -141,7 +141,7 @@ func TestEmailNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 				t.Errorf("html = %q, want a deep link to the specific application", sender.html)
 			}
 		})
-		t.Run(c.kind+"/batch", func(t *testing.T) {
+		t.Run(string(c.kind)+"/batch", func(t *testing.T) {
 			sender := &captureSender{}
 			n := NewEmailNotifier(sender, "jobs@freehire.me", "https://freehire.me", testLinks())
 			if err := n.Send(context.Background(), "email", "u@x.com", batchOf(c.kind, 2)); err != nil {
@@ -158,8 +158,8 @@ func TestEmailNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 }
 
 func TestTelegramNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
-	for _, kind := range []string{KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed, KindAutoApplyReviewReady} {
-		t.Run(kind+"/single", func(t *testing.T) {
+	for _, kind := range []Kind{KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed, KindAutoApplyReviewReady} {
+		t.Run(string(kind)+"/single", func(t *testing.T) {
 			n := newTelegramCopy("https://freehire.me")
 			got := n.render([]Message{{Kind: kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}})
 			if !strings.Contains(got, "Go Dev") || !strings.Contains(got, "Acme") {
@@ -169,7 +169,7 @@ func TestTelegramNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 				t.Errorf("render = %q, want a deep link to the specific application", got)
 			}
 		})
-		t.Run(kind+"/batch", func(t *testing.T) {
+		t.Run(string(kind)+"/batch", func(t *testing.T) {
 			n := newTelegramCopy("https://freehire.me")
 			got := n.render(batchOf(kind, 2))
 			if !strings.Contains(got, "<b>2</b>") {
@@ -185,8 +185,8 @@ func TestTelegramNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 // follow-up and interview-prep single-message notifications still lead to the
 // general tracking board — only the three auto-apply outcome kinds deep-link.
 func TestTelegramNotifier_FollowUpAndInterviewPrepSingle_LeadToTheGeneralBoard(t *testing.T) {
-	for _, kind := range []string{KindFollowUp, KindInterviewPrep} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []Kind{KindFollowUp, KindInterviewPrep} {
+		t.Run(string(kind), func(t *testing.T) {
 			n := newTelegramCopy("https://freehire.me")
 			got := n.render([]Message{{Kind: kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}})
 			if !strings.Contains(got, "https://freehire.me/my/tracking\"") {
@@ -214,7 +214,7 @@ func TestTelegramNotifier_InterviewPrepBatchHeadlinesTheCount(t *testing.T) {
 // The mail's button and the bot's tail read one rule, so they cannot point different
 // ways for the same kind.
 func TestBatchDestination_IsOneRuleForBothChannels(t *testing.T) {
-	for _, kind := range []string{
+	for _, kind := range []Kind{
 		KindFollowUp, KindInterviewPrep, KindJobClosed,
 		KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed,
 	} {

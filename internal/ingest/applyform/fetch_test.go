@@ -314,3 +314,27 @@ func TestLeverFetcherMarksAGonePostingAsGone(t *testing.T) {
 		t.Errorf("Fetch() error = %v, want it to mark the posting gone", err)
 	}
 }
+
+// Ashby answers a posting it does not have with 200 and a null jobPosting. GraphQL also
+// permits a null field WITH execution errors — a transient upstream failure, not a closure.
+// The two must not share an error: ErrPostingGone now retires the attempt (auto-apply
+// withdraws it), so an execution error read as "gone" would delete a live application.
+func TestAshbyFetcher_NullPostingWithExecutionErrorsIsNotGone(t *testing.T) {
+	tr := &fakeTransport{body: `{"data":{"jobPosting":null},"errors":[{"message":"temporary upstream failure","path":["jobPosting"]}]}`}
+
+	_, err := Fetchers(tr)["ashby"].Fetch(context.Background(), Claimed{ExternalID: "acme:GONE"})
+	if err == nil {
+		t.Fatal("Fetch() = nil error for a GraphQL execution error, want an ordinary retryable error")
+	}
+	if errors.Is(err, ErrPostingGone) {
+		t.Errorf("Fetch() error = %v, want it NOT marked gone — an execution error is not a closure", err)
+	}
+}
+
+func TestAshbyFetcher_NullPostingWithoutErrorsIsGone(t *testing.T) {
+	tr := &fakeTransport{body: `{"data":{"jobPosting":null}}`}
+
+	if _, err := Fetchers(tr)["ashby"].Fetch(context.Background(), Claimed{ExternalID: "acme:GONE"}); !errors.Is(err, ErrPostingGone) {
+		t.Errorf("Fetch() error = %v, want it to mark the posting gone", err)
+	}
+}

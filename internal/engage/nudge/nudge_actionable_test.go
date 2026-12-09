@@ -157,7 +157,7 @@ func TestDeliver_CancelsWhenJobClosed(t *testing.T) {
 // UntrackJob/UntrackApplicationByID) between MATCH and DELIVER: the LEFT JOIN
 // leaves Stage invalid, same as a row that exists with a NULL stage, but
 // ApplicationExists is false only for the former.
-func untrackedRow(kind string) db.GetNudgeForDeliveryRow {
+func untrackedRow(kind Kind) db.GetNudgeForDeliveryRow {
 	chat := int64(555)
 	row := deliveryRow(kind, "", 25, true, true, []string{"telegram"}, &chat, "")
 	row.ApplicationExists = false
@@ -165,8 +165,8 @@ func untrackedRow(kind string) db.GetNudgeForDeliveryRow {
 }
 
 func TestActionable_FailsClosedWhenApplicationGone(t *testing.T) {
-	for _, kind := range []string{KindFollowUp, KindInterviewPrep, KindJobClosed} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []Kind{KindFollowUp, KindInterviewPrep, KindJobClosed} {
+		t.Run(string(kind), func(t *testing.T) {
 			r := newRunner(&fakeStore{}, &fakeNotifier{})
 			row := untrackedRow(kind)
 			if kind == KindInterviewPrep {
@@ -187,8 +187,8 @@ func TestActionable_FailsClosedWhenApplicationGone(t *testing.T) {
 // so actionable() ignores stage/job-open/application-existence entirely. They answer an
 // attempt the candidate started, so the nudge opt-in does not gate them either.
 func TestActionable_AutoApplyOutcomeKinds_IgnoreEverything(t *testing.T) {
-	for _, kind := range []string{KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []Kind{KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed} {
+		t.Run(string(kind), func(t *testing.T) {
 			r := newRunner(&fakeStore{}, &fakeNotifier{})
 			row := untrackedRow(kind) // no tracked application, job closed — still actionable
 			if !r.actionable(row) {
@@ -205,15 +205,15 @@ func TestActionable_AutoApplyOutcomeKinds_IgnoreEverything(t *testing.T) {
 // An account that never enabled a channel still hears about its auto-apply outcome, by
 // email; every other kind keeps the account's own channels.
 func TestChannelsFor_AutoApplyFallsBackToEmail(t *testing.T) {
-	off := db.GetNudgeForDeliveryRow{Kind: KindAutoApplyBlocked}
+	off := db.GetNudgeForDeliveryRow{Kind: string(KindAutoApplyBlocked)}
 	if got := channelsFor(off); len(got) != 1 || got[0] != "email" {
 		t.Errorf("channelsFor(blocked, no rule) = %v, want [email]", got)
 	}
-	tg := db.GetNudgeForDeliveryRow{Kind: KindAutoApplyBlocked, NotificationsEnabled: true, Channels: []string{"telegram"}}
+	tg := db.GetNudgeForDeliveryRow{Kind: string(KindAutoApplyBlocked), NotificationsEnabled: true, Channels: []string{"telegram"}}
 	if got := channelsFor(tg); len(got) != 1 || got[0] != "telegram" {
 		t.Errorf("channelsFor(blocked, telegram rule) = %v, want [telegram]", got)
 	}
-	if got := channelsFor(db.GetNudgeForDeliveryRow{Kind: KindFollowUp}); len(got) != 0 {
+	if got := channelsFor(db.GetNudgeForDeliveryRow{Kind: string(KindFollowUp)}); len(got) != 0 {
 		t.Errorf("channelsFor(follow-up, no rule) = %v, want none", got)
 	}
 }

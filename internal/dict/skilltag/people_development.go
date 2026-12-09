@@ -35,7 +35,7 @@ var peopleDevelopmentPhraseAliases = []phraseAlias{
 	{"forandringsledelse", "change-management"}, {"forandringsledelsen", "change-management"},
 	{"forandringsleder", "change-management"}, {"forandringsledere", "change-management"},
 	// ADKAR is Prosci's model: naming either names the same method.
-	{"prosci", "prosci"}, {"adkar", "prosci"},
+	{"prosci", "prosci"}, {"adkar", "prosci"}, {"prosci adkar", "prosci"},
 	{"facilitator", "facilitation"}, {"facilitators", "facilitation"},
 	{"facilitation skills", "facilitation"},
 	{"workshop facilitation", "facilitation"}, {"meeting facilitation", "facilitation"},

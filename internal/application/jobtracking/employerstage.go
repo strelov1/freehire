@@ -41,15 +41,15 @@ func NewEmployerStages(q *db.Queries) *EmployerStages {
 // compare-and-set against the stage and its author just read, so a change the candidate
 // makes in between — even one that lands back on the same stage — wins rather than being
 // overwritten.
-func (m *EmployerStages) Mirror(ctx context.Context, userID, jobID int64, stage string) (bool, error) {
+func (m *EmployerStages) Mirror(ctx context.Context, userID, jobID int64, stage userjob.Stage) (bool, error) {
 	current, source, found, err := m.repo.CandidateStage(ctx, userID, jobID)
 	if err != nil || !found {
 		return false, err
 	}
-	if !userjob.EmployerMay(current, source == appevent.SourceEmployer, stage) {
+	if !userjob.EmployerMay(userjob.Stage(current), source == appevent.SourceEmployer, stage) {
 		return false, nil
 	}
-	return m.repo.SetIfUnchanged(ctx, userID, jobID, current, source, stage)
+	return m.repo.SetIfUnchanged(ctx, userID, jobID, current, source, string(stage))
 }
 
 type employerStageQueries struct{ q *db.Queries }

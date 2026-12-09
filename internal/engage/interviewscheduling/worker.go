@@ -237,6 +237,8 @@ func (w *Worker) apply(ctx context.Context, row db.ClaimInterviewSchedulingThrea
 		return w.q.SelectInterviewTime(ctx, db.SelectInterviewTimeParams{
 			ID: row.ID, MessageID: parent.ID, StartsAt: pgconv.Instant(at), Language: language(d.Language), OfferZone: zone.String(),
 		})
+	case Review:
+		return w.end(ctx, row, "review")
 	default:
 		return w.end(ctx, row, "review")
 	}
