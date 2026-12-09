@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -111,6 +112,13 @@ func (r *hhDetailRun) settle(ok bool) {
 		r.stopped = true
 		log.Printf("hh: %d vacancy pages in a row carried no posting; deferring the rest of this run's hydration", r.misses)
 	}
+}
+
+// halted reports whether a run of misses has stopped this run's hydration.
+func (r *hhDetailRun) halted() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.stopped
 }
 
 // report logs how the run's hydration stands once a role has been read.
@@ -221,11 +229,16 @@ func (s hh) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 // salary paragraph alone makes its description non-empty, would never be hydrated again, while a
 // deferred one is simply new on a later run. hh is not a fullBoardListing, so leaving it out closes
 // nothing.
+//
+// A role that needed vacancy pages and read none of them fails, whether its own requests missed or
+// an earlier role's misses had already stopped the run. A spent budget alone is not a failure.
 func (s hh) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	postings, err := s.crawl(ctx, e)
 	if err != nil {
 		return nil, err
 	}
+	var asked, read atomic.Int64 // vacancy pages requested by this role, and those that carried a body
+	var held atomic.Int64        // new postings this role could not ask for
 	jobs := fetchDetails(postings, defaultDetailWorkers, func(v hhVacancy) (Job, bool) {
 		base, ok := v.toJob()
 		if !ok {
@@ -236,17 +249,26 @@ func (s hh) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID s
 			return base, true
 		}
 		if !s.details.acquire() {
+			held.Add(1)
 			return Job{}, false
 		}
+		asked.Add(1)
 		body, ok := s.detail(ctx, base.URL)
 		s.details.settle(ok)
 		if !ok {
 			return Job{}, false
 		}
+		read.Add(1)
 		base.Description += body // base.Description is the salary paragraph (or "")
 		return base, true
 	})
 	s.details.report(e.Board)
+	missedAll := asked.Load() > 0 && read.Load() == 0
+	heldByStop := held.Load() > 0 && read.Load() == 0 && s.details.halted()
+	if missedAll || heldByStop {
+		return nil, fmt.Errorf("hh: role %q needed %d vacancy pages and read none of them",
+			e.Board, asked.Load()+held.Load())
+	}
 	return jobs, nil
 }
 

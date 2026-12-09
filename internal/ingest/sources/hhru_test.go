@@ -267,15 +267,21 @@ func TestHHStopsHydratingAfterARunOfPagesWithoutAPosting(t *testing.T) {
 	fake := hhNewRoles(hhDetailMissLimit+40, func(int) bool { return false })
 	src := hh{http: fake, detailHTTP: fake, details: &hhDetailRun{budget: 1000}}
 	jobs, err := src.FetchNew(context.Background(), CompanyEntry{Board: "96"}, hhNone)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(jobs) != 0 {
-		t.Errorf("%d postings emitted without a body", len(jobs))
+	// A role that read none of the pages it needed is an outage, not a quiet crawl.
+	if err == nil || len(jobs) != 0 {
+		t.Errorf("jobs = %d, err = %v; want no jobs and an error", len(jobs), err)
 	}
 	// Requests already in flight when the limit is reached still land, hence the worker slack.
 	if max := hhDetailMissLimit + defaultDetailWorkers; len(fake.detailHits) > max {
 		t.Errorf("%d vacancy pages requested after the run should have stopped (limit %d)", len(fake.detailHits), max)
+	}
+	// A later role of the stopped run asks for nothing and fails the same way.
+	asked := len(fake.detailHits)
+	if _, err := src.FetchNew(context.Background(), CompanyEntry{Board: "124"}, hhNone); err == nil {
+		t.Error("a role with new postings in a stopped run must fail")
+	}
+	if len(fake.detailHits) != asked {
+		t.Errorf("a stopped run requested %d more vacancy pages", len(fake.detailHits)-asked)
 	}
 }
 
