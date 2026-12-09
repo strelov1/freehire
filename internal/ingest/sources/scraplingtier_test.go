@@ -206,7 +206,11 @@ func TestHHListingStaysOnAPlainClient(t *testing.T) {
 	if c, ok := h.http.(*Client); !ok || isScrapling(c) {
 		t.Error("hh's listing must stay on a plain client")
 	}
-	if c, ok := h.detailHTTP.(*Client); !ok || !isScrapling(c) {
+	paced, ok := h.detailHTTP.(rateLimitedHTMLGetter)
+	if !ok {
+		t.Fatalf("hh's detail getter is %T, want it paced", h.detailHTTP)
+	}
+	if c, ok := paced.inner.(*Client); !ok || !isScrapling(c) {
 		t.Error("hh's detail pages must go through the Scrapling tier")
 	}
 }

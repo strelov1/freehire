@@ -3,7 +3,7 @@
 ## Scope
 Capturing the application form an ATS published for a posting — the questions a candidate
 must answer and the identifiers the platform expects back — and projecting it for display
-on the job page. Providers: greenhouse, ashby, workable, lever, dover. Queue drain is
+on the job page. Providers: greenhouse, ashby, workable, lever, dover, teamtailor. Queue drain is
 `cmd/capture-apply-form`; the read is `GET /jobs/:slug/apply-form`
 (`internal/api/handler/apply_form.go:25`); wire shapes go to TypeScript via `cmd/gen-contracts`.
 
@@ -50,7 +50,11 @@ on the job page. Providers: greenhouse, ashby, workable, lever, dover. Queue dra
   quarter-million postings there are thousands the employer took down; retried, each burns
   its attempts and dead-letters, and a queue steadily accumulating dead letters is
   indistinguishable from a broken one. Ashby reports an absent posting as 200 + null, which
-  is converted to `ErrPostingGone` too (fetch.go:237-242).
+  is converted to `ErrPostingGone` too (fetch.go:237-242) — but only when the response
+  carries no GraphQL `errors`. A null field WITH execution errors is an upstream failure
+  answered 200, and is an ordinary retryable error: `ErrPostingGone` is acted on
+  destructively downstream (auto-apply withdraws the attempt), so it must mean only a
+  confirmed closure.
 - **429 → defer, not fail.** A rate limit says nothing about the posting, so the capture
   that drew it is put back with no attempt charged (`outbox.Deferred`), the rest of that
   wave's captures from the same provider are deferred without a request, and every later
@@ -61,6 +65,15 @@ on the job page. Providers: greenhouse, ashby, workable, lever, dover. Queue dra
   hosts and the wrong one answers 404 — the same code as a deleted posting — so the region
   cannot be discovered by trying and is read from the stored URL (fetch.go:142-159;
   runner.go:21-25).
+- **Teamtailor's form is a rendered page on the posting's own host.** The page at the
+  posting URL plus `/applications/new` is the schema: `FromTeamtailor` reads
+  `<form id="job-application-form">` (teamtailor.go), and `TeamtailorFormURL` derives the
+  address from the stored URL because a posting lives on a company's own domain as often as
+  on a `*.teamtailor.com` one. Hidden inputs are dropped (each question block carries two
+  bookkeeping ones), except a dropzone's own URL input, which is also disabled and is the
+  only server-rendered trace of the résumé upload. Employer questions are marked by
+  `candidate[answers_attributes]`; everything else is the standard application, and that is
+  the marker `isStandard` reads, the same inverted rule as Lever and Workable.
 - **`RunStats.Degraded` deliberately rejects the shared `worker.ExitCode` rule**
   (runner.go:90-105). This worker issues hundreds of thousands of requests to other
   companies' APIs, where a handful of transient failures per run is the healthy shape

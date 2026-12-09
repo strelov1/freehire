@@ -309,3 +309,64 @@ func TestCreateRun_InsufficientBalanceIsATypedUnavailableError(t *testing.T) {
 		t.Error("IsUnavailable(402) = false, want true")
 	}
 }
+
+// A follow-up turn must name the session and keep the browser alive; a first run that omits
+// both must send neither, so the API's own defaults apply.
+func TestCreateRun_PassesSessionAndKeepAlive(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		bodies = append(bodies, body)
+		_, _ = w.Write([]byte(`{"id":"run-1","status":"queued"}`))
+	}))
+	defer srv.Close()
+
+	c := New("test-key", srv.URL, nil)
+	if _, err := c.CreateRun(context.Background(), "task", 0, RunOptions{SessionID: "sess-1", KeepAliveSeconds: 600}); err != nil {
+		t.Fatalf("CreateRun: %v", err)
+	}
+	if _, err := c.CreateRun(context.Background(), "task", 0, RunOptions{}); err != nil {
+		t.Fatalf("CreateRun: %v", err)
+	}
+	if bodies[0]["sessionId"] != "sess-1" || bodies[0]["keepAlive"] != float64(600) {
+		t.Errorf("follow-up body = %v, want sessionId sess-1 and keepAlive 600", bodies[0])
+	}
+	if _, ok := bodies[1]["sessionId"]; ok {
+		t.Errorf("first-run body = %v, want no sessionId", bodies[1])
+	}
+	if _, ok := bodies[1]["keepAlive"]; ok {
+		t.Errorf("first-run body = %v, want no keepAlive", bodies[1])
+	}
+}
+
+func TestGetResult_ReadsSessionID(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"run-1","status":"completed","sessionId":"sess-9","totalCostUsd":"0"}`))
+	}))
+	defer srv.Close()
+
+	res, err := New("test-key", srv.URL, nil).GetResult(context.Background(), "run-1")
+	if err != nil {
+		t.Fatalf("GetResult: %v", err)
+	}
+	if res.SessionID != "sess-9" {
+		t.Errorf("SessionID = %q, want sess-9", res.SessionID)
+	}
+}
+
+func TestEndSession_DeletesTheSession(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Method + " " + r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	if err := New("test-key", srv.URL, nil).EndSession(context.Background(), "sess-1"); err != nil {
+		t.Fatalf("EndSession: %v", err)
+	}
+	if got != "DELETE /sessions/sess-1" {
+		t.Errorf("request = %q, want DELETE /sessions/sess-1", got)
+	}
+}
