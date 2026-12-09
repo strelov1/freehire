@@ -135,6 +135,8 @@ func (s *Service) Silenced(ctx context.Context, userID int64, g Group) bool {
 		return !row.ActivityEnabled
 	case GroupNews:
 		return !row.NewsEnabled
+	case GroupEssential:
+		return false // never silenced
 	default:
 		return false
 	}
@@ -212,6 +214,8 @@ func (s *Service) OneClick(ctx context.Context, token string) (Group, error) {
 		err = s.store.SetEmailGroupSwitches(ctx, db.SetEmailGroupSwitchesParams{
 			UserID: userID, AlertsEmailEnabled: prefs.Alerts, NewsEmailEnabled: false,
 		})
+	case GroupEssential:
+		return "", fmt.Errorf("%w: group %q has no switch", ErrInvalidToken, group)
 	default:
 		// Unreachable (Parse refuses non-silenceable groups); fails loudly so a new
 		// group cannot silently turn nothing off.

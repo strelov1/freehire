@@ -424,7 +424,7 @@ func (r *QueriesRepository) orphanOffset(
 }
 
 // postingBackedCount picks the CountUserJobs column matching the ListUserJobs filter.
-// "viewed" and "dismissed" never reach here (their views carry no orphans), and an
+// "viewed", "saved" and "dismissed" never reach here (their views carry no orphans), and an
 // unrecognised filter reads as zero rather than as a guess.
 func postingBackedCount(row db.CountUserJobsRow, filter Filter) int64 {
 	switch filter {
@@ -434,6 +434,8 @@ func postingBackedCount(row db.CountUserJobsRow, filter Filter) int64 {
 		return row.Applied
 	case FilterBoard:
 		return row.Board
+	case FilterViewed, FilterSaved, FilterDismissed:
+		return 0
 	default:
 		return 0
 	}
