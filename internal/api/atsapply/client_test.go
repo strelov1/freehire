@@ -270,3 +270,29 @@ func TestClientResolve_RefusesToDraftForALapsedCandidate(t *testing.T) {
 		t.Fatal("resolve with no entitlement configured drafted anyway")
 	}
 }
+
+// A posting the platform answers 404 for, with no stored form to stand in, is the same closed
+// posting renderedHTML recognises from Greenhouse's redirect: it parks before any browser is
+// launched instead of retrying a posting that will never come back.
+func TestSubmit_ParksAPostingTheSchemaFetchFoundGone(t *testing.T) {
+	gone := &fakeFetcher{err: fmt.Errorf("greenhouse: %w", applyform.ErrPostingGone)}
+	c := &Client{fetchers: map[string]applyform.Fetcher{"greenhouse": gone}}
+
+	result, err := c.Submit(context.Background(), autoapply.Claimed{Provider: "greenhouse"}, nil)
+	if err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	if result.Status != autoapply.StatusParked || result.Reason != string(reasonPostingClosed) {
+		t.Errorf("result = %+v, want parked/%s", result, reasonPostingClosed)
+	}
+}
+
+// Any other schema-fetch failure (transport, 429, 5xx) stays an ordinary retryable error.
+func TestSubmit_RetriesAnyOtherSchemaFetchFailure(t *testing.T) {
+	failing := &fakeFetcher{err: errors.New("greenhouse: 503")}
+	c := &Client{fetchers: map[string]applyform.Fetcher{"greenhouse": failing}}
+
+	if _, err := c.Submit(context.Background(), autoapply.Claimed{Provider: "greenhouse"}, nil); err == nil {
+		t.Fatal("Submit: want an error for a transient schema-fetch failure, got nil")
+	}
+}

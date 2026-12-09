@@ -58,3 +58,12 @@ the same shape on any other host as a closed posting.
   with an error flag
 - **THEN** the attempt is recorded as unresolved with a reason identifying the closed posting
 - **AND** no application is submitted, and the attempt is not retried
+
+#### Scenario: The platform answers that the posting no longer exists
+
+- **WHEN** fetching a queued attempt's application form returns the platform's not-found
+  answer and no stored form for the job stands in for it
+- **THEN** the attempt is recorded as unresolved with a reason identifying the closed posting,
+  before any browser is opened
+- **AND** any other fetch failure (transport, rate limit, server error) is still retried as a
+  transient failure

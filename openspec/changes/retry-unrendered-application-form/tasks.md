@@ -12,3 +12,4 @@
       `unrecognized_form_layout` stays an ordinary error for the runner's retry budget.
 - [x] 2.2 The unscannable error names the page URL so the stored `last_error` shows it.
 - [x] 2.3 Unit tests for the URL matcher, the classifier, the error text and the park/retry split.
+- [x] 2.4 Park a posting the schema fetch reports gone (404) in Submit and both preview paths
