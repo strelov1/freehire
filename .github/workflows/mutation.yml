@@ -1,0 +1,59 @@
+name: Mutation testing
+
+# Nightly mutation testing (gremlins) over a few pure-logic packages: it changes the code
+# in small ways (flips a comparison, shifts a bound) and reports the changes no test
+# noticed. A coverage figure says a line RAN under test; a surviving mutant says no
+# assertion would notice if it were wrong.
+#
+# Informational, never a gate: schedule and manual dispatch only, no pull_request trigger,
+# and nothing here fails on a low score. Read the job summary, or the artifact for the
+# raw JSON. The package list and how to read the result: docs/agents/ci-checks.md.
+on:
+  schedule:
+    - cron: '41 3 * * *' # daily 03:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gremlins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install gremlins
+        # Pinned, and mirrored in .mise.toml: bump the two together.
+        run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0
+
+      - name: Run mutation tests
+        # Packages come from DEFAULT_PKGS in scripts/mutation.sh, the one list `make mutation`
+        # uses too. The report is Markdown, so it is also the job summary.
+        run: |
+          status=0
+          sh scripts/mutation.sh || status=$?
+          cat mutation/report.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-results
+          path: mutation/
+          retention-days: 30
+          if-no-files-found: ignore
