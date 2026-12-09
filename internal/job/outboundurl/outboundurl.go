@@ -63,10 +63,17 @@ func ApplyURL(slug string, src Src) string {
 // to it (joveo, see internal/ingest/sources/providers/joveo.md).
 var untaggedProviders = map[string]bool{"joveo": true}
 
-// TagFor is Tag for a job from source: the destination of an untaggedProviders source is
-// returned unchanged, every other one tagged.
+// isMicro1Referral reports a micro1 referral share link (see internal/ingest/sources/micro1.go):
+// it must match what micro1's share button emits, so its utm_source=referral is not overwritten.
+// A micro1 link without a referral code (an installation with none configured) is tagged as usual.
+func isMicro1Referral(source, raw string) bool {
+	return source == "micro1" && strings.Contains(raw, "referralCode=")
+}
+
+// TagFor is Tag for a job from source: the destination of an untaggedProviders source, or a
+// micro1 referral link, is returned unchanged, every other one tagged.
 func TagFor(source, raw string) string {
-	if untaggedProviders[source] {
+	if untaggedProviders[source] || isMicro1Referral(source, raw) {
 		return raw
 	}
 	return Tag(raw)
