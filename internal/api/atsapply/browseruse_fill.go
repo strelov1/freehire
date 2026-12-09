@@ -140,9 +140,10 @@ func buildTask(in buildTaskInput) string {
 }
 
 // parkedField splits a PARKED detail into the field label the agent named and the rest of the
-// reason. The label is optional: a report in the old form (reason only) yields an empty label
-// and the reason unchanged. The label is capped at 120 characters so an agent that wrote a
-// sentence where a label belongs cannot fill the candidate's screen with it.
+// reason. The label is optional: a report in the old form (reason only), or one with an empty
+// label before the separator, yields no label and the reason unchanged. The label is capped at
+// 120 characters so an agent that wrote a sentence where a label belongs cannot fill the
+// candidate's screen with it.
 func parkedField(detail string) (label, reason string) {
 	label, reason, found := strings.Cut(detail, " | ")
 	if !found {
