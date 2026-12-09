@@ -188,6 +188,38 @@ func b2f(ok bool) float64 {
 	return 0
 }
 
+// invalidAnswer lists the ways a processed answer breaks the contract the offline gate holds
+// every recording to: the synthesized fields are present, a pinned geo stays empty, and
+// enums stay inside the served vocabularies. The live recorder uses it to refuse a recording
+// the offline gate would then fail.
+func invalidAnswer(c goldenCase, e Enrichment) []string {
+	var problems []string
+	if e.Summary == "" {
+		problems = append(problems, "summary is empty: it is the one synthesized field and must always be produced")
+	}
+	if e.Category == "" {
+		problems = append(problems, "category is empty: it is always asked (#4412)")
+	}
+	if c.Input.GeoPinned && (len(e.Regions) > 0 || len(e.Countries) > 0) {
+		problems = append(problems, fmt.Sprintf("geo is pinned yet the answer carries regions=%v countries=%v", e.Regions, e.Countries))
+	}
+	for field, pair := range map[string]struct {
+		value string
+		vocab []string
+	}{
+		"category":      {e.Category, vocab.CategoryValues},
+		"company_type":  {e.CompanyType, vocab.CompanyTypeValues},
+		"company_size":  {e.CompanySize, vocab.CompanySizeValues},
+		"relocation":    {e.Relocation, vocab.RelocationValues},
+		"salary_period": {e.SalaryPeriod, vocab.SalaryPeriodValues},
+	} {
+		if pair.value != "" && !slices.Contains(pair.vocab, pair.value) {
+			problems = append(problems, fmt.Sprintf("%s = %q is outside its vocabulary", field, pair.value))
+		}
+	}
+	return problems
+}
+
 // TestGolden_RecordedAnswers is the offline gate: every recorded answer must parse, pass
 // Validate, stay inside the served vocabularies, and still earn its recorded score.
 func TestGolden_RecordedAnswers(t *testing.T) {
@@ -205,28 +237,8 @@ func TestGolden_RecordedAnswers(t *testing.T) {
 				t.Fatalf("recorded answer no longer processes: %v\nanswer: %s", err, c.Recorded)
 			}
 
-			if e.Summary == "" {
-				t.Error("summary is empty: it is the one synthesized field and must always be produced")
-			}
-			if e.Category == "" {
-				t.Error("category is empty: it is always asked (#4412)")
-			}
-			if c.Input.GeoPinned && (len(e.Regions) > 0 || len(e.Countries) > 0) {
-				t.Errorf("geo is pinned yet the answer carries regions=%v countries=%v", e.Regions, e.Countries)
-			}
-			for field, pair := range map[string]struct {
-				value string
-				vocab []string
-			}{
-				"category":      {e.Category, vocab.CategoryValues},
-				"company_type":  {e.CompanyType, vocab.CompanyTypeValues},
-				"company_size":  {e.CompanySize, vocab.CompanySizeValues},
-				"relocation":    {e.Relocation, vocab.RelocationValues},
-				"salary_period": {e.SalaryPeriod, vocab.SalaryPeriodValues},
-			} {
-				if pair.value != "" && !slices.Contains(pair.vocab, pair.value) {
-					t.Errorf("%s = %q is outside its vocabulary", field, pair.value)
-				}
+			for _, problem := range invalidAnswer(c, e) {
+				t.Error(problem)
 			}
 
 			got := scoreGolden(c, e)
@@ -249,5 +261,22 @@ func TestGolden_ScoringHasTeeth(t *testing.T) {
 		if tooWeak(c) {
 			t.Errorf("%s: an empty enrichment reaches the floor %.2f; the case is too weak", c.Name, c.Floor)
 		}
+	}
+}
+
+// TestGolden_InvalidAnswerCatchesEmptySummary keeps the recorder's guard honest: a live
+// answer with no summary must be refused, not recorded.
+func TestGolden_InvalidAnswerCatchesEmptySummary(t *testing.T) {
+	c := loadGolden(t).Cases[0]
+	e, err := processGolden(c.Recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := invalidAnswer(c, e); len(got) != 0 {
+		t.Fatalf("the recorded answer should be valid, got %v", got)
+	}
+	e.Summary = ""
+	if len(invalidAnswer(c, e)) == 0 {
+		t.Error("an empty summary was not flagged")
 	}
 }

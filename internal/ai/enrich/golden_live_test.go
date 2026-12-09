@@ -56,6 +56,12 @@ func TestLive_GoldenEval(t *testing.T) {
 			scored = append(scored, evalkit.Case{Name: gc.Name})
 			continue
 		}
+		if problems := invalidAnswer(*gc, e); len(problems) > 0 {
+			// Not recorded: the offline gate would fail on it.
+			t.Logf("%s: answer not recorded: %v", gc.Name, problems)
+			scored = append(scored, evalkit.Case{Name: gc.Name})
+			continue
+		}
 		sc := scoreGolden(*gc, e)
 		prev := *gc
 		gc.Recorded, gc.Floor = raw, sc.Score()
