@@ -26,10 +26,10 @@ import (
 //
 //	export const SENIORITY_VALUES = ['intern', …] as const;
 //	export type Seniority = (typeof SENIORITY_VALUES)[number];
-func emitVocab(typeName, constName string, values []string) string {
+func emitVocab[S ~string](typeName, constName string, values []S) string {
 	quoted := make([]string, len(values))
 	for i, v := range values {
-		quoted[i] = "'" + v + "'"
+		quoted[i] = "'" + string(v) + "'"
 	}
 	var b strings.Builder
 	b.WriteString("export const " + constName + " = [" + strings.Join(quoted, ", ") + "] as const;\n")
@@ -121,7 +121,7 @@ func emitStageGroups(groups []userjob.Group) string {
 	for _, g := range groups {
 		stages := make([]string, len(g.Stages))
 		for i, s := range g.Stages {
-			stages[i] = quoteTS(s)
+			stages[i] = quoteTS(string(s))
 		}
 		b.WriteString("  { id: " + quoteTS(g.ID) +
 			", label: " + quoteTS(g.Label) +
@@ -150,7 +150,7 @@ func emitSignalStages(signals []string) string {
 	b.WriteString("export const SIGNAL_STAGE = {\n")
 	for _, s := range sorted {
 		stage, advances := mailclassify.StageFor(mailclassify.StatusSignal(s))
-		b.WriteString("  " + quoteTS(s) + ": { stage: " + quoteTS(stage) +
+		b.WriteString("  " + quoteTS(s) + ": { stage: " + quoteTS(string(stage)) +
 			", advances: " + strconv.FormatBool(advances) + " },\n")
 	}
 	b.WriteString("} as const;\n")
@@ -210,7 +210,7 @@ func genVocab() string {
 	// labelled but ungrouped.
 	stageLabels := make(map[string]string, len(userjob.Stages))
 	for _, s := range userjob.Stages {
-		stageLabels[s] = userjob.Label(s)
+		stageLabels[string(s)] = userjob.Label(s)
 	}
 	b.WriteString(emitMap("StageLabels", "STAGE_LABELS", stageLabels))
 	b.WriteString(emitStageGroups(userjob.Groups))
