@@ -376,14 +376,13 @@
          badges, so the dates read here instead — a caption under the title rather than
          right-aligned, which on one phone-width column would only look adrift. -->
 
-    <!-- The metadata on one line, the compact actions on the next. They used to share a
-         wrapping row with the strip pushed right, but a phone never has room for both, so
-         the strip always wrapped and hung off the right edge with a hole to its left. On a
-         line of its own the icons start at the column's edge and the link out takes the
-         far end (its own `max-lg:ml-auto` in JobActionStrip). -->
-    <div class="flex flex-col gap-1 border-b border-border pb-2 lg:hidden">
+    <!-- The dates on the left, the icon-only actions pushed to the right edge of the same
+         row, lined up with the facts card's values below. When the row is too narrow (a
+         second date, the link out, a small phone) the strip wraps onto a line of its own
+         and stays right-aligned, so it never hangs mid-row with a hole beside it. -->
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2 lg:hidden">
       <JobPostingMeta {job} className="flex min-w-0 flex-wrap gap-y-1" />
-      <JobActionStrip className="-mx-2 flex flex-wrap" iconOnly {...strip} />
+      <JobActionStrip className="-mr-2 ml-auto flex max-w-full flex-wrap justify-end" iconOnly {...strip} />
     </div>
 
     <JobAsides {job} onTailor={() => void tailor.start()} />
