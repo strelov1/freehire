@@ -193,7 +193,7 @@ func (h *referralHandlers) CreateReferralRequest(ctx context.Context, req *apige
 		SeekerUserID:    userID,
 		CompanySlug:     req.CompanySlug.Or(""),
 		JobID:           jobID,
-		CVKind:          req.CvKind.Or(""),
+		CVKind:          referral.CVKind(req.CvKind.Or("")),
 		CVID:            cvID,
 		LinkedInURL:     req.LinkedinURL.Or(""),
 		ContactTelegram: req.ContactTelegram.Or(""),

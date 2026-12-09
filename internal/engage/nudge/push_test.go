@@ -125,7 +125,7 @@ func TestPushNotifier_JobClosed_RendersTitleBodyAndSlug(t *testing.T) {
 
 func TestPushNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 	cases := []struct {
-		kind      string
+		kind      Kind
 		wantTitle string
 	}{
 		{KindAutoApplySubmitted, "🎉 Application submitted"},
@@ -134,7 +134,7 @@ func TestPushNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 		{KindAutoApplyReviewReady, "📝 Ready to send"},
 	}
 	for _, c := range cases {
-		t.Run(c.kind+"/single", func(t *testing.T) {
+		t.Run(string(c.kind)+"/single", func(t *testing.T) {
 			lister := &fakePushTokenLister{tokens: map[int64][]db.UserPushToken{42: {{Token: "tok-1"}}}}
 			transport := &fakePushTransport{}
 			n := NewPushNotifier(lister, transport)
@@ -157,7 +157,7 @@ func TestPushNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 				t.Errorf("data[slug] = %q, want %q", got.data["slug"], "go-dev-acme")
 			}
 		})
-		t.Run(c.kind+"/batch", func(t *testing.T) {
+		t.Run(string(c.kind)+"/batch", func(t *testing.T) {
 			lister := &fakePushTokenLister{tokens: map[int64][]db.UserPushToken{42: {{Token: "tok-1"}}}}
 			transport := &fakePushTransport{}
 			n := NewPushNotifier(lister, transport)

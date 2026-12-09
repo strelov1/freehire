@@ -38,10 +38,13 @@ const (
 	RequestDeclined  = "declined"
 )
 
-// CV attachment kinds: the seeker's stored original résumé, or a builder CV (cv_id).
+// CVKind is what a referral request attaches: the seeker's stored original résumé, or a
+// builder CV (cv_id).
+type CVKind string
+
 const (
-	CVOriginal = "original"
-	CVBuilt    = "built"
+	CVOriginal CVKind = "original"
+	CVBuilt    CVKind = "built"
 )
 
 // Sentinel errors, mapped to HTTP statuses by the handler.
@@ -140,7 +143,7 @@ type Request struct {
 	// fall back to the slug.
 	CompanyName string
 	JobID       *int64
-	CVKind      string
+	CVKind      CVKind
 	CVID        *uuid.UUID
 	// LinkedInURL is the seeker's own profile, shown to the referrer in the inbox alongside
 	// the contact channels. Required and shape-validated at submission.
@@ -176,7 +179,7 @@ type RequestInput struct {
 	SeekerUserID    int64
 	CompanySlug     string
 	JobID           *int64
-	CVKind          string
+	CVKind          CVKind
 	CVID            *uuid.UUID
 	LinkedInURL     string
 	ContactTelegram string
