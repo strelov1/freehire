@@ -1,6 +1,7 @@
 package atsapply
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,7 +25,7 @@ func taskValue(f MergedField, resolved ResolvedField, answers map[string]string)
 	case isPhoneField(f):
 		return normalizePhoneE164(resolved.Value, answers["location"])
 	case isNumberField(f):
-		return salaryNumber(resolved.Value)
+		return salaryTaskValue(resolved.Value)
 	case isLocationField(f):
 		return firstLocation(resolved.Value)
 	}
@@ -64,6 +65,11 @@ func normalizePhoneE164(phone, profileLocation string) string {
 	phone = strings.TrimSpace(phone)
 	if phone == "" {
 		return ""
+	}
+	// An extension is part of the number as typed and not this function's to rewrite:
+	// "+1 415 555 0100 ext. 22" would otherwise have 22 welded onto the number.
+	if hasPhoneExtension(phone) {
+		return phone
 	}
 	// A value carrying its own +country code is the candidate's own statement, kept as typed
 	// (separators removed), whichever country the profile names.
@@ -137,12 +143,16 @@ func firstLocation(profileLocation string) string {
 // salaryNumber strips a salary figure to the bare number a number input takes. It rewrites
 // only a value that IS a figure followed by at most a currency and a pay period — "25000
 // GBP/year" is 25000 — and leaves any other text alone: a free-text answer is never turned
-// into a number. A decimal dot is never a separator: whether "30.000" is 30k or 30 cannot be
-// known here, so a figure with one is left alone rather than guessed.
+// into a number. A decimal dot or a decimal comma is never a separator: whether "30.000" is
+// 30k or 30 cannot be known, and "25000,50" is not 2500050. Commas go only when they are
+// validated thousands groups ("30,000").
 func salaryNumber(value string) string {
 	value = strings.TrimSpace(value)
 	figure, tail := splitFigure(value)
-	if figure == "" {
+	if figure == "" || strings.Contains(figure, ".") {
+		return value
+	}
+	if strings.Contains(figure, ",") && !thousandsGrouped(strings.Split(figure, " ")[0]) {
 		return value
 	}
 	if tail != "" && !currencyOrPeriod(tail) {
@@ -174,31 +184,78 @@ func isDigitByte(b byte) bool {
 }
 
 // currencyOrPeriod reports whether s is currency codes and pay-period words only
-// ("GBP/year", "USD per year", "USD").
+// ("GBP/year", "USD per year", "USD"), with at least one of them. Anything else — "max",
+// "%", "bonus" — is a qualifier the candidate wrote and leaves the value alone.
 func currencyOrPeriod(s string) bool {
-	// A range or a second figure is not one figure's unit.
-	if strings.ContainsAny(s, "0123456789") {
+	if strings.ContainsAny(s, "0123456789%") {
 		return false
 	}
-	for _, tok := range strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) }) {
+	toks := strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) })
+	if len(toks) == 0 {
+		return false
+	}
+	for _, tok := range toks {
 		lower := strings.ToLower(tok)
-		if _, isPeriod := payPeriodWords[lower]; !isPeriod && lower != "per" && !isCurrencyCode(strings.ToUpper(tok)) {
-			return false
-		}
-	}
-	return s != ""
-}
-
-// isCurrencyCode reports whether tok is an ISO-4217-style code, what formatDesiredSalary
-// (screeninganswers/display.go) writes after a figure.
-func isCurrencyCode(tok string) bool {
-	if len(tok) != 3 {
-		return false
-	}
-	for _, r := range tok {
-		if r < 'A' || r > 'Z' {
+		_, isPeriod := payPeriodWords[lower]
+		if !isPeriod && lower != "per" && !knownCurrencies[strings.ToUpper(tok)] {
 			return false
 		}
 	}
 	return true
+}
+
+// hasPhoneExtension reports whether a phone carries an extension marker, so the number is left
+// as typed: the extension is part of how the candidate wrote it.
+func hasPhoneExtension(phone string) bool {
+	lower := strings.ToLower(phone)
+	return strings.Contains(lower, "ext") || strings.Contains(lower, " x")
+}
+
+// thousandsGrouped reports whether every comma in figure separates groups of three digits, the
+// one comma layout that can be removed without changing the figure. A comma followed by two
+// digits is a decimal comma ("25000,50"), not a group: removing it would multiply the figure.
+func thousandsGrouped(figure string) bool {
+	groups := strings.Split(figure, ",")
+	if len(groups) < 2 {
+		return false
+	}
+	for i, group := range groups {
+		if i > 0 && len(group) != 3 {
+			return false
+		}
+		if strings.Trim(group, "0123456789") != "" {
+			return false
+		}
+	}
+	return true
+}
+
+// knownCurrencies are the codes a salary figure may carry. A closed list on purpose: "max"
+// has the shape of a code and is a qualifier the candidate wrote, not a unit.
+var knownCurrencies = map[string]bool{
+	"USD": true, "EUR": true, "GBP": true, "CAD": true, "AUD": true, "NZD": true,
+	"CHF": true, "JPY": true, "CNY": true, "INR": true, "BRL": true, "MXN": true,
+	"ZAR": true, "SEK": true, "NOK": true, "DKK": true, "PLN": true, "CZK": true,
+	"HUF": true, "TRY": true, "ILS": true, "AED": true, "SAR": true, "EGP": true,
+	"PKR": true, "BDT": true, "NGN": true, "KES": true, "UAH": true, "RUB": true,
+	"SGD": true, "HKD": true, "KRW": true, "TWD": true, "VND": true, "THB": true,
+	"IDR": true, "PHP": true, "MYR": true, "RON": true, "BGN": true, "HRK": true,
+}
+
+// salaryTaskValue is what a number input is handed: the bare figure, plus the currency the
+// candidate stated it in when there is one. A number input cannot carry a currency, so
+// dropping one silently would let "60000 USD" fill a field the form pays in GBP with no one
+// the wiser. The agent reads the form and parks if its currency differs from the stated one;
+// this package cannot see the label's currency and must not guess at it.
+func salaryTaskValue(value string) string {
+	figure := salaryNumber(value)
+	if figure == value {
+		return value
+	}
+	for _, tok := range strings.FieldsFunc(value, func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if code := strings.ToUpper(tok); knownCurrencies[code] {
+			return fmt.Sprintf("%s — the candidate stated this figure in %s: if the form's field is in a different currency, park rather than convert", figure, code)
+		}
+	}
+	return figure
 }

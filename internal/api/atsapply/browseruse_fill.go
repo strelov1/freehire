@@ -131,7 +131,7 @@ func buildTask(in buildTaskInput) string {
 	b.WriteString("Format rules, so the page accepts a value that is correct but written a way it does not take:\n")
 	b.WriteString("- Location: if the field is an autocomplete and offers no EXACT match for the value, you may choose the offered suggestion that names the SAME city in the SAME country (e.g. it adds a state or region the value did not carry). Never choose a suggestion naming a different city or a different country; if none names the same city and country, park.\n")
 	b.WriteString("- Text length: if the field has a maximum length (its maxlength attribute or a visible character counter) shorter than the value, and the field is a headline, summary, bio or similar free-text field rather than the answer to a specific question, type the value truncated to that maximum. For any other field, park instead of truncating.\n")
-	b.WriteString("- Phone and salary values above are already written for the field where this could be done; type them exactly as given, and if the page still will not accept one, park naming that field rather than altering the number.\n\n")
+	b.WriteString("- Phone and salary values above are already written for the field where this could be done; type them exactly as given, and if the page still will not accept one, park naming that field rather than altering the number. A salary line that names a currency is a fact about the figure, not text to type: enter the figure alone, and if the field is in a different currency, park.\n\n")
 	b.WriteString("End your final answer with exactly one of these three lines, verbatim, as the LAST line of your response and nothing after it:\n")
 	b.WriteString(string(outcomeConfirmed) + ": <the exact confirmation text or message you saw after submitting>\n")
 	b.WriteString(string(outcomeUnconfirmed) + "\n")
@@ -154,8 +154,8 @@ func parkedField(detail string) (label, reason string) {
 	if label == "" {
 		return "", detail
 	}
-	if len(label) > 120 {
-		label = label[:120]
+	if r := []rune(label); len(r) > 120 {
+		label = string(r[:120])
 	}
 	return label, strings.TrimSpace(reason)
 }

@@ -29,6 +29,10 @@ func TestNormalizePhoneE164(t *testing.T) {
 		{"a city alone still names its country", "0508429279", "Riyadh", "+966508429279"},
 		{"a bare national number is prefixed too", "508429279", "Riyadh, Saudi Arabia", "+966508429279"},
 		{"letters kept: an already-typed ext or a vanity number is not ours to parse", "555-0100 ext. 22", "United States", "555-0100 ext. 22"},
+		// An extension must never be welded onto the number: +1 415 555 0100 ext. 22 is not the
+		// number +1415555010022.
+		{"international with an extension is kept whole", "+1 415 555 0100 ext. 22", "United States", "+1 415 555 0100 ext. 22"},
+		{"extension marker x is kept whole", "+44 7400 123456 x99", "United Kingdom", "+44 7400 123456 x99"},
 		{"too short to be a phone keeps value", "12", "United States", "12"},
 		{"GB drops the trunk 0", "07400 123456", "London, United Kingdom", "+447400123456"},
 		{"Egypt", "01012345678", "Cairo, Egypt", "+201012345678"},
@@ -76,6 +80,14 @@ func TestNormalizeSalaryNumber(t *testing.T) {
 		{"negotiable, around 60k", "negotiable, around 60k"},
 		{"", ""},
 		{"60000 USD/year - 80000 USD/year", "60000 USD/year - 80000 USD/year"},
+		// A comma followed by two digits is a decimal comma, not a thousands group: 25000,50 is
+		// not 2500050. Left alone rather than turned into a salary a hundred times too large.
+		{"25000,50 EUR/year", "25000,50 EUR/year"},
+		{"30,5", "30,5"},
+		// A qualifier is not a unit: "max" is three uppercase letters, "%" tokenizes to nothing.
+		{"5 max", "5 max"},
+		{"5%", "5%"},
+		{"5000 + bonus", "5000 + bonus"},
 	}
 	for _, tc := range cases {
 		if got := salaryNumber(tc.in); got != tc.want {
@@ -85,7 +97,8 @@ func TestNormalizeSalaryNumber(t *testing.T) {
 }
 
 // The value the agent is told to type is normalized per field: a phone in E.164, a salary
-// in a number input as a bare figure, a multi-city location reduced to its first city.
+// in a number input as a bare figure, a multi-city location reduced to its first city. The
+// merged fields carry Kind: "number", since taskValue reads it from there, not from the plan.
 func TestBuildTask_TypesNormalizedValues(t *testing.T) {
 	plan := Plan{Fields: []ResolvedField{
 		{ID: "phone", Kind: "text", Value: "0508429279"},
@@ -94,41 +107,57 @@ func TestBuildTask_TypesNormalizedValues(t *testing.T) {
 		{ID: "first_name", Kind: "text", Value: "Ada"},
 	}}
 	merged := []MergedField{
-		{ID: "phone", Label: "Phone"},
-		{ID: "question_1", Label: "Salary Expectations"},
-		{ID: "candidate-location", Label: "Location"},
-		{ID: "first_name", Label: "First name"},
+		{ID: "phone", Label: "Phone", Kind: "text"},
+		{ID: "question_1", Label: "Salary Expectations", Kind: "number"},
+		{ID: "candidate-location", Label: "Location", Kind: "text"},
+		{ID: "first_name", Label: "First name", Kind: "text"},
 	}
 	answers := map[string]string{"location": "Riyadh, Saudi Arabia / Cairo, Egypt"}
 
 	task := buildTask(buildTaskInput{Plan: plan, Merged: merged, ApplyURL: "https://example.com/apply", Answers: answers})
 
 	for _, want := range []string{
-		`"Phone" (id "phone"): +966508429279`,
-		`(id "question_1"): 25000`,
-		`"Location" (id "candidate-location"): Riyadh, Saudi Arabia`,
-		`"First name" (id "first_name"): Ada`,
+		`- "Phone" (id "phone"): +966508429279` + "\n",
+		`- "Salary Expectations" (id "question_1"): 25000 — the candidate stated this figure in GBP: if the form's field is in a different currency, park rather than convert` + "\n",
+		`- "Location" (id "candidate-location"): Riyadh, Saudi Arabia` + "\n",
+		`- "First name" (id "first_name"): Ada` + "\n",
 	} {
 		if !strings.Contains(task, want) {
-			t.Errorf("task missing %q\n---\n%s", want, task)
+			t.Errorf("task missing the whole line %q\n---\n%s", want, task)
 		}
 	}
-	if strings.Contains(task, "Cairo") {
-		t.Errorf("task should send the agent one city, not the multi-city profile string:\n%s", task)
+	if strings.Contains(task, "Cairo") || strings.Contains(task, "GBP/year") {
+		t.Errorf("task should send one city and a bare figure:\n%s", task)
 	}
 }
 
-// A number input gets the bare figure; the candidate's currency and period are not typed into
-// it. A value that is not a figure is left alone rather than squeezed into a number.
+// A number input gets the bare figure and, when one was stated, its currency: a number input
+// cannot carry a currency, so the agent is told to park rather than let a USD figure fill a
+// GBP field. A value that is not a plain figure keeps its meaning.
+// The merged field carries Kind "number", or the test would pass without ever normalizing.
 func TestBuildTask_NumberInputGetsTheBareFigure(t *testing.T) {
 	plan := Plan{Fields: []ResolvedField{
-		{ID: "q", Kind: "number", Value: "5000 USD/month"},
-		{ID: "q2", Kind: "number", Value: "negotiable"},
+		{ID: "q_yearly", Kind: "number", Value: "60000 USD/year"},
+		{ID: "q_text", Kind: "number", Value: "negotiable"},
+		{ID: "q_comma", Kind: "number", Value: "25000,50 EUR/year"},
 	}}
-	merged := []MergedField{{ID: "q", Label: "What is your expected yearly salary?"}, {ID: "q", Label: "Other"}}
+	merged := []MergedField{
+		{ID: "q_yearly", Label: "What is your expected yearly salary?", Kind: "number"},
+		{ID: "q_text", Label: "Other", Kind: "number"},
+		{ID: "q_comma", Label: "Salary expectations", Kind: "number"},
+	}
 	task := buildTask(buildTaskInput{Plan: plan, Merged: merged})
-	if !strings.Contains(task, `(id "q"): 5000`) || !strings.Contains(task, `(id "q2"): negotiable`) {
-		t.Errorf("task = %s", task)
+	for _, want := range []string{
+		`(id "q_yearly"): 60000 — the candidate stated this figure in USD: if the form's field is in a different currency, park rather than convert` + "\n",
+		`(id "q_text"): negotiable` + "\n",
+		`(id "q_comma"): 25000,50 EUR/year` + "\n",
+	} {
+		if !strings.Contains(task, want) {
+			t.Errorf("task missing the whole line %q\n---\n%s", want, task)
+		}
+	}
+	if strings.Contains(task, "2500050") {
+		t.Errorf("a decimal comma was read as a thousands group:\n%s", task)
 	}
 }
 
@@ -152,6 +181,8 @@ func TestParkedField(t *testing.T) {
 		{"an empty label is no label", " | the form would not take it", "", " | the form would not take it"},
 		{"a separator inside the reason keeps only the first split", "Salary | the field wanted 25000 | I did not submit", "Salary", "the field wanted 25000 | I did not submit"},
 		{"label bounded", strings.Repeat("L", 300) + " | why", strings.Repeat("L", 120), "why"},
+		// The cap counts characters: cutting inside a multi-byte one leaves invalid UTF-8.
+		{"label cap counts runes", strings.Repeat("я", 300) + " | why", strings.Repeat("я", 120), "why"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -189,5 +220,16 @@ func TestResultForParkedReport_ACaptchaRefusalNamesNoField(t *testing.T) {
 	res := resultForParkedReport("Captcha | There was an error verifying your application. Please try again.")
 	if res.Status != autoapply.StatusCaptchaRefused || len(res.Unmapped) != 0 {
 		t.Errorf("res = %+v, want a captcha refusal with no named field", res)
+	}
+}
+
+// A figure with no stated currency is sent bare, with nothing for the agent to compare.
+func TestBuildTask_NumberWithoutCurrencyIsSentBare(t *testing.T) {
+	task := buildTask(buildTaskInput{
+		Plan:   Plan{Fields: []ResolvedField{{ID: "yoe", Kind: "number", Value: "5"}}},
+		Merged: []MergedField{{ID: "yoe", Label: "Years of experience", Kind: "number"}},
+	})
+	if !strings.Contains(task, `(id "yoe"): 5`+"\n") || strings.Contains(task, "stated this figure in") {
+		t.Errorf("task = %s", task)
 	}
 }
