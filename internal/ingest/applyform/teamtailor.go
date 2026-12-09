@@ -50,7 +50,7 @@ func teamtailorFields(form *html.Node) []Field {
 		// <input type=file> in the page (JavaScript creates it once the dropzone
 		// initializes), and that hidden input is what later receives the uploaded file's
 		// remote URL. Skipping it would drop the upload from the form entirely.
-		if (attr(c, "type") == "hidden" || attr(c, "disabled") != "") && !teamtailorDropzoneInput(c) {
+		if (attr(c, "type") == "hidden" || hasAttr(c, "disabled")) && !teamtailorDropzoneInput(c) {
 			continue
 		}
 		if _, seen := byName[name]; !seen {

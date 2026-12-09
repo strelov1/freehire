@@ -93,11 +93,16 @@ func TestTeamtailorFormResolvesWithoutGuessing(t *testing.T) {
 
 	plan := Resolve(merged, answers, false)
 
-	for _, id := range []string{"candidate[first_name]", "candidate[last_name]", "candidate[email]", "candidate[phone]"} {
+	// Exact values, not just non-empty ones: a first/last-name mapping swapped would otherwise
+	// pass and hand the agent the wrong name on every application.
+	for id, want := range map[string]string{
+		"candidate[first_name]": "Ada", "candidate[last_name]": "Lovelace",
+		"candidate[email]": "ada@example.com", "candidate[phone]": "+15550100",
+	} {
 		f := mergedField(t, merged, id)
 		got, _, ok := resolveOne(f, answers, false)
-		if !ok || got.Value == "" {
-			t.Errorf("%s did not resolve: %+v", id, got)
+		if !ok || got.Value != want {
+			t.Errorf("%s resolved to %+v, %v; want %q", id, got, ok, want)
 		}
 	}
 	for _, id := range []string{"candidate[answers_attributes][0][boolean]", "candidate[answers_attributes][5][choice]", "candidate[answers_attributes][7][text]"} {

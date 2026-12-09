@@ -191,6 +191,27 @@ func TestFromTeamtailorReadsADropzoneAsAFileField(t *testing.T) {
 	}
 }
 
+// `disabled` is a boolean attribute: the page may write it bare, and reading its VALUE
+// cannot tell "disabled" from "not disabled". A disabled control is one the candidate cannot
+// answer, so it is not a question — but a dropzone's own input is still the résumé upload.
+func TestFromTeamtailorSkipsABareDisabledControl(t *testing.T) {
+	doc, _ := html.Parse(strings.NewReader(`<form id="job-application-form">
+		<label for="q">Years of experience</label>
+		<input type="text" name="candidate[answers_attributes][0][text]" id="q" disabled>
+		<label for="r">Upload resume</label>
+		<input type="hidden" name="candidate[resume_remote_url]" id="r" disabled data-forms--inputs--upload-preview-target="urlInput">
+	</form>`))
+
+	form := FromTeamtailor(doc)
+	if len(form.Fields) != 1 || form.Fields[0].ID != "candidate[resume_remote_url]" || form.Fields[0].Type != TypeFile {
+		var ids []string
+		for _, f := range form.Fields {
+			ids = append(ids, f.ID+"="+string(f.Type))
+		}
+		t.Errorf("fields = %v, want only the dropzone's upload", ids)
+	}
+}
+
 func TestFromTeamtailorOnAPageWithoutAForm(t *testing.T) {
 	doc, _ := html.Parse(strings.NewReader("<html><body><p>Posting closed</p></body></html>"))
 	if got := FromTeamtailor(doc); len(got.Fields) != 0 {
@@ -299,6 +320,16 @@ func TestTeamtailorDisplayFilesTheStandardFieldsAmongTheBasics(t *testing.T) {
 	}
 	if n := len(d.Questions); n != 13 {
 		t.Errorf("listed %d questions, want the 13 employer questions: %v", n, questionTexts(d))
+	}
+	// The consent boxes are legal boilerplate, not a basic the candidate prepares: left in, the
+	// whole SMS paragraph sits on the job page beside "Email".
+	for _, basic := range d.Basics {
+		if strings.Contains(strings.ToLower(basic), "phone number") || strings.Contains(basic, "consent") {
+			t.Errorf("a consent box reached the basics line: %q", basic)
+		}
+	}
+	if len(d.Basics) != 7 {
+		t.Errorf("basics = %v, want the seven standard fields", d.Basics)
 	}
 	essay := findQuestion(t, d, "How would you describe yourself: introverted or extroverted? Please explain why.")
 	if !essay.Required || essay.Answer != "written answer" {

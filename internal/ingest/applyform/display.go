@@ -156,7 +156,11 @@ func (f Form) ForDisplay() Display {
 		// left in, that paragraph sits in the standard-fields line beside "Email".
 		//
 		// It stays in the store. Anything that eventually FILLS a form has to tick it.
-		case strings.HasPrefix(field.ID, "consent["):
+		//
+		// Teamtailor's is `candidate[consent_given…]` rather than `consent[`: one box is the
+		// privacy notice, the other an SMS opt-in whose paragraph is not something a candidate
+		// deciding whether to apply needs to read on the job page.
+		case strings.HasPrefix(field.ID, "consent[") || strings.HasPrefix(field.ID, "candidate[consent_given"):
 			continue
 
 		// A control nothing could name cannot be described to anyone. It stays in the
