@@ -77,3 +77,28 @@ func TestSeenCache_NilRemembersNothing(t *testing.T) {
 	var c *seenCache
 	c.remember("linkedin", "1", true) // must not panic
 }
+
+// A posting saved while the first load is still reading must survive into its answer: the
+// load may have read the table before the write committed.
+func TestSeenCache_RememberDuringLoadIsKept(t *testing.T) {
+	c := newSeenCache()
+	entered, release := make(chan struct{}), make(chan struct{})
+	done := make(chan map[string]bool)
+	go func() {
+		set, err := c.get(context.Background(), "linkedin", time.Now, func(context.Context) (map[string]bool, error) {
+			close(entered)
+			<-release
+			return map[string]bool{"a": true}, nil
+		})
+		if err != nil {
+			t.Error(err)
+		}
+		done <- set
+	}()
+	<-entered
+	c.remember("linkedin", "b", false)
+	close(release)
+	if set := <-done; len(set) != 2 {
+		t.Fatalf("set = %v; want the load plus the posting remembered during it", set)
+	}
+}

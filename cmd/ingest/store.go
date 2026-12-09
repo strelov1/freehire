@@ -377,8 +377,9 @@ func (s *dbStore) saveOnce(ctx context.Context, j job.Job, form *applyform.Form,
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	// A body-less row stays out of the seen-set until its retry window passes (ExistingExternalIDs).
-	if params.Description != "" {
+	// A body-less row stays out of the seen-set until its retry window passes, and a body reused
+	// from the catalogue was not read, so it stays withheld as stale (ExistingExternalIDs).
+	if params.Description != "" && !params.BodyFromCatalogue {
 		s.seenSets.remember(params.Source, params.ExternalID, params.IsTech.Valid && params.IsTech.Bool)
 	}
 
