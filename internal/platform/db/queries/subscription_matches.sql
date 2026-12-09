@@ -161,15 +161,25 @@ candidates AS (
            OR w.query_revision <> ss.query_revision
            OR NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = w.job_id AND j.closed_at IS NULL))
 ),
+-- The whole predicate again, on the locked row: PostgreSQL re-evaluates it against the
+-- latest version of a row that changed after the scan, so a match a recording refreshed in
+-- between (new revision, new matched_at) is left pending instead of stamped on stale values.
 stale AS (
     SELECT m.subscription_id, m.job_id
     FROM subscription_matches m
     JOIN candidates c ON c.subscription_id = m.subscription_id AND c.job_id = m.job_id
+    JOIN subscriptions s ON s.id = m.subscription_id
+    JOIN saved_searches ss ON ss.id = s.saved_search_id
     WHERE m.notified_at IS NULL
       AND m.failed_at IS NULL
       AND m.expired_at IS NULL
       AND (m.claimed_at IS NULL
            OR m.claimed_at < now() - make_interval(secs => sqlc.arg(lease_seconds)::int))
+      AND (m.matched_at < now() - make_interval(secs => sqlc.arg(freshness_seconds)::int)
+           OR m.query_revision <> ss.query_revision
+           OR NOT EXISTS (
+               SELECT 1 FROM jobs j
+               WHERE j.id = m.job_id AND j.closed_at IS NULL))
     FOR UPDATE OF m SKIP LOCKED
 ),
 expired AS (
