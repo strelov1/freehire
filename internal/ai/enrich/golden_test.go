@@ -238,11 +238,15 @@ func TestGolden_RecordedAnswers(t *testing.T) {
 	}
 }
 
+// tooWeak reports whether an empty enrichment reaches the case's floor. The live recorder
+// uses it to refuse a recording that would leave TestGolden_ScoringHasTeeth failing.
+func tooWeak(c goldenCase) bool { return scoreGolden(c, Enrichment{}).Score() >= c.Floor }
+
 // TestGolden_ScoringHasTeeth guards the eval itself: an empty enrichment must not pass any
 // case that pins a field, otherwise the gate above would be green whatever the code did.
 func TestGolden_ScoringHasTeeth(t *testing.T) {
 	for _, c := range loadGolden(t).Cases {
-		if scoreGolden(c, Enrichment{}).Score() >= c.Floor {
+		if tooWeak(c) {
 			t.Errorf("%s: an empty enrichment reaches the floor %.2f; the case is too weak", c.Name, c.Floor)
 		}
 	}

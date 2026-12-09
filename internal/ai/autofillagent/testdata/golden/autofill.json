@@ -559,8 +559,8 @@
       },
       "options": [
         "Germany",
-        "Portugal",
-        "Spain"
+        "Spain",
+        "France"
       ],
       "expect": {
         "choice": ""

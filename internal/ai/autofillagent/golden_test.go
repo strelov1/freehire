@@ -165,20 +165,28 @@ func TestGolden_RecordedAnswers(t *testing.T) {
 	}
 }
 
+// tooWeak reports whether a trivial answer (an empty plan, or a declined choice) reaches the
+// case's floor, so the case could not catch a regression. The live recorder uses it to refuse
+// a recording that would leave TestGolden_ScoringHasTeeth failing.
+func tooWeak(c goldenCase) bool {
+	switch {
+	case c.Kind == "plan" && (len(c.Expect.Fills) > 0 || len(c.Expect.Widgets) > 0):
+		got, _ := scoreGolden(c, `{"fills":[]}`)
+		return got.Score() >= c.Floor
+	case c.Kind == "choose" && c.Expect.Choice != "":
+		got, _ := scoreGolden(c, `{"choice":""}`)
+		return got.Score() >= c.Floor
+	}
+	return false
+}
+
 // TestGolden_ScoringHasTeeth guards the eval itself: an answer that writes nothing must
 // not reach any plan case's floor unless the case expects nothing to be written, and a
 // declining answer must not satisfy a choose case that expects an option.
 func TestGolden_ScoringHasTeeth(t *testing.T) {
 	for _, c := range loadGolden(t).Cases {
-		switch {
-		case c.Kind == "plan" && len(c.Expect.Fills) > 0 || c.Kind == "plan" && len(c.Expect.Widgets) > 0:
-			if got, _ := scoreGolden(c, `{"fills":[]}`); got.Score() >= c.Floor {
-				t.Errorf("%s: an empty plan reaches the floor; the case is too weak", c.Name)
-			}
-		case c.Kind == "choose" && c.Expect.Choice != "":
-			if got, _ := scoreGolden(c, `{"choice":""}`); got.Score() >= c.Floor {
-				t.Errorf("%s: declining reaches the floor; the case is too weak", c.Name)
-			}
+		if tooWeak(c) {
+			t.Errorf("%s: a trivial answer reaches the floor %.2f; the case is too weak", c.Name, c.Floor)
 		}
 	}
 }

@@ -57,7 +57,13 @@ func TestLive_GoldenEval(t *testing.T) {
 			continue
 		}
 		sc := scoreGolden(*gc, e)
+		prev := *gc
 		gc.Recorded, gc.Floor = raw, sc.Score()
+		if tooWeak(*gc) {
+			// Keep the old recording: this one would fail the offline teeth check.
+			t.Logf("%s: recording not kept, a trivial answer would reach its floor", gc.Name)
+			gc.Recorded, gc.Floor = prev.Recorded, prev.Floor
+		}
 		scored = append(scored, sc)
 	}
 
