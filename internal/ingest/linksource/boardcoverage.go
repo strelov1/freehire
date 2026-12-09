@@ -372,7 +372,10 @@ func normalizeURL(raw string) string {
 		return ""
 	}
 	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
-	return host + strings.TrimSuffix(u.Path, "/")
+	if host == "" {
+		return "" // "https://:/0" parses with Host ":" but names no host
+	}
+	return host + strings.TrimRight(u.Path, "/")
 }
 
 // postingRefs returns what in a link may name the posting's id, in the order to try them: the
