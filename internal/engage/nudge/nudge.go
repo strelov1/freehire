@@ -25,6 +25,8 @@ import (
 	"log"
 	"time"
 
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/strelov1/freehire/internal/engage/batchnotify"
 	"github.com/strelov1/freehire/internal/engage/deliverywindow"
 	"github.com/strelov1/freehire/internal/engage/notify"
@@ -455,13 +457,13 @@ func (r *Runner) actionable(info db.GetNudgeForDeliveryRow) bool {
 		}
 		return silence.StateFor(stage, days, info.HasPendingSuggestion) == silence.Silent
 	case KindInterviewPrep:
-		return info.JobOpen && info.ApplicationExists && stage == "interview"
+		return info.JobOpen && info.ApplicationExists && userjob.Stage(stage) == userjob.StageInterview
 	case KindJobClosed:
 		if !info.ApplicationExists || !info.JobClosedEpisodeCurrent {
 			return false
 		}
 		_, active := silence.ThresholdDays(stage)
-		return !info.JobOpen && (active || stage == "expired")
+		return !info.JobOpen && (active || userjob.Stage(stage) == userjob.StageExpired)
 	case KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed:
 		// Permanent once matched; nothing to re-derive.
 		return true
