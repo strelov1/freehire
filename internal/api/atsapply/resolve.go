@@ -49,7 +49,12 @@ var answerKeyFor = map[string]string{
 	"address":   "location",
 	"full_name": "full_name",
 	// Recruitee's control name for the same field.
-	"name":                    "full_name",
+	"name": "full_name",
+	// Teamtailor's control names, all under candidate[...] (ingest/applyform/teamtailor.go).
+	"candidate[first_name]":   "first_name",
+	"candidate[last_name]":    "last_name",
+	"candidate[email]":        "email",
+	"candidate[phone]":        "phone",
 	"email":                   "email",
 	"phone":                   "phone",
 	"location":                "location",
@@ -158,6 +163,11 @@ var labelAnswerKeyFor = []struct {
 	{"first_name", []string{"chosen name"}, nil, nil},
 }
 
+// freeTextFacts are label-matched facts that are never one of a form's offered options. A
+// field with options whose label names one asks ABOUT it ("Do you have a preferred first
+// name?" Yes/No) rather than for it, so the fact is not a source for that field.
+var freeTextFacts = map[string]bool{"first_name": true, "phone": true, "github": true, "portfolio": true}
+
 // matchLabelAnswerKey returns the answer key a field's label matches, if any.
 func matchLabelAnswerKey(label string) (string, bool) {
 	for _, rule := range labelAnswerKeyFor {
@@ -259,11 +269,6 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 	// than falling through: the answer bank and the drafter must not supply what these
 	// declined to (a demographic value, an authorization for a country nothing here knows, a
 	// relocation "Yes" the candidate never stated).
-	// Before the keyed sources: each of these decides from the label and a structured fact.
-	// When the label is one of theirs and no fact answers it, the question PARKS here rather
-	// than falling through: the answer bank and the drafter must not supply what these
-	// declined to (a demographic value, an authorization for a country nothing here knows, a
-	// relocation "Yes" the candidate never stated).
 	if resolved, park, ok := resolveStandard(f, answers, facts); ok || park != "" {
 		return resolved, park, ok
 	}
@@ -299,7 +304,7 @@ func answerKeysFor(f MergedField) []string {
 	}
 	// An opaque id (a custom question): match its label against the known categories. An id
 	// match is more trustworthy and is never shadowed by this.
-	if key, ok := matchLabelAnswerKey(f.Label); ok {
+	if key, ok := matchLabelAnswerKey(f.Label); ok && (len(f.Options) == 0 || !freeTextFacts[key]) {
 		keys = append(keys, key)
 	}
 	// The bank: an answer given to this same question earlier. Last, so a typed fact always
