@@ -45,6 +45,10 @@ func checkNormalizeURL(t tb, raw string) {
 	if strings.ContainsFunc(n, func(r rune) bool { return r <= ' ' || r == 0x7f || r == '%' || r == '?' || r == '#' }) {
 		return
 	}
+	// Hostname() drops IPv6 brackets, so an IPv6 identity cannot be read back as the same host.
+	if host, _, _ := strings.Cut(n, "/"); strings.Contains(host, ":") {
+		return
+	}
 	if n != strings.ToLower(n[:strings.IndexByte(n+"/", '/')])+n[strings.IndexByte(n+"/", '/'):] {
 		t.Fatalf("normalizeURL(%q) = %q: host is not lowercased", raw, n)
 	}

@@ -1,6 +1,7 @@
 package atsboard
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -67,7 +68,9 @@ func FuzzPostingID(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, source, raw string) {
 		id := PostingID(source, raw)
-		if id != "" && !strings.Contains(raw, id) {
+		// The id may be read from a percent-decoded path or query, so compare against both spellings.
+		decoded, err := url.QueryUnescape(raw)
+		if id != "" && !strings.Contains(raw, id) && (err != nil || !strings.Contains(decoded, id)) {
 			t.Fatalf("PostingID(%q, %q) = %q, which the URL does not carry", source, raw, id)
 		}
 	})
