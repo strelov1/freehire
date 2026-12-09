@@ -14,58 +14,10 @@ at the cost of no second language, process, or deploy artifact. See
 `openspec/changes/archive/2026-11-25-auto-apply-worker/design.md`'s "chromedp, not a Python/Patchright sidecar"
 decision for the measurements and its caveats.
 
-**Every submission now goes through a second backend, the browser-use.com cloud agent API** (`browseruse_fill.go`,
-`openspec/changes/archive/2026-09-07-add-browseruse-atsapply-fallback`). This does not reopen the decision
-above — it is a plain HTTP client (`internal/platform/browseruse`), no second language or
-process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
-- **`browserUseProviders` is Ashby, Workable, Lever and Greenhouse; `fillProviders` is
-  empty.** Ashby and Workable have no chromedp fill path at all. Lever (2026-09-10) and
-  Greenhouse (2026-10-25) have one and were moved anyway: this host's Chrome lost their
-  invisible captchas most of the time, and it submitted every candidate's application from
-  the host's own address. Their DOM is still scanned here first, so a field the platform API
-  never declares (Greenhouse's `country`) reaches the plan the agent is handed. A white-label (unrecognized-layout) Greenhouse posting has
-  no `MergedField` schema to build a `Plan` from in the first place, since chromedp's own
-  DOM scan is what failed there; a posting with a detected reCAPTCHA footprint
-  parks with `reasonCaptchaProtected` before the executor — that would be an attempt to bypass a
-  platform's bot protection, not this backend's purpose. **Recruitee reaches a `Plan` now
-  (its schema-fetch gap is closed — see `fetchSchema`'s stored-form fallback, below) but was never added
-  here**: it is in neither `fillProviders` (no live DOM-scan built for it) nor
-  `browserUseProviders`, so a fully-resolved Recruitee `Plan` still parks with
-  `reasonSubmissionNotImplemented`, the same outcome Ashby/Workable get without the spend
-  guard's approval.
-- **Only an already fully-resolved `Plan`** (`Plan.FullyResolved()`) — this backend is
-  handed exact field values to type and never a decision about what to answer. Every
-  invariant `resolve.go`/`draft.go`/`sensitive.go`/`geography.go` already enforce (never
-  guess, sensitive-keyword gate, geography park) stays entirely upstream of this backend,
-  unchanged and unbypassed — it only ever executes what they already decided. **A résumé
-  field no longer disqualifies a plan** (`resolve.go`'s own invariant guarantees any
-  `Kind=="file"` field reaching a fully-resolved `Plan` IS the approved résumé, never an
-  arbitrary upload — see `resolveOne`): `attachResumeIfPresent` uploads the same rendered
-  PDF `Client.attachApprovedResume` already produces for the Greenhouse path into a fresh,
-  per-attempt browser-use workspace (`CreateWorkspace`/`RequestFileUpload`/`UploadFile`,
-  deleted again once the run ends — a résumé is candidate PII and outlives no attempt it
-  was rendered for), and `buildTask` points the agent at it by field id/label rather than
-  printing the local temp path a cloud VM could never read. The agent still never decides
-  WHICH file to use or what a field's value is — it only attaches the one file this backend
-  already resolved and already rendered.
-- **Confirmation is a strict marker, never inferred from narrative text.** `buildTask`
-  requires the agent's report to end in exactly one of `CONFIRMED: <text>` / `UNCONFIRMED`
-  / `PARKED: <reason>`; `parseOutcome` treats anything else — including a marker not on the
-  report's own last line — as unconfirmed, the same "ambiguous means not confirmed" rule
-  chromedp's own `fillAndSubmit` already follows for `StatusUnconfirmed`.
-- **Ships OFF by default** (`AUTO_APPLY_BROWSERUSE_ENFORCE`, a plain per-call env read, not
-  memoized — memoizing would freeze whichever value the first call saw for the rest of the
-  process, breaking `t.Setenv`-based tests the same way `add-auto-apply-eligibility-gate`'s
-  earlier `sync.OnceValue` mistake did). Unset/shadow logs what would have been attempted
-  and still parks — no execution ever runs in shadow mode, so there is no cost to observe
-  beyond the log line's own count. A separate `runSpendGuard`
-  (`AUTO_APPLY_BROWSERUSE_RUN_CAP_USD`) bounds aggregate spend, on top of the v4 API's own
-  hard per-run `maxCostUsd` cap — but despite the name, this is a **per cmd/auto-apply
-  process invocation** cap, not a calendar-day one (a fresh guard is built on every
-  invocation; nothing persists spend across runs), and it is a soft, best-effort check
-  (concurrent executions can both pass it before either records its cost), not a hard
-  ledger. Found by code review: treat the daily-sounding framing with that in mind until
-  it grows persisted state.
+**Every submission now goes through a second backend, the browser-use.com cloud agent API**
+(`browseruse_fill.go`) — its scope, the only-a-resolved-Plan rule, the strict confirmation
+markers and the default-off flag are specified in
+[browseruse-backend.md](browseruse-backend.md).
 
 ## Always true
 - **The DOM decides what exists; required is the union of DOM and API.** A field the API
