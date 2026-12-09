@@ -193,7 +193,7 @@ func TestClientResolve_SkipsDraftingForAProviderSubmitCannotHandle(t *testing.T)
 	atoms := &recordingAtomReader{}
 	c := &Client{atoms: atoms}
 
-	fields := []MergedField{{ID: "q1", Label: "Where did you hear about us?", Kind: "text", Required: true}}
+	fields := []MergedField{{ID: "q1", Label: "What interests you about this role?", Kind: "text", Required: true}}
 	plan, err := c.resolve(context.Background(), autoapply.Claimed{Provider: "ashby"}, fields, map[string]string{})
 	if err != nil {
 		t.Fatalf("resolve: %v", err)

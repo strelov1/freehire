@@ -76,10 +76,17 @@ var answerKeyFor = map[string]string{
 // hasApprovedCV (Claimed.TailoredCVID != 0) is the one fact that lets a résumé file field
 // resolve. Whether that CV can be rendered is Client.Submit's park path, not this
 // function's.
-func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool) Plan {
+//
+// facts carries what is known about THIS posting (see Facts); omitted, it is the zero value
+// and a question that needs it parks as it always did.
+func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool, facts ...Facts) Plan {
+	var fact Facts
+	if len(facts) > 0 {
+		fact = facts[0]
+	}
 	var plan Plan
 	for _, f := range fields {
-		resolved, reason, ok := resolveOne(f, answers, hasApprovedCV)
+		resolved, reason, ok := resolveOne(f, answers, hasApprovedCV, fact)
 		switch {
 		case ok:
 			plan.Fields = append(plan.Fields, resolved)
@@ -97,14 +104,17 @@ func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool
 // for custom employer questions whose opaque numeric id (Greenhouse's question_NNNNN)
 // never matches by id even when candidateprofile holds the fact.
 //
-// Deliberately narrow: "Are you authorized to work in [this posting's country]" is NOT
-// covered. authorized_countries is a list, not a yes/no for THIS country, the job's
-// location is unavailable here, and freehire-apply treats work authorization as sensitive.
-// visa_sponsorship_needed is a plain "Yes"/"No"
-// (screeninganswers.Answers.AutofillFields), so it cannot give a wrong-country answer.
+// "Are you authorized to work in [this posting's country]" is NOT a key here: its answer
+// needs the posting's country against the candidate's list, which a plain key cannot
+// express — resolveWorkAuth (standard.go) answers it. visa_sponsorship_needed is a plain
+// "Yes"/"No" (screeninganswers.Answers.AutofillFields), so it cannot give a wrong-country
+// answer.
 //
 // Enforced, not just observed: the answer bank is a second route to a label, so
 // matchBankAnswerKey refuses the same category through answertopic.Recallable.
+//
+// keywords: ALL must appear (substring, case-insensitive). anyOf: ONE must appear as a
+// whole word or phrase, unless the label carries an except term.
 var labelAnswerKeyFor = []struct {
 	answerKey string
 	keywords  []string
@@ -223,7 +233,7 @@ func matchBankAnswerKey(f MergedField) (string, bool) {
 // resolveOne resolves a single field's answer. A Multi field (checkbox group) matches at
 // most ONE option's value: AnswerSource supplies only single-value facts today (see
 // runner.go), so there is never a second candidate value.
-func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool) (ResolvedField, string, bool) {
+func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, facts Facts) (ResolvedField, string, bool) {
 	if f.Kind == "file" {
 		// Other file fields (a cover letter) have no artifact plumbing. The résumé resolves once
 		// the entry has an approved tailored CV; Value stays empty here and Client.Submit sets it
@@ -242,6 +252,20 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool) (R
 	// ungranted consent falls through to the bank like any question.
 	if resolved, ok := resolvePrivacyConsent(f, answers); ok {
 		return resolved, "", true
+	}
+
+	// Before the keyed sources: each of these decides from the label and a structured fact.
+	// When the label is one of theirs and no fact answers it, the question PARKS here rather
+	// than falling through: the answer bank and the drafter must not supply what these
+	// declined to (a demographic value, an authorization for a country nothing here knows, a
+	// relocation "Yes" the candidate never stated).
+	// Before the keyed sources: each of these decides from the label and a structured fact.
+	// When the label is one of theirs and no fact answers it, the question PARKS here rather
+	// than falling through: the answer bank and the drafter must not supply what these
+	// declined to (a demographic value, an authorization for a country nothing here knows, a
+	// relocation "Yes" the candidate never stated).
+	if resolved, park, ok := resolveStandard(f, answers, facts); ok || park != "" {
+		return resolved, park, ok
 	}
 
 	keys := answerKeysFor(f)

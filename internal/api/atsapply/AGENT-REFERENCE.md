@@ -119,15 +119,20 @@ markers and the default-off flag are specified in
 - **A custom employer question resolves three ways, in order, before it parks: id match,
   label-keyword match, then a grounded LLM draft.** `answerKeyFor` (`resolve.go`) is an
   ID-based lookup for Greenhouse's own standardized field names; `labelAnswerKeyFor` is a
-  narrow label-text fallback (today: `visa_sponsorship_needed` only — see its doc comment
-  for why "authorized to work in this country" is deliberately NOT covered the same way,
-  even though it is the same shape of gap). `ResolveWithDrafting` (`draft.go`) is the third
+  narrow label-text fallback: the screening facts and, behind an opaque id, the CONTACT
+  facts by what the label asks (see the contact-label change). "Authorized to work in this
+  country" is NOT a key — it needs the posting's country, which a plain key cannot express;
+  `resolveWorkAuth` (`standard_workauth.go`) answers it instead. `ResolveWithDrafting` (`draft.go`) is the third
   and last resort: for a required, non-sensitive, free-text/single-choice field the first
   two steps left unmapped, it asks a `Drafter` (`LLMDrafter`, `internal/platform/llm`-backed) for a
   grounded answer — ported from `freehire-apply/internal/drafting`'s pattern (single-shot
   call, sensitive-keyword gate, never an agentic loop). A drafted answer is still checked
   against the field's own offered options (`matchOption`, shared with the deterministic
   path) before it is used.
+- **The standard, non-free-text questions are answered from a structured fact, or park —
+  never by the model.** `resolveStandard` (`standard.go`) runs first for every required
+  field: answered, a park reason, or "not mine". Rules and the hazards a replay of captured
+  forms found: [standard-questions/README.md](standard-questions/README.md).
 - **A cover-letter free-text field prefers the candidate's own already-drafted letter over
   the generic `Drafter`, when one exists.** `isCoverLetterTextField` (`resolve.go`)
   recognizes the field (Greenhouse's `cover_letter_text` id, the free-text sibling of the

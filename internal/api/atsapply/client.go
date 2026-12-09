@@ -305,22 +305,23 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 // on a draft Submit would discard.
 func (c *Client) resolve(ctx context.Context, claimed autoapply.Claimed, merged []MergedField, answers map[string]string) (Plan, error) {
 	hasApprovedCV := claimed.TailoredCVID != uuid.Nil
+	facts := Facts{JobCountries: claimed.JobCountries}
 	// A nil c.atoms disables ResolveWithDrafting entirely, including cover-letter reuse even when
 	// c.letters IS configured: atoms and letters are not independent switches. Not reachable
 	// today (cmd/auto-apply/main.go wires both), so a plain deterministic Resolve.
 	if c.atoms == nil || !c.submits(claimed.Provider) {
-		return Resolve(merged, answers, hasApprovedCV), nil
+		return Resolve(merged, answers, hasApprovedCV, facts), nil
 	}
 	// Nothing left to draft needs no model, and so no paid plan: a candidate whose answers
 	// already cover the form is not parked over an entitlement this attempt never uses.
-	if plan := Resolve(merged, answers, hasApprovedCV); plan.FullyResolved() {
+	if plan := Resolve(merged, answers, hasApprovedCV, facts); plan.FullyResolved() {
 		return plan, nil
 	}
 
 	grounding, err := buildGroundingContext(ctx, c.atoms, claimed.UserID)
 	if err != nil {
 		log.Printf("atsapply: read grounding context for user %d: %v — drafting nothing for this attempt", claimed.UserID, err)
-		return Resolve(merged, answers, hasApprovedCV), nil
+		return Resolve(merged, answers, hasApprovedCV, facts), nil
 	}
 
 	// Every model call made for a person needs them on a paid plan, and this worker sits behind
@@ -332,7 +333,7 @@ func (c *Client) resolve(ctx context.Context, claimed autoapply.Claimed, merged 
 	}
 	bound := llmkey.Bind(ctx, c.llmKeys, c.llmClient, claimed.UserID, llm.Feature(tagAutoApplyDrafting))
 	drafter := NewJevSelectDrafter(NewLLMDrafter(bound), c.typesafeAPIKey)
-	return ResolveWithDrafting(ctx, merged, answers, drafter, grounding, hasApprovedCV, c.letters, claimed.UserID, claimed.JobID)
+	return ResolveWithDrafting(ctx, merged, answers, drafter, grounding, hasApprovedCV, c.letters, claimed.UserID, claimed.JobID, facts)
 }
 
 // submits reports whether Submit can complete an application on provider: through this
