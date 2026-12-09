@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/strelov1/freehire/internal/ingest/employer"
 )
 
@@ -87,12 +89,12 @@ func (f *fakeInbox) SetStage(_ context.Context, id, appID int64, st Stage) (Stag
 }
 
 type fakeMirror struct {
-	stages   []string
+	stages   []userjob.Stage
 	err      error
 	onMirror func()
 }
 
-func (m *fakeMirror) Mirror(_ context.Context, _, _ int64, stage string) (bool, error) {
+func (m *fakeMirror) Mirror(_ context.Context, _, _ int64, stage userjob.Stage) (bool, error) {
 	if m.onMirror != nil {
 		m.onMirror()
 	}
