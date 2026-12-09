@@ -3,6 +3,7 @@ package atsapply
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	aiplan "github.com/strelov1/freehire/internal/ai/plan"
@@ -129,8 +130,8 @@ func TestSubmit_AFullyResolvedStoredFormStillParksWithNoSubmitPath(t *testing.T)
 	}
 }
 
-func TestUnscannableFormResult_MapsBothReasonsToParked(t *testing.T) {
-	for _, reason := range []unscannableFormReason{reasonCaptchaProtected, reasonUnrecognizedLayout} {
+func TestUnscannableFormResult_ParksWhatNoRetryCanChange(t *testing.T) {
+	for _, reason := range []unscannableFormReason{reasonCaptchaProtected, reasonPostingClosed} {
 		result, parked := unscannableFormResult(&unscannableFormError{reason: reason})
 		if !parked {
 			t.Fatalf("unscannableFormResult(%q): parked = false, want true", reason)
@@ -138,6 +139,16 @@ func TestUnscannableFormResult_MapsBothReasonsToParked(t *testing.T) {
 		if result.Status != autoapply.StatusParked || result.Reason != string(reason) {
 			t.Errorf("unscannableFormResult(%q) = %+v, want parked/%s", reason, result, reason)
 		}
+	}
+}
+
+// A form that never rendered on the platform's own hosted page is almost always a slow
+// render, not a new layout: every one of the forms parked this way in production rendered on
+// a second look. It stays an ordinary error so the runner retries it on its budget.
+func TestUnscannableFormResult_RetriesAFormThatNeverRendered(t *testing.T) {
+	err := fmt.Errorf("render application page: %w", &unscannableFormError{reason: reasonUnrecognizedLayout, pageURL: formPageURL})
+	if result, parked := unscannableFormResult(err); parked {
+		t.Errorf("unscannableFormResult(unrecognized layout) = %+v, parked = true, want an ordinary retryable error", result)
 	}
 }
 

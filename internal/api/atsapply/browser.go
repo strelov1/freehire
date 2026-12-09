@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -55,22 +56,31 @@ func newBrowserSession(ctx context.Context, allocatorOpts []chromedp.ExecAllocat
 	return browserCtx, cancel, nil
 }
 
-// renderedHTML navigates to url, waits for readySelector (the application form, proof the
+// renderedHTML navigates to formURL, waits for readySelector (the application form, proof the
 // client-side render pass that reveals fields like Greenhouse's `country` has run), and
 // returns the rendered HTML.
 //
+// A posting the board has already closed is recognised as soon as the navigation lands,
+// from where it landed (postingClosedURL), and returned as an *unscannableFormError without
+// waiting for a form that will never render.
+//
 // If the probe's own pageLoadTimeout elapses, it spends up to classifyTimeout MORE capturing
-// the current HTML and classifying it (classifyUnscannableForm), returning an
-// *unscannableFormError so Client.Submit can park the attempt. Any OTHER failure (DNS,
-// connection refused, crashed tab) propagates as an ordinary error: parking it would hide an
-// attempt a retry might have completed.
-func renderedHTML(ctx context.Context, url, readySelector string) (string, error) {
+// the current page and classifying it (classifyUnscannableForm), returning an
+// *unscannableFormError. Any OTHER failure (DNS, connection refused, crashed tab) propagates
+// as an ordinary error.
+func renderedHTML(ctx context.Context, formURL, readySelector string) (string, error) {
 	probeCtx, probeCancel := context.WithTimeout(ctx, pageLoadTimeout)
 	var pageHTML string
-	err := chromedp.Do(probeCtx,
-		chromedp.Navigate(url),
-		chromedp.WaitVisible(chromedp.ID(readySelector)),
-	)
+	err := chromedp.Do(probeCtx, chromedp.Navigate(formURL))
+	if err == nil {
+		// A redirect is followed before Navigate returns, so the location is already final.
+		landed, locErr := chromedp.Run(probeCtx, chromedp.Location())
+		if locErr == nil && postingClosedURL(landed) {
+			probeCancel()
+			return "", &unscannableFormError{reason: reasonPostingClosed, pageURL: landed}
+		}
+		err = chromedp.Do(probeCtx, chromedp.WaitVisible(chromedp.ID(readySelector)))
+	}
 	if err == nil {
 		pageHTML, err = chromedp.Run(probeCtx, chromedp.OuterHTML("html"))
 	}
@@ -94,11 +104,13 @@ func renderedHTML(ctx context.Context, url, readySelector string) (string, error
 		// navigated away or crashed.
 		return "", err
 	}
-	return "", &unscannableFormError{reason: classifyUnscannableForm(currentHTML)}
+	// Best effort: the URL only names the page in the stored error and spots a late redirect
+	// to a closed posting; the HTML alone still classifies the page if it is unavailable.
+	currentURL, _ := chromedp.Run(classifyCtx, chromedp.Location())
+	return "", &unscannableFormError{reason: classifyUnscannableForm(currentURL, currentHTML), pageURL: currentURL}
 }
 
-// unscannableFormReason classifies why a Greenhouse posting's application form could not be
-// scanned, when its known selector never appeared.
+// unscannableFormReason classifies why a posting's application form could not be scanned.
 type unscannableFormReason string
 
 const (
@@ -106,35 +118,66 @@ const (
 	// form is gated by a challenge this package cannot pass, regardless of whether its
 	// layout would otherwise be recognized.
 	reasonCaptchaProtected unscannableFormReason = "form_captcha_protected"
-	// reasonUnrecognizedLayout is the fallback: no known selector, no reCAPTCHA
-	// footprint either — the page's form does not match any layout this package knows
-	// how to read (e.g. a white-label custom domain's own bespoke DOM shape).
+	// reasonPostingClosed means the board sent the browser away from the application form
+	// to its "this job is no longer available" page: the posting was closed after it was
+	// queued. Nothing on our side or a later attempt can change that.
+	reasonPostingClosed unscannableFormReason = "posting_closed"
+	// reasonUnrecognizedLayout is the fallback: the known selector never appeared within
+	// pageLoadTimeout, with neither a reCAPTCHA footprint nor a closed-posting redirect to
+	// explain it. Every layout this package drives is the platform's own hosted form, so in
+	// practice this is a page that rendered too slowly, and it is retried (see
+	// unscannableFormResult) rather than parked.
 	reasonUnrecognizedLayout unscannableFormReason = "unrecognized_form_layout"
 )
 
-// unscannableFormError is renderedHTML's classified outcome for a form whose known selector
-// never appeared, distinct from a plain error so callers can map it to a parked result
-// instead of the ordinary retryable-failure path.
+// unscannableFormError is renderedHTML's classified outcome for a form it could not scan,
+// distinct from a plain error so callers can tell its reasons apart (unscannableFormResult).
 type unscannableFormError struct {
 	reason unscannableFormReason
+	// pageURL is where the browser was when the form was given up on, kept in the error so
+	// the stored last_error names the page to look at.
+	pageURL string
 }
 
 func (e *unscannableFormError) Error() string {
-	return fmt.Sprintf("application form not scannable: %s", e.reason)
+	if e.pageURL == "" {
+		return fmt.Sprintf("application form not scannable: %s", e.reason)
+	}
+	return fmt.Sprintf("application form not scannable: %s (page %s)", e.reason, e.pageURL)
 }
 
-// classifyUnscannableForm inspects already-rendered HTML (captured after the known selector
-// failed to appear within pageLoadTimeout) to tell a reCAPTCHA-gated form from one whose
-// layout this package does not recognize. Pure, so fixture-testable like ScanForm.
+// classifyUnscannableForm inspects the page the browser was on (its URL and rendered HTML,
+// captured after the known selector failed to appear within pageLoadTimeout) to tell a closed
+// posting and a reCAPTCHA-gated form from a page that simply never showed the form. Pure, so
+// fixture-testable like ScanForm.
 //
 // Narrow and named, matching resolve.go's "never guess" rule: only reCAPTCHA's own footprint
-// counts. A form gated by another vendor falls back to reasonUnrecognizedLayout, still a safe
-// park.
-func classifyUnscannableForm(pageHTML string) unscannableFormReason {
+// counts as a challenge. A form gated by another vendor falls back to
+// reasonUnrecognizedLayout and spends the retry budget before it gives up.
+func classifyUnscannableForm(pageURL, pageHTML string) unscannableFormReason {
+	if postingClosedURL(pageURL) {
+		return reasonPostingClosed
+	}
 	if hasRecaptchaMarker(pageHTML) {
 		return reasonCaptchaProtected
 	}
 	return reasonUnrecognizedLayout
+}
+
+// postingClosedURL reports whether pageURL is Greenhouse's answer to an embedded application
+// form for a posting that no longer exists: the embed redirects
+// /embed/job_app?for=<board>&token=<id> to /embed/job_board?for=<board>&error=true. Matched on
+// the platform's own hosts only, so a careers site of the same shape is never mistaken for it.
+func postingClosedURL(pageURL string) bool {
+	u, err := url.Parse(pageURL)
+	if err != nil {
+		return false
+	}
+	gh := layouts["greenhouse"]
+	host := u.Hostname()
+	return (host == gh.host || host == gh.euHost) &&
+		u.Path == "/embed/job_board" &&
+		u.Query().Get("error") == "true"
 }
 
 // recaptchaChallengeFrames are the iframes Google injects for the image-grid challenge —

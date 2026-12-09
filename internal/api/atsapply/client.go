@@ -462,13 +462,15 @@ func (c *Client) storedForm(ctx context.Context, jobID int64) (applyform.Form, b
 }
 
 // unscannableFormResult reports whether err is renderedHTML's classified outcome for a form
-// it could not scan (a white-label DOM shape or a reCAPTCHA-gated form), and if so the parked
-// result Submit returns instead of a plain error. Neither case is transient, so it parks
-// rather than spending the retry/dead-letter budget. Pure, so it is unit-testable without a
+// it could not scan that no later attempt can change — a closed posting or a reCAPTCHA-gated
+// form — and if so the parked result Submit returns instead of a plain error. A form that
+// merely never appeared (reasonUnrecognizedLayout) is NOT parked: it stays an ordinary error,
+// so the runner retries it on the transient-failure budget and dead-letters it, with the page
+// in last_error, only when every attempt timed out. Pure, so it is unit-testable without a
 // browser.
 func unscannableFormResult(err error) (autoapply.SidecarResult, bool) {
 	var unscannable *unscannableFormError
-	if !errors.As(err, &unscannable) {
+	if !errors.As(err, &unscannable) || unscannable.reason == reasonUnrecognizedLayout {
 		return autoapply.SidecarResult{}, false
 	}
 	return autoapply.SidecarResult{Status: autoapply.StatusParked, Reason: string(unscannable.reason)}, true

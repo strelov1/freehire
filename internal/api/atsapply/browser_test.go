@@ -1,6 +1,9 @@
 package atsapply
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // A trimmed stand-in for the real white-label custom-domain page a live verification run
 // found (careers.godaddy) — a form with none of the vanilla template's ids, gated by a
@@ -63,13 +66,13 @@ const greenhouseInvisibleRecaptchaHTML = `
 `
 
 func TestClassifyUnscannableForm_RecaptchaFootprintWins(t *testing.T) {
-	if got := classifyUnscannableForm(whitelabelFormWithRecaptchaHTML); got != reasonCaptchaProtected {
+	if got := classifyUnscannableForm(formPageURL, whitelabelFormWithRecaptchaHTML); got != reasonCaptchaProtected {
 		t.Errorf("classifyUnscannableForm = %q, want %q", got, reasonCaptchaProtected)
 	}
 }
 
 func TestClassifyUnscannableForm_FallsBackToUnrecognizedLayout(t *testing.T) {
-	if got := classifyUnscannableForm(whitelabelFormWithoutRecaptchaHTML); got != reasonUnrecognizedLayout {
+	if got := classifyUnscannableForm(formPageURL, whitelabelFormWithoutRecaptchaHTML); got != reasonUnrecognizedLayout {
 		t.Errorf("classifyUnscannableForm = %q, want %q", got, reasonUnrecognizedLayout)
 	}
 }
@@ -79,8 +82,49 @@ func TestClassifyUnscannableForm_VanillaFormFixtureIsNotMisclassifiedAsCaptcha(t
 	// never trip the reCAPTCHA marker — this classifier only ever runs on a page whose
 	// known selector was NOT found, but a false-positive marker here would still be a bug
 	// worth catching directly.
-	if got := classifyUnscannableForm(greenhouseFixtureHTML); got != reasonUnrecognizedLayout {
+	if got := classifyUnscannableForm(formPageURL, greenhouseFixtureHTML); got != reasonUnrecognizedLayout {
 		t.Errorf("classifyUnscannableForm(vanilla fixture) = %q, want %q (no recaptcha marker present)", got, reasonUnrecognizedLayout)
+	}
+}
+
+// formPageURL is the address renderedHTML opens for a Greenhouse posting, still the page's
+// address when the form simply never rendered.
+const formPageURL = "https://job-boards.greenhouse.io/embed/job_app?for=samsara&token=8223645"
+
+func TestClassifyUnscannableForm_ClosedPostingRedirectWins(t *testing.T) {
+	closed := "https://job-boards.greenhouse.io/embed/job_board?for=spacex&error=true"
+	if got := classifyUnscannableForm(closed, whitelabelFormWithRecaptchaHTML); got != reasonPostingClosed {
+		t.Errorf("classifyUnscannableForm(closed redirect) = %q, want %q", got, reasonPostingClosed)
+	}
+}
+
+func TestPostingClosedURL(t *testing.T) {
+	cases := []struct {
+		url  string
+		want bool
+	}{
+		{"https://job-boards.greenhouse.io/embed/job_board?for=spacex&error=true", true},
+		{"https://job-boards.eu.greenhouse.io/embed/job_board?for=ocadogroup&error=true", true},
+		// The board's listing itself, reached without an error, is not a closed posting.
+		{"https://job-boards.greenhouse.io/embed/job_board?for=spacex", false},
+		// The form page the probe opens.
+		{formPageURL, false},
+		// Only the platform's own hosts: a careers site of the same shape is not Greenhouse.
+		{"https://careers.example.com/embed/job_board?for=spacex&error=true", false},
+		{"", false},
+		{"://not a url", false},
+	}
+	for _, tc := range cases {
+		if got := postingClosedURL(tc.url); got != tc.want {
+			t.Errorf("postingClosedURL(%q) = %v, want %v", tc.url, got, tc.want)
+		}
+	}
+}
+
+func TestUnscannableFormError_NamesThePage(t *testing.T) {
+	err := &unscannableFormError{reason: reasonUnrecognizedLayout, pageURL: formPageURL}
+	if !strings.Contains(err.Error(), formPageURL) {
+		t.Errorf("Error() = %q, want it to name the page %q", err.Error(), formPageURL)
 	}
 }
 
