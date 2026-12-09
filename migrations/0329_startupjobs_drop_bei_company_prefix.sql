@@ -15,8 +15,8 @@
 --
 -- The old slug is recorded as an alias of the new one, so a bei-* company page that search
 -- engines indexed answers with a 301, and a later "bei X" from any source keys at X. None of the
--- 371 slugs is an alias already or carries curated company data. Their companies rows are left
--- to SyncCompaniesFromJobs / DeleteOrphanCompanies like any other company that loses its jobs.
+-- 371 slugs is an alias already or carries curated company data. The companies catalogue is
+-- reconciled at the end of the file.
 WITH move AS (
     SELECT old_slug,
            COALESCE((SELECT min(a.canonical_slug) FROM company_slug_aliases a
@@ -48,3 +48,28 @@ SELECT old_slug, new_slug, replace(old_slug, '-', ''), 'spelling'
 FROM move
 WHERE new_slug <> old_slug
 ON CONFLICT (alias_slug) DO NOTHING;
+
+-- The companies catalogue, as companymerge.Reconcile does after a merge and scoped to the
+-- retired bei-* slugs the same way: a moved posting's slug gets a row if it has none (without
+-- one GET /companies/<new> is a 404), and an old row no job carries any more is dropped (while
+-- it exists GET /companies/bei-<x> FINDS an empty company and answers 200, never reaching the
+-- alias and its 301). Two statements after the move, because a data-modifying CTE's writes are
+-- invisible to the rest of its own statement.
+INSERT INTO companies (slug, name)
+SELECT DISTINCT ON (j.company_slug) j.company_slug, j.company
+FROM jobs j
+WHERE NOT j.is_private
+  AND j.company_slug IN (
+    SELECT a.canonical_slug FROM company_slug_aliases a
+    WHERE a.alias_slug LIKE 'bei-%'
+      AND NOT EXISTS (SELECT 1 FROM companies c WHERE c.slug = a.canonical_slug)
+  )
+ORDER BY j.company_slug, j.created_at DESC, j.id DESC
+ON CONFLICT (slug) DO NOTHING;
+
+DELETE FROM companies c
+USING company_slug_aliases a
+WHERE c.slug = a.alias_slug
+  AND a.alias_slug LIKE 'bei-%'
+  AND NOT c.is_reference
+  AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.company_slug = c.slug);
