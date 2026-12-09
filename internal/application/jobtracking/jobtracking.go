@@ -93,6 +93,8 @@ func (c Counts) Total(f Filter) int64 {
 		return c.Board
 	case FilterDismissed:
 		return c.Dismissed
+	case FilterAll:
+		return c.All
 	default:
 		return c.All
 	}
