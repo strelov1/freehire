@@ -39,6 +39,8 @@ func TestHoursPerWeek(t *testing.T) {
 		{"label then a training line", "", "Weekly hours: 20\nTraining provided", 20, 20},
 		{"label then a training paragraph", "", "<p>Weekly hours: 20</p><p>Training provided</p>", 20, 20},
 		{"html pre keeps its lines", "", "<p>Benefits</p><pre>Overtime paid\n20 hours per week</pre>", 20, 20},
+		{"html pre leaves other paragraphs joined", "", "<p>Overtime of up to\n10 hours per week.</p><pre>Work 40 hours per week.</pre><p>Benefits</p>", 40, 40},
+		{"html figure wrapped in a paragraph", "", "<p>Work 20 hours\nper week.</p>", 20, 20},
 		{"label counts days", "", "This opportunity offers weekly hours of minimum 2 days per week.", none, none},
 		{"label ceiling", "", "Weekly hours: up to 30", none, 30},
 		{"title wins", "Part-Time Support Agent (20 hrs/week)", "Full-time 40 hours per week roles also open.", 20, 20},

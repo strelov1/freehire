@@ -54,6 +54,8 @@ var (
 	reLabelFigureNotHours = regexp.MustCompile(`^[ \t]*(?:/\s*\d|(?:days?|tage?|shifts?|fte|training|overtime|on-call|on call|travel)\b|%)`)
 	// reHTMLBlock tells HTML, whose blocks bound a line, from plain text, whose line breaks do.
 	reHTMLBlock = regexp.MustCompile(`(?i)<(?:p|br|li|div|ul|ol|h[1-6]|tr|td)\b`)
+	// rePreBlock is a <pre> element, whose line breaks are text, not formatting.
+	rePreBlock = regexp.MustCompile(`(?is)<pre\b.*?(?:</pre\s*>|$)`)
 	// reWochenstunden is the German compound unit: "20 Wochenstunden", "20-30 Wochenstunden".
 	reWochenstunden = regexp.MustCompile(hoursLead + hoursNum + `(?:\s*(?:-|bis)\s*` + hoursNum + `)?\s*wochenstunden\b`)
 
@@ -93,9 +95,9 @@ func HoursPerWeek(title, description string) (min, max *int) {
 	// ToTextFull, not ToText: ToText re-wraps plain text and merges its lines, and a line break
 	// is what keeps "Overtime paid" on one line out of "20 hours per week" on the next.
 	// In HTML a source line break is formatting, not a boundary: only the block elements are.
-	// A <pre> block keeps its line breaks as text, so a description with one is left as it is.
-	if reHTMLBlock.MatchString(description) && !strings.Contains(strings.ToLower(description), "<pre") {
-		description = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(description)
+	// A <pre> block keeps its line breaks as text, so only the text outside one is joined.
+	if reHTMLBlock.MatchString(description) {
+		description = joinSourceLines(description)
 	}
 	for _, s := range []string{title, htmltext.ToTextFull(description)} {
 		text := hoursText(s)
@@ -104,6 +106,20 @@ func HoursPerWeek(title, description string) (min, max *int) {
 		}
 	}
 	return nil, nil
+}
+
+// joinSourceLines turns the source line breaks of HTML into spaces, outside <pre> blocks.
+func joinSourceLines(html string) string {
+	join := strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
+	var b strings.Builder
+	last := 0
+	for _, m := range rePreBlock.FindAllStringIndex(html, -1) {
+		b.WriteString(join.Replace(html[last:m[0]]))
+		b.WriteString(html[m[0]:m[1]])
+		last = m[1]
+	}
+	b.WriteString(join.Replace(html[last:]))
+	return b.String()
 }
 
 // hoursText lowercases s, folds the dash variants to "-", drops the asterisks htmltext
