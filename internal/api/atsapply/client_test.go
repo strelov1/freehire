@@ -109,9 +109,35 @@ func TestSubmit_AProviderWithALiveFetcherIgnoresAStoredForm(t *testing.T) {
 	}
 }
 
-// A stored-form resolution that fully resolves still parks — Recruitee has no fill path
-// (fillProviders) and no browser-use fallback (browserUseProviders), so a complete plan is
-// exactly as unsubmittable as an incomplete one, just for a different reason.
+// A fully-resolved stored form now executes: Recruitee is in browserUseProviders, so the
+// plan built from apply_forms is handed to the cloud agent against the posting page (its
+// form lives there). Before, it parked with reasonSubmissionNotImplemented — the outcome
+// every production Recruitee attempt reached.
+func TestSubmit_AFullyResolvedStoredFormExecutesThroughTheCloudAgent(t *testing.T) {
+	t.Setenv("AUTO_APPLY_BROWSERUSE_ENFORCE", "1")
+	url, calls := newFakeBrowserUseServer(t, "All done.\nCONFIRMED: Thanks for applying!")
+	reader := &fakeFormReader{found: true, form: applyform.Form{Fields: []applyform.Field{
+		{ID: "first_name", Label: "First name", Type: applyform.TypeText, Required: true},
+	}}}
+	posting := "https://acme.recruitee.com/o/backend-engineer"
+	c := (&Client{fetchers: nil, forms: reader}).WithBrowserUse(newTestBrowserUseExecutor(url))
+
+	result, err := c.Submit(context.Background(), autoapply.Claimed{
+		Provider: "recruitee", ExternalID: "acme:1", JobURL: posting,
+	}, map[string]string{"first_name": "Ada"})
+	if err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	if result.Status != autoapply.StatusApplied {
+		t.Fatalf("result = %+v, want applied", result)
+	}
+	if *calls != 1 {
+		t.Errorf("browser-use run-creation calls = %d, want exactly 1", *calls)
+	}
+}
+
+// With no cloud agent configured the same plan still parks honestly: reaching a Plan is not
+// in itself a submit path.
 func TestSubmit_AFullyResolvedStoredFormStillParksWithNoSubmitPath(t *testing.T) {
 	reader := &fakeFormReader{found: true, form: applyform.Form{Fields: []applyform.Field{
 		{ID: "first_name", Label: "First name", Type: applyform.TypeText, Required: true},
@@ -123,7 +149,7 @@ func TestSubmit_AFullyResolvedStoredFormStillParksWithNoSubmitPath(t *testing.T)
 		t.Fatalf("Submit: %v", err)
 	}
 	if result.Status != autoapply.StatusParked || result.Reason != reasonSubmissionNotImplemented {
-		t.Fatalf("result = %+v, want parked/%s — fully resolved but still no submit path for this provider", result, reasonSubmissionNotImplemented)
+		t.Fatalf("result = %+v, want parked/%s — fully resolved but no executor configured", result, reasonSubmissionNotImplemented)
 	}
 	if len(result.Unmapped) != 0 {
 		t.Errorf("unmapped = %+v, want none — every required field resolved", result.Unmapped)

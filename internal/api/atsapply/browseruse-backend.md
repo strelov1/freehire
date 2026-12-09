@@ -7,22 +7,25 @@ reached the size limit.
 `openspec/changes/archive/2026-09-07-add-browseruse-atsapply-fallback`). This does not reopen the
 chromedp-vs-sidecar decision in the index — it is a plain HTTP client (`internal/platform/browseruse`), no second language or
 process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
-- **`browserUseProviders` is Ashby, Workable, Lever and Greenhouse; `fillProviders` is
-  empty.** Ashby and Workable have no chromedp fill path at all. Lever (2026-09-10) and
-  Greenhouse (2026-10-25) have one and were moved anyway: this host's Chrome lost their
+- **`browserUseProviders` is Ashby, Workable, Recruitee, Lever and Greenhouse; `fillProviders` is
+  empty.** Ashby, Workable and Recruitee have no chromedp fill path at all. Lever (2026-09-10)
+  and Greenhouse (2026-10-25) have one and were moved anyway: this host's Chrome lost their
   invisible captchas most of the time, and it submitted every candidate's application from
   the host's own address. Their DOM is still scanned here first, so a field the platform API
   never declares (Greenhouse's `country`) reaches the plan the agent is handed. A white-label (unrecognized-layout) Greenhouse posting has
   no `MergedField` schema to build a `Plan` from in the first place, since chromedp's own
   DOM scan is what failed there; a posting with a detected reCAPTCHA footprint
   parks with `reasonCaptchaProtected` before the executor — that would be an attempt to bypass a
-  platform's bot protection, not this backend's purpose. **Recruitee reaches a `Plan` now
-  (its schema-fetch gap is closed — see `fetchSchema`'s stored-form fallback in
-  [AGENT-REFERENCE.md](AGENT-REFERENCE.md)) but was never added
-  here**: it is in neither `fillProviders` (no live DOM-scan built for it) nor
-  `browserUseProviders`, so a fully-resolved Recruitee `Plan` still parks with
-  `reasonSubmissionNotImplemented`, the same outcome Ashby/Workable get without the spend
-  guard's approval.
+  platform's bot protection, not this backend's purpose.
+  **Recruitee is handed its posting URL unchanged.** Its form is on the posting page itself:
+  three open live postings (a `*.recruitee.com` board and a custom careers domain) all
+  answered 200 with no redirect and `<form id="offer-application-form">`, so it needs no
+  `formLayout` and no URL derivation — `agentTargetURL` returns `claimed.JobURL`, as for Ashby.
+  Its schema is the form the ingest crawl stored (`fetchSchema`'s stored-form fallback in
+  [AGENT-REFERENCE.md](AGENT-REFERENCE.md)), possibly stale: the agent is told to stop rather
+  than touch a field it was not given, so a form that gained a required question parks. Before
+  2026-11-27 a fully-resolved `Plan` parked with `reasonSubmissionNotImplemented`. Drafting and
+  its paid-plan check now run for it too.
 - **Only an already fully-resolved `Plan`** (`Plan.FullyResolved()`) — this backend is
   handed exact field values to type and never a decision about what to answer. Every
   invariant `resolve.go`/`draft.go`/`sensitive.go`/`geography.go` already enforce (never

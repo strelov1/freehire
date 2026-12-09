@@ -20,13 +20,15 @@ import (
 // fillProviders for why it no longer submits through chromedp).
 //
 // White-label (unrecognized-layout) postings are absent: when chromedp's DOM scan failed there
-// is no MergedField schema to build a Plan from. Recruitee is absent because
-// applyform.Fetchers has no Fetcher for it (see fetch.go's NeedsRequestCapture), so
-// Client.fetchSchema parks it before Submit reaches this executor; reaching it would need
-// reading its already-captured form from storage.
+// is no MergedField schema to build a Plan from.
 var browserUseProviders = map[string]bool{
 	"ashby":    true,
 	"workable": true,
+	// Recruitee's form is on the posting page itself (measured on live postings: no redirect,
+	// <form id="offer-application-form">), so the agent is handed the posting URL unchanged.
+	// Its schema comes from the form the ingest crawl already stored (fetchSchema's stored-form
+	// fallback), the same as its preview.
+	"recruitee": true,
 	// Greenhouse, like Lever below, has a working Chrome path and is routed here anyway: that
 	// Chrome submitted from this host's own address and lost the invisible reCAPTCHA as often
 	// as not, while the cloud agent runs behind residential proxies and solves it. Its DOM is

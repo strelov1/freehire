@@ -201,10 +201,9 @@ func TestBrowserUseEligible(t *testing.T) {
 		// solves supported captchas itself. See browserUseProviders.
 		{"lever, whose own fill path the captcha mostly blocks", "lever", Plan{}, true},
 		{"unknown provider is never eligible", "smartrecruiters", Plan{}, false},
-		// Recruitee has no registered applyform.Fetcher at all (found during
-		// implementation — see browserUseProviders' own doc comment), so Client.Submit
-		// never even reaches browserUseEligible for it; excluded here for the same reason.
-		{"recruitee is never eligible", "recruitee", Plan{}, false},
+		// Recruitee's form is on the posting page and its schema comes from the stored form,
+		// so a fully-resolved plan is handed to the cloud agent like Ashby's.
+		{"recruitee, whose form is on the posting page", "recruitee", Plan{}, true},
 		{"a resume file field no longer disqualifies the plan", "ashby", Plan{Fields: []ResolvedField{{ID: "resume", Kind: "file"}}}, true},
 	}
 	for _, tc := range cases {
