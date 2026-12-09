@@ -6,6 +6,18 @@ snapshots:
       style: primary
       start: 0
       end: 32
+    - source: reload
+      style: secondary
+      start: 20
+      end: 26
+    - source: location
+      style: secondary
+      start: 11
+      end: 19
+    - source: globalThis.location
+      style: secondary
+      start: 0
+      end: 19
     - source: globalThis.location.reload
       style: secondary
       start: 0
@@ -16,6 +28,14 @@ snapshots:
       style: primary
       start: 0
       end: 17
+    - source: reload
+      style: secondary
+      start: 9
+      end: 15
+    - source: location
+      style: secondary
+      start: 0
+      end: 8
     - source: location.reload
       style: secondary
       start: 0
@@ -26,16 +46,88 @@ snapshots:
       style: primary
       start: 0
       end: 24
+    - source: reload
+      style: secondary
+      start: 16
+      end: 22
+    - source: location
+      style: secondary
+      start: 7
+      end: 15
+    - source: target.location
+      style: secondary
+      start: 0
+      end: 15
     - source: target.location.reload
       style: secondary
       start: 0
       end: 22
+  "window.location\n  .reload()":
+    labels:
+    - source: |-
+        window.location
+          .reload()
+      style: primary
+      start: 0
+      end: 27
+    - source: reload
+      style: secondary
+      start: 19
+      end: 25
+    - source: location
+      style: secondary
+      start: 7
+      end: 15
+    - source: window.location
+      style: secondary
+      start: 0
+      end: 15
+    - source: |-
+        window.location
+          .reload
+      style: secondary
+      start: 0
+      end: 25
+  window.location .reload():
+    labels:
+    - source: window.location .reload()
+      style: primary
+      start: 0
+      end: 25
+    - source: reload
+      style: secondary
+      start: 17
+      end: 23
+    - source: location
+      style: secondary
+      start: 7
+      end: 15
+    - source: window.location
+      style: secondary
+      start: 0
+      end: 15
+    - source: window.location .reload
+      style: secondary
+      start: 0
+      end: 23
   window.location.reload():
     labels:
     - source: window.location.reload()
       style: primary
       start: 0
       end: 24
+    - source: reload
+      style: secondary
+      start: 16
+      end: 22
+    - source: location
+      style: secondary
+      start: 7
+      end: 15
+    - source: window.location
+      style: secondary
+      start: 0
+      end: 15
     - source: window.location.reload
       style: secondary
       start: 0

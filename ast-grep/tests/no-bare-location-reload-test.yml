@@ -9,3 +9,5 @@ invalid:
   - window.location.reload()
   - globalThis.location.reload(true)
   - target.location.reload()
+  - window.location .reload()
+  - "window.location\n  .reload()"

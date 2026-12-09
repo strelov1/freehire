@@ -17,7 +17,19 @@ rule:
   kind: call_expression
   has:
     field: function
-    regex: ^((window|globalThis|self|[a-zA-Z_]\w*)\.)?location\.reload$
+    kind: member_expression
+    all:
+      - has:
+          field: property
+          regex: ^reload$
+      - has:
+          field: object
+          any:
+            - regex: ^location$
+            - kind: member_expression
+              has:
+                field: property
+                regex: ^location$
 files:
   - web/**/*.ts
   - web/**/*.svelte
