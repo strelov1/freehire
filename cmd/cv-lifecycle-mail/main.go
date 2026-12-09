@@ -243,6 +243,8 @@ func composePreview(ctx context.Context, content *cvlifecycle.Content, step cvli
 		return cvlifecycle.Letter{Step: step, Paywall: &cvlifecycle.Paywall{
 			Feature: "tailor", JobTitle: "Senior Go Engineer", Company: "Example Co", JobSlug: "senior-go-engineer-example-co",
 		}}, nil
+	case cvlifecycle.StepATS, cvlifecycle.StepPotential, cvlifecycle.StepOffer:
+		// The numbered letters read the stored CV, so the content composer builds them.
 	}
 	return content.Compose(ctx, step, userID)
 }
