@@ -49,14 +49,46 @@ const (
 	// browserUseAttemptBudget is the longest one cloud attempt can take: the first run, the
 	// wait for the email and the follow-up run. The outer per-attempt deadline must outlast it.
 	browserUseAttemptBudget = browserUseWaitTimeout + emailCodeWait + emailCodeRunTimeout
-	// emailCodeSlack widens "since the run started" for clock skew between hosts.
-	emailCodeSlack = time.Minute
+	// emailCodeEndTimeout bounds the best-effort call that stops a kept-alive browser.
+	emailCodeEndTimeout = 15 * time.Second
 )
 
 // emailCodeAware reports whether claimed's run should stop on an emailed-code prompt rather
-// than park: a Greenhouse posting whose candidate has a readable mailbox.
+// than park: a Greenhouse posting whose candidate has a readable mailbox, and no other
+// code-aware attempt of that candidate in flight. Greenhouse's emails do not say which
+// application they belong to, so two attempts at once could read each other's code; the
+// second runs the unchanged task instead. A true result holds the candidate's slot until
+// releaseEmailCode.
 func (e *BrowserUseExecutor) emailCodeAware(ctx context.Context, claimed autoapply.Claimed) bool {
-	return e.codes != nil && claimed.Provider == "greenhouse" && e.codes.Connected(ctx, claimed.UserID)
+	if e.codes == nil || claimed.Provider != "greenhouse" {
+		return false
+	}
+	if _, busy := e.codeBusy.LoadOrStore(claimed.UserID, struct{}{}); busy {
+		log.Printf("atsapply: queue %d: another emailed-code attempt of this candidate is in flight, running without the code step", claimed.QueueID)
+		return false
+	}
+	if !e.codes.Connected(ctx, claimed.UserID) {
+		e.releaseEmailCode(claimed.UserID)
+		return false
+	}
+	return true
+}
+
+// releaseEmailCode frees the candidate's code-aware slot taken by emailCodeAware.
+func (e *BrowserUseExecutor) releaseEmailCode(userID int64) { e.codeBusy.Delete(userID) }
+
+// endSession stops a code-aware run's kept-alive browser once nothing more will run in it, so
+// its idle time stops billing. Best effort: on failure the browser stops when keepAlive lapses.
+// Call it only when the session's run is known terminal, since ending cancels an active run.
+func (e *BrowserUseExecutor) endSession(sessionID string) {
+	if sessionID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), emailCodeEndTimeout)
+	defer cancel()
+	if err := e.client.EndSession(ctx, sessionID); err != nil {
+		log.Printf("atsapply: ending browser-use session %s: %v", sessionID, err)
+	}
 }
 
 // emailCodeInstruction is appended to a code-aware run's task.
@@ -77,35 +109,56 @@ func emailCodeTask(code string) string {
 }
 
 // submitEmailCode waits for the emailed code and enters it through a follow-up run in
-// sessionID. Every way to not get a code parks: nothing has been submitted yet.
+// sessionID. Every way to not start the follow-up parks: nothing has been submitted yet.
+//
+// runStarted is the floor for the email's arrival. No clock-skew slack below it: the code is
+// sent only after the agent fills and submits the form, minutes after the run started, and a
+// slack window could pick up the previous attempt's code instead.
 func (e *BrowserUseExecutor) submitEmailCode(ctx context.Context, claimed autoapply.Claimed, sessionID string, runStarted time.Time) (autoapply.SidecarResult, error) {
 	parked := autoapply.SidecarResult{Status: autoapply.StatusParked, Reason: reasonEmailSecurityCode}
 	if e.codes == nil || sessionID == "" {
 		return parked, nil
 	}
-	code, err := e.waitForCode(ctx, claimed.UserID, runStarted.Add(-emailCodeSlack))
+	code, err := e.waitForCode(ctx, claimed.UserID, runStarted)
 	if err != nil {
 		log.Printf("atsapply: queue %d: reading the emailed security code: %v", claimed.QueueID, err)
+		e.endSession(sessionID)
 		return parked, nil
 	}
 	if code == "" {
 		log.Printf("atsapply: queue %d: no emailed security code within %s", claimed.QueueID, e.codeWait)
+		e.endSession(sessionID)
+		return parked, nil
+	}
+	if !e.spend.allow(browserUseEnforce()) {
+		// The first run's recorded cost may have used up the cap: no second billed run.
+		log.Printf("atsapply: queue %d: browser-use spend cap reached before the code follow-up", claimed.QueueID)
+		e.endSession(sessionID)
 		return parked, nil
 	}
 
 	runID, err := e.client.CreateRun(ctx, emailCodeTask(code), e.perRunCapUSD, browseruse.RunOptions{SessionID: sessionID})
 	if err != nil {
-		// The follow-up never started, so the code was never entered and nothing was submitted.
-		log.Printf("atsapply: queue %d: browser-use code follow-up: %v", claimed.QueueID, err)
-		return parked, nil
+		var apiErr *browseruse.APIError
+		if errors.As(err, &apiErr) && apiErr.StatusCode >= 400 && apiErr.StatusCode < 500 {
+			// A definite refusal: the follow-up never started, so nothing was submitted.
+			log.Printf("atsapply: queue %d: browser-use refused the code follow-up: %v", claimed.QueueID, err)
+			e.endSession(sessionID)
+			return parked, nil
+		}
+		// A lost or failed response may hide a follow-up that started and is submitting now.
+		log.Printf("atsapply: queue %d: browser-use code follow-up may have started, treating as unconfirmed: %v", claimed.QueueID, err)
+		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, nil
 	}
 	res, err := e.client.Wait(ctx, runID, e.pollInterval, emailCodeRunTimeout)
 	if err != nil {
+		// The follow-up may still be running, so its session is left to lapse, never ended.
 		log.Printf("atsapply: browser-use run %s errored mid-flight, treating as unconfirmed: %v", runID, err)
 		e.recordSpendBestEffort(runID)
 		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, nil
 	}
 	e.spend.record(res.TotalCostUSD)
+	e.endSession(sessionID)
 	if res.Status != "completed" {
 		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, nil
 	}
@@ -113,7 +166,8 @@ func (e *BrowserUseExecutor) submitEmailCode(ctx context.Context, claimed autoap
 	case outcomeConfirmed:
 		return autoapply.SidecarResult{Status: autoapply.StatusApplied}, nil
 	case outcomeParked:
-		return resultForParkedReport(detail), nil
+		// The report is stored as the attempt's reason; the code must not be.
+		return resultForParkedReport(strings.ReplaceAll(detail, code, "[security code]")), nil
 	case outcomeNeedsEmailCode:
 		// Asked for a code again: this one was refused or expired. Still nothing submitted.
 		return parked, nil
@@ -125,22 +179,23 @@ func (e *BrowserUseExecutor) submitEmailCode(ctx context.Context, claimed autoap
 }
 
 // waitForCode polls the mailbox until a code arrives or e.codeWait passes; "" means none came.
+// The wait bounds each lookup too, so a lookup retrying a rate-limited Gmail cannot outlast it.
 func (e *BrowserUseExecutor) waitForCode(ctx context.Context, userID int64, since time.Time) (string, error) {
-	deadline := time.Now().Add(e.codeWait)
+	waitCtx, cancel := context.WithTimeout(ctx, e.codeWait)
+	defer cancel()
 	for {
-		code, ok, err := e.codes.Find(ctx, userID, since)
-		if err != nil {
-			return "", err
-		}
+		code, ok, err := e.codes.Find(waitCtx, userID, since)
 		if ok {
 			return code, nil
 		}
-		if time.Now().After(deadline) {
-			return "", nil
+		if waitCtx.Err() != nil && ctx.Err() == nil {
+			return "", nil // the wait ran out, whether between lookups or inside one
+		}
+		if err != nil {
+			return "", err
 		}
 		select {
-		case <-ctx.Done():
-			return "", errors.Join(ctx.Err(), errors.New("waiting for the emailed security code"))
+		case <-waitCtx.Done():
 		case <-time.After(e.codePoll):
 		}
 	}

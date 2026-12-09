@@ -74,8 +74,12 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
   anchored on the email's own sentence, never "any 8-character token"), and a follow-up run
   in the same session types only that code and submits. Nothing is submitted before the code
   is entered, so every miss (no grant, no email within 3 minutes, a Gmail error, a follow-up
-  that could not start) parks. Without such a grant the task text is unchanged. The code is
-  never logged. The outer deadline (`AUTO_APPLY_CALL_TIMEOUT_SECONDS`, 1200s) must outlast
+  that browser-use definitely refused) parks; a follow-up whose creation answer was lost is
+  unconfirmed. Without such a grant, or while another code-aware attempt of the same
+  candidate is in flight (the emails do not name the application), the task text is
+  unchanged. The session is ended once its run is over and nothing more will use it, so the
+  kept-alive browser stops billing. The code is never logged nor kept in a parked reason.
+  The outer deadline (`AUTO_APPLY_CALL_TIMEOUT_SECONDS`, 1200s) must outlast
   `browserUseAttemptBudget`, the run plus the wait plus the follow-up.
 - **Ships OFF by default** (`AUTO_APPLY_BROWSERUSE_ENFORCE`, a plain per-call env read, not
   memoized — memoizing would freeze whichever value the first call saw for the rest of the

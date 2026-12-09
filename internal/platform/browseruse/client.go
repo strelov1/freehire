@@ -212,6 +212,12 @@ func (c *Client) GetResult(ctx context.Context, runID string) (RunResult, error)
 	return out, nil
 }
 
+// EndSession ends a session and cancels its run, so a kept-alive browser stops billing now
+// instead of when keepAlive lapses. Only call it once the session's run is terminal.
+func (c *Client) EndSession(ctx context.Context, sessionID string) error {
+	return c.doJSON(ctx, http.MethodDelete, "/sessions/"+sessionID, nil, nil)
+}
+
 // Wait polls status every pollInterval until the run reaches a terminal state or timeout
 // elapses, then fetches and returns the full result exactly once.
 func (c *Client) Wait(ctx context.Context, runID string, pollInterval, timeout time.Duration) (RunResult, error) {

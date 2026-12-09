@@ -293,6 +293,7 @@ type BrowserUseExecutor struct {
 	timeout      time.Duration
 	// codes, when set, answers an emailed security code (browseruse_email_code.go).
 	codes    EmailCodeSource
+	codeBusy sync.Map // candidate user ids with a code-aware attempt in flight
 	codeWait time.Duration
 	codePoll time.Duration
 }
@@ -360,6 +361,7 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, claimed autoapply.Claim
 	task := buildTask(buildTaskInput{Plan: plan, Merged: merged, ApplyURL: applyURL, Answers: answers})
 	codeAware := e.emailCodeAware(ctx, claimed)
 	if codeAware {
+		defer e.releaseEmailCode(claimed.UserID)
 		task += emailCodeInstruction
 		runOpts.KeepAliveSeconds = int(emailCodeKeepAlive.Seconds())
 	}
@@ -380,6 +382,10 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, claimed autoapply.Claim
 		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, true, nil
 	}
 	e.spend.record(res.TotalCostUSD)
+	outcome, detail := parseOutcome(res.Result)
+	if codeAware && (res.Status != "completed" || outcome != outcomeNeedsEmailCode) {
+		e.endSession(res.SessionID) // the run is over and no follow-up will use its browser
+	}
 
 	if res.Status != "completed" {
 		// Unconfirmed, not a retryable error: the run may have touched the live form before
@@ -388,7 +394,6 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, claimed autoapply.Claim
 		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, true, nil
 	}
 
-	outcome, detail := parseOutcome(res.Result)
 	switch outcome {
 	case outcomeConfirmed:
 		return autoapply.SidecarResult{Status: autoapply.StatusApplied}, true, nil

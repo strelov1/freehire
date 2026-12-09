@@ -354,3 +354,19 @@ func TestGetResult_ReadsSessionID(t *testing.T) {
 		t.Errorf("SessionID = %q, want sess-9", res.SessionID)
 	}
 }
+
+func TestEndSession_DeletesTheSession(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Method + " " + r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	if err := New("test-key", srv.URL, nil).EndSession(context.Background(), "sess-1"); err != nil {
+		t.Fatalf("EndSession: %v", err)
+	}
+	if got != "DELETE /sessions/sess-1" {
+		t.Errorf("request = %q, want DELETE /sessions/sess-1", got)
+	}
+}
