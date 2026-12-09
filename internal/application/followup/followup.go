@@ -8,11 +8,7 @@
 // The tone rules are pinned by tests: no apology, no "just checking in", and a concrete question.
 package followup
 
-import (
-	"strings"
-
-	"github.com/strelov1/freehire/internal/application/userjob"
-)
+import "strings"
 
 // Input is everything the draft is built from. Strength and RecipientName are optional; every
 // other field is expected to be present for an application that has actually been sent.
@@ -65,7 +61,7 @@ func opening(in Input) string {
 	if c := strings.TrimSpace(in.Company); c != "" {
 		where += " at " + c
 	}
-	if notPastApplied(in.Stage) {
+	if in.Stage == "" || in.Stage == "applied" {
 		return "I applied for " + where + " " + elapsed(in.DaysSilent) + " ago and have not had a reply yet."
 	}
 	return "We last spoke about " + where + " " + elapsed(in.DaysSilent) + " ago, and I have not heard since."
@@ -74,16 +70,10 @@ func opening(in Input) string {
 // ask matches the question to the stage: asking whether the role is still open after an
 // interview would read as not knowing they are in the process.
 func ask(stage string) string {
-	if notPastApplied(stage) {
+	if stage == "" || stage == "applied" {
 		return "Is the role still open, and what is the timeline for the next step?"
 	}
 	return "Where does my application stand, and what are the next steps?"
-}
-
-// notPastApplied reports whether the application has not moved beyond applying: an unset
-// stage reads as applied, as it does on the board.
-func notPastApplied(stage string) bool {
-	return stage == "" || userjob.Stage(stage) == userjob.StageApplied
 }
 
 // elapsed renders the silence as a person would say it: weeks up to about six, then months,

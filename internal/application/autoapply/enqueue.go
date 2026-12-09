@@ -9,8 +9,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/strelov1/freehire/internal/application/userjob"
-
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -358,7 +356,7 @@ func (e *Enqueuer) ensureTracked(ctx context.Context, userID int64, job db.Job) 
 	if current.Valid {
 		return
 	}
-	stage := string(userjob.StagePreparing)
+	stage := "preparing"
 	if err := e.Tracker.Track(ctx, userID, job.PublicSlug, &stage, nil, "auto_apply"); err != nil {
 		log.Printf("auto-apply: tracking job %d for user %d: %v", job.ID, userID, err)
 	}
