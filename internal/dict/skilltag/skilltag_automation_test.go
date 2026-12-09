@@ -2,6 +2,7 @@ package skilltag
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -22,6 +23,14 @@ func TestParse_NoCodeAutomationTools(t *testing.T) {
 		{"make verb after a tool item", "Experience with Zapier, Make sure records stay current.", []string{"zapier"}, []string{"make-com"}},
 		{"make verb after joined markup", "Experience with Zapier</li><li>Make sure records stay current.", []string{"zapier"}, []string{"make-com"}},
 		{"make beside bare high level", "A high level, Make sure it works.", nil, []string{"make-com", "gohighlevel"}},
+		{"make beside workato", "Tools: Make and Workato.", []string{"make-com", "workato"}, nil},
+		{"workato beside make", "Tools: Workato and Make.", []string{"make-com", "workato"}, nil},
+		{"make after a semicolon", "Tools: Zapier; Make", []string{"make-com", "zapier"}, nil},
+		{"make before a semicolon", "Tools: Make; Zapier", []string{"make-com", "zapier"}, nil},
+		{"make in html list items", "<ul><li>Zapier</li><li>Make</li><li>n8n</li></ul>", []string{"make-com", "zapier", "n8n"}, nil},
+		{"make in plain text lines", "Tools:\nZapier\nMake\n", []string{"make-com", "zapier"}, nil},
+		{"make verb before and", "Use Zapier, Make and test flows.", []string{"zapier"}, []string{"make-com"}},
+		{"make verb inline tag", "Experience with Zapier, <b>Make</b> sure records stay current.", []string{"zapier"}, []string{"make-com"}},
 		{"make lowercase beside zapier", "We use zapier, make sure flows run.", []string{"zapier"}, []string{"make-com"}},
 		{"gohighlevel run together", "Set up GoHighLevel funnels and pipelines.", []string{"gohighlevel"}, nil},
 		{"gohighlevel spaced", "Go High Level CRM specialist needed.", []string{"gohighlevel"}, nil},
@@ -58,5 +67,13 @@ func TestParse_WorkflowAutomationDoesNotCorroborate(t *testing.T) {
 		if slices.Contains(got, a) {
 			t.Errorf("Parse = %v, must not contain %q", got, a)
 		}
+	}
+}
+
+// A structured skill list is joined with line breaks, so each name stays its own item.
+func TestParse_MakeInAStructuredSkillList(t *testing.T) {
+	got := Parse(strings.Join([]string{"Zapier", "Make", "n8n"}, "\n"), WithSkillList())
+	if !slices.Contains(got, "make-com") {
+		t.Errorf("Parse = %v, want make-com", got)
 	}
 }

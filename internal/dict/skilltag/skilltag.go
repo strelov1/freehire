@@ -55,15 +55,17 @@ const toolListSeparator = `[\s,、，・/&]+(?:(?i:and|or)\s+)?`
 // AI coding tool, on either side.
 var besideAnotherCodingTool = regexp.MustCompile(codingAssistant + toolListSeparator + `\bCursor\b|\bCursor\b` + toolListSeparator + codingAssistant)
 
-const automationTool = `(?i:\b(?:zapier|n8n|integromat|gohighlevel|go\s+high\s*level|highlevel\s+crm|airtable|pipedream|power\s+automate)\b)`
+const automationTool = `(?i:\b(?:zapier|n8n|integromat|gohighlevel|go\s+high\s*level|highlevel\s+crm|airtable|pipedream|workato|power\s+automate)\b)`
 
 // automationListSeparator is toolListSeparator without the bare space: "Zapier Make sure" is
-// two sentences that stripMarkup joined, not a list.
-const automationListSeparator = `(?:\s*[,、，・/&]\s*(?:(?i:and|or)\s+)?|\s+(?i:and|or)\s+)`
+// two sentences that an inline tag joined, not a list. A line break is a boundary: stripMarkup
+// turns a list item's tags into one, and structured skill lists are joined with it.
+const automationListSeparator = `(?:\s*[,、，・/&;]\s*(?:(?i:and|or)\s+)?|\s+(?i:and|or)\s+|[ \t]*\n\s*)`
 
 // makeItemEnd closes "Make" as a list item, so a capitalised verb after a tool ("Zapier, Make
-// sure …") is not read as the product.
-const makeItemEnd = `(?:\s*[,、，・/&;:)]|\s+(?i:and|or)\b|\.(?:\s|$)|\s*$)`
+// sure …") is not read as the product. A conjunction closes it only when another name follows
+// ("Make or n8n", "Make and HubSpot"): "Zapier, Make and test flows" is the verb.
+const makeItemEnd = `(?:\s*[,、，・/&;:)]|\s+(?i:and|or)\s+(?:\p{Lu}|` + automationTool + `)|\.(?:\s|$)|[ \t]*\n|\s*$)`
 
 // besideAnotherAutomationTool is the context a bare "Make" needs: the capitalised name as an
 // item in a list with another no-code automation tool ("Zapier, Make or n8n"), on either side.
