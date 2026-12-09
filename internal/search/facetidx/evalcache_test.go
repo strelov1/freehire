@@ -171,3 +171,36 @@ func TestPageScale(t *testing.T) {
 		t.Logf("round %d: page without cache %v, with cache %v", round, page(&uncached), page(&cached))
 	}
 }
+
+// TestGroupKeysUnambiguous: a fragment holding the old separator byte must not reuse the
+// cached answer of the two-fragment group it spells; it is still rejected as unsupported.
+func TestGroupKeysUnambiguous(t *testing.T) {
+	ix := build(t, `{"id":1,"work_mode":"remote","skills":["go"]}`)
+	a, b := `skills = "go"`, `work_mode = "remote"`
+	if _, err := ix.Facets([][]string{{a, b}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ix.Facets([][]string{{a + "\x00" + b}}, nil); !errors.Is(err, ErrUnsupportedFilter) {
+		t.Fatalf("err = %v, want ErrUnsupportedFilter", err)
+	}
+}
+
+// TestEvalCacheCountsKeys: keys count toward the budget, and an entry larger than the whole
+// budget is answered but not kept.
+func TestEvalCacheCountsKeys(t *testing.T) {
+	c := newEvalCache()
+	empty := func() (*roaring.Bitmap, error) { return roaring.New(), nil }
+	big := string(make([]byte, evalCacheMaxBytes))
+	if _, err := c.get(big, empty); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.m) != 0 || c.bytes != 0 {
+		t.Fatalf("kept an over-budget entry: %d entries, %d bytes", len(c.m), c.bytes)
+	}
+	if _, err := c.get("small", empty); err != nil {
+		t.Fatal(err)
+	}
+	if c.bytes < uint64(len("small")) {
+		t.Fatalf("bytes = %d, want the key counted", c.bytes)
+	}
+}

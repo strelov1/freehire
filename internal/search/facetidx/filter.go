@@ -48,13 +48,21 @@ func (ix *Index) evalTop(filter any) (*roaring.Bitmap, error) {
 
 // cachedFragment and cachedGroup evaluate one top-level filter element through the
 // generation's evalCache. The key prefixes keep a one-fragment group and the same bare
-// fragment apart, though both evaluate alike.
+// fragment apart; a group's key length-prefixes each fragment, so no fragment's text
+// (which may hold any byte) can make two different groups share a key.
 func (ix *Index) cachedFragment(frag string) (*roaring.Bitmap, error) {
 	return ix.cache.get("f\x00"+frag, func() (*roaring.Bitmap, error) { return ix.evalFragment(frag) })
 }
 
 func (ix *Index) cachedGroup(group []string) (*roaring.Bitmap, error) {
-	return ix.cache.get("g\x00"+strings.Join(group, "\x00"), func() (*roaring.Bitmap, error) { return ix.evalGroup(group) })
+	var key strings.Builder
+	key.WriteString("g")
+	for _, frag := range group {
+		key.WriteString(strconv.Itoa(len(frag)))
+		key.WriteByte(':')
+		key.WriteString(frag)
+	}
+	return ix.cache.get(key.String(), func() (*roaring.Bitmap, error) { return ix.evalGroup(group) })
 }
 
 func (ix *Index) evalAll(n int, one func(int) (*roaring.Bitmap, error)) (*roaring.Bitmap, error) {

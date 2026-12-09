@@ -6,9 +6,12 @@ import (
 	"github.com/RoaringBitmap/roaring/v2"
 )
 
-// evalCacheMaxBytes bounds the bitmaps one generation's cache holds. A dense bitmap over the
+// evalCacheMaxBytes bounds the keys and bitmaps one generation's cache holds. A dense bitmap over the
 // catalogue is about 1 MB, so this keeps a few hundred filter elements.
 const evalCacheMaxBytes = 256 << 20
+
+// evalEntryOverhead approximates an entry's map slot, evalEntry and channel.
+const evalEntryOverhead = 128
 
 // evalCache memoises the bitmap of each top-level filter element (a fragment or an OR group)
 // for ONE generation. The API answers a page's disjunctive facets as one total plus one call
@@ -63,7 +66,12 @@ func (c *evalCache) get(key string, eval func() (*roaring.Bitmap, error)) (*roar
 		delete(c.m, key)
 		return e.bm, e.err
 	}
-	size := e.bm.GetSizeInBytes()
+	// The key counts too: a filter of long values that match nothing has a tiny bitmap.
+	size := e.bm.GetSizeInBytes() + uint64(len(key)) + evalEntryOverhead
+	if size > evalCacheMaxBytes {
+		delete(c.m, key) // larger than the whole budget: answer it, keep nothing
+		return e.bm, e.err
+	}
 	if c.bytes+size > evalCacheMaxBytes {
 		// Full: start over rather than track recency. A page's elements are evaluated within
 		// milliseconds of each other, so the entries worth keeping are the newest anyway.
