@@ -135,7 +135,11 @@ func run() int {
 	// internal/api/atsapply, not threaded through here.
 	if acfg.BrowserUseAPIKey != "" {
 		buClient := browseruse.New(acfg.BrowserUseAPIKey, "", nil)
-		sidecar = sidecar.WithBrowserUse(atsapply.NewBrowserUseExecutor(buClient))
+		executor := atsapply.NewBrowserUseExecutor(buClient)
+		if codes := securityCodes(cfg, queries); codes != nil {
+			executor = executor.WithEmailCodes(codes)
+		}
+		sidecar = sidecar.WithBrowserUse(executor)
 	}
 
 	// Entries whose tailoring nobody is doing any more become tailor_failed, so they stop

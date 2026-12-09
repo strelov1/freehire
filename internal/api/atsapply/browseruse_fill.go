@@ -47,29 +47,6 @@ var browserUseProviders = map[string]bool{
 	"teamtailor": true,
 }
 
-// agentTargetURL is the page the cloud agent is told to open for a posting: the same form
-// page the local browser opens (formURL) for a platform with a layout. A platform without one
-// gets its posting URL, as before; the agent runs in browser-use's network, not ours.
-//
-// Teamtailor is the exception among the layout-less providers: its form is a separate page,
-// derived by applyform from the posting's own URL (the same address its schema was fetched
-// from, so the agent is never sent to a page that was resolved from another).
-func agentTargetURL(claimed autoapply.Claimed) (string, error) {
-	if claimed.Provider == "teamtailor" {
-		_, postingID, _ := strings.Cut(claimed.ExternalID, ":")
-		target, ok := applyform.TeamtailorFormURL(claimed.JobURL, postingID)
-		if !ok {
-			return "", fmt.Errorf("atsapply: teamtailor posting %s: its URL is not a /jobs/%s posting, so there is no form page to open", claimed.ExternalID, postingID)
-		}
-		return target, nil
-	}
-	layout, ok := layoutFor(claimed.Provider)
-	if !ok {
-		return claimed.JobURL, nil
-	}
-	return layout.formURL(claimed.ExternalID, claimed.JobURL)
-}
-
 // browserUseOutcome is the terminal signal buildTask asks the agent's report to end with.
 type browserUseOutcome string
 
@@ -210,6 +187,8 @@ func parseOutcome(report string) (outcome browserUseOutcome, detail string) {
 			return outcomeConfirmed, strings.TrimSpace(strings.TrimPrefix(line, string(outcomeConfirmed)+":"))
 		case line == string(outcomeUnconfirmed):
 			return outcomeUnconfirmed, ""
+		case line == string(outcomeNeedsEmailCode):
+			return outcomeNeedsEmailCode, ""
 		case strings.HasPrefix(line, string(outcomeParked)+":"):
 			return outcomeParked, strings.TrimSpace(strings.TrimPrefix(line, string(outcomeParked)+":"))
 		}
@@ -312,6 +291,11 @@ type BrowserUseExecutor struct {
 	perRunCapUSD float64
 	pollInterval time.Duration
 	timeout      time.Duration
+	// codes, when set, answers an emailed security code (browseruse_email_code.go).
+	codes    EmailCodeSource
+	codeBusy sync.Map // candidate user ids with a code-aware attempt in flight
+	codeWait time.Duration
+	codePoll time.Duration
 }
 
 // NewBrowserUseExecutor builds an executor. client is required (nil is the "not configured"
@@ -323,6 +307,8 @@ func NewBrowserUseExecutor(client *browseruse.Client) *BrowserUseExecutor {
 		perRunCapUSD: browserUsePerRunCostCapUSD(),
 		pollInterval: 5 * time.Second,
 		timeout:      browserUseWaitTimeout,
+		codeWait:     emailCodeWait,
+		codePoll:     10 * time.Second,
 	}
 }
 
@@ -358,7 +344,7 @@ const cloudCaptchaMaxAttempts = 8
 // submit runs plan through browser-use against applyURL. handled reports whether this call
 // decided the attempt's outcome; false (only when the spend guard refuses) means the caller
 // falls back to its own StatusParked handling.
-func (e *BrowserUseExecutor) submit(ctx context.Context, plan Plan, merged []MergedField, applyURL string, answers map[string]string) (result autoapply.SidecarResult, handled bool, err error) {
+func (e *BrowserUseExecutor) submit(ctx context.Context, claimed autoapply.Claimed, plan Plan, merged []MergedField, applyURL string, answers map[string]string) (result autoapply.SidecarResult, handled bool, err error) {
 	if !e.spend.allow(browserUseEnforce()) {
 		return autoapply.SidecarResult{}, false, nil
 	}
@@ -373,6 +359,13 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, plan Plan, merged []Mer
 	}
 
 	task := buildTask(buildTaskInput{Plan: plan, Merged: merged, ApplyURL: applyURL, Answers: answers})
+	codeAware := e.emailCodeAware(ctx, claimed)
+	if codeAware {
+		defer e.releaseEmailCode(claimed.UserID)
+		task += emailCodeInstruction
+		runOpts.KeepAliveSeconds = int(emailCodeKeepAlive.Seconds())
+	}
+	runStarted := time.Now()
 	runID, err := e.client.CreateRun(ctx, task, e.perRunCapUSD, runOpts)
 	if err != nil {
 		// Nothing has touched the live form yet — an ordinary retryable error.
@@ -389,6 +382,10 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, plan Plan, merged []Mer
 		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, true, nil
 	}
 	e.spend.record(res.TotalCostUSD)
+	outcome, detail := parseOutcome(res.Result)
+	if codeAware && (res.Status != "completed" || outcome != outcomeNeedsEmailCode) {
+		e.endSession(res.SessionID) // the run is over and no follow-up will use its browser
+	}
 
 	if res.Status != "completed" {
 		// Unconfirmed, not a retryable error: the run may have touched the live form before
@@ -397,12 +394,18 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, plan Plan, merged []Mer
 		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, true, nil
 	}
 
-	outcome, detail := parseOutcome(res.Result)
 	switch outcome {
 	case outcomeConfirmed:
 		return autoapply.SidecarResult{Status: autoapply.StatusApplied}, true, nil
 	case outcomeParked:
 		return resultForParkedReport(detail), true, nil
+	case outcomeNeedsEmailCode:
+		if !codeAware {
+			// Never asked for: read it as the park it describes, not as a request to act on.
+			return autoapply.SidecarResult{Status: autoapply.StatusParked, Reason: reasonEmailSecurityCode}, true, nil
+		}
+		result, err := e.submitEmailCode(ctx, claimed, res.SessionID, runStarted)
+		return result, true, err
 	case outcomeUnconfirmed:
 		fallthrough
 	default:
