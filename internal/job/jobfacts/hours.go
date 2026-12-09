@@ -49,9 +49,11 @@ var (
 		`\s*(?:[:\-]|is|are|of|von|beträgt)?\s*(?:(up to|max\.?|maximum|bis zu|at least|min\.?|minimum|mindestens|approx\.?|approximately|about|around|ca\.?)\s*)?` +
 		hoursNum + `(?:\s*(?:-|to|bis)\s*` + hoursNum + `)?\s*(\+)?(?:\s*(?:hours?|hrs?\.?|h|stunden|std\.?)(?:` + hoursWeek + `)?)?(?:[^\w%]|$)`)
 	// reLabelFigureNotHours rejects a labelled figure that is not the hours: the FTE of a
-	// combined "FTE/Scheduled Weekly Hours: 1.00 / 40" field, or days ("weekly hours of
-	// minimum 2 days per week").
-	reLabelFigureNotHours = regexp.MustCompile(`^\s*(?:/\s*\d|(?:days?|tage?|shifts?|fte)\b|%)`)
+	// combined "FTE/Scheduled Weekly Hours: 1.00 / 40" field, days ("weekly hours of
+	// minimum 2 days per week"), or an allowance ("Weekly hours: 4 training hours").
+	reLabelFigureNotHours = regexp.MustCompile(`^\s*(?:/\s*\d|(?:days?|tage?|shifts?|fte|training|overtime|on-call|on call|travel)\b|%)`)
+	// reHTMLBlock tells HTML, whose blocks bound a line, from plain text, whose line breaks do.
+	reHTMLBlock = regexp.MustCompile(`(?i)<(?:p|br|li|div|ul|ol|h[1-6]|tr|td)\b`)
 	// reWochenstunden is the German compound unit: "20 Wochenstunden", "20-30 Wochenstunden".
 	reWochenstunden = regexp.MustCompile(hoursLead + hoursNum + `(?:\s*(?:-|bis)\s*` + hoursNum + `)?\s*wochenstunden\b`)
 
@@ -90,6 +92,10 @@ type hoursSpan struct {
 func HoursPerWeek(title, description string) (min, max *int) {
 	// ToTextFull, not ToText: ToText re-wraps plain text and merges its lines, and a line break
 	// is what keeps "Overtime paid" on one line out of "20 hours per week" on the next.
+	// In HTML a source line break is formatting, not a boundary: only the block elements are.
+	if reHTMLBlock.MatchString(description) {
+		description = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(description)
+	}
 	for _, s := range []string{title, htmltext.ToTextFull(description)} {
 		text := hoursText(s)
 		if span, ok := firstHours(text); ok {
