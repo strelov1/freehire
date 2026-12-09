@@ -149,14 +149,16 @@ SET countries = COALESCE($1::text[], '{}'),
     education_level      = $19,
     english_level        = $20,
     experience_years_min = $21,
-    role_fingerprint = $22,
-    company_slug     = $23,
-    company_slug_folded = replace($23, '-', ''),
+    hours_per_week_min   = $22,
+    hours_per_week_max   = $23,
+    role_fingerprint = $24,
+    company_slug     = $25,
+    company_slug_folded = replace($25, '-', ''),
     updated_at = CASE
-        WHEN role_fingerprint IS DISTINCT FROM $22 THEN now()
+        WHEN role_fingerprint IS DISTINCT FROM $24 THEN now()
         ELSE updated_at
     END
-WHERE id = $24
+WHERE id = $26
 `
 
 type UpdateJobDerivedParams struct {
@@ -181,6 +183,8 @@ type UpdateJobDerivedParams struct {
 	EducationLevel      string      `json:"education_level"`
 	EnglishLevel        string      `json:"english_level"`
 	ExperienceYearsMin  pgtype.Int4 `json:"experience_years_min"`
+	HoursPerWeekMin     pgtype.Int4 `json:"hours_per_week_min"`
+	HoursPerWeekMax     pgtype.Int4 `json:"hours_per_week_max"`
 	RoleFingerprint     pgtype.Text `json:"role_fingerprint"`
 	CompanySlug         string      `json:"company_slug"`
 	ID                  int64       `json:"id"`
@@ -191,7 +195,8 @@ type UpdateJobDerivedParams struct {
 // deterministic dictionary facets (countries, regions, cities, work_mode, skills,
 // seniority, category, is_tech, requires_clearance, via_recruiter, equity, clearance_levels, perks, engagement, requirements_derived (reqextract), plus the synthetic enrichment
 // facets posting_language,
-// employment_type, education_level, english_level, experience_years_min, all from
+// employment_type, education_level, english_level, experience_years_min, and the stated
+// hours_per_week_min/max, all from
 // jobderive.Derive), the repost-identity role_fingerprint (internal/job/jobhash), and the
 // company_slug (internal/dict/normalize). public_slug is deliberately NOT here, for the
 // reason UpsertJob gives: it is a published URL, minted once, and a re-derive from a title
@@ -232,6 +237,8 @@ func (q *Queries) UpdateJobDerived(ctx context.Context, arg UpdateJobDerivedPara
 		arg.EducationLevel,
 		arg.EnglishLevel,
 		arg.ExperienceYearsMin,
+		arg.HoursPerWeekMin,
+		arg.HoursPerWeekMax,
 		arg.RoleFingerprint,
 		arg.CompanySlug,
 		arg.ID,

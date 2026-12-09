@@ -84,130 +84,8 @@ func (q *Queries) DeleteEmployerJob(ctx context.Context, arg DeleteEmployerJobPa
 	return count, err
 }
 
-const insertPrivateJob = `-- name: InsertPrivateJob :one
-INSERT INTO jobs (
-    source, external_id, url, title, company, company_slug, company_slug_folded, location, remote, description,
-    public_slug, countries, regions, cities, metros, work_mode, skills, seniority, category, is_tech, requires_clearance, via_recruiter, equity, clearance_levels, perks, engagement,
-    posting_language, employment_type, education_level, english_level, experience_years_min,
-    content_hash, role_fingerprint, requirements_derived,
-    created_by, is_private
-) VALUES (
-    $1, $2, $3, $4,
-    $5, $6, replace($6, '-', ''), $7, $8,
-    $9,
-    $10,
-    COALESCE($11::text[], '{}'), COALESCE($12::text[], '{}'), COALESCE($13::text[], '{}'), COALESCE($14::text[], '{}'),
-    $15, COALESCE($16::text[], '{}'),
-    $17, $18, $19, $20, $21, $22, COALESCE($23::text[], '{}'), COALESCE($24::text[], '{}'), COALESCE($25::text[], '{}'),
-    $26, $27, $28, $29, $30,
-    $31, $32,
-    -- A pasted private JD is exactly the text the tailor reads requirements out of,
-    -- so it derives them like every other write path.
-    COALESCE($33::jsonb, '[]'::jsonb),
-    $34::bigint, true
-)
-RETURNING jobs.id
-`
-
-type InsertPrivateJobParams struct {
-	Source              string      `json:"source"`
-	ExternalID          string      `json:"external_id"`
-	URL                 string      `json:"url"`
-	Title               string      `json:"title"`
-	Company             string      `json:"company"`
-	CompanySlug         string      `json:"company_slug"`
-	Location            string      `json:"location"`
-	Remote              bool        `json:"remote"`
-	Description         string      `json:"description"`
-	PublicSlug          string      `json:"public_slug"`
-	Countries           []string    `json:"countries"`
-	Regions             []string    `json:"regions"`
-	Cities              []string    `json:"cities"`
-	Metros              []string    `json:"metros"`
-	WorkMode            string      `json:"work_mode"`
-	Skills              []string    `json:"skills"`
-	Seniority           string      `json:"seniority"`
-	Category            string      `json:"category"`
-	IsTech              pgtype.Bool `json:"is_tech"`
-	RequiresClearance   pgtype.Bool `json:"requires_clearance"`
-	ViaRecruiter        pgtype.Bool `json:"via_recruiter"`
-	Equity              pgtype.Text `json:"equity"`
-	ClearanceLevels     []string    `json:"clearance_levels"`
-	Perks               []string    `json:"perks"`
-	Engagement          []string    `json:"engagement"`
-	PostingLanguage     string      `json:"posting_language"`
-	EmploymentType      string      `json:"employment_type"`
-	EducationLevel      string      `json:"education_level"`
-	EnglishLevel        string      `json:"english_level"`
-	ExperienceYearsMin  pgtype.Int4 `json:"experience_years_min"`
-	ContentHash         pgtype.Text `json:"content_hash"`
-	RoleFingerprint     pgtype.Text `json:"role_fingerprint"`
-	RequirementsDerived []byte      `json:"requirements_derived"`
-	CreatedBy           int64       `json:"created_by"`
-}
-
-// Creates a job visible only to its creator: the jd-tailor-intake private-JD path
-// (pasted text, or a URL only a generic scrape could read). Always a plain INSERT,
-// never an upsert — external_id is a synthetic value scoped to this one submission
-// (see internal/job/privatejob), never compared against the public (source, external_id)
-// dedup space, so two submissions never collide and this never conflicts with an
-// existing row.
-//
-// Deliberately does NOT touch the companies table (unlike UpsertJob/UpsertManualJob):
-// a private submission's employer name is not a vetted catalogue entry, so minting or
-// updating a companies row from it would leak a one-off private JD's company into the
-// public companies directory. jobs.company_slug has no FK to companies, so this is
-// safe to leave unbacked.
-//
-// Also deliberately does NOT enqueue enrichment (contrast UpsertManualJob's Repository,
-// which does): a private, single-tailoring-session row doesn't recoup that cost. The
-// caller supplies content_hash/role_fingerprint precomputed the same way every other
-// write path does (job.Fields.UpsertParams), so a private job's fingerprints are
-// comparable if it were ever to matter, even though it is never indexed or clustered.
-func (q *Queries) InsertPrivateJob(ctx context.Context, arg InsertPrivateJobParams) (int64, error) {
-	row := q.db.QueryRow(ctx, insertPrivateJob,
-		arg.Source,
-		arg.ExternalID,
-		arg.URL,
-		arg.Title,
-		arg.Company,
-		arg.CompanySlug,
-		arg.Location,
-		arg.Remote,
-		arg.Description,
-		arg.PublicSlug,
-		arg.Countries,
-		arg.Regions,
-		arg.Cities,
-		arg.Metros,
-		arg.WorkMode,
-		arg.Skills,
-		arg.Seniority,
-		arg.Category,
-		arg.IsTech,
-		arg.RequiresClearance,
-		arg.ViaRecruiter,
-		arg.Equity,
-		arg.ClearanceLevels,
-		arg.Perks,
-		arg.Engagement,
-		arg.PostingLanguage,
-		arg.EmploymentType,
-		arg.EducationLevel,
-		arg.EnglishLevel,
-		arg.ExperienceYearsMin,
-		arg.ContentHash,
-		arg.RoleFingerprint,
-		arg.RequirementsDerived,
-		arg.CreatedBy,
-	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
-}
-
 const listEmployerCollectedJobs = `-- name: ListEmployerCollectedJobs :many
-SELECT id, source, external_id, url, title, company, location, remote, description, posted_at, created_at, updated_at, company_slug, enrichment, enriched_at, enrichment_version, public_slug, closed_at, countries, regions, work_mode, skills, seniority, category, created_by, updated_by, posting_language, employment_type, education_level, experience_years_min, collections, content_hash, english_level, cities, view_count, applied_count, role_fingerprint, semantic_embedded_model, semantic_embedded_hash, duplicate_of, is_tech, salary_min_manual, salary_max_manual, salary_currency_manual, salary_period_manual, upvote_count, downvote_count, ats_absent_at, closed_reason, is_private, salary_min_source, salary_max_source, salary_currency_source, salary_period_source, company_slug_folded, duplicate_of_aggregator, duplicate_of_role, duplicate_of_fuzzy, requires_clearance, requirements_derived, ai_interview_reports, metros, semantic_embedded_input_hash, via_recruiter, clearance_levels, equity, perks, application_deadline, engagement, last_seen_at, hydrated_at, liveness_strikes, team, application_url
+SELECT id, source, external_id, url, title, company, location, remote, description, posted_at, created_at, updated_at, company_slug, enrichment, enriched_at, enrichment_version, public_slug, closed_at, countries, regions, work_mode, skills, seniority, category, created_by, updated_by, posting_language, employment_type, education_level, experience_years_min, collections, content_hash, english_level, cities, view_count, applied_count, role_fingerprint, semantic_embedded_model, semantic_embedded_hash, duplicate_of, is_tech, salary_min_manual, salary_max_manual, salary_currency_manual, salary_period_manual, upvote_count, downvote_count, ats_absent_at, closed_reason, is_private, salary_min_source, salary_max_source, salary_currency_source, salary_period_source, company_slug_folded, duplicate_of_aggregator, duplicate_of_role, duplicate_of_fuzzy, requires_clearance, requirements_derived, ai_interview_reports, metros, semantic_embedded_input_hash, via_recruiter, clearance_levels, equity, perks, application_deadline, engagement, last_seen_at, hydrated_at, liveness_strikes, team, application_url, hours_per_week_min, hours_per_week_max
 FROM jobs_read
 WHERE company_slug = public.active_employer_company($1::bigint)
   AND source <> 'employer'
@@ -306,6 +184,8 @@ func (q *Queries) ListEmployerCollectedJobs(ctx context.Context, actorID int64) 
 			&i.LivenessStrikes,
 			&i.Team,
 			&i.ApplicationUrl,
+			&i.HoursPerWeekMin,
+			&i.HoursPerWeekMax,
 		); err != nil {
 			return nil, err
 		}
@@ -318,7 +198,7 @@ func (q *Queries) ListEmployerCollectedJobs(ctx context.Context, actorID int64) 
 }
 
 const listEmployerJobs = `-- name: ListEmployerJobs :many
-SELECT id, source, external_id, url, title, company, location, remote, description, posted_at, created_at, updated_at, company_slug, enrichment, enriched_at, enrichment_version, public_slug, closed_at, countries, regions, work_mode, skills, seniority, category, created_by, updated_by, posting_language, employment_type, education_level, experience_years_min, collections, content_hash, english_level, cities, view_count, applied_count, role_fingerprint, semantic_embedded_model, semantic_embedded_hash, duplicate_of, is_tech, salary_min_manual, salary_max_manual, salary_currency_manual, salary_period_manual, upvote_count, downvote_count, ats_absent_at, closed_reason, is_private, salary_min_source, salary_max_source, salary_currency_source, salary_period_source, company_slug_folded, duplicate_of_aggregator, duplicate_of_role, duplicate_of_fuzzy, requires_clearance, requirements_derived, ai_interview_reports, metros, semantic_embedded_input_hash, via_recruiter, clearance_levels, equity, perks, application_deadline, engagement, last_seen_at, hydrated_at, liveness_strikes, team, application_url
+SELECT id, source, external_id, url, title, company, location, remote, description, posted_at, created_at, updated_at, company_slug, enrichment, enriched_at, enrichment_version, public_slug, closed_at, countries, regions, work_mode, skills, seniority, category, created_by, updated_by, posting_language, employment_type, education_level, experience_years_min, collections, content_hash, english_level, cities, view_count, applied_count, role_fingerprint, semantic_embedded_model, semantic_embedded_hash, duplicate_of, is_tech, salary_min_manual, salary_max_manual, salary_currency_manual, salary_period_manual, upvote_count, downvote_count, ats_absent_at, closed_reason, is_private, salary_min_source, salary_max_source, salary_currency_source, salary_period_source, company_slug_folded, duplicate_of_aggregator, duplicate_of_role, duplicate_of_fuzzy, requires_clearance, requirements_derived, ai_interview_reports, metros, semantic_embedded_input_hash, via_recruiter, clearance_levels, equity, perks, application_deadline, engagement, last_seen_at, hydrated_at, liveness_strikes, team, application_url, hours_per_week_min, hours_per_week_max
 FROM jobs_read
 WHERE created_by = ANY(ARRAY(SELECT employer_team($1::bigint)))
   AND source = 'employer'
@@ -416,6 +296,8 @@ func (q *Queries) ListEmployerJobs(ctx context.Context, actorID int64) ([]Job, e
 			&i.LivenessStrikes,
 			&i.Team,
 			&i.ApplicationUrl,
+			&i.HoursPerWeekMin,
+			&i.HoursPerWeekMax,
 		); err != nil {
 			return nil, err
 		}
@@ -508,13 +390,15 @@ SET title        = $1,
     education_level      = $25,
     english_level        = $26,
     experience_years_min = $27,
-    content_hash     = $28,
-    role_fingerprint = $29,
-    requirements_derived = COALESCE($30::jsonb, '[]'::jsonb),
-    updated_by   = $31::bigint,
+    hours_per_week_min   = $28,
+    hours_per_week_max   = $29,
+    content_hash     = $30,
+    role_fingerprint = $31,
+    requirements_derived = COALESCE($32::jsonb, '[]'::jsonb),
+    updated_by   = $33::bigint,
     updated_at   = now()
-WHERE public_slug = $32
-  AND created_by = ANY(ARRAY(SELECT employer_team($33::bigint)))
+WHERE public_slug = $34
+  AND created_by = ANY(ARRAY(SELECT employer_team($35::bigint)))
   AND source = 'employer'
   AND NOT is_private
 RETURNING jobs.id
@@ -548,6 +432,8 @@ type UpdateEmployerJobParams struct {
 	EducationLevel      string             `json:"education_level"`
 	EnglishLevel        string             `json:"english_level"`
 	ExperienceYearsMin  pgtype.Int4        `json:"experience_years_min"`
+	HoursPerWeekMin     pgtype.Int4        `json:"hours_per_week_min"`
+	HoursPerWeekMax     pgtype.Int4        `json:"hours_per_week_max"`
 	ContentHash         pgtype.Text        `json:"content_hash"`
 	RoleFingerprint     pgtype.Text        `json:"role_fingerprint"`
 	RequirementsDerived []byte             `json:"requirements_derived"`
@@ -595,6 +481,8 @@ func (q *Queries) UpdateEmployerJob(ctx context.Context, arg UpdateEmployerJobPa
 		arg.EducationLevel,
 		arg.EnglishLevel,
 		arg.ExperienceYearsMin,
+		arg.HoursPerWeekMin,
+		arg.HoursPerWeekMax,
 		arg.ContentHash,
 		arg.RoleFingerprint,
 		arg.RequirementsDerived,
@@ -645,20 +533,22 @@ SET title        = $1,
     education_level      = $25,
     english_level        = $26,
     experience_years_min = $27,
+    hours_per_week_min   = $28,
+    hours_per_week_max   = $29,
     -- The edit re-derives the facets from the edited content, so both derived columns
     -- move with it. content_hash is what makes the edit re-embed at all: the trigger is
     -- ` + "`" + `semantic_embedded_hash IS DISTINCT FROM content_hash` + "`" + `, so leaving the stored hash
     -- behind would freeze the vector on the pre-edit text.
-    content_hash     = $28,
-    role_fingerprint = $29,
+    content_hash     = $30,
+    role_fingerprint = $31,
     -- Re-derived from the edited description too, and written unconditionally rather
     -- than with the crawl path's keep-the-stored-value guard: a moderator DELETING a
     -- requirements list from a posting means it no longer has one, unlike a detail
     -- fetch that failed.
-    requirements_derived = COALESCE($30::jsonb, '[]'::jsonb),
-    updated_by   = $31::bigint,
+    requirements_derived = COALESCE($32::jsonb, '[]'::jsonb),
+    updated_by   = $33::bigint,
     updated_at   = now()
-WHERE public_slug = $32 AND created_by IS NOT NULL AND NOT is_private
+WHERE public_slug = $34 AND created_by IS NOT NULL AND NOT is_private
 RETURNING jobs.id
 `
 
@@ -690,6 +580,8 @@ type UpdateManualJobParams struct {
 	EducationLevel      string             `json:"education_level"`
 	EnglishLevel        string             `json:"english_level"`
 	ExperienceYearsMin  pgtype.Int4        `json:"experience_years_min"`
+	HoursPerWeekMin     pgtype.Int4        `json:"hours_per_week_min"`
+	HoursPerWeekMax     pgtype.Int4        `json:"hours_per_week_max"`
 	ContentHash         pgtype.Text        `json:"content_hash"`
 	RoleFingerprint     pgtype.Text        `json:"role_fingerprint"`
 	RequirementsDerived []byte             `json:"requirements_derived"`
@@ -746,6 +638,8 @@ func (q *Queries) UpdateManualJob(ctx context.Context, arg UpdateManualJobParams
 		arg.EducationLevel,
 		arg.EnglishLevel,
 		arg.ExperienceYearsMin,
+		arg.HoursPerWeekMin,
+		arg.HoursPerWeekMax,
 		arg.ContentHash,
 		arg.RoleFingerprint,
 		arg.RequirementsDerived,
@@ -769,7 +663,7 @@ WITH company_upsert AS (
 INSERT INTO jobs (
     source, external_id, url, title, company, company_slug, company_slug_folded, location, remote, description, posted_at,
     public_slug, countries, regions, cities, metros, work_mode, skills, seniority, category, is_tech, requires_clearance, via_recruiter, equity, clearance_levels, perks, engagement,
-    posting_language, employment_type, education_level, english_level, experience_years_min,
+    posting_language, employment_type, education_level, english_level, experience_years_min, hours_per_week_min, hours_per_week_max,
     salary_min_manual, salary_max_manual, salary_currency_manual, salary_period_manual, enrichment,
     content_hash, role_fingerprint, requirements_derived,
     created_by
@@ -781,26 +675,26 @@ INSERT INTO jobs (
     COALESCE($12::text[], '{}'), COALESCE($13::text[], '{}'), COALESCE($14::text[], '{}'), COALESCE($15::text[], '{}'),
     $16, COALESCE($17::text[], '{}'),
     $18, $19, $20, $21, $22, $23, COALESCE($24::text[], '{}'), COALESCE($25::text[], '{}'), COALESCE($26::text[], '{}'),
-    $27, $28, $29, $30, $31,
-    $32, $33, $34, $35,
+    $27, $28, $29, $30, $31, $32, $33,
+    $34, $35, $36, $37,
     -- Seed the enrichment salary from the manual salary so it displays before any pass;
     -- '{}' when no bound is stated (the presence signal), leaving enrichment empty.
     CASE
-        WHEN $32::int IS NOT NULL OR $33::int IS NOT NULL
+        WHEN $34::int IS NOT NULL OR $35::int IS NOT NULL
         THEN jsonb_strip_nulls(jsonb_build_object(
-            'salary_min', $32::int,
-            'salary_max', $33::int,
-            'salary_currency', NULLIF($34, ''),
-            'salary_period', NULLIF($35, '')
+            'salary_min', $34::int,
+            'salary_max', $35::int,
+            'salary_currency', NULLIF($36, ''),
+            'salary_period', NULLIF($37, '')
         ))
         ELSE '{}'::jsonb
     END,
-    $36, $37,
+    $38, $39,
     -- Derived from the moderator's own description by the same mapping the crawl uses
     -- (internal/job/job's withDerived), so a hand-curated posting is not the one kind
     -- of posting whose requirements never appear.
-    COALESCE($38::jsonb, '[]'::jsonb),
-    $39::bigint
+    COALESCE($40::jsonb, '[]'::jsonb),
+    $41::bigint
 )
 ON CONFLICT (source, external_id) DO UPDATE SET
     url          = EXCLUDED.url,
@@ -834,6 +728,8 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     education_level      = EXCLUDED.education_level,
     english_level        = EXCLUDED.english_level,
     experience_years_min = EXCLUDED.experience_years_min,
+    hours_per_week_min   = EXCLUDED.hours_per_week_min,
+    hours_per_week_max   = EXCLUDED.hours_per_week_max,
     salary_min_manual      = EXCLUDED.salary_min_manual,
     salary_max_manual      = EXCLUDED.salary_max_manual,
     salary_currency_manual = EXCLUDED.salary_currency_manual,
@@ -863,14 +759,14 @@ ON CONFLICT (source, external_id) DO UPDATE SET
         ))
         ELSE jobs.enrichment
     END,
-    updated_by   = $40::bigint,
+    updated_by   = $42::bigint,
     -- A moderator re-create reopens the job. The state trigger (migration 0258) resets the
     -- strike count on that closed-to-open flip, so the two-strike liveness grace survives it.
     closed_at    = NULL,
     closed_reason = '',
     updated_at   = now()
-WHERE $41::bigint IS NULL
-   OR jobs.created_by = ANY(ARRAY(SELECT employer_team($41::bigint)))
+WHERE $43::bigint IS NULL
+   OR jobs.created_by = ANY(ARRAY(SELECT employer_team($43::bigint)))
 RETURNING jobs.id
 `
 
@@ -906,6 +802,8 @@ type UpsertManualJobParams struct {
 	EducationLevel       string             `json:"education_level"`
 	EnglishLevel         string             `json:"english_level"`
 	ExperienceYearsMin   pgtype.Int4        `json:"experience_years_min"`
+	HoursPerWeekMin      pgtype.Int4        `json:"hours_per_week_min"`
+	HoursPerWeekMax      pgtype.Int4        `json:"hours_per_week_max"`
 	SalaryMinManual      pgtype.Int4        `json:"salary_min_manual"`
 	SalaryMaxManual      pgtype.Int4        `json:"salary_max_manual"`
 	SalaryCurrencyManual string             `json:"salary_currency_manual"`
@@ -970,6 +868,8 @@ func (q *Queries) UpsertManualJob(ctx context.Context, arg UpsertManualJobParams
 		arg.EducationLevel,
 		arg.EnglishLevel,
 		arg.ExperienceYearsMin,
+		arg.HoursPerWeekMin,
+		arg.HoursPerWeekMax,
 		arg.SalaryMinManual,
 		arg.SalaryMaxManual,
 		arg.SalaryCurrencyManual,
