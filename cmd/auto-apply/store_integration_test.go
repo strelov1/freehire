@@ -325,18 +325,23 @@ func TestDBStore_Withdraw(t *testing.T) {
 		truncateForAutoApply(t, pool)
 		user := insertUserForTest(t, pool, "withdraw-unreviewed@example.test")
 		job := insertJobForTest(t, pool, "withdraw-unreviewed")
+		cvID := insertCVForTest(t, pool, user)
 		var queueID int64
-		if err := pool.QueryRow(ctx, "INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2) RETURNING id", user, job).Scan(&queueID); err != nil {
+		if err := pool.QueryRow(ctx, "INSERT INTO auto_apply_queue (user_id, job_id, tailored_cv_id) VALUES ($1, $2, $3) RETURNING id", user, job, cvID).Scan(&queueID); err != nil {
 			t.Fatalf("insert queue entry: %v", err)
 		}
 
-		// Not claimable by Claim (no tailored CV, unreviewed): the preview pass reaches it.
-		// Its claim is stamped by hand to the value the row carries, as the preview claim does.
-		var claimedAt time.Time
-		if err := pool.QueryRow(ctx, "UPDATE auto_apply_queue SET claimed_at = now() WHERE id = $1 RETURNING claimed_at", queueID).Scan(&claimedAt); err != nil {
-			t.Fatal(err)
+		// The preview pass reaches an unreviewed entry: obtain the claim the way the runner
+		// does, so ClaimForPreview is what supplies the timestamp the fence compares. A
+		// hand-stamped claimed_at would keep passing if that copy were ever dropped.
+		claimed, err := store.ClaimForPreview(ctx, 10, 3600)
+		if err != nil || len(claimed) != 1 || claimed[0].QueueID != queueID {
+			t.Fatalf("ClaimForPreview = %+v, %v, want the one unreviewed entry", claimed, err)
 		}
-		if err := store.Withdraw(ctx, autoapply.Claimed{QueueID: queueID, ClaimedAt: claimedAt}, "posting_closed"); err != nil {
+		if claimed[0].ClaimedAt.IsZero() {
+			t.Fatal("ClaimForPreview left ClaimedAt zero: the withdrawal fence has nothing to compare")
+		}
+		if err := store.Withdraw(ctx, claimed[0], "posting_closed"); err != nil {
 			t.Fatalf("Withdraw: %v", err)
 		}
 		var n int
