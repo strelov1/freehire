@@ -63,8 +63,10 @@ var answerKeyFor = map[string]string{
 	"notice_period":           "notice_period",
 	"willing_to_relocate":     "willing_to_relocate",
 	"age_18_or_older":         "age_18_or_older",
-	"_systemfield_name":       "full_name",
-	"_systemfield_email":      "email",
+	// Greenhouse's own field id for "Preferred First Name" (optional on that template).
+	"preferred_name":     "first_name",
+	"_systemfield_name":  "full_name",
+	"_systemfield_email": "email",
 }
 
 // Resolve matches every merged field against the candidate's known answers. A required
@@ -105,12 +107,14 @@ func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool
 // matchBankAnswerKey refuses the same category through answertopic.Recallable.
 var labelAnswerKeyFor = []struct {
 	answerKey string
-	keywords  []string // ALL must appear (case-insensitive) for the rule to fire
+	keywords  []string
+	anyOf     []string
+	except    []string
 }{
-	{"visa_sponsorship_needed", []string{"visa", "sponsor"}},
+	{"visa_sponsorship_needed", []string{"visa", "sponsor"}, nil, nil},
 	// Ashby asks LinkedIn as a custom question with a random uuid id, so only a label rule
 	// matches.
-	{"linkedin", []string{"linkedin"}},
+	{"linkedin", nil, []string{"linkedin"}, nil},
 	// Desired salary: Greenhouse gives custom questions opaque ids, so only a label rule
 	// reaches it.
 	//
@@ -120,35 +124,68 @@ var labelAnswerKeyFor = []struct {
 	//
 	// `salary` stays on sensitive.go's list: a model may never draft a figure, but using the
 	// one the candidate stored is fine.
-	{"desired_salary", []string{"desired", "salary"}},
-	{"desired_salary", []string{"desired", "compensation"}},
-	{"desired_salary", []string{"salary", "expect"}},
-	{"desired_salary", []string{"compensation", "expect"}},
+	{"desired_salary", []string{"desired", "salary"}, nil, nil},
+	{"desired_salary", []string{"desired", "compensation"}, nil, nil},
+	{"desired_salary", []string{"salary", "expect"}, nil, nil},
+	{"desired_salary", []string{"compensation", "expect"}, nil, nil},
 	// Being of age: screening_answers.age_18_or_older holds the answer and forms give it an
 	// opaque id. Each rule carries the number 18, which keeps an age RANGE question (a
 	// demographic one) out.
-	{"age_18_or_older", []string{"at least 18"}},
-	{"age_18_or_older", []string{"over the age of 18"}},
-	{"age_18_or_older", []string{"18 years of age or older"}},
-	{"age_18_or_older", []string{"18 or older"}},
+	{"age_18_or_older", []string{"at least 18"}, nil, nil},
+	{"age_18_or_older", []string{"over the age of 18"}, nil, nil},
+	{"age_18_or_older", []string{"18 years of age or older"}, nil, nil},
+	{"age_18_or_older", []string{"18 or older"}, nil, nil},
+	// Contact facts behind an opaque id, by what the label asks for. Whole words: a substring
+	// "phone" would also sit inside "smartphone". Location leaves a PREFERENCE (a preferred or
+	// office location, a hub), a subdivision ask and a residency-cum-relocation ask to park.
+	{"location", nil, []string{"location", "based", "live"}, []string{"preferred", "office", "hub", "target", "state", "province", "relocat", "resid"}},
+	{"phone", nil, []string{"phone", "mobile"}, []string{"area code", "country code"}},
+	{"github", nil, []string{"github", "gitlab"}, nil},
+	{"portfolio", nil, []string{"portfolio", "website", "personal site"}, nil},
+	// A preferred or chosen name is the profile's first name.
+	{"first_name", []string{"preferred name"}, nil, nil},
+	{"first_name", []string{"preferred first name"}, nil, nil},
+	{"first_name", []string{"chosen name"}, nil, nil},
 }
 
 // matchLabelAnswerKey returns the answer key a field's label matches, if any.
 func matchLabelAnswerKey(label string) (string, bool) {
-	lower := strings.ToLower(label)
 	for _, rule := range labelAnswerKeyFor {
-		matched := true
-		for _, kw := range rule.keywords {
-			if !strings.Contains(lower, kw) {
-				matched = false
-				break
+		if len(rule.anyOf) > 0 {
+			if !containsAnyTerm(label, rule.except) && containsAnyWholePhrase(label, rule.anyOf) {
+				return rule.answerKey, true
 			}
+			continue
 		}
-		if matched {
+		if containsAllTerms(label, rule.keywords) {
 			return rule.answerKey, true
 		}
 	}
 	return "", false
+}
+
+// containsAllTerms reports whether the label contains EVERY term, case-insensitively.
+func containsAllTerms(label string, terms []string) bool {
+	return !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(strings.ToLower(label), term) })
+}
+
+// containsAnyWholePhrase reports whether the label carries any of phrases as a whole word or
+// phrase. Both sides are folded the same way (lower-case, every non-letter run to one
+// space), so "phone" matches "Phone number" and "phone-number" but not "smartphone", and
+// "personal site" matches "Personal site / blog".
+func containsAnyWholePhrase(label string, phrases []string) bool {
+	padded := " " + phraseFold(label) + " "
+	for _, p := range phrases {
+		if strings.Contains(padded, " "+phraseFold(p)+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+// phraseFold lower-cases text and collapses every non-letter run to a single space.
+func phraseFold(text string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) }), " ")
 }
 
 // bankAnswerKeyPrefix namespaces banked answers inside the same map the deterministic
