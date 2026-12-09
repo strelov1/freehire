@@ -114,7 +114,6 @@ export function createDraftStore(open: () => Promise<DraftBackend | null>) {
 
 const DB_NAME = 'freehire-onboarding';
 const STORE = 'draft';
-const KEY = 'current';
 
 function done<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -125,7 +124,13 @@ function done<T>(req: IDBRequest<T>): Promise<T> {
 
 let db: Promise<IDBDatabase> | null = null;
 
-function openIndexedDb(): Promise<DraftBackend | null> {
+export interface ConsumableDraftBackend extends DraftBackend {
+  take(): Promise<unknown>;
+}
+
+/** The one-record backend under `key` in the drafts database. Each sign-up-carrying flow
+ *  keeps its draft under its own key (onboarding's `current`, /roast's `roast`). */
+export function openIndexedDb(key: string): Promise<ConsumableDraftBackend | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   if (!db) {
     const req = indexedDB.open(DB_NAME, 1);
@@ -148,11 +153,23 @@ function openIndexedDb(): Promise<DraftBackend | null> {
       });
     };
     return {
-      get: () => done(store('readonly').get(KEY)),
-      put: (value: unknown) => write((s) => s.put(value, KEY)),
-      delete: () => write((s) => s.delete(KEY)),
+      get: () => done(store('readonly').get(key)),
+      put: (value: unknown) => write((s) => s.put(value, key)),
+      delete: () => write((s) => s.delete(key)),
+      async take() {
+        let value: unknown;
+        await write((s) => {
+          const req = s.get(key);
+          req.addEventListener('success', () => {
+            value = req.result;
+            s.delete(key);
+          });
+          return req;
+        });
+        return value;
+      },
     };
   });
 }
 
-export const onboardingDraft = createDraftStore(openIndexedDb);
+export const onboardingDraft = createDraftStore(() => openIndexedDb('current'));

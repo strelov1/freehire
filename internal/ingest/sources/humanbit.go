@@ -159,5 +159,5 @@ func humanbitEmploymentType(types []string) string {
 // are compound phrases ("Cost Accounting"), like micro1Skills, so they are joined into one blob
 // and mined via Parse rather than matched whole.
 func humanbitSkills(skills []string) []string {
-	return skilltag.Parse(strings.Join(skills, " "), skilltag.WithSkillList())
+	return skilltag.Parse(strings.Join(skills, "\n"), skilltag.WithSkillList())
 }

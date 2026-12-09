@@ -14,58 +14,10 @@ at the cost of no second language, process, or deploy artifact. See
 `openspec/changes/archive/2026-11-25-auto-apply-worker/design.md`'s "chromedp, not a Python/Patchright sidecar"
 decision for the measurements and its caveats.
 
-**Every submission now goes through a second backend, the browser-use.com cloud agent API** (`browseruse_fill.go`,
-`openspec/changes/archive/2026-09-07-add-browseruse-atsapply-fallback`). This does not reopen the decision
-above — it is a plain HTTP client (`internal/platform/browseruse`), no second language or
-process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
-- **`browserUseProviders` is Ashby, Workable, Lever and Greenhouse; `fillProviders` is
-  empty.** Ashby and Workable have no chromedp fill path at all. Lever (2026-09-10) and
-  Greenhouse (2026-10-25) have one and were moved anyway: this host's Chrome lost their
-  invisible captchas most of the time, and it submitted every candidate's application from
-  the host's own address. Their DOM is still scanned here first, so a field the platform API
-  never declares (Greenhouse's `country`) reaches the plan the agent is handed. A white-label (unrecognized-layout) Greenhouse posting has
-  no `MergedField` schema to build a `Plan` from in the first place, since chromedp's own
-  DOM scan is what failed there; a posting with a detected reCAPTCHA footprint
-  parks with `reasonCaptchaProtected` before the executor — that would be an attempt to bypass a
-  platform's bot protection, not this backend's purpose. **Recruitee reaches a `Plan` now
-  (its schema-fetch gap is closed — see `fetchSchema`'s stored-form fallback, below) but was never added
-  here**: it is in neither `fillProviders` (no live DOM-scan built for it) nor
-  `browserUseProviders`, so a fully-resolved Recruitee `Plan` still parks with
-  `reasonSubmissionNotImplemented`, the same outcome Ashby/Workable get without the spend
-  guard's approval.
-- **Only an already fully-resolved `Plan`** (`Plan.FullyResolved()`) — this backend is
-  handed exact field values to type and never a decision about what to answer. Every
-  invariant `resolve.go`/`draft.go`/`sensitive.go`/`geography.go` already enforce (never
-  guess, sensitive-keyword gate, geography park) stays entirely upstream of this backend,
-  unchanged and unbypassed — it only ever executes what they already decided. **A résumé
-  field no longer disqualifies a plan** (`resolve.go`'s own invariant guarantees any
-  `Kind=="file"` field reaching a fully-resolved `Plan` IS the approved résumé, never an
-  arbitrary upload — see `resolveOne`): `attachResumeIfPresent` uploads the same rendered
-  PDF `Client.attachApprovedResume` already produces for the Greenhouse path into a fresh,
-  per-attempt browser-use workspace (`CreateWorkspace`/`RequestFileUpload`/`UploadFile`,
-  deleted again once the run ends — a résumé is candidate PII and outlives no attempt it
-  was rendered for), and `buildTask` points the agent at it by field id/label rather than
-  printing the local temp path a cloud VM could never read. The agent still never decides
-  WHICH file to use or what a field's value is — it only attaches the one file this backend
-  already resolved and already rendered.
-- **Confirmation is a strict marker, never inferred from narrative text.** `buildTask`
-  requires the agent's report to end in exactly one of `CONFIRMED: <text>` / `UNCONFIRMED`
-  / `PARKED: <reason>`; `parseOutcome` treats anything else — including a marker not on the
-  report's own last line — as unconfirmed, the same "ambiguous means not confirmed" rule
-  chromedp's own `fillAndSubmit` already follows for `StatusUnconfirmed`.
-- **Ships OFF by default** (`AUTO_APPLY_BROWSERUSE_ENFORCE`, a plain per-call env read, not
-  memoized — memoizing would freeze whichever value the first call saw for the rest of the
-  process, breaking `t.Setenv`-based tests the same way `add-auto-apply-eligibility-gate`'s
-  earlier `sync.OnceValue` mistake did). Unset/shadow logs what would have been attempted
-  and still parks — no execution ever runs in shadow mode, so there is no cost to observe
-  beyond the log line's own count. A separate `runSpendGuard`
-  (`AUTO_APPLY_BROWSERUSE_RUN_CAP_USD`) bounds aggregate spend, on top of the v4 API's own
-  hard per-run `maxCostUsd` cap — but despite the name, this is a **per cmd/auto-apply
-  process invocation** cap, not a calendar-day one (a fresh guard is built on every
-  invocation; nothing persists spend across runs), and it is a soft, best-effort check
-  (concurrent executions can both pass it before either records its cost), not a hard
-  ledger. Found by code review: treat the daily-sounding framing with that in mind until
-  it grows persisted state.
+**Every submission now goes through a second backend, the browser-use.com cloud agent API**
+(`browseruse_fill.go`) — its scope, the only-a-resolved-Plan rule, the strict confirmation
+markers and the default-off flag are specified in
+[browseruse-backend.md](browseruse-backend.md).
 
 ## Always true
 - **The DOM decides what exists; required is the union of DOM and API.** A field the API
@@ -77,11 +29,13 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
 - **Never guesses an answer.** A select/checkbox's answer must match one of the platform's
   own offered option labels, or the field parks. An optional field with no known answer is
   left alone entirely (neither filled nor reported) — nothing here drafts text for it.
-- **A platform is driven only if `layouts` (`layout.go`) describes its page.** That
-  description is three values — the element the form renders under, the button a person
+- **The DOM driver runs only if `layouts` (`layout.go`) describes the platform's page.**
+  That description is three values — the element the form renders under, the button a person
   clicks, and which attribute identifies a control — and each was read off a real posting.
-  Greenhouse and Lever have one; everything else reconciles against `applyform.Form` alone
-  (`mergedFromAPIOnly`) and parks as not-implemented however completely it resolved.
+  Greenhouse and Lever have one. Everything else reconciles against `applyform.Form` alone
+  (`mergedFromAPIOnly`): a provider in `browserUseProviders` (Ashby, Workable, Recruitee,
+  Teamtailor) hands that resolved `Plan` to the cloud agent, and a provider in neither set
+  parks as not-implemented however completely it resolved.
 
   **The three values are measured, never inferred, and that is not a style preference.**
   Locating the form as "the element with the most inputs", or the button by its text, is
@@ -116,36 +70,15 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
   preferring storage unconditionally would risk a REAL submission reading a possibly-stale,
   display-captured row instead of a fresh fetch for providers that already work fine. A
   live fetcher, when one is registered, is always tried first; `c.forms` is reached only
-  when no live fetcher exists or its fetch fails. **This does not make
-  Recruitee submit** — see this file's own note on `browserUseProviders`, above: reaching a
-  `Plan` is not the same as having anything to hand it to. See
+  when no live fetcher exists or its fetch fails. That stored form is also what the cloud
+  agent's Recruitee `Plan` is resolved from (see
+  [browseruse-backend.md](browseruse-backend.md)). See
   `openspec/changes/archive/2026-11-25-atsapply-recruitee-stored-schema`.
-- **A posting whose form cannot be scanned parks with a named reason instead of
-  erroring.** `ScanForm`'s selector comes from the layout, and Greenhouse's
-  (`#application-form`) only ever matched the vanilla `job-boards.greenhouse.io` template.
-  Live verification found a real, likely-common case it does not: a white-label custom
-  domain (a real GoDaddy posting on `careers.godaddy`) renders a completely different DOM id
-  scheme and is gated by reCAPTCHA Enterprise on the form itself. `renderedHTML` (`browser.go`)
-  waits the full, unchanged `pageLoadTimeout` for the known selector and only then — not
-  before — spends an ADDITIONAL `classifyTimeout` capturing the page's current HTML and
-  classifying it (`classifyUnscannableForm`, pure and fixture-tested, no live browser
-  needed): `"recaptcha"` appearing anywhere in the page's HTML (an unscoped substring search,
-  not parsed against a specific iframe/script element — see `hasRecaptchaMarker`'s doc
-  comment for why) maps to `reasonCaptchaProtected`, otherwise `reasonUnrecognizedLayout`. Either maps to
-  `autoapply.StatusParked` (`unscannableFormResult`, `client.go`) — never a plain error —
-  so `internal/application/autoapply`'s runner never spends its transient-failure retry/dead-letter
-  budget on a form that will never change shape or stop being challenge-protected. **A live
-  finding while verifying this fix, worth remembering**: an earlier cut shortened the
-  selector wait itself to make room for classification inside the same overall budget, and
-  that intermittently misclassified an ordinary, fully-scannable vanilla-template posting as
-  `unrecognized_form_layout` under real load — classification time must stay strictly
-  additive, never subtracted from the selector wait, or every fillable posting quietly loses
-  reliability margin. If either park reason ever spikes among providers that were previously
-  filling fine, treat it as a possible regression in the vanilla template's own DOM shape (or
-  this detection itself), not as expected background noise. See
-  `openspec/changes/archive/2026-09-02-auto-apply-whitelabel-greenhouse`. Scope stays detection-only: this does
-  not add fill/submit coverage for a white-label domain's own bespoke form — an attempt still
-  parks even when its layout IS eventually recognized as "just not ours to fill."
+- **A posting whose form cannot be scanned gets a named verdict instead of an error — a
+  closed posting is withdrawn, a reCAPTCHA-gated form is parked, a form that merely did not
+  render in time is an ordinary transient error.** Classification is strictly ADDITIVE to the
+  selector wait. The three verdicts, their detectors and the reCAPTCHA markers are in
+  [unscannable-form.md](unscannable-form.md).
 - **Only the résumé file field resolves; everything else does not.**
   `openspec/changes/auto-apply-tailored-resume` closed the artifact gap for the résumé/CV
   upload specifically: `resolve.go`'s `isResumeField` recognizes it by field id (`resume`,
@@ -167,15 +100,22 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
 - **A custom employer question resolves three ways, in order, before it parks: id match,
   label-keyword match, then a grounded LLM draft.** `answerKeyFor` (`resolve.go`) is an
   ID-based lookup for Greenhouse's own standardized field names; `labelAnswerKeyFor` is a
-  narrow label-text fallback (today: `visa_sponsorship_needed` only — see its doc comment
-  for why "authorized to work in this country" is deliberately NOT covered the same way,
-  even though it is the same shape of gap). `ResolveWithDrafting` (`draft.go`) is the third
+  narrow label-text fallback: the screening facts and, behind an opaque id, the CONTACT
+  facts by what the label asks (see the contact-label change). "Authorized to work in this
+  country" is NOT a key — it needs the posting's country, which a plain key cannot express;
+  `resolveWorkAuth` (`standard_workauth.go`) answers it instead. `ResolveWithDrafting` (`draft.go`) is the third
   and last resort: for a required, non-sensitive, free-text/single-choice field the first
   two steps left unmapped, it asks a `Drafter` (`LLMDrafter`, `internal/platform/llm`-backed) for a
   grounded answer — ported from `freehire-apply/internal/drafting`'s pattern (single-shot
   call, sensitive-keyword gate, never an agentic loop). A drafted answer is still checked
   against the field's own offered options (`matchOption`, shared with the deterministic
   path) before it is used.
+- **The standard, non-free-text questions are answered from a structured fact, or park —
+  never by the model.** `resolveStandard` (`standard.go`) runs first for every required
+  field: answered, a park reason, or "not mine". One exception is a POLICY choice, not a
+  fact: a required demographic select with ONE offered decline option is declined, since the
+  candidate approved that policy and the decline asserts nothing about them. Rules and the
+  hazards a replay of captured forms found: [standard-questions/README.md](standard-questions/README.md).
 - **A cover-letter free-text field prefers the candidate's own already-drafted letter over
   the generic `Drafter`, when one exists.** `isCoverLetterTextField` (`resolve.go`)
   recognizes the field (Greenhouse's `cover_letter_text` id, the free-text sibling of the
@@ -267,8 +207,9 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
 `Client.Submit`: captcha short-circuit → fetch the platform's schema via
 `applyform.Fetchers` → (only when `layoutFor` describes the platform) launch a browser,
 render the page via `renderedHTML` (the layout's own selector, or — on that wait's own
-timeout — classify why via `classifyUnscannableForm`, which `Submit` maps to an early
-`StatusParked` return via `unscannableFormResult`),
+timeout — classify why via `classifyUnscannableForm`, which `Submit` maps through
+`unscannableFormResult` to `StatusJobClosed` for a closed posting and an early
+`StatusParked` return for a challenge-protected one),
 `ScanForm` → `Reconcile` → `Client.resolve`
 (deterministic `Resolve`, then — if an experience-bank reader is configured —
 `ResolveWithDrafting` over what is still unmapped, via a freshly `llmkey.Bind`-ed

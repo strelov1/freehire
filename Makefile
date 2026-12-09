@@ -1,4 +1,4 @@
-.PHONY: help run reindex build tidy sqlc api-contract mail-preview gen-contracts gen-cities gen-metros gen-skill-descriptions cv-previews up down logs migrate psql cover cover-html cover-integration
+.PHONY: help run reindex build tidy sqlc api-contract mail-preview gen-contracts gen-cities gen-metros gen-metro-points gen-skill-descriptions cv-previews up down logs migrate psql cover cover-html cover-integration mutation eval eval-record
 
 # Prefer Docker; fall back to Podman when `docker` is missing. Override with
 # `make DOCKER=podman up` (or COMPOSE=…) when both are installed.
@@ -69,6 +69,9 @@ gen-cities: ## Regenerate internal/dict/location/cities1000.tsv from the GeoName
 gen-metros: ## Regenerate internal/dict/location/metros.tsv from GeoNames + GHS-FUA
 	cd tools && go run ./gen-metros
 
+gen-metro-points: ## Regenerate web/src/lib/data/metroPoints.json (job map) from metros.tsv + GeoNames
+	cd tools && go run ./gen-metro-points
+
 # Prints to stdout on purpose — the shipped text is reviewed, so a human pipes this into
 # internal/dict/skilltag/descriptions.tsv and edits every line before committing. LIMIT
 # sizes the wave; 0 drafts every skill that has none.
@@ -109,6 +112,22 @@ cover-integration: ## Integration-tagged tests with coverage (needs Docker for t
 	sh scripts/heavy.sh go test -tags=integration ./... -coverprofile=$(COVER_INTEGRATION) -covermode=atomic
 	@go tool cover -func=$(COVER_INTEGRATION) | tail -1
 	@echo "profile: $(COVER_INTEGRATION)"
+
+# Golden-set evals of the model-backed features. They spend real tokens (one call per case),
+# so they sit behind the llmlive tag and need LLM_BASE_URL, LLM_API_KEY and LLM_MODEL. The
+# offline half runs in plain `go test`. EVAL_LIMIT=n runs the first n cases of each feature.
+EVAL_PKGS ?= ./internal/ai/enrich/ ./internal/ai/autofillagent/
+
+eval: ## Score the configured model on the golden sets (costs tokens; see EVAL_LIMIT)
+	sh scripts/heavy.sh go test -tags=llmlive $(EVAL_PKGS) -run 'Live_Golden' -count=1 -v
+
+eval-record: ## Like eval, and rewrite the offline golden fixtures from the answers
+	EVAL_RECORD=1 $(MAKE) eval
+
+# Needs gremlins (`mise install`, or go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0) and jq.
+# Slow and informational, so it is not part of any gate: the nightly mutation workflow runs it.
+mutation: ## Mutation testing: PKG=./internal/dict/normalize (default: the nightly set); report in mutation/report.md
+	@sh scripts/mutation.sh $(PKG)
 
 # CI uses this same entry point; go run builds with the module toolchain.
 LINT_VERSION ?= 2.15.0

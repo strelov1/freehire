@@ -509,3 +509,19 @@ func TestBoardCoverageDoesNotReadAClearCompanyCareerPageAsAPosting(t *testing.T)
 		})
 	}
 }
+
+func TestBoardCoverageResolvesWorkllamaVanityPosting(t *testing.T) {
+	board := &fakeBoard{provider: "workllama", jobs: []sources.Job{
+		{ExternalID: "7310090", URL: "https://matrixcare.workllama.com/atsuser/jobdetails/7310090"},
+		{ExternalID: "7297834", URL: "https://matrixcare.workllama.com/atsuser/jobdetails/7297834"},
+	}}
+	coverage := NewBoardCoverage(map[string]sources.Source{"workllama": board}, nil)
+	raw := "https://matrixcarejobs.agscandidateconnection.com/job/vp-quality-engineering-in-remote-us-7297834"
+	job, found, err := coverage.Resolve(context.Background(), raw)
+	if err != nil || !found {
+		t.Fatalf("Resolve() found %v, err %v", found, err)
+	}
+	if want := externalid.Namespace("matrixcare", "7297834"); job.ExternalID != want {
+		t.Errorf("external ID = %q, want %q", job.ExternalID, want)
+	}
+}

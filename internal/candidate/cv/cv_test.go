@@ -112,6 +112,79 @@ func TestSanitizeDropsEmptyEntries(t *testing.T) {
 	}
 }
 
+func TestSanitizeBoundsEducationProjectsAndCertifications(t *testing.T) {
+	long := strings.Repeat("я", maxShortRunes+50)
+	longBullet := strings.Repeat("ж", maxBulletRunes+50)
+	doc := Document{
+		Education: []EducationItem{
+			{Institution: "  " + long + "  ", Degree: long, Field: " " + long},
+			{Institution: "  MIT\n", Degree: "\tBSc  ", Field: "  CS "},
+			{},
+			{Institution: "   ", Degree: "\n\t", Field: " "},
+		},
+		Projects: []Project{
+			{Name: long, Link: long, Bullets: []string{longBullet, "   ", "", "  kept  "}},
+			{Name: "  padded  ", Link: "  github.com/ada/x  "},
+			{},
+			{Name: "  ", Link: "\t", Bullets: []string{"  ", ""}},
+		},
+		Certifications: []Certification{
+			{Name: long, Issuer: " " + long + " "},
+			{Name: "  CKA  ", Issuer: "\tCNCF "},
+			{},
+			{Name: " ", Issuer: "\n"},
+		},
+	}
+	doc.Sanitize()
+
+	if len(doc.Education) != 2 {
+		t.Fatalf("education: blank entries not dropped, got %d entries: %+v", len(doc.Education), doc.Education)
+	}
+	if len(doc.Projects) != 2 {
+		t.Fatalf("projects: blank entries not dropped, got %d entries: %+v", len(doc.Projects), doc.Projects)
+	}
+	if len(doc.Certifications) != 2 {
+		t.Fatalf("certifications: blank entries not dropped, got %d entries: %+v", len(doc.Certifications), doc.Certifications)
+	}
+
+	runes := func(s string) int { return len([]rune(s)) }
+
+	edu := doc.Education[0]
+	for name, v := range map[string]string{"institution": edu.Institution, "degree": edu.Degree, "field": edu.Field} {
+		if runes(v) != maxShortRunes {
+			t.Errorf("education %s: %d runes, want clipped to %d", name, runes(v), maxShortRunes)
+		}
+	}
+	if edu := doc.Education[1]; edu.Institution != "MIT" || edu.Degree != "BSc" || edu.Field != "CS" {
+		t.Errorf("education not trimmed: %+v", edu)
+	}
+
+	proj := doc.Projects[0]
+	if runes(proj.Name) != maxShortRunes || runes(proj.Link) != maxShortRunes {
+		t.Errorf("project name/link: %d/%d runes, want clipped to %d", runes(proj.Name), runes(proj.Link), maxShortRunes)
+	}
+	if len(proj.Bullets) != 2 {
+		t.Fatalf("project blank bullets not dropped: %q", proj.Bullets)
+	}
+	if runes(proj.Bullets[0]) != maxBulletRunes {
+		t.Errorf("project bullet: %d runes, want clipped to %d", runes(proj.Bullets[0]), maxBulletRunes)
+	}
+	if proj.Bullets[1] != "kept" {
+		t.Errorf("project bullet not trimmed: %q", proj.Bullets[1])
+	}
+	if p := doc.Projects[1]; p.Name != "padded" || p.Link != "github.com/ada/x" {
+		t.Errorf("project not trimmed: %+v", p)
+	}
+
+	cert := doc.Certifications[0]
+	if runes(cert.Name) != maxShortRunes || runes(cert.Issuer) != maxShortRunes {
+		t.Errorf("certification name/issuer: %d/%d runes, want clipped to %d", runes(cert.Name), runes(cert.Issuer), maxShortRunes)
+	}
+	if c := doc.Certifications[1]; c.Name != "CKA" || c.Issuer != "CNCF" {
+		t.Errorf("certification not trimmed: %+v", c)
+	}
+}
+
 func TestSanitizeMargins(t *testing.T) {
 	doc := Document{Margins: Margins{Top: 0, Right: 5.0, Bottom: 0.75, Left: -1.0}}
 	doc.Sanitize()

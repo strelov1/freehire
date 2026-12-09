@@ -73,6 +73,8 @@ func run() int {
 	case linkedinauth.StateExpired:
 		log.Printf("linkedin-token-refresh: %s", outcome.Reason)
 		return 1
+	case linkedinauth.StateHealthy:
+		fallthrough
 	default:
 		log.Printf("linkedin-token-refresh: healthy; the access token expires %s",
 			outcome.ExpiresAt.Format(time.RFC3339))

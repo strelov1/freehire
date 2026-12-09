@@ -43,6 +43,7 @@ type sitemapBoard struct {
 	// applicantCountries reads the countries from applicantLocationRequirements when jobLocation
 	// names none, for a remote board that states where the work may be done from.
 	applicantCountries bool
+	parsePosting       func(root *xhtml.Node, loc string) (Job, bool, error)
 	// maxAge drops a posting whose datePosted is older, for a board that keeps every posting in
 	// its sitemap long after the employer closed it. It also re-reads the stored postings each
 	// run instead of refreshing them by identity, since a stored posting ages too and only its
@@ -145,6 +146,15 @@ func (b sitemapBoard) detail(ctx context.Context, loc string) (Job, bool, error)
 		}
 		return Job{}, false, nil
 	}
+	if b.parsePosting != nil {
+		job, ok, err := b.parsePosting(root, loc)
+		job.ExternalID, job.URL = b.id(loc), loc
+		return job, ok, err
+	}
+	return b.schemaPosting(root, loc)
+}
+
+func (b sitemapBoard) schemaPosting(root *xhtml.Node, loc string) (Job, bool, error) {
 	var p sitemapBoardPosting
 	if !ldJobPosting(root, &p) {
 		return Job{}, false, errNoPosting

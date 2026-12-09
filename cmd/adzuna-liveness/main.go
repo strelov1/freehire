@@ -236,6 +236,8 @@ func (s *stats) judge(ctx context.Context, queries *db.Queries, client *http.Cli
 				log.Printf("%s-liveness: reset %s: %v", r.source, c.PublicSlug, err)
 			}
 		}
+	case liveness.Uncertain:
+		fallthrough
 	default:
 		// No answer past a challenge, or the service unreachable: leave the row for a later
 		// sample. Not a failure — an unanswered probe is the common case.

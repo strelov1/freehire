@@ -69,7 +69,7 @@ func TestDeliver_EmailDestinationIsAccountEmail(t *testing.T) {
 
 func TestDeliver_RecordsNotificationForEachKind(t *testing.T) {
 	cases := []struct {
-		kind      string
+		kind      Kind
 		wantKind  string
 		wantTitle string
 		wantBody  string
@@ -79,14 +79,14 @@ func TestDeliver_RecordsNotificationForEachKind(t *testing.T) {
 		{KindJobClosed, "nudge_job_closed", "📪 Job closed", "Go Dev at Acme was closed."},
 	}
 	for _, tc := range cases {
-		t.Run(tc.kind, func(t *testing.T) {
+		t.Run(string(tc.kind), func(t *testing.T) {
 			chat := int64(555)
 			stage := "applied"
 			jobOpen := true
-			switch tc.kind {
-			case KindInterviewPrep:
+			if tc.kind == KindInterviewPrep {
 				stage = "interview"
-			case KindJobClosed:
+			}
+			if tc.kind == KindJobClosed {
 				stage = "screening"
 				jobOpen = false
 			}

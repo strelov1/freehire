@@ -239,8 +239,12 @@ func TestLoad_S3FromEnv(t *testing.T) {
 	t.Setenv("S3_BUCKET", "freehire-resumes")
 	t.Setenv("S3_ACCESS_KEY", "ak")
 	t.Setenv("S3_SECRET_KEY", "sk")
+	t.Setenv("S3_REGION", "eu-central-1")
 
 	s := Load()
+	if s.S3Region != "eu-central-1" {
+		t.Errorf("S3Region = %q, want eu-central-1", s.S3Region)
+	}
 	if s.S3Endpoint != "https://hel1.your-objectstorage.com" || s.S3Bucket != "freehire-resumes" ||
 		s.S3AccessKey != "ak" || s.S3SecretKey != "sk" {
 		t.Errorf("S3 settings = %q/%q/%q/%q, want the env values",

@@ -72,6 +72,7 @@ func (w *Worker) Run(ctx context.Context) (Stats, error) {
 				st.subs.Add(1)
 				st.changes.Add(n)
 				switch outcome {
+				case outcomeOK:
 				case outcomeFailed:
 					st.failed.Add(1)
 				case outcomeDisabled:

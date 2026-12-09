@@ -66,3 +66,16 @@ it('reloads on the first module-load failure without reporting it, and reports t
   expect(reload).toHaveBeenCalledTimes(1);
   expect(capture).toHaveBeenCalledWith(error, { errorId: (result as { id: string }).id, reportNoise: true });
 });
+
+it('reports an uncured module-load failure once per URL, not on every reopened page load', () => {
+  // Production 2026-12-07: one automated client reopened the same page about twice a second;
+  // each load failed the same chunk and, with the reload already spent, reported it again.
+  const failure = () =>
+    new TypeError('Failed to fetch dynamically imported module: https://freehire.test/_app/immutable/nodes/84.js');
+  handle(failure()); // reloads
+  handle(failure()); // reported
+  handle(failure());
+  handle(failure());
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect(capture).toHaveBeenCalledTimes(1);
+});
