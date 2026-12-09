@@ -81,7 +81,7 @@ and [openspec/changes/archive/2026-11-25-add-employer-applicant-pipeline](../../
   failure leaves the stage standing); the letter is the after-commit step, still inside the
   lock, so it is only ever about a saved decision. The lock is released even when the
   request's context has ended, and the connection is closed if releasing fails. A message is refused with a stage that sends no letter rather than dropped.
-- **Every stage maps onto a userjob stage** (`candidateStage`): new → applied (what the
+- **Every stage maps onto a userjob stage** (`Stage.candidateStage`): new → applied (what the
   record reads on arrival, so moving back undoes a stage the employer set by mistake),
   reviewing → screening, hired → accepted, the rest by name. Whether the candidate's record
   actually moves is `userjob.EmployerMay`'s call.

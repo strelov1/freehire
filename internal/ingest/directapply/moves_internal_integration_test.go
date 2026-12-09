@@ -9,6 +9,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
@@ -16,7 +18,7 @@ import (
 // failingMirror fails with a real database error on the connection it is given.
 type failingMirror struct{ d db.DBTX }
 
-func (m failingMirror) Mirror(ctx context.Context, _, _ int64, _ string) (bool, error) {
+func (m failingMirror) Mirror(ctx context.Context, _, _ int64, _ userjob.Stage) (bool, error) {
 	_, err := m.d.Exec(ctx, "SELECT 1/0")
 	return false, err
 }

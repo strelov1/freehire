@@ -235,8 +235,8 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		// read-timeouts), so its in-flight requests are capped to a gentle few.
 		NewTrudvsem(limitedTrudvsemGetter(c)),
 		// hh.ru: multi-company aggregator, enumerated by professional_role (board), reading the
-		// server-rendered search page's embedded state.
-		NewHH(c),
+		// server-rendered search page's embedded state. Detail is paced (see hhDetailInterval).
+		NewHHWithDetailGetter(c, pacedHHDetail(c)),
 		// SolidJobs: Polish job board, multi-company aggregator enumerated by division (board),
 		// same keyword-as-board shape as whatjobs.
 		NewSolidJobs(c),

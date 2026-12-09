@@ -196,8 +196,8 @@ func TestHHFetchNewHydratesOnlyNew(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	if len(jobs) != 3 {
-		t.Fatalf("len(jobs) = %d, want 3", len(jobs))
+	if len(jobs) != 2 {
+		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 	byID := map[string]Job{}
 	for _, j := range jobs {
@@ -217,9 +217,97 @@ func TestHHFetchNewHydratesOnlyNew(t *testing.T) {
 	if slices.Contains(fake.detailHits, "202") {
 		t.Errorf("seen posting should not fetch detail; detail hits = %v", fake.detailHits)
 	}
-	// A detail failure still emits the list-only job (never dropped).
-	if _, ok := byID["303"]; !ok {
-		t.Error("posting with failing detail should still be emitted list-only")
+	// A detail failure defers the posting: stored list-only it would be seen and never hydrated.
+	if _, ok := byID["303"]; ok {
+		t.Error("posting with failing detail must be deferred, not emitted list-only")
+	}
+}
+
+// hhNewRoles builds n new vacancies (ids from 1) and the detail bodies for those in ok.
+func hhNewRoles(n int, ok func(id int) bool) *hhFake {
+	fake := &hhFake{searchByPage: map[int][]hhVacancy{}, detailByID: map[string]string{}}
+	for id := 1; id <= n; id++ {
+		fake.searchByPage[0] = append(fake.searchByPage[0], hhVac(int64(id), "Role", "Co"))
+		if ok(id) {
+			fake.detailByID[strconv.Itoa(id)] = "<p>Body.</p>"
+		}
+	}
+	return fake
+}
+
+func hhNone(string) bool { return false }
+
+func TestHHDetailBudgetIsSharedAcrossRolesAndDefersTheRest(t *testing.T) {
+	fake := hhNewRoles(4, func(int) bool { return true })
+	src := hh{http: fake, detailHTTP: fake, details: &hhDetailRun{budget: 3}}
+	first, err := src.FetchNew(context.Background(), CompanyEntry{Board: "96"}, hhNone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first) != 3 || len(fake.detailHits) != 3 {
+		t.Fatalf("first role: %d jobs from %d vacancy pages, want 3 from 3", len(first), len(fake.detailHits))
+	}
+	for _, j := range first {
+		if !strings.Contains(j.Description, "Body.") {
+			t.Errorf("posting %s emitted without its body", j.ExternalID)
+		}
+	}
+	// The second role of the same run finds the budget spent and asks for nothing.
+	second, err := src.FetchNew(context.Background(), CompanyEntry{Board: "124"}, hhNone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second) != 0 || len(fake.detailHits) != 3 {
+		t.Errorf("second role: %d jobs, %d vacancy pages in total; want 0 and 3", len(second), len(fake.detailHits))
+	}
+}
+
+func TestHHStopsHydratingAfterARunOfPagesWithoutAPosting(t *testing.T) {
+	// A captcha is a 200 page with no JobPosting: every vacancy page misses.
+	fake := hhNewRoles(hhDetailMissLimit+40, func(int) bool { return false })
+	src := hh{http: fake, detailHTTP: fake, details: &hhDetailRun{budget: 1000}}
+	jobs, err := src.FetchNew(context.Background(), CompanyEntry{Board: "96"}, hhNone)
+	// A role that read none of the pages it needed is an outage, not a quiet crawl.
+	if err == nil || len(jobs) != 0 {
+		t.Errorf("jobs = %d, err = %v; want no jobs and an error", len(jobs), err)
+	}
+	// Requests already in flight when the limit is reached still land, hence the worker slack.
+	if max := hhDetailMissLimit + defaultDetailWorkers; len(fake.detailHits) > max {
+		t.Errorf("%d vacancy pages requested after the run should have stopped (limit %d)", len(fake.detailHits), max)
+	}
+	// A later role of the stopped run asks for nothing and fails the same way.
+	asked := len(fake.detailHits)
+	if _, err := src.FetchNew(context.Background(), CompanyEntry{Board: "124"}, hhNone); err == nil {
+		t.Error("a role with new postings in a stopped run must fail")
+	}
+	if len(fake.detailHits) != asked {
+		t.Errorf("a stopped run requested %d more vacancy pages", len(fake.detailHits)-asked)
+	}
+}
+
+func TestHHSeenPostingsAreRefreshedWhenTheBudgetIsSpent(t *testing.T) {
+	fake := hhNewRoles(3, func(int) bool { return true })
+	src := hh{http: fake, detailHTTP: fake, details: &hhDetailRun{budget: 0}}
+	jobs, err := src.FetchNew(context.Background(), CompanyEntry{Board: "96"},
+		func(id string) bool { return id == "2" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 1 || jobs[0].ExternalID != "2" || !jobs[0].SeenRefresh {
+		t.Errorf("jobs = %+v, want only the seen posting as a SeenRefresh", jobs)
+	}
+	if len(fake.detailHits) != 0 {
+		t.Errorf("vacancy pages requested with no budget: %v", fake.detailHits)
+	}
+}
+
+func TestHHAnIsolatedMissDoesNotStopTheRun(t *testing.T) {
+	r := &hhDetailRun{budget: 100}
+	for i := 0; i < 3*hhDetailMissLimit; i++ {
+		if r.acquire() != hhDetailGranted {
+			t.Fatalf("run stopped at request %d on misses that were never consecutive", i)
+		}
+		r.settle(i%hhDetailMissLimit != 0)
 	}
 }
 
@@ -367,5 +455,23 @@ func TestHHFetchSucceedsWhenARoleExhaustsThePageCap(t *testing.T) {
 	}
 	if len(jobs) != hhMaxPages {
 		t.Errorf("got %d jobs, want %d (one new vacancy per page up to the cap)", len(jobs), hhMaxPages)
+	}
+}
+
+func TestHHDetailRunTellsASpentBudgetFromAStoppedRun(t *testing.T) {
+	// The reason is fixed when the page is refused: a role turned away by the budget stays a
+	// quiet deferral even if another role's misses stop the run a moment later.
+	r := &hhDetailRun{budget: hhDetailMissLimit}
+	for range hhDetailMissLimit - 1 {
+		r.acquire()
+		r.settle(false)
+	}
+	r.acquire()
+	if got := r.acquire(); got != hhDetailBudgetSpent {
+		t.Errorf("acquire past the budget = %v, want hhDetailBudgetSpent", got)
+	}
+	r.settle(false) // the last in-flight page misses and stops the run
+	if got := r.acquire(); got != hhDetailRunStopped {
+		t.Errorf("acquire after the stop = %v, want hhDetailRunStopped", got)
 	}
 }

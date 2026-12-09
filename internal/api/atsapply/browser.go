@@ -10,6 +10,7 @@ import (
 
 	"github.com/chromedp/chromedp"
 
+	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/platform/browser"
 )
 
@@ -67,7 +68,9 @@ func newBrowserSession(ctx context.Context, allocatorOpts []chromedp.ExecAllocat
 // If the probe's own pageLoadTimeout elapses, it spends up to classifyTimeout MORE capturing
 // the current page and classifying it (classifyUnscannableForm), returning an
 // *unscannableFormError. Any OTHER failure (DNS, connection refused, crashed tab) propagates
-// as an ordinary error.
+// as an ordinary error. Classification time is never carved out of the selector wait: an
+// earlier cut did that and misclassified fillable postings as unrecognized_form_layout under
+// load.
 func renderedHTML(ctx context.Context, formURL, readySelector string) (string, error) {
 	probeCtx, probeCancel := context.WithTimeout(ctx, pageLoadTimeout)
 	var pageHTML string
@@ -121,7 +124,7 @@ const (
 	// reasonPostingClosed means the board sent the browser away from the application form
 	// to its "this job is no longer available" page: the posting was closed after it was
 	// queued. Nothing on our side or a later attempt can change that.
-	reasonPostingClosed unscannableFormReason = "posting_closed"
+	reasonPostingClosed unscannableFormReason = autoapply.ReasonJobClosed
 	// reasonUnrecognizedLayout is the fallback: the known selector never appeared within
 	// pageLoadTimeout, with neither a reCAPTCHA footprint nor a closed-posting redirect to
 	// explain it. Every layout this package drives is the platform's own hosted form, so in
@@ -154,8 +157,16 @@ func (e *unscannableFormError) Error() string {
 // Narrow and named, matching resolve.go's "never guess" rule: only reCAPTCHA's own footprint
 // counts as a challenge. A form gated by another vendor falls back to
 // reasonUnrecognizedLayout and spends the retry budget before it gives up.
+//
+// The closed-posting check reads the page as well as the URL: Greenhouse answers a gone
+// token with a redirect, but the location read after Navigate can miss it (the redirect
+// lands during the selector wait), and then the captured page is the error page itself.
 func classifyUnscannableForm(pageURL, pageHTML string) unscannableFormReason {
-	if postingClosedURL(pageURL) {
+	// The page's own footprint is only evidence on Greenhouse's own hosts, the same ones
+	// postingClosedURL accepts: on any other page (a Lever form that mentions a Greenhouse
+	// board, say) the same shape is not a closure, and acting on it would withdraw a live
+	// application. The URL branch keeps its own host check.
+	if postingClosedURL(pageURL) || (greenhousePage(pageURL) && postingClosedPage(pageHTML)) {
 		return reasonPostingClosed
 	}
 	if hasRecaptchaMarker(pageHTML) {
@@ -179,6 +190,37 @@ func postingClosedURL(pageURL string) bool {
 		u.Path == "/embed/job_board" &&
 		u.Query().Get("error") == "true"
 }
+
+// greenhousePage reports whether a page URL is on one of Greenhouse's hosted-form hosts,
+// where its error page's footprint is evidence of a closed posting.
+func greenhousePage(pageURL string) bool {
+	u, err := url.Parse(pageURL)
+	if err != nil {
+		return false
+	}
+	gh := layouts["greenhouse"]
+	host := u.Hostname()
+	return host == gh.host || host == gh.euHost
+}
+
+// postingClosedPage reports whether rendered HTML is Greenhouse's own error page for a
+// posting that no longer exists — what /embed/job_app?for=<board>&token=<id> becomes for a
+// closed or unknown token, with or without the redirect postingClosedURL matches. It reads
+// the page's own embedded data, which names the error URL whatever the browser's address bar
+// says: the redirect can land during the selector wait, after renderedHTML's location read.
+//
+// Scoped to Greenhouse's embed path on purpose. The live error page is an empty React shell
+// whose message is rendered client-side, so there is no sentence to match — and a bare
+// "no longer available" is ordinary copy on careers pages, where a false positive would
+// withdraw a live application the candidate approved.
+func postingClosedPage(pageHTML string) bool {
+	lower := strings.ToLower(pageHTML)
+	return strings.Contains(lower, greenhouseEmbedPath+"?") && strings.Contains(lower, "error=true")
+}
+
+// greenhouseEmbedPath is the path prefix of Greenhouse's board page, the scope of the
+// footprint postingClosedPage reads.
+const greenhouseEmbedPath = "/embed/job_board"
 
 // recaptchaChallengeFrames are the iframes Google injects for the image-grid challenge —
 // the one part of reCAPTCHA that is only ever in the DOM because a human is being asked to

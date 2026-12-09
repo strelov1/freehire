@@ -135,7 +135,11 @@ func run() int {
 	// internal/api/atsapply, not threaded through here.
 	if acfg.BrowserUseAPIKey != "" {
 		buClient := browseruse.New(acfg.BrowserUseAPIKey, "", nil)
-		sidecar = sidecar.WithBrowserUse(atsapply.NewBrowserUseExecutor(buClient))
+		executor := atsapply.NewBrowserUseExecutor(buClient)
+		if codes := securityCodes(cfg, queries); codes != nil {
+			executor = executor.WithEmailCodes(codes)
+		}
+		sidecar = sidecar.WithBrowserUse(executor)
 	}
 
 	// Entries whose tailoring nobody is doing any more become tailor_failed, so they stop
@@ -188,9 +192,11 @@ func run() int {
 		return 1
 	}
 
-	log.Printf("auto-apply done: applied=%d blocked=%d failed=%d deferred=%d dead_lettered=%d; previews resolved=%d parked=%d failed=%d dead_lettered=%d",
-		stats.Applied, stats.Blocked, stats.Failed, stats.Deferred, stats.DeadLettered,
-		previewStats.Resolved, previewStats.Parked, previewStats.Failed, previewStats.DeadLettered)
+	// withdrawn is printed apart from blocked: a retired closed posting must not look like a
+	// park, nor vanish from the run's only per-run record.
+	log.Printf("auto-apply done: applied=%d blocked=%d withdrawn=%d failed=%d deferred=%d dead_lettered=%d; previews resolved=%d parked=%d withdrawn=%d failed=%d dead_lettered=%d",
+		stats.Applied, stats.Blocked, stats.Withdrawn, stats.Failed, stats.Deferred, stats.DeadLettered,
+		previewStats.Resolved, previewStats.Parked, previewStats.Withdrawn, previewStats.Failed, previewStats.DeadLettered)
 	// Deliberately not worker.ExitCode: a parked attempt is not a fault to alert on (see
 	// autoapply.RunStats.Degraded and PreviewStats.Degraded). A deferred attempt IS: the paid
 	// browser-use provider is out of credit or down and will not recover on its own.
