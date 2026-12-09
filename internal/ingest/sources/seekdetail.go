@@ -51,9 +51,9 @@ func (l seekLane) String() string {
 		return "direct"
 	case seekLaneProxy:
 		return "proxy"
-	default:
-		return "stopped"
+	case seekLaneStopped:
 	}
+	return "stopped"
 }
 
 // seekDetailRunBudget caps the jobDetails requests one run may send across the whole network,
