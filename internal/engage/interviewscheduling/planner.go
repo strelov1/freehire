@@ -104,6 +104,7 @@ func selectedTime(body string, decision Decision, offers []time.Time, zone *time
 		if !decision.StartsAt.IsZero() && dateAndClockMatch(decision.Evidence, decision.StartsAt.In(zone)) {
 			return decision.StartsAt
 		}
+	case Review, Offer, Decline:
 	}
 	return time.Time{}
 }

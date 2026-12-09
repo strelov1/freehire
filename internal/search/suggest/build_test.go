@@ -92,6 +92,7 @@ func TestBuild_CompaniesAndSkillsCarryTheirCounts(t *testing.T) {
 			company = &docs[i]
 		case KindSkill:
 			skill = &docs[i]
+		case KindTitle, KindCategory:
 		}
 	}
 	if company == nil || company.Text != "Google" || company.Jobs != 3187 {
@@ -157,6 +158,7 @@ func TestBuild_CarriesRecordedDemand(t *testing.T) {
 			if d.Searches != 0 {
 				t.Errorf("unsearched skill searches = %d, want 0", d.Searches)
 			}
+		case KindTitle, KindCompany:
 		}
 	}
 	if len(docs) != 2 {

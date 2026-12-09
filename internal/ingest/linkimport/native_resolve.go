@@ -73,7 +73,7 @@ func (im *Importer) ResolveNative(ctx context.Context, row db.Job, raw, employer
 	if !ok && im.boards != nil {
 		source, board, canonical, ok = im.boards.Resolve(ctx, raw)
 	}
-	if !ok || registry[source] == nil || sources.ProviderKind(registry, source) != "ats" {
+	if !ok || registry[source] == nil || sources.ProviderKind(registry, source) != sources.KindATS {
 		return NativeDestination{}, ErrNativeATSUnrecognized
 	}
 	if im.q != nil {

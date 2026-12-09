@@ -55,6 +55,9 @@ func FreehireForm(questions []EmployerQuestion) (Form, error) {
 	return form, nil
 }
 
+// errEmployerFieldType refuses a question type an employer cannot ask on freehire.
+var errEmployerFieldType = errors.New("the answer must be text, yes/no, or a choice from a list")
+
 func employerField(q EmployerQuestion) (Field, error) {
 	label := strings.TrimSpace(q.Label)
 	if label == "" {
@@ -75,8 +78,10 @@ func employerField(q EmployerQuestion) (Field, error) {
 			return Field{}, err
 		}
 		field.Options = options
+	case TypeTextarea, TypeMultiSelect, TypeFile, TypeDate, TypeNumber, TypeHidden, TypeInfo:
+		return Field{}, errEmployerFieldType
 	default:
-		return Field{}, errors.New("the answer must be text, yes/no, or a choice from a list")
+		return Field{}, errEmployerFieldType
 	}
 	return field, nil
 }

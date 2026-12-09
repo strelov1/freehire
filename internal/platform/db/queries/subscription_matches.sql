@@ -114,8 +114,8 @@ FROM claimable c
 WHERE m.subscription_id = c.subscription_id AND m.job_id = c.job_id
 RETURNING m.subscription_id, m.job_id, m.matched_at, c.user_id, c.channel, c.person_last_sent_at::timestamptz AS person_last_sent_at;
 
--- name: ExpireStaleSubscriptionMatches :execrows
--- Take up to batch_size STALE matches out of the pending set by stamping expired_at: a
+-- name: ExpireStaleSubscriptionMatches :one
+-- Take the STALE matches out of one window of the pending set by stamping expired_at: a
 -- match older than the freshness window, or one whose job has closed. A stale match is
 -- never delivered — nobody wants a three-week-old posting announced as new, least of all
 -- one that has already closed — and it is neither notified (nobody was told) nor failed
@@ -125,14 +125,49 @@ RETURNING m.subscription_id, m.job_id, m.matched_at, c.user_id, c.channel, c.per
 -- (push with no device, an unlinked Telegram chat, a disabled webhook): its matches used
 -- to wait forever, and a user who relinked would have been sent the OLDEST 200 of them.
 --
--- Bounded per statement so the first pass after deploy — a backlog of tens of thousands —
--- is a series of short statements rather than one long one holding row locks on a busy
--- host; the caller repeats it until a batch comes back short. A match currently leased by
--- another pass is left to that pass, and SKIP LOCKED steps over one being claimed now.
-WITH stale AS (
+-- The window is the next scan_rows pending matches after the caller's cursor, in
+-- subscription_matches_pending_matched_idx order (job_id breaks the ties a single
+-- RecordSubscriptionMatches batch writes into matched_at). The caller walks the set once,
+-- window by window, passing back the last key this returns. It used to take "the first
+-- batch_size stale matches" instead, and with ~9M pending rows and tens of thousands stale
+-- every batch re-read the same non-stale prefix of the index and its jobs from the start:
+-- a pass read the set once per batch, gigabytes from disk, rather than once.
+--
+-- Each statement is short and locks only the stale rows of its window. A match currently
+-- leased by another pass is left to that pass, and SKIP LOCKED steps over one being
+-- claimed now; the lease is checked again on the locked row.
+WITH scanned AS (
+    SELECT m.subscription_id, m.job_id, m.matched_at, m.claimed_at, m.query_revision
+    FROM subscription_matches m
+    WHERE m.notified_at IS NULL
+      AND m.failed_at IS NULL
+      AND m.expired_at IS NULL
+      AND (m.subscription_id, m.matched_at, m.job_id)
+          > (sqlc.arg(after_subscription_id)::bigint, sqlc.arg(after_matched_at)::timestamptz, sqlc.arg(after_job_id)::bigint)
+    ORDER BY m.subscription_id, m.matched_at, m.job_id
+    LIMIT sqlc.arg(scan_rows)
+),
+-- "The job has closed" is asked of jobs_open_id_idx (open jobs only) rather than of the jobs
+-- heap: an index-only probe instead of a random heap read per pending match, which is most of
+-- what a window costs. A job that is gone altogether is no longer open either.
+candidates AS (
+    SELECT w.subscription_id, w.job_id
+    FROM scanned w
+    JOIN subscriptions s ON s.id = w.subscription_id
+    JOIN saved_searches ss ON ss.id = s.saved_search_id
+    WHERE (w.claimed_at IS NULL
+           OR w.claimed_at < now() - make_interval(secs => sqlc.arg(lease_seconds)::int))
+      AND (w.matched_at < now() - make_interval(secs => sqlc.arg(freshness_seconds)::int)
+           OR w.query_revision <> ss.query_revision
+           OR NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = w.job_id AND j.closed_at IS NULL))
+),
+-- The whole predicate again, on the locked row: PostgreSQL re-evaluates it against the
+-- latest version of a row that changed after the scan, so a match a recording refreshed in
+-- between (new revision, new matched_at) is left pending instead of stamped on stale values.
+stale AS (
     SELECT m.subscription_id, m.job_id
     FROM subscription_matches m
-    JOIN jobs j ON j.id = m.job_id
+    JOIN candidates c ON c.subscription_id = m.subscription_id AND c.job_id = m.job_id
     JOIN subscriptions s ON s.id = m.subscription_id
     JOIN saved_searches ss ON ss.id = s.saved_search_id
     WHERE m.notified_at IS NULL
@@ -141,15 +176,31 @@ WITH stale AS (
       AND (m.claimed_at IS NULL
            OR m.claimed_at < now() - make_interval(secs => sqlc.arg(lease_seconds)::int))
       AND (m.matched_at < now() - make_interval(secs => sqlc.arg(freshness_seconds)::int)
-           OR j.closed_at IS NOT NULL
-           OR m.query_revision <> ss.query_revision)
-    LIMIT sqlc.arg(batch_size)
+           OR m.query_revision <> ss.query_revision
+           OR NOT EXISTS (
+               SELECT 1 FROM jobs j
+               WHERE j.id = m.job_id AND j.closed_at IS NULL))
     FOR UPDATE OF m SKIP LOCKED
+),
+expired AS (
+    UPDATE subscription_matches m
+    SET expired_at = now()
+    FROM stale s
+    WHERE m.subscription_id = s.subscription_id AND m.job_id = s.job_id
+    RETURNING 1
+),
+last_key AS (
+    SELECT subscription_id, matched_at, job_id
+    FROM scanned
+    ORDER BY subscription_id DESC, matched_at DESC, job_id DESC
+    LIMIT 1
 )
-UPDATE subscription_matches m
-SET expired_at = now()
-FROM stale s
-WHERE m.subscription_id = s.subscription_id AND m.job_id = s.job_id;
+SELECT
+    (SELECT count(*) FROM scanned)::bigint AS scanned,
+    (SELECT count(*) FROM expired)::bigint AS expired,
+    COALESCE((SELECT subscription_id FROM last_key), 0)::bigint AS last_subscription_id,
+    COALESCE((SELECT matched_at FROM last_key), '-infinity')::timestamptz AS last_matched_at,
+    COALESCE((SELECT job_id FROM last_key), 0)::bigint AS last_job_id;
 
 -- name: CountCoveredMatches :one
 -- How many pending matches a digest will COVER without carrying: the subscription's

@@ -20,6 +20,17 @@ type fakePreviewStore struct {
 	failed  []int64
 	failMax int
 	failErr error
+
+	withdrawn   []int64
+	withdrawErr error
+}
+
+func (f *fakePreviewStore) Withdraw(ctx context.Context, c Claimed, reason string) error {
+	if f.withdrawErr != nil {
+		return f.withdrawErr
+	}
+	f.withdrawn = append(f.withdrawn, c.QueueID)
+	return nil
 }
 
 func (f *fakePreviewStore) ClaimForPreview(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error) {
@@ -121,4 +132,48 @@ func TestRunPreviews_ASidecarErrorIsTreatedAsATransientFailure(t *testing.T) {
 		t.Errorf("failed = %v, want queue entry 1 recorded as a failure", store.failed)
 	}
 	_ = stats
+}
+
+func TestPreviewStatsDegraded(t *testing.T) {
+	cases := []struct {
+		name string
+		s    PreviewStats
+		want bool
+	}{
+		{"clean run", PreviewStats{Resolved: 5}, false},
+		{"some parked, none failed", PreviewStats{Resolved: 3, Parked: 2}, false},
+		{"a dead letter", PreviewStats{Resolved: 5, DeadLettered: 1}, true},
+		{"failed everything", PreviewStats{Failed: 3}, true},
+		// Withdrawing a closed posting is a healthy outcome, not a near-miss of total failure.
+		{"withdrew one, another failed", PreviewStats{Withdrawn: 1, Failed: 1}, false},
+		{"only withdrew", PreviewStats{Withdrawn: 2}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := c.s.Degraded(); got != c.want {
+				t.Errorf("Degraded() = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// A posting the board reported closed withdraws an unreviewed entry too: otherwise the
+// candidate is asked to review a CV for a job that no longer exists.
+func TestRunPreviews_WithdrawsAClosedPosting(t *testing.T) {
+	store := &fakePreviewStore{waves: [][]Claimed{{{QueueID: 41, UserID: 10, JobID: 100}}}}
+	sidecar := &fakePreviewSidecar{result: PreviewResult{Parked: true, Reason: "posting_closed"}}
+
+	stats, err := RunPreviews(context.Background(), store, &fakeAnswers{answers: map[string]string{}}, sidecar, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(store.withdrawn) != 1 || store.withdrawn[0] != 41 {
+		t.Errorf("Store.Withdraw calls = %v, want [41]", store.withdrawn)
+	}
+	if len(store.parked) != 0 || store.setPreview != nil {
+		t.Errorf("parked=%v setPreview=%v, want neither for a closed posting", store.parked, store.setPreview)
+	}
+	if stats.Degraded() {
+		t.Errorf("stats = %+v, want not Degraded for a withdrawn attempt", stats)
+	}
 }

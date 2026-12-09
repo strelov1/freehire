@@ -90,6 +90,7 @@ var fetcherFor = map[string]func(Transport) Fetcher{
 	"workable":   func(t Transport) Fetcher { return workableFetcher{http: t} },
 	"lever":      func(t Transport) Fetcher { return leverFetcher{http: t} },
 	"dover":      func(t Transport) Fetcher { return doverFetcher{http: t} },
+	"teamtailor": func(t Transport) Fetcher { return teamtailorFetcher{http: t} },
 }
 
 // Fetchers builds the per-provider fetcher registry over one transport.
@@ -239,10 +240,20 @@ func (a ashbyFetcher) Fetch(ctx context.Context, c Claimed) (Form, error) {
 				ApplicationForm AshbyApplicationForm `json:"applicationForm"`
 			} `json:"jobPosting"`
 		} `json:"data"`
+		// GraphQL may answer 200 with a null field AND execution errors — an upstream
+		// failure, not a missing posting. Must be read before the null is interpreted.
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
 	}
 	headers := map[string]string{"content-type": "application/json"}
 	if err := a.http.PostJSONWithHeaders(ctx, ashbyGraphQLURL, headers, body, &resp); err != nil {
 		return Form{}, fmt.Errorf("ashby: fetch form for %s/%s: %w", board, postingID, asGone(err))
+	}
+	if len(resp.Errors) > 0 {
+		// An ordinary error, deliberately not ErrPostingGone: auto-apply withdraws a posting
+		// reported gone, so an execution error read as a closure would delete a live attempt.
+		return Form{}, fmt.Errorf("ashby: fetch form for %s/%s: graphql: %s", board, postingID, resp.Errors[0].Message)
 	}
 	// A posting Ashby does not have answers 200 with a null jobPosting rather than an
 	// error, so an absent posting would otherwise be captured as an empty form — which
