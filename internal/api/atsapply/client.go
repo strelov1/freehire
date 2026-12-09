@@ -251,7 +251,7 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 				log.Printf("atsapply: browser-use fallback would attempt job %d (%s) — shadow mode, still parking", claimed.JobID, claimed.Provider)
 			} else if target, err := agentTargetURL(claimed); err != nil {
 				return autoapply.SidecarResult{}, err
-			} else if result, handled, err := c.browserUse.submit(ctx, plan, merged, target); handled {
+			} else if result, handled, err := c.browserUse.submit(ctx, plan, merged, target, answers); handled {
 				return result, err
 			}
 		}
@@ -471,6 +471,8 @@ func domKindFor(t applyform.FieldType) string {
 		return "select"
 	case applyform.TypeFile:
 		return "file"
+	case applyform.TypeNumber:
+		return "number"
 	case applyform.TypeBoolean:
 		return "checkbox_group"
 	case applyform.TypeText, applyform.TypeDate, applyform.TypeNumber, applyform.TypeHidden, applyform.TypeInfo:
