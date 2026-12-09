@@ -30,7 +30,7 @@ func NewPushNotifier(tokens notify.PushTokenLister, transport pushnotify.Notifie
 //
 // The default arm is unreachable while application_nudges.kind is CHECKed to the
 // known kinds; it is the copy a new kind ships with until it gets its own.
-func renderNudgeBatch(kind string, ms []Message) (title, body string) {
+func renderNudgeBatch(kind Kind, ms []Message) (title, body string) {
 	if len(ms) == 1 {
 		return renderNudge(ms[0])
 	}
