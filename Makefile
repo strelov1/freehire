@@ -1,4 +1,4 @@
-.PHONY: help run reindex build tidy sqlc api-contract mail-preview gen-contracts gen-cities gen-metros gen-metro-points gen-skill-descriptions cv-previews up down logs migrate psql cover cover-html cover-integration
+.PHONY: help run reindex build tidy sqlc api-contract mail-preview gen-contracts gen-cities gen-metros gen-metro-points gen-skill-descriptions cv-previews up down logs migrate psql cover cover-html cover-integration mutation
 
 # Prefer Docker; fall back to Podman when `docker` is missing. Override with
 # `make DOCKER=podman up` (or COMPOSE=…) when both are installed.
@@ -112,6 +112,11 @@ cover-integration: ## Integration-tagged tests with coverage (needs Docker for t
 	sh scripts/heavy.sh go test -tags=integration ./... -coverprofile=$(COVER_INTEGRATION) -covermode=atomic
 	@go tool cover -func=$(COVER_INTEGRATION) | tail -1
 	@echo "profile: $(COVER_INTEGRATION)"
+
+# Needs gremlins (`mise install`, or go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0) and jq.
+# Slow and informational, so it is not part of any gate: the nightly mutation workflow runs it.
+mutation: ## Mutation testing: PKG=./internal/dict/normalize (default: the nightly set); report in mutation/report.md
+	@sh scripts/mutation.sh $(PKG)
 
 # CI uses this same entry point; go run builds with the module toolchain.
 LINT_VERSION ?= 2.15.0
