@@ -107,6 +107,9 @@ func (c *Content) Compose(ctx context.Context, step Step, userID int64) (Letter,
 		return c.score(ctx, step, userID)
 	case StepOffer:
 		return c.offer(ctx, userID)
+	case StepPaywall, StepCheckoutFeedback:
+		// Their copy needs no CV; Runner.compose builds them without the composer.
+		return Letter{}, fmt.Errorf("cvlifecycle: step %d is not composed from the CV", step)
 	default:
 		return Letter{}, fmt.Errorf("cvlifecycle: unknown step %d", step)
 	}

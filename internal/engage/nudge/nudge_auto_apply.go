@@ -19,7 +19,7 @@ func (r *Runner) matchAutoApply(ctx context.Context, stats *Stats) error {
 			continue // defensive: the query's WHERE clause already guarantees both are set
 		}
 		affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
-			UserID: s.UserID, JobID: s.JobID.Int64, Kind: KindAutoApplySubmitted,
+			UserID: s.UserID, JobID: s.JobID.Int64, Kind: string(KindAutoApplySubmitted),
 			EpisodeKey: s.OccurredAt,
 		})
 		if err != nil {
@@ -34,7 +34,7 @@ func (r *Runner) matchAutoApply(ctx context.Context, stats *Stats) error {
 	}
 	for _, b := range blocked {
 		affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
-			UserID: b.UserID, JobID: b.JobID, Kind: KindAutoApplyBlocked,
+			UserID: b.UserID, JobID: b.JobID, Kind: string(KindAutoApplyBlocked),
 			EpisodeKey: b.BlockedAt,
 		})
 		if err != nil {
@@ -49,7 +49,7 @@ func (r *Runner) matchAutoApply(ctx context.Context, stats *Stats) error {
 	}
 	for _, f := range failed {
 		affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
-			UserID: f.UserID, JobID: f.JobID, Kind: KindAutoApplyFailed,
+			UserID: f.UserID, JobID: f.JobID, Kind: string(KindAutoApplyFailed),
 			EpisodeKey: f.FailedAt,
 		})
 		if err != nil {
@@ -64,7 +64,7 @@ func (r *Runner) matchAutoApply(ctx context.Context, stats *Stats) error {
 	}
 	for _, q := range ready {
 		affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
-			UserID: q.UserID, JobID: q.JobID, Kind: KindAutoApplyReviewReady,
+			UserID: q.UserID, JobID: q.JobID, Kind: string(KindAutoApplyReviewReady),
 			EpisodeKey: q.CreatedAt,
 		})
 		if err != nil {
