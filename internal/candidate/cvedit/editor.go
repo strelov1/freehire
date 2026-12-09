@@ -275,6 +275,7 @@ func handEdit(ch Change) bool {
 		return true
 	case ActorCandidate:
 		return ch.Origin == OriginEditor || ch.Origin == OriginTemplate
+	case ActorSystem:
 	}
 	return false
 }

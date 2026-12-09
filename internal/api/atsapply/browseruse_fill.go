@@ -403,6 +403,8 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, plan Plan, merged []Mer
 		return autoapply.SidecarResult{Status: autoapply.StatusApplied}, true, nil
 	case outcomeParked:
 		return resultForParkedReport(detail), true, nil
+	case outcomeUnconfirmed:
+		fallthrough
 	default:
 		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, true, nil
 	}
