@@ -460,7 +460,7 @@ func (s *Service) Track(ctx context.Context, userID int64, slug string, stage, n
 	if stage == nil && notes == nil {
 		return Interaction{}, ErrEmptyTrack
 	}
-	if stage != nil && !userjob.ValidStage(*stage) {
+	if stage != nil && !userjob.ValidStage(userjob.Stage(*stage)) {
 		return Interaction{}, ErrInvalidStage
 	}
 	jobID, err := s.repo.JobIDBySlug(ctx, userID, slug)
@@ -476,7 +476,7 @@ func (s *Service) TrackApplication(ctx context.Context, userID, appID int64, sta
 	if stage == nil && notes == nil {
 		return Interaction{}, ErrEmptyTrack
 	}
-	if stage != nil && !userjob.ValidStage(*stage) {
+	if stage != nil && !userjob.ValidStage(userjob.Stage(*stage)) {
 		return Interaction{}, ErrInvalidStage
 	}
 	return s.repo.TrackApplication(ctx, userID, appID, stage, notes, source)
