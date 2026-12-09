@@ -1272,6 +1272,8 @@ type Job struct {
 	LivenessStrikes           int32              `json:"liveness_strikes"`
 	Team                      string             `json:"team"`
 	ApplicationUrl            string             `json:"application_url"`
+	HoursPerWeekMin           pgtype.Int4        `json:"hours_per_week_min"`
+	HoursPerWeekMax           pgtype.Int4        `json:"hours_per_week_max"`
 }
 
 type JobActivity struct {
@@ -1358,6 +1360,8 @@ type JobAll struct {
 	LivenessStrikes           int32              `json:"liveness_strikes"`
 	Team                      string             `json:"team"`
 	ApplicationUrl            string             `json:"application_url"`
+	HoursPerWeekMin           pgtype.Int4        `json:"hours_per_week_min"`
+	HoursPerWeekMax           pgtype.Int4        `json:"hours_per_week_max"`
 }
 
 type JobChange struct {
@@ -1509,7 +1513,9 @@ type JobRow struct {
 	// Department or team the source ATS files the posting under, verbatim and trimmed; empty when unstated.
 	Team string `json:"team"`
 	// Verified application destination; empty falls back to the source posting URL. Independent of ingest and liveness.
-	ApplicationUrl string `json:"application_url"`
+	ApplicationUrl  string      `json:"application_url"`
+	HoursPerWeekMin pgtype.Int4 `json:"hours_per_week_min"`
+	HoursPerWeekMax pgtype.Int4 `json:"hours_per_week_max"`
 }
 
 type JobSearchPing struct {

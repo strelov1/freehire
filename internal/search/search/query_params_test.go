@@ -83,6 +83,8 @@ func TestScalarFilters_EachOneStillNarrowsAQuery(t *testing.T) {
 		"posted_within_days":   "7",
 		"open_within_days":     "7",
 		ApplyQuestionsMaxParam: "3",
+		HoursPerWeekMinParam:   "10",
+		HoursPerWeekMaxParam:   "20",
 	}
 
 	for _, param := range scalarFilters {

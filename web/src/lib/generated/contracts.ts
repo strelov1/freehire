@@ -319,6 +319,15 @@ export interface Job {
    */
   apply_questions?: number /* int */;
   /**
+   * HoursPerWeekMin and HoursPerWeekMax are the weekly working hours the posting states
+   * (internal/job/jobfacts.HoursPerWeek, never the LLM): equal for a single figure, only Max
+   * for a ceiling ("up to 30"), only Min for a floor ("at least 20"). Both absent when it
+   * states no weekly figure; "part-time" alone is not one. They back the `hours_per_week_*`
+   * filters, which read the pair as a range.
+   */
+  hours_per_week_min?: number /* int */;
+  hours_per_week_max?: number /* int */;
+  /**
    * ExperienceLevel, Category, EducationLevel and Remote are top-level mirrors of facts
    * already served (enrichment.seniority, .category, .education_level, and work_mode), for
    * consumers that read a flat posting; EmploymentType below is the fourth. Remote is a

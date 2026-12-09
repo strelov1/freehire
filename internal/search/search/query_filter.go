@@ -410,6 +410,7 @@ func filterFromValues(v url.Values, now time.Time) any {
 	if n, ok := applyQuestionsMax(v.Get(ApplyQuestionsMaxParam)); ok {
 		groups = append(groups, []string{Lte("apply_questions", n)})
 	}
+	groups = append(groups, hoursGroups(v)...)
 
 	// posted_within_days=N keeps jobs whose posted_ts is within the last N days; an
 	// out-of-range or non-numeric value imposes no restriction.
