@@ -46,6 +46,10 @@ var (
 	reWeeklyHoursLabel = regexp.MustCompile(`(?:hours per week|hours/week|hours a week|weekly (?:working |work )?hours|working hours per week|wochenarbeitszeit|wochenstunden|arbeitszeit pro woche)` +
 		`\s*(?:[:\-]|is|are|of|von|beträgt)?\s*(?:(up to|max\.?|maximum|bis zu|at least|min\.?|minimum|mindestens|approx\.?|approximately|about|around|ca\.?)\s*)?` +
 		hoursNum + `(?:\s*(?:-|to|bis)\s*` + hoursNum + `)?(?:\s*(?:hours?|hrs?\.?|h|stunden|std\.?))?(?:[^\w%]|$)`)
+	// reLabelFigureNotHours rejects a labelled figure that is not the hours: the FTE of a
+	// combined "FTE/Scheduled Weekly Hours: 1.00 / 40" field, or days ("weekly hours of
+	// minimum 2 days per week").
+	reLabelFigureNotHours = regexp.MustCompile(`^\s*(?:/\s*\d|(?:days?|tage?|shifts?|fte)\b|%)`)
 	// reWochenstunden is the German compound unit: "20 Wochenstunden", "20-30 Wochenstunden".
 	reWochenstunden = regexp.MustCompile(hoursLead + hoursNum + `(?:\s*(?:-|bis)\s*` + hoursNum + `)?\s*wochenstunden\b`)
 
@@ -129,6 +133,13 @@ func firstHours(text string) (hoursSpan, bool) {
 	}
 	for _, m := range reWeeklyHoursLabel.FindAllStringSubmatchIndex(text, -1) {
 		qualifier, hi := group(text, m, 1), group(text, m, 3)
+		figureEnd := m[5]
+		if m[7] >= 0 {
+			figureEnd = m[7]
+		}
+		if reLabelFigureNotHours.MatchString(text[figureEnd:]) {
+			continue
+		}
 		span, ok := hoursBounds(group(text, m, 2), hi, false)
 		if !ok {
 			continue

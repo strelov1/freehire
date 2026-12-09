@@ -33,6 +33,8 @@ func TestHoursPerWeek(t *testing.T) {
 		{"workweek", "", "We run a 32-hour workweek.", 32, 32},
 		{"label", "", "Working hours per week: 39\nContract type: permanent", 39, 39},
 		{"label range", "", "Hours per week: 20-25", 20, 25},
+		{"label after fte figure", "", "FTE/Scheduled Weekly Hours:\n\n1.00 / 40 / 1st shift", none, none},
+		{"label counts days", "", "This opportunity offers weekly hours of minimum 2 days per week.", none, none},
 		{"label ceiling", "", "Weekly hours: up to 30", none, 30},
 		{"title wins", "Part-Time Support Agent (20 hrs/week)", "Full-time 40 hours per week roles also open.", 20, 20},
 		{"first statement wins", "", "This is a 30 hours per week role. Some weeks reach 35 hours per week.", 30, 30},
