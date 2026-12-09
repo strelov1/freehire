@@ -61,9 +61,10 @@ func SubmittableProviders() map[string]bool {
 	return out
 }
 
-// reasonSubmissionNotImplemented is the one park reason for two gaps that both mean nothing
-// here can ever act on this attempt: fillProviders excluding a provider whose schema DID
-// fetch (Ashby, Workable), and errNoSchemaFetcher (Recruitee).
+// reasonSubmissionNotImplemented is the park reason when nothing here can act on this
+// attempt: a provider that fully resolved but is in neither fillProviders nor an enforced,
+// configured browserUseProviders, and errNoSchemaFetcher (a provider with no fetcher and no
+// stored form).
 const reasonSubmissionNotImplemented = "submission not yet implemented for this provider"
 
 // errNoSchemaFetcher reports that applyform.Fetchers has no entry for a provider, distinct
@@ -101,7 +102,8 @@ type Client struct {
 	// deployment: such a form parks with reasonSubmissionNotImplemented.
 	browserUse *BrowserUseExecutor
 	// forms reads a job's previously-captured application form, so fetchSchema can reach it for
-	// a provider with no live fetcher (today: Recruitee). Nil is the unconfigured deployment.
+	// a provider with no live fetcher (today: Recruitee), which is also the schema its cloud-agent
+	// submission is resolved from. Nil is the unconfigured deployment.
 	forms StoredFormReader
 	// entitlement answers whether the candidate is still on a paid plan before a draft call
 	// spends for them. Required, not optional like the dependencies above: a nil one means
@@ -235,7 +237,7 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 	}
 
 	if !fillProviders[claimed.Provider] {
-		// browser-use fallback: for Ashby/Workable, whose schema-only Reconcile already produced
+		// browser-use fallback: for Ashby/Workable/Recruitee, whose schema-only Reconcile already produced
 		// this fully-resolved plan, execute it through the cloud agent instead of parking, unless
 		// the spend guard refuses (then the usual park). The résumé is rendered by
 		// attachApprovedResume, and the executor uploads those bytes into its own workspace.
