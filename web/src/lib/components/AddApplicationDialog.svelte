@@ -23,7 +23,10 @@
   // back), so the browser's own validation refuses what the server would answer 400 to.
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = todayIn(timezone);
-  const yearAgo = todayIn(timezone, new Date(Date.now() - 364 * 24 * 60 * 60 * 1000));
+  // The server reads a stated day as midnight UTC and refuses one more than 365 days before
+  // now, so the earliest day offered is a UTC day too: the local calendar's day a year back
+  // can be a day older than that west of Greenwich. 364 days back leaves a day of slack.
+  const yearAgo = new Date(Date.now() - 364 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
   let mode = $state<'url' | 'text'>('url');
   let url = $state('');
@@ -55,6 +58,9 @@
     if (submitting) return;
     error = null;
     submitting = true;
+    // The date as validated at submit: the field is held while the requests run, but the
+    // snapshot also keeps a slow resolve from changing what was checked.
+    const day = appliedOn;
     try {
       // The resolve endpoint takes exactly one of url/text. A job known only by its role and
       // company still needs a text; those two lines are all there is to say about it.
@@ -71,7 +77,10 @@
       const slug = resolved.slug;
       // Today goes undated, so the server stamps it now. Sent as a day it would be read as
       // midnight UTC, which east of Greenwich is still in the future for the first hours of it.
-      await api.markJobApplied(slug, appliedOn === today ? undefined : appliedOn);
+      //
+      // "Today" is read again here, after a resolve that can take long: a dialog left open
+      // across midnight must not mistake the day it was opened for the current one.
+      await api.markJobApplied(slug, day === todayIn(timezone) ? undefined : day);
       onadded(slug);
       open = false;
     } catch (err) {
@@ -97,67 +106,70 @@
      application, and the candidate unsure whether it was added. -->
 <Dialog bind:open title={s.title} description={s.description} dismissible={!submitting} class="sm:max-w-lg">
   <form class="flex flex-col gap-4" onsubmit={submit}>
-    <Tabs
-      bind:value={mode}
-      tabs={[
-        { value: 'url', label: s.tabs.url },
-        { value: 'text', label: s.tabs.text },
-      ]}
-      class="gap-4"
-    >
-      {#if mode === 'url'}
-        <div class="flex flex-col gap-1.5">
-          {@render label(`${uid}-url`, s.urlLabel)}
-          <Input
-            id="{uid}-url"
-            bind:value={url}
-            type="url"
-            inputmode="url"
-            autocomplete="off"
-            placeholder="https://…"
-            required
-            aria-describedby="{uid}-url-hint"
-            class="w-full"
-          />
-          <span id="{uid}-url-hint" class="text-xs text-muted-foreground">{s.urlHint}</span>
-        </div>
-      {:else}
-        <div class="flex flex-col gap-4">
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div class="flex flex-col gap-1.5">
-              {@render label(`${uid}-role`, s.roleLabel)}
-              <Input id="{uid}-role" bind:value={role} type="text" autocomplete="off" required class="w-full" />
-            </div>
-            <div class="flex flex-col gap-1.5">
-              {@render label(`${uid}-company`, s.companyLabel)}
-              <Input
-                id="{uid}-company"
-                bind:value={company}
-                type="text"
-                autocomplete="organization"
-                required
-                class="w-full"
-              />
-            </div>
-          </div>
+    <!-- Held with the dialog: a field edited mid-request would no longer match what is sent. -->
+    <fieldset disabled={submitting} class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+      <Tabs
+        bind:value={mode}
+        tabs={[
+          { value: 'url', label: s.tabs.url },
+          { value: 'text', label: s.tabs.text },
+        ]}
+        class="gap-4"
+      >
+        {#if mode === 'url'}
           <div class="flex flex-col gap-1.5">
-            {@render label(`${uid}-text`, s.textLabel)}
-            <textarea
-              id="{uid}-text"
-              bind:value={description}
-              rows="5"
-              aria-describedby="{uid}-text-hint"
-              class="min-h-24 resize-y py-2 {fieldClass}"></textarea>
-            <span id="{uid}-text-hint" class="text-xs text-muted-foreground">{s.textHint}</span>
+            {@render label(`${uid}-url`, s.urlLabel)}
+            <Input
+              id="{uid}-url"
+              bind:value={url}
+              type="url"
+              inputmode="url"
+              autocomplete="off"
+              placeholder="https://…"
+              required
+              aria-describedby="{uid}-url-hint"
+              class="w-full"
+            />
+            <span id="{uid}-url-hint" class="text-xs text-muted-foreground">{s.urlHint}</span>
           </div>
-        </div>
-      {/if}
-    </Tabs>
+        {:else}
+          <div class="flex flex-col gap-4">
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="flex flex-col gap-1.5">
+                {@render label(`${uid}-role`, s.roleLabel)}
+                <Input id="{uid}-role" bind:value={role} type="text" autocomplete="off" required class="w-full" />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                {@render label(`${uid}-company`, s.companyLabel)}
+                <Input
+                  id="{uid}-company"
+                  bind:value={company}
+                  type="text"
+                  autocomplete="organization"
+                  required
+                  class="w-full"
+                />
+              </div>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              {@render label(`${uid}-text`, s.textLabel)}
+              <textarea
+                id="{uid}-text"
+                bind:value={description}
+                rows="5"
+                aria-describedby="{uid}-text-hint"
+                class="min-h-24 resize-y py-2 {fieldClass}"></textarea>
+              <span id="{uid}-text-hint" class="text-xs text-muted-foreground">{s.textHint}</span>
+            </div>
+          </div>
+        {/if}
+      </Tabs>
 
-    <div class="flex flex-col gap-1.5 sm:max-w-48">
-      {@render label(`${uid}-date`, s.appliedOnLabel)}
-      <Input id="{uid}-date" bind:value={appliedOn} type="date" min={yearAgo} max={today} required class="w-full" />
-    </div>
+      <div class="flex flex-col gap-1.5 sm:max-w-48">
+        {@render label(`${uid}-date`, s.appliedOnLabel)}
+        <Input id="{uid}-date" bind:value={appliedOn} type="date" min={yearAgo} max={today} required class="w-full" />
+      </div>
+    </fieldset>
 
     {#if error}
       <p role="alert" class="text-sm text-destructive">{error}</p>

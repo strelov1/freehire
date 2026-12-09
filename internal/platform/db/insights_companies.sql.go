@@ -551,7 +551,10 @@ func (q *Queries) GetGlobalCompanyResponse(ctx context.Context) (GetGlobalCompan
 
 const getUserResponseRate = `-- name: GetUserResponseRate :one
 WITH observable AS (
-    SELECT ae.application_id
+    SELECT ae.application_id,
+           EXISTS (SELECT 1 FROM applications a
+                     JOIN jobs j ON j.id = a.job_id
+                    WHERE a.id = ae.application_id AND j.is_private) AS is_private
       FROM application_events ae
      WHERE ae.kind = 'applied'
        AND ae.retracted_at IS NULL
@@ -564,18 +567,27 @@ WITH observable AS (
 )
 SELECT
     count(*)::int AS applications,
-    count(*) FILTER (
-        WHERE EXISTS (SELECT 1 FROM application_events r
-                       WHERE r.application_id = o.application_id
-                         AND r.kind          = 'employer_reply'
-                         AND r.retracted_at IS NULL)
-    )::int AS answered
+    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM application_events r
+                                    WHERE r.application_id = o.application_id
+                                      AND r.kind          = 'employer_reply'
+                                      AND r.retracted_at IS NULL))::int AS answered,
+    -- The same two counts without private jobs: the share of these figures the public
+    -- rollup (ComputeInsightsCompanyResponse) holds, which is what the serving layer must
+    -- subtract from the global total, not the full counts above.
+    count(*) FILTER (WHERE NOT o.is_private)::int AS public_applications,
+    count(*) FILTER (WHERE NOT o.is_private
+                       AND EXISTS (SELECT 1 FROM application_events r
+                                    WHERE r.application_id = o.application_id
+                                      AND r.kind          = 'employer_reply'
+                                      AND r.retracted_at IS NULL))::int AS public_answered
   FROM observable o
 `
 
 type GetUserResponseRateRow struct {
-	Applications int32 `json:"applications"`
-	Answered     int32 `json:"answered"`
+	Applications       int32 `json:"applications"`
+	Answered           int32 `json:"answered"`
+	PublicApplications int32 `json:"public_applications"`
+	PublicAnswered     int32 `json:"public_answered"`
 }
 
 // One caller's own observable/answered counts, computed live from application_events —
@@ -593,7 +605,12 @@ type GetUserResponseRateRow struct {
 func (q *Queries) GetUserResponseRate(ctx context.Context, userID int64) (GetUserResponseRateRow, error) {
 	row := q.db.QueryRow(ctx, getUserResponseRate, userID)
 	var i GetUserResponseRateRow
-	err := row.Scan(&i.Applications, &i.Answered)
+	err := row.Scan(
+		&i.Applications,
+		&i.Answered,
+		&i.PublicApplications,
+		&i.PublicAnswered,
+	)
 	return i, err
 }
 

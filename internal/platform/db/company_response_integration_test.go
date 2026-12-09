@@ -220,6 +220,11 @@ func TestRebuildInsightsCompanyResponse_ExcludesPrivateJobs(t *testing.T) {
 	if own.Applications != 1 || own.Answered != 1 {
 		t.Errorf("the applicant's own rate = %+v, want 1 application and 1 answered — private jobs still count for their creator", own)
 	}
+	// The benchmark subtracts the caller from the public rollup, so it must subtract only
+	// what the rollup holds; the private application is in neither public count.
+	if own.PublicApplications != 0 || own.PublicAnswered != 0 {
+		t.Errorf("the applicant's public share = %d applications, %d answered; want 0 and 0 — nothing of theirs is in the rollup to subtract", own.PublicApplications, own.PublicAnswered)
+	}
 }
 
 // A job can be hard-deleted, and application_events.job_id is

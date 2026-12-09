@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { resolveJd, markJobApplied } = vi.hoisted(() => ({
   resolveJd: vi.fn(),
@@ -17,6 +17,8 @@ import { todayIn } from '#lib/mentorshipCalendar.js';
 import AddApplicationDialog from './AddApplicationDialog.svelte';
 
 const today = todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+afterEach(() => vi.useRealTimers());
 
 beforeEach(() => {
   resolveJd.mockReset().mockResolvedValue('sre-acme-1a2b');
@@ -99,5 +101,48 @@ describe('AddApplicationDialog', () => {
     await waitFor(() => expect(onadded).toHaveBeenCalledWith('sre-acme-1a2b'));
     expect(resolveJd).toHaveBeenCalledTimes(1);
     expect(markJobApplied).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers the server's UTC window as its earliest day, whatever the local calendar says", () => {
+    // 01:00 UTC is still the previous evening in Honolulu, whose own "a year ago" is a day too
+    // old for a server that reads the picked day as midnight UTC and allows 365 days.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-09T01:00:00Z') });
+    setup();
+    expect((screen.getByLabelText(/Applied on/) as HTMLInputElement).min).toBe('2025-12-10');
+  });
+
+  it('keeps the stated day when the dialog is left open past midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-09T12:00:00Z') });
+    const opened = todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    let release: (slug: string) => void = () => {};
+    resolveJd.mockReturnValue(new Promise<string>((r) => (release = r)));
+    const { onadded } = setup();
+    await fireEvent.input(screen.getByLabelText(/Link to the job posting/), {
+      target: { value: 'https://jobs.example.test/42' },
+    });
+    await submit();
+    // The day passes while the link resolves: what was picked is now yesterday.
+    vi.setSystemTime(new Date('2026-12-10T12:00:00Z'));
+    release('sre-acme-1a2b');
+
+    await waitFor(() => expect(onadded).toHaveBeenCalled());
+    expect(markJobApplied).toHaveBeenCalledWith('sre-acme-1a2b', opened);
+  });
+
+  it('holds the fields while the requests run, so the validated date is the one sent', async () => {
+    let release: (slug: string) => void = () => {};
+    resolveJd.mockReturnValue(new Promise<string>((r) => (release = r)));
+    const { onadded } = setup();
+    await fireEvent.input(screen.getByLabelText(/Link to the job posting/), {
+      target: { value: 'https://jobs.example.test/42' },
+    });
+    await fireEvent.input(screen.getByLabelText(/Applied on/), { target: { value: '2026-11-30' } });
+    await submit();
+
+    expect((screen.getByLabelText(/Applied on/) as HTMLInputElement).matches(':disabled')).toBe(true);
+    await fireEvent.input(screen.getByLabelText(/Applied on/), { target: { value: '' } });
+    release('sre-acme-1a2b');
+    await waitFor(() => expect(onadded).toHaveBeenCalled());
+    expect(markJobApplied).toHaveBeenCalledWith('sre-acme-1a2b', '2026-11-30');
   });
 });

@@ -2,16 +2,17 @@
   import { tick, untrack } from 'svelte';
   import { page } from '$app/state';
   import { BoardDrawer } from './boardDrawer.svelte';
+  import { LoadOrder, type LoadVerdict } from './boardLoadOrder';
+  import { fetchBoardRows } from './boardRows';
   import { BOARD_FILTERS, emptyColumns, listOrder, placeOnBoard, shownColumns } from './boardView';
   import { refreshAppliedCompanies } from '#lib/appliedCompanies.svelte.js';
-  import { api, ApiError } from '#lib/api.js';
+  import { api } from '#lib/api.js';
   import { Button, EmptyState, cn } from '#lib/ui/index.js';
   import { announce } from '#lib/announce.svelte.js';
   import { ScrollEdges } from '#lib/scrollEdges.svelte.js';
   import { isAuthenticated } from '#lib/auth.svelte.js';
   import { UrlSyncedState, syncOnNavigation } from '#lib/urlSynced.svelte.js';
   import type { MyJob } from '#lib/types.js';
-  import { trackingItem } from '#lib/trackingItem.js';
   import {
     BOARD_COLUMNS,
     columnOf,
@@ -73,6 +74,7 @@
   // moves BoardItem objects between them. cardCol tracks each card's persisted
   // column so a finalize can tell which card actually moved into a zone.
   let columns = $state<Record<BoardColumnId, BoardItem[]>>(emptyColumns());
+  const rowWhere = (match: (i: BoardItem) => boolean) => Object.values(columns).flat().find(match);
   let cardCol = $state<Record<string, BoardColumnId>>({});
   let status = $state<'loading' | 'ready' | 'error'>('loading');
 
@@ -106,9 +108,7 @@
     // built. A slug that isn't on the board — one the user has neither saved nor
     // tracked — just leaves the board showing.
     if (initialId && !openedInitial) {
-      const found = Object.values(columns)
-        .flat()
-        .find((i) => i.id === initialId);
+      const found = rowWhere((i) => i.id === initialId);
       if (found) openInitial(found);
     }
   }
@@ -119,27 +119,31 @@
     drawer.openDeepLinked(item);
   }
 
+  const order = new LoadOrder();
+  let latestLoad: Promise<boolean> = Promise.resolve(true);
+
   // `quiet` refreshes in place: the board stays drawn (and scrolled) while it reloads, and a
   // failed refresh leaves it standing rather than replacing it with the load error.
-  async function load(quiet = false): Promise<boolean> {
+  function load(quiet = false): Promise<boolean> {
+    latestLoad = fetchBoard(quiet, order.begin());
+    return latestLoad;
+  }
+
+  async function fetchBoard(quiet: boolean, verdict: () => LoadVerdict): Promise<boolean> {
     if (!quiet) status = 'loading';
     try {
-      const slice = await api.listMyJobs('board', 500, 0, { compact: true });
-      let rows = slice.items;
-      const target = drawer.item;
-      if (target?.job && !rows.some((row) => row.id === target.id)) {
-        try {
-          const application = await api.getTrackedApplication(target.job.public_slug);
-          rows = [...rows, trackingItem(target.id, application)];
-        } catch (e) {
-          if (!(e instanceof ApiError && e.status === 404)) throw e;
-        }
+      // Untracked, or the effect that starts the first load re-runs with the drawer.
+      const target = untrack(() => drawer.item);
+      const rows = await fetchBoardRows(target ?? undefined);
+      const v = verdict();
+      if (v === 'superseded') return await latestLoad;
+      if (v === 'overtaken') {
+        if (!quiet) status = 'ready';
+        return false;
       }
       build(rows);
       if (target && drawer.item?.id === target.id) {
-        const fresh = Object.values(columns)
-          .flat()
-          .find((row) => row.id === target.id);
+        const fresh = rowWhere((row) => row.id === target.id);
         if (fresh) drawer.item = fresh;
         else drawer.close();
       }
@@ -254,22 +258,24 @@
     // The drawer still holds the object the reload replaced; point it at the fresh one so it
     // shows the stage the server kept rather than the one that failed.
     if (drawer.item?.id === item.id) {
-      const fresh = Object.values(columns)
-        .flat()
-        .find((i) => i.id === item.id);
+      const fresh = rowWhere((i) => i.id === item.id);
       if (fresh) drawer.item = fresh;
     }
   }
 
   // Map a drop target to the backend write. Optimistic: on failure roll back and say so.
   async function persistMove(item: BoardItem, to: BoardColumnId) {
+    const done = order.beginWrite();
     try {
       switch (to) {
         case 'unstaged':
           await clearStage(item);
           // A row with no saved mark has nothing to keep it on the board once its stage
           // is gone; reload rather than leave a card the next load would not show.
-          if (!item.saved_at) await load();
+          if (!item.saved_at) {
+            done();
+            await load();
+          }
           break;
         case 'preparing':
         case 'applied':
@@ -287,7 +293,10 @@
       }
       announceMove(item, columnName(to));
     } catch {
+      done();
       await rollBack(item);
+    } finally {
+      done();
     }
   }
 
@@ -296,11 +305,15 @@
     const item = drawer.item;
     item.stage = outcome;
     drawer.pendingOutcome = false;
+    const done = order.beginWrite();
     try {
       await api.trackApplication(item.id, { stage: outcome });
       announceMove(item, stageName(outcome));
     } catch {
+      done();
       await rollBack(item);
+    } finally {
+      done();
     }
   }
 
@@ -318,6 +331,7 @@
   }
 
   async function applyStage(item: BoardItem, stage: string) {
+    const done = order.beginWrite();
     const prevCol = cardCol[item.id];
     item.stage = stage || null;
     // "No stage" clears the pipeline, not the job. A SAVED job then falls back to the
@@ -349,7 +363,10 @@
       }
       announceMove(item, stageName(stage || null));
     } catch {
+      done();
       await rollBack(item);
+    } finally {
+      done();
     }
   }
 
@@ -471,28 +488,22 @@
   // Back and Forward over the drawer's history entry (see BoardDrawer.follow).
   $effect(() => {
     const id = page.state.trackingItem;
-    untrack(() =>
-      drawer.follow(id, (want) =>
-        Object.values(columns)
-          .flat()
-          .find((i) => i.id === want),
-      ),
-    );
+    untrack(() => drawer.follow(id, (want) => rowWhere((i) => i.id === want)));
   });
 
-  // A card added from outside freehire: reload rather than splice it in, because the row the
-  // listing serves (its id, stage group, company) is the server's to shape, then name the card
-  // as the board now shows it — a link's role and company come from the page it pointed at.
+  // A card added from outside freehire: reload rather than splice it in (its id, stage group
+  // and company are the server's to shape), then name it as the board now shows it.
   async function onAdded(slug: string) {
     const refreshed = await load(true);
     void refreshAppliedCompanies();
-    const card = Object.values(columns)
-      .flat()
-      .find((i) => i.job?.public_slug === slug);
-    if (refreshed && card) announce(format(s.added, { job: jobName(card) }));
-    else showError(s.addedNotShown);
-    // The first card replaces the empty state, and with it the button the dialog would
-    // return focus to; the search field is the board's first control, as after a removal.
+    const card = rowWhere((i) => i.job?.public_slug === slug);
+    if (refreshed && card) {
+      // A filter that hides the new card would leave the success message unbacked.
+      if (filtering && !matchesFilters(card)) clearFilters();
+      actionError = null;
+      announce(format(s.added, { job: jobName(card) }));
+    } else showError(s.addedNotShown);
+    // The first card replaces the empty state and its button, so focus the search field.
     await tick();
     (searchInput ?? emptyState)?.focus();
   }
