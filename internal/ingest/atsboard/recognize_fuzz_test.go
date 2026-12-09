@@ -16,6 +16,7 @@ var recognizeSeeds = []string{
 	"https://boards.greenhouse.io/acme/jobs/123",
 	"https://job-boards.greenhouse.io/acme-corp",
 	"https://jobs.lever.co/scopear/4f1c2a1e-1111-4222-8333-444455556666",
+	"https://jobs.lever.co/acme/4f1c2a1e%2D1111-4222-8333-444455556666?x=%",
 	"https://jobs.ashbyhq.com/verge-genomics/4f1c2a1e-1111-4222-8333-444455556666?utm_source=x",
 	"https://acme.recruitee.com/o/backend",
 	"https://xavier.wd1.myworkdayjobs.com/en-US/XavierCareers/job/US/role_R123",
@@ -68,12 +69,32 @@ func FuzzPostingID(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, source, raw string) {
 		id := PostingID(source, raw)
-		// The id may be read from a percent-decoded path or query, so compare against both spellings.
-		decoded, err := url.QueryUnescape(raw)
-		if id != "" && !strings.Contains(raw, id) && (err != nil || !strings.Contains(decoded, id)) {
-			t.Fatalf("PostingID(%q, %q) = %q, which the URL does not carry", source, raw, id)
+		if id == "" || strings.Contains(raw, id) || carriesDecoded(raw, id) {
+			return
 		}
+		t.Fatalf("PostingID(%q, %q) = %q, which the URL does not carry", source, raw, id)
 	})
+}
+
+// carriesDecoded reports whether id appears in the URL's percent-decoded path or in one of
+// its decoded query values. Each part is decoded on its own, so a malformed escape elsewhere
+// in the URL (a stray "%" in an unrelated query value) does not hide an id the path carries.
+func carriesDecoded(raw, id string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	if strings.Contains(u.Path, id) {
+		return true
+	}
+	for _, vs := range u.Query() {
+		for _, v := range vs {
+			if strings.Contains(v, id) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func TestRecognizeAnyLinkProperty(t *testing.T) {
