@@ -55,12 +55,12 @@
    *  catalogue's own figures off the first screen. Those figures are the argument this
    *  page makes; the shortcuts are a convenience, so the shortcuts give way. */
   const CHIP_LIMIT = 6;
+  const COUNTRY_CHIP_LIMIT = 3;
 
   /** The headline's swapping word: "tech" first (it is what the server renders and what
    *  a screen reader hears), then other specializations the catalogue carries. Short
-   *  ones only, so the two-line headline does not grow a third line on a phone. */
+   *  ones only, so "Every … job," still fits one line on a phone. */
   const HERO_WORDS = ['tech', 'legal', 'marketing', 'sales', 'design', 'finance', 'data', 'product', 'HR'];
-  const COUNTRY_CHIP_LIMIT = 3;
 
   type Chip = { href: string; label: string; count?: number };
 
