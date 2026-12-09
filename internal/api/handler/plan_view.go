@@ -97,6 +97,8 @@ func featureNoun(feature plan.Feature) string {
 		return "reply drafts"
 	case plan.FeatureRecruiterContact:
 		return "recruiter contacts"
+	case plan.FeatureCoverLetter, plan.FeatureSupport:
+		return ""
 	default:
 		return ""
 	}
