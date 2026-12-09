@@ -52,6 +52,8 @@ func (s Step) Campaign() string {
 		return "paywall-letter"
 	case StepCheckoutFeedback:
 		return "checkout-feedback"
+	case StepATS, StepPotential, StepOffer:
+		// The numbered letters are named by their step number.
 	}
 	return fmt.Sprintf("cv-letter-%d", int16(s))
 }
@@ -509,6 +511,8 @@ func (r *Runner) compose(ctx context.Context, step Step, row candidate) (Letter,
 		return Letter{Step: step}, nil
 	case StepPaywall:
 		return Letter{Step: step, Paywall: row.Paywall}, nil
+	case StepATS, StepPotential, StepOffer:
+		// The numbered letters read the stored CV, so the composer builds them.
 	}
 	return r.composer.Compose(ctx, step, row.UserID)
 }
@@ -526,6 +530,8 @@ func (r *Runner) claimStep(ctx context.Context, step Step, row candidate) error 
 			UserID: row.UserID, HoldMinutes: r.cfg.PaywallAfterMinutes, MaxAgeHours: r.cfg.PaywallWithinHours,
 		})
 		return err
+	case StepATS, StepPotential, StepOffer:
+		// The numbered letters share the generic claim below.
 	}
 	_, err := r.store.ClaimCVLifecycleSend(ctx, db.ClaimCVLifecycleSendParams{
 		Step: int16(step), UserID: row.UserID,

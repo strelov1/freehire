@@ -38,6 +38,10 @@ type Claimed struct {
 	// returns entries that carry one (an approved review is part of the claim predicate), so it
 	// is never zero here; internal/api/atsapply renders it to the PDF for the résumé upload.
 	TailoredCVID uuid.UUID
+	// JobCountries are the posting's ISO 3166-1 alpha-2 codes (jobs.countries), empty when
+	// unknown. The sidecar answers a work-authorization question against them; a question
+	// that needs them parks when they are empty.
+	JobCountries []string
 }
 
 // UnmappedField is one required question on the job's form that no known answer covers —

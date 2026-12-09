@@ -44,12 +44,13 @@ func (s *dbStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]autoapp
 	out := make([]autoapply.Claimed, 0, len(rows))
 	for _, r := range rows {
 		c := autoapply.Claimed{
-			QueueID:    r.ID,
-			UserID:     r.UserID,
-			JobID:      r.JobID,
-			Provider:   r.Source,
-			ExternalID: r.ExternalID,
-			JobURL:     r.URL,
+			QueueID:      r.ID,
+			UserID:       r.UserID,
+			JobID:        r.JobID,
+			Provider:     r.Source,
+			ExternalID:   r.ExternalID,
+			JobURL:       r.URL,
+			JobCountries: r.Countries,
 		}
 		// Never nil in practice (ClaimAutoApplyBatch requires tailored_cv_id IS NOT NULL), but a
 		// missing id degrades to zero rather than a nil dereference.
@@ -167,12 +168,13 @@ func (s *dbStore) ClaimForPreview(ctx context.Context, batch, leaseSeconds int) 
 	out := make([]autoapply.Claimed, 0, len(rows))
 	for _, r := range rows {
 		c := autoapply.Claimed{
-			QueueID:    r.ID,
-			UserID:     r.UserID,
-			JobID:      r.JobID,
-			Provider:   r.Source,
-			ExternalID: r.ExternalID,
-			JobURL:     r.URL,
+			QueueID:      r.ID,
+			UserID:       r.UserID,
+			JobID:        r.JobID,
+			Provider:     r.Source,
+			ExternalID:   r.ExternalID,
+			JobURL:       r.URL,
+			JobCountries: r.Countries,
 		}
 		// Never nil in practice, as in Claim.
 		if r.TailoredCvID != nil {

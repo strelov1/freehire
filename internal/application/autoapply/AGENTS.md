@@ -58,9 +58,15 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
   `internal/ingest/applyform.Fetcher.Fetch`'s own reasoning: what a submission needs is not the same
   for every provider (Greenhouse/Ashby need `ExternalID`, not just `JobURL`), so the seam
   should not grow a parameter every time a provider needs one more piece of the claim.
-- **`AnswerSource` supplies identity/work-authorization facts only (Tier A/B).** A question
-  outside that set parks unless `internal/api/atsapply`'s own drafting fallback answers it (see
-  its AGENTS.md) — `AnswerSource` itself is unaware of drafting either way. The real
+- **`AnswerSource` supplies identity/work-authorization facts only (Tier A/B), plus three the
+  resolver derives**: `english_level` (base CV's English entry), `work_modes`
+  (`location_preferences`) and `relocation_open` (an open relocation preference), in
+  `FieldsWithBankedAnswers()` only — never `Fields()`, which marshals into the autofill
+  model's prompt; the same call also supplies the banked topic answers, which fill a matching
+  question directly. A question outside that set parks unless `internal/api/atsapply`'s own
+  drafting fallback answers it (see its AGENTS.md) — `AnswerSource` itself is unaware of drafting either way. **`Claimed.JobCountries`** carries the posting's
+  `jobs.countries`: `atsapply.Facts` is built from it in both submit and preview, and an
+  "authorized to work in [country]" question parks when it is empty rather than guess. The real
   implementation (`cmd/auto-apply`'s `assemblerAnswerSource`) wraps
   `internal/api/candidateprofile.Assembler`, the same one the browser extension's autofill path
   reads, so a value a person sees in a form and a value this worker resolves against can
