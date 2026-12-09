@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isModuleLoadFailure, isTransientNoise } from './transientNoise';
+import { isModuleLoadFailure, isSearchBusyPage, isTransientNoise, SEARCH_BUSY_PAGE_MESSAGE } from './transientNoise';
 
 /** The shape `#lib/api`'s `call()` throws, without importing it — see the module's own
  *  note on why the filter duck-types instead. */
@@ -100,5 +100,20 @@ describe('isModuleLoadFailure', () => {
     ['a string', 'Importing a module script failed.'],
   ])('ignores %s', (_label, error) => {
     expect(isModuleLoadFailure(error)).toBe(false);
+  });
+});
+
+describe('isSearchBusyPage', () => {
+  it("recognizes the page-level 503 a search-backed route renders for the API's busy 503", () => {
+    expect(isSearchBusyPage({ status: 503, message: SEARCH_BUSY_PAGE_MESSAGE })).toBe(true);
+  });
+
+  it.each([
+    ['another 503 page', { status: 503, message: 'Service unavailable' }],
+    ['the same words on a 500', { status: 500, message: SEARCH_BUSY_PAGE_MESSAGE }],
+    ['an unhandled exception', new Error(SEARCH_BUSY_PAGE_MESSAGE)],
+    ['no error at all', undefined],
+  ])('reports %s', (_label, error) => {
+    expect(isSearchBusyPage(error)).toBe(false);
   });
 });

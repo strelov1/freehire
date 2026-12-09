@@ -1,6 +1,7 @@
 import { API_INTERNAL_URL, SSR_API_TIMEOUT_MS } from '$app/env/private';
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { ApiError, createApi } from '#lib/api.js';
+import { SEARCH_BUSY_PAGE_MESSAGE } from '#lib/transientNoise.js';
 import { withDailyFacetCache, withFacetCache } from './facetCache.js';
 
 /** Build an API client for use inside a SvelteKit server `load` or endpoint.
@@ -30,7 +31,7 @@ export function serverApi(fetchImpl: typeof fetch, cookie?: string | null) {
 export function throwSearchPageError(cause: unknown, setHeaders: RequestEvent['setHeaders']): never {
   if (cause instanceof ApiError && cause.status === 503) {
     setHeaders({ 'retry-after': '10' });
-    error(503, 'Job search is busy. Reload this page in a moment.');
+    error(503, SEARCH_BUSY_PAGE_MESSAGE);
   }
   throw cause;
 }

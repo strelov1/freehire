@@ -135,6 +135,21 @@ export function isSearchBusy(err: unknown): boolean {
   );
 }
 
+/** What a search-backed SSR page answers when the API reported search busy
+ *  (`throwSearchPageError` in #lib/server/api). Shared so the page and the filter cannot
+ *  drift apart. */
+export const SEARCH_BUSY_PAGE_MESSAGE = 'Job search is busy. Reload this page in a moment.';
+
+/** True when this is the page-level 503 a search-backed route renders for a busy search
+ *  engine. `isSearchBusy` drops the API's 503 it came from, but the route rethrows it as
+ *  SvelteKit's own `{ status, message }`, which reaches handleError as a kit error rather
+ *  than an ApiError, so one indexing stall was still one report per visitor per page. */
+export function isSearchBusyPage(err: unknown): boolean {
+  if (err == null || typeof err !== 'object') return false;
+  const e = err as { message?: unknown; status?: unknown };
+  return e.status === 503 && e.message === SEARCH_BUSY_PAGE_MESSAGE;
+}
+
 /** True when this failure is a browser's report that a JS module (chunk) did not load. */
 export function isModuleLoadFailure(err: unknown): boolean {
   if (err == null || typeof err !== 'object') return false;
