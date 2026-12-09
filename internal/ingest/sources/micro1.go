@@ -170,11 +170,11 @@ func micro1PostID(u string) string {
 var micro1ReferralCodePattern = regexp.MustCompile(
 	`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// micro1ReferralHost is the host micro1's own share links point a referred candidate at. It is
-// NOT the board host the sitemap enumerates, but the two share one posting-id space: a posting
-// id from jobs.micro1.ai/post/<uuid> renders the same vacancy at req.micro1.ai/post/<uuid>. The
-// referral host is the one micro1 hands out, so it is the one we hand on.
-const micro1ReferralHost = "https://req.micro1.ai/post/"
+// micro1ReferralHost is the host micro1's share button points a referred candidate at: the
+// board host the sitemap enumerates, so the link is the canonical posting with the code added.
+// It used to be req.micro1.ai, which now 302s to company.micro1.ai/register — micro1's sign-up
+// page for hiring companies, where a candidate has nothing to apply to and no referral lands.
+const micro1ReferralHost = "https://jobs.micro1.ai/post/"
 
 // applyURL rewrites a canonical board posting URL into micro1's own referral share link, so a
 // candidate who applies is attributed to the configured referrer. micro1 sets no attribution
@@ -195,7 +195,7 @@ func (m micro1) applyURL(jobURL string) string {
 		"referralCode": {m.referral},
 		"utm_source":   {"referral"},
 		"utm_medium":   {"share"},
-		"utm_campaign": {"data_referral"},
+		"utm_campaign": {"job_referral"},
 	}
 	return micro1ReferralHost + id + "?" + q.Encode()
 }
