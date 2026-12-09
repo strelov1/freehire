@@ -68,7 +68,8 @@ function finite(v: string | null, min: number, max: number): number | null {
  *  the default view as a whole, so a half-written link never opens on a random spot. */
 export function viewFromParams(params: URLSearchParams): MapView {
   const lng = finite(params.get('lng'), -180, 180);
-  const lat = finite(params.get('lat'), -85, 85);
+  // MapLibre's own latitude bound (Web Mercator), so any center it lets you pan to survives.
+  const lat = finite(params.get('lat'), -85.051129, 85.051129);
   const zoom = finite(params.get('zoom'), 0, 22);
   if (lng === null || lat === null || zoom === null) return DEFAULT_VIEW;
   return { lng, lat, zoom };

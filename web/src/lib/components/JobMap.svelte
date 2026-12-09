@@ -52,11 +52,13 @@
   let total = $state<number | null>(null);
   let placed = $state(0);
   let failed = $state(false);
+  let mapFailed = $state(false);
 
   let selected = $state<string | null>(page.url.searchParams.get('metro'));
   let jobs = $state<Job[]>([]);
   let metroTotal = $state(0);
   let listLoading = $state(false);
+  let listFailed = $state(false);
 
   const site = $derived(siteOrigin(page.url.origin));
   const allJobsHref = $derived(selected ? `${site}/jobs?${metroSearchParams(applied, selected)}` : `${site}/jobs`);
@@ -80,6 +82,10 @@
   let listToken = 0;
   async function loadJobs(metro: string) {
     const token = ++listToken;
+    // Drop the previous list at once: its rows and count belong to another metro or query.
+    jobs = [];
+    metroTotal = 0;
+    listFailed = false;
     listLoading = true;
     try {
       const res = await api.searchJobs(metroSearchParams(applied, metro), LIST_LIMIT, 0);
@@ -87,7 +93,7 @@
       jobs = res.items;
       metroTotal = res.total ?? res.items.length;
     } catch {
-      if (token === listToken) jobs = [];
+      if (token === listToken) listFailed = true;
     } finally {
       if (token === listToken) listLoading = false;
     }
@@ -163,11 +169,18 @@
         style: dark ? STYLE.dark : STYLE.light,
         center: [view.lng, view.lat],
         zoom: view.zoom,
+        // The URL keeps zoom 0–22 (viewFromParams); MapLibre would go down to -2.
+        minZoom: 0,
         attributionControl: { compact: true },
         dragRotate: false,
         pitchWithRotate: false,
       });
       map.touchZoomRotate.disableRotation();
+      // A failed style request never reaches the setup catch: MapLibre reports it here, and
+      // without a style 'load' never fires. Later errors (one missing tile) are not fatal.
+      map.on('error', () => {
+        if (map && !map.isStyleLoaded()) mapFailed = true;
+      });
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
 
       map.on('load', () => {
@@ -325,7 +338,12 @@
       class="glass pointer-events-auto rounded-full border border-border px-3 py-1 text-xs text-muted-foreground tabular-nums shadow-sm"
       aria-live="polite"
     >
-      {#if failed}
+      {#if mapFailed}
+        The map could not load.
+        <Button variant="ghost" size="sm" class="h-auto p-0 text-xs underline" onclick={() => location.reload()}>
+          Reload
+        </Button>
+      {:else if failed}
         The map could not load jobs. Try again in a moment.
       {:else if total === null}
         Loading jobs…
@@ -372,6 +390,11 @@
               </span>
             </li>
           {/each}
+        {:else if listFailed}
+          <li class="flex flex-col items-center gap-3 px-4 py-8 text-center text-sm text-muted-foreground">
+            The jobs could not load.
+            <Button variant="secondary" size="sm" onclick={() => selected && loadJobs(selected)}>Try again</Button>
+          </li>
         {:else if !listLoading && jobs.length === 0}
           <li class="px-4 py-8 text-center text-sm text-muted-foreground">No open jobs here for this search.</li>
         {/if}

@@ -43,6 +43,11 @@ describe('view params', () => {
     expect(viewFromParams(p)).toEqual({ lng: -83.2363, lat: 39.2369, zoom: 3.19 });
   });
 
+  it('keeps the extremes the map can reach: zoom 0 and the Mercator latitude limit', () => {
+    const view = { lng: 10, lat: 85.01, zoom: 0 };
+    expect(viewFromParams(paramsWithView(new URLSearchParams(), view))).toEqual(view);
+  });
+
   it('falls back to the default view when any part is missing or out of range', () => {
     expect(viewFromParams(new URLSearchParams('lng=10&lat=20'))).toEqual(DEFAULT_VIEW);
     expect(viewFromParams(new URLSearchParams('lng=200&lat=20&zoom=3'))).toEqual(DEFAULT_VIEW);

@@ -29,6 +29,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/strelov1/freehire/internal/dict/location"
 )
 
 const (
@@ -105,9 +107,11 @@ func key(name, country, admin1 string) string {
 	return strings.ToLower(name) + "\t" + country + "\t" + admin1
 }
 
-// readMembership maps each place key to the metros it lies in. A key shared by two
-// places in different metros lists both, and such a place is skipped: it cannot be
-// told apart by key alone.
+// readMembership maps each place key to the metros it lies in, each metro named as the
+// index serves it (location.MetroLabel), so two TSV labels that fold to one value
+// ("Aurangābād (IN)", "Aurangabad (IN)") pool their members into one point. A key shared
+// by two places in different metros lists both, and such a place is skipped: it cannot
+// be told apart by key alone.
 func readMembership(tsv []byte) map[string][]string {
 	out := map[string][]string{}
 	sc := bufio.NewScanner(bytes.NewReader(tsv))
@@ -121,8 +125,9 @@ func readMembership(tsv []byte) map[string][]string {
 			continue
 		}
 		k := f[0] + "\t" + f[1] + "\t" + f[2]
-		if !slices.Contains(out[k], f[3]) {
-			out[k] = append(out[k], f[3])
+		metro := location.MetroLabel(f[3], f[1])
+		if !slices.Contains(out[k], metro) {
+			out[k] = append(out[k], metro)
 		}
 	}
 	return out
@@ -162,6 +167,11 @@ func collectMembers(txt []byte, membership map[string][]string) (map[string][]pl
 		if len(metros) != 1 {
 			continue
 		}
+		// The metro label is folded for India; fold the place name the same way so
+		// namingPlace still finds "Rājkot" for "Rajkot (IN)".
+		if cc == "in" {
+			name = metroName(location.MetroLabel(name+" (IN)", cc))
+		}
 		out[metros[0]] = append(out[metros[0]], place{name: name, lat: lat, lon: lon, pop: pop})
 	}
 	return out, sc.Err()
@@ -183,11 +193,7 @@ func pointsFor(members map[string][]place) map[string][2]float64 {
 // namingPlace returns the most populous member whose name opens the metro's label
 // ("Springfield IL (US)" → label "Springfield IL" → a member named "Springfield").
 func namingPlace(metro string, ps []place) (place, bool) {
-	label := metro
-	if i := strings.LastIndex(metro, " ("); i > 0 {
-		label = metro[:i]
-	}
-	label = strings.ToLower(label)
+	label := strings.ToLower(metroName(metro))
 	var best place
 	found := false
 	for _, p := range ps {
@@ -200,6 +206,14 @@ func namingPlace(metro string, ps []place) (place, bool) {
 		}
 	}
 	return best, found
+}
+
+// metroName drops the country suffix: "Paris (FR)" → "Paris".
+func metroName(metro string) string {
+	if i := strings.LastIndex(metro, " ("); i > 0 {
+		return metro[:i]
+	}
+	return metro
 }
 
 // centroid is the population-weighted mean position, as [lon, lat]. Metros are small
