@@ -215,7 +215,7 @@ func TestDomKindFor_MapsEveryFieldType(t *testing.T) {
 		applyform.TypeFile:        "file",
 		applyform.TypeBoolean:     "checkbox_group",
 		applyform.TypeDate:        "text",
-		applyform.TypeNumber:      "text",
+		applyform.TypeNumber:      "number",
 	}
 	for ft, want := range cases {
 		if got := domKindFor(ft); got != want {

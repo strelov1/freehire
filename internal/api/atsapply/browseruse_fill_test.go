@@ -19,7 +19,7 @@ func TestBuildTask_IncludesEveryFieldsExactLabelAndValue(t *testing.T) {
 		{ID: "question_42", Label: "Are you authorized to work here?"},
 	}
 
-	task := buildTask(plan, merged, "https://example.com/apply")
+	task := buildTask(buildTaskInput{Plan: plan, Merged: merged, ApplyURL: "https://example.com/apply"})
 
 	for _, want := range []string{
 		"https://example.com/apply",
@@ -38,7 +38,7 @@ func TestBuildTask_IncludesEveryFieldsExactLabelAndValue(t *testing.T) {
 
 func TestBuildTask_FallsBackToIDWhenNoLabelKnown(t *testing.T) {
 	plan := Plan{Fields: []ResolvedField{{ID: "custom_field", Value: "42"}}}
-	task := buildTask(plan, nil, "https://example.com/apply")
+	task := buildTask(buildTaskInput{Plan: plan, ApplyURL: "https://example.com/apply"})
 	if !strings.Contains(task, `"custom_field" (id "custom_field"): 42`) {
 		t.Errorf("task = %s, want it to fall back to the id as the label", task)
 	}
@@ -51,7 +51,7 @@ func TestBuildTask_NeverPrintsAFileFieldsLocalPathValue(t *testing.T) {
 	plan := Plan{Fields: []ResolvedField{{ID: "resume", Kind: "file", Value: "/tmp/auto-apply-resume-12345.pdf"}}}
 	merged := []MergedField{{ID: "resume", Label: "Resume/CV"}}
 
-	task := buildTask(plan, merged, "https://example.com/apply")
+	task := buildTask(buildTaskInput{Plan: plan, Merged: merged, ApplyURL: "https://example.com/apply"})
 
 	if strings.Contains(task, "/tmp/") {
 		t.Errorf("task leaked the local temp file path:\n%s", task)
