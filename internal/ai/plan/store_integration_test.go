@@ -420,7 +420,8 @@ func TestUsageReportsTheWholePlan(t *testing.T) {
 			if u.Used != 1 || u.Limit != proCeiling(s, FeatureFit) {
 				t.Errorf("fit usage = %+v", u)
 			}
-		default:
+		case FeatureTailor, FeatureAssistant, FeatureDictation, FeatureCoverLetter, FeatureAutoApply,
+			FeatureMailReply, FeatureRecruiterContact, FeatureSupport:
 			if u.Used != 0 {
 				t.Errorf("%q reports %d used without ever being touched", u.Feature, u.Used)
 			}
