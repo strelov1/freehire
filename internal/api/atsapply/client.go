@@ -475,7 +475,7 @@ func domKindFor(t applyform.FieldType) string {
 		return "number"
 	case applyform.TypeBoolean:
 		return "checkbox_group"
-	case applyform.TypeText, applyform.TypeDate, applyform.TypeNumber, applyform.TypeHidden, applyform.TypeInfo:
+	case applyform.TypeText, applyform.TypeDate, applyform.TypeHidden, applyform.TypeInfo:
 		return "text"
 	default:
 		return "text"

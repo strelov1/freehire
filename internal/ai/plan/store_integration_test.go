@@ -425,6 +425,8 @@ func TestUsageReportsTheWholePlan(t *testing.T) {
 			if u.Used != 0 {
 				t.Errorf("%q reports %d used without ever being touched", u.Feature, u.Used)
 			}
+		default:
+			t.Errorf("Usage reported unknown feature %q", u.Feature)
 		}
 	}
 	if !resets.Equal(time.Date(2026, 9, 16, 0, 0, 0, 0, time.UTC)) {
