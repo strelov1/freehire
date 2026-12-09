@@ -51,7 +51,7 @@ var (
 	// reLabelFigureNotHours rejects a labelled figure that is not the hours: the FTE of a
 	// combined "FTE/Scheduled Weekly Hours: 1.00 / 40" field, days ("weekly hours of
 	// minimum 2 days per week"), or an allowance ("Weekly hours: 4 training hours").
-	reLabelFigureNotHours = regexp.MustCompile(`^\s*(?:/\s*\d|(?:days?|tage?|shifts?|fte|training|overtime|on-call|on call|travel)\b|%)`)
+	reLabelFigureNotHours = regexp.MustCompile(`^[ \t]*(?:/\s*\d|(?:days?|tage?|shifts?|fte|training|overtime|on-call|on call|travel)\b|%)`)
 	// reHTMLBlock tells HTML, whose blocks bound a line, from plain text, whose line breaks do.
 	reHTMLBlock = regexp.MustCompile(`(?i)<(?:p|br|li|div|ul|ol|h[1-6]|tr|td)\b`)
 	// reWochenstunden is the German compound unit: "20 Wochenstunden", "20-30 Wochenstunden".
@@ -93,7 +93,8 @@ func HoursPerWeek(title, description string) (min, max *int) {
 	// ToTextFull, not ToText: ToText re-wraps plain text and merges its lines, and a line break
 	// is what keeps "Overtime paid" on one line out of "20 hours per week" on the next.
 	// In HTML a source line break is formatting, not a boundary: only the block elements are.
-	if reHTMLBlock.MatchString(description) {
+	// A <pre> block keeps its line breaks as text, so a description with one is left as it is.
+	if reHTMLBlock.MatchString(description) && !strings.Contains(strings.ToLower(description), "<pre") {
 		description = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(description)
 	}
 	for _, s := range []string{title, htmltext.ToTextFull(description)} {
