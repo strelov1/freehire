@@ -1,4 +1,4 @@
-.PHONY: help run reindex build tidy sqlc api-contract mail-preview gen-contracts gen-cities gen-metros gen-skill-descriptions cv-previews up down logs migrate psql cover cover-html cover-integration
+.PHONY: help run reindex build tidy sqlc api-contract mail-preview gen-contracts gen-cities gen-metros gen-metro-points gen-skill-descriptions cv-previews up down logs migrate psql cover cover-html cover-integration
 
 # Prefer Docker; fall back to Podman when `docker` is missing. Override with
 # `make DOCKER=podman up` (or COMPOSE=…) when both are installed.
@@ -68,6 +68,9 @@ gen-cities: ## Regenerate internal/dict/location/cities1000.tsv from the GeoName
 
 gen-metros: ## Regenerate internal/dict/location/metros.tsv from GeoNames + GHS-FUA
 	cd tools && go run ./gen-metros
+
+gen-metro-points: ## Regenerate web/src/lib/data/metroPoints.json (job map) from metros.tsv + GeoNames
+	cd tools && go run ./gen-metro-points
 
 # Prints to stdout on purpose — the shipped text is reviewed, so a human pipes this into
 # internal/dict/skilltag/descriptions.tsv and edits every line before committing. LIMIT

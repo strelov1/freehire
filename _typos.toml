@@ -23,6 +23,7 @@ extend-exclude = [
   # The ogen router splits route paths into character-by-character prefixes ("ources").
   "internal/api/apigen/**",
   "web/static/geo-cities.json",
+  "web/src/lib/data/metroPoints.json",
   "*.svg",
   "pnpm-lock.yaml",
   # Archived change proposals are a historical record, frozen as written.
