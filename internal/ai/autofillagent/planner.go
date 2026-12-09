@@ -62,23 +62,38 @@ type LLMPlanner struct {
 }
 
 func (p LLMPlanner) Plan(ctx context.Context, fields []Field, profile Profile) ([]Fill, error) {
-	if p.Client == nil {
-		return nil, ErrUnavailable
-	}
-	user, err := json.Marshal(map[string]any{"fields": fields, "profile": profile})
-	if err != nil {
-		return nil, err
-	}
-	raw, err := p.Client.GenerateJSON(ctx, systemPrompt, string(user))
+	raw, err := p.planRaw(ctx, fields, profile)
 	if err != nil {
 		return nil, err
 	}
 	return parsePlan(raw)
 }
 
+// planRaw asks the model for the plan and returns its answer unparsed; the golden eval
+// records it as the offline fixture.
+func (p LLMPlanner) planRaw(ctx context.Context, fields []Field, profile Profile) (string, error) {
+	if p.Client == nil {
+		return "", ErrUnavailable
+	}
+	user, err := json.Marshal(map[string]any{"fields": fields, "profile": profile})
+	if err != nil {
+		return "", err
+	}
+	return p.Client.GenerateJSON(ctx, systemPrompt, string(user))
+}
+
 // Choose picks one of the widget's real options. An unreadable answer, or one outside
 // the list, comes back as "", leaving the question for the user rather than guessing.
 func (p LLMPlanner) Choose(ctx context.Context, question Field, options []string, profile Profile) (string, error) {
+	raw, err := p.chooseRaw(ctx, question, options, profile)
+	if err != nil {
+		return "", err
+	}
+	return parseChoice(raw)
+}
+
+// chooseRaw is planRaw for the single-widget question.
+func (p LLMPlanner) chooseRaw(ctx context.Context, question Field, options []string, profile Profile) (string, error) {
 	if p.Client == nil {
 		return "", ErrUnavailable
 	}
@@ -91,10 +106,10 @@ func (p LLMPlanner) Choose(ctx context.Context, question Field, options []string
 	if err != nil {
 		return "", err
 	}
-	raw, err := p.Client.GenerateJSON(ctx, choosePrompt, string(user))
-	if err != nil {
-		return "", err
-	}
+	return p.Client.GenerateJSON(ctx, choosePrompt, string(user))
+}
+
+func parseChoice(raw string) (string, error) {
 	var answer struct {
 		Choice string `json:"choice"`
 	}
