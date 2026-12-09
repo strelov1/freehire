@@ -148,7 +148,7 @@ func TestIsValidStage(t *testing.T) {
 			t.Errorf("%q should be a valid stage", s)
 		}
 	}
-	for _, s := range []string{"banana", "", "Applied", "interviewing"} {
+	for _, s := range []userjob.Stage{"banana", "", "Applied", "interviewing"} {
 		if userjob.ValidStage(s) {
 			t.Errorf("%q should be invalid", s)
 		}
