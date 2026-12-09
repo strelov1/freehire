@@ -115,6 +115,8 @@ func (fc featureConfig) of(tier Tier) tierAllowance {
 		return fc.pro
 	case TierUltra:
 		return fc.ultra
+	case TierFree:
+		return tierAllowance{}
 	}
 	return tierAllowance{}
 }
