@@ -64,7 +64,7 @@ func (p *PreviewClient) Preview(ctx context.Context, claimed autoapply.Claimed, 
 			return autoapply.PreviewResult{Parked: true, Reason: reasonSubmissionNotImplemented}, nil
 		}
 		if errors.Is(err, applyform.ErrPostingGone) {
-			return autoapply.PreviewResult{Parked: true, Reason: string(reasonPostingClosed)}, nil
+			return autoapply.PreviewResult{Parked: true, Reason: autoapply.ReasonJobClosed}, nil
 		}
 		return autoapply.PreviewResult{}, fmt.Errorf("fetch %s schema: %w", claimed.Provider, err)
 	}
@@ -98,7 +98,7 @@ func (p *PreviewClient) previewByLayout(ctx context.Context, claimed autoapply.C
 	apiForm, err := p.schemaFor(ctx, claimed)
 	if err != nil {
 		if errors.Is(err, applyform.ErrPostingGone) {
-			return autoapply.PreviewResult{Parked: true, Reason: string(reasonPostingClosed)}, nil
+			return autoapply.PreviewResult{Parked: true, Reason: autoapply.ReasonJobClosed}, nil
 		}
 		return autoapply.PreviewResult{}, fmt.Errorf("fetch %s schema: %w", claimed.Provider, err)
 	}

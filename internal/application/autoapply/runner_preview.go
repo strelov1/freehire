@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"sync/atomic"
 
 	"github.com/strelov1/freehire/internal/platform/outbox"
 )
@@ -27,6 +28,9 @@ type PreviewStore interface {
 	// schema fetch dead-letter a row before a submission was ever attempted. See
 	// RecordAutoApplyPreviewFailure.
 	FailPreview(ctx context.Context, queueID int64, errMsg string, maxAttempts int) (deadLettered bool, err error)
+	// Withdraw retires an entry whose posting the board reported closed: Store.Withdraw's
+	// own contract, reached when PreviewResult.Reason is ReasonJobClosed.
+	Withdraw(ctx context.Context, queueID int64, reason string) error
 }
 
 // PreviewStats is what a preview run did.
@@ -34,7 +38,9 @@ type PreviewStats struct {
 	Resolved int
 	// Parked counts attempts whose form could not be previewed at all — not a fault, the
 	// same reasoning RunStats.Blocked already documents for the submit pass.
-	Parked       int
+	Parked int
+	// Withdrawn counts entries retired because the board reported the posting closed.
+	Withdrawn    int
 	Failed       int
 	DeadLettered int
 }
@@ -57,9 +63,11 @@ func RunPreviews(ctx context.Context, s PreviewStore, answers AnswerSource, side
 		Concurrency:  opts.Concurrency,
 		MaxPerRun:    opts.MaxPerRun,
 	}, rn.process)
+	withdrawn := int(rn.withdrawn.Load())
 	stats := PreviewStats{
 		Resolved:     result.Succeeded,
-		Parked:       result.Discarded,
+		Parked:       result.Discarded - withdrawn,
+		Withdrawn:    withdrawn,
 		Failed:       result.Failed,
 		DeadLettered: result.DeadLettered,
 	}
@@ -74,6 +82,9 @@ type previewRun struct {
 	answers AnswerSource
 	sidecar PreviewSidecar
 	opts    RunOptions
+	// withdrawn counts the entries retired as closed postings, which outbox tallies as
+	// Discarded along with parks; PreviewStats keeps the two apart.
+	withdrawn atomic.Int64
 }
 
 func (rn *previewRun) process(ctx context.Context, c Claimed) outbox.Outcome {
@@ -92,6 +103,16 @@ func (rn *previewRun) process(ctx context.Context, c Claimed) outbox.Outcome {
 	result, err := rn.sidecar.Preview(callCtx, c, answers)
 	if err != nil {
 		return rn.fail(ctx, c, err)
+	}
+	if result.Parked && result.Reason == ReasonJobClosed {
+		// The posting is gone: asking the candidate to review a CV for it would be a request
+		// nobody can act on.
+		if err := rn.store.Withdraw(ctx, c.QueueID, result.Reason); err != nil {
+			log.Printf("auto-apply: withdraw closed-posting preview attempt %d (job %d): %v", c.QueueID, c.JobID, err)
+			return outbox.Failed
+		}
+		rn.withdrawn.Add(1)
+		return outbox.Discarded
 	}
 	if result.Parked {
 		// A form-level park (no specific field named) — the same "reason only, no

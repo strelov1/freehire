@@ -73,32 +73,11 @@ markers and the default-off flag are specified in
   [browseruse-backend.md](browseruse-backend.md): reaching a
   `Plan` is not the same as having anything to hand it to. See
   `openspec/changes/archive/2026-11-25-atsapply-recruitee-stored-schema`.
-- **A posting whose form cannot be scanned parks with a named reason instead of
-  erroring.** `ScanForm`'s selector comes from the layout, and Greenhouse's
-  (`#application-form`) only ever matched the vanilla `job-boards.greenhouse.io` template.
-  Live verification found a real, likely-common case it does not: a white-label custom
-  domain (a real GoDaddy posting on `careers.godaddy`) renders a completely different DOM id
-  scheme and is gated by reCAPTCHA Enterprise on the form itself. `renderedHTML` (`browser.go`)
-  waits the full, unchanged `pageLoadTimeout` for the known selector and only then — not
-  before — spends an ADDITIONAL `classifyTimeout` capturing the page's current HTML and
-  classifying it (`classifyUnscannableForm`, pure and fixture-tested, no live browser
-  needed): `"recaptcha"` appearing anywhere in the page's HTML (an unscoped substring search,
-  not parsed against a specific iframe/script element — see `hasRecaptchaMarker`'s doc
-  comment for why) maps to `reasonCaptchaProtected`, otherwise `reasonUnrecognizedLayout`. Either maps to
-  `autoapply.StatusParked` (`unscannableFormResult`, `client.go`) — never a plain error —
-  so `internal/application/autoapply`'s runner never spends its transient-failure retry/dead-letter
-  budget on a form that will never change shape or stop being challenge-protected. **A live
-  finding while verifying this fix, worth remembering**: an earlier cut shortened the
-  selector wait itself to make room for classification inside the same overall budget, and
-  that intermittently misclassified an ordinary, fully-scannable vanilla-template posting as
-  `unrecognized_form_layout` under real load — classification time must stay strictly
-  additive, never subtracted from the selector wait, or every fillable posting quietly loses
-  reliability margin. If either park reason ever spikes among providers that were previously
-  filling fine, treat it as a possible regression in the vanilla template's own DOM shape (or
-  this detection itself), not as expected background noise. See
-  `openspec/changes/archive/2026-09-02-auto-apply-whitelabel-greenhouse`. Scope stays detection-only: this does
-  not add fill/submit coverage for a white-label domain's own bespoke form — an attempt still
-  parks even when its layout IS eventually recognized as "just not ours to fill."
+- **A posting whose form cannot be scanned gets a named verdict instead of an error — a
+  closed posting is withdrawn, a reCAPTCHA-gated form is parked, a form that merely did not
+  render in time is an ordinary transient error.** Classification is strictly ADDITIVE to the
+  selector wait. The three verdicts, their detectors and the reCAPTCHA markers are in
+  [unscannable-form.md](unscannable-form.md).
 - **Only the résumé file field resolves; everything else does not.**
   `openspec/changes/auto-apply-tailored-resume` closed the artifact gap for the résumé/CV
   upload specifically: `resolve.go`'s `isResumeField` recognizes it by field id (`resume`,
@@ -227,8 +206,9 @@ markers and the default-off flag are specified in
 `Client.Submit`: captcha short-circuit → fetch the platform's schema via
 `applyform.Fetchers` → (only when `layoutFor` describes the platform) launch a browser,
 render the page via `renderedHTML` (the layout's own selector, or — on that wait's own
-timeout — classify why via `classifyUnscannableForm`, which `Submit` maps to an early
-`StatusParked` return via `unscannableFormResult`),
+timeout — classify why via `classifyUnscannableForm`, which `Submit` maps through
+`unscannableFormResult` to `StatusJobClosed` for a closed posting and an early
+`StatusParked` return for a challenge-protected one),
 `ScanForm` → `Reconcile` → `Client.resolve`
 (deterministic `Resolve`, then — if an experience-bank reader is configured —
 `ResolveWithDrafting` over what is still unmapped, via a freshly `llmkey.Bind`-ed

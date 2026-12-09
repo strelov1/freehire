@@ -126,6 +126,21 @@ func (s *dbStore) DeadLetterUncertain(ctx context.Context, queueID int64, reason
 	return s.q.MarkAutoApplySubmitUncertain(ctx, db.MarkAutoApplySubmitUncertainParams{ID: queueID, LastError: reason})
 }
 
+// Withdraw is dbStore's half of a closed posting: retire the row and record why, in one
+// statement (WithdrawAutoApplyEntry). A count of 0 means the entry was already gone or is
+// an uncertain submission neither path may delete, which is reported rather than assumed
+// away — the runner would otherwise count a withdrawal that did not happen.
+func (s *dbStore) Withdraw(ctx context.Context, queueID int64, reason string) error {
+	withdrawn, err := s.q.WithdrawAutoApplyEntry(ctx, db.WithdrawAutoApplyEntryParams{ID: queueID, Reason: reason})
+	if err != nil {
+		return err
+	}
+	if withdrawn == 0 {
+		return fmt.Errorf("queue entry %d was not withdrawn: gone or uncertain", queueID)
+	}
+	return nil
+}
+
 // FailCaptcha is Fail's counterpart for the one refusal safe to retry, on captcha_attempts
 // rather than attempts. It shares failed_at: running out of asks is still the entry giving up.
 // The separate counter stops the captcha's generous budget from spending down the one a

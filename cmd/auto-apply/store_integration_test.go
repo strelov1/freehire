@@ -299,3 +299,86 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 		}
 	})
 }
+
+// Withdraw retires the row and records `cancelled` with the reason, the same event shape
+// CancelAutoApplyEntriesForClosedJobs writes — a later reader of the history cannot tell the
+// board's own word from our catalogue's close, which is right: they are the same fact.
+func TestDBStore_Withdraw(t *testing.T) {
+	pool := testdb.Pool(t)
+	store := newDBStore(pool)
+	ctx := context.Background()
+
+	t.Run("deletes an unreviewed row and records why", func(t *testing.T) {
+		truncateForAutoApply(t, pool)
+		user := insertUserForTest(t, pool, "withdraw-unreviewed@example.test")
+		job := insertJobForTest(t, pool, "withdraw-unreviewed")
+		var queueID int64
+		if err := pool.QueryRow(ctx, "INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2) RETURNING id", user, job).Scan(&queueID); err != nil {
+			t.Fatalf("insert queue entry: %v", err)
+		}
+
+		if err := store.Withdraw(ctx, queueID, "posting_closed"); err != nil {
+			t.Fatalf("Withdraw: %v", err)
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM auto_apply_queue WHERE id = $1", queueID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 {
+			t.Errorf("queue rows left = %d, want 0", n)
+		}
+		var kind, detail string
+		if err := pool.QueryRow(ctx, "SELECT kind, detail::text FROM auto_apply_events WHERE queue_id = $1 ORDER BY id DESC LIMIT 1", queueID).Scan(&kind, &detail); err != nil {
+			t.Fatalf("read event: %v", err)
+		}
+		if kind != "cancelled" || detail != `{"reason": "posting_closed"}` {
+			t.Errorf("event = %s %s, want cancelled with the reason", kind, detail)
+		}
+	})
+
+	t.Run("deletes an approved row that is not mid-submission", func(t *testing.T) {
+		truncateForAutoApply(t, pool)
+		user := insertUserForTest(t, pool, "withdraw-approved@example.test")
+		job := insertJobForTest(t, pool, "withdraw-approved")
+		var queueID int64
+		if err := pool.QueryRow(ctx, `INSERT INTO auto_apply_queue (user_id, job_id, review_decision) VALUES ($1, $2, 'approved') RETURNING id`, user, job).Scan(&queueID); err != nil {
+			t.Fatalf("insert queue entry: %v", err)
+		}
+
+		// The worker calls Withdraw while it still holds the lease the claim gave it, so the
+		// mid-submission guard must not refuse its own row.
+		if err := store.Withdraw(ctx, queueID, "posting_closed"); err != nil {
+			t.Fatalf("Withdraw: %v", err)
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM auto_apply_queue WHERE id = $1", queueID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 {
+			t.Errorf("queue rows left = %d, want 0", n)
+		}
+	})
+
+	t.Run("never deletes an uncertain submission", func(t *testing.T) {
+		truncateForAutoApply(t, pool)
+		user := insertUserForTest(t, pool, "withdraw-uncertain@example.test")
+		job := insertJobForTest(t, pool, "withdraw-uncertain")
+		var queueID int64
+		if err := pool.QueryRow(ctx, `INSERT INTO auto_apply_queue (user_id, job_id, review_decision, submit_uncertain_at) VALUES ($1, $2, 'approved', now()) RETURNING id`, user, job).Scan(&queueID); err != nil {
+			t.Fatalf("insert queue entry: %v", err)
+		}
+
+		// The refusal is an error, not a silent no-op: a Withdraw that reported success here
+		// would have the runner count a withdrawal for a row that is still in the queue.
+		if err := store.Withdraw(ctx, queueID, "posting_closed"); err == nil {
+			t.Error("Withdraw on an uncertain submission = nil error, want it refused")
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM auto_apply_queue WHERE id = $1", queueID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 1 {
+			t.Errorf("queue rows left = %d, want 1 — the row is the only record that the employer may hold it", n)
+		}
+	})
+}

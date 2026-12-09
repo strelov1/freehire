@@ -937,3 +937,41 @@ func (q *Queries) SetAutoApplyResolvedPreview(ctx context.Context, arg SetAutoAp
 	)
 	return i, err
 }
+
+const withdrawAutoApplyEntry = `-- name: WithdrawAutoApplyEntry :one
+WITH deleted AS (
+    DELETE FROM auto_apply_queue q
+    WHERE q.id = $1
+      AND q.submit_uncertain_at IS NULL
+    RETURNING q.id, q.user_id, q.job_id
+), recorded AS (
+    INSERT INTO auto_apply_events (user_id, job_id, queue_id, kind, detail)
+    SELECT user_id, job_id, id, 'cancelled',
+           jsonb_build_object('reason', $2::text) FROM deleted
+)
+SELECT count(*) FROM deleted
+`
+
+type WithdrawAutoApplyEntryParams struct {
+	ID     int64  `json:"id"`
+	Reason string `json:"reason"`
+}
+
+// Retires one attempt whose posting the BOARD reported closed, the way
+// CancelAutoApplyEntriesForClosedJobs does for attempts whose job our own catalogue closed:
+// delete, and record `cancelled` with the reason. The caller is the worker, on a row its own
+// claim leased, so there is no mid-submission window to refuse — the browser driver has
+// already come back with the verdict and nothing was submitted. CancelAutoApplyEntry's other
+// guard stands unchanged: an uncertain submission is never deleted, because the row is the
+// only record that the employer may hold the application.
+//
+// Returns how many entries were deleted, read from the CTE rather than from the command
+// tag: the statement's own tag is that of the final SELECT, always 1 row, whether or not
+// anything was deleted. 0 means the entry is gone or uncertain; the caller reports that
+// rather than assuming success.
+func (q *Queries) WithdrawAutoApplyEntry(ctx context.Context, arg WithdrawAutoApplyEntryParams) (int64, error) {
+	row := q.db.QueryRow(ctx, withdrawAutoApplyEntry, arg.ID, arg.Reason)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}

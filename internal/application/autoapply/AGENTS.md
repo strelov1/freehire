@@ -13,14 +13,25 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
 
 ## Always true
 - **Submits only when every required question is answered.** `SidecarClient.Submit` returns
-  `StatusApplied` or `StatusParked` (with the unmapped reasons); there is no partial-fill
-  outcome. A required field with no known answer parks the whole attempt — nothing here ever
+  `StatusApplied`, `StatusParked` (with the unmapped reasons) or a verdict that nothing
+  here can act on (`StatusJobClosed`, withdrawn; `StatusUnconfirmed`, dead-lettered;
+  `StatusCaptchaRefused`, retried on its own budget); there is no partial-fill outcome. A required field with no known answer parks the whole attempt — nothing here ever
   guesses.
 - **A `Park` is not a retry.** A parked attempt needs new data, not another try — it is
   excluded from reclaim (`blocked_at`) rather than counted against `MaxAttempts`. Only a
   genuine transient failure (`Fail`) spends the retry budget. Once the candidate supplies
   the data, THEY re-arm it (`RetryAutoApplyEntry`, from the drawer or the MCP
   `auto_apply_retry` tool) — nothing in this package ever un-parks a row.
+- **A posting the board reported closed is withdrawn, not parked and not failed.**
+  `StatusJobClosed` makes `process` call `Store.Withdraw` (both passes: an unreviewed entry
+  would otherwise ask the candidate to review a CV for a job that no longer exists), which
+  deletes the row and records `cancelled` with the reason in its history — the same act as
+  `CancelAutoApplyEntriesForClosedJobs` for a job our own catalogue closed, seen earlier from
+  the board itself. A park needs data nobody can supply for a gone job; a `Fail` would spend
+  a budget on a posting that will not come back. It counts as healthy (`RunStats.Withdrawn`,
+  not `Degraded`): the employer closed the job. A failed withdrawal write is reported as
+  `Failed` and never falls through to `Fail`, which would re-arm the row. Like every delete
+  path, it refuses an uncertain submission.
 - **A provider that refuses to serve anyone is deferred, not failed.** When `SidecarClient.Submit`
   errors with a `browseruse.IsUnavailable` error (402 insufficient balance, 429, 503 — all
   before a run exists), `process` returns `outbox.Deferred`: no `Store.Fail`, so no attempt is
@@ -111,7 +122,8 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
 `cmd/capture-apply-form` runner shape. `process` per claimed item: assemble answers → call
 `SidecarClient.Submit` → map the result to `Store.Submit` (success; composes
 `LockJobForApply` + `MarkJobApplied` + queue retirement in one transaction, in
-`cmd/auto-apply/store.go`) / `Store.Park` (unresolved) / `Store.Fail` (transient error).
+`cmd/auto-apply/store.go`) / `Store.Park` (unresolved) / `Store.Fail` (transient error) /
+`Store.Withdraw` (the board reported the posting closed).
 `RunStats.Degraded` treats a parked attempt as healthy (the system correctly declined to
 guess, not a fault) — only a dead letter or a run that failed everything counts.
 
