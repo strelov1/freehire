@@ -42,7 +42,7 @@
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
     "@vitest/coverage-v8": "^4.1.12",
-    "eslint": "^10.8.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-oxlint": "^1.93.0",
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.8.0",
