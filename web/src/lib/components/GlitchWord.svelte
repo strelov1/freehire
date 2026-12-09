@@ -36,7 +36,8 @@
   }
 
   onMount(() => {
-    if (words.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    if (words.length < 2 || reducedMotion.matches) return;
 
     let index = 0;
     let timer: ReturnType<typeof setTimeout>;
@@ -45,6 +46,10 @@
       glitching = true;
       const start = performance.now();
       const tick = () => {
+        if (reducedMotion.matches) {
+          advance();
+          return;
+        }
         const progress = (performance.now() - start) / GLITCH_MS;
         if (progress >= 1) {
           shown = next;
@@ -59,6 +64,15 @@
     };
 
     const advance = () => {
+      // The visitor can turn reduced motion on after the page loaded, even mid-scramble:
+      // settle on the first word and wait until it is switched off again.
+      if (reducedMotion.matches) {
+        index = 0;
+        shown = '';
+        glitching = false;
+        timer = setTimeout(advance, HOLD_MS);
+        return;
+      }
       // A hidden tab keeps its timers but nobody sees them; wait it out instead of
       // burning frames in the background.
       if (document.hidden) {
