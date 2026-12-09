@@ -66,6 +66,17 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
   to E.164 only when it OPENS WITH the profile country's trunk digit (residence is not evidence
   of a number's country), and a number input is handed its stated currency so the agent parks if
   the field's differs, since no label's currency is parsed here.
+- **Greenhouse's emailed security code is answered only from a connected Gmail**
+  (`browseruse_email_code.go`, `openspec/changes/greenhouse-email-security-code`). When the
+  candidate's grant is `connected` and consented to `gmail.readonly`, the task adds a fourth
+  marker, `NEEDS_EMAIL_CODE`, and a 10-minute `keepAlive`: the agent stops on the code prompt
+  without typing, the worker reads the code from Gmail directly (`gmailsync.SecurityCodes`,
+  anchored on the email's own sentence, never "any 8-character token"), and a follow-up run
+  in the same session types only that code and submits. Nothing is submitted before the code
+  is entered, so every miss (no grant, no email within 3 minutes, a Gmail error, a follow-up
+  that could not start) parks. Without such a grant the task text is unchanged. The code is
+  never logged. The outer deadline (`AUTO_APPLY_CALL_TIMEOUT_SECONDS`, 1200s) must outlast
+  `browserUseAttemptBudget`, the run plus the wait plus the follow-up.
 - **Ships OFF by default** (`AUTO_APPLY_BROWSERUSE_ENFORCE`, a plain per-call env read, not
   memoized — memoizing would freeze whichever value the first call saw for the rest of the
   process, breaking `t.Setenv`-based tests the same way `add-auto-apply-eligibility-gate`'s

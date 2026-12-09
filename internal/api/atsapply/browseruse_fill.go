@@ -210,6 +210,8 @@ func parseOutcome(report string) (outcome browserUseOutcome, detail string) {
 			return outcomeConfirmed, strings.TrimSpace(strings.TrimPrefix(line, string(outcomeConfirmed)+":"))
 		case line == string(outcomeUnconfirmed):
 			return outcomeUnconfirmed, ""
+		case line == string(outcomeNeedsEmailCode):
+			return outcomeNeedsEmailCode, ""
 		case strings.HasPrefix(line, string(outcomeParked)+":"):
 			return outcomeParked, strings.TrimSpace(strings.TrimPrefix(line, string(outcomeParked)+":"))
 		}
@@ -312,6 +314,10 @@ type BrowserUseExecutor struct {
 	perRunCapUSD float64
 	pollInterval time.Duration
 	timeout      time.Duration
+	// codes, when set, answers an emailed security code (browseruse_email_code.go).
+	codes    EmailCodeSource
+	codeWait time.Duration
+	codePoll time.Duration
 }
 
 // NewBrowserUseExecutor builds an executor. client is required (nil is the "not configured"
@@ -323,6 +329,8 @@ func NewBrowserUseExecutor(client *browseruse.Client) *BrowserUseExecutor {
 		perRunCapUSD: browserUsePerRunCostCapUSD(),
 		pollInterval: 5 * time.Second,
 		timeout:      browserUseWaitTimeout,
+		codeWait:     emailCodeWait,
+		codePoll:     10 * time.Second,
 	}
 }
 
@@ -358,7 +366,7 @@ const cloudCaptchaMaxAttempts = 8
 // submit runs plan through browser-use against applyURL. handled reports whether this call
 // decided the attempt's outcome; false (only when the spend guard refuses) means the caller
 // falls back to its own StatusParked handling.
-func (e *BrowserUseExecutor) submit(ctx context.Context, plan Plan, merged []MergedField, applyURL string, answers map[string]string) (result autoapply.SidecarResult, handled bool, err error) {
+func (e *BrowserUseExecutor) submit(ctx context.Context, claimed autoapply.Claimed, plan Plan, merged []MergedField, applyURL string, answers map[string]string) (result autoapply.SidecarResult, handled bool, err error) {
 	if !e.spend.allow(browserUseEnforce()) {
 		return autoapply.SidecarResult{}, false, nil
 	}
@@ -373,6 +381,12 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, plan Plan, merged []Mer
 	}
 
 	task := buildTask(buildTaskInput{Plan: plan, Merged: merged, ApplyURL: applyURL, Answers: answers})
+	codeAware := e.emailCodeAware(ctx, claimed)
+	if codeAware {
+		task += emailCodeInstruction
+		runOpts.KeepAliveSeconds = int(emailCodeKeepAlive.Seconds())
+	}
+	runStarted := time.Now()
 	runID, err := e.client.CreateRun(ctx, task, e.perRunCapUSD, runOpts)
 	if err != nil {
 		// Nothing has touched the live form yet — an ordinary retryable error.
@@ -403,6 +417,13 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, plan Plan, merged []Mer
 		return autoapply.SidecarResult{Status: autoapply.StatusApplied}, true, nil
 	case outcomeParked:
 		return resultForParkedReport(detail), true, nil
+	case outcomeNeedsEmailCode:
+		if !codeAware {
+			// Never asked for: read it as the park it describes, not as a request to act on.
+			return autoapply.SidecarResult{Status: autoapply.StatusParked, Reason: reasonEmailSecurityCode}, true, nil
+		}
+		result, err := e.submitEmailCode(ctx, claimed, res.SessionID, runStarted)
+		return result, true, err
 	default:
 		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, true, nil
 	}
