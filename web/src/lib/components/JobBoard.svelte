@@ -3,11 +3,9 @@
   import { page } from '$app/state';
   import { BoardDrawer } from './boardDrawer.svelte';
   import { BOARD_FILTERS, emptyColumns, listOrder, placeOnBoard, shownColumns } from './boardView';
-  import { resolve } from '$app/paths';
-  import { X as XIcon } from '@lucide/svelte';
   import { refreshAppliedCompanies } from '#lib/appliedCompanies.svelte.js';
   import { api, ApiError } from '#lib/api.js';
-  import { Button, EmptyState, alertVariants, cn } from '#lib/ui/index.js';
+  import { Button, EmptyState, cn } from '#lib/ui/index.js';
   import { announce } from '#lib/announce.svelte.js';
   import { ScrollEdges } from '#lib/scrollEdges.svelte.js';
   import { isAuthenticated } from '#lib/auth.svelte.js';
@@ -30,6 +28,9 @@
   import BoardList from './BoardList.svelte';
   import JobDrawer from './JobDrawer.svelte';
   import FollowUpDialog from './FollowUpDialog.svelte';
+  import AddApplicationDialog from './AddApplicationDialog.svelte';
+  import BoardActionError from './BoardActionError.svelte';
+  import BoardEmptyState from './BoardEmptyState.svelte';
   import States from './States.svelte';
   import { messages } from './JobBoard.messages';
   import JobBoardToolbar from './JobBoardToolbar.svelte';
@@ -78,11 +79,15 @@
   // The drawer (see BoardDrawer); load() reverts a Closed drop it closes on.
   const drawer = new BoardDrawer(
     () => view,
-    () => load(),
+    async () => {
+      await load();
+    },
   );
   // The follow-up dialog is its own overlay, not a drawer tab: it is reached from
   // the card's silence badge and closes back to the board.
   let followUpItem = $state.raw<BoardItem | null>(null);
+  // The add-application dialog, mounted while open (see AddApplicationDialog).
+  let adding = $state(false);
   // A write that failed and was rolled back. Shown as a pinned alert rather than beside the
   // board, because the drawer covers the viewport and a stage picked there fails there too.
   let actionError = $state<string | null>(null);
@@ -114,8 +119,10 @@
     drawer.openDeepLinked(item);
   }
 
-  async function load() {
-    status = 'loading';
+  // `quiet` refreshes in place: the board stays drawn (and scrolled) while it reloads, and a
+  // failed refresh leaves it standing rather than replacing it with the load error.
+  async function load(quiet = false): Promise<boolean> {
+    if (!quiet) status = 'loading';
     try {
       const slice = await api.listMyJobs('board', 500, 0, { compact: true });
       let rows = slice.items;
@@ -136,8 +143,10 @@
         if (fresh) drawer.item = fresh;
         else drawer.close();
       }
+      return true;
     } catch {
-      status = 'error';
+      if (!quiet) status = 'error';
+      return false;
     }
   }
 
@@ -471,6 +480,23 @@
     );
   });
 
+  // A card added from outside freehire: reload rather than splice it in, because the row the
+  // listing serves (its id, stage group, company) is the server's to shape, then name the card
+  // as the board now shows it — a link's role and company come from the page it pointed at.
+  async function onAdded(slug: string) {
+    const refreshed = await load(true);
+    void refreshAppliedCompanies();
+    const card = Object.values(columns)
+      .flat()
+      .find((i) => i.job?.public_slug === slug);
+    if (refreshed && card) announce(format(s.added, { job: jobName(card) }));
+    else showError(s.addedNotShown);
+    // The first card replaces the empty state, and with it the button the dialog would
+    // return focus to; the search field is the board's first control, as after a removal.
+    await tick();
+    (searchInput ?? emptyState)?.focus();
+  }
+
   function openFollowUp(item: MyJob) {
     followUpItem = item as BoardItem;
   }
@@ -488,18 +514,7 @@
 {:else if status === 'error'}
   <States state="error" message={s.loadError} />
 {:else if total === 0}
-  <!-- A first visit, or every card removed. Empty columns with a 0 on each say nothing
-       about what the board is for or how anything gets onto it. -->
-  <div bind:this={emptyState} tabindex="-1" class="rounded-xl border border-dashed border-border outline-none">
-    <EmptyState title={s.emptyTitle} description={s.emptyDescription}>
-      {#snippet action()}
-        <div class="flex flex-wrap items-center justify-center gap-2">
-          <Button variant="primary" size="sm" href={resolve('/jobs')}>{s.emptyFindJobs}</Button>
-          <Button variant="outline" size="sm" href={resolve('/my/profile')}>{s.emptyUploadCv}</Button>
-        </div>
-      {/snippet}
-    </EmptyState>
-  </div>
+  <BoardEmptyState bind:element={emptyState} onadd={() => (adding = true)} />
 {:else}
   <JobBoardToolbar
     bind:searchInput
@@ -514,6 +529,7 @@
     {filtering}
     {matched}
     {total}
+    onAdd={() => (adding = true)}
   />
 
   {#if filtering && matched === 0}
@@ -570,20 +586,7 @@
 {/if}
 
 {#if actionError}
-  <!-- Pinned above everything, the drawer included: a stage picked there fails there. -->
-  <div class="fixed inset-x-0 bottom-safe z-toast flex justify-center px-4">
-    <div class={cn(alertVariants({ variant: 'destructive' }), 'w-full max-w-md items-center bg-background shadow-lg')}>
-      <p class="flex-1">{actionError}</p>
-      <button
-        type="button"
-        onclick={() => (actionError = null)}
-        aria-label={s.dismissError}
-        class="flex size-11 shrink-0 items-center justify-center rounded transition-colors hover:bg-destructive/10 sm:size-auto sm:p-1"
-      >
-        <XIcon class="size-4" aria-hidden="true" />
-      </button>
-    </div>
-  </div>
+  <BoardActionError message={actionError} ondismiss={() => (actionError = null)} />
 {/if}
 
 {#if drawer.item}
@@ -603,6 +606,10 @@
       blocked={!!followUpItem}
     />
   {/key}
+{/if}
+
+{#if adding}
+  <AddApplicationDialog onclose={() => (adding = false)} onadded={onAdded} />
 {/if}
 
 {#if followUpItem}

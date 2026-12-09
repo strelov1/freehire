@@ -102,8 +102,9 @@ describe('JobBoard — empty board', () => {
     render(JobBoard, { initial: [] });
 
     expect(screen.getByText('Your board is empty')).toBeTruthy();
-    expect(screen.getByText(/Save a job from any listing and it lands here/)).toBeTruthy();
+    expect(screen.getByText(/Save a job from any listing, or add one you applied to elsewhere/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Find jobs' }).getAttribute('href')).toBe('/jobs');
+    expect(screen.getByRole('button', { name: 'Add application' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Upload your CV' }).getAttribute('href')).toBe('/my/profile');
     // The columns behind it are not drawn at all.
     expect(screen.queryByRole('heading', { name: 'Applied' })).toBeNull();

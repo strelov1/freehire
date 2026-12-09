@@ -35,9 +35,12 @@ export const messages = defineMessages(
     dismissError: 'Dismiss',
     emptyTitle: 'Your board is empty',
     emptyDescription:
-      'Track every application from first save to offer in one place. Save a job from any listing and it lands here.',
+      'Track every application from first save to offer in one place. Save a job from any listing, or add one you applied to elsewhere.',
     emptyFindJobs: 'Find jobs',
     emptyUploadCv: 'Upload your CV',
+    addApplication: 'Add application',
+    added: 'Added {job} to your board.',
+    addedNotShown: "Your application was added, but the board couldn't refresh. Reload the page to see it.",
   },
   {
     ru: {
@@ -70,9 +73,12 @@ export const messages = defineMessages(
       dismissError: 'Закрыть',
       emptyTitle: 'Доска пока пуста',
       emptyDescription:
-        'Здесь видно каждую заявку — от сохранения до оффера. Сохраните вакансию из любого списка, и она появится здесь.',
+        'Здесь видно каждую заявку — от сохранения до оффера. Сохраните вакансию из любого списка или добавьте ту, на которую откликнулись в другом месте.',
       emptyFindJobs: 'Найти вакансии',
       emptyUploadCv: 'Загрузить CV',
+      addApplication: 'Добавить заявку',
+      added: '{job}: добавлено на доску.',
+      addedNotShown: 'Заявка добавлена, но доску не удалось обновить. Перезагрузите страницу.',
     },
   },
 );
