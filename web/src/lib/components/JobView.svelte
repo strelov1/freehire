@@ -382,7 +382,7 @@
          and stays right-aligned, so it never hangs mid-row with a hole beside it. -->
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2 lg:hidden">
       <JobPostingMeta {job} className="flex min-w-0 flex-wrap gap-y-1" />
-      <JobActionStrip className="-mr-2 ml-auto flex flex-wrap justify-end" iconOnly {...strip} />
+      <JobActionStrip className="-mr-2 ml-auto flex max-w-full flex-wrap justify-end" iconOnly {...strip} />
     </div>
 
     <JobAsides {job} onTailor={() => void tailor.start()} />
