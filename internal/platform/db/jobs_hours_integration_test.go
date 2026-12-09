@@ -67,3 +67,31 @@ func TestUpsertJobHoursPerWeekFollowTheKeptDescription(t *testing.T) {
 		t.Errorf("after backfill hours = %+v..%+v, want NULL..30", got.HoursPerWeekMin, got.HoursPerWeekMax)
 	}
 }
+
+// A bodyless posting (no stored description) reads its hours from the title alone, so a
+// title edit that drops or changes them must reach the row even though the incoming
+// description is empty as well.
+func TestUpsertJobHoursPerWeekFollowTheTitleOfABodylessPosting(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+	truncate(t, pool)
+
+	twenty := pgtype.Int4{Int32: 20, Valid: true}
+	p := ingestParams("acme:titlehours", "Support Agent (20 hrs/week)")
+	p.Description = ""
+	p.HoursPerWeekMin, p.HoursPerWeekMax = twenty, twenty
+	if _, err := ingestUpsert(ctx, q, p); err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+
+	retitled := ingestParams("acme:titlehours", "Support Agent")
+	retitled.Description = ""
+	got, err := ingestUpsert(ctx, q, retitled)
+	if err != nil {
+		t.Fatalf("re-ingest with a new title: %v", err)
+	}
+	if got.HoursPerWeekMin.Valid || got.HoursPerWeekMax.Valid {
+		t.Errorf("after the title dropped its hours = %+v..%+v, want NULL", got.HoursPerWeekMin, got.HoursPerWeekMax)
+	}
+}

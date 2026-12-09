@@ -335,12 +335,14 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     experience_years_min = EXCLUDED.experience_years_min,
     -- Read from the title and the description; most postings state the week in the body, so
     -- an empty incoming description (a failed detail fetch) keeps what the stored one says.
+    -- When the stored body is empty too, the title is all either was read from, so the
+    -- incoming reading of it wins.
     hours_per_week_min = CASE
-        WHEN EXCLUDED.description <> '' THEN EXCLUDED.hours_per_week_min
+        WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.hours_per_week_min
         ELSE jobs.hours_per_week_min
     END,
     hours_per_week_max = CASE
-        WHEN EXCLUDED.description <> '' THEN EXCLUDED.hours_per_week_max
+        WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.hours_per_week_max
         ELSE jobs.hours_per_week_max
     END,
     salary_min_source      = EXCLUDED.salary_min_source,

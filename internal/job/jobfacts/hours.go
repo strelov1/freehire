@@ -42,10 +42,12 @@ var (
 		`[\s-]*(?:hours?|stunden)[\s-]*(?:(?:work(?:ing)?|calendar)[\s-]*)?(?:week|woche)\b`)
 	// reWeeklyHoursLabel is the label-first statement: "Hours per week: 20", "Weekly hours:
 	// 37.5", "Wochenarbeitszeit: 40 Stunden" ("20 Wochenstunden" is figure-first, below).
-	// The figure must not be followed by another unit ("hours per week: 3 days in office").
+	// The figure must not be followed by another unit ("hours per week: 3 days in office"). A
+	// "+" opens the ceiling ("Hours per week: 20+"), and a repeated unit ("Weekly hours: 4 hours
+	// per week of training") is part of the span, so the context after it is the allowance.
 	reWeeklyHoursLabel = regexp.MustCompile(`(?:hours per week|hours/week|hours a week|weekly (?:working |work )?hours|working hours per week|wochenarbeitszeit|wochenstunden|arbeitszeit pro woche)` +
 		`\s*(?:[:\-]|is|are|of|von|beträgt)?\s*(?:(up to|max\.?|maximum|bis zu|at least|min\.?|minimum|mindestens|approx\.?|approximately|about|around|ca\.?)\s*)?` +
-		hoursNum + `(?:\s*(?:-|to|bis)\s*` + hoursNum + `)?(?:\s*(?:hours?|hrs?\.?|h|stunden|std\.?))?(?:[^\w%]|$)`)
+		hoursNum + `(?:\s*(?:-|to|bis)\s*` + hoursNum + `)?\s*(\+)?(?:\s*(?:hours?|hrs?\.?|h|stunden|std\.?)(?:` + hoursWeek + `)?)?(?:[^\w%]|$)`)
 	// reLabelFigureNotHours rejects a labelled figure that is not the hours: the FTE of a
 	// combined "FTE/Scheduled Weekly Hours: 1.00 / 40" field, or days ("weekly hours of
 	// minimum 2 days per week").
@@ -86,7 +88,9 @@ type hoursSpan struct {
 // is more often an allowance or an example. A statement qualified as overtime, on-call, travel
 // or training is skipped (reHoursNotSchedule).
 func HoursPerWeek(title, description string) (min, max *int) {
-	for _, s := range []string{title, htmltext.ToText(description)} {
+	// ToTextFull, not ToText: ToText re-wraps plain text and merges its lines, and a line break
+	// is what keeps "Overtime paid" on one line out of "20 hours per week" on the next.
+	for _, s := range []string{title, htmltext.ToTextFull(description)} {
 		text := hoursText(s)
 		if span, ok := firstHours(text); ok {
 			return span.min, span.max
@@ -125,7 +129,11 @@ func firstHours(text string) (hoursSpan, bool) {
 	}
 	for _, re := range []*regexp.Regexp{reHourWeek, reWochenstunden} {
 		for _, m := range re.FindAllStringSubmatchIndex(text, -1) {
-			if span, ok := hoursBounds(group(text, m, 1), group(text, m, 2), false); ok {
+			hi := group(text, m, 2)
+			if span, ok := hoursBounds(group(text, m, 1), hi, false); ok {
+				if hi == "" {
+					span = qualified(span, text[:m[2]])
+				}
 				span.start, span.end = m[2], m[1]
 				spans = append(spans, span)
 			}
@@ -133,14 +141,11 @@ func firstHours(text string) (hoursSpan, bool) {
 	}
 	for _, m := range reWeeklyHoursLabel.FindAllStringSubmatchIndex(text, -1) {
 		qualifier, hi := group(text, m, 1), group(text, m, 3)
-		figureEnd := m[5]
-		if m[7] >= 0 {
-			figureEnd = m[7]
-		}
+		figureEnd := max(m[5], m[7], m[9])
 		if reLabelFigureNotHours.MatchString(text[figureEnd:]) {
 			continue
 		}
-		span, ok := hoursBounds(group(text, m, 2), hi, false)
+		span, ok := hoursBounds(group(text, m, 2), hi, group(text, m, 4) != "")
 		if !ok {
 			continue
 		}
@@ -179,12 +184,15 @@ func qualified(span hoursSpan, before string) hoursSpan {
 }
 
 // hoursContextBefore and hoursContextAfter bound the text hoursContext reads around a
-// statement. The window is narrow on purpose: "full-time (40 hours per week) with occasional
+// statement. The window before is narrow on purpose: "full-time (40 hours per week) with occasional
 // travel" states the schedule, and only a qualifier next to the figure ("overtime of up to
-// 10 hours per week", "5 hours per week of training") makes it something else.
+// 10 hours per week", "5 hours per week of training") makes it something else. The window
+// after only has to hold the longest object reHoursNotScheduleAfter names ("of unpaid side
+// projects"); that pattern is anchored to the statement's end, so a wider window does not let
+// a later "(overtime available)" count.
 const (
 	hoursContextBefore = 50
-	hoursContextAfter  = 15
+	hoursContextAfter  = 40
 )
 
 // hoursContext is the text before and after the statement at text[start:end], cut at a line
