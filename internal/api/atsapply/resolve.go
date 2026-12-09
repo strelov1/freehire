@@ -49,7 +49,12 @@ var answerKeyFor = map[string]string{
 	"address":   "location",
 	"full_name": "full_name",
 	// Recruitee's control name for the same field.
-	"name":                    "full_name",
+	"name": "full_name",
+	// Teamtailor's control names, all under candidate[...] (ingest/applyform/teamtailor.go).
+	"candidate[first_name]":   "first_name",
+	"candidate[last_name]":    "last_name",
+	"candidate[email]":        "email",
+	"candidate[phone]":        "phone",
 	"email":                   "email",
 	"phone":                   "phone",
 	"location":                "location",
@@ -63,8 +68,10 @@ var answerKeyFor = map[string]string{
 	"notice_period":           "notice_period",
 	"willing_to_relocate":     "willing_to_relocate",
 	"age_18_or_older":         "age_18_or_older",
-	"_systemfield_name":       "full_name",
-	"_systemfield_email":      "email",
+	// Greenhouse's own field id for "Preferred First Name" (optional on that template).
+	"preferred_name":     "first_name",
+	"_systemfield_name":  "full_name",
+	"_systemfield_email": "email",
 }
 
 // Resolve matches every merged field against the candidate's known answers. A required
@@ -74,10 +81,17 @@ var answerKeyFor = map[string]string{
 // hasApprovedCV (Claimed.TailoredCVID != 0) is the one fact that lets a résumé file field
 // resolve. Whether that CV can be rendered is Client.Submit's park path, not this
 // function's.
-func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool) Plan {
+//
+// facts carries what is known about THIS posting (see Facts); omitted, it is the zero value
+// and a question that needs it parks as it always did.
+func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool, facts ...Facts) Plan {
+	var fact Facts
+	if len(facts) > 0 {
+		fact = facts[0]
+	}
 	var plan Plan
 	for _, f := range fields {
-		resolved, reason, ok := resolveOne(f, answers, hasApprovedCV)
+		resolved, reason, ok := resolveOne(f, answers, hasApprovedCV, fact)
 		switch {
 		case ok:
 			plan.Fields = append(plan.Fields, resolved)
@@ -95,22 +109,27 @@ func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool
 // for custom employer questions whose opaque numeric id (Greenhouse's question_NNNNN)
 // never matches by id even when candidateprofile holds the fact.
 //
-// Deliberately narrow: "Are you authorized to work in [this posting's country]" is NOT
-// covered. authorized_countries is a list, not a yes/no for THIS country, the job's
-// location is unavailable here, and freehire-apply treats work authorization as sensitive.
-// visa_sponsorship_needed is a plain "Yes"/"No"
-// (screeninganswers.Answers.AutofillFields), so it cannot give a wrong-country answer.
+// "Are you authorized to work in [this posting's country]" is NOT a key here: its answer
+// needs the posting's country against the candidate's list, which a plain key cannot
+// express — resolveWorkAuth (standard.go) answers it. visa_sponsorship_needed is a plain
+// "Yes"/"No" (screeninganswers.Answers.AutofillFields), so it cannot give a wrong-country
+// answer.
 //
 // Enforced, not just observed: the answer bank is a second route to a label, so
 // matchBankAnswerKey refuses the same category through answertopic.Recallable.
+//
+// keywords: ALL must appear (substring, case-insensitive). anyOf: ONE must appear as a
+// whole word or phrase, unless the label carries an except term.
 var labelAnswerKeyFor = []struct {
 	answerKey string
-	keywords  []string // ALL must appear (case-insensitive) for the rule to fire
+	keywords  []string
+	anyOf     []string
+	except    []string
 }{
-	{"visa_sponsorship_needed", []string{"visa", "sponsor"}},
+	{"visa_sponsorship_needed", []string{"visa", "sponsor"}, nil, nil},
 	// Ashby asks LinkedIn as a custom question with a random uuid id, so only a label rule
 	// matches.
-	{"linkedin", []string{"linkedin"}},
+	{"linkedin", nil, []string{"linkedin"}, nil},
 	// Desired salary: Greenhouse gives custom questions opaque ids, so only a label rule
 	// reaches it.
 	//
@@ -120,35 +139,73 @@ var labelAnswerKeyFor = []struct {
 	//
 	// `salary` stays on sensitive.go's list: a model may never draft a figure, but using the
 	// one the candidate stored is fine.
-	{"desired_salary", []string{"desired", "salary"}},
-	{"desired_salary", []string{"desired", "compensation"}},
-	{"desired_salary", []string{"salary", "expect"}},
-	{"desired_salary", []string{"compensation", "expect"}},
+	{"desired_salary", []string{"desired", "salary"}, nil, nil},
+	{"desired_salary", []string{"desired", "compensation"}, nil, nil},
+	{"desired_salary", []string{"salary", "expect"}, nil, nil},
+	{"desired_salary", []string{"compensation", "expect"}, nil, nil},
 	// Being of age: screening_answers.age_18_or_older holds the answer and forms give it an
 	// opaque id. Each rule carries the number 18, which keeps an age RANGE question (a
 	// demographic one) out.
-	{"age_18_or_older", []string{"at least 18"}},
-	{"age_18_or_older", []string{"over the age of 18"}},
-	{"age_18_or_older", []string{"18 years of age or older"}},
-	{"age_18_or_older", []string{"18 or older"}},
+	{"age_18_or_older", []string{"at least 18"}, nil, nil},
+	{"age_18_or_older", []string{"over the age of 18"}, nil, nil},
+	{"age_18_or_older", []string{"18 years of age or older"}, nil, nil},
+	{"age_18_or_older", []string{"18 or older"}, nil, nil},
+	// Contact facts behind an opaque id, by what the label asks for. Whole words: a substring
+	// "phone" would also sit inside "smartphone". Location leaves a PREFERENCE (a preferred or
+	// office location, a hub), a subdivision ask and a residency-cum-relocation ask to park.
+	{"location", nil, []string{"location", "based", "live"}, []string{"preferred", "office", "hub", "target", "state", "province", "relocat", "resid"}},
+	{"phone", nil, []string{"phone", "mobile"}, []string{"area code", "country code"}},
+	{"github", nil, []string{"github", "gitlab"}, nil},
+	{"portfolio", nil, []string{"portfolio", "website", "personal site"}, nil},
+	// A preferred or chosen name is the profile's first name.
+	{"first_name", []string{"preferred name"}, nil, nil},
+	{"first_name", []string{"preferred first name"}, nil, nil},
+	{"first_name", []string{"chosen name"}, nil, nil},
 }
+
+// freeTextFacts are label-matched facts that are never one of a form's offered options. A
+// field with options whose label names one asks ABOUT it ("Do you have a preferred first
+// name?" Yes/No) rather than for it, so the fact is not a source for that field.
+var freeTextFacts = map[string]bool{"first_name": true, "phone": true, "github": true, "portfolio": true}
 
 // matchLabelAnswerKey returns the answer key a field's label matches, if any.
 func matchLabelAnswerKey(label string) (string, bool) {
-	lower := strings.ToLower(label)
 	for _, rule := range labelAnswerKeyFor {
-		matched := true
-		for _, kw := range rule.keywords {
-			if !strings.Contains(lower, kw) {
-				matched = false
-				break
+		if len(rule.anyOf) > 0 {
+			if !containsAnyTerm(label, rule.except) && containsAnyWholePhrase(label, rule.anyOf) {
+				return rule.answerKey, true
 			}
+			continue
 		}
-		if matched {
+		if containsAllTerms(label, rule.keywords) {
 			return rule.answerKey, true
 		}
 	}
 	return "", false
+}
+
+// containsAllTerms reports whether the label contains EVERY term, case-insensitively.
+func containsAllTerms(label string, terms []string) bool {
+	return !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(strings.ToLower(label), term) })
+}
+
+// containsAnyWholePhrase reports whether the label carries any of phrases as a whole word or
+// phrase. Both sides are folded the same way (lower-case, every non-letter run to one
+// space), so "phone" matches "Phone number" and "phone-number" but not "smartphone", and
+// "personal site" matches "Personal site / blog".
+func containsAnyWholePhrase(label string, phrases []string) bool {
+	padded := " " + phraseFold(label) + " "
+	for _, p := range phrases {
+		if strings.Contains(padded, " "+phraseFold(p)+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+// phraseFold lower-cases text and collapses every non-letter run to a single space.
+func phraseFold(text string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) }), " ")
 }
 
 // bankAnswerKeyPrefix namespaces banked answers inside the same map the deterministic
@@ -186,7 +243,7 @@ func matchBankAnswerKey(f MergedField) (string, bool) {
 // resolveOne resolves a single field's answer. A Multi field (checkbox group) matches at
 // most ONE option's value: AnswerSource supplies only single-value facts today (see
 // runner.go), so there is never a second candidate value.
-func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool) (ResolvedField, string, bool) {
+func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, facts Facts) (ResolvedField, string, bool) {
 	if f.Kind == "file" {
 		// Other file fields (a cover letter) have no artifact plumbing. The résumé resolves once
 		// the entry has an approved tailored CV; Value stays empty here and Client.Submit sets it
@@ -205,6 +262,15 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool) (R
 	// ungranted consent falls through to the bank like any question.
 	if resolved, ok := resolvePrivacyConsent(f, answers); ok {
 		return resolved, "", true
+	}
+
+	// Before the keyed sources: each of these decides from the label and a structured fact.
+	// When the label is one of theirs and no fact answers it, the question PARKS here rather
+	// than falling through: the answer bank and the drafter must not supply what these
+	// declined to (a demographic value, an authorization for a country nothing here knows, a
+	// relocation "Yes" the candidate never stated).
+	if resolved, park, ok := resolveStandard(f, answers, facts); ok || park != "" {
+		return resolved, park, ok
 	}
 
 	keys := answerKeysFor(f)
@@ -238,7 +304,7 @@ func answerKeysFor(f MergedField) []string {
 	}
 	// An opaque id (a custom question): match its label against the known categories. An id
 	// match is more trustworthy and is never shadowed by this.
-	if key, ok := matchLabelAnswerKey(f.Label); ok {
+	if key, ok := matchLabelAnswerKey(f.Label); ok && (len(f.Options) == 0 || !freeTextFacts[key]) {
 		keys = append(keys, key)
 	}
 	// The bank: an answer given to this same question earlier. Last, so a typed fact always

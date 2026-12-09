@@ -4,7 +4,7 @@ title: Application architecture
 description: Find the module that owns a Freehire change.
 generated:
   by: codex
-  at: 2026-11-23T11:11:34+00:00
+  at: 2026-12-08T12:07:15+00:00
 sources:
   - resource: https://github.com/strelov1/freehire/blob/c0fc3518d5f25c66f39b069c943fe7a1fab840b9/AGENTS.md
   - resource: https://github.com/strelov1/freehire/blob/c0fc3518d5f25c66f39b069c943fe7a1fab840b9/internal/platform/AGENTS.md
@@ -17,6 +17,7 @@ sources:
   - resource: ../../internal/platform/db/queries/user_profiles.sql
   - resource: ../../internal/identity/userprofile/userprofile.go
   - resource: ../../internal/api/handler/me_profile.go
+  - resource: ../../web/src/lib/stagedFilters.svelte.ts
 ---
 
 Freehire aggregates IT jobs through a Go API and workers, with PostgreSQL,
@@ -56,6 +57,12 @@ row lock, checks the 200-entry bound and creates a minimal profile when none exi
 change advances `updated_at`, the filter version Matches cursors bind. The feed adds the full
 list as a `company_slug NOT IN` group for both sources and both phases, outside the character
 budget of the shared profile query.
+
+In Jobs, **Apply my profile** stages the profile CV's known years of experience as the
+maximum a posting may require. Postings with no stated requirement remain eligible.
+The profile API distinguishes an explicitly entered zero from an unknown value. The
+Jobs filter action applies this when staging filters, so profile alerts and Matches
+still use the shared profile query.
 
 Assistant merge consent is checked by the owner-scoped handler against the transcript;
 requirement report normalization belongs to the CV store. Follow the current

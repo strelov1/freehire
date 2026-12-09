@@ -1,11 +1,12 @@
-/** The freehire iPhone app's App Store listing — the only push-notification receiver.
- *  Read by the footer's store button and the parked product introduction.
+export const APP_STORE_ID = '6801885119';
+
+/** The freehire iPhone app's App Store listing.
  *
  *  NO country segment, on purpose. The listing's own share link is `/br/app/...`, which
  *  pins every visitor to the Brazilian storefront; without one Apple redirects each visitor
  *  to their own (measured: the bare form answers 301 to `/us/app/...`, the `/br/` form 200).
  *  A wrong-country page still loads, so nothing downstream could catch it. */
-export const APP_STORE_URL = 'https://apps.apple.com/app/freehire-open-job-search/id6801885119';
+export const APP_STORE_URL = `https://apps.apple.com/app/freehire-open-job-search/id${APP_STORE_ID}`;
 
 /** The original Freehire listing in ChatGPT, served by the MCP endpoint below. */
 export const CHATGPT_APP_URL = 'https://chatgpt.com/plugins/plugin_asdk_app_6ad004e028cc8191a9a7e9b32ccbdf93';

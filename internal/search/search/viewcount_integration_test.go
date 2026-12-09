@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/meilisearch/meilisearch-go"
+	"github.com/strelov1/freehire/internal/dict/skillvec"
 	"github.com/strelov1/freehire/internal/job/jobview"
 )
 
@@ -27,7 +28,7 @@ func TestIntegration_SetViewCountsUpdatesOnlyIndexedDocuments(t *testing.T) {
 
 	// A document with a live skill vector and the leftover chunks of the retired desc
 	// embedder (14 x 768 floats, past the edit-by-function array cap).
-	skills := make([]float32, 1280)
+	skills := make([]float32, skillvec.Dimensions)
 	skills[0] = 1
 	desc := make([][]float32, 14)
 	for i := range desc {

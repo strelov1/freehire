@@ -57,15 +57,6 @@ type Template struct {
 // generation).
 func Templates() []TemplateInfo { return slices.Clone(templates) }
 
-// TemplateIDs returns the registered template ids (for request validation).
-func TemplateIDs() []string {
-	ids := make([]string, len(templates))
-	for i, t := range templates {
-		ids[i] = t.ID
-	}
-	return ids
-}
-
 // ResolveTemplate returns the template for id, defaulting an empty id to DefaultTemplateID
 // and rejecting any id not in the registry with ErrUnknownTemplate.
 func ResolveTemplate(id string) (Template, error) {

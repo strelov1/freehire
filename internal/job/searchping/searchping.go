@@ -285,6 +285,8 @@ func (r *Runner) candidates(ctx context.Context, engine Engine, p pass, limit in
 		return r.repo.ClosedJobsToPing(ctx, engine.Name(), int32(limit))
 	case KindCompany:
 		return r.repo.CompaniesToPing(ctx, engine.Name(), int32(limit))
+	case KindCreated:
+		fallthrough
 	default:
 		return r.repo.JobsToPing(ctx, engine.Name(), p.tier, int32(limit))
 	}

@@ -73,8 +73,15 @@ func All(c HTTPClient) map[string]Source {
 			// carries; one keyless JSON request to the hbapi host returns the whole listing (no
 			// pagination), bodies hydrated for new postings only.
 			NewHirebridge(c),
+			// WorkLLama: board = the tenant company code the SPA's own subdomain spells; one
+			// keyless JSON POST to the shared hiring host returns the whole listing page
+			// (descriptions included), pages walked to the natural end.
+			NewWorkllama(c),
+			// SourceFlow: UK recruitment-agency website platform; board = the agency site's host.
+			// One keyless JSON POST per 50-row page returns full descriptions, walked to total_size.
+			NewSourceflow(c),
 			NewSolides(c),
-			NewPersonio(c),
+			ats.NewPersonio(c),
 			NewPeopleForce(c),
 			NewCatsone(c),
 			NewOpencats(c),
@@ -82,7 +89,7 @@ func All(c HTTPClient) map[string]Source {
 			NewTalentLyft(c),
 			ats.NewPinpoint(c),
 			NewRippling(c),
-			NewBambooHR(c),
+			ats.NewBambooHR(c),
 			NewWorkday(c),
 			NewHuntflow(c),
 			// FriendWork: Russian ATS, board = career-portal token; one keyless JSON request returns
@@ -246,6 +253,7 @@ func All(c HTTPClient) map[string]Source {
 			NewSpeedrun(c),
 		},
 		aggregatorSources(c, seekNetworkDetail),
+		publicJobBoards(c),
 		dutchSources(c),
 		indeedSources(c),
 		boardlessJobBoardSources(c),

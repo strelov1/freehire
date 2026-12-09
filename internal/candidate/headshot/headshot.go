@@ -121,7 +121,6 @@ func (s *Store) Get(ctx context.Context, userID int64) ([]byte, error) {
 	defer rc.Close()
 	data, err := io.ReadAll(rc)
 	if err != nil {
-		// The S3 client's Get is lazy: a missing object typically surfaces on first read.
 		if blobstore.IsNotFound(err) {
 			return nil, ErrNotStored
 		}

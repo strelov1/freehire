@@ -293,7 +293,7 @@ func (s startupjobs) FetchNewGated(ctx context.Context, _ CompanyEntry, seen fun
 	names := make([]string, 0, len(c.candidates))
 	for _, h := range c.candidates {
 		if h.usable() {
-			names = append(names, h.CompanyName)
+			names = append(names, startupjobsCompany(h.CompanyName))
 		}
 	}
 	return s.hydrate(ctx, c, gate.Covered(names))

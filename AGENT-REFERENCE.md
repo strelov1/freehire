@@ -74,6 +74,7 @@ go test ./...                             # unit tests (no external deps)
 go vet -tags=integration ./...            # compiles the tagged tests — run before EVERY push
 go test -tags=integration ./internal/platform/db/  # queue integration tests (needs Docker; testcontainers)
 make lint                                # pinned linter, merge-base ratchet
+make mutation [PKG=./internal/dict/normalize]  # gremlins mutation testing, informational; see docs/agents/ci-checks.md
 ```
 
 **Toolchain and worktrees: [mise](https://mise.jdx.dev).** `mise install` puts every tool

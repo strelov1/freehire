@@ -37,6 +37,7 @@ var nonCorroboratingPhrases = func() map[string]bool {
 		"demand-generation":              true,
 		"lifecycle-marketing":            true,
 		"marketing-automation":           true,
+		"workflow-automation":            true,
 		"generative-engine-optimization": true,
 		"content-marketing":              true,
 		"email-marketing":                true,
@@ -151,7 +152,7 @@ var nonCorroboratingPhrases = func() map[string]bool {
 	// Not covered, because neither is a phrase: the EHS platforms (Enablon, Cority are products you
 	// administer, like "Ahrefs") and the word aliases osha/epa/nfpa/rcra/hazop, where a regulator's
 	// name is not English prose. Both stay corroborating.
-	for _, p := range slices.Concat(occupationalSafetyPhraseAliases, industrialMaintenancePhraseAliases, procurementPhraseAliases, languageWorkPhraseAliases, peopleDevelopmentPhraseAliases) {
+	for _, p := range slices.Concat(occupationalSafetyPhraseAliases, industrialMaintenancePhraseAliases, procurementPhraseAliases, languageWorkPhraseAliases, peopleDevelopmentPhraseAliases, requestedOccupationalPhraseAliases) {
 		out[p.canonical] = true
 	}
 	return out
@@ -265,4 +266,5 @@ type casedContextPhrase struct {
 // ("cursor ide") that already resolve it unconditionally.
 var casedContextPhrases = []casedContextPhrase{
 	{"Cursor", "cursor", besideAnotherCodingTool},
+	{"Make", "make-com", besideAnotherAutomationTool},
 }

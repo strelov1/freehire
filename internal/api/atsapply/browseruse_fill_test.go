@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/ingest/applyform"
 )
 
 func TestBuildTask_IncludesEveryFieldsExactLabelAndValue(t *testing.T) {
@@ -19,7 +21,7 @@ func TestBuildTask_IncludesEveryFieldsExactLabelAndValue(t *testing.T) {
 		{ID: "question_42", Label: "Are you authorized to work here?"},
 	}
 
-	task := buildTask(plan, merged, "https://example.com/apply")
+	task := buildTask(buildTaskInput{Plan: plan, Merged: merged, ApplyURL: "https://example.com/apply"})
 
 	for _, want := range []string{
 		"https://example.com/apply",
@@ -38,7 +40,7 @@ func TestBuildTask_IncludesEveryFieldsExactLabelAndValue(t *testing.T) {
 
 func TestBuildTask_FallsBackToIDWhenNoLabelKnown(t *testing.T) {
 	plan := Plan{Fields: []ResolvedField{{ID: "custom_field", Value: "42"}}}
-	task := buildTask(plan, nil, "https://example.com/apply")
+	task := buildTask(buildTaskInput{Plan: plan, ApplyURL: "https://example.com/apply"})
 	if !strings.Contains(task, `"custom_field" (id "custom_field"): 42`) {
 		t.Errorf("task = %s, want it to fall back to the id as the label", task)
 	}
@@ -51,7 +53,7 @@ func TestBuildTask_NeverPrintsAFileFieldsLocalPathValue(t *testing.T) {
 	plan := Plan{Fields: []ResolvedField{{ID: "resume", Kind: "file", Value: "/tmp/auto-apply-resume-12345.pdf"}}}
 	merged := []MergedField{{ID: "resume", Label: "Resume/CV"}}
 
-	task := buildTask(plan, merged, "https://example.com/apply")
+	task := buildTask(buildTaskInput{Plan: plan, Merged: merged, ApplyURL: "https://example.com/apply"})
 
 	if strings.Contains(task, "/tmp/") {
 		t.Errorf("task leaked the local temp file path:\n%s", task)
@@ -201,10 +203,9 @@ func TestBrowserUseEligible(t *testing.T) {
 		// solves supported captchas itself. See browserUseProviders.
 		{"lever, whose own fill path the captcha mostly blocks", "lever", Plan{}, true},
 		{"unknown provider is never eligible", "smartrecruiters", Plan{}, false},
-		// Recruitee has no registered applyform.Fetcher at all (found during
-		// implementation — see browserUseProviders' own doc comment), so Client.Submit
-		// never even reaches browserUseEligible for it; excluded here for the same reason.
-		{"recruitee is never eligible", "recruitee", Plan{}, false},
+		// Recruitee's form is on the posting page and its schema comes from the stored form,
+		// so a fully-resolved plan is handed to the cloud agent like Ashby's.
+		{"recruitee, whose form is on the posting page", "recruitee", Plan{}, true},
 		{"a resume file field no longer disqualifies the plan", "ashby", Plan{Fields: []ResolvedField{{ID: "resume", Kind: "file"}}}, true},
 	}
 	for _, tc := range cases {
@@ -236,5 +237,34 @@ func TestRunSpendGuard_UnlimitedWhenZero(t *testing.T) {
 	g.record(1000)
 	if !g.allow(true) {
 		t.Error("want a zero limit to mean unlimited, even enforced")
+	}
+}
+
+// A choice's plan value is the option's platform value, which on Recruitee is a numeric
+// option id the page never shows (its radios carry no value: the candidate reads the label).
+// Handed the id alone, the agent could neither find the control nor tell "3-5" from "6956749".
+// So the task names the label the candidate reads, next to the value.
+func TestBuildTask_NamesTheOptionLabelBesideANonVerbatimChoiceValue(t *testing.T) {
+	plan := Plan{Fields: []ResolvedField{
+		{ID: "4510083", Kind: "select", Value: "6956749"},
+		{ID: "country", Kind: "select", Value: "Germany"},
+	}}
+	merged := []MergedField{
+		{ID: "4510083", Label: "How many years of product management experience do you have?", Options: []applyform.Option{
+			{Label: "1-2", Value: "6956748"}, {Label: "3-5", Value: "6956749"},
+		}},
+		{ID: "country", Label: "Country", Options: []applyform.Option{{Label: "Germany", Value: "Germany"}}},
+	}
+
+	task := buildTask(buildTaskInput{Plan: plan, Merged: merged, ApplyURL: "https://example.com/apply"})
+
+	if want := `"How many years of product management experience do you have?" (id "4510083"): 6956749 (the option labelled "3-5")`; !strings.Contains(task, want) {
+		t.Errorf("task missing %q\n---\n%s", want, task)
+	}
+	if strings.Contains(task, `"Country" (id "country"): Germany (`) {
+		t.Errorf("task annotates a label-equal choice, want none:\n%s", task)
+	}
+	if !strings.Contains(task, `"Country" (id "country"): Germany`) {
+		t.Errorf("task = %s, want the verbatim choice left exactly as before", task)
 	}
 }

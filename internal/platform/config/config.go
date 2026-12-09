@@ -15,9 +15,10 @@ type Settings struct {
 	MetricsPort string
 	// AgentViewLogDir is where the server writes internal/application/agentview's day files.
 	// Unset, nothing is written.
-	AgentViewLogDir string
-	DatabaseURL     string
-	FrontendOrigin  string
+	AgentViewLogDir     string
+	DatabaseURL         string
+	APIStatementTimeout time.Duration
+	FrontendOrigin      string
 
 	AuthIntrospectionSecret string
 
@@ -148,6 +149,7 @@ type Settings struct {
 	S3Bucket    string
 	S3AccessKey string
 	S3SecretKey string
+	S3Region    string
 
 	// Catalogue export (internal/search/catalogexport): a separate bucket from S3_* because
 	// that one holds résumés. Optional and inert when any of the first four is empty — the
@@ -298,6 +300,8 @@ var oauthProviders = []string{"google", "github", "linkedin", "apple"}
 // defaultAssistantMaxPrompt is the rune ceiling when ASSISTANT_MAX_PROMPT is unset or invalid.
 const defaultAssistantMaxPrompt = 8000
 
+const DefaultAPIStatementTimeout = 30 * time.Second
+
 // Load reads configuration from the environment, falling back to sensible defaults.
 func Load() Settings {
 	s := Settings{
@@ -307,6 +311,7 @@ func Load() Settings {
 		MetricsPort:                    os.Getenv("METRICS_PORT"),
 		AgentViewLogDir:                os.Getenv("AGENT_VIEW_LOG_DIR"),
 		DatabaseURL:                    env("DATABASE_URL", "postgres://hire:hire@localhost:5432/hire?sslmode=disable"),
+		APIStatementTimeout:            envDuration("API_STATEMENT_TIMEOUT", DefaultAPIStatementTimeout),
 		FrontendOrigin:                 env("FRONTEND_ORIGIN", "http://localhost:5173"),
 		AuthIntrospectionSecret:        strings.TrimSpace(os.Getenv("AUTH_INTROSPECTION_SECRET")),
 		JWTSecret:                      os.Getenv("JWT_SECRET"),
@@ -365,6 +370,7 @@ func Load() Settings {
 		S3Bucket:    os.Getenv("S3_BUCKET"),
 		S3AccessKey: os.Getenv("S3_ACCESS_KEY"),
 		S3SecretKey: os.Getenv("S3_SECRET_KEY"),
+		S3Region:    os.Getenv("S3_REGION"),
 
 		ExportS3Endpoint:  os.Getenv("CATALOGUE_EXPORT_S3_ENDPOINT"),
 		ExportS3Bucket:    os.Getenv("CATALOGUE_EXPORT_S3_BUCKET"),

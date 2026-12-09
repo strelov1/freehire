@@ -182,16 +182,11 @@ func Register(app *fiber.App, cfg Config) {
 	matchH := newMatchHandlers(queries, profileSvc, resumeStore, matchAnalyzer, fitSvc, plans)
 	// The CV store is shared: the CV surface owns the write path, referrals render from it and
 	// autofill reads the base CV's contact header from it.
-	cvStore := cv.NewStore(cv.NewQueriesRepository(queries))
+	cvStore := cv.NewStore(cv.NewQueriesRepositoryWithLocks(queries, cfg.Pool))
 	// The conversation store is shared: the assistant runs turns in it and the tailoring
 	// bootstrap mints a session in it. Both get the same one.
 	assistantStore := assistant.NewStore(queries)
-	// The renderer is shared with referrals and enabled only when a typst binary was resolved.
-	// Assign only a NON-NIL renderer: a typed nil would defeat the 501 gate.
-	var cvRenderer cv.Renderer
-	if r := cv.NewTypstRenderer(cfg.TypstBin); r != nil {
-		cvRenderer = r
-	}
+	cvRenderer := newCVRenderer(cfg.TypstBin)
 	// Who each model call is spent as: one resolver for every per-user surface. A nil gateway
 	// client leaves it inert and every call on the service credential.
 	llmKeys := llmkey.NewResolver(queries, cfg.LLMKeys)
@@ -254,7 +249,11 @@ func Register(app *fiber.App, cfg Config) {
 	searchH.removals = queries
 	searchH.enableSponsored(cfg, queries)
 	timelineH := newTimelineHandlers(queries)
-	feedH := newFeedHandlers(cfg.MeFeedEnabled, jobSearch, profileSvc, tracking, plans, cvStore, feedStateDB{q: queries}, cfg.TypesafeAPIKey, cfg.Cache, []byte(cfg.JWTSecret))
+	feedH := newFeedHandlers(
+		cfg.MeFeedEnabled, jobSearch, profileSvc, tracking, plans, cvStore,
+		feedStateDB{q: queries, snapshot: cfg.FeedIndexSnapshot},
+		cfg.TypesafeAPIKey, cfg.Cache, []byte(cfg.JWTSecret),
+	)
 	resumeH := newResumeHandlers(resumeStore, structuredExtractor, facets, profileSvc, atsAnalyzer, queries)
 	photoH := newPhotoHandlers(photoStore)
 	// Same nil-interface trap as jobSearch: assign only when non-nil, or the handler's "no

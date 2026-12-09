@@ -146,7 +146,7 @@ func (h startupjobsHit) toJob() (Job, bool) {
 		ExternalID:     h.ObjectID,
 		URL:            startupjobsBaseURL + h.Path,
 		Title:          h.Title,
-		Company:        h.CompanyName,
+		Company:        startupjobsCompany(h.CompanyName),
 		Location:       h.Location,
 		WorkMode:       workplaceTypeMode(h.WorkplaceTypeID),
 		EmploymentType: startupjobsEmploymentType(h.EmploymentTypeID),
@@ -155,6 +155,21 @@ func (h startupjobsHit) toJob() (Job, bool) {
 	job.Remote = job.WorkMode == "remote"
 	h.applySalary(&job)
 	return job, true
+}
+
+// startupjobsCompany drops the "bei " startup.jobs leaves in front of some German employers.
+// It cuts the company out of a German posting title, "… (m/w/d) bei Menlo Systems GmbH", and
+// keeps the preposition: the index, the page's hiringOrganization and the posting URL all say
+// "bei Menlo Systems GmbH". Left in, the posting keys at bei-menlo-systems, beside the employer
+// it re-lists, so the aggregator suppression never finds its ATS twin (1,737 postings on prod,
+// 2026-12-08). Only the lowercase word is cut: no employer name starts with it, and "Bei" can
+// begin a real one.
+func startupjobsCompany(name string) string {
+	rest, ok := strings.CutPrefix(name, "bei ")
+	if rest = strings.TrimSpace(rest); !ok || rest == "" {
+		return name
+	}
+	return rest
 }
 
 // applySalary maps the index's structured salary. The bounds are whole currency units, the
