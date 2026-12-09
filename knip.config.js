@@ -77,7 +77,7 @@ export default {
     web: {
       entry: [
         'src/routes/**/+*.{ts,js,svelte}',
-        'src/hooks.{client,server}.ts',
+        'src/hooks{,.client,.server}.ts',
         // SvelteKit 3 reads the declared environment variables from here by convention;
         // nothing imports it.
         'src/env.ts',
