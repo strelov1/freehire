@@ -62,6 +62,9 @@ func (p *PreviewClient) Preview(ctx context.Context, claimed autoapply.Claimed, 
 		if errors.Is(err, errNoSchemaFetcher) {
 			return autoapply.PreviewResult{Parked: true, Reason: reasonSubmissionNotImplemented}, nil
 		}
+		if errors.Is(err, applyform.ErrPostingGone) {
+			return autoapply.PreviewResult{Parked: true, Reason: string(reasonPostingClosed)}, nil
+		}
 		return autoapply.PreviewResult{}, fmt.Errorf("fetch %s schema: %w", claimed.Provider, err)
 	}
 	return autoapply.PreviewResult{Preview: PreviewAnswers(mergedFromAPIOnly(apiForm), answers, hasApprovedCV)}, nil
@@ -93,6 +96,9 @@ func (p *PreviewClient) schemaFor(ctx context.Context, claimed autoapply.Claimed
 func (p *PreviewClient) previewByLayout(ctx context.Context, claimed autoapply.Claimed, answers map[string]string, hasApprovedCV bool) (autoapply.PreviewResult, error) {
 	apiForm, err := p.schemaFor(ctx, claimed)
 	if err != nil {
+		if errors.Is(err, applyform.ErrPostingGone) {
+			return autoapply.PreviewResult{Parked: true, Reason: string(reasonPostingClosed)}, nil
+		}
 		return autoapply.PreviewResult{}, fmt.Errorf("fetch %s schema: %w", claimed.Provider, err)
 	}
 
