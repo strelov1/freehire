@@ -17,17 +17,23 @@ func TestNormalizePhoneE164(t *testing.T) {
 		want     string
 	}{
 		{"already international", "+1 415 555 0100", "San Francisco, United States", "+14155550100"},
+		{"an explicit +code is the candidate's statement wherever they live", "+7 916 123 45 67", "Berlin, Germany", "+79161234567"},
 		{"no country code, country from location", "0508429279", "Riyadh, Saudi Arabia", "+966508429279"},
 		{"middle dots stripped", "+1·415·555·0100", "United States", "+14155550100"},
-		{"parentheses and dashes", "(415) 555-0100", "Redwood City, CA, United States", "+14155550100"},
+		// Where a candidate lives is not evidence of where their number is from: a relocated
+		// candidate keeps a home-country number. "89161234567" is a Russian mobile typed with its
+		// trunk 8; prefixing Germany's code would send the employer a valid-looking wrong number.
+		{"a home-country number under the residence country is kept", "89161234567", "Berlin, Germany", "89161234567"},
+		// The US has no trunk digit, so a bare 10-digit number can never be shown to be American
+		// rather than, say, British: kept rather than guessed.
+		{"no trunk digit means no evidence: kept", "(415) 555-0100", "Redwood City, CA, United States", "(415) 555-0100"},
 		{"Pakistani domestic mobile drops the trunk 0", "03001234567", "Lahore, Pakistan", "+923001234567"},
-		// 10 digits opening with 0 under Pakistan (national length 10): not trunk+10, and no national
-		// number opens with the trunk digit. Ambiguous, so kept rather than prefixed into a number
-		// that cannot exist.
-		{"ambiguous shape is kept, not prefixed", "0508429279", "Lahore, Pakistan", "0508429279"},
+		// Opens with the trunk 0 but the remainder is 9 digits, and Pakistan writes 10: not that
+		// country's shape, so kept rather than prefixed.
+		{"trunk digit with the wrong national length is kept", "0508429279", "Lahore, Pakistan", "0508429279"},
 		{"empty location keeps value", "0508429279", "", "0508429279"},
 		{"a city alone still names its country", "0508429279", "Riyadh", "+966508429279"},
-		{"a bare national number is prefixed too", "508429279", "Riyadh, Saudi Arabia", "+966508429279"},
+		{"a bare national number without the trunk is kept: no evidence it is Saudi", "508429279", "Riyadh, Saudi Arabia", "508429279"},
 		{"letters kept: an already-typed ext or a vanity number is not ours to parse", "555-0100 ext. 22", "United States", "555-0100 ext. 22"},
 		// An extension must never be welded onto the number: +1 415 555 0100 ext. 22 is not the
 		// number +1415555010022.

@@ -55,12 +55,21 @@ func isNumberField(f MergedField) bool {
 	return f.Kind == "number"
 }
 
-// normalizePhoneE164 writes phone as +<calling code><national number>, taking the country from
-// the FIRST place the profile names. The trunk digit is dropped only when what remains is one
-// of that country's mobile national lengths — the rule that tells a domestic number from one
-// already written without its trunk (Saudi mobiles are 9 digits and carry a trunk 0, so a
-// 10-digit "05..." is trunk+9; the same shape under Egypt is 11). A number of no length the
-// country writes is not guessed at: the typed value is kept.
+// normalizePhoneE164 writes phone as +<calling code><national number>. The ONLY domestic shape
+// it rewrites is one that opens with the profile country's trunk digit and continues with a
+// valid national mobile length ("0508429279" under Saudi Arabia): the trunk digit is the one
+// piece of evidence, in the number itself, that it belongs to that country.
+//
+// A number that already has a national length and no trunk digit is kept as typed, wherever the
+// candidate lives. Where a person lives is not evidence of where their number is from: a
+// relocated candidate keeps a home-country number, and "89161234567" (a Russian mobile typed
+// with its trunk 8) under "Berlin, Germany" would become a valid-looking German number that is
+// nobody's. A country with no trunk digit (the US) therefore never has a domestic shape it can
+// prove, and leaves its numbers alone. A value carrying its own +country code is the
+// candidate's own statement and is kept.
+//
+// shortcut: the remainder's length is checked, not a mobile prefix; libphonenumber holds those
+// as per-country leading-digit patterns. Upgrade if a wrong-prefix number is ever sent.
 func normalizePhoneE164(phone, profileLocation string) string {
 	phone = strings.TrimSpace(phone)
 	if phone == "" {
@@ -74,8 +83,7 @@ func normalizePhoneE164(phone, profileLocation string) string {
 	// A value carrying its own +country code is the candidate's own statement, kept as typed
 	// (separators removed), whichever country the profile names.
 	if rest, ok := strings.CutPrefix(phone, "+"); ok {
-		digits := onlyDigits(rest)
-		if digits != "" {
+		if digits := onlyDigits(rest); digits != "" {
 			return "+" + digits
 		}
 		return phone
@@ -89,17 +97,11 @@ func normalizePhoneE164(phone, profileLocation string) string {
 		return phone
 	}
 	country, ok := phoneCountryFor(profileLocation)
-	if !ok {
+	if !ok || country.trunk == "" || !strings.HasPrefix(digits, country.trunk) {
 		return phone
 	}
-	national := digits
-	switch {
-	case country.trunk != "" && strings.HasPrefix(national, country.trunk) && hasLength(national[len(country.trunk):], country.national):
-		national = national[len(country.trunk):]
-	case hasLength(national, country.national) && (country.trunk == "" || !strings.HasPrefix(national, country.trunk)):
-		// Already a national number: a national number never opens with the trunk digit, and a
-		// country with no trunk digit has nothing to confuse it with.
-	default:
+	national := digits[len(country.trunk):]
+	if !hasLength(national, country.national) {
 		return phone
 	}
 	return "+" + strconv.Itoa(country.callingCode) + national
