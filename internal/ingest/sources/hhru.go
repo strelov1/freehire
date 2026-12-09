@@ -84,17 +84,30 @@ type hhDetailRun struct {
 	deferred int
 }
 
-// acquire charges one vacancy page to the run, or returns false when the budget is spent or the
-// run has stopped; the posting is then deferred.
-func (r *hhDetailRun) acquire() bool {
+// hhDetailGrant is acquire's answer for one new posting.
+type hhDetailGrant int
+
+const (
+	hhDetailGranted hhDetailGrant = iota
+	hhDetailBudgetSpent
+	hhDetailRunStopped
+)
+
+// acquire charges one vacancy page to the run, or says why it cannot: the run has stopped or the
+// budget is spent. The posting is then deferred.
+func (r *hhDetailRun) acquire() hhDetailGrant {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.stopped || r.spent >= r.budget {
+	switch {
+	case r.stopped:
 		r.deferred++
-		return false
+		return hhDetailRunStopped
+	case r.spent >= r.budget:
+		r.deferred++
+		return hhDetailBudgetSpent
 	}
 	r.spent++
-	return true
+	return hhDetailGranted
 }
 
 // settle records whether an acquired page yielded a posting and stops the run after
@@ -112,13 +125,6 @@ func (r *hhDetailRun) settle(ok bool) {
 		r.stopped = true
 		log.Printf("hh: %d vacancy pages in a row carried no posting; deferring the rest of this run's hydration", r.misses)
 	}
-}
-
-// halted reports whether a run of misses has stopped this run's hydration.
-func (r *hhDetailRun) halted() bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.stopped
 }
 
 // report logs how the run's hydration stands once a role has been read.
@@ -238,7 +244,7 @@ func (s hh) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID s
 		return nil, err
 	}
 	var asked, read atomic.Int64 // vacancy pages requested by this role, and those that carried a body
-	var held atomic.Int64        // new postings this role could not ask for
+	var refused atomic.Int64     // new postings this role could not ask for because the run had stopped
 	jobs := fetchDetails(postings, defaultDetailWorkers, func(v hhVacancy) (Job, bool) {
 		base, ok := v.toJob()
 		if !ok {
@@ -248,8 +254,11 @@ func (s hh) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID s
 			base.SeenRefresh = true
 			return base, true
 		}
-		if !s.details.acquire() {
-			held.Add(1)
+		switch s.details.acquire() {
+		case hhDetailRunStopped:
+			refused.Add(1)
+			return Job{}, false
+		case hhDetailBudgetSpent:
 			return Job{}, false
 		}
 		asked.Add(1)
@@ -263,11 +272,8 @@ func (s hh) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID s
 		return base, true
 	})
 	s.details.report(e.Board)
-	missedAll := asked.Load() > 0 && read.Load() == 0
-	heldByStop := held.Load() > 0 && read.Load() == 0 && s.details.halted()
-	if missedAll || heldByStop {
-		return nil, fmt.Errorf("hh: role %q needed %d vacancy pages and read none of them",
-			e.Board, asked.Load()+held.Load())
+	if needed := asked.Load() + refused.Load(); needed > 0 && read.Load() == 0 {
+		return nil, fmt.Errorf("hh: role %q needed %d vacancy pages and read none of them", e.Board, needed)
 	}
 	return jobs, nil
 }

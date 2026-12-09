@@ -304,7 +304,7 @@ func TestHHSeenPostingsAreRefreshedWhenTheBudgetIsSpent(t *testing.T) {
 func TestHHAnIsolatedMissDoesNotStopTheRun(t *testing.T) {
 	r := &hhDetailRun{budget: 100}
 	for i := 0; i < 3*hhDetailMissLimit; i++ {
-		if !r.acquire() {
+		if r.acquire() != hhDetailGranted {
 			t.Fatalf("run stopped at request %d on misses that were never consecutive", i)
 		}
 		r.settle(i%hhDetailMissLimit != 0)
@@ -455,5 +455,23 @@ func TestHHFetchSucceedsWhenARoleExhaustsThePageCap(t *testing.T) {
 	}
 	if len(jobs) != hhMaxPages {
 		t.Errorf("got %d jobs, want %d (one new vacancy per page up to the cap)", len(jobs), hhMaxPages)
+	}
+}
+
+func TestHHDetailRunTellsASpentBudgetFromAStoppedRun(t *testing.T) {
+	// The reason is fixed when the page is refused: a role turned away by the budget stays a
+	// quiet deferral even if another role's misses stop the run a moment later.
+	r := &hhDetailRun{budget: hhDetailMissLimit}
+	for range hhDetailMissLimit - 1 {
+		r.acquire()
+		r.settle(false)
+	}
+	r.acquire()
+	if got := r.acquire(); got != hhDetailBudgetSpent {
+		t.Errorf("acquire past the budget = %v, want hhDetailBudgetSpent", got)
+	}
+	r.settle(false) // the last in-flight page misses and stops the run
+	if got := r.acquire(); got != hhDetailRunStopped {
+		t.Errorf("acquire after the stop = %v, want hhDetailRunStopped", got)
 	}
 }
