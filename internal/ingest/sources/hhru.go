@@ -260,6 +260,7 @@ func (s hh) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID s
 			return Job{}, false
 		case hhDetailBudgetSpent:
 			return Job{}, false
+		case hhDetailGranted:
 		}
 		asked.Add(1)
 		body, ok := s.detail(ctx, base.URL)
