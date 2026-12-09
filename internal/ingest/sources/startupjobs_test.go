@@ -366,6 +366,28 @@ func TestStartupJobsMapsARealHit(t *testing.T) {
 	}
 }
 
+// startup.jobs files some German employers as "bei <Name>", the preposition its title parser
+// left in; the employer must key under its own name so its ATS twin is found.
+func TestStartupJobsDropsTheGermanBeiFromTheCompany(t *testing.T) {
+	for in, want := range map[string]string{
+		"bei Menlo Systems GmbH": "Menlo Systems GmbH",
+		"bei  zollsoft GmbH":     "zollsoft GmbH",
+		"bei ":                   "bei ",
+		"Bei Mir Bistro":         "Bei Mir Bistro",
+		"beitragsservice":        "beitragsservice",
+		"Fonzi":                  "Fonzi",
+	} {
+		if got := startupjobsCompany(in); got != want {
+			t.Errorf("startupjobsCompany(%q) = %q, want %q", in, got, want)
+		}
+	}
+	hit := startupjobsHit{ObjectID: "10987738", Path: "/physiker-bei-menlo-systems-gmbh-10987738", Title: "Physiker", CompanyName: "bei Menlo Systems GmbH"}
+	job, ok := hit.toJob()
+	if !ok || job.Company != "Menlo Systems GmbH" {
+		t.Errorf("toJob company = %q (ok=%v), want Menlo Systems GmbH", job.Company, ok)
+	}
+}
+
 // The real sitemap: the index names posting files beside companies, roles, locations...; a
 // posting URL ends in the posting id the index keys it on; and the sitemap's generation is the
 // OLDEST posting file's lastmod.

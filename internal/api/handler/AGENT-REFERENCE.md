@@ -194,8 +194,11 @@ Moved to [AGENT-REFERENCE-ASSISTANT.md](AGENT-REFERENCE-ASSISTANT.md#assistant-a
   gzips today.
 - `POST /me/resume/extract` takes an optional session: the AI search lets a guest attach a
   CV. For a guest it stores nothing and derives nothing (no structured extraction, so no
-  model call); for a signed-in caller it is unchanged, storing the file when S3 is
-  configured.
+  model call); for a signed-in caller it stores the file when S3 is configured and folds
+  the CV's categories and skills into the profile (`userprofile.MergeResume`, creating one
+  when there is none), reporting what it added as `profile`. Every web upload goes through
+  it, so a CV uploaded anywhere (direct apply, referral, AI search, a /roast carry-over)
+  fills the profile.
 
 ## Application forms (`apply_form.go`)
 

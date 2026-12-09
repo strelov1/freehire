@@ -23,6 +23,8 @@ func TestAutoApplyProviders_ExactExpectedSet(t *testing.T) {
 		"lever":      true,
 		"ashby":      true,
 		"workable":   true,
+		"recruitee":  true,
+		"teamtailor": true,
 	}
 	if len(AutoApplyProviders) != len(want) {
 		t.Fatalf("AutoApplyProviders = %v, want exactly %v", AutoApplyProviders, want)
@@ -34,7 +36,7 @@ func TestAutoApplyProviders_ExactExpectedSet(t *testing.T) {
 	}
 }
 
-// The facet is served only when the posting's source is one of the four
+// The facet is served only when the posting's source is one of the
 // eligible ATS providers. A non-eligible source carries no key at all, so a
 // consumer cannot mistake "not one of the providers we can drive" for "this
 // posting was checked and found ineligible" — matching the true-or-absent
@@ -50,7 +52,7 @@ func TestFromDomain_AutoApplyAvailableFacet(t *testing.T) {
 		{name: "lever is eligible", source: "lever", want: true, wantKey: true},
 		{name: "ashby is eligible", source: "ashby", want: true, wantKey: true},
 		{name: "workable is eligible", source: "workable", want: true, wantKey: true},
-		{name: "recruitee is not eligible", source: "recruitee", want: false, wantKey: false},
+		{name: "recruitee is eligible", source: "recruitee", want: true, wantKey: true},
 		{name: "an arbitrary non-ATS source is not eligible", source: "djinni", want: false, wantKey: false},
 	}
 

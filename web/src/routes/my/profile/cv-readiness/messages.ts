@@ -21,6 +21,15 @@ export const messages = defineMessages(
       bodyTail: "to check ATS readability and this role's keywords.",
     },
     filterDescription: "Compare your CV's keyword strength against a role, region or seniority you choose.",
+    carry: {
+      saving: 'Saving the CV you just checked and filling your profile from it…',
+      failed: "Couldn't save the CV you checked. Upload it in your profile.",
+      profileFailed: 'CV saved. Try again to add its roles and skills to your profile.',
+      offerTitle: 'Use the CV you just checked?',
+      offerBody: 'Save it to this account and add its roles and skills to your profile.',
+      save: 'Save CV',
+      dismiss: 'Not now',
+    },
   },
   {
     ru: {
@@ -40,6 +49,15 @@ export const messages = defineMessages(
       },
       filterDescription:
         'Сравните, насколько ключевые слова вашего резюме совпадают с ролью, регионом или уровнем, которые вы выберете.',
+      carry: {
+        saving: 'Сохраняем резюме, которое вы только что проверили, и заполняем по нему профиль…',
+        failed: 'Не удалось сохранить проверенное резюме. Загрузите его в профиле.',
+        profileFailed: 'Резюме сохранено. Повторите попытку, чтобы добавить роли и навыки в профиль.',
+        offerTitle: 'Использовать резюме, которое вы только что проверили?',
+        offerBody: 'Сохраним его в этом аккаунте и добавим роли и навыки из него в профиль.',
+        save: 'Сохранить резюме',
+        dismiss: 'Не сейчас',
+      },
     },
   },
 );

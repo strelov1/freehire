@@ -1,0 +1,13 @@
+id: no-bare-location-reload
+valid:
+  - reloadForChallenge()
+  - window.location.assign('/jobs')
+  - location.href = '/jobs'
+  - const reload = () => refresh(); reload();
+invalid:
+  - location.reload()
+  - window.location.reload()
+  - globalThis.location.reload(true)
+  - target.location.reload()
+  - window.location .reload()
+  - "window.location\n  .reload()"

@@ -58,7 +58,15 @@ var coreCategoryTable8 = []aliasEntry{
 	// No "reliability engineer": the suite pins it to no category because mechanical reliability and site reliability
 	// share the phrase, and only "site" tells them apart.
 	{"commissioning engineer", "industrial_engineering"},
+	{"game audio", "creative"},
 	{"validation engineer", "industrial_engineering"},
+	{"computer system validation", "industrial_engineering"},
+	{"computer systems validation", "industrial_engineering"},
+	{"computerized system validation", "industrial_engineering"},
+	{"computerised system validation", "industrial_engineering"},
+	{"computer software assurance", "industrial_engineering"},
+	{"csv/csa", "industrial_engineering"},
+	{"csv csa", "industrial_engineering"},
 	{"industrial engineer", "industrial_engineering"},
 	{"field service engineer", "industrial_engineering"},
 	{"service engineer", "industrial_engineering"},
@@ -146,6 +154,7 @@ var coreCategoryTable8 = []aliasEntry{
 	{"auto body", "skilled_trades"},
 	{"oil change", "skilled_trades"},
 	{"lube technician", "skilled_trades"},
+	{"lube tech", "skilled_trades"},
 	// The production floor is `manufacturing` (SOC 51), not a trade. These four keep the precedence they were declared
 	// with; the rest of that family is in the manufacturing block at the end of this table.
 	{"production operator", "manufacturing"},

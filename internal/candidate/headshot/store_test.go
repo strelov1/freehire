@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/minio/minio-go/v7"
 
 	"github.com/strelov1/freehire/internal/platform/db"
 )
@@ -51,7 +51,7 @@ func (f *fakeBlobs) Get(_ context.Context, key string) (io.ReadCloser, error) {
 	if !ok {
 		// Mirrors the shape blobstore.IsNotFound actually recognizes, so this fake
 		// exercises the real translation to ErrNotStored rather than a stand-in error.
-		return nil, minio.ErrorResponse{Code: minio.NoSuchKey}
+		return nil, &s3types.NoSuchKey{}
 	}
 	return io.NopCloser(bytes.NewReader(data)), nil
 }

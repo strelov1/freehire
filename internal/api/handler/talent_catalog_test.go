@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/minio/minio-go/v7"
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/valyala/fasthttp"
 
@@ -101,7 +101,7 @@ func (f *fakeTalentPhotoBlobs) Put(_ context.Context, key, _ string, r io.Reader
 func (f *fakeTalentPhotoBlobs) Get(_ context.Context, key string) (io.ReadCloser, error) {
 	data, ok := f.objects[key]
 	if !ok {
-		return nil, minio.ErrorResponse{Code: minio.NoSuchKey}
+		return nil, &s3types.NoSuchKey{}
 	}
 	return io.NopCloser(bytes.NewReader(data)), nil
 }

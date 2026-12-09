@@ -117,6 +117,16 @@ var recognizeCases3 = []recognizeCase{
 	{"firefish dedicated Arnold Clark careers host", "https://careers.arnoldclark.com/job/graduate-cyber-security-analyst-92632.aspx", "firefish", "careers.arnoldclark.com", "https://careers.arnoldclark.com", true},
 	{"firefish declines Arnold Clark corporate links", "https://www.arnoldclark.com/", "", "", "", false},
 	{"firefish declines Arnold Clark careers subdomain", "https://other.careers.arnoldclark.com/", "", "", "", false},
+	// MatrixCare: a vanity candidate-connection storefront replicating the tenant's WorkLLama
+	// postings; the board is the tenant's own *.workllama.com subdomain spelling, so the vanity
+	// link and the crawled board are one row. Verified live 2026-12-07; see board_custom_hosts.go.
+	{"workllama vanity posting resolves to the tenant board", "https://matrixcarejobs.agscandidateconnection.com/job/vp-quality-engineering-in-remote-us-7297834", "workllama", "matrixcare", "https://matrixcare.workllama.com/atsuser/jobdetails/7297834", true},
+	{"workllama vanity posting query is dropped", "https://matrixcarejobs.agscandidateconnection.com/job/some-role-7310090?utm=x", "workllama", "matrixcare", "https://matrixcare.workllama.com/atsuser/jobdetails/7310090", true},
+	{"workllama vanity bare host is declined", "https://matrixcarejobs.agscandidateconnection.com/", "", "", "", false},
+	{"workllama vanity listing page is declined", "https://matrixcarejobs.agscandidateconnection.com/search-jobs", "", "", "", false},
+	{"workllama vanity posting without numeric id is declined", "https://matrixcarejobs.agscandidateconnection.com/job/some-role", "", "", "", false},
+	{"workllama other vanity tenant portal is declined", "https://bmo.agscandidateconnection.com/job/some-role-1234567", "", "", "", false},
+	{"workllama generic tenant host is not recognized", "https://matrixcare.workllama.com/atsuser/jobdetails/7297834", "", "", "", false},
 	// Firefish: the board is the tenant's whole subdomain, whatever page on it a link names.
 	{"firefish tenant career site", "https://arnoldclark.firefishsoftware.com/", "firefish", "arnoldclark.firefishsoftware.com", "https://arnoldclark.firefishsoftware.com", true},
 	{"firefish tenant rss feed", "https://arnoldclark.firefishsoftware.com/rss/adverts/latest.aspx", "firefish", "arnoldclark.firefishsoftware.com", "https://arnoldclark.firefishsoftware.com", true},

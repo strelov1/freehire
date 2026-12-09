@@ -69,6 +69,12 @@ const noTxMarker = "migrate: no-transaction"
 //	                                   around the CV pointer write (never the object
 //	                                   upload); a first-CV-only upload cannot interleave
 //	                                   with another upload or a delete
+//	hashtextextended('cv_base_seed:<user id>')
+//	            internal/candidate/cv — a blocking pg_advisory_xact_lock per account around
+//	                                   the base-CV seed in Store.Tailor (the "no base" read
+//	                                   and the insert, never the model call); two first
+//	                                   tailors, from the API or the auto-apply worker,
+//	                                   cannot each seed a base
 const advisoryLockKey int64 = 728391
 
 // lockTimeout bounds how long a migration may WAIT for a lock, not how long a statement

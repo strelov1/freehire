@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log"
 
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -201,7 +203,7 @@ func (s *Service) advanceStage(ctx context.Context, userID, jobID, emailID int64
 		log.Printf("inbox: read stage user=%d job=%d: %v", userID, jobID, err)
 		return
 	}
-	next, ok := mailclassify.AdvanceStage(current, sig)
+	next, ok := mailclassify.AdvanceStage(userjob.Stage(current), sig)
 	if !ok {
 		return
 	}
@@ -213,7 +215,7 @@ func (s *Service) advanceStage(ctx context.Context, userID, jobID, emailID int64
 		return
 	}
 	err = s.q.AdvanceUserJobStage(ctx, db.AdvanceUserJobStageParams{
-		UserID: userID, JobID: jobID, Stage: next, EmailID: emailID, EventSource: source,
+		UserID: userID, JobID: jobID, Stage: string(next), EmailID: emailID, EventSource: source,
 	})
 	if err != nil {
 		log.Printf("inbox: advance stage user=%d job=%d: %v", userID, jobID, err)

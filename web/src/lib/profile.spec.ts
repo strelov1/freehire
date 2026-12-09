@@ -1,14 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserProfile } from '#lib/types.js';
-import { profileStore } from './profile.svelte';
+import { profileStore, uploadCvIntoProfile } from './profile.svelte';
 
-const { saveProfile, excludeCompany, restoreCompany, syncProfileAlert } = vi.hoisted(() => ({
-  saveProfile: vi.fn(),
-  excludeCompany: vi.fn(),
-  restoreCompany: vi.fn(),
-  syncProfileAlert: vi.fn().mockResolvedValue(undefined),
+const { extractResumeProfile, getProfile, saveProfile, excludeCompany, restoreCompany, syncProfileAlert } = vi.hoisted(
+  () => ({
+    extractResumeProfile: vi.fn(),
+    getProfile: vi.fn(),
+    saveProfile: vi.fn(),
+    excludeCompany: vi.fn(),
+    restoreCompany: vi.fn(),
+    syncProfileAlert: vi.fn().mockResolvedValue(undefined),
+  }),
+);
+vi.mock('#lib/api.js', () => ({
+  api: { extractResumeProfile, getProfile, saveProfile, excludeCompany, restoreCompany },
 }));
-vi.mock('#lib/api.js', () => ({ api: { saveProfile, excludeCompany, restoreCompany } }));
 vi.mock('#lib/profileAlertSync.js', () => ({ syncProfileAlert }));
 
 const emptyProfile: UserProfile = {
@@ -28,6 +34,8 @@ const emptyProfile: UserProfile = {
 
 beforeEach(async () => {
   profileStore.reset();
+  extractResumeProfile.mockReset();
+  getProfile.mockReset();
   saveProfile
     .mockReset()
     .mockImplementation(
@@ -74,6 +82,24 @@ describe('profile CV merge', () => {
     expect(profileStore.profile?.specializations).toEqual(['backend', 'devops', 'frontend']);
     expect(profileStore.profile?.skills).toEqual(['go', 'rust']);
     expect(result).toEqual({ addedSkills: 1, addedSpecializations: 1, droppedSpecializations: 0 });
+  });
+
+  it('refreshes after a server merge before a queued edit replaces the profile', async () => {
+    extractResumeProfile.mockResolvedValue({
+      skills: ['rust'],
+      categories: [],
+      profile: { added_skills: 1, added_specializations: 0, dropped_specializations: 0 },
+    });
+    getProfile
+      .mockRejectedValueOnce(new Error('temporary read failure'))
+      .mockResolvedValueOnce({ ...emptyProfile, specializations: ['backend'], skills: ['go', 'rust'] });
+
+    const upload = uploadCvIntoProfile('My CV');
+    const edit = profileStore.updateLocation(null);
+    await Promise.all([upload, edit]);
+
+    expect(getProfile).toHaveBeenCalledTimes(2);
+    expect(profileStore.profile?.skills).toEqual(['go', 'rust']);
   });
 
   it('does not write when an extraction adds nothing', async () => {

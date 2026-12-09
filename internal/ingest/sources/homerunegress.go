@@ -100,6 +100,7 @@ func (g *homerunEgress) acquire() (homerunLane, homerunGetter) {
 	case homerunLaneProxy:
 		g.sent[g.lane]++
 		return g.lane, g.proxy
+	case homerunLaneStopped:
 	}
 	return g.lane, nil
 }
