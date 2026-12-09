@@ -161,11 +161,11 @@
     fileName = label;
     step('file');
     try {
-      const read = await load();
+      const result = await load();
       if (gen !== readGen) return;
-      file = read.file;
-      fileName = read.file.name;
-      parse = read.parse;
+      file = result.file;
+      fileName = result.file.name;
+      parse = result.parse;
       answers = {};
       reopened = null;
       step('parsed');

@@ -70,11 +70,11 @@ describe('onboarding LinkedIn import', () => {
       .onboardingParseLinkedIn('linkedin.com/in/ana')
       .catch((e: unknown) => e);
     expect((limited as ApiError).message).toBe(ONBOARDING_DAILY_LIMIT_MESSAGE);
-    const private_ = await createApi(answering({}, 422, { error: 'profile is private' }))
+    const refused = await createApi(answering({}, 422, { error: 'profile is private' }))
       .onboardingParseLinkedIn('linkedin.com/in/ana')
       .catch((e: unknown) => e);
-    expect((private_ as ApiError).status).toBe(422);
-    expect((private_ as ApiError).message).toBe('profile is private');
+    expect((refused as ApiError).status).toBe(422);
+    expect((refused as ApiError).message).toBe('profile is private');
   });
 });
 
