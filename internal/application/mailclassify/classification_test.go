@@ -40,6 +40,8 @@ func TestStageForCoversEverySignal(t *testing.T) {
 			if stage != "" || advances {
 				t.Errorf("StageFor(%q) = (%q, %v), want no implied stage", sig, stage, advances)
 			}
+		case SignalAcknowledgement, SignalScreening, SignalInterviewInvitation, SignalAssessment, SignalOffer, SignalRejection:
+			fallthrough
 		default:
 			if stage == "" {
 				t.Errorf("StageFor(%q) implies no stage; the reader would see a label and no "+

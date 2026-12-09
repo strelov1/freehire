@@ -229,6 +229,7 @@ func auditLiveness(ctx context.Context, q *db.Queries, k knobs) (map[string]qual
 			log.Printf("quality-audit: dead %s %s %s", r.Posting.Source, r.Posting.Slug, r.Posting.URL)
 		case qualityaudit.Unmeasured:
 			reasons[r.Reason]++
+		case qualityaudit.Live:
 		}
 	}
 	tally := qualityaudit.TallyLiveness(results)

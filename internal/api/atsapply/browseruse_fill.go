@@ -406,6 +406,8 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, claimed autoapply.Claim
 		}
 		result, err := e.submitEmailCode(ctx, claimed, res.SessionID, runStarted)
 		return result, true, err
+	case outcomeUnconfirmed:
+		fallthrough
 	default:
 		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, true, nil
 	}
