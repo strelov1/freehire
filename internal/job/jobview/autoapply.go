@@ -1,13 +1,14 @@
 package jobview
 
 // AutoApplyProviders is a manually-synced mirror of internal/api/atsapply's
-// fillProviders (greenhouse, lever) union browserUseProviders (ashby, workable). This
+// fillProviders (empty) union browserUseProviders (ashby, workable, recruitee, teamtailor,
+// greenhouse, lever). This
 // package cannot import atsapply (job is layer 5, api layer 8).
 //
 // It lives here so jobview.FromDomain, the one projection every list/detail/search
 // response goes through, serves AutoApplyAvailable directly.
 //
-// It is also the base of what auto-apply may QUEUE (autoapply.Queueable adds recruitee): a
+// It is also the base of what auto-apply may QUEUE (autoapply.Queueable): a
 // provider advertised here must be startable, so the enqueue set derives from this one
 // instead of listing it again.
 //
@@ -20,4 +21,6 @@ var AutoApplyProviders = map[string]bool{
 	"lever":      true,
 	"ashby":      true,
 	"workable":   true,
+	"recruitee":  true,
+	"teamtailor": true,
 }

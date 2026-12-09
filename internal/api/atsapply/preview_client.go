@@ -50,11 +50,12 @@ func (p *PreviewClient) Preview(ctx context.Context, claimed autoapply.Claimed, 
 	// Mirrors Client.resolve's hasApprovedCV derivation. ClaimAutoApplyPreviewBatch's WHERE
 	// (tailored_cv_id IS NOT NULL) guarantees it is never the zero value here.
 	hasApprovedCV := claimed.TailoredCVID != uuid.Nil
+	facts := Facts{JobCountries: claimed.JobCountries}
 
 	// Same registry as the submission path: the preview must scan the DOM the submission
 	// will, or the candidate approves answers the fill never sees.
 	if _, canDrive := layoutFor(claimed.Provider); canDrive {
-		return p.previewByLayout(ctx, claimed, answers, hasApprovedCV)
+		return p.previewByLayout(ctx, claimed, answers, hasApprovedCV, facts)
 	}
 
 	apiForm, err := p.schemaFor(ctx, claimed)
@@ -63,11 +64,11 @@ func (p *PreviewClient) Preview(ctx context.Context, claimed autoapply.Claimed, 
 			return autoapply.PreviewResult{Parked: true, Reason: reasonSubmissionNotImplemented}, nil
 		}
 		if errors.Is(err, applyform.ErrPostingGone) {
-			return autoapply.PreviewResult{Parked: true, Reason: string(reasonPostingClosed)}, nil
+			return autoapply.PreviewResult{Parked: true, Reason: autoapply.ReasonJobClosed}, nil
 		}
 		return autoapply.PreviewResult{}, fmt.Errorf("fetch %s schema: %w", claimed.Provider, err)
 	}
-	return autoapply.PreviewResult{Preview: PreviewAnswers(mergedFromAPIOnly(apiForm), answers, hasApprovedCV)}, nil
+	return autoapply.PreviewResult{Preview: PreviewAnswers(mergedFromAPIOnly(apiForm), answers, hasApprovedCV, facts)}, nil
 }
 
 // schemaFor prefers a stored form over a live fetch: for a provider with no live DOM scan
@@ -93,11 +94,11 @@ func (p *PreviewClient) schemaFor(ctx context.Context, claimed autoapply.Claimed
 // previewByLayout scans the live form exactly as Client.Submit does, with the same layout
 // the submission will use, then closes the browser at once; a preview never fills or
 // submits.
-func (p *PreviewClient) previewByLayout(ctx context.Context, claimed autoapply.Claimed, answers map[string]string, hasApprovedCV bool) (autoapply.PreviewResult, error) {
+func (p *PreviewClient) previewByLayout(ctx context.Context, claimed autoapply.Claimed, answers map[string]string, hasApprovedCV bool, facts Facts) (autoapply.PreviewResult, error) {
 	apiForm, err := p.schemaFor(ctx, claimed)
 	if err != nil {
 		if errors.Is(err, applyform.ErrPostingGone) {
-			return autoapply.PreviewResult{Parked: true, Reason: string(reasonPostingClosed)}, nil
+			return autoapply.PreviewResult{Parked: true, Reason: autoapply.ReasonJobClosed}, nil
 		}
 		return autoapply.PreviewResult{}, fmt.Errorf("fetch %s schema: %w", claimed.Provider, err)
 	}
@@ -133,5 +134,5 @@ func (p *PreviewClient) previewByLayout(ctx context.Context, claimed autoapply.C
 		return autoapply.PreviewResult{}, fmt.Errorf("scan application form: %w", err)
 	}
 	merged := Reconcile(dom, apiForm)
-	return autoapply.PreviewResult{Preview: PreviewAnswers(merged, answers, hasApprovedCV)}, nil
+	return autoapply.PreviewResult{Preview: PreviewAnswers(merged, answers, hasApprovedCV, facts)}, nil
 }
