@@ -3,6 +3,7 @@ package atsapply
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	aiplan "github.com/strelov1/freehire/internal/ai/plan"
@@ -129,8 +130,8 @@ func TestSubmit_AFullyResolvedStoredFormStillParksWithNoSubmitPath(t *testing.T)
 	}
 }
 
-func TestUnscannableFormResult_MapsBothReasonsToParked(t *testing.T) {
-	for _, reason := range []unscannableFormReason{reasonCaptchaProtected, reasonUnrecognizedLayout} {
+func TestUnscannableFormResult_ParksWhatNoRetryCanChange(t *testing.T) {
+	for _, reason := range []unscannableFormReason{reasonCaptchaProtected, reasonPostingClosed} {
 		result, parked := unscannableFormResult(&unscannableFormError{reason: reason})
 		if !parked {
 			t.Fatalf("unscannableFormResult(%q): parked = false, want true", reason)
@@ -138,6 +139,16 @@ func TestUnscannableFormResult_MapsBothReasonsToParked(t *testing.T) {
 		if result.Status != autoapply.StatusParked || result.Reason != string(reason) {
 			t.Errorf("unscannableFormResult(%q) = %+v, want parked/%s", reason, result, reason)
 		}
+	}
+}
+
+// A form that never rendered on the platform's own hosted page is almost always a slow
+// render, not a new layout: every one of the forms parked this way in production rendered on
+// a second look. It stays an ordinary error so the runner retries it on its budget.
+func TestUnscannableFormResult_RetriesAFormThatNeverRendered(t *testing.T) {
+	err := fmt.Errorf("render application page: %w", &unscannableFormError{reason: reasonUnrecognizedLayout, pageURL: formPageURL})
+	if result, parked := unscannableFormResult(err); parked {
+		t.Errorf("unscannableFormResult(unrecognized layout) = %+v, parked = true, want an ordinary retryable error", result)
 	}
 }
 
@@ -257,5 +268,31 @@ func TestClientResolve_RefusesToDraftForALapsedCandidate(t *testing.T) {
 	c = &Client{atoms: &recordingAtomReader{}, browserUse: agent}
 	if _, err := c.resolve(context.Background(), claimed, fields, map[string]string{}); err == nil {
 		t.Fatal("resolve with no entitlement configured drafted anyway")
+	}
+}
+
+// A posting the platform answers 404 for, with no stored form to stand in, is the same closed
+// posting renderedHTML recognises from Greenhouse's redirect: it parks before any browser is
+// launched instead of retrying a posting that will never come back.
+func TestSubmit_ParksAPostingTheSchemaFetchFoundGone(t *testing.T) {
+	gone := &fakeFetcher{err: fmt.Errorf("greenhouse: %w", applyform.ErrPostingGone)}
+	c := &Client{fetchers: map[string]applyform.Fetcher{"greenhouse": gone}}
+
+	result, err := c.Submit(context.Background(), autoapply.Claimed{Provider: "greenhouse"}, nil)
+	if err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	if result.Status != autoapply.StatusParked || result.Reason != string(reasonPostingClosed) {
+		t.Errorf("result = %+v, want parked/%s", result, reasonPostingClosed)
+	}
+}
+
+// Any other schema-fetch failure (transport, 429, 5xx) stays an ordinary retryable error.
+func TestSubmit_RetriesAnyOtherSchemaFetchFailure(t *testing.T) {
+	failing := &fakeFetcher{err: errors.New("greenhouse: 503")}
+	c := &Client{fetchers: map[string]applyform.Fetcher{"greenhouse": failing}}
+
+	if _, err := c.Submit(context.Background(), autoapply.Claimed{Provider: "greenhouse"}, nil); err == nil {
+		t.Fatal("Submit: want an error for a transient schema-fetch failure, got nil")
 	}
 }
