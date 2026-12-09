@@ -177,7 +177,7 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 		// The platform answered 404 for the posting and no stored form stands in for it: the
 		// same closed posting renderedHTML recognises from Greenhouse's redirect.
 		if errors.Is(err, applyform.ErrPostingGone) {
-			return autoapply.SidecarResult{Status: autoapply.StatusParked, Reason: string(reasonPostingClosed)}, nil
+			return autoapply.SidecarResult{Status: autoapply.StatusJobClosed, Reason: autoapply.ReasonJobClosed}, nil
 		}
 		return autoapply.SidecarResult{}, fmt.Errorf("fetch %s schema: %w", claimed.Provider, err)
 	}
@@ -426,9 +426,10 @@ func (c *Client) renderResumeToTempFile(ctx context.Context, claimed autoapply.C
 }
 
 // unscannableFormResult reports whether err is renderedHTML's classified outcome for a form
-// it could not scan that no later attempt can change — a closed posting or a reCAPTCHA-gated
-// form — and if so the parked result Submit returns instead of a plain error. A form that
-// merely never appeared (reasonUnrecognizedLayout) is NOT parked: it stays an ordinary error,
+// it could not scan that Submit answers with a verdict rather than a plain error — a closed
+// posting (StatusJobClosed: the runner withdraws the attempt) or a reCAPTCHA-gated form
+// (StatusParked: it stays for a person to look at) — and if so that result. A form that
+// merely never appeared (reasonUnrecognizedLayout) gets neither: it stays an ordinary error,
 // so the runner retries it on the transient-failure budget and dead-letters it, with the page
 // in last_error, only when every attempt timed out. Pure, so it is unit-testable without a
 // browser.
@@ -437,7 +438,11 @@ func unscannableFormResult(err error) (autoapply.SidecarResult, bool) {
 	if !errors.As(err, &unscannable) || unscannable.reason == reasonUnrecognizedLayout {
 		return autoapply.SidecarResult{}, false
 	}
-	return autoapply.SidecarResult{Status: autoapply.StatusParked, Reason: string(unscannable.reason)}, true
+	status := autoapply.StatusParked
+	if unscannable.reason == reasonPostingClosed {
+		status = autoapply.StatusJobClosed
+	}
+	return autoapply.SidecarResult{Status: status, Reason: string(unscannable.reason)}, true
 }
 
 // mergedFromAPIOnly builds a merged-field list straight from the platform's declared schema,

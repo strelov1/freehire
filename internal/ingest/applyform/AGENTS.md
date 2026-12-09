@@ -50,7 +50,11 @@ on the job page. Providers: greenhouse, ashby, workable, lever, dover. Queue dra
   quarter-million postings there are thousands the employer took down; retried, each burns
   its attempts and dead-letters, and a queue steadily accumulating dead letters is
   indistinguishable from a broken one. Ashby reports an absent posting as 200 + null, which
-  is converted to `ErrPostingGone` too (fetch.go:237-242).
+  is converted to `ErrPostingGone` too (fetch.go:237-242) — but only when the response
+  carries no GraphQL `errors`. A null field WITH execution errors is an upstream failure
+  answered 200, and is an ordinary retryable error: `ErrPostingGone` is acted on
+  destructively downstream (auto-apply withdraws the attempt), so it must mean only a
+  confirmed closure.
 - **429 → defer, not fail.** A rate limit says nothing about the posting, so the capture
   that drew it is put back with no attempt charged (`outbox.Deferred`), the rest of that
   wave's captures from the same provider are deferred without a request, and every later

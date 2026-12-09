@@ -26,6 +26,10 @@ type fakeStore struct {
 	failCaptchaMax int
 	failErr        error
 	uncertain      []int64
+
+	withdrawn    []int64
+	withdrawnWhy []string
+	withdrawErr  error
 }
 
 func (f *fakeStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error) {
@@ -82,6 +86,15 @@ func (f *fakeStore) Fail(ctx context.Context, queueID int64, errMsg string, maxA
 	f.failMax = maxAttempts
 	f.failMsg = errMsg
 	return f.failAttempts[queueID] >= maxAttempts, nil
+}
+
+func (f *fakeStore) Withdraw(ctx context.Context, c Claimed, reason string) error {
+	if f.withdrawErr != nil {
+		return f.withdrawErr
+	}
+	f.withdrawn = append(f.withdrawn, c.QueueID)
+	f.withdrawnWhy = append(f.withdrawnWhy, reason)
+	return nil
 }
 
 func (f *fakeStore) DeadLetterUncertain(ctx context.Context, queueID int64, reason string) error {
@@ -321,6 +334,11 @@ func TestRunDegradedOnDeadLetterOrTotalFailure(t *testing.T) {
 		{"a dead letter", RunStats{Applied: 5, DeadLettered: 1}, true},
 		{"failed everything", RunStats{Failed: 3}, true},
 		{"failed some, applied some", RunStats{Applied: 2, Failed: 1}, false},
+		// A withdrawal is a healthy outcome: the board closed the posting and the attempt was
+		// retired. Paired with a transient failure it is not "everything failed" — counting it
+		// so would page someone for a run that did its job.
+		{"withdrew one, another failed", RunStats{Withdrawn: 1, Failed: 1}, false},
+		{"only withdrew", RunStats{Withdrawn: 2}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -328,5 +346,45 @@ func TestRunDegradedOnDeadLetterOrTotalFailure(t *testing.T) {
 				t.Errorf("Degraded() = %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+// A posting the board reports closed is withdrawn, not parked and not failed. A park asks
+// the candidate for new data nobody can supply for a job that no longer exists; a failure
+// spends a retry budget on a posting that will never reopen. Withdrawal is what
+// CancelAutoApplyEntriesForClosedJobs already does for attempts whose job our own catalogue
+// closed — the board's own word is the same fact, seen earlier.
+func TestRunWithdrawsAClosedPosting(t *testing.T) {
+	store := &fakeStore{waves: [][]Claimed{{{QueueID: 31, UserID: 10, JobID: 100}}}}
+	sidecar := &fakeSidecar{result: SidecarResult{Status: StatusJobClosed, Reason: "posting_closed"}}
+
+	stats, err := Run(context.Background(), store, &fakeAnswers{answers: map[string]string{}}, sidecar, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(store.withdrawn) != 1 || store.withdrawn[0] != 31 {
+		t.Errorf("Store.Withdraw calls = %v, want [31]", store.withdrawn)
+	}
+	if len(store.parked) != 0 || len(store.failed) != 0 || len(store.uncertain) != 0 {
+		t.Errorf("parked=%v failed=%v uncertain=%v, want none of them for a closed posting", store.parked, store.failed, store.uncertain)
+	}
+	// Not Degraded: the employer closed the job; nothing on our side is wrong.
+	if stats.Degraded() {
+		t.Errorf("stats = %+v, want not Degraded for a withdrawn attempt", stats)
+	}
+}
+
+// A withdrawal whose write fails is not silently lost: it counts as failed, so the run
+// alerts and the row stays as it is (blocked by nothing, claimable again after its lease).
+func TestRunReportsAFailedWithdrawalWrite(t *testing.T) {
+	store := &fakeStore{waves: [][]Claimed{{{QueueID: 32, UserID: 10, JobID: 100}}}, withdrawErr: errors.New("db down")}
+	sidecar := &fakeSidecar{result: SidecarResult{Status: StatusJobClosed}}
+
+	stats, err := Run(context.Background(), store, &fakeAnswers{answers: map[string]string{}}, sidecar, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !stats.Degraded() {
+		t.Errorf("stats = %+v, want Degraded when the withdrawal write failed", stats)
 	}
 }
