@@ -27,23 +27,34 @@ func (ix *Index) match(filter any) (*roaring.Bitmap, error) {
 func (ix *Index) evalTop(filter any) (*roaring.Bitmap, error) {
 	switch f := filter.(type) {
 	case string:
-		return ix.evalFragment(f)
+		return ix.cachedFragment(f)
 	case []string:
-		return ix.evalAll(len(f), func(i int) (*roaring.Bitmap, error) { return ix.evalFragment(f[i]) })
+		return ix.evalAll(len(f), func(i int) (*roaring.Bitmap, error) { return ix.cachedFragment(f[i]) })
 	case [][]string:
-		return ix.evalAll(len(f), func(i int) (*roaring.Bitmap, error) { return ix.evalGroup(f[i]) })
+		return ix.evalAll(len(f), func(i int) (*roaring.Bitmap, error) { return ix.cachedGroup(f[i]) })
 	case []any:
 		return ix.evalAll(len(f), func(i int) (*roaring.Bitmap, error) {
 			switch g := f[i].(type) {
 			case string:
-				return ix.evalFragment(g)
+				return ix.cachedFragment(g)
 			case []string:
-				return ix.evalGroup(g)
+				return ix.cachedGroup(g)
 			}
 			return nil, fmt.Errorf("%w: element %T", ErrUnsupportedFilter, f[i])
 		})
 	}
 	return nil, fmt.Errorf("%w: %T", ErrUnsupportedFilter, filter)
+}
+
+// cachedFragment and cachedGroup evaluate one top-level filter element through the
+// generation's evalCache. The key prefixes keep a one-fragment group and the same bare
+// fragment apart, though both evaluate alike.
+func (ix *Index) cachedFragment(frag string) (*roaring.Bitmap, error) {
+	return ix.cache.get("f\x00"+frag, func() (*roaring.Bitmap, error) { return ix.evalFragment(frag) })
+}
+
+func (ix *Index) cachedGroup(group []string) (*roaring.Bitmap, error) {
+	return ix.cache.get("g\x00"+strings.Join(group, "\x00"), func() (*roaring.Bitmap, error) { return ix.evalGroup(group) })
 }
 
 func (ix *Index) evalAll(n int, one func(int) (*roaring.Bitmap, error)) (*roaring.Bitmap, error) {
