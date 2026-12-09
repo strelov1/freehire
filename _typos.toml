@@ -13,6 +13,8 @@ extend-exclude = [
   # Captured provider responses, verbatim and in the provider's language.
   "internal/ingest/**/testdata/**",
   "cmd/liveness/testdata/**",
+  # Foreign-language vocabulary patterns copied verbatim from the codebase.
+  "internal/platform/regexp/testdata/**",
   "cmd/reindex/testdata/whatjobs_summaries.json",
   "internal/job/jobderive/testdata/workmode/**",
   "extension/lib/fixtures/**",
