@@ -277,25 +277,17 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 	if len(keys) == 0 {
 		return ResolvedField{}, fmt.Sprintf("no known answer source for %q", f.ID), false
 	}
-	sources := withoutOtherPayPeriods(f, answers, keys)
-	value, stated := firstStated(answers, sources)
+	value, stated := firstStated(answers, withoutOtherPayPeriods(f, answers, keys))
 	if !stated {
 		// Named after the most specific key; the others were tried and are empty too.
 		return ResolvedField{}, fmt.Sprintf("candidate has not stated %q", keys[0]), false
 	}
 
-	// A stated fact that fits none of the offered options does not shadow a later source
-	// that does: "Do you have a preferred first name?" (Yes/No) matches the preferred-name
-	// rule, and the candidate's own banked "Yes" to that question must still answer it. Each
-	// candidate value is still checked against the options, so nothing here is guessed.
-	for _, key := range sources {
-		if v := strings.TrimSpace(answers[key]); v != "" {
-			if platformValue, matched := matchOption(f, v); matched {
-				return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: platformValue}, "", true
-			}
-		}
+	platformValue, matched := matchOption(f, value)
+	if !matched {
+		return ResolvedField{}, fmt.Sprintf("answer %q matches none of this field's offered options", value), false
 	}
-	return ResolvedField{}, fmt.Sprintf("answer %q matches none of this field's offered options", value), false
+	return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: platformValue}, "", true
 }
 
 // answerKeysFor returns every answers-map key this field may be answered from, most
@@ -312,7 +304,7 @@ func answerKeysFor(f MergedField) []string {
 	}
 	// An opaque id (a custom question): match its label against the known categories. An id
 	// match is more trustworthy and is never shadowed by this.
-	if key, ok := matchLabelAnswerKey(f.Label); ok && !(len(f.Options) > 0 && freeTextFacts[key]) {
+	if key, ok := matchLabelAnswerKey(f.Label); ok && (len(f.Options) == 0 || !freeTextFacts[key]) {
 		keys = append(keys, key)
 	}
 	// The bank: an answer given to this same question earlier. Last, so a typed fact always
