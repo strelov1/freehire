@@ -375,12 +375,12 @@ func (r *Runner) release(ctx context.Context, subID int64, jobIDs []int64) {
 	}
 }
 
-// expireBatch bounds one ExpireStaleSubscriptionMatches statement, so a large backlog is a run
-// of short statements instead of one long one holding row locks.
-const expireBatch = 5000
+// expireWindow is how many pending matches one ExpireStaleSubscriptionMatches statement
+// scans, so the walk is a run of short statements, each locking only its window's stale rows.
+const expireWindow = 20000
 
-// expireStale takes every stale match out of the pending set, one bounded batch at
-// a time until a batch comes back short, and reports how many it took.
+// expireStale walks the pending set once, one window at a time in index order, takes every
+// stale match out of it, and reports how many it took. The walk ends on a short window.
 //
 // A window under a second is refused rather than run: it becomes a zero-second
 // interval in SQL, and expiry is terminal — every pending match would go stale
@@ -389,20 +389,23 @@ func (r *Runner) expireStale(ctx context.Context) (int, error) {
 	if r.cfg.FreshnessWindow < time.Second {
 		return 0, fmt.Errorf("FreshnessWindow must be at least one second, got %v", r.cfg.FreshnessWindow)
 	}
+	arg := db.ExpireStaleSubscriptionMatchesParams{
+		AfterMatchedAt:   pgtype.Timestamptz{InfinityModifier: pgtype.NegativeInfinity, Valid: true},
+		ScanRows:         expireWindow,
+		LeaseSeconds:     r.cfg.LeaseSeconds,
+		FreshnessSeconds: int32(r.cfg.FreshnessWindow / time.Second), //nolint:gosec // a window of days, far below int32 seconds
+	}
 	total := 0
 	for {
-		n, err := r.store.ExpireStaleSubscriptionMatches(ctx, db.ExpireStaleSubscriptionMatchesParams{
-			LeaseSeconds:     r.cfg.LeaseSeconds,
-			FreshnessSeconds: int32(r.cfg.FreshnessWindow / time.Second),
-			BatchSize:        expireBatch,
-		})
-		total += int(n)
+		res, err := r.store.ExpireStaleSubscriptionMatches(ctx, arg)
+		total += int(res.Expired)
 		if err != nil {
 			return total, err
 		}
-		if n < expireBatch {
+		if res.Scanned < expireWindow {
 			return total, nil
 		}
+		arg.AfterSubscriptionID, arg.AfterMatchedAt, arg.AfterJobID = res.LastSubscriptionID, res.LastMatchedAt, res.LastJobID
 	}
 }
 
