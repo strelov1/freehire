@@ -3,8 +3,6 @@ package atsapply
 import (
 	"slices"
 	"strings"
-
-	"github.com/strelov1/freehire/internal/ingest/applyform"
 )
 
 // This file holds the answers the standard, non-free-text application questions take from
@@ -216,10 +214,20 @@ func resolveEnglishLevel(f MergedField, answers map[string]string) (ResolvedFiel
 // and the more precise signal; the word beside it can be off by a step ("Basic [B1]" on
 // one form, "Basic" is A1 on another).
 func optionRank(label string) (int, bool) {
-	words := strings.Fields(foldOption(label))
+	folded := foldOption(label)
+	words := strings.Fields(folded)
 	for _, word := range words {
 		if len(word) == 2 && word[0] >= 'a' && word[0] <= 'c' && word[1] >= '1' && word[1] <= '2' {
 			return englishLevelRank(word)
+		}
+	}
+	// A multiword level is read whole before any single word, so "Upper Intermediate" is B2
+	// and not the B1 that "intermediate" alone would make it.
+	for _, level := range englishLevelRanks {
+		for _, phrase := range level {
+			if strings.Contains(phrase, " ") && containsAnyWholePhrase(folded, []string{phrase}) {
+				return rankOf(level), true
+			}
 		}
 	}
 	for _, word := range words {
@@ -230,304 +238,14 @@ func optionRank(label string) (int, bool) {
 	return 0, false
 }
 
-// workAuthTerms name a question about the candidate's right to work: authorization,
-// eligibility, a permit, right to work, a visa or sponsorship.
-var workAuthTerms = []string{
-	"authoriz", "authoris", "eligib", "work permit", "permit to work", "right to work",
-	"work visa", "visa", "sponsor", "employment eligibility", "legally entitled to work",
-}
-
-// sponsorshipTerms distinguish "do you NEED sponsorship / a visa" from "are you authorized".
-var sponsorshipTerms = []string{"sponsor", "visa", "work permit"}
-
-// asksSponsorship reports whether a question asks whether the candidate needs sponsorship or
-// a work visa, as opposed to whether they are already allowed to work.
-func asksSponsorship(label string) bool {
-	return containsAnyTerm(label, sponsorshipTerms)
-}
-
-// plainYesNo returns the values of a plain Yes and No pair, when the field offers exactly
-// those two options. A third option ("Unsure", "Other") means the answer would need a
-// judgement this cannot make, and the question parks.
-func plainYesNo(f MergedField) (yes, no string, ok bool) {
-	if len(f.Options) != 2 {
-		return "", "", false
-	}
-	for _, opt := range f.Options {
-		switch foldOption(opt.Label) {
-		case "yes":
-			yes = opt.Value
-		case "no":
-			no = opt.Value
-		default:
-			return "", "", false
+// rankOf returns the rank of one of englishLevelRanks' rows.
+func rankOf(level []string) int {
+	for rank, row := range englishLevelRanks {
+		if slices.Equal(row, level) {
+			return rank
 		}
 	}
-	return yes, no, yes != "" && no != ""
-}
-
-// resolveWorkAuth answers a choice about the candidate's right to work from structured facts
-// only:
-//
-//   - "Do you need sponsorship / a visa?" — the candidate's own visa_sponsorship_needed: a
-//     plain Yes/No pair takes its values, and so does a pair of STATEMENTS about sponsorship
-//     ("I require employer sponsorship" / "... and do not require sponsorship"), where the
-//     negated one is "No".
-//   - "Are you authorized to work in [country]?" — authorized_countries, the complete list the
-//     candidate stated, against the posting's countries (Facts): Yes when the posting has one
-//     on the list, No when it has none. The posting's countries must be known: "not on the
-//     list" is the candidate's own statement only against a known country, never a guess.
-//
-// A missing fact parks. No model is ever shown these questions (draftable).
-func resolveWorkAuth(f MergedField, answers map[string]string, facts Facts) (ResolvedField, bool) {
-	if !f.Required || !isWorkAuthLabel(f.Label) {
-		return ResolvedField{}, false
-	}
-	yes, no, ok := plainYesNo(f)
-	// The options can name sponsorship where the question does not ("What is your current work
-	// authorization status in Canada? | I require employer sponsorship | ... do not").
-	sponsorship := asksSponsorship(f.Label)
-	if !ok {
-		yes, no, ok = sponsorshipStatements(f)
-		sponsorship = ok
-	}
-	if !ok {
-		return ResolvedField{}, false
-	}
-	fill := func(value string) (ResolvedField, bool) {
-		return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: value}, true
-	}
-	if sponsorship {
-		switch strings.ToLower(strings.TrimSpace(answers["visa_sponsorship_needed"])) {
-		case "yes":
-			return fill(yes)
-		case "no":
-			return fill(no)
-		}
-		return ResolvedField{}, false
-	}
-	authorized := authorizedSet(answers["authorized_countries"])
-	if len(authorized) == 0 || len(facts.JobCountries) == 0 {
-		return ResolvedField{}, false
-	}
-	if slices.ContainsFunc(facts.JobCountries, func(c string) bool { return authorized[strings.ToLower(c)] }) {
-		return fill(yes)
-	}
-	return fill(no)
-}
-
-// sponsorshipStatements reads a pair of options that state whether the candidate needs
-// sponsorship: the one carrying a negation is "No", the other "Yes". Both must mention
-// sponsorship and differ on it, so two options that both require it, or neither, map to
-// nothing.
-func sponsorshipStatements(f MergedField) (yes, no string, ok bool) {
-	if len(f.Options) != 2 {
-		return "", "", false
-	}
-	var positive, negative string
-	for _, opt := range f.Options {
-		switch {
-		case !asksSponsorship(opt.Label):
-			return "", "", false
-		case isNegative(opt.Label):
-			negative = opt.Value
-		default:
-			positive = opt.Value
-		}
-	}
-	return positive, negative, positive != "" && negative != ""
-}
-
-// authorizedSet parses the authorized_countries answer ("US, BR") into a lookup set.
-func authorizedSet(answer string) map[string]bool {
-	set := map[string]bool{}
-	for code := range strings.SplitSeq(answer, ",") {
-		if code = strings.TrimSpace(code); code != "" {
-			set[strings.ToLower(code)] = true
-		}
-	}
-	return set
-}
-
-// hearAboutTerms name the question about where the candidate found the job. Employers drop
-// their own name into it ("How did you hear about Acme?"), so these match the asking. A
-// follow-up ("If you selected Employee Referral ..., please specify") matches none of them.
-var hearAboutTerms = []string{
-	"how did you hear", "how did you find out", "how did you learn", "how did you first learn",
-	"how did you discover",
-	"where did you hear", "where did you learn about", "where did you find", "how you heard",
-	"what brought you to", "how did you come across", "how did you find this",
-	"como você conheceu", "como voce conheceu", "comment avez-vous connu", "wie sind Sie auf",
-}
-
-// hearAboutSources are offered options that are a job board IN GENERAL, in the words forms
-// use. Only the generic words: a NAMED board ("Indeed", "Glassdoor", "LinkedIn") is not
-// picked, because the candidate came through freehire and picking Indeed would say they
-// saw it there. A substring of the folded label: the option is "Job Board (Indeed, LinkedIn,
-// etc)" — generic in the front, which is what is matched.
-var hearAboutSources = []string{"job board", "job portal", "job posting", "job site", "job website"}
-
-// resolveHearAbout answers where the candidate found the job: a select takes the form's
-// job-board option, else its "Other", else the employer's own website option; free text
-// answers "Job board". One option of a kind, and nothing of a kind → false, so the question
-// is left to the candidate. freehire.me is a job board, which is what makes this a fact
-// rather than a story.
-func resolveHearAbout(f MergedField, answers map[string]string) (ResolvedField, bool) {
-	if !f.Required || !containsAnyTerm(f.Label, hearAboutTerms) {
-		return ResolvedField{}, false
-	}
-	fill := func(value string) (ResolvedField, bool) {
-		return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: value}, true
-	}
-	if len(f.Options) == 0 {
-		return fill("Job board")
-	}
-	for _, pick := range []func(applyform.Option) bool{
-		func(o applyform.Option) bool { return containsAnyTerm(o.Label, hearAboutSources) },
-		func(o applyform.Option) bool { return foldOption(o.Label) == "other" },
-		func(o applyform.Option) bool {
-			return containsAnyTerm(o.Label, []string{"website", "career site", "career page"})
-		},
-	} {
-		value, ok := soleOption(f.Options, pick)
-		if ok {
-			return fill(value)
-		}
-	}
-	return ResolvedField{}, false
-}
-
-// soleOption returns the value of the one option matching pick, when exactly one does.
-func soleOption(options []applyform.Option, pick func(applyform.Option) bool) (string, bool) {
-	var value string
-	matches := 0
-	for _, opt := range options {
-		if pick(opt) {
-			value, matches = opt.Value, matches+1
-		}
-	}
-	return value, matches == 1
-}
-
-// residencyTerms mark a relocation question that also asks where the candidate lives now
-// ("Are you based in Munich or willing to relocate?"): a "No" would then claim they are not
-// based there, which no preference states.
-var residencyTerms = []string{"based", "reside", "resides", "residing", "resident", "location", "located", "live", "living", "local"}
-
-// resolveWorkMode answers a relocation or on-site question from the job-search profile's
-// explicit preferences (screening_answers.willing_to_relocate; location_preferences.
-// work_modes), and only a plain Yes/No one:
-//
-//   - relocation: the candidate's own stated willingness, unless the question also asks
-//     where they live;
-//   - on-site / hybrid: "No" when the accepted modes exclude both, "Yes" when they include
-//     the asked mode — unless the question fixes a schedule ("3 days a week"), which an
-//     accepted mode does not commit the candidate to.
-//
-// No preference stated parks, as before. "Comfortable working remotely?" is not an on-site
-// question and is left alone.
-func resolveWorkMode(f MergedField, answers map[string]string) (ResolvedField, bool) {
-	if !f.Required {
-		return ResolvedField{}, false
-	}
-	yes, no, ok := plainYesNo(f)
-	if !ok {
-		return ResolvedField{}, false
-	}
-	fill := func(value string) (ResolvedField, bool) {
-		return ResolvedField{ID: f.ID, Kind: f.Kind, Multi: f.Multi, Value: value}, true
-	}
-	label := strings.ToLower(f.Label)
-	if strings.Contains(label, "relocat") && !containsAnyWholePhrase(f.Label, residencyTerms) && !containsAnyTerm(label, []string{"commut"}) {
-		// The screening answer first (the candidate's own yes/no for application forms, and one
-		// they can withdraw); an OPEN job-search preference states "yes" when they gave none.
-		// It never states "no": a closed flag with no destinations chosen is not a refusal.
-		switch strings.ToLower(strings.TrimSpace(answers["willing_to_relocate"])) {
-		case "yes":
-			return fill(yes)
-		case "no":
-			return fill(no)
-		}
-		if strings.EqualFold(strings.TrimSpace(answers["relocation_open"]), "yes") {
-			return fill(yes)
-		}
-		return ResolvedField{}, false
-	}
-
-	// A split week ("4 days from the office and 1 day per week from home") is a hybrid ask
-	// without the word.
-	asksHybrid := strings.Contains(label, "hybrid") || (containsAnyTerm(label, []string{"office", "on-site", "onsite"}) && strings.Contains(label, "home"))
-	asksOnsite := containsAnyTerm(label, onsiteTerms[:len(onsiteTerms)-1])
-	if !asksHybrid && !asksOnsite {
-		return ResolvedField{}, false
-	}
-	var modes []string
-	for mode := range strings.SplitSeq(answers["work_modes"], ",") {
-		if mode = foldOption(mode); mode != "" {
-			modes = append(modes, mode)
-		}
-	}
-	if len(modes) == 0 {
-		return ResolvedField{}, false
-	}
-	accepted := func(mode string) bool { return slices.Contains(modes, mode) }
-	// Relocation, commuting or travel beside the mode: a mode preference states none of them, so
-	// even the refusal parks — "No" to "willing to relocate or commute" would refuse the
-	// relocation.
-	if containsAnyTerm(label, []string{"relocat", "commut", "travel", "transport"}) {
-		return ResolvedField{}, false
-	}
-	// The accepted modes are an explicit closed list (remote | hybrid | onsite): a mode not
-	// on it is declined outright — a schedule or a named place makes no difference, the
-	// candidate does not accept the mode at all.
-	if !(asksOnsite && accepted("onsite")) && !(asksHybrid && accepted("hybrid")) {
-		// An office ask a hybrid-accepting candidate could satisfy either way is not declined:
-		// "2 days from the office" may be the very hybrid they accept. Only a plainly
-		// full-time on-site ask is a refusal.
-		if accepted("hybrid") && asksOnsite && !strings.Contains(label, "hybrid") &&
-			!containsAnyTerm(label, []string{"fully", "100%", "full-time", "no remote", "not remote", "every day"}) {
-			return ResolvedField{}, false
-		}
-		return fill(no)
-	}
-	// A "Yes" commits to more than the mode when the question also fixes a schedule ("3 days a
-	// week", "the listed schedule"), names a place or the employer ("on-site in Fort Worth,
-	// Texas"; any capitalised word that is not sentence-initial), or points at the job
-	// description: accepting on-site says nothing about any of that.
-	if containsAnyTerm(label, append(slices.Clone(scheduleTerms), "job description", "the listed")) || hasProperNoun(f.Label) {
-		return ResolvedField{}, false
-	}
-	return fill(yes)
-}
-
-// scheduleTerms fix how often, or when, the candidate would be on site.
-var scheduleTerms = []string{"days a week", "days per week", "days each week", "days from the", "day a week",
-	"times a week", "days a month", "mondays", "tuesdays", "wednesdays", "thursdays", "fridays", "mon,", "tue",
-	"schedule", "a minimum of", "at least"}
-
-// hasProperNoun reports whether text carries a capitalised word that is not the first word
-// of a sentence: a named place or employer ("in Fort Worth, Texas", "at our Miami office",
-// "the Awin office"). The first word of a sentence is capitalised whatever it is, and so is
-// a lone "I".
-func hasProperNoun(text string) bool {
-	sentenceStart := true
-	for _, raw := range strings.Fields(text) {
-		word := strings.Trim(raw, ",.;:!?'\"()")
-		if sentenceStart || word == "I" {
-			sentenceStart = isSentenceEnd(raw)
-			continue
-		}
-		if len(word) >= 3 && word[0] >= 'A' && word[0] <= 'Z' && !strings.ContainsAny(word[1:], "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
-			return true
-		}
-		sentenceStart = isSentenceEnd(raw)
-	}
-	return false
-}
-
-// isSentenceEnd reports whether a word ends a sentence, so the next one is sentence-initial.
-func isSentenceEnd(word string) bool {
-	return strings.HasSuffix(word, ".") || strings.HasSuffix(word, "!") || strings.HasSuffix(word, "?") || strings.HasSuffix(word, ":")
+	return 0
 }
 
 // resolveStandard answers, from a structured fact, the standard questions keyed by their
@@ -573,6 +291,14 @@ func resolveStandard(f MergedField, answers map[string]string, facts Facts) (res
 		return ResolvedField{}, "the form offers no option matching the candidate's stated English level", false
 	}
 	return ResolvedField{}, "", false
+}
+
+// isStandardLabel reports whether a label is one of this file's categories — whether or not a
+// fact answers it. draftable and bankedChoice refuse them all: a standard question is
+// answered by its fact or parks, and the model must not undo the park with a guess.
+func isStandardLabel(label string) bool {
+	return isWorkModeLabel(label) || isWorkAuthLabel(label) || isDemographicLabel(label) ||
+		isEnglishLevelLabel(label) || containsAnyTerm(label, hearAboutTerms)
 }
 
 // isWorkModeLabel reports whether a question is a relocation or an on-site/hybrid ask —

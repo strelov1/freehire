@@ -67,8 +67,7 @@ func draftable(f MergedField) bool {
 	}
 	// isWorkModeLabel with it: a relocation or on-site ask parks unless the candidate's stated
 	// preferences answer it (standard.go). The model must not turn it into a "Yes".
-	return !isSensitiveLabel(f.Label) && !isGeographyLabel(f.Label) &&
-		!isWorkModeLabel(f.Label) && !isWorkAuthLabel(f.Label)
+	return !isSensitiveLabel(f.Label) && !isGeographyLabel(f.Label) && !isStandardLabel(f.Label)
 }
 
 // bankedChoice returns the answer the candidate banked for an option field when that answer
@@ -77,7 +76,7 @@ func draftable(f MergedField) bool {
 // and an unlabeled or sensitive question never reaches the model even to map the candidate's
 // own words: an unlabeled one cannot be verified non-sensitive, as in draftable.
 func bankedChoice(f MergedField, answers map[string]string) (string, bool) {
-	if len(f.Options) == 0 || f.Label == "" || isSensitiveLabel(f.Label) || isWorkModeLabel(f.Label) {
+	if len(f.Options) == 0 || f.Label == "" || isSensitiveLabel(f.Label) || isStandardLabel(f.Label) {
 		return "", false
 	}
 	bankKey, ok := matchBankAnswerKey(f)
