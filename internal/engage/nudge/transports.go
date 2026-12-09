@@ -78,7 +78,7 @@ func (n telegramCopy) render(ms []Message) string {
 
 // batchHeadline is the one line saying what this batch is about. It holds only a
 // count, so nothing is escaped.
-func (n telegramCopy) batchHeadline(kind string, count int) string {
+func (n telegramCopy) batchHeadline(kind Kind, count int) string {
 	switch kind {
 	case KindFollowUp:
 		return fmt.Sprintf("👋 <b>%d</b> of your applications have gone quiet. Worth a follow-up?", count)
@@ -118,7 +118,7 @@ func (n telegramCopy) jobLine(m Message) string {
 
 // moreLine is the overflow tail, or "" when nothing is omitted. It leads where the
 // batch's own call to action leads.
-func (n telegramCopy) moreLine(more int, kind string) string {
+func (n telegramCopy) moreLine(more int, kind Kind) string {
 	if more <= 0 {
 		return ""
 	}
@@ -126,7 +126,7 @@ func (n telegramCopy) moreLine(more int, kind string) string {
 }
 
 // batchURL is where a batch sends the reader, per batchDestination.
-func (n telegramCopy) batchURL(kind string) string {
+func (n telegramCopy) batchURL(kind Kind) string {
 	path, _ := batchDestination(kind)
 	return n.origin + path
 }
@@ -134,7 +134,7 @@ func (n telegramCopy) batchURL(kind string) string {
 // batchDestination decides where a batch of `kind` leads and what the action is
 // called: the tracking board, or the saved list for job-closed. Both channels read
 // it, so they never point different ways.
-func batchDestination(kind string) (path, label string) {
+func batchDestination(kind Kind) (path, label string) {
 	if kind == KindJobClosed {
 		return "/my/activity", "Open your saved jobs"
 	}
@@ -255,7 +255,7 @@ var batchTemplate = template.Must(mailtpl.Partials().New("nudge-batch").Parse(`
 {{template "button" (mailLink .URL .CTA)}}`))
 
 // renderBatch builds the multi-nudge mail for one kind.
-func (n emailCopy) renderBatch(kind string, ms []Message, unsubscribe string) (subject, htmlBody, textBody string, err error) {
+func (n emailCopy) renderBatch(kind Kind, ms []Message, unsubscribe string) (subject, htmlBody, textBody string, err error) {
 	shown, more := notify.Listed(ms)
 	rows := make([]mailtpl.Job, 0, len(shown))
 	for _, m := range shown {
@@ -295,7 +295,7 @@ func (n emailCopy) renderBatch(kind string, ms []Message, unsubscribe string) (s
 }
 
 // batchCopy is the per-kind wording for a batch of `count` nudges.
-func (n emailCopy) batchCopy(kind string, count int) (subject, head, pre, lead string) {
+func (n emailCopy) batchCopy(kind Kind, count int) (subject, head, pre, lead string) {
 	switch kind {
 	case KindFollowUp:
 		return fmt.Sprintf("Time to follow up on %d applications", count),
@@ -347,7 +347,7 @@ func (n emailCopy) batchCopy(kind string, count int) (subject, head, pre, lead s
 
 // batchCTA is the mail's single action, per batchDestination, tagged with an email
 // UTM source.
-func (n emailCopy) batchCTA(kind string) (url, label string) {
+func (n emailCopy) batchCTA(kind Kind) (url, label string) {
 	path, label := batchDestination(kind)
 	return n.origin + path + "?utm_source=email&utm_medium=email", label
 }
@@ -362,7 +362,7 @@ func (n emailCopy) jobURL(m Message) string {
 
 // stoppedAttempt is a kind whose job links open the application chat, where a stopped
 // auto-apply attempt is answered and retried, rather than the job page.
-func stoppedAttempt(kind string) bool {
+func stoppedAttempt(kind Kind) bool {
 	return kind == KindAutoApplyBlocked || kind == KindAutoApplyFailed
 }
 

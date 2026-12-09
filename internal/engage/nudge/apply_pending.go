@@ -23,7 +23,7 @@ func (r *Runner) matchApplyPending(ctx context.Context, stats *Stats) error {
 			continue // defensive: the query's JOIN already guarantees it is set
 		}
 		affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
-			UserID: p.UserID, JobID: p.JobID.Int64, Kind: KindApplyPending,
+			UserID: p.UserID, JobID: p.JobID.Int64, Kind: string(KindApplyPending),
 			EpisodeKey: p.CreatedAt,
 		})
 		if err != nil {
@@ -36,7 +36,7 @@ func (r *Runner) matchApplyPending(ctx context.Context, stats *Stats) error {
 
 // withoutOptIn reports the kinds sent without the nudge opt-in: each answers something the
 // candidate started themselves (an auto-apply attempt, an application they prepared).
-func withoutOptIn(kind string) bool {
+func withoutOptIn(kind Kind) bool {
 	return isAutoApplyOutcome(kind) || kind == KindApplyPending
 }
 
