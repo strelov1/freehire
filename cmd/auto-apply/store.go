@@ -217,8 +217,9 @@ func (s *dbStore) ClaimForPreview(ctx context.Context, batch, leaseSeconds int) 
 // it asks the candidate nothing (unless they confirm each one), and otherwise records the
 // ready-for-review notification (sent here, not at tailor-completion, so the
 // candidate never lands on an empty screen). pgx.ErrNoRows means a stale or retried pass lost
-// the race to an already-decided entry; see SetAutoApplyResolvedPreview's guard.
-func (s *dbStore) SetPreview(ctx context.Context, queueID int64, preview autoapply.ResolvedPreview) error {
+// the race to an already-decided entry or to a later claim; see SetAutoApplyResolvedPreview's guard.
+func (s *dbStore) SetPreview(ctx context.Context, c autoapply.Claimed, preview autoapply.ResolvedPreview) error {
+	queueID := c.QueueID
 	payload, err := json.Marshal(preview)
 	if err != nil {
 		return fmt.Errorf("encode resolved preview: %w", err)
@@ -226,6 +227,7 @@ func (s *dbStore) SetPreview(ctx context.Context, queueID int64, preview autoapp
 	row, err := s.q.SetAutoApplyResolvedPreview(ctx, db.SetAutoApplyResolvedPreviewParams{
 		ID: queueID, ResolvedPreview: payload, NoQuestions: !preview.AsksCandidate(),
 		PreviewVersion: atsapply.PreviewResolverVersion,
+		ClaimedAt:      pgtype.Timestamptz{Time: c.ClaimedAt, Valid: !c.ClaimedAt.IsZero()},
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

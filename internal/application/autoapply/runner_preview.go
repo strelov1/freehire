@@ -17,8 +17,9 @@ type PreviewStore interface {
 	// ClaimForPreview leases up to batch entries that have a tailored CV and no resolved
 	// preview yet.
 	ClaimForPreview(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error)
-	// SetPreview persists the resolved answer preview for one entry.
-	SetPreview(ctx context.Context, queueID int64, preview ResolvedPreview) error
+	// SetPreview persists the resolved answer preview for one entry, fenced on c.ClaimedAt: a
+	// claim that has since been taken over writes nothing.
+	SetPreview(ctx context.Context, c Claimed, preview ResolvedPreview) error
 	// Park records an attempt whose form could not be previewed at all (a captcha-gated
 	// provider, an unscannable page): the same write as Store.Park, since the real submission
 	// would hit the identical outcome, so sharing blocked_at is correct.
@@ -123,7 +124,7 @@ func (rn *previewRun) process(ctx context.Context, c Claimed) outbox.Outcome {
 		}
 		return outbox.Discarded
 	}
-	if err := rn.store.SetPreview(ctx, c.QueueID, result.Preview); err != nil {
+	if err := rn.store.SetPreview(ctx, c, result.Preview); err != nil {
 		return rn.fail(ctx, c, fmt.Errorf("persist resolved preview: %w", err))
 	}
 	return outbox.Succeeded

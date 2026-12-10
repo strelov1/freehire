@@ -231,7 +231,7 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 		}
 		// Twice: a re-tailor recomputes the preview, and must not notify again.
 		for range 2 {
-			if err := store.SetPreview(ctx, queueID, preview); err != nil {
+			if err := store.SetPreview(ctx, autoapply.Claimed{QueueID: queueID}, preview); err != nil {
 				t.Fatalf("SetPreview: %v", err)
 			}
 		}
@@ -271,7 +271,7 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 				t.Fatal(err)
 			}
 			queueID := insertTailoredQueueRowForTest(t, pool, user, insertJobForTest(t, pool, fmt.Sprintf("preview-auto-job-%v", confirmEach)))
-			if err := store.SetPreview(ctx, queueID, preview); err != nil {
+			if err := store.SetPreview(ctx, autoapply.Claimed{QueueID: queueID}, preview); err != nil {
 				t.Fatalf("SetPreview: %v", err)
 			}
 			var decision *string
@@ -299,7 +299,7 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 		}
 
 		preview := autoapply.ResolvedPreview{Fields: []autoapply.PreviewField{{Label: "First name", Value: "Ada"}}}
-		if err := store.SetPreview(ctx, queueID, preview); err != nil {
+		if err := store.SetPreview(ctx, autoapply.Claimed{QueueID: queueID}, preview); err != nil {
 			t.Fatalf("SetPreview: %v", err)
 		}
 

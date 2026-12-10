@@ -41,14 +41,14 @@ func (f *fakePreviewStore) ClaimForPreview(ctx context.Context, batch, leaseSeco
 	return f.waves[f.calls-1], nil
 }
 
-func (f *fakePreviewStore) SetPreview(ctx context.Context, queueID int64, preview ResolvedPreview) error {
+func (f *fakePreviewStore) SetPreview(ctx context.Context, c Claimed, preview ResolvedPreview) error {
 	if f.setPreviewErr != nil {
 		return f.setPreviewErr
 	}
 	if f.setPreview == nil {
 		f.setPreview = map[int64]ResolvedPreview{}
 	}
-	f.setPreview[queueID] = preview
+	f.setPreview[c.QueueID] = preview
 	return nil
 }
 
