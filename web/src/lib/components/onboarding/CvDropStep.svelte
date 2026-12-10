@@ -79,6 +79,16 @@
       />
       <Button type="submit" variant="primary" disabled={linkedInUrl.trim() === ''}>Import</Button>
     </div>
+    <!-- LinkedIn sends a signed-in member from /in/me/ to their own profile, whose address
+         they copy back here; sign-in with LinkedIn does not give us that address. -->
+    <!-- eslint-disable svelte/no-navigation-without-resolve -- an external page -->
+    <a
+      href="https://www.linkedin.com/in/me/"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="self-start text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >Don't know your link? Open your LinkedIn profile and copy its address</a
+    ><!-- eslint-enable svelte/no-navigation-without-resolve -->
   </form>
   <div class="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
     <span class="h-px flex-1 bg-border"></span>or use your CV<span class="h-px flex-1 bg-border"></span>
