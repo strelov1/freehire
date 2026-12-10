@@ -6,7 +6,7 @@
 -- icims sweep (250k open rows) reads ~230k heap pages, almost all to drop rows of boards the
 -- run did not cover. With external_id and is_private in INCLUDE the filter runs on the index
 -- (jobs is ~99% all-visible, so an index-only scan) and the heap is read only for the rows
--- that pass it. 0334 drops the old index, which this one covers for every query that used it
+-- that pass it. 0335 drops the old index, which this one covers for every query that used it
 -- (the ghost cross-check keyset walk among them).
 --
 -- APPLY TO PROD BY HAND BEFORE DEPLOY, in a quiet window: the build reads the whole jobs heap

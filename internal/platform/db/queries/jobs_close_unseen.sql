@@ -149,7 +149,7 @@ SELECT count(*) FROM closed;
 -- needs each row's ctid, so Postgres visits the jobs heap for every row it reads, and the
 -- board filter would read every open row of the provider on the heap (~190 MB a call on prod,
 -- most of it rows of boards this run did not cover). hit, with no lock, walks the provider's
--- open rows on jobs_source_id_open_extid_idx (migration 0333), which carries external_id and
+-- open rows on jobs_source_id_open_extid_idx (migration 0334), which carries external_id and
 -- is_private, so the board filter runs index-only; it also drops rows seen since the cutoff.
 -- MATERIALIZED keeps the planner from folding it back into the locking scan. cand then reads
 -- and locks only those rows, and repeats every predicate so the lock's recheck of the latest
