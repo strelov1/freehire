@@ -252,7 +252,11 @@ describe('/onboarding', () => {
     // The ATS scorecard: score, band, what to fix, the full check.
     expect(screen.getByRole('img', { name: 'ATS score 64 out of 100, Fair' })).toBeTruthy();
     expect(screen.getByText('Quantify results')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Check your CV in detail/ }).getAttribute('href')).toBe('/roast');
+    // The full report opens in place, from the CV already read: no second upload on /roast.
+    expect(screen.queryByText('Overall ATS score')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: /Check your CV in detail/ }));
+    expect(screen.getByText('Overall ATS score')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Hide the details/ }).getAttribute('aria-expanded')).toBe('true');
     // The product introduction is not part of the results any more.
     expect(screen.queryByRole('heading', { name: 'What helps' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Keep these matches coming' })).toBeNull();
