@@ -39,6 +39,10 @@
       "description": "Public reads. A company detail also returns a page of its open jobs."
     },
     {
+      "name": "Events",
+      "description": "Public reads of upcoming hackathons, conferences, CTFs and programming contests, crawled from public event platforms. Separate from jobs: an event has dates, a format and prizes, and its page keeps answering after it ends."
+    },
+    {
       "name": "Search",
       "description": "Full-text job search with the shared filter vocabulary, facet counts, similar jobs and the reference data behind search."
     },
@@ -5374,6 +5378,282 @@
         },
         "tags": [
           "Employer"
+        ]
+      }
+    },
+    "/events": {
+      "get": {
+        "operationId": "listEvents",
+        "summary": "List upcoming tech events: hackathons, conferences, CTFs, contests.",
+        "description": "Upcoming and running hackathons, conferences, CTFs and programming contests, crawled from\npublic event platforms several times a day. The same event listed on two platforms appears\nonce. Soonest first; `sort=deadline` orders by the nearest registration or CFP close still\nahead. Repeat a facet param to OR its values (`kind=hackathon&kind=ctf`).",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words to match in the title, organizer, themes and summary. (e.g. `ai`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "`hackathon`, `conference`, `ctf`, `contest` or `competition`; repeatable.",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "`online`, `in_person` or `hybrid`; repeatable.",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "description": "Lowercase ISO alpha-2 country of the venue; repeatable. (e.g. `de`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "required": false,
+            "description": "A theme as the source names it; repeatable. (e.g. `Machine Learning/AI`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "open_cfp",
+            "in": "query",
+            "required": false,
+            "description": "`true` keeps only conferences whose call for papers is still open.",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "`start` (default) or `deadline`.",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, 1–100. (e.g. `20`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Rows to skip. (e.g. `0`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TechEvent"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ListMeta"
+                    }
+                  },
+                  "description": "A list: `{\"data\": [...], \"meta\": {...}}`."
+                },
+                "example": {
+                  "data": [
+                    {
+                      "slug": "hack-canada-2027-1a2b3c4d",
+                      "kind": "hackathon",
+                      "title": "Hack Canada 2027",
+                      "url": "https://hackcanada.org",
+                      "source": "mlh",
+                      "starts_at": "2027-01-08T22:00:00Z",
+                      "ends_at": "2027-01-10T22:00:00Z",
+                      "format": "in_person",
+                      "location": "Toronto, Ontario",
+                      "city": "Toronto",
+                      "country": "ca",
+                      "registration_ends_at": null,
+                      "cfp_ends_at": null,
+                      "prize_usd": null,
+                      "themes": [
+                        "Hardware"
+                      ],
+                      "participants": null,
+                      "closed_at": null
+                    }
+                  ],
+                  "meta": {
+                    "total": 1,
+                    "limit": 20,
+                    "offset": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Events"
+        ],
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/events/sitemap": {
+      "get": {
+        "operationId": "eventSitemap",
+        "summary": "List open event slugs for the sitemap.",
+        "description": "Every open event page's slug with its last crawl time, for the sitemap.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TechEventSitemapEntry"
+                      }
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Events"
+        ],
+        "security": [
+          {}
+        ],
+        "x-audience": "hidden"
+      }
+    },
+    "/events/{slug}": {
+      "get": {
+        "operationId": "getEvent",
+        "summary": "Get one tech event.",
+        "description": "One event by slug, also after it is over (`closed_at` is then set). `404` when unknown.",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TechEvent"
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Events"
+        ],
+        "security": [
+          {}
         ]
       }
     },
@@ -40432,6 +40712,185 @@
           }
         },
         "description": "One role of a work history, with everything nameable removed."
+      },
+      "TechEvent": {
+        "type": "object",
+        "required": [
+          "slug",
+          "kind",
+          "title",
+          "url",
+          "source",
+          "starts_at",
+          "ends_at",
+          "format",
+          "registration_ends_at",
+          "cfp_ends_at",
+          "prize_usd",
+          "themes",
+          "participants",
+          "closed_at"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Stable URL key of the event page (`/events/{slug}`)."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`hackathon`, `conference`, `ctf`, `contest` or `competition`."
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "The event's own page, where one registers."
+          },
+          "source": {
+            "type": "string",
+            "description": "Platform it was crawled from (`devpost`, `mlh`, `confstech`, …)."
+          },
+          "summary": {
+            "type": "string",
+            "description": "Plain-text summary, at most a few hundred characters. Absent when the source has none."
+          },
+          "organizer": {
+            "type": "string"
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the source gives no end."
+          },
+          "format": {
+            "type": "string",
+            "description": "`online`, `in_person` or `hybrid`."
+          },
+          "location": {
+            "type": "string",
+            "description": "The venue as the source words it."
+          },
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string",
+            "description": "Lowercase ISO alpha-2, absent when unknown or online."
+          },
+          "registration_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last moment to register or submit, when the source says."
+          },
+          "cfp_url": {
+            "type": "string",
+            "description": "Where to submit a talk (conferences)."
+          },
+          "cfp_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the call for papers closes."
+          },
+          "prize": {
+            "type": "string",
+            "description": "The prize pool as the source words it (`$120,000`)."
+          },
+          "prize_usd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prize pool in US dollars, when it is stated in dollars."
+          },
+          "themes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "participants": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Registered participants, when the source counts them."
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set once the event is over or was withdrawn; its page still answers."
+          }
+        },
+        "description": "A tech event: a hackathon, conference, CTF, programming contest or competition."
+      },
+      "TechEventSitemapEntry": {
+        "type": "object",
+        "required": [
+          "slug",
+          "lastmod"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "lastmod": {
+            "type": "string",
+            "format": "date-time",
+            "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+          }
+        },
+        "description": "One event page in the sitemap."
       },
       "Thread": {
         "type": "object",

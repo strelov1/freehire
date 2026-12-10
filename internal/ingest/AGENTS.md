@@ -16,7 +16,7 @@ reports the whole graph at once, including imports that exist only in test files
 
 ## Packages
 
-`adzunadesc` `applyform` `atsboard` `atsdetect` `boardresolve` `catalogstats` `contribution` `employer` `jdresolve` `linkimport` `linksource` `moderation` `pipeline` `screeninganswers` `sources` `sourcestats` `submission` `sweep` `telegram`
+`adzunadesc` `applyform` `atsboard` `atsdetect` `boardresolve` `catalogstats` `contribution` `employer` `events` `jdresolve` `linkimport` `linksource` `moderation` `pipeline` `screeninganswers` `sources` `sourcestats` `submission` `sweep` `telegram`
 
 ## The service-extraction seam
 
@@ -32,7 +32,7 @@ The two `platform` edges are transport and cost nothing — a separate binary li
 client. The two from `linkimport` are the real seam: importing a job by URL enriches it and
 pushes it to the index inline.
 
-The fifth is a different kind of edge, not part of that crawl-extraction accounting:
+The fifth is a different kind of edge, outside that crawl accounting:
 
 ```
 employer -> identity/accounts

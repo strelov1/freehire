@@ -24,6 +24,7 @@ Base URL: `https://freehire.me/api/v1`
 - [Jobs](#jobs)
 - [Fit](#fit)
 - [Companies](#companies)
+- [Events](#events)
 - [Search](#search)
 - [Company feedback](#company-feedback)
 - [Auth](#auth)
@@ -1631,6 +1632,90 @@ curl "https://freehire.me/api/v1/companies/<slug>/hiring"
     }
   }
 }
+```
+
+## Events
+
+Public reads of upcoming hackathons, conferences, CTFs and programming contests, crawled from public event platforms. Separate from jobs: an event has dates, a format and prizes, and its page keeps answering after it ends.
+
+### `GET /events`
+
+**Auth:** Public
+
+List upcoming tech events: hackathons, conferences, CTFs, contests.
+
+Upcoming and running hackathons, conferences, CTFs and programming contests, crawled from
+public event platforms several times a day. The same event listed on two platforms appears
+once. Soonest first; `sort=deadline` orders by the nearest registration or CFP close still
+ahead. Repeat a facet param to OR its values (`kind=hackathon&kind=ctf`).
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | string | no | Words to match in the title, organizer, themes and summary. (e.g. `ai`) |
+| `kind` | string | no | `hackathon`, `conference`, `ctf`, `contest` or `competition`; repeatable. |
+| `format` | string | no | `online`, `in_person` or `hybrid`; repeatable. |
+| `country` | string | no | Lowercase ISO alpha-2 country of the venue; repeatable. (e.g. `de`) |
+| `theme` | string | no | A theme as the source names it; repeatable. (e.g. `Machine Learning/AI`) |
+| `open_cfp` | string | no | `true` keeps only conferences whose call for papers is still open. |
+| `sort` | string | no | `start` (default) or `deadline`. |
+| `limit` | string | no | Page size, 1–100. (e.g. `20`) |
+| `offset` | string | no | Rows to skip. (e.g. `0`) |
+
+```bash
+curl "https://freehire.me/api/v1/events"
+```
+
+```json
+{
+  "data": [
+    {
+      "slug": "hack-canada-2027-1a2b3c4d",
+      "kind": "hackathon",
+      "title": "Hack Canada 2027",
+      "url": "https://hackcanada.org",
+      "source": "mlh",
+      "starts_at": "2027-01-08T22:00:00Z",
+      "ends_at": "2027-01-10T22:00:00Z",
+      "format": "in_person",
+      "location": "Toronto, Ontario",
+      "city": "Toronto",
+      "country": "ca",
+      "registration_ends_at": null,
+      "cfp_ends_at": null,
+      "prize_usd": null,
+      "themes": [
+        "Hardware"
+      ],
+      "participants": null,
+      "closed_at": null
+    }
+  ],
+  "meta": {
+    "total": 1,
+    "limit": 20,
+    "offset": 0
+  }
+}
+```
+
+### `GET /events/{slug}`
+
+**Auth:** Public
+
+Get one tech event.
+
+One event by slug, also after it is over (`closed_at` is then set). `404` when unknown.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `slug` | string | yes |  |
+
+```bash
+curl "https://freehire.me/api/v1/events/<slug>"
 ```
 
 ## Search

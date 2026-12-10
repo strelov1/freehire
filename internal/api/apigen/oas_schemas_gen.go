@@ -12715,6 +12715,21 @@ func (s *EngagementStatsOK) SetData(val Engagement) {
 }
 
 // A single item: `{"data": ...}`.
+type EventSitemapOK struct {
+	Data []TechEventSitemapEntry `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *EventSitemapOK) GetData() []TechEventSitemapEntry {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *EventSitemapOK) SetData(val []TechEventSitemapEntry) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
 type ExcludeCompanyOK struct {
 	Data Profile `json:"data"`
 }
@@ -14063,6 +14078,21 @@ func (s *GetEmployerVacancyOutboundClicksOK) GetData() EmployerOutboundClicks {
 
 // SetData sets the value of Data.
 func (s *GetEmployerVacancyOutboundClicksOK) SetData(val EmployerOutboundClicks) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
+type GetEventOK struct {
+	Data TechEvent `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *GetEventOK) GetData() TechEvent {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *GetEventOK) SetData(val TechEvent) {
 	s.Data = val
 }
 
@@ -17942,6 +17972,32 @@ func (s *ListEmployerVacanciesOK) GetData() []jx.Raw {
 // SetData sets the value of Data.
 func (s *ListEmployerVacanciesOK) SetData(val []jx.Raw) {
 	s.Data = val
+}
+
+// A list: `{"data": [...], "meta": {...}}`.
+type ListEventsOK struct {
+	Data []TechEvent `json:"data"`
+	Meta ListMeta    `json:"meta"`
+}
+
+// GetData returns the value of Data.
+func (s *ListEventsOK) GetData() []TechEvent {
+	return s.Data
+}
+
+// GetMeta returns the value of Meta.
+func (s *ListEventsOK) GetMeta() ListMeta {
+	return s.Meta
+}
+
+// SetData sets the value of Data.
+func (s *ListEventsOK) SetData(val []TechEvent) {
+	s.Data = val
+}
+
+// SetMeta sets the value of Meta.
+func (s *ListEventsOK) SetMeta(val ListMeta) {
+	s.Meta = val
 }
 
 // A single item: `{"data": ...}`.
@@ -32436,6 +32492,296 @@ func (s *TalentRole) SetCurrent(val OptBool) {
 // SetStack sets the value of Stack.
 func (s *TalentRole) SetStack(val []string) {
 	s.Stack = val
+}
+
+// A tech event: a hackathon, conference, CTF, programming contest or competition.
+// Ref: #/components/schemas/TechEvent
+type TechEvent struct {
+	// Stable URL key of the event page (`/events/{slug}`).
+	Slug string `json:"slug"`
+	// `hackathon`, `conference`, `ctf`, `contest` or `competition`.
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+	// The event's own page, where one registers.
+	URL string `json:"url"`
+	// Platform it was crawled from (`devpost`, `mlh`, `confstech`, …).
+	Source string `json:"source"`
+	// Plain-text summary, at most a few hundred characters. Absent when the source has none.
+	Summary   OptString `json:"summary"`
+	Organizer OptString `json:"organizer"`
+	ImageURL  OptString `json:"image_url"`
+	StartsAt  time.Time `json:"starts_at"`
+	// Null when the source gives no end.
+	EndsAt NilDateTime `json:"ends_at"`
+	// `online`, `in_person` or `hybrid`.
+	Format string `json:"format"`
+	// The venue as the source words it.
+	Location OptString `json:"location"`
+	City     OptString `json:"city"`
+	// Lowercase ISO alpha-2, absent when unknown or online.
+	Country OptString `json:"country"`
+	// Last moment to register or submit, when the source says.
+	RegistrationEndsAt NilDateTime `json:"registration_ends_at"`
+	// Where to submit a talk (conferences).
+	CfpURL OptString `json:"cfp_url"`
+	// When the call for papers closes.
+	CfpEndsAt NilDateTime `json:"cfp_ends_at"`
+	// The prize pool as the source words it (`$120,000`).
+	Prize OptString `json:"prize"`
+	// The prize pool in US dollars, when it is stated in dollars.
+	PrizeUsd NilInt64 `json:"prize_usd"`
+	Themes   []string `json:"themes"`
+	// Registered participants, when the source counts them.
+	Participants NilInt64 `json:"participants"`
+	// Set once the event is over or was withdrawn; its page still answers.
+	ClosedAt NilDateTime `json:"closed_at"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *TechEvent) GetSlug() string {
+	return s.Slug
+}
+
+// GetKind returns the value of Kind.
+func (s *TechEvent) GetKind() string {
+	return s.Kind
+}
+
+// GetTitle returns the value of Title.
+func (s *TechEvent) GetTitle() string {
+	return s.Title
+}
+
+// GetURL returns the value of URL.
+func (s *TechEvent) GetURL() string {
+	return s.URL
+}
+
+// GetSource returns the value of Source.
+func (s *TechEvent) GetSource() string {
+	return s.Source
+}
+
+// GetSummary returns the value of Summary.
+func (s *TechEvent) GetSummary() OptString {
+	return s.Summary
+}
+
+// GetOrganizer returns the value of Organizer.
+func (s *TechEvent) GetOrganizer() OptString {
+	return s.Organizer
+}
+
+// GetImageURL returns the value of ImageURL.
+func (s *TechEvent) GetImageURL() OptString {
+	return s.ImageURL
+}
+
+// GetStartsAt returns the value of StartsAt.
+func (s *TechEvent) GetStartsAt() time.Time {
+	return s.StartsAt
+}
+
+// GetEndsAt returns the value of EndsAt.
+func (s *TechEvent) GetEndsAt() NilDateTime {
+	return s.EndsAt
+}
+
+// GetFormat returns the value of Format.
+func (s *TechEvent) GetFormat() string {
+	return s.Format
+}
+
+// GetLocation returns the value of Location.
+func (s *TechEvent) GetLocation() OptString {
+	return s.Location
+}
+
+// GetCity returns the value of City.
+func (s *TechEvent) GetCity() OptString {
+	return s.City
+}
+
+// GetCountry returns the value of Country.
+func (s *TechEvent) GetCountry() OptString {
+	return s.Country
+}
+
+// GetRegistrationEndsAt returns the value of RegistrationEndsAt.
+func (s *TechEvent) GetRegistrationEndsAt() NilDateTime {
+	return s.RegistrationEndsAt
+}
+
+// GetCfpURL returns the value of CfpURL.
+func (s *TechEvent) GetCfpURL() OptString {
+	return s.CfpURL
+}
+
+// GetCfpEndsAt returns the value of CfpEndsAt.
+func (s *TechEvent) GetCfpEndsAt() NilDateTime {
+	return s.CfpEndsAt
+}
+
+// GetPrize returns the value of Prize.
+func (s *TechEvent) GetPrize() OptString {
+	return s.Prize
+}
+
+// GetPrizeUsd returns the value of PrizeUsd.
+func (s *TechEvent) GetPrizeUsd() NilInt64 {
+	return s.PrizeUsd
+}
+
+// GetThemes returns the value of Themes.
+func (s *TechEvent) GetThemes() []string {
+	return s.Themes
+}
+
+// GetParticipants returns the value of Participants.
+func (s *TechEvent) GetParticipants() NilInt64 {
+	return s.Participants
+}
+
+// GetClosedAt returns the value of ClosedAt.
+func (s *TechEvent) GetClosedAt() NilDateTime {
+	return s.ClosedAt
+}
+
+// SetSlug sets the value of Slug.
+func (s *TechEvent) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetKind sets the value of Kind.
+func (s *TechEvent) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetTitle sets the value of Title.
+func (s *TechEvent) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetURL sets the value of URL.
+func (s *TechEvent) SetURL(val string) {
+	s.URL = val
+}
+
+// SetSource sets the value of Source.
+func (s *TechEvent) SetSource(val string) {
+	s.Source = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *TechEvent) SetSummary(val OptString) {
+	s.Summary = val
+}
+
+// SetOrganizer sets the value of Organizer.
+func (s *TechEvent) SetOrganizer(val OptString) {
+	s.Organizer = val
+}
+
+// SetImageURL sets the value of ImageURL.
+func (s *TechEvent) SetImageURL(val OptString) {
+	s.ImageURL = val
+}
+
+// SetStartsAt sets the value of StartsAt.
+func (s *TechEvent) SetStartsAt(val time.Time) {
+	s.StartsAt = val
+}
+
+// SetEndsAt sets the value of EndsAt.
+func (s *TechEvent) SetEndsAt(val NilDateTime) {
+	s.EndsAt = val
+}
+
+// SetFormat sets the value of Format.
+func (s *TechEvent) SetFormat(val string) {
+	s.Format = val
+}
+
+// SetLocation sets the value of Location.
+func (s *TechEvent) SetLocation(val OptString) {
+	s.Location = val
+}
+
+// SetCity sets the value of City.
+func (s *TechEvent) SetCity(val OptString) {
+	s.City = val
+}
+
+// SetCountry sets the value of Country.
+func (s *TechEvent) SetCountry(val OptString) {
+	s.Country = val
+}
+
+// SetRegistrationEndsAt sets the value of RegistrationEndsAt.
+func (s *TechEvent) SetRegistrationEndsAt(val NilDateTime) {
+	s.RegistrationEndsAt = val
+}
+
+// SetCfpURL sets the value of CfpURL.
+func (s *TechEvent) SetCfpURL(val OptString) {
+	s.CfpURL = val
+}
+
+// SetCfpEndsAt sets the value of CfpEndsAt.
+func (s *TechEvent) SetCfpEndsAt(val NilDateTime) {
+	s.CfpEndsAt = val
+}
+
+// SetPrize sets the value of Prize.
+func (s *TechEvent) SetPrize(val OptString) {
+	s.Prize = val
+}
+
+// SetPrizeUsd sets the value of PrizeUsd.
+func (s *TechEvent) SetPrizeUsd(val NilInt64) {
+	s.PrizeUsd = val
+}
+
+// SetThemes sets the value of Themes.
+func (s *TechEvent) SetThemes(val []string) {
+	s.Themes = val
+}
+
+// SetParticipants sets the value of Participants.
+func (s *TechEvent) SetParticipants(val NilInt64) {
+	s.Participants = val
+}
+
+// SetClosedAt sets the value of ClosedAt.
+func (s *TechEvent) SetClosedAt(val NilDateTime) {
+	s.ClosedAt = val
+}
+
+// One event page in the sitemap.
+// Ref: #/components/schemas/TechEventSitemapEntry
+type TechEventSitemapEntry struct {
+	Slug    string    `json:"slug"`
+	Lastmod time.Time `json:"lastmod"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *TechEventSitemapEntry) GetSlug() string {
+	return s.Slug
+}
+
+// GetLastmod returns the value of Lastmod.
+func (s *TechEventSitemapEntry) GetLastmod() time.Time {
+	return s.Lastmod
+}
+
+// SetSlug sets the value of Slug.
+func (s *TechEventSitemapEntry) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetLastmod sets the value of Lastmod.
+func (s *TechEventSitemapEntry) SetLastmod(val time.Time) {
+	s.Lastmod = val
 }
 
 // TestChangeWebhookNoContent is response for TestChangeWebhook operation.
