@@ -130,6 +130,21 @@ func TestStore_PutRemovesTheObjectWhenTheDeadlineFailsThePointer(t *testing.T) {
 	}
 }
 
+func TestStore_PutKeepsTheObjectAnEarlierPointerNames(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	blobs := newFakeBlobs()
+	repo := &expiringRepo{cancel: cancel}
+	repo.key = "photos/7"
+	s := &Store{blobs: blobs, repo: repo}
+	if _, err := s.Put(ctx, 7, testImage(t)); err == nil {
+		t.Fatal("want the pointer write's error")
+	}
+	if _, ok := blobs.objects["photos/7"]; !ok {
+		t.Fatal("deleted the object the existing pointer names")
+	}
+}
+
 func testImage(t *testing.T) []byte {
 	t.Helper()
 	return encode(t, bands(300, 100, false, red, green, blue), "jpeg")
