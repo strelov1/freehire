@@ -1,6 +1,6 @@
 # internal/ingest
 
-How postings enter the catalogue (and, in `events`, how tech events enter theirs): the source adapters and the crawl pipeline, ATS board recognition, link import, Telegram, apply-form capture — and the manual paths: moderator-authored vacancies, the public submission queue, and a verified employer publishing its own company's vacancies directly (see [employer/AGENTS.md](employer/AGENTS.md)).
+How postings enter the catalogue: the source adapters and the crawl pipeline, ATS board recognition, link import, Telegram, apply-form capture — and the manual paths: moderator-authored vacancies, the public submission queue, and a verified employer publishing its own company's vacancies directly (see [employer/AGENTS.md](employer/AGENTS.md)).
 
 **Layer 7 of 8.**
 
@@ -32,7 +32,7 @@ The two `platform` edges are transport and cost nothing — a separate binary li
 client. The two from `linkimport` are the real seam: importing a job by URL enriches it and
 pushes it to the index inline.
 
-The fifth is a different kind of edge, not part of that crawl-extraction accounting:
+The fifth is a different kind of edge, outside that crawl accounting:
 
 ```
 employer -> identity/accounts
