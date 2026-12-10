@@ -189,23 +189,17 @@ describe('searchSitemap', () => {
 });
 
 describe('eventSitemapPaths', () => {
-  it('lists the landings and every event, dated by the newest crawl', () => {
-    const entries = eventSitemapPaths(
-      ['/events/hackathons'],
-      [
-        { slug: 'a', lastmod: '2026-12-01T00:00:00Z' },
-        { slug: 'b', lastmod: '2026-12-09T00:00:00Z' },
-      ],
-    );
-    expect(entries).toEqual([
-      { path: '/events/hackathons', lastmod: '2026-12-09T00:00:00Z' },
-      { path: '/events/a', lastmod: '2026-12-01T00:00:00Z' },
-      { path: '/events/b', lastmod: '2026-12-09T00:00:00Z' },
+  // Undated: the API's time is the last crawl, not a content change.
+  it('lists the landings and every event, undated', () => {
+    expect(eventSitemapPaths(['/events/hackathons'], ['a', 'b'])).toEqual([
+      { path: '/events/hackathons' },
+      { path: '/events/a' },
+      { path: '/events/b' },
     ]);
   });
 
-  // No events is still a section worth listing; it just has no honest date.
-  it('keeps the landings, undated, when nothing is open', () => {
-    expect(eventSitemapPaths(['/events/ctf'], [])).toEqual([{ path: '/events/ctf', lastmod: undefined }]);
+  // No events is still a section worth listing.
+  it('keeps the landings when nothing is open', () => {
+    expect(eventSitemapPaths(['/events/ctf'], [])).toEqual([{ path: '/events/ctf' }]);
   });
 });

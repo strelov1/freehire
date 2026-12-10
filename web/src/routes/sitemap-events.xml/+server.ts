@@ -11,7 +11,7 @@ export const GET: RequestHandler = async ({ url, fetch }) => {
   const events = await serverApi(fetch).eventSitemap();
   const entries = eventSitemapPaths(
     EVENT_LANDINGS.map((l) => l.path),
-    events,
+    events.map((e) => e.slug),
   );
   return xmlResponse(urlsetXml(entries.map(({ path, lastmod }) => ({ loc: `${url.origin}${path}`, lastmod }))));
 };

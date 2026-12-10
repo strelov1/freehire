@@ -142,6 +142,8 @@ FROM (
         (SELECT y.id FROM events y
           WHERE y.norm_title = x.norm_title
             AND y.id <> x.id
+            AND y.source <> x.source
+            AND y.closed_at IS NULL
             AND y.kind = x.kind
             AND y.starts_at BETWEEN x.starts_at - interval '3 days' AND x.starts_at + interval '3 days'
             AND (y.source_rank, y.id) < (x.source_rank, x.id)
@@ -153,9 +155,11 @@ WHERE e.id = c.id
   AND e.duplicate_of IS DISTINCT FROM c.canonical
 `
 
-// Folds the same event listed by two sources: a row whose normalised title matches a row
-// from a better-ranked source (lower source_rank, then lower id) starting within three
-// days of it points duplicate_of at that row; every other row is its own canonical. Only
+// Folds the same event listed by two sources: a row whose normalised title matches an open
+// row from another, better-ranked source (lower source_rank, then lower id) starting within
+// three days of it points duplicate_of at that row; every other row is its own canonical.
+// A closed row is never a canonical, so an open copy takes over when the preferred one
+// closes; one source's own listings are told apart by external_id, never folded. Only
 // rows whose link changes are written. The table is small (thousands of rows), so a full
 // pass per run is cheap and self-correcting.
 func (q *Queries) LinkDuplicateEvents(ctx context.Context) (int64, error) {
@@ -181,9 +185,10 @@ WHERE closed_at IS NULL
 ORDER BY
     CASE WHEN $7::text = 'deadline'
          THEN COALESCE(
-             CASE WHEN registration_ends_at > now() THEN registration_ends_at END,
-             CASE WHEN cfp_ends_at > now() THEN cfp_ends_at END,
-             starts_at) END,
+             LEAST(  -- LEAST skips NULLs: the earlier of the two closes still ahead
+                 CASE WHEN registration_ends_at > now() THEN registration_ends_at END,
+                 CASE WHEN cfp_ends_at > now() THEN cfp_ends_at END),
+             CASE WHEN starts_at > now() THEN starts_at END) END NULLS LAST,
     starts_at, id
 LIMIT $9 OFFSET $8
 `
@@ -200,8 +205,9 @@ type ListEventsParams struct {
 	Lim       int32    `json:"lim"`
 }
 
-// The public list: open canonical events, soonest first, or by nearest deadline still
-// ahead (the registration or CFP close, else the start) when @sort is 'deadline'. Every filter is optional: an empty
+// The public list: open canonical events, soonest first, or by nearest date still ahead
+// (the earlier future registration or CFP close, else a future start; events with none
+// of those last) when @sort is 'deadline'. Every filter is optional: an empty
 // string or array matches everything. @q is a websearch query over title, organizer,
 // themes and summary.
 func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]Event, error) {

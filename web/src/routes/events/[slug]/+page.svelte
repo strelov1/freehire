@@ -83,7 +83,9 @@
   <Breadcrumbs items={breadcrumbItems} class="mb-4" />
 
   {#if closed}
-    <Alert class="mb-4">This event has ended. Registration is closed.</Alert>
+    <!-- Closed covers an ended event and one its source stopped listing, which may still
+         be ahead: the wording holds for both. -->
+    <Alert class="mb-4">This listing is closed. Check the event page for current details.</Alert>
   {/if}
 
   <div class="flex flex-wrap items-center gap-2">
@@ -164,6 +166,8 @@
         {#if event.cfp_ends_at}
           {cfpOpen ? 'Closes' : 'Closed'}
           <time datetime={event.cfp_ends_at}>{formatEventDay(event.cfp_ends_at, locale())}</time>.
+        {:else if closed}
+          Check the event page for the call for papers.
         {:else}
           Talk submissions are open.
         {/if}

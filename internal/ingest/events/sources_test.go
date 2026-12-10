@@ -16,11 +16,17 @@ import (
 type fakeClient struct {
 	t      *testing.T
 	routes map[string]string
+	fail   map[string]error // URL prefix -> the error it answers with instead
 	hits   []string
 }
 
 func (f *fakeClient) body(url string) (string, error) {
 	f.hits = append(f.hits, url)
+	for prefix, err := range f.fail {
+		if strings.HasPrefix(url, prefix) {
+			return "", err
+		}
+	}
 	for prefix, file := range f.routes {
 		if strings.HasPrefix(url, prefix) {
 			b, err := os.ReadFile("testdata/" + file) //nolint:gosec // a fixture name from the test table
@@ -129,6 +135,34 @@ func TestMLHAllSeasonsFail(t *testing.T) {
 	src := mlh{http: &fakeClient{t: t}, now: time.Now}
 	if _, err := src.Fetch(context.Background()); err == nil {
 		t.Fatal("a run that read no season must fail")
+	}
+}
+
+// A season that errors other than 404 fails the run even when the other season read, so
+// Run skips the unseen sweep instead of closing the events it could not see.
+func TestMLHPartialSeasonOutageFails(t *testing.T) {
+	c := &fakeClient{
+		t:      t,
+		routes: map[string]string{"https://www.mlh.com/seasons/2027/events": "mlh.html"},
+		fail:   map[string]error{"https://www.mlh.com/seasons/2026/": &kit.StatusError{Method: "GET", Code: 500}},
+	}
+	src := mlh{http: c, now: func() time.Time { return day("2026-12-10") }}
+	if _, err := src.Fetch(context.Background()); err == nil {
+		t.Fatal("a season outage must fail the run")
+	}
+}
+
+func TestMLHVenueCityGoesThroughTheDictionary(t *testing.T) {
+	for _, c := range []struct{ in, want string }{{"München", "Munich"}, {"Nowhereville Zzz", ""}} {
+		ev := mlhEvent{ID: "1", Name: "X", StartsAt: "2027-01-08T22:00:00Z", URL: "/x", FormatType: "physical"}
+		ev.VenueAddress = &struct {
+			City    string `json:"city"`
+			Country string `json:"country"`
+		}{City: c.in, Country: "DE"}
+		e, ok := ev.toEvent()
+		if !ok || e.City != c.want || e.Country != "de" {
+			t.Errorf("%q: city %q country %q ok %v", c.in, e.City, e.Country, ok)
+		}
 	}
 }
 

@@ -3,14 +3,18 @@ package events
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"html"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
@@ -78,7 +82,11 @@ func Summarize(s string) string {
 	}
 	cut := strings.LastIndexFunc(s[:maxSummary], unicode.IsSpace)
 	if cut <= 0 {
+		// No space to break at: cut on a character boundary, never inside one.
 		cut = maxSummary
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
 	}
 	return s[:cut] + "…"
 }
@@ -130,4 +138,11 @@ func validSpan(e *Event) {
 	if e.EndsAt != nil && e.EndsAt.Before(e.StartsAt) {
 		e.EndsAt = nil
 	}
+}
+
+// notFound reports a 404 from a source: a page or file that does not exist (yet), which
+// an adapter skips, unlike an outage, which fails the run.
+func notFound(err error) bool {
+	var status *kit.StatusError
+	return errors.As(err, &status) && status.Code == http.StatusNotFound
 }

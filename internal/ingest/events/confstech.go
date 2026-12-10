@@ -2,13 +2,10 @@ package events
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
 // confsTech adapts confs.tech, an MIT-licensed list of developer conferences kept as JSON
@@ -57,8 +54,7 @@ func (s confsTech) Fetch(ctx context.Context) ([]Event, error) {
 			url := "https://raw.githubusercontent.com/tech-conferences/conference-data/main/conferences/" +
 				strconv.Itoa(y) + "/" + topic + ".json"
 			if err := s.http.GetJSON(ctx, url, &confs); err != nil {
-				var status *kit.StatusError
-				if errors.As(err, &status) && status.Code == 404 {
+				if notFound(err) {
 					continue
 				}
 				return nil, fmt.Errorf("confstech: %d/%s: %w", y, topic, err)

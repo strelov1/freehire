@@ -55,23 +55,27 @@ type mlhEvent struct {
 func (s mlh) Fetch(ctx context.Context) ([]Event, error) {
 	year := s.now().UTC().Year()
 	var out []Event
-	var errs []error
+	var missing []error
 	for _, season := range []int{year, year + 1} {
 		page, err := s.http.GetText(ctx, "https://www.mlh.com/seasons/"+strconv.Itoa(season)+"/events")
-		if err != nil {
-			errs = append(errs, fmt.Errorf("mlh: season %d: %w", season, err))
+		if notFound(err) {
+			// A season MLH has not published (or has retired) is no outage.
+			missing = append(missing, fmt.Errorf("mlh: season %d: %w", season, err))
 			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("mlh: season %d: %w", season, err)
 		}
 		evs, err := parseMLHPage(page)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("mlh: season %d: %w", season, err))
-			continue
+			return nil, fmt.Errorf("mlh: season %d: %w", season, err)
 		}
 		out = append(out, evs...)
 	}
-	// Next season's page may not exist yet; only a run that read nothing failed.
-	if len(out) == 0 && len(errs) > 0 {
-		return nil, errors.Join(errs...)
+	// Any other failure fails the run, so Run skips the unseen sweep rather than closing
+	// a season it could not read. Both seasons missing means the pages moved.
+	if len(out) == 0 && len(missing) > 0 {
+		return nil, errors.Join(missing...)
 	}
 	return out, nil
 }
@@ -130,7 +134,9 @@ func (ev mlhEvent) toEvent() (Event, bool) {
 		e.Format = FormatInPerson
 	}
 	if ev.VenueAddress != nil {
-		e.City = ev.VenueAddress.City
+		// Through the dictionary like every place: "München" is stored as Munich, and an
+		// unknown city is left blank.
+		e.City, _ = Place(ev.VenueAddress.City)
 		e.Country = Country(ev.VenueAddress.Country)
 	}
 	if e.Country == "" && e.Format != FormatOnline {

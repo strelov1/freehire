@@ -79,12 +79,11 @@ func TestEventsListDetailAndSitemap(t *testing.T) {
 
 	var one struct {
 		Data struct {
-			Title    string  `json:"title"`
-			EndsAt   *string `json:"ends_at"`
-			ClosedAt *string `json:"closed_at"`
+			Title  string          `json:"title"`
+			EndsAt json.RawMessage `json:"ends_at"`
 		} `json:"data"`
 	}
-	if code := get("/events/ev-2", &one); code != 200 || one.Data.Title != "GopherCon" || one.Data.EndsAt != nil {
+	if code := get("/events/ev-2", &one); code != 200 || one.Data.Title != "GopherCon" || string(one.Data.EndsAt) != "null" {
 		t.Errorf("detail: %d %+v", code, one)
 	}
 	if code := get("/events/missing", nil); code != 404 {

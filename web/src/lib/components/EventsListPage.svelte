@@ -3,7 +3,7 @@
   import { CalendarX } from '@lucide/svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { page } from '$app/state';
+  import { navigating, page } from '$app/state';
   import type { TechEvent } from '#lib/api.js';
   import { EventFilterStore } from '#lib/eventFilters.svelte.js';
   import { setListSearchTarget } from '#lib/listSearch.svelte.js';
@@ -66,6 +66,9 @@
     return data.pageNumber > 1 ? base.replace(' · freehire', ` — page ${data.pageNumber} · freehire`) : base;
   });
   const filtered = $derived(filters.params.size > 0);
+  // Where the loaded list lives — page links go there, so a query-form /events?kind=ctf
+  // pages on as /events/ctf instead of dropping the kind.
+  const listTarget = $derived(eventListHref(filters.applied));
 
   const jsonLd = $derived(
     jsonLdScript([
@@ -103,12 +106,16 @@
   // becomes a real navigation, so `load` lists the new set — from page 1, since the
   // store's params carry no page. A change of kind can change the path too: one landing
   // kind is its landing, anything else is /events. Back/forward and page links arrive
-  // with the address already matching, and pass.
+  // with the address already matching, and pass — unless a navigation to another list
+  // is still loading (select, then clear before it lands): that one is superseded, or
+  // it would land and bring the cleared filter back.
   $effect(() => {
     const next = href(filters.applied);
     untrack(() => {
       const here = eventFiltersFromParams(new URLSearchParams(page.url.search));
-      if (next === href(landingKind ? { ...here, kind: [landingKind] } : here)) return;
+      const pending = navigating.to?.url;
+      const settled = !pending || `${pending.pathname}${pending.search}` === next;
+      if (settled && next === href(landingKind ? { ...here, kind: [landingKind] } : here)) return;
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- the store's query appended to a resolved list path
       void goto(next, { replace: true, reset: false });
     });
@@ -183,8 +190,8 @@
         <Pagination
           current={data.pageNumber}
           total={pageCount(data.total)}
-          pathname={page.url.pathname}
-          params={filters.params}
+          pathname={resolve(listTarget.path)}
+          params={listTarget.params}
         />
       {/if}
     </div>

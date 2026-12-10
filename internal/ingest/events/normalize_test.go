@@ -3,6 +3,7 @@ package events
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestNormTitleMatchesAcrossSources(t *testing.T) {
@@ -59,6 +60,16 @@ func TestPrize(t *testing.T) {
 		}
 		if text != c.text || got != c.usd {
 			t.Errorf("%q: got %q %d", c.in, text, got)
+		}
+	}
+}
+
+// A long run with no space is cut on a character boundary, whatever byte the limit lands on.
+func TestSummarizeKeepsUTF8Valid(t *testing.T) {
+	for _, lead := range []string{"", "a", "ab"} {
+		s := Summarize(lead + strings.Repeat("漢", 300))
+		if !utf8.ValidString(s) || !strings.HasSuffix(s, "…") {
+			t.Errorf("lead %q: invalid or uncut summary (%d bytes)", lead, len(s))
 		}
 	}
 }

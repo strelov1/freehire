@@ -2,13 +2,11 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/ingest/events"
@@ -100,10 +98,7 @@ func closedFacet(vals url.Values, key string, vocab []string, ignored map[string
 
 func (h *eventsHandlers) GetEvent(ctx context.Context, params apigen.GetEventParams) (*apigen.GetEventOK, error) {
 	row, err := h.queries.GetEventBySlug(ctx, params.Slug)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, fiber.NewError(fiber.StatusNotFound, "event not found")
-	}
-	if err != nil {
+	if err != nil { // an unknown slug is ErrNoRows, which the shared mapper answers 404
 		return nil, err
 	}
 	return &apigen.GetEventOK{Data: techEvent(row)}, nil

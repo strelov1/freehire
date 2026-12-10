@@ -271,21 +271,12 @@ export function skillGlossaryPaths(describedSlugs: readonly string[]): string[] 
 }
 
 /** Sitemap entries for the events section: each kind landing and every open event
- *  page with its last crawl time. The landings carry the newest of those times, since
- *  that is when what they show last changed. `/events` itself is in STATIC_PATHS.
- *  Takes the entries (from the API's event sitemap) so it stays pure. */
-export function eventSitemapPaths(
-  landingPaths: readonly string[],
-  events: readonly { slug: string; lastmod: string }[],
-): PathEntry[] {
-  const newest = events
-    .map((e) => e.lastmod)
-    .sort()
-    .at(-1);
-  return [
-    ...landingPaths.map((path) => ({ path, lastmod: newest })),
-    ...events.map((e) => ({ path: `/events/${e.slug}`, lastmod: e.lastmod })),
-  ];
+ *  page, undated. The API's per-event time is the last crawl, which advances on every
+ *  unchanged re-ingest — not a content change, so it is no honest lastmod. `/events`
+ *  itself is in STATIC_PATHS. Takes the slugs (from the API's event sitemap) so it
+ *  stays pure. */
+export function eventSitemapPaths(landingPaths: readonly string[], slugs: readonly string[]): PathEntry[] {
+  return [...landingPaths.map((path) => ({ path })), ...slugs.map((slug) => ({ path: `/events/${slug}` }))];
 }
 
 /** A sitemap path with the date its content last changed, before an origin is
