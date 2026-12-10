@@ -415,6 +415,235 @@ func TestClaimAutoApplyPreviewBatch(t *testing.T) {
 			t.Errorf("claimed = %+v, want none — already resolved", rows)
 		}
 	})
+
+	// A preview is fresh against the resolver version that computed it and the candidate's
+	// answers at the time; either moving on makes an undecided entry claimable again.
+	claimStale := func(t *testing.T, email string, stale func(user, id int64)) {
+		t.Helper()
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, email)
+		job := insertJob(t, pool, email)
+		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
+		if _, err := q.SetAutoApplyResolvedPreview(ctx, SetAutoApplyResolvedPreviewParams{
+			ID: id, ResolvedPreview: []byte(`{"fields":[]}`), PreviewVersion: 2,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		// Past the reclaim cooldown, as the next run would be.
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET previewed_at = previewed_at - interval '10 minutes' WHERE id = $1", id); err != nil {
+			t.Fatal(err)
+		}
+		claim := func() []ClaimAutoApplyPreviewBatchRow {
+			rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return rows
+		}
+		if rows := claim(); len(rows) != 0 {
+			t.Fatalf("claimed = %+v, want none — the preview is fresh", rows)
+		}
+		stale(user, id)
+		if rows := claim(); len(rows) != 1 || rows[0].ID != id {
+			t.Fatalf("claimed = %+v, want the stale entry", rows)
+		}
+		// Dropped on claim, so the refresh records ready_for_review again.
+		var cleared bool
+		if err := pool.QueryRow(ctx, "SELECT resolved_preview IS NULL FROM auto_apply_queue WHERE id = $1", id).Scan(&cleared); err != nil {
+			t.Fatal(err)
+		}
+		if !cleared {
+			t.Error("resolved_preview kept on a stale reclaim, want it dropped")
+		}
+	}
+
+	t.Run("an answer saved while the preview runs keeps it stale", func(t *testing.T) {
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, "preview-mid-save@example.test")
+		job := insertJob(t, pool, "preview-mid-save")
+		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
+		// The claim, then an answer saved before the preview is written.
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = now() - interval '10 minutes' WHERE id = $1", id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := q.EnsureScreeningAnswersRow(ctx, user); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := q.SetAutoApplyResolvedPreview(ctx, SetAutoApplyResolvedPreviewParams{
+			ID: id, ResolvedPreview: []byte(`{"fields":[]}`), PreviewVersion: 2,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 1 || rows[0].ID != id {
+			t.Fatalf("claimed = %+v, want the entry: its preview never saw the answer", rows)
+		}
+	})
+
+	t.Run("a preview from an older resolver is reclaimed", func(t *testing.T) {
+		claimStale(t, "preview-old-resolver@example.test", func(_, id int64) {
+			if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET preview_version = 1 WHERE id = $1", id); err != nil {
+				t.Fatal(err)
+			}
+		})
+	})
+
+	t.Run("a preview older than a banked answer is reclaimed", func(t *testing.T) {
+		claimStale(t, "preview-banked@example.test", func(user, _ int64) {
+			if err := q.UpsertScreeningAnswer(ctx, UpsertScreeningAnswerParams{
+				UserID: user, Topic: "notice_period", Question: "Notice period?", Answer: "2 weeks", Provenance: "candidate",
+			}); err != nil {
+				t.Fatal(err)
+			}
+		})
+	})
+
+	t.Run("a preview older than a screening answer is reclaimed", func(t *testing.T) {
+		claimStale(t, "preview-screening@example.test", func(user, _ int64) {
+			if _, err := q.EnsureScreeningAnswersRow(ctx, user); err != nil {
+				t.Fatal(err)
+			}
+		})
+	})
+
+	t.Run("an answer committed after the read but stamped before the claim keeps it stale", func(t *testing.T) {
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, "preview-late-commit@example.test")
+		job := insertJob(t, pool, "preview-late-commit")
+		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = now() - interval '10 minutes' WHERE id = $1", id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := q.SetAutoApplyResolvedPreview(ctx, SetAutoApplyResolvedPreviewParams{
+			ID: id, ResolvedPreview: []byte(`{"fields":[]}`), PreviewVersion: 2,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		// updated_at is the answer transaction's start: a few seconds before the claim.
+		if _, err := q.EnsureScreeningAnswersRow(ctx, user); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE screening_answers SET updated_at = now() - interval '10 minutes 5 seconds' WHERE user_id = $1", user); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 1 || rows[0].ID != id {
+			t.Fatalf("claimed = %+v, want the entry: its preview may not have seen the answer", rows)
+		}
+	})
+
+	t.Run("a refresh just saved is not reclaimed by the same run's next wave", func(t *testing.T) {
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, "preview-cooldown@example.test")
+		job := insertJob(t, pool, "preview-cooldown")
+		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
+		// An answer saved just before the claim, inside the freshness margin.
+		if _, err := q.EnsureScreeningAnswersRow(ctx, user); err != nil {
+			t.Fatal(err)
+		}
+		claim := func() []ClaimAutoApplyPreviewBatchRow {
+			rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return rows
+		}
+		first := claim()
+		if len(first) != 1 {
+			t.Fatalf("first claim = %+v, want the entry", first)
+		}
+		if _, err := q.SetAutoApplyResolvedPreview(ctx, SetAutoApplyResolvedPreviewParams{
+			ID: id, ResolvedPreview: []byte(`{"fields":[]}`), PreviewVersion: 2, ClaimedAt: first[0].ClaimedAt,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if rows := claim(); len(rows) != 0 {
+			t.Fatalf("claimed = %+v, want none until the margin has passed", rows)
+		}
+	})
+
+	t.Run("a superseded claim neither parks nor fails the entry", func(t *testing.T) {
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, "preview-superseded-park@example.test")
+		job := insertJob(t, pool, "preview-superseded-park")
+		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
+		first, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+		if err != nil || len(first) != 1 {
+			t.Fatalf("first claim = %+v, %v", first, err)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = claimed_at + interval '1 second' WHERE id = $1", id); err != nil {
+			t.Fatal(err)
+		}
+		if err := q.MarkAutoApplyBlocked(ctx, MarkAutoApplyBlockedParams{
+			ID: id, LastError: "requires_captcha", Unmapped: []byte("null"), ClaimedAt: first[0].ClaimedAt,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		_, err = q.RecordAutoApplyPreviewFailure(ctx, RecordAutoApplyPreviewFailureParams{
+			ID: id, LastError: "boom", MaxAttempts: 1, ClaimedAt: first[0].ClaimedAt,
+		})
+		if !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("failure from the superseded claim: err = %v, want pgx.ErrNoRows", err)
+		}
+		var blocked, failed bool
+		if err := pool.QueryRow(ctx, "SELECT blocked_at IS NOT NULL, preview_failed_at IS NOT NULL FROM auto_apply_queue WHERE id = $1", id).Scan(&blocked, &failed); err != nil {
+			t.Fatal(err)
+		}
+		if blocked || failed {
+			t.Errorf("blocked=%v failed=%v, want neither from a superseded claim", blocked, failed)
+		}
+	})
+
+	t.Run("a preview from a superseded claim is not saved", func(t *testing.T) {
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, "preview-superseded@example.test")
+		job := insertJob(t, pool, "preview-superseded")
+		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
+		first, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+		if err != nil || len(first) != 1 {
+			t.Fatalf("first claim = %+v, %v", first, err)
+		}
+		// The lease expires and another worker takes the entry over.
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = claimed_at + interval '1 second' WHERE id = $1", id); err != nil {
+			t.Fatal(err)
+		}
+		_, err = q.SetAutoApplyResolvedPreview(ctx, SetAutoApplyResolvedPreviewParams{
+			ID: id, ResolvedPreview: []byte(`{"fields":[]}`), PreviewVersion: 2, ClaimedAt: first[0].ClaimedAt,
+		})
+		if !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("save from the superseded claim: err = %v, want pgx.ErrNoRows", err)
+		}
+		var saved bool
+		if err := pool.QueryRow(ctx, "SELECT resolved_preview IS NOT NULL FROM auto_apply_queue WHERE id = $1", id).Scan(&saved); err != nil {
+			t.Fatal(err)
+		}
+		if saved {
+			t.Error("the superseded claim's preview was saved")
+		}
+	})
+
+	t.Run("a decided entry is never reclaimed for a stale preview", func(t *testing.T) {
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, "preview-stale-decided@example.test")
+		job := insertJob(t, pool, "preview-stale-decided")
+		id := insertAutoApplyQueueEntry(t, pool, user, job) // tailored AND approved already
+		if _, err := pool.Exec(ctx, `UPDATE auto_apply_queue SET resolved_preview = '{"fields":[]}' WHERE id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 0 {
+			t.Errorf("claimed = %+v, want none — the candidate already decided", rows)
+		}
+	})
 }
 
 func TestSetAutoApplyResolvedPreview(t *testing.T) {

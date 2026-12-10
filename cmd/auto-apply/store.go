@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
 
+	"github.com/strelov1/freehire/internal/api/atsapply"
 	"github.com/strelov1/freehire/internal/application/appevent"
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -111,6 +112,16 @@ func (s *dbStore) Park(ctx context.Context, queueID int64, unmapped []autoapply.
 	})
 }
 
+// ParkPreview is Park for the preview pass, fenced on the claim that computed it.
+func (s *dbStore) ParkPreview(ctx context.Context, c autoapply.Claimed, reason string) error {
+	return s.q.MarkAutoApplyBlocked(ctx, db.MarkAutoApplyBlockedParams{
+		ID:        c.QueueID,
+		LastError: reason,
+		Unmapped:  []byte("null"),
+		ClaimedAt: pgtype.Timestamptz{Time: c.ClaimedAt, Valid: !c.ClaimedAt.IsZero()},
+	})
+}
+
 func (s *dbStore) Fail(ctx context.Context, queueID int64, errMsg string, maxAttempts int) (bool, error) {
 	row, err := s.q.RecordAutoApplyFailure(ctx, db.RecordAutoApplyFailureParams{
 		ID:          queueID,
@@ -167,12 +178,16 @@ func (s *dbStore) FailCaptcha(ctx context.Context, queueID int64, errMsg string,
 // FailPreview is Fail's counterpart for the preview pass, on
 // preview_attempts/preview_failed_at, so a transient preview error cannot dead-letter a row
 // before a submission was attempted.
-func (s *dbStore) FailPreview(ctx context.Context, queueID int64, errMsg string, maxAttempts int) (bool, error) {
+func (s *dbStore) FailPreview(ctx context.Context, c autoapply.Claimed, errMsg string, maxAttempts int) (bool, error) {
 	row, err := s.q.RecordAutoApplyPreviewFailure(ctx, db.RecordAutoApplyPreviewFailureParams{
-		ID:          queueID,
+		ID:          c.QueueID,
 		LastError:   errMsg,
 		MaxAttempts: int32(maxAttempts),
+		ClaimedAt:   pgtype.Timestamptz{Time: c.ClaimedAt, Valid: !c.ClaimedAt.IsZero()},
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil // reclaimed since: the new holder's outcome stands
+	}
 	if err != nil {
 		return false, err
 	}
@@ -180,10 +195,12 @@ func (s *dbStore) FailPreview(ctx context.Context, queueID int64, errMsg string,
 }
 
 func (s *dbStore) ClaimForPreview(ctx context.Context, batch, leaseSeconds int) ([]autoapply.Claimed, error) {
-	rows, err := s.q.ClaimAutoApplyPreviewBatch(ctx, db.ClaimAutoApplyPreviewBatchParams{
+	params := db.ClaimAutoApplyPreviewBatchParams{
 		LeaseSeconds: int32(leaseSeconds),
 		BatchSize:    int32(batch),
-	})
+	}
+	params.PreviewVersion = atsapply.PreviewResolverVersion
+	rows, err := s.q.ClaimAutoApplyPreviewBatch(ctx, params)
 	if err != nil {
 		return nil, err
 	}
@@ -214,14 +231,17 @@ func (s *dbStore) ClaimForPreview(ctx context.Context, batch, leaseSeconds int) 
 // it asks the candidate nothing (unless they confirm each one), and otherwise records the
 // ready-for-review notification (sent here, not at tailor-completion, so the
 // candidate never lands on an empty screen). pgx.ErrNoRows means a stale or retried pass lost
-// the race to an already-decided entry; see SetAutoApplyResolvedPreview's guard.
-func (s *dbStore) SetPreview(ctx context.Context, queueID int64, preview autoapply.ResolvedPreview) error {
+// the race to an already-decided entry or to a later claim; see SetAutoApplyResolvedPreview's guard.
+func (s *dbStore) SetPreview(ctx context.Context, c autoapply.Claimed, preview autoapply.ResolvedPreview) error {
+	queueID := c.QueueID
 	payload, err := json.Marshal(preview)
 	if err != nil {
 		return fmt.Errorf("encode resolved preview: %w", err)
 	}
 	row, err := s.q.SetAutoApplyResolvedPreview(ctx, db.SetAutoApplyResolvedPreviewParams{
 		ID: queueID, ResolvedPreview: payload, NoQuestions: !preview.AsksCandidate(),
+		PreviewVersion: atsapply.PreviewResolverVersion,
+		ClaimedAt:      pgtype.Timestamptz{Time: c.ClaimedAt, Valid: !c.ClaimedAt.IsZero()},
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

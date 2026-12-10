@@ -231,7 +231,7 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 		}
 		// Twice: a re-tailor recomputes the preview, and must not notify again.
 		for range 2 {
-			if err := store.SetPreview(ctx, queueID, preview); err != nil {
+			if err := store.SetPreview(ctx, autoapply.Claimed{QueueID: queueID}, preview); err != nil {
 				t.Fatalf("SetPreview: %v", err)
 			}
 		}
@@ -271,7 +271,7 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 				t.Fatal(err)
 			}
 			queueID := insertTailoredQueueRowForTest(t, pool, user, insertJobForTest(t, pool, fmt.Sprintf("preview-auto-job-%v", confirmEach)))
-			if err := store.SetPreview(ctx, queueID, preview); err != nil {
+			if err := store.SetPreview(ctx, autoapply.Claimed{QueueID: queueID}, preview); err != nil {
 				t.Fatalf("SetPreview: %v", err)
 			}
 			var decision *string
@@ -299,7 +299,7 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 		}
 
 		preview := autoapply.ResolvedPreview{Fields: []autoapply.PreviewField{{Label: "First name", Value: "Ada"}}}
-		if err := store.SetPreview(ctx, queueID, preview); err != nil {
+		if err := store.SetPreview(ctx, autoapply.Claimed{QueueID: queueID}, preview); err != nil {
 			t.Fatalf("SetPreview: %v", err)
 		}
 
@@ -309,6 +309,63 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 		}
 		if notifCount != 0 {
 			t.Errorf("notifications = %d, want 0 — an already-decided entry must not notify", notifCount)
+		}
+	})
+}
+
+// ParkPreview and FailPreview write for the claim that holds the entry and for no other.
+func TestDBStore_PreviewParkAndFailAreFenced(t *testing.T) {
+	pool := testdb.Pool(t)
+	store := newDBStore(pool)
+	ctx := context.Background()
+
+	claimOne := func(t *testing.T, email string) autoapply.Claimed {
+		t.Helper()
+		truncateForAutoApply(t, pool)
+		user := insertUserForTest(t, pool, email)
+		insertTailoredQueueRowForTest(t, pool, user, insertJobForTest(t, pool, email+"-job"))
+		claimed, err := store.ClaimForPreview(ctx, 10, 0)
+		if err != nil || len(claimed) != 1 {
+			t.Fatalf("ClaimForPreview = %+v, %v, want one entry", claimed, err)
+		}
+		return claimed[0]
+	}
+	state := func(t *testing.T, id int64) (blocked, failed bool) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, "SELECT blocked_at IS NOT NULL, preview_failed_at IS NOT NULL FROM auto_apply_queue WHERE id = $1", id).Scan(&blocked, &failed); err != nil {
+			t.Fatal(err)
+		}
+		return blocked, failed
+	}
+
+	t.Run("the current claim parks and dead-letters", func(t *testing.T) {
+		c := claimOne(t, "preview-fence-own@example.test")
+		if err := store.ParkPreview(ctx, c, "requires_captcha"); err != nil {
+			t.Fatal(err)
+		}
+		dead, err := store.FailPreview(ctx, c, "boom", 1)
+		if err != nil || !dead {
+			t.Fatalf("FailPreview = %v, %v, want dead-lettered", dead, err)
+		}
+		if blocked, failed := state(t, c.QueueID); !blocked || !failed {
+			t.Errorf("blocked=%v failed=%v, want both", blocked, failed)
+		}
+	})
+
+	t.Run("a superseded claim writes nothing", func(t *testing.T) {
+		c := claimOne(t, "preview-fence-old@example.test")
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = claimed_at + interval '1 second' WHERE id = $1", c.QueueID); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.ParkPreview(ctx, c, "requires_captcha"); err != nil {
+			t.Fatal(err)
+		}
+		dead, err := store.FailPreview(ctx, c, "boom", 1)
+		if err != nil || dead {
+			t.Fatalf("FailPreview = %v, %v, want a silent no-op", dead, err)
+		}
+		if blocked, failed := state(t, c.QueueID); blocked || failed {
+			t.Errorf("blocked=%v failed=%v, want neither", blocked, failed)
 		}
 	})
 }
