@@ -38,7 +38,7 @@ function status(over: Partial<IngestStatus> = {}): IngestStatus {
       },
       {
         provider: 'lever',
-        kind: 'ats',
+        kind: 'company',
         status: 'down',
         total_boards: 4,
         healthy_boards: 0,
@@ -46,6 +46,17 @@ function status(over: Partial<IngestStatus> = {}): IngestStatus {
         last_run: '2026-10-30T11:00:00Z',
         last_success: null,
         ingested_total: 0,
+      },
+      {
+        provider: 'indeed',
+        kind: 'aggregator',
+        status: 'degraded',
+        total_boards: 10,
+        healthy_boards: 5,
+        cooled_boards: 5,
+        last_run: '2026-10-31T11:00:00Z',
+        last_success: '2026-10-31T11:00:00Z',
+        ingested_total: 50,
       },
     ],
     ...over,
@@ -82,15 +93,29 @@ describe('StatusBoard', () => {
     expect(screen.getByLabelText('Status calendar showing 90-day uptime data')).toBeTruthy();
   });
 
-  it('shows each provider as a monitor row', async () => {
+  it('shows operational and degraded providers while counting all monitored providers', async () => {
     render(StatusBoard, { status: status() });
     await fireEvent.click(screen.getByRole('tab', { name: 'Ingest fleet' }));
 
     expect(screen.getByText('Major outage')).toBeTruthy();
-    expect(screen.getByText('2 providers monitored')).toBeTruthy();
+    expect(screen.getByText('3 providers monitored')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All 2' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Company pages/ })).toBeNull();
     expect(screen.getByText('Greenhouse')).toBeTruthy();
     expect(screen.getByText('80%')).toBeTruthy();
     expect(screen.getByText(/8 \/ 10 boards healthy/)).toBeTruthy();
     expect(screen.getByText(/1 in cooldown/)).toBeTruthy();
+    expect(screen.getByText('Indeed')).toBeTruthy();
+    expect(screen.getByText('Degraded')).toBeTruthy();
+    expect(screen.queryByText('Lever')).toBeNull();
+  });
+
+  it('reports when every monitored provider is down', async () => {
+    render(StatusBoard, { status: status({ providers: status().providers.filter((p) => p.status === 'down') }) });
+    await fireEvent.click(screen.getByRole('tab', { name: 'Ingest fleet' }));
+
+    expect(screen.getByText('Major outage')).toBeTruthy();
+    expect(screen.getByText('No operational or degraded providers.')).toBeTruthy();
+    expect(screen.queryByText('Lever')).toBeNull();
   });
 });
