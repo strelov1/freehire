@@ -204,3 +204,36 @@ func TestEvalCacheCountsKeys(t *testing.T) {
 		t.Fatalf("bytes = %d, want the key counted", c.bytes)
 	}
 }
+
+func TestEvalCacheRetainsInFlightEntryOnReset(t *testing.T) {
+	c := newEvalCache()
+	c.bytes = evalCacheMaxBytes
+	started := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan struct{})
+	defer func() {
+		close(release)
+		<-done
+	}()
+	go func() {
+		defer close(done)
+		_, _ = c.get("in-flight", func() (*roaring.Bitmap, error) {
+			close(started)
+			<-release
+			return roaring.BitmapOf(1), nil
+		})
+	}()
+	<-started
+
+	if _, err := c.get("finished", func() (*roaring.Bitmap, error) {
+		return roaring.BitmapOf(2), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m["in-flight"] == nil {
+		t.Fatal("cache reset removed the running evaluation")
+	}
+}

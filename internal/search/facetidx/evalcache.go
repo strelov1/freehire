@@ -31,9 +31,10 @@ type evalCache struct {
 }
 
 type evalEntry struct {
-	done chan struct{}
-	bm   *roaring.Bitmap
-	err  error
+	done   chan struct{}
+	bm     *roaring.Bitmap
+	err    error
+	cached bool // guarded by evalCache.mu
 }
 
 func newEvalCache() *evalCache { return &evalCache{m: map[string]*evalEntry{}} }
@@ -59,9 +60,6 @@ func (c *evalCache) get(key string, eval func() (*roaring.Bitmap, error)) (*roar
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.m[key] != e { // the map was reset while this evaluated
-		return e.bm, e.err
-	}
 	if e.err != nil {
 		delete(c.m, key)
 		return e.bm, e.err
@@ -75,9 +73,16 @@ func (c *evalCache) get(key string, eval func() (*roaring.Bitmap, error)) (*roar
 	if c.bytes+size > evalCacheMaxBytes {
 		// Full: start over rather than track recency. A page's elements are evaluated within
 		// milliseconds of each other, so the entries worth keeping are the newest anyway.
-		c.m = map[string]*evalEntry{key: e}
+		pending := make(map[string]*evalEntry)
+		for key, entry := range c.m {
+			if !entry.cached {
+				pending[key] = entry
+			}
+		}
+		c.m = pending
 		c.bytes = 0
 	}
+	e.cached = true
 	c.bytes += size
 	return e.bm, e.err
 }
