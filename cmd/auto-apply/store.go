@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
 
+	"github.com/strelov1/freehire/internal/api/atsapply"
 	"github.com/strelov1/freehire/internal/application/appevent"
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -180,10 +181,12 @@ func (s *dbStore) FailPreview(ctx context.Context, queueID int64, errMsg string,
 }
 
 func (s *dbStore) ClaimForPreview(ctx context.Context, batch, leaseSeconds int) ([]autoapply.Claimed, error) {
-	rows, err := s.q.ClaimAutoApplyPreviewBatch(ctx, db.ClaimAutoApplyPreviewBatchParams{
+	params := db.ClaimAutoApplyPreviewBatchParams{
 		LeaseSeconds: int32(leaseSeconds),
 		BatchSize:    int32(batch),
-	})
+	}
+	params.PreviewVersion = atsapply.PreviewResolverVersion
+	rows, err := s.q.ClaimAutoApplyPreviewBatch(ctx, params)
 	if err != nil {
 		return nil, err
 	}
@@ -222,6 +225,7 @@ func (s *dbStore) SetPreview(ctx context.Context, queueID int64, preview autoapp
 	}
 	row, err := s.q.SetAutoApplyResolvedPreview(ctx, db.SetAutoApplyResolvedPreviewParams{
 		ID: queueID, ResolvedPreview: payload, NoQuestions: !preview.AsksCandidate(),
+		PreviewVersion: atsapply.PreviewResolverVersion,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

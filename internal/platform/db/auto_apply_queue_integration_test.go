@@ -415,6 +415,78 @@ func TestClaimAutoApplyPreviewBatch(t *testing.T) {
 			t.Errorf("claimed = %+v, want none — already resolved", rows)
 		}
 	})
+
+	// A preview is fresh against the resolver version that computed it and the candidate's
+	// answers at the time; either moving on makes an undecided entry claimable again.
+	claimStale := func(t *testing.T, email string, stale func(user, id int64)) {
+		t.Helper()
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, email)
+		job := insertJob(t, pool, email)
+		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
+		if _, err := q.SetAutoApplyResolvedPreview(ctx, SetAutoApplyResolvedPreviewParams{
+			ID: id, ResolvedPreview: []byte(`{"fields":[]}`), PreviewVersion: 2,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		claim := func() []ClaimAutoApplyPreviewBatchRow {
+			rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return rows
+		}
+		if rows := claim(); len(rows) != 0 {
+			t.Fatalf("claimed = %+v, want none — the preview is fresh", rows)
+		}
+		stale(user, id)
+		if rows := claim(); len(rows) != 1 || rows[0].ID != id {
+			t.Fatalf("claimed = %+v, want the stale entry", rows)
+		}
+	}
+
+	t.Run("a preview from an older resolver is reclaimed", func(t *testing.T) {
+		claimStale(t, "preview-old-resolver@example.test", func(_, id int64) {
+			if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET preview_version = 1 WHERE id = $1", id); err != nil {
+				t.Fatal(err)
+			}
+		})
+	})
+
+	t.Run("a preview older than a banked answer is reclaimed", func(t *testing.T) {
+		claimStale(t, "preview-banked@example.test", func(user, _ int64) {
+			if err := q.UpsertScreeningAnswer(ctx, UpsertScreeningAnswerParams{
+				UserID: user, Topic: "notice_period", Question: "Notice period?", Answer: "2 weeks", Provenance: "candidate",
+			}); err != nil {
+				t.Fatal(err)
+			}
+		})
+	})
+
+	t.Run("a preview older than a screening answer is reclaimed", func(t *testing.T) {
+		claimStale(t, "preview-screening@example.test", func(user, _ int64) {
+			if _, err := q.EnsureScreeningAnswersRow(ctx, user); err != nil {
+				t.Fatal(err)
+			}
+		})
+	})
+
+	t.Run("a decided entry is never reclaimed for a stale preview", func(t *testing.T) {
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, "preview-stale-decided@example.test")
+		job := insertJob(t, pool, "preview-stale-decided")
+		id := insertAutoApplyQueueEntry(t, pool, user, job) // tailored AND approved already
+		if _, err := pool.Exec(ctx, `UPDATE auto_apply_queue SET resolved_preview = '{"fields":[]}' WHERE id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 0 {
+			t.Errorf("claimed = %+v, want none — the candidate already decided", rows)
+		}
+	})
 }
 
 func TestSetAutoApplyResolvedPreview(t *testing.T) {

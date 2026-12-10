@@ -55,11 +55,19 @@ RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, 
 -- (ClaimAutoApplyBatch only ever claims an approved entry). blocked_at is still shared: a
 -- park during preview resolution (a captcha, an unscannable page) predicts the identical
 -- outcome the real submission would hit, so there is nothing a retry here would fix either.
+--
+-- A preview is reclaimed once stale (migration 0337): from an older resolver, or older than
+-- the candidate's latest screening or banked answer. The ready notice is deduped per entry.
 WITH claimable AS (
     SELECT q.id, q.user_id, q.job_id
     FROM auto_apply_queue q
     WHERE q.tailored_cv_id IS NOT NULL
-      AND q.resolved_preview IS NULL
+      AND (q.resolved_preview IS NULL
+           OR q.preview_version < sqlc.arg(preview_version)::int
+           OR EXISTS (SELECT 1 FROM screening_answers sa
+                      WHERE sa.user_id = q.user_id AND sa.updated_at > q.previewed_at)
+           OR EXISTS (SELECT 1 FROM screening_answer_bank b
+                      WHERE b.user_id = q.user_id AND b.updated_at > q.previewed_at))
       AND q.review_decision IS NULL
       AND q.preview_failed_at IS NULL
       AND q.blocked_at IS NULL
@@ -201,6 +209,8 @@ WHERE id = sqlc.arg(id);
 WITH updated AS (
     UPDATE auto_apply_queue q
     SET resolved_preview = sqlc.arg(resolved_preview),
+        preview_version  = sqlc.arg(preview_version)::int,
+        previewed_at     = now(),
         claimed_at       = NULL,
         review_decision  = CASE WHEN sqlc.arg(no_questions)::boolean AND NOT usr.auto_apply_confirm_each THEN 'approved' END,
         reviewed_at      = CASE WHEN sqlc.arg(no_questions)::boolean AND NOT usr.auto_apply_confirm_each THEN now() END

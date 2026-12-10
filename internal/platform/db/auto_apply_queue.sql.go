@@ -180,15 +180,20 @@ WITH claimable AS (
     SELECT q.id, q.user_id, q.job_id
     FROM auto_apply_queue q
     WHERE q.tailored_cv_id IS NOT NULL
-      AND q.resolved_preview IS NULL
+      AND (q.resolved_preview IS NULL
+           OR q.preview_version < $1::int
+           OR EXISTS (SELECT 1 FROM screening_answers sa
+                      WHERE sa.user_id = q.user_id AND sa.updated_at > q.previewed_at)
+           OR EXISTS (SELECT 1 FROM screening_answer_bank b
+                      WHERE b.user_id = q.user_id AND b.updated_at > q.previewed_at))
       AND q.review_decision IS NULL
       AND q.preview_failed_at IS NULL
       AND q.blocked_at IS NULL
       AND (q.claimed_at IS NULL
-           OR q.claimed_at < now() - make_interval(secs => $1::int))
+           OR q.claimed_at < now() - make_interval(secs => $2::int))
     ORDER BY q.id
     FOR UPDATE OF q SKIP LOCKED
-    LIMIT $2
+    LIMIT $3
 )
 UPDATE auto_apply_queue q
 SET claimed_at = now()
@@ -199,8 +204,9 @@ RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, 
 `
 
 type ClaimAutoApplyPreviewBatchParams struct {
-	LeaseSeconds int32 `json:"lease_seconds"`
-	BatchSize    int32 `json:"batch_size"`
+	PreviewVersion int32 `json:"preview_version"`
+	LeaseSeconds   int32 `json:"lease_seconds"`
+	BatchSize      int32 `json:"batch_size"`
 }
 
 type ClaimAutoApplyPreviewBatchRow struct {
@@ -227,12 +233,15 @@ type ClaimAutoApplyPreviewBatchRow struct {
 // (ClaimAutoApplyBatch only ever claims an approved entry). blocked_at is still shared: a
 // park during preview resolution (a captcha, an unscannable page) predicts the identical
 // outcome the real submission would hit, so there is nothing a retry here would fix either.
+//
+// A preview is reclaimed once stale (migration 0337): from an older resolver, or older than
+// the candidate's latest screening or banked answer. The ready notice is deduped per entry.
 // j.countries (ISO 3166-1 alpha-2) rides along for the work-authorization resolver
 // (atsapply.Facts): "Are you authorized to work in [this posting's country]?".
 // q.claimed_at is returned too: it identifies THIS claim, and is what WithdrawAutoApplyEntry
 // fences a withdrawal on.
 func (q *Queries) ClaimAutoApplyPreviewBatch(ctx context.Context, arg ClaimAutoApplyPreviewBatchParams) ([]ClaimAutoApplyPreviewBatchRow, error) {
-	rows, err := q.db.Query(ctx, claimAutoApplyPreviewBatch, arg.LeaseSeconds, arg.BatchSize)
+	rows, err := q.db.Query(ctx, claimAutoApplyPreviewBatch, arg.PreviewVersion, arg.LeaseSeconds, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
@@ -886,11 +895,13 @@ const setAutoApplyResolvedPreview = `-- name: SetAutoApplyResolvedPreview :one
 WITH updated AS (
     UPDATE auto_apply_queue q
     SET resolved_preview = $1,
+        preview_version  = $2::int,
+        previewed_at     = now(),
         claimed_at       = NULL,
-        review_decision  = CASE WHEN $2::boolean AND NOT usr.auto_apply_confirm_each THEN 'approved' END,
-        reviewed_at      = CASE WHEN $2::boolean AND NOT usr.auto_apply_confirm_each THEN now() END
+        review_decision  = CASE WHEN $3::boolean AND NOT usr.auto_apply_confirm_each THEN 'approved' END,
+        reviewed_at      = CASE WHEN $3::boolean AND NOT usr.auto_apply_confirm_each THEN now() END
     FROM users usr
-    WHERE usr.id = q.user_id AND q.id = $3 AND q.review_decision IS NULL
+    WHERE usr.id = q.user_id AND q.id = $4 AND q.review_decision IS NULL
     RETURNING q.job_id, q.user_id, q.review_decision IS NOT NULL AS auto_approved
 )
 SELECT j.public_slug, j.title, j.company, u.user_id, u.auto_approved::boolean AS auto_approved
@@ -900,6 +911,7 @@ JOIN updated u ON u.job_id = j.id
 
 type SetAutoApplyResolvedPreviewParams struct {
 	ResolvedPreview []byte `json:"resolved_preview"`
+	PreviewVersion  int32  `json:"preview_version"`
 	NoQuestions     bool   `json:"no_questions"`
 	ID              int64  `json:"id"`
 }
@@ -934,7 +946,12 @@ type SetAutoApplyResolvedPreviewRow struct {
 // the same write unless the candidate asked to confirm each one (users.auto_apply_confirm_each);
 // auto_approved says which happened, so the caller tells them the matching thing.
 func (q *Queries) SetAutoApplyResolvedPreview(ctx context.Context, arg SetAutoApplyResolvedPreviewParams) (SetAutoApplyResolvedPreviewRow, error) {
-	row := q.db.QueryRow(ctx, setAutoApplyResolvedPreview, arg.ResolvedPreview, arg.NoQuestions, arg.ID)
+	row := q.db.QueryRow(ctx, setAutoApplyResolvedPreview,
+		arg.ResolvedPreview,
+		arg.PreviewVersion,
+		arg.NoQuestions,
+		arg.ID,
+	)
 	var i SetAutoApplyResolvedPreviewRow
 	err := row.Scan(
 		&i.PublicSlug,

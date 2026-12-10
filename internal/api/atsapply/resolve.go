@@ -74,6 +74,12 @@ var answerKeyFor = map[string]string{
 	"_systemfield_email": "email",
 }
 
+// PreviewResolverVersion names what Resolve can answer. Bump it in any change that lets
+// Resolve answer a field it used to leave to the candidate: cmd/auto-apply then recomputes
+// every answer preview still awaiting review (ClaimAutoApplyPreviewBatch), so an entry the
+// new resolver fully answers goes out without asking.
+const PreviewResolverVersion = 1
+
 // Resolve matches every merged field against the candidate's known answers. A required
 // field with no usable answer goes to Unmapped rather than being guessed; an optional one
 // is left out of both lists.
