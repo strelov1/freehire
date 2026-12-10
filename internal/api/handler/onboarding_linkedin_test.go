@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -17,13 +18,15 @@ import (
 
 // fakeLinkedIn answers every fetch with text or err, and records the address it was asked for.
 type fakeLinkedIn struct {
-	text  string
-	err   error
-	asked []string
+	text     string
+	err      error
+	asked    []string
+	deadline time.Time
 }
 
-func (f *fakeLinkedIn) Fetch(_ context.Context, profileURL string) (string, error) {
+func (f *fakeLinkedIn) Fetch(ctx context.Context, profileURL string) (string, error) {
 	f.asked = append(f.asked, profileURL)
+	f.deadline, _ = ctx.Deadline()
 	return f.text, f.err
 }
 
@@ -70,6 +73,9 @@ func TestParseOnboardingLinkedIn_ReadsTheProfileAsACV(t *testing.T) {
 	d := out.Data
 	if !d.StructuredAvailable || d.FirstName != "Jane" || len(d.Skills) == 0 {
 		t.Errorf("read = %+v, want the CV read of the profile text", d)
+	}
+	if left := time.Until(li.deadline); li.deadline.IsZero() || left > onboardingLinkedInBudget {
+		t.Errorf("fetch deadline %v away, want the import's shared %v budget", left, onboardingLinkedInBudget)
 	}
 	if d.CVText != onboardingCV {
 		t.Errorf("cv_text = %q, want the profile text the account will store", d.CVText)

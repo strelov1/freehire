@@ -127,6 +127,29 @@ func TestFetch(t *testing.T) {
 		{"profile", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(page)) }, nil},
 		{"not found", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) }, ErrUnavailable},
 		{"refused", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(999) }, ErrUnavailable},
+		{"renamed handle", func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/in/jane-doe-2/" {
+				http.Redirect(w, r, "/in/jane-doe-2/", http.StatusMovedPermanently)
+				return
+			}
+			_, _ = w.Write([]byte(page))
+		}, nil},
+		{"redirect off profiles", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://evil.example/in/jane", http.StatusFound)
+		}, ErrUnavailable},
+		{"redirect loop", func(w http.ResponseWriter, r *http.Request) {
+			next := "/in/a-1/"
+			if r.URL.Path == next {
+				next = "/in/a-2/"
+			}
+			http.Redirect(w, r, next, http.StatusFound)
+		}, ErrUnavailable},
+		{"page at the limit", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(page + strings.Repeat(" ", maxPageBytes-len(page))))
+		}, nil},
+		{"page over the limit", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(page + strings.Repeat(" ", maxPageBytes+1-len(page))))
+		}, errTooLarge},
 		{"auth wall", func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != "/authwall" {
 				http.Redirect(w, r, "/authwall?trk=x", http.StatusFound)
@@ -141,7 +164,10 @@ func TestFetch(t *testing.T) {
 			defer srv.Close()
 			target, _ := url.Parse(srv.URL)
 			// Every request goes to the test server whatever its host, as through the fetch tier.
-			client := &http.Client{Transport: rewriteHost{target: target}}
+			client := &http.Client{
+				Transport:     rewriteHost{target: target},
+				CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+			}
 			text, err := NewFetcher(client).Fetch(context.Background(), "https://www.linkedin.com/in/jane-doe/")
 			if tc.wantErr != nil {
 				if !errors.Is(err, tc.wantErr) {

@@ -32,6 +32,9 @@ var (
 	ErrUnavailable = errors.New("linkedinprofile: profile is not publicly available")
 )
 
+// errTooLarge is a page over maxPageBytes; it is not read rather than read cut off.
+var errTooLarge = fmt.Errorf("linkedinprofile: page is over %d bytes", maxPageBytes)
+
 // maxPageBytes bounds how much of the page is read. A public profile measured ~0.7 MB.
 const maxPageBytes = 8 << 20
 
@@ -74,33 +77,74 @@ type Fetcher struct {
 // NewFetcher builds a Fetcher over client.
 func NewFetcher(client *http.Client) *Fetcher { return &Fetcher{client: client} }
 
-// Fetch reads the profile at profileURL (as ProfileURL returns it) into CV text.
+// maxRedirects bounds how many profile-to-profile redirects a fetch follows: a renamed
+// handle answers with one to its new address.
+const maxRedirects = 2
+
+// Fetch reads the profile at profileURL (as ProfileURL returns it) into CV text. A redirect
+// to another public profile (a renamed handle) is followed; any other redirect, a 999
+// (LinkedIn's refusal) and a final page on the sign-in wall mean the page was not served.
 func (f *Fetcher) Fetch(ctx context.Context, profileURL string) (string, error) {
+	for range maxRedirects + 1 {
+		page, next, err := f.get(ctx, profileURL)
+		if err != nil || next == "" {
+			return page, err
+		}
+		profileURL = next
+	}
+	return "", ErrUnavailable
+}
+
+// get reads one page: its CV text, or the profile address it redirects to.
+func (f *Fetcher) get(ctx context.Context, profileURL string) (text, next string, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, profileURL, nil)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	req.Header.Set("Accept", "text/html")
 	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
 	resp, err := f.client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("linkedinprofile: fetch: %w", err)
+		return "", "", fmt.Errorf("linkedinprofile: fetch: %w", err)
 	}
 	defer resp.Body.Close()
-	// A redirect the fetch did not follow, a 999 (LinkedIn's refusal) and a final page on the
-	// sign-in wall all mean the public page was not served.
-	redirected := resp.StatusCode >= 300 && resp.StatusCode < 400
-	if redirected || resp.StatusCode == http.StatusNotFound || resp.StatusCode == 999 || signInWall(resp.Request) {
-		return "", ErrUnavailable
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		if next, ok := profileRedirect(req.URL, resp.Header.Get("Location")); ok && next != profileURL {
+			return "", next, nil
+		}
+		return "", "", ErrUnavailable
+	}
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == 999 || signInWall(resp.Request) {
+		return "", "", ErrUnavailable
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("linkedinprofile: fetch: upstream answered %d", resp.StatusCode)
+		return "", "", fmt.Errorf("linkedinprofile: fetch: upstream answered %d", resp.StatusCode)
 	}
-	page, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes))
+	// One byte past the limit tells a page that was cut off from one that fits: a cut page
+	// would read as a profile with its later sections missing.
+	page, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes+1))
 	if err != nil {
-		return "", fmt.Errorf("linkedinprofile: read: %w", err)
+		return "", "", fmt.Errorf("linkedinprofile: read: %w", err)
 	}
-	return Text(page)
+	if len(page) > maxPageBytes {
+		return "", "", errTooLarge
+	}
+	text, err = Text(page)
+	return text, "", err
+}
+
+// profileRedirect is the canonical profile address a redirect's Location names, resolved
+// against the requested address; ok is false for anywhere that is not a public profile.
+func profileRedirect(from *url.URL, location string) (string, bool) {
+	if location == "" {
+		return "", false
+	}
+	to, err := from.Parse(location)
+	if err != nil {
+		return "", false
+	}
+	next, err := ProfileURL(to.String())
+	return next, err == nil
 }
 
 // signInWall reports whether the fetch ended on LinkedIn's sign-in wall rather than the

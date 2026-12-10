@@ -25,8 +25,8 @@ func newLinkedInProfiles(serviceURL, token string) (*linkedinprofile.Fetcher, er
 	if err != nil {
 		return nil, err
 	}
-	// The service follows LinkedIn's redirects itself and reports the final URL; the client
-	// must not follow one the transport hands back.
+	// Neither the service nor this client follows a redirect: the fetcher gets the 3xx and
+	// follows only one to another public profile, never the sign-in wall or another site.
 	client := &http.Client{
 		Transport:     tr,
 		Timeout:       linkedInFetchTimeout,

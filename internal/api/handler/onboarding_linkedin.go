@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -18,6 +19,10 @@ type linkedInProfileReader interface {
 }
 
 // onboardingLinkedInRequest is the body of POST /onboarding/linkedin.
+// onboardingLinkedInBudget bounds the whole import, fetch and read together, inside the
+// gateway's 60-second wait for /api/ with room to write the answer.
+const onboardingLinkedInBudget = 50 * time.Second
+
 type onboardingLinkedInRequest struct {
 	URL string `json:"url"`
 }
@@ -52,7 +57,11 @@ func (h *resumeHandlers) ParseOnboardingLinkedIn(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Paste a LinkedIn profile link, like linkedin.com/in/your-name.")
 	}
-	text, err := h.linkedIn.Fetch(c.UserContext(), profileURL)
+	// One deadline covers the fetch and the model read, so a slow fetch leaves the read less
+	// time and the dictionary read still answers before the gateway gives up on the request.
+	ctx, cancel := context.WithTimeout(c.UserContext(), onboardingLinkedInBudget)
+	defer cancel()
+	text, err := h.linkedIn.Fetch(ctx, profileURL)
 	switch {
 	case errors.Is(err, linkedinprofile.ErrUnavailable):
 		return fiber.NewError(fiber.StatusUnprocessableEntity,
@@ -65,7 +74,7 @@ func (h *resumeHandlers) ParseOnboardingLinkedIn(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnprocessableEntity, errResumeNoText)
 	}
 	return c.JSON(fiber.Map{"data": onboardingLinkedInResponse{
-		onboardingCVResponse: h.onboardingRead(c.UserContext(), userID, signedIn, text),
+		onboardingCVResponse: h.onboardingRead(ctx, userID, signedIn, text),
 		CVText:               text,
 	}})
 }

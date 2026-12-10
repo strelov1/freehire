@@ -7,6 +7,7 @@ import { api, ApiError } from './api.js';
 import type { OnboardingParse } from './types';
 
 const PROFILE_FILE_NAME = 'LinkedIn profile.txt';
+const IMPORT_FALLBACK = "We couldn't import that profile. Upload your CV as a PDF instead.";
 
 export const isPdf = (f: File): boolean => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
 
@@ -31,7 +32,7 @@ export async function importLinkedIn(url: string): Promise<{ file: File; parse: 
  *  private profile, LinkedIn not answering); a proxy error page or the import being off
  *  reads as the plain fallback. */
 export function importFailure(e: unknown): string {
-  return e instanceof ApiError && e.status !== 501 && typeof e.body?.error === 'string'
-    ? e.message
-    : "We couldn't import that profile. Upload your CV as a PDF instead.";
+  if (!(e instanceof ApiError) || e.status === 501) return IMPORT_FALLBACK;
+  // The daily limit reads as its own message even when the gateway's 429 carries no JSON.
+  return e.status === 429 || typeof e.body?.error === 'string' ? e.message : IMPORT_FALLBACK;
 }
