@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/observability"
 )
 
@@ -96,10 +97,11 @@ const (
 	sessionInfraError
 )
 
-// TokenVersionLoader resolves a user id to its current session generation (satisfied by
-// *db.Queries.GetUserTokenVersion).
+// TokenVersionLoader resolves a user id to its current session generation, given the
+// generation the presented token claims (satisfied by *db.Queries.ResolveSessionVersion,
+// which also records the account's active day when the two match).
 type TokenVersionLoader interface {
-	GetUserTokenVersion(ctx context.Context, id int64) (int32, error)
+	ResolveSessionVersion(ctx context.Context, arg db.ResolveSessionVersionParams) (int32, error)
 }
 
 // RequireAuth validates the auth cookie and stores the user id in locals. It responds 401
@@ -146,7 +148,7 @@ func resolveSession(c *fiber.Ctx, iss *Issuer, versions TokenVersionLoader, toke
 	if err != nil {
 		return 0, sessionInvalid, nil
 	}
-	current, err := versions.GetUserTokenVersion(c.Context(), id)
+	current, err := versions.ResolveSessionVersion(c.Context(), db.ResolveSessionVersionParams{ID: id, PresentedVersion: version})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, sessionRevoked, nil
