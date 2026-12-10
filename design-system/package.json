@@ -34,7 +34,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@storybook/addon-themes": "10.6.7",
-    "@storybook/svelte": "10.6.7",
+    "@storybook/svelte": "10.6.9",
     "@storybook/svelte-vite": "10.6.5",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@tailwindcss/vite": "^4.3.5",
@@ -45,7 +45,7 @@
     "flag-icons": "^7.6.0",
     "globals": "^17.14.0",
     "jsdom": "^31.0.1",
-    "oxfmt": "0.79.0",
+    "oxfmt": "0.81.0",
     "oxlint": "^1.96.0",
     "storybook": "10.6.9",
     "style-dictionary": "^5.8.0",
@@ -56,7 +56,7 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "svelte": "^5",
@@ -66,6 +66,6 @@
     "@lucide/svelte": "^1.78.0",
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.7.1",
-    "tailwind-variants": "^4.0.2"
+    "tailwind-variants": "^4.1.0"
   }
 }
