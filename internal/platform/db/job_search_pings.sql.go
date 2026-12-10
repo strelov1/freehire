@@ -62,28 +62,38 @@ func (q *Queries) CountJobSearchPingsSince(ctx context.Context, arg CountJobSear
 }
 
 const listClosedJobsToPing = `-- name: ListClosedJobsToPing :many
+WITH pending AS MATERIALIZED (
+    SELECT created.job_id
+    FROM job_search_pings created
+    WHERE created.engine = $2
+      AND created.kind = 'created'
+      AND NOT EXISTS (
+          SELECT 1
+          FROM job_search_pings closed
+          WHERE closed.job_id = created.job_id
+            AND closed.engine = $2
+            AND closed.kind = 'closed'
+      )
+      AND NOT EXISTS (
+          SELECT 1
+          FROM jobs open_job
+          WHERE open_job.id = created.job_id
+            AND open_job.closed_at IS NULL
+      )
+)
 SELECT j.id, j.public_slug
-FROM jobs j
-JOIN job_search_pings created
-  ON created.job_id = j.id
- AND created.engine = $1
- AND created.kind = 'created'
+FROM pending
+JOIN jobs j ON j.id = pending.job_id
 WHERE j.closed_at IS NOT NULL
   AND j.public_slug IS NOT NULL
-  AND NOT EXISTS (
-      SELECT 1
-      FROM job_search_pings closed
-      WHERE closed.job_id = j.id
-        AND closed.engine = $1
-        AND closed.kind = 'closed'
-  )
+  AND NOT j.is_private
 ORDER BY j.closed_at DESC
-LIMIT $2
+LIMIT $1
 `
 
 type ListClosedJobsToPingParams struct {
-	Engine    string `json:"engine"`
 	BatchSize int32  `json:"batch_size"`
+	Engine    string `json:"engine"`
 }
 
 type ListClosedJobsToPingRow struct {
@@ -107,8 +117,19 @@ type ListClosedJobsToPingRow struct {
 // MOST RECENTLY CLOSED first, the mirror of the other query's policy: a stale listing is
 // most damaging while it is still ranking, and the oldest closures have long since been
 // re-crawled on Google's own schedule.
+//
+// The plan is the point of the shape. Joining every 'created' ping to jobs reads a heap page
+// per announced posting (hundreds of thousands for IndexNow, and growing), and nearly all of
+// them are either still open or already pinged closed. So `pending` first narrows the ledger
+// without touching the jobs heap: the 'closed' anti-join is served by job_search_pings_pkey,
+// and "still open" is an index-only probe of the small open-rows index jobs_open_id_idx. Only
+// the survivors — postings that closed and were not yet re-announced — are read from jobs.
+// The open probe is a pre-filter, not the rule: the outer `closed_at IS NOT NULL` re-checks
+// the row it returns, so a stale visibility map or a row reopened in between costs a heap
+// read, never a wrong result. NOT is_private rides the outer filter, where the row is already
+// read, so the probe stays index-only.
 func (q *Queries) ListClosedJobsToPing(ctx context.Context, arg ListClosedJobsToPingParams) ([]ListClosedJobsToPingRow, error) {
-	rows, err := q.db.Query(ctx, listClosedJobsToPing, arg.Engine, arg.BatchSize)
+	rows, err := q.db.Query(ctx, listClosedJobsToPing, arg.BatchSize, arg.Engine)
 	if err != nil {
 		return nil, err
 	}
