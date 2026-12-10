@@ -90,6 +90,7 @@ type Index struct {
 	dup     *roaring.Bitmap
 	deleted *roaring.Bitmap
 	fields  map[string]*field
+	cache   *evalCache // filter elements evaluated against this generation; nil evaluates directly
 }
 
 // Builder collects documents and produces an Index.
@@ -175,6 +176,7 @@ func (b *Builder) Build() *Index {
 		ix.all.AddRange(0, uint64(ix.n))
 	}
 	ix.live = roaring.AndNot(roaring.AndNot(roaring.AndNot(ix.all, ix.closed), ix.dup), ix.deleted)
+	ix.cache = newEvalCache()
 	for _, f := range ix.fields {
 		f.finish(ix.n)
 	}
