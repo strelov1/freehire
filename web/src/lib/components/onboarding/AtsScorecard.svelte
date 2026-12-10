@@ -9,7 +9,7 @@
   import { resolve } from '$app/paths';
   import { ArrowRight, CircleAlert } from '@lucide/svelte';
   import { atsTone, atsVerdict, topAtsFixes } from '#lib/atsScore.js';
-  import { HANDOFF_PARAM, HANDOFF_VALUE, roastHandoff } from '#lib/roastDraft.js';
+  import { HANDOFF_PARAM, roastHandoff } from '#lib/roastDraft.js';
   import type { ATSReport } from '#lib/types.js';
 
   let {
@@ -23,13 +23,14 @@
     fileName?: string;
   } = $props();
 
+  const handoffId = crypto.randomUUID();
   const fullCheck = $derived(
-    cv ? `${resolve('/roast')}?${new URLSearchParams({ [HANDOFF_PARAM]: HANDOFF_VALUE })}` : resolve('/roast'),
+    cv ? `${resolve('/roast')}?${new URLSearchParams({ [HANDOFF_PARAM]: handoffId })}` : resolve('/roast'),
   );
 
   // Written as the link is followed (a middle click too); the new tab waits for it.
   function handOff() {
-    if (cv) void roastHandoff.save({ cv, fileName, savedAt: Date.now() });
+    if (cv) void roastHandoff(handoffId).save({ cv, fileName, savedAt: Date.now() });
   }
 
   const R = 42;

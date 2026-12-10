@@ -47,6 +47,7 @@ const h = vi.hoisted(() => ({
   },
   draft: { load: vi.fn(), save: vi.fn(), clear: vi.fn() },
   handoff: { save: vi.fn() },
+  handoffIds: [] as string[],
   profileStore: {
     profile: null as unknown,
     loaded: true,
@@ -67,7 +68,10 @@ vi.mock('#lib/onboardingDraft.js', async (importOriginal) => ({
 }));
 vi.mock('#lib/roastDraft.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/roastDraft.js')>()),
-  roastHandoff: h.handoff,
+  roastHandoff: (id: string) => {
+    h.handoffIds.push(id);
+    return h.handoff;
+  },
 }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore: h.profileStore }));
 vi.mock('#lib/savedSearches.svelte.js', () => ({ savedSearches: h.savedSearches }));
@@ -220,9 +224,12 @@ describe('/onboarding', () => {
     expect(screen.getByText('Quantify results')).toBeTruthy();
     // The full check opens with this CV, handed over through the browser — not empty.
     const detail = screen.getByRole('link', { name: /Check your CV in detail/ });
-    expect(detail.getAttribute('href')).toBe('/roast?from=onboarding');
+    const id = new URL(detail.getAttribute('href') ?? '', 'http://localhost').searchParams.get('handoff');
+    expect(detail.getAttribute('href')).toMatch(/^\/roast\?handoff=/);
     expect(h.handoff.save).not.toHaveBeenCalled();
     await fireEvent.click(detail);
+    // Under the id the link names, so two onboarding tabs never swap CVs.
+    expect(h.handoffIds).toEqual([id]);
     expect(h.handoff.save).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'cv.pdf', cv: expect.any(Blob) }));
     // The product introduction is not part of the results any more.
     expect(screen.queryByRole('heading', { name: 'What helps' })).toBeNull();

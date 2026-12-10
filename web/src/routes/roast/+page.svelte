@@ -27,7 +27,7 @@
   import Seo from '#lib/components/Seo.svelte';
   import ATSReportView from '#lib/components/ATSReportView.svelte';
   import { isAuthenticated } from '#lib/auth.svelte.js';
-  import { draftUpload, HANDOFF_PARAM, HANDOFF_VALUE, roastDraft, roastHandoff } from '#lib/roastDraft.js';
+  import { draftUpload, HANDOFF_PARAM, roastDraft, roastHandoff } from '#lib/roastDraft.js';
   import { marketLine, roleDisplay } from './roastView';
 
   const canonical = $derived(`${page.url.origin}/roast`);
@@ -36,7 +36,10 @@
   // visitor came back to check another one): drop it, so it never waits in a shared browser.
   onMount(() => {
     void roastDraft.clear();
-    if (page.url.searchParams.get(HANDOFF_PARAM) === HANDOFF_VALUE) void takeHandoff();
+    const handoff = page.url.searchParams.get(HANDOFF_PARAM);
+    if (handoff) void takeHandoff(handoff);
+    // Leaving mid-wait must not take a CV this page will never show.
+    return () => void ++gen;
   });
 
   // Onboarding writes the CV as its link opens this tab, so it may land a moment after this
@@ -44,22 +47,23 @@
   const HANDOFF_TRIES = 15;
   const HANDOFF_WAIT_MS = 200;
 
-  async function takeHandoff() {
+  async function takeHandoff(id: string) {
     const my = gen;
+    const store = roastHandoff(id);
     status = 'busy';
     let draft = null;
     for (let i = 0; i < HANDOFF_TRIES && !draft; i++) {
       if (i > 0) await new Promise((r) => setTimeout(r, HANDOFF_WAIT_MS));
-      // The visitor dropped a file of their own meanwhile: that one wins.
+      // Superseded (a file of the visitor's own, or the page left): stop.
       if (my !== gen) return;
-      draft = await roastHandoff.take();
+      draft = await store.take();
     }
+    if (my !== gen) return;
     // A reload must not wait for a CV that was already taken.
     const url = new URL(page.url.href);
     url.searchParams.delete(HANDOFF_PARAM);
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own URL
     replaceState(url, page.state);
-    if (my !== gen) return;
     if (draft) void roast(draftUpload(draft));
     else status = 'idle';
   }
