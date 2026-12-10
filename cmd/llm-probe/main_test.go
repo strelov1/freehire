@@ -1,10 +1,19 @@
 package main
 
 import (
+	"context"
+
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/llm"
 )
 
 // The gauge set is what an alert is written against, so its shape is the contract. A
@@ -141,4 +150,53 @@ func TestRenderPublishesOneSeriesPerAlias(t *testing.T) {
 	if n := strings.Count(out, "# HELP freehire_llm_probe_ok"); n != 1 {
 		t.Errorf("HELP for freehire_llm_probe_ok appears %d times, want 1:\n%s", n, out)
 	}
+}
+
+// OpenAI rejects response_format json_object unless a message contains "json"; the probe
+// would report a healthy OpenAI alias as refusing every question. Inspect what collect
+// actually sends, so an inline prompt cannot bypass this.
+func TestCollectSendsJSONModeWithAMessageNamingJSON(t *testing.T) {
+	var mu sync.Mutex
+	var bodies [][]byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		bodies = append(bodies, body)
+		mu.Unlock()
+		http.Error(w, `{"error":{"message":"stop"}}`, http.StatusBadRequest)
+	}))
+	defer srv.Close()
+	client, flush, err := llm.NewClient(llm.Settings{BaseURL: srv.URL, APIKey: "k", Model: "flagship"}, "llm-probe-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer flush()
+	collect(context.Background(), client.WithTimeout(5*time.Second), "flagship")
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(bodies) == 0 {
+		t.Fatal("collect sent no request")
+	}
+	var req struct {
+		ResponseFormat struct {
+			Type string `json:"type"`
+		} `json:"response_format"`
+		Messages []struct {
+			Content any `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(bodies[0], &req); err != nil {
+		t.Fatalf("decode request: %v", err)
+	}
+	if req.ResponseFormat.Type != "json_object" {
+		t.Skipf("probe no longer uses json_object (%q); the json-word rule does not apply", req.ResponseFormat.Type)
+	}
+	for _, m := range req.Messages {
+		text, _ := json.Marshal(m.Content)
+		if strings.Contains(strings.ToLower(string(text)), "json") {
+			return
+		}
+	}
+	t.Fatalf("json_object request has no message containing \"json\": %s", bodies[0])
 }
