@@ -10745,6 +10745,9 @@ func (s *Server) handleExcludeCompanyRequest(args [0]string, argsEscaped bool, w
 //
 // GET /me/profile/export
 func (s *Server) handleExportProfileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/me/profile/export"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
@@ -10784,7 +10787,8 @@ func (s *Server) handleExportProfileRequest(args [0]string, argsEscaped bool, w 
 					In:   "query",
 				}: params.Sections,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -18389,6 +18393,9 @@ func (s *Server) handleHideCompanyFeedbackRequest(args [1]string, argsEscaped bo
 //
 // POST /me/profile/import
 func (s *Server) handleImportProfileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/me/profile/import"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
@@ -18428,6 +18435,7 @@ func (s *Server) handleImportProfileRequest(args [0]string, argsEscaped bool, w 
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
