@@ -27,7 +27,12 @@
 {#if enabled && !skipped && !isAuthenticated()}
   <FlowStep icon={LogIn} title="Sign in with LinkedIn" subtitle="One click, no password. Your CV comes next.">
     <div class="flex flex-wrap items-center gap-3">
-      <Button variant="primary" href={`/api/v1/auth/oauth/linkedin/start?returnTo=${encodeURIComponent(here)}`}>
+      <!-- LinkedIn's own blue, not the brand green: the button reads as the provider's sign-in. -->
+      <Button
+        variant="primary"
+        class="bg-linkedin text-white hover:bg-linkedin-strong hover:opacity-100"
+        href={`/api/v1/auth/oauth/linkedin/start?returnTo=${encodeURIComponent(here)}`}
+      >
         <ProviderIcon provider="linkedin" class="size-4" />
         Continue with LinkedIn
       </Button>
