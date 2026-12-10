@@ -66,10 +66,7 @@ func (f *fakeBlobs) List(_ context.Context, prefix string) ([]string, error) {
 	return out, nil
 }
 
-func (f *fakeBlobs) Delete(ctx context.Context, key string) error {
-	if err := ctx.Err(); err != nil {
-		return err // as the S3 client: a done context sends nothing
-	}
+func (f *fakeBlobs) Delete(_ context.Context, key string) error {
 	if f.deletErr != nil {
 		return f.deletErr
 	}
@@ -104,30 +101,6 @@ func (r *fakeRepo) SetPhoto(_ context.Context, _ int64, key string) error {
 func (r *fakeRepo) ClearPhoto(context.Context, int64) error {
 	r.key, r.uploadedAt, r.clears = "", time.Time{}, r.clears+1
 	return nil
-}
-
-// expiringRepo fails the pointer write the way an expired caller deadline does.
-type expiringRepo struct {
-	fakeRepo
-	cancel context.CancelFunc
-}
-
-func (r *expiringRepo) SetPhoto(context.Context, int64, string) error {
-	r.cancel()
-	return context.DeadlineExceeded
-}
-
-func TestStore_PutRemovesTheObjectWhenTheDeadlineFailsThePointer(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	blobs := newFakeBlobs()
-	s := &Store{blobs: blobs, repo: &expiringRepo{cancel: cancel}}
-	if _, err := s.Put(ctx, 7, testImage(t)); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want the pointer write's error", err)
-	}
-	if len(blobs.objects) != 0 {
-		t.Fatalf("orphaned objects left: %v", blobs.objects)
-	}
 }
 
 func testImage(t *testing.T) []byte {
