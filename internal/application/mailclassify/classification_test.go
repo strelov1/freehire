@@ -95,9 +95,9 @@ func TestSanitizeClampsConfidence(t *testing.T) {
 func TestAdvanceStage(t *testing.T) {
 	cases := []struct {
 		name      string
-		current   string
+		current   userjob.Stage
 		signal    StatusSignal
-		wantStage string
+		wantStage userjob.Stage
 		wantOK    bool
 	}{
 		{"forward from applied to interview", "applied", SignalInterviewInvitation, "interview", true},

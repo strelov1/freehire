@@ -36,7 +36,7 @@ func TestEmitVocab(t *testing.T) {
 }
 
 func TestEmitVocabEmpty(t *testing.T) {
-	got := emitVocab("X", "X_VALUES", nil)
+	got := emitVocab[string]("X", "X_VALUES", nil)
 	want := "export const X_VALUES = [] as const;\n" +
 		"export type X = (typeof X_VALUES)[number];\n"
 	if got != want {
@@ -72,8 +72,8 @@ func TestEmitMapEmpty(t *testing.T) {
 // making it re-state the sequence.
 func TestEmitStageGroups(t *testing.T) {
 	got := emitStageGroups([]userjob.Group{
-		{ID: "applied", Label: "Applied", Stages: []string{"applied", "screening"}},
-		{ID: "offer", Label: "Offer", Stages: []string{"offer"}},
+		{ID: "applied", Label: "Applied", Stages: []userjob.Stage{"applied", "screening"}},
+		{ID: "offer", Label: "Offer", Stages: []userjob.Stage{"offer"}},
 	})
 	want := "export const STAGE_GROUPS = [\n" +
 		"  { id: 'applied', label: 'Applied', stages: ['applied', 'screening'] },\n" +
@@ -91,7 +91,7 @@ func TestEmitStageGroups(t *testing.T) {
 func TestGenVocabEmitsEveryStageInAGroup(t *testing.T) {
 	got := genVocab()
 	for _, stage := range userjob.Stages {
-		if !strings.Contains(got, "'"+stage+"'") {
+		if !strings.Contains(got, "'"+string(stage)+"'") {
 			t.Errorf("genVocab() never mentions stage %q", stage)
 		}
 		if userjob.GroupOf(stage) == "" {
