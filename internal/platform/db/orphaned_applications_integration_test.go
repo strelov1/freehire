@@ -45,11 +45,11 @@ func TestListOrphanedApplicationsPagesWithOffset(t *testing.T) {
 		ids[i] = seedOrphanedApplication(t, pool, user, "orphanco", base.Add(-time.Duration(i)*time.Minute))
 	}
 
-	page1, err := q.ListOrphanedApplications(ctx, ListOrphanedApplicationsParams{UserID: user, Limit: 2, Offset: 0})
+	page1, err := q.ListOrphanedApplications(ctx, ListOrphanedApplicationsParams{UserID: user, Filter: "all", PageLimit: 2, PageOffset: 0})
 	if err != nil {
 		t.Fatalf("page 1: %v", err)
 	}
-	page2, err := q.ListOrphanedApplications(ctx, ListOrphanedApplicationsParams{UserID: user, Limit: 2, Offset: 2})
+	page2, err := q.ListOrphanedApplications(ctx, ListOrphanedApplicationsParams{UserID: user, Filter: "all", PageLimit: 2, PageOffset: 2})
 	if err != nil {
 		t.Fatalf("page 2: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestListOrphanedApplicationsPagesWithOffset(t *testing.T) {
 	}
 
 	// A page far enough out reaches the last, previously-unreachable row.
-	page3, err := q.ListOrphanedApplications(ctx, ListOrphanedApplicationsParams{UserID: user, Limit: 2, Offset: 4})
+	page3, err := q.ListOrphanedApplications(ctx, ListOrphanedApplicationsParams{UserID: user, Filter: "all", PageLimit: 2, PageOffset: 4})
 	if err != nil {
 		t.Fatalf("page 3: %v", err)
 	}
@@ -86,8 +86,8 @@ func TestCountOrphanedApplications(t *testing.T) {
 	user := seedResponseUser(t, q, "orphan-count@example.test", true)
 	other := seedResponseUser(t, q, "orphan-count-other@example.test", true)
 
-	if got, err := q.CountOrphanedApplications(ctx, user); err != nil || got != 0 {
-		t.Fatalf("count with no orphans = %d, err=%v, want 0", got, err)
+	if got, err := q.CountOrphanedApplications(ctx, user); err != nil || got != (CountOrphanedApplicationsRow{}) {
+		t.Fatalf("count with no orphans = %+v, err=%v, want all zero", got, err)
 	}
 
 	now := time.Now().UTC().Truncate(time.Second)
@@ -102,12 +102,24 @@ func TestCountOrphanedApplications(t *testing.T) {
 		t.Fatalf("seed linked application: %v", err)
 	}
 	seedOrphanedApplication(t, pool, other, "gamma", now)
+	// Orphans that are staged only, or cleared, count under "all" but not "applied".
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO applications (user_id, company_slug, role_title, job_id, stage) VALUES ($1, 'delta', 'Staged Role', NULL, 'preparing')`,
+		user); err != nil {
+		t.Fatalf("seed staged orphan: %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO applications (user_id, company_slug, role_title, job_id) VALUES ($1, 'epsilon', 'Cleared Role', NULL)`,
+		user); err != nil {
+		t.Fatalf("seed cleared orphan: %v", err)
+	}
 
 	got, err := q.CountOrphanedApplications(ctx, user)
 	if err != nil {
 		t.Fatalf("CountOrphanedApplications: %v", err)
 	}
-	if got != 2 {
-		t.Errorf("count = %d, want 2 (only the user's own orphaned applications)", got)
+	want := CountOrphanedApplicationsRow{All: 4, Applied: 2, Board: 3}
+	if got != want {
+		t.Errorf("count = %+v, want %+v (only the user's own orphans; applied needs applied_at, board also takes a stage)", got, want)
 	}
 }
