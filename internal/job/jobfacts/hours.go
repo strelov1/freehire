@@ -70,7 +70,9 @@ var (
 	// a training or learning allowance. It is read in the text just before a statement
 	// ("overtime of up to 10 hours per week"); after one, only as its object ("5 hours per
 	// week of training"), since "45 hours a week (overtime available)" still states the week.
-	reHoursNotSchedule      = regexp.MustCompile(`\b(?:overtime|over-time|on-call|on call|travel(?:ling|ing)?|training|learning|self-study|side projects?)\b`)
+	reHoursNotSchedule = regexp.MustCompile(`\b(?:overtime|over-time|on-call|on call|travel(?:ling|ing)?|training|learning|self-study|side projects?)\b` +
+		`(?:\s+(?:allowance|budget|duty|time))?\s*(?:(?:of|is|are)\b|:)?\s*` +
+		`(?:up to|at most|at least|no more than|less than|about|approx\.?|approximately|around|max\.?|maximum)?\s*\(?\s*$`)
 	reHoursNotScheduleAfter = regexp.MustCompile(`^\s*(?:of|in|on|for)\s+(?:paid\s+|unpaid\s+)?(?:overtime|over-time|on-call|on call|travel|training|learning|self-study|mentoring|side projects?)\b`)
 )
 

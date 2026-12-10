@@ -13,6 +13,9 @@ func TestHoursPerWeek(t *testing.T) {
 	}{
 		// Stated weekly hours.
 		{"single", "", "This role is 20 hours per week.", 20, 20},
+		{"learning job title", "Machine Learning Engineer (20 hrs/week)", "Work 40 hours per week.", 20, 20},
+		{"training job title", "Training Coordinator (20 hrs/week)", "", 20, 20},
+		{"training allowance before figure", "", "Training allowance of 4 hours per week. Work 40 hours per week.", 40, 40},
 		{"range hyphen", "", "Schedule: 10-20 hrs/week, flexible.", 10, 20},
 		{"range en dash", "", "Expect 10–20 hours a week.", 10, 20},
 		{"range to", "", "Roughly 15 to 25 hours per week.", 15, 25},
