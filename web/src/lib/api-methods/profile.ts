@@ -242,9 +242,10 @@ export function profileApi({ call, request, requestData }: Http) {
 
   /** Store (or replace) the caller's CV, which also starts its free background parse. Fails
    *  loudly where `extractResumeProfile` would not: 501 means storage is unconfigured and
-   *  nothing was stored. Cookie-only. */
-  async function putResume(file: File): Promise<ResumeMeta> {
-    if (file.size > RESUME_MAX_BYTES) {
+   *  nothing was stored. Cookie-only. A string is stored as a plain-text CV (the onboarding's
+   *  LinkedIn import). */
+  async function putResume(file: File | string): Promise<ResumeMeta> {
+    if (typeof file !== 'string' && file.size > RESUME_MAX_BYTES) {
       throw new ApiError(
         413,
         `This PDF is larger than ${RESUME_MAX_MB} MB. Compress it or export a lighter PDF and try again.`,
