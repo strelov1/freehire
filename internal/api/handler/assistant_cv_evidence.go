@@ -31,7 +31,7 @@ type requirementEvidence struct {
 // and the requirements with the bank's answer attached.
 type agentTailorContext struct {
 	Job          fitanalysis.TailoringJob `json:"job"`
-	Verdict      string                   `json:"verdict"`
+	Verdict      matchanalysis.FitVerdict `json:"verdict"`
 	OverallScore int                      `json:"overall_score"`
 	MissingHave  []evidencedRequirement   `json:"missing_have"`
 	MissingGap   []evidencedRequirement   `json:"missing_gap"`

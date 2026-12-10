@@ -6,6 +6,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/candidate/fitanalysis"
+	"github.com/strelov1/freehire/internal/candidate/matchanalysis"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
 )
@@ -14,14 +15,14 @@ import (
 // cached fit analysis for listing (not the full matchanalysis.Analysis). Stale is true when the
 // caller's CV, the job content, or the model changed since the analysis was computed.
 type myAnalysisItem struct {
-	Slug         string    `json:"slug"`
-	Title        string    `json:"title"`
-	Company      string    `json:"company"`
-	Closed       bool      `json:"closed"`
-	OverallScore int       `json:"overall_score"`
-	Verdict      string    `json:"verdict"`
-	AnalysedAt   time.Time `json:"analysed_at"`
-	Stale        bool      `json:"stale"`
+	Slug         string                   `json:"slug"`
+	Title        string                   `json:"title"`
+	Company      string                   `json:"company"`
+	Closed       bool                     `json:"closed"`
+	OverallScore int                      `json:"overall_score"`
+	Verdict      matchanalysis.FitVerdict `json:"verdict"`
+	AnalysedAt   time.Time                `json:"analysed_at"`
+	Stale        bool                     `json:"stale"`
 }
 
 // buildAnalysisItems projects the caller's analysed-job rows into list items, flagging
@@ -73,7 +74,7 @@ func (h *matchHandlers) ListMyAnalyses(ctx context.Context) (*apigen.FitAnalysed
 	out := &apigen.FitAnalysedJobs{Data: make([]apigen.FitAnalysedJob, len(items))}
 	for i, it := range items {
 		out.Data[i] = apigen.FitAnalysedJob{Slug: it.Slug, Title: it.Title, Company: it.Company, Closed: it.Closed,
-			OverallScore: int64(it.OverallScore), Verdict: it.Verdict, AnalysedAt: it.AnalysedAt, Stale: it.Stale}
+			OverallScore: int64(it.OverallScore), Verdict: string(it.Verdict), AnalysedAt: it.AnalysedAt, Stale: it.Stale}
 	}
 	// Null when the standing cannot be read, as the nil pointer always marshalled.
 	if out.Meta.Allowance, err = json.Marshal(h.allowanceView(ctx, userID)); err != nil {
