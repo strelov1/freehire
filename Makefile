@@ -131,6 +131,10 @@ mutation: ## Mutation testing: PKG=./internal/dict/normalize (default: the night
 
 # CI uses this same entry point; go run builds with the module toolchain.
 LINT_VERSION ?= 2.15.0
+GOLANGCI_LINT = GOTOOLCHAIN=$$(awk '/^toolchain / {print $$2}' go.mod) sh scripts/heavy.sh go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v$(LINT_VERSION) run --allow-parallel-runners
 .PHONY: lint
-lint: ## Run the pinned linter against origin/main
-	GOTOOLCHAIN=$$(awk '/^toolchain / {print $$2}' go.mod) sh scripts/heavy.sh go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v$(LINT_VERSION) run --new-from-merge-base=origin/main --allow-parallel-runners ./...
+lint: ## Run the pinned linter: new issues against origin/main, then exhaustive over the whole repo
+	$(GOLANGCI_LINT) --new-from-merge-base=origin/main ./...
+	@# A switch outside the diff goes stale when an enum it covers gains a member,
+	@# so exhaustive checks every file, not only the lines a change touches.
+	$(GOLANGCI_LINT) --enable-only exhaustive --max-issues-per-linter 0 --max-same-issues 0 ./...
