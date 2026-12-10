@@ -69,6 +69,17 @@ export function createRoastDraftStore(open: () => Promise<ConsumableDraftBackend
 
 export const roastDraft = createRoastDraftStore(() => openIndexedDb('roast'));
 
+/** The CV onboarding just read, handed to the /roast tab its "check in detail" link opens,
+ *  so that page checks it straight away instead of asking for the same file again. Each
+ *  link carries its own id, so two onboarding tabs never hand over each other's CV; and its
+ *  own key, apart from the sign-up draft /roast deletes on arrival. */
+export function roastHandoff(id: string) {
+  return createRoastDraftStore(() => openIndexedDb(`roast-handoff:${id}`));
+}
+
+/** The query parameter on /roast that names the handoff on its way (#roastHandoff). */
+export const HANDOFF_PARAM = 'handoff';
+
 /** The draft as the upload API takes it: a PDF goes up as the file it was. */
 export function draftUpload(draft: RoastDraft): File | string {
   if (typeof draft.cv === 'string') return draft.cv;

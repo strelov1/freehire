@@ -25,6 +25,8 @@
     ranked,
     chips,
     report,
+    cv = null,
+    fileName = '',
     query,
     onEditAnswers,
   }: {
@@ -38,6 +40,9 @@
     ranked: boolean;
     chips: string[];
     report: ATSReport;
+    /** The CV the report is of, for the full check to open with. */
+    cv?: Blob | null;
+    fileName?: string;
     /** The jobs-search query the matches were found under; the feed link opens it. */
     query: string;
     /** Absent while the answers cannot change (the account is being saved). */
@@ -129,5 +134,5 @@
   subtitle="How well an applicant tracking system reads it."
   state="done"
 >
-  <AtsScorecard {report} />
+  <AtsScorecard {report} {cv} {fileName} />
 </FlowStep>
