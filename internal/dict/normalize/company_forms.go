@@ -121,7 +121,9 @@ func isWordBreak(r rune) bool {
 //     de servicios públicos, "Conhydra S.A E.S.P"), while a bare "ESP" ends names for Spain or
 //     as an acronym ("Hotmart (ESP)", "Millennium IT ESP"). The dotted "S.A.D." is deliberately
 //     NOT listed: it also ends a French home-care service
-//     ("Castel S.A.D", Service d'Aide à Domicile), where it is part of the name.
+//     ("Castel S.A.D", Service d'Aide à Domicile), where it is part of the name. "e.v." is the
+//     German registered association (ADAC e.V., Fraunhofer-Gesellschaft e.V.), while a bare
+//     "EV" is an electric vehicle.
 //
 // Matching the spelling is also what lets a GLUED compound in: "Sp.zo.o." and "Sp.z.o.o." are
 // one word to the tail walk (a dot is not a word break), and as letters "spzoo", which ends no
@@ -130,7 +132,15 @@ var spelledForms = map[string]struct{}{
 	"oü":  {},
 	"a.d": {}, "s.p": {}, "k.d": {}, "d.n.o": {},
 	"z.o.o": {}, "zo.o": {}, "sp.z.o.o": {}, "sp.zo.o": {},
-	"e.s.p": {},
+	"e.s.p": {}, "e.v": {},
+}
+
+// casedForms are the corporate forms recognised only in their exact CASE, past any punctuation
+// around them, because every other casing is something else. The German cooperative "eG"
+// (Volksbank in Ostwestfalen eG, DATEV eG) is one; written "EG" it is the country code that
+// ends "Orange EG" and "TP EG", and inside "(4EG)" an acronym.
+var casedForms = map[string]struct{}{
+	"eG": {},
 }
 
 // notLetter trims what may surround a [spelledForms] word — "OÜ.", "(OÜ)", "a.d." — the way

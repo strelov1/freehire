@@ -31,6 +31,13 @@ import (
 //     at the end of a US place name), "pt" (Indonesian PT, and physical therapy), "sia" (a
 //     name).
 //     "oo" is the tail of the Polish "Sp. z o.o." — see [formQualifiers] for the rest of it.
+//   - The German forms on the last lines were measured on prod (2026-12-09) the same way:
+//     "gGmbH", the written-out "mbH" ("Gesellschaft für … mbH"), "KGaA", "OHG", "GbR" and the
+//     "(haftungsbeschränkt)" after "UG" each kept an employer apart from its own board
+//     (UnternehmerTUM gGmbH, Henkel AG & Co. KGaA, Computacenter AG & Co. oHG). The wrong
+//     merges are again the generic-name kind ("Integral gGmbH" onto Integral Ltd.). The
+//     umlaut is spelled three ways because letters drops it: "haftungsbeschrnkt".
+//     The cooperative "eG" is NOT here: in capitals it is Egypt ("Orange EG") — see [casedForms].
 //
 // A form whose letters alone are not distinctive is listed in [spelledForms] instead, matched
 // only as written: the Estonian "OÜ" reads "o" here, and the Serbian "a.d." reads "ad".
@@ -60,7 +67,8 @@ var legalSuffixes = map[string]struct{}{
 	"doo": {}, "jdoo": {}, "dd": {}, "sro": {}, "kft": {}, "zrt": {}, "nyrt": {}, "ood": {},
 	"eood": {}, "ead": {}, "shpk": {}, "oyj": {}, "asa": {}, "uab": {}, "ou": {}, "ehf": {},
 	"sl": {}, "ltda": {}, "lda": {}, "sas": {}, "sarl": {}, "sagl": {}, "bvba": {}, "ug": {},
-	"bhd": {}, "oo": {},
+	"bhd": {}, "oo": {}, "ggmbh": {}, "mbh": {}, "kgaa": {}, "ohg": {}, "gbr": {},
+	"haftungsbeschrnkt": {}, "haftungsbeschraenkt": {}, "haftungsbeschrankt": {},
 }
 
 // CompanySlug is [Slug] with any trailing corporate forms removed: "Arch Capital Group Ltd."
@@ -95,20 +103,24 @@ func CompanySlug(name string) string { return trimTail(name, IsLegalFormBefore, 
 //
 // The same rule carries the other multi-word forms, each word keyed to the one it may precede:
 // the Malaysian "Sdn Bhd", and the Polish "Sp. z o.o." with its spelled-out "Spółka z o.o."
-// and the half-glued "Sp.z o.o.". Since each word needs the next one already stripped, the walk
-// takes "o.o.", then "z", then "Sp." — and "Generation Z" keeps its "Z". The spaced "o. o." is
+// and the half-glued "Sp.z o.o.", and the German "gemeinnützige GmbH" — "gemeinnützig" alone
+// is an adjective ("Gemeinnützige Wohnungsgesellschaft"). Since each word needs the next one
+// already stripped, the walk takes "o.o.", then "z", then "Sp." — and "Generation Z" keeps its "Z". The spaced "o. o." is
 // closed up before the walk (see [CloseSpacedForms]). "Sp. z.o.o." and "Sp. zo.o." qualify
 // through their letters "zoo", but only once the dotted word has been stripped as a
 // [spelledForms] entry — a bare "Zoo" is never stripped, so "Sp zoo" is not reached.
 var formQualifiers = map[string]map[string]struct{}{
-	"private": {"limited": {}, "ltd": {}},
-	"p":       {"limited": {}, "ltd": {}},
-	"sdn":     {"bhd": {}},
-	"z":       {"oo": {}},
-	"sp":      {"z": {}, "zoo": {}},
-	"spka":    {"z": {}, "zoo": {}}, // "Spółka", whose "ó" and "ł" the letters-only comparison drops
-	"spolka":  {"z": {}, "zoo": {}}, // the same word as sources write it in ASCII
-	"spz":     {"oo": {}},
+	"private":        {"limited": {}, "ltd": {}},
+	"p":              {"limited": {}, "ltd": {}},
+	"sdn":            {"bhd": {}},
+	"z":              {"oo": {}},
+	"sp":             {"z": {}, "zoo": {}},
+	"spka":           {"z": {}, "zoo": {}}, // "Spółka", whose "ó" and "ł" the letters-only comparison drops
+	"spolka":         {"z": {}, "zoo": {}}, // the same word as sources write it in ASCII
+	"spz":            {"oo": {}},
+	"gemeinntzige":   {"gmbh": {}}, // "gemeinnützige", whose "ü" the letters-only comparison drops
+	"gemeinnuetzige": {"gmbh": {}},
+	"gemeinnutzige":  {"gmbh": {}},
 }
 
 // IsLegalFormBefore is [IsLegalForm] for a word read in its place: next is the word right after
@@ -274,7 +286,11 @@ func IsLegalForm(word string) bool {
 	if _, ok := legalSuffixes[letters(word)]; ok {
 		return true
 	}
-	if _, ok := spelledForms[strings.ToLower(strings.TrimFunc(word, notLetter))]; ok {
+	bare := strings.TrimFunc(word, notLetter)
+	if _, ok := spelledForms[strings.ToLower(bare)]; ok {
+		return true
+	}
+	if _, ok := casedForms[bare]; ok {
 		return true
 	}
 	return isGluedForms(word)
