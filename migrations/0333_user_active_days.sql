@@ -14,7 +14,9 @@
 -- skips that day); it is users.created_at. Read user_activity_days, which adds it.
 --
 -- The day is the UTC calendar day. History starts when this migration is applied;
--- nothing is backfilled, because last_active_at holds only the latest day.
+-- earlier days are not backfilled, because last_active_at holds only the latest day.
+-- Today is: an account the previous binary already stamped today would otherwise not be
+-- stamped (so not recorded) again until tomorrow.
 --
 -- Apply before deploying the queries that write it.
 CREATE TABLE IF NOT EXISTS user_active_days (
@@ -22,6 +24,11 @@ CREATE TABLE IF NOT EXISTS user_active_days (
     day     date   NOT NULL,
     PRIMARY KEY (user_id, day)
 );
+
+INSERT INTO user_active_days (user_id, day)
+SELECT id, (now() AT TIME ZONE 'UTC')::date FROM users
+WHERE last_active_at >= date_trunc('day', now(), 'UTC') AND banned_at IS NULL
+ON CONFLICT DO NOTHING;
 
 COMMENT ON TABLE user_active_days IS
     'Accounts active per UTC day, written on the first authenticated request of the day. Sign-up days are in users.created_at; query user_activity_days.';

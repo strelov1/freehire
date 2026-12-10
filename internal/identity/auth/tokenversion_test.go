@@ -152,3 +152,36 @@ func TestRequireAuth_RejectsLegacyToken(t *testing.T) {
 		t.Errorf("status = %d, want 401 — a pre-versioning token must not survive the deploy", resp.StatusCode)
 	}
 }
+
+// recordingVersions is fakeVersions that keeps the generation the middleware presented.
+type recordingVersions struct {
+	fakeVersions
+	presented []int32
+}
+
+func (r *recordingVersions) ResolveSessionVersion(ctx context.Context, arg db.ResolveSessionVersionParams) (int32, error) {
+	r.presented = append(r.presented, arg.PresentedVersion)
+	return r.fakeVersions.ResolveSessionVersion(ctx, arg)
+}
+
+// The resolver records the active day only when the presented generation matches, so the
+// middleware must hand it the token's own claim: a zero or a fresh read would silently
+// drop every day (current token) or count revoked ones.
+func TestRequireAuth_PresentsTheTokensVersion(t *testing.T) {
+	iss := NewIssuer("secret", time.Hour)
+	token, err := iss.Issue(7, 4)
+	if err != nil {
+		t.Fatalf("Issue: %v", err)
+	}
+	for _, current := range []int32{4, 5} {
+		versions := &recordingVersions{fakeVersions: fakeVersions{userID: 7, version: current}}
+		resp, err := versionedApp(iss, versions).Test(cookieRequest(token))
+		if err != nil {
+			t.Fatalf("Test: %v", err)
+		}
+		_ = resp.Body.Close()
+		if len(versions.presented) != 1 || versions.presented[0] != 4 {
+			t.Errorf("current generation %d: presented %v, want [4]", current, versions.presented)
+		}
+	}
+}

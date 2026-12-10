@@ -114,11 +114,14 @@ func TestAuthenticationRecordsActiveDay(t *testing.T) {
 
 	t.Run("the sign-up day counts through user_activity_days", func(t *testing.T) {
 		uid := insertUser(t, pool, "active-new@example.test")
-		var v int32
-		if err := pool.QueryRow(ctx, `SELECT token_version FROM users WHERE id = $1`, uid).Scan(&v); err != nil {
-			t.Fatalf("token_version: %v", err)
-		}
 		q, days := inTx(t)
+		// Sign up on the transaction's now(), so midnight cannot fall between the two.
+		var v int32
+		if err := q.db.QueryRow(ctx,
+			`UPDATE users SET created_at = now(), last_active_at = now() WHERE id = $1 RETURNING token_version`,
+			uid).Scan(&v); err != nil {
+			t.Fatalf("sign up: %v", err)
+		}
 		if _, err := q.ResolveSessionVersion(ctx, ResolveSessionVersionParams{ID: uid, PresentedVersion: v}); err != nil {
 			t.Fatalf("ResolveSessionVersion: %v", err)
 		}
@@ -126,7 +129,7 @@ func TestAuthenticationRecordsActiveDay(t *testing.T) {
 			t.Errorf("table rows = %d, want 0: the stamp skips the sign-up day", got)
 		}
 		var n int
-		if err := pool.QueryRow(ctx,
+		if err := q.db.QueryRow(ctx,
 			`SELECT count(*) FROM user_activity_days WHERE user_id = $1 AND day = (SELECT (created_at AT TIME ZONE 'UTC')::date FROM users WHERE id = $1)`,
 			uid).Scan(&n); err != nil {
 			t.Fatalf("view: %v", err)
