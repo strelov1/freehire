@@ -13,6 +13,7 @@
   // (`children`); with LinkedIn sign-in off, the CV step is all there is.
   let {
     here,
+    url = $bindable(''),
     skipped,
     linkError,
     onskip,
@@ -21,6 +22,8 @@
   }: {
     /** This page, for the sign-in to come back to. */
     here: string;
+    /** The profile link as typed; the page keeps it, so a failed import can be retried. */
+    url?: string;
     skipped: boolean;
     /** Why the last import failed, if it did. */
     linkError: string | null;
@@ -31,8 +34,6 @@
 
   let enabled = $state(false);
   onMount(() => void loadOAuthProviders().then((names) => (enabled = names.includes('linkedin'))));
-
-  let url = $state('');
 
   function submit(e: SubmitEvent) {
     e.preventDefault();

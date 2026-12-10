@@ -109,3 +109,11 @@ func TestParseOnboardingLinkedIn_Refusals(t *testing.T) {
 		})
 	}
 }
+
+func TestProfileAddressRedaction(t *testing.T) {
+	msg := `Get "https://www.linkedin.com/in/new-name/": EOF (from linkedin.com/in/old-name)`
+	got := profileAddressRe.ReplaceAllString(msg, "<profile>")
+	if strings.Contains(got, "name") {
+		t.Fatalf("a profile address survived: %q", got)
+	}
+}

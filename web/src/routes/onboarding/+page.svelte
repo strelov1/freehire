@@ -74,6 +74,7 @@
 
   let phase = $state<Phase>('drop');
   let linkedinSkipped = $state(false);
+  let linkedinUrl = $state('');
   function step(event: FlowEvent) {
     phase = nextPhase(phase, event);
   }
@@ -156,7 +157,7 @@
   // ---- the CV ----
 
   let dropError = $state<string | null>(null);
-  // A failed LinkedIn import, shown by the link field rather than the CV drop.
+  // A failed LinkedIn import, shown by the link field.
   let linkError = $state<string | null>(null);
   let limited = $state(false);
   let readGen = 0;
@@ -466,6 +467,7 @@
     {#if phase === 'drop'}
       <LinkedInStep
         {here}
+        bind:url={linkedinUrl}
         {linkError}
         skipped={linkedinSkipped}
         onskip={() => (linkedinSkipped = true)}

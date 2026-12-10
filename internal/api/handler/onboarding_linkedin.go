@@ -11,12 +11,16 @@ import (
 
 	"github.com/strelov1/freehire/internal/candidate/linkedinprofile"
 	"github.com/strelov1/freehire/internal/identity/auth"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // linkedInProfileReader reads a public LinkedIn profile into CV text (linkedinprofile.Fetcher).
 type linkedInProfileReader interface {
 	Fetch(ctx context.Context, profileURL string) (string, error)
 }
+
+// profileAddressRe matches a LinkedIn profile address inside an error text.
+var profileAddressRe = regexp.MustCompile(`(?i)(https?://)?([a-z]+\.)?linkedin\.com/in/[^\s"']*`)
 
 // withLinkedIn sets the profile reader. Same nil-interface trap as jobSearch: a nil *Fetcher
 // in the interface would read as set.
@@ -75,8 +79,9 @@ func (h *resumeHandlers) ParseOnboardingLinkedIn(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnprocessableEntity,
 			"We couldn't open that profile. Check the link, and that the profile is visible to everyone in LinkedIn's public profile settings.")
 	case err != nil:
-		// The address names a person: the log keeps the failure, not whose profile it was.
-		log.Printf("onboarding linkedin: %s", strings.ReplaceAll(err.Error(), profileURL, "<profile>"))
+		// The address names a person: the log keeps the failure, not whose profile it was. A
+		// renamed handle's redirect puts a second address in the error, so every one goes.
+		log.Printf("onboarding linkedin: %s", profileAddressRe.ReplaceAllString(err.Error(), "<profile>"))
 		return fiber.NewError(fiber.StatusBadGateway, "LinkedIn didn't answer. Try again in a minute, or upload your CV as a PDF.")
 	case strings.TrimSpace(text) == "":
 		return fiber.NewError(fiber.StatusUnprocessableEntity, errResumeNoText)

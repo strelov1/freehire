@@ -21,7 +21,7 @@ export function cvFailure(e: unknown): string {
 }
 
 /** Whether a kept CV is a LinkedIn import's text rather than a PDF. */
-export const isProfileText = (f: Blob): boolean => f.type.startsWith('text/plain');
+const isProfileText = (f: Blob): boolean => f.type.startsWith('text/plain');
 
 /** Read a PDF CV: the read, and the file itself to keep. */
 export async function readPdf(file: File): Promise<{ file: File; parse: OnboardingParse }> {

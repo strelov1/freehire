@@ -195,7 +195,8 @@ describe('/onboarding', () => {
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(await screen.findByText('We could not open that profile.')).toBeTruthy();
-    expect(screen.getByLabelText(/Your LinkedIn profile link/)).toBeTruthy();
+    // The link stays for a retry.
+    expect((screen.getByLabelText(/Your LinkedIn profile link/) as HTMLInputElement).value).toBe('linkedin.com/in/ana');
     expect(h.api.onboardingParseCv).not.toHaveBeenCalled();
   });
 

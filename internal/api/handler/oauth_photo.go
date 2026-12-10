@@ -12,8 +12,9 @@ import (
 	"github.com/strelov1/freehire/internal/platform/safehttp"
 )
 
-// providerPhotoTimeout bounds the whole adoption: the download and the store.
-const providerPhotoTimeout = 15 * time.Second
+// providerPhotoTimeout bounds the whole adoption, the download and the store. It holds up the
+// sign-in redirect, so it is short: LinkedIn's CDN answers in well under a second.
+const providerPhotoTimeout = 5 * time.Second
 
 // maxProviderPhotoBytes caps the download; LinkedIn's largest profile photo is well under it.
 const maxProviderPhotoBytes = 5 << 20
@@ -29,19 +30,18 @@ type photoAdopter interface {
 var providerPhotoClient = safehttp.NewClient(providerPhotoTimeout)
 
 // adoptProviderPhoto takes the provider's photo as the headshot of an account that has none,
-// so a sign-in never replaces a photo the member chose. It runs after the redirect is sent
-// and only logs: a missing photo must never fail a sign-in.
-func (h *authHandlers) adoptProviderPhoto(userID int64, pictureURL string) {
+// so a sign-in never replaces a photo the member chose. It runs before the redirect, while no
+// page of the account is open yet: a background write could land after the member uploads
+// their own photo or deletes the account. It only logs: a missing photo never fails a sign-in.
+func (h *authHandlers) adoptProviderPhoto(ctx context.Context, userID int64, pictureURL string) {
 	if h.photos == nil || pictureURL == "" {
 		return
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), providerPhotoTimeout)
-		defer cancel()
-		if err := adoptPhoto(ctx, h.photos, providerPhotoClient, userID, pictureURL); err != nil {
-			log.Printf("oauth: provider photo for user %d: %v", userID, err)
-		}
-	}()
+	ctx, cancel := context.WithTimeout(ctx, providerPhotoTimeout)
+	defer cancel()
+	if err := adoptPhoto(ctx, h.photos, providerPhotoClient, userID, pictureURL); err != nil {
+		log.Printf("oauth: provider photo for user %d: %v", userID, err)
+	}
 }
 
 func adoptPhoto(ctx context.Context, photos photoAdopter, client *http.Client, userID int64, pictureURL string) error {
