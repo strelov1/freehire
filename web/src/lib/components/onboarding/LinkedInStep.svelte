@@ -29,7 +29,7 @@
 
 {#if enabled && !skipped && !isAuthenticated()}
   <FlowStep icon={LogIn} title="Sign in with LinkedIn" subtitle="One click, no password. Your CV comes next.">
-    <div class="flex flex-wrap items-center gap-3">
+    <div class="flex flex-col items-center gap-1 py-2">
       <!-- LinkedIn's own blue, not the brand green: the button reads as the provider's sign-in. -->
       <Button
         variant="primary"
@@ -39,7 +39,7 @@
         <ProviderIcon provider="linkedin" class="size-4" />
         Continue with LinkedIn
       </Button>
-      <Button variant="ghost" onclick={onskip}>Skip</Button>
+      <Button variant="ghost" size="sm" onclick={onskip}>Skip</Button>
     </div>
   </FlowStep>
 {:else}
