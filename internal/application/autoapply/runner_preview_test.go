@@ -15,9 +15,8 @@ type fakePreviewStore struct {
 	setClaim      Claimed
 	setPreviewErr error
 
-	parked         []int64
-	parkedUnmapped map[int64][]UnmappedField
-	parkErr        error
+	parked  []int64
+	parkErr error
 
 	failed  []int64
 	failMax int
@@ -55,23 +54,19 @@ func (f *fakePreviewStore) SetPreview(ctx context.Context, c Claimed, preview Re
 	return nil
 }
 
-func (f *fakePreviewStore) Park(ctx context.Context, queueID int64, unmapped []UnmappedField, reason string) error {
+func (f *fakePreviewStore) ParkPreview(ctx context.Context, c Claimed, reason string) error {
 	if f.parkErr != nil {
 		return f.parkErr
 	}
-	f.parked = append(f.parked, queueID)
-	if f.parkedUnmapped == nil {
-		f.parkedUnmapped = map[int64][]UnmappedField{}
-	}
-	f.parkedUnmapped[queueID] = unmapped
+	f.parked = append(f.parked, c.QueueID)
 	return nil
 }
 
-func (f *fakePreviewStore) FailPreview(ctx context.Context, queueID int64, errMsg string, maxAttempts int) (bool, error) {
+func (f *fakePreviewStore) FailPreview(ctx context.Context, c Claimed, errMsg string, maxAttempts int) (bool, error) {
 	if f.failErr != nil {
 		return false, f.failErr
 	}
-	f.failed = append(f.failed, queueID)
+	f.failed = append(f.failed, c.QueueID)
 	f.failMax = maxAttempts
 	return true, nil
 }

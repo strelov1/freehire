@@ -570,12 +570,15 @@ SET blocked_at = now(),
     last_error = $1,
     unmapped   = $2
 WHERE id = $3
+  -- The preview pass fences on its claim: a reclaimed entry is not parked by the old holder.
+  AND ($4::timestamptz IS NULL OR claimed_at = $4)
 `
 
 type MarkAutoApplyBlockedParams struct {
-	LastError string `json:"last_error"`
-	Unmapped  []byte `json:"unmapped"`
-	ID        int64  `json:"id"`
+	LastError string             `json:"last_error"`
+	Unmapped  []byte             `json:"unmapped"`
+	ID        int64              `json:"id"`
+	ClaimedAt pgtype.Timestamptz `json:"claimed_at"`
 }
 
 // Park an attempt the sidecar could not fully resolve: record which fields stopped it and
@@ -584,7 +587,12 @@ type MarkAutoApplyBlockedParams struct {
 // untouched and blocked_at, not failed_at, is what excludes it from
 // auto_apply_queue_claimable_idx from here on.
 func (q *Queries) MarkAutoApplyBlocked(ctx context.Context, arg MarkAutoApplyBlockedParams) error {
-	_, err := q.db.Exec(ctx, markAutoApplyBlocked, arg.LastError, arg.Unmapped, arg.ID)
+	_, err := q.db.Exec(ctx, markAutoApplyBlocked,
+		arg.LastError,
+		arg.Unmapped,
+		arg.ID,
+		arg.ClaimedAt,
+	)
 	return err
 }
 

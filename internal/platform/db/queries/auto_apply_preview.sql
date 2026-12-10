@@ -65,6 +65,8 @@ SET preview_attempts = preview_attempts + 1,
                             ELSE NULL
                         END
 WHERE id = sqlc.arg(id)
+  -- Fenced on the claim, as SetAutoApplyResolvedPreview is: pgx.ErrNoRows once reclaimed.
+  AND (sqlc.narg(claimed_at)::timestamptz IS NULL OR claimed_at = sqlc.narg(claimed_at))
 RETURNING preview_attempts, preview_failed_at;
 
 -- name: SetAutoApplyResolvedPreview :one

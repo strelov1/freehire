@@ -67,7 +67,9 @@ UPDATE auto_apply_queue
 SET blocked_at = now(),
     last_error = sqlc.arg(last_error),
     unmapped   = sqlc.arg(unmapped)
-WHERE id = sqlc.arg(id);
+WHERE id = sqlc.arg(id)
+  -- The preview pass fences on its claim: a reclaimed entry is not parked by the old holder.
+  AND (sqlc.narg(claimed_at)::timestamptz IS NULL OR claimed_at = sqlc.narg(claimed_at));
 
 -- name: RecordAutoApplyFailure :one
 -- Count a transient failure: bump attempts, record the error, and dead-letter (set

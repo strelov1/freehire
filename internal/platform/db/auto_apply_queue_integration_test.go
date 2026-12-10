@@ -568,6 +568,38 @@ func TestClaimAutoApplyPreviewBatch(t *testing.T) {
 		}
 	})
 
+	t.Run("a superseded claim neither parks nor fails the entry", func(t *testing.T) {
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, "preview-superseded-park@example.test")
+		job := insertJob(t, pool, "preview-superseded-park")
+		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
+		first, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+		if err != nil || len(first) != 1 {
+			t.Fatalf("first claim = %+v, %v", first, err)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = claimed_at + interval '1 second' WHERE id = $1", id); err != nil {
+			t.Fatal(err)
+		}
+		if err := q.MarkAutoApplyBlocked(ctx, MarkAutoApplyBlockedParams{
+			ID: id, LastError: "requires_captcha", Unmapped: []byte("null"), ClaimedAt: first[0].ClaimedAt,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		_, err = q.RecordAutoApplyPreviewFailure(ctx, RecordAutoApplyPreviewFailureParams{
+			ID: id, LastError: "boom", MaxAttempts: 1, ClaimedAt: first[0].ClaimedAt,
+		})
+		if !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("failure from the superseded claim: err = %v, want pgx.ErrNoRows", err)
+		}
+		var blocked, failed bool
+		if err := pool.QueryRow(ctx, "SELECT blocked_at IS NOT NULL, preview_failed_at IS NOT NULL FROM auto_apply_queue WHERE id = $1", id).Scan(&blocked, &failed); err != nil {
+			t.Fatal(err)
+		}
+		if blocked || failed {
+			t.Errorf("blocked=%v failed=%v, want neither from a superseded claim", blocked, failed)
+		}
+	})
+
 	t.Run("a preview from a superseded claim is not saved", func(t *testing.T) {
 		truncateAutoApplyQueue(t, pool)
 		user := insertUser(t, pool, "preview-superseded@example.test")

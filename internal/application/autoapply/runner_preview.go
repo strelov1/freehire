@@ -20,15 +20,15 @@ type PreviewStore interface {
 	// SetPreview persists the resolved answer preview for one entry, fenced on c.ClaimedAt: a
 	// claim that has since been taken over writes nothing.
 	SetPreview(ctx context.Context, c Claimed, preview ResolvedPreview) error
-	// Park records an attempt whose form could not be previewed at all (a captcha-gated
-	// provider, an unscannable page): the same write as Store.Park, since the real submission
-	// would hit the identical outcome, so sharing blocked_at is correct.
-	Park(ctx context.Context, queueID int64, unmapped []UnmappedField, reason string) error
+	// ParkPreview records an attempt whose form could not be previewed at all (a captcha-gated
+	// provider, an unscannable page): Store.Park's write, since the real submission would hit
+	// the identical outcome, so sharing blocked_at is correct. Fenced on c.ClaimedAt.
+	ParkPreview(ctx context.Context, c Claimed, reason string) error
 	// FailPreview records a transient failure for one entry's preview resolution on its own
 	// attempts/failed_at budget. Deliberately not Store.Fail: sharing that budget let a flaky
 	// schema fetch dead-letter a row before a submission was ever attempted. See
-	// RecordAutoApplyPreviewFailure.
-	FailPreview(ctx context.Context, queueID int64, errMsg string, maxAttempts int) (deadLettered bool, err error)
+	// RecordAutoApplyPreviewFailure. Fenced on c.ClaimedAt: a reclaimed entry records nothing.
+	FailPreview(ctx context.Context, c Claimed, errMsg string, maxAttempts int) (deadLettered bool, err error)
 	// Withdraw retires an entry whose posting the board reported closed: Store.Withdraw's
 	// own contract, reached when PreviewResult.Reason is ReasonJobClosed.
 	Withdraw(ctx context.Context, c Claimed, reason string) error
@@ -119,7 +119,7 @@ func (rn *previewRun) process(ctx context.Context, c Claimed) outbox.Outcome {
 	if result.Parked {
 		// A form-level park (no specific field named) — the same "reason only, no
 		// unmapped list" shape Client.Submit's own captcha/unscannable outcomes use.
-		if err := rn.store.Park(ctx, c.QueueID, nil, result.Reason); err != nil {
+		if err := rn.store.ParkPreview(ctx, c, result.Reason); err != nil {
 			log.Printf("auto-apply: record parked preview attempt %d (job %d): %v", c.QueueID, c.JobID, err)
 		}
 		return outbox.Discarded
@@ -131,7 +131,7 @@ func (rn *previewRun) process(ctx context.Context, c Claimed) outbox.Outcome {
 }
 
 func (rn *previewRun) fail(ctx context.Context, c Claimed, err error) outbox.Outcome {
-	dead, failErr := rn.store.FailPreview(ctx, c.QueueID, err.Error(), rn.opts.MaxAttempts)
+	dead, failErr := rn.store.FailPreview(ctx, c, err.Error(), rn.opts.MaxAttempts)
 	if failErr != nil {
 		log.Printf("auto-apply: record preview failure for queue entry %d: %v", c.QueueID, failErr)
 	} else if dead {

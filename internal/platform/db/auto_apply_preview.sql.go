@@ -120,13 +120,16 @@ SET preview_attempts = preview_attempts + 1,
                             ELSE NULL
                         END
 WHERE id = $3
+  -- Fenced on the claim, as SetAutoApplyResolvedPreview is: pgx.ErrNoRows once reclaimed.
+  AND ($4::timestamptz IS NULL OR claimed_at = $4)
 RETURNING preview_attempts, preview_failed_at
 `
 
 type RecordAutoApplyPreviewFailureParams struct {
-	LastError   string `json:"last_error"`
-	MaxAttempts int32  `json:"max_attempts"`
-	ID          int64  `json:"id"`
+	LastError   string             `json:"last_error"`
+	MaxAttempts int32              `json:"max_attempts"`
+	ID          int64              `json:"id"`
+	ClaimedAt   pgtype.Timestamptz `json:"claimed_at"`
 }
 
 type RecordAutoApplyPreviewFailureRow struct {
@@ -143,7 +146,12 @@ type RecordAutoApplyPreviewFailureRow struct {
 // happened. Same shape otherwise: bump attempts, record the error, dead-letter once
 // attempts reach the max, leave the lease in place.
 func (q *Queries) RecordAutoApplyPreviewFailure(ctx context.Context, arg RecordAutoApplyPreviewFailureParams) (RecordAutoApplyPreviewFailureRow, error) {
-	row := q.db.QueryRow(ctx, recordAutoApplyPreviewFailure, arg.LastError, arg.MaxAttempts, arg.ID)
+	row := q.db.QueryRow(ctx, recordAutoApplyPreviewFailure,
+		arg.LastError,
+		arg.MaxAttempts,
+		arg.ID,
+		arg.ClaimedAt,
+	)
 	var i RecordAutoApplyPreviewFailureRow
 	err := row.Scan(&i.PreviewAttempts, &i.PreviewFailedAt)
 	return i, err

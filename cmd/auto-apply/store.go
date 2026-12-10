@@ -112,6 +112,16 @@ func (s *dbStore) Park(ctx context.Context, queueID int64, unmapped []autoapply.
 	})
 }
 
+// ParkPreview is Park for the preview pass, fenced on the claim that computed it.
+func (s *dbStore) ParkPreview(ctx context.Context, c autoapply.Claimed, reason string) error {
+	return s.q.MarkAutoApplyBlocked(ctx, db.MarkAutoApplyBlockedParams{
+		ID:        c.QueueID,
+		LastError: reason,
+		Unmapped:  []byte("null"),
+		ClaimedAt: pgtype.Timestamptz{Time: c.ClaimedAt, Valid: !c.ClaimedAt.IsZero()},
+	})
+}
+
 func (s *dbStore) Fail(ctx context.Context, queueID int64, errMsg string, maxAttempts int) (bool, error) {
 	row, err := s.q.RecordAutoApplyFailure(ctx, db.RecordAutoApplyFailureParams{
 		ID:          queueID,
@@ -168,12 +178,16 @@ func (s *dbStore) FailCaptcha(ctx context.Context, queueID int64, errMsg string,
 // FailPreview is Fail's counterpart for the preview pass, on
 // preview_attempts/preview_failed_at, so a transient preview error cannot dead-letter a row
 // before a submission was attempted.
-func (s *dbStore) FailPreview(ctx context.Context, queueID int64, errMsg string, maxAttempts int) (bool, error) {
+func (s *dbStore) FailPreview(ctx context.Context, c autoapply.Claimed, errMsg string, maxAttempts int) (bool, error) {
 	row, err := s.q.RecordAutoApplyPreviewFailure(ctx, db.RecordAutoApplyPreviewFailureParams{
-		ID:          queueID,
+		ID:          c.QueueID,
 		LastError:   errMsg,
 		MaxAttempts: int32(maxAttempts),
+		ClaimedAt:   pgtype.Timestamptz{Time: c.ClaimedAt, Valid: !c.ClaimedAt.IsZero()},
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil // reclaimed since: the new holder's outcome stands
+	}
 	if err != nil {
 		return false, err
 	}
