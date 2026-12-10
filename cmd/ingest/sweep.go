@@ -173,12 +173,12 @@ func sweepBoardScope(ctx context.Context, queries *db.Queries, provider string, 
 		return 0, len(boards)
 	}
 	log.Printf("close stale jobs (%s, %d boards): batched close failed (%v), falling back to one board at a time", provider, len(boards), err)
-	for _, board := range boards {
+	for i, board := range boards {
 		n, err := queries.CloseUnseenJobsForBoard(ctx, db.CloseUnseenJobsForBoardParams{
-			Source:     provider,
-			Cutoff:     cutoff,
-			Board:      board,
-			UrlPattern: urlPattern,
+			Source:       provider,
+			Cutoff:       cutoff,
+			BoardPattern: patterns[i],
+			UrlPattern:   urlPattern,
 		})
 		if err != nil {
 			failed++

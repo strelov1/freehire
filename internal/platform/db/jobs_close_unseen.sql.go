@@ -186,8 +186,7 @@ WITH cand AS (
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = $1
       AND a.last_seen_at < $2
-      AND j.external_id ~>=~ ($3::text || ':')
-      AND j.external_id ~<~ ($3::text || ';')
+      AND j.external_id LIKE $3
       AND ($4::text = '' OR j.url LIKE $4::text)
     ORDER BY j.id
     FOR NO KEY UPDATE OF j, a
@@ -208,10 +207,10 @@ SELECT count(*) FROM closed
 `
 
 type CloseUnseenJobsForBoardParams struct {
-	Source     string             `json:"source"`
-	Cutoff     pgtype.Timestamptz `json:"cutoff"`
-	Board      string             `json:"board"`
-	UrlPattern string             `json:"url_pattern"`
+	Source       string             `json:"source"`
+	Cutoff       pgtype.Timestamptz `json:"cutoff"`
+	BoardPattern string             `json:"board_pattern"`
+	UrlPattern   string             `json:"url_pattern"`
 }
 
 // Board-scoped post-ingest sweep (see job-lifecycle spec, freehire#2328): close every open
@@ -229,11 +228,10 @@ type CloseUnseenJobsForBoardParams struct {
 // partial listing as an unqualified success (the solidjobs shape that forced #2337's revert)
 // would have this close everything past the point it stopped reaching.
 //
-// board is matched as the byte-wise range ['<board>:', '<board>;'), exactly as
-// ExistingExternalIDsByBoard matches it and for its reasons: the range rides the
+// board_pattern is externalid.BoardPattern(board) — the same escaped LIKE prefix
+// ExistingExternalIDsByBoard and BackfillBoardCompany already use, riding the
 // (source, external_id text_pattern_ops) index so this reads one board's rows, not the
-// provider's whole catalogue, and unlike a parameter LIKE it keeps its index bounds once pgx's
-// prepared statement goes to a generic plan. The ":" namespace terminator is what keeps a
+// provider's whole catalogue. The ":" namespace terminator inside the pattern is what keeps a
 // board whose id is a prefix of another's (e.g. "it" vs "it2") from also matching the other's
 // rows.
 //
@@ -260,7 +258,7 @@ func (q *Queries) CloseUnseenJobsForBoard(ctx context.Context, arg CloseUnseenJo
 	row := q.db.QueryRow(ctx, closeUnseenJobsForBoard,
 		arg.Source,
 		arg.Cutoff,
-		arg.Board,
+		arg.BoardPattern,
 		arg.UrlPattern,
 	)
 	var count int64

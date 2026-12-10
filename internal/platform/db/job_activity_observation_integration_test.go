@@ -173,7 +173,7 @@ func TestClosersDecideOnActivityNotTheLegacyColumn(t *testing.T) {
 			return err
 		}},
 		{"CloseUnseenJobsForBoard", func() error {
-			_, err := q.CloseUnseenJobsForBoard(ctx, CloseUnseenJobsForBoardParams{Source: "greenhouse", Cutoff: cutoff, Board: "acme"})
+			_, err := q.CloseUnseenJobsForBoard(ctx, CloseUnseenJobsForBoardParams{Source: "greenhouse", Cutoff: cutoff, BoardPattern: pattern})
 			return err
 		}},
 		{"CloseUnseenJobsForBoards", func() error {

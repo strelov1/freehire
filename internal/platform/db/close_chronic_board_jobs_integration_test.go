@@ -255,9 +255,9 @@ func TestCloseChronicBoardJobsIsANoOpOnAlreadyClosedRows(t *testing.T) {
 	}
 	ageJob(t, pool, job.ID, 49*time.Hour)
 	if _, err := q.CloseUnseenJobsForBoard(ctx, CloseUnseenJobsForBoardParams{
-		Source: "greenhouse",
-		Cutoff: pgTimestamptz(time.Now().Add(-48 * time.Hour)),
-		Board:  "dead-board",
+		Source:       "greenhouse",
+		Cutoff:       pgTimestamptz(time.Now().Add(-48 * time.Hour)),
+		BoardPattern: externalid.BoardPattern("dead-board"),
 	}); err != nil {
 		t.Fatalf("ordinary sweep close: %v", err)
 	}
