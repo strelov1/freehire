@@ -50,18 +50,20 @@ var (
 		hoursNum + `(?:\s*(?:-|to|bis)\s*` + hoursNum + `)?\s*(\+)?(?:\s*(?:hours?|hrs?\.?|h|stunden|std\.?)(?:` + hoursWeek + `)?)?(?:[^\w%]|$)`)
 	// reLabelFigureNotHours rejects a labelled figure that is not the hours: the FTE of a
 	// combined "FTE/Scheduled Weekly Hours: 1.00 / 40" field, days ("weekly hours of
-	// minimum 2 days per week"), or an allowance ("Weekly hours: 4 training hours").
-	reLabelFigureNotHours = regexp.MustCompile(`^[ \t]*(?:/\s*\d|(?:days?|tage?|shifts?|fte|training|overtime|on-call|on call|travel)\b|%)`)
-	// reHTMLBlock tells HTML, whose blocks bound a line, from plain text, whose line breaks do.
-	reHTMLBlock = regexp.MustCompile(`(?i)<(?:p|br|li|div|ul|ol|h[1-6]|tr|td)\b`)
+	// minimum 2 days per week"), an allowance ("Weekly hours: 4 training hours"), or the first
+	// figure of a range the label pattern could not take whole ("Weekly hours: 20-100").
+	reLabelFigureNotHours = regexp.MustCompile(`^[ \t]*(?:/\s*\d|(?:-|to|bis)\s*\d|(?:days?|tage?|shifts?|fte|training|overtime|on-call|on call|travel)\b|%)`)
+	// reHTMLTag tells HTML, whose source line breaks are formatting, from plain text, whose
+	// line breaks bound a line. Any tag counts: inline-only markup (<span>, <strong>) is HTML too.
+	reHTMLTag = regexp.MustCompile(`(?i)</?[a-z][a-z0-9]*\b[^<>]*>`)
 	// rePreBlock is a <pre> element, whose line breaks are text, not formatting.
 	rePreBlock = regexp.MustCompile(`(?is)<pre\b.*?(?:</pre\s*>|$)`)
 	// reWochenstunden is the German compound unit: "20 Wochenstunden", "20-30 Wochenstunden".
 	reWochenstunden = regexp.MustCompile(hoursLead + hoursNum + `(?:\s*(?:-|bis)\s*` + hoursNum + `)?\s*wochenstunden\b`)
 
 	// reHoursFloor and reHoursCeiling read the qualifier just before a figure-first match.
-	reHoursFloor   = regexp.MustCompile(`(?:at least|a minimum of|minimum of|minimum|min\.?|no less than|not less than|mindestens)\s*$`)
-	reHoursCeiling = regexp.MustCompile(`(?:up to|a maximum of|maximum of|maximum|max\.?|no more than|not more than|not to exceed|not exceed|less than|under|bis zu|maximal)\s*$`)
+	reHoursFloor   = regexp.MustCompile(`\b(?:at least|a minimum of|minimum of|minimum|min\.?|no less than|not less than|mindestens)\s*$`)
+	reHoursCeiling = regexp.MustCompile(`\b(?:up to|a maximum of|maximum of|maximum|max\.?|no more than|not more than|not to exceed|not exceed|less than|under|bis zu|maximal)\s*$`)
 
 	// reHoursNotSchedule names the weekly hours that are not the job's own schedule: the
 	// overtime, on-call or travel a full-time posting mentions in passing, and the hours of
@@ -96,7 +98,7 @@ func HoursPerWeek(title, description string) (min, max *int) {
 	// is what keeps "Overtime paid" on one line out of "20 hours per week" on the next.
 	// In HTML a source line break is formatting, not a boundary: only the block elements are.
 	// A <pre> block keeps its line breaks as text, so only the text outside one is joined.
-	if reHTMLBlock.MatchString(description) {
+	if reHTMLTag.MatchString(description) {
 		description = joinSourceLines(description)
 	}
 	for _, s := range []string{title, htmltext.ToTextFull(description)} {
