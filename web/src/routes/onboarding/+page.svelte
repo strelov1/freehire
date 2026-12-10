@@ -58,11 +58,13 @@
   import { Button, Card, Chip } from '#lib/ui/index.js';
   import FlowStep from '#lib/components/onboarding/FlowStep.svelte';
   import CvDropStep from '#lib/components/onboarding/CvDropStep.svelte';
+  import LinkedInStep from '#lib/components/onboarding/LinkedInStep.svelte';
   import OnboardingQuestions from '#lib/components/onboarding/OnboardingQuestions.svelte';
   import OnboardingResults from '#lib/components/onboarding/OnboardingResults.svelte';
   import CompanyLogoStack from '#lib/components/CompanyLogoStack.svelte';
 
   let phase = $state<Phase>('drop');
+  let linkedinSkipped = $state(false);
   function step(event: FlowEvent) {
     phase = nextPhase(phase, event);
   }
@@ -431,13 +433,15 @@
   <header class="flex flex-col gap-2 text-center">
     <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">Find the jobs your CV fits</h1>
     <p class="text-sm text-muted-foreground text-balance sm:text-base">
-      Drop your CV, answer three quick questions, and see matching open jobs. No account needed.
+      Sign in with LinkedIn, drop your CV, answer three quick questions, and see matching open jobs. No account needed.
     </p>
   </header>
 
   <Card class="p-5 sm:p-6">
     {#if phase === 'drop'}
-      <CvDropStep {dropError} {limited} {here} {returnTo} onfile={(f) => void read(f)} onskip={skipToSignUp} />
+      <LinkedInStep {here} skipped={linkedinSkipped} onskip={() => (linkedinSkipped = true)}>
+        <CvDropStep {dropError} {limited} {here} {returnTo} onfile={(f) => void read(f)} onskip={skipToSignUp} />
+      </LinkedInStep>
     {:else}
       <FlowStep icon={UserRound} title={cvTitle} subtitle={cvLine} state={parse ? 'done' : 'working'}>
         {#if !parse}
