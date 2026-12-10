@@ -10,7 +10,6 @@
   import { POPULAR_COLLECTIONS } from '#lib/popularCollections.js';
   import { SOCIAL_LINKS } from '#lib/socialLinks.js';
   import { MATCHES_LINK } from '#lib/siteNav.js';
-  import { EVENT_LANDINGS } from '#lib/techEvents.js';
   import { ProviderIcon } from '#lib/ui/index.js';
 
   const matchesLinks = matchesEnabled({ PUBLIC_MATCHES })
@@ -19,11 +18,15 @@
 
   // The event kind landings under Tech events: the event list picks a kind as a filter,
   // so this is where a reader (and a crawler) follows a link to each one. Worded as the
-  // landing's heading — "CTF competitions", not the filter's bare "CTF".
-  const eventLinks = EVENT_LANDINGS.map((l) => {
-    const label = l.heading.replace(/^Upcoming /, '');
-    return { label: label.charAt(0).toUpperCase() + label.slice(1), href: resolve(l.path) };
-  });
+  // landing's heading — "CTF competitions", not the filter's bare "CTF". Written out rather
+  // than read from techEvents.ts: the footer is on every page, and importing that module
+  // would ship the whole events vocabulary in the root layout's bundle.
+  const eventLinks = [
+    { label: 'Hackathons', href: resolve('/events/hackathons') },
+    { label: 'Tech conferences', href: resolve('/events/conferences') },
+    { label: 'CTF competitions', href: resolve('/events/ctf') },
+    { label: 'Programming contests', href: resolve('/events/contests') },
+  ];
 
   // Grouped navigation over existing routes only — kept deliberately small so the
   // footer stays uncluttered. Internal links go through resolve() (base-path safe),
