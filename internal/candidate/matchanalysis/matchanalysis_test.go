@@ -59,7 +59,7 @@ func TestDimensionWeightsSumTo100(t *testing.T) {
 }
 
 func TestVerdictFor_Thresholds(t *testing.T) {
-	cases := map[int]string{
+	cases := map[int]FitVerdict{
 		90: VerdictStrong, 75: VerdictStrong,
 		74: VerdictGood, 60: VerdictGood,
 		59: VerdictModerate, 45: VerdictModerate,
@@ -197,7 +197,7 @@ func TestSanitizeRequirements_EvidenceStrength(t *testing.T) {
 		{Text: "SQL", Priority: "preferred", Status: "missing-have", EvidenceStrength: "scope"},   // missing-* → dropped
 	}
 	got := sanitizeRequirements(in)
-	want := []string{StrengthMetric, StrengthKeyword, StrengthKeyword, "", ""}
+	want := []EvidenceStrength{StrengthMetric, StrengthKeyword, StrengthKeyword, "", ""}
 	if len(got) != len(want) {
 		t.Fatalf("len = %d, want %d", len(got), len(want))
 	}
