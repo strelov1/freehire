@@ -221,6 +221,12 @@ type Settings struct {
 	LinkedInRedirectURI    string
 	LinkedInOrganizationID string
 
+	// ScraplingFetchURL and ScraplingFetchToken locate services/scrapling-fetch, which the
+	// onboarding's LinkedIn import reads a public profile through (its HTTP fetcher, over the
+	// service's proxy). Either unset turns the import off: the endpoint answers 501.
+	ScraplingFetchURL   string
+	ScraplingFetchToken string
+
 	// OnboardingReplyTo is the human inbox answering the founder signup sequence. Unset disables
 	// the sequence: the send address is a no-reply, so replies would reach nobody.
 	OnboardingReplyTo string
@@ -413,6 +419,9 @@ func Load() Settings {
 		LinkedInClientSecret:   os.Getenv("LINKEDIN_CLIENT_SECRET"),
 		LinkedInRedirectURI:    os.Getenv("LINKEDIN_REDIRECT_URI"),
 		LinkedInOrganizationID: os.Getenv("LINKEDIN_ORGANIZATION_ID"),
+
+		ScraplingFetchURL:   strings.TrimSpace(os.Getenv("SCRAPLING_FETCH_URL")),
+		ScraplingFetchToken: strings.TrimSpace(os.Getenv("SCRAPLING_FETCH_TOKEN")),
 
 		OnboardingReplyTo: os.Getenv("ONBOARDING_REPLY_TO"),
 

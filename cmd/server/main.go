@@ -256,6 +256,11 @@ func runServer(cfg config.Settings) error {
 	}
 	defer supportFlush()
 
+	linkedInProfiles, err := newLinkedInProfiles(cfg.ScraplingFetchURL, cfg.ScraplingFetchToken)
+	if err != nil {
+		return fmt.Errorf("linkedin profiles: %w", err)
+	}
+
 	// Dictation uses the same gateway and key (/audio/transcriptions). Nil when the gateway is
 	// unset, which the composer reads as "no microphone here".
 	speechClient := speech.New(cfg.BaseURL, cfg.APIKey, cfg.STTModel)
@@ -415,6 +420,7 @@ func runServer(cfg config.Settings) error {
 		AssistantMaxPrompt:             cfg.AssistantMaxPrompt,
 		LLMKeys:                        llmKeys,
 		Speech:                         speechClient,
+		LinkedInProfiles:               linkedInProfiles,
 		Realtime:                       realtimeClient,
 		InterviewAudio:                 interviewAudio,
 
