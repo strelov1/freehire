@@ -47,7 +47,6 @@
     type QuestionKey,
   } from '#lib/onboardingFlow.js';
   import { onboardingGate } from '#lib/onboardingGate.svelte.js';
-  import { cvFailure, importFailure, importLinkedIn, isPdf, isProfileText } from '#lib/onboardingRead.js';
   import { profileStore } from '#lib/profile.svelte.js';
   import { enableProfileAlert } from '#lib/profileAlert.js';
   import { syncProfileAlert } from '#lib/profileAlertSync.js';
@@ -59,6 +58,7 @@
   import { Button, Card, Chip } from '#lib/ui/index.js';
   import FlowStep from '#lib/components/onboarding/FlowStep.svelte';
   import CvDropStep from '#lib/components/onboarding/CvDropStep.svelte';
+  import LinkedInStep from '#lib/components/onboarding/LinkedInStep.svelte';
   import OnboardingQuestions from '#lib/components/onboarding/OnboardingQuestions.svelte';
   import OnboardingResults from '#lib/components/onboarding/OnboardingResults.svelte';
   import CompanyLogoStack from '#lib/components/CompanyLogoStack.svelte';
@@ -149,23 +149,23 @@
   let limited = $state(false);
   let readGen = 0;
 
-  /** Read a CV in: a PDF, or a LinkedIn profile as its text. `label` names it while it is read. */
-  async function readIn(
-    label: string,
-    load: () => Promise<{ file: File; parse: OnboardingParse }>,
-    failure: (e: unknown) => string,
-  ) {
+  const isPdf = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+
+  async function read(f: File) {
+    if (!isPdf(f)) {
+      dropError = 'Please choose a PDF file.';
+      return;
+    }
     const gen = ++readGen;
     dropError = null;
     limited = false;
-    fileName = label;
+    file = f;
+    fileName = f.name;
     step('file');
     try {
-      const result = await load();
+      const result = await api.onboardingParseCv(f);
       if (gen !== readGen) return;
-      file = result.file;
-      fileName = result.file.name;
-      parse = result.parse;
+      parse = result;
       answers = {};
       reopened = null;
       step('parsed');
@@ -174,26 +174,15 @@
       if (gen !== readGen) return;
       file = null;
       limited = e instanceof ApiError && e.status === 429;
-      dropError = failure(e);
+      dropError =
+        e instanceof ApiError && (e.status === 429 || e.status === 413)
+          ? e.message
+          : "We couldn't read that file. Try a PDF with selectable text.";
       step('failed');
     }
   }
 
-  function read(f: File) {
-    if (!isPdf(f)) {
-      dropError = 'Please choose a PDF file.';
-      return;
-    }
-    void readIn(f.name, async () => ({ file: f, parse: await api.onboardingParseCv(f) }), cvFailure);
-  }
-
-  const readLinkedIn = (url: string) => void readIn('your LinkedIn profile', () => importLinkedIn(url), importFailure);
-  const fromLinkedIn = $derived(file !== null && isProfileText(file));
-
-  const cvTitle = $derived.by(() => {
-    const what = fromLinkedIn ? 'LinkedIn profile' : 'CV';
-    return parse?.first_name ? `Read ${parse.first_name}'s ${what}` : `Read your ${what}`;
-  });
+  const cvTitle = $derived(parse?.first_name ? `Read ${parse.first_name}'s CV` : 'Read your CV');
   const cvLine = $derived.by(() => {
     if (!parse) return undefined;
     if (!parse.structured_available) return 'We read your skills and level; the rest of the CV did not come through.';
@@ -308,9 +297,8 @@
   const carryDeps: CarryDeps = {
     async uploadCv(f) {
       // The plain store, which fails when the file was not stored (a 501 when storage is
-      // off) — unlike the extract route, which would answer 200 either way. A LinkedIn
-      // import is stored as its text.
-      await api.putResume(isProfileText(f) ? await f.text() : f);
+      // off) — unlike the extract route, which would answer 200 either way.
+      await api.putResume(f);
       resumeStore.noteUpload();
     },
     async saveProfile(d) {
@@ -444,21 +432,15 @@
   <header class="flex flex-col gap-2 text-center">
     <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">Find the jobs your CV fits</h1>
     <p class="text-sm text-muted-foreground text-balance sm:text-base">
-      Import your LinkedIn or drop your CV, answer three quick questions, and see matching open jobs. No account needed.
+      Sign in with LinkedIn, drop your CV, answer three quick questions, and see matching open jobs. No account needed.
     </p>
   </header>
 
   <Card class="p-5 sm:p-6">
     {#if phase === 'drop'}
-      <CvDropStep
-        {dropError}
-        {limited}
-        {here}
-        {returnTo}
-        onfile={read}
-        onlinkedin={readLinkedIn}
-        onskip={skipToSignUp}
-      />
+      <LinkedInStep {here}>
+        <CvDropStep {dropError} {limited} {here} {returnTo} onfile={(f) => void read(f)} onskip={skipToSignUp} />
+      </LinkedInStep>
     {:else}
       <FlowStep icon={UserRound} title={cvTitle} subtitle={cvLine} state={parse ? 'done' : 'working'}>
         {#if !parse}

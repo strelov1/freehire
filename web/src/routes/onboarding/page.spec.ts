@@ -33,13 +33,13 @@ vi.mock('#lib/analytics.js', () => ({ track() {} }));
 const h = vi.hoisted(() => ({
   api: {
     onboardingParseCv: vi.fn(),
-    onboardingParseLinkedIn: vi.fn(),
     onboardingMatches: vi.fn(),
     facetCounts: vi.fn(),
     updateSurvey: vi.fn(),
     catalogScale: vi.fn(),
     completeOnboarding: vi.fn(),
     putResume: vi.fn(),
+    oauthProviders: vi.fn(),
     listViewedSlugs: async () => [],
     listSavedSlugs: async () => [],
     listDismissedSlugs: async () => [],
@@ -85,7 +85,6 @@ beforeEach(() => {
   onboardingGate.reset();
   sessionStorage.clear();
   h.api.onboardingParseCv.mockResolvedValue(parse);
-  h.api.onboardingParseLinkedIn.mockResolvedValue({ ...parse, cv_text: 'Ana Lima\nPlatform Engineer' });
   h.api.facetCounts.mockResolvedValue({ total: 900, facets: { category: { backend: 600, devops: 300 } }, stats: {} });
   h.api.updateSurvey.mockResolvedValue({});
   h.api.onboardingMatches.mockResolvedValue({ data: topMatches, meta: { total: 526, limit: 10, offset: 0 } });
@@ -101,6 +100,7 @@ beforeEach(() => {
   });
   h.api.completeOnboarding.mockResolvedValue(undefined);
   h.api.putResume.mockResolvedValue({ enabled: true, present: true });
+  h.api.oauthProviders.mockResolvedValue([]);
   h.draft.load.mockResolvedValue(null);
   h.draft.save.mockResolvedValue(undefined);
   h.draft.clear.mockResolvedValue(undefined);
@@ -116,10 +116,33 @@ beforeEach(() => {
 describe('/onboarding', () => {
   it('shows an anonymous visitor the CV drop, with no sign-in redirect', async () => {
     render(Page);
-    expect(screen.getByRole('heading', { name: 'Start with your LinkedIn' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Start with your CV' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
     await Promise.resolve();
     expect(h.gotoPath).not.toHaveBeenCalled();
+  });
+
+  it('offers sign-in with LinkedIn first, coming back here, and the CV after a skip', async () => {
+    h.api.oauthProviders.mockResolvedValue(['google', 'linkedin']);
+    render(Page);
+    const signIn = await screen.findByRole('link', { name: /Continue with LinkedIn/ });
+    const url = new URL(signIn.getAttribute('href') ?? '', 'http://x');
+    expect(url.pathname).toBe('/api/v1/auth/oauth/linkedin/start');
+    expect(url.searchParams.get('returnTo')).toBe('/onboarding');
+    expect(screen.queryByRole('button', { name: 'Choose a PDF' })).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByRole('heading', { name: 'LinkedIn skipped' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
+  });
+
+  it('goes straight to the CV for a visitor signed in already', async () => {
+    session.set('id', 7);
+    h.api.oauthProviders.mockResolvedValue(['linkedin']);
+    render(Page);
+    expect(await screen.findByRole('heading', { name: 'Signed in' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Continue with LinkedIn/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
   });
 
   it('offers an existing account a way to sign in from the first step', () => {
@@ -245,7 +268,7 @@ describe('/onboarding', () => {
   it('lets a guest skip the CV and create an account, returning to where they were headed', async () => {
     pageState.url = new URL('http://localhost/onboarding?returnTo=%2Fjobs%2Fjob-1');
     render(Page);
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip this and create an account' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Skip the CV and create an account' }));
     const target = new URL(h.gotoPath.mock.calls.at(-1)?.[0] as string, 'http://x');
     expect(target.pathname).toBe('/signin');
     expect(target.searchParams.get('returnTo')).toBe('/jobs/job-1');
@@ -256,13 +279,13 @@ describe('/onboarding', () => {
   it('marks the skip so the new account is not sent back into onboarding', async () => {
     pageState.url = new URL('http://localhost/onboarding?returnTo=%2Fjobs%2Fjob-1');
     render(Page);
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip this and create an account' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Skip the CV and create an account' }));
     expect(onboardingGate.takeGuestSkip()).toBe(true); // what survives an OAuth round trip
   });
 
   it('skips to the home page when no destination was given', async () => {
     render(Page);
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip this and create an account' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Skip the CV and create an account' }));
     const target = new URL(h.gotoPath.mock.calls.at(-1)?.[0] as string, 'http://x');
     expect(target.searchParams.get('returnTo')).toBe('/');
   });
@@ -282,7 +305,7 @@ describe('/onboarding', () => {
   it('drops an unsafe destination instead of following it out of the site', async () => {
     pageState.url = new URL('http://localhost/onboarding?returnTo=https%3A%2F%2Fevil.example%2F');
     render(Page);
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip this and create an account' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Skip the CV and create an account' }));
     const target = new URL(h.gotoPath.mock.calls.at(-1)?.[0] as string, 'http://x');
     expect(target.searchParams.get('returnTo')).toBe('/');
   });
@@ -293,34 +316,6 @@ describe('/onboarding', () => {
     await dropCv();
     expect(await screen.findByText("You've hit today's limit for anonymous CV reads.")).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sign in or create an account' })).toBeTruthy();
-  });
-
-  it("imports a LinkedIn profile instead of a CV and stores it as the account's CV text", async () => {
-    session.set('id', 7);
-    render(Page);
-    await fireEvent.input(screen.getByLabelText(/Your LinkedIn profile link/), {
-      target: { value: 'linkedin.com/in/ana' },
-    });
-    await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
-    expect(h.api.onboardingParseLinkedIn).toHaveBeenCalledWith('linkedin.com/in/ana');
-    expect(await screen.findByRole('heading', { name: "Read Ana's LinkedIn profile" })).toBeTruthy();
-    await answerAll();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Save and go to my feed' }));
-    await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
-    expect(h.api.putResume).toHaveBeenCalledWith('Ana Lima\nPlatform Engineer');
-  });
-
-  it('says why a LinkedIn profile could not be imported', async () => {
-    h.api.onboardingParseLinkedIn.mockRejectedValue(
-      new ApiError(422, 'We could not open that profile.', { error: 'We could not open that profile.' }),
-    );
-    render(Page);
-    await fireEvent.input(screen.getByLabelText(/Your LinkedIn profile link/), {
-      target: { value: 'linkedin.com/in/ana' },
-    });
-    await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
-    expect(await screen.findByText('We could not open that profile.')).toBeTruthy();
-    expect(h.api.onboardingParseCv).not.toHaveBeenCalled();
   });
 
   it('carries the CV, profile and alert for a signed-in account and lands on the feed', async () => {

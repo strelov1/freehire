@@ -1,0 +1,42 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { onMount } from 'svelte';
+  import { LogIn } from '@lucide/svelte';
+  import { isAuthenticated } from '#lib/auth.svelte.js';
+  import { loadOAuthProviders } from '#lib/oauthProviders.js';
+  import { Button, ProviderIcon } from '#lib/ui/index.js';
+  import FlowStep from './FlowStep.svelte';
+
+  // Onboarding's first step for a visitor without an account: sign in with LinkedIn, which
+  // creates the account and comes back here for the CV, or skip it. The CV step (`children`)
+  // follows once this one is done; with LinkedIn sign-in off, it is all there is.
+  let {
+    here,
+    children,
+  }: {
+    /** This page, for the sign-in to come back to. */
+    here: string;
+    children: Snippet;
+  } = $props();
+
+  let enabled = $state(false);
+  let skipped = $state(false);
+  onMount(() => void loadOAuthProviders().then((names) => (enabled = names.includes('linkedin'))));
+</script>
+
+{#if enabled && !skipped && !isAuthenticated()}
+  <FlowStep icon={LogIn} title="Sign in with LinkedIn" subtitle="One click, no password. Your CV comes next.">
+    <div class="flex flex-wrap items-center gap-3">
+      <Button variant="primary" href={`/api/v1/auth/oauth/linkedin/start?returnTo=${encodeURIComponent(here)}`}>
+        <ProviderIcon provider="linkedin" class="size-4" />
+        Continue with LinkedIn
+      </Button>
+      <Button variant="ghost" onclick={() => (skipped = true)}>Skip</Button>
+    </div>
+  </FlowStep>
+{:else}
+  {#if enabled}
+    <FlowStep icon={LogIn} title={isAuthenticated() ? 'Signed in' : 'LinkedIn skipped'} state="done" />
+  {/if}
+  {@render children()}
+{/if}

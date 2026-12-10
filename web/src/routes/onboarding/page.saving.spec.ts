@@ -161,7 +161,7 @@ describe('/onboarding: saving and drafts', () => {
     expect(h.profileStore.save).not.toHaveBeenCalled();
     expect(h.enableProfileAlert).not.toHaveBeenCalled();
     expect(screen.queryByText(/Ana/)).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Start with your LinkedIn' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Start with your CV' })).toBeTruthy();
   });
 
   it('only offers to save a fresh sign-up into an account that existed before', async () => {

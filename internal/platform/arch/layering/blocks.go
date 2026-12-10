@@ -97,8 +97,6 @@ var blocks = map[string][]string{
 		// coalescing); matchanalysis stays the prompt chain and the Analysis type.
 		"fitanalysis",
 		"hardconstraint", "hardconstraint/credentials", "headshot", "jevrank", "jobmatch",
-		// linkedinprofile reads a public LinkedIn profile into CV text for the onboarding.
-		"linkedinprofile",
 		"matchanalysis", "perioddate", "resume", "resumeextract",
 		// survey holds the candidate's self-reported segmentation answers. It states what a
 		// candidate IS, so it sits here; engage (layer 7) may import it, not the reverse.
