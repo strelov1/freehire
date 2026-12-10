@@ -275,8 +275,11 @@ op deleteProfile(): {
  * - `experience`: the experience bank: `employments` (each with its `achievements`) and
  *   `unplaced` achievements. Every achievement carries its `provenance`.
  *
- * A section with nothing in it is left out. Contacts (name, email, phone, links) are never
- * exported. `400` for an unknown section.
+ * `profile` and `about` are left out when there is nothing in them; `experience` is present
+ * whenever it is asked for, empty lists included. In `about`, a field the user cleared on
+ * purpose comes as `""` or `[]` and a field never set as `null`, so loading the document back
+ * restores the clears. Contacts (name, email, phone, links) are never exported. `400` for an
+ * unknown section.
  */
 @summary("Export your profile and experience bank as JSON.")
 @useAuth(SessionOrKey)
@@ -290,7 +293,7 @@ op deleteProfile(): {
       exported_at: "2026-12-09T10:00:00Z",
       profile: #{
         specializations: #["backend"],
-        skills: #["golang", "postgresql"],
+        skills: #["go", "postgresql"],
         seniorities: #["senior"],
         excluded_skills: #[],
         excluded_sources: #[],
@@ -304,13 +307,13 @@ op deleteProfile(): {
             kind: "job",
             company: "Acme",
             role: "Senior Backend Engineer",
-            start: "2023-02",
+            start: #{ year: 2023, month: 2 },
             current: true,
             achievements: #[
               #{
                 claim: "Cut p99 checkout latency by 40%",
                 metrics: #["40%"],
-                skills: #["golang"],
+                skills: #["go"],
                 provenance: "cv_import",
               },
             ],
@@ -339,12 +342,16 @@ op exportProfile(
  * - `experience` is additive: a place matches an existing one on company and role (only its
  *   blank fields are filled), an achievement already in the bank under any spelling is
  *   skipped, and nothing is deleted. So a large bank can be sent in several calls, and
- *   repeating a call changes nothing. An achievement's `provenance` can only lower its
- *   standing: one marked `agent_inferred` (or with an unknown label) stays out of CVs until
- *   confirmed; any other is recorded as `manual`.
+ *   repeating a call changes nothing. From the user's own session an achievement's
+ *   `provenance` can only lower its standing: one marked `agent_inferred` (or with an unknown
+ *   label) stays out of CVs until confirmed, any other is recorded as `manual`. Through an API
+ *   key every imported achievement is recorded as `agent_inferred`.
+ * - `experience` is applied first, so a `profile.skills` list sent in the same call is the
+ *   one that stays (new achievements otherwise add their skills to the profile).
  *
  * Each section is applied on its own; `imported` lists those that landed and `failed` the
- * reason for any that did not. `400` for a malformed document, `413` past 300 places or
+ * reason for any that did not. When the bank fails midway, what it stored before the failure
+ * stays, and the report comes back with the counts. `400` for a malformed document, `413` past 300 places or
  * 3000 achievements in one call.
  */
 @summary("Import a profile and experience bank from JSON, whole or in parts.")

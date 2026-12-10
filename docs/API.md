@@ -3842,8 +3842,11 @@ education.
 - `experience`: the experience bank: `employments` (each with its `achievements`) and
 `unplaced` achievements. Every achievement carries its `provenance`.
 
-A section with nothing in it is left out. Contacts (name, email, phone, links) are never
-exported. `400` for an unknown section.
+`profile` and `about` are left out when there is nothing in them; `experience` is present
+whenever it is asked for, empty lists included. In `about`, a field the user cleared on
+purpose comes as `""` or `[]` and a field never set as `null`, so loading the document back
+restores the clears. Contacts (name, email, phone, links) are never exported. `400` for an
+unknown section.
 
 **Query parameters**
 
@@ -3866,7 +3869,7 @@ curl "https://freehire.me/api/v1/me/profile/export" -H "Authorization: Bearer $F
         "backend"
       ],
       "skills": [
-        "golang",
+        "go",
         "postgresql"
       ],
       "seniorities": [
@@ -3890,7 +3893,10 @@ curl "https://freehire.me/api/v1/me/profile/export" -H "Authorization: Bearer $F
           "kind": "job",
           "company": "Acme",
           "role": "Senior Backend Engineer",
-          "start": "2023-02",
+          "start": {
+            "year": 2023,
+            "month": 2
+          },
           "current": true,
           "achievements": [
             {
@@ -3899,7 +3905,7 @@ curl "https://freehire.me/api/v1/me/profile/export" -H "Authorization: Bearer $F
                 "40%"
               ],
               "skills": [
-                "golang"
+                "go"
               ],
               "provenance": "cv_import"
             }
@@ -3928,12 +3934,16 @@ Skills the skill dictionary does not know are not saved and come back in
 - `experience` is additive: a place matches an existing one on company and role (only its
 blank fields are filled), an achievement already in the bank under any spelling is
 skipped, and nothing is deleted. So a large bank can be sent in several calls, and
-repeating a call changes nothing. An achievement's `provenance` can only lower its
-standing: one marked `agent_inferred` (or with an unknown label) stays out of CVs until
-confirmed; any other is recorded as `manual`.
+repeating a call changes nothing. From the user's own session an achievement's
+`provenance` can only lower its standing: one marked `agent_inferred` (or with an unknown
+label) stays out of CVs until confirmed, any other is recorded as `manual`. Through an API
+key every imported achievement is recorded as `agent_inferred`.
+- `experience` is applied first, so a `profile.skills` list sent in the same call is the
+one that stays (new achievements otherwise add their skills to the profile).
 
 Each section is applied on its own; `imported` lists those that landed and `failed` the
-reason for any that did not. `400` for a malformed document, `413` past 300 places or
+reason for any that did not. When the bank fails midway, what it stored before the failure
+stays, and the report comes back with the counts. `400` for a malformed document, `413` past 300 places or
 3000 achievements in one call.
 
 ```bash

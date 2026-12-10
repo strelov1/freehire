@@ -25,7 +25,7 @@ func (h *assistantHandlers) profileTransferMCPTools() []assistant.Tool {
 			Description: "The user's whole profile as one JSON document (format freehire.profile, version 1): " +
 				"`profile` (job-search preferences), `about` (headline, summary, years, languages, certifications, " +
 				"education) and `experience` (every place with its achievements, plus unplaced achievements, each " +
-				"with its provenance). No contacts. The document can be loaded back, whole or in parts, with profile_import.",
+				"with its provenance). No contacts.",
 			Schema: objectSchema(map[string]any{
 				"sections": map[string]any{
 					"type":        "array",
@@ -49,14 +49,14 @@ func (h *assistantHandlers) profileTransferMCPTools() []assistant.Tool {
 		},
 		{
 			Name: "profile_import", Title: "Import my profile from JSON", Effect: assistant.EffectOverwrites,
-			Description: "Load a document in profile_export's shape, whole or in parts. This changes the user's " +
+			Description: "Load a freehire.profile JSON document, whole or in parts. This changes the user's " +
 				"account, so say what you are about to load and get their agreement first. Send any of the three " +
 				"sections. In `profile` and `about` a field you send REPLACES the stored one and a field you leave " +
 				"out stays. `experience` only adds: places match existing ones on company and role (blanks filled), " +
 				"achievements already in the bank are skipped, nothing is deleted, so a big bank can be sent in " +
 				"several calls (at most 300 places and 3000 achievements per call) and repeating a call is harmless. " +
-				"An achievement marked agent_inferred stays agent_inferred and cannot be cited on a CV until the " +
-				"user confirms it. The result lists the sections imported, any that failed and why, skills not in " +
+				"Achievements imported here land agent_inferred, whatever label the file carries: they cannot be " +
+				"cited on a CV until the user confirms each one. The result lists the sections imported, any that failed and why, skills not in " +
 				"the dictionary, and how many places and achievements were created or skipped.",
 			Idempotent: true,
 			Schema: map[string]any{
@@ -64,7 +64,7 @@ func (h *assistantHandlers) profileTransferMCPTools() []assistant.Tool {
 				"properties": map[string]any{
 					"format":     map[string]any{"type": "string", "enum": []string{profileDocumentFormat}},
 					"version":    map[string]any{"type": "integer"},
-					"profile":    looseObject("Job-search preferences, as profile_export writes them."),
+					"profile":    looseObject("Job-search preferences: specializations, skills, seniorities, excluded_skills, excluded_sources, excluded_companies, job_languages, location_preferences."),
 					"about":      looseObject("Headline, summary, total_years, languages, certifications, education."),
 					"experience": looseObject("{employments: [{kind, company|name, role, start, end, current, summary, location, link, stack, achievements: [{claim, context, metrics, skills, provenance}]}], unplaced: [achievement]}."),
 				},

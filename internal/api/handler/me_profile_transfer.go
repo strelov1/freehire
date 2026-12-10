@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -17,7 +16,9 @@ import (
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/candidate/experience"
+	"github.com/strelov1/freehire/internal/candidate/resume"
 	"github.com/strelov1/freehire/internal/candidate/resumeextract"
+	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/identity/userprofile"
 )
 
@@ -72,14 +73,15 @@ type profileSection struct {
 	LocationPreferences json.RawMessage `json:"location_preferences,omitempty"`
 }
 
-// aboutSection is the profile's own text. Same rule: absent keeps, sent replaces.
+// aboutSection is the profile's own text. Same rule: absent or null keeps, sent replaces, so
+// "" and [] are a clear.
 type aboutSection struct {
 	Headline       *string                   `json:"headline,omitempty"`
 	Summary        *string                   `json:"summary,omitempty"`
 	TotalYears     *int                      `json:"total_years,omitempty"`
-	Languages      []string                  `json:"languages,omitempty"`
-	Certifications []string                  `json:"certifications,omitempty"`
-	Education      []resumeextract.Education `json:"education,omitempty"`
+	Languages      []string                  `json:"languages"`
+	Certifications []string                  `json:"certifications"`
+	Education      []resumeextract.Education `json:"education"`
 }
 
 // experienceSection is the bank. Each place is the bank's own employment shape (company for
@@ -251,25 +253,50 @@ func profileSectionOf(p userprofile.Profile) *profileSection {
 }
 
 // aboutOf is the profile text as the profile read composes it: the candidate's own edits
-// over the current CV parse. Nil when nothing is known.
+// over the current CV parse. A field the candidate cleared on purpose is exported empty ("" or
+// []) rather than left out, so loading the backup restores the clear; a field nobody set is
+// left out (null), so loading it keeps whatever is there. Nil when nothing is known.
 func (h *profileTransferHandlers) aboutOf(ctx context.Context, userID int64) *aboutSection {
-	cv := h.profile.structuredCV(ctx, userID)
-	if cv == nil {
-		return nil
+	out := &aboutSection{}
+	if cv := h.profile.structuredCV(ctx, userID); cv != nil {
+		p := cv.Professional
+		out.TotalYears, out.Languages, out.Certifications, out.Education = cv.TotalYears, p.Languages, p.Certifications, p.Education
+		if p.Headline != "" {
+			out.Headline = &p.Headline
+		}
+		if p.Summary != "" {
+			out.Summary = &p.Summary
+		}
 	}
-	p := cv.Professional
-	out := &aboutSection{TotalYears: cv.TotalYears, Languages: p.Languages, Certifications: p.Certifications, Education: p.Education}
-	if p.Headline != "" {
-		out.Headline = &p.Headline
-	}
-	if p.Summary != "" {
-		out.Summary = &p.Summary
+	if h.profile.resume != nil {
+		if owned, err := h.profile.resume.CandidateOwned(ctx, userID); err == nil {
+			keepClears(out, owned)
+		}
 	}
 	if out.Headline == nil && out.Summary == nil && out.TotalYears == nil &&
-		len(out.Languages) == 0 && len(out.Certifications) == 0 && len(out.Education) == 0 {
+		out.Languages == nil && out.Certifications == nil && out.Education == nil {
 		return nil
 	}
 	return out
+}
+
+// keepClears turns the fields the candidate explicitly emptied into empty values.
+func keepClears(out *aboutSection, owned resume.Owned) {
+	if out.Headline == nil && owned.HeadlineSet {
+		out.Headline = new(string)
+	}
+	if out.Summary == nil && owned.SummarySet {
+		out.Summary = new(string)
+	}
+	if len(out.Languages) == 0 && owned.LanguagesSet {
+		out.Languages = []string{}
+	}
+	if len(out.Certifications) == 0 && owned.CertificationsSet {
+		out.Certifications = []string{}
+	}
+	if len(out.Education) == 0 && owned.EducationSet {
+		out.Education = []resumeextract.Education{}
+	}
 }
 
 func (h *profileTransferHandlers) exportBank(ctx context.Context, userID int64) (*experienceSection, error) {
@@ -320,6 +347,10 @@ type experienceImportCounters struct {
 	AtomsSkipped       int `json:"achievements_skipped"`
 }
 
+func (c *experienceImportCounters) wroteAny() bool {
+	return c != nil && c.EmploymentsCreated+c.EmploymentsMatched+c.AtomsCreated > 0
+}
+
 // ImportProfile loads a profile document, or any part of it. See importDocument.
 func (h *profileTransferHandlers) ImportProfile(ctx context.Context, req jx.Raw) (*apigen.ImportProfileOK, error) {
 	userID, err := requireUserIDFromContext(ctx)
@@ -358,6 +389,20 @@ func (h *profileTransferHandlers) importDocument(ctx context.Context, userID int
 		return err
 	}
 	var firstErr error
+	// The bank goes first: each new achievement folds its skills into the search profile,
+	// and a profile.skills the document sends must have the last word.
+	if doc.Experience != nil {
+		res, err := h.bank.Restore(ctx, userID, restoreEntries(*doc.Experience), importAuthor(ctx), profileImportSourceRef)
+		report.Experience = &experienceImportCounters{
+			EmploymentsCreated: res.EmploymentsCreated, EmploymentsMatched: res.EmploymentsFilled,
+			AtomsCreated: res.AtomsCreated, AtomsSkipped: res.AtomsSkipped,
+		}
+		if err != nil {
+			firstErr = cmp.Or(firstErr, fail(sectionExperience, experienceError(err)))
+		} else {
+			report.Imported = append(report.Imported, sectionExperience)
+		}
+	}
 	if doc.Profile != nil {
 		if unknown, err := h.importPreferences(ctx, userID, *doc.Profile); err != nil {
 			firstErr = cmp.Or(firstErr, fail(sectionProfile, err))
@@ -374,22 +419,23 @@ func (h *profileTransferHandlers) importDocument(ctx context.Context, userID int
 			report.Truncated = truncated
 		}
 	}
-	if doc.Experience != nil {
-		res, err := h.bank.Restore(ctx, userID, restoreEntries(*doc.Experience), experience.AuthorCandidate, profileImportSourceRef)
-		report.Experience = &experienceImportCounters{
-			EmploymentsCreated: res.EmploymentsCreated, EmploymentsMatched: res.EmploymentsFilled,
-			AtomsCreated: res.AtomsCreated, AtomsSkipped: res.AtomsSkipped,
-		}
-		if err != nil {
-			firstErr = cmp.Or(firstErr, fail(sectionExperience, experienceError(err)))
-		} else {
-			report.Imported = append(report.Imported, sectionExperience)
-		}
-	}
-	if len(report.Imported) == 0 && firstErr != nil {
-		return profileImportReport{}, firstErr // nothing landed: a plain failed call
+	// Nothing landed: a plain failed call. A bank that failed midway has still written what
+	// came before the failure, so then the report goes back, saying what was stored.
+	if len(report.Imported) == 0 && !report.Experience.wroteAny() && firstErr != nil {
+		return profileImportReport{}, firstErr
 	}
 	return report, nil
+}
+
+// importAuthor names who asserts the imported achievements. Only the candidate's own session
+// is the candidate; a key or an MCP agent is not (a body or a label naming itself is no
+// evidence), so through those doors everything lands agent_inferred until the candidate
+// confirms it.
+func importAuthor(ctx context.Context) experience.Author {
+	if auth.ViaAPIKeyFromContext(ctx) {
+		return experience.AuthorAgent
+	}
+	return experience.AuthorCandidate
 }
 
 func validateProfileDocument(doc profileDocument) error {
@@ -440,6 +486,15 @@ func (h *profileTransferHandlers) importPreferences(ctx context.Context, userID 
 	if h.profile == nil || h.profile.userProfile == nil {
 		return nil, unavailable("the saved profile")
 	}
+	// The excluded companies are written one by one after the row; checking the whole list
+	// first keeps a refused list from leaving the stored one half replaced.
+	var companies []string
+	if in.ExcludedCompanies != nil {
+		var err error
+		if companies, err = userprofile.NormalizeExcludedCompanies(in.ExcludedCompanies); err != nil {
+			return nil, profileError(err)
+		}
+	}
 	var unknown []string
 	var err error
 	for attempt := 1; ; attempt++ {
@@ -452,7 +507,7 @@ func (h *profileTransferHandlers) importPreferences(ctx context.Context, userID 
 		return nil, err
 	}
 	if in.ExcludedCompanies != nil {
-		if err := h.replaceExcludedCompanies(ctx, userID, in.ExcludedCompanies); err != nil {
+		if err := h.replaceExcludedCompanies(ctx, userID, companies); err != nil {
 			return nil, err
 		}
 	}
@@ -506,28 +561,22 @@ func (h *profileTransferHandlers) importPreferencesOnce(ctx context.Context, use
 	return unknown, nil
 }
 
-// replaceExcludedCompanies makes the stored list equal to want through the list's own
-// idempotent writers.
+// replaceExcludedCompanies makes the stored list equal to want (already normalized) through
+// the list's own idempotent writers.
 func (h *profileTransferHandlers) replaceExcludedCompanies(ctx context.Context, userID int64, want []string) error {
 	svc := h.profile.userProfile
 	cur, err := svc.Get(ctx, userID)
 	if err != nil {
 		return profileError(err)
 	}
-	wanted := map[string]bool{}
-	for _, slug := range want {
-		if s := strings.ToLower(strings.TrimSpace(slug)); s != "" {
-			wanted[s] = true
-		}
-	}
 	for _, slug := range cur.ExcludedCompanies {
-		if !wanted[slug] {
+		if !slices.Contains(want, slug) {
 			if _, err := svc.UnexcludeCompany(ctx, userID, slug); err != nil {
 				return profileError(err)
 			}
 		}
 	}
-	for _, slug := range slices.Sorted(maps.Keys(wanted)) {
+	for _, slug := range want {
 		if slices.Contains(cur.ExcludedCompanies, slug) {
 			continue
 		}

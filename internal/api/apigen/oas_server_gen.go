@@ -663,8 +663,10 @@ type Handler interface {
 	//  - `experience`: the experience bank: `employments` (each with its `achievements`) and `unplaced`
 	//    achievements. Every achievement carries its `provenance`.
 	//
-	// A section with nothing in it is left out. Contacts (name, email, phone, links) are never exported.
-	// `400` for an unknown section.
+	// `profile` and `about` are left out when there is nothing in them; `experience` is present whenever
+	// it is asked for, empty lists included. In `about`, a field the user cleared on purpose comes as `""`
+	// or `[]` and a field never set as `null`, so loading the document back restores the clears. Contacts
+	// (name, email, phone, links) are never exported. `400` for an unknown section.
 	//
 	// GET /me/profile/export
 	ExportProfile(ctx context.Context, params ExportProfileParams) (*ExportProfileOK, error)
@@ -1256,12 +1258,17 @@ type Handler interface {
 	//  - `experience` is additive: a place matches an existing one on company and role (only its blank
 	//    fields are filled), an achievement already in the bank under any spelling is skipped, and nothing
 	//    is deleted. So a large bank can be sent in several calls, and repeating a call changes nothing.
-	//    An achievement's `provenance` can only lower its standing: one marked `agent_inferred` (or with
-	//    an unknown label) stays out of CVs until confirmed; any other is recorded as `manual`.
+	//    From the user's own session an achievement's `provenance` can only lower its standing: one marked
+	//    `agent_inferred` (or with an unknown label) stays out of CVs until confirmed, any other is
+	//    recorded as `manual`. Through an API key every imported achievement is recorded as
+	//    `agent_inferred`.
+	//  - `experience` is applied first, so a `profile.skills` list sent in the same call is the one that
+	//    stays (new achievements otherwise add their skills to the profile).
 	//
 	// Each section is applied on its own; `imported` lists those that landed and `failed` the reason for
-	// any that did not. `400` for a malformed document, `413` past 300 places or 3000 achievements in one
-	// call.
+	// any that did not. When the bank fails midway, what it stored before the failure stays, and the
+	// report comes back with the counts. `400` for a malformed document, `413` past 300 places or 3000
+	// achievements in one call.
 	//
 	// POST /me/profile/import
 	ImportProfile(ctx context.Context, req jx.Raw) (*ImportProfileOK, error)
