@@ -130,3 +130,29 @@ func TestBreezyPositionWithoutDescriptionIsMarkedNotDropped(t *testing.T) {
 		t.Fatalf("unreadable markers = %v, want one for 53", markers)
 	}
 }
+
+// Boards that no longer emit the JobPosting ld+json still server-render the body in
+// <div class="description">; that posting must be read, not marked unreadable.
+func TestBreezyFallsBackToTheDescriptionDiv(t *testing.T) {
+	fake := (&pageHTTP{}).
+		route("/p/54-analyst", `<html><head><title>Analyst at Acme</title></head><body>`+
+			`<div class="description"><p>Analyse the data.</p></div></body></html>`).
+		route("/json", `[
+			{"id": "54", "name": "Analyst", "url": "https://acme.breezy.hr/p/54-analyst",
+			 "location": {"city": "Austin", "country": {"name": "United States"}, "is_remote": false},
+			 "published_date": "2025-01-14T00:00:00.000Z"}
+		]`)
+	jobs, err := NewBreezy(fake).Fetch(context.Background(), kit.CompanyEntry{
+		Company: "Acme", Provider: "breezy", Board: "acme",
+	})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	read := readPostings(jobs)
+	if len(read) != 1 || !strings.Contains(read[0].Description, "Analyse the data.") {
+		t.Fatalf("read = %v, want 54 with the div description", read)
+	}
+	if m := unreadableMarkers(jobs); len(m) != 0 {
+		t.Fatalf("unreadable markers = %v, want none", m)
+	}
+}

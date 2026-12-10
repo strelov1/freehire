@@ -3,6 +3,8 @@ package ats
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"golang.org/x/net/html"
@@ -111,8 +113,28 @@ func breezyDescription(root *html.Node) (string, bool) {
 	var p struct {
 		Description string `json:"description"`
 	}
-	if !kit.LDJobPosting(root, &p) || p.Description == "" {
+	if kit.LDJobPosting(root, &p) && p.Description != "" {
+		return p.Description, true
+	}
+	// Some boards no longer emit the JobPosting ld+json but still server-render the body
+	// in <div class="description">.
+	var div *html.Node
+	kit.Walk(root, func(n *html.Node) bool {
+		if div != nil {
+			return false
+		}
+		if n.Type == html.ElementNode && slices.Contains(strings.Fields(kit.Attr(n, "class")), "description") {
+			div = n
+			return false
+		}
+		return true
+	})
+	if div == nil || kit.TextContent(div) == "" {
 		return "", false
 	}
-	return p.Description, true
+	var b strings.Builder
+	for c := div.FirstChild; c != nil; c = c.NextSibling {
+		_ = html.Render(&b, c)
+	}
+	return b.String(), true
 }
