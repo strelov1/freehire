@@ -103,7 +103,7 @@ FROM (
 -- hiring_started_at: of the candidate companies, the ones whose board also lists another
 -- company. Job portals (trudvsem, arbeitsagentur, eures) carry no aggregator marker but
 -- list thousands of employers per board, so a portal's employer is never a fresh starter.
--- The board prefix is a range on jobs_source_extid_pattern_idx: ~>=~ / ~<~ are the
+-- The board prefix is a range on jobs_source_extid_seen_cover_idx: ~>=~ / ~<~ are the
 -- byte-order operators text_pattern_ops indexes, a runtime LIKE pattern is not, and ';'
 -- is the byte after ':'.
 SELECT (c.company_slug)::text AS company_slug
