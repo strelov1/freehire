@@ -12,6 +12,12 @@ var (
 	alterTableRe  = regexp.MustCompile(`(?i)^ALTER\s+TABLE\b`)
 	replaceViewRe = regexp.MustCompile(`(?i)^CREATE\s+OR\s+REPLACE\s+VIEW\s+(?:public\.)?(\w+)`)
 	lockViewRe    = regexp.MustCompile(`(?i)^LOCK\s+(?:TABLE\s+)?(?:ONLY\s+)?(?:public\.)?(\w+)\s+IN\s+ACCESS\s+EXCLUSIVE\s+MODE`)
+	// A DO block may hold the locks instead of bare LOCK statements. The migration runner applies
+	// a file in one transaction, which keeps them to its end, but initdb and testdb run each file
+	// through psql in autocommit, where a top-level LOCK fails ("can only be used in transaction
+	// blocks"); inside a DO block it does not, and on a fresh database there is no reader to queue.
+	doBlockRe     = regexp.MustCompile(`(?i)^DO\b`)
+	lockInBlockRe = regexp.MustCompile(`(?im)^\s*LOCK\s+(?:TABLE\s+)?(?:ONLY\s+)?(?:public\.)?(\w+)\s+IN\s+ACCESS\s+EXCLUSIVE\s+MODE`)
 )
 
 // Applied before this guard existed; each one deadlocked live readers of jobs_read on release.
@@ -48,6 +54,11 @@ func viewLockOrderViolations(sql string) []string {
 		if m := lockViewRe.FindStringSubmatch(stmt); m != nil && !altered {
 			locked[strings.ToLower(m[1])] = true
 		}
+		if doBlockRe.MatchString(stmt) && !altered {
+			for _, m := range lockInBlockRe.FindAllStringSubmatch(stmt, -1) {
+				locked[strings.ToLower(m[1])] = true
+			}
+		}
 		if alterTableRe.MatchString(stmt) {
 			altered = true
 		}
@@ -75,6 +86,10 @@ func TestViewLockOrderViolations(t *testing.T) {
 		},
 		"view locked first": {
 			"-- readers' order\nLOCK TABLE public.jobs_read IN ACCESS EXCLUSIVE MODE;\nALTER TABLE public.jobs ADD COLUMN c text;\nCREATE OR REPLACE VIEW public.jobs_read AS SELECT 1;",
+			nil,
+		},
+		"view locked in a DO block": {
+			"DO $$\nBEGIN\n    LOCK TABLE public.jobs_read IN ACCESS EXCLUSIVE MODE;\nEND\n$$;\nALTER TABLE jobs ADD COLUMN c text;\nCREATE OR REPLACE VIEW jobs_read AS SELECT 1;",
 			nil,
 		},
 		"lock after the alter is too late": {
