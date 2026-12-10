@@ -136,6 +136,22 @@ describe('/onboarding', () => {
     expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
   });
 
+  it('keeps the CV retry visible after skipping LinkedIn and a failed upload', async () => {
+    h.api.oauthProviders.mockResolvedValue(['linkedin']);
+    const upload = Promise.withResolvers<never>();
+    h.api.onboardingParseCv.mockReturnValueOnce(upload.promise);
+    render(Page);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
+    await dropCv();
+    expect(screen.queryByRole('button', { name: 'Choose a PDF' })).toBeNull();
+
+    upload.reject(new Error('upload failed'));
+
+    expect(await screen.findByRole('heading', { name: 'LinkedIn skipped' })).toBeTruthy();
+    expect(screen.getByText("We couldn't read that file. Try a PDF with selectable text.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
+  });
+
   it('goes straight to the CV for a visitor signed in already', async () => {
     session.set('id', 7);
     h.api.oauthProviders.mockResolvedValue(['linkedin']);

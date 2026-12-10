@@ -12,15 +12,18 @@
   // follows once this one is done; with LinkedIn sign-in off, it is all there is.
   let {
     here,
+    skipped,
+    onskip,
     children,
   }: {
     /** This page, for the sign-in to come back to. */
     here: string;
+    skipped: boolean;
+    onskip: () => void;
     children: Snippet;
   } = $props();
 
   let enabled = $state(false);
-  let skipped = $state(false);
   onMount(() => void loadOAuthProviders().then((names) => (enabled = names.includes('linkedin'))));
 </script>
 
@@ -36,7 +39,7 @@
         <ProviderIcon provider="linkedin" class="size-4" />
         Continue with LinkedIn
       </Button>
-      <Button variant="ghost" onclick={() => (skipped = true)}>Skip</Button>
+      <Button variant="ghost" onclick={onskip}>Skip</Button>
     </div>
   </FlowStep>
 {:else}

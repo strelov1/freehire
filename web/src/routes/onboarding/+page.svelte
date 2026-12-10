@@ -64,6 +64,7 @@
   import CompanyLogoStack from '#lib/components/CompanyLogoStack.svelte';
 
   let phase = $state<Phase>('drop');
+  let linkedinSkipped = $state(false);
   function step(event: FlowEvent) {
     phase = nextPhase(phase, event);
   }
@@ -438,7 +439,7 @@
 
   <Card class="p-5 sm:p-6">
     {#if phase === 'drop'}
-      <LinkedInStep {here}>
+      <LinkedInStep {here} skipped={linkedinSkipped} onskip={() => (linkedinSkipped = true)}>
         <CvDropStep {dropError} {limited} {here} {returnTo} onfile={(f) => void read(f)} onskip={skipToSignUp} />
       </LinkedInStep>
     {:else}
