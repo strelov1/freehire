@@ -144,9 +144,10 @@
       const rows = await fetchBoardRows(target ?? undefined);
       const reload = reloadIfStale(quiet, verdict);
       if (reload) return reload;
+      const opened = drawer.item;
       build(rows);
-      if (target && drawer.item?.id === target.id) {
-        const fresh = rowWhere((row) => row.id === target.id);
+      if (opened && drawer.item?.id === opened.id) {
+        const fresh = rowWhere((row) => row.id === opened.id);
         if (fresh) drawer.item = fresh;
         else drawer.close();
       }
@@ -307,19 +308,8 @@
 
   async function chooseOutcome(outcome: ClosedOutcome) {
     if (!drawer.item) return;
-    const item = drawer.item;
-    item.stage = outcome;
     drawer.pendingOutcome = false;
-    const done = order.beginWrite();
-    try {
-      await api.trackApplication(item.id, { stage: outcome });
-      announceMove(item, stageName(outcome));
-    } catch {
-      done();
-      await rollBack(item);
-    } finally {
-      done();
-    }
+    await applyStage(drawer.item, outcome);
   }
 
   // The drawer acts on whatever is open; a list row acts on itself. Same write either

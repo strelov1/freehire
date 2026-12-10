@@ -203,6 +203,27 @@ describe('JobBoard — adding an application', () => {
     expect(screen.queryByText(/board couldn't refresh/)).toBeNull();
   });
 
+  it('rebinds a drawer opened while the board refresh is pending', async () => {
+    const card = added('app-2', 'a-1', 'Role A');
+    const refresh = Promise.withResolvers<{ items: MyJob[] }>();
+    listMyJobs.mockReturnValueOnce(refresh.promise);
+    trackApplication.mockResolvedValue(undefined);
+    render(JobBoard, { initial: [application], view: 'list' });
+
+    await addByLink('a-1');
+    await waitFor(() => expect(listMyJobs).toHaveBeenCalledTimes(1));
+    await fireEvent.click(screen.getByRole('button', { name: /^Backend Engineer/ }));
+    const dialog = await screen.findByRole('dialog');
+    refresh.resolve({ items: [application, card] });
+    expect(await screen.findByText('Role A')).toBeTruthy();
+
+    await fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'screening' } });
+    expect(trackApplication).toHaveBeenCalledWith('app-1', { stage: 'screening' });
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    const picker = screen.getByRole<HTMLSelectElement>('combobox', { name: /stage for Backend Engineer/i });
+    expect(picker.value).toBe('screening');
+  });
+
   it('clears an earlier refresh failure once a later addition shows up', async () => {
     listMyJobs.mockRejectedValueOnce(new Error('down'));
     render(JobBoard, { initial: [application] });
