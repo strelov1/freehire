@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 type fakePreviewStore struct {
@@ -11,6 +12,7 @@ type fakePreviewStore struct {
 	calls int
 
 	setPreview    map[int64]ResolvedPreview
+	setClaim      Claimed
 	setPreviewErr error
 
 	parked         []int64
@@ -49,6 +51,7 @@ func (f *fakePreviewStore) SetPreview(ctx context.Context, c Claimed, preview Re
 		f.setPreview = map[int64]ResolvedPreview{}
 	}
 	f.setPreview[c.QueueID] = preview
+	f.setClaim = c
 	return nil
 }
 
@@ -85,7 +88,8 @@ func (f *fakePreviewSidecar) Preview(ctx context.Context, c Claimed, answers map
 }
 
 func TestRunPreviews_ASuccessfulPreviewIsPersisted(t *testing.T) {
-	store := &fakePreviewStore{waves: [][]Claimed{{{QueueID: 1, UserID: 10, JobID: 100}}}}
+	claimedAt := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	store := &fakePreviewStore{waves: [][]Claimed{{{QueueID: 1, UserID: 10, JobID: 100, ClaimedAt: claimedAt}}}}
 	preview := ResolvedPreview{Fields: []PreviewField{{Label: "First name", Value: "Ada"}}}
 	sidecar := &fakePreviewSidecar{result: PreviewResult{Preview: preview}}
 
@@ -98,6 +102,10 @@ func TestRunPreviews_ASuccessfulPreviewIsPersisted(t *testing.T) {
 	}
 	if got := store.setPreview[1]; got.Fields[0].Value != "Ada" {
 		t.Errorf("SetPreview persisted %+v, want the sidecar's own preview", got)
+	}
+	// The save is fenced on the claim, so the claim must reach it intact.
+	if !store.setClaim.ClaimedAt.Equal(claimedAt) {
+		t.Errorf("SetPreview got ClaimedAt %v, want the claim's own %v", store.setClaim.ClaimedAt, claimedAt)
 	}
 }
 

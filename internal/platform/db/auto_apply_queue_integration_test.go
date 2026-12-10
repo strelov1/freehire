@@ -429,6 +429,10 @@ func TestClaimAutoApplyPreviewBatch(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
+		// Past the reclaim cooldown, as the next run would be.
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET previewed_at = previewed_at - interval '10 minutes' WHERE id = $1", id); err != nil {
+			t.Fatal(err)
+		}
 		claim := func() []ClaimAutoApplyPreviewBatchRow {
 			rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
 			if err != nil {
@@ -459,7 +463,7 @@ func TestClaimAutoApplyPreviewBatch(t *testing.T) {
 		job := insertJob(t, pool, "preview-mid-save")
 		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
 		// The claim, then an answer saved before the preview is written.
-		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = now() - interval '1 minute' WHERE id = $1", id); err != nil {
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = now() - interval '10 minutes' WHERE id = $1", id); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := q.EnsureScreeningAnswersRow(ctx, user); err != nil {
@@ -510,7 +514,7 @@ func TestClaimAutoApplyPreviewBatch(t *testing.T) {
 		user := insertUser(t, pool, "preview-late-commit@example.test")
 		job := insertJob(t, pool, "preview-late-commit")
 		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
-		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = now() WHERE id = $1", id); err != nil {
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = now() - interval '10 minutes' WHERE id = $1", id); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := q.SetAutoApplyResolvedPreview(ctx, SetAutoApplyResolvedPreviewParams{
@@ -522,7 +526,7 @@ func TestClaimAutoApplyPreviewBatch(t *testing.T) {
 		if _, err := q.EnsureScreeningAnswersRow(ctx, user); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := pool.Exec(ctx, "UPDATE screening_answers SET updated_at = now() - interval '5 seconds' WHERE user_id = $1", user); err != nil {
+		if _, err := pool.Exec(ctx, "UPDATE screening_answers SET updated_at = now() - interval '10 minutes 5 seconds' WHERE user_id = $1", user); err != nil {
 			t.Fatal(err)
 		}
 		rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
@@ -531,6 +535,36 @@ func TestClaimAutoApplyPreviewBatch(t *testing.T) {
 		}
 		if len(rows) != 1 || rows[0].ID != id {
 			t.Fatalf("claimed = %+v, want the entry: its preview may not have seen the answer", rows)
+		}
+	})
+
+	t.Run("a refresh just saved is not reclaimed by the same run's next wave", func(t *testing.T) {
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, "preview-cooldown@example.test")
+		job := insertJob(t, pool, "preview-cooldown")
+		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
+		// An answer saved just before the claim, inside the freshness margin.
+		if _, err := q.EnsureScreeningAnswersRow(ctx, user); err != nil {
+			t.Fatal(err)
+		}
+		claim := func() []ClaimAutoApplyPreviewBatchRow {
+			rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return rows
+		}
+		first := claim()
+		if len(first) != 1 {
+			t.Fatalf("first claim = %+v, want the entry", first)
+		}
+		if _, err := q.SetAutoApplyResolvedPreview(ctx, SetAutoApplyResolvedPreviewParams{
+			ID: id, ResolvedPreview: []byte(`{"fields":[]}`), PreviewVersion: 2, ClaimedAt: first[0].ClaimedAt,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if rows := claim(); len(rows) != 0 {
+			t.Fatalf("claimed = %+v, want none until the margin has passed", rows)
 		}
 	})
 

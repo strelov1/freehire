@@ -19,10 +19,13 @@ WITH claimable AS (
     WHERE q.tailored_cv_id IS NOT NULL
       AND (q.resolved_preview IS NULL
            OR q.preview_version < $1::int
-           OR EXISTS (SELECT 1 FROM screening_answers sa
-                      WHERE sa.user_id = q.user_id AND sa.updated_at > q.previewed_at)
-           OR EXISTS (SELECT 1 FROM screening_answer_bank b
-                      WHERE b.user_id = q.user_id AND b.updated_at > q.previewed_at))
+           -- previewed_at is a minute before its claim (SetAutoApplyResolvedPreview); waiting
+           -- out that minute keeps the claim's later waves from refreshing it again at once.
+           OR (q.previewed_at < now() - interval '2 minutes'
+               AND (EXISTS (SELECT 1 FROM screening_answers sa
+                            WHERE sa.user_id = q.user_id AND sa.updated_at > q.previewed_at)
+                    OR EXISTS (SELECT 1 FROM screening_answer_bank b
+                               WHERE b.user_id = q.user_id AND b.updated_at > q.previewed_at))))
       AND q.review_decision IS NULL
       AND q.preview_failed_at IS NULL
       AND q.blocked_at IS NULL
