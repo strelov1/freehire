@@ -276,7 +276,7 @@ WHERE j.closed_at IS NULL
 -- name: LockRelayedPostingsOfClosedTwin :many
 -- The FIRST statement of the twin close, in the same transaction as the close. It finds each
 -- relay's native twin by its dedup key (source, external_id) — one index lookup per spec on
--- jobs_source_extid_pattern_idx, never a normalize_job_url over closed rows, which has no
+-- jobs_source_extid_seen_cover_idx, never a normalize_job_url over closed rows, which has no
 -- index (0291 dropped it on purpose) and would scan the table once per run — and returns the
 -- ids of relays whose twin is closed on EVIDENCE, with their jobs tuples locked FOR NO KEY
 -- UPDATE in id order.
