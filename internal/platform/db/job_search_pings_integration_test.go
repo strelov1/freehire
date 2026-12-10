@@ -97,10 +97,13 @@ func TestListClosedJobsToPingOffersAnnouncedClosuresNewestFirst(t *testing.T) {
 	}{
 		{"closed-recently", "closed_at = now() - interval '1 hour'", []string{"created"}},
 		{"closed-earlier", "closed_at = now() - interval '2 days'", []string{"created"}},
-		// Excluded: never announced, still open, already re-announced.
+		// Excluded: never announced, still open, already re-announced, private.
 		{"closed-unannounced", "closed_at = now()", nil},
 		{"open", "closed_at = NULL", []string{"created"}},
 		{"closed-pinged", "closed_at = now()", []string{"created", "closed"}},
+		// A private posting is never announced in practice; pinned anyway, so the closed query
+		// keeps it out on its own.
+		{"closed-private", "closed_at = now(), is_private = true", []string{"created"}},
 	}
 	ids := map[string]int64{}
 	for _, f := range fixtures {
