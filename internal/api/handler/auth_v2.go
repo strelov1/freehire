@@ -257,6 +257,7 @@ func (h *authHandlers) OAuthCallbackV2(c *fiber.Ctx) error {
 		if _, err = h.sessionVersion(c.Context(), userID); err != nil {
 			return h.oauthV2Fail(c, attempt.CallbackTarget, err)
 		}
+		h.adoptProviderPhoto(c.UserContext(), userID, identity.Picture)
 	}
 	otc, err := h.mobileAuth.MintCode(c.Context(), attempt, userID)
 	if err != nil {
