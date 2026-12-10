@@ -313,6 +313,63 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 	})
 }
 
+// ParkPreview and FailPreview write for the claim that holds the entry and for no other.
+func TestDBStore_PreviewParkAndFailAreFenced(t *testing.T) {
+	pool := testdb.Pool(t)
+	store := newDBStore(pool)
+	ctx := context.Background()
+
+	claimOne := func(t *testing.T, email string) autoapply.Claimed {
+		t.Helper()
+		truncateForAutoApply(t, pool)
+		user := insertUserForTest(t, pool, email)
+		insertTailoredQueueRowForTest(t, pool, user, insertJobForTest(t, pool, email+"-job"))
+		claimed, err := store.ClaimForPreview(ctx, 10, 0)
+		if err != nil || len(claimed) != 1 {
+			t.Fatalf("ClaimForPreview = %+v, %v, want one entry", claimed, err)
+		}
+		return claimed[0]
+	}
+	state := func(t *testing.T, id int64) (blocked, failed bool) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, "SELECT blocked_at IS NOT NULL, preview_failed_at IS NOT NULL FROM auto_apply_queue WHERE id = $1", id).Scan(&blocked, &failed); err != nil {
+			t.Fatal(err)
+		}
+		return blocked, failed
+	}
+
+	t.Run("the current claim parks and dead-letters", func(t *testing.T) {
+		c := claimOne(t, "preview-fence-own@example.test")
+		if err := store.ParkPreview(ctx, c, "requires_captcha"); err != nil {
+			t.Fatal(err)
+		}
+		dead, err := store.FailPreview(ctx, c, "boom", 1)
+		if err != nil || !dead {
+			t.Fatalf("FailPreview = %v, %v, want dead-lettered", dead, err)
+		}
+		if blocked, failed := state(t, c.QueueID); !blocked || !failed {
+			t.Errorf("blocked=%v failed=%v, want both", blocked, failed)
+		}
+	})
+
+	t.Run("a superseded claim writes nothing", func(t *testing.T) {
+		c := claimOne(t, "preview-fence-old@example.test")
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = claimed_at + interval '1 second' WHERE id = $1", c.QueueID); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.ParkPreview(ctx, c, "requires_captcha"); err != nil {
+			t.Fatal(err)
+		}
+		dead, err := store.FailPreview(ctx, c, "boom", 1)
+		if err != nil || dead {
+			t.Fatalf("FailPreview = %v, %v, want a silent no-op", dead, err)
+		}
+		if blocked, failed := state(t, c.QueueID); blocked || failed {
+			t.Errorf("blocked=%v failed=%v, want neither", blocked, failed)
+		}
+	})
+}
+
 // Withdraw retires the row and records `cancelled` with the reason, the same event shape
 // CancelAutoApplyEntriesForClosedJobs writes — a later reader of the history cannot tell the
 // board's own word from our catalogue's close, which is right: they are the same fact.

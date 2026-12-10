@@ -13,6 +13,8 @@ type fakePreviewStore struct {
 
 	setPreview    map[int64]ResolvedPreview
 	setClaim      Claimed
+	parkClaim     Claimed
+	failClaim     Claimed
 	setPreviewErr error
 
 	parked  []int64
@@ -59,6 +61,7 @@ func (f *fakePreviewStore) ParkPreview(ctx context.Context, c Claimed, reason st
 		return f.parkErr
 	}
 	f.parked = append(f.parked, c.QueueID)
+	f.parkClaim = c
 	return nil
 }
 
@@ -67,6 +70,7 @@ func (f *fakePreviewStore) FailPreview(ctx context.Context, c Claimed, errMsg st
 		return false, f.failErr
 	}
 	f.failed = append(f.failed, c.QueueID)
+	f.failClaim = c
 	f.failMax = maxAttempts
 	return true, nil
 }
@@ -105,7 +109,8 @@ func TestRunPreviews_ASuccessfulPreviewIsPersisted(t *testing.T) {
 }
 
 func TestRunPreviews_AParkedResultParksWithoutPersistingAPreview(t *testing.T) {
-	store := &fakePreviewStore{waves: [][]Claimed{{{QueueID: 1}}}}
+	claimedAt := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	store := &fakePreviewStore{waves: [][]Claimed{{{QueueID: 1, ClaimedAt: claimedAt}}}}
 	sidecar := &fakePreviewSidecar{result: PreviewResult{Parked: true, Reason: "requires_captcha"}}
 
 	stats, err := RunPreviews(context.Background(), store, &fakeAnswers{}, sidecar, RunOptions{BatchSize: 10, Concurrency: 1})
@@ -118,13 +123,17 @@ func TestRunPreviews_AParkedResultParksWithoutPersistingAPreview(t *testing.T) {
 	if len(store.parked) != 1 || store.parked[0] != 1 {
 		t.Errorf("parked = %v, want queue entry 1 parked", store.parked)
 	}
+	if !store.parkClaim.ClaimedAt.Equal(claimedAt) {
+		t.Errorf("ParkPreview got ClaimedAt %v, want the claim's own %v", store.parkClaim.ClaimedAt, claimedAt)
+	}
 	if _, ok := store.setPreview[1]; ok {
 		t.Errorf("SetPreview was called for a parked attempt, want it skipped entirely")
 	}
 }
 
 func TestRunPreviews_ASidecarErrorIsTreatedAsATransientFailure(t *testing.T) {
-	store := &fakePreviewStore{waves: [][]Claimed{{{QueueID: 1}}}}
+	claimedAt := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	store := &fakePreviewStore{waves: [][]Claimed{{{QueueID: 1, ClaimedAt: claimedAt}}}}
 	sidecar := &fakePreviewSidecar{err: errors.New("launch browser: no chrome binary")}
 
 	stats, err := RunPreviews(context.Background(), store, &fakeAnswers{}, sidecar, RunOptions{BatchSize: 10, Concurrency: 1, MaxAttempts: 3})
@@ -133,6 +142,9 @@ func TestRunPreviews_ASidecarErrorIsTreatedAsATransientFailure(t *testing.T) {
 	}
 	if len(store.failed) != 1 || store.failed[0] != 1 {
 		t.Errorf("failed = %v, want queue entry 1 recorded as a failure", store.failed)
+	}
+	if !store.failClaim.ClaimedAt.Equal(claimedAt) {
+		t.Errorf("FailPreview got ClaimedAt %v, want the claim's own %v", store.failClaim.ClaimedAt, claimedAt)
 	}
 	_ = stats
 }
