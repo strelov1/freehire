@@ -56,7 +56,7 @@ func (oracleProber) probe(ctx context.Context, c httpClient, boardID string) (st
 	// (which stops the run on the first rejected insert).
 	if canon, ok := sources.NewOracle(c).(sources.BoardCanonicalizer); ok {
 		if _, err := canon.CanonicalBoard(ctx, boardID); err != nil {
-			return "", 0, nil
+			n = 0
 		}
 	}
 	return "", n, nil
