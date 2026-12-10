@@ -62,6 +62,9 @@ type assistantHandlers struct {
 	// experienceH serves the MCP experience-bank tools (mcp_cv_tools.go): the handler behind
 	// /me/experience, so the two doors cannot disagree. Set by routes before mountMCP.
 	experienceH *experienceHandlers
+	// transferH serves the MCP profile export/import tools: the handler behind
+	// /me/profile/export and /me/profile/import. Set by routes before mountMCP.
+	transferH *profileTransferHandlers
 	// matchH serves the MCP fit-analysis tools (mcp_fit_tools.go): the handler behind
 	// /jobs/:slug/match-analysis. Set by routes before mountMCP.
 	matchH *matchHandlers

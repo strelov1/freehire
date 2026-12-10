@@ -382,6 +382,7 @@ func Register(app *fiber.App, cfg Config) {
 		submissionHandlers:           submissionsH,
 		trackingHandlers:             trackingH,
 		experienceHandlers:           experienceH,
+		profileTransferHandlers:      newProfileTransferHandlers(profileH, bank),
 		employerHandlers:             employerH,
 		referralHandlers:             referralsH,
 		billingHandlers:              billingH,

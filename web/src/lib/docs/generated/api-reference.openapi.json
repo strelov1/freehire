@@ -10540,6 +10540,207 @@
         ]
       }
     },
+    "/me/profile/export": {
+      "get": {
+        "operationId": "exportProfile",
+        "summary": "Export your profile and experience bank as JSON.",
+        "description": "The whole profile as one JSON document (`format: \"freehire.profile\"`, `version: 1`), to keep\nor to load back with `POST /me/profile/import`. Save the value of `data` as the import\ndocument. Three sections:\n\n- `profile`: the job-search preferences (specializations, skills, seniorities, excluded\nskills, sources and companies, job languages, location preferences).\n- `about`: the profile text: headline, summary, total years, languages, certifications,\neducation.\n- `experience`: the experience bank: `employments` (each with its `achievements`) and\n`unplaced` achievements. Every achievement carries its `provenance`.\n\n`profile` and `about` are left out when there is nothing in them; `experience` is present\nwhenever it is asked for, empty lists included. In `about`, a field the user cleared on\npurpose comes as `\"\"` or `[]`, so loading the document restores the clear. Unset text and\ntotal years are omitted, and unset lists are `null`. Contacts (name, email, phone, links)\nare never exported. `400` for an unknown section.",
+        "parameters": [
+          {
+            "name": "sections",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated sections to export: `profile`, `about`, `experience`. Default: all three.",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                },
+                "example": {
+                  "data": {
+                    "format": "freehire.profile",
+                    "version": 1,
+                    "exported_at": "2026-12-09T10:00:00Z",
+                    "profile": {
+                      "specializations": [
+                        "backend"
+                      ],
+                      "skills": [
+                        "go",
+                        "postgresql"
+                      ],
+                      "seniorities": [
+                        "senior"
+                      ],
+                      "excluded_skills": [],
+                      "excluded_sources": [],
+                      "excluded_companies": [],
+                      "job_languages": [
+                        "en"
+                      ],
+                      "location_preferences": {
+                        "work_modes": [
+                          "remote"
+                        ]
+                      }
+                    },
+                    "experience": {
+                      "employments": [
+                        {
+                          "kind": "job",
+                          "company": "Acme",
+                          "role": "Senior Backend Engineer",
+                          "start": {
+                            "year": 2023,
+                            "month": 2
+                          },
+                          "current": true,
+                          "achievements": [
+                            {
+                              "claim": "Cut p99 checkout latency by 40%",
+                              "metrics": [
+                                "40%"
+                              ],
+                              "skills": [
+                                "go"
+                              ],
+                              "provenance": "cv_import"
+                            }
+                          ]
+                        }
+                      ],
+                      "unplaced": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "CookieSession": []
+          },
+          {
+            "PersonalApiKey": []
+          }
+        ]
+      }
+    },
+    "/me/profile/import": {
+      "post": {
+        "operationId": "importProfile",
+        "summary": "Import a profile and experience bank from JSON, whole or in parts.",
+        "description": "Send the export response's `data` object as the request body. You can send any subset of\nthe three sections and any subset of the places and achievements. If you provide a\n`version`, it must be `1`.\n\n- `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a\nlist); a field left out, or `null`, is kept. `location_preferences: null` clears it.\nSkills the skill dictionary does not know are not saved and come back in\n`not_in_dictionary`.\n- `experience` is additive: a place matches an existing one on company and role (only its\nblank fields are filled). Achievement matching ignores case, punctuation and whitespace.\nMatched achievements are skipped, and nothing is deleted. A large bank can be sent in several calls, and\nrepeating a call changes nothing. From the user's own session an achievement's\n`provenance` can only lower its standing: one marked `agent_inferred` (or with an unknown\nlabel) stays out of CVs until confirmed, any other is recorded as `manual`. Through an API\nkey every imported achievement is recorded as `agent_inferred`.\n- `experience` is applied first, so a `profile.skills` list sent in the same call is the\none that stays (new achievements otherwise add their skills to the profile).\n\nEach section is applied on its own; `imported` lists those that landed and `failed` the\nreason for any that failed. If an experience or preferences write fails after applying some\nchanges, those changes stay and the report identifies the failed section. The experience\nreport also includes the counts. `400` for a malformed document, `413` past 300 places or\n3000 achievements in one call.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                },
+                "example": {
+                  "data": {
+                    "imported": [
+                      "experience"
+                    ],
+                    "experience": {
+                      "employments_created": 1,
+                      "employments_matched": 0,
+                      "achievements_created": 1,
+                      "achievements_skipped": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Account"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {},
+              "example": {
+                "experience": {
+                  "employments": [
+                    {
+                      "kind": "job",
+                      "company": "Acme",
+                      "role": "Senior Backend Engineer",
+                      "achievements": [
+                        {
+                          "claim": "Cut p99 checkout latency by 40%"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CookieSession": []
+          },
+          {
+            "PersonalApiKey": []
+          }
+        ]
+      }
+    },
     "/me/referrals/cv-options": {
       "get": {
         "operationId": "listReferralCVOptions",
