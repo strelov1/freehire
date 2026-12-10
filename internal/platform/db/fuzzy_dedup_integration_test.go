@@ -73,6 +73,30 @@ func TestFuzzyDedup_CompaniesIncludeOnesWithOnlyAMarkerToRelease(t *testing.T) {
 	}
 }
 
+// The collapse arm counts only the rows the pass can compare. A private posting is never offered
+// for bucketing (FuzzyDedupCandidateTitlesForCompany), so a company whose second candidate is
+// private has nothing to collapse; leaving it out is also what lets the arm run index-only over
+// jobs_open_fuzzy_candidate_idx.
+func TestFuzzyDedup_CompaniesSkipOnesWhoseSecondCandidateIsPrivate(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	truncate(t, pool)
+
+	mustUpsert(t, q, jobWithCompany("priv:public", "Data Engineer", "priv"))
+	mustUpsert(t, q, jobWithCompany("priv:pasted", "Data Engineer", "priv"))
+	if _, err := pool.Exec(context.Background(), "UPDATE jobs SET is_private = true WHERE external_id = 'priv:pasted'"); err != nil {
+		t.Fatalf("make private: %v", err)
+	}
+
+	companies, err := q.CompaniesWithFuzzyDedupCandidates(context.Background())
+	if err != nil {
+		t.Fatalf("CompaniesWithFuzzyDedupCandidates: %v", err)
+	}
+	if containsSlug(companies, "priv") {
+		t.Errorf("companies = %v, want no priv — its only other candidate is private", companies)
+	}
+}
+
 // The pass works over what the EXACT passes did not claim. A row carrying duplicate_of_role (or
 // duplicate_of_aggregator) is theirs, and re-deciding it here would contradict a deterministic
 // collapse.
