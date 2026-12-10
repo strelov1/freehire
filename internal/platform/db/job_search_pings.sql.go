@@ -86,6 +86,7 @@ FROM pending
 JOIN jobs j ON j.id = pending.job_id
 WHERE j.closed_at IS NOT NULL
   AND j.public_slug IS NOT NULL
+  AND NOT j.is_private
 ORDER BY j.closed_at DESC
 LIMIT $1
 `
@@ -125,7 +126,8 @@ type ListClosedJobsToPingRow struct {
 // the survivors — postings that closed and were not yet re-announced — are read from jobs.
 // The open probe is a pre-filter, not the rule: the outer `closed_at IS NOT NULL` re-checks
 // the row it returns, so a stale visibility map or a row reopened in between costs a heap
-// read, never a wrong result.
+// read, never a wrong result. NOT is_private rides the outer filter, where the row is already
+// read, so the probe stays index-only.
 func (q *Queries) ListClosedJobsToPing(ctx context.Context, arg ListClosedJobsToPingParams) ([]ListClosedJobsToPingRow, error) {
 	rows, err := q.db.Query(ctx, listClosedJobsToPing, arg.BatchSize, arg.Engine)
 	if err != nil {

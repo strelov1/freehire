@@ -74,7 +74,8 @@ LIMIT sqlc.arg(batch_size);
 -- the survivors — postings that closed and were not yet re-announced — are read from jobs.
 -- The open probe is a pre-filter, not the rule: the outer `closed_at IS NOT NULL` re-checks
 -- the row it returns, so a stale visibility map or a row reopened in between costs a heap
--- read, never a wrong result.
+-- read, never a wrong result. NOT is_private rides the outer filter, where the row is already
+-- read, so the probe stays index-only.
 WITH pending AS MATERIALIZED (
     SELECT created.job_id
     FROM job_search_pings created
@@ -99,6 +100,7 @@ FROM pending
 JOIN jobs j ON j.id = pending.job_id
 WHERE j.closed_at IS NOT NULL
   AND j.public_slug IS NOT NULL
+  AND NOT j.is_private
 ORDER BY j.closed_at DESC
 LIMIT sqlc.arg(batch_size);
 
