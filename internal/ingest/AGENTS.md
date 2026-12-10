@@ -1,6 +1,6 @@
 # internal/ingest
 
-How postings enter the catalogue: the source adapters and the crawl pipeline, ATS board recognition, link import, Telegram, apply-form capture — and the manual paths: moderator-authored vacancies, the public submission queue, and a verified employer publishing its own company's vacancies directly (see [employer/AGENTS.md](employer/AGENTS.md)).
+How postings enter the catalogue (and, in `events`, how tech events enter theirs): the source adapters and the crawl pipeline, ATS board recognition, link import, Telegram, apply-form capture — and the manual paths: moderator-authored vacancies, the public submission queue, and a verified employer publishing its own company's vacancies directly (see [employer/AGENTS.md](employer/AGENTS.md)).
 
 **Layer 7 of 8.**
 
@@ -16,7 +16,7 @@ reports the whole graph at once, including imports that exist only in test files
 
 ## Packages
 
-`adzunadesc` `applyform` `atsboard` `atsdetect` `boardresolve` `catalogstats` `contribution` `employer` `jdresolve` `linkimport` `linksource` `moderation` `pipeline` `screeninganswers` `sources` `sourcestats` `submission` `sweep` `telegram`
+`adzunadesc` `applyform` `atsboard` `atsdetect` `boardresolve` `catalogstats` `contribution` `employer` `events` `jdresolve` `linkimport` `linksource` `moderation` `pipeline` `screeninganswers` `sources` `sourcestats` `submission` `sweep` `telegram`
 
 ## The service-extraction seam
 

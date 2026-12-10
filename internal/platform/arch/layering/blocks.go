@@ -162,7 +162,7 @@ var blocks = map[string][]string{
 	// computed in-process on the READ path (load.go), so the snapshot cannot carry them.
 	"ingest": {
 		"adzunadesc", "applyform", "atsboard", "atsdetect", "boardcatalog", "boardresolve",
-		"catalogstats", "contribution", "directapply", "employer", "ingestsched", "jdresolve", "linkimport",
+		"catalogstats", "contribution", "directapply", "employer", "events", "ingestsched", "jdresolve", "linkimport",
 		"linksource", "moderation", "pipeline", "rederive", "screeninganswers", "sources", "sources/aggregators", "sources/ats", "sources/kit", "sourcestats",
 		"submission", "sweep", "telegram",
 	},

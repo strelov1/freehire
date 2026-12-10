@@ -10,11 +10,20 @@
   import { POPULAR_COLLECTIONS } from '#lib/popularCollections.js';
   import { SOCIAL_LINKS } from '#lib/socialLinks.js';
   import { MATCHES_LINK } from '#lib/siteNav.js';
+  import { EVENT_LANDINGS } from '#lib/techEvents.js';
   import { ProviderIcon } from '#lib/ui/index.js';
 
   const matchesLinks = matchesEnabled({ PUBLIC_MATCHES })
     ? [{ label: MATCHES_LINK.label, href: resolve(MATCHES_LINK.href) }]
     : [];
+
+  // The event kind landings under Tech events: the event list picks a kind as a filter,
+  // so this is where a reader (and a crawler) follows a link to each one. Worded as the
+  // landing's heading — "CTF competitions", not the filter's bare "CTF".
+  const eventLinks = EVENT_LANDINGS.map((l) => {
+    const label = l.heading.replace(/^Upcoming /, '');
+    return { label: label.charAt(0).toUpperCase() + label.slice(1), href: resolve(l.path) };
+  });
 
   // Grouped navigation over existing routes only — kept deliberately small so the
   // footer stays uncluttered. Internal links go through resolve() (base-path safe),
@@ -29,6 +38,8 @@
         ...matchesLinks,
         { label: 'Companies', href: resolve('/companies') },
         { label: 'Collections', href: resolve('/collections') },
+        { label: 'Tech events', href: resolve('/events') },
+        ...eventLinks,
         { label: 'Talent Network', href: resolve('/talent') },
         { label: 'Jobs by role', href: resolve('/roles') },
         { label: 'Pricing', href: resolve('/pricing') },
