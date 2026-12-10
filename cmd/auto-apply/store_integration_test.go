@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,6 +33,18 @@ func insertUserForTest(t *testing.T, pool *pgxpool.Pool, email string) int64 {
 		t.Fatalf("insert user: %v", err)
 	}
 	return id
+}
+
+// insertCVForTest creates the tailored CV row a claimable queue entry must reference
+// (auto_apply_queue_tailored_cv_id_fkey), the same row the SetPreview test creates inline.
+func insertCVForTest(t *testing.T, pool *pgxpool.Pool, user int64) uuid.UUID {
+	t.Helper()
+	var cvID uuid.UUID
+	if err := pool.QueryRow(context.Background(),
+		`INSERT INTO cvs (user_id, title, data) VALUES ($1, 'CV', '{}') RETURNING id`, user).Scan(&cvID); err != nil {
+		t.Fatalf("insert cv: %v", err)
+	}
+	return cvID
 }
 
 func insertJobForTest(t *testing.T, pool *pgxpool.Pool, externalID string) int64 {
@@ -296,6 +309,153 @@ func TestDBStore_ClaimForPreviewAndSetPreview(t *testing.T) {
 		}
 		if notifCount != 0 {
 			t.Errorf("notifications = %d, want 0 — an already-decided entry must not notify", notifCount)
+		}
+	})
+}
+
+// Withdraw retires the row and records `cancelled` with the reason, the same event shape
+// CancelAutoApplyEntriesForClosedJobs writes — a later reader of the history cannot tell the
+// board's own word from our catalogue's close, which is right: they are the same fact.
+func TestDBStore_Withdraw(t *testing.T) {
+	pool := testdb.Pool(t)
+	store := newDBStore(pool)
+	ctx := context.Background()
+
+	t.Run("deletes an unreviewed row and records why", func(t *testing.T) {
+		truncateForAutoApply(t, pool)
+		user := insertUserForTest(t, pool, "withdraw-unreviewed@example.test")
+		job := insertJobForTest(t, pool, "withdraw-unreviewed")
+		cvID := insertCVForTest(t, pool, user)
+		var queueID int64
+		if err := pool.QueryRow(ctx, "INSERT INTO auto_apply_queue (user_id, job_id, tailored_cv_id) VALUES ($1, $2, $3) RETURNING id", user, job, cvID).Scan(&queueID); err != nil {
+			t.Fatalf("insert queue entry: %v", err)
+		}
+
+		// The preview pass reaches an unreviewed entry: obtain the claim the way the runner
+		// does, so ClaimForPreview is what supplies the timestamp the fence compares. A
+		// hand-stamped claimed_at would keep passing if that copy were ever dropped.
+		claimed, err := store.ClaimForPreview(ctx, 10, 3600)
+		if err != nil || len(claimed) != 1 || claimed[0].QueueID != queueID {
+			t.Fatalf("ClaimForPreview = %+v, %v, want the one unreviewed entry", claimed, err)
+		}
+		if claimed[0].ClaimedAt.IsZero() {
+			t.Fatal("ClaimForPreview left ClaimedAt zero: the withdrawal fence has nothing to compare")
+		}
+		if err := store.Withdraw(ctx, claimed[0], "posting_closed"); err != nil {
+			t.Fatalf("Withdraw: %v", err)
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM auto_apply_queue WHERE id = $1", queueID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 {
+			t.Errorf("queue rows left = %d, want 0", n)
+		}
+		var kind, detail string
+		if err := pool.QueryRow(ctx, "SELECT kind, detail::text FROM auto_apply_events WHERE queue_id = $1 ORDER BY id DESC LIMIT 1", queueID).Scan(&kind, &detail); err != nil {
+			t.Fatalf("read event: %v", err)
+		}
+		if kind != "cancelled" || detail != `{"reason": "posting_closed"}` {
+			t.Errorf("event = %s %s, want cancelled with the reason", kind, detail)
+		}
+	})
+
+	t.Run("deletes an approved row under the worker's own claim", func(t *testing.T) {
+		truncateForAutoApply(t, pool)
+		user := insertUserForTest(t, pool, "withdraw-approved@example.test")
+		job := insertJobForTest(t, pool, "withdraw-approved")
+		cvID := insertCVForTest(t, pool, user)
+		var queueID int64
+		if err := pool.QueryRow(ctx, `INSERT INTO auto_apply_queue (user_id, job_id, review_decision, tailored_cv_id) VALUES ($1, $2, 'approved', $3) RETURNING id`, user, job, cvID).Scan(&queueID); err != nil {
+			t.Fatalf("insert queue entry: %v", err)
+		}
+
+		// Claim it for real, so the lease is the one the worker would hold.
+		claimed, err := store.Claim(ctx, 10, 3600)
+		if err != nil || len(claimed) != 1 || claimed[0].QueueID != queueID {
+			t.Fatalf("Claim = %+v, %v, want the one approved entry", claimed, err)
+		}
+		if claimed[0].ClaimedAt.IsZero() {
+			t.Fatal("Claim left ClaimedAt zero: the withdrawal fence has nothing to compare")
+		}
+		if err := store.Withdraw(ctx, claimed[0], "posting_closed"); err != nil {
+			t.Fatalf("Withdraw: %v", err)
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM auto_apply_queue WHERE id = $1", queueID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 {
+			t.Errorf("queue rows left = %d, want 0", n)
+		}
+	})
+
+	t.Run("refuses a claim another worker has since taken over", func(t *testing.T) {
+		truncateForAutoApply(t, pool)
+		user := insertUserForTest(t, pool, "withdraw-stale@example.test")
+		job := insertJobForTest(t, pool, "withdraw-stale")
+		cvID := insertCVForTest(t, pool, user)
+		var queueID int64
+		if err := pool.QueryRow(ctx, `INSERT INTO auto_apply_queue (user_id, job_id, review_decision, tailored_cv_id) VALUES ($1, $2, 'approved', $3) RETURNING id`, user, job, cvID).Scan(&queueID); err != nil {
+			t.Fatalf("insert queue entry: %v", err)
+		}
+
+		// Worker A claims; its lease then expires; worker B reclaims and is pressing submit.
+		stale, err := store.Claim(ctx, 10, 3600)
+		if err != nil || len(stale) != 1 {
+			t.Fatalf("first Claim = %+v, %v", stale, err)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = now() - interval '2 hours' WHERE id = $1", queueID); err != nil {
+			t.Fatal(err)
+		}
+		fresh, err := store.Claim(ctx, 10, 3600)
+		if err != nil || len(fresh) != 1 || !fresh[0].ClaimedAt.After(stale[0].ClaimedAt) {
+			t.Fatalf("second Claim = %+v, %v, want a newer claim of the same row", fresh, err)
+		}
+
+		// A's late "posting closed" verdict must not delete B's in-flight attempt: B may
+		// already have pressed submit, and the row is the only place its uncertainty can be
+		// recorded.
+		if err := store.Withdraw(ctx, stale[0], "posting_closed"); err == nil {
+			t.Error("Withdraw on a stale claim = nil error, want it refused")
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM auto_apply_queue WHERE id = $1", queueID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 1 {
+			t.Errorf("queue rows left = %d, want 1", n)
+		}
+		// B's own withdrawal still works: the fence is on the claim, not on the row.
+		if err := store.Withdraw(ctx, fresh[0], "posting_closed"); err != nil {
+			t.Errorf("Withdraw on the current claim = %v, want it to succeed", err)
+		}
+	})
+
+	t.Run("never deletes an uncertain submission", func(t *testing.T) {
+		truncateForAutoApply(t, pool)
+		user := insertUserForTest(t, pool, "withdraw-uncertain@example.test")
+		job := insertJobForTest(t, pool, "withdraw-uncertain")
+		var queueID int64
+		if err := pool.QueryRow(ctx, `INSERT INTO auto_apply_queue (user_id, job_id, review_decision, submit_uncertain_at) VALUES ($1, $2, 'approved', now()) RETURNING id`, user, job).Scan(&queueID); err != nil {
+			t.Fatalf("insert queue entry: %v", err)
+		}
+		var claimedAt time.Time
+		if err := pool.QueryRow(ctx, "UPDATE auto_apply_queue SET claimed_at = now() WHERE id = $1 RETURNING claimed_at", queueID).Scan(&claimedAt); err != nil {
+			t.Fatal(err)
+		}
+
+		// The refusal is an error, not a silent no-op: a Withdraw that reported success here
+		// would have the runner count a withdrawal for a row that is still in the queue.
+		if err := store.Withdraw(ctx, autoapply.Claimed{QueueID: queueID, ClaimedAt: claimedAt}, "posting_closed"); err == nil {
+			t.Error("Withdraw on an uncertain submission = nil error, want it refused")
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM auto_apply_queue WHERE id = $1", queueID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 1 {
+			t.Errorf("queue rows left = %d, want 1 — the row is the only record that the employer may hold it", n)
 		}
 	})
 }

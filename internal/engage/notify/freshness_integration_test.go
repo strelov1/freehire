@@ -10,14 +10,32 @@ package notify
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
+
+// expireFromStart runs one ExpireStaleSubscriptionMatches window from the start of the
+// pending set.
+func expireFromStart(t *testing.T, queries *db.Queries, lease, freshness, scanRows int32) db.ExpireStaleSubscriptionMatchesRow {
+	t.Helper()
+	res, err := queries.ExpireStaleSubscriptionMatches(context.Background(), db.ExpireStaleSubscriptionMatchesParams{
+		AfterMatchedAt:   pgtype.Timestamptz{InfinityModifier: pgtype.NegativeInfinity, Valid: true},
+		ScanRows:         scanRows,
+		LeaseSeconds:     lease,
+		FreshnessSeconds: freshness,
+	})
+	if err != nil {
+		t.Fatalf("expire: %v", err)
+	}
+	return res
+}
 
 // insertNotifyMatchAt records a pending match with an explicit matched_at.
 func insertNotifyMatchAt(t *testing.T, pool *pgxpool.Pool, subscriptionID, jobID int64, matchedAt time.Time) {
@@ -126,13 +144,7 @@ func TestExpireTakesStaleMatchesOutOfThePendingSet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	n, err := queries.ExpireStaleSubscriptionMatches(ctx, db.ExpireStaleSubscriptionMatchesParams{
-		LeaseSeconds: 600, FreshnessSeconds: int32((72 * time.Hour).Seconds()), BatchSize: 100,
-	})
-	if err != nil {
-		t.Fatalf("expire: %v", err)
-	}
-	if n != 2 {
+	if n := expireFromStart(t, queries, 600, int32((72 * time.Hour).Seconds()), 100).Expired; n != 2 {
 		t.Errorf("expired %d, want 2 (the old one and the closed one)", n)
 	}
 	for _, c := range []struct {
@@ -158,10 +170,8 @@ func TestExpireTakesStaleMatchesOutOfThePendingSet(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE subscription_matches SET claimed_at = NULL WHERE job_id = $1`, leased); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := queries.ExpireStaleSubscriptionMatches(ctx, db.ExpireStaleSubscriptionMatchesParams{
-		LeaseSeconds: 600, FreshnessSeconds: int32((72 * time.Hour).Seconds()), BatchSize: 100,
-	}); err != nil || n != 1 {
-		t.Fatalf("second expire = %d, %v; want the released one", n, err)
+	if n := expireFromStart(t, queries, 600, int32((72 * time.Hour).Seconds()), 100).Expired; n != 1 {
+		t.Fatalf("second expire = %d; want the released one", n)
 	}
 	rows, err := queries.NotifyBacklogMetrics(ctx)
 	if err != nil {
@@ -175,26 +185,57 @@ func TestExpireTakesStaleMatchesOutOfThePendingSet(t *testing.T) {
 	}
 }
 
-func TestExpireIsBoundedPerStatement(t *testing.T) {
+// One statement scans one window of the pending set, and the next resumes after the last
+// key it scanned, so a walk reads each pending match once. The matches share one matched_at,
+// as a RecordSubscriptionMatches batch writes them, so the walk has to tell them apart by
+// job_id; the fresh ones in between are scanned but stay pending.
+func TestExpireWalksThePendingSetWindowByWindow(t *testing.T) {
 	pool := testdb.Pool(t)
 	queries := db.New(pool)
 	ctx := context.Background()
 
 	userID := insertNotifyIntegrationUser(t, pool, "expire-batch@example.test")
 	subID := insertNotifyPushSubscription(t, pool, userID, insertNotifySavedSearch(t, pool, userID, "Go", "q=go"))
-	for i := 0; i < 5; i++ {
+	old := time.Now().Add(-30 * 24 * time.Hour)
+	var fresh []int64
+	for i := 0; i < 7; i++ {
 		jobID := insertNotifyJob(t, pool, sequentialExternalID("expire-batch", i), "Engineer", sequentialSlug("expire-batch", i))
-		insertNotifyMatchAt(t, pool, subID, jobID, time.Now().Add(-30*24*time.Hour))
+		if i%3 == 1 {
+			insertNotifyMatchAt(t, pool, subID, jobID, time.Now())
+			fresh = append(fresh, jobID)
+			continue
+		}
+		insertNotifyMatchAt(t, pool, subID, jobID, old)
 	}
 
-	arg := db.ExpireStaleSubscriptionMatchesParams{LeaseSeconds: 600, FreshnessSeconds: 3600, BatchSize: 2}
-	for _, want := range []int64{2, 2, 1, 0} {
-		n, err := queries.ExpireStaleSubscriptionMatches(ctx, arg)
+	arg := db.ExpireStaleSubscriptionMatchesParams{
+		AfterMatchedAt:   pgtype.Timestamptz{InfinityModifier: pgtype.NegativeInfinity, Valid: true},
+		ScanRows:         2,
+		LeaseSeconds:     600,
+		FreshnessSeconds: 3600,
+	}
+	var scanned, expired []int64
+	for {
+		res, err := queries.ExpireStaleSubscriptionMatches(ctx, arg)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n != want {
-			t.Fatalf("expired %d, want %d", n, want)
+		scanned, expired = append(scanned, res.Scanned), append(expired, res.Expired)
+		if res.Scanned < int64(arg.ScanRows) {
+			break
+		}
+		arg.AfterSubscriptionID, arg.AfterMatchedAt, arg.AfterJobID = res.LastSubscriptionID, res.LastMatchedAt, res.LastJobID
+	}
+	// The five old ones (same matched_at) come first in index order, then the two fresh.
+	if want := []int64{2, 2, 2, 1}; !slices.Equal(scanned, want) {
+		t.Errorf("scanned per window = %v, want %v", scanned, want)
+	}
+	if want := []int64{2, 2, 1, 0}; !slices.Equal(expired, want) {
+		t.Errorf("expired per window = %v, want %v", expired, want)
+	}
+	for _, jobID := range fresh {
+		if _, _, e := matchStates(t, pool, subID, jobID); e {
+			t.Errorf("fresh match %d expired", jobID)
 		}
 	}
 }

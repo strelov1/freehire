@@ -3,6 +3,8 @@ package atsapply
 import (
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/application/autoapply"
 )
 
 // A trimmed stand-in for the real white-label custom-domain page a live verification run
@@ -193,5 +195,83 @@ func TestHasRecaptchaMarker_AStylesheetRuleIsNotAChallenge(t *testing.T) {
 	if hasRecaptchaMarker(leverStylesheetMentioningRecaptchaHTML) {
 		t.Error("hasRecaptchaMarker = true for a page whose only mention of reCAPTCHA is a CSS rule, " +
 			"want false — it carries no widget, no badge and no challenge iframe")
+	}
+}
+
+// The redirect is not the only way Greenhouse answers a closed posting. Measured 2026-12-08
+// against /embed/job_board?for=<board>&error=true: the page carries the board's own
+// embedded data naming the error and no form element at all. Reduced from that capture;
+// the board name varies, the URL's `error=true` does not.
+const greenhouseBoardErrorPageHTML = `
+<html><head><link rel="canonical" href="http://job-boards.greenhouse.io/embed/job_board?for=spacex&amp;error=true"/></head>
+<body><div id="app"></div>
+<script>window.__INITIAL_DATA__ = {"board":{"name":"spacex"},"url":"http://job-boards.greenhouse.io/embed/job_board?for=spacex\u0026error=true"};</script>
+</body></html>
+`
+
+func TestClassifyUnscannableForm_BoardErrorPageIsAClosedPosting(t *testing.T) {
+	// The browser stayed on the job_app URL it was sent to (no observable redirect, or the
+	// location read failed), but the page it rendered is the board's error page.
+	got := classifyUnscannableForm(formPageURL, greenhouseBoardErrorPageHTML)
+	if got != reasonPostingClosed {
+		t.Errorf("classifyUnscannableForm(board error page) = %q, want %q", got, reasonPostingClosed)
+	}
+}
+
+func TestClassifyUnscannableForm_AFormThatNeverRenderedIsUnrecognizedLayout(t *testing.T) {
+	// A live vanilla posting whose client-side render had not finished: the shell is there,
+	// the form is not. Neither closed nor captcha-gated: a transient error the runner retries.
+	const shell = `<html><head><link rel="stylesheet" href="https://job-boards.cdn.greenhouse.io/assets/app.css"></head>
+<body><div id="app"></div><script type="module" async src="https://job-boards.cdn.greenhouse.io/assets/app.js"></script></body></html>`
+	got := classifyUnscannableForm(formPageURL, shell)
+	if got != reasonUnrecognizedLayout {
+		t.Errorf("classifyUnscannableForm(unrendered vanilla shell) = %q, want %q", got, reasonUnrecognizedLayout)
+	}
+}
+
+// The error page's footprint is evidence only on Greenhouse's own hosts: a non-Greenhouse
+// page that merely contains the same text must not be read as a closure, or a live
+// application gets withdrawn.
+func TestClassifyUnscannableForm_ClosedFootprintOnAnotherHostIsNotAClosure(t *testing.T) {
+	page := `<html><body><script>{"board":"acme","links":{"job_board":"/embed/job_board?for=acme&error=true"}}</script></body></html>`
+	for _, url := range []string{
+		"https://jobs.lever.co/acme/abc?greenhouse=/embed/job_board?for=x&error=true",
+		"https://job-boards.greenhouse.io.example.com/embed/job_board?for=acme&error=true",
+	} {
+		if got := classifyUnscannableForm(url, page); got != reasonUnrecognizedLayout {
+			t.Errorf("classifyUnscannableForm(%q) = %q, want %q: not a Greenhouse host", url, got, reasonUnrecognizedLayout)
+		}
+	}
+}
+
+func TestPostingClosedPage(t *testing.T) {
+	cases := []struct {
+		name, html string
+		want       bool
+	}{
+		{"board error page", greenhouseBoardErrorPageHTML, true},
+		// Measured: the live error page is an empty React shell whose message is rendered
+		// client-side, so no human-readable sentence is on the wire at all. Text is therefore
+		// not a footprint — a bare "no longer available" must never withdraw a live attempt.
+		{"bare sentence, no embed data", `<html><body><h1>The job you are looking for is no longer available.</h1></body></html>`, false},
+		{"vanilla form", greenhouseFixtureHTML, false},
+		{"unrendered shell", `<html><body><div id="app"></div></body></html>`, false},
+		{"an empty board listing is not a closed posting", `<script>window.__INITIAL_DATA__ = {"board":{"name":"acme"},"url":"http://job-boards.greenhouse.io/embed/job_board?for=acme"};</script>`, false},
+		{"a live job_app page naming its board", `<link rel="canonical" href="https://job-boards.greenhouse.io/embed/job_app?for=acme&amp;token=1"/>`, false},
+	}
+	for _, tc := range cases {
+		if got := postingClosedPage(tc.html); got != tc.want {
+			t.Errorf("%s: postingClosedPage = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestUnscannableFormResult_ClosedPostingWithdrawsInsteadOfParking(t *testing.T) {
+	result, handled := unscannableFormResult(&unscannableFormError{reason: reasonPostingClosed, pageURL: formPageURL})
+	if !handled {
+		t.Fatal("unscannableFormResult(posting_closed) handled = false, want true")
+	}
+	if result.Status != autoapply.StatusJobClosed {
+		t.Errorf("status = %q, want %q", result.Status, autoapply.StatusJobClosed)
 	}
 }

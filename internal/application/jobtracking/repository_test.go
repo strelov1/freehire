@@ -32,3 +32,16 @@ func TestTrackedJobIDHidesPrivateJobsFromStrangers(t *testing.T) {
 		t.Fatalf("orphan err=%v, want ErrJobNotFound", err)
 	}
 }
+
+// The views with no orphaned applications skip nothing in the orphan list, whatever they count.
+func TestPostingBackedCountIsZeroForViewsWithoutOrphans(t *testing.T) {
+	row := db.CountUserJobsRow{All: 9, Viewed: 4, Saved: 3, Applied: 2, Board: 5, Dismissed: 1}
+	for _, f := range []Filter{FilterViewed, FilterSaved, FilterDismissed} {
+		if got := postingBackedCount(row, f); got != 0 {
+			t.Errorf("postingBackedCount(%q) = %d, want 0", f, got)
+		}
+	}
+	if got := postingBackedCount(row, FilterApplied); got != 2 {
+		t.Errorf("postingBackedCount(applied) = %d, want 2", got)
+	}
+}

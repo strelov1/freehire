@@ -102,7 +102,7 @@ SET claimed_at = now()
 FROM claimable c
 JOIN jobs j ON j.id = c.job_id
 WHERE q.id = c.id
-RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url
+RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries, q.claimed_at
 `
 
 type ClaimAutoApplyBatchParams struct {
@@ -111,13 +111,15 @@ type ClaimAutoApplyBatchParams struct {
 }
 
 type ClaimAutoApplyBatchRow struct {
-	ID           int64      `json:"id"`
-	UserID       int64      `json:"user_id"`
-	JobID        int64      `json:"job_id"`
-	TailoredCvID *uuid.UUID `json:"tailored_cv_id"`
-	Source       string     `json:"source"`
-	ExternalID   string     `json:"external_id"`
-	URL          string     `json:"url"`
+	ID           int64              `json:"id"`
+	UserID       int64              `json:"user_id"`
+	JobID        int64              `json:"job_id"`
+	TailoredCvID *uuid.UUID         `json:"tailored_cv_id"`
+	Source       string             `json:"source"`
+	ExternalID   string             `json:"external_id"`
+	URL          string             `json:"url"`
+	Countries    []string           `json:"countries"`
+	ClaimedAt    pgtype.Timestamptz `json:"claimed_at"`
 }
 
 // Claim a batch of live, unleased submission attempts by stamping claimed_at. Mirrors
@@ -139,6 +141,10 @@ type ClaimAutoApplyBatchRow struct {
 // internal/applyform's Provider field already uses, and external_id (board:posting-id) is
 // what internal/applyform's own schema fetchers need to reuse their existing per-provider
 // API calls rather than re-deriving them.
+// j.countries (ISO 3166-1 alpha-2) rides along for the work-authorization resolver
+// (atsapply.Facts): "Are you authorized to work in [this posting's country]?".
+// q.claimed_at is returned too: it identifies THIS claim, and is what WithdrawAutoApplyEntry
+// fences a withdrawal on.
 func (q *Queries) ClaimAutoApplyBatch(ctx context.Context, arg ClaimAutoApplyBatchParams) ([]ClaimAutoApplyBatchRow, error) {
 	rows, err := q.db.Query(ctx, claimAutoApplyBatch, arg.LeaseSeconds, arg.BatchSize)
 	if err != nil {
@@ -156,6 +162,8 @@ func (q *Queries) ClaimAutoApplyBatch(ctx context.Context, arg ClaimAutoApplyBat
 			&i.Source,
 			&i.ExternalID,
 			&i.URL,
+			&i.Countries,
+			&i.ClaimedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -187,7 +195,7 @@ SET claimed_at = now()
 FROM claimable c
 JOIN jobs j ON j.id = c.job_id
 WHERE q.id = c.id
-RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url
+RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries, q.claimed_at
 `
 
 type ClaimAutoApplyPreviewBatchParams struct {
@@ -196,13 +204,15 @@ type ClaimAutoApplyPreviewBatchParams struct {
 }
 
 type ClaimAutoApplyPreviewBatchRow struct {
-	ID           int64      `json:"id"`
-	UserID       int64      `json:"user_id"`
-	JobID        int64      `json:"job_id"`
-	TailoredCvID *uuid.UUID `json:"tailored_cv_id"`
-	Source       string     `json:"source"`
-	ExternalID   string     `json:"external_id"`
-	URL          string     `json:"url"`
+	ID           int64              `json:"id"`
+	UserID       int64              `json:"user_id"`
+	JobID        int64              `json:"job_id"`
+	TailoredCvID *uuid.UUID         `json:"tailored_cv_id"`
+	Source       string             `json:"source"`
+	ExternalID   string             `json:"external_id"`
+	URL          string             `json:"url"`
+	Countries    []string           `json:"countries"`
+	ClaimedAt    pgtype.Timestamptz `json:"claimed_at"`
 }
 
 // Claim a batch of tailored entries that have no resolved answer preview yet, for
@@ -217,6 +227,10 @@ type ClaimAutoApplyPreviewBatchRow struct {
 // (ClaimAutoApplyBatch only ever claims an approved entry). blocked_at is still shared: a
 // park during preview resolution (a captcha, an unscannable page) predicts the identical
 // outcome the real submission would hit, so there is nothing a retry here would fix either.
+// j.countries (ISO 3166-1 alpha-2) rides along for the work-authorization resolver
+// (atsapply.Facts): "Are you authorized to work in [this posting's country]?".
+// q.claimed_at is returned too: it identifies THIS claim, and is what WithdrawAutoApplyEntry
+// fences a withdrawal on.
 func (q *Queries) ClaimAutoApplyPreviewBatch(ctx context.Context, arg ClaimAutoApplyPreviewBatchParams) ([]ClaimAutoApplyPreviewBatchRow, error) {
 	rows, err := q.db.Query(ctx, claimAutoApplyPreviewBatch, arg.LeaseSeconds, arg.BatchSize)
 	if err != nil {
@@ -234,6 +248,8 @@ func (q *Queries) ClaimAutoApplyPreviewBatch(ctx context.Context, arg ClaimAutoA
 			&i.Source,
 			&i.ExternalID,
 			&i.URL,
+			&i.Countries,
+			&i.ClaimedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -37,6 +37,7 @@ var nonCorroboratingPhrases = func() map[string]bool {
 		"demand-generation":              true,
 		"lifecycle-marketing":            true,
 		"marketing-automation":           true,
+		"workflow-automation":            true,
 		"generative-engine-optimization": true,
 		"content-marketing":              true,
 		"email-marketing":                true,
@@ -265,4 +266,5 @@ type casedContextPhrase struct {
 // ("cursor ide") that already resolve it unconditionally.
 var casedContextPhrases = []casedContextPhrase{
 	{"Cursor", "cursor", besideAnotherCodingTool},
+	{"Make", "make-com", besideAnotherAutomationTool},
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	aiplan "github.com/strelov1/freehire/internal/ai/plan"
@@ -109,9 +110,42 @@ func TestSubmit_AProviderWithALiveFetcherIgnoresAStoredForm(t *testing.T) {
 	}
 }
 
-// A stored-form resolution that fully resolves still parks — Recruitee has no fill path
-// (fillProviders) and no browser-use fallback (browserUseProviders), so a complete plan is
-// exactly as unsubmittable as an incomplete one, just for a different reason.
+// A fully-resolved stored form now executes: Recruitee is in browserUseProviders, so the
+// plan built from apply_forms is handed to the cloud agent against the posting page (its
+// form lives there). Before, it parked with reasonSubmissionNotImplemented — the outcome
+// every production Recruitee attempt reached.
+func TestSubmit_AFullyResolvedStoredFormExecutesThroughTheCloudAgent(t *testing.T) {
+	t.Setenv("AUTO_APPLY_BROWSERUSE_ENFORCE", "1")
+	reader := &fakeFormReader{found: true, form: applyform.Form{Fields: []applyform.Field{
+		{ID: "first_name", Label: "First name", Type: applyform.TypeText, Required: true},
+		// A Recruitee choice: its option values are numeric ids its page never shows, the
+		// label is what the candidate reads. Keyed by id so no drafter is needed.
+		{ID: "notice_period", Label: "Notice period", Type: applyform.TypeSelect, Required: true, Options: []applyform.Option{
+			{Label: "Immediately", Value: "6956748"}, {Label: "1 month", Value: "6956749"},
+		}},
+	}}}
+	url, runBody, _, _ := newFakeBrowserUseServerWithWorkspace(t, "All done.\nCONFIRMED: Thanks for applying!")
+	posting := "https://acme.recruitee.com/o/backend-engineer"
+	c := (&Client{fetchers: nil, forms: reader}).WithBrowserUse(newTestBrowserUseExecutor(url))
+
+	result, err := c.Submit(context.Background(), autoapply.Claimed{
+		Provider: "recruitee", ExternalID: "acme:1", JobURL: posting,
+	}, map[string]string{"first_name": "Ada", "notice_period": "1 month"})
+	if err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	if result.Status != autoapply.StatusApplied {
+		t.Fatalf("result = %+v, want applied", result)
+	}
+	// The agent is sent the posting URL (the form lives there) and can read the choice's label.
+	if task, _ := (*runBody)["task"].(string); !strings.Contains(task, posting) ||
+		!strings.Contains(task, `6956749 (the option labelled "1 month")`) {
+		t.Errorf("run task missing the posting URL or the choice's label:\n%s", task)
+	}
+}
+
+// With no cloud agent configured the same plan still parks honestly: reaching a Plan is not
+// in itself a submit path.
 func TestSubmit_AFullyResolvedStoredFormStillParksWithNoSubmitPath(t *testing.T) {
 	reader := &fakeFormReader{found: true, form: applyform.Form{Fields: []applyform.Field{
 		{ID: "first_name", Label: "First name", Type: applyform.TypeText, Required: true},
@@ -123,7 +157,7 @@ func TestSubmit_AFullyResolvedStoredFormStillParksWithNoSubmitPath(t *testing.T)
 		t.Fatalf("Submit: %v", err)
 	}
 	if result.Status != autoapply.StatusParked || result.Reason != reasonSubmissionNotImplemented {
-		t.Fatalf("result = %+v, want parked/%s — fully resolved but still no submit path for this provider", result, reasonSubmissionNotImplemented)
+		t.Fatalf("result = %+v, want parked/%s — fully resolved but no executor configured", result, reasonSubmissionNotImplemented)
 	}
 	if len(result.Unmapped) != 0 {
 		t.Errorf("unmapped = %+v, want none — every required field resolved", result.Unmapped)
@@ -131,7 +165,7 @@ func TestSubmit_AFullyResolvedStoredFormStillParksWithNoSubmitPath(t *testing.T)
 }
 
 func TestUnscannableFormResult_ParksWhatNoRetryCanChange(t *testing.T) {
-	for _, reason := range []unscannableFormReason{reasonCaptchaProtected, reasonPostingClosed} {
+	for _, reason := range []unscannableFormReason{reasonCaptchaProtected} {
 		result, parked := unscannableFormResult(&unscannableFormError{reason: reason})
 		if !parked {
 			t.Fatalf("unscannableFormResult(%q): parked = false, want true", reason)
@@ -193,7 +227,7 @@ func TestClientResolve_SkipsDraftingForAProviderSubmitCannotHandle(t *testing.T)
 	atoms := &recordingAtomReader{}
 	c := &Client{atoms: atoms}
 
-	fields := []MergedField{{ID: "q1", Label: "Where did you hear about us?", Kind: "text", Required: true}}
+	fields := []MergedField{{ID: "q1", Label: "What interests you about this role?", Kind: "text", Required: true}}
 	plan, err := c.resolve(context.Background(), autoapply.Claimed{Provider: "ashby"}, fields, map[string]string{})
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
@@ -215,7 +249,7 @@ func TestDomKindFor_MapsEveryFieldType(t *testing.T) {
 		applyform.TypeFile:        "file",
 		applyform.TypeBoolean:     "checkbox_group",
 		applyform.TypeDate:        "text",
-		applyform.TypeNumber:      "text",
+		applyform.TypeNumber:      "number",
 	}
 	for ft, want := range cases {
 		if got := domKindFor(ft); got != want {
@@ -272,9 +306,9 @@ func TestClientResolve_RefusesToDraftForALapsedCandidate(t *testing.T) {
 }
 
 // A posting the platform answers 404 for, with no stored form to stand in, is the same closed
-// posting renderedHTML recognises from Greenhouse's redirect: it parks before any browser is
-// launched instead of retrying a posting that will never come back.
-func TestSubmit_ParksAPostingTheSchemaFetchFoundGone(t *testing.T) {
+// posting renderedHTML recognises from Greenhouse's error page: it is withdrawn before any
+// browser is launched instead of retrying a posting that will never come back.
+func TestSubmit_WithdrawsAPostingTheSchemaFetchFoundGone(t *testing.T) {
 	gone := &fakeFetcher{err: fmt.Errorf("greenhouse: %w", applyform.ErrPostingGone)}
 	c := &Client{fetchers: map[string]applyform.Fetcher{"greenhouse": gone}}
 
@@ -282,8 +316,8 @@ func TestSubmit_ParksAPostingTheSchemaFetchFoundGone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Submit: %v", err)
 	}
-	if result.Status != autoapply.StatusParked || result.Reason != string(reasonPostingClosed) {
-		t.Errorf("result = %+v, want parked/%s", result, reasonPostingClosed)
+	if result.Status != autoapply.StatusJobClosed || result.Reason != string(reasonPostingClosed) {
+		t.Errorf("result = %+v, want job_closed/%s", result, reasonPostingClosed)
 	}
 }
 

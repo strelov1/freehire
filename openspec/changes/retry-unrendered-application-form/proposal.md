@@ -20,7 +20,12 @@ The parked rows stored no URL or page detail, so neither cause could be told apa
   (`AUTO_APPLY_MAX_ATTEMPTS`) and dead-lettered only when every attempt timed out, instead
   of being parked on the first timeout. Its stored error names the page the browser was on.
 - A Greenhouse redirect to the closed-posting page is recognised as soon as navigation lands,
-  without waiting for the form, and parks the attempt with the reason `posting_closed`.
+  without waiting for the form, and the attempt is withdrawn with the reason `posting_closed`:
+  the queue row is deleted and a `cancelled` event records why, the same shape
+  `CancelAutoApplyEntriesForClosedJobs` writes. A park would ask the candidate for data
+  nobody can supply for a job that no longer exists.
+- The closed-posting page is also recognised from the rendered HTML (`postingClosedPage`),
+  for a redirect that lands after the location read.
 - A reCAPTCHA-gated form still parks with `form_captcha_protected`, unchanged.
 
 ## Capabilities
@@ -28,14 +33,20 @@ The parked rows stored no URL or page detail, so neither cause could be told apa
 ### Modified Capabilities
 
 - `atsapply-unscannable-form-detection`: a form that never rendered is retried rather than
-  parked; a closed posting parks with its own reason.
+  parked; a closed posting withdraws the attempt with its own reason.
 
 ## Impact
 
 - `internal/api/atsapply/browser.go`: `renderedHTML` checks where navigation landed and
   carries the page URL into its error; new `postingClosedURL` and `reasonPostingClosed`.
-- `internal/api/atsapply/client.go`: `unscannableFormResult` parks only the outcomes no retry
-  can change.
+- `internal/api/atsapply/client.go`: `unscannableFormResult` maps a closed posting to the new
+  `autoapply.StatusJobClosed` and parks only a challenge-protected form.
+- `internal/application/autoapply`: a new sidecar status `job_closed`; the runner calls
+  `Store.Withdraw` for it (both passes). `cmd/auto-apply` implements it with the new
+  `WithdrawAutoApplyEntry` query, fenced on the claim that produced the verdict so a worker
+  whose lease was taken over cannot retire the attempt now in flight. The Ashby form fetch
+  only reports a posting gone on a clean null answer; a GraphQL execution error returned
+  with HTTP 200 is a transient failure, since "gone" now deletes the attempt.
 - Both the submit pass and the preview pass of `cmd/auto-apply` go through these, so both
   retry. Neither reaches the billed browser-use fallback on a render failure.
 - Entries already parked with `unrecognized_form_layout` stay parked; re-arming them is a

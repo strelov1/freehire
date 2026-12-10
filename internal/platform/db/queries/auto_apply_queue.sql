@@ -36,7 +36,11 @@ SET claimed_at = now()
 FROM claimable c
 JOIN jobs j ON j.id = c.job_id
 WHERE q.id = c.id
-RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url;
+-- j.countries (ISO 3166-1 alpha-2) rides along for the work-authorization resolver
+-- (atsapply.Facts): "Are you authorized to work in [this posting's country]?".
+-- q.claimed_at is returned too: it identifies THIS claim, and is what WithdrawAutoApplyEntry
+-- fences a withdrawal on.
+RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries, q.claimed_at;
 
 -- name: ClaimAutoApplyPreviewBatch :many
 -- Claim a batch of tailored entries that have no resolved answer preview yet, for
@@ -70,7 +74,11 @@ SET claimed_at = now()
 FROM claimable c
 JOIN jobs j ON j.id = c.job_id
 WHERE q.id = c.id
-RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url;
+-- j.countries (ISO 3166-1 alpha-2) rides along for the work-authorization resolver
+-- (atsapply.Facts): "Are you authorized to work in [this posting's country]?".
+-- q.claimed_at is returned too: it identifies THIS claim, and is what WithdrawAutoApplyEntry
+-- fences a withdrawal on.
+RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries, q.claimed_at;
 
 -- name: DeleteAutoApplyEntry :exec
 -- Retire an attempt that submitted successfully. jobtracking's MarkJobApplied (called in

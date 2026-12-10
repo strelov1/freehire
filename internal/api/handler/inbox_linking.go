@@ -5,8 +5,11 @@ import (
 	"log"
 	"time"
 
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
@@ -103,8 +106,8 @@ func (h *inboxHandlers) GetTrackedApplication(ctx context.Context, params apigen
 		Emails:       emails,
 		Events:       timelineWire(events),
 	}
-	if s := jobtracking.SuggestStage(pgStr(app.Stage), forSuggestion, lastStageSet.Time); s != nil {
-		detail.StageSuggestion = apigen.NewOptStageSuggestion(apigen.StageSuggestion{Stage: s.Stage, Signal: s.Signal, EmailID: s.EmailID})
+	if s := jobtracking.SuggestStage(userjob.Stage(pgStr(app.Stage)), forSuggestion, lastStageSet.Time); s != nil {
+		detail.StageSuggestion = apigen.NewOptStageSuggestion(apigen.StageSuggestion{Stage: string(s.Stage), Signal: s.Signal, EmailID: s.EmailID})
 	}
 	if autoApply != nil {
 		detail.AutoApply = apigen.NewOptAutoApplyReviewInfo(autoApplyReviewInfoOut(autoApply))

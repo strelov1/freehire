@@ -28,6 +28,7 @@ var privatePredicateExemptions = map[string]string{
 	// --- Cannot reach a private row at all: the source or the queue never holds one.
 	// A private posting's source is 'pasted' or 'weblink' (internal/job/privatejob), and
 	// nothing crawls either. ---
+	"ExpireStaleSubscriptionMatches":          "probes one pending match's own job only to ask whether it is still open, and only ever stamps that match expired; a match comes from a search hit, and a private posting is never in the search index, so no match points at one",
 	"ListAggregatorJobsForCrosscheckBySource": "scoped to one aggregator source, which a private posting's source is never one of",
 	"ListCompanyBoardTitles":                  "scoped to the ats/company board sources, which a private posting's source is never one of",
 	"UnseenJobIDs":                            "the post-ingest close sweep, scoped to the source a crawl just ran and the company slugs it touched",

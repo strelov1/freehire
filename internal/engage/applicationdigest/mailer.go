@@ -50,7 +50,7 @@ func (m *Mailer) Render(c Candidate, s Snapshot) (emailnotify.Message, error) {
 	}
 	data := content{Snapshot: s, TrackingURL: m.origin + "/my/tracking"}
 	for stage, count := range s.StageCounts {
-		data.Stages = append(data.Stages, stageCount{userjob.Label(stage), count})
+		data.Stages = append(data.Stages, stageCount{userjob.Label(userjob.Stage(stage)), count})
 	}
 	sort.Slice(data.Stages, func(i, j int) bool { return data.Stages[i].Stage < data.Stages[j].Stage })
 	loc, err := time.LoadLocation(c.Timezone)
@@ -61,7 +61,7 @@ func (m *Mailer) Render(c Candidate, s Snapshot) (emailnotify.Message, error) {
 		data.Period = s.AsOf.Add(-7*24*time.Hour).In(loc).Format("02 Jan 2006") + " – " + s.AsOf.In(loc).Format("02 Jan 2006")
 	}
 	for _, item := range s.Followups {
-		item.Stage = userjob.Label(item.Stage)
+		item.Stage = userjob.Label(userjob.Stage(item.Stage))
 		e := followupEntry{Followup: item, URL: data.TrackingURL + "/a" + strconv.FormatInt(item.ID, 10)}
 		if !item.FollowedUpAt.IsZero() {
 			e.FollowedUp = item.FollowedUpAt.In(loc).Format("02 Jan 2006")

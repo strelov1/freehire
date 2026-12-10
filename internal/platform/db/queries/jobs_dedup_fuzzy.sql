@@ -5,7 +5,7 @@
 -- RoleClusterCountsAll exists beside this and is not a substitute: it aggregates the
 -- whole catalogue, which is right for a reindex building its lookup once and ruinous
 -- for a request. Filtering on role_fingerprint alone would not do either, since
--- jobs_company_role_fingerprint_idx leads with company_slug; leading with the company
+-- jobs_company_role_fingerprint_closed_idx leads with company_slug; leading with the company
 -- set keeps the index usable.
 --
 -- The two sets are matched as a cross product here and narrowed to the exact pairs by

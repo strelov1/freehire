@@ -1,4 +1,4 @@
-.PHONY: help run reindex build tidy sqlc api-contract mail-preview gen-contracts gen-cities gen-metros gen-metro-points gen-skill-descriptions cv-previews up down logs migrate psql cover cover-html cover-integration mutation
+.PHONY: help run reindex build tidy sqlc api-contract mail-preview gen-contracts gen-cities gen-metros gen-metro-points gen-skill-descriptions cv-previews up down logs migrate psql cover cover-html cover-integration mutation eval eval-record
 
 # Prefer Docker; fall back to Podman when `docker` is missing. Override with
 # `make DOCKER=podman up` (or COMPOSE=…) when both are installed.
@@ -113,6 +113,17 @@ cover-integration: ## Integration-tagged tests with coverage (needs Docker for t
 	@go tool cover -func=$(COVER_INTEGRATION) | tail -1
 	@echo "profile: $(COVER_INTEGRATION)"
 
+# Golden-set evals of the model-backed features. They spend real tokens (one call per case),
+# so they sit behind the llmlive tag and need LLM_BASE_URL, LLM_API_KEY and LLM_MODEL. The
+# offline half runs in plain `go test`. EVAL_LIMIT=n runs the first n cases of each feature.
+EVAL_PKGS ?= ./internal/ai/enrich/ ./internal/ai/autofillagent/
+
+eval: ## Score the configured model on the golden sets (costs tokens; see EVAL_LIMIT)
+	sh scripts/heavy.sh go test -tags=llmlive $(EVAL_PKGS) -run 'Live_Golden' -count=1 -v
+
+eval-record: ## Like eval, and rewrite the offline golden fixtures from the answers
+	EVAL_RECORD=1 $(MAKE) eval
+
 # Needs gremlins (`mise install`, or go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0) and jq.
 # Slow and informational, so it is not part of any gate: the nightly mutation workflow runs it.
 mutation: ## Mutation testing: PKG=./internal/dict/normalize (default: the nightly set); report in mutation/report.md
@@ -120,6 +131,10 @@ mutation: ## Mutation testing: PKG=./internal/dict/normalize (default: the night
 
 # CI uses this same entry point; go run builds with the module toolchain.
 LINT_VERSION ?= 2.15.0
+GOLANGCI_LINT = GOTOOLCHAIN=$$(awk '/^toolchain / {print $$2}' go.mod) sh scripts/heavy.sh go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v$(LINT_VERSION) run --allow-parallel-runners
 .PHONY: lint
-lint: ## Run the pinned linter against origin/main
-	GOTOOLCHAIN=$$(awk '/^toolchain / {print $$2}' go.mod) sh scripts/heavy.sh go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v$(LINT_VERSION) run --new-from-merge-base=origin/main --allow-parallel-runners ./...
+lint: ## Run the pinned linter: new issues against origin/main, then exhaustive over the whole repo
+	$(GOLANGCI_LINT) --new-from-merge-base=origin/main ./...
+	@# A switch outside the diff goes stale when an enum it covers gains a member,
+	@# so exhaustive checks every file, not only the lines a change touches.
+	$(GOLANGCI_LINT) --enable-only exhaustive --max-issues-per-linter 0 --max-same-issues 0 ./...
