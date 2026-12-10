@@ -157,6 +157,8 @@ func (e *Enqueuer) Start(ctx context.Context, userID int64, slug string) error {
 			}
 			// cmd/auto-apply gave up on this entry; "queued" would hide that it is stuck. It is retryable.
 			return &Refusal{Reason: RefusalStuck}
+		case EntryQueued:
+			fallthrough
 		default:
 			// A live, undecided entry exists (page reload, second tab): idempotent success, not a fault.
 			return nil

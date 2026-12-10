@@ -100,6 +100,7 @@ func (t *bakeoffTally) observeEvent(e assistant.Event) {
 		t.classifyToolFailure(e)
 	case assistant.EventResult:
 		t.Stop = e.StopReason
+	case assistant.EventQueued, assistant.EventUserPrompt, assistant.EventAssistantText, assistant.EventAssistantThought, assistant.EventUsage:
 	}
 }
 

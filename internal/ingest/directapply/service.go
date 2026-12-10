@@ -153,6 +153,7 @@ func (st State) refusal() error {
 		return ErrAlreadyApplied
 	case StateSending:
 		return ErrInProgress
+	case StateNone, StateUnsent:
 	}
 	return nil
 }

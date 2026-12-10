@@ -38,7 +38,7 @@ type Pipeline struct {
 func CountByStage(counts []StageCount) Pipeline {
 	stages := make(map[string]int64, len(Stages))
 	for _, stage := range Stages {
-		stages[stage] = 0
+		stages[string(stage)] = 0
 	}
 
 	var p Pipeline
@@ -46,8 +46,8 @@ func CountByStage(counts []StageCount) Pipeline {
 		p.Applications += c.Count
 		p.ReachedInterview += c.ReachedInterview
 		p.ReachedOffer += c.ReachedOffer
-		if !ValidStage(c.Stage) {
-			stages["applied"] += c.Count
+		if !ValidStage(Stage(c.Stage)) {
+			stages[string(StageApplied)] += c.Count
 			continue
 		}
 		stages[c.Stage] += c.Count

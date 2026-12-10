@@ -9,7 +9,7 @@ three competing vocabularies (8 stages, 4 board columns, 7 pipeline buckets) ont
 
 The system SHALL define the application-stage vocabulary, the human label of each stage, and
 the group each stage belongs to in exactly one place — `internal/application/userjob` — beside the tables
-that already key on that vocabulary (`activeRank`, `terminalStages`, `silenceThresholds`). No
+that already key on that vocabulary (`activeRank`, `IsTerminal`, `silenceThresholds`). No
 other package, and no frontend module, SHALL hold its own copy of the stage labels or of the
 stage→group mapping.
 
