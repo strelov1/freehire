@@ -226,9 +226,9 @@ func TestEveryClosingQueryQueuesTheRemoval(t *testing.T) {
 		}, nil},
 		{"CloseUnseenJobsForBoard", func(ctx context.Context, q *Queries, _ int64) error {
 			_, err := q.CloseUnseenJobsForBoard(ctx, CloseUnseenJobsForBoardParams{
-				Source:       "greenhouse",
-				Cutoff:       pgTimestamptz(time.Now().Add(-48 * time.Hour)),
-				BoardPattern: externalid.BoardPattern("acme"),
+				Source: "greenhouse",
+				Cutoff: pgTimestamptz(time.Now().Add(-48 * time.Hour)),
+				Board:  "acme",
 			})
 			return err
 		}, nil},

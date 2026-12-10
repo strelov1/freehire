@@ -66,9 +66,27 @@ SELECT count(*) FROM closed;
 -- statement above does.
 --
 -- last_seen_at is job_activity's; locking and freshness recheck: see CloseUnseenJobs.
-WITH cand AS (
+--
+-- Split into hit and cand like CloseUnseenJobsForBoards, and for the same reason: a locking scan
+-- cannot be index-only. As one locking scan the planner ANDed a bitmap of every row of these
+-- sources (closed ones included) with one of every aged open posting (millions), the bitmap went
+-- lossy, and each run re-read ~8 GB of jobs heap on prod. hit, with no lock, walks only these
+-- sources' open rows index-only on jobs_source_id_open_cover_idx (migration 0338) and keeps the
+-- ones the crawl stopped listing; MATERIALIZED keeps the planner from folding it back. cand reads
+-- and locks just those rows, applies the age rule (posted_at is not in the index) and repeats
+-- every predicate so the lock's recheck of the latest row version still decides. Keep hit's jobs
+-- filter on indexed columns, or every open row of these sources goes back to the heap.
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = ANY(sqlc.arg(sources)::text[])
+      AND a.last_seen_at < sqlc.arg(seen_cutoff)
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = ANY(sqlc.arg(sources)::text[])

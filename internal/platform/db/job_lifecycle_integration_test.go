@@ -210,9 +210,9 @@ func TestCloseUnseenJobsForBoardClosesOnlyThatBoard(t *testing.T) {
 	ageJob(t, pool, fresh.ID, 6*time.Hour)
 
 	closed, err := q.CloseUnseenJobsForBoard(ctx, CloseUnseenJobsForBoardParams{
-		Source:       "greenhouse",
-		Cutoff:       pgTimestamptz(time.Now().Add(-48 * time.Hour)),
-		BoardPattern: externalid.BoardPattern("workday_it"),
+		Source: "greenhouse",
+		Cutoff: pgTimestamptz(time.Now().Add(-48 * time.Hour)),
+		Board:  "workday_it",
 	})
 	if err != nil {
 		t.Fatalf("board sweep: %v", err)
@@ -264,9 +264,9 @@ func TestCloseUnseenJobsForBoardDoesNotCrossBoards(t *testing.T) {
 	ageJob(t, pool, prefixSharing.ID, 49*time.Hour)
 
 	closed, err := q.CloseUnseenJobsForBoard(ctx, CloseUnseenJobsForBoardParams{
-		Source:       "greenhouse",
-		Cutoff:       pgTimestamptz(time.Now().Add(-48 * time.Hour)),
-		BoardPattern: externalid.BoardPattern("it"),
+		Source: "greenhouse",
+		Cutoff: pgTimestamptz(time.Now().Add(-48 * time.Hour)),
+		Board:  "it",
 	})
 	if err != nil {
 		t.Fatalf("board sweep: %v", err)
@@ -406,9 +406,9 @@ func TestCloseUnseenJobsForBoardClosesACompanyTheCompanyScopeCannotReach(t *test
 	ageJob(t, pool, b.ID, 49*time.Hour)
 
 	closed, err := q.CloseUnseenJobsForBoard(ctx, CloseUnseenJobsForBoardParams{
-		Source:       "greenhouse",
-		Cutoff:       pgTimestamptz(time.Now().Add(-48 * time.Hour)),
-		BoardPattern: externalid.BoardPattern("workday_acme"),
+		Source: "greenhouse",
+		Cutoff: pgTimestamptz(time.Now().Add(-48 * time.Hour)),
+		Board:  "workday_acme",
 	})
 	if err != nil {
 		t.Fatalf("board sweep: %v", err)

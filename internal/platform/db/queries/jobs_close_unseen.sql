@@ -90,10 +90,11 @@ SELECT count(*) FROM closed;
 -- partial listing as an unqualified success (the solidjobs shape that forced #2337's revert)
 -- would have this close everything past the point it stopped reaching.
 --
--- board_pattern is externalid.BoardPattern(board) — the same escaped LIKE prefix
--- ExistingExternalIDsByBoard and BackfillBoardCompany already use, riding the
+-- board is matched as the byte-wise range ['<board>:', '<board>;'), exactly as
+-- ExistingExternalIDsByBoard matches it and for its reasons: the range rides the
 -- (source, external_id text_pattern_ops) index so this reads one board's rows, not the
--- provider's whole catalogue. The ":" namespace terminator inside the pattern is what keeps a
+-- provider's whole catalogue, and unlike a parameter LIKE it keeps its index bounds once pgx's
+-- prepared statement goes to a generic plan. The ":" namespace terminator is what keeps a
 -- board whose id is a prefix of another's (e.g. "it" vs "it2") from also matching the other's
 -- rows.
 --
@@ -123,7 +124,8 @@ WITH cand AS (
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = sqlc.arg(source)
       AND a.last_seen_at < sqlc.arg(cutoff)
-      AND j.external_id LIKE sqlc.arg(board_pattern)
+      AND j.external_id ~>=~ (sqlc.arg(board)::text || ':')
+      AND j.external_id ~<~ (sqlc.arg(board)::text || ';')
       AND (sqlc.arg(url_pattern)::text = '' OR j.url LIKE sqlc.arg(url_pattern)::text)
     ORDER BY j.id
     FOR NO KEY UPDATE OF j, a
