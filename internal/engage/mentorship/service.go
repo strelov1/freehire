@@ -72,7 +72,7 @@ type Repository interface {
 	PublishedProfileBySlug(ctx context.Context, slug string) (Profile, bool, error)
 	UpdateProfile(ctx context.Context, in ProfileInput) (Profile, error)
 	SetPaused(ctx context.Context, userID int64, paused bool) (Profile, error)
-	DecideProfile(ctx context.Context, id, moderatorID int64, status string) (Profile, error)
+	DecideProfile(ctx context.Context, id, moderatorID int64, status Status) (Profile, error)
 	ListPendingProfiles(ctx context.Context) ([]PendingProfile, error)
 	ListPublishedProfiles(ctx context.Context, f DirectoryFilter) ([]Profile, error)
 	CancelFutureBookings(ctx context.Context, mentorID, cancelledBy int64, reason string) ([]Booking, error)

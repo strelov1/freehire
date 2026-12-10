@@ -123,7 +123,7 @@ func (r *QueriesRepository) Withdraw(ctx context.Context, companySlug string, ac
 }
 
 // Preview reads the live invitation a token names.
-func (r *QueriesRepository) Preview(ctx context.Context, tokenHash []byte) (InvitationPreview, string, error) {
+func (r *QueriesRepository) Preview(ctx context.Context, tokenHash []byte) (InvitationPreview, Status, error) {
 	row, err := r.q.GetCompanyInvitationByToken(ctx, tokenHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return InvitationPreview{}, "", ErrInvitationInvalid
@@ -131,7 +131,7 @@ func (r *QueriesRepository) Preview(ctx context.Context, tokenHash []byte) (Invi
 	if err != nil {
 		return InvitationPreview{}, "", err
 	}
-	return InvitationPreview{CompanyName: row.CompanyName, Email: row.Email, Role: row.Role}, row.Status, nil
+	return InvitationPreview{CompanyName: row.CompanyName, Email: row.Email, Role: row.Role}, Status(row.Status), nil
 }
 
 // Accept consumes the invitation and adds the member, in one statement, under the same
@@ -143,7 +143,7 @@ func (r *QueriesRepository) Accept(ctx context.Context, userID int64, tokenHash 
 		if err != nil {
 			return err
 		}
-		if inv.Status != StatusActive {
+		if Status(inv.Status) != StatusActive {
 			return ErrInvitationInvalid
 		}
 		if err := q.LockEmployerCompany(ctx, inv.CompanySlug); err != nil {

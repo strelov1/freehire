@@ -332,7 +332,7 @@ func TestModerationRecordsWhoDecidedAndWhen(t *testing.T) {
 	})
 
 	t.Run("only approved and rejected are decisions", func(t *testing.T) {
-		for _, status := range []string{StatusPending, "paused", "", "APPROVED"} {
+		for _, status := range []Status{StatusPending, "paused", "", "APPROVED"} {
 			if _, err := svc.Decide(context.Background(), submitted.ID, 99, status); !errors.Is(err, ErrInvalidProfile) {
 				t.Errorf("status %q: error = %v, want ErrInvalidProfile", status, err)
 			}

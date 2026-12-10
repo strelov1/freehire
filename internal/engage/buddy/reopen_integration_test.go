@@ -107,7 +107,7 @@ func TestInviteBlockKeepsClosedConversationClosed(t *testing.T) {
 		t.Fatalf("err = %v, want ErrRecipientUnavailable", err)
 	}
 	var status string
-	if err := pool.QueryRow(ctx, `SELECT status FROM conversations WHERE id = $1`, convID).Scan(&status); err != nil || status != messaging.StatusClosed {
+	if err := pool.QueryRow(ctx, `SELECT status FROM conversations WHERE id = $1`, convID).Scan(&status); err != nil || messaging.Status(status) != messaging.StatusClosed {
 		t.Fatalf("status = %q, %v", status, err)
 	}
 }

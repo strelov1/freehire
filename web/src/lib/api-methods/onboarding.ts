@@ -1,6 +1,6 @@
 import type { Http } from '../api-core';
 import type { components } from '../generated/api.js';
-import type { OnboardingMatches, OnboardingParse } from '../types';
+import type { OnboardingLinkedInParse, OnboardingMatches, OnboardingParse } from '../types';
 import { ApiError, jsonBody, RESUME_MAX_BYTES, RESUME_MAX_MB, resumeInit } from '../api-core';
 
 /** What a 429 from the anonymous CV parse means: the gateway's per-address daily budget is
@@ -26,6 +26,18 @@ export function onboardingApi({ request, requestData }: Http) {
     }
   }
 
+  /** Read a public LinkedIn profile for the onboarding, as `onboardingParseCv` reads a PDF.
+   *  The server fetches the page; a 429 is the per-address daily limit, any other refusal
+   *  (not a profile link, a private profile, LinkedIn not answering) is worded by the server. */
+  async function onboardingParseLinkedIn(url: string): Promise<OnboardingLinkedInParse> {
+    try {
+      return await requestData<OnboardingLinkedInParse>('/api/v1/onboarding/linkedin', jsonBody('POST', { url }));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 429) throw new ApiError(429, ONBOARDING_DAILY_LIMIT_MESSAGE, e.body);
+      throw e;
+    }
+  }
+
   /** The top open jobs for a skill list under `query` — a jobs-search query string with
    *  the ordinary filter param names — ranked by skill match. Public. */
   function onboardingMatches(skills: string[], query: string): Promise<OnboardingMatches> {
@@ -35,5 +47,5 @@ export function onboardingApi({ request, requestData }: Http) {
     );
   }
 
-  return { onboardingParseCv, onboardingMatches };
+  return { onboardingParseCv, onboardingParseLinkedIn, onboardingMatches };
 }
