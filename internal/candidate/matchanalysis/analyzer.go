@@ -437,9 +437,9 @@ func writeRequirements(b *strings.Builder, reqs []Requirement) {
 	}
 	b.WriteString("Requirement match (from the ATS stage):\n")
 	for _, r := range reqs {
-		tag := r.Priority + "/" + r.Status
+		tag := string(r.Priority) + "/" + string(r.Status)
 		if r.EvidenceStrength != "" {
-			tag += "/" + r.EvidenceStrength
+			tag += "/" + string(r.EvidenceStrength)
 		}
 		b.WriteString("- [" + tag + "] " + r.Text + "\n")
 	}
