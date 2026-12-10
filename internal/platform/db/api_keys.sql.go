@@ -23,7 +23,12 @@ WITH k AS (
 ), seen AS (
     UPDATE users SET last_active_at = now()
     FROM k
-    WHERE users.id = k.user_id AND users.last_active_at < now() - interval '1 day'
+    WHERE users.id = k.user_id AND users.last_active_at < date_trunc('day', now(), 'UTC')
+    RETURNING users.id
+), active_day AS (
+    INSERT INTO user_active_days (user_id, day)
+    SELECT seen.id, (now() AT TIME ZONE 'UTC')::date FROM seen
+    ON CONFLICT DO NOTHING
 )
 SELECT k.user_id, k.scope, k.id FROM k
 `
@@ -39,9 +44,11 @@ type AuthenticateAPIKeyRow struct {
 // means the key is unknown, revoked, or expired; the caller treats pgx.ErrNoRows as 401
 // and an insufficient scope as 403.
 //
-// A key in use is the account in use, so the same statement keeps users.last_active_at
-// current (at most once a day), as GetUserTokenVersion does for a session: optional
-// mail stops after 180 idle days (mail_recipient, migration 0247).
+// A key in use is the account in use, so the same statement stamps users.last_active_at
+// on the account's first request of each UTC day, as GetUserTokenVersion does for a
+// session: optional mail stops after 180 idle days (mail_recipient, migration 0247).
+// That stamp also records the day in user_active_days (DAU/WAU/MAU); every other
+// request of the day writes nothing.
 //
 // A banned owner's keys do not authenticate (and are not touched). OAuth grants need no
 // such clause: they die with the ban's token_version bump (AuthenticateOAuthGrant).

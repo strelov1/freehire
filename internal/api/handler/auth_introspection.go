@@ -112,7 +112,7 @@ func introspectSession(ctx context.Context, store authIntrospectionStore, issuer
 	if err != nil || id <= 0 {
 		return identity, fiber.ErrUnauthorized
 	}
-	current, err := store.GetUserTokenVersion(ctx, id)
+	current, err := store.ResolveSessionVersion(ctx, db.ResolveSessionVersionParams{ID: id, PresentedVersion: version})
 	if err != nil {
 		return identity, introspectionError(err)
 	}

@@ -2279,6 +2279,17 @@ type User struct {
 	InterviewSchedulingEnabledAt    pgtype.Timestamptz `json:"interview_scheduling_enabled_at"`
 }
 
+// Accounts active per UTC day, written on the first authenticated request of the day. Sign-up days are in users.created_at; query user_activity_days.
+type UserActiveDay struct {
+	UserID int64       `json:"user_id"`
+	Day    pgtype.Date `json:"day"`
+}
+
+type UserActivityDay struct {
+	UserID int64       `json:"user_id"`
+	Day    pgtype.Date `json:"day"`
+}
+
 type UserAvailability struct {
 	ID        int64              `json:"id"`
 	UserID    int64              `json:"user_id"`
