@@ -85,12 +85,11 @@ var privatePredicateExemptions = map[string]string{
 	// itself: RecomputeRoleDuplicatesForCompanies carries the predicate on its canon, since a
 	// JD pasted before the employer's board entered the catalogue predates every public
 	// posting of the role. ---
-	"CompaniesWithRoleClusters":         "names the companies whose role clusters the pass recomputes",
-	"CompaniesWithAggregatorPostings":   "names the companies holding aggregator postings for the suppression pass",
-	"CompaniesWithFuzzyDedupCandidates": "names the companies the fuzzy pass considers",
-	"MarkFuzzyDuplicatesForCompany":     "writes duplicate_of_fuzzy for one company's candidates",
-	"DuplicateClosureGeoAll":            "unions a closure's geography into its owner's facets — country/region/city codes, no posting",
-	"DuplicateClosureGeoFor":            "the same union, for named owners",
+	"CompaniesWithRoleClusters":       "names the companies whose role clusters the pass recomputes",
+	"CompaniesWithAggregatorPostings": "names the companies holding aggregator postings for the suppression pass",
+	"MarkFuzzyDuplicatesForCompany":   "writes duplicate_of_fuzzy for one company's candidates",
+	"DuplicateClosureGeoAll":          "unions a closure's geography into its owner's facets — country/region/city codes, no posting",
+	"DuplicateClosureGeoFor":          "the same union, for named owners",
 }
 
 // TestEveryOpenCatalogueReadExcludesPrivateJobs pins a rule that only a comment would
