@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/strelov1/freehire/internal/platform/db"
 )
 
 // fakeVersions reports one account's current session generation, standing in for the
@@ -19,8 +20,8 @@ type fakeVersions struct {
 	version int32
 }
 
-func (f fakeVersions) GetUserTokenVersion(_ context.Context, id int64) (int32, error) {
-	if id != f.userID {
+func (f fakeVersions) ResolveSessionVersion(_ context.Context, arg db.ResolveSessionVersionParams) (int32, error) {
+	if arg.ID != f.userID {
 		return 0, pgx.ErrNoRows
 	}
 	return f.version, nil

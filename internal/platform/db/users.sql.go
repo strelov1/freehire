@@ -397,30 +397,24 @@ const getUserTokenVersion = `-- name: GetUserTokenVersion :one
 WITH seen AS (
     UPDATE users AS su SET last_active_at = now()
     WHERE su.id = $1 AND su.banned_at IS NULL AND su.last_active_at < now() - interval '1 day'
-), active_day AS (
-    INSERT INTO user_active_days (user_id, day)
-    SELECT u.id, (now() AT TIME ZONE 'UTC')::date FROM users AS u
-    WHERE u.id = $1 AND u.banned_at IS NULL
-    ON CONFLICT DO NOTHING
 )
 SELECT u.token_version
 FROM users AS u
 WHERE u.id = $1 AND u.banned_at IS NULL
 `
 
-// The account's current session generation, read on every authenticated request to
-// decide whether a correctly-signed token was revoked. One primary-key lookup; this
-// is the price of making a stateless JWT revocable at all.
+// The account's current session generation, read when a session is minted (sign-in,
+// authHandlers.sessionVersion). Requests carrying a session token read it through
+// ResolveSessionVersion instead, which adds the active-day row; keep the two in step.
+// One primary-key lookup; this is the price of making a stateless JWT revocable at all.
 //
-// The same statement stamps last_active_at, at most once a day, because this is the
-// one place every signed-in request passes; mail_recipient (migration 0247) reads it
-// to stop optional mail to people who have not used freehire in 180 days. It also
-// records today's row in user_active_days (DAU/WAU/MAU), not throttled by
-// last_active_at: a 24-hour throttle would skip days, including the sign-up day.
+// The same statement stamps last_active_at, at most once a day; mail_recipient
+// (migration 0247) reads it to stop optional mail to people who have not used
+// freehire in 180 days.
 //
-// A banned account returns no row, which every caller already reads as "session revoked"
-// (middleware.resolveSession, the introspection endpoint) or, at sign-in, as a refusal
-// (authHandlers.sessionVersion). This is the one place a ban meets every cookie and
+// A banned account returns no row, which every caller reads as "session revoked"
+// (middleware.resolveSession, the introspection endpoint, via ResolveSessionVersion) or,
+// at sign-in, as a refusal. These two statements are where a ban meets every cookie and
 // Bearer-JWT credential, and a ban does not stamp last_active_at.
 func (q *Queries) GetUserTokenVersion(ctx context.Context, id int64) (int32, error) {
 	row := q.db.QueryRow(ctx, getUserTokenVersion, id)
@@ -535,6 +529,40 @@ type ResetUserPasswordParams struct {
 // no call site can perform one without the other.
 func (q *Queries) ResetUserPassword(ctx context.Context, arg ResetUserPasswordParams) (int32, error) {
 	row := q.db.QueryRow(ctx, resetUserPassword, arg.ID, arg.PasswordHash)
+	var token_version int32
+	err := row.Scan(&token_version)
+	return token_version, err
+}
+
+const resolveSessionVersion = `-- name: ResolveSessionVersion :one
+WITH seen AS (
+    UPDATE users AS su SET last_active_at = now()
+    WHERE su.id = $1 AND su.banned_at IS NULL AND su.last_active_at < now() - interval '1 day'
+), active_day AS (
+    INSERT INTO user_active_days (user_id, day)
+    SELECT u.id, (now() AT TIME ZONE 'UTC')::date FROM users AS u
+    WHERE u.id = $1 AND u.banned_at IS NULL
+      AND u.token_version = $2::int
+    ON CONFLICT DO NOTHING
+)
+SELECT u.token_version
+FROM users AS u
+WHERE u.id = $1 AND u.banned_at IS NULL
+`
+
+type ResolveSessionVersionParams struct {
+	ID               int64 `json:"id"`
+	PresentedVersion int32 `json:"presented_version"`
+}
+
+// GetUserTokenVersion for a request carrying a session token (middleware.resolveSession,
+// the introspection endpoint): the same read, ban rule and last_active_at stamp, plus
+// today's row in user_active_days (DAU/WAU/MAU). The row is written only when the
+// token's generation is current, so a revoked session that is still correctly signed
+// (after a password change or sign-out-everywhere) is refused without counting as
+// activity. It is not throttled by last_active_at: a 24-hour throttle would skip days.
+func (q *Queries) ResolveSessionVersion(ctx context.Context, arg ResolveSessionVersionParams) (int32, error) {
+	row := q.db.QueryRow(ctx, resolveSessionVersion, arg.ID, arg.PresentedVersion)
 	var token_version int32
 	err := row.Scan(&token_version)
 	return token_version, err
