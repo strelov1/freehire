@@ -15,6 +15,7 @@ import {
   Bell,
   Briefcase,
   Building2,
+  CalendarDays,
   ChartColumn,
   Compass,
   GalleryHorizontal,
@@ -53,6 +54,8 @@ export const NAV = {
   jobs: { href: '/jobs', label: 'Jobs', icon: Briefcase },
   companies: { href: '/companies', label: 'Companies', icon: Building2 },
   collections: { href: '/collections', label: 'Collections', icon: Layers },
+  // Hackathons, conferences, CTFs and contests — a catalogue beside the jobs one.
+  events: { href: '/events', label: 'Events', icon: CalendarDays },
   talent: { href: '/talent', label: 'Talent Network', icon: Radar },
 
   // What this is and how it works — what a first-time visitor reads.

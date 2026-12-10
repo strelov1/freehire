@@ -139,6 +139,7 @@ Each is self-contained and can be read independently.
 | **Employer accounts** | [internal/ingest/employer/AGENTS.md](internal/ingest/employer/AGENTS.md) |
 | **On-site applications** | [internal/ingest/directapply/AGENTS.md](internal/ingest/directapply/AGENTS.md) |
 | **Telegram** | [internal/ingest/telegram/AGENTS.md](internal/ingest/telegram/AGENTS.md) |
+| **Events** | [internal/ingest/events/AGENTS.md](internal/ingest/events/AGENTS.md) |
 | **`internal/engage`** block | [internal/engage/AGENTS.md](internal/engage/AGENTS.md) |
 | **CV lifecycle letters** | [internal/engage/cvlifecycle/AGENTS.md](internal/engage/cvlifecycle/AGENTS.md) |
 | **Interview buddies** | [internal/engage/buddy/AGENTS.md](internal/engage/buddy/AGENTS.md) |

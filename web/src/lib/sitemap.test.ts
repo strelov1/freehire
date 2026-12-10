@@ -5,6 +5,7 @@ import {
   collectionPaths,
   contributorPaths,
   blogPaths,
+  eventSitemapPaths,
   roleLandingPaths,
   skillGlossaryPaths,
   searchSitemap,
@@ -184,5 +185,21 @@ describe('searchSitemap', () => {
   it('passes a built sitemap through', async () => {
     const res = await searchSitemap(async () => xmlResponse(urlsetXml([])));
     expect(res.status).toBe(200);
+  });
+});
+
+describe('eventSitemapPaths', () => {
+  // Undated: the API's time is the last crawl, not a content change.
+  it('lists the landings and every event, undated', () => {
+    expect(eventSitemapPaths(['/events/hackathons'], ['a', 'b'])).toEqual([
+      { path: '/events/hackathons' },
+      { path: '/events/a' },
+      { path: '/events/b' },
+    ]);
+  });
+
+  // No events is still a section worth listing.
+  it('keeps the landings when nothing is open', () => {
+    expect(eventSitemapPaths(['/events/ctf'], [])).toEqual([{ path: '/events/ctf' }]);
   });
 });

@@ -644,6 +644,12 @@ type Handler interface {
 	//
 	// GET /stats/engagement
 	EngagementStats(ctx context.Context) (*EngagementStatsOK, error)
+	// EventSitemap implements eventSitemap operation.
+	//
+	// Every open event page's slug with its last crawl time, for the sitemap.
+	//
+	// GET /events/sitemap
+	EventSitemap(ctx context.Context) (*EventSitemapOK, error)
 	// ExcludeCompany implements excludeCompany operation.
 	//
 	// Adds the company to `excluded_companies`, creating a minimal profile when there is none. Repeating
@@ -944,6 +950,12 @@ type Handler interface {
 	//
 	// GET /employer/jobs/{slug}/outbound-clicks
 	GetEmployerVacancyOutboundClicks(ctx context.Context, params GetEmployerVacancyOutboundClicksParams) (*GetEmployerVacancyOutboundClicksOK, error)
+	// GetEvent implements getEvent operation.
+	//
+	// One event by slug, also after it is over (`closed_at` is then set). `404` when unknown.
+	//
+	// GET /events/{slug}
+	GetEvent(ctx context.Context, params GetEventParams) (*GetEventOK, error)
 	// GetInbox implements getInbox operation.
 	//
 	// `?body=1` returns each message's readable text inline and marks nothing read — that is the agent
@@ -1573,6 +1585,15 @@ type Handler interface {
 	//
 	// GET /employer/jobs
 	ListEmployerVacancies(ctx context.Context) (*ListEmployerVacanciesOK, error)
+	// ListEvents implements listEvents operation.
+	//
+	// Upcoming and running hackathons, conferences, CTFs and programming contests, crawled from public
+	// event platforms several times a day. The same event listed on two platforms appears once. Soonest
+	// first; `sort=deadline` orders by the nearest registration or CFP close still ahead. Repeat a facet
+	// param to OR its values (`kind=hackathon&kind=ctf`).
+	//
+	// GET /events
+	ListEvents(ctx context.Context, params ListEventsParams) (*ListEventsOK, error)
 	// ListExperience implements listExperience operation.
 	//
 	// Your employments and their evidence atoms.

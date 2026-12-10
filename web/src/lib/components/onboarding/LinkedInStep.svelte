@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
-  import { LogIn, UserRound } from '@lucide/svelte';
+  import { ClipboardPaste, ExternalLink, LogIn, UserRound } from '@lucide/svelte';
   import { isAuthenticated } from '#lib/auth.svelte.js';
   import { loadOAuthProviders } from '#lib/oauthProviders.js';
   import { Button, Input, ProviderIcon } from '#lib/ui/index.js';
@@ -33,12 +33,41 @@
   } = $props();
 
   let enabled = $state(false);
-  onMount(() => void loadOAuthProviders().then((names) => (enabled = names.includes('linkedin'))));
+  // Pasting from the clipboard is offered only where the browser can read it on a click.
+  let canPaste = $state(false);
+  onMount(() => {
+    canPaste = typeof navigator.clipboard?.readText === 'function';
+    void loadOAuthProviders().then((names) => (enabled = names.includes('linkedin')));
+  });
+
+  // A profile address, however it was copied; the server is the one that checks it.
+  const PROFILE = /linkedin\.com\/in\/[^/?#\s]+/i;
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
     const link = url.trim();
     if (link) onimport(link);
+  }
+
+  // A profile link pasted into the field imports at once: there is nothing left to type.
+  function pasted(e: ClipboardEvent) {
+    const text = e.clipboardData?.getData('text').trim() ?? '';
+    if (!PROFILE.test(text)) return;
+    e.preventDefault();
+    url = text;
+    onimport(text);
+  }
+
+  // The member copied their address on LinkedIn: take it from the clipboard and import.
+  async function pasteFromClipboard() {
+    const text = await navigator.clipboard.readText().then(
+      (t) => t.trim(),
+      () => null, // permission refused: the field still takes a paste
+    );
+    // Refused, or while it was read the member skipped LinkedIn or typed a link of their own.
+    if (text === null || skipped || url.trim() !== '') return;
+    url = text;
+    if (PROFILE.test(text)) onimport(text);
   }
 </script>
 
@@ -67,8 +96,22 @@
   <FlowStep
     icon={UserRound}
     title="Bring your LinkedIn profile"
-    subtitle="Paste your profile link: we read your experience, education and about from its public page."
+    subtitle="Open your profile, copy its address and paste it here: we read your experience, education and about from its public page."
   >
+    <!-- LinkedIn sends a signed-in member from /in/me/ to their own profile, whose address they
+         copy back here; sign-in with LinkedIn does not share that address. -->
+    <!-- eslint-disable svelte/no-navigation-without-resolve -- an external page -->
+    <Button
+      variant="outline"
+      class="self-start"
+      href="https://www.linkedin.com/in/me/"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <ExternalLink class="size-4" />
+      Open my LinkedIn profile
+    </Button>
+    <!-- eslint-enable svelte/no-navigation-without-resolve -->
     <form class="flex flex-col gap-2" onsubmit={submit} data-testid="onboarding-linkedin">
       <label for="onboarding-linkedin-url" class="flex items-center gap-1.5 text-sm font-medium">
         <ProviderIcon provider="linkedin" />
@@ -83,19 +126,17 @@
           autocomplete="url"
           placeholder="linkedin.com/in/your-name"
           bind:value={url}
+          onpaste={pasted}
         />
-        <Button type="submit" variant="primary" disabled={url.trim() === ''}>Import</Button>
+        {#if canPaste && url.trim() === ''}
+          <Button type="button" variant="primary" onclick={pasteFromClipboard}>
+            <ClipboardPaste class="size-4" />
+            Paste
+          </Button>
+        {:else}
+          <Button type="submit" variant="primary" disabled={url.trim() === ''}>Import</Button>
+        {/if}
       </div>
-      <!-- LinkedIn sends a signed-in member from /in/me/ to their own profile, whose address
-           they copy back here; sign-in with LinkedIn does not share that address. -->
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- an external page -->
-      <a
-        href="https://www.linkedin.com/in/me/"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="self-start text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >Don't know your link? Open your LinkedIn profile and copy its address</a
-      ><!-- eslint-enable svelte/no-navigation-without-resolve -->
       {#if linkError}
         <p class="text-sm text-destructive" role="alert">{linkError}</p>
       {/if}
