@@ -301,8 +301,15 @@ type CloseUnseenJobsForBoardsParams struct {
 //
 // url_pattern is CloseUnseenJobsForBoard's: ” for every provider but a region-scoped one, whose
 // caller issues one statement per region, all of that region's boards in it.
-// Locking and freshness recheck: see CloseUnseenJobs. The scan joins one primary-key probe on
-// job_activity per open row of the provider: re-EXPLAIN it on workday-sized data.
+// Locking and freshness recheck: see CloseUnseenJobs. The scan walks the provider's open rows
+// on jobs_source_id_open_extid_idx (migration 0333), which carries external_id and is_private,
+// so the board filter runs index-only and only matching rows cost a jobs heap visit and a
+// job_activity primary-key probe. Keep the filter on those columns: one more jobs column here
+// puts every open row of the provider back on the heap. url is the exception that holds only
+// because the plan is custom: with url_pattern = ” its arm folds away. A generic plan keeps it
+// and loses the index-only scan (checked with plan_cache_mode = force_generic_plan); Postgres
+// picks one only when it costs less, which the heap visits rule out. Re-EXPLAIN it on
+// workday-sized data.
 func (q *Queries) CloseUnseenJobsForBoards(ctx context.Context, arg CloseUnseenJobsForBoardsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, closeUnseenJobsForBoards,
 		arg.Source,
