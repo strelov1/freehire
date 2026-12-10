@@ -166,3 +166,29 @@ func TestListEventsDeadlineOrder(t *testing.T) {
 		t.Fatalf("deadline order wrong: got %d rows", len(rows))
 	}
 }
+
+// A canonical is never itself folded: copies on days 0, 3 and 6 fold the day-3 copy onto
+// day 0 and leave day 6 listed, rather than hiding it behind the hidden day-3 copy.
+func TestLinkDuplicateEventsNeverChains(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+	start := time.Now().Add(30 * 24 * time.Hour).Truncate(time.Second)
+	const day = 24 * time.Hour
+
+	devpost := mustUpsertEvent(t, q, eventParams("devpost", "1", "chain", "hackathon", 10, start))
+	mustUpsertEvent(t, q, eventParams("mlh", "a", "chain", "hackathon", 20, start.Add(3*day)))
+	devfolio := mustUpsertEvent(t, q, eventParams("devfolio", "x", "chain", "hackathon", 30, start.Add(6*day)))
+	if n, err := q.LinkDuplicateEvents(ctx); err != nil || n != 1 {
+		t.Fatalf("linked %d (%v), want only the mlh copy", n, err)
+	}
+	rows, err := q.ListEvents(ctx, ListEventsParams{
+		Kinds: []string{}, Formats: []string{}, Countries: []string{}, Themes: []string{}, Lim: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 || rows[0].ID != devpost || rows[1].ID != devfolio {
+		t.Fatalf("list: %d rows, want devpost and devfolio", len(rows))
+	}
+}

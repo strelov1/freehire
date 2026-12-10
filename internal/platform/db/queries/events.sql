@@ -62,7 +62,9 @@ WHERE closed_at IS NULL
 -- row from another, better-ranked source (lower source_rank, then lower id) starting within
 -- three days of it points duplicate_of at that row; every other row is its own canonical.
 -- A closed row is never a canonical, so an open copy takes over when the preferred one
--- closes; one source's own listings are told apart by external_id, never folded. Only
+-- closes; one source's own listings are told apart by external_id, never folded. A
+-- canonical must itself have no such match, so a row never points at a row that is hidden
+-- in turn (days 0, 3 and 6 fold 3 onto 0 and leave 6 standing, not chained onto 3). Only
 -- rows whose link changes are written. The table is small (thousands of rows), so a full
 -- pass per run is cheap and self-correcting.
 UPDATE events e
@@ -77,6 +79,14 @@ FROM (
             AND y.kind = x.kind
             AND y.starts_at BETWEEN x.starts_at - interval '3 days' AND x.starts_at + interval '3 days'
             AND (y.source_rank, y.id) < (x.source_rank, x.id)
+            AND NOT EXISTS (
+                SELECT 1 FROM events z
+                WHERE z.norm_title = y.norm_title
+                  AND z.source <> y.source
+                  AND z.closed_at IS NULL
+                  AND z.kind = y.kind
+                  AND z.starts_at BETWEEN y.starts_at - interval '3 days' AND y.starts_at + interval '3 days'
+                  AND (z.source_rank, z.id) < (y.source_rank, y.id))
           ORDER BY y.source_rank, y.id
           LIMIT 1) AS canonical
     FROM events x
