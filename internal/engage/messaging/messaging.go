@@ -17,12 +17,14 @@ import (
 	"time"
 )
 
-// Conversation statuses as stored.
+// Status is a conversation status as stored.
+type Status string
+
 const (
-	StatusPending  = "pending"
-	StatusOpen     = "open"
-	StatusDeclined = "declined"
-	StatusClosed   = "closed"
+	StatusPending  Status = "pending"
+	StatusOpen     Status = "open"
+	StatusDeclined Status = "declined"
+	StatusClosed   Status = "closed"
 )
 
 // What a conversation is to the participant looking at it. A pending one is incoming for
@@ -120,7 +122,7 @@ type ConversationRow struct {
 	ID         int64
 	Kind       string
 	StarterID  int64
-	Status     string
+	Status     Status
 	CreatedAt  time.Time
 	AcceptedAt *time.Time
 }
@@ -130,7 +132,7 @@ type ConversationRow struct {
 type Conversation struct {
 	ID          int64
 	Kind        string
-	Status      string
+	Status      Status
 	StatusForMe string
 	// Starter is true when the viewer started it.
 	Starter       bool
@@ -196,7 +198,7 @@ type Repository interface {
 	// Answer moves a pending conversation to status (open or declined) on behalf of a
 	// participant who did not start it. It returns ErrNotFound when the caller does not
 	// take part and ErrState when it is not pending or the caller started it.
-	Answer(ctx context.Context, userID, conversationID int64, status string) (ConversationRow, error)
+	Answer(ctx context.Context, userID, conversationID int64, status Status) (ConversationRow, error)
 	// InsertMessage stores a message from userID into an open conversation they take part
 	// in and moves their read cursor onto it. It returns ErrNotFound when userID does not
 	// take part and ErrState when the conversation is not open.
@@ -239,7 +241,7 @@ func New(repo Repository, personas ...Persona) *Service {
 	return s
 }
 
-func statusForMe(status string, starter bool) string {
+func statusForMe(status Status, starter bool) string {
 	switch {
 	case status == StatusOpen:
 		return ForMeOpen
