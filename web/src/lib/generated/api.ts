@@ -1479,6 +1479,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List upcoming tech events: hackathons, conferences, CTFs, contests.
+         * @description Upcoming and running hackathons, conferences, CTFs and programming contests, crawled from
+         *     public event platforms several times a day. The same event listed on two platforms appears
+         *     once. Soonest first; `sort=deadline` orders by the nearest registration or CFP close still
+         *     ahead. Repeat a facet param to OR its values (`kind=hackathon&kind=ctf`).
+         */
+        get: operations["listEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List open event slugs for the sitemap.
+         * @description Every open event page's slug with its last crawl time, for the sitemap.
+         */
+        get: operations["eventSitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one tech event.
+         * @description One event by slug, also after it is over (`closed_at` is then set). `404` when unknown.
+         */
+        get: operations["getEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/geo/cities": {
         parameters: {
             query?: never;
@@ -4954,6 +5017,83 @@ export interface paths {
          *     has no profile. Cookie-only.
          */
         delete: operations["restoreCompany"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export your profile and experience bank as JSON.
+         * @description The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep
+         *     or to load back with `POST /me/profile/import`. Save the value of `data` as the import
+         *     document. Three sections:
+         *
+         *     - `profile`: the job-search preferences (specializations, skills, seniorities, excluded
+         *     skills, sources and companies, job languages, location preferences).
+         *     - `about`: the profile text: headline, summary, total years, languages, certifications,
+         *     education.
+         *     - `experience`: the experience bank: `employments` (each with its `achievements`) and
+         *     `unplaced` achievements. Every achievement carries its `provenance`.
+         *
+         *     `profile` and `about` are left out when there is nothing in them; `experience` is present
+         *     whenever it is asked for, empty lists included. In `about`, a field the user cleared on
+         *     purpose comes as `""` or `[]`, so loading the document restores the clear. Unset text and
+         *     total years are omitted, and unset lists are `null`. Contacts (name, email, phone, links)
+         *     are never exported. `400` for an unknown section.
+         */
+        get: operations["exportProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a profile and experience bank from JSON, whole or in parts.
+         * @description Send the export response's `data` object as the request body. You can send any subset of
+         *     the three sections and any subset of the places and achievements. If you provide a
+         *     `version`, it must be `1`.
+         *
+         *     - `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a
+         *     list); a field left out, or `null`, is kept. `location_preferences: null` clears it.
+         *     Skills the skill dictionary does not know are not saved and come back in
+         *     `not_in_dictionary`.
+         *     - `experience` is additive: a place matches an existing one on company and role (only its
+         *     blank fields are filled). Achievement matching ignores case, punctuation and whitespace.
+         *     Matched achievements are skipped, and nothing is deleted. A large bank can be sent in several calls, and
+         *     repeating a call changes nothing. From the user's own session an achievement's
+         *     `provenance` can only lower its standing: one marked `agent_inferred` (or with an unknown
+         *     label) stays out of CVs until confirmed, any other is recorded as `manual`. Through an API
+         *     key every imported achievement is recorded as `agent_inferred`.
+         *     - `experience` is applied first, so a `profile.skills` list sent in the same call is the
+         *     one that stays (new achievements otherwise add their skills to the profile).
+         *
+         *     Each section is applied on its own; `imported` lists those that landed and `failed` the
+         *     reason for any that failed. If an experience or preferences write fails after applying some
+         *     changes, those changes stay and the report identifies the failed section. The experience
+         *     report also includes the counts. `400` for a malformed document, `413` past 300 places or
+         *     3000 achievements in one call.
+         */
+        post: operations["importProfile"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -11505,6 +11645,54 @@ export interface components {
             current?: boolean;
             stack?: string[];
         };
+        /** @description A tech event: a hackathon, conference, CTF, programming contest or competition. */
+        TechEvent: {
+            /** @description Stable URL key of the event page (`/events/{slug}`). */
+            slug: string;
+            /** @description `hackathon`, `conference`, `ctf`, `contest` or `competition`. */
+            kind: string;
+            title: string;
+            /** @description The event's own page, where one registers. */
+            url: string;
+            /** @description Platform it was crawled from (`devpost`, `mlh`, `confstech`, …). */
+            source: string;
+            /** @description Plain-text summary, at most a few hundred characters. Absent when the source has none. */
+            summary?: string;
+            organizer?: string;
+            image_url?: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** @description Null when the source gives no end. */
+            ends_at: string | null;
+            /** @description `online`, `in_person` or `hybrid`. */
+            format: string;
+            /** @description The venue as the source words it. */
+            location?: string;
+            city?: string;
+            /** @description Lowercase ISO alpha-2, absent when unknown or online. */
+            country?: string;
+            /** @description Last moment to register or submit, when the source says. */
+            registration_ends_at: string | null;
+            /** @description Where to submit a talk (conferences). */
+            cfp_url?: string;
+            /** @description When the call for papers closes. */
+            cfp_ends_at: string | null;
+            /** @description The prize pool as the source words it (`$120,000`). */
+            prize?: string;
+            /** @description The prize pool in US dollars, when it is stated in dollars. */
+            prize_usd: number | null;
+            themes: string[];
+            /** @description Registered participants, when the source counts them. */
+            participants: number | null;
+            /** @description Set once the event is over or was withdrawn; its page still answers. */
+            closed_at: string | null;
+        };
+        /** @description One event page in the sitemap. */
+        TechEventSitemapEntry: {
+            slug: string;
+            /** Format: date-time */
+            lastmod: string;
+        };
         Thread: {
             /** Format: int64 */
             id: number;
@@ -15315,6 +15503,153 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["EmployerRemoved"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listEvents: {
+        parameters: {
+            query?: {
+                /** @description Words to match in the title, organizer, themes and summary. (e.g. `ai`) */
+                q?: string;
+                /** @description `hackathon`, `conference`, `ctf`, `contest` or `competition`; repeatable. */
+                kind?: string;
+                /** @description `online`, `in_person` or `hybrid`; repeatable. */
+                format?: string;
+                /** @description Lowercase ISO alpha-2 country of the venue; repeatable. (e.g. `de`) */
+                country?: string;
+                /** @description A theme as the source names it; repeatable. (e.g. `Machine Learning/AI`) */
+                theme?: string;
+                /** @description `true` keeps only conferences whose call for papers is still open. */
+                open_cfp?: string;
+                /** @description `start` (default) or `deadline`. */
+                sort?: string;
+                /** @description Page size, 1–100. (e.g. `20`) */
+                limit?: string;
+                /** @description Rows to skip. (e.g. `0`) */
+                offset?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "slug": "hack-canada-2027-1a2b3c4d",
+                     *           "kind": "hackathon",
+                     *           "title": "Hack Canada 2027",
+                     *           "url": "https://hackcanada.org",
+                     *           "source": "mlh",
+                     *           "starts_at": "2027-01-08T22:00:00Z",
+                     *           "ends_at": "2027-01-10T22:00:00Z",
+                     *           "format": "in_person",
+                     *           "location": "Toronto, Ontario",
+                     *           "city": "Toronto",
+                     *           "country": "ca",
+                     *           "registration_ends_at": null,
+                     *           "cfp_ends_at": null,
+                     *           "prize_usd": null,
+                     *           "themes": [
+                     *             "Hardware"
+                     *           ],
+                     *           "participants": null,
+                     *           "closed_at": null
+                     *         }
+                     *       ],
+                     *       "meta": {
+                     *         "total": 1,
+                     *         "limit": 20,
+                     *         "offset": 0
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: components["schemas"]["TechEvent"][];
+                        meta: components["schemas"]["ListMeta"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    eventSitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TechEventSitemapEntry"][];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TechEvent"];
                     };
                 };
             };
@@ -24522,6 +24857,167 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["Profile"] | null;
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    exportProfile: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated sections to export: `profile`, `about`, `experience`. Default: all three. */
+                sections?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "format": "freehire.profile",
+                     *         "version": 1,
+                     *         "exported_at": "2026-12-09T10:00:00Z",
+                     *         "profile": {
+                     *           "specializations": [
+                     *             "backend"
+                     *           ],
+                     *           "skills": [
+                     *             "go",
+                     *             "postgresql"
+                     *           ],
+                     *           "seniorities": [
+                     *             "senior"
+                     *           ],
+                     *           "excluded_skills": [],
+                     *           "excluded_sources": [],
+                     *           "excluded_companies": [],
+                     *           "job_languages": [
+                     *             "en"
+                     *           ],
+                     *           "location_preferences": {
+                     *             "work_modes": [
+                     *               "remote"
+                     *             ]
+                     *           }
+                     *         },
+                     *         "experience": {
+                     *           "employments": [
+                     *             {
+                     *               "kind": "job",
+                     *               "company": "Acme",
+                     *               "role": "Senior Backend Engineer",
+                     *               "start": {
+                     *                 "year": 2023,
+                     *                 "month": 2
+                     *               },
+                     *               "current": true,
+                     *               "achievements": [
+                     *                 {
+                     *                   "claim": "Cut p99 checkout latency by 40%",
+                     *                   "metrics": [
+                     *                     "40%"
+                     *                   ],
+                     *                   "skills": [
+                     *                     "go"
+                     *                   ],
+                     *                   "provenance": "cv_import"
+                     *                 }
+                     *               ]
+                     *             }
+                     *           ],
+                     *           "unplaced": []
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: unknown;
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    importProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "experience": {
+                 *         "employments": [
+                 *           {
+                 *             "kind": "job",
+                 *             "company": "Acme",
+                 *             "role": "Senior Backend Engineer",
+                 *             "achievements": [
+                 *               {
+                 *                 "claim": "Cut p99 checkout latency by 40%"
+                 *               }
+                 *             ]
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "imported": [
+                     *           "experience"
+                     *         ],
+                     *         "experience": {
+                     *           "employments_created": 1,
+                     *           "employments_matched": 0,
+                     *           "achievements_created": 1,
+                     *           "achievements_skipped": 0
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: unknown;
                     };
                 };
             };

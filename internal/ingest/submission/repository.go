@@ -243,7 +243,7 @@ func fromRow(row db.JobSubmission) Submission {
 		Remote:       row.Remote,
 		Description:  row.Description,
 		PostedAt:     pgconv.TimePtr(row.PostedAt),
-		Status:       row.Status,
+		Status:       Status(row.Status),
 		ReviewReason: row.ReviewReason,
 		ReviewedAt:   pgconv.TimePtr(row.ReviewedAt),
 		JobID:        pgconv.Int8Ptr(row.JobID),

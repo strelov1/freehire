@@ -97,6 +97,8 @@ var blocks = map[string][]string{
 		// coalescing); matchanalysis stays the prompt chain and the Analysis type.
 		"fitanalysis",
 		"hardconstraint", "hardconstraint/credentials", "headshot", "jevrank", "jobmatch",
+		// linkedinprofile reads a public LinkedIn profile into CV text for the onboarding.
+		"linkedinprofile",
 		"matchanalysis", "perioddate", "resume", "resumeextract",
 		// survey holds the candidate's self-reported segmentation answers. It states what a
 		// candidate IS, so it sits here; engage (layer 7) may import it, not the reverse.
@@ -162,7 +164,7 @@ var blocks = map[string][]string{
 	// computed in-process on the READ path (load.go), so the snapshot cannot carry them.
 	"ingest": {
 		"adzunadesc", "applyform", "atsboard", "atsdetect", "boardcatalog", "boardresolve",
-		"catalogstats", "contribution", "directapply", "employer", "ingestsched", "jdresolve", "linkimport",
+		"catalogstats", "contribution", "directapply", "employer", "events", "ingestsched", "jdresolve", "linkimport",
 		"linksource", "moderation", "pipeline", "rederive", "screeninganswers", "sources", "sources/aggregators", "sources/ats", "sources/kit", "sourcestats",
 		"submission", "sweep", "telegram",
 	},

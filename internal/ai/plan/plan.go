@@ -170,10 +170,10 @@ func DefaultConfig() Config {
 				ultra:   tierAllowance{daily: 180, unlimited: true},
 				enforce: true,
 			},
-			// Pro carries a real three a day rather than a fair-use guard: that ceiling is what Ultra is
+			// Pro carries a real ten a day rather than a fair-use guard: that ceiling is what Ultra is
 			// sold on. Ultra's figure guards the host (each attempt is a browser) and is unmeasured.
 			FeatureAutoApply: {
-				pro:     tierAllowance{daily: 3},
+				pro:     tierAllowance{daily: 10},
 				ultra:   tierAllowance{daily: 100, unlimited: true},
 				enforce: true,
 			},

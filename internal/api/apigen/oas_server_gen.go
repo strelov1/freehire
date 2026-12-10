@@ -644,6 +644,12 @@ type Handler interface {
 	//
 	// GET /stats/engagement
 	EngagementStats(ctx context.Context) (*EngagementStatsOK, error)
+	// EventSitemap implements eventSitemap operation.
+	//
+	// Every open event page's slug with its last crawl time, for the sitemap.
+	//
+	// GET /events/sitemap
+	EventSitemap(ctx context.Context) (*EventSitemapOK, error)
 	// ExcludeCompany implements excludeCompany operation.
 	//
 	// Adds the company to `excluded_companies`, creating a minimal profile when there is none. Repeating
@@ -652,6 +658,26 @@ type Handler interface {
 	//
 	// POST /me/profile/excluded-companies
 	ExcludeCompany(ctx context.Context, req *ExcludeCompanyRequest) (*ExcludeCompanyOK, error)
+	// ExportProfile implements exportProfile operation.
+	//
+	// The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep or to
+	// load back with `POST /me/profile/import`. Save the value of `data` as the import document. Three
+	// sections:
+	//
+	//  - `profile`: the job-search preferences (specializations, skills, seniorities, excluded skills,
+	//    sources and companies, job languages, location preferences).
+	//  - `about`: the profile text: headline, summary, total years, languages, certifications, education.
+	//  - `experience`: the experience bank: `employments` (each with its `achievements`) and `unplaced`
+	//    achievements. Every achievement carries its `provenance`.
+	//
+	// `profile` and `about` are left out when there is nothing in them; `experience` is present whenever
+	// it is asked for, empty lists included. In `about`, a field the user cleared on purpose comes as `""`
+	// or `[]`, so loading the document restores the clear. Unset text and total years are omitted, and
+	// unset lists are `null`. Contacts (name, email, phone, links) are never exported. `400` for an
+	// unknown section.
+	//
+	// GET /me/profile/export
+	ExportProfile(ctx context.Context, params ExportProfileParams) (*ExportProfileOK, error)
 	// FileProcessReport implements fileProcessReport operation.
 	//
 	// 409 when the caller already reported this kind.
@@ -924,6 +950,12 @@ type Handler interface {
 	//
 	// GET /employer/jobs/{slug}/outbound-clicks
 	GetEmployerVacancyOutboundClicks(ctx context.Context, params GetEmployerVacancyOutboundClicksParams) (*GetEmployerVacancyOutboundClicksOK, error)
+	// GetEvent implements getEvent operation.
+	//
+	// One event by slug, also after it is over (`closed_at` is then set). `404` when unknown.
+	//
+	// GET /events/{slug}
+	GetEvent(ctx context.Context, params GetEventParams) (*GetEventOK, error)
 	// GetInbox implements getInbox operation.
 	//
 	// `?body=1` returns each message's readable text inline and marks nothing read — that is the agent
@@ -1229,6 +1261,31 @@ type Handler interface {
 	//
 	// POST /company-feedback/{id}/hide
 	HideCompanyFeedback(ctx context.Context, params HideCompanyFeedbackParams) error
+	// ImportProfile implements importProfile operation.
+	//
+	// Send the export response's `data` object as the request body. You can send any subset of the three
+	// sections and any subset of the places and achievements. If you provide a `version`, it must be `1`.
+	//
+	//  - `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a list); a field
+	//    left out, or `null`, is kept. `location_preferences: null` clears it. Skills the skill dictionary
+	//    does not know are not saved and come back in `not_in_dictionary`.
+	//  - `experience` is additive: a place matches an existing one on company and role (only its blank
+	//    fields are filled). Achievement matching ignores case, punctuation and whitespace. Matched
+	//    achievements are skipped, and nothing is deleted. A large bank can be sent in several calls, and
+	//    repeating a call changes nothing. From the user's own session an achievement's `provenance` can
+	//    only lower its standing: one marked `agent_inferred` (or with an unknown label) stays out of CVs
+	//    until confirmed, any other is recorded as `manual`. Through an API key every imported achievement
+	//    is recorded as `agent_inferred`.
+	//  - `experience` is applied first, so a `profile.skills` list sent in the same call is the one that
+	//    stays (new achievements otherwise add their skills to the profile).
+	//
+	// Each section is applied on its own; `imported` lists those that landed and `failed` the reason for
+	// any that failed. If an experience or preferences write fails after applying some changes, those
+	// changes stay and the report identifies the failed section. The experience report also includes the
+	// counts. `400` for a malformed document, `413` past 300 places or 3000 achievements in one call.
+	//
+	// POST /me/profile/import
+	ImportProfile(ctx context.Context, req jx.Raw) (*ImportProfileOK, error)
 	// ImportWatchlist implements importWatchlist operation.
 	//
 	// Adds the companies the names identify and reports what it could not resolve.
@@ -1528,6 +1585,15 @@ type Handler interface {
 	//
 	// GET /employer/jobs
 	ListEmployerVacancies(ctx context.Context) (*ListEmployerVacanciesOK, error)
+	// ListEvents implements listEvents operation.
+	//
+	// Upcoming and running hackathons, conferences, CTFs and programming contests, crawled from public
+	// event platforms several times a day. The same event listed on two platforms appears once. Soonest
+	// first; `sort=deadline` orders by the nearest registration or CFP close still ahead. Repeat a facet
+	// param to OR its values (`kind=hackathon&kind=ctf`).
+	//
+	// GET /events
+	ListEvents(ctx context.Context, params ListEventsParams) (*ListEventsOK, error)
 	// ListExperience implements listExperience operation.
 	//
 	// Your employments and their evidence atoms.

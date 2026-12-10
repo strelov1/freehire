@@ -119,6 +119,10 @@ type Fields struct {
 	EducationLevel     string
 	EnglishLevel       string
 	ExperienceYearsMin *int
+	// HoursPerWeekMin/HoursPerWeekMax are the stated weekly hours (nil = open end or not
+	// stated); see jobderive.Derived.HoursPerWeekMin.
+	HoursPerWeekMin *int
+	HoursPerWeekMax *int
 
 	// ManualSalary is the manual salary (nil when none). Never derived; it takes
 	// precedence over the enriched salary.
@@ -213,6 +217,8 @@ func New(d Draft) (Job, error) {
 		EducationLevel:     der.EducationLevel,
 		EnglishLevel:       der.EnglishLevel,
 		ExperienceYearsMin: der.ExperienceYearsMin,
+		HoursPerWeekMin:    der.HoursPerWeekMin,
+		HoursPerWeekMax:    der.HoursPerWeekMax,
 
 		// Manual salary is carried verbatim, never derived.
 		ManualSalary: d.ManualSalary,
@@ -275,6 +281,8 @@ func (f Fields) UpsertParams() db.UpsertJobParams {
 		EducationLevel:     f.EducationLevel,
 		EnglishLevel:       f.EnglishLevel,
 		ExperienceYearsMin: pgconv.Int4(f.ExperienceYearsMin),
+		HoursPerWeekMin:    pgconv.Int4(f.HoursPerWeekMin),
+		HoursPerWeekMax:    pgconv.Int4(f.HoursPerWeekMax),
 	}
 	if f.SourceSalary != nil {
 		p.SalaryMinSource = pgconv.Int4(f.SourceSalary.Min)
@@ -345,6 +353,8 @@ func (f Fields) UpsertManualParams(actorID int64) db.UpsertManualJobParams {
 		EducationLevel:     f.EducationLevel,
 		EnglishLevel:       f.EnglishLevel,
 		ExperienceYearsMin: pgconv.Int4(f.ExperienceYearsMin),
+		HoursPerWeekMin:    pgconv.Int4(f.HoursPerWeekMin),
+		HoursPerWeekMax:    pgconv.Int4(f.HoursPerWeekMax),
 
 		SalaryMinManual:      pgconv.Int4(salMin),
 		SalaryMaxManual:      pgconv.Int4(salMax),
@@ -401,6 +411,8 @@ func (f Fields) UpdateManualParams(slug string, actorID int64) db.UpdateManualJo
 		EducationLevel:     f.EducationLevel,
 		EnglishLevel:       f.EnglishLevel,
 		ExperienceYearsMin: pgconv.Int4(f.ExperienceYearsMin),
+		HoursPerWeekMin:    pgconv.Int4(f.HoursPerWeekMin),
+		HoursPerWeekMax:    pgconv.Int4(f.HoursPerWeekMax),
 
 		ContentHash:         derived.ContentHash,
 		RoleFingerprint:     derived.RoleFingerprint,
@@ -448,6 +460,8 @@ func (f Fields) UpdateEmployerParams(slug string, actorID int64) db.UpdateEmploy
 		EducationLevel:     f.EducationLevel,
 		EnglishLevel:       f.EnglishLevel,
 		ExperienceYearsMin: pgconv.Int4(f.ExperienceYearsMin),
+		HoursPerWeekMin:    pgconv.Int4(f.HoursPerWeekMin),
+		HoursPerWeekMax:    pgconv.Int4(f.HoursPerWeekMax),
 
 		ContentHash:         derived.ContentHash,
 		RoleFingerprint:     derived.RoleFingerprint,
@@ -497,6 +511,8 @@ func (f Fields) InsertPrivateParams(createdBy int64) db.InsertPrivateJobParams {
 		EducationLevel:     f.EducationLevel,
 		EnglishLevel:       f.EnglishLevel,
 		ExperienceYearsMin: pgconv.Int4(f.ExperienceYearsMin),
+		HoursPerWeekMin:    pgconv.Int4(f.HoursPerWeekMin),
+		HoursPerWeekMax:    pgconv.Int4(f.HoursPerWeekMax),
 
 		ContentHash:         derived.ContentHash,
 		RoleFingerprint:     derived.RoleFingerprint,

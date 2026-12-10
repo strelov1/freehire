@@ -226,6 +226,8 @@ type AutoApplyQueue struct {
 	TailorFailedAt    pgtype.Timestamptz `json:"tailor_failed_at"`
 	CaptchaAttempts   int32              `json:"captcha_attempts"`
 	SubmitUncertainAt pgtype.Timestamptz `json:"submit_uncertain_at"`
+	PreviewVersion    int32              `json:"preview_version"`
+	PreviewedAt       pgtype.Timestamptz `json:"previewed_at"`
 }
 
 type BillingEvent struct {
@@ -879,6 +881,38 @@ type EnrichmentOutbox struct {
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 }
 
+type Event struct {
+	ID                 int64              `json:"id"`
+	Source             string             `json:"source"`
+	ExternalID         string             `json:"external_id"`
+	Slug               string             `json:"slug"`
+	Kind               string             `json:"kind"`
+	Title              string             `json:"title"`
+	URL                string             `json:"url"`
+	Summary            string             `json:"summary"`
+	Organizer          string             `json:"organizer"`
+	ImageUrl           string             `json:"image_url"`
+	StartsAt           pgtype.Timestamptz `json:"starts_at"`
+	EndsAt             pgtype.Timestamptz `json:"ends_at"`
+	Format             string             `json:"format"`
+	Location           string             `json:"location"`
+	City               string             `json:"city"`
+	Country            string             `json:"country"`
+	RegistrationEndsAt pgtype.Timestamptz `json:"registration_ends_at"`
+	CfpUrl             string             `json:"cfp_url"`
+	CfpEndsAt          pgtype.Timestamptz `json:"cfp_ends_at"`
+	Prize              string             `json:"prize"`
+	PrizeUsd           pgtype.Int8        `json:"prize_usd"`
+	Themes             []string           `json:"themes"`
+	Participants       pgtype.Int8        `json:"participants"`
+	NormTitle          string             `json:"norm_title"`
+	SourceRank         int16              `json:"source_rank"`
+	DuplicateOf        pgtype.Int8        `json:"duplicate_of"`
+	FirstSeenAt        pgtype.Timestamptz `json:"first_seen_at"`
+	LastSeenAt         pgtype.Timestamptz `json:"last_seen_at"`
+	ClosedAt           pgtype.Timestamptz `json:"closed_at"`
+}
+
 type ExperienceAtom struct {
 	ID           uuid.UUID          `json:"id"`
 	UserID       int64              `json:"user_id"`
@@ -1272,6 +1306,8 @@ type Job struct {
 	LivenessStrikes           int32              `json:"liveness_strikes"`
 	Team                      string             `json:"team"`
 	ApplicationUrl            string             `json:"application_url"`
+	HoursPerWeekMin           pgtype.Int4        `json:"hours_per_week_min"`
+	HoursPerWeekMax           pgtype.Int4        `json:"hours_per_week_max"`
 }
 
 type JobActivity struct {
@@ -1358,6 +1394,8 @@ type JobAll struct {
 	LivenessStrikes           int32              `json:"liveness_strikes"`
 	Team                      string             `json:"team"`
 	ApplicationUrl            string             `json:"application_url"`
+	HoursPerWeekMin           pgtype.Int4        `json:"hours_per_week_min"`
+	HoursPerWeekMax           pgtype.Int4        `json:"hours_per_week_max"`
 }
 
 type JobChange struct {
@@ -1509,7 +1547,9 @@ type JobRow struct {
 	// Department or team the source ATS files the posting under, verbatim and trimmed; empty when unstated.
 	Team string `json:"team"`
 	// Verified application destination; empty falls back to the source posting URL. Independent of ingest and liveness.
-	ApplicationUrl string `json:"application_url"`
+	ApplicationUrl  string      `json:"application_url"`
+	HoursPerWeekMin pgtype.Int4 `json:"hours_per_week_min"`
+	HoursPerWeekMax pgtype.Int4 `json:"hours_per_week_max"`
 }
 
 type JobSearchPing struct {
@@ -2271,6 +2311,17 @@ type User struct {
 	AutoApplyConfirmEach            bool               `json:"auto_apply_confirm_each"`
 	InterviewCalendarInvitesEnabled bool               `json:"interview_calendar_invites_enabled"`
 	InterviewSchedulingEnabledAt    pgtype.Timestamptz `json:"interview_scheduling_enabled_at"`
+}
+
+// Accounts active per UTC day, written on the first authenticated request of the day. Sign-up days are in users.created_at; query user_activity_days.
+type UserActiveDay struct {
+	UserID int64       `json:"user_id"`
+	Day    pgtype.Date `json:"day"`
+}
+
+type UserActivityDay struct {
+	UserID int64       `json:"user_id"`
+	Day    pgtype.Date `json:"day"`
 }
 
 type UserAvailability struct {

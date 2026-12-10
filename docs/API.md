@@ -24,6 +24,7 @@ Base URL: `https://freehire.me/api/v1`
 - [Jobs](#jobs)
 - [Fit](#fit)
 - [Companies](#companies)
+- [Events](#events)
 - [Search](#search)
 - [Company feedback](#company-feedback)
 - [Auth](#auth)
@@ -1631,6 +1632,90 @@ curl "https://freehire.me/api/v1/companies/<slug>/hiring"
     }
   }
 }
+```
+
+## Events
+
+Public reads of upcoming hackathons, conferences, CTFs and programming contests, crawled from public event platforms. Separate from jobs: an event has dates, a format and prizes, and its page keeps answering after it ends.
+
+### `GET /events`
+
+**Auth:** Public
+
+List upcoming tech events: hackathons, conferences, CTFs, contests.
+
+Upcoming and running hackathons, conferences, CTFs and programming contests, crawled from
+public event platforms several times a day. The same event listed on two platforms appears
+once. Soonest first; `sort=deadline` orders by the nearest registration or CFP close still
+ahead. Repeat a facet param to OR its values (`kind=hackathon&kind=ctf`).
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | string | no | Words to match in the title, organizer, themes and summary. (e.g. `ai`) |
+| `kind` | string | no | `hackathon`, `conference`, `ctf`, `contest` or `competition`; repeatable. |
+| `format` | string | no | `online`, `in_person` or `hybrid`; repeatable. |
+| `country` | string | no | Lowercase ISO alpha-2 country of the venue; repeatable. (e.g. `de`) |
+| `theme` | string | no | A theme as the source names it; repeatable. (e.g. `Machine Learning/AI`) |
+| `open_cfp` | string | no | `true` keeps only conferences whose call for papers is still open. |
+| `sort` | string | no | `start` (default) or `deadline`. |
+| `limit` | string | no | Page size, 1–100. (e.g. `20`) |
+| `offset` | string | no | Rows to skip. (e.g. `0`) |
+
+```bash
+curl "https://freehire.me/api/v1/events"
+```
+
+```json
+{
+  "data": [
+    {
+      "slug": "hack-canada-2027-1a2b3c4d",
+      "kind": "hackathon",
+      "title": "Hack Canada 2027",
+      "url": "https://hackcanada.org",
+      "source": "mlh",
+      "starts_at": "2027-01-08T22:00:00Z",
+      "ends_at": "2027-01-10T22:00:00Z",
+      "format": "in_person",
+      "location": "Toronto, Ontario",
+      "city": "Toronto",
+      "country": "ca",
+      "registration_ends_at": null,
+      "cfp_ends_at": null,
+      "prize_usd": null,
+      "themes": [
+        "Hardware"
+      ],
+      "participants": null,
+      "closed_at": null
+    }
+  ],
+  "meta": {
+    "total": 1,
+    "limit": 20,
+    "offset": 0
+  }
+}
+```
+
+### `GET /events/{slug}`
+
+**Auth:** Public
+
+Get one tech event.
+
+One event by slug, also after it is over (`closed_at` is then set). `404` when unknown.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `slug` | string | yes |  |
+
+```bash
+curl "https://freehire.me/api/v1/events/<slug>"
 ```
 
 ## Search
@@ -3822,6 +3907,149 @@ curl "https://freehire.me/api/v1/me/profile" -H "Authorization: Bearer $FREEHIRE
     "cv": null,
     "created_at": "2026-06-19T10:00:00Z",
     "updated_at": "2026-06-19T10:00:00Z"
+  }
+}
+```
+
+### `GET /me/profile/export`
+
+**Auth:** Session or API key
+
+Export your profile and experience bank as JSON.
+
+The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep
+or to load back with `POST /me/profile/import`. Save the value of `data` as the import
+document. Three sections:
+
+- `profile`: the job-search preferences (specializations, skills, seniorities, excluded
+skills, sources and companies, job languages, location preferences).
+- `about`: the profile text: headline, summary, total years, languages, certifications,
+education.
+- `experience`: the experience bank: `employments` (each with its `achievements`) and
+`unplaced` achievements. Every achievement carries its `provenance`.
+
+`profile` and `about` are left out when there is nothing in them; `experience` is present
+whenever it is asked for, empty lists included. In `about`, a field the user cleared on
+purpose comes as `""` or `[]`, so loading the document restores the clear. Unset text and
+total years are omitted, and unset lists are `null`. Contacts (name, email, phone, links)
+are never exported. `400` for an unknown section.
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sections` | string | no | Comma-separated sections to export: `profile`, `about`, `experience`. Default: all three. |
+
+```bash
+curl "https://freehire.me/api/v1/me/profile/export" -H "Authorization: Bearer $FREEHIRE_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "format": "freehire.profile",
+    "version": 1,
+    "exported_at": "2026-12-09T10:00:00Z",
+    "profile": {
+      "specializations": [
+        "backend"
+      ],
+      "skills": [
+        "go",
+        "postgresql"
+      ],
+      "seniorities": [
+        "senior"
+      ],
+      "excluded_skills": [],
+      "excluded_sources": [],
+      "excluded_companies": [],
+      "job_languages": [
+        "en"
+      ],
+      "location_preferences": {
+        "work_modes": [
+          "remote"
+        ]
+      }
+    },
+    "experience": {
+      "employments": [
+        {
+          "kind": "job",
+          "company": "Acme",
+          "role": "Senior Backend Engineer",
+          "start": {
+            "year": 2023,
+            "month": 2
+          },
+          "current": true,
+          "achievements": [
+            {
+              "claim": "Cut p99 checkout latency by 40%",
+              "metrics": [
+                "40%"
+              ],
+              "skills": [
+                "go"
+              ],
+              "provenance": "cv_import"
+            }
+          ]
+        }
+      ],
+      "unplaced": []
+    }
+  }
+}
+```
+
+### `POST /me/profile/import`
+
+**Auth:** Session or API key
+
+Import a profile and experience bank from JSON, whole or in parts.
+
+Send the export response's `data` object as the request body. You can send any subset of
+the three sections and any subset of the places and achievements. If you provide a
+`version`, it must be `1`.
+
+- `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a
+list); a field left out, or `null`, is kept. `location_preferences: null` clears it.
+Skills the skill dictionary does not know are not saved and come back in
+`not_in_dictionary`.
+- `experience` is additive: a place matches an existing one on company and role (only its
+blank fields are filled). Achievement matching ignores case, punctuation and whitespace.
+Matched achievements are skipped, and nothing is deleted. A large bank can be sent in several calls, and
+repeating a call changes nothing. From the user's own session an achievement's
+`provenance` can only lower its standing: one marked `agent_inferred` (or with an unknown
+label) stays out of CVs until confirmed, any other is recorded as `manual`. Through an API
+key every imported achievement is recorded as `agent_inferred`.
+- `experience` is applied first, so a `profile.skills` list sent in the same call is the
+one that stays (new achievements otherwise add their skills to the profile).
+
+Each section is applied on its own; `imported` lists those that landed and `failed` the
+reason for any that failed. If an experience or preferences write fails after applying some
+changes, those changes stay and the report identifies the failed section. The experience
+report also includes the counts. `400` for a malformed document, `413` past 300 places or
+3000 achievements in one call.
+
+```bash
+curl -X POST "https://freehire.me/api/v1/me/profile/import" -H "Authorization: Bearer $FREEHIRE_API_KEY" -H 'Content-Type: application/json' -d '{"experience":{"employments":[{"kind":"job","company":"Acme","role":"Senior Backend Engineer","achievements":[{"claim":"Cut p99 checkout latency by 40%"}]}]}}'
+```
+
+```json
+{
+  "data": {
+    "imported": [
+      "experience"
+    ],
+    "experience": {
+      "employments_created": 1,
+      "employments_matched": 0,
+      "achievements_created": 1,
+      "achievements_skipped": 0
+    }
   }
 }
 ```

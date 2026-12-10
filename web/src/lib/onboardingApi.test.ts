@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError, createApi } from './api';
 import { ONBOARDING_DAILY_LIMIT_MESSAGE } from './api-methods/onboarding';
+import { importFailure } from './onboardingRead';
 
 type Seen = { url?: string; init?: RequestInit };
 
@@ -50,6 +51,44 @@ describe('onboarding CV parse', () => {
     const err = await api.onboardingParseCv(big).catch((e: unknown) => e);
     expect((err as ApiError).status).toBe(413);
     expect(seen.url).toBeUndefined();
+  });
+});
+
+describe('onboarding LinkedIn import', () => {
+  it('posts the profile link as JSON and returns the read with the profile text', async () => {
+    const seen: Seen = {};
+    const api = createApi(answering(seen, 200, { data: { first_name: 'Ana', cv_text: 'Ana Lima\nEngineer' } }));
+    const parse = await api.onboardingParseLinkedIn('linkedin.com/in/ana');
+    expect(seen.url).toBe('/api/v1/onboarding/linkedin');
+    expect(seen.init?.method).toBe('POST');
+    expect(JSON.parse(seen.init?.body as string)).toEqual({ url: 'linkedin.com/in/ana' });
+    expect(parse.first_name).toBe('Ana');
+    expect(parse.cv_text).toBe('Ana Lima\nEngineer');
+  });
+
+  it('maps a 429 to the daily-limit error and keeps other refusals as worded', async () => {
+    const limited = await createApi(answering({}, 429, { error: 'rate limited' }))
+      .onboardingParseLinkedIn('linkedin.com/in/ana')
+      .catch((e: unknown) => e);
+    expect((limited as ApiError).message).toBe(ONBOARDING_DAILY_LIMIT_MESSAGE);
+    const refused = await createApi(answering({}, 422, { error: 'profile is private' }))
+      .onboardingParseLinkedIn('linkedin.com/in/ana')
+      .catch((e: unknown) => e);
+    expect((refused as ApiError).status).toBe(422);
+    expect((refused as ApiError).message).toBe('profile is private');
+  });
+
+  it('tells the daily limit apart from a proxy error page when the 429 carries no JSON', async () => {
+    const page = (status: number) =>
+      (() => Promise.resolve(new Response('<html>busy</html>', { status }))) as unknown as typeof fetch;
+    const limited = await createApi(page(429))
+      .onboardingParseLinkedIn('linkedin.com/in/ana')
+      .catch((e: unknown) => e);
+    expect(importFailure(limited)).toBe(ONBOARDING_DAILY_LIMIT_MESSAGE);
+    const broken = await createApi(page(502))
+      .onboardingParseLinkedIn('linkedin.com/in/ana')
+      .catch((e: unknown) => e);
+    expect(importFailure(broken)).toBe("We couldn't import that profile. Upload your CV as a PDF instead.");
   });
 });
 

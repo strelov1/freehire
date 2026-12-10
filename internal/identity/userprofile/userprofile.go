@@ -164,6 +164,19 @@ func (s *Service) ExcludeCompany(ctx context.Context, userID int64, slug string)
 	return s.repo.ExcludeCompany(ctx, userID, slug, maxExcludedCount)
 }
 
+// NormalizeExcludedCompanies checks a whole replacement list up front, so a caller replacing
+// the list can refuse it before touching the stored one: blanks are dropped, duplicates
+// folded, a slug past maxExcludedLen is ErrInvalidCompany and a list past maxExcludedCount is
+// ErrCompaniesFull.
+func NormalizeExcludedCompanies(slugs []string) ([]string, error) {
+	for _, raw := range slugs {
+		if len(strings.TrimSpace(raw)) > maxExcludedLen {
+			return nil, ErrInvalidCompany
+		}
+	}
+	return normalizeExcludedSet(slugs, maxExcludedLen, maxExcludedCount, ErrCompaniesFull)
+}
+
 // UnexcludeCompany restores one company. ErrNotFound when the caller has no profile; an
 // unlisted slug returns the profile unchanged.
 func (s *Service) UnexcludeCompany(ctx context.Context, userID int64, slug string) (Profile, error) {

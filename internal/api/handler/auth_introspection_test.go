@@ -42,7 +42,7 @@ func (f *introspectionFixture) ResolveOAuthGrantIdentity(_ context.Context, hash
 	}
 	return db.ResolveOAuthGrantIdentityRow{UserID: 42, ExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true}}, nil
 }
-func (f *introspectionFixture) GetUserTokenVersion(context.Context, int64) (int32, error) {
+func (f *introspectionFixture) ResolveSessionVersion(context.Context, db.ResolveSessionVersionParams) (int32, error) {
 	f.calls++
 	if f.failed {
 		return 0, errors.New("database unavailable")
