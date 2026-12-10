@@ -57,7 +57,8 @@ RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, 
 -- outcome the real submission would hit, so there is nothing a retry here would fix either.
 --
 -- A preview is reclaimed once stale (migration 0337): from an older resolver, or older than
--- the candidate's latest screening or banked answer. The ready notice is deduped per entry.
+-- the candidate's latest screening or banked answer. The claim drops it, as a retry does, so
+-- the refresh records ready_for_review again. The ready notice is deduped per entry.
 WITH claimable AS (
     SELECT q.id, q.user_id, q.job_id
     FROM auto_apply_queue q
@@ -78,7 +79,7 @@ WITH claimable AS (
     LIMIT sqlc.arg(batch_size)
 )
 UPDATE auto_apply_queue q
-SET claimed_at = now()
+SET claimed_at = now(), resolved_preview = NULL
 FROM claimable c
 JOIN jobs j ON j.id = c.job_id
 WHERE q.id = c.id
@@ -210,7 +211,8 @@ WITH updated AS (
     UPDATE auto_apply_queue q
     SET resolved_preview = sqlc.arg(resolved_preview),
         preview_version  = sqlc.arg(preview_version)::int,
-        previewed_at     = now(),
+        -- The claim time: answers are read after it, so one saved mid-preview stays newer.
+        previewed_at     = COALESCE(q.claimed_at, now()),
         claimed_at       = NULL,
         review_decision  = CASE WHEN sqlc.arg(no_questions)::boolean AND NOT usr.auto_apply_confirm_each THEN 'approved' END,
         reviewed_at      = CASE WHEN sqlc.arg(no_questions)::boolean AND NOT usr.auto_apply_confirm_each THEN now() END

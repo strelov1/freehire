@@ -443,7 +443,41 @@ func TestClaimAutoApplyPreviewBatch(t *testing.T) {
 		if rows := claim(); len(rows) != 1 || rows[0].ID != id {
 			t.Fatalf("claimed = %+v, want the stale entry", rows)
 		}
+		// Dropped on claim, so the refresh records ready_for_review again.
+		var cleared bool
+		if err := pool.QueryRow(ctx, "SELECT resolved_preview IS NULL FROM auto_apply_queue WHERE id = $1", id).Scan(&cleared); err != nil {
+			t.Fatal(err)
+		}
+		if !cleared {
+			t.Error("resolved_preview kept on a stale reclaim, want it dropped")
+		}
 	}
+
+	t.Run("an answer saved while the preview runs keeps it stale", func(t *testing.T) {
+		truncateAutoApplyQueue(t, pool)
+		user := insertUser(t, pool, "preview-mid-save@example.test")
+		job := insertJob(t, pool, "preview-mid-save")
+		id := insertTailoredAutoApplyQueueEntry(t, pool, user, job)
+		// The claim, then an answer saved before the preview is written.
+		if _, err := pool.Exec(ctx, "UPDATE auto_apply_queue SET claimed_at = now() - interval '1 minute' WHERE id = $1", id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := q.EnsureScreeningAnswersRow(ctx, user); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := q.SetAutoApplyResolvedPreview(ctx, SetAutoApplyResolvedPreviewParams{
+			ID: id, ResolvedPreview: []byte(`{"fields":[]}`), PreviewVersion: 2,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := q.ClaimAutoApplyPreviewBatch(ctx, ClaimAutoApplyPreviewBatchParams{PreviewVersion: 2, LeaseSeconds: 0, BatchSize: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 1 || rows[0].ID != id {
+			t.Fatalf("claimed = %+v, want the entry: its preview never saw the answer", rows)
+		}
+	})
 
 	t.Run("a preview from an older resolver is reclaimed", func(t *testing.T) {
 		claimStale(t, "preview-old-resolver@example.test", func(_, id int64) {
