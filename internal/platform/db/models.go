@@ -226,6 +226,8 @@ type AutoApplyQueue struct {
 	TailorFailedAt    pgtype.Timestamptz `json:"tailor_failed_at"`
 	CaptchaAttempts   int32              `json:"captcha_attempts"`
 	SubmitUncertainAt pgtype.Timestamptz `json:"submit_uncertain_at"`
+	PreviewVersion    int32              `json:"preview_version"`
+	PreviewedAt       pgtype.Timestamptz `json:"previewed_at"`
 }
 
 type BillingEvent struct {
