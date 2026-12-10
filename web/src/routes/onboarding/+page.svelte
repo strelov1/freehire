@@ -444,7 +444,7 @@
   <header class="flex flex-col gap-2 text-center">
     <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">Find the jobs your CV fits</h1>
     <p class="text-sm text-muted-foreground text-balance sm:text-base">
-      Drop your CV, answer three quick questions, and see matching open jobs. No account needed.
+      Import your LinkedIn or drop your CV, answer three quick questions, and see matching open jobs. No account needed.
     </p>
   </header>
 
