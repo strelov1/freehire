@@ -89,6 +89,10 @@
   {#if detailed}
     {#await loadReport() then { default: ATSReportView }}
       <ATSReportView {report} />
+    {:catch}
+      <p class="text-sm text-muted-foreground" role="alert">
+        The full report did not load. Close it and open it again to retry.
+      </p>
     {/await}
   {/if}
 </div>
