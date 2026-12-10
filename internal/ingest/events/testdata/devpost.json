@@ -1,0 +1,135 @@
+{
+ "hackathons": [
+  {
+   "id": 31572,
+   "title": "Codegeist 2026: Build with context. Ship with confidence.",
+   "displayed_location": {
+    "icon": "globe",
+    "location": "Online"
+   },
+   "open_state": "open",
+   "thumbnail_url": "//d112y698adiu2z.cloudfront.net/photos/production/challenge_thumbnails/005/624/479/datas/medium_square.png",
+   "analytics_identifier": "Codegeist 2026: Build with context. Ship with confidence. (31572)",
+   "url": "https://codegeist2026.devpost.com/",
+   "time_left_to_submission": "13 days left",
+   "submission_period_dates": "Oct 27 - Dec 22, 2026",
+   "themes": [
+    {
+     "id": 6,
+     "name": "Machine Learning/AI"
+    },
+    {
+     "id": 21,
+     "name": "Enterprise"
+    },
+    {
+     "id": 11,
+     "name": "Productivity"
+    }
+   ],
+   "prize_amount": "$<span data-currency-value>120,000</span>",
+   "prizes_counts": {
+    "cash": 7,
+    "other": 1
+   },
+   "registrations_count": 9136,
+   "featured": true,
+   "organization_name": "Atlassian",
+   "winners_announced": false,
+   "submission_gallery_url": "https://codegeist2026.devpost.com/project-gallery",
+   "start_a_submission_url": "https://codegeist2026.devpost.com/challenges/start_a_submission",
+   "invite_only": false,
+   "eligibility_requirement_invite_only_description": null,
+   "managed_by_devpost_badge": true
+  },
+  {
+   "id": 32026,
+   "title": "Open Agentic Web Challenge",
+   "displayed_location": {
+    "icon": "globe",
+    "location": "Online"
+   },
+   "open_state": "open",
+   "thumbnail_url": "//d112y698adiu2z.cloudfront.net/photos/production/challenge_thumbnails/005/839/029/datas/medium_square.png",
+   "analytics_identifier": "Open Agentic Web Challenge (32026)",
+   "url": "https://cognizant-agenticweb.devpost.com/",
+   "time_left_to_submission": "about 1 month left",
+   "submission_period_dates": "Nov 11, 2026 - Jan 11, 2027",
+   "themes": [
+    {
+     "id": 6,
+     "name": "Machine Learning/AI"
+    },
+    {
+     "id": 25,
+     "name": "Web"
+    },
+    {
+     "id": 13,
+     "name": "Social Good"
+    }
+   ],
+   "prize_amount": "$<span data-currency-value>10,000</span>",
+   "prizes_counts": {
+    "cash": 3,
+    "other": 1
+   },
+   "registrations_count": 4957,
+   "featured": true,
+   "organization_name": "Cognizant",
+   "winners_announced": false,
+   "submission_gallery_url": "https://cognizant-agenticweb.devpost.com/project-gallery",
+   "start_a_submission_url": "https://cognizant-agenticweb.devpost.com/challenges/start_a_submission",
+   "invite_only": false,
+   "eligibility_requirement_invite_only_description": null,
+   "managed_by_devpost_badge": false
+  },
+  {
+   "id": 31083,
+   "title": "QNX Global Hackathon",
+   "displayed_location": {
+    "icon": "globe",
+    "location": "Online"
+   },
+   "open_state": "open",
+   "thumbnail_url": "//d112y698adiu2z.cloudfront.net/photos/production/challenge_thumbnails/005/522/477/datas/medium_square.jpg",
+   "analytics_identifier": "QNX Global Hackathon (31083)",
+   "url": "https://qnx.devpost.com/",
+   "time_left_to_submission": "6 days left",
+   "submission_period_dates": "Nov 02 - Dec 15, 2026",
+   "themes": [
+    {
+     "id": 7,
+     "name": "IoT"
+    },
+    {
+     "id": 6,
+     "name": "Machine Learning/AI"
+    },
+    {
+     "id": 22,
+     "name": "Open Ended"
+    }
+   ],
+   "prize_amount": "$<span data-currency-value>50,000</span>",
+   "prizes_counts": {
+    "cash": 1,
+    "other": 0
+   },
+   "registrations_count": 4384,
+   "featured": false,
+   "organization_name": "QNX",
+   "winners_announced": false,
+   "submission_gallery_url": "https://qnx.devpost.com/project-gallery",
+   "start_a_submission_url": "https://qnx.devpost.com/challenges/start_a_submission",
+   "invite_only": false,
+   "eligibility_requirement_invite_only_description": null,
+   "managed_by_devpost_badge": true
+  }
+ ],
+ "meta": {
+  "total_count": 3,
+  "per_page": 9,
+  "fuzzy": false
+ }
+}

@@ -82,13 +82,7 @@ func Register(app *fiber.App, cfg Config) {
 	jobsH.recruiterContacts = cfg.RecruiterContacts != nil
 	statsH := newStatsHandlers(queries, cfg.Cache, cfg.Pool)
 	recentFeedH := newRecentFeedHandlers(cfg.RecentJobsFeed)
-	// A nil *Sampler in an interface is not a nil interface, so the 503 path needs the
-	// conversion skipped, not done.
-	var embedProgressSrc embedProgressSource
-	if cfg.EmbedProgress != nil {
-		embedProgressSrc = cfg.EmbedProgress
-	}
-	embedProgressH := newEmbedProgressHandlers(embedProgressSrc)
+	embedProgressH := newEmbedProgressHandlers(embedProgressFrom(cfg.EmbedProgress))
 	ogH := newOGHandlers(queries, cfg.Cache)
 	votesH := newVoteHandlers(queries, cfg.Pool)
 	companyWatchH := newCompanyWatchHandlers(queries)
@@ -394,6 +388,7 @@ func Register(app *fiber.App, cfg Config) {
 		jobsHandlers:                 jobsH,
 		searchHandlers:               searchH,
 		companiesHandlers:            companiesH,
+		eventsHandlers:               &eventsHandlers{queries: queries},
 		cvHandlers:                   cvH,
 		inboxHandlers:                inboxH,
 		recruiterContactHandlers:     &recruiterContactHandlers{queries: queries, plans: plans, finder: cfg.RecruiterContacts}}

@@ -153,3 +153,8 @@ export type InboxMessage = components['schemas']['InboxMessage'];
 export type EmailBody = components['schemas']['InboxEmail'];
 
 export type MyJobsFilter = 'all' | 'viewed' | 'saved' | 'applied' | 'board' | 'dismissed';
+
+/** A tech event (hackathon, conference, CTF, contest) — the /events pages. */
+export type TechEvent = components['schemas']['TechEvent'];
+/** One open event page for the sitemap. */
+export type TechEventSitemapEntry = components['schemas']['TechEventSitemapEntry'];

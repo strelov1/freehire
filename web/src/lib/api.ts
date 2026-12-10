@@ -14,6 +14,7 @@ import { ApiError, type Http, MovedError, openCoverLetterStream, toApiError } fr
 import { isEdgeChallenge, reloadForChallenge } from './edgeChallenge';
 import { jobsApi } from './api-methods/jobs';
 import { companiesApi } from './api-methods/companies';
+import { eventsApi } from './api-methods/events';
 import { mentorsApi } from './api-methods/mentors';
 import { insightsApi } from './api-methods/insights';
 import { authApi } from './api-methods/auth';
@@ -58,6 +59,7 @@ export type {
   InboxSource,
   InboxMessage,
   EmailBody,
+  TechEvent,
 } from './api-types';
 export {
   RESUME_MAX_MB,
@@ -154,6 +156,7 @@ export function createApi(
   return {
     ...jobsApi(http),
     ...companiesApi(http),
+    ...eventsApi(http),
     ...mentorsApi(http),
     ...insightsApi(http),
     ...authApi(http),
