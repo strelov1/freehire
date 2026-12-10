@@ -40,7 +40,7 @@ func New(apiKey, baseURL string, httpClient *http.Client) *Client {
 // RunResult is one run's terminal outcome.
 type RunResult struct {
 	ID     string
-	Status string // "completed", "failed", or "cancelled" once terminal
+	Status RunStatus
 	// Result is the agent's final report; empty until terminal, and empty if the run failed first.
 	Result       string
 	Error        string
@@ -50,9 +50,30 @@ type RunResult struct {
 	SessionID string
 }
 
-// terminalStatuses are the run states Wait stops polling on: every documented value except
-// queued/dispatching/running.
-var terminalStatuses = map[string]bool{"completed": true, "failed": true, "cancelled": true}
+// RunStatus is a run's state as the API reports it.
+type RunStatus string
+
+// The documented run states.
+const (
+	RunQueued      RunStatus = "queued"
+	RunDispatching RunStatus = "dispatching"
+	RunRunning     RunStatus = "running"
+	RunCompleted   RunStatus = "completed"
+	RunFailed      RunStatus = "failed"
+	RunCancelled   RunStatus = "cancelled"
+)
+
+// terminal reports whether Wait stops polling on s. A state the API adds later reads as not
+// terminal, so Wait keeps polling until its timeout rather than returning an unfinished run.
+func (s RunStatus) terminal() bool {
+	switch s {
+	case RunCompleted, RunFailed, RunCancelled:
+		return true
+	case RunQueued, RunDispatching, RunRunning:
+		return false
+	}
+	return false
+}
 
 // RunOptions carries CreateRun's optional per-run settings. The zero value (no workspace,
 // no attached files) is valid.
@@ -175,9 +196,9 @@ func (c *Client) UploadFile(ctx context.Context, uploadURL, contentType string, 
 
 // PollStatus reads a run's current status, the cheap target for repeated checks; GetResult
 // is the fuller, pricier fetch.
-func (c *Client) PollStatus(ctx context.Context, runID string) (status string, err error) {
+func (c *Client) PollStatus(ctx context.Context, runID string) (status RunStatus, err error) {
 	var resp struct {
-		Status string `json:"status"`
+		Status RunStatus `json:"status"`
 	}
 	if err := c.doJSON(ctx, http.MethodGet, "/runs/"+runID+"/status", nil, &resp); err != nil {
 		return "", err
@@ -188,12 +209,12 @@ func (c *Client) PollStatus(ctx context.Context, runID string) (status string, e
 // GetResult fetches a run's full summary; before a terminal status, Result/Error read empty.
 func (c *Client) GetResult(ctx context.Context, runID string) (RunResult, error) {
 	var resp struct {
-		ID           string  `json:"id"`
-		Status       string  `json:"status"`
-		Result       *string `json:"result"`
-		Error        *string `json:"error"`
-		TotalCostUsd string  `json:"totalCostUsd"`
-		SessionID    string  `json:"sessionId"`
+		ID           string    `json:"id"`
+		Status       RunStatus `json:"status"`
+		Result       *string   `json:"result"`
+		Error        *string   `json:"error"`
+		TotalCostUsd string    `json:"totalCostUsd"`
+		SessionID    string    `json:"sessionId"`
 	}
 	if err := c.doJSON(ctx, http.MethodGet, "/runs/"+runID, nil, &resp); err != nil {
 		return RunResult{}, err
@@ -227,7 +248,7 @@ func (c *Client) Wait(ctx context.Context, runID string, pollInterval, timeout t
 		if err != nil {
 			return RunResult{}, err
 		}
-		if terminalStatuses[status] {
+		if status.terminal() {
 			return c.GetResult(ctx, runID)
 		}
 		if time.Now().After(deadline) {

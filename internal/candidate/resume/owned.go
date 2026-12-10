@@ -13,11 +13,15 @@ import (
 	"github.com/strelov1/freehire/internal/platform/llm"
 )
 
-// Parse status values persisted on users.resume_extract_status.
+// ExtractState is a parse status persisted on users.resume_extract_status. The zero value
+// means no résumé is uploaded.
+type ExtractState string
+
+// The persisted parse statuses.
 const (
-	ExtractStatusPending = "pending"
-	ExtractStatusOK      = "ok"
-	ExtractStatusFailed  = "failed"
+	ExtractStatusPending ExtractState = "pending"
+	ExtractStatusOK      ExtractState = "ok"
+	ExtractStatusFailed  ExtractState = "failed"
 )
 
 const (
@@ -277,7 +281,7 @@ func DecodeOwned(blob []byte) Owned {
 
 // ExtractStatus is the wire-facing parse status for the current upload.
 type ExtractStatus struct {
-	Status string // pending | ok | failed | "" when no résumé
+	Status ExtractState
 	Detail string
 }
 
@@ -293,7 +297,7 @@ func ResolveExtractStatus(row db.GetUserResumeStructuredRow) ExtractStatus {
 		if row.ResumeExtractDetail.Valid {
 			detail = row.ResumeExtractDetail.String
 		}
-		return ExtractStatus{Status: row.ResumeExtractStatus.String, Detail: detail}
+		return ExtractStatus{Status: ExtractState(row.ResumeExtractStatus.String), Detail: detail}
 	}
 	if stampsEqual(row.ResumeStructuredUploadedAt, row.ResumeUploadedAt) && len(row.ResumeStructured) > 0 {
 		return ExtractStatus{Status: ExtractStatusOK}

@@ -325,7 +325,7 @@ func (h *resumeHandlers) extractStructuredResume(userID int64, text string, uplo
 // wireParseStatus is the parse status a client sees, and whether a structure is still owed.
 // A failure is reported as pending-structure (the retry may fill it).
 func wireParseStatus(es resume.ExtractStatus) (status string, pending bool) {
-	return es.Status, es.Status == resume.ExtractStatusPending || es.Status == resume.ExtractStatusFailed
+	return string(es.Status), es.Status == resume.ExtractStatusPending || es.Status == resume.ExtractStatusFailed
 }
 
 // resumeDataOK answers GetResume with the value as the Go type marshals it.
