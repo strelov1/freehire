@@ -179,6 +179,30 @@ describe('JobBoard — adding an application', () => {
     expect(screen.getByText('Role B')).toBeTruthy();
   });
 
+  it('refreshes a new application after an overlapping stage write settles', async () => {
+    const card = added('app-2', 'a-1', 'Role A');
+    const stale = Promise.withResolvers<{ items: MyJob[] }>();
+    const write = Promise.withResolvers<undefined>();
+    listMyJobs
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValueOnce({ items: [{ ...application, stage: 'offer' }, card] });
+    trackApplication.mockReturnValueOnce(write.promise);
+    render(JobBoard, { initial: [application], view: 'list' });
+
+    await addByLink('a-1');
+    await waitFor(() => expect(listMyJobs).toHaveBeenCalledTimes(1));
+    await fireEvent.change(screen.getByRole('combobox', { name: /stage for Backend Engineer/i }), {
+      target: { value: 'offer' },
+    });
+    expect(trackApplication).toHaveBeenCalledWith('app-1', { stage: 'offer' });
+    stale.resolve({ items: [application, card] });
+    write.resolve(undefined);
+
+    expect(await screen.findByText('Role A')).toBeTruthy();
+    expect(listMyJobs).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/board couldn't refresh/)).toBeNull();
+  });
+
   it('clears an earlier refresh failure once a later addition shows up', async () => {
     listMyJobs.mockRejectedValueOnce(new Error('down'));
     render(JobBoard, { initial: [application] });

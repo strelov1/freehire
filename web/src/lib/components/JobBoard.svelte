@@ -129,18 +129,21 @@
     return latestLoad;
   }
 
+  function reloadIfStale(quiet: boolean, verdict: () => LoadVerdict): Promise<boolean> | undefined {
+    const state = verdict();
+    if (state === 'fresh') return;
+    if (state === 'superseded') return latestLoad;
+    return order.waitForWrites().then(() => (verdict() === 'superseded' ? latestLoad : load(quiet)));
+  }
+
   async function fetchBoard(quiet: boolean, verdict: () => LoadVerdict): Promise<boolean> {
     if (!quiet) status = 'loading';
     try {
       // Untracked, or the effect that starts the first load re-runs with the drawer.
       const target = untrack(() => drawer.item);
       const rows = await fetchBoardRows(target ?? undefined);
-      const v = verdict();
-      if (v === 'superseded') return await latestLoad;
-      if (v === 'overtaken') {
-        if (!quiet) status = 'ready';
-        return false;
-      }
+      const reload = reloadIfStale(quiet, verdict);
+      if (reload) return reload;
       build(rows);
       if (target && drawer.item?.id === target.id) {
         const fresh = rowWhere((row) => row.id === target.id);
@@ -149,6 +152,8 @@
       }
       return true;
     } catch {
+      const reload = reloadIfStale(quiet, verdict);
+      if (reload) return reload;
       if (!quiet) status = 'error';
       return false;
     }
@@ -327,7 +332,11 @@
   // via getTrackedApplication) and calls this only to report the outcome — the mutation on
   // drawer.item belongs here, the same division applyStage/setStage already draw for stage.
   function applyAutoApplyReview(decision: 'approved' | 'declined') {
-    if (drawer.item) drawer.item.auto_apply_status = decision;
+    if (drawer.item) {
+      const done = order.beginWrite();
+      drawer.item.auto_apply_status = decision;
+      done();
+    }
   }
 
   async function applyStage(item: BoardItem, stage: string) {
@@ -393,24 +402,30 @@
   // Bound to the item rather than read from drawer.item: the editor also saves on teardown,
   // which on a close runs after drawer.item is already null.
   async function saveNotes(item: BoardItem, notes: string) {
+    const done = order.beginWrite();
     try {
       await api.trackApplication(item.id, { notes });
+      item.notes = notes;
     } catch (e) {
       // Saved on the way out (Escape, Back): the editor is gone, so the board says it.
       if (drawer.item?.id !== item.id) showError(format(s.notesFailed, { job: jobName(item) }));
       throw e;
+    } finally {
+      done();
     }
-    item.notes = notes;
   }
 
   // Shared by the card and drawer. Untracking clears progress and notes, so the
   // card leaves only after the server agrees. Each caller displays a failure in place.
   async function removeItem(item: MyJob) {
+    const done = order.beginWrite();
     try {
       await api.untrackApplication(item.id);
       void refreshAppliedCompanies();
     } catch {
       throw new Error(s.removeFailed);
+    } finally {
+      done();
     }
     const col = cardCol[item.id];
     if (col) {
