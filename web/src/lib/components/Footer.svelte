@@ -24,6 +24,7 @@
       title: 'Product',
       links: [
         { label: 'Jobs', href: resolve('/jobs') },
+        { label: 'Job map', href: resolve('/map') },
         { label: 'iPhone app', href: resolve('/app') },
         ...matchesLinks,
         { label: 'Companies', href: resolve('/companies') },
