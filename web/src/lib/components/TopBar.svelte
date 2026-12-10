@@ -28,7 +28,7 @@
   // Keep header hints static; animated role examples belong only to the homepage hero.
   // An event list searches events in place; an event's own page has no list to filter,
   // so its box navigates to the job feed like any other page and says so.
-  const eventList = $derived(page.route.id?.startsWith('/events') && page.route.id !== '/events/[slug]');
+  const eventList = $derived(page.route?.id?.startsWith('/events') && page.route?.id !== '/events/[slug]');
   const searchWording = $derived.by(() => {
     if (page.url.pathname === '/companies') return { placeholder: 'Search companies…', label: 'Search companies' };
     if (eventList) return { placeholder: 'Search events…', label: 'Search events' };

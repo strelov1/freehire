@@ -125,7 +125,7 @@
   // The events section has no job geography to scope: its country filter lives in its
   // own sidebar, and a launcher pick here would land on the job feed. Decided by route,
   // not by registration, so the trigger never flashes in before the view mounts.
-  const showLocation = $derived(!page.route.id?.startsWith('/events'));
+  const showLocation = $derived(!page.route?.id?.startsWith('/events'));
 
   // Fall back to the URL's `q` before the view registers (SSR + first paint), so a
   // shared /jobs?q=… link shows its query immediately.
