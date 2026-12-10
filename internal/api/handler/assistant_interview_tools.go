@@ -38,10 +38,10 @@ type interviewContext struct {
 	Stage string    `json:"application_stage"`
 	// Verdict and OverallScore set the tone (a marginal fit is a different conversation). Absent when no
 	// analysis is cached.
-	Verdict      string                 `json:"verdict,omitempty"`
-	OverallScore int                    `json:"overall_score,omitempty"`
-	Requirements []evidencedRequirement `json:"requirements"`
-	Invitation   *interviewInvitation   `json:"invitation,omitempty"`
+	Verdict      matchanalysis.FitVerdict `json:"verdict,omitempty"`
+	OverallScore int                      `json:"overall_score,omitempty"`
+	Requirements []evidencedRequirement   `json:"requirements"`
+	Invitation   *interviewInvitation     `json:"invitation,omitempty"`
 }
 
 // interviewInvitation is the employer's message, carrying its own warning. The flag is a field, not only
