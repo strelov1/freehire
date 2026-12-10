@@ -64,7 +64,7 @@
       (t) => t.trim(),
       () => null, // permission refused: the field still takes a paste
     );
-    if (text === null) return;
+    if (text === null || skipped) return; // refused, or the member skipped LinkedIn while it was read
     url = text;
     if (PROFILE.test(text)) onimport(text);
   }
