@@ -91,7 +91,7 @@
       <ATSReportView {report} />
     {:catch}
       <p class="text-sm text-muted-foreground" role="alert">
-        The full report did not load. Close it and open it again to retry.
+        The full report did not load. Open it again, or reload the page if it still fails.
       </p>
     {/await}
   {/if}
