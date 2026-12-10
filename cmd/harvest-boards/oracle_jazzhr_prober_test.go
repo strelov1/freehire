@@ -31,6 +31,34 @@ func TestOracleProbe(t *testing.T) {
 	}
 }
 
+// TestOracleProbeSiteAlias: Oracle answers an unknown siteNumber with its default site's jobs, so
+// a listing alone would pass an alias the catalogue later rejects on insert (and the -apply run
+// stops there). The probe must consult the tenant's site list and drop a site that is not active.
+func TestOracleProbeSiteAlias(t *testing.T) {
+	p := oracleProber{}
+	const host = "acme.fa.us2.oraclecloud.com"
+	listing := func(site string) string {
+		return "https://" + host + "/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&finder=findReqs;siteNumber=" + site + ",limit=1"
+	}
+	const sites = "https://" + host + "/hcmRestApi/resources/latest/recruitingCESites?onlyData=true&limit=200"
+	jobs := `{"items":[{"TotalJobsCount":7,"requisitionList":[{"Id":"1"}]}]}`
+	getter := fakeGetter{
+		listing("CX_1"):    jobs,
+		listing("cx"):      jobs, // Oracle serves the default site for an unknown name
+		listing("careers"): jobs,
+		sites:              `{"items":[{"SiteNumber":"CX_1","StatusCode":"ORA_ACTIVE"},{"SiteNumber":"careers","StatusCode":"ORA_INACTIVE"}],"hasMore":false}`,
+	}
+	if _, n, err := p.probe(context.Background(), getter, host+"/CX_1"); err != nil || n != 7 {
+		t.Errorf("active site: got n=%d err=%v, want 7,nil", n, err)
+	}
+	if _, n, err := p.probe(context.Background(), getter, host+"/cx"); err != nil || n != 0 {
+		t.Errorf("unlisted site: got n=%d err=%v, want 0,nil", n, err)
+	}
+	if _, n, err := p.probe(context.Background(), getter, host+"/careers"); err != nil || n != 0 {
+		t.Errorf("inactive site: got n=%d err=%v, want 0,nil", n, err)
+	}
+}
+
 func TestJazzHRProbe(t *testing.T) {
 	p := jazzhrProber{}
 	listing := `<html><body>
