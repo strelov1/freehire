@@ -190,7 +190,7 @@ func (r *Runner) RunNote(ctx context.Context, sess Session, reg *Registry, syste
 	}
 	writeCtx, cancel := persisting(ctx)
 	defer cancel()
-	if n := len(stored); n == 0 || stored[n-1].Role != RoleNote || string(stored[n-1].Content) != string(msg.Content) {
+	if n := len(stored); n == 0 || !sameNote(stored[n-1], note) {
 		if _, err := r.store.Append(writeCtx, sess.ID, msg); err != nil {
 			return r.fail(emit, err)
 		}
@@ -199,6 +199,17 @@ func (r *Runner) RunNote(ctx context.Context, sess Session, reg *Registry, syste
 		log.Printf("assistant: touch session %s: %v", sess.ID, err)
 	}
 	return r.runFromHistory(ctx, sess, reg, system, turn, emit)
+}
+
+// sameNote reports whether m is a status note carrying text. It compares the decoded text,
+// not the bytes: jsonb comes back from Postgres in its own formatting, so the stored bytes
+// never equal the freshly encoded ones.
+func sameNote(m Message, text string) bool {
+	if m.Role != RoleNote {
+		return false
+	}
+	var c noteContent
+	return json.Unmarshal(m.Content, &c) == nil && c.Text == text
 }
 
 // Continue resumes after a failed turn without appending another user message, which
@@ -497,9 +508,9 @@ func (r *Runner) history(ctx context.Context, sessionID uuid.UUID, system string
 }
 
 // trim keeps roughly the most recent limit messages, cutting at a block boundary so the
-// replayed prefix survives the provider's prompt cache (see historyBlock). It drops leading
-// tool results whose call was cut away (providers reject orphans) and closes any tool_use
-// with no tool_result (Bedrock rejects the next turn otherwise).
+// replayed prefix survives the provider's prompt cache (see historyBlock). closeDanglingToolCalls
+// then drops tool results whose call was cut away (providers reject orphans) and closes any
+// tool_use with no tool_result (Bedrock rejects the next turn otherwise).
 //
 // The caller must pass limit+historyBlock messages, else the cut is a no-op.
 func trim(msgs []Message, limit int) []Message {
@@ -510,9 +521,6 @@ func trim(msgs []Message, limit int) []Message {
 			cut++
 		}
 		msgs = msgs[cut:]
-	}
-	for len(msgs) > 0 && msgs[0].Role == RoleTool {
-		msgs = msgs[1:]
 	}
 	return closeDanglingToolCalls(msgs)
 }
