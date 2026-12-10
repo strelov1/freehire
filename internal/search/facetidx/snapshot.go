@@ -284,6 +284,7 @@ func (ix *Index) derive() {
 		ix.all.AddRange(0, uint64(ix.n))
 	}
 	ix.live = roaring.AndNot(roaring.AndNot(roaring.AndNot(ix.all, ix.closed), ix.dup), ix.deleted)
+	ix.cache = newEvalCache()
 	for _, f := range ix.fields {
 		f.cards = make([]uint32, len(f.bms))
 		f.valued = roaring.New()
