@@ -3833,7 +3833,8 @@ curl "https://freehire.me/api/v1/me/profile" -H "Authorization: Bearer $FREEHIRE
 Export your profile and experience bank as JSON.
 
 The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep
-or to load back with `POST /me/profile/import`. Three sections:
+or to load back with `POST /me/profile/import`. Save the value of `data` as the import
+document. Three sections:
 
 - `profile`: the job-search preferences (specializations, skills, seniorities, excluded
 skills, sources and companies, job languages, location preferences).
@@ -3844,9 +3845,9 @@ education.
 
 `profile` and `about` are left out when there is nothing in them; `experience` is present
 whenever it is asked for, empty lists included. In `about`, a field the user cleared on
-purpose comes as `""` or `[]` and a field never set as `null`, so loading the document back
-restores the clears. Contacts (name, email, phone, links) are never exported. `400` for an
-unknown section.
+purpose comes as `""` or `[]`, so loading the document restores the clear. Unset text and
+total years are omitted, and unset lists are `null`. Contacts (name, email, phone, links)
+are never exported. `400` for an unknown section.
 
 **Query parameters**
 
@@ -3924,16 +3925,17 @@ curl "https://freehire.me/api/v1/me/profile/export" -H "Authorization: Bearer $F
 
 Import a profile and experience bank from JSON, whole or in parts.
 
-Loads a document in the export's shape, whole or in parts: send any subset of the three
-sections, and any subset of the places and achievements.
+Send the export response's `data` object as the request body. You can send any subset of
+the three sections and any subset of the places and achievements. If you provide a
+`version`, it must be `1`.
 
 - `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a
 list); a field left out, or `null`, is kept. `location_preferences: null` clears it.
 Skills the skill dictionary does not know are not saved and come back in
 `not_in_dictionary`.
 - `experience` is additive: a place matches an existing one on company and role (only its
-blank fields are filled), an achievement already in the bank under any spelling is
-skipped, and nothing is deleted. So a large bank can be sent in several calls, and
+blank fields are filled). Achievement matching ignores case, punctuation and whitespace.
+Matched achievements are skipped, and nothing is deleted. A large bank can be sent in several calls, and
 repeating a call changes nothing. From the user's own session an achievement's
 `provenance` can only lower its standing: one marked `agent_inferred` (or with an unknown
 label) stays out of CVs until confirmed, any other is recorded as `manual`. Through an API
@@ -3942,8 +3944,9 @@ key every imported achievement is recorded as `agent_inferred`.
 one that stays (new achievements otherwise add their skills to the profile).
 
 Each section is applied on its own; `imported` lists those that landed and `failed` the
-reason for any that did not. When the bank fails midway, what it stored before the failure
-stays, and the report comes back with the counts. `400` for a malformed document, `413` past 300 places or
+reason for any that failed. If an experience or preferences write fails after applying some
+changes, those changes stay and the report identifies the failed section. The experience
+report also includes the counts. `400` for a malformed document, `413` past 300 places or
 3000 achievements in one call.
 
 ```bash

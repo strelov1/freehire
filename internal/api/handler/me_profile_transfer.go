@@ -32,7 +32,7 @@ import (
 
 const (
 	profileDocumentFormat  = "freehire.profile"
-	profileDocumentVersion = 1
+	profileDocumentVersion = "1"
 
 	sectionProfile    = "profile"
 	sectionAbout      = "about"
@@ -52,7 +52,7 @@ var profileSections = []string{sectionProfile, sectionAbout, sectionExperience}
 // out of an import is left alone.
 type profileDocument struct {
 	Format     string             `json:"format"`
-	Version    int                `json:"version"`
+	Version    json.RawMessage    `json:"version,omitempty"`
 	ExportedAt *time.Time         `json:"exported_at,omitempty"`
 	Profile    *profileSection    `json:"profile,omitempty"`
 	About      *aboutSection      `json:"about,omitempty"`
@@ -210,7 +210,7 @@ func parseProfileSections(raw string) (map[string]bool, error) {
 
 func (h *profileTransferHandlers) export(ctx context.Context, userID int64, sections map[string]bool) (profileDocument, error) {
 	at := h.now().UTC()
-	doc := profileDocument{Format: profileDocumentFormat, Version: profileDocumentVersion, ExportedAt: &at}
+	doc := profileDocument{Format: profileDocumentFormat, Version: json.RawMessage(profileDocumentVersion), ExportedAt: &at}
 	if sections[sectionProfile] {
 		p, err := h.profile.userProfile.Get(ctx, userID)
 		switch {
@@ -221,7 +221,11 @@ func (h *profileTransferHandlers) export(ctx context.Context, userID int64, sect
 		}
 	}
 	if sections[sectionAbout] {
-		doc.About = h.aboutOf(ctx, userID)
+		about, err := h.aboutOf(ctx, userID)
+		if err != nil {
+			return doc, err
+		}
+		doc.About = about
 	}
 	if sections[sectionExperience] {
 		bank, err := h.exportBank(ctx, userID)
@@ -252,32 +256,42 @@ func profileSectionOf(p userprofile.Profile) *profileSection {
 	return out
 }
 
-// aboutOf is the profile text as the profile read composes it: the candidate's own edits
-// over the current CV parse. A field the candidate cleared on purpose is exported empty ("" or
-// []) rather than left out, so loading the backup restores the clear; a field nobody set is
-// left out (null), so loading it keeps whatever is there. Nil when nothing is known.
-func (h *profileTransferHandlers) aboutOf(ctx context.Context, userID int64) *aboutSection {
-	out := &aboutSection{}
-	if cv := h.profile.structuredCV(ctx, userID); cv != nil {
-		p := cv.Professional
-		out.TotalYears, out.Languages, out.Certifications, out.Education = cv.TotalYears, p.Languages, p.Certifications, p.Education
-		if p.Headline != "" {
-			out.Headline = &p.Headline
-		}
-		if p.Summary != "" {
-			out.Summary = &p.Summary
-		}
+// aboutOf reads the current CV text and applies the candidate's own edits. A cleared
+// field is exported empty so restoring the document clears it again. A read failure
+// fails the export so it cannot return an incomplete backup as a successful result.
+func (h *profileTransferHandlers) aboutOf(ctx context.Context, userID int64) (*aboutSection, error) {
+	if h.profile.resume == nil {
+		return nil, nil
 	}
-	if h.profile.resume != nil {
-		if owned, err := h.profile.resume.CandidateOwned(ctx, userID); err == nil {
-			keepClears(out, owned)
-		}
+	cv, current, err := h.profile.resume.Structured(ctx, userID)
+	if err != nil {
+		return nil, err
 	}
+	if !current {
+		cv = resumeextract.Structured{}
+	}
+	owned, err := h.profile.resume.CandidateOwned(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	owned.ApplyBody(&cv)
+
+	out := &aboutSection{Languages: cv.Languages, Certifications: cv.Certifications, Education: cv.Education}
+	if cv.Headline != "" {
+		out.Headline = &cv.Headline
+	}
+	if cv.Summary != "" {
+		out.Summary = &cv.Summary
+	}
+	if owned.TotalYearsSet || cv.TotalYears > 0 {
+		out.TotalYears = &cv.TotalYears
+	}
+	keepClears(out, owned)
 	if out.Headline == nil && out.Summary == nil && out.TotalYears == nil &&
 		out.Languages == nil && out.Certifications == nil && out.Education == nil {
-		return nil
+		return nil, nil
 	}
-	return out
+	return out, nil
 }
 
 // keepClears turns the fields the candidate explicitly emptied into empty values.
@@ -389,6 +403,7 @@ func (h *profileTransferHandlers) importDocument(ctx context.Context, userID int
 		return err
 	}
 	var firstErr error
+	var wrotePreferences bool
 	// The bank goes first: each new achievement folds its skills into the search profile,
 	// and a profile.skills the document sends must have the last word.
 	if doc.Experience != nil {
@@ -404,11 +419,13 @@ func (h *profileTransferHandlers) importDocument(ctx context.Context, userID int
 		}
 	}
 	if doc.Profile != nil {
-		if unknown, err := h.importPreferences(ctx, userID, *doc.Profile); err != nil {
+		unknown, wrote, err := h.importPreferences(ctx, userID, *doc.Profile)
+		wrotePreferences = wrote
+		report.NotInDictionary = unknown
+		if err != nil {
 			firstErr = cmp.Or(firstErr, fail(sectionProfile, err))
 		} else {
 			report.Imported = append(report.Imported, sectionProfile)
-			report.NotInDictionary = unknown
 		}
 	}
 	if doc.About != nil {
@@ -419,9 +436,8 @@ func (h *profileTransferHandlers) importDocument(ctx context.Context, userID int
 			report.Truncated = truncated
 		}
 	}
-	// Nothing landed: a plain failed call. A bank that failed midway has still written what
-	// came before the failure, so then the report goes back, saying what was stored.
-	if len(report.Imported) == 0 && !report.Experience.wroteAny() && firstErr != nil {
+	// Preserve the report if any writes landed, including partially written sections.
+	if len(report.Imported) == 0 && !wrotePreferences && !report.Experience.wroteAny() && firstErr != nil {
 		return profileImportReport{}, firstErr
 	}
 	return report, nil
@@ -442,8 +458,8 @@ func validateProfileDocument(doc profileDocument) error {
 	if doc.Format != "" && doc.Format != profileDocumentFormat {
 		return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("format must be %q", profileDocumentFormat))
 	}
-	if doc.Version > profileDocumentVersion {
-		return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("version %d is newer than this server reads (%d)", doc.Version, profileDocumentVersion))
+	if len(doc.Version) > 0 && string(doc.Version) != profileDocumentVersion {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("version must be %s", profileDocumentVersion))
 	}
 	if doc.Profile == nil && doc.About == nil && doc.Experience == nil {
 		return fiber.NewError(fiber.StatusBadRequest, "nothing to import: send at least one of profile, about, experience")
@@ -482,9 +498,9 @@ func restoreEntries(s experienceSection) []experience.RestoreEntry {
 
 // importPreferences is the guarded read-modify-write of the preferences row, then the
 // excluded-companies list, which has its own writer.
-func (h *profileTransferHandlers) importPreferences(ctx context.Context, userID int64, in profileSection) ([]string, error) {
+func (h *profileTransferHandlers) importPreferences(ctx context.Context, userID int64, in profileSection) ([]string, bool, error) {
 	if h.profile == nil || h.profile.userProfile == nil {
-		return nil, unavailable("the saved profile")
+		return nil, false, unavailable("the saved profile")
 	}
 	// The excluded companies are written one by one after the row; checking the whole list
 	// first keeps a refused list from leaving the stored one half replaced.
@@ -492,7 +508,7 @@ func (h *profileTransferHandlers) importPreferences(ctx context.Context, userID 
 	if in.ExcludedCompanies != nil {
 		var err error
 		if companies, err = userprofile.NormalizeExcludedCompanies(in.ExcludedCompanies); err != nil {
-			return nil, profileError(err)
+			return nil, false, profileError(err)
 		}
 	}
 	var unknown []string
@@ -504,14 +520,14 @@ func (h *profileTransferHandlers) importPreferences(ctx context.Context, userID 
 		}
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if in.ExcludedCompanies != nil {
 		if err := h.replaceExcludedCompanies(ctx, userID, companies); err != nil {
-			return nil, err
+			return unknown, true, err
 		}
 	}
-	return unknown, nil
+	return unknown, true, nil
 }
 
 func (h *profileTransferHandlers) importPreferencesOnce(ctx context.Context, userID int64, in profileSection) ([]string, error) {
