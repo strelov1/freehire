@@ -106,7 +106,7 @@ func boardProviders(reg map[string]sources.Source) []string {
 //
 // Per SOURCE because one `source = ANY(...) ORDER BY id LIMIT n` defeats its keyset: the
 // planner bitmap-scans every aggregator's postings and sorts, so each page re-scans the set.
-// One source walks jobs_source_id_open_idx in id order and stops at LIMIT. Progress is logged
+// One source walks jobs_source_id_open_cover_idx in id order and stops at LIMIT. Progress is logged
 // per source so a long run is distinguishable from a hang.
 func crosscheckAll(ctx context.Context, q *db.Queries, aggregators, boards []string, rep *report) error {
 	for i, source := range aggregators {

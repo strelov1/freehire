@@ -1,0 +1,25 @@
+[
+ {
+  "name": "HalfStack Phoenix",
+  "url": "https://halfstackconf.com/phoenix",
+  "startDate": "2027-02-05",
+  "endDate": "2027-02-05",
+  "city": "Phoenix, AZ",
+  "country": "U.S.A.",
+  "online": false,
+  "locales": "EN",
+  "cocUrl": "https://halfstackconf.com/code-of-conduct",
+  "twitter": "@halfstackconf"
+ },
+ {
+  "name": "JavaLand",
+  "url": "https://www.javaland.eu",
+  "startDate": "2027-03-01",
+  "endDate": "2027-03-03",
+  "city": "Rust",
+  "country": "Germany",
+  "online": true,
+  "locales": "EN,DE",
+  "discountCode": "confs.tech"
+ }
+]

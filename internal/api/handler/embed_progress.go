@@ -26,6 +26,15 @@ type embedProgressHandlers struct {
 	pingInterval time.Duration
 }
 
+// embedProgressFrom hands the configured sampler to the routes. A nil *Sampler in an
+// interface is not a nil interface, so the 503 path needs the conversion skipped, not done.
+func embedProgressFrom(s *embedprogress.Sampler) embedProgressSource {
+	if s == nil {
+		return nil
+	}
+	return s
+}
+
 func newEmbedProgressHandlers(source embedProgressSource) *embedProgressHandlers {
 	return &embedProgressHandlers{source: source, pingInterval: sseKeepalive}
 }
