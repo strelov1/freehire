@@ -188,12 +188,16 @@ WITH observable AS (
        AND ae.retracted_at IS NULL
        AND ae.company_slug <> ''
        AND ae.application_id IS NOT NULL
-
-
-
-
-
-
+       -- A private job is one a user added themselves (a pasted JD, or a link only the generic
+       -- scrape could read), and its company is whatever they typed. An application to one says
+       -- nothing verifiable about that employer, so it is left out of this public rollup on both
+       -- sides. It still counts in the applicant's own figures (GetUserResponseRate), which do
+       -- not read this table.
+       -- The posting is reached through the application, never through ae.job_id, for the
+       -- reason given above; a pruned posting (NULL job_id) was a catalogue job and stays in.
+       AND NOT EXISTS (SELECT 1 FROM applications a
+                         JOIN jobs j ON j.id = a.job_id
+                        WHERE a.id = ae.application_id AND j.is_private)
        AND (EXISTS (SELECT 1 FROM gmail_connections gc
                      WHERE gc.user_id = ae.user_id AND gc.status = 'connected' AND gc.email <> '')
          OR EXISTS (SELECT 1 FROM mailboxes mb WHERE mb.user_id = ae.user_id))
@@ -256,7 +260,10 @@ SELECT
 -- median days-to-reply, and the personal side serves no time-based metric (see design.md
 -- - Non-Goals).
 WITH observable AS (
-    SELECT ae.application_id
+    SELECT ae.application_id,
+           EXISTS (SELECT 1 FROM applications a
+                     JOIN jobs j ON j.id = a.job_id
+                    WHERE a.id = ae.application_id AND j.is_private) AS is_private
       FROM application_events ae
      WHERE ae.kind = 'applied'
        AND ae.retracted_at IS NULL
@@ -269,12 +276,19 @@ WITH observable AS (
 )
 SELECT
     count(*)::int AS applications,
-    count(*) FILTER (
-        WHERE EXISTS (SELECT 1 FROM application_events r
-                       WHERE r.application_id = o.application_id
-                         AND r.kind          = 'employer_reply'
-                         AND r.retracted_at IS NULL)
-    )::int AS answered
+    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM application_events r
+                                    WHERE r.application_id = o.application_id
+                                      AND r.kind          = 'employer_reply'
+                                      AND r.retracted_at IS NULL))::int AS answered,
+    -- The same two counts without private jobs: the share of these figures the public
+    -- rollup (ComputeInsightsCompanyResponse) holds, which is what the serving layer must
+    -- subtract from the global total, not the full counts above.
+    count(*) FILTER (WHERE NOT o.is_private)::int AS public_applications,
+    count(*) FILTER (WHERE NOT o.is_private
+                       AND EXISTS (SELECT 1 FROM application_events r
+                                    WHERE r.application_id = o.application_id
+                                      AND r.kind          = 'employer_reply'
+                                      AND r.retracted_at IS NULL))::int AS public_answered
   FROM observable o;
 
 -- ---------------------------------------------------------------------------

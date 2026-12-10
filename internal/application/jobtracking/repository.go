@@ -569,7 +569,10 @@ func (r *QueriesRepository) ReplyRateCounts(ctx context.Context, userID int64) (
 
 	you = userjob.ReplyRateSide{Applications: int64(youRow.Applications), Answered: int64(youRow.Answered)}
 	globalTotal := userjob.ReplyRateSide{Applications: int64(globalRow.Applications), Answered: int64(globalRow.Answered)}
-	global = userjob.ExcludeCallerFromGlobal(you, globalTotal)
+	// The rollup leaves private-job applications out, so only the caller's public share is
+	// in it to be subtracted; `you` keeps every application they track.
+	youInGlobal := userjob.ReplyRateSide{Applications: int64(youRow.PublicApplications), Answered: int64(youRow.PublicAnswered)}
+	global = userjob.ExcludeCallerFromGlobal(youInGlobal, globalTotal)
 	return you, global, nil
 }
 
