@@ -39,6 +39,7 @@ const h = vi.hoisted(() => ({
     catalogScale: vi.fn(),
     completeOnboarding: vi.fn(),
     putResume: vi.fn(),
+    oauthProviders: vi.fn(),
     listViewedSlugs: async () => [],
     listSavedSlugs: async () => [],
     listDismissedSlugs: async () => [],
@@ -99,6 +100,7 @@ beforeEach(() => {
   });
   h.api.completeOnboarding.mockResolvedValue(undefined);
   h.api.putResume.mockResolvedValue({ enabled: true, present: true });
+  h.api.oauthProviders.mockResolvedValue([]);
   h.draft.load.mockResolvedValue(null);
   h.draft.save.mockResolvedValue(undefined);
   h.draft.clear.mockResolvedValue(undefined);
@@ -118,6 +120,45 @@ describe('/onboarding', () => {
     expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
     await Promise.resolve();
     expect(h.gotoPath).not.toHaveBeenCalled();
+  });
+
+  it('offers sign-in with LinkedIn first, coming back here, and the CV after a skip', async () => {
+    h.api.oauthProviders.mockResolvedValue(['google', 'linkedin']);
+    render(Page);
+    const signIn = await screen.findByRole('link', { name: /Continue with LinkedIn/ });
+    const url = new URL(signIn.getAttribute('href') ?? '', 'http://x');
+    expect(url.pathname).toBe('/api/v1/auth/oauth/linkedin/start');
+    expect(url.searchParams.get('returnTo')).toBe('/onboarding');
+    expect(screen.queryByRole('button', { name: 'Choose a PDF' })).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByRole('heading', { name: 'LinkedIn skipped' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
+  });
+
+  it('keeps the CV retry visible after skipping LinkedIn and a failed upload', async () => {
+    h.api.oauthProviders.mockResolvedValue(['linkedin']);
+    const upload = Promise.withResolvers<never>();
+    h.api.onboardingParseCv.mockReturnValueOnce(upload.promise);
+    render(Page);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
+    await dropCv();
+    expect(screen.queryByRole('button', { name: 'Choose a PDF' })).toBeNull();
+
+    upload.reject(new Error('upload failed'));
+
+    expect(await screen.findByRole('heading', { name: 'LinkedIn skipped' })).toBeTruthy();
+    expect(screen.getByText("We couldn't read that file. Try a PDF with selectable text.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
+  });
+
+  it('goes straight to the CV for a visitor signed in already', async () => {
+    session.set('id', 7);
+    h.api.oauthProviders.mockResolvedValue(['linkedin']);
+    render(Page);
+    expect(await screen.findByRole('heading', { name: 'Signed in' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Continue with LinkedIn/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
   });
 
   it('offers an existing account a way to sign in from the first step', () => {
