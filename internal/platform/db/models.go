@@ -2273,6 +2273,12 @@ type User struct {
 	InterviewSchedulingEnabledAt    pgtype.Timestamptz `json:"interview_scheduling_enabled_at"`
 }
 
+// Accounts active per UTC day (any authenticated request). Source for DAU/WAU/MAU and retention.
+type UserActiveDay struct {
+	UserID int64       `json:"user_id"`
+	Day    pgtype.Date `json:"day"`
+}
+
 type UserAvailability struct {
 	ID        int64              `json:"id"`
 	UserID    int64              `json:"user_id"`

@@ -37,6 +37,7 @@ ORDER BY created_at DESC;
 -- A key in use is the account in use, so the same statement keeps users.last_active_at
 -- current (at most once a day), as GetUserTokenVersion does for a session: optional
 -- mail stops after 180 idle days (mail_recipient, migration 0247).
+-- It also records today's row in user_active_days (DAU/WAU/MAU), unthrottled.
 --
 -- A banned owner's keys do not authenticate (and are not touched). OAuth grants need no
 -- such clause: they die with the ban's token_version bump (AuthenticateOAuthGrant).
@@ -52,6 +53,10 @@ WITH k AS (
     UPDATE users SET last_active_at = now()
     FROM k
     WHERE users.id = k.user_id AND users.last_active_at < now() - interval '1 day'
+), active_day AS (
+    INSERT INTO user_active_days (user_id, day)
+    SELECT k.user_id, (now() AT TIME ZONE 'UTC')::date FROM k
+    ON CONFLICT DO NOTHING
 )
 SELECT k.user_id, k.scope, k.id FROM k;
 

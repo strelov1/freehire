@@ -89,7 +89,9 @@ WHERE id = $1;
 --
 -- The same statement stamps last_active_at, at most once a day, because this is the
 -- one place every signed-in request passes; mail_recipient (migration 0247) reads it
--- to stop optional mail to people who have not used freehire in 180 days.
+-- to stop optional mail to people who have not used freehire in 180 days. It also
+-- records today's row in user_active_days (DAU/WAU/MAU), not throttled by
+-- last_active_at: a 24-hour throttle would skip days, including the sign-up day.
 --
 -- A banned account returns no row, which every caller already reads as "session revoked"
 -- (middleware.resolveSession, the introspection endpoint) or, at sign-in, as a refusal
@@ -98,6 +100,11 @@ WHERE id = $1;
 WITH seen AS (
     UPDATE users AS su SET last_active_at = now()
     WHERE su.id = $1 AND su.banned_at IS NULL AND su.last_active_at < now() - interval '1 day'
+), active_day AS (
+    INSERT INTO user_active_days (user_id, day)
+    SELECT u.id, (now() AT TIME ZONE 'UTC')::date FROM users AS u
+    WHERE u.id = $1 AND u.banned_at IS NULL
+    ON CONFLICT DO NOTHING
 )
 SELECT u.token_version
 FROM users AS u

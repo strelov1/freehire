@@ -28,6 +28,10 @@ WITH g AS (
     UPDATE users AS su SET last_active_at = now()
     FROM g
     WHERE su.id = g.user_id AND su.last_active_at < now() - interval '1 day'
+), active_day AS (
+    INSERT INTO user_active_days (user_id, day)
+    SELECT g.user_id, (now() AT TIME ZONE 'UTC')::date FROM g
+    ON CONFLICT DO NOTHING
 )
 SELECT g.user_id, g.resource FROM g
 `
@@ -48,7 +52,8 @@ type AuthenticateOAuthGrantRow struct {
 // current one (a mismatch means LogoutAll or a password change ran since). No row
 // covers unknown, expired, and revoked-by-version-bump alike; the caller reads
 // that as 401, same as AuthenticateAPIKey's contract. It also keeps
-// users.last_active_at current, as AuthenticateAPIKey does.
+// users.last_active_at current and records today's user_active_days row, as
+// AuthenticateAPIKey does.
 //
 // endpoint is the MCP resource PATH the caller serves, or NULL for a caller that
 // is not an MCP endpoint (REST). A grant bound to a different path does not
