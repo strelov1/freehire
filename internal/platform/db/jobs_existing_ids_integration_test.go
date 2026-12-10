@@ -334,6 +334,43 @@ func TestExistingExternalIDsTreatsNullHydratedAtAsStale(t *testing.T) {
 	}
 }
 
+// A job with no activity row at all reads as never hydrated, exactly as a NULL hydrated_at does:
+// withheld in its slot, not dropped from the set for good and not counted fresh.
+func TestExistingExternalIDsTreatsMissingActivityAsStale(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+	truncate(t, pool)
+
+	if _, err := ingestUpsert(ctx, q, ingestParams("acme:orphan", "Engineer")); err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM job_activity`); err != nil {
+		t.Fatalf("drop activity: %v", err)
+	}
+
+	read := func(slot int64) []string {
+		t.Helper()
+		rows, err := q.ExistingExternalIDs(ctx, ExistingExternalIDsParams{
+			Source:            "greenhouse",
+			HydrationCutoff:   farFuture(),
+			BodyRefreshCutoff: pgtype.Timestamptz{Time: time.Now().AddDate(0, 0, -45), Valid: true},
+			BodyRefreshSlices: 1,
+			BodyRefreshSlot:   slot,
+		})
+		if err != nil {
+			t.Fatalf("ExistingExternalIDs: %v", err)
+		}
+		return seenIDs(rows)
+	}
+	if ids := read(0); len(ids) != 0 {
+		t.Errorf("in slot: ids = %v, want none (no activity row is stale, not fresh)", ids)
+	}
+	if ids := read(-1); !slices.Equal(ids, []string{"acme:orphan"}) {
+		t.Errorf("refresh disabled: ids = %v, want acme:orphan (the row is still seen)", ids)
+	}
+}
+
 // The slice is the cost bound: a run takes one slot, and a stale row outside it stays seen. The
 // test asserts the partition rather than which slot a given id lands in — hashtext's values are
 // not ours to predict — by walking every slot and requiring each row to be withheld by exactly
