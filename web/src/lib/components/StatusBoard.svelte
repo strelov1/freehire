@@ -110,11 +110,10 @@
   const SECTION_PANEL_ID = 'status-section-panel';
   let activeSection = $state<'site' | 'fleet'>('site');
 
-  // Worst-first, then alphabetical — problem providers surface at the top.
-  const providers = $derived(
-    [...(status?.providers ?? [])].sort(
-      (a, b) => SEVERITY[b.status] - SEVERITY[a.status] || a.provider.localeCompare(b.provider),
-    ),
+  const visibleProviders = $derived(
+    (status?.providers ?? [])
+      .filter((provider) => provider.status !== 'down')
+      .sort((a, b) => SEVERITY[b.status] - SEVERITY[a.status] || a.provider.localeCompare(b.provider)),
   );
   function boardPercent(healthy: number, total: number): number | null {
     if (total <= 0) return null;
@@ -124,7 +123,7 @@
   // Kind chips: only kinds present in the data, each with its live count.
   const kindCounts = $derived.by(() => {
     const counts: Partial<Record<ProviderKind, number>> = {};
-    for (const p of providers) counts[p.kind] = (counts[p.kind] ?? 0) + 1;
+    for (const p of visibleProviders) counts[p.kind] = (counts[p.kind] ?? 0) + 1;
     return KIND_ORDER.filter((k) => counts[k]).map((k) => ({ kind: k, count: must(counts[k]) }));
   });
 
@@ -135,7 +134,7 @@
   let query = $state('');
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    return providers.filter((p) => {
+    return visibleProviders.filter((p) => {
       if (kind !== 'all' && p.kind !== kind) return false;
       if (!q) return true;
       return p.provider.toLowerCase().includes(q) || sourceLabel(p.provider).toLowerCase().includes(q);
@@ -225,7 +224,7 @@
         <div class="min-w-0">
           <p class="text-base leading-tight font-medium break-words">{OVERALL_HEADLINE[status.overall]}</p>
           <p class="mt-1 text-sm text-muted-foreground">
-            {nf.format(providers.length)} provider{providers.length === 1 ? '' : 's'} monitored
+            {nf.format(status.providers.length)} provider{status.providers.length === 1 ? '' : 's'} monitored
           </p>
         </div>
       </div>
@@ -244,8 +243,10 @@
           </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
         </div>
 
-        {#if providers.length === 0}
+        {#if status.providers.length === 0}
           <p class="mt-6 text-sm text-muted-foreground">No providers have run yet.</p>
+        {:else if visibleProviders.length === 0}
+          <p class="mt-6 text-sm text-muted-foreground">No operational or degraded providers.</p>
         {:else}
           <label class="mt-6 block">
             <span class="sr-only">Filter providers by name</span>
@@ -260,7 +261,7 @@
 
           {#if kindCounts.length > 1}
             <div class="mt-3 flex flex-wrap gap-2">
-              {@render kindChip('all', `All ${nf.format(providers.length)}`)}
+              {@render kindChip('all', `All ${nf.format(visibleProviders.length)}`)}
               {#each kindCounts as kc (kc.kind)}
                 {@render kindChip(kc.kind, `${KIND_LABEL[kc.kind]} ${nf.format(kc.count)}`)}
               {/each}
