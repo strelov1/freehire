@@ -142,3 +142,11 @@ func TestRenderPublishesOneSeriesPerAlias(t *testing.T) {
 		t.Errorf("HELP for freehire_llm_probe_ok appears %d times, want 1:\n%s", n, out)
 	}
 }
+
+// OpenAI rejects response_format json_object unless a message contains "json"; the probe
+// would report a healthy OpenAI alias as refusing every question.
+func TestProbePromptNamesJSON(t *testing.T) {
+	if !strings.Contains(strings.ToLower(probePrompt), "json") {
+		t.Fatalf("probePrompt %q must contain the word json", probePrompt)
+	}
+}
