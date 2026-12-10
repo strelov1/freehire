@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -48,5 +50,5 @@ func applyPendingActionable(info db.GetNudgeForDeliveryRow, stage string) bool {
 	if info.HasNotificationSettings && !info.NotificationsEnabled {
 		return false
 	}
-	return info.JobOpen && info.ApplicationExists && stage == "preparing" && !info.AppliedAt.Valid
+	return info.JobOpen && info.ApplicationExists && userjob.Stage(stage) == userjob.StagePreparing && !info.AppliedAt.Valid
 }
