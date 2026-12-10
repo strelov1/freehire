@@ -67,11 +67,15 @@ func (h *resumeHandlers) ParseOnboardingCV(c *fiber.Ctx) error {
 	if strings.TrimSpace(up.Text) == "" {
 		return fiber.NewError(fiber.StatusBadRequest, errResumeNoText)
 	}
+	return c.JSON(fiber.Map{"data": h.onboardingRead(c.UserContext(), userID, signedIn, up.Text)})
+}
 
-	profile := resumeProfile(up.Text)
+// onboardingRead is the onboarding's read of CV text, whichever way the text came in.
+func (h *resumeHandlers) onboardingRead(ctx context.Context, userID int64, signedIn bool, text string) onboardingCVResponse {
+	profile := resumeProfile(text)
 	// The report is scored against the CV's own skills with no role market: the
 	// onboarding asks for the role a step later, and the score must not wait on search.
-	report := atscheck.Score(up.Text, profile.Skills, nil)
+	report := atscheck.Score(text, profile.Skills, nil)
 	out := onboardingCVResponse{
 		Companies:  []string{},
 		Skills:     profile.Skills,
@@ -79,7 +83,7 @@ func (h *resumeHandlers) ParseOnboardingCV(c *fiber.Ctx) error {
 		Seniority:  profile.Seniority,
 		Report:     &report,
 	}
-	if st, ok := h.onboardingStructured(c.UserContext(), userID, signedIn, up.Text); ok {
+	if st, ok := h.onboardingStructured(ctx, userID, signedIn, text); ok {
 		out.StructuredAvailable = true
 		out.FirstName = firstName(st.FullName)
 		out.Headline = st.Headline
@@ -89,7 +93,7 @@ func (h *resumeHandlers) ParseOnboardingCV(c *fiber.Ctx) error {
 			out.Country = countries[0]
 		}
 	}
-	return c.JSON(fiber.Map{"data": out})
+	return out
 }
 
 // onboardingStructured runs the model parse, reporting false (and logging, never the CV)
