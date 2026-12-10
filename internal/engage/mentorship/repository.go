@@ -174,9 +174,9 @@ func (r *QueriesRepository) SetPaused(ctx context.Context, userID int64, paused 
 
 // DecideProfile applies a moderator decision. A no-row update means the profile is absent
 // or already decided — the status guard — and both are ErrProfileNotPending.
-func (r *QueriesRepository) DecideProfile(ctx context.Context, id, moderatorID int64, status string) (Profile, error) {
+func (r *QueriesRepository) DecideProfile(ctx context.Context, id, moderatorID int64, status Status) (Profile, error) {
 	row, err := r.q.DecideMentorProfile(ctx, db.DecideMentorProfileParams{
-		ID: id, Status: status, DecidedBy: pgtype.Int8{Int64: moderatorID, Valid: true},
+		ID: id, Status: string(status), DecidedBy: pgtype.Int8{Int64: moderatorID, Valid: true},
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Profile{}, ErrProfileNotPending
@@ -300,7 +300,7 @@ func profileFromRow(row db.Mentor) Profile {
 		MeetingURL: row.MeetingUrl,
 		ShowPhoto:  row.ShowPhoto,
 		Seniority:  row.Seniority,
-		Status:     row.Status,
+		Status:     Status(row.Status),
 		Paused:     row.Paused,
 		DecidedBy:  row.DecidedBy.Int64,
 		CreatedAt:  row.CreatedAt.Time,

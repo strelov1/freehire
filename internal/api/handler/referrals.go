@@ -340,11 +340,14 @@ func (h *referralHandlers) ResolveReferralRequest(ctx context.Context, req *apig
 		return nil, err
 	}
 	var contacted bool
-	switch req.Status.Or("") {
+	switch referral.RequestStatus(req.Status.Or("")) {
 	case referral.RequestContacted:
 		contacted = true
 	case referral.RequestDeclined:
 		contacted = false
+	case referral.RequestSent:
+		// Sent is where a request starts, not a mark a referrer can set.
+		fallthrough
 	default:
 		return nil, fiber.NewError(fiber.StatusBadRequest, "status must be contacted or declined")
 	}
