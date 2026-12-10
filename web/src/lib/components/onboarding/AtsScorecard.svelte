@@ -5,11 +5,12 @@
   // again. The bands and fixes are #lib/atsScore's.
   import { ChevronDown, CircleAlert } from '@lucide/svelte';
   import { atsTone, atsVerdict, topAtsFixes } from '#lib/atsScore.js';
-  import ATSReportView from '#lib/components/ATSReportView.svelte';
   import type { ATSReport } from '#lib/types.js';
 
   let { report }: { report: ATSReport } = $props();
   let detailed = $state(false);
+  // Loaded on the first open: few visitors open it, and /onboarding has a size budget.
+  const loadReport = () => import('#lib/components/ATSReportView.svelte');
 
   const R = 42;
   const CIRC = 2 * Math.PI * R;
@@ -86,6 +87,8 @@
     </div>
   </div>
   {#if detailed}
-    <ATSReportView {report} />
+    {#await loadReport() then { default: ATSReportView }}
+      <ATSReportView {report} />
+    {/await}
   {/if}
 </div>

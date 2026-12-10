@@ -255,7 +255,7 @@ describe('/onboarding', () => {
     // The full report opens in place, from the CV already read: no second upload on /roast.
     expect(screen.queryByText('Overall ATS score')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: /Check your CV in detail/ }));
-    expect(screen.getByText('Overall ATS score')).toBeTruthy();
+    expect(await screen.findByText('Overall ATS score')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Hide the details/ }).getAttribute('aria-expanded')).toBe('true');
     // The product introduction is not part of the results any more.
     expect(screen.queryByRole('heading', { name: 'What helps' })).toBeNull();
