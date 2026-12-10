@@ -169,6 +169,8 @@ jobs:
 
       # Ratchet mode: only fails on issues in lines this PR touches, not the
       # pre-existing backlog. Mirrors the design-system token ratchet.
+      # exhaustive is the exception: make lint runs it over the whole repo, since a
+      # new enum member leaves switches stale in files the PR never touches.
       - name: Lint
         if: matrix.task == 'checks'
         run: make lint

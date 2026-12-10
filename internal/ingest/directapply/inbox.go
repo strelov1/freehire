@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/strelov1/freehire/internal/application/userjob"
 )
 
 // Stage is an application's position in the employer's own hiring pipeline. Every
@@ -34,18 +36,30 @@ func (st Stage) check() error {
 	return nil
 }
 
-// candidateStage is the stage the candidate's own record shows for each employer stage
-// (a userjob stage). StageNew is "applied", what the record already reads on arrival, so a
-// move back to it undoes a stage the employer set by mistake (userjob.EmployerMay lets the
-// employer correct its own stage, and only its own). The candidate sees every move, and that
-// is the point of the feature: an employer on freehire cannot leave an applicant guessing.
-var candidateStage = map[Stage]string{
-	StageNew:       "applied",
-	StageReviewing: "screening",
-	StageInterview: "interview",
-	StageOffer:     "offer",
-	StageHired:     "accepted",
-	StageRejected:  "rejected",
+// candidateStage is the stage the candidate's own record shows for st. StageNew is
+// "applied", what the record already reads on arrival, so a move back to it undoes a stage
+// the employer set by mistake (userjob.EmployerMay lets the employer correct its own stage,
+// and only its own). The candidate sees every move, and that is the point of the feature: an
+// employer on freehire cannot leave an applicant guessing. A switch rather than a map, so a
+// stage added to Stages fails the exhaustive lint until it maps somewhere.
+func (st Stage) candidateStage() userjob.Stage {
+	switch st {
+	case StageNew:
+		return userjob.StageApplied
+	case StageReviewing:
+		return userjob.StageScreening
+	case StageInterview:
+		return userjob.StageInterview
+	case StageOffer:
+		return userjob.StageOffer
+	case StageHired:
+		return userjob.StageAccepted
+	case StageRejected:
+		return userjob.StageRejected
+	default:
+		// check() refuses a stage outside Stages before a move reaches the mirror.
+		return ""
+	}
 }
 
 // Notifies reports whether moving an application to st emails the candidate. Only the
@@ -123,7 +137,7 @@ type InboxRepository interface {
 // StageMirror sets the candidate's own stage from the employer's move, when the
 // candidate's record allows it. jobtracking.EmployerStages satisfies it.
 type StageMirror interface {
-	Mirror(ctx context.Context, userID, jobID int64, stage string) (bool, error)
+	Mirror(ctx context.Context, userID, jobID int64, stage userjob.Stage) (bool, error)
 }
 
 // StatusNotifier emails the candidate that the employer moved their application.
@@ -312,7 +326,7 @@ func (in *Inbox) save(ctx context.Context, sc MoveScope, employerID, id int64, s
 	if mv.Changed {
 		// A mirror failure is contained by the MoveScope (a savepoint in ApplicationMoves)
 		// and logged, never failing the move.
-		if _, err := sc.Mirror.Mirror(ctx, mv.CandidateID, mv.JobID, candidateStage[st]); err != nil {
+		if _, err := sc.Mirror.Mirror(ctx, mv.CandidateID, mv.JobID, st.candidateStage()); err != nil {
 			log.Printf("directapply: candidate's tracking not updated for application %d: %v", id, err)
 		}
 	}

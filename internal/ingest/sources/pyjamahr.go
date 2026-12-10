@@ -179,5 +179,5 @@ func pyjamahrEmploymentType(t string) string {
 // dictionary. Entries are compound phrases ("stakeholder management"), which need mining rather
 // than whole-string matching.
 func pyjamahrSkills(skills []string) []string {
-	return skilltag.Parse(strings.Join(skills, " "), skilltag.WithSkillList())
+	return skilltag.Parse(strings.Join(skills, "\n"), skilltag.WithSkillList())
 }

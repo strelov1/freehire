@@ -253,7 +253,7 @@ func (c *Client) Submit(ctx context.Context, claimed autoapply.Claimed, answers 
 				log.Printf("atsapply: browser-use fallback would attempt job %d (%s) — shadow mode, still parking", claimed.JobID, claimed.Provider)
 			} else if target, err := agentTargetURL(claimed); err != nil {
 				return autoapply.SidecarResult{}, err
-			} else if result, handled, err := c.browserUse.submit(ctx, plan, merged, target, answers); handled {
+			} else if result, handled, err := c.browserUse.submit(ctx, claimed, plan, merged, target, answers); handled {
 				return result, err
 			}
 		}
