@@ -152,6 +152,8 @@ select:not([multiple], [size]) {
   --color-brand-strong: var(--brand-strong);
   --color-brand-muted: var(--brand-muted);
   --color-brand-ring: var(--brand-ring);
+  --color-linkedin: var(--linkedin);
+  --color-linkedin-strong: var(--linkedin-strong);
   /* Caution. Same four roles as brand: --warning is the solid fill,
      --warning-foreground what reads on it, --warning-strong the text and border
      tone for the page background (the fill is not legible there), and
