@@ -20,6 +20,8 @@ import (
 	"log"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/strelov1/freehire/internal/platform/blobstore"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/pgconv"
@@ -71,6 +73,9 @@ func (s *Store) Enabled() bool {
 	return s != nil && s.blobs != nil
 }
 
+// orphanCleanupTimeout bounds removing an object whose pointer write failed.
+const orphanCleanupTimeout = 10 * time.Second
+
 // Put normalizes the upload and stores it as the user's headshot, replacing any previous one.
 // An unsupported image is rejected before storage is touched, so a bad request never displaces
 // a good headshot.
@@ -87,15 +92,33 @@ func (s *Store) Put(ctx context.Context, userID int64, data []byte) (Meta, error
 		return Meta{}, err
 	}
 	if err := s.repo.SetPhoto(ctx, userID, key); err != nil {
-		// The object is in the bucket with nothing pointing at it, and account deletion
-		// collects keys FROM the pointers, so an orphan would outlive the member's erasure.
-		// Best-effort removal; the upload fails either way.
-		if delErr := s.blobs.Delete(ctx, key); delErr != nil {
-			log.Printf("headshot: orphaned object %s after pointer write failed: %v", key, delErr)
-		}
+		s.removeOrphan(ctx, userID, key)
 		return Meta{}, err
 	}
 	return s.Status(ctx, userID)
+}
+
+// removeOrphan deletes an object whose pointer write failed. Account deletion collects keys
+// FROM the pointers, so an object with none would outlive the member's erasure. The key is the
+// same for every upload of a user, so a replacement's object is still the one an earlier
+// pointer names: that object is kept. Best-effort, on a context of its own: the caller's may be
+// the deadline that just failed the pointer write.
+func (s *Store) removeOrphan(ctx context.Context, userID int64, key string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), orphanCleanupTimeout)
+	defer cancel()
+	ptr, err := s.repo.GetPhoto(ctx, userID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		// The account is gone, and its erasure did not see this object: nothing names it.
+	case err != nil:
+		log.Printf("headshot: possibly orphaned object %s, pointer unreadable: %v", key, err)
+		return
+	case ptr.PhotoObjectKey.Valid:
+		return
+	}
+	if err := s.blobs.Delete(ctx, key); err != nil {
+		log.Printf("headshot: orphaned object %s after pointer write failed: %v", key, err)
+	}
 }
 
 // Get returns the stored headshot's bytes, or ErrNotStored when the user has none. The pointer

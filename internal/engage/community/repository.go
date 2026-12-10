@@ -67,7 +67,7 @@ func (r *QueriesRepository) InsertThread(ctx context.Context, subjectType, subje
 	return Thread{
 		ID: row.ID, SubjectType: row.SubjectType, SubjectRef: row.SubjectRef,
 		AnchorPath: pgconv.TextString(row.AnchorPath), Title: row.Title, Body: row.Body,
-		ReplyCount: row.ReplyCount, Status: row.Status, CreatedAt: row.CreatedAt.Time,
+		ReplyCount: row.ReplyCount, Status: Status(row.Status), CreatedAt: row.CreatedAt.Time,
 	}, nil
 }
 
@@ -82,7 +82,7 @@ func (r *QueriesRepository) GetThread(ctx context.Context, id int64) (Thread, er
 	return Thread{
 		ID: row.ID, SubjectType: row.SubjectType, SubjectRef: row.SubjectRef,
 		AnchorPath: pgconv.TextString(row.AnchorPath), Title: row.Title, Body: row.Body,
-		AuthorHandle: pgconv.TextString(row.AuthorHandle), ReplyCount: row.ReplyCount, Status: row.Status,
+		AuthorHandle: pgconv.TextString(row.AuthorHandle), ReplyCount: row.ReplyCount, Status: Status(row.Status),
 		CreatedAt: row.CreatedAt.Time,
 	}, nil
 }
@@ -100,7 +100,7 @@ func (r *QueriesRepository) ListOpenThreads(ctx context.Context, subjectType, su
 			out[i] = Thread{
 				ID: row.ID, SubjectType: row.SubjectType, SubjectRef: row.SubjectRef,
 				AnchorPath: pgconv.TextString(row.AnchorPath), Title: row.Title, Body: row.Body,
-				AuthorHandle: pgconv.TextString(row.AuthorHandle), ReplyCount: row.ReplyCount, Status: row.Status,
+				AuthorHandle: pgconv.TextString(row.AuthorHandle), ReplyCount: row.ReplyCount, Status: Status(row.Status),
 				CreatedAt: row.CreatedAt.Time,
 			}
 		}
@@ -118,7 +118,7 @@ func (r *QueriesRepository) ListOpenThreads(ctx context.Context, subjectType, su
 		out[i] = Thread{
 			ID: row.ID, SubjectType: row.SubjectType, SubjectRef: row.SubjectRef,
 			AnchorPath: pgconv.TextString(row.AnchorPath), Title: row.Title, Body: row.Body,
-			AuthorHandle: pgconv.TextString(row.AuthorHandle), ReplyCount: row.ReplyCount, Status: row.Status,
+			AuthorHandle: pgconv.TextString(row.AuthorHandle), ReplyCount: row.ReplyCount, Status: Status(row.Status),
 			CreatedAt: row.CreatedAt.Time,
 		}
 	}
@@ -137,7 +137,7 @@ func (r *QueriesRepository) ListRecentOpenThreads(ctx context.Context, cur Curso
 				Thread: Thread{
 					ID: row.ID, SubjectType: row.SubjectType, SubjectRef: row.SubjectRef,
 					AnchorPath: pgconv.TextString(row.AnchorPath), Title: row.Title, Body: row.Body,
-					AuthorHandle: pgconv.TextString(row.AuthorHandle), ReplyCount: row.ReplyCount, Status: row.Status,
+					AuthorHandle: pgconv.TextString(row.AuthorHandle), ReplyCount: row.ReplyCount, Status: Status(row.Status),
 					CreatedAt: row.CreatedAt.Time,
 				},
 				SubjectTitle: row.SubjectTitle, SubjectCompany: row.SubjectCompany,
@@ -157,7 +157,7 @@ func (r *QueriesRepository) ListRecentOpenThreads(ctx context.Context, cur Curso
 			Thread: Thread{
 				ID: row.ID, SubjectType: row.SubjectType, SubjectRef: row.SubjectRef,
 				AnchorPath: pgconv.TextString(row.AnchorPath), Title: row.Title, Body: row.Body,
-				AuthorHandle: pgconv.TextString(row.AuthorHandle), ReplyCount: row.ReplyCount, Status: row.Status,
+				AuthorHandle: pgconv.TextString(row.AuthorHandle), ReplyCount: row.ReplyCount, Status: Status(row.Status),
 				CreatedAt: row.CreatedAt.Time,
 			},
 			SubjectTitle: row.SubjectTitle, SubjectCompany: row.SubjectCompany,

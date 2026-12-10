@@ -42,6 +42,12 @@ const probes = 3
 // answer that approaches them is already a fault worth reporting.
 const probeTimeout = 30 * time.Second
 
+// probePrompt is the trivial question every probe asks. It must name JSON: the client sends
+// response_format json_object, and OpenAI refuses that with a 400 unless a message says
+// "json". Z.AI does not check, so a prompt without the word passed for months on `mid` and
+// read as a dead alias the first time the probe asked `flagship`.
+const probePrompt = `Reply with the JSON {"ok":true} and nothing else.`
+
 func main() { worker.Main(run) }
 
 func run() int {
@@ -109,7 +115,7 @@ func collect(ctx context.Context, client *llm.Client, model string) snapshot {
 	snap := snapshot{model: model, attempts: probes}
 	for i := 0; i < probes; i++ {
 		start := time.Now()
-		_, err := client.GenerateJSONStream(ctx, `Reply with {"ok":true} and nothing else.`, "ping", nil)
+		_, err := client.GenerateJSONStream(ctx, probePrompt, "ping", nil)
 		took := time.Since(start)
 		if took > snap.slowest {
 			snap.slowest = took

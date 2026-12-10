@@ -5440,6 +5440,71 @@ func decodeEndSponsoredCampaignParams(args [1]string, argsEscaped bool, r *http.
 	return params, nil
 }
 
+// ExportProfileParams is parameters of exportProfile operation.
+type ExportProfileParams struct {
+	// Comma-separated sections to export: `profile`, `about`, `experience`. Default: all three.
+	Sections OptString `json:",omitempty,omitzero"`
+}
+
+func unpackExportProfileParams(packed middleware.Parameters) (params ExportProfileParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "sections",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Sections = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeExportProfileParams(args [0]string, argsEscaped bool, r *http.Request) (params ExportProfileParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: sections.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "sections",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSectionsVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSectionsVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Sections.SetTo(paramsDotSectionsVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "sections",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // FileProcessReportParams is parameters of fileProcessReport operation.
 type FileProcessReportParams struct {
 	Slug string

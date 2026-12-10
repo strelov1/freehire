@@ -60,7 +60,7 @@ company_upsert AS (
 INSERT INTO jobs (
     source, external_id, url, title, company, company_slug, company_slug_folded, location, remote, description, posted_at,
     public_slug, countries, regions, cities, metros, work_mode, skills, seniority, category, is_tech, requires_clearance, via_recruiter, equity, clearance_levels, perks, engagement,
-    posting_language, employment_type, education_level, english_level, experience_years_min,
+    posting_language, employment_type, education_level, english_level, experience_years_min, hours_per_week_min, hours_per_week_max,
     salary_min_source, salary_max_source, salary_currency_source, salary_period_source,
     content_hash, role_fingerprint, requirements_derived, application_deadline, closed_at, closed_reason, team
 ) VALUES (
@@ -70,7 +70,7 @@ INSERT INTO jobs (
     sqlc.arg(public_slug),
     COALESCE(sqlc.arg(countries)::text[], '{}'), COALESCE(sqlc.arg(regions)::text[], '{}'), COALESCE(sqlc.arg(cities)::text[], '{}'), COALESCE(sqlc.arg(metros)::text[], '{}'),
     sqlc.arg(work_mode), COALESCE(sqlc.arg(skills)::text[], '{}'), sqlc.arg(seniority), sqlc.arg(category), sqlc.arg(is_tech), sqlc.arg(requires_clearance), sqlc.arg(via_recruiter), sqlc.arg(equity), COALESCE(sqlc.arg(clearance_levels)::text[], '{}'), COALESCE(sqlc.arg(perks)::text[], '{}'), COALESCE(sqlc.arg(engagement)::text[], '{}'),
-    sqlc.arg(posting_language), sqlc.arg(employment_type), sqlc.arg(education_level), sqlc.arg(english_level), sqlc.arg(experience_years_min),
+    sqlc.arg(posting_language), sqlc.arg(employment_type), sqlc.arg(education_level), sqlc.arg(english_level), sqlc.arg(experience_years_min), sqlc.arg(hours_per_week_min), sqlc.arg(hours_per_week_max),
     sqlc.arg(salary_min_source), sqlc.arg(salary_max_source), sqlc.arg(salary_currency_source), sqlc.arg(salary_period_source),
     sqlc.arg(content_hash), sqlc.arg(role_fingerprint),
     -- The requirements the posting states as a list under a recognized heading
@@ -156,6 +156,18 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     education_level      = EXCLUDED.education_level,
     english_level        = EXCLUDED.english_level,
     experience_years_min = EXCLUDED.experience_years_min,
+    -- Read from the title and the description; most postings state the week in the body, so
+    -- an empty incoming description (a failed detail fetch) keeps what the stored one says.
+    -- When the stored body is empty too, the title is all either was read from, so the
+    -- incoming reading of it wins.
+    hours_per_week_min = CASE
+        WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.hours_per_week_min
+        ELSE jobs.hours_per_week_min
+    END,
+    hours_per_week_max = CASE
+        WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.hours_per_week_max
+        ELSE jobs.hours_per_week_max
+    END,
     salary_min_source      = EXCLUDED.salary_min_source,
     salary_max_source      = EXCLUDED.salary_max_source,
     salary_currency_source = EXCLUDED.salary_currency_source,

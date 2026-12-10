@@ -251,9 +251,18 @@ func (q *Queries) CloseUnseenJobsForBoard(ctx context.Context, arg CloseUnseenJo
 }
 
 const closeUnseenJobsForBoards = `-- name: CloseUnseenJobsForBoards :one
-WITH cand AS (
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = $1
+      AND a.last_seen_at < $2
+      AND j.external_id LIKE ANY($3::text[])
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = $1
@@ -301,8 +310,19 @@ type CloseUnseenJobsForBoardsParams struct {
 //
 // url_pattern is CloseUnseenJobsForBoard's: ” for every provider but a region-scoped one, whose
 // caller issues one statement per region, all of that region's boards in it.
-// Locking and freshness recheck: see CloseUnseenJobs. The scan joins one primary-key probe on
-// job_activity per open row of the provider: re-EXPLAIN it on workday-sized data.
+// Locking and freshness recheck: see CloseUnseenJobs.
+//
+// The scan is split in two because a locking scan can never be index-only: FOR NO KEY UPDATE
+// needs each row's ctid, so Postgres visits the jobs heap for every row it reads, and the
+// board filter would read every open row of the provider on the heap (~190 MB a call on prod,
+// most of it rows of boards this run did not cover). hit, with no lock, walks the provider's
+// open rows on jobs_source_id_open_extid_idx (migration 0334), which carries external_id and
+// is_private, so the board filter runs index-only; it also drops rows seen since the cutoff.
+// MATERIALIZED keeps the planner from folding it back into the locking scan. cand then reads
+// and locks only those rows, and repeats every predicate so the lock's recheck of the latest
+// row version still decides. url is only in cand: an index-only scan cannot read it. Keep hit's
+// jobs filter on indexed columns, or every open row of the provider goes back to the heap.
+// Re-EXPLAIN it on workday-sized data.
 func (q *Queries) CloseUnseenJobsForBoards(ctx context.Context, arg CloseUnseenJobsForBoardsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, closeUnseenJobsForBoards,
 		arg.Source,

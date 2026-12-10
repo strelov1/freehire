@@ -8,13 +8,14 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/strelov1/freehire/internal/platform/db"
 )
 
 // deletedAccountVersions stands in for the token-version read against an account that
 // no longer exists: the row is gone, so the lookup errors.
 type deletedAccountVersions struct{}
 
-func (deletedAccountVersions) GetUserTokenVersion(context.Context, int64) (int32, error) {
+func (deletedAccountVersions) ResolveSessionVersion(context.Context, db.ResolveSessionVersionParams) (int32, error) {
 	return 0, pgx.ErrNoRows
 }
 

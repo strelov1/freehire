@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/strelov1/freehire/internal/platform/db"
 )
 
 // fakeScopedKeys authenticates one token hash to a user id with a given scope, standing
@@ -32,7 +33,7 @@ func (f fakeScopedKeys) AuthenticateAPIKey(_ context.Context, tokenHash string) 
 // alone; revocation has its own tests in tokenversion_test.go.
 type anyVersion struct{ version int32 }
 
-func (a anyVersion) GetUserTokenVersion(_ context.Context, _ int64) (int32, error) {
+func (a anyVersion) ResolveSessionVersion(_ context.Context, _ db.ResolveSessionVersionParams) (int32, error) {
 	return a.version, nil
 }
 

@@ -91,6 +91,7 @@ func Derive(in Input) Derived {
 	if englishLevel == "" {
 		englishLevel = jobfacts.EnglishLevel(in.Description)
 	}
+	hoursMin, hoursMax := jobfacts.HoursPerWeek(title, in.Description)
 	return Derived{
 		CompanySlug: normalize.CompanySlug(in.Company),
 		PublicSlug:  normalize.JobSlug(in.Title, in.Company, in.Source, in.ExternalID),
@@ -121,6 +122,8 @@ func Derive(in Input) Derived {
 		EducationLevel:     educationLevel,
 		EnglishLevel:       englishLevel,
 		ExperienceYearsMin: experience,
+		HoursPerWeekMin:    hoursMin,
+		HoursPerWeekMax:    hoursMax,
 		SalaryMin:          in.SalaryMin,
 		SalaryMax:          in.SalaryMax,
 		SalaryCurrency:     in.SalaryCurrency,

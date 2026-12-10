@@ -78,6 +78,9 @@ type authHandlers struct {
 	// are nil until withAccountDeletion wires them.
 	accountDelete accountEraser
 	accountEmails accountEmailLookup
+	// photos takes a provider's photo as a new member's headshot (oauth_photo.go). Nil when
+	// object storage is off.
+	photos photoAdopter
 }
 
 // withAccountDeletion wires the erase-my-account path. It is set after construction

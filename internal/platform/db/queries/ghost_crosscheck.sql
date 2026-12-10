@@ -7,8 +7,8 @@
 -- re-sorted the whole set, at 28 seconds a page. One source at a time lets the index walk
 -- in id order and stop at LIMIT, which is what keyset pagination is for.
 --
--- Requires jobs_source_id_open_idx (migration 0056); without it this is the same scan
--- restricted to one source.
+-- Requires jobs_source_id_open_extid_idx (migration 0334, which replaced 0056's index); without
+-- it this is the same scan restricted to one source.
 --
 -- via_recruiter is read rather than filtered so the worker can still CLEAR a stamp on a
 -- posting that has since been recognised as a recruiter's, and report how many it
