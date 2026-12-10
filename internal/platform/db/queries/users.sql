@@ -83,25 +83,55 @@ FROM users
 WHERE id = $1;
 
 -- name: GetUserTokenVersion :one
--- The account's current session generation, read on every authenticated request to
--- decide whether a correctly-signed token was revoked. One primary-key lookup; this
--- is the price of making a stateless JWT revocable at all.
+-- The account's current session generation, read when a session is minted (sign-in,
+-- authHandlers.sessionVersion). Requests carrying a session token read it through
+-- ResolveSessionVersion instead; keep the two in step. One primary-key lookup; this is
+-- the price of making a stateless JWT revocable at all.
 --
--- The same statement stamps last_active_at, at most once a day, because this is the
--- one place every signed-in request passes; mail_recipient (migration 0247) reads it
--- to stop optional mail to people who have not used freehire in 180 days.
+-- On the account's first request of each UTC day the statement stamps last_active_at
+-- (mail_recipient, migration 0247, stops optional mail after 180 idle days) and records
+-- the day in user_active_days (DAU/WAU/MAU). Every other request of the day writes
+-- nothing: the stamp's own predicate is the once-a-day gate. The sign-up day itself is
+-- users.created_at (last_active_at starts at now()), which is why analytics read the
+-- user_activity_days view, not the table.
 --
--- A banned account returns no row, which every caller already reads as "session revoked"
--- (middleware.resolveSession, the introspection endpoint) or, at sign-in, as a refusal
--- (authHandlers.sessionVersion). This is the one place a ban meets every cookie and
--- Bearer-JWT credential, and a ban does not stamp last_active_at.
+-- A banned account returns no row, which every caller reads as "session revoked"
+-- (middleware.resolveSession, the introspection endpoint, via ResolveSessionVersion) or,
+-- at sign-in, as a refusal. These two statements are where a ban meets every cookie and
+-- Bearer-JWT credential, and a ban stamps nothing.
 WITH seen AS (
     UPDATE users AS su SET last_active_at = now()
-    WHERE su.id = $1 AND su.banned_at IS NULL AND su.last_active_at < now() - interval '1 day'
+    WHERE su.id = $1 AND su.banned_at IS NULL AND su.last_active_at < date_trunc('day', now(), 'UTC')
+    RETURNING su.id
+), active_day AS (
+    INSERT INTO user_active_days (user_id, day)
+    SELECT seen.id, (now() AT TIME ZONE 'UTC')::date FROM seen
+    ON CONFLICT DO NOTHING
 )
 SELECT u.token_version
 FROM users AS u
 WHERE u.id = $1 AND u.banned_at IS NULL;
+
+-- name: ResolveSessionVersion :one
+-- GetUserTokenVersion for a request carrying a session token (middleware.resolveSession,
+-- the introspection endpoint): the same read, ban rule and once-a-day stamp, except the
+-- stamp (and so the active day) happens only when the token's generation is current. A
+-- revoked session that is still correctly signed (after a password change or
+-- sign-out-everywhere) is refused without counting as activity.
+WITH seen AS (
+    UPDATE users AS su SET last_active_at = now()
+    WHERE su.id = sqlc.arg(id) AND su.banned_at IS NULL
+      AND su.token_version = sqlc.arg(presented_version)::int
+      AND su.last_active_at < date_trunc('day', now(), 'UTC')
+    RETURNING su.id
+), active_day AS (
+    INSERT INTO user_active_days (user_id, day)
+    SELECT seen.id, (now() AT TIME ZONE 'UTC')::date FROM seen
+    ON CONFLICT DO NOTHING
+)
+SELECT u.token_version
+FROM users AS u
+WHERE u.id = sqlc.arg(id) AND u.banned_at IS NULL;
 
 -- name: BumpUserTokenVersion :one
 -- Invalidate every token issued for this account (sign out everywhere) by advancing
