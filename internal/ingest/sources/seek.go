@@ -267,8 +267,9 @@ func (s seekCrawler) hydrate(ctx context.Context, e CompanyEntry, m seekMarket, 
 			return base, true
 		case detailFailed:
 			log.Printf("%s: detail %s/%s failed; deferring the posting to the next crawl", s.provider, e.Region, p.ID)
+		case detailStopped:
+			// Network-wide, and logged once when it happened, not per posting.
 		}
-		// detailStopped is network-wide and was logged once when it happened, not per posting.
 		return Job{}, false
 	})
 }

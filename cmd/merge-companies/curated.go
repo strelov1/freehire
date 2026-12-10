@@ -87,6 +87,16 @@ var curatedAliases = map[string]string{
 	// berkeley-research-group company records homepage thinkbrg.com.
 	"thinkbrg": "berkeley-research-group",
 
+	// Boards whose stored company was wrong until a curator renamed the board row: postings
+	// already ingested keep the old slug, and only open ones are re-keyed by the next crawl.
+	// Each count is shared open roles over the smaller side.
+	// Ivanti embeds Greenhouse under a hashed board token (ivanti.com/company/careers).
+	"a3c41b8b71eff8c4": "ivanti", // 11/14
+	// Platform.sh renamed itself Upsun; upsun.com/jobs reads the same Greenhouse board.
+	"platform-sh": "upsun", // 7/12
+	// A typo of Life.Church on its Lever board (jobs.lever.co/life).
+	"lifechruh": "life-church", // 10/11
+
 	// Short and long forms of one employer's name, split between its own board and aggregator
 	// copies. Each count is shared open roles over the smaller side; the survivor is the slug
 	// whose company record holds the employer's website (company_info is not carried over).

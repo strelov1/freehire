@@ -225,10 +225,11 @@ type Store interface {
 	// context, so the worker leases only the ones deliverable now (see deliveryHold).
 	ListDeliveryCandidates(ctx context.Context) ([]db.ListDeliveryCandidatesRow, error)
 	ClaimSubscriptionMatches(ctx context.Context, arg db.ClaimSubscriptionMatchesParams) ([]db.ClaimSubscriptionMatchesRow, error)
-	// ExpireStaleSubscriptionMatches takes up to BatchSize stale matches (older
-	// than the freshness window, or for a closed job) out of the pending set and
-	// returns how many it took.
-	ExpireStaleSubscriptionMatches(ctx context.Context, arg db.ExpireStaleSubscriptionMatchesParams) (int64, error)
+	// ExpireStaleSubscriptionMatches takes the stale matches (older than the
+	// freshness window, or for a closed job) out of the next ScanRows pending
+	// matches after the cursor, and returns how many it scanned and took and the
+	// last key it scanned.
+	ExpireStaleSubscriptionMatches(ctx context.Context, arg db.ExpireStaleSubscriptionMatchesParams) (db.ExpireStaleSubscriptionMatchesRow, error)
 	// CountCoveredMatches and MarkCoveredMatchesNotified measure and then retire
 	// the pending matches a full claim left behind it — the ones a digest counts
 	// in its Total without carrying. Same predicate, same cutoff.

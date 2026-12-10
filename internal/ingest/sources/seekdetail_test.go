@@ -134,6 +134,7 @@ func TestSeekDetailNetworkStopsAtTheRunBudget(t *testing.T) {
 			hydrated++
 		case detailStopped:
 			stopped++
+		case detailFailed:
 		}
 	}
 	if hydrated != 3 || stopped != 2 || direct.count() != 3 {

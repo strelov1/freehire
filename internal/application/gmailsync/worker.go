@@ -114,6 +114,8 @@ func (w *Worker) RunOnce(ctx context.Context) (Stats, error) {
 			stats.Synced++
 		case outcomeReconsent:
 			stats.Reconsent++
+		case outcomeFailed:
+			fallthrough
 		default:
 			stats.Failed++
 		}
