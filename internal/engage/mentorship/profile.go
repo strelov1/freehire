@@ -17,14 +17,16 @@ import (
 
 // The moderation statuses a profile can hold. Pausing is not one: it is the mentor's own
 // switch in its own field, because status records what a moderator decided.
+type Status string
+
 const (
-	StatusPending  = "pending"
-	StatusApproved = "approved"
-	StatusRejected = "rejected"
+	StatusPending  Status = "pending"
+	StatusApproved Status = "approved"
+	StatusRejected Status = "rejected"
 	// StatusWithdrawn is a mentor who has left. The row survives: bookings and reviews
 	// cascade-delete with it, and a session belongs to both people in it. Reactivate sends
 	// it back to StatusPending.
-	StatusWithdrawn = "withdrawn"
+	StatusWithdrawn Status = "withdrawn"
 )
 
 // The sentinels the profile use cases raise, each with the HTTP status the handler maps it
@@ -77,7 +79,7 @@ type Profile struct {
 	// Seniority is optional and, when set, one of vocab.SeniorityValues. Empty means unset,
 	// never a value of its own.
 	Seniority   string
-	Status      string
+	Status      Status
 	Paused      bool
 	DecidedBy   int64
 	RatingCount int64
@@ -210,7 +212,7 @@ func (s *Service) SetPaused(ctx context.Context, userID int64, paused bool) (Pro
 
 // Decide approves or rejects a pending profile. Only those two are decisions — anything
 // else is a caller confusing moderation with the mentor's own pause switch.
-func (s *Service) Decide(ctx context.Context, profileID, moderatorID int64, status string) (Profile, error) {
+func (s *Service) Decide(ctx context.Context, profileID, moderatorID int64, status Status) (Profile, error) {
 	if status != StatusApproved && status != StatusRejected {
 		return Profile{}, fmt.Errorf("%w: %q is not a moderation decision", ErrInvalidProfile, status)
 	}

@@ -15,6 +15,8 @@ type Identity struct {
 	ProviderUserID string
 	Email          string
 	EmailVerified  bool
+	// Picture is the provider's photo URL, empty when it shares none (only LinkedIn asks).
+	Picture string
 }
 
 // Provider is one OAuth provider in the authorization-code flow.

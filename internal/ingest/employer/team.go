@@ -107,7 +107,7 @@ type TeamRepository interface {
 	WithdrawToken(ctx context.Context, companySlug string, tokenHash []byte) error
 	// Preview reads the invitation a token hash names; ErrInvitationInvalid when none, or
 	// when it has expired. status is the inviting account's.
-	Preview(ctx context.Context, tokenHash []byte) (preview InvitationPreview, status string, err error)
+	Preview(ctx context.Context, tokenHash []byte) (preview InvitationPreview, status Status, err error)
 	// Accept consumes a live invitation to an active account and makes userID a member.
 	// ErrInvitationInvalid when it cannot be accepted, ErrAlreadyHasAccount when userID
 	// already acts for a company.

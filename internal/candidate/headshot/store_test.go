@@ -11,6 +11,7 @@ import (
 	"time"
 
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -66,7 +67,10 @@ func (f *fakeBlobs) List(_ context.Context, prefix string) ([]string, error) {
 	return out, nil
 }
 
-func (f *fakeBlobs) Delete(_ context.Context, key string) error {
+func (f *fakeBlobs) Delete(ctx context.Context, key string) error {
+	if err := ctx.Err(); err != nil {
+		return err // as the S3 client: a done context sends nothing
+	}
 	if f.deletErr != nil {
 		return f.deletErr
 	}
@@ -101,6 +105,65 @@ func (r *fakeRepo) SetPhoto(_ context.Context, _ int64, key string) error {
 func (r *fakeRepo) ClearPhoto(context.Context, int64) error {
 	r.key, r.uploadedAt, r.clears = "", time.Time{}, r.clears+1
 	return nil
+}
+
+// expiringRepo fails the pointer write the way an expired caller deadline does.
+type expiringRepo struct {
+	fakeRepo
+	cancel context.CancelFunc
+}
+
+func (r *expiringRepo) SetPhoto(context.Context, int64, string) error {
+	r.cancel()
+	return context.DeadlineExceeded
+}
+
+func TestStore_PutRemovesTheObjectWhenTheDeadlineFailsThePointer(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	blobs := newFakeBlobs()
+	s := &Store{blobs: blobs, repo: &expiringRepo{cancel: cancel}}
+	if _, err := s.Put(ctx, 7, testImage(t)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want the pointer write's error", err)
+	}
+	if len(blobs.objects) != 0 {
+		t.Fatalf("orphaned objects left: %v", blobs.objects)
+	}
+}
+
+// goneRepo is an account deleted while its first upload's pointer write failed.
+type goneRepo struct{ fakeRepo }
+
+func (goneRepo) SetPhoto(context.Context, int64, string) error { return errors.New("write failed") }
+
+func (goneRepo) GetPhoto(context.Context, int64) (db.GetUserPhotoRow, error) {
+	return db.GetUserPhotoRow{}, pgx.ErrNoRows
+}
+
+func TestStore_PutRemovesTheObjectOfADeletedAccount(t *testing.T) {
+	blobs := newFakeBlobs()
+	s := &Store{blobs: blobs, repo: &goneRepo{}}
+	if _, err := s.Put(context.Background(), 7, testImage(t)); err == nil {
+		t.Fatal("want the pointer write's error")
+	}
+	if len(blobs.objects) != 0 {
+		t.Fatalf("object outlived the account: %v", blobs.objects)
+	}
+}
+
+func TestStore_PutKeepsTheObjectAnEarlierPointerNames(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	blobs := newFakeBlobs()
+	repo := &expiringRepo{cancel: cancel}
+	repo.key = "photos/7"
+	s := &Store{blobs: blobs, repo: repo}
+	if _, err := s.Put(ctx, 7, testImage(t)); err == nil {
+		t.Fatal("want the pointer write's error")
+	}
+	if _, ok := blobs.objects["photos/7"]; !ok {
+		t.Fatal("deleted the object the existing pointer names")
+	}
 }
 
 func testImage(t *testing.T) []byte {

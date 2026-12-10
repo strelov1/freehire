@@ -18,7 +18,7 @@ type fakeTeam struct {
 	removed     []int64
 	// actors is who each Withdraw and Remove was made by, in order.
 	actors []int64
-	status string
+	status Status
 }
 
 func newFakeTeam(holder int64) *fakeTeam {
@@ -80,7 +80,7 @@ func (f *fakeTeam) WithdrawToken(_ context.Context, _ string, hash []byte) error
 	return nil
 }
 
-func (f *fakeTeam) Preview(_ context.Context, hash []byte) (InvitationPreview, string, error) {
+func (f *fakeTeam) Preview(_ context.Context, hash []byte) (InvitationPreview, Status, error) {
 	inv, ok := f.invitations[string(hash)]
 	if !ok {
 		return InvitationPreview{}, "", ErrInvitationInvalid
