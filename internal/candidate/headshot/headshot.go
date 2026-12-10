@@ -71,6 +71,9 @@ func (s *Store) Enabled() bool {
 	return s != nil && s.blobs != nil
 }
 
+// orphanCleanupTimeout bounds removing an object whose pointer write failed.
+const orphanCleanupTimeout = 10 * time.Second
+
 // Put normalizes the upload and stores it as the user's headshot, replacing any previous one.
 // An unsupported image is rejected before storage is touched, so a bad request never displaces
 // a good headshot.
@@ -89,8 +92,11 @@ func (s *Store) Put(ctx context.Context, userID int64, data []byte) (Meta, error
 	if err := s.repo.SetPhoto(ctx, userID, key); err != nil {
 		// The object is in the bucket with nothing pointing at it, and account deletion
 		// collects keys FROM the pointers, so an orphan would outlive the member's erasure.
-		// Best-effort removal; the upload fails either way.
-		if delErr := s.blobs.Delete(ctx, key); delErr != nil {
+		// Best-effort removal on a context of its own: the caller's may be the deadline that
+		// just failed the pointer write. The upload fails either way.
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), orphanCleanupTimeout)
+		defer cancel()
+		if delErr := s.blobs.Delete(cleanup, key); delErr != nil {
 			log.Printf("headshot: orphaned object %s after pointer write failed: %v", key, delErr)
 		}
 		return Meta{}, err
