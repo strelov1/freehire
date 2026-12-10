@@ -189,6 +189,24 @@ func TestCompanySlug(t *testing.T) {
 		{"estonian oü", "Shuttle99 OÜ", "shuttle99"},
 		{"a trailing z alone is kept", "Generation Z", "generation-z"},
 		{"zoo is not the polish form", "Phoenix Zoo", "phoenix-zoo"},
+		// German forms. startup.jobs and other aggregators write the register name, the
+		// employer's own board the short one.
+		{"german non-profit gmbh", "UnternehmerTUM gGmbH", "unternehmertum"},
+		{"german non-profit gmbh written out", "AfB gemeinnützige GmbH", "afb"},
+		{"german non-profit gmbh in ascii", "AfB gemeinnuetzige GmbH", "afb"},
+		{"gemeinnuetzig alone is kept", "Gemeinnützige Wohnungsgesellschaft", "gemeinnutzige-wohnungsgesellschaft"},
+		{"german written-out gmbh", "Hilscher Gesellschaft für Systemautomation mbH", "hilscher-gesellschaft-fur-systemautomation"},
+		{"german kgaa compound", "MAIN5 GmbH & Co. KGaA", "main5"},
+		{"german se kgaa compound", "Henkel AG & Co. KGaA", "henkel"},
+		{"german ohg compound", "Computacenter AG & Co. oHG", "computacenter"},
+		{"german civil partnership", "Weingut Spiess GbR", "weingut-spiess"},
+		{"german registered association", "ADAC e.V.", "adac"},
+		{"bare ev is kept", "Acme EV", "acme-ev"},
+		{"german ug with its qualifier", "Acme UG (haftungsbeschränkt)", "acme"},
+		{"german ug with its qualifier in ascii", "Acme UG (haftungsbeschraenkt)", "acme"},
+		{"german cooperative", "Volksbank in Ostwestfalen eG", "volksbank-in-ostwestfalen"},
+		{"capital eg is egypt, not the cooperative", "Orange EG", "orange-eg"},
+		{"eg inside an acronym is kept", "Four Entertainment Group (4EG)", "four-entertainment-group-4eg"},
 		{"empty stays empty", "", ""},
 	}
 
