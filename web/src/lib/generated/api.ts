@@ -4959,6 +4959,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/profile/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export your profile and experience bank as JSON.
+         * @description The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep
+         *     or to load back with `POST /me/profile/import`. Save the value of `data` as the import
+         *     document. Three sections:
+         *
+         *     - `profile`: the job-search preferences (specializations, skills, seniorities, excluded
+         *     skills, sources and companies, job languages, location preferences).
+         *     - `about`: the profile text: headline, summary, total years, languages, certifications,
+         *     education.
+         *     - `experience`: the experience bank: `employments` (each with its `achievements`) and
+         *     `unplaced` achievements. Every achievement carries its `provenance`.
+         *
+         *     `profile` and `about` are left out when there is nothing in them; `experience` is present
+         *     whenever it is asked for, empty lists included. In `about`, a field the user cleared on
+         *     purpose comes as `""` or `[]`, so loading the document restores the clear. Unset text and
+         *     total years are omitted, and unset lists are `null`. Contacts (name, email, phone, links)
+         *     are never exported. `400` for an unknown section.
+         */
+        get: operations["exportProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a profile and experience bank from JSON, whole or in parts.
+         * @description Send the export response's `data` object as the request body. You can send any subset of
+         *     the three sections and any subset of the places and achievements. If you provide a
+         *     `version`, it must be `1`.
+         *
+         *     - `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a
+         *     list); a field left out, or `null`, is kept. `location_preferences: null` clears it.
+         *     Skills the skill dictionary does not know are not saved and come back in
+         *     `not_in_dictionary`.
+         *     - `experience` is additive: a place matches an existing one on company and role (only its
+         *     blank fields are filled). Achievement matching ignores case, punctuation and whitespace.
+         *     Matched achievements are skipped, and nothing is deleted. A large bank can be sent in several calls, and
+         *     repeating a call changes nothing. From the user's own session an achievement's
+         *     `provenance` can only lower its standing: one marked `agent_inferred` (or with an unknown
+         *     label) stays out of CVs until confirmed, any other is recorded as `manual`. Through an API
+         *     key every imported achievement is recorded as `agent_inferred`.
+         *     - `experience` is applied first, so a `profile.skills` list sent in the same call is the
+         *     one that stays (new achievements otherwise add their skills to the profile).
+         *
+         *     Each section is applied on its own; `imported` lists those that landed and `failed` the
+         *     reason for any that failed. If an experience or preferences write fails after applying some
+         *     changes, those changes stay and the report identifies the failed section. The experience
+         *     report also includes the counts. `400` for a malformed document, `413` past 300 places or
+         *     3000 achievements in one call.
+         */
+        post: operations["importProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/profile/verdict": {
         parameters: {
             query?: never;
@@ -24522,6 +24599,167 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["Profile"] | null;
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    exportProfile: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated sections to export: `profile`, `about`, `experience`. Default: all three. */
+                sections?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "format": "freehire.profile",
+                     *         "version": 1,
+                     *         "exported_at": "2026-12-09T10:00:00Z",
+                     *         "profile": {
+                     *           "specializations": [
+                     *             "backend"
+                     *           ],
+                     *           "skills": [
+                     *             "go",
+                     *             "postgresql"
+                     *           ],
+                     *           "seniorities": [
+                     *             "senior"
+                     *           ],
+                     *           "excluded_skills": [],
+                     *           "excluded_sources": [],
+                     *           "excluded_companies": [],
+                     *           "job_languages": [
+                     *             "en"
+                     *           ],
+                     *           "location_preferences": {
+                     *             "work_modes": [
+                     *               "remote"
+                     *             ]
+                     *           }
+                     *         },
+                     *         "experience": {
+                     *           "employments": [
+                     *             {
+                     *               "kind": "job",
+                     *               "company": "Acme",
+                     *               "role": "Senior Backend Engineer",
+                     *               "start": {
+                     *                 "year": 2023,
+                     *                 "month": 2
+                     *               },
+                     *               "current": true,
+                     *               "achievements": [
+                     *                 {
+                     *                   "claim": "Cut p99 checkout latency by 40%",
+                     *                   "metrics": [
+                     *                     "40%"
+                     *                   ],
+                     *                   "skills": [
+                     *                     "go"
+                     *                   ],
+                     *                   "provenance": "cv_import"
+                     *                 }
+                     *               ]
+                     *             }
+                     *           ],
+                     *           "unplaced": []
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: unknown;
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    importProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "experience": {
+                 *         "employments": [
+                 *           {
+                 *             "kind": "job",
+                 *             "company": "Acme",
+                 *             "role": "Senior Backend Engineer",
+                 *             "achievements": [
+                 *               {
+                 *                 "claim": "Cut p99 checkout latency by 40%"
+                 *               }
+                 *             ]
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "imported": [
+                     *           "experience"
+                     *         ],
+                     *         "experience": {
+                     *           "employments_created": 1,
+                     *           "employments_matched": 0,
+                     *           "achievements_created": 1,
+                     *           "achievements_skipped": 0
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: unknown;
                     };
                 };
             };

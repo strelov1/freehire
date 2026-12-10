@@ -175,6 +175,10 @@ func TestMCPAccountTools_DeclareTheirEffect(t *testing.T) {
 		"buddy_mock_schedule_set_weekly": assistant.EffectOverwrites,
 		"buddy_mock_schedule_delete":     assistant.EffectOverwrites,
 
+		"profile_export": assistant.EffectReads,
+		// Replaces the preferences and profile text it carries.
+		"profile_import": assistant.EffectOverwrites,
+
 		"experience_list": assistant.EffectReads,
 		"cv_list":         assistant.EffectReads,
 		"cv_get":          assistant.EffectReads,

@@ -10727,6 +10727,119 @@ func (s *Server) handleExcludeCompanyRequest(args [0]string, argsEscaped bool, w
 	}
 }
 
+// handleExportProfileRequest handles exportProfile operation.
+//
+// The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep or to
+// load back with `POST /me/profile/import`. Save the value of `data` as the import document. Three
+// sections:
+//
+//   - `profile`: the job-search preferences (specializations, skills, seniorities, excluded skills,
+//     sources and companies, job languages, location preferences).
+//   - `about`: the profile text: headline, summary, total years, languages, certifications, education.
+//   - `experience`: the experience bank: `employments` (each with its `achievements`) and `unplaced`
+//     achievements. Every achievement carries its `provenance`.
+//
+// `profile` and `about` are left out when there is nothing in them; `experience` is present whenever
+// it is asked for, empty lists included. In `about`, a field the user cleared on purpose comes as `""`
+// or `[]`, so loading the document restores the clear. Unset text and total years are omitted, and
+// unset lists are `null`. Contacts (name, email, phone, links) are never exported. `400` for an
+// unknown section.
+//
+// GET /me/profile/export
+func (s *Server) handleExportProfileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/me/profile/export"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ExportProfileOperation,
+			ID:   "exportProfile",
+		}
+	)
+	params, err := decodeExportProfileParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *ExportProfileOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ExportProfileOperation,
+			OperationSummary: "Export your profile and experience bank as JSON.",
+			OperationID:      "exportProfile",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "sections",
+					In:   "query",
+				}: params.Sections,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ExportProfileParams
+			Response = *ExportProfileOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackExportProfileParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ExportProfile(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ExportProfile(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeExportProfileResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFileProcessReportRequest handles fileProcessReport operation.
 //
 // 409 when the caller already reported this kind.
@@ -18249,6 +18362,124 @@ func (s *Server) handleHideCompanyFeedbackRequest(args [1]string, argsEscaped bo
 	}
 
 	if err := encodeHideCompanyFeedbackResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleImportProfileRequest handles importProfile operation.
+//
+// Send the export response's `data` object as the request body. You can send any subset of the three
+// sections and any subset of the places and achievements. If you provide a `version`, it must be `1`.
+//
+//   - `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a list); a field
+//     left out, or `null`, is kept. `location_preferences: null` clears it. Skills the skill dictionary
+//     does not know are not saved and come back in `not_in_dictionary`.
+//   - `experience` is additive: a place matches an existing one on company and role (only its blank
+//     fields are filled). Achievement matching ignores case, punctuation and whitespace. Matched
+//     achievements are skipped, and nothing is deleted. A large bank can be sent in several calls, and
+//     repeating a call changes nothing. From the user's own session an achievement's `provenance` can
+//     only lower its standing: one marked `agent_inferred` (or with an unknown label) stays out of CVs
+//     until confirmed, any other is recorded as `manual`. Through an API key every imported achievement
+//     is recorded as `agent_inferred`.
+//   - `experience` is applied first, so a `profile.skills` list sent in the same call is the one that
+//     stays (new achievements otherwise add their skills to the profile).
+//
+// Each section is applied on its own; `imported` lists those that landed and `failed` the reason for
+// any that failed. If an experience or preferences write fails after applying some changes, those
+// changes stay and the report identifies the failed section. The experience report also includes the
+// counts. `400` for a malformed document, `413` past 300 places or 3000 achievements in one call.
+//
+// POST /me/profile/import
+func (s *Server) handleImportProfileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/me/profile/import"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ImportProfileOperation,
+			ID:   "importProfile",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeImportProfileRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *ImportProfileOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ImportProfileOperation,
+			OperationSummary: "Import a profile and experience bank from JSON, whole or in parts.",
+			OperationID:      "importProfile",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
+			Raw:              r,
+		}
+
+		type (
+			Request  = jx.Raw
+			Params   = struct{}
+			Response = *ImportProfileOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ImportProfile(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ImportProfile(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeImportProfileResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
