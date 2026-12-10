@@ -2,12 +2,35 @@
   // The CV's ATS score as a small scorecard: a ring coloured by its band with the score in
   // it and the band's word under it, the fixes worth making first beside it, and the way to
   // the full check (/roast, public). The bands and fixes are #lib/atsScore's.
+  //
+  // The full check opens in its own tab so the flow behind it stays as it is; the CV goes
+  // with it through the browser (#lib/roastDraft's handoff), so that tab checks it straight
+  // away instead of asking for the same file again.
   import { resolve } from '$app/paths';
   import { ArrowRight, CircleAlert } from '@lucide/svelte';
   import { atsTone, atsVerdict, topAtsFixes } from '#lib/atsScore.js';
+  import { HANDOFF_PARAM, HANDOFF_VALUE, roastHandoff } from '#lib/roastDraft.js';
   import type { ATSReport } from '#lib/types.js';
 
-  let { report }: { report: ATSReport } = $props();
+  let {
+    report,
+    cv = null,
+    fileName = '',
+  }: {
+    report: ATSReport;
+    /** The CV the report is of; without it the full check opens empty. */
+    cv?: Blob | null;
+    fileName?: string;
+  } = $props();
+
+  const fullCheck = $derived(
+    cv ? `${resolve('/roast')}?${new URLSearchParams({ [HANDOFF_PARAM]: HANDOFF_VALUE })}` : resolve('/roast'),
+  );
+
+  // Written as the link is followed (a middle click too); the new tab waits for it.
+  function handOff() {
+    if (cv) void roastHandoff.save({ cv, fileName, savedAt: Date.now() });
+  }
 
   const R = 42;
   const CIRC = 2 * Math.PI * R;
@@ -71,13 +94,16 @@
         </ul>
       </div>
     {/if}
+    <!-- eslint-disable svelte/no-navigation-without-resolve -- fullCheck is resolve('/roast') plus a query -->
     <a
-      href={resolve('/roast')}
+      href={fullCheck}
       target="_blank"
       rel="noopener"
+      onclick={handOff}
+      onauxclick={handOff}
       class="inline-flex items-center gap-1 self-end text-sm font-medium text-brand-strong underline-offset-4 hover:underline"
     >
       Check your CV in detail <ArrowRight class="size-3.5" aria-hidden="true" />
-    </a>
+    </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
   </div>
 </div>

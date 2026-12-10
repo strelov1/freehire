@@ -529,6 +529,8 @@
           ranked={skillCount > 0}
           {chips}
           report={parse.report}
+          cv={file}
+          {fileName}
           query={matchQuery(parse, answers, days)}
           onEditAnswers={phase === 'carrying' ? undefined : () => reopen('where')}
         />
