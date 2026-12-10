@@ -11,6 +11,7 @@ import (
 	"time"
 
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -127,6 +128,26 @@ func TestStore_PutRemovesTheObjectWhenTheDeadlineFailsThePointer(t *testing.T) {
 	}
 	if len(blobs.objects) != 0 {
 		t.Fatalf("orphaned objects left: %v", blobs.objects)
+	}
+}
+
+// goneRepo is an account deleted while its first upload's pointer write failed.
+type goneRepo struct{ fakeRepo }
+
+func (goneRepo) SetPhoto(context.Context, int64, string) error { return errors.New("write failed") }
+
+func (goneRepo) GetPhoto(context.Context, int64) (db.GetUserPhotoRow, error) {
+	return db.GetUserPhotoRow{}, pgx.ErrNoRows
+}
+
+func TestStore_PutRemovesTheObjectOfADeletedAccount(t *testing.T) {
+	blobs := newFakeBlobs()
+	s := &Store{blobs: blobs, repo: &goneRepo{}}
+	if _, err := s.Put(context.Background(), 7, testImage(t)); err == nil {
+		t.Fatal("want the pointer write's error")
+	}
+	if len(blobs.objects) != 0 {
+		t.Fatalf("object outlived the account: %v", blobs.objects)
 	}
 }
 

@@ -20,6 +20,8 @@ import (
 	"log"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/strelov1/freehire/internal/platform/blobstore"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/pgconv"
@@ -105,11 +107,13 @@ func (s *Store) removeOrphan(ctx context.Context, userID int64, key string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), orphanCleanupTimeout)
 	defer cancel()
 	ptr, err := s.repo.GetPhoto(ctx, userID)
-	if err != nil {
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		// The account is gone, and its erasure did not see this object: nothing names it.
+	case err != nil:
 		log.Printf("headshot: possibly orphaned object %s, pointer unreadable: %v", key, err)
 		return
-	}
-	if ptr.PhotoObjectKey.Valid {
+	case ptr.PhotoObjectKey.Valid:
 		return
 	}
 	if err := s.blobs.Delete(ctx, key); err != nil {
