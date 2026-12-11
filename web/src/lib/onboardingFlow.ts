@@ -12,7 +12,7 @@
 
 import { filtersToParams } from './facetModel';
 import { filtersFromProfile } from './profileFilters';
-import { countryLabel } from './facets';
+import { countryLabel, dynamicLabel, FACETS } from './facets';
 import { salaryLabel } from './filterControls';
 import { categoryLabel, REGION_LABELS, SENIORITY_LABELS, titleCase } from './labels';
 import { regionFromCountry, WORLDWIDE_REGION } from './geoScope';
@@ -79,7 +79,8 @@ export interface Panel {
 }
 
 const DEFAULT_CURRENCY = 'USD';
-const MAX_MATCH_SKILLS = 50;
+/** The match search's cap on skills; the panel holds no more. */
+export const MAX_MATCH_SKILLS = 50;
 
 /** The panel as a CV fills it: its first role, its level and skills, its country to offer. */
 export function panelFromParse(parse: OnboardingParse): Panel {
@@ -93,6 +94,12 @@ export function panelFromParse(parse: OnboardingParse): Panel {
     salaryMin: null,
     currency: DEFAULT_CURRENCY,
   };
+}
+
+/** The panel's minimum pay is yearly: a phrase's pay per month or hour is not applied. */
+function yearly(r: Interpretation): boolean {
+  const period = r.facets?.salary_period?.[0];
+  return !period || period === 'year';
 }
 
 function phraseWhere(remote: boolean, country: string): WhereId {
@@ -113,9 +120,58 @@ export function panelFromInterpretation(r: Interpretation): Panel {
     where: phraseWhere(remote, country),
     country,
     region: (f.regions ?? []).find((code) => code !== WORLDWIDE_REGION) ?? '',
-    salaryMin: r.salary_min ?? null,
+    salaryMin: yearly(r) ? (r.salary_min ?? null) : null,
     currency: f.salary_currency?.[0] ?? DEFAULT_CURRENCY,
   };
+}
+
+/** The facets the panel holds, in part or whole; the rest of a phrase is not applied. */
+const PANEL_FACETS = new Set([
+  'category',
+  'seniority',
+  'skills',
+  'work_mode',
+  'countries',
+  'regions',
+  'salary_currency',
+]);
+
+function facetValueLabel(param: string, value: string): string {
+  const def = FACETS.find((d) => d.param === param);
+  return def?.options?.find((o) => o.value === value)?.label ?? dynamicLabel(param, value);
+}
+
+/** What a phrase asked for that the panel cannot hold, so the visitor is told rather than
+ *  shown a search that silently dropped it: what the interpreter could not place, a second
+ *  role, level, country or region, the facets the panel has no field for, exclusions and
+ *  the other limits. */
+export function notApplied(r: Interpretation): string[] {
+  const f = r.facets ?? {};
+  const panel = panelFromInterpretation(r);
+  const out: string[] = [...(r.unresolved ?? [])];
+  const extra = (param: string, kept: string) =>
+    (f[param] ?? []).filter((v) => v !== kept).forEach((v) => out.push(facetValueLabel(param, v)));
+  extra('category', panel.role);
+  extra('seniority', panel.level);
+  extra('countries', panel.country);
+  (f.regions ?? [])
+    .filter((v) => v !== panel.region && v !== WORLDWIDE_REGION)
+    .forEach((v) => out.push(facetValueLabel('regions', v)));
+  (f.work_mode ?? []).filter((v) => v !== 'remote').forEach((v) => out.push(facetValueLabel('work_mode', v)));
+  for (const [param, values] of Object.entries(f)) {
+    if (PANEL_FACETS.has(param) || param === 'salary_period') continue;
+    for (const v of values ?? []) out.push(facetValueLabel(param, v));
+  }
+  for (const [param, values] of Object.entries(r.exclude ?? {})) {
+    for (const v of values ?? []) out.push(`not ${facetValueLabel(param, v)}`);
+  }
+  if (r.salary_min != null && !yearly(r))
+    out.push(`pay from ${r.salary_min.toLocaleString('en')} per ${r.facets?.salary_period?.[0]}`);
+  if (r.visa_sponsorship) out.push('visa sponsorship');
+  if (r.experience_years_max != null) out.push(`up to ${r.experience_years_max} years' experience`);
+  if (r.posted_within_days != null) out.push(`posted in the last ${r.posted_within_days} days`);
+  if (r.query) out.push(`“${r.query}”`);
+  return out;
 }
 
 export interface Choice {

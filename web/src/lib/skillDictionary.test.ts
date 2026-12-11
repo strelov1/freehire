@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchSkillOptions } from './skillDictionary';
+import { canonicalSkill, searchSkillOptions } from './skillDictionary';
 
 const dist = [
   { value: 'solana', label: 'Solana' },
@@ -23,5 +23,14 @@ describe('searchSkillOptions', () => {
 
   it('offers the busiest few before anything is typed', () => {
     expect(searchSkillOptions(dist, '', [], 2).map((o) => o.value)).toEqual(['solana', 'python']);
+  });
+});
+
+describe('canonicalSkill', () => {
+  it('resolves an alias to its tag and keeps a tag as is', () => {
+    expect(canonicalSkill('C++')).toBe('cpp');
+    expect(canonicalSkill(' GoLang ')).toBe('go');
+    expect(canonicalSkill('kubernetes')).toBe('kubernetes');
+    expect(canonicalSkill('Some New Thing')).toBe('some new thing');
   });
 });

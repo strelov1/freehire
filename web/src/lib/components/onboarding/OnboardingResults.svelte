@@ -76,7 +76,7 @@
       {/each}
     </div>
   {:else}
-    <header class="flex flex-col gap-0.5">
+    <header class={['flex flex-col gap-0.5', error && 'hidden']}>
       <h2 class="text-xl font-semibold tracking-tight sm:text-2xl" aria-live="polite">{found}</h2>
       <p class="text-sm text-muted-foreground">{windowLine}</p>
     </header>
@@ -88,7 +88,9 @@
       </div>
     {/if}
 
-    {#if matches.length > 0}
+    {#if error}
+      <!-- The list on screen answered the panel before the edit; it is not shown as this one's. -->
+    {:else if matches.length > 0}
       <ul class={['flex flex-col gap-2 transition-opacity', searching && 'opacity-60']}>
         {#each matches as m (m.job.public_slug)}
           {@const fit = skillFit(m.job.skills, skills)}
@@ -145,7 +147,7 @@
         See all {total.toLocaleString('en')} in the feed
         <ArrowRight class="size-3.5" aria-hidden="true" />
       </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
-    {:else if !error}
+    {:else}
       <p class="text-sm text-muted-foreground">
         A broader answer finds more — try another place, another role or a lower minimum pay.
       </p>

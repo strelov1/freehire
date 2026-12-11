@@ -65,7 +65,10 @@ vi.mock('#lib/onboardingDraft.js', async (importOriginal) => ({
 }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore: h.profileStore }));
 vi.mock('#lib/savedSearches.svelte.js', () => ({ savedSearches: h.savedSearches }));
-vi.mock('#lib/profileAlert.js', () => ({ enableProfileAlert: h.enableProfileAlert }));
+vi.mock('#lib/profileAlert.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/profileAlert.js')>()),
+  enableProfileAlert: h.enableProfileAlert,
+}));
 vi.mock('#lib/profileAlertSync.js', () => ({ syncProfileAlert: async () => {} }));
 vi.mock('#lib/resume.svelte.js', () => ({ resumeStore: { noteUpload() {} } }));
 vi.mock('#lib/gotoPath.js', () => ({ gotoPath: h.gotoPath }));

@@ -9,6 +9,7 @@ import {
   levelChoices,
   matchQuery,
   nextPhase,
+  notApplied,
   panelFromInterpretation,
   panelFromParse,
   panelSummary,
@@ -157,6 +158,33 @@ describe('panelFromInterpretation', () => {
     const p = panelFromInterpretation(interpretation({ facets: { countries: ['de'] } }));
     expect(p).toMatchObject({ role: 'any', level: 'any', skills: [], where: 'country', country: 'de' });
     expect(p.salaryMin).toBeNull();
+  });
+});
+
+describe('notApplied', () => {
+  it('names what a phrase asked for that the panel cannot hold', () => {
+    const r = interpretation({
+      facets: { work_mode: ['remote'], regions: ['eu', 'latam'], category: ['backend', 'devops'] },
+      visa_sponsorship: true,
+      unresolved: ['fintech vibes'],
+    });
+    const got = notApplied(r);
+    expect(got[0]).toBe('fintech vibes');
+    expect(got).toContain('visa sponsorship');
+    expect(got.some((v) => /devops/i.test(v))).toBe(true);
+    expect(got.some((v) => /latam|latin/i.test(v))).toBe(true);
+    expect(got.some((v) => /backend/i.test(v))).toBe(false);
+  });
+
+  it('keeps a monthly pay out of the yearly minimum, and says so', () => {
+    const r = interpretation({ facets: { salary_period: ['month'] }, salary_min: 5000 });
+    expect(panelFromInterpretation(r).salaryMin).toBeNull();
+    expect(notApplied(r)).toEqual(['pay from 5,000 per month']);
+  });
+
+  it('is empty when the panel holds the whole phrase', () => {
+    const r = interpretation({ facets: { category: ['backend'], skills: ['go'], work_mode: ['remote'] } });
+    expect(notApplied(r)).toEqual([]);
   });
 });
 

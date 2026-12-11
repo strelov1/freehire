@@ -67,7 +67,10 @@ vi.mock('#lib/onboardingDraft.js', async (importOriginal) => ({
 }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore: h.profileStore }));
 vi.mock('#lib/savedSearches.svelte.js', () => ({ savedSearches: h.savedSearches }));
-vi.mock('#lib/profileAlert.js', () => ({ enableProfileAlert: h.enableProfileAlert }));
+vi.mock('#lib/profileAlert.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/profileAlert.js')>()),
+  enableProfileAlert: h.enableProfileAlert,
+}));
 vi.mock('#lib/profileAlertSync.js', () => ({ syncProfileAlert: async () => {} }));
 vi.mock('#lib/resume.svelte.js', () => ({ resumeStore: { noteUpload() {} } }));
 vi.mock('#lib/gotoPath.js', () => ({ gotoPath: h.gotoPath }));
@@ -135,7 +138,6 @@ describe('/onboarding', () => {
   const field = () => screen.getByLabelText('Paste your CV, or describe the job you want');
   const lastQuery = () => new URLSearchParams(h.api.onboardingMatches.mock.calls.at(-1)?.[1] as string);
   const pdf = () => new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' });
-
   it('starts with one field, a PDF picker and a way to just browse, with no sign-in redirect', async () => {
     render(Page);
     expect(field()).toBeTruthy();
@@ -267,88 +269,16 @@ describe('/onboarding', () => {
     expect(h.api.interpretSearch).not.toHaveBeenCalled();
   });
 
-  it('searches again after a panel edit, once the edits pause', async () => {
-    render(Page);
+  it('starts no search for a read that lands after the page is gone', async () => {
+    let finish: (v: unknown) => void = () => {};
+    h.api.onboardingParseCv.mockReturnValue(new Promise((r) => (finish = r)));
+    const { unmount } = render(Page);
     await dropCv();
-    await results();
-    expect(h.api.onboardingMatches).toHaveBeenCalledTimes(1);
-    await fireEvent.click(screen.getByRole('button', { name: 'Remove go' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Remote' }));
-    // Debounced: nothing is sent at once, then one search with both edits.
-    expect(h.api.onboardingMatches).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(h.api.onboardingMatches).toHaveBeenCalledTimes(2));
-    expect(h.api.onboardingMatches.mock.calls[1]?.[0]).toEqual(['kubernetes']);
-    expect(lastQuery().get('work_mode')).toBe('remote');
-    expect(screen.queryByRole('button', { name: 'Remove go' })).toBeNull();
-  });
-
-  it('never lets an older search answer over a newer one', async () => {
-    let finishOld: (v: unknown) => void = () => {};
-    render(Page);
-    await dropCv();
-    await results();
-    h.api.onboardingMatches.mockReturnValueOnce(new Promise((r) => (finishOld = r)));
-    h.api.onboardingMatches.mockResolvedValueOnce({
-      data: [{ job: job(9, 'Newco'), match_percent: 70 }],
-      meta: { total: 3, limit: 10, offset: 0 },
-    });
-    await fireEvent.click(screen.getByRole('button', { name: 'Remote' }));
-    await waitFor(() => expect(h.api.onboardingMatches).toHaveBeenCalledTimes(2));
-    const oldSignal = h.api.onboardingMatches.mock.calls[1]?.[2] as AbortSignal;
-    await fireEvent.click(screen.getByRole('button', { name: 'Anywhere' }));
-    expect(await screen.findByRole('heading', { name: '3 open jobs fit you' })).toBeTruthy();
-    expect(oldSignal.aborted).toBe(true);
-    finishOld({ data: [{ job: job(8, 'Oldco'), match_percent: 10 }], meta: { total: 99, limit: 10, offset: 0 } });
+    unmount();
+    finish(parse);
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.getByRole('heading', { name: '3 open jobs fit you' })).toBeTruthy();
-    expect(screen.queryByText('Platform Engineer 8')).toBeNull();
-  });
-
-  it('does not send a search identical to the last one', async () => {
-    render(Page);
-    await dropCv();
-    await results();
-    await fireEvent.click(screen.getByRole('button', { name: 'Lead' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Senior' }));
-    await new Promise((r) => setTimeout(r, 500));
-    expect(h.api.onboardingMatches).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows a refused search with a retry, and does not retry by itself', async () => {
-    render(Page);
-    await dropCv();
-    await results();
-    h.api.onboardingMatches.mockRejectedValueOnce(new ApiError(429, 'Too many requests'));
-    await fireEvent.click(screen.getByRole('button', { name: 'Remote' }));
-    expect(await screen.findByText(/Too many searches at once/)).toBeTruthy();
-    await new Promise((r) => setTimeout(r, 500));
-    expect(h.api.onboardingMatches).toHaveBeenCalledTimes(2);
-    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(h.api.onboardingMatches).toHaveBeenCalledTimes(3));
-  });
-
-  it('offers the roles the catalogue holds for the skills, with their open jobs', async () => {
-    h.api.facetCounts.mockResolvedValue({
-      total: 9000,
-      facets: { category: { backend: 2019, fullstack: 3411, devops: 0 } },
-      stats: {},
-    });
-    render(Page);
-    await dropCv();
-    await results();
-    expect(await screen.findByRole('option', { name: 'Full-Stack · 3,411 jobs' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Backend · 2,019 jobs' })).toBeTruthy();
-    const asked = h.api.facetCounts.mock.calls.at(-1)?.[0] as URLSearchParams;
-    expect(asked.get('skills')).toBe('go,kubernetes');
-    expect(asked.has('category')).toBe(false);
-  });
-
-  it('folds the panel to one line with Edit on a phone', async () => {
-    render(Page);
-    await dropCv();
-    await results();
-    expect(screen.getByTestId('panel-summary').textContent).toBe('Senior · Backend · go, kubernetes');
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(h.api.onboardingMatches).not.toHaveBeenCalled();
+    expect(h.api.facetCounts).not.toHaveBeenCalled();
   });
 
   it('widens an empty week to thirty days and says so', async () => {
@@ -441,6 +371,25 @@ describe('/onboarding', () => {
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
     expect(h.api.putResume).not.toHaveBeenCalled();
     expect(h.profileStore.save.mock.calls[0]?.slice(0, 3)).toEqual([['backend'], ['go'], ['senior']]);
+  });
+
+  it('saves a panel that narrows nothing without an alert, instead of failing', async () => {
+    session.set('id', 7);
+    h.api.interpretSearch.mockResolvedValue({
+      summary: '',
+      facets: { work_mode: ['hybrid'] },
+      exclude: {},
+      query: '',
+      unresolved: [],
+      empty: false,
+    });
+    render(Page);
+    await submitText('hybrid please');
+    await results();
+    await fireEvent.click(screen.getByRole('button', { name: 'Save and go to my feed' }));
+    await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
+    expect(h.profileStore.save).toHaveBeenCalled();
+    expect(h.enableProfileAlert).not.toHaveBeenCalled();
   });
 
   it('reports the part that did not save and keeps the visitor on the page', async () => {

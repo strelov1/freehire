@@ -26,3 +26,20 @@ export function searchSkillOptions(
   if (!query.trim()) return pool.slice(0, idle);
   return rankOptionMatches(pool, query, SKILL_ALIASES).slice(0, 50);
 }
+
+let byAlias: Map<string, string> | null = null;
+
+/** The canonical tag for a skill as typed: a tag as is, one of the dictionary's aliases
+ *  ("C++", "GoLang") as its tag, anything else lowercased. */
+export function canonicalSkill(input: string): string {
+  const key = input.trim().toLowerCase();
+  if (!byAlias) {
+    byAlias = new Map();
+    for (const [tag, aliases] of Object.entries(SKILL_ALIASES)) {
+      for (const alias of aliases) byAlias.set(alias.toLowerCase(), tag);
+    }
+    // A tag is itself, whatever alias lists happen to name it.
+    for (const tag of Object.keys(SKILL_ALIASES)) byAlias.set(tag, tag);
+  }
+  return byAlias.get(key) ?? key;
+}

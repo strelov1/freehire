@@ -33,6 +33,7 @@
     FIRST_WINDOW_DAYS,
     matchQuery,
     nextPhase,
+    notApplied as phraseNotApplied,
     panelFromInterpretation,
     panelFromParse,
     profileFromPanel,
@@ -45,7 +46,7 @@
   import { onboardingGate } from '#lib/onboardingGate.svelte.js';
   import { cvFailure, isPdf, phraseFailure, readPasted, readPdf, readPhrase, resumeBody } from '#lib/onboardingRead.js';
   import { profileStore } from '#lib/profile.svelte.js';
-  import { enableProfileAlert } from '#lib/profileAlert.js';
+  import { canEnableProfileAlert, enableProfileAlert } from '#lib/profileAlert.js';
   import { syncProfileAlert } from '#lib/profileAlertSync.js';
   import { resumeStore } from '#lib/resume.svelte.js';
   import { safeRedirect } from '#lib/safeRedirect.js';
@@ -74,6 +75,8 @@
   let parse = $state.raw<OnboardingParse | null>(null);
   let panel = $state.raw<Panel | null>(null);
   let text = $state('');
+  /** What the phrase asked for that the panel cannot hold; empty for a CV. */
+  let notApplied = $state.raw<string[]>([]);
 
   /** Keep the draft for the hop to the sign-in page, so signing up — through an OAuth
    *  provider too — carries it. Written only then; the page deletes it on reading it back. */
@@ -159,6 +162,7 @@
     readKind = kind;
     readAnswered = false;
     parse = null;
+    notApplied = [];
     step('read');
     loadCatalog();
     loadPlatforms();
@@ -222,7 +226,11 @@
     void readIn(
       'phrase',
       'your words',
-      async () => ({ file: null, parse: null, panel: panelFromInterpretation(await readPhrase(input)) }),
+      async () => {
+        const interpretation = await readPhrase(input);
+        notApplied = phraseNotApplied(interpretation);
+        return { file: null, parse: null, panel: panelFromInterpretation(interpretation) };
+      },
       phraseFailure,
     );
   }
@@ -392,6 +400,8 @@
       return saved;
     },
     async enableAlert(profile) {
+      // A panel that narrows nothing (no role, level, skills or place) has no alert to send.
+      if (!canEnableProfileAlert(profile)) return;
       // The existing profile search, if any, must be known before one is created.
       await savedSearches.ensureLoaded();
       await enableProfileAlert(profile, 'email');
@@ -449,6 +459,7 @@
   let left = false;
   onDestroy(() => {
     left = true;
+    ++readGen; // a read still in flight must not start searches for a page that is gone
     stopSearch();
   });
 
@@ -568,7 +579,7 @@
 {:else if panel}
   <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 sm:py-8 lg:flex-row lg:items-start lg:gap-8">
     <aside class="lg:sticky lg:top-20 lg:w-80 lg:shrink-0">
-      <ProfilePanel {panel} {parse} {roleCounts} disabled={phase === 'carrying'} onedit={edit} />
+      <ProfilePanel {panel} {parse} {roleCounts} {notApplied} disabled={phase === 'carrying'} onedit={edit} />
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col gap-6">

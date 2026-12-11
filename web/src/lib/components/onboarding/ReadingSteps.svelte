@@ -95,7 +95,7 @@
         <span class={active ? 'font-medium' : ''}>{label}</span>
       </li>
 
-      {#if i === scanIndex && active && platforms.length > 0}
+      {#if i === scanIndex && i <= current && platforms.length > 0}
         <li class="ml-6 flex flex-col gap-1.5">
           <ul class="flex flex-wrap gap-1.5" aria-label="ATS platforms">
             {#each platforms.slice(0, shown) as p, j (p.key)}

@@ -7,6 +7,7 @@
   import { SALARY_MAX, SALARY_STEP } from '#lib/filterControls.js';
   import {
     levelChoices,
+    MAX_MATCH_SKILLS,
     panelSummary,
     payLabel,
     roleChoices,
@@ -15,6 +16,7 @@
     type WhereId,
   } from '#lib/onboardingFlow.js';
   import { readLine, readTitle } from '#lib/onboardingRead.js';
+  import { canonicalSkill } from '#lib/skillDictionary.js';
   import type { OnboardingParse } from '#lib/types.js';
   import { Button, Input } from '#lib/ui/index.js';
 
@@ -22,6 +24,7 @@
     panel,
     parse,
     roleCounts,
+    notApplied = [],
     disabled = false,
     onedit,
   }: {
@@ -30,6 +33,8 @@
     parse: OnboardingParse | null;
     /** Open jobs per category for the skills; until it arrives the roles are the source's own. */
     roleCounts?: Record<string, number>;
+    /** What a phrase asked for that the panel cannot hold. */
+    notApplied?: string[];
     /** While the account is being saved nothing changes. */
     disabled?: boolean;
     onedit: (patch: Partial<Panel>) => void;
@@ -37,6 +42,8 @@
 
   let open = $state(false);
   let newSkill = $state('');
+  // The match search ranks by at most this many skills.
+  const full = $derived(panel.skills.length >= MAX_MATCH_SKILLS);
 
   const source = $derived(parse ? 'from your CV' : 'from your words');
   const roles = $derived(roleChoices(panel.role, parse?.categories ?? [], roleCounts));
@@ -47,9 +54,9 @@
 
   function addSkill(e: SubmitEvent) {
     e.preventDefault();
-    const skill = newSkill.trim().toLowerCase();
+    const skill = canonicalSkill(newSkill);
     newSkill = '';
-    if (skill && !panel.skills.includes(skill)) onedit({ skills: [...panel.skills, skill] });
+    if (skill && !full && !panel.skills.includes(skill)) onedit({ skills: [...panel.skills, skill] });
   }
 
   function setPay(value: string) {
@@ -143,7 +150,7 @@
           <form onsubmit={addSkill}>
             <Input
               bind:value={newSkill}
-              {disabled}
+              disabled={disabled || full}
               aria-label="Add a skill"
               placeholder="+ add skill"
               class="h-6 w-28 rounded-full border-dashed px-2.5 text-xs"
@@ -151,6 +158,9 @@
           </form>
         </li>
       </ul>
+      {#if full}
+        <p class="text-xs text-muted-foreground">Up to {MAX_MATCH_SKILLS} skills — remove one to add another.</p>
+      {/if}
     </div>
 
     <div class="flex flex-col gap-2 border-t border-border pt-3">
@@ -186,6 +196,13 @@
       />
       <p class="text-xs text-muted-foreground">Optional. A minimum keeps only jobs that state their pay.</p>
     </div>
+
+    {#if notApplied.length > 0}
+      <p class="border-t border-border pt-3 text-xs text-muted-foreground text-pretty">
+        <span class="font-medium text-foreground">Not applied:</span>
+        {notApplied.join(', ')}
+      </p>
+    {/if}
 
     <Button variant="outline" size="sm" class="self-end lg:hidden" onclick={() => (open = false)}>Done</Button>
   </div>
