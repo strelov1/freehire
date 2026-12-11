@@ -58,6 +58,7 @@
   import AtsScorecard from '#lib/components/onboarding/AtsScorecard.svelte';
   import CvDropStep from '#lib/components/onboarding/CvDropStep.svelte';
   import FlowStep from '#lib/components/onboarding/FlowStep.svelte';
+  import GuestSave from '#lib/components/onboarding/GuestSave.svelte';
   import OnboardingResults from '#lib/components/onboarding/OnboardingResults.svelte';
   import ProfilePanel from '#lib/components/onboarding/ProfilePanel.svelte';
   import ReadingSteps from '#lib/components/onboarding/ReadingSteps.svelte';
@@ -513,10 +514,7 @@
       <ArrowRight class="size-4" aria-hidden="true" />
     </Button>
   {:else}
-    <Button variant="cta" class="gap-1.5" onclick={() => void signUp()}>
-      Save my matches
-      <ArrowRight class="size-4" aria-hidden="true" />
-    </Button>
+    <GuestSave onsignedin={(created) => (created ? carry() : undefined)} onotherway={() => void signUp()} />
   {/if}
 {/snippet}
 

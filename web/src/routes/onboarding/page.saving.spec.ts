@@ -16,7 +16,11 @@ vi.mock('$app/paths', () => ({
   assets: '',
 }));
 vi.mock('$app/navigation', () => ({ afterNavigate() {}, goto: vi.fn(), invalidateAll: vi.fn() }));
-const auth = vi.hoisted(() => ({ completedAt: null as string | null, createdAt: null as string | null }));
+const auth = vi.hoisted(() => ({
+  completedAt: null as string | null,
+  createdAt: null as string | null,
+  signInWithCode: vi.fn(),
+}));
 vi.mock('#lib/auth.svelte.js', () => ({
   isAuthenticated: () => session.get('id') != null,
   currentUser: () =>
@@ -27,6 +31,7 @@ vi.mock('#lib/auth.svelte.js', () => ({
           onboarding_completed_at: auth.completedAt,
           created_at: auth.createdAt ?? new Date().toISOString(),
         },
+  signInWithCode: auth.signInWithCode,
 }));
 vi.mock('#lib/analytics.js', () => ({ track() {} }));
 
@@ -39,6 +44,7 @@ const h = vi.hoisted(() => ({
     listSources: vi.fn(),
     completeOnboarding: vi.fn(),
     putResume: vi.fn(),
+    requestSignInCode: vi.fn(),
     listViewedSlugs: async () => [],
     listSavedSlugs: async () => [],
     listDismissedSlugs: async () => [],
@@ -198,7 +204,7 @@ describe('/onboarding: saving and drafts', () => {
     render(Page);
     await dropCv();
     await results();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Save my matches' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Other ways to sign up' }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
     // structuredClone is the algorithm IndexedDB stores with: a Svelte $state proxy in the
     // draft makes it throw DataCloneError, and the save (with its sign-up mark) is lost.
@@ -207,11 +213,43 @@ describe('/onboarding: saving and drafts', () => {
     expect(marked.panel.skills).toEqual(['go', 'kubernetes']);
   });
 
+  /** Saving from the banner: the email, then the mailed code, without leaving the page. */
+  async function saveWithCode(created: boolean) {
+    h.api.requestSignInCode.mockResolvedValue(undefined);
+    auth.signInWithCode.mockImplementation(async () => {
+      session.set('id', 7);
+      return { created };
+    });
+    render(Page);
+    await dropCv();
+    await results();
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Email' }), { target: { value: 'me@example.com' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save my matches' }));
+    await waitFor(() => expect(h.api.requestSignInCode).toHaveBeenCalledWith('me@example.com'));
+    await fireEvent.input(await screen.findByRole('textbox', { name: 'Code from the email' }), {
+      target: { value: '123456' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(auth.signInWithCode).toHaveBeenCalledWith('me@example.com', '123456'));
+  }
+
+  it('signs a guest up in place with a mailed code and carries the results into the new account', async () => {
+    await saveWithCode(true);
+    await waitFor(() => expect(h.api.putResume).toHaveBeenCalled());
+    expect(h.draft.save).not.toHaveBeenCalled();
+  });
+
+  it('only offers to save into an account that existed before the code signed in', async () => {
+    await saveWithCode(false);
+    expect(await screen.findByRole('button', { name: 'Save and go to my feed' })).toBeTruthy();
+    expect(h.api.putResume).not.toHaveBeenCalled();
+  });
+
   it('marks the draft and sends the visitor to the sign-in page, which brings them back', async () => {
     render(Page);
     await dropCv();
     await results();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Save my matches' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Other ways to sign up' }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
     const marked = h.draft.save.mock.calls.at(-1)?.[0] as { pendingSignupAt?: number };
     expect(marked.pendingSignupAt).toBeTypeOf('number');
@@ -267,7 +305,7 @@ describe('/onboarding: saving and drafts', () => {
     await dropCv();
     await results();
     h.draft.save.mockReturnValue(new Promise((r) => (finish = r)));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Save my matches' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Other ways to sign up' }));
     await fireEvent.click(screen.getByRole('link', { name: /I just want to browse jobs/ }));
     finish(undefined);
     await new Promise((r) => setTimeout(r, 20));
@@ -275,14 +313,14 @@ describe('/onboarding: saving and drafts', () => {
     expect(h.draft.clear).toHaveBeenCalled();
   });
 
-  it('keeps the draft when "Save my matches" is clicked twice', async () => {
+  it('keeps the draft when "Other ways to sign up" is clicked twice', async () => {
     let finish: (v: unknown) => void = () => {};
     const { unmount } = render(Page);
     await dropCv();
     await results();
     h.draft.save.mockReturnValue(new Promise((r) => (finish = r)));
     h.gotoPath.mockImplementationOnce(async () => unmount()); // the sign-in page replaces this one
-    const save = await screen.findByRole('button', { name: 'Save my matches' });
+    const save = await screen.findByRole('button', { name: 'Other ways to sign up' });
     await fireEvent.click(save);
     await fireEvent.click(save);
     finish(undefined);
@@ -305,7 +343,7 @@ describe('/onboarding: saving and drafts', () => {
     render(Page);
     await dropCv();
     await results();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Save my matches' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Other ways to sign up' }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
     const signin = new URL(h.gotoPath.mock.calls.at(-1)?.[0] as string, 'http://x');
     const back = new URL(signin.searchParams.get('returnTo') ?? '', 'http://x');

@@ -2,6 +2,16 @@ import type { Http } from '../api-core';
 import type { ConnectedIdentities, User } from '../types';
 import { jsonBody } from '../api-core';
 
+/** The browser's IANA timezone, sent when an account is created; undefined when the browser
+ *  cannot say. The server drops a value it does not recognise. */
+function browserTimezone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
 export function authApi({ call, requestData }: Http) {
   // --- Auth -----------------------------------------------------------------
   //
@@ -19,17 +29,28 @@ export function authApi({ call, requestData }: Http) {
    *  silently drops an unrecognized value rather than failing the signup, so a
    *  detection quirk here is harmless. */
   function register(email: string, password: string): Promise<User> {
-    let timezone: string | undefined;
-    try {
-      timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    } catch {
-      timezone = undefined;
-    }
+    const timezone = browserTimezone();
     return postAuth('/api/v1/auth/register', { email, password, timezone });
   }
 
   function login(email: string, password: string): Promise<User> {
     return postAuth('/api/v1/auth/login', { email, password });
+  }
+
+  /** Mail a six-digit sign-in code. Answers the same whether or not the address has an
+   *  account; 429 inside the resend cooldown or over the address's hourly cap. */
+  async function requestSignInCode(email: string): Promise<void> {
+    await call('/api/v1/auth/code/request', jsonBody('POST', { email }));
+  }
+
+  /** Spend a mailed sign-in code: signs into the address's account, or creates one (then
+   *  `created` is true — the server answers 201). Carries the browser's timezone for a new
+   *  account, like `register`. */
+  async function signInWithCode(email: string, code: string): Promise<{ user: User; created: boolean }> {
+    const timezone = browserTimezone();
+    const res = await call('/api/v1/auth/code/verify', jsonBody('POST', { email, code, timezone }));
+    const body = (await res.json()) as { data: User };
+    return { user: body.data, created: res.status === 201 };
   }
 
   /** Names of OAuth providers enabled on the server (google/github/linkedin).
@@ -136,7 +157,9 @@ export function authApi({ call, requestData }: Http) {
   /** Remove a provider from the caller's sign-in methods. Needs a recent-auth proof (428
    *  without one); 409 `last_sign_in_method` when it is the only way in. */
   async function unlinkIdentity(provider: string): Promise<void> {
-    await call(`/api/v2/auth/identities/${encodeURIComponent(provider)}`, { method: 'DELETE' });
+    await call(`/api/v2/auth/identities/${encodeURIComponent(provider)}`, {
+      method: 'DELETE',
+    });
   }
 
   /** Sign out everywhere: revokes every session for the account, including this one. */
@@ -147,6 +170,8 @@ export function authApi({ call, requestData }: Http) {
   return {
     register,
     login,
+    requestSignInCode,
+    signInWithCode,
     oauthProviders,
     logout,
     me,
