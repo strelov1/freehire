@@ -27,19 +27,24 @@ export function searchSkillOptions(
   return rankOptionMatches(pool, query, SKILL_ALIASES).slice(0, 50);
 }
 
-let byAlias: Map<string, string> | null = null;
+let byAlias: Map<string, string[]> | null = null;
 
-/** The canonical tag for a skill as typed: a tag as is, one of the dictionary's aliases
- *  ("C++", "GoLang") as its tag, anything else lowercased. */
-export function canonicalSkill(input: string): string {
+/** The canonical tags for a skill as typed: a tag as is, one of the dictionary's aliases
+ *  ("C++", "GoLang") as its tag, anything else lowercased. An alias several tags share
+ *  ("Ruby on Rails") gives all of them, as the server's tagger does. */
+export function canonicalSkills(input: string): string[] {
   const key = input.trim().toLowerCase();
+  if (!key) return [];
   if (!byAlias) {
     byAlias = new Map();
     for (const [tag, aliases] of Object.entries(SKILL_ALIASES)) {
-      for (const alias of aliases) byAlias.set(alias.toLowerCase(), tag);
+      for (const alias of aliases) {
+        const tags = byAlias.get(alias.toLowerCase()) ?? [];
+        byAlias.set(alias.toLowerCase(), [...tags, tag]);
+      }
     }
     // A tag is itself, whatever alias lists happen to name it.
-    for (const tag of Object.keys(SKILL_ALIASES)) byAlias.set(tag, tag);
+    for (const tag of Object.keys(SKILL_ALIASES)) byAlias.set(tag, [tag]);
   }
-  return byAlias.get(key) ?? key;
+  return byAlias.get(key) ?? [key];
 }

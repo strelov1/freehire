@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalSkill, searchSkillOptions } from './skillDictionary';
+import { canonicalSkills, searchSkillOptions } from './skillDictionary';
 
 const dist = [
   { value: 'solana', label: 'Solana' },
@@ -26,11 +26,16 @@ describe('searchSkillOptions', () => {
   });
 });
 
-describe('canonicalSkill', () => {
+describe('canonicalSkills', () => {
   it('resolves an alias to its tag and keeps a tag as is', () => {
-    expect(canonicalSkill('C++')).toBe('cpp');
-    expect(canonicalSkill(' GoLang ')).toBe('go');
-    expect(canonicalSkill('kubernetes')).toBe('kubernetes');
-    expect(canonicalSkill('Some New Thing')).toBe('some new thing');
+    expect(canonicalSkills('C++')).toEqual(['cpp']);
+    expect(canonicalSkills(' GoLang ')).toEqual(['go']);
+    expect(canonicalSkills('kubernetes')).toEqual(['kubernetes']);
+    expect(canonicalSkills('Some New Thing')).toEqual(['some new thing']);
+    expect(canonicalSkills('  ')).toEqual([]);
+  });
+
+  it('gives every tag an alias is shared by', () => {
+    expect(canonicalSkills('Ruby on Rails')).toEqual(['rails', 'ruby']);
   });
 });

@@ -205,7 +205,7 @@ describe('/onboarding: the panel and live results', () => {
     const add = screen.getByLabelText('Add a skill');
     await fireEvent.input(add, { target: { value: 'C++' } });
     await fireEvent.submit(add.closest('form') as HTMLFormElement);
-    expect(screen.getByRole('button', { name: 'Remove cpp' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Remove cpp' })).toBeTruthy();
     await waitFor(() => expect(h.api.onboardingMatches).toHaveBeenCalledTimes(2));
     expect(h.api.onboardingMatches.mock.calls[1]?.[0]).toEqual(['go', 'kubernetes', 'cpp']);
   });
@@ -232,7 +232,8 @@ describe('/onboarding: the panel and live results', () => {
     render(Page);
     await submitText('go remote with visa, fintech vibes');
     await results();
-    expect(screen.getByText('Not applied:')).toBeTruthy();
+    // Outside the fold, so it shows with the panel folded on a phone.
+    expect(screen.getByText('Not applied:').closest('.hidden')).toBeNull();
     expect(screen.getByText(/fintech vibes, visa sponsorship/)).toBeTruthy();
   });
 

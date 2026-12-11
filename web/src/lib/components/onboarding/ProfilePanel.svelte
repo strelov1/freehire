@@ -16,7 +16,6 @@
     type WhereId,
   } from '#lib/onboardingFlow.js';
   import { readLine, readTitle } from '#lib/onboardingRead.js';
-  import { canonicalSkill } from '#lib/skillDictionary.js';
   import type { OnboardingParse } from '#lib/types.js';
   import { Button, Input } from '#lib/ui/index.js';
 
@@ -52,11 +51,15 @@
   const summary = $derived(panelSummary(panel) || 'No preferences — the whole catalogue');
   const subtitle = $derived(readLine(parse));
 
-  function addSkill(e: SubmitEvent) {
+  async function addSkill(e: SubmitEvent) {
     e.preventDefault();
-    const skill = canonicalSkill(newSkill);
+    const typed = newSkill;
     newSkill = '';
-    if (skill && !full && !panel.skills.includes(skill)) onedit({ skills: [...panel.skills, skill] });
+    // The alias dictionary is ~20 kB; it loads on the first skill added, not with the page.
+    const { canonicalSkills } = await import('#lib/skillDictionary.js');
+    const added = canonicalSkills(typed).filter((tag) => !panel.skills.includes(tag));
+    const room = MAX_MATCH_SKILLS - panel.skills.length;
+    if (added.length > 0 && room > 0) onedit({ skills: [...panel.skills, ...added.slice(0, room)] });
   }
 
   function setPay(value: string) {
@@ -197,13 +200,14 @@
       <p class="text-xs text-muted-foreground">Optional. A minimum keeps only jobs that state their pay.</p>
     </div>
 
-    {#if notApplied.length > 0}
-      <p class="border-t border-border pt-3 text-xs text-muted-foreground text-pretty">
-        <span class="font-medium text-foreground">Not applied:</span>
-        {notApplied.join(', ')}
-      </p>
-    {/if}
-
     <Button variant="outline" size="sm" class="self-end lg:hidden" onclick={() => (open = false)}>Done</Button>
   </div>
+
+  <!-- Outside the fold: what the search left out stays in sight with the panel folded. -->
+  {#if notApplied.length > 0}
+    <p class="mt-3 border-t border-border pt-3 text-xs text-muted-foreground text-pretty">
+      <span class="font-medium text-foreground">Not applied:</span>
+      {notApplied.join(', ')}
+    </p>
+  {/if}
 </section>
