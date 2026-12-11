@@ -86,7 +86,7 @@ func TestRetryResumeExtract_MarksPendingBeforeBackgroundDerivationStarts(t *test
 	for {
 		repo.mu.Lock()
 		done := repo.extractDetail == "extractor unavailable"
-		history := append([]string(nil), repo.statusHistory...)
+		history := append([]resume.ExtractState(nil), repo.statusHistory...)
 		repo.mu.Unlock()
 		if done {
 			if len(history) == 0 || history[0] != resume.ExtractStatusPending {

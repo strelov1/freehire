@@ -15,9 +15,9 @@ func TestWireParseStatus(t *testing.T) {
 		wantStatus  string
 		wantPending bool
 	}{
-		{"failure", resume.ExtractStatus{Status: resume.ExtractStatusFailed, Detail: "extract failed"}, resume.ExtractStatusFailed, true},
-		{"pending", resume.ExtractStatus{Status: resume.ExtractStatusPending}, resume.ExtractStatusPending, true},
-		{"ok", resume.ExtractStatus{Status: resume.ExtractStatusOK}, resume.ExtractStatusOK, false},
+		{"failure", resume.ExtractStatus{Status: resume.ExtractStatusFailed, Detail: "extract failed"}, "failed", true},
+		{"pending", resume.ExtractStatus{Status: resume.ExtractStatusPending}, "pending", true},
+		{"ok", resume.ExtractStatus{Status: resume.ExtractStatusOK}, "ok", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
