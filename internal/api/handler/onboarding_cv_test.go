@@ -257,6 +257,9 @@ func TestParseOnboardingCVDictionary_AnswersWithoutTheModel(t *testing.T) {
 			t.Errorf("answer carries the model field %q: %s", modelField, raw)
 		}
 	}
+	if strings.Contains(raw, `_keywords":null`) {
+		t.Errorf("report keyword lists are null, want empty arrays: %s", raw)
+	}
 	if auths, _ := model.calls(); len(auths) != 0 {
 		t.Fatalf("the model was called %d times, want 0", len(auths))
 	}

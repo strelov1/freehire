@@ -114,6 +114,13 @@ func onboardingDictionary(text string) onboardingDictionaryRead {
 	// The report is scored against the CV's own skills with no role market: the
 	// onboarding asks for the role a step later, and the score must not wait on search.
 	report := atscheck.Score(text, profile.Skills, nil)
+	// With no role market there are no keyword lists; the wire type says arrays, not null.
+	if report.StrongKeywords == nil {
+		report.StrongKeywords = []string{}
+	}
+	if report.RecommendedKeywords == nil {
+		report.RecommendedKeywords = []string{}
+	}
 	return onboardingDictionaryRead{
 		Skills:     profile.Skills,
 		Categories: profile.Categories,
