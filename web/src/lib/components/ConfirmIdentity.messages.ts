@@ -27,6 +27,9 @@ export const messages = defineMessages(
     confirmFirst: 'Confirm it is you first.',
     wrongCode: 'That code is wrong or has expired.',
     codeSendFailed: 'Could not send a code. Try again in a minute.',
+    sendAnotherCode: 'Send a new code',
+    codeRecent: 'A code was sent a moment ago. Enter it, or send a new one in a minute.',
+    tooManyCodes: 'Too many codes were sent this hour. Enter a recent one, or try again in an hour.',
     passwordRequired: 'Enter your password to confirm.',
     wrongPassword: 'That password is not right.',
     // Shown when the server rejects a proof this component believed was held.
@@ -50,6 +53,9 @@ export const messages = defineMessages(
       confirmFirst: 'Сначала подтвердите, что это вы.',
       wrongCode: 'Код неверный или истёк.',
       codeSendFailed: 'Не удалось отправить код. Попробуйте через минуту.',
+      sendAnotherCode: 'Прислать новый код',
+      codeRecent: 'Код отправлен только что. Введите его или запросите новый через минуту.',
+      tooManyCodes: 'За этот час отправлено слишком много кодов. Введите недавний или попробуйте через час.',
     },
   },
 );

@@ -45,8 +45,9 @@
       sentTo = address;
     } catch (e) {
       if (e instanceof ApiError && e.status === 429 && e.body?.code === 'too_many_codes') {
-        // The hourly cap: the last code may have expired too, so promise neither it nor a retry soon.
-        error = 'Too many codes were sent to this address. Try again in an hour.';
+        // The hourly cap: a recent code may still work, but promise neither it nor a retry soon.
+        notice = `Too many codes were sent to ${address} this hour. Enter a recent one, or try again in an hour.`;
+        sentTo = address;
       } else if (e instanceof ApiError && e.status === 429) {
         // The cooldown: a code went out under a minute ago and still works.
         notice = `A code was already sent to ${address}. Check your inbox, or ask for a new one in a minute.`;

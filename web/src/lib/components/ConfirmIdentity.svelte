@@ -189,9 +189,11 @@
       await api.requestReauthCode();
       codeSent = true;
     } catch (e) {
-      // 429: a code is already on its way, so ask for it rather than for another.
-      if (e instanceof ApiError && e.status === 429) codeSent = true;
-      else inlineError = s.codeSendFailed;
+      // 429 sent nothing now, but a recent code may still work: offer its entry, promise nothing.
+      if (e instanceof ApiError && e.status === 429) {
+        codeSent = true;
+        inlineError = e.body?.code === 'too_many_codes' ? s.tooManyCodes : s.codeRecent;
+      } else inlineError = s.codeSendFailed;
     } finally {
       codeBusy = false;
     }
@@ -266,6 +268,9 @@
               />
               <Button variant="outline" size="sm" disabled={disabled || codeBusy} onclick={() => void confirmCode()}>
                 {s.confirmCode}
+              </Button>
+              <Button variant="ghost" size="sm" disabled={disabled || codeBusy} onclick={() => void sendCode()}>
+                {s.sendAnotherCode}
               </Button>
             </div>
           {:else}

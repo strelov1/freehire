@@ -67,11 +67,9 @@ describe('EmailCodeSignIn', () => {
     h.requestSignInCode.mockRejectedValue(new ApiError(429, 'too many codes', { code: 'too_many_codes' }));
     render(EmailCodeSignIn, { onsignedin: vi.fn() });
     await askForCode();
-    expect(await screen.findByRole('alert')).toHaveProperty(
-      'textContent',
-      'Too many codes were sent to this address. Try again in an hour.',
-    );
-    expect(screen.queryByRole('textbox', { name: 'Code from the email' })).toBeNull();
+    expect(await screen.findByText(/Too many codes were sent to me@example.com this hour/)).toBeTruthy();
+    // A recent code may still work, so its entry stays open.
+    expect(screen.getByRole('textbox', { name: 'Code from the email' })).toBeTruthy();
   });
 
   it('keeps the address while a new code is on its way', async () => {

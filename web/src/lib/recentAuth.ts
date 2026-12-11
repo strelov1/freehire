@@ -77,9 +77,15 @@ export function recentAuthExpiry(): Date | null {
  *  provider round trip; an unparseable answer records nothing. */
 export function rememberRecentAuthExpiry(answer: string): Date | null {
   const at = Date.parse(answer);
-  if (!Number.isFinite(at) || typeof sessionStorage === 'undefined') return null;
-  sessionStorage.setItem(expiryKey, String(at));
-  return recentAuthExpiry();
+  if (!Number.isFinite(at) || at <= Date.now()) return null;
+  // Best effort: the proof cookie is already set, so a storage that refuses the write must
+  // not turn a confirmed identity into a failure.
+  try {
+    sessionStorage.setItem(expiryKey, String(at));
+  } catch {
+    // Private mode or quota: the hint just will not survive a reload.
+  }
+  return new Date(at);
 }
 
 /** Drop the recorded expiry, because the server refused an action this hint said was allowed.

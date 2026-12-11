@@ -8,6 +8,7 @@ package accounts_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,14 +18,21 @@ import (
 )
 
 // signInMailer keeps the last sign-in code mailed to each address.
-type signInMailer struct{ codes map[string]string }
+type signInMailer struct {
+	mu    sync.Mutex
+	codes map[string]string
+	sent  int
+}
 
 func (m *signInMailer) SendVerificationCode(context.Context, string, string) error  { return nil }
 func (m *signInMailer) SendPasswordResetCode(context.Context, string, string) error { return nil }
 func (m *signInMailer) SendEmailChangeCode(context.Context, string, string) error   { return nil }
 func (m *signInMailer) SendEmailChangedNotice(context.Context, string) error        { return nil }
 func (m *signInMailer) SendSignInCode(_ context.Context, email, code string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.codes[email] = code
+	m.sent++
 	return nil
 }
 
@@ -123,5 +131,41 @@ func TestSignInCode_RefusesASuspendedAccountAndConfirmsAnOwnAddress(t *testing.T
 	}
 	if err := svc.ConfirmSignInCode(ctx, owner, mailer.codes[owner]); !errors.Is(err, accounts.ErrInvalidCode) {
 		t.Fatalf("confirming twice = %v, want ErrInvalidCode", err)
+	}
+}
+
+// Two first requests for one address race with no row to lock: the advisory lock must let
+// exactly one through the cooldown.
+func TestSignInCode_ConcurrentFirstRequestsMailOneCode(t *testing.T) {
+	pool := startPostgres(t)
+	svc, mailer := signInSvc(pool)
+	const email = "code-race@example.test"
+
+	const n = 4
+	errs := make([]error, n)
+	var start, done sync.WaitGroup
+	start.Add(1)
+	for i := range n {
+		done.Add(1)
+		go func() {
+			defer done.Done()
+			start.Wait()
+			errs[i] = svc.RequestSignInCode(context.Background(), email)
+		}()
+	}
+	start.Done()
+	done.Wait()
+
+	ok := 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case !errors.Is(err, accounts.ErrResendTooSoon):
+			t.Fatalf("RequestSignInCode = %v, want nil or ErrResendTooSoon", err)
+		}
+	}
+	if ok != 1 || mailer.sent != 1 {
+		t.Fatalf("%d requests passed and %d codes were mailed, want exactly one", ok, mailer.sent)
 	}
 }

@@ -42,6 +42,7 @@ const { StubApiError } = vi.hoisted(() => ({
     constructor(
       public status: number,
       message = 'failed',
+      public body?: Record<string, unknown>,
     ) {
       super(message);
     }
@@ -204,6 +205,20 @@ describe('ConfirmIdentity', () => {
 
     expect(await screen.findByText('That code is wrong or has expired.')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Code from the email' })).toBeTruthy();
+  });
+
+  it('still takes a recent code, and offers a new one, when sending is refused as too soon', async () => {
+    // Right after signing in by code, its cooldown still holds: nothing is sent now.
+    signedIn(false);
+    connectedIdentities.mockResolvedValue({ has_password: false, identities: [] });
+    requestReauthCode.mockRejectedValueOnce(new StubApiError(429));
+    render(ConfirmIdentity, { props });
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Email me a code' }));
+    expect(await screen.findByText(/A code was sent a moment ago/)).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Code from the email' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }));
+    expect(requestReauthCode).toHaveBeenCalledTimes(2);
   });
 
   it('reports a failure to load providers instead of rendering nothing', async () => {
