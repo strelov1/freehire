@@ -33,17 +33,11 @@ Senior Backend Engineer, Finbridge, 2021 - Present
 Backend Engineer, Sber, 2017 - 2021
 Engineer, Informa, 2014 - 2017`
 
-// onboardingModelJSON is what the model returns for onboardingCV.
-const onboardingModelJSON = `{"full_name":"Jane Doe","headline":"Senior software engineer, high-availability backends",` +
-	`"location":"Florianópolis, Brazil","total_years":11,` +
-	`"email":"jane@example.com","phone":"+1 555 0100","links":["linkedin.com/in/janedoe"],` +
-	`"experience":[` +
-	`{"title":"Senior Backend Engineer","company":"Finbridge","start":"2021","current":true},` +
-	`{"title":"Backend Engineer","company":"Sber","start":"2017","end":"2021"},` +
-	`{"title":"Engineer","company":"Sber","start":"2016","end":"2017"},` +
-	`{"title":"Engineer","company":"Informa","start":"2014","end":"2016"},` +
-	`{"title":"Intern","company":"RingCentral","start":"2013","end":"2014"},` +
-	`{"title":"Intern","company":"Acme","start":"2012","end":"2013"}]}`
+// onboardingModelJSON is the Brief the model returns for onboardingCV: a full name where
+// the first name was asked for, and an employer repeated, both of which Sanitize settles.
+const onboardingModelJSON = `{"first_name":"Jane Doe","headline":"Senior software engineer, high-availability backends",` +
+	`"location":"Florianópolis, Brazil","total_years":"11.8",` +
+	`"companies":["Finbridge","Sber","sber","Informa","RingCentral","Acme"]}`
 
 func onboardingApp(h *resumeHandlers, userID int64) *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
@@ -54,6 +48,7 @@ func onboardingApp(h *resumeHandlers, userID int64) *fiber.App {
 		return c.Next()
 	})
 	app.Post("/onboarding/cv", h.ParseOnboardingCV)
+	app.Post("/onboarding/cv/dictionary", h.ParseOnboardingCVDictionary)
 	return app
 }
 
@@ -81,15 +76,24 @@ type onboardingCVAnswer struct {
 }
 
 func onboardingRequest(body string) *http.Request {
-	req := httptest.NewRequestWithContext(context.Background(), fiber.MethodPost, "/onboarding/cv", bytes.NewBufferString(body))
+	return onboardingRequestTo("/onboarding/cv", body)
+}
+
+func onboardingRequestTo(path, body string) *http.Request {
+	req := httptest.NewRequestWithContext(context.Background(), fiber.MethodPost, path, bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	return req
 }
 
 func postOnboardingCV(t *testing.T, app *fiber.App, cv string) (int, string) {
 	t.Helper()
+	return postOnboardingCVTo(t, app, "/onboarding/cv", cv)
+}
+
+func postOnboardingCVTo(t *testing.T, app *fiber.App, path, cv string) (int, string) {
+	t.Helper()
 	body, _ := json.Marshal(map[string]string{"text": cv})
-	resp, err := app.Test(onboardingRequest(string(body)), -1)
+	resp, err := app.Test(onboardingRequestTo(path, string(body)), -1)
 	if err != nil {
 		t.Fatalf("request: %v", err)
 	}
@@ -229,5 +233,41 @@ func TestParseOnboardingCV_GuestEncodedBodyRefused(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusUnsupportedMediaType {
 		t.Fatalf("status = %d, want 415", resp.StatusCode)
+	}
+}
+
+func TestParseOnboardingCVDictionary_AnswersWithoutTheModel(t *testing.T) {
+	model := &capturingModel{}
+	h := onboardingHandlersWith(t, model.client(t, onboardingModelJSON), newReadCountingKeys())
+
+	status, raw := postOnboardingCVTo(t, onboardingApp(h, 0), "/onboarding/cv/dictionary", onboardingCV)
+	if status != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", status, raw)
+	}
+	var out onboardingCVAnswer
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		t.Fatalf("decode: %v: %s", err, raw)
+	}
+	d := out.Data
+	if len(d.Skills) == 0 || len(d.Categories) == 0 || d.Seniority == "" || len(d.Report) == 0 {
+		t.Errorf("dictionary profile or report missing: %s", raw)
+	}
+	for _, modelField := range []string{"structured_available", "first_name", "headline", "companies"} {
+		if strings.Contains(raw, `"`+modelField+`"`) {
+			t.Errorf("answer carries the model field %q: %s", modelField, raw)
+		}
+	}
+	if strings.Contains(raw, `_keywords":null`) {
+		t.Errorf("report keyword lists are null, want empty arrays: %s", raw)
+	}
+	if auths, _ := model.calls(); len(auths) != 0 {
+		t.Fatalf("the model was called %d times, want 0", len(auths))
+	}
+}
+
+func TestParseOnboardingCVDictionary_RefusesAnEmptyCV(t *testing.T) {
+	status, _ := postOnboardingCVTo(t, onboardingApp(&resumeHandlers{}, 0), "/onboarding/cv/dictionary", "   ")
+	if status != fiber.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", status)
 	}
 }
