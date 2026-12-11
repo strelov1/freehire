@@ -22,6 +22,7 @@ function deps(over: Partial<CarryDeps> = {}): CarryDeps {
   return {
     uploadCv: vi.fn(() => Promise.resolve()),
     saveProfile: vi.fn((d) => Promise.resolve({ ...d, saved: true } as unknown as UserProfile)),
+    savePay: vi.fn(() => Promise.resolve()),
     enableAlert: vi.fn(() => Promise.resolve()),
     completeOnboarding: vi.fn(() => Promise.resolve()),
     ...over,
@@ -65,6 +66,25 @@ describe('carryInto', () => {
     expect(d.uploadCv).toHaveBeenCalled();
     expect(d.saveProfile).not.toHaveBeenCalled();
     expect(d.enableAlert).not.toHaveBeenCalled();
+  });
+
+  it('stores the minimum pay with the profile, and leaves a stated salary alone without one', async () => {
+    const d = deps();
+    expect(await carryInto({ ...input, panel: { ...input.panel, salaryMin: 120_000, currency: 'EUR' } }, d)).toEqual(
+      [],
+    );
+    expect(d.savePay).toHaveBeenCalledWith({ amount: 120_000, currency: 'EUR' });
+
+    const none = deps();
+    await carryInto(input, none);
+    expect(none.savePay).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed pay save as the profile step, so trying again saves both', async () => {
+    const d = deps({ savePay: vi.fn(() => Promise.reject(new Error('400'))) });
+    const withPay = { ...input, panel: { ...input.panel, salaryMin: 90_000 } };
+    expect(await carryInto(withPay, d)).toEqual(['profile']);
+    expect(d.enableAlert).toHaveBeenCalled();
   });
 
   it('does not report a failed completion mark, which only re-offers the flow', async () => {

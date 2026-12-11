@@ -2,7 +2,7 @@
 // a parsed CV, the top matches, and the steps that give the page a CV or a phrase.
 import { fireEvent, screen } from '@testing-library/svelte';
 
-import type { Job, OnboardingParse } from '#lib/types.js';
+import type { Job, OnboardingDictionaryParse, OnboardingParse } from '#lib/types.js';
 
 export const parse: OnboardingParse = {
   structured_available: true,
@@ -30,6 +30,14 @@ export const parse: OnboardingParse = {
       },
     ],
   },
+};
+
+/** The dictionary half of `parse`, as the quick read answers it. */
+export const dictionaryRead: OnboardingDictionaryParse = {
+  skills: parse.skills,
+  categories: parse.categories,
+  seniority: parse.seniority,
+  report: parse.report,
 };
 
 export const job = (n: number, company = 'Acme') =>

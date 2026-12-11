@@ -2,8 +2,9 @@
   // The wait while the onboarding reads a CV or a phrase: a checklist that ticks through
   // the work (#lib/onboardingReading holds the timing), the ATS platforms the search runs
   // over with the jobs each holds, a running count of jobs scanned, and the elapsed time.
-  // Once the read lands, what it found is shown one beat at a time until the page moves on
-  // to the results. Every figure is a published one; nothing ticks after the answer.
+  // The CV's skills and level show as soon as the dictionary half of the read is in; once
+  // the full read lands, the greeting and experience join them until the page moves on to
+  // the results. Every figure is a published one; nothing ticks after the answer.
   // Reduced motion keeps the ticks and drops the movement.
   import { onDestroy } from 'svelte';
   import { prefersReducedMotion } from 'svelte/motion';
@@ -19,13 +20,15 @@
     type Platform,
     type ReadKind,
   } from '#lib/onboardingReading.js';
-  import type { OnboardingParse } from '#lib/types.js';
+  import { categoryLabel, SENIORITY_LABELS, titleCase } from '#lib/labels.js';
+  import type { OnboardingDictionaryParse, OnboardingParse } from '#lib/types.js';
   import { Chip } from '#lib/ui/index.js';
 
   let {
     kind,
     answered,
     parse,
+    quick = null,
     totalJobs,
     platforms,
   }: {
@@ -34,6 +37,8 @@
     answered: boolean;
     /** What a CV read found, shown once it lands; null for a phrase or until then. */
     parse: OnboardingParse | null;
+    /** The dictionary half of a CV read (skills, level), shown before the full read lands. */
+    quick?: OnboardingDictionaryParse | null;
     /** The catalogue's open jobs, when the snapshot measured them. */
     totalJobs: number | null;
     platforms: Platform[];
@@ -46,7 +51,7 @@
 
   const elapsed = $derived(now - started);
   const steps = $derived(readingSteps(kind));
-  const current = $derived(currentStep(kind, elapsed, answered));
+  const current = $derived(currentStep(kind, elapsed, answered, quick != null));
   const scanIndex = $derived(steps.indexOf(SCAN_STEP));
   const progress = $derived(scanProgress(kind, elapsed, answered));
   const still = $derived(prefersReducedMotion.current);
@@ -56,6 +61,17 @@
   const scanShare = $derived(still && progress < 1 ? 0 : progress);
   const scanned = $derived(totalJobs ? Math.round(totalJobs * scanShare) : 0);
   const motion = (ms: number) => (still ? 0 : ms);
+
+  // What the read found so far: the full read once it is in, else its dictionary half.
+  const found = $derived(answered && parse ? parse : quick);
+  const level = $derived(
+    [
+      found?.seniority ? (SENIORITY_LABELS[found.seniority] ?? titleCase(found.seniority)) : '',
+      found?.categories[0] ? categoryLabel(found.categories[0]) : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
 
   const years = $derived(
     parse && parse.total_years > 0
@@ -118,20 +134,25 @@
     {/each}
   </ol>
 
-  {#if answered && parse}
+  {#if found}
     <div class="flex flex-col gap-1.5 border-t border-border pt-3" aria-live="polite">
-      <p class="text-base font-semibold" in:fly={{ y: 6, duration: motion(200) }}>
-        {parse.first_name ? `Hi ${parse.first_name}!` : 'Got it!'}
-      </p>
-      {#if years || companies}
+      {#if answered && parse}
+        <p class="text-base font-semibold" in:fly={{ y: 6, duration: motion(200) }}>
+          {parse.first_name ? `Hi ${parse.first_name}!` : 'Got it!'}
+        </p>
+      {/if}
+      {#if level}
+        <p class="text-sm font-medium" in:fly={{ y: 6, duration: motion(200) }}>{level}</p>
+      {/if}
+      {#if answered && (years || companies)}
         <p class="text-sm text-muted-foreground" in:fly={{ y: 6, duration: motion(200), delay: motion(200) }}>
           {[years, companies].filter(Boolean).join(' · ')}
         </p>
       {/if}
-      {#if parse.skills.length > 0}
+      {#if found.skills.length > 0}
         <ul class="flex flex-wrap gap-1.5" aria-label="Skills found">
-          {#each parse.skills.slice(0, 8) as skill, i (skill)}
-            <li in:pop={{ start: 0.6, duration: motion(160), delay: motion(400 + i * 60) }}>
+          {#each found.skills.slice(0, 8) as skill, i (skill)}
+            <li in:pop={{ start: 0.6, duration: motion(160), delay: motion(200 + i * 60) }}>
               <Chip variant="brand">{skill}</Chip>
             </li>
           {/each}

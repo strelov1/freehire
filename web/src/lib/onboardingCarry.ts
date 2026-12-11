@@ -1,6 +1,8 @@
 // Carrying what the onboarding flow found into an account, once one exists: the CV (when
-// the visitor gave one), the search profile built from the panel, the profile alert over
-// email and the onboarding mark. Each goes through the endpoint that already does it for a
+// the visitor gave one), the search profile built from the panel, the panel's minimum pay
+// as the desired salary the screening answers hold (a profile has no pay field; the
+// answers are where the account keeps one), the profile alert over email and the
+// onboarding mark. Each goes through the endpoint that already does it for a
 // signed-in account, so nothing about the CV is held server-side before sign-up (design D6).
 //
 // The steps are independent on purpose. The account exists by now and stays signed in
@@ -18,9 +20,17 @@ export interface CarryInput {
   panel: Panel;
 }
 
+/** A yearly pay figure in a currency. */
+export interface Pay {
+  amount: number;
+  currency: string;
+}
+
 export interface CarryDeps {
   uploadCv(file: File): Promise<unknown>;
   saveProfile(draft: ProfileDraft): Promise<UserProfile>;
+  /** Store the panel's minimum pay as the account's desired yearly salary. */
+  savePay(pay: Pay): Promise<unknown>;
   enableAlert(profile: UserProfile): Promise<void>;
   completeOnboarding(): Promise<void>;
 }
@@ -59,10 +69,17 @@ export async function carryInto(
     : Promise.resolve(null);
   // The alert follows the profile as the server saved it; when the save failed, it is still
   // built from the same panel, so it alerts on the search the visitor was shown.
+  // The minimum pay belongs to the profile step: it is part of the same panel, and "Try
+  // again" on the profile saves both again. No minimum leaves a stated salary alone.
+  const { salaryMin, currency } = input.panel;
   let saved: UserProfile | null = null;
   const profileThenAlert = (async () => [
     await run('profile', async () => {
-      saved = await deps.saveProfile(draft);
+      const [profile] = await Promise.all([
+        deps.saveProfile(draft),
+        salaryMin != null ? deps.savePay({ amount: salaryMin, currency }) : null,
+      ]);
+      saved = profile;
     }),
     await run('alert', () => deps.enableAlert(saved ?? asProfile(draft))),
   ])();
