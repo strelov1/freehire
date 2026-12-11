@@ -188,7 +188,7 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
   }
 
   /** Turn a written description of a job search into filter values (the AI filter).
-   *  Signed-in only. `previous` refines an interpretation already on screen: the
+   *  Open to guests too. `previous` refines an interpretation already on screen: the
    *  server returns a complete replacement search, not a diff, so the caller always
    *  has one coherent result to show. Nothing is stored on either side. */
   async function interpretSearch(text: string, previous?: Interpretation): Promise<Interpretation> {
