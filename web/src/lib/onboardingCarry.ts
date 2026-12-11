@@ -75,9 +75,15 @@ export async function carryInto(
   let saved: UserProfile | null = null;
   const profileThenAlert = (async () => [
     await run('profile', async () => {
-      // In turn: a failed pay save still leaves the saved profile for the alert.
-      saved = await deps.saveProfile(draft);
-      if (salaryMin != null) await deps.savePay({ amount: salaryMin, currency });
+      // Both start now, while the account that started the carry is still signed in (each
+      // store drops a write once the session changes), and both settle before the alert:
+      // a failed pay save still leaves the saved profile for it.
+      const [profile, pay] = await Promise.allSettled([
+        deps.saveProfile(draft),
+        salaryMin != null ? deps.savePay({ amount: salaryMin, currency }) : null,
+      ]);
+      if (profile.status === 'fulfilled') saved = profile.value;
+      for (const r of [profile, pay]) if (r.status === 'rejected') throw r.reason;
     }),
     await run('alert', () => deps.enableAlert(saved ?? asProfile(draft))),
   ])();

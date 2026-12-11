@@ -80,6 +80,18 @@ describe('carryInto', () => {
     expect(none.savePay).not.toHaveBeenCalled();
   });
 
+  it('starts the pay save with the profile save, not after it', async () => {
+    let finishProfile: (p: UserProfile) => void = () => {};
+    const d = deps({ saveProfile: vi.fn(() => new Promise<UserProfile>((r) => (finishProfile = r))) });
+    const done = carryInto({ ...input, panel: { ...input.panel, salaryMin: 90_000 } }, d);
+    await Promise.resolve();
+    // Sent before the profile answers: a session change meanwhile cannot redirect it.
+    expect(d.savePay).toHaveBeenCalled();
+    expect(d.enableAlert).not.toHaveBeenCalled();
+    finishProfile({ saved: true } as unknown as UserProfile);
+    expect(await done).toEqual([]);
+  });
+
   it('reports a failed pay save as the profile step, so trying again saves both', async () => {
     const d = deps({ savePay: vi.fn(() => Promise.reject(new Error('400'))) });
     const withPay = { ...input, panel: { ...input.panel, salaryMin: 90_000 } };
