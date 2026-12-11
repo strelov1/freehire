@@ -1,6 +1,6 @@
 import type { Http } from '../api-core';
 import type { components } from '../generated/api.js';
-import type { OnboardingDictionaryParse, OnboardingLinkedInParse, OnboardingMatches, OnboardingParse } from '../types';
+import type { OnboardingDictionaryParse, OnboardingMatches, OnboardingParse } from '../types';
 import { ApiError, jsonBody, RESUME_MAX_BYTES, RESUME_MAX_MB, resumeInit } from '../api-core';
 
 /** What a 429 from the anonymous CV parse means: the gateway's per-address daily budget is
@@ -8,13 +8,14 @@ import { ApiError, jsonBody, RESUME_MAX_BYTES, RESUME_MAX_MB, resumeInit } from 
 export const ONBOARDING_DAILY_LIMIT_MESSAGE = "You've hit today's limit for anonymous CV reads.";
 
 export function onboardingApi({ request, requestData }: Http) {
-  /** Read a PDF CV for the CV-first onboarding flow. Open to anonymous and signed-in
-   *  callers; stores nothing. A 429 is the per-address daily limit and is rethrown with
-   *  that meaning; any other refusal is an unreadable file, worded by the server. */
-  async function onboardingParseCv(file: File): Promise<OnboardingParse> {
-    refuseOversized(file);
+  /** Read a CV for the CV-first onboarding flow: a PDF, or pasted CV text. Open to
+   *  anonymous and signed-in callers; stores nothing. A 429 is the per-address daily limit
+   *  and is rethrown with that meaning; any other refusal is an unreadable CV, worded by
+   *  the server. */
+  async function onboardingParseCv(input: File | string): Promise<OnboardingParse> {
+    if (typeof input !== 'string') refuseOversized(input);
     try {
-      return await requestData<OnboardingParse>('/api/v1/onboarding/cv', resumeInit('POST', file));
+      return await requestData<OnboardingParse>('/api/v1/onboarding/cv', resumeInit('POST', input));
     } catch (e) {
       if (e instanceof ApiError && e.status === 429) throw new ApiError(429, ONBOARDING_DAILY_LIMIT_MESSAGE, e.body);
       throw e;
@@ -29,28 +30,20 @@ export function onboardingApi({ request, requestData }: Http) {
     return requestData<OnboardingDictionaryParse>('/api/v1/onboarding/cv/dictionary', resumeInit('POST', file));
   }
 
-  /** Read a public LinkedIn profile for the onboarding, as `onboardingParseCv` reads a PDF.
-   *  The server fetches the page; a 429 is the per-address daily limit, any other refusal
-   *  (not a profile link, a private profile, LinkedIn not answering) is worded by the server. */
-  async function onboardingParseLinkedIn(url: string): Promise<OnboardingLinkedInParse> {
-    try {
-      return await requestData<OnboardingLinkedInParse>('/api/v1/onboarding/linkedin', jsonBody('POST', { url }));
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 429) throw new ApiError(429, ONBOARDING_DAILY_LIMIT_MESSAGE, e.body);
-      throw e;
-    }
-  }
-
   /** The top open jobs for a skill list under `query` — a jobs-search query string with
-   *  the ordinary filter param names — ranked by skill match. Public. */
-  function onboardingMatches(skills: string[], query: string): Promise<OnboardingMatches> {
-    return request<OnboardingMatches>(
-      '/api/v1/onboarding/matches',
-      jsonBody('POST', { skills, query } satisfies components['schemas']['OnboardingMatchesRequest']),
-    );
+   *  the ordinary filter param names — ranked by skill match. Public. `signal` lets a
+   *  newer search cancel this one. */
+  function onboardingMatches(skills: string[], query: string, signal?: AbortSignal): Promise<OnboardingMatches> {
+    return request<OnboardingMatches>('/api/v1/onboarding/matches', {
+      ...jsonBody('POST', {
+        skills,
+        query,
+      } satisfies components['schemas']['OnboardingMatchesRequest']),
+      signal,
+    });
   }
 
-  return { onboardingParseCv, onboardingParseCvDictionary, onboardingParseLinkedIn, onboardingMatches };
+  return { onboardingParseCv, onboardingParseCvDictionary, onboardingMatches };
 }
 
 function refuseOversized(file: File): void {

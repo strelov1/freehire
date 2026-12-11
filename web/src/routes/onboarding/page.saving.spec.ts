@@ -35,8 +35,8 @@ const h = vi.hoisted(() => ({
     onboardingParseCv: vi.fn(),
     onboardingMatches: vi.fn(),
     facetCounts: vi.fn(),
-    updateSurvey: vi.fn(),
     catalogScale: vi.fn(),
+    listSources: vi.fn(),
     completeOnboarding: vi.fn(),
     putResume: vi.fn(),
     listViewedSlugs: async () => [],
@@ -65,15 +65,23 @@ vi.mock('#lib/onboardingDraft.js', async (importOriginal) => ({
 }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore: h.profileStore }));
 vi.mock('#lib/savedSearches.svelte.js', () => ({ savedSearches: h.savedSearches }));
-vi.mock('#lib/profileAlert.js', () => ({ enableProfileAlert: h.enableProfileAlert }));
+vi.mock('#lib/profileAlert.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/profileAlert.js')>()),
+  enableProfileAlert: h.enableProfileAlert,
+}));
 vi.mock('#lib/profileAlertSync.js', () => ({ syncProfileAlert: async () => {} }));
 vi.mock('#lib/resume.svelte.js', () => ({ resumeStore: { noteUpload() {} } }));
 vi.mock('#lib/gotoPath.js', () => ({ gotoPath: h.gotoPath }));
+// The read's reveal holds the results back a beat in the browser; not here.
+vi.mock('#lib/onboardingReading.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/onboardingReading.js')>()),
+  REVEAL_MS: 0,
+}));
 
 import { ApiError } from '#lib/api.js';
 import { onboardingGate } from '#lib/onboardingGate.svelte.js';
 import Page from './+page.svelte';
-import { answerAll, dropCv, parse, topMatches } from './onboardingSpecFixtures';
+import { dropCv, parse, results, topMatches } from './onboardingSpecFixtures';
 
 beforeEach(() => {
   session.set('id', null);
@@ -85,7 +93,6 @@ beforeEach(() => {
   sessionStorage.clear();
   h.api.onboardingParseCv.mockResolvedValue(parse);
   h.api.facetCounts.mockResolvedValue({ total: 900, facets: { category: { backend: 600, devops: 300 } }, stats: {} });
-  h.api.updateSurvey.mockResolvedValue({});
   h.api.onboardingMatches.mockResolvedValue({ data: topMatches, meta: { total: 526, limit: 10, offset: 0 } });
   h.api.catalogScale.mockResolvedValue({
     open_jobs: 100,
@@ -97,6 +104,10 @@ beforeEach(() => {
     computed_at: '',
     exact: true,
   });
+  h.api.listSources.mockResolvedValue([
+    { source: 'workday', kind: 'ats', jobs: { open: 900_000, browsable: 808_000 } },
+    { source: 'greenhouse', kind: 'ats', jobs: { open: 200_000, browsable: 168_000 } },
+  ]);
   h.api.completeOnboarding.mockResolvedValue(undefined);
   h.api.putResume.mockResolvedValue({ enabled: true, present: true });
   h.draft.load.mockResolvedValue(null);
@@ -116,7 +127,16 @@ describe('/onboarding: saving and drafts', () => {
     file: new Blob(['%PDF'], { type: 'application/pdf' }),
     fileName: 'cv.pdf',
     parse,
-    answers: { where: 'remote', role: 'backend', challenge: [] },
+    panel: {
+      role: 'backend',
+      level: 'senior',
+      skills: ['go', 'kubernetes'],
+      where: 'remote',
+      country: 'br',
+      region: '',
+      salaryMin: null,
+      currency: 'USD',
+    },
     savedAt: Date.now(),
     ...over,
   });
@@ -161,7 +181,7 @@ describe('/onboarding: saving and drafts', () => {
     expect(h.profileStore.save).not.toHaveBeenCalled();
     expect(h.enableProfileAlert).not.toHaveBeenCalled();
     expect(screen.queryByText(/Ana/)).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Start with your CV' })).toBeTruthy();
+    expect(screen.getByLabelText('Paste your CV, or describe the job you want')).toBeTruthy();
   });
 
   it('only offers to save a fresh sign-up into an account that existed before', async () => {
@@ -177,20 +197,20 @@ describe('/onboarding: saving and drafts', () => {
   it('keeps every draft it saves storable — IndexedDB refuses a reactive proxy', async () => {
     render(Page);
     await dropCv();
-    await answerAll(['Getting visa sponsorship']);
+    await results();
     await fireEvent.click(await screen.findByRole('button', { name: 'Save my matches' }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
     // structuredClone is the algorithm IndexedDB stores with: a Svelte $state proxy in the
     // draft makes it throw DataCloneError, and the save (with its sign-up mark) is lost.
     for (const [draft] of h.draft.save.mock.calls) expect(() => structuredClone(draft)).not.toThrow();
-    const marked = h.draft.save.mock.calls.at(-1)?.[0] as { answers: { challenge?: string[] } };
-    expect(marked.answers.challenge).toEqual(['visa_sponsorship']);
+    const marked = h.draft.save.mock.calls.at(-1)?.[0] as { panel: { skills: string[] } };
+    expect(marked.panel.skills).toEqual(['go', 'kubernetes']);
   });
 
   it('marks the draft and sends the visitor to the sign-in page, which brings them back', async () => {
     render(Page);
     await dropCv();
-    await answerAll();
+    await results();
     await fireEvent.click(await screen.findByRole('button', { name: 'Save my matches' }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
     const marked = h.draft.save.mock.calls.at(-1)?.[0] as { pendingSignupAt?: number };
@@ -206,12 +226,12 @@ describe('/onboarding: saving and drafts', () => {
     h.enableProfileAlert.mockRejectedValue(new Error('subscribe failed'));
     render(Page);
     await dropCv();
-    await answerAll();
+    await results();
     await fireEvent.click(await screen.findByRole('button', { name: 'Save and go to my feed' }));
     expect(await screen.findByText(/couldn't save the email alert/)).toBeTruthy();
     expect(h.draft.clear).toHaveBeenCalled();
     expect(onboardingGate.dismissed).toBe(true);
-    expect(screen.queryByRole('button', { name: /Change answers/ })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Remove go' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('reports the CV as not saved when storing it fails', async () => {
@@ -219,7 +239,7 @@ describe('/onboarding: saving and drafts', () => {
     h.api.putResume.mockRejectedValue(new ApiError(501, 'résumé storage is not available'));
     render(Page);
     await dropCv();
-    await answerAll();
+    await results();
     await fireEvent.click(await screen.findByRole('button', { name: 'Save and go to my feed' }));
     expect(await screen.findByText("Your account is ready, but we couldn't save your CV.")).toBeTruthy();
     expect(h.gotoPath).not.toHaveBeenCalled();
@@ -229,28 +249,29 @@ describe('/onboarding: saving and drafts', () => {
     session.set('id', 7);
     pageState.url = new URL('http://localhost/onboarding?returnTo=%2Fjobs%2Fjob-1');
     render(Page);
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await fireEvent.click(screen.getByRole('link', { name: 'Skip for now' }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalledWith('/jobs/job-1'));
   });
 
-  it('lets a guest skip from a later step', async () => {
+  it('lets a guest leave for the jobs from the results', async () => {
     render(Page);
     await dropCv();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
-    await waitFor(() => expect(h.gotoPath).toHaveBeenCalledWith('/'));
+    await results();
+    await fireEvent.click(screen.getByRole('link', { name: /I just want to browse jobs/ }));
+    await waitFor(() => expect(h.gotoPath).toHaveBeenCalledWith('/jobs'));
   });
 
   it('does not go to sign-in when the guest skips while the draft is saving', async () => {
     let finish: (v: unknown) => void = () => {};
     render(Page);
     await dropCv();
-    await answerAll();
+    await results();
     h.draft.save.mockReturnValue(new Promise((r) => (finish = r)));
     await fireEvent.click(await screen.findByRole('button', { name: 'Save my matches' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await fireEvent.click(screen.getByRole('link', { name: /I just want to browse jobs/ }));
     finish(undefined);
     await new Promise((r) => setTimeout(r, 20));
-    expect(h.gotoPath.mock.calls.map((c) => c[0])).toEqual(['/']);
+    expect(h.gotoPath.mock.calls.map((c) => c[0])).toEqual(['/jobs']);
     expect(h.draft.clear).toHaveBeenCalled();
   });
 
@@ -258,7 +279,7 @@ describe('/onboarding: saving and drafts', () => {
     let finish: (v: unknown) => void = () => {};
     const { unmount } = render(Page);
     await dropCv();
-    await answerAll();
+    await results();
     h.draft.save.mockReturnValue(new Promise((r) => (finish = r)));
     h.gotoPath.mockImplementationOnce(async () => unmount()); // the sign-in page replaces this one
     const save = await screen.findByRole('button', { name: 'Save my matches' });
@@ -274,7 +295,7 @@ describe('/onboarding: saving and drafts', () => {
     pageState.url = new URL('http://localhost/onboarding?returnTo=%2Fjobs%2Fjob-1');
     render(Page);
     await dropCv();
-    await answerAll();
+    await results();
     await fireEvent.click(await screen.findByRole('button', { name: 'Save and go to my feed' }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalledWith('/jobs/job-1'));
   });
@@ -283,7 +304,7 @@ describe('/onboarding: saving and drafts', () => {
     pageState.url = new URL('http://localhost/onboarding?returnTo=%2Fjobs%2Fjob-1');
     render(Page);
     await dropCv();
-    await answerAll();
+    await results();
     await fireEvent.click(await screen.findByRole('button', { name: 'Save my matches' }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
     const signin = new URL(h.gotoPath.mock.calls.at(-1)?.[0] as string, 'http://x');
@@ -298,7 +319,7 @@ describe('/onboarding: saving and drafts', () => {
     h.api.putResume.mockReturnValue(new Promise((r) => (finish = r)));
     const { unmount } = render(Page);
     await dropCv();
-    await answerAll();
+    await results();
     await fireEvent.click(await screen.findByRole('button', { name: 'Save and go to my feed' }));
     unmount();
     finish({ enabled: true, present: true });
@@ -310,9 +331,8 @@ describe('/onboarding: saving and drafts', () => {
     h.api.onboardingParseCv.mockResolvedValue({ ...parse, skills: [] });
     render(Page);
     await dropCv();
-    await answerAll();
-    expect(await screen.findByText('526 open jobs for your answers')).toBeTruthy();
+    await results();
     expect(screen.queryByText('92%')).toBeNull();
-    expect(screen.getByText(/Matching jobs to your answers/)).toBeTruthy();
+    expect(screen.queryByText('fit')).toBeNull();
   });
 });
