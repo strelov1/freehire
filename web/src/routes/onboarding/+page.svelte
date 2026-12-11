@@ -26,7 +26,8 @@
   import { filtersToParams } from '#lib/facetModel.js';
   import { filtersFromProfile } from '#lib/profileFilters.js';
   import { gotoPath } from '#lib/gotoPath.js';
-  import { carryFailureMessage, carryInto, type CarryDeps, type CarryStep } from '#lib/onboardingCarry.js';
+  import { carryFailureMessage, carryInto, type CarryStep } from '#lib/onboardingCarry.js';
+  import { onboardingCarryDeps } from '#lib/onboardingCarryDeps.js';
   import { arrivalAction, onboardingDraft } from '#lib/onboardingDraft.js';
   import {
     asProfile,
@@ -44,16 +45,12 @@
     type Phase,
   } from '#lib/onboardingFlow.js';
   import { onboardingGate } from '#lib/onboardingGate.svelte.js';
-  import { cvFailure, isPdf, phraseFailure, readPasted, readPdf, readPhrase, resumeBody } from '#lib/onboardingRead.js';
+  import { cvFailure, isPdf, phraseFailure, readPasted, readPdf, readPhrase } from '#lib/onboardingRead.js';
   import { profileStore } from '#lib/profile.svelte.js';
-  import { canEnableProfileAlert, enableProfileAlert } from '#lib/profileAlert.js';
-  import { syncProfileAlert } from '#lib/profileAlertSync.js';
-  import { resumeStore } from '#lib/resume.svelte.js';
   import { safeRedirect } from '#lib/safeRedirect.js';
-  import { savedSearches } from '#lib/savedSearches.svelte.js';
   import { signinUrl } from '#lib/signin.js';
   import { REVEAL_MS, topPlatforms, type Platform, type ReadKind } from '#lib/onboardingReading.js';
-  import type { OnboardingMatch, OnboardingParse } from '#lib/types.js';
+  import type { OnboardingDictionaryParse, OnboardingMatch, OnboardingParse } from '#lib/types.js';
   import { Button, Card } from '#lib/ui/index.js';
   import AtsScorecard from '#lib/components/onboarding/AtsScorecard.svelte';
   import CvDropStep from '#lib/components/onboarding/CvDropStep.svelte';
@@ -146,12 +143,20 @@
   let inputError = $state<string | null>(null);
   let limited = $state(false);
   let readGen = 0;
+  /** The dictionary half of the CV read in progress, while the full read is on its way. */
+  let quick = $state.raw<OnboardingDictionaryParse | null>(null);
+  /** The read in progress started the search from its dictionary half. */
+  let searchedEarly = false;
 
   /** Read the visitor in: `label` names it while it is read; `fail` words what went wrong. */
   async function readIn(
     kind: ReadKind,
     label: string,
-    load: () => Promise<{ file: File | null; parse: OnboardingParse | null; panel: Panel }>,
+    load: (onQuick: (d: OnboardingDictionaryParse) => void) => Promise<{
+      file: File | null;
+      parse: OnboardingParse | null;
+      panel: Panel;
+    }>,
     fail: (e: unknown) => string,
   ) {
     const gen = ++readGen;
@@ -162,22 +167,36 @@
     readKind = kind;
     readAnswered = false;
     parse = null;
+    quick = null;
+    searchedEarly = false;
     notApplied = [];
+    matches = [];
+    searched = false;
+    roleCounts = undefined;
     step('read');
     loadCatalog();
     loadPlatforms();
+    // The CV's skills and level, in before the rest of the read: shown on the reading screen,
+    // and the search starts on them — it needs nothing the rest of the read adds.
+    const onQuick = (d: OnboardingDictionaryParse) => {
+      if (gen !== readGen || readAnswered) return;
+      quick = d;
+      panel = panelFromParse(d);
+      searchedEarly = true;
+      loadRoleCounts();
+      void search();
+    };
     try {
-      const result = await load();
+      const result = await load(onQuick);
       if (gen !== readGen) return;
       file = result.file;
       parse = result.parse;
       panel = result.panel;
       if (result.file) fileName = result.file.name;
-      matches = [];
-      searched = false;
-      roleCounts = undefined;
-      // The search starts now; the read stays on screen a beat so what it found is seen.
-      loadRoleCounts();
+      // The search starts now, unless the quick read started it on the same panel (an
+      // identical search is not sent again); the read stays on screen a beat so what it
+      // found is seen.
+      if (!searchedEarly) loadRoleCounts();
       void search();
       readAnswered = true;
       if (result.parse) await new Promise((r) => setTimeout(r, REVEAL_MS));
@@ -185,6 +204,8 @@
       step('ready');
     } catch (e) {
       if (gen !== readGen) return;
+      ++readGen; // a quick read landing after this must not start a search
+      stopSearch();
       limited = e instanceof ApiError && e.status === 429 && kind !== 'phrase';
       inputError = fail(e);
       step('failed');
@@ -202,8 +223,8 @@
     void readIn(
       'pdf',
       f.name,
-      async () => {
-        const r = await readPdf(f);
+      async (onQuick) => {
+        const r = await readPdf(f, onQuick);
         return { ...r, panel: panelFromParse(r.parse) };
       },
       (e) => cvFailure(e),
@@ -215,8 +236,8 @@
       void readIn(
         'text',
         'your CV',
-        async () => {
-          const r = await readPasted(input);
+        async (onQuick) => {
+          const r = await readPasted(input, onQuick);
           return { ...r, panel: panelFromParse(r.parse) };
         },
         (e) => cvFailure(e, true),
@@ -377,37 +398,7 @@
 
   let carryFailed = $state.raw<CarryStep[]>([]);
 
-  const carryDeps: CarryDeps = {
-    async uploadCv(f) {
-      // The plain store, which fails when the file was not stored (a 501 when storage is
-      // off) — unlike the extract route, which would answer 200 either way.
-      await api.putResume(await resumeBody(f));
-      resumeStore.noteUpload();
-    },
-    async saveProfile(d) {
-      // Whatever the account already excludes stays excluded.
-      await profileStore.ensureLoaded();
-      const current = profileStore.profile;
-      const saved = await profileStore.save(
-        d.specializations,
-        d.skills,
-        d.seniorities,
-        current?.excluded_skills ?? [],
-        current?.excluded_sources ?? [],
-        d.location,
-      );
-      await syncProfileAlert();
-      return saved;
-    },
-    async enableAlert(profile) {
-      // A panel that narrows nothing (no role, level, skills or place) has no alert to send.
-      if (!canEnableProfileAlert(profile)) return;
-      // The existing profile search, if any, must be known before one is created.
-      await savedSearches.ensureLoaded();
-      await enableProfileAlert(profile, 'email');
-    },
-    completeOnboarding: () => api.completeOnboarding(),
-  };
+  const carryDeps = onboardingCarryDeps();
 
   async function carry(steps?: CarryStep[]) {
     if (!panel) return;
@@ -570,7 +561,7 @@
           onskip={skipToSignUp}
         />
       {:else}
-        <ReadingSteps kind={readKind} answered={readAnswered} {parse} {totalJobs} {platforms} />
+        <ReadingSteps kind={readKind} answered={readAnswered} {parse} {quick} {totalJobs} {platforms} />
       {/if}
     </Card>
 

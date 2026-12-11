@@ -16,7 +16,7 @@ import { countryLabel, dynamicLabel, FACETS } from './facets';
 import { salaryLabel } from './filterControls';
 import { categoryLabel, REGION_LABELS, SENIORITY_LABELS, titleCase } from './labels';
 import { regionFromCountry, WORLDWIDE_REGION } from './geoScope';
-import type { Interpretation, LocationPreferences, OnboardingParse, UserProfile } from './types';
+import type { Interpretation, LocationPreferences, OnboardingDictionaryParse, UserProfile } from './types';
 
 // ---- the one input field ----
 
@@ -73,7 +73,8 @@ export interface Panel {
   country: string;
   /** A region the remote reach names when no country does ("remote in EU"); '' for none. */
   region: string;
-  /** The lowest stated pay a job may have; null for any. Jobs without a figure stay in. */
+  /** The lowest stated pay a job may have; null for any. A minimum keeps only the jobs
+   *  that state their pay, in this currency (the search's `salary_min`). */
   salaryMin: number | null;
   currency: string;
 }
@@ -82,14 +83,16 @@ const DEFAULT_CURRENCY = 'USD';
 /** The match search's cap on skills; the panel holds no more. */
 export const MAX_MATCH_SKILLS = 50;
 
-/** The panel as a CV fills it: its first role, its level and skills, its country to offer. */
-export function panelFromParse(parse: OnboardingParse): Panel {
+/** The panel as a CV fills it: its first role, its level and skills, its country to offer.
+ *  The dictionary half of a read fills all but the country, which only the full read has;
+ *  the search is the same either way, since a CV's where answer starts as no preference. */
+export function panelFromParse(parse: OnboardingDictionaryParse & { country?: string }): Panel {
   return {
     role: parse.categories[0] ?? 'any',
     level: parse.seniority ?? 'any',
     skills: parse.skills.slice(0, MAX_MATCH_SKILLS),
     where: 'any',
-    country: parse.country,
+    country: parse.country ?? '',
     region: '',
     salaryMin: null,
     currency: DEFAULT_CURRENCY,

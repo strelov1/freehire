@@ -37,7 +37,9 @@
     onskip: () => void;
   } = $props();
 
-  const EXAMPLES = ['Senior Go engineer, remote in EU, 120k+', 'Product designer in Berlin'];
+  // Each names a skill, so the results show a fit, and leaves out a minimum pay, which keeps
+  // only the jobs that state theirs: both fill the ten results on the live catalogue.
+  const EXAMPLES = ['Senior Go engineer, remote', 'React developer, remote in Europe'];
 
   let fileInput = $state<HTMLInputElement>();
   const kind = $derived(classifyInput(text));
