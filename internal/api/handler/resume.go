@@ -115,6 +115,9 @@ func (h *resumeHandlers) register(api fiber.Router, mw middleware, contract fibe
 	// nothing. The one model call a guest gets (plan.WithFreeAI), bounded per address by the
 	// operations gateway; never behind mw.paidAI.
 	api.Post("/onboarding/cv", mw.optional, h.ParseOnboardingCV)
+	// The dictionary half of the same read alone, no model: the page shows it while the
+	// model half is still on its way. Bounded per address by the gateway.
+	api.Post("/onboarding/cv/dictionary", mw.optional, h.ParseOnboardingCVDictionary)
 	// The same read over a public LinkedIn profile instead of a PDF, fetched through the
 	// Scrapling tier's proxy. Bounded per address by the gateway like the CV read.
 	api.Post("/onboarding/linkedin", mw.optional, h.ParseOnboardingLinkedIn)
