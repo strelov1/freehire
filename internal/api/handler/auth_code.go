@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"log"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -30,9 +31,16 @@ func signInCodeError(err error) error {
 }
 
 // RequestSignInCode mails a six-digit sign-in code to the address. 202 for any valid
-// address; 429 inside the per-address cooldown or over its hourly cap.
+// address; 429 inside the per-address cooldown or over its hourly cap. A deployment with
+// no mail transport also answers 202 and logs it, like forgot-password: it is a
+// configuration fault, not something the caller can act on.
 func (h *authHandlers) RequestSignInCode(ctx context.Context, req *apigen.AuthSignInCodeRequest) error {
-	if err := h.accounts.RequestSignInCode(ctx, req.Email.Value); err != nil {
+	err := h.accounts.RequestSignInCode(ctx, req.Email.Value)
+	if errors.Is(err, accounts.ErrMailUnavailable) {
+		log.Printf("auth: sign-in code for %q not sent: %v", maskEmail(req.Email.Value), err)
+		return nil
+	}
+	if err != nil {
 		return signInCodeError(err)
 	}
 	return nil
