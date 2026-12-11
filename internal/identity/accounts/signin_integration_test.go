@@ -10,6 +10,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -167,5 +168,62 @@ func TestSignInCode_ConcurrentFirstRequestsMailOneCode(t *testing.T) {
 	}
 	if ok != 1 || mailer.sent != 1 {
 		t.Fatalf("%d requests passed and %d codes were mailed, want exactly one", ok, mailer.sent)
+	}
+}
+
+// A password reset holding the squatted row when the code sign-in starts: the claim must
+// wait for it and then see a verified account, not seize it on a stale read.
+func TestSignInCode_WaitsForAResetBeforeDecidingToSeize(t *testing.T) {
+	pool := startPostgres(t)
+	ctx := context.Background()
+	svc, mailer := signInSvc(pool)
+	const email = "code-reset-race@example.test"
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO users (email, password_hash, email_verified) VALUES ($1, 'old-hash', false)`, email); err != nil {
+		t.Fatalf("seed account: %v", err)
+	}
+	if err := svc.RequestSignInCode(ctx, email); err != nil {
+		t.Fatalf("RequestSignInCode: %v", err)
+	}
+
+	reset, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin reset: %v", err)
+	}
+	defer func() { _ = reset.Rollback(ctx) }()
+	if _, err := reset.Exec(ctx,
+		`UPDATE users SET password_hash = 'reset-hash', email_verified = true WHERE lower(email) = $1`, email); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+
+	signedIn := make(chan error, 1)
+	go func() {
+		_, _, err := svc.SignInWithCode(ctx, email, mailer.codes[email], nil)
+		signedIn <- err
+	}()
+	// The sign-in must be blocked on the reset's row lock, not done already.
+	var waiting bool
+	for range 50 {
+		if err := pool.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%')`,
+		).Scan(&waiting); err != nil {
+			t.Fatalf("read lock waits: %v", err)
+		}
+		if waiting {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !waiting {
+		t.Fatal("the code sign-in did not wait for the reset's row lock")
+	}
+	if err := reset.Commit(ctx); err != nil {
+		t.Fatalf("commit reset: %v", err)
+	}
+	if err := <-signedIn; err != nil {
+		t.Fatalf("SignInWithCode: %v", err)
+	}
+	if got := readAccount(t, pool, email); !got.hasPassword {
+		t.Error("the password the reset just set was destroyed by a stale seize")
 	}
 }

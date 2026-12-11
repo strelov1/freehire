@@ -72,6 +72,17 @@ describe('EmailCodeSignIn', () => {
     expect(screen.getByRole('textbox', { name: 'Code from the email' })).toBeTruthy();
   });
 
+  it('replaces the cooldown notice when a later resend hits the hourly cap', async () => {
+    h.requestSignInCode.mockRejectedValueOnce(new ApiError(429, 'a code was just sent'));
+    render(EmailCodeSignIn, { onsignedin: vi.fn() });
+    await askForCode();
+    expect(await screen.findByText(/A code was already sent/)).toBeTruthy();
+    h.requestSignInCode.mockRejectedValueOnce(new ApiError(429, 'too many codes', { code: 'too_many_codes' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }));
+    expect(await screen.findByText(/Too many codes were sent to me@example.com this hour/)).toBeTruthy();
+    expect(screen.queryByText(/A code was already sent/)).toBeNull();
+  });
+
   it('keeps the address while a new code is on its way', async () => {
     render(EmailCodeSignIn, { onsignedin: vi.fn() });
     await askForCode();
