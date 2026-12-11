@@ -38,4 +38,8 @@ describe('canonicalSkills', () => {
   it('gives every tag an alias is shared by', () => {
     expect(canonicalSkills('Ruby on Rails')).toEqual(['rails', 'ruby']);
   });
+
+  it('gives a tag once when its aliases repeat in another case', () => {
+    expect(canonicalSkills('cGMP')).toEqual(['gmp']);
+  });
 });

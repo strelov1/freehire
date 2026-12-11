@@ -202,10 +202,11 @@ describe('/onboarding: the panel and live results', () => {
     render(Page);
     await dropCv();
     await results();
-    const add = screen.getByLabelText('Add a skill');
+    const add = screen.getByLabelText('Add a skill') as HTMLInputElement;
+    await waitFor(() => expect(add.disabled).toBe(false)); // the alias dictionary has loaded
     await fireEvent.input(add, { target: { value: 'C++' } });
     await fireEvent.submit(add.closest('form') as HTMLFormElement);
-    expect(await screen.findByRole('button', { name: 'Remove cpp' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove cpp' })).toBeTruthy();
     await waitFor(() => expect(h.api.onboardingMatches).toHaveBeenCalledTimes(2));
     expect(h.api.onboardingMatches.mock.calls[1]?.[0]).toEqual(['go', 'kubernetes', 'cpp']);
   });

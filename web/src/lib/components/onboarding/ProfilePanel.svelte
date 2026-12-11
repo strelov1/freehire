@@ -3,6 +3,7 @@
   // an optional minimum pay, each filled from the CV (or the phrase) and tagged with where
   // it came from. Every edit goes to the page (`onedit`), which searches again. On a phone
   // the panel folds to one line with an Edit button, so the first job is in view.
+  import { onMount } from 'svelte';
   import { Pencil, X } from '@lucide/svelte';
   import { SALARY_MAX, SALARY_STEP } from '#lib/filterControls.js';
   import {
@@ -51,13 +52,20 @@
   const summary = $derived(panelSummary(panel) || 'No preferences — the whole catalogue');
   const subtitle = $derived(readLine(parse));
 
-  async function addSkill(e: SubmitEvent) {
+  // The alias dictionary is ~20 kB, so it is fetched once the panel shows rather than with
+  // the page; the add field waits for it. Should the fetch fail, a skill is taken as typed.
+  let canonical = $state<((input: string) => string[]) | null>(null);
+  onMount(() => {
+    import('#lib/skillDictionary.js')
+      .then((m) => (canonical = m.canonicalSkills))
+      .catch(() => (canonical = (input) => [input.trim().toLowerCase()].filter(Boolean)));
+  });
+
+  function addSkill(e: SubmitEvent) {
     e.preventDefault();
-    const typed = newSkill;
+    if (!canonical) return;
+    const added = canonical(newSkill).filter((tag) => !panel.skills.includes(tag));
     newSkill = '';
-    // The alias dictionary is ~20 kB; it loads on the first skill added, not with the page.
-    const { canonicalSkills } = await import('#lib/skillDictionary.js');
-    const added = canonicalSkills(typed).filter((tag) => !panel.skills.includes(tag));
     const room = MAX_MATCH_SKILLS - panel.skills.length;
     if (added.length > 0 && room > 0) onedit({ skills: [...panel.skills, ...added.slice(0, room)] });
   }
@@ -153,7 +161,7 @@
           <form onsubmit={addSkill}>
             <Input
               bind:value={newSkill}
-              disabled={disabled || full}
+              disabled={disabled || full || !canonical}
               aria-label="Add a skill"
               placeholder="+ add skill"
               class="h-6 w-28 rounded-full border-dashed px-2.5 text-xs"

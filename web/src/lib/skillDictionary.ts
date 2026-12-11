@@ -40,7 +40,8 @@ export function canonicalSkills(input: string): string[] {
     for (const [tag, aliases] of Object.entries(SKILL_ALIASES)) {
       for (const alias of aliases) {
         const tags = byAlias.get(alias.toLowerCase()) ?? [];
-        byAlias.set(alias.toLowerCase(), [...tags, tag]);
+        // An alias list may name the same alias twice in different case ("cGMP", "cgmp").
+        if (!tags.includes(tag)) byAlias.set(alias.toLowerCase(), [...tags, tag]);
       }
     }
     // A tag is itself, whatever alias lists happen to name it.
