@@ -29,6 +29,17 @@ describe('onboarding CV parse', () => {
     expect(parse.first_name).toBe('Ana');
   });
 
+  it('posts the same PDF to the dictionary read', async () => {
+    const seen: Seen = {};
+    const api = createApi(answering(seen, 200, { data: { skills: ['go'], categories: [] } }));
+    const parse = await api.onboardingParseCvDictionary(pdf());
+    expect(seen.url).toBe('/api/v1/onboarding/cv/dictionary');
+    expect(seen.init?.method).toBe('POST');
+    const body = seen.init?.body as FormData;
+    expect(body.get('file')).toBeInstanceOf(File);
+    expect(parse.skills).toEqual(['go']);
+  });
+
   it('maps a 429 to the daily-limit error', async () => {
     const api = createApi(answering({}, 429, { error: 'rate limited' }));
     const err = await api.onboardingParseCv(pdf()).catch((e: unknown) => e);

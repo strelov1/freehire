@@ -1,6 +1,6 @@
 import type { Http } from '../api-core';
 import type { components } from '../generated/api.js';
-import type { OnboardingLinkedInParse, OnboardingMatches, OnboardingParse } from '../types';
+import type { OnboardingDictionaryParse, OnboardingLinkedInParse, OnboardingMatches, OnboardingParse } from '../types';
 import { ApiError, jsonBody, RESUME_MAX_BYTES, RESUME_MAX_MB, resumeInit } from '../api-core';
 
 /** What a 429 from the anonymous CV parse means: the gateway's per-address daily budget is
@@ -12,18 +12,21 @@ export function onboardingApi({ request, requestData }: Http) {
    *  callers; stores nothing. A 429 is the per-address daily limit and is rethrown with
    *  that meaning; any other refusal is an unreadable file, worded by the server. */
   async function onboardingParseCv(file: File): Promise<OnboardingParse> {
-    if (file.size > RESUME_MAX_BYTES) {
-      throw new ApiError(
-        413,
-        `This PDF is larger than ${RESUME_MAX_MB} MB. Compress it or export a lighter PDF and try again.`,
-      );
-    }
+    refuseOversized(file);
     try {
       return await requestData<OnboardingParse>('/api/v1/onboarding/cv', resumeInit('POST', file));
     } catch (e) {
       if (e instanceof ApiError && e.status === 429) throw new ApiError(429, ONBOARDING_DAILY_LIMIT_MESSAGE, e.body);
       throw e;
     }
+  }
+
+  /** The no-model half of `onboardingParseCv` (skills, categories, seniority, ATS report),
+   *  which answers in well under a second. Send the same file to both at once and show
+   *  this answer while the full read is on its way. Stores nothing. */
+  function onboardingParseCvDictionary(file: File): Promise<OnboardingDictionaryParse> {
+    refuseOversized(file);
+    return requestData<OnboardingDictionaryParse>('/api/v1/onboarding/cv/dictionary', resumeInit('POST', file));
   }
 
   /** Read a public LinkedIn profile for the onboarding, as `onboardingParseCv` reads a PDF.
@@ -47,5 +50,14 @@ export function onboardingApi({ request, requestData }: Http) {
     );
   }
 
-  return { onboardingParseCv, onboardingParseLinkedIn, onboardingMatches };
+  return { onboardingParseCv, onboardingParseCvDictionary, onboardingParseLinkedIn, onboardingMatches };
+}
+
+function refuseOversized(file: File): void {
+  if (file.size > RESUME_MAX_BYTES) {
+    throw new ApiError(
+      413,
+      `This PDF is larger than ${RESUME_MAX_MB} MB. Compress it or export a lighter PDF and try again.`,
+    );
+  }
 }
