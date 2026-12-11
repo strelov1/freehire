@@ -33,6 +33,7 @@ vi.mock('#lib/analytics.js', () => ({ track() {} }));
 const h = vi.hoisted(() => ({
   api: {
     onboardingParseCv: vi.fn(),
+    onboardingParseCvDictionary: vi.fn(),
     interpretSearch: vi.fn(),
     onboardingMatches: vi.fn(),
     facetCounts: vi.fn(),
@@ -54,6 +55,7 @@ const h = vi.hoisted(() => ({
     save: vi.fn(),
   },
   savedSearches: { items: [], ensureLoaded: vi.fn() },
+  screening: { save: vi.fn() },
   enableProfileAlert: vi.fn(),
   gotoPath: vi.fn(),
 }));
@@ -67,6 +69,7 @@ vi.mock('#lib/onboardingDraft.js', async (importOriginal) => ({
 }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore: h.profileStore }));
 vi.mock('#lib/savedSearches.svelte.js', () => ({ savedSearches: h.savedSearches }));
+vi.mock('#lib/screening.svelte.js', () => ({ screeningStore: h.screening }));
 vi.mock('#lib/profileAlert.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/profileAlert.js')>()),
   enableProfileAlert: h.enableProfileAlert,
@@ -83,7 +86,7 @@ vi.mock('#lib/onboardingReading.js', async (importOriginal) => ({
 import { ApiError } from '#lib/api.js';
 import { onboardingGate } from '#lib/onboardingGate.svelte.js';
 import Page from './+page.svelte';
-import { dropCv, job, parse, results, submitText, topMatches } from './onboardingSpecFixtures';
+import { dropCv, job, dictionaryRead, parse, results, submitText, topMatches } from './onboardingSpecFixtures';
 
 beforeEach(() => {
   session.set('id', null);
@@ -94,6 +97,7 @@ beforeEach(() => {
   onboardingGate.reset();
   sessionStorage.clear();
   h.api.onboardingParseCv.mockResolvedValue(parse);
+  h.api.onboardingParseCvDictionary.mockResolvedValue(dictionaryRead);
   h.api.interpretSearch.mockResolvedValue({
     summary: 'Senior Go roles, remote, from 120k',
     facets: { seniority: ['senior'], skills: ['go'], work_mode: ['remote'], category: ['backend'] },
@@ -132,6 +136,7 @@ beforeEach(() => {
     return saved;
   });
   h.enableProfileAlert.mockResolvedValue(undefined);
+  h.screening.save.mockResolvedValue(undefined);
 });
 
 describe('/onboarding: the panel and live results', () => {

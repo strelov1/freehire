@@ -1,7 +1,9 @@
 // The onboarding's wait while a CV (or a phrase) is read, as a checklist that ticks
-// through the real work. Reading a CV takes a model call (seconds, not milliseconds), so
-// the steps advance on a timer while the request runs — but the last one completes only
-// when the answer arrives, and nothing is added after it. Pure, so the timing is tested.
+// through the real work. Reading a CV takes a model call (a second or two, longer when the
+// model is slow), so the steps advance on a timer while the request runs — but the last one
+// completes only when the answer arrives, and nothing is added after it. The CV's skills
+// and level come first, from the dictionaries alone: once they are in, their steps are done
+// whatever the timer says. Pure, so the timing is tested.
 
 import { sourceLabel } from './sourceLabels';
 import type { SourceEntry } from './types';
@@ -30,23 +32,28 @@ const STEPS: Record<ReadKind, string[]> = {
 };
 
 /** When each step but the last completes, in ms since the read started. Sized to the CV
- *  read's real latency (half the reads answer within ~10 s, nine in ten within ~18 s), so
- *  the last step is usually reached just before the answer. */
+ *  read's real latency (about 1.5 s for half the reads), so the last step is usually reached
+ *  near the answer and a slow model still has steps left to tick. */
 const DONE_AT: Record<ReadKind, number[]> = {
-  pdf: [1500, 4500, 8000, 11500],
-  text: [800, 4000, 7500, 11000],
+  pdf: [800, 2000, 3500, 5000],
+  text: [400, 1500, 3000, 4500],
   phrase: [1500, 4000],
 };
+
+/** The steps the dictionary read completes: reading the CV and finding skills and level. */
+const QUICK_STEPS = 2;
 
 export function readingSteps(kind: ReadKind): string[] {
   return STEPS[kind];
 }
 
 /** The index of the step in progress; the step count once everything is done. Without the
- *  answer the last step never completes, however long the read takes. */
-export function currentStep(kind: ReadKind, elapsedMs: number, answered: boolean): number {
+ *  answer the last step never completes, however long the read takes. `skillsRead`: the
+ *  dictionary half of a CV read is in, so its steps are done. */
+export function currentStep(kind: ReadKind, elapsedMs: number, answered: boolean, skillsRead = false): number {
   if (answered) return STEPS[kind].length;
-  return DONE_AT[kind].filter((t) => elapsedMs >= t).length;
+  const timed = DONE_AT[kind].filter((t) => elapsedMs >= t).length;
+  return skillsRead && kind !== 'phrase' ? Math.max(timed, QUICK_STEPS) : timed;
 }
 
 /** How far the source scan has got, 0..1: from the step before it completing to its own. */

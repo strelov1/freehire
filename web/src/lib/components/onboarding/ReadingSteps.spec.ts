@@ -35,10 +35,21 @@ describe('ReadingSteps', () => {
   it('with reduced motion, shows the platforms at once and the count only when it is true', async () => {
     motion.reduced = true;
     render(ReadingSteps, props);
-    await vi.advanceTimersByTimeAsync(9_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     expect(screen.getByText('Greenhouse')).toBeTruthy();
     expect(screen.getByText('0 of 9,000,000 open jobs scanned')).toBeTruthy();
-    await vi.advanceTimersByTimeAsync(3_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(screen.getByText('9,000,000 of 9,000,000 open jobs scanned')).toBeTruthy();
+  });
+
+  it('shows the skills and level from the dictionary read before the full read lands', async () => {
+    const quick = { skills: ['go', 'kubernetes'], categories: ['backend'], seniority: 'senior', report: {} };
+    render(ReadingSteps, { ...props, quick } as never);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(screen.getByText('go')).toBeTruthy();
+    expect(screen.getByText('Senior · Backend')).toBeTruthy();
+    // Its steps are done although the timer has not reached them.
+    expect(screen.getAllByLabelText('Done')).toHaveLength(2);
+    expect(screen.queryByText(/^Hi /)).toBeNull();
   });
 });

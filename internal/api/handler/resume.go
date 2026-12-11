@@ -49,9 +49,6 @@ type resumeHandlers struct {
 	// bank receives the work history of every extracted CV and serves it back on the status
 	// read. Nil when the queries are unavailable; both then no-op.
 	bank experienceBank
-	// linkedIn reads a public LinkedIn profile into CV text for the onboarding's import. Nil
-	// is the deployment without the Scrapling fetch tier; the import then answers 501.
-	linkedIn linkedInProfileReader
 }
 
 func newResumeHandlers(resumeStore *resume.Store, structuredExtractor *resumeextract.Extractor, facets facetCounter, userProfile *userprofile.Service, atsAnalyzer *atscheck.Analyzer, queries *db.Queries) *resumeHandlers {
@@ -118,9 +115,6 @@ func (h *resumeHandlers) register(api fiber.Router, mw middleware, contract fibe
 	// The dictionary half of the same read alone, no model: the page shows it while the
 	// model half is still on its way. Bounded per address by the gateway.
 	api.Post("/onboarding/cv/dictionary", mw.optional, h.ParseOnboardingCVDictionary)
-	// The same read over a public LinkedIn profile instead of a PDF, fetched through the
-	// Scrapling tier's proxy. Bounded per address by the gateway like the CV read.
-	api.Post("/onboarding/linkedin", mw.optional, h.ParseOnboardingLinkedIn)
 }
 
 // resumeTextRequest is the JSON body for the pasted-text path.

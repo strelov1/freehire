@@ -33,6 +33,7 @@ vi.mock('#lib/analytics.js', () => ({ track() {} }));
 const h = vi.hoisted(() => ({
   api: {
     onboardingParseCv: vi.fn(),
+    onboardingParseCvDictionary: vi.fn(),
     onboardingMatches: vi.fn(),
     facetCounts: vi.fn(),
     catalogScale: vi.fn(),
@@ -52,6 +53,7 @@ const h = vi.hoisted(() => ({
     save: vi.fn(),
   },
   savedSearches: { items: [], ensureLoaded: vi.fn() },
+  screening: { save: vi.fn() },
   enableProfileAlert: vi.fn(),
   gotoPath: vi.fn(),
 }));
@@ -65,6 +67,7 @@ vi.mock('#lib/onboardingDraft.js', async (importOriginal) => ({
 }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore: h.profileStore }));
 vi.mock('#lib/savedSearches.svelte.js', () => ({ savedSearches: h.savedSearches }));
+vi.mock('#lib/screening.svelte.js', () => ({ screeningStore: h.screening }));
 vi.mock('#lib/profileAlert.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/profileAlert.js')>()),
   enableProfileAlert: h.enableProfileAlert,
@@ -81,7 +84,7 @@ vi.mock('#lib/onboardingReading.js', async (importOriginal) => ({
 import { ApiError } from '#lib/api.js';
 import { onboardingGate } from '#lib/onboardingGate.svelte.js';
 import Page from './+page.svelte';
-import { dropCv, parse, results, topMatches } from './onboardingSpecFixtures';
+import { dropCv, dictionaryRead, parse, results, topMatches } from './onboardingSpecFixtures';
 
 beforeEach(() => {
   session.set('id', null);
@@ -92,6 +95,7 @@ beforeEach(() => {
   onboardingGate.reset();
   sessionStorage.clear();
   h.api.onboardingParseCv.mockResolvedValue(parse);
+  h.api.onboardingParseCvDictionary.mockResolvedValue(dictionaryRead);
   h.api.facetCounts.mockResolvedValue({ total: 900, facets: { category: { backend: 600, devops: 300 } }, stats: {} });
   h.api.onboardingMatches.mockResolvedValue({ data: topMatches, meta: { total: 526, limit: 10, offset: 0 } });
   h.api.catalogScale.mockResolvedValue({
@@ -120,6 +124,7 @@ beforeEach(() => {
     return saved;
   });
   h.enableProfileAlert.mockResolvedValue(undefined);
+  h.screening.save.mockResolvedValue(undefined);
 });
 
 describe('/onboarding: saving and drafts', () => {
