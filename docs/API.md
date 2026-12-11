@@ -328,6 +328,10 @@ Every facet below supports repeat-OR, `_mode=and`, and `_exclude` as described a
 
 | `apply_questions_max` | Application questions | integer ≥ 0 — jobs whose application form requires at most N questions beyond name, contact details and CV (3 = the "short form" filter). Jobs with no form freehire could read are excluded: unknown is not short |
 
+| `hours_per_week_min` | Weekly hours, from | integer ≥ 0 — jobs whose stated weekly hours reach at least this many: the range a job states ("10-20 hours per week", "up to 30", "20+") only has to overlap the one you ask for, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. Jobs that state no weekly figure are excluded; "part-time" alone is not a figure |
+
+| `hours_per_week_max` | Weekly hours, up to | integer ≥ 0 — jobs whose stated weekly hours start at or below this many (overlap, as hours_per_week_min); hours_per_week_max=30 keeps 20-hour and "up to 40 hours" jobs and drops 40-hour ones. Jobs that state no weekly figure are excluded |
+
 | `auto_apply_available` | Auto-apply can attempt it | true — only postings whose ATS freehire auto-apply can currently attempt to fill and submit for; a provider-eligibility signal, never a guarantee the submission succeeds |
 
 | `work_mode_remote_anywhere` | Remote from anywhere, other modes at home | true — with `remote` and a physical work_mode both selected and a geography facet set, reads "remote anywhere, OR hybrid/onsite within the geography" instead of ANDing them. Otherwise, or with work_mode_mode=and, it changes nothing |

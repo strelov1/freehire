@@ -1436,7 +1436,4 @@ var registry = []string{
 	"shuffle",
 	"team-supervision",
 	"wildberries-seller",
-	"gohighlevel",
-	"make-com",
-	"workflow-automation",
 }
