@@ -323,3 +323,49 @@ func (r *QueriesRepository) UsernameTaken(ctx context.Context, username string) 
 	}
 	return true, nil
 }
+
+// ClaimAddress implements Repository.ClaimAddress. It runs on the caller's transaction
+// (WithTx): the code that proved the address is spent in the same one.
+func (r *QueriesRepository) ClaimAddress(ctx context.Context, email string, timezone *string) (User, bool, error) {
+	existing, err := r.q.LockUserByEmail(ctx, email)
+	switch {
+	case err == nil:
+		if existing.Banned {
+			return User{}, false, ErrAccountSuspended
+		}
+		// Same pre-hijacking defence as LinkOrCreateByEmail: a squatter's password on an
+		// address they never proved is destroyed, not joined.
+		if !existing.EmailVerified {
+			if existing.HasPassword {
+				if _, err := r.q.SeizeUnverifiedAccount(ctx, existing.ID); err != nil {
+					return User{}, false, err
+				}
+			} else if err := r.q.SetUserEmailVerified(ctx, existing.ID); err != nil {
+				return User{}, false, err
+			}
+		}
+		user, err := r.UserByID(ctx, existing.ID)
+		return user, false, err
+	case errors.Is(err, pgx.ErrNoRows):
+		tz := ""
+		if timezone != nil {
+			tz = *timezone
+		}
+		created, err := r.q.CreateUser(ctx, db.CreateUserParams{
+			Email:         email,
+			PasswordHash:  pgtype.Text{}, // passwordless: the mailed code is the credential
+			EmailVerified: true,          // the code just proved the address
+			Timezone:      pgconv.Text(tz),
+		})
+		if pgerr.IsUniqueViolation(err) {
+			return User{}, false, ErrEmailRace
+		}
+		if err != nil {
+			return User{}, false, err
+		}
+		user, err := r.UserByID(ctx, created.ID)
+		return user, true, err
+	default:
+		return User{}, false, err
+	}
+}

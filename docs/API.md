@@ -2042,6 +2042,26 @@ curl "https://freehire.me/api/v1/companies/<slug>/feedback"
 
 Register/login set the session cookie and return the user. Logout clears it. `me` resolves the caller (cookie or API key). OAuth sign-in is a redirect flow.
 
+### `POST /auth/code/request`
+
+**Auth:** Public
+
+Mail a passwordless sign-in code.
+
+Mails a six-digit sign-in code to the address. The same code and the same answer whether
+or not the address has an account — spending it at `POST /auth/code/verify` signs in or
+creates the account. `429` inside the per-address resend cooldown or over its hourly cap.
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | string | no | The address to mail the sign-in code to. (e.g. `me@example.com`) |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/auth/code/request" -H 'Content-Type: application/json' -d '{"email":"me@example.com"}'
+```
+
 ### `GET /auth/me`
 
 **Auth:** Session or API key
@@ -2258,6 +2278,37 @@ curl -X POST "https://freehire.me/api/v1/auth/oauth/exchange"
     "id": 1,
     "email": "me@example.com",
     "role": "user"
+  }
+}
+```
+
+### `POST /auth/code/verify`
+
+**Auth:** Public
+
+Sign in or sign up with a mailed code and start a session.
+
+Spends the code mailed by `POST /auth/code/request`. Signs into the account holding the address, or creates a passwordless, verified one (`201`). A wrong, used or unknown code is `400` whether or not the address has an account; an expired one is `400` asking for a new code; a suspended account is `403`.
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | string | yes | The address the code was mailed to. |
+| `code` | string | yes | The mailed six-digit code. |
+| `timezone` | string | no | Browser IANA timezone, used only when the code creates the account. |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/auth/code/verify" -H 'Content-Type: application/json' -d '{"email":"me@example.com","code":"123456"}'
+```
+
+```json
+{
+  "data": {
+    "id": 1,
+    "email": "me@example.com",
+    "role": "user",
+    "email_verified": true
   }
 }
 ```

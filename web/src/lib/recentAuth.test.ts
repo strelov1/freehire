@@ -5,6 +5,7 @@ import {
   consumeReauthDraft,
   forgetRecentAuthExpiry,
   recentAuthExpiry,
+  rememberRecentAuthExpiry,
 } from './recentAuth';
 
 // Confirming through a provider is a full-page navigation, so whatever the member had
@@ -236,6 +237,14 @@ describe('without usable storage', () => {
     delete globalThis.sessionStorage;
 
     expect(consumeReauthDraft('create-api-key')).toBeNull();
+  });
+
+  it('still returns a confirmed expiry when storage refuses the write', () => {
+    // The proof cookie is already set: a full or blocked storage must not undo it.
+    // @ts-expect-error - the browser has no usable storage
+    delete globalThis.sessionStorage;
+
+    expect(rememberRecentAuthExpiry('2099-01-01T00:00:00Z')?.toISOString()).toBe('2099-01-01T00:00:00.000Z');
   });
 
   it('forgets the expiry during SSR instead of throwing', () => {

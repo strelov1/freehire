@@ -25,6 +25,16 @@ SELECT id, email, role, beta_tester, email_verified, password_hash, created_at, 
 FROM users
 WHERE lower(email) = lower($1);
 
+-- name: LockUserByEmail :one
+-- The holder of an address, row-locked for the transaction a sign-in code claims it in: a
+-- password reset committing meanwhile must not leave a stale email_verified=false that the
+-- caller then acts on by seizing the now-verified account.
+SELECT id, email_verified, (password_hash IS NOT NULL)::boolean AS has_password,
+       (banned_at IS NOT NULL)::boolean AS banned
+FROM users
+WHERE lower(email) = lower($1)
+FOR UPDATE;
+
 -- name: GetUserByID :one
 -- Profile lookup for the authenticated user. role is included so /auth/me can tell a
 -- client whether to surface moderator-only UI. The password hash itself never leaves

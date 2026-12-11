@@ -55,6 +55,7 @@
   import AtsScorecard from '#lib/components/onboarding/AtsScorecard.svelte';
   import CvDropStep from '#lib/components/onboarding/CvDropStep.svelte';
   import FlowStep from '#lib/components/onboarding/FlowStep.svelte';
+  import GuestSave from '#lib/components/onboarding/GuestSave.svelte';
   import OnboardingResults from '#lib/components/onboarding/OnboardingResults.svelte';
   import ProfilePanel from '#lib/components/onboarding/ProfilePanel.svelte';
   import ReadingSteps from '#lib/components/onboarding/ReadingSteps.svelte';
@@ -104,16 +105,17 @@
     untrack(() => void arrive());
   });
 
+  /** Shown means done. The raw call: the gate's dismissal covers the rest of this visit. */
+  function markShown() {
+    onboardingGate.dismiss();
+    void api.completeOnboarding().catch(() => {});
+  }
+
   async function arrive() {
     const authenticated = isAuthenticated();
     // Read before marking: the gate's mark is written on arrival.
     const onboardedBefore = currentUser()?.onboarding_completed_at != null;
-    if (authenticated && !onboardedBefore) {
-      // Shown means done. The raw call, not auth's invalidating one: re-reading the session
-      // here buys nothing, and the gate's dismissal covers the rest of this visit.
-      onboardingGate.dismiss();
-      void api.completeOnboarding().catch(() => {});
-    }
+    if (authenticated && !onboardedBefore) markShown();
     const draft = await onboardingDraft.load();
     if (!draft) return;
     // Single use: read back once and gone, whatever happens next. A sign-up left on the
@@ -504,10 +506,7 @@
       <ArrowRight class="size-4" aria-hidden="true" />
     </Button>
   {:else}
-    <Button variant="cta" class="gap-1.5" onclick={() => void signUp()}>
-      Save my matches
-      <ArrowRight class="size-4" aria-hidden="true" />
-    </Button>
+    <GuestSave onsignedin={(created) => (created ? carry() : markShown())} onotherway={() => void signUp()} />
   {/if}
 {/snippet}
 
