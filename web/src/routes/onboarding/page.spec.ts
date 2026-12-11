@@ -33,11 +33,11 @@ vi.mock('#lib/analytics.js', () => ({ track() {} }));
 const h = vi.hoisted(() => ({
   api: {
     onboardingParseCv: vi.fn(),
-    onboardingParseLinkedIn: vi.fn(),
+    interpretSearch: vi.fn(),
     onboardingMatches: vi.fn(),
     facetCounts: vi.fn(),
-    updateSurvey: vi.fn(),
     catalogScale: vi.fn(),
+    listSources: vi.fn(),
     completeOnboarding: vi.fn(),
     putResume: vi.fn(),
     oauthProviders: vi.fn(),
@@ -71,11 +71,16 @@ vi.mock('#lib/profileAlert.js', () => ({ enableProfileAlert: h.enableProfileAler
 vi.mock('#lib/profileAlertSync.js', () => ({ syncProfileAlert: async () => {} }));
 vi.mock('#lib/resume.svelte.js', () => ({ resumeStore: { noteUpload() {} } }));
 vi.mock('#lib/gotoPath.js', () => ({ gotoPath: h.gotoPath }));
+// The read's reveal holds the results back a beat in the browser; not here.
+vi.mock('#lib/onboardingReading.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/onboardingReading.js')>()),
+  REVEAL_MS: 0,
+}));
 
 import { ApiError } from '#lib/api.js';
 import { onboardingGate } from '#lib/onboardingGate.svelte.js';
 import Page from './+page.svelte';
-import { answerAll, dropCv, job, parse, topMatches } from './onboardingSpecFixtures';
+import { dropCv, job, parse, results, submitText, topMatches } from './onboardingSpecFixtures';
 
 beforeEach(() => {
   session.set('id', null);
@@ -86,9 +91,16 @@ beforeEach(() => {
   onboardingGate.reset();
   sessionStorage.clear();
   h.api.onboardingParseCv.mockResolvedValue(parse);
-  h.api.onboardingParseLinkedIn.mockResolvedValue({ ...parse, cv_text: 'Ana Lima\nPlatform Engineer' });
+  h.api.interpretSearch.mockResolvedValue({
+    summary: 'Senior Go roles, remote, from 120k',
+    facets: { seniority: ['senior'], skills: ['go'], work_mode: ['remote'], category: ['backend'] },
+    exclude: {},
+    query: '',
+    salary_min: 120000,
+    unresolved: [],
+    empty: false,
+  });
   h.api.facetCounts.mockResolvedValue({ total: 900, facets: { category: { backend: 600, devops: 300 } }, stats: {} });
-  h.api.updateSurvey.mockResolvedValue({});
   h.api.onboardingMatches.mockResolvedValue({ data: topMatches, meta: { total: 526, limit: 10, offset: 0 } });
   h.api.catalogScale.mockResolvedValue({
     open_jobs: 100,
@@ -100,6 +112,10 @@ beforeEach(() => {
     computed_at: '',
     exact: true,
   });
+  h.api.listSources.mockResolvedValue([
+    { source: 'workday', kind: 'ats', jobs: { open: 900_000, browsable: 808_000 } },
+    { source: 'greenhouse', kind: 'ats', jobs: { open: 200_000, browsable: 168_000 } },
+  ]);
   h.api.completeOnboarding.mockResolvedValue(undefined);
   h.api.putResume.mockResolvedValue({ enabled: true, present: true });
   h.api.oauthProviders.mockResolvedValue([]);
@@ -116,88 +132,235 @@ beforeEach(() => {
 });
 
 describe('/onboarding', () => {
-  it('shows an anonymous visitor the CV drop, with no sign-in redirect', async () => {
+  const field = () => screen.getByLabelText('Paste your CV, or describe the job you want');
+  const lastQuery = () => new URLSearchParams(h.api.onboardingMatches.mock.calls.at(-1)?.[1] as string);
+  const pdf = () => new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' });
+
+  it('starts with one field, a PDF picker and a way to just browse, with no sign-in redirect', async () => {
     render(Page);
-    expect(screen.getByRole('heading', { name: 'Start with your CV' })).toBeTruthy();
+    expect(field()).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Show jobs/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('link', { name: /I just want to browse jobs/ }).getAttribute('href')).toBe('/jobs');
+    // LinkedIn is no step in front of the results.
+    expect(screen.queryByRole('link', { name: /LinkedIn/ })).toBeNull();
     await Promise.resolve();
     expect(h.gotoPath).not.toHaveBeenCalled();
   });
 
-  it('offers sign-in with LinkedIn first, coming back here, and the CV after a skip', async () => {
-    h.api.oauthProviders.mockResolvedValue(['google', 'linkedin']);
+  it('reads a picked PDF, fills the panel from it and shows every match with its skills', async () => {
     render(Page);
-    const signIn = await screen.findByRole('link', { name: /Continue with LinkedIn/ });
-    const url = new URL(signIn.getAttribute('href') ?? '', 'http://x');
-    expect(url.pathname).toBe('/api/v1/auth/oauth/linkedin/start');
-    expect(url.searchParams.get('returnTo')).toBe('/onboarding');
-    expect(screen.queryByRole('button', { name: 'Choose a PDF' })).toBeNull();
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    expect(screen.getByRole('heading', { name: 'LinkedIn skipped' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
-  });
-
-  it('keeps the CV retry visible after skipping LinkedIn and a failed upload', async () => {
-    h.api.oauthProviders.mockResolvedValue(['linkedin']);
-    const upload = Promise.withResolvers<never>();
-    h.api.onboardingParseCv.mockReturnValueOnce(upload.promise);
-    render(Page);
-    await fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
     await dropCv();
-    expect(screen.queryByRole('button', { name: 'Choose a PDF' })).toBeNull();
-
-    upload.reject(new Error('upload failed'));
-
-    expect(await screen.findByRole('heading', { name: 'LinkedIn skipped' })).toBeTruthy();
-    expect(screen.getByText("We couldn't read that file. Try a PDF with selectable text.")).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
+    await results();
+    expect(h.api.onboardingParseCv).toHaveBeenCalledWith(expect.any(File));
+    // The panel: what the CV said, tagged with where it came from.
+    expect(screen.getAllByText('Hi Ana — here’s what we read').length).toBeGreaterThan(0);
+    expect(screen.getByText('from your CV')).toBeTruthy();
+    expect((screen.getByLabelText('Role') as HTMLSelectElement).value).toBe('backend');
+    expect(screen.getByRole('button', { name: 'Senior' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('9 yrs in CV')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove go' })).toBeTruthy();
+    // The search: the CV's skills rank it, the role and level filter it.
+    const [skills] = h.api.onboardingMatches.mock.calls[0] as [string[], string];
+    expect(skills).toEqual(['go', 'kubernetes']);
+    expect(lastQuery().get('category')).toBe('backend');
+    expect(lastQuery().get('posted_within_days')).toBe('7');
+    // Every match the server returned, each linking to its posting, with its fit and skills.
+    const rows = screen.getAllByRole('link', { name: /^Platform Engineer \d$/ });
+    expect(rows).toHaveLength(topMatches.length);
+    expect(rows[0]?.getAttribute('href')).toBe('/jobs/job-1');
+    expect(screen.getByText('92%')).toBeTruthy();
+    expect(screen.getAllByLabelText('Skills').length).toBeGreaterThan(1);
+    expect(document.querySelector('[class*="blur"]')).toBeNull();
+    const feed = screen.getByRole('link', { name: /See all 526 in the feed/ });
+    expect(feed.getAttribute('href')).toBe(`/jobs?${h.api.onboardingMatches.mock.calls[0]?.[1]}`);
+    // The ATS scorecard stays under the results.
+    expect(screen.getByRole('img', { name: 'ATS score 64 out of 100, Fair' })).toBeTruthy();
+    // Nothing is parked in the browser until the visitor leaves for the sign-in page.
+    expect(h.draft.save).not.toHaveBeenCalled();
   });
 
-  it('asks a signed-in visitor for the profile link, with the CV after a skip', async () => {
-    session.set('id', 7);
-    h.api.oauthProviders.mockResolvedValue(['linkedin']);
+  it('ticks through the read while it runs, with the platforms searched, then shows what it found', async () => {
+    let finish: (v: unknown) => void = () => {};
+    h.api.onboardingParseCv.mockReturnValue(new Promise((r) => (finish = r)));
     render(Page);
-    expect(await screen.findByRole('heading', { name: 'Signed in' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Continue with LinkedIn/ })).toBeNull();
-    expect(screen.getByLabelText(/Your LinkedIn profile link/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Choose a PDF' })).toBeNull();
-
-    await fireEvent.click(screen.getByRole('button', { name: "Skip, I'll upload a CV" }));
-    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
+    await dropCv();
+    expect(await screen.findByText('Reading your PDF')).toBeTruthy();
+    expect(screen.getByText('Ranking jobs for you')).toBeTruthy();
+    expect(screen.getByLabelText('In progress')).toBeTruthy();
+    expect(screen.getByLabelText('Elapsed time').textContent).toBe('0:00');
+    expect(h.api.listSources).toHaveBeenCalled();
+    finish(parse);
+    await results();
   });
 
-  it("imports the LinkedIn profile and stores it as the account's CV text", async () => {
-    session.set('id', 7);
-    h.api.oauthProviders.mockResolvedValue(['linkedin']);
-    render(Page);
-    await fireEvent.input(await screen.findByLabelText(/Your LinkedIn profile link/), {
-      target: { value: 'linkedin.com/in/ana' },
+  it('marks the skills a job asks for that the CV lacks', async () => {
+    h.api.onboardingMatches.mockResolvedValue({
+      data: [{ job: { ...job(1), skills: ['go', 'kafka'] }, match_percent: 50 }],
+      meta: { total: 1, limit: 10, offset: 0 },
     });
-    await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
-    expect(h.api.onboardingParseLinkedIn).toHaveBeenCalledWith('linkedin.com/in/ana');
-    expect(await screen.findByRole('heading', { name: "Read Ana's LinkedIn profile" })).toBeTruthy();
-    await answerAll();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Save and go to my feed' }));
-    await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
-    expect(h.api.putResume).toHaveBeenCalledWith('Ana Lima\nPlatform Engineer');
+    render(Page);
+    await dropCv();
+    expect(await screen.findByRole('heading', { name: '1 open job fits you' })).toBeTruthy();
+    expect(screen.getByText('Missing:')).toBeTruthy();
+    expect(screen.getByText('kafka')).toBeTruthy();
   });
 
-  it('says by the link field why a profile could not be imported', async () => {
-    session.set('id', 7);
-    h.api.oauthProviders.mockResolvedValue(['linkedin']);
-    h.api.onboardingParseLinkedIn.mockRejectedValue(
-      new ApiError(422, 'We could not open that profile.', { error: 'We could not open that profile.' }),
-    );
+  it('reads a PDF dropped anywhere on the page', async () => {
     render(Page);
-    await fireEvent.input(await screen.findByLabelText(/Your LinkedIn profile link/), {
-      target: { value: 'linkedin.com/in/ana' },
-    });
-    await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
-    expect(await screen.findByText('We could not open that profile.')).toBeTruthy();
-    // The link stays for a retry.
-    expect((screen.getByLabelText(/Your LinkedIn profile link/) as HTMLInputElement).value).toBe('linkedin.com/in/ana');
+    const files = [pdf()];
+    await fireEvent.dragOver(document.body, { dataTransfer: { types: ['Files'], files } });
+    expect(screen.getByText(/Drop your CV \(PDF\) to read it/)).toBeTruthy();
+    await fireEvent.drop(document.body, { dataTransfer: { types: ['Files'], files } });
+    await results();
+    expect(h.api.onboardingParseCv).toHaveBeenCalledWith(files[0]);
+  });
+
+  it('reads pasted CV text as a CV', async () => {
+    const cv = `Ana Lima\nBackend engineer\nNubank 2019–2024: Go, Kubernetes\n${'Built payment services. '.repeat(15)}`;
+    render(Page);
+    await submitText(cv);
+    await results();
+    expect(h.api.onboardingParseCv).toHaveBeenCalledWith(cv.trim());
+    expect(h.api.interpretSearch).not.toHaveBeenCalled();
+    expect(screen.getByText('from your CV')).toBeTruthy();
+  });
+
+  it('turns a short phrase into the panel and searches with it', async () => {
+    render(Page);
+    await submitText('senior Go, remote, 120k+');
+    await results();
+    expect(h.api.interpretSearch).toHaveBeenCalledWith('senior Go, remote, 120k+');
     expect(h.api.onboardingParseCv).not.toHaveBeenCalled();
+    expect(screen.getByText('from your words')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remote' }).getAttribute('aria-pressed')).toBe('true');
+    const [skills] = h.api.onboardingMatches.mock.calls[0] as [string[], string];
+    expect(skills).toEqual(['go']);
+    expect(lastQuery().get('work_mode')).toBe('remote');
+    expect(lastQuery().get('seniority')).toBe('senior');
+    expect(lastQuery().get('salary_min')).toBe('120000');
+    // No CV, so no ATS score.
+    expect(screen.queryByRole('img', { name: /ATS score/ })).toBeNull();
+  });
+
+  it('says so when a phrase does not turn into a search', async () => {
+    h.api.interpretSearch.mockResolvedValue({
+      summary: '',
+      facets: {},
+      exclude: {},
+      query: '',
+      unresolved: ['blah'],
+      empty: true,
+    });
+    render(Page);
+    await submitText('blah');
+    expect(await screen.findByText(/We couldn’t turn that into a search/)).toBeTruthy();
+    expect(h.api.onboardingMatches).not.toHaveBeenCalled();
+  });
+
+  it('asks for the PDF export instead of reading a LinkedIn link', async () => {
+    render(Page);
+    await fireEvent.input(field(), { target: { value: 'https://www.linkedin.com/in/ana-lima/' } });
+    expect(screen.getByText(/We can't open LinkedIn links/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Show jobs/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(h.api.onboardingParseCv).not.toHaveBeenCalled();
+    expect(h.api.interpretSearch).not.toHaveBeenCalled();
+  });
+
+  it('searches again after a panel edit, once the edits pause', async () => {
+    render(Page);
+    await dropCv();
+    await results();
+    expect(h.api.onboardingMatches).toHaveBeenCalledTimes(1);
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove go' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Remote' }));
+    // Debounced: nothing is sent at once, then one search with both edits.
+    expect(h.api.onboardingMatches).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(h.api.onboardingMatches).toHaveBeenCalledTimes(2));
+    expect(h.api.onboardingMatches.mock.calls[1]?.[0]).toEqual(['kubernetes']);
+    expect(lastQuery().get('work_mode')).toBe('remote');
+    expect(screen.queryByRole('button', { name: 'Remove go' })).toBeNull();
+  });
+
+  it('never lets an older search answer over a newer one', async () => {
+    let finishOld: (v: unknown) => void = () => {};
+    render(Page);
+    await dropCv();
+    await results();
+    h.api.onboardingMatches.mockReturnValueOnce(new Promise((r) => (finishOld = r)));
+    h.api.onboardingMatches.mockResolvedValueOnce({
+      data: [{ job: job(9, 'Newco'), match_percent: 70 }],
+      meta: { total: 3, limit: 10, offset: 0 },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Remote' }));
+    await waitFor(() => expect(h.api.onboardingMatches).toHaveBeenCalledTimes(2));
+    const oldSignal = h.api.onboardingMatches.mock.calls[1]?.[2] as AbortSignal;
+    await fireEvent.click(screen.getByRole('button', { name: 'Anywhere' }));
+    expect(await screen.findByRole('heading', { name: '3 open jobs fit you' })).toBeTruthy();
+    expect(oldSignal.aborted).toBe(true);
+    finishOld({ data: [{ job: job(8, 'Oldco'), match_percent: 10 }], meta: { total: 99, limit: 10, offset: 0 } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('heading', { name: '3 open jobs fit you' })).toBeTruthy();
+    expect(screen.queryByText('Platform Engineer 8')).toBeNull();
+  });
+
+  it('does not send a search identical to the last one', async () => {
+    render(Page);
+    await dropCv();
+    await results();
+    await fireEvent.click(screen.getByRole('button', { name: 'Lead' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Senior' }));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(h.api.onboardingMatches).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a refused search with a retry, and does not retry by itself', async () => {
+    render(Page);
+    await dropCv();
+    await results();
+    h.api.onboardingMatches.mockRejectedValueOnce(new ApiError(429, 'Too many requests'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Remote' }));
+    expect(await screen.findByText(/Too many searches at once/)).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 500));
+    expect(h.api.onboardingMatches).toHaveBeenCalledTimes(2);
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(h.api.onboardingMatches).toHaveBeenCalledTimes(3));
+  });
+
+  it('offers the roles the catalogue holds for the skills, with their open jobs', async () => {
+    h.api.facetCounts.mockResolvedValue({
+      total: 9000,
+      facets: { category: { backend: 2019, fullstack: 3411, devops: 0 } },
+      stats: {},
+    });
+    render(Page);
+    await dropCv();
+    await results();
+    expect(await screen.findByRole('option', { name: 'Full-Stack · 3,411 jobs' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Backend · 2,019 jobs' })).toBeTruthy();
+    const asked = h.api.facetCounts.mock.calls.at(-1)?.[0] as URLSearchParams;
+    expect(asked.get('skills')).toBe('go,kubernetes');
+    expect(asked.has('category')).toBe(false);
+  });
+
+  it('folds the panel to one line with Edit on a phone', async () => {
+    render(Page);
+    await dropCv();
+    await results();
+    expect(screen.getByTestId('panel-summary').textContent).toBe('Senior · Backend · go, kubernetes');
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+  });
+
+  it('widens an empty week to thirty days and says so', async () => {
+    h.api.onboardingMatches
+      .mockResolvedValueOnce({ data: [], meta: { total: 0, limit: 10, offset: 0 } })
+      .mockResolvedValueOnce({ data: [{ job: job(3), match_percent: 60 }], meta: { total: 1, limit: 10, offset: 0 } });
+    render(Page);
+    await dropCv();
+    expect(await screen.findByRole('heading', { name: '1 open job fits you' })).toBeTruthy();
+    expect(screen.getByText('Nothing was posted in the last 7 days, so these are from the last 30.')).toBeTruthy();
+    const [, wide] = h.api.onboardingMatches.mock.calls[1] as [string[], string];
+    expect(new URLSearchParams(wide).get('posted_within_days')).toBe('30');
   });
 
   it('offers an existing account a way to sign in from the first step', () => {
@@ -208,143 +371,21 @@ describe('/onboarding', () => {
     expect(url.searchParams.get('mode')).toBe('login');
   });
 
-  it('offers the roles the catalogue holds for the CV, with their open jobs', async () => {
-    h.api.facetCounts.mockResolvedValue({
-      total: 9000,
-      facets: { category: { backend: 2019, fullstack: 3411, devops: 0 } },
-      stats: {},
-    });
-    render(Page);
-    await dropCv();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Remote' }));
-    expect(await screen.findByRole('button', { name: /^Senior Full-Stack\s+3,411 jobs$/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Senior Backend\s+2,019 jobs$/ })).toBeTruthy();
-    const asked = h.api.facetCounts.mock.calls.at(-1)?.[0] as URLSearchParams;
-    expect(asked.get('work_mode')).toBe('remote');
-    expect(asked.has('category')).toBe(false);
-  });
-
-  it('reads the CV, asks three questions and shows the matching jobs open', async () => {
-    render(Page);
-    await dropCv();
-    expect(await screen.findByRole('heading', { name: "Read Ana's CV" })).toBeTruthy();
-    expect(screen.getByText('Nubank and Stone')).toBeTruthy();
-    await answerAll();
-
-    expect(await screen.findByText('526 open jobs for your answers')).toBeTruthy();
-    const [, query] = h.api.onboardingMatches.mock.calls[0] as [string[], string];
-    expect(new URLSearchParams(query).get('work_mode')).toBe('remote');
-    expect(new URLSearchParams(query).get('posted_within_days')).toBe('7');
-    // Who is hiring: two named, the jobs beyond theirs counted from the total.
-    expect(screen.getByText('Magnit Tech, Placements24 and 523 more jobs')).toBeTruthy();
-    // The five best, one line each, linking to the posting, with the match the search scored.
-    const rows = screen.getAllByRole('link', { name: /^Platform Engineer \d$/ });
-    expect(rows).toHaveLength(5);
-    expect(rows[0]?.getAttribute('href')).toBe('/jobs/job-1');
-    expect(screen.getByText('92%')).toBeTruthy();
-    expect(screen.queryByText('Platform Engineer 6')).toBeNull();
-    expect(document.querySelector('[class*="blur"]')).toBeNull();
-    // All of them, in the feed, under the same search.
-    const feed = screen.getByRole('link', { name: /See all 526 in the feed/ });
-    expect(feed.getAttribute('href')).toBe(`/jobs?${query}`);
-    // The catalogue line leaves out the unmeasured (zero) source count.
-    expect(screen.getByText('Searching 90 open jobs across 5 ATS platforms')).toBeTruthy();
-    // The ATS scorecard: score, band, what to fix, the full check.
-    expect(screen.getByRole('img', { name: 'ATS score 64 out of 100, Fair' })).toBeTruthy();
-    expect(screen.getByText('Quantify results')).toBeTruthy();
-    // The full report opens in place, from the CV already read: no second upload on /roast.
-    expect(screen.queryByText('Overall ATS score')).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: /Check your CV in detail/ }));
-    expect(await screen.findByText('Overall ATS score')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Hide the details/ }).getAttribute('aria-expanded')).toBe('true');
-    // The product introduction is not part of the results any more.
-    expect(screen.queryByRole('heading', { name: 'What helps' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Keep these matches coming' })).toBeNull();
-    // Nothing is parked in the browser until the visitor leaves for the sign-in page.
-    expect(h.draft.save).not.toHaveBeenCalled();
-  });
-
-  it('asks what is in the way: several picks, "just starting" alone, a note beside "something else"', async () => {
-    render(Page);
-    await dropCv();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Remote' }));
-    await fireEvent.click(await screen.findByRole('button', { name: /^Senior Backend/ }));
-    const visa = await screen.findByRole('button', { name: 'Getting visa sponsorship' });
-    const english = screen.getByRole('button', { name: 'Language requirements' });
-    await fireEvent.click(visa);
-    await fireEvent.click(english);
-    expect(visa.getAttribute('aria-pressed')).toBe('true');
-    expect(english.getAttribute('aria-pressed')).toBe('true');
-    await fireEvent.click(screen.getByRole('button', { name: "Nothing yet — I'm just starting" }));
-    expect(visa.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.queryByLabelText('Tell us in your own words')).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Something else' }));
-    expect(screen.getByLabelText('Tell us in your own words')).toBeTruthy();
-  });
-
-  // The tips for these answers live on /my/getting-started, not on the results.
-  it('narrows to sponsoring jobs for someone who needs a visa', async () => {
-    render(Page);
-    await dropCv();
-    await answerAll(['Getting visa sponsorship']);
-    expect(await screen.findByText('526 open jobs for your answers')).toBeTruthy();
-    const [, query] = h.api.onboardingMatches.mock.calls[0] as [string[], string];
-    expect(new URLSearchParams(query).get('visa_sponsorship')).toBe('true');
-    expect(screen.queryByRole('heading', { name: 'What helps' })).toBeNull();
-  });
-
-  it('saves the answers about what is in the way with the account', async () => {
-    session.set('id', 7);
-    render(Page);
-    await dropCv();
-    await answerAll(['Getting visa sponsorship']);
-    await fireEvent.click(await screen.findByRole('button', { name: 'Save and go to my feed' }));
-    await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
-    expect(h.api.updateSurvey).toHaveBeenCalledWith({ biggest_challenges: ['visa_sponsorship'] });
-  });
-
-  it('moves focus to the next question after an answer', async () => {
-    render(Page);
-    await dropCv();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Remote' }));
-    const next = await screen.findByRole('heading', { name: "What's next for you, Ana?" });
-    expect(document.activeElement).toBe(next);
-  });
-
-  it('widens an empty week to thirty days and says so', async () => {
-    h.api.onboardingMatches
-      .mockResolvedValueOnce({ data: [], meta: { total: 0, limit: 10, offset: 0 } })
-      .mockResolvedValueOnce({ data: [{ job: job(3), match_percent: 60 }], meta: { total: 1, limit: 10, offset: 0 } });
-    render(Page);
-    await dropCv();
-    await answerAll();
-    expect(await screen.findByText('1 open job for your answers')).toBeTruthy();
-    expect(screen.getByText('Nothing was posted in the last 7 days, so these are from the last 30.')).toBeTruthy();
-    const [, wide] = h.api.onboardingMatches.mock.calls[1] as [string[], string];
-    expect(new URLSearchParams(wide).get('posted_within_days')).toBe('30');
-  });
-
-  it('lets a guest skip the CV and create an account, returning to where they were headed', async () => {
+  it('lets a guest create an account without a CV, returning to where they were headed', async () => {
     pageState.url = new URL('http://localhost/onboarding?returnTo=%2Fjobs%2Fjob-1');
     render(Page);
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip the CV and create an account' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Create an account without a CV' }));
     const target = new URL(h.gotoPath.mock.calls.at(-1)?.[0] as string, 'http://x');
     expect(target.pathname).toBe('/signin');
     expect(target.searchParams.get('returnTo')).toBe('/jobs/job-1');
     expect(target.searchParams.get('mode')).toBeNull(); // the register form, not the login one
     expect(h.draft.save).not.toHaveBeenCalled();
-  });
-
-  it('marks the skip so the new account is not sent back into onboarding', async () => {
-    pageState.url = new URL('http://localhost/onboarding?returnTo=%2Fjobs%2Fjob-1');
-    render(Page);
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip the CV and create an account' }));
     expect(onboardingGate.takeGuestSkip()).toBe(true); // what survives an OAuth round trip
   });
 
-  it('skips to the home page when no destination was given', async () => {
+  it('sends an account made without a CV to the home page when no destination was given', async () => {
     render(Page);
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip the CV and create an account' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Create an account without a CV' }));
     const target = new URL(h.gotoPath.mock.calls.at(-1)?.[0] as string, 'http://x');
     expect(target.searchParams.get('returnTo')).toBe('/');
   });
@@ -364,9 +405,8 @@ describe('/onboarding', () => {
   it('drops an unsafe destination instead of following it out of the site', async () => {
     pageState.url = new URL('http://localhost/onboarding?returnTo=https%3A%2F%2Fevil.example%2F');
     render(Page);
-    await fireEvent.click(screen.getByRole('button', { name: 'Skip the CV and create an account' }));
-    const target = new URL(h.gotoPath.mock.calls.at(-1)?.[0] as string, 'http://x');
-    expect(target.searchParams.get('returnTo')).toBe('/');
+    await fireEvent.click(screen.getByRole('link', { name: /I just want to browse jobs/ }));
+    await waitFor(() => expect(h.gotoPath).toHaveBeenCalledWith('/jobs'));
   });
 
   it('says the daily limit is reached and offers sign-in on a 429', async () => {
@@ -381,8 +421,8 @@ describe('/onboarding', () => {
     session.set('id', 7);
     render(Page);
     await dropCv();
-    await answerAll();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Save and go to my feed' }));
+    await results();
+    await fireEvent.click(screen.getByRole('button', { name: 'Save and go to my feed' }));
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
     expect(h.api.putResume).toHaveBeenCalled();
     expect(h.profileStore.save.mock.calls[0]?.slice(0, 3)).toEqual([['backend'], ['go', 'kubernetes'], ['senior']]);
@@ -392,19 +432,27 @@ describe('/onboarding', () => {
     expect(String(h.gotoPath.mock.calls[0]?.[0])).toMatch(/^\/jobs\?/);
   });
 
+  it('saves the profile and alert, with no CV, for a search described in words', async () => {
+    session.set('id', 7);
+    render(Page);
+    await submitText('senior Go, remote, 120k+');
+    await results();
+    await fireEvent.click(screen.getByRole('button', { name: 'Save and go to my feed' }));
+    await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
+    expect(h.api.putResume).not.toHaveBeenCalled();
+    expect(h.profileStore.save.mock.calls[0]?.slice(0, 3)).toEqual([['backend'], ['go'], ['senior']]);
+  });
+
   it('reports the part that did not save and keeps the visitor on the page', async () => {
     session.set('id', 7);
     h.enableProfileAlert.mockRejectedValue(new Error('subscribe failed'));
     render(Page);
     await dropCv();
-    await answerAll();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Save and go to my feed' }));
+    await results();
+    await fireEvent.click(screen.getByRole('button', { name: 'Save and go to my feed' }));
     expect(await screen.findByText("Your account is ready, but we couldn't save the email alert.")).toBeTruthy();
     expect(h.api.putResume).toHaveBeenCalled();
     expect(h.profileStore.save).toHaveBeenCalled();
     expect(h.gotoPath).not.toHaveBeenCalled();
   });
-
-  // Migration 0207 cleared onboarding_completed_at for accounts that existed then: such an
-  // account signing in from the results is not new and must be asked, not overwritten.
 });
