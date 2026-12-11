@@ -2299,7 +2299,7 @@ Spends the code mailed by `POST /auth/code/request`. Signs into the account hold
 | `timezone` | string | no | Browser IANA timezone, used only when the code creates the account. |
 
 ```bash
-curl -X POST "https://freehire.me/api/v1/auth/code/verify"
+curl -X POST "https://freehire.me/api/v1/auth/code/verify" -H 'Content-Type: application/json' -d '{"email":"me@example.com","code":"123456"}'
 ```
 
 ```json

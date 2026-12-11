@@ -327,7 +327,7 @@ func (r *QueriesRepository) UsernameTaken(ctx context.Context, username string) 
 // ClaimAddress implements Repository.ClaimAddress. It runs on the caller's transaction
 // (WithTx): the code that proved the address is spent in the same one.
 func (r *QueriesRepository) ClaimAddress(ctx context.Context, email string, timezone *string) (User, bool, error) {
-	existing, err := r.q.GetUserByEmail(ctx, email)
+	existing, err := r.q.LockUserByEmail(ctx, email)
 	switch {
 	case err == nil:
 		if existing.Banned {
@@ -336,7 +336,7 @@ func (r *QueriesRepository) ClaimAddress(ctx context.Context, email string, time
 		// Same pre-hijacking defence as LinkOrCreateByEmail: a squatter's password on an
 		// address they never proved is destroyed, not joined.
 		if !existing.EmailVerified {
-			if existing.PasswordHash.Valid {
+			if existing.HasPassword {
 				if _, err := r.q.SeizeUnverifiedAccount(ctx, existing.ID); err != nil {
 					return User{}, false, err
 				}

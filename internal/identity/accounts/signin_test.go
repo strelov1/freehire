@@ -114,7 +114,8 @@ func TestRequestSignInCodeMailsTheNormalisedAddress(t *testing.T) {
 }
 
 func TestRequestSignInCodeNeverLooksAnAccountUp(t *testing.T) {
-	repo := &fakeRepo{}
+	// Seeded, so any lookup advances the call index (an empty fakeRepo returns before it does).
+	repo := &fakeRepo{userByEmailResults: []userByEmailResult{{err: ErrUserNotFound}}}
 	s, _, _, _ := signInService(repo)
 	if err := s.RequestSignInCode(context.Background(), "someone@example.test"); err != nil {
 		t.Fatalf("RequestSignInCode: %v", err)

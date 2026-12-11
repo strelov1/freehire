@@ -341,6 +341,10 @@
                   "email",
                   "code"
                 ]
+              },
+              "example": {
+                "email": "me@example.com",
+                "code": "123456"
               }
             }
           }

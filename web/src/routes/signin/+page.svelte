@@ -282,6 +282,9 @@
           submitLabel={mode === 'register' ? 'Create account with email' : 'Sign in with email'}
           onsignedin={() => void gotoPath(returnTo)}
         />
+        {#if error}
+          <p class="text-sm text-destructive">{error}</p>
+        {/if}
       {:else}
         <form class="flex flex-col gap-3" onsubmit={submit}>
           <label class="flex flex-col gap-1 text-sm">

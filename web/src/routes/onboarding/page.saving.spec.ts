@@ -243,6 +243,12 @@ describe('/onboarding: saving and drafts', () => {
     await saveWithCode(false);
     expect(await screen.findByRole('button', { name: 'Save and go to my feed' })).toBeTruthy();
     expect(h.api.putResume).not.toHaveBeenCalled();
+    // Shown means done, as on arrival: the header must not send the account back here.
+    expect(h.api.completeOnboarding).toHaveBeenCalled();
+    expect(onboardingGate.dismissed).toBe(true);
+    // Shown means done, as on arrival: the header must not send the account back here.
+    expect(h.api.completeOnboarding).toHaveBeenCalled();
+    expect(onboardingGate.dismissed).toBe(true);
   });
 
   it('marks the draft and sends the visitor to the sign-in page, which brings them back', async () => {

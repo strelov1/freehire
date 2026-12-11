@@ -63,6 +63,25 @@ describe('EmailCodeSignIn', () => {
     expect(screen.getByRole('textbox', { name: 'Code from the email' })).toBeTruthy();
   });
 
+  it('says to wait an hour, and promises no code, when the hourly cap is reached', async () => {
+    h.requestSignInCode.mockRejectedValue(new ApiError(429, 'too many codes', { code: 'too_many_codes' }));
+    render(EmailCodeSignIn, { onsignedin: vi.fn() });
+    await askForCode();
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      'Too many codes were sent to this address. Try again in an hour.',
+    );
+    expect(screen.queryByRole('textbox', { name: 'Code from the email' })).toBeNull();
+  });
+
+  it('keeps the address while a new code is on its way', async () => {
+    render(EmailCodeSignIn, { onsignedin: vi.fn() });
+    await askForCode();
+    h.requestSignInCode.mockReturnValue(new Promise(() => {}));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Send a new code' }));
+    expect(screen.getByRole('button', { name: 'Use another email' })).toHaveProperty('disabled', true);
+  });
+
   it('goes back to the email field to use another address', async () => {
     render(EmailCodeSignIn, { onsignedin: vi.fn() });
     await askForCode();

@@ -108,16 +108,17 @@
     untrack(() => void arrive());
   });
 
+  /** Shown means done. The raw call: the gate's dismissal covers the rest of this visit. */
+  function markShown() {
+    onboardingGate.dismiss();
+    void api.completeOnboarding().catch(() => {});
+  }
+
   async function arrive() {
     const authenticated = isAuthenticated();
     // Read before marking: the gate's mark is written on arrival.
     const onboardedBefore = currentUser()?.onboarding_completed_at != null;
-    if (authenticated && !onboardedBefore) {
-      // Shown means done. The raw call, not auth's invalidating one: re-reading the session
-      // here buys nothing, and the gate's dismissal covers the rest of this visit.
-      onboardingGate.dismiss();
-      void api.completeOnboarding().catch(() => {});
-    }
+    if (authenticated && !onboardedBefore) markShown();
     const draft = await onboardingDraft.load();
     if (!draft) return;
     // Single use: read back once and gone, whatever happens next. A sign-up left on the
@@ -514,7 +515,7 @@
       <ArrowRight class="size-4" aria-hidden="true" />
     </Button>
   {:else}
-    <GuestSave onsignedin={(created) => (created ? carry() : undefined)} onotherway={() => void signUp()} />
+    <GuestSave onsignedin={(created) => (created ? carry() : markShown())} onotherway={() => void signUp()} />
   {/if}
 {/snippet}
 

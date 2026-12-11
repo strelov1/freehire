@@ -22,7 +22,8 @@ func signInCodeError(err error) error {
 	case errors.Is(err, accounts.ErrInvalidEmail):
 		return fiber.NewError(fiber.StatusBadRequest, "enter a valid email address")
 	case errors.Is(err, accounts.ErrTooManyCodes):
-		return fiber.NewError(fiber.StatusTooManyRequests, "too many codes sent to this address — try again in an hour")
+		// Coded: the form must tell it from the cooldown, which promises a usable code.
+		return authError(fiber.StatusTooManyRequests, "too_many_codes", "too many codes sent to this address — try again in an hour")
 	case errors.Is(err, accounts.ErrAccountSuspended):
 		return errAccountSuspended
 	default:

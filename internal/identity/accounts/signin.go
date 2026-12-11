@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -118,12 +119,14 @@ func (s *Service) issueSignInCode(ctx context.Context, addr string) (string, err
 	if err := store.UpsertSignInCode(ctx, addr, hash, now.Add(codeTTL), windowStart, sends); err != nil {
 		return "", err
 	}
-	// A row whose code expired before the window could have started is past both limits.
-	if err := store.PurgeStaleSignInCodes(ctx, now.Add(-signInSendWindow)); err != nil {
-		return "", err
-	}
 	if err := tx.Commit(ctx); err != nil {
 		return "", err
+	}
+	// Housekeeping, after the commit so it can neither fail the code nor hold its lock while
+	// deleting other addresses' rows. A row whose code expired before the window could have
+	// started is past both limits.
+	if err := s.signInCodes.PurgeStaleSignInCodes(ctx, now.Add(-signInSendWindow)); err != nil {
+		log.Printf("accounts: purge stale sign-in codes: %v", err)
 	}
 	return code, nil
 }

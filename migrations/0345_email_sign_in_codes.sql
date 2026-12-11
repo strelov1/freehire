@@ -9,9 +9,9 @@
 -- One row per address is the "at most one outstanding code" rule, as in user_email_codes;
 -- codes are bcrypt-hashed by the application. created_at is the resend cooldown's clock.
 -- window_started_at/window_sends cap how many codes one address receives per hour, which
--- bounds guessing together with the per-code attempt limit. A row is deleted when its code
--- signs in; rows left by addresses that never did are purged an hour after expiry by the
--- next issue (expires_at index).
+-- bounds guessing together with the per-code attempt limit. A spent code is burnt (attempts
+-- at the limit), not deleted, so the row keeps both limits; every row is purged an hour after
+-- its code expires, by the next issue (expires_at index).
 --
 -- APPLY BEFORE DEPLOY: the new routes read this table (expansive change).
 
