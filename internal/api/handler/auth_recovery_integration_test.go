@@ -36,6 +36,15 @@ type captureMailer struct {
 	change        []string
 	changeTo      []string
 	changedNotice []string
+	// signIn holds the passwordless sign-in codes, signInTo the address each went to.
+	signIn   []string
+	signInTo []string
+}
+
+func (m *captureMailer) SendSignInCode(_ context.Context, email, code string) error {
+	m.signIn = append(m.signIn, code)
+	m.signInTo = append(m.signInTo, email)
+	return nil
 }
 
 func (m *captureMailer) SendEmailChangeCode(_ context.Context, email, code string) error {

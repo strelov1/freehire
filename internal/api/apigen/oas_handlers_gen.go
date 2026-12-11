@@ -32307,6 +32307,107 @@ func (s *Server) handleRequestEmailVerificationRequest(args [0]string, argsEscap
 	}
 }
 
+// handleRequestSignInCodeRequest handles requestSignInCode operation.
+//
+// Mails a six-digit sign-in code to the address. The same code and the same answer whether or not the
+// address has an account — spending it at `POST /auth/code/verify` signs in or creates the account.
+// `429` inside the per-address resend cooldown or over its hourly cap.
+//
+// POST /auth/code/request
+func (s *Server) handleRequestSignInCodeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/auth/code/request"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RequestSignInCodeOperation,
+			ID:   "requestSignInCode",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeRequestSignInCodeRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *RequestSignInCodeAccepted
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RequestSignInCodeOperation,
+			OperationSummary: "Mail a passwordless sign-in code.",
+			OperationID:      "requestSignInCode",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
+			Raw:              r,
+		}
+
+		type (
+			Request  = *AuthSignInCodeRequest
+			Params   = struct{}
+			Response = *RequestSignInCodeAccepted
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				err = s.h.RequestSignInCode(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		err = s.h.RequestSignInCode(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeRequestSignInCodeResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleReseedBaseCVRequest handles reseedBaseCV operation.
 //
 // Replaces the base (non-tailored) document from the current seed (experience bank first, your

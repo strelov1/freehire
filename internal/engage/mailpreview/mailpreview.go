@@ -87,6 +87,7 @@ var renderers = []func(string) (Sample, error){
 	buddiesSample,
 	verificationSample,
 	passwordResetSample,
+	signInSample,
 	emailChangeSample,
 	emailChangedSample,
 	directApplicationSample,
@@ -222,6 +223,13 @@ func passwordResetSample(baseURL string) (Sample, error) {
 	return sample("password-reset", "Account / Password reset", func(c *capture) error {
 		return emailnotify.NewAuthMailer(c, "hi@freehire.me", baseURL).
 			SendPasswordResetCode(context.Background(), "someone@example.com", "730914")
+	})
+}
+
+func signInSample(baseURL string) (Sample, error) {
+	return sample("sign-in", "Account / Sign-in code", func(c *capture) error {
+		return emailnotify.NewAuthMailer(c, "hi@freehire.me", baseURL).
+			SendSignInCode(context.Background(), "someone@example.com", "418205")
 	})
 }
 

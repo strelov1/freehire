@@ -32,6 +32,14 @@ export async function register(email: string, password: string) {
   await invalidateAll();
 }
 
+/** Spends a mailed sign-in code — signing in, or creating the account — and re-resolves the
+ *  session. `created` is true when the code made a new account. */
+export async function signInWithCode(email: string, code: string): Promise<{ created: boolean }> {
+  const { created } = await api.signInWithCode(email, code);
+  await invalidateAll();
+  return { created };
+}
+
 /** Sets the account's IANA timezone and re-resolves the session so
  *  `currentUser()` reflects it everywhere (the notification-settings hint,
  *  a future re-render of this same field). */

@@ -54,6 +54,9 @@ func (fakeRepo) DeleteOAuthGrantsByUser(context.Context, int64) error      { ret
 func (fakeRepo) UserByEmail(context.Context, string) (accounts.User, string, bool, error) {
 	return accounts.User{}, "", false, accounts.ErrUserNotFound
 }
+func (fakeRepo) ClaimAddress(context.Context, string, *string) (accounts.User, bool, error) {
+	return accounts.User{}, false, accounts.ErrUserNotFound
+}
 func (fakeRepo) UserByID(context.Context, int64) (accounts.User, error) {
 	return accounts.User{}, accounts.ErrUserNotFound
 }

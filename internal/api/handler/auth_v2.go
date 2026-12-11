@@ -92,6 +92,9 @@ func (h *authHandlers) registerV2(api fiber.Router, mw middleware) {
 	// still disabled. Keeping this one issuance route available prevents that
 	// compatibility deploy from breaking password and API-key management.
 	g.Post("/reauth/password", mw.cookie, h.PasswordReauthV2)
+	// Its mailed-code twin (auth_code.go).
+	g.Post("/reauth/code/request", mw.cookie, h.RequestReauthCode)
+	g.Post("/reauth/code", mw.cookie, h.ReauthWithCode)
 	if !h.authV2Enabled {
 		return
 	}

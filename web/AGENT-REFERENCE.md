@@ -21,7 +21,7 @@ production; in dev the Vite proxy (`web/vite.config.ts`) forwards `/api` to the 
 - Some actions need a *second* proof on top of the session — creating and revoking an API
   key, changing the password or email, connecting a sign-in provider, deleting the account — and answer `428 recent_auth_required`
   without one. `ConfirmIdentity.svelte` is the only surface that asks for it: it decides
-  whether the account confirms by password or by provider, `prove()` produces the proof (and
+  whether the account confirms by password, or by provider or a code mailed to its own address, `prove()` produces the proof (and
   refuses to send a blank one), and `handleRefusal()` words the `401`/`428` so no caller
   keeps its own copy. Inside a `Dialog`, pass `active={open}` — `Dialog` renders its children
   unconditionally, so an always-active instance fetches providers on pages whose dialog is

@@ -27,6 +27,7 @@
   import { safeRedirect } from '#lib/safeRedirect.js';
   import { focusTrap } from '#lib/actions/focusTrap.js';
   import AuthBrandPanel from '#lib/components/AuthBrandPanel.svelte';
+  import EmailCodeSignIn from '#lib/components/EmailCodeSignIn.svelte';
   import BrandMark from '#lib/components/BrandMark.svelte';
   import { Button, ProviderIcon, buttonVariants, cn } from '#lib/ui/index.js';
 
@@ -65,6 +66,10 @@
     return page.url.searchParams.get('error') === 'oauth' ? 'login' : 'register';
   }
   let mode = $state<Mode>(initialMode());
+  // Register and sign-in default to a mailed code (one field, no password); the password
+  // form stays one click away for the accounts that have one.
+  let byCode = $state(true);
+  const codeForm = $derived((mode === 'register' || mode === 'login') && byCode);
 
   // Keeps the URL's hash pointing at whatever screen is actually showing —
   // `replaceState` so switching modes doesn't spam browser history, `reset: false`
@@ -272,54 +277,79 @@
         </div>
       {/if}
 
-      <form class="flex flex-col gap-3" onsubmit={submit}>
-        <label class="flex flex-col gap-1 text-sm">
-          <span class="text-muted-foreground">Email</span>
-          <input type="email" bind:value={email} required autocomplete="email" class={inputClass} />
-        </label>
-
-        {#if mode === 'reset'}
-          <label class="flex flex-col gap-1 text-sm">
-            <span class="text-muted-foreground">Code from the email</span>
-            <input
-              bind:value={code}
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              maxlength={6}
-              required
-              class={[inputClass, 'tracking-widest']}
-            />
-          </label>
-        {/if}
-
-        {#if mode !== 'forgot'}
-          <label class="flex flex-col gap-1 text-sm">
-            <span class="text-muted-foreground">{mode === 'reset' ? 'New password' : 'Password'}</span>
-            <input
-              type="password"
-              bind:value={password}
-              required
-              minlength={mode === 'login' ? undefined : 8}
-              autocomplete={mode === 'login' ? 'current-password' : 'new-password'}
-              class={inputClass}
-            />
-          </label>
-        {/if}
-
+      {#if codeForm}
+        <EmailCodeSignIn
+          submitLabel={mode === 'register' ? 'Create account with email' : 'Sign in with email'}
+          onsignedin={() => void gotoPath(returnTo)}
+        />
         {#if error}
           <p class="text-sm text-destructive">{error}</p>
         {/if}
+      {:else}
+        <form class="flex flex-col gap-3" onsubmit={submit}>
+          <label class="flex flex-col gap-1 text-sm">
+            <span class="text-muted-foreground">Email</span>
+            <input type="email" bind:value={email} required autocomplete="email" class={inputClass} />
+          </label>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          class={cn(buttonVariants({ variant: 'cta' }), buttonSizeClass, 'mt-1 font-semibold disabled:opacity-60')}
-        >
-          {submitting ? 'Please wait…' : titles[mode]}
-        </button>
-      </form>
+          {#if mode === 'reset'}
+            <label class="flex flex-col gap-1 text-sm">
+              <span class="text-muted-foreground">Code from the email</span>
+              <input
+                bind:value={code}
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength={6}
+                required
+                class={[inputClass, 'tracking-widest']}
+              />
+            </label>
+          {/if}
 
-      {#if mode === 'login'}
+          {#if mode !== 'forgot'}
+            <label class="flex flex-col gap-1 text-sm">
+              <span class="text-muted-foreground">{mode === 'reset' ? 'New password' : 'Password'}</span>
+              <input
+                type="password"
+                bind:value={password}
+                required
+                minlength={mode === 'login' ? undefined : 8}
+                autocomplete={mode === 'login' ? 'current-password' : 'new-password'}
+                class={inputClass}
+              />
+            </label>
+          {/if}
+
+          {#if error}
+            <p class="text-sm text-destructive">{error}</p>
+          {/if}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            class={cn(buttonVariants({ variant: 'cta' }), buttonSizeClass, 'mt-1 font-semibold disabled:opacity-60')}
+          >
+            {submitting ? 'Please wait…' : titles[mode]}
+          </button>
+        </form>
+      {/if}
+
+      {#if mode === 'register' || mode === 'login'}
+        <p class="-mt-3 text-center text-sm">
+          <button
+            type="button"
+            onclick={() => {
+              byCode = !byCode;
+              error = null;
+            }}
+            class="text-muted-foreground underline-offset-4 hover:underline"
+          >
+            {byCode ? 'Use a password instead' : 'Email me a code instead'}
+          </button>
+        </p>
+      {/if}
+
+      {#if mode === 'login' && !byCode}
         <p class="text-center text-sm">
           <button
             type="button"

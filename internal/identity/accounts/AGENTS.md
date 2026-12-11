@@ -98,6 +98,23 @@ Four packages split this surface — keep the split:
   is told (`SendEmailChangedNotice`, never naming the new one) only if it was ever verified.
   Stripe keeps the customer email it was given at checkout; receipts follow that copy.
 
+- **Passwordless sign-in codes are keyed by address, not account** (`signin.go`,
+  `email_sign_in_codes`, migration 0345): a sign-up code exists before any account, and an
+  address key keeps `RequestSignInCode` free of any account lookup, so its answer, timing
+  and mail are the same for a registered and an unregistered address. Same TTL, attempt
+  limit and 60 s cooldown as the account codes, plus a cap of 5 codes per address per hour
+  (`ErrTooManyCodes`). `SignInWithCode` spends the code and resolves the account
+  (`Repository.ClaimAddress`) in ONE transaction: a banned holder is `ErrAccountSuspended`,
+  an unverified password-backed holder is SEIZED exactly as for OAuth (`SeizeUnverifiedAccount`
+  — the address was just proven), a missing one is created passwordless and verified. Losing
+  the creation race rolls back with the code unspent and is retried once.
+  Every issue and spend first takes a transaction advisory lock on the address
+  (`LockSignInAddress`): `FOR UPDATE` locks nothing before the first row exists. A spent code
+  is burnt, not deleted — the row carries the cooldown and the hourly count.
+  `ConfirmSignInCode` spends a code without touching the accounts: `/api/v2/auth/reauth/code`
+  uses it to issue a recent-auth proof, the only one an account with no password and no
+  provider can earn.
+
 ## Limitations
 
 - No magic-link sign-in, no identity unlinking (the repository seam exists, the UI doesn't).
