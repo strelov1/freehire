@@ -204,6 +204,7 @@
       step('ready');
     } catch (e) {
       if (gen !== readGen) return;
+      ++readGen; // a quick read landing after this must not start a search
       stopSearch();
       limited = e instanceof ApiError && e.status === 429 && kind !== 'phrase';
       inputError = fail(e);

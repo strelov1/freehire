@@ -84,7 +84,8 @@ describe('carryInto', () => {
     const d = deps({ savePay: vi.fn(() => Promise.reject(new Error('400'))) });
     const withPay = { ...input, panel: { ...input.panel, salaryMin: 90_000 } };
     expect(await carryInto(withPay, d)).toEqual(['profile']);
-    expect(d.enableAlert).toHaveBeenCalled();
+    // The alert still follows the profile as the server saved it.
+    expect(vi.mocked(d.enableAlert).mock.calls[0]?.[0]).toMatchObject({ saved: true });
   });
 
   it('does not report a failed completion mark, which only re-offers the flow', async () => {

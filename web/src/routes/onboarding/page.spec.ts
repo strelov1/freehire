@@ -229,6 +229,18 @@ describe('/onboarding', () => {
     expect(screen.getByText(/Hi Ana/)).toBeTruthy();
   });
 
+  it('starts no search for a quick read that lands after the full read failed', async () => {
+    let quickDone: (v: unknown) => void = () => {};
+    h.api.onboardingParseCvDictionary.mockReturnValue(new Promise((r) => (quickDone = r)));
+    h.api.onboardingParseCv.mockRejectedValue(new Error('500'));
+    render(Page);
+    await dropCv();
+    expect(await screen.findByText(/couldn't read that file/)).toBeTruthy();
+    quickDone(dictionaryRead);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(h.api.onboardingMatches).not.toHaveBeenCalled();
+  });
+
   it('marks the skills a job asks for that the CV lacks', async () => {
     h.api.onboardingMatches.mockResolvedValue({
       data: [{ job: { ...job(1), skills: ['go', 'kafka'] }, match_percent: 50 }],

@@ -25,7 +25,7 @@ export function cvFailure(e: unknown, pasted = false): string {
 }
 
 /** Called with the dictionary half of a CV read, before the full read answers. */
-export type OnQuickRead = (quick: OnboardingDictionaryParse) => void;
+type OnQuickRead = (quick: OnboardingDictionaryParse) => void;
 
 function readCv(input: File | string, onQuick?: OnQuickRead): Promise<OnboardingParse> {
   const full = api.onboardingParseCv(input);

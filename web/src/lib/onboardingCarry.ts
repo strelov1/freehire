@@ -21,7 +21,7 @@ export interface CarryInput {
 }
 
 /** A yearly pay figure in a currency. */
-export interface Pay {
+interface Pay {
   amount: number;
   currency: string;
 }
@@ -75,11 +75,9 @@ export async function carryInto(
   let saved: UserProfile | null = null;
   const profileThenAlert = (async () => [
     await run('profile', async () => {
-      const [profile] = await Promise.all([
-        deps.saveProfile(draft),
-        salaryMin != null ? deps.savePay({ amount: salaryMin, currency }) : null,
-      ]);
-      saved = profile;
+      // In turn: a failed pay save still leaves the saved profile for the alert.
+      saved = await deps.saveProfile(draft);
+      if (salaryMin != null) await deps.savePay({ amount: salaryMin, currency });
     }),
     await run('alert', () => deps.enableAlert(saved ?? asProfile(draft))),
   ])();
