@@ -39,10 +39,14 @@ type SignInCode struct {
 // SignInCodeStore keeps at most one outstanding sign-in code per lowercased address.
 // Begin must return a real transaction, for the same reason as CodeStore.
 type SignInCodeStore interface {
+	// LockAddress holds a transaction-scoped lock on the address, so two first requests for
+	// it (no row to lock yet) cannot both pass the cooldown.
+	LockAddress(ctx context.Context, email string) error
 	SignInCodeForUpdate(ctx context.Context, email string) (SignInCode, error)
 	UpsertSignInCode(ctx context.Context, email, codeHash string, expiresAt, windowStartedAt time.Time, windowSends int32) error
 	BumpSignInCodeAttempts(ctx context.Context, email string) error
-	DeleteSignInCode(ctx context.Context, email string) error
+	// SpendSignInCode burns the code but keeps the row: it carries the send limits.
+	SpendSignInCode(ctx context.Context, email string) error
 	PurgeStaleSignInCodes(ctx context.Context, before time.Time) error
 	WithTx(tx pgx.Tx) SignInCodeStore
 	Begin(ctx context.Context) (pgx.Tx, error)
@@ -81,6 +85,9 @@ func (s *Service) issueSignInCode(ctx context.Context, addr string) (string, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	store := s.signInCodes.WithTx(tx)
+	if err := store.LockAddress(ctx, addr); err != nil {
+		return "", err
+	}
 
 	now := s.now()
 	windowStart, sends := now, int32(1)
@@ -158,15 +165,7 @@ func (s *Service) signInWithCode(ctx context.Context, addr, presented string, ti
 		return User{}, false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	store := s.signInCodes.WithTx(tx)
-
-	if err := s.consumeSignInCodeTx(ctx, store, addr, presented); err != nil {
-		if errors.Is(err, ErrInvalidCode) {
-			// Commit the attempt bump: rolling it back would make the attempt limit unreachable.
-			if cerr := tx.Commit(ctx); cerr != nil {
-				return User{}, false, fmt.Errorf("commit the failed attempt: %w", cerr)
-			}
-		}
+	if err := s.consumeSignInCodeTx(ctx, tx, addr, presented); err != nil {
 		return User{}, false, err
 	}
 
@@ -180,9 +179,24 @@ func (s *Service) signInWithCode(ctx context.Context, addr, presented string, ti
 	return user, created, nil
 }
 
-// consumeSignInCodeTx checks the presented code with consumeCodeTx's rules: an absent or
-// burnt code is ErrInvalidCode, an expired one ErrCodeExpired, a wrong guess bumps attempts.
-func (s *Service) consumeSignInCodeTx(ctx context.Context, store SignInCodeStore, addr, presented string) error {
+// consumeSignInCodeTx checks the presented code inside tx with consumeCodeTx's rules: an
+// absent, spent or burnt code is ErrInvalidCode, an expired one ErrCodeExpired. A wrong guess
+// bumps attempts and commits tx itself, since rolling the bump back would make the attempt
+// limit unreachable; the caller then only returns the error.
+func (s *Service) consumeSignInCodeTx(ctx context.Context, tx pgx.Tx, addr, presented string) error {
+	err := s.checkSignInCodeTx(ctx, s.signInCodes.WithTx(tx), addr, presented)
+	if errors.Is(err, ErrInvalidCode) {
+		if cerr := tx.Commit(ctx); cerr != nil {
+			return fmt.Errorf("commit the failed attempt: %w", cerr)
+		}
+	}
+	return err
+}
+
+func (s *Service) checkSignInCodeTx(ctx context.Context, store SignInCodeStore, addr, presented string) error {
+	if err := store.LockAddress(ctx, addr); err != nil {
+		return err
+	}
 	stored, err := store.SignInCodeForUpdate(ctx, addr)
 	if errors.Is(err, ErrNoCode) {
 		return ErrInvalidCode
@@ -202,5 +216,27 @@ func (s *Service) consumeSignInCodeTx(ctx context.Context, store SignInCodeStore
 		}
 		return ErrInvalidCode
 	}
-	return store.DeleteSignInCode(ctx, addr)
+	return store.SpendSignInCode(ctx, addr)
+}
+
+// ConfirmSignInCode spends a sign-in code mailed to the address without signing in: it is
+// how an account proves control of its own address again (recent authentication), which a
+// passwordless account with no provider has no other way to do.
+func (s *Service) ConfirmSignInCode(ctx context.Context, email, code string) error {
+	if !s.signInEnabled() {
+		return ErrMailUnavailable
+	}
+	addr, err := normalizeEmail(email)
+	if err != nil {
+		return ErrInvalidCode
+	}
+	tx, err := s.signInCodes.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := s.consumeSignInCodeTx(ctx, tx, addr, code); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }

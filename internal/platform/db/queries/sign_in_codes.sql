@@ -1,3 +1,9 @@
+-- name: LockSignInAddress :exec
+-- Serialize every issue and spend for one address for the rest of the transaction. FOR UPDATE
+-- alone cannot: it locks nothing when the address has no row yet, so two first requests
+-- would both pass the cooldown and both mail a code.
+SELECT pg_advisory_xact_lock(hashtextextended('email_sign_in_codes:' || sqlc.arg(email)::text, 0));
+
 -- name: GetSignInCodeForUpdate :one
 -- The outstanding passwordless sign-in code for an address, locked for the transaction that
 -- issues or spends it. email is the lowercased address.
@@ -29,13 +35,16 @@ SET attempts = attempts + 1
 WHERE email = $1
 RETURNING attempts;
 
--- name: DeleteSignInCode :exec
--- Spend the code once it signed in. Idempotent.
-DELETE FROM email_sign_in_codes
+-- name: SpendSignInCode :exec
+-- Spend the code by burning it (attempts at the ceiling) rather than deleting the row: the
+-- row also carries the resend cooldown and the hourly send count, which must outlive the
+-- code. The stale-row purge removes it once both have lapsed.
+UPDATE email_sign_in_codes
+SET attempts = $2
 WHERE email = $1;
 
 -- name: PurgeStaleSignInCodes :exec
--- Drop rows of addresses that never used their code, once their code has expired and their
--- hourly send window has ended; called by the next issue, so the table needs no sweeper.
+-- Drop rows whose code expired before $1 (an hour ago): their code and their hourly send
+-- window are both over, spent or not. Called by the next issue, so no sweeper is needed.
 DELETE FROM email_sign_in_codes
 WHERE expires_at < $1;

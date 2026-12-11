@@ -67,8 +67,12 @@ func (f *fakeSignInCodes) BumpSignInCodeAttempts(_ context.Context, email string
 	return nil
 }
 
-func (f *fakeSignInCodes) DeleteSignInCode(_ context.Context, email string) error {
-	delete(f.codes, email)
+func (f *fakeSignInCodes) LockAddress(context.Context, string) error { return nil }
+
+func (f *fakeSignInCodes) SpendSignInCode(_ context.Context, email string) error {
+	c := f.codes[email]
+	c.Attempts = maxCodeAttempts
+	f.codes[email] = c
 	return nil
 }
 
@@ -169,10 +173,57 @@ func TestSignInWithCodeCreatesOrSignsIn(t *testing.T) {
 		if user.ID != 7 || gotCreated != created {
 			t.Fatalf("got user %d created=%v, want 7 created=%v", user.ID, gotCreated, created)
 		}
-		if _, ok := store.codes["someone@example.test"]; ok {
-			t.Fatal("the code survived a sign-in; it must be single-use")
+		if _, _, err := s.SignInWithCode(ctx, "someone@example.test", mailedCode(t, mailer), nil); !errors.Is(err, ErrInvalidCode) {
+			t.Fatalf("reusing the code: err = %v, want ErrInvalidCode", err)
+		}
+		if _, ok := store.codes["someone@example.test"]; !ok {
+			t.Fatal("spending the code dropped the row that carries the send limits")
 		}
 	}
+}
+
+func TestSignInKeepsTheSendLimits(t *testing.T) {
+	repo := &fakeRepo{claimResults: []claimResult{{user: User{ID: 7}}}}
+	s, _, mailer, _ := signInService(repo)
+	ctx := context.Background()
+	if err := s.RequestSignInCode(ctx, "someone@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.SignInWithCode(ctx, "someone@example.test", mailedCode(t, mailer), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RequestSignInCode(ctx, "someone@example.test"); !errors.Is(err, ErrResendTooSoon) {
+		t.Fatalf("a request right after signing in: err = %v, want ErrResendTooSoon", err)
+	}
+}
+
+func TestConfirmSignInCodeSpendsTheCodeWithoutTheAccounts(t *testing.T) {
+	repo := &fakeRepo{}
+	s, _, mailer, _ := signInService(repo)
+	ctx := context.Background()
+	if err := s.RequestSignInCode(ctx, "member@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	code := mailedCode(t, mailer)
+	if err := s.ConfirmSignInCode(ctx, "member@example.test", wrongSignInCode(code)); !errors.Is(err, ErrInvalidCode) {
+		t.Fatalf("wrong code: err = %v, want ErrInvalidCode", err)
+	}
+	if err := s.ConfirmSignInCode(ctx, "member@example.test", code); err != nil {
+		t.Fatalf("right code: %v", err)
+	}
+	if err := s.ConfirmSignInCode(ctx, "member@example.test", code); !errors.Is(err, ErrInvalidCode) {
+		t.Fatalf("reused code: err = %v, want ErrInvalidCode", err)
+	}
+	if len(repo.claimCalls) != 0 {
+		t.Fatal("confirming a code resolved an account")
+	}
+}
+
+func wrongSignInCode(code string) string {
+	if code == "000000" {
+		return "111111"
+	}
+	return "000000"
 }
 
 func TestSignInWithCodeRefusesAWrongCodeAndBurnsIt(t *testing.T) {
@@ -184,10 +235,7 @@ func TestSignInWithCodeRefusesAWrongCodeAndBurnsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	good := mailedCode(t, mailer)
-	wrong := "000000"
-	if good == wrong {
-		wrong = "111111"
-	}
+	wrong := wrongSignInCode(good)
 	for i := 0; i < maxCodeAttempts; i++ {
 		if _, _, err := s.SignInWithCode(ctx, addr, wrong, nil); !errors.Is(err, ErrInvalidCode) {
 			t.Fatalf("guess %d: err = %v, want ErrInvalidCode", i, err)

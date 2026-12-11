@@ -108,6 +108,12 @@ Four packages split this surface — keep the split:
   an unverified password-backed holder is SEIZED exactly as for OAuth (`SeizeUnverifiedAccount`
   — the address was just proven), a missing one is created passwordless and verified. Losing
   the creation race rolls back with the code unspent and is retried once.
+  Every issue and spend first takes a transaction advisory lock on the address
+  (`LockSignInAddress`): `FOR UPDATE` locks nothing before the first row exists. A spent code
+  is burnt, not deleted — the row carries the cooldown and the hourly count.
+  `ConfirmSignInCode` spends a code without touching the accounts: `/api/v2/auth/reauth/code`
+  uses it to issue a recent-auth proof, the only one an account with no password and no
+  provider can earn.
 
 ## Limitations
 

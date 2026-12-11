@@ -18,6 +18,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/identity/accounts"
 	"github.com/strelov1/freehire/internal/identity/auth"
+	"github.com/strelov1/freehire/internal/identity/auth/recentauth"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/pgconv"
@@ -43,13 +44,15 @@ func newSignInRig(t *testing.T) *signInRig {
 	svc.WithSignInCodes(accounts.NewQueriesSignInCodeStore(queries, pool))
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
-	h := &authHandlers{queries: queries, issuer: iss, accounts: svc}
+	h := &authHandlers{queries: queries, issuer: iss, accounts: svc, recentAuth: recentauth.NewStore(pool, time.Minute)}
 
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
 	app.Post("/api/v1/auth/register", h.Register)
 	app.Post("/api/v1/auth/code/request", newContract(contractHandlers{authHandlers: h}))
 	app.Post("/api/v1/auth/code/verify", h.SignInWithCode)
 	app.Get("/api/v1/auth/me", auth.RequireAuth(iss, queries), newContract(contractHandlers{authHandlers: h}))
+	app.Post("/api/v2/auth/reauth/code/request", auth.RequireAuth(iss, queries), h.RequestReauthCode)
+	app.Post("/api/v2/auth/reauth/code", auth.RequireAuth(iss, queries), h.ReauthWithCode)
 	return &signInRig{app: app, mailer: mailer, pool: pool, queries: queries}
 }
 
@@ -285,5 +288,59 @@ func TestSignInCodeDoesNotRevealAccounts(t *testing.T) {
 	neverAsked := r.verify(t, "never@example.test", "123456")
 	if neverAsked.status != knownWrong.status || neverAsked.body != knownWrong.body {
 		t.Fatalf("no outstanding code differs from a wrong one: %d %q", neverAsked.status, neverAsked.body)
+	}
+}
+
+// withSession posts with the session cookie.
+func (r *signInRig) withSession(t *testing.T, path, body, cookie string) reply {
+	t.Helper()
+	resp := postAuthJSON(t, r.app, path, body, cookie)
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("%s: read body: %v", path, err)
+	}
+	return reply{status: resp.StatusCode, body: string(raw), cookies: resp.Cookies()}
+}
+
+// TestSignInCodeAccountCanConfirmItIsThem: an account a code created has no password and no
+// provider, so a mailed code is its only way to earn the recent-auth proof gated actions need.
+func TestSignInCodeAccountCanConfirmItIsThem(t *testing.T) {
+	r := newSignInRig(t)
+	signedIn := r.verify(t, "codeonly@example.test", r.requestCode(t, "codeonly@example.test"))
+	if signedIn.status != fiber.StatusCreated {
+		t.Fatalf("sign up: %d (%s)", signedIn.status, signedIn.body)
+	}
+	session := signedIn.session()
+	// Past the resend cooldown the sign-in code left behind.
+	if _, err := r.pool.Exec(context.Background(),
+		`UPDATE email_sign_in_codes SET created_at = now() - interval '2 minutes' WHERE email = 'codeonly@example.test'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := r.withSession(t, "/api/v2/auth/reauth/code/request", "", session); got.status != fiber.StatusAccepted {
+		t.Fatalf("reauth request: %d (%s), want 202", got.status, got.body)
+	}
+	if to := r.mailer.signInTo[len(r.mailer.signInTo)-1]; to != "codeonly@example.test" {
+		t.Fatalf("reauth code mailed to %q, want the account's own address", to)
+	}
+	code := r.mailer.signIn[len(r.mailer.signIn)-1]
+	if got := r.withSession(t, "/api/v2/auth/reauth/code", `{"code":"`+wrongCode(code)+`"}`, session); got.status != fiber.StatusBadRequest {
+		t.Fatalf("wrong reauth code: %d, want 400", got.status)
+	}
+	got := r.withSession(t, "/api/v2/auth/reauth/code", `{"code":"`+code+`"}`, session)
+	if got.status != fiber.StatusOK || !strings.Contains(got.body, "recent_auth_expires_at") {
+		t.Fatalf("reauth: %d (%s), want 200 with the proof's expiry", got.status, got.body)
+	}
+	proof := false
+	for _, c := range got.cookies {
+		proof = proof || (c.Name == recentauth.CookieName && c.Value != "")
+	}
+	if !proof {
+		t.Fatal("reauth set no recent-auth cookie")
+	}
+	// Without a session there is nobody to confirm.
+	if anon := r.post(t, "/api/v2/auth/reauth/code/request", ""); anon.status != fiber.StatusUnauthorized {
+		t.Fatalf("anonymous reauth request: %d, want 401", anon.status)
 	}
 }

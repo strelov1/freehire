@@ -127,6 +127,21 @@ export function authApi({ call, requestData }: Http) {
     return result.recent_auth_expires_at;
   }
 
+  /** Mail a code to the signed-in account's own address, to confirm it is them. 429 inside
+   *  the resend cooldown or over the address's hourly cap. */
+  async function requestReauthCode(): Promise<void> {
+    await call('/api/v2/auth/reauth/code/request', { method: 'POST' });
+  }
+
+  /** Spend that code for a recent-auth proof; returns when the proof expires. */
+  async function reauthenticateCode(code: string): Promise<string> {
+    const result = await requestData<{ recent_auth_expires_at: string }>(
+      '/api/v2/auth/reauth/code',
+      jsonBody('POST', { code }),
+    );
+    return result.recent_auth_expires_at;
+  }
+
   async function exchangeOAuthReauthentication(code: string, codeVerifier: string): Promise<string> {
     const result = await requestData<{ recent_auth_expires_at: string }>(
       '/api/v2/auth/oauth/exchange',
@@ -183,6 +198,8 @@ export function authApi({ call, requestData }: Http) {
     requestEmailChange,
     confirmEmailChange,
     reauthenticatePassword,
+    requestReauthCode,
+    reauthenticateCode,
     exchangeOAuthReauthentication,
     exchangeOAuthLink,
     connectedIdentities,

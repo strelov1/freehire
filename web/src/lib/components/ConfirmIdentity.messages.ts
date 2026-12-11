@@ -18,7 +18,15 @@ export const messages = defineMessages(
     // "осталось" before it, and a prefix/suffix pair to straddle that would be two empty
     // strings in one locale each. A bare duration reads correctly in every language.
     confirmed: 'Identity confirmed',
-    noMethod: 'This account has no way to confirm. Please contact support.',
+    // A passwordless account can always confirm with a code mailed to its own address.
+    emailCode: 'Email me a code',
+    codeSent: 'We sent a 6-digit code to your email.',
+    codeLabel: 'Code from the email',
+    confirmCode: 'Confirm',
+    codeRequired: 'Enter the 6-digit code from the email.',
+    confirmFirst: 'Confirm it is you first.',
+    wrongCode: 'That code is wrong or has expired.',
+    codeSendFailed: 'Could not send a code. Try again in a minute.',
     passwordRequired: 'Enter your password to confirm.',
     wrongPassword: 'That password is not right.',
     // Shown when the server rejects a proof this component believed was held.
@@ -34,7 +42,14 @@ export const messages = defineMessages(
       confirmWithPrefix: 'Подтвердить через',
       returnNote: 'Мы вернём вас сюда.',
       confirmed: 'Личность подтверждена',
-      noMethod: 'У этого аккаунта нет способа подтверждения. Напишите в поддержку.',
+      emailCode: 'Прислать код на почту',
+      codeSent: 'Мы отправили 6-значный код на вашу почту.',
+      codeLabel: 'Код из письма',
+      confirmCode: 'Подтвердить',
+      codeRequired: 'Введите 6-значный код из письма.',
+      confirmFirst: 'Сначала подтвердите, что это вы.',
+      wrongCode: 'Код неверный или истёк.',
+      codeSendFailed: 'Не удалось отправить код. Попробуйте через минуту.',
     },
   },
 );

@@ -75,3 +75,51 @@ func (h *authHandlers) SignInWithCode(c *fiber.Ctx) error {
 	}
 	return c.Status(status).JSON(fiber.Map{"data": h.toUserResponseWithTier(c.Context(), user)})
 }
+
+// RequestReauthCode mails a sign-in code to the caller's OWN address, so an account with no
+// password and no provider (one a code created) can still prove it is them before a gated
+// action. Cookie-only: the address comes from the session, never from the body. The same
+// per-address cooldown and hourly cap as signing in apply.
+func (h *authHandlers) RequestReauthCode(c *fiber.Ctx) error {
+	uid, err := requireUserID(c)
+	if err != nil {
+		return err
+	}
+	user, err := h.accounts.UserByID(c.Context(), uid)
+	if err != nil {
+		return accountsError(err)
+	}
+	if err := h.accounts.RequestSignInCode(c.Context(), user.Email); err != nil {
+		return signInCodeError(err)
+	}
+	return c.SendStatus(fiber.StatusAccepted)
+}
+
+// ReauthWithCode spends a code mailed to the caller's own address and issues a recent-auth
+// proof for this session, the code twin of PasswordReauthV2.
+func (h *authHandlers) ReauthWithCode(c *fiber.Ctx) error {
+	uid, err := requireUserID(c)
+	if err != nil {
+		return err
+	}
+	var in verifyCodeRequest
+	if err := c.BodyParser(&in); err != nil {
+		return authError(fiber.StatusBadRequest, "invalid_request", "invalid request body")
+	}
+	user, err := h.accounts.UserByID(c.Context(), uid)
+	if err != nil {
+		return accountsError(err)
+	}
+	if err := h.accounts.ConfirmSignInCode(c.Context(), user.Email, in.Code); err != nil {
+		return signInCodeError(err)
+	}
+	version, err := h.queries.GetUserTokenVersion(c.Context(), uid)
+	if err != nil {
+		return err
+	}
+	sessionHash, err := h.currentSessionHashOrRotate(c, uid, version)
+	if err != nil {
+		return err
+	}
+	return h.issueRecent(c, uid, version, sessionHash)
+}

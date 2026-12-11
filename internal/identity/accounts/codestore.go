@@ -166,9 +166,14 @@ func (s *QueriesSignInCodeStore) BumpSignInCodeAttempts(ctx context.Context, ema
 	return err
 }
 
-// DeleteSignInCode spends the address's code. Idempotent.
-func (s *QueriesSignInCodeStore) DeleteSignInCode(ctx context.Context, email string) error {
-	return s.q.DeleteSignInCode(ctx, email)
+// LockAddress serializes the transaction's issue or spend against every other for the address.
+func (s *QueriesSignInCodeStore) LockAddress(ctx context.Context, email string) error {
+	return s.q.LockSignInAddress(ctx, email)
+}
+
+// SpendSignInCode burns the address's code, keeping the row's send limits.
+func (s *QueriesSignInCodeStore) SpendSignInCode(ctx context.Context, email string) error {
+	return s.q.SpendSignInCode(ctx, db.SpendSignInCodeParams{Email: email, Attempts: maxCodeAttempts})
 }
 
 // PurgeStaleSignInCodes drops rows whose code expired before `before`.

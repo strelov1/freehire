@@ -27,17 +27,6 @@ func (q *Queries) BumpSignInCodeAttempts(ctx context.Context, email string) (int
 	return attempts, err
 }
 
-const deleteSignInCode = `-- name: DeleteSignInCode :exec
-DELETE FROM email_sign_in_codes
-WHERE email = $1
-`
-
-// Spend the code once it signed in. Idempotent.
-func (q *Queries) DeleteSignInCode(ctx context.Context, email string) error {
-	_, err := q.db.Exec(ctx, deleteSignInCode, email)
-	return err
-}
-
 const getSignInCodeForUpdate = `-- name: GetSignInCodeForUpdate :one
 SELECT code_hash, expires_at, attempts, created_at, window_started_at, window_sends
 FROM email_sign_in_codes
@@ -70,15 +59,46 @@ func (q *Queries) GetSignInCodeForUpdate(ctx context.Context, email string) (Get
 	return i, err
 }
 
+const lockSignInAddress = `-- name: LockSignInAddress :exec
+SELECT pg_advisory_xact_lock(hashtextextended('email_sign_in_codes:' || $1::text, 0))
+`
+
+// Serialize every issue and spend for one address for the rest of the transaction. FOR UPDATE
+// alone cannot: it locks nothing when the address has no row yet, so two first requests
+// would both pass the cooldown and both mail a code.
+func (q *Queries) LockSignInAddress(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, lockSignInAddress, email)
+	return err
+}
+
 const purgeStaleSignInCodes = `-- name: PurgeStaleSignInCodes :exec
 DELETE FROM email_sign_in_codes
 WHERE expires_at < $1
 `
 
-// Drop rows of addresses that never used their code, once their code has expired and their
-// hourly send window has ended; called by the next issue, so the table needs no sweeper.
+// Drop rows whose code expired before $1 (an hour ago): their code and their hourly send
+// window are both over, spent or not. Called by the next issue, so no sweeper is needed.
 func (q *Queries) PurgeStaleSignInCodes(ctx context.Context, expiresAt pgtype.Timestamptz) error {
 	_, err := q.db.Exec(ctx, purgeStaleSignInCodes, expiresAt)
+	return err
+}
+
+const spendSignInCode = `-- name: SpendSignInCode :exec
+UPDATE email_sign_in_codes
+SET attempts = $2
+WHERE email = $1
+`
+
+type SpendSignInCodeParams struct {
+	Email    string `json:"email"`
+	Attempts int32  `json:"attempts"`
+}
+
+// Spend the code by burning it (attempts at the ceiling) rather than deleting the row: the
+// row also carries the resend cooldown and the hourly send count, which must outlive the
+// code. The stale-row purge removes it once both have lapsed.
+func (q *Queries) SpendSignInCode(ctx context.Context, arg SpendSignInCodeParams) error {
+	_, err := q.db.Exec(ctx, spendSignInCode, arg.Email, arg.Attempts)
 	return err
 }
 
