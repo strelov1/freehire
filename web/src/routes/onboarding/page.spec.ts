@@ -33,6 +33,7 @@ vi.mock('#lib/analytics.js', () => ({ track() {} }));
 const h = vi.hoisted(() => ({
   api: {
     onboardingParseCv: vi.fn(),
+    onboardingParseCvDictionary: vi.fn(),
     interpretSearch: vi.fn(),
     onboardingMatches: vi.fn(),
     facetCounts: vi.fn(),
@@ -54,6 +55,7 @@ const h = vi.hoisted(() => ({
     save: vi.fn(),
   },
   savedSearches: { items: [], ensureLoaded: vi.fn() },
+  screening: { save: vi.fn() },
   enableProfileAlert: vi.fn(),
   gotoPath: vi.fn(),
 }));
@@ -67,6 +69,7 @@ vi.mock('#lib/onboardingDraft.js', async (importOriginal) => ({
 }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore: h.profileStore }));
 vi.mock('#lib/savedSearches.svelte.js', () => ({ savedSearches: h.savedSearches }));
+vi.mock('#lib/screening.svelte.js', () => ({ screeningStore: h.screening }));
 vi.mock('#lib/profileAlert.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/profileAlert.js')>()),
   enableProfileAlert: h.enableProfileAlert,
@@ -83,7 +86,7 @@ vi.mock('#lib/onboardingReading.js', async (importOriginal) => ({
 import { ApiError } from '#lib/api.js';
 import { onboardingGate } from '#lib/onboardingGate.svelte.js';
 import Page from './+page.svelte';
-import { dropCv, job, parse, results, submitText, topMatches } from './onboardingSpecFixtures';
+import { dropCv, job, dictionaryRead, parse, results, submitText, topMatches } from './onboardingSpecFixtures';
 
 beforeEach(() => {
   session.set('id', null);
@@ -94,6 +97,7 @@ beforeEach(() => {
   onboardingGate.reset();
   sessionStorage.clear();
   h.api.onboardingParseCv.mockResolvedValue(parse);
+  h.api.onboardingParseCvDictionary.mockResolvedValue(dictionaryRead);
   h.api.interpretSearch.mockResolvedValue({
     summary: 'Senior Go roles, remote, from 120k',
     facets: { seniority: ['senior'], skills: ['go'], work_mode: ['remote'], category: ['backend'] },
@@ -132,6 +136,7 @@ beforeEach(() => {
     return saved;
   });
   h.enableProfileAlert.mockResolvedValue(undefined);
+  h.screening.save.mockResolvedValue(undefined);
 });
 
 describe('/onboarding', () => {
@@ -194,6 +199,46 @@ describe('/onboarding', () => {
     expect(h.api.listSources).toHaveBeenCalled();
     finish(parse);
     await results();
+  });
+
+  it('shows the skills and level from the quick read and starts the search before the full read lands', async () => {
+    let finish: (v: unknown) => void = () => {};
+    h.api.onboardingParseCv.mockReturnValue(new Promise((r) => (finish = r)));
+    render(Page);
+    await dropCv();
+    expect(h.api.onboardingParseCvDictionary).toHaveBeenCalledWith(expect.any(File));
+    expect(await screen.findByText('Senior · Backend')).toBeTruthy();
+    expect(screen.getByText('kubernetes')).toBeTruthy();
+    // The greeting is the full read's; it has not answered yet.
+    expect(screen.queryByText('Hi Ana!')).toBeNull();
+    await waitFor(() => expect(h.api.onboardingMatches).toHaveBeenCalledTimes(1));
+    finish(parse);
+    await results();
+    // The full read fills the same search: it is not sent again.
+    expect(h.api.onboardingMatches).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Hi Ana/)).toBeTruthy();
+  });
+
+  it('finishes the read from the full read when the quick read fails', async () => {
+    h.api.onboardingParseCvDictionary.mockRejectedValue(new Error('503'));
+    const cv = `Ana Lima\nBackend engineer\nNubank 2019–2024: Go, Kubernetes\n${'Built payment services. '.repeat(15)}`;
+    render(Page);
+    await submitText(cv);
+    await results();
+    expect(h.api.onboardingParseCvDictionary).toHaveBeenCalledWith(cv.trim());
+    expect(screen.getByText(/Hi Ana/)).toBeTruthy();
+  });
+
+  it('starts no search for a quick read that lands after the full read failed', async () => {
+    let quickDone: (v: unknown) => void = () => {};
+    h.api.onboardingParseCvDictionary.mockReturnValue(new Promise((r) => (quickDone = r)));
+    h.api.onboardingParseCv.mockRejectedValue(new Error('500'));
+    render(Page);
+    await dropCv();
+    expect(await screen.findByText(/couldn't read that file/)).toBeTruthy();
+    quickDone(dictionaryRead);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(h.api.onboardingMatches).not.toHaveBeenCalled();
   });
 
   it('marks the skills a job asks for that the CV lacks', async () => {
@@ -272,6 +317,7 @@ describe('/onboarding', () => {
   it('starts no search for a read that lands after the page is gone', async () => {
     let finish: (v: unknown) => void = () => {};
     h.api.onboardingParseCv.mockReturnValue(new Promise((r) => (finish = r)));
+    h.api.onboardingParseCvDictionary.mockReturnValue(new Promise(() => {}));
     const { unmount } = render(Page);
     await dropCv();
     unmount();
@@ -371,6 +417,12 @@ describe('/onboarding', () => {
     await waitFor(() => expect(h.gotoPath).toHaveBeenCalled());
     expect(h.api.putResume).not.toHaveBeenCalled();
     expect(h.profileStore.save.mock.calls[0]?.slice(0, 3)).toEqual([['backend'], ['go'], ['senior']]);
+    // The minimum pay goes to the account as its desired yearly salary.
+    expect(h.screening.save).toHaveBeenCalledWith({
+      desired_salary_amount: 120000,
+      desired_salary_currency: 'USD',
+      desired_salary_period: 'year',
+    });
   });
 
   it('saves a panel that narrows nothing without an alert, instead of failing', async () => {

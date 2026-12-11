@@ -23,11 +23,11 @@ export function onboardingApi({ request, requestData }: Http) {
   }
 
   /** The no-model half of `onboardingParseCv` (skills, categories, seniority, ATS report),
-   *  which answers in well under a second. Send the same file to both at once and show
-   *  this answer while the full read is on its way. Stores nothing. */
-  function onboardingParseCvDictionary(file: File): Promise<OnboardingDictionaryParse> {
-    refuseOversized(file);
-    return requestData<OnboardingDictionaryParse>('/api/v1/onboarding/cv/dictionary', resumeInit('POST', file));
+   *  which answers in well under a second. Send the same CV (a PDF or pasted text) to both
+   *  at once and show this answer while the full read is on its way. Stores nothing. */
+  function onboardingParseCvDictionary(input: File | string): Promise<OnboardingDictionaryParse> {
+    if (typeof input !== 'string') refuseOversized(input);
+    return requestData<OnboardingDictionaryParse>('/api/v1/onboarding/cv/dictionary', resumeInit('POST', input));
   }
 
   /** The top open jobs for a skill list under `query` — a jobs-search query string with

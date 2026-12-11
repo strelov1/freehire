@@ -22,6 +22,7 @@ function deps(over: Partial<CarryDeps> = {}): CarryDeps {
   return {
     uploadCv: vi.fn(() => Promise.resolve()),
     saveProfile: vi.fn((d) => Promise.resolve({ ...d, saved: true } as unknown as UserProfile)),
+    savePay: vi.fn(() => Promise.resolve()),
     enableAlert: vi.fn(() => Promise.resolve()),
     completeOnboarding: vi.fn(() => Promise.resolve()),
     ...over,
@@ -65,6 +66,38 @@ describe('carryInto', () => {
     expect(d.uploadCv).toHaveBeenCalled();
     expect(d.saveProfile).not.toHaveBeenCalled();
     expect(d.enableAlert).not.toHaveBeenCalled();
+  });
+
+  it('stores the minimum pay with the profile, and leaves a stated salary alone without one', async () => {
+    const d = deps();
+    expect(await carryInto({ ...input, panel: { ...input.panel, salaryMin: 120_000, currency: 'EUR' } }, d)).toEqual(
+      [],
+    );
+    expect(d.savePay).toHaveBeenCalledWith({ amount: 120_000, currency: 'EUR' });
+
+    const none = deps();
+    await carryInto(input, none);
+    expect(none.savePay).not.toHaveBeenCalled();
+  });
+
+  it('starts the pay save with the profile save, not after it', async () => {
+    let finishProfile: (p: UserProfile) => void = () => {};
+    const d = deps({ saveProfile: vi.fn(() => new Promise<UserProfile>((r) => (finishProfile = r))) });
+    const done = carryInto({ ...input, panel: { ...input.panel, salaryMin: 90_000 } }, d);
+    await Promise.resolve();
+    // Sent before the profile answers: a session change meanwhile cannot redirect it.
+    expect(d.savePay).toHaveBeenCalled();
+    expect(d.enableAlert).not.toHaveBeenCalled();
+    finishProfile({ saved: true } as unknown as UserProfile);
+    expect(await done).toEqual([]);
+  });
+
+  it('reports a failed pay save as the profile step, so trying again saves both', async () => {
+    const d = deps({ savePay: vi.fn(() => Promise.reject(new Error('400'))) });
+    const withPay = { ...input, panel: { ...input.panel, salaryMin: 90_000 } };
+    expect(await carryInto(withPay, d)).toEqual(['profile']);
+    // The alert still follows the profile as the server saved it.
+    expect(vi.mocked(d.enableAlert).mock.calls[0]?.[0]).toMatchObject({ saved: true });
   });
 
   it('does not report a failed completion mark, which only re-offers the flow', async () => {
