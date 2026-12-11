@@ -83,13 +83,13 @@ type fakeResumeRepo struct {
 	structCountries []string
 	structRegions   []string
 	contacts        []byte
-	extractStatus   string
+	extractStatus   resume.ExtractState
 	extractDetail   string
 	extractFor      pgtype.Timestamptz
 	// statusHistory records every extractStatus TRANSITION in order — a test that must prove
 	// a status write happened BEFORE another (rather than snapshot one at an arbitrary
 	// instant, racing the background derivation goroutine) reads this instead.
-	statusHistory []string
+	statusHistory []resume.ExtractState
 }
 
 func (r *fakeResumeRepo) Get(_ context.Context, _ int64) (db.GetUserResumeRow, error) {
@@ -152,7 +152,7 @@ func (r *fakeResumeRepo) GetStructured(_ context.Context, _ int64) (db.GetUserRe
 		ResumeStructuredModel:      pgtype.Text{String: r.structModel, Valid: r.structModel != ""},
 		ResumeStructuredUploadedAt: r.structAt,
 		CandidateContacts:          r.contacts,
-		ResumeExtractStatus:        pgtype.Text{String: r.extractStatus, Valid: r.extractStatus != ""},
+		ResumeExtractStatus:        pgtype.Text{String: string(r.extractStatus), Valid: r.extractStatus != ""},
 		ResumeExtractDetail:        pgtype.Text{String: r.extractDetail, Valid: r.extractDetail != ""},
 		ResumeExtractFor:           r.extractFor,
 	}
@@ -328,7 +328,7 @@ func TestResume_PutContactsAndGetParseStatus(t *testing.T) {
 	if status != fiber.StatusOK {
 		t.Fatalf("GET status = %d, want 200", status)
 	}
-	if meta.ParseStatus != resume.ExtractStatusPending {
+	if meta.ParseStatus != string(resume.ExtractStatusPending) {
 		t.Fatalf("parse_status = %q, want pending", meta.ParseStatus)
 	}
 	if meta.Contacts == nil || meta.Contacts.FullName != "Ada" || meta.Contacts.Email != "ada@example.com" {
