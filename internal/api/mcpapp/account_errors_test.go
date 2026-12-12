@@ -29,7 +29,15 @@ func TestAgentErrorText_ShowsOnlyCallerMessages(t *testing.T) {
 	if got := agentErrorText(internal); strings.Contains(got, "4242") || strings.Contains(got, "jane") || strings.Contains(got, "pq") {
 		t.Errorf("internal detail reached the agent: %q", got)
 	}
-	if got := agentErrorText(fmt.Errorf("query: %w", context.DeadlineExceeded)); strings.Contains(got, "query") {
-		t.Errorf("deadline text leaked: %q", got)
+	// A timeout or cancellation is the one failure where retrying is the right advice; it
+	// must not be reported as a fault on freehire's side.
+	for _, err := range []error{fmt.Errorf("query: %w", context.DeadlineExceeded), context.Canceled} {
+		got := agentErrorText(err)
+		if got != "the request was cancelled or timed out; try again" {
+			t.Errorf("agentErrorText(%q) = %q, want the retry advice", err, got)
+		}
+		if strings.Contains(got, "went wrong on freehire's side") {
+			t.Errorf("agentErrorText(%q) blames freehire: %q", err, got)
+		}
 	}
 }

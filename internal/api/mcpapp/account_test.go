@@ -140,6 +140,8 @@ func TestSignedInServer_AnnotatesReadsAndWrites(t *testing.T) {
 	session := connectSignedIn(t, []assistant.Tool{
 		{Name: "reader", Description: "reads", Schema: map[string]any{"type": "object"}, Effect: assistant.EffectReads, Run: noop},
 		{Name: "adder", Description: "adds", Schema: map[string]any{"type": "object"}, Effect: assistant.EffectAdds, Run: noop},
+		{Name: "repeatable", Description: "safe to retry", Schema: map[string]any{"type": "object"}, Effect: assistant.EffectOverwrites, Idempotent: true, Run: noop},
+		{Name: "once", Description: "not safe to retry", Schema: map[string]any{"type": "object"}, Effect: assistant.EffectAdds, Run: noop},
 		{Name: "undeclared", Description: "declares nothing", Schema: map[string]any{"type": "object"}, Run: noop},
 	})
 
@@ -159,6 +161,13 @@ func TestSignedInServer_AnnotatesReadsAndWrites(t *testing.T) {
 	adder := got["adder"]
 	if adder == nil || adder.ReadOnlyHint || adder.DestructiveHint == nil || *adder.DestructiveHint {
 		t.Errorf("adder annotations = %+v, want readOnlyHint false and destructiveHint false", adder)
+	}
+	// A client retries a tool only when it is announced as idempotent.
+	if a := got["repeatable"]; a == nil || !a.IdempotentHint {
+		t.Errorf("repeatable annotations = %+v, want idempotentHint true", a)
+	}
+	if a := got["once"]; a == nil || a.IdempotentHint {
+		t.Errorf("once annotations = %+v, want idempotentHint false", a)
 	}
 	// A tool that declares nothing is announced as the most dangerous kind.
 	undeclared := got["undeclared"]
