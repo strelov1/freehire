@@ -54,7 +54,7 @@ func (in SalaryInput) Scope() (category, seniority, country string) {
 		seniority = strings.ToLower(strings.TrimSpace(in.Seniority))
 	}
 	if isCountryCode(in.Country) {
-		country = strings.ToLower(strings.TrimSpace(in.Country))
+		country = strings.ToLower(resolveCountry(in.Country))
 	}
 	return category, seniority, country
 }
