@@ -6,11 +6,23 @@ import type { Job, Report as ATSReport } from '../generated/contracts';
 import type { components } from '../generated/api.js';
 import type { ListMeta } from './companies';
 
-/** What `POST /api/v1/onboarding/cv` read from a CV. The model-read fields (name,
- *  headline, country, years, companies) are empty when `structured_available` is false;
- *  the dictionary fields (skills, categories, seniority) and the ATS report are always
- *  there. Contact fields are never part of it, and the name is cut to the first name. */
-export interface OnboardingParse {
+/** What `POST /api/v1/onboarding/cv/dictionary` read from a CV with no model: the
+ *  dictionary fields and the ATS report. It answers in well under a second, so the page
+ *  can show it while `POST /api/v1/onboarding/cv` is still reading the rest. */
+export interface OnboardingDictionaryParse {
+  /** Canonical skill tags. */
+  skills: string[];
+  /** Classify precedence order, primary first. */
+  categories: string[];
+  seniority?: string;
+  report: ATSReport;
+}
+
+/** What `POST /api/v1/onboarding/cv` read from a CV: the dictionary read plus the
+ *  model-read fields (name, headline, country, years, companies), which are empty when
+ *  `structured_available` is false. Contact fields are never part of it, and the name is
+ *  cut to the first name. */
+export interface OnboardingParse extends OnboardingDictionaryParse {
   structured_available: boolean;
   first_name: string;
   headline: string;
@@ -20,19 +32,6 @@ export interface OnboardingParse {
   total_years: number;
   /** At most four, most recent first. */
   companies: string[];
-  /** Canonical skill tags. */
-  skills: string[];
-  /** Classify precedence order, primary first. */
-  categories: string[];
-  seniority?: string;
-  report: ATSReport;
-}
-
-/** What `POST /api/v1/onboarding/linkedin` read from a public LinkedIn profile: the same
- *  read as a CV's, plus the profile as CV text, which the browser keeps in place of a PDF
- *  and stores as the account's CV once there is one. */
-export interface OnboardingLinkedInParse extends OnboardingParse {
-  cv_text: string;
 }
 
 /** One ranked job from `POST /api/v1/onboarding/matches`: the same job view the search

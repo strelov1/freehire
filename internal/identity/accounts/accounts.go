@@ -153,6 +153,12 @@ type Repository interface {
 	// UsernameTaken reports whether any account already holds username.
 	UsernameTaken(ctx context.Context, username string) (bool, error)
 
+	// ClaimAddress resolves the account a mailed sign-in code just proved the address of,
+	// creating a passwordless, verified one when none holds it (created reports which).
+	// An unverified, password-backed holder is seized, as for an OAuth sign-in. A banned
+	// holder is ErrAccountSuspended; losing a creation race is ErrEmailRace.
+	ClaimAddress(ctx context.Context, email string, timezone *string) (user User, created bool, err error)
+
 	// WithTx returns a Repository bound to the given transaction.
 	WithTx(tx pgx.Tx) Repository
 }
@@ -164,6 +170,8 @@ type Service struct {
 	hasher PasswordHasher
 	codes  CodeStore
 	mailer CodeMailer
+	// signInCodes holds passwordless sign-in codes (see WithSignInCodes).
+	signInCodes SignInCodeStore
 
 	// now is the clock for the code TTL and resend cooldown; tests freeze it.
 	now func() time.Time

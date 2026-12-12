@@ -50,6 +50,11 @@ type fakeRepo struct {
 	userByIDResults []userByIDResult
 	userByIDCallIdx int
 
+	// ClaimAddress responses and the addresses it was asked about.
+	claimResults []claimResult
+	claimCallIdx int
+	claimCalls   []string
+
 	// markedVerified records that MarkEmailVerified was called.
 	markedVerified bool
 
@@ -280,6 +285,19 @@ func (f *fakeRepo) DeleteOAuthGrantsByUser(_ context.Context, userID int64) erro
 	return nil
 }
 
+// ClaimAddress answers claimResults in order and records each address.
+func (f *fakeRepo) ClaimAddress(_ context.Context, email string, _ *string) (User, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.claimCalls = append(f.claimCalls, email)
+	if f.claimCallIdx >= len(f.claimResults) {
+		return User{}, false, ErrUserNotFound
+	}
+	r := f.claimResults[f.claimCallIdx]
+	f.claimCallIdx++
+	return r.user, r.created, r.err
+}
+
 func (f *fakeRepo) UserByID(_ context.Context, id int64) (User, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -289,6 +307,12 @@ func (f *fakeRepo) UserByID(_ context.Context, id int64) (User, error) {
 	r := f.userByIDResults[f.userByIDCallIdx]
 	f.userByIDCallIdx++
 	return r.user, r.err
+}
+
+type claimResult struct {
+	user    User
+	created bool
+	err     error
 }
 
 // fakeHasher is a test double for PasswordHasher.

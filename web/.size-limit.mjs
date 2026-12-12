@@ -41,7 +41,11 @@ const ROUTE_LIMITS = {
   '/jobs/[slug]': 358_800,
   '/companies/[slug]': 275_900,
   // The CV-first flow replaced the seven-step tour on 2026-11-12: 180.9 kB measured, plus ~10%.
-  '/onboarding': 199_000,
+  // 2026-12-11: one input, the profile panel, the reading checklist and live matches (the skill
+  // alias dictionary loads on demand); 200.1 kB: the measured 199.09 kB plus ~1 kB of room.
+  // 2026-12-11: the Save banner signs up in place with a mailed code (EmailCodeSignIn);
+  // 202.1 kB: the measured 201.03 kB plus ~1 kB of room.
+  '/onboarding': 202_100,
   // The expanded skill catalogue measures 316.49 kB on this route.
   // 2026-12-10: the events section adds its API methods to the shared client and its link to
   // the header and footer; 319.1 kB: the measured 318.03 kB plus ~1 kB of room.

@@ -1704,6 +1704,22 @@ func (s *AuthPasswordResetResult) SetReset(val bool) {
 	s.Reset = val
 }
 
+// Ref: #/components/schemas/AuthSignInCodeRequest
+type AuthSignInCodeRequest struct {
+	// The address to mail the sign-in code to. (e.g. `me@example.com`).
+	Email OptString `json:"email"`
+}
+
+// GetEmail returns the value of Email.
+func (s *AuthSignInCodeRequest) GetEmail() OptString {
+	return s.Email
+}
+
+// SetEmail sets the value of Email.
+func (s *AuthSignInCodeRequest) SetEmail(val OptString) {
+	s.Email = val
+}
+
 // The account as the SPA and the CLI read it.
 // Ref: #/components/schemas/AuthUser
 type AuthUser struct {
@@ -27344,6 +27360,9 @@ type RequestEmailChangeAccepted struct{}
 
 // RequestEmailVerificationAccepted is response for RequestEmailVerification operation.
 type RequestEmailVerificationAccepted struct{}
+
+// RequestSignInCodeAccepted is response for RequestSignInCode operation.
+type RequestSignInCodeAccepted struct{}
 
 // A single item: `{"data": ...}`.
 type ReseedBaseCVOK struct {

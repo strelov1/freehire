@@ -1,14 +1,14 @@
 <script lang="ts">
-  // The CV-first onboarding flow, open to anybody: drop a CV, see what was read from it,
-  // answer three one-tap questions, and get the matching open jobs and the CV's ATS score —
-  // all before any account exists. Signing up from the results carries the CV, the search
-  // profile, an email alert and the "in your way" answers into the new account (openspec
-  // cv-first-onboarding).
+  // The onboarding flow, open to anybody: one field takes a CV (a PDF dropped anywhere on
+  // the page, or pasted text) or a phrase describing the search, and the matching open
+  // jobs show at once beside a panel of what was understood — role, level, skills, where,
+  // minimum pay — which the visitor edits and the results follow. All before any account
+  // exists. Signing up from the results carries the CV, the search profile and an email
+  // alert into the new account (openspec cv-first-onboarding).
   //
-  // One card, one step revealed under another as the flow advances, so the visitor watches
-  // their own search being built. The phase machine and every mapping are pure and live in
-  // #lib/onboardingFlow; carrying into the account is #lib/onboardingCarry; the browser-side
-  // draft that survives an OAuth round trip is #lib/onboardingDraft.
+  // The phase machine and every mapping are pure and live in #lib/onboardingFlow; carrying
+  // into the account is #lib/onboardingCarry; the browser-side draft that survives an
+  // OAuth round trip is #lib/onboardingDraft.
   //
   // GATING lives in the root layout: an account that has not been through here is routed
   // here once (carrying `returnTo`, where "Skip for now" and the finished flow go), and
@@ -20,83 +20,70 @@
   import { onDestroy, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { ArrowRight, MessageCircleQuestionMark, RotateCcw, Search, UserRound } from '@lucide/svelte';
+  import { ArrowRight, FileUp, Gauge, RotateCcw, UserRound } from '@lucide/svelte';
   import { api, ApiError } from '#lib/api.js';
   import { currentUser, isAuthenticated } from '#lib/auth.svelte.js';
   import { filtersToParams } from '#lib/facetModel.js';
   import { filtersFromProfile } from '#lib/profileFilters.js';
   import { gotoPath } from '#lib/gotoPath.js';
-  import { carryFailureMessage, carryInto, type CarryDeps, type CarryStep } from '#lib/onboardingCarry.js';
+  import { carryFailureMessage, carryInto, type CarryStep } from '#lib/onboardingCarry.js';
+  import { onboardingCarryDeps } from '#lib/onboardingCarryDeps.js';
   import { arrivalAction, onboardingDraft } from '#lib/onboardingDraft.js';
   import {
-    answerChips,
-    companiesLine,
     asProfile,
-    currentQuestion,
     FIRST_WINDOW_DAYS,
     matchQuery,
-    matchSkills,
     nextPhase,
-    profileFromAnswers,
+    notApplied as phraseNotApplied,
+    panelFromInterpretation,
+    panelFromParse,
+    profileFromPanel,
     roleFacetQuery,
     widenedWindow,
-    type Answers,
     type FlowEvent,
+    type Panel,
     type Phase,
-    type QuestionKey,
   } from '#lib/onboardingFlow.js';
   import { onboardingGate } from '#lib/onboardingGate.svelte.js';
-  import {
-    cvFailure,
-    importFailure,
-    importLinkedIn,
-    isPdf,
-    readPdf,
-    readLine,
-    readTitle,
-    resumeBody,
-  } from '#lib/onboardingRead.js';
+  import { cvFailure, isPdf, phraseFailure, readPasted, readPdf, readPhrase } from '#lib/onboardingRead.js';
   import { profileStore } from '#lib/profile.svelte.js';
-  import { enableProfileAlert } from '#lib/profileAlert.js';
-  import { syncProfileAlert } from '#lib/profileAlertSync.js';
-  import { resumeStore } from '#lib/resume.svelte.js';
   import { safeRedirect } from '#lib/safeRedirect.js';
-  import { savedSearches } from '#lib/savedSearches.svelte.js';
   import { signinUrl } from '#lib/signin.js';
-  import type { CatalogScale, OnboardingMatch, OnboardingParse } from '#lib/types.js';
-  import { Button, Card, Chip } from '#lib/ui/index.js';
-  import FlowStep from '#lib/components/onboarding/FlowStep.svelte';
+  import { REVEAL_MS, topPlatforms, type Platform, type ReadKind } from '#lib/onboardingReading.js';
+  import type { OnboardingDictionaryParse, OnboardingMatch, OnboardingParse } from '#lib/types.js';
+  import { Button, Card } from '#lib/ui/index.js';
+  import AtsScorecard from '#lib/components/onboarding/AtsScorecard.svelte';
   import CvDropStep from '#lib/components/onboarding/CvDropStep.svelte';
-  import LinkedInStep from '#lib/components/onboarding/LinkedInStep.svelte';
-  import OnboardingQuestions from '#lib/components/onboarding/OnboardingQuestions.svelte';
+  import FlowStep from '#lib/components/onboarding/FlowStep.svelte';
+  import GuestSave from '#lib/components/onboarding/GuestSave.svelte';
   import OnboardingResults from '#lib/components/onboarding/OnboardingResults.svelte';
-  import CompanyLogoStack from '#lib/components/CompanyLogoStack.svelte';
+  import ProfilePanel from '#lib/components/onboarding/ProfilePanel.svelte';
+  import ReadingSteps from '#lib/components/onboarding/ReadingSteps.svelte';
 
   let phase = $state<Phase>('drop');
-  let linkedinSkipped = $state(false);
-  let linkedinUrl = $state('');
   function step(event: FlowEvent) {
     phase = nextPhase(phase, event);
   }
 
   // ---- what the flow holds ----
 
+  /** The CV as given: a PDF, or pasted text kept as a file. None for a phrase. */
   let file = $state.raw<Blob | null>(null);
   let fileName = $state('cv.pdf');
   let parse = $state.raw<OnboardingParse | null>(null);
-  let answers = $state.raw<Answers>({});
-  // An answered question the visitor tapped to change; otherwise the next unanswered one.
-  let reopened = $state<QuestionKey | null>(null);
-  const question = $derived(reopened ?? currentQuestion(answers));
+  let panel = $state.raw<Panel | null>(null);
+  let text = $state('');
+  /** What the phrase asked for that the panel cannot hold; empty for a CV. */
+  let notApplied = $state.raw<string[]>([]);
 
   /** Keep the draft for the hop to the sign-in page, so signing up — through an OAuth
    *  provider too — carries it. Written only then; the page deletes it on reading it back. */
   function persist(pendingSignupAt: number): Promise<void> {
-    if (isAuthenticated() || !file || !parse) return Promise.resolve();
+    if (isAuthenticated() || !panel) return Promise.resolve();
     // IndexedDB stores by structured clone, which refuses a Svelte proxy outright — and the
     // draft store swallows the failure, losing the save (and its sign-up mark) silently.
-    const plainAnswers = $state.snapshot(answers);
-    return onboardingDraft.save({ file, fileName, parse, answers: plainAnswers, savedAt: Date.now(), pendingSignupAt });
+    const plainPanel = $state.snapshot(panel);
+    return onboardingDraft.save({ file, fileName, parse, panel: plainPanel, savedAt: Date.now(), pendingSignupAt });
   }
 
   /** Where a signed-in visitor was headed when the layout sent them here. */
@@ -118,16 +105,17 @@
     untrack(() => void arrive());
   });
 
+  /** Shown means done. The raw call: the gate's dismissal covers the rest of this visit. */
+  function markShown() {
+    onboardingGate.dismiss();
+    void api.completeOnboarding().catch(() => {});
+  }
+
   async function arrive() {
     const authenticated = isAuthenticated();
     // Read before marking: the gate's mark is written on arrival.
     const onboardedBefore = currentUser()?.onboarding_completed_at != null;
-    if (authenticated && !onboardedBefore) {
-      // Shown means done. The raw call, not auth's invalidating one: re-reading the session
-      // here buys nothing, and the gate's dismissal covers the rest of this visit.
-      onboardingGate.dismiss();
-      void api.completeOnboarding().catch(() => {});
-    }
+    if (authenticated && !onboardedBefore) markShown();
     const draft = await onboardingDraft.load();
     if (!draft) return;
     // Single use: read back once and gone, whatever happens next. A sign-up left on the
@@ -140,179 +128,271 @@
     file = draft.file;
     fileName = draft.fileName;
     parse = draft.parse;
-    answers = draft.answers;
-    loadCatalog();
+    panel = draft.panel;
+    phase = 'results';
     if (action === 'carry') {
       // Back from a sign-up this browser started, into the account it created.
-      phase = 'carrying';
       void carry();
       return;
     }
-    phase = 'questions';
-    // Everything answered: show the results again — with the explicit save for an account
-    // that existed before ('offer-save').
-    if (currentQuestion(answers) === null) void search();
+    // Restored — with the explicit save for an account that existed before ('offer-save').
+    loadRoleCounts();
+    void search();
   }
 
-  // ---- the CV ----
+  // ---- reading what was given ----
 
-  let dropError = $state<string | null>(null);
-  // A failed LinkedIn import, shown by the link field.
-  let linkError = $state<string | null>(null);
+  let inputError = $state<string | null>(null);
   let limited = $state(false);
   let readGen = 0;
+  /** The dictionary half of the CV read in progress, while the full read is on its way. */
+  let quick = $state.raw<OnboardingDictionaryParse | null>(null);
+  /** The read in progress started the search from its dictionary half. */
+  let searchedEarly = false;
 
-  /** Read a CV in: a PDF, or a LinkedIn profile as its text. `label` names it while it is
-   *  read; `fail` records what went wrong where the visitor started the read. */
+  /** Read the visitor in: `label` names it while it is read; `fail` words what went wrong. */
   async function readIn(
+    kind: ReadKind,
     label: string,
-    load: () => Promise<{ file: File; parse: OnboardingParse }>,
-    fail: (e: unknown) => void,
+    load: (onQuick: (d: OnboardingDictionaryParse) => void) => Promise<{
+      file: File | null;
+      parse: OnboardingParse | null;
+      panel: Panel;
+    }>,
+    fail: (e: unknown) => string,
   ) {
     const gen = ++readGen;
-    dropError = null;
-    linkError = null;
+    stopSearch();
+    inputError = null;
     limited = false;
     fileName = label;
-    step('file');
+    readKind = kind;
+    readAnswered = false;
+    parse = null;
+    quick = null;
+    searchedEarly = false;
+    notApplied = [];
+    matches = [];
+    searched = false;
+    roleCounts = undefined;
+    step('read');
+    loadCatalog();
+    loadPlatforms();
+    // The CV's skills and level, in before the rest of the read: shown on the reading screen,
+    // and the search starts on them — it needs nothing the rest of the read adds.
+    const onQuick = (d: OnboardingDictionaryParse) => {
+      if (gen !== readGen || readAnswered) return;
+      quick = d;
+      panel = panelFromParse(d);
+      searchedEarly = true;
+      loadRoleCounts();
+      void search();
+    };
     try {
-      const result = await load();
+      const result = await load(onQuick);
       if (gen !== readGen) return;
       file = result.file;
-      fileName = result.file.name;
       parse = result.parse;
-      answers = {};
-      reopened = null;
-      step('parsed');
-      loadCatalog();
+      panel = result.panel;
+      if (result.file) fileName = result.file.name;
+      // The search starts now, unless the quick read started it on the same panel (an
+      // identical search is not sent again); the read stays on screen a beat so what it
+      // found is seen.
+      if (!searchedEarly) loadRoleCounts();
+      void search();
+      readAnswered = true;
+      if (result.parse) await new Promise((r) => setTimeout(r, REVEAL_MS));
+      if (gen !== readGen) return;
+      step('ready');
     } catch (e) {
       if (gen !== readGen) return;
-      file = null;
-      limited = e instanceof ApiError && e.status === 429;
-      fail(e);
+      ++readGen; // a quick read landing after this must not start a search
+      stopSearch();
+      limited = e instanceof ApiError && e.status === 429 && kind !== 'phrase';
+      inputError = fail(e);
       step('failed');
     }
   }
 
+  let readKind = $state<ReadKind>('pdf');
+  let readAnswered = $state(false);
+
   function read(f: File) {
     if (!isPdf(f)) {
-      dropError = 'Please choose a PDF file.';
+      inputError = 'Please choose a PDF file.';
       return;
     }
     void readIn(
+      'pdf',
       f.name,
-      () => readPdf(f),
-      (e) => (dropError = cvFailure(e)),
+      async (onQuick) => {
+        const r = await readPdf(f, onQuick);
+        return { ...r, panel: panelFromParse(r.parse) };
+      },
+      (e) => cvFailure(e),
     );
   }
 
-  function readLinkedIn(url: string) {
+  function readText(input: string, kind: 'cv' | 'phrase') {
+    if (kind === 'cv') {
+      void readIn(
+        'text',
+        'your CV',
+        async (onQuick) => {
+          const r = await readPasted(input, onQuick);
+          return { ...r, panel: panelFromParse(r.parse) };
+        },
+        (e) => cvFailure(e, true),
+      );
+      return;
+    }
     void readIn(
-      'your LinkedIn profile',
-      () => importLinkedIn(url),
-      (e) => (linkError = importFailure(e)),
+      'phrase',
+      'your words',
+      async () => {
+        const interpretation = await readPhrase(input);
+        notApplied = phraseNotApplied(interpretation);
+        return { file: null, parse: null, panel: panelFromInterpretation(interpretation) };
+      },
+      phraseFailure,
     );
   }
 
-  const cvTitle = $derived(readTitle(file, parse?.first_name));
-  const cvLine = $derived(readLine(parse));
-
-  // ---- the questions ----
-
-  function answer(patch: Partial<Answers>) {
-    answers = { ...answers, ...patch };
-    reopened = null;
-    if (currentQuestion(answers) === null) void search();
+  // A PDF dropped anywhere on the page reads in — on the start screen and over results alike.
+  let dragging = $state(false);
+  const droppable = $derived(phase === 'drop' || phase === 'results');
+  const carriesFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
+  function onDragOver(e: DragEvent) {
+    if (!droppable || !carriesFiles(e)) return;
+    e.preventDefault();
+    dragging = true;
+  }
+  function onDragLeave(e: DragEvent) {
+    // Only leaving the window ends it; moving between elements fires leave too.
+    if (e.relatedTarget === null) dragging = false;
+  }
+  function onDrop(e: DragEvent) {
+    if (!droppable || !carriesFiles(e)) return;
+    e.preventDefault();
+    dragging = false;
+    const f = e.dataTransfer?.files?.[0];
+    if (f) read(f);
   }
 
-  function reopen(key: QuestionKey) {
-    reopened = key;
-    if (phase === 'results') step('edit');
+  // ---- the panel ----
+
+  function edit(patch: Partial<Panel>) {
+    if (!panel) return;
+    panel = { ...panel, ...patch };
+    schedule();
   }
 
-  // The role question offers what the catalogue holds for the CV's skills under the
-  // answers given so far, so it is counted when it comes up. A failed count leaves the
-  // CV's own roles, which need no catalogue.
+  // The role choices offer what the catalogue holds for the skills, counted once per read.
+  // A failed count leaves the source's own roles, which need no catalogue.
   let roleCounts = $state.raw<Record<string, number> | undefined>(undefined);
   let roleGen = 0;
-  $effect(() => {
-    if (question !== 'role' || !parse) return;
+  function loadRoleCounts() {
+    if (!panel) return;
     const gen = ++roleGen;
-    const params = roleFacetQuery(parse, answers);
-    untrack(() => {
-      roleCounts = undefined;
-      api
-        .facetCounts(params, { facets: ['category'] })
-        .then((res) => {
-          if (gen === roleGen) roleCounts = res.facets.category ?? {};
-        })
-        .catch(() => {});
-    });
-  });
+    api
+      .facetCounts(roleFacetQuery(panel), { facets: ['category'] })
+      .then((res) => {
+        if (gen === roleGen) roleCounts = res.facets.category ?? {};
+      })
+      .catch(() => {});
+  }
 
   // ---- the search ----
 
-  // The published catalogue snapshot, read once: the searching step names what it
-  // searches. Figures that are not measured are left out, never shown as zero.
+  // The published snapshots the reading screen names: the catalogue's open jobs and the
+  // ATS platforms holding the most, each read once. A figure that was not measured is left
+  // out, never shown as zero; a failed read leaves the steps without them.
   let catalog: Promise<unknown> | null = null;
-  let scale = $state.raw<CatalogScale | null>(null);
-  let scaleRead = $state(false);
+  let totalJobs = $state<number | null>(null);
   function loadCatalog() {
     catalog ??= api
       .catalogScale()
       .then((s) => {
-        scale = s;
+        if (s.exact && s.unique_open_jobs > 0) totalJobs = s.unique_open_jobs;
       })
-      .catch(() => {})
-      .finally(() => (scaleRead = true));
+      .catch(() => {});
   }
-  const catalogLine = $derived.by(() => {
-    if (!scale?.exact || !(scale.unique_open_jobs > 0)) return 'Searching every open job we hold';
-    const parts = [`Searching ${scale.unique_open_jobs.toLocaleString('en')} open jobs`];
-    if (scale.sources > 0) parts.push(`from ${scale.sources.toLocaleString('en')} sources`);
-    if (scale.ats_platforms > 0) parts.push(`across ${scale.ats_platforms.toLocaleString('en')} ATS platforms`);
-    return parts.join(' ');
-  });
+  let sources: Promise<unknown> | null = null;
+  let platforms = $state.raw<Platform[]>([]);
+  function loadPlatforms() {
+    sources ??= api
+      .listSources()
+      .then((list) => (platforms = topPlatforms(list)))
+      .catch(() => {});
+  }
 
   let matches = $state.raw<OnboardingMatch[]>([]);
   let total = $state(0);
   let days = $state(FIRST_WINDOW_DAYS);
   let widened = $state(false);
   let searching = $state(false);
-  let searchError = $state<string | null>(null);
-  // A carry straight after an OAuth return ran no search, so it has no results to show.
   let searched = $state(false);
-  let searchGen = 0;
+  let searchError = $state<string | null>(null);
 
-  async function search() {
-    if (!parse) return;
-    const gen = ++searchGen;
-    step('answered');
+  // Every panel edit searches again, once the edits pause. The search in flight is
+  // cancelled by the next one, so an older answer never replaces a newer one, and a search
+  // identical to the last one sent is not sent again. A refusal is shown, never retried.
+  const SEARCH_DEBOUNCE_MS = 400;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let inflight: AbortController | null = null;
+  let lastSent = '';
+
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => void search(), SEARCH_DEBOUNCE_MS);
+  }
+
+  function stopSearch() {
+    clearTimeout(timer);
+    inflight?.abort();
+    inflight = null;
+    lastSent = '';
+    searching = false;
+  }
+
+  async function search(force = false) {
+    clearTimeout(timer);
+    const p = panel;
+    if (!p) return;
+    const sent = JSON.stringify([p.skills, matchQuery(p, FIRST_WINDOW_DAYS)]);
+    if (!force && sent === lastSent) return;
+    lastSent = sent;
+    inflight?.abort();
+    const ctl = new AbortController();
+    inflight = ctl;
     searching = true;
     searchError = null;
-    widened = false;
-    days = FIRST_WINDOW_DAYS;
-    loadCatalog();
-    const skills = matchSkills(parse);
     try {
-      let res = await api.onboardingMatches(skills, matchQuery(parse, answers, days));
-      const wider = widenedWindow(days, res.meta.total);
-      if (wider !== null && gen === searchGen) {
-        widened = true;
-        days = wider;
-        res = await api.onboardingMatches(skills, matchQuery(parse, answers, days));
+      let span = FIRST_WINDOW_DAYS;
+      let res = await api.onboardingMatches(p.skills, matchQuery(p, span), ctl.signal);
+      const wider = widenedWindow(span, res.meta.total);
+      if (wider !== null && !ctl.signal.aborted) {
+        span = wider;
+        res = await api.onboardingMatches(p.skills, matchQuery(p, span), ctl.signal);
       }
-      if (gen !== searchGen) return;
+      if (ctl.signal.aborted) return;
       matches = res.data;
       total = res.meta.total;
+      days = span;
+      widened = wider !== null;
       searched = true;
-      step('found');
-    } catch {
-      if (gen !== searchGen) return;
-      searchError = "The search didn't go through. Change an answer or try again.";
-      step('failed');
+    } catch (e) {
+      if (ctl.signal.aborted) return;
+      lastSent = ''; // the same panel may be tried again
+      searchError =
+        e instanceof ApiError && e.status === 429
+          ? 'Too many searches at once. Wait a moment, then try again.'
+          : "The search didn't go through. Change something or try again.";
     } finally {
-      if (gen === searchGen) searching = false;
+      if (inflight === ctl) {
+        inflight = null;
+        searching = false;
+      }
     }
   }
 
@@ -320,44 +400,16 @@
 
   let carryFailed = $state.raw<CarryStep[]>([]);
 
-  const carryDeps: CarryDeps = {
-    async uploadCv(f) {
-      // The plain store, which fails when the file was not stored (a 501 when storage is
-      // off) — unlike the extract route, which would answer 200 either way.
-      await api.putResume(await resumeBody(f));
-      resumeStore.noteUpload();
-    },
-    async saveProfile(d) {
-      // Whatever the account already excludes stays excluded.
-      await profileStore.ensureLoaded();
-      const current = profileStore.profile;
-      const saved = await profileStore.save(
-        d.specializations,
-        d.skills,
-        d.seniorities,
-        current?.excluded_skills ?? [],
-        current?.excluded_sources ?? [],
-        d.location,
-      );
-      await syncProfileAlert();
-      return saved;
-    },
-    async enableAlert(profile) {
-      // The existing profile search, if any, must be known before one is created.
-      await savedSearches.ensureLoaded();
-      await enableProfileAlert(profile, 'email');
-    },
-    completeOnboarding: () => api.completeOnboarding(),
-    saveSurvey: (patch) => api.updateSurvey(patch),
-  };
+  const carryDeps = onboardingCarryDeps();
 
   async function carry(steps?: CarryStep[]) {
-    if (!file || !parse) return;
+    if (!panel) return;
     step('carry');
+    stopSearch();
     // Leaving now (the header is still there) must not land back here.
     onboardingGate.dismiss();
     carryFailed = [];
-    const failed = await carryInto({ file, fileName, parse, answers }, carryDeps, steps);
+    const failed = await carryInto({ file, fileName, panel }, carryDeps, steps);
     // Every step has been tried: the draft has done its job. What failed stays in memory
     // for "Try again"; a later visit must not run the whole carry a second time.
     await onboardingDraft.clear();
@@ -370,18 +422,23 @@
    *  the jobs search under the saved profile's own filters. */
   async function goToFeed() {
     if (returnTo) return gotoPath(returnTo);
-    const profile = profileStore.profile ?? (parse ? asProfile(profileFromAnswers(parse, answers)) : null);
+    const profile = profileStore.profile ?? (panel ? asProfile(profileFromPanel(panel)) : null);
     const query = profile ? filtersToParams(filtersFromProfile(profile)).toString() : '';
     await gotoPath(`${resolve('/jobs')}${query ? `?${query}` : ''}`);
   }
 
-  /** Leaving the flow at any step goes where the visitor was headed. */
-  async function skip() {
+  /** Where leaving the flow goes: where the visitor was headed, else the jobs. */
+  const leaveTo = $derived(returnTo ?? resolve('/jobs'));
+
+  /** Leaving the flow at any step goes where the visitor was headed, else to the jobs. */
+  async function skip(e?: MouseEvent) {
+    e?.preventDefault();
     left = true; // a save still in flight must not navigate after this
+    stopSearch();
     onboardingGate.dismiss();
     // Queued after any save in flight, and awaited: a full-page navigation would unload first.
     await onboardingDraft.clear();
-    await gotoPath(returnTo ?? resolve('/'));
+    await gotoPath(leaveTo);
   }
 
   /** A guest who wants an account without a CV (to save a job, tailor, follow) goes straight to
@@ -393,7 +450,11 @@
   }
 
   let left = false;
-  onDestroy(() => (left = true));
+  onDestroy(() => {
+    left = true;
+    ++readGen; // a read still in flight must not start searches for a page that is gone
+    stopSearch();
+  });
 
   /** Sign-up from the results goes through the sign-in page and comes back here. The draft
    *  is marked first: only a marked draft is carried on the way back, so a browser that
@@ -405,26 +466,26 @@
 
   async function startOver() {
     ++readGen;
-    ++searchGen;
+    ++roleGen;
+    stopSearch();
     await onboardingDraft.clear();
     file = null;
     parse = null;
-    answers = {};
-    reopened = null;
+    panel = null;
     matches = [];
     searched = false;
+    searchError = null;
+    roleCounts = undefined;
     carryFailed = [];
-    dropError = null;
+    inputError = null;
     limited = false;
     step('restart');
   }
 
-  const showQuestions = $derived(parse !== null && phase !== 'drop' && phase !== 'parsing');
-  const showSearch = $derived(phase === 'searching' || phase === 'results' || phase === 'carrying');
-  const showResults = $derived((phase === 'results' || phase === 'carrying') && parse !== null && searched);
-  const skillCount = $derived(parse ? matchSkills(parse).length : 0);
-  const chips = $derived(parse ? answerChips(parse, answers) : []);
+  const started = $derived(phase === 'results' || phase === 'carrying');
 </script>
+
+<svelte:window ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop} />
 
 {#snippet account()}
   {#if phase === 'carrying' && carryFailed.length > 0}
@@ -436,17 +497,29 @@
       </div>
     </div>
   {:else if phase === 'carrying'}
-    <p class="text-sm text-muted-foreground" aria-live="polite">Saving your CV, profile and alert…</p>
+    <p class="text-sm text-muted-foreground" aria-live="polite">
+      {file ? 'Saving your CV, profile and alert…' : 'Saving your profile and alert…'}
+    </p>
   {:else if isAuthenticated()}
     <Button variant="cta" class="gap-1.5" onclick={() => void carry()}>
       Save and go to my feed
       <ArrowRight class="size-4" aria-hidden="true" />
     </Button>
   {:else}
-    <Button variant="cta" class="gap-1.5" onclick={() => void signUp()}>
-      Save my matches
-      <ArrowRight class="size-4" aria-hidden="true" />
-    </Button>
+    <GuestSave onsignedin={(created) => (created ? carry() : markShown())} onotherway={() => void signUp()} />
+  {/if}
+{/snippet}
+
+{#snippet leaveLink()}
+  {#if phase !== 'carrying'}
+    <!-- eslint-disable svelte/no-navigation-without-resolve -- leaveTo is resolve('/jobs') or a checked same-site returnTo -->
+    <a
+      href={leaveTo}
+      onclick={(e) => void skip(e)}
+      class="self-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+    >
+      {returnTo ? 'Skip for now' : 'I just want to browse jobs →'}
+    </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
   {/if}
 {/snippet}
 
@@ -454,153 +527,103 @@
   <title>Find jobs that fit your CV · freehire</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10 sm:py-14">
-  <header class="flex flex-col gap-2 text-center">
-    <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">Find the jobs your CV fits</h1>
-    <p class="text-sm text-muted-foreground text-balance sm:text-base">
-      Bring your LinkedIn profile or your CV, answer three quick questions, and see matching open jobs. No account
-      needed.
+{#if dragging}
+  <div
+    class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-4 border-dashed border-brand bg-brand-muted/80"
+    aria-hidden="true"
+  >
+    <p class="flex items-center gap-2 text-lg font-semibold text-brand-strong">
+      <FileUp class="size-5" /> Drop your CV (PDF) to read it
     </p>
-  </header>
+  </div>
+{/if}
 
-  <Card class="p-5 sm:p-6">
-    {#if phase === 'drop'}
-      <LinkedInStep
-        {here}
-        bind:url={linkedinUrl}
-        {linkError}
-        skipped={linkedinSkipped}
-        onskip={() => (linkedinSkipped = true)}
-        onimport={readLinkedIn}
-      >
-        <CvDropStep {dropError} {limited} {here} {returnTo} onfile={read} onskip={skipToSignUp} />
-      </LinkedInStep>
-    {:else}
-      <FlowStep icon={UserRound} title={cvTitle} subtitle={cvLine} state={parse ? 'done' : 'working'}>
-        {#if !parse}
-          <p class="text-sm text-muted-foreground">Reading {fileName}… this takes up to half a minute.</p>
-        {:else}
-          <!-- The work history on one line (who, and for how long), the skills apart below. -->
-          {#if parse.companies.length > 0 || parse.total_years > 0}
-            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
-              {#if parse.companies.length > 0}
-                <CompanyLogoStack names={parse.companies} />
-                <span>{companiesLine(parse.companies)}</span>
-              {/if}
-              {#if parse.total_years > 0}
-                <!-- Hidden on a phone, where the years wrap to their own line and the dot would trail. -->
-                {#if parse.companies.length > 0}<span class="hidden sm:inline" aria-hidden="true">·</span>{/if}
-                <span class="font-medium text-foreground"
-                  >{parse.total_years} {parse.total_years === 1 ? 'year' : 'years'} of experience</span
-                >
-              {/if}
-            </div>
-          {/if}
-          {#if parse.skills.length > 0}
-            <div class="flex flex-wrap gap-1.5" aria-label="Skills">
-              {#each parse.skills.slice(0, 8) as skill (skill)}
-                <Chip>{skill}</Chip>
-              {/each}
-            </div>
-          {/if}
-        {/if}
-      </FlowStep>
+{#if !started}
+  <div class="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10 sm:py-16">
+    <header class="flex flex-col gap-2 text-center">
+      <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-4xl">Your matching jobs, in 30 seconds</h1>
+      <p class="text-sm text-muted-foreground text-balance sm:text-base">
+        Drop your CV, paste it, or just say what you want. No account, no form.
+      </p>
+    </header>
 
-      {#if showQuestions && parse}
-        {#if phase === 'questions' && question}
-          <FlowStep
-            icon={MessageCircleQuestionMark}
-            title="What are you looking for?"
-            subtitle="Tap an answer, then we search."
-          >
-            <OnboardingQuestions {parse} {answers} current={question} {roleCounts} onAnswer={answer} onOpen={reopen} />
-          </FlowStep>
-        {:else}
-          <FlowStep
-            icon={MessageCircleQuestionMark}
-            title="What you're looking for"
-            subtitle={chips.join('\u00a0· ') || 'No preferences — the whole catalogue.'}
-            state="done"
-          >
-            {#if searchError && phase === 'questions'}
-              <p class="text-sm text-destructive" role="alert">{searchError}</p>
-              <div class="flex flex-wrap justify-end gap-2">
-                <Button variant="outline" size="sm" onclick={() => void search()}>Try again</Button>
-                <Button variant="ghost" size="sm" onclick={() => reopen('where')}>Change answers</Button>
-              </div>
-            {/if}
-          </FlowStep>
-        {/if}
+    <Card class="p-4 sm:p-5">
+      {#if phase === 'drop'}
+        <CvDropStep
+          bind:text
+          error={inputError}
+          {limited}
+          {here}
+          {returnTo}
+          onfile={read}
+          onwords={readText}
+          onskip={skipToSignUp}
+        />
+      {:else}
+        <ReadingSteps kind={readKind} answered={readAnswered} {parse} {quick} {totalJobs} {platforms} />
       {/if}
+    </Card>
 
-      {#if showSearch && parse}
-        <FlowStep icon={Search} title="Searching" state={searching ? 'working' : 'done'}>
-          <ul class="flex flex-col gap-1.5 text-sm" aria-live="polite">
-            <li class={scaleRead ? 'text-foreground' : 'text-muted-foreground'}>{catalogLine}</li>
-            <li class={searching && !widened ? 'text-muted-foreground' : 'text-foreground'}>
-              {#if skillCount > 0}
-                Matching your {skillCount} skills against jobs posted in the last {FIRST_WINDOW_DAYS} days
-              {:else}
-                Matching jobs to your answers, posted in the last {FIRST_WINDOW_DAYS} days
-              {/if}
-            </li>
-            {#if widened}
-              <li class={searching ? 'text-muted-foreground' : 'text-foreground'}>
-                Nothing there yet — widening to the last {days} days
-              </li>
-            {/if}
-          </ul>
-        </FlowStep>
-      {/if}
+    {@render leaveLink()}
+  </div>
+{:else if panel}
+  <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 sm:py-8 lg:flex-row lg:items-start lg:gap-8">
+    <aside class="lg:sticky lg:top-20 lg:w-80 lg:shrink-0">
+      <ProfilePanel {panel} {parse} {roleCounts} {notApplied} disabled={phase === 'carrying'} onedit={edit} />
+    </aside>
 
-      {#if showResults && parse}
+    <div class="flex min-w-0 flex-1 flex-col gap-6">
+      {#if phase === 'carrying' && !searched}
+        <!-- Straight back from a sign-up: no search ran, so there are no results to show. -->
+        <Card class="p-4 sm:p-5">
+          <FlowStep icon={UserRound} title="Saving to your account" state={carryFailed.length ? 'active' : 'working'}>
+            {@render account()}
+          </FlowStep>
+        </Card>
+      {:else}
         <OnboardingResults
           {matches}
           {total}
           {days}
           {widened}
-          ranked={skillCount > 0}
-          {chips}
-          report={parse.report}
-          query={matchQuery(parse, answers, days)}
-          onEditAnswers={phase === 'carrying' ? undefined : () => reopen('where')}
+          skills={panel.skills}
+          query={matchQuery(panel, days)}
+          {searching}
+          {searched}
+          error={searchError}
+          onretry={() => void search(true)}
         />
-      {:else if phase === 'carrying'}
-        <FlowStep icon={UserRound} title="Saving to your account" state={carryFailed.length ? 'active' : 'working'}>
-          {@render account()}
-        </FlowStep>
-      {/if}
 
-      <!-- One closing row under one rule: the actions on the right, starting over beside saving. -->
-      {#if phase !== 'carrying' || showResults}
+        <!-- One closing row under one rule: the actions on the right, starting over beside saving. -->
         <div class="flex flex-wrap items-center justify-end gap-3 border-t border-dashed border-border pt-4">
-          {#if showResults && phase === 'results'}
+          {#if phase === 'results'}
             <p class="mr-auto text-xs text-muted-foreground text-pretty">
               {isAuthenticated()
                 ? 'Saving replaces your stored CV and search profile.'
                 : 'Free — your CV and answers come with you.'}
             </p>
-          {/if}
-          {#if phase !== 'carrying'}
             <Button variant="ghost" size="sm" onclick={() => void startOver()}>
               <RotateCcw class="size-3.5" aria-hidden="true" /> Start over
             </Button>
           {/if}
-          {#if showResults}
-            {@render account()}
-          {/if}
+          {@render account()}
         </div>
       {/if}
-    {/if}
-  </Card>
 
-  {#if phase !== 'carrying'}
-    <button
-      type="button"
-      onclick={() => void skip()}
-      class="self-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-    >
-      Skip for now
-    </button>
-  {/if}
-</div>
+      {#if parse}
+        <Card class="p-4 sm:p-5">
+          <FlowStep
+            icon={Gauge}
+            title="Your CV's ATS score"
+            subtitle="How well an applicant tracking system reads it."
+            state="done"
+          >
+            <AtsScorecard report={parse.report} />
+          </FlowStep>
+        </Card>
+      {/if}
+
+      {@render leaveLink()}
+    </div>
+  </div>
+{/if}

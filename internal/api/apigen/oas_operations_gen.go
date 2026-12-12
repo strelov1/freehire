@@ -339,6 +339,7 @@ const (
 	ReportSignupAttributionOperation            OperationName = "ReportSignupAttribution"
 	RequestEmailChangeOperation                 OperationName = "RequestEmailChange"
 	RequestEmailVerificationOperation           OperationName = "RequestEmailVerification"
+	RequestSignInCodeOperation                  OperationName = "RequestSignInCode"
 	ReseedBaseCVOperation                       OperationName = "ReseedBaseCV"
 	ReseedCVOperation                           OperationName = "ReseedCV"
 	ResendEmployerClaimCodeOperation            OperationName = "ResendEmployerClaimCode"

@@ -1,27 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { carryFailureMessage, carryInto, type CarryDeps, type CarryInput } from './onboardingCarry';
-import type { OnboardingParse, UserProfile } from './types';
+import type { UserProfile } from './types';
 
 const input: CarryInput = {
   file: new Blob(['%PDF'], { type: 'application/pdf' }),
   fileName: 'cv.pdf',
-  parse: {
+  panel: {
+    role: 'backend',
+    level: 'senior',
     skills: ['go'],
-    categories: ['backend'],
-    seniority: 'senior',
+    where: 'remote',
     country: 'br',
-  } as unknown as OnboardingParse,
-  answers: { where: 'remote', role: 'backend', challenge: [] },
+    region: '',
+    salaryMin: null,
+    currency: 'USD',
+  },
 };
 
 function deps(over: Partial<CarryDeps> = {}): CarryDeps {
   return {
     uploadCv: vi.fn(() => Promise.resolve()),
     saveProfile: vi.fn((d) => Promise.resolve({ ...d, saved: true } as unknown as UserProfile)),
+    savePay: vi.fn(() => Promise.resolve()),
     enableAlert: vi.fn(() => Promise.resolve()),
     completeOnboarding: vi.fn(() => Promise.resolve()),
-    saveSurvey: vi.fn(() => Promise.resolve()),
     ...over,
   };
 }
@@ -51,7 +54,7 @@ describe('carryInto', () => {
     expect(d.completeOnboarding).toHaveBeenCalled();
   });
 
-  it('subscribes the alert from the answers when the profile save failed', async () => {
+  it('subscribes the alert from the panel when the profile save failed', async () => {
     const d = deps({ saveProfile: vi.fn(() => Promise.reject(new Error('400'))) });
     expect(await carryInto(input, d)).toEqual(['profile']);
     expect(vi.mocked(d.enableAlert).mock.calls[0]?.[0]).toMatchObject({ specializations: ['backend'] });
@@ -65,47 +68,50 @@ describe('carryInto', () => {
     expect(d.enableAlert).not.toHaveBeenCalled();
   });
 
+  it('stores the minimum pay with the profile, and leaves a stated salary alone without one', async () => {
+    const d = deps();
+    expect(await carryInto({ ...input, panel: { ...input.panel, salaryMin: 120_000, currency: 'EUR' } }, d)).toEqual(
+      [],
+    );
+    expect(d.savePay).toHaveBeenCalledWith({ amount: 120_000, currency: 'EUR' });
+
+    const none = deps();
+    await carryInto(input, none);
+    expect(none.savePay).not.toHaveBeenCalled();
+  });
+
+  it('starts the pay save with the profile save, not after it', async () => {
+    let finishProfile: (p: UserProfile) => void = () => {};
+    const d = deps({ saveProfile: vi.fn(() => new Promise<UserProfile>((r) => (finishProfile = r))) });
+    const done = carryInto({ ...input, panel: { ...input.panel, salaryMin: 90_000 } }, d);
+    await Promise.resolve();
+    // Sent before the profile answers: a session change meanwhile cannot redirect it.
+    expect(d.savePay).toHaveBeenCalled();
+    expect(d.enableAlert).not.toHaveBeenCalled();
+    finishProfile({ saved: true } as unknown as UserProfile);
+    expect(await done).toEqual([]);
+  });
+
+  it('reports a failed pay save as the profile step, so trying again saves both', async () => {
+    const d = deps({ savePay: vi.fn(() => Promise.reject(new Error('400'))) });
+    const withPay = { ...input, panel: { ...input.panel, salaryMin: 90_000 } };
+    expect(await carryInto(withPay, d)).toEqual(['profile']);
+    // The alert still follows the profile as the server saved it.
+    expect(vi.mocked(d.enableAlert).mock.calls[0]?.[0]).toMatchObject({ saved: true });
+  });
+
   it('does not report a failed completion mark, which only re-offers the flow', async () => {
     const d = deps({ completeOnboarding: vi.fn(() => Promise.reject(new Error('503'))) });
     expect(await carryInto(input, d)).toEqual([]);
   });
 });
 
-describe('the survey step', () => {
-  const withChallenge = (challenge: string[], challengeNote?: string): CarryInput => ({
-    ...input,
-    answers: { ...input.answers, challenge, challengeNote },
-  });
-
-  it('saves what was picked', async () => {
+describe('a search described in words', () => {
+  it('has no CV to store, and saves the profile and alert', async () => {
     const d = deps();
-    expect(await carryInto(withChallenge(['visa_sponsorship', 'english']), d)).toEqual([]);
-    expect(d.saveSurvey).toHaveBeenCalledWith({ biggest_challenges: ['visa_sponsorship', 'english'] });
-  });
-
-  // The server takes a note only beside `other`.
-  it('sends the note only beside "something else"', async () => {
-    const d = deps();
-    await carryInto(withChallenge(['other'], '  Too many tabs '), d);
-    expect(d.saveSurvey).toHaveBeenCalledWith({
-      biggest_challenges: ['other'],
-      biggest_challenge_note: 'Too many tabs',
-    });
-    const e = deps();
-    await carryInto(withChallenge(['english'], 'stale note'), e);
-    expect(e.saveSurvey).toHaveBeenCalledWith({ biggest_challenges: ['english'] });
-  });
-
-  it('is skipped when nothing was picked', async () => {
-    const d = deps();
-    await carryInto(withChallenge([]), d);
-    expect(d.saveSurvey).not.toHaveBeenCalled();
-  });
-
-  it('reports its failure and leaves the other steps alone', async () => {
-    const d = deps({ saveSurvey: vi.fn(() => Promise.reject(new Error('400'))) });
-    expect(await carryInto(withChallenge(['english']), d)).toEqual(['survey']);
-    expect(d.uploadCv).toHaveBeenCalled();
+    expect(await carryInto({ ...input, file: null }, d)).toEqual([]);
+    expect(d.uploadCv).not.toHaveBeenCalled();
+    expect(d.saveProfile).toHaveBeenCalled();
     expect(d.enableAlert).toHaveBeenCalled();
   });
 });
@@ -115,9 +121,6 @@ describe('carryFailureMessage', () => {
     expect(carryFailureMessage(['alert'])).toBe("Your account is ready, but we couldn't save the email alert.");
     expect(carryFailureMessage(['cv', 'profile'])).toBe(
       "Your account is ready, but we couldn't save your CV and your search profile.",
-    );
-    expect(carryFailureMessage(['survey'])).toBe(
-      "Your account is ready, but we couldn't save your answers about what's in your way.",
     );
   });
 });

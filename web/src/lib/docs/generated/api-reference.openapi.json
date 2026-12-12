@@ -848,6 +848,48 @@
         ]
       }
     },
+    "/auth/code/request": {
+      "post": {
+        "operationId": "requestSignInCode",
+        "summary": "Mail a passwordless sign-in code.",
+        "description": "Mails a six-digit sign-in code to the address. The same code and the same answer whether\nor not the address has an account — spending it at `POST /auth/code/verify` signs in or\ncreates the account. `429` inside the per-address resend cooldown or over its hourly cap.",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "The request has been accepted for processing, but processing has not yet completed."
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthSignInCodeRequest"
+              },
+              "example": {
+                "email": "me@example.com"
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/auth/me": {
       "get": {
         "operationId": "getAuthMe",
@@ -15294,6 +15336,86 @@
         ]
       }
     },
+    "/auth/code/verify": {
+      "post": {
+        "summary": "Sign in or sign up with a mailed code and start a session.",
+        "description": "Spends the code mailed by `POST /auth/code/request`. Signs into the account holding the address, or creates a passwordless, verified one (`201`). A wrong, used or unknown code is `400` whether or not the address has an account; an expired one is `400` asking for a new code; a suspended account is `403`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "The address the code was mailed to.",
+                    "example": "me@example.com"
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "The mailed six-digit code.",
+                    "example": "123456"
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "description": "Browser IANA timezone, used only when the code creates the account.",
+                    "example": "Europe/Berlin"
+                  }
+                },
+                "required": [
+                  "email",
+                  "code"
+                ]
+              },
+              "example": {
+                "email": "me@example.com",
+                "code": "123456"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed into an existing account",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": {
+                    "id": 1,
+                    "email": "me@example.com",
+                    "role": "user",
+                    "email_verified": true
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created a new account and signed in",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": {
+                    "id": 2,
+                    "email": "new@example.com",
+                    "role": "user",
+                    "email_verified": true,
+                    "has_password": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ],
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/ojcp/v1/search": {
       "post": {
         "operationId": "ojcpSearchJobs",
@@ -16656,6 +16778,15 @@
         "properties": {
           "reset": {
             "type": "boolean"
+          }
+        }
+      },
+      "AuthSignInCodeRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The address to mail the sign-in code to. (e.g. `me@example.com`)"
           }
         }
       },
