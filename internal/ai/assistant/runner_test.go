@@ -397,6 +397,14 @@ func TestAConcatenatedToolCallFailsInsteadOfRunningTruncated(t *testing.T) {
 	}
 	var firstResult Event
 	for _, e := range events {
+		if _, err := json.Marshal(e); err != nil {
+			t.Errorf("event %q cannot be marshalled, so the client never sees it: %v", e.Kind, err)
+		}
+		if e.Kind == EventToolUse && !json.Valid(e.Input) {
+			t.Errorf("tool_use input %q is not valid JSON", e.Input)
+		}
+	}
+	for _, e := range events {
 		if e.Kind == EventToolResult {
 			firstResult = e
 			break
