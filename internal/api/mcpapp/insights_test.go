@@ -65,6 +65,18 @@ func TestSalaryScopeLowercasesACountryCode(t *testing.T) {
 	}
 }
 
+func TestSalaryScopeResolvesUKToTheStoredCode(t *testing.T) {
+	// Postings store British jobs as gb, so a rollup scoped to uk has no bands.
+	for _, country := range []string{"UK", "uk"} {
+		if _, _, got := (SalaryInput{Country: country}).Scope(); got != "gb" {
+			t.Errorf("country %q scoped to %q, want gb", country, got)
+		}
+	}
+	if got := (SalaryInput{Country: "UK"}).Unsupported(); len(got) != 0 {
+		t.Errorf("unsupported = %v, want none", got)
+	}
+}
+
 func TestSimilarJobsIsCappedAndDefaulted(t *testing.T) {
 	var asked int
 	r := readerThatFinds(t)
