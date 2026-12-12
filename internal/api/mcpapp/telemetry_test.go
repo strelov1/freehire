@@ -2,6 +2,7 @@ package mcpapp
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -118,6 +119,120 @@ func TestAcceptedProblemReportLogsCategoryWithoutGoal(t *testing.T) {
 	raw, _ := json.Marshal(finish)
 	if finish["report_category"] != "missing_capability" || strings.Contains(string(raw), "private-user-goal") {
 		t.Fatalf("missing safe report category: %s", raw)
+	}
+}
+
+// problemReportSeries counts the freehire_mcp_problem_reports_total series carrying the
+// category. It gathers instead of calling WithLabelValues, which would create the series.
+func problemReportSeries(t *testing.T, category string) int {
+	t.Helper()
+	families, err := prometheus.DefaultGatherer.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, family := range families {
+		if family.GetName() != "freehire_mcp_problem_reports_total" {
+			continue
+		}
+		for _, metric := range family.GetMetric() {
+			for _, label := range metric.GetLabel() {
+				if label.GetName() == "category" && label.GetValue() == category {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}
+
+func TestUnknownProblemReportCategoryReachesNeitherMetricNorLog(t *testing.T) {
+	const category = "anything-else"
+	records := captureToolLogs(t)
+	session := connectAccountCatalogue(t, []assistant.Tool{{Name: "report_problem", Schema: map[string]any{"type": "object"}, Run: func(context.Context, int64, json.RawMessage) (any, error) { return map[string]any{"id": 1}, nil }}}, nil)
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "report_problem", Arguments: map[string]any{"category": category}})
+	if err != nil || result.IsError {
+		t.Fatalf("report_problem failed: %v %+v", err, result)
+	}
+	nextToolLog(t, records)
+	finish := nextToolLog(t, records)
+	if finish["outcome"] != "success" {
+		t.Fatalf("the call must succeed for the allow-list to be the only guard: %v", finish)
+	}
+	if _, ok := finish["report_category"]; ok {
+		t.Fatalf("an unknown category reached the log: %v", finish)
+	}
+	if n := problemReportSeries(t, category); n != 0 {
+		t.Fatalf("an unknown category created %d metric series", n)
+	}
+}
+
+func TestFailedProblemReportIsNotCountedAsAccepted(t *testing.T) {
+	records := captureToolLogs(t)
+	session := connectAccountCatalogue(t, []assistant.Tool{{Name: "report_problem", Schema: map[string]any{"type": "object"}, Run: func(context.Context, int64, json.RawMessage) (any, error) {
+		return nil, errors.New("report store down")
+	}}}, nil)
+	counter := mcpProblemReports.WithLabelValues("mixed", "tool_error")
+	before := testutil.ToFloat64(counter)
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "report_problem", Arguments: map[string]any{"category": "tool_error"}})
+	if err != nil || !result.IsError {
+		t.Fatalf("want an error result, got %v %+v", err, result)
+	}
+	nextToolLog(t, records)
+	finish := nextToolLog(t, records)
+	if finish["outcome"] == "success" {
+		t.Fatalf("the call must fail: %v", finish)
+	}
+	if _, ok := finish["report_category"]; ok {
+		t.Fatalf("a failed report was logged as accepted: %v", finish)
+	}
+	if got := testutil.ToFloat64(counter); got != before {
+		t.Fatalf("a failed report moved the accepted counter: %v -> %v", before, got)
+	}
+}
+
+func TestSearchResultWithoutResultArrayIsNotAnEmptySearch(t *testing.T) {
+	const surface = "no-result-array-surface"
+	all, empty := mcpSearchQuality.WithLabelValues(surface, "all"), mcpSearchQuality.WithLabelValues(surface, "empty")
+	allBefore, emptyBefore := testutil.ToFloat64(all), testutil.ToFloat64(empty)
+	result := &mcp.CallToolResult{StructuredContent: map[string]any{"total": 0}}
+	if attrs := observeSearchQuality(surface, "search_jobs", result); attrs != nil {
+		t.Fatalf("an unreadable shape produced attributes: %v", attrs)
+	}
+	if got := testutil.ToFloat64(all); got != allBefore {
+		t.Errorf("all counter moved: %v -> %v", allBefore, got)
+	}
+	if got := testutil.ToFloat64(empty); got != emptyBefore {
+		t.Errorf("empty counter moved: %v -> %v", emptyBefore, got)
+	}
+}
+
+func TestClientFamilyIgnoresNamesOverTheCap(t *testing.T) {
+	long := strings.Repeat("x", 293) + " claude"
+	if len(long) != 300 {
+		t.Fatalf("fixture is %d bytes, want 300", len(long))
+	}
+	for _, tc := range []struct{ name, input, want string }{
+		{"family past the cap", long, "other"},
+		{"same family within the cap", "x claude", "claude"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := clientFamily(tc.input); got != tc.want {
+				t.Fatalf("clientFamily = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestBadArgNamesScansOnlyTheFirst2048Bytes(t *testing.T) {
+	rejection := func(prefix string) *mcp.CallToolResult {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: prefix + "/properties/lateparam: type: 1 has type integer"}}}
+	}
+	if got := badArgNames(rejection("validating ")); len(got) != 1 || got[0] != "lateparam" {
+		t.Fatalf("control: name within the cut not found: %v", got)
+	}
+	if got := badArgNames(rejection(strings.Repeat("x", 2048))); len(got) != 0 {
+		t.Fatalf("a name past byte 2048 was returned: %v", got)
 	}
 }
 
