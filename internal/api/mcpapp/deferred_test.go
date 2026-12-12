@@ -169,3 +169,26 @@ func TestNoNamedToolIsDeferred(t *testing.T) {
 		t.Errorf("instructions do not name the tool search: %q", text)
 	}
 }
+
+// A deferred tool that takes no arguments is called without them; the target must still
+// decode, so a missing or null "arguments" reaches it as an empty object.
+func TestCallToolWithoutArgumentsRunsTheTargetWithAnEmptyObject(t *testing.T) {
+	session, calls := deferredSession(t)
+	for name, arguments := range map[string]map[string]any{
+		"missing": {"name": "buddy_join"},
+		"null":    {"name": "buddy_join", "arguments": nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			res, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: toolCallTool, Arguments: arguments})
+			if err != nil || res.IsError {
+				t.Fatalf("call_tool: %v %v", res, err)
+			}
+			if got := (*calls)[len(*calls)-1]; got != "buddy_join {}" {
+				t.Errorf("target ran as %q, want %q", got, "buddy_join {}")
+			}
+		})
+	}
+	if len(*calls) != 2 {
+		t.Errorf("calls: %v, want two", *calls)
+	}
+}
