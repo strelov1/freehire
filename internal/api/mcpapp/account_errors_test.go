@@ -31,7 +31,7 @@ func TestAgentErrorText_ShowsOnlyCallerMessages(t *testing.T) {
 	}
 	// A timeout or cancellation is the one failure where retrying is the right advice; it
 	// must not be reported as a fault on freehire's side.
-	for _, err := range []error{fmt.Errorf("query: %w", context.DeadlineExceeded), context.Canceled} {
+	for _, err := range []error{fmt.Errorf("query: %w", context.DeadlineExceeded), context.Canceled, fmt.Errorf("query: %w", context.Canceled)} {
 		got := agentErrorText(err)
 		if got != "the request was cancelled or timed out; try again" {
 			t.Errorf("agentErrorText(%q) = %q, want the retry advice", err, got)
