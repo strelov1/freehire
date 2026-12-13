@@ -67,7 +67,9 @@ var (
 
 	// reSubjectPreposition rejects a singular employer noun that is the object of a
 	// preposition modifying a candidate subject ("the ideal candidate for our team has 5+ years").
-	reSubjectPreposition = regexp.MustCompile(`\b(?:for|on|in|at|of|to|with|from|into|joining|join|leading|representing|supporting|within)` + hs + `$`)
+	reSubjectPreposition = regexp.MustCompile(`\b(?:for|on|in|at|of|to|with|from|into|join(?:s|ed|ing)?|leading|representing|supporting|within)` + hs + `$`)
+
+	reCandidateClause = regexp.MustCompile(`\b(?:who|whom|whose|someone|somebody|candidate|applicant)\b`)
 
 	// reNonEmployerDuration rejects a "been ..." or role-scoped clause that states a
 	// hiring search, instruction, or requirement rather than operating history.
@@ -81,7 +83,7 @@ var (
 	// reCandidateObject rejects an introductory "With N years of experience, we <verb> ..."
 	// when the verb addresses the candidate or introduces instructions/perks rather than
 	// the company's product or customers.
-	reCandidateObject = regexp.MustCompile(`^` + hs + `(?:(?:[a-z-]+` + hs + `){0,2}(?:you|your|candidates?|applicants?|instructions?|onboarding|mentorship|relocation|equity|benefits|salary|salaries|compensation|bonus)|competitive)\b`)
+	reCandidateObject = regexp.MustCompile(`^` + hs + `(?:[a-z-]+` + hs + `){0,5}(?:you|your|candidates?|applicants?|instructions?|onboarding|mentorship|relocation|equity|benefits|salary|salaries|compensation|bonus|pay|wages?|perks?|roles?|jobs?|positions?)\b`)
 )
 
 // experienceText returns the description lowercased as plain text with preferred
@@ -103,11 +105,7 @@ func experienceText(description string) string {
 // candidate requirements and punctuation boundaries.
 func maskEmployerAge(s string) string {
 	s = maskMatches(s, reEmployerCompany, func(start, _ int) bool {
-		artStart, ok := companyArticleStart(s, start)
-		if !ok || reSubjectPreposition.MatchString(s[:artStart]) {
-			return false
-		}
-		return atClauseStart(s, artStart) || reEmployerCompanyLead.MatchString(s[:artStart])
+		return employerCompanyPhrase(s, start)
 	})
 	s = maskMatches(s, reEmployerPossession, func(start, _ int) bool {
 		return !reSubjectPreposition.MatchString(s[:start])
@@ -116,7 +114,7 @@ func maskEmployerAge(s string) string {
 		if reSubjectPreposition.MatchString(s[:start]) {
 			return false
 		}
-		if reNonEmployerDuration.MatchString(s[start:end]) {
+		if reNonEmployerDuration.MatchString(s[start:end]) || reCandidateClause.MatchString(s[start:end]) {
 			return false
 		}
 		return !reExperienceTail.MatchString(s[end:])
@@ -129,8 +127,8 @@ func maskEmployerAge(s string) string {
 			return false
 		}
 		tail := s[end:]
-		if nl := strings.IndexByte(tail, '\n'); nl >= 0 {
-			tail = tail[:nl]
+		if boundary := strings.IndexAny(tail, "\n.!?;:"); boundary >= 0 {
+			tail = tail[:boundary]
 		}
 		return !reNonEmployerDuration.MatchString(tail)
 	})
@@ -164,12 +162,9 @@ func maskMatches(s string, re *regexp.Regexp, shouldMask func(start, end int) bo
 	return b.String()
 }
 
-// companyArticleStart finds the nearest article ("a", "an", "the") introducing
-// "company" at companyStart across up to 4 horizontal-space-separated modifier
-// tokens on the same line. Walking back from "company" avoids letting an earlier
-// article in the clause ("the ideal candidate for the company ...") swallow the
-// intervening candidate subject and preposition.
-func companyArticleStart(s string, companyStart int) (int, bool) {
+// Look back through at most four modifiers. The first article found can be
+// part of a modifier ("Series A"), so only stop at an attributed article.
+func employerCompanyPhrase(s string, companyStart int) bool {
 	pos := companyStart
 	for mods := 0; mods <= 4; mods++ {
 		wsEnd := pos
@@ -177,7 +172,7 @@ func companyArticleStart(s string, companyStart int) (int, bool) {
 			pos--
 		}
 		if pos == wsEnd || pos == 0 {
-			return 0, false
+			return false
 		}
 		tokEnd := pos
 		for pos > 0 && isCompanyWordChar(s[pos-1]) {
@@ -188,16 +183,27 @@ func companyArticleStart(s string, companyStart int) (int, bool) {
 			if pos > 0 {
 				r, _ := utf8.DecodeLastRuneInString(s[:pos])
 				if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '’' {
-					return 0, false
+					return false
 				}
 			}
-			return pos, true
+			prefix := s[:pos]
+			if atClauseStart(s, pos) || reEmployerCompanyLead.MatchString(prefix) {
+				return true
+			}
+			// "Join a company" introduces the employer, unlike "you will join a company".
+			lead := strings.TrimRight(prefix, " \t")
+			if tok != "the" && strings.HasSuffix(lead, "join") && atClauseStart(s, len(lead)-len("join")) {
+				return true
+			}
+			if reSubjectPreposition.MatchString(prefix) {
+				return false
+			}
 		}
 		if mods == 4 || !isCompanyModifierToken(tok) {
-			return 0, false
+			return false
 		}
 	}
-	return 0, false
+	return false
 }
 
 func isCompanyWordChar(c byte) bool {

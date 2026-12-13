@@ -8,6 +8,21 @@ func TestExperienceYearsMin_EmployerAgeAndCandidateRetention(t *testing.T) {
 		name, desc string
 		want       *int
 	}{
+		{"opening to join company", "We have an opening for a developer to join our company with 5+ years of experience.", ptr(5)},
+		{"commercial experience in company", "Commercial experience in a product company of 3+ years.", ptr(3)},
+		{"relative clause after growth", "We have grown and need someone who has coded for 5+ years.", ptr(5)},
+		{"candidate joins team", "The ideal candidate who joins our team has 5+ years of Go experience.", ptr(5)},
+		{"senior role offer", "With 5+ years of experience, we offer a senior role; otherwise, we offer a junior role.", ptr(5)},
+		{"competitive starting salary", "With 5+ years of experience, we offer a competitive starting salary of $150,000.", ptr(5)},
+		{"role in following sentence", "For 2 years, we have been building software. The role requires 5+ years of Go experience.", ptr(5)},
+		{"competitive products", "With 20 years of experience, we offer competitive products to banks.", nil},
+		{"competitive pay", "With 5 years of experience, we offer competitive pay.", ptr(5)},
+		{"role after employer history", "For 2 years, we have built software. This role requires 5+ years of Go.", ptr(5)},
+		{"semicolon after employer history", "For 2 years, we have built software; this role requires 5+ years of Go.", ptr(5)},
+		{"company invitation", "Join a company with 20 years of experience developing modems.", nil},
+		{"funding stage modifier", "We are a Series A company with 10 years of experience building developer tools.", nil},
+		{"invitation with funding stage", "Join a Series A company with 10 years of experience building developer tools.", nil},
+		{"candidate joins a company", "You will join a Series A company with 5+ years of backend experience.", ptr(5)},
 		// Bare durations and additional employer-age phrasings.
 		{"b2b company with experience", "X is a B2B SaaS company with 15 years of experience.", nil},
 		{"employer appositive company with experience", "Acme, a B2B SaaS company with 15 years of experience, is hiring.", nil},
