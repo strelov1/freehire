@@ -86,7 +86,8 @@ WHERE id = sqlc.arg(id);
 -- deterministic dictionary facets (countries, regions, cities, work_mode, skills,
 -- seniority, category, is_tech, requires_clearance, via_recruiter, equity, clearance_levels, perks, engagement, requirements_derived (reqextract), plus the synthetic enrichment
 -- facets posting_language,
--- employment_type, education_level, english_level, experience_years_min, all from
+-- employment_type, education_level, english_level, experience_years_min, and the stated
+-- hours_per_week_min/max, all from
 -- jobderive.Derive), the repost-identity role_fingerprint (internal/job/jobhash), and the
 -- company_slug (internal/dict/normalize). public_slug is deliberately NOT here, for the
 -- reason UpsertJob gives: it is a published URL, minted once, and a re-derive from a title
@@ -126,6 +127,8 @@ SET countries = COALESCE(sqlc.arg(countries)::text[], '{}'),
     education_level      = sqlc.arg(education_level),
     english_level        = sqlc.arg(english_level),
     experience_years_min = sqlc.arg(experience_years_min),
+    hours_per_week_min   = sqlc.arg(hours_per_week_min),
+    hours_per_week_max   = sqlc.arg(hours_per_week_max),
     role_fingerprint = sqlc.arg(role_fingerprint),
     company_slug     = sqlc.arg(company_slug),
     company_slug_folded = replace(sqlc.arg(company_slug), '-', ''),

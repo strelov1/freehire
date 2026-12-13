@@ -34,7 +34,3 @@ export const JOB_CHALLENGE_OPTIONS: SurveyOption[] = [
  *  note field is revealed only while this value is picked, and the server rejects a note
  *  sent without it. */
 export const JOB_CHALLENGE_OTHER = 'other';
-
-/** The answer that nothing is hard yet. Mirrors vocab.JobChallengeJustStarting: it stands
- *  alone, so picking it clears the rest and picking anything else clears it. */
-export const JOB_CHALLENGE_JUST_STARTING = 'just_starting';

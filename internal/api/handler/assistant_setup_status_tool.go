@@ -18,7 +18,7 @@ import (
 type setupFacts struct {
 	cvStorage bool
 	cvPresent bool
-	cvReading string // a resume.ExtractStatus* value, "" when none is recorded
+	cvReading resume.ExtractState // "" when none is recorded
 
 	specializations, skills, seniorities, workModes bool
 

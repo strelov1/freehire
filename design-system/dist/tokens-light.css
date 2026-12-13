@@ -24,6 +24,8 @@
   --brand-strong: #4c5c00; /** Darker brand tone for readable text/links. */
   --brand-muted: #e5eacd; /** Soft brand tint for chips/badges. */
   --brand-ring: #b2c248; /** Focus outline color on brand surfaces. */
+  --linkedin: #0a66c2; /** LinkedIn's brand blue, for the Sign in with LinkedIn button only: a provider's sign-in reads as theirs, not ours. Same in dark mode. */
+  --linkedin-strong: #004182; /** Hover tone of the LinkedIn button (LinkedIn's own darker blue). */
   --warning: oklch(0.769 0.188 70.08); /** Caution fill. The solid block that marks something as needing attention. */
   --warning-foreground: oklch(0.279 0.077 45.635); /** Text on the caution fill. */
   --warning-strong: oklch(0.555 0.163 48.998); /** Caution text and borders on the page background, where the fill is not legible. */

@@ -96,6 +96,9 @@ type CodeMailer interface {
 	// SendEmailChangedNotice tells the old address the account moved away; the one signal a
 	// hijacked member would still get. It never names the new address.
 	SendEmailChangedNotice(ctx context.Context, oldEmail string) error
+	// SendSignInCode mails a passwordless sign-in code. One text for a new and an existing
+	// account, so the mail itself does not tell whether the address is registered.
+	SendSignInCode(ctx context.Context, email, code string) error
 }
 
 // WithCodes enables the code-backed flows (verification, reset, email change).

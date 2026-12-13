@@ -114,14 +114,22 @@ func (q *Queries) CloseRelayedPostingsOfClosedTwin(ctx context.Context, arg Clos
 }
 
 const closeStaleUnseenUnprobeableJobs = `-- name: CloseStaleUnseenUnprobeableJobs :one
-WITH cand AS (
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = ANY($1::text[])
-      AND COALESCE(j.posted_at, j.created_at) < $2
-      AND a.last_seen_at < $3
+      AND a.last_seen_at < $2
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = ANY($1::text[])
+      AND COALESCE(j.posted_at, j.created_at) < $3
+      AND a.last_seen_at < $2
     ORDER BY j.id
     FOR NO KEY UPDATE OF j, a
 ), closed AS (
@@ -142,8 +150,8 @@ SELECT count(*) FROM closed
 
 type CloseStaleUnseenUnprobeableJobsParams struct {
 	Sources    []string           `json:"sources"`
-	Cutoff     pgtype.Timestamptz `json:"cutoff"`
 	SeenCutoff pgtype.Timestamptz `json:"seen_cutoff"`
+	Cutoff     pgtype.Timestamptz `json:"cutoff"`
 }
 
 // The same age rule as CloseStaleUnsignalledJobs, for a source that IS re-crawled but
@@ -170,8 +178,18 @@ type CloseStaleUnseenUnprobeableJobsParams struct {
 // statement above does.
 //
 // last_seen_at is job_activity's; locking and freshness recheck: see CloseUnseenJobs.
+//
+// Split into hit and cand like CloseUnseenJobsForBoards, and for the same reason: a locking scan
+// cannot be index-only. As one locking scan the planner ANDed a bitmap of every row of these
+// sources (closed ones included) with one of every aged open posting (millions), the bitmap went
+// lossy, and each run re-read ~8 GB of jobs heap on prod. hit, with no lock, walks only these
+// sources' open rows index-only on jobs_source_id_open_cover_idx (migration 0338) and keeps the
+// ones the crawl stopped listing; MATERIALIZED keeps the planner from folding it back. cand reads
+// and locks just those rows, applies the age rule (posted_at is not in the index) and repeats
+// every predicate so the lock's recheck of the latest row version still decides. Keep hit's jobs
+// filter on indexed columns, or every open row of these sources goes back to the heap.
 func (q *Queries) CloseStaleUnseenUnprobeableJobs(ctx context.Context, arg CloseStaleUnseenUnprobeableJobsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, closeStaleUnseenUnprobeableJobs, arg.Sources, arg.Cutoff, arg.SeenCutoff)
+	row := q.db.QueryRow(ctx, closeStaleUnseenUnprobeableJobs, arg.Sources, arg.SeenCutoff, arg.Cutoff)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -284,7 +302,7 @@ type LockRelayedPostingsOfClosedTwinRow struct {
 
 // The FIRST statement of the twin close, in the same transaction as the close. It finds each
 // relay's native twin by its dedup key (source, external_id) — one index lookup per spec on
-// jobs_source_extid_pattern_idx, never a normalize_job_url over closed rows, which has no
+// jobs_source_extid_seen_cover_idx, never a normalize_job_url over closed rows, which has no
 // index (0291 dropped it on purpose) and would scan the table once per run — and returns the
 // ids of relays whose twin is closed on EVIDENCE, with their jobs tuples locked FOR NO KEY
 // UPDATE in id order.

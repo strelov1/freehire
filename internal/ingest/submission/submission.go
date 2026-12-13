@@ -48,7 +48,7 @@ type Submission struct {
 	Remote       bool
 	Description  string
 	PostedAt     *time.Time
-	Status       string
+	Status       Status
 	ReviewReason string
 	ReviewedAt   *time.Time
 	// JobID is the minted job's id once the submission is approved (nil otherwise, and
@@ -191,12 +191,12 @@ func (s *Service) Approve(ctx context.Context, reviewerID, id int64) (Submission
 		return Submission{}, err
 	}
 	switch {
-	case sub.Status == statusPending:
+	case sub.Status == StatusPending:
 		sub, err = s.repo.ClaimForApproval(ctx, id, reviewerID)
 		if err != nil {
 			return Submission{}, err
 		}
-	case sub.Status == statusApproved && sub.JobID == nil:
+	case sub.Status == StatusApproved && sub.JobID == nil:
 		// Resume: already claimed by an earlier, interrupted call. Mint and attach below
 		// without claiming again.
 	default:
@@ -241,7 +241,7 @@ func (s *Service) Reject(ctx context.Context, reviewerID, id int64, reason strin
 	if err != nil {
 		return Submission{}, err
 	}
-	if sub.Status != statusPending {
+	if sub.Status != StatusPending {
 		return Submission{}, ErrAlreadyDecided
 	}
 	if blockDomain {
@@ -250,12 +250,15 @@ func (s *Service) Reject(ctx context.Context, reviewerID, id int64, reason strin
 	return s.repo.MarkRejected(ctx, id, reviewerID, reason)
 }
 
-// statusPending is the only status that can be approved or rejected; statusApproved is the
-// claimed-but-maybe-not-yet-attached state Approve resumes from. The closed vocabulary
-// lives in the migration's CHECK.
+// Status is a submission's moderation state; job_submissions.status is CHECK-constrained
+// to exactly these. StatusPending is the only status that can be approved or rejected;
+// StatusApproved is the claimed-but-maybe-not-yet-attached state Approve resumes from.
+type Status string
+
 const (
-	statusPending  = "pending"
-	statusApproved = "approved"
+	StatusPending  Status = "pending"
+	StatusApproved Status = "approved"
+	StatusRejected Status = "rejected"
 )
 
 // hostOf extracts the normalized host from a URL already known to parse (Validate, or a

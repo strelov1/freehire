@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
 )
@@ -48,6 +49,15 @@ func (oracleProber) probe(ctx context.Context, c httpClient, boardID string) (st
 	}
 	if n == 0 {
 		return "", 0, nil
+	}
+	// Oracle lists the tenant's default site for any unknown siteNumber, so a live listing does
+	// not prove the site exists. Ask the same site check the catalogue applies on insert: a site it
+	// refuses is an alias of the default site, not a new board, and must not reach addBoards
+	// (which stops the run on the first rejected insert).
+	if canon, ok := sources.NewOracle(c).(sources.BoardCanonicalizer); ok {
+		if _, err := canon.CanonicalBoard(ctx, boardID); err != nil {
+			n = 0
+		}
 	}
 	return "", n, nil
 }

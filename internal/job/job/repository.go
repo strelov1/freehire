@@ -85,6 +85,8 @@ func jobFromRow(r db.Job) (Job, error) {
 		EducationLevel:     r.EducationLevel,
 		EnglishLevel:       r.EnglishLevel,
 		ExperienceYearsMin: int4Ptr(r.ExperienceYearsMin),
+		HoursPerWeekMin:    int4Ptr(r.HoursPerWeekMin),
+		HoursPerWeekMax:    int4Ptr(r.HoursPerWeekMax),
 
 		ManualSalary: manualSalaryFromRow(r),
 		SourceSalary: sourceSalaryFromRow(r),

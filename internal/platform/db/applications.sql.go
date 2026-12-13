@@ -48,18 +48,28 @@ func (q *Queries) ClearApplicationProgressByID(ctx context.Context, arg ClearApp
 }
 
 const countOrphanedApplications = `-- name: CountOrphanedApplications :one
-SELECT count(*) FROM applications WHERE user_id = $1 AND job_id IS NULL
+SELECT count(*) AS "all",
+       count(*) FILTER (WHERE applied_at IS NOT NULL) AS applied,
+       count(*) FILTER (WHERE applied_at IS NOT NULL OR stage IS NOT NULL) AS board
+  FROM applications
+ WHERE user_id = $1 AND job_id IS NULL
 `
 
-// How many of the caller's applications have no posting left — see
-// ListOrphanedApplications. CountUserJobs is driven entirely FROM user_jobs, whose
-// rows cascade away with a deleted posting, so it never counts these; this is added
-// to its "all"/"applied"/"board" totals by the caller.
-func (q *Queries) CountOrphanedApplications(ctx context.Context, userID int64) (int64, error) {
+type CountOrphanedApplicationsRow struct {
+	All     int64 `json:"all"`
+	Applied int64 `json:"applied"`
+	Board   int64 `json:"board"`
+}
+
+// How many of the caller's applications have no posting left, per tab — see
+// ListOrphanedApplications, whose filter predicates these mirror. CountUserJobs is driven
+// entirely FROM user_jobs, whose rows cascade away with a deleted posting, so it never
+// counts these; each column is added to the matching total by the caller.
+func (q *Queries) CountOrphanedApplications(ctx context.Context, userID int64) (CountOrphanedApplicationsRow, error) {
 	row := q.db.QueryRow(ctx, countOrphanedApplications, userID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var i CountOrphanedApplicationsRow
+	err := row.Scan(&i.All, &i.Applied, &i.Board)
+	return i, err
 }
 
 const listAppliedCompanySlugs = `-- name: ListAppliedCompanySlugs :many
@@ -141,14 +151,18 @@ SELECT a.id, a.company_slug, a.role_title, a.applied_at, a.stage, a.notes, a.fol
   FROM applications a
  WHERE a.user_id = $1
    AND a.job_id IS NULL
+   AND ($2::text = 'all'
+        OR ($2::text = 'applied' AND a.applied_at IS NOT NULL)
+        OR ($2::text = 'board' AND (a.applied_at IS NOT NULL OR a.stage IS NOT NULL)))
  ORDER BY a.applied_at DESC NULLS LAST, a.id DESC
- LIMIT $2 OFFSET $3
+ LIMIT $4 OFFSET $3
 `
 
 type ListOrphanedApplicationsParams struct {
-	UserID int64 `json:"user_id"`
-	Limit  int32 `json:"limit"`
-	Offset int32 `json:"offset"`
+	UserID     int64  `json:"user_id"`
+	Filter     string `json:"filter"`
+	PageOffset int32  `json:"page_offset"`
+	PageLimit  int32  `json:"page_limit"`
 }
 
 type ListOrphanedApplicationsRow struct {
@@ -176,6 +190,11 @@ type ListOrphanedApplicationsRow struct {
 // The board reads these alongside the posting-backed rows and merges the two; they are
 // few by nature — one appears only when a posting a candidate applied to is deleted.
 //
+// Takes the tab filter and applies the rules ListUserJobs applies to posting-backed rows:
+// "applied" is applied_at IS NOT NULL and "board" is applied_at or stage set. An orphan has
+// no user_jobs row, so it carries no saved_at and never counts as saved. A row whose progress
+// was cleared (applied_at and stage both NULL) therefore stays under "all" only.
+//
 // Takes OFFSET as well as LIMIT so a caller paging the merged board (ListInteractions)
 // can advance past the first page of orphans instead of re-reading the same top-N rows
 // on every page. The query alone cannot fix that: ListInteractions is what divides the
@@ -184,7 +203,12 @@ type ListOrphanedApplicationsRow struct {
 // not ask at all when the page is already full. It handed the same window to both until
 // 2026-09-06, which returned up to 2*limit rows and skipped a window per page.
 func (q *Queries) ListOrphanedApplications(ctx context.Context, arg ListOrphanedApplicationsParams) ([]ListOrphanedApplicationsRow, error) {
-	rows, err := q.db.Query(ctx, listOrphanedApplications, arg.UserID, arg.Limit, arg.Offset)
+	rows, err := q.db.Query(ctx, listOrphanedApplications,
+		arg.UserID,
+		arg.Filter,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

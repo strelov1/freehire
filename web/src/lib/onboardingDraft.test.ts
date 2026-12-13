@@ -30,7 +30,16 @@ function draft(savedAt: number): OnboardingDraft {
     file: new Blob(['%PDF'], { type: 'application/pdf' }),
     fileName: 'cv.pdf',
     parse: { first_name: 'Ana', skills: ['go'] } as unknown as OnboardingParse,
-    answers: { where: 'remote' },
+    panel: {
+      role: 'backend',
+      level: 'senior',
+      skills: ['go'],
+      where: 'remote',
+      country: 'br',
+      region: '',
+      salaryMin: null,
+      currency: 'USD',
+    },
     savedAt,
   };
 }
@@ -42,7 +51,7 @@ describe('onboarding draft store', () => {
     await store.save(draft(1000));
     const got = await store.load(1000 + 60_000);
     expect(got?.fileName).toBe('cv.pdf');
-    expect(got?.answers).toEqual({ where: 'remote' });
+    expect(got?.panel.where).toBe('remote');
   });
 
   it('ignores and deletes a draft older than a started sign-up may take', async () => {
@@ -110,10 +119,8 @@ describe('onboarding draft store', () => {
 
 describe('arrivalAction', () => {
   const now = 10_000_000;
-  const done = { where: 'remote', role: 'any', challenge: [] as string[] } as const;
   const pending = (over: Partial<OnboardingDraft> = {}): OnboardingDraft => ({
     ...draft(now - 60_000),
-    answers: { ...done },
     pendingSignupAt: now - 60_000,
     ...over,
   });
@@ -159,8 +166,8 @@ describe('arrivalAction', () => {
     expect(arrivalAction(stale, { authenticated: true, accountCreatedAt: now, now })).toBe('discard');
   });
 
-  it('discards an unfinished draft for a signed-in visitor', () => {
-    const unfinished = pending({ answers: { where: 'remote' } });
-    expect(arrivalAction(unfinished, { authenticated: true, accountCreatedAt: now, now })).toBe('discard');
+  it('carries a draft with no CV — a search described in words', () => {
+    const words = pending({ file: null, parse: null });
+    expect(arrivalAction(words, { authenticated: true, accountCreatedAt: now, now })).toBe('carry');
   });
 });

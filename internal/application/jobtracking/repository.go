@@ -380,7 +380,8 @@ func (r *QueriesRepository) ListInteractions(
 	}
 
 	// Applications whose posting is gone: the query above is driven by user_jobs rows, which
-	// cascade away with the posting. Only the board, applied and all views include them.
+	// cascade away with the posting. Only the board, applied and all views include them, each
+	// under the same per-tab rule the posting-backed rows follow.
 	if filter == FilterBoard || filter == FilterApplied || filter == FilterAll {
 		orphanLimit := limit - int32(len(items))
 		if orphanLimit > 0 {
@@ -389,7 +390,7 @@ func (r *QueriesRepository) ListInteractions(
 				return nil, err
 			}
 			orphans, err := r.q.ListOrphanedApplications(ctx, db.ListOrphanedApplicationsParams{
-				UserID: userID, Limit: orphanLimit, Offset: orphanOffset,
+				UserID: userID, Filter: string(filter), PageLimit: orphanLimit, PageOffset: orphanOffset,
 			})
 			if err != nil {
 				return nil, err
@@ -468,7 +469,8 @@ func orphanedTracked(orphans []db.ListOrphanedApplicationsRow) []TrackedJob {
 //
 // CountUserJobs reads user_jobs, which cascades away with a posting, so it misses orphaned
 // applications. CountOrphanedApplications is added into "all", "applied" and "board" (the
-// filters ListInteractions merges orphans into) and left out of the rest.
+// filters ListInteractions merges orphans into), each by the column that applies that
+// filter's own rule, and left out of the rest.
 func (r *QueriesRepository) CountInteractions(ctx context.Context, userID int64) (Counts, error) {
 	row, err := r.q.CountUserJobs(ctx, userID)
 	if err != nil {
@@ -479,11 +481,11 @@ func (r *QueriesRepository) CountInteractions(ctx context.Context, userID int64)
 		return Counts{}, err
 	}
 	return Counts{
-		All:       row.All + orphaned,
+		All:       row.All + orphaned.All,
 		Viewed:    row.Viewed,
 		Saved:     row.Saved,
-		Applied:   row.Applied + orphaned,
-		Board:     row.Board + orphaned,
+		Applied:   row.Applied + orphaned.Applied,
+		Board:     row.Board + orphaned.Board,
 		Dismissed: row.Dismissed,
 	}, nil
 }
