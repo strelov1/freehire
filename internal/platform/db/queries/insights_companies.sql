@@ -88,11 +88,10 @@ FROM (
     ) boards ON boards.provider = jobs.source AND boards.board_key = lower(split_part(jobs.external_id, ':', 1))
     CROSS JOIN LATERAL (
         SELECT (closed_at IS NULL
-            AND NOT is_private
             AND source <> ALL (sqlc.arg('aggregators')::text[])
             AND created_at >= board_first_seen_at + interval '7 days') IS TRUE AS fresh
     ) f
-    WHERE company_slug <> '' AND duplicate_of IS NULL
+    WHERE company_slug <> '' AND duplicate_of IS NULL AND NOT is_private
     GROUP BY company_slug
     HAVING count(*) FILTER (WHERE closed_at IS NULL) > 0
         OR count(*) FILTER (WHERE LEAST(posted_at, created_at) <= sqlc.arg('prev_ts') AND (closed_at IS NULL OR closed_at > sqlc.arg('prev_ts'))) > 0

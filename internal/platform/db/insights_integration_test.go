@@ -699,6 +699,13 @@ func TestInsightsRollupsExcludePrivatePostings(t *testing.T) {
 		t.Fatalf("rebuild company stats: %v", err)
 	}
 	rebuildViews(t, ctx, q)
+	if err := q.DeleteAllInsightsCompanyGrowth(ctx); err != nil {
+		t.Fatalf("delete company growth: %v", err)
+	}
+	if _, err := materializeInsightsCompanyGrowth(q)(ctx, prev); err != nil {
+		t.Fatalf("rebuild company growth: %v", err)
+	}
+	growth, _ := companyGrowth(t, ctx, q, "acme")
 	if err := q.DeleteAllJobDailyStats(ctx); err != nil {
 		t.Fatalf("delete daily stats: %v", err)
 	}
@@ -738,6 +745,7 @@ func TestInsightsRollupsExcludePrivatePostings(t *testing.T) {
 		{"company acme open", int64(companyOpen)},
 		{"company acme added", int64(companyAdded)},
 		{"company acme views", views.Views},
+		{"company growth acme open_count", int64(growth.openCount)},
 		{"job daily stats added", int64(dailyAdded)},
 	} {
 		if c.got != 1 {
