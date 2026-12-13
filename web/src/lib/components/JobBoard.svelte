@@ -4,6 +4,7 @@
   import { BoardDrawer } from './boardDrawer.svelte';
   import { LoadOrder, type LoadVerdict } from './boardLoadOrder';
   import { fetchBoardRows } from './boardRows';
+  import { nearestColumn, scrollToColumn } from './boardScroll';
   import { BOARD_FILTERS, emptyColumns, listOrder, placeOnBoard, shownColumns } from './boardView';
   import { refreshAppliedCompanies } from '#lib/appliedCompanies.svelte.js';
   import { api } from '#lib/api.js';
@@ -129,20 +130,17 @@
     return latestLoad;
   }
 
-  function reloadIfStale(quiet: boolean, verdict: () => LoadVerdict): Promise<boolean> | undefined {
-    const state = verdict();
-    if (state === 'fresh') return;
-    if (state === 'superseded') return latestLoad;
-    return order.waitForWrites().then(() => (verdict() === 'superseded' ? latestLoad : load(quiet)));
-  }
-
   async function fetchBoard(quiet: boolean, verdict: () => LoadVerdict): Promise<boolean> {
     if (!quiet) status = 'loading';
     try {
       // Untracked, or the effect that starts the first load re-runs with the drawer.
       const target = untrack(() => drawer.item);
       const rows = await fetchBoardRows(target ?? undefined);
-      const reload = reloadIfStale(quiet, verdict);
+      const reload = order.stale(
+        verdict,
+        () => latestLoad,
+        () => load(quiet),
+      );
       if (reload) return reload;
       const opened = drawer.item;
       build(rows);
@@ -153,9 +151,14 @@
       }
       return true;
     } catch {
-      const reload = reloadIfStale(quiet, verdict);
+      const reload = order.stale(
+        verdict,
+        () => latestLoad,
+        () => load(quiet),
+      );
       if (reload) return reload;
-      if (!quiet) status = 'error';
+      // A quiet load that replaced a blocking one must end its loading state too.
+      if (!quiet || status === 'loading') status = 'error';
       return false;
     }
   }
@@ -467,27 +470,11 @@
   });
 
   function syncVisibleColumn() {
-    if (!boardRow) return;
-    const left = boardRow.getBoundingClientRect().left;
-    let nearest = Infinity;
-    for (const [index, column] of BOARD_COLUMNS.entries()) {
-      const section = boardRow.children[index];
-      if (!section) continue;
-      const rect = section.getBoundingClientRect();
-      const distance = Math.abs(rect.left - left);
-      if (distance < nearest) {
-        nearest = distance;
-        visibleColumn = column.id;
-      }
-    }
+    if (boardRow) visibleColumn = nearestColumn(boardRow) ?? visibleColumn;
   }
 
   function goToColumn(id: string) {
-    const index = BOARD_COLUMNS.findIndex((col) => col.id === id);
-    const section = boardRow?.children[index];
-    if (!boardRow || !section) return;
-    boardRow.scrollLeft += section.getBoundingClientRect().left - boardRow.getBoundingClientRect().left;
-    syncVisibleColumn();
+    if (boardRow && scrollToColumn(boardRow, id)) syncVisibleColumn();
   }
 
   // Back and Forward over the drawer's history entry (see BoardDrawer.follow).
@@ -504,13 +491,14 @@
     const card = rowWhere((i) => i.job?.public_slug === slug);
     if (refreshed && card) {
       // A filter that hides the new card would leave the success message unbacked.
-      if (filtering && !matchesFilters(card)) clearFilters();
+      if (filtering && !matchesFilters(card)) filters.setNow({ ...filters.value, q: '', attention: false, stage: '' });
       actionError = null;
       announce(format(s.added, { job: jobName(card) }));
     } else showError(s.addedNotShown);
-    // The first card replaces the empty state and its button, so focus the search field.
+    // The first card replaces the empty state and its button, so focus the search field,
+    // unless the reader has since opened a card.
     await tick();
-    (searchInput ?? emptyState)?.focus();
+    if (!drawer.item) (searchInput ?? emptyState)?.focus();
   }
 
   function openFollowUp(item: MyJob) {
@@ -521,7 +509,9 @@
   // of the row, and reloading the whole listing to learn one timestamp is noise —
   // the same optimistic treatment stage moves already get.
   function markChased(at: string) {
-    if (followUpItem) followUpItem.followed_up_at = at;
+    // The reload may have replaced the card the dialog was opened for; mark the live one.
+    const target = followUpItem && (rowWhere((i) => i.id === followUpItem?.id) ?? followUpItem);
+    if (target) target.followed_up_at = at;
   }
 </script>
 

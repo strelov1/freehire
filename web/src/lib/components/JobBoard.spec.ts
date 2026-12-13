@@ -224,6 +224,36 @@ describe('JobBoard — adding an application', () => {
     expect(picker.value).toBe('screening');
   });
 
+  it('leaves the loading state when a failed quiet refresh replaces a blocking one', async () => {
+    // A stage write fails while an addition is still resolving: the rollback starts a blocking
+    // reload, then the addition's quiet reload follows it. Both fail; the board must say so.
+    let release: (slug: string) => void = () => {};
+    trackApplication.mockRejectedValue(new Error('refused'));
+    let failBlocking: (e: Error) => void = () => {};
+    listMyJobs
+      .mockReturnValueOnce(new Promise((_, reject) => (failBlocking = reject)))
+      .mockRejectedValue(new Error('down'));
+    render(JobBoard, { initial: [application], view: 'list' });
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Add application' })[0] as HTMLElement);
+    resolveJd.mockReturnValueOnce(new Promise<string>((r) => (release = r)));
+    await fireEvent.input(screen.getByLabelText(/Link to the job posting/), {
+      target: { value: 'https://jobs.example.test/a-1' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to board' }));
+    await fireEvent.change(screen.getByRole('combobox', { name: /stage for Backend Engineer/i }), {
+      target: { value: 'interview' },
+    });
+    await waitFor(() => expect(listMyJobs).toHaveBeenCalledTimes(1));
+    release('a-1');
+    // The quiet reload starts and fails while the blocking one is still out; only then does
+    // the blocking one fail, and it defers to the newer result.
+    await waitFor(() => expect(listMyJobs).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 20));
+    failBlocking(new Error('down'));
+
+    expect(await screen.findByText("Couldn't load your board.")).toBeTruthy();
+  });
+
   it('clears an earlier refresh failure once a later addition shows up', async () => {
     listMyJobs.mockRejectedValueOnce(new Error('down'));
     render(JobBoard, { initial: [application] });

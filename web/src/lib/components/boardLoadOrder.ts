@@ -25,8 +25,17 @@ export class LoadOrder {
     };
   }
 
-  waitForWrites(): Promise<void> {
-    return this.#idle;
+  // The reload that replaces a stale response (once writes settle, unless a newer load has
+  // started by then), or undefined when the response is fresh.
+  stale(
+    verdict: () => LoadVerdict,
+    latest: () => Promise<boolean>,
+    reload: () => Promise<boolean>,
+  ): Promise<boolean> | undefined {
+    const state = verdict();
+    if (state === 'fresh') return;
+    if (state === 'superseded') return latest();
+    return this.#idle.then(() => (verdict() === 'superseded' ? latest() : reload()));
   }
 
   // Call when a write starts; the returned function ends it. Idempotent, so a write can end
