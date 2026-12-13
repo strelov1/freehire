@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/job/reqextract"
+	"github.com/strelov1/freehire/internal/platform/htmltext"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -14,26 +15,164 @@ const experienceCap = 50
 
 // ageNoise strips "years of age" / "years old" so an age requirement is not read
 // as an experience requirement.
-var ageNoise = regexp.MustCompile(`\d{1,2}\s*years?\s*(?:of age|old)`)
+var ageNoise = regexp.MustCompile(`\d{1,2}\s*\+?\s*years?\s*(?:of age|old)`)
 
 const (
-	employerSubject = `(?:we|our\s+(?:company|team)|the\s+(?:company|employer))`
-	employerYears   = `\d{1,2}\s*\+?\s*(?:years?|yrs?)`
+	// hs matches horizontal whitespace only so employer-age patterns never bridge
+	// across a line break or HTML block boundary (e.g. a heading ending in "our team"
+	// followed by an imperative instruction "Have 5+ years of experience").
+	hs               = `[ \t]+`
+	employerQual     = `(?:(?:over|more` + hs + `than|nearly|almost)` + hs + `)?`
+	durationQual     = `(?:(?:over|more` + hs + `than|nearly|almost|about|around|the` + hs + `past|the` + hs + `last|last)` + hs + `)?`
+	employerYears    = `\d{1,2}(?:[ \t]*(?:-|–|to)[ \t]*\d{1,2})?[ \t]*\+?[ \t]*(?:years?|yrs?)`
+	employerSingular = `(?:our` + hs + `(?:company|team)|the` + hs + `(?:company|employer))`
+	employerActivity = `(?:built|made|led|run|grown|sold|shipped|solved|invested|operated|served|delivered|developed|helped|worked|provided|created|designed|produced|manufactured|supplied|supported|partnered|trusted|pioneered|specialized|specialised|focused|innovated|thrived|succeeded|existed|competed|collaborated|expanded|scaled|transformed|powered|advised|consulted|maintained|managed|protected|secured|connected|enabled|empowered|shaped|crafted|engineered|architected|perfected|established|backed|driven|remained|stayed|continued|flourished|prospered|excelled)`
 )
 
-// employerAge masks only years attributed to the employer. Keep the object of
-// "we have" adjacent, since "we have an opening for a developer with 5 years"
-// describes the candidate. A duration needs an employer activity in the same
-// clause, and an introductory figure needs a company verb such as "we help".
-var employerAge = regexp.MustCompile(`\b(?:` + strings.Join([]string{
-	`(?:an?|the)\s+(?:[a-z-]+\s+){0,4}company\s+(?:with|of|having)\s+` +
-		`(?:(?:over|more than|nearly)\s+)?` + employerYears,
-	employerSubject + `\s+(?:have|has|had|boasts?|brings?|offers?|provides?)\s+(?:over\s+)?` + employerYears,
-	employerSubject + `\s+(?:have|has|had)\s+(?:been|built|made|led|run|[a-z]+ed)\s+` +
-		`(?:[a-z-]+[ \t]+){0,6}for\s+(?:over|more than|the past|the last|last)\s+` + employerYears,
-	`with\s+(?:over\s+)?` + employerYears + `\s+of\s+(?:industry\s+)?experience,\s+` +
-		`(?:we|our company|our team)\s+(?:helps?|builds?|develops?|delivers?|provides?|serves?|offers?)`,
-}, "|") + `)\b`)
+// Employer-age matchers mask only years attributed to the employer. Keep the object
+// of "we have" adjacent, since "we have an opening for a developer with 5 years"
+// describes the candidate. Subject-verb number stays aligned and whitespace stays on
+// one line so imperative instructions ("Join our team\nHave 5+ years") survive.
+// Durations use a curated activity list rather than a wildcard participle so hiring
+// requirements ("we have asked for 5+ years") survive, and introductory figures require
+// a clause start so "for candidates with 5+ years of experience, we offer..." survives.
+var (
+	reEmployerCompany = regexp.MustCompile(`\b(?:an?|the)` + hs + `(?:[a-z][a-z0-9-]*,?` + hs + `){0,4}company` + hs +
+		`(?:with|of|having)` + hs + employerQual + employerYears + `\b`)
+
+	reEmployerPossession = regexp.MustCompile(`\b(?:we` + hs + `(?:have|had|boast|bring|offer|provide)|` +
+		employerSingular + hs + `(?:has|had|boasts|brings|offers|provides))` + hs +
+		employerQual + employerYears + `\b`)
+
+	reEmployerDuration = regexp.MustCompile(`\b(?:we(?:['’]ve|` + hs + `(?:have|had))|` +
+		employerSingular + hs + `(?:has|had))` + hs +
+		`(?:been|` + employerActivity + `)(?:` + hs + `[a-z][a-z0-9'-]*){0,6}` + hs +
+		`for` + hs + durationQual + employerYears + `\b`)
+
+	reEmployerIntro = regexp.MustCompile(`\bwith` + hs + employerQual + employerYears + hs +
+		`of` + hs + `(?:(?:industry|combined|market|proven|domain)` + hs + `)?experience,` + hs +
+		`(?:we` + hs + `(?:help|build|develop|deliver|provide|serve|offer)|` +
+		employerSingular + hs + `(?:helps|builds|develops|delivers|provides|serves|offers))\b`)
+
+	reEmployerLeadDuration = regexp.MustCompile(`\bfor` + hs + durationQual + employerYears + `,` + hs +
+		`(?:we(?:['’]ve|` + hs + `(?:have|had))|` + employerSingular + hs + `(?:has|had))` + hs +
+		`(?:been|` + employerActivity + `)\b`)
+
+	// reSubjectPreposition rejects a singular employer noun that is the object of a
+	// preposition modifying a candidate subject ("the ideal candidate for our team has 5+ years").
+	reSubjectPreposition = regexp.MustCompile(`\b(?:for|on|in|at|of|to|with|from|into|joining|join|leading|representing|supporting|within)` + hs + `$`)
+
+	// reNonEmployerDuration rejects a "been ..." or role-scoped clause that states a
+	// hiring search, instruction, or requirement rather than operating history.
+	reNonEmployerDuration = regexp.MustCompile(`\b(?:looking|searching|seeking|asking|asked|requesting|requested|requiring|required|hoping|waiting|aiming|targeting|budgeting|instructed|instructing|instructions?|role|position|vacancy|opening)\b`)
+
+	// reExperienceTail rejects a "for <N years>" duration when followed by "of ... experience",
+	// which states required experience ("designed this role for 5+ years of experience"),
+	// not how long the employer has operated.
+	reExperienceTail = regexp.MustCompile(`^(?:` + hs + `of(?:` + hs + `[a-z0-9+/.-]+){0,3})?` + hs + `experience\b`)
+
+	// reCandidateObject rejects an introductory "With N years of experience, we <verb> ..."
+	// when the verb addresses the candidate or introduces instructions/perks rather than
+	// the company's product or customers.
+	reCandidateObject = regexp.MustCompile(`^` + hs + `(?:(?:[a-z-]+` + hs + `){0,2}(?:you|your|candidates?|applicants?|instructions?|onboarding|mentorship|relocation|equity|benefits|salary|salaries|compensation|bonus)|competitive)\b`)
+)
+
+// experienceText returns the description lowercased as plain text with preferred
+// sections and optional clauses blanked. MaskPreferred runs first while HTML headings
+// remain intact; HTML is then rendered to plain text so inline tags like <strong>
+// cannot split employer-age phrases while block elements preserve line boundaries.
+func experienceText(description string) string {
+	s := reqextract.MaskPreferred(description)
+	if reHTMLTag.MatchString(s) {
+		s = htmltext.ToTextFull(joinSourceLines(s))
+	} else if strings.ContainsRune(s, '&') {
+		s = htmltext.ToTextFull(s)
+	}
+	s = strings.ReplaceAll(s, "\u00a0", " ")
+	return maskOptionalClauses(strings.ToLower(s))
+}
+
+// maskEmployerAge blanks year figures attributed to the employer while preserving
+// candidate requirements and punctuation boundaries.
+func maskEmployerAge(s string) string {
+	s = maskMatches(s, reEmployerCompany, nil)
+	s = maskMatches(s, reEmployerPossession, func(start, _ int) bool {
+		return !reSubjectPreposition.MatchString(s[:start])
+	})
+	s = maskMatches(s, reEmployerDuration, func(start, end int) bool {
+		if reSubjectPreposition.MatchString(s[:start]) {
+			return false
+		}
+		if reNonEmployerDuration.MatchString(s[start:end]) {
+			return false
+		}
+		return !reExperienceTail.MatchString(s[end:])
+	})
+	s = maskMatches(s, reEmployerIntro, func(start, end int) bool {
+		return atClauseStart(s, start) && !reCandidateObject.MatchString(s[end:])
+	})
+	s = maskMatches(s, reEmployerLeadDuration, func(start, end int) bool {
+		if !atClauseStart(s, start) {
+			return false
+		}
+		tail := s[end:]
+		if nl := strings.IndexByte(tail, '\n'); nl >= 0 {
+			tail = tail[:nl]
+		}
+		return !reNonEmployerDuration.MatchString(tail)
+	})
+	return s
+}
+
+func maskMatches(s string, re *regexp.Regexp, shouldMask func(start, end int) bool) string {
+	locs := re.FindAllStringIndex(s, -1)
+	if len(locs) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	changed := false
+	for _, loc := range locs {
+		if shouldMask != nil && !shouldMask(loc[0], loc[1]) {
+			continue
+		}
+		if !changed {
+			b.Grow(len(s))
+			changed = true
+		}
+		b.WriteString(s[last:loc[0]])
+		b.WriteString(reqextract.BlankWords(s[loc[0]:loc[1]]))
+		last = loc[1]
+	}
+	if !changed {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+// atClauseStart reports whether offset pos in s begins a sentence, line, or
+// punctuation-delimited clause (ignoring horizontal spaces and a line-leading bullet).
+func atClauseStart(s string, pos int) bool {
+	i := pos
+	for i > 0 && (s[i-1] == ' ' || s[i-1] == '\t') {
+		i--
+	}
+	if i == 0 {
+		return true
+	}
+	switch s[i-1] {
+	case '\n', '.', '!', '?', ';', ':':
+		return true
+	case '-', '*':
+		j := i - 1
+		for j > 0 && (s[j-1] == ' ' || s[j-1] == '\t') {
+			j--
+		}
+		return j == 0 || s[j-1] == '\n'
+	}
+	return false
+}
 
 // reRangeYears captures the low end of an "N-M years" range; rePlainYears captures
 // "N years" / "N+ years" / "N yrs". Both require the number to sit next to a
@@ -80,7 +219,7 @@ func statesNoExperience(s string) bool {
 // to 0 — the entry-level population states its requirement in prose rather than
 // as a figure, and reading digits alone left it indistinguishable from silence.
 func ExperienceYearsMin(description string) *int {
-	s := ageNoise.ReplaceAllString(hardRequirementText(description), " ")
+	s := ageNoise.ReplaceAllString(experienceText(description), " ")
 	best := -1
 	// Zero is the smallest value the walk below can reach, so seeding it also settles
 	// precedence: an explicit statement outranks any figure mentioned elsewhere, which
@@ -88,7 +227,7 @@ func ExperienceYearsMin(description string) *int {
 	if statesNoExperience(s) {
 		best = 0
 	}
-	s = employerAge.ReplaceAllStringFunc(s, reqextract.BlankWords)
+	s = maskEmployerAge(s)
 	consider := func(re *regexp.Regexp) {
 		for _, m := range re.FindAllStringSubmatch(s, -1) {
 			n, err := strconv.Atoi(m[1])
