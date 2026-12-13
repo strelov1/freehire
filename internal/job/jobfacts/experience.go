@@ -3,6 +3,8 @@ package jobfacts
 import (
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/strelov1/freehire/internal/job/reqextract"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
@@ -37,8 +39,7 @@ const (
 // requirements ("we have asked for 5+ years") survive, and introductory figures require
 // a clause start so "for candidates with 5+ years of experience, we offer..." survives.
 var (
-	reEmployerCompany = regexp.MustCompile(`\b(?:an?|the)` + hs + `(?:[a-z][a-z0-9-]*,?` + hs + `){0,4}company` + hs +
-		`(?:with|of|having)` + hs + employerQual + employerYears + `\b`)
+	reEmployerCompany = regexp.MustCompile(`\bcompany` + hs + `(?:with|of|having)` + hs + employerQual + employerYears + `\b`)
 
 	reEmployerPossession = regexp.MustCompile(`\b(?:we` + hs + `(?:have|had|boast|bring|offer|provide)|` +
 		employerSingular + hs + `(?:has|had|boasts|brings|offers|provides))` + hs +
@@ -57,6 +58,12 @@ var (
 	reEmployerLeadDuration = regexp.MustCompile(`\bfor` + hs + durationQual + employerYears + `,` + hs +
 		`(?:we(?:['’]ve|` + hs + `(?:have|had))|` + employerSingular + hs + `(?:has|had))` + hs +
 		`(?:been|` + employerActivity + `)\b`)
+
+	// reEmployerCompanyLead matches an explicit employer attribution immediately
+	// before "(a|an|the) ... company with/of/having N years", such as a copula
+	// ("X is a B2B SaaS company with 15 years"), "as a ... company", or an appositive
+	// delimiter ("Acme, a B2B SaaS company with 15 years").
+	reEmployerCompanyLead = regexp.MustCompile(`(?:(?:\b(?:is|are|was|were|be|been|being|remains?|became|becomes|as)|['’](?:s|re))` + hs + `|(?:,|—|–|\()[ \t]*|` + hs + `-` + hs + `)$`)
 
 	// reSubjectPreposition rejects a singular employer noun that is the object of a
 	// preposition modifying a candidate subject ("the ideal candidate for our team has 5+ years").
@@ -95,7 +102,13 @@ func experienceText(description string) string {
 // maskEmployerAge blanks year figures attributed to the employer while preserving
 // candidate requirements and punctuation boundaries.
 func maskEmployerAge(s string) string {
-	s = maskMatches(s, reEmployerCompany, nil)
+	s = maskMatches(s, reEmployerCompany, func(start, _ int) bool {
+		artStart, ok := companyArticleStart(s, start)
+		if !ok || reSubjectPreposition.MatchString(s[:artStart]) {
+			return false
+		}
+		return atClauseStart(s, artStart) || reEmployerCompanyLead.MatchString(s[:artStart])
+	})
 	s = maskMatches(s, reEmployerPossession, func(start, _ int) bool {
 		return !reSubjectPreposition.MatchString(s[:start])
 	})
@@ -149,6 +162,64 @@ func maskMatches(s string, re *regexp.Regexp, shouldMask func(start, end int) bo
 	}
 	b.WriteString(s[last:])
 	return b.String()
+}
+
+// companyArticleStart finds the nearest article ("a", "an", "the") introducing
+// "company" at companyStart across up to 4 horizontal-space-separated modifier
+// tokens on the same line. Walking back from "company" avoids letting an earlier
+// article in the clause ("the ideal candidate for the company ...") swallow the
+// intervening candidate subject and preposition.
+func companyArticleStart(s string, companyStart int) (int, bool) {
+	pos := companyStart
+	for mods := 0; mods <= 4; mods++ {
+		wsEnd := pos
+		for pos > 0 && (s[pos-1] == ' ' || s[pos-1] == '\t') {
+			pos--
+		}
+		if pos == wsEnd || pos == 0 {
+			return 0, false
+		}
+		tokEnd := pos
+		for pos > 0 && isCompanyWordChar(s[pos-1]) {
+			pos--
+		}
+		tok := s[pos:tokEnd]
+		if tok == "a" || tok == "an" || tok == "the" {
+			if pos > 0 {
+				r, _ := utf8.DecodeLastRuneInString(s[:pos])
+				if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '’' {
+					return 0, false
+				}
+			}
+			return pos, true
+		}
+		if mods == 4 || !isCompanyModifierToken(tok) {
+			return 0, false
+		}
+	}
+	return 0, false
+}
+
+func isCompanyWordChar(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == ',' || c == '_' || c == '\''
+}
+
+func isCompanyModifierToken(tok string) bool {
+	tok = strings.TrimSuffix(tok, ",")
+	if len(tok) == 0 || tok[0] < 'a' || tok[0] > 'z' {
+		return false
+	}
+	switch tok {
+	case "for", "on", "in", "at", "of", "to", "with", "from", "into", "within":
+		return false
+	}
+	for i := 1; i < len(tok); i++ {
+		c := tok[i]
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
+			return false
+		}
+	}
+	return true
 }
 
 // atClauseStart reports whether offset pos in s begins a sentence, line, or

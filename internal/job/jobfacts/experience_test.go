@@ -10,6 +10,10 @@ func TestExperienceYearsMin_EmployerAgeAndCandidateRetention(t *testing.T) {
 	}{
 		// Bare durations and additional employer-age phrasings.
 		{"b2b company with experience", "X is a B2B SaaS company with 15 years of experience.", nil},
+		{"employer appositive company with experience", "Acme, a B2B SaaS company with 15 years of experience, is hiring.", nil},
+		{"employer subject copula company with experience", "The employer is a SaaS company with 15 years of experience.", nil},
+		{"employer as company with experience", "As a B2B SaaS company with 15 years of experience, we build developer tools.", nil},
+		{"employer leading company with experience", "We are a leading software company with 15 years of experience.", nil},
 		{"company history more than", "We have more than 20 years of experience building network equipment.", nil},
 		{"employer bare duration", "We have been building network equipment for 15 years.", nil},
 		{"employer b2b bare duration", "We have been building B2B SaaS products for 15 years.", nil},
@@ -31,6 +35,15 @@ func TestExperienceYearsMin_EmployerAgeAndCandidateRetention(t *testing.T) {
 		{"html nbsp inside employer age", "<p>Our company has 15&nbsp;years of experience in the market.</p>", nil},
 		{"html employer age with requirement and preferred", "<p>Our <b>company</b> has <strong>20+ years</strong> of experience.</p><h3>Requirements</h3><ul><li>3+ years of Go</li></ul><h3>Nice to have</h3><ul><li>1 year of Rust</li></ul>", ptr(3)},
 		{"html bold no experience", "<p><strong>No prior experience</strong> is required.</p>", ptr(0)},
+
+		// Candidate clauses referencing the company must keep candidate years.
+		{"come to the company with experience", "You must come to the company with 5+ years of software development experience.", ptr(5)},
+		{"candidate coming to the company", "A candidate coming to the company with 5+ years of experience will own the stack.", ptr(5)},
+		{"ideal candidate for the company", "The ideal candidate for the company with 5+ years of experience.", ptr(5)},
+		{"enter the company with experience", "You must enter the company with 5+ years of software development experience.", ptr(5)},
+		{"join the company with experience", "You will join the company with 5+ years of backend experience.", ptr(5)},
+		{"come to modified company with experience", "You must come to the fast-growing company with 5+ years of software development experience.", ptr(5)},
+		{"employer history then come to the company", "X is a B2B SaaS company with 15 years of experience. You must come to the company with 5+ years of software development experience.", ptr(5)},
 
 		// Imperative candidate instructions must keep their years across line/block
 		// boundaries and when following employer nouns or introductory clauses.
