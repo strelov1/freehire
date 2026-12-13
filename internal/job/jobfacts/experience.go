@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/job/reqextract"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -14,6 +15,25 @@ const experienceCap = 50
 // ageNoise strips "years of age" / "years old" so an age requirement is not read
 // as an experience requirement.
 var ageNoise = regexp.MustCompile(`\d{1,2}\s*years?\s*(?:of age|old)`)
+
+const (
+	employerSubject = `(?:we|our\s+(?:company|team)|the\s+(?:company|employer))`
+	employerYears   = `\d{1,2}\s*\+?\s*(?:years?|yrs?)`
+)
+
+// employerAge masks only years attributed to the employer. Keep the object of
+// "we have" adjacent, since "we have an opening for a developer with 5 years"
+// describes the candidate. A duration needs an employer activity in the same
+// clause, and an introductory figure needs a company verb such as "we help".
+var employerAge = regexp.MustCompile(`\b(?:` + strings.Join([]string{
+	`(?:an?|the)\s+(?:[a-z-]+\s+){0,4}company\s+(?:with|of|having)\s+` +
+		`(?:(?:over|more than|nearly)\s+)?` + employerYears,
+	employerSubject + `\s+(?:have|has|had|boasts?|brings?|offers?|provides?)\s+(?:over\s+)?` + employerYears,
+	employerSubject + `\s+(?:have|has|had)\s+(?:been|built|made|led|run|[a-z]+ed)\s+` +
+		`(?:[a-z-]+[ \t]+){0,6}for\s+(?:over|more than|the past|the last|last)\s+` + employerYears,
+	`with\s+(?:over\s+)?` + employerYears + `\s+of\s+(?:industry\s+)?experience,\s+` +
+		`(?:we|our company|our team)\s+(?:helps?|builds?|develops?|delivers?|provides?|serves?|offers?)`,
+}, "|") + `)\b`)
 
 // reRangeYears captures the low end of an "N-M years" range; rePlainYears captures
 // "N years" / "N+ years" / "N yrs". Both require the number to sit next to a
@@ -60,7 +80,7 @@ func statesNoExperience(s string) bool {
 // to 0 — the entry-level population states its requirement in prose rather than
 // as a figure, and reading digits alone left it indistinguishable from silence.
 func ExperienceYearsMin(description string) *int {
-	s := ageNoise.ReplaceAllString(strings.ToLower(hardRequirementText(description)), " ")
+	s := ageNoise.ReplaceAllString(hardRequirementText(description), " ")
 	best := -1
 	// Zero is the smallest value the walk below can reach, so seeding it also settles
 	// precedence: an explicit statement outranks any figure mentioned elsewhere, which
@@ -68,6 +88,7 @@ func ExperienceYearsMin(description string) *int {
 	if statesNoExperience(s) {
 		best = 0
 	}
+	s = employerAge.ReplaceAllStringFunc(s, reqextract.BlankWords)
 	consider := func(re *regexp.Regexp) {
 		for _, m := range re.FindAllStringSubmatch(s, -1) {
 			n, err := strconv.Atoi(m[1])

@@ -166,6 +166,23 @@ func TestExperienceYearsMin(t *testing.T) {
 		{"age ignored", "Must be 18 years of age. 4+ years experience.", ptr(4)},
 		{"hyperbole capped out", "100 years of fun awaits you.", nil},
 
+		{"company with experience", "X is an international company with 20+ years of experience in developing modems.", nil},
+		{"company having experience", "A family-owned software company having nearly 12 years in business.", nil},
+		{"company history", "Our company has 15 years of experience in the market.", nil},
+		{"employer experience", "We have over 20 years of experience building network equipment.", nil},
+		{"employer duration", "We have been building network equipment for over 15 years.", nil},
+		{"company duration", "The company has served customers for the past 10 years.", nil},
+		{"employer introduction", "With 20+ years of experience, we help chipmakers solve hard problems.", nil},
+		{"team introduction", "With over 12 years of industry experience, our team builds modems.", nil},
+
+		{"requirement after history", "Our company has 15 years of experience in the market. You need 5+ years of Go experience.", ptr(5)},
+		{"shorter company history", "Our team has 2 years of experience. You need 5-7 years of Go experience.", ptr(5)},
+		{"opening for developer", "We have an opening for a developer with 5+ years of experience.", ptr(5)},
+		{"looking for experience", "We are looking for 5+ years of experience in backend development.", ptr(5)},
+		{"candidate expectation", "With 5+ years of experience, we expect you to own the service.", ptr(5)},
+		{"candidate experience", "The ideal candidate has 5+ years of experience.", ptr(5)},
+		{"candidate duration", "We need someone who has used Python for over 3 years.", ptr(3)},
+
 		// An entry-level posting states the requirement in prose, not as a figure.
 		// Reading only digits left that population indistinguishable from a posting
 		// that says nothing at all, so the filter could not reach it.
