@@ -26,6 +26,10 @@
   import { LazyDialog } from '#lib/lazyDialog.svelte.js';
   import { JobAutoApply } from './jobAutoApply.svelte';
   import { JobInteraction } from './jobInteraction.svelte';
+  import { JobCardActions } from './jobCardActions.svelte';
+  import { HiddenJobUndo } from './hiddenJobUndo.svelte';
+  import HiddenToast from './HiddenToast.svelte';
+  import { ensureDismissedLoaded, isDismissed } from '#lib/dismissedJobs.svelte.js';
   import { JobContentTabs } from './jobContentTabs.svelte';
   import JobPeopleLinks from './JobPeopleLinks.svelte';
   import JobPostingMeta from './JobPostingMeta.svelte';
@@ -60,6 +64,12 @@
 
   // The signed-in user's interaction with this job (see JobInteraction).
   const tracking = new JobInteraction(() => job);
+  const hiddenUndo = new HiddenJobUndo();
+  const hideAction = new JobCardActions(
+    () => job.public_slug,
+    () => api.unsaveJob,
+    () => hiddenUndo.onHide,
+  );
   // Signed-out gate: the "Apply" click offers sign-in before opening the posting.
   let showSignInPrompt = $state(false);
   let mobileSignInFeedback: HTMLDivElement | undefined = $state();
@@ -121,6 +131,7 @@
     directApplied = false;
     if (!isAuthenticated()) return; // effects run client-only, so no browser guard needed
     untrack(ensureAppliedCompaniesLoaded);
+    untrack(ensureDismissedLoaded);
     if (job.direct_apply) {
       api
         .getDirectApplyForm(slug)
@@ -212,6 +223,9 @@
     saved,
     onSaveClick,
     onReportClick,
+    onHide: hideAction.hide,
+    hiding: hideAction.hiding,
+    hidden: isDismissed(job.public_slug),
     applyUrl: cta.autoApply?.leads || cta.autoApply?.chat ? job.apply_url || job.url : null,
     applyLabel: cta.external.label,
     onApplyClick,
@@ -496,3 +510,6 @@
 {/if}
 
 <JobScrollPadding {closed} signInPrompt={showSignInPrompt} feedbackEl={mobileSignInFeedback} />
+{#if hiddenUndo.pending}
+  <HiddenToast onUndo={() => void hiddenUndo.undo()} onClose={hiddenUndo.close} />
+{/if}

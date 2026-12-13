@@ -50,6 +50,7 @@ vi.mock('#lib/api.js', () => ({
   api: {
     markJobApplied,
     listAppliedCompanySlugs,
+    listDismissedSlugs: async () => [],
     listSavedSlugs,
     getProfile,
     getDirectApplyForm,

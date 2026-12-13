@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ExternalLink, Flag } from '@lucide/svelte';
+  import { ExternalLink, EyeOff, Flag } from '@lucide/svelte';
   import { Button } from '#lib/ui/index.js';
   import JobSaveButton from './JobSaveButton.svelte';
   import JobShareButton from './JobShareButton.svelte';
@@ -15,6 +15,9 @@
     applyUrl,
     applyLabel,
     onApplyClick,
+    onHide,
+    hiding,
+    hidden = false,
   }: {
     slug: string;
     title: string;
@@ -27,6 +30,9 @@
     applyUrl: string | null;
     applyLabel: string;
     onApplyClick: (event: MouseEvent) => void;
+    onHide: (() => void) | undefined;
+    hiding: boolean;
+    hidden?: boolean;
   } = $props();
 </script>
 
@@ -59,6 +65,21 @@
          weigh as much as Apply. The accessible name stays on the button. -->
     <span class="sr-only">Report</span>
   </Button>
+  {#if onHide && !hidden}
+    <button
+      type="button"
+      onclick={onHide}
+      disabled={hiding}
+      aria-label="Hide this job"
+      title="Not interested — hide this job"
+      class={[
+        'grid shrink-0 place-items-center rounded-lg border border-transparent text-muted-foreground transition hover:border-border hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50',
+        iconOnly ? 'size-11' : 'size-8',
+      ]}
+    >
+      <EyeOff class="size-3.5" aria-hidden="true" />
+    </button>
+  {/if}
   <JobSaveButton {saved} onclick={onSaveClick} className={iconOnly ? 'size-11 px-0' : ''} {iconOnly} />
   <JobShareButton {slug} {title} />
   <!-- The link out, phone only. Below lg the sticky bottom bar belongs to auto-apply
