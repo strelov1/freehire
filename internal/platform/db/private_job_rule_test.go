@@ -147,6 +147,53 @@ func TestEveryOpenCatalogueReadExcludesPrivateJobs(t *testing.T) {
 	}
 }
 
+// computeRollupExemptions names every Compute* statement that reads jobs and may
+// legitimately see a private posting, with the reason it may. It is checked the same three
+// ways as privatePredicateExemptions.
+var computeRollupExemptions = map[string]string{}
+
+// TestEveryComputeRollupExcludesPrivateJobs extends the rule to the rollups behind the
+// public insights pages. They scope "open" inside an aggregate, count(*) FILTER (WHERE
+// closed_at IS NULL), which scopesToOpenPostings deliberately does not read as a
+// restriction, so TestEveryOpenCatalogueReadExcludesPrivateJobs never saw them and a pasted
+// JD went on raising public role, skill, velocity and company counts. A rollup is a public
+// figure whether or not its SQL says "open", so the population here is by name: every
+// Compute* statement that reads jobs.
+func TestEveryComputeRollupExcludesPrivateJobs(t *testing.T) {
+	var queries []jobsQuery
+	for _, q := range allNamedJobsQueries(t) {
+		if strings.HasPrefix(q.name, "Compute") {
+			queries = append(queries, q)
+		}
+	}
+	seen := make(map[string]bool, len(queries))
+	for _, q := range queries {
+		seen[q.name] = true
+		reason, exempt := computeRollupExemptions[q.name]
+		switch {
+		case q.hasPrivatePredicate && exempt:
+			t.Errorf("%s: %s carries NOT is_private and is also exempted (%q) — drop the exemption, "+
+				"the statement no longer needs one", q.file, q.name, reason)
+		case q.hasPrivatePredicate, exempt:
+		default:
+			t.Errorf("%s: %s is a rollup over jobs without NOT is_private. A private posting is one "+
+				"user's pasted JD (internal/job/privatejob) and must not move a public figure. Add the "+
+				"clause, or name the statement in computeRollupExemptions with the reason it may see one.",
+				q.file, q.name)
+		}
+	}
+	for name, reason := range computeRollupExemptions {
+		if !seen[name] {
+			t.Errorf("computeRollupExemptions[%q] (%q) matches no Compute statement that reads jobs — "+
+				"it was renamed, deleted, or the detector no longer sees it", name, reason)
+		}
+	}
+	if len(queries) < 20 {
+		t.Errorf("only %d Compute statements matched as reading jobs, expected at least 20 — "+
+			"allNamedJobsQueries has probably drifted from how the queries are written", len(queries))
+	}
+}
+
 // TestScopesToOpenPostings pins the detector against the four shapes that mean something
 // other than "restrict this read to open postings", each taken from a live statement.
 func TestScopesToOpenPostings(t *testing.T) {
