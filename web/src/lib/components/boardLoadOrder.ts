@@ -13,6 +13,7 @@ export class LoadOrder {
   #pending = 0;
   #idle = Promise.resolve();
   #finishWrites: (() => void) | undefined;
+  #drag: (() => void) | undefined;
 
   // Call when a reload is requested; the returned function judges its response on arrival.
   begin(): () => LoadVerdict {
@@ -36,6 +37,24 @@ export class LoadOrder {
     if (state === 'fresh') return;
     if (state === 'superseded') return latest();
     return this.#idle.then(() => (verdict() === 'superseded' ? latest() : reload()));
+  }
+
+  // A write applied in one step, such as a mark stamped after its own request succeeded.
+  writeNow(apply: () => void): void {
+    const done = this.beginWrite();
+    apply();
+    done();
+  }
+
+  // A card drag holds the board like a write from its first consider to its drop: a refresh
+  // that replaced the columns mid-drag would take the dragged card's placeholder with them.
+  drag(): void {
+    this.#drag ??= this.beginWrite();
+  }
+
+  drop(): void {
+    this.#drag?.();
+    this.#drag = undefined;
   }
 
   // Call when a write starts; the returned function ends it. Idempotent, so a write can end

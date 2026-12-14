@@ -118,7 +118,7 @@ const added = (id: string, slug: string, title: string): MyJob =>
 async function addByLink(slug: string) {
   resolveJd.mockResolvedValueOnce(slug);
   await fireEvent.click(screen.getAllByRole('button', { name: 'Add application' })[0] as HTMLElement);
-  await fireEvent.input(screen.getByLabelText(/Link to the job posting/), {
+  await fireEvent.input(await screen.findByLabelText(/Link to the job posting/), {
     target: { value: `https://jobs.example.test/${slug}` },
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Add to board' }));
@@ -232,6 +232,57 @@ describe('JobBoard — adding an application', () => {
     expect(screen.getByRole('button', { name: 'Chase again' })).toBeTruthy();
   });
 
+  it('keeps a chase recorded after the board refresh has landed', async () => {
+    const silent = { ...application, silence_state: 'silent', days_silent: 12 } as MyJob;
+    const card = added('app-2', 'a-1', 'Role A');
+    const refresh = Promise.withResolvers<{ items: MyJob[] }>();
+    listMyJobs.mockReturnValueOnce(refresh.promise);
+    getFollowUpDraft.mockResolvedValue({ subject: 'Following up', body: 'Hello', days_silent: 12 });
+    recordFollowUp.mockResolvedValue(undefined);
+    render(JobBoard, { initial: [silent], view: 'list' });
+
+    await addByLink('a-1');
+    await fireEvent.click(screen.getByRole('button', { name: /^Backend Engineer/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Follow up' }));
+    refresh.resolve({ items: [silent, card] });
+    expect(await screen.findByText('Role A')).toBeTruthy();
+    await fireEvent.click(await screen.findByRole('link', { name: 'Gmail' }));
+
+    expect(await screen.findByRole('button', { name: 'Chase again' })).toBeTruthy();
+    expect(listMyJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds a refresh that lands mid-drag until the card is dropped', async () => {
+    const card = added('app-2', 'a-1', 'Role A');
+    const refresh = Promise.withResolvers<{ items: MyJob[] }>();
+    listMyJobs
+      .mockReturnValueOnce(refresh.promise)
+      .mockResolvedValueOnce({ items: [{ ...application, stage: 'offer' }, card] });
+    trackApplication.mockResolvedValue(undefined);
+    render(JobBoard, { initial: [application] });
+    const zone = (name: string) =>
+      screen.getByRole('region', { name }).querySelector('.overflow-y-auto') as HTMLElement;
+    const drag = (name: string, kind: string, items: MyJob[], trigger: string) =>
+      fireEvent(zone(name), new CustomEvent(kind, { detail: { items, info: { trigger } } }));
+
+    await addByLink('a-1');
+    await waitFor(() => expect(listMyJobs).toHaveBeenCalledTimes(1));
+    await drag('Offer', 'consider', [application], 'draggedEntered');
+    await drag('Applied', 'consider', [], 'draggedLeft');
+    // The stale rows arrive while the card hangs over Offer: they must not put it back.
+    refresh.resolve({ items: [application, card] });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(within(screen.getByRole('region', { name: 'Offer' })).getByText('Backend Engineer')).toBeTruthy();
+    expect(listMyJobs).toHaveBeenCalledTimes(1);
+
+    await drag('Offer', 'finalize', [application], 'droppedIntoZone');
+    await drag('Applied', 'finalize', [], 'droppedIntoAnother');
+    expect(trackApplication).toHaveBeenCalledWith('app-1', { stage: 'offer' });
+    expect(await screen.findByText('Role A')).toBeTruthy();
+    expect(listMyJobs).toHaveBeenCalledTimes(2);
+    expect(within(screen.getByRole('region', { name: 'Offer' })).getByText('Backend Engineer')).toBeTruthy();
+  });
+
   it('leaves the loading state when a failed quiet refresh replaces a blocking one', async () => {
     // A stage write fails while an addition is still resolving: the rollback starts a blocking
     // reload, then the addition's quiet reload follows it. Both fail; the board must say so.
@@ -244,7 +295,7 @@ describe('JobBoard — adding an application', () => {
     render(JobBoard, { initial: [application], view: 'list' });
     await fireEvent.click(screen.getAllByRole('button', { name: 'Add application' })[0] as HTMLElement);
     resolveJd.mockReturnValueOnce(new Promise<string>((r) => (release = r)));
-    await fireEvent.input(screen.getByLabelText(/Link to the job posting/), {
+    await fireEvent.input(await screen.findByLabelText(/Link to the job posting/), {
       target: { value: 'https://jobs.example.test/a-1' },
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Add to board' }));

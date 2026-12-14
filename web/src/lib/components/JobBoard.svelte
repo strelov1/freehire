@@ -30,7 +30,6 @@
   import BoardList from './BoardList.svelte';
   import JobDrawer from './JobDrawer.svelte';
   import FollowUpDialog from './FollowUpDialog.svelte';
-  import AddApplicationDialog from './AddApplicationDialog.svelte';
   import BoardActionError from './BoardActionError.svelte';
   import BoardEmptyState from './BoardEmptyState.svelte';
   import States from './States.svelte';
@@ -87,7 +86,7 @@
   // The follow-up dialog is its own overlay, not a drawer tab: it is reached from
   // the card's silence badge and closes back to the board.
   let followUpItem = $state.raw<BoardItem | null>(null);
-  // The add-application dialog, mounted while open (see AddApplicationDialog).
+  // The add-application dialog, loaded and mounted on open.
   let adding = $state(false);
   // A write that failed and was rolled back. Shown as a pinned alert rather than beside the
   // board, because the drawer covers the viewport and a stage picked there fails there too.
@@ -125,6 +124,8 @@
   // `quiet` refreshes in place: the board stays drawn (and scrolled) while it reloads, and a
   // failed refresh leaves it standing rather than replacing it with the load error.
   function load(quiet = false): Promise<boolean> {
+    // A blocking load unmounts the board and any drag on it.
+    if (!quiet) order.drop();
     latestLoad = fetchBoard(quiet, order.begin());
     return latestLoad;
   }
@@ -149,7 +150,7 @@
     } catch {
       const reload = retry();
       if (reload) return reload;
-      // A quiet load that replaced a blocking one must end its loading state too.
+      // A quiet load that replaced a blocking one ends its loading state too.
       if (!quiet || status === 'loading') status = 'error';
       return false;
     }
@@ -209,6 +210,7 @@
 
   function onconsider(id: BoardColumnId, items: BoardItem[]) {
     dragging = true;
+    order.drag();
     columns[id] = items; // live preview during the drag
   }
 
@@ -221,6 +223,7 @@
         void persistMove(item, id);
       }
     }
+    order.drop();
   }
 
   // The application's own name, the way the card shows it — the posting can be gone.
@@ -317,11 +320,8 @@
   // via getTrackedApplication) and calls this only to report the outcome — the mutation on
   // drawer.item belongs here, the same division applyStage/setStage already draw for stage.
   function applyAutoApplyReview(decision: 'approved' | 'declined') {
-    if (drawer.item) {
-      const done = order.beginWrite();
-      drawer.item.auto_apply_status = decision;
-      done();
-    }
+    const item = drawer.item;
+    if (item) order.writeNow(() => (item.auto_apply_status = decision));
   }
 
   async function applyStage(item: BoardItem, stage: string) {
@@ -487,8 +487,7 @@
       actionError = null;
       announce(format(s.added, { job: jobName(card) }));
     } else showError(s.addedNotShown);
-    // The first card takes the empty state's button: focus left on <body> goes to the search
-    // field; focus the reader moved stays.
+    // Focus left on <body> (the empty state's button is gone) moves to the search field.
     await tick();
     const active = document.activeElement;
     if (!active || active === document.body) (searchInput ?? emptyState)?.focus();
@@ -502,13 +501,9 @@
   // of the row, and reloading the whole listing to learn one timestamp is noise —
   // the same optimistic treatment stage moves already get.
   function markChased(at: string) {
-    // A reload may have replaced the dialog's card: mark the live one, as a write so an
-    // older refresh cannot undo it.
+    // A reload may have replaced the dialog's card: mark the live one, as a write.
     const target = followUpItem && (rowWhere((i) => i.id === followUpItem?.id) ?? followUpItem);
-    if (!target) return;
-    const done = order.beginWrite();
-    target.followed_up_at = at;
-    done();
+    if (target) order.writeNow(() => (target.followed_up_at = at));
   }
 </script>
 
@@ -612,7 +607,9 @@
 {/if}
 
 {#if adding}
-  <AddApplicationDialog onclose={() => (adding = false)} onadded={onAdded} />
+  {#await import('./AddApplicationDialog.svelte') then { default: AddApplicationDialog }}
+    <AddApplicationDialog onclose={() => (adding = false)} onadded={onAdded} />
+  {/await}
 {/if}
 
 {#if followUpItem}
