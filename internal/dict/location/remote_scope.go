@@ -145,9 +145,10 @@ func excludedCountries(text string) []string {
 // spells differently ("Czechia", "Myanmar (Burma)", "Hong Kong SAR China").
 // Only unambiguous whole-country names belong here: the location dictionary
 // also resolves cities, subdivisions and parts of a country such as "england"
-// or "britain", and none of those may exclude a whole country.
+// or "great britain" (which leaves out Northern Ireland), and none of those may
+// exclude a whole country.
 var countryNameVariants = []string{
-	"czech republic", "myanmar", "burma", "north macedonia", "great britain",
+	"czech republic", "myanmar", "burma", "north macedonia",
 	"ivory coast", "cote d'ivoire", "côte d'ivoire", "hong kong", "macau", "macao",
 	"bosnia and herzegovina", "brunei darussalam", "united states of america",
 	"state of palestine",

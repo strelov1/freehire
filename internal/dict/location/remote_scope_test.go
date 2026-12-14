@@ -57,6 +57,9 @@ func TestExcludedCountriesFromDescription(t *testing.T) {
 		{"city is not a country", worldwide + " We are unable to accept applicants based in London.", nil},
 		{"beacon place is not a country", worldwide + " We are unable to accept applicants based in Pangyo.", nil},
 		{"part of the UK is not a country", worldwide + " We are unable to accept applicants based in England.", nil},
+		{"Great Britain is not the whole UK", worldwide + " We cannot accept applicants based in Great Britain.", nil},
+		{"United Kingdom", worldwide + " We cannot accept applicants based in the United Kingdom.", []string{"gb"}},
+		{"UK", worldwide + " We cannot accept applicants based in the UK.", []string{"gb"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
