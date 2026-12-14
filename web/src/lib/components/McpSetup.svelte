@@ -45,6 +45,7 @@
         note: 'Install the freehire plugin',
       },
       steps: [
+        'The plugin above and a custom connector are separate install options. After installing the plugin, connect its freehire connector and sign in to freehire; the steps below are for a custom connector instead.',
         'Open Settings, then Connectors.',
         'Choose Add custom connector.',
         'Name it freehire, paste the address, and choose Add, then sign in to freehire when asked.',
