@@ -150,7 +150,12 @@ func TestEveryOpenCatalogueReadExcludesPrivateJobs(t *testing.T) {
 // computeRollupExemptions names every Compute* statement that reads jobs and may
 // legitimately see a private posting, with the reason it may. It is checked the same three
 // ways as privatePredicateExemptions.
-var computeRollupExemptions = map[string]string{}
+var computeRollupExemptions = map[string]string{
+	// It reaches jobs only to drop applications to private postings, through NOT EXISTS over
+	// the application's posting so that a pruned posting (NULL job_id) stays in; the
+	// WHERE-clause detector reads only a literal NOT is_private.
+	"ComputeInsightsCompanyResponse": "excludes private postings via NOT EXISTS over the application's posting",
+}
 
 // TestEveryComputeRollupExcludesPrivateJobs extends the rule to the rollups behind the
 // public insights pages. They scope "open" inside an aggregate, count(*) FILTER (WHERE
