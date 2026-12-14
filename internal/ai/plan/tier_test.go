@@ -91,8 +91,8 @@ func TestAutoApplyIsMeteredAndProHasARealCeiling(t *testing.T) {
 		t.Fatal("pro auto-apply is unlimited — this is the one feature where pro carries a " +
 			"real daily ceiling, and without it the tier above sells nothing")
 	}
-	if pro.Limit != 3 {
-		t.Fatalf("pro auto-apply = %d a day, want 3", pro.Limit)
+	if pro.Limit != 10 {
+		t.Fatalf("pro auto-apply = %d a day, want 10", pro.Limit)
 	}
 
 	ultra := c.Allowance(TierUltra, FeatureAutoApply)

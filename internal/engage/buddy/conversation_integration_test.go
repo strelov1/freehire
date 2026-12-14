@@ -300,7 +300,7 @@ func TestOnlyTheRecipientAnswers(t *testing.T) {
 		t.Fatalf("unknown id: %v", err)
 	}
 	var status string
-	if err := pool.QueryRow(ctx, `SELECT status FROM conversations WHERE id = $1`, c.ID).Scan(&status); err != nil || status != messaging.StatusPending {
+	if err := pool.QueryRow(ctx, `SELECT status FROM conversations WHERE id = $1`, c.ID).Scan(&status); err != nil || messaging.Status(status) != messaging.StatusPending {
 		t.Fatalf("status = %q, %v", status, err)
 	}
 }

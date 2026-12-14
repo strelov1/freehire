@@ -46,6 +46,11 @@ is one piece of evidence at the grain of a CV bullet.
   appended **after** dated roles (empty company/title, highlights only) — they are not a
   titled job. A role-only row with empty company is a normal employment from import/edit,
   not that placeless path.
+- **Restore (the JSON profile import) is Import with the full achievement.** Same additive
+  matching, same ClaimKey dedup, so a bank can arrive in chunks and a repeat is a no-op. The
+  label is still the door's (cookie session → `AuthorCandidate`, key or MCP → `AuthorAgent`),
+  and the file's label can only LOWER it: `agent_inferred` or an unknown label in the file
+  lands as `agent_inferred`, so export → import cannot launder an inference into `manual`.
 - **`is_current` is never written by import.** A CV that still reads "Present" for a role
   the user has ended would otherwise resurrect it.
 - **Ownership is a `WHERE user_id = $1`.** An entry the caller does not own is reported as

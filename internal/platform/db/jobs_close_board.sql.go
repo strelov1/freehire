@@ -388,9 +388,18 @@ func (q *Queries) CloseUnseenJobByID(ctx context.Context, arg CloseUnseenJobByID
 }
 
 const closeUnseenJobsBySource = `-- name: CloseUnseenJobsBySource :one
-WITH cand AS (
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = $1
+      AND a.last_seen_at < $2
+      AND NOT (j.external_id LIKE ANY(COALESCE($3::text[], '{}')))
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = $1
@@ -435,7 +444,8 @@ type CloseUnseenJobsBySourceParams struct {
 // company-scoped CloseUnseenJobs cannot reach. cmd/ingest calls this ONLY after a zero-Failed run
 // of a fullCatalog provider (a truncated crawl, which such adapters surface as an error, would
 // otherwise mass-close everything it never reached); a partial run falls back to CloseUnseenJobs.
-// Locking and freshness recheck: see CloseUnseenJobs (jobs_close_unseen.sql).
+// Locking and freshness recheck, and the hit/cand split that keeps the unlocked prefilter
+// index-only: see CloseUnseenJobs (jobs_close_unseen.sql).
 func (q *Queries) CloseUnseenJobsBySource(ctx context.Context, arg CloseUnseenJobsBySourceParams) (int64, error) {
 	row := q.db.QueryRow(ctx, closeUnseenJobsBySource, arg.Source, arg.Cutoff, arg.SkippedBoardPatterns)
 	var count int64

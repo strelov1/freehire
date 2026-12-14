@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -32,6 +33,13 @@ func makeUltra(t *testing.T, pool *pgxpool.Pool, userID int64) {
 	}); err != nil {
 		t.Fatalf("make ultra: %v", err)
 	}
+}
+
+// proAutoApplyLimit is pro's daily auto-apply ceiling in the shipped configuration, the one
+// newAutoApplyEnqueueApp builds with. Reading it rather than writing the figure keeps these
+// tests about WHEN the ceiling refuses, not about what number it is this month.
+func proAutoApplyLimit() int {
+	return plan.DefaultConfig().Allowance(plan.TierPro, plan.FeatureAutoApply).Limit
 }
 
 // autoApplyUsedToday is how many units the ledger says this account has spent.
@@ -58,9 +66,11 @@ func TestAutoApply_ProIsRefusedPastItsDailyAllowance(t *testing.T) {
 	makePro(t, pool, user)
 	insertBaseCV(t, pool, user)
 
-	// Four DIFFERENT postings, so nothing is absorbed by the per-posting idempotency.
+	// One more DIFFERENT posting than the ceiling, so nothing is absorbed by the per-posting
+	// idempotency.
+	limit := proAutoApplyLimit()
 	allowed := 0
-	for i := range 4 {
+	for i := range limit + 1 {
 		slug := "capped-" + string(rune('a'+i))
 		seedEnqueueJob(t, pool, "greenhouse", slug)
 		resp := enqueueRequest(t, app, slug, cookie)
@@ -69,13 +79,13 @@ func TestAutoApply_ProIsRefusedPastItsDailyAllowance(t *testing.T) {
 			allowed++
 		}
 	}
-	if allowed != 3 {
-		t.Fatalf("%d of four auto-applies succeeded, want 3 — pro's ceiling is what the tier "+
+	if allowed != limit {
+		t.Fatalf("%d of %d auto-applies succeeded, want %d — pro's ceiling is what the tier "+
 			"above is sold on, so a ceiling that does not refuse leaves Ultra selling nothing",
-			allowed)
+			allowed, limit+1, limit)
 	}
-	if used := autoApplyUsedToday(t, pool, user); used != 3 {
-		t.Fatalf("spent %d, want 3 — a refused request must not be charged", used)
+	if used := autoApplyUsedToday(t, pool, user); used != limit {
+		t.Fatalf("spent %d, want %d — a refused request must not be charged", used, limit)
 	}
 }
 
@@ -158,8 +168,9 @@ func TestAutoApply_TheRefusalNamesTheFeatureAndItsFigures(t *testing.T) {
 	insertBaseCV(t, pool, user)
 
 	// Spend the day's allowance, then ask once more.
+	limit := proAutoApplyLimit()
 	var last *http.Response
-	for i := range 4 {
+	for i := range limit + 1 {
 		slug := "figures-" + string(rune('a'+i))
 		seedEnqueueJob(t, pool, "greenhouse", slug)
 		if last != nil {
@@ -189,9 +200,9 @@ func TestAutoApply_TheRefusalNamesTheFeatureAndItsFigures(t *testing.T) {
 		t.Fatalf("refusal names %q, want auto-apply — spending another auto-apply is what "+
 			"the caller has to do something about", body.Allowance.Feature)
 	}
-	if body.Allowance.Used != 3 || body.Allowance.Limit != 3 {
-		t.Fatalf("refusal reports used=%d limit=%d, want 3 and 3 — a refusal has to carry "+
-			"the same numbers a success reports", body.Allowance.Used, body.Allowance.Limit)
+	if body.Allowance.Used != limit || body.Allowance.Limit != limit {
+		t.Fatalf("refusal reports used=%d limit=%d, want %d and %d — a refusal has to carry "+
+			"the same numbers a success reports", body.Allowance.Used, body.Allowance.Limit, limit, limit)
 	}
 	// A refused PRO caller now has something to buy, which was not true when this refusal
 	// was written: the upgrade link was offered to the free tier alone, because there was

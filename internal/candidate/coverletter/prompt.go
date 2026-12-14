@@ -164,7 +164,7 @@ func requirementList(reqs []matchanalysis.Requirement) string {
 	for _, r := range reqs {
 		b.WriteString("- " + r.Text)
 		if r.Priority != "" {
-			b.WriteString(" (" + r.Priority + ")")
+			b.WriteString(" (" + string(r.Priority) + ")")
 		}
 		b.WriteString("\n")
 	}

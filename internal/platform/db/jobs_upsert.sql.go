@@ -210,14 +210,14 @@ reopened_dequeued AS (
     WHERE job_id IN (
         SELECT id FROM existing
         WHERE closed_at IS NOT NULL AND closed_reason = 'expired'
-          AND $39::date >= (now() AT TIME ZONE 'UTC')::date
+          AND $41::date >= (now() AT TIME ZONE 'UTC')::date
     )
 ),
 expired_queued AS (
     INSERT INTO search_delete_outbox (job_id)
     SELECT id FROM existing
     WHERE closed_at IS NULL AND NOT is_private
-      AND COALESCE($39::date, application_deadline) < (now() AT TIME ZONE 'UTC')::date
+      AND COALESCE($41::date, application_deadline) < (now() AT TIME ZONE 'UTC')::date
     ON CONFLICT (job_id) DO NOTHING
 ),
 company_upsert AS (
@@ -241,7 +241,7 @@ company_upsert AS (
 INSERT INTO jobs (
     source, external_id, url, title, company, company_slug, company_slug_folded, location, remote, description, posted_at,
     public_slug, countries, regions, cities, metros, work_mode, skills, seniority, category, is_tech, requires_clearance, via_recruiter, equity, clearance_levels, perks, engagement,
-    posting_language, employment_type, education_level, english_level, experience_years_min,
+    posting_language, employment_type, education_level, english_level, experience_years_min, hours_per_week_min, hours_per_week_max,
     salary_min_source, salary_max_source, salary_currency_source, salary_period_source,
     content_hash, role_fingerprint, requirements_derived, application_deadline, closed_at, closed_reason, team
 ) VALUES (
@@ -251,20 +251,20 @@ INSERT INTO jobs (
     $11,
     COALESCE($12::text[], '{}'), COALESCE($13::text[], '{}'), COALESCE($14::text[], '{}'), COALESCE($15::text[], '{}'),
     $16, COALESCE($17::text[], '{}'), $18, $19, $20, $21, $22, $23, COALESCE($24::text[], '{}'), COALESCE($25::text[], '{}'), COALESCE($26::text[], '{}'),
-    $27, $28, $29, $30, $31,
-    $32, $33, $34, $35,
-    $36, $37,
+    $27, $28, $29, $30, $31, $32, $33,
+    $34, $35, $36, $37,
+    $38, $39,
     -- The requirements the posting states as a list under a recognized heading
     -- (internal/job/reqextract), derived from the same description the dictionary
     -- facets above are. COALESCE keeps the column NOT NULL when a posting yields
     -- none: an empty array and "never processed" are the same fact here.
-    COALESCE($38::jsonb, '[]'::jsonb),
+    COALESCE($40::jsonb, '[]'::jsonb),
     -- The row's liveness and hydration live in job_activity, created by the insert trigger; the
     -- caller stamps them in the SAME transaction with ObserveJobActivity (job.Upsert).
-    $39::date,
-    CASE WHEN $39::date < (now() AT TIME ZONE 'UTC')::date THEN now() END,
-    CASE WHEN $39::date < (now() AT TIME ZONE 'UTC')::date THEN 'expired' ELSE '' END,
-    $40
+    $41::date,
+    CASE WHEN $41::date < (now() AT TIME ZONE 'UTC')::date THEN now() END,
+    CASE WHEN $41::date < (now() AT TIME ZONE 'UTC')::date THEN 'expired' ELSE '' END,
+    $42
 )
 ON CONFLICT (source, external_id) DO UPDATE SET
     url          = EXCLUDED.url,
@@ -333,6 +333,18 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     education_level      = EXCLUDED.education_level,
     english_level        = EXCLUDED.english_level,
     experience_years_min = EXCLUDED.experience_years_min,
+    -- Read from the title and the description; most postings state the week in the body, so
+    -- an empty incoming description (a failed detail fetch) keeps what the stored one says.
+    -- When the stored body is empty too, the title is all either was read from, so the
+    -- incoming reading of it wins.
+    hours_per_week_min = CASE
+        WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.hours_per_week_min
+        ELSE jobs.hours_per_week_min
+    END,
+    hours_per_week_max = CASE
+        WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.hours_per_week_max
+        ELSE jobs.hours_per_week_max
+    END,
     salary_min_source      = EXCLUDED.salary_min_source,
     salary_max_source      = EXCLUDED.salary_max_source,
     salary_currency_source = EXCLUDED.salary_currency_source,
@@ -367,14 +379,14 @@ ON CONFLICT (source, external_id) DO UPDATE SET
         WHEN COALESCE(EXCLUDED.application_deadline, jobs.application_deadline) < (now() AT TIME ZONE 'UTC')::date
         THEN 'expired' ELSE '' END,
     updated_at   = now()
-WHERE NOT $41::boolean OR jobs.description = EXCLUDED.description
+WHERE NOT $43::boolean OR jobs.description = EXCLUDED.description
 RETURNING jobs.id, jobs.source, jobs.company_slug, jobs.duplicate_of, jobs.is_private, jobs.closed_at,
     (old.closed_at IS NOT NULL)::boolean AS reset_strikes,
     NOT COALESCE((SELECT existed FROM existing), false) AS inserted,
     -- The deadline rides the search document without changing the global content-hash
     -- format. Compare the resulting stored date: a missing incoming date preserves it.
     COALESCE(
-        (SELECT old_hash FROM existing) IS DISTINCT FROM $36
+        (SELECT old_hash FROM existing) IS DISTINCT FROM $38
         OR (SELECT application_deadline FROM existing) IS DISTINCT FROM jobs.application_deadline
         -- team is not in the content hash either: an edited department must still reach the index.
         OR (SELECT team FROM existing) IS DISTINCT FROM jobs.team,
@@ -414,6 +426,8 @@ type UpsertJobParams struct {
 	EducationLevel       string             `json:"education_level"`
 	EnglishLevel         string             `json:"english_level"`
 	ExperienceYearsMin   pgtype.Int4        `json:"experience_years_min"`
+	HoursPerWeekMin      pgtype.Int4        `json:"hours_per_week_min"`
+	HoursPerWeekMax      pgtype.Int4        `json:"hours_per_week_max"`
 	SalaryMinSource      pgtype.Int4        `json:"salary_min_source"`
 	SalaryMaxSource      pgtype.Int4        `json:"salary_max_source"`
 	SalaryCurrencySource string             `json:"salary_currency_source"`
@@ -506,6 +520,8 @@ func (q *Queries) UpsertJob(ctx context.Context, arg UpsertJobParams) (UpsertJob
 		arg.EducationLevel,
 		arg.EnglishLevel,
 		arg.ExperienceYearsMin,
+		arg.HoursPerWeekMin,
+		arg.HoursPerWeekMax,
 		arg.SalaryMinSource,
 		arg.SalaryMaxSource,
 		arg.SalaryCurrencySource,

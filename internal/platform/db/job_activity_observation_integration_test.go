@@ -350,6 +350,16 @@ func TestClosersWaitForFreshObservationAndSkipTheRow(t *testing.T) {
 			_, err := q.CloseUnseenJobsBySource(ctx, CloseUnseenJobsBySourceParams{Source: "greenhouse", Cutoff: cutoff()})
 			return err
 		}},
+		// The age cutoff admits every row, so only the unseen clock decides; its hit reads the
+		// stale stamp unlocked, and only cand's recheck under the lock can see the fresh one.
+		{"CloseStaleUnseenUnprobeableJobs", func(ctx context.Context, q *Queries) error {
+			_, err := q.CloseStaleUnseenUnprobeableJobs(ctx, CloseStaleUnseenUnprobeableJobsParams{
+				Sources:    []string{"greenhouse"},
+				Cutoff:     pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true},
+				SeenCutoff: cutoff(),
+			})
+			return err
+		}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

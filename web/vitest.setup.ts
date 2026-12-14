@@ -52,3 +52,19 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
       dispatchEvent: () => false,
     }) as MediaQueryList;
 }
+
+// jsdom has no Web Animations API, and Svelte's `in:`/`out:` transitions run on
+// `element.animate`. The stub finishes every animation at once, so a component with a
+// transition renders its end state here.
+if (typeof Element !== 'undefined' && typeof Element.prototype.animate !== 'function') {
+  Element.prototype.animate = function animate() {
+    const animation = {
+      onfinish: null as (() => void) | null,
+      currentTime: 0,
+      cancel() {},
+      finish() {},
+    };
+    queueMicrotask(() => animation.onfinish?.());
+    return animation as unknown as Animation;
+  };
+}

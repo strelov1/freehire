@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -50,7 +52,7 @@ func (h *interviewPrepHandlers) GetInterviewPrep(ctx context.Context, params api
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		if !stage.Valid || stage.String != "interview" {
+		if !stage.Valid || userjob.Stage(stage.String) != userjob.StageInterview {
 			return nil, pgx.ErrNoRows
 		}
 	}

@@ -22,9 +22,11 @@ const (
 
 // Thread status vocabulary. A thread is open until a moderator closes it; a closed
 // thread leaves the subject listing and rejects new replies.
+type Status string
+
 const (
-	StatusOpen   = "open"
-	StatusClosed = "closed"
+	StatusOpen   Status = "open"
+	StatusClosed Status = "closed"
 )
 
 // Sentinel errors, mapped to HTTP statuses by the handler.
@@ -70,7 +72,7 @@ type Thread struct {
 	Body         string // the opening post
 	AuthorHandle string
 	ReplyCount   int32
-	Status       string
+	Status       Status
 	CreatedAt    time.Time
 }
 

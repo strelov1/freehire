@@ -1,0 +1,35 @@
+{
+ "status": "OK",
+ "result": [
+  {
+   "id": 2297,
+   "name": "Codeforces Round (Div. 2)",
+   "type": "CF",
+   "phase": "BEFORE",
+   "frozen": false,
+   "durationSeconds": 7200,
+   "startTimeSeconds": 1797345300,
+   "relativeTimeSeconds": -472360
+  },
+  {
+   "id": 2293,
+   "name": "Educational Codeforces Round 197 (Rated for Div. 2)",
+   "type": "ICPC",
+   "phase": "BEFORE",
+   "frozen": false,
+   "durationSeconds": 7200,
+   "startTimeSeconds": 1797258900,
+   "relativeTimeSeconds": -385960
+  },
+  {
+   "id": 2282,
+   "name": "Kotlin Heroes: Episode 15",
+   "type": "ICPC",
+   "phase": "FINISHED",
+   "frozen": false,
+   "durationSeconds": 9000,
+   "startTimeSeconds": 1796740500,
+   "relativeTimeSeconds": 132440
+  }
+ ]
+}

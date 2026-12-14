@@ -20,7 +20,7 @@ var indexedAttrs = []string{
 	"multi_country",
 	"is_tech", "ai_interview", "auto_apply_available", "ai_archetype", "role_type", "source_type",
 	"requires_clearance", "via_recruiter", "equity", "clearance_levels", "perks", "engagement",
-	"apply_questions",
+	"apply_questions", "hours_per_week_min", "hours_per_week_max",
 	"enrichment.employment_type", "enrichment.education_level", "enrichment.seniority",
 	"enrichment.category", "enrichment.domains",
 	"enrichment.company_type", "enrichment.company_size", "enrichment.visa_sponsorship",

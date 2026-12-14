@@ -175,92 +175,6 @@ func (q *Queries) ClaimAutoApplyBatch(ctx context.Context, arg ClaimAutoApplyBat
 	return items, nil
 }
 
-const claimAutoApplyPreviewBatch = `-- name: ClaimAutoApplyPreviewBatch :many
-WITH claimable AS (
-    SELECT q.id, q.user_id, q.job_id
-    FROM auto_apply_queue q
-    WHERE q.tailored_cv_id IS NOT NULL
-      AND q.resolved_preview IS NULL
-      AND q.review_decision IS NULL
-      AND q.preview_failed_at IS NULL
-      AND q.blocked_at IS NULL
-      AND (q.claimed_at IS NULL
-           OR q.claimed_at < now() - make_interval(secs => $1::int))
-    ORDER BY q.id
-    FOR UPDATE OF q SKIP LOCKED
-    LIMIT $2
-)
-UPDATE auto_apply_queue q
-SET claimed_at = now()
-FROM claimable c
-JOIN jobs j ON j.id = c.job_id
-WHERE q.id = c.id
-RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, j.url, j.countries, q.claimed_at
-`
-
-type ClaimAutoApplyPreviewBatchParams struct {
-	LeaseSeconds int32 `json:"lease_seconds"`
-	BatchSize    int32 `json:"batch_size"`
-}
-
-type ClaimAutoApplyPreviewBatchRow struct {
-	ID           int64              `json:"id"`
-	UserID       int64              `json:"user_id"`
-	JobID        int64              `json:"job_id"`
-	TailoredCvID *uuid.UUID         `json:"tailored_cv_id"`
-	Source       string             `json:"source"`
-	ExternalID   string             `json:"external_id"`
-	URL          string             `json:"url"`
-	Countries    []string           `json:"countries"`
-	ClaimedAt    pgtype.Timestamptz `json:"claimed_at"`
-}
-
-// Claim a batch of tailored entries that have no resolved answer preview yet, for
-// cmd/auto-apply's own second claim pass (openspec/changes/archive/2026-09-05-auto-apply-review-tracking).
-// Mirrors ClaimAutoApplyBatch in every mechanical respect (FOR UPDATE OF q SKIP LOCKED, the
-// same lease predicate on claimed_at) but a disjoint predicate: review_decision IS NULL here
-// (vs. = 'approved' there), so an entry is never claimable by both queries at once and the
-// two passes can safely share the one claimed_at lease column rather than needing a second.
-//
-// Excludes on preview_failed_at, its OWN dead-letter marker (migration 0140) — not the
-// submit pass's failed_at, which a still-unreviewed row can never have set anyway
-// (ClaimAutoApplyBatch only ever claims an approved entry). blocked_at is still shared: a
-// park during preview resolution (a captcha, an unscannable page) predicts the identical
-// outcome the real submission would hit, so there is nothing a retry here would fix either.
-// j.countries (ISO 3166-1 alpha-2) rides along for the work-authorization resolver
-// (atsapply.Facts): "Are you authorized to work in [this posting's country]?".
-// q.claimed_at is returned too: it identifies THIS claim, and is what WithdrawAutoApplyEntry
-// fences a withdrawal on.
-func (q *Queries) ClaimAutoApplyPreviewBatch(ctx context.Context, arg ClaimAutoApplyPreviewBatchParams) ([]ClaimAutoApplyPreviewBatchRow, error) {
-	rows, err := q.db.Query(ctx, claimAutoApplyPreviewBatch, arg.LeaseSeconds, arg.BatchSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ClaimAutoApplyPreviewBatchRow{}
-	for rows.Next() {
-		var i ClaimAutoApplyPreviewBatchRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.JobID,
-			&i.TailoredCvID,
-			&i.Source,
-			&i.ExternalID,
-			&i.URL,
-			&i.Countries,
-			&i.ClaimedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const deleteAutoApplyEntry = `-- name: DeleteAutoApplyEntry :exec
 WITH deleted AS (
     DELETE FROM auto_apply_queue q
@@ -656,12 +570,15 @@ SET blocked_at = now(),
     last_error = $1,
     unmapped   = $2
 WHERE id = $3
+  -- The preview pass fences on its claim: a reclaimed entry is not parked by the old holder.
+  AND ($4::timestamptz IS NULL OR claimed_at = $4)
 `
 
 type MarkAutoApplyBlockedParams struct {
-	LastError string `json:"last_error"`
-	Unmapped  []byte `json:"unmapped"`
-	ID        int64  `json:"id"`
+	LastError string             `json:"last_error"`
+	Unmapped  []byte             `json:"unmapped"`
+	ID        int64              `json:"id"`
+	ClaimedAt pgtype.Timestamptz `json:"claimed_at"`
 }
 
 // Park an attempt the sidecar could not fully resolve: record which fields stopped it and
@@ -670,7 +587,12 @@ type MarkAutoApplyBlockedParams struct {
 // untouched and blocked_at, not failed_at, is what excludes it from
 // auto_apply_queue_claimable_idx from here on.
 func (q *Queries) MarkAutoApplyBlocked(ctx context.Context, arg MarkAutoApplyBlockedParams) error {
-	_, err := q.db.Exec(ctx, markAutoApplyBlocked, arg.LastError, arg.Unmapped, arg.ID)
+	_, err := q.db.Exec(ctx, markAutoApplyBlocked,
+		arg.LastError,
+		arg.Unmapped,
+		arg.ID,
+		arg.ClaimedAt,
+	)
 	return err
 }
 
@@ -774,44 +696,6 @@ func (q *Queries) RecordAutoApplyFailure(ctx context.Context, arg RecordAutoAppl
 	return i, err
 }
 
-const recordAutoApplyPreviewFailure = `-- name: RecordAutoApplyPreviewFailure :one
-UPDATE auto_apply_queue
-SET preview_attempts = preview_attempts + 1,
-    last_error        = $1,
-    preview_failed_at = CASE
-                            WHEN preview_attempts + 1 >= $2::int THEN now()
-                            ELSE NULL
-                        END
-WHERE id = $3
-RETURNING preview_attempts, preview_failed_at
-`
-
-type RecordAutoApplyPreviewFailureParams struct {
-	LastError   string `json:"last_error"`
-	MaxAttempts int32  `json:"max_attempts"`
-	ID          int64  `json:"id"`
-}
-
-type RecordAutoApplyPreviewFailureRow struct {
-	PreviewAttempts int32              `json:"preview_attempts"`
-	PreviewFailedAt pgtype.Timestamptz `json:"preview_failed_at"`
-}
-
-// RecordAutoApplyFailure's own counterpart for the preview pass, on its own columns
-// (migration 0140). Before this query existed, a transient preview-resolution error (a
-// flaky schema fetch, a browser launch hiccup) called RecordAutoApplyFailure and spent
-// down the SAME attempts/failed_at budget the real ATS submission depends on — a run of
-// bad luck during preview resolution could dead-letter a row that never even reached
-// submission, reported to the candidate as "could not submit after retrying," which never
-// happened. Same shape otherwise: bump attempts, record the error, dead-letter once
-// attempts reach the max, leave the lease in place.
-func (q *Queries) RecordAutoApplyPreviewFailure(ctx context.Context, arg RecordAutoApplyPreviewFailureParams) (RecordAutoApplyPreviewFailureRow, error) {
-	row := q.db.QueryRow(ctx, recordAutoApplyPreviewFailure, arg.LastError, arg.MaxAttempts, arg.ID)
-	var i RecordAutoApplyPreviewFailureRow
-	err := row.Scan(&i.PreviewAttempts, &i.PreviewFailedAt)
-	return i, err
-}
-
 const retryAutoApplyEntry = `-- name: RetryAutoApplyEntry :one
 WITH target AS (
     SELECT q.id
@@ -879,69 +763,5 @@ func (q *Queries) RetryAutoApplyEntry(ctx context.Context, arg RetryAutoApplyEnt
 	row := q.db.QueryRow(ctx, retryAutoApplyEntry, arg.ID, arg.UserID)
 	var i RetryAutoApplyEntryRow
 	err := row.Scan(&i.ID, &i.TailoredCvID)
-	return i, err
-}
-
-const setAutoApplyResolvedPreview = `-- name: SetAutoApplyResolvedPreview :one
-WITH updated AS (
-    UPDATE auto_apply_queue q
-    SET resolved_preview = $1,
-        claimed_at       = NULL,
-        review_decision  = CASE WHEN $2::boolean AND NOT usr.auto_apply_confirm_each THEN 'approved' END,
-        reviewed_at      = CASE WHEN $2::boolean AND NOT usr.auto_apply_confirm_each THEN now() END
-    FROM users usr
-    WHERE usr.id = q.user_id AND q.id = $3 AND q.review_decision IS NULL
-    RETURNING q.job_id, q.user_id, q.review_decision IS NOT NULL AS auto_approved
-)
-SELECT j.public_slug, j.title, j.company, u.user_id, u.auto_approved::boolean AS auto_approved
-FROM jobs j
-JOIN updated u ON u.job_id = j.id
-`
-
-type SetAutoApplyResolvedPreviewParams struct {
-	ResolvedPreview []byte `json:"resolved_preview"`
-	NoQuestions     bool   `json:"no_questions"`
-	ID              int64  `json:"id"`
-}
-
-type SetAutoApplyResolvedPreviewRow struct {
-	PublicSlug   string `json:"public_slug"`
-	Title        string `json:"title"`
-	Company      string `json:"company"`
-	UserID       int64  `json:"user_id"`
-	AutoApproved bool   `json:"auto_approved"`
-}
-
-// Persists the answer-preview snapshot cmd/auto-apply's second claim pass computes once
-// tailoring is done (openspec/changes/archive/2026-09-05-auto-apply-review-tracking), so the candidate's review
-// reads an exact, previously-computed snapshot rather than a value approximated or
-// recomputed when they open the drawer. Guarded by review_decision IS NULL, mirroring
-// SetAutoApplyTailoredCV's own guard: a stale or retried pass for an already-decided entry
-// must not overwrite what the candidate already acted on.
-//
-// Returns the job's own title/company/slug rather than affected-row-count alone (pgx.ErrNoRows
-// means the guard fired, exactly like SetAutoApplyTailoredCV's own zero-rows case): the
-// caller's "ready for review" notification needs those three columns, and this statement
-// already has the job_id at hand from its own WHERE — a second round trip for exactly what
-// this write already touched would be a query with no reason to exist.
-//
-// Also releases the lease (claimed_at = NULL): without this, an approval that lands before
-// the preview claim's own lease expires would sit unclaimed by ClaimAutoApplyBatch for up
-// to AUTO_APPLY_LEASE_SECONDS after nothing is actually still working the row — a stale
-// lease from a claim that already finished successfully, not a live one.
-//
-// no_questions (nothing in the preview only the candidate can answer) approves the entry in
-// the same write unless the candidate asked to confirm each one (users.auto_apply_confirm_each);
-// auto_approved says which happened, so the caller tells them the matching thing.
-func (q *Queries) SetAutoApplyResolvedPreview(ctx context.Context, arg SetAutoApplyResolvedPreviewParams) (SetAutoApplyResolvedPreviewRow, error) {
-	row := q.db.QueryRow(ctx, setAutoApplyResolvedPreview, arg.ResolvedPreview, arg.NoQuestions, arg.ID)
-	var i SetAutoApplyResolvedPreviewRow
-	err := row.Scan(
-		&i.PublicSlug,
-		&i.Title,
-		&i.Company,
-		&i.UserID,
-		&i.AutoApproved,
-	)
 	return i, err
 }
