@@ -78,7 +78,7 @@ func TestEverySearchResultNamesItsSourceAndItsLinks(t *testing.T) {
 	if got.Source != "greenhouse" {
 		t.Errorf("source = %q, want the board it came from", got.Source)
 	}
-	if got.URL != "https://freehire.me/jobs/senior-go-engineer-acme-abc123" {
+	if got.URL != "https://freehire.me/jobs/senior-go-engineer-acme-abc123?utm_source=mcp&utm_medium=agent" {
 		t.Errorf("url = %q, want the posting's page on freehire", got.URL)
 	}
 	if want := "https://freehire.me/api/v1/go/senior-go-engineer-acme-abc123?src=mcp"; got.ApplyURL != want {
@@ -104,7 +104,7 @@ func TestCeruleanResearchAndCardsKeepTheSourceCitation(t *testing.T) {
 	detail := p.JobDetail(row, nil)
 	hit := researchResults(SearchJobsResult{Jobs: []JobSummary{summary}}).Results[0]
 	doc := researchDocument(detail)
-	page := testOrigin + "/jobs/" + row.PublicSlug
+	page := testOrigin + "/jobs/" + row.PublicSlug + "?utm_source=mcp&utm_medium=agent"
 	if summary.SourceURL != listing || detail.SourceURL != listing || !strings.Contains(hit.Title, "via Cerulean") || !strings.Contains(doc.Text, "Listed on Cerulean: "+listing) {
 		t.Fatalf("missing source credit: summary=%q detail=%q text=%q", summary.SourceURL, detail.SourceURL, doc.Text)
 	}
