@@ -71,6 +71,10 @@ var (
 
 	reCandidateClause = regexp.MustCompile(`\b(?:who|whom|whose|someone|somebody|candidate|applicant)\b`)
 
+	// A later clause can describe the opening independently of the employer's age.
+	// Keep coordinated verbs such as "building and looking" in the same clause.
+	reLeadClauseEnd = regexp.MustCompile(`[\n.!?;:,]|\b(?:but|and|while)` + hs + `(?:we|you|this|the|our|a|an)\b`)
+
 	// reNonEmployerDuration rejects a "been ..." or role-scoped clause that states a
 	// hiring search, instruction, or requirement rather than operating history.
 	reNonEmployerDuration = regexp.MustCompile(`\b(?:looking|searching|seeking|asking|asked|requesting|requested|requiring|required|hoping|waiting|aiming|targeting|budgeting|instructed|instructing|instructions?|role|position|vacancy|opening)\b`)
@@ -131,8 +135,8 @@ func maskEmployerAge(s string) string {
 			return false
 		}
 		tail := s[end:]
-		if boundary := strings.IndexAny(tail, "\n.!?;:"); boundary >= 0 {
-			tail = tail[:boundary]
+		if boundary := reLeadClauseEnd.FindStringIndex(tail); boundary != nil {
+			tail = tail[:boundary[0]]
 		}
 		return !reNonEmployerDuration.MatchString(tail)
 	})
