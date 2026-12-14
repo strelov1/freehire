@@ -8,7 +8,7 @@ DELETE FROM job_daily_stats;
 -- name: ComputeJobDailyStats :many
 -- Compute on the read connection; publish the result separately on the writer.
 -- counts jobs by their created_at day; `removed` counts jobs by their CURRENT
--- closed_at day (NULL = still open, excluded). Days are UTC calendar dates
+-- closed_at day (NULL = still open, excluded). Private pasted JDs are left out of both. Days are UTC calendar dates
 -- (AT TIME ZONE 'UTC') so buckets are stable regardless of session timezone. The
 -- FULL OUTER JOIN yields one row per day that saw either an add or a removal.
 SELECT
@@ -19,12 +19,13 @@ SELECT
 FROM (
     SELECT (created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS n
     FROM jobs
+    WHERE NOT is_private
     GROUP BY 1
 ) a
 FULL OUTER JOIN (
     SELECT (closed_at AT TIME ZONE 'UTC')::date AS day, count(*) AS n
     FROM jobs
-    WHERE closed_at IS NOT NULL
+    WHERE closed_at IS NOT NULL AND NOT is_private
     GROUP BY 1
 ) r ON a.day = r.day;
 
