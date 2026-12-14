@@ -27,7 +27,9 @@ Close the window in this order:
    drain's pause when it exits, and a drain run already in progress stops at the pause.
    What the stopped drain would have pushed stays in `search_outbox` for the new binary.
 3. Release the new binary and wait until the old API process has exited, which ends its
-   in-flight imports.
+   in-flight imports. Check that `freehire-search-drain.service` is inactive: the drain
+   deletes a completed entry by its `id`, so the repair below keeps existing ids only
+   because no drain holds a claim while it runs.
 4. Queue every job written since the rebuild started. UpsertJob stamps `updated_at` on
    every write, an unchanged re-import included. The insert follows
    EnqueueSearchAgeCrossings: id order and `DO NOTHING`, because a bulk re-stamp in scan
