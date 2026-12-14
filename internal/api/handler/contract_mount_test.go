@@ -14,6 +14,11 @@ func mountJobsContract(app *fiber.App, h *jobsHandlers, mw middleware) {
 	h.register(app.Group("/api/v1"), mw, newContract(contractHandlers{jobsHandlers: h}))
 }
 
+// mountEventsContract registers the public event routes through the contract.
+func mountEventsContract(app *fiber.App, h *eventsHandlers) {
+	h.register(app.Group("/api/v1"), newContract(contractHandlers{eventsHandlers: h}))
+}
+
 // mountCompaniesContract registers the companies routes through the contract.
 func mountCompaniesContract(app *fiber.App, h *companiesHandlers) {
 	pass := func(c *fiber.Ctx) error { return c.Next() }

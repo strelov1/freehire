@@ -45,7 +45,8 @@ func NewGoogle(creds config.OAuthCredentials, redirectURL string) Provider {
 }
 
 // NewLinkedIn returns the LinkedIn provider; "Sign In with LinkedIn using OpenID Connect"
-// must be enabled on the LinkedIn app.
+// must be enabled on the LinkedIn app. The profile scope adds the member's photo, which a
+// new account takes as its headshot.
 func NewLinkedIn(creds config.OAuthCredentials, redirectURL string) Provider {
 	return &oidcProvider{
 		name: "linkedin",
@@ -54,7 +55,7 @@ func NewLinkedIn(creds config.OAuthCredentials, redirectURL string) Provider {
 			ClientSecret: creds.ClientSecret,
 			Endpoint:     endpoints.LinkedIn,
 			RedirectURL:  redirectURL,
-			Scopes:       []string{"openid", "email"},
+			Scopes:       []string{"openid", "profile", "email"},
 		},
 		userinfoURL: "https://api.linkedin.com/v2/userinfo",
 	}
@@ -77,6 +78,7 @@ func (p *oidcProvider) FetchIdentity(ctx context.Context, code string) (Identity
 		Sub           string `json:"sub"`
 		Email         string `json:"email"`
 		EmailVerified bool   `json:"email_verified"`
+		Picture       string `json:"picture"`
 	}
 	if err := getJSON(ctx, p.cfg.Client(ctx, tok), p.userinfoURL, &ui); err != nil {
 		return Identity{}, fmt.Errorf("%s: userinfo: %w", p.name, err)
@@ -84,7 +86,7 @@ func (p *oidcProvider) FetchIdentity(ctx context.Context, code string) (Identity
 	if ui.Sub == "" {
 		return Identity{}, fmt.Errorf("%s: userinfo has no sub", p.name)
 	}
-	return Identity{ProviderUserID: ui.Sub, Email: ui.Email, EmailVerified: ui.EmailVerified}, nil
+	return Identity{ProviderUserID: ui.Sub, Email: ui.Email, EmailVerified: ui.EmailVerified, Picture: ui.Picture}, nil
 }
 
 // getJSON GETs url with the token-bearing client and decodes the JSON body.

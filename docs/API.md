@@ -24,6 +24,7 @@ Base URL: `https://freehire.me/api/v1`
 - [Jobs](#jobs)
 - [Fit](#fit)
 - [Companies](#companies)
+- [Events](#events)
 - [Search](#search)
 - [Company feedback](#company-feedback)
 - [Auth](#auth)
@@ -1633,6 +1634,90 @@ curl "https://freehire.me/api/v1/companies/<slug>/hiring"
 }
 ```
 
+## Events
+
+Public reads of upcoming hackathons, conferences, CTFs and programming contests, crawled from public event platforms. Separate from jobs: an event has dates, a format and prizes, and its page keeps answering after it ends.
+
+### `GET /events`
+
+**Auth:** Public
+
+List upcoming tech events: hackathons, conferences, CTFs, contests.
+
+Upcoming and running hackathons, conferences, CTFs and programming contests, crawled from
+public event platforms several times a day. The same event listed on two platforms appears
+once. Soonest first; `sort=deadline` orders by the nearest registration or CFP close still
+ahead. Repeat a facet param to OR its values (`kind=hackathon&kind=ctf`).
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | string | no | Words to match in the title, organizer, themes and summary. (e.g. `ai`) |
+| `kind` | string | no | `hackathon`, `conference`, `ctf`, `contest` or `competition`; repeatable. |
+| `format` | string | no | `online`, `in_person` or `hybrid`; repeatable. |
+| `country` | string | no | Lowercase ISO alpha-2 country of the venue; repeatable. (e.g. `de`) |
+| `theme` | string | no | A theme as the source names it; repeatable. (e.g. `Machine Learning/AI`) |
+| `open_cfp` | string | no | `true` keeps only conferences whose call for papers is still open. |
+| `sort` | string | no | `start` (default) or `deadline`. |
+| `limit` | string | no | Page size, 1–100. (e.g. `20`) |
+| `offset` | string | no | Rows to skip. (e.g. `0`) |
+
+```bash
+curl "https://freehire.me/api/v1/events"
+```
+
+```json
+{
+  "data": [
+    {
+      "slug": "hack-canada-2027-1a2b3c4d",
+      "kind": "hackathon",
+      "title": "Hack Canada 2027",
+      "url": "https://hackcanada.org",
+      "source": "mlh",
+      "starts_at": "2027-01-08T22:00:00Z",
+      "ends_at": "2027-01-10T22:00:00Z",
+      "format": "in_person",
+      "location": "Toronto, Ontario",
+      "city": "Toronto",
+      "country": "ca",
+      "registration_ends_at": null,
+      "cfp_ends_at": null,
+      "prize_usd": null,
+      "themes": [
+        "Hardware"
+      ],
+      "participants": null,
+      "closed_at": null
+    }
+  ],
+  "meta": {
+    "total": 1,
+    "limit": 20,
+    "offset": 0
+  }
+}
+```
+
+### `GET /events/{slug}`
+
+**Auth:** Public
+
+Get one tech event.
+
+One event by slug, also after it is over (`closed_at` is then set). `404` when unknown.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `slug` | string | yes |  |
+
+```bash
+curl "https://freehire.me/api/v1/events/<slug>"
+```
+
 ## Search
 
 Full-text job search with the shared filter vocabulary, facet counts, similar jobs and the reference data behind search.
@@ -1957,6 +2042,26 @@ curl "https://freehire.me/api/v1/companies/<slug>/feedback"
 
 Register/login set the session cookie and return the user. Logout clears it. `me` resolves the caller (cookie or API key). OAuth sign-in is a redirect flow.
 
+### `POST /auth/code/request`
+
+**Auth:** Public
+
+Mail a passwordless sign-in code.
+
+Mails a six-digit sign-in code to the address. The same code and the same answer whether
+or not the address has an account — spending it at `POST /auth/code/verify` signs in or
+creates the account. `429` inside the per-address resend cooldown or over its hourly cap.
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | string | no | The address to mail the sign-in code to. (e.g. `me@example.com`) |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/auth/code/request" -H 'Content-Type: application/json' -d '{"email":"me@example.com"}'
+```
+
 ### `GET /auth/me`
 
 **Auth:** Session or API key
@@ -2173,6 +2278,37 @@ curl -X POST "https://freehire.me/api/v1/auth/oauth/exchange"
     "id": 1,
     "email": "me@example.com",
     "role": "user"
+  }
+}
+```
+
+### `POST /auth/code/verify`
+
+**Auth:** Public
+
+Sign in or sign up with a mailed code and start a session.
+
+Spends the code mailed by `POST /auth/code/request`. Signs into the account holding the address, or creates a passwordless, verified one (`201`). A wrong, used or unknown code is `400` whether or not the address has an account; an expired one is `400` asking for a new code; a suspended account is `403`.
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | string | yes | The address the code was mailed to. |
+| `code` | string | yes | The mailed six-digit code. |
+| `timezone` | string | no | Browser IANA timezone, used only when the code creates the account. |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/auth/code/verify" -H 'Content-Type: application/json' -d '{"email":"me@example.com","code":"123456"}'
+```
+
+```json
+{
+  "data": {
+    "id": 1,
+    "email": "me@example.com",
+    "role": "user",
+    "email_verified": true
   }
 }
 ```

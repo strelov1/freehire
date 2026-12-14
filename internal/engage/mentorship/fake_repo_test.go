@@ -171,7 +171,7 @@ func (r *fakeRepo) SetPaused(_ context.Context, userID int64, paused bool) (Prof
 	return p, nil
 }
 
-func (r *fakeRepo) DecideProfile(_ context.Context, id, moderatorID int64, status string) (Profile, error) {
+func (r *fakeRepo) DecideProfile(_ context.Context, id, moderatorID int64, status Status) (Profile, error) {
 	p, ok := r.profiles[id]
 	if !ok || p.Status != StatusPending {
 		return Profile{}, ErrProfileNotPending

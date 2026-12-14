@@ -83,3 +83,62 @@ func TestListJobsToPingTiersPartitionTheIndexedCatalogue(t *testing.T) {
 		t.Errorf("non-technical tier after recording nurse = %v, want %v", got, want)
 	}
 }
+
+func TestListClosedJobsToPingOffersAnnouncedClosuresNewestFirst(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+	truncate(t, pool)
+
+	fixtures := []struct {
+		externalID string
+		set        string // SQL applied to the row after insert
+		pings      []string
+	}{
+		{"closed-recently", "closed_at = now() - interval '1 hour'", []string{"created"}},
+		{"closed-earlier", "closed_at = now() - interval '2 days'", []string{"created"}},
+		// Excluded: never announced, still open, already re-announced, private.
+		{"closed-unannounced", "closed_at = now()", nil},
+		{"open", "closed_at = NULL", []string{"created"}},
+		{"closed-pinged", "closed_at = now()", []string{"created", "closed"}},
+		// A private posting is never announced in practice; pinned anyway, so the closed query
+		// keeps it out on its own.
+		{"closed-private", "closed_at = now(), is_private = true", []string{"created"}},
+	}
+	ids := map[string]int64{}
+	for _, f := range fixtures {
+		job, err := ingestUpsert(ctx, q, ingestParams(f.externalID, "Role "+f.externalID))
+		if err != nil {
+			t.Fatalf("upsert %s: %v", f.externalID, err)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE jobs SET "+f.set+" WHERE id = $1", job.ID); err != nil {
+			t.Fatalf("shape %s: %v", f.externalID, err)
+		}
+		for _, kind := range f.pings {
+			if err := q.RecordJobSearchPing(ctx, RecordJobSearchPingParams{JobID: job.ID, Engine: "indexnow", Kind: kind}); err != nil {
+				t.Fatalf("record %s %s: %v", f.externalID, kind, err)
+			}
+		}
+		ids[f.externalID] = job.ID
+	}
+	// A ping for another engine says nothing about this one.
+	if err := q.RecordJobSearchPing(ctx, RecordJobSearchPingParams{JobID: ids["closed-recently"], Engine: "google", Kind: "closed"}); err != nil {
+		t.Fatalf("record google: %v", err)
+	}
+
+	rows, err := q.ListClosedJobsToPing(ctx, ListClosedJobsToPingParams{Engine: "indexnow", BatchSize: 100})
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	var got []string
+	for _, r := range rows {
+		for name, id := range ids {
+			if id == r.ID {
+				got = append(got, name)
+			}
+		}
+	}
+	if want := []string{"closed-recently", "closed-earlier"}; !slices.Equal(got, want) {
+		t.Errorf("closed to ping = %v, want %v", got, want)
+	}
+}

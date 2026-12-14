@@ -72,6 +72,21 @@ func TestAuthMailer_SendsTheResetCode(t *testing.T) {
 	}
 }
 
+func TestAuthMailer_SendsTheSignInCode(t *testing.T) {
+	sender := &recordingSender{}
+	m := NewAuthMailer(sender, "no-reply@freehire.me", "https://freehire.me")
+
+	if err := m.SendSignInCode(context.Background(), "user@example.test", "418205"); err != nil {
+		t.Fatalf("SendSignInCode: %v", err)
+	}
+	if !strings.Contains(sender.text, "418205") || !strings.Contains(sender.html, "418205") {
+		t.Error("the sign-in mail does not carry the code in both bodies")
+	}
+	if sender.subject == "" {
+		t.Error("the sign-in mail has no subject")
+	}
+}
+
 func TestAuthMailer_SendsTheEmployerClaimCode(t *testing.T) {
 	sender := &recordingSender{}
 	m := NewAuthMailer(sender, "no-reply@freehire.me", "https://freehire.me")

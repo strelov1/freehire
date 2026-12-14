@@ -74,8 +74,8 @@ func TestPairKeyRefusesSecondConversationInEveryStatusButClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, status := range []string{messaging.StatusPending, messaging.StatusOpen, messaging.StatusDeclined} {
-		if _, err := pool.Exec(ctx, `UPDATE conversations SET status = $2 WHERE id = $1`, c.ID, status); err != nil {
+	for _, status := range []messaging.Status{messaging.StatusPending, messaging.StatusOpen, messaging.StatusDeclined} {
+		if _, err := pool.Exec(ctx, `UPDATE conversations SET status = $2 WHERE id = $1`, c.ID, string(status)); err != nil {
 			t.Fatal(err)
 		}
 		// Either direction finds the same pair.

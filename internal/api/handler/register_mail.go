@@ -61,6 +61,7 @@ func newAPIMail(cfg Config, queries *db.Queries, accountsSvc *accounts.Service, 
 	// ErrMailUnavailable before reserving a company slug it could not mail a code for.
 	m.claimMailer = emailnotify.NewAuthMailer(ec, cfg.NotifyEmailFrom, cfg.FrontendOrigin)
 	accountsSvc.WithCodes(accounts.NewQueriesCodeStore(queries, cfg.Pool), m.claimMailer)
+	accountsSvc.WithSignInCodes(accounts.NewQueriesSignInCodeStore(queries, cfg.Pool))
 	// Also tells a reporter what a moderator decided; without it each decision reports
 	// that nobody was notified.
 	reportsH.report.WithNotifier(report.NewMailNotifier(ec, cfg.NotifyEmailFrom, cfg.FrontendOrigin, m.links, m.prefs))

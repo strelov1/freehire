@@ -11,11 +11,8 @@
   // never sent anywhere but the one POST — see RoastCV's own doc on the backend for why
   // nothing here writes. The one exception is the sign-up CTA: it parks the CV in this
   // browser (#lib/roastDraft) so the account it creates starts with it.
-  //
-  // It also opens with a CV already in hand when onboarding's "check in detail" link
-  // brought it here (#lib/roastDraft's handoff), so the reader is not asked for it twice.
   import { onMount } from 'svelte';
-  import { goto, replaceState } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { FileUp, LoaderCircle } from '@lucide/svelte';
@@ -27,46 +24,14 @@
   import Seo from '#lib/components/Seo.svelte';
   import ATSReportView from '#lib/components/ATSReportView.svelte';
   import { isAuthenticated } from '#lib/auth.svelte.js';
-  import { draftUpload, HANDOFF_PARAM, roastDraft, roastHandoff } from '#lib/roastDraft.js';
+  import { roastDraft } from '#lib/roastDraft.js';
   import { marketLine, roleDisplay } from './roastView';
 
   const canonical = $derived(`${page.url.origin}/roast`);
 
   // Back on this page means any parked CV was not carried (the sign-up was abandoned, or the
   // visitor came back to check another one): drop it, so it never waits in a shared browser.
-  onMount(() => {
-    void roastDraft.clear();
-    const handoff = page.url.searchParams.get(HANDOFF_PARAM);
-    if (handoff) void takeHandoff(handoff);
-    // Leaving mid-wait must not take a CV this page will never show.
-    return () => void ++gen;
-  });
-
-  // Onboarding writes the CV as its link opens this tab, so it may land a moment after this
-  // page does: look a few times before giving up and showing the empty drop zone.
-  const HANDOFF_TRIES = 15;
-  const HANDOFF_WAIT_MS = 200;
-
-  async function takeHandoff(id: string) {
-    const my = gen;
-    const store = roastHandoff(id);
-    status = 'busy';
-    let draft = null;
-    for (let i = 0; i < HANDOFF_TRIES && !draft; i++) {
-      if (i > 0) await new Promise((r) => setTimeout(r, HANDOFF_WAIT_MS));
-      // Superseded (a file of the visitor's own, or the page left): stop.
-      if (my !== gen) return;
-      draft = await store.take();
-    }
-    if (my !== gen) return;
-    // A reload must not wait for a CV that was already taken.
-    const url = new URL(page.url.href);
-    url.searchParams.delete(HANDOFF_PARAM);
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own URL
-    replaceState(url, page.state);
-    if (draft) void roast(draftUpload(draft));
-    else status = 'idle';
-  }
+  onMount(() => void roastDraft.clear());
 
   let fileInput = $state<HTMLInputElement>();
   let dragActive = $state(false);

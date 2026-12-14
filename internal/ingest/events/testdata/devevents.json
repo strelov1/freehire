@@ -1,0 +1,102 @@
+[
+ {
+  "name": "Agile En Med Casablanca 2026",
+  "date": [
+   1797033600000
+  ],
+  "hyperlink": "https://agileenmed.com",
+  "location": "Casablanca (Morocco)",
+  "city": "Casablanca",
+  "country": "Morocco",
+  "misc": "<a href=\"https://sessionize.com/agile-en-med-casablanca-20242478/\"><img alt=\"CFP Agile En Med Casablanca 2026\" src=\"https://img.shields.io/static/v1?label=CFP&message=until%2031-October-2026&color=red\"></a>",
+  "cfp": {
+   "link": "https://sessionize.com/agile-en-med-casablanca-20242478/",
+   "until": "31-October-2026",
+   "untilDate": 1793404800000,
+   "durations": [
+    "talk:45",
+    "workshop:45"
+   ]
+  },
+  "closedCaptions": false,
+  "scholarship": false,
+  "sponsoringBadge": false,
+  "status": "open",
+  "tags": [
+   {
+    "key": "language",
+    "value": "french"
+   },
+   {
+    "key": "tech",
+    "value": "agile"
+   },
+   {
+    "key": "topic",
+    "value": "management"
+   },
+   {
+    "key": "topic",
+    "value": "workshop"
+   }
+  ]
+ },
+ {
+  "name": "GHI CON",
+  "date": [
+   1797033600000
+  ],
+  "hyperlink": "https://gingerhacker.org/",
+  "location": "Online",
+  "city": "Online",
+  "country": "Online",
+  "misc": "<a href=\"https://sessionize.com/ghi-con\"><img alt=\"CFP GHI CON\" src=\"https://img.shields.io/static/v1?label=CFP&message=until%2001-August-2026&color=red\"></a>",
+  "cfp": {
+   "link": "https://sessionize.com/ghi-con",
+   "until": "01-August-2026",
+   "untilDate": 1785542400000,
+   "durations": [
+    "talk:480"
+   ]
+  },
+  "closedCaptions": false,
+  "scholarship": false,
+  "sponsoringBadge": false,
+  "status": "open",
+  "tags": [
+   {
+    "key": "tech",
+    "value": "python"
+   },
+   {
+    "key": "topic",
+    "value": "data"
+   },
+   {
+    "key": "topic",
+    "value": "open-source"
+   },
+   {
+    "key": "language",
+    "value": "english"
+   }
+  ]
+ },
+ {
+  "name": "dotPy",
+  "date": [
+   1582934400000
+  ],
+  "hyperlink": "https://2020.dotpy.io/",
+  "location": "Paris (France)",
+  "city": "Paris",
+  "country": "France",
+  "misc": "",
+  "cfp": {},
+  "closedCaptions": false,
+  "scholarship": false,
+  "sponsoringBadge": false,
+  "status": "Canceled",
+  "tags": []
+ }
+]

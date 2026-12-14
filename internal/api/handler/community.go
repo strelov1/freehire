@@ -237,7 +237,7 @@ func (h *communityHandlers) CloseThread(ctx context.Context, params apigen.Close
 	if err := h.community.Close(ctx, id); err != nil {
 		return nil, communityError(err)
 	}
-	return &apigen.CloseThreadOK{Data: apigen.ThreadClosed{ID: id, Status: community.StatusClosed}}, nil
+	return &apigen.CloseThreadOK{Data: apigen.ThreadClosed{ID: id, Status: apigen.ThreadStatus(community.StatusClosed)}}, nil
 }
 
 // communityError maps community sentinel errors to HTTP statuses; anything else falls
