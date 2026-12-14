@@ -88,7 +88,7 @@ func TestJobPostingFromSeparatesOurPageFromTheSourcesOwnLink(t *testing.T) {
 	// reader on our site, `official_job_url` is the employer's own posting.
 	posting := projector().JobPosting(openPosting(), nil)
 
-	wantOurs := testOrigin + "/jobs/senior-go-engineer-at-acme"
+	wantOurs := testOrigin + "/jobs/senior-go-engineer-at-acme?utm_source=ojcp&utm_medium=agent"
 	if posting.URL != wantOurs {
 		t.Errorf("url = %q, want %q", posting.URL, wantOurs)
 	}
@@ -142,7 +142,7 @@ func TestCeruleanPostingLinksAndCreditsTheOriginal(t *testing.T) {
 		row := openPostingRow()
 		row.Source, row.ExternalID, row.URL, row.ApplicationUrl = "cerulean", "example-software-engineer", listing, employerURL
 		posting := projector().JobPosting(viewOf(row), nil)
-		wantPage := testOrigin + "/jobs/" + row.PublicSlug
+		wantPage := testOrigin + "/jobs/" + row.PublicSlug + "?utm_source=ojcp&utm_medium=agent"
 		wantApply := testOrigin + "/api/v1/go/" + row.PublicSlug + "?src=ojcp"
 		if posting.URL != wantPage || !strings.Contains(posting.AgentNotes, "Listed on Cerulean: "+listing) || posting.OfficialJobURL != "" {
 			t.Fatalf("url=%q notes=%q official_job_url=%q", posting.URL, posting.AgentNotes, posting.OfficialJobURL)
