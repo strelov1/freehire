@@ -40,7 +40,7 @@
       // The plugin listing: the old connector listing still says no sign-in, and
       // Claude refuses the OAuth server it points at.
       directory: {
-        url: 'https://claude.ai/plugins/id/plugin_01UB7nnC8V3F4opThAE9rddH',
+        url: 'https://claude.ai/customize/plugins/id/895b8daa-e84b-4e7e-8aa8-6fc369c1239d%40anthropic-plugin-directory',
         brand: siClaude,
         note: 'Install the freehire plugin',
       },
