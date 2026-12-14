@@ -130,6 +130,13 @@ var professionalPhraseAliases = []phraseAlias{
 	{"demand generation", "demand-generation"}, {"demand gen", "demand-generation"},
 	{"lifecycle marketing", "lifecycle-marketing"}, {"crm marketing", "lifecycle-marketing"},
 	{"marketing automation", "marketing-automation"},
+	// Connecting business apps with no-code tools (Zapier, Make, n8n): the narrow craft behind
+	// the broad "automation" tag, which also covers industrial, test and IT automation.
+	{"workflow automation", "workflow-automation"}, {"workflow automations", "workflow-automation"},
+	{"no-code automation", "workflow-automation"}, {"no code automation", "workflow-automation"},
+	{"nocode automation", "workflow-automation"},
+	{"low-code automation", "workflow-automation"}, {"low code automation", "workflow-automation"},
+	{"business process automation", "workflow-automation"},
 	{"generative engine optimization", "generative-engine-optimization"},
 	{"answer engine optimization", "generative-engine-optimization"},
 	{"generative search optimization", "generative-engine-optimization"},

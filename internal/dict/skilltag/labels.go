@@ -224,6 +224,8 @@ var displayNames = map[string]string{
 	"i-130":       "I-130",
 	"iso-27001":   "ISO 27001",
 	"monday-com":  "Monday.com",
+	"make-com":    "Make.com",
+	"gohighlevel": "GoHighLevel",
 	"plsql":       "PL/SQL",
 	"ros2":        "ROS 2",
 	"sap-mm":      "SAP MM",

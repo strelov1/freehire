@@ -12,6 +12,11 @@ import (
 // the result and to avoid gluing words across a tag boundary.
 var htmlTagRE = regexp.MustCompile(`<[^>]*>`)
 
+// blockTagRE matches a tag that opens or closes a block (a list item, a paragraph, a line
+// break). It becomes a line break rather than a space, so a matcher that needs a list
+// boundary ("Zapier</li><li>Make") can tell it from two words an inline tag split.
+var blockTagRE = regexp.MustCompile(`(?i)</?(?:li|p|br|div|ul|ol|tr|td|th|h[1-6])\b[^>]*>`)
+
 // urlRE matches an absolute URL — a scheme-prefixed or bare "www." link — up to the
 // next whitespace. Descriptions embed apply-links whose host and path segments
 // tokenize into skill aliases: the ".html" in "about-us.html", a ".php" query. Those
@@ -35,7 +40,7 @@ var notASkillRE = regexp.MustCompile(`(?i)\baccessibility\s+permissions?\b` +
 var decodedSpacing = strings.NewReplacer("<", " ", ">", " ", "\u00a0", " ")
 
 // stripMarkup drops HTML tags, URLs, phrases that only spell a skill (notASkillRE) and
-// currency amounts from raw description text, replacing each with a space (not empty) to preserve word boundaries so
+// currency amounts from raw description text, replacing each with a space (a block tag with a line break, not empty) to preserve word boundaries so
 // "<b>Go</b>Engineer" cannot fuse and a URL's segments cannot tokenize into skill
 // aliases. Used by both the case-preserved acronym pass and normalize.
 //
@@ -46,7 +51,7 @@ var decodedSpacing = strings.NewReplacer("<", " ", ">", " ", "\u00a0", " ")
 // second pass and swallow what follows. No alias spells a bracket. A no-break space
 // becomes a plain one so it still separates words.
 func stripMarkup(text string) string {
-	text = html.UnescapeString(htmlTagRE.ReplaceAllString(text, " "))
+	text = html.UnescapeString(htmlTagRE.ReplaceAllString(blockTagRE.ReplaceAllString(text, "\n"), " "))
 	text = urlRE.ReplaceAllString(decodedSpacing.Replace(text), " ")
 	return stripCurrencyAmounts(notASkillRE.ReplaceAllString(text, " "))
 }

@@ -184,6 +184,14 @@ var engineeringPhraseAliases1 = []phraseAlias{
 	{"adobe analytics", "adobe-analytics"},
 	{"google tag manager", "google-tag-manager"},
 	{"monday.com", "monday-com"},
+	// Make (formerly Integromat). The bare word "make" is an English verb, so only the domain
+	// and the old name resolve here; a capitalised "Make" listed beside Zapier or n8n is
+	// casedContextPhrases' job.
+	{"make.com", "make-com"}, {"integromat", "make-com"},
+	// GoHighLevel, the agency CRM, is written both run together and spaced. Bare
+	// "HighLevel" is not here: "high level" is everyday prose.
+	{"gohighlevel", "gohighlevel"}, {"go high level", "gohighlevel"}, {"go highlevel", "gohighlevel"},
+	{"highlevel crm", "gohighlevel"},
 	{"claude code", "claude-code"},
 	{"cursor ide", "cursor"}, {"cursor editor", "cursor"}, {"cursor ai", "cursor"},
 	{"unreal engine", "unreal-engine"},
