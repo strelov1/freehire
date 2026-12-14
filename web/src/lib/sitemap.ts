@@ -75,6 +75,8 @@ export function sitemapIndexLocs(params: {
   // thousand URLs and enumerating it reads nothing, so there is nothing to shard away
   // from — unlike the role landings below, where each shard pays its own facet call.
   locs.push(`${origin}/sitemap-skills.xml`);
+  // The events section in one file: about a thousand open events, listed by one read.
+  locs.push(`${origin}/sitemap-events.xml`);
   // One role sub-sitemap per category. The category list is a compile-time constant,
   // so naming all of them costs no read here — each shard pays its own single facet
   // call when a crawler actually follows it.
@@ -112,6 +114,10 @@ export const STATIC_PATHS = [
   '/app',
   '/companies',
   '/collections',
+  // The events list. Here rather than in sitemap-events.xml because the header menu
+  // links it (siteNav.spec holds every nav destination to this list); its landings
+  // and event pages ride in that file.
+  '/events',
   // The public Talent Network catalogue. Indexable and linked from the header menu
   // and the footer, but it was in neither the sitemap nor anything a crawler reads,
   // so nothing told a search engine it exists. The per-candidate cards under it are
@@ -262,6 +268,15 @@ export function roleLandingPaths(categorySlug: string, countrySlugs: string[]): 
  *  costs no read at all to enumerate, so there is nothing to shard away from. */
 export function skillGlossaryPaths(describedSlugs: readonly string[]): string[] {
   return ['/skills', ...describedSlugs.map((slug) => `/skills/${slug}`)];
+}
+
+/** Sitemap entries for the events section: each kind landing and every open event
+ *  page, undated. The API's per-event time is the last crawl, which advances on every
+ *  unchanged re-ingest — not a content change, so it is no honest lastmod. `/events`
+ *  itself is in STATIC_PATHS. Takes the slugs (from the API's event sitemap) so it
+ *  stays pure. */
+export function eventSitemapPaths(landingPaths: readonly string[], slugs: readonly string[]): PathEntry[] {
+  return [...landingPaths.map((path) => ({ path })), ...slugs.map((slug) => ({ path: `/events/${slug}` }))];
 }
 
 /** A sitemap path with the date its content last changed, before an origin is

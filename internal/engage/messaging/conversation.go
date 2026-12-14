@@ -56,7 +56,7 @@ func (s *Service) Decline(ctx context.Context, userID, conversationID int64) (Co
 	return s.answer(ctx, userID, conversationID, StatusDeclined)
 }
 
-func (s *Service) answer(ctx context.Context, userID, conversationID int64, status string) (Conversation, error) {
+func (s *Service) answer(ctx context.Context, userID, conversationID int64, status Status) (Conversation, error) {
 	row, err := s.repo.Answer(ctx, userID, conversationID, status)
 	if err != nil {
 		return Conversation{}, err

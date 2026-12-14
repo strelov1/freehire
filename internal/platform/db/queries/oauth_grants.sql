@@ -54,8 +54,9 @@ RETURNING id, created_at, expires_at;
 -- its own expires_at, AND its issued_token_version still matches the user's
 -- current one (a mismatch means LogoutAll or a password change ran since). No row
 -- covers unknown, expired, and revoked-by-version-bump alike; the caller reads
--- that as 401, same as AuthenticateAPIKey's contract. It also keeps
--- users.last_active_at current, as AuthenticateAPIKey does.
+-- that as 401, same as AuthenticateAPIKey's contract. It also stamps
+-- users.last_active_at and records the user_active_days row on the account's first
+-- request of the UTC day, as AuthenticateAPIKey does.
 --
 -- endpoint is the MCP resource PATH the caller serves, or NULL for a caller that
 -- is not an MCP endpoint (REST). A grant bound to a different path does not
@@ -77,7 +78,12 @@ WITH g AS (
 ), seen AS (
     UPDATE users AS su SET last_active_at = now()
     FROM g
-    WHERE su.id = g.user_id AND su.last_active_at < now() - interval '1 day'
+    WHERE su.id = g.user_id AND su.last_active_at < date_trunc('day', now(), 'UTC')
+    RETURNING su.id
+), active_day AS (
+    INSERT INTO user_active_days (user_id, day)
+    SELECT seen.id, (now() AT TIME ZONE 'UTC')::date FROM seen
+    ON CONFLICT DO NOTHING
 )
 SELECT g.user_id, g.resource FROM g;
 

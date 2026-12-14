@@ -358,7 +358,7 @@ func (h *mentorshipHandlers) DecideMentorProfile(ctx context.Context, req *apige
 		return nil, fiber.NewError(fiber.StatusNotFound, "profile not found")
 	}
 
-	profile, err := h.mentorship.Decide(ctx, int64(profileID), moderatorID, req.Status.Value)
+	profile, err := h.mentorship.Decide(ctx, int64(profileID), moderatorID, mentorship.Status(req.Status.Value))
 	if err != nil {
 		return nil, mentorshipError(err)
 	}

@@ -79,6 +79,7 @@ hire
 /import-company-industries
 /import-yc
 /ingest
+/ingest-events
 /ingest-scheduler
 /limit-nudge-mail
 /linkedin-auth

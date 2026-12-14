@@ -89,6 +89,8 @@ func Row(j db.Job, canon map[string]string) (params db.UpdateJobDerivedParams, c
 		EducationLevel:      d.EducationLevel,
 		EnglishLevel:        d.EnglishLevel,
 		ExperienceYearsMin:  experience,
+		HoursPerWeekMin:     pgconv.Int4(d.HoursPerWeekMin),
+		HoursPerWeekMax:     pgconv.Int4(d.HoursPerWeekMax),
 		RoleFingerprint:     pgconv.TextValid(fingerprint),
 		CompanySlug:         d.CompanySlug,
 	}
@@ -116,6 +118,8 @@ func FacetsDiffer(p db.UpdateJobDerivedParams, j db.Job) bool {
 		p.EducationLevel != j.EducationLevel ||
 		p.EnglishLevel != j.EnglishLevel ||
 		p.ExperienceYearsMin != j.ExperienceYearsMin ||
+		p.HoursPerWeekMin != j.HoursPerWeekMin ||
+		p.HoursPerWeekMax != j.HoursPerWeekMax ||
 		requirementsMoved(p.RequirementsDerived, j.RequirementsDerived)
 }
 

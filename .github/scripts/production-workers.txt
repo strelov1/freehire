@@ -33,6 +33,7 @@ import-collections
 import-company-industries
 import-yc
 ingest
+ingest-events
 ingest-scheduler
 interview-schedule
 limit-nudge-mail

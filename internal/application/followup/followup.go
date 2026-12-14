@@ -8,7 +8,11 @@
 // The tone rules are pinned by tests: no apology, no "just checking in", and a concrete question.
 package followup
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/strelov1/freehire/internal/application/userjob"
+)
 
 // Input is everything the draft is built from. Strength and RecipientName are optional; every
 // other field is expected to be present for an application that has actually been sent.
@@ -18,7 +22,7 @@ type Input struct {
 	DaysSilent int
 	// Stage is the application's stage, which decides whether the opening says "I applied" or
 	// "we last spoke" — a candidate who has interviewed did more than apply.
-	Stage string
+	Stage userjob.Stage
 	// Strength is one concrete reason the candidate fits, taken from the cached fit analysis.
 	// Empty means the analysis is missing or named none: the line is then dropped.
 	Strength string
@@ -61,7 +65,7 @@ func opening(in Input) string {
 	if c := strings.TrimSpace(in.Company); c != "" {
 		where += " at " + c
 	}
-	if in.Stage == "" || in.Stage == "applied" {
+	if notPastApplied(in.Stage) {
 		return "I applied for " + where + " " + elapsed(in.DaysSilent) + " ago and have not had a reply yet."
 	}
 	return "We last spoke about " + where + " " + elapsed(in.DaysSilent) + " ago, and I have not heard since."
@@ -69,11 +73,17 @@ func opening(in Input) string {
 
 // ask matches the question to the stage: asking whether the role is still open after an
 // interview would read as not knowing they are in the process.
-func ask(stage string) string {
-	if stage == "" || stage == "applied" {
+func ask(stage userjob.Stage) string {
+	if notPastApplied(stage) {
 		return "Is the role still open, and what is the timeline for the next step?"
 	}
 	return "Where does my application stand, and what are the next steps?"
+}
+
+// notPastApplied reports whether the application has not moved beyond applying: an unset
+// stage reads as applied, as it does on the board.
+func notPastApplied(stage userjob.Stage) bool {
+	return stage == "" || stage == userjob.StageApplied
 }
 
 // elapsed renders the silence as a person would say it: weeks up to about six, then months,
