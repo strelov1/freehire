@@ -140,8 +140,22 @@ func excludedCountries(text string) []string {
 	return slices.Compact(countries)
 }
 
-// The location dictionary includes cities and subdivisions as aliases for
-// their countries. A country exclusion needs the country itself.
+// countryNameVariants lists English country names that the CLDR display name
+// spells differently ("Czechia", "Myanmar (Burma)", "Hong Kong SAR China").
+// Only unambiguous whole-country names belong here: the location dictionary
+// also resolves cities, subdivisions and parts of a country such as "england"
+// or "britain", and none of those may exclude a whole country.
+var countryNameVariants = []string{
+	"czech republic", "myanmar", "burma", "north macedonia", "great britain",
+	"ivory coast", "cote d'ivoire", "hong kong", "macau", "macao",
+	"bosnia and herzegovina", "brunei darussalam", "united states of america",
+	"state of palestine",
+}
+
+// namedCountry returns the country a refusal-list entry names. The location
+// dictionary includes cities and subdivisions as aliases for their countries,
+// but a city or subdivision never excludes its country: only a country's own
+// name does.
 func namedCountry(name string) string {
 	c := NormalizeCountry(name)
 	if c == "" {
@@ -149,6 +163,9 @@ func namedCountry(name string) string {
 	}
 	region, err := language.ParseRegion(strings.ToUpper(c))
 	if err == nil && strings.EqualFold(name, display.English.Regions().Name(region)) {
+		return c
+	}
+	if slices.Contains(countryNameVariants, name) {
 		return c
 	}
 	switch name {
