@@ -41,8 +41,18 @@ func TestEligibilityFromDescription(t *testing.T) {
 		{"non-us citizens welcome", "We welcome non-US citizens to apply for this fully remote role.", nil, nil},
 		{"cannot sponsor but no citizenship needed", "We cannot sponsor visas, and US citizenship is not required.", nil, nil},
 
+		// Word processors emit a curly apostrophe (U+2019); "doesn’t" must still negate.
+		{"curly apostrophe negation", "The role doesn’t require a us citizen.", nil, nil},
+
 		// A denial elsewhere must not hide a genuine assertion in a later sentence.
 		{"negation in an earlier unrelated sentence", "This is not a contractor role. US citizenship is required.", []string{"us"}, []string{"north_america"}},
+
+		// A denied mention must not hide a later assertion of the same phrase.
+		{"denied mention then real assertion", "Interns do not need to be a US citizen. Full-time hires must be a US citizen.", []string{"us"}, []string{"north_america"}},
+
+		// Negation window: a "not" more than 80 bytes after the phrase, in the same
+		// unpunctuated sentence, is too far away to cancel the requirement.
+		{"negation beyond the window", "We work with every us citizen and partner in our Detroit office and the work is described at length here so the text runs past eighty characters, and we do not sponsor.", []string{"us"}, []string{"north_america"}},
 
 		// Visa sponsorship is not a geography statement — it says the employer will not
 		// file paperwork, not that only locals may apply. It belongs to the
@@ -93,6 +103,8 @@ func TestEligibilityFromDescription(t *testing.T) {
 		// and matching inside that word would file a Ukrainian posting under the UK.
 		{"uk does not match ukraine", "You must have the right to work in the Ukraine.", nil, nil},
 		{"uk still matches its own sentence", "You must have the right to work in the UK.", []string{"gb"}, []string{"uk"}},
+		// Left word boundary: "us citizen" must not match inside "thus citizens".
+		{"phrase does not match inside a longer word", "Applicants must be thus citizens.", nil, nil},
 
 		// A trailing plural "s" is part of the word and still matches; anything longer
 		// is a different word and does not.
