@@ -16,7 +16,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager v0.5.8
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.114.10
 	github.com/aws/aws-sdk-go-v2/service/sesv2 v1.80.3
-	github.com/aws/aws-sdk-go-v2/service/sqs v1.53.2
+	github.com/aws/aws-sdk-go-v2/service/sqs v1.53.3
 	github.com/bogdanfinn/fhttp v0.7.3
 	github.com/bogdanfinn/tls-client v1.18.1
 	github.com/chromedp/chromedp v0.24.1
