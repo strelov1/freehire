@@ -83,7 +83,10 @@ var (
 	// reCandidateObject rejects an introductory "With N years of experience, we <verb> ..."
 	// when the verb addresses the candidate or introduces instructions/perks rather than
 	// the company's product or customers.
-	reCandidateObject = regexp.MustCompile(`^` + hs + `(?:[a-z-]+` + hs + `){0,5}(?:you|your|candidates?|applicants?|instructions?|onboarding|mentorship|relocation|equity|benefits|salary|salaries|compensation|bonus|pay|wages?|perks?|roles?|jobs?|positions?)\b`)
+	reCandidateObject = regexp.MustCompile(`^` + hs + `(?:[a-z-]+` + hs + `){0,5}?(?:you|your|candidates?|applicants?|instructions?|onboarding|mentorship|relocation|equity|benefits|salary|salaries|compensation|bonus|pay|wages?|perks?|roles?|jobs?|positions?)\b`)
+	// A relative clause or prepositional phrase can name the product's users
+	// without making them the direct object of the employer's verb.
+	reProductContext = regexp.MustCompile(`\b(?:software|tools?|products?|platforms?|services?|apps?|systems?|solutions?)` + hs + `(?:that|which|where|for|to|with|by|about)\b`)
 )
 
 // experienceText returns the description lowercased as plain text with preferred
@@ -120,7 +123,8 @@ func maskEmployerAge(s string) string {
 		return !reExperienceTail.MatchString(s[end:])
 	})
 	s = maskMatches(s, reEmployerIntro, func(start, end int) bool {
-		return atClauseStart(s, start) && !reCandidateObject.MatchString(s[end:])
+		object := reCandidateObject.FindString(s[end:])
+		return atClauseStart(s, start) && (object == "" || reProductContext.MatchString(object))
 	})
 	s = maskMatches(s, reEmployerLeadDuration, func(start, end int) bool {
 		if !atClauseStart(s, start) {
