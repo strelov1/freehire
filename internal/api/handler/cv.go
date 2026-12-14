@@ -5,9 +5,12 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
@@ -120,7 +123,7 @@ func (s trackingBoarder) EnsureOnBoard(ctx context.Context, userID, jobID int64)
 	if row.Stage != nil && *row.Stage != "" {
 		return nil
 	}
-	stage := "preparing"
+	stage := string(userjob.StagePreparing)
 	_, err = s.repo.TrackJob(ctx, userID, jobID, &stage, nil, appevent.SourceSystem)
 	return err
 }

@@ -142,8 +142,8 @@ func bumpTestGeneration(t *testing.T, q *db.Queries, userID int64) int32 {
 // stale claim this file's assertions would misread.
 type liveGenerationLoader struct{ queries *db.Queries }
 
-func (l liveGenerationLoader) GetUserTokenVersion(ctx context.Context, id int64) (int32, error) {
-	return l.queries.GetUserTokenVersion(ctx, id)
+func (l liveGenerationLoader) ResolveSessionVersion(ctx context.Context, arg db.ResolveSessionVersionParams) (int32, error) {
+	return l.queries.ResolveSessionVersion(ctx, arg)
 }
 
 // approveTestAuthorizationAtCurrentGeneration drives the real authorize-submit

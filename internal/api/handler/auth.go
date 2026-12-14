@@ -78,6 +78,9 @@ type authHandlers struct {
 	// are nil until withAccountDeletion wires them.
 	accountDelete accountEraser
 	accountEmails accountEmailLookup
+	// photos takes a provider's photo as a new member's headshot (oauth_photo.go). Nil when
+	// object storage is off.
+	photos photoAdopter
 }
 
 // withAccountDeletion wires the erase-my-account path. It is set after construction
@@ -211,6 +214,11 @@ func (h *authHandlers) register(api fiber.Router, mw middleware, contract fiber.
 	// 202 (never an enumeration oracle); reset revokes every session on success.
 	authGroup.Post("/password/forgot", contract)
 	authGroup.Post("/password/reset", contract)
+	// Passwordless sign-in. Public — the mailed code is the credential. Both answer the same
+	// for a registered and an unregistered address; verify starts a session, so it is bound
+	// to the served origins like login.
+	authGroup.Post("/code/request", refuseEncodedBodyMW, contract)
+	authGroup.Post("/code/verify", sameOrigin, refuseEncodedBodyMW, h.SignInWithCode)
 	// Sign out everywhere. Cookie-only (like key management): revoking a human's sessions
 	// is not something a programmatic credential should be able to do, and sameOrigin
 	// keeps a cross-site form from revoking the browser's sessions either.

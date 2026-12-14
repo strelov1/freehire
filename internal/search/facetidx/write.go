@@ -93,6 +93,7 @@ func (ix *Index) apply(b Batch) (*Index, error) {
 	next := *ix
 	next.gen = ix.gen + 1
 	next.n = n
+	next.cache = newEvalCache() // the batch changes answers; ix's entries describe ix only
 	next.closed, next.dup, next.deleted = ix.closed.Clone(), ix.dup.Clone(), ix.deleted.Clone()
 	affected := roaring.New()
 	perField := map[string][]fieldAdd{}
@@ -346,6 +347,7 @@ func (s *Store) Replace(ix *Index) uint64 {
 	defer s.mu.Unlock()
 	next := *ix
 	next.gen = s.cur.Load().gen + 1
+	next.cache = newEvalCache()
 	s.cur.Store(&next)
 	return next.gen
 }

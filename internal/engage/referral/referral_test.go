@@ -42,7 +42,7 @@ type fakeRepo struct {
 type decidedOffer struct {
 	id        uuid.UUID
 	moderator int64
-	status    string
+	status    OfferStatus
 }
 
 type deletedOffer struct {
@@ -53,7 +53,7 @@ type deletedOffer struct {
 type resolvedRequest struct {
 	id     uuid.UUID
 	actor  int64
-	status string
+	status RequestStatus
 }
 
 func (f *fakeRepo) CreateOffer(_ context.Context, in OfferInput) (Offer, error) {
@@ -64,7 +64,7 @@ func (f *fakeRepo) CreateOffer(_ context.Context, in OfferInput) (Offer, error) 
 	return Offer{ID: testOfferID, UserID: in.UserID, CompanySlug: in.CompanySlug, Status: OfferPending}, nil
 }
 
-func (f *fakeRepo) DecideOffer(_ context.Context, offerID uuid.UUID, moderatorID int64, status string) (Offer, error) {
+func (f *fakeRepo) DecideOffer(_ context.Context, offerID uuid.UUID, moderatorID int64, status OfferStatus) (Offer, error) {
 	f.decided = &decidedOffer{offerID, moderatorID, status}
 	if f.resolveErr != nil {
 		return Offer{}, f.resolveErr
@@ -122,7 +122,7 @@ func (f *fakeRepo) GetRequest(context.Context, uuid.UUID) (Request, bool, error)
 	return f.getRequest, f.getRequestOK, nil
 }
 
-func (f *fakeRepo) ResolveRequest(_ context.Context, id uuid.UUID, actorID int64, status string) (Request, error) {
+func (f *fakeRepo) ResolveRequest(_ context.Context, id uuid.UUID, actorID int64, status RequestStatus) (Request, error) {
 	f.resolved = &resolvedRequest{id, actorID, status}
 	if f.resolveErr != nil {
 		return Request{}, f.resolveErr
@@ -239,7 +239,7 @@ func TestValidLinkedInURL(t *testing.T) {
 func TestDecideOfferMapsApproveReject(t *testing.T) {
 	for _, tc := range []struct {
 		approve bool
-		want    string
+		want    OfferStatus
 	}{{true, OfferApproved}, {false, OfferRejected}} {
 		repo := &fakeRepo{}
 		s := newService(repo, &fakePinger{})

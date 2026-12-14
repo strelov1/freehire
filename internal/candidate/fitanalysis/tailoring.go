@@ -59,7 +59,7 @@ func (s *Service) Optional(ctx context.Context, userID, jobID int64) (*matchanal
 // can drift into showing a different shape of the same analysis.
 type TailoringContext struct {
 	Job            TailoringJob                `json:"job"`
-	Verdict        string                      `json:"verdict"`
+	Verdict        matchanalysis.FitVerdict    `json:"verdict"`
 	OverallScore   int                         `json:"overall_score"`
 	Recommendation string                      `json:"recommendation"`
 	Dimensions     []matchanalysis.Dimension   `json:"dimensions"`
@@ -116,6 +116,8 @@ func ProjectTailoring(a *matchanalysis.Analysis, job db.Job, requirements []enri
 			have = append(have, r)
 		case matchanalysis.StatusMissingGap:
 			gap = append(gap, r)
+		case matchanalysis.StatusCovered, matchanalysis.StatusSynonymOnly:
+			// Already in the CV: nothing to reframe or own as a gap.
 		}
 	}
 	return TailoringContext{

@@ -7,6 +7,15 @@ Part of the [worker index](../workers.md): what each `cmd/<name>` worker does, w
   at 1 req/s). Needs `SCRAPLING_FETCH_URL`/`TOKEN`; the state file makes a killed run resume
   where it stopped. Its stdout feeds `harvest-ats resolve`. Expect few new boards: a 200-card
   sample found an ATS on ~11% of sites, nearly all already in the catalogue.
+- `ingest-events` — crawls tech events (hackathons, conferences, CTFs, programming contests)
+  into the `events` table, separate from the job crawl and its `boards` catalogue: the source
+  list is code (`events.All` in `internal/ingest/events`), about fifty requests a run. Run it
+  on a timer every 6–12 h. A failing source is skipped and its listing kept (nothing of it is
+  closed as unseen), and the run exits 1 after writing the rest. `-dry-run` fetches every
+  source and prints counts without a database; `-source devpost` crawls one. Ended events
+  close by date and the same event on two platforms is folded at the end of each run. The
+  Devpost, Devfolio and MLH reads are undocumented endpoints: a source that starts returning
+  zero events has changed shape, so check its adapter against a live response.
 - `sync-searches` — makes the keyword-search boards of the aggregators (linkedin, indeed,
   careerjet, whatjobs-*) match one shared YAML kept in freehire-ops, not here, so the list grows
   without a release: blocks of providers × keywords × regions; a missing search is added pending,

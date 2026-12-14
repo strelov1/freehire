@@ -241,7 +241,7 @@ FROM (
         count(*) FILTER (WHERE closed_at IS NULL)::int AS open_count,
         count(*) FILTER (WHERE LEAST(posted_at, created_at) <= $1 AND (closed_at IS NULL OR closed_at > $1))::int AS open_count_prev
     FROM jobs, unnest(countries) AS country
-    WHERE category <> '' AND seniority <> ''
+    WHERE category <> '' AND seniority <> '' AND NOT is_private
     GROUP BY category, seniority, country
 ) t
 WHERE open_count > 0 OR open_count_prev > 0
@@ -297,7 +297,7 @@ FROM (
         count(*) FILTER (WHERE closed_at IS NULL)::int AS open_count,
         count(*) FILTER (WHERE LEAST(posted_at, created_at) <= $1 AND (closed_at IS NULL OR closed_at > $1))::int AS open_count_prev
     FROM jobs
-    WHERE category <> '' AND seniority <> ''
+    WHERE category <> '' AND seniority <> '' AND NOT is_private
     GROUP BY category, seniority
 ) t
 WHERE open_count > 0 OR open_count_prev > 0
@@ -356,7 +356,7 @@ FROM (
         count(*) FILTER (WHERE closed_at IS NULL)::int AS open_count,
         count(*) FILTER (WHERE LEAST(posted_at, created_at) <= $1 AND (closed_at IS NULL OR closed_at > $1))::int AS open_count_prev
     FROM jobs, unnest(skills) AS skill
-    WHERE category <> ''
+    WHERE category <> '' AND NOT is_private
     GROUP BY skill, category
 ) t
 WHERE open_count > 0 OR open_count_prev > 0
@@ -412,6 +412,7 @@ FROM (
         count(*) FILTER (WHERE closed_at IS NULL)::int AS open_count,
         count(*) FILTER (WHERE LEAST(posted_at, created_at) <= $1 AND (closed_at IS NULL OR closed_at > $1))::int AS open_count_prev
     FROM jobs, unnest(skills) AS skill, unnest(countries) AS country
+    WHERE NOT is_private
     GROUP BY skill, country
 ) t
 WHERE open_count > 0 OR open_count_prev > 0
@@ -466,6 +467,7 @@ FROM (
         count(*) FILTER (WHERE closed_at IS NULL)::int AS open_count,
         count(*) FILTER (WHERE LEAST(posted_at, created_at) <= $1 AND (closed_at IS NULL OR closed_at > $1))::int AS open_count_prev
     FROM jobs, unnest(skills) AS skill
+    WHERE NOT is_private
     GROUP BY skill
 ) t
 WHERE open_count > 0 OR open_count_prev > 0
@@ -535,6 +537,7 @@ CROSS JOIN LATERAL (
     FROM unnest(j.countries) AS c
     WHERE j.closed_at IS NOT NULL
 ) e
+WHERE NOT j.is_private
 GROUP BY day, facet_kind, facet_value
 `
 

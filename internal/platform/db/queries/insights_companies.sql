@@ -10,8 +10,8 @@
 -- name: ComputeInsightsCompanyStats :many
 -- Compute on the read connection; publish the result separately on the writer.
 -- Per-(company, day) hiring velocity with a running open count, from the retained
--- jobs lifecycle. Each canonical, attributable job (company_slug <> '' AND
--- duplicate_of IS NULL) emits an added event on its created_at (UTC) day and, if
+-- jobs lifecycle. Each canonical, public, attributable job (company_slug <> '' AND
+-- duplicate_of IS NULL AND NOT is_private) emits an added event on its created_at (UTC) day and, if
 -- closed, a removed event on its closed_at (UTC) day; the inner aggregate collapses
 -- those to one row per (company_slug, day), and the window SUM over (added - removed)
 -- ordered by day yields open = cumulative(added) - cumulative(removed) as of that day
@@ -34,7 +34,7 @@ FROM (
         SELECT (j.closed_at AT TIME ZONE 'UTC')::date, 0, 1
         WHERE j.closed_at IS NOT NULL
     ) e
-    WHERE j.company_slug <> '' AND j.duplicate_of IS NULL
+    WHERE j.company_slug <> '' AND j.duplicate_of IS NULL AND NOT j.is_private
     GROUP BY j.company_slug, day
 ) daily;
 
@@ -88,11 +88,10 @@ FROM (
     ) boards ON boards.provider = jobs.source AND boards.board_key = lower(split_part(jobs.external_id, ':', 1))
     CROSS JOIN LATERAL (
         SELECT (closed_at IS NULL
-            AND NOT is_private
             AND source <> ALL (sqlc.arg('aggregators')::text[])
             AND created_at >= board_first_seen_at + interval '7 days') IS TRUE AS fresh
     ) f
-    WHERE company_slug <> '' AND duplicate_of IS NULL
+    WHERE company_slug <> '' AND duplicate_of IS NULL AND NOT is_private
     GROUP BY company_slug
     HAVING count(*) FILTER (WHERE closed_at IS NULL) > 0
         OR count(*) FILTER (WHERE LEAST(posted_at, created_at) <= sqlc.arg('prev_ts') AND (closed_at IS NULL OR closed_at > sqlc.arg('prev_ts'))) > 0
@@ -103,7 +102,7 @@ FROM (
 -- hiring_started_at: of the candidate companies, the ones whose board also lists another
 -- company. Job portals (trudvsem, arbeitsagentur, eures) carry no aggregator marker but
 -- list thousands of employers per board, so a portal's employer is never a fresh starter.
--- The board prefix is a range on jobs_source_extid_pattern_idx: ~>=~ / ~<~ are the
+-- The board prefix is a range on jobs_source_extid_seen_cover_idx: ~>=~ / ~<~ are the
 -- byte-order operators text_pattern_ops indexes, a runtime LIKE pattern is not, and ';'
 -- is the byte after ':'.
 SELECT (c.company_slug)::text AS company_slug
@@ -357,7 +356,8 @@ DELETE FROM insights_company_views;
 -- page_uniques summed over each company's postings for the last 30 days and the 30
 -- before. page_uniques, never uniques: uniques fuses unfiltered API reads — mostly
 -- crawlers — with page opens. Duplicates are NOT filtered out: a view of a repost is
--- still attention paid to the company. One visitor counts once per posting per day, so
+-- still attention paid to the company. Private postings ARE: a pasted JD has no public
+-- page, so its views are its creator's own and say nothing about the company. One visitor counts once per posting per day, so
 -- the sum is posting-views, not distinct people; the page says so.
 SELECT
     (j.company_slug)::text AS company_slug,
@@ -367,6 +367,7 @@ FROM job_daily_views v
 JOIN jobs j ON j.id = v.job_id
 WHERE v.day > current_date - 60
   AND j.company_slug <> ''
+  AND NOT j.is_private
 GROUP BY j.company_slug
 HAVING sum(v.page_uniques) > 0;
 

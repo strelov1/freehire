@@ -77,7 +77,7 @@ type Report struct {
 	Reason          string
 	Details         string
 	ContactTelegram string
-	Status          string
+	Status          Status
 	ReviewReason    string
 	ReviewedAt      *time.Time
 	CreatedAt       *time.Time
@@ -249,7 +249,7 @@ func (s *Service) pending(ctx context.Context, id int64) (ReportDetail, error) {
 	if err != nil {
 		return ReportDetail{}, err
 	}
-	if rep.Status != statusPending {
+	if rep.Status != StatusPending {
 		return ReportDetail{}, ErrAlreadyDecided
 	}
 	return rep, nil
@@ -272,5 +272,12 @@ func (s *Service) notify(ctx context.Context, asked bool, rep ReportDetail, d De
 	return true
 }
 
-// statusPending is the only status that can be resolved or dismissed.
-const statusPending = "pending"
+// Status is a report's place in the moderation queue; job_reports.status is
+// CHECK-constrained to exactly these. Only a pending report can be resolved or dismissed.
+type Status string
+
+const (
+	StatusPending   Status = "pending"
+	StatusResolved  Status = "resolved"
+	StatusDismissed Status = "dismissed"
+)

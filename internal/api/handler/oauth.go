@@ -161,6 +161,7 @@ func (h *authHandlers) OAuthCallback(c *fiber.Ctx) error {
 	if _, err := h.sessionVersion(c.Context(), userID); err != nil {
 		return h.oauthFail(c, p.Name(), returnTo, mobile, err)
 	}
+	h.adoptProviderPhoto(c.UserContext(), userID, identity.Picture)
 
 	if mobile {
 		// Hand the app a single-use code instead of a cookie; the app exchanges

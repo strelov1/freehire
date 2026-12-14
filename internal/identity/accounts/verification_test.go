@@ -123,7 +123,16 @@ type fakeMailer struct {
 	// addresses told the account moved away.
 	change        []string
 	changedNotice []string
+	signIn        []string
 	err           error
+}
+
+func (m *fakeMailer) SendSignInCode(_ context.Context, email, code string) error {
+	if m.err != nil {
+		return m.err
+	}
+	m.signIn = append(m.signIn, email+":"+code)
+	return nil
 }
 
 func (m *fakeMailer) SendEmailChangeCode(_ context.Context, email, code string) error {

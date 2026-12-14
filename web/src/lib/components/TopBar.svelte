@@ -26,11 +26,14 @@
   // drifted apart in the parts they shared.
   //
   // Keep header hints static; animated role examples belong only to the homepage hero.
-  const searchWording = $derived(
-    page.url.pathname === '/companies'
-      ? { placeholder: 'Search companies…', label: 'Search companies' }
-      : { placeholder: 'Search jobs…', label: 'Search jobs' },
-  );
+  // An event list searches events in place; an event's own page has no list to filter,
+  // so its box navigates to the job feed like any other page and says so.
+  const eventList = $derived(page.route?.id?.startsWith('/events') && page.route?.id !== '/events/[slug]');
+  const searchWording = $derived.by(() => {
+    if (page.url.pathname === '/companies') return { placeholder: 'Search companies…', label: 'Search companies' };
+    if (eventList) return { placeholder: 'Search events…', label: 'Search events' };
+    return { placeholder: 'Search jobs…', label: 'Search jobs' };
+  });
 
   // The homepage is the one exception: its whole content is a large centred copy of
   // this same box, so the header renders none. Two identical fields on one screen make
