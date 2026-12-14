@@ -159,7 +159,7 @@ func (e *BrowserUseExecutor) submitEmailCode(ctx context.Context, claimed autoap
 	}
 	e.spend.record(res.TotalCostUSD)
 	e.endSession(sessionID)
-	if res.Status != "completed" {
+	if res.Status != browseruse.RunCompleted {
 		return autoapply.SidecarResult{Status: autoapply.StatusUnconfirmed}, nil
 	}
 	switch outcome, detail := parseOutcome(res.Result); outcome {

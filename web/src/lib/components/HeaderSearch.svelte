@@ -122,6 +122,10 @@
   // which kind of page it is on.
   const registered = $derived(listSearchTarget());
   const target = $derived<ListSearchTarget>(registered ?? launcher.target);
+  // The events section has no job geography to scope: its country filter lives in its
+  // own sidebar, and a launcher pick here would land on the job feed. Decided by route,
+  // not by registration, so the trigger never flashes in before the view mounts.
+  const showLocation = $derived(!page.route?.id?.startsWith('/events'));
 
   // Fall back to the URL's `q` before the view registers (SSR + first paint), so a
   // shared /jobs?q=… link shows its query immediately.
@@ -436,14 +440,16 @@
          it needs no store, it renders the identical neutral label, and a pick during
          those few hundred milliseconds navigates to the feed with that scope instead of
          doing nothing. -->
-    <HeaderLocationFilter
-      variant={target.filterScope?.variant ?? 'launcher'}
-      store={target.filterScope?.store}
-      counts={target.filterScope?.counts() ?? null}
-      inferred={target.filterScope?.inferred?.() ?? false}
-      bind:open={locationOpen}
-    />
-    <div class={cn('w-px shrink-0 bg-border', hero ? 'h-7' : 'h-5')}></div>
+    {#if showLocation}
+      <HeaderLocationFilter
+        variant={target.filterScope?.variant ?? 'launcher'}
+        store={target.filterScope?.store}
+        counts={target.filterScope?.counts() ?? null}
+        inferred={target.filterScope?.inferred?.() ?? false}
+        bind:open={locationOpen}
+      />
+      <div class={cn('w-px shrink-0 bg-border', hero ? 'h-7' : 'h-5')}></div>
+    {/if}
     <Search class={cn('shrink-0 text-muted-foreground', hero ? 'size-5' : 'size-4')} />
     <input
       bind:this={inputEl}

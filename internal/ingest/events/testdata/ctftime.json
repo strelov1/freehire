@@ -1,0 +1,66 @@
+[
+ {
+  "organizers": [
+   {
+    "id": 62713,
+    "name": "Cryptonite"
+   }
+  ],
+  "ctftime_url": "https://ctftime.org/event/3367/",
+  "ctf_id": 663,
+  "weight": 59.0,
+  "duration": {
+   "hours": 0,
+   "days": 2
+  },
+  "live_feed": "",
+  "logo": "https://ctftime.org//media/events/nitectf_logo.png",
+  "id": 3367,
+  "title": "niteCTF 2026",
+  "start": "2026-12-11T12:00:00+00:00",
+  "participants": 296,
+  "location": "",
+  "finish": "2026-12-13T12:00:00+00:00",
+  "description": "niteCTF, hosted by Cryptonite, is designed to help students explore new & diverse areas of cybersecurity while providing a platform for experienced players to sharpen their skills. The CTF features a wide range of challenges spanning multiple domains including Hardware Security, Cryptography, Web Exploitation, Digital Forensics, Binary Exploitation, Reverse Engineering, and more!\r\n\r\nJoin the official discord for updates: https://discord.gg/jw8bdf3Hw4\r\n\r\n~ hosted by <a href=\"https://cryptonitemit.in\" target=\"_blank\">Cryptonite</a>\r\n\r\nPrize Sponsor: <a href=\"http://dfsec.com\" target=\"_blank\">Dafaflow Security</a> \u2022 <a href=\"https://osec.io/\" target=\"_blank\">OtterSec</a>\r\n\r\nIndustry Sponsor: <a href=\"https://hex-rays.com/\">Hex-Rays</a> \u2022 <a href=\"https://cyberwave.network/\" target=\"_blank\">Cyberwave</a>\r\n\r\nInfra sponsored by <a href=\"https://goo.gle/ctfsponsorship\" target=\"_blank\">goo.gle/ctfsponsorship</a>",
+  "format": "Jeopardy",
+  "is_votable_now": false,
+  "prizes": "1st - $300 + IDA Pro Expert-2 Licence\r\n\r\n2nd - $200+ IDA Pro Expert-2 Licence\r\n\r\n3rd - $100\r\n\r\nHuman-only leaderboard 1st place - $100 + 1 IDA Pro Expert-2 Licence\r\n\r\nTotal Prize Pool - $1500+",
+  "format_id": 1,
+  "onsite": false,
+  "restrictions": "Open",
+  "url": "https://nitectf.cryptonitemit.in/",
+  "public_votable": true
+ },
+ {
+  "organizers": [
+   {
+    "id": 453781,
+    "name": "SanguineChameleon"
+   }
+  ],
+  "ctftime_url": "https://ctftime.org/event/3498/",
+  "ctf_id": 1757,
+  "weight": 0,
+  "duration": {
+   "hours": 0,
+   "days": 1
+  },
+  "live_feed": "",
+  "logo": "https://ctftime.org//media/events/this-is-not-a-clue.png",
+  "id": 3498,
+  "title": "Leo's 20th Birthday Bash",
+  "start": "2026-12-12T01:00:00+00:00",
+  "participants": 38,
+  "location": "",
+  "finish": "2026-12-13T01:00:00+00:00",
+  "description": "Hey! You there! Do you like programming? Do you like puzzles? Do you like... money?\r\n\r\nLeo's 20th Birthday Bash is a 24-hour online team contest that's competitive-programming-ish, CTF-ish, math-olympiad-ish, and puzzle-hunt-ish, all wrapped into one.\r\n\r\nThe contest runs on DMOJ, an online judge for competitive programming, and each team shares one DMOJ account to submit from. Teams can have 1 to 10 members (6 to 8 recommended).\r\n\r\nSome problems are CTF-ish, but DMOJ itself is not part of the contest, so please do not attack, probe, or abuse it. The people at DMOJ are hosting this for free >.<\r\n\r\nThis contest has no sponsors, so all the prize money is from yours truly ;)\r\n\r\nMake sure you've read all the rules (see the contest page). In particular, interactive generative AI is not allowed, because it is stinky.\r\n\r\nSee you there!",
+  "format": "Hack quest",
+  "is_votable_now": false,
+  "prizes": "1st place: USD 512\r\n2nd place: USD 256\r\n3rd place: USD 128\r\nBounty: USD 64 for the first team to fully solve problem T during the contest",
+  "format_id": 3,
+  "onsite": false,
+  "restrictions": "Casual",
+  "url": "https://dmoj.ca/contest/leo20",
+  "public_votable": false
+ }
+]

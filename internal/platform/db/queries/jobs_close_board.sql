@@ -374,10 +374,20 @@ SELECT count(*) FROM closed;
 -- company-scoped CloseUnseenJobs cannot reach. cmd/ingest calls this ONLY after a zero-Failed run
 -- of a fullCatalog provider (a truncated crawl, which such adapters surface as an error, would
 -- otherwise mass-close everything it never reached); a partial run falls back to CloseUnseenJobs.
--- Locking and freshness recheck: see CloseUnseenJobs (jobs_close_unseen.sql).
-WITH cand AS (
+-- Locking and freshness recheck, and the hit/cand split that keeps the unlocked prefilter
+-- index-only: see CloseUnseenJobs (jobs_close_unseen.sql).
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = sqlc.arg(source)
+      AND a.last_seen_at < sqlc.arg(cutoff)
+      AND NOT (j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}')))
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = sqlc.arg(source)

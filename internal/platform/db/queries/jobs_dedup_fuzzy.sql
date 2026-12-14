@@ -38,10 +38,17 @@ GROUP BY j.company_slug, j.role_fingerprint;
 -- have closed since. A collapse-only worklist never visits it again, which is how 42 633 open
 -- duplicates (prod, 2026-09-01) came to sit behind a closed owner with no pass that would ever
 -- let them go. This mirrors CompaniesWithRoleClusters, which unions the same two reasons.
+--
+-- Each arm is shaped for an index, since a walk of every open row reads tens of GB of heap.
+-- The collapse arm drops private postings, as FuzzyDedupCandidateTitlesForCompany does (a
+-- company whose second candidate is private has nothing for the pass to compare), and so
+-- matches jobs_open_fuzzy_candidate_idx and runs index-only. The release arm is served by
+-- jobs_open_fuzzy_marked_idx (migration 0341), which holds only the marked open rows.
 SELECT company_slug
 FROM jobs
 WHERE closed_at IS NULL AND company_slug <> ''
   AND duplicate_of_aggregator IS NULL AND duplicate_of_role IS NULL
+  AND NOT is_private
 GROUP BY company_slug
 HAVING COUNT(*) > 1
 UNION

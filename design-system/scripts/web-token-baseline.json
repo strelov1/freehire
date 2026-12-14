@@ -24,6 +24,7 @@
   "web/src/lib/components/CountryFlagStack.svelte": 1,
   "web/src/lib/components/cv/Stepper.svelte": 1,
   "web/src/lib/components/cv/StyleSettings.svelte": 1,
+  "web/src/lib/components/EventsListPage.svelte": 1,
   "web/src/lib/components/ExperienceBankIntro.svelte": 1,
   "web/src/lib/components/ExtensionLandingView.svelte": 3,
   "web/src/lib/components/ExtensionPanelPreview.svelte": 4,

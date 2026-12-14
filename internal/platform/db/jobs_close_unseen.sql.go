@@ -83,9 +83,19 @@ func (q *Queries) CloseRetiredBoardJobs(ctx context.Context, arg CloseRetiredBoa
 }
 
 const closeUnseenJobs = `-- name: CloseUnseenJobs :one
-WITH cand AS (
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = $1
+      AND a.last_seen_at < $2
+      AND j.company_slug = ANY($3::text[])
+      AND NOT (j.external_id LIKE ANY(COALESCE($4::text[], '{}')))
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = $1
@@ -150,6 +160,12 @@ type CloseUnseenJobsParams struct {
 // toucher already holds the activity row, and FOR UPDATE would deadlock against it. ORDER BY j.id
 // takes the locks in one order across overlapping sweeps. INNER JOIN: the lock needs the row, and
 // every job has one (insert trigger + backfill gate).
+//
+// Split into hit and cand for the reason CloseUnseenJobsForBoards gives: a locking scan reads
+// every row it considers through the jobs heap. hit has no lock and runs index-only on
+// jobs_source_id_open_cover_idx (migration 0338), which carries company_slug, external_id and
+// is_private. cand locks only the rows hit found and repeats every predicate, so the lock's
+// recheck still decides on the latest row version. Keep hit's jobs filter on indexed columns.
 func (q *Queries) CloseUnseenJobs(ctx context.Context, arg CloseUnseenJobsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, closeUnseenJobs,
 		arg.Source,
@@ -316,7 +332,7 @@ type CloseUnseenJobsForBoardsParams struct {
 // needs each row's ctid, so Postgres visits the jobs heap for every row it reads, and the
 // board filter would read every open row of the provider on the heap (~190 MB a call on prod,
 // most of it rows of boards this run did not cover). hit, with no lock, walks the provider's
-// open rows on jobs_source_id_open_extid_idx (migration 0334), which carries external_id and
+// open rows on jobs_source_id_open_cover_idx (migration 0338), which carries external_id and
 // is_private, so the board filter runs index-only; it also drops rows seen since the cutoff.
 // MATERIALIZED keeps the planner from folding it back into the locking scan. cand then reads
 // and locks only those rows, and repeats every predicate so the lock's recheck of the latest

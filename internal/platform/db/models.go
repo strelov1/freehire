@@ -226,6 +226,8 @@ type AutoApplyQueue struct {
 	TailorFailedAt    pgtype.Timestamptz `json:"tailor_failed_at"`
 	CaptchaAttempts   int32              `json:"captcha_attempts"`
 	SubmitUncertainAt pgtype.Timestamptz `json:"submit_uncertain_at"`
+	PreviewVersion    int32              `json:"preview_version"`
+	PreviewedAt       pgtype.Timestamptz `json:"previewed_at"`
 }
 
 type BillingEvent struct {
@@ -850,6 +852,16 @@ type EmailEventDaily struct {
 	Count    int64       `json:"count"`
 }
 
+type EmailSignInCode struct {
+	Email           string             `json:"email"`
+	CodeHash        string             `json:"code_hash"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	Attempts        int32              `json:"attempts"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	WindowStartedAt pgtype.Timestamptz `json:"window_started_at"`
+	WindowSends     int32              `json:"window_sends"`
+}
+
 type EmployerActivity struct {
 	ID            int64              `json:"id"`
 	CompanySlug   string             `json:"company_slug"`
@@ -877,6 +889,38 @@ type EnrichmentOutbox struct {
 	FailedAt      pgtype.Timestamptz `json:"failed_at"`
 	LastError     string             `json:"last_error"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
+type Event struct {
+	ID                 int64              `json:"id"`
+	Source             string             `json:"source"`
+	ExternalID         string             `json:"external_id"`
+	Slug               string             `json:"slug"`
+	Kind               string             `json:"kind"`
+	Title              string             `json:"title"`
+	URL                string             `json:"url"`
+	Summary            string             `json:"summary"`
+	Organizer          string             `json:"organizer"`
+	ImageUrl           string             `json:"image_url"`
+	StartsAt           pgtype.Timestamptz `json:"starts_at"`
+	EndsAt             pgtype.Timestamptz `json:"ends_at"`
+	Format             string             `json:"format"`
+	Location           string             `json:"location"`
+	City               string             `json:"city"`
+	Country            string             `json:"country"`
+	RegistrationEndsAt pgtype.Timestamptz `json:"registration_ends_at"`
+	CfpUrl             string             `json:"cfp_url"`
+	CfpEndsAt          pgtype.Timestamptz `json:"cfp_ends_at"`
+	Prize              string             `json:"prize"`
+	PrizeUsd           pgtype.Int8        `json:"prize_usd"`
+	Themes             []string           `json:"themes"`
+	Participants       pgtype.Int8        `json:"participants"`
+	NormTitle          string             `json:"norm_title"`
+	SourceRank         int16              `json:"source_rank"`
+	DuplicateOf        pgtype.Int8        `json:"duplicate_of"`
+	FirstSeenAt        pgtype.Timestamptz `json:"first_seen_at"`
+	LastSeenAt         pgtype.Timestamptz `json:"last_seen_at"`
+	ClosedAt           pgtype.Timestamptz `json:"closed_at"`
 }
 
 type ExperienceAtom struct {

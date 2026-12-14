@@ -23,7 +23,7 @@ func NewQueriesRepository(q *db.Queries) *QueriesRepository { return &QueriesRep
 
 func rowFrom(c db.Conversation) ConversationRow {
 	out := ConversationRow{
-		ID: c.ID, Kind: c.Kind, StarterID: c.StarterID, Status: c.Status, CreatedAt: c.CreatedAt.Time,
+		ID: c.ID, Kind: c.Kind, StarterID: c.StarterID, Status: Status(c.Status), CreatedAt: c.CreatedAt.Time,
 	}
 	if c.AcceptedAt.Valid {
 		out.AcceptedAt = &c.AcceptedAt.Time
@@ -123,8 +123,8 @@ func (r *QueriesRepository) state(ctx context.Context, userID, conversationID in
 	return ErrState
 }
 
-func (r *QueriesRepository) Answer(ctx context.Context, userID, conversationID int64, status string) (ConversationRow, error) {
-	row, err := r.q.AnswerConversation(ctx, db.AnswerConversationParams{Status: status, ID: conversationID, UserID: userID})
+func (r *QueriesRepository) Answer(ctx context.Context, userID, conversationID int64, status Status) (ConversationRow, error) {
+	row, err := r.q.AnswerConversation(ctx, db.AnswerConversationParams{Status: string(status), ID: conversationID, UserID: userID})
 	if err == nil {
 		return rowFrom(row), nil
 	}
@@ -173,7 +173,7 @@ func (r *QueriesRepository) Conversations(ctx context.Context, userID int64) ([]
 	out := make([]ListRow, len(rows))
 	for i, row := range rows {
 		c := ConversationRow{
-			ID: row.ID, Kind: row.Kind, StarterID: row.StarterID, Status: row.Status, CreatedAt: row.CreatedAt.Time,
+			ID: row.ID, Kind: row.Kind, StarterID: row.StarterID, Status: Status(row.Status), CreatedAt: row.CreatedAt.Time,
 		}
 		if row.AcceptedAt.Valid {
 			c.AcceptedAt = &row.AcceptedAt.Time
