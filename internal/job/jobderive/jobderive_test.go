@@ -368,9 +368,21 @@ func TestDerive_IsPure(t *testing.T) {
 func TestDerive_DropsImplausibleExperienceYears(t *testing.T) {
 	years := func(n int) *int { return &n }
 
-	// The description talks about the EMPLOYER's age. "N years of experience" is
-	// syntactically identical whether the subject is the candidate, the company or the
-	// product, so the text parse cannot tell them apart — only the ceiling can.
+	t.Run("an internship does not inherit the company's age below the ceiling", func(t *testing.T) {
+		d := Derive(Input{
+			Title:  "Software Engineering Intern",
+			Source: "manual", ExternalID: "6",
+			Description: "X is an international company with 20+ years of experience in developing modems.",
+		})
+		if d.Seniority != "intern" {
+			t.Errorf("Seniority = %q, want intern", d.Seniority)
+		}
+		if d.ExperienceYearsMin != nil {
+			t.Errorf("ExperienceYearsMin = %d, want nil", *d.ExperienceYearsMin)
+		}
+	})
+
+	// The ceiling still catches company histories with no explicit employer subject.
 	t.Run("a company's age in the description is not read as a requirement", func(t *testing.T) {
 		d := Derive(Input{
 			Title:  "System Engineer",

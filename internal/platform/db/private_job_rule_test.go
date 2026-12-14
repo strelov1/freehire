@@ -147,6 +147,97 @@ func TestEveryOpenCatalogueReadExcludesPrivateJobs(t *testing.T) {
 	}
 }
 
+// computeRollupExemptions names every Compute* statement that reads jobs and may
+// legitimately see a private posting, with the reason it may. It is checked the same three
+// ways as privatePredicateExemptions.
+var computeRollupExemptions = map[string]string{
+	// It reaches jobs only to drop applications to private postings, through NOT EXISTS over
+	// the application's posting so that a pruned posting (NULL job_id) stays in; the
+	// WHERE-clause detector reads only a literal NOT is_private.
+	"ComputeInsightsCompanyResponse": "excludes private postings via NOT EXISTS over the application's posting",
+}
+
+// TestEveryComputeRollupExcludesPrivateJobs extends the rule to the rollups behind the
+// public insights pages. They scope "open" inside an aggregate, count(*) FILTER (WHERE
+// closed_at IS NULL), which scopesToOpenPostings deliberately does not read as a
+// restriction, so TestEveryOpenCatalogueReadExcludesPrivateJobs never saw them and a pasted
+// JD went on raising public role, skill, velocity and company counts. A rollup is a public
+// figure whether or not its SQL says "open", so the population here is by name: every
+// Compute* statement that reads jobs.
+func TestEveryComputeRollupExcludesPrivateJobs(t *testing.T) {
+	var queries []jobsQuery
+	for _, q := range allNamedJobsQueries(t) {
+		if strings.HasPrefix(q.name, "Compute") {
+			queries = append(queries, q)
+		}
+	}
+	seen := make(map[string]bool, len(queries))
+	for _, q := range queries {
+		seen[q.name] = true
+		reason, exempt := computeRollupExemptions[q.name]
+		switch {
+		case q.filtersPrivateRows && exempt:
+			t.Errorf("%s: %s carries NOT is_private and is also exempted (%q) — drop the exemption, "+
+				"the statement no longer needs one", q.file, q.name, reason)
+		case q.filtersPrivateRows, exempt:
+		default:
+			t.Errorf("%s: %s is a rollup over jobs without NOT is_private. A private posting is one "+
+				"user's pasted JD (internal/job/privatejob) and must not move a public figure. Add the "+
+				"clause, or name the statement in computeRollupExemptions with the reason it may see one.",
+				q.file, q.name)
+		}
+	}
+	for name, reason := range computeRollupExemptions {
+		if !seen[name] {
+			t.Errorf("computeRollupExemptions[%q] (%q) matches no Compute statement that reads jobs — "+
+				"it was renamed, deleted, or the detector no longer sees it", name, reason)
+		}
+	}
+	if len(queries) < 20 {
+		t.Errorf("only %d Compute statements matched as reading jobs, expected at least 20 — "+
+			"allNamedJobsQueries has probably drifted from how the queries are written", len(queries))
+	}
+}
+
+// privatePredicateInWhere reports whether NOT is_private sits in a WHERE clause. A line
+// starting a SELECT, FROM, JOIN, GROUP BY, HAVING or ORDER BY ends the clause; AND/OR
+// continuation lines stay in whichever clause they follow.
+func privatePredicateInWhere(body string) bool {
+	inWhere := false
+	for _, line := range strings.Split(body, "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(trimmed, "where"):
+			inWhere = true
+		case reClauseStart.MatchString(trimmed):
+			inWhere = false
+		}
+		if inWhere && rePrivatePred.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestPrivatePredicateInWhere(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		sql  string
+		want bool
+	}{
+		{"where clause", "select 1\nfrom jobs\nwhere category <> ''\n  and not is_private\ngroup by 1", true},
+		{"same line", "select 1\nfrom jobs\nwhere not j.is_private", true},
+		{"projected only", "select 1\nfrom jobs\ncross join lateral (\n  select (closed_at is null\n    and not is_private) is true as fresh\n) f\nwhere company_slug <> ''\ngroup by 1", false},
+		{"none", "select 1\nfrom jobs\nwhere closed_at is null", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := privatePredicateInWhere(tc.sql); got != tc.want {
+				t.Errorf("privatePredicateInWhere = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestScopesToOpenPostings pins the detector against the four shapes that mean something
 // other than "restrict this read to open postings", each taken from a live statement.
 func TestScopesToOpenPostings(t *testing.T) {
@@ -195,6 +286,10 @@ type jobsQuery struct {
 	name                string
 	scopedToOpen        bool
 	hasPrivatePredicate bool
+	// filtersPrivateRows: the predicate sits in a WHERE clause, so it removes rows before
+	// they are aggregated. One inside a projection (`SELECT (… AND NOT is_private) AS fresh`)
+	// only labels a row and leaves it in every count.
+	filtersPrivateRows bool
 }
 
 var (
@@ -205,6 +300,7 @@ var (
 	reReadsJobs   = regexp.MustCompile(`\b(from|join)\s+(jobs|jobs_effective_salary|jobs_read)\b`)
 	reOpenScope   = regexp.MustCompile(`\bclosed_at\s+is\s+null\b`)
 	rePrivatePred = regexp.MustCompile(`\bnot\s+(\w+\.)?is_private\b`)
+	reClauseStart = regexp.MustCompile(`^(select|from|join|left|right|inner|cross|group|having|order|union)\b|^\)`)
 )
 
 // allNamedJobsQueries returns every named statement in queries/*.sql that reads the jobs
@@ -238,6 +334,7 @@ func allNamedJobsQueries(t *testing.T) []jobsQuery {
 				name:                stmt.name,
 				scopedToOpen:        scopesToOpenPostings(body),
 				hasPrivatePredicate: rePrivatePred.MatchString(body),
+				filtersPrivateRows:  privatePredicateInWhere(body),
 			})
 		}
 	}
