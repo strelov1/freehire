@@ -82,9 +82,7 @@
   // The drawer (see BoardDrawer); load() reverts a Closed drop it closes on.
   const drawer = new BoardDrawer(
     () => view,
-    async () => {
-      await load();
-    },
+    () => load(),
   );
   // The follow-up dialog is its own overlay, not a drawer tab: it is reached from
   // the card's silence badge and closes back to the board.
@@ -122,6 +120,7 @@
 
   const order = new LoadOrder();
   let latestLoad: Promise<boolean> = Promise.resolve(true);
+  const latest = () => latestLoad;
 
   // `quiet` refreshes in place: the board stays drawn (and scrolled) while it reloads, and a
   // failed refresh leaves it standing rather than replacing it with the load error.
@@ -132,15 +131,12 @@
 
   async function fetchBoard(quiet: boolean, verdict: () => LoadVerdict): Promise<boolean> {
     if (!quiet) status = 'loading';
+    const retry = () => order.stale(verdict, latest, () => load(quiet));
     try {
-      // Untracked, or the effect that starts the first load re-runs with the drawer.
+      // Untracked, or the first load's effect re-runs with the drawer.
       const target = untrack(() => drawer.item);
       const rows = await fetchBoardRows(target ?? undefined);
-      const reload = order.stale(
-        verdict,
-        () => latestLoad,
-        () => load(quiet),
-      );
+      const reload = retry();
       if (reload) return reload;
       const opened = drawer.item;
       build(rows);
@@ -151,11 +147,7 @@
       }
       return true;
     } catch {
-      const reload = order.stale(
-        verdict,
-        () => latestLoad,
-        () => load(quiet),
-      );
+      const reload = retry();
       if (reload) return reload;
       // A quiet load that replaced a blocking one must end its loading state too.
       if (!quiet || status === 'loading') status = 'error';
@@ -495,10 +487,11 @@
       actionError = null;
       announce(format(s.added, { job: jobName(card) }));
     } else showError(s.addedNotShown);
-    // The first card replaces the empty state and its button, so focus the search field,
-    // unless the reader has since opened a card.
+    // The first card takes the empty state's button: focus left on <body> goes to the search
+    // field; focus the reader moved stays.
     await tick();
-    if (!drawer.item) (searchInput ?? emptyState)?.focus();
+    const active = document.activeElement;
+    if (!active || active === document.body) (searchInput ?? emptyState)?.focus();
   }
 
   function openFollowUp(item: MyJob) {
@@ -509,9 +502,13 @@
   // of the row, and reloading the whole listing to learn one timestamp is noise —
   // the same optimistic treatment stage moves already get.
   function markChased(at: string) {
-    // The reload may have replaced the card the dialog was opened for; mark the live one.
+    // A reload may have replaced the dialog's card: mark the live one, as a write so an
+    // older refresh cannot undo it.
     const target = followUpItem && (rowWhere((i) => i.id === followUpItem?.id) ?? followUpItem);
-    if (target) target.followed_up_at = at;
+    if (!target) return;
+    const done = order.beginWrite();
+    target.followed_up_at = at;
+    done();
   }
 </script>
 
