@@ -383,11 +383,11 @@ func (e *BrowserUseExecutor) submit(ctx context.Context, claimed autoapply.Claim
 	}
 	e.spend.record(res.TotalCostUSD)
 	outcome, detail := parseOutcome(res.Result)
-	if codeAware && (res.Status != "completed" || outcome != outcomeNeedsEmailCode) {
+	if codeAware && (res.Status != browseruse.RunCompleted || outcome != outcomeNeedsEmailCode) {
 		e.endSession(res.SessionID) // the run is over and no follow-up will use its browser
 	}
 
-	if res.Status != "completed" {
+	if res.Status != browseruse.RunCompleted {
 		// Unconfirmed, not a retryable error: the run may have touched the live form before
 		// failing, and this package never risks a second real submission on an outcome it
 		// cannot rule out as already-submitted.

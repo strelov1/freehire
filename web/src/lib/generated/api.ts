@@ -230,6 +230,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/code/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a passwordless sign-in code.
+         * @description Mails a six-digit sign-in code to the address. The same code and the same answer whether
+         *     or not the address has an account — spending it at `POST /auth/code/verify` signs in or
+         *     creates the account. `429` inside the per-address resend cooldown or over its hourly cap.
+         */
+        post: operations["requestSignInCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/me": {
         parameters: {
             query?: never;
@@ -7384,6 +7406,10 @@ export interface components {
         AuthPasswordResetResult: {
             reset: boolean;
         };
+        AuthSignInCodeRequest: {
+            /** @description The address to mail the sign-in code to. (e.g. `me@example.com`) */
+            email?: string;
+        };
         /** @description The account as the SPA and the CLI read it. */
         AuthUser: {
             /** Format: int64 */
@@ -12547,6 +12573,42 @@ export interface operations {
         responses: {
             /** @description There is no content to send for this request, but the headers may be useful. */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    requestSignInCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "email": "me@example.com"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AuthSignInCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The request has been accepted for processing, but processing has not yet completed. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -48,7 +48,7 @@ func TestListMyAnalysesEndpoint(t *testing.T) {
 		}
 		return id
 	}
-	seedAnalysis := func(jobID int64, score int, verdict string, age time.Duration) {
+	seedAnalysis := func(jobID int64, score int, verdict matchanalysis.FitVerdict, age time.Duration) {
 		blob, _ := json.Marshal(&matchanalysis.Analysis{OverallScore: score, Verdict: verdict})
 		if _, err := pool.Exec(ctx,
 			`INSERT INTO user_job_analysis (user_id, job_id, analysis, model, created_at)

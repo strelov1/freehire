@@ -2232,6 +2232,14 @@ type Handler interface {
 	//
 	// POST /auth/verify/request
 	RequestEmailVerification(ctx context.Context) error
+	// RequestSignInCode implements requestSignInCode operation.
+	//
+	// Mails a six-digit sign-in code to the address. The same code and the same answer whether or not the
+	// address has an account — spending it at `POST /auth/code/verify` signs in or creates the account.
+	// `429` inside the per-address resend cooldown or over its hourly cap.
+	//
+	// POST /auth/code/request
+	RequestSignInCode(ctx context.Context, req *AuthSignInCodeRequest) error
 	// ReseedBaseCV implements reseedBaseCV operation.
 	//
 	// Replaces the base (non-tailored) document from the current seed (experience bank first, your

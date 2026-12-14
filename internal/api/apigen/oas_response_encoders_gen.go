@@ -4570,6 +4570,12 @@ func encodeRequestEmailVerificationResponse(response *RequestEmailVerificationAc
 	return nil
 }
 
+func encodeRequestSignInCodeResponse(response *RequestSignInCodeAccepted, w http.ResponseWriter) error {
+	w.WriteHeader(202)
+
+	return nil
+}
+
 func encodeReseedBaseCVResponse(response *ReseedBaseCVOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)

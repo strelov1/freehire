@@ -214,6 +214,11 @@ func (h *authHandlers) register(api fiber.Router, mw middleware, contract fiber.
 	// 202 (never an enumeration oracle); reset revokes every session on success.
 	authGroup.Post("/password/forgot", contract)
 	authGroup.Post("/password/reset", contract)
+	// Passwordless sign-in. Public — the mailed code is the credential. Both answer the same
+	// for a registered and an unregistered address; verify starts a session, so it is bound
+	// to the served origins like login.
+	authGroup.Post("/code/request", refuseEncodedBodyMW, contract)
+	authGroup.Post("/code/verify", sameOrigin, refuseEncodedBodyMW, h.SignInWithCode)
 	// Sign out everywhere. Cookie-only (like key management): revoking a human's sessions
 	// is not something a programmatic credential should be able to do, and sameOrigin
 	// keeps a cross-site form from revoking the browser's sessions either.

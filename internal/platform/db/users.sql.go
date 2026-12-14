@@ -493,6 +493,36 @@ func (q *Queries) ListUserBlobKeys(ctx context.Context, id int64) ([]pgtype.Text
 	return items, nil
 }
 
+const lockUserByEmail = `-- name: LockUserByEmail :one
+SELECT id, email_verified, (password_hash IS NOT NULL)::boolean AS has_password,
+       (banned_at IS NOT NULL)::boolean AS banned
+FROM users
+WHERE lower(email) = lower($1)
+FOR UPDATE
+`
+
+type LockUserByEmailRow struct {
+	ID            int64 `json:"id"`
+	EmailVerified bool  `json:"email_verified"`
+	HasPassword   bool  `json:"has_password"`
+	Banned        bool  `json:"banned"`
+}
+
+// The holder of an address, row-locked for the transaction a sign-in code claims it in: a
+// password reset committing meanwhile must not leave a stale email_verified=false that the
+// caller then acts on by seizing the now-verified account.
+func (q *Queries) LockUserByEmail(ctx context.Context, lower string) (LockUserByEmailRow, error) {
+	row := q.db.QueryRow(ctx, lockUserByEmail, lower)
+	var i LockUserByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.EmailVerified,
+		&i.HasPassword,
+		&i.Banned,
+	)
+	return i, err
+}
+
 const markOnboardingComplete = `-- name: MarkOnboardingComplete :exec
 UPDATE users
 SET onboarding_completed_at = now()

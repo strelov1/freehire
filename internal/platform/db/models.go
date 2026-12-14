@@ -852,6 +852,16 @@ type EmailEventDaily struct {
 	Count    int64       `json:"count"`
 }
 
+type EmailSignInCode struct {
+	Email           string             `json:"email"`
+	CodeHash        string             `json:"code_hash"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	Attempts        int32              `json:"attempts"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	WindowStartedAt pgtype.Timestamptz `json:"window_started_at"`
+	WindowSends     int32              `json:"window_sends"`
+}
+
 type EmployerActivity struct {
 	ID            int64              `json:"id"`
 	CompanySlug   string             `json:"company_slug"`

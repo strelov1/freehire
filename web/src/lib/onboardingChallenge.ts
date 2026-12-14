@@ -1,17 +1,5 @@
-// The onboarding flow's last question, "What's in your way right now?": how its answers
-// combine, and what on freehire helps with each. Pure and Svelte-free, so each rule is
+// The survey's "What's in your way right now?" answers: what on freehire helps with each. Pure and Svelte-free, so each rule is
 // tested in plain Node. The vocabulary and its labels live in surveyOptions.ts.
-
-import { JOB_CHALLENGE_JUST_STARTING, JOB_CHALLENGE_OPTIONS } from './surveyOptions';
-
-/** Pick or unpick one challenge answer. "Just starting" says nothing is hard yet, so it
- *  replaces every other answer and any other answer replaces it — the same rule the server
- *  enforces. */
-export function toggleChallenge(picked: readonly string[], value: string): string[] {
-  if (picked.includes(value)) return picked.filter((v) => v !== value);
-  if (value === JOB_CHALLENGE_JUST_STARTING) return [value];
-  return [...picked.filter((v) => v !== JOB_CHALLENGE_JUST_STARTING), value];
-}
 
 /** The icon a tip is drawn with; the component maps it to a glyph so this module stays
  *  free of Svelte. */
@@ -170,14 +158,4 @@ export const MAX_TIPS = 4;
  *  `MAX_TIPS` — a short list gets read. */
 export function challengeTips(picked: readonly string[]): ChallengeTip[] {
   return [...new Set(picked.flatMap((v) => TIPS[v] ?? []))].slice(0, MAX_TIPS);
-}
-
-const LABELS: Record<string, string> = Object.fromEntries(JOB_CHALLENGE_OPTIONS.map((o) => [o.value, o.label]));
-
-/** The answer as one chip: the first pick, and how many more. Null for none. */
-export function challengeChip(picked: readonly string[]): string | null {
-  const [first, ...rest] = picked;
-  if (first === undefined) return null;
-  const label = LABELS[first] ?? first;
-  return rest.length ? `${label} +${rest.length}` : label;
 }

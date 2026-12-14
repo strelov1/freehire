@@ -11,6 +11,7 @@ import (
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/application/appevent"
 	"github.com/strelov1/freehire/internal/application/followup"
+	"github.com/strelov1/freehire/internal/application/userjob"
 	"github.com/strelov1/freehire/internal/candidate/matchanalysis"
 	"github.com/strelov1/freehire/internal/job/silence"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -47,7 +48,7 @@ func (h *inboxHandlers) GetApplicationFollowUp(ctx context.Context, params apige
 		Role:          job.Title,
 		Company:       job.Company,
 		DaysSilent:    days,
-		Stage:         pgStr(app.Stage),
+		Stage:         userjob.Stage(pgStr(app.Stage)),
 		Strength:      h.cachedStrength(ctx, userID, job.ID),
 		RecipientName: name,
 	})

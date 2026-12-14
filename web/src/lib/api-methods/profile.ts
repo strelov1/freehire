@@ -242,8 +242,8 @@ export function profileApi({ call, request, requestData }: Http) {
 
   /** Store (or replace) the caller's CV, which also starts its free background parse. Fails
    *  loudly where `extractResumeProfile` would not: 501 means storage is unconfigured and
-   *  nothing was stored. Cookie-only. A string is stored as a plain-text CV (the onboarding's
-   *  LinkedIn import). */
+   *  nothing was stored. Cookie-only. A string is stored as a plain-text CV (a CV pasted
+   *  into the onboarding). */
   async function putResume(file: File | string): Promise<ResumeMeta> {
     if (typeof file !== 'string' && file.size > RESUME_MAX_BYTES) {
       throw new ApiError(

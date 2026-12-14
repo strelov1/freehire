@@ -301,7 +301,7 @@ type SuccessorAuditBoardJobsRow struct {
 
 // One chronic board's postings for the successor pass (qualityaudit.FindSuccessors): how many
 // are still open, and the newest one's URL, the page the pass probes for a move. The board is
-// matched by its external_id prefix (externalid.BoardPattern), which jobs_source_extid_pattern_idx
+// matched by its external_id prefix (externalid.BoardPattern), which jobs_source_extid_seen_cover_idx
 // serves.
 func (q *Queries) SuccessorAuditBoardJobs(ctx context.Context, arg SuccessorAuditBoardJobsParams) (SuccessorAuditBoardJobsRow, error) {
 	row := q.db.QueryRow(ctx, successorAuditBoardJobs, arg.Source, arg.BoardPattern)

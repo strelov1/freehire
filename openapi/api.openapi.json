@@ -1044,6 +1044,48 @@
         ]
       }
     },
+    "/auth/code/request": {
+      "post": {
+        "operationId": "requestSignInCode",
+        "summary": "Mail a passwordless sign-in code.",
+        "description": "Mails a six-digit sign-in code to the address. The same code and the same answer whether\nor not the address has an account — spending it at `POST /auth/code/verify` signs in or\ncreates the account. `429` inside the per-address resend cooldown or over its hourly cap.",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "The request has been accepted for processing, but processing has not yet completed."
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthSignInCodeRequest"
+              },
+              "example": {
+                "email": "me@example.com"
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/auth/me": {
       "get": {
         "operationId": "getAuthMe",
@@ -27378,6 +27420,15 @@
         "properties": {
           "reset": {
             "type": "boolean"
+          }
+        }
+      },
+      "AuthSignInCodeRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The address to mail the sign-in code to. (e.g. `me@example.com`)"
           }
         }
       },

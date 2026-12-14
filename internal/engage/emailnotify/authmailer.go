@@ -66,6 +66,14 @@ var emailChangedHTML = template.Must(mailtpl.Partials().New("email-changed").Par
 {{template "muted" "If you did not, write to hello@freehire.me from this address and we will help you get the account back."}}
 `))
 
+// signInHTML is the same mail for a new and an existing account: the request must not tell
+// whether the address is registered, and neither may what arrives in the mailbox.
+var signInHTML = template.Must(mailtpl.Partials().New("sign-in").Parse(`
+{{template "p" "Use this code to sign in to freehire:"}}
+{{template "code" .Code}}
+{{template "muted" (printf "The code expires in %d minutes." .Minutes)}}
+`))
+
 var employerClaimHTML = template.Must(mailtpl.Partials().New("employer-claim").Parse(`
 {{template "p" "Confirm this work email to manage your company's profile and publish vacancies on freehire:"}}
 {{template "code" .Code}}
@@ -92,6 +100,17 @@ func (m *AuthMailer) SendPasswordResetCode(ctx context.Context, email, code stri
 	},
 		"Use this code to set a new password: "+code+
 			"\nIt expires in 15 minutes. If this was not you, ignore this message — your password has not changed.")
+}
+
+// SendSignInCode mails a passwordless sign-in code.
+func (m *AuthMailer) SendSignInCode(ctx context.Context, email, code string) error {
+	return m.send(ctx, email, "Your freehire sign-in code", signInHTML, code, mailtpl.Body{
+		Preheader: "Your freehire sign-in code",
+		Heading:   "Sign in to freehire",
+		Footer:    "If this was not you, ignore this message — nobody can sign in without the code.",
+	},
+		"Use this code to sign in to freehire: "+code+
+			"\nIt expires in 15 minutes. If this was not you, ignore this message.")
 }
 
 // SendEmailChangeCode mails the code that confirms a NEW account address.

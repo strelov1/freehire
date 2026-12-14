@@ -115,8 +115,8 @@ func cvJobMatchRequirements(analysis *matchanalysis.Analysis) []cvmatch.Requirem
 	for _, r := range analysis.RequirementMatch {
 		out = append(out, cvmatch.Requirement{
 			Text:         r.Text,
-			Priority:     r.Priority,
-			CachedStatus: r.Status,
+			Priority:     string(r.Priority),
+			CachedStatus: string(r.Status),
 		})
 	}
 	return out

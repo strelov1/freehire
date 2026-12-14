@@ -805,73 +805,39 @@ export const DimCompanyContext = "company_context";
  */
 export const DimLocationFit = "location_fit";
 /**
- * Verdict labels (server-derived from overall_score — never taken from the model).
+ * FitVerdict is the overall label of an analysis, server-derived from overall_score —
+ * never taken from the model.
  */
-export const VerdictStrong = "Strong Fit";
+export type FitVerdict = string;
+export const VerdictStrong: FitVerdict = "Strong Fit";
+export const VerdictGood: FitVerdict = "Good Fit";
+export const VerdictModerate: FitVerdict = "Moderate Fit";
+export const VerdictWeak: FitVerdict = "Weak Fit";
+export const VerdictPoor: FitVerdict = "Poor Fit";
 /**
- * Verdict labels (server-derived from overall_score — never taken from the model).
+ * Priority is how firmly the vacancy asks for a requirement.
  */
-export const VerdictGood = "Good Fit";
+export type Priority = string;
+export const PriorityRequired: Priority = "required";
+export const PriorityPreferred: Priority = "preferred";
 /**
- * Verdict labels (server-derived from overall_score — never taken from the model).
+ * RequirementStatus is how a requirement matches the CV (the ATS lens vocabulary).
  */
-export const VerdictModerate = "Moderate Fit";
-/**
- * Verdict labels (server-derived from overall_score — never taken from the model).
- */
-export const VerdictWeak = "Weak Fit";
-/**
- * Verdict labels (server-derived from overall_score — never taken from the model).
- */
-export const VerdictPoor = "Poor Fit";
-/**
- * Requirement priorities and match statuses (the ATS lens vocabulary).
- */
-export const PriorityRequired = "required";
-/**
- * Requirement priorities and match statuses (the ATS lens vocabulary).
- */
-export const PriorityPreferred = "preferred";
-/**
- * Requirement priorities and match statuses (the ATS lens vocabulary).
- */
-export const StatusCovered = "covered"; // present in the CV (verbatim or trivial inflection)
-/**
- * Requirement priorities and match statuses (the ATS lens vocabulary).
- */
-export const StatusSynonymOnly = "synonym-only"; // the concept is present under a different term
-/**
- * Requirement priorities and match statuses (the ATS lens vocabulary).
- */
-export const StatusMissingHave = "missing-have"; // profile evidences it but the CV never states it
-/**
- * Requirement priorities and match statuses (the ATS lens vocabulary).
- */
-export const StatusMissingGap = "missing-gap"; // a genuine gap — absent, no close equivalent held
+export type RequirementStatus = string;
+export const StatusCovered: RequirementStatus = "covered"; // present in the CV (verbatim or trivial inflection)
+export const StatusSynonymOnly: RequirementStatus = "synonym-only"; // the concept is present under a different term
+export const StatusMissingHave: RequirementStatus = "missing-have"; // profile evidences it but the CV never states it
+export const StatusMissingGap: RequirementStatus = "missing-gap"; // a genuine gap — absent, no close equivalent held
 /**
  * Evidence-strength grades for a covered/synonym-only requirement, strongest first.
  * They rank how firmly the CV backs the match, so the audit and the served verdict
  * can tell real ownership from a bare keyword. The two missing-* statuses carry none.
  */
-export const StrengthMetric = "metric"; // an accomplishment with a number, scale, or measured outcome
-/**
- * Evidence-strength grades for a covered/synonym-only requirement, strongest first.
- * They rank how firmly the CV backs the match, so the audit and the served verdict
- * can tell real ownership from a bare keyword. The two missing-* statuses carry none.
- */
-export const StrengthScope = "scope"; // breadth of work: teams, systems, regions
-/**
- * Evidence-strength grades for a covered/synonym-only requirement, strongest first.
- * They rank how firmly the CV backs the match, so the audit and the served verdict
- * can tell real ownership from a bare keyword. The two missing-* statuses carry none.
- */
-export const StrengthResponsibility = "responsibility"; // clear ownership with tools or methods
-/**
- * Evidence-strength grades for a covered/synonym-only requirement, strongest first.
- * They rank how firmly the CV backs the match, so the audit and the served verdict
- * can tell real ownership from a bare keyword. The two missing-* statuses carry none.
- */
-export const StrengthKeyword = "keyword"; // the term is present but the evidence is a bare mention or duty-only
+export type EvidenceStrength = string;
+export const StrengthMetric: EvidenceStrength = "metric"; // an accomplishment with a number, scale, or measured outcome
+export const StrengthScope: EvidenceStrength = "scope"; // breadth of work: teams, systems, regions
+export const StrengthResponsibility: EvidenceStrength = "responsibility"; // clear ownership with tools or methods
+export const StrengthKeyword: EvidenceStrength = "keyword"; // the term is present but the evidence is a bare mention or duty-only
 /**
  * Default sanitize caps for untrusted model text. Override at process start via
  * SetBounds (cmd/server reads MATCH_ANALYSIS_* from the environment). A typo that
@@ -981,10 +947,10 @@ export interface Dimension {
  */
 export interface Requirement {
   text: string;
-  priority: string; // required | preferred
-  status: string; // covered | synonym-only | missing-have | missing-gap
+  priority: Priority; // required | preferred
+  status: RequirementStatus; // covered | synonym-only | missing-have | missing-gap
   evidence: string; // where it appears in the CV, or why it is absent
-  evidence_strength: string; // metric|scope|responsibility|keyword for positive statuses; empty for missing-*
+  evidence_strength: EvidenceStrength; // metric|scope|responsibility|keyword for positive statuses; empty for missing-*
 }
 /**
  * Signal is one interpretive read of the job posting's own wording: a verbatim quote plus what
@@ -1003,7 +969,7 @@ export interface Analysis {
   requirement_match: Requirement[];
   hidden_signals: Signal[];
   overall_score: number /* int */;
-  verdict: string;
+  verdict: FitVerdict;
   strengths: string[];
   gaps: string[];
   recommendation: string;

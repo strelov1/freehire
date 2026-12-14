@@ -249,7 +249,6 @@ func Register(app *fiber.App, cfg Config) {
 		cfg.TypesafeAPIKey, cfg.Cache, []byte(cfg.JWTSecret),
 	)
 	resumeH := newResumeHandlers(resumeStore, structuredExtractor, facets, profileSvc, atsAnalyzer, queries)
-	resumeH.withLinkedIn(cfg.LinkedInProfiles)
 	photoH := newPhotoHandlers(photoStore)
 	// Same nil-interface trap as jobSearch: assign only when non-nil, or the handler's "no
 	// gateway here" check passes into a nil dereference.

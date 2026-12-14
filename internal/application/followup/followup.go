@@ -22,7 +22,7 @@ type Input struct {
 	DaysSilent int
 	// Stage is the application's stage, which decides whether the opening says "I applied" or
 	// "we last spoke" — a candidate who has interviewed did more than apply.
-	Stage string
+	Stage userjob.Stage
 	// Strength is one concrete reason the candidate fits, taken from the cached fit analysis.
 	// Empty means the analysis is missing or named none: the line is then dropped.
 	Strength string
@@ -73,7 +73,7 @@ func opening(in Input) string {
 
 // ask matches the question to the stage: asking whether the role is still open after an
 // interview would read as not knowing they are in the process.
-func ask(stage string) string {
+func ask(stage userjob.Stage) string {
 	if notPastApplied(stage) {
 		return "Is the role still open, and what is the timeline for the next step?"
 	}
@@ -82,8 +82,8 @@ func ask(stage string) string {
 
 // notPastApplied reports whether the application has not moved beyond applying: an unset
 // stage reads as applied, as it does on the board.
-func notPastApplied(stage string) bool {
-	return stage == "" || userjob.Stage(stage) == userjob.StageApplied
+func notPastApplied(stage userjob.Stage) bool {
+	return stage == "" || stage == userjob.StageApplied
 }
 
 // elapsed renders the silence as a person would say it: weeks up to about six, then months,
