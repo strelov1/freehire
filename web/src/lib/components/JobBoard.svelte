@@ -86,7 +86,7 @@
   // The follow-up dialog is its own overlay, not a drawer tab: it is reached from
   // the card's silence badge and closes back to the board.
   let followUpItem = $state.raw<BoardItem | null>(null);
-  // The add-application dialog, loaded and mounted on open.
+  // The add-application dialog, loaded on open.
   let adding = $state(false);
   // A write that failed and was rolled back. Shown as a pinned alert rather than beside the
   // board, because the drawer covers the viewport and a stage picked there fails there too.
@@ -150,7 +150,7 @@
     } catch {
       const reload = retry();
       if (reload) return reload;
-      // A quiet load that replaced a blocking one ends its loading state too.
+      // Also ends a blocking load's loading state.
       if (!quiet || status === 'loading') status = 'error';
       return false;
     }
@@ -208,9 +208,10 @@
     searchInput?.focus();
   }
 
-  function onconsider(id: BoardColumnId, items: BoardItem[]) {
-    dragging = true;
-    order.drag();
+  function onconsider(id: BoardColumnId, items: BoardItem[], stopped: boolean) {
+    dragging = !stopped;
+    if (stopped) order.drop();
+    else order.drag();
     columns[id] = items; // live preview during the drag
   }
 

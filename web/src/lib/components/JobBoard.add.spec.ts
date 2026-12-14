@@ -283,6 +283,21 @@ describe('JobBoard — adding an application', () => {
     expect(within(screen.getByRole('region', { name: 'Offer' })).getByText('Backend Engineer')).toBeTruthy();
   });
 
+  it('lets a refresh through once a keyboard drag stops without a drop', async () => {
+    listMyJobs.mockResolvedValueOnce({ items: [application, added('app-2', 'a-1', 'Role A')] });
+    render(JobBoard, { initial: [application] });
+    const zone = screen.getByRole('region', { name: 'Applied' }).querySelector('.overflow-y-auto') as HTMLElement;
+    const consider = (trigger: string) =>
+      fireEvent(zone, new CustomEvent('consider', { detail: { items: [application], info: { trigger } } }));
+
+    // Space then Escape: the library sends two considers and no finalize.
+    await consider('dragStarted');
+    await consider('dragStopped');
+    await addByLink('a-1');
+
+    expect(await screen.findByText('Role A')).toBeTruthy();
+  });
+
   it('leaves the loading state when a failed quiet refresh replaces a blocking one', async () => {
     // A stage write fails while an addition is still resolving: the rollback starts a blocking
     // reload, then the addition's quiet reload follows it. Both fail; the board must say so.
