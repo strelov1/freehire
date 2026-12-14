@@ -145,10 +145,14 @@ func jobPostingFrom(j jobview.Job, origin string) JobPosting {
 	posting.SkillsRequired, posting.SkillsPreferred = skillsFor(j)
 	// Without an origin the URL would be a relative path, which `format: uri` rejects.
 	if j.PublicSlug != "" && origin != "" {
-		posting.URL = strings.TrimSuffix(origin, "/") + "/jobs/" + j.PublicSlug
+		posting.URL = strings.TrimSuffix(origin, "/") + "/jobs/" + j.PublicSlug + pageCampaign
 	}
 	return posting
 }
+
+// pageCampaign tags the posting's page link. Agents open it without a referrer, so without
+// it the visit reads as direct traffic in the sign-up attribution (web/src/lib/attribution.ts).
+const pageCampaign = "?utm_source=ojcp&utm_medium=agent"
 
 // seniorityFor translates where the vocabularies agree exactly and passes ours through
 // otherwise. See experienceLevel.

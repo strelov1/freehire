@@ -264,7 +264,7 @@ func TestDirectApplyPostingAppliesOnThisPlatform(t *testing.T) {
 			if path.Type != "platform_native" {
 				t.Errorf("type = %q, want platform_native", path.Type)
 			}
-			if want := testOrigin + "/jobs/" + row.PublicSlug; path.URL != want {
+			if want := testOrigin + "/jobs/" + row.PublicSlug + "?utm_source=ojcp&utm_medium=agent"; path.URL != want {
 				t.Errorf("url = %q, want %q", path.URL, want)
 			}
 			if path.ATSProvider != "" {
