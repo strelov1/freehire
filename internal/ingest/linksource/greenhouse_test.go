@@ -13,6 +13,7 @@ const greenhouseJobJSON = `{
  "id": 5745893004,
  "title": "Sales Engineer - MENA",
  "absolute_url": "https://job-boards.greenhouse.io/alpaca/jobs/5745893004",
+ "first_published": "2026-03-02T09:00:00-05:00",
  "updated_at": "2026-04-15T12:28:38-04:00",
  "company_name": "Alpaca",
  "location": {"name": "Remote - MENA"},
@@ -51,8 +52,9 @@ func TestGreenhouseResolvesAlignedIdentity(t *testing.T) {
 	if strings.Contains(job.Description, "<script>") || !strings.Contains(job.Description, "Build it.") {
 		t.Errorf("Description not unescaped/sanitized: %q", job.Description)
 	}
-	if job.PostedAt == nil || !job.PostedAt.Equal(time.Date(2026, 4, 15, 16, 28, 38, 0, time.UTC)) {
-		t.Errorf("PostedAt = %v, want 2026-04-15T16:28:38Z", job.PostedAt)
+	// The publish date, not the last edit.
+	if job.PostedAt == nil || !job.PostedAt.Equal(time.Date(2026, 3, 2, 14, 0, 0, 0, time.UTC)) {
+		t.Errorf("PostedAt = %v, want first_published 2026-03-02T14:00:00Z", job.PostedAt)
 	}
 }
 
