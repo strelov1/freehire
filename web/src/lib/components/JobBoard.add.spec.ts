@@ -207,6 +207,34 @@ describe('JobBoard — adding an application', () => {
     expect(picker.value).toBe('screening');
   });
 
+  it('keeps a drawer opened mid-refresh when the listing no longer serves its row', async () => {
+    const older = added('app-9', 'old-1', 'Old Role');
+    const refresh = Promise.withResolvers<{ items: MyJob[] }>();
+    listMyJobs.mockReturnValueOnce(refresh.promise);
+    getTrackedApplication.mockResolvedValue({
+      job: { public_slug: 'old-1', title: 'Old Role', company_slug: 'acme' },
+      viewed_at: null,
+      saved_at: null,
+      applied_at: '2026-10-01T00:00:00Z',
+      stage: 'applied',
+      notes: null,
+      emails: [],
+      followed_up_at: null,
+    });
+    render(JobBoard, { initial: [application, older], view: 'list' });
+
+    await addByLink('a-1');
+    await waitFor(() => expect(listMyJobs).toHaveBeenCalledTimes(1));
+    await fireEvent.click(screen.getByRole('button', { name: /^Old Role/ }));
+    await screen.findByRole('dialog');
+    // The listing leaves the older row out (it is past the first page); the open drawer brings it.
+    refresh.resolve({ items: [application, added('app-2', 'a-1', 'Role A')] });
+
+    expect(await screen.findByText('Role A')).toBeTruthy();
+    expect(getTrackedApplication).toHaveBeenCalledWith('old-1');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
   it('keeps a chase recorded while the board refresh is pending', async () => {
     const silent = { ...application, silence_state: 'silent', days_silent: 12 } as MyJob;
     const card = added('app-2', 'a-1', 'Role A');

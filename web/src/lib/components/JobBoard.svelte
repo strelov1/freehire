@@ -135,8 +135,7 @@
     const retry = () => order.stale(verdict, latest, () => load(quiet));
     try {
       // Untracked, or the first load's effect re-runs with the drawer.
-      const target = untrack(() => drawer.item);
-      const rows = await fetchBoardRows(target ?? undefined);
+      const rows = await fetchBoardRows(() => untrack(() => drawer.item));
       const reload = retry();
       if (reload) return reload;
       const opened = drawer.item;
