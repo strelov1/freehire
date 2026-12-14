@@ -38,7 +38,7 @@
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/svelte": "^5.4.2",
-    "@tsconfig/svelte": "^5.0.4",
+    "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
     "@vitest/coverage-v8": "^4.1.12",
