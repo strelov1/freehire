@@ -15,7 +15,8 @@ import (
 var (
 	scopeBlockTag = regexp.MustCompile(`(?i)</?(?:p|div|li|br|h[1-6])\b[^>]*>`)
 	scopeSpace    = regexp.MustCompile(`[\t\r \x{00a0}]+`)
-	placeListJoin = strings.NewReplacer(" and ", ",", " or ", ",")
+	// The first pair keeps the compound country name in one list entry.
+	placeListJoin = strings.NewReplacer("bosnia and herzegovina", "bosnia and herzegovina", " and ", ",", " or ", ",")
 )
 
 func descriptionScopeText(desc string) string {
