@@ -148,7 +148,7 @@ func excludedCountries(text string) []string {
 // or "britain", and none of those may exclude a whole country.
 var countryNameVariants = []string{
 	"czech republic", "myanmar", "burma", "north macedonia", "great britain",
-	"ivory coast", "cote d'ivoire", "hong kong", "macau", "macao",
+	"ivory coast", "cote d'ivoire", "côte d'ivoire", "hong kong", "macau", "macao",
 	"bosnia and herzegovina", "brunei darussalam", "united states of america",
 	"state of palestine",
 }

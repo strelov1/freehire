@@ -52,6 +52,7 @@ func TestExcludedCountriesFromDescription(t *testing.T) {
 		{"list with Hong Kong", worldwide + " We are unable to accept applicants based in Russia, Belarus or Hong Kong.", []string{"by", "hk", "ru"}},
 		{"Czech Republic", worldwide + " We are unable to accept applicants based in the Czech Republic.", []string{"cz"}},
 		{"list with Bosnia and Herzegovina", worldwide + " We are unable to accept applicants based in Russia, Bosnia and Herzegovina or Hong Kong.", []string{"ba", "hk", "ru"}},
+		{"list with accented Côte d'Ivoire", worldwide + " We are unable to accept applicants based in Russia, Côte d'Ivoire or Hong Kong.", []string{"ci", "hk", "ru"}},
 		{"list with Myanmar", worldwide + " We are unable to accept applicants based in Russia, Belarus or Myanmar.", []string{"by", "mm", "ru"}},
 		{"city is not a country", worldwide + " We are unable to accept applicants based in London.", nil},
 		{"beacon place is not a country", worldwide + " We are unable to accept applicants based in Pangyo.", nil},
