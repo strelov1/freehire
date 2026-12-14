@@ -140,6 +140,12 @@ func (p Projector) CompanyDetail(c db.Company) CompanyResult {
 // openJobs floors the rollup-written count at zero; nothing here can prove it non-negative.
 func openJobs(count int32) int { return max(int(count), 0) }
 
+// pageCampaign tags every page link into this deployment that a tool hands out (not the
+// /api/v1/go redirect, which leaves for the employer). Agent hosts open links without a
+// referrer, so without it a visit from a tool result reads as direct traffic in the sign-up
+// attribution (web/src/lib/attribution.ts).
+const pageCampaign = "?utm_source=mcp&utm_medium=agent"
+
 // pageURL builds a link into this deployment, or nothing at all.
 //
 // An unconfigured origin would produce a relative path nobody can follow; publishing no
@@ -148,7 +154,7 @@ func (p Projector) pageURL(path, slug string) string {
 	if p.origin == "" || slug == "" {
 		return ""
 	}
-	return p.origin + path + slug
+	return p.origin + path + slug + pageCampaign
 }
 
 // preview is the search result's description: plain text, bounded.
