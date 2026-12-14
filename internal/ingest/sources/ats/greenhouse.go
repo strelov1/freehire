@@ -6,6 +6,7 @@ import (
 	"html"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
@@ -91,8 +92,12 @@ type GreenhousePosting struct {
 	ID          int64  `json:"id"`
 	Title       string `json:"title"`
 	AbsoluteURL string `json:"absolute_url"`
-	UpdatedAt   string `json:"updated_at"`
-	Content     string `json:"content"`
+	// FirstPublished is when the posting went live; it survives an unlist/relist, which keeps
+	// the id. UpdatedAt moves on every edit, including board-wide ones that stamp every posting
+	// at once, so it stands in for the publish date only when FirstPublished is absent.
+	FirstPublished string `json:"first_published"`
+	UpdatedAt      string `json:"updated_at"`
+	Content        string `json:"content"`
 	// CompanyName is served by the per-job endpoint only; the board list leaves it empty.
 	CompanyName string `json:"company_name"`
 	Location    struct {
@@ -117,6 +122,15 @@ type GreenhousePosting struct {
 		Name     string  `json:"name"`
 		ChildIDs []int64 `json:"child_ids"`
 	} `json:"departments"`
+}
+
+// greenhousePostedAt is the posting's publish date: first_published, or updated_at for a
+// posting that carries none.
+func greenhousePostedAt(j GreenhousePosting) *time.Time {
+	if t := kit.ParseRFC3339(j.FirstPublished); t != nil {
+		return t
+	}
+	return kit.ParseRFC3339(j.UpdatedAt)
 }
 
 // GreenhousePayRange is one pay_input_ranges entry. Amounts use the currency's minor unit. The API
@@ -161,7 +175,7 @@ func MapGreenhousePosting(j GreenhousePosting) kit.Job {
 		Location:          j.Location.Name,
 		Description:       kit.SanitizeHTML(html.UnescapeString(j.Content)),
 		Remote:            kit.IsRemote(j.Location.Name),
-		PostedAt:          kit.ParseRFC3339(j.UpdatedAt),
+		PostedAt:          greenhousePostedAt(j),
 		EmploymentType:    greenhouseMetadataEmploymentType(j.Metadata),
 		FallbackCountries: greenhouseOfficeCountry(j),
 		Team:              greenhouseTeam(j),
