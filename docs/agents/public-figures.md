@@ -120,8 +120,9 @@ loads the SPA, so the browser report never comes. Approving the consent screen
 https redirect host as `referrer_host`, and sends the GA4 `sign_up` from the visitor's own
 `_ga` cookies when they are present.
 
-Agent hosts open links without a referrer, so every link back to this site that an agent
-surface hands out carries its own tag: the MCP tools' job and company pages
+Agent hosts open links without a referrer, so every page link back to this site that an agent
+surface hands out carries its own tag (the `/api/v1/go/<slug>` apply redirect does not: it
+leaves for the employer): the MCP tools' job and company pages
 (`utm_source=mcp&utm_medium=agent`, `internal/api/mcpapp/projector.go`) and the OJCP
 posting page (`utm_source=ojcp&utm_medium=agent`, `internal/api/ojcp/jobposting.go`).
 Without it such a visit lands in the untagged, referrer-less bucket with direct traffic.
