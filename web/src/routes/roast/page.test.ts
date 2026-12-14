@@ -191,7 +191,8 @@ describe('/roast page markup', () => {
     expect(idx).toBeGreaterThan(-1);
     // The nearest preceding template conditional (if any) must not be an isAuthenticated/
     // session gate — the whole point of this page is that no session is required to see it.
-    const before = PAGE.slice(0, idx);
+    // The markup only: the script reads the session for the closing call to action.
+    const before = PAGE.slice(PAGE.indexOf('</script>'), idx);
     expect(before).not.toContain('isAuthenticated');
   });
 
