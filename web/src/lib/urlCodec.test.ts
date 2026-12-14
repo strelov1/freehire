@@ -7,9 +7,17 @@ const codec: UrlCodec<{ q: string }> = {
 };
 
 describe('inSync', () => {
-  it('ignores params the codec does not own', () => {
-    const url = new URLSearchParams('q=go&utm_source=mcp&utm_medium=agent&page=2');
+  it('ignores campaign tags', () => {
+    const url = new URLSearchParams('q=go&utm_source=mcp&utm_medium=agent');
     expect(inSync(codec, url, { q: 'go' })).toBe(true);
+  });
+
+  it('sees a param the codec drops on serialize', () => {
+    const lossy: UrlCodec<{ kind: string }> = {
+      parse: (p) => ({ kind: p.get('kind') ?? '' }),
+      serialize: () => new URLSearchParams(),
+    };
+    expect(inSync(lossy, new URLSearchParams('kind=ctf'), { kind: '' })).toBe(false);
   });
 
   it('sees a changed filter', () => {
