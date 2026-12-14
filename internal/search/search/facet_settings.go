@@ -56,6 +56,11 @@ func facetSettings() *meilisearch.Settings {
 			// and ABSENT when no form was captured, so `apply_questions <= N` never matches an unread
 			// form. Numeric, behind `apply_questions_max`.
 			"apply_questions",
+			// hours_per_week_min/max are the weekly hours the posting states, top-level and absent
+			// when not stated (either end may be absent alone). Numeric, behind the
+			// `hours_per_week_*` overlap filter (query_filter_hours.go); existing rows get them
+			// from cmd/backfill-derive, followed by make reindex.
+			"hours_per_week_min", "hours_per_week_max",
 			"enrichment.employment_type", "enrichment.education_level", "enrichment.seniority",
 			"enrichment.category", "enrichment.domains",
 			"enrichment.company_type", "enrichment.company_size", "enrichment.visa_sponsorship",
