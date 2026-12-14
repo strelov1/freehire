@@ -378,6 +378,7 @@ func TestListFilterAcceptsASingleValue(t *testing.T) {
 // A query with more OR alternatives than the engine takes is the caller's to fix, so the agent
 // is told what to change; it used to read "freehire could not answer this request".
 func TestTooManyAlternativesTellsTheAgentWhatToChange(t *testing.T) {
+	records := captureToolLogs(t)
 	r := readerThatFinds(t)
 	r.searchJobs = func(context.Context, SearchInput) (SearchJobsResult, error) {
 		return SearchJobsResult{}, fmt.Errorf("search: %w", search.ErrTooManyAlternatives)
@@ -392,5 +393,15 @@ func TestTooManyAlternativesTellsTheAgentWhatToChange(t *testing.T) {
 	}
 	if code := resultErrorCode(res); code != "invalid_request" {
 		t.Errorf("error_code = %q, want invalid_request", code)
+	}
+	// The log names the argument the model got wrong; the response does not carry it.
+	nextToolLog(t, records)
+	finish := nextToolLog(t, records)
+	if finish["bad_args"] != "query" {
+		raw, _ := json.Marshal(finish)
+		t.Errorf("bad_args = %v, want query; log: %s", finish["bad_args"], raw)
+	}
+	if diag, _ := res.Meta[diagnosticsMetaKey].(map[string]any); diag[badArgsKey] != nil {
+		t.Errorf("bad_args leaked into the response diagnostics: %v", diag)
 	}
 }
