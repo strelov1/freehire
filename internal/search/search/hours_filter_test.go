@@ -61,6 +61,7 @@ func TestHoursPerWeekFilter_MatchesOverlappingRanges(t *testing.T) {
 		"up-to-30":   {nil, n(30)},
 		"30-plus":    {n(30), nil},
 		"forty":      {n(40), n(40)},
+		"ten-50":     {n(10), n(50)},
 		"unstated":   {nil, nil},
 	}
 	b := facetidx.NewBuilder()
@@ -77,10 +78,12 @@ func TestHoursPerWeekFilter_MatchesOverlappingRanges(t *testing.T) {
 		query string
 		want  []string
 	}{
-		{"hours_per_week_min=10&hours_per_week_max=20", []string{"fifteen-25", "twenty", "up-to-30"}},
-		{"hours_per_week_max=30", []string{"30-plus", "fifteen-25", "twenty", "up-to-30"}},
-		{"hours_per_week_min=35", []string{"30-plus", "forty"}},
-		{"hours_per_week_min=40&hours_per_week_max=40", []string{"30-plus", "forty"}},
+		{"hours_per_week_min=10&hours_per_week_max=20", []string{"fifteen-25", "ten-50", "twenty", "up-to-30"}},
+		{"hours_per_week_max=30", []string{"30-plus", "fifteen-25", "ten-50", "twenty", "up-to-30"}},
+		{"hours_per_week_min=35", []string{"30-plus", "forty", "ten-50"}},
+		{"hours_per_week_min=40&hours_per_week_max=40", []string{"30-plus", "forty", "ten-50"}},
+		// An inverted pair is an empty range: the 10-50 posting must not meet both bounds.
+		{"hours_per_week_min=40&hours_per_week_max=20", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.query, func(t *testing.T) {

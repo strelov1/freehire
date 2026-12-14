@@ -31,15 +31,25 @@ const (
 // valid. A requested floor lo keeps postings whose ceiling reaches it, or that state only a
 // floor of their own (open above). A requested ceiling hi keeps postings whose floor is
 // within it, or that state only a ceiling (open below).
+//
+// An inverted pair (min above max) asks for an empty range, which no posting overlaps, so it
+// matches nothing, as an inverted experience_years pair does. Read as two independent
+// groups, a 15-50 posting would meet both and match an empty request.
 func hoursGroups(v url.Values) [][]string {
+	lo, loOK := hoursBound(v.Get(HoursPerWeekMinParam))
+	hi, hiOK := hoursBound(v.Get(HoursPerWeekMaxParam))
+	if loOK && hiOK && lo > hi {
+		// A ceiling at least lo and at most hi < lo: no document meets both groups.
+		return [][]string{{Gte(hoursMaxAttr, lo)}, {Lte(hoursMaxAttr, hi)}}
+	}
 	var groups [][]string
-	if lo, ok := hoursBound(v.Get(HoursPerWeekMinParam)); ok {
+	if loOK {
 		groups = append(groups, []string{
 			Gte(hoursMaxAttr, lo),
 			"(" + NotExists(hoursMaxAttr) + " AND " + Exists(hoursMinAttr) + ")",
 		})
 	}
-	if hi, ok := hoursBound(v.Get(HoursPerWeekMaxParam)); ok {
+	if hiOK {
 		groups = append(groups, []string{
 			Lte(hoursMinAttr, hi),
 			"(" + NotExists(hoursMinAttr) + " AND " + Exists(hoursMaxAttr) + ")",
