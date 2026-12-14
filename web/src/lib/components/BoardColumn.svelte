@@ -27,7 +27,8 @@
     // with the array it was given — so a drop while filtered would write the visible
     // subset back as the whole column and lose every row the filter hid.
     dragDisabled?: boolean;
-    onconsider: (id: BoardColumnId, items: BoardItem[]) => void;
+    // `stopped`: a keyboard drag ended where it was, which sends no finalize.
+    onconsider: (id: BoardColumnId, items: BoardItem[], stopped: boolean) => void;
     onfinalize: (id: BoardColumnId, items: BoardItem[]) => void;
     // BoardItem extends MyJob; the card calls back with the item it received,
     // which satisfies MyJob. The parent can widen back to BoardItem via cast.
@@ -131,7 +132,7 @@
         // and leaves, or a keyboard drag cancelled here, sends no finalize to this column.
         const { trigger } = e.detail.info;
         dragging = trigger !== TRIGGERS.DRAGGED_LEFT && trigger !== TRIGGERS.DRAG_STOPPED;
-        onconsider(id, withTail(e.detail.items as BoardItem[]));
+        onconsider(id, withTail(e.detail.items as BoardItem[]), trigger === TRIGGERS.DRAG_STOPPED);
       }}
       onfinalize={(e) => {
         dragging = false;

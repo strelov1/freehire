@@ -181,6 +181,52 @@ func seedReply(t *testing.T, q *Queries, userID, jobID int64, extID string) int6
 	return id
 }
 
+// A private job's company is whatever its creator typed, so the public per-company rate
+// must not count an application to one — on either side of the ratio. The same
+// application still counts in the applicant's own response rate, which /my/tracking serves.
+func TestRebuildInsightsCompanyResponse_ExcludesPrivateJobs(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+
+	catalogue := seedResponseUser(t, q, "priv-catalogue@example.test", true)
+	tracker := seedResponseUser(t, q, "priv-tracker@example.test", true)
+	publicJob := seedResponseJob(t, q, "priv-public-1", "privco")
+	privateJob := seedResponseJob(t, q, "priv-private-1", "privco")
+	if _, err := pool.Exec(ctx,
+		`UPDATE jobs SET is_private = true, created_by = $2 WHERE id = $1`, privateJob, tracker); err != nil {
+		t.Fatalf("make the job private: %v", err)
+	}
+
+	for _, a := range []struct {
+		uid, jid int64
+	}{{catalogue, publicJob}, {tracker, privateJob}} {
+		if _, err := q.MarkJobApplied(ctx, MarkJobAppliedParams{UserID: a.uid, JobID: a.jid, EventSource: "user"}); err != nil {
+			t.Fatalf("MarkJobApplied: %v", err)
+		}
+	}
+	// Only the private application is answered: were it counted, privco would read 2/1.
+	seedReply(t, q, tracker, privateJob, "priv-reply-1")
+
+	apps, ans := rebuildAnswered(t, q, "privco")
+	if apps != 1 || ans != 0 {
+		t.Errorf("privco = %d applications, %d answered; want 1 and 0 — the private application must be on neither side", apps, ans)
+	}
+
+	own, err := q.GetUserResponseRate(ctx, tracker)
+	if err != nil {
+		t.Fatalf("GetUserResponseRate: %v", err)
+	}
+	if own.Applications != 1 || own.Answered != 1 {
+		t.Errorf("the applicant's own rate = %+v, want 1 application and 1 answered — private jobs still count for their creator", own)
+	}
+	// The benchmark subtracts the caller from the public rollup, so it must subtract only
+	// what the rollup holds; the private application is in neither public count.
+	if own.PublicApplications != 0 || own.PublicAnswered != 0 {
+		t.Errorf("the applicant's public share = %d applications, %d answered; want 0 and 0 — nothing of theirs is in the rollup to subtract", own.PublicApplications, own.PublicAnswered)
+	}
+}
+
 // A job can be hard-deleted, and application_events.job_id is
 // ON DELETE SET NULL — so a removal must not change what the rollup says about the
 // employer. The denominator already survives: company_slug is denormalized onto every
