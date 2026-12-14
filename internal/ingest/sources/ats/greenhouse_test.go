@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -122,6 +123,33 @@ func TestGreenhouseFetch(t *testing.T) {
 	}
 	if j.PostedAt == nil {
 		t.Error("PostedAt = nil, want parsed updated_at")
+	}
+}
+
+// Live shape (airbnb, 2026-12): updated_at is the same instant on every posting of the board,
+// weeks or months after each one's first_published.
+func TestGreenhousePostedAtPrefersFirstPublished(t *testing.T) {
+	published := time.Date(2026, 4, 13, 8, 49, 5, 0, time.UTC)
+	updated := time.Date(2026, 12, 9, 20, 52, 56, 0, time.UTC)
+	cases := []struct {
+		name           string
+		firstPublished string
+		want           time.Time
+	}{
+		{"first_published wins over updated_at", "2026-04-13T04:49:05-04:00", published},
+		{"absent first_published falls back to updated_at", "", updated},
+		{"unparseable first_published falls back to updated_at", "not a date", updated},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := MapGreenhousePosting(GreenhousePosting{
+				FirstPublished: tc.firstPublished,
+				UpdatedAt:      "2026-12-09T15:52:56-05:00",
+			}).PostedAt
+			if got == nil || !got.Equal(tc.want) {
+				t.Errorf("PostedAt = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 
