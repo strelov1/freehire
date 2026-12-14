@@ -205,14 +205,14 @@ export const FILTER_EXTRAS: FilterRow[] = [
     type: 'integer',
     label: 'Weekly hours, from',
     values:
-      'integer ≥ 0 — jobs whose stated weekly hours reach at least this many: the range a job states ("10-20 hours per week", "up to 30", "20+") only has to overlap the one you ask for, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. Jobs that state no weekly figure are excluded; "part-time" alone is not a figure',
+      'integer ≥ 0 — jobs whose stated weekly hours reach at least this many: the range a job states ("10-20 hours per week", "up to 30", "20+") only has to overlap the one you ask for, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. A decimal figure is widened to the whole hours around it ("37.5 hours" reads as 37-38, so hours_per_week_min=38 keeps it). Jobs that state no weekly figure are excluded; "part-time" alone is not a figure',
   },
   {
     param: 'hours_per_week_max',
     type: 'integer',
     label: 'Weekly hours, up to',
     values:
-      'integer ≥ 0 — jobs whose stated weekly hours start at or below this many (overlap, as hours_per_week_min); hours_per_week_max=30 keeps 20-hour and "up to 40 hours" jobs and drops 40-hour ones. Jobs that state no weekly figure are excluded',
+      'integer ≥ 0 — jobs whose stated weekly hours start at or below this many (overlap, as hours_per_week_min); hours_per_week_max=30 keeps 20-hour and "up to 40 hours" jobs and drops 40-hour ones. A value below hours_per_week_min asks for an empty range and matches nothing. Jobs that state no weekly figure are excluded',
   },
   {
     param: 'auto_apply_available',

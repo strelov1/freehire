@@ -166,7 +166,8 @@ model Job {
 
   /**
    * The lower end of the weekly working hours the posting states ("20 hours per week",
-   * "10-20 hrs/week"). Equal to `hours_per_week_max` for a single figure; absent for a
+   * "10-20 hrs/week"). Equal to `hours_per_week_max` for a single whole figure; a decimal one
+   * widens to the whole hours around it ("37.5 hours" gives 37 and 38). Absent for a
    * ceiling ("up to 30 hours a week") and when the posting states no weekly figure.
    * "Part-time" alone is not a figure. Filter with `hours_per_week_min`/`hours_per_week_max`.
    */

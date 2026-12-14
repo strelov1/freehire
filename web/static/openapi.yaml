@@ -4191,7 +4191,7 @@
       "job.hours_per_week_min": {
         "name": "hours_per_week_min",
         "in": "query",
-        "description": "Weekly hours, from: integer ≥ 0 — jobs whose stated weekly hours reach at least this many: the range a job states (\"10-20 hours per week\", \"up to 30\", \"20+\") only has to overlap the one you ask for, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. Jobs that state no weekly figure are excluded; \"part-time\" alone is not a figure.",
+        "description": "Weekly hours, from: integer ≥ 0 — jobs whose stated weekly hours reach at least this many: the range a job states (\"10-20 hours per week\", \"up to 30\", \"20+\") only has to overlap the one you ask for, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. A decimal figure is widened to the whole hours around it (\"37.5 hours\" reads as 37-38, so hours_per_week_min=38 keeps it). Jobs that state no weekly figure are excluded; \"part-time\" alone is not a figure.",
         "schema": {
           "type": "integer"
         }
@@ -4199,7 +4199,7 @@
       "job.hours_per_week_max": {
         "name": "hours_per_week_max",
         "in": "query",
-        "description": "Weekly hours, up to: integer ≥ 0 — jobs whose stated weekly hours start at or below this many (overlap, as hours_per_week_min); hours_per_week_max=30 keeps 20-hour and \"up to 40 hours\" jobs and drops 40-hour ones. Jobs that state no weekly figure are excluded.",
+        "description": "Weekly hours, up to: integer ≥ 0 — jobs whose stated weekly hours start at or below this many (overlap, as hours_per_week_min); hours_per_week_max=30 keeps 20-hour and \"up to 40 hours\" jobs and drops 40-hour ones. A value below hours_per_week_min asks for an empty range and matches nothing. Jobs that state no weekly figure are excluded.",
         "schema": {
           "type": "integer"
         }
@@ -5059,7 +5059,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 80,
-            "description": "The lower end of the weekly working hours the posting states (\"20 hours per week\",\n\"10-20 hrs/week\"). Equal to `hours_per_week_max` for a single figure; absent for a\nceiling (\"up to 30 hours a week\") and when the posting states no weekly figure.\n\"Part-time\" alone is not a figure. Filter with `hours_per_week_min`/`hours_per_week_max`."
+            "description": "The lower end of the weekly working hours the posting states (\"20 hours per week\",\n\"10-20 hrs/week\"). Equal to `hours_per_week_max` for a single whole figure; a decimal one\nwidens to the whole hours around it (\"37.5 hours\" gives 37 and 38). Absent for a\nceiling (\"up to 30 hours a week\") and when the posting states no weekly figure.\n\"Part-time\" alone is not a figure. Filter with `hours_per_week_min`/`hours_per_week_max`."
           },
           "hours_per_week_max": {
             "type": "integer",
