@@ -22,8 +22,10 @@ const (
 	// "Bachelor/Master", "Bachelor, Master, or Doctorate".
 	orNext = `(?:\s*[,/]\s*(?:(?:and/)?or\s+)?|\s+(?:and/)?or\s+)(?:an?\s+)?`
 	// degreeName is a degree as prose names it, for the rewrites ForRequirement makes before
-	// it matches.
-	degreeName = `(?:bachelor|master|ph\.?\s?d\.?|doctor(?:ate|al)|undergraduate|graduate|b\.?sc\.?|m\.?sc\.?|mba)(?:['’]?s)?`
+	// it matches. A final period belongs to a dotted abbreviation ("Ph.D.", "B.Sc."), but after
+	// "PhD" or "BSc" it ends the sentence, which must not join the next one ("a PhD. Students
+	// will…").
+	degreeName = `(?:bachelor|master|ph\.\s?d\.|ph\.?\s?d|doctor(?:ate|al)|undergraduate|graduate|b\.sc\.|b\.?sc|m\.sc\.|m\.?sc|mba)(?:['’]?s)?`
 	// degreeList is one degreeName or several joined by a comma, slash or conjunction, each maybe
 	// followed by "degree": "PhD, master's, and/or bachelor's", "a bachelor's degree or a
 	// master's degree". Whitespace alone joins nothing, so two lines that each name a degree

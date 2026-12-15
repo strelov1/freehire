@@ -49,6 +49,8 @@ func TestForRequirement(t *testing.T) {
 		{"a degree-first negation alone", "A Bachelor's degree is not a requirement for this role.", ""},
 		{"a degree-first negation of a dotted abbreviation", "Master's degree required. A B.Sc. is not a requirement.", "master"},
 		{"two lines are not a list", "Master's degree\nBachelor's degree is not a requirement.", "master"},
+		{"a required degree before a student sentence", "We require a PhD. Students will work with the team.", "phd"},
+		{"dotted student degrees", "PhD required. You will mentor M.Sc. students.", "phd"},
 		{"bachelor degree no apostrophe", "A bachelor degree in CS is required.", "bachelor"},
 		{"typographic apostrophe", "Bachelor’s degree required.", "bachelor"},
 		{"typographic apostrophe, master", "Master’s degree required.", "master"},
