@@ -23,10 +23,12 @@ const (
 	orNext = `(?:\s*[,/]\s*(?:(?:and/)?or\s+)?|\s+(?:and/)?or\s+)(?:an?\s+)?`
 	// degreeName is a degree as prose names it, for the rewrites ForRequirement makes before
 	// it matches.
-	degreeName = `(?:bachelor|master|ph\.?\s?d|doctor(?:ate|al)|undergraduate|graduate|b\.?sc|m\.?sc|mba)(?:['’]?s)?`
-	// degreeList is one degreeName or several in a row, each maybe followed by "degree": "PhD,
-	// master's, and/or bachelor's", "a bachelor's degree or a master's degree".
-	degreeList = degreeName + `(?: degrees?)?(?:(?:\s*[,/&]\s*|\s+)(?:(?:and/or|and|or|nor)\s+)?(?:an?\s+)?` +
+	degreeName = `(?:bachelor|master|ph\.?\s?d\.?|doctor(?:ate|al)|undergraduate|graduate|b\.?sc\.?|m\.?sc\.?|mba)(?:['’]?s)?`
+	// degreeList is one degreeName or several joined by a comma, slash or conjunction, each maybe
+	// followed by "degree": "PhD, master's, and/or bachelor's", "a bachelor's degree or a
+	// master's degree". Whitespace alone joins nothing, so two lines that each name a degree
+	// stay two.
+	degreeList = degreeName + `(?: degrees?)?(?:(?:\s*[,/&]\s*(?:(?:and/or|and|or|nor)\s+)?|\s+(?:and/or|and|or|nor)\s+)(?:an?\s+)?` +
 		degreeName + `(?: degrees?)?)*`
 )
 
