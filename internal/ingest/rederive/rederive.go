@@ -46,9 +46,12 @@ func Row(j db.Job, canon map[string]string) (params db.UpdateJobDerivedParams, c
 		// unknown on every pass (issue #2601).
 		IsTechHint: sources.ProfessionConfirmsTech(j.Source, j.ExternalID),
 		// A picklist level likewise lives only on the stored row. Re-read from the body, it comes
-		// back "" (the matchers read English prose, these bodies are Hungarian, Korean or
+		// back "" (the matchers read English prose, these bodies are mostly Hungarian, Korean or
 		// Russian), and education_level is hashed, so the next crawl's cheap refresh would never
-		// write it back.
+		// write it back. The row cannot say whether its level came from the picklist or from the
+		// description. For education that does not matter: the description still lowers it
+		// (jobderive's lowerEducation). An English level the description supplied stays as
+		// stored until a detail refresh.
 		EducationLevel: picklistLevel(sources.StatesEducationLevel(j.Source), j.EducationLevel),
 		EnglishLevel:   picklistLevel(sources.StatesEnglishLevel(j.Source), j.EnglishLevel),
 	})

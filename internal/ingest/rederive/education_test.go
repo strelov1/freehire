@@ -7,7 +7,8 @@ import (
 )
 
 // A picklist source's level survives a re-derive the body alone cannot repeat, while any other
-// source's level is re-read, which is how a matcher fix reaches stored rows.
+// source's level is re-read, which is how a matcher fix reaches stored rows. A picklist source's
+// stored education may also have come from its description, so the description still lowers it.
 func TestRowEducationLevel(t *testing.T) {
 	cases := []struct {
 		name, source, description, storedEducation, storedEnglish string
@@ -21,6 +22,16 @@ func TestRowEducationLevel(t *testing.T) {
 		{
 			"saramin keeps its picklist education", "saramin",
 			"<p>학력: 대졸 이상</p>", "bachelor", "",
+			"bachelor", "",
+		},
+		{
+			"profession re-reads a level an older matcher took from the description", "profession",
+			"<p>A Bachelor's or Master's degree in Business.</p>", "master", "",
+			"bachelor", "",
+		},
+		{
+			"profession keeps a picklist level the description does not lower", "profession",
+			"<p>Master's degree in Computer Science.</p>", "bachelor", "",
 			"bachelor", "",
 		},
 		{
