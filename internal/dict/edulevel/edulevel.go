@@ -21,9 +21,11 @@ const (
 	// orNext joins a bare degree to the alternative named after it: "Bachelor or Master's",
 	// "Bachelor/Master", "Bachelor, Master, or Doctorate".
 	orNext = `(?:\s*[,/]\s*(?:(?:and/)?or\s+)?|\s+(?:and/)?or\s+)(?:an?\s+)?`
-	// degreeName is a degree as prose names it, for the two rewrites ForRequirement makes
-	// before it matches.
-	degreeName = `(?:bachelor|master|ph\.?\s?d|doctoral|undergraduate|graduate|b\.?sc|m\.?sc|mba)(?:['’]?s)?`
+	// degreeName is a degree as prose names it, for the rewrites ForRequirement makes before
+	// it matches.
+	degreeName = `(?:bachelor|master|ph\.?\s?d|doctor(?:ate|al)|undergraduate|graduate|b\.?sc|m\.?sc|mba)(?:['’]?s)?`
+	// degreeList is one degreeName or several in a row: "PhD, master's, and/or bachelor's".
+	degreeList = degreeName + `(?:(?:\s*[,/&]\s*|\s+)(?:(?:and/or|and|or)\s+)?(?:an?\s+)?` + degreeName + `)*`
 )
 
 // Requirement-text matchers. Bare single-letter abbreviations are excluded:
@@ -46,18 +48,28 @@ var (
 )
 
 var (
+	// reNegatedDegrees finds degrees the posting says it does not ask for ("we do not require
+	// a bachelor's degree", "you don't need a bachelor's or master's").
+	reNegatedDegrees = regexp.MustCompile(`\b(?:(?:do(?:es)? not|do(?:es)?n['’]t) (?:require|need)|no need for) (?:an? |any )?` +
+		degreeList + `\b`)
 	// reStudentDegrees finds degrees that name a kind of student or thesis ("mentor PhD,
 	// master's, and/or bachelor's students", "write your master's thesis"). That says who the
 	// job works with, or what an enrolled student is writing, never a degree the candidate
 	// must hold.
-	reStudentDegrees = regexp.MustCompile(`\b` + degreeName +
-		`(?:(?:\s*[,/&]\s*|\s+)(?:(?:and/or|and|or)\s+)?` + degreeName + `)*\s+(?:students?|thesis|theses)\b`)
+	reStudentDegrees = regexp.MustCompile(`\b` + degreeList + `\s+(?:students?|thesis|theses)\b`)
 	// reBothDegrees finds two degrees a posting requires together rather than as alternatives:
 	// "both a bachelor's and a master's degree", "bachelor's + official master's". A bare
 	// "and" is not enough, since a ladder joins a degree to years with it ("Bachelor's and 5
-	// years, or Master's and 3"), and reading too low never shows a false blocker.
+	// years, or Master's and 3"), and reading too low never shows a false blocker. One word at
+	// most may sit between "+" and the second degree, so "+ experience or Master's" stays a
+	// pair of alternatives.
 	reBothDegrees = regexp.MustCompile(`\bboth (?:an? )?` + degreeName + `(?: degrees?)? and (?:an? )?` + degreeName + `\b|` +
-		`\b` + degreeName + `(?: degrees?)? ?\+ ?(?:[a-z]+ ){0,2}` + degreeName + `\b`)
+		`\b` + degreeName + `(?: degrees?)? ?\+ ?(?:[a-z]+ )?` + degreeName + `\b`)
+	// rePairPhD and rePairMaster classify the degrees in a pair reBothDegrees found. The
+	// requirement matchers cannot: the context they need ("master degree", "graduate degree")
+	// may lie past the end of the pair.
+	rePairPhD    = regexp.MustCompile(`\b(?:ph\.?\s?d|doctor)`)
+	rePairMaster = regexp.MustCompile(`\b(?:master|m\.?sc|mba|graduate)`)
 )
 
 // ForRequirement resolves a job posting's requirement text to one of
@@ -65,8 +77,8 @@ var (
 // lowest wins: a posting names more than one to offer alternatives ("Bachelor's or Master's
 // degree", "BSc/MSc", "Bachelor's and 5 years, or Master's and 3"), so the lowest is what it
 // requires. Reading the highest showed a Master's blocker to bachelors on such postings. Two
-// degrees required together count as the higher one, and a degree naming students or a
-// thesis does not count. A named degree wins over a "no degree" phrase (a posting that says
+// degrees required together count as the higher one, and a degree the posting says it does
+// not need, or one naming students or a thesis, does not count. A named degree wins over a "no degree" phrase (a posting that says
 // "Bachelor's or equivalent; no degree required for exceptional candidates" still has a
 // degree signal). The text may be HTML-escaped ("Bachelor&#39;s"), as a stored description is.
 // The caller is expected to have already isolated required (non-optional) text — see
@@ -74,6 +86,7 @@ var (
 // on internal/job/reqextract, a job-layer package this one may not import.
 func ForRequirement(text string) string {
 	s := strings.ToLower(html.UnescapeString(text))
+	s = reNegatedDegrees.ReplaceAllString(s, " ")
 	s = reStudentDegrees.ReplaceAllString(s, " ")
 	s = reBothDegrees.ReplaceAllStringFunc(s, higherOfPair)
 	switch {
@@ -92,9 +105,9 @@ func ForRequirement(text string) string {
 // higherOfPair rewrites two degrees required together to the name of the higher one.
 func higherOfPair(pair string) string {
 	switch {
-	case reReqPhD.MatchString(pair):
+	case rePairPhD.MatchString(pair):
 		return " phd "
-	case reReqMaster.MatchString(pair):
+	case rePairMaster.MatchString(pair):
 		return " master's "
 	}
 	return pair

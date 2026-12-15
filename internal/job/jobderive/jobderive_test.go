@@ -152,6 +152,7 @@ func TestDerive_StructuredEducationAndEnglishLevelWin(t *testing.T) {
 func TestDerive_DescriptionLowersStatedEducation(t *testing.T) {
 	cases := []struct{ name, stated, description, want string }{
 		{"a lower alternative in the text", "master", "A Bachelor's or Master's degree in Business.", "bachelor"},
+		{"a negated lower degree in the text", "master", "Master's degree required. We do not require a Bachelor's degree.", "master"},
 		{"a higher degree in the text", "bachelor", "Master's degree required.", "bachelor"},
 		{"no degree stated beside a degree in the text", "none", "Bachelor's degree required.", "none"},
 		{"a text the matcher cannot read", "master", "Egyetemi végzettség szükséges.", "master"},
