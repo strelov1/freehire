@@ -24,8 +24,10 @@ const (
 	// degreeName is a degree as prose names it, for the rewrites ForRequirement makes before
 	// it matches.
 	degreeName = `(?:bachelor|master|ph\.?\s?d|doctor(?:ate|al)|undergraduate|graduate|b\.?sc|m\.?sc|mba)(?:['’]?s)?`
-	// degreeList is one degreeName or several in a row: "PhD, master's, and/or bachelor's".
-	degreeList = degreeName + `(?:(?:\s*[,/&]\s*|\s+)(?:(?:and/or|and|or)\s+)?(?:an?\s+)?` + degreeName + `)*`
+	// degreeList is one degreeName or several in a row, each maybe followed by "degree": "PhD,
+	// master's, and/or bachelor's", "a bachelor's degree or a master's degree".
+	degreeList = degreeName + `(?: degrees?)?(?:(?:\s*[,/&]\s*|\s+)(?:(?:and/or|and|or|nor)\s+)?(?:an?\s+)?` +
+		degreeName + `(?: degrees?)?)*`
 )
 
 // Requirement-text matchers. Bare single-letter abbreviations are excluded:
@@ -48,10 +50,14 @@ var (
 )
 
 var (
-	// reNegatedDegrees finds degrees the posting says it does not ask for ("we do not require
-	// a bachelor's degree", "you don't need a bachelor's or master's").
+	// reNegatedDegrees finds degrees the posting says it does not ask for, named after the
+	// negation ("we do not require a bachelor's degree", "you don't need a bachelor's or
+	// master's") or before it ("a bachelor's degree is not a requirement"). A list runs on
+	// across a bare comma, as in "we do not require a bachelor's, master's or PhD"; a required
+	// degree written right after such a comma is lost with it, which reads too low, never too
+	// high.
 	reNegatedDegrees = regexp.MustCompile(`\b(?:(?:do(?:es)? not|do(?:es)?n['’]t) (?:require|need)|no need for) (?:an? |any )?` +
-		degreeList + `\b`)
+		degreeList + `\b|\b` + degreeList + ` (?:is|are)(?: not|n['’]t) (?:a requirement|required|necessary|needed|mandatory)\b`)
 	// reStudentDegrees finds degrees that name a kind of student or thesis ("mentor PhD,
 	// master's, and/or bachelor's students", "write your master's thesis"). That says who the
 	// job works with, or what an enrolled student is writing, never a degree the candidate
