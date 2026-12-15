@@ -45,6 +45,12 @@ func Row(j db.Job, canon map[string]string) (params db.UpdateJobDerivedParams, c
 		// dictionary cannot resolve would have is_tech silently rederived back to
 		// unknown on every pass (issue #2601).
 		IsTechHint: sources.ProfessionConfirmsTech(j.Source, j.ExternalID),
+		// A picklist level likewise lives only on the stored row. Re-read from the body, it comes
+		// back "" (the matchers read English prose, these bodies are Hungarian, Korean or
+		// Russian), and education_level is hashed, so the next crawl's cheap refresh would never
+		// write it back.
+		EducationLevel: picklistLevel(sources.StatesEducationLevel(j.Source), j.EducationLevel),
+		EnglishLevel:   picklistLevel(sources.StatesEnglishLevel(j.Source), j.EnglishLevel),
 	})
 	// jobderive is pure, so it re-derives the spelling the SOURCE used. Resolving through the
 	// alias registry here is what stops a backfill silently undoing every merge — and it must
@@ -95,6 +101,15 @@ func Row(j db.Job, canon map[string]string) (params db.UpdateJobDerivedParams, c
 		CompanySlug:         d.CompanySlug,
 	}
 	return params, FacetsDiffer(params, j) || fingerprintMoved || slugMoved, slugMoved
+}
+
+// picklistLevel is the stored level when the source states it from a picklist, and "" otherwise,
+// which leaves it to the description matchers.
+func picklistLevel(stated bool, stored string) string {
+	if stated {
+		return stored
+	}
+	return ""
 }
 
 // FacetsDiffer reports whether any derived facet in params differs from the stored row,
