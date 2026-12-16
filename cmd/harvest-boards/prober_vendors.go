@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -225,7 +227,9 @@ type joinProber struct{}
 
 func (joinProber) probe(ctx context.Context, c httpClient, id string) (string, int, error) {
 	companyID, err := strconv.ParseInt(id, 10, 64)
-	if err != nil || companyID <= 0 {
+	// Only the canonical spelling is a board: "07056" would probe live as 7056 and land as a
+	// second row for the same company.
+	if err != nil || companyID <= 0 || strconv.FormatInt(companyID, 10) != id {
 		return "", 0, nil //nolint:nilerr // a non-numeric id (an unresolved slug) is not a board: skip
 	}
 	body := map[string]any{"query": joinProbeQuery, "variables": map[string]any{"input": map[string]any{
@@ -249,10 +253,15 @@ func (joinProber) probe(ctx context.Context, c httpClient, id string) (string, i
 		} `json:"errors"`
 	}
 	if err := c.PostJSON(ctx, sources.JoinGraphQLURL, body, &resp); err != nil {
+		// The API answers a query it rejects (a changed schema) with 400: that is the probe being
+		// broken, not the board being absent, so it fails instead of reading as every board empty.
+		var se *sources.StatusError
+		if errors.As(err, &se) && se.Code == http.StatusBadRequest {
+			return "", 0, fmt.Errorf("join: query rejected: %w", err)
+		}
 		return "", 0, nil //nolint:nilerr // an unreachable board is a skip (prober contract)
 	}
 	if len(resp.Errors) != 0 {
-		// A changed schema surfaces here instead of reading as every board empty.
 		return "", 0, fmt.Errorf("join: GraphQL: %s", resp.Errors[0].Message)
 	}
 	jobs := resp.Data.PublicJobs

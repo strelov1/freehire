@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
@@ -23,6 +24,9 @@ func (p *joinPoster) PostJSON(_ context.Context, url string, body, v any) error 
 	input := body.(map[string]any)["variables"].(map[string]any)["input"].(map[string]any)
 	id := input["companyId"].(int64)
 	p.asked = append(p.asked, id)
+	if id == 400 {
+		return &sources.StatusError{Method: http.MethodPost, Code: http.StatusBadRequest, URL: url}
+	}
 	resp, ok := p.byID[id]
 	if !ok {
 		return errMissing
@@ -47,6 +51,8 @@ func TestJoinProbe(t *testing.T) {
 		{"46642", "", 0, false}, // an empty board (or an unknown id) is a skip
 		{"404", "", 0, false},   // unreachable => skip, not failure
 		{"500", "", 0, true},    // a GraphQL error surfaces instead of reading as empty
+		{"400", "", 0, true},    // so does a query the API rejects outright (HTTP 400)
+		{"07056", "", 0, false}, // a non-canonical spelling of a live id is not a second board
 		{"acme", "", 0, false},  // a slug is not a board id and is never sent
 		{"-3", "", 0, false},
 	}
@@ -58,7 +64,7 @@ func TestJoinProbe(t *testing.T) {
 			}
 		})
 	}
-	if len(poster.asked) != 4 {
-		t.Fatalf("asked %v, want only the four numeric ids", poster.asked)
+	if len(poster.asked) != 5 {
+		t.Fatalf("asked %v, want only the five canonical numeric ids", poster.asked)
 	}
 }
