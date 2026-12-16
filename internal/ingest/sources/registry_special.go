@@ -279,12 +279,12 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// need the shared Chrome-fingerprint transport (fingerprintHTTP, also used by the
 	// bayt/gulftalent aggregators, by jobleads — whose search edge rejects the plain Go
 	// fingerprint the same way and serves a Chrome one 200, keyless — and by startupjobs' and
-	// gradcracker's Cloudflare-challenged pages, and by darwinbox's careers API). Build it only when there
-	// is a real client to serve (the c == nil marker/listing path — e.g. FilterableProviders —
-	// must stay transport-free, so these register with a nil client there; Provider()/boardless()
-	// never touch it). If the deterministic transport build ever fails, all nine are left
-	// unregistered so config validation fails fast on their board entries, rather than
-	// registering a client guaranteed to be rejected by the edge.
+	// gradcracker's Cloudflare-challenged pages, by darwinbox's careers API and by workday). Build
+	// it only when there is a real client to serve (the c == nil marker/listing path — e.g.
+	// FilterableProviders — must stay transport-free, so these register with a nil client there;
+	// Provider()/boardless() never touch it). If the deterministic transport build ever fails, all
+	// ten are left unregistered so config validation fails fast on their board entries, rather
+	// than registering a client guaranteed to be rejected by the edge.
 	if c == nil {
 		registry["meta"] = NewMetaCareers(nil)
 		registry["bayt"] = NewBayt(nil)
@@ -299,6 +299,7 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 		registry["startupjobs"] = NewStartupJobs(nil, nil, nil, 0)
 		registry["gradcracker"] = NewGradcracker(nil, 0)
 		registry["darwinbox"] = NewDarwinbox(nil)
+		registry["workday"] = NewWorkday(nil)
 	} else if fp, err := newFingerprintHTTP(); err == nil {
 		registry["meta"] = NewMetaCareers(fp)
 		registry["bayt"] = NewBayt(fp)
@@ -318,5 +319,10 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 		registry["gradcracker"] = NewGradcracker(pacedGradcracker(fp), 0)
 		// Darwinbox's careers API sits behind Cloudflare, which 403s the plain Go fingerprint.
 		registry["darwinbox"] = NewDarwinbox(fp)
+		// Workday's Cloudflare edge answers the plain Go fingerprint with a challenge (a 429,
+		// "cf-mitigated: challenge") on its busiest data centers (wd1, wd5, wd103). The Chrome
+		// one is challenged only now and then, and the adapter's own 403/429 retry gets the
+		// next attempt served.
+		registry["workday"] = NewWorkday(fp)
 	}
 }
