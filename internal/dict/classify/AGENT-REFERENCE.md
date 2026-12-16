@@ -91,6 +91,14 @@ Help/service desk, desktop/end-user support, tiered desk (1st/2nd line, L1-L3), 
 
 **Bare `support` is the LAST entry of `coreCategoryTable`**: it names nothing as often as a desk ("Associate Dentist – Full Support", "Autism Support Specialist (RBT)"), and beside "customer service" it outranked every later profession. Customer-side phrases ("customer service/support", "client support", "call center") stay in the support block ahead of the professions. Measured 2026-10-26 on a 10% sample (22,638 postings): 3,057 → `it_support`, ~1,500 → their profession, ~18,100 stay.
 
+## Product leadership closes the table
+
+`productLeadershipTable` (`product_leadership.go`) is the LAST block of `categoryTable`, behind the CJK blocks: Head/Director/VP/Chief of Product, Product Director, Product Lead and "product management" name no "product manager", so they resolved nothing and landed in `other` (2026-12-16: 969 of 1,353 open "Head of Product" postings). Declared last, they file only titles nothing else placed; the language fallbacks run after the whole table, so an English "Product Lead" now outranks a field word one of them used to read ("Product Lead, Deposits" read `logistics`).
+
+A prefixed form swallows the function after it, so the "product X" pairs are pinned ahead of it: security, control, tax, counsel/legal and analytics resolve their own craft; engineering, development, compliance, quality, training and solutions stay unresolved (hardware as often as software, or no single craft). A bare `CPO` is deliberately absent: on prod most such titles are the prosthetist-orthotist credential.
+
+`Categories` reads the block after the rest of the table (`primaryCategoryTable`) and counts one of its aliases only where it runs into no claimed span: overlapping one, or meeting one across a space (the fold reads a tab or a no-break space as a plain one). A prefixed form names the craft right after it, which lies beside the prefix rather than around it, so the ordinary claimed-span rule would let "Head of Product Design" add `product`. A role set apart still counts ("Head of Product / Backend Engineer").
+
 ## German compound heads
 
 German names the role in the LAST morpheme (Kranken\|pfleger, Stapler\|fahrer). `german.go` holds `germanCategoryTable` and `germanSeniorityTable`: an alias `-pfleger` matches any word ending in it, one without the dash is a whole-word phrase.
