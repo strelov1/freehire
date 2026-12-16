@@ -20,7 +20,7 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
-    "@lucide/svelte": "^1.78.0",
+    "@lucide/svelte": "^1.88.0",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/exporter-logs-otlp-proto": "^0.301.2",
     "@opentelemetry/resources": "^3.1.1",
@@ -39,7 +39,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-oxlint": "^1.96.0",
     "eslint-plugin-svelte": "^3.24.1",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
     "oxfmt": "0.81.0",
     "oxlint": "^1.96.0",
