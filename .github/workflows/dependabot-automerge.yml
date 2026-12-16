@@ -1,20 +1,34 @@
 name: Dependabot auto-merge
 
+# `pull_request`, not `pull_request_target`. Since 2026-12-02 GitHub blocks
+# pull_request_target in public repositories unless an Actions event policy allows it,
+# and every run of this workflow ended in startup_failure from then on. Dependabot's
+# documented pattern needs no such allowance: a `pull_request` run that Dependabot
+# triggers gets a read-only GITHUB_TOKEN by default, but it honours the `permissions`
+# block below, so the job can still turn on auto-merge.
+#
+# Only Dependabot's own events act (`sender` below). A push by anyone else to a
+# Dependabot branch, such as SuperPlane updating it to main, starts a run that skips:
+# auto-merge is already on by then, and fetch-metadata refuses a PR holding commits
+# Dependabot did not author. The sender check only avoids that noise; the gate is the PR
+# author, the same-repository head and fetch-metadata's own commit verification.
 on:
-  # zizmor: ignore[dangerous-triggers] -- Metadata only: never check out or execute PR code.
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions: {}
 
+# The sender is in the key so that a run another pusher starts, which skips, can never
+# cancel the Dependabot run that would turn auto-merge on.
 concurrency:
-  group: dependabot-automerge-${{ github.event.pull_request.number }}
+  group: dependabot-automerge-${{ github.event.pull_request.number }}-${{ github.event.sender.login }}
   cancel-in-progress: true
 
 jobs:
   auto-merge:
     if: >-
+      github.event.sender.login == 'dependabot[bot]' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       !github.event.pull_request.draft
@@ -37,10 +51,9 @@ jobs:
       # A merge done with GITHUB_TOKEN starts no push workflows, so main gets no CI run
       # for that commit and autodeploy, which reads push runs, steps over it until a later
       # merge. DEPENDABOT_AUTOMERGE_TOKEN avoids that: a fine-grained PAT for this repository
-      # (contents + pull-requests, write), stored under Actions secrets. GitHub withholds
-      # secrets from a Dependabot pull_request_target run only when Dependabot created the
-      # base ref, which `branches: [main]` above rules out. If the secret is absent or not
-      # readable, the fallback still merges, with that delay.
+      # (contents + pull-requests, write). A run Dependabot triggers reads DEPENDABOT
+      # secrets, not Actions secrets, so it must be stored under Settings → Secrets and
+      # variables → Dependabot. If it is absent, the fallback still merges, with that delay.
       - name: Enable auto-merge for minor and patch updates
         if: >-
           steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
@@ -49,4 +62,20 @@ jobs:
           GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN || github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+          DEP_NAMES: ${{ steps.metadata.outputs.dependency-names }}
+        # design-system, web and extension must declare the same version of every package
+        # whose types cross the design system's link: boundary (scripts/check-shared-deps.mjs
+        # prints that list). Dependabot bumps each manifest alone, so merging one of those
+        # turns main's push Lint red, and autodeploy stops at a red commit. Such a PR stays
+        # open; dependabot-stuck.yml hands it on after a day, to bump all three together.
+        run: |
+          names=",${DEP_NAMES// /},"
+          for shared in @lucide/svelte svelte; do
+            case "$names" in
+              *",$shared,"*)
+                echo "::notice::$shared must move in design-system, web and extension together; not auto-merging."
+                exit 0
+                ;;
+            esac
+          done
+          gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
