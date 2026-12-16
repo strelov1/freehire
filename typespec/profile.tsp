@@ -64,6 +64,12 @@ model ProfileUpdate {
   location_preferences?: unknown;
 }
 
+/** The exact job titles to follow. */
+model ProfileTitlesUpdate {
+  /** Up to 5 job titles as postings name them; `[]` clears them. (e.g. `["Product Owner"]`) */
+  titles: string[];
+}
+
 /** The company to hide from the match feeds. */
 model ExcludeCompanyRequest {
   /** The company's slug. (e.g. `acme`) */
@@ -131,6 +137,13 @@ model Profile {
   excluded_companies: string[];
 
   /**
+   * Exact job titles the caller follows (max 5). When set they narrow the match feed and the
+   * profile alert to postings with one of these titles, whatever their specialization.
+   * Written only by `PUT /me/profile/titles`.
+   */
+  titles: string[];
+
+  /**
    * What the caller asserted, shaped like LocationPreferences, sent exactly as stored;
    * null when they set none.
    */
@@ -168,6 +181,7 @@ model Profile {
         excluded_sources: #[],
         job_languages: #[],
         excluded_companies: #[],
+        titles: #[],
         location_preferences: #{
           work_modes: #[
             "remote",
@@ -215,6 +229,7 @@ op getProfile(): {
         excluded_sources: #[],
         job_languages: #[],
         excluded_companies: #[],
+        titles: #[],
         location_preferences: null,
         derived_location: null,
         cv: null,
@@ -229,6 +244,21 @@ op putProfile(@body body: ProfileUpdate): {
   data: Profile;
   meta?: IgnoredFieldsMeta;
 } | Problem;
+
+/**
+ * Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the
+ * match feed and the profile alert to postings with one of these titles, whatever their
+ * specialization. Each title has its double quotes dropped and its spaces folded, and a title
+ * repeating another in any letter case is dropped. `400` for more than 5 titles, one over
+ * 100 characters, or titles too long together for the profile alert's query, where a
+ * non-Latin character counts six to nine times. Cookie-only.
+ */
+@summary("Set the job titles you follow.")
+@tag("Account")
+@opExample(#{ parameters: #{ body: #{ titles: #["Product Owner", "Product Manager"] } } })
+@route("/me/profile/titles")
+@put
+op putProfileTitles(@body body: ProfileTitlesUpdate): Data<Profile> | Problem;
 
 /**
  * Adds the company to `excluded_companies`, creating a minimal profile when there is none.
@@ -270,7 +300,7 @@ op deleteProfile(): {
  * document. Three sections:
  *
  * - `profile`: the job-search preferences (specializations, skills, seniorities, excluded
- *   skills, sources and companies, job languages, location preferences).
+ *   skills, sources and companies, job languages, followed titles, location preferences).
  * - `about`: the profile text: headline, summary, total years, languages, certifications,
  *   education.
  * - `experience`: the experience bank: `employments` (each with its `achievements`) and
@@ -299,6 +329,7 @@ op deleteProfile(): {
         excluded_skills: #[],
         excluded_sources: #[],
         excluded_companies: #[],
+        titles: #[],
         job_languages: #["en"],
         location_preferences: #{ work_modes: #["remote"] },
       },

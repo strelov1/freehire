@@ -29,6 +29,8 @@ type updateProfileArgs struct {
 	Seniorities         []string                         `json:"seniorities"`
 	JobLanguages        []string                         `json:"job_languages"`
 	LocationPreferences *userprofile.LocationPreferences `json:"location_preferences"`
+	// Titles are the exact job titles followed, a list with a writer of its own (SetTitles).
+	Titles []string `json:"titles"`
 	// Headline and Summary are the profile's own text, kept in resume.Owned (the block the
 	// profile page writes through PUT /me/resume/contacts), not in the preferences row. A
 	// pointer tells "omitted" from "" — an explicit empty string clears the field.
@@ -81,6 +83,7 @@ type profileUpdateResult struct {
 	ExcludedSkills      []string `json:"excluded_skills"`
 	Seniorities         []string `json:"seniorities"`
 	JobLanguages        []string `json:"job_languages"`
+	Titles              []string `json:"titles"`
 	LocationPreferences any      `json:"location_preferences,omitempty"`
 	// NotInDictionary are skills that were NOT saved because the skill dictionary does not
 	// resolve them. They are reported rather than guessed at: a skill we cannot canonicalise
@@ -121,9 +124,9 @@ func (h *assistantHandlers) updateProfileTool() assistant.Tool {
 		Name:   "update_profile",
 		Title:  "Update my job-search profile",
 		Effect: assistant.EffectOverwrites,
-		Description: "Change the user's saved profile: the preferences (roles, skills, seniority, languages, " +
-			"location) and the headline and summary text shown on their profile page. This changes their " +
-			"account, so say what you are about to change and get the user's agreement first. Call " +
+		Description: "Change the user's saved profile: the preferences (roles, exact job titles to follow, skills, " +
+			"seniority, languages, location) and the headline and summary text shown on their profile page. " +
+			"This changes their account, so say what you are about to change and get the user's agreement first. Call " +
 			"get_profile first. Send only the fields that change; a field you leave out stays as it is, and " +
 			"a list you send REPLACES the stored one (use add_skills to add without touching the rest). " +
 			"Skills are matched against freehire's skill dictionary; any it does not know are NOT saved and " +
@@ -143,6 +146,9 @@ func (h *assistantHandlers) updateProfileTool() assistant.Tool {
 				"job_languages":   stringList("Two-letter codes of the languages vacancies may be written in."),
 				"headline":        map[string]any{"type": "string", "description": "The profile headline, one line (for example a role and level). Sent as an empty string it is cleared."},
 				"summary":         map[string]any{"type": "string", "description": "The profile summary, a short paragraph about who they are professionally. Sent as an empty string it is cleared."},
+				"titles": stringList("Up to 5 exact job titles to follow, as postings name them (for example Product Owner). " +
+					"When set they narrow the match feed and the profile alert to postings with one of these titles, " +
+					"in place of the specializations. Replaces the stored list; [] clears it."),
 				"location_preferences": map[string]any{
 					"type": "object",
 					"description": "Where and how they will work. Replaces the whole block, so send every part " +
@@ -188,7 +194,7 @@ func (h *assistantHandlers) updateProfile(ctx context.Context, userID int64, in 
 	if in.Skills != nil && in.AddSkills != nil {
 		return nil, fmt.Errorf("%w: send either skills (replace) or add_skills (add), not both", assistant.ErrInvalidArguments)
 	}
-	if !in.hasPreferences() && !in.hasText() {
+	if !in.hasPreferences() && !in.hasText() && in.Titles == nil {
 		return nil, fmt.Errorf("%w: nothing to change, send at least one field", assistant.ErrInvalidArguments)
 	}
 
@@ -196,16 +202,28 @@ func (h *assistantHandlers) updateProfile(ctx context.Context, userID int64, in 
 		out             profileUpdateResult
 		saved, notSaved []string
 		failure         error
-		prefsWritten    bool
+		haveProfile     bool // out holds the preferences as a write returned them
 	)
 	if in.hasPreferences() {
 		p, unknown, err := h.savePreferences(ctx, userID, in)
 		if err != nil {
 			notSaved, failure = append(notSaved, in.preferenceFields()...), err
 		} else {
-			saved, prefsWritten = append(saved, in.preferenceFields()...), true
+			saved, haveProfile = append(saved, in.preferenceFields()...), true
 			out = profileResult(p)
 			out.NotInDictionary = unknown
+		}
+	}
+	if in.Titles != nil {
+		p, err := h.profile.userProfile.SetTitles(ctx, userID, in.Titles)
+		switch {
+		case err != nil:
+			notSaved, failure = append(notSaved, "titles"), errors.Join(failure, profileError(err))
+		case haveProfile:
+			saved, out.Titles = append(saved, "titles"), p.Titles
+		default:
+			// The title write returns the whole saved row, so it answers for the preferences.
+			saved, out, haveProfile = append(saved, "titles"), profileResult(p), true
 		}
 	}
 	if in.hasText() {
@@ -226,8 +244,8 @@ func (h *assistantHandlers) updateProfile(ctx context.Context, userID int64, in 
 	if len(saved) == 0 {
 		return nil, failure // nothing landed: a plain failed call
 	}
-	if !prefsWritten {
-		// A text-only call still answers with the preferences as they stand.
+	if !haveProfile {
+		// A call that wrote only text still answers with the preferences as they stand.
 		if cur, err := h.profile.userProfile.Get(ctx, userID); err == nil {
 			view := profileResult(cur)
 			view.Headline, view.Summary, view.Truncated = out.Headline, out.Summary, out.Truncated
@@ -247,7 +265,7 @@ func (h *assistantHandlers) updateProfile(ctx context.Context, userID int64, in 
 func profileResult(p userprofile.Profile) profileUpdateResult {
 	out := profileUpdateResult{
 		Specializations: p.Specializations, Skills: p.Skills, ExcludedSkills: p.ExcludedSkills,
-		Seniorities: p.Seniorities, JobLanguages: p.JobLanguages,
+		Seniorities: p.Seniorities, JobLanguages: p.JobLanguages, Titles: p.Titles,
 	}
 	if len(p.LocationPreferences) > 0 {
 		out.LocationPreferences = p.LocationPreferences

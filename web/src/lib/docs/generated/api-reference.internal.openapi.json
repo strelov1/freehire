@@ -7953,6 +7953,7 @@
                     "excluded_sources": [],
                     "job_languages": [],
                     "excluded_companies": [],
+                    "titles": [],
                     "location_preferences": null,
                     "derived_location": null,
                     "cv": null,
@@ -8123,6 +8124,64 @@
         "tags": [
           "Account"
         ]
+      }
+    },
+    "/me/profile/titles": {
+      "put": {
+        "operationId": "putProfileTitles",
+        "summary": "Set the job titles you follow.",
+        "description": "Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the\nmatch feed and the profile alert to postings with one of these titles, whatever their\nspecialization. Each title has its double quotes dropped and its spaces folded, and a title\nrepeating another in any letter case is dropped. `400` for more than 5 titles, one over\n100 characters, or titles too long together for the profile alert's query, where a\nnon-Latin character counts six to nine times. Cookie-only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Profile"
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Account"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileTitlesUpdate"
+              },
+              "example": {
+                "titles": [
+                  "Product Owner",
+                  "Product Manager"
+                ]
+              }
+            }
+          }
+        }
       }
     },
     "/me/profile/verdict": {
@@ -18007,6 +18066,7 @@
           "excluded_sources",
           "job_languages",
           "excluded_companies",
+          "titles",
           "location_preferences",
           "derived_location",
           "cv",
@@ -18056,6 +18116,13 @@
               "type": "string"
             }
           },
+          "titles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Exact job titles the caller follows (max 5). When set they narrow the match feed and the\nprofile alert to postings with one of these titles, whatever their specialization.\nWritten only by `PUT /me/profile/titles`."
+          },
           "location_preferences": {
             "description": "What the caller asserted, shaped like LocationPreferences, sent exactly as stored;\nnull when they set none."
           },
@@ -18098,6 +18165,22 @@
             ]
           }
         }
+      },
+      "ProfileTitlesUpdate": {
+        "type": "object",
+        "required": [
+          "titles"
+        ],
+        "properties": {
+          "titles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 5 job titles as postings name them; `[]` clears them. (e.g. `[\"Product Owner\"]`)"
+          }
+        },
+        "description": "The exact job titles to follow."
       },
       "ProfileUpdate": {
         "type": "object",

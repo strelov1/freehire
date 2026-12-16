@@ -43,6 +43,9 @@ func TestMCPProfileTransfer_RoundTripsWholeAndInParts(t *testing.T) {
 	if _, err := profiles.ExcludeCompany(ctx, source, "acme-spam"); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := profiles.SetTitles(ctx, source, []string{"Backend Engineer"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := resumes.SetCandidateOwned(ctx, source, resume.Owned{Headline: "Backend engineer", HeadlineSet: true, SummarySet: true, LanguagesSet: true, TotalYears: 7, TotalYearsSet: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +91,8 @@ func TestMCPProfileTransfer_RoundTripsWholeAndInParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(p.Skills, src.Skills) || !slices.Equal(p.ExcludedCompanies, []string{"acme-spam"}) {
+	if !slices.Equal(p.Skills, src.Skills) || !slices.Equal(p.ExcludedCompanies, []string{"acme-spam"}) ||
+		!slices.Equal(p.Titles, []string{"Backend Engineer"}) {
 		t.Fatalf("imported profile = %+v", p)
 	}
 	if atoms, _ := bank.ListAtoms(ctx, target); len(atoms) != 0 {
@@ -242,6 +246,18 @@ func TestProfileImport_KeepsExplicitSkillsRefusesWholeListsAndReportsPartialBank
 	}
 	if p, err := profiles.Get(ctx, withExclusion); err != nil || !slices.Equal(p.ExcludedCompanies, []string{"acme"}) {
 		t.Fatalf("excluded companies after a refused import = %v (%v), want [acme]", p.ExcludedCompanies, err)
+	}
+
+	// So does a refused title list, and the preferences sent beside it are not written either.
+	if _, err := profiles.SetTitles(ctx, withExclusion, []string{"Product Owner"}); err != nil {
+		t.Fatal(err)
+	}
+	sixTitles := []string{"A", "B", "C", "D", "E", "F"}
+	if _, err := importAs(withExclusion, map[string]any{"profile": map[string]any{"titles": sixTitles, "seniorities": []string{"senior"}}}); err == nil {
+		t.Fatal("six titles were accepted")
+	}
+	if p, err := profiles.Get(ctx, withExclusion); err != nil || !slices.Equal(p.Titles, []string{"Product Owner"}) || len(p.Seniorities) != 0 {
+		t.Fatalf("profile after a refused title import = %+v (%v), want titles [Product Owner] and no seniority", p, err)
 	}
 
 	// A bank that fails midway reports what it stored before the failure.

@@ -245,3 +245,48 @@ func TestUpdateProfile_FailsPlainlyWhenNothingLanded(t *testing.T) {
 		t.Error("want an error when nothing was saved")
 	}
 }
+
+func TestUpdateProfile_TitlesHaveTheirOwnWriter(t *testing.T) {
+	repo := savedProfile()
+	out, err := runUpdateProfile(t, repo, `{"titles":["Product Owner"," product owner ","Product Manager"]}`)
+	if err != nil {
+		t.Fatalf("update_profile: %v", err)
+	}
+	res := out.(profileUpdateResult)
+	want := []string{"Product Owner", "Product Manager"}
+	if !slices.Equal(repo.titles, want) || !slices.Equal(res.Titles, want) || !slices.Equal(res.Saved, []string{"titles"}) {
+		t.Errorf("stored %v, result %+v, want titles %v saved", repo.titles, res, want)
+	}
+	if repo.upserted.UserID != 0 {
+		t.Errorf("a titles-only call rewrote the preferences row: %+v", repo.upserted)
+	}
+
+	// Beside the preferences, both land and the result carries the new titles.
+	repo = savedProfile()
+	if out, err = runUpdateProfile(t, repo, `{"specializations":["product"],"titles":["Product Owner"]}`); err != nil {
+		t.Fatalf("update_profile: %v", err)
+	}
+	if res := out.(profileUpdateResult); !slices.Equal(res.Titles, []string{"Product Owner"}) ||
+		!slices.Equal(res.Saved, []string{"specializations", "titles"}) || !slices.Equal(repo.upserted.Specializations, []string{"product"}) {
+		t.Errorf("result = %+v, preferences written = %+v", res, repo.upserted)
+	}
+
+	// Past the cap nothing lands, and the agent is told why.
+	repo = savedProfile()
+	_, err = runUpdateProfile(t, repo, `{"titles":["A","B","C","D","E","F"]}`)
+	if err == nil || repo.titlesSet || !strings.Contains(callerErrorText(err), "max 5") {
+		t.Errorf("six titles: err = %v, stored = %v", err, repo.titlesSet)
+	}
+
+	// A titles-only call answers with the row the title write returned; it needs no
+	// second read, so a failing one cannot blank the other preferences.
+	repo = savedProfile()
+	repo.getFn = func() (userprofile.Profile, error) { return userprofile.Profile{}, errors.New("database unavailable") }
+	if out, err = runUpdateProfile(t, repo, `{"titles":["Product Owner"]}`); err != nil {
+		t.Fatalf("update_profile: %v", err)
+	}
+	if res := out.(profileUpdateResult); !slices.Equal(res.Skills, []string{"go"}) ||
+		!slices.Equal(res.Specializations, []string{"backend"}) || !slices.Equal(res.Titles, []string{"Product Owner"}) {
+		t.Errorf("result = %+v, want the stored preferences beside the new titles", res)
+	}
+}

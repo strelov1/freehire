@@ -70,6 +70,7 @@ type profileSection struct {
 	ExcludedSources     []string        `json:"excluded_sources"`
 	ExcludedCompanies   []string        `json:"excluded_companies"`
 	JobLanguages        []string        `json:"job_languages"`
+	Titles              []string        `json:"titles"`
 	LocationPreferences json.RawMessage `json:"location_preferences,omitempty"`
 }
 
@@ -248,7 +249,7 @@ func profileSectionOf(p userprofile.Profile) *profileSection {
 		Specializations: or(p.Specializations), Skills: or(p.Skills), Seniorities: or(p.Seniorities),
 		ExcludedSkills: or(p.ExcludedSkills), ExcludedSources: or(p.ExcludedSources),
 		ExcludedCompanies: or(p.ExcludedCompanies), JobLanguages: or(p.JobLanguages),
-		LocationPreferences: json.RawMessage("null"),
+		Titles: or(p.Titles), LocationPreferences: json.RawMessage("null"),
 	}
 	if len(p.LocationPreferences) > 0 {
 		out.LocationPreferences = p.LocationPreferences
@@ -497,7 +498,7 @@ func restoreEntries(s experienceSection) []experience.RestoreEntry {
 }
 
 // importPreferences is the guarded read-modify-write of the preferences row, then the
-// excluded-companies list, which has its own writer.
+// excluded-companies list and the followed titles, which have writers of their own.
 func (h *profileTransferHandlers) importPreferences(ctx context.Context, userID int64, in profileSection) ([]string, bool, error) {
 	if h.profile == nil || h.profile.userProfile == nil {
 		return nil, false, unavailable("the saved profile")
@@ -508,6 +509,11 @@ func (h *profileTransferHandlers) importPreferences(ctx context.Context, userID 
 	if in.ExcludedCompanies != nil {
 		var err error
 		if companies, err = userprofile.NormalizeExcludedCompanies(in.ExcludedCompanies); err != nil {
+			return nil, false, profileError(err)
+		}
+	}
+	if in.Titles != nil {
+		if _, err := userprofile.NormalizeTitles(in.Titles); err != nil {
 			return nil, false, profileError(err)
 		}
 	}
@@ -525,6 +531,11 @@ func (h *profileTransferHandlers) importPreferences(ctx context.Context, userID 
 	if in.ExcludedCompanies != nil {
 		if err := h.replaceExcludedCompanies(ctx, userID, companies); err != nil {
 			return unknown, true, err
+		}
+	}
+	if in.Titles != nil {
+		if _, err := h.profile.userProfile.SetTitles(ctx, userID, in.Titles); err != nil {
+			return unknown, true, profileError(err)
 		}
 	}
 	return unknown, true, nil

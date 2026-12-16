@@ -58,6 +58,15 @@ change advances `updated_at`, the filter version Matches cursors bind. The feed 
 list as a `company_slug NOT IN` group for both sources and both phases, outside the character
 budget of the shared profile query.
 
+The followed job titles have one writer too: `PUT /me/profile/titles`
+(`userprofile.Service.SetTitles`), which normalizes the list (quotes dropped, spaces folded,
+case-insensitive repeats removed), caps it at five (the search's OR limit; migration 0347
+backs it with a CHECK) and creates a minimal profile when none exists. The shared profile
+query (`feed.ProfileQuery`, mirrored by `filtersFromProfile`) turns saved titles into
+`q=title:"A" OR title:"B"` and then drops `category`: titles narrow the whole selection, since
+a title's postings resolve to more than one category. The feed runs that `q` as its search
+text, so it retrieves by keyword and re-ranks; the profile alert stores the same query.
+
 In Jobs, **Apply my profile** stages the profile CV's known years of experience as the
 maximum a posting may require. Postings with no stated requirement remain eligible.
 The profile API distinguishes an explicitly entered zero from an unknown value. The

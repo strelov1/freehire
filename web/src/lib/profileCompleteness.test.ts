@@ -13,6 +13,7 @@ const profile = (patch: Partial<UserProfile> = {}): UserProfile => ({
   excluded_skills: [],
   excluded_sources: [],
   excluded_companies: [],
+  titles: [],
   job_languages: [],
   location_preferences: null,
   derived_location: null,

@@ -64,7 +64,7 @@ func (h *assistantHandlers) profileTransferMCPTools() []assistant.Tool {
 				"properties": map[string]any{
 					"format":     map[string]any{"type": "string", "enum": []string{profileDocumentFormat}},
 					"version":    map[string]any{"type": "integer"},
-					"profile":    looseObject("Job-search preferences: specializations, skills, seniorities, excluded_skills, excluded_sources, excluded_companies, job_languages, location_preferences."),
+					"profile":    looseObject("Job-search preferences: specializations, skills, seniorities, excluded_skills, excluded_sources, excluded_companies, job_languages, titles, location_preferences."),
 					"about":      looseObject("Headline, summary, total_years, languages, certifications, education."),
 					"experience": looseObject("{employments: [{kind, company|name, role, start, end, current, summary, location, link, stack, achievements: [{claim, context, metrics, skills, provenance}]}], unplaced: [achievement]}."),
 				},
