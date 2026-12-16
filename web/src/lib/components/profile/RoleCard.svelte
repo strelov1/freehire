@@ -47,8 +47,9 @@
   let pickedLevel = $state<string | null>(null);
   $effect(() => {
     const q = query.trim();
-    if (q.length < 3) return;
+    if (!q) return;
     pickedLevel = null;
+    if (q.length < 3) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       api.readTitle(q, controller.signal).then(

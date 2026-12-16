@@ -26,7 +26,7 @@ import type { components } from '#lib/generated/api.js';
 import { ApiError, jsonBody, query, toSlice } from '../api-core';
 
 export type ToolJob = components['schemas']['ToolJob'];
-export type TitleReading = components['schemas']['TitleReading'];
+type TitleReading = components['schemas']['TitleReading'];
 export type ResumeReviewPosting = components['schemas']['ResumeReviewPosting'];
 export type InterviewPrepSheet = components['schemas']['InterviewPrepSheet'];
 

@@ -125,6 +125,17 @@ describe('profile roles from a typed job title', () => {
     expect(mock.updateSeniorities).toHaveBeenCalledWith(['senior']);
   });
 
+  it("stops offering a picked title's level once a new search starts, however short", async () => {
+    render(RoleCard, { profile });
+    await type('Senior Product Manager');
+    const addLevel = format(messages.en.addTitleLevel, { level: 'Senior' });
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: addLevel })).toBeTruthy());
+    await fireEvent.click(screen.getByRole('button', { name: label('product') }));
+    expect(screen.getByRole('button', { name: addLevel })).toBeTruthy();
+    await type('QA');
+    expect(screen.queryByRole('button', { name: addLevel })).toBeNull();
+  });
+
   it('offers no level the profile already states', async () => {
     render(RoleCard, { profile: { ...profile, seniorities: ['senior'] } });
     await type('Senior Product Manager');
