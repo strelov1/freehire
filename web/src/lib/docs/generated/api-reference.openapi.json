@@ -6212,74 +6212,6 @@
         ]
       }
     },
-    "/me/auto-apply/{queueId}/review": {
-      "post": {
-        "operationId": "postAutoApplyReview",
-        "description": "Records the approve or decline decision for a tailored queue entry.",
-        "parameters": [
-          {
-            "name": "queueId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The request has succeeded.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/AutoApplyDecision"
-                    }
-                  },
-                  "description": "A single item: `{\"data\": ...}`."
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Auto-apply"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AutoApplyReviewRequest"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "CookieSession": []
-          },
-          {
-            "PersonalApiKey": []
-          }
-        ]
-      }
-    },
     "/me/autofill-profile": {
       "get": {
         "operationId": "getAutofillProfile",
@@ -16896,17 +16828,6 @@
           "ultra"
         ]
       },
-      "AutoApplyDecision": {
-        "type": "object",
-        "required": [
-          "decision"
-        ],
-        "properties": {
-          "decision": {
-            "type": "string"
-          }
-        }
-      },
       "AutoApplyList": {
         "type": "object",
         "required": [
@@ -17053,15 +16974,6 @@
           }
         },
         "description": "The live auto-apply attempt of one job, as the application drawer reads it."
-      },
-      "AutoApplyReviewRequest": {
-        "type": "object",
-        "properties": {
-          "decision": {
-            "type": "string",
-            "description": "`approved` or `declined`."
-          }
-        }
       },
       "AutoApplyReviewStatus": {
         "type": "string",

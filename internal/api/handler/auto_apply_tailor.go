@@ -329,8 +329,12 @@ func (h *assistantHandlers) decideAutoApplyReview(ctx context.Context, entry aut
 		return err
 	}
 	if affected == 0 {
-		// The caller's read ruled out "not found" and "already reviewed", so zero rows means
-		// a concurrent decision won the race.
+		// The caller's read ruled out "not found" and "already reviewed", so zero rows means a
+		// concurrent decision won the race, or (approval only) the preview is being recomputed
+		// after a retry and what the person saw is no longer what would be sent.
+		if decision == autoApplyReviewApproved {
+			return fiber.NewError(fiber.StatusConflict, "this application changed or was already reviewed; reload it and review it again")
+		}
 		return fiber.NewError(fiber.StatusConflict, "this entry has already been reviewed")
 	}
 

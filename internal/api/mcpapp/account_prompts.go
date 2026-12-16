@@ -62,8 +62,8 @@ func accountPrompts(tools []assistant.Tool) []promptSpec {
 			"Prepare applications for the jobs you saved, for your review.",
 			"Call my_jobs with filter saved, then check_jobs_open on them, and list the ones still open. "+
 				"Ask which I want to apply to. For each I pick, call auto_apply_start: it prepares the "+
-				"application and sends nothing. Show me each prepared application with auto_apply_get, "+
-				"and submit only the ones I approve, with auto_apply_review."))
+				"application and sends nothing. Show me each prepared application with auto_apply_get "+
+				"and give me its review_url: I approve the ones I want myself on freehire."))
 	}
 	return out
 }

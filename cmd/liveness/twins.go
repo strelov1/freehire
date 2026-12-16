@@ -82,9 +82,15 @@ func closeLockedRelays(ctx context.Context, pool *pgxpool.Pool, queries *db.Quer
 
 // twinIdentity resolves a relay's URL to "<source>|<external id>", the native row's dedup key
 // exactly as the ingest pipeline stores it (externalid.Namespace), or "".
+//
+// A URL of a single-company boardless source (Google Careers) has no board for Recognize to
+// find; atsboard.BoardlessPostingID resolves it to the id under the empty namespace.
 func twinIdentity(rawURL string) string {
 	source, board, _, ok := atsboard.Recognize(rawURL)
 	if !ok {
+		if source, id := atsboard.BoardlessPostingID(rawURL); id != "" {
+			return source + "|" + externalid.Namespace("", id)
+		}
 		return ""
 	}
 	id := atsboard.PostingID(source, rawURL)

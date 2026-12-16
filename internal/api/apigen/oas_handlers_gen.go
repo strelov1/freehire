@@ -28705,7 +28705,7 @@ func (s *Server) handlePostAtsReportRequest(args [0]string, argsEscaped bool, w 
 
 // handlePostAutoApplyReviewRequest handles postAutoApplyReview operation.
 //
-// Records the approve or decline decision for a tailored queue entry.
+// Records the person's approve or decline decision for a tailored queue entry. Session only.
 //
 // POST /me/auto-apply/{queueId}/review
 func (s *Server) handlePostAutoApplyReviewRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

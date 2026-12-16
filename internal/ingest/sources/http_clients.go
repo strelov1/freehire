@@ -101,8 +101,10 @@ func newSingleUseConnClient() *Client {
 // ALLOWS.
 //
 // Use it only for providers that allow the path in robots.txt and refuse the client anyway; it is
-// not a way around a Disallow. Exported for cmd/liveness, whose 4dayweek probe sits behind the
-// same edge.
+// not a way around a Disallow. The one owner-approved exception is devglobaljobs: its edge answers
+// 403 to any named client, and its robots.txt disallows /api/ even though the site publishes that
+// API as its free public display API. Exported for cmd/liveness, whose 4dayweek probe sits behind
+// the same edge.
 const BrowserUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
 
 // newBrowserUAClient is NewClient with BrowserUserAgent. Unexported: nothing outside this package
