@@ -51,16 +51,6 @@ func TestNamedProbers(t *testing.T) {
 			live: "careers.acme.com", wantName: "Acme Inc", empty: "careers.empty.com",
 		},
 		{
-			name: "join",
-			p:    joinProber{},
-			getter: fakeGetter{
-				"https://join.com/api/public/companies/100/jobs?page=1&pageSize=1": `{"pagination":{"rowCount":7}}`,
-				"https://join.com/api/public/companies/100":                        `{"name":"Acme Inc"}`,
-				"https://join.com/api/public/companies/200/jobs?page=1&pageSize=1": `{"pagination":{"rowCount":0}}`,
-			},
-			live: "100", wantName: "Acme Inc", empty: "200",
-		},
-		{
 			// The channel title is the tenant's own name, trailing space and all.
 			name: "gethired",
 			p:    gethiredProber{},

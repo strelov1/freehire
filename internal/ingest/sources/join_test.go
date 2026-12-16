@@ -19,7 +19,7 @@ type joinGraphQLFake struct {
 }
 
 func (f *joinGraphQLFake) PostJSON(_ context.Context, endpoint string, body, result any) error {
-	if endpoint != joinGraphQLURL {
+	if endpoint != JoinGraphQLURL {
 		return fmt.Errorf("unexpected endpoint %s", endpoint)
 	}
 	f.mu.Lock()
