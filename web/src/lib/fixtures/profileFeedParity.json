@@ -1216,5 +1216,73 @@
       "work_mode_remote_countries": "es",
       "work_mode_remote_regions": "eu"
     }
+  },
+  {
+    "name": "titles: they narrow the selection in place of the specializations",
+    "profile": {
+      "specializations": [
+        "product",
+        "backend"
+      ],
+      "skills": [],
+      "seniorities": [
+        "senior"
+      ],
+      "excluded_skills": [],
+      "excluded_sources": [],
+      "excluded_companies": [],
+      "job_languages": [],
+      "location_preferences": null,
+      "titles": [
+        "Product Owner",
+        "Product Manager"
+      ]
+    },
+    "params": {
+      "q": "title:\"Product Owner\" OR title:\"Product Manager\"",
+      "seniority": "senior",
+      "seniority_include_unspecified": "true"
+    }
+  },
+  {
+    "name": "titles: one title alone is a criterion",
+    "profile": {
+      "specializations": [],
+      "skills": [],
+      "seniorities": [],
+      "excluded_skills": [],
+      "excluded_sources": [],
+      "excluded_companies": [],
+      "job_languages": [],
+      "location_preferences": null,
+      "titles": [
+        "SOC Analyst"
+      ]
+    },
+    "params": {
+      "q": "title:\"SOC Analyst\""
+    }
+  },
+  {
+    "name": "titles: blank ones leave the specializations in place",
+    "profile": {
+      "specializations": [
+        "product"
+      ],
+      "skills": [],
+      "seniorities": [],
+      "excluded_skills": [],
+      "excluded_sources": [],
+      "excluded_companies": [],
+      "job_languages": [],
+      "location_preferences": null,
+      "titles": [
+        "  ",
+        ""
+      ]
+    },
+    "params": {
+      "category": "product"
+    }
   }
 ]

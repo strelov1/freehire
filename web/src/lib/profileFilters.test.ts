@@ -12,6 +12,7 @@ function mkProfile(
   excludedSkills: string[] = [],
   excludedSources: string[] = [],
   excludedCompanies: string[] = [],
+  titles: string[] = [],
 ): UserProfile {
   return {
     specializations,
@@ -20,6 +21,7 @@ function mkProfile(
     excluded_skills: excludedSkills,
     excluded_sources: excludedSources,
     excluded_companies: excludedCompanies,
+    titles,
     job_languages: [],
     location_preferences: location,
     derived_location: null,
@@ -346,6 +348,8 @@ describe('filtersFromProfile', () => {
         longSkills('avoid', 200),
         longSkills('source', 200),
         longSkills('company', 200),
+        // Five titles at the store's 100-character bound.
+        Array.from({ length: 5 }, (_, i) => `${i} ${'title '.repeat(20)}`.slice(0, 100)),
       );
       const query = filtersToParams(filtersFromProfile(profile)).toString();
       // The saved-search service's own bound (internal/search/savedsearch/savedsearch.go);

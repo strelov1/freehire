@@ -32,6 +32,12 @@ export const messages = defineMessages(
     titleLevel: 'Level in this title:',
     addTitleLevel: 'Add the {level} level',
     findRoleJobs: 'Find jobs in these specializations',
+    titles: 'Exact titles',
+    searchTitles: 'Search job titles, e.g. Product Owner',
+    titlesHint:
+      'Only jobs with one of these titles reach your matches and alerts, whatever their specialization. Leave this empty to match by specialization.',
+    titlesLimit: 'You can follow at most {max} titles.',
+    findTitleJobs: 'Find jobs with these titles',
     deleteCvTitle: 'Delete your CV?',
     deleteCvDescription: 'Removes the stored file and its parsed profile. Your contact info stays.',
     cvReadError: 'Could not read the CV. Please try again.',
@@ -78,6 +84,12 @@ export const messages = defineMessages(
       titleLevel: 'Уровень в этой должности:',
       addTitleLevel: 'Добавить уровень {level}',
       findRoleJobs: 'Найти вакансии по этим специализациям',
+      titles: 'Точные должности',
+      searchTitles: 'Поиск должности, например Product Owner',
+      titlesHint:
+        'В подборку и уведомления попадут только вакансии с одной из этих должностей, независимо от специализации. Оставьте пустым, чтобы подбирать по специализациям.',
+      titlesLimit: 'Можно выбрать не более {max} должностей.',
+      findTitleJobs: 'Найти вакансии с этими должностями',
       deleteCvTitle: 'Удалить резюме?',
       deleteCvDescription:
         'Сохранённый файл и извлечённые из него данные будут удалены. Контактная информация останется.',

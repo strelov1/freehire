@@ -5082,7 +5082,7 @@ export interface paths {
          *     document. Three sections:
          *
          *     - `profile`: the job-search preferences (specializations, skills, seniorities, excluded
-         *     skills, sources and companies, job languages, location preferences).
+         *     skills, sources and companies, job languages, followed titles, location preferences).
          *     - `about`: the profile text: headline, summary, total years, languages, certifications,
          *     education.
          *     - `experience`: the experience bank: `employments` (each with its `achievements`) and
@@ -5139,6 +5139,30 @@ export interface paths {
          *     3000 achievements in one call.
          */
         post: operations["importProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the job titles you follow.
+         * @description Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the
+         *     match feed and the profile alert to postings with one of these titles, whatever their
+         *     specialization. Each title has its double quotes dropped and its spaces folded, and a title
+         *     repeating another in any letter case is dropped. `400` for more than 5 titles or one over
+         *     100 characters. Cookie-only.
+         */
+        put: operations["putProfileTitles"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10669,6 +10693,12 @@ export interface components {
             job_languages: string[];
             excluded_companies: string[];
             /**
+             * @description Exact job titles the caller follows (max 5). When set they narrow the match feed and the
+             *     profile alert to postings with one of these titles, whatever their specialization.
+             *     Written only by `PUT /me/profile/titles`.
+             */
+            titles: string[];
+            /**
              * @description What the caller asserted, shaped like LocationPreferences, sent exactly as stored;
              *     null when they set none.
              */
@@ -10718,6 +10748,11 @@ export interface components {
             name?: string;
             link?: string;
             highlights?: string[];
+        };
+        /** @description The exact job titles to follow. */
+        ProfileTitlesUpdate: {
+            /** @description Up to 5 job titles as postings name them; `[]` clears them. (e.g. `["Product Owner"]`) */
+            titles: string[];
         };
         /** @description The profile as saved. */
         ProfileUpdate: {
@@ -24719,6 +24754,7 @@ export interface operations {
                      *         "excluded_sources": [],
                      *         "job_languages": [],
                      *         "excluded_companies": [],
+                     *         "titles": [],
                      *         "location_preferences": {
                      *           "work_modes": [
                      *             "remote"
@@ -24788,6 +24824,7 @@ export interface operations {
                      *         "excluded_sources": [],
                      *         "job_languages": [],
                      *         "excluded_companies": [],
+                     *         "titles": [],
                      *         "location_preferences": null,
                      *         "derived_location": null,
                      *         "cv": null,
@@ -25057,6 +25094,7 @@ export interface operations {
                      *           "excluded_skills": [],
                      *           "excluded_sources": [],
                      *           "excluded_companies": [],
+                     *           "titles": [],
                      *           "job_languages": [
                      *             "en"
                      *           ],
@@ -25166,6 +25204,49 @@ export interface operations {
                      */
                     "application/json": {
                         data: unknown;
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putProfileTitles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "titles": [
+                 *         "Product Owner",
+                 *         "Product Manager"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["ProfileTitlesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Profile"];
                     };
                 };
             };

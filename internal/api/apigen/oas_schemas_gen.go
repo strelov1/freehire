@@ -25342,6 +25342,10 @@ type Profile struct {
 	ExcludedSources   []string `json:"excluded_sources"`
 	JobLanguages      []string `json:"job_languages"`
 	ExcludedCompanies []string `json:"excluded_companies"`
+	// Exact job titles the caller follows (max 5). When set they narrow the match feed and the profile
+	// alert to postings with one of these titles, whatever their specialization. Written only by
+	// `PUT /me/profile/titles`.
+	Titles []string `json:"titles"`
 	// What the caller asserted, shaped like LocationPreferences, sent exactly as stored; null when they
 	// set none.
 	LocationPreferences jx.Raw `json:"location_preferences"`
@@ -25387,6 +25391,11 @@ func (s *Profile) GetJobLanguages() []string {
 // GetExcludedCompanies returns the value of ExcludedCompanies.
 func (s *Profile) GetExcludedCompanies() []string {
 	return s.ExcludedCompanies
+}
+
+// GetTitles returns the value of Titles.
+func (s *Profile) GetTitles() []string {
+	return s.Titles
 }
 
 // GetLocationPreferences returns the value of LocationPreferences.
@@ -25449,6 +25458,11 @@ func (s *Profile) SetExcludedCompanies(val []string) {
 	s.ExcludedCompanies = val
 }
 
+// SetTitles sets the value of Titles.
+func (s *Profile) SetTitles(val []string) {
+	s.Titles = val
+}
+
 // SetLocationPreferences sets the value of LocationPreferences.
 func (s *Profile) SetLocationPreferences(val jx.Raw) {
 	s.LocationPreferences = val
@@ -25472,6 +25486,23 @@ func (s *Profile) SetCreatedAt(val NilDateTime) {
 // SetUpdatedAt sets the value of UpdatedAt.
 func (s *Profile) SetUpdatedAt(val NilDateTime) {
 	s.UpdatedAt = val
+}
+
+// The exact job titles to follow.
+// Ref: #/components/schemas/ProfileTitlesUpdate
+type ProfileTitlesUpdate struct {
+	// Up to 5 job titles as postings name them; `[]` clears them. (e.g. `["Product Owner"]`).
+	Titles []string `json:"titles"`
+}
+
+// GetTitles returns the value of Titles.
+func (s *ProfileTitlesUpdate) GetTitles() []string {
+	return s.Titles
+}
+
+// SetTitles sets the value of Titles.
+func (s *ProfileTitlesUpdate) SetTitles(val []string) {
+	s.Titles = val
 }
 
 // The profile as saved.
@@ -25970,6 +26001,21 @@ func (s *PutProfileOK) SetData(val Profile) {
 // SetMeta sets the value of Meta.
 func (s *PutProfileOK) SetMeta(val OptIgnoredFieldsMeta) {
 	s.Meta = val
+}
+
+// A single item: `{"data": ...}`.
+type PutProfileTitlesOK struct {
+	Data Profile `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *PutProfileTitlesOK) GetData() Profile {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *PutProfileTitlesOK) SetData(val Profile) {
+	s.Data = val
 }
 
 // A single item: `{"data": ...}`.

@@ -312,6 +312,7 @@ const (
 	PreviewPromoCodeOperation                   OperationName = "PreviewPromoCode"
 	ProposeCompanyRelationOperation             OperationName = "ProposeCompanyRelation"
 	PutProfileOperation                         OperationName = "PutProfile"
+	PutProfileTitlesOperation                   OperationName = "PutProfileTitles"
 	PutResumeContactsOperation                  OperationName = "PutResumeContacts"
 	RateSupportSessionOperation                 OperationName = "RateSupportSession"
 	ReactivateMentorProfileOperation            OperationName = "ReactivateMentorProfile"

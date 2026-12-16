@@ -33,9 +33,16 @@ var entryExperienceCap = map[string]int{"intern": 1, "junior": 2}
 // filtersToParams(filtersFromProfile(p)) emits for it (web/src/lib/profileFilters.ts, facetModel.ts).
 // The two are pinned equal by web/src/lib/fixtures/profileFeedParity.json; change both
 // together. reason is ReasonNoUsableFields when no param is emitted, "" otherwise.
+//
+// Followed titles narrow the whole selection: q asks for one of them in the title, and the
+// specializations step aside, because a title's postings are filed under whatever category
+// each resolves to (a Product Owner reads as product, project management or nothing).
 func ProfileQuery(p userprofile.Profile) (url.Values, string) {
 	f := map[string]*facet{}
-	f["category"] = seed(p.Specializations)
+	q := titleQuery(p.Titles)
+	if q == "" {
+		f["category"] = seed(p.Specializations)
+	}
 	f["posting_language"] = seed(p.JobLanguages)
 
 	var experienceMax *int
@@ -106,6 +113,9 @@ func ProfileQuery(p userprofile.Profile) (url.Values, string) {
 	}
 
 	out := url.Values{}
+	if q != "" {
+		out.Set("q", q)
+	}
 	for param, st := range f {
 		if len(st.include) > 0 {
 			out.Set(param, strings.Join(st.include, ","))
@@ -134,6 +144,19 @@ func ProfileQuery(p userprofile.Profile) (url.Values, string) {
 		return out, ReasonNoUsableFields
 	}
 	return out, ""
+}
+
+// titleQuery mirrors titleQuery in profileFilters.ts: each title quoted after title:, joined
+// by OR, which the search runs as one title query per alternative. The store keeps at most
+// search's five alternatives and no double quotes (userprofile.NormalizeTitles).
+func titleQuery(titles []string) string {
+	var alts []string
+	for _, raw := range titles {
+		if t := trimJS(raw); t != "" {
+			alts = append(alts, `title:"`+t+`"`)
+		}
+	}
+	return strings.Join(alts, " OR ")
 }
 
 type facet struct{ include, exclude []string }

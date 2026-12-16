@@ -70,8 +70,21 @@ function entryExperienceCap(seniorities: string[]): number | null {
 /** A facet that includes each of `values`. */
 const seed = (values: string[]) => values.reduce(facetAdd, emptyFacet());
 
+/** The search text for the followed titles: each quoted after `title:`, joined by OR, which
+ *  the search runs as one title query per alternative. The store keeps at most the search's
+ *  five alternatives and no double quotes (userprofile.NormalizeTitles). Mirrored by the Go
+ *  feed's titleQuery (internal/search/feed/profilequery.go). */
+export function titleQuery(titles: readonly string[]): string {
+  return titles
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((t) => `title:"${t}"`)
+    .join(' OR ');
+}
+
 /** Build a fresh filter set seeded from a user profile — the reset-and-seed behind
- *  "Apply my profile". Specializations become `category` values, skills become included
+ *  "Apply my profile". Followed titles become the title search (`titleQuery`) and, when
+ *  there are any, replace the specializations; otherwise specializations become `category` values, skills become included
  *  `skills` values, and excluded skills become EXCLUDED `skills` values (rendering
  *  `skills_exclude=…` → `skills != "X"`). A skill that is somehow both wanted and avoided
  *  stays wanted (include wins), mirroring the server's overlap rule so the two never
@@ -86,7 +99,11 @@ const seed = (values: string[]) => values.reduce(facetAdd, emptyFacet());
  *  is bounded by `charBudget` before seeding — see its own comment. */
 export function filtersFromProfile(profile: UserProfile): JobFilters {
   const f = emptyFilters();
-  f.facets.category = seed(profile.specializations);
+  // Followed titles narrow the whole selection, and the specializations step aside: a title's
+  // postings are filed under whatever category each resolves to (a Product Owner reads as
+  // product, project management or nothing), so the category would drop real matches.
+  f.q = titleQuery(profile.titles ?? []);
+  if (!f.q) f.facets.category = seed(profile.specializations);
   f.facets.posting_language = seed(profile.job_languages ?? []);
   // The selected levels are included, together with the postings that carry no level at
   // all — most of the catalogue, which an include alone would drop. Including rather than

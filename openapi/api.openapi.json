@@ -18669,6 +18669,7 @@
                     "excluded_sources": [],
                     "job_languages": [],
                     "excluded_companies": [],
+                    "titles": [],
                     "location_preferences": {
                       "work_modes": [
                         "remote"
@@ -18751,6 +18752,7 @@
                     "excluded_sources": [],
                     "job_languages": [],
                     "excluded_companies": [],
+                    "titles": [],
                     "location_preferences": null,
                     "derived_location": null,
                     "cv": null,
@@ -19061,7 +19063,7 @@
       "get": {
         "operationId": "exportProfile",
         "summary": "Export your profile and experience bank as JSON.",
-        "description": "The whole profile as one JSON document (`format: \"freehire.profile\"`, `version: 1`), to keep\nor to load back with `POST /me/profile/import`. Save the value of `data` as the import\ndocument. Three sections:\n\n- `profile`: the job-search preferences (specializations, skills, seniorities, excluded\nskills, sources and companies, job languages, location preferences).\n- `about`: the profile text: headline, summary, total years, languages, certifications,\neducation.\n- `experience`: the experience bank: `employments` (each with its `achievements`) and\n`unplaced` achievements. Every achievement carries its `provenance`.\n\n`profile` and `about` are left out when there is nothing in them; `experience` is present\nwhenever it is asked for, empty lists included. In `about`, a field the user cleared on\npurpose comes as `\"\"` or `[]`, so loading the document restores the clear. Unset text and\ntotal years are omitted, and unset lists are `null`. Contacts (name, email, phone, links)\nare never exported. `400` for an unknown section.",
+        "description": "The whole profile as one JSON document (`format: \"freehire.profile\"`, `version: 1`), to keep\nor to load back with `POST /me/profile/import`. Save the value of `data` as the import\ndocument. Three sections:\n\n- `profile`: the job-search preferences (specializations, skills, seniorities, excluded\nskills, sources and companies, job languages, followed titles, location preferences).\n- `about`: the profile text: headline, summary, total years, languages, certifications,\neducation.\n- `experience`: the experience bank: `employments` (each with its `achievements`) and\n`unplaced` achievements. Every achievement carries its `provenance`.\n\n`profile` and `about` are left out when there is nothing in them; `experience` is present\nwhenever it is asked for, empty lists included. In `about`, a field the user cleared on\npurpose comes as `\"\"` or `[]`, so loading the document restores the clear. Unset text and\ntotal years are omitted, and unset lists are `null`. Contacts (name, email, phone, links)\nare never exported. `400` for an unknown section.",
         "parameters": [
           {
             "name": "sections",
@@ -19108,6 +19110,7 @@
                       "excluded_skills": [],
                       "excluded_sources": [],
                       "excluded_companies": [],
+                      "titles": [],
                       "job_languages": [
                         "en"
                       ],
@@ -19256,6 +19259,64 @@
             "PersonalApiKey": []
           }
         ]
+      }
+    },
+    "/me/profile/titles": {
+      "put": {
+        "operationId": "putProfileTitles",
+        "summary": "Set the job titles you follow.",
+        "description": "Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the\nmatch feed and the profile alert to postings with one of these titles, whatever their\nspecialization. Each title has its double quotes dropped and its spaces folded, and a title\nrepeating another in any letter case is dropped. `400` for more than 5 titles or one over\n100 characters. Cookie-only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Profile"
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Account"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileTitlesUpdate"
+              },
+              "example": {
+                "titles": [
+                  "Product Owner",
+                  "Product Manager"
+                ]
+              }
+            }
+          }
+        }
       }
     },
     "/me/profile/verdict": {
@@ -37249,6 +37310,7 @@
           "excluded_sources",
           "job_languages",
           "excluded_companies",
+          "titles",
           "location_preferences",
           "derived_location",
           "cv",
@@ -37297,6 +37359,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "titles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Exact job titles the caller follows (max 5). When set they narrow the match feed and the\nprofile alert to postings with one of these titles, whatever their specialization.\nWritten only by `PUT /me/profile/titles`."
           },
           "location_preferences": {
             "description": "What the caller asserted, shaped like LocationPreferences, sent exactly as stored;\nnull when they set none."
@@ -37465,6 +37534,22 @@
             }
           }
         }
+      },
+      "ProfileTitlesUpdate": {
+        "type": "object",
+        "required": [
+          "titles"
+        ],
+        "properties": {
+          "titles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 5 job titles as postings name them; `[]` clears them. (e.g. `[\"Product Owner\"]`)"
+          }
+        },
+        "description": "The exact job titles to follow."
       },
       "ProfileUpdate": {
         "type": "object",

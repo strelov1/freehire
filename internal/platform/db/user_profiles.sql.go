@@ -16,7 +16,7 @@ const createUserProfileIfAbsent = `-- name: CreateUserProfileIfAbsent :one
 INSERT INTO user_profiles (user_id, specializations, skills, seniorities, excluded_skills, excluded_sources, location_preferences, job_languages)
 VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::text[], '{}'::text[]))
 ON CONFLICT (user_id) DO NOTHING
-RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages
+RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages, titles
 `
 
 type CreateUserProfileIfAbsentParams struct {
@@ -56,6 +56,7 @@ func (q *Queries) CreateUserProfileIfAbsent(ctx context.Context, arg CreateUserP
 		&i.ExcludedSources,
 		&i.ExcludedCompanies,
 		&i.JobLanguages,
+		&i.Titles,
 	)
 	return i, err
 }
@@ -83,7 +84,7 @@ SET excluded_companies = array_append(user_profiles.excluded_companies, $2::text
     updated_at         = now()
 WHERE NOT ($2::text = ANY(user_profiles.excluded_companies))
   AND cardinality(user_profiles.excluded_companies) < $3::int
-RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages
+RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages, titles
 `
 
 type ExcludeCompanyParams struct {
@@ -112,12 +113,13 @@ func (q *Queries) ExcludeCompany(ctx context.Context, arg ExcludeCompanyParams) 
 		&i.ExcludedSources,
 		&i.ExcludedCompanies,
 		&i.JobLanguages,
+		&i.Titles,
 	)
 	return i, err
 }
 
 const getUserProfile = `-- name: GetUserProfile :one
-SELECT user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages FROM user_profiles
+SELECT user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages, titles FROM user_profiles
 WHERE user_id = $1
 `
 
@@ -138,6 +140,7 @@ func (q *Queries) GetUserProfile(ctx context.Context, userID int64) (UserProfile
 		&i.ExcludedSources,
 		&i.ExcludedCompanies,
 		&i.JobLanguages,
+		&i.Titles,
 	)
 	return i, err
 }
@@ -176,12 +179,50 @@ func (q *Queries) ListUserProfileSkillSets(ctx context.Context, userIds []int64)
 	return items, nil
 }
 
+const setUserProfileTitles = `-- name: SetUserProfileTitles :one
+INSERT INTO user_profiles (user_id, specializations, skills, seniorities, excluded_skills, excluded_sources, titles)
+VALUES ($1, '{}', '{}', '{}', '{}', '{}', COALESCE($2::text[], '{}'::text[]))
+ON CONFLICT (user_id) DO UPDATE
+SET titles     = EXCLUDED.titles,
+    updated_at = now()
+RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages, titles
+`
+
+type SetUserProfileTitlesParams struct {
+	UserID int64    `json:"user_id"`
+	Titles []string `json:"titles"`
+}
+
+// Replace the exact job titles the caller follows, creating a minimal profile when there is
+// none. Like excluded_companies, the list has this writer only: the autosave upserts never
+// assign it, so a save from a stale page cannot erase it. The service has normalized and
+// capped the list. The write advances updated_at (the feed's filter version).
+func (q *Queries) SetUserProfileTitles(ctx context.Context, arg SetUserProfileTitlesParams) (UserProfile, error) {
+	row := q.db.QueryRow(ctx, setUserProfileTitles, arg.UserID, arg.Titles)
+	var i UserProfile
+	err := row.Scan(
+		&i.UserID,
+		&i.Skills,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Specializations,
+		&i.LocationPreferences,
+		&i.ExcludedSkills,
+		&i.Seniorities,
+		&i.ExcludedSources,
+		&i.ExcludedCompanies,
+		&i.JobLanguages,
+		&i.Titles,
+	)
+	return i, err
+}
+
 const unexcludeCompany = `-- name: UnexcludeCompany :one
 UPDATE user_profiles
 SET excluded_companies = array_remove(excluded_companies, $1::text),
     updated_at         = now()
 WHERE user_id = $2 AND $1::text = ANY(excluded_companies)
-RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages
+RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages, titles
 `
 
 type UnexcludeCompanyParams struct {
@@ -206,6 +247,7 @@ func (q *Queries) UnexcludeCompany(ctx context.Context, arg UnexcludeCompanyPara
 		&i.ExcludedSources,
 		&i.ExcludedCompanies,
 		&i.JobLanguages,
+		&i.Titles,
 	)
 	return i, err
 }
@@ -222,7 +264,7 @@ SET specializations      = EXCLUDED.specializations,
     location_preferences = EXCLUDED.location_preferences,
     job_languages        = EXCLUDED.job_languages,
     updated_at           = now()
-RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages
+RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages, titles
 `
 
 type UpsertUserProfileParams struct {
@@ -267,6 +309,7 @@ func (q *Queries) UpsertUserProfile(ctx context.Context, arg UpsertUserProfilePa
 		&i.ExcludedSources,
 		&i.ExcludedCompanies,
 		&i.JobLanguages,
+		&i.Titles,
 	)
 	return i, err
 }
@@ -282,7 +325,7 @@ SET specializations      = $2,
     job_languages        = $9,
     updated_at           = now()
 WHERE user_id = $1 AND updated_at = $8
-RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages
+RETURNING user_id, skills, created_at, updated_at, specializations, location_preferences, excluded_skills, seniorities, excluded_sources, excluded_companies, job_languages, titles
 `
 
 type UpsertUserProfileIfUnchangedParams struct {
@@ -328,6 +371,7 @@ func (q *Queries) UpsertUserProfileIfUnchanged(ctx context.Context, arg UpsertUs
 		&i.ExcludedSources,
 		&i.ExcludedCompanies,
 		&i.JobLanguages,
+		&i.Titles,
 	)
 	return i, err
 }

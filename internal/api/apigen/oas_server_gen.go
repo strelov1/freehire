@@ -665,7 +665,7 @@ type Handler interface {
 	// sections:
 	//
 	//  - `profile`: the job-search preferences (specializations, skills, seniorities, excluded skills,
-	//    sources and companies, job languages, location preferences).
+	//    sources and companies, job languages, followed titles, location preferences).
 	//  - `about`: the profile text: headline, summary, total years, languages, certifications, education.
 	//  - `experience`: the experience bank: `employments` (each with its `achievements`) and `unplaced`
 	//    achievements. Every achievement carries its `provenance`.
@@ -2064,6 +2064,15 @@ type Handler interface {
 	//
 	// PUT /me/profile
 	PutProfile(ctx context.Context, req *ProfileUpdate) (*PutProfileOK, error)
+	// PutProfileTitles implements putProfileTitles operation.
+	//
+	// Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the match feed
+	// and the profile alert to postings with one of these titles, whatever their specialization. Each
+	// title has its double quotes dropped and its spaces folded, and a title repeating another in any
+	// letter case is dropped. `400` for more than 5 titles or one over 100 characters. Cookie-only.
+	//
+	// PUT /me/profile/titles
+	PutProfileTitles(ctx context.Context, req *ProfileTitlesUpdate) (*PutProfileTitlesOK, error)
 	// PutResumeContacts implements putResumeContacts operation.
 	//
 	// Each body field is owned per field: a value you set here takes over that field from whatever the

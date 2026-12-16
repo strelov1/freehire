@@ -286,6 +286,8 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 		if vals, reason = feed.ProfileQuery(bare); reason != "" {
 			return empty(reason, nil)
 		}
+		// Followed titles come back as the search text (title:"…" OR …).
+		q = vals.Get("q")
 	}
 	if c.Query("cursor") != "" && (cur.Version != version || cur.RankingVersion != rankingVersion) {
 		return empty(feedReasonSourceChanged, nil)

@@ -9,6 +9,14 @@
  */
 export const MAX_SPECIALIZATIONS = 10;
 
+/** How many exact job titles a profile follows, mirroring the server's userprofile.MaxTitles
+ *  (and migration 0346's CHECK): the feed and the profile alert OR them into one title
+ *  search, which takes at most five alternatives. */
+export const MAX_TITLES = 5;
+
+/** One followed title's length bound, the server's maxTitleLen. */
+export const MAX_TITLE_LENGTH = 100;
+
 /** Folds `incoming` into `current` up to the cap, keeping the order the user already sees
  *  and reporting what the cap left out — every caller has something to say about the
  *  remainder ("Reached the limit — nothing more added"), so dropping it silently is the one

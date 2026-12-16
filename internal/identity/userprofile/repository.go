@@ -143,6 +143,15 @@ func (r *QueriesRepository) UnexcludeCompany(ctx context.Context, userID int64, 
 	return profileFromRow(row), nil
 }
 
+// SetTitles replaces the followed titles in one upsert that touches no other column.
+func (r *QueriesRepository) SetTitles(ctx context.Context, userID int64, titles []string) (Profile, error) {
+	row, err := r.q.SetUserProfileTitles(ctx, db.SetUserProfileTitlesParams{UserID: userID, Titles: titles})
+	if err != nil {
+		return Profile{}, err
+	}
+	return profileFromRow(row), nil
+}
+
 // profileFromRow maps the generated db row to the domain type.
 func profileFromRow(row db.UserProfile) Profile {
 	return Profile{
@@ -154,6 +163,7 @@ func profileFromRow(row db.UserProfile) Profile {
 		ExcludedSources:     row.ExcludedSources,
 		ExcludedCompanies:   row.ExcludedCompanies,
 		JobLanguages:        row.JobLanguages,
+		Titles:              row.Titles,
 		LocationPreferences: row.LocationPreferences,
 		CreatedAt:           pgconv.TimePtr(row.CreatedAt),
 		UpdatedAt:           pgconv.TimePtr(row.UpdatedAt),

@@ -336,6 +336,7 @@ export function asProfile(draft: ProfileDraft): UserProfile {
     excluded_skills: [],
     excluded_sources: [],
     excluded_companies: [],
+    titles: [],
     job_languages: [],
     location_preferences: draft.location,
     derived_location: null,
