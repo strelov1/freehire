@@ -222,3 +222,40 @@ func TestQueriesRepositoryUpdateAtomKeepingProvenance_RunsAgainstPostgres(t *tes
 		t.Errorf("stored provenance = %q, want agent_inferred and unpublishable", reread.Provenance)
 	}
 }
+
+// An edit that turns one achievement into another the owner already banked collides with the
+// unique index on (user_id, claim_key). Both write statements must report it as
+// ErrAlreadyBanked, the answer an add of the same claim gets, and leave the edited row as it
+// was. Only Postgres raises the violation, so the fake repository cannot prove this.
+func TestStoreUpdateAtom_RefusesAClaimTheOwnerAlreadyBanked(t *testing.T) {
+	pool := startPostgres(t)
+	ctx := context.Background()
+	s := NewStore(NewQueriesRepository(db.New(pool)))
+	userID := insertExperienceIntegrationUser(t, pool, "update-onto-banked-claim@example.test")
+
+	if _, err := s.AddAtom(ctx, userID, Atom{Claim: "Cut p99 latency from 20s to 1s"}, AuthorCandidate); err != nil {
+		t.Fatalf("AddAtom(first): %v", err)
+	}
+	second, err := s.AddAtom(ctx, userID, Atom{Claim: "Ran the payments migration"}, AuthorCandidate)
+	if err != nil {
+		t.Fatalf("AddAtom(second): %v", err)
+	}
+
+	for _, author := range []Author{AuthorCandidate, AuthorRewrite} {
+		t.Run(string(author), func(t *testing.T) {
+			edit := second
+			edit.Claim = "cut P99 latency from 20s to 1s." // the first claim, spelled differently
+			if _, err := s.UpdateAtom(ctx, second.ID, userID, edit, author); !errors.Is(err, ErrAlreadyBanked) {
+				t.Errorf("UpdateAtom error = %v, want ErrAlreadyBanked", err)
+			}
+		})
+	}
+
+	stored, err := s.GetAtom(ctx, second.ID, userID)
+	if err != nil {
+		t.Fatalf("GetAtom: %v", err)
+	}
+	if stored.Claim != "Ran the payments migration" {
+		t.Errorf("stored claim = %q, want the refused edit to leave it unchanged", stored.Claim)
+	}
+}
