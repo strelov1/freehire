@@ -158,3 +158,21 @@ func TestEmbedProgress_StreamSkipsAnUnsampledDocument(t *testing.T) {
 		t.Fatalf("first frame = %q, want a ping, not an empty progress document", first)
 	}
 }
+
+// A server without a sampler configured passes a nil *Sampler. Wrapping it in the
+// interface as is would make a non-nil interface, and both routes would panic on the
+// first call instead of answering 503.
+func TestEmbedProgress_NilSamplerAnswers503(t *testing.T) {
+	var sampler *embedprogress.Sampler
+	h := newEmbedProgressHandlers(embedProgressFrom(sampler))
+	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
+	app.Get("/api/v1/stats/embeddings", newContract(contractHandlers{embedProgressHandlers: h}))
+	app.Get("/api/v1/stats/embeddings/stream", h.Stream)
+
+	for _, target := range []string{"/api/v1/stats/embeddings", "/api/v1/stats/embeddings/stream"} {
+		status, _ := doGet(t, app, target)
+		if status != fiber.StatusServiceUnavailable {
+			t.Errorf("GET %s status = %d, want 503", target, status)
+		}
+	}
+}
