@@ -5,7 +5,7 @@
 
 import { collectionSlugs } from './collections';
 import { COLLECTION_SECTIONS } from './collectionSections';
-import { RIVALS } from './compare';
+import { RIVALS, comparePath } from './compare';
 import { contributorGroups } from './contributors';
 import type { ContributorsSnapshot } from './contributors';
 import contributorsSnapshot from './data/contributors.json';
@@ -197,7 +197,7 @@ export function collectionPaths(): string[] {
 /** The comparison hub and one page per compared product (`/compare/:slug`). A small,
  *  hand-written set, so it rides in the static-pages sub-sitemap like the collections. */
 export function comparePaths(): string[] {
-  return ['/compare', ...RIVALS.map((rival) => `/compare/${rival.slug}`)];
+  return [comparePath(), ...RIVALS.map((rival) => comparePath(rival.slug))];
 }
 
 /** The per-contributor profile pages (`/contributors/:login`), one per person the

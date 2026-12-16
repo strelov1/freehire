@@ -44,7 +44,7 @@
   const description =
     'Compare freehire, Hiring Cafe, Simplify, Jobright, AIApply and SimpleApply: what each costs, what is free, which apply for you and which work in ChatGPT and Claude, with a source for every claim.';
   const origin = $derived(page.url.origin);
-  const canonical = $derived(`${origin}/compare`);
+  const canonical = $derived(`${origin}${comparePath()}`);
   const jsonLd = $derived(
     jsonLdScript([
       breadcrumbJsonLd([
@@ -55,7 +55,7 @@
         title,
         description,
         canonical,
-        RIVALS.map((r) => ({ name: `freehire vs ${r.name}`, url: `${origin}/compare/${r.slug}` })),
+        RIVALS.map((r) => ({ name: `freehire vs ${r.name}`, url: `${origin}${comparePath(r.slug)}` })),
       ),
       faqPageJsonLd(faq),
     ]),

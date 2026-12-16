@@ -15,6 +15,7 @@
     RIVALS,
     ROW_KEYS,
     checkedLabel,
+    comparePath,
     footnotes,
     freehireCells,
     money,
@@ -36,7 +37,7 @@
   const title = $derived(`freehire vs ${rival.name}`);
 
   const origin = $derived(page.url.origin);
-  const canonical = $derived(`${origin}/compare/${rival.slug}`);
+  const canonical = $derived(`${origin}${comparePath(rival.slug)}`);
   // One trail for the visible breadcrumbs and the structured data, so they cannot differ.
   const trail = $derived([{ name: COMPARE_TITLE, href: resolve('/compare') }, { name: title }]);
   const jsonLd = $derived(
