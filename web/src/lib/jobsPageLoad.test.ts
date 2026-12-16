@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '#lib/api.js';
+import { SEARCH_BUSY_PAGE_MESSAGE } from '#lib/transientNoise.js';
 
 vi.mock('$app/env/private', () => ({ API_INTERNAL_URL: undefined, SSR_API_TIMEOUT_MS: undefined }));
 
@@ -35,11 +36,23 @@ describe('jobs page search validation', () => {
   });
 
   it('returns a retryable 503 when the search API is busy', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: 'busy' }, { status: 503 }));
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ error: 'search is busy, try again shortly' }, { status: 503 }));
     const page = event('go', fetchImpl);
 
-    await expect(load(page)).rejects.toMatchObject({ status: 503 });
+    await expect(load(page)).rejects.toMatchObject({ status: 503, body: { message: SEARCH_BUSY_PAGE_MESSAGE } });
     expect(page.setHeaders).toHaveBeenCalledExactlyOnceWith({ 'retry-after': '10' });
+  });
+
+  it('keeps any other search 503 a reportable outage without a retry hint', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ error: 'search is not available' }, { status: 503 }));
+    const page = event('go', fetchImpl);
+
+    await expect(load(page)).rejects.toMatchObject({ status: 503, body: { message: 'Service unavailable' } });
+    expect(page.setHeaders).not.toHaveBeenCalled();
   });
 
   it('still renders valid search results with their filters', async () => {

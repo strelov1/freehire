@@ -427,3 +427,28 @@ func TestFromJobDerivesArchetypeFromThePublishedCategory(t *testing.T) {
 		t.Errorf("archetype = %q, want ml_trainer_researcher", doc.AIArchetype)
 	}
 }
+
+func TestFromJob_SearchesPlainTextDescription(t *testing.T) {
+	// q matches description_text: the description's text without markup, so tag names are not
+	// indexed as words and the cap is spent on prose. The displayed description keeps its HTML.
+	html := "<ul><li><b>Zapier</b> &amp; Make</li></ul><p>" + strings.Repeat("alpha beta ", 400) + "</p>"
+	doc, err := FromJob(db.Job{ID: 1, Title: "Ops", Description: html}, "")
+	if err != nil {
+		t.Fatalf("FromJob: %v", err)
+	}
+	if !strings.HasPrefix(doc.DescriptionText, "Zapier & Make\nalpha beta") {
+		t.Errorf("description_text = %.40q, want plain text without markup", doc.DescriptionText)
+	}
+	if strings.ContainsAny(doc.DescriptionText, "<>") {
+		t.Errorf("description_text keeps markup: %.80q", doc.DescriptionText)
+	}
+	if n := utf8.RuneCountInString(doc.DescriptionText); n > maxSearchedDescriptionRunes || n < maxSearchedDescriptionRunes-20 {
+		t.Errorf("description_text = %d runes, want just under %d", n, maxSearchedDescriptionRunes)
+	}
+	if !strings.HasPrefix(doc.Description, "<ul><li><b>Zapier</b>") {
+		t.Errorf("displayed description lost its HTML: %.40q", doc.Description)
+	}
+	if got := facetSettings().SearchableAttributes; !slices.Contains(got, descriptionTextField) || slices.Contains(got, "description") {
+		t.Errorf("searchable attributes = %v, want description_text in place of description", got)
+	}
+}

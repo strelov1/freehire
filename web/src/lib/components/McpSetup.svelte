@@ -37,13 +37,15 @@
       id: 'claude',
       label: 'Claude',
       domain: 'claude.ai',
-      // Keep the original directory listing when connecting an account.
+      // The plugin listing: the old connector listing still says no sign-in, and
+      // Claude refuses the OAuth server it points at.
       directory: {
-        url: 'https://claude.ai/directory/freehire',
+        url: 'https://claude.ai/customize/plugins/id/895b8daa-e84b-4e7e-8aa8-6fc369c1239d%40anthropic-plugin-directory',
         brand: siClaude,
-        note: 'Open the freehire listing',
+        note: 'Install the freehire plugin',
       },
       steps: [
+        'The plugin above and a custom connector are separate install options. After installing the plugin, connect its freehire connector and sign in to freehire; the steps below are for a custom connector instead.',
         'Open Settings, then Connectors.',
         'Choose Add custom connector.',
         'Name it freehire, paste the address, and choose Add, then sign in to freehire when asked.',

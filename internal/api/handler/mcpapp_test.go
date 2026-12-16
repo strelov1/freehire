@@ -145,7 +145,7 @@ func TestTheCompanySearchProjectsEachHit(t *testing.T) {
 	if len(got.Companies) != 1 {
 		t.Fatalf("companies = %v, want one", got.Companies)
 	}
-	if got.Companies[0].URL != "https://freehire.me/companies/acme" {
+	if got.Companies[0].URL != "https://freehire.me/companies/acme?utm_source=mcp&utm_medium=agent" {
 		t.Errorf("url = %q, want the employer's page", got.Companies[0].URL)
 	}
 	if got.Companies[0].OpenJobs != 12 {

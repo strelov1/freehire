@@ -83,10 +83,8 @@ func Derive(in Input) Derived {
 	// Education and English precedence: structured source signal → description text
 	// parse. Both matchers read English prose only, so on a posting written in another
 	// language they are the weaker source by a wide margin, not merely the later one.
-	educationLevel := in.EducationLevel
-	if educationLevel == "" {
-		educationLevel = jobfacts.EducationLevel(in.Description)
-	}
+	// The description may still lower a stated education level (lowerEducation).
+	educationLevel := lowerEducation(in.EducationLevel, jobfacts.EducationLevel(in.Description))
 	englishLevel := in.EnglishLevel
 	if englishLevel == "" {
 		englishLevel = jobfacts.EnglishLevel(in.Description)
@@ -430,6 +428,25 @@ func unionSkills(source, dict []string) []string {
 		set[s] = struct{}{}
 	}
 	return stringset.Sorted(set)
+}
+
+// lowerEducation is the stated education level unless the description names a lower one,
+// and the described level when nothing is stated. A posting requires the lowest degree it
+// names (internal/dict/edulevel.ForRequirement), and a picklist is one more naming:
+// Profession.hu's "Egyetem", a master's, beside "Bachelor's or Master's degree" asks for a
+// bachelor's. A description never raises a stated level, and one the matcher reads as
+// nothing, like a posting in another language, leaves it alone.
+//
+// This is also what lets internal/ingest/rederive pass a stored level as the stated one. A
+// row cannot tell a picklist's level from one an older matcher read off the description,
+// but that matcher took the HIGHEST degree named, so the lower of the two is today's reading
+// either way.
+func lowerEducation(stated, described string) string {
+	rank := func(level string) int { return slices.Index(vocab.EducationLevelValues, level) }
+	if stated == "" || (described != "" && rank(described) < rank(stated)) {
+		return described
+	}
+	return stated
 }
 
 // believableExperience drops a years-of-experience figure outside the range a posting

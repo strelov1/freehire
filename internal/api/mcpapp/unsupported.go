@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -97,16 +98,30 @@ func keepKnown(param string, values []string) []string {
 	return kept
 }
 
-// countryCodes keeps the values that are shaped like a country code. A country NAME left in
-// filters on a value no posting carries and answers zero.
+// countryCodes keeps the values that are shaped like a country code, resolved to the code
+// postings carry. A country NAME left in filters on a value no posting carries and answers zero.
 func countryCodes(values []string) []string {
 	kept := make([]string, 0, len(values))
 	for _, value := range values {
 		if isCountryCode(value) {
-			kept = append(kept, value)
+			kept = append(kept, resolveCountry(value))
 		}
 	}
 	return kept
+}
+
+// resolveCountry returns the code postings store for a two-letter value: "UK" is stored as
+// "gb". A value the dictionary maps to itself or does not know passes as written (the search
+// core treats countries as an open vocabulary and folds case itself).
+func resolveCountry(value string) string {
+	value = strings.TrimSpace(value)
+	if !isCountryCode(value) {
+		return value
+	}
+	if code := location.NormalizeCountry(value); code != "" && code != strings.ToLower(value) {
+		return code
+	}
+	return value
 }
 
 // isCountryCode accepts the shape of an ISO 3166-1 alpha-2 code, catching "germany" for "DE".
