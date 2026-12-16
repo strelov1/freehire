@@ -17,6 +17,7 @@ UPDATE auto_apply_queue
 SET review_decision = 'approved',
     reviewed_at     = now()
 WHERE id = $1 AND review_decision IS NULL
+  AND (NOT person_review_required OR resolved_preview IS NOT NULL)
 `
 
 // Records an approval. Guarded by review_decision IS NULL so a second attempt at an
@@ -24,6 +25,10 @@ WHERE id = $1 AND review_decision IS NULL
 // the handler reads the row first (GetAutoApplyQueueEntryForReview) to tell "already
 // reviewed" apart from "not found" before ever reaching this statement, so zero rows here
 // would only mean a race with a concurrent decision on the same entry.
+//
+// An attempt only the person may approve (person_review_required) is approved only while it
+// has a preview: after an agent's retry dropped it, the preview pass is recomputing what would
+// be sent, so an approval from a page loaded before the retry affects zero rows.
 func (q *Queries) ApproveAutoApplyReview(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.Exec(ctx, approveAutoApplyReview, id)
 	if err != nil {

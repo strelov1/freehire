@@ -43,6 +43,9 @@ type assistantHandlers struct {
 	turns turnRegistry
 
 	queries *db.Queries
+	// origin is the website's origin (FRONTEND_ORIGIN): where the person reviews an automatic
+	// application an agent prepared. Set by Register; empty in tests that do not need it.
+	origin string
 	// fit reads the cached fit analysis the tailoring and interview tools ground on. Held directly,
 	// not via the CV handlers: tools must not depend on which HTTP surface assembles it.
 	fit *fitanalysis.Service

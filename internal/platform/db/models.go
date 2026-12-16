@@ -229,6 +229,7 @@ type AutoApplyQueue struct {
 	PreviewVersion       int32              `json:"preview_version"`
 	PreviewedAt          pgtype.Timestamptz `json:"previewed_at"`
 	PersonReviewRequired bool               `json:"person_review_required"`
+	ReviewCycle          int64              `json:"review_cycle"`
 }
 
 type BillingEvent struct {

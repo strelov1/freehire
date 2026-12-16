@@ -107,9 +107,9 @@ WITH updated AS (
       -- Fenced on the claim that computed it: a worker whose lease expired and was reclaimed
       -- writes nothing. NULL skips the fence (tests seeding a preview without a claim).
       AND (sqlc.narg(claimed_at)::timestamptz IS NULL OR q.claimed_at = sqlc.narg(claimed_at))
-    RETURNING q.job_id, q.user_id, q.review_decision IS NOT NULL AS auto_approved
+    RETURNING q.job_id, q.user_id, q.review_decision IS NOT NULL AS auto_approved, q.review_cycle
 )
-SELECT j.public_slug, j.title, j.company, u.user_id, u.auto_approved::boolean AS auto_approved
+SELECT j.public_slug, j.title, j.company, u.user_id, u.auto_approved::boolean AS auto_approved, u.review_cycle
 FROM jobs j
 JOIN updated u ON u.job_id = j.id;
 

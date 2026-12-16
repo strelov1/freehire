@@ -730,7 +730,9 @@ WITH target AS (
                                  THEN NULL ELSE q.resolved_preview END,
         review_decision   = CASE WHEN $3::boolean THEN NULL ELSE q.review_decision END,
         reviewed_at       = CASE WHEN $3::boolean THEN NULL ELSE q.reviewed_at END,
-        person_review_required = q.person_review_required OR $3::boolean
+        person_review_required = q.person_review_required OR $3::boolean,
+        review_cycle      = q.review_cycle + CASE WHEN $3::boolean AND q.review_decision IS NOT NULL
+                                                  THEN 1 ELSE 0 END
     FROM target t
     WHERE q.id = t.id
     RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id
@@ -772,7 +774,8 @@ type RetryAutoApplyEntryRow struct {
 // person_review: a connected agent asked for the retry. The attempt then waits for the
 // person's own approval again, so an answer the agent saved after an approval is never sent
 // unseen: an approval is dropped along with the preview it approved, and the preview pass
-// recomputes it for review.
+// recomputes it for review. Dropping an approval starts a new review_cycle, so the person is
+// notified again.
 func (q *Queries) RetryAutoApplyEntry(ctx context.Context, arg RetryAutoApplyEntryParams) (RetryAutoApplyEntryRow, error) {
 	row := q.db.QueryRow(ctx, retryAutoApplyEntry, arg.ID, arg.UserID, arg.PersonReview)
 	var i RetryAutoApplyEntryRow

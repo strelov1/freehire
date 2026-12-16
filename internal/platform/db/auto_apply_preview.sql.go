@@ -173,9 +173,9 @@ WITH updated AS (
       -- Fenced on the claim that computed it: a worker whose lease expired and was reclaimed
       -- writes nothing. NULL skips the fence (tests seeding a preview without a claim).
       AND ($5::timestamptz IS NULL OR q.claimed_at = $5)
-    RETURNING q.job_id, q.user_id, q.review_decision IS NOT NULL AS auto_approved
+    RETURNING q.job_id, q.user_id, q.review_decision IS NOT NULL AS auto_approved, q.review_cycle
 )
-SELECT j.public_slug, j.title, j.company, u.user_id, u.auto_approved::boolean AS auto_approved
+SELECT j.public_slug, j.title, j.company, u.user_id, u.auto_approved::boolean AS auto_approved, u.review_cycle
 FROM jobs j
 JOIN updated u ON u.job_id = j.id
 `
@@ -194,6 +194,7 @@ type SetAutoApplyResolvedPreviewRow struct {
 	Company      string `json:"company"`
 	UserID       int64  `json:"user_id"`
 	AutoApproved bool   `json:"auto_approved"`
+	ReviewCycle  int64  `json:"review_cycle"`
 }
 
 // Persists the answer-preview snapshot cmd/auto-apply's second claim pass computes once
@@ -233,6 +234,7 @@ func (q *Queries) SetAutoApplyResolvedPreview(ctx context.Context, arg SetAutoAp
 		&i.Company,
 		&i.UserID,
 		&i.AutoApproved,
+		&i.ReviewCycle,
 	)
 	return i, err
 }
