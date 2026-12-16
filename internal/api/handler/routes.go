@@ -36,6 +36,7 @@ func (a *API) mountRoutes(app *fiber.App, api fiber.Router, mw middleware, contr
 	h.searchHandlers.register(api, mw, contract)
 	h.SuggestHandlers.Register(api, contract)
 	h.dictionaryHandlers.register(api, mw, contract)
+	h.TitleHandlers.Register(api, contract)
 	// Beside the search it builds a filter for, though it shares none of its
 	// dependencies: interpretation needs a model and the caller's profile, not the
 	// index.

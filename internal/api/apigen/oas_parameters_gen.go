@@ -17497,6 +17497,71 @@ func decodeRateSupportSessionParams(args [1]string, argsEscaped bool, r *http.Re
 	return params, nil
 }
 
+// ReadTitleParams is parameters of readTitle operation.
+type ReadTitleParams struct {
+	// The job title as typed. (e.g. `Senior Product Manager`).
+	Q OptString `json:",omitempty,omitzero"`
+}
+
+func unpackReadTitleParams(packed middleware.Parameters) (params ReadTitleParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "q",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Q = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeReadTitleParams(args [0]string, argsEscaped bool, r *http.Request) (params ReadTitleParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: q.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "q",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotQVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotQVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Q.SetTo(paramsDotQVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "q",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // RecallApplicationMailParams is parameters of recallApplicationMail operation.
 type RecallApplicationMailParams struct {
 	// The job `public_slug`.
