@@ -1,6 +1,9 @@
 package classify
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // TestParse_ProductLeadership pins the product craft's leadership titles, which never say
 // "product manager", and the functions their prefixed forms would otherwise swallow.
@@ -61,6 +64,30 @@ func TestParse_ProductLeadership(t *testing.T) {
 	for _, tc := range cases {
 		if got := Parse(tc.title).Category; got != tc.wantCategory {
 			t.Errorf("Parse(%q).Category = %q, want %q %s", tc.title, got, tc.wantCategory, tc.why)
+		}
+	}
+}
+
+// Categories must not let a prefixed alias add product next to the craft it prefixes: the
+// overlap is partial, so the claimed-span rule alone would count it.
+func TestCategories_ProductLeadership(t *testing.T) {
+	cases := []struct {
+		text string
+		want []string
+	}{
+		{"Head of Product", []string{"product"}},
+		{"Head of Product Engineering", nil},
+		{"Director of Product Development", nil},
+		{"Head of Product Security", []string{"security"}},
+		{"Head of Product Design", []string{"design"}},
+		{"Head of Product Marketing", []string{"marketing"}},
+		{"VP of Product Analytics", []string{"data_analytics"}},
+		// A résumé lists its roles on lines of their own.
+		{"Head of Product\nBackend Engineer", []string{"backend", "product"}},
+	}
+	for _, c := range cases {
+		if got := Categories(c.text); !slices.Equal(got, c.want) {
+			t.Errorf("Categories(%q) = %v, want %v", c.text, got, c.want)
 		}
 	}
 }

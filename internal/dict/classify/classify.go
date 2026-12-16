@@ -174,20 +174,25 @@ var (
 //
 // A blind alias contributes nothing: categoryNone is not a category.
 //
-// The text is folded and, on every line the main table resolves nothing for, read through the per-language chain exactly as Parse reads a title, so the category Parse gives a title is among the ones Categories returns. Both steps run per line: the folds look at the whole string they get (the French "CFO" rewrite fires on any French maintenance word), and the language folds join whitespace, which would let an alias span a line break of a résumé.
+// The text is folded and, on every line the main table resolves nothing for, read through the product-leadership tail and then the per-language chain exactly as Parse reads a title, so the category Parse gives a title is among the ones Categories returns. Both steps run per line: the folds look at the whole string they get (the French "CFO" rewrite fires on any French maintenance word), and the language folds join whitespace, which would let an alias span a line break of a résumé. The tail is no part of the whole-text pass because its prefixed aliases overlap the craft after them without lying inside its span: "head of product" would add product to "Head of Product Design".
 func Categories(text string) []string {
 	lines := strings.Split(strings.ToLower(text), "\n")
 	for i, line := range lines {
 		lines[i] = foldCategoryText(line)
 	}
 	lower := strings.Join(lines, "\n")
-	out := matchAllOrdered(mainCategoryView(lower), categoryTable)
+	out := matchAllOrdered(mainCategoryView(lower), primaryCategoryTable)
 	out = slices.DeleteFunc(out, func(c string) bool { return c == categoryNone })
 	for _, line := range lines {
-		if matchOrdered(mainCategoryView(line), categoryTable) != "" {
+		view := mainCategoryView(line)
+		if matchOrdered(view, primaryCategoryTable) != "" {
 			continue
 		}
-		if c := matchLanguageCategory(line); c != "" && c != categoryNone && !slices.Contains(out, c) {
+		c := matchOrdered(view, productLeadershipTable)
+		if c == "" {
+			c = matchLanguageCategory(line)
+		}
+		if c != "" && c != categoryNone && !slices.Contains(out, c) {
 			out = append(out, c)
 		}
 	}

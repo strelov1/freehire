@@ -97,6 +97,8 @@ Help/service desk, desktop/end-user support, tiered desk (1st/2nd line, L1-L3), 
 
 A prefixed form swallows the function after it, so the "product X" pairs are pinned ahead of it: security, control, tax, counsel/legal and analytics resolve their own craft; engineering, development, compliance, quality, training and solutions stay unresolved (hardware as often as software, or no single craft). A bare `CPO` is deliberately absent: on prod most such titles are the prosthetist-orthotist credential.
 
+`Categories` reads the block apart (`primaryCategoryTable` is the table without it), per line and only where nothing earlier placed the line, like the language fallbacks. A prefixed alias overlaps the craft after it without lying inside its span, so the claimed-span rule would let "Head of Product Design" add `product`.
+
 ## German compound heads
 
 German names the role in the LAST morpheme (Kranken\|pfleger, Stapler\|fahrer). `german.go` holds `germanCategoryTable` and `germanSeniorityTable`: an alias `-pfleger` matches any word ending in it, one without the dash is a whole-word phrase.
