@@ -10,7 +10,7 @@ The search path is the most-travelled code in the system, and its defining prope
 
 A few things are load-bearing here.
 
-**The index stores the wire shape.** `search.JobDocument` embeds `jobview.Job`, so a hit renders with the same SPA components as a detail page and needs no hydration. The one difference is the description, which is capped at 1000 runes in the index to keep a rebuild small enough to swap within the host's free disk; the detail endpoint serves the full text. The separate `GET /api/v1/agent/jobs/search` endpoint runs the identical query and *does* rehydrate full descriptions from Postgres, for programmatic consumers that want to screen a set in one call.
+**The index stores the wire shape.** `search.JobDocument` embeds `jobview.Job`, so a hit renders with the same SPA components as a detail page and needs no hydration. The one difference is the description, which is capped at 1000 runes in the index to keep a rebuild small enough to swap within the host's free disk; the detail endpoint serves the full text. `q` does not search that HTML: it matches `description_text`, the description as plain text capped at 2000 runes, a document field no client is served. The separate `GET /api/v1/agent/jobs/search` endpoint runs the identical query and *does* rehydrate full descriptions from Postgres, for programmatic consumers that want to screen a set in one call.
 
 **Postgres is still touched, but only for the ghost signal.** The absence stamps behind that signal cannot live in the index — nothing in the crawl writes them, so they would never reach Meilisearch on their own. The lookup is best-effort by design: a failure leaves the badge off the page rather than failing the search.
 
