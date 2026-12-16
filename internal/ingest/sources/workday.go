@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -149,15 +150,38 @@ func (s workday) crawl(ctx context.Context, e CompanyEntry, seen func(externalID
 		return nil, err
 	}
 
-	return fetchDetails(postings, defaultDetailWorkers, func(p workdayPosting) (Job, bool) {
+	var wanted, answered atomic.Int64
+	var lastErr atomic.Pointer[error]
+	jobs := fetchDetails(postings, defaultDetailWorkers, func(p workdayPosting) (Job, bool) {
 		if seen(p.ExternalPath) {
 			// Already ingested: refresh liveness only, no detail request. The job carries just
 			// the identity the listing supplies — the pipeline resolves the stored row from it
 			// and must not re-upsert content, which would wipe the hydrated description.
 			return s.listingJob(e, b, p), true
 		}
-		return s.detail(ctx, e, b, p)
-	}), nil
+		wanted.Add(1)
+		job, err := s.detail(ctx, e, b, p)
+		switch {
+		case err == nil:
+			answered.Add(1)
+			return job, true
+		case isGone(err):
+			answered.Add(1) // the platform's own answer: the posting is gone
+		default:
+			lastErr.Store(&err)
+		}
+		return Job{}, false
+	})
+	// A crawl that listed new postings and read none of them is broken, not quiet: the dropped
+	// postings never reach the pipeline, which would record the board as crawled (see
+	// AGENT-REFERENCE.md, "A crawl that reads nothing of what it listed must fail"). The seen
+	// refreshes go with the error, which costs no live posting: the pipeline withholds a failed
+	// board from every close scope.
+	if n := wanted.Load(); n > 0 && answered.Load() == 0 {
+		return nil, fmt.Errorf("workday: board %s/%s: listed %d new postings and read none of them: %w",
+			b.tenant, b.site, n, *lastErr.Load())
+	}
+	return jobs, nil
 }
 
 // listingJob builds the identity-only Job a liveness refresh needs from the listing alone: the
@@ -252,9 +276,9 @@ func (s workday) pageAll(ctx context.Context, url string, appliedFacets map[stri
 	return postings, nil
 }
 
-// detail fetches one posting's detail and maps it to a Job, returning ok=false when the
-// detail request fails so the caller can skip just that posting.
-func (s workday) detail(ctx context.Context, e CompanyEntry, b workdayBoard, p workdayPosting) (Job, bool) {
+// detail fetches one posting's detail and maps it to a Job. A failed request returns its error,
+// so the caller can skip just that posting.
+func (s workday) detail(ctx context.Context, e CompanyEntry, b workdayBoard, p workdayPosting) (Job, error) {
 	url := fmt.Sprintf("https://%s/wday/cxs/%s/%s%s", b.host, b.tenant, b.site, p.ExternalPath)
 
 	var d struct {
@@ -274,7 +298,7 @@ func (s workday) detail(ctx context.Context, e CompanyEntry, b workdayBoard, p w
 		} `json:"jobPostingInfo"`
 	}
 	if err := s.getJSONRetrying(ctx, url, &d); err != nil {
-		return Job{}, false
+		return Job{}, err
 	}
 	info := d.JobPostingInfo
 
@@ -302,7 +326,7 @@ func (s workday) detail(ctx context.Context, e CompanyEntry, b workdayBoard, p w
 		// over the free-text employment-type parse. Workday's timeType only distinguishes
 		// full vs part time (contract/intern live in other, per-tenant fields).
 		EmploymentType: workdayEmploymentType(info.TimeType),
-	}, true
+	}, nil
 }
 
 // workdayWorkModes maps a Workday remoteType label, lowercased, to a work mode. remoteType is

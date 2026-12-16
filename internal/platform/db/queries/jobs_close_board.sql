@@ -291,9 +291,9 @@ WHERE closed_at IS NULL
 
 -- name: UnseenJobIDs :many
 -- skipped_board_patterns (externalid.BoardPattern of every board the run SKIPPED — in quiet pause
--- or failure cooldown) are excluded: a skipped board was not looked at, so its rows' age since
--- last seen says nothing about them, and a quiet pause outlasts the 48h window. COALESCE because a
--- NULL array would make NOT (LIKE ANY(NULL)) NULL and silently close nothing at all.
+-- or failure cooldown — or whose fetch FAILED) are excluded: such a board was not looked at, so its
+-- rows' age since last seen says nothing about them, and a quiet pause outlasts the 48h window.
+-- COALESCE because a NULL array would make NOT (LIKE ANY(NULL)) NULL and silently close nothing.
 -- Same candidate set as CloseUnseenJobs, unmaterialized. The sweep's fallback path
 -- (see CloseUnseenJobByID) uses this to close row by row when the single bulk UPDATE
 -- fails — e.g. a heap/index-corrupted row aborts the whole batch (2026-08-11 incident:
