@@ -61,23 +61,37 @@ func NormalizeTitles(titles []string) ([]string, error) {
 	return out, nil
 }
 
-// titlesQueryLen is a ceiling on the characters titles add to the alert's encoded query: a
-// Latin letter, digit or space costs one, any other byte a three-character escape, and each
-// title its title:"…" wrapper (14) and the OR joining it to the one before (4). Mirrored by
-// titlesQueryLength in web/src/lib/profileTitles.ts.
+// QueryLen is a ceiling on the characters s takes in a URL-encoded query, byte by byte (see
+// escapedLen). The profile alert's query must stay within the saved-search bound (4000), so
+// the feed's per-list budgets and the titles' own bound both count in it. Mirrored by
+// queryLength in web/src/lib/profileFilters.ts.
+func QueryLen(s string) int {
+	n := 0
+	for i := 0; i < len(s); i++ {
+		n += escapedLen(s[i])
+	}
+	return n
+}
+
+// escapedLen is what byte b takes in a URL-encoded query: itself for a Latin letter, a
+// digit, a space (sent as +), '-', '.' or '_', a %XX escape for anything else.
+func escapedLen(b byte) int {
+	switch {
+	case 'a' <= b && b <= 'z', 'A' <= b && b <= 'Z', '0' <= b && b <= '9', b == ' ', b == '-', b == '.', b == '_':
+		return 1
+	}
+	return 3
+}
+
+// titlesQueryLen is a ceiling on the characters titles add to the alert's encoded query:
+// each title's QueryLen, its title:"…" wrapper (14) and the OR joining it to the one before
+// (4). Mirrored by titlesQueryLength in web/src/lib/profileTitles.ts.
 func titlesQueryLen(titles []string) int {
 	n := 0
 	for i, t := range titles {
-		n += 14
+		n += 14 + QueryLen(t)
 		if i > 0 {
 			n += 4
-		}
-		for j := 0; j < len(t); j++ {
-			if b := t[j]; b == ' ' || ('0' <= b && b <= '9') || ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z') {
-				n++
-			} else {
-				n += 3
-			}
 		}
 	}
 	return n

@@ -3,7 +3,9 @@ import type { UserProfile } from './types';
 import { type JobFilters, appliesWorkModeRemoteAnywhere, emptyFacet, emptyFilters, isPhysicalMode } from './facetModel';
 import { facetAdd, facetSetSign, signOf } from './facetSign';
 
-// How many characters each profile list may contribute to a profile-derived query.
+// How many characters each profile list may contribute to a profile-derived query, counted
+// as the list takes them in the URL-encoded query (queryLength), which is what the
+// saved-search bound measures.
 //
 // Skills are the reason this exists: a profile may hold up to 200 skills and,
 // independently, up to 200 excluded skills (userprofile.go's own `maxSkills`), each up to
@@ -29,11 +31,25 @@ const SOURCE_CHAR_BUDGET = 200;
 
 const COMPANY_CHAR_BUDGET = 400;
 
+const utf8 = new TextEncoder();
+// What a URL-encoded query leaves as it is (a space is sent as +); anything else becomes a
+// three-character escape per UTF-8 byte.
+const PLAIN_IN_QUERY = /^[A-Za-z0-9 ._-]$/;
+
+/** A ceiling on the characters `text` takes in a URL-encoded query. Mirrors the server's
+ *  userprofile.QueryLen. */
+export function queryLength(text: string): number {
+  let n = 0;
+  for (const ch of text) n += PLAIN_IN_QUERY.test(ch) ? 1 : 3 * utf8.encode(ch).length;
+  return n;
+}
+
 /** Values from `values`, in the profile's own order, until `maxChars` is spent.
  *
- *  Bounded by total character count rather than item count: a real pick from the skill
+ *  Bounded by total encoded length rather than item count: a real pick from the skill
  *  autocomplete runs ~8 characters, so the budget comfortably covers a rich real-world
- *  profile while still capping the free-text worst case. Stops at a whole value rather
+ *  profile while still capping the free-text worst case, a non-Latin one included (a
+ *  Cyrillic letter takes six characters once escaped). Stops at a whole value rather
  *  than truncating one mid-string — half a source key filters on a source that does not
  *  exist. */
 function charBudget(values: string[], maxChars: number): string[] {
@@ -42,7 +58,7 @@ function charBudget(values: string[], maxChars: number): string[] {
   for (const raw of values) {
     const v = raw.trim();
     if (!v) continue;
-    const cost = v.length + (out.length > 0 ? 1 : 0); // +1 for the joining comma
+    const cost = queryLength(v) + (out.length > 0 ? 3 : 0); // the joining comma, %2C
     if (used + cost > maxChars) break;
     out.push(v);
     used += cost;

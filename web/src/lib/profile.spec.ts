@@ -180,6 +180,17 @@ describe('followed titles', () => {
     expect(syncProfileAlert).toHaveBeenCalledOnce();
   });
 
+  it('keeps a saved list over a refresh asked before the save', async () => {
+    let answerRead!: (p: UserProfile) => void;
+    getProfile.mockReturnValue(new Promise<UserProfile>((resolve) => (answerRead = resolve)));
+    const refreshing = profileStore.refresh();
+    putProfileTitles.mockResolvedValue({ ...emptyProfile, titles: ['Product Owner'] });
+    await profileStore.updateTitles(['Product Owner']);
+    answerRead({ ...emptyProfile, titles: [] });
+    await refreshing;
+    expect(profileStore.profile?.titles).toEqual(['Product Owner']);
+  });
+
   it('leaves the profile and the alert alone when the save is refused', async () => {
     putProfileTitles.mockRejectedValue(new Error('too many titles'));
     const before = profileStore.profile;

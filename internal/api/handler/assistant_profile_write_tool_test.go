@@ -277,4 +277,16 @@ func TestUpdateProfile_TitlesHaveTheirOwnWriter(t *testing.T) {
 	if err == nil || repo.titlesSet || !strings.Contains(callerErrorText(err), "max 5") {
 		t.Errorf("six titles: err = %v, stored = %v", err, repo.titlesSet)
 	}
+
+	// A titles-only call answers with the row the title write returned; it needs no
+	// second read, so a failing one cannot blank the other preferences.
+	repo = savedProfile()
+	repo.getFn = func() (userprofile.Profile, error) { return userprofile.Profile{}, errors.New("database unavailable") }
+	if out, err = runUpdateProfile(t, repo, `{"titles":["Product Owner"]}`); err != nil {
+		t.Fatalf("update_profile: %v", err)
+	}
+	if res := out.(profileUpdateResult); !slices.Equal(res.Skills, []string{"go"}) ||
+		!slices.Equal(res.Specializations, []string{"backend"}) || !slices.Equal(res.Titles, []string{"Product Owner"}) {
+		t.Errorf("result = %+v, want the stored preferences beside the new titles", res)
+	}
 }

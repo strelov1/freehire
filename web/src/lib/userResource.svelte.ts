@@ -56,9 +56,11 @@ export abstract class UserResource<T> {
   protected abstract clearState(): void;
 
   /** Mark the resource loaded after a mutation populated it fresh (so a later
-   *  ensureLoaded() is a no-op instead of a redundant fetch). */
+   *  ensureLoaded() is a no-op instead of a redundant fetch), and drop any reload still in
+   *  flight: it was asked before the mutation landed, so its answer is the older one. */
   protected markLoaded(): void {
     this.#loaded = true;
+    this.#latestRead++;
   }
 
   /** Load once. Repeat calls reuse the first load (or its in-flight promise). No-op

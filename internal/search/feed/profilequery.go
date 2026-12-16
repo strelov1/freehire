@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
-	"unicode/utf16"
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/identity/userprofile"
@@ -19,7 +18,8 @@ import (
 // feed reports it instead of searching the whole index (AD-3).
 const ReasonNoUsableFields = "no_usable_fields"
 
-// Character budgets per profile list, the same as the web's (profileFilters.ts).
+// Budgets per profile list on the characters it adds to the alert's URL-encoded query
+// (userprofile.QueryLen), the same as the web's (profileFilters.ts).
 const (
 	skillCharBudget   = 800
 	sourceCharBudget  = 200
@@ -186,7 +186,8 @@ func seedExcluded(values []string) *facet {
 }
 
 // charBudget keeps values in order until maxChars is spent, stopping at a whole value.
-// Length is counted in UTF-16 units, as JS's String.length does.
+// Length is counted as the value's URL-encoded size (userprofile.QueryLen), the comma joining
+// it to the one before as its three-character escape.
 func charBudget(values []string, maxChars int) []string {
 	var out []string
 	used := 0
@@ -195,9 +196,9 @@ func charBudget(values []string, maxChars int) []string {
 		if v == "" {
 			continue
 		}
-		cost := len(utf16.Encode([]rune(v)))
+		cost := userprofile.QueryLen(v)
 		if len(out) > 0 {
-			cost++ // the joining comma
+			cost += 3 // the joining comma, %2C
 		}
 		if used+cost > maxChars {
 			break

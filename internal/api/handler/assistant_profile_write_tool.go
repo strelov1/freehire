@@ -202,25 +202,28 @@ func (h *assistantHandlers) updateProfile(ctx context.Context, userID int64, in 
 		out             profileUpdateResult
 		saved, notSaved []string
 		failure         error
-		prefsWritten    bool
+		haveProfile     bool // out holds the preferences as a write returned them
 	)
 	if in.hasPreferences() {
 		p, unknown, err := h.savePreferences(ctx, userID, in)
 		if err != nil {
 			notSaved, failure = append(notSaved, in.preferenceFields()...), err
 		} else {
-			saved, prefsWritten = append(saved, in.preferenceFields()...), true
+			saved, haveProfile = append(saved, in.preferenceFields()...), true
 			out = profileResult(p)
 			out.NotInDictionary = unknown
 		}
 	}
 	if in.Titles != nil {
 		p, err := h.profile.userProfile.SetTitles(ctx, userID, in.Titles)
-		if err != nil {
+		switch {
+		case err != nil:
 			notSaved, failure = append(notSaved, "titles"), errors.Join(failure, profileError(err))
-		} else {
-			saved = append(saved, "titles")
-			out.Titles = p.Titles
+		case haveProfile:
+			saved, out.Titles = append(saved, "titles"), p.Titles
+		default:
+			// The title write returns the whole saved row, so it answers for the preferences.
+			saved, out, haveProfile = append(saved, "titles"), profileResult(p), true
 		}
 	}
 	if in.hasText() {
@@ -241,8 +244,8 @@ func (h *assistantHandlers) updateProfile(ctx context.Context, userID int64, in 
 	if len(saved) == 0 {
 		return nil, failure // nothing landed: a plain failed call
 	}
-	if !prefsWritten {
-		// A call without preferences still answers with them as they stand.
+	if !haveProfile {
+		// A call that wrote only text still answers with the preferences as they stand.
 		if cur, err := h.profile.userProfile.Get(ctx, userID); err == nil {
 			view := profileResult(cur)
 			view.Headline, view.Summary, view.Truncated = out.Headline, out.Summary, out.Truncated

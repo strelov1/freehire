@@ -39,6 +39,18 @@ describe('titleOptions', () => {
     expect(titleOptions([], ' P ', [])).toEqual([]);
     expect(titleOptions([], 'x'.repeat(101), [])).toEqual([]);
   });
+
+  it('counts a title in code points, as the server does', () => {
+    // 51 code points, 102 UTF-16 units: within the 100-character cap.
+    const astral = '𠮷'.repeat(51);
+    expect(titleOptions([], astral, []).map((o) => o.value)).toEqual([astral]);
+    expect(titleOptions([], '𠮷'.repeat(101), [])).toEqual([]);
+  });
+
+  it('keeps every saved title on offer, so each can be removed', () => {
+    const long = 'x'.repeat(120);
+    expect(titleOptions([long], '', []).map((o) => o.value)).toEqual([long]);
+  });
 });
 
 describe('normalizeTitle', () => {

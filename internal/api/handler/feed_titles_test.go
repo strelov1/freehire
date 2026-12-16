@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,5 +42,22 @@ func TestFeed_FollowedTitlesSearchByTitle(t *testing.T) {
 				t.Errorf("titles replace the specializations, got %q", clause)
 			}
 		}
+	}
+}
+
+// Without skills there is no match vector to rank by, so the title search is served newest
+// first, which is the order the feed then reports.
+func TestFeed_FollowedTitlesWithoutSkillsAreNewestFirst(t *testing.T) {
+	fake := &fakeSearcher{res: search.SearchResult{Total: 1, Hits: []search.JobDocument{{ID: 1, Job: jobview.Job{PublicSlug: "po", Title: "Product Owner"}}}}}
+	app, iss := feedApp(fake, feedProfile{p: userprofile.Profile{Titles: []string{"Product Owner"}}})
+	status, body := deckGet(t, app, iss, "/api/v1/me/feed")
+	if status != fiber.StatusOK {
+		t.Fatalf("status = %d: %v", status, body)
+	}
+	if fake.got.Query != `title:"Product Owner"` || !slices.Equal(fake.got.Sort, []string{"created_at:desc"}) {
+		t.Errorf("query = %q, sort = %v, want the title search newest first", fake.got.Query, fake.got.Sort)
+	}
+	if ranking := body["meta"].(map[string]any)["ranking"]; ranking != "date" {
+		t.Errorf("ranking = %v, want date", ranking)
 	}
 }
