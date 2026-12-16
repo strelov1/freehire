@@ -27,6 +27,21 @@ func TestNormalizeShortlistQueryPreservesConstraints(t *testing.T) {
 	}
 }
 
+// Weekly-hours bounds follow the search parser: padding is trimmed, so a padded bound the
+// listing honours is not refused here.
+func TestNormalizeShortlistQueryAcceptsHoursBounds(t *testing.T) {
+	for _, query := range []string{"hours_per_week_min=10&hours_per_week_max=20", "hours_per_week_min=+10+&hours_per_week_max=%2020"} {
+		if _, err := normalizeShortlistQuery(query); err != nil {
+			t.Errorf("%q refused: %v", query, err)
+		}
+	}
+	for _, query := range []string{"hours_per_week_min=ten", "hours_per_week_max=-5"} {
+		if got, err := normalizeShortlistQuery(query); err == nil {
+			t.Errorf("accepted %q as %q", query, got)
+		}
+	}
+}
+
 func TestNormalizeShortlistQueryRefusesUnenforceableConditions(t *testing.T) {
 	for _, query := range []string{"country=br", "salary_min=nope", "salary_min=9223372036854775808", "work_mode=remtoe", "hide_seen=maybe", "q_fields=secret", "skills_mode=banana", "posted_within_days=-2", "salary_min=1&salary_min=2", "q=%ZZ", strings.Repeat("q", 9000)} {
 		t.Run(query[:min(len(query), 40)], func(t *testing.T) {

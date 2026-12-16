@@ -83,6 +83,8 @@ func TestScalarFilters_EachOneStillNarrowsAQuery(t *testing.T) {
 		"posted_within_days":   "7",
 		"open_within_days":     "7",
 		ApplyQuestionsMaxParam: "3",
+		HoursPerWeekMinParam:   "10",
+		HoursPerWeekMaxParam:   "20",
 	}
 
 	for _, param := range scalarFilters {
@@ -352,5 +354,15 @@ func TestUnknownParams_KeepsRoleTypeWhenRoleGoes(t *testing.T) {
 
 	if got := UnknownParams(v, nil); len(got) != 0 {
 		t.Errorf("UnknownParams = %#v, want none — role_type is its own facet", got)
+	}
+}
+
+func TestQFieldsFromValues_DescriptionSearchesItsPlainText(t *testing.T) {
+	fields, ignored := QFieldsFromValues(url.Values{"q_fields": {"description,title"}})
+	if !slices.Equal(fields, []string{"title", descriptionTextField}) {
+		t.Errorf("fields = %v, want [title %s]", fields, descriptionTextField)
+	}
+	if ignored != nil {
+		t.Errorf("ignored = %v, want nil", ignored)
 	}
 }

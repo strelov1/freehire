@@ -53,7 +53,8 @@ type Input struct {
 	// publishes both, on every posting). They obey the same contract as the scalars
 	// above — a member of vocab.EducationLevelValues / vocab.EnglishLevelValues, set
 	// only from a stated field and never from an adapter's own reading of the text,
-	// so an adapter with nothing to say leaves them empty and the matchers decide.
+	// so an adapter with nothing to say leaves them empty and the matchers decide. A
+	// stated education level still yields to a lower one the description names.
 	EducationLevel string
 	EnglishLevel   string
 	// SalaryMin/SalaryMax/SalaryCurrency/SalaryPeriod are the caller's structured

@@ -134,16 +134,44 @@ func TestDerive_StructuredEducationAndEnglishLevelWin(t *testing.T) {
 		Company:    "Acme",
 		Source:     "profession",
 		ExternalID: "4",
-		// The description would parse to bachelor and c1 on its own.
-		Description:    "Bachelor's degree required. Fluent English.",
-		EducationLevel: "master",
+		// The description would parse to master and c1 on its own.
+		Description:    "Master's degree required. Fluent English.",
+		EducationLevel: "bachelor",
 		EnglishLevel:   "b2",
 	})
-	if got.EducationLevel != "master" {
-		t.Errorf("EducationLevel = %q, want master (structured wins over the bachelor in the text)", got.EducationLevel)
+	if got.EducationLevel != "bachelor" {
+		t.Errorf("EducationLevel = %q, want bachelor (structured wins over the master in the text)", got.EducationLevel)
 	}
 	if got.EnglishLevel != "b2" {
 		t.Errorf("EnglishLevel = %q, want b2 (structured wins over the fluent in the text)", got.EnglishLevel)
+	}
+}
+
+// A posting requires the lowest degree it names, and a picklist is one more naming: the
+// description lowers a stated education level, never raises it.
+func TestDerive_DescriptionLowersStatedEducation(t *testing.T) {
+	cases := []struct{ name, stated, description, want string }{
+		{"a lower alternative in the text", "master", "A Bachelor's or Master's degree in Business.", "bachelor"},
+		{"a negated lower degree in the text", "master", "Master's degree required. We do not require a Bachelor's degree.", "master"},
+		{"a degree-first negation in the text", "master", "Master's degree required. A bachelor's degree is not a requirement.", "master"},
+		{"a higher degree in the text", "bachelor", "Master's degree required.", "bachelor"},
+		{"no degree stated beside a degree in the text", "none", "Bachelor's degree required.", "none"},
+		{"a text the matcher cannot read", "master", "Egyetemi végzettség szükséges.", "master"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := Derive(Input{
+				Title:          "Fejlesztő",
+				Company:        "Acme",
+				Source:         "profession",
+				ExternalID:     "6",
+				Description:    c.description,
+				EducationLevel: c.stated,
+			})
+			if got.EducationLevel != c.want {
+				t.Errorf("EducationLevel = %q, want %q", got.EducationLevel, c.want)
+			}
+		})
 	}
 }
 

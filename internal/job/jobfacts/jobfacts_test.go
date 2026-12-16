@@ -122,24 +122,17 @@ func TestEmploymentBoilerplateKind(t *testing.T) {
 	}
 }
 
+// TestEducationLevel pins what EducationLevel adds over edulevel.ForRequirement, whose own
+// test holds the degree vocabulary: a real posting's markup goes through hardRequirementText
+// first.
 func TestEducationLevel(t *testing.T) {
 	cases := []struct{ name, desc, want string }{
 		{"unstated", "Strong coding skills required.", ""},
-		{"bachelor", "Bachelor's degree in CS or equivalent.", "bachelor"},
-		{"bsc abbrev", "BSc in Computer Science required.", "bachelor"},
-		{"master", "A Master's degree is required.", "master"},
-		{"mba", "An MBA is required.", "master"},
-		{"phd", "PhD in Machine Learning required.", "phd"},
-		{"phd dotted", "Ph.D. or equivalent research experience.", "phd"},
-		{"phd beats bachelor", "Bachelor's or PhD in a quantitative field.", "phd"},
-		{"bachelor degree no apostrophe", "A bachelor degree in CS is required.", "bachelor"},
-		{"typographic apostrophe", "Bachelor’s degree required.", "bachelor"},
-		{"typographic apostrophe, master", "Master’s degree required.", "master"},
-		{"explicit none", "No degree required for this role.", "none"},
-		{"degree word alone not enough", "This is a degree of difficulty.", ""},
-		{"MS Office is not a master's", "Proficiency in MS Office and MS SQL Server.", ""},
-		{"scrum master is not a degree", "Experienced scrum master leading the team.", ""},
-		{"bare BS is not bachelor", "This role involves a lot of bs paperwork.", ""},
+		{
+			"alternatives in a posting's list",
+			`<p>Profil</p><p><u>Who we are looking for</u></p><ul><li>You are currently pursuing or have completed a Bachelor’s or Master’s degree in Business, Economics, Hospitality, or a related field.</li></ul>`,
+			"bachelor",
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
