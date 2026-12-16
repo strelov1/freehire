@@ -144,7 +144,7 @@ var seniorityTable = []aliasEntry{
 var categoryTable = slices.Concat(primaryCategoryTable, productLeadershipTable)
 
 // primaryCategoryTable is categoryTable short of its product-leadership tail, which
-// Categories reads apart, line by line, as a fallback.
+// Categories reads under a stricter span rule.
 var primaryCategoryTable = slices.Concat(japaneseCategoryTable, coreCategoryTable, japaneseTrailCategoryTable, chineseCategoryTable, koreanCategoryTable)
 
 var coreCategoryTable = slices.Concat(

@@ -82,7 +82,9 @@ func TestCategories_ProductLeadership(t *testing.T) {
 		{"Head of Product Design", []string{"design"}},
 		{"Head of Product Marketing", []string{"marketing"}},
 		{"VP of Product Analytics", []string{"data_analytics"}},
-		// A résumé lists its roles on lines of their own.
+		{"Chief Product Officer", []string{"product"}},
+		// A role beside it is a role of its own, on its line or the next.
+		{"Head of Product / Backend Engineer", []string{"backend", "product"}},
 		{"Head of Product\nBackend Engineer", []string{"backend", "product"}},
 	}
 	for _, c := range cases {
