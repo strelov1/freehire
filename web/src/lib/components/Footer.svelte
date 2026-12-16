@@ -16,18 +16,6 @@
     ? [{ label: MATCHES_LINK.label, href: resolve(MATCHES_LINK.href) }]
     : [];
 
-  // The event kind landings under Tech events: the event list picks a kind as a filter,
-  // so this is where a reader (and a crawler) follows a link to each one. Worded as the
-  // landing's heading — "CTF competitions", not the filter's bare "CTF". Written out rather
-  // than read from techEvents.ts: the footer is on every page, and importing that module
-  // would ship the whole events vocabulary in the root layout's bundle.
-  const eventLinks = [
-    { label: 'Hackathons', href: resolve('/events/hackathons') },
-    { label: 'Tech conferences', href: resolve('/events/conferences') },
-    { label: 'CTF competitions', href: resolve('/events/ctf') },
-    { label: 'Programming contests', href: resolve('/events/contests') },
-  ];
-
   // Grouped navigation over existing routes only — kept deliberately small so the
   // footer stays uncluttered. Internal links go through resolve() (base-path safe),
   // mirroring the header.
@@ -41,11 +29,12 @@
         ...matchesLinks,
         { label: 'Companies', href: resolve('/companies') },
         { label: 'Collections', href: resolve('/collections') },
-        { label: 'Tech events', href: resolve('/events') },
-        ...eventLinks,
+        // One link: the event kind landings under it are listed in sitemap-events.xml.
+        { label: 'Events', href: resolve('/events') },
         { label: 'Talent Network', href: resolve('/talent') },
         { label: 'Jobs by role', href: resolve('/roles') },
         { label: 'Pricing', href: resolve('/pricing') },
+        { label: 'Compare tools', href: resolve('/compare') },
         // The glossary's only link from the app — the chip's reveal opens on
         // interaction and the sitemap is for crawlers, so this is the one path a
         // reader browsing the site can follow to it.
