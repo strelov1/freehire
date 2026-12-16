@@ -13,11 +13,15 @@ func TestTwinIdentity(t *testing.T) {
 		{"smartrecruiters bare id behind a locale", "https://jobs.smartrecruiters.com/ni/BHFT/744000139104759", "smartrecruiters|BHFT:744000139104759"},
 		{"teamtailor application page", "https://acme.teamtailor.com/jobs/1234567/apply", "teamtailor|acme.teamtailor.com:1234567"},
 		{"teamtailor board is the host", "https://acme.teamtailor.com/jobs/1234567-senior-engineer", "teamtailor|acme.teamtailor.com:1234567"},
+		{"google careers posting with a slug", "https://www.google.com/about/careers/applications/jobs/results/132507027548054214-software-engineer-iii?location=Zurich", "google|:132507027548054214"},
+		{"google careers posting without a slug", "https://www.google.com/about/careers/applications/jobs/results/139289021426606790", "google|:139289021426606790"},
 		// Unresolvable: no twin can be looked up, so the relay stays with the age rule.
 		{"recruitee url carries only a slug", "https://acme.recruitee.com/o/senior-engineer-abc123", ""},
 		{"a telegram post", "https://t.me/jobs/7", ""},
 		{"an ashby board listing", "https://jobs.ashbyhq.com/ornn", ""},
 		{"an employer site", "https://www.acme.com/careers/123", ""},
+		{"the google careers results listing", "https://www.google.com/about/careers/applications/jobs/results/?q=engineer", ""},
+		{"a google careers page that is not a posting", "https://www.google.com/about/careers/applications/jobs/results/123-x/apply", ""},
 		{"empty", "", ""},
 	}
 	for _, c := range cases {
