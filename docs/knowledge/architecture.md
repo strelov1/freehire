@@ -60,7 +60,7 @@ budget of the shared profile query.
 
 The followed job titles have one writer too: `PUT /me/profile/titles`
 (`userprofile.Service.SetTitles`), which normalizes the list (quotes dropped, spaces folded,
-case-insensitive repeats removed), caps it at five (the search's OR limit; migration 0346
+case-insensitive repeats removed), caps it at five (the search's OR limit; migration 0347
 backs it with a CHECK) and creates a minimal profile when none exists. The shared profile
 query (`feed.ProfileQuery`, mirrored by `filtersFromProfile`) turns saved titles into
 `q=title:"A" OR title:"B"` and then drops `category`: titles narrow the whole selection, since

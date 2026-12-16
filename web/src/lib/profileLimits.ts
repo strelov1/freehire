@@ -10,7 +10,7 @@
 export const MAX_SPECIALIZATIONS = 10;
 
 /** How many exact job titles a profile follows, mirroring the server's userprofile.MaxTitles
- *  (and migration 0346's CHECK): the feed and the profile alert OR them into one title
+ *  (and migration 0347's CHECK): the feed and the profile alert OR them into one title
  *  search, which takes at most five alternatives. */
 export const MAX_TITLES = 5;
 
