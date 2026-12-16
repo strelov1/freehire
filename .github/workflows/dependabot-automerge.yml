@@ -19,8 +19,10 @@ on:
 
 permissions: {}
 
+# The sender is in the key so that a run another pusher starts, which skips, can never
+# cancel the Dependabot run that would turn auto-merge on.
 concurrency:
-  group: dependabot-automerge-${{ github.event.pull_request.number }}
+  group: dependabot-automerge-${{ github.event.pull_request.number }}-${{ github.event.sender.login }}
   cancel-in-progress: true
 
 jobs:
