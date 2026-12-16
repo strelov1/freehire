@@ -103,6 +103,13 @@ func TestDerive_ExcludedCountriesAreNotPositiveGeography(t *testing.T) {
 			t.Errorf("geography = %v / %v, want no positive geography", got.Countries, got.Regions)
 		}
 	})
+	t.Run("a refusal list with a differently spelled country name is not worldwide", func(t *testing.T) {
+		got := Derive(Input{Location: "Remote", Description: "This role is fully remote and open worldwide. " +
+			"We are unable to accept applicants based in Russia, Belarus or Hong Kong."})
+		if slices.Contains(got.Regions, "global") {
+			t.Errorf("regions = %v, want no global scope", got.Regions)
+		}
+	})
 	t.Run("a worldwide exception leaves the positive scope unspecified", func(t *testing.T) {
 		got := Derive(Input{Location: "Remote / Worldwide", Description: "This role is remote worldwide, except in Germany."})
 		if len(got.Countries) != 0 || len(got.Regions) != 0 {

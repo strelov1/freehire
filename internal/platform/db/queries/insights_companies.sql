@@ -10,8 +10,8 @@
 -- name: ComputeInsightsCompanyStats :many
 -- Compute on the read connection; publish the result separately on the writer.
 -- Per-(company, day) hiring velocity with a running open count, from the retained
--- jobs lifecycle. Each canonical, attributable job (company_slug <> '' AND
--- duplicate_of IS NULL) emits an added event on its created_at (UTC) day and, if
+-- jobs lifecycle. Each canonical, public, attributable job (company_slug <> '' AND
+-- duplicate_of IS NULL AND NOT is_private) emits an added event on its created_at (UTC) day and, if
 -- closed, a removed event on its closed_at (UTC) day; the inner aggregate collapses
 -- those to one row per (company_slug, day), and the window SUM over (added - removed)
 -- ordered by day yields open = cumulative(added) - cumulative(removed) as of that day
@@ -34,7 +34,7 @@ FROM (
         SELECT (j.closed_at AT TIME ZONE 'UTC')::date, 0, 1
         WHERE j.closed_at IS NOT NULL
     ) e
-    WHERE j.company_slug <> '' AND j.duplicate_of IS NULL
+    WHERE j.company_slug <> '' AND j.duplicate_of IS NULL AND NOT j.is_private
     GROUP BY j.company_slug, day
 ) daily;
 
@@ -88,11 +88,10 @@ FROM (
     ) boards ON boards.provider = jobs.source AND boards.board_key = lower(split_part(jobs.external_id, ':', 1))
     CROSS JOIN LATERAL (
         SELECT (closed_at IS NULL
-            AND NOT is_private
             AND source <> ALL (sqlc.arg('aggregators')::text[])
             AND created_at >= board_first_seen_at + interval '7 days') IS TRUE AS fresh
     ) f
-    WHERE company_slug <> '' AND duplicate_of IS NULL
+    WHERE company_slug <> '' AND duplicate_of IS NULL AND NOT is_private
     GROUP BY company_slug
     HAVING count(*) FILTER (WHERE closed_at IS NULL) > 0
         OR count(*) FILTER (WHERE LEAST(posted_at, created_at) <= sqlc.arg('prev_ts') AND (closed_at IS NULL OR closed_at > sqlc.arg('prev_ts'))) > 0
@@ -188,12 +187,16 @@ WITH observable AS (
        AND ae.retracted_at IS NULL
        AND ae.company_slug <> ''
        AND ae.application_id IS NOT NULL
-
-
-
-
-
-
+       -- A private job is one a user added themselves (a pasted JD, or a link only the generic
+       -- scrape could read), and its company is whatever they typed. An application to one says
+       -- nothing verifiable about that employer, so it is left out of this public rollup on both
+       -- sides. It still counts in the applicant's own figures (GetUserResponseRate), which do
+       -- not read this table.
+       -- The posting is reached through the application, never through ae.job_id, for the
+       -- reason given above; a pruned posting (NULL job_id) was a catalogue job and stays in.
+       AND NOT EXISTS (SELECT 1 FROM applications a
+                         JOIN jobs j ON j.id = a.job_id
+                        WHERE a.id = ae.application_id AND j.is_private)
        AND (EXISTS (SELECT 1 FROM gmail_connections gc
                      WHERE gc.user_id = ae.user_id AND gc.status = 'connected' AND gc.email <> '')
          OR EXISTS (SELECT 1 FROM mailboxes mb WHERE mb.user_id = ae.user_id))
@@ -256,7 +259,10 @@ SELECT
 -- median days-to-reply, and the personal side serves no time-based metric (see design.md
 -- - Non-Goals).
 WITH observable AS (
-    SELECT ae.application_id
+    SELECT ae.application_id,
+           EXISTS (SELECT 1 FROM applications a
+                     JOIN jobs j ON j.id = a.job_id
+                    WHERE a.id = ae.application_id AND j.is_private) AS is_private
       FROM application_events ae
      WHERE ae.kind = 'applied'
        AND ae.retracted_at IS NULL
@@ -269,12 +275,19 @@ WITH observable AS (
 )
 SELECT
     count(*)::int AS applications,
-    count(*) FILTER (
-        WHERE EXISTS (SELECT 1 FROM application_events r
-                       WHERE r.application_id = o.application_id
-                         AND r.kind          = 'employer_reply'
-                         AND r.retracted_at IS NULL)
-    )::int AS answered
+    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM application_events r
+                                    WHERE r.application_id = o.application_id
+                                      AND r.kind          = 'employer_reply'
+                                      AND r.retracted_at IS NULL))::int AS answered,
+    -- The same two counts without private jobs: the share of these figures the public
+    -- rollup (ComputeInsightsCompanyResponse) holds, which is what the serving layer must
+    -- subtract from the global total, not the full counts above.
+    count(*) FILTER (WHERE NOT o.is_private)::int AS public_applications,
+    count(*) FILTER (WHERE NOT o.is_private
+                       AND EXISTS (SELECT 1 FROM application_events r
+                                    WHERE r.application_id = o.application_id
+                                      AND r.kind          = 'employer_reply'
+                                      AND r.retracted_at IS NULL))::int AS public_answered
   FROM observable o;
 
 -- ---------------------------------------------------------------------------
@@ -357,7 +370,8 @@ DELETE FROM insights_company_views;
 -- page_uniques summed over each company's postings for the last 30 days and the 30
 -- before. page_uniques, never uniques: uniques fuses unfiltered API reads — mostly
 -- crawlers — with page opens. Duplicates are NOT filtered out: a view of a repost is
--- still attention paid to the company. One visitor counts once per posting per day, so
+-- still attention paid to the company. Private postings ARE: a pasted JD has no public
+-- page, so its views are its creator's own and say nothing about the company. One visitor counts once per posting per day, so
 -- the sum is posting-views, not distinct people; the page says so.
 SELECT
     (j.company_slug)::text AS company_slug,
@@ -367,6 +381,7 @@ FROM job_daily_views v
 JOIN jobs j ON j.id = v.job_id
 WHERE v.day > current_date - 60
   AND j.company_slug <> ''
+  AND NOT j.is_private
 GROUP BY j.company_slug
 HAVING sum(v.page_uniques) > 0;
 
