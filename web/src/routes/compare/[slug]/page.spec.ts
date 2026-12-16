@@ -60,7 +60,7 @@ describe('/compare/[slug]', () => {
     renderPage('simplify');
     expect(screen.getByRole('heading', { level: 1, name: 'freehire vs Simplify' })).toBeTruthy();
     expect(screen.getByText(rival('simplify').verdict(text).short)).toBeTruthy();
-    expect(screen.getByText(/We make freehire, so read this as one side’s account/).textContent).toContain(
+    expect(screen.getByText(/We make freehire, so read this as one side's account/).textContent).toContain(
       '15 December 2026',
     );
   });
@@ -78,7 +78,7 @@ describe('/compare/[slug]', () => {
     expect(screen.queryByText('Pro: $3 a week or $9 a month')).toBeNull();
     expect(screen.getByText('Pro: see the pricing page')).toBeTruthy();
     expect(screen.queryByRole('rowheader', { name: /^freehire Pro/ })).toBeNull();
-    expect(screen.getByText(/freehire Pro’s current price is on/)).toBeTruthy();
+    expect(screen.getByText(/freehire Pro's current price is on/)).toBeTruthy();
   });
 
   it('links every footnote to a numbered source on the page', () => {

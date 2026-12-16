@@ -131,9 +131,10 @@ export type CostLine = {
 export type OurText = {
   /** "Pro ($9 a month)", or "Pro" when the plans could not be read. */
   pro: string;
-  /** "$3 a week or $9 a month", or a pointer to the pricing page. */
+  /** "$3 a week or $9 a month", or "listed on its pricing page"; it reads after "is". */
   proPrices: string;
-  /** "10 applications a day", or "a daily allowance". */
+  /** "10 applications a day", "with no fixed daily cap" or "with a daily allowance"; it reads
+   *  after a comma: "On Pro, 10 applications a day". */
   autoApply: string;
   /** "9.1M+" open jobs. */
   jobs: string;
@@ -171,10 +172,10 @@ export function rivalBySlug(slug: string): Rival | undefined {
 
 /** The hub's short version: which product fits which need, each linking to its page. */
 export const HUB_PICKS: { need: string; pick: string; slug?: string }[] = [
-  { need: 'A free search over employers’ own career pages', pick: 'Hiring Cafe or freehire', slug: 'hiring-cafe' },
-  { need: 'Free form-filling in your browser', pick: 'Simplify’s Copilot', slug: 'simplify' },
+  { need: "A free search over employers' own career pages", pick: 'Hiring Cafe or freehire', slug: 'hiring-cafe' },
+  { need: 'Free form-filling in your browser', pick: "Simplify's Copilot", slug: 'simplify' },
   { need: 'A US job search with insider connections', pick: 'Jobright', slug: 'jobright' },
-  { need: 'Help during a live interview', pick: 'AIApply’s Interview Buddy', slug: 'aiapply' },
+  { need: 'Help during a live interview', pick: "AIApply's Interview Buddy", slug: 'aiapply' },
   { need: 'An agent that applies on its own, in volume', pick: 'SimpleApply or AIApply', slug: 'simpleapply' },
   {
     need: 'A free search with alerts and ghost-job warnings, a public price and open code',
@@ -191,11 +192,11 @@ export function hubFaq(t: OurText): FaqItem[] {
     },
     {
       question: 'What is the best free job search engine?',
-      answer: `For a search over employers’ own career pages, Hiring Cafe and freehire are both free. freehire lists jobs at ${t.companies} companies and adds Telegram and push alerts and ghost-job warnings; Hiring Cafe has deeper company filters and a larger community.`,
+      answer: `For a search over employers' own career pages, Hiring Cafe and freehire are both free. freehire lists jobs at ${t.companies} companies and adds Telegram and push alerts and ghost-job warnings; Hiring Cafe has more company filters and a larger community.`,
     },
     {
       question: 'Which of these tools apply to jobs for you?',
-      answer: `Simplify (Autopilot, on Simplify+), Jobright (its agent, on Turbo), AIApply (credits), SimpleApply (premium) and freehire (Pro, ${t.autoApply}). Hiring Cafe does not. They differ in who picks the jobs and what waits for your approval; each comparison page has the details.`,
+      answer: `Five of them do: Simplify (Autopilot, on Simplify+), Jobright (its agent, on Turbo), AIApply (credits), SimpleApply (premium) and freehire (Pro, ${t.autoApply}). Hiring Cafe does not. They differ in who picks the jobs and what waits for your approval; each comparison page has the details.`,
     },
     {
       question: 'Which ones work with ChatGPT or Claude?',
@@ -204,7 +205,7 @@ export function hubFaq(t: OurText): FaqItem[] {
     },
     {
       question: 'How were these facts checked?',
-      answer: `We read each company’s own pages on ${checkedLabel()}. Where a company does not publish something — usually a price — we say so, and name the third party that reported it and when. If something is wrong or out of date, tell us through the support page and we will fix it.`,
+      answer: `We read each company's own pages on ${checkedLabel()}. When a company does not publish something, usually a price, we say so and name the third party that reported it, with the date. If something is wrong or out of date, tell us through the support page and we will fix it.`,
     },
   ];
 }
@@ -257,7 +258,7 @@ const PER: Record<Interval, string> = {
 };
 
 function autoApplyText(allowance: OurFacts['autoApply']): string {
-  if (!allowance) return 'a daily allowance';
+  if (!allowance) return 'with a daily allowance';
   if (allowance.unlimited) return 'with no fixed daily cap';
   return `${allowance.limit} applications a day`;
 }

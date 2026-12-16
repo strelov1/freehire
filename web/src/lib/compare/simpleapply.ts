@@ -5,15 +5,15 @@ export const simpleapply: Rival = {
   name: 'SimpleApply',
   summary: 'A done-for-you AI agent that applies across 20+ application systems.',
   description:
-    'SimpleApply and freehire can both apply to jobs for you. What each costs, how much control you keep, which application systems they cover and what each does better, side by side.',
+    'SimpleApply and freehire can both apply to jobs for you. Compare what each costs, how much control you keep, which application systems they cover and what each does better.',
   verdict: (t) => ({
-    short: 'SimpleApply hands the applying to an agent; freehire keeps you in charge of each application.',
+    short: 'SimpleApply lets an agent do the applying; freehire keeps you in charge of each application.',
     rival:
       'Pick SimpleApply if you want an agent to find jobs and apply for you across Workday, Greenhouse, Lever, iCIMS, Ashby and 20+ other systems, with a human resume review and a money-back guarantee on strict conditions.',
-    freehire: `Pick freehire if you want to see the price before you sign up — ${t.pro}; SimpleApply publishes none — and to choose every job and approve every CV yourself. The search, alerts and tracker stay free, with no subscription.`,
+    freehire: `Pick freehire if you want to see the price before you sign up and to choose every job and approve every CV yourself. ${t.pro} is on the pricing page; SimpleApply publishes no prices. The search, alerts and tracker stay free, with no subscription.`,
   }),
   cells: {
-    'price-shown': { text: 'No: its pricing page returns 404', sources: ['pricing404'] },
+    'price-shown': { text: 'No, its pricing page returns 404', sources: ['pricing404'] },
     cheapest: { text: 'Not published; about $50 a month, as reported', sources: ['applyall'] },
     'free-plan': { mark: 'unknown', text: 'Not stated' },
     jobs: { text: 'Its AI finds matches for you; sources not stated', sources: ['home'] },
@@ -27,7 +27,7 @@ export const simpleapply: Rival = {
     autofill: { mark: 'unknown', text: 'Not found' },
     'auto-apply': {
       mark: 'paid',
-      text: 'On Workday, iCIMS and 20+ other systems; can apply on its own once enabled',
+      text: 'On Workday, iCIMS and 20+ other systems; it can apply on its own once you enable it',
       sources: ['ats', 'home', 'refund'],
     },
     interview: { mark: 'unknown', text: 'Not found' },
@@ -41,11 +41,11 @@ export const simpleapply: Rival = {
   differences: (t) => [
     {
       title: 'How much it decides for you',
-      body: 'SimpleApply’s agent can find matches and apply on its own once you enable it. freehire applies only to the jobs you queue, with a CV you approved, and asks you whenever a required answer is missing.',
+      body: "SimpleApply's agent can find matches and apply on its own once you enable it. freehire applies only to the jobs you queue, with a CV you approved, and asks you whenever a required answer is missing.",
     },
     {
       title: 'Where it can apply',
-      body: `SimpleApply lists Workday, Greenhouse, Lever, iCIMS, Ashby and 20+ other systems. freehire’s auto-apply covers fewer — Greenhouse, Lever, Ashby and a few more — at ${t.autoApply} on Pro.`,
+      body: `SimpleApply lists Workday, Greenhouse, Lever, iCIMS, Ashby and 20+ other systems. freehire's auto-apply covers fewer: Greenhouse, Lever, Ashby and a few more. It runs on Pro, ${t.autoApply}.`,
     },
     {
       title: 'Price',
@@ -59,19 +59,19 @@ export const simpleapply: Rival = {
   rivalBetter: [
     {
       title: 'More application systems',
-      body: 'Workday and iCIMS among them, which freehire’s auto-apply does not cover.',
+      body: "SimpleApply covers Workday and iCIMS, which freehire's auto-apply does not.",
     },
     {
       title: 'People in the loop',
-      body: 'Premium includes a human resume review and a job-search feedback meeting.',
+      body: 'Its premium plan includes a human resume review and a job-search feedback meeting.',
     },
     {
       title: 'A guarantee',
-      body: 'Money back if you meet its conditions and get no interview request in your first month.',
+      body: 'SimpleApply pays you back if you meet its conditions and get no interview request in your first month.',
     },
   ],
   together:
-    'They can split the work: SimpleApply’s agent for volume, freehire for the jobs you want to pick yourself, with alerts and a tracker for those.',
+    "You can use SimpleApply's agent for volume and freehire for the jobs you want to pick yourself, with alerts and a tracker for those.",
   faq: (t) => [
     {
       question: 'How much does SimpleApply cost?',
@@ -85,12 +85,12 @@ export const simpleapply: Rival = {
     {
       question: 'Which application systems does SimpleApply cover?',
       answer:
-        'It lists Workday, Greenhouse, Lever, iCIMS, Ashby and 20+ other application systems. freehire’s auto-apply covers Greenhouse, Lever, Ashby and a few more.',
+        "It lists Workday, Greenhouse, Lever, iCIMS, Ashby and 20+ other application systems. freehire's auto-apply covers Greenhouse, Lever, Ashby and a few more.",
     },
     {
       question: 'Can SimpleApply apply without me choosing each job?',
       answer:
-        'Yes: its agent finds matches and applies automatically once you enable it. freehire never applies to a job you did not queue.',
+        'Yes. Its agent finds matches and applies automatically once you enable it. freehire never applies to a job you did not queue.',
     },
   ],
   sources: {
@@ -104,7 +104,7 @@ export const simpleapply: Rival = {
       title: 'SimpleApply pricing page',
       url: 'https://simpleapply.ai/pricing',
       firstParty: true,
-      note: 'Shows “404 Page Not Found” (15 December 2026).',
+      note: 'Shows "404 Page Not Found" (15 December 2026).',
     },
     ats: {
       title: 'SimpleApply: personal AI agent vs auto apply vs job board',

@@ -257,7 +257,7 @@ describe('ourText', () => {
     expect(ourText(blind)).toEqual({
       pro: 'Pro',
       proPrices: 'listed on its pricing page',
-      autoApply: 'a daily allowance',
+      autoApply: 'with a daily allowance',
       jobs: '8.2M+',
       companies: '1M+',
       atsPlatforms: '180+',

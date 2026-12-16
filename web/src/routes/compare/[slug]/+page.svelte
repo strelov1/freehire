@@ -123,7 +123,7 @@
 
   <section class="border-t border-border py-12 sm:py-16">
     <SectionLabel text="Differences" />
-    <h2 class="mt-6 text-3xl font-semibold tracking-tight">What actually differs</h2>
+    <h2 class="mt-6 text-3xl font-semibold tracking-tight">What differs</h2>
     <div class="mt-8 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
       {#each rival.differences(t) as d (d.title)}
         <div class="bg-background p-6">
@@ -165,10 +165,10 @@
       </table>
     </div>
     <p class="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      The cheapest way to keep each plan for the whole search, renewing as often as it needs, in US dollars before tax.
-      The plans do not include the same things; the feature table shows what each one covers.
+      Each amount is the cheapest way to keep that plan for the whole search, renewing as often as needed, in US dollars
+      before tax. The plans do not include the same things; the feature table shows what each one covers.
       {#if data.ours.pro.length === 0}
-        freehire Pro’s current price is on <a href={resolve('/pricing')} class="underline">the pricing page</a>.
+        freehire Pro's current price is on <a href={resolve('/pricing')} class="underline">the pricing page</a>.
       {/if}
       {#if rival.costNote}{rival.costNote}{/if}
     </p>
@@ -199,8 +199,8 @@
     <SectionLabel text="Sources" />
     <h2 class="mt-6 text-3xl font-semibold tracking-tight">Where the facts about {rival.name} come from</h2>
     <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-      We read every page on {checkedLabel()}; a date inside a note is that page’s own. freehire’s figures come from its
-      live plans and catalogue.
+      We read every page on {checkedLabel()}. A date inside a note is the date that page gives. freehire's figures come
+      from its live plans and catalogue.
     </p>
     <div class="mt-8"><CompareSources sources={notes.list} anchor="source" /></div>
   </section>

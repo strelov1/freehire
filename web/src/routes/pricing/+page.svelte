@@ -479,7 +479,7 @@
   <p class="-mt-4 text-center text-sm text-muted-foreground">
     Weighing it against Simplify, Jobright or AIApply? <a href={resolve('/compare')} class="underline"
       >See how freehire compares</a
-    >, prices included.
+    > on features and price.
   </p>
 
   {#if plans}

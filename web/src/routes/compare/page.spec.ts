@@ -84,7 +84,7 @@ describe('/compare', () => {
 
   it('says who wrote it and shows every FAQ answer', () => {
     renderHub();
-    expect(screen.getByText(/We make freehire, so read this as one side’s account/).textContent).toContain(
+    expect(screen.getByText(/We make freehire, so read this as one side's account/).textContent).toContain(
       '15 December 2026',
     );
     for (const item of hubFaq(ourText(live))) {

@@ -17,7 +17,7 @@
         <p>
           <span class="font-medium break-words">{source.title}</span>
           <span class="text-xs text-muted-foreground">
-            · {source.firstParty ? 'the company’s own page' : 'a third party'}</span
+            · {source.firstParty ? "the company's own page" : 'a third party'}</span
           >
         </p>
         <p class="leading-relaxed text-muted-foreground">{source.note}</p>
