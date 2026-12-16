@@ -258,11 +258,22 @@ func (s *dbStore) SetPreview(ctx context.Context, c autoapply.Claimed, preview a
 		Title:      "Your application is ready to review",
 		Body:       fmt.Sprintf("We tailored your CV for %s at %s — take a look before it goes out.", row.Title, row.Company),
 		PublicSlug: pgconv.TextValid(row.PublicSlug),
-		// A re-tailor clears and recomputes the preview; the candidate hears about each entry once.
-		DedupKey: pgconv.TextValid(fmt.Sprintf("auto_apply_ready:%d", queueID)),
+		// A re-tailor clears and recomputes the preview; the candidate hears about each review
+		// once. An agent's retry that took back their approval starts a new one.
+		DedupKey: pgconv.TextValid(readyForReviewDedupKey(queueID, row.ReviewCycle)),
 	}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		// Best-effort: a failure here must never fail the preview write.
 		log.Printf("auto-apply: recording ready-for-review notification for queue entry %d: %v", queueID, err)
 	}
 	return nil
+}
+
+// readyForReviewDedupKey keys the ready-for-review notification by entry and review cycle. The
+// first cycle keeps the key it always had, so an entry notified before cycles existed is not
+// notified twice.
+func readyForReviewDedupKey(queueID, cycle int64) string {
+	if cycle == 0 {
+		return fmt.Sprintf("auto_apply_ready:%d", queueID)
+	}
+	return fmt.Sprintf("auto_apply_ready:%d:%d", queueID, cycle)
 }

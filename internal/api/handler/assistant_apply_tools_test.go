@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -93,7 +94,7 @@ func TestBindToJobOverridesTheModelsSlug(t *testing.T) {
 // person. One numbered list is what lets the person reply "1 …, 3 …" — and the form is in
 // the employer's language whatever language the person answers in.
 func TestBlockedNextStepAsksForOneNumberedList(t *testing.T) {
-	step := autoApplyNextStep(string(autoapply.StatusBlocked), false)
+	step := autoApplyNextStep(string(autoapply.StatusBlocked), false, true)
 	for _, want := range []string{"one numbered list", "language of the application form"} {
 		if !strings.Contains(step, want) {
 			t.Errorf("blocked next_step = %q, missing %q", step, want)
@@ -140,5 +141,24 @@ func TestTheSwitchIsLiftedByTheBrowserNotByTheBinding(t *testing.T) {
 	_, _ = bound.Run(withPersonInBrowser(context.Background()), 3, json.RawMessage(`{}`))
 	if !waived {
 		t.Error("a turn from the person's own browser still meets agents_may_apply")
+	}
+}
+
+// Approving lets freehire send a real application, so only the person decides it: an agent —
+// the MCP server, or an API key driving an apply session — is refused before anything is read,
+// whatever the account's switch says.
+func TestAutoApplyReviewRefusesAnAgent(t *testing.T) {
+	review := (&assistantHandlers{}).autoApplyReviewTool()
+	_, err := review.Run(context.Background(), 3, json.RawMessage(`{"job_slug":"job","decision":"approved"}`))
+	if !errors.Is(err, errReviewByPersonOnly) {
+		t.Fatalf("an agent's approval = %v, want errReviewByPersonOnly", err)
+	}
+}
+
+// Outside the person's browser a pending review is handed to the person, never approved.
+func TestPendingReviewNextStepForAnAgentHandsItToThePerson(t *testing.T) {
+	step := autoApplyNextStep(string(autoapply.StatusPendingReview), false, true)
+	if strings.Contains(step, "auto_apply_review") || !strings.Contains(step, "review_url") {
+		t.Errorf("agent pending_review next_step = %q, want the person's review link and no approving tool", step)
 	}
 }

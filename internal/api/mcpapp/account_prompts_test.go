@@ -27,7 +27,7 @@ func promptNames(t *testing.T, session *mcp.ClientSession) []string {
 
 func TestAccountPrompts_AreListedAndRenderTheirToolOrder(t *testing.T) {
 	granted := namedTools("get_profile", "update_profile", "search_jobs", "subscribe", "subscription_updates", "list_subscriptions",
-		"my_jobs", "check_jobs_open", "auto_apply_start", "auto_apply_get", "auto_apply_review")
+		"my_jobs", "check_jobs_open", "auto_apply_start", "auto_apply_get")
 	want := []string{"apply_to_saved_jobs", "jobs_for_my_profile", "set_up_my_profile", "whats_new_in_my_alerts"}
 
 	account := connectAccountCatalogue(t, granted, nil)

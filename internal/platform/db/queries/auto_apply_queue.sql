@@ -140,8 +140,11 @@ WHERE user_id = sqlc.arg(user_id) AND job_id = sqlc.arg(job_id);
 -- check and an insert. No row back means the handler's own INSERT lost the race (or the
 -- pair was already queued by an earlier request) — it re-reads via
 -- GetAutoApplyQueueEntryForJob rather than treating an empty result as an error.
-INSERT INTO auto_apply_queue (user_id, job_id)
-VALUES (sqlc.arg(user_id), sqlc.arg(job_id))
+--
+-- person_review_required: a connected agent started it, so it waits for the person's own
+-- approval (migration 0346).
+INSERT INTO auto_apply_queue (user_id, job_id, person_review_required)
+VALUES (sqlc.arg(user_id), sqlc.arg(job_id), sqlc.arg(person_review_required)::boolean)
 ON CONFLICT (user_id, job_id) DO NOTHING
 RETURNING id;
 
@@ -200,6 +203,12 @@ WHERE id = sqlc.arg(id);
 --
 -- Records `retried` in the same statement: the history trigger only names transitions INTO
 -- a state, and clearing markers is the one write it cannot tell from any other.
+--
+-- person_review: a connected agent asked for the retry. The attempt then waits for the
+-- person's own approval again, so an answer the agent saved after an approval is never sent
+-- unseen: an approval is dropped along with the preview it approved, and the preview pass
+-- recomputes it for review. Dropping an approval starts a new review_cycle, so the person is
+-- notified again.
 WITH target AS (
     SELECT q.id
     FROM auto_apply_queue q
@@ -225,7 +234,13 @@ WITH target AS (
         tailor_failed_at  = NULL,
         claimed_at        = NULL,
         last_error        = '',
-        resolved_preview  = CASE WHEN q.review_decision IS NULL THEN NULL ELSE q.resolved_preview END
+        resolved_preview  = CASE WHEN q.review_decision IS NULL OR sqlc.arg(person_review)::boolean
+                                 THEN NULL ELSE q.resolved_preview END,
+        review_decision   = CASE WHEN sqlc.arg(person_review)::boolean THEN NULL ELSE q.review_decision END,
+        reviewed_at       = CASE WHEN sqlc.arg(person_review)::boolean THEN NULL ELSE q.reviewed_at END,
+        person_review_required = q.person_review_required OR sqlc.arg(person_review)::boolean,
+        review_cycle      = q.review_cycle + CASE WHEN sqlc.arg(person_review)::boolean AND q.review_decision IS NOT NULL
+                                                  THEN 1 ELSE 0 END
     FROM target t
     WHERE q.id = t.id
     RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id
