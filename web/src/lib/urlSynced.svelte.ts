@@ -16,12 +16,9 @@ import { browser } from '$app/env';
 import { page } from '$app/state';
 import { replaceState } from '$app/navigation';
 import { toSearchString } from './urlSearchString';
+import { inSync, type UrlCodec } from './urlCodec';
 
-/** Translates the model to/from URL query params — the only screen-specific part. */
-export interface UrlCodec<T> {
-  parse: (params: URLSearchParams) => T;
-  serialize: (value: T) => URLSearchParams;
-}
+export type { UrlCodec } from './urlCodec';
 
 /** Re-seed a synced state from the URL on browser back/forward. Call once during a
  *  component's init. Tracks only the URL: `syncFromUrl` reads the state's own
@@ -127,7 +124,7 @@ export class UrlSyncedState<T> {
     // Reading page.url here would revert the constructor's location-seeded value to empty.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- transient: compared/parsed inline, never stored as reactive state
     const current = browser ? new URLSearchParams(location.search) : new URLSearchParams(page.url.search);
-    if (current.toString() === this.#codec.serialize(this.value).toString()) return;
+    if (inSync(this.#codec, current, this.value)) return;
     clearTimeout(this.#timer);
     this.#timer = undefined;
     const seeded = this.#codec.parse(current);

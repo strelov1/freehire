@@ -418,3 +418,23 @@ func TestParseUKPostcode(t *testing.T) {
 		}
 	}
 }
+
+// A work-mode marker that is the tail of a town name ("Berl|in office") is not a marker.
+func TestParseWorkModeMarkerNeedsWordBoundary(t *testing.T) {
+	for _, tc := range []struct{ location, want string }{
+		{"Berlin Office", ""},
+		{"Austin Office", ""},
+		{"Lisbon Site", ""},
+		{"Paris Office", ""},
+		{"Boston Office", ""},
+		{"Chicago Site", ""},
+		{"Berlin (On-site)", "onsite"},
+		{"Berlin, in office", "onsite"},
+		{"Remote (Berlin Office)", "remote"},
+		{"Hybrid", "hybrid"},
+	} {
+		if got := Parse(tc.location).WorkMode; got != tc.want {
+			t.Errorf("Parse(%q).WorkMode = %q, want %q", tc.location, got, tc.want)
+		}
+	}
+}
