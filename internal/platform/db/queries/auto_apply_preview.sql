@@ -89,8 +89,9 @@ RETURNING preview_attempts, preview_failed_at;
 -- lease from a claim that already finished successfully, not a live one.
 --
 -- no_questions (nothing in the preview only the candidate can answer) approves the entry in
--- the same write unless the candidate asked to confirm each one (users.auto_apply_confirm_each);
--- auto_approved says which happened, so the caller tells them the matching thing.
+-- the same write unless the candidate asked to confirm each one (users.auto_apply_confirm_each)
+-- or a connected agent started or retried it (q.person_review_required); auto_approved says
+-- which happened, so the caller tells them the matching thing.
 WITH updated AS (
     UPDATE auto_apply_queue q
     SET resolved_preview = sqlc.arg(resolved_preview),
@@ -99,8 +100,8 @@ WITH updated AS (
         -- and committed after the read carries an earlier updated_at, and must stay newer.
         previewed_at     = COALESCE(q.claimed_at, now()) - interval '1 minute',
         claimed_at       = NULL,
-        review_decision  = CASE WHEN sqlc.arg(no_questions)::boolean AND NOT usr.auto_apply_confirm_each THEN 'approved' END,
-        reviewed_at      = CASE WHEN sqlc.arg(no_questions)::boolean AND NOT usr.auto_apply_confirm_each THEN now() END
+        review_decision  = CASE WHEN sqlc.arg(no_questions)::boolean AND NOT usr.auto_apply_confirm_each AND NOT q.person_review_required THEN 'approved' END,
+        reviewed_at      = CASE WHEN sqlc.arg(no_questions)::boolean AND NOT usr.auto_apply_confirm_each AND NOT q.person_review_required THEN now() END
     FROM users usr
     WHERE usr.id = q.user_id AND q.id = sqlc.arg(id) AND q.review_decision IS NULL
       -- Fenced on the claim that computed it: a worker whose lease expired and was reclaimed

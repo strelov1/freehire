@@ -144,11 +144,28 @@ func TestAutoApplyOverMCP_FullFlow(t *testing.T) {
 	if got := mcpc.ok("auto_apply_retry", slug)["status"]; got != "tailoring" {
 		t.Fatalf("status after refresh = %v, want tailoring (preview dropped)", got)
 	}
-	if _, err := queries.SetAutoApplyResolvedPreview(ctx, db.SetAutoApplyResolvedPreviewParams{ID: entry.ID, ResolvedPreview: []byte(`{"fields":[]}`)}); err != nil {
+	// Nothing is left to ask, yet an attempt an agent started is never approved on its own:
+	// it waits for the person, who reviews it on freehire.
+	if _, err := queries.SetAutoApplyResolvedPreview(ctx, db.SetAutoApplyResolvedPreviewParams{ID: entry.ID, ResolvedPreview: []byte(`{"fields":[]}`), NoQuestions: true}); err != nil {
 		t.Fatal(err)
 	}
-	if got := mcpc.ok("auto_apply_review", map[string]any{"job_slug": "mcp-gh-job", "decision": "approved"})["status"]; got != "approved" {
-		t.Fatalf("status after approve = %v, want approved", got)
+	view = mcpc.ok("auto_apply_get", slug)
+	if view["status"] != "pending_review" || view["review_url"] != testMCPOrigin+"/my/tracking/mcp-gh-job?tab=auto_apply" {
+		t.Fatalf("view = %v, want pending_review with the person's review link", view)
+	}
+	// No tool lets the agent approve it.
+	tools, err := mcpc.session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools.Tools {
+		if tool.Name == "auto_apply_review" {
+			t.Fatal("auto_apply_review is served: an agent could approve an application")
+		}
+	}
+	personApproves(t, h, queries, userID, jobID)
+	if got := mcpc.ok("auto_apply_get", slug)["status"]; got != "approved" {
+		t.Fatalf("status after the person's approval = %v, want approved", got)
 	}
 
 	// The submission parks on a question; answering and retrying re-arms it.
@@ -163,8 +180,15 @@ func TestAutoApplyOverMCP_FullFlow(t *testing.T) {
 	if strings.Contains(jsonText(t, view), "internal") {
 		t.Errorf("the view leaks last_error: %v", view)
 	}
-	if got := mcpc.ok("auto_apply_retry", slug)["status"]; got != "approved" {
-		t.Fatalf("status after retry = %v, want approved", got)
+	// The agent's retry sends it back to the person: what it answered is not sent unseen.
+	if got := mcpc.ok("auto_apply_retry", slug)["status"]; got != "tailoring" {
+		t.Fatalf("status after retry = %v, want tailoring (approval and preview dropped)", got)
+	}
+	if _, err := queries.SetAutoApplyResolvedPreview(ctx, db.SetAutoApplyResolvedPreviewParams{ID: entry.ID, ResolvedPreview: []byte(`{"fields":[]}`), NoQuestions: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := mcpc.ok("auto_apply_get", slug)["status"]; got != "pending_review" {
+		t.Fatalf("status after the retried preview = %v, want pending_review", got)
 	}
 
 	list := mcpc.ok("auto_apply_list", map[string]any{})
@@ -174,9 +198,22 @@ func TestAutoApplyOverMCP_FullFlow(t *testing.T) {
 
 	mcpc.ok("auto_apply_cancel", slug)
 	view = mcpc.ok("auto_apply_get", slug)
-	want := []string{"queued", "tailored", "ready_for_review", "retried", "ready_for_review", "approved", "blocked", "retried", "cancelled"}
+	want := []string{"queued", "tailored", "ready_for_review", "retried", "ready_for_review", "approved", "blocked", "retried", "ready_for_review", "cancelled"}
 	if view["status"] != "cancelled" || strings.Join(historyEvents(view), ",") != strings.Join(want, ",") {
 		t.Fatalf("after cancel status=%v history=%v, want cancelled with %v", view["status"], historyEvents(view), want)
+	}
+}
+
+// personApproves records the person's approval the way the tracking page's review does.
+func personApproves(t *testing.T, h *assistantHandlers, queries *db.Queries, userID, jobID int64) {
+	t.Helper()
+	row, err := queries.GetAutoApplyQueueEntryForJob(context.Background(), db.GetAutoApplyQueueEntryForJobParams{UserID: userID, JobID: jobID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := autoApplyEntry{ID: row.ID, UserID: userID, JobID: jobID, TailoredCvID: row.TailoredCvID, ReviewDecision: row.ReviewDecision}
+	if err := h.decideAutoApplyReview(context.Background(), entry, autoApplyReviewApproved); err != nil {
+		t.Fatal(err)
 	}
 }
 
