@@ -31,6 +31,7 @@
     techIcons = false,
     entityLogos = false,
     filter = $bindable(''),
+    match,
     empty,
     label,
   }: {
@@ -63,6 +64,9 @@
     entityLogos?: boolean;
     // The search field's text, bindable so a page can seed it (e.g. from its URL).
     filter?: string;
+    // Replaces the label-and-alias filter with the caller's own matching, best match first:
+    // the profile's Roles picker also asks the title dictionary (rankRoleMatches).
+    match?: (options: FacetOption[], filter: string) => FacetOption[];
     // Rendered instead of "Nothing found" when the search matches no option, given
     // the trimmed search text — e.g. /dictionary's "add this term" action.
     empty?: Snippet<[string]>;
@@ -85,9 +89,10 @@
   // Keeps the busiest-first order (selected pinned first); the parent already
   // sorted options by count.
   const matched = $derived(
-    uniqueByValue(options)
-      .filter((o) => optionMatches(o, filter, searchAliases))
-      .sort((a, b) => Number(isSelected(b.value)) - Number(isSelected(a.value))),
+    (match
+      ? match(uniqueByValue(options), filter)
+      : uniqueByValue(options).filter((o) => optionMatches(o, filter, searchAliases))
+    ).sort((a, b) => Number(isSelected(b.value)) - Number(isSelected(a.value))),
   );
 
   // While unfiltered, cap the list to the top `cap` (already busiest-first) plus

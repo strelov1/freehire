@@ -29922,6 +29922,108 @@ func (s *Server) handleReactivateMentorProfileRequest(args [0]string, argsEscape
 	}
 }
 
+// handleReadTitleRequest handles readTitle operation.
+//
+// Reads a job title with the dictionary that files postings: `Senior Product Manager` is the `product`
+// specialization at the `senior` level. Either field is absent when the title does not name it; the
+// dictionary never guesses. Runs no search and no model, so it answers per keystroke. A blank `q`
+// answers with neither field; a `q` over 200 characters is a 400.
+//
+// GET /dictionary/title
+func (s *Server) handleReadTitleRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/dictionary/title"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ReadTitleOperation,
+			ID:   "readTitle",
+		}
+	)
+	params, err := decodeReadTitleParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *ReadTitleOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ReadTitleOperation,
+			OperationSummary: "Read the specialization and level a job title names.",
+			OperationID:      "readTitle",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ReadTitleParams
+			Response = *ReadTitleOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackReadTitleParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ReadTitle(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ReadTitle(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeReadTitleResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleRecallApplicationMailRequest handles recallApplicationMail operation.
 //
 // For an application whose mail arrived before you connected an inbox, or that a sync missed. Runs an

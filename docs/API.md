@@ -1780,6 +1780,37 @@ curl "https://freehire.me/api/v1/agent/jobs/search"
 }
 ```
 
+### `GET /dictionary/title`
+
+**Auth:** Public
+
+Read the specialization and level a job title names.
+
+Reads a job title with the dictionary that files postings: `Senior Product Manager` is
+the `product` specialization at the `senior` level. Either field is absent when the
+title does not name it; the dictionary never guesses. Runs no search and no model, so it
+answers per keystroke. A blank `q` answers with neither field; a `q` over 200 characters
+is a 400.
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | string | no | The job title as typed. (e.g. `Senior Product Manager`) |
+
+```bash
+curl "https://freehire.me/api/v1/dictionary/title"
+```
+
+```json
+{
+  "data": {
+    "category": "product",
+    "seniority": "senior"
+  }
+}
+```
+
 ### `GET /geo/cities`
 
 **Auth:** Public

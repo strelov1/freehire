@@ -26,6 +26,7 @@ import type { components } from '#lib/generated/api.js';
 import { ApiError, jsonBody, query, toSlice } from '../api-core';
 
 export type ToolJob = components['schemas']['ToolJob'];
+type TitleReading = components['schemas']['TitleReading'];
 export type ResumeReviewPosting = components['schemas']['ResumeReviewPosting'];
 export type InterviewPrepSheet = components['schemas']['InterviewPrepSheet'];
 
@@ -176,6 +177,13 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
   async function suggest(q: string, limit: number, signal?: AbortSignal): Promise<ApiSuggestion[]> {
     const params = new URLSearchParams({ q, limit: String(limit) });
     return requestData<ApiSuggestion[]>(`/api/v1/suggest?${params}`, { signal });
+  }
+
+  /** How the title dictionary reads a typed job title: the specialization (`category`) and
+   *  level (`seniority`) postings with that title are filed under, each absent when the title
+   *  names none. Public and model-free, so the role picker asks once typing settles. */
+  function readTitle(q: string, signal?: AbortSignal): Promise<TitleReading> {
+    return requestData<TitleReading>(`/api/v1/dictionary/title?${new URLSearchParams({ q })}`, { signal });
   }
 
   /** Ask for a specialization, skill, or industry the dictionary does not hold yet. Signed-in
@@ -370,6 +378,7 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
     recentJobsFeedUrl,
     searchJobs,
     suggest,
+    readTitle,
     recordDictionaryGap,
     interpretSearch,
     swipeDeck,
