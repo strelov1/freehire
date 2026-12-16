@@ -97,7 +97,7 @@ Help/service desk, desktop/end-user support, tiered desk (1st/2nd line, L1-L3), 
 
 A prefixed form swallows the function after it, so the "product X" pairs are pinned ahead of it: security, control, tax, counsel/legal and analytics resolve their own craft; engineering, development, compliance, quality, training and solutions stay unresolved (hardware as often as software, or no single craft). A bare `CPO` is deliberately absent: on prod most such titles are the prosthetist-orthotist credential.
 
-`Categories` reads the block after the rest of the table (`primaryCategoryTable`) and counts one of its aliases only where it runs into no claimed span: overlapping one, or meeting one across a space. A prefixed form names the craft right after it, which lies beside the prefix rather than around it, so the ordinary claimed-span rule would let "Head of Product Design" add `product`. A role set apart still counts ("Head of Product / Backend Engineer").
+`Categories` reads the block after the rest of the table (`primaryCategoryTable`) and counts one of its aliases only where it runs into no claimed span: overlapping one, or meeting one across a space (the fold reads a tab or a no-break space as a plain one). A prefixed form names the craft right after it, which lies beside the prefix rather than around it, so the ordinary claimed-span rule would let "Head of Product Design" add `product`. A role set apart still counts ("Head of Product / Backend Engineer").
 
 ## German compound heads
 

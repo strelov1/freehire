@@ -51,6 +51,8 @@ func TestParse_ProductLeadership(t *testing.T) {
 		{"Director of Product Analytics", "data_analytics", ""},
 
 		{"Head of Product Engineering", "", "hardware as often as software"},
+		{"Head of Product\tEngineering", "", "a tab is a space to the veto too"},
+		{"Head of Product\u00a0Engineering", "", ""},
 		{"Director of Product Development", "", "physical-goods R&D as often as software"},
 		{"Head of Product Compliance", "", ""},
 		{"Product Lead Engineer", "", ""},
@@ -77,6 +79,8 @@ func TestCategories_ProductLeadership(t *testing.T) {
 	}{
 		{"Head of Product", []string{"product"}},
 		{"Head of Product Engineering", nil},
+		{"Head of Product\tEngineering", nil},
+		{"Head of Product\u00a0Engineering", nil},
 		{"Director of Product Development", nil},
 		{"Head of Product Security", []string{"security"}},
 		{"Head of Product Design", []string{"design"}},
