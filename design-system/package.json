@@ -43,7 +43,7 @@
     "eslint-plugin-oxlint": "^1.96.0",
     "eslint-plugin-svelte": "^3.24.1",
     "flag-icons": "^7.6.0",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "jsdom": "^31.0.1",
     "oxfmt": "0.81.0",
     "oxlint": "^1.96.0",
