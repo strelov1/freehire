@@ -4,6 +4,7 @@ package classify
 import (
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -277,12 +278,15 @@ func within(span [2]int, claimed [][2]int) bool {
 }
 
 // runsInto reports, for a span of text, whether it overlaps a claimed span or meets one
-// across a single space (the category folds collapse runs of spaces).
+// across horizontal whitespace alone: a tab or a no-break space joins "head of product" to
+// the craft after it as a plain space does, a newline or punctuation keeps them apart.
 func runsInto(text string) func(span [2]int, claimed [][2]int) bool {
 	return func(span [2]int, claimed [][2]int) bool {
+		after := text[span[1]:]
+		gap := len(after) - len(strings.TrimLeftFunc(after, horizontalSpace))
 		next := -1
-		if span[1] < len(text) && text[span[1]] == ' ' {
-			next = span[1] + 1
+		if gap > 0 {
+			next = span[1] + gap
 		}
 		for _, c := range claimed {
 			if (span[0] < c[1] && c[0] < span[1]) || c[0] == next {
@@ -292,6 +296,8 @@ func runsInto(text string) func(span [2]int, claimed [][2]int) bool {
 		return false
 	}
 }
+
+func horizontalSpace(r rune) bool { return r == '\t' || unicode.Is(unicode.Zs, r) }
 
 // CategoryAliases maps each category canonical to the title aliases that resolve to it (the inverse of the alias table); SeniorityAliases does the same for grades. Exposed so the web role picker can search roles by shorthand ("sre"/"sysadmin"/"sr").
 //

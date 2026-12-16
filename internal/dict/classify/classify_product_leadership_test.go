@@ -80,6 +80,8 @@ func TestCategories_ProductLeadership(t *testing.T) {
 		{"Director of Product Development", nil},
 		{"Head of Product Security", []string{"security"}},
 		{"Head of Product Design", []string{"design"}},
+		{"Head of Product\tDesign", []string{"design"}},
+		{"Head of Product\u00a0Design", []string{"design"}},
 		{"Head of Product Marketing", []string{"marketing"}},
 		{"VP of Product Analytics", []string{"data_analytics"}},
 		{"Chief Product Officer", []string{"product"}},
