@@ -4,7 +4,9 @@ package handler
 
 import (
 	"context"
+	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -178,5 +180,54 @@ func TestPostAutoApplyReview_DecisionCannotBeRecordedTwice(t *testing.T) {
 	}
 	if decision != "approved" {
 		t.Errorf("review_decision = %q, want the first decision to stand unchanged", decision)
+	}
+}
+
+// The review decision is the person's own: a request carrying only an API key is an agent and
+// is refused before anything is decided, while the same request from the browser goes through.
+func TestPostAutoApplyReview_IsCookieOnly(t *testing.T) {
+	pool := startPostgres(t)
+	truncateAutoApplyTailorTables(t, pool)
+	iss := auth.NewIssuer("test-secret", time.Hour)
+	app, _ := newAutoApplyTailorApp(pool, iss, &turnModel{})
+
+	userID, cookie := autoApplyTailorUser(t, pool, iss, "cookie-only-review@example.test")
+	job := insertAutoApplyJob(t, pool, "review-cookie-only")
+	queueID := insertAutoApplyQueueRow(t, pool, userID, job)
+	setTailoredCV(t, pool, userID, job, queueID)
+	path := "/api/v1/me/auto-apply/" + strconv.FormatInt(queueID, 10) + "/review"
+
+	// A real, active full-scope key of the entry's owner: the route used to accept exactly this.
+	queries := db.New(pool)
+	if err := queries.SetUserEmailVerified(context.Background(), userID); err != nil {
+		t.Fatal(err)
+	}
+	const agentKey = "fhk_test-agent-key"
+	if _, err := queries.CreateAPIKey(context.Background(), db.CreateAPIKeyParams{
+		UserID: userID, Name: "agent", TokenHash: auth.HashAPIKey(agentKey), TokenPrefix: "fhk_test", Scope: auth.ScopeFull,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequestWithContext(context.Background(), fiber.MethodPost, path, strings.NewReader(`{"decision":"approved"}`))
+	req.Header.Set(fiber.HeaderContentType, "application/json")
+	req.Header.Set("Authorization", "Bearer "+agentKey)
+	resp, err := app.Test(req, 10_000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != fiber.StatusUnauthorized {
+		t.Fatalf("approval with an API key: status = %d, want 401", resp.StatusCode)
+	}
+	var decided bool
+	if err := pool.QueryRow(context.Background(), `SELECT review_decision IS NOT NULL FROM auto_apply_queue WHERE id = $1`, queueID).Scan(&decided); err != nil || decided {
+		t.Fatalf("decision recorded after a key request: %v err=%v", decided, err)
+	}
+
+	resp = autoApplyRequest(t, app, fiber.MethodPost, path, cookie, autoApplyReviewRequest{Decision: "approved"})
+	_ = resp.Body.Close()
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("approval from the browser: status = %d, want 200", resp.StatusCode)
 	}
 }

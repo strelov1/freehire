@@ -116,7 +116,7 @@ func (h *assistantHandlers) applyStatusNote(ctx context.Context, userID, jobID i
 	if err != nil {
 		return "", err
 	}
-	view, err := h.autoApplyView(ctx, userID, job.PublicSlug)
+	view, err := h.autoApplyView(ctx, userID, job.PublicSlug, h.origin)
 	if err != nil {
 		// A cancelled or never-started attempt has no live view; the events say enough.
 		return b.String(), nil

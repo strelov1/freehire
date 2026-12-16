@@ -75,8 +75,12 @@ type Tracker interface {
 // a live, undecided entry succeeds without a second row; a repeat for a pair the candidate
 // declined is refused permanently.
 //
+// personReview marks the attempt as one only the person may approve, whatever their
+// confirm-each setting: a connected agent is starting it, and an agent may prepare an
+// application but never let it be sent. A repeat for a live entry leaves that entry as it is.
+//
 // An unknown slug comes back as pgx.ErrNoRows.
-func (e *Enqueuer) Start(ctx context.Context, userID int64, slug string) error {
+func (e *Enqueuer) Start(ctx context.Context, userID int64, slug string, personReview bool) error {
 	job, err := e.FindJob(ctx, slug)
 	if err != nil {
 		return err
@@ -134,7 +138,7 @@ func (e *Enqueuer) Start(ctx context.Context, userID int64, slug string) error {
 
 	e.ensureTracked(ctx, userID, job)
 
-	id, err := e.Queue.EnqueueAutoApply(ctx, db.EnqueueAutoApplyParams{UserID: userID, JobID: job.ID})
+	id, err := e.Queue.EnqueueAutoApply(ctx, db.EnqueueAutoApplyParams{UserID: userID, JobID: job.ID, PersonReviewRequired: personReview})
 	switch {
 	case err == nil:
 		// Only the request whose INSERT won may publish: an idempotent replay publishing

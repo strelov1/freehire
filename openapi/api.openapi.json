@@ -10467,7 +10467,7 @@
     "/me/auto-apply/{queueId}/review": {
       "post": {
         "operationId": "postAutoApplyReview",
-        "description": "Records the approve or decline decision for a tailored queue entry.",
+        "description": "Records the person's approve or decline decision for a tailored queue entry. Session only.",
         "parameters": [
           {
             "name": "queueId",
@@ -10521,15 +10521,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "CookieSession": []
-          },
-          {
-            "PersonalApiKey": []
-          }
-        ]
+        }
       }
     },
     "/me/autofill-profile": {

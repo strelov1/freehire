@@ -92,7 +92,7 @@ func (h *assistantHandlers) PostJobAutoApply(ctx context.Context, params apigen.
 	if err != nil {
 		return nil, err
 	}
-	if err := h.startAutoApply(ctx, userID, params.Slug); err != nil {
+	if err := h.startAutoApply(ctx, userID, params.Slug, false); err != nil {
 		var refused *autoapply.AllowanceRefusal
 		if errors.As(err, &refused) {
 			// The shared 402 body the browser renders; an agent reads only the sentence (toolError).
@@ -104,9 +104,10 @@ func (h *assistantHandlers) PostJobAutoApply(ctx context.Context, params apigen.
 }
 
 // startAutoApply runs the enqueue use case for the caller and the job behind slug. The route
-// and the MCP tool both call it, so the gates cannot differ between them.
-func (h *assistantHandlers) startAutoApply(ctx context.Context, userID int64, slug string) error {
-	return h.autoApplyEnqueuer().Start(ctx, userID, slug)
+// and the MCP tool both call it, so the gates cannot differ between them. personReview is true
+// for a connected agent: the attempt then waits for the person's own approval.
+func (h *assistantHandlers) startAutoApply(ctx context.Context, userID int64, slug string, personReview bool) error {
+	return h.autoApplyEnqueuer().Start(ctx, userID, slug, personReview)
 }
 
 // autoApplyEnqueueError maps the enqueue use case's typed answers onto HTTP statuses and

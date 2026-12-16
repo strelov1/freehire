@@ -152,7 +152,7 @@ func TestNoDeferredToolsMeansNoToolSearch(t *testing.T) {
 func TestNoNamedToolIsDeferred(t *testing.T) {
 	var tools []assistant.Tool
 	for _, name := range []string{"get_profile", "get_setup_status", "add_cv", "update_profile", "auto_apply_start",
-		"auto_apply_get", "auto_apply_review", "get_plan", "subscribe", "list_subscriptions", "subscription_updates",
+		"auto_apply_get", "get_plan", "subscribe", "list_subscriptions", "subscription_updates",
 		"list_unread_mail", "suggest_dictionary_term", "report_problem", "my_jobs", "unsubscribe"} {
 		tools = append(tools, assistant.Tool{Name: name})
 	}

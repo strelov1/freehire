@@ -197,15 +197,16 @@ func (q *Queries) DeleteAutoApplyEntry(ctx context.Context, id int64) error {
 }
 
 const enqueueAutoApply = `-- name: EnqueueAutoApply :one
-INSERT INTO auto_apply_queue (user_id, job_id)
-VALUES ($1, $2)
+INSERT INTO auto_apply_queue (user_id, job_id, person_review_required)
+VALUES ($1, $2, $3::boolean)
 ON CONFLICT (user_id, job_id) DO NOTHING
 RETURNING id
 `
 
 type EnqueueAutoApplyParams struct {
-	UserID int64 `json:"user_id"`
-	JobID  int64 `json:"job_id"`
+	UserID               int64 `json:"user_id"`
+	JobID                int64 `json:"job_id"`
+	PersonReviewRequired bool  `json:"person_review_required"`
 }
 
 // Creates the candidate-facing entry that starts the tailor-then-review sequence
@@ -216,8 +217,11 @@ type EnqueueAutoApplyParams struct {
 // check and an insert. No row back means the handler's own INSERT lost the race (or the
 // pair was already queued by an earlier request) — it re-reads via
 // GetAutoApplyQueueEntryForJob rather than treating an empty result as an error.
+//
+// person_review_required: a connected agent started it, so it waits for the person's own
+// approval (migration 0346).
 func (q *Queries) EnqueueAutoApply(ctx context.Context, arg EnqueueAutoApplyParams) (int64, error) {
-	row := q.db.QueryRow(ctx, enqueueAutoApply, arg.UserID, arg.JobID)
+	row := q.db.QueryRow(ctx, enqueueAutoApply, arg.UserID, arg.JobID, arg.PersonReviewRequired)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -722,7 +726,13 @@ WITH target AS (
         tailor_failed_at  = NULL,
         claimed_at        = NULL,
         last_error        = '',
-        resolved_preview  = CASE WHEN q.review_decision IS NULL THEN NULL ELSE q.resolved_preview END
+        resolved_preview  = CASE WHEN q.review_decision IS NULL OR $3::boolean
+                                 THEN NULL ELSE q.resolved_preview END,
+        review_decision   = CASE WHEN $3::boolean THEN NULL ELSE q.review_decision END,
+        reviewed_at       = CASE WHEN $3::boolean THEN NULL ELSE q.reviewed_at END,
+        person_review_required = q.person_review_required OR $3::boolean,
+        review_cycle      = q.review_cycle + CASE WHEN $3::boolean AND q.review_decision IS NOT NULL
+                                                  THEN 1 ELSE 0 END
     FROM target t
     WHERE q.id = t.id
     RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id
@@ -734,8 +744,9 @@ SELECT id, tailored_cv_id FROM updated
 `
 
 type RetryAutoApplyEntryParams struct {
-	ID     int64 `json:"id"`
-	UserID int64 `json:"user_id"`
+	ID           int64 `json:"id"`
+	UserID       int64 `json:"user_id"`
+	PersonReview bool  `json:"person_review"`
 }
 
 type RetryAutoApplyEntryRow struct {
@@ -759,8 +770,14 @@ type RetryAutoApplyEntryRow struct {
 //
 // Records `retried` in the same statement: the history trigger only names transitions INTO
 // a state, and clearing markers is the one write it cannot tell from any other.
+//
+// person_review: a connected agent asked for the retry. The attempt then waits for the
+// person's own approval again, so an answer the agent saved after an approval is never sent
+// unseen: an approval is dropped along with the preview it approved, and the preview pass
+// recomputes it for review. Dropping an approval starts a new review_cycle, so the person is
+// notified again.
 func (q *Queries) RetryAutoApplyEntry(ctx context.Context, arg RetryAutoApplyEntryParams) (RetryAutoApplyEntryRow, error) {
-	row := q.db.QueryRow(ctx, retryAutoApplyEntry, arg.ID, arg.UserID)
+	row := q.db.QueryRow(ctx, retryAutoApplyEntry, arg.ID, arg.UserID, arg.PersonReview)
 	var i RetryAutoApplyEntryRow
 	err := row.Scan(&i.ID, &i.TailoredCvID)
 	return i, err

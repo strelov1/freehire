@@ -4117,6 +4117,66 @@
         }
       }
     },
+    "/me/auto-apply/{queueId}/review": {
+      "post": {
+        "operationId": "postAutoApplyReview",
+        "description": "Records the person's approve or decline decision for a tailored queue entry. Session only.",
+        "parameters": [
+          {
+            "name": "queueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AutoApplyDecision"
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auto-apply"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoApplyReviewRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/autofill/run": {
       "post": {
         "operationId": "runAutofill",
@@ -12878,6 +12938,17 @@
           }
         }
       },
+      "AutoApplyDecision": {
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string"
+          }
+        }
+      },
       "AutoApplyQueued": {
         "type": "object",
         "required": [
@@ -12897,6 +12968,15 @@
         "properties": {
           "retried": {
             "type": "boolean"
+          }
+        }
+      },
+      "AutoApplyReviewRequest": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "description": "`approved` or `declined`."
           }
         }
       },

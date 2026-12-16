@@ -2691,7 +2691,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Records the approve or decline decision for a tailored queue entry. */
+        /** @description Records the person's approve or decline decision for a tailored queue entry. Session only. */
         post: operations["postAutoApplyReview"];
         delete?: never;
         options?: never;

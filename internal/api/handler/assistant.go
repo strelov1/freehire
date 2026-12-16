@@ -43,6 +43,9 @@ type assistantHandlers struct {
 	turns turnRegistry
 
 	queries *db.Queries
+	// origin is the website's origin (FRONTEND_ORIGIN): where the person reviews an automatic
+	// application an agent prepared. Set by Register; empty in tests that do not need it.
+	origin string
 	// fit reads the cached fit analysis the tailoring and interview tools ground on. Held directly,
 	// not via the CV handlers: tools must not depend on which HTTP surface assembles it.
 	fit *fitanalysis.Service
@@ -234,11 +237,14 @@ func (h *assistantHandlers) register(api fiber.Router, mw middleware, contract f
 	// the candidate can watch it happen and undo it.
 	api.Post("/assistant/sessions/:id/autopilot", mw.cookie, mw.paidAI(plan.FeatureTailor), h.PostAssistantAutopilot)
 
-	// The external auto-apply pipeline's own two endpoints: API key or cookie, never a session id
-	// from the caller. See auto_apply_tailor.go for why these are not variants of /autopilot.
+	// The external auto-apply pipeline's tailoring endpoint: API key or cookie, never a session id
+	// from the caller. See auto_apply_tailor.go for why it is not a variant of /autopilot.
 	api.Get("/me/auto-apply", mw.key, contract)
 	api.Post("/me/auto-apply/:queueId/tailor", mw.autoApplyGate, h.PostAutoApplyTailor)
-	api.Post("/me/auto-apply/:queueId/review", mw.autoApplyGate, contract)
+	// The review decision is the person's own, so cookie-only: an API key is an agent, and an
+	// approval from it would let an application be sent that the person never saw. The
+	// orchestrator never calls it (autoapplyorchestrate waits for the decided event instead).
+	api.Post("/me/auto-apply/:queueId/review", mw.cookie, contract)
 
 	// The candidate-facing trigger for the sequence above: cookie-only, never mw.key or
 	// mw.autoApplyGate (see auto_apply_enqueue.go).
