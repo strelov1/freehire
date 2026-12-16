@@ -54,7 +54,7 @@ func TestDeepResearchSearchAnswersInTheConnectorsFixedShape(t *testing.T) {
 	if !strings.Contains(hit.Title, "Senior Go Engineer") || !strings.Contains(hit.Title, "Acme") {
 		t.Errorf("title = %q, want the role and the employer", hit.Title)
 	}
-	if hit.URL != testOrigin+"/jobs/senior-go-engineer-acme-abc123" {
+	if hit.URL != testOrigin+"/jobs/senior-go-engineer-acme-abc123?utm_source=mcp&utm_medium=agent" {
 		t.Errorf("url = %q, want the posting's freehire page", hit.URL)
 	}
 }

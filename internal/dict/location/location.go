@@ -15,6 +15,8 @@ package location
 import (
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Geo is the geography parsed from a location string: zero or more country codes
@@ -156,12 +158,34 @@ func detectWorkMode(lower string) string {
 	}
 	for _, wm := range workModeMarkers {
 		for _, m := range wm.markers {
-			if strings.Contains(lower, m) {
+			if containsMarker(lower, m) {
 				return wm.mode
 			}
 		}
 	}
 	return ""
+}
+
+// containsMarker reports whether m occurs in s starting on a word boundary: at the
+// start of s or after a non-letter. "in office" then no longer matches the end of
+// "Berlin Office". The right edge stays open, since the stems "удал" and "híbrid"
+// rely on it.
+func containsMarker(s, m string) bool {
+	offset := 0
+	for {
+		i := strings.Index(s[offset:], m)
+		if i < 0 {
+			return false
+		}
+		start := offset + i
+		offset = start + len(m)
+		if start > 0 {
+			if r, _ := utf8.DecodeLastRuneInString(s[:start]); unicode.IsLetter(r) {
+				continue
+			}
+		}
+		return true
+	}
 }
 
 // statedSubdivisionCode returns the postal code a token that resolveSubdivision accepted

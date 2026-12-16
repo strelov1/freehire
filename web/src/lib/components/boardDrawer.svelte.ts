@@ -23,7 +23,7 @@ export class BoardDrawer {
   /** `reload` resyncs the board: closing on a pending Closed drop reverts it. */
   constructor(
     private readonly view: () => 'board' | 'list',
-    private readonly reload: () => Promise<void>,
+    private readonly reload: () => Promise<unknown>,
   ) {}
 
   open = (item: MyJob) => {
