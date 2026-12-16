@@ -115,11 +115,11 @@ export type Source = {
   firstParty: boolean;
 };
 
-export type Interval = 'week' | 'month' | 'quarter' | 'year';
+type Interval = 'week' | 'month' | 'quarter' | 'year';
 export type PricePoint = { interval: Interval; cents: number };
 
 /** A plan whose cost over a search the cost table adds up. */
-export type CostLine = {
+type CostLine = {
   label: string;
   prices: PricePoint[];
   /** A product with nothing to pay for. */
