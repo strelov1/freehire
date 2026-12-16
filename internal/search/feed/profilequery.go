@@ -62,9 +62,12 @@ func ProfileQuery(p userprofile.Profile) (url.Values, string) {
 		}
 	}
 
-	// Include wins: an excluded skill already wanted is dropped.
-	skills := seed(charBudget(p.Skills, skillCharBudget))
-	for _, v := range charBudget(p.ExcludedSkills, skillCharBudget) {
+	// Include wins: an excluded skill already wanted is dropped. Followed titles take their
+	// room in the alert query out of the two skill budgets, half each, so a profile whose
+	// alert fit before it followed titles still fits with them.
+	skillBudget := skillCharBudget - (userprofile.QueryLen(q)+1)/2
+	skills := seed(charBudget(p.Skills, skillBudget))
+	for _, v := range charBudget(p.ExcludedSkills, skillBudget) {
 		if !skills.has(v) {
 			skills.exclude = append(skills.exclude, v)
 		}

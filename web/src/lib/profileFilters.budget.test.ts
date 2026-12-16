@@ -26,6 +26,9 @@ describe('filtersFromProfile', () => {
     // makes each letter six characters long.
     const cyrillicTitles = Array.from({ length: 3 }, (_, i) => `${i} ${'я'.repeat(40)}`);
     const queryOf = (profile: UserProfile) => filtersToParams(filtersFromProfile(profile)).toString();
+    // Two hundred distinct three-character values after `prefix`, a whole list at its cap.
+    const tokens = (prefix: string) =>
+      Array.from({ length: 200 }, (_, i) => `${prefix}${String.fromCharCode(97 + Math.floor(i / 10))}${i % 10}`);
 
     it('keeps the query well under the server-side length limit for a maximally sized profile', () => {
       // Every list the seeder reads at its stored cap, so a budget added for one more list
@@ -52,12 +55,47 @@ describe('filtersFromProfile', () => {
       expect(queryOf(profile).length).toBeLessThan(4000);
     });
 
+    it('takes followed titles out of the skill budgets, so the whole alert stays under the bound', () => {
+      // Every list at its budget, onsite work with ten long Cyrillic relocation cities, and three
+      // titles near their own bound: before the titles took their room from the skills, the
+      // whole query came to 4,086.
+      const cities = [
+        'Петропавловск-Камчатский',
+        'Комсомольск-на-Амуре',
+        'Переславль-Залесский',
+        'Орехово-Зуево',
+        'Ростов-на-Дону',
+        'Гусь-Хрустальный',
+        'Ленинск-Кузнецкий',
+        'Каменск-Шахтинский',
+        'Каменск-Уральский',
+        'Южно-Сахалинск',
+      ];
+      const onsite: LocationPreferences = {
+        work_modes: ['onsite'],
+        remote: { regions: [], countries: [] },
+        base: {},
+        relocation: { open: true, regions: [], countries: [], cities },
+      };
+      const lists = [tokens('s'), onsite, tokens('a'), tokens('r'), tokens('c')] as const;
+      const without = queryOf(mkProfile(['backend'], ...lists));
+      const withTitles = queryOf(mkProfile(['backend'], ...lists, cyrillicTitles));
+      expect(withTitles.length).toBeLessThan(4000);
+      expect(withTitles.length).toBeLessThanOrEqual(without.length + 'q='.length + '&'.length);
+    });
+
     it('charges each comma its escape, so many short values keep the alert under the bound', () => {
       // A comma escapes to three characters: counted as one, 200 three-letter skills
       // overran their budget by half.
-      const short = (prefix: string) =>
-        Array.from({ length: 200 }, (_, i) => `${prefix}${String.fromCharCode(97 + Math.floor(i / 10))}${i % 10}`);
-      const profile = mkProfile(['backend'], short('s'), location, short('a'), short('r'), short('c'), cyrillicTitles);
+      const profile = mkProfile(
+        ['backend'],
+        tokens('s'),
+        location,
+        tokens('a'),
+        tokens('r'),
+        tokens('c'),
+        cyrillicTitles,
+      );
       expect(queryOf(profile).length).toBeLessThan(4000);
     });
 

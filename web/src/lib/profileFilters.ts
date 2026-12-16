@@ -145,13 +145,16 @@ export function filtersFromProfile(profile: UserProfile): JobFilters {
     }
   }
   // Skills: wanted → include, avoided → exclude. Only stage an exclude for a token not
-  // already wanted (signOf === 'off'), so a stray overlap keeps the wanted value.
-  f.facets.skills = charBudget(profile.excluded_skills ?? [], SKILL_CHAR_BUDGET).reduce(
+  // already wanted (signOf === 'off'), so a stray overlap keeps the wanted value. Followed
+  // titles take their room in the alert query out of the two skill budgets, half each, so a
+  // profile whose alert fit before it followed titles still fits with them.
+  const skillBudget = SKILL_CHAR_BUDGET - Math.ceil(queryLength(f.q) / 2);
+  f.facets.skills = charBudget(profile.excluded_skills ?? [], skillBudget).reduce(
     (st, raw) => {
       const v = raw.trim();
       return v && signOf(st, v) === 'off' ? facetSetSign(st, v, 'exclude') : st;
     },
-    seed(charBudget(profile.skills, SKILL_CHAR_BUDGET)),
+    seed(charBudget(profile.skills, skillBudget)),
   );
 
   // Sources and companies: avoided → excluded. Neither has a wanted counterpart, so there is
