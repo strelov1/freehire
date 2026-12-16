@@ -56,6 +56,11 @@
   let interval = $state<'month' | 'quarter' | 'year'>('quarter');
 
   const money = (p: PublicPrice) => formatMinorUnits(p.amount_cents, p.currency, undefined, { trimWhole: true });
+  // The search result's snippet quotes the price checkout charges, like the headline, or
+  // none at all when the plans could not be read.
+  const description = $derived(
+    `For job seekers: search, alerts, tracking, the inbox and agent access over MCP are free; Pro adds CV tailoring, the AI assistant, the extension that fills applications and background auto-apply${monthly ? ` for ${money(monthly)} a month` : ''}. For builders: the Jobs API licenses the catalogue for your product at a flat monthly price.`,
+  );
 
   // What one tier's allowance reads as. `unlimited` makes the number a fair-use guard rather
   // than a ceiling, so it is not shown — quoting a guard as a limit would promise less than
@@ -226,11 +231,7 @@
   }
 </script>
 
-<Seo
-  title="Pricing — freehire"
-  description="For job seekers: search, alerts, tracking, the inbox and agent access over MCP are free; Pro adds CV tailoring, the AI assistant, the extension that fills applications and background auto-apply for $5 a month. For builders: the Jobs API licenses the catalogue for your product at a flat monthly price."
-  canonical={`${origin}/pricing`}
-/>
+<Seo title="Pricing — freehire" {description} canonical={`${origin}/pricing`} />
 
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-12 sm:py-16">
   <header class="flex flex-col items-center gap-3 text-center">
@@ -473,6 +474,13 @@
       </section>
     {/if}
   </div>
+
+  <!-- A price gets weighed against the alternatives; the comparison pages do it with sources. -->
+  <p class="-mt-4 text-center text-sm text-muted-foreground">
+    Weighing it against Simplify, Jobright or AIApply? <a href={resolve('/compare')} class="underline"
+      >See how freehire compares</a
+    > on features and price.
+  </p>
 
   {#if plans}
     {#if plans.prices.some((p) => p.tier === 'api' || p.tier === 'api_data')}

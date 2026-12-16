@@ -3,6 +3,7 @@ import {
   SITEMAP_CHUNK,
   STATIC_PATHS,
   collectionPaths,
+  comparePaths,
   contributorPaths,
   blogPaths,
   eventSitemapPaths,
@@ -91,6 +92,20 @@ describe('collectionPaths', () => {
     expect(paths).toContain('/collections/remote-worldwide'); // filter collection
     expect(paths).toContain('/collections/group/languages'); // hub section
     expect(new Set(paths).size).toBe(paths.length);
+  });
+});
+
+describe('comparePaths', () => {
+  it('lists the comparison hub and one page per compared product', () => {
+    const paths = comparePaths();
+    expect(paths[0]).toBe('/compare');
+    expect(paths).toContain('/compare/hiring-cafe');
+    expect(paths).toContain('/compare/simpleapply');
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it('stays out of the static paths, so no page is listed twice', () => {
+    for (const path of comparePaths()) expect(STATIC_PATHS).not.toContain(path);
   });
 });
 
