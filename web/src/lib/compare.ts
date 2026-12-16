@@ -227,15 +227,20 @@ const INTERVALS: Interval[] = ['week', 'month', 'quarter', 'year'];
 
 export function ourFacts(plans: PlansMatrix | null, scale: CatalogScale | null): OurFacts {
   const proPrices = plans?.prices.filter((p) => p.tier === 'pro') ?? [];
+  // Every amount the copy quotes and the cost table adds up is in one currency, the first
+  // price's. A price in another currency is left out rather than shown under a symbol
+  // checkout would not charge in.
+  const currency = proPrices[0]?.currency ?? 'usd';
+  const sameCurrency = proPrices.filter((p) => p.currency === currency);
   // One price per interval, the first one sold, the way /pricing picks them.
   const pro = INTERVALS.flatMap((interval) => {
-    const price = proPrices.find((p) => p.interval === interval);
+    const price = sameCurrency.find((p) => p.interval === interval);
     return price ? [{ interval, cents: price.amount_cents }] : [];
   });
   const autoApply = plans?.features.find((f) => f.feature === 'auto-apply')?.pro ?? null;
   return {
     pro,
-    currency: proPrices[0]?.currency ?? 'usd',
+    currency,
     autoApply: autoApply && (autoApply.unlimited || autoApply.limit > 0) ? autoApply : null,
     // Zero is "not measured", the same rule the landing page's stats strip follows.
     jobs: scale?.unique_open_jobs || null,
@@ -319,7 +324,7 @@ export function freehireCells(o: OurFacts, t: OurText = ourText(o)): Record<RowK
     },
     'auto-apply': {
       mark: 'paid',
-      text: `On Pro, ${t.autoApply}: jobs you queue, a CV you approve; never guesses an answer`,
+      text: `On Pro, ${t.autoApply}: only jobs you queue; asks you when a required answer is missing`,
       // Background auto-apply is a Pro perk, described on the pricing page; the extension's
       // page is about filling forms, which stops before Submit.
       href: pricing,

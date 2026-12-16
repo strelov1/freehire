@@ -14,7 +14,7 @@ export const simplify: Rival = {
     short: 'Simplify is the stronger free form-filler; freehire is the cheaper all-in-one search.',
     rival:
       'Pick Simplify if you want free autofill. Its Copilot extension fills forms on 100+ job sites at no cost, and Autopilot on Simplify+ sends up to 100 applications a week for jobs you pick.',
-    freehire: `Pick freehire if you want the paid tools for less: ${t.pro}, against $39.99 a month for Simplify+. It also has alerts by Telegram and push, ghost-job warnings and open-source code. Its auto-apply waits for you to approve the tailored CV and never guesses a required answer.`,
+    freehire: `Pick freehire if you want the paid tools for less: ${t.pro}, against $39.99 a month for Simplify+. It also has alerts by Telegram and push, ghost-job warnings and open-source code. Its auto-apply takes only the jobs you queue and never guesses a required answer.`,
   }),
   cells: {
     'price-shown': { text: 'No, its Simplify+ page asks you to sign in', sources: ['plus'] },
@@ -49,7 +49,7 @@ export const simplify: Rival = {
   differences: (t) => [
     {
       title: 'Who presses Submit',
-      body: "Simplify's free Copilot fills the form and you submit it; Autopilot submits without a review step. freehire's extension also fills the form and stops before Submit, but it is part of Pro. freehire's auto-apply asks you to approve the tailored CV first, then submits only when it knows every required answer. Otherwise it asks you.",
+      body: "Simplify's free Copilot fills the form and you submit it; Autopilot submits without a review step. freehire's extension also fills the form and stops before Submit, but it is part of Pro. freehire's auto-apply submits only the jobs you queue, and only when it knows every required answer. Otherwise it asks you. A setting makes it wait for your approval on every application.",
     },
     {
       title: 'Price',
@@ -93,7 +93,7 @@ export const simplify: Rival = {
     {
       question: 'Does Simplify Autopilot submit applications without asking?',
       answer:
-        "Yes, for the jobs you send it. Simplify says Autopilot submits without a review step and keeps a copy of everything it sent. freehire's auto-apply waits until you approve the tailored CV, and stops to ask you whenever it does not know a required answer.",
+        "Yes, for the jobs you send it. Simplify says Autopilot submits without a review step and keeps a copy of everything it sent. freehire's auto-apply also submits on its own, but only for jobs you queued and only when it knows every required answer. Otherwise it stops to ask, and a setting makes it wait for your approval every time.",
     },
     {
       question: 'Does Simplify work with LinkedIn Easy Apply?',

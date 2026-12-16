@@ -7,10 +7,10 @@ export const simpleapply: Rival = {
   description:
     'SimpleApply and freehire can both apply to jobs for you. Compare what each costs, how much control you keep, which application systems they cover and what each does better.',
   verdict: (t) => ({
-    short: 'SimpleApply lets an agent do the applying; freehire keeps you in charge of each application.',
+    short: "SimpleApply's agent picks jobs and applies to them; freehire applies only to the jobs you pick.",
     rival:
       'Pick SimpleApply if you want an agent to find jobs and apply for you across Workday, Greenhouse, Lever, iCIMS, Ashby and 20+ other systems, with a human resume review and a money-back guarantee on strict conditions.',
-    freehire: `Pick freehire if you want to see the price before you sign up and to choose every job and approve every CV yourself. ${t.pro} is on the pricing page; SimpleApply publishes no prices. The search, alerts and tracker stay free, with no subscription.`,
+    freehire: `Pick freehire if you want to see the price before you sign up and to choose every job yourself. ${t.pro} is on the pricing page; SimpleApply publishes no prices. The search, alerts and tracker stay free, with no subscription.`,
   }),
   cells: {
     'price-shown': { text: 'No, its pricing page returns 404', sources: ['pricing404'] },
@@ -41,7 +41,7 @@ export const simpleapply: Rival = {
   differences: (t) => [
     {
       title: 'How much it decides for you',
-      body: "SimpleApply's agent can find matches and apply on its own once you enable it. freehire applies only to the jobs you queue, with a CV you approved, and asks you whenever a required answer is missing.",
+      body: "SimpleApply's agent can find matches and apply on its own once you enable it. freehire applies only to the jobs you queue and asks you whenever a required answer is missing. A setting makes it wait for your approval on every application.",
     },
     {
       title: 'Where it can apply',

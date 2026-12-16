@@ -96,12 +96,15 @@ describe('RIVALS', () => {
     }
   });
 
-  it('backs every claim that a product offers something with a source', () => {
+  it('backs every claim with a source, a "no" included', () => {
     for (const rival of RIVALS) {
       for (const key of ROW_KEYS) {
         const cell = rival.cells[key];
-        // A price or an offer is a claim; "no" and "not found" are what is left when nothing says otherwise.
-        const claims = key === 'price-shown' || key === 'cheapest' || cell.mark === 'free' || cell.mark === 'paid';
+        // "No" says a product does not offer something, so it needs a page as much as an offer
+        // does; "not found" is what is left when no page says either way. Open source is the
+        // exception: a product that published its code would say so, and code that is not
+        // there has no page to cite.
+        const claims = cell.mark !== 'unknown' && key !== 'open-source';
         if (claims) expect(cell.sources?.length ?? 0, `${rival.slug} ${key}`).toBeGreaterThan(0);
       }
       for (const line of rival.costs) expect(line.sources.length, `${rival.slug} ${line.label}`).toBeGreaterThan(0);
@@ -222,6 +225,16 @@ describe('ourFacts', () => {
     ]);
     expect(live.autoApply).toEqual({ limit: 10, unlimited: false });
     expect(live).toMatchObject({ currency: 'usd', jobs: 9_197_085, companies: 1_172_325, atsPlatforms: 188 });
+  });
+
+  it('quotes the Pro prices in one currency, leaving out a price in another', () => {
+    const mixed = ourFacts(
+      { ...plans, prices: [{ ...price('month', 900), currency: 'eur' }, price('week', 300)] },
+      scale,
+    );
+    expect(mixed.pro).toEqual([{ interval: 'month', cents: 900 }]);
+    expect(mixed.currency).toBe('eur');
+    expect(ourText(mixed).proPrices).toBe('€9 a month');
   });
 
   it('treats a degraded snapshot’s zeros as unmeasured, not as none', () => {

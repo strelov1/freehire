@@ -23,10 +23,10 @@ export const hiringCafe: Rival = {
     jobs: { text: "Employers' career pages; 115,829 companies on its counter", sources: ['dreamwork'] },
     alerts: { mark: 'free', text: 'Daily email digest for saved searches', sources: ['scoutify'] },
     tracker: { mark: 'free', text: 'Save jobs and mark them applied', sources: ['resumeup'] },
-    tailoring: { mark: 'no', text: 'None found' },
-    autofill: { mark: 'no', text: 'None found' },
+    tailoring: { mark: 'unknown', text: 'Not found' },
+    autofill: { mark: 'unknown', text: 'Not found' },
     'auto-apply': { mark: 'no', text: "No; you apply on the employer's site", sources: ['scoutify', 'mcp'] },
-    interview: { mark: 'no', text: 'None found' },
+    interview: { mark: 'unknown', text: 'Not found' },
     agents: { mark: 'free', text: 'Yes, an MCP server for Claude and other clients', sources: ['mcp'] },
     ghost: { mark: 'free', text: 'Says it removes recruiting-agency and fake postings', sources: ['scoutify'] },
     'open-source': { mark: 'no', text: 'No' },
@@ -35,7 +35,7 @@ export const hiringCafe: Rival = {
   differences: (t) => [
     {
       title: 'What happens after you find a job',
-      body: `Hiring Cafe sends you to the employer's site and lets you mark the job applied. freehire does the same for free. Its ${t.pro} can also tailor your CV to the posting and, on supported forms, fill in and submit the application. It does that only for jobs you queue, with a CV you approved.`,
+      body: `Hiring Cafe sends you to the employer's site and lets you mark the job applied. freehire does the same for free. Its ${t.pro} can also tailor your CV to the posting and, on supported forms, fill in and submit the application. It does that only for jobs you queue.`,
     },
     {
       title: 'Alerts',

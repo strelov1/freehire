@@ -58,7 +58,7 @@ export const jobright: Rival = {
     },
     {
       title: 'Who applies',
-      body: "Jobright's agent applies on its Turbo plan. freehire's auto-apply, on Pro, takes only the jobs you queue, waits for you to approve the tailored CV, and asks you instead of guessing when a required answer is missing.",
+      body: "Jobright's agent applies on its Turbo plan. freehire's auto-apply, on Pro, takes only the jobs you queue and asks you instead of guessing when a required answer is missing.",
     },
     {
       title: 'Your AI assistant',
@@ -99,7 +99,7 @@ export const jobright: Rival = {
     {
       question: 'Does Jobright apply to jobs for me?',
       answer:
-        "On its paid Turbo plan, Jobright's AI Agent can; Jobright says access varies by plan. freehire Pro applies on supported forms for jobs you queue, after you approve the tailored CV.",
+        "On its paid Turbo plan, Jobright's AI Agent can; Jobright says access varies by plan. freehire Pro applies on supported forms for jobs you queue.",
     },
   ],
   sources: {

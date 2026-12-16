@@ -11,7 +11,7 @@ export const aiapply: Rival = {
     short: 'AIApply is the bigger AI writing and interview kit; freehire starts from a free job search.',
     rival:
       'Pick AIApply if you want a live interview copilot and auto-apply credits that never expire. Its Interview Buddy suggests answers during Zoom, Meet and Teams calls, and its free plan writes cover letters and scans resumes.',
-    freehire: `Pick freehire if you want the job search itself free, with ${t.jobs} jobs, alerts and a tracker, and one price for the AI: ${t.pro}. AIApply charges $29 a month for Pro and sells auto-apply separately. freehire applies only with a CV you approved, and never guesses an answer.`,
+    freehire: `Pick freehire if you want the job search itself free, with ${t.jobs} jobs, alerts and a tracker, and one price for the AI: ${t.pro}. AIApply charges $29 a month for Pro and sells auto-apply separately. freehire applies only to jobs you queue and never guesses an answer only you can give.`,
   }),
   cells: {
     'price-shown': { text: 'No, its pricing link opens the homepage', sources: ['home'] },
@@ -65,7 +65,7 @@ export const aiapply: Rival = {
     },
     {
       title: 'Who checks the application',
-      body: 'AIApply says you can review drafts before it sends them. freehire does not apply until you approve the tailored CV, and it stops to ask whenever a required question has no known answer.',
+      body: 'AIApply says you can review drafts before it sends them. freehire sends an application on its own when it knows every required answer, and stops to ask you when it does not. A setting makes it wait for your approval on every application.',
     },
     {
       title: 'Interviews',
