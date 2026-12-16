@@ -54,9 +54,11 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		NewWorkAtAStartup(c),
 		NewJobStash(c),
 		NewArbeitnow(c),
-		// devglobaljobs rates list and detail requests at 120 req/min per IP; paced
-		// (pacedDevGlobalJobsGetter) so pagination and detail hydration share the bucket.
-		NewDevGlobalJobs(pacedDevGlobalJobsGetter(c)),
+		// devglobaljobs: 120 req/min per IP, paced so pagination and hydration share one
+		// bucket; browser UA, an owner-approved exception (see BrowserUserAgent).
+		browserUASource(c, func(g JSONGetter) Source {
+			return NewDevGlobalJobs(pacedDevGlobalJobsGetter(g))
+		}),
 		// Cutshort: Indian hiring platform, one public syndication XML carrying every
 		// posting's body and structured facets inline. City-expanded rows collapse on
 		// partnerJobId. See cutshort.go.
