@@ -197,9 +197,21 @@ func TestPostAutoApplyReview_IsCookieOnly(t *testing.T) {
 	setTailoredCV(t, pool, userID, job, queueID)
 	path := "/api/v1/me/auto-apply/" + strconv.FormatInt(queueID, 10) + "/review"
 
+	// A real, active full-scope key of the entry's owner: the route used to accept exactly this.
+	queries := db.New(pool)
+	if err := queries.SetUserEmailVerified(context.Background(), userID); err != nil {
+		t.Fatal(err)
+	}
+	const agentKey = "fhk_test-agent-key"
+	if _, err := queries.CreateAPIKey(context.Background(), db.CreateAPIKeyParams{
+		UserID: userID, Name: "agent", TokenHash: auth.HashAPIKey(agentKey), TokenPrefix: "fhk_test", Scope: auth.ScopeFull,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 	req := httptest.NewRequestWithContext(context.Background(), fiber.MethodPost, path, strings.NewReader(`{"decision":"approved"}`))
 	req.Header.Set(fiber.HeaderContentType, "application/json")
-	req.Header.Set("Authorization", "Bearer fhk_agent_key")
+	req.Header.Set("Authorization", "Bearer "+agentKey)
 	resp, err := app.Test(req, 10_000)
 	if err != nil {
 		t.Fatal(err)
