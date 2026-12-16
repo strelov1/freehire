@@ -16,6 +16,7 @@ func TestUserConfirmedRequiresTheCurrentUnambiguousAnswer(t *testing.T) {
 		want   bool
 	}{
 		{claim, true}, {"yes", true}, {"Да", true},
+		{"Sim", true}, {"Sí.", true}, {"oui!", true}, {"Ja", true},
 		{"where does my CV fit most", false}, {"no", false}, {"not " + claim, false},
 	} {
 		t.Run(tc.answer, func(t *testing.T) {
@@ -31,6 +32,16 @@ func TestUserConfirmedRequiresTheCurrentUnambiguousAnswer(t *testing.T) {
 	}}})
 	if UserConfirmed([]Message{ask, other, answer}, claim) {
 		t.Fatal("one yes must not approve multiple pending claims")
+	}
+	unreadableCard, _ := EncodeAssistant("", []llms.ToolCall{{FunctionCall: &llms.FunctionCall{
+		Name: "request_confirmation", Arguments: `{"claim":["another claim"]}`,
+	}}})
+	if UserConfirmed([]Message{ask, unreadableCard, answer}, claim) {
+		t.Fatal("a yes must not approve a claim while another pending confirmation is unreadable")
+	}
+	unreadableTurn := Message{Role: RoleAssistant, Content: []byte("not json")}
+	if UserConfirmed([]Message{ask, unreadableTurn, answer}, claim) {
+		t.Fatal("a yes must not approve a claim when a model turn since the last user turn is unreadable")
 	}
 	later, _ := EncodeAssistant("Before merging, do you want to add missing metrics?", nil)
 	if UserConfirmed([]Message{ask, later, answer}, claim) {

@@ -122,24 +122,17 @@ func TestEmploymentBoilerplateKind(t *testing.T) {
 	}
 }
 
+// TestEducationLevel pins what EducationLevel adds over edulevel.ForRequirement, whose own
+// test holds the degree vocabulary: a real posting's markup goes through hardRequirementText
+// first.
 func TestEducationLevel(t *testing.T) {
 	cases := []struct{ name, desc, want string }{
 		{"unstated", "Strong coding skills required.", ""},
-		{"bachelor", "Bachelor's degree in CS or equivalent.", "bachelor"},
-		{"bsc abbrev", "BSc in Computer Science required.", "bachelor"},
-		{"master", "A Master's degree is required.", "master"},
-		{"mba", "An MBA is required.", "master"},
-		{"phd", "PhD in Machine Learning required.", "phd"},
-		{"phd dotted", "Ph.D. or equivalent research experience.", "phd"},
-		{"phd beats bachelor", "Bachelor's or PhD in a quantitative field.", "phd"},
-		{"bachelor degree no apostrophe", "A bachelor degree in CS is required.", "bachelor"},
-		{"typographic apostrophe", "Bachelor’s degree required.", "bachelor"},
-		{"typographic apostrophe, master", "Master’s degree required.", "master"},
-		{"explicit none", "No degree required for this role.", "none"},
-		{"degree word alone not enough", "This is a degree of difficulty.", ""},
-		{"MS Office is not a master's", "Proficiency in MS Office and MS SQL Server.", ""},
-		{"scrum master is not a degree", "Experienced scrum master leading the team.", ""},
-		{"bare BS is not bachelor", "This role involves a lot of bs paperwork.", ""},
+		{
+			"alternatives in a posting's list",
+			`<p>Profil</p><p><u>Who we are looking for</u></p><ul><li>You are currently pursuing or have completed a Bachelor’s or Master’s degree in Business, Economics, Hospitality, or a related field.</li></ul>`,
+			"bachelor",
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -165,6 +158,23 @@ func TestExperienceYearsMin(t *testing.T) {
 		{"min across mentions", "5 years of Go and 2 years of Kubernetes.", ptr(2)},
 		{"age ignored", "Must be 18 years of age. 4+ years experience.", ptr(4)},
 		{"hyperbole capped out", "100 years of fun awaits you.", nil},
+
+		{"company with experience", "X is an international company with 20+ years of experience in developing modems.", nil},
+		{"company having experience", "A family-owned software company having nearly 12 years in business.", nil},
+		{"company history", "Our company has 15 years of experience in the market.", nil},
+		{"employer experience", "We have over 20 years of experience building network equipment.", nil},
+		{"employer duration", "We have been building network equipment for over 15 years.", nil},
+		{"company duration", "The company has served customers for the past 10 years.", nil},
+		{"employer introduction", "With 20+ years of experience, we help chipmakers solve hard problems.", nil},
+		{"team introduction", "With over 12 years of industry experience, our team builds modems.", nil},
+
+		{"requirement after history", "Our company has 15 years of experience in the market. You need 5+ years of Go experience.", ptr(5)},
+		{"shorter company history", "Our team has 2 years of experience. You need 5-7 years of Go experience.", ptr(5)},
+		{"opening for developer", "We have an opening for a developer with 5+ years of experience.", ptr(5)},
+		{"looking for experience", "We are looking for 5+ years of experience in backend development.", ptr(5)},
+		{"candidate expectation", "With 5+ years of experience, we expect you to own the service.", ptr(5)},
+		{"candidate experience", "The ideal candidate has 5+ years of experience.", ptr(5)},
+		{"candidate duration", "We need someone who has used Python for over 3 years.", ptr(3)},
 
 		// An entry-level posting states the requirement in prose, not as a figure.
 		// Reading only digits left that population indistinguishable from a posting
