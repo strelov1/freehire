@@ -43,11 +43,12 @@ export function trackingApi({ call, request, requestData }: Http) {
   }
 
   /** Mark a job as applied for the current user. `application_id` is the row id
-   *  `untrackApplication` takes to undo exactly this application. */
-  function markJobApplied(slug: string): Promise<AppliedJob> {
-    return requestData<AppliedJob>(`/api/v1/jobs/${encodeURIComponent(slug)}/apply`, {
-      method: 'POST',
-    });
+   *  `untrackApplication` takes to undo exactly this application. `appliedOn` (an ISO
+   *  `YYYY-MM-DD` day) records an application sent earlier; omitted, it is stamped now. */
+  function markJobApplied(slug: string, appliedOn?: string): Promise<AppliedJob> {
+    const url = `/api/v1/jobs/${encodeURIComponent(slug)}/apply`;
+    if (appliedOn) return requestData<AppliedJob>(url, jsonBody('POST', { applied_on: appliedOn }));
+    return requestData<AppliedJob>(url, { method: 'POST' });
   }
 
   /** Save (bookmark) a job for the current user. Whether a reminder is scheduled
