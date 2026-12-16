@@ -3681,6 +3681,28 @@ Re-arms a stuck attempt, or refreshes the answer preview of one awaiting review.
 curl -X POST "https://freehire.me/api/v1/jobs/<slug>/auto-apply/retry" -b cookies.txt
 ```
 
+### `POST /me/auto-apply/{queueId}/review`
+
+**Auth:** Session only
+
+Records the person's approve or decline decision for a tailored queue entry. Session only.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `queueId` | string | yes |  |
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `decision` | string | no | `approved` or `declined`. |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/me/auto-apply/<queueId>/review" -b cookies.txt
+```
+
 ## Autofill
 
 ### `POST /me/autofill/run`
