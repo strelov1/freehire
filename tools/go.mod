@@ -10,7 +10,7 @@ toolchain go1.27.5
 require (
 	github.com/gzuidhof/tygo v0.2.21
 	github.com/strelov1/freehire v0.0.0
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
