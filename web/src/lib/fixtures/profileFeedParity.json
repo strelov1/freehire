@@ -193,7 +193,7 @@
       "location_preferences": null
     },
     "params": {
-      "skills": "skill-001,skill-002,skill-003,skill-004,skill-005,skill-006,skill-007,skill-008,skill-009,skill-010,skill-011,skill-012,skill-013,skill-014,skill-015,skill-016,skill-017,skill-018,skill-019,skill-020,skill-021,skill-022,skill-023,skill-024,skill-025,skill-026,skill-027,skill-028,skill-029,skill-030,skill-031,skill-032,skill-033,skill-034,skill-035,skill-036,skill-037,skill-038,skill-039,skill-040,skill-041,skill-042,skill-043,skill-044,skill-045,skill-046,skill-047,skill-048,skill-049,skill-050,skill-051,skill-052,skill-053,skill-054,skill-055,skill-056,skill-057,skill-058,skill-059,skill-060,skill-061,skill-062,skill-063,skill-064,skill-065,skill-066,skill-067,skill-068,skill-069,skill-070,skill-071,skill-072,skill-073,skill-074,skill-075,skill-076,skill-077,skill-078,skill-079,skill-080"
+      "skills": "skill-001,skill-002,skill-003,skill-004,skill-005,skill-006,skill-007,skill-008,skill-009,skill-010,skill-011,skill-012,skill-013,skill-014,skill-015,skill-016,skill-017,skill-018,skill-019,skill-020,skill-021,skill-022,skill-023,skill-024,skill-025,skill-026,skill-027,skill-028,skill-029,skill-030,skill-031,skill-032,skill-033,skill-034,skill-035,skill-036,skill-037,skill-038,skill-039,skill-040,skill-041,skill-042,skill-043,skill-044,skill-045,skill-046,skill-047,skill-048,skill-049,skill-050,skill-051,skill-052,skill-053,skill-054,skill-055,skill-056,skill-057,skill-058,skill-059,skill-060,skill-061,skill-062,skill-063,skill-064,skill-065,skill-066"
     }
   },
   {
@@ -650,7 +650,7 @@
     }
   },
   {
-    "name": "over budget in UTF-16 units: bytes, runes and UTF-16 cut at different values",
+    "name": "over budget with astral characters: counted in encoded bytes, not runes or UTF-16 units",
     "profile": {
       "specializations": [],
       "skills": [
@@ -913,7 +913,7 @@
       "location_preferences": null
     },
     "params": {
-      "skills": "001😀,002😀,003😀,004😀,005😀,006😀,007😀,008😀,009😀,010😀,011😀,012😀,013😀,014😀,015😀,016😀,017😀,018😀,019😀,020😀,021😀,022😀,023😀,024😀,025😀,026😀,027😀,028😀,029😀,030😀,031😀,032😀,033😀,034😀,035😀,036😀,037😀,038😀,039😀,040😀,041😀,042😀,043😀,044😀,045😀,046😀,047😀,048😀,049😀,050😀,051😀,052😀,053😀,054😀,055😀,056😀,057😀,058😀,059😀,060😀,061😀,062😀,063😀,064😀,065😀,066😀,067😀,068😀,069😀,070😀,071😀,072😀,073😀,074😀,075😀,076😀,077😀,078😀,079😀,080😀,081😀,082😀,083😀,084😀,085😀,086😀,087😀,088😀,089😀,090😀,091😀,092😀,093😀,094😀,095😀,096😀,097😀,098😀,099😀,100😀,101😀,102😀,103😀,104😀,105😀,106😀,107😀,108😀,109😀,110😀,111😀,112😀,113😀,114😀,115😀,116😀,117😀,118😀,119😀,120😀,121😀,122😀,123😀,124😀,125😀,126😀,127😀,128😀,129😀,130😀,131😀,132😀,133😀"
+      "skills": "001😀,002😀,003😀,004😀,005😀,006😀,007😀,008😀,009😀,010😀,011😀,012😀,013😀,014😀,015😀,016😀,017😀,018😀,019😀,020😀,021😀,022😀,023😀,024😀,025😀,026😀,027😀,028😀,029😀,030😀,031😀,032😀,033😀,034😀,035😀,036😀,037😀,038😀,039😀,040😀,041😀,042😀,043😀,044😀"
     }
   },
   {
@@ -1076,7 +1076,7 @@
     },
     "params": {
       "skills": "go",
-      "skills_exclude": "avoid-001,avoid-002,avoid-003,avoid-004,avoid-005,avoid-006,avoid-007,avoid-008,avoid-009,avoid-010,avoid-011,avoid-012,avoid-013,avoid-014,avoid-015,avoid-016,avoid-017,avoid-018,avoid-019,avoid-020,avoid-021,avoid-022,avoid-023,avoid-024,avoid-025,avoid-026,avoid-027,avoid-028,avoid-029,avoid-030,avoid-031,avoid-032,avoid-033,avoid-034,avoid-035,avoid-036,avoid-037,avoid-038,avoid-039,avoid-040,avoid-041,avoid-042,avoid-043,avoid-044,avoid-045,avoid-046,avoid-047,avoid-048,avoid-049,avoid-050,avoid-051,avoid-052,avoid-053,avoid-054,avoid-055,avoid-056,avoid-057,avoid-058,avoid-059,avoid-060,avoid-061,avoid-062,avoid-063,avoid-064,avoid-065,avoid-066,avoid-067,avoid-068,avoid-069,avoid-070,avoid-071,avoid-072,avoid-073,avoid-074,avoid-075,avoid-076,avoid-077,avoid-078,avoid-079,avoid-080"
+      "skills_exclude": "avoid-001,avoid-002,avoid-003,avoid-004,avoid-005,avoid-006,avoid-007,avoid-008,avoid-009,avoid-010,avoid-011,avoid-012,avoid-013,avoid-014,avoid-015,avoid-016,avoid-017,avoid-018,avoid-019,avoid-020,avoid-021,avoid-022,avoid-023,avoid-024,avoid-025,avoid-026,avoid-027,avoid-028,avoid-029,avoid-030,avoid-031,avoid-032,avoid-033,avoid-034,avoid-035,avoid-036,avoid-037,avoid-038,avoid-039,avoid-040,avoid-041,avoid-042,avoid-043,avoid-044,avoid-045,avoid-046,avoid-047,avoid-048,avoid-049,avoid-050,avoid-051,avoid-052,avoid-053,avoid-054,avoid-055,avoid-056,avoid-057,avoid-058,avoid-059,avoid-060,avoid-061,avoid-062,avoid-063,avoid-064,avoid-065,avoid-066"
     }
   },
   {
@@ -1123,7 +1123,7 @@
       "location_preferences": null
     },
     "params": {
-      "source_exclude": "source-01,source-02,source-03,source-04,source-05,source-06,source-07,source-08,source-09,source-10,source-11,source-12,source-13,source-14,source-15,source-16,source-17,source-18,source-19,source-20"
+      "source_exclude": "source-01,source-02,source-03,source-04,source-05,source-06,source-07,source-08,source-09,source-10,source-11,source-12,source-13,source-14,source-15,source-16"
     }
   },
   {
@@ -1215,6 +1215,241 @@
       "work_mode_remote_anywhere": "true",
       "work_mode_remote_countries": "es",
       "work_mode_remote_regions": "eu"
+    }
+  },
+  {
+    "name": "titles: they narrow the selection in place of the specializations",
+    "profile": {
+      "specializations": [
+        "product",
+        "backend"
+      ],
+      "skills": [],
+      "seniorities": [
+        "senior"
+      ],
+      "excluded_skills": [],
+      "excluded_sources": [],
+      "excluded_companies": [],
+      "job_languages": [],
+      "location_preferences": null,
+      "titles": [
+        "Product Owner",
+        "Product Manager"
+      ]
+    },
+    "params": {
+      "q": "title:\"Product Owner\" OR title:\"Product Manager\"",
+      "seniority": "senior",
+      "seniority_include_unspecified": "true"
+    }
+  },
+  {
+    "name": "titles: one title alone is a criterion",
+    "profile": {
+      "specializations": [],
+      "skills": [],
+      "seniorities": [],
+      "excluded_skills": [],
+      "excluded_sources": [],
+      "excluded_companies": [],
+      "job_languages": [],
+      "location_preferences": null,
+      "titles": [
+        "SOC Analyst"
+      ]
+    },
+    "params": {
+      "q": "title:\"SOC Analyst\""
+    }
+  },
+  {
+    "name": "titles: blank ones leave the specializations in place",
+    "profile": {
+      "specializations": [
+        "product"
+      ],
+      "skills": [],
+      "seniorities": [],
+      "excluded_skills": [],
+      "excluded_sources": [],
+      "excluded_companies": [],
+      "job_languages": [],
+      "location_preferences": null,
+      "titles": [
+        "  ",
+        ""
+      ]
+    },
+    "params": {
+      "category": "product"
+    }
+  },
+  {
+    "name": "titles: their query length comes out of the two skill budgets",
+    "profile": {
+      "specializations": [
+        "product"
+      ],
+      "skills": [
+        "skill-001",
+        "skill-002",
+        "skill-003",
+        "skill-004",
+        "skill-005",
+        "skill-006",
+        "skill-007",
+        "skill-008",
+        "skill-009",
+        "skill-010",
+        "skill-011",
+        "skill-012",
+        "skill-013",
+        "skill-014",
+        "skill-015",
+        "skill-016",
+        "skill-017",
+        "skill-018",
+        "skill-019",
+        "skill-020",
+        "skill-021",
+        "skill-022",
+        "skill-023",
+        "skill-024",
+        "skill-025",
+        "skill-026",
+        "skill-027",
+        "skill-028",
+        "skill-029",
+        "skill-030",
+        "skill-031",
+        "skill-032",
+        "skill-033",
+        "skill-034",
+        "skill-035",
+        "skill-036",
+        "skill-037",
+        "skill-038",
+        "skill-039",
+        "skill-040",
+        "skill-041",
+        "skill-042",
+        "skill-043",
+        "skill-044",
+        "skill-045",
+        "skill-046",
+        "skill-047",
+        "skill-048",
+        "skill-049",
+        "skill-050",
+        "skill-051",
+        "skill-052",
+        "skill-053",
+        "skill-054",
+        "skill-055",
+        "skill-056",
+        "skill-057",
+        "skill-058",
+        "skill-059",
+        "skill-060",
+        "skill-061",
+        "skill-062",
+        "skill-063",
+        "skill-064",
+        "skill-065",
+        "skill-066",
+        "skill-067",
+        "skill-068",
+        "skill-069",
+        "skill-070"
+      ],
+      "seniorities": [],
+      "excluded_skills": [
+        "avoid-001",
+        "avoid-002",
+        "avoid-003",
+        "avoid-004",
+        "avoid-005",
+        "avoid-006",
+        "avoid-007",
+        "avoid-008",
+        "avoid-009",
+        "avoid-010",
+        "avoid-011",
+        "avoid-012",
+        "avoid-013",
+        "avoid-014",
+        "avoid-015",
+        "avoid-016",
+        "avoid-017",
+        "avoid-018",
+        "avoid-019",
+        "avoid-020",
+        "avoid-021",
+        "avoid-022",
+        "avoid-023",
+        "avoid-024",
+        "avoid-025",
+        "avoid-026",
+        "avoid-027",
+        "avoid-028",
+        "avoid-029",
+        "avoid-030",
+        "avoid-031",
+        "avoid-032",
+        "avoid-033",
+        "avoid-034",
+        "avoid-035",
+        "avoid-036",
+        "avoid-037",
+        "avoid-038",
+        "avoid-039",
+        "avoid-040",
+        "avoid-041",
+        "avoid-042",
+        "avoid-043",
+        "avoid-044",
+        "avoid-045",
+        "avoid-046",
+        "avoid-047",
+        "avoid-048",
+        "avoid-049",
+        "avoid-050",
+        "avoid-051",
+        "avoid-052",
+        "avoid-053",
+        "avoid-054",
+        "avoid-055",
+        "avoid-056",
+        "avoid-057",
+        "avoid-058",
+        "avoid-059",
+        "avoid-060",
+        "avoid-061",
+        "avoid-062",
+        "avoid-063",
+        "avoid-064",
+        "avoid-065",
+        "avoid-066",
+        "avoid-067",
+        "avoid-068",
+        "avoid-069",
+        "avoid-070"
+      ],
+      "excluded_sources": [],
+      "excluded_companies": [],
+      "job_languages": [],
+      "location_preferences": null,
+      "titles": [
+        "Product Owner",
+        "Продакт-менеджер",
+        "Head of Product"
+      ]
+    },
+    "params": {
+      "q": "title:\"Product Owner\" OR title:\"Продакт-менеджер\" OR title:\"Head of Product\"",
+      "skills": "skill-001,skill-002,skill-003,skill-004,skill-005,skill-006,skill-007,skill-008,skill-009,skill-010,skill-011,skill-012,skill-013,skill-014,skill-015,skill-016,skill-017,skill-018,skill-019,skill-020,skill-021,skill-022,skill-023,skill-024,skill-025,skill-026,skill-027,skill-028,skill-029,skill-030,skill-031,skill-032,skill-033,skill-034,skill-035,skill-036,skill-037,skill-038,skill-039,skill-040,skill-041,skill-042,skill-043,skill-044,skill-045,skill-046,skill-047,skill-048,skill-049,skill-050,skill-051,skill-052,skill-053,skill-054,skill-055,skill-056,skill-057,skill-058,skill-059",
+      "skills_exclude": "avoid-001,avoid-002,avoid-003,avoid-004,avoid-005,avoid-006,avoid-007,avoid-008,avoid-009,avoid-010,avoid-011,avoid-012,avoid-013,avoid-014,avoid-015,avoid-016,avoid-017,avoid-018,avoid-019,avoid-020,avoid-021,avoid-022,avoid-023,avoid-024,avoid-025,avoid-026,avoid-027,avoid-028,avoid-029,avoid-030,avoid-031,avoid-032,avoid-033,avoid-034,avoid-035,avoid-036,avoid-037,avoid-038,avoid-039,avoid-040,avoid-041,avoid-042,avoid-043,avoid-044,avoid-045,avoid-046,avoid-047,avoid-048,avoid-049,avoid-050,avoid-051,avoid-052,avoid-053,avoid-054,avoid-055,avoid-056,avoid-057,avoid-058,avoid-059"
     }
   }
 ]

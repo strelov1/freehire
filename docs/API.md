@@ -3977,6 +3977,7 @@ curl "https://freehire.me/api/v1/me/profile" -H "Authorization: Bearer $FREEHIRE
     "excluded_sources": [],
     "job_languages": [],
     "excluded_companies": [],
+    "titles": [],
     "location_preferences": {
       "work_modes": [
         "remote"
@@ -4008,7 +4009,7 @@ or to load back with `POST /me/profile/import`. Save the value of `data` as the 
 document. Three sections:
 
 - `profile`: the job-search preferences (specializations, skills, seniorities, excluded
-skills, sources and companies, job languages, location preferences).
+skills, sources and companies, job languages, followed titles, location preferences).
 - `about`: the profile text: headline, summary, total years, languages, certifications,
 education.
 - `experience`: the experience bank: `employments` (each with its `achievements`) and
@@ -4050,6 +4051,7 @@ curl "https://freehire.me/api/v1/me/profile/export" -H "Authorization: Bearer $F
       "excluded_skills": [],
       "excluded_sources": [],
       "excluded_companies": [],
+      "titles": [],
       "job_languages": [
         "en"
       ],

@@ -76,6 +76,18 @@ SET excluded_companies = array_remove(excluded_companies, sqlc.arg(company_slug)
 WHERE user_id = sqlc.arg(user_id) AND sqlc.arg(company_slug)::text = ANY(excluded_companies)
 RETURNING *;
 
+-- name: SetUserProfileTitles :one
+-- Replace the exact job titles the caller follows, creating a minimal profile when there is
+-- none. Like excluded_companies, the list has this writer only: the autosave upserts never
+-- assign it, so a save from a stale page cannot erase it. The service has normalized and
+-- capped the list. The write advances updated_at (the feed's filter version).
+INSERT INTO user_profiles (user_id, specializations, skills, seniorities, excluded_skills, excluded_sources, titles)
+VALUES (sqlc.arg(user_id), '{}', '{}', '{}', '{}', '{}', COALESCE(sqlc.arg(titles)::text[], '{}'::text[]))
+ON CONFLICT (user_id) DO UPDATE
+SET titles     = EXCLUDED.titles,
+    updated_at = now()
+RETURNING *;
+
 -- name: DeleteUserProfile :execrows
 -- Remove the caller's profile. Returns the affected row count (0 when none existed); the
 -- handler treats delete as idempotent (204 either way).

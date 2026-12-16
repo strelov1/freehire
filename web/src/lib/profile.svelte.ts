@@ -194,15 +194,23 @@ class ProfileStore extends UserResource<UserProfile | null> {
    *  profile save, so a stale autosave can never erase it, and works with no profile yet.
    *  Rejects with the API error (409 when the list is full). Keeps the profile alert in step. */
   avoidCompany(company: string): Promise<UserProfile> {
-    return this.#writeCompany(() => api.excludeCompany(company));
+    return this.#writeApart(() => api.excludeCompany(company));
   }
 
   /** Stop avoiding a company. Resolves null when the user has no profile at all. */
   unavoidCompany(company: string): Promise<UserProfile | null> {
-    return this.#writeCompany(() => api.restoreCompany(company));
+    return this.#writeApart(() => api.restoreCompany(company));
   }
 
-  #writeCompany<T extends UserProfile | null>(write: () => Promise<T>): Promise<T> {
+  /** Replace the exact job titles the Roles card follows. Like the companies, its own
+   *  endpoint, and it works with no profile yet. Keeps the profile alert in step. */
+  updateTitles(titles: string[]): Promise<UserProfile> {
+    return this.#writeApart(() => api.putProfileTitles(titles));
+  }
+
+  /** A write through a list's own endpoint (the companies, the titles), applied and then
+   *  followed by the profile alert. */
+  #writeApart<T extends UserProfile | null>(write: () => Promise<T>): Promise<T> {
     const gen = this.generation;
     return this.#queue(async () => {
       if (gen !== this.generation) throw new Error('The session changed.');

@@ -119,6 +119,16 @@ export function profileApi({ call, request, requestData }: Http) {
     );
   }
 
+  /** Replace the exact job titles the user follows (max 5; `[]` clears them). Its own write,
+   *  like the companies to avoid, so a stale autosave cannot erase it, and it creates a
+   *  minimal profile when there is none. 400 past 5 titles or for one over 100 characters. */
+  async function putProfileTitles(titles: string[]): Promise<UserProfile> {
+    return requestData<UserProfile>(
+      '/api/v1/me/profile/titles',
+      jsonBody('PUT', { titles } satisfies components['schemas']['ProfileTitlesUpdate']),
+    );
+  }
+
   /** Take a company back off the list; null when the user has no profile. Safe to repeat. */
   async function restoreCompany(slug: string): Promise<UserProfile | null> {
     return requestData<UserProfile | null>(`/api/v1/me/profile/excluded-companies/${encodeURIComponent(slug)}`, {
@@ -335,6 +345,7 @@ export function profileApi({ call, request, requestData }: Http) {
     saveProfile,
     excludeCompany,
     restoreCompany,
+    putProfileTitles,
     getScreeningAnswers,
     updateScreeningAnswers,
     getSurvey,

@@ -2002,6 +2002,7 @@ curl -X PUT "https://freehire.me/api/v1/me/profile" -b cookies.txt
     "excluded_sources": [],
     "job_languages": [],
     "excluded_companies": [],
+    "titles": [],
     "location_preferences": null,
     "derived_location": null,
     "cv": null,
@@ -2060,6 +2061,29 @@ has no profile. Cookie-only.
 
 ```bash
 curl -X DELETE "https://freehire.me/api/v1/me/profile/excluded-companies/<company_slug>" -b cookies.txt
+```
+
+### `PUT /me/profile/titles`
+
+**Auth:** Session only
+
+Set the job titles you follow.
+
+Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the
+match feed and the profile alert to postings with one of these titles, whatever their
+specialization. Each title has its double quotes dropped and its spaces folded, and a title
+repeating another in any letter case is dropped. `400` for more than 5 titles, one over
+100 characters, or titles too long together for the profile alert's query, where a
+non-Latin character counts six to nine times. Cookie-only.
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `titles` | string[] | yes | Up to 5 job titles as postings name them; `[]` clears them. (e.g. `["Product Owner"]`) |
+
+```bash
+curl -X PUT "https://freehire.me/api/v1/me/profile/titles" -b cookies.txt -H 'Content-Type: application/json' -d '{"titles":["Product Owner","Product Manager"]}'
 ```
 
 ### `GET /me/push-tokens`

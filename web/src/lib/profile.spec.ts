@@ -2,18 +2,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserProfile } from '#lib/types.js';
 import { profileStore, uploadCvIntoProfile } from './profile.svelte';
 
-const { extractResumeProfile, getProfile, saveProfile, excludeCompany, restoreCompany, syncProfileAlert } = vi.hoisted(
-  () => ({
-    extractResumeProfile: vi.fn(),
-    getProfile: vi.fn(),
-    saveProfile: vi.fn(),
-    excludeCompany: vi.fn(),
-    restoreCompany: vi.fn(),
-    syncProfileAlert: vi.fn().mockResolvedValue(undefined),
-  }),
-);
+const {
+  extractResumeProfile,
+  getProfile,
+  saveProfile,
+  excludeCompany,
+  restoreCompany,
+  putProfileTitles,
+  syncProfileAlert,
+} = vi.hoisted(() => ({
+  extractResumeProfile: vi.fn(),
+  getProfile: vi.fn(),
+  saveProfile: vi.fn(),
+  excludeCompany: vi.fn(),
+  restoreCompany: vi.fn(),
+  putProfileTitles: vi.fn(),
+  syncProfileAlert: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('#lib/api.js', () => ({
-  api: { extractResumeProfile, getProfile, saveProfile, excludeCompany, restoreCompany },
+  api: { extractResumeProfile, getProfile, saveProfile, excludeCompany, restoreCompany, putProfileTitles },
 }));
 vi.mock('#lib/profileAlertSync.js', () => ({ syncProfileAlert }));
 
@@ -24,6 +31,7 @@ const emptyProfile: UserProfile = {
   excluded_skills: [],
   excluded_sources: [],
   excluded_companies: [],
+  titles: [],
   job_languages: [],
   location_preferences: null,
   derived_location: null,
@@ -154,6 +162,41 @@ describe('profile job language saves', () => {
     saveProfile.mockRejectedValueOnce(new Error('offline'));
     await expect(profileStore.updateJobLanguages(['ru'])).rejects.toThrow('offline');
     expect(profileStore.profile?.job_languages).toEqual(['en']);
+  });
+});
+
+describe('followed titles', () => {
+  beforeEach(() => {
+    putProfileTitles.mockReset();
+    syncProfileAlert.mockClear();
+  });
+
+  it('saves through their own endpoint, applies the reply and syncs the alert', async () => {
+    putProfileTitles.mockResolvedValue({ ...emptyProfile, titles: ['Product Owner'] });
+    await profileStore.updateTitles(['Product Owner']);
+    expect(putProfileTitles).toHaveBeenCalledWith(['Product Owner']);
+    expect(saveProfile).not.toHaveBeenCalled();
+    expect(profileStore.profile?.titles).toEqual(['Product Owner']);
+    expect(syncProfileAlert).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a saved list over a refresh asked before the save', async () => {
+    let answerRead!: (p: UserProfile) => void;
+    getProfile.mockReturnValue(new Promise<UserProfile>((resolve) => (answerRead = resolve)));
+    const refreshing = profileStore.refresh();
+    putProfileTitles.mockResolvedValue({ ...emptyProfile, titles: ['Product Owner'] });
+    await profileStore.updateTitles(['Product Owner']);
+    answerRead({ ...emptyProfile, titles: [] });
+    await refreshing;
+    expect(profileStore.profile?.titles).toEqual(['Product Owner']);
+  });
+
+  it('leaves the profile and the alert alone when the save is refused', async () => {
+    putProfileTitles.mockRejectedValue(new Error('too many titles'));
+    const before = profileStore.profile;
+    await expect(profileStore.updateTitles(['A', 'B', 'C', 'D', 'E', 'F'])).rejects.toThrow('too many titles');
+    expect(profileStore.profile).toBe(before);
+    expect(syncProfileAlert).not.toHaveBeenCalled();
   });
 });
 

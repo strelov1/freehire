@@ -83,6 +83,7 @@ type Profile struct {
 	ExcludedSources     []string
 	JobLanguages        []string
 	ExcludedCompanies   []string
+	Titles              []string // the exact job titles followed; only SetTitles writes them
 	LocationPreferences json.RawMessage
 	CreatedAt           *time.Time
 	UpdatedAt           *time.Time
@@ -105,6 +106,8 @@ type Repository interface {
 	ExcludeCompany(ctx context.Context, userID int64, slug string, max int32) (Profile, error)
 	// UnexcludeCompany removes slug atomically; ErrNotFound when there is no profile.
 	UnexcludeCompany(ctx context.Context, userID int64, slug string) (Profile, error)
+	// SetTitles replaces the followed titles, creating a minimal profile when none exists.
+	SetTitles(ctx context.Context, userID int64, titles []string) (Profile, error)
 }
 
 // Service implements the user-profile use cases.
