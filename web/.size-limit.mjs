@@ -45,11 +45,16 @@ const ROUTE_LIMITS = {
   // alias dictionary loads on demand); 200.1 kB: the measured 199.09 kB plus ~1 kB of room.
   // 2026-12-11: the Save banner signs up in place with a mailed code (EmailCodeSignIn);
   // 202.1 kB: the measured 201.03 kB plus ~1 kB of room.
-  '/onboarding': 202_100,
+  // 2026-12-16: followed job titles reach the profile filters (the title query, the
+  // encoded-length budgets) and the profile store; 203.2 kB: the measured 202.19 kB plus
+  // ~1 kB of room.
+  '/onboarding': 203_200,
   // The expanded skill catalogue measures 316.49 kB on this route.
   // 2026-12-10: the events section adds its API methods to the shared client and its link to
   // the header and footer; 319.1 kB: the measured 318.03 kB plus ~1 kB of room.
-  '/my/tracking': 319_100,
+  // 2026-12-16: followed job titles (profile filters, profile store and its API method);
+  // 320.3 kB: the measured 319.26 kB plus ~1 kB of room.
+  '/my/tracking': 320_300,
   '/agents': 312_200,
   // 2026-11-30: svelte 5.59.1 adds 210 B; 178.2 kB: the measured 177.19 kB plus ~1 kB of room.
   // 2026-12-01: the reference documents checkout's source/from params; 179.3 kB: the measured 178.28 kB plus ~1 kB of room.
