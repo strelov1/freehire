@@ -397,8 +397,7 @@ op postJobAutoApplyRetry(@path slug: string): Data<AutoApplyRetried> | Problem;
 @delete
 op deleteJobAutoApply(@path slug: string): Data<AutoApplyCancelled> | Problem;
 
-/** Records the approve or decline decision for a tailored queue entry. */
-@useAuth(SessionOrKey)
+/** Records the person's approve or decline decision for a tailored queue entry. Session only. */
 @tag("Auto-apply")
 @route("/me/auto-apply/{queueId}/review")
 @post

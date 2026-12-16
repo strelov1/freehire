@@ -132,8 +132,6 @@ func TestMCPAccountTools_DeclareTheirEffect(t *testing.T) {
 		"answer_bank_list":      assistant.EffectReads,
 		"screening_answers_get": assistant.EffectReads,
 		"auto_apply_start":      assistant.EffectAdds,
-		// Approving sends a real application in the person's name; a client should ask.
-		"auto_apply_review":     assistant.EffectOverwrites,
 		"auto_apply_retry":      assistant.EffectOverwrites,
 		"auto_apply_cancel":     assistant.EffectOverwrites,
 		"answer_bank_save":      assistant.EffectOverwrites,
@@ -281,7 +279,7 @@ func TestMCPKeyTools_ServeAlertsButNotAutoApply(t *testing.T) {
 			t.Errorf("%s: a job-alert tool missing from the key's set", tool.Name)
 		}
 	}
-	for _, tool := range h.autoApplyMCPTools() {
+	for _, tool := range h.autoApplyMCPTools(testMCPOrigin) {
 		if served[tool.Name] {
 			t.Errorf("%s: an auto-apply tool served to an API key", tool.Name)
 		}

@@ -140,8 +140,12 @@ var seniorityTable = []aliasEntry{
 // The Japanese block (japanese.go) leads it: a Japanese title routinely carries Latin
 // fragments ("AWS", "SE", "PM") that the aliases below would otherwise claim first.
 // The Chinese block (chinese.go) closes it, behind everything a title could already
-// resolve to.
-var categoryTable = slices.Concat(japaneseCategoryTable, coreCategoryTable, japaneseTrailCategoryTable, chineseCategoryTable, koreanCategoryTable)
+// resolve to; only the product-leadership aliases (product_leadership.go) sit behind it.
+var categoryTable = slices.Concat(primaryCategoryTable, productLeadershipTable)
+
+// primaryCategoryTable is categoryTable short of its product-leadership tail, which
+// Categories reads under a stricter span rule.
+var primaryCategoryTable = slices.Concat(japaneseCategoryTable, coreCategoryTable, japaneseTrailCategoryTable, chineseCategoryTable, koreanCategoryTable)
 
 var coreCategoryTable = slices.Concat(
 	coreCategoryTable1,

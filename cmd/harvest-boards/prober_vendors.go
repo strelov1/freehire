@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
 )
@@ -210,25 +213,64 @@ func countMatchingLinks(root *html.Node, pat interface{ MatchString(string) bool
 	return n
 }
 
-// joinProber probes a Join.com company by its numeric id (the slug path returns empty); a slug is
-// resolved to its id during seed building. A non-zero rowCount is a live board.
+// joinProbeQuery asks for one posting and the board's row count: the adapter's publicJobs list
+// query trimmed to what liveness needs, plus the company name. The API refuses a query that
+// selects no items, so one item is requested even though only its company is read.
+const joinProbeQuery = `query PublicJobsList($input: PublicJobsQueryInput!) {
+ publicJobs(input: $input) { items { company { name } } pageInfo { rowCount } }
+}`
+
+// joinProber probes a Join.com company by its numeric id over the public candidate GraphQL API
+// the adapter reads (a slug is resolved to its id during seed building). A non-zero rowCount is
+// a live board; an unknown id answers rowCount 0, the same as an empty board.
 type joinProber struct{}
 
 func (joinProber) probe(ctx context.Context, c httpClient, id string) (string, int, error) {
-	var jobs struct {
-		Pagination struct {
-			RowCount int `json:"rowCount"`
-		} `json:"pagination"`
+	companyID, err := strconv.ParseInt(id, 10, 64)
+	// Only the canonical spelling is a board: "07056" would probe live as 7056 and land as a
+	// second row for the same company.
+	if err != nil || companyID <= 0 || strconv.FormatInt(companyID, 10) != id {
+		return "", 0, nil //nolint:nilerr // a non-numeric id (an unresolved slug) is not a board: skip
 	}
-	if err := c.GetJSON(ctx, fmt.Sprintf("https://join.com/api/public/companies/%s/jobs?page=1&pageSize=1", id), &jobs); err != nil {
+	body := map[string]any{"query": joinProbeQuery, "variables": map[string]any{"input": map[string]any{
+		"companyId": companyID, "paginationPage": map[string]int{"page": 1, "pageSize": 1},
+	}}}
+	var resp struct {
+		Data struct {
+			PublicJobs *struct {
+				Items []struct {
+					Company struct {
+						Name string `json:"name"`
+					} `json:"company"`
+				} `json:"items"`
+				PageInfo struct {
+					RowCount int `json:"rowCount"`
+				} `json:"pageInfo"`
+			} `json:"publicJobs"`
+		} `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := c.PostJSON(ctx, sources.JoinGraphQLURL, body, &resp); err != nil {
+		// The API answers a query it rejects (a changed schema) with 400: that is the probe being
+		// broken, not the board being absent, so it fails instead of reading as every board empty.
+		var se *sources.StatusError
+		if errors.As(err, &se) && se.Code == http.StatusBadRequest {
+			return "", 0, fmt.Errorf("join: query rejected: %w", err)
+		}
 		return "", 0, nil //nolint:nilerr // an unreachable board is a skip (prober contract)
 	}
-	if jobs.Pagination.RowCount == 0 {
+	if len(resp.Errors) != 0 {
+		return "", 0, fmt.Errorf("join: GraphQL: %s", resp.Errors[0].Message)
+	}
+	jobs := resp.Data.PublicJobs
+	if jobs == nil || jobs.PageInfo.RowCount == 0 {
 		return "", 0, nil
 	}
-	var meta struct {
-		Name string `json:"name"`
+	name := ""
+	if len(jobs.Items) > 0 {
+		name = strings.TrimSpace(jobs.Items[0].Company.Name)
 	}
-	_ = c.GetJSON(ctx, fmt.Sprintf("https://join.com/api/public/companies/%s", id), &meta)
-	return meta.Name, jobs.Pagination.RowCount, nil
+	return name, jobs.PageInfo.RowCount, nil
 }

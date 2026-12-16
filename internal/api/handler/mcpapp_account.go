@@ -27,7 +27,7 @@ import (
 // is the only way a vacancy reaches the screen, so in Claude or ChatGPT (no card renderer) a
 // model obeying it would show nothing. Without it the model writes the links search_jobs gives.
 func mcpAccountTools(assistants *assistantHandlers, origin string) []assistant.Tool {
-	all := append(mcpKeyTools(assistants, origin), assistants.autoApplyMCPTools()...)
+	all := append(mcpKeyTools(assistants, origin), assistants.autoApplyMCPTools(origin)...)
 	// Dictionary suggestions are cookie-only over REST; keep the corresponding
 	// account tool with OAuth grants rather than widening full-scope API keys.
 	all = append(all, assistants.dictionaryMCPTools()...)

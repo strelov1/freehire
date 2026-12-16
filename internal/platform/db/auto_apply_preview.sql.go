@@ -166,16 +166,16 @@ WITH updated AS (
         -- and committed after the read carries an earlier updated_at, and must stay newer.
         previewed_at     = COALESCE(q.claimed_at, now()) - interval '1 minute',
         claimed_at       = NULL,
-        review_decision  = CASE WHEN $3::boolean AND NOT usr.auto_apply_confirm_each THEN 'approved' END,
-        reviewed_at      = CASE WHEN $3::boolean AND NOT usr.auto_apply_confirm_each THEN now() END
+        review_decision  = CASE WHEN $3::boolean AND NOT usr.auto_apply_confirm_each AND NOT q.person_review_required THEN 'approved' END,
+        reviewed_at      = CASE WHEN $3::boolean AND NOT usr.auto_apply_confirm_each AND NOT q.person_review_required THEN now() END
     FROM users usr
     WHERE usr.id = q.user_id AND q.id = $4 AND q.review_decision IS NULL
       -- Fenced on the claim that computed it: a worker whose lease expired and was reclaimed
       -- writes nothing. NULL skips the fence (tests seeding a preview without a claim).
       AND ($5::timestamptz IS NULL OR q.claimed_at = $5)
-    RETURNING q.job_id, q.user_id, q.review_decision IS NOT NULL AS auto_approved
+    RETURNING q.job_id, q.user_id, q.review_decision IS NOT NULL AS auto_approved, q.review_cycle
 )
-SELECT j.public_slug, j.title, j.company, u.user_id, u.auto_approved::boolean AS auto_approved
+SELECT j.public_slug, j.title, j.company, u.user_id, u.auto_approved::boolean AS auto_approved, u.review_cycle
 FROM jobs j
 JOIN updated u ON u.job_id = j.id
 `
@@ -194,6 +194,7 @@ type SetAutoApplyResolvedPreviewRow struct {
 	Company      string `json:"company"`
 	UserID       int64  `json:"user_id"`
 	AutoApproved bool   `json:"auto_approved"`
+	ReviewCycle  int64  `json:"review_cycle"`
 }
 
 // Persists the answer-preview snapshot cmd/auto-apply's second claim pass computes once
@@ -215,8 +216,9 @@ type SetAutoApplyResolvedPreviewRow struct {
 // lease from a claim that already finished successfully, not a live one.
 //
 // no_questions (nothing in the preview only the candidate can answer) approves the entry in
-// the same write unless the candidate asked to confirm each one (users.auto_apply_confirm_each);
-// auto_approved says which happened, so the caller tells them the matching thing.
+// the same write unless the candidate asked to confirm each one (users.auto_apply_confirm_each)
+// or a connected agent started or retried it (q.person_review_required); auto_approved says
+// which happened, so the caller tells them the matching thing.
 func (q *Queries) SetAutoApplyResolvedPreview(ctx context.Context, arg SetAutoApplyResolvedPreviewParams) (SetAutoApplyResolvedPreviewRow, error) {
 	row := q.db.QueryRow(ctx, setAutoApplyResolvedPreview,
 		arg.ResolvedPreview,
@@ -232,6 +234,7 @@ func (q *Queries) SetAutoApplyResolvedPreview(ctx context.Context, arg SetAutoAp
 		&i.Company,
 		&i.UserID,
 		&i.AutoApproved,
+		&i.ReviewCycle,
 	)
 	return i, err
 }

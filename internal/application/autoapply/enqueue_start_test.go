@@ -130,7 +130,7 @@ func newStart() *startFixture {
 
 func (f *startFixture) start(t *testing.T) error {
 	t.Helper()
-	return f.e.Start(context.Background(), 7, "acme-1")
+	return f.e.Start(context.Background(), 7, "acme-1", false)
 }
 
 // nothingHappened fails the test when a refused or failed start charged, wrote or published.

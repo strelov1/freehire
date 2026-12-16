@@ -14,29 +14,29 @@ import (
 	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/application/autoapply"
-	"github.com/strelov1/freehire/internal/candidate/answerbank"
-	"github.com/strelov1/freehire/internal/ingest/screeninganswers"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
 // The auto-apply and screening-answer tools of the signed-in MCP server: an agent connected for
-// a person can start an application, follow it, answer the question it stopped on, and approve
-// it, with no browser in the loop.
+// a person can prepare an application, follow it and answer the question it stopped on. Only
+// the person can let it be sent: they approve each one themselves on freehire, where the
+// tailored CV, the answers and the employer are shown. No agent approves, and an attempt an
+// agent starts or retries is never approved automatically (auto_apply_queue.person_review_required).
 //
 // Every tool calls the same method as the corresponding HTTP route, so the two doors cannot
-// disagree. The tools that ACT on an attempt (start, review, retry, cancel) also require the
+// disagree. The tools that ACT on an attempt (start, retry, cancel) also require the
 // account's agents_may_apply switch, which only a browser session can turn on; reading never does.
 
 // autoApplyMCPTools is the set the account server adds to the in-app assistant's discovery
 // and tracking tools. Not offered to the in-app assistant: the browser there already has the
-// job page's button and the drawer's review.
-func (h *assistantHandlers) autoApplyMCPTools() []assistant.Tool {
+// job page's button and the drawer's review. origin is where the person reviews an attempt.
+// auto_apply_review is left out: approving is the person's own act, never an agent's.
+func (h *assistantHandlers) autoApplyMCPTools(origin string) []assistant.Tool {
 	return []assistant.Tool{
-		h.autoApplyStartTool(),
+		h.autoApplyStartTool(origin),
 		h.autoApplyListTool(),
-		h.autoApplyGetTool(),
-		h.autoApplyReviewTool(),
-		h.autoApplyRetryTool(),
+		h.autoApplyGetTool(origin),
+		h.autoApplyRetryTool(origin),
 		h.autoApplyCancelTool(),
 		h.answerBankListTool(),
 		h.answerBankSaveTool(),
@@ -117,11 +117,12 @@ func (h *assistantHandlers) autoApplySlugTool(name, title, description string, e
 		})
 }
 
-func (h *assistantHandlers) autoApplyStartTool() assistant.Tool {
-	return h.autoApplySlugTool("auto_apply_start", "Start an automatic application",
-		"Start applying to a vacancy automatically on the person's behalf. freehire tailors their CV "+
-			"to the vacancy, checks the employer's application form against their saved answers, and "+
-			"waits for a review (auto_apply_review) before submitting. Spends one of today's auto-apply "+
+func (h *assistantHandlers) autoApplyStartTool(origin string) assistant.Tool {
+	return h.autoApplySlugTool("auto_apply_start", "Prepare an automatic application",
+		"Prepare an application to a vacancy on the person's behalf; it sends nothing. freehire tailors "+
+			"their CV to the vacancy and checks the employer's application form against their saved "+
+			"answers. Only the person can then send it: they review the tailored CV, the answers and the "+
+			"employer on freehire (review_url in auto_apply_get) and approve it there. Spends one of today's auto-apply "+
 			"allowance, so it needs a paid plan, and the account's switch letting agents apply. Only "+
 			"vacancies on supported applicant-tracking systems can be started. Refusals: "+
 			"permission_denied (the account's switch is off), payment_required (no paid plan or "+
@@ -129,34 +130,38 @@ func (h *assistantHandlers) autoApplyStartTool() assistant.Tool {
 			"progress with auto_apply_get.",
 		assistant.EffectAdds, true,
 		func(ctx context.Context, userID int64, slug string) (any, error) {
-			if err := h.startAutoApply(ctx, userID, slug); err != nil {
+			if err := h.startAutoApply(ctx, userID, slug, !agentsMayApplyWaived(ctx)); err != nil {
 				return nil, err
 			}
-			return h.autoApplyView(ctx, userID, slug)
+			return h.autoApplyView(ctx, userID, slug, origin)
 		})
 }
 
-func (h *assistantHandlers) autoApplyGetTool() assistant.Tool {
+func (h *assistantHandlers) autoApplyGetTool(origin string) assistant.Tool {
 	return h.autoApplySlugTool("auto_apply_get", "Check an automatic application",
 		"Read where one automatic application stands: its status, the questions it stopped on, the "+
 			"answers still missing before submission, its full history, and what to do next. Call it "+
 			"again to follow progress — history only grows.",
-		assistant.EffectReads, false, h.autoApplyView)
+		assistant.EffectReads, false,
+		func(ctx context.Context, userID int64, slug string) (any, error) {
+			return h.autoApplyView(ctx, userID, slug, origin)
+		})
 }
 
-func (h *assistantHandlers) autoApplyRetryTool() assistant.Tool {
+func (h *assistantHandlers) autoApplyRetryTool(origin string) assistant.Tool {
 	return h.autoApplySlugTool("auto_apply_retry", "Retry an automatic application",
 		"Restart an automatic application that stopped — on an unanswered question, after repeated "+
 			"errors, or because the CV could not be tailored — or refresh one awaiting review so newly "+
 			"saved answers are reflected. Answer the open questions with answer_bank_save or "+
-			"screening_answers_set first. Refused for a declined attempt and for one that may already "+
+			"screening_answers_set first. It goes back to the person's review afterwards, even if they "+
+			"had approved it. Refused for a declined attempt and for one that may already "+
 			"have reached the employer.",
 		assistant.EffectOverwrites, true,
 		func(ctx context.Context, userID int64, slug string) (any, error) {
-			if err := h.retryAutoApply(ctx, userID, slug); err != nil {
+			if err := h.retryAutoApply(ctx, userID, slug, !agentsMayApplyWaived(ctx)); err != nil {
 				return nil, err
 			}
-			return h.autoApplyView(ctx, userID, slug)
+			return h.autoApplyView(ctx, userID, slug, origin)
 		})
 }
 
@@ -173,13 +178,23 @@ func (h *assistantHandlers) autoApplyCancelTool() assistant.Tool {
 		})
 }
 
+// errReviewByPersonOnly refuses a review decision that does not come from the person's own
+// browser. 403 so it is counted as permission_denied.
+var errReviewByPersonOnly = assistant.WithLogReason(fiber.NewError(fiber.StatusForbidden,
+	"only the person can approve or decline an automatic application, on freehire's tracking page for the job; "+
+		"an agent cannot decide it for them"), "review outside the person's browser")
+
+// autoApplyReviewTool records the person's decision. It serves only the in-app assistant in
+// the person's own browser, where they say yes or no to the application shown beside the chat;
+// any other caller is an agent and is refused.
 func (h *assistantHandlers) autoApplyReviewTool() assistant.Tool {
 	return assistant.Tool{
 		Name:  "auto_apply_review",
 		Title: "Approve or decline an automatic application",
-		Description: "Record the review of an automatic application whose status is pending_review. " +
+		Description: "Record the person's review of an automatic application whose status is pending_review. " +
 			"\"approved\" lets freehire submit it to the employer with the tailored CV and the answers " +
-			"auto_apply_get shows; \"declined\" stops it for good. One decision per attempt.",
+			"auto_apply_get shows; \"declined\" stops it for good. One decision per attempt, and only " +
+			"on the person's explicit answer.",
 		Effect: assistant.EffectOverwrites,
 		Schema: map[string]any{
 			"type": "object",
@@ -201,8 +216,8 @@ func (h *assistantHandlers) autoApplyReviewTool() assistant.Tool {
 			if err := requireSlug("job_slug", in.JobSlug); err != nil {
 				return nil, err
 			}
-			if err := h.requireAgentsMayApply(ctx, userID); err != nil {
-				return nil, err
+			if !agentsMayApplyWaived(ctx) {
+				return nil, errReviewByPersonOnly
 			}
 			job, row, err := h.autoApplyEntryForSlug(ctx, userID, in.JobSlug)
 			if err != nil {
@@ -212,7 +227,7 @@ func (h *assistantHandlers) autoApplyReviewTool() assistant.Tool {
 			if err := h.decideAutoApplyReview(ctx, entry, in.Decision); err != nil {
 				return nil, toolError(err)
 			}
-			return h.autoApplyView(ctx, userID, in.JobSlug)
+			return h.autoApplyView(ctx, userID, in.JobSlug, "")
 		},
 	}
 }
@@ -242,7 +257,10 @@ type autoApplyAttemptView struct {
 	DraftedAtSubmission []string `json:"drafted_at_submission,omitempty"`
 	// Answers are what will be sent, as the preview resolved them (status pending_review).
 	Answers []autoapply.PreviewField `json:"answers,omitempty"`
-	History []autoApplyEventView     `json:"history"`
+	// ReviewURL is where the person reviews and approves it (status pending_review, outside
+	// freehire's own browser chat). Only they can let it be sent.
+	ReviewURL string               `json:"review_url,omitempty"`
+	History   []autoApplyEventView `json:"history"`
 }
 
 type autoApplyEventView struct {
@@ -252,8 +270,9 @@ type autoApplyEventView struct {
 }
 
 // autoApplyView assembles the caller's attempt on the job behind slug: the live attempt if
-// there is one, otherwise the history of a submitted one.
-func (h *assistantHandlers) autoApplyView(ctx context.Context, userID int64, slug string) (any, error) {
+// there is one, otherwise the history of a submitted one. origin, when set, is the site the
+// person reviews it on.
+func (h *assistantHandlers) autoApplyView(ctx context.Context, userID int64, slug, origin string) (any, error) {
 	job, err := jobBySlugOrCode(ctx, h.queries, slug)
 	if err != nil {
 		return nil, err
@@ -295,23 +314,43 @@ func (h *assistantHandlers) autoApplyView(ctx context.Context, userID int64, slu
 	default:
 		return nil, fiber.NewError(fiber.StatusNotFound, autoApplyNoAttemptMessage)
 	}
-	view.NextStep = autoApplyNextStep(view.Status, view.MayHaveReachedEmployer)
+	byAgent := !agentsMayApplyWaived(ctx)
+	if byAgent && origin != "" && view.Status == string(autoapply.StatusPendingReview) {
+		view.ReviewURL = autoApplyReviewURL(origin, job.PublicSlug)
+	}
+	view.NextStep = autoApplyNextStep(view.Status, view.MayHaveReachedEmployer, byAgent)
 	return view, nil
 }
 
-// autoApplyNextStep tells an agent what it can do about an attempt in this status.
-func autoApplyNextStep(status string, mayHaveReachedEmployer bool) string {
+// autoApplyReviewURL is the tracking page tab where the person reviews an attempt, the page
+// the "waiting for your OK" notification opens.
+func autoApplyReviewURL(origin, slug string) string {
+	return origin + "/my/tracking/" + slug + "?tab=auto_apply"
+}
+
+// autoApplyNextStep tells an agent what it can do about an attempt in this status. byAgent is
+// a caller outside the person's own browser: it can never approve, so a review is handed to
+// the person.
+func autoApplyNextStep(status string, mayHaveReachedEmployer, byAgent bool) string {
 	switch autoapply.Status(status) {
 	case autoapply.StatusTailoring:
 		return "Wait: the CV is being tailored and the application form checked. Check again in a few minutes."
 	case autoapply.StatusPendingReview:
+		if byAgent {
+			return "Only the person can send it. If pending_answers lists questions they can answer, save them with answer_bank_save and call auto_apply_retry to refresh. " +
+				"Then give them review_url: freehire shows the tailored CV, the answers and the employer there, and they approve or decline it themselves. Do not approve it for them."
+		}
 		return "Review the answers below. If pending_answers lists questions the person can answer, save them with answer_bank_save and call auto_apply_retry to refresh; then call auto_apply_review."
 	case autoapply.StatusApproved:
 		return "Wait: it is queued for submission."
 	case autoapply.StatusBlocked:
-		return "Ask the person every open question at once, as one numbered list, so they can answer \"1 …, 3 …\" in one reply. " +
+		step := "Ask the person every open question at once, as one numbered list, so they can answer \"1 …, 3 …\" in one reply. " +
 			"Save each answer in the language of the application form — translate faithfully if they answered in another — " +
 			"with answer_bank_save (or screening_answers_set for work authorization, visa, salary, notice period, relocation, age), then call auto_apply_retry."
+		if byAgent {
+			step += " It then goes back to the person's review before anything is sent."
+		}
+		return step
 	case autoapply.StatusFailed:
 		if mayHaveReachedEmployer {
 			return "Do not apply again automatically: the employer may already have this application. The person should check with the employer."
@@ -402,115 +441,4 @@ func projectAutoApplyList(live []db.ListAutoApplyEntriesRow, submitted []db.List
 	}
 	slices.SortStableFunc(items, func(a, b autoApplyListItem) int { return b.LastActivityAt.Compare(a.LastActivityAt) })
 	return &autoApplyListResult{Attempts: items}
-}
-
-func (h *assistantHandlers) answerBankListTool() assistant.Tool {
-	return assistant.Tool{
-		Name:  "answer_bank_list",
-		Title: "List saved screening answers",
-		Description: "List the person's saved answers to employers' open-ended screening questions " +
-			"(\"Why do you want to work here?\", \"Desired start date?\"). Automatic applications reuse " +
-			"them on every form that asks the same question.",
-		Effect: assistant.EffectReads,
-		Schema: assistant.ClosedEmptySchema,
-		Run: func(ctx context.Context, userID int64, raw json.RawMessage) (any, error) {
-			if err := assistant.DecodeArgs(raw, &struct{}{}); err != nil {
-				return nil, err
-			}
-			answers, err := h.answerBank.List(ctx, userID)
-			if err != nil {
-				return nil, err
-			}
-			return map[string]any{"answers": toBankedAnswerResponses(answers)}, nil
-		},
-	}
-}
-
-// answerBankSaveTool records an answer as the CANDIDATE's own (answerbank.AuthorCandidate), so
-// it is sent on the next form that asks. The account server only ever acts for the person who
-// approved the connection, and the description tells the agent to pass on their words rather
-// than compose its own — the same rule screening_answers_set already carries.
-func (h *assistantHandlers) answerBankSaveTool() assistant.Tool {
-	return assistant.Tool{
-		Name:  "answer_bank_save",
-		Title: "Save a screening answer",
-		Description: "Save the person's answer to one screening question an employer's form asks, so " +
-			"automatic applications can send it — use the question's wording from auto_apply_get. The " +
-			"answer is sent to employers in the person's name: pass on what THEY said, never an answer " +
-			"you composed or guessed. Replaces an earlier answer to the same question.",
-		Effect: assistant.EffectOverwrites,
-		Schema: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"question": map[string]any{"type": "string", "description": "The question as the form words it."},
-				"answer":   map[string]any{"type": "string", "description": "The person's answer, in their words."},
-			},
-			"required":             []string{"question", "answer"},
-			"additionalProperties": false,
-		},
-		Run: func(ctx context.Context, userID int64, raw json.RawMessage) (any, error) {
-			var in saveAnswerRequest
-			if err := assistant.DecodeArgs(raw, &in); err != nil {
-				return nil, err
-			}
-			if err := bankSaveError(h.answerBank.Save(ctx, userID, in.Question, in.Answer, answerbank.AuthorCandidate)); err != nil {
-				return nil, toolError(err)
-			}
-			return map[string]any{"saved": true}, nil
-		},
-	}
-}
-
-func (h *assistantHandlers) answerBankDeleteTool() assistant.Tool {
-	return assistant.Tool{
-		Name:        "answer_bank_delete",
-		Title:       "Delete a screening answer",
-		Description: "Delete one of the person's saved screening answers by the id answer_bank_list shows.",
-		Effect:      assistant.EffectOverwrites,
-		Schema: map[string]any{
-			"type":                 "object",
-			"properties":           map[string]any{"id": map[string]any{"type": "integer"}},
-			"required":             []string{"id"},
-			"additionalProperties": false,
-		},
-		Run: func(ctx context.Context, userID int64, raw json.RawMessage) (any, error) {
-			var in struct {
-				ID int64 `json:"id"`
-			}
-			if err := assistant.DecodeArgs(raw, &in); err != nil {
-				return nil, err
-			}
-			if err := h.answerBank.Delete(ctx, userID, in.ID); err != nil {
-				if errors.Is(err, answerbank.ErrNotFound) {
-					return nil, fiber.NewError(fiber.StatusNotFound, "no such answer")
-				}
-				return nil, err
-			}
-			return map[string]any{"deleted": true}, nil
-		},
-	}
-}
-
-func (h *assistantHandlers) screeningAnswersGetTool() assistant.Tool {
-	return assistant.Tool{
-		Name:  "screening_answers_get",
-		Title: "Read screening answers",
-		Description: "Read the person's answers to the six screening questions that repeat across " +
-			"application forms: countries they may work in, visa sponsorship, desired salary, notice " +
-			"period, relocation, and being 18 or older — plus privacy_consent, whether they agree to an " +
-			"employer's privacy / personal-data terms being accepted for them on every application. A " +
-			"missing field has not been stated.",
-		Effect: assistant.EffectReads,
-		Schema: assistant.ClosedEmptySchema,
-		Run: func(ctx context.Context, userID int64, raw json.RawMessage) (any, error) {
-			if err := assistant.DecodeArgs(raw, &struct{}{}); err != nil {
-				return nil, err
-			}
-			answers, err := h.screeningAnswers.Get(ctx, userID)
-			if errors.Is(err, screeninganswers.ErrNotFound) {
-				return screeninganswers.Answers{}, nil
-			}
-			return answers, err
-		},
-	}
 }

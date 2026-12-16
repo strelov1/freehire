@@ -2007,7 +2007,7 @@ type Handler interface {
 	PostAtsReport(ctx context.Context) (*PostAtsReportOK, error)
 	// PostAutoApplyReview implements postAutoApplyReview operation.
 	//
-	// Records the approve or decline decision for a tailored queue entry.
+	// Records the person's approve or decline decision for a tailored queue entry. Session only.
 	//
 	// POST /me/auto-apply/{queueId}/review
 	PostAutoApplyReview(ctx context.Context, req *AutoApplyReviewRequest, params PostAutoApplyReviewParams) (*PostAutoApplyReviewOK, error)

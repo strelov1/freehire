@@ -53,6 +53,10 @@ Read [`Categories` reads each span once](AGENT-REFERENCE.md#categories-reads-eac
 
 Read [IT support is its own category](AGENT-REFERENCE.md#it-support-is-its-own-category) before work involving this topic.
 
+## Product leadership closes the table
+
+Read [Product leadership closes the table](AGENT-REFERENCE.md#product-leadership-closes-the-table) before work involving this topic.
+
 ## German compound heads
 
 Read [German compound heads](AGENT-REFERENCE.md#german-compound-heads) before work involving this topic.
