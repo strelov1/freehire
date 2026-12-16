@@ -2,6 +2,24 @@ import type { FacetOption } from './facets';
 import { MAX_TITLE_LENGTH } from './profileLimits';
 import type { ApiSuggestion } from './types';
 
+const utf8 = new TextEncoder();
+
+/** A ceiling on the characters `titles` add to the profile alert's URL-encoded query: a
+ *  Latin letter, digit or space costs one, any other byte a three-character escape, and each
+ *  title its `title:"…"` wrapper (14) and the OR joining it to the one before (4). Mirrors
+ *  the server's titlesQueryLen (internal/identity/userprofile/titles.go). */
+export function titlesQueryLength(titles: readonly string[]): number {
+  let n = 0;
+  titles.forEach((title, i) => {
+    n += i > 0 ? 18 : 14;
+    for (const b of utf8.encode(title)) {
+      const plain = b === 0x20 || (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5a) || (b >= 0x61 && b <= 0x7a);
+      n += plain ? 1 : 3;
+    }
+  });
+  return n;
+}
+
 /** A title as the server stores it (userprofile.NormalizeTitles): its double quotes, the
  *  title search's own syntax, dropped and its whitespace folded. */
 export function normalizeTitle(raw: string): string {

@@ -196,6 +196,8 @@ func profileError(err error) error {
 		return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("too many titles (max %d)", userprofile.MaxTitles))
 	case errors.Is(err, userprofile.ErrInvalidTitle):
 		return fiber.NewError(fiber.StatusBadRequest, "a title is longer than 100 characters")
+	case errors.Is(err, userprofile.ErrTitlesTooLong):
+		return fiber.NewError(fiber.StatusBadRequest, "the titles are too long together: shorten or remove one")
 	case errors.Is(err, userprofile.ErrInvalidJobLanguage):
 		return fiber.NewError(fiber.StatusBadRequest, "job languages must be two-letter language codes (max 200)")
 	case errors.Is(err, userprofile.ErrInvalidSeniority):

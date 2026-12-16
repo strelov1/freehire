@@ -16,11 +16,20 @@ const MaxTitles = 5
 // into the profile alert's saved query, clear of that query's length bound.
 const maxTitleLen = 100
 
+// maxTitlesQueryLen bounds the titles as the profile alert stores them, inside its URL-encoded
+// saved query (title:"A" OR title:"B"), which must stay under the saved-search bound of 4000
+// beside the other profile lists' budgets (web/src/lib/profileFilters.ts). A percent escape
+// makes Cyrillic text six times longer and CJK nine, so five long Latin titles fit and five
+// long Cyrillic ones do not. Mirrored by MAX_TITLES_QUERY_LENGTH in web/src/lib/profileLimits.ts.
+const maxTitlesQueryLen = 800
+
 var (
 	// ErrTooManyTitles is a title list past MaxTitles once duplicates are dropped (400).
 	ErrTooManyTitles = errors.New("userprofile: too many titles")
 	// ErrInvalidTitle is a title longer than maxTitleLen (mapped to 400).
 	ErrInvalidTitle = errors.New("userprofile: title is too long")
+	// ErrTitlesTooLong is a title list past maxTitlesQueryLen as a whole (mapped to 400).
+	ErrTitlesTooLong = errors.New("userprofile: titles are too long together")
 )
 
 // NormalizeTitles readies a replacement title list: each title has its double quotes (the
@@ -46,7 +55,32 @@ func NormalizeTitles(titles []string) ([]string, error) {
 	if len(out) > MaxTitles {
 		return nil, ErrTooManyTitles
 	}
+	if titlesQueryLen(out) > maxTitlesQueryLen {
+		return nil, ErrTitlesTooLong
+	}
 	return out, nil
+}
+
+// titlesQueryLen is a ceiling on the characters titles add to the alert's encoded query: a
+// Latin letter, digit or space costs one, any other byte a three-character escape, and each
+// title its title:"…" wrapper (14) and the OR joining it to the one before (4). Mirrored by
+// titlesQueryLength in web/src/lib/profileTitles.ts.
+func titlesQueryLen(titles []string) int {
+	n := 0
+	for i, t := range titles {
+		n += 14
+		if i > 0 {
+			n += 4
+		}
+		for j := 0; j < len(t); j++ {
+			if b := t[j]; b == ' ' || ('0' <= b && b <= '9') || ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z') {
+				n++
+			} else {
+				n += 3
+			}
+		}
+	}
+	return n
 }
 
 // SetTitles replaces the exact job titles the caller follows, creating a minimal profile when

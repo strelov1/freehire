@@ -8130,7 +8130,7 @@
       "put": {
         "operationId": "putProfileTitles",
         "summary": "Set the job titles you follow.",
-        "description": "Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the\nmatch feed and the profile alert to postings with one of these titles, whatever their\nspecialization. Each title has its double quotes dropped and its spaces folded, and a title\nrepeating another in any letter case is dropped. `400` for more than 5 titles or one over\n100 characters. Cookie-only.",
+        "description": "Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the\nmatch feed and the profile alert to postings with one of these titles, whatever their\nspecialization. Each title has its double quotes dropped and its spaces folded, and a title\nrepeating another in any letter case is dropped. `400` for more than 5 titles, one over\n100 characters, or titles too long together for the profile alert's query, where a\nnon-Latin character counts six to nine times. Cookie-only.",
         "parameters": [],
         "responses": {
           "200": {

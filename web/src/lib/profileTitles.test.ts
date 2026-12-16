@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeTitle, titleOptions } from './profileTitles';
+import { normalizeTitle, titleOptions, titlesQueryLength } from './profileTitles';
+import { MAX_TITLES_QUERY_LENGTH } from './profileLimits';
 import type { ApiSuggestion } from './types';
 
 const title = (text: string, jobs: number): ApiSuggestion => ({ text, jobs, parts: [{ kind: 'title', text }] });
@@ -43,5 +44,17 @@ describe('titleOptions', () => {
 describe('normalizeTitle', () => {
   it('drops the title search quotes and folds whitespace', () => {
     expect(normalizeTitle('  "Senior   Product\tOwner" ')).toBe('Senior Product Owner');
+  });
+});
+
+describe('titlesQueryLength', () => {
+  // The same lists the server's NormalizeTitles test bounds (titles_test.go).
+  const five = (fill: string, n: number) => Array.from({ length: 5 }, (_, i) => `${i} ${fill.repeat(n)}`);
+
+  it('fits five long Latin titles and not five long Cyrillic ones', () => {
+    expect(titlesQueryLength(five('x', 98))).toBe(586);
+    expect(titlesQueryLength(five('x', 98))).toBeLessThanOrEqual(MAX_TITLES_QUERY_LENGTH);
+    expect(titlesQueryLength(five('я', 40))).toBeGreaterThan(MAX_TITLES_QUERY_LENGTH);
+    expect(titlesQueryLength(five('я', 40).slice(0, 3))).toBe(776);
   });
 });

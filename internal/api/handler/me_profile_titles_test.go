@@ -61,6 +61,11 @@ func TestPutProfileTitles_SavesTheNormalizedListAndMapsErrors(t *testing.T) {
 	if status, _ := put(`{"titles":["`+strings.Repeat("x", 101)+`"]}`, token); status != fiber.StatusBadRequest {
 		t.Errorf("over-long title = %d, want 400", status)
 	}
+	ya := strings.Repeat("я", 60)
+	tooLong := `{"titles":["1 ` + ya + `","2 ` + ya + `","3 ` + ya + `"]}`
+	if status, body := put(tooLong, token); status != fiber.StatusBadRequest || !strings.Contains(string(body), "too long together") {
+		t.Errorf("titles too long together = %d %s, want 400", status, body)
+	}
 	if status, _ := put(`{}`, token); status != fiber.StatusBadRequest {
 		t.Errorf("missing titles = %d, want 400", status)
 	}

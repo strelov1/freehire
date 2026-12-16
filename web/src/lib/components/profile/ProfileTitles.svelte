@@ -9,8 +9,8 @@
   import { format, t } from '#lib/i18n/t.js';
   import { profileStore } from '#lib/profile.svelte.js';
   import { titleQuery } from '#lib/profileFilters.js';
-  import { MAX_TITLES } from '#lib/profileLimits.js';
-  import { titleOptions } from '#lib/profileTitles.js';
+  import { MAX_TITLES, MAX_TITLES_QUERY_LENGTH } from '#lib/profileLimits.js';
+  import { titleOptions, titlesQueryLength } from '#lib/profileTitles.js';
   import { SaveStatus } from '#lib/saveStatus.svelte.js';
   import type { ApiSuggestion, UserProfile } from '#lib/types.js';
   import { Input } from '#lib/ui/index.js';
@@ -53,8 +53,12 @@
       error = format(s.titlesLimit, { max: String(MAX_TITLES) });
       return;
     }
-    error = null;
     const next = has ? profile.titles.filter((v) => v !== title) : [...profile.titles, title];
+    if (!has && titlesQueryLength(next) > MAX_TITLES_QUERY_LENGTH) {
+      error = s.titlesTooLong;
+      return;
+    }
+    error = null;
     if (!has) query = '';
     await status.run(() => profileStore.updateTitles(next));
   }

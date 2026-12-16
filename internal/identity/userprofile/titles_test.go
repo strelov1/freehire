@@ -3,6 +3,7 @@ package userprofile_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -47,6 +48,23 @@ func TestNormalizeTitles_Bounds(t *testing.T) {
 	}
 	if _, err := userprofile.NormalizeTitles([]string{strings.Repeat("я", 100)}); err != nil {
 		t.Errorf("100 characters: %v", err)
+	}
+	// Five long Latin titles fit the alert's query; five long Cyrillic ones, six times longer
+	// once URL-encoded, do not.
+	latin := make([]string, 5)
+	cyrillic := make([]string, 5)
+	for i := range latin {
+		latin[i] = fmt.Sprintf("%d %s", i, strings.Repeat("x", 98))
+		cyrillic[i] = fmt.Sprintf("%d %s", i, strings.Repeat("я", 40))
+	}
+	if _, err := userprofile.NormalizeTitles(latin); err != nil {
+		t.Errorf("five 100-character Latin titles: %v", err)
+	}
+	if _, err := userprofile.NormalizeTitles(cyrillic); !errors.Is(err, userprofile.ErrTitlesTooLong) {
+		t.Errorf("five 42-character Cyrillic titles: err = %v, want ErrTitlesTooLong", err)
+	}
+	if _, err := userprofile.NormalizeTitles(cyrillic[:3]); err != nil {
+		t.Errorf("three of them: %v", err)
 	}
 }
 

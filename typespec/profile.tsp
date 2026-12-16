@@ -249,8 +249,9 @@ op putProfile(@body body: ProfileUpdate): {
  * Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the
  * match feed and the profile alert to postings with one of these titles, whatever their
  * specialization. Each title has its double quotes dropped and its spaces folded, and a title
- * repeating another in any letter case is dropped. `400` for more than 5 titles or one over
- * 100 characters. Cookie-only.
+ * repeating another in any letter case is dropped. `400` for more than 5 titles, one over
+ * 100 characters, or titles too long together for the profile alert's query, where a
+ * non-Latin character counts six to nine times. Cookie-only.
  */
 @summary("Set the job titles you follow.")
 @tag("Account")

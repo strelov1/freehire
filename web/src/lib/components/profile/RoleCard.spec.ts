@@ -222,6 +222,15 @@ describe('profile exact titles', () => {
     expect(mock.updateTitles).toHaveBeenCalledWith(['Product Manager']);
   });
 
+  it('refuses a title that makes the list too long once encoded, and says why', async () => {
+    const long = (i: number) => `${i} ${'я'.repeat(40)}`;
+    render(RoleCard, { profile: { ...profile, titles: [long(0), long(1), long(2)] } });
+    await fireEvent.input(titlesBox(), { target: { value: long(3) } });
+    await fireEvent.click(screen.getByRole('button', { name: long(3) }));
+    expect(mock.updateTitles).not.toHaveBeenCalled();
+    expect(screen.getByText(messages.en.titlesTooLong)).toBeTruthy();
+  });
+
   it('refuses a title past the cap without writing and says why', async () => {
     render(RoleCard, { profile: { ...profile, titles: ['A1', 'B2', 'C3', 'D4', 'E5'] } });
     await fireEvent.input(titlesBox(), { target: { value: 'Product Owner' } });

@@ -37,6 +37,7 @@ export const messages = defineMessages(
     titlesHint:
       'Only jobs with one of these titles reach your matches and alerts, whatever their specialization. Leave this empty to match by specialization.',
     titlesLimit: 'You can follow at most {max} titles.',
+    titlesTooLong: 'These titles are too long together. Shorten or remove one to add another.',
     findTitleJobs: 'Find jobs with these titles',
     deleteCvTitle: 'Delete your CV?',
     deleteCvDescription: 'Removes the stored file and its parsed profile. Your contact info stays.',
@@ -89,6 +90,7 @@ export const messages = defineMessages(
       titlesHint:
         'В подборку и уведомления попадут только вакансии с одной из этих должностей, независимо от специализации. Оставьте пустым, чтобы подбирать по специализациям.',
       titlesLimit: 'Можно выбрать не более {max} должностей.',
+      titlesTooLong: 'Вместе эти должности слишком длинные. Сократите или удалите одну, чтобы добавить новую.',
       findTitleJobs: 'Найти вакансии с этими должностями',
       deleteCvTitle: 'Удалить резюме?',
       deleteCvDescription:

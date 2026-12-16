@@ -348,8 +348,9 @@ describe('filtersFromProfile', () => {
         longSkills('avoid', 200),
         longSkills('source', 200),
         longSkills('company', 200),
-        // Five titles at the store's 100-character bound.
-        Array.from({ length: 5 }, (_, i) => `${i} ${'title '.repeat(20)}`.slice(0, 100)),
+        // Cyrillic titles up to the store's bound on their encoded length: a percent escape
+        // makes each letter six characters long.
+        Array.from({ length: 3 }, (_, i) => `${i} ${'я'.repeat(40)}`),
       );
       const query = filtersToParams(filtersFromProfile(profile)).toString();
       // The saved-search service's own bound (internal/search/savedsearch/savedsearch.go);
