@@ -141,6 +141,19 @@ are what they are. A number that outlives its measurement becomes folklore, so t
   timeout is raised past the generic 3000s rather than the shard count cut to fit it. Before
   sharding, a run reached ~3% of the file and — crawl order being fixed with no resume
   cursor — hit the same leading slice every cycle while 74% of its live jobs sat unswept.
+- **instahyre — 3 shards, 12h, 8400s.** One size bucket per shard (boards 1, 2, 3). The
+  search is app-throttled (429 at ~23 requests a minute from the crawl host), so it is paced
+  at one request every 20 s, and a full pass of ~719 pages cannot fit one run. The large
+  bucket's 285 pages are ~95 min, then up to 600 page reads at 1 s are ~10 min: ~6,300 s of
+  fetch. A 7200s timeout less the 10 min sweep and 5 min write reserves leaves exactly
+  6,300 s, the worst case with zero slack; 8400s leaves ~20 min of margin. The three boards
+  carry distinct labels ("Instahyre small companies", "... medium companies", "... large
+  companies") because `Config.Shard` deals companies, not boards: one shared label would put
+  every bucket on shard 1. Shard rows are created staggered 4 h apart in the same transaction
+  as `shards=3` (a new shard is due at once). The stagger is set once and can collapse after a
+  scheduler outage, and it never restores itself: shards then run together at up to 9
+  requests a minute, a 429 ends their walks early, and the rows read are swept as if complete
+  (see providers/instahyre.md). Each bucket refreshes every 12 h, inside the 48 h sweep.
 - **workday — 6 shards.** ~6,165 boards, 429-throttled too hard to finish in one run.
 - **oracle — 4 shards, 4500s.** 796 boards with a per-posting detail fan-out, ~6.82 s/board.
   Unsharded it reached ~35% before the timeout; 18% of its live jobs stayed unswept for days.
