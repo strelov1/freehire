@@ -192,7 +192,7 @@ export function hubFaq(t: OurText): FaqItem[] {
     },
     {
       question: 'What is the best free job search engine?',
-      answer: `For a search over employers' own career pages, Hiring Cafe and freehire are both free. freehire lists jobs at ${t.companies} companies and adds Telegram and push alerts and ghost-job warnings; Hiring Cafe has more company filters and a larger community.`,
+      answer: `For a search over employers' own career pages, Hiring Cafe and freehire are both free. freehire lists jobs at ${t.companies} companies and adds Telegram and push alerts and ghost-job warnings; Hiring Cafe filters by the employer's funding and founding year and has a larger community.`,
     },
     {
       question: 'Which of these tools apply to jobs for you?',

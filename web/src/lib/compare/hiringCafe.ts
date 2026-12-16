@@ -9,7 +9,7 @@ export const hiringCafe: Rival = {
   verdict: (t) => ({
     short: "Both are free search engines over employers' own career pages. Choose by what you want after the search.",
     rival:
-      'Pick Hiring Cafe if search is all you need. It filters companies by funding stage, size and founding year, which freehire does not, and it has no paid plan.',
+      "Pick Hiring Cafe if search is all you need. It filters jobs by the employer's funding and founding year, which freehire does not, and it has no paid plan.",
     freehire: `Pick freehire if you want more after the search: alerts by Telegram and push as well as email, warnings on postings that look like ghost jobs, an inbox that files employer replies, and an optional ${t.pro} that tailors your CV and applies on supported forms. freehire lists jobs at ${t.companies} companies, read from ${t.atsPlatforms} applicant-tracking systems and other job sources. Hiring Cafe's counter showed 115,829 companies.`,
   }),
   cells: {
@@ -53,7 +53,7 @@ export const hiringCafe: Rival = {
   rivalBetter: [
     {
       title: 'Company filters',
-      body: 'Hiring Cafe filters by funding stage, company size and founding year, and by shift and travel. freehire filters by company and industry, not by funding or size.',
+      body: "Hiring Cafe filters jobs by the employer's funding, size and founding year, and by shift and travel. freehire's company directory filters by size and stage, but nothing on freehire filters by funding or founding year.",
     },
     {
       title: 'A bigger community',
