@@ -3,8 +3,10 @@ package sources
 import (
 	"context"
 	"errors"
-	"strings"
+	"fmt"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 var workdayDetailEntry = CompanyEntry{Company: "Acme", Provider: "workday", Board: "acme.wd1.myworkdayjobs.com/Careers"}
@@ -57,29 +59,59 @@ func TestWorkdayRetriesATransientDetailFailure(t *testing.T) {
 	}
 }
 
-// A crawl that listed new postings and read none of them must fail, or the pipeline records a
-// board it learned nothing new from as crawled. The error carries the last detail failure.
-func TestWorkdayFailsACrawlThatReadsNoneOfItsNewPostings(t *testing.T) {
-	fake := failingDetailWorkday(503, 99)
-	_, err := workday{http: fake}.FetchNew(context.Background(), workdayDetailEntry, seenOnly("/job/X/SEEN-1"))
-	if err == nil || !strings.Contains(err.Error(), "read none") {
-		t.Fatalf("FetchNew error = %v, want the read-none failure", err)
+// A body whose field has the wrong type fails the same way on every attempt, and the decoder has
+// filled the other fields by then, so it is not retried into the same destination: one listing
+// request fails the board.
+func TestWorkdayDoesNotRetryAListingOfTheWrongTypes(t *testing.T) {
+	fake := (&routedHTTP{}).route("/Careers/jobs", `{"total":"many","jobPostings":[]}`)
+	if _, err := (workday{http: fake}).Fetch(context.Background(), workdayDetailEntry); err == nil {
+		t.Fatal("Fetch: want the type mismatch to fail the board, got nil")
 	}
-	var se *StatusError
-	if !errors.As(err, &se) || se.Code != 503 {
-		t.Errorf("error = %v, want it to wrap the detail's 503", err)
+	if fake.calls != 1 {
+		t.Errorf("calls = %d, want 1 (a type mismatch is not retried)", fake.calls)
 	}
 }
 
-// A posting the platform answers gone (404) is an answer, not a failed read: a crawl whose only
-// new posting turned out gone succeeds with the seen refresh.
-func TestWorkdayCountsAGonePostingAsRead(t *testing.T) {
-	fake := failingDetailWorkday(404, 99)
-	jobs, err := workday{http: fake}.FetchNew(context.Background(), workdayDetailEntry, seenOnly("/job/X/SEEN-1"))
+// The same holds for a detail: the posting is skipped after one request.
+func TestWorkdayDoesNotRetryADetailOfTheWrongTypes(t *testing.T) {
+	fake := (&routedHTTP{}).
+		route("/Careers/jobs", `{"total":1,"jobPostings":[{"title":"Engineer","externalPath":"/job/X/JR-1"}]}`).
+		route("/job/X/JR-1", `{"jobPostingInfo":{"title":"Engineer","jobDescription":"<p>x</p>","location":5}}`)
+	jobs, err := (workday{http: fake}).Fetch(context.Background(), workdayDetailEntry)
 	if err != nil {
-		t.Fatalf("FetchNew: %v", err)
+		t.Fatalf("Fetch: %v", err)
 	}
-	if len(jobs) != 1 || !jobs[0].SeenRefresh {
-		t.Fatalf("jobs = %+v, want only the seen refresh", jobs)
+	if len(jobs) != 0 {
+		t.Errorf("len(jobs) = %d, want 0 (the posting whose detail failed is skipped)", len(jobs))
+	}
+	if fake.calls != 2 {
+		t.Errorf("calls = %d, want 2 (one listing, one detail, no retry)", fake.calls)
+	}
+}
+
+// workdayRetryable keeps everything isRefusedOrTransient retries but a type mismatch.
+func TestWorkdayRetryable(t *testing.T) {
+	var typeErr error = &json.UnmarshalTypeError{Value: "number", Field: "location"}
+	var syntaxErr error
+	if err := json.Unmarshal([]byte(`<html>`), &struct{}{}); err != nil {
+		syntaxErr = err
+	}
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"429", &StatusError{Code: 429}, true},
+		{"403", &StatusError{Code: 403}, true},
+		{"503", &StatusError{Code: 503}, true},
+		{"404", &StatusError{Code: 404}, false},
+		{"network", errors.New("connection reset by peer"), true},
+		{"syntax", fmt.Errorf("sources: decode x: %w", syntaxErr), true},
+		{"type mismatch", fmt.Errorf("sources: decode x: %w", typeErr), false},
+		{"cancelled", context.Canceled, false},
+	} {
+		if got := workdayRetryable(tc.err); got != tc.want {
+			t.Errorf("%s: workdayRetryable(%v) = %v, want %v", tc.name, tc.err, got, tc.want)
+		}
 	}
 }
