@@ -14,10 +14,21 @@ const mock = vi.hoisted(() => ({
   updateSpecializations: vi.fn(),
 }));
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore: mock }));
+// What GET /dictionary/title answers for the titles these tests type.
+const readings: Record<string, { category?: string; seniority?: string }> = {
+  'Senior Product Manager': { category: 'product', seniority: 'senior' },
+  'Technical Product Manager': { category: 'product' },
+  'Senior Backend Engineer': { category: 'backend', seniority: 'senior' },
+  'Senior SOC Analyst': { category: 'security', seniority: 'senior' },
+  'Product Lead': { category: 'product' },
+};
+const apiMock = vi.hoisted(() => ({ readTitle: vi.fn() }));
+vi.mock('#lib/api.js', () => ({ api: apiMock }));
 
 beforeEach(() => {
   mock.updateSeniorities.mockReset().mockResolvedValue({});
   mock.updateSpecializations.mockReset().mockResolvedValue({});
+  apiMock.readTitle.mockReset().mockImplementation(async (q: string) => readings[q] ?? {});
 });
 afterEach(cleanup);
 
@@ -71,6 +82,54 @@ describe('profile specialization discovery', () => {
   it('does not offer an unfiltered job link when no specialization is selected', () => {
     render(RoleCard, { profile: { ...profile, specializations: [] } });
     expect(screen.queryByRole('link', { name: 'Find jobs in these specializations' })).toBeNull();
+  });
+});
+
+describe('profile roles from a typed job title', () => {
+  const label = (value: string) => CATEGORY_OPTIONS.find((o) => o.value === value)?.label ?? value;
+  const type = (query: string) => fireEvent.input(screen.getByRole('textbox'), { target: { value: query } });
+
+  it.each([
+    ['Senior Product Manager', 'product'],
+    ['Technical Product Manager', 'product'],
+    ['Senior Backend Engineer', 'backend'],
+    ['Senior SOC Analyst', 'security'],
+  ])('offers the specialization the title dictionary files %s under', async (query, value) => {
+    render(RoleCard, { profile });
+    await type(query);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: label(value) })).toBeTruthy());
+    expect(apiMock.readTitle).toHaveBeenCalledWith(query, expect.any(AbortSignal));
+  });
+
+  it('does not offer an unrelated specialization one typo away from a common title', async () => {
+    render(RoleCard, { profile });
+    await type('Product Lead');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: label('product') })).toBeTruthy());
+    expect(screen.queryByRole('button', { name: label('manufacturing') })).toBeNull();
+
+    await type('CPO');
+    await vi.waitFor(() => expect(apiMock.readTitle).toHaveBeenCalledWith('CPO', expect.any(AbortSignal)));
+    for (const typo of ['hardware', 'finance', 'operations']) {
+      expect(screen.queryByRole('button', { name: label(typo) })).toBeNull();
+    }
+  });
+
+  it('offers the level the title states, still after the specialization is picked', async () => {
+    render(RoleCard, { profile });
+    await type('Senior Product Manager');
+    const addLevel = format(messages.en.addTitleLevel, { level: 'Senior' });
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: addLevel })).toBeTruthy());
+    await fireEvent.click(screen.getByRole('button', { name: label('product') }));
+    expect(mock.updateSpecializations).toHaveBeenCalledWith(['network_engineering', 'it_support', 'product']);
+    await fireEvent.click(screen.getByRole('button', { name: addLevel }));
+    expect(mock.updateSeniorities).toHaveBeenCalledWith(['senior']);
+  });
+
+  it('offers no level the profile already states', async () => {
+    render(RoleCard, { profile: { ...profile, seniorities: ['senior'] } });
+    await type('Senior Product Manager');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: label('product') })).toBeTruthy());
+    expect(screen.queryByText(messages.en.titleLevel)).toBeNull();
   });
 });
 

@@ -27,7 +27,10 @@ export const messages = defineMessages(
       'PDF with selectable text, up to {max} MB · adds new skills to your profile; the file is stored to score its readiness.',
     roles: 'Roles',
     searchRoles: 'Search by job title or specialization',
-    rolesHint: 'Try a job title such as SOC Analyst, Cloud Engineer or Helpdesk to find its specialization.',
+    rolesHint:
+      'Specializations are broad areas, not exact titles. Type a job title such as Senior Product Manager or SOC Analyst to find the one its jobs are filed under.',
+    titleLevel: 'Level in this title:',
+    addTitleLevel: 'Add the {level} level',
     findRoleJobs: 'Find jobs in these specializations',
     deleteCvTitle: 'Delete your CV?',
     deleteCvDescription: 'Removes the stored file and its parsed profile. Your contact info stays.',
@@ -70,7 +73,10 @@ export const messages = defineMessages(
         'PDF с текстовым слоем, до {max} МБ · добавляет новые навыки в профиль. Файл сохраняется для оценки готовности резюме.',
       roles: 'Роли',
       searchRoles: 'Поиск по должности или специализации',
-      rolesHint: 'Введите должность, например SOC Analyst, Cloud Engineer или Helpdesk, чтобы найти специализацию.',
+      rolesHint:
+        'Специализации — это широкие направления, а не точные должности. Введите должность, например Senior Product Manager или SOC Analyst, чтобы найти направление, к которому относятся такие вакансии.',
+      titleLevel: 'Уровень в этой должности:',
+      addTitleLevel: 'Добавить уровень {level}',
       findRoleJobs: 'Найти вакансии по этим специализациям',
       deleteCvTitle: 'Удалить резюме?',
       deleteCvDescription:

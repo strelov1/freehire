@@ -26006,6 +26006,21 @@ func (s *ReactivateMentorProfileOK) SetData(val MentorshipOwnMentor) {
 }
 
 // A single item: `{"data": ...}`.
+type ReadTitleOK struct {
+	Data TitleReading `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ReadTitleOK) GetData() TitleReading {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ReadTitleOK) SetData(val TitleReading) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
 type RecallApplicationMailOK struct {
 	Data MailRecallResult `json:"data"`
 }
@@ -33389,6 +33404,35 @@ func (s *TimelineMeta) SetTo(val time.Time) {
 // SetCount sets the value of Count.
 func (s *TimelineMeta) SetCount(val int64) {
 	s.Count = val
+}
+
+// How the title dictionary reads a job title: the values postings with that title are filed under.
+// Ref: #/components/schemas/TitleReading
+type TitleReading struct {
+	// The specialization, as a `category` filter value. Absent when the title names none.
+	Category OptString `json:"category"`
+	// The level the title states, as a `seniority` filter value. Absent when it states none.
+	Seniority OptString `json:"seniority"`
+}
+
+// GetCategory returns the value of Category.
+func (s *TitleReading) GetCategory() OptString {
+	return s.Category
+}
+
+// GetSeniority returns the value of Seniority.
+func (s *TitleReading) GetSeniority() OptString {
+	return s.Seniority
+}
+
+// SetCategory sets the value of Category.
+func (s *TitleReading) SetCategory(val OptString) {
+	s.Category = val
+}
+
+// SetSeniority sets the value of Seniority.
+func (s *TitleReading) SetSeniority(val OptString) {
+	s.Seniority = val
 }
 
 // Ref: #/components/schemas/ToolJob

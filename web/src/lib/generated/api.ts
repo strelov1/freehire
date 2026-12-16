@@ -940,6 +940,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dictionary/title": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the specialization and level a job title names.
+         * @description Reads a job title with the dictionary that files postings: `Senior Product Manager` is
+         *     the `product` specialization at the `senior` level. Either field is absent when the
+         *     title does not name it; the dictionary never guesses. Runs no search and no model, so it
+         *     answers per keystroke. A blank `q` answers with neither field; a `q` over 200 characters
+         *     is a 400.
+         */
+        get: operations["readTitle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/email-prefs": {
         parameters: {
             query?: never;
@@ -11824,6 +11848,13 @@ export interface components {
             /** Format: int64 */
             count: number;
         };
+        /** @description How the title dictionary reads a job title: the values postings with that title are filed under. */
+        TitleReading: {
+            /** @description The specialization, as a `category` filter value. Absent when the title names none. */
+            category?: string;
+            /** @description The level the title states, as a `seniority` filter value. Absent when it states none. */
+            seniority?: string;
+        };
         ToolJob: {
             public_slug: string;
             title: string;
@@ -14210,6 +14241,48 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["DictionaryGapRecorded"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readTitle: {
+        parameters: {
+            query?: {
+                /** @description The job title as typed. (e.g. `Senior Product Manager`) */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "category": "product",
+                     *         "seniority": "senior"
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: components["schemas"]["TitleReading"];
                     };
                 };
             };

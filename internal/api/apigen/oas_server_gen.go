@@ -2082,6 +2082,15 @@ type Handler interface {
 	//
 	// POST /me/mentorship/profile/reactivate
 	ReactivateMentorProfile(ctx context.Context) (*ReactivateMentorProfileOK, error)
+	// ReadTitle implements readTitle operation.
+	//
+	// Reads a job title with the dictionary that files postings: `Senior Product Manager` is the `product`
+	// specialization at the `senior` level. Either field is absent when the title does not name it; the
+	// dictionary never guesses. Runs no search and no model, so it answers per keystroke. A blank `q`
+	// answers with neither field; a `q` over 200 characters is a 400.
+	//
+	// GET /dictionary/title
+	ReadTitle(ctx context.Context, params ReadTitleParams) (*ReadTitleOK, error)
 	// RecallApplicationMail implements recallApplicationMail operation.
 	//
 	// For an application whose mail arrived before you connected an inbox, or that a sync missed. Runs an

@@ -315,6 +315,7 @@ const (
 	PutResumeContactsOperation                  OperationName = "PutResumeContacts"
 	RateSupportSessionOperation                 OperationName = "RateSupportSession"
 	ReactivateMentorProfileOperation            OperationName = "ReactivateMentorProfile"
+	ReadTitleOperation                          OperationName = "ReadTitle"
 	RecallApplicationMailOperation              OperationName = "RecallApplicationMail"
 	RecordApplicationFollowUpOperation          OperationName = "RecordApplicationFollowUp"
 	RecordDictionaryGapOperation                OperationName = "RecordDictionaryGap"

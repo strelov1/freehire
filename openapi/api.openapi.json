@@ -3390,6 +3390,68 @@
         }
       }
     },
+    "/dictionary/title": {
+      "get": {
+        "operationId": "readTitle",
+        "summary": "Read the specialization and level a job title names.",
+        "description": "Reads a job title with the dictionary that files postings: `Senior Product Manager` is\nthe `product` specialization at the `senior` level. Either field is absent when the\ntitle does not name it; the dictionary never guesses. Runs no search and no model, so it\nanswers per keystroke. A blank `q` answers with neither field; a `q` over 200 characters\nis a 400.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "The job title as typed. (e.g. `Senior Product Manager`)",
+            "schema": {
+              "type": "string"
+            },
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TitleReading"
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                },
+                "example": {
+                  "data": {
+                    "category": "product",
+                    "seniority": "senior"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Search"
+        ],
+        "security": [
+          {}
+        ]
+      }
+    },
     "/email-prefs": {
       "get": {
         "operationId": "getEmailPrefs",
@@ -41222,6 +41284,20 @@
             "format": "int64"
           }
         }
+      },
+      "TitleReading": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "The specialization, as a `category` filter value. Absent when the title names none."
+          },
+          "seniority": {
+            "type": "string",
+            "description": "The level the title states, as a `seniority` filter value. Absent when it states none."
+          }
+        },
+        "description": "How the title dictionary reads a job title: the values postings with that title are filed under."
       },
       "ToolJob": {
         "type": "object",
