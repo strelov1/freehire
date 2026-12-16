@@ -62,4 +62,20 @@ jobs:
           GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN || github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+          DEP_NAMES: ${{ steps.metadata.outputs.dependency-names }}
+        # design-system, web and extension must declare the same version of every package
+        # whose types cross the design system's link: boundary (scripts/check-shared-deps.mjs
+        # prints that list). Dependabot bumps each manifest alone, so merging one of those
+        # turns main's push Lint red, and autodeploy stops at a red commit. Such a PR stays
+        # open; dependabot-stuck.yml hands it on after a day, to bump all three together.
+        run: |
+          names=",${DEP_NAMES// /},"
+          for shared in @lucide/svelte svelte; do
+            case "$names" in
+              *",$shared,"*)
+                echo "::notice::$shared must move in design-system, web and extension together; not auto-merging."
+                exit 0
+                ;;
+            esac
+          done
+          gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
