@@ -6590,28 +6590,6 @@ curl "https://freehire.me/api/v1/me/auto-apply" -H "Authorization: Bearer $FREEH
 }
 ```
 
-### `POST /me/auto-apply/{queueId}/review`
-
-**Auth:** Session or API key
-
-Records the approve or decline decision for a tailored queue entry.
-
-**Path parameters**
-
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `queueId` | string | yes |  |
-
-**Body**
-
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `decision` | string | no | `approved` or `declined`. |
-
-```bash
-curl -X POST "https://freehire.me/api/v1/me/auto-apply/<queueId>/review" -H "Authorization: Bearer $FREEHIRE_API_KEY"
-```
-
 ## Autofill
 
 ### `GET /me/autofill-profile`
