@@ -646,3 +646,110 @@ func TestInsightsGrowthCountsExistenceNotDiscovery(t *testing.T) {
 		}
 	})
 }
+
+// TestInsightsRollupsExcludePrivatePostings plants one public and one private (pasted
+// JD) posting that are identical in every facet, then asserts that each public rollup
+// counts exactly one of them. Reverting the NOT is_private clause of any Compute
+// statement below makes its assertion read 2.
+func TestInsightsRollupsExcludePrivatePostings(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+	truncate(t, pool)
+
+	seed := insightSeed{category: "backend", seniority: "senior", skills: []string{"go"}, countries: []string{"de"}, createdAgo: 3}
+	seedInsightsJob(t, ctx, q, pool, "pub", seed)
+	seedInsightsJob(t, ctx, q, pool, "priv", seed)
+	if _, err := pool.Exec(ctx, `UPDATE jobs SET is_private = true, source = 'pasted' WHERE external_id = 'priv'`); err != nil {
+		t.Fatalf("mark private: %v", err)
+	}
+	for _, ext := range []string{"pub", "priv"} {
+		var id int64
+		if err := pool.QueryRow(ctx, `SELECT id FROM jobs WHERE external_id = $1`, ext).Scan(&id); err != nil {
+			t.Fatalf("job id %s: %v", ext, err)
+		}
+		seedJobViews(t, pool, id, 2, 1, 1)
+	}
+
+	prev := windowStart()
+	rebuildRoles(t, ctx, q, prev)
+	rebuildRoleCountries(t, ctx, q, prev)
+	if err := q.DeleteAllInsightsSkillStats(ctx); err != nil {
+		t.Fatalf("delete skills: %v", err)
+	}
+	for name, rebuild := range map[string]func(context.Context, pgtype.Timestamptz) (int64, error){
+		"skills global":      materializeInsightsSkillStatsGlobal(q),
+		"skills by category": materializeInsightsSkillStatsByCategory(q),
+		"skills by country":  materializeInsightsSkillStatsByCountry(q),
+	} {
+		if _, err := rebuild(ctx, prev); err != nil {
+			t.Fatalf("rebuild %s: %v", name, err)
+		}
+	}
+	if err := q.DeleteAllInsightsVelocityDaily(ctx); err != nil {
+		t.Fatalf("delete velocity: %v", err)
+	}
+	if _, err := materializeInsightsVelocityDaily(q)(ctx); err != nil {
+		t.Fatalf("rebuild velocity: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM insights_company_stats`); err != nil {
+		t.Fatalf("delete company stats: %v", err)
+	}
+	if _, err := materializeInsightsCompanyStats(q)(ctx); err != nil {
+		t.Fatalf("rebuild company stats: %v", err)
+	}
+	rebuildViews(t, ctx, q)
+	if err := q.DeleteAllInsightsCompanyGrowth(ctx); err != nil {
+		t.Fatalf("delete company growth: %v", err)
+	}
+	if _, err := materializeInsightsCompanyGrowth(q)(ctx, prev); err != nil {
+		t.Fatalf("rebuild company growth: %v", err)
+	}
+	growth, _ := companyGrowth(t, ctx, q, "acme")
+	if err := q.DeleteAllJobDailyStats(ctx); err != nil {
+		t.Fatalf("delete daily stats: %v", err)
+	}
+	daily, err := q.ComputeJobDailyStats(ctx, pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true})
+	if err != nil {
+		t.Fatalf("compute daily stats: %v", err)
+	}
+	var dailyAdded int32
+	for _, r := range daily {
+		dailyAdded += r.Added
+	}
+
+	var companyOpen, companyAdded int
+	if err := pool.QueryRow(ctx,
+		`SELECT COALESCE(max(open), 0), COALESCE(sum(added), 0) FROM insights_company_stats WHERE company_slug = 'acme'`,
+	).Scan(&companyOpen, &companyAdded); err != nil {
+		t.Fatalf("read company stats: %v", err)
+	}
+	views, err := q.GetCompanyViews(ctx, "acme")
+	if err != nil {
+		t.Fatalf("get company views: %v", err)
+	}
+	velocityAdded, _ := velocitySum(t, ctx, q, "category", "backend")
+	cells := roleCountryCells(t, ctx, pool)
+
+	for _, c := range []struct {
+		name string
+		got  int64
+	}{
+		{"role global backend/senior open", int64(findRole(t, roles(t, ctx, q, ""), "backend", "senior").OpenCount)},
+		{"role de backend/senior open", int64(findRole(t, roles(t, ctx, q, "de"), "backend", "senior").OpenCount)},
+		{"role-country backend/de open", int64(cells["backend/de"].open)},
+		{"skill go global open", int64(findSkill(t, skills(t, ctx, q, "", ""), "go").OpenCount)},
+		{"skill go backend open", int64(findSkill(t, skills(t, ctx, q, "backend", ""), "go").OpenCount)},
+		{"skill go de open", int64(findSkill(t, skills(t, ctx, q, "", "de"), "go").OpenCount)},
+		{"velocity backend added", int64(velocityAdded)},
+		{"company acme open", int64(companyOpen)},
+		{"company acme added", int64(companyAdded)},
+		{"company acme views", views.Views},
+		{"company growth acme open_count", int64(growth.openCount)},
+		{"job daily stats added", int64(dailyAdded)},
+	} {
+		if c.got != 1 {
+			t.Errorf("%s = %d, want 1 (the private posting must not count)", c.name, c.got)
+		}
+	}
+}

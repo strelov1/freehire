@@ -35,7 +35,7 @@
         We use Google Analytics and PostHog to understand usage.
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- internal route via resolve() -->
         <a href={resolve('/privacy')} class="underline underline-offset-2 transition-colors hover:text-foreground">
-          Learn more
+          Read our privacy policy
         </a>
       </p>
       <div class="flex justify-end gap-2">

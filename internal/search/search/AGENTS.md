@@ -13,6 +13,10 @@ Read [Always true](AGENT-REFERENCE.md#always-true) before work involving this to
 
 Read [Adding a filterable attribute](AGENT-REFERENCE.md#adding-a-filterable-attribute) before work involving this topic.
 
+## Adding a document field
+
+Read [Adding a document field](ADDING-A-DOCUMENT-FIELD.md) before a rebuild that adds or replaces an indexed field.
+
 ## Adding a sortable attribute
 
 Read [Adding a sortable attribute](AGENT-REFERENCE.md#adding-a-sortable-attribute) before work involving this topic.

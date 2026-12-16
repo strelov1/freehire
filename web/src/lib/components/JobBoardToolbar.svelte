@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { CircleAlert, Search, X as XIcon } from '@lucide/svelte';
-  import { cn } from '#lib/ui/index.js';
+  import { CircleAlert, Plus, Search, X as XIcon } from '@lucide/svelte';
+  import { Button, cn } from '#lib/ui/index.js';
   import { BOARD_COLUMNS, parseBoardSort, type BoardColumnId, type BoardSort } from '#lib/board.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { format, t } from '#lib/i18n/t.js';
@@ -8,7 +8,8 @@
   import { messages } from './JobBoard.messages';
 
   // The tracking board's toolbar: the search over both views, "needs attention", the sort,
-  // and the stage (the visible column on the board, a filter on the list).
+  // the stage (the visible column on the board, a filter on the list), and adding an
+  // application made outside freehire.
   let {
     searchInput = $bindable(),
     filters,
@@ -22,6 +23,7 @@
     filtering,
     matched,
     total,
+    onAdd,
   }: {
     searchInput: HTMLInputElement | undefined;
     filters: UrlSyncedState<{ q: string; attention: boolean; stage: string; sort: BoardSort }>;
@@ -35,6 +37,7 @@
     filtering: boolean;
     matched: number;
     total: number;
+    onAdd: () => void;
   } = $props();
 
   const s = $derived(t(messages, locale()));
@@ -72,7 +75,7 @@
       </button>
     {/if}
   </div>
-  <div class="flex w-full items-center gap-2 sm:w-auto">
+  <div class="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
     <button
       type="button"
       aria-label={s.needsAttention}
@@ -134,4 +137,10 @@
       >{format(s.matchedOfTotal, { matched: String(matched), total: String(total) })}</span
     >
   {/if}
+  <!-- The page's forward action, so the one primary button here. Icon-only on a phone, where
+       the row it shares with the sort and the stage has no room for the label. -->
+  <Button variant="primary" size="sm" onclick={onAdd} aria-label={s.addApplication} class="ml-auto gap-1.5">
+    <Plus class="size-4" aria-hidden="true" />
+    <span class="hidden sm:inline">{s.addApplication}</span>
+  </Button>
 </div>
