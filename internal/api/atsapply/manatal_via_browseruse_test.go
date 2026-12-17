@@ -182,6 +182,29 @@ func TestManatalSalaryIsNeverDrafted(t *testing.T) {
 	}
 }
 
+// A notice period the select does not offer stays the candidate's to correct. Neither model
+// path may answer it: drafting would invent one, and mapping the stated "14 days" onto the
+// offered options would round it to a duration the candidate never gave.
+func TestManatalNoticePeriodNeverReachesTheModel(t *testing.T) {
+	notice := mergedField(t, mergedFromAPIOnly(loadManatalForm(t)), applyform.ManatalNoticePeriodID)
+	topic, _ := bankTopicKeyForTest(t, questionText(notice))
+	drafter := &fakeDrafter{answer: "10 days", ok: true}
+
+	for name, answers := range map[string]map[string]string{
+		"stated in the profile": {"notice_period": "14 days"},
+		"stated and banked":     {"notice_period": "14 days", topic: "14 days"},
+		"unstated":              {},
+	} {
+		plan, err := ResolveWithDrafting(t.Context(), []MergedField{notice}, answers, drafter, GroundingContext{}, false, nil, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(plan.Fields) != 0 || len(drafter.calls) != 0 {
+			t.Errorf("%s: plan = %+v after drafter calls %v; want it parked with no model call", name, plan.Fields, drafter.calls)
+		}
+	}
+}
+
 // The terms box is the condition of applying: ticked from the candidate's standing consent,
 // and left to the candidate without it.
 func TestManatalTermsBoxTicksFromThePrivacyConsent(t *testing.T) {
