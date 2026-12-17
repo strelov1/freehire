@@ -132,8 +132,22 @@ func (c *Client) GetStream(ctx context.Context, url, accept string, fn func(io.R
 // choose their decoder: moego/json, which matches encoding/json's values and errors, an empty
 // body included (io.EOF, which do retries).
 func decodeJSON(r io.Reader, v any) error {
-	return json.NewDecoder(r).Decode(v)
+	// Read in full before v is touched: see bodyReadError.
+	body, err := io.ReadAll(r)
+	if err != nil {
+		return bodyReadError{err}
+	}
+	return json.NewDecoder(bytes.NewReader(body)).Decode(v)
 }
+
+// bodyReadError is a failed read of a response body that its decoder reads in full before it
+// decodes anything, so the caller's target is still untouched. Client.do retries such a read when
+// the network broke it off. A streaming decoder (XML) has already filled part of the target by
+// then, and a retry would decode the next answer on top of it, so its reads are never wrapped.
+type bodyReadError struct{ err error }
+
+func (e bodyReadError) Error() string { return e.err.Error() }
+func (e bodyReadError) Unwrap() error { return e.err }
 
 // GetJSON fetches url and decodes its JSON body into v.
 func (c *Client) GetJSON(ctx context.Context, url string, v any) error {
@@ -502,12 +516,16 @@ func (c *Client) do(ctx context.Context, r request) error {
 				// content at all" — indistinguishable from a dropped connection, and
 				// never returned for a malformed-but-present body — so it gets the same
 				// retry chance a 5xx does instead of failing the request outright.
-				// A read the network broke off after the headers (a reset, or the client
-				// timeout mid-body) is the same dropped connection, so it is retried too
-				// while the caller's context lives. A body cut short with no network error
-				// is io.ErrUnexpectedEOF, which a malformed body also yields: still fatal.
+				// A body read the network broke off after the headers (a reset, or the
+				// client timeout mid-body) is the same dropped connection, retried while
+				// nothing was decoded yet (bodyReadError), the context lives and the egress
+				// is the direct one (the refusal fallback keeps its one turn). A body cut
+				// short with no network error is io.ErrUnexpectedEOF, which a malformed body
+				// also yields: still fatal.
+				var readErr bodyReadError
 				var netErr net.Error
-				if errors.Is(err, io.EOF) || (errors.As(err, &netErr) && ctx.Err() == nil) {
+				brokenOff := errors.As(err, &readErr) && errors.As(err, &netErr)
+				if errors.Is(err, io.EOF) || (brokenOff && direct && ctx.Err() == nil) {
 					lastErr = decodeErr
 					continue
 				}

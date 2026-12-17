@@ -5,6 +5,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -75,6 +77,27 @@ func partialJSON(w http.ResponseWriter) {
 	}
 }
 
+// resetMidBody answers 200 with a Content-Length the body never reaches, then closes the
+// connection with a reset once the client has had time to read the headers.
+func resetMidBody(t *testing.T, w http.ResponseWriter, partial string) {
+	t.Helper()
+	w.Header().Set("Content-Length", "1000")
+	_, _ = w.Write([]byte(partial))
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush()
+	}
+	time.Sleep(50 * time.Millisecond)
+	conn, _, err := http.NewResponseController(w).Hijack()
+	if err != nil {
+		t.Errorf("hijack: %v", err)
+		return
+	}
+	if tcp, ok := conn.(*net.TCPConn); ok {
+		_ = tcp.SetLinger(0) // close with a reset, not a FIN
+	}
+	_ = conn.Close()
+}
+
 func TestClientRetriesABodyTheConnectionResetMidRead(t *testing.T) {
 	// A reset after the headers fails inside decode, not client.Do; it is the same dropped
 	// connection a failed Do is, so it must be retried rather than fail the request.
@@ -84,17 +107,7 @@ func TestClientRetriesABodyTheConnectionResetMidRead(t *testing.T) {
 			_, _ = w.Write([]byte(`{"ok":true}`))
 			return
 		}
-		partialJSON(w)
-		time.Sleep(50 * time.Millisecond) // let the client read the headers first
-		conn, _, err := http.NewResponseController(w).Hijack()
-		if err != nil {
-			t.Errorf("hijack: %v", err)
-			return
-		}
-		if tcp, ok := conn.(*net.TCPConn); ok {
-			_ = tcp.SetLinger(0) // close with a reset, not a FIN
-		}
-		_ = conn.Close()
+		resetMidBody(t, w, `{"ok":`)
 	}))
 	defer srv.Close()
 
@@ -189,5 +202,85 @@ func TestClientMalformedBodyIsNotRetried(t *testing.T) {
 	}
 	if attempts != 1 {
 		t.Errorf("attempts = %d, want 1 (malformed body must not be retried)", attempts)
+	}
+}
+
+func TestClientRetryOfABrokenJSONBodyStartsFromAnEmptyTarget(t *testing.T) {
+	// Items the broken answer carried before the reset must not survive into the retry's.
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if attempts.Add(1) > 1 {
+			_, _ = w.Write([]byte(`{"items":[1,2,3]}`))
+			return
+		}
+		resetMidBody(t, w, `{"items":[1,2,`)
+	}))
+	defer srv.Close()
+
+	c := &Client{httpClient: srv.Client(), maxRetries: 2}
+	var out struct {
+		Items []int `json:"items"`
+	}
+	if err := c.GetJSON(context.Background(), srv.URL, &out); err != nil {
+		t.Fatalf("GetJSON: %v", err)
+	}
+	if !slices.Equal(out.Items, []int{1, 2, 3}) {
+		t.Errorf("items = %v, want [1 2 3]", out.Items)
+	}
+}
+
+func TestClientDoesNotRetryABrokenXMLBody(t *testing.T) {
+	// encoding/xml fills the target as it streams, so a retry would decode the next answer on top
+	// of the items the broken one left: an XML body the network broke off fails at once.
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempts.Add(1)
+		resetMidBody(t, w, `<feed><item>1</item><item>`)
+	}))
+	defer srv.Close()
+
+	c := &Client{httpClient: srv.Client(), maxRetries: 2}
+	var out struct {
+		Items []string `xml:"item"`
+	}
+	if err := c.GetXML(context.Background(), srv.URL, &out); err == nil {
+		t.Fatal("expected an error for a broken XML body")
+	}
+	if attempts.Load() != 1 {
+		t.Errorf("attempts = %d, want 1", attempts.Load())
+	}
+}
+
+func TestClientDoesNotRetryABrokenBodyOnTheRefusalEgress(t *testing.T) {
+	// The refusal fallback gets one turn; a body it fails to deliver does not buy it another.
+	direct := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer direct.Close()
+	var viaFallback atomic.Int32
+	fallback := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		viaFallback.Add(1)
+		resetMidBody(t, w, `{"ok":`)
+	}))
+	defer fallback.Close()
+	fallbackURL, err := url.Parse(fallback.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refusal := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		r = r.Clone(r.Context())
+		r.URL.Host = fallbackURL.Host
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+
+	c := &Client{httpClient: direct.Client(), refusalClient: refusal, maxRetries: 2}
+	var out struct {
+		OK bool `json:"ok"`
+	}
+	if err := c.GetJSON(context.Background(), direct.URL, &out); err == nil {
+		t.Fatal("expected an error when the fallback's body breaks off")
+	}
+	if viaFallback.Load() != 1 {
+		t.Errorf("fallback attempts = %d, want 1", viaFallback.Load())
 	}
 }
