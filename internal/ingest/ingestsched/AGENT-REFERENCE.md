@@ -41,17 +41,27 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   `Persistent=true` behaviour reproduced deliberately, which is why the scheduler's own
   timer sets `Persistent=false`.
 - **The shard COUNT comes from run state, not from the override.** `Reconcile` creates one
-  row per shard, so the rows ARE the count. Reading `ingest_schedule.shards` instead is a
-  second source for one fact, and an integration test caught them disagreeing (24 rows
-  materialised, `Shards = 1` claimed) before the code ever ran.
-- **Change a shard count with the scheduler stopped and no run of the provider claimed.** A
-  tick reconciles from the settings it read when it started, so a tick that read the old
-  count deletes the new unclaimed rows as surplus, and the next tick recreates them due at
-  once: a stagger seeded in the same transaction is lost. The reaper names the unit from the
-  CURRENT row count (`unitName`), so a run launched under the old count is looked up under
-  the new name, found missing, and released while it still crawls. Stop
-  `freehire-ingest-scheduler.timer` on operator, wait for its service to go inactive, change
-  the rows, then start the timer.
+  row per shard, so from then on the rows ARE the count, and a claim, a preview and the
+  report read them. Reading `ingest_schedule.shards` instead is a second source for one
+  fact, and an integration test caught them disagreeing (24 rows materialised, `Shards = 1`
+  claimed) before the code ever ran. The reconcile is the one write that reads the
+  override's count, and it reads INSIDE its own statements, never from the tick's settings:
+  a tick holds the count it read when it started, and that can be older than the schedule. Passed
+  in, a stale low count deletes the unclaimed rows an operator just seeded for a raise (the
+  next tick recreates them due at once, so the stagger is gone), and a stale high one
+  recreates rows an operator just dropped. One statement is one snapshot, so a count and
+  its rows written in one transaction are seen whole or not at all, and a shard count may
+  change while the scheduler runs.
+- **A run keeps the shard count it was CLAIMED with.** `ClaimDue*Runs` stamps it in
+  `ingest_run_state.claimed_shards` and `RecordRunFinish` clears it. The count names the run:
+  `--shard=i/n`, and the unit's `-<i>` suffix when n > 1 (`unitName`). The in-flight queries
+  read the stamp back instead of recounting rows, because a recount after a count change
+  names a unit that never existed; systemd answers "not found", `Finished` reads that as a
+  clean end, and the claim is released while the crawl still runs, its finish lost and a
+  second launch free to overlap it. Heavy or light pool membership of an in-flight run
+  follows the stamp too, so a run stays in the pool whose budget it was claimed against.
+  `ingest_schedule.heavy` is still read live. A claimed row with no stamp was claimed by a
+  binary older than the column and falls back to the row count.
 - **A disabled provider's run state is DELETED, not left idle.** Keeping the row would leave
   a months-old `next_due_at` that fires the instant it is re-enabled, and it would force an
   `enabled` predicate into the claim query that it does not otherwise need.
@@ -62,7 +72,9 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   occupy a slot forever and the fleet would saturate permanently after `Cap` launches — with
   every check green and exit code 0. That is why `Launch` does NOT pass `--collect`:
   systemd already collects a SUCCESSFUL transient unit, and that absence is how the reaper
-  reads success, while a failed one lingers long enough for its exit code to be read.
+  reads success, while a failed one lingers long enough for its exit code to be read. The
+  absence is also why the unit it asks about must be exactly the one launched: see the
+  claimed shard count above.
 - **During cutover there are TWO concurrency ceilings and they cannot see each other.** The
   static units go through `ingest-slot.sh`'s 10 flock slots; the scheduler's transient units
   bypass it and obey `INGEST_SCHEDULER_CAP`. A half-cut-over fleet can run 20 crawls on a
@@ -111,9 +123,10 @@ and calls `Scheduler.Tick`:
 2. Partition: disabled (a decision), unmanaged (a rollout state — reported SEPARATELY,
    because during cutover it holds ~226 providers and would bury the two genuinely off),
    refused (a key the gate rejected), schedulable.
-3. `Repo.Reconcile` — one run-state row per shard, surplus shards dropped, providers absent
-   from the list forgotten. That last delete is the sweep `gen-ingest-timers.sh` promised in
-   its header and never actually had.
+3. `Repo.Reconcile` — one run-state row per shard (the count read from `ingest_schedule` by
+   the statement itself), surplus shards dropped, providers absent from the list forgotten.
+   That last delete is the sweep `gen-ingest-timers.sh` promised in its header and never
+   actually had.
 4. `Repo.InFlight` and the cap decide the budget. `DefaultCap` is 10 — `ingest-slot.sh`'s
    calibrated value, carried over unchanged so this change is about the mechanism and does
    not re-tune throughput at the same time.

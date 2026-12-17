@@ -20,7 +20,9 @@ WITH candidate AS (
            -- rows ARE the count; reading it from the override table instead would be a
            -- second source for one fact, and the two disagree for any provider whose rows
            -- exist while its override row does not. A subquery rather than a window
-           -- function, because FOR UPDATE may not be combined with one.
+           -- function, because FOR UPDATE may not be combined with one. The UPDATE below
+           -- records this count as claimed_shards: it names the run's unit, and every later
+           -- read of the run must use the number it was launched with.
            (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider)::int AS shards,
            COALESCE(s.cadence_sec, $1::int) AS cadence_sec,
            COALESCE(s.timeout_sec, $2::int) AS timeout_sec
@@ -48,6 +50,7 @@ WITH candidate AS (
 )
 UPDATE ingest_run_state rs
 SET claimed_at      = now(),
+    claimed_shards  = c.shards,
     last_started_at = now(),
     next_due_at     = now() + make_interval(secs => c.cadence_sec)
 FROM candidate c
@@ -148,6 +151,7 @@ WITH candidate AS (
 )
 UPDATE ingest_run_state rs
 SET claimed_at      = now(),
+    claimed_shards  = c.shards,
     last_started_at = now(),
     next_due_at     = now() + make_interval(secs => c.cadence_sec)
 FROM candidate c
@@ -223,38 +227,49 @@ func (q *Queries) DeleteRunStateForUnlistedProviders(ctx context.Context, provid
 }
 
 const deleteSurplusRunStateShards = `-- name: DeleteSurplusRunStateShards :exec
-DELETE FROM ingest_run_state
-WHERE provider = $1
-  AND shard > $2::int
-  AND claimed_at IS NULL
+DELETE FROM ingest_run_state rs
+WHERE rs.provider = $1
+  AND rs.shard > COALESCE(
+        (SELECT s.shards FROM ingest_schedule s WHERE s.provider = $1),
+        $2::int)
+  AND rs.claimed_at IS NULL
 `
 
 type DeleteSurplusRunStateShardsParams struct {
-	Provider string `json:"provider"`
-	Shards   int32  `json:"shards"`
+	Provider      string `json:"provider"`
+	DefaultShards int32  `json:"default_shards"`
 }
 
 // Drop the shards left over from a higher shard count.
+//
+// The count is read inside the statement, from ingest_schedule, for the reason
+// EnsureRunStateShards gives. Here the stale direction is the destructive one: a tick that
+// read its settings just before an operator raised a provider from 1 shard to 3 would
+// delete the rows 2 and 3 the operator seeded in the same transaction, with the stagger
+// they carry, as surplus. The next tick recreates them through EnsureRunStateShards, all
+// due at once, and the stagger is gone for good.
 //
 // A CLAIMED row is left alone. Deleting one would erase the scheduler's only record that a
 // crawl is still executing, so the fleet would under-count itself and launch past its cap —
 // and the surviving run would finish with nothing to report to. The row goes on the next
 // tick after it is reaped, which costs one minute and cannot lose a slot.
 func (q *Queries) DeleteSurplusRunStateShards(ctx context.Context, arg DeleteSurplusRunStateShardsParams) error {
-	_, err := q.db.Exec(ctx, deleteSurplusRunStateShards, arg.Provider, arg.Shards)
+	_, err := q.db.Exec(ctx, deleteSurplusRunStateShards, arg.Provider, arg.DefaultShards)
 	return err
 }
 
 const ensureRunStateShards = `-- name: EnsureRunStateShards :exec
 INSERT INTO ingest_run_state (provider, shard, next_due_at)
 SELECT $1, g, now()
-FROM generate_series(1, $2::int) AS g
+FROM generate_series(1, COALESCE(
+        (SELECT s.shards FROM ingest_schedule s WHERE s.provider = $1),
+        $2::int)) AS g
 ON CONFLICT (provider, shard) DO NOTHING
 `
 
 type EnsureRunStateShardsParams struct {
-	Provider string `json:"provider"`
-	Shards   int32  `json:"shards"`
+	Provider      string `json:"provider"`
+	DefaultShards int32  `json:"default_shards"`
 }
 
 // Materialise the (provider, 1..shards) rows a provider needs. ON CONFLICT DO NOTHING is
@@ -264,21 +279,33 @@ type EnsureRunStateShardsParams struct {
 // A new shard is due immediately. That is deliberate — a shard that has never run has no
 // schedule to respect, and the concurrency cap is what keeps a fresh 24-way provider from
 // taking the whole fleet at once.
+//
+// `shards` is what ingest_schedule says NOW, read inside this statement rather than handed
+// in: a tick reads its settings once, when it starts, so a count passed in can be older
+// than the schedule, and a tick still holding 3 would recreate, due at once, the rows an
+// operator dropped when lowering the count. One statement is one snapshot, so a count and
+// the rows an operator wrote with it in one transaction are seen whole or not at all. No
+// row means the default, passed as an argument for the reason UpsertIngestSchedule gives.
+// The series needs no bound of its own: the column's CHECK (1..64) is one, and a
+// hand-written UPDATE obeys it too.
 func (q *Queries) EnsureRunStateShards(ctx context.Context, arg EnsureRunStateShardsParams) error {
-	_, err := q.db.Exec(ctx, ensureRunStateShards, arg.Provider, arg.Shards)
+	_, err := q.db.Exec(ctx, ensureRunStateShards, arg.Provider, arg.DefaultShards)
 	return err
 }
 
 const listInFlightHeavyRuns = `-- name: ListInFlightHeavyRuns :many
 SELECT rs.provider,
        rs.shard,
-       (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider)::int AS shards,
+       run.shards,
        COALESCE(s.timeout_sec, $1::int) AS timeout_sec
 FROM ingest_run_state rs
 LEFT JOIN ingest_schedule s ON s.provider = rs.provider
+CROSS JOIN LATERAL (
+    SELECT COALESCE(rs.claimed_shards,
+                    (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider))::int AS shards
+) run
 WHERE rs.claimed_at IS NOT NULL
-  AND (COALESCE(s.heavy, false)
-       OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
+  AND (COALESCE(s.heavy, false) OR run.shards > 1)
 ORDER BY rs.claimed_at
 `
 
@@ -303,6 +330,17 @@ type ListInFlightHeavyRunsRow struct {
 // This is what replaces ingest-slot.sh's flock semaphore, HEAVY_SLOTS split included. 279
 // independent timers could not see each other, so the ceiling had to live in a wrapper
 // script; one scheduler can count — but only if it also notices when a run has ended.
+//
+// `shards` is the count the run was CLAIMED with (claimed_shards), not a recount of the
+// provider's rows. The reaper builds the run's unit name from it, and a unit systemd has
+// never heard of reads as "ended cleanly", so a count that moved after the launch — an
+// operator raising a provider from 1 shard to 3 — would name a unit that never existed and
+// release the claim while the crawl still runs. The pool is decided from the same recorded
+// count, so a run stays in the pool whose budget it was claimed against until it finishes.
+// (ingest_schedule.heavy is still read live: flipping it while a run is claimed moves that
+// run between pools until it ends.) A claimed row WITHOUT a count was claimed by a binary
+// that predates the column; for it the live row count is the best answer, and the one this
+// query gave before.
 func (q *Queries) ListInFlightHeavyRuns(ctx context.Context, defaultTimeoutSec int32) ([]ListInFlightHeavyRunsRow, error) {
 	rows, err := q.db.Query(ctx, listInFlightHeavyRuns, defaultTimeoutSec)
 	if err != nil {
@@ -331,13 +369,16 @@ func (q *Queries) ListInFlightHeavyRuns(ctx context.Context, defaultTimeoutSec i
 const listInFlightLightRuns = `-- name: ListInFlightLightRuns :many
 SELECT rs.provider,
        rs.shard,
-       (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider)::int AS shards,
+       run.shards,
        COALESCE(s.timeout_sec, $1::int) AS timeout_sec
 FROM ingest_run_state rs
 LEFT JOIN ingest_schedule s ON s.provider = rs.provider
+CROSS JOIN LATERAL (
+    SELECT COALESCE(rs.claimed_shards,
+                    (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider))::int AS shards
+) run
 WHERE rs.claimed_at IS NOT NULL
-  AND NOT (COALESCE(s.heavy, false)
-           OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
+  AND NOT (COALESCE(s.heavy, false) OR run.shards > 1)
 ORDER BY rs.claimed_at
 `
 
@@ -349,7 +390,8 @@ type ListInFlightLightRunsRow struct {
 }
 
 // The LIGHT pool's half of ListInFlightHeavyRuns: identical query, opposite gate. See that
-// query's header for why the fleet's claimed runs are counted apart by pool.
+// query's header for why the fleet's claimed runs are counted apart by pool, and why the
+// shard count is the one recorded at claim.
 func (q *Queries) ListInFlightLightRuns(ctx context.Context, defaultTimeoutSec int32) ([]ListInFlightLightRunsRow, error) {
 	rows, err := q.db.Query(ctx, listInFlightLightRuns, defaultTimeoutSec)
 	if err != nil {
@@ -573,6 +615,7 @@ func (q *Queries) PreviewDueLightRuns(ctx context.Context, arg PreviewDueLightRu
 const recordRunFinish = `-- name: RecordRunFinish :exec
 UPDATE ingest_run_state
 SET claimed_at       = NULL,
+    claimed_shards   = NULL,
     last_finished_at = now(),
     last_exit_code   = $1::int,
     last_error       = NULLIF($2::text, '')
@@ -588,7 +631,8 @@ type RecordRunFinishParams struct {
 
 // Store how a run ended and release its claim, so the row is claimable again at its next
 // due time. Clearing claimed_at here is what keeps the reclaim window for genuinely stuck
-// runs rather than for every run that took a while.
+// runs rather than for every run that took a while. The shard count the claim recorded goes
+// with it: it describes THAT run, and the next claim stamps its own.
 func (q *Queries) RecordRunFinish(ctx context.Context, arg RecordRunFinishParams) error {
 	_, err := q.db.Exec(ctx, recordRunFinish,
 		arg.ExitCode,
