@@ -329,3 +329,132 @@ func TestFounditIsARegisteredBoardlessAggregator(t *testing.T) {
 		t.Error("foundit should declare its sweep grace")
 	}
 }
+
+// founditgulf.com fixtures: trimmed from the live sitemaps and the seeker page of an Abu Dhabi
+// posting, read through the Scrapling tier on 2026-12-17.
+//
+//go:embed testdata/founditgulf
+var founditGulfFixtures embed.FS
+
+type founditGulfFake struct {
+	pages []string
+}
+
+const founditGulfXMLBase = "https://www.founditgulf.com/xmlsitemap/"
+
+func (f *founditGulfFake) GetStream(_ context.Context, u, _ string, fn func(io.Reader) error) error {
+	names := map[string]string{
+		founditGulfXMLBase + "sitemap-index.xml":           "index.xml",
+		founditGulfXMLBase + "active-jobs-sitemap0.xml.gz": "active0.xml",
+		founditGulfXMLBase + "active-jobs-sitemap1.xml.gz": "active1.xml",
+		founditGulfXMLBase + "todays-jobs-sitemap.xml.gz":  "today.xml",
+	}
+	name, ok := names[u]
+	if !ok {
+		return &StatusError{Method: "GET", Code: 404, URL: u}
+	}
+	body, err := founditGulfFixtures.ReadFile("testdata/founditgulf/" + name)
+	if err != nil {
+		panic(err)
+	}
+	if strings.HasPrefix(name, "active") {
+		var buf bytes.Buffer
+		zw := gzip.NewWriter(&buf)
+		_, _ = zw.Write(body)
+		_ = zw.Close()
+		body = buf.Bytes()
+	}
+	return fn(bytes.NewReader(body))
+}
+
+func (f *founditGulfFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
+	f.pages = append(f.pages, u)
+	if u != "https://www.founditgulf.com/seeker/job-details?id=70085676" {
+		return nil, &StatusError{Method: "GET", Code: 404, URL: u}
+	}
+	body, err := founditGulfFixtures.ReadFile("testdata/founditgulf/seeker_70085676.html")
+	if err != nil {
+		panic(err)
+	}
+	return html.Parse(bytes.NewReader(body))
+}
+
+func fastFounditGulf(f *founditGulfFake) foundit {
+	s := NewFounditGulf(f).(foundit)
+	s.limiter = nopWaiter{}
+	s.retryBackoff = time.Millisecond
+	return s
+}
+
+func TestFounditGulfReadsItsOwnHostAndTakesTheCountryFromTheSlug(t *testing.T) {
+	f := &founditGulfFake{}
+	s := fastFounditGulf(f)
+	if s.Provider() != "founditgulf" {
+		t.Fatalf("provider = %q", s.Provider())
+	}
+	postings, err := s.list(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[int64]string{}
+	for _, p := range postings {
+		got[p.id] = p.country
+	}
+	// 70133154 ends in "gulf", which names no country; 69868036 is listed in both active files.
+	want := map[int64]string{70132637: "kw", 70133154: "", 70154774: "qa", 70162626: "sa", 70085676: "ae", 69868036: "ae", 69856136: "eg"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("countries = %v, want %v", got, want)
+	}
+	jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(id string) bool { return id != "70085676" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.pages) != 1 || f.pages[0] != "https://www.founditgulf.com/seeker/job-details?id=70085676" {
+		t.Fatalf("page reads = %v", f.pages)
+	}
+	var read Job
+	for _, j := range jobs {
+		if !j.SeenRefresh {
+			read = j
+		}
+	}
+	if read.ExternalID != "70085676" || read.Location != "Abu Dhabi" || read.Company == "" || read.Description == "" {
+		t.Errorf("job = %+v", read)
+	}
+	if strings.Join(read.FallbackCountries, ",") != "ae" || !strings.HasPrefix(read.URL, "https://www.founditgulf.com/job/") {
+		t.Errorf("country/url = %v %q", read.FallbackCountries, read.URL)
+	}
+}
+
+func TestFounditGulfCountryFromTheSlugTail(t *testing.T) {
+	for slug, want := range map[string]string{
+		"cook-acme-ras-al-khaimah-1":       "ae",
+		"cook-acme-kuwait-city-2":          "kw",
+		"cook-acme-united-arab-emirates-3": "ae",
+		"cook-acme-khamis-mushait-4":       "sa",
+		"cook-acme-port-said-5":            "eg",
+		"cook-alshaya-group-gulf-6":        "",
+		"cook-acme-city-7":                 "",
+		"dubai-8":                          "ae",
+	} {
+		if got := founditGulfCountry("https://www.founditgulf.com/job/" + slug); got != want {
+			t.Errorf("%s = %q, want %q", slug, got, want)
+		}
+	}
+}
+
+func TestFounditGulfIsRegisteredBoardlessAggregatorOnTheScraplingTier(t *testing.T) {
+	s, ok := All(NewClient())["founditgulf"]
+	if !ok {
+		t.Fatal("founditgulf is not in sources.All")
+	}
+	if _, ok := s.(boardless); !ok {
+		t.Error("founditgulf should be boardless")
+	}
+	if _, ok := s.(aggregator); !ok {
+		t.Error("founditgulf should be an aggregator")
+	}
+	if g, ok := s.(interface{ SweepGrace() time.Duration }); !ok || g.SweepGrace() != founditSweepGrace {
+		t.Error("founditgulf should declare its sweep grace")
+	}
+}

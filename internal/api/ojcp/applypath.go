@@ -28,9 +28,8 @@ type Projector struct {
 	// It is a field so this package stays pure and one taxonomy build serves a whole page.
 	CanonicalURLProviders map[string]bool
 	// Submittable names the ATS providers this deployment can complete an application on
-	// without a person (fillProviders in internal/api/atsapply). Ashby and Workable join only
-	// where the cloud-agent fallback is enabled and funded. Lever is absent despite having a
-	// fill path: an invisible hCaptcha defeats it most of the time.
+	// without a person: atsapply.SubmittableProviders, which counts the cloud agent's
+	// providers only where that agent is enabled.
 	Submittable map[string]bool
 }
 
@@ -158,11 +157,10 @@ func demandsAnotherUpload(form *applyform.Form) bool {
 	return false
 }
 
-// isResumeUpload recognises the one file this system can actually supply. Ashby keys its
-// built-ins as `_systemfield_<name>`, so the prefix is stripped before comparing, as atsapply does.
+// isResumeUpload recognises the one file this system can actually supply, by the identifier
+// atsapply uploads the approved CV into (applyform.IsResumeID).
 func isResumeUpload(field applyform.Field) bool {
-	id := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(field.ID)), "_systemfield_")
-	return id == "resume" || id == "cv"
+	return applyform.IsResumeID(field.ID)
 }
 
 // requiredFieldNames lists what a candidate must supply for the application to be accepted:

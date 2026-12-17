@@ -6,14 +6,48 @@ import (
 	"testing"
 )
 
-func TestTheMuseProvider(t *testing.T) {
-	if got := NewTheMuse(nil).Provider(); got != "themuse" {
-		t.Errorf("Provider() = %q, want themuse", got)
-	}
+// The fixtures are trimmed from live themuse.com responses fetched 2026-12-17 through the
+// Scrapling http tier: the sitemap index cut to four of its 32 entries, two job sitemaps cut to a
+// few URLs (one a company page, one a posting the site answers 410 for), and posting pages (one remote, one with an hourly salary) cut to
+// their JobPosting block with the description shortened.
+
+const (
+	themuseIndexURL  = themuseSitemapURL
+	themuseJobs0URL  = "https://www.themuse.com/sitemaps/jobs-0.xml"
+	themuseJobs1URL  = "https://www.themuse.com/sitemaps/jobs-1.xml"
+	themuseBrexURL   = "https://www.themuse.com/jobs/brex/enterprise-risk-analytics-senior-analyst"
+	themuseHuntURL   = "https://www.themuse.com/jobs/huntress/soc-support-specialist-pacific-time-zone"
+	themuseGoneURL   = "https://www.themuse.com/jobs/acme/not-a-real-posting-zz"
+	themuseSpaceXURL = "https://www.themuse.com/jobs/spacex/accountant-revenue"
+	themuseTwilioURL = "https://www.themuse.com/jobs/twilio/sr-manager-public-sector"
+	themuseTJXURL    = "https://www.themuse.com/jobs/thetjxcompaniesinc/beauty-expert-d9d2f6"
+)
+
+func newTheMuseFake(t *testing.T) *sitemapBoardFake {
+	t.Helper()
+	return &sitemapBoardFake{t: t, dir: "themuse", files: map[string]string{
+		themuseIndexURL:  "sitemap-index.xml",
+		themuseJobs0URL:  "jobs-0.xml",
+		themuseJobs1URL:  "jobs-1.xml",
+		themuseBrexURL:   "posting-brex.html",
+		themuseHuntURL:   "posting-huntress.html",
+		themuseSpaceXURL: "posting-spacex.html",
+		themuseTwilioURL: "posting-twilio.html",
+		themuseTJXURL:    "posting-tjx.html",
+	}}
 }
 
-func TestTheMuseIsBoardlessAggregator(t *testing.T) {
+func fastTheMuse(f *sitemapBoardFake) themuse {
+	s := NewTheMuse(f).(themuse)
+	s.limiter = noWait{}
+	return s
+}
+
+func TestTheMuseMarkers(t *testing.T) {
 	s := NewTheMuse(nil)
+	if got := s.Provider(); got != "themuse" {
+		t.Errorf("Provider() = %q, want themuse", got)
+	}
 	if _, ok := s.(boardless); !ok {
 		t.Error("themuse should implement the boardless marker")
 	}
@@ -31,84 +65,104 @@ func TestTheMuseRegisteredAndFilterable(t *testing.T) {
 	}
 }
 
-func TestTheMuseFetchPaginatesAndMaps(t *testing.T) {
-	page1 := `{"page_count":2,"results":[
-{"id":123,"name":"Senior Specialist Electrical Engineer","contents":"<p>Build.</p>","publication_date":"2026-03-17T13:37:20Z","locations":[{"name":"Anaheim, CA"}],"levels":[{"name":"Senior Level","short_name":"senior"}],"refs":{"landing_page":"https://www.themuse.com/jobs/acme/senior-ee"},"company":{"name":"L3Harris Technologies"}},
-{"id":0,"name":"NoID","company":{"name":"Ghost"}}
-]}`
-	page2 := `{"page_count":2,"results":[
-{"id":124,"name":"Junior Analyst","contents":"<p>Analyze.</p>","publication_date":"2026-01-01T00:00:00Z","locations":[{"name":"Remote"}],"levels":[{"name":"Entry Level","short_name":"entry"}],"refs":{"landing_page":"https://www.themuse.com/jobs/acme/jr-analyst"},"company":{"name":"Acme"}}
-]}`
-	fake := (&routedHTTP{}).route("page=1", page1).route("page=2", page2)
-	jobs, err := NewTheMuse(fake).Fetch(context.Background(), CompanyEntry{})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if fake.calls != 2 {
-		t.Errorf("made %d requests, want 2 (one per page)", fake.calls)
-	}
-	if len(jobs) != 2 {
-		t.Fatalf("got %d jobs, want 2 (zero-id dropped)", len(jobs))
-	}
-	j := jobs[0]
-	if j.ExternalID != "123" || j.Company != "L3Harris Technologies" || j.Title != "Senior Specialist Electrical Engineer" {
-		t.Errorf("bad mapping: %+v", j)
-	}
-	if j.URL != "https://www.themuse.com/jobs/acme/senior-ee" {
-		t.Errorf("URL = %q, want refs.landing_page", j.URL)
-	}
-	if j.Location != "Anaheim, CA" {
-		t.Errorf("Location = %q, want locations[0].name", j.Location)
-	}
-	if j.Seniority != "senior" {
-		t.Errorf("Seniority = %q, want senior", j.Seniority)
-	}
-	if j.PostedAt == nil {
-		t.Error("PostedAt nil, want parsed RFC3339 timestamp")
-	}
-	if jobs[1].Seniority != "junior" {
-		t.Errorf("Seniority = %q, want junior (entry mapped)", jobs[1].Seniority)
-	}
-}
-
-// The live API's own page_count/total wildly overstates what is actually walkable — a page
-// far short of that count 400s with "Value `page` is too high" (verified live: page 100 fails
-// while page 99 succeeds, despite page_count reporting in the tens of thousands). This
-// reproduces that shape: page 2 fails even though page_count claims more pages exist, and the
-// walk must end with the partial result rather than erroring the whole crawl.
-func TestTheMuseFetchReturnsPartialWhenRealCeilingIsBelowReportedPageCount(t *testing.T) {
-	page1 := `{"page_count":20356,"results":[
-{"id":123,"name":"Role","contents":"<p>Build.</p>","publication_date":"2026-03-17T13:37:20Z","locations":[{"name":"Remote"}],"refs":{"landing_page":"https://www.themuse.com/jobs/acme/role"},"company":{"name":"Acme"}}
-]}`
-	fake := (&routedHTTP{}).route("page=1", page1)
-	jobs, err := NewTheMuse(fake).Fetch(context.Background(), CompanyEntry{})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if len(jobs) != 1 {
-		t.Fatalf("got %d jobs, want 1 (partial result kept from the successful first page)", len(jobs))
-	}
-}
-
-func TestTheMuseFetchStopsOnFirstPageFailure(t *testing.T) {
-	fake := &routedHTTP{}
-	_, err := NewTheMuse(fake).Fetch(context.Background(), CompanyEntry{})
-	if err == nil {
-		t.Fatal("Fetch: want error on first-page failure, got nil")
-	}
-}
-
-func TestMuseSeniority(t *testing.T) {
-	cases := map[string]string{
-		"entry":   "junior",
-		"mid":     "middle",
-		"senior":  "senior",
-		"unknown": "",
-		"":        "",
-	}
-	for in, want := range cases {
-		if got := museSeniority(in); got != want {
-			t.Errorf("museSeniority(%q) = %q, want %q", in, got, want)
+func TestTheMuseID(t *testing.T) {
+	for loc, want := range map[string]string{
+		themuseBrexURL:                                           "brex/enterprise-risk-analytics-senior-analyst",
+		"https://www.themuse.com/jobs/spacex":                    "",
+		"https://www.themuse.com/jobs/spacex/role/apply":         "",
+		"https://www.themuse.com/jobs/spacex/apply":              "",
+		"https://www.themuse.com/companies/spacex/role/x":        "",
+		"https://www.themuse.com/search/location/new-york-city":  "",
+		"https://example.com/jobs/spacex/accountant-revenue":     "",
+		"https://www.themuse.com/jobs/spacex/accountant-revenue": "spacex/accountant-revenue",
+	} {
+		if got := themuseID(loc); got != want {
+			t.Errorf("themuseID(%q) = %q, want %q", loc, got, want)
 		}
+	}
+}
+
+func TestTheMuseReadsEveryJobSitemapAndMapsPostings(t *testing.T) {
+	f := newTheMuseFake(t)
+	jobs, err := fastTheMuse(f).Fetch(context.Background(), CompanyEntry{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 5 {
+		t.Fatalf("got %d jobs, want 5 (the gone page and the company page yield nothing): %+v", len(jobs), jobs)
+	}
+	if f.fetched("https://www.themuse.com/sitemaps/companies.xml") || f.fetched("https://www.themuse.com/sitemaps/base.xml") {
+		t.Error("read a sitemap that lists no posting")
+	}
+	got := map[string]Job{}
+	for _, j := range jobs {
+		got[j.ExternalID] = j
+	}
+	b := got["brex/enterprise-risk-analytics-senior-analyst"]
+	if b.URL != themuseBrexURL || b.Title != "Enterprise Risk Analytics Senior Analyst" || b.Company != "Brex" {
+		t.Errorf("brex identity = %q / %q / %q", b.URL, b.Title, b.Company)
+	}
+	if b.Location != "São Paulo" || !slices.Equal(b.Countries, []string{"br"}) || b.Description == "" || b.PostedAt == nil {
+		t.Errorf("brex facts = %q %v %d %v", b.Location, b.Countries, len(b.Description), b.PostedAt)
+	}
+	if h := got["huntress/soc-support-specialist-pacific-time-zone"]; h.Company != "Huntress" || !slices.Equal(h.Countries, []string{"us"}) {
+		t.Errorf("huntress = %q %v", h.Company, h.Countries)
+	}
+	if tw := got["twilio/sr-manager-public-sector"]; !tw.Remote || tw.WorkMode != "remote" || !slices.Equal(tw.Countries, []string{"us"}) {
+		t.Errorf("twilio remote/mode/countries = %v %q %v", tw.Remote, tw.WorkMode, tw.Countries)
+	}
+	if tjx := got["thetjxcompaniesinc/beauty-expert-d9d2f6"]; tjx.SalaryMin == nil || *tjx.SalaryMin != 13 || tjx.SalaryCurrency != "USD" || tjx.SalaryPeriod != "hour" {
+		t.Errorf("tjx salary = %v %q %q", tjx.SalaryMin, tjx.SalaryCurrency, tjx.SalaryPeriod)
+	}
+	if s := got["spacex/accountant-revenue"]; s.Location != "Hawthorne" || s.Company != "SpaceX" {
+		t.Errorf("spacex = %q %q", s.Location, s.Company)
+	}
+}
+
+func TestTheMuseRefreshesSeenAndSpendsTheBudgetOnTheNewestFirst(t *testing.T) {
+	f := newTheMuseFake(t)
+	s := fastTheMuse(f)
+	s.maxNew, s.freshLane = 1, 1
+	jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(id string) bool { return id == "spacex/accountant-revenue" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refreshed, read []string
+	for _, j := range jobs {
+		if j.SeenRefresh {
+			refreshed = append(refreshed, j.ExternalID)
+		} else {
+			read = append(read, j.ExternalID)
+		}
+	}
+	if !slices.Equal(refreshed, []string{"spacex/accountant-revenue"}) || f.fetched(themuseSpaceXURL) {
+		t.Errorf("refreshed = %v (page fetched: %v); a stored posting is refreshed by identity", refreshed, f.fetched(themuseSpaceXURL))
+	}
+	if !slices.Equal(read, []string{"brex/enterprise-risk-analytics-senior-analyst"}) {
+		t.Errorf("read = %v; the budget of one goes to the first unseen posting in the sitemap", read)
+	}
+}
+
+func TestTheMuseFailsWhenAJobSitemapDoesNot(t *testing.T) {
+	f := newTheMuseFake(t)
+	delete(f.files, themuseJobs1URL)
+	if _, err := fastTheMuse(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a missing job sitemap must fail the run, not shrink the catalogue")
+	}
+}
+
+func TestTheMuseFailsWhenTheIndexListsNoJobSitemap(t *testing.T) {
+	f := newTheMuseFake(t)
+	f.files[themuseIndexURL] = "jobs-0.xml" // a urlset, not an index
+	if _, err := fastTheMuse(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("an index naming no job sitemap must fail the run")
+	}
+}
+
+func TestTheMuseFailsWhenAJobSitemapIsNotASitemap(t *testing.T) {
+	f := newTheMuseFake(t)
+	f.files[themuseJobs1URL] = "posting-spacex.html" // a 200 page, not a urlset
+	if _, err := fastTheMuse(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a job sitemap answered by a page must fail the run, not read as empty")
 	}
 }

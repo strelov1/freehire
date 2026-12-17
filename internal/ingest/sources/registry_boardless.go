@@ -43,10 +43,9 @@ func boardlessJobBoardSources(c HTTPClient) []Source {
 		// cut by country and sector under the search's 10,000-result cap. Plain HTTP from the
 		// crawl host. See efinancialcareers.go.
 		NewEFinancialCareers(c),
-		// Authentic Jobs: a design and developer job board on WordPress / WP Job Manager,
-		// boardless. robots.txt bars query strings and sets a 3 s crawl delay, so the catalogue is
-		// read through the plugin's query-free listing endpoint and the REST item route, paced.
-		// See authenticjobs.go.
+		// Authentic Jobs: a design and developer job board, boardless, read whole from
+		// /job-sitemap.xml with each posting page's schema.org JobPosting (the site left WordPress
+		// in 2026-12). Paced, see authenticjobs.go.
 		NewAuthenticJobs(c),
 		// JobKorea (jobkorea.co.kr): South Korea's general job board, read whole from the sitemaps
 		// robots.txt names, each new posting's page and body frame read plainly (no bot wall).
@@ -60,5 +59,9 @@ func boardlessJobBoardSources(c HTTPClient) []Source {
 		// karriere.at: Austria's largest general job board, enumerated from its jobs sitemap, each new
 		// posting read from its page's schema.org JobPosting over a plain client. See karriereat.go.
 		NewKarriereAt(c, c),
+		// DOU (jobs.dou.ua): Ukraine's IT job board behind a Cloudflare challenge, so on the crawl host
+		// it is rebuilt over the Scrapling tier (scraplingtier.go). One RSS feed per category names
+		// the postings; each new posting's page states the employer and the body. See dou.go.
+		NewDOU(c),
 	}
 }

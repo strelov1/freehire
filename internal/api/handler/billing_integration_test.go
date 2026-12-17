@@ -312,6 +312,11 @@ func TestBillingCheckout(t *testing.T) {
 			_, _ = w.Write([]byte(`{"data":[]}`))
 			return
 		}
+		// Checkout first reads the price to see it is still on sale.
+		if id, ok := strings.CutPrefix(r.URL.Path, "/prices/"); ok {
+			_, _ = fmt.Fprintf(w, `{"id":%q,"unit_amount":900,"currency":"usd","recurring":{"interval":"month"}}`, id) //nolint:gosec // a test fake answering JSON, not a page
+			return
+		}
 		_ = r.ParseForm()
 		gotForm = r.Form.Encode()
 		_, _ = w.Write([]byte(`{"id":"cs_test_int","url":"https://checkout.stripe.com/c/pay/cs_test_int","created":1790000000}`))

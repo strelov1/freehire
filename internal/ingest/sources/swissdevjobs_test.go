@@ -67,7 +67,7 @@ func newSwissdevjobsFake(t *testing.T) *swissdevjobsFake {
 }
 
 func newTestSwissdevjobs(f *swissdevjobsFake) swissdevjobs {
-	return swissdevjobs{get: f, limiter: noWait{}, maxNewPerRun: swissdevjobsMaxNewPerRun, deadlineMargin: swissdevjobsDeadlineMargin}
+	return swissdevjobs{site: swissdevjobsSwissSite, get: f, limiter: noWait{}, maxNewPerRun: swissdevjobsMaxNewPerRun, deadlineMargin: swissdevjobsDeadlineMargin}
 }
 
 func TestSwissDevJobsHydratesNewRefreshesSeenAndGatesCovered(t *testing.T) {
@@ -126,7 +126,7 @@ func TestSwissDevJobsRemoteFromTheFeed(t *testing.T) {
 	}
 	for _, r := range rows {
 		if r.ID == sdjRemote {
-			j := swissdevjobsBaseJob(r)
+			j := newTestSwissdevjobs(f).baseJob(r)
 			if j.WorkMode != "remote" || !j.Remote || j.Seniority != "middle" {
 				t.Errorf("remote posting = %q remote=%v seniority %q", j.WorkMode, j.Remote, j.Seniority)
 			}
@@ -179,7 +179,7 @@ func TestSwissDevJobsPlaceholderPageIsRetriedUnderTheNextAddress(t *testing.T) {
 	}
 
 	// A placeholder under every address defers the posting rather than reading it as gone.
-	for _, p := range swissdevjobsDetailPaths {
+	for _, p := range swissdevjobsSwissSite.detailPaths {
 		f.pages[swissdevjobsBase+p+slug] = `<script>window.__detailedJob = "JOB_PLACEHOLDER"</script>`
 	}
 	if _, _, err := newTestSwissdevjobs(f).detail(context.Background(), r); err == nil {

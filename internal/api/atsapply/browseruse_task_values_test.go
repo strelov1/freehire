@@ -167,6 +167,62 @@ func TestBuildTask_NumberInputGetsTheBareFigure(t *testing.T) {
 	}
 }
 
+func TestAbsoluteURL(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"linkedin.com/in/ada", "https://linkedin.com/in/ada"},
+		{"www.linkedin.com/in/ada/", "https://www.linkedin.com/in/ada/"},
+		{" github.com/ada ", "https://github.com/ada"},
+		{"ada.dev", "https://ada.dev"},
+		{"ada.dev?ref=cv", "https://ada.dev?ref=cv"},
+		{"https://linkedin.com/in/ada", "https://linkedin.com/in/ada"},
+		{"http://ada.dev", "http://ada.dev"},
+		// A handle is not an address: making one would guess at it.
+		{"ada", "ada"},
+		{"@ada", "@ada"},
+		{"ada@ada.dev", "ada@ada.dev"},
+		{"see linkedin.com/in/ada", "see linkedin.com/in/ada"},
+		{"localhost:3000", "localhost:3000"},
+		{"", ""},
+	}
+	for _, tc := range cases {
+		if got := absoluteURL(tc.in); got != tc.want {
+			t.Errorf("absoluteURL(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// Ashby's URL inputs refuse a profile link stored without its scheme ("Please enter a URL."),
+// and the agent, told to type values exactly, parked on it again on every retry. The link now
+// reaches it whole, found the same two ways it is answered: by id and by label. A field that
+// is not a link keeps a value that merely looks like one.
+func TestBuildTask_ProfileLinksCarryTheirScheme(t *testing.T) {
+	plan := Plan{Fields: []ResolvedField{
+		{ID: "0252d1f0-9ca9-4e31-b83d-75111edcf8b8", Kind: "text", Value: "linkedin.com/in/ada"},
+		{ID: "github", Kind: "text", Value: "github.com/ada"},
+		{ID: "4e608408-12e9-40d8-a098-7773df947604", Kind: "text", Value: "ada"},
+		{ID: "question_7", Kind: "text", Value: "ada.dev"},
+	}}
+	merged := []MergedField{
+		{ID: "0252d1f0-9ca9-4e31-b83d-75111edcf8b8", Label: "Please provide a link to your LinkedIn profile", Kind: "text"},
+		{ID: "github", Label: "GitHub", Kind: "text"},
+		{ID: "4e608408-12e9-40d8-a098-7773df947604", Label: "GitHub  profile", Kind: "text"},
+		{ID: "question_7", Label: "Which product of ours do you use most?", Kind: "text"},
+	}
+
+	task := buildTask(buildTaskInput{Plan: plan, Merged: merged})
+
+	for _, want := range []string{
+		`(id "0252d1f0-9ca9-4e31-b83d-75111edcf8b8"): https://linkedin.com/in/ada` + "\n",
+		`(id "github"): https://github.com/ada` + "\n",
+		`(id "4e608408-12e9-40d8-a098-7773df947604"): ada` + "\n",
+		`(id "question_7"): ada.dev` + "\n",
+	} {
+		if !strings.Contains(task, want) {
+			t.Errorf("task missing the whole line %q\n---\n%s", want, task)
+		}
+	}
+}
+
 func TestBuildTask_StatesTheAutocompleteRule(t *testing.T) {
 	task := strings.ToLower(buildTask(buildTaskInput{}))
 	for _, want := range []string{"same city", "same country", "never choose a suggestion naming a different city", "parked: <field label> | <why"} {
