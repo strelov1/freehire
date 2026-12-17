@@ -112,15 +112,16 @@
     {/each}
   </ul>
   <p class="mt-4 text-xs text-muted-foreground">
-    A merge moves the first company's jobs to the second and redirects its page there. It is recorded as a moderator
-    decision, separate from the automatic merges. The search index catches up on the next scheduled reindex.
+    A merge moves the first company's jobs to the second, shows them under the second company's name and redirects the
+    first page there. It is recorded as a moderator decision, separate from the automatic merges. The search index
+    catches up shortly after.
   </p>
 {/if}
 
 <ConfirmDialog
   bind:open={confirmMergeOpen}
   title={`Merge "${mergeTarget?.company_name ?? ''}" into "${mergeTarget?.target_name ?? ''}"?`}
-  description="Its jobs move to the second company and its page redirects there. Make sure they are the same employer, not a parent and a subsidiary."
+  description="Its jobs move to the second company and take its name, and its page redirects there. Make sure they are the same employer, not a parent and a subsidiary."
   confirmLabel="Merge"
   onConfirm={() => (mergeTarget ? act(mergeTarget, true) : undefined)}
 />

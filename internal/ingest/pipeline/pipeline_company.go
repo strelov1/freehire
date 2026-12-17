@@ -8,17 +8,25 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources"
 )
 
-// canonicalCompanySlug is the canonical slug for a posting's company, or "" when the registry
-// has nothing to say about it — which job.Draft reads as "keep the derived slug".
-func canonicalCompanySlug(canon companyCanonical, company string) string {
+// canonicalCompany is the canonical slug and display name for a posting's company. The slug is
+// "" when the registry does not re-key it, which job.Draft reads as "keep the derived slug".
+// The name is "" unless a moderator alias supplies the canon's and that name derives back to the
+// canon's slug: cmd/backfill-derive re-derives the slug from the stored name, and a name that
+// derives elsewhere has no registry key to bring the posting back. The source's spelling stays
+// then, and the alias still re-keys it.
+func canonicalCompany(canon companyCanonical, company string) (slug, name string) {
 	if canon == nil {
-		return ""
+		return "", ""
 	}
 	derived := normalize.CompanySlug(company)
-	if canonical := canon(derived); canonical != derived {
-		return canonical
+	c := canon(derived)
+	if c.Slug != derived {
+		slug = c.Slug
 	}
-	return ""
+	if c.Name != "" && normalize.CompanySlug(c.Name) == c.Slug {
+		name = c.Name
+	}
+	return slug, name
 }
 
 // resolveCompanyAliases resolves a buffered board's distinct company slugs against the alias
@@ -44,7 +52,7 @@ func (r Runner) resolveSlugAliases(ctx context.Context, e sources.CompanyEntry, 
 	for i, s := range slugs {
 		keys[i] = normalize.FoldSlug(s)
 	}
-	canonByKey, err := r.Aliases.CanonicalCompanySlugs(ctx, keys)
+	canonByKey, err := r.Aliases.CanonicalCompanies(ctx, keys)
 	if err != nil {
 		log.Printf("ingest: %s board %q (%s): company-alias lookup failed, postings keep their derived slugs: %v",
 			e.Provider, e.Board, e.Company, err)
@@ -53,11 +61,11 @@ func (r Runner) resolveSlugAliases(ctx context.Context, e sources.CompanyEntry, 
 	if len(canonByKey) == 0 {
 		return nil
 	}
-	return func(derived string) string {
+	return func(derived string) CanonicalCompany {
 		if canonical, ok := canonByKey[normalize.FoldSlug(derived)]; ok {
 			return canonical
 		}
-		return derived
+		return CanonicalCompany{Slug: derived}
 	}
 }
 
@@ -70,22 +78,22 @@ func (r Runner) streamCompanyCanonical(ctx context.Context, e sources.CompanyEnt
 	if r.Aliases == nil {
 		return nil
 	}
-	cache := make(map[string]string)
-	return func(derived string) string {
+	cache := make(map[string]CanonicalCompany)
+	return func(derived string) CanonicalCompany {
 		if derived == "" {
-			return derived
+			return CanonicalCompany{Slug: derived}
 		}
 		if v, ok := cache[derived]; ok {
 			return v
 		}
 		key := normalize.FoldSlug(derived)
-		result, err := r.Aliases.CanonicalCompanySlugs(ctx, []string{key})
+		result, err := r.Aliases.CanonicalCompanies(ctx, []string{key})
 		if err != nil {
 			log.Printf("ingest: %s board %q (%s): company-alias lookup failed for %q, keeping the derived slug: %v",
 				e.Provider, e.Board, e.Company, derived, err)
-			return derived // not cached: a transient failure must not pin the wrong slug for the run
+			return CanonicalCompany{Slug: derived} // not cached: a transient failure must not pin the wrong slug for the run
 		}
-		canonical := derived
+		canonical := CanonicalCompany{Slug: derived}
 		if c, ok := result[key]; ok {
 			canonical = c
 		}

@@ -7,7 +7,9 @@
 //     "Krka, tovarna zdravil, d.d., Novo mesto" beside "Krka". Approving it does what
 //     cmd/merge-companies does for a curated pair. It records a company_slug_aliases row so
 //     ingest files the retiring spelling's next posting under the canon and the old URL 301s,
-//     then moves the retiring slug's jobs. The difference is who made the judgement.
+//     then moves the retiring slug's jobs. The difference is who made the judgement: a person
+//     decided the source named the wrong employer, so the moved jobs also take the canon's
+//     display name and are queued for search (cmd/merge-companies leaves jobs.company alone).
 //   - KindSubsidiary: two DIFFERENT employers, one owned by the other (Novartis Slovenija
 //     under Novartis). Nothing moves. The pair is linked in company_parents, so each page
 //     names the other while keeping its own jobs, URL and name.
@@ -163,7 +165,8 @@ func (s *Service) Reject(ctx context.Context, id, moderatorID int64) error {
 
 // decide locks the proposal, applies the registry half of an approval, and records the
 // decision, in one transaction. An approved KindSame proposal may be approved again, which
-// only resumes its job move. Every other decided proposal is ErrDecided.
+// only resumes its job move, while its alias stands (checkResume). Every other decided
+// proposal is ErrDecided.
 func (s *Service) decide(ctx context.Context, id, moderatorID int64, approve bool) (db.CompanyRelationProposal, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -184,7 +187,7 @@ func (s *Service) decide(ctx context.Context, id, moderatorID int64, approve boo
 	}
 	switch {
 	case p.Status == "approved" && approve && Kind(p.Kind) == KindSame:
-		return p, nil // resume the move, nothing to decide
+		return p, checkResume(ctx, qtx, p.CompanySlug, p.TargetSlug) // nothing to decide
 	case p.Status != "pending":
 		return p, ErrDecided
 	}
@@ -208,6 +211,20 @@ func (s *Service) decide(ctx context.Context, id, moderatorID int64, approve boo
 		return p, err
 	}
 	return p, tx.Commit(ctx)
+}
+
+// checkResume lets an approved merge resume its move only while its alias stands. Dropping the
+// alias reverses the merge, so jobs that reached the retiring slug since then are not the old
+// approval's to move or rename.
+func checkResume(ctx context.Context, q *db.Queries, alias, canon string) error {
+	prior, err := q.GetCompanySlugAlias(ctx, alias)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if prior != canon { // also a dropped alias: prior is "" then
+		return fmt.Errorf("%w: %q no longer redirects to %q, so this approval cannot resume", ErrConflict, alias, canon)
+	}
+	return nil
 }
 
 // check refuses a relation the registry cannot take, and returns the name a merge's folded
@@ -256,6 +273,18 @@ func checkSame(ctx context.Context, q *db.Queries, alias, aliasName, canon strin
 		return fmt.Errorf("%w: %q already redirects to %q — propose a merge into %q instead", ErrConflict, canon, retiredInto, retiredInto)
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return err
+	}
+	// So would a canon whose own spelling the registry files under another company. Ingest and
+	// cmd/backfill-derive resolve a slug by its fold, so a moved job that takes the canon's name
+	// would be re-derived onto that other company.
+	own, err := q.ResolveCompanySlugAliases(ctx, []string{normalize.FoldSlug(canon)})
+	if err != nil {
+		return err
+	}
+	for _, r := range own {
+		if r.CanonicalSlug != canon {
+			return fmt.Errorf("%w: the name of %q already resolves to %q — propose a merge into %q instead", ErrConflict, canon, r.CanonicalSlug, r.CanonicalSlug)
+		}
 	}
 	// An alias row for the retiring slug that names ANOTHER canon is a decision already
 	// made. The insert would silently keep it (the canon freezes at first merge), so the
@@ -306,10 +335,23 @@ func apply(ctx context.Context, q *db.Queries, kind Kind, slug, name, target str
 	return companymerge.Retire(ctx, q, slug, target, foldedKey(slug, name), aliasReason)
 }
 
-// move re-keys the retiring slug's jobs onto the canon and reconciles the companies rows,
-// as cmd/merge-companies does. The search index catches up on the scheduled reindex.
+// move re-keys the retiring slug's jobs onto the canon, renames them to the canon's display
+// name and queues them for search (the package doc says why), then reconciles the companies
+// rows. The jobs keep their own names when the canon's name does not derive back to the canon's
+// slug, because cmd/backfill-derive re-derives the slug from the stored name and would move them
+// off the canon. They also keep them when a resumed move finds the canon's row gone, which
+// Reconcile writes again.
 func (s *Service) move(ctx context.Context, alias, canon string) (int64, error) {
-	moved, err := companymerge.MoveJobs(ctx, companymerge.Rekey(s.q), alias, canon, companymerge.Chunk)
+	target, err := company(ctx, s.q, canon)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return 0, err
+	}
+	// A missing row leaves target zero, so the check below empties the name.
+	name := target.Name
+	if normalize.CompanySlug(name) != canon {
+		name = ""
+	}
+	moved, err := companymerge.MoveJobs(ctx, companymerge.RekeyRenaming(s.q, name), alias, canon, companymerge.Chunk)
 	if err != nil {
 		return moved, err
 	}

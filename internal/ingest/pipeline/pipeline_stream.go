@@ -144,12 +144,18 @@ func normalizeJob(e sources.CompanyEntry, j sources.Job, canon companyCanonical,
 		return job.Job{}, errPlaceholderPosting
 	}
 	source, externalID := jobIdentity(e, j)
-	slug := canonicalCompanySlug(canon, j.Company)
+	slug, name := canonicalCompany(canon, j.Company)
 	if j.CompanyKey != "" {
 		// The key, not the shared label, is the company; the registry may have re-keyed it.
-		if slug = canonicalCompanySlug(canon, j.CompanyKey); slug == "" {
+		if slug, name = canonicalCompany(canon, j.CompanyKey); slug == "" {
 			slug = normalize.CompanySlug(j.CompanyKey)
 		}
+	}
+	// A moderator alias gives the posting the canon's display name when canonicalCompany allows
+	// it; every other posting keeps the source's spelling.
+	company := j.Company
+	if name != "" {
+		company = name
 	}
 	return job.New(job.Draft{
 		// Empty unless the registry re-keys this employer, and empty is what Draft reads as
@@ -161,7 +167,7 @@ func normalizeJob(e sources.CompanyEntry, j sources.Job, canon companyCanonical,
 			Source:             source,
 			ExternalID:         externalID,
 			Title:              j.Title,
-			Company:            j.Company,
+			Company:            company,
 			Location:           j.Location,
 			Description:        j.Description,
 			WorkMode:           j.WorkMode,

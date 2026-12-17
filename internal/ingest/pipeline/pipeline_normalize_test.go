@@ -134,15 +134,15 @@ func TestNormalizeJobCompanyKeyKeepsSlugPerBoard(t *testing.T) {
 
 // A merge that retired a board's id-keyed slug still applies to its postings under the label.
 func TestNormalizeJobCompanyKeyResolvesAlias(t *testing.T) {
-	canon := func(slug string) string {
+	canon := func(slug string) CanonicalCompany {
 		if slug == "boardaaa" {
-			return "acme"
+			return CanonicalCompany{Slug: "acme", Name: "Acme"}
 		}
-		return slug
+		return CanonicalCompany{Slug: slug}
 	}
 	j, err := normalizeJob(sources.CompanyEntry{Provider: "paycor", Board: "b"},
 		sources.Job{ExternalID: "1", Title: "Dev", Company: "Employer via Paycor", CompanyKey: "boardaaa"}, canon, false)
-	if err != nil || j.Fields().CompanySlug != "acme" {
-		t.Errorf("slug = %q, err %v; want acme", j.Fields().CompanySlug, err)
+	if err != nil || j.Fields().CompanySlug != "acme" || j.Fields().Company != "Acme" {
+		t.Errorf("slug = %q company = %q, err %v; want acme / Acme", j.Fields().CompanySlug, j.Fields().Company, err)
 	}
 }
