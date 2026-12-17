@@ -26,7 +26,8 @@ const (
 	metaPlan = "checkout_plan"
 )
 
-// purchaseReportTimeout bounds the session re-read and the analytics call together.
+// purchaseReportTimeout bounds the session re-read and the analytics call together, within
+// whatever is left of the caller's own deadline.
 const purchaseReportTimeout = 8 * time.Second
 
 // PurchaseReporter sends one paid purchase to analytics. value is in major units of currency
@@ -67,9 +68,9 @@ func (s *Service) reportPurchase(ctx context.Context, ev Event) {
 	if json.Unmarshal(ev.Payload, &obj) != nil || obj.Object != "checkout.session" || obj.ID == "" {
 		return
 	}
-	// The webhook's inline budget may be spent by the plan sync, and a purchase lost to that
-	// is never retried: the event is already stamped processed.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), purchaseReportTimeout)
+	// Inside the caller's budget, never past it: the webhook answers after Apply, and analytics
+	// must not hold that answer up. A purchase that did not fit is logged, not retried.
+	ctx, cancel := context.WithTimeout(ctx, purchaseReportTimeout)
 	defer cancel()
 	sess, err := s.client.checkoutSession(ctx, obj.ID)
 	if err != nil {

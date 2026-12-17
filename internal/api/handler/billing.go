@@ -229,7 +229,8 @@ func gaIDsOf(ctx context.Context) gaIDs {
 // error: attribution must not block a payment.
 func checkoutMeta(source, from string, ga gaIDs) map[string]string {
 	meta := map[string]string{}
-	// IDsFromCookies already returned only well-formed ids, and "" for none.
+	// IDsFromCookies returns only well-formed, bounded ids (Stripe refuses a metadata value over 500
+	// characters, which would fail the checkout), and "" for none.
 	if ga.client != "" {
 		meta[billing.MetaGAClientID] = ga.client
 		if ga.session != "" {

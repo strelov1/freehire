@@ -151,3 +151,11 @@ func TestPurchaseIsInertWithoutAClientAndRefusesAForgedID(t *testing.T) {
 		t.Fatal("a forged client id must be refused")
 	}
 }
+
+func TestIDsFromCookiesDropsOversizedValues(t *testing.T) {
+	long := strings.Repeat("9", 501)
+	jar := map[string]string{"_ga": "GA1.1." + long + ".1700000000", "_ga_6P1PZ719T0": "GS2.1.s" + long + "$o1"}
+	if cid, sid := IDsFromCookies(func(k string) string { return jar[k] }, "G-6P1PZ719T0"); cid != "" || sid != "" {
+		t.Fatalf("oversized ids must be dropped, got %q %q", cid, sid)
+	}
+}

@@ -138,13 +138,14 @@ var (
 
 // IDsFromCookies reads the client and session ids from the visitor's own `_ga` and
 // `_ga_<container>` cookies, the way the browser does (web/src/lib/attribution.ts), for
-// a request that never reaches the SPA. Missing or malformed cookies give "": the cookies
-// exist only after consent, so an absent id means nothing may be sent.
+// a request that never reaches the SPA. Missing, malformed or oversized cookies give "": the
+// cookies exist only after consent, so an absent id means nothing may be sent, and a value a
+// visitor forged never reaches a caller that stores it.
 func IDsFromCookies(cookie func(name string) string, measurementID string) (clientID, sessionID string) {
-	if m := clientCookiePattern.FindStringSubmatch(cookie("_ga")); m != nil {
+	if m := clientCookiePattern.FindStringSubmatch(cookie("_ga")); m != nil && ValidClientID(m[1]) {
 		clientID = m[1]
 	}
-	if m := sessionCookiePattern.FindStringSubmatch(cookie("_ga_" + strings.TrimPrefix(measurementID, "G-"))); m != nil {
+	if m := sessionCookiePattern.FindStringSubmatch(cookie("_ga_" + strings.TrimPrefix(measurementID, "G-"))); m != nil && sessionIDPattern.MatchString(m[1]) {
 		sessionID = m[1]
 	}
 	return clientID, sessionID

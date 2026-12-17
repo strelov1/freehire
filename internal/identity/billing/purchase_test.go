@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 )
 
 type purchaseCall struct {
@@ -111,4 +112,25 @@ func TestWithPlanNamesThePriceListAndKeepsTheCallersMap(t *testing.T) {
 	if _, ok := in[metaPlan]; ok {
 		t.Error("the caller's map was modified")
 	}
+}
+
+// A stalled analytics call is cut off by the caller's deadline, so the webhook answer is not held up.
+func TestReportPurchaseStaysInsideTheCallersBudget(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(paidSubscriptionSession)) })
+	stalled := &stalledPurchases{}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	(&Service{client: c, purchases: stalled}).reportPurchase(ctx, completedSession("checkout.session.completed"))
+	if elapsed := time.Since(start); elapsed > time.Second || !stalled.called {
+		t.Fatalf("called=%v after %v, want a call cut off near the 50ms deadline", stalled.called, elapsed)
+	}
+}
+
+type stalledPurchases struct{ called bool }
+
+func (s *stalledPurchases) Purchase(ctx context.Context, _, _, _, _, _ string, _ float64) error {
+	s.called = true
+	<-ctx.Done()
+	return ctx.Err()
 }
