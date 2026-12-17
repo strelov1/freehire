@@ -262,15 +262,23 @@ func TestSellsKeepsAnEmptyTierThroughAnOutage(t *testing.T) {
 	}
 }
 
-// Reads overlap. One that saw a price on sale before it was archived, and finishes after a read
-// that saw it archived, must neither sell it itself nor put it back on sale for a checkout
-// during a later outage.
-func TestALateOlderReadCannotUndoARetirement(t *testing.T) {
-	var archived, down atomic.Bool
-	var weekReads atomic.Int32
-	stalled, release := make(chan struct{}), make(chan struct{})
-	s, _ := pricedService(t, func(w http.ResponseWriter, r *http.Request) {
-		if down.Load() {
+// overlap sells a monthly and a weekly price through a stub whose first request for one price
+// stalls until freed, so a test can run a newer read while an older one waits. Each answer
+// reports the weekly price as it was when its request arrived.
+type overlap struct {
+	s              *Service
+	archived, down atomic.Bool
+	stalled        chan struct{}
+	release        chan struct{}
+	releaseOnce    sync.Once
+}
+
+func newOverlap(t *testing.T, stallOn string) *overlap {
+	t.Helper()
+	o := &overlap{stalled: make(chan struct{}), release: make(chan struct{})}
+	var stallReads atomic.Int32
+	o.s, _ = pricedService(t, func(w http.ResponseWriter, r *http.Request) {
+		if o.down.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
@@ -278,41 +286,66 @@ func TestALateOlderReadCannotUndoARetirement(t *testing.T) {
 		interval, active := "month", "true"
 		if id == "price_week" {
 			interval = "week"
-			if archived.Load() {
+			if o.archived.Load() {
 				active = "false"
 			}
-			// The first read of the weekly price answers what the provider had when it asked,
-			// but only once a newer read has finished.
-			if weekReads.Add(1) == 1 {
-				close(stalled)
-				<-release
-			}
+		}
+		if id == stallOn && stallReads.Add(1) == 1 {
+			close(o.stalled)
+			<-o.release
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"id":"` + id + `","unit_amount":300,"currency":"usd","active":` + active + `,"recurring":{"interval":"` + interval + `"}}`)) //nolint:gosec // a test fake answering JSON, not a page
 	})
-	s.cfg.Prices = []string{"price_month", "price_week"}
-	ctx := context.Background()
+	o.s.cfg.Prices = []string{"price_month", "price_week"}
 	// A failing assertion must still free the stalled request, or closing the stub waits on it.
-	var releaseOnce sync.Once
-	releaseStalled := func() { releaseOnce.Do(func() { close(release) }) }
-	defer releaseStalled()
+	t.Cleanup(o.free)
+	return o
+}
+
+func (o *overlap) free() { o.releaseOnce.Do(func() { close(o.release) }) }
+
+// Reads overlap. One that saw a price on sale before it was archived, and finishes after a read
+// that saw it archived, must neither sell it itself nor put it back on sale for a checkout
+// during a later outage.
+func TestALateOlderReadCannotUndoARetirement(t *testing.T) {
+	o := newOverlap(t, "price_week")
+	ctx := context.Background()
 
 	olderSold := make(chan bool, 1)
-	go func() { olderSold <- s.sells(ctx, "price_week") }()
-	<-stalled
-	archived.Store(true)
-	if s.sells(ctx, "price_week") {
+	go func() { olderSold <- o.s.sells(ctx, "price_week") }()
+	<-o.stalled
+	o.archived.Store(true)
+	if o.s.sells(ctx, "price_week") {
 		t.Fatal("an archived price must not be sold")
 	}
-	releaseStalled()
+	o.free()
 	if <-olderSold {
 		t.Fatal("a checkout whose read finished late sold a price a newer read saw archived")
 	}
 
-	down.Store(true)
-	if s.sells(ctx, "price_week") {
+	o.down.Store(true)
+	if o.s.sells(ctx, "price_week") {
 		t.Fatal("a read that finished late put an archived price back on sale")
+	}
+}
+
+// Reads need not see the provider in the order they started: the older one can be the read
+// that sees a price archived, and its checkout must not sell it on a newer read's word.
+func TestAnOlderReadThatSawARetirementRefusesTheSale(t *testing.T) {
+	o := newOverlap(t, "price_month")
+	ctx := context.Background()
+
+	olderSold := make(chan bool, 1)
+	go func() { olderSold <- o.s.sells(ctx, "price_week") }()
+	<-o.stalled
+	if !o.s.sells(ctx, "price_week") {
+		t.Fatal("the weekly price is on sale until it is archived")
+	}
+	o.archived.Store(true)
+	o.free()
+	if <-olderSold {
+		t.Fatal("a checkout sold a price its own read saw archived")
 	}
 }
 

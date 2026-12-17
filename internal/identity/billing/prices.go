@@ -176,8 +176,7 @@ type priceTier struct {
 // interval, so an older price behind it is not sold in its place: the replaced prices stay
 // active at the provider only because their subscribers still renew on them.
 //
-// Each tier read in full is remembered, and checkout decides from the latest such answer
-// (see sells).
+// Each tier read in full is remembered for checkout (see sells).
 func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPrice, error) {
 	seq := s.prices.startRead()
 	var out []PublicPrice
@@ -245,30 +244,32 @@ func intervalName(interval string, count int) string {
 // sells reports whether checkout may open for this price: a configured one, and not an old
 // price that a newer one of the same tier and interval replaced on the page, nor one archived
 // at the provider. It reads the provider, not the page's cache, which is empty while another
-// request fills it, and then decides from the tier's latest full read: its own, unless a read
-// that started later finished first, or the one before it when its own read failed. So neither
-// a failed read nor a slow one can put a retired price back on sale; only a tier never read yet
-// is left to the configuration alone.
+// request fills it. Reads overlap and need not see the provider in the order they started, so
+// the price must be on sale both in its own read and in the tier's latest full read; when its
+// own read fails, the latest one decides alone. So neither a failed read nor a slow one can put
+// a retired price back on sale; only a tier never read yet is left to the configuration alone.
 func (s *Service) sells(ctx context.Context, priceID string) bool {
 	if !s.cfg.Sells(priceID) {
 		return false
 	}
 	tier := s.cfg.listOf(priceID)
-	_, err := s.readTiers(ctx, []priceTier{tier})
-	listed, read := s.prices.lastSold(tier.tier)
-	if !read {
+	own, err := s.readTiers(ctx, []priceTier{tier})
+	latest, read := s.prices.lastSold(tier.tier)
+	switch {
+	case !read:
 		log.Printf("billing: reading prices for checkout: %v (trusting the configuration)", err)
 		return true
-	}
-	if err != nil {
+	case err != nil:
 		log.Printf("billing: reading prices for checkout: %v (deciding from the last read)", err)
+		return lists(latest, priceID)
+	default:
+		return lists(own, priceID) && lists(latest, priceID)
 	}
-	for _, p := range listed {
-		if p.ID == priceID {
-			return true
-		}
-	}
-	return false
+}
+
+// lists reports whether a price is among those listed.
+func lists(listed []PublicPrice, priceID string) bool {
+	return slices.ContainsFunc(listed, func(p PublicPrice) bool { return p.ID == priceID })
 }
 
 // listOf returns the configured list a price appears in, named as PublicPrice.Tier spells it.
