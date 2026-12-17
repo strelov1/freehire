@@ -51,7 +51,10 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   next tick recreates them due at once, so the stagger is gone), and a stale high one
   recreates rows an operator just dropped. One statement is one snapshot, so a count and
   its rows written in one transaction are seen whole or not at all, and a shard count may
-  change while the scheduler runs.
+  change while the scheduler runs. One race is left: a delete that is already waiting on
+  idle rows an operator has just UPDATED re-checks those rows but not the count it read when
+  it started, so after lowering a count let one tick pass before raising it again with new
+  due times (inserting the rows afresh is not affected).
 - **A run keeps the shard count it was CLAIMED with.** `ClaimDue*Runs` stamps it in
   `ingest_run_state.claimed_shards` and `RecordRunFinish` clears it. The count names the run:
   `--shard=i/n`, and the unit's `-<i>` suffix when n > 1 (`unitName`). The in-flight queries
@@ -64,9 +67,10 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   binary older than the column and falls back to the row count, and a stamp on an unclaimed
   row (that binary never clears one) describes nothing and is ignored. Only the deploy of
   the column leaves such runs behind, with no stamp or with one left over from an earlier
-  run, and a count changed while one is in flight names the wrong unit again: change no
-  count from the migration until `SELECT provider, shard FROM ingest_run_state WHERE
-  claimed_at < '<when the deploy ended>'` returns nothing.
+  run, and a count changed, or a provider disabled (the sweep drops its idle rows), while
+  one is in flight names the wrong unit again: change no count and disable no provider from
+  the migration until `SELECT provider, shard FROM ingest_run_state WHERE claimed_at <
+  '<when the deploy ended>'` returns nothing.
 - **A provider whose shard LAYOUT is changing launches nothing.** The claim and the preview
   skip every row of a provider unless its rows are exactly `1..ingest_schedule.shards` and
   every run in flight was claimed under that count (one with no stamp matches). Lowering 3
@@ -77,8 +81,11 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   run in flight would start shards 2 and 3 over companies that run already holds, and a
   count changed again before the reconcile leaves rows that fit no count. The wait ends with
   the run: its claim is released and the next reconcile drops a surplus row or adds a
-  missing one. It costs at most the run's timeout; a claim nobody releases holds the
-  provider until the reaper or an operator does.
+  missing one. That is the reaper's doing, within a tick of the unit ending, so it costs at
+  most the run's timeout. A claim the reaper cannot read or record (systemd or the database
+  failing) is not reclaimed on expiry while the layout is changing, as it is otherwise: it
+  holds the provider until the reaper succeeds or an operator releases it, which is the
+  safe side of a worker that may still be alive.
 - **A disabled provider's run state is DELETED, not left idle.** Keeping the row would leave
   a months-old `next_due_at` that fires the instant it is re-enabled, and it would force an
   `enabled` predicate into the claim query that it does not otherwise need.

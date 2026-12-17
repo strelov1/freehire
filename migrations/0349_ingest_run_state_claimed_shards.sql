@@ -21,9 +21,11 @@
 -- The previous binary never clears a stamp, so the runs it claims carry none or a left-over
 -- one (a run it finishes leaves its backfilled count on a row it claims again). The queries
 -- ignore a stamp on an unclaimed row and the new binary's next claim overwrites it, but
--- nothing tells a left-over stamp on a row the previous binary claimed from a true one, so a
--- count changed while such a run is in flight names the wrong unit. Change no shard count
--- from applying this migration until
+-- nothing tells a left-over stamp on a row the previous binary claimed from a true one, so
+-- such a run is named from the provider's row count, and a count that changes while it is in
+-- flight names the wrong unit. A shard-count edit changes it, and so does disabling the
+-- provider (or retiring its last live board): the sweep drops the idle rows of a provider
+-- the scheduler no longer tracks. Do neither from applying this migration until
 --
 --   SELECT provider, shard FROM ingest_run_state WHERE claimed_at < '<when the deploy ended>'
 --
