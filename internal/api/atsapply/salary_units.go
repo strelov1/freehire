@@ -2,6 +2,7 @@ package atsapply
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/applyform"
@@ -30,6 +31,24 @@ func salaryUnitsStated(f MergedField, value string) (reason string, ok bool) {
 		return fmt.Sprintf("this form takes the salary as one figure, and %q is not one (e.g. 120000 USD/year)", value), false
 	}
 	return "", true
+}
+
+// withSalaryUnits drops, for a Manatal salary, every key whose answer salaryUnitsStated
+// refuses, so a complete "120000 USD/year" in the bank still answers when the profile holds a
+// bare 120000 ahead of it. When no answer has both units the keys stay, and the first stated
+// one parks with the reason the candidate reads.
+func withSalaryUnits(f MergedField, answers map[string]string, keys []string) []string {
+	if !applyform.ManatalSalaryFields[f.ID] {
+		return keys
+	}
+	complete := slices.DeleteFunc(slices.Clone(keys), func(key string) bool {
+		_, ok := salaryUnitsStated(f, strings.TrimSpace(answers[key]))
+		return !ok
+	})
+	if len(complete) == 0 {
+		return keys
+	}
+	return complete
 }
 
 // salaryUnits returns the currency and the pay period a stated salary names, when it names

@@ -150,6 +150,25 @@ func TestManatalSalaryResolvesOnlyWithItsCurrencyAndPayPeriod(t *testing.T) {
 	}
 }
 
+// The candidate answers a parked salary with its units into the bank. The profile's bare
+// figure comes first in the keys, so taking it would park the same question again and again.
+func TestManatalSalaryTakesACompleteBankedAnswerOverABareProfileFigure(t *testing.T) {
+	f := mergedField(t, mergedFromAPIOnly(loadManatalForm(t)), "expected_salary")
+	bankKey, ok := matchBankAnswerKey(f)
+	if !ok {
+		t.Fatal("the salary question has no bank key")
+	}
+	got, reason, ok := resolveOne(f, map[string]string{"desired_salary": "120000", bankKey: "130000 EUR/year"}, false, Facts{})
+	if !ok || got.Value != "130000 EUR/year" {
+		t.Errorf("resolved %+v (%s), want the banked 130000 EUR/year", got, reason)
+	}
+	// With no complete answer anywhere, the reason still names the first one stated.
+	_, reason, ok = resolveOne(f, map[string]string{"desired_salary": "120000", bankKey: "130000 EUR"}, false, Facts{})
+	if ok || !strings.Contains(reason, `"120000"`) {
+		t.Errorf("two answers without units: ok=%v, reason %q, want a park naming the profile's 120000", ok, reason)
+	}
+}
+
 // The agent is told the figure and what to choose in the two selects beside it, by the labels
 // the page shows; told only the figure, it would leave them on the first currency and Hourly.
 func TestManatalSalaryTaskNamesTheCurrencyAndPayPeriod(t *testing.T) {

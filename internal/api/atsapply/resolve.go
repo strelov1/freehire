@@ -314,7 +314,7 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 	if len(keys) == 0 {
 		return ResolvedField{}, fmt.Sprintf("no known answer source for %q", f.ID), false
 	}
-	value, stated := firstStated(answers, withoutOtherPayPeriods(f, answers, keys))
+	value, stated := firstStated(answers, withSalaryUnits(f, answers, withoutOtherPayPeriods(f, answers, keys)))
 	if !stated {
 		// Named after the most specific key; the others were tried and are empty too.
 		return ResolvedField{}, fmt.Sprintf("candidate has not stated %q", keys[0]), false
