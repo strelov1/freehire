@@ -52,22 +52,15 @@ func (h *billingHandlers) register(api fiber.Router, mw middleware, contract fib
 	// verified before anything is read out of the body.
 	api.Post("/billing/stripe/webhook", webhookFor(h.billing))
 	// Cookie only: a checkout link decides who gets charged, so it is never minted for an API key.
-	api.Get("/billing/checkout", mw.cookie, markCheckoutFeedback, contract)
+	// A POST, because for a subscriber it changes the plan and charges at once: the SameSite=Lax
+	// session cookie rides another site's link (a GET), never its POST, and refuseCrossOriginCookieWrites
+	// turns away a sibling origin under the cookie domain.
+	api.Post("/billing/checkout", mw.cookie, contract)
 	// Cookie only, like checkout. Its own route, not a field on /me/plan, so the plan surface keeps answering when the provider is down.
 	api.Get("/billing/manage", mw.cookie, contract)
 	// Read through to the provider; its own route for the same reason as manage.
 	api.Get("/billing/subscription", mw.cookie, contract)
 	api.Get("/billing/attempts", mw.cookie, contract)
-}
-
-const localsCheckoutFeedback = "billing.checkout_feedback"
-
-// markCheckoutFeedback recognizes the site's checkout fetch. The session cookie also rides
-// cross-site top-level GETs, which must not put an account into a follow-up email campaign.
-func markCheckoutFeedback(c *fiber.Ctx) error {
-	c.Locals(localsCheckoutFeedback, c.Method() == fiber.MethodGet &&
-		c.Get(headerSecFetchSite) == secFetchSiteSameOrigin && c.Get("Sec-Fetch-Dest") == "empty")
-	return c.Next()
 }
 
 // GetBillingAttempts reads only the session account's history, including failed first purchases.
@@ -159,9 +152,9 @@ func applyNow(c *fiber.Ctx, p webhookProvider, rowID int64, event billing.Event)
 	log.Printf("billing: event %s recorded but not applied, leaving it for the reconciler: %v", event.ID, err)
 }
 
-// Checkout returns where this caller buys Pro. The identifier comes from the session, never the request:
-// it decides who gets charged.
-func (h *billingHandlers) GetBillingCheckout(ctx context.Context, params apigen.GetBillingCheckoutParams) (*apigen.GetBillingCheckoutOK, error) {
+// CreateBillingCheckout returns where this caller buys Pro, or changes the plan they already pay for.
+// The identifier comes from the session, never the request: it decides who gets charged.
+func (h *billingHandlers) CreateBillingCheckout(ctx context.Context, req *apigen.BillingCheckoutRequest) (*apigen.CreateBillingCheckoutOK, error) {
 	userID, err := requireUserIDFromContext(ctx)
 	if err != nil {
 		return nil, err
@@ -174,9 +167,8 @@ func (h *billingHandlers) GetBillingCheckout(ctx context.Context, params apigen.
 
 	// The price comes from the pricing page's monthly/annual choice. It is validated
 	// against the configured list inside the service — never trusted as sent.
-	recordFeedback, _ := ctx.Value(localsCheckoutFeedback).(bool)
-	url, applied, err := h.billing.CheckoutURL(ctx, userID, params.Price.Value, discount, recordFeedback,
-		checkoutMeta(params.Source.Value, params.From.Value))
+	url, applied, err := h.billing.CheckoutURL(ctx, userID, req.Price.Value, discount,
+		checkoutMeta(req.Source.Value, req.From.Value))
 	if billingAbsent(err) {
 		// Checkout is unconfigured or the price is not offered: the surface omits the offer.
 		return nil, fiber.NewError(fiber.StatusNotFound, "checkout is not available")
@@ -184,7 +176,7 @@ func (h *billingHandlers) GetBillingCheckout(ctx context.Context, params apigen.
 	if err != nil {
 		return nil, err
 	}
-	return &apigen.GetBillingCheckoutOK{Data: apigen.BillingCheckout{
+	return &apigen.CreateBillingCheckoutOK{Data: apigen.BillingCheckout{
 		URL: url,
 		// Which offer was APPLIED, not merely offered. Empty when none, including a tier change that modified
 		// a subscription in place.
@@ -211,9 +203,8 @@ func checkoutMeta(source, from string) map[string]string {
 	return meta
 }
 
-// discountFor reads the ONE discount this checkout may carry, and writes nothing.
-// This GET must stay side-effect free: SameSite=Lax sends the session cookie on cross-site navigation, so a link here
-// could burn the visitor's one lifetime redemption. Redeeming is the POST /me/promo/redeem.
+// discountFor reads the ONE discount this checkout may carry, and writes nothing. Redeeming is the
+// POST /me/promo/redeem, recorded before any checkout, so a checkout that fails costs a retry, never the offer.
 // A read failure is logged and the sale goes ahead at list price.
 func (h *billingHandlers) discountFor(ctx context.Context, userID int64) billing.Discount {
 	if h.promo == nil {

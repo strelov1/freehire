@@ -3787,22 +3787,22 @@ curl "https://freehire.me/api/v1/billing/attempts" -b cookies.txt
 }
 ```
 
-### `GET /billing/checkout`
+### `POST /billing/checkout`
 
 **Auth:** Session only
 
-404 when checkout is unconfigured or the price is not offered. Cookie session only.
+Opens a checkout for the price. For an account that already pays, it instead switches the subscription to that price at once and charges the prorated difference, which is why this is a POST: a link on another site carries the session cookie, a POST from that site does not. 404 when checkout is unconfigured or the price is not offered. Cookie session only.
 
-**Query parameters**
+**Body**
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
-| `price` | string | no |  |
+| `price` | string | no | A price ID from `GET /api/v1/plans`. Omitted: the default Pro price. |
 | `source` | string | no | The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and the checkout still succeeds. |
 | `from` | string | no | The site path visited before `source`, or the referring host. Same rule as `source`: stored when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout. |
 
 ```bash
-curl "https://freehire.me/api/v1/billing/checkout" -b cookies.txt
+curl -X POST "https://freehire.me/api/v1/billing/checkout" -b cookies.txt -H 'Content-Type: application/json' -d '{"price":"price_123","source":"/pricing"}'
 ```
 
 ### `GET /billing/manage`

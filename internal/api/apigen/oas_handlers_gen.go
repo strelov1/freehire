@@ -6509,6 +6509,108 @@ func (s *Server) handleCreateAssistantSessionRequest(args [0]string, argsEscaped
 	}
 }
 
+// handleCreateBillingCheckoutRequest handles createBillingCheckout operation.
+//
+// Opens a checkout for the price. For an account that already pays, it instead switches the
+// subscription to that price at once and charges the prorated difference, which is why this is a POST:
+// a link on another site carries the session cookie, a POST from that site does not. 404 when checkout
+// is unconfigured or the price is not offered. Cookie session only.
+//
+// POST /billing/checkout
+func (s *Server) handleCreateBillingCheckoutRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/billing/checkout"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateBillingCheckoutOperation,
+			ID:   "createBillingCheckout",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateBillingCheckoutRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *CreateBillingCheckoutOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateBillingCheckoutOperation,
+			OperationSummary: "",
+			OperationID:      "createBillingCheckout",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
+			Raw:              r,
+		}
+
+		type (
+			Request  = *BillingCheckoutRequest
+			Params   = struct{}
+			Response = *CreateBillingCheckoutOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateBillingCheckout(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateBillingCheckout(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCreateBillingCheckoutResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCreateCVRequest handles createCV operation.
 //
 // Create a CV, optionally seeded from your stored history.
@@ -12432,113 +12534,6 @@ func (s *Server) handleGetBillingAttemptsRequest(args [0]string, argsEscaped boo
 	}
 
 	if err := encodeGetBillingAttemptsResponse(response, w); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleGetBillingCheckoutRequest handles getBillingCheckout operation.
-//
-// 404 when checkout is unconfigured or the price is not offered. Cookie session only.
-//
-// GET /billing/checkout
-func (s *Server) handleGetBillingCheckoutRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	// Set the matched route, so that instrumentation like otelhttp can use it
-	// as http.route.
-	r.Pattern = "/billing/checkout"
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	ctx := r.Context()
-
-	var (
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: GetBillingCheckoutOperation,
-			ID:   "getBillingCheckout",
-		}
-	)
-	params, err := decodeGetBillingCheckoutParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response *GetBillingCheckoutOK
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    GetBillingCheckoutOperation,
-			OperationSummary: "",
-			OperationID:      "getBillingCheckout",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "price",
-					In:   "query",
-				}: params.Price,
-				{
-					Name: "source",
-					In:   "query",
-				}: params.Source,
-				{
-					Name: "from",
-					In:   "query",
-				}: params.From,
-			},
-			ParamsStruct: params,
-			Raw:          r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = GetBillingCheckoutParams
-			Response = *GetBillingCheckoutOK
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackGetBillingCheckoutParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetBillingCheckout(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.GetBillingCheckout(ctx, params)
-	}
-	if err != nil {
-		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
-			if err := encodeErrorResponse(errRes, w); err != nil {
-				defer recordError("Internal", err)
-			}
-			return
-		}
-		if errors.Is(err, ht.ErrNotImplemented) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
-			defer recordError("Internal", err)
-		}
-		return
-	}
-
-	if err := encodeGetBillingCheckoutResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

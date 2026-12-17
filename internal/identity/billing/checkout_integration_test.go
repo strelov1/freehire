@@ -115,13 +115,13 @@ func TestCheckoutBindsCustomerBeforeFailedFirstPurchase(t *testing.T) {
 	})
 	ctx := context.Background()
 	id := insertUser(t, pool, "first-attempt@example.com")
-	if _, _, err := s.CheckoutURL(ctx, id, proPrice, Discount{}, true, nil); err == nil {
+	if _, _, err := s.CheckoutURL(ctx, id, proPrice, Discount{}, nil); err == nil {
 		t.Fatal("expected the first checkout to fail")
 	}
 	if bound := customerOf(t, pool, id); bound == nil || *bound != "cus_first_attempt" {
 		t.Fatalf("customer was not bound before checkout: %v", bound)
 	}
-	if _, _, err := s.CheckoutURL(ctx, id, proPrice, Discount{}, true, nil); err != nil {
+	if _, _, err := s.CheckoutURL(ctx, id, proPrice, Discount{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if created != 1 {
@@ -162,7 +162,7 @@ func TestCheckoutURLUpdatesAnExistingSubscriptionInPlace(t *testing.T) {
 	// A discount is offered but must never be applied to an in-place update — design.md's
 	// own stated Non-Goal — and the coupon endpoint must never even be called.
 	offered := Discount{PercentOff: 20, Label: "invite", Key: "k1"}
-	url, applied, err := s.CheckoutURL(ctx, userID, ultraPrice, offered, true, nil)
+	url, applied, err := s.CheckoutURL(ctx, userID, ultraPrice, offered, nil)
 	if err != nil {
 		t.Fatalf("CheckoutURL: %v", err)
 	}
@@ -212,7 +212,7 @@ func TestCheckoutURLOpensACheckoutSessionForAKnownCustomerWithNoSubscription(t *
 	bindCustomer(t, pool, userID, "cus_lapsed")
 
 	offered := Discount{PercentOff: 20, Label: "invite", Key: "k2"}
-	url, applied, err := s.CheckoutURL(ctx, userID, proPrice, offered, true,
+	url, applied, err := s.CheckoutURL(ctx, userID, proPrice, offered,
 		map[string]string{"checkout_source": "/pricing", "checkout_from": "/assistant"})
 	if err != nil {
 		t.Fatalf("CheckoutURL: %v", err)
@@ -257,7 +257,7 @@ func TestCheckoutURLFailsRatherThanTreatAFailedBindingReadAsUnbound(t *testing.T
 	ctx := context.Background()
 
 	const nonexistentUserID = -1
-	if _, _, err := s.CheckoutURL(ctx, nonexistentUserID, proPrice, Discount{}, true, nil); err == nil {
+	if _, _, err := s.CheckoutURL(ctx, nonexistentUserID, proPrice, Discount{}, nil); err == nil {
 		t.Fatal("want an error when the customer binding cannot be read, got nil")
 	}
 
@@ -285,7 +285,7 @@ func TestCheckoutURLRefusesToGuessOnAnAmbiguousSubscription(t *testing.T) {
 	userID := insertUser(t, pool, "ambiguous@example.com")
 	bindCustomer(t, pool, userID, "cus_ambiguous")
 
-	if _, _, err := s.CheckoutURL(ctx, userID, "price_pro_annual", Discount{}, true, nil); err == nil {
+	if _, _, err := s.CheckoutURL(ctx, userID, "price_pro_annual", Discount{}, nil); err == nil {
 		t.Fatal("want an error refusing to guess which item to change, got nil")
 	}
 
@@ -314,7 +314,7 @@ func TestCheckoutURLAppliesNoDiscountToTheAPIProduct(t *testing.T) {
 	userID := insertUser(t, pool, "api-with-promo@example.com")
 	bindCustomer(t, pool, userID, "cus_api_promo")
 
-	url, applied, err := s.CheckoutURL(ctx, userID, apiPrice, Discount{PercentOff: 90, Label: "promo", Key: "k9"}, true, nil)
+	url, applied, err := s.CheckoutURL(ctx, userID, apiPrice, Discount{PercentOff: 90, Label: "promo", Key: "k9"}, nil)
 	if err != nil {
 		t.Fatalf("CheckoutURL: %v", err)
 	}
@@ -343,7 +343,7 @@ func TestCheckoutURLReplacesACouponADeclinedAttemptSpent(t *testing.T) {
 	userID := insertUser(t, pool, "declined-once@example.com")
 
 	offer := Discount{PercentOff: 90, Label: "promo", Key: "promo_k"}
-	_, applied, err := s.CheckoutURL(context.Background(), userID, "", offer, true, nil)
+	_, applied, err := s.CheckoutURL(context.Background(), userID, "", offer, nil)
 	if err != nil {
 		t.Fatalf("CheckoutURL: %v", err)
 	}
@@ -368,7 +368,7 @@ func TestCheckoutURLSharesOneReplacementAcrossCheckouts(t *testing.T) {
 
 	var forms []string
 	for range 2 {
-		if _, _, err := s.CheckoutURL(context.Background(), userID, "", offer, true, nil); err != nil {
+		if _, _, err := s.CheckoutURL(context.Background(), userID, "", offer, nil); err != nil {
 			t.Fatalf("CheckoutURL: %v", err)
 		}
 		forms = append(forms, router.checkoutForm)
@@ -390,7 +390,7 @@ func TestCheckoutURLWalksPastASpentReplacement(t *testing.T) {
 	s, pool := newTieredService(t, router.handler())
 	userID := insertUser(t, pool, "declined-twice@example.com")
 
-	if _, _, err := s.CheckoutURL(context.Background(), userID, "", Discount{PercentOff: 90, Label: "promo", Key: "promo_w"}, true, nil); err != nil {
+	if _, _, err := s.CheckoutURL(context.Background(), userID, "", Discount{PercentOff: 90, Label: "promo", Key: "promo_w"}, nil); err != nil {
 		t.Fatalf("CheckoutURL: %v", err)
 	}
 	if !strings.Contains(router.checkoutForm, "co_test3") {
