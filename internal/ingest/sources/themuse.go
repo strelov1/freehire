@@ -1,125 +1,65 @@
 package sources
 
 import (
-	"context"
-	"fmt"
-	"strconv"
+	"net/url"
+	"strings"
+	"time"
 )
 
-// themuse adapts themuse.com, a well-known-brands job aggregator (US-heavy). Boardless (one
-// public API, no per-tenant board) and multi-company, so it stays in the source facet and
-// takes each posting's company from the feed. The /api/public/jobs endpoint pages by page
-// number and ships each posting's full description inline (no detail call).
+// themuse adapts themuse.com, a well-known-brands job aggregator (US-heavy). It is boardless and
+// an aggregator: the employer is read per posting. See providers/themuse.md for what was measured.
 //
-// The response's page_count/total is NOT a walkable bound: the API rejects any page beyond ~99 with
-// a 400 ("Value `page` is too high"), far below the reported count (the same surprise as WhatJobs'
-// feed, see sources/AGENTS.md). Nothing is special-cased: per the paginated-walk convention (first
-// page failing is a board error, a later page failing ends the walk with what was gathered), that
-// 400 just ends the crawl with the partial catalogue.
-type themuse struct {
-	http JSONGetter
+// The public API (/api/public/jobs) answers 404 since 2026-11-08, so the posting set is the
+// site's own sitemaps: robots.txt disallows only /apply/ and /jobs/*/*/apply and names
+// sitemap.xml, an index whose jobs-0.xml..jobs-N.xml (5,000 URLs each, newest first) list every
+// /jobs/<company>/<slug> page (~115k). Each page's schema.org JobPosting carries the facts.
+// Cloudflare fronts the site, so the crawl goes through the Scrapling tier (http, no proxy).
+type themuse struct{ sitemapBoard }
+
+const (
+	themuseSitemapURL = "https://www.themuse.com/sitemap.xml"
+	// themuseRequestInterval is a courtesy ceiling, not a known limit.
+	themuseRequestInterval = time.Second
+	// themuseMaxNewPerRun bounds one run's posting pages (~17 minutes at the pace above, plus the
+	// 25 sitemap files): the catalogue is two orders of magnitude larger, so the backlog drains
+	// over many runs.
+	themuseMaxNewPerRun = 1000
+	// themuseFreshLane is the share of the budget spent on the newest unseen postings; the rest
+	// is random so the old backlog moves too.
+	themuseFreshLane = 700
+)
+
+// themuseJobSitemap matches the index's job sitemaps; the rest (companies, search, advice,
+// coaching, authors) list no posting.
+func themuseJobSitemap(loc string) bool {
+	u, err := url.Parse(loc)
+	return err == nil && u.Host == "www.themuse.com" && strings.HasPrefix(u.Path, "/sitemaps/jobs-")
 }
 
-const themuseListURL = "https://www.themuse.com/api/public/jobs?page=%d"
-
-// NewTheMuse builds the The Muse adapter over the given HTTP client.
-func NewTheMuse(c JSONGetter) Source { return themuse{http: c} }
-
-func (themuse) Provider() string { return "themuse" }
-
-func (themuse) Boardless() {}
-
-func (themuse) Aggregator() {}
-
-// themuseResponse is one page: postings plus the (unreliable, see above) catalogue-wide page
-// count used only as a defensive upper bound.
-type themuseResponse struct {
-	PageCount int              `json:"page_count"`
-	Results   []themusePosting `json:"results"`
-}
-
-// themusePosting is one posting, body inline (no detail call). Levels carries the platform's
-// own seniority taxonomy; a posting can list more than one, so the first is taken as primary.
-type themusePosting struct {
-	ID              int64  `json:"id"`
-	Name            string `json:"name"`
-	Contents        string `json:"contents"`
-	PublicationDate string `json:"publication_date"`
-	Locations       []struct {
-		Name string `json:"name"`
-	} `json:"locations"`
-	Levels []struct {
-		ShortName string `json:"short_name"`
-	} `json:"levels"`
-	Refs struct {
-		LandingPage string `json:"landing_page"`
-	} `json:"refs"`
-	Company struct {
-		Name string `json:"name"`
-	} `json:"company"`
-}
-
-func (s themuse) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
-	var jobs []Job
-	for page := 1; ; page++ {
-		var resp themuseResponse
-		url := fmt.Sprintf(themuseListURL, page)
-		if err := s.http.GetJSON(ctx, url, &resp); err != nil {
-			if page == 1 {
-				return nil, fmt.Errorf("themuse: list page %d: %w", page, err)
-			}
-			return jobs, nil
-		}
-		for _, p := range resp.Results {
-			if job, ok := p.toJob(); ok {
-				jobs = append(jobs, job)
-			}
-		}
-		if len(resp.Results) == 0 || (resp.PageCount > 0 && page >= resp.PageCount) {
-			break
-		}
-	}
-	return jobs, nil
-}
-
-// toJob maps an inline posting to a Job, returning ok=false for an unusable posting (no
-// native id, or no company which would break the slug).
-func (p themusePosting) toJob() (Job, bool) {
-	if p.ID == 0 || p.Company.Name == "" {
-		return Job{}, false
-	}
-	var location string
-	if len(p.Locations) > 0 {
-		location = p.Locations[0].Name
-	}
-	var seniority string
-	if len(p.Levels) > 0 {
-		seniority = museSeniority(p.Levels[0].ShortName)
-	}
-	return Job{
-		ExternalID:  strconv.FormatInt(p.ID, 10),
-		URL:         p.Refs.LandingPage,
-		Title:       p.Name,
-		Company:     p.Company.Name,
-		Location:    location,
-		Description: sanitizeHTML(p.Contents),
-		Seniority:   seniority,
-		PostedAt:    parseRFC3339(p.PublicationDate),
-	}, true
-}
-
-// museSeniority maps The Muse's own level taxonomy ("entry", "mid", "senior") to freehire's
-// controlled vocabulary. An unrecognized value maps to "" rather than a guess
-// (vocab.SeniorityValues is dict-only).
-func museSeniority(shortName string) string {
-	switch shortName {
-	case "entry":
-		return "junior"
-	case "mid":
-		return "middle"
-	case "senior":
-		return "senior"
-	default:
+// themuseID returns a posting's identity, its <company>/<slug> path, or "" for any other page.
+// The slug is the identity because the sitemap shows no id (the page's own UUID is not in it); a
+// retitled posting is a new one, the call every slug-keyed adapter makes.
+func themuseID(loc string) string {
+	u, err := url.Parse(loc)
+	if err != nil || u.Host != "www.themuse.com" {
 		return ""
 	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) != 3 || parts[0] != "jobs" || parts[1] == "" || parts[2] == "" || parts[2] == "apply" {
+		return ""
+	}
+	return parts[1] + "/" + parts[2]
 }
+
+// NewTheMuse builds the The Muse adapter over the given client.
+func NewTheMuse(c sitemapBoardHTTP) Source {
+	b := newSitemapBoard(c, "themuse", themuseSitemapURL, "", themuseID, themuseRequestInterval, themuseMaxNewPerRun)
+	b.subSitemap, b.freshLane = themuseJobSitemap, themuseFreshLane
+	return themuse{b}
+}
+
+// One public site, no per-tenant board.
+func (themuse) Boardless() {}
+
+// Employers post here, each named per posting.
+func (themuse) Aggregator() {}
