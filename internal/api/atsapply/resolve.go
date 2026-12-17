@@ -78,7 +78,7 @@ var answerKeyFor = map[string]string{
 // Resolve answer a field it used to leave to the candidate: cmd/auto-apply then recomputes
 // every answer preview still awaiting review (ClaimAutoApplyPreviewBatch), so an entry the
 // new resolver fully answers goes out without asking.
-const PreviewResolverVersion = 1
+const PreviewResolverVersion = 2
 
 // Resolve matches every merged field against the candidate's known answers. A required
 // field with no usable answer goes to Unmapped rather than being guessed; an optional one
@@ -163,16 +163,28 @@ var labelAnswerKeyFor = []struct {
 	{"phone", nil, []string{"phone", "mobile"}, []string{"area code", "country code"}},
 	{"github", nil, []string{"github", "gitlab"}, nil},
 	{"portfolio", nil, []string{"portfolio", "website", "personal site"}, nil},
+	// A name asked in two halves behind opaque ids, as Ashby forms do when the employer adds a
+	// "Last Name" question beside the built-in name field (65 of 3000 sampled, 2026-12-16).
+	// Whole phrases. A label naming the other half too asks for the whole name: it parks.
+	{"last_name", nil, []string{"last name", "surname", "family name", "nachname", "apellido", "apellidos", "sobrenome", "nom de famille"}, slices.Concat([]string{"first", "given"}, notTheCandidatesName)},
+	{"first_name", nil, []string{"first name", "given name", "vorname", "prénom"}, slices.Concat([]string{"last", "surname", "family"}, notTheCandidatesName)},
 	// A preferred or chosen name is the profile's first name.
 	{"first_name", []string{"preferred name"}, nil, nil},
 	{"first_name", []string{"preferred first name"}, nil, nil},
 	{"first_name", []string{"chosen name"}, nil, nil},
 }
 
+// notTheCandidatesName are the words that turn a name question into one about some other name:
+// a former one, how to say it, or another person's.
+var notTheCandidatesName = []string{
+	"previous", "former", "other", "maiden", "birth", "pronunc", "pronounc", "phonetic",
+	"emergency", "contact", "reference", "referral", "referred", "referrer", "recruiter", "manager", "spouse", "partner", "parent", "father", "mother",
+}
+
 // freeTextFacts are label-matched facts that are never one of a form's offered options. A
 // field with options whose label names one asks ABOUT it ("Do you have a preferred first
 // name?" Yes/No) rather than for it, so the fact is not a source for that field.
-var freeTextFacts = map[string]bool{"first_name": true, "phone": true, "github": true, "portfolio": true}
+var freeTextFacts = map[string]bool{"first_name": true, "last_name": true, "phone": true, "github": true, "portfolio": true}
 
 // matchLabelAnswerKey returns the answer key a field's label matches, if any.
 func matchLabelAnswerKey(label string) (string, bool) {
@@ -305,18 +317,31 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 // wherever it answers the question.
 func answerKeysFor(f MergedField) []string {
 	var keys []string
+	add := func(key string) {
+		if !slices.Contains(keys, key) {
+			keys = append(keys, key)
+		}
+	}
+	labelKey, labelMatched := matchLabelAnswerKey(f.Label)
 	if key, ok := answerKeyFor[f.ID]; ok {
-		keys = append(keys, key)
+		// A built-in full-name field the employer relabelled as a first name (Ashby's
+		// _systemfield_name as "First Name", 80 of 3000 sampled forms): such a form asks the
+		// last name as a question of its own, so the full name here would repeat the surname.
+		// The full name stays the fallback where no first name is stated.
+		if key == "full_name" && labelMatched && labelKey == "first_name" {
+			add(labelKey)
+		}
+		add(key)
 	}
 	// An opaque id (a custom question): match its label against the known categories. An id
 	// match is more trustworthy and is never shadowed by this.
-	if key, ok := matchLabelAnswerKey(f.Label); ok && (len(f.Options) == 0 || !freeTextFacts[key]) {
-		keys = append(keys, key)
+	if labelMatched && (len(f.Options) == 0 || !freeTextFacts[labelKey]) {
+		add(labelKey)
 	}
 	// The bank: an answer given to this same question earlier. Last, so a typed fact always
 	// wins (see matchBankAnswerKey).
 	if key, ok := matchBankAnswerKey(f); ok {
-		keys = append(keys, key)
+		add(key)
 	}
 	return keys
 }

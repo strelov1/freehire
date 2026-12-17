@@ -3,6 +3,8 @@ package atsapply
 import (
 	"slices"
 	"strings"
+
+	"github.com/strelov1/freehire/internal/dict/answertopic"
 )
 
 // This file holds the answers the standard, non-free-text application questions take from
@@ -80,12 +82,14 @@ func isDemographicLabel(label string) bool {
 }
 
 // isWorkAuthLabel reports whether a question asks about the candidate's right to work in a
-// country. Wider than sensitiveTerms' "authoriz"/"visa"/"sponsor": it also carries the
-// British "authoris", the "work authorisation status" phrasings and "work permit", which the
-// sensitive gate missed and the model was drafting. Policy boilerplate ("I authorize ... to
-// contact references") is not one (notAQuestionTerms).
+// country. The wording is answertopic's, the same list the answer bank refuses to recall and
+// the review screen offers no input for: a question parked here that the bank would recall is
+// one the candidate answers on every retry and never sees used. Wider than sensitiveTerms'
+// "authoriz"/"visa"/"sponsor": it also carries the British "authoris", eligibility and "work
+// permit", which the sensitive gate missed and the model was drafting. Policy boilerplate
+// ("I authorize ... to contact references") is not one (notAQuestionTerms).
 func isWorkAuthLabel(label string) bool {
-	return !containsAnyTerm(label, notAQuestionTerms) && containsAnyTerm(label, workAuthTerms)
+	return !containsAnyTerm(label, notAQuestionTerms) && answertopic.IsWorkAuthorization(label)
 }
 
 // resolveDecline answers a demographic disclosure with the form's own decline option.

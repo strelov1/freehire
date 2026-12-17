@@ -28,9 +28,8 @@ type Projector struct {
 	// It is a field so this package stays pure and one taxonomy build serves a whole page.
 	CanonicalURLProviders map[string]bool
 	// Submittable names the ATS providers this deployment can complete an application on
-	// without a person (fillProviders in internal/api/atsapply). Ashby and Workable join only
-	// where the cloud-agent fallback is enabled and funded. Lever is absent despite having a
-	// fill path: an invisible hCaptcha defeats it most of the time.
+	// without a person: atsapply.SubmittableProviders, which counts the cloud agent's
+	// providers only where that agent is enabled.
 	Submittable map[string]bool
 }
 
@@ -156,11 +155,16 @@ func demandsAnotherUpload(form *applyform.Form) bool {
 	return false
 }
 
-// isResumeUpload recognises the one file this system can actually supply. Ashby keys its
-// built-ins as `_systemfield_<name>`, so the prefix is stripped before comparing, as atsapply does.
+// resumeUploadIDs are the identifiers the platforms give their résumé control. Ashby keys its
+// built-ins as `_systemfield_<name>`, so isResumeUpload strips the prefix first, as atsapply
+// does. Teamtailor's is the control's own name attribute (ingest/applyform/teamtailor.go); its
+// label is written in the board's language ("Upload CV", "Ladda upp CV"), so only the
+// identifier is stable.
+var resumeUploadIDs = map[string]bool{"resume": true, "cv": true, "candidate[resume_remote_url]": true}
+
+// isResumeUpload recognises the one file this system can actually supply.
 func isResumeUpload(field applyform.Field) bool {
-	id := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(field.ID)), "_systemfield_")
-	return id == "resume" || id == "cv"
+	return resumeUploadIDs[strings.TrimPrefix(strings.ToLower(strings.TrimSpace(field.ID)), "_systemfield_")]
 }
 
 // requiredFieldNames lists what a candidate must supply for the application to be accepted:
