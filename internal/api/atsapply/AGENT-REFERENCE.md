@@ -34,8 +34,8 @@ markers and the default-off flag are specified in
   clicks, and which attribute identifies a control — and each was read off a real posting.
   Greenhouse and Lever have one. Everything else reconciles against `applyform.Form` alone
   (`mergedFromAPIOnly`): a provider in `browserUseProviders` (Ashby, Workable, Recruitee,
-  Teamtailor) hands that resolved `Plan` to the cloud agent, and a provider in neither set
-  parks as not-implemented however completely it resolved.
+  Teamtailor, Manatal) hands that resolved `Plan` to the cloud agent, and a provider in
+  neither set parks as not-implemented however completely it resolved.
 
   **The three values are measured, never inferred, and that is not a style preference.**
   Locating the form as "the element with the most inputs", or the button by its text, is

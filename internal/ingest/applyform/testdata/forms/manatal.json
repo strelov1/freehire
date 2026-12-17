@@ -1,0 +1,361 @@
+{
+  "provider": "manatal",
+  "fields": [
+    {
+      "id": "full_name",
+      "label": "Full Name",
+      "type": "text",
+      "raw_type": "char",
+      "required": true
+    },
+    {
+      "id": "email",
+      "label": "Email",
+      "type": "text",
+      "raw_type": "char",
+      "required": true
+    },
+    {
+      "id": "phone_number",
+      "label": "Phone",
+      "type": "text",
+      "raw_type": "char",
+      "required": true
+    },
+    {
+      "id": "birth_date",
+      "label": "Date of Birth",
+      "type": "date",
+      "raw_type": "datetime",
+      "required": true
+    },
+    {
+      "id": "years_of_experience",
+      "label": "Experience (we send job alerts to eligible candidates on regular basis, so please state the experience correctly to get alerts about suitable vacancies)",
+      "type": "select",
+      "raw_type": "years_of_experience",
+      "required": true,
+      "options": [
+        {
+          "label": "No experience",
+          "value": "0"
+        },
+        {
+          "label": "1+ year",
+          "value": "1"
+        },
+        {
+          "label": "2+ year",
+          "value": "2"
+        },
+        {
+          "label": "3+ year",
+          "value": "3"
+        },
+        {
+          "label": "4+ year",
+          "value": "4"
+        },
+        {
+          "label": "5+ year",
+          "value": "5"
+        },
+        {
+          "label": "6+ year",
+          "value": "6"
+        },
+        {
+          "label": "7+ year",
+          "value": "7"
+        },
+        {
+          "label": "8+ year",
+          "value": "8"
+        },
+        {
+          "label": "9+ year",
+          "value": "9"
+        },
+        {
+          "label": "10+ year",
+          "value": "10"
+        },
+        {
+          "label": "11+ year",
+          "value": "11"
+        },
+        {
+          "label": "12+ year",
+          "value": "12"
+        },
+        {
+          "label": "13+ year",
+          "value": "13"
+        },
+        {
+          "label": "14+ year",
+          "value": "14"
+        },
+        {
+          "label": "15+ year",
+          "value": "15"
+        },
+        {
+          "label": "16+ year",
+          "value": "16"
+        },
+        {
+          "label": "17+ year",
+          "value": "17"
+        },
+        {
+          "label": "18+ year",
+          "value": "18"
+        },
+        {
+          "label": "19+ year",
+          "value": "19"
+        },
+        {
+          "label": "20+ year",
+          "value": "20"
+        }
+      ]
+    },
+    {
+      "id": "description",
+      "label": "Skills",
+      "type": "textarea",
+      "raw_type": "longtext",
+      "required": true
+    },
+    {
+      "id": "latest_degree",
+      "label": "Highest Qualification",
+      "type": "text",
+      "raw_type": "char",
+      "required": true
+    },
+    {
+      "id": "current_notice_period",
+      "label": "Notice Period",
+      "type": "select",
+      "raw_type": "current_notice_period",
+      "required": true,
+      "options": [
+        {
+          "label": "Immediately",
+          "value": "0"
+        },
+        {
+          "label": "10 days",
+          "value": "10 00:00:00"
+        },
+        {
+          "label": "20 days",
+          "value": "20 00:00:00"
+        },
+        {
+          "label": "30 days",
+          "value": "30 00:00:00"
+        },
+        {
+          "label": "40 days",
+          "value": "40 00:00:00"
+        },
+        {
+          "label": "50 days",
+          "value": "50 00:00:00"
+        },
+        {
+          "label": "60 days",
+          "value": "60 00:00:00"
+        },
+        {
+          "label": "70 days",
+          "value": "70 00:00:00"
+        },
+        {
+          "label": "80 days",
+          "value": "80 00:00:00"
+        },
+        {
+          "label": "90 days",
+          "value": "90 00:00:00"
+        },
+        {
+          "label": "100 days",
+          "value": "100 00:00:00"
+        },
+        {
+          "label": "110 days",
+          "value": "110 00:00:00"
+        },
+        {
+          "label": "120 days",
+          "value": "120 00:00:00"
+        },
+        {
+          "label": "120+ days",
+          "value": "121 00:00:00"
+        }
+      ]
+    },
+    {
+      "id": "current_position",
+      "label": "Job Title",
+      "type": "text",
+      "raw_type": "char",
+      "required": false
+    },
+    {
+      "id": "current_salary",
+      "label": "Current CTC",
+      "type": "number",
+      "raw_type": "current_salary",
+      "required": false
+    },
+    {
+      "id": "currentfixedctc",
+      "label": "Fixed Component of Current CTC in INR",
+      "type": "number",
+      "raw_type": "integer",
+      "required": true
+    },
+    {
+      "id": "expected_salary",
+      "label": "Expected CTC",
+      "type": "number",
+      "raw_type": "expected_salary",
+      "required": true
+    },
+    {
+      "id": "expectedfixedctc",
+      "label": "Fixed Component of Expected CTC in INR",
+      "type": "number",
+      "raw_type": "integer",
+      "required": true
+    },
+    {
+      "id": "familiarwiththeconceptofequitybasedcompensation",
+      "label": "Are you familiar with the concept of equity-based compensation (receiving company shares instead of salary)?",
+      "type": "select",
+      "raw_type": "multiple_choice",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "Yes"
+        },
+        {
+          "label": "No",
+          "value": "No"
+        }
+      ]
+    },
+    {
+      "id": "thoughtsonworkinginacompanywherecompensationmayincludeequityasalongtermvalueproposition",
+      "label": "What are your thoughts on working with a fast-growing, purpose-driven company where compensation may include equity as a long-term value proposition?",
+      "type": "text",
+      "raw_type": "char",
+      "required": true
+    },
+    {
+      "id": "willingtoworkondeferredcompensation",
+      "label": "Willing to work on deferred compensation till 𝗥𝘀.𝟰𝟬 𝗖𝗿. funding process with a big 𝗩𝗲𝗻𝘁𝘂𝗿𝗲 𝗖𝗮𝗽𝗶𝘁𝗮𝗹𝗶𝘀𝘁 in the 𝗨𝗦, for 𝟭𝟬% 𝗲𝗾𝘂𝗶𝘁𝘆 is complete (term sheet is signed)",
+      "type": "select",
+      "raw_type": "multiple_choice",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "Yes"
+        },
+        {
+          "label": "No",
+          "value": "No"
+        },
+        {
+          "label": "Need more information",
+          "value": "Need more information"
+        }
+      ]
+    },
+    {
+      "id": "city",
+      "label": "Current Location",
+      "type": "text",
+      "raw_type": "char",
+      "required": true
+    },
+    {
+      "id": "city_b",
+      "label": "Location Preference",
+      "type": "text",
+      "raw_type": "char",
+      "required": false
+    },
+    {
+      "id": "1353292",
+      "label": "Linkedin Profile URL",
+      "type": "text",
+      "raw_type": "social_media",
+      "required": false
+    },
+    {
+      "id": "interestinentrepreneurshipasacareeroption",
+      "label": "Interest in Entrepreneurship as a Career Option",
+      "type": "select",
+      "raw_type": "multiple_choice",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "Yes"
+        },
+        {
+          "label": "No",
+          "value": "No"
+        }
+      ]
+    },
+    {
+      "id": "interestinbecomingaglobalprofessional",
+      "label": "Interest in becoming a Global Professional",
+      "type": "select",
+      "raw_type": "multiple_choice",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "Yes"
+        },
+        {
+          "label": "No",
+          "value": "No"
+        }
+      ]
+    },
+    {
+      "id": "resume",
+      "label": "Resume",
+      "type": "file",
+      "raw_type": "resume",
+      "required": true
+    },
+    {
+      "id": "1398428",
+      "label": "Please check your email (Inbox, Spam, Junk) for updates on your application status",
+      "type": "boolean",
+      "raw_type": "boolean",
+      "required": true
+    },
+    {
+      "id": "terms_and_condition",
+      "label": "I agree to the terms and conditions \u0026 privacy policy",
+      "type": "boolean",
+      "raw_type": "terms_and_condition",
+      "required": true
+    }
+  ]
+}

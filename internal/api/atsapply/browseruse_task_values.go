@@ -8,12 +8,17 @@ import (
 	"unicode"
 
 	"github.com/strelov1/freehire/internal/dict/location"
+	"github.com/strelov1/freehire/internal/ingest/applyform"
 )
 
 // taskValue is the value buildTask hands the agent for one resolved field, after the format
 // fixes for answers a real form refused on format alone: a phone the page marked invalid for
 // want of a country code, a salary figure a number input rejected for carrying its currency,
 // a multi-city profile string no location autocomplete offers.
+//
+// A Manatal salary is the exception that adds rather than strips: its figure goes with the
+// currency and pay period the stated value already names, for the selects beside it
+// (salary_units.go).
 //
 // It changes a value's FORMAT only, never what it says. The country a phone prefix comes from
 // is the profile's own stated location, and from nowhere else: a location naming no known
@@ -24,6 +29,8 @@ func taskValue(f MergedField, resolved ResolvedField, answers map[string]string)
 	switch {
 	case isPhoneField(f):
 		return normalizePhoneE164(resolved.Value, answers["location"])
+	case applyform.ManatalSalaryFields[f.ID]:
+		return manatalSalaryTaskValue(resolved.Value)
 	case isNumberField(f):
 		return salaryTaskValue(resolved.Value)
 	case isLocationField(f):
@@ -244,6 +251,17 @@ var knownCurrencies = map[string]bool{
 	"IDR": true, "PHP": true, "MYR": true, "RON": true, "BGN": true, "HRK": true,
 }
 
+// statedCurrencies returns every known currency code text names, once each, in order.
+func statedCurrencies(text string) []string {
+	var codes []string
+	for _, tok := range strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if code := strings.ToUpper(tok); knownCurrencies[code] && !slices.Contains(codes, code) {
+			codes = append(codes, code)
+		}
+	}
+	return codes
+}
+
 // salaryTaskValue is what a number input is handed: the bare figure, plus the currency the
 // candidate stated it in when there is one. A number input cannot carry a currency, so
 // dropping one silently would let "60000 USD" fill a field the form pays in GBP with no one
@@ -254,10 +272,8 @@ func salaryTaskValue(value string) string {
 	if figure == value {
 		return value
 	}
-	for _, tok := range strings.FieldsFunc(value, func(r rune) bool { return !unicode.IsLetter(r) }) {
-		if code := strings.ToUpper(tok); knownCurrencies[code] {
-			return fmt.Sprintf("%s — the candidate stated this figure in %s: if the form's field is in a different currency, park rather than convert", figure, code)
-		}
+	if codes := statedCurrencies(value); len(codes) > 0 {
+		return fmt.Sprintf("%s — the candidate stated this figure in %s: if the form's field is in a different currency, park rather than convert", figure, codes[0])
 	}
 	return figure
 }

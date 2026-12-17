@@ -3,11 +3,14 @@ package atsapply
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/dict/answertopic"
+	"github.com/strelov1/freehire/internal/ingest/applyform"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // ResolvedField is one field ready to fill, with the exact value the widget expects: an
@@ -72,6 +75,13 @@ var answerKeyFor = map[string]string{
 	"preferred_name":     "first_name",
 	"_systemfield_name":  "full_name",
 	"_systemfield_email": "email",
+	// Manatal names its built-in candidate fields by slug (ingest/applyform/manatal.go);
+	// full_name and email already share the keys above. Its notice period is a select of
+	// durations (matchNoticePeriod) and its salary takes a currency and a pay period too
+	// (salary_units.go).
+	"phone_number":                  "phone",
+	applyform.ManatalNoticePeriodID: "notice_period",
+	"expected_salary":               "desired_salary",
 }
 
 // PreviewResolverVersion names what Resolve can answer. Bump it in any change that lets
@@ -288,8 +298,14 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, fa
 		// Named after the most specific key; the others were tried and are empty too.
 		return ResolvedField{}, fmt.Sprintf("candidate has not stated %q", keys[0]), false
 	}
+	if reason, ok := salaryUnitsStated(f, value); !ok {
+		return ResolvedField{}, reason, false
+	}
 
 	platformValue, matched := matchOption(f, value)
+	if !matched {
+		platformValue, matched = matchNoticePeriod(f, value)
+	}
 	if !matched {
 		return ResolvedField{}, fmt.Sprintf("answer %q matches none of this field's offered options", value), false
 	}
@@ -425,6 +441,35 @@ func matchOption(f MergedField, text string) (value string, ok bool) {
 	for _, opt := range f.Options {
 		if strings.EqualFold(strings.TrimSpace(opt.Label), text) {
 			return opt.Value, true
+		}
+	}
+	return "", false
+}
+
+// noticePeriodDays reads a notice period stated as a number of days, the shape the profile
+// stores it in ("30 days", screeninganswers.Answers.AutofillFields).
+var noticePeriodDays = regexp.MustCompile(`(?i)^\s*([0-9]+)\s*days?\s*$`)
+
+// matchNoticePeriod matches a notice period of N days onto Manatal's notice-period select by
+// the duration it submits (applyform.ManatalNoticePeriodValue): "0 days" is the option
+// labelled "Immediately", which matchOption's label match cannot see. A count the select
+// does not offer (14 days) matches nothing and parks — rounding would state another notice.
+func matchNoticePeriod(f MergedField, text string) (string, bool) {
+	if f.ID != applyform.ManatalNoticePeriodID {
+		return "", false
+	}
+	m := noticePeriodDays.FindStringSubmatch(text)
+	if m == nil {
+		return "", false
+	}
+	days, err := strconv.Atoi(m[1])
+	if err != nil {
+		return "", false
+	}
+	want := applyform.ManatalNoticePeriodValue(days)
+	for _, opt := range f.Options {
+		if opt.Value == want {
+			return want, true
 		}
 	}
 	return "", false

@@ -7,8 +7,9 @@ reached the size limit.
 `openspec/changes/archive/2026-09-07-add-browseruse-atsapply-fallback`). This does not reopen the
 chromedp-vs-sidecar decision in the index — it is a plain HTTP client (`internal/platform/browseruse`), no second language or
 process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
-- **`browserUseProviders` is Ashby, Workable, Recruitee, Teamtailor, Lever and Greenhouse; `fillProviders` is
-  empty.** Ashby, Workable, Recruitee and Teamtailor have no chromedp fill path at all. Lever (2026-09-10)
+- **`browserUseProviders` is Ashby, Workable, Recruitee, Teamtailor, Manatal, Lever and Greenhouse;
+  `fillProviders` is empty.** Ashby, Workable, Recruitee, Teamtailor and Manatal have no chromedp fill
+  path at all. Lever (2026-09-10)
   and Greenhouse (2026-10-25) have one and were moved anyway: this host's Chrome lost their
   invisible captchas most of the time, and it submitted every candidate's application from
   the host's own address. Their DOM is still scanned here first, so a field the platform API
@@ -38,6 +39,22 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
   fetcher, so a résumé upload is resolved as for Greenhouse. **This route depends on
   `optionLabelFor` (above): its radios and checkboxes submit numeric ids and `true`/`false`,
   not the text a candidate reads.**
+  **Manatal is sent to its apply page**, `/<tenant>/job/<hash>/apply` on careers-page.com,
+  derived by `applyform.ManatalFormURL` from the posting's own URL with the same refusal of a
+  URL that is not this posting's. Its schema comes from the form endpoint behind that page
+  through the registered fetcher (no captcha and no WAF challenge on 117 live forms, from this
+  host's network or a home one, 2026-12-16). The built-ins resolve by slug (`full_name`,
+  `email`, `phone_number`, `current_notice_period`, `expected_salary`), so a tenant's own
+  label for them does not matter, and the terms box resolves from the standing privacy
+  consent. Two of its controls are more than their figure: the notice period is a select of
+  durations, matched on the duration a stated count of days stands for ("0 days" is
+  "Immediately"; a count it does not offer parks rather than being rounded), and a salary is
+  a number input with a currency select and a pay-period select beside it that start on the
+  platform's first currency and on Hourly. That salary resolves only from a stated value
+  naming one currency, one pay period and one figure, the agent is told what to pick in both
+  selects, and the model never drafts it (`salary_units.go`). Nationalities, languages and
+  industries are selects whose options the page loads from further endpoints that a capture
+  does not read, so a value for them is the candidate's own words for the agent to find.
 - **Only an already fully-resolved `Plan`** (`Plan.FullyResolved()`) — this backend is
   handed exact field values to type and never a decision about what to answer. Every
   invariant `resolve.go`/`draft.go`/`sensitive.go`/`geography.go` already enforce (never

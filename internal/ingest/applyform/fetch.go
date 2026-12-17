@@ -91,6 +91,7 @@ var fetcherFor = map[string]func(Transport) Fetcher{
 	"lever":      func(t Transport) Fetcher { return leverFetcher{http: t} },
 	"dover":      func(t Transport) Fetcher { return doverFetcher{http: t} },
 	"teamtailor": func(t Transport) Fetcher { return teamtailorFetcher{http: t} },
+	"manatal":    func(t Transport) Fetcher { return manatalFetcher{http: t} },
 }
 
 // Fetchers builds the per-provider fetcher registry over one transport.

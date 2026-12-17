@@ -9,6 +9,7 @@ import (
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/candidate/coverletter"
 	"github.com/strelov1/freehire/internal/candidate/experience"
+	"github.com/strelov1/freehire/internal/ingest/applyform"
 )
 
 // Drafter drafts a free-text answer for one question, grounded in grounding. ok is false
@@ -67,7 +68,12 @@ func draftable(f MergedField) bool {
 	}
 	// isWorkModeLabel with it: a relocation or on-site ask parks unless the candidate's stated
 	// preferences answer it (standard.go). The model must not turn it into a "Yes".
-	return !isSensitiveLabel(f.Label) && !isGeographyLabel(f.Label) && !isStandardLabel(f.Label)
+	//
+	// A Manatal salary is refused by id: tenants label it "Expected CTC" or "Expectativas de
+	// honorarios" as often as "Expected Salary", and a drafted bare figure would be read in the
+	// currency and pay period its selects start on (salary_units.go).
+	return !isSensitiveLabel(f.Label) && !isGeographyLabel(f.Label) && !isStandardLabel(f.Label) &&
+		!applyform.ManatalSalaryFields[f.ID]
 }
 
 // bankedChoice returns the answer the candidate banked for an option field when that answer
