@@ -89,6 +89,10 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
 - **A disabled provider's run state is DELETED, not left idle.** Keeping the row would leave
   a months-old `next_due_at` that fires the instant it is re-enabled, and it would force an
   `enabled` predicate into the claim query that it does not otherwise need.
+  The sweep takes the providers the tick read when it started, so a provider enabled again
+  with its stagger seeded in the same transaction can have the new idle rows swept by a tick
+  that began before the commit: enable first and seed a tick later, or accept that the next
+  reconcile recreates the rows due at once.
 - **A finished run tells nobody, so the scheduler must ASK.** `cmd/ingest` knows nothing
   about the scheduler, and a transient unit just ends. `Scheduler.reap` therefore queries
   the service manager about every claimed run before counting capacity. Without it,

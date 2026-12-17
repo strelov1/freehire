@@ -22,18 +22,20 @@
 -- What it needs first. A run in flight under a count other than the one the previous
 -- scheduler will use is a run it cannot name: it recounts the provider's rows, asks systemd
 -- about a unit that never existed, reads "not found" as a clean end and releases the claim
--- while the crawl runs. Its first reconcile builds the rows for the count in ingest_schedule
--- (1 for a provider with no row, DefaultShards), whatever the rows show now, so that is the
--- count a claimed run must have been launched with. For a provider it does not track, one
--- that is disabled or has no live board, it drops the idle rows and counts what is left, so
--- a sharded run still going is looked up as an unsharded one; no count is right for that,
--- and a whole-provider run (count 1) is not affected. This file refuses to run while either
--- holds. List them beforehand with
+-- while the crawl runs. The count it will use is the one in ingest_schedule (1 for a
+-- provider with no row, DefaultShards), because its first reconcile builds the rows for it,
+-- and also the rows as they are now, because that reconcile can fail for a provider and
+-- leave them. For a provider it does not track, one that is disabled or has no live board,
+-- it drops the idle rows and counts what is left, so a sharded run still going is looked up
+-- as an unsharded one; no count is right for that, and a whole-provider run (count 1) is
+-- not affected. This file refuses to run while any of the three holds. List them beforehand
+-- with
 --
 --   SELECT rs.provider, rs.shard, rs.claimed_shards
 --     FROM ingest_run_state rs LEFT JOIN ingest_schedule s ON s.provider = rs.provider
 --    WHERE rs.claimed_at IS NOT NULL AND rs.claimed_shards IS NOT NULL
 --      AND (rs.claimed_shards <> COALESCE(s.shards, 1)
+--           OR rs.claimed_shards <> (SELECT count(*) FROM ingest_run_state p WHERE p.provider = rs.provider)
 --           OR (rs.claimed_shards > 1
 --               AND (NOT COALESCE(s.enabled, true)
 --                    OR NOT EXISTS (SELECT 1 FROM boards b WHERE b.provider = rs.provider
@@ -50,6 +52,11 @@
 -- after the DROP fails with 42703 until the previous binary is back. Nothing is lost by the
 -- stop, since every claim and every due time is in the database.
 --
+-- The check sees the schedule as it is when this file runs, and nothing holds it still
+-- afterwards. From the query above until the previous scheduler has run its first tick, make
+-- no schedule edit (shard count, enabled) and retire no board: an edit in between is the one
+-- thing the check cannot see.
+--
 --   psql -v ON_ERROR_STOP=1 "$DATABASE_URL" -f deploy/rollback/0349_ingest_run_state_claimed_shards.down.sql
 BEGIN;
 
@@ -60,6 +67,8 @@ BEGIN
                 WHERE rs.claimed_at IS NOT NULL
                   AND rs.claimed_shards IS NOT NULL
                   AND (rs.claimed_shards <> COALESCE(s.shards, 1)
+                       OR rs.claimed_shards <> (SELECT count(*) FROM ingest_run_state p
+                                                 WHERE p.provider = rs.provider)
                        OR (rs.claimed_shards > 1
                            AND (NOT COALESCE(s.enabled, true)
                                 OR NOT EXISTS (SELECT 1 FROM boards b

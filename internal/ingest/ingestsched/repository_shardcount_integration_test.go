@@ -499,12 +499,16 @@ func TestTheMigrationBackfillsClaimedRunsOnly(t *testing.T) {
 // the wrong unit and the claim would be released while the crawl runs. That holds before the
 // rows have caught up with an edit as much as after, and a provider whose override row is gone
 // is on the default count. It also drops the idle rows of a provider it does not track, a
-// disabled one or one with no live board, which leaves no count that names a sharded run. A
-// refusal changes nothing.
+// disabled one or one with no live board, which leaves no count that names a sharded run, and
+// the rows it finds may be few already (a provider swept while disabled and enabled again).
+// A refusal changes nothing.
 func TestTheRollbackRefusesWhileARunWasLaunchedUnderAnotherCount(t *testing.T) {
 	const (
 		disable = `UPDATE ingest_schedule SET enabled = false, disabled_reason = 'test' WHERE provider = 'paylocity'`
 		retire  = `UPDATE boards SET status = 'retired' WHERE provider = 'paylocity'`
+		// Shards 1 and 3 ended and the sweep dropped their idle rows; shard 2 still runs.
+		swept = `UPDATE ingest_run_state SET claimed_at = NULL, claimed_shards = NULL WHERE provider = 'paylocity' AND shard <> 2;
+		    DELETE FROM ingest_run_state WHERE provider = 'paylocity' AND shard <> 2`
 	)
 	for _, tc := range []struct {
 		name      string
@@ -518,6 +522,7 @@ func TestTheRollbackRefusesWhileARunWasLaunchedUnderAnotherCount(t *testing.T) {
 		{"provider disabled while its shards run", 3, 3, disable, false, true},
 		{"provider disabled while its whole-provider run goes", 1, 1, disable, false, false},
 		{"last live board retired while its shards run", 3, 3, retire, false, true},
+		{"rows swept while the provider was disabled, enabled again", 3, 3, swept, false, true},
 		{"lowered, rows still as they were", 3, 1, "", false, true},
 		{"raised, rows not created yet", 1, 3, "", false, true},
 		{"raised, rows created", 1, 3, "", true, true},
