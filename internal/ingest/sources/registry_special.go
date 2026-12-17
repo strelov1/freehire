@@ -143,6 +143,9 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// client, so the crawl is really served once ApplyScraplingEgress rebuilds it over the fetch
 	// service (scraplingtier.go). See foundit.go.
 	registry["foundit"] = NewFoundit(c)
+	// founditgulf.com: the same platform for the Gulf states and Egypt, behind the same Akamai
+	// and the same Scrapling row; the country comes from the sitemap URL's slug.
+	registry["founditgulf"] = NewFounditGulf(c)
 	// hirist.tech and iimjobs.com: one Indian job platform on two sites, enumerated by category
 	// (board) through the API their web app calls, hydrating each new posting's body from the
 	// posting API. Every request of a run is paced to one a second. See hirist.go.
@@ -193,6 +196,12 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// SwissDevJobs: Switzerland's IT-only job board, enumerated from its public jobsLight feed, each
 	// new posting's body read from its page's server-rendered state. See swissdevjobs.go.
 	registry["swissdevjobs"] = NewSwissDevJobs(c)
+	// The same platform's other sites (germantechjobs.de, devitjobs.uk/.nl/.com) are the same
+	// adapter under their own provider keys: same feed, same pages. See swissdevjobs.go.
+	registry["germantechjobs"] = NewGermanTechJobs(c)
+	registry["devitjobsuk"] = NewDevITJobsUK(c)
+	registry["devitjobsnl"] = NewDevITJobsNL(c)
+	registry["devitjobscom"] = NewDevITJobsCom(c)
 	// Cadremploi: France's job board for managers and professionals, enumerated from its paged
 	// online-postings sitemap, each new posting's body read from its page's schema.org JobPosting.
 	// Behind Cloudflare: crawled through the Scrapling tier (scraplingProviders). See cadremploi.go.
