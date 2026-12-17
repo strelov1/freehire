@@ -225,31 +225,43 @@ func TestInstahyreLaterPageRefusedForTheDeadlineFailsTheCrawl(t *testing.T) {
 	}
 }
 
-// A search page that fails for a while (the search's 503s of 2026-12-17) is asked again until it
-// is served, and the walk goes on to the bucket's end.
+// A search page that fails for a while (the search's 503s of 2026-12-17), or gets no answer, is
+// asked again until it is served, and the walk goes on to the bucket's end.
 func TestInstahyreAsksAFailedSearchPageAgain(t *testing.T) {
-	f := &instahyreFake{
-		searches:  map[string]string{"0": instahyrePage(1, 35, 40, false), "35": instahyrePage(36, 5, 40, false)},
-		searchErr: map[string]error{"35": &StatusError{Method: "GET", Code: 503, URL: "search"}},
-		failFor:   map[string]int{"35": 3},
-	}
-	jobs, err := instahyreNoWait(f).FetchNew(context.Background(), CompanyEntry{Board: "1"}, func(string) bool { return true })
-	if err != nil {
-		t.Fatal(err)
-	}
-	if f.askedAt["35"] != 4 || len(jobs) != 40 {
-		t.Errorf("asked offset 35 %d times and got %d jobs, want 4 and 40", f.askedAt["35"], len(jobs))
+	for name, failure := range map[string]error{
+		"server error": &StatusError{Method: "GET", Code: 503, URL: "search"},
+		"no answer":    errors.New("read tcp: connection reset by peer"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &instahyreFake{
+				searches:  map[string]string{"0": instahyrePage(1, 35, 40, false), "35": instahyrePage(36, 5, 40, false)},
+				searchErr: map[string]error{"35": failure},
+				failFor:   map[string]int{"35": 3},
+			}
+			jobs, err := instahyreNoWait(f).FetchNew(context.Background(), CompanyEntry{Board: "1"}, func(string) bool { return true })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f.askedAt["35"] != 4 || len(jobs) != 40 {
+				t.Errorf("asked offset 35 %d times and got %d jobs, want 4 and 40", f.askedAt["35"], len(jobs))
+			}
+		})
 	}
 }
 
-// A bot-wall challenge is final, as the shared client treats it: waiting does not clear it.
-func TestInstahyreDoesNotAskAChallengedPageAgain(t *testing.T) {
-	for name, wall := range map[string]error{
-		"cloudflare": &StatusError{Method: "GET", Code: 403, URL: "search", Challenge: true},
-		"aws waf":    &ChallengeError{URL: "search"},
+// A refusal, a bot-wall challenge (even one served as a 5xx) and a cancelled run are final: the
+// shared client already waited out the throttle's Retry-After, and waiting clears neither of the
+// others.
+func TestInstahyreDoesNotAskARefusedPageAgain(t *testing.T) {
+	for name, final := range map[string]error{
+		"throttled":            &StatusError{Method: "GET", Code: 429, URL: "search"},
+		"forbidden":            &StatusError{Method: "GET", Code: 403, URL: "search"},
+		"cloudflare challenge": &StatusError{Method: "GET", Code: 503, URL: "search", Challenge: true},
+		"aws waf challenge":    &ChallengeError{URL: "search"},
+		"cancelled":            context.Canceled,
 	} {
 		t.Run(name, func(t *testing.T) {
-			f := &instahyreFake{searchErr: map[string]error{"0": wall}}
+			f := &instahyreFake{searchErr: map[string]error{"0": final}}
 			if _, err := instahyreNoWait(f).Fetch(context.Background(), CompanyEntry{Board: "1"}); err == nil || f.askedAt["0"] != 1 {
 				t.Fatalf("asked %d times, error %v; want one ask and the error", f.askedAt["0"], err)
 			}

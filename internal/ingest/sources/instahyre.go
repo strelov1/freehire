@@ -57,8 +57,8 @@ const (
 	// ~23 requests a minute and served at ~9; a residential IP was refused after ~260 in an hour
 	// and blocked ~36 min. 20 s keeps a run at <=180 an hour.
 	instahyreSearchInterval = 20 * time.Second
-	// instahyreSearchRetries and instahyreSearchRetryWait ask a refused, failed or unanswered
-	// search page again (instahyreRetryable), each ask on the search limiter. On 2026-12-17 the
+	// instahyreSearchRetries and instahyreSearchRetryWait ask a failed (5xx) or unanswered search
+	// page again (instahyreRetryable), each ask on the search limiter. On 2026-12-17 the
 	// search answered 503 for a few minutes; the shared client's three tries, half a second apart,
 	// could not ride it out, and the run lost all three buckets ~3 h in. Ten more asks 30 s apart
 	// wait out at least 5 minutes, ~10 when all three buckets wait on the limiter; past that the
@@ -203,19 +203,24 @@ func (s instahyre) list(ctx context.Context, size string) ([]instahyreListing, e
 	return out, nil
 }
 
-// instahyreRetryable reports whether a failed search page is worth asking again: refused, failed
-// or unanswered (isRefusedOrTransient). Two failures are final. A bot-wall challenge (Cloudflare's,
-// or an AWS WAF's ChallengeError) is a verdict on the client that waiting does not clear, and the
-// shared client does not repeat it either. The limiter's refusal means the run's deadline falls
-// before the search's next turn, so another ask would only wait for it, and the pipeline must
-// still read that error as the run running out.
+// instahyreRetryable reports whether a failed search page is worth asking again: a server error
+// (5xx) or no answer at all (a timeout, a reset, a body cut short). The rest is final:
+//   - a refusal (403/429): the search's throttle answers 429 with a Retry-After the shared client
+//     already waits out, holding the host longer at each refusal, so one that outlasts it is
+//     sustained and more asks would only stretch the hold toward the run's deadline;
+//   - a bot-wall challenge (Cloudflare's, or an AWS WAF's ChallengeError): a verdict on the
+//     client that waiting does not clear, which the shared client does not repeat either;
+//   - the limiter's refusal: the run's deadline falls before the search's next turn, so another
+//     ask would only wait for it, and the pipeline must still read that error as the run running
+//     out;
+//   - a cancelled run.
 func instahyreRetryable(err error) bool {
-	var wall *ChallengeError
 	var se *StatusError
-	if errors.As(err, &wall) || (errors.As(err, &se) && se.Challenge) || limiterRefused(err) {
-		return false
+	if errors.As(err, &se) {
+		return se.Code >= 500 && !se.Challenge
 	}
-	return isRefusedOrTransient(err)
+	var wall *ChallengeError
+	return !errors.As(err, &wall) && !limiterRefused(err) && !errors.Is(err, context.Canceled)
 }
 
 // hydrate maps the listed rows to Jobs. A seen posting, and one the gate condemns, costs no
