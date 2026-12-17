@@ -27,10 +27,12 @@
     MapPin,
     SquareTerminal,
     Users,
+    Webhook,
   } from '@lucide/svelte';
   import { sourceLabel } from '#lib/sourceLabels.js';
   import { GITHUB_URL } from '#lib/github.svelte.js';
   import { JOBS_API_FAQ } from '#lib/jobsApiFaq.js';
+  import type { JobsApiVariant } from '#lib/jobsApiVariants.js';
   import { SOURCE_TYPE_LABELS } from '#lib/labels.js';
   import { SOURCE_LOGO_DOMAINS, sourceLogoUrl } from '#lib/logo.js';
   import type { PlansMatrix, ProviderKind } from '#lib/types.js';
@@ -45,17 +47,35 @@
   // snapshot, the plans endpoint and the source catalogue — so nothing here can quote a
   // number the API does not stand behind. A missing figure falls back to wording, never to
   // a guess.
+  //
+  // `variant` is the wording for the paid-search ad group the visitor came from: its own
+  // headline and lead, a demo request that matches the ad, the platforms it named first in
+  // the strip, the free try as the main action and the monthly price the ad quotes.
+  type StripSource = { source: string; kind: ProviderKind; jobs: number };
   const {
     stats,
     plans,
     sources = null,
+    variant = null,
   }: {
     stats: { jobs: number | null; companies: number | null; atsPlatforms: number | null };
     plans: PlansMatrix | null;
-    /** The largest measured sources and how many the catalogue lists in all; null when the
-     *  source read failed, which drops the strip rather than showing an empty one. */
-    sources?: { total: number; top: { source: string; kind: ProviderKind; jobs: number }[] } | null;
+    /** The largest measured sources, the measured sources ad variants pin, and how many the
+     *  catalogue lists in all; null when the source read failed, which drops the strip
+     *  rather than showing an empty one. */
+    sources?: { total: number; top: StripSource[]; pinned: StripSource[] } | null;
+    variant?: JobsApiVariant | null;
   } = $props();
+
+  // The strip: the variant's platforms first, in the order it names them, then the
+  // largest of the rest — always the same length as the plain page's.
+  const strip = $derived.by(() => {
+    if (!sources) return [];
+    const order = variant?.pinnedSources ?? [];
+    const first = order.flatMap((name) => sources.pinned.filter((s) => s.source === name));
+    const rest = sources.top.filter((s) => !order.includes(s.source));
+    return [...first, ...rest].slice(0, sources.top.length);
+  });
 
   const figures = $derived(
     [
@@ -147,6 +167,13 @@
       cta: 'Install the CLI',
     },
     {
+      icon: Webhook,
+      title: 'Change feed & webhooks',
+      body: 'Follow GET /jobs/changes, or have a webhook told, when a posting opens, closes or reopens — no re-crawling to stay in sync.',
+      href: resolve('/docs/api'),
+      cta: 'Read the feed docs',
+    },
+    {
       icon: FileArchive,
       title: 'Daily bulk file',
       body: 'On the Data plan, the whole open catalogue once a day as gzip JSON Lines — load it straight into a warehouse.',
@@ -198,17 +225,27 @@
     <div class="grid items-center gap-12 lg:grid-cols-2">
       <div>
         <h1 class="text-balance text-4xl font-semibold leading-none tracking-tighter sm:text-6xl">
-          Millions of open jobs, one API, one flat price.
+          {variant?.headline ?? 'Millions of open jobs, one API, one flat price.'}
         </h1>
         <p class="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-          Postings read straight from employers’ own applicant-tracking systems, de-duplicated, classified and linked to
-          the company behind them. Use them in your product under a plain licence — <span class="text-foreground"
-            >no per-job metering</span
-          >, no sales call.
+          {#if variant}
+            {variant.lead}
+          {:else}
+            Postings read straight from employers’ own applicant-tracking systems, de-duplicated, classified and linked
+            to the company behind them. Use them in your product under a plain licence — <span class="text-foreground"
+              >no per-job metering</span
+            >, no sales call.
+          {/if}
         </p>
         <div class="mt-9 flex flex-wrap items-center gap-3">
-          <Button href="#plans" variant="primary" size="lg">See plans</Button>
-          <Button href={resolve('/docs/api')} variant="outline" size="lg">API reference</Button>
+          {#if variant}
+            <!-- An ad promised a free try without a key, so trying it is the first action. -->
+            <Button href="#playground" variant="primary" size="lg">Try it free</Button>
+            <Button href="#plans" variant="outline" size="lg">See plans</Button>
+          {:else}
+            <Button href="#plans" variant="primary" size="lg">See plans</Button>
+            <Button href={resolve('/docs/api')} variant="outline" size="lg">API reference</Button>
+          {/if}
         </div>
         <ul class="mt-7 grid max-w-md grid-cols-2 gap-x-6 gap-y-2 text-sm text-muted-foreground">
           {#each promises as p (p)}
@@ -240,7 +277,11 @@
         </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
       </div>
 
-      <JobsApiPlayground sources={sources?.top ?? []} />
+      <!-- Remount on a variant change (an ad visit, then the bare page from the footer) so the
+           demo starts on the new preset instead of keeping the old one's filters. -->
+      {#key variant}
+        <JobsApiPlayground sources={strip} preset={variant?.playground} />
+      {/key}
     </div>
 
     {#if figures.length > 0}
@@ -257,7 +298,7 @@
     {/if}
   </section>
 
-  {#if sources && sources.top.length > 0}
+  {#if sources && strip.length > 0}
     <section class="border-t border-border py-14 sm:py-16">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -274,7 +315,7 @@
         </a>
       </div>
       <ul class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {#each sources.top as s (s.source)}
+        {#each strip as s (s.source)}
           {@const label = sourceLabel(s.source)}
           <li>
             <!-- eslint-disable svelte/no-navigation-without-resolve -- internal /jobs filter link; resolve()d base plus a query string -->
@@ -359,7 +400,7 @@
     </ol>
 
     <h3 class="mt-14 font-semibold">Read it the way your product works</h3>
-    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
       {#each channels as c (c.title)}
         <!-- eslint-disable svelte/no-navigation-without-resolve -- every channel href is built with resolve() above; the rule cannot see through the array -->
         <a
@@ -382,7 +423,7 @@
 
   <section id="plans" class="scroll-mt-20 border-t border-border py-14 sm:py-16">
     {#if plans}
-      <ApiPlans prices={plans.prices} />
+      <ApiPlans prices={plans.prices} initialInterval={variant ? 'month' : 'year'} />
     {:else}
       <p class="text-center text-muted-foreground">
         Plans are on the <a

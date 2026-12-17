@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { buttonVariants, cn, type ButtonVariant } from '#lib/ui/index.js';
   import { resolve } from '$app/paths';
   import { openCheckout } from '#lib/checkout.js';
@@ -12,7 +13,13 @@
 
   // `buttonVariant`: the API's own page sells the API, so its buttons are the page's CTA;
   // under the Pro plan on /pricing they step down to outline so Pro keeps the one fill.
-  const { prices, buttonVariant = 'cta' }: { prices: PublicPrice[]; buttonVariant?: ButtonVariant } = $props();
+  // `initialInterval`: the tab it opens on. Yearly unless the caller says otherwise — the
+  // /jobs-api ad variants open on Monthly, the price their ads quote.
+  const {
+    prices,
+    buttonVariant = 'cta',
+    initialInterval = 'year',
+  }: { prices: PublicPrice[]; buttonVariant?: ButtonVariant; initialInterval?: 'month' | 'year' } = $props();
 
   const TIERS = ['api', 'api_data'] as const;
   type Tier = (typeof TIERS)[number];
@@ -21,7 +28,7 @@
   const yearlyOf = (tier: Tier) => own(tier).find((p) => p.interval === 'year') ?? null;
 
   // Yearly is the default: it is the cheaper way to hold a plan, and the tab says by how much.
-  let interval = $state<'month' | 'year'>('year');
+  let interval = $state<'month' | 'year'>(untrack(() => initialInterval));
 
   // The Yearly badge is the smaller of the tiers' savings, so it never promises one a tier lacks.
   const yearSaving = $derived.by(() => {

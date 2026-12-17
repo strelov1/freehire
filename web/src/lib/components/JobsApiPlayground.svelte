@@ -1,14 +1,23 @@
 <script lang="ts">
   import { Check, Copy, LoaderCircle, Play } from '@lucide/svelte';
+  import { untrack } from 'svelte';
+  import { track } from '#lib/analytics.js';
   import { announce } from '#lib/announce.svelte.js';
   import { countryLabel } from '#lib/facets.js';
   import { SOURCE_TYPE_LABELS } from '#lib/labels.js';
   import { sourceLabel } from '#lib/sourceLabels.js';
+  import type { JobsApiPlaygroundPreset } from '#lib/jobsApiVariants.js';
   import type { ProviderKind } from '#lib/types.js';
 
   // The sources the source picker offers: the largest measured ones the landing already
   // loaded for its source strip, so the demo never offers a source with nothing to find.
-  const { sources = [] }: { sources?: { source: string; kind: ProviderKind }[] } = $props();
+  // `preset` is the request the demo starts on — the ad group's own example when the
+  // visitor came from one, else a Go job in Germany. It is read once: the landing remounts
+  // the playground when the ad variant changes.
+  const {
+    sources = [],
+    preset = { q: 'golang', country: 'de' },
+  }: { sources?: { source: string; kind: ProviderKind }[]; preset?: JobsApiPlaygroundPreset } = $props();
 
   // The hero's live demo: a real, keyless request to the public search endpoint, built from
   // a keyword and three filters and shown as the request and the answer it got. The read API
@@ -26,10 +35,10 @@
   }));
   const SOURCE_TYPES = Object.entries(SOURCE_TYPE_LABELS).map(([code, name]) => ({ code, name }));
 
-  let q = $state('golang');
-  let country = $state('de');
-  let sourceType = $state('');
-  let source = $state('');
+  let q = $state(untrack(() => preset.q));
+  let country = $state(untrack(() => preset.country));
+  let sourceType = $state<string>(untrack(() => preset.sourceType ?? ''));
+  let source = $state(untrack(() => preset.source ?? ''));
   let running = $state(false);
   let copied = $state(false);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -40,8 +49,15 @@
 
   // The source picker narrows to the chosen type, so the two filters cannot be set to a
   // combination that matches nothing by construction.
+  // The preset's own source stays on offer even when its count was not measured (or the
+  // catalogue read failed), so an ad's example request is the one that runs.
+  const offered = $derived(
+    preset.source && preset.sourceType && !sources.some((s) => s.source === preset.source)
+      ? [...sources, { source: preset.source, kind: preset.sourceType }]
+      : sources,
+  );
   const sourceOptions = $derived(
-    sources
+    offered
       .filter((s) => !sourceType || s.kind === sourceType)
       .map((s) => ({ code: s.source, name: sourceLabel(s.source) })),
   );
@@ -129,6 +145,9 @@
     running = true;
     error = null;
     result = null;
+    // The landing's micro-conversion: a visitor who ran a real request. Filters only — the
+    // typed keyword is free text and stays out of analytics.
+    track('api_playground_run', { country: country || 'any', source_type: sourceType || 'any' });
     const started = performance.now();
     try {
       const res = await fetch(path, { headers: { accept: 'application/json' } });

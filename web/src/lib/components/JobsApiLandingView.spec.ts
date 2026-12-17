@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import JobsApiLandingView from './JobsApiLandingView.svelte';
+import { jobsApiVariant } from '#lib/jobsApiVariants.js';
 import type { PlansMatrix } from '#lib/types.js';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p, base: '', assets: '' }));
@@ -39,13 +40,69 @@ describe('JobsApiLandingView', () => {
       props: {
         stats: { jobs: null, companies: null, atsPlatforms: null },
         plans: null,
-        sources: { total: 214, top: [{ source: 'greenhouse', kind: 'ats', jobs: 412000 }] },
+        sources: { total: 214, top: [{ source: 'greenhouse', kind: 'ats', jobs: 412000 }], pinned: [] },
       },
     });
     expect(screen.getByRole('heading', { name: '214 sources, one schema.' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Greenhouse/ }).getAttribute('href')).toBe('/jobs?source=greenhouse');
     expect(screen.getByText(/ATS · 412K/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'All sources' }).getAttribute('href')).toBe('/sources');
+  });
+
+  it('leads with the plans and the reference on the plain page', () => {
+    render(JobsApiLandingView, { props: { stats: { jobs: null, companies: null, atsPlatforms: null }, plans: null } });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Millions of open jobs');
+    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe('#plans');
+    expect(screen.queryByRole('link', { name: 'Try it free' })).toBeNull();
+  });
+
+  it('says back what the ad promised, puts its platforms first and the free try before the plans', () => {
+    render(JobsApiLandingView, {
+      props: {
+        stats: { jobs: null, companies: null, atsPlatforms: null },
+        plans: null,
+        variant: jobsApiVariant('ats'),
+        sources: {
+          total: 214,
+          top: [
+            { source: 'linkedin', kind: 'aggregator', jobs: 396000 },
+            { source: 'workday', kind: 'ats', jobs: 807000 },
+          ],
+          pinned: [
+            { source: 'workday', kind: 'ats', jobs: 807000 },
+            { source: 'lever', kind: 'ats', jobs: 49000 },
+          ],
+        },
+      },
+    });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Workday, Greenhouse, Lever');
+    expect(screen.getByRole('link', { name: 'Try it free' }).getAttribute('href')).toBe('#playground');
+    // Pinned first in the variant's order, and no longer than the plain strip.
+    const strip = screen.getAllByRole('link', { name: /· \d/ }).map((a) => a.getAttribute('href'));
+    expect(strip).toEqual(['/jobs?source=workday', '/jobs?source=lever']);
+  });
+
+  it("keeps the ad's preset source in the playground when its count was not measured", () => {
+    render(JobsApiLandingView, {
+      props: {
+        stats: { jobs: null, companies: null, atsPlatforms: null },
+        plans: null,
+        variant: jobsApiVariant('ats'),
+        sources: null,
+      },
+    });
+    const [, sourceType, source] = screen.getAllByRole('combobox') as HTMLSelectElement[];
+    expect(sourceType?.value).toBe('ats');
+    expect(source?.value).toBe('workday');
+  });
+
+  it('starts the playground on the new preset when the variant changes', async () => {
+    const props = { stats: { jobs: null, companies: null, atsPlatforms: null }, plans: null };
+    const { rerender } = render(JobsApiLandingView, { props: { ...props, variant: jobsApiVariant('ats') } });
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('engineer');
+    await rerender({ ...props, variant: null });
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('golang');
+    expect((screen.getAllByRole('combobox')[1] as HTMLSelectElement).value).toBe('');
   });
 
   it('drops the source strip when the catalogue could not be read', () => {
