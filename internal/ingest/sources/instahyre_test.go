@@ -269,6 +269,19 @@ func TestInstahyreDoesNotAskARefusedPageAgain(t *testing.T) {
 	}
 }
 
+// Near the fetch deadline a failed page is not asked again: it fails the board with its own error
+// while the run still has time, rather than meeting the deadline as the run's interruption.
+func TestInstahyreStopsAskingNearTheDeadline(t *testing.T) {
+	f := &instahyreFake{searchErr: map[string]error{"0": &StatusError{Method: "GET", Code: 503, URL: "search"}}}
+	ctx, cancel := context.WithTimeout(context.Background(), instahyreRetryHeadroom/2)
+	defer cancel()
+	_, err := instahyreNoWait(f).Fetch(ctx, CompanyEntry{Board: "1"})
+	var se *StatusError
+	if !errors.As(err, &se) || se.Code != 503 || f.askedAt["0"] != 1 || ctx.Err() != nil {
+		t.Fatalf("asked %d times, error %v, run %v; want one ask and the 503 before the deadline", f.askedAt["0"], err, ctx.Err())
+	}
+}
+
 // Built the way production builds it (ApplyScraplingEgress), so the wiring that ships is pinned.
 func TestInstahyrePacing(t *testing.T) {
 	scraplingEnv(t)

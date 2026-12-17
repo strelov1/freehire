@@ -65,8 +65,14 @@ const (
 	// board fails as before.
 	instahyreSearchRetries   = 10
 	instahyreSearchRetryWait = 30 * time.Second
-	instahyreRequestBurst    = 1
-	instahyreDetailWorkers   = 2
+	// instahyreRetryHeadroom is how close to the fetch deadline the asking stops. One more ask can
+	// take ~2 min (the wait, a turn on the limiter the three buckets share, the client's three
+	// tries at up to 15 s each), and a page still failing when the deadline falls would reach the
+	// pipeline as the run's interruption, not the board's failure: that withholds the run's
+	// company-scope closes, the finished buckets' too.
+	instahyreRetryHeadroom = 2 * time.Minute
+	instahyreRequestBurst  = 1
+	instahyreDetailWorkers = 2
 	// instahyreDetailBudget bounds one run's page reads, shared by its three buckets (one shard,
 	// see ingestsched/AGENT-REFERENCE.md): the ~719 search pages at 20 s are ~4 h, and the page
 	// reads add at most ~10 min on their own 1 s limiter, inside the 23,400 s timeout less its
@@ -151,23 +157,27 @@ func (s instahyre) FetchNewGated(ctx context.Context, e CompanyEntry, seen func(
 	return s.hydrate(ctx, rows, seen, gate)
 }
 
-// list walks the bucket to its end. A failed page is asked again (instahyreSearchRetries); one
-// that still fails fails the board, a later one as much as the first: a walk cut short would
-// reach the sweep as the whole listing. A bucket past the search's window is read to the window,
-// and logged while the last served page still holds own postings. Copies (is_sourced) are dropped
-// but never end the walk: the large bucket lists the employers' own postings before its copies,
-// an order the search does not promise.
+// list walks the bucket to its end. A failed page is asked again (instahyreSearchRetries) until
+// the fetch deadline is near (instahyreRetryHeadroom); one that still fails fails the board, a
+// later one as much as the first: a walk cut short would reach the sweep as the whole listing. A
+// bucket past the search's window is read to the window, and logged while the last served page
+// still holds own postings. Copies (is_sourced) are dropped but never end the walk: the large
+// bucket lists the employers' own postings before its copies, an order the search does not
+// promise.
 func (s instahyre) list(ctx context.Context, size string) ([]instahyreListing, error) {
 	var out []instahyreListing
 	ids := map[int64]bool{}
 	copies := 0
+	retry := func(err error) bool {
+		return instahyreRetryable(err) && !nearDeadline(ctx, instahyreRetryHeadroom)
+	}
 	for offset := 0; offset+instahyrePageSize <= instahyreWindow; offset += instahyrePageSize {
 		q := url.Values{}
 		q.Set("company_size", size)
 		q.Set("limit", strconv.Itoa(instahyrePageSize))
 		q.Set("offset", strconv.Itoa(offset))
 		var p instahyreSearchPage
-		err := retryWhile(ctx, instahyreSearchRetries, s.retryWait, instahyreRetryable, func() error {
+		err := retryWhile(ctx, instahyreSearchRetries, s.retryWait, retry, func() error {
 			p = instahyreSearchPage{}
 			return s.api.GetJSON(ctx, instahyreSearchURL+q.Encode(), &p)
 		})
