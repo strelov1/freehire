@@ -206,6 +206,25 @@ func TestGetroFetchNewDegradesWithoutLabel(t *testing.T) {
 	}
 }
 
+// A run that has hosts to ask but reads none of its unseen pages fails rather than ingesting them
+// all list-only: here every host answers with another job's page. A seen posting needs no page.
+func TestGetroFetchNewFailsWhenNoDetailIsRead(t *testing.T) {
+	listing := fmt.Sprintf(`{"results":{"count":2,"jobs":[
+	  {"id":601,"slug":"601-a","title":"A","url":"https://x/601","organization":{"name":"Co","slug":"co"},"created_at":%d},
+	  {"id":602,"slug":"602-b","title":"B","url":"https://x/602","organization":{"name":"Co","slug":"co"},"created_at":%d}
+	]}}`, getroPostedEpoch, getroPostedEpoch)
+	fake := &getroFake{
+		pages:      map[int]string{0: listing},
+		label:      "techstars",
+		ownDomain:  "jobs.techstars.com",
+		detailHTML: map[string]string{"601-a": getroDetailPage(999, "<p>Other job</p>")},
+	}
+	seen := func(id string) bool { return id == "602" }
+	if jobs, err := NewGetro(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: "89"}, seen); err == nil {
+		t.Fatalf("FetchNew = %d jobs, nil error; want an error when no unseen page is read", len(jobs))
+	}
+}
+
 // A network whose getro.com subdomain does not serve job pages (Techstars: techstars.getro.com
 // redirects them to /not-found) must be hydrated from its own domain, the metadata url.
 func TestGetroFetchNewFallsBackToNetworkDomain(t *testing.T) {

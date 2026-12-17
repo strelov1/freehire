@@ -127,7 +127,11 @@ func (s getro) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalI
 	// they cannot be resolved the crawl degrades to list-only (detail returns ok=false without a
 	// host), so a metadata hiccup never fails the board.
 	hosts := s.detailHosts(ctx, e.Board)
-	return fetchDetails(postings, defaultDetailWorkers, func(p getroPosting) (Job, bool) {
+	// With a host to ask, a run that reads none of its unseen pages fails instead of ingesting
+	// them all list-only (AGENT-REFERENCE.md, "A crawl that reads nothing of what it listed must
+	// fail"): that is how a network whose pages moved to another host would show up.
+	var attempted, hydrated atomic.Int64
+	jobs := fetchDetails(postings, defaultDetailWorkers, func(p getroPosting) (Job, bool) {
 		base, ok := p.toJob()
 		if !ok {
 			return Job{}, false // unusable posting — dropped, as in Fetch
@@ -139,14 +143,22 @@ func (s getro) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalI
 			base.SeenRefresh = true
 			return base, true
 		}
+		if hosts != nil {
+			attempted.Add(1)
+		}
 		desc, ok := s.detail(ctx, hosts, p)
 		if !ok {
 			log.Printf("getro: detail %d failed; ingesting list-only", p.ID)
 			return base, true
 		}
+		hydrated.Add(1)
 		base.Description = desc
 		return base, true
-	}), nil
+	})
+	if n := attempted.Load(); n > 0 && hydrated.Load() == 0 {
+		return nil, fmt.Errorf("getro: board %s: none of %d unseen detail pages could be read", e.Board, n)
+	}
+	return jobs, nil
 }
 
 // list pages the search endpoint (page size getroPageSize, 0-based) until the reported count is
@@ -197,7 +209,8 @@ func (h *getroDetailHosts) order() []string {
 }
 
 // detailHosts resolves the board's detail hosts from the collection metadata. It returns nil on
-// any failure, which degrades FetchNew to list-only rather than failing the board.
+// any failure or when the metadata names no host, which degrades FetchNew to list-only rather
+// than failing the board.
 func (s getro) detailHosts(ctx context.Context, board string) *getroDetailHosts {
 	var resp struct {
 		Data struct {
@@ -216,6 +229,9 @@ func (s getro) detailHosts(ctx context.Context, board string) *getroDetailHosts 
 	}
 	if own := getroHost(resp.Data.Attributes.URL); own != "" && !slices.Contains(h.hosts, own) {
 		h.hosts = append(h.hosts, own)
+	}
+	if len(h.hosts) == 0 {
+		return nil
 	}
 	return h
 }
@@ -257,7 +273,7 @@ type getroNextData struct {
 // and remembers the host that served it. It returns ok=false when there is no host or slug or no
 // host serves the description, so the caller falls back to the list-only job.
 func (s getro) detail(ctx context.Context, hosts *getroDetailHosts, p getroPosting) (string, bool) {
-	if hosts == nil || len(hosts.hosts) == 0 || p.Slug == "" {
+	if hosts == nil || p.Slug == "" {
 		return "", false
 	}
 	for _, host := range hosts.order() {
