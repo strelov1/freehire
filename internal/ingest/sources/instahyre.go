@@ -139,12 +139,11 @@ func (s instahyre) FetchNewGated(ctx context.Context, e CompanyEntry, seen func(
 	return s.hydrate(ctx, rows, seen, gate)
 }
 
-// list walks the bucket to its end. The first page failing fails the board; a later page failing
-// ends the walk with what was read, unless the run's time is up (the limiter refusing ahead of the
-// deadline, or an ended context), which returns the error. A bucket past the search's window is
-// read to the window, and logged while the last served page still holds own postings. Copies
-// (is_sourced) are dropped but never end the walk: the large bucket lists the employers' own
-// postings before its copies, an order the search does not promise.
+// list walks the bucket to its end. Any page failing fails the board, a later one as much as the
+// first: a walk cut short would reach the sweep as the whole listing. A bucket past the search's
+// window is read to the window, and logged while the last served page still holds own postings.
+// Copies (is_sourced) are dropped but never end the walk: the large bucket lists the employers'
+// own postings before its copies, an order the search does not promise.
 func (s instahyre) list(ctx context.Context, size string) ([]instahyreListing, error) {
 	var out []instahyreListing
 	ids := map[int64]bool{}
@@ -156,16 +155,9 @@ func (s instahyre) list(ctx context.Context, size string) ([]instahyreListing, e
 		q.Set("offset", strconv.Itoa(offset))
 		var p instahyreSearchPage
 		if err := s.api.GetJSON(ctx, instahyreSearchURL+q.Encode(), &p); err != nil {
-			if offset == 0 {
-				return nil, fmt.Errorf("instahyre: company size %s: %w", size, err)
-			}
-			// The run running out of time is not the listing ending: the error must reach the
-			// pipeline, which reads it as an interruption and closes nothing for the board.
-			if limiterRefused(err) || ctx.Err() != nil {
-				return nil, fmt.Errorf("instahyre: company size %s: offset %d: %w", size, offset, err)
-			}
-			log.Printf("instahyre: company size %s: offset %d failed; keeping %d postings read: %v", size, offset, len(out), err)
-			break
+			// Wrapped, not replaced: the pipeline tells a run out of time (the limiter refusing
+			// ahead of the deadline) from a board failure by this error's text.
+			return nil, fmt.Errorf("instahyre: company size %s: offset %d: %w", size, offset, err)
 		}
 		own := false // this page held employers' own postings
 		for _, r := range p.Objects {

@@ -190,8 +190,8 @@ func TestInstahyreDropsCopiesAndWalksPastThem(t *testing.T) {
 	}
 }
 
-// The search's limiter refusing a later page ahead of the run's deadline is the run running out,
-// not the listing ending: the crawl fails so the pipeline reads an interruption.
+// The search's limiter refusing a later page ahead of the run's deadline must reach the pipeline
+// intact: it reads that text as the run running out, an interruption rather than a board failure.
 func TestInstahyreLaterPageRefusedForTheDeadlineFailsTheCrawl(t *testing.T) {
 	f := &instahyreFake{
 		searches:  map[string]string{"0": instahyrePage(1, 35, 70, false)},
@@ -232,45 +232,17 @@ func TestInstahyrePacing(t *testing.T) {
 	}
 }
 
-// A later page failing for any other reason (a 429 after the client's retries) ends the walk and
-// keeps the rows read.
-func TestInstahyreLaterPageFailureKeepsTheRowsRead(t *testing.T) {
+// A later page failing (a 429 that outlasts the client's retries) fails the board as the first
+// page does: the rows read would reach the sweep as the whole listing.
+func TestInstahyreLaterPageFailureFailsTheCrawl(t *testing.T) {
 	f := &instahyreFake{
 		searches:  map[string]string{"0": instahyrePage(1, 35, 70, false)},
 		searchErr: map[string]error{"35": errors.New("GET search: status 429")},
 	}
 	jobs, err := NewInstahyre(f, f).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: "1"}, func(string) bool { return true })
-	if err != nil || len(jobs) != 35 {
-		t.Fatalf("got %d jobs and error %v, want 35 and none", len(jobs), err)
+	if err == nil || jobs != nil {
+		t.Fatalf("got %d jobs and error %v, want no jobs and the error", len(jobs), err)
 	}
-}
-
-// The same failure once the run's context has ended is the run running out, not the listing ending.
-func TestInstahyreLaterPageFailureUnderACancelledContextFailsTheCrawl(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	f := &instahyreFake{
-		searches:  map[string]string{"0": instahyrePage(1, 35, 70, false)},
-		searchErr: map[string]error{"35": errors.New("GET search: status 429")},
-	}
-	// The first page is served, then the run's context ends before the second fails.
-	g := cancelAfterFirstSearch{instahyreFake: f, cancel: cancel}
-	if _, err := NewInstahyre(g, f).(HydratingSource).FetchNew(ctx, CompanyEntry{Board: "1"}, func(string) bool { return true }); err == nil {
-		t.Fatal("want the error, got the rows read")
-	}
-}
-
-// cancelAfterFirstSearch ends the run's context once a search page has been served.
-type cancelAfterFirstSearch struct {
-	*instahyreFake
-	cancel context.CancelFunc
-}
-
-func (g cancelAfterFirstSearch) GetJSON(ctx context.Context, u string, v any) error {
-	err := g.instahyreFake.GetJSON(ctx, u, v)
-	if err == nil {
-		g.cancel()
-	}
-	return err
 }
 
 func TestInstahyreRejectsAnUnknownBucket(t *testing.T) {

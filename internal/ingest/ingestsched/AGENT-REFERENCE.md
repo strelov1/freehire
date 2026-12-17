@@ -44,6 +44,14 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   row per shard, so the rows ARE the count. Reading `ingest_schedule.shards` instead is a
   second source for one fact, and an integration test caught them disagreeing (24 rows
   materialised, `Shards = 1` claimed) before the code ever ran.
+- **Change a shard count with the scheduler stopped and no run of the provider claimed.** A
+  tick reconciles from the settings it read when it started, so a tick that read the old
+  count deletes the new unclaimed rows as surplus, and the next tick recreates them due at
+  once: a stagger seeded in the same transaction is lost. The reaper names the unit from the
+  CURRENT row count (`unitName`), so a run launched under the old count is looked up under
+  the new name, found missing, and released while it still crawls. Stop
+  `freehire-ingest-scheduler.timer` on operator, wait for its service to go inactive, change
+  the rows, then start the timer.
 - **A disabled provider's run state is DELETED, not left idle.** Keeping the row would leave
   a months-old `next_due_at` that fires the instant it is re-enabled, and it would force an
   `enabled` predicate into the claim query that it does not otherwise need.
@@ -152,8 +160,8 @@ are what they are. A number that outlives its measurement becomes folklore, so t
   every bucket on shard 1. Shard rows are created staggered 4 h apart in the same transaction
   as `shards=3` (a new shard is due at once). The stagger is set once and can collapse after a
   scheduler outage, and it never restores itself: shards then run together at up to 9
-  requests a minute, a 429 ends their walks early, and the rows read are swept as if complete
-  (see providers/instahyre.md). Each bucket refreshes every 12 h, inside the 48 h sweep.
+  requests a minute, and a 429 fails their walks, so those buckets go a cycle unread (see
+  providers/instahyre.md). Each bucket refreshes every 12 h, inside the 48 h sweep.
 - **workday — 6 shards.** ~6,165 boards, 429-throttled too hard to finish in one run.
 - **oracle — 4 shards, 4500s.** 796 boards with a per-posting detail fan-out, ~6.82 s/board.
   Unsharded it reached ~35% before the timeout; 18% of its live jobs stayed unswept for days.
