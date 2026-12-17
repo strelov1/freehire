@@ -96,8 +96,8 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   with its stagger seeded in the same transaction can have the new idle rows swept by a tick
   that began before the commit, and the next reconcile recreates them all due at once.
   Seeding a tick later does not help: the first tick after the enable creates the rows due
-  at once too, and may start several shards together. Where the stagger matters (instahyre's
-  search is throttled), stop the timer around the commit and let a tick in flight end: no
+  at once too, and may start several shards together. Where the stagger matters (shards that
+  share a throttled API), stop the timer around the commit and let a tick in flight end: no
   tick can then sweep the rows, and the first one after the start finds them staggered.
 - **A finished run tells nobody, so the scheduler must ASK.** `cmd/ingest` knows nothing
   about the scheduler, and a transient unit just ends. `Scheduler.reap` therefore queries
@@ -197,19 +197,17 @@ are what they are. A number that outlives its measurement becomes folklore, so t
   timeout is raised past the generic 3000s rather than the shard count cut to fit it. Before
   sharding, a run reached ~3% of the file and — crawl order being fixed with no resume
   cursor — hit the same leading slice every cycle while 74% of its live jobs sat unswept.
-- **instahyre — 3 shards, 12h, 8400s.** One size bucket per shard (boards 1, 2, 3). The
-  search is app-throttled (429 at ~23 requests a minute from the crawl host), so it is paced
-  at one request every 20 s, and a full pass of ~719 pages cannot fit one run. The large
-  bucket's 285 pages are ~95 min, then up to 600 page reads at 1 s are ~10 min: ~6,300 s of
-  fetch. A 7200s timeout less the 10 min sweep and 5 min write reserves leaves exactly
-  6,300 s, the worst case with zero slack; 8400s leaves ~20 min of margin. The three boards
-  carry distinct labels ("Instahyre small companies", "... medium companies", "... large
-  companies") because `Config.Shard` deals companies, not boards: one shared label would put
-  every bucket on shard 1. Shard rows are created staggered 4 h apart in the same transaction
-  as `shards=3` (a new shard is due at once). The stagger is set once and can collapse after a
-  scheduler outage, and it never restores itself: shards then run together at up to 9
-  requests a minute, and a 429 fails their walks, so those buckets go a cycle unread (see
-  providers/instahyre.md). Each bucket refreshes every 12 h, inside the 48 h sweep.
+- **instahyre — 1 shard, 12h, 23400s.** All three size buckets (boards 1, 2, 3) in one run.
+  The search is app-throttled (429 at ~23 requests a minute from the crawl host), so it is
+  paced at one request every 20 s on one limiter for the whole run: a full pass of ~719 pages
+  is ~14,400 s, up to 600 page reads at 1 s add ~10 min, and the 10 min sweep and 5 min write
+  reserves leave ~2 h of the 23,400 s to spare. Not sharded on purpose: a sharded provider
+  always runs in the heavy pool (cap 2 on prod), where its 3 shards waited hours for a slot
+  on 2026-12-17, while a run that mostly sleeps on the limiter fits a light slot. The three
+  boards keep distinct labels ("Instahyre small companies", "... medium companies", "...
+  large companies") because `Config.Shard` deals companies, not boards: sharded again, one
+  shared label would put every bucket on shard 1 (see providers/instahyre.md). Each bucket
+  refreshes every 12 h, inside the 48 h sweep.
 - **workday — 6 shards.** ~6,165 boards, 429-throttled too hard to finish in one run.
 - **oracle — 4 shards, 4500s.** 796 boards with a per-posting detail fan-out, ~6.82 s/board.
   Unsharded it reached ~35% before the timeout; 18% of its live jobs stayed unswept for days.
