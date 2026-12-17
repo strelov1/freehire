@@ -21,7 +21,9 @@ const (
 	// robots.txt states no crawl delay; one request every two seconds reads ~60 pages in two
 	// minutes.
 	authenticjobsRequestInterval = 2 * time.Second
-	authenticjobsMaxNewPerRun    = 300
+	// The catalogue is ~60 postings, so the bound is never reached; it stays far above it so a
+	// forced re-read of every stored posting is never cut down to a random slice.
+	authenticjobsMaxNewPerRun = 1000
 )
 
 var authenticjobsPostingPath = regexp.MustCompile(`^https://authenticjobs\.com/job/(\d+)/[a-z0-9-]+/?$`)
