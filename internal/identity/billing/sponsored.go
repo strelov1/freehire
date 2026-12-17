@@ -210,7 +210,8 @@ func topupSignal(ev Event) (sessionID string, ok bool) {
 	return obj.ID, true
 }
 
-// Apply is the engine's Apply, except for a sponsored top-up: that is credited from a RE-READ
+// Apply is the engine's Apply, followed by the GA4 purchase of a paid checkout (see
+// reportPurchase), except for a sponsored top-up: that is credited from a RE-READ
 // session (a webhook is a signal, not a fact) and the event is stamped processed only after the
 // credit succeeded, so a failed credit stays for cmd/billing-sync. No subscription sync runs:
 // a payment-mode session creates none, and a sync that found no customer would get the event
@@ -218,7 +219,11 @@ func topupSignal(ev Event) (sessionID string, ok bool) {
 func (s *Service) Apply(ctx context.Context, rowID int64, ev Event) error {
 	session, isTopup := topupSignal(ev)
 	if !isTopup {
-		return s.engine.Apply(ctx, rowID, ev)
+		if err := s.engine.Apply(ctx, rowID, ev); err != nil {
+			return err
+		}
+		s.reportPurchase(ctx, ev)
+		return nil
 	}
 	if session != "" {
 		if err := s.creditTopup(ctx, session); err != nil {

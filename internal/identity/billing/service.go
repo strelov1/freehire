@@ -229,6 +229,8 @@ type Service struct {
 	prices priceCache
 	// crediter applies a verified sponsored top-up; set by the wiring (see TopupCrediter).
 	crediter TopupCrediter
+	// purchases reports a paid checkout to analytics; set by the wiring, nil reports nothing.
+	purchases PurchaseReporter
 }
 
 // New constructs a Service. It never fails: an unconfigured Service is disabled and refuses
@@ -349,7 +351,7 @@ func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string,
 
 	// Success and cancel differ by one marker; see Config.SuccessURL.
 	session, err := s.client.createCheckoutSession(ctx, userID, "",
-		priceID, s.cfg.SuccessURL(), s.cfg.ReturnURL(), customerID, couponID, meta)
+		priceID, s.cfg.SuccessURL(), s.cfg.ReturnURL(), customerID, couponID, s.withPlan(meta, priceID))
 	if err != nil {
 		return "", Discount{}, err
 	}

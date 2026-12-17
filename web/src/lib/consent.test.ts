@@ -41,6 +41,12 @@ describe('regionNeedsConsent', () => {
     expect(regionNeedsConsent('Atlantic/Reykjavik')).toBe(true);
   });
 
+  it('treats EU zones outside the Europe/ prefix as consent-required', () => {
+    expect(regionNeedsConsent('Asia/Nicosia')).toBe(true);
+    expect(regionNeedsConsent('Africa/Ceuta')).toBe(true);
+    expect(regionNeedsConsent('Indian/Reunion')).toBe(true);
+  });
+
   it('treats non-European timezones as not consent-required', () => {
     expect(regionNeedsConsent('America/New_York')).toBe(false);
     expect(regionNeedsConsent('Asia/Tokyo')).toBe(false);

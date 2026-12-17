@@ -114,6 +114,19 @@ is false, because GA4 has no event-level dedup and both sending would count the 
 twice. Never send a client id the visitor did not give: it exists only after they accepted
 analytics, and refusing consent expires the `_ga` cookies (`web/src/lib/consent.ts`).
 
+## Purchase attribution
+
+A paid subscription checkout is reported to GA4 as `purchase` from the server, not the browser,
+so a buyer who closes the tab on the provider's page is counted. `POST /billing/checkout` reads
+the buyer's `_ga` / `_ga_<container>` cookies (`markGAIDs`) into the checkout session metadata
+(`ga_client_id`, `ga_session_id`, plus `checkout_plan`). When the webhook (or `cmd/billing-sync`)
+applies `checkout.session.completed` / `async_payment_succeeded`, `billing.Service` re-reads the
+session and, if it is a paid subscription with a client id, sends the event through
+`ga4mp.Client.Purchase` (`transaction_id` = the Checkout Session id). Best effort: a failure is
+logged and never fails or retries the payment. The browser keeps PostHog's `subscribe` and must
+not send GA a `purchase` (`POSTHOG_ONLY` in `web/src/lib/analytics.ts`). In-place plan changes
+(Pro to Ultra) open no Checkout Session and are not reported.
+
 An account created inside an OAuth client's sign-in (Claude, ChatGPT, Cursor over MCP) never
 loads the SPA, so the browser report never comes. Approving the consent screen
 (`OAuthAuthorizeSubmit`) records it instead, with `utm_medium = 'oauth_app'` and the client's

@@ -159,7 +159,7 @@ describe('Google Analytics bootstrap', () => {
     initTrackers({ key: '', apiHost: '/ingest' });
 
     const queued = (globalThis as { dataLayer?: unknown[] }).dataLayer ?? [];
-    expect(queued).toHaveLength(2); // gtag('js', …) and gtag('config', …)
+    expect(queued).toHaveLength(3); // gtag('consent', …), gtag('js', …) and gtag('config', …)
     // gtag.js recognizes a dataLayer entry as a command ONLY when it is an
     // Arguments object; a plain Array is silently treated as a GTM-style push
     // and ignored, so the tag loads and registers but never sends a hit.
@@ -176,7 +176,7 @@ describe('track → Google Analytics', () => {
     vi.resetModules();
     Object.assign(globalThis, {
       window: globalThis,
-      location: { hostname: 'freehire.me' },
+      location: { hostname: 'freehire.me', pathname: '/' },
       document: { createElement: () => ({}), head: { appendChild: () => {} } },
       dataLayer: [],
     });
@@ -208,6 +208,59 @@ describe('track → Google Analytics', () => {
     expect(lastCommand()[2]).toEqual({ slug: 'x' });
   });
 
+  it('denies every signal and sends nothing more once stopped by a refusal elsewhere', async () => {
+    const analytics = await freshAnalytics();
+    analytics.initTrackers({ key: '', apiHost: '/ingest', adsMeasurement: true });
+    analytics.stopTrackers();
+    expect(lastCommand()).toEqual([
+      'consent',
+      'update',
+      { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' },
+    ]);
+    const sent = queued().length;
+    analytics.track('job_apply', { slug: 'x' });
+    expect(queued()).toHaveLength(sent);
+  });
+
+  it('resumes GA on a later Accept without loading gtag.js again', async () => {
+    const analytics = await freshAnalytics();
+    const createElement = vi.fn(() => ({}));
+    Object.assign(globalThis.document, { createElement });
+    analytics.initTrackers({ key: '', apiHost: '/ingest', adsMeasurement: true });
+    analytics.stopTrackers();
+    analytics.initTrackers({ key: '', apiHost: '/ingest', adsMeasurement: true });
+    expect(Array.from(queued().at(-2) as ArrayLike<unknown>)).toEqual([
+      'consent',
+      'update',
+      analytics.consentSignals(true),
+    ]);
+    // A sign-out while stopped reaches GA on resume.
+    expect(lastCommand()).toEqual(['set', { user_id: null }]);
+    analytics.track('job_apply', { slug: 'x' });
+    expect(lastCommand()).toEqual(['event', 'job_apply', { slug: 'x' }]);
+    expect(createElement).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps PostHog opted out across a sign-out after a refusal elsewhere', async () => {
+    const calls: string[] = [];
+    const sdk = {
+      init: () => calls.push('init'),
+      reset: () => calls.push('reset'),
+      opt_out_capturing: () => calls.push('opt_out'),
+      opt_in_capturing: () => calls.push('opt_in'),
+      has_opted_out_capturing: () => false,
+      capture: () => {},
+    };
+    vi.doMock('posthog-js', () => ({ default: sdk }));
+    const analytics = await freshAnalytics();
+    analytics.initTrackers({ key: 'k', apiHost: '/ingest' });
+    await vi.waitFor(() => expect(calls).toContain('init'));
+    analytics.stopTrackers();
+    analytics.resetIdentity();
+    expect(calls.slice(-2)).toEqual(['reset', 'opt_out']);
+    vi.doUnmock('posthog-js');
+  });
+
   it('renames the funnel steps to the events GA4 reports on', async () => {
     const analytics = await freshAnalytics();
     analytics.initTrackers({ key: '', apiHost: '/ingest' });
@@ -215,8 +268,15 @@ describe('track → Google Analytics', () => {
     expect(lastCommand()).toEqual(['event', 'sign_up', { method: 'oauth' }]);
     analytics.track('checkout_start', { price_id: 'default' });
     expect(lastCommand()).toEqual(['event', 'begin_checkout', { price_id: 'default' }]);
-    analytics.track('subscribe', { plan: 'pro' });
-    expect(lastCommand()).toEqual(['event', 'purchase', { plan: 'pro' }]);
+  });
+
+  it('leaves the purchase to the server: the browser sends GA no `subscribe`', async () => {
+    const analytics = await freshAnalytics();
+    analytics.initTrackers({ key: '', apiHost: '/ingest' });
+    analytics.track('checkout_start', { price_id: 'default' });
+    const before = queued().length;
+    analytics.track('subscribe', { transaction_id: 'ch_1', value: 9.99, currency: 'USD' });
+    expect(queued()).toHaveLength(before);
   });
 
   it('tags GA with the account id, even when sign-in came before GA started', async () => {
@@ -229,6 +289,22 @@ describe('track → Google Analytics', () => {
     expect(lastCommand()).toEqual(['set', { user_id: null }]);
     analytics.identifyUser({ id: 7 });
     expect(lastCommand()).toEqual(['set', { user_id: '7' }]);
+  });
+
+  it('states the consent before GA is configured, granting ads only where allowed', async () => {
+    const analytics = await freshAnalytics();
+    analytics.initTrackers({ key: '', apiHost: '/ingest' });
+    expect(Array.from(queued()[0] as ArrayLike<unknown>)).toEqual([
+      'consent',
+      'default',
+      { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' },
+    ]);
+    expect(analytics.consentSignals(true)).toEqual({
+      analytics_storage: 'granted',
+      ad_storage: 'granted',
+      ad_user_data: 'granted',
+      ad_personalization: 'denied',
+    });
   });
 
   it('keeps the typed search text out of GA', async () => {

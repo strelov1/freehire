@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
+	"github.com/strelov1/freehire/internal/engage/ga4mp"
 	"github.com/strelov1/freehire/internal/identity/billing"
 	"github.com/strelov1/freehire/internal/identity/promo"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -22,10 +24,19 @@ type billingHandlers struct {
 	store   *billing.RevenueCat
 	// promo decides the buyer's discount. Held here, not in billing: a discount is a reason to buy, not part of the subscription.
 	promo *promo.Service
+	// gaMeasurementID is set only while billing reports purchases to GA4 (see billing.PurchaseReporter):
+	// checkout then keeps the buyer's own `_ga` ids on the session. Empty collects nothing.
+	gaMeasurementID string
 }
 
 func newBillingHandlers(svc *billing.Service, store *billing.RevenueCat, discounts *promo.Service) *billingHandlers {
-	return &billingHandlers{billing: svc, store: store, promo: discounts}
+	h := &billingHandlers{billing: svc, store: store, promo: discounts}
+	// Paid checkouts are reported to GA4 from the server; the same environment as the sign-up report.
+	if ga := ga4mp.FromEnv(os.Getenv); ga != nil {
+		svc.SetPurchaseReporter(ga)
+		h.gaMeasurementID = os.Getenv("GA4_MEASUREMENT_ID")
+	}
+	return h
 }
 
 // webhookProvider is what a webhook route needs from a provider: verify, record, apply, or give up on a delivery.
@@ -55,7 +66,7 @@ func (h *billingHandlers) register(api fiber.Router, mw middleware, contract fib
 	// A POST, because for a subscriber it changes the plan and charges at once: the SameSite=Lax
 	// session cookie rides another site's link (a GET), never its POST, and refuseCrossOriginCookieWrites
 	// turns away a sibling origin under the cookie domain.
-	api.Post("/billing/checkout", mw.cookie, contract)
+	api.Post("/billing/checkout", mw.cookie, h.markGAIDs, contract)
 	// Cookie only, like checkout. Its own route, not a field on /me/plan, so the plan surface keeps answering when the provider is down.
 	api.Get("/billing/manage", mw.cookie, contract)
 	// Read through to the provider; its own route for the same reason as manage.
@@ -168,7 +179,7 @@ func (h *billingHandlers) CreateBillingCheckout(ctx context.Context, req *apigen
 	// The price comes from the pricing page's monthly/annual choice. It is validated
 	// against the configured list inside the service — never trusted as sent.
 	url, applied, err := h.billing.CheckoutURL(ctx, userID, req.Price.Value, discount,
-		checkoutMeta(req.Source.Value, req.From.Value))
+		checkoutMeta(req.Source.Value, req.From.Value, gaIDsOf(ctx)))
 	if billingAbsent(err) {
 		// Checkout is unconfigured or the price is not offered: the surface omits the offer.
 		return nil, fiber.NewError(fiber.StatusNotFound, "checkout is not available")
@@ -189,11 +200,43 @@ func (h *billingHandlers) CreateBillingCheckout(ctx context.Context, req *apigen
 // land in the provider's records, so a query string (tokens, emails) or free text must not.
 var checkoutPathish = regexp.MustCompile(`^[A-Za-z0-9/_.:-]{1,200}$`)
 
+// gaIDs are the buyer's Google Analytics client and session ids, as markGAIDs read them.
+type gaIDs struct{ client, session string }
+
+// gaIDsKey is the fasthttp user value markGAIDs sets, read through RequestCtx.Value as
+// humanClientKey is. Absent reads as no ids.
+type gaIDsKey struct{}
+
+// markGAIDs reads the buyer's ids from their own `_ga` cookies, which exist only after they
+// accepted analytics, so no cookie means nothing is kept. Checkout is a same-origin POST, so
+// the browser sends them with it and the SPA has nothing to add.
+func (h *billingHandlers) markGAIDs(c *fiber.Ctx) error {
+	if h.gaMeasurementID != "" {
+		client, session := ga4mp.IDsFromCookies(func(name string) string { return c.Cookies(name) }, h.gaMeasurementID)
+		c.Context().SetUserValue(gaIDsKey{}, gaIDs{client: client, session: session})
+	}
+	return c.Next()
+}
+
+func gaIDsOf(ctx context.Context) gaIDs {
+	ids, _ := ctx.Value(gaIDsKey{}).(gaIDs)
+	return ids
+}
+
 // checkoutMeta is where this purchase was started, stored on the checkout session so a paid
-// invoice can be traced to the page that sold it. A value that is not path-like is dropped,
-// never an error: attribution must not block a payment.
-func checkoutMeta(source, from string) map[string]string {
+// invoice can be traced to the page that sold it, plus the buyer's analytics ids so the paid
+// purchase can be reported from the server. A value that is not path-like is dropped, never an
+// error: attribution must not block a payment.
+func checkoutMeta(source, from string, ga gaIDs) map[string]string {
 	meta := map[string]string{}
+	// IDsFromCookies returns only well-formed, bounded ids (Stripe refuses a metadata value over 500
+	// characters, which would fail the checkout), and "" for none.
+	if ga.client != "" {
+		meta[billing.MetaGAClientID] = ga.client
+		if ga.session != "" {
+			meta[billing.MetaGASessionID] = ga.session
+		}
+	}
 	if checkoutPathish.MatchString(source) {
 		meta["checkout_source"] = source
 	}
