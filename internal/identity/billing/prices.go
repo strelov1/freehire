@@ -71,6 +71,13 @@ func (p *priceCache) claim() (entries []PublicPrice, mine bool) {
 	return p.entries, true
 }
 
+// held is the last good answer, however old, for a caller that could not read the provider.
+func (p *priceCache) held() []PublicPrice {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.entries
+}
+
 // publish stores a refresh's outcome and returns what callers should now be given.
 func (p *priceCache) publish(entries []PublicPrice, err error) []PublicPrice {
 	p.mu.Lock()
@@ -191,17 +198,23 @@ func intervalName(interval string, count int) string {
 }
 
 // sells reports whether checkout may open for this price: a configured one, and not an old
-// price that a newer one of the same tier and interval replaced on the page. It reads the
-// provider, not the page's cache, which is empty while another request fills it. When the
-// price's tier cannot be read, the configuration alone decides.
+// price that a newer one of the same tier and interval replaced on the page, nor one archived
+// at the provider. It reads the provider, not the page's cache, which is empty while another
+// request fills it. When the price's tier cannot be read, the last list the page was given
+// decides, so a failed read cannot put a retired price back on sale; only with nothing held
+// yet does the configuration alone decide.
 func (s *Service) sells(ctx context.Context, priceID string) bool {
 	if !s.cfg.Sells(priceID) {
 		return false
 	}
 	listed, err := s.readTiers(ctx, []priceTier{s.cfg.listOf(priceID)})
 	if err != nil {
-		log.Printf("billing: reading prices for checkout: %v (trusting the configuration)", err)
-		return true
+		listed = s.prices.held()
+		if len(listed) == 0 {
+			log.Printf("billing: reading prices for checkout: %v (trusting the configuration)", err)
+			return true
+		}
+		log.Printf("billing: reading prices for checkout: %v (deciding from the last listing)", err)
 	}
 	for _, p := range listed {
 		if p.ID == priceID {
