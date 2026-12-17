@@ -22,8 +22,9 @@ DIFFERENT employers belong together. A signed-in visitor can propose either from
   has a different canon. Approvals take an advisory lock (`fhcr`), so two checked against the
   same registry cannot together make a chain. The registry row commits before the move; a move
   that fails part-way leaves the proposal in the queue as approved, and approving it again
-  resumes it. The folded key comes from the retiring slug's newest POSTING's spelling, as the
-  merge worker reads it, not from `companies.name`, which can be a curated display name.
+  resumes it while its alias stands; once the alias is dropped, the resume is refused. The
+  folded key comes from the retiring slug's newest POSTING's spelling, as the merge worker
+  reads it, not from `companies.name`, which can be a curated display name.
 - **`subsidiary`: two employers, one owned by the other.** Novartis Slovenija is not Novartis,
   and merging the two would show one company's jobs under another's name. So nothing moves.
   `company_parents` links them, and each company page names the other (`parent`,

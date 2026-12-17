@@ -165,7 +165,8 @@ func (s *Service) Reject(ctx context.Context, id, moderatorID int64) error {
 
 // decide locks the proposal, applies the registry half of an approval, and records the
 // decision, in one transaction. An approved KindSame proposal may be approved again, which
-// only resumes its job move. Every other decided proposal is ErrDecided.
+// only resumes its job move, while its alias stands (checkResume). Every other decided
+// proposal is ErrDecided.
 func (s *Service) decide(ctx context.Context, id, moderatorID int64, approve bool) (db.CompanyRelationProposal, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -186,7 +187,7 @@ func (s *Service) decide(ctx context.Context, id, moderatorID int64, approve boo
 	}
 	switch {
 	case p.Status == "approved" && approve && Kind(p.Kind) == KindSame:
-		return p, nil // resume the move, nothing to decide
+		return p, checkResume(ctx, qtx, p.CompanySlug, p.TargetSlug) // nothing to decide
 	case p.Status != "pending":
 		return p, ErrDecided
 	}
@@ -210,6 +211,20 @@ func (s *Service) decide(ctx context.Context, id, moderatorID int64, approve boo
 		return p, err
 	}
 	return p, tx.Commit(ctx)
+}
+
+// checkResume lets an approved merge resume its move only while its alias stands. Dropping the
+// alias reverses the merge, so jobs that reached the retiring slug since then are not the old
+// approval's to move or rename.
+func checkResume(ctx context.Context, q *db.Queries, alias, canon string) error {
+	prior, err := q.GetCompanySlugAlias(ctx, alias)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if prior != canon { // also a dropped alias: prior is "" then
+		return fmt.Errorf("%w: %q no longer redirects to %q, so this approval cannot resume", ErrConflict, alias, canon)
+	}
+	return nil
 }
 
 // check refuses a relation the registry cannot take, and returns the name a merge's folded

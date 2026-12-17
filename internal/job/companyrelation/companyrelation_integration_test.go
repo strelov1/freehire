@@ -210,6 +210,44 @@ func TestApproveSameResumesWhenTheCanonRowIsGone(t *testing.T) {
 	}
 }
 
+// Dropping the alias reverses an approved merge. Approving the old proposal again must then
+// refuse, not move and rename the jobs that reached the retiring slug since.
+func TestApproveSameDoesNotResumeAReversedMerge(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	user := seed(t, pool)
+	s := New(pool)
+
+	p, err := s.Propose(ctx, user, Proposal{Kind: KindSame, CompanySlug: "krka-tovarna-zdravil-d-d-novo-mesto", TargetSlug: "krka"})
+	if err != nil {
+		t.Fatalf("propose: %v", err)
+	}
+	if _, err := s.Approve(ctx, p.ID, user); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM company_slug_aliases WHERE alias_slug = 'krka-tovarna-zdravil-d-d-novo-mesto'`); err != nil {
+		t.Fatalf("drop alias: %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug)
+		 VALUES ('test', 'new-1', 'https://example.test/n', 'Engineer', 'Krka, tovarna zdravil, d. d., Novo mesto',
+		         'krka-tovarna-zdravil-d-d-novo-mesto', 'new-1')`); err != nil {
+		t.Fatalf("seed a job that arrived after the reversal: %v", err)
+	}
+
+	if _, err := s.Approve(ctx, p.ID, user); !errors.Is(err, ErrConflict) {
+		t.Fatalf("resume after the alias was dropped: err = %v, want ErrConflict", err)
+	}
+	var slug, company string
+	if err := pool.QueryRow(ctx, `SELECT company_slug, company FROM jobs WHERE external_id = 'new-1'`).
+		Scan(&slug, &company); err != nil {
+		t.Fatal(err)
+	}
+	if slug != "krka-tovarna-zdravil-d-d-novo-mesto" || company != "Krka, tovarna zdravil, d. d., Novo mesto" {
+		t.Errorf("new-1 = (%q, %q), want it left on the retiring slug with its own name", slug, company)
+	}
+}
+
 func TestSameRefusesARetiringCanon(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
