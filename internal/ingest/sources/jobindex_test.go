@@ -169,9 +169,16 @@ func TestJobindexFailsOnAGroupWithoutSubcategories(t *testing.T) {
 		"empty":      `{"name":"IT","subcategories":[]}`,
 		"without id": `{"name":"IT","subcategories":[{"name":"Database"}]}`,
 	} {
-		f := &jobindexFake{first: `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"jobcategoryGroups":[{"name":"Ok","subcategories":[{"id":93}]},` + groups + `]}}};</script>`}
-		if _, err := NewJobindex(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
-			t.Errorf("%s: an unreadable category group must fail the crawl", name)
+		f := &jobindexFake{
+			first:    `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"jobcategoryGroups":[{"name":"Ok","subcategories":[{"id":93}]},` + groups + `]}}};</script>`,
+			sliceOne: jobindexStashPage(`{"hitcount":0,"results":[]}`),
+		}
+		_, err := NewJobindex(f).Fetch(context.Background(), CompanyEntry{})
+		if err == nil || !strings.Contains(err.Error(), "category group") {
+			t.Errorf("%s: err = %v, want a category group error", name, err)
+		}
+		if n := f.count(fmt.Sprintf(jobindexSliceURL, 93, 1)); n != 0 {
+			t.Errorf("%s: %d slice requests before the category list was rejected, want 0", name, n)
 		}
 	}
 }
