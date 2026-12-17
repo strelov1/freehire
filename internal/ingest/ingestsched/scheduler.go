@@ -161,7 +161,7 @@ func (s Scheduler) Tick(ctx context.Context) (TickResult, error) {
 	// the managed ones would run a full-table delete every minute of a cutover during which
 	// `managed` defaults to false; and shadow mode previews FROM run state, so with no rows
 	// the day of shadow output §8.3 exists to read would measure nothing at all.
-	tracked := make([]Settings, 0, len(eligible))
+	tracked := make([]string, 0, len(eligible))
 	for _, settings := range eligible {
 		if !settings.Enabled {
 			result.Disabled = append(result.Disabled, Skipped{settings.Provider, settings.DisabledReason})
@@ -179,7 +179,7 @@ func (s Scheduler) Tick(ctx context.Context) (TickResult, error) {
 			// on the old path; removed with the column in task 8.5.
 			result.Unmanaged = append(result.Unmanaged, settings.Provider)
 		}
-		tracked = append(tracked, settings)
+		tracked = append(tracked, settings.Provider)
 	}
 	result.Tracked = len(tracked)
 
