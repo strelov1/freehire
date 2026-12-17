@@ -49,6 +49,21 @@ describe('answerableQuestions', () => {
     expect(answerableQuestions(pending)).toEqual([]);
   });
 
+  // Every phrasing the server parks as work authorization. One it parks but this screen still
+  // offers an input for is answered, ignored, and parked again on every retry.
+  it('does not offer an input for any phrasing the server parks as work authorization', () => {
+    const pending = [
+      {
+        label: 'Are you eligible to work as an independent contractor in your current country of residence?',
+        will_draft_at_submission: false,
+      },
+      { label: 'Are you authorised to work in the UK?', will_draft_at_submission: false },
+      { label: 'Do you hold a valid work permit for Germany?', will_draft_at_submission: false },
+      { label: 'Are you legally entitled to work in Australia?', will_draft_at_submission: false },
+    ];
+    expect(answerableQuestions(pending)).toEqual([]);
+  });
+
   // Only the authorization subset. Salary is sensitive too and is the case the bank exists
   // for; a demographic question is the candidate's own answer to give.
   it('still offers an input for the other sensitive questions', () => {

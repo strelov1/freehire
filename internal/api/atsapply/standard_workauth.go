@@ -5,13 +5,6 @@ import (
 	"strings"
 )
 
-// workAuthTerms name a question about the candidate's right to work: authorization,
-// eligibility, a permit, right to work, a visa or sponsorship.
-var workAuthTerms = []string{
-	"authoriz", "authoris", "eligib", "work permit", "permit to work", "right to work",
-	"work visa", "visa", "sponsor", "employment eligibility", "legally entitled to work",
-}
-
 // authorizationTerms are the authorization wording alone, without the visa and sponsorship
 // words that every option of a sponsorship pair carries.
 var authorizationTerms = []string{

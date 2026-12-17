@@ -8,9 +8,8 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/applyform"
 )
 
-// greenhouseOnly is what this deployment can submit to unattended today: the chromedp fill
-// path covers Greenhouse alone (fillProviders in internal/api/atsapply). Everything else
-// tailors, gets reviewed, and then parks with a named reason.
+// greenhouseOnly is a deployment that can submit to Greenhouse alone. A fixture, so each test
+// reads the flag against a set it names rather than whatever atsapply covers today.
 var greenhouseOnly = map[string]bool{"greenhouse": true}
 
 func projector() Projector {
@@ -219,6 +218,30 @@ func TestSupportsAgentSubmissionSurvivesTheResumeUploadItself(t *testing.T) {
 
 	if !path.SupportsAgentSubmission {
 		t.Error("supports_agent_submission = false for a form whose only required upload is the résumé")
+	}
+}
+
+func TestSupportsAgentSubmissionKnowsTeamtailorsResumeControl(t *testing.T) {
+	// Teamtailor names its résumé control candidate[resume_remote_url] and labels it in the
+	// board's language. Read as some other file, it turned the flag false on every Teamtailor
+	// posting that requires a CV, most of them, while the worker was submitting them.
+	teamtailor := NewProjector(testOrigin, map[string]bool{"teamtailor": true})
+	resume := applyform.Field{ID: "candidate[resume_remote_url]", Label: "Ladda upp CV", Type: applyform.TypeFile, Required: true}
+	otherFile := applyform.Field{ID: "candidate[file_remote_url]", Label: "Additional files", Type: applyform.TypeFile, Required: true}
+
+	for name, tc := range map[string]struct {
+		fields []applyform.Field
+		want   bool
+	}{
+		"the résumé alone":                     {fields: []applyform.Field{resume}, want: true},
+		"the résumé and another required file": {fields: []applyform.Field{resume, otherFile}, want: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			form := &applyform.Form{Provider: "teamtailor", Fields: tc.fields}
+			if got := teamtailor.JobPosting(openPosting(), form).ApplyPaths[0].SupportsAgentSubmission; got != tc.want {
+				t.Errorf("supports_agent_submission = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 
