@@ -2,8 +2,10 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -112,6 +114,36 @@ func wfaDeadline(s string) *time.Time {
 	return &t
 }
 
+// wfaPageAttempts bounds how often one listing page is asked for. A page is ~400 KB, and now and
+// then its connection breaks off mid-body (a reset at page 13 failed the second production walk on
+// 2026-12-17). The shared client retries a failed connect or a 5xx, not a body cut short, and any
+// failed page fails the whole ~81-page walk.
+const wfaPageAttempts = 3
+
+// page reads one listing page, asking again after a network error. Every attempt waits on the
+// limiter and decodes into an empty page, so a broken answer's rows never mix into the next one.
+// A status error or a malformed body is final: the client has already retried what can recover.
+func (s workforceaustralia) page(ctx context.Context, page int) (wfaListingPage, error) {
+	var err error
+	for attempt := 1; attempt <= wfaPageAttempts; attempt++ {
+		if err = s.limiter.Wait(ctx); err != nil {
+			return wfaListingPage{}, err
+		}
+		var resp wfaListingPage
+		if err = s.http.GetJSON(ctx, wfaListingURL(page), &resp); err == nil {
+			return resp, nil
+		}
+		var netErr net.Error
+		if !errors.As(err, &netErr) || ctx.Err() != nil {
+			break
+		}
+		if attempt < wfaPageAttempts {
+			log.Printf("workforceaustralia: page %d: network error, asking again: %v", page, err)
+		}
+	}
+	return wfaListingPage{}, err
+}
+
 func (s workforceaustralia) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	var (
 		jobs    []Job
@@ -121,11 +153,8 @@ func (s workforceaustralia) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, e
 		done    bool
 	)
 	for page := 1; page <= wfaMaxPages; page++ {
-		if err := s.limiter.Wait(ctx); err != nil {
-			return nil, err
-		}
-		var resp wfaListingPage
-		if err := s.http.GetJSON(ctx, wfaListingURL(page), &resp); err != nil {
+		resp, err := s.page(ctx, page)
+		if err != nil {
 			// Any page failing fails the board: a short walk would let the sweep close the rest.
 			return nil, fmt.Errorf("workforceaustralia: page %d: %w", page, err)
 		}
