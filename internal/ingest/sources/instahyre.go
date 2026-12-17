@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -34,6 +35,9 @@ type instahyre struct {
 	// spent counts the detail requests claimed across every board of the run (boards may be
 	// crawled concurrently, hence atomic).
 	spent *atomic.Int64
+	// retryWait is the wait before a failed search page is asked again
+	// (instahyreSearchRetryWait; tests drop it).
+	retryWait time.Duration
 }
 
 const (
@@ -53,8 +57,22 @@ const (
 	// ~23 requests a minute and served at ~9; a residential IP was refused after ~260 in an hour
 	// and blocked ~36 min. 20 s keeps a run at <=180 an hour.
 	instahyreSearchInterval = 20 * time.Second
-	instahyreRequestBurst   = 1
-	instahyreDetailWorkers  = 2
+	// instahyreSearchRetries and instahyreSearchRetryWait ask a failed (5xx) or unanswered search
+	// page again (instahyreRetryable), each ask on the search limiter. On 2026-12-17 the
+	// search answered 503 for a few minutes; the shared client's three tries, half a second apart,
+	// could not ride it out, and the run lost all three buckets ~3 h in. Ten more asks 30 s apart
+	// wait out at least 5 minutes, ~10 when all three buckets wait on the limiter; past that the
+	// board fails as before.
+	instahyreSearchRetries   = 10
+	instahyreSearchRetryWait = 30 * time.Second
+	// instahyreRetryHeadroom is how close to the fetch deadline the asking stops. One more ask can
+	// take ~2 min (the wait, a turn on the limiter the three buckets share, the client's three
+	// tries at up to 15 s each), and a page still failing when the deadline falls would reach the
+	// pipeline as the run's interruption, not the board's failure: that withholds the run's
+	// company-scope closes, the finished buckets' too.
+	instahyreRetryHeadroom = 2 * time.Minute
+	instahyreRequestBurst  = 1
+	instahyreDetailWorkers = 2
 	// instahyreDetailBudget bounds one run's page reads, shared by its three buckets (one shard,
 	// see ingestsched/AGENT-REFERENCE.md): the ~719 search pages at 20 s are ~4 h, and the page
 	// reads add at most ~10 min on their own 1 s limiter, inside the 23,400 s timeout less its
@@ -68,7 +86,7 @@ var instahyreBoards = map[string]bool{"1": true, "2": true, "3": true}
 
 // NewInstahyre builds the Instahyre adapter: the search over api, the posting pages over pages.
 func NewInstahyre(api JSONGetter, pages HTMLGetter) Source {
-	return instahyre{api: api, pages: pages, spent: new(atomic.Int64)}
+	return instahyre{api: api, pages: pages, spent: new(atomic.Int64), retryWait: instahyreSearchRetryWait}
 }
 
 // pacedInstahyre holds the search to one request every instahyreSearchInterval and the page reads
@@ -139,22 +157,31 @@ func (s instahyre) FetchNewGated(ctx context.Context, e CompanyEntry, seen func(
 	return s.hydrate(ctx, rows, seen, gate)
 }
 
-// list walks the bucket to its end. Any page failing fails the board, a later one as much as the
-// first: a walk cut short would reach the sweep as the whole listing. A bucket past the search's
-// window is read to the window, and logged while the last served page still holds own postings.
-// Copies (is_sourced) are dropped but never end the walk: the large bucket lists the employers'
-// own postings before its copies, an order the search does not promise.
+// list walks the bucket to its end. A failed page is asked again (instahyreSearchRetries) until
+// the fetch deadline is near (instahyreRetryHeadroom); one that still fails fails the board, a
+// later one as much as the first: a walk cut short would reach the sweep as the whole listing. A
+// bucket past the search's window is read to the window, and logged while the last served page
+// still holds own postings. Copies (is_sourced) are dropped but never end the walk: the large
+// bucket lists the employers' own postings before its copies, an order the search does not
+// promise.
 func (s instahyre) list(ctx context.Context, size string) ([]instahyreListing, error) {
 	var out []instahyreListing
 	ids := map[int64]bool{}
 	copies := 0
+	retry := func(err error) bool {
+		return instahyreRetryable(err) && !nearDeadline(ctx, instahyreRetryHeadroom)
+	}
 	for offset := 0; offset+instahyrePageSize <= instahyreWindow; offset += instahyrePageSize {
 		q := url.Values{}
 		q.Set("company_size", size)
 		q.Set("limit", strconv.Itoa(instahyrePageSize))
 		q.Set("offset", strconv.Itoa(offset))
 		var p instahyreSearchPage
-		if err := s.api.GetJSON(ctx, instahyreSearchURL+q.Encode(), &p); err != nil {
+		err := retryWhile(ctx, instahyreSearchRetries, s.retryWait, retry, func() error {
+			p = instahyreSearchPage{}
+			return s.api.GetJSON(ctx, instahyreSearchURL+q.Encode(), &p)
+		})
+		if err != nil {
 			// Wrapped, not replaced: the pipeline tells a run out of time (the limiter refusing
 			// ahead of the deadline) from a board failure by this error's text.
 			return nil, fmt.Errorf("instahyre: company size %s: offset %d: %w", size, offset, err)
@@ -184,6 +211,26 @@ func (s instahyre) list(ctx context.Context, size string) ([]instahyreListing, e
 		log.Printf("instahyre: company size %s: dropped %d sourced copies of employers' careers-site postings", size, copies)
 	}
 	return out, nil
+}
+
+// instahyreRetryable reports whether a failed search page is worth asking again: a server error
+// (5xx) or no answer at all (a timeout, a reset, a body cut short). The rest is final:
+//   - a refusal (403/429): the search's throttle answers 429 with a Retry-After the shared client
+//     already waits out, holding the host longer at each refusal, so one that outlasts it is
+//     sustained and more asks would only stretch the hold toward the run's deadline;
+//   - a bot-wall challenge (Cloudflare's, or an AWS WAF's ChallengeError): a verdict on the
+//     client that waiting does not clear, which the shared client does not repeat either;
+//   - the limiter's refusal: the run's deadline falls before the search's next turn, so another
+//     ask would only wait for it, and the pipeline must still read that error as the run running
+//     out;
+//   - a cancelled run.
+func instahyreRetryable(err error) bool {
+	var se *StatusError
+	if errors.As(err, &se) {
+		return se.Code >= 500 && !se.Challenge
+	}
+	var wall *ChallengeError
+	return !errors.As(err, &wall) && !limiterRefused(err) && !errors.Is(err, context.Canceled)
 }
 
 // hydrate maps the listed rows to Jobs. A seen posting, and one the gate condemns, costs no

@@ -24,12 +24,15 @@ import (
 type instahyreFake struct {
 	searches map[string]string
 	pageErr  error
-	// searchErr maps an offset to the error its search answers with.
+	// searchErr maps an offset to the error its search answers with; failFor, when it holds the
+	// offset, limits that error to the first so many asks, after which the page is served.
 	searchErr map[string]error
+	failFor   map[string]int
 
-	mu    sync.Mutex
-	asked []url.Values
-	pages []string
+	mu      sync.Mutex
+	asked   []url.Values
+	askedAt map[string]int // searches asked, by offset
+	pages   []string
 }
 
 func (f *instahyreFake) GetJSON(_ context.Context, u string, v any) error {
@@ -41,17 +44,32 @@ func (f *instahyreFake) GetJSON(_ context.Context, u string, v any) error {
 	if err != nil {
 		return err
 	}
+	offset := q.Get("offset")
 	f.mu.Lock()
 	f.asked = append(f.asked, q)
-	f.mu.Unlock()
-	if err := f.searchErr[q.Get("offset")]; err != nil {
-		return err
+	if f.askedAt == nil {
+		f.askedAt = map[string]int{}
 	}
-	raw, ok := f.searches[q.Get("offset")]
+	f.askedAt[offset]++
+	n := f.askedAt[offset]
+	f.mu.Unlock()
+	if err := f.searchErr[offset]; err != nil {
+		if limit, ok := f.failFor[offset]; !ok || n <= limit {
+			return err
+		}
+	}
+	raw, ok := f.searches[offset]
 	if !ok {
-		return fmt.Errorf("instahyreFake: no search at offset %s", q.Get("offset"))
+		return fmt.Errorf("instahyreFake: no search at offset %s", offset)
 	}
 	return json.Unmarshal([]byte(raw), v)
+}
+
+// instahyreNoWait is the adapter asking a failed search page again at once.
+func instahyreNoWait(f *instahyreFake) instahyre {
+	s := NewInstahyre(f, f).(instahyre)
+	s.retryWait = 0
+	return s
 }
 
 func (f *instahyreFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
@@ -191,15 +209,76 @@ func TestInstahyreDropsCopiesAndWalksPastThem(t *testing.T) {
 }
 
 // The search's limiter refusing a later page ahead of the run's deadline must reach the pipeline
-// intact: it reads that text as the run running out, an interruption rather than a board failure.
+// intact and at once: it reads that text as the run running out, an interruption rather than a
+// board failure, and another ask would only wait for the deadline.
 func TestInstahyreLaterPageRefusedForTheDeadlineFailsTheCrawl(t *testing.T) {
 	f := &instahyreFake{
 		searches:  map[string]string{"0": instahyrePage(1, 35, 70, false)},
 		searchErr: map[string]error{"35": errors.New("rate: Wait(n=1) would exceed context deadline")},
 	}
-	jobs, err := NewInstahyre(f, f).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: "1"}, func(string) bool { return true })
+	jobs, err := instahyreNoWait(f).FetchNew(context.Background(), CompanyEntry{Board: "1"}, func(string) bool { return true })
 	if err == nil || !limiterRefused(err) {
 		t.Fatalf("got %d jobs and error %v, want the limiter's refusal", len(jobs), err)
+	}
+	if f.askedAt["35"] != 1 {
+		t.Errorf("asked the refused page %d times, want once", f.askedAt["35"])
+	}
+}
+
+// A search page that fails for a while (the search's 503s of 2026-12-17), or gets no answer, is
+// asked again until it is served, and the walk goes on to the bucket's end.
+func TestInstahyreAsksAFailedSearchPageAgain(t *testing.T) {
+	for name, failure := range map[string]error{
+		"server error": &StatusError{Method: "GET", Code: 503, URL: "search"},
+		"no answer":    errors.New("read tcp: connection reset by peer"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &instahyreFake{
+				searches:  map[string]string{"0": instahyrePage(1, 35, 40, false), "35": instahyrePage(36, 5, 40, false)},
+				searchErr: map[string]error{"35": failure},
+				failFor:   map[string]int{"35": 3},
+			}
+			jobs, err := instahyreNoWait(f).FetchNew(context.Background(), CompanyEntry{Board: "1"}, func(string) bool { return true })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f.askedAt["35"] != 4 || len(jobs) != 40 {
+				t.Errorf("asked offset 35 %d times and got %d jobs, want 4 and 40", f.askedAt["35"], len(jobs))
+			}
+		})
+	}
+}
+
+// A refusal, a bot-wall challenge (even one served as a 5xx) and a cancelled run are final: the
+// shared client already waited out the throttle's Retry-After, and waiting clears neither of the
+// others.
+func TestInstahyreDoesNotAskARefusedPageAgain(t *testing.T) {
+	for name, final := range map[string]error{
+		"throttled":            &StatusError{Method: "GET", Code: 429, URL: "search"},
+		"forbidden":            &StatusError{Method: "GET", Code: 403, URL: "search"},
+		"cloudflare challenge": &StatusError{Method: "GET", Code: 503, URL: "search", Challenge: true},
+		"aws waf challenge":    &ChallengeError{URL: "search"},
+		"cancelled":            context.Canceled,
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &instahyreFake{searchErr: map[string]error{"0": final}}
+			if _, err := instahyreNoWait(f).Fetch(context.Background(), CompanyEntry{Board: "1"}); err == nil || f.askedAt["0"] != 1 {
+				t.Fatalf("asked %d times, error %v; want one ask and the error", f.askedAt["0"], err)
+			}
+		})
+	}
+}
+
+// Near the fetch deadline a failed page is not asked again: it fails the board with its own error
+// while the run still has time, rather than meeting the deadline as the run's interruption.
+func TestInstahyreStopsAskingNearTheDeadline(t *testing.T) {
+	f := &instahyreFake{searchErr: map[string]error{"0": &StatusError{Method: "GET", Code: 503, URL: "search"}}}
+	ctx, cancel := context.WithTimeout(context.Background(), instahyreRetryHeadroom/2)
+	defer cancel()
+	_, err := instahyreNoWait(f).Fetch(ctx, CompanyEntry{Board: "1"})
+	var se *StatusError
+	if !errors.As(err, &se) || se.Code != 503 || f.askedAt["0"] != 1 || ctx.Err() != nil {
+		t.Fatalf("asked %d times, error %v, run %v; want one ask and the 503 before the deadline", f.askedAt["0"], err, ctx.Err())
 	}
 }
 
@@ -232,16 +311,19 @@ func TestInstahyrePacing(t *testing.T) {
 	}
 }
 
-// A later page failing (a 429 that outlasts the client's retries) fails the board as the first
-// page does: the rows read would reach the sweep as the whole listing.
+// A later page that still fails on its last ask fails the board as the first page does: the rows
+// read would reach the sweep as the whole listing.
 func TestInstahyreLaterPageFailureFailsTheCrawl(t *testing.T) {
 	f := &instahyreFake{
 		searches:  map[string]string{"0": instahyrePage(1, 35, 70, false)},
-		searchErr: map[string]error{"35": errors.New("GET search: status 429")},
+		searchErr: map[string]error{"35": &StatusError{Method: "GET", Code: 503, URL: "search"}},
 	}
-	jobs, err := NewInstahyre(f, f).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: "1"}, func(string) bool { return true })
+	jobs, err := instahyreNoWait(f).FetchNew(context.Background(), CompanyEntry{Board: "1"}, func(string) bool { return true })
 	if err == nil || jobs != nil {
 		t.Fatalf("got %d jobs and error %v, want no jobs and the error", len(jobs), err)
+	}
+	if f.askedAt["35"] != instahyreSearchRetries+1 {
+		t.Errorf("asked the failing page %d times, want %d", f.askedAt["35"], instahyreSearchRetries+1)
 	}
 }
 
