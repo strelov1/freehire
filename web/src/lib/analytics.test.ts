@@ -176,7 +176,7 @@ describe('track → Google Analytics', () => {
     vi.resetModules();
     Object.assign(globalThis, {
       window: globalThis,
-      location: { hostname: 'freehire.me' },
+      location: { hostname: 'freehire.me', pathname: '/' },
       document: { createElement: () => ({}), head: { appendChild: () => {} } },
       dataLayer: [],
     });
@@ -229,7 +229,13 @@ describe('track → Google Analytics', () => {
     analytics.initTrackers({ key: '', apiHost: '/ingest', adsMeasurement: true });
     analytics.stopTrackers();
     analytics.initTrackers({ key: '', apiHost: '/ingest', adsMeasurement: true });
-    expect(lastCommand()).toEqual(['consent', 'update', analytics.consentSignals(true)]);
+    expect(Array.from(queued().at(-2) as ArrayLike<unknown>)).toEqual([
+      'consent',
+      'update',
+      analytics.consentSignals(true),
+    ]);
+    // A sign-out while stopped reaches GA on resume.
+    expect(lastCommand()).toEqual(['set', { user_id: null }]);
     analytics.track('job_apply', { slug: 'x' });
     expect(lastCommand()).toEqual(['event', 'job_apply', { slug: 'x' }]);
     expect(createElement).toHaveBeenCalledTimes(1);

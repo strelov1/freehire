@@ -95,6 +95,10 @@ export function initTrackers(config: AnalyticsConfig): void {
   if (stopped) {
     stopped = false;
     pending ??= [];
+    // The refusal dropped the queued replay decision for this route, and the route
+    // has not changed since, so nothing else would reapply it: a /my/** page must
+    // not start recording on Accept.
+    syncReplayForRoute(location.pathname);
   }
   initPostHog(config);
   initGoogleAnalytics(config.adsMeasurement ?? false);
@@ -250,8 +254,10 @@ function initGoogleAnalytics(adsMeasurement: boolean): void {
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
   gaLoaded = true;
   if (gaInjected) {
-    // Accepted again after a refusal in another tab: restore the signals, no new script.
+    // Accepted again after a refusal in another tab: restore the signals, no new script,
+    // and the identity as it is now (a sign-out while stopped never reached GA).
     gtag('consent', 'update', consentSignals(adsMeasurement));
+    gtag('set', { user_id: gaUserId });
     return;
   }
   gaInjected = true;
