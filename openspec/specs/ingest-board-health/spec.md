@@ -229,6 +229,10 @@ of a company whose other board the run did crawl.
 - **WHEN** a company has two boards on one provider, the run crawls one and the other's fetch fails, and the failed board's postings were last seen 60h ago
 - **THEN** the company-scoped close leaves the failed board's postings open
 
+#### Scenario: Streaming board that fails partway
+- **WHEN** a streaming board saves some of its postings and then fails, in a run that crawls another board of its company
+- **THEN** the postings it saved stay written, and the company-scoped close leaves its other postings open
+
 ### Requirement: A quiet board reads as fresh in health rollups
 While a board's quiet pause holds, the provider health rollups that back the public status page and the
 silence alerts SHALL treat the board as freshly successful. The board skips crawls on purpose for longer

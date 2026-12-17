@@ -233,6 +233,29 @@ func TestRunWithholdsAFailedBoardFromTheSweep(t *testing.T) {
 	}
 }
 
+// A streaming board that fails is withheld the same way, whether it failed before emitting a
+// posting or after saving some, and the postings it saved are kept.
+func TestRunWithholdsAFailedStreamFromTheSweep(t *testing.T) {
+	for _, failAfter := range []int{0, 1} {
+		src := fakeStreamingSource{provider: "taleo", failAfter: failAfter, jobs: []sources.Job{
+			{ExternalID: "1", Title: "Dev", Company: "Acme"},
+			{ExternalID: "2", Title: "Ops", Company: "Acme"},
+		}}
+		r := Runner{Registry: registry(src), Store: &fakeStore{}, BoardHealth: &fakeHealth{}}
+		stats, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "taleo", Board: "acme"}})
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		st := stats["taleo"]
+		if st.Failed != 1 || st.Ingested != failAfter {
+			t.Fatalf("failAfter=%d: Failed = %d, Ingested = %d, want 1 and %d", failAfter, st.Failed, st.Ingested, failAfter)
+		}
+		if want := []string{"acme:%"}; !slices.Equal(st.SkippedBoards, want) {
+			t.Errorf("failAfter=%d: SkippedBoards = %q, want %q", failAfter, st.SkippedBoards, want)
+		}
+	}
+}
+
 // deferringSource is a hydrating adapter that asks seen() about every posting it lists but only
 // returns the new ones it had budget to hydrate — the shape of every detail-budgeted adapter.
 type deferringSource struct {
