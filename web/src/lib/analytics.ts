@@ -366,13 +366,17 @@ export function trackSignupIfNew(user: { id: number; created_at: string | null; 
 }
 
 // The funnel steps GA4 has built-in reports for go out under GA4's recommended names
-// (sign-ups, checkouts, purchases); every other event keeps its own. PostHog keeps the
-// original names, so its saved funnels are unaffected.
+// (sign-ups, checkouts); every other event keeps its own. PostHog keeps the original
+// names, so its saved funnels are unaffected.
 const GA_EVENT_NAMES: Readonly<Record<string, string>> = {
   signup: 'sign_up',
   checkout_start: 'begin_checkout',
-  subscribe: 'purchase',
 };
+
+// Events only PostHog hears from the browser. The server sends GA4 the `purchase` itself,
+// when the payment is applied (internal/engage/ga4mp), so a buyer who never comes back to
+// the plan page is counted too; GA4 cannot dedupe, so the browser must stay out of it.
+const POSTHOG_ONLY = new Set(['subscribe']);
 
 /** Capture an explicit funnel event in PostHog (queued until the SDK has loaded) and,
  *  once consent has started it, in Google Analytics. An event fired before GA starts
@@ -384,7 +388,7 @@ const GA_EVENT_NAMES: Readonly<Record<string, string>> = {
  *  personal data. PostHog, behind our own proxy, keeps it. */
 export function track(event: string, props?: Record<string, unknown>): void {
   withPostHog((sdk) => sdk.capture(event, props));
-  if (!gaLoaded) return;
+  if (!gaLoaded || POSTHOG_ONLY.has(event)) return;
   const { q: _q, source, ...gaProps } = props ?? {};
   // gtag reads an event's `source` as the campaign source and re-attributes the
   // session to it, so a job's provider (workday, wttj, …) went out as "wttj / (not set)".
