@@ -34,7 +34,12 @@ import (
 // the seeker job-details page, /seeker/job-details?id=<id>, which robots.txt allows. Akamai
 // refuses a plain client, so production reads sitemaps and pages through the Scrapling tier
 // (scraplingtier.go). See providers/foundit.md.
+//
+// The same platform runs one site per market (foundit.in, founditgulf.com), each with its own
+// sitemaps and its own postings, so one adapter serves them under different provider keys;
+// founditSite holds what differs: the host and where a posting's country comes from.
 type foundit struct {
+	site         founditSite
 	http         founditHTTP
 	limiter      waiter
 	maxNewPerRun int
@@ -47,6 +52,38 @@ type foundit struct {
 type founditHTTP interface {
 	StreamGetter
 	HTMLGetter
+}
+
+// founditSite is what differs between the platform's sites.
+type founditSite struct {
+	provider string
+	base     string
+	// country names a posting's country from its sitemap URL, or "" when it cannot tell. The
+	// seeker page, which the body is read from, is no source for it: it said SA for a UAE job.
+	country func(rawURL string) string
+	// maxNewPerRun bounds how many unseen postings one run reads.
+	maxNewPerRun int
+}
+
+var (
+	founditIndiaSite = founditSite{
+		provider:     "foundit",
+		base:         founditBase,
+		country:      func(string) string { return "in" },
+		maxNewPerRun: founditMaxNewPerRun,
+	}
+	// founditgulf.com: the Gulf states, ~39,000 active postings on 2026-12-17.
+	founditGulfSite = founditSite{
+		provider:     "founditgulf",
+		base:         "https://www.founditgulf.com",
+		country:      founditGulfCountry,
+		maxNewPerRun: founditGulfMaxNewPerRun,
+	}
+)
+
+func (st founditSite) sitemapIndexURL() string { return st.base + "/xmlsitemap/sitemap-index.xml" }
+func (st founditSite) detailURL(id int64) string {
+	return fmt.Sprintf(st.base+"/seeker/job-details?id=%d", id)
 }
 
 const (
@@ -84,19 +121,68 @@ const (
 	// a day it takes outruns the intake and drains the ~207k cold backlog in about 12 days,
 	// newest first.
 	founditMaxNewPerRun = 1500
+	// founditGulfMaxNewPerRun: the Gulf catalogue is ~39,000 active postings, a fifth of
+	// foundit.in's, and gains ~40-200 a day, so the same bound drains the cold backlog in 26 runs
+	// (about two days at the two-hour cadence) and a steady state reads a fraction of one run.
+	founditGulfMaxNewPerRun = 1500
 )
 
-// NewFoundit builds the foundit adapter over the given client.
-func NewFoundit(c founditHTTP) Source {
+// founditGulfPlaces maps the last words of a founditgulf.com posting slug (/job/<title>-<employer>-
+// <place>-<id>) to an ISO country. The place is a country name or one of its cities; a word that
+// is also a common employer or product word ("group", "gulf", "city" alone) is left out, so
+// a posting whose slug ends in one has no fallback country. Measured over the 38,970 active
+// slugs on 2026-12-17 the tails below name a country for 38,815 of them (ae 20,811, eg 7,457, sa 7,124, qa 2,377, kw 728, bh 265, om 53).
+var founditGulfPlaces = map[string]string{
+	"united-arab-emirates": "ae", "dubai": "ae", "abu-dhabi": "ae", "sharjah": "ae", "ras-al-khaimah": "ae",
+	"ajman": "ae", "fujairah": "ae", "al-ain": "ae", "umm-al-quwain": "ae",
+	"saudi-arabia": "sa", "riyadh": "sa", "jeddah": "sa", "dammam": "sa", "jubail": "sa", "jizan": "sa",
+	"khamis-mushait": "sa", "khobar": "sa", "madinah": "sa", "makkah": "sa", "yanbu": "sa", "tabuk": "sa",
+	"qatar": "qa", "doha": "qa",
+	"kuwait": "kw", "kuwait-city": "kw", "hawally": "kw", "salmiya": "kw", "mahboula": "kw", "fintas": "kw",
+	"bahrain": "bh", "manama": "bh",
+	"oman": "om", "muscat": "om", "sohar": "om", "salalah": "om",
+	"egypt": "eg", "cairo": "eg", "alexandria": "eg", "giza": "eg", "hurghada": "eg", "suez": "eg",
+	"luxor": "eg", "ismailia": "eg", "port-said": "eg",
+}
+
+// founditGulfCountry reads a posting's country from the end of its sitemap URL, longest match
+// first, or "" when the slug ends in no known place.
+func founditGulfCountry(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	m := founditPostingPath.FindStringSubmatch(u.Path)
+	if m == nil {
+		return ""
+	}
+	slug := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSuffix(u.Path, "/"), "/job/"), "-"+m[1])
+	words := strings.Split(slug, "-")
+	for n := min(3, len(words)); n >= 1; n-- {
+		if c, ok := founditGulfPlaces[strings.Join(words[len(words)-n:], "-")]; ok {
+			return c
+		}
+	}
+	return ""
+}
+
+// NewFoundit builds the foundit.in adapter over the given client.
+func NewFoundit(c founditHTTP) Source { return newFounditSite(founditIndiaSite, c) }
+
+// NewFounditGulf builds the founditgulf.com adapter over the given client.
+func NewFounditGulf(c founditHTTP) Source { return newFounditSite(founditGulfSite, c) }
+
+func newFounditSite(site founditSite, c founditHTTP) Source {
 	return foundit{
+		site:         site,
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(founditRequestInterval), 1),
-		maxNewPerRun: founditMaxNewPerRun,
+		maxNewPerRun: site.maxNewPerRun,
 		retryBackoff: founditRetryBackoff,
 	}
 }
 
-func (foundit) Provider() string { return "foundit" }
+func (s foundit) Provider() string { return s.site.provider }
 
 // boardless: one crawl covers the whole national catalogue.
 func (foundit) Boardless() {}
@@ -110,8 +196,9 @@ func (foundit) SweepGrace() time.Duration { return founditSweepGrace }
 // founditPosting is one sitemap entry: the posting's id and URL. The URL's slug spells the
 // title, employer and place run together with nothing to split them on, so none is read from it.
 type founditPosting struct {
-	id  int64
-	url string
+	id      int64
+	url     string
+	country string // from the site's sitemap URL, "" when unknown
 }
 
 func (p founditPosting) externalID() string { return strconv.FormatInt(p.id, 10) }
@@ -168,7 +255,7 @@ func (s foundit) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externa
 	read := fetchDetails(unseen, founditDetailWorkers, func(p founditPosting) (Job, bool) {
 		job, ok, err := s.detail(ctx, p)
 		if err != nil {
-			log.Printf("foundit: posting %d failed; deferring: %v", p.id, err)
+			log.Printf("%s: posting %d failed; deferring: %v", s.site.provider, p.id, err)
 			return Job{}, false
 		}
 		answered.Add(1)
@@ -177,10 +264,10 @@ func (s foundit) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externa
 	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
 	// site reported gone.
 	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("foundit: requested %d posting pages and none answered", len(unseen))
+		return nil, fmt.Errorf("%s: requested %d posting pages and none answered", s.site.provider, len(unseen))
 	}
 	if deferred > 0 {
-		log.Printf("foundit: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
+		log.Printf("%s: %d new postings past this run's bound of %d, deferred to later runs", s.site.provider, deferred, s.maxNewPerRun)
 	}
 	return append(jobs, read...), nil
 }
@@ -189,9 +276,9 @@ func (s foundit) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externa
 // Any file failing fails the crawl: a short list would leave the postings it missed
 // un-refreshed, and the index only names files that exist.
 func (s foundit) list(ctx context.Context) ([]founditPosting, error) {
-	index, err := s.sitemap(ctx, founditSitemapIndex)
+	index, err := s.sitemap(ctx, s.site.sitemapIndexURL())
 	if err != nil {
-		return nil, fmt.Errorf("foundit: sitemap index: %w", err)
+		return nil, fmt.Errorf("%s: sitemap index: %w", s.site.provider, err)
 	}
 	ids := make(map[int64]bool)
 	var out []founditPosting
@@ -206,7 +293,7 @@ func (s foundit) list(ctx context.Context) ([]founditPosting, error) {
 		}
 		doc, err := s.sitemap(ctx, sm.Loc)
 		if err != nil {
-			return nil, fmt.Errorf("foundit: sitemap %s: %w", sm.Loc, err)
+			return nil, fmt.Errorf("%s: sitemap %s: %w", s.site.provider, sm.Loc, err)
 		}
 		for _, u := range doc.URLs {
 			p, ok := founditParsePosting(strings.TrimSpace(u.Loc))
@@ -214,14 +301,15 @@ func (s foundit) list(ctx context.Context) ([]founditPosting, error) {
 				continue
 			}
 			ids[p.id] = true
+			p.country = s.site.country(p.url)
 			out = append(out, p)
 		}
 	}
 	if active == 0 {
-		return nil, fmt.Errorf("foundit: sitemap index names no %s file", founditActiveNeedle)
+		return nil, fmt.Errorf("%s: sitemap index names no %s file", s.site.provider, founditActiveNeedle)
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("foundit: the sitemaps list no posting")
+		return nil, fmt.Errorf("%s: the sitemaps list no posting", s.site.provider)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].id > out[j].id })
 	return out, nil
@@ -283,7 +371,7 @@ func (s foundit) detail(ctx context.Context, p founditPosting) (Job, bool, error
 			return err
 		}
 		var err error
-		root, err = s.http.GetHTML(ctx, fmt.Sprintf(founditDetailURL, p.id))
+		root, err = s.http.GetHTML(ctx, s.site.detailURL(p.id))
 		return err
 	})
 	if err != nil {
@@ -326,14 +414,16 @@ func founditJob(ld founditLD, p founditPosting) (Job, bool) {
 		return Job{}, false
 	}
 	j := Job{
-		ExternalID:        p.externalID(),
-		URL:               p.url,
-		Title:             title,
-		Company:           company,
-		Description:       body,
-		Location:          founditPlaces(ld.JobLocation),
-		FallbackCountries: []string{"in"},
-		PostedAt:          founditPostedAt(ld.DatePosted),
+		ExternalID:  p.externalID(),
+		URL:         p.url,
+		Title:       title,
+		Company:     company,
+		Description: body,
+		Location:    founditPlaces(ld.JobLocation),
+		PostedAt:    founditPostedAt(ld.DatePosted),
+	}
+	if p.country != "" {
+		j.FallbackCountries = []string{p.country}
 	}
 	if IsTelecommute(ld.JobLocationType) {
 		j.WorkMode, j.Remote = "remote", true
