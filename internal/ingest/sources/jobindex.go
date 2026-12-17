@@ -72,6 +72,7 @@ type jobindexStash struct {
 // jobindexCategoryGroup is one entry of the category list: a group and its subcategories. A
 // subcategory can sit under several groups.
 type jobindexCategoryGroup struct {
+	Name          string `json:"name"`
 	Subcategories []struct {
 		ID int `json:"id"`
 	} `json:"subcategories"`
@@ -108,7 +109,10 @@ func (s jobindex) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, fmt.Errorf("jobindex: category list: %w", err)
 	}
-	subIDs := jobindexSubIDs(first.List.StoreData.Categories)
+	subIDs, err := jobindexSubIDs(first.List.StoreData.Categories)
+	if err != nil {
+		return nil, err
+	}
 	if len(subIDs) == 0 {
 		return nil, fmt.Errorf("jobindex: the search page listed no subcategories")
 	}
@@ -145,20 +149,26 @@ func (s jobindex) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 
 // jobindexSubIDs flattens the category list into distinct subcategory ids, in page order. A
 // subcategory sits under several groups (IT-ledelse is both IT and management), so it is
-// walked once.
-func jobindexSubIDs(groups []jobindexCategoryGroup) []int {
+// walked once. A group with no subcategories or an entry with no id is a changed markup, not an
+// empty group: skipping it would leave a slice unwalked and the sweep would close its postings.
+func jobindexSubIDs(groups []jobindexCategoryGroup) ([]int, error) {
 	var ids []int
 	seen := make(map[int]bool)
 	for _, g := range groups {
+		if len(g.Subcategories) == 0 {
+			return nil, fmt.Errorf("jobindex: category group %q lists no subcategories", g.Name)
+		}
 		for _, sub := range g.Subcategories {
-			id := sub.ID
-			if !seen[id] {
-				seen[id] = true
-				ids = append(ids, id)
+			if sub.ID <= 0 {
+				return nil, fmt.Errorf("jobindex: category group %q has a subcategory without an id", g.Name)
+			}
+			if !seen[sub.ID] {
+				seen[sub.ID] = true
+				ids = append(ids, sub.ID)
 			}
 		}
 	}
-	return ids
+	return ids, nil
 }
 
 // slice walks one subcategory newest-first to its last page or the page cap the site declares,

@@ -162,3 +162,16 @@ func TestJobindexFailsWithoutSubcategories(t *testing.T) {
 		t.Fatal("a page without the Stash object must fail the crawl")
 	}
 }
+
+func TestJobindexFailsOnAGroupWithoutSubcategories(t *testing.T) {
+	for name, groups := range map[string]string{
+		"missing":    `{"name":"IT"}`,
+		"empty":      `{"name":"IT","subcategories":[]}`,
+		"without id": `{"name":"IT","subcategories":[{"name":"Database"}]}`,
+	} {
+		f := &jobindexFake{first: `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"jobcategoryGroups":[{"name":"Ok","subcategories":[{"id":93}]},` + groups + `]}}};</script>`}
+		if _, err := NewJobindex(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+			t.Errorf("%s: an unreadable category group must fail the crawl", name)
+		}
+	}
+}
