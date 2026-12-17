@@ -163,11 +163,20 @@ func (b sitemapBoard) postingLocs(ctx context.Context) ([]string, error) {
 		if err := b.limiter.Wait(ctx); err != nil {
 			return nil, err
 		}
-		part, err := sitemapJobLocs(ctx, b.http, sm.Loc, b.id)
+		doc, err := getSitemap(ctx, b.http, sm.Loc)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", sm.Loc, err)
 		}
-		locs = append(locs, part...)
+		// A 200 that is not a sitemap (an error page) decodes without error and would read as an
+		// empty one; only a urlset root, possibly empty, is an answer.
+		if doc.XMLName.Local != "urlset" {
+			return nil, fmt.Errorf("%s: root element %q, want urlset", sm.Loc, doc.XMLName.Local)
+		}
+		for _, u := range doc.URLs {
+			if b.id(u.Loc) != "" {
+				locs = append(locs, u.Loc)
+			}
+		}
 	}
 	if subs == 0 {
 		return nil, errors.New("sitemap index names no posting sitemap")

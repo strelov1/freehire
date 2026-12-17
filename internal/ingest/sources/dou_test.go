@@ -202,7 +202,7 @@ func TestDOUPlace(t *testing.T) {
 		{"Прага (Чехія), Варшава (Польща), віддалено", true, "", []string{"cz", "pl"}, nil},
 		{"за кордоном, віддалено", true, "remote", nil, nil},
 		{"Київ, за кордоном, віддалено", true, "", []string{"ua"}, nil},
-		{"Лімасол (Атлантида)", false, "", nil, []string{"ua"}},
+		{"Балі (Індонезія)", false, "", nil, nil},
 	}
 	for _, c := range cases {
 		p := douPage{place: c.place}

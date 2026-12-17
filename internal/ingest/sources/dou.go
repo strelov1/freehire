@@ -55,7 +55,7 @@ const (
 	// douSweepGrace: a feed shows only the newest 25 postings of a category, so a live posting
 	// leaves it within days (a busy category turns over in under a day) and its absence is no
 	// evidence it was closed. DOU states no lifetime for a posting; 30 days is the planning
-	// horizon of the monthly flow and cmd/liveness reads what the sweep leaves.
+	// horizon of the monthly flow. See providers/dou.md for what the sweep does not reach.
 	douSweepGrace = 30 * 24 * time.Hour
 )
 
@@ -348,6 +348,7 @@ const (
 func douPlace(p *douPage) {
 	onlyWords := true
 	ukraine := false
+	bracketed := false
 	for _, tok := range strings.Split(p.place, ",") {
 		tok = collapseSpace(tok)
 		switch {
@@ -357,6 +358,7 @@ func douPlace(p *douPage) {
 		case tok == douAbroadWord:
 		case strings.HasSuffix(tok, ")") && strings.Contains(tok, "("):
 			onlyWords = false
+			bracketed = true
 			name := tok[strings.LastIndex(tok, "(")+1 : len(tok)-1]
 			if code, ok := douCountryCodes[collapseSpace(name)]; ok {
 				p.countries = append(p.countries, code)
@@ -372,8 +374,9 @@ func douPlace(p *douPage) {
 	if p.remote && onlyWords {
 		p.workMode = "remote"
 	}
-	if len(p.countries) == 0 && !strings.Contains(p.place, douAbroadWord) {
-		// A remote-only posting names no country; the board's whole audience is Ukrainian.
+	if len(p.countries) == 0 && !bracketed && !strings.Contains(p.place, douAbroadWord) {
+		// A remote-only posting names no country; the board's whole audience is Ukrainian. A
+		// bracketed country the table lacks is a stated foreign place, not a missing one.
 		p.fallbackCountries = []string{"ua"}
 	}
 }

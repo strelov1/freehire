@@ -158,3 +158,11 @@ func TestTheMuseFailsWhenTheIndexListsNoJobSitemap(t *testing.T) {
 		t.Fatal("an index naming no job sitemap must fail the run")
 	}
 }
+
+func TestTheMuseFailsWhenAJobSitemapIsNotASitemap(t *testing.T) {
+	f := newTheMuseFake(t)
+	f.files[themuseJobs1URL] = "posting-spacex.html" // a 200 page, not a urlset
+	if _, err := fastTheMuse(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a job sitemap answered by a page must fail the run, not read as empty")
+	}
+}
