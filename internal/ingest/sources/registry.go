@@ -257,6 +257,7 @@ func All(c HTTPClient) map[string]Source {
 		indeedSources(c),
 		boardlessJobBoardSources(c),
 		remoteBoardSources(c),
+		catalogBoardSources(c),
 		ruCompanySources(c),
 	)...)
 	registerSpecialTransports(registry, c)
