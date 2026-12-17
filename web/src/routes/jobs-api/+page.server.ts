@@ -1,4 +1,6 @@
+import { PINNED_SOURCES } from '#lib/jobsApiVariants.js';
 import { serverApi } from '#lib/server/api.js';
+import type { SourceEntry } from '#lib/types.js';
 import type { PageServerLoad } from './$types';
 
 // The landing quotes live figures — catalogue scale, the plans' prices and limits, and the
@@ -39,18 +41,22 @@ async function build(fetchImpl: typeof fetch) {
         }
       : { jobs: null, companies: null, atsPlatforms: null },
     plans,
-    // Only the largest MEASURED sources, trimmed to what the strip renders: the full
-    // catalogue is hundreds of entries and lives on /sources. An unmeasured count is
-    // skipped rather than shown as zero.
-    sources: sources
-      ? {
-          total: sources.length,
-          top: sources
-            .flatMap((s) => (s.jobs?.browsable ? [{ source: s.source, kind: s.kind, jobs: s.jobs.browsable }] : []))
-            .sort((a, b) => b.jobs - a.jobs)
-            .slice(0, SOURCE_STRIP_SIZE),
-        }
-      : null,
+    sources: sources ? sourceStrip(sources) : null,
+  };
+}
+
+// Only MEASURED sources, trimmed to what the strip renders: the full catalogue is hundreds
+// of entries and lives on /sources. An unmeasured count is skipped rather than shown as
+// zero. `pinned` carries the platforms an ad variant names (jobsApiVariants.ts) even when
+// they rank below the top.
+function sourceStrip(sources: SourceEntry[]) {
+  const measured = sources
+    .flatMap((s) => (s.jobs?.browsable ? [{ source: s.source, kind: s.kind, jobs: s.jobs.browsable }] : []))
+    .sort((a, b) => b.jobs - a.jobs);
+  return {
+    total: sources.length,
+    top: measured.slice(0, SOURCE_STRIP_SIZE),
+    pinned: measured.filter((s) => PINNED_SOURCES.includes(s.source)),
   };
 }
 

@@ -11,6 +11,11 @@ export const JOBS_API_FAQ: FaqItem[] = [
       'Yes, with an API plan. A plan licenses you to store the postings you read and show them in your own product — a job board, a recruiting tool, an agent you sell. Without a plan the API is for personal and non-commercial use. Either way you may not resell the raw data as a dataset or feed of its own.',
   },
   {
+    question: 'Can I use freehire instead of the Indeed or LinkedIn job APIs?',
+    answer:
+      'Yes. Job boards tend to keep their job APIs for approved partners; freehire needs no approval. The read API answers without a key, and a plan takes a free account and a card. The postings are read from employers’ own applicant-tracking systems, so you get the employer’s own listing and apply link rather than a board’s copy of it, with the same filters — title, skills, place, work mode, salary — in one schema.',
+  },
+  {
     question: 'Do I pay per job, per record or per request?',
     answer:
       'None of those. A plan has a flat monthly price, and every request returns full postings — up to 100 per page — so the size of the catalogue you read does not change the bill.',

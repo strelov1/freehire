@@ -159,7 +159,7 @@ describe('Google Analytics bootstrap', () => {
     initTrackers({ key: '', apiHost: '/ingest' });
 
     const queued = (globalThis as { dataLayer?: unknown[] }).dataLayer ?? [];
-    expect(queued).toHaveLength(2); // gtag('js', …) and gtag('config', …)
+    expect(queued).toHaveLength(3); // gtag('consent', …), gtag('js', …) and gtag('config', …)
     // gtag.js recognizes a dataLayer entry as a command ONLY when it is an
     // Arguments object; a plain Array is silently treated as a GTM-style push
     // and ignored, so the tag loads and registers but never sends a hit.
@@ -229,6 +229,22 @@ describe('track → Google Analytics', () => {
     expect(lastCommand()).toEqual(['set', { user_id: null }]);
     analytics.identifyUser({ id: 7 });
     expect(lastCommand()).toEqual(['set', { user_id: '7' }]);
+  });
+
+  it('states the consent before GA is configured, granting ads only where allowed', async () => {
+    const analytics = await freshAnalytics();
+    analytics.initTrackers({ key: '', apiHost: '/ingest' });
+    expect(Array.from(queued()[0] as ArrayLike<unknown>)).toEqual([
+      'consent',
+      'default',
+      { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' },
+    ]);
+    expect(analytics.consentSignals(true)).toEqual({
+      analytics_storage: 'granted',
+      ad_storage: 'granted',
+      ad_user_data: 'granted',
+      ad_personalization: 'denied',
+    });
   });
 
   it('keeps the typed search text out of GA', async () => {

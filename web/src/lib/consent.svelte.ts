@@ -43,6 +43,12 @@ export function trackersAllowed(): boolean {
   return !regionRequired;
 }
 
+/** Whether GA may report ad conversions to Google Ads: only for a visitor outside the
+ *  consent-required region, since the banner there asks about analytics alone. */
+export function adsMeasurementAllowed(): boolean {
+  return !regionRequired;
+}
+
 /** Whether the consent banner should render — a consent-required visitor with no
  *  choice, or one who re-opened it from the footer to change a prior choice. */
 export function bannerVisible(): boolean {

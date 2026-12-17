@@ -5,12 +5,13 @@
 // so the PostHog config is assembled in exactly one place.
 import { PUBLIC_POSTHOG_HOST, PUBLIC_POSTHOG_KEY } from '$app/env/public';
 import { type AnalyticsConfig, initTrackers } from './analytics';
-import { trackersAllowed } from './consent.svelte';
+import { adsMeasurementAllowed, trackersAllowed } from './consent.svelte';
 
 function config(): AnalyticsConfig {
   return {
     key: PUBLIC_POSTHOG_KEY ?? '',
     apiHost: PUBLIC_POSTHOG_HOST || '/ingest',
+    adsMeasurement: adsMeasurementAllowed(),
   };
 }
 

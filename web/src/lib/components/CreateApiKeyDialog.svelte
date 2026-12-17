@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { track } from '#lib/analytics.js';
   import { ApiError, api } from '#lib/api.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
@@ -105,6 +106,9 @@
       if (!(await identity?.prove())) return;
       const expiresAt = days > 0 ? new Date(Date.now() + days * 86_400_000).toISOString() : undefined;
       onCreated(await api.createApiKey(trimmed, expiresAt, scope || undefined));
+      // The API funnel's step between a free try and a paid plan (and a secondary
+      // conversion for the Jobs API ads). The scope only — never the name or the key.
+      track('api_key_create', { scope: scope || 'default' });
       reset();
       open = false;
     } catch (err) {

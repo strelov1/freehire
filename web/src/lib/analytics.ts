@@ -21,6 +21,10 @@ export interface AnalyticsConfig {
   key: string;
   /** Same-origin reverse-proxy path events are sent through (e.g. `/ingest`). */
   apiHost: string;
+  /** Whether GA may tell Google Ads which ad visits converted: true only outside the
+   *  consent-required region, where the banner (which asks about analytics alone) is
+   *  not shown. Absent means no. */
+  adsMeasurement?: boolean;
 }
 
 // Google Analytics measurement ID (public by design). Moved here from the inline
@@ -88,7 +92,7 @@ function drainPending(sdk: PostHog): void {
  *  the caller — nothing here runs until consent allows it. */
 export function initTrackers(config: AnalyticsConfig): void {
   initPostHog(config);
-  initGoogleAnalytics();
+  initGoogleAnalytics(config.adsMeasurement ?? false);
 }
 
 /** Load and initialize PostHog once, only when a key is configured. Best-effort:
@@ -185,9 +189,19 @@ export function isHandoffReferrer(referrer: string | undefined): boolean {
   }
 }
 
+/** The Consent Mode v2 state GA starts with. Analytics storage is always granted: GA
+ *  only ever starts once consent allows it. Ad storage and ad user data — what lets
+ *  Google Ads count a sign-up or purchase from an ad click — follow `adsMeasurement`,
+ *  because the banner in the consent-required region asks about analytics alone. Ad
+ *  personalisation (remarketing audiences) is never granted. */
+export function consentSignals(adsMeasurement: boolean): Record<string, 'granted' | 'denied'> {
+  const ads = adsMeasurement ? 'granted' : 'denied';
+  return { analytics_storage: 'granted', ad_storage: ads, ad_user_data: ads, ad_personalization: 'denied' };
+}
+
 /** Inject gtag.js and configure GA once. Skipped on localhost so dev traffic stays
  *  out of the property — matching the old app.html bootstrap. */
-function initGoogleAnalytics(): void {
+function initGoogleAnalytics(adsMeasurement: boolean): void {
   if (gaLoaded) return;
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
   gaLoaded = true;
@@ -196,6 +210,10 @@ function initGoogleAnalytics(): void {
   script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
   document.head.appendChild(script);
   window.gtag = gtag;
+  // Consent Mode v2 state, stated before anything else is queued: GA starts only once
+  // consent allows it, so analytics is granted; whether ad conversions may reach Google
+  // Ads depends on the region (see consentSignals).
+  gtag('consent', 'default', consentSignals(adsMeasurement));
   gtag('js', new Date());
   if (gaUserId) gtag('set', { user_id: gaUserId });
   gtag('config', GA_MEASUREMENT_ID, isHandoffReferrer(document.referrer) ? { ignore_referrer: true } : {});
