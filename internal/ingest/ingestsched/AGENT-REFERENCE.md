@@ -44,6 +44,14 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   row per shard, so the rows ARE the count. Reading `ingest_schedule.shards` instead is a
   second source for one fact, and an integration test caught them disagreeing (24 rows
   materialised, `Shards = 1` claimed) before the code ever ran.
+- **Change a shard count with the scheduler stopped and no run of the provider claimed.** A
+  tick reconciles from the settings it read when it started, so a tick that read the old
+  count deletes the new unclaimed rows as surplus, and the next tick recreates them due at
+  once: a stagger seeded in the same transaction is lost. The reaper names the unit from the
+  CURRENT row count (`unitName`), so a run launched under the old count is looked up under
+  the new name, found missing, and released while it still crawls. Stop
+  `freehire-ingest-scheduler.timer` on operator, wait for its service to go inactive, change
+  the rows, then start the timer.
 - **A disabled provider's run state is DELETED, not left idle.** Keeping the row would leave
   a months-old `next_due_at` that fires the instant it is re-enabled, and it would force an
   `enabled` predicate into the claim query that it does not otherwise need.
@@ -141,6 +149,19 @@ are what they are. A number that outlives its measurement becomes folklore, so t
   timeout is raised past the generic 3000s rather than the shard count cut to fit it. Before
   sharding, a run reached ~3% of the file and — crawl order being fixed with no resume
   cursor — hit the same leading slice every cycle while 74% of its live jobs sat unswept.
+- **instahyre — 3 shards, 12h, 8400s.** One size bucket per shard (boards 1, 2, 3). The
+  search is app-throttled (429 at ~23 requests a minute from the crawl host), so it is paced
+  at one request every 20 s, and a full pass of ~719 pages cannot fit one run. The large
+  bucket's 285 pages are ~95 min, then up to 600 page reads at 1 s are ~10 min: ~6,300 s of
+  fetch. A 7200s timeout less the 10 min sweep and 5 min write reserves leaves exactly
+  6,300 s, the worst case with zero slack; 8400s leaves ~20 min of margin. The three boards
+  carry distinct labels ("Instahyre small companies", "... medium companies", "... large
+  companies") because `Config.Shard` deals companies, not boards: one shared label would put
+  every bucket on shard 1. Shard rows are created staggered 4 h apart in the same transaction
+  as `shards=3` (a new shard is due at once). The stagger is set once and can collapse after a
+  scheduler outage, and it never restores itself: shards then run together at up to 9
+  requests a minute, and a 429 fails their walks, so those buckets go a cycle unread (see
+  providers/instahyre.md). Each bucket refreshes every 12 h, inside the 48 h sweep.
 - **workday — 6 shards.** ~6,165 boards, 429-throttled too hard to finish in one run.
 - **oracle — 4 shards, 4500s.** 796 boards with a per-posting detail fan-out, ~6.82 s/board.
   Unsharded it reached ~35% before the timeout; 18% of its live jobs stayed unswept for days.

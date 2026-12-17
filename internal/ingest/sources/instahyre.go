@@ -16,13 +16,18 @@ import (
 // instahyre adapts Instahyre (instahyre.com), an Indian hiring platform for technical roles whose
 // postings each name their own employer. Board-based aggregator: a board is one of the search's
 // COMPANY-SIZE buckets ("1" small, "3" medium, "2" large), the one filter that partitions the
-// catalogue into slices the search can page through whole (it stops at 10,000 rows).
+// catalogue. The search stops at 10,000 rows, so a bucket past it (the large one) is read only to
+// the window.
 //
-// The listing is the JSON search the site's own app calls (/api/v1/job_search), which carries no
-// body, so this is a HydratingSource that reads a posting's schema.org JobPosting from its public
-// page only when the catalogue lacks it, up to instahyreDetailBudget a run. The pages sit behind
-// Cloudflare and are read through the Scrapling tier (scraplingtier.go); the search is not
-// challenged. See the Instahyre traps in AGENTS.md.
+// The listing is the JSON search the site's own app calls (/api/v1/candidate_opportunities/job_search),
+// which carries no body, so this is a HydratingSource that reads a posting's schema.org JobPosting
+// from its public page only when the catalogue lacks it, up to instahyreDetailBudget a run. The
+// pages sit behind Cloudflare and are read through the Scrapling tier (scraplingtier.go); the
+// search is not challenged. Rows flagged is_sourced are Instahyre's copies of employers'
+// careers-site postings and are dropped. See providers/instahyre.md.
+//
+// Each run crawls one board: the three boards carry distinct labels, so Config.Shard (which deals
+// companies) gives each of the three shards one bucket.
 type instahyre struct {
 	api   JSONGetter
 	pages HTMLGetter
@@ -33,20 +38,27 @@ type instahyre struct {
 
 const (
 	instahyreBase      = "https://www.instahyre.com"
-	instahyreSearchURL = instahyreBase + "/api/v1/job_search?"
+	instahyreSearchURL = instahyreBase + "/api/v1/candidate_opportunities/job_search?"
 
 	// instahyrePageSize is what the search serves whatever limit is asked.
 	instahyrePageSize = 35
 	// instahyreWindow is the search's deepest row: offset+limit above it answers 400 "Result
 	// window is too large".
 	instahyreWindow = 10_000
-	// instahyreRequestInterval paces every request of a run, search and page alike, at one a
-	// second — a courtesy ceiling, not a measured limit.
-	instahyreRequestInterval = time.Second
-	instahyreRequestBurst    = 1
-	instahyreDetailWorkers   = 2
-	// instahyreDetailBudget bounds one run's page reads; with the search pages of a full walk
-	// (~3 s each) it must fit the scheduler's default 2,400 s crawl budget. A cold start takes many runs.
+	// instahyrePageInterval paces the posting-page reads at one a second — a courtesy
+	// ceiling, not a measured limit.
+	instahyrePageInterval = time.Second
+	// instahyreSearchInterval paces the search at one request every 20 s (3 a minute). Its app
+	// throttle (429 JSON, Retry-After) was measured 2026-12-16: the crawl host was refused at
+	// ~23 requests a minute and served at ~9; a residential IP was refused after ~260 in an hour
+	// and blocked ~36 min. 20 s keeps a run at <=180 an hour.
+	instahyreSearchInterval = 20 * time.Second
+	instahyreRequestBurst   = 1
+	instahyreDetailWorkers  = 2
+	// instahyreDetailBudget bounds one run's page reads. A run is ONE bucket (one shard of three,
+	// see ingestsched/AGENT-REFERENCE.md): the large bucket's 285 search pages at 20 s are ~95 min,
+	// and the page reads that follow them at most ~10 min on their own 1 s limiter, inside the
+	// shard's 8,400 s timeout less its sweep and write reserves. A cold start takes many runs.
 	instahyreDetailBudget = 600
 )
 
@@ -59,10 +71,12 @@ func NewInstahyre(api JSONGetter, pages HTMLGetter) Source {
 	return instahyre{api: api, pages: pages, spent: new(atomic.Int64)}
 }
 
-// pacedInstahyre holds the search and the pages of a run to one limiter.
+// pacedInstahyre holds the search to one request every instahyreSearchInterval and the page reads
+// to one a second, each on its own limiter.
 func pacedInstahyre(api JSONGetter, pages HTMLGetter) Source {
-	limiter := rate.NewLimiter(rate.Every(instahyreRequestInterval), instahyreRequestBurst)
-	return NewInstahyre(rateLimitedJSONGetter{inner: api, limiter: limiter}, rateLimitedHTMLGetter{inner: pages, limiter: limiter})
+	search := rate.NewLimiter(rate.Every(instahyreSearchInterval), instahyreRequestBurst)
+	detail := rate.NewLimiter(rate.Every(instahyrePageInterval), instahyreRequestBurst)
+	return NewInstahyre(rateLimitedJSONGetter{inner: api, limiter: search}, rateLimitedHTMLGetter{inner: pages, limiter: detail})
 }
 
 func (instahyre) Provider() string { return "instahyre" }
@@ -77,6 +91,7 @@ type instahyreListing struct {
 	Title     string `json:"title"`
 	Locations string `json:"locations"`
 	PublicURL string `json:"public_url"`
+	IsSourced bool   `json:"is_sourced"`
 	Employer  struct {
 		CompanyName string `json:"company_name"`
 	} `json:"employer"`
@@ -124,12 +139,15 @@ func (s instahyre) FetchNewGated(ctx context.Context, e CompanyEntry, seen func(
 	return s.hydrate(ctx, rows, seen, gate)
 }
 
-// list walks the bucket to its end. The first page failing fails the board; a later page failing
-// ends the walk with what was read. A bucket past the search's window is read to the window and
-// logged: it means the buckets no longer partition the catalogue finely enough.
+// list walks the bucket to its end. Any page failing fails the board, a later one as much as the
+// first: a walk cut short would reach the sweep as the whole listing. A bucket past the search's
+// window is read to the window, and logged while the last served page still holds own postings.
+// Copies (is_sourced) are dropped but never end the walk: the large bucket lists the employers'
+// own postings before its copies, an order the search does not promise.
 func (s instahyre) list(ctx context.Context, size string) ([]instahyreListing, error) {
 	var out []instahyreListing
 	ids := map[int64]bool{}
+	copies := 0
 	for offset := 0; offset+instahyrePageSize <= instahyreWindow; offset += instahyrePageSize {
 		q := url.Values{}
 		q.Set("company_size", size)
@@ -137,26 +155,33 @@ func (s instahyre) list(ctx context.Context, size string) ([]instahyreListing, e
 		q.Set("offset", strconv.Itoa(offset))
 		var p instahyreSearchPage
 		if err := s.api.GetJSON(ctx, instahyreSearchURL+q.Encode(), &p); err != nil {
-			if offset == 0 {
-				return nil, fmt.Errorf("instahyre: company size %s: %w", size, err)
-			}
-			log.Printf("instahyre: company size %s: offset %d failed; keeping %d postings read: %v", size, offset, len(out), err)
-			break
+			// Wrapped, not replaced: the pipeline tells a run out of time (the limiter refusing
+			// ahead of the deadline) from a board failure by this error's text.
+			return nil, fmt.Errorf("instahyre: company size %s: offset %d: %w", size, offset, err)
 		}
+		own := false // this page held employers' own postings
 		for _, r := range p.Objects {
 			if r.ID <= 0 || ids[r.ID] {
 				continue
 			}
 			ids[r.ID] = true
+			if r.IsSourced {
+				copies++
+				continue
+			}
+			own = true
 			out = append(out, r)
 		}
 		if len(p.Objects) == 0 || offset+instahyrePageSize >= p.Meta.TotalCount {
 			break
 		}
-		if offset+2*instahyrePageSize > instahyreWindow {
-			log.Printf("instahyre: company size %s: %d postings, the search serves the first %d",
+		if offset+2*instahyrePageSize > instahyreWindow && own {
+			log.Printf("instahyre: company size %s: %d postings, the search serves the first %d and the last page still held own postings, which may be cut off",
 				size, p.Meta.TotalCount, instahyreWindow)
 		}
+	}
+	if copies > 0 {
+		log.Printf("instahyre: company size %s: dropped %d sourced copies of employers' careers-site postings", size, copies)
 	}
 	return out, nil
 }
