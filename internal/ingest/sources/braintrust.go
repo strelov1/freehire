@@ -148,6 +148,11 @@ func (s braintrust) list(ctx context.Context) ([]braintrustCard, error) {
 			if ids[c.id] {
 				continue
 			}
+			// An identified card that lost its title or employer is a listed posting the crawl
+			// cannot read; leaving it out would let the sweep close it as absent.
+			if c.title == "" || c.company == "" {
+				return nil, fmt.Errorf("braintrust: page %d: posting %s has no title or employer", page, c.id)
+			}
 			ids[c.id] = true
 			added++
 			if c.anonymised {
@@ -230,9 +235,7 @@ func braintrustCards(root *html.Node, created map[string]*time.Time) []braintrus
 			}
 		}
 		c.anonymised = strings.EqualFold(c.company, braintrustAnonymous)
-		if c.title != "" && c.company != "" {
-			out = append(out, c)
-		}
+		out = append(out, c) // an incomplete card is the list's to refuse, not to drop
 		return false
 	})
 	return out

@@ -172,6 +172,13 @@ func TestBraintrustListFailures(t *testing.T) {
 		t.Error("a list with no card succeeded")
 	}
 	f = newBraintrustFake(t)
+	f.list = func(int) string {
+		return braintrustFile(t, "list.html") + `<article data-job-card="99999"><h3>Orphan role</h3></article>`
+	}
+	if _, err := fastBraintrust(f).list(context.Background()); err == nil {
+		t.Error("an identified card without an employer was dropped, not refused")
+	}
+	f = newBraintrustFake(t)
 	n := 0
 	f.list = func(int) string {
 		n++
