@@ -67,11 +67,13 @@ type Stats struct {
 	// that failed, since a board that could not read part of itself has proved nothing about
 	// any of the employers on it.
 	UnprovenCompanies []string
-	// SkippedBoards is the externalid.BoardPattern of every board whose rows this run did not
-	// look at: skipped in quiet pause or failure cooldown, or failed to fetch. The company- and
-	// source-scoped unseen closes exclude them: such a board's rows' age since last seen says
-	// nothing about them, a quiet pause lasts longer than the sweep's 48h window, and a failed
-	// board's company can still reach the company scope through another board the run crawled.
+	// SkippedBoards is the name of every board whose rows this run did not look at: skipped in
+	// quiet pause or failure cooldown, failed to fetch, or never given to the run (another
+	// shard's, or filtered out), which cmd/ingest adds with RunStats.SkipBoards. The company- and
+	// source-scoped unseen closes exclude them (externalid.SplitBoards says how their rows are
+	// matched): such a board's rows' age since last seen says nothing about them, a quiet pause
+	// lasts longer than the sweep's 48h window, and a failed board's company can still reach the
+	// company scope through another board the run crawled.
 	SkippedBoards []string
 }
 
@@ -100,6 +102,15 @@ func (s *Stats) add(o Stats) {
 // (a mixed board file), and the post-run unseen-job sweep is per provider, so the breakdown
 // is kept rather than a single aggregate; Total folds it back when only the sum is needed.
 type RunStats map[string]Stats
+
+// SkipBoards adds boards to every provider's SkippedBoards: the boards the run was never given
+// (OutOfScopeBoards), which the sweep leaves alone as it leaves the ones the run skipped.
+func (rs RunStats) SkipBoards(boards []string) {
+	for provider, s := range rs {
+		s.SkippedBoards = append(s.SkippedBoards, boards...)
+		rs[provider] = s
+	}
+}
 
 // Total sums the per-provider stats into one aggregate (for the run's done-log line).
 func (rs RunStats) Total() Stats {

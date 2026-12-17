@@ -110,9 +110,11 @@ func (p Projector) applyPaths(j jobview.Job, form *applyform.Form, pageURL strin
 // Lever is the known case: its posting page has no form. The authoritative copy is
 // `layouts` in internal/api/atsapply, which cannot be imported (unexported, and would drag
 // chromedp into a pure package), so this is a second copy on purpose. Adding a platform
-// there means adding it here.
+// there means adding it here. Manatal's posting page only links to its apply page, the one
+// applyform.ManatalFormURL derives and its form is captured from.
 var applyFormPath = map[string]string{
-	"lever": "/apply",
+	"lever":   "/apply",
+	"manatal": "/apply",
 }
 
 // applyEntryPoint is where an agent (or a candidate) actually finds the form.

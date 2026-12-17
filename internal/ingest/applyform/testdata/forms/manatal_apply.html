@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  A Manatal apply page (careers-page.com/<tenant>/job/<hash>/apply), trimmed to what the capture
+  reads: the inline constants the page's application-form.js starts from. Saved 2026-12-16 from a
+  live posting with GET only; the tenant slug and the CSRF token are replaced, the job id is the
+  real one behind testdata/forms/manatal_form.json. The Vue template and the job description
+  are cut: the questions come from the form endpoint, not from this markup.
+-->
+<head>
+  <meta charset="UTF-8">
+  <title>Business Development Executive (IT Sales) - Bangalore - Example Tenant | Career Page</title>
+  <meta property="og:site_name" content="Manatal" />
+  <script src="https://manatal-backend-static.s3.amazonaws.com/static/career_page/js/utills.js"></script>
+</head>
+<body>
+<div class="container mt-4 mb-5 px-xl-5">
+  <div>
+    <a href="/example-tenant" style="color:#1976d2;">
+      Job Openings
+    </a>
+    <a href="/example-tenant/job/W35YW87W" style="color:#1976d2;">
+      Business Development Executive (IT Sales) - Bangalore
+    </a>
+    <span class="text-secondary">Apply</span>
+  </div>
+  <div class="mt-5 pb-4">
+    <script>
+      const baseUrl = "https://www.careers-page.com";
+      const customFieldMaxValidationLength = "1000";
+      const selectedJobId = "3895774";
+      const clientSlug = "example-tenant";
+      const isTCPPRequired = "True";
+      const csrf_token = "csrf-token-replaced";
+      const organization_singular_name = "client";
+      const organization_plural_name = "clients";
+      const show_placeholder = true;
+      const description_row = 10;
+    </script>
+<div id="app">
+  <form @submit.prevent="submitApplicationForm">
+    <div class="mt-3">
+      <div v-if="isTCPPRequired" class="">
+        <input type="checkbox" name="terms_and_condition" value="checked" v-model="terms_and_condition" />
+        <span style="font-size: 13px">
+          I agree to the
+          <a target="_blank" href="/example-tenant/terms-and-conditions">terms and conditions</a> &amp;
+          <a target="_blank" href="/example-tenant/privacy-policy">privacy policy</a>
+        </span>
+      </div>
+    </div>
+  </form>
+</div>
+<script src="https://manatal-backend-static.s3.amazonaws.com/static/career_page/js/application-form.js"></script>
+  </div>
+</div>
+</body>
+</html>

@@ -1,8 +1,8 @@
 // Package externalid defines the format of jobs.external_id, the board-namespaced posting key
-// that with source is the catalogue's dedup key, and the LIKE pattern selecting one board's keys.
-// It sits beside the storage because both are properties of the column; the escaping exists for
-// the (source, external_id text_pattern_ops) index. internal/platform/db's integration test
-// asserts the two agree.
+// that with source is the catalogue's dedup key, the LIKE pattern selecting one board's keys,
+// and the prefixes a long list of boards is matched by. It sits beside the storage because all
+// three are properties of the column; the escaping exists for the (source, external_id
+// text_pattern_ops) index. internal/platform/db's integration test asserts they agree.
 package externalid
 
 import (
@@ -36,4 +36,30 @@ func LikePrefix(prefix string) string {
 // claim a sibling board's postings.
 func BoardPattern(board string) string {
 	return likeSpecial.Replace(board) + ":%"
+}
+
+// SplitBoards says how the statements that leave boards out match their rows. A board's rows are
+// the external_ids that start with "board:" (BoardPattern says it as a LIKE pattern). But a LIKE ANY
+// is tried pattern by pattern on every row, which costs seconds on the ~15,000 boards a sharded run
+// leaves out (join, paylocity), so the statements look the row's own prefixes up in a constant
+// array instead, which Postgres hashes: the cost does not grow with the list.
+//
+// The prefixes of a row are the text up to its first ':' and the text up to its second ':'. A name
+// with no ':' ("acme") is the first ("acme:"), a name with one ("cid:site", adp's) the second
+// ("cid:site:"), so a sibling board that shares the first half of the name is not left out with
+// it. Both are exactly the rows BoardPattern matches, whatever follows the name in the id.
+//
+// A name with two or more ':' has no prefix the statements compute: it goes to patterns and is
+// matched by LIKE as before. No board has one today, and only such a board pays for the LIKE.
+//
+// A boardless entry (an empty name) has no namespace to leave out; callers do not pass one.
+func SplitBoards(boards []string) (prefixes, patterns []string) {
+	for _, board := range boards {
+		if strings.Count(board, ":") > 1 {
+			patterns = append(patterns, BoardPattern(board))
+			continue
+		}
+		prefixes = append(prefixes, Namespace(board, ""))
+	}
+	return prefixes, patterns
 }

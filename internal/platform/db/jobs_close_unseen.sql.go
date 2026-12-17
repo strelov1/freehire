@@ -91,7 +91,11 @@ WITH hit AS MATERIALIZED (
       AND j.source = $1
       AND a.last_seen_at < $2
       AND j.company_slug = ANY($3::text[])
-      AND NOT (j.external_id LIKE ANY(COALESCE($4::text[], '{}')))
+      AND NOT (
+            left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE($4::text[], '{}'))
+         OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE($4::text[], '{}'))
+         OR j.external_id LIKE ANY(COALESCE($5::text[], '{}'))
+      )
 ), cand AS (
     SELECT j.id
     FROM hit
@@ -101,7 +105,11 @@ WITH hit AS MATERIALIZED (
       AND j.source = $1
       AND a.last_seen_at < $2
       AND j.company_slug = ANY($3::text[])
-      AND NOT (j.external_id LIKE ANY(COALESCE($4::text[], '{}')))
+      AND NOT (
+            left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE($4::text[], '{}'))
+         OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE($4::text[], '{}'))
+         OR j.external_id LIKE ANY(COALESCE($5::text[], '{}'))
+      )
     ORDER BY j.id
     FOR NO KEY UPDATE OF j, a
 ), closed AS (
@@ -124,13 +132,36 @@ type CloseUnseenJobsParams struct {
 	Source               string             `json:"source"`
 	Cutoff               pgtype.Timestamptz `json:"cutoff"`
 	CompanySlugs         []string           `json:"company_slugs"`
+	SkippedBoardPrefixes []string           `json:"skipped_board_prefixes"`
 	SkippedBoardPatterns []string           `json:"skipped_board_patterns"`
 }
 
-// skipped_board_patterns (externalid.BoardPattern of every board the run SKIPPED — in quiet pause
-// or failure cooldown — or whose fetch FAILED) are excluded: such a board was not looked at, so its
-// rows' age since last seen says nothing about them, and a quiet pause outlasts the 48h window.
-// COALESCE because a NULL array would make NOT (LIKE ANY(NULL)) NULL and silently close nothing.
+// The boards the run did NOT READ are excluded: boards it skipped (quiet pause, failure cooldown),
+// whose fetch FAILED, or that are not on its crawl list at all (another shard's, or outside its
+// --board/--region). Such a board was not looked at, so its rows' age since last seen says nothing
+// about them: a quiet pause or an idle shard outlasts the 48h window, and one employer's postings
+// can sit on boards of several shards. A board's rows are the external_ids that start with
+// "board:" (externalid.BoardPattern); externalid.SplitBoards hands them over as two arrays.
+//
+// skipped_board_prefixes ("acme:", "cid:site:") are matched against the row's own prefixes: the
+// text up to its first ':' and the text up to its second ':'. A board with no ':' in its name is
+// the first, one with a single ':' (adp's "cid:ccId") the second, so a sibling board that shares
+// the first half of the name is not excluded with it. Neither is ever NULL: a row with no second
+// ':' repeats the first prefix, and one with no ':' at all gets ”, which no prefix equals.
+// COALESCE because a NULL array would make the whole NOT (...) NULL and silently close nothing.
+//
+// It is a lookup, not a LIKE, because a sharded run leaves out every other shard's boards (join,
+// paylocity: ~15,000). A constant array of that size is hashed (Postgres 14+), so the check costs
+// one lookup a row. The array is a bound parameter, and Postgres plans the first five executions
+// of a statement on a connection with the actual values, which makes it a constant: the worker
+// runs this statement once. A generic plan, from the sixth execution on, would scan the array
+// for every row instead (seconds here): still right, slower. LIKE ANY tried every pattern on
+// every row and also pushed the planner off jobs_source_id_open_cover_idx onto the heap: on 130k
+// open rows, 15,330 patterns turned a 0.1 s close into 5 s.
+//
+// skipped_board_patterns are the LIKE patterns of the boards that have no such prefix: a name
+// with two or more ':'. None exists today; whoever has one pays for the LIKE, no other board does.
+//
 // Post-ingest sweep (see job-lifecycle spec): close every open job of ONE source not
 // seen since the cutoff, scoped to the company slugs the run actually crawled. Scoped
 // by source because ingest runs per provider (a greenhouse run must not close jobs
@@ -171,6 +202,7 @@ func (q *Queries) CloseUnseenJobs(ctx context.Context, arg CloseUnseenJobsParams
 		arg.Source,
 		arg.Cutoff,
 		arg.CompanySlugs,
+		arg.SkippedBoardPrefixes,
 		arg.SkippedBoardPatterns,
 	)
 	var count int64

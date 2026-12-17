@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
-	"github.com/strelov1/freehire/internal/platform/externalid"
 )
 
 // TestRunDrivesHydratingSourceWithSeenSet proves the runner prefers FetchNew for a
@@ -132,7 +131,7 @@ func TestRunSeenLookupErrorWithholdsTheBoardsCloses(t *testing.T) {
 	if !slices.Contains(st.UnprovenCompanies, "acme") {
 		t.Errorf("UnprovenCompanies = %v, want acme withheld from the company scope", st.UnprovenCompanies)
 	}
-	if !slices.Contains(st.SkippedBoards, externalid.BoardPattern("b1")) {
+	if !slices.Contains(st.SkippedBoards, "b1") {
 		t.Errorf("SkippedBoards = %v, want b1 excluded from the company and source scopes", st.SkippedBoards)
 	}
 }

@@ -196,18 +196,21 @@ func sweepBoardScope(ctx context.Context, queries *db.Queries, provider string, 
 // skippedBoards (pipeline.Stats.SkippedBoards) are left out of either scope: the run did not
 // look at them, so their rows' age says nothing about whether they are still listed.
 func sweepProvider(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, companySlugs, skippedBoards []string, bySource bool) (closed int64, skipped int, err error) {
+	prefixes, patterns := externalid.SplitBoards(skippedBoards)
 	if bySource {
 		closed, err = queries.CloseUnseenJobsBySource(ctx, db.CloseUnseenJobsBySourceParams{
 			Source:               provider,
 			Cutoff:               cutoff,
-			SkippedBoardPatterns: skippedBoards,
+			SkippedBoardPrefixes: prefixes,
+			SkippedBoardPatterns: patterns,
 		})
 	} else {
 		closed, err = queries.CloseUnseenJobs(ctx, db.CloseUnseenJobsParams{
 			Source:               provider,
 			Cutoff:               cutoff,
 			CompanySlugs:         companySlugs,
-			SkippedBoardPatterns: skippedBoards,
+			SkippedBoardPrefixes: prefixes,
+			SkippedBoardPatterns: patterns,
 		})
 	}
 	if err == nil {
@@ -227,10 +230,11 @@ func sweepProvider(ctx context.Context, queries *db.Queries, provider string, cu
 // provider. Slower than the bulk path; it only runs after the fast path failed.
 func sweepRowByRow(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, companySlugs, skippedBoards []string, bySource bool) (closed int64, skipped int, err error) {
 	var ids []int64
+	prefixes, patterns := externalid.SplitBoards(skippedBoards)
 	if bySource {
-		ids, err = queries.UnseenJobIDsBySource(ctx, db.UnseenJobIDsBySourceParams{Source: provider, Cutoff: cutoff, SkippedBoardPatterns: skippedBoards})
+		ids, err = queries.UnseenJobIDsBySource(ctx, db.UnseenJobIDsBySourceParams{Source: provider, Cutoff: cutoff, SkippedBoardPrefixes: prefixes, SkippedBoardPatterns: patterns})
 	} else {
-		ids, err = queries.UnseenJobIDs(ctx, db.UnseenJobIDsParams{Source: provider, Cutoff: cutoff, CompanySlugs: companySlugs, SkippedBoardPatterns: skippedBoards})
+		ids, err = queries.UnseenJobIDs(ctx, db.UnseenJobIDsParams{Source: provider, Cutoff: cutoff, CompanySlugs: companySlugs, SkippedBoardPrefixes: prefixes, SkippedBoardPatterns: patterns})
 	}
 	if err != nil {
 		return 0, 0, fmt.Errorf("list candidates: %w", err)

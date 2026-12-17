@@ -9,12 +9,6 @@
 // whether a base CV exists is not plan-shaped and isn't worth a second client-side fetch
 // just to pre-empt one specific 409.
 
-// The ATS providers auto-apply can queue an attempt against at all — kept as a Set (not a
-// backend-fetched list) because the frontend only needs to decide hidden-vs-not; whether a
-// given attempt can actually SUBMIT (Greenhouse today) is the backend's own concern, not
-// this button's. Mirrors autoApplyEnqueueSources in internal/api/handler/auto_apply_enqueue.go.
-const autoApplyProviders = new Set(['greenhouse', 'ashby', 'workable', 'lever', 'recruitee']);
-
 export type AutoApplyButtonState =
   | { kind: 'hidden' } // not Pro, a closed posting, or an ATS auto-apply cannot queue against
   | { kind: 'idle' } // no attempt yet — the button is clickable
@@ -23,9 +17,11 @@ export type AutoApplyButtonState =
   | { kind: 'applied' } // a completed auto-apply already submitted this job for real
   | { kind: 'failed' }; // cmd/auto-apply stopped this attempt (parked on a question or dead-lettered)
 
-/** Decides the auto-apply button's state from the job's source, the caller's own
- *  auto_apply_status (undefined/null for no attempt or an anonymous caller), whether they
- *  already applied, and whether they are on the Pro plan (or above). `isPro` is checked
+/** Decides the auto-apply button's state from whether the job's ATS is one auto-apply can
+ *  queue against (the job response's own `auto_apply_available`, which the API computes from
+ *  the same provider set the enqueue checks — so a newly covered ATS needs no change here),
+ *  the caller's own auto_apply_status (undefined/null for no attempt or an anonymous caller),
+ *  whether they already applied, and whether they are on the Pro plan (or above). `isPro` is checked
  *  first and wins over everything else, including a standing attempt from before a lapsed
  *  subscription: a non-Pro caller sees no auto-apply state for this job at all, not a
  *  frozen queued/failed/declined badge they can no longer act on.
@@ -37,7 +33,7 @@ export type AutoApplyButtonState =
  *  the plan: the employer has stopped taking applications, so there is nothing to start
  *  and no standing attempt worth reporting beside a notice saying exactly that. */
 export function autoApplyButtonState(
-  source: string,
+  available: boolean,
   status: string | null | undefined,
   alreadyApplied: boolean,
   isPro: boolean,
@@ -45,7 +41,7 @@ export function autoApplyButtonState(
 ): AutoApplyButtonState {
   if (!isPro) return { kind: 'hidden' };
   if (closed) return { kind: 'hidden' };
-  if (!autoApplyProviders.has(source)) return { kind: 'hidden' };
+  if (!available) return { kind: 'hidden' };
   if (alreadyApplied) return { kind: 'applied' };
   if (status === 'queued') return { kind: 'queued' };
   if (status === 'declined') return { kind: 'declined' };

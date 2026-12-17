@@ -84,9 +84,9 @@ func TestConfigShard_PartitionsCompletelyNoOverlap(t *testing.T) {
 	}
 }
 
-// All boards of one company MUST land in the same shard: the stale-job sweep scopes
-// closes by company_slug, so splitting a company across shards would let one shard
-// close the still-live boards another shard owns.
+// All boards of one company land in the same shard, so one run reads the whole employer
+// and its company-scoped close sees all of it. (The boards of another shard are safe
+// either way: the sweep leaves them alone, see pipeline.OutOfScopeBoards.)
 func TestConfigShard_KeepsACompanyBoardsTogether(t *testing.T) {
 	// x and y each own two boards, interleaved so a naive index split would scatter them.
 	cfg := Config{Provider: "workday", Sources: []CompanyEntry{
@@ -115,9 +115,10 @@ func TestConfigShard_KeepsACompanyBoardsTogether(t *testing.T) {
 // company to the sharder. The sweep closes by the STORED company_slug
 // (normalize.CompanySlug plus the alias canon), which folds the corporate form away;
 // keying the shard on normalize.Slug did not, so "The Ensign Group" and "The Ensign
-// Group, Inc." went to different shards and whichever ran second closed the other's
-// live postings. Measured on the live catalogue: 75 companies across the sharded
-// providers, this one 12 boards split 10 and 2.
+// Group, Inc." went to different shards, and whichever ran second closed the other's
+// live postings (before the sweep left other shards' boards alone, see
+// pipeline.OutOfScopeBoards). Measured on the live catalogue: 75 companies across the
+// sharded providers, this one 12 boards split 10 and 2.
 func TestConfigShard_KeepsOneEmployerSpelledTwoWaysTogether(t *testing.T) {
 	cfg := Config{Provider: "workday", Sources: []CompanyEntry{
 		{Company: "The Ensign Group", Provider: "workday", Board: "ensign-1"},
