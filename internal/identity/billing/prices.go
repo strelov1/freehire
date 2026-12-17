@@ -57,10 +57,28 @@ type priceCache struct {
 	until    time.Time
 	entries  []PublicPrice
 	fetching bool
-	// sold is what each tier had on sale at its last full read, for a checkout that cannot read
+	// sold is what each tier had on sale at its latest full read, for a checkout that cannot read
 	// the provider. A tier missing here has never been read, which is not the same as an empty
 	// tier: the page's list cannot tell them apart, since it omits a product whose read failed.
-	sold map[string][]PublicPrice
+	sold map[string]tierRead
+	// reads numbers each read as it starts (see startRead).
+	reads uint64
+}
+
+// tierRead is what one read found on sale in a tier, and the number it started with.
+type tierRead struct {
+	seq    uint64
+	onSale []PublicPrice
+}
+
+// startRead numbers a read before it asks the provider anything. Reads overlap, and the
+// provider may change between them, so a read that started later is the newer answer however
+// late an older one finishes.
+func (p *priceCache) startRead() uint64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.reads++
+	return p.reads
 }
 
 // claim reports whether this caller should refresh, and returns what is held either way.
@@ -75,23 +93,27 @@ func (p *priceCache) claim() (entries []PublicPrice, mine bool) {
 	return p.entries, true
 }
 
-// remember records what a full read of one tier found on sale.
-func (p *priceCache) remember(tier string, onSale []PublicPrice) {
+// remember records what a full read of one tier found on sale, unless a read that started
+// after it has already reported: an older answer must not undo a newer retirement.
+func (p *priceCache) remember(tier string, read tierRead) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.sold == nil {
-		p.sold = map[string][]PublicPrice{}
+		p.sold = map[string]tierRead{}
 	}
-	p.sold[tier] = onSale
+	if read.seq < p.sold[tier].seq {
+		return
+	}
+	p.sold[tier] = read
 }
 
-// lastSold is what one tier had on sale at its last full read, however old, and whether it
+// lastSold is what one tier had on sale at its latest full read, however old, and whether it
 // has been read at all.
 func (p *priceCache) lastSold(tier string) ([]PublicPrice, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	onSale, read := p.sold[tier]
-	return onSale, read
+	latest, read := p.sold[tier]
+	return latest.onSale, read
 }
 
 // publish stores a refresh's outcome and returns what callers should now be given.
@@ -157,6 +179,7 @@ type priceTier struct {
 // Each tier read in full is remembered, so a checkout that cannot read it later decides from
 // that answer (see sells).
 func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPrice, error) {
+	seq := s.prices.startRead()
 	var out []PublicPrice
 	for _, list := range tiers {
 		var onSale []PublicPrice
@@ -178,7 +201,7 @@ func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPri
 			p.Tier = list.tier
 			onSale = append(onSale, p)
 		}
-		s.prices.remember(list.tier, onSale)
+		s.prices.remember(list.tier, tierRead{seq: seq, onSale: onSale})
 		out = append(out, onSale...)
 	}
 	return out, nil

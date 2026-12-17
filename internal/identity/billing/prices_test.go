@@ -262,6 +262,56 @@ func TestSellsKeepsAnEmptyTierThroughAnOutage(t *testing.T) {
 	}
 }
 
+// Reads overlap. One that saw a price on sale before it was archived, and finishes after a read
+// that saw it archived, must not put it back on sale for a checkout during a later outage.
+func TestALateOlderReadCannotUndoARetirement(t *testing.T) {
+	var archived, down atomic.Bool
+	var weekReads atomic.Int32
+	stalled, release := make(chan struct{}), make(chan struct{})
+	s, _ := pricedService(t, func(w http.ResponseWriter, r *http.Request) {
+		if down.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		id := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+		interval, active := "month", "true"
+		if id == "price_week" {
+			interval = "week"
+			if archived.Load() {
+				active = "false"
+			}
+			// The first read of the weekly price answers what the provider had when it asked,
+			// but only once a newer read has finished.
+			if weekReads.Add(1) == 1 {
+				close(stalled)
+				<-release
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"` + id + `","unit_amount":300,"currency":"usd","active":` + active + `,"recurring":{"interval":"` + interval + `"}}`)) //nolint:gosec // a test fake answering JSON, not a page
+	})
+	s.cfg.Prices = []string{"price_month", "price_week"}
+	ctx := context.Background()
+
+	older := make(chan struct{})
+	go func() {
+		defer close(older)
+		_, _ = s.readTiers(ctx, []priceTier{s.cfg.listOf("price_week")})
+	}()
+	<-stalled
+	archived.Store(true)
+	if s.sells(ctx, "price_week") {
+		t.Fatal("an archived price must not be sold")
+	}
+	close(release)
+	<-older
+
+	down.Store(true)
+	if s.sells(ctx, "price_week") {
+		t.Fatal("a read that finished late put an archived price back on sale")
+	}
+}
+
 // The page omits a product whose read failed, and that omission is no retirement: a tier never
 // read is still left to the configuration, whatever else the page lists.
 func TestSellsTrustsTheConfigurationForATierNeverRead(t *testing.T) {
