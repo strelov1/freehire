@@ -216,3 +216,40 @@ func AmbiguousBoardNames(entries []sources.CompanyEntry, registry map[string]sou
 	}
 	return names
 }
+
+// OutOfScopeBoards returns the name of every board in catalog that crawl leaves out: the boards
+// another shard owns, or that --board and --region filtered away. cmd/ingest calls it with the
+// FULL list read from the catalog and the list left after sources.Config.Shard and FilterBoard
+// narrowed it, as it calls AmbiguousBoardNames: a Run sees only its own slice.
+//
+// The run did not look at these boards, so the age of their rows says nothing, exactly as for a
+// board it skipped (Stats.SkippedBoards). Yet the company-scoped close reaches them: Shard deals
+// boards out by company LABEL, while an aggregator's boards hold the postings of many employers
+// under labels of their own (instahyre's three company-size buckets are one shard each), so one
+// employer's postings sit on boards of several shards. A shard that recovers before the others
+// would close that employer's postings on the boards it never read, and they would stay closed
+// until those boards' own shards ran. RunStats.SkipBoards hands the result to the sweep, which then
+// leaves these boards out of the company and source scopes as it leaves out one it skipped.
+//
+// A board name crawled in one region and left out in another is returned: external_id carries no
+// region, so a row cannot be told to either, and leaving it out is the safe side. A boardless
+// entry has no namespace to leave out and is skipped. Like AmbiguousBoardNames, the result is not
+// keyed by provider: cmd/ingest crawls one per run. A provider whose ids are global (linkedin,
+// indeed, cerulean — jobIdentity) has no board in external_id, so its boards match no row; the
+// same was true of the boards it skipped.
+func OutOfScopeBoards(catalog, crawl []sources.CompanyEntry) []string {
+	crawling := make(map[boardKey]bool, len(crawl))
+	for _, e := range crawl {
+		crawling[boardKey{e.Provider, e.Board, e.Region}] = true
+	}
+	var boards []string
+	seen := make(map[string]bool)
+	for _, e := range catalog {
+		if e.Board == "" || seen[e.Board] || crawling[boardKey{e.Provider, e.Board, e.Region}] {
+			continue
+		}
+		seen[e.Board] = true
+		boards = append(boards, e.Board)
+	}
+	return boards
+}

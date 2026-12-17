@@ -35,17 +35,18 @@ func ParseShard(s string) (i, n int, err error) {
 // staggered runs so each finishes within its timeout. Distinct companies (keyed by
 // normalize.CompanyKey, in first-appearance order) are assigned round-robin to shards,
 // and ALL of a company's boards go to its shard. Grouping by company — not by raw board
-// index — is required for the stale-job sweep: the sweep scopes closes by company_slug,
-// so a company split across shards could have one shard close the still-live boards
-// another shard owns. i is 1-based (1..n); n <= 1 returns the config unchanged. The
-// file's default provider is preserved.
+// index — keeps one employer's crawl, and its company-scoped stale-job close, in one run.
+// The other shards' postings are not safe because of it: the sweep leaves every board the
+// run was not given alone (pipeline.OutOfScopeBoards), which also covers an employer that
+// has postings on boards dealt under labels of their own (an aggregator's company-size
+// buckets). i is 1-based (1..n); n <= 1 returns the config unchanged. The file's default
+// provider is preserved.
 //
 // The key is CompanyKey, not normalize.Slug: the pipeline stores the company under
 // normalize.CompanySlug (plus the alias canon), so "The Ensign Group" and "The Ensign Group, Inc."
-// are one employer to the sweep and must not be two shard keys, or whichever shard ran second
-// would close the other's live postings. CompanyKey folds the legal form and the word break like
-// company_slug_aliases.folded_key, so it is never finer than the stored slug; a coarser key can
-// only merge shards, never over-close.
+// are one employer to the sweep and must not be two shard keys, or two runs would each read part
+// of it. CompanyKey folds the legal form and the word break like company_slug_aliases.folded_key,
+// so it is never finer than the stored slug; a coarser key can only merge shards.
 func (c Config) Shard(i, n int) Config {
 	if n <= 1 {
 		return c
