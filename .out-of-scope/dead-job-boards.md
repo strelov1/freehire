@@ -1,7 +1,8 @@
-# Job boards that no longer publish postings
+# Dead and abandoned job boards
 
-This project does not crawl Pangian, Remote4Me, Germany Startup Jobs, Hired, Krop, Laimoon,
-RemotePython or AI Jobs (aijobs.net). None of them publishes postings any more.
+This project does not crawl Pangian, Remote4Me, Germany Startup Jobs, Hired, Krop, Laimoon, AI Jobs
+(aijobs.net) or RemotePython. The first six no longer publish postings, AI Jobs moved to a site
+that walls them off, and RemotePython has listed two in three months.
 
 ## Why this is out of scope
 
@@ -26,14 +27,15 @@ Checked live on 2026-12-17:
   builder, byte for byte; `/post-a-job` is 404 and the sitemaps list pages and portfolios only.
 - **Laimoon**: the site is now a course marketplace. Every jobs path (`/uae/jobs`, `/jobs`,
   `/career`) and `robots.txt` redirect to courses.laimoon.com, a host with no DNS record.
-- **RemotePython**: the board and its RSS feed list two postings, from 2026-09-18 and 2026-10-31,
-  with no JobPosting markup. Python roles reach the catalogue through the general sources.
 - **AI Jobs**: aijobs.net and ai-jobs.net redirect to foorilla.com, which answers a JavaScript
   cookie challenge to a plain client (`robots.txt` and the sitemap too) and shows anonymous
   visitors about two pages of postings before asking them to sign in. The `aijobs` board was
   retired on 2026-09-07.
+- **RemotePython**: the board and its RSS feed list two postings, from 2026-09-18 and 2026-10-31,
+  with no JobPosting markup. Python roles reach the catalogue through the general sources.
 
-Revisit if one of these sites serves its own job postings again.
+Revisit if one of the first six serves its own job postings again, if foorilla.com opens its
+listing to a plain client without a sign-in, or if RemotePython lists new postings every week.
 
 ## Prior requests
 

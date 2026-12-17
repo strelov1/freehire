@@ -24,6 +24,9 @@ Aggregators of ATS postings, measured:
 - **Flexa**: 180 and 129 of 200; most of the remaining titles differ only in wording.
 - **LaraJobs**: 106 and 64 of 151 (74 with a near title); the newest postings are copied from
   Indeed, LinkedIn and ATS boards and are mostly unrelated to Laravel.
+- **Web3 Career**: of its 64 newest postings, 61 from a company in the catalogue and 41 open with
+  the same title. Its sitemaps also keep postings from 2024 whose `validThrough` passed long ago,
+  so a generic sitemap board would keep re-reading expired pages.
 - **WeAreDevelopers**: 193,244 "jobs found", but 23 of the first 25 are `/jobs/ext/` reposts with
   17 of 24 apply links on careerbuilder.com; its own partner board is about 50 postings.
 - **Empllo** (now Remotely, tryremotely.com): 387 and 262 of 400 postings sampled from its public
