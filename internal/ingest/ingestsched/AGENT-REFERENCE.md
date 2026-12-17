@@ -62,6 +62,17 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   follows the stamp too, so a run stays in the pool whose budget it was claimed against.
   `ingest_schedule.heavy` is still read live. A claimed row with no stamp was claimed by a
   binary older than the column and falls back to the row count.
+- **A provider whose shard LAYOUT is changing launches nothing.** The claim and the preview
+  skip every row of a provider that has a row beyond `ingest_schedule.shards`, or a run in
+  flight that was claimed under another count. Lowering 3 shards to 1 keeps the row of a
+  claimed shard 3 until its run ends (a claimed row is never deleted), so shard 1 would
+  count the rows and run as `--shard=1/2`, leaving the missing shard's companies uncrawled
+  for a cadence, and the retired row, released and due, would start as `3/2`, which
+  `cmd/ingest` rejects. Raising 1 shard to 3 with the whole-provider run in flight would
+  start shards 2 and 3 over companies that run already holds. The wait ends with the run:
+  its claim is released, the next reconcile drops a surplus row, and the provider starts on
+  the new count. It costs at most the run's timeout; a claim nobody releases holds the
+  provider until the reaper or an operator does.
 - **A disabled provider's run state is DELETED, not left idle.** Keeping the row would leave
   a months-old `next_due_at` that fires the instant it is re-enabled, and it would force an
   `enabled` predicate into the claim query that it does not otherwise need.
@@ -131,7 +142,8 @@ and calls `Scheduler.Tick`:
    calibrated value, carried over unchanged so this change is about the mechanism and does
    not re-tune throughput at the same time.
 5. Shadow (default) → `Repo.PreviewDue` reports and mutates nothing.
-   Apply → `Repo.Claim` under `FOR UPDATE ... SKIP LOCKED`, then `Launcher.Launch` per run.
+   Apply → `Repo.Claim` under `FOR UPDATE ... SKIP LOCKED` (a provider whose shard layout
+   is changing is skipped), then `Launcher.Launch` per run.
 6. A failed launch is recorded with exit code 126 and its claim released at once, rather
    than idling that shard for the whole reclaim window over an error already known.
 

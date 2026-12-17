@@ -1,15 +1,16 @@
 //go:build integration
 
-// Integration tests for a provider's shard count CHANGING while the scheduler runs. Both
-// failures here are interleavings, so each test makes the interleaving happen on purpose:
-// the operator's write lands between two steps of a tick, or between a claim and the reap
-// that follows it.
+// Integration tests for a provider's shard count CHANGING while the scheduler runs. Every
+// failure here is an interleaving, so each test makes the interleaving happen on purpose:
+// the operator's write lands between two steps of a tick, or while a run of the provider is
+// in flight.
 package ingestsched
 
 import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -75,6 +76,57 @@ func claimedShards(t *testing.T, pool *pgxpool.Pool, provider string, shard int)
 		t.Fatalf("read claimed_shards of %s/%d: %v", provider, shard, err)
 	}
 	return n
+}
+
+// setDue moves the due time of the given shards to now plus offset.
+func setDue(t *testing.T, pool *pgxpool.Pool, provider string, offset time.Duration, shards ...int) {
+	t.Helper()
+	_, err := pool.Exec(context.Background(),
+		`UPDATE ingest_run_state SET next_due_at = now() + make_interval(secs => $3)
+		  WHERE provider = $1 AND shard = ANY($2)`, provider, shards, offset.Seconds())
+	if err != nil {
+		t.Fatalf("set the due time of %s %v: %v", provider, shards, err)
+	}
+}
+
+// managedPaylocity is a repository holding one scheduler-managed paylocity board with run
+// state for the given shard count.
+func managedPaylocity(t *testing.T, shards int) (*QueriesRepository, *pgxpool.Pool) {
+	t.Helper()
+	repo, pool := newRepo(t)
+	addBoard(t, pool, "paylocity", "acme")
+	manage(t, pool, "paylocity")
+	setShards(t, pool, "paylocity", shards)
+	if _, err := repo.Reconcile(context.Background(), []string{"paylocity"}); err != nil {
+		t.Fatalf("Reconcile: %v", err)
+	}
+	return repo, pool
+}
+
+// launchable is what the scheduler would start now, from both pools, by preview and by
+// claim. The two are written twice in SQL, so every state below checks they still agree.
+func launchable(t *testing.T, repo *QueriesRepository) []Run {
+	t.Helper()
+	ctx := context.Background()
+	var previewed, claimed []Run
+	for _, heavy := range []bool{true, false} {
+		got, err := repo.PreviewDue(ctx, heavy, 10, time.Minute)
+		if err != nil {
+			t.Fatalf("PreviewDue(heavy=%v): %v", heavy, err)
+		}
+		previewed = append(previewed, got...)
+	}
+	for _, heavy := range []bool{true, false} {
+		got, err := repo.Claim(ctx, heavy, 10, time.Minute)
+		if err != nil {
+			t.Fatalf("Claim(heavy=%v): %v", heavy, err)
+		}
+		claimed = append(claimed, got...)
+	}
+	if len(previewed) != len(claimed) {
+		t.Fatalf("preview saw %v, claim took %v", previewed, claimed)
+	}
+	return claimed
 }
 
 // An operator raises instahyre from 1 shard to 3 and, in the SAME transaction, seeds rows 2
@@ -156,19 +208,10 @@ func TestARunKeepsTheShardCountItWasClaimedWith(t *testing.T) {
 		{"lowered while a shard of three is in flight", 3, 1, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			repo, pool := newRepo(t)
+			repo, pool := managedPaylocity(t, tc.from)
 			ctx := context.Background()
-			addBoard(t, pool, "paylocity", "acme")
-			manage(t, pool, "paylocity")
-			setShards(t, pool, "paylocity", tc.from)
-			if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
-				t.Fatalf("Reconcile: %v", err)
-			}
 			// Only shard 1 is due, so it is the one the claim takes.
-			if _, err := pool.Exec(ctx, `UPDATE ingest_run_state SET next_due_at = now() + interval '1 hour'
-			                              WHERE provider = 'paylocity' AND shard > 1`); err != nil {
-				t.Fatalf("defer the other shards: %v", err)
-			}
+			setDue(t, pool, "paylocity", time.Hour, 2, 3)
 
 			claimed, err := repo.Claim(ctx, tc.claimHeavy, 1, time.Minute)
 			if err != nil || len(claimed) != 1 {
@@ -213,14 +256,8 @@ func TestARunKeepsTheShardCountItWasClaimedWith(t *testing.T) {
 // A claim stamps the count and the finish clears it, so the number never outlives the run it
 // describes.
 func TestTheClaimedShardCountIsStampedAtClaimAndClearedAtFinish(t *testing.T) {
-	repo, pool := newRepo(t)
+	repo, pool := managedPaylocity(t, 4)
 	ctx := context.Background()
-	addBoard(t, pool, "paylocity", "acme")
-	manage(t, pool, "paylocity")
-	setShards(t, pool, "paylocity", 4)
-	if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
-		t.Fatalf("Reconcile: %v", err)
-	}
 	claimed, err := repo.Claim(ctx, true, 1, time.Minute)
 	if err != nil || len(claimed) != 1 {
 		t.Fatalf("Claim = %v, %v; want one run", claimed, err)
@@ -242,14 +279,8 @@ func TestTheClaimedShardCountIsStampedAtClaimAndClearedAtFinish(t *testing.T) {
 // failing: a failed read stops the reap, the reap comes before the claim, and the scheduler
 // would stand still until somebody cleared the row by hand.
 func TestAClaimWithoutARecordedCountFallsBackToTheRowCount(t *testing.T) {
-	repo, pool := newRepo(t)
+	repo, pool := managedPaylocity(t, 3)
 	ctx := context.Background()
-	addBoard(t, pool, "paylocity", "acme")
-	manage(t, pool, "paylocity")
-	setShards(t, pool, "paylocity", 3)
-	if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
-		t.Fatalf("Reconcile: %v", err)
-	}
 	if _, err := repo.Claim(ctx, true, 1, time.Minute); err != nil {
 		t.Fatalf("Claim: %v", err)
 	}
@@ -263,6 +294,91 @@ func TestAClaimWithoutARecordedCountFallsBackToTheRowCount(t *testing.T) {
 	}
 	if got[0].Shards != 3 {
 		t.Errorf("Shards = %d, want the row count 3", got[0].Shards)
+	}
+}
+
+// An operator lowers a provider from 3 shards to 1 while shard 3 is running. The row of a
+// claimed shard is kept until its run ends, so for a while the provider has rows 1 and 3
+// under a count of 1, and nothing of it may start: shard 1 would count the rows and run as
+// `--shard=1/2`, leaving the companies of the missing shard uncrawled for a cadence, and
+// shard 3's row, released and due, would start as `3/2`, which cmd/ingest rejects. Once the
+// run has ended and a reconcile has dropped the row, shard 1 runs the whole provider.
+func TestALoweredCountHoldsTheProviderBackUntilTheSurplusRunEnds(t *testing.T) {
+	repo, pool := managedPaylocity(t, 3)
+	ctx := context.Background()
+
+	// Shard 3 is the run in flight: the others are not due yet.
+	setDue(t, pool, "paylocity", time.Hour, 1, 2)
+	if got := launchable(t, repo); len(got) != 1 || got[0].Shard != 3 || got[0].Shards != 3 {
+		t.Fatalf("setup: started %v, want shard 3 of 3", got)
+	}
+
+	// The count drops and shard 1 comes due.
+	setShards(t, pool, "paylocity", 1)
+	setDue(t, pool, "paylocity", -time.Minute, 1)
+	if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
+		t.Fatalf("Reconcile after the change: %v", err)
+	}
+	if got := shardsInState(t, pool, "paylocity"); !slices.Equal(got, []int{1, 3}) {
+		t.Fatalf("rows = %v, want [1 3]: the claimed shard keeps its row, the idle one goes", got)
+	}
+	if got := launchable(t, repo); len(got) != 0 {
+		t.Fatalf("started %v while shard 3 is still running under a count of 1", got)
+	}
+
+	// Shard 3's run ends and its row is due, but the row is retired: it must not start again.
+	if err := repo.RecordFinish(ctx, "paylocity", 3, 0, ""); err != nil {
+		t.Fatalf("RecordFinish: %v", err)
+	}
+	setDue(t, pool, "paylocity", -time.Minute, 3)
+	if got := launchable(t, repo); len(got) != 0 {
+		t.Fatalf("started %v before the retired row was dropped", got)
+	}
+
+	// The next reconcile drops the row, and the provider runs whole.
+	if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
+		t.Fatalf("Reconcile after the run ended: %v", err)
+	}
+	if got := launchable(t, repo); len(got) != 1 || got[0].Shard != 1 || got[0].Shards != 1 {
+		t.Fatalf("started %v, want shard 1 of 1", got)
+	}
+}
+
+// The mirror: an operator raises a provider from 1 shard to 3 while its whole-provider run is
+// in flight. The new shards are due at once, but the running crawl already holds their
+// companies, so they wait for it, and start as shards 2 and 3 of 3 when it has ended.
+func TestARaisedCountHoldsTheNewShardsBackUntilTheOldRunEnds(t *testing.T) {
+	repo, pool := managedPaylocity(t, 1)
+	ctx := context.Background()
+	if got := launchable(t, repo); len(got) != 1 || got[0].Shard != 1 || got[0].Shards != 1 {
+		t.Fatalf("setup: started %v, want the whole provider", got)
+	}
+
+	setShards(t, pool, "paylocity", 3)
+	if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
+		t.Fatalf("Reconcile after the change: %v", err)
+	}
+	if got := shardsInState(t, pool, "paylocity"); !slices.Equal(got, []int{1, 2, 3}) {
+		t.Fatalf("rows = %v, want [1 2 3]", got)
+	}
+	if got := launchable(t, repo); len(got) != 0 {
+		t.Fatalf("started %v over the whole-provider run still in flight", got)
+	}
+
+	if err := repo.RecordFinish(ctx, "paylocity", 1, 0, ""); err != nil {
+		t.Fatalf("RecordFinish: %v", err)
+	}
+	got := launchable(t, repo)
+	var started []int
+	for _, run := range got {
+		if run.Shards != 3 {
+			t.Errorf("shard %d started as one of %d, want one of 3", run.Shard, run.Shards)
+		}
+		started = append(started, run.Shard)
+	}
+	slices.Sort(started)
+	if !slices.Equal(started, []int{2, 3}) {
+		t.Fatalf("started shards %v, want [2 3]", started)
 	}
 }
 

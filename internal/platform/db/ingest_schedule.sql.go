@@ -44,8 +44,14 @@ WITH candidate AS (
     -- read the same way in Go and SQL.
     AND (COALESCE(s.heavy, false)
          OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
+    -- The layout gate. See the query's header.
+    AND NOT EXISTS (
+        SELECT 1 FROM ingest_run_state layout
+        WHERE layout.provider = rs.provider
+          AND (layout.shard > COALESCE(s.shards, $4::int)
+               OR layout.claimed_shards <> COALESCE(s.shards, $4::int)))
     ORDER BY rs.next_due_at
-    LIMIT $4
+    LIMIT $5
     FOR UPDATE OF rs SKIP LOCKED
 )
 UPDATE ingest_run_state rs
@@ -62,6 +68,7 @@ type ClaimDueHeavyRunsParams struct {
 	DefaultCadenceSec int32 `json:"default_cadence_sec"`
 	DefaultTimeoutSec int32 `json:"default_timeout_sec"`
 	GraceSec          int32 `json:"grace_sec"`
+	DefaultShards     int32 `json:"default_shards"`
 	MaxRuns           int32 `json:"max_runs"`
 }
 
@@ -86,6 +93,18 @@ type ClaimDueHeavyRunsRow struct {
 // arm alone, and the flag exists for a curator to place a future single-shard-but-costly
 // provider in this pool without sharding it.
 //
+// A provider whose shard LAYOUT is changing launches nothing. The layout is settled when no
+// row lies beyond ingest_schedule.shards and every run in flight was claimed under that
+// count; the wait ends with the run (its claim is released, the next reconcile drops a
+// surplus row), so it costs at most the run's timeout. Launching earlier would split the
+// provider by a count another run does not share:
+//   - lowering 3 shards to 1 keeps the row of a claimed shard 3 until its run ends, so
+//     shard 1 would start as `--shard=1/2` and the companies of the missing shard would go
+//     uncrawled for a cadence, and the retired row, released and due, would start as `3/2`,
+//     which cmd/ingest rejects;
+//   - raising 1 shard to 3 with the whole-provider run in flight would start shards 2 and 3
+//     over companies that run already holds.
+//
 // Otherwise identical to ClaimDueLightRuns and to the single query both replace: the CTE
 // resolves cadence/timeout through the same LEFT JOIN and defaults the listing uses, so a
 // claim can never disagree with the report; FOR UPDATE ... SKIP LOCKED is what makes two
@@ -101,6 +120,7 @@ func (q *Queries) ClaimDueHeavyRuns(ctx context.Context, arg ClaimDueHeavyRunsPa
 		arg.DefaultCadenceSec,
 		arg.DefaultTimeoutSec,
 		arg.GraceSec,
+		arg.DefaultShards,
 		arg.MaxRuns,
 	)
 	if err != nil {
@@ -145,8 +165,14 @@ WITH candidate AS (
     -- managed row is claimed by exactly one of the two queries and never by both.
     AND NOT (COALESCE(s.heavy, false)
              OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
+    -- The layout gate, as in ClaimDueHeavyRuns.
+    AND NOT EXISTS (
+        SELECT 1 FROM ingest_run_state layout
+        WHERE layout.provider = rs.provider
+          AND (layout.shard > COALESCE(s.shards, $4::int)
+               OR layout.claimed_shards <> COALESCE(s.shards, $4::int)))
     ORDER BY rs.next_due_at
-    LIMIT $4
+    LIMIT $5
     FOR UPDATE OF rs SKIP LOCKED
 )
 UPDATE ingest_run_state rs
@@ -163,6 +189,7 @@ type ClaimDueLightRunsParams struct {
 	DefaultCadenceSec int32 `json:"default_cadence_sec"`
 	DefaultTimeoutSec int32 `json:"default_timeout_sec"`
 	GraceSec          int32 `json:"grace_sec"`
+	DefaultShards     int32 `json:"default_shards"`
 	MaxRuns           int32 `json:"max_runs"`
 }
 
@@ -182,6 +209,7 @@ func (q *Queries) ClaimDueLightRuns(ctx context.Context, arg ClaimDueLightRunsPa
 		arg.DefaultCadenceSec,
 		arg.DefaultTimeoutSec,
 		arg.GraceSec,
+		arg.DefaultShards,
 		arg.MaxRuns,
 	)
 	if err != nil {
@@ -242,17 +270,16 @@ type DeleteSurplusRunStateShardsParams struct {
 
 // Drop the shards left over from a higher shard count.
 //
-// The count is read inside the statement, from ingest_schedule, for the reason
-// EnsureRunStateShards gives. Here the stale direction is the destructive one: a tick that
-// read its settings just before an operator raised a provider from 1 shard to 3 would
-// delete the rows 2 and 3 the operator seeded in the same transaction, with the stagger
-// they carry, as surplus. The next tick recreates them through EnsureRunStateShards, all
-// due at once, and the stagger is gone for good.
+// The count is read inside the statement, as in EnsureRunStateShards, and here a stale one
+// is destructive: a tick that read its settings just before an operator raised a provider
+// from 1 shard to 3 would delete the rows 2 and 3 the operator seeded in the same
+// transaction, stagger and all, and the next tick would recreate them due at once.
 //
 // A CLAIMED row is left alone. Deleting one would erase the scheduler's only record that a
 // crawl is still executing, so the fleet would under-count itself and launch past its cap —
 // and the surviving run would finish with nothing to report to. The row goes on the next
-// tick after it is reaped, which costs one minute and cannot lose a slot.
+// tick after it is reaped; until then the provider launches nothing (the layout gate in
+// ClaimDueHeavyRuns), so the extra row changes no run's shard count.
 func (q *Queries) DeleteSurplusRunStateShards(ctx context.Context, arg DeleteSurplusRunStateShardsParams) error {
 	_, err := q.db.Exec(ctx, deleteSurplusRunStateShards, arg.Provider, arg.DefaultShards)
 	return err
@@ -281,13 +308,11 @@ type EnsureRunStateShardsParams struct {
 // taking the whole fleet at once.
 //
 // `shards` is what ingest_schedule says NOW, read inside this statement rather than handed
-// in: a tick reads its settings once, when it starts, so a count passed in can be older
-// than the schedule, and a tick still holding 3 would recreate, due at once, the rows an
-// operator dropped when lowering the count. One statement is one snapshot, so a count and
-// the rows an operator wrote with it in one transaction are seen whole or not at all. No
-// row means the default, passed as an argument for the reason UpsertIngestSchedule gives.
-// The series needs no bound of its own: the column's CHECK (1..64) is one, and a
-// hand-written UPDATE obeys it too.
+// in by the tick, whose settings are as old as its start: a tick still holding 3 would
+// recreate, due at once, the rows an operator dropped when lowering the count. One
+// statement is one snapshot, so a count and the rows an operator wrote with it in one
+// transaction are seen whole or not at all. No row means the default, passed as an argument
+// for the reason UpsertIngestSchedule gives; the column's CHECK (1..64) bounds the series.
 func (q *Queries) EnsureRunStateShards(ctx context.Context, arg EnsureRunStateShardsParams) error {
 	_, err := q.db.Exec(ctx, ensureRunStateShards, arg.Provider, arg.DefaultShards)
 	return err
@@ -333,14 +358,11 @@ type ListInFlightHeavyRunsRow struct {
 //
 // `shards` is the count the run was CLAIMED with (claimed_shards), not a recount of the
 // provider's rows. The reaper builds the run's unit name from it, and a unit systemd has
-// never heard of reads as "ended cleanly", so a count that moved after the launch — an
-// operator raising a provider from 1 shard to 3 — would name a unit that never existed and
-// release the claim while the crawl still runs. The pool is decided from the same recorded
-// count, so a run stays in the pool whose budget it was claimed against until it finishes.
-// (ingest_schedule.heavy is still read live: flipping it while a run is claimed moves that
-// run between pools until it ends.) A claimed row WITHOUT a count was claimed by a binary
-// that predates the column; for it the live row count is the best answer, and the one this
-// query gave before.
+// never heard of reads as "ended cleanly", so a count that moved after the launch would
+// name a unit that never existed and release the claim while the crawl still runs. The pool
+// follows the same count, so a run stays in the pool whose budget it was claimed against
+// (ingest_schedule.heavy is still read live). A claimed row WITHOUT a count was claimed by
+// a binary older than the column; the live row count is the best answer for it.
 func (q *Queries) ListInFlightHeavyRuns(ctx context.Context, defaultTimeoutSec int32) ([]ListInFlightHeavyRunsRow, error) {
 	rows, err := q.db.Query(ctx, listInFlightHeavyRuns, defaultTimeoutSec)
 	if err != nil {
@@ -502,13 +524,19 @@ WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
     AND COALESCE(s.managed, false)
     AND (COALESCE(s.heavy, false)
          OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
+    AND NOT EXISTS (
+        SELECT 1 FROM ingest_run_state layout
+        WHERE layout.provider = rs.provider
+          AND (layout.shard > COALESCE(s.shards, $3::int)
+               OR layout.claimed_shards <> COALESCE(s.shards, $3::int)))
 ORDER BY rs.next_due_at
-LIMIT $3
+LIMIT $4
 `
 
 type PreviewDueHeavyRunsParams struct {
 	DefaultTimeoutSec int32 `json:"default_timeout_sec"`
 	GraceSec          int32 `json:"grace_sec"`
+	DefaultShards     int32 `json:"default_shards"`
 	MaxRuns           int32 `json:"max_runs"`
 }
 
@@ -529,7 +557,12 @@ type PreviewDueHeavyRunsRow struct {
 // something other than what apply mode does, so they are asserted equivalent by an
 // integration test rather than by inspection.
 func (q *Queries) PreviewDueHeavyRuns(ctx context.Context, arg PreviewDueHeavyRunsParams) ([]PreviewDueHeavyRunsRow, error) {
-	rows, err := q.db.Query(ctx, previewDueHeavyRuns, arg.DefaultTimeoutSec, arg.GraceSec, arg.MaxRuns)
+	rows, err := q.db.Query(ctx, previewDueHeavyRuns,
+		arg.DefaultTimeoutSec,
+		arg.GraceSec,
+		arg.DefaultShards,
+		arg.MaxRuns,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -568,13 +601,19 @@ WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
     AND COALESCE(s.managed, false)
     AND NOT (COALESCE(s.heavy, false)
              OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
+    AND NOT EXISTS (
+        SELECT 1 FROM ingest_run_state layout
+        WHERE layout.provider = rs.provider
+          AND (layout.shard > COALESCE(s.shards, $3::int)
+               OR layout.claimed_shards <> COALESCE(s.shards, $3::int)))
 ORDER BY rs.next_due_at
-LIMIT $3
+LIMIT $4
 `
 
 type PreviewDueLightRunsParams struct {
 	DefaultTimeoutSec int32 `json:"default_timeout_sec"`
 	GraceSec          int32 `json:"grace_sec"`
+	DefaultShards     int32 `json:"default_shards"`
 	MaxRuns           int32 `json:"max_runs"`
 }
 
@@ -588,7 +627,12 @@ type PreviewDueLightRunsRow struct {
 // The LIGHT pool's half of PreviewDueHeavyRuns: identical query, opposite gate, mirroring
 // ClaimDueLightRuns the same way PreviewDueHeavyRuns mirrors ClaimDueHeavyRuns.
 func (q *Queries) PreviewDueLightRuns(ctx context.Context, arg PreviewDueLightRunsParams) ([]PreviewDueLightRunsRow, error) {
-	rows, err := q.db.Query(ctx, previewDueLightRuns, arg.DefaultTimeoutSec, arg.GraceSec, arg.MaxRuns)
+	rows, err := q.db.Query(ctx, previewDueLightRuns,
+		arg.DefaultTimeoutSec,
+		arg.GraceSec,
+		arg.DefaultShards,
+		arg.MaxRuns,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -220,6 +220,7 @@ func (r *QueriesRepository) Claim(ctx context.Context, heavy bool, limit int, gr
 	if heavy {
 		rows, err := r.q.ClaimDueHeavyRuns(ctx, db.ClaimDueHeavyRunsParams{
 			DefaultCadenceSec: seconds(DefaultCadence),
+			DefaultShards:     DefaultShards,
 			DefaultTimeoutSec: seconds(DefaultRunTimeout),
 			GraceSec:          seconds(grace),
 			MaxRuns:           toInt32(limit, 0, maxRuns),
@@ -241,6 +242,7 @@ func (r *QueriesRepository) Claim(ctx context.Context, heavy bool, limit int, gr
 
 	rows, err := r.q.ClaimDueLightRuns(ctx, db.ClaimDueLightRunsParams{
 		DefaultCadenceSec: seconds(DefaultCadence),
+		DefaultShards:     DefaultShards,
 		DefaultTimeoutSec: seconds(DefaultRunTimeout),
 		GraceSec:          seconds(grace),
 		MaxRuns:           toInt32(limit, 0, maxRuns),
@@ -301,6 +303,7 @@ func (r *QueriesRepository) PreviewDue(ctx context.Context, heavy bool, limit in
 
 	if heavy {
 		rows, err := r.q.PreviewDueHeavyRuns(ctx, db.PreviewDueHeavyRunsParams{
+			DefaultShards:     DefaultShards,
 			DefaultTimeoutSec: seconds(DefaultRunTimeout),
 			GraceSec:          seconds(grace),
 			MaxRuns:           toInt32(limit, 0, maxRuns),
@@ -321,6 +324,7 @@ func (r *QueriesRepository) PreviewDue(ctx context.Context, heavy bool, limit in
 	}
 
 	rows, err := r.q.PreviewDueLightRuns(ctx, db.PreviewDueLightRunsParams{
+		DefaultShards:     DefaultShards,
 		DefaultTimeoutSec: seconds(DefaultRunTimeout),
 		GraceSec:          seconds(grace),
 		MaxRuns:           toInt32(limit, 0, maxRuns),
