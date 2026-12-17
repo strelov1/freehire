@@ -148,7 +148,8 @@ WITH candidate AS (
         SELECT 1 FROM ingest_run_state layout
         WHERE layout.provider = rs.provider
           AND (layout.shard > COALESCE(s.shards, sqlc.arg(default_shards)::int)
-               OR layout.claimed_shards <> COALESCE(s.shards, sqlc.arg(default_shards)::int)))
+               OR (layout.claimed_at IS NOT NULL
+                   AND layout.claimed_shards <> COALESCE(s.shards, sqlc.arg(default_shards)::int))))
     ORDER BY rs.next_due_at
     LIMIT sqlc.arg(max_runs)
     FOR UPDATE OF rs SKIP LOCKED
@@ -190,7 +191,8 @@ WITH candidate AS (
         SELECT 1 FROM ingest_run_state layout
         WHERE layout.provider = rs.provider
           AND (layout.shard > COALESCE(s.shards, sqlc.arg(default_shards)::int)
-               OR layout.claimed_shards <> COALESCE(s.shards, sqlc.arg(default_shards)::int)))
+               OR (layout.claimed_at IS NOT NULL
+                   AND layout.claimed_shards <> COALESCE(s.shards, sqlc.arg(default_shards)::int))))
     ORDER BY rs.next_due_at
     LIMIT sqlc.arg(max_runs)
     FOR UPDATE OF rs SKIP LOCKED
@@ -306,7 +308,8 @@ WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
         SELECT 1 FROM ingest_run_state layout
         WHERE layout.provider = rs.provider
           AND (layout.shard > COALESCE(s.shards, sqlc.arg(default_shards)::int)
-               OR layout.claimed_shards <> COALESCE(s.shards, sqlc.arg(default_shards)::int)))
+               OR (layout.claimed_at IS NOT NULL
+                   AND layout.claimed_shards <> COALESCE(s.shards, sqlc.arg(default_shards)::int))))
 ORDER BY rs.next_due_at
 LIMIT sqlc.arg(max_runs);
 
@@ -331,7 +334,8 @@ WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
         SELECT 1 FROM ingest_run_state layout
         WHERE layout.provider = rs.provider
           AND (layout.shard > COALESCE(s.shards, sqlc.arg(default_shards)::int)
-               OR layout.claimed_shards <> COALESCE(s.shards, sqlc.arg(default_shards)::int)))
+               OR (layout.claimed_at IS NOT NULL
+                   AND layout.claimed_shards <> COALESCE(s.shards, sqlc.arg(default_shards)::int))))
 ORDER BY rs.next_due_at
 LIMIT sqlc.arg(max_runs);
 

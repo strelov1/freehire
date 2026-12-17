@@ -61,7 +61,8 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   second launch free to overlap it. Heavy or light pool membership of an in-flight run
   follows the stamp too, so a run stays in the pool whose budget it was claimed against.
   `ingest_schedule.heavy` is still read live. A claimed row with no stamp was claimed by a
-  binary older than the column and falls back to the row count.
+  binary older than the column and falls back to the row count, and a stamp on an unclaimed
+  row (that binary never clears one) describes nothing and is ignored.
 - **A provider whose shard LAYOUT is changing launches nothing.** The claim and the preview
   skip every row of a provider that has a row beyond `ingest_schedule.shards`, or a run in
   flight that was claimed under another count. Lowering 3 shards to 1 keeps the row of a

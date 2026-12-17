@@ -49,7 +49,8 @@ WITH candidate AS (
         SELECT 1 FROM ingest_run_state layout
         WHERE layout.provider = rs.provider
           AND (layout.shard > COALESCE(s.shards, $4::int)
-               OR layout.claimed_shards <> COALESCE(s.shards, $4::int)))
+               OR (layout.claimed_at IS NOT NULL
+                   AND layout.claimed_shards <> COALESCE(s.shards, $4::int))))
     ORDER BY rs.next_due_at
     LIMIT $5
     FOR UPDATE OF rs SKIP LOCKED
@@ -170,7 +171,8 @@ WITH candidate AS (
         SELECT 1 FROM ingest_run_state layout
         WHERE layout.provider = rs.provider
           AND (layout.shard > COALESCE(s.shards, $4::int)
-               OR layout.claimed_shards <> COALESCE(s.shards, $4::int)))
+               OR (layout.claimed_at IS NOT NULL
+                   AND layout.claimed_shards <> COALESCE(s.shards, $4::int))))
     ORDER BY rs.next_due_at
     LIMIT $5
     FOR UPDATE OF rs SKIP LOCKED
@@ -528,7 +530,8 @@ WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
         SELECT 1 FROM ingest_run_state layout
         WHERE layout.provider = rs.provider
           AND (layout.shard > COALESCE(s.shards, $3::int)
-               OR layout.claimed_shards <> COALESCE(s.shards, $3::int)))
+               OR (layout.claimed_at IS NOT NULL
+                   AND layout.claimed_shards <> COALESCE(s.shards, $3::int))))
 ORDER BY rs.next_due_at
 LIMIT $4
 `
@@ -605,7 +608,8 @@ WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
         SELECT 1 FROM ingest_run_state layout
         WHERE layout.provider = rs.provider
           AND (layout.shard > COALESCE(s.shards, $3::int)
-               OR layout.claimed_shards <> COALESCE(s.shards, $3::int)))
+               OR (layout.claimed_at IS NOT NULL
+                   AND layout.claimed_shards <> COALESCE(s.shards, $3::int))))
 ORDER BY rs.next_due_at
 LIMIT $4
 `

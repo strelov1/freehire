@@ -19,6 +19,11 @@
 -- Expansive: apply before deploying the binary that reads it. The previous binary neither
 -- reads nor writes it, so migrating first is safe.
 --
+-- A stamp is only as good as the binary that maintains it, and the previous binary never
+-- clears one. Between this migration and the deploy, a run it finishes leaves its backfilled
+-- count on an unclaimed row: the queries ignore a stamp on an unclaimed row, and the new
+-- binary's next claim of the row overwrites it. Deploy right after migrating.
+--
 -- squawk-ignore prefer-bigint-over-int -- a shard count within its provider; at most 64
 ALTER TABLE ingest_run_state ADD COLUMN IF NOT EXISTS claimed_shards int CHECK (claimed_shards > 0);
 

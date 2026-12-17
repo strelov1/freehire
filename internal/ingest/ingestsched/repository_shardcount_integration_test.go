@@ -382,6 +382,20 @@ func TestARaisedCountHoldsTheNewShardsBackUntilTheOldRunEnds(t *testing.T) {
 	}
 }
 
+// A binary older than claimed_shards finishes a run without clearing its stamp, so a stamp can
+// outlive its claim on an unclaimed row. It describes no run in flight and must not hold the
+// provider back.
+func TestAStampOnAnUnclaimedRowHoldsNothingBack(t *testing.T) {
+	repo, pool := managedPaylocity(t, 3)
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE ingest_run_state SET claimed_shards = 1 WHERE provider = 'paylocity' AND shard = 2`); err != nil {
+		t.Fatalf("leave a stale stamp: %v", err)
+	}
+	if got := launchable(t, repo); len(got) != 3 {
+		t.Fatalf("started %v, want all three due shards", got)
+	}
+}
+
 // The migration backfills the runs claimed at the moment it is applied, with the row count
 // the reaper has been using for them, and applying it again must not overwrite a count a
 // claim has since recorded. The file is run against rows in the state the table is in when
