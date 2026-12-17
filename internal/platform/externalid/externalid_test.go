@@ -1,6 +1,9 @@
 package externalid
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestNamespaceExternalID(t *testing.T) {
 	cases := []struct {
@@ -40,27 +43,22 @@ func TestBoardIDPattern(t *testing.T) {
 	}
 }
 
-// A key is compared with `=`, not LIKE, so nothing is escaped: Capital_One is itself.
-func TestBoardKey(t *testing.T) {
-	cases := []struct {
-		name  string
-		board string
-		want  string
-	}{
-		{"plain board is its own key", "acme", "acme"},
-		{"LIKE syntax is literal in a key", "Capital_One", "Capital_One"},
-		{"percent is literal", "a%b", "a%b"},
-		{"a name holding a colon keys by what precedes it", "tenant:site", "tenant"},
-		{"boardless has no key", "", ""},
+// SplitBoards decides how a statement matches the rows of a board it leaves out. The prefixes are
+// compared with `=`, so nothing is escaped there: Capital_One is itself.
+func TestSplitBoards(t *testing.T) {
+	prefixes, patterns := SplitBoards([]string{
+		"acme", "Capital_One", "a%b", // no colon: the first prefix, "name:"
+		"cid:site", "cid:other", // one colon, adp's: the second, "cid:site:"
+		"t:s:x", `a_b:c:d`, // two or more: LIKE, as before
+	})
+	if want := []string{"acme:", "Capital_One:", "a%b:", "cid:site:", "cid:other:"}; !slices.Equal(prefixes, want) {
+		t.Errorf("prefixes = %q, want %q", prefixes, want)
 	}
-	for _, tc := range cases {
-		if got := BoardKey(tc.board); got != tc.want {
-			t.Errorf("%s: BoardKey(%q) = %q, want %q", tc.name, tc.board, got, tc.want)
-		}
-		// Whatever follows the namespace separator, the key of a row is its board's key.
-		if got := BoardKey(Namespace(tc.board, "7:8")); got != tc.want {
-			t.Errorf("%s: BoardKey(Namespace(%q, \"7:8\")) = %q, want %q", tc.name, tc.board, got, tc.want)
-		}
+	if want := []string{`t:s:x:%`, `a\_b:c:d:%`}; !slices.Equal(patterns, want) {
+		t.Errorf("patterns = %q, want %q", patterns, want)
+	}
+	if prefixes, patterns := SplitBoards(nil); prefixes != nil || patterns != nil {
+		t.Errorf("SplitBoards(nil) = (%q, %q), want nothing", prefixes, patterns)
 	}
 }
 

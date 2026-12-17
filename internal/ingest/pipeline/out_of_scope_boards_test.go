@@ -38,8 +38,9 @@ func TestOutOfScopeBoards(t *testing.T) {
 // A board name held in two regions is left out as soon as one of them is: external_id carries no
 // region, so the crawled region's rows cannot be told from the other's, and a run that read one
 // region has not read the board. A name every region of which is crawled is not left out. A
-// boardless entry has no key, and one board is returned once however many entries carry it.
-func TestOutOfScopeBoardsKeysByBoardName(t *testing.T) {
+// boardless entry has no namespace to leave out, and one board is returned once however many
+// entries carry it.
+func TestOutOfScopeBoardsByNameAlone(t *testing.T) {
 	catalog := []sources.CompanyEntry{
 		{Company: "A", Provider: "jobstreet", Board: "6290", Region: "sg"},
 		{Company: "B", Provider: "jobstreet", Board: "6290", Region: "my"},
@@ -52,7 +53,7 @@ func TestOutOfScopeBoardsKeysByBoardName(t *testing.T) {
 	crawl := []sources.CompanyEntry{catalog[0], catalog[2], catalog[3]}
 	want := []string{"6290", "Capital_One"}
 	if got := OutOfScopeBoards(catalog, crawl); !slices.Equal(got, want) {
-		t.Errorf("OutOfScopeBoards = %q, want %q (6290 read in one region only, 7000 in both, no key for the boardless entry)", got, want)
+		t.Errorf("OutOfScopeBoards = %q, want %q (6290 read in one region only, 7000 in both, nothing for the boardless entry)", got, want)
 	}
 }
 

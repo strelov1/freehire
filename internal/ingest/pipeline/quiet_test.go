@@ -186,8 +186,8 @@ func TestRunCrawlsWhenPausesCannotBeRead(t *testing.T) {
 	}
 }
 
-// Every board the run skipped — quiet or cooled — reaches the sweep as its board key, so the
-// company- and source-scoped closes leave its unseen rows alone.
+// Every board the run skipped — quiet or cooled — reaches the sweep by name, so the company- and
+// source-scoped closes leave its unseen rows alone.
 func TestRunReportsSkippedBoardsForTheSweep(t *testing.T) {
 	// "broken" really is down, so the recovery probe cannot clear its cooldown before the main loop.
 	src := boardKeyedSource{provider: "greenhouse", failBoards: map[string]bool{"broken": true}}
@@ -205,7 +205,7 @@ func TestRunReportsSkippedBoardsForTheSweep(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	got := slices.Sorted(slices.Values(stats["greenhouse"].SkippedBoards))
-	// A key is matched with `=`, so the underscore is just a character.
+	// The name as it is: the sweep matches its rows (externalid.SplitBoards), so nothing is escaped.
 	want := []string{"broken", "calm_one"}
 	if !slices.Equal(got, want) {
 		t.Errorf("SkippedBoards = %q, want %q", got, want)

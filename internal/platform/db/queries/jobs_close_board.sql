@@ -290,8 +290,7 @@ WHERE closed_at IS NULL
   );
 
 -- name: UnseenJobIDs :many
--- unread_boards: the boards the run did not read are excluded, as in CloseUnseenJobs, which says
--- why and why by board key.
+-- The boards the run did not read are excluded, as in CloseUnseenJobs, which says why and how.
 -- Same candidate set as CloseUnseenJobs, unmaterialized. The sweep's fallback path
 -- (see CloseUnseenJobByID) uses this to close row by row when the single bulk UPDATE
 -- fails — e.g. a heap/index-corrupted row aborts the whole batch (2026-08-11 incident:
@@ -304,17 +303,25 @@ WHERE j.closed_at IS NULL
   AND j.source = sqlc.arg(source)
   AND a.last_seen_at < sqlc.arg(cutoff)
   AND j.company_slug = ANY(sqlc.arg(company_slugs)::text[])
-  AND NOT (split_part(j.external_id, ':', 1) = ANY(COALESCE(sqlc.arg(unread_boards)::text[], '{}')));
+  AND NOT (
+        left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+     OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+     OR j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}'))
+  );
 
 -- name: UnseenJobIDsBySource :many
--- unread_boards: the boards the run did not read are excluded, as in CloseUnseenJobs.
+-- The boards the run did not read are excluded, as in CloseUnseenJobs.
 -- Row-by-row fallback candidate set for CloseUnseenJobsBySource — see UnseenJobIDs.
 SELECT j.id FROM jobs j
 JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
   AND j.source = sqlc.arg(source)
   AND a.last_seen_at < sqlc.arg(cutoff)
-  AND NOT (split_part(j.external_id, ':', 1) = ANY(COALESCE(sqlc.arg(unread_boards)::text[], '{}')));
+  AND NOT (
+        left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+     OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+     OR j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}'))
+  );
 
 -- name: CloseUnseenJobByID :one
 --
@@ -357,7 +364,7 @@ WITH cand AS (
 SELECT count(*) FROM closed;
 
 -- name: CloseUnseenJobsBySource :one
--- unread_boards: the boards the run did not read are excluded, as in CloseUnseenJobs.
+-- The boards the run did not read are excluded, as in CloseUnseenJobs.
 --
 -- The removal enqueue rides this statement (see CloseUnseenJobs for why): feeding
 -- search_delete_outbox from the UPDATE's own RETURNING keeps it atomic with the close and
@@ -381,7 +388,11 @@ WITH hit AS MATERIALIZED (
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = sqlc.arg(source)
       AND a.last_seen_at < sqlc.arg(cutoff)
-      AND NOT (split_part(j.external_id, ':', 1) = ANY(COALESCE(sqlc.arg(unread_boards)::text[], '{}')))
+      AND NOT (
+            left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+         OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+         OR j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}'))
+      )
 ), cand AS (
     SELECT j.id
     FROM hit
@@ -390,7 +401,11 @@ WITH hit AS MATERIALIZED (
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = sqlc.arg(source)
       AND a.last_seen_at < sqlc.arg(cutoff)
-      AND NOT (split_part(j.external_id, ':', 1) = ANY(COALESCE(sqlc.arg(unread_boards)::text[], '{}')))
+      AND NOT (
+            left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+         OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+         OR j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}'))
+      )
     ORDER BY j.id
     FOR NO KEY UPDATE OF j, a
 ), closed AS (
