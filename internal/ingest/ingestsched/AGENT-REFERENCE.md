@@ -65,8 +65,8 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   row (that binary never clears one) describes nothing and is ignored. Only the deploy of
   the column leaves such runs behind, with no stamp or with one left over from an earlier
   run, and a count changed while one is in flight names the wrong unit again: change no
-  count until `SELECT provider, shard FROM ingest_run_state WHERE claimed_at < '<when the
-  deploy ended>'` returns nothing.
+  count from the migration until `SELECT provider, shard FROM ingest_run_state WHERE
+  claimed_at < '<when the deploy ended>'` returns nothing.
 - **A provider whose shard LAYOUT is changing launches nothing.** The claim and the preview
   skip every row of a provider unless its rows are exactly `1..ingest_schedule.shards` and
   every run in flight was claimed under that count (one with no stamp matches). Lowering 3

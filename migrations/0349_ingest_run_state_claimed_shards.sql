@@ -23,7 +23,7 @@
 -- ignore a stamp on an unclaimed row and the new binary's next claim overwrites it, but
 -- nothing tells a left-over stamp on a row the previous binary claimed from a true one, so a
 -- count changed while such a run is in flight names the wrong unit. Change no shard count
--- until
+-- from applying this migration until
 --
 --   SELECT provider, shard FROM ingest_run_state WHERE claimed_at < '<when the deploy ended>'
 --
