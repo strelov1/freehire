@@ -26,8 +26,8 @@ import (
 // search is not challenged. Rows flagged is_sourced are Instahyre's copies of employers'
 // careers-site postings and are dropped. See providers/instahyre.md.
 //
-// Each run crawls one board: the three boards carry distinct labels, so Config.Shard (which deals
-// companies) gives each of the three shards one bucket.
+// instahyre is one shard, so a run crawls all three boards. They keep distinct labels because
+// Config.Shard deals companies: one shared label would put every bucket on shard 1.
 type instahyre struct {
 	api   JSONGetter
 	pages HTMLGetter
@@ -55,10 +55,10 @@ const (
 	instahyreSearchInterval = 20 * time.Second
 	instahyreRequestBurst   = 1
 	instahyreDetailWorkers  = 2
-	// instahyreDetailBudget bounds one run's page reads. A run is ONE bucket (one shard of three,
-	// see ingestsched/AGENT-REFERENCE.md): the large bucket's 285 search pages at 20 s are ~95 min,
-	// and the page reads that follow them at most ~10 min on their own 1 s limiter, inside the
-	// shard's 8,400 s timeout less its sweep and write reserves. A cold start takes many runs.
+	// instahyreDetailBudget bounds one run's page reads, shared by its three buckets (one shard,
+	// see ingestsched/AGENT-REFERENCE.md): the ~719 search pages at 20 s are ~4 h, and the page
+	// reads add at most ~10 min on their own 1 s limiter, inside the 23,400 s timeout less its
+	// sweep and write reserves. A cold start takes many runs.
 	instahyreDetailBudget = 600
 )
 
