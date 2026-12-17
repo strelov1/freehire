@@ -121,7 +121,7 @@ func TestJobsGeListingRows(t *testing.T) {
 func TestJobsGeListRefusesAPageWithOnlyVIPRows(t *testing.T) {
 	f := newJobsGeFake(t)
 	full := jobsgeFixture(t, "listing.html")
-	vipOnly := strings.Replace(full, `<table id="job_list_table">`, `<table id="gone">`, 1)
+	vipOnly := strings.Replace(full, `<table id="job_list_table">`, `<table class="vipEntries">`, 1)
 	f.list = func(page int) string {
 		if page == 1 {
 			return full
