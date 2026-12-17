@@ -10,11 +10,23 @@ import type { AutoApplyPreviewPending } from '#lib/types.js';
  *  here is what would collect that answer in the first place, so the screen refuses too.
  *
  *  The two lists cannot share a definition across languages, so each names the other — the
- *  same arrangement `bankAnswerKeyPrefix` already documents. Keep them in step.
+ *  same arrangement `bankAnswerKeyPrefix` already documents — and a Go test fails when they
+ *  differ. The Go list is also the one the server PARKS on, so a phrasing missing here is a
+ *  question this screen asks and the server never reads ("Are you eligible to work…").
  *
  *  Deliberately NOT the whole sensitive-terms list the Go side keeps for drafting: salary is
  *  on that list and the salary case is what the bank exists for. */
-const WORK_AUTHORIZATION_TERMS = ['authoriz', 'right to work', 'sponsor', 'visa'];
+const WORK_AUTHORIZATION_TERMS = [
+  'authoriz',
+  'authoris',
+  'eligib',
+  'work permit',
+  'permit to work',
+  'right to work',
+  'legally entitled to work',
+  'sponsor',
+  'visa',
+];
 
 /** The pending questions worth offering the candidate an input for.
  *
