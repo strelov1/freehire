@@ -228,7 +228,7 @@ func jobsgeDay(s string, now time.Time, deadline bool, published *time.Time) *ti
 	}
 	if !deadline {
 		limit := now.Add(24 * time.Hour)
-		for y := now.Year(); y >= now.Year()-1; y-- {
+		for y := limit.Year(); y >= limit.Year()-1; y-- {
 			if t, ok := at(y); ok && !t.After(limit) {
 				return &t
 			}
@@ -326,8 +326,11 @@ func jobsgeBodyCell(root *html.Node) *html.Node {
 	}
 	var last *html.Node
 	walk(table, func(n *html.Node) bool {
-		if n.Type == html.ElementNode && n.Data == "td" && !HasClass(n, "dtitle") {
-			last = n
+		if n.Type == html.ElementNode && n.Data == "td" {
+			if !HasClass(n, "dtitle") {
+				last = n
+			}
+			return false // a table inside the description is part of it, not another cell
 		}
 		return true
 	})

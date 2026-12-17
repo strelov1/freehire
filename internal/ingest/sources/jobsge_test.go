@@ -261,6 +261,11 @@ func TestJobsGeDay(t *testing.T) {
 	if got := jobsgeDay("20 December", now, true, pub); !got.Equal(*d(2026, 12, 20)) {
 		t.Errorf("deadline in the same year = %v", got)
 	}
+	// Tbilisi is already in the new year while UTC is still on 31 December.
+	eve := time.Date(2026, 12, 31, 21, 0, 0, 0, time.UTC)
+	if got := jobsgeDay("1 January", eve, false, nil); !got.Equal(*d(2027, 1, 1)) {
+		t.Errorf("1 January seen from 31 December UTC = %v, want 2027-01-01", got)
+	}
 	for _, bad := range []string{"", "soon", "31 Smarch", "30 February"} {
 		if jobsgeDay(bad, now, false, nil) != nil {
 			t.Errorf("%q read as a date", bad)
@@ -293,4 +298,22 @@ func TestJobsGeAnAdWithNoTextKeepsTheTemplate(t *testing.T) {
 	if !found {
 		t.Error("a picture-only ad was dropped")
 	}
+}
+
+func TestJobsGeBodyKeepsATableInsideTheDescription(t *testing.T) {
+	f := newJobsGeFake(t)
+	f.inline = map[string]string{jobsgeBase + "/en/?view=jobs&id=774983": `<html><body><table class="dtable"><tr><td class="dtitle"><b>x</b></td></tr><tr><td><p>Intro text</p><table><tr><td>Salary grid</td></tr></table><p>Closing words</p></td></tr></table></body></html>`}
+	jobs, err := fastJobsGe(f).Fetch(context.Background(), CompanyEntry{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, j := range jobs {
+		if j.ExternalID == "774983" {
+			if !strings.Contains(j.Description, "Intro text") || !strings.Contains(j.Description, "Closing words") {
+				t.Errorf("a nested table cut the description: %q", j.Description)
+			}
+			return
+		}
+	}
+	t.Error("posting 774983 missing")
 }
