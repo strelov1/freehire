@@ -264,6 +264,13 @@ var scraplingProviders = map[string]scraplingProvider{
 	"foundit": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewFoundit(f)
 	}},
+	// founditgulf.com is the same platform behind the same Akamai: from the crawl host the sitemap
+	// index, the two active-jobs files, robots.txt, the seeker page and the /job/ page all answer
+	// 403 to a plain client and 200 through the fetch service in `http` mode over the proxy, and
+	// 403 again without it (measured 2026-12-17).
+	"founditgulf": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewFounditGulf(f)
+	}},
 	// Only the posting pages. The first live run (2026-11-17, crawl host) was refused 1,460 of 1,500
 	// reads of the gateway's /job on every route (the Scrapling fetcher with and without the
 	// proxy, plain, plain over the proxy), while the posting page answers 200 through the fetcher
@@ -271,6 +278,19 @@ var scraplingProviders = map[string]scraplingProvider{
 	// state. The search answers a plain client, so it stays on one.
 	"kariyernet": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return pacedKariyerNet(NewClient(), f)
+	}},
+	// Cloudflare's managed challenge (403) answers every plain client; the impersonating fetcher
+	// over the proxy is served the category RSS feeds, the listing and the posting pages, and is
+	// refused 403 without it (measured 2026-12-17 from the crawl host; the sitemap stays
+	// challenged on this route, and the adapter does not read it).
+	"dou": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewDOU(f)
+	}},
+	// Cloudflare's "Just a moment..." (403) to every plain client. The impersonating fetcher from
+	// the crawl host's own IP, no proxy, is served the sitemaps and the posting pages (measured
+	// 2026-12-17). The adapter paces itself.
+	"themuse": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		return NewTheMuse(f)
 	}},
 }
 

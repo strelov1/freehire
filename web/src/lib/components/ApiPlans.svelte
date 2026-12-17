@@ -4,24 +4,50 @@
   import { openCheckout } from '#lib/checkout.js';
   import { api } from '#lib/api.js';
   import { isAuthenticated } from '#lib/auth.svelte.js';
-  import { formatMinorUnits } from '#lib/money.js';
+  import { savingPercent } from '#lib/planPrice.js';
   import { promptLogin } from '#lib/signin.js';
   import type { ApiPlan, PublicPrice } from '#lib/types.js';
+  import BillingIntervalTabs from './BillingIntervalTabs.svelte';
+  import PlanPrice from './PlanPrice.svelte';
 
   // `buttonVariant`: the API's own page sells the API, so its buttons are the page's CTA;
   // under the Pro plan on /pricing they step down to outline so Pro keeps the one fill.
   const { prices, buttonVariant = 'cta' }: { prices: PublicPrice[]; buttonVariant?: ButtonVariant } = $props();
 
-  // One card per tier, and only for a tier that is actually sold: the monthly price when there
-  // is one, otherwise whatever interval the deployment offers.
-  const pick = (tier: PublicPrice['tier']) => {
-    const own = prices.filter((p) => p.tier === tier);
-    return own.find((p) => p.interval === 'month') ?? own[0] ?? null;
+  const TIERS = ['api', 'api_data'] as const;
+  type Tier = (typeof TIERS)[number];
+  const own = (tier: Tier) => prices.filter((p) => p.tier === tier);
+  const monthlyOf = (tier: Tier) => own(tier).find((p) => p.interval === 'month') ?? null;
+  const yearlyOf = (tier: Tier) => own(tier).find((p) => p.interval === 'year') ?? null;
+
+  // Yearly is the default: it is the cheaper way to hold a plan, and the tab says by how much.
+  let interval = $state<'month' | 'year'>('year');
+
+  // The Yearly badge is the smaller of the tiers' savings, so it never promises one a tier lacks.
+  const yearSaving = $derived.by(() => {
+    const both = TIERS.filter((t) => yearlyOf(t) && monthlyOf(t));
+    return both.length > 0 ? Math.min(...both.map((t) => savingPercent(yearlyOf(t), monthlyOf(t)))) : 0;
+  });
+  // A tab for each interval some tier sells, so a deployment selling one shows no switch.
+  const tabs = $derived(
+    (
+      [
+        { id: 'month', label: 'Monthly', saving: 0 },
+        { id: 'year', label: 'Yearly', saving: yearSaving },
+      ] as const
+    ).filter((t) => TIERS.some((tier) => own(tier).some((p) => p.interval === t.id))),
+  );
+  const active = $derived(tabs.find((t) => t.id === interval)?.id ?? tabs[0]?.id);
+
+  // One card per tier, and only for a tier that is actually sold: its price for the picked
+  // interval, else its monthly one, else whatever it offers — a tier sold only monthly keeps
+  // its card on Yearly rather than vanishing.
+  const pick = (tier: Tier) => {
+    const list = own(tier);
+    return list.find((p) => p.interval === active) ?? monthlyOf(tier) ?? list[0] ?? null;
   };
   const apiPrice = $derived(pick('api'));
   const dataPrice = $derived(pick('api_data'));
-
-  const money = (p: PublicPrice) => formatMinorUnits(p.amount_cents, p.currency, undefined, { trimWhole: true });
 
   // The tier the caller already holds, so its card says so instead of selling it again.
   let held = $state<ApiPlan['tier']>('');
@@ -59,6 +85,7 @@
     return [
       apiPrice && {
         price: apiPrice,
+        monthly: monthlyOf('api'),
         name: 'API',
         blurb: 'For a job board, a bot or an agent that reads the catalogue.',
         perks: [
@@ -70,6 +97,7 @@
       },
       dataPrice && {
         price: dataPrice,
+        monthly: monthlyOf('api_data'),
         name: 'Data',
         blurb: 'For mirroring the catalogue at volume.',
         perks: [
@@ -101,17 +129,21 @@
       </p>
     </header>
 
-    <div class="grid gap-4 sm:grid-cols-2">
-      {#each cards as card (card.price.id)}
+    {#if tabs.length > 1}
+      <BillingIntervalTabs {tabs} {active} onSelect={(id) => (interval = id)} panelId="api-plans" />
+    {/if}
+
+    <div
+      id="api-plans"
+      role={tabs.length > 1 ? 'tabpanel' : undefined}
+      aria-labelledby={tabs.length > 1 ? `api-plans-tab-${active}` : undefined}
+      class="grid gap-4 sm:grid-cols-2"
+    >
+      {#each cards as card (card.name)}
         <section class="flex flex-col gap-4 rounded-xl border border-border p-6">
           <div class="flex flex-col gap-1">
             <h3 class="text-lg font-semibold">{card.name}</h3>
-            <p class="text-3xl font-semibold tracking-tight">
-              {money(card.price)}
-              <span class="text-base font-normal text-muted-foreground"
-                >/ {card.price.interval === 'year' ? 'year' : 'month'}</span
-              >
-            </p>
+            <PlanPrice price={card.price} monthly={card.monthly} />
             <p class="text-sm text-muted-foreground">{card.blurb}</p>
           </div>
           <ul class="flex flex-col gap-2 text-sm">

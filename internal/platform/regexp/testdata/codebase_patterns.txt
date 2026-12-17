@@ -902,3 +902,13 @@ wpbdp-field-website[^>]*>\s*<span class="field-label">[^<]*</span>\s*<div class=
 в городе\s+(.+?)\s*$
 全\s*([\d,]+)\s*件
 신입\s*[/·,.&+~\s]*(?:및|또는|혹은)?\s*경력|경력\s*[/·,.&+~\s]*(?:및|또는|혹은)?\s*신입|신입\s*(?:도\s*)?(?:가능|환영|무관|경단)|대리점|대리운전|대리인|신입생|주차장
+^https://www\.freelancermap\.com/project/([a-z0-9][a-z0-9.-]*)/?$
+^https://undutchables\.nl/vacancies/([a-z0-9][a-z0-9-]*)/?$
+",\s*"datePosted"
+"description"\s*:\s*"
+^https://jobs\.secrettelaviv\.com/job/([a-z0-9][a-z0-9-]*)/?$
+^[A-Za-z0-9]{8,64}$
+^[a-z0-9_]{1,40}$
+algoliaApplicationId\\?"?\s*:\s*\\?"([A-Za-z0-9]+)
+algoliaApiKey\\?"?\s*:\s*\\?"([A-Za-z0-9]+)
+algoliaJobsIndex\\?"?\s*:\s*\\?"([a-z0-9_]+)

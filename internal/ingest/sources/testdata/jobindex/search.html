@@ -5,28 +5,41 @@ var Stash = {
  "common": {},
  "jobsearch/result_app/list": {
   "storeData": {
-   "subjobcategory_list": [
-    [
-     "Informationsteknologi",
-     [
-      [
-       "Database",
-       93
-      ],
-      [
-       "Internet og WWW",
-       6
-      ],
-      [
-       "IT-drift og support",
-       4
-      ]
+   "jobcategoryGroups": [
+    {
+     "description": "IT-supporter, systemudvikling",
+     "id": 1,
+     "name": "Informationsteknologi",
+     "subcategories": [
+      {
+       "id": 93,
+       "name": "Database"
+      },
+      {
+       "id": 6,
+       "name": "Internet og WWW"
+      },
+      {
+       "id": 4,
+       "name": "IT-drift og support"
+      }
      ]
-    ],
-    [
-     "Ledelse og personale",
-    [["IT-ledelse", 3], ["Database", 93]]
-    ]
+    },
+    {
+     "description": "Ledere",
+     "id": 3,
+     "name": "Ledelse og personale",
+     "subcategories": [
+      {
+       "id": 3,
+       "name": "IT-ledelse"
+      },
+      {
+       "id": 93,
+       "name": "Database"
+      }
+     ]
+    }
    ],
    "searchResponse": {
     "hitcount": 975,

@@ -1,0 +1,47 @@
+[
+ {
+  "cpc": 7.21,
+  "_id": "6afe6bfa69c9f4f4ad8a7bbb",
+  "jobUrl": "Confidential-IT-Administrator--Database--Python",
+  "liteCompanyPageUrl": null,
+  "isPartner": true,
+  "isPaused": false,
+  "longitude": -80.51146633,
+  "latitude": 43.43305703,
+  "cityCategory": "Hamilton",
+  "stateCategory": "Canada",
+  "logoImg": "https://d2q79iu7y748jz.cloudfront.net/s/_squarelogo/256x256/399af486fea695ab4fdf5b997cc5c04f",
+  "activeFrom": "2026-12-17T03:16:25.275+00:00",
+  "candidateContactWay": "CompanyWebsite",
+  "redirectJobUrl": "https://ca.indeed.com/tmn/ccs/3f7b92307e2ac38e/4c179f743d51df3bc2f26c71c197b3ebef298b507ca35b35c2fb9e40b307177b/7985898892702321?sf=arD01",
+  "workplace": "office",
+  "company": "Confidential",
+  "address": "Queen's Boulevard 1289",
+  "actualCity": "Kitchener",
+  "postalCode": "N2M 1C6",
+  "companyType": "Services",
+  "companySize": "5k+",
+  "hasVisaSponsorship": "No",
+  "language": "English",
+  "perkKeys": [],
+  "name": "IT Administrator – Database & Python\n",
+  "jobType": "Full-Time",
+  "expLevel": "Regular",
+  "annualSalaryFrom": 60000,
+  "annualSalaryTo": 88300,
+  "techCategory": "Database",
+  "metaCategory": "infra",
+  "technologies": [
+   "ERP",
+   "Hardware",
+   "Support"
+  ],
+  "filterTags": [
+   "ERP",
+   "Hardware",
+   "Support"
+  ],
+  "applyQuestions": [],
+  "partnerName": "indeed"
+ }
+]

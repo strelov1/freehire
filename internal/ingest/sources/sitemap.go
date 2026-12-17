@@ -29,6 +29,7 @@ type sitemapLoc struct {
 type SitemapDoc = sitemapDoc
 
 type sitemapDoc struct {
+	XMLName  xml.Name
 	URLs     []sitemapLoc `xml:"url"`
 	Sitemaps []sitemapLoc `xml:"sitemap"`
 }
