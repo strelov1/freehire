@@ -176,8 +176,8 @@ type priceTier struct {
 // interval, so an older price behind it is not sold in its place: the replaced prices stay
 // active at the provider only because their subscribers still renew on them.
 //
-// Each tier read in full is remembered, so a checkout that cannot read it later decides from
-// that answer (see sells).
+// Each tier read in full is remembered, and checkout decides from the latest such answer
+// (see sells).
 func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPrice, error) {
 	seq := s.prices.startRead()
 	var out []PublicPrice
@@ -245,23 +245,23 @@ func intervalName(interval string, count int) string {
 // sells reports whether checkout may open for this price: a configured one, and not an old
 // price that a newer one of the same tier and interval replaced on the page, nor one archived
 // at the provider. It reads the provider, not the page's cache, which is empty while another
-// request fills it. When the price's tier cannot be read, that tier's last full read decides,
-// so a failed read cannot put a retired price back on sale; only a tier never read yet is left
-// to the configuration alone.
+// request fills it, and then decides from the tier's latest full read: its own, unless a read
+// that started later finished first, or the one before it when its own read failed. So neither
+// a failed read nor a slow one can put a retired price back on sale; only a tier never read yet
+// is left to the configuration alone.
 func (s *Service) sells(ctx context.Context, priceID string) bool {
 	if !s.cfg.Sells(priceID) {
 		return false
 	}
 	tier := s.cfg.listOf(priceID)
-	listed, err := s.readTiers(ctx, []priceTier{tier})
+	_, err := s.readTiers(ctx, []priceTier{tier})
+	listed, read := s.prices.lastSold(tier.tier)
+	if !read {
+		log.Printf("billing: reading prices for checkout: %v (trusting the configuration)", err)
+		return true
+	}
 	if err != nil {
-		last, read := s.prices.lastSold(tier.tier)
-		if !read {
-			log.Printf("billing: reading prices for checkout: %v (trusting the configuration)", err)
-			return true
-		}
 		log.Printf("billing: reading prices for checkout: %v (deciding from the last read)", err)
-		listed = last
 	}
 	for _, p := range listed {
 		if p.ID == priceID {

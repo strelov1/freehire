@@ -263,7 +263,8 @@ func TestSellsKeepsAnEmptyTierThroughAnOutage(t *testing.T) {
 }
 
 // Reads overlap. One that saw a price on sale before it was archived, and finishes after a read
-// that saw it archived, must not put it back on sale for a checkout during a later outage.
+// that saw it archived, must neither sell it itself nor put it back on sale for a checkout
+// during a later outage.
 func TestALateOlderReadCannotUndoARetirement(t *testing.T) {
 	var archived, down atomic.Bool
 	var weekReads atomic.Int32
@@ -292,19 +293,22 @@ func TestALateOlderReadCannotUndoARetirement(t *testing.T) {
 	})
 	s.cfg.Prices = []string{"price_month", "price_week"}
 	ctx := context.Background()
+	// A failing assertion must still free the stalled request, or closing the stub waits on it.
+	var releaseOnce sync.Once
+	releaseStalled := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseStalled()
 
-	older := make(chan struct{})
-	go func() {
-		defer close(older)
-		_, _ = s.readTiers(ctx, []priceTier{s.cfg.listOf("price_week")})
-	}()
+	olderSold := make(chan bool, 1)
+	go func() { olderSold <- s.sells(ctx, "price_week") }()
 	<-stalled
 	archived.Store(true)
 	if s.sells(ctx, "price_week") {
 		t.Fatal("an archived price must not be sold")
 	}
-	close(release)
-	<-older
+	releaseStalled()
+	if <-olderSold {
+		t.Fatal("a checkout whose read finished late sold a price a newer read saw archived")
+	}
 
 	down.Store(true)
 	if s.sells(ctx, "price_week") {
