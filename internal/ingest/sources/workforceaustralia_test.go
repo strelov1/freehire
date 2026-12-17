@@ -169,15 +169,15 @@ func TestWorkforceAustraliaFailsAtTheWindowWithoutAnEnd(t *testing.T) {
 	}
 }
 
-func TestWorkforceAustraliaSkipsRowsWithoutEmployer(t *testing.T) {
+func TestWorkforceAustraliaRefreshesRowsWithoutEmployerByIdentity(t *testing.T) {
 	body := []byte(`{"totalCount":2,"results":[{"result":{"vacancyId":1,"title":"A","employerName":"","description":"x"}},{"result":{"vacancyId":2,"title":"B","employerName":"Co","description":"y"}}]}`)
 	f := &wfaFake{pages: map[int][]byte{1: body}}
 	jobs, err := fastWFA(f).Fetch(context.Background(), CompanyEntry{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "2" {
-		t.Errorf("jobs = %+v", jobs)
+	if len(jobs) != 2 || !jobs[0].SeenRefresh || jobs[0].ExternalID != "1" || jobs[1].ExternalID != "2" || jobs[1].SeenRefresh {
+		t.Errorf("jobs = %+v, want row 1 refreshed by identity and row 2 stored", jobs)
 	}
 }
 

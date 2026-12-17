@@ -140,7 +140,11 @@ func (s workforceaustralia) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, e
 			listed[v.VacancyID] = true
 			j, ok := v.job()
 			if !ok {
+				// Listed but unusable (no title, employer or body): it is still observed, so a
+				// stored copy is refreshed by identity rather than left to the unseen sweep.
 				skipped++
+				id := strconv.FormatInt(v.VacancyID, 10)
+				jobs = append(jobs, Job{ExternalID: id, URL: wfaBase + "/individuals/jobs/details/" + id, SeenRefresh: true})
 				continue
 			}
 			jobs = append(jobs, j)
@@ -159,7 +163,7 @@ func (s workforceaustralia) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, e
 		return nil, fmt.Errorf("workforceaustralia: walk read %d of %d reported vacancies", len(listed), total)
 	}
 	if skipped > 0 {
-		log.Printf("workforceaustralia: %d of %d vacancies skipped for no title, employer or body", skipped, len(listed))
+		log.Printf("workforceaustralia: %d of %d vacancies listed without a title, employer or body: refreshed by identity, not stored", skipped, len(listed))
 	}
 	return jobs, nil
 }
