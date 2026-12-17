@@ -29,8 +29,12 @@ type getroFake struct {
 }
 
 func (f *getroFake) PostJSON(_ context.Context, _ string, body, v any) error {
-	page := body.(map[string]int)["page"]
-	return json.Unmarshal([]byte(f.pages[page]), v)
+	req := body.(map[string]int)
+	// The live API answers a hits_per_page above 50 with a 422.
+	if req["hits_per_page"] > 50 {
+		return &StatusError{Code: 422}
+	}
+	return json.Unmarshal([]byte(f.pages[req["page"]]), v)
 }
 
 func (f *getroFake) GetJSON(_ context.Context, _ string, v any) error {
