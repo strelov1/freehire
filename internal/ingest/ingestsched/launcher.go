@@ -224,7 +224,10 @@ func (l SystemdLauncher) execute(ctx context.Context, name string, args ...strin
 }
 
 // unitName is derived from the same provider string that selects the boards, which is the
-// structural form of the habr_career fix: there is no second spelling left to drift.
+// structural form of the habr_career fix: there is no second spelling left to drift. The
+// shard suffix comes from run.Shards, the count the run was CLAIMED with. Launch and
+// Finished must name one run the same way: a count recomputed between them would look a
+// running crawl up under a unit that never existed.
 func (l SystemdLauncher) unitName(run Run) string {
 	name := "freehire-ingest-run-" + run.Provider
 	if run.Shards > 1 {

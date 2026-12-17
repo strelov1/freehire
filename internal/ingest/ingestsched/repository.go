@@ -16,7 +16,10 @@ import (
 type Run struct {
 	Provider string
 	// Shard and Shards together are the `--shard=i/n` selector. Shards == 1 means the
-	// provider is crawled whole and no selector is passed at all.
+	// provider is crawled whole and no selector is passed at all. Shards is the count at
+	// CLAIM and travels with the run until it finishes, in-flight reads included: the unit's
+	// name is built from it, so the reaper must ask about the unit that was launched, not
+	// about one named from a count that changed since.
 	Shard      int
 	Shards     int
 	RunTimeout time.Duration
@@ -30,17 +33,20 @@ type Repository interface {
 	// Eligible lists every provider with a live board, each resolved against its
 	// override row if it has one. A provider with no row comes back on defaults.
 	Eligible(ctx context.Context) ([]Settings, error)
-	// Reconcile makes run state match the given settings: one row per shard, surplus
-	// shards dropped, and providers absent from the list forgotten entirely. A provider
-	// that could not be reconciled comes back in the returned slice rather than failing
-	// the call — one bad row must not stop the fleet.
-	Reconcile(ctx context.Context, settings []Settings) ([]Skipped, error)
+	// Reconcile makes run state match the schedule for the given providers: one row per
+	// shard, surplus shards dropped, and providers absent from the list forgotten
+	// entirely. The shard count is the schedule's AT THE MOMENT OF THE WRITE, read by the
+	// store itself, never a count carried from an earlier read. A provider that could not
+	// be reconciled comes back in the returned slice rather than failing the call — one
+	// bad row must not stop the fleet.
+	Reconcile(ctx context.Context, providers []string) ([]Skipped, error)
 	// InFlightRuns lists the claimed runs of ONE pool — heavy or light. The scheduler asks
 	// the service manager about each before counting it, because a transient unit that
 	// finished tells nobody — a plain count would include every run that ever succeeded,
 	// and that pool would saturate permanently. Split by pool (rather than returned whole
 	// and classified by the caller) because a provider's heavy status can rest on
-	// ingest_schedule.heavy, which only the query can see without a second round trip.
+	// ingest_schedule.heavy, which only the query can see without a second round trip. A
+	// run's Shards, and so its pool, are the ones it was claimed with.
 	InFlightRuns(ctx context.Context, heavy bool) ([]Run, error)
 	// Claim takes up to limit due runs from ONE pool — heavy or light — and marks them
 	// started. The two pools are budgeted independently, so the scheduler calls this twice
@@ -150,43 +156,56 @@ func overrideFrom(row db.ListSchedulableProvidersRow) *Override {
 	}
 }
 
-// Reconcile makes run state match settings, one provider at a time.
+// Reconcile makes run state match the schedule, one provider at a time.
+//
+// It takes the providers, not their Settings, on purpose: a tick reads its settings once,
+// when it starts, so the shard count in them can be older than the schedule by the time
+// this runs, and a stale count written here deletes rows an operator just seeded (or
+// recreates rows just dropped). Both statements read the count from ingest_schedule
+// themselves, so no snapshot's count can reach a write.
 //
 // A provider whose reconcile fails is REPORTED and stepped over, not returned as the whole
 // call's error. The per-provider timers this replaces had that isolation for free, and
-// giving it up would mean one bad row — a lock timeout, a shard count nobody bounded —
-// stops every provider on every tick until somebody finds it.
+// giving it up would mean one bad row — a lock timeout — stops every provider on every tick
+// until somebody finds it.
 //
 // A failed provider still counts as PRESENT for the departed-provider delete below. Its
 // rows are not what failed, and dropping them would turn a transient error into a lost
 // stagger and a lost run history.
-func (r *QueriesRepository) Reconcile(ctx context.Context, settings []Settings) ([]Skipped, error) {
-	providers := make([]string, 0, len(settings))
+func (r *QueriesRepository) Reconcile(ctx context.Context, providers []string) ([]Skipped, error) {
 	var failed []Skipped
 
-	for _, s := range settings {
-		providers = append(providers, s.Provider)
-		if err := r.reconcileOne(ctx, s); err != nil {
-			failed = append(failed, Skipped{s.Provider, err.Error()})
+	for _, provider := range providers {
+		if err := r.reconcileOne(ctx, provider); err != nil {
+			failed = append(failed, Skipped{provider, err.Error()})
 		}
 	}
 
+	// A nil slice reaches Postgres as NULL, and `provider <> ALL (NULL)` is NULL for every
+	// row: nothing would be forgotten. An empty list must forget every provider, so it goes
+	// down as an empty array.
+	if providers == nil {
+		providers = []string{}
+	}
 	if err := r.q.DeleteRunStateForUnlistedProviders(ctx, providers); err != nil {
 		return failed, fmt.Errorf("forget departed providers: %w", err)
 	}
 	return failed, nil
 }
 
-func (r *QueriesRepository) reconcileOne(ctx context.Context, s Settings) error {
+func (r *QueriesRepository) reconcileOne(ctx context.Context, provider string) error {
+	// DefaultShards is what a provider with no ingest_schedule row is scheduled on; it is
+	// passed in, not written into the statements, so the fleet's shape is stated in this
+	// package alone (see SaveOverride).
 	if err := r.q.EnsureRunStateShards(ctx, db.EnsureRunStateShardsParams{
-		Provider: s.Provider,
-		Shards:   toInt32(s.Shards, 1, maxShardOrdinal),
+		Provider:      provider,
+		DefaultShards: DefaultShards,
 	}); err != nil {
 		return fmt.Errorf("ensure shards: %w", err)
 	}
 	if err := r.q.DeleteSurplusRunStateShards(ctx, db.DeleteSurplusRunStateShardsParams{
-		Provider: s.Provider,
-		Shards:   toInt32(s.Shards, 1, maxShardOrdinal),
+		Provider:      provider,
+		DefaultShards: DefaultShards,
 	}); err != nil {
 		return fmt.Errorf("drop surplus shards: %w", err)
 	}
@@ -201,6 +220,7 @@ func (r *QueriesRepository) Claim(ctx context.Context, heavy bool, limit int, gr
 	if heavy {
 		rows, err := r.q.ClaimDueHeavyRuns(ctx, db.ClaimDueHeavyRunsParams{
 			DefaultCadenceSec: seconds(DefaultCadence),
+			DefaultShards:     DefaultShards,
 			DefaultTimeoutSec: seconds(DefaultRunTimeout),
 			GraceSec:          seconds(grace),
 			MaxRuns:           toInt32(limit, 0, maxRuns),
@@ -222,6 +242,7 @@ func (r *QueriesRepository) Claim(ctx context.Context, heavy bool, limit int, gr
 
 	rows, err := r.q.ClaimDueLightRuns(ctx, db.ClaimDueLightRunsParams{
 		DefaultCadenceSec: seconds(DefaultCadence),
+		DefaultShards:     DefaultShards,
 		DefaultTimeoutSec: seconds(DefaultRunTimeout),
 		GraceSec:          seconds(grace),
 		MaxRuns:           toInt32(limit, 0, maxRuns),
@@ -282,6 +303,7 @@ func (r *QueriesRepository) PreviewDue(ctx context.Context, heavy bool, limit in
 
 	if heavy {
 		rows, err := r.q.PreviewDueHeavyRuns(ctx, db.PreviewDueHeavyRunsParams{
+			DefaultShards:     DefaultShards,
 			DefaultTimeoutSec: seconds(DefaultRunTimeout),
 			GraceSec:          seconds(grace),
 			MaxRuns:           toInt32(limit, 0, maxRuns),
@@ -302,6 +324,7 @@ func (r *QueriesRepository) PreviewDue(ctx context.Context, heavy bool, limit in
 	}
 
 	rows, err := r.q.PreviewDueLightRuns(ctx, db.PreviewDueLightRunsParams{
+		DefaultShards:     DefaultShards,
 		DefaultTimeoutSec: seconds(DefaultRunTimeout),
 		GraceSec:          seconds(grace),
 		MaxRuns:           toInt32(limit, 0, maxRuns),

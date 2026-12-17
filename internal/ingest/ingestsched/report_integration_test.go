@@ -136,10 +136,7 @@ func TestReportShowsRunStateSeparatelyFromTheIntendedShardCount(t *testing.T) {
 		t.Errorf("ShardsInState = %d before any reconcile, want 0", got.ShardsInState)
 	}
 
-	settings := Effective("workday", &Override{
-		Provider: "workday", Shards: 6, Cadence: time.Hour, RunTimeout: DefaultRunTimeout, Enabled: true,
-	})
-	if _, err := repo.Reconcile(ctx, []Settings{settings}); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{"workday"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
@@ -159,7 +156,7 @@ func TestReportCarriesTheLastRunOutcome(t *testing.T) {
 	ctx := context.Background()
 	addBoard(t, pool, "greenhouse", "acme")
 	manage(t, pool, "greenhouse")
-	if _, err := repo.Reconcile(ctx, []Settings{Effective("greenhouse", nil)}); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{"greenhouse"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 

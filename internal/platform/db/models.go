@@ -1032,6 +1032,8 @@ type IngestRunState struct {
 	LastFinishedAt pgtype.Timestamptz `json:"last_finished_at"`
 	LastExitCode   pgtype.Int4        `json:"last_exit_code"`
 	LastError      pgtype.Text        `json:"last_error"`
+	// The shard count the current claim was launched with: the unit name and the --shard=i/n selector come from it, and the in-flight queries read it back instead of recounting. NULL while the row is unclaimed.
+	ClaimedShards pgtype.Int4 `json:"claimed_shards"`
 }
 
 // Per-provider ingest scheduling OVERRIDES. The roster is boards; a provider absent from this table is scheduled on the column defaults. enabled=false requires a disabled_reason. managed is rollout-only and is dropped once every provider is cut over — see openspec/changes/ingest-scheduler-in-db/tasks.md task 8.5.

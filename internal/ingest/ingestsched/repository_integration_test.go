@@ -65,6 +65,19 @@ func markHeavy(t *testing.T, pool *pgxpool.Pool, provider string) {
 	}
 }
 
+// setShards writes a provider's shard count the way an operator does: onto its
+// ingest_schedule row, which is what Reconcile reads. Settings no longer carry the count
+// into a reconcile, so a test that wants N rows has to say so here.
+func setShards(t *testing.T, pool *pgxpool.Pool, provider string, shards int) {
+	t.Helper()
+	_, err := pool.Exec(context.Background(),
+		`INSERT INTO ingest_schedule (provider, shards) VALUES ($1, $2)
+		 ON CONFLICT (provider) DO UPDATE SET shards = $2`, provider, shards)
+	if err != nil {
+		t.Fatalf("set %s to %d shards: %v", provider, shards, err)
+	}
+}
+
 func settingsFor(t *testing.T, repo *QueriesRepository, provider string) Settings {
 	t.Helper()
 	all, err := repo.Eligible(context.Background())
@@ -167,11 +180,8 @@ func TestReconcileMaterialisesOneRowPerShard(t *testing.T) {
 	ctx := context.Background()
 	addBoard(t, pool, "workday", "acme")
 
-	settings := Effective("workday", &Override{
-		Provider: "workday", Shards: 6, Cadence: 6 * time.Hour,
-		RunTimeout: DefaultRunTimeout, Enabled: true,
-	})
-	if _, err := repo.Reconcile(ctx, []Settings{settings}); err != nil {
+	setShards(t, pool, "workday", 6)
+	if _, err := repo.Reconcile(ctx, []string{"workday"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
@@ -188,17 +198,14 @@ func TestReconcileKeepsExistingDueTimesWhenShardsChange(t *testing.T) {
 	ctx := context.Background()
 	addBoard(t, pool, "join", "acme")
 
-	four := Effective("join", &Override{
-		Provider: "join", Shards: 4, Cadence: time.Hour, RunTimeout: DefaultRunTimeout, Enabled: true,
-	})
-	if _, err := repo.Reconcile(ctx, []Settings{four}); err != nil {
+	setShards(t, pool, "join", 4)
+	if _, err := repo.Reconcile(ctx, []string{"join"}); err != nil {
 		t.Fatalf("Reconcile 4: %v", err)
 	}
 	before := dueAt(t, pool, "join", 2)
 
-	five := four
-	five.Shards = 5
-	if _, err := repo.Reconcile(ctx, []Settings{five}); err != nil {
+	setShards(t, pool, "join", 5)
+	if _, err := repo.Reconcile(ctx, []string{"join"}); err != nil {
 		t.Fatalf("Reconcile 5: %v", err)
 	}
 
@@ -216,19 +223,16 @@ func TestReconcileDropsSurplusShardsAndDepartedProviders(t *testing.T) {
 	addBoard(t, pool, "paylocity", "acme")
 	addBoard(t, pool, "greenhouse", "globex")
 
-	wide := Effective("paylocity", &Override{
-		Provider: "paylocity", Shards: 24, Cadence: time.Hour, RunTimeout: DefaultRunTimeout, Enabled: true,
-	})
-	if _, err := repo.Reconcile(ctx, []Settings{wide, Effective("greenhouse", nil)}); err != nil {
+	setShards(t, pool, "paylocity", 24)
+	if _, err := repo.Reconcile(ctx, []string{"paylocity", "greenhouse"}); err != nil {
 		t.Fatalf("Reconcile wide: %v", err)
 	}
 
-	narrow := wide
-	narrow.Shards = 12
+	setShards(t, pool, "paylocity", 12)
 	// greenhouse is left out of this call: its boards were all retired, so it is no longer
 	// eligible and its run state must go with it. Under the script this replaced, its timer
 	// would have survived forever.
-	if _, err := repo.Reconcile(ctx, []Settings{narrow}); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
 		t.Fatalf("Reconcile narrow: %v", err)
 	}
 
@@ -246,7 +250,7 @@ func TestClaimTakesOnlyDueRunsAndAdvancesFromNow(t *testing.T) {
 	addBoard(t, pool, "greenhouse", "acme")
 	manage(t, pool, "greenhouse")
 
-	if _, err := repo.Reconcile(ctx, []Settings{Effective("greenhouse", nil)}); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{"greenhouse"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
@@ -282,7 +286,7 @@ func TestClaimAdvancesFromNowNotFromTheMissedDueTime(t *testing.T) {
 	ctx := context.Background()
 	addBoard(t, pool, "greenhouse", "acme")
 	manage(t, pool, "greenhouse")
-	if _, err := repo.Reconcile(ctx, []Settings{Effective("greenhouse", nil)}); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{"greenhouse"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 	_, err := pool.Exec(ctx,
@@ -306,7 +310,7 @@ func TestClaimReclaimsARunThatOutlivedItsTimeoutPlusGrace(t *testing.T) {
 	ctx := context.Background()
 	addBoard(t, pool, "greenhouse", "acme")
 	manage(t, pool, "greenhouse")
-	if _, err := repo.Reconcile(ctx, []Settings{Effective("greenhouse", nil)}); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{"greenhouse"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 	if _, err := repo.Claim(ctx, false, 10, time.Minute); err != nil {
@@ -347,11 +351,8 @@ func TestClaimRespectsItsLimit(t *testing.T) {
 	ctx := context.Background()
 	addBoard(t, pool, "paylocity", "acme")
 	manage(t, pool, "paylocity")
-
-	wide := Effective("paylocity", &Override{
-		Provider: "paylocity", Shards: 24, Cadence: time.Hour, RunTimeout: DefaultRunTimeout, Enabled: true,
-	})
-	if _, err := repo.Reconcile(ctx, []Settings{wide}); err != nil {
+	setShards(t, pool, "paylocity", 24)
+	if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
@@ -380,7 +381,7 @@ func TestConcurrentClaimsNeverTakeTheSameRunTwice(t *testing.T) {
 	ctx := context.Background()
 	addBoard(t, pool, "greenhouse", "acme")
 	manage(t, pool, "greenhouse")
-	if _, err := repo.Reconcile(ctx, []Settings{Effective("greenhouse", nil)}); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{"greenhouse"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
@@ -431,7 +432,7 @@ func TestADisabledProviderIsNotScheduledAndItsStateIsDropped(t *testing.T) {
 	if !on.Schedulable() {
 		t.Fatal("an enabled, managed provider must be schedulable")
 	}
-	if _, err := repo.Reconcile(ctx, []Settings{on}); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{on.Provider}); err != nil {
 		t.Fatalf("Reconcile on: %v", err)
 	}
 	if got := shardsInState(t, pool, "greenhouse"); len(got) != 1 {
@@ -468,11 +469,8 @@ func TestInFlightCountsClaimedRuns(t *testing.T) {
 	ctx := context.Background()
 	addBoard(t, pool, "paylocity", "acme")
 	manage(t, pool, "paylocity")
-
-	wide := Effective("paylocity", &Override{
-		Provider: "paylocity", Shards: 4, Cadence: time.Hour, RunTimeout: DefaultRunTimeout, Enabled: true,
-	})
-	if _, err := repo.Reconcile(ctx, []Settings{wide}); err != nil {
+	setShards(t, pool, "paylocity", 4)
+	if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
@@ -498,7 +496,7 @@ func TestRecordFinishClearsTheClaimAndStoresTheOutcome(t *testing.T) {
 	ctx := context.Background()
 	addBoard(t, pool, "greenhouse", "acme")
 	manage(t, pool, "greenhouse")
-	if _, err := repo.Reconcile(ctx, []Settings{Effective("greenhouse", nil)}); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{"greenhouse"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 	if _, err := repo.Claim(ctx, false, 10, time.Minute); err != nil {
@@ -547,19 +545,19 @@ func TestSchedulerClaimsIndependentBudgetsPerPool(t *testing.T) {
 	heavyProviders := []string{"paylocity", "workday", "oracle"}
 	lightProviders := []string{"greenhouse", "lever", "ashby"}
 
-	var settings []Settings
+	var providers []string
 	for _, p := range heavyProviders {
 		addBoard(t, pool, p, "acme")
 		manage(t, pool, p)
 		markHeavy(t, pool, p)
-		settings = append(settings, Effective(p, nil))
+		providers = append(providers, p)
 	}
 	for _, p := range lightProviders {
 		addBoard(t, pool, p, "acme")
 		manage(t, pool, p)
-		settings = append(settings, Effective(p, nil))
+		providers = append(providers, p)
 	}
-	if _, err := repo.Reconcile(ctx, settings); err != nil {
+	if _, err := repo.Reconcile(ctx, providers); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
