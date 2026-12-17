@@ -7,7 +7,9 @@
 //     "Krka, tovarna zdravil, d.d., Novo mesto" beside "Krka". Approving it does what
 //     cmd/merge-companies does for a curated pair. It records a company_slug_aliases row so
 //     ingest files the retiring spelling's next posting under the canon and the old URL 301s,
-//     then moves the retiring slug's jobs. The difference is who made the judgement.
+//     then moves the retiring slug's jobs. The difference is who made the judgement: a person
+//     decided the source named the wrong employer, so the moved jobs also take the canon's
+//     display name and are queued for search (cmd/merge-companies leaves jobs.company alone).
 //   - KindSubsidiary: two DIFFERENT employers, one owned by the other (Novartis Slovenija
 //     under Novartis). Nothing moves. The pair is linked in company_parents, so each page
 //     names the other while keeping its own jobs, URL and name.
@@ -306,10 +308,15 @@ func apply(ctx context.Context, q *db.Queries, kind Kind, slug, name, target str
 	return companymerge.Retire(ctx, q, slug, target, foldedKey(slug, name), aliasReason)
 }
 
-// move re-keys the retiring slug's jobs onto the canon and reconciles the companies rows,
-// as cmd/merge-companies does. The search index catches up on the scheduled reindex.
+// move re-keys the retiring slug's jobs onto the canon, renames them to the canon's display
+// name and queues them for search (the package doc says why), then reconciles the companies
+// rows.
 func (s *Service) move(ctx context.Context, alias, canon string) (int64, error) {
-	moved, err := companymerge.MoveJobs(ctx, companymerge.Rekey(s.q), alias, canon, companymerge.Chunk)
+	target, err := company(ctx, s.q, canon)
+	if err != nil {
+		return 0, err
+	}
+	moved, err := companymerge.MoveJobs(ctx, companymerge.RekeyRenaming(s.q, target.Name), alias, canon, companymerge.Chunk)
 	if err != nil {
 		return moved, err
 	}

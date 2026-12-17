@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/platform/json"
 
+	"github.com/strelov1/freehire/internal/ingest/pipeline"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
@@ -70,30 +71,32 @@ func (s *dbStore) RecordCompanyDescription(ctx context.Context, slug, name, desc
 	return nil
 }
 
-// CanonicalCompanySlugs implements pipeline.AliasLookup: for a batch of folded company slugs,
-// the canonical slug a merge elected for each employer that has one.
+// CanonicalCompanies implements pipeline.AliasLookup: for a batch of folded company slugs,
+// the canonical slug a merge elected for each employer that has one, and the display name a
+// moderator alias gives its postings.
 //
 // Read rather than written here, like ExistingExternalIDs — the store already owns the pool,
 // and the pipeline asks for this once per board run, not once per posting.
-func (s *dbStore) CanonicalCompanySlugs(ctx context.Context, foldedKeys []string) (map[string]string, error) {
+func (s *dbStore) CanonicalCompanies(ctx context.Context, foldedKeys []string) (map[string]pipeline.CanonicalCompany, error) {
 	rows, err := s.q.ResolveCompanySlugAliases(ctx, foldedKeys)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]string, len(rows))
+	out := make(map[string]pipeline.CanonicalCompany, len(rows))
 	for _, r := range rows {
 		// One canonical slug per folded key is the writer's invariant, not the schema's (see
-		// the query). Rows arrive ordered, so the first wins deterministically; a second,
-		// different one means two waves elected different winners for one employer, which
-		// would otherwise show up only as a company that keeps changing url.
+		// the query). Rows arrive ordered, a moderator row first within one canon, so the first
+		// wins deterministically and keeps a moderator's display name. A second, different slug
+		// means two waves elected different winners for one employer, which would otherwise show
+		// up only as a company that keeps changing url.
 		if prev, ok := out[r.FoldedKey]; ok {
-			if prev != r.CanonicalSlug {
+			if prev.Slug != r.CanonicalSlug {
 				log.Printf("ingest: company alias conflict: folded key %q maps to both %q and %q; using %q",
-					r.FoldedKey, prev, r.CanonicalSlug, prev)
+					r.FoldedKey, prev.Slug, r.CanonicalSlug, prev.Slug)
 			}
 			continue
 		}
-		out[r.FoldedKey] = r.CanonicalSlug
+		out[r.FoldedKey] = pipeline.CanonicalCompany{Slug: r.CanonicalSlug, Name: r.DisplayName}
 	}
 	return out, nil
 }

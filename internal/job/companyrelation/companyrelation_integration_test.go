@@ -53,6 +53,17 @@ func TestApproveSameMergesAndMovesTheJobs(t *testing.T) {
 	user := seed(t, pool)
 	s := New(pool)
 
+	// A closed job moves and is renamed too, but is not queued for search.
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug, closed_at)
+		 VALUES ('test', 'closed-1', 'https://example.test/c', 'Engineer', 'Krka, tovarna zdravil, d. d., Novo mesto',
+		         'krka-tovarna-zdravil-d-d-novo-mesto', 'closed-1', now())`); err != nil {
+		t.Fatalf("seed closed job: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `TRUNCATE search_outbox`); err != nil {
+		t.Fatalf("truncate outbox: %v", err)
+	}
+
 	p, err := s.Propose(ctx, user, Proposal{Kind: KindSame, CompanySlug: "krka-tovarna-zdravil-d-d-novo-mesto", TargetSlug: "krka"})
 	if err != nil {
 		t.Fatalf("propose: %v", err)
@@ -65,8 +76,24 @@ func TestApproveSameMergesAndMovesTheJobs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if d.MovedJobs != 2 {
-		t.Errorf("moved %d jobs, want 2", d.MovedJobs)
+	if d.MovedJobs != 3 {
+		t.Errorf("moved %d jobs, want 3", d.MovedJobs)
+	}
+	// Every moved row takes the canon's display name, and only the two open ones are queued.
+	var renamed, queued int
+	if err := pool.QueryRow(ctx,
+		`SELECT count(*) FROM jobs WHERE company_slug = 'krka' AND company = 'Krka' AND (external_id LIKE 'krka-tovarna%' OR external_id = 'closed-1')`).
+		Scan(&renamed); err != nil {
+		t.Fatal(err)
+	}
+	if renamed != 3 {
+		t.Errorf("%d moved jobs carry the canon's name, want 3", renamed)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM search_outbox`).Scan(&queued); err != nil {
+		t.Fatal(err)
+	}
+	if queued != 2 {
+		t.Errorf("%d jobs queued for search, want the 2 open ones", queued)
 	}
 
 	var canon, folded, reason string

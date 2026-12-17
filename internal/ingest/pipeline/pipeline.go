@@ -62,12 +62,22 @@ func (r Runner) fetchContext(ctx context.Context) (context.Context, context.Canc
 // Keys absent from the returned map have no canon and keep their derived slug. A lookup
 // failure is not fatal — see companyCanonical.
 type AliasLookup interface {
-	CanonicalCompanySlugs(ctx context.Context, foldedKeys []string) (map[string]string, error)
+	CanonicalCompanies(ctx context.Context, foldedKeys []string) (map[string]CanonicalCompany, error)
 }
 
-// companyCanonical maps a derived slug to its canonical employer. Nil keeps the derived slug.
+// CanonicalCompany is what the registry says a spelling really is: the canonical slug, and the
+// display name its postings should show. Name is empty for a rule-made alias, which keeps the
+// source's spelling, and when the canon has no companies row; it is set only when a moderator
+// decided the source named the wrong employer and the canon has a row.
+type CanonicalCompany struct {
+	Slug string
+	Name string
+}
+
+// companyCanonical maps a derived slug to its canonical employer; Slug is the derived slug
+// itself when the registry has nothing to say. Nil keeps the derived slug.
 // Buffered boards resolve one batch; streaming boards memoize each company as it arrives.
-type companyCanonical func(derivedSlug string) string
+type companyCanonical func(derivedSlug string) CanonicalCompany
 
 // resolveAll canonicalizes and deduplicates the company scope a stale sweep must withhold.
 // It rewrites the caller-owned derived slice in place.
@@ -83,7 +93,7 @@ func canonicalOf(c companyCanonical, derived string) string {
 	if c == nil {
 		return derived
 	}
-	return c(derived)
+	return c(derived).Slug
 }
 
 // Run ingests every configured board and returns the stats per provider. It returns an

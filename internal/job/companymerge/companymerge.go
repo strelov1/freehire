@@ -54,6 +54,21 @@ func Rekey(q *db.Queries) RekeyFunc {
 	}
 }
 
+// RekeyRenaming is the RekeyFunc for a moderator's approval: the moved rows also take name (the
+// canon's display name) and the open, canonical, public ones are queued for search. A rule-made
+// merge (Rekey) leaves jobs.company alone and queues nothing.
+func RekeyRenaming(q *db.Queries, name string) RekeyFunc {
+	return func(ctx context.Context, alias, canonical string, chunk int) (int64, error) {
+		ids, err := q.RekeyAndRenameCompanySlugChunk(ctx, db.RekeyAndRenameCompanySlugChunkParams{
+			CanonicalSlug: canonical,
+			AliasSlug:     alias,
+			Name:          name,
+			ChunkSize:     int32(chunk), //nolint:gosec // chunk is Chunk (500), far below MaxInt32
+		})
+		return int64(len(ids)), err
+	}
+}
+
 // MoveJobs drains alias's jobs onto canonical, a chunk at a time. Moved rows leave the set,
 // so a re-run moves nothing and a stopped run resumes. It stops between chunks when ctx ends;
 // what moved is committed.
