@@ -25,7 +25,10 @@ type eightyFake struct {
 	files   map[string]string
 	home    string
 	failAll bool
-	nbHits  int // when set, overrides the unfiltered answer's nbHits (a larger index)
+	// driftAfterFirst, when set, is the nbHits every later unfiltered page-0 query reports.
+	driftAfterFirst int
+	unfilteredSeen  int
+	nbHits          int // when set, overrides the unfiltered answer's nbHits (a larger index)
 }
 
 func (f *eightyFake) GetText(_ context.Context, u string) (string, error) {
@@ -62,6 +65,12 @@ func (f *eightyFake) PostJSONWithHeaders(_ context.Context, u string, headers ma
 	b, err := os.ReadFile("testdata/eightythousandhours/" + name) //nolint:gosec // fixture name from the test table
 	if err != nil {
 		f.t.Fatal(err)
+	}
+	if filter == "" && page == 0 {
+		f.unfilteredSeen++
+		if f.driftAfterFirst > 0 && f.unfilteredSeen > 1 {
+			f.nbHits = f.driftAfterFirst
+		}
 	}
 	if filter == "" && f.nbHits > 0 {
 		var raw map[string]any
@@ -173,8 +182,8 @@ func TestEightyThousandHoursPartitionsAnIndexPastTheCap(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3", len(jobs))
 	}
-	if len(f.queries) != 4 {
-		t.Errorf("%d queries, want 1 unfiltered + 3 role-type slices", len(f.queries))
+	if len(f.queries) != 5 {
+		t.Errorf("%d queries, want 1 unfiltered + 3 role-type slices + the closing count", len(f.queries))
 	}
 }
 
@@ -239,8 +248,8 @@ func TestEightyThousandHoursReadsEveryPageOfAQuery(t *testing.T) {
 	for _, q := range f.queries {
 		pages = append(pages, q["page"].(int))
 	}
-	if !slices.Equal(pages, []int{0, 1, 2}) {
-		t.Errorf("pages requested = %v, want [0 1 2]", pages)
+	if !slices.Equal(pages, []int{0, 1, 2, 0}) { // the last is the closing count
+		t.Errorf("pages requested = %v, want [0 1 2 0]", pages)
 	}
 	if len(jobs) != 3 { // five records, the evergreen list and the course are not postings
 		t.Errorf("got %d jobs, want 3 from pages 0-2", len(jobs))
@@ -264,5 +273,37 @@ func TestEightyThousandHoursMarksARecordMissingItsTitleUnreadable(t *testing.T) 
 	}
 	if len(jobs) != 2 || !slices.Equal(unreadable, []string{"99999"}) {
 		t.Errorf("jobs=%d unreadable=%v", len(jobs), unreadable)
+	}
+}
+
+// The index counts differently after the walk than before: the partitions may not be one
+// consistent listing, so the run fails rather than claim the whole catalogue.
+func TestEightyThousandHoursFailsWhenTheIndexChangesDuringTheWalk(t *testing.T) {
+	f := newEightyFake(t)
+	f.driftAfterFirst = 6
+	if _, err := eightyAdapter(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Error("a run whose index count moved during the walk reported success")
+	}
+}
+
+// An expired record with a hole in it is not worth a marker: it is gone either way.
+func TestEightyThousandHoursDoesNotMarkAnExpiredRecordUnreadable(t *testing.T) {
+	now := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	past, future := now.Add(-48*time.Hour).Unix(), now.Add(48*time.Hour).Unix()
+	for _, h := range []eightyHit{
+		{ObjectID: "1", CompanyName: "Acme", ClosesAt: &past},
+		{ObjectID: "2", Title: "Role", ClosesAt: &past},
+	} {
+		if h.unreadable(now) {
+			t.Errorf("%s: an expired record was marked unreadable", h.ObjectID)
+		}
+	}
+	for _, h := range []eightyHit{
+		{ObjectID: "3", CompanyName: "Acme", ClosesAt: &future},
+		{ObjectID: "4", Title: "Role"},
+	} {
+		if !h.unreadable(now) {
+			t.Errorf("%s: an open record with a hole was not marked unreadable", h.ObjectID)
+		}
 	}
 }

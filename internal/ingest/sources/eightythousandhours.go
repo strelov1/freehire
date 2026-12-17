@@ -246,6 +246,16 @@ func (s eightythousandhours) list(ctx context.Context) ([]eightyHit, error) {
 	if len(out) < first.NbHits {
 		return nil, fmt.Errorf("eightythousandhours: read %d of the index's %d postings", len(out), first.NbHits)
 	}
+	// A record can change role type, or a new one arrive, while the partitions are read, which would
+	// let a gap in one partition be filled by a stranger in another: the index must still count what
+	// it counted when the walk began, or the run is not proven complete.
+	after, err := w.query(ctx, 0, "", false)
+	if err != nil {
+		return nil, err
+	}
+	if after.NbHits != first.NbHits {
+		return nil, fmt.Errorf("eightythousandhours: the index changed from %d to %d postings during the walk", first.NbHits, after.NbHits)
+	}
 	return out, nil
 }
 
@@ -260,7 +270,7 @@ func (s eightythousandhours) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, 
 	for _, h := range hits {
 		if job, ok := h.toJob(now); ok {
 			jobs = append(jobs, job)
-		} else if h.unreadable() {
+		} else if h.unreadable(now) {
 			// The index lists it but a field is missing: not a removal, so the sweep must not close it.
 			jobs = append(jobs, unreadableDetail(h.ObjectID, fmt.Sprintf(eightyJobURL, url.QueryEscape(h.ObjectID)), strings.TrimSpace(h.CompanyName)))
 		}
@@ -347,11 +357,27 @@ func eightyPostedAt(h eightyHit) *time.Time {
 
 // unreadable reports a record that would be a posting but for a missing title or employer: the
 // exclusions (evergreen, course or grant, closed) are decisions, this is a hole in the data.
-func (h eightyHit) unreadable() bool {
-	if h.ObjectID == "" || h.Evergreen || eightyNotAJob(h.TagsRoleType) {
+func (h eightyHit) unreadable(now time.Time) bool {
+	if h.ObjectID == "" || h.Evergreen || eightyNotAJob(h.TagsRoleType) || h.closed(now) {
 		return false
 	}
 	return strings.TrimSpace(h.Title) == "" || strings.TrimSpace(h.CompanyName) == ""
+}
+
+// closeDay is the calendar day (UTC) a record closes on, nil when it states none.
+func (h eightyHit) closeDay() *time.Time {
+	if h.ClosesAt == nil || *h.ClosesAt <= 0 {
+		return nil
+	}
+	y, m, d := time.Unix(*h.ClosesAt, 0).UTC().Date()
+	day := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	return &day
+}
+
+// closed reports a record whose closing day has passed.
+func (h eightyHit) closed(now time.Time) bool {
+	day := h.closeDay()
+	return day != nil && day.Before(now.UTC().Truncate(24*time.Hour))
 }
 
 // toJob maps a record, or reports false for one that is not a posting: a curated list page
@@ -361,14 +387,8 @@ func (h eightyHit) toJob(now time.Time) (Job, bool) {
 	if h.ObjectID == "" || title == "" || company == "" || h.Evergreen || eightyNotAJob(h.TagsRoleType) {
 		return Job{}, false
 	}
-	var deadline *time.Time
-	if h.ClosesAt != nil && *h.ClosesAt > 0 {
-		y, m, d := time.Unix(*h.ClosesAt, 0).UTC().Date()
-		day := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-		if day.Before(now.UTC().Truncate(24 * time.Hour)) {
-			return Job{}, false
-		}
-		deadline = &day
+	if h.closed(now) {
+		return Job{}, false
 	}
 	var countries []string
 	for _, c := range h.TagsCountry {
@@ -392,7 +412,7 @@ func (h eightyHit) toJob(now time.Time) (Job, bool) {
 		WorkMode:            workModeFromRemote(remote),
 		EmploymentType:      eightyEmploymentType(h.TagsRoleType),
 		PostedAt:            eightyPostedAt(h),
-		ApplicationDeadline: deadline,
+		ApplicationDeadline: h.closeDay(),
 	}
 	if target := eightyApplyURL(h.URLExternal); target != "" {
 		job.ApplyMethod, job.ExternalApplyURL = ApplyExternal, target
