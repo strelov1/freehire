@@ -1,0 +1,51 @@
+[
+ {
+  "_id": "6901f2c2de5ff0cd55000215",
+  "jobUrl": "Vertec-AG-Python-Entwickler-wmd",
+  "isPartner": false,
+  "isPaused": false,
+  "companyId": "68f925dd3fe4871c6281daff",
+  "applyQuestions": [],
+  "longitude": 9.99845932,
+  "latitude": 53.5481642,
+  "cityCategory": "Hamburg",
+  "logoImg": "vertec-ag-logo-1797345800863.jpg",
+  "activeFrom": "2026-12-15T00:00:00.000+01:00",
+  "companyWebsiteLink": "vertec.com",
+  "candidateContactWay": "Email",
+  "workplace": "hybrid",
+  "company": "Vertec AG",
+  "address": " Kleine Reichenstraße 5",
+  "actualCity": "Hamburg",
+  "postalCode": "20457 ",
+  "companyType": "Product",
+  "companySize": "50-200",
+  "hasVisaSponsorship": "No",
+  "language": "German",
+  "perkKeys": [
+   "weeksvacation6",
+   "beer",
+   "coffee"
+  ],
+  "name": "Python-Entwickler (w/m/d)",
+  "jobType": "Full-Time",
+  "expLevel": "Regular",
+  "annualSalaryFrom": 60000,
+  "annualSalaryTo": 80000,
+  "techCategory": "Python",
+  "technologies": [
+   "CRM",
+   "ERP",
+   "Python"
+  ],
+  "filterTags": [
+   "CRM",
+   "ERP",
+   "Excel"
+  ],
+  "metaCategory": "softwareeng",
+  "ba": "Yes",
+  "uploadedToBaOn": "2026-03-01T10:30:39.321Z",
+  "deletedFromBaOn": null
+ }
+]

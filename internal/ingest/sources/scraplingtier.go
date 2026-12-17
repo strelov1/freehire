@@ -264,6 +264,13 @@ var scraplingProviders = map[string]scraplingProvider{
 	"foundit": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewFoundit(f)
 	}},
+	// founditgulf.com is the same platform behind the same Akamai: from the crawl host the sitemap
+	// index, the two active-jobs files, robots.txt, the seeker page and the /job/ page all answer
+	// 403 to a plain client and 200 through the fetch service in `http` mode over the proxy, and
+	// 403 again without it (measured 2026-12-17).
+	"founditgulf": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewFounditGulf(f)
+	}},
 	// Only the posting pages. The first live run (2026-11-17, crawl host) was refused 1,460 of 1,500
 	// reads of the gateway's /job on every route (the Scrapling fetcher with and without the
 	// proxy, plain, plain over the proxy), while the posting page answers 200 through the fetcher
