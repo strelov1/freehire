@@ -23,6 +23,20 @@ func TestApplyPathPointsAtTheFormNotTheDescription(t *testing.T) {
 	}
 }
 
+func TestApplyPathPointsAtManatalsApplyPage(t *testing.T) {
+	// Manatal's posting page only links to its form, on the apply page beside it
+	// (applyform.ManatalFormURL), which is also the page its form is captured from.
+	row := openPostingRow()
+	row.Source = "manatal"
+	row.URL = "https://www.careers-page.com/example-tenant/job/W35YW87W"
+
+	path := projector().JobPosting(viewOf(row), capturedForm("manatal")).ApplyPaths[0]
+
+	if want := row.URL + "/apply"; path.URL != want {
+		t.Errorf("url = %q, want %q", path.URL, want)
+	}
+}
+
 func TestApplyPathLeavesOtherPlatformsAlone(t *testing.T) {
 	// Greenhouse serves the form on the posting page itself. Appending /apply there would
 	// invent a 404.

@@ -197,7 +197,7 @@
   const autoApplyQueue = new JobAutoApply(() => job);
   const autoApplyState = $derived(
     autoApplyButtonState(
-      job.source,
+      job.auto_apply_available === true,
       autoApplyQueue.overrideStatus ?? autoApplyQueue.callerStatus ?? job.auto_apply_status,
       applied,
       autoApplyQueue.isPro,

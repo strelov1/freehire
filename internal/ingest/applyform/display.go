@@ -68,6 +68,10 @@ var standardFieldIDs = map[string][]string{
 	"recruitee": {
 		"name", "email", "phone", "cv", "cover_letter", "photo", "salutation", "title",
 	},
+	// Manatal's built-in candidate fields every form opens with, and its résumé. Its
+	// "description" is not here: tenants relabel it ("Skills", "Motivation", "How did you hear
+	// about us?") as often as they leave it the cover letter, so it is whatever they asked.
+	"manatal": {"full_name", "email", "phone_number", "resume"},
 }
 
 // isStandard reports whether a field is one every application demands rather than
@@ -98,6 +102,10 @@ func isStandard(provider string, f Field) bool {
 		// everything else (name, email, phone, the uploads, the consent boxes) is the
 		// standard application. The same inverted marker as Lever and Workable.
 		return !strings.HasPrefix(f.ID, "candidate[answers_attributes][")
+	case "manatal":
+		// A social-profile link is the standard application's, as on Lever; Manatal gives it
+		// a numeric id, so the entry kind the mapper records says so.
+		return f.RawType == "social_media" || slices.Contains(standardFieldIDs[provider], f.ID)
 	}
 	if strings.HasPrefix(f.ID, "_systemfield_") {
 		return true
@@ -160,7 +168,10 @@ func (f Form) ForDisplay() Display {
 		// Teamtailor's is `candidate[consent_given…]` rather than `consent[`: one box is the
 		// privacy notice, the other an SMS opt-in whose paragraph is not something a candidate
 		// deciding whether to apply needs to read on the job page.
-		case strings.HasPrefix(field.ID, "consent[") || strings.HasPrefix(field.ID, "candidate[consent_given"):
+		//
+		// Manatal's is the terms-and-privacy box its page adds under the questions.
+		case strings.HasPrefix(field.ID, "consent[") || strings.HasPrefix(field.ID, "candidate[consent_given"),
+			f.Provider == "manatal" && field.ID == ManatalTermsID:
 			continue
 
 		// A control nothing could name cannot be described to anyone. It stays in the
