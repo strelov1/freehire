@@ -18,9 +18,11 @@ import (
 type getroFake struct {
 	pages      map[int]string    // page number -> search response JSON
 	label      string            // collection metadata label (board subdomain)
+	ownDomain  string            // collection metadata url (the network's own domain)
 	labelErr   bool              // metadata lookup fails
 	detailHTML map[string]string // job slug -> detail page HTML
 	detailErr  map[string]bool   // job slug -> detail fetch fails
+	deadHosts  map[string]bool   // host -> every detail page there fails (a /not-found redirect)
 	// The adapter fans its detail fetches out across a worker pool, so this recorder is
 	// written from several goroutines at once and needs the lock. The assertions read it
 	// after Fetch has joined the pool, which is already ordered.
@@ -41,7 +43,7 @@ func (f *getroFake) GetJSON(_ context.Context, _ string, v any) error {
 	if f.labelErr {
 		return errors.New("meta boom")
 	}
-	return json.Unmarshal([]byte(fmt.Sprintf(`{"data":{"attributes":{"label":%q}}}`, f.label)), v)
+	return json.Unmarshal([]byte(fmt.Sprintf(`{"data":{"attributes":{"label":%q,"url":%q}}}`, f.label, f.ownDomain)), v)
 }
 
 func (f *getroFake) GetHTML(_ context.Context, url string) (*html.Node, error) {
@@ -49,7 +51,8 @@ func (f *getroFake) GetHTML(_ context.Context, url string) (*html.Node, error) {
 	f.detailURLs = append(f.detailURLs, url)
 	f.mu.Unlock()
 	slug := url[strings.LastIndex(url, "/")+1:]
-	if f.detailErr[slug] {
+	host, _, _ := strings.Cut(strings.TrimPrefix(url, "https://"), "/")
+	if f.detailErr[slug] || f.deadHosts[host] {
 		return nil, errors.New("detail boom")
 	}
 	return html.Parse(strings.NewReader(f.detailHTML[slug]))
@@ -200,6 +203,110 @@ func TestGetroFetchNewDegradesWithoutLabel(t *testing.T) {
 	}
 	if len(fake.detailURLs) != 0 {
 		t.Errorf("detailURLs = %v, want none fetched without a label", fake.detailURLs)
+	}
+}
+
+// A network whose getro.com subdomain does not serve job pages (Techstars: techstars.getro.com
+// redirects them to /not-found) must be hydrated from its own domain, the metadata url.
+func TestGetroFetchNewFallsBackToNetworkDomain(t *testing.T) {
+	listing := fmt.Sprintf(`{"results":{"count":2,"jobs":[
+	  {"id":401,"slug":"401-a","title":"A","url":"https://x/401","organization":{"name":"Co","slug":"co"},"created_at":%d},
+	  {"id":402,"slug":"402-b","title":"B","url":"https://x/402","organization":{"name":"Co","slug":"co"},"created_at":%d}
+	]}}`, getroPostedEpoch, getroPostedEpoch)
+	fake := &getroFake{
+		pages:      map[int]string{0: listing},
+		label:      "techstars",
+		ownDomain:  "jobs.techstars.com",
+		deadHosts:  map[string]bool{"techstars.getro.com": true},
+		detailHTML: map[string]string{"401-a": getroDetailPage("<p>Role A</p>"), "402-b": getroDetailPage("<p>Role B</p>")},
+	}
+	jobs, err := NewGetro(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: "89"}, func(string) bool { return false })
+	if err != nil {
+		t.Fatalf("FetchNew: %v", err)
+	}
+	for _, j := range jobs {
+		if j.Description == "" {
+			t.Errorf("%s: empty description, want it hydrated from the network's own domain", j.ExternalID)
+		}
+	}
+	var served int
+	for _, u := range fake.detailURLs {
+		if strings.HasPrefix(u, "https://jobs.techstars.com/companies/co/jobs/") {
+			served++
+		}
+	}
+	if served != 2 {
+		t.Errorf("detailURLs = %v, want both pages fetched from jobs.techstars.com", fake.detailURLs)
+	}
+}
+
+// Once a host has served a page, later postings start there: the failing host costs a request
+// only until the first success, not one per posting.
+func TestGetroDetailPrefersTheHostThatServed(t *testing.T) {
+	fake := &getroFake{
+		deadHosts:  map[string]bool{"techstars.getro.com": true},
+		detailHTML: map[string]string{"1-a": getroDetailPage("<p>A</p>"), "2-b": getroDetailPage("<p>B</p>")},
+	}
+	s := getro{http: fake}
+	hosts := &getroDetailHosts{hosts: []string{"techstars.getro.com", "jobs.techstars.com"}}
+	for _, slug := range []string{"1-a", "2-b"} {
+		if _, ok := s.detail(context.Background(), hosts, getroPosting{Slug: slug}); !ok {
+			t.Fatalf("detail(%s) failed, want it served by jobs.techstars.com", slug)
+		}
+	}
+	want := []string{
+		"https://techstars.getro.com/companies/-/jobs/1-a",
+		"https://jobs.techstars.com/companies/-/jobs/1-a",
+		"https://jobs.techstars.com/companies/-/jobs/2-b",
+	}
+	if !slices.Equal(fake.detailURLs, want) {
+		t.Errorf("detailURLs = %v, want %v", fake.detailURLs, want)
+	}
+}
+
+// A network served on its getro.com subdomain keeps using it: the own domain is only a fallback,
+// because some networks list a domain that is not their job board (Founders Fund: foundersfund.com).
+func TestGetroFetchNewTriesTheSubdomainFirst(t *testing.T) {
+	listing := fmt.Sprintf(`{"results":{"count":1,"jobs":[
+	  {"id":501,"slug":"501-a","title":"A","url":"https://x/501","organization":{"name":"Co","slug":"co"},"created_at":%d}
+	]}}`, getroPostedEpoch)
+	fake := &getroFake{
+		pages:      map[int]string{0: listing},
+		label:      "foundersfund",
+		ownDomain:  "https://foundersfund.com/",
+		detailHTML: map[string]string{"501-a": getroDetailPage("<p>Role</p>")},
+	}
+	if _, err := NewGetro(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: "13095"}, func(string) bool { return false }); err != nil {
+		t.Fatalf("FetchNew: %v", err)
+	}
+	want := []string{"https://foundersfund.getro.com/companies/co/jobs/501-a"}
+	if !slices.Equal(fake.detailURLs, want) {
+		t.Errorf("detailURLs = %v, want only the getro.com subdomain %v", fake.detailURLs, want)
+	}
+}
+
+func TestGetroHost(t *testing.T) {
+	for raw, want := range map[string]string{
+		"jobs.techstars.com":        "jobs.techstars.com",
+		"https://Jobs.Hub71.com/":   "jobs.hub71.com",
+		"portfoliojobs.tcv.com/x?y": "portfoliojobs.tcv.com",
+		"":                          "",
+		"localhost":                 "",
+		"user@evil.example":         "",
+		"jobs.example.com:8443":     "",
+	} {
+		if got := getroHost(raw); got != want {
+			t.Errorf("getroHost(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+// The metadata url is skipped when it names the subdomain already tried (jobsinvc.getro.com).
+func TestGetroDetailHostsDedupesTheSubdomain(t *testing.T) {
+	fake := &getroFake{label: "jobsinvc", ownDomain: "jobsinvc.getro.com"}
+	h := getro{http: fake}.detailHosts(context.Background(), "15272")
+	if want := []string{"jobsinvc.getro.com"}; h == nil || !slices.Equal(h.hosts, want) {
+		t.Fatalf("hosts = %v, want %v", h, want)
 	}
 }
 
