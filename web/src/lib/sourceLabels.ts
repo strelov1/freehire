@@ -200,6 +200,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   jobkorea: 'JobKorea',
   kariyernet: 'Kariyer.net',
   karriereat: 'karriere.at',
+  workforceaustralia: 'Workforce Australia',
   itjobs: 'ITJobs.pt',
   feinaactiva: 'Feina Activa',
   mojedelo: 'MojeDelo',

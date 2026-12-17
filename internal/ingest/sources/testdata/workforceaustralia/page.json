@@ -1,0 +1,322 @@
+{
+ "totalCount": 5,
+ "pageNumber": 1,
+ "pageSize": 100,
+ "results": [
+  {
+   "score": 2.0,
+   "result": {
+    "contractType": null,
+    "creationDate": "2026-12-17T03:43:58.107",
+    "description": "Full-time Cabinet Maker position available in Malaga WA 6090\n\n3 Stand-out Bullet Points:\n\u2022\tSalary: from $79,423 to $85,000 plus superannuation\n\u2022\tFull-time, ongoing position with an established cabinet-making business\n\u2022\tWork on a range of custom residential and commercial cabinetry projects\n\nPosition Overview\nSTREAMLINE CABINETS is seeking an experienced Cabinet Maker to join it",
+    "displayFromDate": "2026-12-17T00:00:00",
+    "employerId": "REDACTED",
+    "employerName": "11 Recruitment Pty Ltd",
+    "expiryDate": "2027-01-18T11:00:00",
+    "howToApplyCode": "APTR",
+    "industry": {
+     "code": "137",
+     "label": "Trades"
+    },
+    "isApplyOnlineJob": true,
+    "isExternalJob": false,
+    "isFavourite": false,
+    "isIndigenousJob": false,
+    "isNewJob": true,
+    "jobType": {
+     "code": "H",
+     "label": "Normal position"
+    },
+    "latitude": "-31.85854232000",
+    "location": {
+     "code": "81ESTS",
+     "label": "WA - Perth - Eastern Suburbs "
+    },
+    "longitude": "115.89436254",
+    "modifiedDate": "2026-12-17T03:43:58.107",
+    "occupation": {
+     "code": "3941",
+     "label": "Cabinetmakers"
+    },
+    "organisation": {
+     "code": "INET",
+     "label": "Internet Business"
+    },
+    "positionsAvailable": 1,
+    "postCode": "6090",
+    "salary": {
+     "code": "SLNS",
+     "label": "Not Specified"
+    },
+    "site": {
+     "code": "NETV",
+     "label": "Internet Vacancies"
+    },
+    "state": "WA",
+    "suburb": "MALAGA",
+    "tenure": {
+     "code": "P",
+     "label": "Permanent position"
+    },
+    "title": "Cabinet Maker",
+    "vacancyId": 2356261219,
+    "workType": {
+     "code": "F",
+     "label": "Full time position"
+    }
+   }
+  },
+  {
+   "score": 2.0,
+   "result": {
+    "contractType": null,
+    "creationDate": "2026-12-16T08:59:34.78",
+    "description": "Position: Cook\nType: Full-time, Permanent\nEmployer: Matt & Sam Company Pty Ltd trading as Ariel's Wollongong Station\nLocation: Wollongong Station Precinct, Wollongong NSW 2500\nSalary: $75,000 \u2013 $85,000 per annum plus superannuation\n\nAbout the Business\nAriel's Wollongong Station is a busy caf\u00e9 in the Wollongong Station Precinct. It is part of the Ariel's Coffee network of local ",
+    "displayFromDate": "2026-12-17T00:00:00",
+    "employerId": "REDACTED",
+    "employerName": "Zeolla Solutions",
+    "expiryDate": "2027-01-17T11:00:00",
+    "howToApplyCode": "APTR",
+    "industry": {
+     "code": "124",
+     "label": "Hospitality"
+    },
+    "isApplyOnlineJob": true,
+    "isExternalJob": false,
+    "isFavourite": false,
+    "isIndigenousJob": false,
+    "isNewJob": false,
+    "jobType": {
+     "code": "H",
+     "label": "Normal position"
+    },
+    "latitude": "-34.42778524999",
+    "location": {
+     "code": "29ILSH",
+     "label": "NSW - Regional - Illawarra Shoalhaven"
+    },
+    "longitude": "150.89307932",
+    "modifiedDate": "2026-12-17T22:05:41.75",
+    "occupation": {
+     "code": "3514",
+     "label": "Cooks"
+    },
+    "organisation": {
+     "code": "INET",
+     "label": "Internet Business"
+    },
+    "positionsAvailable": 1,
+    "postCode": "2500",
+    "salary": {
+     "code": "SLL4",
+     "label": "$80,001 - $100,000"
+    },
+    "site": {
+     "code": "NETV",
+     "label": "Internet Vacancies"
+    },
+    "state": "NSW",
+    "suburb": "WOLLONGONG",
+    "tenure": {
+     "code": "P",
+     "label": "Permanent position"
+    },
+    "title": "Cook",
+    "vacancyId": 2356251407,
+    "workType": {
+     "code": "F",
+     "label": "Full time position"
+    }
+   }
+  },
+  {
+   "score": 2.0,
+   "result": {
+    "contractType": null,
+    "creationDate": "2026-12-16T18:08:08.007",
+    "description": "Automotive Window Tinter \u2013 Full-Time\nPay: $35.00 \u2013 $40.00 per hour, depending on experience\nEmployment Type: Full-Time, Permanent\nHours: Minimum 80 hours per fortnight\nLocations:\n\u2022\tSydney\n\u2022\tWollongong\n\u2022\tNewcastle\nAbout the Role\nInstant Windscreens & Tinting is seeking experienced Automotive Window Tinters (Autoglazier \u2013 ANZSCO 899412) to join our growing team in permanent, full",
+    "displayFromDate": "2026-12-17T00:00:00",
+    "employerId": "REDACTED",
+    "employerName": "Instant Windscreens",
+    "expiryDate": "2027-01-17T11:00:00",
+    "howToApplyCode": "APTR",
+    "industry": {
+     "code": "137",
+     "label": "Trades"
+    },
+    "isApplyOnlineJob": true,
+    "isExternalJob": false,
+    "isFavourite": false,
+    "isIndigenousJob": false,
+    "isNewJob": false,
+    "jobType": {
+     "code": "H",
+     "label": "Normal position"
+    },
+    "latitude": "-33.86883859000",
+    "location": {
+     "code": "21CIWS",
+     "label": "NSW - Sydney - City & Inner West"
+    },
+    "longitude": "151.20933768",
+    "modifiedDate": "2026-12-17T21:52:38.86",
+    "occupation": {
+     "code": "899412",
+     "label": "Autoglazier"
+    },
+    "organisation": {
+     "code": "INET",
+     "label": "Internet Business"
+    },
+    "positionsAvailable": 1,
+    "postCode": "2000",
+    "salary": {
+     "code": "SLHR",
+     "label": "Hourly Rate"
+    },
+    "site": {
+     "code": "NETV",
+     "label": "Internet Vacancies"
+    },
+    "state": "NSW",
+    "suburb": "SYDNEY",
+    "tenure": {
+     "code": "P",
+     "label": "Permanent position"
+    },
+    "title": "Automotive Window Tinter \u2013 Full-Time",
+    "vacancyId": 2356256462,
+    "workType": {
+     "code": "F",
+     "label": "Full time position"
+    }
+   }
+  },
+  {
+   "score": 2.0,
+   "result": {
+    "contractType": null,
+    "creationDate": "2026-12-17T11:19:45.867",
+    "description": "The Coffee Collective trading under NEWA FOODS PTY LTD is an established and busy caf\u00e9 seeking a qualified, experienced and passionate Chef / Cook to join our friendly and professional kitchen team.\n\nKey Duties and Responsibilities:-\n\nPrepare, cook and present high-quality breakfast and lunch meals.\n\nAssist with menu planning, recipe development and seasonal specials.\n\nMaintain",
+    "displayFromDate": "2026-12-17T00:00:00",
+    "employerId": "REDACTED",
+    "employerName": "NEWA FOODS PTY LTD",
+    "expiryDate": "2027-01-18T11:00:00",
+    "howToApplyCode": "APTR",
+    "industry": {
+     "code": "124",
+     "label": "Hospitality"
+    },
+    "isApplyOnlineJob": true,
+    "isExternalJob": false,
+    "isFavourite": false,
+    "isIndigenousJob": false,
+    "isNewJob": true,
+    "jobType": {
+     "code": "H",
+     "label": "Normal position"
+    },
+    "latitude": "-38.60658657999",
+    "location": {
+     "code": "79TRLV",
+     "label": "VIC - Regional - Latrobe Valley"
+    },
+    "longitude": "145.59065788999",
+    "modifiedDate": "2026-12-17T11:22:32.967",
+    "occupation": {
+     "code": "3513",
+     "label": "Chefs"
+    },
+    "organisation": {
+     "code": "INET",
+     "label": "Internet Business"
+    },
+    "positionsAvailable": 1,
+    "postCode": "3995",
+    "salary": {
+     "code": "SLAA",
+     "label": "Above Award"
+    },
+    "site": {
+     "code": "NETV",
+     "label": "Internet Vacancies"
+    },
+    "state": "VIC",
+    "suburb": "WONTHAGGI",
+    "tenure": {
+     "code": "P",
+     "label": "Permanent position"
+    },
+    "title": "Chef/Cook",
+    "vacancyId": 2356298192,
+    "workType": {
+     "code": "F",
+     "label": "Full time position"
+    }
+   }
+  },
+  {
+   "score": 2.0,
+   "result": {
+    "contractType": null,
+    "creationDate": "2026-12-17T14:56:10.927",
+    "description": "Our client requires up to 20 hardworking, physically fit, nimble fingered and reliable farm workers to pack, sort, plant and harvest vegetables in the Capel WA area. MUST be available to start work in early January 2027.\nCandidates must be available Monday to Friday with potential of extra weekend work as needed by the grower in order to complete harvest. Varying early starts m",
+    "displayFromDate": "2026-12-17T00:00:00",
+    "employerId": "REDACTED",
+    "employerName": "CONNECT GROUP",
+    "expiryDate": "2026-12-31T11:00:00",
+    "howToApplyCode": "APTR",
+    "industry": {
+     "code": "113",
+     "label": "Agriculture"
+    },
+    "isApplyOnlineJob": true,
+    "isExternalJob": false,
+    "isFavourite": false,
+    "isIndigenousJob": false,
+    "isNewJob": true,
+    "jobType": {
+     "code": "L",
+     "label": "Seasonal"
+    },
+    "latitude": "-33.63225158000",
+    "location": {
+     "code": "89SWST",
+     "label": "WA - Regional - South West"
+    },
+    "longitude": "115.64916787",
+    "modifiedDate": "2026-12-17T14:56:10.927",
+    "occupation": {
+     "code": "8412",
+     "label": "Crop Farm Workers"
+    },
+    "organisation": {
+     "code": "INET",
+     "label": "Internet Business"
+    },
+    "positionsAvailable": 20,
+    "postCode": "6271",
+    "salary": {
+     "code": "SLAW",
+     "label": "Award"
+    },
+    "site": {
+     "code": "NETV",
+     "label": "Internet Vacancies"
+    },
+    "state": "WA",
+    "suburb": "CAPEL RIVER",
+    "tenure": {
+     "code": "N",
+     "label": "Contract position"
+    },
+    "title": "Farm Labourer - Vegetable Picker & Packer",
+    "vacancyId": 2356298832,
+    "workType": {
+     "code": "C",
+     "label": "Casual position"
+    }
+   }
+  }
+ ]
+}
