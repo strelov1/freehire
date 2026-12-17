@@ -3,10 +3,12 @@ package sources
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"slices"
 	"strconv"
+	"syscall"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -20,12 +22,18 @@ type wfaFake struct {
 	pages map[int][]byte // page number -> answer; an absent page answers an empty result
 	urls  []string
 	err   map[int]error
+	// resets counts, per page, the next requests whose connection breaks off mid-body.
+	resets map[int]int
 }
 
 func (f *wfaFake) GetJSON(_ context.Context, u string, v any) error {
 	f.urls = append(f.urls, u)
 	parsed, _ := url.Parse(u)
 	page, _ := strconv.Atoi(parsed.Query().Get("pageNumber"))
+	if f.resets[page] > 0 {
+		f.resets[page]--
+		return &net.OpError{Op: "read", Net: "tcp", Err: syscall.ECONNRESET}
+	}
 	if err := f.err[page]; err != nil {
 		return err
 	}
@@ -155,6 +163,58 @@ func TestWorkforceAustraliaFailsWhenAnyPageFails(t *testing.T) {
 	}
 	if _, err := fastWFA(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("a later page failing did not fail the board")
+	}
+}
+
+// asked counts the requests the fake saw for one page.
+func (f *wfaFake) asked(page int) int {
+	n := 0
+	for _, u := range f.urls {
+		if parsed, _ := url.Parse(u); parsed.Query().Get("pageNumber") == strconv.Itoa(page) {
+			n++
+		}
+	}
+	return n
+}
+
+func TestWorkforceAustraliaAsksAgainForAPageTheNetworkBrokeOff(t *testing.T) {
+	f := &wfaFake{
+		pages:  map[int][]byte{1: wfaPage(250, 1, 100), 2: wfaPage(250, 101, 100), 3: wfaPage(250, 201, 50)},
+		resets: map[int]int{2: wfaPageAttempts - 1},
+	}
+	jobs, err := fastWFA(f).Fetch(context.Background(), CompanyEntry{})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if len(jobs) != 250 || f.asked(2) != wfaPageAttempts {
+		t.Errorf("%d jobs after %d asks for page 2, want 250 after %d", len(jobs), f.asked(2), wfaPageAttempts)
+	}
+}
+
+func TestWorkforceAustraliaFailsWhenAPageKeepsBreakingOff(t *testing.T) {
+	f := &wfaFake{
+		pages:  map[int][]byte{1: wfaPage(250, 1, 100), 2: wfaPage(250, 101, 100), 3: wfaPage(250, 201, 50)},
+		resets: map[int]int{2: wfaPageAttempts},
+	}
+	if _, err := fastWFA(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a page that broke off on every attempt did not fail the board")
+	}
+	if f.asked(2) != wfaPageAttempts {
+		t.Errorf("page 2 asked %d times, want %d", f.asked(2), wfaPageAttempts)
+	}
+}
+
+func TestWorkforceAustraliaDoesNotAskAgainAfterANonNetworkError(t *testing.T) {
+	// A status or decode error is final: the shared client has already retried what can recover.
+	f := &wfaFake{
+		pages: map[int][]byte{1: wfaPage(250, 1, 100), 3: wfaPage(250, 201, 50)},
+		err:   map[int]error{2: &StatusError{Method: "GET", Code: 500, URL: "page 2"}},
+	}
+	if _, err := fastWFA(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a failing page did not fail the board")
+	}
+	if f.asked(2) != 1 {
+		t.Errorf("page 2 asked %d times, want 1", f.asked(2))
 	}
 }
 
