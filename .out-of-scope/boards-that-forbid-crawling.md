@@ -1,8 +1,8 @@
 # Job boards whose robots.txt or terms forbid crawling
 
-This project does not crawl FINN jobb, StepStone, Akhtaboot, GaijinPot Jobs, Eluta or Jora. Each
-one's `robots.txt` or terms of use forbid a general crawler, so they need the owner's permission or
-a partner feed.
+This project does not crawl FINN jobb, StepStone, Hays, Akhtaboot, GaijinPot Jobs, Eluta or Jora.
+Each one's `robots.txt` or terms of use forbid a general crawler, so they need the owner's
+permission or a partner feed.
 
 ## Why this is out of scope
 
@@ -16,6 +16,10 @@ Checked live on 2026-12-17:
   reachable through the Scrapling tier. But `robots.txt` disallows `/public-api/` and `/jobs/*?*`,
   which covers every listing page after the first, and the terms of use (clause 4.3.4, version of
   2025-11-06) prohibit scraping.
+- **Hays** (recruitment agency): the country sites' job sitemaps (UK 5,811, France 2,410, Belgium
+  693, Ireland 486) and posting pages with a JobPosting answer a plain client, but the terms of
+  hays.co.uk and hays.ie state "No framing, harvesting, 'scraping' or other manipulation of the
+  content of the Site is permitted."
 - **Akhtaboot** (Jordan, Gulf): `robots.txt` ends with `User-agent: *` / `Disallow: /` and admits
   only named search and aggregator bots. The board lists 74 postings, 5 of them in the UAE.
 - **GaijinPot Jobs** (Japan): `robots.txt` is `User-agent: *` / `Disallow: /` with an allow-list of
