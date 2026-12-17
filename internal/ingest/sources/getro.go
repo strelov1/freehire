@@ -124,13 +124,17 @@ func (s getro) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalI
 		return nil, err
 	}
 	// Resolve the board's detail hosts once — every detail page is served from one of them. If
-	// they cannot be resolved the crawl degrades to list-only (detail returns ok=false without a
-	// host), so a metadata hiccup never fails the board.
+	// they cannot be resolved the crawl degrades to list-only, so a metadata hiccup never fails
+	// the board.
 	hosts := s.detailHosts(ctx, e.Board)
-	// With a host to ask, a run that reads none of its unseen pages fails instead of ingesting
-	// them all list-only (AGENT-REFERENCE.md, "A crawl that reads nothing of what it listed must
-	// fail"): that is how a network whose pages moved to another host would show up.
-	var attempted, hydrated atomic.Int64
+	if hosts == nil {
+		log.Printf("getro: board %s: no detail host; ingesting list-only", e.Board)
+	}
+	// A run that asked for unseen pages and got none of them back fails instead of ingesting them
+	// all list-only (AGENT-REFERENCE.md, "A crawl that reads nothing of what it listed must fail"):
+	// that is how a network whose pages moved to another host would show up. A posting's own page
+	// counts as read even when it carries no description.
+	var asked, read atomic.Int64
 	jobs := fetchDetails(postings, defaultDetailWorkers, func(p getroPosting) (Job, bool) {
 		base, ok := p.toJob()
 		if !ok {
@@ -143,20 +147,23 @@ func (s getro) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalI
 			base.SeenRefresh = true
 			return base, true
 		}
-		if hosts != nil {
-			attempted.Add(1)
+		if hosts == nil || p.Slug == "" {
+			return base, true // no page to ask for: list-only
 		}
-		desc, ok := s.detail(ctx, hosts, p)
-		if !ok {
-			log.Printf("getro: detail %d failed; ingesting list-only", p.ID)
+		asked.Add(1)
+		desc, found := s.detail(ctx, hosts, p)
+		if found {
+			read.Add(1)
+		}
+		if desc == "" {
+			log.Printf("getro: no description for %d; ingesting list-only", p.ID)
 			return base, true
 		}
-		hydrated.Add(1)
 		base.Description = desc
 		return base, true
 	})
-	if n := attempted.Load(); n > 0 && hydrated.Load() == 0 {
-		return nil, fmt.Errorf("getro: board %s: none of %d unseen detail pages could be read", e.Board, n)
+	if n := asked.Load(); n > 0 && read.Load() == 0 {
+		return nil, fmt.Errorf("getro: board %s: none of %d unseen job pages could be read", e.Board, n)
 	}
 	return jobs, nil
 }
@@ -269,10 +276,11 @@ type getroNextData struct {
 	} `json:"props"`
 }
 
-// detail fetches a posting's description from the preferred detail host, then from the others,
-// and remembers the host that served it. It returns ok=false when there is no host or slug or no
-// host serves the description, so the caller falls back to the list-only job.
-func (s getro) detail(ctx context.Context, hosts *getroDetailHosts, p getroPosting) (string, bool) {
+// detail reads a posting's page from the preferred detail host, then from the others, and
+// remembers the host that served it. found reports that a host answered with the posting's own
+// page; desc is that page's description, empty when it carries none. found=false (no host or slug,
+// or no host served the page) leaves the caller with the list-only job.
+func (s getro) detail(ctx context.Context, hosts *getroDetailHosts, p getroPosting) (desc string, found bool) {
 	if hosts == nil || p.Slug == "" {
 		return "", false
 	}
@@ -285,11 +293,11 @@ func (s getro) detail(ctx context.Context, hosts *getroDetailHosts, p getroPosti
 	return "", false
 }
 
-// detailFrom fetches a posting's SSR page on one host and extracts its description from the
-// __NEXT_DATA__ payload, returning ok=false when the fetch fails, the script is absent or
-// unparseable, the page is about another job, or the job carries no description. The id check
-// keeps a host that answers with some other job's page from filling this posting, and from
-// becoming the preferred host on the strength of that answer.
+// detailFrom fetches a posting's SSR page on one host and returns the sanitized description from
+// its __NEXT_DATA__ payload, possibly empty. ok=false means the host did not serve the posting's
+// page: the fetch failed, the script is absent or unparseable, or the page is about another job.
+// The id check keeps a host that answers with some other job's page from filling this posting,
+// and from becoming the preferred host on the strength of that answer.
 func (s getro) detailFrom(ctx context.Context, host string, p getroPosting) (string, bool) {
 	url := fmt.Sprintf(getroDetailURL, host, firstNonEmpty(p.Organization.Slug, "-"), p.Slug)
 	root, err := s.http.GetHTML(ctx, url)
@@ -308,11 +316,7 @@ func (s getro) detailFrom(ctx context.Context, host string, p getroPosting) (str
 	if job.ID != p.ID {
 		return "", false
 	}
-	desc := sanitizeHTML(job.Description)
-	if desc == "" {
-		return "", false
-	}
-	return desc, true
+	return sanitizeHTML(job.Description), true
 }
 
 // toJob maps a listing posting to a Job, returning ok=false for an unusable posting (no id to key

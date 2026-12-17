@@ -225,6 +225,31 @@ func TestGetroFetchNewFailsWhenNoDetailIsRead(t *testing.T) {
 	}
 }
 
+// The no-read failure is about pages, not content: a posting's own page without a description
+// counts as read, and a posting without a slug has no page to ask for. Both stay list-only.
+func TestGetroFetchNewKeepsAReadPageWithoutDescription(t *testing.T) {
+	listing := fmt.Sprintf(`{"results":{"count":2,"jobs":[
+	  {"id":701,"slug":"701-a","title":"A","url":"https://x/701","organization":{"name":"Co","slug":"co"},"created_at":%d},
+	  {"id":702,"title":"B","url":"https://x/702","organization":{"name":"Co","slug":"co"},"created_at":%d}
+	]}}`, getroPostedEpoch, getroPostedEpoch)
+	fake := &getroFake{
+		pages:      map[int]string{0: listing},
+		label:      "techstars",
+		ownDomain:  "jobs.techstars.com",
+		detailHTML: map[string]string{"701-a": getroDetailPage(701, "")},
+	}
+	jobs, err := NewGetro(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: "89"}, func(string) bool { return false })
+	if err != nil {
+		t.Fatalf("FetchNew: %v, want the two postings list-only", err)
+	}
+	if len(jobs) != 2 || jobs[0].Description != "" || jobs[1].Description != "" {
+		t.Fatalf("jobs = %+v, want two list-only jobs", jobs)
+	}
+	if want := []string{"https://techstars.getro.com/companies/co/jobs/701-a"}; !slices.Equal(fake.detailURLs, want) {
+		t.Errorf("detailURLs = %v, want %v: the page was read on the first host, the slugless posting asks nothing", fake.detailURLs, want)
+	}
+}
+
 // A network whose getro.com subdomain does not serve job pages (Techstars: techstars.getro.com
 // redirects them to /not-found) must be hydrated from its own domain, the metadata url.
 func TestGetroFetchNewFallsBackToNetworkDomain(t *testing.T) {
