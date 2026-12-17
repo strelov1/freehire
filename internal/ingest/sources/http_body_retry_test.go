@@ -284,3 +284,28 @@ func TestClientDoesNotRetryABrokenBodyOnTheRefusalEgress(t *testing.T) {
 		t.Errorf("fallback attempts = %d, want 1", viaFallback.Load())
 	}
 }
+
+func TestClientNoContentAfterABrokenAnswerReportsNothingFound(t *testing.T) {
+	// The retry's 204 is the answer: the broken 200 before it must not leave found set.
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if attempts.Add(1) > 1 {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		resetMidBody(t, w, `{"ok":`)
+	}))
+	defer srv.Close()
+
+	c := &Client{httpClient: srv.Client(), maxRetries: 2}
+	var out struct {
+		OK bool `json:"ok"`
+	}
+	found, err := c.GetJSONOrNoContent(context.Background(), srv.URL, nil, &out)
+	if err != nil {
+		t.Fatalf("GetJSONOrNoContent: %v", err)
+	}
+	if found || attempts.Load() != 2 {
+		t.Errorf("found = %v after %d attempts, want false after 2 (broken 200, then 204)", found, attempts.Load())
+	}
+}

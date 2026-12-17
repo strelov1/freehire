@@ -179,10 +179,11 @@ func (c *Client) GetJSONOrNoContent(ctx context.Context, url string, headers map
 		accept:  "application/json",
 		headers: headers,
 		decode: func(resp *http.Response) error {
-			if resp.StatusCode == http.StatusNoContent {
+			// Set by every answer, so a retry's 204 does not inherit a broken attempt's 200.
+			found = resp.StatusCode != http.StatusNoContent
+			if !found {
 				return nil
 			}
-			found = true
 			return decodeJSON(resp.Body, v)
 		},
 	})
