@@ -54,6 +54,9 @@ func TestTheMuseMarkers(t *testing.T) {
 	if _, ok := s.(aggregator); !ok {
 		t.Error("themuse should implement the aggregator marker")
 	}
+	if !isFullCatalog(s) {
+		t.Error("themuse should implement the fullCatalog marker")
+	}
 }
 
 func TestTheMuseRegisteredAndFilterable(t *testing.T) {

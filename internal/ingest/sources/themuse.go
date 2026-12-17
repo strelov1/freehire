@@ -63,3 +63,9 @@ func (themuse) Boardless() {}
 
 // Employers post here, each named per posting.
 func (themuse) Aggregator() {}
+
+// fullCatalog: the job sitemaps list the whole catalogue and a run reads every one of them (one
+// that fails, or an index that names none, fails the run), refreshing each stored posting by
+// identity. A posting the sitemaps drop, or a row stored under the old API's numeric id, is
+// closed by source; an unreadable page withholds the close.
+func (themuse) FullCatalog() {}
