@@ -330,7 +330,8 @@ WITH moved AS MATERIALIZED (
     FOR NO KEY UPDATE OF j, a
 ), updated AS (
     UPDATE jobs
-    SET company = COALESCE(NULLIF($3::text, ''), jobs.company),
+    SET company = CASE WHEN jobs.is_private THEN jobs.company
+                       ELSE COALESCE(NULLIF($3::text, ''), jobs.company) END,
         company_slug = $4,
         company_slug_folded = replace($4, '-', ''),
         updated_at = now()
@@ -364,7 +365,9 @@ type RekeyAndRenameCompanySlugChunkParams struct {
 // Idempotent like RekeyCompanySlugChunk: moved rows leave the alias_slug set. Returns one row
 // per moved job.
 // The posting and its activity row are locked before the outbox insert (db/AGENTS.md lock
-// order), as SetJobApplicationURL does. An empty name keeps each row's own company.
+// order), as SetJobApplicationURL does. An empty name keeps each row's own company, and a
+// private JD (InsertPrivateJob) always keeps the name its owner gave it: it moves with the slug,
+// as under RekeyCompanySlugChunk, but a public decision does not rewrite a user's own text.
 func (q *Queries) RekeyAndRenameCompanySlugChunk(ctx context.Context, arg RekeyAndRenameCompanySlugChunkParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, rekeyAndRenameCompanySlugChunk,
 		arg.AliasSlug,

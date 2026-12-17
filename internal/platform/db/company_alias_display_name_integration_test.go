@@ -108,16 +108,25 @@ func TestRekeyRenamesOnlyForAnApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// An approval: slug and name move, the open public rows are queued.
+	// An approval: slug and name move, the open public rows are queued. A user's private JD on
+	// the same slug moves too but keeps the name its owner gave it, and is not queued.
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug, is_private)
+		 VALUES ('test', 'p-1', 'http://example.test/p-1', 'Engineer', 'My Own Label', 'acme-wrong', 'p-1', true)`); err != nil {
+		t.Fatal(err)
+	}
 	ids, err := q.RekeyAndRenameCompanySlugChunk(ctx, RekeyAndRenameCompanySlugChunkParams{
 		CanonicalSlug: "acme", AliasSlug: "acme-wrong", Name: "Acme", ChunkSize: 10,
 	})
-	if err != nil || len(ids) != 2 {
+	if err != nil || len(ids) != 3 {
 		t.Fatalf("rekey+rename: ids=%v err=%v", ids, err)
 	}
 	if err := pool.QueryRow(ctx,
 		`SELECT count(*) FROM jobs WHERE company = 'Acme' AND company_slug = 'acme' AND company_slug_folded = 'acme'`).Scan(&queued); err != nil || queued != 2 {
 		t.Errorf("renamed rows = %d (err %v), want 2", queued, err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT company, company_slug FROM jobs WHERE external_id = 'p-1'`).Scan(&name, &slug); err != nil || name != "My Own Label" || slug != "acme" {
+		t.Errorf("private JD: company = %q, slug = %q (err %v), want its own name kept and the slug moved", name, slug, err)
 	}
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM search_outbox`).Scan(&queued); err != nil || queued != 2 {
 		t.Errorf("queued = %d (err %v), want 2", queued, err)

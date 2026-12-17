@@ -196,11 +196,11 @@ posting (and derives `public_slug` from it) in both the `Company` and `CompanyKe
 It does so only when the name derives back to the canon's slug: `cmd/backfill-derive`
 re-derives the slug from the stored name, and a name that derives elsewhere has no registry key,
 so it would move the posting off the canon. Such a posting keeps the source's spelling.
-Approving a proposal renames the jobs it moves to the canon's name under the same condition and
-queues the open public ones in `search_outbox` (`RekeyAndRenameCompanySlugChunk`);
-`cmd/merge-companies` keeps `RekeyCompanySlugChunk`, which renames and queues nothing. Writing
-the canon's name back is a fixed point, since `company_upsert` keeps `companies.name` equal to
-the latest spelling written.
+Approving a proposal renames the jobs it moves to the canon's name under the same condition (a
+user's private JD keeps the name its owner gave it) and queues the open public ones in
+`search_outbox` (`RekeyAndRenameCompanySlugChunk`); `cmd/merge-companies` keeps
+`RekeyCompanySlugChunk`, which renames and queues nothing. Writing the canon's name back is a
+fixed point, since `company_upsert` keeps `companies.name` equal to the latest spelling written.
 
 **Any worker that re-derives `company_slug` must resolve through the registry.** `jobderive` is
 pure, so a re-derive yields the spelling the SOURCE used — which for a merged posting is the

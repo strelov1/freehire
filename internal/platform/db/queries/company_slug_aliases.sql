@@ -115,7 +115,9 @@ WHERE jobs.id IN (
 -- Idempotent like RekeyCompanySlugChunk: moved rows leave the alias_slug set. Returns one row
 -- per moved job.
 -- The posting and its activity row are locked before the outbox insert (db/AGENTS.md lock
--- order), as SetJobApplicationURL does. An empty name keeps each row's own company.
+-- order), as SetJobApplicationURL does. An empty name keeps each row's own company, and a
+-- private JD (InsertPrivateJob) always keeps the name its owner gave it: it moves with the slug,
+-- as under RekeyCompanySlugChunk, but a public decision does not rewrite a user's own text.
 WITH moved AS MATERIALIZED (
     SELECT j.id
     FROM jobs j JOIN job_activity a ON a.job_id = j.id
@@ -125,7 +127,8 @@ WITH moved AS MATERIALIZED (
     FOR NO KEY UPDATE OF j, a
 ), updated AS (
     UPDATE jobs
-    SET company = COALESCE(NULLIF(sqlc.arg(name)::text, ''), jobs.company),
+    SET company = CASE WHEN jobs.is_private THEN jobs.company
+                       ELSE COALESCE(NULLIF(sqlc.arg(name)::text, ''), jobs.company) END,
         company_slug = sqlc.arg(canonical_slug),
         company_slug_folded = replace(sqlc.arg(canonical_slug), '-', ''),
         updated_at = now()
