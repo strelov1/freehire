@@ -215,8 +215,15 @@ describe('track → Google Analytics', () => {
     expect(lastCommand()).toEqual(['event', 'sign_up', { method: 'oauth' }]);
     analytics.track('checkout_start', { price_id: 'default' });
     expect(lastCommand()).toEqual(['event', 'begin_checkout', { price_id: 'default' }]);
-    analytics.track('subscribe', { plan: 'pro' });
-    expect(lastCommand()).toEqual(['event', 'purchase', { plan: 'pro' }]);
+  });
+
+  it('leaves the purchase to the server: the browser sends GA no `subscribe`', async () => {
+    const analytics = await freshAnalytics();
+    analytics.initTrackers({ key: '', apiHost: '/ingest' });
+    analytics.track('checkout_start', { price_id: 'default' });
+    const before = queued().length;
+    analytics.track('subscribe', { transaction_id: 'ch_1', value: 9.99, currency: 'USD' });
+    expect(queued()).toHaveLength(before);
   });
 
   it('tags GA with the account id, even when sign-in came before GA started', async () => {

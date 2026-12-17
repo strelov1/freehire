@@ -30,11 +30,13 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
 	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/strelov1/freehire/internal/engage/ga4mp"
 	"github.com/strelov1/freehire/internal/engage/sponsored"
 	"github.com/strelov1/freehire/internal/identity/billing"
 	"github.com/strelov1/freehire/internal/identity/promo"
@@ -79,6 +81,10 @@ func run() int {
 	// an unprocessed top-up event is replayed by pass one below.
 	sponsoredSvc := sponsored.New(pool).WithRefunder(stripeSvc)
 	stripeSvc.SetTopupCrediter(sponsoredSvc)
+	// A purchase whose webhook could not be applied inline is reported when it is replayed here.
+	if ga := ga4mp.FromEnv(os.Getenv); ga != nil {
+		stripeSvc.SetPurchaseReporter(ga)
+	}
 
 	// Named so every log line says which provider it is about.
 	passes := []struct {

@@ -5,6 +5,7 @@ package billing
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -114,5 +115,42 @@ func TestApplyWithoutACrediterLeavesTheEventForLater(t *testing.T) {
 	_ = pool.QueryRow(context.Background(), `SELECT count(*) FROM billing_events WHERE processed_at IS NOT NULL`).Scan(&n)
 	if n != 0 {
 		t.Fatal("must stay unprocessed")
+	}
+}
+
+// A paid subscription checkout is reported to analytics only after its plan was applied, and an
+// analytics failure changes nothing about the payment.
+func TestApplyReportsAPaidCheckoutAfterApplyingIt(t *testing.T) {
+	for name, reportErr := range map[string]error{"reported": nil, "analytics down": errors.New("ga down")} {
+		t.Run(name, func(t *testing.T) {
+			s, pool := newService(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/checkout/sessions/cs_9" {
+					_, _ = w.Write([]byte(`{"id":"cs_9","mode":"subscription","payment_status":"paid","currency":"usd","amount_total":4900,
+						"metadata":{"ga_client_id":"123.456","checkout_plan":"pro"}}`))
+					return
+				}
+				subscriptionsWith("2026-10-01T00:00:00Z")(w, r)
+			})
+			reporter := &fakePurchases{err: reportErr}
+			s.SetPurchaseReporter(reporter)
+			userID := insertUser(t, pool, "ga-"+name[:3]+"@example.com")
+			ev := event("evt_ga", "cus_ga", fmt.Sprint(userID))
+			ev.Type = "checkout.session.completed"
+			ev.Payload = []byte(fmt.Sprintf(`{"id":"cs_9","object":"checkout.session","customer":"cus_ga","client_reference_id":"%d"}`, userID))
+
+			rowID, _, err := s.Record(context.Background(), ev)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Apply(context.Background(), rowID, ev); err != nil {
+				t.Fatalf("apply: %v", err)
+			}
+			if proUntil(t, pool, userID) == nil {
+				t.Error("the plan was not applied")
+			}
+			if len(reporter.calls) != 1 || reporter.calls[0].transactionID != "cs_9" || reporter.calls[0].value != 49 {
+				t.Fatalf("reported %+v", reporter.calls)
+			}
+		})
 	}
 }
