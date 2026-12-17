@@ -318,6 +318,31 @@ func TestResolveWithDrafting_NeverMapsABankedAnswerToAnUnlabeledChoice(t *testin
 
 // A number input is a short free-text answer like any text input: mapping applyform's number
 // type onto its own Kind must not silently make a required numeric question undraftable.
+// A select with no captured options (Manatal's languages, nationalities and industries) takes
+// any text, so a drafted answer would reach the form unchecked against what it offers: it
+// parks. The candidate's own answer for it still fills it.
+func TestResolveWithDrafting_NeverDraftsASelectWithNoOptions(t *testing.T) {
+	field := MergedField{ID: "languages", Label: "Languages you speak", Kind: "select", Multi: true, Required: true}
+	drafter := &fakeDrafter{answer: "English", ok: true}
+
+	plan, err := ResolveWithDrafting(context.Background(), []MergedField{field}, map[string]string{}, drafter, GroundingContext{}, false, nil, 0, 0)
+	if err != nil {
+		t.Fatalf("ResolveWithDrafting: %v", err)
+	}
+	if len(plan.Fields) != 0 || len(drafter.calls) != 0 {
+		t.Fatalf("plan.Fields = %+v after drafter calls %v; want it parked with no draft", plan.Fields, drafter.calls)
+	}
+
+	topic, _ := bankTopicKeyForTest(t, questionText(field))
+	plan, err = ResolveWithDrafting(context.Background(), []MergedField{field}, map[string]string{topic: "English, Polish"}, drafter, GroundingContext{}, false, nil, 0, 0)
+	if err != nil {
+		t.Fatalf("ResolveWithDrafting: %v", err)
+	}
+	if len(plan.Fields) != 1 || plan.Fields[0].Value != "English, Polish" {
+		t.Fatalf("plan.Fields = %+v, want the candidate's own answer", plan.Fields)
+	}
+}
+
 func TestDraftable_ANumberFieldIsDraftableLikeText(t *testing.T) {
 	if !draftable(MergedField{ID: "q", Label: "How many years of Go experience do you have?", Kind: "number", Required: true}) {
 		t.Error("a required number question should be draftable, the same as a text one")

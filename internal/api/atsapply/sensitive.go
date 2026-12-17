@@ -14,6 +14,9 @@ import (
 // isSensitiveLabel before Drafter.Draft, so it never reaches the model.
 var sensitiveTerms = []string{
 	"salary", "compensation", "sponsor", "visa", "authoriz", "right to work",
+	// "CTC" (cost to company) is how Indian employers ask pay, without "salary" in the label:
+	// "Expected CTC", "Fixed Component of Current CTC in INR", "CTC in Lakh".
+	"ctc",
 	"gender", "race", "ethnic", "veteran", "disab", "demographic", "sexual orientation",
 	// The remaining US EEOC-adjacent categories: religion, national origin, date of birth,
 	// genetic information (GINA).
