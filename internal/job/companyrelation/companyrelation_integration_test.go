@@ -211,7 +211,8 @@ func TestApproveSameResumesWhenTheCanonRowIsGone(t *testing.T) {
 }
 
 // Dropping the alias reverses an approved merge. Approving the old proposal again must then
-// refuse, not move and rename the jobs that reached the retiring slug since.
+// refuse, not move and rename the jobs that reached the retiring slug since, and the queue
+// stops offering it even though the retiring company has a row again.
 func TestApproveSameDoesNotResumeAReversedMerge(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
@@ -225,14 +226,25 @@ func TestApproveSameDoesNotResumeAReversedMerge(t *testing.T) {
 	if _, err := s.Approve(ctx, p.ID, user); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `DELETE FROM company_slug_aliases WHERE alias_slug = 'krka-tovarna-zdravil-d-d-novo-mesto'`); err != nil {
-		t.Fatalf("drop alias: %v", err)
-	}
+	// The retiring company has a row again, which the queue reads as an unfinished move.
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug)
 		 VALUES ('test', 'new-1', 'https://example.test/n', 'Engineer', 'Krka, tovarna zdravil, d. d., Novo mesto',
 		         'krka-tovarna-zdravil-d-d-novo-mesto', 'new-1')`); err != nil {
-		t.Fatalf("seed a job that arrived after the reversal: %v", err)
+		t.Fatalf("seed a job on the retiring slug: %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO companies (slug, name, job_count) VALUES ('krka-tovarna-zdravil-d-d-novo-mesto', 'Krka, tovarna zdravil, d. d., Novo mesto', 1)`); err != nil {
+		t.Fatalf("recreate the retiring company row: %v", err)
+	}
+	if !inQueue(t, s, p.ID) {
+		t.Fatal("while the alias stands, the queue does not offer the unfinished move")
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM company_slug_aliases WHERE alias_slug = 'krka-tovarna-zdravil-d-d-novo-mesto'`); err != nil {
+		t.Fatalf("drop alias: %v", err)
+	}
+	if inQueue(t, s, p.ID) {
+		t.Error("the queue still offers a resume the reversed merge would refuse")
 	}
 
 	if _, err := s.Approve(ctx, p.ID, user); !errors.Is(err, ErrConflict) {
@@ -462,4 +474,19 @@ func TestMergeParentIntoItsSubsidiaryKeepsTheSiblings(t *testing.T) {
 	if selfLinks != 0 {
 		t.Errorf("%d links still name the retired slug or point the canon at it", selfLinks)
 	}
+}
+
+// inQueue reports whether the moderator queue lists proposal id.
+func inQueue(t *testing.T, s *Service, id int64) bool {
+	t.Helper()
+	rows, err := s.Pending(context.Background())
+	if err != nil {
+		t.Fatalf("pending: %v", err)
+	}
+	for _, r := range rows {
+		if r.ID == id {
+			return true
+		}
+	}
+	return false
 }

@@ -14,6 +14,8 @@ RETURNING *;
 --
 -- An approved merge whose retiring company still has a row is listed too: its job move
 -- stopped part-way (the reconcile deletes that row last), and approving it again resumes it.
+-- Only while its alias still names the target: a dropped alias reversed the merge, the resume
+-- would refuse it (companyrelation.checkResume), and an approved row offers no other action.
 SELECT p.id, p.kind, p.company_slug, p.target_slug, p.note, p.created_at, p.status,
        COALESCE(c.name, '')::text      AS company_name,
        COALESCE(c.job_count, 0)::int   AS company_job_count,
@@ -23,7 +25,9 @@ FROM company_relation_proposals p
 LEFT JOIN companies c ON c.slug = p.company_slug
 LEFT JOIN companies t ON t.slug = p.target_slug
 WHERE p.status = 'pending'
-   OR (p.status = 'approved' AND p.kind = 'same' AND c.slug IS NOT NULL)
+   OR (p.status = 'approved' AND p.kind = 'same' AND c.slug IS NOT NULL
+       AND EXISTS (SELECT 1 FROM company_slug_aliases a
+                   WHERE a.alias_slug = p.company_slug AND a.canonical_slug = p.target_slug))
 ORDER BY p.created_at, p.id
 LIMIT 200;
 
