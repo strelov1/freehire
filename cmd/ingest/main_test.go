@@ -130,7 +130,7 @@ func TestRecentWindowFor(t *testing.T) {
 // A recent run must not reach the database at all: nil queries would panic if any close ran.
 func TestSweepDoesNothingInRecentMode(t *testing.T) {
 	stats := pipeline.RunStats{"adzuna": {Ingested: 5, QualifyingBoards: []pipeline.BoardRef{{Board: "it-jobs", Region: "gb"}}}}
-	if failed := sweep(t.Context(), nil, nil, stats, newCrawledSet(), nil, nil, false, true); failed != 0 {
+	if failed := sweep(t.Context(), nil, nil, stats, newCrawledSet(), nil, false, true); failed != 0 {
 		t.Fatalf("failed = %d, want 0", failed)
 	}
 }

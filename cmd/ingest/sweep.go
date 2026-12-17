@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -27,9 +26,7 @@ func crawlReachedNothing(total pipeline.Stats) bool {
 // sweep runs the post-crawl stale-job closes for every provider in runStats and returns how many
 // of them failed. ctx must be the sweep's own context (runBudget.sweepContext), never the crawl's.
 // truncated narrows every provider to the board scope — see the comment at its call site.
-// outOfScopeBoards (pipeline.OutOfScopeBoards) are the boards of the catalogue the run was never
-// given; with the boards it skipped, the company and source scopes leave them alone.
-func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources.Source, runStats pipeline.RunStats, crawled *crawledSet, crossShardAmbiguousBoards map[string]bool, outOfScopeBoards []string, truncated, recent bool) int {
+func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources.Source, runStats pipeline.RunStats, crawled *crawledSet, crossShardAmbiguousBoards map[string]bool, truncated, recent bool) int {
 	// A recent-only listing omits older postings by construction, so it proves nothing about
 	// what is gone: no scope at all.
 	if recent {
@@ -79,8 +76,7 @@ func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources
 		if !truncated && sweeppolicy.ShouldSweep(runStats[provider]) {
 			bySource := sweeppolicy.SweepBySource(runStats[provider], fullCatalog[provider])
 			companySlugs := sweeppolicy.SweepableCompanies(crawled.slugs(provider), runStats[provider])
-			unread := slices.Concat(runStats[provider].SkippedBoards, outOfScopeBoards)
-			closed, skipped, err := sweepProvider(ctx, queries, provider, cutoff, companySlugs, unread, bySource)
+			closed, skipped, err := sweepProvider(ctx, queries, provider, cutoff, companySlugs, runStats[provider].SkippedBoards, bySource)
 			if err != nil {
 				// Count and continue: one provider's sweep failure must not skip the rest,
 				// but the run still exits non-zero.
@@ -197,29 +193,28 @@ func sweepBoardScope(ctx context.Context, queries *db.Queries, provider string, 
 // sweepProvider closes one provider's unseen jobs: the bulk UPDATE (CloseUnseenJobs or
 // CloseUnseenJobsBySource) is the fast path; on error it falls back to sweepRowByRow so one
 // unwritable row doesn't block the provider. skipped is 0 unless the fallback ran.
-// unreadBoards (board keys: the boards the run skipped and the ones it was never given) are left
-// out of either scope: the run did not look at them, so their rows' age says nothing about
-// whether they are still listed.
-func sweepProvider(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, companySlugs, unreadBoards []string, bySource bool) (closed int64, skipped int, err error) {
+// skippedBoards (pipeline.Stats.SkippedBoards) are left out of either scope: the run did not
+// look at them, so their rows' age says nothing about whether they are still listed.
+func sweepProvider(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, companySlugs, skippedBoards []string, bySource bool) (closed int64, skipped int, err error) {
 	if bySource {
 		closed, err = queries.CloseUnseenJobsBySource(ctx, db.CloseUnseenJobsBySourceParams{
 			Source:       provider,
 			Cutoff:       cutoff,
-			UnreadBoards: unreadBoards,
+			UnreadBoards: skippedBoards,
 		})
 	} else {
 		closed, err = queries.CloseUnseenJobs(ctx, db.CloseUnseenJobsParams{
 			Source:       provider,
 			Cutoff:       cutoff,
 			CompanySlugs: companySlugs,
-			UnreadBoards: unreadBoards,
+			UnreadBoards: skippedBoards,
 		})
 	}
 	if err == nil {
 		return closed, 0, nil
 	}
 	log.Printf("close stale jobs (%s): bulk close failed (%v), falling back to row-by-row", provider, err)
-	closed, skipped, err = sweepRowByRow(ctx, queries, provider, cutoff, companySlugs, unreadBoards, bySource)
+	closed, skipped, err = sweepRowByRow(ctx, queries, provider, cutoff, companySlugs, skippedBoards, bySource)
 	if err != nil {
 		return 0, 0, fmt.Errorf("row-by-row fallback failed: %w", err)
 	}
@@ -230,12 +225,12 @@ func sweepProvider(ctx context.Context, queries *db.Queries, provider string, cu
 // fetches the same candidate set and closes each row in its own statement, so one row Postgres
 // can't write (e.g. a corrupted jobs_pkey value) is skipped by itself instead of aborting the
 // provider. Slower than the bulk path; it only runs after the fast path failed.
-func sweepRowByRow(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, companySlugs, unreadBoards []string, bySource bool) (closed int64, skipped int, err error) {
+func sweepRowByRow(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, companySlugs, skippedBoards []string, bySource bool) (closed int64, skipped int, err error) {
 	var ids []int64
 	if bySource {
-		ids, err = queries.UnseenJobIDsBySource(ctx, db.UnseenJobIDsBySourceParams{Source: provider, Cutoff: cutoff, UnreadBoards: unreadBoards})
+		ids, err = queries.UnseenJobIDsBySource(ctx, db.UnseenJobIDsBySourceParams{Source: provider, Cutoff: cutoff, UnreadBoards: skippedBoards})
 	} else {
-		ids, err = queries.UnseenJobIDs(ctx, db.UnseenJobIDsParams{Source: provider, Cutoff: cutoff, CompanySlugs: companySlugs, UnreadBoards: unreadBoards})
+		ids, err = queries.UnseenJobIDs(ctx, db.UnseenJobIDsParams{Source: provider, Cutoff: cutoff, CompanySlugs: companySlugs, UnreadBoards: skippedBoards})
 	}
 	if err != nil {
 		return 0, 0, fmt.Errorf("list candidates: %w", err)

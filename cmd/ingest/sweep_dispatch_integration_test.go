@@ -135,7 +135,7 @@ func TestSweepDispatchForZeroIngestBoardEvidence(t *testing.T) {
 				ambiguous["emptied"] = true
 			}
 			// The sweep gets its independent context even when the crawl was interrupted.
-			if failed := sweep(ctx, q, registry, runStats, crawled, ambiguous, nil, tc.interrupt || tc.peerInterrupted, false); failed != 0 {
+			if failed := sweep(ctx, q, registry, runStats, crawled, ambiguous, tc.interrupt || tc.peerInterrupted, false); failed != 0 {
 				t.Fatalf("sweep reported %d failures", failed)
 			}
 			for _, check := range []struct {

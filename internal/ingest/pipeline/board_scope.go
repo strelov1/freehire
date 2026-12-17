@@ -229,8 +229,8 @@ func AmbiguousBoardNames(entries []sources.CompanyEntry, registry map[string]sou
 // under labels of their own (instahyre's three company-size buckets are one shard each), so one
 // employer's postings sit on boards of several shards. A shard that recovers before the others
 // would close that employer's postings on the boards it never read, and they would stay closed
-// until those boards' own shards ran. The sweep leaves the returned boards out of the company and
-// source scopes.
+// until those boards' own shards ran. RunStats.SkipBoards hands the result to the sweep, which then
+// leaves these boards out of the company and source scopes as it leaves out one it skipped.
 //
 // A board name crawled in one region and left out in another is returned: external_id carries no
 // region, so a row cannot be told to either, and leaving it out is the safe side. A boardless

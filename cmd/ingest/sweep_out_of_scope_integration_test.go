@@ -143,8 +143,8 @@ func TestShardRunLeavesTheBoardsOfOtherShardsOpen(t *testing.T) {
 				t.Fatalf("fixture: the run ingested %d postings, want Acme's live one", got)
 			}
 
-			outOfScope := pipeline.OutOfScopeBoards(catalog, crawl)
-			if failed := sweep(ctx, q, registry, runStats, crawled, pipeline.AmbiguousBoardNames(catalog, registry), outOfScope, false, false); failed != wantFailed {
+			runStats.SkipBoards(pipeline.OutOfScopeBoards(catalog, crawl))
+			if failed := sweep(ctx, q, registry, runStats, crawled, pipeline.AmbiguousBoardNames(catalog, registry), false, false); failed != wantFailed {
 				t.Fatalf("sweep reported %d failures, want %d", failed, wantFailed)
 			}
 

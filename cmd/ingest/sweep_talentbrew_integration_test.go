@@ -94,7 +94,7 @@ func TestTalentbrewPaginationControlsCompanySweep(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if failed := sweep(ctx, q, sources.Taxonomy(), stats, crawled, nil, nil, false, false); failed != 0 {
+			if failed := sweep(ctx, q, sources.Taxonomy(), stats, crawled, nil, false, false); failed != 0 {
 				t.Fatalf("sweep failures: %d", failed)
 			}
 			for _, id := range []int64{first, second, omitted, fresh, unrelated} {

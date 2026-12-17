@@ -55,3 +55,25 @@ func TestOutOfScopeBoardsKeysByBoardName(t *testing.T) {
 		t.Errorf("OutOfScopeBoards = %q, want %q (6290 read in one region only, 7000 in both, no key for the boardless entry)", got, want)
 	}
 }
+
+// RunStats.SkipBoards is how the boards a run was never given reach the sweep: they are added to
+// the skipped boards of every provider, after whatever the run itself skipped. No boards is no
+// change.
+func TestRunStatsSkipBoards(t *testing.T) {
+	rs := RunStats{
+		"instahyre": {SkippedBoards: []string{"1"}},
+		"habr":      {},
+	}
+	rs.SkipBoards([]string{"2", "3"})
+	if got, want := rs["instahyre"].SkippedBoards, []string{"1", "2", "3"}; !slices.Equal(got, want) {
+		t.Errorf("instahyre SkippedBoards = %q, want %q", got, want)
+	}
+	if got, want := rs["habr"].SkippedBoards, []string{"2", "3"}; !slices.Equal(got, want) {
+		t.Errorf("habr SkippedBoards = %q, want %q", got, want)
+	}
+
+	rs.SkipBoards(nil)
+	if got, want := rs["habr"].SkippedBoards, []string{"2", "3"}; !slices.Equal(got, want) {
+		t.Errorf("after SkipBoards(nil): habr SkippedBoards = %q, want it unchanged %q", got, want)
+	}
+}
