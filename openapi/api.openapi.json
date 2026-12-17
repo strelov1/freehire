@@ -1508,6 +1508,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BillingCheckoutRequest"
+              },
+              "example": {
+                "price": "price_123",
+                "source": "/pricing"
               }
             }
           }

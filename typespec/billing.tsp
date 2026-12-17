@@ -123,6 +123,7 @@ model BillingStoreSync {
 }
 
 /** Opens a checkout for the price. For an account that already pays, it instead switches the subscription to that price at once and charges the prorated difference, which is why this is a POST: a link on another site carries the session cookie, a POST from that site does not. 404 when checkout is unconfigured or the price is not offered. Cookie session only. */
+@opExample(#{ parameters: #{ body: #{ price: "price_123", source: "/pricing" } } })
 @tag("Billing")
 @route("/billing/checkout")
 @post

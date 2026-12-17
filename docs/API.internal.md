@@ -3802,7 +3802,7 @@ Opens a checkout for the price. For an account that already pays, it instead swi
 | `from` | string | no | The site path visited before `source`, or the referring host. Same rule as `source`: stored when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout. |
 
 ```bash
-curl -X POST "https://freehire.me/api/v1/billing/checkout" -b cookies.txt
+curl -X POST "https://freehire.me/api/v1/billing/checkout" -b cookies.txt -H 'Content-Type: application/json' -d '{"price":"price_123","source":"/pricing"}'
 ```
 
 ### `GET /billing/manage`

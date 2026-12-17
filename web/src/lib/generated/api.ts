@@ -13024,6 +13024,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "price": "price_123",
+                 *       "source": "/pricing"
+                 *     }
+                 */
                 "application/json": components["schemas"]["BillingCheckoutRequest"];
             };
         };
