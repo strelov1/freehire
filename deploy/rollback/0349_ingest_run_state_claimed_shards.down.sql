@@ -19,19 +19,24 @@
 -- that provider claimed: a run launched under one count is looked up under another, found
 -- missing, and released while it still crawls.
 --
--- What it needs first. A run claimed under one count and still in flight after the count
--- changed is a run the previous scheduler cannot name: it recounts, asks systemd about a
--- unit that never existed, reads "not found" as a clean end and releases the claim while
--- the crawl runs. This file refuses to run while one exists. List them beforehand with
+-- What it needs first. A run in flight under a count other than the one the previous
+-- scheduler will use is a run it cannot name: it recounts the provider's rows, asks systemd
+-- about a unit that never existed, reads "not found" as a clean end and releases the claim
+-- while the crawl runs. Its first reconcile builds the rows for the count in ingest_schedule
+-- (1 for a provider with no row, DefaultShards), whatever the rows show now, so that is the
+-- count a claimed run must have been launched with. This file refuses to run while one was
+-- not. List them beforehand with
 --
---   SELECT provider, shard, claimed_shards FROM ingest_run_state rs
---    WHERE claimed_at IS NOT NULL AND claimed_shards IS NOT NULL
---      AND claimed_shards <> (SELECT count(*) FROM ingest_run_state p WHERE p.provider = rs.provider);
+--   SELECT rs.provider, rs.shard, rs.claimed_shards
+--     FROM ingest_run_state rs LEFT JOIN ingest_schedule s ON s.provider = rs.provider
+--    WHERE rs.claimed_at IS NOT NULL AND rs.claimed_shards IS NOT NULL
+--      AND rs.claimed_shards <> COALESCE(s.shards, 1);
 --
 -- and wait until it returns nothing: the new scheduler, while its timer runs, reaps each
--- one as it ends and holds the provider back meanwhile. If the refusal comes after the timer
--- was stopped, nothing reaps the runs that have ended: check
--- `systemctl list-units 'freehire-ingest-run-*'` and release the finished ones by hand.
+-- one as it ends, brings the rows to the schedule's count and holds the provider back
+-- meanwhile. If the refusal comes after the timer was stopped, nothing reaps the runs that
+-- have ended: check `systemctl list-units 'freehire-ingest-run-*'` and release the finished
+-- ones by hand.
 --
 -- Order: wait for that query to come back empty, stop the timer, deploy the previous binary,
 -- run this file, start the timer. The new scheduler claims through the column, so every tick
@@ -44,10 +49,10 @@ BEGIN;
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM ingest_run_state rs
+                LEFT JOIN ingest_schedule s ON s.provider = rs.provider
                 WHERE rs.claimed_at IS NOT NULL
                   AND rs.claimed_shards IS NOT NULL
-                  AND rs.claimed_shards <> (SELECT count(*) FROM ingest_run_state p
-                                             WHERE p.provider = rs.provider)) THEN
+                  AND rs.claimed_shards <> COALESCE(s.shards, 1)) THEN
         RAISE EXCEPTION 'a run claimed under another shard count is still in flight; see the header of this file';
     END IF;
 END $$;

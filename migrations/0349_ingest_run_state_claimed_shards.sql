@@ -14,21 +14,20 @@
 --
 -- Nullable: unclaimed rows have no count. A claim made by a binary that predates this
 -- column leaves it NULL, and the in-flight queries fall back to the live row count for such
--- a row, which is what they did for every row before. That fallback names the wrong unit
--- once the count changes, so after the deploy change no shard count until
---
---   SELECT provider, shard FROM ingest_run_state WHERE claimed_at IS NOT NULL AND claimed_shards IS NULL
---
--- returns nothing. Those are the runs the previous binary claimed after this migration ran;
--- every claim of the new binary carries a count.
+-- a row, which is what they did for every row before.
 --
 -- Expansive: apply before deploying the binary that reads it. The previous binary neither
--- reads nor writes it, so migrating first is safe.
+-- reads nor writes it, so migrating first is safe. Deploy right after migrating, though.
+-- The previous binary never clears a stamp, so the runs it claims carry none or a left-over
+-- one (a run it finishes leaves its backfilled count on a row it claims again). The queries
+-- ignore a stamp on an unclaimed row and the new binary's next claim overwrites it, but
+-- nothing tells a left-over stamp on a row the previous binary claimed from a true one, so a
+-- count changed while such a run is in flight names the wrong unit. Change no shard count
+-- until
 --
--- A stamp is only as good as the binary that maintains it, and the previous binary never
--- clears one. Between this migration and the deploy, a run it finishes leaves its backfilled
--- count on an unclaimed row: the queries ignore a stamp on an unclaimed row, and the new
--- binary's next claim of the row overwrites it. Deploy right after migrating.
+--   SELECT provider, shard FROM ingest_run_state WHERE claimed_at < '<when the deploy ended>'
+--
+-- returns nothing; every claim after the deploy carries its own count.
 --
 -- squawk-ignore prefer-bigint-over-int -- a shard count within its provider; at most 64
 ALTER TABLE ingest_run_state ADD COLUMN IF NOT EXISTS claimed_shards int CHECK (claimed_shards > 0);
