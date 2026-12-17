@@ -27,6 +27,10 @@ type PublicPrice struct {
 	// subscription confers. A string, not plan.Tier, because this package must not import
 	// internal/ai/plan.
 	Tier string `json:"tier"`
+	// archived is the provider's own word that the price is no longer sold. Its subscribers
+	// keep paying it, so it stays configured and keeps entitling them, but it is never listed
+	// or sold again (see readTiers).
+	archived bool
 }
 
 // Price tier names as they travel on the wire; they match internal/ai/plan's spellings.
@@ -122,6 +126,10 @@ type priceTier struct {
 //
 // Only the first price of each tier and interval is listed. A later one is an old price kept
 // configured so its existing subscribers stay entitled at what they pay; it is not sold again.
+//
+// A first price the provider has archived takes its interval off sale. It still claims the
+// interval, so an older price behind it is not sold in its place: the replaced prices stay
+// active at the provider only because their subscribers still renew on them.
 func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPrice, error) {
 	var out []PublicPrice
 	for _, list := range tiers {
@@ -135,6 +143,9 @@ func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPri
 				continue
 			}
 			listed[p.Interval] = true
+			if p.archived {
+				continue
+			}
 			// The first of each list is that tier's default.
 			p.Default = i == 0
 			p.Tier = list.tier
@@ -150,7 +161,10 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 		ID         string `json:"id"`
 		UnitAmount int64  `json:"unit_amount"`
 		Currency   string `json:"currency"`
-		Recurring  struct {
+		// A pointer so that only an explicit false archives: a reply without the field
+		// keeps selling what is configured, as before the field was read.
+		Active    *bool `json:"active"`
+		Recurring struct {
 			Interval      string `json:"interval"`
 			IntervalCount int    `json:"interval_count"`
 		} `json:"recurring"`
@@ -163,6 +177,7 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 		AmountCents: raw.UnitAmount,
 		Currency:    raw.Currency,
 		Interval:    intervalName(raw.Recurring.Interval, raw.Recurring.IntervalCount),
+		archived:    raw.Active != nil && !*raw.Active,
 	}, nil
 }
 

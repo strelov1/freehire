@@ -168,6 +168,45 @@ func TestAReplacedPriceIsKeptButNotSold(t *testing.T) {
 	}
 }
 
+// TestAnArchivedPriceTakesItsIntervalOffSale is how a price stops being sold while its
+// subscribers keep it: archived at the provider and left configured. It is neither listed nor
+// sold, the older weekly price behind it — still active at the provider for its own
+// subscribers — is not sold in its place, and whoever pays the archived price keeps Pro.
+func TestAnArchivedPriceTakesItsIntervalOffSale(t *testing.T) {
+	active := map[string]string{"price_month": "true", "price_week": "false", "price_old_week": "true"}
+	intervals := map[string]string{"price_month": "month", "price_week": "week", "price_old_week": "week"}
+	s, _ := pricedService(t, func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"` + id + `","unit_amount":300,"currency":"usd","active":` + active[id] + `,"recurring":{"interval":"` + intervals[id] + `"}}`)) //nolint:gosec // a test fake answering JSON, not a page
+	})
+	s.cfg.Prices = []string{"price_month", "price_week", "price_old_week"}
+	ctx := context.Background()
+
+	var ids []string
+	for _, p := range s.PublicPrices(ctx) {
+		ids = append(ids, p.ID)
+	}
+	if !slices.Equal(ids, []string{"price_month"}) {
+		t.Fatalf("listed %v, want the monthly price only", ids)
+	}
+	if !s.sells(ctx, "price_month") {
+		t.Fatal("a price the provider still sells must stay on sale")
+	}
+	if s.sells(ctx, "price_week") {
+		t.Fatal("an archived price must not be sold")
+	}
+	if s.sells(ctx, "price_old_week") {
+		t.Fatal("the older weekly price must not be sold in the archived one's place")
+	}
+
+	end := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Second)
+	payer := sub(subscription{Status: "active", CurrentPeriodEnd: end, PriceIDs: []string{"price_week"}})
+	if got := proUntilFrom(payer, s.cfg.Prices); !got.Equal(end) {
+		t.Fatalf("a subscriber on the archived price must keep Pro until %v, got %v", end, got)
+	}
+}
+
 // A quarterly price is Stripe's "month" x3; read as "month" it would knock the monthly price
 // off the page, since only one price per tier and interval is listed.
 func TestPublicPricesListAQuarterBesideTheMonth(t *testing.T) {
