@@ -425,6 +425,27 @@ func isBusy(err error) bool {
 		(me.StatusCode == http.StatusServiceUnavailable || me.StatusCode == http.StatusRequestTimeout)
 }
 
+// IsUnavailable reports whether err says the engine could not be reached or could not answer
+// (connection refused, a timeout, exhausted retries, or a 502/503/504 from a proxy or an
+// overloaded engine) rather than that it rejected the request. Such a failure is not the fault
+// of the documents in the call, so a queue worker must not charge them an attempt for it. A
+// per-document rejection ("task N failed", a 4xx) is not unavailability.
+func IsUnavailable(err error) bool {
+	var me *meilisearch.Error
+	if !errors.As(err, &me) {
+		return false
+	}
+	switch me.ErrCode {
+	case meilisearch.CommunicationError, meilisearch.TimeoutError, meilisearch.MaxRetriesExceeded:
+		return true
+	}
+	switch me.StatusCode {
+	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
+}
+
 // isBadRequest reports whether err is a Meilisearch API rejection with a 400
 // status — the engine refusing a malformed query or filter — as opposed to a
 // transport/engine failure. Such rejections are caused by the request itself.
