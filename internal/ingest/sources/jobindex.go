@@ -63,37 +63,18 @@ func (jobindex) Aggregator() {}
 type jobindexStash struct {
 	List struct {
 		StoreData struct {
-			Categories     []jobindexCategoryGroup `json:"subjobcategory_list"`
+			Categories     []jobindexCategoryGroup `json:"jobcategoryGroups"`
 			SearchResponse jobindexSearchResponse  `json:"searchResponse"`
 		} `json:"storeData"`
 	} `json:"jobsearch/result_app/list"`
 }
 
-// jobindexCategoryGroup is one `[groupName, [[name, subid], ...]]` entry of the category list.
+// jobindexCategoryGroup is one entry of the category list: a group and its subcategories. A
+// subcategory can sit under several groups.
 type jobindexCategoryGroup struct {
-	SubIDs []int
-}
-
-func (g *jobindexCategoryGroup) UnmarshalJSON(b []byte) error {
-	var pair []json.RawMessage
-	if err := json.Unmarshal(b, &pair); err != nil {
-		return err
-	}
-	if len(pair) != 2 {
-		return fmt.Errorf("category group has %d elements, want 2", len(pair))
-	}
-	var subs [][2]json.RawMessage
-	if err := json.Unmarshal(pair[1], &subs); err != nil {
-		return err
-	}
-	for _, s := range subs {
-		var id int
-		if err := json.Unmarshal(s[1], &id); err != nil {
-			return fmt.Errorf("subcategory id: %w", err)
-		}
-		g.SubIDs = append(g.SubIDs, id)
-	}
-	return nil
+	Subcategories []struct {
+		ID int `json:"id"`
+	} `json:"subcategories"`
 }
 
 type jobindexSearchResponse struct {
@@ -169,7 +150,8 @@ func jobindexSubIDs(groups []jobindexCategoryGroup) []int {
 	var ids []int
 	seen := make(map[int]bool)
 	for _, g := range groups {
-		for _, id := range g.SubIDs {
+		for _, sub := range g.Subcategories {
+			id := sub.ID
 			if !seen[id] {
 				seen[id] = true
 				ids = append(ids, id)

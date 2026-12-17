@@ -20,7 +20,7 @@ func jobindexFixture(t *testing.T) string {
 
 // jobindexStashPage renders a minimal search page around a searchResponse JSON object.
 func jobindexStashPage(searchResponse string) string {
-	return `<html><script>var Stash = {"jobsearch/result_app/list":{"storeData":{"subjobcategory_list":[],"searchResponse":` +
+	return `<html><script>var Stash = {"jobsearch/result_app/list":{"storeData":{"jobcategoryGroups":[],"searchResponse":` +
 		searchResponse + `}}};</script></html>`
 }
 
@@ -116,7 +116,7 @@ func TestJobindexSliceStopsAtTheDeclaredPageCap(t *testing.T) {
 		return jobindexStashPage(fmt.Sprintf(`{"hitcount":1500,"total_pages":75,"max_page":2,"results":[`+result+`]}`, n))
 	}
 	f := &jobindexFake{
-		first:    `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"subjobcategory_list":[["IT",[["Database",93]]]]}}};</script>`,
+		first:    `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"jobcategoryGroups":[{"name":"IT","subcategories":[{"id":93,"name":"Database"}]}]}}};</script>`,
 		sliceOne: page(1),
 		pages:    map[string]string{fmt.Sprintf(jobindexSliceURL, 93, 2): page(2)},
 	}
@@ -134,7 +134,7 @@ func TestJobindexSliceStopsAtTheDeclaredPageCap(t *testing.T) {
 
 func TestJobindexSkipsArchivedPostings(t *testing.T) {
 	f := &jobindexFake{
-		first: `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"subjobcategory_list":[["IT",[["Database",93]]]]}}};</script>`,
+		first: `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"jobcategoryGroups":[{"name":"IT","subcategories":[{"id":93,"name":"Database"}]}]}}};</script>`,
 		sliceOne: jobindexStashPage(`{"hitcount":2,"total_pages":1,"max_page":50,"results":[
 			{"tid":"h1","headline":"Old","company":{"name":"Acme"},"is_archived":true},
 			{"tid":"h2","headline":"New","company":{"name":"Acme"}}]}`),
