@@ -241,6 +241,26 @@ describe('track → Google Analytics', () => {
     expect(createElement).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps PostHog opted out across a sign-out after a refusal elsewhere', async () => {
+    const calls: string[] = [];
+    const sdk = {
+      init: () => calls.push('init'),
+      reset: () => calls.push('reset'),
+      opt_out_capturing: () => calls.push('opt_out'),
+      opt_in_capturing: () => calls.push('opt_in'),
+      has_opted_out_capturing: () => false,
+      capture: () => {},
+    };
+    vi.doMock('posthog-js', () => ({ default: sdk }));
+    const analytics = await freshAnalytics();
+    analytics.initTrackers({ key: 'k', apiHost: '/ingest' });
+    await vi.waitFor(() => expect(calls).toContain('init'));
+    analytics.stopTrackers();
+    analytics.resetIdentity();
+    expect(calls.slice(-2)).toEqual(['reset', 'opt_out']);
+    vi.doUnmock('posthog-js');
+  });
+
   it('renames the funnel steps to the events GA4 reports on', async () => {
     const analytics = await freshAnalytics();
     analytics.initTrackers({ key: '', apiHost: '/ingest' });

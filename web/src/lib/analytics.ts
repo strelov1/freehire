@@ -403,7 +403,11 @@ export function identifyUser(user: { id: number }): void {
 
 /** Drop identity so subsequent events are anonymous (on sign-out). */
 export function resetIdentity(): void {
-  withPostHog((sdk) => sdk.reset());
+  withPostHog((sdk) => {
+    sdk.reset();
+    // reset() clears PostHog's stored opt-out too; a refusal from another tab must hold.
+    if (stopped) sdk.opt_out_capturing();
+  });
   gaUserId = null;
   if (gaLoaded) gtag('set', { user_id: null });
 }
