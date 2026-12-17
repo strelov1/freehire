@@ -51,6 +51,18 @@ type sitemapBoard struct {
 	// freshLane, when positive, spends that much of a run's budget on the unseen postings the
 	// sitemap lists FIRST (a board whose sitemap runs newest first) and picks the rest at random.
 	freshLane int
+	// readPosting decodes the page's JobPosting, for a site whose markup the shared ld+json
+	// decoder rejects; nil uses it.
+	readPosting func(root *xhtml.Node, p *sitemapBoardPosting) bool
+	// parsePosted reads datePosted when it is not RFC 3339 or a bare ISO date; nil keeps those.
+	parsePosted func(string) *time.Time
+	// employmentType, when set, replaces the JobPosting's own employment type, for a board whose
+	// every posting is one kind of work whatever its markup says (freelancermap: contract).
+	employmentType string
+	// goneText, lower-case, marks a page with no JobPosting as the site's own "this posting is
+	// gone" answer under HTTP 200: such a page is dropped like a 404 instead of being counted as
+	// an unreadable detail. Empty keeps every page without a JobPosting unreadable.
+	goneText string
 	// maxAge drops a posting whose datePosted is older, for a board that keeps every posting in
 	// its sitemap long after the employer closed it. It also re-reads the stored postings each
 	// run instead of refreshing them by identity, since a stored posting ages too and only its
@@ -201,16 +213,32 @@ func (b sitemapBoard) detail(ctx context.Context, loc string) (Job, bool, error)
 		job.ExternalID, job.URL = b.id(loc), loc
 		return job, ok, err
 	}
-	return b.schemaPosting(root, loc)
+	job, ok, err := b.schemaPosting(root, loc)
+	if errors.Is(err, errNoPosting) && b.goneText != "" && strings.Contains(strings.ToLower(nodeText(root)), b.goneText) {
+		return Job{}, false, nil
+	}
+	return job, ok, err
+}
+
+func (b sitemapBoard) postedAt(raw string) *time.Time {
+	if b.parsePosted != nil {
+		return NotFuture(b.parsePosted(raw))
+	}
+	return NotFuture(parseRFC3339OrDate(raw))
 }
 
 func (b sitemapBoard) schemaPosting(root *xhtml.Node, loc string) (Job, bool, error) {
 	var p sitemapBoardPosting
-	if !ldJobPosting(root, &p) {
+	read := b.readPosting
+	if read == nil {
+		read = func(root *xhtml.Node, p *sitemapBoardPosting) bool { return ldJobPosting(root, p) }
+	}
+	if !read(root, &p) {
 		return Job{}, false, errNoPosting
 	}
-	title := strings.TrimSpace(p.Title)
-	company := strings.TrimSpace(p.HiringOrganization.Name)
+	// Some sites entity-encode names inside the JSON string ("German &amp; French").
+	title := strings.TrimSpace(html.UnescapeString(p.Title))
+	company := strings.TrimSpace(html.UnescapeString(p.HiringOrganization.Name))
 	if title == "" || company == "" {
 		return Job{}, false, errors.New("posting lacks a title or employer")
 	}
@@ -226,8 +254,11 @@ func (b sitemapBoard) schemaPosting(root *xhtml.Node, loc string) (Job, bool, er
 		Remote:         remote,
 		WorkMode:       workModeFromRemote(remote),
 		EmploymentType: schemaEmploymentRaw(p.EmploymentType),
-		PostedAt:       NotFuture(parseRFC3339OrDate(p.DatePosted)),
+		PostedAt:       b.postedAt(p.DatePosted),
 		IsTechHint:     b.techHint,
+	}
+	if b.employmentType != "" {
+		job.EmploymentType = b.employmentType
 	}
 	if b.maxAge > 0 && job.PostedAt != nil && b.now().Sub(*job.PostedAt) > b.maxAge {
 		return Job{}, false, nil

@@ -165,6 +165,8 @@ export const SOURCE_LABELS: Record<string, string> = {
   ictjobs: 'ICTJobs',
   dou: 'DOU',
   themuse: 'The Muse',
+  freelancermap: 'freelancermap',
+  undutchables: 'Undutchables',
   dsml: 'DSML Kazakhstan',
   onapply: 'onapply',
   workwise: 'Workwise',
