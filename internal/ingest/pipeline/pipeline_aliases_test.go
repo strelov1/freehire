@@ -92,18 +92,28 @@ func TestRunWithoutAliasesKeepsTheDerivedSlug(t *testing.T) {
 
 // A moderator alias gives the posting the canon's display name and a public_slug derived from
 // it; a rule-made alias (no name from the lookup) keeps the source's spelling. A CompanyKey
-// posting resolves the same way.
+// posting resolves the same way. A canon's name that derives to another slug is not stored,
+// since cmd/backfill-derive would re-derive that slug from it: the posting keeps the source's
+// spelling and stays on the canon, also when the alias key folds to the canon's own slug.
 func TestRunAppliesTheModeratorAliasDisplayName(t *testing.T) {
 	src := fakeSource{provider: "himalayas", jobs: []sources.Job{
 		{ExternalID: "1", Title: "Backend Engineer", Company: "Acme Wrong", URL: "u"},
 		{ExternalID: "2", Title: "Backend Engineer", Company: "DollarTree", URL: "u"},
 		{ExternalID: "3", Title: "Backend Engineer", Company: "Shared Label", CompanyKey: "Acme Wrong", URL: "u"},
 		{ExternalID: "4", Title: "Backend Engineer", Company: "Globex Works", URL: "u"},
+		{ExternalID: "5", Title: "Backend Engineer", Company: "Initech Corp", URL: "u"},
+		{ExternalID: "6", Title: "Backend Engineer", Company: "Umbrella Wrong", URL: "u"},
 	}}
 	store := &fakeStore{}
 	aliases := &fakeAliases{
-		canon: map[string]string{"acmewrong": "acme", "dollartree": "dollar-tree", "globexworks": "globex-works"},
-		names: map[string]string{"acmewrong": "Acme", "globexworks": "Globex International"},
+		canon: map[string]string{
+			"acmewrong": "acme", "dollartree": "dollar-tree", "globexworks": "globex-works",
+			"initech": "initech", "umbrellawrong": "umbrella",
+		},
+		names: map[string]string{
+			"acmewrong": "Acme", "globexworks": "Globex International",
+			"initech": "Initech", "umbrellawrong": "Umbrella Pharma",
+		},
 	}
 	r := Runner{Registry: registry(src), Store: store, Aliases: aliases}
 	if _, err := r.Run(context.Background(), []sources.CompanyEntry{
@@ -111,15 +121,17 @@ func TestRunAppliesTheModeratorAliasDisplayName(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if len(store.saved) != 4 {
-		t.Fatalf("len(saved) = %d, want 4", len(store.saved))
+	if len(store.saved) != 6 {
+		t.Fatalf("len(saved) = %d, want 6", len(store.saved))
 	}
 	// {company, slug, public_slug must contain, public_slug must not contain}
 	want := map[string][4]string{
 		"1": {"Acme", "acme", "acme", "wrong"},
 		"2": {"DollarTree", "dollar-tree", "dollartree", "-"},
 		"3": {"Acme", "acme", "acme", "wrong"},
-		"4": {"Globex International", "globex-works", "globex-international", "works"},
+		"4": {"Globex Works", "globex-works", "globex-works", "international"},
+		"5": {"Initech", "initech", "initech", "-"},
+		"6": {"Umbrella Wrong", "umbrella", "umbrella-wrong", "pharma"},
 	}
 	for _, j := range store.saved {
 		f := j.Fields()
@@ -128,7 +140,7 @@ func TestRunAppliesTheModeratorAliasDisplayName(t *testing.T) {
 			t.Fatalf("unexpected external id %q", f.ExternalID)
 		}
 		if w[3] != "-" && strings.Contains(f.PublicSlug, w[3]) {
-			t.Errorf("%s: public_slug %q contains %q, so it was not built from the canon's name", f.ExternalID, f.PublicSlug, w[3])
+			t.Errorf("%s: public_slug %q contains %q, so it was built from the wrong name", f.ExternalID, f.PublicSlug, w[3])
 		}
 		if f.Company != w[0] || f.CompanySlug != w[1] || !strings.Contains(f.PublicSlug, w[2]) {
 			t.Errorf("%s: company=%q slug=%q public_slug=%q, want company %q slug %q public_slug containing %q",

@@ -13,7 +13,8 @@ DIFFERENT employers belong together. A signed-in visitor can propose either from
   retiring company's NAME, then moves the jobs and reconciles the companies rows. Both writers
   go through `internal/job/companymerge` (record and repoint, re-key, reconcile), so a merge
   wave and a moderator's approval share the procedure, except that the approval's re-key also
-  renames the moved jobs to the canon's name and queues them for search, and that it runs
+  renames the moved jobs to the canon's name (when that name derives back to the canon's slug)
+  and queues them for search, and that it runs
   inside the request. Moved rows keep the canon's name and slug if the alias is later dropped:
   re-deriving does not move closed or unchanged open rows back. It refuses
   what would break the registry silently: a retiring slug that is already someone's canon, a

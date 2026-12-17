@@ -151,8 +151,8 @@ func normalizeJob(e sources.CompanyEntry, j sources.Job, canon companyCanonical,
 			slug = normalize.CompanySlug(j.CompanyKey)
 		}
 	}
-	// A moderator alias gives the posting the canon's display name; every other posting keeps
-	// the source's spelling.
+	// A moderator alias gives the posting the canon's display name when canonicalCompany allows
+	// it; every other posting keeps the source's spelling.
 	company := j.Company
 	if name != "" {
 		company = name

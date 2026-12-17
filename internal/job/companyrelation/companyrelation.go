@@ -310,13 +310,21 @@ func apply(ctx context.Context, q *db.Queries, kind Kind, slug, name, target str
 
 // move re-keys the retiring slug's jobs onto the canon, renames them to the canon's display
 // name and queues them for search (the package doc says why), then reconciles the companies
-// rows.
+// rows. The jobs keep their own names when the canon's name does not derive back to the canon's
+// slug, because cmd/backfill-derive re-derives the slug from the stored name and would move them
+// off the canon. They also keep them when a resumed move finds the canon's row gone, which
+// Reconcile writes again.
 func (s *Service) move(ctx context.Context, alias, canon string) (int64, error) {
 	target, err := company(ctx, s.q, canon)
-	if err != nil {
+	if err != nil && !errors.Is(err, ErrNotFound) {
 		return 0, err
 	}
-	moved, err := companymerge.MoveJobs(ctx, companymerge.RekeyRenaming(s.q, target.Name), alias, canon, companymerge.Chunk)
+	// A missing row leaves target zero, so the check below empties the name.
+	name := target.Name
+	if normalize.CompanySlug(name) != canon {
+		name = ""
+	}
+	moved, err := companymerge.MoveJobs(ctx, companymerge.RekeyRenaming(s.q, name), alias, canon, companymerge.Chunk)
 	if err != nil {
 		return moved, err
 	}

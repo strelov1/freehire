@@ -9,20 +9,24 @@ import (
 )
 
 // canonicalCompany is the canonical slug and display name for a posting's company. The slug is
-// "" when the registry does not re-key it — which job.Draft reads as "keep the derived slug" —
-// and the name is "" unless a moderator alias supplies the canon's. Whenever a name is returned
-// the slug is pinned to the canon too, even when it equals the derived one: otherwise job.New
-// would derive the slug from the canon's (possibly curated) name and land on another slug.
+// "" when the registry does not re-key it, which job.Draft reads as "keep the derived slug".
+// The name is "" unless a moderator alias supplies the canon's and that name derives back to the
+// canon's slug: cmd/backfill-derive re-derives the slug from the stored name, and a name that
+// derives elsewhere has no registry key to bring the posting back. The source's spelling stays
+// then, and the alias still re-keys it.
 func canonicalCompany(canon companyCanonical, company string) (slug, name string) {
 	if canon == nil {
 		return "", ""
 	}
 	derived := normalize.CompanySlug(company)
 	c := canon(derived)
-	if c.Slug != derived || c.Name != "" {
+	if c.Slug != derived {
 		slug = c.Slug
 	}
-	return slug, c.Name
+	if c.Name != "" && normalize.CompanySlug(c.Name) == c.Slug {
+		name = c.Name
+	}
+	return slug, name
 }
 
 // resolveCompanyAliases resolves a buffered board's distinct company slugs against the alias

@@ -132,6 +132,84 @@ func TestApproveSameMergesAndMovesTheJobs(t *testing.T) {
 	}
 }
 
+// A canon whose name derives to another slug gives that name to no moved job:
+// cmd/backfill-derive re-derives the slug from the stored name and would move the job off the
+// canon. Each moved job keeps its own name.
+func TestApproveSameKeepsJobNamesWhenTheCanonNameDerivesElsewhere(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	user := seed(t, pool)
+	s := New(pool)
+	if _, err := pool.Exec(ctx, `UPDATE companies SET name = 'Krka Group International' WHERE slug = 'krka'`); err != nil {
+		t.Fatalf("rename canon: %v", err)
+	}
+
+	p, err := s.Propose(ctx, user, Proposal{Kind: KindSame, CompanySlug: "krka-tovarna-zdravil-d-d-novo-mesto", TargetSlug: "krka"})
+	if err != nil {
+		t.Fatalf("propose: %v", err)
+	}
+	d, err := s.Approve(ctx, p.ID, user)
+	if err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	var kept int
+	if err := pool.QueryRow(ctx,
+		`SELECT count(*) FROM jobs WHERE company_slug = 'krka' AND company = 'Krka, tovarna zdravil, d. d., Novo mesto'`).
+		Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if d.MovedJobs != 2 || kept != 2 {
+		t.Errorf("moved %d jobs, %d of them on the canon with their own name, want 2 and 2", d.MovedJobs, kept)
+	}
+}
+
+// A move that resumes after the canon's companies row was deleted (cmd/add-board --rename drops
+// a row left without jobs) still moves the jobs left behind. They keep their own names, and the
+// reconcile writes the canon's row again.
+func TestApproveSameResumesWhenTheCanonRowIsGone(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	user := seed(t, pool)
+	s := New(pool)
+
+	p, err := s.Propose(ctx, user, Proposal{Kind: KindSame, CompanySlug: "krka-tovarna-zdravil-d-d-novo-mesto", TargetSlug: "krka"})
+	if err != nil {
+		t.Fatalf("propose: %v", err)
+	}
+	if _, err := s.Approve(ctx, p.ID, user); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug)
+		 VALUES ('test', 'left-1', 'https://example.test/l', 'Engineer', 'Krka, tovarna zdravil, d. d., Novo mesto',
+		         'krka-tovarna-zdravil-d-d-novo-mesto', 'left-1')`); err != nil {
+		t.Fatalf("seed a job the move left behind: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM companies WHERE slug = 'krka'`); err != nil {
+		t.Fatalf("delete canon row: %v", err)
+	}
+
+	d, err := s.Approve(ctx, p.ID, user)
+	if err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	var slug, company string
+	if err := pool.QueryRow(ctx, `SELECT company_slug, company FROM jobs WHERE external_id = 'left-1'`).
+		Scan(&slug, &company); err != nil {
+		t.Fatal(err)
+	}
+	if d.MovedJobs != 1 || slug != "krka" || company != "Krka, tovarna zdravil, d. d., Novo mesto" {
+		t.Errorf("moved %d, left-1 = (%q, %q), want 1 moved onto krka with its own name", d.MovedJobs, slug, company)
+	}
+	var rows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM companies WHERE slug = 'krka'`).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 {
+		t.Error("the reconcile did not write the canon's companies row again")
+	}
+}
+
 func TestSameRefusesARetiringCanon(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
