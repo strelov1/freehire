@@ -20,7 +20,7 @@ func jobindexFixture(t *testing.T) string {
 
 // jobindexStashPage renders a minimal search page around a searchResponse JSON object.
 func jobindexStashPage(searchResponse string) string {
-	return `<html><script>var Stash = {"jobsearch/result_app/list":{"storeData":{"subjobcategory_list":[],"searchResponse":` +
+	return `<html><script>var Stash = {"jobsearch/result_app/list":{"storeData":{"jobcategoryGroups":[],"searchResponse":` +
 		searchResponse + `}}};</script></html>`
 }
 
@@ -116,7 +116,7 @@ func TestJobindexSliceStopsAtTheDeclaredPageCap(t *testing.T) {
 		return jobindexStashPage(fmt.Sprintf(`{"hitcount":1500,"total_pages":75,"max_page":2,"results":[`+result+`]}`, n))
 	}
 	f := &jobindexFake{
-		first:    `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"subjobcategory_list":[["IT",[["Database",93]]]]}}};</script>`,
+		first:    `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"jobcategoryGroups":[{"name":"IT","subcategories":[{"id":93,"name":"Database"}]}]}}};</script>`,
 		sliceOne: page(1),
 		pages:    map[string]string{fmt.Sprintf(jobindexSliceURL, 93, 2): page(2)},
 	}
@@ -134,7 +134,7 @@ func TestJobindexSliceStopsAtTheDeclaredPageCap(t *testing.T) {
 
 func TestJobindexSkipsArchivedPostings(t *testing.T) {
 	f := &jobindexFake{
-		first: `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"subjobcategory_list":[["IT",[["Database",93]]]]}}};</script>`,
+		first: `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"jobcategoryGroups":[{"name":"IT","subcategories":[{"id":93,"name":"Database"}]}]}}};</script>`,
 		sliceOne: jobindexStashPage(`{"hitcount":2,"total_pages":1,"max_page":50,"results":[
 			{"tid":"h1","headline":"Old","company":{"name":"Acme"},"is_archived":true},
 			{"tid":"h2","headline":"New","company":{"name":"Acme"}}]}`),
@@ -160,5 +160,25 @@ func TestJobindexFailsWithoutSubcategories(t *testing.T) {
 	f := &jobindexFake{first: `<html>no stash here</html>`}
 	if _, err := NewJobindex(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("a page without the Stash object must fail the crawl")
+	}
+}
+
+func TestJobindexFailsOnAGroupWithoutSubcategories(t *testing.T) {
+	for name, groups := range map[string]string{
+		"missing":    `{"name":"IT"}`,
+		"empty":      `{"name":"IT","subcategories":[]}`,
+		"without id": `{"name":"IT","subcategories":[{"name":"Database"}]}`,
+	} {
+		f := &jobindexFake{
+			first:    `<script>var Stash = {"jobsearch/result_app/list":{"storeData":{"jobcategoryGroups":[{"name":"Ok","subcategories":[{"id":93}]},` + groups + `]}}};</script>`,
+			sliceOne: jobindexStashPage(`{"hitcount":0,"results":[]}`),
+		}
+		_, err := NewJobindex(f).Fetch(context.Background(), CompanyEntry{})
+		if err == nil || !strings.Contains(err.Error(), "category group") {
+			t.Errorf("%s: err = %v, want a category group error", name, err)
+		}
+		if n := f.count(fmt.Sprintf(jobindexSliceURL, 93, 1)); n != 0 {
+			t.Errorf("%s: %d slice requests before the category list was rejected, want 0", name, n)
+		}
 	}
 }

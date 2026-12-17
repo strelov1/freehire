@@ -44,6 +44,13 @@ type sitemapBoard struct {
 	// names none, for a remote board that states where the work may be done from.
 	applicantCountries bool
 	parsePosting       func(root *xhtml.Node, loc string) (Job, bool, error)
+	// subSitemap makes sitemapURL a sitemap INDEX: the sub-sitemaps whose loc it accepts are read
+	// and their postings concatenated in index order. Any sub-sitemap failing fails the run, so a
+	// truncated listing is never mistaken for a smaller one.
+	subSitemap func(loc string) bool
+	// freshLane, when positive, spends that much of a run's budget on the unseen postings the
+	// sitemap lists FIRST (a board whose sitemap runs newest first) and picks the rest at random.
+	freshLane int
 	// maxAge drops a posting whose datePosted is older, for a board that keeps every posting in
 	// its sitemap long after the employer closed it. It also re-reads the stored postings each
 	// run instead of refreshing them by identity, since a stored posting ages too and only its
@@ -88,7 +95,7 @@ func (b sitemapBoard) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 	if err := b.limiter.Wait(ctx); err != nil {
 		return nil, err
 	}
-	locs, err := sitemapJobLocs(ctx, b.http, b.sitemapURL, b.id)
+	locs, err := b.postingLocs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("%s: sitemap: %w", b.provider, err)
 	}
@@ -110,7 +117,10 @@ func (b sitemapBoard) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 	}
 	// A random slice, not the sitemap's first: a page that stays unreadable or is rejected stays
 	// unseen, and a fixed prefix would hand it the same slot every run while later pages starve.
-	rand.Shuffle(len(unseen), func(i, j int) { unseen[i], unseen[j] = unseen[j], unseen[i] })
+	// A board with a fresh lane keeps only that prefix fixed.
+	fresh := min(b.freshLane, len(unseen))
+	rest := unseen[fresh:]
+	rand.Shuffle(len(rest), func(i, j int) { rest[i], rest[j] = rest[j], rest[i] }) //nolint:gosec // Only selects which postings to crawl this run.
 	if deferred := len(unseen) - b.maxNew; deferred > 0 {
 		log.Printf("%s: %d new postings past this run's bound of %d, deferred to later runs", b.provider, deferred, b.maxNew)
 		unseen = unseen[:b.maxNew]
@@ -132,6 +142,46 @@ func (b sitemapBoard) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 		return nil, fmt.Errorf("%s: requested %d posting pages and none answered", b.provider, len(unseen))
 	}
 	return append(jobs, read...), nil
+}
+
+// postingLocs lists the posting URLs: one flat sitemap, or every accepted sub-sitemap of an index.
+func (b sitemapBoard) postingLocs(ctx context.Context) ([]string, error) {
+	if b.subSitemap == nil {
+		return sitemapJobLocs(ctx, b.http, b.sitemapURL, b.id)
+	}
+	index, err := getSitemap(ctx, b.http, b.sitemapURL)
+	if err != nil {
+		return nil, err
+	}
+	var locs []string
+	subs := 0
+	for _, sm := range index.Sitemaps {
+		if !b.subSitemap(sm.Loc) {
+			continue
+		}
+		subs++
+		if err := b.limiter.Wait(ctx); err != nil {
+			return nil, err
+		}
+		doc, err := getSitemap(ctx, b.http, sm.Loc)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", sm.Loc, err)
+		}
+		// A 200 that is not a sitemap (an error page) decodes without error and would read as an
+		// empty one; only a urlset root, possibly empty, is an answer.
+		if doc.XMLName.Local != "urlset" {
+			return nil, fmt.Errorf("%s: root element %q, want urlset", sm.Loc, doc.XMLName.Local)
+		}
+		for _, u := range doc.URLs {
+			if b.id(u.Loc) != "" {
+				locs = append(locs, u.Loc)
+			}
+		}
+	}
+	if subs == 0 {
+		return nil, errors.New("sitemap index names no posting sitemap")
+	}
+	return locs, nil
 }
 
 // detail returns a nil error for a readable posting or a confirmed removal (404/410).
