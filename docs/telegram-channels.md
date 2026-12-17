@@ -5,7 +5,7 @@ Human-readable index of the public Telegram channels crawled by `cmd/tg-ingest`
 table** (seeded by [migration 0130](../migrations/0130_telegram_channels.sql)) — this
 document mirrors it for browsing; when the table changes, regenerate this list.
 
-**95 channels** (17 `authored`, 78 `board`) as of the last update.
+**99 channels** (17 `authored`, 82 `board`) as of the last update.
 
 `kind` steers the extraction prompt:
 
@@ -248,3 +248,28 @@ Digests that can bundle several roles in one post.
 | [frontend_dou](https://t.me/frontend_dou) | authored |
 | [gamedev_dou](https://t.me/gamedev_dou) | authored |
 | [junior_dou_ua](https://t.me/junior_dou_ua) | authored |
+
+## Added 2026-12-17 (job-search catalogue)
+
+Checked on 2026-12-17 against a 175-source job-search catalogue: of its 14 Telegram entries,
+`evacuatejobs` and `zarubezhom_jobs` were already crawled and two more pass the bar (public
+preview, a post within 30 days, one vacancy per post written into the post itself).
+
+| Channel | kind |
+|---|---|
+| [jobs_project_managers](https://t.me/jobs_project_managers) | board |
+| [remote_w0rk](https://t.me/remote_w0rk) | board |
+
+Two channels were in the table without a row here: [workayte](https://t.me/workayte) and
+[jtbl_vacancy](https://t.me/jtbl_vacancy), both `board`.
+
+Not added, and why:
+
+- **Aggregator-bot channels.** `remotejobss` (19 of its last 20 links are remoteok.com),
+  `opento_relocate`, `opento_dev` and `opento_data` (91–99 links per page to wantapply.com),
+  `corptocorpjobs` (corptocorp.org) and `gdjobs` (offerclaw.app) repost job sites. RemoteOK and
+  WantApply are crawled directly, and OfferClaw through its sitemap.
+- **`relocateme`.** Mostly relocation guides; its vacancies live on relocate.me itself.
+- **No web preview.** `jobsearchit` is a group and `get_u_hired_bot` a bot (`t.me/s/` answers
+  302 for both), and one entry is a private channel shared only by an invite link.
+
