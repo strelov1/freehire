@@ -115,4 +115,16 @@ func registerLongTimeoutTransports(registry map[string]Source, c HTTPClient) {
 	} else {
 		registry["ess"] = NewESS(longTimeout)
 	}
+	// Workforce Australia: the Australian government's job board. Boardless; the search's
+	// excludeExternal filter keeps the ~8k postings employers placed there (the other ~172k rows
+	// of its 181k are syndicated Adzuna copies with no employer). One walk of ~82 pages, rows
+	// carry the whole body so there is no detail request. A 100-row page weighs ~400 KB and took
+	// 3-8 s from the crawl host, and one page past 15 s failed the first production walk (any
+	// failed page fails the crawl), so it rides the long-timeout transport.
+	// See workforceaustralia.go.
+	if c == nil {
+		registry["workforceaustralia"] = NewWorkforceAustralia(nil)
+	} else {
+		registry["workforceaustralia"] = NewWorkforceAustralia(longTimeout)
+	}
 }
