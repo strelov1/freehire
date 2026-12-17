@@ -372,7 +372,7 @@ func TestAnArchivedDefaultIsNotSoldButStillPricesRewards(t *testing.T) {
 	ctx := context.Background()
 
 	// s.q is nil, so a checkout that got past the sale check would panic at the customer lookup.
-	if _, _, err := s.CheckoutURL(ctx, 1, "", Discount{}, false, nil); !errors.Is(err, ErrNoCheckout) {
+	if _, _, err := s.CheckoutURL(ctx, 1, "", Discount{}, nil); !errors.Is(err, ErrNoCheckout) {
 		t.Fatalf("default checkout of an archived price: want ErrNoCheckout, got %v", err)
 	}
 	if cents, err := s.CheckoutPriceCents(ctx); err != nil || cents != 300 {

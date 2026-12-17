@@ -37,22 +37,19 @@ export function accountApi({ call, request, requestData }: Http) {
    *  up — both answer 404. Callers treat that as "no upgrade offer here" and hide the
    *  entry point, never as an error to show. */
   async function billingCheckout(priceID?: string): Promise<CheckoutSession> {
-    const params = new URLSearchParams();
-    if (priceID) params.set('price', priceID);
+    const body: components['schemas']['BillingCheckoutRequest'] = {};
+    if (priceID) body.price = priceID;
     // Where the checkout was opened, so the provider's session records which page sold it.
     if (typeof location !== 'undefined') {
       const { source, from } = checkoutOrigin(location, document.referrer);
-      params.set('source', source);
-      if (from) params.set('from', from);
+      body.source = source;
+      if (from) body.from = from;
     }
-    // Not params.size: Safari before 17 lacks it, which would drop the chosen price.
-    const qs = params.toString();
-    const q = qs ? `?${qs}` : '';
-    // No code here. This is a GET, and `SameSite=Lax` sends the session cookie on a
-    // cross-site top-level navigation — so a GET that redeemed a code would let any page
-    // burn a visitor's one lifetime redemption by linking to it. Redemption is its own
-    // POST; this call only reads back what the account already holds.
-    return requestData<CheckoutSession>(`/api/v1/billing/checkout${q}`);
+    // A POST: for a subscriber this switches the plan and charges at once. Browsers attach
+    // the `SameSite=Lax` session cookie to another site's link (a GET), never to its POST.
+    // No promo code either: redemption is its own POST, and this call only reads back what
+    // the account already holds.
+    return requestData<CheckoutSession>('/api/v1/billing/checkout', jsonBody('POST', body));
   }
 
   /** Check what a promo code is worth without spending it. Every refusal about the code

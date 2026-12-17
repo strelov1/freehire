@@ -377,6 +377,15 @@ type Handler interface {
 	//
 	// POST /assistant/sessions
 	CreateAssistantSession(ctx context.Context, req OptAssistantSessionRequest, params CreateAssistantSessionParams) (CreateAssistantSessionRes, error)
+	// CreateBillingCheckout implements createBillingCheckout operation.
+	//
+	// Opens a checkout for the price. For an account that already pays, it instead switches the
+	// subscription to that price at once and charges the prorated difference, which is why this is a POST:
+	// a link on another site carries the session cookie, a POST from that site does not. 404 when checkout
+	// is unconfigured or the price is not offered. Cookie session only.
+	//
+	// POST /billing/checkout
+	CreateBillingCheckout(ctx context.Context, req *BillingCheckoutRequest) (*CreateBillingCheckoutOK, error)
 	// CreateCV implements createCV operation.
 	//
 	// Create a CV, optionally seeded from your stored history.
@@ -792,12 +801,6 @@ type Handler interface {
 	//
 	// GET /billing/attempts
 	GetBillingAttempts(ctx context.Context) (*BillingAttemptsHeaders, error)
-	// GetBillingCheckout implements getBillingCheckout operation.
-	//
-	// 404 when checkout is unconfigured or the price is not offered. Cookie session only.
-	//
-	// GET /billing/checkout
-	GetBillingCheckout(ctx context.Context, params GetBillingCheckoutParams) (*GetBillingCheckoutOK, error)
 	// GetBillingManage implements getBillingManage operation.
 	//
 	// 404 when there is no subscription to manage. Cookie session only.

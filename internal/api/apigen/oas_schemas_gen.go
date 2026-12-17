@@ -2910,6 +2910,50 @@ func (s *BillingCheckout) SetDiscountSource(val string) {
 	s.DiscountSource = val
 }
 
+// What to buy, and the page the purchase was started on.
+// Ref: #/components/schemas/BillingCheckoutRequest
+type BillingCheckoutRequest struct {
+	// A price ID from `GET /api/v1/plans`. Omitted: the default Pro price.
+	Price OptString `json:"price"`
+	// The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for
+	// attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and
+	// the checkout still succeeds.
+	Source OptString `json:"source"`
+	// The site path visited before `source`, or the referring host. Same rule as `source`: stored when it
+	// is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout.
+	From OptString `json:"from"`
+}
+
+// GetPrice returns the value of Price.
+func (s *BillingCheckoutRequest) GetPrice() OptString {
+	return s.Price
+}
+
+// GetSource returns the value of Source.
+func (s *BillingCheckoutRequest) GetSource() OptString {
+	return s.Source
+}
+
+// GetFrom returns the value of From.
+func (s *BillingCheckoutRequest) GetFrom() OptString {
+	return s.From
+}
+
+// SetPrice sets the value of Price.
+func (s *BillingCheckoutRequest) SetPrice(val OptString) {
+	s.Price = val
+}
+
+// SetSource sets the value of Source.
+func (s *BillingCheckoutRequest) SetSource(val OptString) {
+	s.Source = val
+}
+
+// SetFrom sets the value of From.
+func (s *BillingCheckoutRequest) SetFrom(val OptString) {
+	s.From = val
+}
+
 // Ref: #/components/schemas/BillingInvoice
 type BillingInvoice struct {
 	ID   string    `json:"id"`
@@ -7912,6 +7956,21 @@ func (s *CreateAssistantSessionOK) SetData(val AssistantSession) {
 }
 
 func (*CreateAssistantSessionOK) createAssistantSessionRes() {}
+
+// A single item: `{"data": ...}`.
+type CreateBillingCheckoutOK struct {
+	Data BillingCheckout `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *CreateBillingCheckoutOK) GetData() BillingCheckout {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *CreateBillingCheckoutOK) SetData(val BillingCheckout) {
+	s.Data = val
+}
 
 // A single item: `{"data": ...}`.
 type CreateCVCreated struct {
@@ -13732,21 +13791,6 @@ func (s *GetAvailabilityOK) GetData() AvailabilityOut {
 
 // SetData sets the value of Data.
 func (s *GetAvailabilityOK) SetData(val AvailabilityOut) {
-	s.Data = val
-}
-
-// A single item: `{"data": ...}`.
-type GetBillingCheckoutOK struct {
-	Data BillingCheckout `json:"data"`
-}
-
-// GetData returns the value of Data.
-func (s *GetBillingCheckoutOK) GetData() BillingCheckout {
-	return s.Data
-}
-
-// SetData sets the value of Data.
-func (s *GetBillingCheckoutOK) SetData(val BillingCheckout) {
 	s.Data = val
 }
 
