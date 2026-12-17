@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -203,11 +204,18 @@ func (s instahyre) list(ctx context.Context, size string) ([]instahyreListing, e
 }
 
 // instahyreRetryable reports whether a failed search page is worth asking again: refused, failed
-// or unanswered (isRefusedOrTransient). The limiter's refusal is not: the run's deadline falls
+// or unanswered (isRefusedOrTransient). Two failures are final. A bot-wall challenge (Cloudflare's,
+// or an AWS WAF's ChallengeError) is a verdict on the client that waiting does not clear, and the
+// shared client does not repeat it either. The limiter's refusal means the run's deadline falls
 // before the search's next turn, so another ask would only wait for it, and the pipeline must
 // still read that error as the run running out.
 func instahyreRetryable(err error) bool {
-	return isRefusedOrTransient(err) && !limiterRefused(err)
+	var wall *ChallengeError
+	var se *StatusError
+	if errors.As(err, &wall) || (errors.As(err, &se) && se.Challenge) || limiterRefused(err) {
+		return false
+	}
+	return isRefusedOrTransient(err)
 }
 
 // hydrate maps the listed rows to Jobs. A seen posting, and one the gate condemns, costs no

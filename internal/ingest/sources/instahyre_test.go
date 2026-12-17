@@ -242,6 +242,21 @@ func TestInstahyreAsksAFailedSearchPageAgain(t *testing.T) {
 	}
 }
 
+// A bot-wall challenge is final, as the shared client treats it: waiting does not clear it.
+func TestInstahyreDoesNotAskAChallengedPageAgain(t *testing.T) {
+	for name, wall := range map[string]error{
+		"cloudflare": &StatusError{Method: "GET", Code: 403, URL: "search", Challenge: true},
+		"aws waf":    &ChallengeError{URL: "search"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &instahyreFake{searchErr: map[string]error{"0": wall}}
+			if _, err := instahyreNoWait(f).Fetch(context.Background(), CompanyEntry{Board: "1"}); err == nil || f.askedAt["0"] != 1 {
+				t.Fatalf("asked %d times, error %v; want one ask and the error", f.askedAt["0"], err)
+			}
+		})
+	}
+}
+
 // Built the way production builds it (ApplyScraplingEgress), so the wiring that ships is pinned.
 func TestInstahyrePacing(t *testing.T) {
 	scraplingEnv(t)
