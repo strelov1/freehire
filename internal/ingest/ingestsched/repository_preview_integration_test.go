@@ -21,10 +21,8 @@ func TestPreviewSeesExactlyWhatAClaimWouldTake(t *testing.T) {
 	manage(t, pool, "paylocity")
 	manage(t, pool, "greenhouse")
 
-	wide := Effective("paylocity", &Override{
-		Provider: "paylocity", Shards: 5, Cadence: time.Hour, RunTimeout: DefaultRunTimeout, Enabled: true,
-	})
-	if _, err := repo.Reconcile(ctx, []Settings{wide, Effective("greenhouse", nil)}); err != nil {
+	setShards(t, pool, "paylocity", 5)
+	if _, err := repo.Reconcile(ctx, []string{"paylocity", "greenhouse"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 	// One row already claimed and long dead, so the reclaim arm of the predicate is
@@ -93,8 +91,7 @@ func TestAnUnmanagedProviderIsTrackedButNeverClaimed(t *testing.T) {
 	addBoard(t, pool, "lever", "globex")
 	manage(t, pool, "lever") // greenhouse is deliberately left to its static timer
 
-	settings := []Settings{Effective("greenhouse", nil), Effective("lever", nil)}
-	if _, err := repo.Reconcile(ctx, settings); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{"greenhouse", "lever"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
@@ -130,7 +127,7 @@ func TestPreviewMutatesNothing(t *testing.T) {
 	ctx := context.Background()
 	addBoard(t, pool, "greenhouse", "acme")
 	manage(t, pool, "greenhouse")
-	if _, err := repo.Reconcile(ctx, []Settings{Effective("greenhouse", nil)}); err != nil {
+	if _, err := repo.Reconcile(ctx, []string{"greenhouse"}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
