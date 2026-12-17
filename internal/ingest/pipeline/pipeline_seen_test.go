@@ -132,7 +132,7 @@ func TestRunSeenLookupErrorWithholdsTheBoardsCloses(t *testing.T) {
 	if !slices.Contains(st.UnprovenCompanies, "acme") {
 		t.Errorf("UnprovenCompanies = %v, want acme withheld from the company scope", st.UnprovenCompanies)
 	}
-	if !slices.Contains(st.SkippedBoards, externalid.BoardPattern("b1")) {
+	if !slices.Contains(st.SkippedBoards, externalid.BoardKey("b1")) {
 		t.Errorf("SkippedBoards = %v, want b1 excluded from the company and source scopes", st.SkippedBoards)
 	}
 }

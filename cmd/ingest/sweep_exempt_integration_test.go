@@ -34,7 +34,7 @@ func TestSweep_SkipsSelfClosingProviders(t *testing.T) {
 	crawled := newCrawledSet()
 	crawled.record("jobtech", row.CompanySlug)
 	stats := pipeline.RunStats{"jobtech": {Ingested: 1}}
-	if failed := sweep(ctx, q, registry, stats, crawled, nil, false, false); failed != 0 {
+	if failed := sweep(ctx, q, registry, stats, crawled, nil, nil, false, false); failed != 0 {
 		t.Fatalf("sweep failed = %d, want 0", failed)
 	}
 	after, err := q.GetJob(ctx, row.ID)

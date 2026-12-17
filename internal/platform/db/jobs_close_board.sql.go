@@ -395,7 +395,7 @@ WITH hit AS MATERIALIZED (
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = $1
       AND a.last_seen_at < $2
-      AND NOT (j.external_id LIKE ANY(COALESCE($3::text[], '{}')))
+      AND NOT (split_part(j.external_id, ':', 1) = ANY(COALESCE($3::text[], '{}')))
 ), cand AS (
     SELECT j.id
     FROM hit
@@ -404,7 +404,7 @@ WITH hit AS MATERIALIZED (
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = $1
       AND a.last_seen_at < $2
-      AND NOT (j.external_id LIKE ANY(COALESCE($3::text[], '{}')))
+      AND NOT (split_part(j.external_id, ':', 1) = ANY(COALESCE($3::text[], '{}')))
     ORDER BY j.id
     FOR NO KEY UPDATE OF j, a
 ), closed AS (
@@ -424,12 +424,12 @@ SELECT count(*) FROM closed
 `
 
 type CloseUnseenJobsBySourceParams struct {
-	Source               string             `json:"source"`
-	Cutoff               pgtype.Timestamptz `json:"cutoff"`
-	SkippedBoardPatterns []string           `json:"skipped_board_patterns"`
+	Source       string             `json:"source"`
+	Cutoff       pgtype.Timestamptz `json:"cutoff"`
+	UnreadBoards []string           `json:"unread_boards"`
 }
 
-// skipped_board_patterns: the boards the run skipped are excluded, as in CloseUnseenJobs.
+// unread_boards: the boards the run did not read are excluded, as in CloseUnseenJobs.
 //
 // The removal enqueue rides this statement (see CloseUnseenJobs for why): feeding
 // search_delete_outbox from the UPDATE's own RETURNING keeps it atomic with the close and
@@ -447,7 +447,7 @@ type CloseUnseenJobsBySourceParams struct {
 // Locking and freshness recheck, and the hit/cand split that keeps the unlocked prefilter
 // index-only: see CloseUnseenJobs (jobs_close_unseen.sql).
 func (q *Queries) CloseUnseenJobsBySource(ctx context.Context, arg CloseUnseenJobsBySourceParams) (int64, error) {
-	row := q.db.QueryRow(ctx, closeUnseenJobsBySource, arg.Source, arg.Cutoff, arg.SkippedBoardPatterns)
+	row := q.db.QueryRow(ctx, closeUnseenJobsBySource, arg.Source, arg.Cutoff, arg.UnreadBoards)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -645,20 +645,18 @@ WHERE j.closed_at IS NULL
   AND j.source = $1
   AND a.last_seen_at < $2
   AND j.company_slug = ANY($3::text[])
-  AND NOT (j.external_id LIKE ANY(COALESCE($4::text[], '{}')))
+  AND NOT (split_part(j.external_id, ':', 1) = ANY(COALESCE($4::text[], '{}')))
 `
 
 type UnseenJobIDsParams struct {
-	Source               string             `json:"source"`
-	Cutoff               pgtype.Timestamptz `json:"cutoff"`
-	CompanySlugs         []string           `json:"company_slugs"`
-	SkippedBoardPatterns []string           `json:"skipped_board_patterns"`
+	Source       string             `json:"source"`
+	Cutoff       pgtype.Timestamptz `json:"cutoff"`
+	CompanySlugs []string           `json:"company_slugs"`
+	UnreadBoards []string           `json:"unread_boards"`
 }
 
-// skipped_board_patterns (externalid.BoardPattern of every board the run SKIPPED — in quiet pause
-// or failure cooldown — or whose fetch FAILED) are excluded: such a board was not looked at, so its
-// rows' age since last seen says nothing about them, and a quiet pause outlasts the 48h window.
-// COALESCE because a NULL array would make NOT (LIKE ANY(NULL)) NULL and silently close nothing.
+// unread_boards: the boards the run did not read are excluded, as in CloseUnseenJobs, which says
+// why and why by board key.
 // Same candidate set as CloseUnseenJobs, unmaterialized. The sweep's fallback path
 // (see CloseUnseenJobByID) uses this to close row by row when the single bulk UPDATE
 // fails — e.g. a heap/index-corrupted row aborts the whole batch (2026-08-11 incident:
@@ -670,7 +668,7 @@ func (q *Queries) UnseenJobIDs(ctx context.Context, arg UnseenJobIDsParams) ([]i
 		arg.Source,
 		arg.Cutoff,
 		arg.CompanySlugs,
-		arg.SkippedBoardPatterns,
+		arg.UnreadBoards,
 	)
 	if err != nil {
 		return nil, err
@@ -696,19 +694,19 @@ JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
   AND j.source = $1
   AND a.last_seen_at < $2
-  AND NOT (j.external_id LIKE ANY(COALESCE($3::text[], '{}')))
+  AND NOT (split_part(j.external_id, ':', 1) = ANY(COALESCE($3::text[], '{}')))
 `
 
 type UnseenJobIDsBySourceParams struct {
-	Source               string             `json:"source"`
-	Cutoff               pgtype.Timestamptz `json:"cutoff"`
-	SkippedBoardPatterns []string           `json:"skipped_board_patterns"`
+	Source       string             `json:"source"`
+	Cutoff       pgtype.Timestamptz `json:"cutoff"`
+	UnreadBoards []string           `json:"unread_boards"`
 }
 
-// skipped_board_patterns: the boards the run skipped are excluded, as in CloseUnseenJobs.
+// unread_boards: the boards the run did not read are excluded, as in CloseUnseenJobs.
 // Row-by-row fallback candidate set for CloseUnseenJobsBySource — see UnseenJobIDs.
 func (q *Queries) UnseenJobIDsBySource(ctx context.Context, arg UnseenJobIDsBySourceParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, unseenJobIDsBySource, arg.Source, arg.Cutoff, arg.SkippedBoardPatterns)
+	rows, err := q.db.Query(ctx, unseenJobIDsBySource, arg.Source, arg.Cutoff, arg.UnreadBoards)
 	if err != nil {
 		return nil, err
 	}

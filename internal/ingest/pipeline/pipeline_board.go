@@ -25,9 +25,9 @@ func (r Runner) ingestBoard(ctx context.Context, e sources.CompanyEntry) Stats {
 	switch r.paused(ctx, e) {
 	case pausedCooldown:
 		log.Printf("ingest: %s board %q (%s) in cooldown — skipping", e.Provider, e.Board, e.Company)
-		return Stats{Cooled: 1, SkippedBoards: skippedBoard(e)}
+		return Stats{Cooled: 1, SkippedBoards: unreadBoard(e)}
 	case pausedQuiet:
-		return Stats{Quiet: 1, SkippedBoards: skippedBoard(e)}
+		return Stats{Quiet: 1, SkippedBoards: unreadBoard(e)}
 	case notPaused:
 	}
 
@@ -40,7 +40,7 @@ func (r Runner) ingestBoard(ctx context.Context, e sources.CompanyEntry) Stats {
 
 	if r.recent() {
 		if _, ok := src.(sources.RecentSource); !ok {
-			return Stats{RecentUnsupported: 1, SkippedBoards: skippedBoard(e)}
+			return Stats{RecentUnsupported: 1, SkippedBoards: unreadBoard(e)}
 		}
 	}
 
@@ -83,7 +83,7 @@ func (r Runner) ingestBoard(ctx context.Context, e sources.CompanyEntry) Stats {
 		// A failed board looked at none of its rows, so it is withheld from the company and
 		// source closes like a skipped one: another board of its company crawled fine would
 		// otherwise put its live postings in the company scope.
-		return Stats{Failed: 1, SkippedBoards: skippedBoard(e)}
+		return Stats{Failed: 1, SkippedBoards: unreadBoard(e)}
 	}
 	// An adapter that drops the requests its context refused returns what it had and no error,
 	// so a fetch that ended with its context is read as cut short whatever it returned.
@@ -178,7 +178,7 @@ func (r Runner) ingestFetched(ctx context.Context, e sources.CompanyEntry, fetch
 		// raw names only the companies of what the adapter yielded; a company found only among
 		// the postings it left out could still be closed through another board's crawl, so the
 		// board itself is excluded too.
-		st.SkippedBoards = append(st.SkippedBoards, skippedBoard(e)...)
+		st.SkippedBoards = append(st.SkippedBoards, unreadBoard(e)...)
 	} else if !boardReadWhatItListed(st) {
 		st.UnprovenCompanies = resolveAll(canon, distinctCompanySlugs(raw))
 		log.Printf("ingest: %s board %q (%s): %d/%d postings unreadable — withholding this run's stale-job close for it",

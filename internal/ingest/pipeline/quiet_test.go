@@ -186,7 +186,7 @@ func TestRunCrawlsWhenPausesCannotBeRead(t *testing.T) {
 	}
 }
 
-// Every board the run skipped — quiet or cooled — reaches the sweep as its BoardPattern, so the
+// Every board the run skipped — quiet or cooled — reaches the sweep as its board key, so the
 // company- and source-scoped closes leave its unseen rows alone.
 func TestRunReportsSkippedBoardsForTheSweep(t *testing.T) {
 	// "broken" really is down, so the recovery probe cannot clear its cooldown before the main loop.
@@ -205,8 +205,8 @@ func TestRunReportsSkippedBoardsForTheSweep(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	got := slices.Sorted(slices.Values(stats["greenhouse"].SkippedBoards))
-	// The underscore is escaped: unescaped, LIKE would read it as "any one character".
-	want := []string{"broken:%", `calm\_one:%`}
+	// A key is matched with `=`, so the underscore is just a character.
+	want := []string{"broken", "calm_one"}
 	if !slices.Equal(got, want) {
 		t.Errorf("SkippedBoards = %q, want %q", got, want)
 	}
@@ -228,7 +228,7 @@ func TestRunWithholdsAFailedBoardFromTheSweep(t *testing.T) {
 	if st.Failed != 1 || st.Ingested != 1 {
 		t.Fatalf("Failed = %d, Ingested = %d, want 1 and 1", st.Failed, st.Ingested)
 	}
-	if want := []string{`acme\_jobs:%`}; !slices.Equal(st.SkippedBoards, want) {
+	if want := []string{"acme_jobs"}; !slices.Equal(st.SkippedBoards, want) {
 		t.Errorf("SkippedBoards = %q, want %q (the failed board only)", st.SkippedBoards, want)
 	}
 }
@@ -250,7 +250,7 @@ func TestRunWithholdsAFailedStreamFromTheSweep(t *testing.T) {
 		if st.Failed != 1 || st.Ingested != failAfter {
 			t.Fatalf("failAfter=%d: Failed = %d, Ingested = %d, want 1 and %d", failAfter, st.Failed, st.Ingested, failAfter)
 		}
-		if want := []string{"acme:%"}; !slices.Equal(st.SkippedBoards, want) {
+		if want := []string{"acme"}; !slices.Equal(st.SkippedBoards, want) {
 			t.Errorf("failAfter=%d: SkippedBoards = %q, want %q", failAfter, st.SkippedBoards, want)
 		}
 	}

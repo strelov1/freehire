@@ -132,12 +132,12 @@ func (r Runner) touch(ctx context.Context, e sources.CompanyEntry, j sources.Job
 	return t.Touch(ctx, source, externalID, j.ApplicationDeadline)
 }
 
-// skippedBoard is the sweep exclusion for a board the run skipped. A boardless entry has no
-// namespace of its own — skipping it skips the whole provider, which then ingests nothing and
-// is not swept at all — so it contributes no pattern.
-func skippedBoard(e sources.CompanyEntry) []string {
+// unreadBoard is the sweep exclusion for a board the run did not read: its board key. A boardless
+// entry has no namespace of its own — skipping it skips the whole provider, which then ingests
+// nothing and is not swept at all — so it contributes no key.
+func unreadBoard(e sources.CompanyEntry) []string {
 	if e.Board == "" {
 		return nil
 	}
-	return []string{externalid.BoardPattern(e.Board)}
+	return []string{externalid.BoardKey(e.Board)}
 }

@@ -67,11 +67,12 @@ type Stats struct {
 	// that failed, since a board that could not read part of itself has proved nothing about
 	// any of the employers on it.
 	UnprovenCompanies []string
-	// SkippedBoards is the externalid.BoardPattern of every board whose rows this run did not
-	// look at: skipped in quiet pause or failure cooldown, or failed to fetch. The company- and
-	// source-scoped unseen closes exclude them: such a board's rows' age since last seen says
-	// nothing about them, a quiet pause lasts longer than the sweep's 48h window, and a failed
-	// board's company can still reach the company scope through another board the run crawled.
+	// SkippedBoards is the externalid.BoardKey of every board whose rows this run did not look at
+	// after it was given them: skipped in quiet pause or failure cooldown, or failed to fetch.
+	// The company- and source-scoped unseen closes exclude them: such a board's rows' age since
+	// last seen says nothing about them, a quiet pause lasts longer than the sweep's 48h window,
+	// and a failed board's company can still reach the company scope through another board the
+	// run crawled. The boards the run was never given (another shard's) are OutOfScopeBoards'.
 	SkippedBoards []string
 }
 

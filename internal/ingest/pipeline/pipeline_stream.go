@@ -88,7 +88,7 @@ func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sou
 		log.Printf("ingest: %s board %q (%s) failed after %d saved: %v",
 			e.Provider, e.Board, e.Company, st.Ingested, err)
 		st.Failed = 1
-		st.SkippedBoards = append(st.SkippedBoards, skippedBoard(e)...) // as ingestBoard does for a failed fetch
+		st.SkippedBoards = append(st.SkippedBoards, unreadBoard(e)...) // as ingestBoard does for a failed fetch
 	}
 	return st, listed
 }

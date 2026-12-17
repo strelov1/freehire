@@ -1,8 +1,21 @@
 -- name: CloseUnseenJobs :one
--- skipped_board_patterns (externalid.BoardPattern of every board the run SKIPPED — in quiet pause
--- or failure cooldown — or whose fetch FAILED) are excluded: such a board was not looked at, so its
--- rows' age since last seen says nothing about them, and a quiet pause outlasts the 48h window.
--- COALESCE because a NULL array would make NOT (LIKE ANY(NULL)) NULL and silently close nothing.
+-- unread_boards (externalid.BoardKey of every board the run did NOT READ) are excluded: boards it
+-- skipped (quiet pause, failure cooldown), whose fetch FAILED, or that are not on its crawl list
+-- at all (another shard's, or outside its --board/--region). Such a board was not looked at, so its
+-- rows' age since last seen says nothing about them: a quiet pause or an idle shard outlasts the
+-- 48h window, and one employer's postings can sit on boards of several shards. COALESCE because a
+-- NULL array would make NOT (key = ANY(NULL)) NULL and silently close nothing.
+--
+-- The list is matched by board key and `= ANY`, not by LIKE patterns, because a sharded run leaves
+-- out every other shard's boards (join, paylocity: ~15,000). A constant array of that size is
+-- hashed (Postgres 14+), so the check costs one lookup a row. The array is a bound parameter, and
+-- Postgres plans the first five executions of a statement on a connection with the actual values,
+-- which makes it a constant: the worker runs this statement once. A generic plan, from the sixth
+-- execution on, would scan the array for every row instead (seconds here): still right, slower.
+-- LIKE ANY tried every pattern on every row and also pushed the planner off
+-- jobs_source_id_open_cover_idx onto the heap: on 130k open rows, 15,330 patterns turned a 0.1 s
+-- close into 5 s.
+--
 -- Post-ingest sweep (see job-lifecycle spec): close every open job of ONE source not
 -- seen since the cutoff, scoped to the company slugs the run actually crawled. Scoped
 -- by source because ingest runs per provider (a greenhouse run must not close jobs
@@ -46,7 +59,7 @@ WITH hit AS MATERIALIZED (
       AND j.source = sqlc.arg(source)
       AND a.last_seen_at < sqlc.arg(cutoff)
       AND j.company_slug = ANY(sqlc.arg(company_slugs)::text[])
-      AND NOT (j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}')))
+      AND NOT (split_part(j.external_id, ':', 1) = ANY(COALESCE(sqlc.arg(unread_boards)::text[], '{}')))
 ), cand AS (
     SELECT j.id
     FROM hit
@@ -56,7 +69,7 @@ WITH hit AS MATERIALIZED (
       AND j.source = sqlc.arg(source)
       AND a.last_seen_at < sqlc.arg(cutoff)
       AND j.company_slug = ANY(sqlc.arg(company_slugs)::text[])
-      AND NOT (j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}')))
+      AND NOT (split_part(j.external_id, ':', 1) = ANY(COALESCE(sqlc.arg(unread_boards)::text[], '{}')))
     ORDER BY j.id
     FOR NO KEY UPDATE OF j, a
 ), closed AS (

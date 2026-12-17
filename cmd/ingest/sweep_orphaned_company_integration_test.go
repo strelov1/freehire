@@ -99,7 +99,7 @@ func TestSweepClosesThePostingOfACompanyThatLeftTheListing(t *testing.T) {
 			if err != nil {
 				t.Fatalf("run: %v", err)
 			}
-			if failed := sweep(ctx, q, registry, runStats, crawled, nil, false, false); failed != 0 {
+			if failed := sweep(ctx, q, registry, runStats, crawled, nil, nil, false, false); failed != 0 {
 				t.Fatalf("sweep reported %d failures", failed)
 			}
 
@@ -214,7 +214,7 @@ func TestRefetchAllSweepClosesNothingTheListingStillNames(t *testing.T) {
 		if err != nil {
 			t.Fatalf("run: %v", err)
 		}
-		if failed := sweep(ctx, q, sources.Taxonomy(), runStats, crawled, nil, false, false); failed != 0 {
+		if failed := sweep(ctx, q, sources.Taxonomy(), runStats, crawled, nil, nil, false, false); failed != 0 {
 			t.Fatalf("sweep reported %d failures", failed)
 		}
 		return runStats[src.Provider()]

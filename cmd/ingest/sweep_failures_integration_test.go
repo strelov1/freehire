@@ -42,7 +42,7 @@ func TestSweep_CountsAFailedCompanyClose(t *testing.T) {
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	stats := pipeline.RunStats{"greenhouse": {Ingested: 1}}
-	if failed := sweep(cancelled, db.New(pool), sources.Taxonomy(), stats, crawled, nil, false, false); failed != 1 {
+	if failed := sweep(cancelled, db.New(pool), sources.Taxonomy(), stats, crawled, nil, nil, false, false); failed != 1 {
 		t.Errorf("cancelled sweep failed = %d, want 1", failed)
 	}
 }
@@ -56,7 +56,7 @@ func TestSweep_CountsAFailedBoardScopedClose(t *testing.T) {
 	cancel()
 	// truncated: only the board scope runs, so a non-zero count can come only from its failure.
 	stats := pipeline.RunStats{"greenhouse": {Ingested: 1, QualifyingBoards: []pipeline.BoardRef{{Board: "acme"}}}}
-	if failed := sweep(cancelled, db.New(pool), sources.Taxonomy(), stats, newCrawledSet(), nil, true, false); failed == 0 {
+	if failed := sweep(cancelled, db.New(pool), sources.Taxonomy(), stats, newCrawledSet(), nil, nil, true, false); failed == 0 {
 		t.Error("cancelled board-scoped sweep failed = 0, want > 0")
 	}
 }
@@ -70,7 +70,7 @@ func TestSweep_CountsUnclosableRows(t *testing.T) {
 	crawled.record("greenhouse", slug)
 
 	stats := pipeline.RunStats{"greenhouse": {Ingested: 1}}
-	if failed := sweep(ctx, db.New(pool), sources.Taxonomy(), stats, crawled, nil, false, false); failed != 1 {
+	if failed := sweep(ctx, db.New(pool), sources.Taxonomy(), stats, crawled, nil, nil, false, false); failed != 1 {
 		t.Errorf("sweep with an unclosable row failed = %d, want 1", failed)
 	}
 }

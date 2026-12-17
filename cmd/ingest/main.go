@@ -162,6 +162,10 @@ func run() int {
 		log.Printf("ingest: shard %d/%d — crawling %d of %d boards for %s", i, n, len(sourceCfg.Sources), full, provider)
 	}
 
+	// The boards left out of this run, read against the same FULL list: the sweep's company and
+	// source scopes must not close what the run never read (see pipeline.OutOfScopeBoards).
+	outOfScopeBoards := pipeline.OutOfScopeBoards(boards, sourceCfg.Sources)
+
 	// Start the boards waited on longest, so a deadline-cut run rotates through the catalog
 	// (see orderOldestRunFirst). Best-effort: without the read the catalog order stands.
 	if lastRun, err := loadLastRuns(ctx, db.New(pool), provider); err != nil {
@@ -229,7 +233,10 @@ func run() int {
 	// Post-run sweep (job-lifecycle spec): per provider, close open jobs unseen for the whole
 	// grace window, only for companies this run crawled (crawled.slugs). Per provider so one
 	// run never closes another's jobs; only providers that ingested a job, so a total outage
-	// cannot mass-close a catalogue; per company so a PARTIAL run closes only what it saw.
+	// cannot mass-close a catalogue; per company so a PARTIAL run closes only what it saw, and
+	// never on a board it did not read: another shard's or a filtered-out one (outOfScopeBoards,
+	// since one employer can sit on boards of several shards), or one it skipped or failed to
+	// fetch (Stats.SkippedBoards).
 	//
 	// Deliberate under-close: a company is swept only when the run wrote a job for it, so a
 	// board that returned zero postings, or a removed company, is NOT retired here and its
@@ -242,7 +249,7 @@ func run() int {
 	// unreached boards' postings run after run. The board scope closes only within a board read
 	// to completion (pipeline.boardQualifies, which an interrupted board fails).
 	queries := db.New(pool)
-	sweepFailed := sweep(sweepCtx, queries, registry, runStats, crawled, crossShardAmbiguousBoards, truncated, recentWindow > 0)
+	sweepFailed := sweep(sweepCtx, queries, registry, runStats, crawled, crossShardAmbiguousBoards, outOfScopeBoards, truncated, recentWindow > 0)
 
 	// One line naming failing/cooled boards, their failure count and next eligibility. After
 	// the sweep: the closes are what the reserve is for.
