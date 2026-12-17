@@ -214,3 +214,20 @@ func TestWorkforceAustraliaIsAFullCatalogAggregator(t *testing.T) {
 		t.Error("FullCatalogProviders(All(nil)) should include workforceaustralia")
 	}
 }
+
+// A 100-row page weighs ~400 KB and took 3-8 s from the crawl host; the first production walk
+// failed when one page passed the standard 15 s client timeout, until the adapter was handed
+// the long-timeout transport.
+func TestWorkforceAustraliaUsesTheLongTimeoutClient(t *testing.T) {
+	src, ok := All(NewClient())["workforceaustralia"].(workforceaustralia)
+	if !ok {
+		t.Fatalf("workforceaustralia is %T", All(NewClient())["workforceaustralia"])
+	}
+	c, ok := src.http.(*Client)
+	if !ok {
+		t.Fatalf("workforceaustralia's client is %T, want *Client", src.http)
+	}
+	if c.httpClient.Timeout != longTimeout {
+		t.Errorf("httpClient.Timeout = %v, want the long-timeout transport's %v", c.httpClient.Timeout, longTimeout)
+	}
+}
