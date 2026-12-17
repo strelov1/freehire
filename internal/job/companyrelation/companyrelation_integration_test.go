@@ -275,6 +275,23 @@ func TestSameRefusesARetiringCanon(t *testing.T) {
 	}
 }
 
+// A canon whose own spelling the registry already files under another company would be a chain
+// too: a moved job that takes its name would be re-derived onto that company.
+func TestSameRefusesACanonWhoseNameResolvesElsewhere(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	user := seed(t, pool)
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO company_slug_aliases (alias_slug, canonical_slug, folded_key, reason)
+		 VALUES ('kr-ka', 'novartis', 'krka', 'spelling')`); err != nil {
+		t.Fatal(err)
+	}
+	_, err := New(pool).Propose(ctx, user, Proposal{Kind: KindSame, CompanySlug: "krka-tovarna-zdravil-d-d-novo-mesto", TargetSlug: "krka"})
+	if !errors.Is(err, ErrConflict) {
+		t.Fatalf("err = %v, want ErrConflict: krka's own spelling resolves to novartis", err)
+	}
+}
+
 func TestSubsidiaryLinksAndStaysOneLevel(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()

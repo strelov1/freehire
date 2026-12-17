@@ -18,9 +18,10 @@ DIFFERENT employers belong together. A signed-in visitor can propose either from
   inside the request. Moved rows keep the canon's name and slug if the alias is later dropped:
   re-deriving does not move closed or unchanged open rows back. It refuses
   what would break the registry silently: a retiring slug that is already someone's canon, a
-  canon that is itself retired, a slug already merged elsewhere, and a folded key that already
-  has a different canon. Approvals take an advisory lock (`fhcr`), so two checked against the
-  same registry cannot together make a chain. The registry row commits before the move; a move
+  canon that is itself retired or whose own spelling already resolves to another company, a
+  slug already merged elsewhere, and a folded key that already has a different canon.
+  Approvals take an advisory lock (`fhcr`), so two checked against the same registry cannot
+  together make a chain. The registry row commits before the move; a move
   that fails part-way leaves the proposal in the queue as approved, and approving it again
   resumes it while its alias stands; once the alias is dropped, the resume is refused. The
   folded key comes from the retiring slug's newest POSTING's spelling, as the merge worker

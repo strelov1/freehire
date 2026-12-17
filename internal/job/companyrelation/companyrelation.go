@@ -274,6 +274,18 @@ func checkSame(ctx context.Context, q *db.Queries, alias, aliasName, canon strin
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
+	// So would a canon whose own spelling the registry files under another company. Ingest and
+	// cmd/backfill-derive resolve a slug by its fold, so a moved job that takes the canon's name
+	// would be re-derived onto that other company.
+	own, err := q.ResolveCompanySlugAliases(ctx, []string{normalize.FoldSlug(canon)})
+	if err != nil {
+		return err
+	}
+	for _, r := range own {
+		if r.CanonicalSlug != canon {
+			return fmt.Errorf("%w: the name of %q already resolves to %q — propose a merge into %q instead", ErrConflict, canon, r.CanonicalSlug, r.CanonicalSlug)
+		}
+	}
 	// An alias row for the retiring slug that names ANOTHER canon is a decision already
 	// made. The insert would silently keep it (the canon freezes at first merge), so the
 	// approval would report a merge that never happened.
