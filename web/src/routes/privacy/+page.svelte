@@ -13,7 +13,7 @@
 
   // Static effective date — freehire has no Date.now-driven content, and a hard
   // date is what a privacy policy needs. Bump this whenever the policy changes.
-  const lastUpdated = 'November 19, 2026';
+  const lastUpdated = 'December 17, 2026';
 </script>
 
 <Seo
@@ -95,6 +95,12 @@
         may record a session replay with all inputs masked. These are non-essential. If you visit from the EU, EEA, or
         UK, they load only after you accept them in the cookie banner — reject and nothing loads. You can change your
         choice at any time via “Cookie settings” in the footer.
+      </p>
+      <p class="text-sm leading-relaxed text-muted-foreground">
+        When your browser's time zone is outside the EU, EEA and UK, Google Analytics also tells Google Ads when a visit
+        that came from one of our ads ends in a sign-up or a purchase, so we can tell which ads are worth paying for. We
+        do not use remarketing or ad personalisation, and for a time zone inside the EU, EEA or UK this measurement
+        stays off.
       </p>
     </section>
 

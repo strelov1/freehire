@@ -4,6 +4,7 @@
 // verified visually rather than in the plain-node vitest environment.
 import { browser } from '$app/env';
 import {
+  CONSENT_KEY,
   clearGaCookies,
   type ConsentChoice,
   needsBanner,
@@ -11,6 +12,7 @@ import {
   regionNeedsConsent,
   writeConsent,
 } from './consent';
+import { stopTrackers } from './analytics';
 
 function resolveTimezone(): string {
   try {
@@ -33,6 +35,17 @@ let choice = $state<ConsentChoice | null>(browser ? readConsent() : null);
 if (choice === 'denied') clearGaCookies();
 let forcedOpen = $state(false);
 
+// A refusal in another tab must reach this one too: trackers here may have started under
+// the earlier grant (GA's ad signals included). The `storage` event fires in every other
+// tab of this origin when the choice is written.
+if (browser) {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== CONSENT_KEY || e.newValue !== 'denied') return;
+    choice = 'denied';
+    stopTrackers();
+  });
+}
+
 /** Whether non-essential trackers may run now. An explicit choice is authoritative
  *  for everyone: `denied` always blocks (so a rejection is honoured even outside the
  *  consent-required region), `granted` always allows. With no choice yet, trackers
@@ -40,6 +53,12 @@ let forcedOpen = $state(false);
 export function trackersAllowed(): boolean {
   if (choice === 'denied') return false;
   if (choice === 'granted') return true;
+  return !regionRequired;
+}
+
+/** Whether GA may report ad conversions to Google Ads: only for a visitor outside the
+ *  consent-required region, since the banner there asks about analytics alone. */
+export function adsMeasurementAllowed(): boolean {
   return !regionRequired;
 }
 

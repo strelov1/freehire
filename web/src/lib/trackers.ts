@@ -5,12 +5,13 @@
 // so the PostHog config is assembled in exactly one place.
 import { PUBLIC_POSTHOG_HOST, PUBLIC_POSTHOG_KEY } from '$app/env/public';
 import { type AnalyticsConfig, initTrackers } from './analytics';
-import { trackersAllowed } from './consent.svelte';
+import { adsMeasurementAllowed, trackersAllowed } from './consent.svelte';
 
 function config(): AnalyticsConfig {
   return {
     key: PUBLIC_POSTHOG_KEY ?? '',
     apiHost: PUBLIC_POSTHOG_HOST || '/ingest',
+    adsMeasurement: adsMeasurementAllowed(),
   };
 }
 
@@ -28,9 +29,14 @@ export function startTrackers(): void {
 // takes them out of that contention.
 //
 // The timeout is what keeps this a deferral rather than a gamble: a page that
-// never goes idle still starts them, just late. Consent has already been checked
-// by the time we get here, so waiting cannot turn into consent-less tracking.
+// never goes idle still starts them, just late. Consent is checked both when the
+// start is scheduled and when it runs, so waiting cannot turn into consent-less tracking.
 const BOOT_IDLE_TIMEOUT_MS = 3000;
+
+// Checked again when the deferred start runs: a refusal in another tab may land during the wait.
+function startIfStillAllowed(): void {
+  if (trackersAllowed()) startTrackers();
+}
 
 /** Start trackers only when consent currently allows it: the visitor is not
  *  consent-required, or has already granted consent.
@@ -42,8 +48,8 @@ export function startTrackersIfAllowed(): void {
   // requestIdleCallback is unsupported on older Safari; a plain timer is the
   // same deferral without the idle heuristic.
   if (typeof requestIdleCallback === 'function') {
-    requestIdleCallback(startTrackers, { timeout: BOOT_IDLE_TIMEOUT_MS });
+    requestIdleCallback(startIfStillAllowed, { timeout: BOOT_IDLE_TIMEOUT_MS });
   } else {
-    setTimeout(startTrackers, BOOT_IDLE_TIMEOUT_MS);
+    setTimeout(startIfStillAllowed, BOOT_IDLE_TIMEOUT_MS);
   }
 }
