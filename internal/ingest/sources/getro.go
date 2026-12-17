@@ -59,9 +59,9 @@ const (
 	// cosmetic — the page resolves off the job slug (which embeds the job id) — but the real
 	// organization slug is used when the listing provides it.
 	getroDetailURL = "https://%s.getro.com/companies/%s/jobs/%s"
-	// getroPageSize is the listing page size. The API caps the returned page but honours a large
-	// hits_per_page; 100 keeps each response modest while bounding the page count.
-	getroPageSize = 100
+	// getroPageSize is the listing page size. Since 2026-12-10 the API refuses a hits_per_page
+	// above 50 with a 422 ("must be less than or equal to 50"), so 50 is the largest page it serves.
+	getroPageSize = 50
 	// getroMaxPages bounds pagination so a server that mis-reports count (never emptying its data)
 	// cannot loop forever; the count/empty-page check ends it sooner.
 	getroMaxPages = 200
