@@ -2424,6 +2424,7 @@ type UserProfile struct {
 	ExcludedSources     []string           `json:"excluded_sources"`
 	ExcludedCompanies   []string           `json:"excluded_companies"`
 	JobLanguages        []string           `json:"job_languages"`
+	Titles              []string           `json:"titles"`
 }
 
 type UserPushToken struct {

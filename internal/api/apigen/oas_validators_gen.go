@@ -7549,6 +7549,17 @@ func (s *Profile) Validate() error {
 		})
 	}
 	if err := func() error {
+		if s.Titles == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "titles",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.DerivedLocation.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -7563,6 +7574,29 @@ func (s *Profile) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "derived_location",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ProfileTitlesUpdate) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Titles == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "titles",
 			Error: err,
 		})
 	}
@@ -7810,6 +7844,29 @@ func (s *PulseTimeToClose) Validate() error {
 }
 
 func (s *PutProfileOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Data.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "data",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *PutProfileTitlesOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
 	}

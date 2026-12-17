@@ -90,7 +90,6 @@ func All(c HTTPClient) map[string]Source {
 			ats.NewPinpoint(c),
 			NewRippling(c),
 			ats.NewBambooHR(c),
-			NewWorkday(c),
 			NewHuntflow(c),
 			// FriendWork: Russian ATS, board = career-portal token; one keyless JSON request returns
 			// the whole list with bodies. Run sequentially at a conservative pace (see pacer.go).

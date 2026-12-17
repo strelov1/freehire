@@ -222,3 +222,38 @@ func TestExcludeCompany_SurvivesConcurrentAutosaveAndAdditions(t *testing.T) {
 		t.Fatalf("autosave lost: %+v", stored)
 	}
 }
+
+func TestSetTitles_FirstProfileReplaceAndAutosave(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	var userID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, "profile-titles@example.test").Scan(&userID); err != nil {
+		t.Fatalf("insert user: %v", err)
+	}
+	svc := userprofile.New(userprofile.NewQueriesRepository(db.New(pool)))
+
+	// The first write creates a minimal profile.
+	p, err := svc.SetTitles(ctx, userID, []string{"Product Owner", "product owner", "Product Manager"})
+	if err != nil {
+		t.Fatalf("SetTitles: %v", err)
+	}
+	if !slices.Equal(p.Titles, []string{"Product Owner", "Product Manager"}) || len(p.Specializations) != 0 {
+		t.Fatalf("first SetTitles = %+v", p)
+	}
+	// An autosave of the other fields keeps the titles: Save never writes them.
+	if _, err := svc.Save(ctx, userID, []string{"product"}, []string{"jira"}, nil, nil, nil, nil); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if p, err = svc.Get(ctx, userID); err != nil || !slices.Equal(p.Titles, []string{"Product Owner", "Product Manager"}) {
+		t.Fatalf("titles after an autosave = %v (%v)", p.Titles, err)
+	}
+	// A replacement keeps the other fields, and an empty list clears the titles.
+	p, err = svc.SetTitles(ctx, userID, nil)
+	if err != nil || len(p.Titles) != 0 || p.Titles == nil || !slices.Equal(p.Specializations, []string{"product"}) {
+		t.Fatalf("cleared titles = %+v (%v)", p, err)
+	}
+	// The CHECK backs the service's cap.
+	if _, err := pool.Exec(ctx, `UPDATE user_profiles SET titles = '{a,b,c,d,e,f}' WHERE user_id = $1`, userID); err == nil {
+		t.Fatal("the database accepted six titles")
+	}
+}

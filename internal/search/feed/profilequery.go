@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
-	"unicode/utf16"
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/identity/userprofile"
@@ -19,7 +18,8 @@ import (
 // feed reports it instead of searching the whole index (AD-3).
 const ReasonNoUsableFields = "no_usable_fields"
 
-// Character budgets per profile list, the same as the web's (profileFilters.ts).
+// Budgets per profile list on the characters it adds to the alert's URL-encoded query
+// (userprofile.QueryLen), the same as the web's (profileFilters.ts).
 const (
 	skillCharBudget   = 800
 	sourceCharBudget  = 200
@@ -33,9 +33,16 @@ var entryExperienceCap = map[string]int{"intern": 1, "junior": 2}
 // filtersToParams(filtersFromProfile(p)) emits for it (web/src/lib/profileFilters.ts, facetModel.ts).
 // The two are pinned equal by web/src/lib/fixtures/profileFeedParity.json; change both
 // together. reason is ReasonNoUsableFields when no param is emitted, "" otherwise.
+//
+// Followed titles narrow the whole selection: q asks for one of them in the title, and the
+// specializations step aside, because a title's postings are filed under whatever category
+// each resolves to (a Product Owner reads as product, project management or nothing).
 func ProfileQuery(p userprofile.Profile) (url.Values, string) {
 	f := map[string]*facet{}
-	f["category"] = seed(p.Specializations)
+	q := titleQuery(p.Titles)
+	if q == "" {
+		f["category"] = seed(p.Specializations)
+	}
 	f["posting_language"] = seed(p.JobLanguages)
 
 	var experienceMax *int
@@ -55,9 +62,12 @@ func ProfileQuery(p userprofile.Profile) (url.Values, string) {
 		}
 	}
 
-	// Include wins: an excluded skill already wanted is dropped.
-	skills := seed(charBudget(p.Skills, skillCharBudget))
-	for _, v := range charBudget(p.ExcludedSkills, skillCharBudget) {
+	// Include wins: an excluded skill already wanted is dropped. Followed titles take their
+	// room in the alert query out of the two skill budgets, half each, so a profile whose
+	// alert fit before it followed titles still fits with them.
+	skillBudget := skillCharBudget - (userprofile.QueryLen(q)+1)/2
+	skills := seed(charBudget(p.Skills, skillBudget))
+	for _, v := range charBudget(p.ExcludedSkills, skillBudget) {
 		if !skills.has(v) {
 			skills.exclude = append(skills.exclude, v)
 		}
@@ -106,6 +116,9 @@ func ProfileQuery(p userprofile.Profile) (url.Values, string) {
 	}
 
 	out := url.Values{}
+	if q != "" {
+		out.Set("q", q)
+	}
 	for param, st := range f {
 		if len(st.include) > 0 {
 			out.Set(param, strings.Join(st.include, ","))
@@ -136,6 +149,19 @@ func ProfileQuery(p userprofile.Profile) (url.Values, string) {
 	return out, ""
 }
 
+// titleQuery mirrors titleQuery in profileFilters.ts: each title quoted after title:, joined
+// by OR, which the search runs as one title query per alternative. The store keeps at most
+// search's five alternatives and no double quotes (userprofile.NormalizeTitles).
+func titleQuery(titles []string) string {
+	var alts []string
+	for _, raw := range titles {
+		if t := trimJS(raw); t != "" {
+			alts = append(alts, `title:"`+t+`"`)
+		}
+	}
+	return strings.Join(alts, " OR ")
+}
+
 type facet struct{ include, exclude []string }
 
 func (st *facet) has(v string) bool {
@@ -163,7 +189,8 @@ func seedExcluded(values []string) *facet {
 }
 
 // charBudget keeps values in order until maxChars is spent, stopping at a whole value.
-// Length is counted in UTF-16 units, as JS's String.length does.
+// Length is counted as the value's URL-encoded size (userprofile.QueryLen), the comma joining
+// it to the one before as its three-character escape.
 func charBudget(values []string, maxChars int) []string {
 	var out []string
 	used := 0
@@ -172,9 +199,9 @@ func charBudget(values []string, maxChars int) []string {
 		if v == "" {
 			continue
 		}
-		cost := len(utf16.Encode([]rune(v)))
+		cost := userprofile.QueryLen(v)
 		if len(out) > 0 {
-			cost++ // the joining comma
+			cost += 3 // the joining comma, %2C
 		}
 		if used+cost > maxChars {
 			break

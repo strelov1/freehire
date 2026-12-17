@@ -20,16 +20,25 @@ func (e *BodyTooLargeError) Error() string {
 // StatusError is a non-2xx HTTP response from the sources client. Callers that need
 // to branch on the status code (e.g. eightfold's rate-limit backoff) match it with
 // errors.As instead of scraping the message. Its Error() renders the same
-// "sources: <METHOD> <url>: status <n>" text the client has always produced, so any
-// remaining string-based check keeps working.
+// "sources: <METHOD> <url>: status <n>" text the client has always produced (a challenge
+// appends its name), so any remaining string-based check keeps working.
 type StatusError struct {
 	Method string
 	Code   int
 	URL    string
+	// Challenge marks a Cloudflare bot challenge served under this status ("cf-mitigated:
+	// challenge"): a verdict on the client's fingerprint and IP, not a rate limit, even when
+	// Workday's edge serves it as a 429. Callers branching on the code see it unchanged; the
+	// mark names the challenge in the message, where a bare "status 429" passes for a rate limit.
+	Challenge bool
 }
 
 func (e *StatusError) Error() string {
-	return fmt.Sprintf("sources: %s %s: status %d", e.Method, e.URL, e.Code)
+	msg := fmt.Sprintf("sources: %s %s: status %d", e.Method, e.URL, e.Code)
+	if e.Challenge {
+		msg += " (Cloudflare challenge)"
+	}
+	return msg
 }
 
 // StatusCode reports the response status. It exists so a package this one IMPORTS can

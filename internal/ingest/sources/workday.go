@@ -2,10 +2,14 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 const (
@@ -24,8 +28,8 @@ const (
 	// dimension, often one value per store (over a thousand requests); serially that eats a
 	// sharded run's whole budget. The 403/429 retry absorbs a refusal.
 	workdaySliceParallelism = 4
-	// workdayRetryMaxAttempts and workdayRetryBase bound how a rate-limited (403/429) listing
-	// or detail request is retried before giving up.
+	// workdayRetryMaxAttempts and workdayRetryBase bound how a refused (403/429), failed (5xx)
+	// or unanswered listing or detail request is retried before giving up.
 	workdayRetryMaxAttempts = 6
 	workdayRetryBase        = time.Second
 )
@@ -43,8 +47,8 @@ type workdayHTTP interface {
 
 type workday struct {
 	http workdayHTTP
-	// retryBase is the first backoff delay for a rate-limited (403/429) request — a field, not
-	// a package var, so tests disable sleeping without touching shared state.
+	// retryBase is the first backoff delay for a retried request — a field, not a package var,
+	// so tests disable sleeping without touching shared state.
 	retryBase time.Duration
 }
 
@@ -146,15 +150,38 @@ func (s workday) crawl(ctx context.Context, e CompanyEntry, seen func(externalID
 		return nil, err
 	}
 
-	return fetchDetails(postings, defaultDetailWorkers, func(p workdayPosting) (Job, bool) {
+	var wanted, answered atomic.Int64
+	var lastErr atomic.Pointer[error]
+	jobs := fetchDetails(postings, defaultDetailWorkers, func(p workdayPosting) (Job, bool) {
 		if seen(p.ExternalPath) {
 			// Already ingested: refresh liveness only, no detail request. The job carries just
 			// the identity the listing supplies — the pipeline resolves the stored row from it
 			// and must not re-upsert content, which would wipe the hydrated description.
 			return s.listingJob(e, b, p), true
 		}
-		return s.detail(ctx, e, b, p)
-	}), nil
+		wanted.Add(1)
+		job, err := s.detail(ctx, e, b, p)
+		switch {
+		case err == nil:
+			answered.Add(1)
+			return job, true
+		case isGone(err):
+			answered.Add(1) // the platform's own answer: the posting is gone
+		default:
+			lastErr.Store(&err)
+		}
+		return Job{}, false
+	})
+	// A crawl that listed new postings and read none of them is broken, not quiet: the dropped
+	// postings never reach the pipeline, which would record the board as crawled (see
+	// AGENT-REFERENCE.md, "A crawl that reads nothing of what it listed must fail"). The seen
+	// refreshes go with the error, which costs no live posting: the pipeline withholds a failed
+	// board from every close scope.
+	if n := wanted.Load(); n > 0 && answered.Load() == 0 {
+		return nil, fmt.Errorf("workday: board %s/%s: listed %d new postings and read none of them: %w",
+			b.tenant, b.site, n, *lastErr.Load())
+	}
+	return jobs, nil
 }
 
 // listingJob builds the identity-only Job a liveness refresh needs from the listing alone: the
@@ -249,9 +276,9 @@ func (s workday) pageAll(ctx context.Context, url string, appliedFacets map[stri
 	return postings, nil
 }
 
-// detail fetches one posting's detail and maps it to a Job, returning ok=false when the
-// detail request fails so the caller can skip just that posting.
-func (s workday) detail(ctx context.Context, e CompanyEntry, b workdayBoard, p workdayPosting) (Job, bool) {
+// detail fetches one posting's detail and maps it to a Job. A failed request returns its error,
+// so the caller can skip just that posting.
+func (s workday) detail(ctx context.Context, e CompanyEntry, b workdayBoard, p workdayPosting) (Job, error) {
 	url := fmt.Sprintf("https://%s/wday/cxs/%s/%s%s", b.host, b.tenant, b.site, p.ExternalPath)
 
 	var d struct {
@@ -271,7 +298,7 @@ func (s workday) detail(ctx context.Context, e CompanyEntry, b workdayBoard, p w
 		} `json:"jobPostingInfo"`
 	}
 	if err := s.getJSONRetrying(ctx, url, &d); err != nil {
-		return Job{}, false
+		return Job{}, err
 	}
 	info := d.JobPostingInfo
 
@@ -299,7 +326,7 @@ func (s workday) detail(ctx context.Context, e CompanyEntry, b workdayBoard, p w
 		// over the free-text employment-type parse. Workday's timeType only distinguishes
 		// full vs part time (contract/intern live in other, per-tenant fields).
 		EmploymentType: workdayEmploymentType(info.TimeType),
-	}, true
+	}, nil
 }
 
 // workdayWorkModes maps a Workday remoteType label, lowercased, to a work mode. remoteType is
@@ -358,10 +385,13 @@ func workdayWorkMode(remoteType string) string {
 	return ""
 }
 
-// postJSONRetrying and getJSONRetrying retry a rate-limited (403/429) request with exponential
-// backoff instead of failing the whole board on one throttled response. Some Workday tenants
-// return 403 for a burst of requests rather than 429, which is why isRateLimited counts it.
-// A non-rate-limit error (e.g. 404) returns immediately.
+// postJSONRetrying and getJSONRetrying retry a refused (403/429), failed (5xx) or unanswered
+// request with exponential backoff instead of failing the whole board on one bad response. Some
+// Workday tenants return 403 for a burst of requests rather than 429, and Workday's Cloudflare
+// edge challenges even the Chrome fingerprint now and then with a 429 that the next attempt
+// passes. The fingerprint transport retries nothing itself, so this is the only retry a Workday
+// request gets. Any other 4xx (e.g. 404) returns immediately, and so does a body that decodes
+// into the wrong types (workdayRetryable).
 func (s workday) postJSONRetrying(ctx context.Context, url string, body, v any) error {
 	return s.retrying(ctx, func() error { return s.http.PostJSON(ctx, url, body, v) })
 }
@@ -371,7 +401,16 @@ func (s workday) getJSONRetrying(ctx context.Context, url string, v any) error {
 }
 
 func (s workday) retrying(ctx context.Context, call func() error) error {
-	return retryWhile(ctx, workdayRetryMaxAttempts, s.retryBase, isRateLimited, call)
+	return retryWhile(ctx, workdayRetryMaxAttempts, s.retryBase, workdayRetryable, call)
+}
+
+// workdayRetryable is isRefusedOrTransient without a type mismatch. A body whose field has the
+// wrong type fails the same way on every attempt, and the decoder fills the destination's other
+// fields before it reports one, so a retry into the same destination could mix two responses.
+// A syntax error (an HTML page, a body cut short) leaves the destination untouched and is retried.
+func workdayRetryable(err error) bool {
+	var typeErr *json.UnmarshalTypeError
+	return isRefusedOrTransient(err) && !errors.As(err, &typeErr)
 }
 
 // workdayEmploymentType maps Workday's timeType ("Full time" / "Part time") onto the

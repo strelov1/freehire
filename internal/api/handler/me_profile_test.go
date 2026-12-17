@@ -46,6 +46,9 @@ type fakeProfileRepo struct {
 	excluded, unexcluded []string
 	excludeRet           userprofile.Profile
 	excludeErr           error
+
+	titles    []string
+	titlesSet bool
 }
 
 func (f *fakeProfileRepo) Get(context.Context, int64) (userprofile.Profile, error) {
@@ -80,6 +83,13 @@ func (f *fakeProfileRepo) UnexcludeCompany(_ context.Context, _ int64, slug stri
 	f.unexcluded = append(f.unexcluded, slug)
 	return f.excludeRet, f.excludeErr
 }
+func (f *fakeProfileRepo) SetTitles(_ context.Context, userID int64, titles []string) (userprofile.Profile, error) {
+	f.titles, f.titlesSet = titles, true
+	f.getRet.Titles = titles // a later read sees the write
+	p := f.getRet
+	p.UserID = userID
+	return p, nil
+}
 func (f *fakeProfileRepo) Delete(context.Context, int64) error { return f.delErr }
 
 // profileApp mounts the singleton profile endpoints behind RequireAuth on a handler whose
@@ -100,6 +110,7 @@ func profileApp(t *testing.T, repo *fakeProfileRepo) (*fiber.App, string) {
 	app.Delete("/api/v1/me/profile", g, contract)
 	app.Post("/api/v1/me/profile/excluded-companies", g, contract)
 	app.Delete("/api/v1/me/profile/excluded-companies/:company_slug", g, contract)
+	app.Put("/api/v1/me/profile/titles", g, contract)
 	return app, token
 }
 
@@ -526,6 +537,7 @@ type profileResponse struct {
 	ExcludedSources     []string                    `json:"excluded_sources"`
 	JobLanguages        []string                    `json:"job_languages"`
 	ExcludedCompanies   []string                    `json:"excluded_companies"`
+	Titles              []string                    `json:"titles"`
 	LocationPreferences json.RawMessage             `json:"location_preferences"`
 	DerivedLocation     *derivedLocation            `json:"derived_location"`
 	CV                  *resumeextract.Professional `json:"cv"`

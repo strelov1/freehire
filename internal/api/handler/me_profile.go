@@ -60,6 +60,8 @@ func (h *profileHandlers) register(api fiber.Router, mw middleware, contract fib
 	// The excluded-companies list has its own writer: PUT /me/profile never touches it.
 	api.Post("/me/profile/excluded-companies", mw.cookie, contract)
 	api.Delete("/me/profile/excluded-companies/:company_slug", mw.cookie, contract)
+	// So do the followed titles.
+	api.Put("/me/profile/titles", mw.cookie, contract)
 }
 
 // derivedLocation is where the caller's CV says they ARE, as resolved by the location
@@ -98,6 +100,7 @@ func profileOut(p userprofile.Profile, cv *profileCVBlock, loc *derivedLocation)
 		ExcludedSources:   p.ExcludedSources,
 		ExcludedCompanies: p.ExcludedCompanies,
 		JobLanguages:      p.JobLanguages,
+		Titles:            p.Titles,
 		CreatedAt:         nilDateTime(p.CreatedAt),
 		UpdatedAt:         nilDateTime(p.UpdatedAt),
 	}
@@ -189,6 +192,12 @@ func profileError(err error) error {
 		return fiber.NewError(fiber.StatusBadRequest, "company_slug must be 1-100 characters")
 	case errors.Is(err, userprofile.ErrCompaniesFull):
 		return fiber.NewError(fiber.StatusConflict, "the companies-to-avoid list is full (max 200)")
+	case errors.Is(err, userprofile.ErrTooManyTitles):
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("too many titles (max %d)", userprofile.MaxTitles))
+	case errors.Is(err, userprofile.ErrInvalidTitle):
+		return fiber.NewError(fiber.StatusBadRequest, "a title is longer than 100 characters")
+	case errors.Is(err, userprofile.ErrTitlesTooLong):
+		return fiber.NewError(fiber.StatusBadRequest, "the titles are too long together: shorten or remove one")
 	case errors.Is(err, userprofile.ErrInvalidJobLanguage):
 		return fiber.NewError(fiber.StatusBadRequest, "job languages must be two-letter language codes (max 200)")
 	case errors.Is(err, userprofile.ErrInvalidSeniority):
@@ -269,6 +278,23 @@ func (h *profileHandlers) PutProfile(ctx context.Context, req *apigen.ProfileUpd
 		resp.Meta = apigen.NewOptIgnoredFieldsMeta(apigen.IgnoredFieldsMeta{IgnoredFields: []string{"excluded_companies"}})
 	}
 	return resp, nil
+}
+
+// PutProfileTitles replaces the exact job titles the caller follows. Cookie-only.
+func (h *profileHandlers) PutProfileTitles(ctx context.Context, req *apigen.ProfileTitlesUpdate) (*apigen.PutProfileTitlesOK, error) {
+	userID, err := requireUserIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	profile, err := h.userProfile.SetTitles(ctx, userID, req.Titles)
+	if err != nil {
+		return nil, profileError(err)
+	}
+	out, err := profileOut(profile, h.structuredCV(ctx, userID), h.derivedLocation(ctx, userID))
+	if err != nil {
+		return nil, err
+	}
+	return &apigen.PutProfileTitlesOK{Data: out}, nil
 }
 
 // ExcludeCompany hides one company from the caller's match feeds. Idempotent; 409 only for a

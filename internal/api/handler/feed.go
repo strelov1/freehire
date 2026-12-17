@@ -286,6 +286,8 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 		if vals, reason = feed.ProfileQuery(bare); reason != "" {
 			return empty(reason, nil)
 		}
+		// Followed titles come back as the search text (title:"…" OR …).
+		q = vals.Get("q")
 	}
 	if c.Query("cursor") != "" && (cur.Version != version || cur.RankingVersion != rankingVersion) {
 		return empty(feedReasonSourceChanged, nil)
@@ -323,8 +325,11 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 		if q == "" {
 			sp.Vector = vector
 		}
-		if src.search != nil && vector == nil {
-			sp.Sort = []string{"created_at:desc"} // no match vector: newest first, still only the keyword hits
+		if vector == nil && (src.search != nil || q != "") {
+			// No match vector: newest first, still only the keyword hits. A profile without
+			// one reaches here with followed titles as its text; without them its empty
+			// query is already newest first.
+			sp.Sort = []string{"created_at:desc"}
 		}
 		return h.search.Search(c.Context(), sp)
 	}

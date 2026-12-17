@@ -110,6 +110,7 @@ type profileToolResult struct {
 	Skills              []string `json:"skills"`
 	Seniorities         []string `json:"seniorities,omitempty"`
 	JobLanguages        []string `json:"job_languages,omitempty"`
+	Titles              []string `json:"titles,omitempty"`
 	ExcludedSkills      []string `json:"excluded_skills,omitempty"`
 	LocationPreferences any      `json:"location_preferences,omitempty"`
 	// Background is the candidate's professional self-description: headline, summary,
@@ -171,6 +172,7 @@ func (h *assistantHandlers) profileToolResult(ctx context.Context, userID int64,
 		Skills:              profile.Skills,
 		Seniorities:         profile.Seniorities,
 		JobLanguages:        profile.JobLanguages,
+		Titles:              profile.Titles,
 		ExcludedSkills:      profile.ExcludedSkills,
 		LocationPreferences: profile.LocationPreferences,
 	}

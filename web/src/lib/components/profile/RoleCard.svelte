@@ -17,6 +17,7 @@
   import type { UserProfile } from '#lib/types.js';
   import SearchSelect from '../facets/SearchSelect.svelte';
   import SaveStatusLine from '../SaveStatus.svelte';
+  import ProfileTitles from './ProfileTitles.svelte';
   import SeniorityPills from './SeniorityPills.svelte';
 
   let {
@@ -157,6 +158,8 @@
       <p class="text-xs text-destructive">{specError}</p>
     {/if}
   </div>
+
+  <ProfileTitles {profile} />
 
   <!-- Level lives beside Roles rather than in its own card: it was previously askable only
        inside the onboarding wizard, so a profile whose level needed changing had no surface
