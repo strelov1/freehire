@@ -58,12 +58,12 @@ func (f *getroFake) GetHTML(_ context.Context, url string) (*html.Node, error) {
 	return html.Parse(strings.NewReader(f.detailHTML[slug]))
 }
 
-// getroDetailPage builds a minimal SSR detail page carrying the description in __NEXT_DATA__.
-func getroDetailPage(desc string) string {
+// getroDetailPage builds a minimal SSR detail page carrying job id's description in __NEXT_DATA__.
+func getroDetailPage(id int64, desc string) string {
 	payload, _ := json.Marshal(map[string]any{
 		"props": map[string]any{"pageProps": map[string]any{
 			"initialState": map[string]any{"jobs": map[string]any{
-				"currentJob": map[string]any{"description": desc},
+				"currentJob": map[string]any{"id": id, "description": desc},
 			}},
 		}},
 	})
@@ -151,7 +151,7 @@ func TestGetroFetchNewHydratesNewOnly(t *testing.T) {
 	fake := &getroFake{
 		pages:      map[int]string{0: listing},
 		label:      "jobsinvc",
-		detailHTML: map[string]string{"202-new": getroDetailPage("<p>Great role</p>")},
+		detailHTML: map[string]string{"202-new": getroDetailPage(202, "<p>Great role</p>")},
 		detailErr:  map[string]bool{"203-err": true},
 	}
 	seen := func(id string) bool { return id == "201" }
@@ -218,7 +218,7 @@ func TestGetroFetchNewFallsBackToNetworkDomain(t *testing.T) {
 		label:      "techstars",
 		ownDomain:  "jobs.techstars.com",
 		deadHosts:  map[string]bool{"techstars.getro.com": true},
-		detailHTML: map[string]string{"401-a": getroDetailPage("<p>Role A</p>"), "402-b": getroDetailPage("<p>Role B</p>")},
+		detailHTML: map[string]string{"401-a": getroDetailPage(401, "<p>Role A</p>"), "402-b": getroDetailPage(402, "<p>Role B</p>")},
 	}
 	jobs, err := NewGetro(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: "89"}, func(string) bool { return false })
 	if err != nil {
@@ -245,13 +245,13 @@ func TestGetroFetchNewFallsBackToNetworkDomain(t *testing.T) {
 func TestGetroDetailPrefersTheHostThatServed(t *testing.T) {
 	fake := &getroFake{
 		deadHosts:  map[string]bool{"techstars.getro.com": true},
-		detailHTML: map[string]string{"1-a": getroDetailPage("<p>A</p>"), "2-b": getroDetailPage("<p>B</p>")},
+		detailHTML: map[string]string{"1-a": getroDetailPage(1, "<p>A</p>"), "2-b": getroDetailPage(2, "<p>B</p>")},
 	}
 	s := getro{http: fake}
 	hosts := &getroDetailHosts{hosts: []string{"techstars.getro.com", "jobs.techstars.com"}}
-	for _, slug := range []string{"1-a", "2-b"} {
-		if _, ok := s.detail(context.Background(), hosts, getroPosting{Slug: slug}); !ok {
-			t.Fatalf("detail(%s) failed, want it served by jobs.techstars.com", slug)
+	for _, p := range []getroPosting{{ID: 1, Slug: "1-a"}, {ID: 2, Slug: "2-b"}} {
+		if _, ok := s.detail(context.Background(), hosts, p); !ok {
+			t.Fatalf("detail(%s) failed, want it served by jobs.techstars.com", p.Slug)
 		}
 	}
 	want := []string{
@@ -261,6 +261,22 @@ func TestGetroDetailPrefersTheHostThatServed(t *testing.T) {
 	}
 	if !slices.Equal(fake.detailURLs, want) {
 		t.Errorf("detailURLs = %v, want %v", fake.detailURLs, want)
+	}
+}
+
+// A host that answers with another job's page neither fills the posting nor becomes the preferred
+// host: the page's job id must be the posting's.
+func TestGetroDetailRejectsAnotherJobsPage(t *testing.T) {
+	fake := &getroFake{
+		deadHosts:  map[string]bool{"techstars.getro.com": true},
+		detailHTML: map[string]string{"1-a": getroDetailPage(999, "<p>Some other job</p>")},
+	}
+	hosts := &getroDetailHosts{hosts: []string{"techstars.getro.com", "jobs.techstars.com"}}
+	if desc, ok := (getro{http: fake}).detail(context.Background(), hosts, getroPosting{ID: 1, Slug: "1-a"}); ok {
+		t.Fatalf("detail = %q, want ok=false for a page about job 999", desc)
+	}
+	if got := hosts.preferred.Load(); got != nil {
+		t.Errorf("preferred = %q, want no host preferred after a wrong-job answer", *got)
 	}
 }
 
@@ -274,7 +290,7 @@ func TestGetroFetchNewTriesTheSubdomainFirst(t *testing.T) {
 		pages:      map[int]string{0: listing},
 		label:      "foundersfund",
 		ownDomain:  "https://foundersfund.com/",
-		detailHTML: map[string]string{"501-a": getroDetailPage("<p>Role</p>")},
+		detailHTML: map[string]string{"501-a": getroDetailPage(501, "<p>Role</p>")},
 	}
 	if _, err := NewGetro(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Board: "13095"}, func(string) bool { return false }); err != nil {
 		t.Fatalf("FetchNew: %v", err)

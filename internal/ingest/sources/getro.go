@@ -236,14 +236,15 @@ func getroHost(raw string) string {
 	return h
 }
 
-// getroNextData is the slice of the SSR detail page's __NEXT_DATA__ we read: the current job's
-// description (HTML). Only the fields we render are modelled; encoding/json ignores the rest.
+// getroNextData is the slice of the SSR detail page's __NEXT_DATA__ we read: the current job's id
+// and description (HTML). Only the fields we use are modelled; encoding/json ignores the rest.
 type getroNextData struct {
 	Props struct {
 		PageProps struct {
 			InitialState struct {
 				Jobs struct {
 					CurrentJob struct {
+						ID          int64  `json:"id"`
 						Description string `json:"description"`
 					} `json:"currentJob"`
 				} `json:"jobs"`
@@ -270,7 +271,9 @@ func (s getro) detail(ctx context.Context, hosts *getroDetailHosts, p getroPosti
 
 // detailFrom fetches a posting's SSR page on one host and extracts its description from the
 // __NEXT_DATA__ payload, returning ok=false when the fetch fails, the script is absent or
-// unparseable, or the job carries no description.
+// unparseable, the page is about another job, or the job carries no description. The id check
+// keeps a host that answers with some other job's page from filling this posting, and from
+// becoming the preferred host on the strength of that answer.
 func (s getro) detailFrom(ctx context.Context, host string, p getroPosting) (string, bool) {
 	url := fmt.Sprintf(getroDetailURL, host, firstNonEmpty(p.Organization.Slug, "-"), p.Slug)
 	root, err := s.http.GetHTML(ctx, url)
@@ -285,7 +288,11 @@ func (s getro) detailFrom(ctx context.Context, host string, p getroPosting) (str
 	if json.Unmarshal([]byte(raw), &data) != nil {
 		return "", false
 	}
-	desc := sanitizeHTML(data.Props.PageProps.InitialState.Jobs.CurrentJob.Description)
+	job := data.Props.PageProps.InitialState.Jobs.CurrentJob
+	if job.ID != p.ID {
+		return "", false
+	}
+	desc := sanitizeHTML(job.Description)
 	if desc == "" {
 		return "", false
 	}
