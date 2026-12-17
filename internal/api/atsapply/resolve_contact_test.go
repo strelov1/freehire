@@ -59,6 +59,12 @@ func TestResolve_ContactLabelRulesDoNotOverreach(t *testing.T) {
 		{"Previous last name, if any", "question_8"},
 		{"Emergency contact first name", "question_9"},
 		{"How do you pronounce your first name?", "question_10"},
+		// A label asking for more than one part of the name, in any of the languages above.
+		{"Prénom et nom de famille", "question_11"},
+		{"First Name / Nachname", "question_12"},
+		{"First Name and Middle Name", "question_13"},
+		{"Supervisor first name", "question_14"},
+		{"Supervisor last name", "question_15"},
 	}
 	answers := map[string]string{
 		"location": "Lisbon, Portugal", "phone": "+351 900 000 000", "linkedin": "https://linkedin.com/in/ada",
@@ -107,5 +113,23 @@ func TestResolve_ANameFieldLabelledFirstNameTakesTheFirstName(t *testing.T) {
 	plan = Resolve(fields[:1], map[string]string{"full_name": "Ada Lovelace"}, false)
 	if len(plan.Fields) != 1 || plan.Fields[0].Value != "Ada Lovelace" {
 		t.Fatalf("plan = %+v, want the full name where no first name is stated", plan)
+	}
+}
+
+// The profile's name halves are its full name split at the first space, so a surname the
+// candidate banked is their own word on a "Last Name" question and goes first. Without one the
+// split still answers it.
+func TestResolve_ABankedSurnameBeatsTheSplitOne(t *testing.T) {
+	field := MergedField{ID: "86d4fb35-8c93-4a04-9dba-e74c06782b38", Label: "Last Name", Kind: "text", Required: true}
+	topic, _ := bankTopicKeyForTest(t, field.Label)
+	answers := map[string]string{"full_name": "Juan Carlos de la Vega", "first_name": "Juan", "last_name": "Carlos de la Vega"}
+
+	answers[topic] = "de la Vega"
+	if plan := Resolve([]MergedField{field}, answers, false); len(plan.Fields) != 1 || plan.Fields[0].Value != "de la Vega" {
+		t.Fatalf("plan = %+v, want the banked surname", plan)
+	}
+	delete(answers, topic)
+	if plan := Resolve([]MergedField{field}, answers, false); len(plan.Fields) != 1 || plan.Fields[0].Value != "Carlos de la Vega" {
+		t.Fatalf("plan = %+v, want the split surname where none is banked", plan)
 	}
 }

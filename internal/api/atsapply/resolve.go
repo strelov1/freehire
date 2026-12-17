@@ -8,6 +8,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/dict/answertopic"
+	"github.com/strelov1/freehire/internal/ingest/applyform"
 )
 
 // ResolvedField is one field ready to fill, with the exact value the widget expects: an
@@ -165,20 +166,29 @@ var labelAnswerKeyFor = []struct {
 	{"portfolio", nil, []string{"portfolio", "website", "personal site"}, nil},
 	// A name asked in two halves behind opaque ids, as Ashby forms do when the employer adds a
 	// "Last Name" question beside the built-in name field (65 of 3000 sampled, 2026-12-16).
-	// Whole phrases. A label naming the other half too asks for the whole name: it parks.
-	{"last_name", nil, []string{"last name", "surname", "family name", "nachname", "apellido", "apellidos", "sobrenome", "nom de famille"}, slices.Concat([]string{"first", "given"}, notTheCandidatesName)},
-	{"first_name", nil, []string{"first name", "given name", "vorname", "prénom"}, slices.Concat([]string{"last", "surname", "family"}, notTheCandidatesName)},
+	// Whole phrases. A label naming another part too ("Prénom et nom de famille", "First and
+	// middle name") asks for more than this half: it parks.
+	{"last_name", nil, lastNamePhrases, slices.Concat([]string{"first", "given", "middle"}, firstNamePhrases, notTheCandidatesName)},
+	{"first_name", nil, firstNamePhrases, slices.Concat([]string{"last", "surname", "family", "middle"}, lastNamePhrases, notTheCandidatesName)},
 	// A preferred or chosen name is the profile's first name.
 	{"first_name", []string{"preferred name"}, nil, nil},
 	{"first_name", []string{"preferred first name"}, nil, nil},
 	{"first_name", []string{"chosen name"}, nil, nil},
 }
 
+// firstNamePhrases and lastNamePhrases are how the forms ask for each half of a name. Each
+// rule above also refuses the other's, so a label asking for both halves fills neither.
+var (
+	firstNamePhrases = []string{"first name", "given name", "vorname", "prénom"}
+	lastNamePhrases  = []string{"last name", "surname", "family name", "nachname", "apellido", "apellidos", "sobrenome", "nom de famille"}
+)
+
 // notTheCandidatesName are the words that turn a name question into one about some other name:
 // a former one, how to say it, or another person's.
 var notTheCandidatesName = []string{
 	"previous", "former", "other", "maiden", "birth", "pronunc", "pronounc", "phonetic",
-	"emergency", "contact", "reference", "referral", "referred", "referrer", "recruiter", "manager", "spouse", "partner", "parent", "father", "mother",
+	"emergency", "contact", "reference", "referral", "referred", "referrer", "recruiter", "manager", "supervisor",
+	"spouse", "partner", "parent", "father", "mother",
 }
 
 // freeTextFacts are label-matched facts that are never one of a form's offered options. A
@@ -323,6 +333,13 @@ func answerKeysFor(f MergedField) []string {
 		}
 	}
 	labelKey, labelMatched := matchLabelAnswerKey(f.Label)
+	bankKey, banked := matchBankAnswerKey(f)
+	// A name half is the profile's full name split at its first space (candidateprofile's
+	// splitName): "Juan Carlos de la Vega" has the surname "Carlos de la Vega". The candidate
+	// never typed it, so what they banked for this same question goes before it.
+	if banked && labelMatched && (labelKey == "first_name" || labelKey == "last_name") {
+		add(bankKey)
+	}
 	if key, ok := answerKeyFor[f.ID]; ok {
 		// A built-in full-name field the employer relabelled as a first name (Ashby's
 		// _systemfield_name as "First Name", 80 of 3000 sampled forms): such a form asks the
@@ -340,8 +357,8 @@ func answerKeysFor(f MergedField) []string {
 	}
 	// The bank: an answer given to this same question earlier. Last, so a typed fact always
 	// wins (see matchBankAnswerKey).
-	if key, ok := matchBankAnswerKey(f); ok {
-		add(key)
+	if banked {
+		add(bankKey)
 	}
 	return keys
 }
@@ -404,14 +421,13 @@ func payPeriods(text string) []string {
 var resumeLabelWords = []string{"resume", "résumé", "резюме", "cv", "lebenslauf", "currículum", "curriculum"}
 
 // isResumeField reports whether a file upload is the résumé, the one file this package can
-// produce. "resume" is Greenhouse's field id (applyform/display.go agrees). Not a
-// catch-all: treating a cover letter or portfolio as the résumé would upload the CV into it.
+// produce: by its id (applyform.IsResumeID) or, where the id says nothing, by a résumé word in
+// its label. Not a catch-all: treating a cover letter or portfolio as the résumé would upload
+// the CV into it.
 func isResumeField(f MergedField) bool {
-	// Ashby keys built-in fields as "_systemfield_<name>" (ingest/applyform/ashby.go), which a
-	// bare-id check misses.
-	id := strings.ToLower(strings.TrimSpace(f.ID))
-	id = strings.TrimPrefix(id, "_systemfield_")
-	if id == "resume" || id == "cv" {
+	// By id first, from the list OJCP reads too: what it tells agents is submittable must be
+	// what this package uploads into.
+	if applyform.IsResumeID(f.ID) {
 		return true
 	}
 	// Word-bounded: "cv" is two letters that turn up inside ordinary words, and the label is

@@ -155,16 +155,10 @@ func demandsAnotherUpload(form *applyform.Form) bool {
 	return false
 }
 
-// resumeUploadIDs are the identifiers the platforms give their résumé control. Ashby keys its
-// built-ins as `_systemfield_<name>`, so isResumeUpload strips the prefix first, as atsapply
-// does. Teamtailor's is the control's own name attribute (ingest/applyform/teamtailor.go); its
-// label is written in the board's language ("Upload CV", "Ladda upp CV"), so only the
-// identifier is stable.
-var resumeUploadIDs = map[string]bool{"resume": true, "cv": true, "candidate[resume_remote_url]": true}
-
-// isResumeUpload recognises the one file this system can actually supply.
+// isResumeUpload recognises the one file this system can actually supply, by the identifier
+// atsapply uploads the approved CV into (applyform.IsResumeID).
 func isResumeUpload(field applyform.Field) bool {
-	return resumeUploadIDs[strings.TrimPrefix(strings.ToLower(strings.TrimSpace(field.ID)), "_systemfield_")]
+	return applyform.IsResumeID(field.ID)
 }
 
 // requiredFieldNames lists what a candidate must supply for the application to be accepted:
