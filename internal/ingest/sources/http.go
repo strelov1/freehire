@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -501,7 +502,12 @@ func (c *Client) do(ctx context.Context, r request) error {
 				// content at all" — indistinguishable from a dropped connection, and
 				// never returned for a malformed-but-present body — so it gets the same
 				// retry chance a 5xx does instead of failing the request outright.
-				if errors.Is(err, io.EOF) {
+				// A read the network broke off after the headers (a reset, or the client
+				// timeout mid-body) is the same dropped connection, so it is retried too
+				// while the caller's context lives. A body cut short with no network error
+				// is io.ErrUnexpectedEOF, which a malformed body also yields: still fatal.
+				var netErr net.Error
+				if errors.Is(err, io.EOF) || (errors.As(err, &netErr) && ctx.Err() == nil) {
 					lastErr = decodeErr
 					continue
 				}
