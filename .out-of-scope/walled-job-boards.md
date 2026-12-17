@@ -1,8 +1,8 @@
 # Job boards behind a login, a paywall or a bot wall
 
 This project does not crawl FlexJobs, Remote.co, DailyRemote, jobMaster, Trade Me Jobs, Jobr Kurwa,
-Careerspace, hirehi.ru, hirify.me, Robert Half UAE, Mihnati, Tanqeeb, Daijob, Rust Jobs, Coroflot,
-NodeFlair, TokyoDev or Behance Jobs. Their postings sit behind an account, a paywall or a bot wall,
+Careerspace, hirehi.ru, hirify.me, Robert Half UAE, Mihnati, Totaljobs, CWJobs, Tanqeeb, Daijob,
+Rust Jobs, Coroflot, NodeFlair, TokyoDev or Behance Jobs. Their postings sit behind an account, a paywall or a bot wall,
 or they have no listing to walk; where the board is small, the employers' own boards are cheaper.
 
 ## Why this is out of scope
@@ -44,6 +44,8 @@ No listing to walk:
 
 A bot wall around a small board:
 
+- **Totaljobs** and **CWJobs** (UK, StepStone group): even through the Scrapling tier with its
+  proxy, Totaljobs answered a "Challenge Validation" page and CWJobs a 403, on two tries.
 - **Tanqeeb**: an AWS load balancer answered 403 to every path except `robots.txt`, for plain
   clients and headless Chrome alike. It aggregates Gulf boards (Bayt, GulfTalent, Naukrigulf).
 - **Daijob** (Japan): an AWS WAF challenge (202 with an empty body); its sitemaps list 157 English
