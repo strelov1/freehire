@@ -17,6 +17,10 @@ func remoteBoardSources(c HTTPClient) []Source {
 		// and the employer's apply link are on the posting page). See skipthedrive.go.
 		NewSkipTheDrive(pacedSkipTheDrive(c)),
 		NewHubstaffTalent(c),
+		// Braintrust: talent marketplace; the public list names each open posting's client (the
+		// undisclosed ones are left out) and each new posting's page carries the body. Paced, see
+		// braintrust.go.
+		NewBraintrust(c),
 		NewFlexProfessionals(c),
 		NewCrossover(c),
 		NewWorkingNomads(c),
