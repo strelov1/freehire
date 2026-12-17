@@ -17,20 +17,27 @@
 -- provider back while its shard layout is changing. For as long as it runs, change a
 -- provider's shard count only with freehire-ingest-scheduler.timer stopped and no run of
 -- that provider claimed: a run launched under one count is looked up under another, found
--- missing, and released while it still crawls.
+-- missing, and released while it still crawls. Disabling a provider does the same, see below.
 --
 -- What it needs first. A run in flight under a count other than the one the previous
 -- scheduler will use is a run it cannot name: it recounts the provider's rows, asks systemd
 -- about a unit that never existed, reads "not found" as a clean end and releases the claim
 -- while the crawl runs. Its first reconcile builds the rows for the count in ingest_schedule
 -- (1 for a provider with no row, DefaultShards), whatever the rows show now, so that is the
--- count a claimed run must have been launched with. This file refuses to run while one was
--- not. List them beforehand with
+-- count a claimed run must have been launched with. For a provider it does not track, one
+-- that is disabled or has no live board, it drops the idle rows and counts what is left, so
+-- a sharded run still going is looked up as an unsharded one; no count is right for that,
+-- and a whole-provider run (count 1) is not affected. This file refuses to run while either
+-- holds. List them beforehand with
 --
 --   SELECT rs.provider, rs.shard, rs.claimed_shards
 --     FROM ingest_run_state rs LEFT JOIN ingest_schedule s ON s.provider = rs.provider
 --    WHERE rs.claimed_at IS NOT NULL AND rs.claimed_shards IS NOT NULL
---      AND rs.claimed_shards <> COALESCE(s.shards, 1);
+--      AND (rs.claimed_shards <> COALESCE(s.shards, 1)
+--           OR (rs.claimed_shards > 1
+--               AND (NOT COALESCE(s.enabled, true)
+--                    OR NOT EXISTS (SELECT 1 FROM boards b WHERE b.provider = rs.provider
+--                                                            AND b.status IN ('pending', 'active')))));
 --
 -- and wait until it returns nothing: the new scheduler, while its timer runs, reaps each
 -- one as it ends, brings the rows to the schedule's count and holds the provider back
@@ -52,7 +59,12 @@ BEGIN
                 LEFT JOIN ingest_schedule s ON s.provider = rs.provider
                 WHERE rs.claimed_at IS NOT NULL
                   AND rs.claimed_shards IS NOT NULL
-                  AND rs.claimed_shards <> COALESCE(s.shards, 1)) THEN
+                  AND (rs.claimed_shards <> COALESCE(s.shards, 1)
+                       OR (rs.claimed_shards > 1
+                           AND (NOT COALESCE(s.enabled, true)
+                                OR NOT EXISTS (SELECT 1 FROM boards b
+                                                WHERE b.provider = rs.provider
+                                                  AND b.status IN ('pending', 'active')))))) THEN
         RAISE EXCEPTION 'a run claimed under another shard count is still in flight; see the header of this file';
     END IF;
 END $$;

@@ -498,19 +498,29 @@ func TestTheMigrationBackfillsClaimedRunsOnly(t *testing.T) {
 // must refuse while a claimed run was launched under any other count: the recount would name
 // the wrong unit and the claim would be released while the crawl runs. That holds before the
 // rows have caught up with an edit as much as after, and a provider whose override row is gone
-// is on the default count. A refusal changes nothing.
+// is on the default count. It also drops the idle rows of a provider it does not track, a
+// disabled one or one with no live board, which leaves no count that names a sharded run. A
+// refusal changes nothing.
 func TestTheRollbackRefusesWhileARunWasLaunchedUnderAnotherCount(t *testing.T) {
+	const (
+		disable = `UPDATE ingest_schedule SET enabled = false, disabled_reason = 'test' WHERE provider = 'paylocity'`
+		retire  = `UPDATE boards SET status = 'retired' WHERE provider = 'paylocity'`
+	)
 	for _, tc := range []struct {
 		name      string
 		from, to  int // to is 0 when the provider's override row is removed
+		untrack   string
 		reconcile bool
 		refuses   bool
 	}{
-		{"nothing changed", 1, 1, false, false},
-		{"override row removed, run on the default count", 1, 0, false, false},
-		{"lowered, rows still as they were", 3, 1, false, true},
-		{"raised, rows not created yet", 1, 3, false, true},
-		{"raised, rows created", 1, 3, true, true},
+		{"nothing changed", 1, 1, "", false, false},
+		{"override row removed, run on the default count", 1, 0, "", false, false},
+		{"provider disabled while its shards run", 3, 3, disable, false, true},
+		{"provider disabled while its whole-provider run goes", 1, 1, disable, false, false},
+		{"last live board retired while its shards run", 3, 3, retire, false, true},
+		{"lowered, rows still as they were", 3, 1, "", false, true},
+		{"raised, rows not created yet", 1, 3, "", false, true},
+		{"raised, rows created", 1, 3, "", true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo, pool := managedPaylocity(t, tc.from)
@@ -529,6 +539,11 @@ func TestTheRollbackRefusesWhileARunWasLaunchedUnderAnotherCount(t *testing.T) {
 				}
 			} else {
 				setShards(t, pool, "paylocity", tc.to)
+			}
+			if tc.untrack != "" {
+				if _, err := pool.Exec(ctx, tc.untrack); err != nil {
+					t.Fatalf("%s: %v", tc.untrack, err)
+				}
 			}
 			if tc.reconcile {
 				if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
