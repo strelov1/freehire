@@ -435,15 +435,12 @@ func IsUnavailable(err error) bool {
 	if !errors.As(err, &me) {
 		return false
 	}
-	switch me.ErrCode {
-	case meilisearch.CommunicationError, meilisearch.TimeoutError, meilisearch.MaxRetriesExceeded:
+	if me.ErrCode == meilisearch.CommunicationError || me.ErrCode == meilisearch.TimeoutError ||
+		me.ErrCode == meilisearch.MaxRetriesExceeded {
 		return true
 	}
-	switch me.StatusCode {
-	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-		return true
-	}
-	return false
+	return me.StatusCode == http.StatusBadGateway || me.StatusCode == http.StatusServiceUnavailable ||
+		me.StatusCode == http.StatusGatewayTimeout
 }
 
 // isBadRequest reports whether err is a Meilisearch API rejection with a 400

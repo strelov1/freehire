@@ -144,7 +144,7 @@ func (rn *deletionRun) processOne(ctx context.Context, entry Claimed) {
 				entry.JobID, ctxErr, err)
 			return
 		}
-		if errors.Is(err, ErrSkipWave) {
+		if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
 			log.Printf("search-drain: deletion for job %d left claimed for lease-expiry retry: %v", entry.JobID, err)
 			return
 		}

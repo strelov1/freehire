@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/meilisearch/meilisearch-go"
 )
 
 // fakeDeleteStore is the deletion queue in memory: entries are handed out once per Claim
@@ -336,5 +338,32 @@ func TestDeletionRunnerCountsAFailWhoseBookkeepingFailedAsFailedNotDead(t *testi
 	}
 	if stats.Failed != 1 || stats.DeadLettered != 0 {
 		t.Errorf("stats = %+v, want Failed=1 DeadLettered=0", stats)
+	}
+}
+
+// The wave fails for an ordinary reason, then the engine becomes unreachable during the per-item
+// fallback. The removal is not at fault, and a dead-lettered removal would leave a private or
+// deleted job in the public index.
+func TestDeletionRunnerDoesNotChargeAnAttemptWhenThePerItemCallMeetsAnOutage(t *testing.T) {
+	store := newFakeDeleteStore(90, 91)
+	deleter := &fakeDeleter{callErr: func(call int) error {
+		if call == 1 {
+			return errors.New("document rejected")
+		}
+		return &meilisearch.Error{ErrCode: meilisearch.CommunicationError}
+	}}
+
+	stats, err := DeletionRunner{Store: store, Deleter: deleter}.Run(context.Background(), deleteOptions())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if deleter.calls != 3 {
+		t.Fatalf("deleter called %d times, want 3 (the wave, then each item)", deleter.calls)
+	}
+	if len(store.failed) != 0 {
+		t.Errorf("recorded failures %v, want none — an unreachable engine is not the entry's fault", store.failed)
+	}
+	if stats.Failed != 0 || stats.DeadLettered != 0 {
+		t.Errorf("stats = %+v, want no failures", stats)
 	}
 }
