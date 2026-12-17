@@ -91,6 +91,7 @@ type jobsgePosting struct {
 	city      string
 	published *time.Time
 	deadline  *time.Time
+	vip       bool // from the VIP block repeated on every page, not the numbered list
 }
 
 func (p jobsgePosting) url() string { return jobsgeBase + "/en/?view=jobs&id=" + p.id }
@@ -132,8 +133,11 @@ func (s jobsge) list(ctx context.Context) ([]jobsgePosting, error) {
 			return nil, fmt.Errorf("jobsge: page %d: %w", page, err)
 		}
 		rows := jobsgeRows(root, s.now())
-		added := 0
+		added, standard := 0, 0
 		for _, p := range rows {
+			if !p.vip {
+				standard++
+			}
 			if !ids[p.id] {
 				ids[p.id] = true
 				out = append(out, p)
@@ -144,6 +148,11 @@ func (s jobsge) list(ctx context.Context) ([]jobsgePosting, error) {
 		// (moved markup, an error page), never the end: it must not close what lies beyond it.
 		if len(rows) == 0 {
 			return nil, fmt.Errorf("jobsge: page %d holds no posting", page)
+		}
+		// The VIP block is the same on every page, so rows from it alone prove nothing: a page
+		// that lost its numbered table must not read as the end.
+		if standard == 0 {
+			return nil, fmt.Errorf("jobsge: page %d holds no standard posting", page)
 		}
 		if added == 0 {
 			return out, nil
@@ -160,6 +169,12 @@ func jobsgeRows(root *html.Node, now time.Time) []jobsgePosting {
 			return true
 		}
 		if p, ok := jobsgeRow(n, now); ok {
+			for a := n.Parent; a != nil; a = a.Parent {
+				if a.Type == html.ElementNode && HasClass(a, "vipEntries") {
+					p.vip = true
+					break
+				}
+			}
 			out = append(out, p)
 		}
 		return false

@@ -118,6 +118,21 @@ func TestJobsGeListingRows(t *testing.T) {
 	}
 }
 
+func TestJobsGeListRefusesAPageWithOnlyVIPRows(t *testing.T) {
+	f := newJobsGeFake(t)
+	full := jobsgeFixture(t, "listing.html")
+	vipOnly := strings.Replace(full, `<table id="job_list_table">`, `<table id="gone">`, 1)
+	f.list = func(page int) string {
+		if page == 1 {
+			return full
+		}
+		return vipOnly
+	}
+	if _, err := fastJobsGe(f).list(context.Background()); err == nil {
+		t.Error("a page that kept the VIP block but lost the numbered table ended the walk as a success")
+	}
+}
+
 func TestJobsGeWalkEndsOnTheRepeatedLastPage(t *testing.T) {
 	f := newJobsGeFake(t)
 	// Page 1 holds the six ads, page 2 two more, every later page repeats page 2.
