@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/strelov1/freehire/internal/dict/skilltag"
 	"github.com/strelov1/freehire/internal/dict/vocab"
@@ -52,13 +53,14 @@ const (
 	// getroSearchURL is the public job-search endpoint; the path segment is the numeric network
 	// (collection) id. It is POST-only and paginates by a 0-based page with a hits_per_page size.
 	getroSearchURL = "https://api.getro.com/api/v2/collections/%s/search/jobs"
-	// getroMetaURL is the collection metadata; its data.attributes.label is the board subdomain
-	// (<label>.getro.com) the SSR detail page is served from.
+	// getroMetaURL is the collection metadata; its data.attributes carry the board subdomain
+	// (label, served as <label>.getro.com) and the network's own domain (url), the two hosts the
+	// SSR detail page may be served from (see getroDetailHosts).
 	getroMetaURL = "https://api.getro.com/api/v2/collections/%s"
-	// getroDetailURL is the SSR job page carrying the description. The company path segment is
-	// cosmetic — the page resolves off the job slug (which embeds the job id) — but the real
-	// organization slug is used when the listing provides it.
-	getroDetailURL = "https://%s.getro.com/companies/%s/jobs/%s"
+	// getroDetailURL is the SSR job page carrying the description, on one of the detail hosts. The
+	// company path segment is cosmetic — the page resolves off the job slug (which embeds the job
+	// id) — but the real organization slug is used when the listing provides it.
+	getroDetailURL = "https://%s/companies/%s/jobs/%s"
 	// getroPageSize is the listing page size. Since 2026-12-10 the API refuses a hits_per_page
 	// above 50 with a 422 ("must be less than or equal to 50"), so 50 is the largest page it serves.
 	getroPageSize = 50
@@ -121,11 +123,19 @@ func (s getro) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalI
 	if err != nil {
 		return nil, err
 	}
-	// Resolve the board's subdomain once — every detail page is served from it. If it cannot be
-	// resolved the crawl degrades to list-only (detail returns ok=false for an empty label), so a
-	// metadata hiccup never fails the board.
-	label := s.label(ctx, e.Board)
-	return fetchDetails(postings, defaultDetailWorkers, func(p getroPosting) (Job, bool) {
+	// Resolve the board's detail hosts once — every detail page is served from one of them. If
+	// they cannot be resolved the crawl degrades to list-only, so a metadata hiccup never fails
+	// the board.
+	hosts := s.detailHosts(ctx, e.Board)
+	if hosts == nil {
+		log.Printf("getro: board %s: no detail host; ingesting list-only", e.Board)
+	}
+	// A run that asked for unseen pages and got none of them back fails instead of ingesting them
+	// all list-only (AGENT-REFERENCE.md, "A crawl that reads nothing of what it listed must fail"):
+	// that is how a network whose pages moved to another host would show up. A posting's own page
+	// counts as read even when it carries no description.
+	var asked, read atomic.Int64
+	jobs := fetchDetails(postings, defaultDetailWorkers, func(p getroPosting) (Job, bool) {
 		base, ok := p.toJob()
 		if !ok {
 			return Job{}, false // unusable posting — dropped, as in Fetch
@@ -137,14 +147,25 @@ func (s getro) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalI
 			base.SeenRefresh = true
 			return base, true
 		}
-		desc, ok := s.detail(ctx, label, p)
-		if !ok {
-			log.Printf("getro: detail %d failed; ingesting list-only", p.ID)
+		if hosts == nil || p.Slug == "" {
+			return base, true // no page to ask for: list-only
+		}
+		asked.Add(1)
+		desc, found := s.detail(ctx, hosts, p)
+		if found {
+			read.Add(1)
+		}
+		if desc == "" {
+			log.Printf("getro: no description for %d; ingesting list-only", p.ID)
 			return base, true
 		}
 		base.Description = desc
 		return base, true
-	}), nil
+	})
+	if n := asked.Load(); n > 0 && read.Load() == 0 {
+		return nil, fmt.Errorf("getro: board %s: none of %d unseen job pages could be read", e.Board, n)
+	}
+	return jobs, nil
 }
 
 // list pages the search endpoint (page size getroPageSize, 0-based) until the reported count is
@@ -167,30 +188,86 @@ func (s getro) list(ctx context.Context, board string) ([]getroPosting, error) {
 	return all, nil
 }
 
-// label resolves the board's subdomain from the collection metadata (data.attributes.label). It
-// returns "" on any failure, which degrades FetchNew to list-only rather than failing the board.
-func (s getro) label(ctx context.Context, board string) string {
+// getroDetailHosts are the hosts a network's SSR job pages may be served from, in the order tried:
+// the platform subdomain <label>.getro.com, then the network's own domain (data.attributes.url).
+// Neither alone fits every network. Techstars' techstars.getro.com redirects every job page to
+// /not-found while jobs.techstars.com serves it, and Founders Fund lists foundersfund.com, which
+// is not its job board at all. preferred is the host that last served a page, shared by the detail
+// workers, so once one page loads a run stops asking the host that fails.
+type getroDetailHosts struct {
+	hosts     []string
+	preferred atomic.Pointer[string]
+}
+
+// order lists the hosts to try for the next page: the preferred one first, then the rest in order.
+func (h *getroDetailHosts) order() []string {
+	first := h.preferred.Load()
+	if first == nil {
+		return h.hosts
+	}
+	out := make([]string, 0, len(h.hosts))
+	out = append(out, *first)
+	for _, host := range h.hosts {
+		if host != *first {
+			out = append(out, host)
+		}
+	}
+	return out
+}
+
+// detailHosts resolves the board's detail hosts from the collection metadata. It returns nil on
+// any failure or when the metadata names no host, which degrades FetchNew to list-only rather
+// than failing the board.
+func (s getro) detailHosts(ctx context.Context, board string) *getroDetailHosts {
 	var resp struct {
 		Data struct {
 			Attributes struct {
 				Label string `json:"label"`
+				URL   string `json:"url"`
 			} `json:"attributes"`
 		} `json:"data"`
 	}
 	if err := s.http.GetJSON(ctx, fmt.Sprintf(getroMetaURL, board), &resp); err != nil {
-		return ""
+		return nil
 	}
-	return resp.Data.Attributes.Label
+	h := &getroDetailHosts{}
+	if label := strings.TrimSpace(resp.Data.Attributes.Label); label != "" {
+		h.hosts = append(h.hosts, strings.ToLower(label)+".getro.com")
+	}
+	if own := getroHost(resp.Data.Attributes.URL); own != "" && !slices.Contains(h.hosts, own) {
+		h.hosts = append(h.hosts, own)
+	}
+	if len(h.hosts) == 0 {
+		return nil
+	}
+	return h
 }
 
-// getroNextData is the slice of the SSR detail page's __NEXT_DATA__ we read: the current job's
-// description (HTML). Only the fields we render are modelled; encoding/json ignores the rest.
+// getroHost reduces the metadata url, a bare host ("jobs.techstars.com") that may carry a scheme
+// or a path, to a lower-case host, or "" when nothing host-like is left.
+func getroHost(raw string) string {
+	h := strings.ToLower(strings.TrimSpace(raw))
+	if i := strings.Index(h, "://"); i >= 0 {
+		h = h[i+len("://"):]
+	}
+	if i := strings.IndexAny(h, "/?#"); i >= 0 {
+		h = h[:i]
+	}
+	if !strings.Contains(h, ".") || strings.ContainsAny(h, " @:") {
+		return ""
+	}
+	return h
+}
+
+// getroNextData is the slice of the SSR detail page's __NEXT_DATA__ we read: the current job's id
+// and description (HTML). Only the fields we use are modelled; encoding/json ignores the rest.
 type getroNextData struct {
 	Props struct {
 		PageProps struct {
 			InitialState struct {
 				Jobs struct {
 					CurrentJob struct {
+						ID          int64  `json:"id"`
 						Description string `json:"description"`
 					} `json:"currentJob"`
 				} `json:"jobs"`
@@ -199,14 +276,30 @@ type getroNextData struct {
 	} `json:"props"`
 }
 
-// detail fetches a posting's SSR page and extracts its description from the __NEXT_DATA__ payload,
-// returning ok=false when the label/slug is missing, the fetch fails, the script is absent or
-// unparseable, or the job carries no description — so the caller falls back to the list-only job.
-func (s getro) detail(ctx context.Context, label string, p getroPosting) (string, bool) {
-	if label == "" || p.Slug == "" {
+// detail reads a posting's page from the preferred detail host, then from the others, and
+// remembers the host that served it. found reports that a host answered with the posting's own
+// page; desc is that page's description, empty when it carries none. found=false (no host or slug,
+// or no host served the page) leaves the caller with the list-only job.
+func (s getro) detail(ctx context.Context, hosts *getroDetailHosts, p getroPosting) (desc string, found bool) {
+	if hosts == nil || p.Slug == "" {
 		return "", false
 	}
-	url := fmt.Sprintf(getroDetailURL, label, firstNonEmpty(p.Organization.Slug, "-"), p.Slug)
+	for _, host := range hosts.order() {
+		if desc, ok := s.detailFrom(ctx, host, p); ok {
+			hosts.preferred.Store(&host)
+			return desc, true
+		}
+	}
+	return "", false
+}
+
+// detailFrom fetches a posting's SSR page on one host and returns the sanitized description from
+// its __NEXT_DATA__ payload, possibly empty. ok=false means the host did not serve the posting's
+// page: the fetch failed, the script is absent or unparseable, or the page is about another job.
+// The id check keeps a host that answers with some other job's page from filling this posting,
+// and from becoming the preferred host on the strength of that answer.
+func (s getro) detailFrom(ctx context.Context, host string, p getroPosting) (string, bool) {
+	url := fmt.Sprintf(getroDetailURL, host, firstNonEmpty(p.Organization.Slug, "-"), p.Slug)
 	root, err := s.http.GetHTML(ctx, url)
 	if err != nil {
 		return "", false
@@ -219,11 +312,11 @@ func (s getro) detail(ctx context.Context, label string, p getroPosting) (string
 	if json.Unmarshal([]byte(raw), &data) != nil {
 		return "", false
 	}
-	desc := sanitizeHTML(data.Props.PageProps.InitialState.Jobs.CurrentJob.Description)
-	if desc == "" {
+	job := data.Props.PageProps.InitialState.Jobs.CurrentJob
+	if job.ID != p.ID {
 		return "", false
 	}
-	return desc, true
+	return sanitizeHTML(job.Description), true
 }
 
 // toJob maps a listing posting to a Job, returning ok=false for an unusable posting (no id to key
