@@ -59,5 +59,9 @@ func boardlessJobBoardSources(c HTTPClient) []Source {
 		// karriere.at: Austria's largest general job board, enumerated from its jobs sitemap, each new
 		// posting read from its page's schema.org JobPosting over a plain client. See karriereat.go.
 		NewKarriereAt(c, c),
+		// DOU (jobs.dou.ua): Ukraine's IT job board behind a Cloudflare challenge, so on the crawl host
+		// it is rebuilt over the Scrapling tier (scraplingtier.go). One RSS feed per category names
+		// the postings; each new posting's page states the employer and the body. See dou.go.
+		NewDOU(c),
 	}
 }

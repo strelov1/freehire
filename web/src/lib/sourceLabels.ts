@@ -158,6 +158,8 @@ export const SOURCE_LABELS: Record<string, string> = {
   remote100k: 'Remote100k',
   berlinstartupjobs: 'Berlin Startup Jobs',
   ictjobs: 'ICTJobs',
+  dou: 'DOU',
+  themuse: 'The Muse',
   dsml: 'DSML Kazakhstan',
   onapply: 'onapply',
   workwise: 'Workwise',

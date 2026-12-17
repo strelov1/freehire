@@ -272,6 +272,19 @@ var scraplingProviders = map[string]scraplingProvider{
 	"kariyernet": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return pacedKariyerNet(NewClient(), f)
 	}},
+	// Cloudflare's managed challenge (403) answers every plain client; the impersonating fetcher
+	// over the proxy is served the category RSS feeds, the listing and the posting pages, and is
+	// refused 403 without it (measured 2026-12-17 from the crawl host; the sitemap stays
+	// challenged on this route, and the adapter does not read it).
+	"dou": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewDOU(f)
+	}},
+	// Cloudflare's "Just a moment..." (403) to every plain client. The impersonating fetcher from
+	// the crawl host's own IP, no proxy, is served the sitemaps and the posting pages (measured
+	// 2026-12-17). The adapter paces itself.
+	"themuse": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		return NewTheMuse(f)
+	}},
 }
 
 // A browser fetch that meets a challenge on its first page can take ~110 s, and the service
