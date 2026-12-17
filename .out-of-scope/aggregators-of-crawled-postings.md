@@ -34,6 +34,12 @@ Aggregators of ATS postings, measured:
   55), 63 are Jobgether reposts, and its apply link is its own page, not the employer's.
 - **EU Remote Jobs** (2026-12-16): about 96% of fresh postings were duplicates and the deep pages
   held no live posting missing from the catalogue; one missing board was added.
+- **EuroTechJobs**: of 45 sampled postings, 56% open in the catalogue (Arm, Aptiv, Tesla, Nvidia,
+  Ciklum, Endava). The rest, about 130 postings, are server-rendered pages with no JSON-LD and no
+  posting date, and applying goes through a login on the site, not to the employer.
+- **IamExpat Jobs** (Netherlands): 203 postings, about 10 new a day, almost all from recruitment
+  agencies (Undutchables, Abroad Experience, Adams, Projob) with generic or agency apply links, at
+  2.4 MB a page. Undutchables is read from its own site.
 
 Aggregators of ATS postings that hide the apply link or wall it off, so the only thing to take
 from them would be company names: **TrueUp** and **Lenny's Jobs** (one data set; the apply link
