@@ -53,8 +53,8 @@ and that it is part of Pro. No offer, no model call: the list row carries all of
 
 ## Checkout feedback
 
-Step 5 asks a single open question and invites a direct reply to the founder. After a
-same-origin checkout fetch, billing records the ID and creation time of the latest Stripe
+Step 5 asks a single open question and invites a direct reply to the founder. After each
+checkout the site opens, billing records the ID and creation time of the latest Stripe
 Checkout Session for a Pro or Ultra purchase.
 On an hourly pass between 24 and 72 hours after creation, the worker asks Stripe whether the
 session expired unpaid and checks for a consumer subscription that could have come from a

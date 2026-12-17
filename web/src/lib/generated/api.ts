@@ -401,10 +401,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 404 when checkout is unconfigured or the price is not offered. Cookie session only. */
-        get: operations["getBillingCheckout"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** @description Opens a checkout for the price. For an account that already pays, it instead switches the subscription to that price at once and charges the prorated difference, which is why this is a POST: a link on another site carries the session cookie, a POST from that site does not. 404 when checkout is unconfigured or the price is not offered. Cookie session only. */
+        post: operations["createBillingCheckout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7657,6 +7657,15 @@ export interface components {
             /** @description The label of the applied discount, empty when none. */
             discount_source: string;
         };
+        /** @description What to buy, and the page the purchase was started on. */
+        BillingCheckoutRequest: {
+            /** @description A price ID from `GET /api/v1/plans`. Omitted: the default Pro price. */
+            price?: string;
+            /** @description The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and the checkout still succeeds. */
+            source?: string;
+            /** @description The site path visited before `source`, or the referring host. Same rule as `source`: stored when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout. */
+            from?: string;
+        };
         BillingInvoice: {
             id: string;
             /** Format: date-time */
@@ -13006,20 +13015,24 @@ export interface operations {
             };
         };
     };
-    getBillingCheckout: {
+    createBillingCheckout: {
         parameters: {
-            query?: {
-                price?: string;
-                /** @description The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and the checkout still succeeds. */
-                source?: string;
-                /** @description The site path visited before `source`, or the referring host. Same rule as `source`: stored when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout. */
-                from?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "price": "price_123",
+                 *       "source": "/pricing"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BillingCheckoutRequest"];
+            };
+        };
         responses: {
             /** @description The request has succeeded. */
             200: {

@@ -14,10 +14,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -54,6 +56,8 @@ func billingApp(t *testing.T, pool *pgxpool.Pool, cfg billing.Config, providerUR
 	// nothing — which is also what the disabled case below asserts about Stripe itself.
 	h := newBillingHandlers(billing.NewWithBase(cfg, db.New(pool), providerURL), nil, nil)
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})
+	// Register mounts this gate app-wide, ahead of every route; checkout relies on it.
+	app.Use(refuseCrossOriginCookieWrites(auth.BrowserOrigins(testFrontendOrigin, nil)))
 	h.register(app.Group("/api/v1"), middleware{cookie: auth.RequireAuth(iss, testVersions)},
 		newContract(contractHandlers{billingHandlers: h}))
 	return app
@@ -303,7 +307,9 @@ func TestBillingCheckout(t *testing.T) {
 
 	// The provider mints the checkout page; we only ever hand it the account id.
 	var gotForm string
+	var providerCalls atomic.Int64
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		providerCalls.Add(1)
 		if r.URL.Path == "/customers" {
 			_, _ = w.Write([]byte(`{"id":"cus_checkout"}`))
 			return
@@ -325,54 +331,75 @@ func TestBillingCheckout(t *testing.T) {
 
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	app := billingApp(t, pool, enabledBillingConfig(), stub.URL, iss)
+	token, _ := iss.Issue(userID, testTokenVersion)
 
-	t.Run("an anonymous caller gets no link", func(t *testing.T) {
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/billing/checkout", nil)
+	// checkout sends what the site's fetch sends: a JSON POST, from origin, with the session
+	// cookie when signedIn. It returns the status and the body.
+	checkout := func(t *testing.T, origin string, signedIn bool) (int, []byte) {
+		t.Helper()
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/billing/checkout",
+			strings.NewReader(`{"price":"price_pro_monthly","source":"/pricing"}`))
+		req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+		req.Header.Set(fiber.HeaderOrigin, origin)
+		if signedIn {
+			req.Header.Set("Cookie", auth.CookieName+"="+token)
+		}
 		resp, err := app.Test(req, 15000)
 		if err != nil {
 			t.Fatalf("request: %v", err)
 		}
 		defer func() { _ = resp.Body.Close() }()
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("want 401, got %d", resp.StatusCode)
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatalf("read body: %v", err)
+		}
+		return resp.StatusCode, body
+	}
+
+	t.Run("an anonymous caller gets no link", func(t *testing.T) {
+		if status, _ := checkout(t, testFrontendOrigin, false); status != http.StatusUnauthorized {
+			t.Fatalf("want 401, got %d", status)
 		}
 	})
 
-	t.Run("a cross-site navigation never enrolls the caller in feedback", func(t *testing.T) {
-		token, _ := iss.Issue(userID, testTokenVersion)
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/billing/checkout", nil)
+	// For a subscriber a checkout changes the plan and charges at once, so no other site may
+	// start one. A link or a script on another site navigates with a GET, and the session
+	// cookie rides along.
+	t.Run("a link from another site reaches neither checkout nor the provider", func(t *testing.T) {
+		before := providerCalls.Load()
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/billing/checkout?price=price_pro_monthly", nil)
 		req.Header.Set("Cookie", auth.CookieName+"="+token)
-		req.Header.Set("Sec-Fetch-Site", "cross-site")
+		req.Header.Set(headerSecFetchSite, secFetchSiteCrossSite)
 		req.Header.Set("Sec-Fetch-Dest", "document")
 		resp, err := app.Test(req, 15000)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = resp.Body.Close() }()
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("checkout link status = %v", resp.StatusCode)
+		if resp.StatusCode != http.StatusMethodNotAllowed {
+			t.Fatalf("a cross-site GET: want 405, got %d", resp.StatusCode)
 		}
-		var enrolled bool
-		err = pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM checkout_feedback_sessions WHERE user_id = $1)", userID).Scan(&enrolled)
-		if err != nil || enrolled {
-			t.Fatalf("cross-site checkout enrolled for feedback: %t, %v", enrolled, err)
+		if calls := providerCalls.Load() - before; calls != 0 {
+			t.Fatalf("a cross-site GET made %d provider calls", calls)
 		}
 	})
 
-	t.Run("the link carries the caller's own id", func(t *testing.T) {
-		token, _ := iss.Issue(userID, testTokenVersion)
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/billing/checkout", nil)
-		req.Header.Set("Cookie", auth.CookieName+"="+token)
-		req.Header.Set("Sec-Fetch-Site", "same-origin")
-		req.Header.Set("Sec-Fetch-Dest", "empty")
-
-		resp, err := app.Test(req, 15000)
-		if err != nil {
-			t.Fatalf("request: %v", err)
+	// A sibling origin under the cookie domain is same-site: the browser attaches the session
+	// cookie to its POST, and only the origin allowlist stops it.
+	t.Run("a POST from another origin is refused before the provider", func(t *testing.T) {
+		before := providerCalls.Load()
+		if status, _ := checkout(t, "https://keep.freehire.me", true); status != http.StatusForbidden {
+			t.Fatalf("want 403, got %d", status)
 		}
-		defer func() { _ = resp.Body.Close() }()
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("want 200, got %d", resp.StatusCode)
+		if calls := providerCalls.Load() - before; calls != 0 {
+			t.Fatalf("a refused POST made %d provider calls", calls)
+		}
+	})
+
+	t.Run("the site's checkout carries the caller's own id", func(t *testing.T) {
+		status, body := checkout(t, testFrontendOrigin, true)
+		if status != http.StatusOK {
+			t.Fatalf("want 200, got %d: %s", status, body)
 		}
 
 		var out struct {
@@ -380,7 +407,7 @@ func TestBillingCheckout(t *testing.T) {
 				URL string `json:"url"`
 			} `json:"data"`
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		if err := json.Unmarshal(body, &out); err != nil {
 			t.Fatalf("decode: %v", err)
 		}
 		if out.Data.URL != "https://checkout.stripe.com/c/pay/cs_test_int" {
@@ -391,8 +418,12 @@ func TestBillingCheckout(t *testing.T) {
 		if want := fmt.Sprintf("client_reference_id=%d", userID); !strings.Contains(gotForm, want) {
 			t.Fatalf("form %q does not carry %q", gotForm, want)
 		}
+		// The body's attribution reaches the provider's session.
+		if want := "metadata%5Bcheckout_source%5D=%2Fpricing"; !strings.Contains(gotForm, want) {
+			t.Fatalf("form %q does not carry %q", gotForm, want)
+		}
 		var sessionID string
-		err = pool.QueryRow(ctx, "SELECT stripe_session_id FROM checkout_feedback_sessions WHERE user_id = $1", userID).Scan(&sessionID)
+		err := pool.QueryRow(ctx, "SELECT stripe_session_id FROM checkout_feedback_sessions WHERE user_id = $1", userID).Scan(&sessionID)
 		if err != nil || sessionID != "cs_test_int" {
 			t.Fatalf("recorded checkout session = %q, %v", sessionID, err)
 		}
@@ -422,26 +453,32 @@ func TestBillingReadsReportAProviderFault(t *testing.T) {
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	app := billingApp(t, pool, enabledBillingConfig(), stub.URL, iss)
 
-	get := func(userID int64, path string) int {
+	call := func(userID int64, method, path string) int {
 		t.Helper()
 		token, _ := iss.Issue(userID, testTokenVersion)
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil)
+		// An empty JSON body: checkout's default price. The GET routes ignore it.
+		req := httptest.NewRequestWithContext(ctx, method, path, strings.NewReader("{}"))
+		req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
 		req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: token})
 		resp, err := app.Test(req, 15000)
 		if err != nil {
-			t.Fatalf("GET %s: %v", path, err)
+			t.Fatalf("%s %s: %v", method, path, err)
 		}
 		_ = resp.Body.Close()
 		return resp.StatusCode
 	}
 
-	for _, path := range []string{"/api/v1/billing/subscription", "/api/v1/billing/manage", "/api/v1/billing/checkout"} {
-		if got := get(payer, path); got != http.StatusInternalServerError {
-			t.Errorf("payer GET %s with the provider down: want 500, got %d", path, got)
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/billing/subscription"},
+		{http.MethodGet, "/api/v1/billing/manage"},
+		{http.MethodPost, "/api/v1/billing/checkout"},
+	} {
+		if got := call(payer, route.method, route.path); got != http.StatusInternalServerError {
+			t.Errorf("payer %s %s with the provider down: want 500, got %d", route.method, route.path, got)
 		}
 	}
 	for _, path := range []string{"/api/v1/billing/subscription", "/api/v1/billing/manage"} {
-		if got := get(free, path); got != http.StatusNotFound {
+		if got := call(free, http.MethodGet, path); got != http.StatusNotFound {
 			t.Errorf("free GET %s: want 404, got %d", path, got)
 		}
 	}
@@ -460,7 +497,7 @@ func TestBillingRoutesAbsentWhenUnconfigured(t *testing.T) {
 		method, path string
 	}{
 		{http.MethodPost, "/api/v1/billing/stripe/webhook"},
-		{http.MethodGet, "/api/v1/billing/checkout"},
+		{http.MethodPost, "/api/v1/billing/checkout"},
 		{http.MethodGet, "/api/v1/billing/attempts"},
 	} {
 		req := httptest.NewRequestWithContext(ctx, tc.method, tc.path, strings.NewReader("{}"))

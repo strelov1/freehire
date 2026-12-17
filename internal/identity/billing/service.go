@@ -266,7 +266,7 @@ func NewWithBase(cfg Config, q *db.Queries, baseURL string) *Service {
 //
 // The returned Discount is what was actually APPLIED: an in-place update never applies one, and
 // echoing the input would tell a subscriber a discount was used when their bill never showed it.
-func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string, discount Discount, recordFeedback bool, meta map[string]string) (string, Discount, error) {
+func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string, discount Discount, meta map[string]string) (string, Discount, error) {
 	if !s.cfg.CanCheckout() {
 		return "", Discount{}, ErrNoCheckout
 	}
@@ -353,7 +353,7 @@ func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string,
 	if err != nil {
 		return "", Discount{}, err
 	}
-	if recordFeedback && !s.cfg.isAPIPrice(priceID) && session.ID != "" && session.Created > 0 {
+	if !s.cfg.isAPIPrice(priceID) && session.ID != "" && session.Created > 0 {
 		// Feedback is optional. Keep a stalled bookkeeping write off the redirect's critical path.
 		recordCtx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 		defer cancel()

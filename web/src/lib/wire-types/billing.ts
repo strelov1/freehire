@@ -21,7 +21,7 @@ export type Allowance = components['schemas']['PlanAllowance'];
 export type PublicPrice = components['schemas']['PlanPrice'];
 
 /** Where a buyer goes to pay, and which offer was applied on the way
- *  (`GET /api/v1/billing/checkout`).
+ *  (`POST /api/v1/billing/checkout`).
  *
  *  A session carries at most one discount, so this is a single percentage rather than a
  *  list: the provider admits one coupon, and stacking two offers is how a subscription
