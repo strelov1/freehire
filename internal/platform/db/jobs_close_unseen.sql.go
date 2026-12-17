@@ -128,9 +128,9 @@ type CloseUnseenJobsParams struct {
 }
 
 // skipped_board_patterns (externalid.BoardPattern of every board the run SKIPPED — in quiet pause
-// or failure cooldown) are excluded: a skipped board was not looked at, so its rows' age since
-// last seen says nothing about them, and a quiet pause outlasts the 48h window. COALESCE because a
-// NULL array would make NOT (LIKE ANY(NULL)) NULL and silently close nothing at all.
+// or failure cooldown — or whose fetch FAILED) are excluded: such a board was not looked at, so its
+// rows' age since last seen says nothing about them, and a quiet pause outlasts the 48h window.
+// COALESCE because a NULL array would make NOT (LIKE ANY(NULL)) NULL and silently close nothing.
 // Post-ingest sweep (see job-lifecycle spec): close every open job of ONE source not
 // seen since the cutoff, scoped to the company slugs the run actually crawled. Scoped
 // by source because ingest runs per provider (a greenhouse run must not close jobs

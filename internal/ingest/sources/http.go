@@ -401,7 +401,8 @@ type request struct {
 // successful response body, retrying transient failures (5xx / network / 429 rate
 // limit) up to maxRetries times. The backoff is a fixed delay, except a 429 honors
 // the server's Retry-After hint — busy ATS APIs (SmartRecruiters) throttle by IP
-// under the concurrent crawl and recover on a brief wait. Other 4xx are not retried.
+// under the concurrent crawl and recover on a brief wait. Other 4xx, and a Cloudflare
+// challenge under any status, are not retried.
 func (c *Client) do(ctx context.Context, r request) error {
 	var lastErr error
 	delay := c.retryDelay
@@ -476,6 +477,11 @@ func (c *Client) do(ctx context.Context, r request) error {
 			return &ChallengeError{URL: r.url}
 		}
 
+		// A Cloudflare challenge is answered as a refusal (the default case) whatever status
+		// carries it: Workday's edge serves it as a 429, and read as a rate limit it held the
+		// host and was retried into the same wall.
+		challenge := resp.Header.Get("Cf-Mitigated") == "challenge"
+
 		switch {
 		case resp.StatusCode >= 200 && resp.StatusCode < 300:
 			if direct {
@@ -502,7 +508,7 @@ func (c *Client) do(ctx context.Context, r request) error {
 				return decodeErr
 			}
 			return nil
-		case resp.StatusCode == http.StatusTooManyRequests:
+		case resp.StatusCode == http.StatusTooManyRequests && !challenge:
 			delay = retryAfter(resp, c.retryDelay) // honor the rate-limit hint
 			if direct && c.backoff != nil {
 				// The hold now carries the wait, for this request's retry and every other
@@ -523,18 +529,18 @@ func (c *Client) do(ctx context.Context, r request) error {
 				delay = 0 // a fresh IP has no penalty to wait out
 			}
 			continue // rate limited — transient
-		case resp.StatusCode >= 500:
+		case resp.StatusCode >= 500 && !challenge:
 			resp.Body.Close()
 			lastErr = &StatusError{Method: r.method, Code: resp.StatusCode, URL: r.url}
 			continue // server error — transient
 		default:
 			resp.Body.Close()
-			lastErr = &StatusError{Method: r.method, Code: resp.StatusCode, URL: r.url}
-			// A 403 is final on this IP but not necessarily on another: it is the shape an edge
-			// uses to turn away an address it has judged, which is the one 4xx a different
-			// egress can fix. So it retries once through the fallback when there is one, and
-			// otherwise returns immediately exactly as before.
-			if resp.StatusCode == http.StatusForbidden && c.switchToRefusalEgress(&client, &refusalTried) {
+			lastErr = &StatusError{Method: r.method, Code: resp.StatusCode, URL: r.url, Challenge: challenge}
+			// A 403 or a challenge is final on this IP but not necessarily on another: it is the
+			// shape an edge uses to turn away an address it has judged, which is the one refusal
+			// a different egress can fix. So it retries once through the fallback when there is
+			// one, and otherwise returns immediately, holding nothing.
+			if (resp.StatusCode == http.StatusForbidden || challenge) && c.switchToRefusalEgress(&client, &refusalTried) {
 				delay = 0
 				continue
 			}

@@ -48,3 +48,17 @@ func TestCrawlRegistryRequiresJoobleKey(t *testing.T) {
 		}
 	}
 }
+
+// Workday's Cloudflare edge challenges the plain Go TLS fingerprint on most of its data centers
+// (wd1, wd5, wd103 answered 429 "cf-mitigated: challenge" to nearly every listing request from the
+// crawl host in December 2026), so the crawl must ride the Chrome-fingerprint transport.
+func TestWorkdayRidesTheFingerprintTransport(t *testing.T) {
+	src := All(NewClient())["workday"]
+	wd, ok := src.(workday)
+	if !ok {
+		t.Fatalf("All(client)[workday] = %T, want workday", src)
+	}
+	if _, fp := wd.http.(*fingerprintHTTP); !fp {
+		t.Errorf("workday transport = %T, want *fingerprintHTTP", wd.http)
+	}
+}

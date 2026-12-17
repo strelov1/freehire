@@ -80,7 +80,10 @@ func (r Runner) ingestBoard(ctx context.Context, e sources.CompanyEntry) Stats {
 		// the HTTP status / timeout); the run still isolates and continues.
 		log.Printf("ingest: %s board %q (%s) failed: %v", e.Provider, e.Board, e.Company, err)
 		r.recordFailure(ctx, e, err)
-		return Stats{Failed: 1}
+		// A failed board looked at none of its rows, so it is withheld from the company and
+		// source closes like a skipped one: another board of its company crawled fine would
+		// otherwise put its live postings in the company scope.
+		return Stats{Failed: 1, SkippedBoards: skippedBoard(e)}
 	}
 	// An adapter that drops the requests its context refused returns what it had and no error,
 	// so a fetch that ended with its context is read as cut short whatever it returned.

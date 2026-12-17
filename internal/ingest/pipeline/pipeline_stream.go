@@ -17,7 +17,8 @@ import (
 // crawled, so progress is durable mid-run. The emit sink normalizes and saves under a mutex
 // (the adapter may emit concurrently) and tallies the same ingested/skipped counts as the
 // buffered path; a board-level FetchStream error counts the board failed but keeps whatever was
-// already saved (the 48h unseen-sweep guards against a short crawl closing the un-reached tail).
+// already saved, and withholds the board from the company and source closes (Stats.SkippedBoards),
+// so the tail it did not reach is not read as gone.
 func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sources.StreamingSource) (Stats, []string) {
 	var (
 		mu     sync.Mutex
@@ -87,6 +88,7 @@ func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sou
 		log.Printf("ingest: %s board %q (%s) failed after %d saved: %v",
 			e.Provider, e.Board, e.Company, st.Ingested, err)
 		st.Failed = 1
+		st.SkippedBoards = append(st.SkippedBoards, skippedBoard(e)...) // as ingestBoard does for a failed fetch
 	}
 	return st, listed
 }

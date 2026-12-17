@@ -212,6 +212,50 @@ func TestRunReportsSkippedBoardsForTheSweep(t *testing.T) {
 	}
 }
 
+// A board whose fetch failed read nothing of its rows either, so it reaches the sweep the same
+// way: its company's other board, crawled fine, must not let the company scope close them.
+func TestRunWithholdsAFailedBoardFromTheSweep(t *testing.T) {
+	src := boardKeyedSource{provider: "greenhouse", failBoards: map[string]bool{"acme_jobs": true}}
+	r := Runner{Registry: registry(src), Store: &fakeStore{}, BoardHealth: &fakeHealth{}}
+	stats, err := r.Run(context.Background(), []sources.CompanyEntry{
+		{Company: "Acme", Provider: "greenhouse", Board: "acme_main"},
+		{Company: "Acme", Provider: "greenhouse", Board: "acme_jobs"},
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	st := stats["greenhouse"]
+	if st.Failed != 1 || st.Ingested != 1 {
+		t.Fatalf("Failed = %d, Ingested = %d, want 1 and 1", st.Failed, st.Ingested)
+	}
+	if want := []string{`acme\_jobs:%`}; !slices.Equal(st.SkippedBoards, want) {
+		t.Errorf("SkippedBoards = %q, want %q (the failed board only)", st.SkippedBoards, want)
+	}
+}
+
+// A streaming board that fails is withheld the same way, whether it failed before emitting a
+// posting or after saving some, and the postings it saved are kept.
+func TestRunWithholdsAFailedStreamFromTheSweep(t *testing.T) {
+	for _, failAfter := range []int{0, 1} {
+		src := fakeStreamingSource{provider: "taleo", failAfter: failAfter, jobs: []sources.Job{
+			{ExternalID: "1", Title: "Dev", Company: "Acme"},
+			{ExternalID: "2", Title: "Ops", Company: "Acme"},
+		}}
+		r := Runner{Registry: registry(src), Store: &fakeStore{}, BoardHealth: &fakeHealth{}}
+		stats, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "taleo", Board: "acme"}})
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		st := stats["taleo"]
+		if st.Failed != 1 || st.Ingested != failAfter {
+			t.Fatalf("failAfter=%d: Failed = %d, Ingested = %d, want 1 and %d", failAfter, st.Failed, st.Ingested, failAfter)
+		}
+		if want := []string{"acme:%"}; !slices.Equal(st.SkippedBoards, want) {
+			t.Errorf("failAfter=%d: SkippedBoards = %q, want %q", failAfter, st.SkippedBoards, want)
+		}
+	}
+}
+
 // deferringSource is a hydrating adapter that asks seen() about every posting it lists but only
 // returns the new ones it had budget to hydrate — the shape of every detail-budgeted adapter.
 type deferringSource struct {
