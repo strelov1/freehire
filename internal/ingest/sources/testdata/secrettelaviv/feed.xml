@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Secret Tel Aviv JobBoard</title>
+    <link>https://jobs.secrettelaviv.com</link>
+    <item>
+      <title>HR Full Stack Business Partner</title>
+      <link>https://jobs.secrettelaviv.com/job/hr-full-stack-business-partner/</link>
+      <description><![CDATA[Short summary.]]></description>
+      <pubDate>Thu, 17 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://jobs.secrettelaviv.com/job/hr-full-stack-business-partner/</guid>
+      <category>1 Full-time</category>
+      <category>Operations</category>
+      <category>HR</category>
+      <company_name>Fiverr</company_name>
+      <company_city>Tel Aviv District</company_city>
+    </item>
+    <item>
+      <title>Product Growth Manager</title>
+      <link>https://jobs.secrettelaviv.com/job/product-growth-manager-14/</link>
+      <description><![CDATA[Short summary.]]></description>
+      <pubDate>Wed, 16 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://jobs.secrettelaviv.com/job/product-growth-manager-14/</guid>
+      <category>1 Full-time</category>
+      <category>Product</category>
+      <category>Product Analyst</category>
+      <company_name>Rylo</company_name>
+      <company_city/>
+    </item>
+    <item>
+      <title>Withdrawn Role</title>
+      <link>https://jobs.secrettelaviv.com/job/withdrawn-role/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <company_name>Acme</company_name>
+    </item>
+    <item>
+      <title>Not A Job Link</title>
+      <link>https://jobs.secrettelaviv.com/company/acme/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+    </item>
+  </channel>
+</rss>

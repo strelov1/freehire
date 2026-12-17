@@ -29,6 +29,15 @@ func TestIsResumeField_RecognisesAshbysOwnFieldAndNonEnglishLabels(t *testing.T)
 	}
 }
 
+// Teamtailor labels its résumé control in the board's language, often in none of
+// resumeLabelWords ("Anexar currículo"). Its id is stable, and OJCP tells agents such a posting
+// can be submitted because this package uploads the CV into it (applyform.IsResumeID).
+func TestIsResumeField_RecognisesTeamtailorsControlByItsID(t *testing.T) {
+	if f := (MergedField{ID: "candidate[resume_remote_url]", Label: "Anexar currículo"}); !isResumeField(f) {
+		t.Errorf("isResumeField(%+v) = false, want true", f)
+	}
+}
+
 // Everything else stays unresolved. A cover letter or a portfolio is a file this package
 // genuinely cannot produce, and calling one a résumé would upload the CV into it.
 func TestIsResumeField_LeavesOtherUploadsAlone(t *testing.T) {

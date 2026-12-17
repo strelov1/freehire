@@ -1,0 +1,11 @@
+**Undutchables traps** (`undutchables`; live-verified 2026-12-17, plain http, no proxy):
+
+- **A Dutch recruitment agency placing foreign-language speakers** in the Netherlands and Germany (Craft CMS): 62 vacancies. The client is never named, so every posting's company is `Undutchables` (the JobPosting's `hiringOrganization`). Boardless; not marked aggregator, as it is one employer.
+- **robots.txt** disallows only `/vendor/`, `/cache/`, `/vacancies?*` (the filtered lists) and `/search-results`. The posting set is `https://undutchables.nl/sitemaps-1-section-vacancies-1-sitemap.xml` (62 `/vacancies/<slug>` URLs, one file, `lastmod` to 2026-12-14); the index `sitemaps-1-sitemap.xml` lists 40 section sitemaps. The slug is the identity.
+- **Two quirks of the JobPosting block:**
+  - `datePosted` is day-first (`13-11-2026`), which no shared parser reads, so the adapter parses `02-01-2006` itself (`sitemapBoard.parsePosted`). `validThrough` is empty: no deadline.
+  - **The description is an HTML string whose quotes are not escaped**, so a vacancy carrying an attribute (`<li data-list-item-id="...">`) is invalid JSON and the shared decoder rejects it: 2 of the 3 pages tried on 2026-12-17 (`sales-manager-dutch`, `commodity-trader-polish`) failed that way. When the shared decode fails, the adapter cuts the description out between its key and the `datePosted` key that follows, escapes the quotes in it and decodes again (`undutchablesRepair`).
+- **Location** is `addressLocality` + `addressCountry` by name (Amsterdam/Netherlands, Berlin/Germany); the board's fallback country is `nl`. No employment type, salary or apply URL: the posting URL is the apply URL.
+- **Closing**: `fullCatalog`. The one sitemap names every vacancy and a run reads each; a vacancy it drops, or whose page 404s, is closed by source. A sitemap that fails or names nothing fails the run; a page with no readable JobPosting is an unreadable detail and withholds the close.
+- **Pacing**: one request every two seconds, ~2 minutes for a cold catalogue. Needs a `boards` row with an empty board.
+- Low value by design (single agency, weak company attribution); kept because the roles are real, English-friendly vacancies in the NL/DE market.

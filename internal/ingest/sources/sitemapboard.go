@@ -44,6 +44,25 @@ type sitemapBoard struct {
 	// names none, for a remote board that states where the work may be done from.
 	applicantCountries bool
 	parsePosting       func(root *xhtml.Node, loc string) (Job, bool, error)
+	// subSitemap makes sitemapURL a sitemap INDEX: the sub-sitemaps whose loc it accepts are read
+	// and their postings concatenated in index order. Any sub-sitemap failing fails the run, so a
+	// truncated listing is never mistaken for a smaller one.
+	subSitemap func(loc string) bool
+	// freshLane, when positive, spends that much of a run's budget on the unseen postings the
+	// sitemap lists FIRST (a board whose sitemap runs newest first) and picks the rest at random.
+	freshLane int
+	// readPosting decodes the page's JobPosting, for a site whose markup the shared ld+json
+	// decoder rejects; nil uses it.
+	readPosting func(root *xhtml.Node, p *sitemapBoardPosting) bool
+	// parsePosted reads datePosted when it is not RFC 3339 or a bare ISO date; nil keeps those.
+	parsePosted func(string) *time.Time
+	// employmentType, when set, replaces the JobPosting's own employment type, for a board whose
+	// every posting is one kind of work whatever its markup says (freelancermap: contract).
+	employmentType string
+	// goneText, lower-case, marks a page with no JobPosting as the site's own "this posting is
+	// gone" answer under HTTP 200: such a page is dropped like a 404 instead of being counted as
+	// an unreadable detail. Empty keeps every page without a JobPosting unreadable.
+	goneText string
 	// maxAge drops a posting whose datePosted is older, for a board that keeps every posting in
 	// its sitemap long after the employer closed it. It also re-reads the stored postings each
 	// run instead of refreshing them by identity, since a stored posting ages too and only its
@@ -88,7 +107,7 @@ func (b sitemapBoard) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 	if err := b.limiter.Wait(ctx); err != nil {
 		return nil, err
 	}
-	locs, err := sitemapJobLocs(ctx, b.http, b.sitemapURL, b.id)
+	locs, err := b.postingLocs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("%s: sitemap: %w", b.provider, err)
 	}
@@ -110,7 +129,10 @@ func (b sitemapBoard) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 	}
 	// A random slice, not the sitemap's first: a page that stays unreadable or is rejected stays
 	// unseen, and a fixed prefix would hand it the same slot every run while later pages starve.
-	rand.Shuffle(len(unseen), func(i, j int) { unseen[i], unseen[j] = unseen[j], unseen[i] })
+	// A board with a fresh lane keeps only that prefix fixed.
+	fresh := min(b.freshLane, len(unseen))
+	rest := unseen[fresh:]
+	rand.Shuffle(len(rest), func(i, j int) { rest[i], rest[j] = rest[j], rest[i] }) //nolint:gosec // Only selects which postings to crawl this run.
 	if deferred := len(unseen) - b.maxNew; deferred > 0 {
 		log.Printf("%s: %d new postings past this run's bound of %d, deferred to later runs", b.provider, deferred, b.maxNew)
 		unseen = unseen[:b.maxNew]
@@ -134,6 +156,46 @@ func (b sitemapBoard) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 	return append(jobs, read...), nil
 }
 
+// postingLocs lists the posting URLs: one flat sitemap, or every accepted sub-sitemap of an index.
+func (b sitemapBoard) postingLocs(ctx context.Context) ([]string, error) {
+	if b.subSitemap == nil {
+		return sitemapJobLocs(ctx, b.http, b.sitemapURL, b.id)
+	}
+	index, err := getSitemap(ctx, b.http, b.sitemapURL)
+	if err != nil {
+		return nil, err
+	}
+	var locs []string
+	subs := 0
+	for _, sm := range index.Sitemaps {
+		if !b.subSitemap(sm.Loc) {
+			continue
+		}
+		subs++
+		if err := b.limiter.Wait(ctx); err != nil {
+			return nil, err
+		}
+		doc, err := getSitemap(ctx, b.http, sm.Loc)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", sm.Loc, err)
+		}
+		// A 200 that is not a sitemap (an error page) decodes without error and would read as an
+		// empty one; only a urlset root, possibly empty, is an answer.
+		if doc.XMLName.Local != "urlset" {
+			return nil, fmt.Errorf("%s: root element %q, want urlset", sm.Loc, doc.XMLName.Local)
+		}
+		for _, u := range doc.URLs {
+			if b.id(u.Loc) != "" {
+				locs = append(locs, u.Loc)
+			}
+		}
+	}
+	if subs == 0 {
+		return nil, errors.New("sitemap index names no posting sitemap")
+	}
+	return locs, nil
+}
+
 // detail returns a nil error for a readable posting or a confirmed removal (404/410).
 func (b sitemapBoard) detail(ctx context.Context, loc string) (Job, bool, error) {
 	if err := b.limiter.Wait(ctx); err != nil {
@@ -151,16 +213,32 @@ func (b sitemapBoard) detail(ctx context.Context, loc string) (Job, bool, error)
 		job.ExternalID, job.URL = b.id(loc), loc
 		return job, ok, err
 	}
-	return b.schemaPosting(root, loc)
+	job, ok, err := b.schemaPosting(root, loc)
+	if errors.Is(err, errNoPosting) && b.goneText != "" && strings.Contains(strings.ToLower(nodeText(root)), b.goneText) {
+		return Job{}, false, nil
+	}
+	return job, ok, err
+}
+
+func (b sitemapBoard) postedAt(raw string) *time.Time {
+	if b.parsePosted != nil {
+		return NotFuture(b.parsePosted(raw))
+	}
+	return NotFuture(parseRFC3339OrDate(raw))
 }
 
 func (b sitemapBoard) schemaPosting(root *xhtml.Node, loc string) (Job, bool, error) {
 	var p sitemapBoardPosting
-	if !ldJobPosting(root, &p) {
+	read := b.readPosting
+	if read == nil {
+		read = func(root *xhtml.Node, p *sitemapBoardPosting) bool { return ldJobPosting(root, p) }
+	}
+	if !read(root, &p) {
 		return Job{}, false, errNoPosting
 	}
-	title := strings.TrimSpace(p.Title)
-	company := strings.TrimSpace(p.HiringOrganization.Name)
+	// Some sites entity-encode names inside the JSON string ("German &amp; French").
+	title := strings.TrimSpace(html.UnescapeString(p.Title))
+	company := strings.TrimSpace(html.UnescapeString(p.HiringOrganization.Name))
 	if title == "" || company == "" {
 		return Job{}, false, errors.New("posting lacks a title or employer")
 	}
@@ -176,8 +254,11 @@ func (b sitemapBoard) schemaPosting(root *xhtml.Node, loc string) (Job, bool, er
 		Remote:         remote,
 		WorkMode:       workModeFromRemote(remote),
 		EmploymentType: schemaEmploymentRaw(p.EmploymentType),
-		PostedAt:       NotFuture(parseRFC3339OrDate(p.DatePosted)),
+		PostedAt:       b.postedAt(p.DatePosted),
 		IsTechHint:     b.techHint,
+	}
+	if b.employmentType != "" {
+		job.EmploymentType = b.employmentType
 	}
 	if b.maxAge > 0 && job.PostedAt != nil && b.now().Sub(*job.PostedAt) > b.maxAge {
 		return Job{}, false, nil

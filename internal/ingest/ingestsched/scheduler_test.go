@@ -20,7 +20,7 @@ type fakeRepo struct {
 	due          []Run
 	inFlightRuns []Run
 
-	reconciled     []Settings
+	reconciled     []string
 	reconcileSkips []Skipped
 	// heavyLimit/lightLimit record the limit passed to the most recent Claim/PreviewDue
 	// call against that pool, so a test can assert on the budget the scheduler computed.
@@ -42,8 +42,8 @@ type finishCall struct {
 
 func (f *fakeRepo) Eligible(context.Context) ([]Settings, error) { return f.eligible, nil }
 
-func (f *fakeRepo) Reconcile(_ context.Context, s []Settings) ([]Skipped, error) {
-	f.reconciled = s
+func (f *fakeRepo) Reconcile(_ context.Context, providers []string) ([]Skipped, error) {
+	f.reconciled = providers
 	return f.reconcileSkips, nil
 }
 
@@ -302,11 +302,7 @@ func TestTickTracksEveryEnabledProviderIncludingUnmanagedOnes(t *testing.T) {
 		t.Fatalf("Tick: %v", err)
 	}
 
-	names := make([]string, 0, len(repo.reconciled))
-	for _, s := range repo.reconciled {
-		names = append(names, s.Provider)
-	}
-	if len(names) != 2 || names[0] != "greenhouse" || names[1] != "lever" {
+	if names := repo.reconciled; len(names) != 2 || names[0] != "greenhouse" || names[1] != "lever" {
 		t.Fatalf("reconciled %v, want greenhouse and lever — every ENABLED provider", names)
 	}
 	if got.Tracked != 2 {
@@ -365,7 +361,7 @@ func TestTickRefusesAProviderKeyTheRegistryDoesNotKnow(t *testing.T) {
 		t.Fatalf("Tick: %v", err)
 	}
 
-	if len(repo.reconciled) != 1 || repo.reconciled[0].Provider != "greenhouse" {
+	if len(repo.reconciled) != 1 || repo.reconciled[0] != "greenhouse" {
 		t.Fatalf("reconciled %v, want only greenhouse", repo.reconciled)
 	}
 	if len(got.Refused) != 1 || got.Refused[0].Provider != "habrcareer" {
