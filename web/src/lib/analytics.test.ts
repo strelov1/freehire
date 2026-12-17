@@ -219,8 +219,20 @@ describe('track → Google Analytics', () => {
     ]);
     const sent = queued().length;
     analytics.track('job_apply', { slug: 'x' });
-    analytics.initTrackers({ key: '', apiHost: '/ingest' });
     expect(queued()).toHaveLength(sent);
+  });
+
+  it('resumes GA on a later Accept without loading gtag.js again', async () => {
+    const analytics = await freshAnalytics();
+    const createElement = vi.fn(() => ({}));
+    Object.assign(globalThis.document, { createElement });
+    analytics.initTrackers({ key: '', apiHost: '/ingest', adsMeasurement: true });
+    analytics.stopTrackers();
+    analytics.initTrackers({ key: '', apiHost: '/ingest', adsMeasurement: true });
+    expect(lastCommand()).toEqual(['consent', 'update', analytics.consentSignals(true)]);
+    analytics.track('job_apply', { slug: 'x' });
+    expect(lastCommand()).toEqual(['event', 'job_apply', { slug: 'x' }]);
+    expect(createElement).toHaveBeenCalledTimes(1);
   });
 
   it('renames the funnel steps to the events GA4 reports on', async () => {

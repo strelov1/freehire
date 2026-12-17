@@ -89,14 +89,19 @@ function drainPending(sdk: PostHog): void {
 
 /** Start every non-essential tracker: PostHog (when a key is configured) and
  *  Google Analytics. Idempotent, and the single entry point gated on consent by
- *  the caller — nothing here runs until consent allows it. */
+ *  the caller — nothing here runs until consent allows it. After stopTrackers() it
+ *  resumes them, since a call here means the visitor has accepted since. */
 export function initTrackers(config: AnalyticsConfig): void {
-  if (stopped) return;
+  if (stopped) {
+    stopped = false;
+    pending ??= [];
+  }
   initPostHog(config);
   initGoogleAnalytics(config.adsMeasurement ?? false);
 }
 
-// True once the visitor refused in another tab: nothing starts or sends again here.
+// True between a refusal in another tab and a later Accept: a PostHog load still in
+// flight must not start capturing.
 let stopped = false;
 
 /** Stop the trackers this page started, for a refusal recorded in another tab. GA is
@@ -120,7 +125,11 @@ export function stopTrackers(): void {
  *  a failed dynamic import must never break the app, so the SDK download is fired
  *  and forgotten with errors swallowed. */
 function initPostHog(config: AnalyticsConfig): void {
-  if (ph || loading) return;
+  if (ph) {
+    optInPostHog(ph);
+    return;
+  }
+  if (loading) return;
   if (!config.key) {
     // Inert deployment (no key): nothing will ever drain the queue, so stop
     // holding closures for an SDK that is not coming.
@@ -130,7 +139,10 @@ function initPostHog(config: AnalyticsConfig): void {
   loading = true;
   void import('posthog-js')
     .then(({ default: posthog }) => {
-      if (stopped) return;
+      if (stopped) {
+        loading = false; // a later Accept loads it again
+        return;
+      }
       posthog.init(config.key, {
         api_host: config.apiHost,
         ui_host: 'https://eu.posthog.com',
@@ -139,12 +151,20 @@ function initPostHog(config: AnalyticsConfig): void {
         session_recording: { maskAllInputs: true },
         before_send: redactBookingEvent,
       });
+      optInPostHog(posthog);
       ph = posthog;
       drainPending(posthog);
     })
     .catch(() => {
       loading = false; // let a later call retry the load
     });
+}
+
+/** Undo an opt-out from a refusal in another tab. PostHog keeps it in localStorage,
+ *  so without this a visitor who accepts later still sends nothing. Called only when
+ *  consent allows the trackers; the opt-in itself is not sent as an event. */
+function optInPostHog(sdk: PostHog): void {
+  if (sdk.has_opted_out_capturing()) sdk.opt_in_capturing({ captureEventName: false });
 }
 
 // A booking link's path segment is its token, a credential for booking someone's time.
@@ -173,8 +193,10 @@ function redactBookingEvent<T extends (PersonProps & { properties?: Record<strin
   return event;
 }
 
-// True once GA has been injected, so a repeated initTrackers() (e.g. Accept after a
-// re-open) does not load gtag.js twice.
+// `gaInjected`: gtag.js is on the page, so a repeated initTrackers() (e.g. Accept after
+// a re-open) does not load it twice. `gaLoaded`: GA may receive events now — false
+// again after a refusal in another tab.
+let gaInjected = false;
 let gaLoaded = false;
 let gaUserId: string | null = null;
 
@@ -227,6 +249,12 @@ function initGoogleAnalytics(adsMeasurement: boolean): void {
   if (gaLoaded) return;
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
   gaLoaded = true;
+  if (gaInjected) {
+    // Accepted again after a refusal in another tab: restore the signals, no new script.
+    gtag('consent', 'update', consentSignals(adsMeasurement));
+    return;
+  }
+  gaInjected = true;
   const script = document.createElement('script');
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
