@@ -57,6 +57,10 @@ type priceCache struct {
 	until    time.Time
 	entries  []PublicPrice
 	fetching bool
+	// sold is what each tier had on sale at its last full read, for a checkout that cannot read
+	// the provider. A tier missing here has never been read, which is not the same as an empty
+	// tier: the page's list cannot tell them apart, since it omits a product whose read failed.
+	sold map[string][]PublicPrice
 }
 
 // claim reports whether this caller should refresh, and returns what is held either way.
@@ -71,11 +75,23 @@ func (p *priceCache) claim() (entries []PublicPrice, mine bool) {
 	return p.entries, true
 }
 
-// held is the last good answer, however old, for a caller that could not read the provider.
-func (p *priceCache) held() []PublicPrice {
+// remember records what a full read of one tier found on sale.
+func (p *priceCache) remember(tier string, onSale []PublicPrice) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.entries
+	if p.sold == nil {
+		p.sold = map[string][]PublicPrice{}
+	}
+	p.sold[tier] = onSale
+}
+
+// lastSold is what one tier had on sale at its last full read, however old, and whether it
+// has been read at all.
+func (p *priceCache) lastSold(tier string) ([]PublicPrice, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	onSale, read := p.sold[tier]
+	return onSale, read
 }
 
 // publish stores a refresh's outcome and returns what callers should now be given.
@@ -137,9 +153,13 @@ type priceTier struct {
 // A first price the provider has archived takes its interval off sale. It still claims the
 // interval, so an older price behind it is not sold in its place: the replaced prices stay
 // active at the provider only because their subscribers still renew on them.
+//
+// Each tier read in full is remembered, so a checkout that cannot read it later decides from
+// that answer (see sells).
 func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPrice, error) {
 	var out []PublicPrice
 	for _, list := range tiers {
+		var onSale []PublicPrice
 		listed := map[string]bool{}
 		for i, id := range list.ids {
 			p, err := s.client.price(ctx, id)
@@ -156,8 +176,10 @@ func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPri
 			// The first of each list is that tier's default.
 			p.Default = i == 0
 			p.Tier = list.tier
-			out = append(out, p)
+			onSale = append(onSale, p)
 		}
+		s.prices.remember(list.tier, onSale)
+		out = append(out, onSale...)
 	}
 	return out, nil
 }
@@ -200,21 +222,23 @@ func intervalName(interval string, count int) string {
 // sells reports whether checkout may open for this price: a configured one, and not an old
 // price that a newer one of the same tier and interval replaced on the page, nor one archived
 // at the provider. It reads the provider, not the page's cache, which is empty while another
-// request fills it. When the price's tier cannot be read, the last list the page was given
-// decides, so a failed read cannot put a retired price back on sale; only with nothing held
-// yet does the configuration alone decide.
+// request fills it. When the price's tier cannot be read, that tier's last full read decides,
+// so a failed read cannot put a retired price back on sale; only a tier never read yet is left
+// to the configuration alone.
 func (s *Service) sells(ctx context.Context, priceID string) bool {
 	if !s.cfg.Sells(priceID) {
 		return false
 	}
-	listed, err := s.readTiers(ctx, []priceTier{s.cfg.listOf(priceID)})
+	tier := s.cfg.listOf(priceID)
+	listed, err := s.readTiers(ctx, []priceTier{tier})
 	if err != nil {
-		listed = s.prices.held()
-		if len(listed) == 0 {
+		last, read := s.prices.lastSold(tier.tier)
+		if !read {
 			log.Printf("billing: reading prices for checkout: %v (trusting the configuration)", err)
 			return true
 		}
-		log.Printf("billing: reading prices for checkout: %v (deciding from the last listing)", err)
+		log.Printf("billing: reading prices for checkout: %v (deciding from the last read)", err)
+		listed = last
 	}
 	for _, p := range listed {
 		if p.ID == priceID {

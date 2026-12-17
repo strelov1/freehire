@@ -176,18 +176,18 @@ func TestAReplacedPriceIsKeptButNotSold(t *testing.T) {
 // subscribers — is not sold in its place, and whoever pays the archived price keeps Pro.
 // weekRetiredService sells a monthly price beside two weekly ones: the newer archived at the
 // provider, the older still active there because its subscribers renew on it. Every price
-// costs 300. Setting the returned flag makes every read fail.
+// costs 300. A price it does not know fails to read; setting the returned flag fails them all.
 func weekRetiredService(t *testing.T) (*Service, *atomic.Bool) {
 	t.Helper()
 	var down atomic.Bool
 	active := map[string]string{"price_month": "true", "price_week": "false", "price_old_week": "true"}
 	intervals := map[string]string{"price_month": "month", "price_week": "week", "price_old_week": "week"}
 	s, _ := pricedService(t, func(w http.ResponseWriter, r *http.Request) {
-		if down.Load() {
+		id := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+		if down.Load() || active[id] == "" {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		id := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"id":"` + id + `","unit_amount":300,"currency":"usd","active":` + active[id] + `,"recurring":{"interval":"` + intervals[id] + `"}}`)) //nolint:gosec // a test fake answering JSON, not a page
 	})
@@ -246,6 +246,37 @@ func TestSellsKeepsARetirementThroughAnOutage(t *testing.T) {
 	}
 }
 
+// A read that found nothing on sale is still an answer: through a later outage it keeps every
+// price of that tier off sale, rather than passing for a tier never read.
+func TestSellsKeepsAnEmptyTierThroughAnOutage(t *testing.T) {
+	s, down := weekRetiredService(t)
+	s.cfg.Prices = []string{"price_week", "price_old_week"}
+	ctx := context.Background()
+
+	if s.sells(ctx, "price_old_week") {
+		t.Fatal("the older weekly price must not be sold in the archived one's place")
+	}
+	down.Store(true)
+	if s.sells(ctx, "price_old_week") {
+		t.Fatal("an outage put back on sale a price the last read left off")
+	}
+}
+
+// The page omits a product whose read failed, and that omission is no retirement: a tier never
+// read is still left to the configuration, whatever else the page lists.
+func TestSellsTrustsTheConfigurationForATierNeverRead(t *testing.T) {
+	s, _ := weekRetiredService(t)
+	s.cfg.APIPrices = []string{"price_api"} // unknown to the stub, so it never reads
+	ctx := context.Background()
+
+	if got := s.PublicPrices(ctx); len(got) != 1 || got[0].ID != "price_month" {
+		t.Fatalf("listed %+v, want the monthly Pro price alone", got)
+	}
+	if !s.sells(ctx, "price_api") {
+		t.Fatal("an API price was refused only because its tier could never be read")
+	}
+}
+
 // Archiving the first price stops selling it, the default checkout included, while referral
 // rewards keep being priced in it: they follow the configuration, not what the page offers.
 func TestAnArchivedDefaultIsNotSoldButStillPricesRewards(t *testing.T) {
@@ -259,6 +290,9 @@ func TestAnArchivedDefaultIsNotSoldButStillPricesRewards(t *testing.T) {
 	}
 	if cents, err := s.CheckoutPriceCents(ctx); err != nil || cents != 300 {
 		t.Fatalf("CheckoutPriceCents = %d, %v; want 300, the archived default's amount", cents, err)
+	}
+	if currency, err := s.checkoutCurrency(ctx); err != nil || currency != "usd" {
+		t.Fatalf("checkoutCurrency = %q, %v; want usd, the archived default's currency", currency, err)
 	}
 }
 
