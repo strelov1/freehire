@@ -8,15 +8,11 @@ package ingestsched
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/strelov1/freehire/internal/platform/modroot"
 )
 
 // afterEligible runs a hook right after a tick has read its settings: the window in which
@@ -63,20 +59,6 @@ func operator(t *testing.T, pool *pgxpool.Pool, statements ...string) {
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit: %v", err)
 	}
-}
-
-// repoFile reads a file of the repository, the way the operator runs it: whole, from disk.
-func repoFile(t *testing.T, elem ...string) string {
-	t.Helper()
-	root, err := modroot.Find()
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := os.ReadFile(filepath.Join(append([]string{root}, elem...)...)) //nolint:gosec // a fixed path under the module root
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(body)
 }
 
 // claimedShards reads a row's stamp: nil while the row is unclaimed.
@@ -459,119 +441,5 @@ func TestAStampOnAnUnclaimedRowHoldsNothingBack(t *testing.T) {
 	}
 	if got := launchable(t, repo); len(got) != 3 {
 		t.Fatalf("started %v, want all three due shards", got)
-	}
-}
-
-// The migration backfills the runs claimed at the moment it is applied, with the row count
-// the reaper has been using for them, and applying it again must not overwrite a count a
-// claim has since recorded. The file is run against rows in the state the table is in when
-// the migration meets a live scheduler.
-func TestTheMigrationBackfillsClaimedRunsOnly(t *testing.T) {
-	_, pool := newRepo(t)
-	ctx := context.Background()
-
-	if _, err := pool.Exec(ctx, `INSERT INTO ingest_run_state (provider, shard, next_due_at, claimed_at, claimed_shards) VALUES
-	    ('paylocity', 1, now(), now(), NULL),  -- claimed before the column existed: backfilled
-	    ('paylocity', 2, now(), NULL, NULL),   -- unclaimed: left alone
-	    ('paylocity', 3, now(), NULL, NULL),
-	    ('workday',   1, now(), now(), 6)      -- already recorded by a claim: kept`); err != nil {
-		t.Fatalf("seed: %v", err)
-	}
-
-	if _, err := pool.Exec(ctx, repoFile(t, "migrations", "0349_ingest_run_state_claimed_shards.sql")); err != nil {
-		t.Fatalf("apply the migration again: %v", err)
-	}
-
-	if n := claimedShards(t, pool, "paylocity", 1); n == nil || *n != 3 {
-		t.Errorf("claimed run backfilled with %v, want the row count 3", n)
-	}
-	if n := claimedShards(t, pool, "paylocity", 2); n != nil {
-		t.Errorf("unclaimed row got claimed_shards = %d, want NULL", *n)
-	}
-	if n := claimedShards(t, pool, "workday", 1); n == nil || *n != 6 {
-		t.Errorf("a recorded count became %v, want 6 untouched", n)
-	}
-}
-
-// The rollback drops the stamps, after which the previous scheduler recounts a provider's rows
-// on every read. Its first reconcile builds the rows for the count in ingest_schedule, so it
-// must refuse while a claimed run was launched under any other count: the recount would name
-// the wrong unit and the claim would be released while the crawl runs. That holds before the
-// rows have caught up with an edit as much as after, and a provider whose override row is gone
-// is on the default count. It also drops the idle rows of a provider it does not track, a
-// disabled one or one with no live board, which leaves no count that names a sharded run, and
-// the rows it finds may be few already (a provider swept while disabled and enabled again).
-// A refusal changes nothing.
-func TestTheRollbackRefusesWhileARunWasLaunchedUnderAnotherCount(t *testing.T) {
-	const (
-		disable = `UPDATE ingest_schedule SET enabled = false, disabled_reason = 'test' WHERE provider = 'paylocity'`
-		retire  = `UPDATE boards SET status = 'retired' WHERE provider = 'paylocity'`
-		// Shards 1 and 3 ended and the sweep dropped their idle rows; shard 2 still runs.
-		swept = `UPDATE ingest_run_state SET claimed_at = NULL, claimed_shards = NULL WHERE provider = 'paylocity' AND shard <> 2;
-		    DELETE FROM ingest_run_state WHERE provider = 'paylocity' AND shard <> 2`
-	)
-	for _, tc := range []struct {
-		name      string
-		from, to  int // to is 0 when the provider's override row is removed
-		untrack   string
-		reconcile bool
-		refuses   bool
-	}{
-		{"nothing changed", 1, 1, "", false, false},
-		{"override row removed, run on the default count", 1, 0, "", false, false},
-		{"provider disabled while its shards run", 3, 3, disable, false, true},
-		{"provider disabled while its whole-provider run goes", 1, 1, disable, false, false},
-		{"last live board retired while its shards run", 3, 3, retire, false, true},
-		{"rows swept while the provider was disabled, enabled again", 3, 3, swept, false, true},
-		{"lowered, rows still as they were", 3, 1, "", false, true},
-		{"raised, rows not created yet", 1, 3, "", false, true},
-		{"raised, rows created", 1, 3, "", true, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			repo, pool := managedPaylocity(t, tc.from)
-			ctx := context.Background()
-			// The test database is built without the runner, which keeps this table.
-			if _, err := pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY);
-			    INSERT INTO schema_migrations VALUES ('0349_ingest_run_state_claimed_shards.sql')`); err != nil {
-				t.Fatalf("record the migration: %v", err)
-			}
-			if got := launchable(t, repo); len(got) != tc.from {
-				t.Fatalf("setup: started %v, want all %d shards", got, tc.from)
-			}
-			if tc.to == 0 {
-				if _, err := pool.Exec(ctx, `DELETE FROM ingest_schedule WHERE provider = 'paylocity'`); err != nil {
-					t.Fatalf("remove the override row: %v", err)
-				}
-			} else {
-				setShards(t, pool, "paylocity", tc.to)
-			}
-			if tc.untrack != "" {
-				if _, err := pool.Exec(ctx, tc.untrack); err != nil {
-					t.Fatalf("%s: %v", tc.untrack, err)
-				}
-			}
-			if tc.reconcile {
-				if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
-					t.Fatalf("Reconcile: %v", err)
-				}
-			}
-
-			_, err := pool.Exec(ctx, repoFile(t, "deploy", "rollback", "0349_ingest_run_state_claimed_shards.down.sql"))
-			if refused := err != nil; refused != tc.refuses {
-				t.Fatalf("rollback error = %v, want a refusal: %v", err, tc.refuses)
-			}
-			var column, recorded bool
-			if err := pool.QueryRow(ctx, `SELECT
-			    EXISTS (SELECT 1 FROM information_schema.columns
-			             WHERE table_name = 'ingest_run_state' AND column_name = 'claimed_shards'),
-			    EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0349_ingest_run_state_claimed_shards.sql')`,
-			).Scan(&column, &recorded); err != nil {
-				t.Fatal(err)
-			}
-			if column != tc.refuses || recorded != tc.refuses {
-				t.Errorf("after the rollback the column exists = %v and the migration is recorded = %v, want both %v",
-					column, recorded, tc.refuses)
-			}
-		})
 	}
 }

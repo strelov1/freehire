@@ -47,13 +47,25 @@
 -- have ended: check `systemctl list-units 'freehire-ingest-run-*'` and release the finished
 -- ones by hand.
 --
--- Order: wait for that query to come back empty, stop the timer, deploy the previous binary,
--- run this file, start the timer. The new scheduler claims through the column, so every tick
--- after the DROP fails with 42703 until the previous binary is back. Nothing is lost by the
--- stop, since every claim and every due time is in the database.
+-- It also refuses while a provider's shard rows have a gap, claimed or not. Rows 1 and 3 are
+-- what a count lowered from 3 to 1 leaves for a tick when shard 3 was running, until the new
+-- scheduler drops the surplus. The previous scheduler takes `--shard=i/n` from the row count,
+-- so it would launch 1/2 and leave the rest of the provider unread, or have the worker reject
+-- 3/2. Its first reconcile closes a gap, so this matters only if that reconcile fails for the
+-- provider. List them with
+--
+--   SELECT provider FROM ingest_run_state GROUP BY provider HAVING count(*) <> max(shard);
+--
+-- and wait for that to return nothing as well: the new scheduler closes a gap within a tick,
+-- or when the run holding the odd row ends.
+--
+-- Order: wait for both queries to come back empty, stop the timer, deploy the previous
+-- binary, run this file, start the timer. The new scheduler claims through the column, so
+-- every tick after the DROP fails with 42703 until the previous binary is back. Nothing is
+-- lost by the stop, since every claim and every due time is in the database.
 --
 -- The check sees the schedule as it is when this file runs, and nothing holds it still
--- afterwards. From the query above until the previous scheduler has run its first tick, make
+-- afterwards. From the queries above until the previous scheduler has run its first tick, make
 -- no schedule edit (shard count, enabled) and retire no board: an edit in between is the one
 -- thing the check cannot see.
 --
@@ -73,8 +85,9 @@ BEGIN
                            AND (NOT COALESCE(s.enabled, true)
                                 OR NOT EXISTS (SELECT 1 FROM boards b
                                                 WHERE b.provider = rs.provider
-                                                  AND b.status IN ('pending', 'active')))))) THEN
-        RAISE EXCEPTION 'a run claimed under another shard count is still in flight; see the header of this file';
+                                                  AND b.status IN ('pending', 'active'))))))
+       OR EXISTS (SELECT 1 FROM ingest_run_state GROUP BY provider HAVING count(*) <> max(shard)) THEN
+        RAISE EXCEPTION 'the run state is not settled (a run under another shard count, or a gap in a provider''s shard rows); see the header of this file';
     END IF;
 END $$;
 

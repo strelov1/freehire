@@ -34,12 +34,26 @@
 -- squawk-ignore prefer-bigint-over-int -- a shard count within its provider; at most 64
 ALTER TABLE ingest_run_state ADD COLUMN IF NOT EXISTS claimed_shards int CHECK (claimed_shards > 0);
 
--- Runs claimed right now were launched before this column existed, so the live row count is
--- the best available answer for them: the very value the reaper has been using. Only rows
--- still without a count, so applying this file again cannot overwrite one a claim recorded.
+-- Runs claimed right now were launched before this column existed, and no record says with
+-- what. The live row count stands in only where the rows are what ingest_schedule asks for:
+-- exactly 1..n for its n (1 for a provider with no row), the layout a claim is only ever
+-- made on. Rows a sweep or a resize left behind say nothing about the run, and a stamp would
+-- pin their count where the recount the reaper used until now follows the rows back once
+-- they are rebuilt, so such a run stays without a count and is read as it always was. Only
+-- rows still without a count, so applying this file again cannot overwrite one a claim
+-- recorded.
 UPDATE ingest_run_state rs
-SET claimed_shards = (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider)
-WHERE rs.claimed_at IS NOT NULL
+SET claimed_shards = layout.shards
+FROM (
+    SELECT l.provider, count(*)::int AS shards
+      FROM ingest_run_state l
+      LEFT JOIN ingest_schedule s ON s.provider = l.provider
+     GROUP BY l.provider, s.shards
+    HAVING count(*) = max(l.shard)
+       AND count(*) = COALESCE(s.shards, 1)
+) layout
+WHERE layout.provider = rs.provider
+  AND rs.claimed_at IS NOT NULL
   AND rs.claimed_shards IS NULL;
 
 COMMENT ON COLUMN ingest_run_state.claimed_shards IS

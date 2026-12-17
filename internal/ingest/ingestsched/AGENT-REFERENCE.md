@@ -64,13 +64,15 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   second launch free to overlap it. Heavy or light pool membership of an in-flight run
   follows the stamp too, so a run stays in the pool whose budget it was claimed against.
   `ingest_schedule.heavy` is still read live. A claimed row with no stamp was claimed by a
-  binary older than the column and falls back to the row count, and a stamp on an unclaimed
-  row (that binary never clears one) describes nothing and is ignored. Only the deploy of
-  the column leaves such runs behind, with no stamp or with one left over from an earlier
-  run, and a count changed, or a provider disabled (the sweep drops its idle rows), while
-  one is in flight names the wrong unit again: change no count and disable no provider from
-  the migration until `SELECT provider, shard FROM ingest_run_state WHERE claimed_at <
-  '<when the deploy ended>'` returns nothing.
+  binary older than the column, or met by the migration on rows that are not the scheduled
+  `1..ingest_schedule.shards` (a sweep or a resize left them, so they are not what the run
+  was launched with and the migration stamps only the rows that are), and falls back to the
+  row count. A stamp on an unclaimed row (the older binary never clears one) describes
+  nothing and is ignored. Only the deploy of the column leaves such runs behind, with no
+  stamp or with one left over from an earlier run, and a count changed, or a provider
+  disabled (the sweep drops its idle rows), while one is in flight names the wrong unit
+  again: change no count and disable no provider from the migration until `SELECT provider,
+  shard FROM ingest_run_state WHERE claimed_at < '<when the deploy ended>'` returns nothing.
 - **A provider whose shard LAYOUT is changing launches nothing.** The claim and the preview
   skip every row of a provider unless its rows are exactly `1..ingest_schedule.shards` and
   every run in flight was claimed under that count (one with no stamp matches). Lowering 3
