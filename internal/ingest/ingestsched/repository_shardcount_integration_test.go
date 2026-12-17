@@ -129,6 +129,48 @@ func launchable(t *testing.T, repo *QueriesRepository) []Run {
 	return claimed
 }
 
+// wantStarted fails unless runs are exactly the given shards, each started as one shard of a
+// provider of count shards.
+func wantStarted(t *testing.T, runs []Run, count int, shards ...int) {
+	t.Helper()
+	var got []int
+	for _, run := range runs {
+		if run.Shards != count {
+			t.Errorf("shard %d started as one of %d, want one of %d", run.Shard, run.Shards, count)
+		}
+		got = append(got, run.Shard)
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, shards) {
+		t.Fatalf("started shards %v, want %v", got, shards)
+	}
+}
+
+// loweredWhileShard3Runs is a paylocity of three shards after an operator lowered it to one
+// while shard 3 was in flight and a reconcile ran. Shard 3 keeps its row because it is
+// claimed, so the rows are [1 3] under a count of 1, and shard 1 is due.
+func loweredWhileShard3Runs(t *testing.T) (*QueriesRepository, *pgxpool.Pool) {
+	t.Helper()
+	repo, pool := managedPaylocity(t, 3)
+
+	// Shard 3 is the run in flight: the others are not due yet.
+	setDue(t, pool, "paylocity", time.Hour, 1, 2)
+	if got := launchable(t, repo); len(got) != 1 || got[0].Shard != 3 || got[0].Shards != 3 {
+		t.Fatalf("setup: started %v, want shard 3 of 3", got)
+	}
+
+	// The count drops and shard 1 comes due.
+	setShards(t, pool, "paylocity", 1)
+	setDue(t, pool, "paylocity", -time.Minute, 1)
+	if _, err := repo.Reconcile(context.Background(), []string{"paylocity"}); err != nil {
+		t.Fatalf("Reconcile after the change: %v", err)
+	}
+	if got := shardsInState(t, pool, "paylocity"); !slices.Equal(got, []int{1, 3}) {
+		t.Fatalf("rows = %v, want [1 3]: the claimed shard keeps its row, the idle one goes", got)
+	}
+	return repo, pool
+}
+
 // An operator raises instahyre from 1 shard to 3 and, in the SAME transaction, seeds rows 2
 // and 3 four hours apart. A tick that read its settings just before that commit still holds
 // one shard. It must not take rows 2 and 3 for surplus: the next tick would recreate them
@@ -295,6 +337,10 @@ func TestAClaimWithoutARecordedCountFallsBackToTheRowCount(t *testing.T) {
 	if got[0].Shards != 3 {
 		t.Errorf("Shards = %d, want the row count 3", got[0].Shards)
 	}
+	// And it is no reason to hold the provider's other shards back.
+	if started := launchable(t, repo); len(started) != 2 {
+		t.Errorf("started %v beside the legacy run, want the other two shards", started)
+	}
 }
 
 // An operator lowers a provider from 3 shards to 1 while shard 3 is running. The row of a
@@ -304,24 +350,8 @@ func TestAClaimWithoutARecordedCountFallsBackToTheRowCount(t *testing.T) {
 // shard 3's row, released and due, would start as `3/2`, which cmd/ingest rejects. Once the
 // run has ended and a reconcile has dropped the row, shard 1 runs the whole provider.
 func TestALoweredCountHoldsTheProviderBackUntilTheSurplusRunEnds(t *testing.T) {
-	repo, pool := managedPaylocity(t, 3)
+	repo, pool := loweredWhileShard3Runs(t)
 	ctx := context.Background()
-
-	// Shard 3 is the run in flight: the others are not due yet.
-	setDue(t, pool, "paylocity", time.Hour, 1, 2)
-	if got := launchable(t, repo); len(got) != 1 || got[0].Shard != 3 || got[0].Shards != 3 {
-		t.Fatalf("setup: started %v, want shard 3 of 3", got)
-	}
-
-	// The count drops and shard 1 comes due.
-	setShards(t, pool, "paylocity", 1)
-	setDue(t, pool, "paylocity", -time.Minute, 1)
-	if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
-		t.Fatalf("Reconcile after the change: %v", err)
-	}
-	if got := shardsInState(t, pool, "paylocity"); !slices.Equal(got, []int{1, 3}) {
-		t.Fatalf("rows = %v, want [1 3]: the claimed shard keeps its row, the idle one goes", got)
-	}
 	if got := launchable(t, repo); len(got) != 0 {
 		t.Fatalf("started %v while shard 3 is still running under a count of 1", got)
 	}
@@ -339,9 +369,7 @@ func TestALoweredCountHoldsTheProviderBackUntilTheSurplusRunEnds(t *testing.T) {
 	if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
 		t.Fatalf("Reconcile after the run ended: %v", err)
 	}
-	if got := launchable(t, repo); len(got) != 1 || got[0].Shard != 1 || got[0].Shards != 1 {
-		t.Fatalf("started %v, want shard 1 of 1", got)
-	}
+	wantStarted(t, launchable(t, repo), 1, 1)
 }
 
 // The mirror: an operator raises a provider from 1 shard to 3 while its whole-provider run is
@@ -368,17 +396,41 @@ func TestARaisedCountHoldsTheNewShardsBackUntilTheOldRunEnds(t *testing.T) {
 	if err := repo.RecordFinish(ctx, "paylocity", 1, 0, ""); err != nil {
 		t.Fatalf("RecordFinish: %v", err)
 	}
-	got := launchable(t, repo)
-	var started []int
-	for _, run := range got {
-		if run.Shards != 3 {
-			t.Errorf("shard %d started as one of %d, want one of 3", run.Shard, run.Shards)
-		}
-		started = append(started, run.Shard)
-	}
-	slices.Sort(started)
-	if !slices.Equal(started, []int{2, 3}) {
-		t.Fatalf("started shards %v, want [2 3]", started)
+	wantStarted(t, launchable(t, repo), 3, 2, 3)
+}
+
+// An operator lowers a provider to 1 shard while shard 3 runs, then changes the count again
+// before the reconcile that would rebuild the rows. The rows are [1 3], which is no layout for
+// the new count, and nothing may start on them: shard 1 would count two rows and run as `1/2`
+// next to the shard 3 already in flight, and a released row 3 would start as `3/2`.
+func TestACountChangedAgainBeforeTheReconcileHoldsTheRowsBack(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		runEnds bool
+		count   int
+	}{
+		{"restored while the surplus run is still going", false, 3},
+		{"set to 2 after the surplus run has ended", true, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, pool := loweredWhileShard3Runs(t)
+			ctx := context.Background()
+			if tc.runEnds {
+				if err := repo.RecordFinish(ctx, "paylocity", 3, 0, ""); err != nil {
+					t.Fatalf("RecordFinish: %v", err)
+				}
+			}
+
+			setShards(t, pool, "paylocity", tc.count)
+			if got := launchable(t, repo); len(got) != 0 {
+				t.Fatalf("started %v on the rows [1 3] under a count of %d", got, tc.count)
+			}
+
+			if _, err := repo.Reconcile(ctx, []string{"paylocity"}); err != nil {
+				t.Fatalf("Reconcile after the second change: %v", err)
+			}
+			wantStarted(t, launchable(t, repo), tc.count, 1, 2)
+		})
 	}
 }
 

@@ -62,17 +62,21 @@ stuck run is reclaimed, and how the fleet's concurrency is bounded. Replaces
   follows the stamp too, so a run stays in the pool whose budget it was claimed against.
   `ingest_schedule.heavy` is still read live. A claimed row with no stamp was claimed by a
   binary older than the column and falls back to the row count, and a stamp on an unclaimed
-  row (that binary never clears one) describes nothing and is ignored.
+  row (that binary never clears one) describes nothing and is ignored. Only the deploy of
+  the column leaves such a run behind, and a count changed while it is in flight names the
+  wrong unit again: change no count until `SELECT provider, shard FROM ingest_run_state
+  WHERE claimed_at IS NOT NULL AND claimed_shards IS NULL` returns nothing.
 - **A provider whose shard LAYOUT is changing launches nothing.** The claim and the preview
-  skip every row of a provider that has a row beyond `ingest_schedule.shards`, or a run in
-  flight that was claimed under another count. Lowering 3 shards to 1 keeps the row of a
-  claimed shard 3 until its run ends (a claimed row is never deleted), so shard 1 would
-  count the rows and run as `--shard=1/2`, leaving the missing shard's companies uncrawled
-  for a cadence, and the retired row, released and due, would start as `3/2`, which
-  `cmd/ingest` rejects. Raising 1 shard to 3 with the whole-provider run in flight would
-  start shards 2 and 3 over companies that run already holds. The wait ends with the run:
-  its claim is released, the next reconcile drops a surplus row, and the provider starts on
-  the new count. It costs at most the run's timeout; a claim nobody releases holds the
+  skip every row of a provider unless its rows are exactly `1..ingest_schedule.shards` and
+  every run in flight was claimed under that count (one with no stamp matches). Lowering 3
+  shards to 1 keeps the row of a claimed shard 3 until its run ends (a claimed row is never
+  deleted), so shard 1 would count the rows and run as `--shard=1/2`, leaving the missing
+  shard's companies uncrawled for a cadence, and the retired row, released and due, would
+  start as `3/2`, which `cmd/ingest` rejects. Raising 1 shard to 3 with the whole-provider
+  run in flight would start shards 2 and 3 over companies that run already holds, and a
+  count changed again before the reconcile leaves rows that fit no count. The wait ends with
+  the run: its claim is released and the next reconcile drops a surplus row or adds a
+  missing one. It costs at most the run's timeout; a claim nobody releases holds the
   provider until the reaper or an operator does.
 - **A disabled provider's run state is DELETED, not left idle.** Keeping the row would leave
   a months-old `next_due_at` that fires the instant it is re-enabled, and it would force an

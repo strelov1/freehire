@@ -21,8 +21,7 @@ WITH candidate AS (
            -- second source for one fact, and the two disagree for any provider whose rows
            -- exist while its override row does not. A subquery rather than a window
            -- function, because FOR UPDATE may not be combined with one. The UPDATE below
-           -- records this count as claimed_shards: it names the run's unit, and every later
-           -- read of the run must use the number it was launched with.
+           -- stamps it as claimed_shards: it names the run's unit.
            (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider)::int AS shards,
            COALESCE(s.cadence_sec, $1::int) AS cadence_sec,
            COALESCE(s.timeout_sec, $2::int) AS timeout_sec
@@ -45,12 +44,11 @@ WITH candidate AS (
     AND (COALESCE(s.heavy, false)
          OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
     -- The layout gate. See the query's header.
-    AND NOT EXISTS (
-        SELECT 1 FROM ingest_run_state layout
-        WHERE layout.provider = rs.provider
-          AND (layout.shard > COALESCE(s.shards, $4::int)
-               OR (layout.claimed_at IS NOT NULL
-                   AND layout.claimed_shards <> COALESCE(s.shards, $4::int))))
+    AND (SELECT count(*) = COALESCE(s.shards, $4::int)
+                AND max(l.shard) = COALESCE(s.shards, $4::int)
+                AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
+                             OR l.claimed_shards = COALESCE(s.shards, $4::int))
+         FROM ingest_run_state l WHERE l.provider = rs.provider)
     ORDER BY rs.next_due_at
     LIMIT $5
     FOR UPDATE OF rs SKIP LOCKED
@@ -94,15 +92,15 @@ type ClaimDueHeavyRunsRow struct {
 // arm alone, and the flag exists for a curator to place a future single-shard-but-costly
 // provider in this pool without sharding it.
 //
-// A provider whose shard LAYOUT is changing launches nothing. The layout is settled when no
-// row lies beyond ingest_schedule.shards and every run in flight was claimed under that
-// count; the wait ends with the run (its claim is released, the next reconcile drops a
-// surplus row), so it costs at most the run's timeout. Launching earlier would split the
-// provider by a count another run does not share:
-//   - lowering 3 shards to 1 keeps the row of a claimed shard 3 until its run ends, so
-//     shard 1 would start as `--shard=1/2` and the companies of the missing shard would go
-//     uncrawled for a cadence, and the retired row, released and due, would start as `3/2`,
-//     which cmd/ingest rejects;
+// A provider whose shard LAYOUT is changing launches nothing: its rows must be exactly
+// 1..ingest_schedule.shards and every run in flight must have been claimed under that count
+// (one with no recorded count counts as matching). The wait ends with the run, at most its
+// timeout, once its claim is released and a reconcile has fixed the rows. Launching earlier
+// would split the provider by a count another run does not share:
+//   - lowering 3 shards to 1 keeps a claimed shard 3's row until its run ends, so shard 1
+//     would start as `--shard=1/2`, leaving the missing shard's companies uncrawled for a
+//     cadence, and the retired row, released and due, would start as `3/2`, which cmd/ingest
+//     rejects;
 //   - raising 1 shard to 3 with the whole-provider run in flight would start shards 2 and 3
 //     over companies that run already holds.
 //
@@ -167,12 +165,11 @@ WITH candidate AS (
     AND NOT (COALESCE(s.heavy, false)
              OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
     -- The layout gate, as in ClaimDueHeavyRuns.
-    AND NOT EXISTS (
-        SELECT 1 FROM ingest_run_state layout
-        WHERE layout.provider = rs.provider
-          AND (layout.shard > COALESCE(s.shards, $4::int)
-               OR (layout.claimed_at IS NOT NULL
-                   AND layout.claimed_shards <> COALESCE(s.shards, $4::int))))
+    AND (SELECT count(*) = COALESCE(s.shards, $4::int)
+                AND max(l.shard) = COALESCE(s.shards, $4::int)
+                AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
+                             OR l.claimed_shards = COALESCE(s.shards, $4::int))
+         FROM ingest_run_state l WHERE l.provider = rs.provider)
     ORDER BY rs.next_due_at
     LIMIT $5
     FOR UPDATE OF rs SKIP LOCKED
@@ -309,12 +306,11 @@ type EnsureRunStateShardsParams struct {
 // schedule to respect, and the concurrency cap is what keeps a fresh 24-way provider from
 // taking the whole fleet at once.
 //
-// `shards` is what ingest_schedule says NOW, read inside this statement rather than handed
-// in by the tick, whose settings are as old as its start: a tick still holding 3 would
-// recreate, due at once, the rows an operator dropped when lowering the count. One
-// statement is one snapshot, so a count and the rows an operator wrote with it in one
-// transaction are seen whole or not at all. No row means the default, passed as an argument
-// for the reason UpsertIngestSchedule gives; the column's CHECK (1..64) bounds the series.
+// `shards` is what ingest_schedule says NOW, read inside this statement and not handed in by
+// the tick, whose settings are as old as its start: one statement is one snapshot, so a
+// count and the rows an operator wrote with it in one transaction are seen whole or not at
+// all. No row means the default, passed as an argument for the reason UpsertIngestSchedule
+// gives; the column's CHECK (1..64) bounds the series.
 func (q *Queries) EnsureRunStateShards(ctx context.Context, arg EnsureRunStateShardsParams) error {
 	_, err := q.db.Exec(ctx, ensureRunStateShards, arg.Provider, arg.DefaultShards)
 	return err
@@ -526,12 +522,11 @@ WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
     AND COALESCE(s.managed, false)
     AND (COALESCE(s.heavy, false)
          OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
-    AND NOT EXISTS (
-        SELECT 1 FROM ingest_run_state layout
-        WHERE layout.provider = rs.provider
-          AND (layout.shard > COALESCE(s.shards, $3::int)
-               OR (layout.claimed_at IS NOT NULL
-                   AND layout.claimed_shards <> COALESCE(s.shards, $3::int))))
+    AND (SELECT count(*) = COALESCE(s.shards, $3::int)
+                AND max(l.shard) = COALESCE(s.shards, $3::int)
+                AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
+                             OR l.claimed_shards = COALESCE(s.shards, $3::int))
+         FROM ingest_run_state l WHERE l.provider = rs.provider)
 ORDER BY rs.next_due_at
 LIMIT $4
 `
@@ -604,12 +599,11 @@ WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
     AND COALESCE(s.managed, false)
     AND NOT (COALESCE(s.heavy, false)
              OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
-    AND NOT EXISTS (
-        SELECT 1 FROM ingest_run_state layout
-        WHERE layout.provider = rs.provider
-          AND (layout.shard > COALESCE(s.shards, $3::int)
-               OR (layout.claimed_at IS NOT NULL
-                   AND layout.claimed_shards <> COALESCE(s.shards, $3::int))))
+    AND (SELECT count(*) = COALESCE(s.shards, $3::int)
+                AND max(l.shard) = COALESCE(s.shards, $3::int)
+                AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
+                             OR l.claimed_shards = COALESCE(s.shards, $3::int))
+         FROM ingest_run_state l WHERE l.provider = rs.provider)
 ORDER BY rs.next_due_at
 LIMIT $4
 `

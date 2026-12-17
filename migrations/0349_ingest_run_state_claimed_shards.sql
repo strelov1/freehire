@@ -14,7 +14,13 @@
 --
 -- Nullable: unclaimed rows have no count. A claim made by a binary that predates this
 -- column leaves it NULL, and the in-flight queries fall back to the live row count for such
--- a row, which is what they did for every row before.
+-- a row, which is what they did for every row before. That fallback names the wrong unit
+-- once the count changes, so after the deploy change no shard count until
+--
+--   SELECT provider, shard FROM ingest_run_state WHERE claimed_at IS NOT NULL AND claimed_shards IS NULL
+--
+-- returns nothing. Those are the runs the previous binary claimed after this migration ran;
+-- every claim of the new binary carries a count.
 --
 -- Expansive: apply before deploying the binary that reads it. The previous binary neither
 -- reads nor writes it, so migrating first is safe.
