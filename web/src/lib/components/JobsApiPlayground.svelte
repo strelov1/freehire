@@ -12,7 +12,8 @@
   // The sources the source picker offers: the largest measured ones the landing already
   // loaded for its source strip, so the demo never offers a source with nothing to find.
   // `preset` is the request the demo starts on — the ad group's own example when the
-  // visitor came from one, else a Go job in Germany.
+  // visitor came from one, else a Go job in Germany. It is read once: the landing remounts
+  // the playground when the ad variant changes.
   const {
     sources = [],
     preset = { q: 'golang', country: 'de' },
@@ -48,8 +49,15 @@
 
   // The source picker narrows to the chosen type, so the two filters cannot be set to a
   // combination that matches nothing by construction.
+  // The preset's own source stays on offer even when its count was not measured (or the
+  // catalogue read failed), so an ad's example request is the one that runs.
+  const offered = $derived(
+    preset.source && preset.sourceType && !sources.some((s) => s.source === preset.source)
+      ? [...sources, { source: preset.source, kind: preset.sourceType }]
+      : sources,
+  );
   const sourceOptions = $derived(
-    sources
+    offered
       .filter((s) => !sourceType || s.kind === sourceType)
       .map((s) => ({ code: s.source, name: sourceLabel(s.source) })),
   );

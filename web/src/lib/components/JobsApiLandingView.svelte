@@ -277,7 +277,11 @@
         </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
       </div>
 
-      <JobsApiPlayground sources={strip} preset={variant?.playground} />
+      <!-- Remount on a variant change (an ad visit, then the bare page from the footer) so the
+           demo starts on the new preset instead of keeping the old one's filters. -->
+      {#key variant}
+        <JobsApiPlayground sources={strip} preset={variant?.playground} />
+      {/key}
     </div>
 
     {#if figures.length > 0}

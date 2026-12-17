@@ -91,8 +91,29 @@ function drainPending(sdk: PostHog): void {
  *  Google Analytics. Idempotent, and the single entry point gated on consent by
  *  the caller — nothing here runs until consent allows it. */
 export function initTrackers(config: AnalyticsConfig): void {
+  if (stopped) return;
   initPostHog(config);
   initGoogleAnalytics(config.adsMeasurement ?? false);
+}
+
+// True once the visitor refused in another tab: nothing starts or sends again here.
+let stopped = false;
+
+/** Stop the trackers this page started, for a refusal recorded in another tab. GA is
+ *  told every signal is now denied and gets no more events; PostHog stops capturing.
+ *  The page itself stays: a reload would drop whatever the visitor has not saved. */
+export function stopTrackers(): void {
+  stopped = true;
+  pending = null;
+  ph?.opt_out_capturing();
+  if (!gaLoaded) return;
+  gtag('consent', 'update', {
+    analytics_storage: 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+  });
+  gaLoaded = false;
 }
 
 /** Load and initialize PostHog once, only when a key is configured. Best-effort:
@@ -109,6 +130,7 @@ function initPostHog(config: AnalyticsConfig): void {
   loading = true;
   void import('posthog-js')
     .then(({ default: posthog }) => {
+      if (stopped) return;
       posthog.init(config.key, {
         api_host: config.apiHost,
         ui_host: 'https://eu.posthog.com',

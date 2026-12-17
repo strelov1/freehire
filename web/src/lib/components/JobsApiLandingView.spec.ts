@@ -82,6 +82,29 @@ describe('JobsApiLandingView', () => {
     expect(strip).toEqual(['/jobs?source=workday', '/jobs?source=lever']);
   });
 
+  it("keeps the ad's preset source in the playground when its count was not measured", () => {
+    render(JobsApiLandingView, {
+      props: {
+        stats: { jobs: null, companies: null, atsPlatforms: null },
+        plans: null,
+        variant: jobsApiVariant('ats'),
+        sources: null,
+      },
+    });
+    const [, sourceType, source] = screen.getAllByRole('combobox') as HTMLSelectElement[];
+    expect(sourceType?.value).toBe('ats');
+    expect(source?.value).toBe('workday');
+  });
+
+  it('starts the playground on the new preset when the variant changes', async () => {
+    const props = { stats: { jobs: null, companies: null, atsPlatforms: null }, plans: null };
+    const { rerender } = render(JobsApiLandingView, { props: { ...props, variant: jobsApiVariant('ats') } });
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('engineer');
+    await rerender({ ...props, variant: null });
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('golang');
+    expect((screen.getAllByRole('combobox')[1] as HTMLSelectElement).value).toBe('');
+  });
+
   it('drops the source strip when the catalogue could not be read', () => {
     render(JobsApiLandingView, {
       props: { stats: { jobs: null, companies: null, atsPlatforms: null }, plans: null, sources: null },

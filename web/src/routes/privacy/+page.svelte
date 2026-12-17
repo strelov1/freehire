@@ -97,9 +97,10 @@
         choice at any time via “Cookie settings” in the footer.
       </p>
       <p class="text-sm leading-relaxed text-muted-foreground">
-        Outside the EU, EEA and UK, Google Analytics also tells Google Ads when a visit that came from one of our ads
-        ends in a sign-up or a purchase, so we can tell which ads are worth paying for. We do not use remarketing or ad
-        personalisation, and inside the EU, EEA and UK this measurement stays off.
+        When your browser's time zone is outside the EU, EEA and UK, Google Analytics also tells Google Ads when a visit
+        that came from one of our ads ends in a sign-up or a purchase, so we can tell which ads are worth paying for. We
+        do not use remarketing or ad personalisation, and for a time zone inside the EU, EEA or UK this measurement
+        stays off.
       </p>
     </section>
 

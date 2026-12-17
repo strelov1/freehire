@@ -208,6 +208,21 @@ describe('track → Google Analytics', () => {
     expect(lastCommand()[2]).toEqual({ slug: 'x' });
   });
 
+  it('denies every signal and sends nothing more once stopped by a refusal elsewhere', async () => {
+    const analytics = await freshAnalytics();
+    analytics.initTrackers({ key: '', apiHost: '/ingest', adsMeasurement: true });
+    analytics.stopTrackers();
+    expect(lastCommand()).toEqual([
+      'consent',
+      'update',
+      { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' },
+    ]);
+    const sent = queued().length;
+    analytics.track('job_apply', { slug: 'x' });
+    analytics.initTrackers({ key: '', apiHost: '/ingest' });
+    expect(queued()).toHaveLength(sent);
+  });
+
   it('renames the funnel steps to the events GA4 reports on', async () => {
     const analytics = await freshAnalytics();
     analytics.initTrackers({ key: '', apiHost: '/ingest' });

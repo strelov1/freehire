@@ -4,6 +4,7 @@
 // verified visually rather than in the plain-node vitest environment.
 import { browser } from '$app/env';
 import {
+  CONSENT_KEY,
   clearGaCookies,
   type ConsentChoice,
   needsBanner,
@@ -11,6 +12,7 @@ import {
   regionNeedsConsent,
   writeConsent,
 } from './consent';
+import { stopTrackers } from './analytics';
 
 function resolveTimezone(): string {
   try {
@@ -32,6 +34,17 @@ let choice = $state<ConsentChoice | null>(browser ? readConsent() : null);
 // on every load so they never reach the server's GA4 sign-up.
 if (choice === 'denied') clearGaCookies();
 let forcedOpen = $state(false);
+
+// A refusal in another tab must reach this one too: trackers here may have started under
+// the earlier grant (GA's ad signals included). The `storage` event fires in every other
+// tab of this origin when the choice is written.
+if (browser) {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== CONSENT_KEY || e.newValue !== 'denied') return;
+    choice = 'denied';
+    stopTrackers();
+  });
+}
 
 /** Whether non-essential trackers may run now. An explicit choice is authoritative
  *  for everyone: `denied` always blocks (so a rejection is honoured even outside the
