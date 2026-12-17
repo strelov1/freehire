@@ -906,3 +906,9 @@ wpbdp-field-website[^>]*>\s*<span class="field-label">[^<]*</span>\s*<div class=
 ^https://undutchables\.nl/vacancies/([a-z0-9][a-z0-9-]*)/?$
 ",\s*"datePosted"
 "description"\s*:\s*"
+^https://jobs\.secrettelaviv\.com/job/([a-z0-9][a-z0-9-]*)/?$
+^[A-Za-z0-9]{8,64}$
+^[a-z0-9_]{1,40}$
+algoliaApplicationId\\?"?\s*:\s*\\?"([A-Za-z0-9]+)
+algoliaApiKey\\?"?\s*:\s*\\?"([A-Za-z0-9]+)
+algoliaJobsIndex\\?"?\s*:\s*\\?"([a-z0-9_]+)
