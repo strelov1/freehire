@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"net/url"
 	"strings"
+	"sync/atomic"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -97,9 +98,21 @@ func (s sitemapldjson) crawl(ctx context.Context, e CompanyEntry, seen func(stri
 	if deferred > 0 {
 		log.Printf("sitemapldjson: hydration budget %d reached; %d new pages deferred to a later run", s.limit(), deferred)
 	}
+	var answered atomic.Int64
 	jobs := fetchDetails(fresh, sitemapLDJSONWorkers, func(hit sitemapldjsonHit) (Job, bool) {
-		return s.detail(ctx, e, hit)
+		j, ok, err := s.detail(ctx, e, hit)
+		if err != nil {
+			log.Printf("sitemapldjson: detail %s: %v", hit.url, err)
+			return Job{}, false
+		}
+		answered.Add(1)
+		return j, ok
 	})
+	// A board that listed new pages and read none of them is broken, not quiet: a bot wall, a
+	// fetcher outage or a redirect the tier refuses would otherwise pass as a run with nothing new.
+	if len(fresh) > 0 && answered.Load() == 0 {
+		return nil, fmt.Errorf("sitemapldjson: requested %d new pages and none answered", len(fresh))
+	}
 	return append(refresh, jobs...), nil
 }
 
@@ -162,15 +175,20 @@ func (s sitemapldjson) list(ctx context.Context, board, pattern string) ([]sitem
 	return hits, nil
 }
 
-func (s sitemapldjson) detail(ctx context.Context, e CompanyEntry, hit sitemapldjsonHit) (Job, bool) {
+// detail reads one posting page. A page that answered without a usable posting, or answered
+// that it is gone (404/410 from a sitemap that still lists it), is no error: only a request
+// that got no answer counts against the board.
+func (s sitemapldjson) detail(ctx context.Context, e CompanyEntry, hit sitemapldjsonHit) (Job, bool, error) {
 	root, err := s.http.GetHTML(ctx, hit.url)
 	if err != nil {
-		log.Printf("sitemapldjson: detail %s: %v", hit.url, err)
-		return Job{}, false
+		if isGone(err) {
+			return Job{}, false, nil
+		}
+		return Job{}, false, err
 	}
 	var p sitemapldjsonPosting
 	if !ldJobPosting(root, &p) {
-		return Job{}, false
+		return Job{}, false, nil
 	}
 	company := strings.TrimSpace(p.HiringOrganization.Name)
 	if company == "" {
@@ -178,7 +196,7 @@ func (s sitemapldjson) detail(ctx context.Context, e CompanyEntry, hit sitemapld
 	}
 	title := strings.TrimSpace(p.Title)
 	if title == "" || company == "" {
-		return Job{}, false
+		return Job{}, false, nil
 	}
 	remote := IsTelecommute(p.JobLocationType)
 	loc := p.location()
@@ -194,7 +212,7 @@ func (s sitemapldjson) detail(ctx context.Context, e CompanyEntry, hit sitemapld
 		WorkMode:       workModeFromRemote(remote),
 		EmploymentType: schemaEmploymentRaw(p.EmploymentType),
 		PostedAt:       parseRFC3339OrDate(p.DatePosted),
-	}, true
+	}, true, nil
 }
 
 type sitemapldjsonPosting struct {

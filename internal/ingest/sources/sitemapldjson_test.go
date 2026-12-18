@@ -324,3 +324,39 @@ func TestURLMatchesPattern(t *testing.T) {
 type errSentinel string
 
 func (e errSentinel) Error() string { return string(e) }
+
+// A board that listed new pages and read none of them is broken, not quiet; a page that answered
+// (even "gone") or a listing with nothing new keeps the board healthy.
+func TestSitemapLDJSONFailsABoardThatReadNoneOfItsNewPages(t *testing.T) {
+	a, b := "https://jobs.example.com/jobs/a", "https://jobs.example.com/jobs/b"
+	gone := &StatusError{Method: "GET", Code: 404, URL: b}
+	page := sitemapLDJSONPage("Role", "Co", "desc", `"FULL_TIME"`)
+	for _, tc := range []struct {
+		name     string
+		fake     *routedHTTP
+		wantErr  bool
+		wantJobs int
+	}{
+		{"every page unanswered", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet(a, b)).
+			routeErr("/jobs/", errSentinel("refused")), true, 0},
+		{"one page answered", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet(a, b)).
+			routeErr(b, errSentinel("refused")).route(a, page), false, 1},
+		{"every page gone", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet(a, b)).
+			routeErr("/jobs/", gone), false, 0},
+		{"nothing listed", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet()), false, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			jobs, err := (sitemapldjson{http: tc.fake, maxNew: 5}).FetchNew(
+				context.Background(),
+				CompanyEntry{Company: "Co", Board: "https://jobs.example.com/sitemap.xml"},
+				func(string) bool { return false },
+			)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v, want error %t", err, tc.wantErr)
+			}
+			if len(jobs) != tc.wantJobs {
+				t.Errorf("jobs = %d, want %d", len(jobs), tc.wantJobs)
+			}
+		})
+	}
+}

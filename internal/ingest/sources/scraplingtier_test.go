@@ -34,7 +34,7 @@ func TestScraplingTierCarriesTheMeasuredProviders(t *testing.T) {
 		got = append(got, name)
 	}
 	sort.Strings(got)
-	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "dou", "echojobs", "epreselec", "foundit", "founditgulf", "glints", "gradcracker", "gulftalent", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobbankdk", "jobgether", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pageup", "pracuj", "rwb", "senior", "spainjobs", "startupjobs", "themuse", "turijobs", "vagas", "viterbit", "wantapply", "wellfound", "wuzzuf"}
+	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "dou", "echojobs", "epreselec", "foundit", "founditgulf", "glints", "gradcracker", "gulftalent", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobbankdk", "jobgether", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pageup", "pracuj", "rwb", "senior", "sitemapldjson", "spainjobs", "startupjobs", "themuse", "turijobs", "vagas", "viterbit", "wantapply", "wellfound", "wuzzuf"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("scraplingProviders = %v, want %v", got, want)
 	}
@@ -135,6 +135,7 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"dou":            {scraplingfetch.ModeHTTP, true},
 		"themuse":        {scraplingfetch.ModeHTTP, false},
 		"jobgether":      {scraplingfetch.ModeBrowser, true},
+		"sitemapldjson":  {scraplingfetch.ModeHTTP, false},
 	}
 	for name, p := range scraplingProviders {
 		if p.route != want[name] {
@@ -216,6 +217,50 @@ func TestHHListingStaysOnAPlainClient(t *testing.T) {
 	}
 	if c, ok := paced.inner.(*Client); !ok || !isScrapling(c) {
 		t.Error("hh's detail pages must go through the Scrapling tier")
+	}
+}
+
+// Only a board on a host in sitemapldjsonTierHosts goes through the tier; every other
+// sitemapldjson board keeps the plain client it had.
+func TestSitemapLDJSONSendsOnlyTokyoDevThroughTheTier(t *testing.T) {
+	scraplingEnv(t)
+	registry := map[string]Source{"sitemapldjson": NewSitemapLDJSON(NewClient())}
+	if err := ApplyScraplingEgress(registry); err != nil {
+		t.Fatal(err)
+	}
+	s, ok := registry["sitemapldjson"].(sitemapldjson)
+	if !ok {
+		t.Fatalf("sitemapldjson rebuilt as %T", registry["sitemapldjson"])
+	}
+	split, ok := s.http.(sitemapldjsonHostSplit)
+	if !ok {
+		t.Fatalf("sitemapldjson transport is %T, want sitemapldjsonHostSplit", s.http)
+	}
+	for raw, wantTier := range map[string]bool{
+		"https://www.tokyodev.com/sitemap.xml":                          true,
+		"https://WWW.TokyoDev.com/companies/acme/jobs/backend-engineer": true,
+		"https://vseti.app/sitemap.xml":                                 false,
+		"https://tokyodev.com.example.org/sitemap.xml":                  false,
+	} {
+		c, ok := split.client(raw).(*Client)
+		if !ok || isScrapling(c) != wantTier {
+			t.Errorf("%s through the tier = %t, want %t", raw, ok && isScrapling(c), wantTier)
+		}
+	}
+	// A redirect may not carry a tier request off the tier hosts.
+	tier := split.tier.(*Client).httpClient
+	for raw, wantOK := range map[string]bool{
+		"https://www.tokyodev.com/companies/acme/jobs/renamed": true,
+		"https://example.com/elsewhere":                        false,
+		"http://169.254.169.254/latest/meta-data/":             false,
+	} {
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, raw, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tier.CheckRedirect(req, nil); (err == nil) != wantOK {
+			t.Errorf("redirect to %s allowed = %t, want %t", raw, err == nil, wantOK)
+		}
 	}
 }
 

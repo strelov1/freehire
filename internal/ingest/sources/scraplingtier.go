@@ -88,6 +88,13 @@ var scraplingProviders = map[string]scraplingProvider{
 	"njoyn": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewNjoyn(f)
 	}},
+	// Only the boards on a host in sitemapldjsonTierHosts (TokyoDev): its posting pages answer
+	// 403 to every plain client from the crawl host, and the impersonating fetcher from the crawl
+	// host's own IP is served. Every other sitemap board stays on a plain client.
+	"sitemapldjson": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		f.httpClient.CheckRedirect = sitemapldjsonTierRedirect
+		return NewSitemapLDJSON(sitemapldjsonHostSplit{plain: NewClient(), tier: f})
+	}},
 	// Cloudflare refuses direct egress; HTTP + proxy serves the sitemaps and posting bodies.
 	"spainjobs": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewSpainJobs(f)
