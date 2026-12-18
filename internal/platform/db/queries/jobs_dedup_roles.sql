@@ -96,7 +96,7 @@ WHERE EXISTS (
 -- A canon must be open AND not itself a duplicate, or marking would build a chain (A -> B -> C)
 -- that no reader expects. The row being written is excluded by its own dedup identity, because
 -- a re-import of the same URL would otherwise find itself. Served by the partial
--- jobs_open_role_cluster_idx (migration 0013), with jobs_company_role_fingerprint_closed_idx as the
+-- jobs_open_role_cluster_cover_idx (migration 0351), with jobs_company_role_fingerprint_closed_idx as the
 -- non-partial fallback.
 -- A canon must not be private either. InsertPrivateJob derives company_slug and
 -- role_fingerprint like every other write path, so a pasted JD can land in a public
@@ -276,7 +276,10 @@ WHERE closed_at IS NULL AND company_slug <> '' AND duplicate_of IS NOT NULL;
 -- cannot merge two different companies' rows. Canon = min(id) among a role's open rows;
 -- the canon and any singleton/empty-fp row get duplicate_of NULL, the other reposts
 -- point to the canon. Rows are never deleted, so the reality counts are untouched. The
--- (company_slug, role_fingerprint) index makes both scans range scans over the batch.
+-- covering (company_slug, role_fingerprint) index (migration 0351) makes both scans index-only range
+-- scans over the batch, and target keeps only the rows whose marker changes, so the heap is read just
+-- for those: reading every open row of the batch from the heap cost ~15 s a call on prod (2026-12-18).
+-- Every jobs column canon and target read must stay in that index's INCLUDE list.
 -- The IS DISTINCT FROM guard makes re-runs cheap and idempotent, and a closed canon
 -- fails over to the next min(id) on the next run.
 -- A private row is never canon, the rule CanonicalJobForRole states at write time: a JD pasted
@@ -292,20 +295,25 @@ WITH canon AS (
       AND NOT jobs.is_private
     GROUP BY jobs.role_fingerprint
 ),
-target AS (
+-- MATERIALIZED, or target is flattened into the UPDATE, whose re-check marks this scan of jobs to
+-- return each row's ctid, which an index-only scan cannot return: the scan would read the heap again.
+target AS MATERIALIZED (
     SELECT j.id,
         CASE WHEN c.n > 1 AND j.id <> c.canon_id THEN c.canon_id END AS new_dup,
-        j.duplicate_of AS was_duplicate_of
+        j.duplicate_of AS was_duplicate_of,
+        j.duplicate_of_role AS was_role_duplicate_of
     FROM jobs j
     JOIN canon c ON j.role_fingerprint = c.role_fingerprint
-    WHERE j.company_slug = ANY(sqlc.arg(companies)::text[]) AND j.closed_at IS NULL
+    WHERE j.company_slug = ANY(sqlc.arg(companies)::text[]) AND j.closed_at IS NULL AND j.role_fingerprint <> ''
 ),
 updated AS (
     UPDATE jobs j
     SET duplicate_of_role = t.new_dup,
         updated_at        = now()
     FROM target t
-    WHERE j.id = t.id
+    -- The first test drops an unchanged row before its heap probe; the second re-checks the live row.
+    WHERE t.was_role_duplicate_of IS DISTINCT FROM t.new_dup
+      AND j.id = t.id
       AND j.duplicate_of_role IS DISTINCT FROM t.new_dup
     RETURNING j.id,
               t.was_duplicate_of,
