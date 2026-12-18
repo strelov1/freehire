@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/job/job"
 )
 
 func TestUnreadablePostingRefreshesOpenRowsWithoutDoubleCounting(t *testing.T) {
@@ -94,5 +96,33 @@ func TestUnreadableBoardWithholdsStoredFranchiseCompany(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// failingWrites fails every save and touch while the open-only refresh still works.
+type failingWrites struct{ *fakeStore }
+
+func (failingWrites) Save(context.Context, job.Job) error { return errors.New("save failed") }
+
+func (failingWrites) Touch(context.Context, string, string, *time.Time) (string, error) {
+	return "", errors.New("touch failed")
+}
+
+// A listed posting whose touch or save fails is still listed. Its identity goes to the open-only
+// refresh, so a stored row whose writes keep failing does not age past the sweep window and close.
+func TestFailedWriteKeepsTheListedIdentityForTheRefresh(t *testing.T) {
+	store := failingWrites{&fakeStore{}}
+	r := Runner{Store: store}
+	e := sources.CompanyEntry{Provider: "lever", Board: "acme", Company: "Acme"}
+	st := r.ingestFetched(context.Background(), e, fetchedBoard{jobs: []sources.Job{
+		{ExternalID: "stored", Company: "Acme", SeenRefresh: true},
+		{ExternalID: "read", Company: "Acme", Title: "Backend Engineer", Description: "<p>Build the API.</p>"},
+	}})
+	if st.Skipped != 2 || st.Ingested != 0 {
+		t.Fatalf("stats = %+v, want both writes skipped", st)
+	}
+	got := slices.Sorted(slices.Values(store.refreshed["lever"]))
+	if !slices.Equal(got, []string{"acme:read", "acme:stored"}) {
+		t.Errorf("refreshed %v, want both listed identities", got)
 	}
 }

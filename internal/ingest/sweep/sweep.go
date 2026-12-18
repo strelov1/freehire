@@ -167,10 +167,12 @@ func ShouldSweep(stats pipeline.Stats) bool {
 // falls back to the safe company-scoped CloseUnseenJobs. Callers gate on ShouldSweep first.
 //
 // A posting the crawl could not READ disqualifies it too, and here with no tolerance at all
-// (unlike the board scope's maxUnreadablePercent): this is the broadest close in the system, it
-// drops the company scope that SweepableCompanies uses to withhold anything, and no fullCatalog
-// adapter emits the marker today — so the strict reading costs nothing now and is the one that
-// stays right if one ever does.
+// (unlike the board scope's maxUnreadablePercent): this is the broadest close in the system, and
+// it drops the company scope that SweepableCompanies uses to withhold anything. A posting the
+// adapter left for a later run under the identity a read would store is counted apart
+// (Stats.Deferred) and does not disqualify it: its listing accounts for it and its stored row
+// was refreshed. Jobgether defers thousands of new postings a run, so counting them here would
+// keep this close from ever running.
 //
 // So does a board crawled without the catalogue's seen-set (Stats.SeenUnknown): every stored
 // posting then reads as new, and a hydrating adapter with a detail budget refreshes none of

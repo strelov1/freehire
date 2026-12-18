@@ -83,7 +83,7 @@ func TestSweepClosesThePostingOfACompanyThatLeftTheListing(t *testing.T) {
 		// board is the entry the run crawls: empty for the boardless jobgether.
 		board string
 	}{
-		{"jobgether", "6b02a8451870ab7f4cb42437", ""},
+		{"jobgether", externalid.Namespace("", "6b02a8451870ab7f4cb42437"), ""},
 		{"profession", externalid.Namespace("itdev", "2990001"), "itdev"},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {
@@ -255,7 +255,9 @@ func TestRefetchAllSweepClosesNothingTheListingStillNames(t *testing.T) {
 	}
 
 	// jobgether: three stored postings re-listed as unseen, a bound of one page, so two are
-	// deferred. All three are still named by the sitemap and must stay open.
+	// deferred. A boardless posting is stored under Namespace("", id), as the pipeline writes it. All three are still named by the sitemap and must stay open. A fourth stored
+	// posting belongs to an employer whose every posting left the sitemap: only the source-wide
+	// close reaches it, and the deferred postings must not hold that close back.
 	const (
 		offersIndex = "https://jobgether.com/sitemap/index-offers.xml"
 		offersShard = "https://jobgether.com/sitemap/offers-1.xml"
@@ -278,17 +280,22 @@ func TestRefetchAllSweepClosesNothingTheListingStillNames(t *testing.T) {
 	}
 	jobgetherSrc := sources.NewJobgetherBounded(jobgetherTransport, 1)
 	jobgetherRows := []int64{
-		seed(t, "jobgether", "6b02a8451870ab7f4cb42437", "ServiceNow Developer", "General Dynamics Information Technology"),
-		seed(t, "jobgether", "6abefb618a27695aea18f543", "Engenheiro de Dados", "Vaga TI"),
-		seed(t, "jobgether", "6aaaaaaa8a27695aea000002", "Third Posting", "Third Kft."),
+		seed(t, "jobgether", externalid.Namespace("", "6b02a8451870ab7f4cb42437"), "ServiceNow Developer", "General Dynamics Information Technology"),
+		seed(t, "jobgether", externalid.Namespace("", "6abefb618a27695aea18f543"), "Engenheiro de Dados", "Vaga TI"),
+		seed(t, "jobgether", externalid.Namespace("", "6aaaaaaa8a27695aea000002"), "Third Posting", "Third Kft."),
 	}
+	leftRow := seed(t, "jobgether", externalid.Namespace("", "6aaaaaaa8a27695aea000009"), "Left Posting", "Left Kft.")
 	jobgetherStats := run(t, jobgetherSrc, sources.CompanyEntry{Company: jobgetherCo, Provider: "jobgether"})
-	if got := jobgetherStats.Unreadable; got != 2 {
-		t.Errorf("jobgether Unreadable = %d, want 2 (the postings past the bound)", got)
+	if jobgetherStats.Deferred != 2 || jobgetherStats.Unreadable != 0 {
+		t.Errorf("jobgether Deferred = %d, Unreadable = %d; want 2 and 0 (the postings past the bound)",
+			jobgetherStats.Deferred, jobgetherStats.Unreadable)
 	}
 	for i, id := range jobgetherRows {
 		if !isOpen(id) {
 			t.Errorf("jobgether: stored posting %d the sitemap still names was closed", i)
 		}
+	}
+	if isOpen(leftRow) {
+		t.Error("jobgether: the posting of an employer that left the sitemap stayed open behind the deferred postings")
 	}
 }

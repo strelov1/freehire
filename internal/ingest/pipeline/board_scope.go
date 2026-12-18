@@ -15,7 +15,7 @@ func boardReachedPostings(st Stats) bool {
 // boardListedAnyPosting reports whether the board's LISTING named at least one posting, whatever
 // became of it afterwards. It is what board_health.last_yield_at is stamped from (migration
 // 0158), and it is deliberately NOT boardReachedPostings, even though the two differ only by
-// Skipped and Unreadable.
+// Skipped, Unreadable and Deferred.
 //
 // The difference is which direction is safe, and the two callers need opposite ones.
 // boardReachedPostings is a PERMISSION gate: false there means "this run may not prove coverage",
@@ -33,7 +33,7 @@ func boardReachedPostings(st Stats) bool {
 // feed is not empty, our reading of it is broken, and that is a different diagnosis with a
 // different remedy.
 func boardListedAnyPosting(st Stats) bool {
-	return st.Ingested+st.Discovered+st.Skipped+st.Unreadable > 0
+	return st.Ingested+st.Discovered+st.Skipped+st.Unreadable+st.Deferred > 0
 }
 
 // maxUnreadablePercent is the share of a board's listed postings that may be unreadable before
@@ -77,13 +77,14 @@ const maxUnreadablePercent = 5
 // as removal.
 //
 // The denominator is every posting the board yielded, which the counters partition exactly:
-// Ingested, Discovered and Skipped between them account for every posting the crawl
-// read, and Unreadable for every one it did not. Postings the platform answered 404/410 for are
-// deliberately NOT in it — the adapter never yields those, because a posting the platform says
+// Ingested, Discovered and Skipped between them account for every posting the crawl read,
+// Unreadable for every one it could not, and Deferred for every one it left for a later run
+// under its stored identity, which the listing accounts for, so it is no hole. Postings the
+// platform answered 404/410 for are deliberately NOT in it — the adapter never yields those, because a posting the platform says
 // is gone is evidence rather than a hole, and a board whose listing has gone entirely stale
 // should still be allowed to retire it.
 func boardReadWhatItListed(st Stats) bool {
-	listed := st.Ingested + st.Discovered + st.Skipped + st.Unreadable
+	listed := st.Ingested + st.Discovered + st.Skipped + st.Unreadable + st.Deferred
 	return st.Unreadable*100 <= listed*maxUnreadablePercent
 }
 

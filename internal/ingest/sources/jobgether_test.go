@@ -177,19 +177,19 @@ func TestJobgetherFailsWhenOnlyStoredPostingsAreReadable(t *testing.T) {
 	}
 }
 
-func TestJobgetherKeepsUnreadableIdentityOnPartialFailure(t *testing.T) {
+func TestJobgetherKeepsAFailedPagesIdentityAsDeferred(t *testing.T) {
 	f := newJobgetherFake(t)
 	f.files[jobgetherUSURL] = "posting-markup-only.html"
 	jobs, err := fastJobgether(f).Fetch(context.Background(), CompanyEntry{})
 	if err != nil || len(jobs) != 2 {
-		t.Fatalf("got %d jobs and %v, want the BR posting and an unreadable marker", len(jobs), err)
+		t.Fatalf("got %d jobs and %v, want the BR posting and a deferred marker", len(jobs), err)
 	}
 	for _, j := range jobs {
-		if j.URL == jobgetherUSURL && j.ExternalID == "6b02a8451870ab7f4cb42437" && j.Unreadable && !j.SeenRefresh {
+		if j.URL == jobgetherUSURL && j.ExternalID == "6b02a8451870ab7f4cb42437" && j.Unreadable && j.Deferred && !j.SeenRefresh {
 			return
 		}
 	}
-	t.Fatalf("missing unreadable US posting identity: %+v", jobs)
+	t.Fatalf("missing deferred US posting identity: %+v", jobs)
 }
 
 func TestJobgetherFailsWhenNoRequestedDescriptionHasText(t *testing.T) {
@@ -330,7 +330,7 @@ func TestJobgetherKeepsADeferredPostingsIdentity(t *testing.T) {
 	deferred := map[string]bool{}
 	for _, j := range jobs {
 		if j.Unreadable {
-			if j.ExternalID != jobgetherID(j.URL) || j.URL == "" || j.SeenRefresh {
+			if !j.Deferred || j.ExternalID != jobgetherID(j.URL) || j.URL == "" || j.SeenRefresh {
 				t.Errorf("a deferred identity must carry only the listing's id and url: %+v", j)
 			}
 			deferred[j.ExternalID] = true

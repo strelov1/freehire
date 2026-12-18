@@ -89,9 +89,10 @@ func (jobgether) Aggregator() {}
 
 // Every run reads the whole offers sitemap or fails (see locs), so the post-run sweep may close
 // an unseen posting by source alone — retiring a company whose last posting left the sitemap,
-// which the crawled-company scope cannot reach (freehire#5329). Stored postings are re-emitted as
-// SeenRefresh without a page request, and maxNew defers only postings nothing has stored yet, so
-// neither hides a live posting from a finished run.
+// which the crawled-company scope cannot reach (freehire#5329). Every posting the sitemap names
+// reaches the pipeline by the id its URL carries: a stored one as SeenRefresh, a read one as
+// itself, and one left for a later run (past maxNew, or a failed page) as a Deferred identity,
+// so none hides a live posting from a finished run and none withholds the close.
 func (jobgether) FullCatalog() {}
 
 // jobgetherID returns the posting id a sitemap URL carries, or "".
@@ -108,7 +109,8 @@ func (s jobgether) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 }
 
 // FetchNew refreshes the postings already stored by identity and hydrates up to maxNew of the
-// rest. Unreadable details retain their listing identity when at least one attempted detail answers.
+// rest. A posting past the bound or whose page fails keeps its listing identity as a Deferred
+// marker, as long as at least one requested page answers.
 func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	locs, err := s.locs(ctx)
 	if err != nil {
@@ -136,7 +138,7 @@ func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 		job, ok, err := s.detail(ctx, loc)
 		if err != nil {
 			log.Printf("jobgether: posting %s failed; deferring: %v", loc, err)
-			return unreadableDetail(jobgetherID(loc), loc, ""), true
+			return deferredDetail(jobgetherID(loc), loc, ""), true
 		}
 		answered.Add(1)
 		return job, ok
@@ -147,9 +149,12 @@ func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 	// A deferred posting is still named by the sitemap, and under INGEST_REFETCH_ALL or a body
 	// refresh the seen-set withholds STORED rows too, so one of them may be a live stored posting.
 	// Yielding nothing for it would let the source-wide close retire a posting the catalogue
-	// still lists; an unreadable identity refreshes the stored row and withholds the close.
+	// still lists, so its identity refreshes the stored row instead. The sitemap names it by the
+	// id a read would store, so it does not withhold the close either (Job.Deferred): the backlog
+	// past the bound lasts for days, and withholding the close for it kept every posting that
+	// left the sitemap open that long.
 	for _, loc := range deferredJobs {
-		jobs = append(jobs, unreadableDetail(jobgetherID(loc), loc, ""))
+		jobs = append(jobs, deferredDetail(jobgetherID(loc), loc, ""))
 	}
 	return append(jobs, read...), nil
 }
