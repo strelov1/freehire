@@ -9,20 +9,22 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// fakeSweepStore answers SweepUnlistedJobMatches from a script and records every call.
+// fakeSweepStore answers SweepUnlistedJobMatches from a script and records every call. A
+// call past the script blocks until its context ends, like a delete waiting on a row lock.
 type fakeSweepStore struct {
 	results []db.SweepUnlistedJobMatchesRow
 	errAt   int // 1-based call that fails; 0 never
 	calls   []db.SweepUnlistedJobMatchesParams
 }
 
-func (f *fakeSweepStore) SweepUnlistedJobMatches(_ context.Context, arg db.SweepUnlistedJobMatchesParams) (db.SweepUnlistedJobMatchesRow, error) {
+func (f *fakeSweepStore) SweepUnlistedJobMatches(ctx context.Context, arg db.SweepUnlistedJobMatchesParams) (db.SweepUnlistedJobMatchesRow, error) {
 	f.calls = append(f.calls, arg)
 	if len(f.calls) == f.errAt {
 		return db.SweepUnlistedJobMatchesRow{}, errors.New("boom")
 	}
 	if len(f.calls) > len(f.results) {
-		return db.SweepUnlistedJobMatchesRow{}, nil
+		<-ctx.Done()
+		return db.SweepUnlistedJobMatchesRow{}, ctx.Err()
 	}
 	return f.results[len(f.calls)-1], nil
 }
@@ -31,13 +33,11 @@ func sweepConfig() SweepConfig {
 	return SweepConfig{Grace: 7 * 24 * time.Hour, MaxRows: 200000, MaxDuration: time.Hour}
 }
 
-func fixedNow() time.Time { return time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC) }
-
 // The grace period and the claim's lease reach SQL in seconds, and each statement is bounded
 // by the per-statement caps, not by the run's whole budget.
 func TestSweepPassesItsBoundsToEachStatement(t *testing.T) {
-	f := &fakeSweepStore{results: []db.SweepUnlistedJobMatchesRow{{Ripe: 10, Advanced: true, AfterID: 42}}}
-	if _, err := SweepUnlistedMatches(context.Background(), f, sweepConfig(), fixedNow); err != nil {
+	f := &fakeSweepStore{results: []db.SweepUnlistedJobMatchesRow{{Ripe: 10, AfterID: 42}}}
+	if _, err := SweepUnlistedMatches(context.Background(), f, sweepConfig()); err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
 	want := db.SweepUnlistedJobMatchesParams{
@@ -51,14 +51,14 @@ func TestSweepPassesItsBoundsToEachStatement(t *testing.T) {
 	}
 }
 
-// A full window keeps the run going; a short one whose cursor moved means the sweep reached
-// the grace boundary with nothing left behind it.
+// A full window keeps the run going; a short one that is finished means the sweep reached the
+// grace boundary with nothing left behind it.
 func TestSweepStopsOnceCaughtUp(t *testing.T) {
 	f := &fakeSweepStore{results: []db.SweepUnlistedJobMatchesRow{
-		{Ripe: sweepScanEntries, Jobs: 4, Deleted: 10, Advanced: true, AfterID: 1000},
-		{Ripe: 300, Jobs: 1, Deleted: 5, Advanced: true, AfterID: 1300},
+		{Ripe: sweepScanEntries, Jobs: 4, Deleted: 10, AfterID: 1000},
+		{Ripe: 300, Jobs: 1, Deleted: 5, AfterID: 1300},
 	}}
-	st, err := SweepUnlistedMatches(context.Background(), f, sweepConfig(), fixedNow)
+	st, err := SweepUnlistedMatches(context.Background(), f, sweepConfig())
 	if err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestSweepStopsOnceCaughtUp(t *testing.T) {
 // Nothing past the grace period: one statement, caught up, the cursor where it was.
 func TestSweepWithNothingRipeIsCaughtUp(t *testing.T) {
 	f := &fakeSweepStore{results: []db.SweepUnlistedJobMatchesRow{{AfterID: 77}}}
-	st, err := SweepUnlistedMatches(context.Background(), f, sweepConfig(), fixedNow)
+	st, err := SweepUnlistedMatches(context.Background(), f, sweepConfig())
 	if err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
@@ -80,14 +80,14 @@ func TestSweepWithNothingRipeIsCaughtUp(t *testing.T) {
 	}
 }
 
-// A statement that hit its row cap left the cursor in place, even on a short window: the run
+// A statement whose batch was full left the cursor in place, even on a short window: the run
 // reads the same window again instead of reporting itself caught up.
-func TestSweepRereadsAWindowThatHitTheRowCap(t *testing.T) {
+func TestSweepRereadsAWindowWhoseBatchWasFull(t *testing.T) {
 	f := &fakeSweepStore{results: []db.SweepUnlistedJobMatchesRow{
-		{Ripe: 200, Jobs: 3, Deleted: sweepStatementRows, Advanced: false, AfterID: 500},
-		{Ripe: 200, Jobs: 3, Deleted: 12, Advanced: true, AfterID: 700},
+		{Ripe: 200, Jobs: 3, Deleted: sweepStatementRows, FullBatch: true, AfterID: 500},
+		{Ripe: 200, Jobs: 3, Deleted: 12, AfterID: 700},
 	}}
-	st, err := SweepUnlistedMatches(context.Background(), f, sweepConfig(), fixedNow)
+	st, err := SweepUnlistedMatches(context.Background(), f, sweepConfig())
 	if err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
@@ -96,15 +96,33 @@ func TestSweepRereadsAWindowThatHitTheRowCap(t *testing.T) {
 	}
 }
 
+// A row still leased to a send holds the cursor; the run stops rather than reading the same
+// window until the lease ends, and does not report itself caught up. Held wins over a full
+// batch, so a window full of leased rows cannot spin either.
+func TestSweepStopsAtAHeldRow(t *testing.T) {
+	f := &fakeSweepStore{results: []db.SweepUnlistedJobMatchesRow{
+		{Ripe: sweepScanEntries, Jobs: 2, Deleted: 4, FullBatch: true, Held: true, AfterID: 500},
+		{Ripe: sweepScanEntries, AfterID: 9999},
+	}}
+	st, err := SweepUnlistedMatches(context.Background(), f, sweepConfig())
+	if err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	want := SweepStats{Statements: 1, Jobs: 2, Deleted: 4, Held: true, Cursor: 500}
+	if st != want {
+		t.Errorf("stats = %+v, want %+v", st, want)
+	}
+}
+
 // The run's row budget shrinks the last statement's cap and then ends the run, not caught up.
 func TestSweepStopsAtItsRowBudget(t *testing.T) {
 	f := &fakeSweepStore{results: []db.SweepUnlistedJobMatchesRow{
-		{Ripe: sweepScanEntries, Deleted: sweepStatementRows, AfterID: 1},
-		{Ripe: sweepScanEntries, Deleted: 1000, AfterID: 1},
+		{Ripe: sweepScanEntries, Deleted: sweepStatementRows, FullBatch: true, AfterID: 1},
+		{Ripe: sweepScanEntries, Deleted: 1000, FullBatch: true, AfterID: 1},
 	}}
 	cfg := sweepConfig()
 	cfg.MaxRows = sweepStatementRows + 1000
-	st, err := SweepUnlistedMatches(context.Background(), f, cfg, fixedNow)
+	st, err := SweepUnlistedMatches(context.Background(), f, cfg)
 	if err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
@@ -116,35 +134,39 @@ func TestSweepStopsAtItsRowBudget(t *testing.T) {
 	}
 }
 
-// Past its duration the run starts no further statement, even with work left.
-func TestSweepStopsAtItsDeadline(t *testing.T) {
-	full := db.SweepUnlistedJobMatchesRow{Ripe: sweepScanEntries, Advanced: true}
-	f := &fakeSweepStore{results: []db.SweepUnlistedJobMatchesRow{full, full, full, full}}
-	clock := fixedNow()
-	now := func() time.Time {
-		at := clock
-		clock = clock.Add(time.Minute)
-		return at
-	}
+// The run's deadline covers the statement in flight too: one still running then, such as a
+// delete waiting on a row lock, is cancelled, and the run ends without an error with what the
+// earlier statements committed.
+func TestSweepCancelsAStatementBlockedPastTheDeadline(t *testing.T) {
+	f := &fakeSweepStore{results: []db.SweepUnlistedJobMatchesRow{{Ripe: sweepScanEntries, Deleted: 7, AfterID: 9}}}
 	cfg := sweepConfig()
-	cfg.MaxDuration = 150 * time.Second
-	st, err := SweepUnlistedMatches(context.Background(), f, cfg, now)
+	cfg.MaxDuration = 200 * time.Millisecond
+	st, err := SweepUnlistedMatches(context.Background(), f, cfg)
 	if err != nil {
-		t.Fatalf("sweep: %v", err)
+		t.Fatalf("sweep: %v, want a bounded stop", err)
 	}
-	// The deadline is read once at the start (t0); statements start at t0+1m and t0+2m.
-	if st.Statements != 2 || st.CaughtUp {
-		t.Errorf("stats = %+v, want two statements and not caught up", st)
+	if len(f.calls) != 2 || st.Statements != 1 || st.Deleted != 7 || st.Cursor != 9 || st.CaughtUp {
+		t.Errorf("calls=%d stats=%+v, want the first statement's progress and the second cut", len(f.calls), st)
+	}
+}
+
+// A run cancelled from outside (SIGTERM) is an error, not a bounded stop.
+func TestSweepReportsACancelledRun(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	f := &fakeSweepStore{}
+	if _, err := SweepUnlistedMatches(ctx, f, sweepConfig()); !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want context.Canceled", err)
 	}
 }
 
 // A failed statement ends the run with its error and what the earlier ones did.
 func TestSweepReturnsTheErrorWithItsProgress(t *testing.T) {
 	f := &fakeSweepStore{
-		results: []db.SweepUnlistedJobMatchesRow{{Ripe: sweepScanEntries, Deleted: 7, Advanced: true, AfterID: 9}},
+		results: []db.SweepUnlistedJobMatchesRow{{Ripe: sweepScanEntries, Deleted: 7, AfterID: 9}},
 		errAt:   2,
 	}
-	st, err := SweepUnlistedMatches(context.Background(), f, sweepConfig(), fixedNow)
+	st, err := SweepUnlistedMatches(context.Background(), f, sweepConfig())
 	if err == nil {
 		t.Fatal("sweep: want the statement's error")
 	}
@@ -153,16 +175,18 @@ func TestSweepReturnsTheErrorWithItsProgress(t *testing.T) {
 	}
 }
 
-// A grace under a second or no row budget is refused before any statement runs.
+// A grace shorter than notify's freshness window (it could delete a match notify may still
+// deliver), one too large for SQL, or no row budget is refused before any statement runs.
 func TestSweepRefusesABadConfig(t *testing.T) {
 	for name, cfg := range map[string]SweepConfig{
-		"zero grace":   {Grace: 0, MaxRows: 10, MaxDuration: time.Minute},
-		"no max rows":  {Grace: time.Hour, MaxRows: 0, MaxDuration: time.Minute},
-		"huge grace":   {Grace: 100 * 365 * 24 * time.Hour, MaxRows: 10, MaxDuration: time.Minute},
-		"neg max rows": {Grace: time.Hour, MaxRows: -1, MaxDuration: time.Minute},
+		"zero grace":        {Grace: 0, MaxRows: 10, MaxDuration: time.Minute},
+		"under freshness":   {Grace: DefaultConfig().FreshnessWindow - time.Second, MaxRows: 10, MaxDuration: time.Minute},
+		"huge grace":        {Grace: 100 * 365 * 24 * time.Hour, MaxRows: 10, MaxDuration: time.Minute},
+		"no max rows":       {Grace: 7 * 24 * time.Hour, MaxRows: 0, MaxDuration: time.Minute},
+		"negative max rows": {Grace: 7 * 24 * time.Hour, MaxRows: -1, MaxDuration: time.Minute},
 	} {
 		f := &fakeSweepStore{}
-		if _, err := SweepUnlistedMatches(context.Background(), f, cfg, fixedNow); err == nil {
+		if _, err := SweepUnlistedMatches(context.Background(), f, cfg); err == nil {
 			t.Errorf("%s: want an error", name)
 		}
 		if len(f.calls) != 0 {

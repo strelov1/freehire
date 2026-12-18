@@ -197,15 +197,15 @@ WHERE u.id = $1;
 -- Per subscription of one account: how many matches still wait to be delivered and when
 -- one was last delivered. "Pending" is the claim's own predicate (not notified, failed or
 -- expired), so the figure is what the next digest will draw from. The last delivery is the
--- later of the newest notified match and last_digest_sent_at, because the ledger sweep
--- (SweepUnlistedJobMatches) deletes the rows of postings that left the listing: every match
--- a subscription was sent can be gone while the send itself stays true. An `instant`
--- subscription never stamps last_digest_sent_at, so for it this is the newest notified row
--- still held. A subscription with neither reads as zero and never.
+-- latest of the newest notified match, last_delivered_at (stamped on every send) and
+-- last_digest_sent_at (sends from before last_delivered_at existed), because the ledger
+-- sweep (SweepUnlistedJobMatches) deletes the rows of postings that left the listing: every
+-- match a subscription was sent can be gone while the send itself stays true. A
+-- subscription with none of them reads as zero and never.
 SELECT s.id AS subscription_id,
        count(m.job_id) FILTER (WHERE m.notified_at IS NULL AND m.failed_at IS NULL AND m.expired_at IS NULL
                                AND m.query_revision = ss.query_revision) AS pending,
-       GREATEST(max(m.notified_at), s.last_digest_sent_at)::timestamptz AS last_delivered_at
+       GREATEST(max(m.notified_at), s.last_delivered_at, s.last_digest_sent_at)::timestamptz AS last_delivered_at
 FROM subscriptions s
 JOIN saved_searches ss ON ss.id = s.saved_search_id
 LEFT JOIN subscription_matches m ON m.subscription_id = s.id
@@ -217,8 +217,11 @@ GROUP BY s.id;
 -- newest match first — the ledger the digests are built from, read rather than re-run,
 -- so "what is new" answers exactly what the alerts were (or will be) about. Scoped to the
 -- owner in SQL; saved_search_id narrows to one alert (every channel it is delivered on). A posting that has closed
--- since is left out: it is no longer something to apply to. So is a private posting, which
--- the matcher never records (it reads the public index) and which must not reach anyone else. Delivery state is returned
+-- since is left out: it is no longer something to apply to. So is one that has since become a
+-- duplicate (the site lists its canonical posting instead), and a private posting, which
+-- the matcher never records (it reads the public index) and which must not reach anyone else.
+-- That is the listing rule, the same one the ledger sweep deletes by, so whether the sweep has
+-- reached a match does not change this answer. Delivery state is returned
 -- so the reader can tell an already-mailed match from one still queued.
 SELECT m.subscription_id, ss.id AS saved_search_id, ss.name AS saved_search_name, m.matched_at, m.notified_at,
        j.title, j.company, j.location, j.public_slug, j.posted_at
@@ -230,6 +233,7 @@ WHERE s.user_id = sqlc.arg(user_id)
   AND (sqlc.narg(saved_search_id)::bigint IS NULL OR ss.id = sqlc.narg(saved_search_id)::bigint)
   AND m.matched_at >= sqlc.arg(since)::timestamptz
   AND j.closed_at IS NULL
+  AND j.duplicate_of IS NULL
   AND NOT j.is_private
 ORDER BY m.matched_at DESC, m.job_id DESC
 LIMIT sqlc.arg(row_limit);

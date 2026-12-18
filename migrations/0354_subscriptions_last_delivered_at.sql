@@ -1,0 +1,11 @@
+-- When a subscription's channel last delivered a message, stamped after every successful
+-- send whatever the delivery frequency.
+--
+-- The alerts tools answered "last delivered" from the newest notified row in
+-- subscription_matches. cmd/sweep-subscription-matches now deletes the rows of postings that
+-- left the listing, so every match a subscription was sent can be gone while the send itself
+-- happened. last_digest_sent_at cannot stand in: it is the schedule gate (a daily digest's
+-- "already sent today", an interval subscription's wait), so an `instant` subscription never
+-- writes it. Nullable without a default: adding it rewrites nothing, and NULL means no send
+-- since this column existed.
+ALTER TABLE subscriptions ADD COLUMN last_delivered_at timestamptz;

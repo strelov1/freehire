@@ -24,12 +24,14 @@ type SweepStore interface {
 
 // SweepConfig bounds one run of the ledger sweep.
 type SweepConfig struct {
-	// Grace is how long a posting must have been out of the listing before its rows go.
+	// Grace is how long a posting must have been out of the listing before its rows go. It
+	// is at least notify's FreshnessWindow, so every match of the posting that was never
+	// delivered has expired by then and the sweep removes only history.
 	Grace time.Duration
 	// MaxRows caps the rows one run deletes, which is what bounds the WAL a run writes.
 	MaxRows int
-	// MaxDuration ends a run between two statements once it has run this long, so a run
-	// over a long stretch of the log with nothing to delete still exits on its own.
+	// MaxDuration ends a run once it has run this long: no statement starts after it, and
+	// one still running is cancelled (its work rolls back; the next run redoes it).
 	MaxDuration time.Duration
 }
 
@@ -41,6 +43,9 @@ type SweepStats struct {
 	// CaughtUp is true when the run reached the grace boundary or the end of the log with
 	// every row behind it gone, rather than stopping on its budget.
 	CaughtUp bool
+	// Held is true when the run stopped at a row still leased to a send; the cursor waits
+	// in front of it and a later run deletes it once the lease is over.
+	Held bool
 	// Cursor is the job_changes id the sweep has finished up to.
 	Cursor int64
 }
@@ -52,12 +57,12 @@ type SweepStats struct {
 //
 // A row still leased to a send is left alone; the lease is DefaultConfig's, the one
 // cmd/notify claims with.
-func SweepUnlistedMatches(ctx context.Context, store SweepStore, cfg SweepConfig, now func() time.Time) (SweepStats, error) {
+func SweepUnlistedMatches(ctx context.Context, store SweepStore, cfg SweepConfig) (SweepStats, error) {
 	var st SweepStats
-	// A zero grace would delete the rows of a posting the moment it closes, before expiry
-	// and before a reopen a few minutes later could bring it back.
-	if cfg.Grace < time.Second || cfg.Grace/time.Second > math.MaxInt32 {
-		return st, fmt.Errorf("grace must be between one second and %d seconds, got %v", math.MaxInt32, cfg.Grace)
+	defaults := DefaultConfig()
+	if cfg.Grace < defaults.FreshnessWindow || cfg.Grace/time.Second > math.MaxInt32 {
+		return st, fmt.Errorf("grace must be between notify's freshness window (%v) and %d seconds, got %v",
+			defaults.FreshnessWindow, math.MaxInt32, cfg.Grace)
 	}
 	if cfg.MaxRows <= 0 {
 		return st, fmt.Errorf("max rows must be positive, got %d", cfg.MaxRows)
@@ -65,26 +70,37 @@ func SweepUnlistedMatches(ctx context.Context, store SweepStore, cfg SweepConfig
 	arg := db.SweepUnlistedJobMatchesParams{
 		ScanEntries:  sweepScanEntries,
 		GraceSeconds: int32(cfg.Grace / time.Second), //nolint:gosec // range checked above
-		LeaseSeconds: DefaultConfig().LeaseSeconds,
+		LeaseSeconds: defaults.LeaseSeconds,
 	}
-	deadline := now().Add(cfg.MaxDuration)
-	for st.Deleted < int64(cfg.MaxRows) && now().Before(deadline) {
+	// One deadline bounds the run, the statement in flight included: a delete waiting on a
+	// row lock must not carry the run past its budget.
+	runCtx, cancel := context.WithTimeout(ctx, cfg.MaxDuration)
+	defer cancel()
+	for st.Deleted < int64(cfg.MaxRows) && runCtx.Err() == nil {
 		arg.MaxRows = int32(min(sweepStatementRows, int64(cfg.MaxRows)-st.Deleted)) //nolint:gosec // at most sweepStatementRows
-		res, err := store.SweepUnlistedJobMatches(ctx, arg)
+		res, err := store.SweepUnlistedJobMatches(runCtx, arg)
 		if err != nil {
+			if ctx.Err() == nil && runCtx.Err() != nil {
+				// The run's own deadline cut the statement: a bounded stop, not a failure.
+				return st, nil
+			}
 			return st, err
 		}
 		st.Statements++
 		st.Jobs += res.Jobs
 		st.Deleted += res.Deleted
 		st.Cursor = res.AfterID
-		// A window with ripe entries whose cursor did not move hit the row cap: its postings
-		// still have rows, and the next statement reads the same window again.
-		capped := res.Ripe > 0 && !res.Advanced
-		if !capped && res.Ripe < sweepScanEntries {
+		switch {
+		case res.Held:
+			st.Held = true
+			return st, nil
+		case res.FullBatch:
+			// The window's postings may have more rows: the next statement reads it again.
+		case res.Ripe < sweepScanEntries:
 			st.CaughtUp = true
 			return st, nil
 		}
 	}
-	return st, nil
+	// Out of rows or out of time; a cancellation from outside is still an error.
+	return st, ctx.Err()
 }

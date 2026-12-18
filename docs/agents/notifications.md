@@ -196,7 +196,10 @@ mail-ingest before enabling delivery, as with the inbox summary.
   `instant` (it names no hour the person chose; `daily` does and is exempt), and both
   `interval` and `daily` stamp `subscriptions.last_digest_sent_at` after a send. The
   interval is measured from that stamp, so on a five-minute timer an hourly digest lands
-  every 60-65 minutes rather than on the hour.
+  every 60-65 minutes rather than on the hour. Every delivered digest, `instant` included,
+  also stamps `subscriptions.last_delivered_at`: a receipt no schedule reads, kept for the
+  delivery stats once the ledger sweep has removed the delivered rows
+  ([ledger](notifications/ledger.md)).
 - **Quiet hours, the `daily` time and a missing recipient are decided BEFORE the claim.**
   `deliver` lists the subscriptions with a pending match (`ListDeliveryCandidates`, the same
   columns as `GetSubscriptionForDelivery` plus the person's last send, so one converts to the

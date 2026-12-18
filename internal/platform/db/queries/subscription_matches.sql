@@ -257,20 +257,25 @@ WHERE s.id = m.subscription_id
 -- Why such a row can go: the ledger exists so a re-scan of the newest postings does not
 -- record one twice, and the matcher only ever sees listed postings. Every search it runs is
 -- filtered to open, canonical ones (search.withOpenJobs), and a private posting is never
--- indexed. Expiry took a departed posting's undelivered matches out of the pending set long
--- before the grace period ends, so what is left is history nobody reads.
+-- indexed. The caller's grace is at least notify's freshness window, so expiry has taken a
+-- departed posting's undelivered matches out of the pending set before they qualify: what
+-- is left is history nobody reads. A failed row stays, as the dead-letter record an
+-- operator reads (attempts, failed_at, last_error).
 --
 -- One statement reads the next scan_entries entries after the cursor and keeps the prefix
 -- older than the grace period. A 'closed' entry in it counts when it is still the posting's
 -- latest (entries for one posting alternate, so a later one means it came back) and the
--- jobs row agrees that it is not listed. It deletes at most max_rows of those postings'
--- rows, leaving alone a row leased to an in-flight send, and moves the cursor past the
--- prefix only when it found fewer than max_rows: otherwise the next statement reads the same
--- window again, so a posting with many rows is drained in several short statements, never
--- skipped.
+-- jobs row agrees that it is not listed. It reads at most max_rows of those postings' rows
+-- and deletes them, except a row still leased to an in-flight send. The cursor moves past
+-- the window only when it is finished:
+--   - full_batch: max_rows rows were read, so the postings may have more; the next
+--     statement reads the same window again, and a posting with many rows is drained in
+--     several short statements, never skipped;
+--   - held: a row was left to a send (leased now, or taken between this statement's
+--     snapshot and its delete); the cursor stays so a later run can delete it once the
+--     lease is over, and the caller stops for this run.
 --
--- A plain DELETE, not SKIP LOCKED: a row stepped over while the cursor moved on would stay
--- forever. These rows are delivered, failed or expired, so nothing holds them for long.
+-- A plain DELETE, not SKIP LOCKED: a row stepped over would be left behind the cursor.
 WITH pos AS (
     SELECT COALESCE(
         (SELECT c.after_id FROM job_change_cursors c WHERE c.reader = 'sweep-subscription-matches'),
@@ -301,28 +306,42 @@ unlisted AS MATERIALIZED (
       AND NOT (j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private)
       AND NOT EXISTS (SELECT 1 FROM job_changes l WHERE l.job_id = r.job_id AND l.id > r.id)
 ),
-doomed AS MATERIALIZED (
-    SELECT m.subscription_id, m.job_id
+batch AS MATERIALIZED (
+    SELECT m.subscription_id, m.job_id,
+           (m.notified_at IS NULL AND m.expired_at IS NULL
+            AND m.claimed_at IS NOT NULL
+            AND m.claimed_at >= now() - make_interval(secs => sqlc.arg(lease_seconds)::int)) AS leased
     FROM subscription_matches m
     WHERE m.job_id = ANY (ARRAY(SELECT u.job_id FROM unlisted u))
-      AND (m.notified_at IS NOT NULL
-           OR m.failed_at IS NOT NULL
-           OR m.expired_at IS NOT NULL
-           OR m.claimed_at IS NULL
-           OR m.claimed_at < now() - make_interval(secs => sqlc.arg(lease_seconds)::int))
+      AND m.failed_at IS NULL
     LIMIT sqlc.arg(max_rows)::int
 ),
+-- The lease and the failure are checked again on the row being deleted: PostgreSQL
+-- re-evaluates this WHERE on a row that changed after the snapshot, so a send that took the
+-- row in between keeps it.
 deleted AS (
     DELETE FROM subscription_matches m
-    USING doomed d
-    WHERE m.subscription_id = d.subscription_id AND m.job_id = d.job_id
+    USING batch b
+    WHERE NOT b.leased
+      AND m.subscription_id = b.subscription_id
+      AND m.job_id = b.job_id
+      AND m.failed_at IS NULL
+      AND NOT (m.notified_at IS NULL AND m.expired_at IS NULL
+               AND m.claimed_at IS NOT NULL
+               AND m.claimed_at >= now() - make_interval(secs => sqlc.arg(lease_seconds)::int))
     RETURNING 1
+),
+outcome AS (
+    SELECT count(*) >= sqlc.arg(max_rows)::int AS full_batch,
+           (bool_or(b.leased) IS TRUE
+            OR (SELECT count(*) FROM deleted) < count(*) FILTER (WHERE NOT b.leased)) AS held
+    FROM batch b
 ),
 moved AS (
     INSERT INTO job_change_cursors AS c (reader, after_id)
     SELECT 'sweep-subscription-matches', max(r.id)
     FROM ripe r
-    HAVING count(*) > 0 AND (SELECT count(*) FROM doomed) < sqlc.arg(max_rows)::int
+    HAVING count(*) > 0 AND NOT (SELECT o.full_batch OR o.held FROM outcome o)
     ON CONFLICT (reader) DO UPDATE
     SET after_id = GREATEST(c.after_id, EXCLUDED.after_id), updated_at = now()
     RETURNING c.after_id
@@ -331,5 +350,6 @@ SELECT
     (SELECT count(*) FROM ripe)::bigint AS ripe,
     (SELECT count(*) FROM unlisted)::bigint AS jobs,
     (SELECT count(*) FROM deleted)::bigint AS deleted,
-    EXISTS (SELECT 1 FROM moved) AS advanced,
+    (SELECT o.full_batch FROM outcome o)::boolean AS full_batch,
+    (SELECT o.held FROM outcome o)::boolean AS held,
     COALESCE((SELECT after_id FROM moved), (SELECT after_id FROM pos))::bigint AS after_id;

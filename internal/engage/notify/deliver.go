@@ -190,7 +190,7 @@ type part struct {
 }
 
 // finalize records one delivered digest (deliverMessage's success half): its history row, its matches, and the
-// subscription's last-sent stamp.
+// subscription's delivery and last-sent stamps.
 func (r *Runner) finalize(ctx context.Context, p *part, stamped bool) {
 	// The digest went out. A zero id means nothing in the history names it yet (the pre-send write
 	// failed, or conflicted with a row withdrawn before this channel could read it). Record it now:
@@ -216,14 +216,18 @@ func (r *Runner) finalize(ctx context.Context, p *part, stamped bool) {
 		}
 	}
 
-	// Every subscription the message carried is stamped, which is what the claim's
-	// per-person interval gate reads.
+	// Every subscription the message carried is stamped once. A scheduled one gets the
+	// last-sent stamp the claim's per-person interval gate reads, written together with the
+	// delivery receipt; an instant one gets the receipt alone. The receipt is what the alerts
+	// tools report as the last delivery.
 	if stamped {
 		if err := r.store.MarkDigestSent(ctx, p.subID); err != nil {
 			// Delivered but not stamped: the next pass delivers again (a rare
 			// duplicate), preferable to skipping the next digest.
 			log.Printf("notify: mark digest sent for subscription %d: %v", p.subID, err)
 		}
+	} else if err := r.store.MarkSubscriptionDelivered(ctx, p.subID); err != nil {
+		log.Printf("notify: mark delivered for subscription %d: %v", p.subID, err)
 	}
 }
 

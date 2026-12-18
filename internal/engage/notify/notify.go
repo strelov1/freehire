@@ -251,6 +251,10 @@ type Store interface {
 	GetNotificationIDByDedupKey(ctx context.Context, arg db.GetNotificationIDByDedupKeyParams) (int64, error)
 	DeleteNotification(ctx context.Context, id int64) error
 	MarkDigestSent(ctx context.Context, id int64) error
+	// MarkSubscriptionDelivered stamps the subscription's last delivery after an instant
+	// send (MarkDigestSent writes the same stamp for a scheduled one); the ledger sweep can
+	// delete the matches a send carried, so they cannot answer "last delivered" alone.
+	MarkSubscriptionDelivered(ctx context.Context, id int64) error
 	// DeleteTelegramLink forgets a user's Telegram chat, called when a send reports
 	// it permanently closed (ErrRecipientGone).
 	DeleteTelegramLink(ctx context.Context, userID int64) (int64, error)

@@ -107,6 +107,8 @@ type fakeStore struct {
 	failures   []db.RecordMatchDeliveryFailureParams
 	released   []db.ReleaseMatchClaimParams
 	digestSent []int64
+	// delivered records the subscriptions MarkSubscriptionDelivered stamped.
+	delivered []int64
 
 	recordedNotifications []db.RecordNotificationParams
 	recordNotificationErr error
@@ -362,6 +364,11 @@ func (s *fakeStore) ReleaseMatchClaim(_ context.Context, a db.ReleaseMatchClaimP
 
 func (s *fakeStore) MarkDigestSent(_ context.Context, id int64) error {
 	s.digestSent = append(s.digestSent, id)
+	return nil
+}
+
+func (s *fakeStore) MarkSubscriptionDelivered(_ context.Context, id int64) error {
+	s.delivered = append(s.delivered, id)
 	return nil
 }
 
