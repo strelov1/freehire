@@ -31,12 +31,15 @@ func rebuildViewTotals(ctx context.Context, pool *pgxpool.Pool, redisURL string)
 	defer closeCache()
 
 	// A read-only transaction so SET LOCAL has a scope and the timeout does not outlive
-	// this measurement on a pooled connection.
-	err = pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '"+viewTotalsStatementTimeout+"'"); err != nil {
-			return fmt.Errorf("set statement_timeout: %w", err)
-		}
-		return publishViewTotals(ctx, db.New(tx), c, time.Now)
+	// this measurement on a pooled connection. A recovery conflict reruns it in a new
+	// transaction.
+	err = rerunOnStandbyConflict(ctx, "GetPageViewTotals", func() error {
+		return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '"+viewTotalsStatementTimeout+"'"); err != nil {
+				return fmt.Errorf("set statement_timeout: %w", err)
+			}
+			return publishViewTotals(ctx, db.New(tx), c, time.Now)
+		})
 	})
 	if err != nil {
 		log.Printf("rollup-stats: view totals not published, keeping the previous snapshot: %v", err)
