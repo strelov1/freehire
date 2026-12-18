@@ -196,17 +196,21 @@ WHERE u.id = $1;
 -- name: ListSubscriptionDeliveryStats :many
 -- Per subscription of one account: how many matches still wait to be delivered and when
 -- one was last delivered. "Pending" is the claim's own predicate (not notified, failed or
--- expired), so the figure is what the next digest will draw from. A subscription with no
--- match yet has no row; the caller reads that as zero and never.
-SELECT m.subscription_id,
-       count(*) FILTER (WHERE m.notified_at IS NULL AND m.failed_at IS NULL AND m.expired_at IS NULL
-                        AND m.query_revision = ss.query_revision) AS pending,
-       max(m.notified_at)::timestamptz AS last_delivered_at
-FROM subscription_matches m
-JOIN subscriptions s ON s.id = m.subscription_id
+-- expired), so the figure is what the next digest will draw from. The last delivery is the
+-- later of the newest notified match and last_digest_sent_at, because the ledger sweep
+-- (SweepUnlistedJobMatches) deletes the rows of postings that left the listing: every match
+-- a subscription was sent can be gone while the send itself stays true. An `instant`
+-- subscription never stamps last_digest_sent_at, so for it this is the newest notified row
+-- still held. A subscription with neither reads as zero and never.
+SELECT s.id AS subscription_id,
+       count(m.job_id) FILTER (WHERE m.notified_at IS NULL AND m.failed_at IS NULL AND m.expired_at IS NULL
+                               AND m.query_revision = ss.query_revision) AS pending,
+       GREATEST(max(m.notified_at), s.last_digest_sent_at)::timestamptz AS last_delivered_at
+FROM subscriptions s
 JOIN saved_searches ss ON ss.id = s.saved_search_id
+LEFT JOIN subscription_matches m ON m.subscription_id = s.id
 WHERE s.user_id = $1
-GROUP BY m.subscription_id;
+GROUP BY s.id;
 
 -- name: ListSubscriptionUpdates :many
 -- The postings the notify worker matched to one account's subscriptions since a moment,

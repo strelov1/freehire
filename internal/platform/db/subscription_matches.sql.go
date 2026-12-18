@@ -375,3 +375,124 @@ func (q *Queries) MarkCoveredMatchesNotified(ctx context.Context, arg MarkCovere
 	}
 	return result.RowsAffected(), nil
 }
+
+const sweepUnlistedJobMatches = `-- name: SweepUnlistedJobMatches :one
+WITH pos AS (
+    SELECT COALESCE(
+        (SELECT c.after_id FROM job_change_cursors c WHERE c.reader = 'sweep-subscription-matches'),
+        0)::bigint AS after_id
+),
+scanned AS MATERIALIZED (
+    SELECT e.id, e.job_id, e.kind, e.at
+    FROM job_changes e
+    WHERE e.id > (SELECT after_id FROM pos)
+    ORDER BY e.id
+    LIMIT $1::int
+),
+ripe AS MATERIALIZED (
+    SELECT s.id, s.job_id, s.kind
+    FROM scanned s
+    WHERE s.id < COALESCE(
+        (SELECT min(f.id) FROM scanned f
+         WHERE f.at > now() - make_interval(secs => $2::int)),
+        9223372036854775807)
+),
+unlisted AS MATERIALIZED (
+    SELECT DISTINCT r.job_id
+    FROM ripe r
+    JOIN jobs j ON j.id = r.job_id
+    WHERE r.kind = 'closed'
+      AND NOT (j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private)
+      AND NOT EXISTS (SELECT 1 FROM job_changes l WHERE l.job_id = r.job_id AND l.id > r.id)
+),
+doomed AS MATERIALIZED (
+    SELECT m.subscription_id, m.job_id
+    FROM subscription_matches m
+    WHERE m.job_id = ANY (ARRAY(SELECT u.job_id FROM unlisted u))
+      AND (m.notified_at IS NOT NULL
+           OR m.failed_at IS NOT NULL
+           OR m.expired_at IS NOT NULL
+           OR m.claimed_at IS NULL
+           OR m.claimed_at < now() - make_interval(secs => $3::int))
+    LIMIT $4::int
+),
+deleted AS (
+    DELETE FROM subscription_matches m
+    USING doomed d
+    WHERE m.subscription_id = d.subscription_id AND m.job_id = d.job_id
+    RETURNING 1
+),
+moved AS (
+    INSERT INTO job_change_cursors AS c (reader, after_id)
+    SELECT 'sweep-subscription-matches', max(r.id)
+    FROM ripe r
+    HAVING count(*) > 0 AND (SELECT count(*) FROM doomed) < $4::int
+    ON CONFLICT (reader) DO UPDATE
+    SET after_id = GREATEST(c.after_id, EXCLUDED.after_id), updated_at = now()
+    RETURNING c.after_id
+)
+SELECT
+    (SELECT count(*) FROM ripe)::bigint AS ripe,
+    (SELECT count(*) FROM unlisted)::bigint AS jobs,
+    (SELECT count(*) FROM deleted)::bigint AS deleted,
+    EXISTS (SELECT 1 FROM moved) AS advanced,
+    COALESCE((SELECT after_id FROM moved), (SELECT after_id FROM pos))::bigint AS after_id
+`
+
+type SweepUnlistedJobMatchesParams struct {
+	ScanEntries  int32 `json:"scan_entries"`
+	GraceSeconds int32 `json:"grace_seconds"`
+	LeaseSeconds int32 `json:"lease_seconds"`
+	MaxRows      int32 `json:"max_rows"`
+}
+
+type SweepUnlistedJobMatchesRow struct {
+	Ripe     int64 `json:"ripe"`
+	Jobs     int64 `json:"jobs"`
+	Deleted  int64 `json:"deleted"`
+	Advanced bool  `json:"advanced"`
+	AfterID  int64 `json:"after_id"`
+}
+
+// Delete the ledger rows of postings that left the listing at least grace_seconds ago and
+// have not come back. The departures come from job_changes (0264), read in id order after
+// the sweep's cursor in job_change_cursors, so the work follows the closings rather than the
+// size of the ledger. cmd/sweep-subscription-matches runs it in a loop
+// (notify.SweepUnlistedMatches); docs/agents/notifications/ledger.md has the reasoning.
+//
+// Why such a row can go: the ledger exists so a re-scan of the newest postings does not
+// record one twice, and the matcher only ever sees listed postings. Every search it runs is
+// filtered to open, canonical ones (search.withOpenJobs), and a private posting is never
+// indexed. Expiry took a departed posting's undelivered matches out of the pending set long
+// before the grace period ends, so what is left is history nobody reads.
+//
+// One statement reads the next scan_entries entries after the cursor and keeps the prefix
+// older than the grace period. A 'closed' entry in it counts when it is still the posting's
+// latest (entries for one posting alternate, so a later one means it came back) and the
+// jobs row agrees that it is not listed. It deletes at most max_rows of those postings'
+// rows, leaving alone a row leased to an in-flight send, and moves the cursor past the
+// prefix only when it found fewer than max_rows: otherwise the next statement reads the same
+// window again, so a posting with many rows is drained in several short statements, never
+// skipped.
+//
+// A plain DELETE, not SKIP LOCKED: a row stepped over while the cursor moved on would stay
+// forever. These rows are delivered, failed or expired, so nothing holds them for long.
+// at follows id closely but not exactly, so the prefix ends at the first entry inside the
+// grace period, and everything from it on waits for a later run.
+func (q *Queries) SweepUnlistedJobMatches(ctx context.Context, arg SweepUnlistedJobMatchesParams) (SweepUnlistedJobMatchesRow, error) {
+	row := q.db.QueryRow(ctx, sweepUnlistedJobMatches,
+		arg.ScanEntries,
+		arg.GraceSeconds,
+		arg.LeaseSeconds,
+		arg.MaxRows,
+	)
+	var i SweepUnlistedJobMatchesRow
+	err := row.Scan(
+		&i.Ripe,
+		&i.Jobs,
+		&i.Deleted,
+		&i.Advanced,
+		&i.AfterID,
+	)
+	return i, err
+}
