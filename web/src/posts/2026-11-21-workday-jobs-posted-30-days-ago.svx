@@ -43,9 +43,9 @@ Of the **1,295,156** Workday postings we saw come down since June, half were gon
 their first week, and 19% stayed up three months or more.
 
 That is slower than the market: across all sources, half of closed postings were gone
-within 32 days ([more on that here](/blog/2026-11-18-how-long-job-postings-really-stay-up)). Workday
-is used mostly by large employers, and they tend to hire slowly: more approvals, more
-interview rounds, and more postings kept open to fill the same role many times over.
+within 32 days. Workday is used mostly by large employers, and they tend to hire slowly:
+more approvals, more interview rounds, and more postings kept open to fill the same role
+many times over.
 
 Those two numbers explain each other. A posting that closes in a month is on the board for a
 month; one that stays up for a year is there every day of that year. So the board fills up
@@ -91,7 +91,7 @@ those apart from the ones that simply leave pay out.
 
 Workday postings follow the working week more strictly than most: Tuesday gets 20.7% of
 them, Wednesday 20.3%, Friday 17.6%, and each weekend day about 1%, against 3% across the
-market. Tuesday is the busiest day across the market too ([the full breakdown](/blog/2026-11-19-which-day-are-jobs-posted)).
+market. Tuesday is the busiest day across the market too.
 
 ## What it means for your search
 
