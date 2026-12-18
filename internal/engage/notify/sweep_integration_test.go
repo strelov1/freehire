@@ -369,3 +369,19 @@ func TestSweepRemovesTheKeptTimeOfADeletedSubscription(t *testing.T) {
 		t.Errorf("kept times for %v, want only subscription %d", left, stays)
 	}
 }
+
+// The orphan cleanup deletes at most the rows it is given, so a run's row cap holds for it too.
+func TestDeleteOrphanSweptDeliveriesStopsAtItsLimit(t *testing.T) {
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+	ctx := context.Background()
+	// Ids no subscription has: the sequence's far end is never reached by a test database.
+	execSweepSQL(t, pool, `INSERT INTO subscription_swept_deliveries (subscription_id, last_notified_at)
+		SELECT -g, now() FROM generate_series(1, 3) g`)
+	for _, want := range []int64{2, 1, 0} {
+		got, err := q.DeleteOrphanSweptDeliveries(ctx, 2)
+		if err != nil || got != want {
+			t.Fatalf("cleanup with limit 2 = %d, %v; want %d", got, err, want)
+		}
+	}
+}

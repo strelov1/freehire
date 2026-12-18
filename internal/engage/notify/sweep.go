@@ -28,7 +28,7 @@ const sweepGraceMargin = 24 * time.Hour
 // times it kept for subscriptions deleted since.
 type SweepStore interface {
 	SweepUnlistedJobMatches(ctx context.Context, arg db.SweepUnlistedJobMatchesParams) (db.SweepUnlistedJobMatchesRow, error)
-	DeleteOrphanSweptDeliveries(ctx context.Context) (int64, error)
+	DeleteOrphanSweptDeliveries(ctx context.Context, maxRows int32) (int64, error)
 }
 
 // SweepConfig bounds one run of the ledger sweep.
@@ -38,7 +38,8 @@ type SweepConfig struct {
 	// posting that was never delivered has expired, and every send of one has finished, by
 	// then: the sweep removes only history.
 	Grace time.Duration
-	// MaxRows caps the rows one run deletes, which is what bounds the WAL a run writes.
+	// MaxRows caps the rows one run deletes, ledger rows and the kept delivery times of
+	// deleted subscriptions together, which is what bounds the WAL a run writes.
 	MaxRows int
 	// MaxDuration ends a run once it has run this long: no statement starts after it, and
 	// one still running is cancelled (its work rolls back; the next run redoes it).
@@ -58,7 +59,8 @@ type SweepStats struct {
 	Held bool
 	// Cursor is the job_changes id the sweep has finished up to.
 	Cursor int64
-	// Orphans counts the kept delivery times of deleted subscriptions the run removed.
+	// Orphans counts the kept delivery times of deleted subscriptions the run removed; they
+	// count against the run's row cap along with Deleted.
 	Orphans int64
 }
 
@@ -88,21 +90,28 @@ func SweepUnlistedMatches(ctx context.Context, store SweepStore, cfg SweepConfig
 	cutByDeadline := func() bool { return ctx.Err() == nil && runCtx.Err() != nil }
 	// First the delivery times kept for subscriptions deleted since the last run: deleting an
 	// alert or an account relies on this to remove them (migration 0354 has no foreign key).
-	orphans, err := store.DeleteOrphanSweptDeliveries(runCtx)
-	if err != nil {
-		if cutByDeadline() {
-			return st, nil
+	// They spend the run's row budget like the ledger rows; what is left of it goes to the sweep.
+	for st.Orphans < int64(cfg.MaxRows) {
+		limit := int32(min(sweepStatementRows, int64(cfg.MaxRows)-st.Orphans)) //nolint:gosec // at most sweepStatementRows
+		n, err := store.DeleteOrphanSweptDeliveries(runCtx, limit)
+		if err != nil {
+			if cutByDeadline() {
+				return st, nil
+			}
+			return st, err
 		}
-		return st, err
+		st.Orphans += n
+		if n < int64(limit) {
+			break
+		}
 	}
-	st.Orphans = orphans
 	arg := db.SweepUnlistedJobMatchesParams{
 		ScanEntries:  sweepScanEntries,
 		GraceSeconds: int32(cfg.Grace / time.Second), //nolint:gosec // range checked above
 		LeaseSeconds: defaults.LeaseSeconds,
 	}
-	for st.Deleted < int64(cfg.MaxRows) && runCtx.Err() == nil {
-		arg.MaxRows = int32(min(sweepStatementRows, int64(cfg.MaxRows)-st.Deleted)) //nolint:gosec // at most sweepStatementRows
+	for st.Orphans+st.Deleted < int64(cfg.MaxRows) && runCtx.Err() == nil {
+		arg.MaxRows = int32(min(sweepStatementRows, int64(cfg.MaxRows)-st.Orphans-st.Deleted)) //nolint:gosec // at most sweepStatementRows
 		res, err := store.SweepUnlistedJobMatches(runCtx, arg)
 		if err != nil {
 			if cutByDeadline() {
