@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ArrowRight, SquarePen } from '@lucide/svelte';
+  import { ArrowRight, Info, SquarePen } from '@lucide/svelte';
   import JobActionStrip from './JobActionStrip.svelte';
   import JobAutoApplyButton from './JobAutoApplyButton.svelte';
   import JobSaveButton from './JobSaveButton.svelte';
@@ -14,6 +14,7 @@
   import { ensureAppliedCompaniesLoaded, hasAppliedToCompany } from '#lib/appliedCompanies.svelte.js';
   import { track } from '#lib/analytics.js';
   import { foreignContentLang } from '#lib/seo.js';
+  import { isTalentNetworkJob } from '#lib/talentNetworks.js';
   import type { Display } from '#lib/generated/contracts.js';
   import type { Job } from '#lib/types.js';
   import { profileStore } from '#lib/profile.svelte.js';
@@ -357,6 +358,17 @@
     <JobTitle title={job.title} lang={contentLang} {applied} {appliedToCompany} />
 
     <JobClosedNotice {job} {hasSimilar} />
+
+    <!-- Where the posting comes from, as a plain fact (see talentNetworks.ts). -->
+    {#if isTalentNetworkJob(job)}
+      <p class="flex items-start gap-2 text-sm text-muted-foreground">
+        <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          This posting comes from a talent network: people apply to join its pool, and it matches its members to client
+          work.
+        </span>
+      </p>
+    {/if}
 
     <!-- The CTAs take a row of their own under the title rather than riding its right
          edge: the title is the longest string on the page and the buttons are the widest

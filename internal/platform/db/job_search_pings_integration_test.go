@@ -24,7 +24,8 @@ func TestListJobsToPingTiersPartitionTheIndexedCatalogue(t *testing.T) {
 		externalID string
 		set        string // SQL applied to the row after insert
 	}{
-		{"tech", "is_tech = true, category = 'backend'"},
+		// Another collection's tag leaves a posting in; only talent-networks takes it out.
+		{"tech", "is_tech = true, category = 'backend', collections = '{yc}'"},
 		{"tech-uncategorised", "is_tech = true, category = ''"},
 		{"nurse", "is_tech = false, category = 'healthcare'"},
 		{"unknown-tech-signal", "is_tech = NULL, category = 'retail'"},
@@ -36,6 +37,10 @@ func TestListJobsToPingTiersPartitionTheIndexedCatalogue(t *testing.T) {
 		{"no-body", "is_tech = false, category = 'retail', description = ''"},
 		{"private", "is_tech = true, category = 'backend', is_private = true"},
 		{"closed", "is_tech = false, category = 'retail', closed_at = now()"},
+		// Excluded from both tiers: a talent network's posting, which the job page marks
+		// noindex and the sitemap leaves out.
+		{"talent-network", "is_tech = true, category = 'backend', collections = '{yc,talent-networks}'"},
+		{"talent-network-non-tech", "is_tech = false, category = 'retail', collections = '{talent-networks}'"},
 	}
 	ids := map[string]int64{}
 	for _, f := range fixtures {
