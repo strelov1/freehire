@@ -16,21 +16,25 @@ type fakeSweepStore struct {
 	errAt   int // 1-based call that fails; 0 never
 	calls   []db.SweepUnlistedJobMatchesParams
 
-	orphans      int64
+	orphans      int64 // kept delivery times left to remove
+	orphanLimits []int32
 	orphanErr    error
 	orphanBlocks bool // the cleanup waits until its context ends
 	orphanCalls  int
 	callsAtClean int // statements run before the cleanup
 }
 
-func (f *fakeSweepStore) DeleteOrphanSweptDeliveries(ctx context.Context) (int64, error) {
+func (f *fakeSweepStore) DeleteOrphanSweptDeliveries(ctx context.Context, maxRows int32) (int64, error) {
 	f.orphanCalls++
+	f.orphanLimits = append(f.orphanLimits, maxRows)
 	f.callsAtClean = len(f.calls)
 	if f.orphanBlocks {
 		<-ctx.Done()
 		return 0, ctx.Err()
 	}
-	return f.orphans, f.orphanErr
+	n := min(f.orphans, int64(maxRows))
+	f.orphans -= n
+	return n, f.orphanErr
 }
 
 func (f *fakeSweepStore) SweepUnlistedJobMatches(ctx context.Context, arg db.SweepUnlistedJobMatchesParams) (db.SweepUnlistedJobMatchesRow, error) {
@@ -202,6 +206,34 @@ func TestSweepRemovesOrphanedDeliveryTimesFirst(t *testing.T) {
 	broken := &fakeSweepStore{orphanErr: errors.New("boom")}
 	if _, err := SweepUnlistedMatches(context.Background(), broken, sweepConfig()); err == nil || len(broken.calls) != 0 {
 		t.Errorf("err=%v statements=%d, want the cleanup's error and no statement", err, len(broken.calls))
+	}
+}
+
+// The orphan cleanup spends the run's row budget: orphans and swept rows together never pass
+// MaxRows, and orphans that use it all leave the sweep without a statement.
+func TestSweepCountsOrphansAgainstTheRowCap(t *testing.T) {
+	cfg := sweepConfig()
+	cfg.MaxRows = 1
+	f := &fakeSweepStore{orphans: 2, results: []db.SweepUnlistedJobMatchesRow{{Ripe: sweepScanEntries, Deleted: 1, FullBatch: true, AfterID: 1}}}
+	st, err := SweepUnlistedMatches(context.Background(), f, cfg)
+	if err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	if st.Orphans != 1 || st.Deleted != 0 || len(f.calls) != 0 || len(f.orphanLimits) != 1 || f.orphanLimits[0] != 1 {
+		t.Errorf("stats=%+v limits=%v statements=%d, want one orphan removed, no sweep", st, f.orphanLimits, len(f.calls))
+	}
+
+	cfg.MaxRows = sweepStatementRows + 10
+	f = &fakeSweepStore{orphans: sweepStatementRows + 4, results: []db.SweepUnlistedJobMatchesRow{{Ripe: 1, Deleted: 6, AfterID: 1}}}
+	st, err = SweepUnlistedMatches(context.Background(), f, cfg)
+	if err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	if st.Orphans != sweepStatementRows+4 || len(f.calls) != 1 || f.calls[0].MaxRows != 6 {
+		t.Errorf("stats=%+v limits=%v calls=%+v, want the sweep to get the 6 rows left", st, f.orphanLimits, f.calls)
+	}
+	if got := st.Orphans + st.Deleted; got > int64(cfg.MaxRows) {
+		t.Errorf("total deleted %d exceeds MaxRows %d", got, cfg.MaxRows)
 	}
 }
 

@@ -370,9 +370,14 @@ SELECT
     COALESCE((SELECT after_id FROM moved), (SELECT after_id FROM pos))::bigint AS after_id;
 
 -- name: DeleteOrphanSweptDeliveries :execrows
--- Remove the kept delivery times of subscriptions that no longer exist. The table has no
--- foreign key (migration 0354), so deleting an alert or an account leaves its row behind;
--- the sweep runs this once per run, which also catches a time it kept for a subscription
--- deleted while that statement ran.
-DELETE FROM subscription_swept_deliveries w
-WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.id = w.subscription_id);
+-- Remove up to max_rows of the kept delivery times of subscriptions that no longer exist. The
+-- table has no foreign key (migration 0354), so deleting an alert or an account leaves its
+-- row behind; the sweep runs this at the start of each run, in statements of a bounded size,
+-- which also catches a time it kept for a subscription deleted while an earlier one ran.
+DELETE FROM subscription_swept_deliveries
+WHERE subscription_id IN (
+    SELECT w.subscription_id
+    FROM subscription_swept_deliveries w
+    WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.id = w.subscription_id)
+    LIMIT sqlc.arg(max_rows)
+);
