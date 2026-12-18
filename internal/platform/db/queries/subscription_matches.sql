@@ -368,3 +368,11 @@ SELECT
     (SELECT o.full_batch FROM outcome o)::boolean AS full_batch,
     (SELECT o.held FROM outcome o)::boolean AS held,
     COALESCE((SELECT after_id FROM moved), (SELECT after_id FROM pos))::bigint AS after_id;
+
+-- name: DeleteOrphanSweptDeliveries :execrows
+-- Remove the kept delivery times of subscriptions that no longer exist. The table has no
+-- foreign key (migration 0354), so deleting an alert or an account leaves its row behind;
+-- the sweep runs this once per run, which also catches a time it kept for a subscription
+-- deleted while that statement ran.
+DELETE FROM subscription_swept_deliveries w
+WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.id = w.subscription_id);

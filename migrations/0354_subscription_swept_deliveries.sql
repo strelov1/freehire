@@ -9,8 +9,9 @@
 --
 -- Written only by the sweep, one run at a time. No foreign key to subscriptions: a cascade
 -- from deleting an alert or an account would lock this row while the sweep, holding that
--- subscription's ledger rows, waits to write it, and the two could deadlock. A deleted
--- subscription leaves a row that nothing reads (ids are never reused).
+-- subscription's ledger rows, waits to write it, and the two could deadlock. The sweep
+-- removes the row of a deleted subscription on its next run instead
+-- (DeleteOrphanSweptDeliveries).
 CREATE TABLE subscription_swept_deliveries (
     subscription_id  bigint PRIMARY KEY,
     last_notified_at timestamptz NOT NULL

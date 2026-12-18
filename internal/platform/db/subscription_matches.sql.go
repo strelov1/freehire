@@ -217,6 +217,23 @@ func (q *Queries) CountCoveredMatches(ctx context.Context, arg CountCoveredMatch
 	return count, err
 }
 
+const deleteOrphanSweptDeliveries = `-- name: DeleteOrphanSweptDeliveries :execrows
+DELETE FROM subscription_swept_deliveries w
+WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.id = w.subscription_id)
+`
+
+// Remove the kept delivery times of subscriptions that no longer exist. The table has no
+// foreign key (migration 0354), so deleting an alert or an account leaves its row behind;
+// the sweep runs this once per run, which also catches a time it kept for a subscription
+// deleted while that statement ran.
+func (q *Queries) DeleteOrphanSweptDeliveries(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOrphanSweptDeliveries)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const expireStaleSubscriptionMatches = `-- name: ExpireStaleSubscriptionMatches :one
 WITH scanned AS (
     SELECT m.subscription_id, m.job_id, m.matched_at, m.claimed_at, m.query_revision
