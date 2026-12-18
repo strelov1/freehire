@@ -164,7 +164,7 @@ describe('siteOrganizationJsonLd', () => {
 
   it('tells freehire apart from freehire.org, as the /about FAQ does', () => {
     expect(ld.disambiguatingDescription).toContain('Not affiliated with freehire.org');
-    expect(HOME_FAQ.some((f) => f.question.includes('freehire.org'))).toBe(true);
+    expect(HOME_FAQ.map((f) => f.question)).toContain('Is freehire related to freehire.org?');
   });
 });
 
