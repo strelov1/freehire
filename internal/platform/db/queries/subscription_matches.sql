@@ -257,13 +257,13 @@ WHERE s.id = m.subscription_id
 -- Why such a row can go: the ledger exists so a re-scan of the newest postings does not
 -- record one twice, and the matcher only ever sees listed postings. Every search it runs is
 -- filtered to open, canonical ones (search.withOpenJobs), and a private posting is never
--- indexed. The caller's grace is at least notify's freshness window, so expiry has taken a
--- departed posting's undelivered matches out of the pending set before they qualify, so
--- what is left is history. The one fact in it that is still read, when a subscription last
--- delivered, is kept: the newest notified_at among the deleted rows goes to
--- subscription_swept_deliveries per subscription, in this same statement, for
--- ListSubscriptionDeliveryStats. A failed row stays, as the dead-letter record an operator
--- reads (attempts, failed_at, last_error).
+-- indexed. The caller's grace is at least notify's freshness window and a day: by then
+-- expiry has taken a departed posting's undelivered matches out of the pending set, and a
+-- send of one has finished, so what is left is history. The one fact in it that is still
+-- read, when a subscription last delivered, is kept: the newest notified_at among the
+-- deleted rows goes to subscription_swept_deliveries per subscription, in this same
+-- statement, for ListSubscriptionDeliveryStats. A failed row stays, as the dead-letter
+-- record an operator reads (attempts, failed_at, last_error).
 --
 -- One statement reads the next scan_entries entries after the cursor and keeps the prefix
 -- older than the grace period. A 'closed' entry in it counts when it is still the posting's

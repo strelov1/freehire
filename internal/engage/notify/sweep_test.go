@@ -18,13 +18,18 @@ type fakeSweepStore struct {
 
 	orphans      int64
 	orphanErr    error
+	orphanBlocks bool // the cleanup waits until its context ends
 	orphanCalls  int
 	callsAtClean int // statements run before the cleanup
 }
 
-func (f *fakeSweepStore) DeleteOrphanSweptDeliveries(context.Context) (int64, error) {
+func (f *fakeSweepStore) DeleteOrphanSweptDeliveries(ctx context.Context) (int64, error) {
 	f.orphanCalls++
 	f.callsAtClean = len(f.calls)
+	if f.orphanBlocks {
+		<-ctx.Done()
+		return 0, ctx.Err()
+	}
 	return f.orphans, f.orphanErr
 }
 
@@ -159,6 +164,13 @@ func TestSweepCancelsAStatementBlockedPastTheDeadline(t *testing.T) {
 	if len(f.calls) != 2 || st.Statements != 1 || st.Deleted != 7 || st.Cursor != 9 || st.CaughtUp {
 		t.Errorf("calls=%d stats=%+v, want the first statement's progress and the second cut", len(f.calls), st)
 	}
+
+	// The cleanup that opens the run is under the same deadline.
+	blocked := &fakeSweepStore{orphanBlocks: true}
+	if st, err := SweepUnlistedMatches(context.Background(), blocked, cfg); err != nil || len(blocked.calls) != 0 {
+		t.Errorf("blocked cleanup: err=%v statements=%d stats=%+v, want a bounded stop before any statement",
+			err, len(blocked.calls), st)
+	}
 }
 
 // A run cancelled from outside (SIGTERM) is an error, not a bounded stop.
@@ -208,12 +220,14 @@ func TestSweepReturnsTheErrorWithItsProgress(t *testing.T) {
 	}
 }
 
-// A grace shorter than notify's freshness window (it could delete a match notify may still
-// deliver), one too large for SQL, or no row budget is refused before any statement runs.
+// A grace shorter than notify's freshness window and a day (it could delete a match notify
+// may still deliver, or one a late send is about to stamp), one too large for SQL, or no row
+// budget is refused before any statement runs.
 func TestSweepRefusesABadConfig(t *testing.T) {
 	for name, cfg := range map[string]SweepConfig{
 		"zero grace":        {Grace: 0, MaxRows: 10, MaxDuration: time.Minute},
-		"under freshness":   {Grace: DefaultConfig().FreshnessWindow - time.Second, MaxRows: 10, MaxDuration: time.Minute},
+		"freshness only":    {Grace: DefaultConfig().FreshnessWindow, MaxRows: 10, MaxDuration: time.Minute},
+		"under the margin":  {Grace: DefaultConfig().FreshnessWindow + sweepGraceMargin - time.Second, MaxRows: 10, MaxDuration: time.Minute},
 		"huge grace":        {Grace: 100 * 365 * 24 * time.Hour, MaxRows: 10, MaxDuration: time.Minute},
 		"no max rows":       {Grace: 7 * 24 * time.Hour, MaxRows: 0, MaxDuration: time.Minute},
 		"negative max rows": {Grace: 7 * 24 * time.Hour, MaxRows: -1, MaxDuration: time.Minute},
