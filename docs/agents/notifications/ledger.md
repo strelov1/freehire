@@ -95,11 +95,15 @@ Part of [notifications](../notifications.md): what makes matching idempotent, ho
   still reaches it: it was created after the subscription's `start_at` and is either among
   the `MatchLimit` newest hits of its search or inside the paging back to the previous
   search. And a posting that left before `job_changes` began, and never changed since, has no
-  `closed` entry, so its rows stay. Two readers do not depend on the swept rows.
-  `ListSubscriptionDeliveryStats` takes the last delivery from `subscriptions.last_delivered_at`
-  (stamped on every send, `instant` included) and `last_digest_sent_at` as well as the newest
-  notified row. `ListSubscriptionUpdates` applies the same listing rule (closed, duplicate,
-  private), so a swept row is one it already leaves out, unless its posting comes back.
+  `closed` entry, so its rows stay. Two readers do not depend on the swept rows. The same
+  statement keeps the newest `notified_at` of the rows it deletes, per subscription, in
+  `subscription_swept_deliveries` (only the sweep writes it, so it waits on no one; no foreign
+  key, so an alert or account deletion cannot deadlock with it), and
+  `ListSubscriptionDeliveryStats` reads the last delivery from there as well as from the
+  ledger: no send is lost, not one from before the sweep and not an `instant` one, which
+  stamps nothing on the subscription. `ListSubscriptionUpdates` applies the same listing rule
+  (closed, duplicate, private), so a swept row is one it already leaves out, unless its
+  posting comes back.
 
 - **A subscription digest is recorded BEFORE it is sent** (`RecordNotification` is `:one`), so
   the message can link to its own `/my/notifications/<id>/jobs`. A failed send withdraws the row

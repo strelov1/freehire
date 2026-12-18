@@ -2196,7 +2196,6 @@ type Subscription struct {
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	LastDigestSentAt pgtype.Timestamptz `json:"last_digest_sent_at"`
 	LastSearchedAt   pgtype.Timestamptz `json:"last_searched_at"`
-	LastDeliveredAt  pgtype.Timestamptz `json:"last_delivered_at"`
 }
 
 type SubscriptionMatch struct {
@@ -2210,6 +2209,11 @@ type SubscriptionMatch struct {
 	LastError      string             `json:"last_error"`
 	ExpiredAt      pgtype.Timestamptz `json:"expired_at"`
 	QueryRevision  int32              `json:"query_revision"`
+}
+
+type SubscriptionSweptDelivery struct {
+	SubscriptionID int64              `json:"subscription_id"`
+	LastNotifiedAt pgtype.Timestamptz `json:"last_notified_at"`
 }
 
 type TelegramChannel struct {

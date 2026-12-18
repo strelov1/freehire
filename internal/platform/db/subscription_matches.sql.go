@@ -425,7 +425,17 @@ deleted AS (
       AND NOT (m.notified_at IS NULL AND m.expired_at IS NULL
                AND m.claimed_at IS NOT NULL
                AND m.claimed_at >= now() - make_interval(secs => $3::int))
-    RETURNING 1
+    RETURNING m.subscription_id, m.notified_at
+),
+kept AS (
+    INSERT INTO subscription_swept_deliveries AS k (subscription_id, last_notified_at)
+    SELECT d.subscription_id, max(d.notified_at)
+    FROM deleted d
+    WHERE d.notified_at IS NOT NULL
+    GROUP BY d.subscription_id
+    ON CONFLICT (subscription_id) DO UPDATE
+    SET last_notified_at = EXCLUDED.last_notified_at
+    WHERE EXCLUDED.last_notified_at > k.last_notified_at
 ),
 outcome AS (
     SELECT count(*) >= $4::int AS full_batch,
@@ -477,9 +487,12 @@ type SweepUnlistedJobMatchesRow struct {
 // record one twice, and the matcher only ever sees listed postings. Every search it runs is
 // filtered to open, canonical ones (search.withOpenJobs), and a private posting is never
 // indexed. The caller's grace is at least notify's freshness window, so expiry has taken a
-// departed posting's undelivered matches out of the pending set before they qualify: what
-// is left is history nobody reads. A failed row stays, as the dead-letter record an
-// operator reads (attempts, failed_at, last_error).
+// departed posting's undelivered matches out of the pending set before they qualify, so
+// what is left is history. The one fact in it that is still read, when a subscription last
+// delivered, is kept: the newest notified_at among the deleted rows goes to
+// subscription_swept_deliveries per subscription, in this same statement, for
+// ListSubscriptionDeliveryStats. A failed row stays, as the dead-letter record an operator
+// reads (attempts, failed_at, last_error).
 //
 // One statement reads the next scan_entries entries after the cursor and keeps the prefix
 // older than the grace period. A 'closed' entry in it counts when it is still the posting's
@@ -500,6 +513,8 @@ type SweepUnlistedJobMatchesRow struct {
 // The lease and the failure are checked again on the row being deleted: PostgreSQL
 // re-evaluates this WHERE on a row that changed after the snapshot, so a send that took the
 // row in between keeps it.
+// Committed with the delete or not at all. Only the sweep writes this table, so it waits on
+// no one; a value only moves forward.
 func (q *Queries) SweepUnlistedJobMatches(ctx context.Context, arg SweepUnlistedJobMatchesParams) (SweepUnlistedJobMatchesRow, error) {
 	row := q.db.QueryRow(ctx, sweepUnlistedJobMatches,
 		arg.ScanEntries,

@@ -16,7 +16,7 @@ INSERT INTO subscriptions (user_id, saved_search_id, channel, destination)
 SELECT ss.user_id, ss.id, $1, $2
 FROM saved_searches ss
 WHERE ss.id = $3 AND ss.user_id = $4
-RETURNING id, user_id, saved_search_id, channel, destination, active, start_at, created_at, last_digest_sent_at, last_searched_at, last_delivered_at
+RETURNING id, user_id, saved_search_id, channel, destination, active, start_at, created_at, last_digest_sent_at, last_searched_at
 `
 
 type CreateSubscriptionParams struct {
@@ -50,7 +50,6 @@ func (q *Queries) CreateSubscription(ctx context.Context, arg CreateSubscription
 		&i.CreatedAt,
 		&i.LastDigestSentAt,
 		&i.LastSearchedAt,
-		&i.LastDeliveredAt,
 	)
 	return i, err
 }
@@ -294,10 +293,11 @@ const listSubscriptionDeliveryStats = `-- name: ListSubscriptionDeliveryStats :m
 SELECT s.id AS subscription_id,
        count(m.job_id) FILTER (WHERE m.notified_at IS NULL AND m.failed_at IS NULL AND m.expired_at IS NULL
                                AND m.query_revision = ss.query_revision) AS pending,
-       GREATEST(max(m.notified_at), s.last_delivered_at, s.last_digest_sent_at)::timestamptz AS last_delivered_at
+       GREATEST(max(m.notified_at), max(w.last_notified_at))::timestamptz AS last_delivered_at
 FROM subscriptions s
 JOIN saved_searches ss ON ss.id = s.saved_search_id
 LEFT JOIN subscription_matches m ON m.subscription_id = s.id
+LEFT JOIN subscription_swept_deliveries w ON w.subscription_id = s.id
 WHERE s.user_id = $1
 GROUP BY s.id
 `
@@ -311,11 +311,10 @@ type ListSubscriptionDeliveryStatsRow struct {
 // Per subscription of one account: how many matches still wait to be delivered and when
 // one was last delivered. "Pending" is the claim's own predicate (not notified, failed or
 // expired), so the figure is what the next digest will draw from. The last delivery is the
-// latest of the newest notified match, last_delivered_at (stamped on every send) and
-// last_digest_sent_at (sends from before last_delivered_at existed), because the ledger
-// sweep (SweepUnlistedJobMatches) deletes the rows of postings that left the listing: every
-// match a subscription was sent can be gone while the send itself stays true. A
-// subscription with none of them reads as zero and never.
+// newest notified_at, whether its row is still in the ledger or the ledger sweep
+// (SweepUnlistedJobMatches) deleted it and kept the time in subscription_swept_deliveries:
+// every match a subscription was sent can be gone while the send itself stays true. A
+// subscription with neither reads as zero and never.
 func (q *Queries) ListSubscriptionDeliveryStats(ctx context.Context, userID int64) ([]ListSubscriptionDeliveryStatsRow, error) {
 	rows, err := q.db.Query(ctx, listSubscriptionDeliveryStats, userID)
 	if err != nil {
@@ -420,7 +419,7 @@ func (q *Queries) ListSubscriptionUpdates(ctx context.Context, arg ListSubscript
 }
 
 const listSubscriptions = `-- name: ListSubscriptions :many
-SELECT s.id, s.user_id, s.saved_search_id, s.channel, s.destination, s.active, s.start_at, s.created_at, s.last_digest_sent_at, s.last_searched_at, s.last_delivered_at, ss.name AS saved_search_name, ss.query AS saved_search_query
+SELECT s.id, s.user_id, s.saved_search_id, s.channel, s.destination, s.active, s.start_at, s.created_at, s.last_digest_sent_at, s.last_searched_at, ss.name AS saved_search_name, ss.query AS saved_search_query
 FROM subscriptions s
 JOIN saved_searches ss ON ss.id = s.saved_search_id
 WHERE s.user_id = $1
@@ -438,7 +437,6 @@ type ListSubscriptionsRow struct {
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	LastDigestSentAt pgtype.Timestamptz `json:"last_digest_sent_at"`
 	LastSearchedAt   pgtype.Timestamptz `json:"last_searched_at"`
-	LastDeliveredAt  pgtype.Timestamptz `json:"last_delivered_at"`
 	SavedSearchName  string             `json:"saved_search_name"`
 	SavedSearchQuery string             `json:"saved_search_query"`
 }
@@ -465,7 +463,6 @@ func (q *Queries) ListSubscriptions(ctx context.Context, userID int64) ([]ListSu
 			&i.CreatedAt,
 			&i.LastDigestSentAt,
 			&i.LastSearchedAt,
-			&i.LastDeliveredAt,
 			&i.SavedSearchName,
 			&i.SavedSearchQuery,
 		); err != nil {
@@ -602,7 +599,7 @@ const setSubscriptionActive = `-- name: SetSubscriptionActive :one
 UPDATE subscriptions
 SET active = $1
 WHERE id = $2 AND user_id = $3
-RETURNING id, user_id, saved_search_id, channel, destination, active, start_at, created_at, last_digest_sent_at, last_searched_at, last_delivered_at
+RETURNING id, user_id, saved_search_id, channel, destination, active, start_at, created_at, last_digest_sent_at, last_searched_at
 `
 
 type SetSubscriptionActiveParams struct {
@@ -627,7 +624,6 @@ func (q *Queries) SetSubscriptionActive(ctx context.Context, arg SetSubscription
 		&i.CreatedAt,
 		&i.LastDigestSentAt,
 		&i.LastSearchedAt,
-		&i.LastDeliveredAt,
 	)
 	return i, err
 }
