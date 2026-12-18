@@ -43,15 +43,24 @@ company_upsert AS (
     INSERT INTO companies (slug, name)
     SELECT sqlc.arg(company_slug), sqlc.arg(company)
     WHERE sqlc.arg(company_slug) <> ''
-    -- The WHERE is what keeps a crawl from rewriting one company row once per posting. Without
-    -- it a board of 5,000 vacancies updated its company 5,000 times per pass: measured on prod
-    -- 2026-08-02, 286M updates against 305k rows, leaving that table 32% dead tuples at 26 KB
-    -- per live row. The guard sits on the UPDATE branch only, so a new company is still created.
-    -- companies.updated_at is also served as a hiring company's sitemap <lastmod>, so this stops
-    -- it claiming every company changed on every crawl.
+    -- The NOT EXISTS keeps a crawl from touching its company row once per posting. It sits
+    -- outside the ON CONFLICT because ON CONFLICT DO UPDATE locks the existing row even when
+    -- its own WHERE rejects the update, and holds that lock until the posting's transaction
+    -- commits (dedup lookups included). Guarded only there, every write of a big employer's
+    -- postings queued on one company row: prod 2026-12-17, UpsertJob averaged 350-470 ms,
+    -- mostly Lock:tuple waits on companies. So only a new company or a real rename reaches the
+    -- upsert; the WHERE on the UPDATE stays for a rename to the same name that lands meanwhile.
+    --
+    -- Unguarded, a board of 5,000 vacancies rewrote its company 5,000 times per pass (prod
+    -- 2026-08-02: 286M updates against 305k rows, 32% dead tuples), and companies.updated_at,
+    -- served as a hiring company's sitemap <lastmod>, claimed every company changed each crawl.
     --
     -- Only this copy is guarded. The same CTE in UpsertManualJob and UpdateManualJob fires once
     -- per moderator action, where the write costs nothing worth guarding.
+      AND NOT EXISTS (
+          SELECT 1 FROM companies c
+          WHERE c.slug = sqlc.arg(company_slug) AND c.name IS NOT DISTINCT FROM sqlc.arg(company)
+      )
     ON CONFLICT (slug) DO UPDATE SET
         name       = EXCLUDED.name,
         updated_at = now()
