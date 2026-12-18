@@ -144,9 +144,11 @@ the result as a single-column PDF.
 - **Each job gets its own copy.** Your original CV is not changed.
 - **Cover letters** are drafted in the posting's language from achievements you have
   confirmed.
-- **Auto-apply**, if you want it, sends up to 10 applications a day, only after you approve
-  the tailored CV for each one. When a required question cannot be answered from your
-  profile and history, it stops and hands the application back to you instead of guessing.
+- **Auto-apply**, if you want it, sends up to 10 applications a day. By default, an
+  application whose form asks nothing only you can answer goes out once its tailored CV is
+  ready. If you turn on confirming each application, every one waits for your approval.
+  When a required question cannot be answered from your profile and history, it stops and
+  hands the application back to you instead of guessing.
 
 On the website, Pro costs $9 a month, $22 for three months or $79 a year. You can cancel at
 any time, and there is a 14-day refund. Search, daily job alerts, application tracking and
