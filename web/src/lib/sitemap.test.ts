@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   SITEMAP_CHUNK,
   STATIC_PATHS,
+  atsPagePaths,
   collectionPaths,
   comparePaths,
   contributorPaths,
@@ -106,6 +107,19 @@ describe('comparePaths', () => {
 
   it('stays out of the static paths, so no page is listed twice', () => {
     for (const path of comparePaths()) expect(STATIC_PATHS).not.toContain(path);
+  });
+});
+
+describe('atsPagePaths', () => {
+  it('lists one page per applicant tracking system, under /sources', () => {
+    const paths = atsPagePaths();
+    expect(paths).toContain('/sources/greenhouse');
+    expect(paths).toContain('/sources/smartrecruiters');
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it('stays out of the static paths, so no page is listed twice', () => {
+    for (const path of atsPagePaths()) expect(STATIC_PATHS).not.toContain(path);
   });
 });
 
