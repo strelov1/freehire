@@ -158,6 +158,13 @@ func (c Collection) HandList() bool {
 	return c.Slugs != nil || (c.Dataset != nil && len(c.Dataset.Data) > 0)
 }
 
+// TalentNetworks is the collection of talent networks: companies where people apply to join
+// a pool and are matched to client work. Most of their postings recruit for that pool rather
+// than for a role at the company, so the site keeps listing them but does not offer them to
+// search engines: the job page marks them noindex, and the job sitemap
+// (internal/search/search) and the search-ping query (job_search_pings.sql) leave them out.
+const TalentNetworks = "talent-networks"
+
 // All is the fixed registry, in display order. Adding a collection is one entry here, with a
 // static Slugs list or a Dataset.
 var All = []Collection{
@@ -319,6 +326,13 @@ var All = []Collection{
 		Description: "Open roles at AI-native companies building AI-first products and infrastructure — model and inference APIs, vector databases, and agent/dev tooling.",
 		Kind:        KindEditorial,
 		Slugs:       AINativeSlugs,
+	},
+	{
+		Slug:        TalentNetworks,
+		Title:       "Talent Networks",
+		Description: "Open roles at talent networks: companies where people apply to join a pool and are matched to client work, such as AI training projects.",
+		Kind:        KindEditorial,
+		Dataset:     &Dataset{Data: talentNetworksData, Parse: names(ParseSlugList)},
 	},
 	{
 		Slug:        "uk-skilled-worker-sponsor",
