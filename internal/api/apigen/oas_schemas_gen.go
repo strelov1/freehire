@@ -8048,6 +8048,47 @@ func (s *CreateJobCreated) SetData(val jx.Raw) {
 }
 
 // A single item: `{"data": ...}`.
+type CreateJobRemovalOK struct {
+	Data JobRemovalCheckout `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *CreateJobRemovalOK) GetData() JobRemovalCheckout {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *CreateJobRemovalOK) SetData(val JobRemovalCheckout) {
+	s.Data = val
+}
+
+// CreateJobRemovalOKHeaders wraps CreateJobRemovalOK with response headers.
+type CreateJobRemovalOKHeaders struct {
+	CacheControl string
+	Response     CreateJobRemovalOK
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *CreateJobRemovalOKHeaders) GetCacheControl() string {
+	return s.CacheControl
+}
+
+// GetResponse returns the value of Response.
+func (s *CreateJobRemovalOKHeaders) GetResponse() CreateJobRemovalOK {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *CreateJobRemovalOKHeaders) SetCacheControl(val string) {
+	s.CacheControl = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CreateJobRemovalOKHeaders) SetResponse(val CreateJobRemovalOK) {
+	s.Response = val
+}
+
+// A single item: `{"data": ...}`.
 type CreateJobReportCreated struct {
 	Data JobReport `json:"data"`
 }
@@ -17183,6 +17224,84 @@ func (s *JobFoundPosting) GetPublicSlug() string {
 // SetPublicSlug sets the value of PublicSlug.
 func (s *JobFoundPosting) SetPublicSlug(val string) {
 	s.PublicSlug = val
+}
+
+// Ref: #/components/schemas/JobRemovalCheckout
+type JobRemovalCheckout struct {
+	// Stripe Checkout page to send the browser to.
+	URL string `json:"url"`
+	// The posting it removes, so the page can name it.
+	JobSlug    string `json:"job_slug"`
+	JobTitle   string `json:"job_title"`
+	JobCompany string `json:"job_company"`
+	// What the removal costs, in USD cents.
+	PriceCents int64 `json:"price_cents"`
+}
+
+// GetURL returns the value of URL.
+func (s *JobRemovalCheckout) GetURL() string {
+	return s.URL
+}
+
+// GetJobSlug returns the value of JobSlug.
+func (s *JobRemovalCheckout) GetJobSlug() string {
+	return s.JobSlug
+}
+
+// GetJobTitle returns the value of JobTitle.
+func (s *JobRemovalCheckout) GetJobTitle() string {
+	return s.JobTitle
+}
+
+// GetJobCompany returns the value of JobCompany.
+func (s *JobRemovalCheckout) GetJobCompany() string {
+	return s.JobCompany
+}
+
+// GetPriceCents returns the value of PriceCents.
+func (s *JobRemovalCheckout) GetPriceCents() int64 {
+	return s.PriceCents
+}
+
+// SetURL sets the value of URL.
+func (s *JobRemovalCheckout) SetURL(val string) {
+	s.URL = val
+}
+
+// SetJobSlug sets the value of JobSlug.
+func (s *JobRemovalCheckout) SetJobSlug(val string) {
+	s.JobSlug = val
+}
+
+// SetJobTitle sets the value of JobTitle.
+func (s *JobRemovalCheckout) SetJobTitle(val string) {
+	s.JobTitle = val
+}
+
+// SetJobCompany sets the value of JobCompany.
+func (s *JobRemovalCheckout) SetJobCompany(val string) {
+	s.JobCompany = val
+}
+
+// SetPriceCents sets the value of PriceCents.
+func (s *JobRemovalCheckout) SetPriceCents(val int64) {
+	s.PriceCents = val
+}
+
+// Ref: #/components/schemas/JobRemovalRequest
+type JobRemovalRequest struct {
+	// The posting's freehire URL (`https://freehire.me/jobs/<slug>`) or its slug.
+	Job string `json:"job"`
+}
+
+// GetJob returns the value of Job.
+func (s *JobRemovalRequest) GetJob() string {
+	return s.Job
+}
+
+// SetJob sets the value of Job.
+func (s *JobRemovalRequest) SetJob(val string) {
+	s.Job = val
 }
 
 // Ref: #/components/schemas/JobReport

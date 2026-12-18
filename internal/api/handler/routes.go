@@ -58,6 +58,7 @@ func (a *API) mountRoutes(app *fiber.App, api fiber.Router, mw middleware, contr
 	h.eventsHandlers.register(api, contract)
 	h.companyRelationHandlers.register(api, mw, contract)
 	h.sponsoredHandlers.register(api, mw, contract)
+	h.jobRemovalHandlers.register(api, contract)
 	h.GeoHandlers.Register(api, contract)
 
 	// Saved searches + the public shared-board read (see savedSearchHandlers).
