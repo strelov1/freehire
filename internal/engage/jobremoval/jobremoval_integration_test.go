@@ -86,3 +86,43 @@ func TestRemovePaidJobHidesThePostingOnceAndForGood(t *testing.T) {
 		t.Fatalf("after touch: %q %v", reason, err)
 	}
 }
+
+// Re-posting the same URL by hand (UpsertManualJob, the moderator and employer path) reopens an
+// employer's own delete, but never a paid removal.
+func TestRepostingTheSameURLKeepsAPaidRemovalClosed(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	q := db.New(pool)
+	var user int64
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('mod@example.test') RETURNING id`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	repost := func(url, slug string) (id int64, closed bool, reason string) {
+		t.Helper()
+		id, err := q.UpsertManualJob(ctx, db.UpsertManualJobParams{Source: "manual", ExternalID: url, URL: url,
+			Title: "Engineer", Company: "Acme", CompanySlug: "acme", Description: "Posted by hand.", PublicSlug: slug,
+			CreatedBy: user, UpdatedBy: user})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pool.QueryRow(ctx, `SELECT closed_at IS NOT NULL, closed_reason FROM jobs WHERE id = $1`, id).Scan(&closed, &reason); err != nil {
+			t.Fatal(err)
+		}
+		return id, closed, reason
+	}
+	paid, _, _ := repost("https://example.test/paid", "engineer-acme-paid0001")
+	own, _, _ := repost("https://example.test/own", "engineer-acme-own00001")
+	if err := New(q, nil).RemovePaidJob(ctx, billing.Removal{SessionID: "cs_m", PaymentIntentID: "pi_m", JobID: paid, AmountCents: 10000}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE jobs SET closed_at = now(), closed_reason = 'employer_deleted' WHERE id = $1`, own); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, closed, reason := repost("https://example.test/paid", "engineer-acme-paid0001"); !closed || reason != "employer_deleted" {
+		t.Fatalf("a re-post reopened a paid removal: closed %v, %q", closed, reason)
+	}
+	if _, closed, reason := repost("https://example.test/own", "engineer-acme-own00001"); closed || reason != "" {
+		t.Fatalf("a re-post must reopen an employer's own delete: closed %v, %q", closed, reason)
+	}
+}
