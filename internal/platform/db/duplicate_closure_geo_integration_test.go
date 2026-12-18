@@ -87,7 +87,7 @@ func TestDuplicateClosureGeo_UnionsARoleCluster(t *testing.T) {
 		markDuplicate(t, pool, id, canonID)
 	}
 
-	rows, err := q.DuplicateClosureGeoAll(ctx)
+	rows, err := q.DuplicateClosureGeoAll(ctx, aggregators)
 	if err != nil {
 		t.Fatalf("DuplicateClosureGeoAll: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestDuplicateClosureGeo_CarriesAFuzzySuppressedCity(t *testing.T) {
 	hiddenID, _ := dupOf(t, pool, "cobs-chestermere")
 	markFuzzy(t, q, testCompany, hiddenID, canonID)
 
-	rows, err := q.DuplicateClosureGeoAll(ctx)
+	rows, err := q.DuplicateClosureGeoAll(ctx, aggregators)
 	if err != nil {
 		t.Fatalf("DuplicateClosureGeoAll: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestDuplicateClosureGeo_FollowsAChainAcrossPasses(t *testing.T) {
 	markDuplicate(t, pool, cID, bID)
 	markFuzzy(t, q, testCompany, bID, aID)
 
-	rows, err := q.DuplicateClosureGeoAll(ctx)
+	rows, err := q.DuplicateClosureGeoAll(ctx, aggregators)
 	if err != nil {
 		t.Fatalf("DuplicateClosureGeoAll: %v", err)
 	}
@@ -196,7 +196,7 @@ func TestDuplicateClosureGeo_ExcludesClosedMembers(t *testing.T) {
 	markFuzzy(t, q, testCompany, closedDupID, canonID)
 	closeJob(t, pool, closedDupID)
 
-	rows, err := q.DuplicateClosureGeoAll(ctx)
+	rows, err := q.DuplicateClosureGeoAll(ctx, aggregators)
 	if err != nil {
 		t.Fatalf("DuplicateClosureGeoAll: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestDuplicateClosureGeo_ClosedOwnerIsNotAnOwner(t *testing.T) {
 	markFuzzy(t, q, testCompany, dupID, canonID)
 	closeJob(t, pool, canonID)
 
-	rows, err := q.DuplicateClosureGeoAll(ctx)
+	rows, err := q.DuplicateClosureGeoAll(ctx, aggregators)
 	if err != nil {
 		t.Fatalf("DuplicateClosureGeoAll: %v", err)
 	}
@@ -261,7 +261,7 @@ func TestDuplicateClosureGeo_AClosedIntermediateCutsTheWalk(t *testing.T) {
 	markFuzzy(t, q, testCompany, bID, aID)
 	closeJob(t, pool, bID)
 
-	rows, err := q.DuplicateClosureGeoAll(ctx)
+	rows, err := q.DuplicateClosureGeoAll(ctx, aggregators)
 	if err != nil {
 		t.Fatalf("DuplicateClosureGeoAll: %v", err)
 	}
@@ -287,7 +287,7 @@ func TestDuplicateClosureGeo_CycleTerminates(t *testing.T) {
 	markFuzzy(t, q, testCompany, aID, bID)
 	markFuzzy(t, q, testCompany, bID, aID)
 
-	rows, err := q.DuplicateClosureGeoAll(ctx)
+	rows, err := q.DuplicateClosureGeoAll(ctx, aggregators)
 	if err != nil {
 		t.Fatalf("DuplicateClosureGeoAll must terminate on a marker cycle: %v", err)
 	}
@@ -299,7 +299,7 @@ func TestDuplicateClosureGeo_CycleTerminates(t *testing.T) {
 	// The wave query seeds the same way, so the structural argument covers it too — a caller
 	// that names a cycle member by id still gets nothing rather than a walk bounded only by
 	// the depth backstop. Asserted here because the two seeds are copies, not one shared body.
-	forRows, err := q.DuplicateClosureGeoFor(ctx, []int64{aID, bID})
+	forRows, err := q.DuplicateClosureGeoFor(ctx, DuplicateClosureGeoForParams{OwnerIds: []int64{aID, bID}, Aggregators: aggregators})
 	if err != nil {
 		t.Fatalf("DuplicateClosureGeoFor must terminate on a marker cycle: %v", err)
 	}
@@ -323,7 +323,7 @@ func TestDuplicateClosureGeoFor_AnswersOnlyTheRequestedOwners(t *testing.T) {
 	otherID, _ := dupOf(t, pool, "wave-other")
 	markFuzzy(t, q, testCompany, dupID, canonID)
 
-	rows, err := q.DuplicateClosureGeoFor(ctx, []int64{canonID, otherID, 999999})
+	rows, err := q.DuplicateClosureGeoFor(ctx, DuplicateClosureGeoForParams{OwnerIds: []int64{canonID, otherID, 999999}, Aggregators: aggregators})
 	if err != nil {
 		t.Fatalf("DuplicateClosureGeoFor: %v", err)
 	}
@@ -347,5 +347,137 @@ func TestDuplicateClosureGeoFor_AnswersOnlyTheRequestedOwners(t *testing.T) {
 
 	if closureOf(forRows, 999999) != nil {
 		t.Errorf("an unknown id must yield no row")
+	}
+}
+
+// boardCopy is a posting of the same role read from a job board (a source in aggregators).
+func boardCopy(externalID, fingerprint string, countries, regions, cities []string) UpsertJobParams {
+	p := closureRow(externalID, fingerprint, countries, regions, cities)
+	p.Source = aggregators[0]
+	return p
+}
+
+// bothClosures answers one owner from the whole-catalogue query and from the wave query, which
+// must agree: the drain re-pushes a document with the second, the rebuild writes it with the first.
+func bothClosures(t *testing.T, q *Queries, owner int64) (all, wave *closureGeo) {
+	t.Helper()
+	ctx := context.Background()
+	allRows, err := q.DuplicateClosureGeoAll(ctx, aggregators)
+	if err != nil {
+		t.Fatalf("DuplicateClosureGeoAll: %v", err)
+	}
+	waveRows, err := q.DuplicateClosureGeoFor(ctx, DuplicateClosureGeoForParams{OwnerIds: []int64{owner}, Aggregators: aggregators})
+	if err != nil {
+		t.Fatalf("DuplicateClosureGeoFor: %v", err)
+	}
+	all, wave = closureOf(allClosures(allRows), owner), closureOf(forClosures(waveRows), owner)
+	if all == nil || wave == nil {
+		t.Fatalf("owner %d absent from a union: all=%v wave=%v", owner, all, wave)
+	}
+	return all, wave
+}
+
+func TestDuplicateClosureGeo_AJobBoardCopyAddsNoCountryToAnEmployerPosting(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	truncate(t, pool)
+
+	// The employer's own posting is located in the US. Its copy on a board that stamps its own
+	// market on every posting carries India, and the role pass collapses the copy into the
+	// employer's posting: the listing must stay out of the India view. The copy's city still
+	// counts, so the role stays findable in every city a copy of it names.
+	mustUpsert(t, q, closureRow("employer-us", "fp-iam", []string{"us"}, []string{"north_america"}, nil))
+	mustUpsert(t, q, boardCopy("board-in", "fp-iam", []string{"in"}, []string{"apac"}, []string{"Austin"}))
+
+	ownerID, _ := dupOf(t, pool, "employer-us")
+	copyID, _ := dupOf(t, pool, "board-in")
+	markDuplicate(t, pool, copyID, ownerID)
+
+	all, wave := bothClosures(t, q, ownerID)
+	for name, got := range map[string]*closureGeo{"all": all, "wave": wave} {
+		if want := []string{"us"}; !slices.Equal(got.Countries, want) {
+			t.Errorf("%s: countries = %v, want %v", name, got.Countries, want)
+		}
+		if want := []string{"north_america"}; !slices.Equal(got.Regions, want) {
+			t.Errorf("%s: regions = %v, want %v", name, got.Regions, want)
+		}
+		if want := []string{"Austin"}; !slices.Equal(got.Cities, want) {
+			t.Errorf("%s: cities = %v, want %v", name, got.Cities, want)
+		}
+	}
+}
+
+func TestDuplicateClosureGeo_AnEmployerPostingBehindACopyStillAddsItsCountry(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	truncate(t, pool)
+
+	// Y --role--> board copy --aggregator--> X. The copy came first and is the canon of the
+	// employer's second posting Y; its long country list overlaps X's, which is what lets the
+	// aggregator pass link the two. What decides is each member's own source, not its parent's:
+	// Y is the employer's word that the role is open in Canada, the copy's India is not.
+	mustUpsert(t, q, closureRow("chain-employer-x", "fp-x", []string{"us"}, []string{"north_america"}, nil))
+	mustUpsert(t, q, boardCopy("chain-board", "fp-y", []string{"in", "us"}, []string{"apac", "north_america"}, nil))
+	mustUpsert(t, q, closureRow("chain-employer-y", "fp-y", []string{"ca"}, []string{"north_america"}, nil))
+
+	xID, _ := dupOf(t, pool, "chain-employer-x")
+	boardID, _ := dupOf(t, pool, "chain-board")
+	yID, _ := dupOf(t, pool, "chain-employer-y")
+	markDuplicate(t, pool, yID, boardID)
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE jobs SET duplicate_of_aggregator = $2 WHERE id = $1`, boardID, xID); err != nil {
+		t.Fatalf("mark aggregator duplicate: %v", err)
+	}
+
+	all, wave := bothClosures(t, q, xID)
+	for name, got := range map[string]*closureGeo{"all": all, "wave": wave} {
+		if want := []string{"ca", "us"}; !slices.Equal(got.Countries, want) {
+			t.Errorf("%s: countries = %v, want %v", name, got.Countries, want)
+		}
+	}
+}
+
+func TestDuplicateClosureGeo_ACopyStillPlacesAPostingThatNamesNoPlace(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	truncate(t, pool)
+
+	// The employer's posting says only that it is open anywhere, and "global" is not a place
+	// (jobview.geoPinned). The copy is then the only word on where the role is open, so it
+	// widens the listing as before.
+	mustUpsert(t, q, closureRow("anywhere-employer", "fp-anywhere", nil, []string{"global"}, nil))
+	mustUpsert(t, q, boardCopy("anywhere-board", "fp-anywhere", []string{"in"}, []string{"apac"}, nil))
+	ownerID, _ := dupOf(t, pool, "anywhere-employer")
+	copyID, _ := dupOf(t, pool, "anywhere-board")
+	markDuplicate(t, pool, copyID, ownerID)
+
+	all, wave := bothClosures(t, q, ownerID)
+	for name, got := range map[string]*closureGeo{"all": all, "wave": wave} {
+		if want := []string{"in"}; !slices.Equal(got.Countries, want) {
+			t.Errorf("%s: countries = %v, want %v", name, got.Countries, want)
+		}
+		if want := []string{"apac", "global"}; !slices.Equal(got.Regions, want) {
+			t.Errorf("%s: regions = %v, want %v", name, got.Regions, want)
+		}
+	}
+}
+
+func TestDuplicateClosureGeo_ABoardListingKeepsTheCountriesOfAllItsCopies(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	truncate(t, pool)
+
+	// No employer posting is in this group, so no posting's word outranks another's.
+	mustUpsert(t, q, boardCopy("board-owner", "fp-board", []string{"ae"}, []string{"mena"}, nil))
+	mustUpsert(t, q, boardCopy("board-member", "fp-board", []string{"in"}, []string{"apac"}, nil))
+	ownerID, _ := dupOf(t, pool, "board-owner")
+	memberID, _ := dupOf(t, pool, "board-member")
+	markDuplicate(t, pool, memberID, ownerID)
+
+	all, wave := bothClosures(t, q, ownerID)
+	for name, got := range map[string]*closureGeo{"all": all, "wave": wave} {
+		if want := []string{"ae", "in"}; !slices.Equal(got.Countries, want) {
+			t.Errorf("%s: countries = %v, want %v", name, got.Countries, want)
+		}
 	}
 }

@@ -2,6 +2,7 @@
 // public wire shapes. Emitted server-side (see the route +page.svelte files) so
 // crawlers and Google Jobs see structured data in the initial HTML.
 
+import { APP_STORE_URL } from './appLinks';
 import { countryLabel } from './facets';
 import { filtersFromParams, filtersToParams } from './facetModel';
 import { parsePage } from './pagination';
@@ -12,6 +13,15 @@ export const SITE = 'freehire';
 const SITE_DESCRIPTION =
   'Freehire is an open-source search engine for tech jobs: it indexes millions of openings straight from company career boards, deduplicates them, and tags each with stack, seniority and location. Free and open source.';
 const SITE_GITHUB = 'https://github.com/strelov1/freehire';
+// freehire's own profiles on other sites. LinkedIn is the page's canonical address: the
+// freehire-dev one the footer links redirects to it.
+const SITE_PROFILES = [
+  SITE_GITHUB,
+  'https://www.linkedin.com/company/freehire-me',
+  'https://www.producthunt.com/products/freehire',
+  APP_STORE_URL,
+  'https://t.me/freehiredev',
+];
 
 /** One question/answer pair; the shape shared by the visible FAQ and its schema. */
 export type FaqItem = { question: string; answer: string };
@@ -300,16 +310,25 @@ export function websiteJsonLd(origin: string): Record<string, unknown> {
 
 /** schema.org Organization for freehire itself (the publisher) — names the entity
  *  for search/AI engines. Distinct from `organizationJsonLd`, which describes a
- *  hiring company on its own page. */
+ *  hiring company on its own page.
+ *
+ *  The operator's legal name and city are the ones /terms and /privacy state. There is
+ *  no `foundingDate` because no page on the site states one. */
 export function siteOrganizationJsonLd(origin: string): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: SITE,
+    alternateName: 'freehire.me',
+    legalName: 'ILYA STRELOV TECNOLOGIA DA INFORMACAO LTDA',
     url: `${origin}/`,
     logo: `${origin}/apple-touch-icon.png`,
     description: SITE_DESCRIPTION,
-    sameAs: [SITE_GITHUB],
+    // A nonprofit at freehire.org shares the name; the /about FAQ answers the same question.
+    disambiguatingDescription:
+      'Open-source search engine for tech jobs at freehire.me. Not affiliated with freehire.org.',
+    address: { '@type': 'PostalAddress', addressLocality: 'Florianópolis', addressCountry: 'BR' },
+    sameAs: [...SITE_PROFILES],
   };
 }
 

@@ -8,7 +8,9 @@ import "slices"
 // of the document's own values and the closure's; an empty slice leaves it unchanged.
 //
 // Membership is the closure, NOT a shared role_fingerprint: two dedup passes suppress
-// rows whose fingerprints differ from their canon's by construction.
+// rows whose fingerprints differ from their canon's by construction. What each member
+// adds is the queries' decision: a job-board copy adds no country or region to an
+// employer's posting that names its own place.
 //
 // The search document embeds Job, so index writers and the job page share this union.
 //

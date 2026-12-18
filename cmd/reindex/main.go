@@ -475,7 +475,7 @@ func buildRealityLookup(ctx context.Context, q *db.Queries) (realityLookup, erro
 // (DuplicateClosureGeoAll returns only rows representing at least one other open row). A row representing
 // nobody is absent and resolves to a zero ClosureGeo, a no-op widening.
 func buildClosureGeoLookup(ctx context.Context, q *db.Queries) (closureGeoLookup, error) {
-	rows, err := q.DuplicateClosureGeoAll(ctx)
+	rows, err := q.DuplicateClosureGeoAll(ctx, sources.TaxonomyAggregatorProviders())
 	if err != nil {
 		return nil, err
 	}
