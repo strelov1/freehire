@@ -130,3 +130,49 @@ func TestUpsertJobDoesNotLockAnUnchangedCompany(t *testing.T) {
 		t.Fatalf("commit writer: %v", err)
 	}
 }
+
+// TestUpsertJobRecreatesACompanyDeletedUnderIt races a posting write against the orphan cleanup
+// deleting that posting's company (it had no postings yet). The write must wait for the delete
+// and recreate the row: a guard that read the company from its snapshot would skip the insert
+// and commit a posting whose company page is a 404.
+func TestUpsertJobRecreatesACompanyDeletedUnderIt(t *testing.T) {
+	pool := startPostgres(t)
+	ctx := context.Background()
+	truncate(t, pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name) VALUES ('globex', 'Globex')`); err != nil {
+		t.Fatalf("seed company: %v", err)
+	}
+
+	cleanup, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin cleanup: %v", err)
+	}
+	defer func() { _ = cleanup.Rollback(ctx) }()
+	if n, err := New(cleanup).DeleteOrphanCompaniesForSlugs(ctx, []string{"globex"}); err != nil || n != 1 {
+		t.Fatalf("delete orphan: n=%d err=%v, want 1 row", n, err)
+	}
+
+	p := changedPosting("globex:1", "Engineer", "Globex", "h1")
+	p.CompanySlug = "globex"
+	done := make(chan error, 1)
+	go func() {
+		_, err := ingestUpsert(ctx, New(pool), p)
+		done <- err
+	}()
+
+	select {
+	case err := <-done:
+		t.Fatalf("the posting write finished (err=%v) before the company delete committed; "+
+			"it must wait for it", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := cleanup.Commit(ctx); err != nil {
+		t.Fatalf("commit cleanup: %v", err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("posting write: %v", err)
+	}
+	if name, _ := companyStamp(t, pool, "globex"); name != "Globex" {
+		t.Errorf("companies.name = %q, want Globex recreated by the posting write", name)
+	}
+}

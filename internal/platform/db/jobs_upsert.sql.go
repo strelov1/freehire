@@ -44,6 +44,11 @@ company_upsert AS (
     -- postings queued on one company row: prod 2026-12-17, UpsertJob averaged 350-470 ms,
     -- mostly Lock:tuple waits on companies. So only a new company or a real rename reaches the
     -- upsert; the WHERE on the UPDATE stays for a rename to the same name that lands meanwhile.
+    -- FOR KEY SHARE is what a foreign key would take: writers share it without waiting on each
+    -- other or on a rename, but an orphan cleanup deleting the row (DeleteOrphanCompanies*) holds
+    -- it off, and once that commits the row is gone, the guard passes and the insert recreates
+    -- the company. A plain read would see the row in its snapshot and commit the posting
+    -- without a company.
     --
     -- Unguarded, a board of 5,000 vacancies rewrote its company 5,000 times per pass (prod
     -- 2026-08-02: 286M updates against 305k rows, 32% dead tuples), and companies.updated_at,
@@ -54,6 +59,7 @@ company_upsert AS (
       AND NOT EXISTS (
           SELECT 1 FROM companies c
           WHERE c.slug = $6 AND c.name IS NOT DISTINCT FROM $5
+          FOR KEY SHARE
       )
     ON CONFLICT (slug) DO UPDATE SET
         name       = EXCLUDED.name,
