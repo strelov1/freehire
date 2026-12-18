@@ -2,7 +2,6 @@ package billing
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -96,9 +95,6 @@ func (s *Service) SponsoredTopupURL(ctx context.Context, userID, campaignID, cen
 
 // creditTopup credits a paid session applyPayment has already re-read and checked.
 func (s *Service) creditTopup(ctx context.Context, sess paymentSession) error {
-	if s.crediter == nil {
-		return errors.New("billing: no sponsored top-up crediter is wired")
-	}
 	campaignID, cErr := strconv.ParseInt(sess.Metadata["campaign_id"], 10, 64)
 	userID, uErr := strconv.ParseInt(sess.Metadata["user_id"], 10, 64)
 	if cErr != nil || uErr != nil || campaignID <= 0 || userID <= 0 {

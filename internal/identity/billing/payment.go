@@ -171,6 +171,11 @@ func (s *Service) Apply(ctx context.Context, rowID int64, ev Event) error {
 // applyPayment re-reads the session and applies it only if it is a paid USD payment-mode
 // session of the kind the delivery named.
 func (s *Service) applyPayment(ctx context.Context, kind, sessionID string) error {
+	// An unwired seam fails before the re-read, so the event stays for the reconciler even when
+	// the session turns out unpaid.
+	if err := s.paymentSeamWired(kind); err != nil {
+		return err
+	}
 	sess, err := s.client.checkoutSession(ctx, sessionID)
 	if err != nil {
 		return err
@@ -186,4 +191,12 @@ func (s *Service) applyPayment(ctx context.Context, kind, sessionID string) erro
 		return fmt.Errorf("%w: session %s has no amount or payment", ErrPaymentInvalid, sessionID)
 	}
 	return s.creditTopup(ctx, sess)
+}
+
+// paymentSeamWired reports a kind whose apply side was never wired (see SetTopupCrediter).
+func (s *Service) paymentSeamWired(string) error {
+	if s.crediter == nil {
+		return errors.New("billing: no sponsored top-up crediter is wired")
+	}
+	return nil
 }
