@@ -240,6 +240,49 @@ func TestJobgetherFailsWhenNoShardReadable(t *testing.T) {
 	}
 }
 
+// flakySitemaps refuses the first `refusals` reads of each sitemap document with a 502, the way
+// the Scrapling service answers when a browser session cannot hand a page back.
+type flakySitemaps struct {
+	*sitemapBoardFake
+	refusals int
+	asked    map[string]int
+}
+
+func (f *flakySitemaps) GetXML(ctx context.Context, url string, v any) error {
+	f.asked[url]++
+	if f.asked[url] <= f.refusals {
+		return &StatusError{Method: "GET", Code: 502, URL: url}
+	}
+	return f.sitemapBoardFake.GetXML(ctx, url, v)
+}
+
+func fastFlakyJobgether(f *flakySitemaps) jobgether {
+	s := NewJobgether(f).(jobgether)
+	s.limiter = noWait{}
+	return s
+}
+
+func TestJobgetherAsksARefusedSitemapAgain(t *testing.T) {
+	f := &flakySitemaps{sitemapBoardFake: newJobgetherFake(t), refusals: jobgetherSitemapAttempts - 1, asked: map[string]int{}}
+	jobs, err := fastFlakyJobgether(f).Fetch(context.Background(), CompanyEntry{})
+	if err != nil {
+		t.Fatalf("every sitemap answered on its last try, want the run to read the catalogue: %v", err)
+	}
+	if len(jobs) != 2 {
+		t.Fatalf("got %d jobs, want the same 2 as an unrefused run", len(jobs))
+	}
+}
+
+func TestJobgetherFailsWhenASitemapIsRefusedEveryTry(t *testing.T) {
+	f := &flakySitemaps{sitemapBoardFake: newJobgetherFake(t), refusals: jobgetherSitemapAttempts, asked: map[string]int{}}
+	if _, err := fastFlakyJobgether(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a sitemap refused on every try must fail the run, not yield a shorter catalogue")
+	}
+	if n := f.asked[jobgetherSitemapURL]; n != jobgetherSitemapAttempts {
+		t.Errorf("the index was asked for %d times, want %d", n, jobgetherSitemapAttempts)
+	}
+}
+
 func TestJobgetherIsABoardlessAggregator(t *testing.T) {
 	s := NewJobgether(newJobgetherFake(t))
 	if _, ok := s.(interface{ Boardless() }); !ok {

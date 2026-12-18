@@ -48,6 +48,11 @@ const (
 	// 50 minutes a one-hour run leaves the crawl; a bigger bound would only be cut by the deadline,
 	// one "failed; deferring" line for every page it never reached.
 	jobgetherBrowserMaxNewPerRun = 700
+	// jobgetherSitemapAttempts is how often one sitemap document is asked for before the run
+	// fails. Through the Scrapling browser a warm session often cannot hand back a shard's page
+	// (the service answers 502 and retires the session, and the next session is served): on
+	// 2026-12-18 each of the seven shards took two tries and the index three.
+	jobgetherSitemapAttempts = 4
 )
 
 // jobgetherPostingPath matches a posting URL and captures its id, the 24-hex Mongo ObjectId that
@@ -153,7 +158,7 @@ func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 // An unreadable shard or one that names no posting fails the run. A shorter listing could let
 // the unseen sweep close the missed postings.
 func (s jobgether) locs(ctx context.Context) ([]string, error) {
-	index, err := getSitemap(ctx, s.http, jobgetherSitemapURL)
+	index, err := getSitemapAttempts(ctx, s.http, s.limiter, jobgetherSitemapURL, jobgetherSitemapAttempts)
 	if err != nil {
 		return nil, fmt.Errorf("jobgether: sitemap index: %w", err)
 	}
@@ -163,10 +168,7 @@ func (s jobgether) locs(ctx context.Context) ([]string, error) {
 	var out []string
 	dup := map[string]bool{}
 	for _, sm := range index.Sitemaps {
-		if err := s.limiter.Wait(ctx); err != nil {
-			return nil, err
-		}
-		shard, err := getSitemap(ctx, s.http, sm.Loc)
+		shard, err := getSitemapAttempts(ctx, s.http, s.limiter, sm.Loc, jobgetherSitemapAttempts)
 		if err != nil {
 			return nil, fmt.Errorf("jobgether: sitemap %s: %w", sm.Loc, err)
 		}

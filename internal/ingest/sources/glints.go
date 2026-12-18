@@ -160,7 +160,7 @@ func (g glints) FetchNew(ctx context.Context, _ CompanyEntry, seen func(external
 // shard that cannot be read, or one that lists no posting at all, fails it: glints is swept by
 // source, so a listing missing a shard would close every posting in it.
 func (g glints) listing(ctx context.Context) ([]glintsLink, error) {
-	index, err := g.sitemap(ctx, glintsSitemapIndex)
+	index, err := getSitemapAttempts(ctx, g.http, g.limiter, glintsSitemapIndex, glintsShardAttempts)
 	if err != nil {
 		return nil, fmt.Errorf("glints: sitemap index: %w", err)
 	}
@@ -186,7 +186,7 @@ func (g glints) listing(ctx context.Context) ([]glintsLink, error) {
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			doc, err := g.sitemap(ctx, shards[i])
+			doc, err := getSitemapAttempts(ctx, g.http, g.limiter, shards[i], glintsShardAttempts)
 			if err != nil {
 				results[i].err = fmt.Errorf("glints: shard %s: %w", shards[i], err)
 				return
@@ -215,22 +215,6 @@ func (g glints) listing(ctx context.Context) ([]glintsLink, error) {
 	}
 	log.Printf("glints: %d shards list %d postings", len(shards), len(links))
 	return links, nil
-}
-
-// sitemap fetches one sitemap document through the limiter, asking up to glintsShardAttempts
-// times.
-func (g glints) sitemap(ctx context.Context, url string) (sitemapDoc, error) {
-	var err error
-	for range glintsShardAttempts {
-		if err = g.limiter.Wait(ctx); err != nil {
-			return sitemapDoc{}, err
-		}
-		var doc sitemapDoc
-		if doc, err = getSitemap(ctx, g.http, url); err == nil {
-			return doc, nil
-		}
-	}
-	return sitemapDoc{}, err
 }
 
 // glintsLD is the slice of the page's schema.org JobPosting the adapter reads: the HTML body,
