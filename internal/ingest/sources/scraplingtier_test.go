@@ -247,6 +247,21 @@ func TestSitemapLDJSONSendsOnlyTokyoDevThroughTheTier(t *testing.T) {
 			t.Errorf("%s through the tier = %t, want %t", raw, ok && isScrapling(c), wantTier)
 		}
 	}
+	// A redirect may not carry a tier request off the tier hosts.
+	tier := split.tier.(*Client).httpClient
+	for raw, wantOK := range map[string]bool{
+		"https://www.tokyodev.com/companies/acme/jobs/renamed": true,
+		"https://example.com/elsewhere":                        false,
+		"http://169.254.169.254/latest/meta-data/":             false,
+	} {
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, raw, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tier.CheckRedirect(req, nil); (err == nil) != wantOK {
+			t.Errorf("redirect to %s allowed = %t, want %t", raw, err == nil, wantOK)
+		}
+	}
 }
 
 func isScrapling(c *Client) bool {

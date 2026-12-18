@@ -2,6 +2,9 @@ package sources
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -26,10 +29,14 @@ type sitemapldjsonHostSplit struct {
 }
 
 func (s sitemapldjsonHostSplit) client(raw string) sitemapldjsonHTTP {
-	if u, err := url.Parse(raw); err == nil && sitemapldjsonTierHosts[strings.ToLower(u.Hostname())] {
+	if u, err := url.Parse(raw); err == nil && onSitemapldjsonTierHost(u) {
 		return s.tier
 	}
 	return s.plain
+}
+
+func onSitemapldjsonTierHost(u *url.URL) bool {
+	return sitemapldjsonTierHosts[strings.ToLower(u.Hostname())]
 }
 
 func (s sitemapldjsonHostSplit) GetHTML(ctx context.Context, raw string) (*html.Node, error) {
@@ -38,4 +45,18 @@ func (s sitemapldjsonHostSplit) GetHTML(ctx context.Context, raw string) (*html.
 
 func (s sitemapldjsonHostSplit) GetLargeText(ctx context.Context, raw string) (string, error) {
 	return s.client(raw).GetLargeText(ctx, raw)
+}
+
+// sitemapldjsonTierRedirect keeps a tier request on the tier hosts. The split picks the route by
+// the first URL's host, so a redirect to any other host is refused instead of fetched through the
+// tier. Each hop the tier does follow is a new request to the fetch service, which refuses a host
+// that resolves to an internal address.
+func sitemapldjsonTierRedirect(req *http.Request, via []*http.Request) error {
+	if !onSitemapldjsonTierHost(req.URL) {
+		return fmt.Errorf("sitemapldjson: redirect to %s leaves the Scrapling route", req.URL.Host)
+	}
+	if len(via) >= 10 {
+		return errors.New("sitemapldjson: stopped after 10 redirects")
+	}
+	return nil
 }
