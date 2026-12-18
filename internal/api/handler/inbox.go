@@ -99,7 +99,10 @@ func (h *inboxHandlers) GetInbox(ctx context.Context, _ apigen.GetInboxParams) (
 	if q.WithBody {
 		ceiling = harnessPageMax
 	}
-	limit, offset := contractPageBounded(ctx, defaultLimit, ceiling)
+	limit, offset, err := contractPageBounded(ctx, defaultLimit, ceiling)
+	if err != nil {
+		return nil, err
+	}
 	q.Limit, q.Offset = limit, offset
 
 	page, err := h.inbox.Search(ctx, userID, q)

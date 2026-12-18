@@ -21147,7 +21147,7 @@ func decodeSetSubscriptionActiveParams(args [1]string, argsEscaped bool, r *http
 type SimilarJobsParams struct {
 	// The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`).
 	Slug string
-	// Max similar jobs. (e.g. `10`).
+	// Max similar jobs, 1–20 (default 6). (e.g. `10`).
 	Limit OptString `json:",omitempty,omitzero"`
 }
 

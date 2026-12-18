@@ -22077,7 +22077,8 @@ func (s *Server) handleListCompaniesRequest(args [0]string, argsEscaped bool, w 
 
 // handleListCompanyFeedbackRequest handles listCompanyFeedback operation.
 //
-// Newest first. A page param that does not read falls back to its default.
+// Newest first. A `limit` that is not a whole number of at least 1 is refused with 400; an `offset`
+// that does not read is 0.
 //
 // GET /companies/{slug}/feedback
 func (s *Server) handleListCompanyFeedbackRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -22291,8 +22292,8 @@ func (s *Server) handleListConversationMessagesRequest(args [1]string, argsEscap
 
 // handleListConversationReportsRequest handles listConversationReports operation.
 //
-// Moderators only: the reported conversations. Page params that do not read fall back to their
-// defaults.
+// Moderators only: the reported conversations. A `limit` that is not a whole number of at least 1 is
+// refused with 400; an `offset` that does not read is 0.
 //
 // GET /moderation/conversation-reports
 func (s *Server) handleListConversationReportsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -26110,7 +26111,8 @@ func (s *Server) handleListViewedSlugsRequest(args [0]string, argsEscaped bool, 
 
 // handleListWatchlistRequest handles listWatchlist operation.
 //
-// One page, newest first. A page param that does not read falls back to its default.
+// One page, newest first. A `limit` that is not a whole number of at least 1 is refused with 400; an
+// `offset` that does not read is 0.
 //
 // GET /me/watchlist
 func (s *Server) handleListWatchlistRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

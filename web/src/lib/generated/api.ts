@@ -610,7 +610,7 @@ export interface paths {
         };
         /**
          * List a company's feedback, newest first.
-         * @description Newest first. A page param that does not read falls back to its default.
+         * @description Newest first. A `limit` that is not a whole number of at least 1 is refused with 400; an `offset` that does not read is 0.
          */
         get: operations["listCompanyFeedback"];
         put?: never;
@@ -6024,7 +6024,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description One page, newest first. A page param that does not read falls back to its default. */
+        /** @description One page, newest first. A `limit` that is not a whole number of at least 1 is refused with 400; an `offset` that does not read is 0. */
         get: operations["listWatchlist"];
         put?: never;
         post?: never;
@@ -6174,7 +6174,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Moderators only: the reported conversations. Page params that do not read fall back to their defaults. */
+        /** @description Moderators only: the reported conversations. A `limit` that is not a whole number of at least 1 is refused with 400; an `offset` that does not read is 0. */
         get: operations["listConversationReports"];
         put?: never;
         post?: never;
@@ -18045,7 +18045,7 @@ export interface operations {
     similarJobs: {
         parameters: {
             query?: {
-                /** @description Max similar jobs. (e.g. `10`) */
+                /** @description Max similar jobs, 1–20 (default 6). (e.g. `10`) */
                 limit?: string;
             };
             header?: never;

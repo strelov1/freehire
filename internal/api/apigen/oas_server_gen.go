@@ -1539,7 +1539,8 @@ type Handler interface {
 	ListCompanies(ctx context.Context, params ListCompaniesParams) (*ListCompaniesOK, error)
 	// ListCompanyFeedback implements listCompanyFeedback operation.
 	//
-	// Newest first. A page param that does not read falls back to its default.
+	// Newest first. A `limit` that is not a whole number of at least 1 is refused with 400; an `offset`
+	// that does not read is 0.
 	//
 	// GET /companies/{slug}/feedback
 	ListCompanyFeedback(ctx context.Context, params ListCompanyFeedbackParams) (*CompanyFeedbackPage, error)
@@ -1551,8 +1552,8 @@ type Handler interface {
 	ListConversationMessages(ctx context.Context, params ListConversationMessagesParams) (*ListConversationMessagesOK, error)
 	// ListConversationReports implements listConversationReports operation.
 	//
-	// Moderators only: the reported conversations. Page params that do not read fall back to their
-	// defaults.
+	// Moderators only: the reported conversations. A `limit` that is not a whole number of at least 1 is
+	// refused with 400; an `offset` that does not read is 0.
 	//
 	// GET /moderation/conversation-reports
 	ListConversationReports(ctx context.Context, params ListConversationReportsParams) (*ConversationReportsPage, error)
@@ -1829,7 +1830,8 @@ type Handler interface {
 	ListViewedSlugs(ctx context.Context) (*ListViewedSlugsOK, error)
 	// ListWatchlist implements listWatchlist operation.
 	//
-	// One page, newest first. A page param that does not read falls back to its default.
+	// One page, newest first. A `limit` that is not a whole number of at least 1 is refused with 400; an
+	// `offset` that does not read is 0.
 	//
 	// GET /me/watchlist
 	ListWatchlist(ctx context.Context, params ListWatchlistParams) (*WatchlistPageHeaders, error)

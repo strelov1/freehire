@@ -516,8 +516,8 @@ op clearApplicationStage(/** The tracking row id. (e.g. `42`) */ @path id: strin
 
 // The caller's interactions joined with their jobs, most recently touched first.
 // `filter` is all, viewed, saved, applied or board (400 otherwise); `compact` drops
-// each card's blurb, skills and ghost signal. A page param that does not read falls
-// back to its default.
+// each card's blurb, skills and ghost signal. A limit that is not a whole number of at
+// least 1 is a 400; an offset that does not read is 0.
 /**
  * Each item carries a card of the job with your interaction timestamps alongside it —
  * what a list row draws: slug, title, company, closed_at, the stated facets, skills,
