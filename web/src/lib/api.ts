@@ -35,6 +35,7 @@ import { feedbackApi } from './api-methods/feedback';
 import { emailPrefsApi } from './api-methods/email-prefs';
 import { onboardingApi } from './api-methods/onboarding';
 import { bookingApi } from './api-methods/booking';
+import { jobRemovalApi } from './api-methods/job-removal';
 import { sponsoredApi } from './api-methods/sponsored';
 import { availabilityApi } from './api-methods/availability';
 
@@ -178,6 +179,7 @@ export function createApi(
     ...onboardingApi(http),
     ...bookingApi(http),
     ...sponsoredApi(http),
+    ...jobRemovalApi(http),
     ...availabilityApi(http),
     openCoverLetterStream,
   };

@@ -1775,6 +1775,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/job-removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a paid job posting removal.
+         * @description Returns a Stripe Checkout URL that pays for removing one job posting. Once paid, the posting
+         *     answers 404 and leaves search for good. 404 for a reference that names no listed public
+         *     posting, or when payments are not configured; 429 past ten tries a minute from one address.
+         */
+        post: operations["createJobRemoval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs": {
         parameters: {
             query?: never;
@@ -10020,6 +10042,23 @@ export interface components {
             /** @description True when the stated posting date looks refreshed rather than real. */
             fake_freshness?: boolean;
         };
+        JobRemovalCheckout: {
+            /** @description Stripe Checkout page to send the browser to. */
+            url: string;
+            /** @description The posting it removes, so the page can name it. */
+            job_slug: string;
+            job_title: string;
+            job_company: string;
+            /**
+             * Format: int64
+             * @description What the removal costs, in USD cents.
+             */
+            price_cents: number;
+        };
+        JobRemovalRequest: {
+            /** @description The posting's freehire URL (`https://freehire.me/jobs/<slug>`) or its slug. */
+            job: string;
+        };
         JobReport: {
             /** Format: int64 */
             id: number;
@@ -16313,6 +16352,47 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["VelocityAnswer"];
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createJobRemoval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "job": "https://freehire.me/jobs/senior-go-engineer-acme-bwbio6jg"
+                 *     }
+                 */
+                "application/json": components["schemas"]["JobRemovalRequest"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["JobRemovalCheckout"];
+                    };
                 };
             };
             /** @description An unexpected error response. */

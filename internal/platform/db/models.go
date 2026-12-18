@@ -1472,6 +1472,16 @@ type JobReminder struct {
 	DeliveredAt pgtype.Timestamptz `json:"delivered_at"`
 }
 
+type JobRemoval struct {
+	ID              int64              `json:"id"`
+	JobID           int64              `json:"job_id"`
+	StripeSessionID string             `json:"stripe_session_id"`
+	PaymentIntentID string             `json:"payment_intent_id"`
+	AmountCents     int64              `json:"amount_cents"`
+	PayerEmail      string             `json:"payer_email"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+}
+
 type JobReport struct {
 	ID              int64              `json:"id"`
 	ReportedBy      int64              `json:"reported_by"`

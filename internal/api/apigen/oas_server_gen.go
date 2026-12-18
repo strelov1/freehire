@@ -421,6 +421,14 @@ type Handler interface {
 	//
 	// POST /jobs
 	CreateJob(ctx context.Context, req *JobCreate) (*CreateJobCreated, error)
+	// CreateJobRemoval implements createJobRemoval operation.
+	//
+	// Returns a Stripe Checkout URL that pays for removing one job posting. Once paid, the posting answers
+	// 404 and leaves search for good. 404 for a reference that names no listed public posting, or when
+	// payments are not configured; 429 past ten tries a minute from one address.
+	//
+	// POST /job-removals
+	CreateJobRemoval(ctx context.Context, req *JobRemovalRequest) (*CreateJobRemovalOKHeaders, error)
 	// CreateJobReport implements createJobReport operation.
 	//
 	// 404 for an unknown job, 409 for a second open report by the same person.

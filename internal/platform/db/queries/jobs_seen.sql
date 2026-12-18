@@ -73,8 +73,9 @@ WITH existing AS MATERIALIZED (
     SELECT j.id, j.company_slug, j.closed_at, j.closed_reason, j.is_private, j.duplicate_of, a.last_seen_at, j.application_deadline AS previous_deadline,
            COALESCE(sqlc.narg(application_deadline)::date, j.application_deadline) AS deadline,
            -- The touch would reopen this row: closed, and its deadline (if any) not passed.
-           -- A row withheld as native_source_pending is never reopened by a touch (see below).
-           (j.closed_at IS NOT NULL AND j.closed_reason <> 'native_source_pending' AND (COALESCE(sqlc.narg(application_deadline)::date, j.application_deadline) IS NULL
+           -- A row withheld as native_source_pending, or removed for good as employer_deleted,
+           -- is never reopened by a touch (see below).
+           (j.closed_at IS NOT NULL AND j.closed_reason NOT IN ('native_source_pending', 'employer_deleted') AND (COALESCE(sqlc.narg(application_deadline)::date, j.application_deadline) IS NULL
                                          OR COALESCE(sqlc.narg(application_deadline)::date, j.application_deadline) >= (now() AT TIME ZONE 'UTC')::date)) AS would_reopen
     FROM jobs j
     JOIN job_activity a ON a.job_id = j.id
@@ -97,8 +98,9 @@ WITH existing AS MATERIALIZED (
     -- native_source_pending is a publication withhold, not a liveness closure: the posting's
     -- application method is external or unknown, so only a fresh detail read that proves
     -- on-site Apply (the ordinary upsert) may publish it. A mere re-listing proves nothing,
-    -- so a touch leaves such a row exactly as it is, whatever allow_reopen says.
-    WHERE jobs.id = e.id AND e.closed_reason <> 'native_source_pending'
+    -- so a touch leaves such a row exactly as it is, whatever allow_reopen says. So does a
+    -- posting removed for good (employer_deleted, a paid removal): it never comes back.
+    WHERE jobs.id = e.id AND e.closed_reason NOT IN ('native_source_pending', 'employer_deleted')
       AND (sqlc.arg(allow_reopen)::boolean OR NOT e.would_reopen)
     RETURNING jobs.id, jobs.company_slug, jobs.closed_at,
               jobs.application_deadline, COALESCE(jobs.posted_at, jobs.created_at) AS job_posted_at

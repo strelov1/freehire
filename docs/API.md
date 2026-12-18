@@ -17,6 +17,7 @@ Base URL: `https://freehire.me/api/v1`
 - [External vs internal endpoints](#external-vs-internal-endpoints)
 - [Filtering jobs](#filtering-jobs)
 - [Onboarding](#onboarding)
+- [Job removal](#job-removal)
 - [Booking links](#booking-links)
 - [Availability](#availability)
 - [Catalogue export](#catalogue-export)
@@ -381,6 +382,28 @@ visitor who has no account and so no stored profile. Answers the top ten.
 
 ```bash
 curl -X POST "https://freehire.me/api/v1/onboarding/matches" -H 'Content-Type: application/json' -d '{"skills":["go","kubernetes","postgresql"],"query":"work_mode=remote&category=backend&posted_within_days=7"}'
+```
+
+## Job removal
+
+### `POST /job-removals`
+
+**Auth:** Public
+
+Start a paid job posting removal.
+
+Returns a Stripe Checkout URL that pays for removing one job posting. Once paid, the posting
+answers 404 and leaves search for good. 404 for a reference that names no listed public
+posting, or when payments are not configured; 429 past ten tries a minute from one address.
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `job` | string | yes | The posting's freehire URL (`https://freehire.me/jobs/<slug>`) or its slug. |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/job-removals" -H 'Content-Type: application/json' -d '{"job":"https://freehire.me/jobs/senior-go-engineer-acme-bwbio6jg"}'
 ```
 
 ## Booking links

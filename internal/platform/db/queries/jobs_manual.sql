@@ -11,7 +11,7 @@
 -- salary_*_manual columns AND seeded into the enrichment payload here so the vacancy
 -- shows its salary immediately, before any enrichment pass runs (the pass then preserves
 -- it via SetJobEnrichment's overlay). The conflict reopens a previously closed posting
--- (closed_at = NULL) since the moderator is re-asserting it.
+-- (closed_at = NULL) since the moderator is re-asserting it, unless it was removed for pay.
 WITH company_upsert AS (
     INSERT INTO companies (slug, name)
     SELECT sqlc.arg(company_slug), sqlc.arg(company)
@@ -122,8 +122,12 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     updated_by   = sqlc.arg(updated_by)::bigint,
     -- A moderator re-create reopens the job. The state trigger (migration 0258) resets the
     -- strike count on that closed-to-open flip, so the two-strike liveness grace survives it.
-    closed_at    = NULL,
-    closed_reason = '',
+    -- A paid removal (job_removals, internal/engage/jobremoval) is for good: re-posting the
+    -- same URL must not bring it back. An employer's own delete still reopens here.
+    closed_at    = CASE WHEN EXISTS (SELECT 1 FROM job_removals r WHERE r.job_id = jobs.id)
+                        THEN jobs.closed_at END,
+    closed_reason = CASE WHEN EXISTS (SELECT 1 FROM job_removals r WHERE r.job_id = jobs.id)
+                         THEN jobs.closed_reason ELSE '' END,
     updated_at   = now()
 -- An employer re-creating a vacancy at an identity that already exists may only update one
 -- its own company team created (owner_team_of, employer_team in migration 0271); for
