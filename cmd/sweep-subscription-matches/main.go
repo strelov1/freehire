@@ -11,10 +11,10 @@
 // (default 100000) and stops after five minutes, in statements of at most 5000 rows that
 // each commit their own progress, so a run that stops early or is killed loses nothing.
 //
-// Needs DATABASE_URL. MATCH_SWEEP_GRACE_DAYS (default 7, at least 3: notify's freshness window)
-// is read through the strict worker reader, so a set but unreadable or out-of-range value
-// fails the run instead of quietly falling back; a typo in MATCH_SWEEP_MAX_ROWS keeps the
-// default, like other per-run bounds.
+// Needs DATABASE_URL. MATCH_SWEEP_GRACE_DAYS (default 7, at least 4: notify's freshness
+// window and a day) is read through the strict worker reader, so a set but unreadable or
+// out-of-range value fails the run instead of quietly falling back; a typo in
+// MATCH_SWEEP_MAX_ROWS keeps the default, like other per-run bounds.
 package main
 
 import (

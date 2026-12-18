@@ -17,6 +17,13 @@ const (
 	sweepStatementRows = 5000
 )
 
+// sweepGraceMargin is how far past notify's freshness window the grace must reach. The last
+// claim of a departed posting's match can come a freshness window after it left (a
+// duplicate is not expired on departure), so the margin is what a send that outlives its
+// lease has to finish and stamp its row, notified or failed, before the row can go. A notify
+// pass lasts hours at most.
+const sweepGraceMargin = 24 * time.Hour
+
 // SweepStore is what the ledger sweep needs: its statement, and the cleanup of the delivery
 // times it kept for subscriptions deleted since.
 type SweepStore interface {
@@ -27,8 +34,9 @@ type SweepStore interface {
 // SweepConfig bounds one run of the ledger sweep.
 type SweepConfig struct {
 	// Grace is how long a posting must have been out of the listing before its rows go. It
-	// is at least notify's FreshnessWindow, so every match of the posting that was never
-	// delivered has expired by then and the sweep removes only history.
+	// is at least notify's FreshnessWindow plus sweepGraceMargin, so every match of the
+	// posting that was never delivered has expired, and every send of one has finished, by
+	// then: the sweep removes only history.
 	Grace time.Duration
 	// MaxRows caps the rows one run deletes, which is what bounds the WAL a run writes.
 	MaxRows int
@@ -64,17 +72,27 @@ type SweepStats struct {
 func SweepUnlistedMatches(ctx context.Context, store SweepStore, cfg SweepConfig) (SweepStats, error) {
 	var st SweepStats
 	defaults := DefaultConfig()
-	if cfg.Grace < defaults.FreshnessWindow || cfg.Grace/time.Second > math.MaxInt32 {
-		return st, fmt.Errorf("grace must be between notify's freshness window (%v) and %d seconds, got %v",
-			defaults.FreshnessWindow, math.MaxInt32, cfg.Grace)
+	if minGrace := defaults.FreshnessWindow + sweepGraceMargin; cfg.Grace < minGrace || cfg.Grace/time.Second > math.MaxInt32 {
+		return st, fmt.Errorf("grace must be between %v (notify's freshness window and a day) and %d seconds, got %v",
+			minGrace, math.MaxInt32, cfg.Grace)
 	}
 	if cfg.MaxRows <= 0 {
 		return st, fmt.Errorf("max rows must be positive, got %d", cfg.MaxRows)
 	}
+	// One deadline bounds the run, every statement in flight included: a delete waiting on a
+	// row lock must not carry the run past its budget.
+	runCtx, cancel := context.WithTimeout(ctx, cfg.MaxDuration)
+	defer cancel()
+	// A statement cut by the run's own deadline is a bounded stop, not a failure; a
+	// cancellation from outside stays an error.
+	cutByDeadline := func() bool { return ctx.Err() == nil && runCtx.Err() != nil }
 	// First the delivery times kept for subscriptions deleted since the last run: deleting an
 	// alert or an account relies on this to remove them (migration 0354 has no foreign key).
-	orphans, err := store.DeleteOrphanSweptDeliveries(ctx)
+	orphans, err := store.DeleteOrphanSweptDeliveries(runCtx)
 	if err != nil {
+		if cutByDeadline() {
+			return st, nil
+		}
 		return st, err
 	}
 	st.Orphans = orphans
@@ -83,16 +101,11 @@ func SweepUnlistedMatches(ctx context.Context, store SweepStore, cfg SweepConfig
 		GraceSeconds: int32(cfg.Grace / time.Second), //nolint:gosec // range checked above
 		LeaseSeconds: defaults.LeaseSeconds,
 	}
-	// One deadline bounds the run, the statement in flight included: a delete waiting on a
-	// row lock must not carry the run past its budget.
-	runCtx, cancel := context.WithTimeout(ctx, cfg.MaxDuration)
-	defer cancel()
 	for st.Deleted < int64(cfg.MaxRows) && runCtx.Err() == nil {
 		arg.MaxRows = int32(min(sweepStatementRows, int64(cfg.MaxRows)-st.Deleted)) //nolint:gosec // at most sweepStatementRows
 		res, err := store.SweepUnlistedJobMatches(runCtx, arg)
 		if err != nil {
-			if ctx.Err() == nil && runCtx.Err() != nil {
-				// The run's own deadline cut the statement: a bounded stop, not a failure.
+			if cutByDeadline() {
 				return st, nil
 			}
 			return st, err

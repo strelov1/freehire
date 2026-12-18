@@ -79,14 +79,14 @@ Part of [notifications](../notifications.md): what makes matching idempotent, ho
   `job_change_cursors` (reader `sweep-subscription-matches`), so a run's work follows the
   closings, not the size of the ledger. A posting qualifies when a `closed` entry at least
   `MATCH_SWEEP_GRACE_DAYS` (7) old is still its latest entry and its `jobs` row agrees. The
-  grace is never shorter than the freshness window (3 days), so expiry has already taken the
-  posting's undelivered matches out of the pending set. A failed row stays: it is the
-  dead-letter record. So does a row leased to an in-flight send, and the DELETE checks the
-  lease again on the row it removes, so a send that takes a row mid-statement keeps it. Such
-  a row holds the window: the cursor stays, the run stops, and a later run deletes the row
-  once the send has finished or its lease has run out. One statement reads 1000 entries and
-  at most 5000 rows, and moves the cursor only once every row of the window's postings is
-  gone, so a posting with many rows is drained over several statements and never skipped.
+  grace is never shorter than the freshness window and a day (4 days), so expiry has already
+  taken the posting's undelivered matches out of the pending set. A failed row stays: it is
+  the dead-letter record. So does a row leased to an in-flight send, and the DELETE checks
+  the lease again on the row it removes, so a send that takes a row mid-statement keeps it.
+  Such a row holds the window: the cursor stays, the run stops, and a later run deletes the
+  row once the send has finished or its lease has run out. One statement reads 1000 entries
+  and at most 5000 rows, and moves the cursor only once every row of the window's postings
+  is gone, so a posting with many rows is drained over several statements and never skipped.
   The cost to watch is WAL: a posting's rows sit on different heap pages, so a deleted row
   usually costs a full-page image (about 1.2 KB with zstd), and autovacuum then rewrites the
   same pages and every index leaf it touches; `MATCH_SWEEP_MAX_ROWS` bounds a run. Two
