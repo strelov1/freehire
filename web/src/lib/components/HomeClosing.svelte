@@ -73,7 +73,8 @@ freehire save <span class="text-foreground">&lt;slug&gt;</span></pre>
   <h2 class="mt-6 max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">Frequently asked questions.</h2>
   <dl class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
     {#each HOME_FAQ as item (item.question)}
-      <div class="bg-background p-6 sm:p-7">
+      <!-- An odd last answer spans both columns, so no empty cell shows the hairline background. -->
+      <div class="bg-background p-6 sm:p-7 sm:last:odd:col-span-2">
         <dt class="text-lg font-semibold tracking-tight">{item.question}</dt>
         <dd class="mt-2 text-sm leading-relaxed text-muted-foreground">{item.answer}</dd>
       </div>

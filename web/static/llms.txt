@@ -55,12 +55,19 @@ Two rules worth knowing before you filter:
 - [Trends](https://freehire.me/trends): job-market activity over time.
 - [Market insights](https://freehire.me/insights): salary bands, in-demand skills and role rankings per category, computed from the catalogue and dated on each page.
 - [Open numbers](https://freehire.me/open): the live catalogue, coverage and repository figures behind every claim on this site.
+- [Sources](https://freehire.me/sources): the job sources freehire reads, with job counts. One search page per applicant tracking system: [Greenhouse](https://freehire.me/sources/greenhouse), [Lever](https://freehire.me/sources/lever), [Ashby](https://freehire.me/sources/ashby), [Workday](https://freehire.me/sources/workday), [Workable](https://freehire.me/sources/workable), [SmartRecruiters](https://freehire.me/sources/smartrecruiters).
 
 ## Features
 
 - [Inbox](https://freehire.me/features/inbox): a hosted mailbox that reads ATS replies and advances each application's stage.
 - [CV tailoring](https://freehire.me/features/tailor): rewrites a CV for one posting from banked, candidate-asserted experience — it does not invent employment.
 - [Referrals](https://freehire.me/features/referrals): employee referrals for indexed roles.
+- [Ghost-job warnings](https://freehire.me/features/ghost-jobs): flags postings that look inactive and shows the evidence behind each flag.
+
+## Guides
+
+- [How do I tell if a job posting is still real?](https://freehire.me/blog/2026-12-18-how-to-tell-if-a-job-posting-is-still-real): a five-minute check before you apply, what each sign can and cannot prove, and how freehire flags stale, reposted and refreshed postings.
+- [How do I tailor my resume to each job without spending hours?](https://freehire.me/blog/2026-12-18-how-to-tailor-your-resume-to-each-job-without-spending-hours): one master resume, a short routine for each job, and what to expect from AI tools.
 
 ## About
 

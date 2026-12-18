@@ -10,7 +10,7 @@ export const FOR_COMPANIES_FAQ: FaqItem[] = [
   {
     question: 'What does it cost to list our board?',
     answer:
-      'Nothing. freehire is a free, open-source, non-commercial aggregator — no listing fee, no paywall, no upsell, and no paid placement that would push your roles above or below anyone else.',
+      'Nothing. freehire does not charge employers to list their jobs: no listing fee, no paywall, no upsell, and no paid placement that would push your roles above or below anyone else.',
   },
   {
     question: 'Which ATS platforms can we self-add?',

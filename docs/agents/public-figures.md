@@ -40,7 +40,8 @@ the percentage change undefined.
 
 ## Per-source figures
 
-`GET /api/v1/sources` and the public `/sources` page read ONE snapshot, `source_stats`,
+`GET /api/v1/sources`, the public `/sources` page and its per-platform pages
+(`/sources/<platform>`, `web/src/lib/atsPages.ts`) read ONE snapshot, `source_stats`,
 rebuilt by a pass inside `cmd/rollup-stats` (`internal/ingest/sourcestats`) as an atomic
 delete-and-reinsert.
 

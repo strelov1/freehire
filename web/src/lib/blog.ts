@@ -4,6 +4,8 @@
 // the post page, the sitemap, and the RSS feed all normalize posts through here,
 // so draft-filtering and ordering can't drift.
 
+import type { FaqItem } from './seo';
+
 /** A post is either a short release note (`changelog`) or a long-form `article`.
  *  One feed, two tiers — see the blog-changelog design (D6). */
 export type PostType = 'changelog' | 'article';
@@ -19,6 +21,10 @@ export type PostMeta = {
   type: PostType;
   tags: string[];
   draft: boolean;
+  /** Questions and answers shown under the post. The post page renders them and its
+   *  FAQPage JSON-LD from this one list, so the structured data cannot disagree with the
+   *  page. Absent when the frontmatter has no `faq`. */
+  faq?: FaqItem[];
 };
 
 /** Derive the slug from a glob key like `/src/posts/hello-world.svx`. */
@@ -62,6 +68,29 @@ function normalizeDate(value: unknown, filePath: string): string {
   return day;
 }
 
+// Read the optional `faq` list: each entry needs a non-empty `question` and `answer`, and no
+// question may repeat (the page keys its list by question). Throws naming the file, like
+// every other frontmatter field, so a malformed FAQ fails the build instead of the page.
+function parseFaq(value: unknown, filePath: string): FaqItem[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`blog post ${filePath}: faq must be a list`);
+  }
+  const seen = new Set<string>();
+  return value.map((entry: unknown, index) => {
+    const item = (entry ?? {}) as Record<string, unknown>;
+    const question = typeof item.question === 'string' ? item.question.trim() : '';
+    const answer = typeof item.answer === 'string' ? item.answer.trim() : '';
+    if (question === '' || answer === '') {
+      throw new Error(`blog post ${filePath}: faq entry ${index + 1} needs a question and an answer`);
+    }
+    if (seen.has(question)) {
+      throw new Error(`blog post ${filePath}: faq question "${question}" appears twice`);
+    }
+    seen.add(question);
+    return { question, answer };
+  });
+}
+
 /** Validate and normalize one post's raw frontmatter into a `PostMeta`. Throws,
  *  naming the offending file, on a missing required field or an out-of-enum
  *  `type` — a loud build failure beats shipping a post with blank metadata. */
@@ -88,7 +117,7 @@ export function parseFrontmatter(raw: Record<string, unknown>, filePath: string)
     throw new Error(`blog post ${filePath}: tags must be a list`);
   }
 
-  return {
+  const meta: PostMeta = {
     slug: slugFromPath(filePath),
     title: required('title'),
     date,
@@ -97,6 +126,11 @@ export function parseFrontmatter(raw: Record<string, unknown>, filePath: string)
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
     draft: raw.draft === true,
   };
+  if (raw.faq !== undefined) {
+    const faq = parseFaq(raw.faq, filePath);
+    if (faq.length > 0) meta.faq = faq;
+  }
+  return meta;
 }
 
 /** Filter drafts (unless `includeDrafts`) and order newest-first. Non-mutating. */

@@ -3,6 +3,7 @@
 // is an index that points at chunked sub-sitemaps (static pages, job chunks,
 // company chunks). Each chunk is one keyset page fetched by cursor.
 
+import { ATS_PAGES, atsPagePath } from './atsPages';
 import { collectionSlugs } from './collections';
 import { COLLECTION_SECTIONS } from './collectionSections';
 import { RIVALS, comparePath } from './compare';
@@ -198,6 +199,13 @@ export function collectionPaths(): string[] {
  *  hand-written set, so it rides in the static-pages sub-sitemap like the collections. */
 export function comparePaths(): string[] {
   return [comparePath(), ...RIVALS.map((rival) => comparePath(rival.slug))];
+}
+
+/** The per-platform pages under /sources (`/sources/:platform`), one per applicant tracking
+ *  system in #lib/atsPages. A small, hand-written set, so it rides in the static-pages
+ *  sub-sitemap like the comparisons. */
+export function atsPagePaths(): string[] {
+  return ATS_PAGES.map((ats) => atsPagePath(ats.source));
 }
 
 /** The per-contributor profile pages (`/contributors/:login`), one per person the

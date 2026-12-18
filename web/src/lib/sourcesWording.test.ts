@@ -13,7 +13,12 @@ import { describe, expect, it } from 'vitest';
 // Only the files that produce text a VISITOR reads. types.ts is deliberately absent: its
 // doc comment tells the next reader not to render the word, and a guard that cannot tell a
 // warning from the thing it warns about teaches people to delete the warning.
-const SURFACE = ['../lib/components/SourceCatalog.svelte', '../routes/sources/+page.svelte'];
+const SURFACE = [
+  '../lib/components/SourceCatalog.svelte',
+  '../routes/sources/+page.svelte',
+  '../lib/atsPages.ts',
+  '../routes/sources/[source]/+page.svelte',
+];
 
 function read(relative: string): string {
   return readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
