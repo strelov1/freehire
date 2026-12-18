@@ -90,3 +90,93 @@ func TestUpsertJobWritesTheCompanyOnlyWhenItsNameChanges(t *testing.T) {
 		}
 	})
 }
+
+// TestUpsertJobDoesNotLockAnUnchangedCompany holds one posting's write open and writes another
+// posting of the same company beside it. ON CONFLICT DO UPDATE locks the conflicting company row
+// even when its WHERE rejects the update, so with the guard there the second write queued on
+// the company row until the first committed: every write of a big employer's postings ran in
+// single file (prod 2026-12-17, UpsertJob 350-470 ms on average, mostly Lock:tuple waits on
+// companies). With the guard outside the conflict, the second write must not wait.
+func TestUpsertJobDoesNotLockAnUnchangedCompany(t *testing.T) {
+	pool := startPostgres(t)
+	ctx := context.Background()
+	truncate(t, pool)
+
+	if _, err := ingestUpsert(ctx, New(pool), changedPosting("acme:1", "Engineer", "Acme", "h1")); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	holder, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin holder: %v", err)
+	}
+	defer func() { _ = holder.Rollback(ctx) }()
+	if _, err := upsertObserved(ctx, New(holder), changedPosting("acme:1", "Senior Engineer", "Acme", "h2")); err != nil {
+		t.Fatalf("holder write: %v", err)
+	}
+
+	writer, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin writer: %v", err)
+	}
+	defer func() { _ = writer.Rollback(ctx) }()
+	if _, err := writer.Exec(ctx, `SET LOCAL lock_timeout = '1s'`); err != nil {
+		t.Fatalf("set lock_timeout: %v", err)
+	}
+	if _, err := upsertObserved(ctx, New(writer), changedPosting("acme:2", "Designer", "Acme", "h3")); err != nil {
+		t.Fatalf("a second posting of an unchanged company waited on the first one's open transaction: %v", err)
+	}
+	if err := writer.Commit(ctx); err != nil {
+		t.Fatalf("commit writer: %v", err)
+	}
+}
+
+// TestUpsertJobRecreatesACompanyDeletedUnderIt races a posting write against the orphan cleanup
+// deleting that posting's company (it had no postings yet). The write must wait for the delete
+// and recreate the row: a guard that read the company from its snapshot would skip the insert
+// and commit a posting whose company page is a 404.
+func TestUpsertJobRecreatesACompanyDeletedUnderIt(t *testing.T) {
+	pool := startPostgres(t)
+	ctx := context.Background()
+	truncate(t, pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO companies (slug, name) VALUES ('globex', 'Globex')`); err != nil {
+		t.Fatalf("seed company: %v", err)
+	}
+
+	cleanup, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin cleanup: %v", err)
+	}
+	defer func() { _ = cleanup.Rollback(ctx) }()
+	if n, err := New(cleanup).DeleteOrphanCompaniesForSlugs(ctx, []string{"globex"}); err != nil || n != 1 {
+		t.Fatalf("delete orphan: n=%d err=%v, want 1 row", n, err)
+	}
+
+	p := changedPosting("globex:1", "Engineer", "Globex", "h1")
+	p.CompanySlug = "globex"
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire posting connection: %v", err)
+	}
+	defer conn.Release()
+	done := make(chan error, 1)
+	go func() {
+		_, err := ingestUpsert(ctx, New(conn), p)
+		done <- err
+	}()
+
+	// The write must be seen waiting on the delete's lock before the delete commits; a write that
+	// finishes first never asked for the lock.
+	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	obsWaitBlocked(t, waitCtx, pool, conn.Conn().PgConn().PID(), done)
+	if err := cleanup.Commit(ctx); err != nil {
+		t.Fatalf("commit cleanup: %v", err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("posting write: %v", err)
+	}
+	if name, _ := companyStamp(t, pool, "globex"); name != "Globex" {
+		t.Errorf("companies.name = %q, want Globex recreated by the posting write", name)
+	}
+}
