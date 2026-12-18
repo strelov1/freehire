@@ -351,6 +351,22 @@
             class="font-medium text-foreground underline-offset-4 hover:underline">API keys</a
           >.
         </p>
+        <p class="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
+          Glama lists both the
+          <a
+            href="https://glama.ai/mcp/servers/strelov1/freehire-mcp"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-medium text-foreground underline-offset-4 hover:underline">npm server</a
+          >
+          and the
+          <a
+            href="https://glama.ai/mcp/connectors/me.freehire/freehire"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-medium text-foreground underline-offset-4 hover:underline">hosted connector</a
+          >, with their tools and quality scores.
+        </p>
         <div class="mt-6">
           <Button href={MCP_REPO} target="_blank" rel="noopener noreferrer" variant="outline" size="md">
             MCP source ↗
