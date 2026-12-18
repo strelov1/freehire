@@ -6,8 +6,7 @@
   import { Button, FormField } from '#lib/ui/index.js';
 
   const contactEmail = 'hello@freehire.me';
-  // The server owns the price (JOB_REMOVAL_PRICE_CENTS, 10000 by default); Stripe shows the
-  // amount actually charged before the payer confirms.
+  // Keep in step with removalCents in internal/identity/billing/job_removal.go.
   const price = '$100';
   const canonical = $derived(`${page.url.origin}/job-removal`);
   const link = 'font-medium text-foreground underline-offset-4 hover:underline';
@@ -57,12 +56,12 @@
 
     {#if returned === 'success'}
       <p role="status" class="rounded-lg border border-border p-4 text-sm">
-        Payment received. The posting is being removed and will be gone within a few minutes. Stripe has emailed you a
+        Thank you. Once Stripe confirms the payment, the posting is removed within a few minutes, and Stripe emails the
         receipt.
       </p>
     {:else if returned === 'cancel'}
       <p role="status" class="rounded-lg border border-border p-4 text-sm text-muted-foreground">
-        The payment was cancelled and nothing was charged. The posting is still listed.
+        Checkout was cancelled. You can start again below.
       </p>
     {/if}
 

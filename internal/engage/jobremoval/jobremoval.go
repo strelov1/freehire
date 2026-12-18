@@ -61,8 +61,9 @@ func ParseJobRef(ref string) (string, bool) {
 	if u, err := url.Parse(ref); err == nil && (u.Scheme != "" || strings.HasPrefix(ref, "/")) {
 		path = u.Path
 	} else if i := strings.Index(ref, "/jobs/"); i >= 0 {
-		// A URL pasted without its scheme: freehire.me/jobs/<slug>.
-		path = ref[i:]
+		// A URL pasted without its scheme: freehire.me/jobs/<slug>, maybe with a query or fragment.
+		path, _, _ = strings.Cut(ref[i:], "?")
+		path, _, _ = strings.Cut(path, "#")
 	}
 	if rest, ok := strings.CutPrefix(path, "/jobs/"); ok {
 		path, _, _ = strings.Cut(rest, "/")

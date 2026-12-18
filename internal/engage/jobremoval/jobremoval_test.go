@@ -19,6 +19,8 @@ func TestParseJobRef(t *testing.T) {
 		"https://freehire.me/jobs/" + slug + "/copies?ref=x#top",
 		"http://www.freehire.me/jobs/" + slug,
 		"freehire.me/jobs/" + slug,
+		"freehire.me/jobs/" + slug + "?ref=x",
+		"freehire.me/jobs/" + slug + "#apply",
 		"/jobs/" + slug,
 		"https://freehire.me/jobs/SENIOR-GO-ENGINEER-ACME-BWBIO6JG",
 	} {

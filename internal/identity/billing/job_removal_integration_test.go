@@ -4,16 +4,20 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
 )
 
-type fakeRemover struct{ got []Removal }
+type fakeRemover struct {
+	got []Removal
+	err error
+}
 
 func (f *fakeRemover) RemovePaidJob(_ context.Context, r Removal) error {
 	f.got = append(f.got, r)
-	return nil
+	return f.err
 }
 
 const paidRemovalSession = `{"id":"cs_r","mode":"payment","payment_status":"paid","currency":"usd","amount_total":10000,
@@ -74,5 +78,33 @@ func TestApplyDoesNotRemoveForAnUnpaidOrForeignSession(t *testing.T) {
 func TestApplyWithoutARemoverLeavesTheRemovalForLater(t *testing.T) {
 	if err, done := applyRemoval(t, paidRemovalSession, nil); err == nil || done {
 		t.Fatalf("err=%v processed=%v", err, done)
+	}
+}
+
+// A removal that fails is not stamped: the same event applies on the retry.
+func TestApplyRetriesAFailedRemoval(t *testing.T) {
+	s, pool := newService(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(paidRemovalSession)) })
+	r := &fakeRemover{err: errors.New("db down")}
+	s.SetJobRemover(r)
+	ev := Event{ID: "evt_rm", Type: "checkout.session.completed", Payload: []byte(
+		`{"id":"cs_r","object":"checkout.session","metadata":{"kind":"job_removal"}}`)}
+	rowID, _, err := s.Record(context.Background(), ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	processed := func() bool {
+		var n int
+		if err := pool.QueryRow(context.Background(),
+			`SELECT count(*) FROM billing_events WHERE id = $1 AND processed_at IS NOT NULL`, rowID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n == 1
+	}
+	if err := s.Apply(context.Background(), rowID, ev); !errors.Is(err, r.err) || processed() {
+		t.Fatalf("first apply: err=%v processed=%v", err, processed())
+	}
+	r.err = nil
+	if err := s.Apply(context.Background(), rowID, ev); err != nil || !processed() || len(r.got) != 2 {
+		t.Fatalf("retry: err=%v processed=%v calls=%d", err, processed(), len(r.got))
 	}
 }

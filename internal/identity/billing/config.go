@@ -43,9 +43,6 @@ type Config struct {
 	// SponsoredMinTopupCents is the smallest sponsored top-up sold (SPONSORED_MIN_TOPUP_CENTS);
 	// zero means the default, 2900.
 	SponsoredMinTopupCents int64
-	// JobRemovalCents is the price of a paid job removal (JOB_REMOVAL_PRICE_CENTS); zero means
-	// the default, 10000.
-	JobRemovalCents int64
 }
 
 // ConfigFromEnv reads the configuration. It never fails: absent credentials mean billing is
@@ -60,7 +57,6 @@ func ConfigFromEnv() Config {
 		APIDataPrices:          priceList(os.Getenv("STRIPE_API_DATA_PRICE_IDS")),
 		SiteURL:                strings.TrimRight(strings.TrimSpace(os.Getenv("FRONTEND_ORIGIN")), "/"),
 		SponsoredMinTopupCents: sponsoredMinTopupFromEnv(),
-		JobRemovalCents:        jobRemovalCentsFromEnv(),
 	}
 }
 

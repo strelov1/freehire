@@ -3,7 +3,7 @@ import { jsonBody } from '../api-core';
 import type { components } from '#lib/generated/api.js';
 
 type Schemas = components['schemas'];
-export type JobRemovalCheckout = Schemas['JobRemovalCheckout'];
+type JobRemovalCheckout = Schemas['JobRemovalCheckout'];
 
 export function jobRemovalApi({ requestData }: Http) {
   return {

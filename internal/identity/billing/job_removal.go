@@ -3,9 +3,7 @@ package billing
 import (
 	"context"
 	"fmt"
-	"os"
 	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 )
@@ -19,8 +17,8 @@ const (
 	// removalKind is metadata.kind on a checkout session (and its payment intent) that removes a job.
 	removalKind = "job_removal"
 
-	// defaultRemovalCents is the price of a removal when JOB_REMOVAL_PRICE_CENTS is unset.
-	defaultRemovalCents = 10000
+	// removalCents is the price of a removal. The /job-removal page states it too, so change both.
+	removalCents = 10000
 )
 
 // Removal is one paid removal, already re-read from the provider, ready to be applied.
@@ -42,21 +40,8 @@ type JobRemover interface {
 // reconciler retries it) instead of being stamped done with nothing removed.
 func (s *Service) SetJobRemover(r JobRemover) { s.remover = r }
 
-// RemovalPriceCents is what one removal costs (JOB_REMOVAL_PRICE_CENTS, default 10000).
-func (s *Service) RemovalPriceCents() int64 {
-	if s.cfg.JobRemovalCents > 0 {
-		return s.cfg.JobRemovalCents
-	}
-	return defaultRemovalCents
-}
-
-func jobRemovalCentsFromEnv() int64 {
-	n, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("JOB_REMOVAL_PRICE_CENTS")), 10, 64)
-	if err != nil || n <= 0 {
-		return 0
-	}
-	return n
-}
+// RemovalPriceCents is what one removal costs.
+func (s *Service) RemovalPriceCents() int64 { return removalCents }
 
 // JobRemovalURL is where a payer goes to pay for removing one job. label names the posting on
 // the payment page and the receipt, so the payer can see it is the right one.

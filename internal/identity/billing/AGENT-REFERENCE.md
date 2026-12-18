@@ -241,8 +241,8 @@ A top-up is a checkout session with `metadata.kind=sponsored_topup`. The same in
 ## Paid job removals (one-off payments)
 
 A removal is a checkout session with `metadata.kind=job_removal` and `metadata.job_id`, opened
-by the public `POST /api/v1/job-removals` (the /job-removal page) without an account, at
-`JOB_REMOVAL_PRICE_CENTS` (default 10000). It shares the top-up path in `payment.go`: the
+by the public `POST /api/v1/job-removals` (the /job-removal page) without an account, at a
+fixed $100 (`removalCents`, also stated on the page). It shares the top-up path in `payment.go`: the
 session is re-read, only a paid USD `mode=payment` session is applied, and the event is stamped
 only after the removal committed. `engage/jobremoval` applies it through the `JobRemover` seam:
 one statement records `job_removals` (UNIQUE `stripe_session_id`) and closes the job as
