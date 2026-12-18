@@ -73,6 +73,38 @@ describe('parseFrontmatter', () => {
   it('throws naming the file when tags is present but not a list', () => {
     expect(() => parseFrontmatter({ ...full, tags: 'product' }, '/src/posts/bad-tags.svx')).toThrow(/bad-tags\.svx/);
   });
+
+  it('reads an optional faq into trimmed question/answer pairs', () => {
+    const faq = [
+      { question: ' Is it free? ', answer: ' Yes. ' },
+      { question: 'Do I need an account?', answer: 'No.' },
+    ];
+    const post = parseFrontmatter({ ...full, faq }, '/src/posts/launch.svx');
+    expect(post.faq).toEqual([
+      { question: 'Is it free?', answer: 'Yes.' },
+      { question: 'Do I need an account?', answer: 'No.' },
+    ]);
+  });
+
+  it('leaves faq absent when the frontmatter has none or an empty list', () => {
+    expect(parseFrontmatter(full, '/src/posts/launch.svx').faq).toBeUndefined();
+    expect(parseFrontmatter({ ...full, faq: [] }, '/src/posts/launch.svx').faq).toBeUndefined();
+  });
+
+  it.each([
+    ['not a list', 'Is it free?'],
+    ['an entry without an answer', [{ question: 'Is it free?' }]],
+    ['an entry with a blank question', [{ question: '  ', answer: 'Yes.' }]],
+    [
+      'a repeated question',
+      [
+        { question: 'Is it free?', answer: 'Yes.' },
+        { question: 'Is it free?', answer: 'Still yes.' },
+      ],
+    ],
+  ])('throws naming the file for a faq that is %s', (_label, faq) => {
+    expect(() => parseFrontmatter({ ...full, faq }, '/src/posts/bad-faq.svx')).toThrow(/bad-faq\.svx/);
+  });
 });
 
 describe('selectPosts', () => {

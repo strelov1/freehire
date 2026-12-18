@@ -1,0 +1,181 @@
+---
+title: "How do I tailor my resume to each job without spending hours on every application?"
+date: 2026-12-18
+summary: "Keep one master resume and, for each job, change only the summary, the order of your skills and a few bullets. A routine, a time budget and where AI helps."
+type: article
+tags:
+  - cv
+  - tailoring
+  - job-search
+  - guide
+draft: false
+faq:
+  - question: "How much of my resume should I change for each job?"
+    answer: "The top third of the first page: the summary, the order of your skills and three to five bullets that match the posting's main requirements. Leave job titles, employers, dates and degrees as they are."
+  - question: "Do I need to tailor my resume for every application?"
+    answer: "No. Tailor fully for jobs that fit you well and are still being filled. For a doubtful posting or a weak fit, send your closest base version as it is, or skip it."
+  - question: "Is it OK to use AI to tailor my resume?"
+    answer: "Yes, if it only rewords and reorders what you actually did. Read every line before you send it, and never keep a skill, title or number that you could not back up in an interview."
+  - question: "Will an applicant tracking system reject my resume if it misses keywords?"
+    answer: "It depends on how the employer set up its system, and you cannot see that from outside. What you control is that the resume is readable text and uses the posting's own words wherever they are true."
+  - question: "How many versions of my resume should I keep?"
+    answer: "One master resume with everything, one base version for each kind of role you apply for, and one copy per application, so you know what each employer saw."
+  - question: "Do I need a cover letter for every application?"
+    answer: "No. Write one when the form asks for it or when the role matters most to you, and keep it short: two or three results that match the posting."
+  - question: "How much does freehire Pro cost?"
+    answer: "On the website, $9 a month, $22 for three months or $79 a year, with cancellation at any time and a 14-day refund. It covers CV tailoring, cover letters, the AI assistant, the browser extension that fills application forms, and auto-apply up to 10 applications a day. Search, daily job alerts and application tracking stay free."
+---
+
+Write one master resume with everything you have done, then for each job change only what
+a recruiter reads first: the summary, the order of your skills, and the three to five
+bullets that match the posting's main requirements. Give each application a fixed time
+budget, and spend the full budget only on jobs that fit you and are still being filled.
+
+The master resume is the part that saves time: once it exists, tailoring means choosing and
+reordering, not writing. This guide is for people applying to several jobs a week. It
+covers the routine, where the time really goes, and what to expect from AI tools,
+including freehire Pro.
+
+## Build the master resume once
+
+- **Put everything in one long document.** Every role, project and result. You never send
+  it; you copy from it.
+- **Write more bullets than will ever fit on a page.** Each one says what you did, with
+  what, and what changed because of it.
+- **Keep a second version of your strongest bullets** that stresses something different:
+  leadership, speed, reliability or cost.
+- **Use the words your field uses.** freehire's skills pages rank what open postings in
+  each role ask for, for example [backend](/insights/skills/backend),
+  [frontend](/insights/skills/frontend),
+  [data engineering](/insights/skills/data_engineering) and
+  [DevOps](/insights/skills/devops). If you have a skill from that list, make sure the
+  master names it the same way. Be specific: name the services and tools you used, not only
+  the platform.
+- **Cut a one-page base version** for each kind of role you apply for, if there are two
+  or three.
+- **Add to the master as things happen.** It is much easier than reconstructing a year
+  later.
+
+## The routine for each job
+
+1. **Read the posting and pick the top requirements.** List five to ten. Mark which are
+   required and which are nice to have. Note the job title and the exact names the posting
+   uses for tools. If the posting is vague, read two or three similar postings and use the
+   terms they share.
+2. **Rewrite the summary.** Two sentences: the job title if it honestly describes you, your
+   years in the field, the two or three must-haves you have, and your domain.
+3. **Reorder your skills.** The posting's skills that you have go first. Leave out any you
+   could not talk about in an interview.
+4. **Move and reword three to five bullets.** In your recent roles, put the bullets that
+   match the main requirements first, and use the posting's words where they truthfully
+   describe what you did. If your base version lacks a matching bullet, take one from the
+   master.
+5. **Check and save.** Read the top third of page one and ask whether it answers the
+   posting's three biggest requirements. Save a PDF with a clear name, such as
+   `Name_Company_Role.pdf`, and note which version went to which job and whether you heard
+   back.
+
+Do not change job titles you held, employers, dates or degrees, and do not paste the
+posting's sentences into your resume.
+
+### Set a time budget
+
+- **Strong fit, posting checked:** the full routine.
+- **Reasonable fit:** the summary and the order of your skills only.
+- **Doubtful posting or weak fit:** send your closest base version as it is, or skip it.
+
+A posting nobody is filling is the most expensive one to tailor for.
+[How to check a posting first](/blog/2026-12-18-how-to-tell-if-a-job-posting-is-still-real).
+
+## Where the time really goes: the application form
+
+The resume is often the quick part. Cover letters and screening questions take longer.
+
+- **Keep a document of answers** to the questions that come up again and again: why this
+  company, notice period, salary expectations, work authorization, relocation. Adjust them
+  for each form instead of writing them from scratch.
+- **Write a cover letter when the form asks for one,** or for the roles you care about
+  most. Keep it short: two or three results that match the posting.
+- **Start with short forms when you apply to many jobs.** On freehire, the Short
+  application filter keeps postings whose form asks at most three questions beyond your CV
+  and contact details ([short applications](/jobs?apply_questions_max=3)).
+
+## Make it readable by software and by people
+
+- Use one column, real text and plain section headings such as Experience, Skills and
+  Education. Do not use tables for layout or put words inside images.
+- Check that you can select and copy the text in your PDF. If you cannot, an applicant
+  tracking system cannot read it either. freehire's [CV roast](/roast) gives an
+  ATS-readiness score without an account, and it does not store your file.
+
+## Using AI without making things up
+
+A general AI chatbot can do steps 1 to 4 if you give it your master resume and the posting
+and tell it to change only wording and order, never facts. For example:
+
+> Here is my master resume and a job posting. Change only my summary, the order of my
+> skills and the three to five bullets that best match the posting's main requirements.
+> Use the posting's words only where they truthfully describe what I did. Do not add any
+> skill, job title, employer, date or number that is not in my resume. List every change
+> you made, and list the requirements my resume does not cover.
+
+Read every line it writes, because a model can add a skill or a number you never had.
+
+Whatever tool you use, it should:
+
+- work from your real history, not from the posting alone,
+- ask before adding anything it cannot find in that history,
+- show each change and let you undo it,
+- leave your original resume untouched,
+- export a PDF with real text.
+
+### How freehire Pro does it
+
+freehire Pro builds this into the job search. You pick a posting, see which of its
+requirements your CV already covers, then let the agent rewrite your CV toward that
+posting or edit it yourself. The job match score updates after each edit, and you download
+the result as a single-column PDF.
+
+- **It does not invent experience.** It splits the posting's requirements into what your
+  history covers and what it does not, brings the first forward and asks you about the
+  second. That rule is in the code, and the code is open source.
+- **Answers carry over.** What you confirm while tailoring is saved to your history, so the
+  next posting does not ask again.
+- **Each job gets its own copy.** Your original CV is not changed.
+- **Cover letters** are drafted in the posting's language from achievements you have
+  confirmed.
+- **Auto-apply**, if you want it, sends up to 10 applications a day. By default, an
+  application whose form asks nothing only you can answer goes out once its tailored CV is
+  ready. If you turn on confirming each application, every one waits for your approval.
+  When a required question cannot be answered from your profile and history, it stops and
+  hands the application back to you instead of guessing.
+
+On the website, Pro costs $9 a month, $22 for three months or $79 a year. You can cancel at
+any time, and there is a 14-day refund. Search, daily job alerts, application tracking and
+the skill match on each job page stay free; tailoring, cover letters and auto-apply need
+Pro.
+[What CV tailoring looks like](/features/tailor) and [all plans](/pricing).
+
+Tailoring works toward a posting in the freehire catalogue, not toward pasted text. If the
+job you want is not there, add it by pasting its link, as the [contribute page](/contribute)
+explains, or with the [browser extension](/features/extension).
+
+## An example
+
+This is an invented example. A backend posting asks for event-driven services with Kafka,
+PostgreSQL performance tuning and, as a nice-to-have, Kubernetes operators. Two bullets from
+the same job in the master resume:
+
+- Maintained the billing team's internal APIs in Go and wrote the on-call runbooks.
+- Moved invoice processing from a nightly batch job to Kafka consumers, and tuned the slow
+  PostgreSQL queries behind the billing reports.
+
+The tailored copy for this posting:
+
+- Moved invoice processing from a nightly batch to event-driven Kafka consumers.
+- Tuned the PostgreSQL queries behind the billing reports.
+- Maintained the billing team's internal APIs in Go and wrote the on-call runbooks.
+
+Only the order and the wording changed. The Kafka and PostgreSQL work moved to the top and
+now uses the posting's words. Kubernetes operators stay out, because the master resume does
+not mention them. If you have done that work, add it to the master first, with the facts.

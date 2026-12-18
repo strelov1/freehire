@@ -1,0 +1,205 @@
+---
+title: "How do I tell if a job posting is still real before I spend time applying?"
+date: 2026-12-18
+summary: "Check three things before you apply: whether the employer still lists the role, how long it has really been open, and whether it keeps being reposted."
+type: article
+tags:
+  - ghost-jobs
+  - job-search
+  - guide
+draft: false
+faq:
+  - question: "How old is too old for a job posting?"
+    answer: "There is no fixed cutoff. Of the postings freehire could date, half of those that came down between mid-June and mid-November 2026 were gone within 32 days, so a posting open for three months has lasted longer than most. Treat age as a reason to check, not a reason to skip: specialist and senior roles can take months to fill."
+  - question: "Does a reposted job mean the job is fake?"
+    answer: "No. A role is posted again when it reopens after a hire falls through, when the company needs more people, or when it keeps a standing pipeline. Several reposts in a few months are worth a question to the recruiter, not an automatic skip."
+  - question: "The job is on a job board but not on the company's own site. Should I apply?"
+    answer: "Check before you write a long application. If the employer's own careers page or hiring system does not list the role, it was likely filled or withdrawn while the board kept a copy, or an agency posted it for a client. Ask the company or the agency whether it is still open."
+  - question: "Can a tool tell me for sure that a job posting is real?"
+    answer: "No. A tool can see how a posting behaves: its age, its reposts, whether the employer's own board lists it, and what happened to people who applied. It cannot see what the employer intends. Use a flag as a reason to check, and look at the facts behind it."
+  - question: "What is the difference between a ghost job and a job scam?"
+    answer: "A ghost job is a real company's posting that nobody is actively filling, and it costs you time. A scam is a fake offer that wants your money or your personal data. Never pay to apply, and do not share bank details or ID numbers before an interview."
+  - question: "How do I hide stale postings on freehire?"
+    answer: "In the job filters, open Posted and choose Fresh under Posting reality, or exclude Likely evergreen. Fresh means freehire first saw the posting in the last 14 days and nothing marks it as a standing posting. Both filters are free and work without an account."
+---
+
+Before you spend time on an application, check three things: whether the employer's own
+careers page or hiring system still lists the role, how long the role has really been
+open, and whether the same role keeps being posted again. No single sign proves a posting
+is dead, so give a doubtful posting a quick application and save the
+[tailored one](/blog/2026-12-18-how-to-tailor-your-resume-to-each-job-without-spending-hours)
+for postings that pass.
+
+You can do all of it by hand. If you search on freehire, the job page does part of it for
+you: it flags postings we have seen for more than two weeks, roles that keep being
+posted, and dates that look refreshed. That is free and needs no account.
+
+## The five-minute check
+
+### 1. Find the posting in the employer's own system
+
+Most companies hire through an applicant tracking system, and the address behind the Apply
+button usually tells you which one. These are the employer's own job boards:
+
+- `boards.greenhouse.io` or `job-boards.greenhouse.io` (Greenhouse)
+- `jobs.lever.co` (Lever)
+- `jobs.ashbyhq.com` (Ashby)
+- `acme.wd1.myworkdayjobs.com` and similar (Workday)
+- `apply.workable.com` (Workable)
+- `jobs.smartrecruiters.com` (SmartRecruiters)
+
+If you found the job on a job board or an aggregator, open the company's careers page and
+search for the same title. If it is there, apply on the company's page rather than through
+the board. If the role is on the board but not on the company's own page, the likely
+reasons are that it was filled or withdrawn and the board kept a copy, or that an agency
+posted it for a client.
+
+While you are there:
+
+- **Open the application form.** A form that loads and asks for your CV is a good sign. A
+  link that ends on a general careers page or an error is not.
+- **Look for an apply-by date.** If it has passed, move on.
+
+### 2. Find out how long it has really been open
+
+The date a job board shows is not always the day the job was first posted. Some boards
+show the date a posting was last refreshed or edited, and Workday career sites stop
+counting at "Posted 30+ Days Ago". In November, two in three open Workday postings in our
+catalogue were past that mark ([more on Workday dates](/blog/2026-11-21-workday-jobs-posted-30-days-ago)).
+
+For scale: of the postings we could date, half of those that came down between mid-June
+and mid-November 2026 were gone within 32 days, as the same article reports. A posting
+open for three months has lasted longer than most. That is a reason to check, not proof
+of anything: specialist and senior roles can take months to fill, and some companies hire
+for the same role all year.
+
+To find the real age:
+
+- Read the date on the employer's own board, not on the site where you found the job.
+- Note the job ID or requisition number. If the same title comes back later with a new ID,
+  it was posted again.
+- On freehire, look for the "Open 45d" chip next to the company name. It counts from the
+  day we first saw the posting, which no source can change. It can only undercount: a
+  posting that was up before we found it looks younger than it is.
+- If a posting we first saw three months ago now carries a date from the last two weeks,
+  the freehire job page says "posting date refreshed".
+
+### 3. Check whether the role keeps coming back
+
+Search the company's open and recently closed roles for the same title. A title that comes
+back every few weeks for months, or many identical copies open at once (often one per
+city), usually means a standing pipeline rather than one opening. It can also mean the
+company is hiring several people, so treat it as a question, not an answer.
+
+On freehire, every company page has a Closed tab with its recently closed postings. When a
+posting has been open for more than two weeks or looks like a standing posting, the job
+page also shows facts like "reposted 4×" (how many postings of this role we have seen)
+and "3 open copies" (how many are open at the same time). We match a role by company,
+title and description and ignore the date and the link, so a new date does not hide a
+repost. A repost with a rewritten description gets past the match.
+
+### 4. Read the posting itself
+
+Signs of a real, current opening:
+
+- a named team, manager or office,
+- specific work rather than a list that fits any job,
+- a salary range,
+- a requisition or reference number,
+- the same title, location and details on the company's own page as on the job board.
+
+Signs of a standing posting: phrases like "always hiring", "talent pool", "talent
+community", "general application", "open application" or "future opportunities". They
+usually mean the company is collecting CVs for later, not filling one role now.
+
+Then look outside the posting. A recruiter or someone on the team sharing the role in the
+last few weeks is a good sign. News of layoffs or a hiring freeze at the company makes a
+long-open role less likely to be filled. If the job board shows an applicant count,
+hundreds of applicants on a posting that has been up for months is another reason to keep
+your application short.
+
+### 5. Ask a person before a long application
+
+If the application asks for a cover letter, an assessment or a long questionnaire, send the
+recruiter or the hiring manager one short message first:
+
+> Hi [name], I'd like to apply for the [title] role. Is it still open, and are you
+> reviewing applications now?
+
+A vague answer, or no answer within a few days, tells you something too.
+
+## What each sign can and can't tell you
+
+| sign | what it points to | what it does not prove |
+| --- | --- | --- |
+| not on the employer's own page | filled, withdrawn, or an agency's client role | that the job was never real |
+| open for three months or more | a long search or a standing posting | that nobody is hiring |
+| posted again several times | a reopened role, more hires, or a pipeline | that earlier hires did not happen |
+| many identical copies at once | one role in several cities, or a pipeline | that there are that many openings |
+| a fresh date on an old posting | a refresh, not a new search | anything about the employer's intent |
+| "always hiring" wording | CVs collected for later | that nobody is ever hired from it |
+| no reply to your application | a slow or stalled process | that the job is fake |
+
+## How freehire checks this for you
+
+Everything in this section is free, and viewing it needs no account.
+
+- **Labels on every job page.** "New" appears only when the posting's own date is a week
+  old or less and our own records agree that it is new. After two weeks, an "Open 30d" chip
+  counts the days since we first saw the posting. "Likely evergreen" appears when at least
+  two of these hold: open for 90 days or more, posted repeatedly, five or more copies open
+  at once, or pipeline wording in the text.
+- **A warning when the evidence adds up.** "Possibly inactive" appears, with the facts
+  behind it, when two of four checks fire: the evergreen pattern above, the role missing
+  from the employer's own board (judged only where we read that board), applications
+  through freehire that went unanswered (counted only when a mailbox is connected so a
+  reply would have been seen), and people reporting no response. Two different people
+  reporting silence also raise it. "Likely inactive" needs both. A flagged posting is not
+  hidden or pushed down. [How the warning works](/features/ghost-jobs).
+- **Closed postings leave search.** We close a posting when its source stops listing it
+  (after 48 hours by default, longer for a few sources), when its page reads as expired on
+  two checks in a row, or when its apply-by date passes. The page stays up and says "This
+  posting is no longer listed as open", so a saved link still tells you what happened.
+- **Filters.** In the job filters, open Posted and choose Fresh under Posting reality, or
+  exclude Likely evergreen. [Fresh postings](/jobs?reality=fresh) are ones we first saw in
+  the last 14 days with nothing marking them as a standing posting.
+- **Your report counts.** With a free account, if you applied and heard nothing, choose
+  Report and then "No response" on the job page, with the date you applied. You can take
+  it back if the company answers.
+
+## An example
+
+On 18 December 2026, a full-stack developer posting in our catalogue said "Posted 4 hr.
+ago". The same line said "Likely evergreen", "reposted 11×" and "5 open copies": we had
+seen 11 postings of that role, 5 of them open at the same time. The date was true for that
+copy, and it said nothing about how long the company had been looking. A sensible move: a
+quick application if the role fits, and a question to the recruiter before writing a cover
+letter.
+
+## Scams are a different problem
+
+A ghost job costs you time. A scam wants your money or your personal data. Stop if anyone
+asks you to pay for training, equipment or "processing", sends you a check and asks you to
+send part of it back, or wants your bank details or ID numbers before an interview. Be
+careful with recruiters who write only from a personal email address or a messaging app.
+The US Federal Trade Commission describes the common job scams at
+[ftc.gov/jobscams](https://www.ftc.gov/jobscams).
+
+## For developers
+
+The same signals are in the public API, free for personal use without a key
+([API docs](/docs/api)):
+
+- `posted_at` is the date the source gives, or our first-seen date when it gives none.
+  `created_at` is when we first saw the posting, `last_seen_at` is when a crawl last found
+  it live (the single-job endpoint serves the current value; a search hit can carry an older
+  one), and `closed_at` is set once it closed.
+- `reality` carries `class` (`fresh`, `stale` or `likely-evergreen`), `age_days`,
+  `repost_count`, `mass_posting_count` and `fake_freshness`.
+- `ghost` is present only when a warning fires, with its `level` and the `criteria` behind it.
+- Search filters: `reality=fresh`, `reality_exclude=likely-evergreen`,
+  `open_within_days=14` (our first-seen date) and `posted_within_days=14` (the same date as
+  `posted_at`).
+
+For example:
+`https://freehire.me/api/v1/jobs/search?q=backend&reality_exclude=likely-evergreen&open_within_days=14`
