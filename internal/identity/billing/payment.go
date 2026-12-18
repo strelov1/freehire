@@ -199,9 +199,13 @@ func (s *Service) applyPayment(ctx context.Context, kind, sessionID string) erro
 	return s.creditTopup(ctx, sess)
 }
 
-// paymentSeamWired reports a kind whose apply side was never wired (see SetTopupCrediter).
-func (s *Service) paymentSeamWired(string) error {
-	if s.crediter == nil {
+// paymentSeamWired reports a kind whose apply side was never wired (see SetTopupCrediter and
+// SetJobRemover).
+func (s *Service) paymentSeamWired(kind string) error {
+	if kind == removalKind && s.remover == nil {
+		return errors.New("billing: no job remover is wired")
+	}
+	if kind == topupKind && s.crediter == nil {
 		return errors.New("billing: no sponsored top-up crediter is wired")
 	}
 	return nil

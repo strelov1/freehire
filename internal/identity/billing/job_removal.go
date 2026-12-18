@@ -2,7 +2,6 @@ package billing
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -80,9 +79,6 @@ func (s *Service) JobRemovalURL(ctx context.Context, jobID int64, label string) 
 // removeJob applies a paid session applyPayment has already re-read and checked. The amount is
 // not compared with the current price: the payer paid what the page asked when they opened it.
 func (s *Service) removeJob(ctx context.Context, sess paymentSession) error {
-	if s.remover == nil {
-		return errors.New("billing: no job remover is wired")
-	}
 	jobID, err := strconv.ParseInt(sess.Metadata["job_id"], 10, 64)
 	if err != nil || jobID <= 0 {
 		return fmt.Errorf("%w: session %s names no job", ErrPaymentInvalid, sess.ID)
