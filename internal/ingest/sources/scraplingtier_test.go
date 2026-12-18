@@ -34,7 +34,7 @@ func TestScraplingTierCarriesTheMeasuredProviders(t *testing.T) {
 		got = append(got, name)
 	}
 	sort.Strings(got)
-	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "dou", "echojobs", "epreselec", "foundit", "founditgulf", "glints", "gradcracker", "gulftalent", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobbankdk", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pageup", "pracuj", "rwb", "senior", "spainjobs", "startupjobs", "themuse", "turijobs", "vagas", "viterbit", "wantapply", "wellfound", "wuzzuf"}
+	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "dou", "echojobs", "epreselec", "foundit", "founditgulf", "glints", "gradcracker", "gulftalent", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobbankdk", "jobgether", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pageup", "pracuj", "rwb", "senior", "spainjobs", "startupjobs", "themuse", "turijobs", "vagas", "viterbit", "wantapply", "wellfound", "wuzzuf"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("scraplingProviders = %v, want %v", got, want)
 	}
@@ -134,6 +134,7 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"naukrigulf":     {scraplingfetch.ModeHTTP, true},
 		"dou":            {scraplingfetch.ModeHTTP, true},
 		"themuse":        {scraplingfetch.ModeHTTP, false},
+		"jobgether":      {scraplingfetch.ModeBrowser, true},
 	}
 	for name, p := range scraplingProviders {
 		if p.route != want[name] {
@@ -350,6 +351,7 @@ func TestScraplingAggregatorBudgetsAndPacing(t *testing.T) {
 		"gradcracker": NewGradcracker(nil, 0),
 		"infojobsbr":  NewInfoJobsBR(nil),
 		"spainjobs":   NewSpainJobs(nil),
+		"jobgether":   NewJobgether(nil),
 	}
 	if err := ApplyScraplingEgress(reg); err != nil {
 		t.Fatal(err)
@@ -378,6 +380,13 @@ func TestScraplingAggregatorBudgetsAndPacing(t *testing.T) {
 	}
 	if c, ok := s.http.(*Client); !ok || !isScrapling(c) {
 		t.Fatal("SpainJobs bypasses Scrapling")
+	}
+	j := reg["jobgether"].(jobgether)
+	if j.maxNew != 700 {
+		t.Fatalf("Jobgether's browser budget = %d, want 700", j.maxNew)
+	}
+	if c, ok := j.http.(*Client); !ok || !isScrapling(c) {
+		t.Fatal("Jobgether bypasses Scrapling")
 	}
 }
 
