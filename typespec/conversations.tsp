@@ -144,6 +144,7 @@ op markConversationRead(@path id: string, @body body: ConversationReadRequest): 
 @route("/moderation/conversation-reports")
 @get
 op listConversationReports(
+  /** Page size, 1–100 (default 50). */
   @query limit?: string,
   @query offset?: string,
   @query include_resolved?: string,

@@ -53,6 +53,7 @@ op listWatchlist(
   /** A substring of the company name. */
   @query q?: string,
 
+  /** Page size, 1–100 (default 50). (e.g. `50`) */
   @query limit?: string,
   @query offset?: string,
 ): {

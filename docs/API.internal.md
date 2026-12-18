@@ -72,7 +72,7 @@ Single items are wrapped as `{ "data": ... }`. Collections add pagination metada
 
 ## Pagination
 
-List and search endpoints page with `limit` (default 20, max 100) and `offset` (default 0). A `limit` outside 1 to 100 is moved to the nearest bound and one that is not a whole number reads as 20, without an error; `meta.limit` reports the page size used. `meta.total` reports the total matching the current filters, so you can compute the number of pages.
+List and search endpoints page with `limit` (default 20, max 100, unless the endpoint's `limit` parameter says otherwise) and `offset` (default 0). A `limit` outside the endpoint's range is moved to the nearest bound and one that is not a whole number reads as the default, without an error; `meta.limit` reports the page size used. `GET /talent` instead serves its default for a `limit` it cannot use and names the parameter in `meta.ignored_params`. `meta.total` reports the total matching the current filters, so you can compute the number of pages.
 
 Pagination is bounded on **every** list endpoint: `offset + limit` may not exceed 10000, or 2000 on `GET /companies/{slug}/closed-jobs` (`pagination too deep` → 400). This is deep-paging protection, not a cap on the reported total — use filters to narrow rather than paging that far.
 
@@ -4143,7 +4143,7 @@ curl -X POST "https://freehire.me/api/v1/me/buddies/profiles/<handle>/mocks" -b 
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
-| `limit` | string | no |  |
+| `limit` | string | no | Page size, 1–50 (default 20). |
 | `offset` | string | no |  |
 
 ```bash
@@ -4378,7 +4378,7 @@ Moderators only: the reported conversations. Page params that do not read fall b
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
-| `limit` | string | no |  |
+| `limit` | string | no | Page size, 1–100 (default 50). |
 | `offset` | string | no |  |
 | `include_resolved` | string | no |  |
 
@@ -4524,7 +4524,7 @@ a 400 rather than an unfiltered answer; a param the listing does not read is nam
 | --- | --- | --- | --- |
 | `job` | string | no | Only this vacancy's applications. (e.g. `platform-engineer-acme-9f3c`) |
 | `stage` | string | no | Only applications at this stage. (e.g. `new`) |
-| `limit` | string | no | Page size, 1–100. (e.g. `50`) |
+| `limit` | string | no | Page size, 1–100 (default 50). (e.g. `50`) |
 | `offset` | string | no | Rows to skip. (e.g. `0`) |
 
 ```bash
@@ -4580,7 +4580,7 @@ Search delivered applications before pagination. An unknown stage returns 400.
 | --- | --- | --- | --- |
 | `job` | string | no | Only applications for this vacancy slug. |
 | `stage` | string | no | Only applications at this stage. |
-| `limit` | string | no | Maximum applications to return. |
+| `limit` | string | no | Maximum applications to return, 1–100 (default 50). |
 | `offset` | string | no | Number of matching applications to skip. |
 
 **Body**
@@ -5417,7 +5417,7 @@ One page, newest first. A page param that does not read falls back to its defaul
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `q` | string | no | A substring of the company name. |
-| `limit` | string | no |  |
+| `limit` | string | no | Page size, 1–100 (default 50). (e.g. `50`) |
 | `offset` | string | no |  |
 
 ```bash

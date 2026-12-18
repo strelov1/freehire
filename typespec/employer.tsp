@@ -335,7 +335,7 @@ op listEmployerApplications(
   @query job?: string,
   /** Only applications at this stage. (e.g. `new`) */
   @query stage?: string,
-  /** Page size, 1–100. (e.g. `50`) */
+  /** Page size, 1–100 (default 50). (e.g. `50`) */
   @query limit?: string,
   /** Rows to skip. (e.g. `0`) */
   @query offset?: string,
@@ -358,7 +358,7 @@ op searchEmployerApplications(
   @query job?: string,
   /** Only applications at this stage. */
   @query stage?: string,
-  /** Maximum applications to return. */
+  /** Maximum applications to return, 1–100 (default 50). */
   @query limit?: string,
   /** Number of matching applications to skip. */
   @query offset?: string,
