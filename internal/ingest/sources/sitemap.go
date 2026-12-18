@@ -43,6 +43,23 @@ func getSitemap(ctx context.Context, c XMLGetter, url string) (sitemapDoc, error
 	return doc, nil
 }
 
+// getSitemapAttempts is getSitemap through the limiter, asked up to attempts times. It is for a
+// source whose listing is the whole catalogue or an error, where one refused document would
+// otherwise fail the crawl.
+func getSitemapAttempts(ctx context.Context, c XMLGetter, limiter waiter, url string, attempts int) (sitemapDoc, error) {
+	var err error
+	for range attempts {
+		if err = limiter.Wait(ctx); err != nil {
+			return sitemapDoc{}, err
+		}
+		var doc sitemapDoc
+		if doc, err = getSitemap(ctx, c, url); err == nil {
+			return doc, nil
+		}
+	}
+	return sitemapDoc{}, err
+}
+
 // sitemapJobLocs fetches a flat sitemap and returns each <url> loc that id maps to a non-empty
 // posting id — the shared body of the sitemap-enumerating adapters, which differ only in their
 // id extractor. The error is returned unwrapped so the caller can add its own board context.
