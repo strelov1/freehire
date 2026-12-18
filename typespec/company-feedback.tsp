@@ -60,7 +60,7 @@ model CompanyFeedbackReportRequest {
   reason?: string;
 }
 
-/** Newest first. A `limit` that is not a whole number of at least 1 is refused with 400; an `offset` that does not read is 0. */
+/** Newest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0. */
 @summary("List a company's feedback, newest first.")
 @useAuth(NoAuth)
 @opExample(#{

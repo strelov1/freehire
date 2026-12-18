@@ -272,8 +272,8 @@ op syncGmail(): Data<GmailSyncStarted> | Problem;
 
 // The caller's mail, newest first, without deleted messages. Filters: `source`,
 // `status`, `link`, `q`, `unread`, `unclassified`, `include_other`; `body` adds each
-// message's body (pages are then capped lower). A limit that is not a whole number of at
-// least 1 is a 400; an offset that does not read is 0.
+// message's body (pages are then capped lower). An empty limit is the default; any other
+// that is not a whole number of at least 1 is a 400; an offset that does not read is 0.
 /**
  * `?body=1` returns each message's readable text inline and marks nothing read — that is
  * the agent read path, so sweeping a backlog never zeroes the owner's unread count

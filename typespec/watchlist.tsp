@@ -45,7 +45,7 @@ model WatchlistImportResult {
 // from it is a saved search of `watchlist=true`, so there is nothing to subscribe to here.
 // The answers are one person's own and never cacheable.
 
-/** One page, newest first. A `limit` that is not a whole number of at least 1 is refused with 400; an `offset` that does not read is 0. */
+/** One page, newest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0. */
 @tag("Watchlist")
 @route("/me/watchlist")
 @get

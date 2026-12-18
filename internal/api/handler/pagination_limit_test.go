@@ -141,6 +141,7 @@ func TestPageLimit(t *testing.T) {
 	for raw, want := range map[string]int{
 		"":    defaultLimit,
 		"1":   1,
+		"+5":  5,
 		"100": maxLimit,
 		"101": maxLimit,
 		// Past int4, and past what an int holds: still whole numbers above the ceiling.
@@ -151,7 +152,7 @@ func TestPageLimit(t *testing.T) {
 			t.Errorf("pageLimit(%q) = %d, %v; want %d", raw, got, err, want)
 		}
 	}
-	for _, raw := range []string{"abc", "2.5", "0", "-5", "-3000000000", "-99999999999999999999", " 5", "0x10"} {
+	for _, raw := range []string{"abc", "2.5", "0", "-5", "-3000000000", "-99999999999999999999", " 5", "0x10", "4294967296x", "99999999999999999999.5"} {
 		var fe *fiber.Error
 		if _, err := pageLimit(raw, defaultLimit, maxLimit); !errors.As(err, &fe) || fe.Code != fiber.StatusBadRequest {
 			t.Errorf("pageLimit(%q) err = %v, want a 400", raw, err)

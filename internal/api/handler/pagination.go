@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"net/url"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -37,16 +37,19 @@ func pageLimit(raw string, fallback, ceiling int) (int, error) {
 	if raw == "" {
 		return fallback, nil
 	}
-	// Parsed at 32 bits because the page size binds as Postgres int4.
-	n, err := strconv.ParseInt(raw, 10, 32)
-	if errors.Is(err, strconv.ErrRange) && n > 0 {
-		n, err = int64(ceiling), nil // past int4 is still a whole number above the ceiling
-	}
-	if err != nil || n < 1 {
+	// Parsed at 32 bits because the page size binds as Postgres int4. Its error is not needed:
+	// wholeNumber rejects every syntax error (ParseInt reports "4294967296x" as out of range,
+	// not as bad syntax), and a value past int4 comes back as MaxInt32, above the ceiling.
+	n, _ := strconv.ParseInt(raw, 10, 32)
+	if !wholeNumber.MatchString(raw) || n < 1 {
 		return 0, fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("invalid limit %q (want a whole number from 1 to %d)", raw, ceiling))
 	}
 	return min(int(n), ceiling), nil
 }
+
+// wholeNumber is the limit syntax pageLimit accepts: decimal digits, with the optional plus
+// sign strconv allows.
+var wholeNumber = regexp.MustCompile(`^\+?[0-9]+$`)
 
 // pageOffset clamps an offset into Postgres int4 (see pageParamsBounded).
 func pageOffset(offset int) int {
