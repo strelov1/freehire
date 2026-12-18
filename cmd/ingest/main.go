@@ -223,8 +223,8 @@ func run() int {
 	}
 
 	total := runStats.Total()
-	log.Printf("ingest done: provider=%s providers=%d ingested=%d failed=%d skipped=%d unreadable=%d interrupted=%d cooled=%d quiet=%d recent_unsupported=%d truncated=%t outbound_discoveries=%d",
-		strconv.Quote(provider), len(runStats), total.Ingested, total.Failed, total.Skipped, total.Unreadable, total.Interrupted, total.Cooled, total.Quiet, total.RecentUnsupported, truncated, total.Discovered)
+	log.Printf("ingest done: provider=%s providers=%d ingested=%d failed=%d skipped=%d unreadable=%d deferred=%d interrupted=%d cooled=%d quiet=%d recent_unsupported=%d truncated=%t outbound_discoveries=%d",
+		strconv.Quote(provider), len(runStats), total.Ingested, total.Failed, total.Skipped, total.Unreadable, total.Deferred, total.Interrupted, total.Cooled, total.Quiet, total.RecentUnsupported, truncated, total.Discovered)
 
 	// A provider at 0% never took the cheap write: a hashed field churns between crawls,
 	// costing a full row rewrite and an index push every pass.

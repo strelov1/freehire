@@ -256,6 +256,14 @@ func UnreadableDetail(externalID, url, company string) Job {
 	return Job{Unreadable: true, ExternalID: externalID, URL: url, Company: company}
 }
 
+// DeferredDetail is UnreadableDetail for a posting the adapter leaves for a later run when its
+// listing names the posting by the identity a read would store (see Job.Deferred).
+func DeferredDetail(externalID, url, company string) Job {
+	j := UnreadableDetail(externalID, url, company)
+	j.Deferred = true
+	return j
+}
+
 // IsRemote infers a job's remote flag from its location text. Adapters share it so
 // the heuristic stays consistent across platforms. It matches the English "remote" and
 // the Russian "удал…" (удалённо/удалённая/удалёнка) so RU-segment boards flag correctly.
