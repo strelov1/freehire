@@ -154,18 +154,22 @@ func TestUpsertJobRecreatesACompanyDeletedUnderIt(t *testing.T) {
 
 	p := changedPosting("globex:1", "Engineer", "Globex", "h1")
 	p.CompanySlug = "globex"
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire posting connection: %v", err)
+	}
+	defer conn.Release()
 	done := make(chan error, 1)
 	go func() {
-		_, err := ingestUpsert(ctx, New(pool), p)
+		_, err := ingestUpsert(ctx, New(conn), p)
 		done <- err
 	}()
 
-	select {
-	case err := <-done:
-		t.Fatalf("the posting write finished (err=%v) before the company delete committed; "+
-			"it must wait for it", err)
-	case <-time.After(300 * time.Millisecond):
-	}
+	// The write must be seen waiting on the delete's lock before the delete commits; a write that
+	// finishes first never asked for the lock.
+	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	obsWaitBlocked(t, waitCtx, pool, conn.Conn().PgConn().PID(), done)
 	if err := cleanup.Commit(ctx); err != nil {
 		t.Fatalf("commit cleanup: %v", err)
 	}
