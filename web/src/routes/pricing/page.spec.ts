@@ -330,5 +330,7 @@ describe('/pricing — the App Store price', () => {
     ).toBeTruthy();
     expect(screen.getByText(/The prices on this page are for the web\./)).toBeTruthy();
     expect(screen.getByText(/App Store subscriptions are managed and refunded through\s+Apple\./)).toBeTruthy();
+    // Our own refund promise names the web, so it is not read as covering an App Store purchase.
+    expect(screen.getByText(/Bought on the web and not what you expected\? Email us within 14 days/)).toBeTruthy();
   });
 });
