@@ -15,8 +15,10 @@ export const HOME_FAQ: FaqItem[] = [
   },
   {
     question: 'Is freehire free to use?',
+    // No price here: /pricing reads it from the plans the backend sells, and a number
+    // written into this answer would go stale the first time that price moved.
     answer:
-      'Yes. freehire is completely free and open source under the MIT license. There are no paywalls, no sponsored listings, and no résumé harvesting — it works for job seekers, not recruiters.',
+      'Finding and tracking jobs is free: search with every filter, daily job alerts and the application tracking board. The code is open source under the MIT license. Pro is a paid plan that adds tools for applying, such as CV tailoring, cover letters, recruiter contacts and a browser extension that fills in applications. Current prices are on the pricing page. There are no sponsored listings and no résumé harvesting.',
   },
   {
     question: 'Where do the job listings come from?',
@@ -26,7 +28,7 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: 'How is freehire different from other job boards?',
     answer:
-      'Unlike traditional job boards, freehire sources jobs directly from company career pages instead of paid listings. There are no sponsored posts and no paywalls, and because it is open source, anyone can add a new company or ATS source.',
+      'Unlike traditional job boards, freehire sources jobs directly from company career pages instead of paid listings. There are no sponsored posts, and because it is open source, anyone can add a new company or ATS source.',
   },
   {
     question: 'Can I use freehire from the command line or with AI agents?',
@@ -37,5 +39,10 @@ export const HOME_FAQ: FaqItem[] = [
     question: 'How do I get notified about new jobs?',
     answer:
       'Save a search — your stack, seniority, region and salary — and subscribe to it. When a matching job is added, freehire sends it to you on Telegram as a tidy digest, so the openings come to you.',
+  },
+  {
+    question: 'Is freehire related to freehire.org?',
+    answer:
+      'No, the two are not affiliated. freehire.org is a platform where employers look for engineers, run by Freehire Inc., a nonprofit. freehire (freehire.me) is an open-source search engine for tech jobs, run by ILYA STRELOV TECNOLOGIA DA INFORMACAO LTDA in Florianópolis, Brazil.',
   },
 ];

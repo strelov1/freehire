@@ -260,8 +260,8 @@
   <section class="py-16 sm:py-20">
     <SectionLabel text="Mission" />
     <p class="mt-6 max-w-3xl text-2xl font-medium leading-snug tracking-tight sm:text-3xl">
-      A job board that works for you, not for recruiters. No paywalls, no sponsored listings, no CV harvesting. Free to
-      use, and free to fork.
+      A job board that works for you, not for recruiters. No sponsored listings, no CV harvesting. Free to search, and
+      free to fork.
     </p>
   </section>
 
