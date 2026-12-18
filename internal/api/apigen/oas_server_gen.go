@@ -972,7 +972,8 @@ type Handler interface {
 	// `?body=1` returns each message's readable text inline and marks nothing read — that is the agent
 	// read path, so sweeping a backlog never zeroes the owner's unread count (`GET /me/emails/{id}` does
 	// mark read). Pages carrying bodies are capped at 50. An unknown `source`, `status` or `link` value is
-	// a 400, never a silently empty page.
+	// a 400, never a silently empty page. An empty `limit` is the default; any other that is not a whole
+	// number of at least 1 is refused with 400. An `offset` that does not read is 0.
 	//
 	// GET /me/inbox
 	GetInbox(ctx context.Context, params GetInboxParams) (*InboxPage, error)
@@ -1818,7 +1819,8 @@ type Handler interface {
 	// row draws: slug, title, company, closed_at, the stated facets, skills, collections, posted_at, and a
 	// `blurb` already cut to length. It does NOT carry the description; the full job view is on
 	// `GET /me/tracking/:slug`. `meta.counts` gives the per-filter totals for tab badges. Closed jobs stay
-	// listed so your history never shrinks.
+	// listed so your history never shrinks. An empty `limit` is the default; any other that is not a whole
+	// number of at least 1 is refused with 400. An `offset` that does not read is 0.
 	//
 	// GET /me/tracking
 	ListTrackedJobs(ctx context.Context, params ListTrackedJobsParams) (*TrackedJobPage, error)
