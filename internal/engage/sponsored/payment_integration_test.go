@@ -132,12 +132,12 @@ func TestCreditTopupRefusesAForeignOrMissingCampaign(t *testing.T) {
 	svc := New(pool)
 	tp := topup(t, pool, id, "cs_c", 4000)
 	tp.UserID += 999
-	if err := svc.CreditTopup(context.Background(), tp); !errors.Is(err, billing.ErrTopupInvalid) {
+	if err := svc.CreditTopup(context.Background(), tp); !errors.Is(err, billing.ErrPaymentInvalid) {
 		t.Errorf("foreign owner: %v", err)
 	}
 	tp = topup(t, pool, id, "cs_c", 4000)
 	tp.CampaignID = id + 999
-	if err := svc.CreditTopup(context.Background(), tp); !errors.Is(err, billing.ErrTopupInvalid) {
+	if err := svc.CreditTopup(context.Background(), tp); !errors.Is(err, billing.ErrPaymentInvalid) {
 		t.Errorf("missing campaign: %v", err)
 	}
 	if got := readCampaign(t, pool, id); got.Budget != 0 {

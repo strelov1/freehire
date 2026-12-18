@@ -42,7 +42,7 @@ func (s *Service) CreditTopup(ctx context.Context, t billing.Topup) error {
 	err := s.inTx(ctx, func(q *db.Queries) error {
 		c, err := q.GetSponsoredCampaignForUpdate(ctx, t.CampaignID)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && c.OwnerUserID.Valid && c.OwnerUserID.Int64 != t.UserID) {
-			return fmt.Errorf("%w: campaign %d, user %d", billing.ErrTopupInvalid, t.CampaignID, t.UserID)
+			return fmt.Errorf("%w: campaign %d, user %d", billing.ErrPaymentInvalid, t.CampaignID, t.UserID)
 		}
 		if err != nil {
 			return err

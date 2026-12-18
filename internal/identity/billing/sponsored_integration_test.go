@@ -88,7 +88,7 @@ func TestApplyDoesNotCreditWhatIsNotAPaidUSDPayment(t *testing.T) {
 }
 
 func TestApplyStampsAnInvalidTopupInsteadOfRetryingForever(t *testing.T) {
-	c := &fakeCrediter{err: ErrTopupInvalid}
+	c := &fakeCrediter{err: ErrPaymentInvalid}
 	if err, done := applyTopup(t, paidSession, c, "checkout.session.completed"); err != nil || !done {
 		t.Fatalf("err=%v processed=%v", err, done)
 	}
