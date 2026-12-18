@@ -30,6 +30,22 @@ func (t *boardTally) recordUnreadable(e sources.CompanyEntry, j sources.Job) {
 	} else {
 		t.st.Unreadable++
 	}
+	t.keepListed(e, j)
+}
+
+// skipListed counts a listed posting the crawl could not record (Skipped) and keeps its identity
+// for the open-only refresh, so a stored row whose touch or save keeps failing does not age past
+// the sweep window and close while its listing still names it.
+func (t *boardTally) skipListed(e sources.CompanyEntry, j sources.Job, err error) {
+	t.st.Skipped++
+	if t.firstErr == nil {
+		t.firstErr = err
+	}
+	t.keepListed(e, j)
+}
+
+// keepListed queues a listed posting's identity for the open-only refresh (refreshCovered).
+func (t *boardTally) keepListed(e sources.CompanyEntry, j sources.Job) {
 	_, externalID := jobIdentity(e, j)
 	t.refreshIDs = append(t.refreshIDs, externalID)
 }
@@ -140,10 +156,7 @@ func (r Runner) ingestOne(ctx context.Context, e sources.CompanyEntry, j sources
 	if j.SeenRefresh {
 		slug, err := r.touch(ctx, e, j)
 		if err != nil {
-			t.st.Skipped++
-			if t.firstErr == nil {
-				t.firstErr = err
-			}
+			t.skipListed(e, j, err)
 			return
 		}
 		t.st.Ingested++
@@ -198,11 +211,7 @@ func (r Runner) saveOne(ctx context.Context, e sources.CompanyEntry, j sources.J
 				// Saving anyway would derive from no body over a stored one; the next crawl
 				// retries. The posting was listed, so its liveness is refreshed through the
 				// covered-refresh path — otherwise the post-run sweep could close a live row.
-				t.st.Skipped++
-				if t.firstErr == nil {
-					t.firstErr = err
-				}
-				t.refreshIDs = append(t.refreshIDs, externalID)
+				t.skipListed(e, j, err)
 				return
 			}
 			j.Description = body
@@ -219,10 +228,7 @@ func (r Runner) saveOne(ctx context.Context, e sources.CompanyEntry, j sources.J
 		return
 	}
 	if err := r.save(ctx, dj, j.ApplyForm); err != nil {
-		t.st.Skipped++
-		if t.firstErr == nil {
-			t.firstErr = err
-		}
+		t.skipListed(e, j, err)
 		return
 	}
 	t.st.Ingested++
