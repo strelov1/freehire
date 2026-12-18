@@ -19,15 +19,19 @@ import (
 
 const sweepTestGrace = 7 * 24 * 3600
 
-// sweepOnce runs one SweepUnlistedJobMatches statement with a seven-day grace.
-func sweepOnce(t *testing.T, q *db.Queries, maxRows int32) db.SweepUnlistedJobMatchesRow {
-	t.Helper()
-	res, err := q.SweepUnlistedJobMatches(context.Background(), db.SweepUnlistedJobMatchesParams{
+func sweepParams(maxRows int32) db.SweepUnlistedJobMatchesParams {
+	return db.SweepUnlistedJobMatchesParams{
 		ScanEntries:  1000,
 		GraceSeconds: sweepTestGrace,
 		LeaseSeconds: 600,
 		MaxRows:      maxRows,
-	})
+	}
+}
+
+// sweepOnce runs one SweepUnlistedJobMatches statement with a seven-day grace.
+func sweepOnce(t *testing.T, q *db.Queries, maxRows int32) db.SweepUnlistedJobMatchesRow {
+	t.Helper()
+	res, err := q.SweepUnlistedJobMatches(context.Background(), sweepParams(maxRows))
 	if err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
@@ -51,6 +55,14 @@ func backdateLatestChange(t *testing.T, pool *pgxpool.Pool, jobID int64, ago tim
 		WHERE id = (SELECT max(id) FROM job_changes WHERE job_id = $1)`, jobID, ago.Seconds())
 }
 
+// insertOldSweepJob inserts a job first listed 20 days ago.
+func insertOldSweepJob(t *testing.T, pool *pgxpool.Pool, name string) int64 {
+	t.Helper()
+	id := insertNotifyJob(t, pool, "sweep-"+name, name, "sweep-"+name)
+	backdateLatestChange(t, pool, id, 20*24*time.Hour)
+	return id
+}
+
 // closeSweepJob closes a job and dates the closing ago in the past.
 func closeSweepJob(t *testing.T, pool *pgxpool.Pool, jobID int64, ago time.Duration) {
 	t.Helper()
@@ -64,6 +76,7 @@ func insertSweepMatch(t *testing.T, pool *pgxpool.Pool, subscriptionID, jobID in
 	set := map[string]string{
 		"notified": "notified_at = now() - interval '9 days', claimed_at = now() - interval '9 days'",
 		"expired":  "expired_at = now() - interval '9 days'",
+		"failed":   "failed_at = now() - interval '9 days', attempts = 5, last_error = 'gone'",
 		"leased":   "claimed_at = now()",
 	}[state]
 	if set == "" {
@@ -96,8 +109,9 @@ func latestChangeID(t *testing.T, pool *pgxpool.Pool, jobID int64) int64 {
 
 // Only postings out of the listing for the whole grace period lose their rows: closed or
 // turned into a duplicate ten days ago. A posting that came back keeps them, and so do one
-// that left two days ago, an open one, and a row leased to an in-flight send. A second
-// statement finds nothing new past the grace period and leaves the cursor where it was.
+// that left two days ago and an open one. A failed row stays as the dead-letter record. A
+// row leased to a send stays and holds the cursor until the lease is over, when the next
+// statement deletes it and moves on; after that nothing past the grace is left.
 func TestSweepDeletesOnlyRowsOfPostingsGonePastTheGrace(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
@@ -105,11 +119,11 @@ func TestSweepDeletesOnlyRowsOfPostingsGonePastTheGrace(t *testing.T) {
 	search := insertNotifySavedSearch(t, pool, user, "go", "q=go")
 	subA := insertNotifySubscription(t, pool, user, search, ChannelEmail)
 	subB := insertNotifySubscription(t, pool, user, search, ChannelTelegram)
+	subC := insertNotifySubscription(t, pool, user, search, ChannelPush)
 
 	jobs := map[string]int64{}
 	for _, name := range []string{"closed", "duplicate", "owner", "reopened", "leased", "recent", "open"} {
-		jobs[name] = insertNotifyJob(t, pool, "sweep-"+name, name, "sweep-"+name)
-		backdateLatestChange(t, pool, jobs[name], 20*24*time.Hour)
+		jobs[name] = insertOldSweepJob(t, pool, name)
 	}
 	// In time order, so job_changes ids follow the dates as they do on prod.
 	closeSweepJob(t, pool, jobs["closed"], 10*24*time.Hour)
@@ -121,42 +135,50 @@ func TestSweepDeletesOnlyRowsOfPostingsGonePastTheGrace(t *testing.T) {
 	backdateLatestChange(t, pool, jobs["reopened"], 9*24*time.Hour)
 	closeSweepJob(t, pool, jobs["recent"], 2*24*time.Hour)
 
-	for _, id := range jobs {
+	for name, id := range jobs {
 		insertSweepMatch(t, pool, subA, id, "notified")
-		if id == jobs["leased"] {
+		if name == "leased" {
 			insertSweepMatch(t, pool, subB, id, "leased")
 			continue
 		}
 		insertSweepMatch(t, pool, subB, id, "expired")
 	}
+	insertSweepMatch(t, pool, subC, jobs["closed"], "failed")
 
-	res := sweepOnce(t, q, 1000)
-	if res.Jobs != 3 || res.Deleted != 5 || !res.Advanced {
-		t.Fatalf("first statement = %+v, want 3 jobs, 5 rows deleted and the cursor moved", res)
+	first := sweepOnce(t, q, 1000)
+	if first.Jobs != 3 || first.Deleted != 5 || !first.Held || first.FullBatch || first.AfterID != 0 {
+		t.Fatalf("first statement = %+v, want 3 jobs, 5 rows deleted, held at cursor 0", first)
 	}
-	if want := latestChangeID(t, pool, jobs["reopened"]); res.AfterID != want {
-		t.Errorf("cursor = %d, want the last entry past the grace (%d)", res.AfterID, want)
-	}
-	want := map[string]int{"closed": 0, "duplicate": 0, "owner": 2, "reopened": 2, "leased": 1, "recent": 2, "open": 2}
+	want := map[string]int{"closed": 1, "duplicate": 0, "owner": 2, "reopened": 2, "leased": 1, "recent": 2, "open": 2}
 	for name, n := range want {
 		if got := ledgerRows(t, pool, jobs[name]); got != n {
 			t.Errorf("%s: %d ledger rows, want %d", name, got, n)
 		}
 	}
 
+	// The send finishes: the row is history now.
+	execSweepSQL(t, pool, `UPDATE subscription_matches SET notified_at = now() WHERE subscription_id = $1 AND job_id = $2`,
+		subB, jobs["leased"])
+	second := sweepOnce(t, q, 1000)
+	if want := latestChangeID(t, pool, jobs["reopened"]); second.Deleted != 1 || second.Held || second.AfterID != want {
+		t.Fatalf("second statement = %+v, want the finished row deleted and the cursor at %d", second, want)
+	}
+	if n := ledgerRows(t, pool, jobs["leased"]); n != 0 {
+		t.Errorf("leased: %d ledger rows, want 0", n)
+	}
+
 	again := sweepOnce(t, q, 1000)
-	if again.Ripe != 0 || again.Deleted != 0 || again.Advanced || again.AfterID != res.AfterID {
-		t.Errorf("second statement = %+v, want nothing ripe and the cursor kept at %d", again, res.AfterID)
+	if again.Ripe != 0 || again.Deleted != 0 || again.AfterID != second.AfterID {
+		t.Errorf("third statement = %+v, want nothing ripe and the cursor kept at %d", again, second.AfterID)
 	}
 }
 
-// A posting with more rows than one statement may delete keeps the cursor in place until
-// the last of them is gone, so no row is left behind a cursor that moved on.
+// A posting with more rows than one statement may read keeps the cursor in place until the
+// last of them is gone, so no row is left behind a cursor that moved on.
 func TestSweepDrainsAPostingBeforeMovingTheCursor(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
-	job := insertNotifyJob(t, pool, "sweep-big", "big", "sweep-big")
-	backdateLatestChange(t, pool, job, 20*24*time.Hour)
+	job := insertOldSweepJob(t, pool, "big")
 	closeSweepJob(t, pool, job, 10*24*time.Hour)
 	for _, email := range []string{"a@example.test", "b@example.test", "c@example.test"} {
 		user := insertNotifyIntegrationUser(t, pool, email)
@@ -165,11 +187,11 @@ func TestSweepDrainsAPostingBeforeMovingTheCursor(t *testing.T) {
 	}
 
 	first := sweepOnce(t, q, 2)
-	if first.Deleted != 2 || first.Advanced || first.AfterID != 0 {
-		t.Fatalf("first statement = %+v, want 2 deleted and the cursor not moved", first)
+	if first.Deleted != 2 || !first.FullBatch || first.Held || first.AfterID != 0 {
+		t.Fatalf("first statement = %+v, want 2 deleted, a full batch and the cursor not moved", first)
 	}
 	second := sweepOnce(t, q, 2)
-	if second.Deleted != 1 || !second.Advanced || second.AfterID != latestChangeID(t, pool, job) {
+	if second.Deleted != 1 || second.FullBatch || second.AfterID != latestChangeID(t, pool, job) {
 		t.Fatalf("second statement = %+v, want the last row deleted and the cursor moved", second)
 	}
 	if n := ledgerRows(t, pool, job); n != 0 {
@@ -177,25 +199,106 @@ func TestSweepDrainsAPostingBeforeMovingTheCursor(t *testing.T) {
 	}
 }
 
-// A subscription whose delivered matches were all swept still reports when it was last
-// delivered, from last_digest_sent_at; one never delivered reads as never, with no pending.
+// A send that claims a row after the statement read it, while the delete waits for the row,
+// keeps the row: the delete checks the lease again on the row it would remove, reports the
+// window held, and leaves the cursor where it was.
+func TestSweepLeavesARowClaimedWhileItRuns(t *testing.T) {
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+	ctx := context.Background()
+	user := insertNotifyIntegrationUser(t, pool, "claimed@example.test")
+	sub := insertNotifySubscription(t, pool, user, insertNotifySavedSearch(t, pool, user, "go", "q=go"), ChannelEmail)
+	job := insertOldSweepJob(t, pool, "claimed")
+	closeSweepJob(t, pool, job, 10*24*time.Hour)
+	insertNotifyPendingMatch(t, pool, sub, job)
+
+	claim, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer func() { _ = claim.Rollback(ctx) }()
+	if _, err := claim.Exec(ctx, `UPDATE subscription_matches SET claimed_at = now() WHERE subscription_id = $1 AND job_id = $2`,
+		sub, job); err != nil {
+		t.Fatalf("claim: %v", err)
+	}
+
+	type result struct {
+		row db.SweepUnlistedJobMatchesRow
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		row, err := q.SweepUnlistedJobMatches(ctx, sweepParams(1000))
+		done <- result{row, err}
+	}()
+
+	// The sweep's delete waits for the claim's row lock before the claim commits.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var waiting int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
+			t.Fatalf("pg_stat_activity: %v", err)
+		}
+		if waiting > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the sweep never waited for the claim's row lock")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := claim.Commit(ctx); err != nil {
+		t.Fatalf("commit claim: %v", err)
+	}
+
+	res := <-done
+	if res.err != nil {
+		t.Fatalf("sweep: %v", res.err)
+	}
+	if res.row.Deleted != 0 || !res.row.Held || res.row.AfterID != 0 {
+		t.Errorf("sweep = %+v, want nothing deleted, held at cursor 0", res.row)
+	}
+	if n := ledgerRows(t, pool, job); n != 1 {
+		t.Errorf("%d ledger rows, want the claimed one kept", n)
+	}
+}
+
+// Once the sweep has deleted every match a subscription was sent, the delivery stats still
+// report when it last delivered: an instant send stamps last_delivered_at (it never writes
+// last_digest_sent_at), and a digest sent before that column existed still has
+// last_digest_sent_at. A subscription with neither reads as never, with nothing pending.
 func TestDeliveryStatsKeepTheLastSendAfterTheSweep(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
+	ctx := context.Background()
 	user := insertNotifyIntegrationUser(t, pool, "stats@example.test")
-	search := insertNotifySavedSearch(t, pool, user, "go", "q=go")
-	sent := insertNotifySubscription(t, pool, user, search, ChannelEmail)
+	execSweepSQL(t, pool, `UPDATE notification_settings SET digest_frequency = 'instant' WHERE user_id = $1`, user)
+	instant := insertNotifyPushSubscription(t, pool, user, insertNotifySavedSearch(t, pool, user, "instant", "q=go"))
+	insertNotifyPushToken(t, pool, user, "ExponentPushToken[stats]")
+	search := insertNotifySavedSearch(t, pool, user, "older", "q=rust")
+	older := insertNotifySubscription(t, pool, user, search, ChannelEmail)
 	quiet := insertNotifySubscription(t, pool, user, search, ChannelTelegram)
-	job := insertNotifyJob(t, pool, "sweep-stats", "stats", "sweep-stats")
-	backdateLatestChange(t, pool, job, 20*24*time.Hour)
-	closeSweepJob(t, pool, job, 10*24*time.Hour)
-	insertSweepMatch(t, pool, sent, job, "notified")
-	execSweepSQL(t, pool, `UPDATE subscriptions SET last_digest_sent_at = now() - interval '9 days' WHERE id = $1`, sent)
 
-	if res := sweepOnce(t, q, 1000); res.Deleted != 1 {
-		t.Fatalf("sweep = %+v, want the one row deleted", res)
+	sent := insertOldSweepJob(t, pool, "stats-sent")
+	insertNotifyPendingMatch(t, pool, instant, sent)
+	transport := &fakePushIntegrationTransport{}
+	runner := New(q, &fakeSearcher{}, Router[Message]{ChannelPush: NewPushNotifier(q, transport)}, DefaultConfig())
+	if stats, err := runner.Run(ctx); err != nil || stats.Delivered != 1 {
+		t.Fatalf("Run = %+v, %v; want the instant alert delivered", stats, err)
 	}
-	stats, err := q.ListSubscriptionDeliveryStats(context.Background(), user)
+
+	old := insertOldSweepJob(t, pool, "stats-old")
+	insertSweepMatch(t, pool, older, old, "notified")
+	execSweepSQL(t, pool, `UPDATE subscriptions SET last_digest_sent_at = now() - interval '9 days' WHERE id = $1`, older)
+
+	closeSweepJob(t, pool, sent, 10*24*time.Hour)
+	closeSweepJob(t, pool, old, 10*24*time.Hour)
+	if res := sweepOnce(t, q, 1000); res.Deleted != 2 {
+		t.Fatalf("sweep = %+v, want both delivered rows deleted", res)
+	}
+
+	stats, err := q.ListSubscriptionDeliveryStats(ctx, user)
 	if err != nil {
 		t.Fatalf("stats: %v", err)
 	}
@@ -203,8 +306,11 @@ func TestDeliveryStatsKeepTheLastSendAfterTheSweep(t *testing.T) {
 	for _, s := range stats {
 		byID[s.SubscriptionID] = s
 	}
-	if s := byID[sent]; !s.LastDeliveredAt.Valid || time.Since(s.LastDeliveredAt.Time) < 8*24*time.Hour || s.Pending != 0 {
-		t.Errorf("delivered subscription = %+v, want the send nine days ago and nothing pending", s)
+	if s := byID[instant]; !s.LastDeliveredAt.Valid || time.Since(s.LastDeliveredAt.Time) > time.Hour || s.Pending != 0 {
+		t.Errorf("instant subscription = %+v, want the send just now and nothing pending", s)
+	}
+	if s := byID[older]; !s.LastDeliveredAt.Valid || time.Since(s.LastDeliveredAt.Time) < 8*24*time.Hour || s.Pending != 0 {
+		t.Errorf("older subscription = %+v, want the digest nine days ago and nothing pending", s)
 	}
 	if s, ok := byID[quiet]; !ok || s.LastDeliveredAt.Valid || s.Pending != 0 {
 		t.Errorf("quiet subscription = %+v (listed %t), want never delivered and nothing pending", s, ok)

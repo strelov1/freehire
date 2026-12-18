@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -128,6 +129,9 @@ func TestDeliverOne_DailyDueDeliversAndStampsLastSent(t *testing.T) {
 	if len(store.digestSent) != 1 || store.digestSent[0] != 1 {
 		t.Errorf("digestSent = %v, want [1] (last_digest_sent_at stamped)", store.digestSent)
 	}
+	if len(store.delivered) != 0 {
+		t.Errorf("delivered = %v, want none (MarkDigestSent writes the receipt with its stamp)", store.delivered)
+	}
 }
 
 func TestDeliverOne_DailyAlreadySentTodayDefers(t *testing.T) {
@@ -240,7 +244,8 @@ func TestDeliverOne_IntervalDeferredDuringQuietHours(t *testing.T) {
 	}
 }
 
-// Instant never touches last_digest_sent_at: nothing reads it for that mode.
+// Instant never touches last_digest_sent_at: nothing reads it for that mode. It still
+// stamps the delivery receipt, which the alerts tools report as the last delivery.
 func TestDeliverOne_InstantDoesNotStampLastSent(t *testing.T) {
 	store := &fakeStore{
 		claimed: []db.ClaimSubscriptionMatchesRow{{SubscriptionID: 1, JobID: 10}},
@@ -260,5 +265,8 @@ func TestDeliverOne_InstantDoesNotStampLastSent(t *testing.T) {
 	}
 	if len(notifier.sent) != 1 || len(store.digestSent) != 0 {
 		t.Errorf("sent=%d digestSent=%v, want 1/none", len(notifier.sent), store.digestSent)
+	}
+	if !slices.Equal(store.delivered, []int64{1}) {
+		t.Errorf("delivered = %v, want [1] (instant stamps the receipt alone)", store.delivered)
 	}
 }

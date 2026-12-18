@@ -2196,6 +2196,7 @@ type Subscription struct {
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	LastDigestSentAt pgtype.Timestamptz `json:"last_digest_sent_at"`
 	LastSearchedAt   pgtype.Timestamptz `json:"last_searched_at"`
+	LastDeliveredAt  pgtype.Timestamptz `json:"last_delivered_at"`
 }
 
 type SubscriptionMatch struct {

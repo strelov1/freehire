@@ -11,14 +11,16 @@
 // (default 100000) and stops after five minutes, in statements of at most 5000 rows that
 // each commit their own progress, so a run that stops early or is killed loses nothing.
 //
-// Needs DATABASE_URL. MATCH_SWEEP_GRACE_DAYS (default 7) is read through the strict worker
-// reader, so a set but unreadable value fails the run instead of quietly falling back; a typo
-// in MATCH_SWEEP_MAX_ROWS keeps the default, like other per-run bounds.
+// Needs DATABASE_URL. MATCH_SWEEP_GRACE_DAYS (default 7, at least 3: notify's freshness window)
+// is read through the strict worker reader, so a set but unreadable or out-of-range value
+// fails the run instead of quietly falling back; a typo in MATCH_SWEEP_MAX_ROWS keeps the
+// default, like other per-run bounds.
 package main
 
 import (
 	"context"
 	"log"
+	"math"
 	"time"
 
 	"github.com/strelov1/freehire/internal/engage/notify"
@@ -26,9 +28,11 @@ import (
 	"github.com/strelov1/freehire/internal/platform/worker"
 )
 
-// runBudget is how long one run keeps starting statements. The timer fires more often than
-// a full run lasts only while the first backlog drains; after that a run takes seconds.
+// runBudget bounds one run, the statement in flight included. The timer fires more often
+// than a full run lasts only while the first backlog drains; after that a run takes seconds.
 const runBudget = 5 * time.Minute
+
+const secondsPerDay = 24 * 60 * 60
 
 func main() { worker.Main(run) }
 
@@ -36,6 +40,12 @@ func run() int {
 	days, err := worker.EnvInt32("MATCH_SWEEP_GRACE_DAYS", 7)
 	if err != nil {
 		log.Printf("sweep-subscription-matches: %v", err)
+		return 1
+	}
+	// Checked before the multiplication, which would wrap a large day count into a short
+	// grace and delete early.
+	if days > math.MaxInt32/secondsPerDay {
+		log.Printf("sweep-subscription-matches: MATCH_SWEEP_GRACE_DAYS=%d is more than %d days", days, math.MaxInt32/secondsPerDay)
 		return 1
 	}
 	maxRows := worker.EnvInt32OrDefault("MATCH_SWEEP_MAX_ROWS", 100000)
@@ -51,9 +61,9 @@ func run() int {
 		Grace:       time.Duration(days) * 24 * time.Hour,
 		MaxRows:     int(maxRows),
 		MaxDuration: runBudget,
-	}, time.Now)
-	log.Printf("sweep-subscription-matches: deleted=%d jobs=%d statements=%d caught_up=%t cursor=%d grace=%dd",
-		st.Deleted, st.Jobs, st.Statements, st.CaughtUp, st.Cursor, days)
+	})
+	log.Printf("sweep-subscription-matches: deleted=%d jobs=%d statements=%d caught_up=%t held=%t cursor=%d grace=%dd",
+		st.Deleted, st.Jobs, st.Statements, st.CaughtUp, st.Held, st.Cursor, days)
 	if err != nil {
 		log.Printf("sweep-subscription-matches: %v", err)
 		return 1
