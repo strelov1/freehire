@@ -24,7 +24,7 @@ Single items are wrapped as `{ "data": ... }`. Collections add pagination metada
 
 ## Pagination
 
-List and search endpoints page with `limit` (default 20, max 100, unless the endpoint's `limit` parameter says otherwise) and `offset` (default 0). A `limit` outside the endpoint's range is moved to the nearest bound and one that is not a whole number reads as the default, without an error; `meta.limit` reports the page size used. `GET /talent` instead serves its default for a `limit` it cannot use and names the parameter in `meta.ignored_params`. `meta.total` reports the total matching the current filters, so you can compute the number of pages.
+List and search endpoints page with `limit` (default 20, max 100, unless the endpoint's `limit` parameter says otherwise) and `offset` (default 0). On those, a `limit` outside the endpoint's range is moved to the nearest bound, and one that is not a whole number, or lies beyond the 64-bit integer range, reads as the default, without an error; `meta.limit` reports the page size used. `GET /talent` instead serves its default for a `limit` it cannot use and names the parameter in `meta.ignored_params`. An endpoint that takes a `limit` but no `offset` can read it its own way: `GET /me/conversations/{id}/messages` serves its default, 50, for a `limit` below 1 or one that does not read, and has no `meta`. `meta.total` reports the total matching the current filters, so you can compute the number of pages.
 
 Pagination is bounded on **every** list endpoint: `offset + limit` may not exceed 10000, or 2000 on `GET /companies/{slug}/closed-jobs` (`pagination too deep` → 400). This is deep-paging protection, not a cap on the reported total — use filters to narrow rather than paging that far.
 
@@ -49,7 +49,7 @@ Send a full-access key as `Authorization: Bearer <token>`, or use the OAuth acce
 
 Pro and Ultra accounts (the AI job-search plans, which do not license the data) read at 800 and 1,000 requests per 60 seconds. Every tier gets the same filters, and no paid or free tier has a daily request cap. Prices are in US dollars; [freehire.me/pricing](https://freehire.me/pricing) shows what is charged today.
 
-Job reads do not carry the employer's own links: `url` is empty and `source_url` absent wherever `apply_url`, the freehire redirect to the same page, is set. The `/data/jobs` endpoints serve both to either paid API plan. The account shares one budget across its full-access API keys and OAuth connections, including public REST reads and agent search. A browser session cookie does not select the paid API rate.
+Job reads do not carry the employer's own links: `url` is empty and `source_url` absent wherever `apply_url`, the freehire redirect to the same page, is set. Adzuna postings keep both: their `url` is Adzuna's own page, kept for attribution. The `/data/jobs` endpoints serve both to either paid API plan. The account shares one budget across its full-access API keys and OAuth connections, including public REST reads and agent search. A browser session cookie does not select the paid API rate.
 
 The limit counts HTTP requests, not returned listings or unique vacancies. A page containing 100 listings costs one request. Re-fetching the same page or vacancy costs another request, including when the data has not changed. There is no separate cooldown for refreshing a vacancy.
 
