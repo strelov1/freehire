@@ -88,7 +88,7 @@ func TestApplyDoesNotCreditWhatIsNotAPaidUSDPayment(t *testing.T) {
 }
 
 func TestApplyStampsAnInvalidTopupInsteadOfRetryingForever(t *testing.T) {
-	c := &fakeCrediter{err: ErrTopupInvalid}
+	c := &fakeCrediter{err: ErrPaymentInvalid}
 	if err, done := applyTopup(t, paidSession, c, "checkout.session.completed"); err != nil || !done {
 		t.Fatalf("err=%v processed=%v", err, done)
 	}
@@ -101,8 +101,10 @@ func TestApplyIgnoresOtherEventsOfATopupPayment(t *testing.T) {
 	}
 }
 
+// Even an unpaid session stays for later: the missing crediter is caught before the re-read.
 func TestApplyWithoutACrediterLeavesTheEventForLater(t *testing.T) {
-	s, pool := newService(t, func(http.ResponseWriter, *http.Request) {})
+	unpaid := strings.Replace(paidSession, `"paid"`, `"unpaid"`, 1)
+	s, pool := newService(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(unpaid)) })
 	ev := topupEvent("evt_x", "checkout.session.completed")
 	rowID, _, err := s.Record(context.Background(), ev)
 	if err != nil {

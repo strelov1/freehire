@@ -226,7 +226,7 @@ A top-up is a checkout session with `metadata.kind=sponsored_topup`. The same in
 - **Record, answer 200, then apply; processed only after the credit.** The event is stamped
   processed only after the credit committed. A failed credit (or no crediter wired) leaves it
   unprocessed and `cmd/billing-sync` replays it; the stored payload is read back for that, since
-  the session id lives in it. A permanently invalid payment (`ErrTopupInvalid`) is stamped, not
+  the session id lives in it. A permanently invalid payment (`ErrPaymentInvalid`) is stamped, not
   retried forever. Other events of the same payment (payment_intent, charge) are stamped without
   a subscription sync, which would find no customer and mislabel them unattributable.
 - **Layering.** `engage/sponsored` imports billing, never the reverse: billing defines
