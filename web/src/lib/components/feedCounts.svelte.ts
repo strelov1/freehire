@@ -1,4 +1,5 @@
 import { api } from '#lib/api.js';
+import { pinScope } from '#lib/feedScope.js';
 import { latestOnly } from '#lib/latestOnly.js';
 import type { FacetCounts } from '#lib/types.js';
 
@@ -33,8 +34,7 @@ export class FeedCounts {
    */
   staged(params: URLSearchParams, scope: Record<string, string>) {
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- transient: built, mutated, passed to the API once; not reactive state
-    const p = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(scope)) p.set(k, v);
+    const p = pinScope(new URLSearchParams(params), scope);
     return api.facetCounts(p, { disjunctive: true });
   }
 }
