@@ -159,6 +159,7 @@ func Register(app *fiber.App, cfg Config) {
 	catalogueH := newCatalogueHandlers(queries, cfg.Export)
 	billingSvc := billing.New(cfg.Billing, queries)
 	sponsoredH := wireSponsored(cfg.Pool, queries, billingSvc)
+	jobRemovalH := wireJobRemoval(queries, billingSvc)
 	// The store provider reads its own environment: it is enabled and credentialed
 	// independently of Stripe.
 	storeSvc := billing.NewRevenueCat(billing.RevenueCatConfigFromEnv(), queries)
@@ -384,6 +385,7 @@ func Register(app *fiber.App, cfg Config) {
 		referralHandlers:             referralsH,
 		billingHandlers:              billingH,
 		sponsoredHandlers:            sponsoredH,
+		jobRemovalHandlers:           jobRemovalH,
 		planHandlers:                 planH,
 		catalogueHandlers:            catalogueH,
 		directApplyHandlers:          directApplyH,

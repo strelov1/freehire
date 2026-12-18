@@ -37,6 +37,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/engage/ga4mp"
+	"github.com/strelov1/freehire/internal/engage/jobremoval"
 	"github.com/strelov1/freehire/internal/engage/sponsored"
 	"github.com/strelov1/freehire/internal/identity/billing"
 	"github.com/strelov1/freehire/internal/identity/promo"
@@ -81,6 +82,8 @@ func run() int {
 	// an unprocessed top-up event is replayed by pass one below.
 	sponsoredSvc := sponsored.New(pool).WithRefunder(stripeSvc)
 	stripeSvc.SetTopupCrediter(sponsoredSvc)
+	// So are paid job removals: a removal whose webhook could not be applied is replayed here too.
+	stripeSvc.SetJobRemover(jobremoval.New(queries, jobremoval.PurgerFromEnv()))
 	// A purchase whose webhook could not be applied inline is reported when it is replayed here.
 	if ga := ga4mp.FromEnv(os.Getenv); ga != nil {
 		stripeSvc.SetPurchaseReporter(ga)

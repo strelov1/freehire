@@ -36,6 +36,7 @@ import "./employer-prefill.tsp";
 import "./referrals.tsp";
 import "./billing.tsp";
 import "./sponsored.tsp";
+import "./job-removal.tsp";
 import "./plan.tsp";
 import "./direct-apply.tsp";
 import "./jobs.tsp";
