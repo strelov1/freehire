@@ -326,3 +326,46 @@ func TestDeliveryStatsKeepTheLastSendAfterTheSweep(t *testing.T) {
 		t.Errorf("quiet subscription = %+v (listed %t), want never delivered and nothing pending", s, ok)
 	}
 }
+
+// The kept delivery time of a subscription deleted later goes on the next run: the table has
+// no foreign key, so deleting an alert or an account relies on the sweep to remove it.
+func TestSweepRemovesTheKeptTimeOfADeletedSubscription(t *testing.T) {
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+	ctx := context.Background()
+	user := insertNotifyIntegrationUser(t, pool, "orphan@example.test")
+	search := insertNotifySavedSearch(t, pool, user, "go", "q=go")
+	gone := insertNotifySubscription(t, pool, user, search, ChannelEmail)
+	stays := insertNotifySubscription(t, pool, user, search, ChannelTelegram)
+	job := insertOldSweepJob(t, pool, "orphan")
+	insertSweepMatch(t, pool, gone, job, "notified")
+	insertSweepMatch(t, pool, stays, job, "notified")
+	closeSweepJob(t, pool, job, 10*24*time.Hour)
+
+	cfg := SweepConfig{Grace: 7 * 24 * time.Hour, MaxRows: 1000, MaxDuration: time.Minute}
+	if st, err := SweepUnlistedMatches(ctx, q, cfg); err != nil || st.Deleted != 2 || st.Orphans != 0 {
+		t.Fatalf("first run = %+v, %v; want both rows deleted and nothing orphaned", st, err)
+	}
+	execSweepSQL(t, pool, `DELETE FROM subscriptions WHERE id = $1`, gone)
+	if st, err := SweepUnlistedMatches(ctx, q, cfg); err != nil || st.Orphans != 1 {
+		t.Fatalf("second run = %+v, %v; want the deleted subscription's kept time removed", st, err)
+	}
+	var left []int64
+	rows, err := pool.Query(ctx, `SELECT subscription_id FROM subscription_swept_deliveries ORDER BY 1`)
+	if err != nil {
+		t.Fatalf("read kept times: %v", err)
+	}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			t.Fatalf("scan: %v", err)
+		}
+		left = append(left, id)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows: %v", err)
+	}
+	if len(left) != 1 || left[0] != stays {
+		t.Errorf("kept times for %v, want only subscription %d", left, stays)
+	}
+}

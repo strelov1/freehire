@@ -62,8 +62,8 @@ func run() int {
 		MaxRows:     int(maxRows),
 		MaxDuration: runBudget,
 	})
-	log.Printf("sweep-subscription-matches: deleted=%d jobs=%d statements=%d caught_up=%t held=%t cursor=%d grace=%dd",
-		st.Deleted, st.Jobs, st.Statements, st.CaughtUp, st.Held, st.Cursor, days)
+	log.Printf("sweep-subscription-matches: deleted=%d jobs=%d statements=%d caught_up=%t held=%t cursor=%d orphans=%d grace=%dd",
+		st.Deleted, st.Jobs, st.Statements, st.CaughtUp, st.Held, st.Cursor, st.Orphans, days)
 	if err != nil {
 		log.Printf("sweep-subscription-matches: %v", err)
 		return 1

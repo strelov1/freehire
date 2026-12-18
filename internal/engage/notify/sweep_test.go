@@ -15,6 +15,17 @@ type fakeSweepStore struct {
 	results []db.SweepUnlistedJobMatchesRow
 	errAt   int // 1-based call that fails; 0 never
 	calls   []db.SweepUnlistedJobMatchesParams
+
+	orphans      int64
+	orphanErr    error
+	orphanCalls  int
+	callsAtClean int // statements run before the cleanup
+}
+
+func (f *fakeSweepStore) DeleteOrphanSweptDeliveries(context.Context) (int64, error) {
+	f.orphanCalls++
+	f.callsAtClean = len(f.calls)
+	return f.orphans, f.orphanErr
 }
 
 func (f *fakeSweepStore) SweepUnlistedJobMatches(ctx context.Context, arg db.SweepUnlistedJobMatchesParams) (db.SweepUnlistedJobMatchesRow, error) {
@@ -157,6 +168,28 @@ func TestSweepReportsACancelledRun(t *testing.T) {
 	f := &fakeSweepStore{}
 	if _, err := SweepUnlistedMatches(ctx, f, sweepConfig()); !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want context.Canceled", err)
+	}
+}
+
+// A run first removes, once, the delivery times kept for subscriptions deleted since; a
+// failure there ends the run before any statement.
+func TestSweepRemovesOrphanedDeliveryTimesFirst(t *testing.T) {
+	f := &fakeSweepStore{orphans: 3, results: []db.SweepUnlistedJobMatchesRow{
+		{Ripe: sweepScanEntries, AfterID: 1000},
+		{Ripe: 10, AfterID: 1010},
+	}}
+	st, err := SweepUnlistedMatches(context.Background(), f, sweepConfig())
+	if err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	if f.orphanCalls != 1 || f.callsAtClean != 0 || st.Orphans != 3 || st.Statements != 2 {
+		t.Errorf("cleanups=%d (after %d statements) stats=%+v, want one cleanup first and its count",
+			f.orphanCalls, f.callsAtClean, st)
+	}
+
+	broken := &fakeSweepStore{orphanErr: errors.New("boom")}
+	if _, err := SweepUnlistedMatches(context.Background(), broken, sweepConfig()); err == nil || len(broken.calls) != 0 {
+		t.Errorf("err=%v statements=%d, want the cleanup's error and no statement", err, len(broken.calls))
 	}
 }
 

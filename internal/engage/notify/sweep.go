@@ -17,9 +17,11 @@ const (
 	sweepStatementRows = 5000
 )
 
-// SweepStore is the one query the ledger sweep needs.
+// SweepStore is what the ledger sweep needs: its statement, and the cleanup of the delivery
+// times it kept for subscriptions deleted since.
 type SweepStore interface {
 	SweepUnlistedJobMatches(ctx context.Context, arg db.SweepUnlistedJobMatchesParams) (db.SweepUnlistedJobMatchesRow, error)
+	DeleteOrphanSweptDeliveries(ctx context.Context) (int64, error)
 }
 
 // SweepConfig bounds one run of the ledger sweep.
@@ -48,6 +50,8 @@ type SweepStats struct {
 	Held bool
 	// Cursor is the job_changes id the sweep has finished up to.
 	Cursor int64
+	// Orphans counts the kept delivery times of deleted subscriptions the run removed.
+	Orphans int64
 }
 
 // SweepUnlistedMatches deletes the ledger rows of postings that left the listing at least
@@ -67,6 +71,13 @@ func SweepUnlistedMatches(ctx context.Context, store SweepStore, cfg SweepConfig
 	if cfg.MaxRows <= 0 {
 		return st, fmt.Errorf("max rows must be positive, got %d", cfg.MaxRows)
 	}
+	// First the delivery times kept for subscriptions deleted since the last run: deleting an
+	// alert or an account relies on this to remove them (migration 0354 has no foreign key).
+	orphans, err := store.DeleteOrphanSweptDeliveries(ctx)
+	if err != nil {
+		return st, err
+	}
+	st.Orphans = orphans
 	arg := db.SweepUnlistedJobMatchesParams{
 		ScanEntries:  sweepScanEntries,
 		GraceSeconds: int32(cfg.Grace / time.Second), //nolint:gosec // range checked above
