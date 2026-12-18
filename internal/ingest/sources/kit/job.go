@@ -154,6 +154,15 @@ type Job struct {
 	// not read that page" into an invalid draft and a 500.
 
 	Unreadable bool
+	// Deferred refines an Unreadable marker for an adapter whose LISTING names each posting by
+	// exactly the identity a read would store: the posting stays queued for a later run, because
+	// the run's detail budget did not reach it or its read failed. Its listing alone accounts for
+	// it (the pipeline refreshes the stored open row by that identity, as for any marker), so it
+	// is no hole in the run's evidence of what is gone: it is counted in Stats.Deferred, not
+	// Stats.Unreadable, and does not withhold the close scopes. An adapter whose marker identity
+	// may differ from the stored one must leave it false. Set only with Unreadable, so every
+	// other reader keeps skipping the marker.
+	Deferred bool
 	// ApplyForm is the application form the platform published for this posting, set ONLY
 	// by an adapter whose list endpoint already carries one. It is nil for every other
 	// adapter, and nil is not a failure — most platforms do not describe their form in a

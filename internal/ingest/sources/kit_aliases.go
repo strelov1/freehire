@@ -100,6 +100,7 @@ var (
 	retryWhile               = kit.RetryWhile
 	trimURLSuffix            = kit.TrimURLSuffix
 	unreadableDetail         = kit.UnreadableDetail
+	deferredDetail           = kit.DeferredDetail
 	workModeFromRemote       = kit.WorkModeFromRemote
 	workModeFromRemoteHybrid = kit.WorkModeFromRemoteHybrid
 	workplaceTypeMode        = kit.WorkplaceTypeMode

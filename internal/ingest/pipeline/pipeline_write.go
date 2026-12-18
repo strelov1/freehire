@@ -21,10 +21,15 @@ type boardTally struct {
 	refreshIDs []string
 }
 
-// recordUnreadable retains a listed posting's identity for the open-only refresh.
-// The unreadable tally still represents incomplete evidence for the sweep.
+// recordUnreadable retains a listed posting's identity for the open-only refresh. An unreadable
+// tally still represents incomplete evidence for the sweep; a deferred one does not, since its
+// listing names it by its stored identity (sources.Job.Deferred).
 func (t *boardTally) recordUnreadable(e sources.CompanyEntry, j sources.Job) {
-	t.st.Unreadable++
+	if j.Deferred {
+		t.st.Deferred++
+	} else {
+		t.st.Unreadable++
+	}
 	_, externalID := jobIdentity(e, j)
 	t.refreshIDs = append(t.refreshIDs, externalID)
 }
@@ -89,6 +94,7 @@ func (r Runner) writeBoard(ctx context.Context, e sources.CompanyEntry, raw []so
 			merged.st.Skipped += t.st.Skipped
 			merged.st.Discovered += t.st.Discovered
 			merged.st.Unreadable += t.st.Unreadable
+			merged.st.Deferred += t.st.Deferred
 			if merged.firstErr == nil {
 				merged.firstErr = t.firstErr
 			}

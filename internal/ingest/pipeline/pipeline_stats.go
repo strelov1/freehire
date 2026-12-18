@@ -30,6 +30,11 @@ type Stats struct {
 	// unreadable posting is missing from the crawl's evidence, and the sweep must not read a
 	// posting it could not see as a posting that is gone. See boardReadWhatItListed.
 	Unreadable int
+	// Deferred counts the listed postings an adapter left for a later run under the identity a
+	// read would store (sources.Job.Deferred): past its detail budget, or a read that failed.
+	// Their stored rows are refreshed as Unreadable's are, but their listing accounts for them,
+	// so they withhold no close scope. They still leave work pending, so the board is not quiet.
+	Deferred int
 	// Interrupted counts boards whose crawl was still under way when the run's context ended —
 	// the crawl deadline cmd/ingest sets ahead of its unit's timeout, or a signal. Such a board
 	// stopped at an arbitrary point: its fetch, or the writes that refresh last_seen_at, reached
@@ -89,6 +94,7 @@ func (s *Stats) add(o Stats) {
 	s.Refreshed += o.Refreshed
 	s.RefreshFailed += o.RefreshFailed
 	s.Unreadable += o.Unreadable
+	s.Deferred += o.Deferred
 	s.Interrupted += o.Interrupted
 	s.SeenUnknown += o.SeenUnknown
 	s.RecentUnsupported += o.RecentUnsupported
