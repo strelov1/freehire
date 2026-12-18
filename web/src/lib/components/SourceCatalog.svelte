@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { atsPage } from '#lib/atsPages.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { timeAgo } from '#lib/utils.js';
   // A source key is a search-facet code, so it renders through the one label map every
@@ -203,7 +204,17 @@
                 />
 
                 <div class="min-w-0 flex-1">
-                  <p class="truncate font-medium">{label}</p>
+                  <p class="truncate font-medium">
+                    <!-- A platform with a page of its own (#lib/atsPages) links its name there. -->
+                    {#if atsPage(entry.source)}
+                      <a
+                        href={resolve('/sources/[source]', { source: entry.source })}
+                        class="underline-offset-4 hover:underline">{label}</a
+                      >
+                    {:else}
+                      {label}
+                    {/if}
+                  </p>
 
                   <p class="mt-0.5 text-sm">
                     {#if jobs === null}

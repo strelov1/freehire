@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN, company, job } from './seoTestUtils';
+import { APP_STORE_URL } from './appLinks';
 import type { PostMeta } from './blog';
+import { HOME_FAQ } from './homeFaq';
 import {
   collectionPageJsonLd,
   companyListItems,
@@ -8,6 +12,7 @@ import {
   definedTermJsonLd,
   jobListItems,
   organizationJsonLd,
+  siteOrganizationJsonLd,
 } from './seo';
 import { articleJsonLd } from './seoAppJsonLd';
 
@@ -117,6 +122,49 @@ describe('organizationJsonLd', () => {
     const ld = organizationJsonLd(company(), ORIGIN);
 
     expect(ld).not.toHaveProperty('aggregateRating');
+  });
+});
+
+describe('siteOrganizationJsonLd', () => {
+  const ld = siteOrganizationJsonLd(ORIGIN) as {
+    legalName: string;
+    address: { addressLocality: string; addressCountry: string };
+    disambiguatingDescription: string;
+    sameAs: string[];
+  };
+
+  // A legal page's source with its line wrapping undone, so a name the formatter breaks
+  // across two lines still reads as one string.
+  const legalPage = (page: string) =>
+    readFileSync(join(import.meta.dirname, `../routes/${page}/+page.svelte`), 'utf8').replace(/\s+/g, ' ');
+
+  // The schema must not know more about the operator than the legal pages say, so it is
+  // read against them: change the operator there and this fails until both agree.
+  it('names the operator the terms and privacy pages name', () => {
+    for (const page of ['terms', 'privacy']) {
+      const source = legalPage(page);
+      expect(source, page).toContain(`operated by ${ld.legalName}`);
+      expect(source, page).toContain(`${ld.address.addressLocality}, Brazil`);
+    }
+    expect(ld.address.addressCountry).toBe('BR');
+  });
+
+  // sameAs identifies the entity, so each entry is a bare profile address: no tracking
+  // query like the one the footer's Product Hunt badge carries.
+  it('lists bare https profile URLs, the App Store one from the shared constant', () => {
+    expect(ld.sameAs).toContain('https://github.com/strelov1/freehire');
+    expect(ld.sameAs).toContain(APP_STORE_URL);
+    expect(new Set(ld.sameAs).size).toBe(ld.sameAs.length);
+    for (const href of ld.sameAs) {
+      const url = new URL(href);
+      expect(url.protocol, href).toBe('https:');
+      expect(url.search, href).toBe('');
+    }
+  });
+
+  it('tells freehire apart from freehire.org, as the /about FAQ does', () => {
+    expect(ld.disambiguatingDescription).toContain('Not affiliated with freehire.org');
+    expect(HOME_FAQ.map((f) => f.question)).toContain('Is freehire related to freehire.org?');
   });
 });
 

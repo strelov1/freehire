@@ -4,6 +4,13 @@ import type { SourceEntry } from '#lib/types.js';
 import SourceCatalog from './SourceCatalog.svelte';
 
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/') } }));
+vi.mock('$app/paths', () => ({
+  // Fills a route's [params] the way SvelteKit does, so hrefs read as real paths.
+  resolve: (path: string, params: Record<string, string> = {}) =>
+    path.replace(/\[(\w+)\]/g, (_, key: string) => params[key] ?? ''),
+  base: '',
+  assets: '',
+}));
 
 function entry(over: Partial<SourceEntry> & { source: string }): SourceEntry {
   return {
@@ -46,6 +53,13 @@ describe('SourceCatalog', () => {
     const link = screen.getByRole('link', { name: /900 jobs/ });
     expect(link.getAttribute('href')).toBe('/jobs?source=greenhouse');
     expect(screen.queryByText(/1,200/)).toBeNull();
+  });
+
+  it('links the name of a platform that has its own page to that page', () => {
+    render(SourceCatalog, { sources: [greenhouse, adzuna] });
+
+    expect(screen.getByRole('link', { name: 'Greenhouse' }).getAttribute('href')).toBe('/sources/greenhouse');
+    expect(screen.queryByRole('link', { name: 'Adzuna' })).toBeNull();
   });
 
   it('never calls unmatched postings exclusive', () => {
