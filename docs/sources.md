@@ -1,7 +1,7 @@
 # Sources
 
 The [README](../README.md) covers what freehire is; this is the full per-source
-breakdown behind the "8.2M+ jobs" headline. Snapshot of 2026-12-03 —
+breakdown behind its catalogue figures. Snapshot of 2026-12-03:
 **8,296,795 unique open postings** from **412** sources that currently carry one
 (**432** adapters are registered in all). A posting is counted once: reposts of
 the same job across boards are collapsed (a posting two sources carry is still

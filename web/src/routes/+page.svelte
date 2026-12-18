@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import { CATALOG_FALLBACK, compactFigure } from '#lib/catalogFigures.js';
   import HomeLandingView from '#lib/components/HomeLandingView.svelte';
   import Seo from '#lib/components/Seo.svelte';
   import { jsonLdScript, siteOrganizationJsonLd, websiteJsonLd } from '#lib/seo.js';
@@ -14,11 +15,14 @@
   // homepage. /about carries the same pair plus its FAQPage, because the visible FAQ
   // lives there; a repeated site-level entity is expected, an absent one is not.
   const jsonLd = $derived(jsonLdScript([websiteJsonLd(origin), siteOrganizationJsonLd(origin)]));
+  // The live floor the hero shows, so the snippet a search engine quotes cannot fall behind
+  // it. A zero is an absent measurement (see HomeLandingView), so it takes the fallback.
+  const jobs = $derived(compactFigure(data.scale?.unique_open_jobs || null, CATALOG_FALLBACK.jobs));
 </script>
 
 <Seo
   title="freehire — the open-source search engine for tech jobs"
-  description="Search 8.2M+ tech jobs straight from company career boards — here, from your AI agent over MCP and the CLI, or through the Jobs API. Deduplicated, tagged by stack, seniority and location. Free search, open source."
+  description={`Search ${jobs} tech jobs straight from company career boards on the site, from your AI agent over MCP and the CLI, or through the Jobs API. Deduplicated, tagged by stack, seniority and location. Free search, open source.`}
   canonical="{origin}/"
 />
 

@@ -319,3 +319,16 @@ describe('/pricing — the billing interval', () => {
     expect(screen.queryByText(/billed/)).toBeNull();
   });
 });
+
+describe('/pricing — the App Store price', () => {
+  // The iPhone app sells Pro at Apple's price, not this page's, and the 14-day refund
+  // above is ours to give only for a web purchase.
+  it('says the prices are for the web and that Apple manages and refunds App Store subscriptions', async () => {
+    renderPricing();
+    expect(
+      await screen.findByText(/Pro in the iPhone app is sold through the App Store at its own price/),
+    ).toBeTruthy();
+    expect(screen.getByText(/The prices on this page are for the web\./)).toBeTruthy();
+    expect(screen.getByText(/App Store subscriptions are managed and refunded through\s+Apple\./)).toBeTruthy();
+  });
+});
