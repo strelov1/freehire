@@ -112,6 +112,15 @@ rows whose `duplicate_of` chain terminates at it, at any depth — so a collapse
 multi-country role remains findable by every city and country it is open in. Non-canonical
 reposts remain excluded from the index.
 
+A copy on a job board SHALL NOT add a country or region to an employer's posting that names
+its own place. When the canonical row comes from a non-aggregator source and its own
+`countries` name a country, or its own `regions` name a region other than `global`, members
+from aggregator sources (`sources.AggregatorProviders`) contribute their `cities` and `metros`
+but not their `countries` or `regions`; members from non-aggregator sources contribute all of
+them, whichever pass linked them. A canonical row that names no place, or that comes from an
+aggregator source itself, takes the union from every member, because there the copies are
+the only statement of where the role is open.
+
 The closure, not the shared `role_fingerprint`, SHALL define membership. A role cluster's
 members point at their canon and are therefore inside its closure, so the exact pass's
 behaviour is unchanged; a row suppressed by the fuzzy-description pass or by aggregator
@@ -143,10 +152,17 @@ then the row's own geography and the merge is a no-op.
 
 #### Scenario: A collapsed multi-country role is found by any of its countries
 
-- **WHEN** a role cluster is open in several countries and collapses to one canon
-  in country A, and the search is filtered by country B (a non-canon row's
-  country)
+- **WHEN** a role cluster of an employer's own postings is open in several countries and
+  collapses to one canon in country A, and the search is filtered by country B (a non-canon
+  row's country)
 - **THEN** the canonical job is returned
+
+#### Scenario: A job-board copy does not add its country to the employer's posting
+
+- **WHEN** an employer's posting located in the United States represents a job-board copy of
+  itself that carries India, and the search is filtered by India
+- **THEN** the canonical job is not returned, and the copy's cities still reach its `cities`
+  facet
 
 #### Scenario: The canon lists every city of its cluster
 

@@ -394,7 +394,10 @@ func (im *Importer) index(ctx context.Context, saved db.Job) {
 	// test, and wanting one is what made the old gate default to asking anyway. The wave
 	// query takes a slice, so a single row is a one-element one; an empty result means no
 	// widening, which is exactly what a row representing nobody should get.
-	rows, err := im.q.DuplicateClosureGeoFor(ctx, []int64{saved.ID})
+	rows, err := im.q.DuplicateClosureGeoFor(ctx, db.DuplicateClosureGeoForParams{
+		OwnerIds:    []int64{saved.ID},
+		Aggregators: sources.TaxonomyAggregatorProviders(),
+	})
 	if err != nil {
 		log.Printf("linkimport: duplicate-closure geography for job %d: %v", saved.ID, err)
 		return

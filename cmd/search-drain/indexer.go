@@ -109,7 +109,10 @@ func (b docBuilder) build(ctx context.Context, jobs []db.Job) ([]search.JobDocum
 	}
 	geo := map[int64]db.DuplicateClosureGeoForRow{}
 	if len(geoIDs) > 0 {
-		rows, err := ix.q.DuplicateClosureGeoFor(ctx, geoIDs)
+		rows, err := ix.q.DuplicateClosureGeoFor(ctx, db.DuplicateClosureGeoForParams{
+			OwnerIds:    geoIDs,
+			Aggregators: sources.TaxonomyAggregatorProviders(),
+		})
 		if err != nil {
 			// Not a degradation this wave may absorb, unlike the counts above. The push is
 			// a field-level update, so a document built without the closure union
