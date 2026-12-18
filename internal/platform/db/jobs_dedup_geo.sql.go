@@ -11,13 +11,18 @@ import (
 
 const duplicateClosureGeoAll = `-- name: DuplicateClosureGeoAll :many
 WITH RECURSIVE member AS (
-    SELECT o.id AS owner_id, o.id AS member_id, 0 AS depth
+    SELECT o.id AS owner_id, o.id AS member_id, 0 AS depth,
+           NOT (o.source = ANY(coalesce($1::text[], '{}')))
+               AND (cardinality(array_remove(o.countries, '')) > 0
+                    OR cardinality(array_remove(array_remove(o.regions, ''), 'global')) > 0) AS owner_pinned,
+           true AS adds_countries
     FROM jobs o
     WHERE o.closed_at IS NULL
       AND o.duplicate_of IS NULL
       AND EXISTS (SELECT 1 FROM jobs c WHERE c.duplicate_of = o.id AND c.closed_at IS NULL)
     UNION ALL
-    SELECT m.owner_id, c.id, m.depth + 1
+    SELECT m.owner_id, c.id, m.depth + 1, m.owner_pinned,
+           NOT (m.owner_pinned AND c.source = ANY(coalesce($1::text[], '{}')))
     FROM member m
     JOIN jobs c ON c.duplicate_of = m.member_id
     WHERE c.closed_at IS NULL AND m.depth < 8
@@ -33,9 +38,9 @@ FROM (
     FROM member m
     JOIN jobs o ON o.id = m.member_id
     LEFT JOIN LATERAL (
-        SELECT 'c'::text AS kind, e AS val FROM unnest(o.countries) AS e
+        SELECT 'c'::text AS kind, e AS val FROM unnest(o.countries) AS e WHERE m.adds_countries
         UNION ALL
-        SELECT 'r', e FROM unnest(o.regions) AS e
+        SELECT 'r', e FROM unnest(o.regions) AS e WHERE m.adds_countries
         UNION ALL
         SELECT 'y', e FROM unnest(o.cities) AS e
         UNION ALL
@@ -95,8 +100,22 @@ type DuplicateClosureGeoAllRow struct {
 // sorts every unnested value, about 160M rows on prod against a few million distinct ones, and
 // that sort spilled to disk for over four hours of a rebuild (2026-11-05). A hash aggregate over
 // the distinct values does the same work in memory, and the answer is unchanged.
-func (q *Queries) DuplicateClosureGeoAll(ctx context.Context) ([]DuplicateClosureGeoAllRow, error) {
-	rows, err := q.db.Query(ctx, duplicateClosureGeoAll)
+//
+// A copy on a job board does not add a country to the employer's own posting. When the owner is
+// from a non-aggregator source and its own columns name a place (a country, or a region other
+// than global, as jobview.geoPinned tests), members from an AGGREGATOR source add no countries
+// or regions (owner_pinned, adds_countries). They still add cities and metros, and every
+// non-aggregator member still adds everything, which is the per-city case of issue #2225.
+// Boards stamp their own market or a long eligibility list on what they copy: on 2026-12-18, 58
+// of the 70 remote backend listings tagged with India whose own location named only other
+// countries (a Greenhouse "Remote - United States", say) had India only from a job-board copy,
+// mostly jobgether's and jobmesh's. The member's source decides, not the pass that linked it:
+// the role and fuzzy passes collapse such a copy whatever its countries. An owner that names
+// no place, or that is an aggregator posting itself, unions as before, since there the copies
+// are the only word on where the role is open. aggregators is the set the aggregator pass
+// reads (sources.AggregatorProviders); NULL reads as empty, which is the old union.
+func (q *Queries) DuplicateClosureGeoAll(ctx context.Context, aggregators []string) ([]DuplicateClosureGeoAllRow, error) {
+	rows, err := q.db.Query(ctx, duplicateClosureGeoAll, aggregators)
 	if err != nil {
 		return nil, err
 	}
@@ -123,13 +142,18 @@ func (q *Queries) DuplicateClosureGeoAll(ctx context.Context) ([]DuplicateClosur
 
 const duplicateClosureGeoFor = `-- name: DuplicateClosureGeoFor :many
 WITH RECURSIVE member AS (
-    SELECT o.id AS owner_id, o.id AS member_id, 0 AS depth
+    SELECT o.id AS owner_id, o.id AS member_id, 0 AS depth,
+           NOT (o.source = ANY(coalesce($1::text[], '{}')))
+               AND (cardinality(array_remove(o.countries, '')) > 0
+                    OR cardinality(array_remove(array_remove(o.regions, ''), 'global')) > 0) AS owner_pinned,
+           true AS adds_countries
     FROM jobs o
-    WHERE o.id = ANY($1::bigint[])
+    WHERE o.id = ANY($2::bigint[])
       AND o.closed_at IS NULL
       AND o.duplicate_of IS NULL
     UNION ALL
-    SELECT m.owner_id, c.id, m.depth + 1
+    SELECT m.owner_id, c.id, m.depth + 1, m.owner_pinned,
+           NOT (m.owner_pinned AND c.source = ANY(coalesce($1::text[], '{}')))
     FROM member m
     JOIN jobs c ON c.duplicate_of = m.member_id
     WHERE c.closed_at IS NULL AND m.depth < 8
@@ -143,9 +167,9 @@ SELECT
 FROM member m
 JOIN jobs o ON o.id = m.member_id
 LEFT JOIN LATERAL (
-    SELECT 'c'::text AS kind, e AS val FROM unnest(o.countries) AS e
+    SELECT 'c'::text AS kind, e AS val FROM unnest(o.countries) AS e WHERE m.adds_countries
     UNION ALL
-    SELECT 'r', e FROM unnest(o.regions) AS e
+    SELECT 'r', e FROM unnest(o.regions) AS e WHERE m.adds_countries
     UNION ALL
     SELECT 'y', e FROM unnest(o.cities) AS e
     UNION ALL
@@ -153,6 +177,11 @@ LEFT JOIN LATERAL (
 ) t ON true
 GROUP BY m.owner_id
 `
+
+type DuplicateClosureGeoForParams struct {
+	Aggregators []string `json:"aggregators"`
+	OwnerIds    []int64  `json:"owner_ids"`
+}
 
 type DuplicateClosureGeoForRow struct {
 	OwnerID   int64    `json:"owner_id"`
@@ -167,10 +196,11 @@ type DuplicateClosureGeoForRow struct {
 //
 // The recursive body below is a COPY of DuplicateClosureGeoAll's, not a shared one — sqlc
 // names whole statements, so there is nowhere to put it once. The walk, the open-rows-only
-// scope, the closed-intermediate behaviour and the depth bound are argued there. What must
-// stay identical is the recursive term and the seed's `closed_at IS NULL AND duplicate_of IS
-// NULL`: change either here alone and the wave's answer stops matching the rebuild's, which
-// surfaces as a canon that silently narrows every time the drain touches it.
+// scope, the closed-intermediate behaviour, the depth bound and the job-board copy rule are
+// argued there. What must stay identical is the recursive term, the seed's `closed_at IS NULL
+// AND duplicate_of IS NULL`, its owner_pinned test and the LATERAL's adds_countries gate:
+// change one here alone and the wave's answer stops matching the rebuild's, which surfaces as
+// a canon whose countries change every time the drain touches it.
 //
 // One deliberate difference: the seed carries no EXISTS test. The caller named these rows, and
 // a row representing nobody answers with its own geography — a self-union, and a documented
@@ -179,8 +209,8 @@ type DuplicateClosureGeoForRow struct {
 //
 // An id matching no open canonical row simply yields no row for that id, which the caller
 // reads as "no widening".
-func (q *Queries) DuplicateClosureGeoFor(ctx context.Context, ownerIds []int64) ([]DuplicateClosureGeoForRow, error) {
-	rows, err := q.db.Query(ctx, duplicateClosureGeoFor, ownerIds)
+func (q *Queries) DuplicateClosureGeoFor(ctx context.Context, arg DuplicateClosureGeoForParams) ([]DuplicateClosureGeoForRow, error) {
+	rows, err := q.db.Query(ctx, duplicateClosureGeoFor, arg.Aggregators, arg.OwnerIds)
 	if err != nil {
 		return nil, err
 	}

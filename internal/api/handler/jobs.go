@@ -198,7 +198,10 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 	// Widen the geography with the reposts this posting stands for, the same union its
 	// search document carries, so a role found under many countries does not name one on
 	// its own page. Best-effort: a failed lookup leaves the row's own geography.
-	if rows, err := h.queries.DuplicateClosureGeoFor(ctx, []int64{job.ID}); err == nil {
+	if rows, err := h.queries.DuplicateClosureGeoFor(ctx, db.DuplicateClosureGeoForParams{
+		OwnerIds:    []int64{job.ID},
+		Aggregators: sources.TaxonomyAggregatorProviders(),
+	}); err == nil {
 		for _, g := range rows {
 			view.MergeClosureGeography(jobview.ClosureGeo{Countries: g.Countries, Regions: g.Regions, Cities: g.Cities, Metros: g.Metros})
 		}
