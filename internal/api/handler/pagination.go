@@ -37,14 +37,15 @@ func pageLimit(raw string, fallback, ceiling int) (int, error) {
 	if raw == "" {
 		return fallback, nil
 	}
-	n, err := strconv.Atoi(raw)
+	// Parsed at 32 bits because the page size binds as Postgres int4.
+	n, err := strconv.ParseInt(raw, 10, 32)
 	if errors.Is(err, strconv.ErrRange) && n > 0 {
-		n, err = ceiling, nil // too many digits for an int is still above the ceiling
+		n, err = int64(ceiling), nil // past int4 is still a whole number above the ceiling
 	}
 	if err != nil || n < 1 {
 		return 0, fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("invalid limit %q (want a whole number from 1 to %d)", raw, ceiling))
 	}
-	return min(n, ceiling), nil
+	return min(int(n), ceiling), nil
 }
 
 // pageOffset clamps an offset into Postgres int4 (see pageParamsBounded).
