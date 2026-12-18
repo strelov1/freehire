@@ -324,7 +324,7 @@ LIMIT sqlc.arg('lim')::int;
 -- Appends this ISO week's global (category='', country='') skill open-counts
 -- to the history table, reading the rollup this same transaction just
 -- rebuilt rather than re-aggregating jobs. ON CONFLICT DO NOTHING is what
--- makes this safe to call on every intra-day rollup-stats run: only the
+-- makes this safe to call on every rollup-stats run: only the
 -- first run of a given week actually inserts, every later run this week is
 -- a no-op.
 INSERT INTO insights_skill_history (skill, week_start, open_count)
