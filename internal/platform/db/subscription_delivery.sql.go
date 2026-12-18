@@ -296,7 +296,7 @@ func (q *Queries) ListDeliveryCandidates(ctx context.Context) ([]ListDeliveryCan
 
 const markDigestSent = `-- name: MarkDigestSent :exec
 UPDATE subscriptions
-SET last_digest_sent_at = now(), last_delivered_at = now()
+SET last_digest_sent_at = now()
 WHERE id = $1
 `
 
@@ -304,8 +304,7 @@ WHERE id = $1
 // through internal/engage/deliverywindow.DigestDue ("already sent today"); an
 // `interval` one through ClaimSubscriptionMatches' elapsed-interval gate. Called after
 // every successful delivery in either mode — `instant`-mode subscriptions never touch
-// this column. The same write stamps the delivery receipt (MarkSubscriptionDelivered), so a
-// scheduled send updates the row once.
+// this column.
 func (q *Queries) MarkDigestSent(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, markDigestSent, id)
 	return err
@@ -331,21 +330,6 @@ func (q *Queries) MarkMatchesNotified(ctx context.Context, arg MarkMatchesNotifi
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const markSubscriptionDelivered = `-- name: MarkSubscriptionDelivered :exec
-UPDATE subscriptions
-SET last_delivered_at = now()
-WHERE id = $1
-`
-
-// Stamp when the subscription last delivered. It is a receipt, not a gate: an `instant` send
-// stamps only this, and a scheduled one stamps it together with its schedule stamp in
-// MarkDigestSent. ListSubscriptionDeliveryStats reads it, since the ledger sweep can delete
-// every match a subscription was sent.
-func (q *Queries) MarkSubscriptionDelivered(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, markSubscriptionDelivered, id)
-	return err
 }
 
 const recordMatchDeliveryFailure = `-- name: RecordMatchDeliveryFailure :exec

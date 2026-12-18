@@ -197,18 +197,18 @@ WHERE u.id = $1;
 -- Per subscription of one account: how many matches still wait to be delivered and when
 -- one was last delivered. "Pending" is the claim's own predicate (not notified, failed or
 -- expired), so the figure is what the next digest will draw from. The last delivery is the
--- latest of the newest notified match, last_delivered_at (stamped on every send) and
--- last_digest_sent_at (sends from before last_delivered_at existed), because the ledger
--- sweep (SweepUnlistedJobMatches) deletes the rows of postings that left the listing: every
--- match a subscription was sent can be gone while the send itself stays true. A
--- subscription with none of them reads as zero and never.
+-- newest notified_at, whether its row is still in the ledger or the ledger sweep
+-- (SweepUnlistedJobMatches) deleted it and kept the time in subscription_swept_deliveries:
+-- every match a subscription was sent can be gone while the send itself stays true. A
+-- subscription with neither reads as zero and never.
 SELECT s.id AS subscription_id,
        count(m.job_id) FILTER (WHERE m.notified_at IS NULL AND m.failed_at IS NULL AND m.expired_at IS NULL
                                AND m.query_revision = ss.query_revision) AS pending,
-       GREATEST(max(m.notified_at), s.last_delivered_at, s.last_digest_sent_at)::timestamptz AS last_delivered_at
+       GREATEST(max(m.notified_at), max(w.last_notified_at))::timestamptz AS last_delivered_at
 FROM subscriptions s
 JOIN saved_searches ss ON ss.id = s.saved_search_id
 LEFT JOIN subscription_matches m ON m.subscription_id = s.id
+LEFT JOIN subscription_swept_deliveries w ON w.subscription_id = s.id
 WHERE s.user_id = $1
 GROUP BY s.id;
 

@@ -265,9 +265,11 @@ func TestSweepLeavesARowClaimedWhileItRuns(t *testing.T) {
 }
 
 // Once the sweep has deleted every match a subscription was sent, the delivery stats still
-// report when it last delivered: an instant send stamps last_delivered_at (it never writes
-// last_digest_sent_at), and a digest sent before that column existed still has
-// last_digest_sent_at. A subscription with neither reads as never, with nothing pending.
+// report when it last delivered: the sweep keeps the newest notified_at of the rows it
+// deletes (subscription_swept_deliveries). That covers an instant send, which stamps nothing
+// on the subscription, and a send recorded only in its ledger row. The kept time only moves
+// forward, so an older send swept later does not replace it. A subscription with neither
+// reads as never, with nothing pending.
 func TestDeliveryStatsKeepTheLastSendAfterTheSweep(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
@@ -287,15 +289,22 @@ func TestDeliveryStatsKeepTheLastSendAfterTheSweep(t *testing.T) {
 	if stats, err := runner.Run(ctx); err != nil || stats.Delivered != 1 {
 		t.Fatalf("Run = %+v, %v; want the instant alert delivered", stats, err)
 	}
-
-	old := insertOldSweepJob(t, pool, "stats-old")
-	insertSweepMatch(t, pool, older, old, "notified")
-	execSweepSQL(t, pool, `UPDATE subscriptions SET last_digest_sent_at = now() - interval '9 days' WHERE id = $1`, older)
+	ninth := insertOldSweepJob(t, pool, "stats-ninth")
+	insertSweepMatch(t, pool, older, ninth, "notified") // sent nine days ago
 
 	closeSweepJob(t, pool, sent, 10*24*time.Hour)
-	closeSweepJob(t, pool, old, 10*24*time.Hour)
+	closeSweepJob(t, pool, ninth, 10*24*time.Hour)
 	if res := sweepOnce(t, q, 1000); res.Deleted != 2 {
 		t.Fatalf("sweep = %+v, want both delivered rows deleted", res)
+	}
+
+	earlier := insertOldSweepJob(t, pool, "stats-earlier")
+	insertSweepMatch(t, pool, older, earlier, "notified")
+	execSweepSQL(t, pool, `UPDATE subscription_matches SET notified_at = now() - interval '15 days'
+		WHERE subscription_id = $1 AND job_id = $2`, older, earlier)
+	closeSweepJob(t, pool, earlier, 10*24*time.Hour)
+	if res := sweepOnce(t, q, 1000); res.Deleted != 1 {
+		t.Fatalf("second sweep = %+v, want the earlier send's row deleted", res)
 	}
 
 	stats, err := q.ListSubscriptionDeliveryStats(ctx, user)
@@ -309,8 +318,9 @@ func TestDeliveryStatsKeepTheLastSendAfterTheSweep(t *testing.T) {
 	if s := byID[instant]; !s.LastDeliveredAt.Valid || time.Since(s.LastDeliveredAt.Time) > time.Hour || s.Pending != 0 {
 		t.Errorf("instant subscription = %+v, want the send just now and nothing pending", s)
 	}
-	if s := byID[older]; !s.LastDeliveredAt.Valid || time.Since(s.LastDeliveredAt.Time) < 8*24*time.Hour || s.Pending != 0 {
-		t.Errorf("older subscription = %+v, want the digest nine days ago and nothing pending", s)
+	if s := byID[older]; !s.LastDeliveredAt.Valid || s.Pending != 0 ||
+		time.Since(s.LastDeliveredAt.Time).Round(24*time.Hour) != 9*24*time.Hour {
+		t.Errorf("older subscription = %+v, want the send nine days ago and nothing pending", s)
 	}
 	if s, ok := byID[quiet]; !ok || s.LastDeliveredAt.Valid || s.Pending != 0 {
 		t.Errorf("quiet subscription = %+v (listed %t), want never delivered and nothing pending", s, ok)
