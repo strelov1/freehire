@@ -7126,6 +7126,107 @@ func (s *Server) handleCreateJobRequest(args [0]string, argsEscaped bool, w http
 	}
 }
 
+// handleCreateJobRemovalRequest handles createJobRemoval operation.
+//
+// Returns a Stripe Checkout URL that pays for removing one job posting. Once paid, the posting answers
+// 404 and leaves search for good. 404 for a reference that names no listed public posting, or when
+// payments are not configured; 429 past ten tries a minute from one address.
+//
+// POST /job-removals
+func (s *Server) handleCreateJobRemovalRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/job-removals"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateJobRemovalOperation,
+			ID:   "createJobRemoval",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateJobRemovalRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *CreateJobRemovalOKHeaders
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateJobRemovalOperation,
+			OperationSummary: "Start a paid job posting removal.",
+			OperationID:      "createJobRemoval",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
+			Raw:              r,
+		}
+
+		type (
+			Request  = *JobRemovalRequest
+			Params   = struct{}
+			Response = *CreateJobRemovalOKHeaders
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateJobRemoval(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateJobRemoval(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCreateJobRemovalResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCreateJobReportRequest handles createJobReport operation.
 //
 // 404 for an unknown job, 409 for a second open report by the same person.

@@ -292,6 +292,15 @@ var scraplingProviders = map[string]scraplingProvider{
 	"themuse": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
 		return NewTheMuse(f)
 	}},
+	// Cloudflare's managed challenge (403) on every path since 2026-12-11, sitemaps and posting
+	// pages alike, to a plain client and to the impersonating fetcher, direct or through the
+	// proxy (a rotating exit passes now and then, never reliably). The browser over the proxy is
+	// served both, a 15,000-posting shard in 9 s and a posting page in ~6 s; from the crawl
+	// host's own IP it timed out on the challenge (measured 2026-12-18). Every page costs a
+	// browser navigation, so a run is bounded to what fits its deadline.
+	"jobgether": {scraplingRoute{scraplingfetch.ModeBrowser, true}, func(f *Client) Source {
+		return NewJobgetherBounded(f, jobgetherBrowserMaxNewPerRun)
+	}},
 }
 
 // A browser fetch that meets a challenge on its first page can take ~110 s, and the service

@@ -11,11 +11,11 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// One-off payments (mode=payment checkout sessions), so far a sponsored campaign top-up
-// (sponsored.go). Each kind is told apart by metadata.kind on the session and its payment
-// intent. They ride the same webhook and reconciler as the subscription, but confer nothing on
-// the account: what was bought is applied by a package above identity (engage), which this
-// package cannot import, so each kind has a seam the wiring injects.
+// One-off payments (mode=payment checkout sessions): a sponsored campaign top-up (sponsored.go)
+// and a paid job removal (job_removal.go). Each is told apart by metadata.kind on the session
+// and its payment intent. They ride the same webhook and reconciler as the subscription, but
+// confer nothing on the account: what was bought is applied by a package above identity (engage),
+// which this package cannot import, so each kind has a seam the wiring injects.
 
 // ErrPaymentInvalid is what applying a one-off payment returns when it can never be applied (a
 // session that is not a paid USD payment of its kind, or names no campaign of the payer). The
@@ -72,13 +72,16 @@ func (c *client) createPaymentCheckoutSession(ctx context.Context, p paymentChec
 
 // paymentSession is the provider's current record of one checkout session.
 type paymentSession struct {
-	ID            string            `json:"id"`
-	Mode          string            `json:"mode"`
-	PaymentStatus string            `json:"payment_status"`
-	Currency      string            `json:"currency"`
-	AmountTotal   int64             `json:"amount_total"`
-	PaymentIntent string            `json:"payment_intent"`
-	Metadata      map[string]string `json:"metadata"`
+	ID              string            `json:"id"`
+	Mode            string            `json:"mode"`
+	PaymentStatus   string            `json:"payment_status"`
+	Currency        string            `json:"currency"`
+	AmountTotal     int64             `json:"amount_total"`
+	PaymentIntent   string            `json:"payment_intent"`
+	Metadata        map[string]string `json:"metadata"`
+	CustomerDetails struct {
+		Email string `json:"email"`
+	} `json:"customer_details"`
 }
 
 func (c *client) checkoutSession(ctx context.Context, id string) (paymentSession, error) {
@@ -131,7 +134,7 @@ func paymentSignal(ev Event) (kind, sessionID string, ok bool) {
 		return "", "", false
 	}
 	kind = obj.Metadata["kind"]
-	if kind != topupKind {
+	if kind != topupKind && kind != removalKind {
 		return "", "", false
 	}
 	if obj.Object != "checkout.session" || (ev.Type != "checkout.session.completed" && ev.Type != "checkout.session.async_payment_succeeded") {
@@ -190,12 +193,19 @@ func (s *Service) applyPayment(ctx context.Context, kind, sessionID string) erro
 	if sess.AmountTotal <= 0 || sess.PaymentIntent == "" {
 		return fmt.Errorf("%w: session %s has no amount or payment", ErrPaymentInvalid, sessionID)
 	}
+	if kind == removalKind {
+		return s.removeJob(ctx, sess)
+	}
 	return s.creditTopup(ctx, sess)
 }
 
-// paymentSeamWired reports a kind whose apply side was never wired (see SetTopupCrediter).
-func (s *Service) paymentSeamWired(string) error {
-	if s.crediter == nil {
+// paymentSeamWired reports a kind whose apply side was never wired (see SetTopupCrediter and
+// SetJobRemover).
+func (s *Service) paymentSeamWired(kind string) error {
+	if kind == removalKind && s.remover == nil {
+		return errors.New("billing: no job remover is wired")
+	}
+	if kind == topupKind && s.crediter == nil {
 		return errors.New("billing: no sponsored top-up crediter is wired")
 	}
 	return nil

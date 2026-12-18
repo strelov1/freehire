@@ -83,6 +83,7 @@ type contractHandlers struct {
 	*referralHandlers
 	*billingHandlers
 	*sponsoredHandlers
+	*jobRemovalHandlers
 	*planHandlers
 	*catalogueHandlers
 	*directApplyHandlers

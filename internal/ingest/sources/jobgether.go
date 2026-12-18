@@ -43,6 +43,11 @@ const (
 	// jobgetherMaxNewPerRun bounds the pages one run buys. The sitemap names ~100k postings, so
 	// the first runs work through a backlog; a steady state needs only the day's new postings.
 	jobgetherMaxNewPerRun = 3000
+	// jobgetherBrowserMaxNewPerRun is the bound when the pages come through the Scrapling browser
+	// (scraplingtier.go). A page there takes ~6 s, so the two detail workers read about 800 in the
+	// 50 minutes a one-hour run leaves the crawl; a bigger bound would only be cut by the deadline,
+	// one "failed; deferring" line for every page it never reached.
+	jobgetherBrowserMaxNewPerRun = 700
 )
 
 // jobgetherPostingPath matches a posting URL and captures its id, the 24-hex Mongo ObjectId that
@@ -53,8 +58,9 @@ var jobgetherPostingPath = regexp.MustCompile(`^https://jobgether\.com/offer/([0
 // jobgetherMaxNewPerRun new pages a run.
 func NewJobgether(c sitemapBoardHTTP) Source { return newJobgether(c, jobgetherMaxNewPerRun) }
 
-// NewJobgetherBounded is NewJobgether with an explicit page budget, for a caller that proves what
-// a run does with the postings past it (the sweep's integration test).
+// NewJobgetherBounded is NewJobgether with an explicit page budget. The Scrapling tier passes
+// jobgetherBrowserMaxNewPerRun; the sweep's integration test passes a small one to prove what a
+// run does with the postings past it.
 func NewJobgetherBounded(c sitemapBoardHTTP, maxNewPerRun int) Source {
 	return newJobgether(c, maxNewPerRun)
 }

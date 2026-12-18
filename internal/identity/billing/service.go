@@ -229,6 +229,8 @@ type Service struct {
 	prices priceCache
 	// crediter applies a verified sponsored top-up; set by the wiring (see TopupCrediter).
 	crediter TopupCrediter
+	// remover hides a job after a paid removal; set by the wiring (see JobRemover).
+	remover JobRemover
 	// purchases reports a paid checkout to analytics; set by the wiring, nil reports nothing.
 	purchases PurchaseReporter
 }

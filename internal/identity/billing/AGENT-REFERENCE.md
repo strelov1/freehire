@@ -238,6 +238,18 @@ A top-up is a checkout session with `metadata.kind=sponsored_topup`. The same in
 - Top-ups never touch `users` entitlement columns. The minimum amount is
   `SPONSORED_MIN_TOPUP_CENTS` (default 2900), enforced when the checkout is created.
 
+## Paid job removals (one-off payments)
+
+A removal is a checkout session with `metadata.kind=job_removal` and `metadata.job_id`, opened
+by the public `POST /api/v1/job-removals` (the /job-removal page) without an account, at a
+fixed $100 (`removalCents`, also stated on the page). It shares the top-up path in `payment.go`: the
+session is re-read, only a paid USD `mode=payment` session is applied, and the event is stamped
+only after the removal committed. `engage/jobremoval` applies it through the `JobRemover` seam:
+one statement records `job_removals` (UNIQUE `stripe_session_id`) and closes the job as
+`employer_deleted`, which `jobs_read` hides and the ingest write paths never reopen, then purges
+`/jobs/<slug>` from the Cloudflare cache by prefix (`CLOUDFLARE_ZONE_ID`,
+`CLOUDFLARE_PURGE_TOKEN`; without them the cached page expires within a day). No refund path.
+
 ## The provider contract, as read
 
 From Stripe's documentation on **2026-09-03**. Re-read it if the client starts failing in a

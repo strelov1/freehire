@@ -78,6 +78,7 @@ const (
 	CreateEmployerVacancyOperation              OperationName = "CreateEmployerVacancy"
 	CreateGhostReportOperation                  OperationName = "CreateGhostReport"
 	CreateJobOperation                          OperationName = "CreateJob"
+	CreateJobRemovalOperation                   OperationName = "CreateJobRemoval"
 	CreateJobReportOperation                    OperationName = "CreateJobReport"
 	CreateReferralRequestOperation              OperationName = "CreateReferralRequest"
 	CreateReplyOperation                        OperationName = "CreateReply"

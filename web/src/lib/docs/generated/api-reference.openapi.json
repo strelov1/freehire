@@ -22,6 +22,9 @@
       "name": "Onboarding"
     },
     {
+      "name": "Job removal"
+    },
+    {
       "name": "Booking links"
     },
     {
@@ -3151,6 +3154,72 @@
         "tags": [
           "Insights"
         ],
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/job-removals": {
+      "post": {
+        "operationId": "createJobRemoval",
+        "summary": "Start a paid job posting removal.",
+        "description": "Returns a Stripe Checkout URL that pays for removing one job posting. Once paid, the posting\nanswers 404 and leaves search for good. 404 for a reference that names no listed public\nposting, or when payments are not configured; 429 past ten tries a minute from one address.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/JobRemovalCheckout"
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Job removal"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRemovalRequest"
+              },
+              "example": {
+                "job": "https://freehire.me/jobs/senior-go-engineer-acme-bwbio6jg"
+              }
+            }
+          }
+        },
         "security": [
           {}
         ]
@@ -21016,6 +21085,49 @@
           }
         },
         "description": "Signals about whether the posting reflects a real, current opening."
+      },
+      "JobRemovalCheckout": {
+        "type": "object",
+        "required": [
+          "url",
+          "job_slug",
+          "job_title",
+          "job_company",
+          "price_cents"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Stripe Checkout page to send the browser to."
+          },
+          "job_slug": {
+            "type": "string",
+            "description": "The posting it removes, so the page can name it."
+          },
+          "job_title": {
+            "type": "string"
+          },
+          "job_company": {
+            "type": "string"
+          },
+          "price_cents": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What the removal costs, in USD cents."
+          }
+        }
+      },
+      "JobRemovalRequest": {
+        "type": "object",
+        "required": [
+          "job"
+        ],
+        "properties": {
+          "job": {
+            "type": "string",
+            "description": "The posting's freehire URL (`https://freehire.me/jobs/<slug>`) or its slug."
+          }
+        }
       },
       "JobReport": {
         "type": "object",
