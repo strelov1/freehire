@@ -286,7 +286,7 @@
           <Trophy class="size-7 shrink-0" aria-hidden="true" />
           <span class="flex flex-col leading-tight">
             <span class="text-xs text-muted-foreground">Ranked by Datacircle</span>
-            <span class="text-sm font-semibold">#1 Job Postings API</span>
+            <span class="text-sm font-semibold">#1 Full Job Posting API</span>
           </span>
         </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
 

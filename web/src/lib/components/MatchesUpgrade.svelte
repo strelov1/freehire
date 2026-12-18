@@ -14,5 +14,5 @@
     <li>Save or skip in one tap</li>
   </ul>
   <ProCheckoutButton {price} />
-  <p class="text-sm text-muted-foreground">Part of Pro and Ultra</p>
+  <p class="text-sm text-muted-foreground">Part of Pro</p>
 </section>
