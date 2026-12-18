@@ -29,6 +29,9 @@ export type AtsPage = {
   feed: string;
   /** A limit of this platform alone, listed with the shared ones. */
   limit?: string;
+  /** Where the 48-hour close misses postings on this platform; completes "closed after 48
+   *  hours unseen, …". Its `limit` says what happens to them instead. */
+  closeException?: string;
 };
 
 /** The platforms with a page, in the order the pages list each other. */
@@ -88,6 +91,7 @@ export const ATS_PAGES: AtsPage[] = [
     // they go unseen for 14 days.
     limit:
       'When a company takes every posting off its board, those postings drop out of search after 14 days unseen instead of being closed after 48 hours.',
+    closeException: 'unless the board is left empty',
   },
 ];
 
@@ -110,18 +114,20 @@ export type AtsFigures = {
   boards: number | null;
   /** Of those, the boards paused after failed reads. */
   paused: number | null;
-  /** When the job count was taken. */
+  /** When the job count was taken; null with the count, since it dates nothing without it. */
   countedAt: string | null;
   /** When one of the platform's boards was last read successfully. */
   lastRead: string | null;
 };
 
 export function atsFigures(entry: SourceEntry | null): AtsFigures {
+  const jobs = entry?.jobs?.browsable ?? null;
   return {
-    jobs: entry?.jobs?.browsable ?? null,
+    jobs,
     boards: entry?.health?.total_boards ?? null,
     paused: entry?.health?.cooled_boards ?? null,
-    countedAt: entry?.jobs?.measured_at ?? null,
+    // The snapshot keeps its time when the search index could not be measured.
+    countedAt: jobs == null ? null : (entry?.jobs?.measured_at ?? null),
     lastRead: entry?.health?.last_success ?? null,
   };
 }
@@ -135,6 +141,11 @@ function count(n: number): string {
 /** "9,429 Greenhouse job boards", or the platform's boards without a number. */
 function boardsPhrase(ats: AtsPage, f: AtsFigures): string {
   return f.boards == null ? `${ats.name} ${ats.boards}` : `${count(f.boards)} ${ats.name} ${ats.boards}`;
+}
+
+/** The 48-hour close, with the platform's exception to it where it has one. */
+function closedAfter48h(ats: AtsPage): string {
+  return ats.closeException ? `closed after 48 hours unseen, ${ats.closeException}` : 'closed after 48 hours unseen';
 }
 
 /** The page's heading: the search in the words people use for it. */
@@ -203,7 +214,7 @@ export function atsSteps(ats: AtsPage, f: AtsFigures): { title: string; body: st
     },
     {
       title: 'Kept current',
-      body: 'A posting that leaves its board is closed after 48 hours unseen. Every job links to the original posting, where you apply.',
+      body: `A posting that leaves its board is ${closedAfter48h(ats)}. Every job links to the original posting, where you apply.`,
     },
   ];
 }
@@ -239,7 +250,9 @@ export function atsSiteRows(ats: AtsPage, f: AtsFigures): { label: string; googl
     {
       label: 'Jobs taken down',
       google: 'Can stay in results until Google crawls the page again',
-      freehire: 'Closed after 48 hours unseen on the board',
+      freehire: ats.closeException
+        ? `Closed after 48 hours unseen, ${ats.closeException}`
+        : 'Closed after 48 hours unseen on the board',
     },
     {
       label: 'One job in two places',
@@ -280,7 +293,7 @@ export function atsFaq(ats: AtsPage, f: AtsFigures, host: string): FaqItem[] {
     },
     {
       question: `How up to date are the ${ats.name} jobs?`,
-      answer: `freehire reads ${ats.name} boards on a schedule${lastRead}. A job that leaves its board is closed after 48 hours unseen, and a job its board has not shown for 14 days drops out of search.`,
+      answer: `freehire reads ${ats.name} boards on a schedule${lastRead}. A job that leaves its board is ${closedAfter48h(ats)}, and a job its board has not shown for 14 days drops out of search.`,
     },
     {
       question: `Can I search ${ats.name} and ${other.name} jobs together?`,

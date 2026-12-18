@@ -50,7 +50,14 @@ describe('/sources/[source] load', () => {
       ats: { source: 'greenhouse', name: 'Greenhouse' },
       figures: { jobs: 165_971, boards: 9_429, paused: 489 },
     });
-    expect(setHeaders).toHaveBeenCalledWith({ 'cache-control': 'public, max-age=60' });
+  });
+
+  // A signed-in render carries the visitor's header state; the cacheControl hook labels it
+  // private only when the route has not set a header of its own.
+  it('leaves the cache policy to the hooks', async () => {
+    api.listSources.mockResolvedValue([greenhouse]);
+    await run('greenhouse');
+    expect(setHeaders).not.toHaveBeenCalled();
   });
 
   it('serves every page from one read a minute', async () => {

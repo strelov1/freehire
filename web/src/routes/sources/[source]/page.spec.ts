@@ -72,6 +72,19 @@ describe('/sources/[source]', () => {
     expect(container.textContent).not.toMatch(/\b0 open jobs|null|undefined|NaN/);
   });
 
+  it('does not date a job count it could not show', () => {
+    // The snapshot is dated, but the search index could not be measured.
+    const uncounted = atsFigures({
+      source: 'greenhouse',
+      kind: 'ats',
+      adapter: true,
+      jobs: { open: 238_214, browsable: null, measured_at: minutesAgo(60) },
+      health: null,
+    });
+    const { container } = renderPage('greenhouse', uncounted);
+    expect(container.textContent).not.toContain('Job count taken');
+  });
+
   it('names the platform hosts a site: search would use', () => {
     renderPage('greenhouse');
     expect(screen.getByText('site:job-boards.greenhouse.io "software engineer" remote')).toBeTruthy();

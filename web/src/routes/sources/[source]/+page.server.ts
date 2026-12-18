@@ -12,6 +12,10 @@ import type { PageServerLoad } from './$types';
 // The catalogue read is identical for every visitor and all six pages, and moves at the
 // speed of a cron, so one read is memoized for the window /sources holds its own; a
 // degraded read (null) is cached too and refreshes on the next miss.
+//
+// The response sets no Cache-Control of its own. The root layout renders a signed-in
+// visitor's header state into the page, and a route's own header would stop the
+// cacheControl hook (hooks.server.ts, #lib/httpCache) from labelling that render private.
 const PAGE_TTL_MS = 60 * 1000;
 
 let sourcesCache: { at: number; sources: SourceEntry[] | null } | null = null;
@@ -28,12 +32,9 @@ async function readSources(fetchImpl: typeof fetch): Promise<SourceEntry[] | nul
   return sources;
 }
 
-export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
+export const load: PageServerLoad = async ({ params, fetch }) => {
   const ats = atsPage(params.source);
   if (!ats) error(404, 'Not found');
-
-  // Let the CDN and the browser hold it for the same window the server does.
-  setHeaders({ 'cache-control': 'public, max-age=60' });
 
   const sources = await readSources(fetch);
   const entry = sources?.find((s) => s.source === ats.source) ?? null;

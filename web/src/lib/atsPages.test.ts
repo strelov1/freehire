@@ -100,6 +100,8 @@ describe('atsFigures', () => {
       jobs: { open: 10, browsable: null, measured_at: '2026-12-17T19:30:45Z' },
     });
     expect(unmeasured.jobs).toBeNull();
+    // The snapshot is dated, but there is no count on the page for the date to describe.
+    expect(unmeasured.countedAt).toBeNull();
     expect(blind).toEqual({ jobs: null, boards: null, paused: null, countedAt: null, lastRead: null });
   });
 });
@@ -140,6 +142,17 @@ describe('the copy', () => {
     const emptied = (ats: AtsPage) => atsLimits(ats, measured).some((l) => l.includes('every posting off its board'));
     expect(emptied(page('smartrecruiters'))).toBe(true);
     expect(ATS_PAGES.filter(emptied).map((ats) => ats.source)).toEqual(['smartrecruiters']);
+  });
+
+  it('qualifies every 48-hour close on the platform whose emptied boards stay open', () => {
+    expect(ATS_PAGES.filter((ats) => ats.closeException).map((ats) => ats.source)).toEqual(['smartrecruiters']);
+    const sr = page('smartrecruiters');
+    // The step, the comparison row and the FAQ answer; the limit says what happens instead.
+    const claims = allCopy(sr, measured)
+      .split('\n')
+      .filter((line) => line.includes('48 hours') && line !== sr.limit);
+    expect(claims).toHaveLength(3);
+    for (const claim of claims) expect(claim).toContain('48 hours unseen, unless the board is left empty');
   });
 
   it('calls the boards what the platform calls them', () => {
