@@ -26,6 +26,13 @@ jobs list's `meta.total`, the `/about` and `/open` strips — reads ONE snapshot
   unreachable Meilisearch costs that one figure, not the snapshot. Unlike the channel count
   it then keeps the PREVIOUSLY published value (zero on a first publication), and the snapshot
   still says `exact: true` — so the figure can be stale while marked exact.
+- **`sources` and `ats_platforms` count what `/sources` lists.** `catalogstats.Reach`
+  counts `sourcestats.Listed` over the registry and the stored `source_stats` names, the
+  rows `GET /api/v1/sources` returns, and the rows of kind `ats` among them. A source is a
+  family, not an adapter (WhatJobs' per-country adapters are one), and a source with
+  postings but no adapter (`telegram`) counts. The snapshot is published before this run
+  rebuilds `source_stats`, so a source first seen today is counted from the next run; the
+  degraded path counts the registry's share alone.
 
 ## Weekly hiring demand
 
@@ -59,7 +66,8 @@ delete-and-reinsert.
   postings and no adapter — `telegram`, absent from `sources.Taxonomy()` — is dropped),
   and the KEYS of the snapshot being replaced (without it a source in neither of the first
   two vanishes the moment it goes quiet). Only names carry over; every figure is
-  re-measured. `GET /api/v1/sources` calls the same `Union` rather than keeping its own copy.
+  re-measured. `GET /api/v1/sources` calls the same `Union` rather than keeping its own copy,
+  through `sourcestats.Listed`, which first folds a family's adapters into one entry.
 - **ATS overlap** counts rows the dedup pass matched to a first-party ATS posting
   (`jobs.duplicate_of_aggregator`); the remainder is `ats_unmatched` and is **never** called
   exclusive, on the wire or on the page — the pass finding no pair is absence of evidence.

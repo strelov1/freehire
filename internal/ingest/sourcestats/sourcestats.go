@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
@@ -78,6 +79,19 @@ func Union(sets ...[]string) []string {
 		}
 	}
 	return slices.Sorted(maps.Keys(union))
+}
+
+// Listed is the sources the public catalogue lists, one per source family: the Union of the
+// adapter registry and a stored snapshot's keys, each folded to its family
+// (vocab.SourceFamilyOf), so WhatJobs' per-country adapters are one source. It is the row set
+// of GET /api/v1/sources and the set catalogstats counts, so a figure quoted elsewhere is the
+// number of entries a reader can count on /sources.
+func Listed(registry, snapshot []string) []string {
+	families := make([]string, 0, len(registry)+len(snapshot))
+	for _, name := range slices.Concat(registry, snapshot) {
+		families = append(families, vocab.SourceFamilyOf(name))
+	}
+	return Union(families)
 }
 
 // Rows builds the snapshot rows for one run: one row per source, in source order.
