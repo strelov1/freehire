@@ -255,7 +255,9 @@ Keep replay delay bounded and monitor replica lag and snapshot freshness:
 repeated recovery conflicts must fail the worker and alert on stale results.
 Feedback does not stop the relation-lock and buffer-pin conflicts, so wrap each
 long reader statement in `RetryStandbyConflict`: it reruns a cancelled statement
-twice, 30 seconds apart, and then fails as before.
+twice, 30 seconds apart, and then fails as before. A cancelled statement aborts its
+transaction, so a statement that runs inside one is rerun by wrapping the whole
+transaction. Tests of a caller shorten the pause with `SetStandbyConflictPause`.
 Production service units must require the analytics environment file. An unset
 URL logs a warning and uses the development reader on the primary.
 

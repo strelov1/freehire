@@ -12,6 +12,7 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/ingest/sourcestats"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/worker"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -41,7 +42,7 @@ func rebuildSourceStats(ctx context.Context, reader, pool *pgxpool.Pool, meiliUR
 func publishSourceStats(ctx context.Context, reader, pool *pgxpool.Pool, meiliURL, meiliKey string) (int, error) {
 	q := db.New(pool)
 
-	agg, err := db.New(reader).AggregateOpenJobsBySource(ctx)
+	agg, err := openJobsBySource(ctx, db.New(reader))
 	if err != nil {
 		return 0, err
 	}
@@ -79,6 +80,20 @@ func publishSourceStats(ctx context.Context, reader, pool *pgxpool.Pool, meiliUR
 		return 0, err
 	}
 	return len(rows), nil
+}
+
+// sourceAggregator is the one standby query the source snapshot reads.
+type sourceAggregator interface {
+	AggregateOpenJobsBySource(ctx context.Context) ([]db.AggregateOpenJobsBySourceRow, error)
+}
+
+// openJobsBySource counts every source's open postings on the analytics standby. The scan
+// takes minutes, long enough for replay to cancel it: on 2026-12-16 a recovery conflict
+// cost that day's snapshot. So it is rerun the way the rollups' statements are.
+func openJobsBySource(ctx context.Context, reader sourceAggregator) ([]db.AggregateOpenJobsBySourceRow, error) {
+	return worker.RetryStandbyConflict(ctx, "AggregateOpenJobsBySource", func() ([]db.AggregateOpenJobsBySourceRow, error) {
+		return reader.AggregateOpenJobsBySource(ctx)
+	})
 }
 
 // fetchBrowsableCounts asks Meilisearch for the de-duplicated open count of every source in
