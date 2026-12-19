@@ -78,14 +78,17 @@ func DegreeOptional(description string) bool {
 // cover the inflections a German posting actually uses (Praktikum, Praktika,
 // Praktikant/in, Werkstudent/in, Werkstudentenjobs); "Praktiker" (a
 // practitioner), "praktisch" (practical) and "praktikabel" (feasible) are
-// different words and stay out — Praktika must end the word.
+// different words and stay out — Praktika must end the word. The person stem
+// takes German endings only (Praktikant, -in, -innen, -en), so BCS
+// inflections of the same loanword ("rad s praktikantima") do not leak into
+// this matcher; BCS trainee words count in their own title rule.
 var (
-	reInternship          = regexp.MustCompile(`\b(internship|intern|co-?op|working student)\b|praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*`)
+	reInternship          = regexp.MustCompile(`\b(internship|intern|co-?op|working student)\b|praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?(?:$|[^\p{L}]))|werkstudent\p{L}*`)
 	reInternInternalDE    = regexp.MustCompile(`\bintern[ \t]+(?:und|wie|oder)[ \t]+extern\b|\bintern[ \t]+als[ \t]+auch\b|\bintern[ \t]+(?:\p{L}+zu\p{L}+|zu[ \t]+\p{L}+)`)
-	reTraineeExperienceDE = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,60}?(?:durch|aus|über|im rahmen|in ein\p{L}*)[^\n.;]{0,40}?(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)(?:[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*))?`)
-	reTraineePairDE       = regexp.MustCompile(`(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)[^\n.;]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
-	reTraineeSingleDE     = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,20}?(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)[^\n.;]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
-	reTraineeSuperviseDE  = regexp.MustCompile(`(?:betreu\p{L}*|anleit\p{L}*|einarbeit\p{L}*|mentor\p{L}*|coach\p{L}*|beaufsichtig\p{L}*)[^\n.;]{0,40}?(?:praktikant\p{L}*|werkstudent\p{L}*)`)
+	reTraineeExperienceDE = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,60}?(?:durch|aus|über|im rahmen|in ein\p{L}*)[^\n.;]{0,40}?(?:praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?(?:$|[^\p{L}]))|werkstudent\p{L}*)(?:[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?(?:$|[^\p{L}]))|werkstudent\p{L}*))?`)
+	reTraineePairDE       = regexp.MustCompile(`(?:praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?(?:$|[^\p{L}]))|werkstudent\p{L}*)[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?(?:$|[^\p{L}]))|werkstudent\p{L}*)[^\n.;,]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
+	reTraineeSingleDE     = regexp.MustCompile(`erfahrung\p{L}*[^\n.;,]{0,20}?(?:praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?(?:$|[^\p{L}]))|werkstudent\p{L}*)[^\n.;,]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
+	reTraineeSuperviseDE  = regexp.MustCompile(`(?:betreu\p{L}*|anleit\p{L}*|einarbeit\p{L}*|mentor\p{L}*|coach\p{L}*|beaufsichtig\p{L}*)[^\n.;]{0,40}?(?:praktikant(?:innen|in|en\p{L}*)?(?:$|[^\p{L}])|werkstudent\p{L}*)`)
 	rePartTime            = regexp.MustCompile(`\bpart[\s-]?time\b`)
 	rePartTimePolicy      = regexp.MustCompile(`\bpart[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
 	reFullTimePolicy      = regexp.MustCompile(`\bfull[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
@@ -212,7 +215,16 @@ func traineeBodyStated(desc string) bool {
 	experience := reTraineeExperienceDE.FindAllStringIndex(desc, -1)
 	pair := reTraineePairDE.FindAllStringIndex(desc, -1)
 	single := reTraineeSingleDE.FindAllStringIndex(desc, -1)
-	supervise := reTraineeSuperviseDE.FindAllStringIndex(desc, -1)
+	// A supervision span counts only when the trainee is the supervised
+	// object: in "Du betreust Kunden als Werkstudent" the verb's object is
+	// the customers and the trainee word names the subject's own role, which
+	// an " als " inside the span gives away.
+	var supervise [][]int
+	for _, m := range reTraineeSuperviseDE.FindAllStringIndex(desc, -1) {
+		if !strings.Contains(desc[m[0]:m[1]], " als ") {
+			supervise = append(supervise, m)
+		}
+	}
 	for _, m := range hits {
 		if spanCovered(m, internal) || spanCovered(m, experience) || spanCovered(m, pair) ||
 			spanCovered(m, single) || spanCovered(m, supervise) {

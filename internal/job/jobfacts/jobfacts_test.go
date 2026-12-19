@@ -100,6 +100,8 @@ func TestEmploymentType(t *testing.T) {
 		{"german supervising praktikanten is a staff duty", "Teamleiter (m/w/d)", "Du betreust unsere Praktikanten. This is a full-time position.", "full_time"},
 		{"german betreuung of werkstudenten is a staff duty", "Teamleiter (m/w/d)", "Die Betreuung unserer Werkstudenten gehört zu deinen Aufgaben.", ""},
 		{"german erfahrung als werkstudent requirement is not the role", "Business Analyst (m/w/d)", "Erfahrung als Werkstudent ist von Vorteil.", ""},
+		{"german gained experience with an unrelated plus stays the role", "Marketing Assistenz", "Du sammelst Erfahrung als Werkstudent, SQL ist von Vorteil.", "internship"},
+		{"german betreust kunden als werkstudent is the role", "Marketing Assistenz", "Du betreust Kunden als Werkstudent.", "internship"},
 		{"german praktikum with betreuung stays an offer", "Studentische Hilfskraft", "Wir bieten ein Praktikum mit persönlicher Betreuung.", "internship"},
 		{"german als praktikant body role", "Vertriebsassistenz", "Als Praktikant unterstützt du unser Team.", "internship"},
 		{"german trainee pair as employment type is the role", "Marketing Assistenz", "Beschäftigungsart: Praktikum oder Werkstudententätigkeit.", "internship"},
