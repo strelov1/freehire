@@ -297,6 +297,6 @@ op jobFacets(
 op similarJobs(
   /** The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`) */
   @path slug: string,
-  /** Max similar jobs. (e.g. `10`) */
+  /** Max similar jobs, 1–20 (default 6). (e.g. `10`) */
   @query limit?: string,
 ): Data<Job[]> | Problem;

@@ -31,7 +31,10 @@ func (h *trackingHandlers) ListTrackedJobs(ctx context.Context, params apigen.Li
 		return nil, err
 	}
 
-	limit, offset := contractPageBounded(ctx, defaultLimit, trackingMaxLimit)
+	limit, offset, err := contractPageBounded(ctx, defaultLimit, trackingMaxLimit)
+	if err != nil {
+		return nil, err
+	}
 	detail := jobtracking.CardFull
 	if compact, _ := strconv.ParseBool(params.Compact.Value); compact {
 		detail = jobtracking.CardCompact

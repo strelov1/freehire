@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -31,9 +32,27 @@ func requireUserIDFromContext(ctx context.Context) (int64, error) {
 
 // queryValues parses the raw query string into url.Values, preserving key case and
 // repeated values (unlike Fiber's lowercasing accessors). A malformed query yields what
-// ParseQuery salvaged.
+// ParseQuery salvaged, with one exception: an undecodable `limit` pair is kept in its
+// raw form, so the page-limit reader refuses it with a 400 instead of silently serving
+// the default page for a limit it never read.
 func queryValues(c *fiber.Ctx) url.Values {
-	vals, _ := url.ParseQuery(string(c.Request().URI().QueryString()))
+	raw := string(c.Request().URI().QueryString())
+	vals, err := url.ParseQuery(raw)
+	if err != nil {
+		// The first raw `limit` pair decides, as it does for a repeated parameter
+		// that parses: only when that pair is the undecodable one does recovery
+		// keep it, in raw form, for the page-limit reader to refuse.
+		for _, pair := range strings.Split(raw, "&") {
+			key, value, _ := strings.Cut(pair, "=")
+			if k, kerr := url.QueryUnescape(key); kerr != nil || k != "limit" {
+				continue
+			}
+			if _, verr := url.QueryUnescape(value); verr != nil || strings.Contains(value, ";") {
+				vals.Set("limit", value)
+			}
+			break
+		}
+	}
 	return vals
 }
 

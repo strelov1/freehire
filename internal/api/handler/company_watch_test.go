@@ -187,11 +187,15 @@ func TestCompanyWatch_NeedsASignedInCaller(t *testing.T) {
 	}
 }
 
-// The page params are strings in the contract so a bad one falls back, as Fiber's QueryInt
-// did, instead of being refused; the clamp still bounds both.
-func TestCompanyWatch_PageParamsFallBackAndClamp(t *testing.T) {
+// The page params are strings in the contract, so the handler reads them: an offset that does
+// not read is 0, the clamp bounds both, and a limit that is not a whole number of at least 1
+// is refused (pageLimit).
+func TestCompanyWatch_PageParamsClampOrRefuse(t *testing.T) {
+	if status, _ := doWatch(t, watchApp(&watchQueries{}, 7), fiber.MethodGet, "/me/watchlist?limit=abc", ""); status != fiber.StatusBadRequest {
+		t.Errorf("limit=abc = %d, want 400", status)
+	}
 	for target, want := range map[string][2]int32{
-		"/me/watchlist?limit=abc&offset=xyz":     {50, 0},
+		"/me/watchlist?offset=xyz":               {50, 0},
 		"/me/watchlist?limit=1000&offset=-3":     {100, 0},
 		"/me/watchlist?offset=3000000000":        {50, math.MaxInt32},
 		"/me/watchlist?limit=7&limit=9&offset=2": {7, 2},

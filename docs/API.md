@@ -76,7 +76,7 @@ Single items are wrapped as `{ "data": ... }`. Collections add pagination metada
 
 ## Pagination
 
-List and search endpoints page with `limit` (default 20, max 100, unless the endpoint's `limit` parameter says otherwise) and `offset` (default 0). On those, a `limit` outside the endpoint's range is moved to the nearest bound, and one that is not a whole number, or lies beyond the 64-bit integer range, reads as the default, without an error; `meta.limit` reports the page size used. `GET /jobs/{slug}/copies` is the exception: it clamps its `limit` (default 50, max 200) but returns only `meta.total`, so the effective page size is not reported there. `GET /talent` instead serves its default for a `limit` it cannot use and names the parameter in `meta.ignored_params`. An endpoint that takes a `limit` but no `offset` can read it its own way: `GET /me/conversations/{id}/messages` serves its default, 50, for a `limit` below 1 or one that does not read, and has no `meta`.
+List and search endpoints page with `limit` (default 20, max 100, unless the endpoint's `limit` parameter says otherwise) and `offset` (default 0). On those, and on `GET /jobs/changes` and `GET /jobs/{slug}/similar`, a `limit` above the endpoint's maximum is lowered to it, an empty one is the default, and any other that is not a whole number of at least 1 is refused with 400; `meta.limit`, where the response has one, reports the page size used. `GET /jobs/{slug}/copies` is the exception: it clamps its `limit` (default 50, max 200) but returns only `meta.total`, so the effective page size is not reported there. `GET /talent` instead serves its default for a `limit` it cannot use and names the parameter in `meta.ignored_params`. Other endpoints that take a `limit` but no `offset` can read it their own way: `GET /me/conversations/{id}/messages` serves its default, 50, for a `limit` below 1 or one that does not read, and has no `meta`.
 
 When present, `meta.total` reports the total matching the current filters, so you can compute the number of pages — unless `meta.total_is_lower_bound` is `true`, as on signed-in `GET /jobs/search` requests that page by `sort=match` with `min_skill_match`: there the total is only a minimum, and computing the number of pages from it can stop you before the results end. `GET /companies/{slug}/closed-jobs` uses `meta.has_more` to indicate whether another page is available. `GET /me/buddies/similar` and `GET /moderation/conversation-reports` return only `limit` and `offset` in `meta`.
 
@@ -1920,7 +1920,7 @@ empty list when location or specialization is unknown or no visible matches rema
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
-| `limit` | string | no | Max similar jobs. (e.g. `10`) |
+| `limit` | string | no | Max similar jobs, 1–20 (default 6). (e.g. `10`) |
 
 ```bash
 curl "https://freehire.me/api/v1/jobs/<slug>/similar"
@@ -1989,7 +1989,7 @@ Signed-in users leave a 1–5 star rating plus category and text about a company
 
 List a company's feedback, newest first.
 
-Newest first. A page param that does not read falls back to its default.
+Newest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0.
 
 **Path parameters**
 
@@ -2833,7 +2833,8 @@ what a list row draws: slug, title, company, closed_at, the stated facets, skill
 collections, posted_at, and a `blurb` already cut to length. It does NOT carry the
 description; the full job view is on `GET /me/tracking/:slug`. `meta.counts` gives the
 per-filter totals for tab badges. Closed jobs stay listed so your history never
-shrinks.
+shrinks. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+refused with 400. An `offset` that does not read is 0.
 
 **Query parameters**
 
@@ -6154,7 +6155,8 @@ List your mail, newest first, excluding deleted.
 `?body=1` returns each message's readable text inline and marks nothing read — that is
 the agent read path, so sweeping a backlog never zeroes the owner's unread count
 (`GET /me/emails/{id}` does mark read). Pages carrying bodies are capped at 50. An
-unknown `source`, `status` or `link` value is a 400, never a silently empty page.
+unknown `source`, `status` or `link` value is a 400, never a silently empty page. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+refused with 400. An `offset` that does not read is 0.
 
 **Query parameters**
 
