@@ -260,6 +260,7 @@ func All(c HTTPClient) map[string]Source {
 		apacCISSources(c),
 		catalogBoardSources(c),
 		feedBoardSources(c),
+		recruitmentAgencySources(c),
 		ruCompanySources(c),
 	)...)
 	registerSpecialTransports(registry, c)
