@@ -11,7 +11,7 @@
 <!-- rumdl-disable-next-line MD001 -->
 ### Every tech job, straight from the source — for you and your agent.
 
-**8.2M+ live postings pulled directly from company career pages — no recruiters, no reposts, no dead links. Fully open source.**
+**Millions of live postings pulled directly from company career pages: no recruiters, no reposts, no dead links. Fully open source.**
 
 [**Try it live →**](https://freehire.me/?utm_source=github&utm_medium=readme&utm_campaign=hero) · [Features](docs/features.md) · [Architecture](docs/architecture.md) · [Sources](#sources) · [API](#api) · [Add a source](#adding-a-source) · [Contributing](CONTRIBUTING.md)
 
@@ -52,7 +52,7 @@
 
 <br>
 
-<img src="docs/assets/freehire.gif" alt="freehire — faceted search narrowing 8.2M+ live postings by region, work format, specialization and seniority, each linking straight to the company's own careers page" width="860">
+<img src="docs/assets/freehire.gif" alt="freehire: faceted search narrowing millions of live postings by region, work format, specialization and seniority, each linking straight to the company's own careers page" width="860">
 
 </div>
 
@@ -74,11 +74,11 @@
   workspace on top of the catalogue — see [Beyond the catalogue](#beyond-the-catalogue).
   Use the hosted site, run your own, or build on top.
 
-Aggregating **8.2M+ unique live postings** from **1,000,000+ companies** across
-**184 ATS platforms**, a long tail of aggregators and direct feeds, and **97
-Telegram channels** — **486 sources** in all, see [Sources](#sources) for the full
-breakdown. Reposts of one job across boards are collapsed, so every figure here is
-what [freehire.me/jobs](https://freehire.me/jobs?utm_source=github&utm_medium=readme&utm_campaign=stats) actually shows.
+Aggregating **millions of unique live postings** from **over a million companies**,
+read from ATS platforms, a long tail of aggregators and direct feeds, and Telegram
+channels. Reposts of one job across boards are collapsed. The live counts are on
+[freehire.me/open](https://freehire.me/open?utm_source=github&utm_medium=readme&utm_campaign=stats),
+and [Sources](#sources) breaks down a dated snapshot.
 
 ## Free and Pro
 
@@ -87,7 +87,7 @@ for good: every posting and every filter, AI search, alerts by email, Telegram a
 push, the application board, the inbox that sorts employer replies, and search from
 ChatGPT, Claude or any agent over MCP.
 
-**Pro — $5/month** adds the AI that does the applying with you:
+**Pro ($9/month)** adds the AI that does the applying with you:
 
 - **CV tailoring for each vacancy**, with a cover letter — it invents nothing
 - **The AI assistant**, unlimited
@@ -112,7 +112,7 @@ same repository, under the same licence.
 | **Apply** | CV builder with ATS-safe PDF templates, deterministic CV↔vacancy scoring, AI fit analysis, CV tailoring that invents nothing, tracer links, referrals |
 | **Track** | An application board with stages, a mail inbox that links recruiter replies to the application they answer, an append-only event ledger, reminders |
 | **Ask** | An in-process agent with five presets — chat, browse, profile, CV tailoring, interview rehearsal — with no shell and no minted credential |
-| **Build on** | A keyless public API, a [CLI](https://github.com/strelov1/freehire-cli), an [MCP server](https://github.com/strelov1/freehire-mcp) for Claude Desktop and Claude Code, a form-filling browser extension, ChatGPT Actions |
+| **Build on** | A public API that needs no key for personal use, a [CLI](https://github.com/strelov1/freehire-cli), a hosted MCP server at `https://freehire.me/api/v1/mcp` (OAuth sign-in, [setup](https://freehire.me/mcp)) and a [local one](https://github.com/strelov1/freehire-mcp) (`npx -y freehire-mcp`), a form-filling browser extension, ChatGPT Actions |
 
 **[Full feature reference → `docs/features.md`](docs/features.md)** — what each one
 does, where it lives in the tree, and which need an LLM endpoint configured.
@@ -271,13 +271,22 @@ It is the map; the per-package `AGENTS.md` files it links to are the territory.
 
 ## API
 
-The catalogue is served over a public, keyless HTTP API — `GET
-https://freehire.me/api/v1/jobs` needs no credential. All responses use
-`{"data": ...}` (single), `{"data": ..., "meta": {...}}` (lists), or
-`{"error": msg}`; jobs and companies are addressed by their public slug.
+The catalogue is served over a public HTTP API. Search and filter it with
+`GET https://freehire.me/api/v1/jobs/search`; `GET /api/v1/jobs` is a newest-first
+list that ignores filters. Personal and non-commercial use needs no key. Showing or
+storing the postings in a product you offer to others needs an
+[API plan](https://freehire.me/jobs-api?utm_source=github&utm_medium=readme&utm_campaign=api)
+and a key. All responses use `{"data": ...}` (single), `{"data": ..., "meta": {...}}`
+(lists), or `{"error": msg}`; jobs and companies are addressed by their public slug.
 
-**Full reference — every endpoint, its parameters, auth mode and the whole
-search-filter vocabulary: [freehire.me/docs/api](https://freehire.me/docs/api?utm_source=github&utm_medium=readme&utm_campaign=api).**
+```bash
+curl "https://freehire.me/api/v1/jobs/search?work_mode=remote&category=backend&limit=5"
+```
+
+**For scripts and agents, the search part in one short Markdown file:
+[freehire.me/docs/api.md](https://freehire.me/docs/api.md). Full reference, with every
+endpoint, its parameters, auth mode and the whole search-filter vocabulary:
+[freehire.me/docs/api](https://freehire.me/docs/api?utm_source=github&utm_medium=readme&utm_campaign=api).**
 
 ## Sources
 
