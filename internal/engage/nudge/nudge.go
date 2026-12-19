@@ -20,14 +20,12 @@ package nudge
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"time"
 
 	"github.com/strelov1/freehire/internal/application/userjob"
 
-	"github.com/strelov1/freehire/internal/engage/batchnotify"
 	"github.com/strelov1/freehire/internal/engage/deliverywindow"
 	"github.com/strelov1/freehire/internal/engage/notify"
 	"github.com/strelov1/freehire/internal/job/silence"
@@ -364,12 +362,15 @@ func (r *Runner) validate(ctx context.Context, id int64, stats *Stats) (db.GetNu
 		return info, false
 	}
 	if !r.actionable(info) {
-		if _, err := r.store.CancelNudgeAtFire(ctx, id); err != nil {
+		n, err := r.store.CancelNudgeAtFire(ctx, id)
+		if err != nil {
 			log.Printf("nudge: cancel-at-fire %d: %v", id, err)
 			r.release(ctx, id)
 			return info, false
 		}
-		stats.Cancelled++
+		if n > 0 {
+			stats.Cancelled++
+		}
 		return info, false
 	}
 	if deliverywindow.InQuietHours(r.now(), info.Timezone.String, pgconv.DurationPtr(info.QuietHoursStart), pgconv.DurationPtr(info.QuietHoursEnd)) {
@@ -394,44 +395,6 @@ func (r *Runner) message(info db.GetNudgeForDeliveryRow) Message {
 	return msg
 }
 
-// deliverBatch sends one (account, kind) batch as a single message per channel and
-// finalizes every ledger row in it: one send outcome decides all of its nudges.
-func (r *Runner) deliverBatch(ctx context.Context, b *batch, stats *Stats) {
-	sent, failedErr := r.deliverChannels(ctx, b.info, b.msgs)
-
-	switch {
-	case sent > 0:
-		if failedErr != nil {
-			log.Printf("nudge: user %d %s delivered with a co-channel error: %v", b.info.UserID, b.info.Kind, failedErr)
-		}
-		for _, id := range b.ids {
-			if _, err := r.store.MarkNudgeDelivered(ctx, id); err != nil {
-				log.Printf("nudge: mark delivered %d: %v", id, err)
-			}
-		}
-		r.recordNotification(ctx, b)
-		stats.Delivered += len(b.ids)
-		stats.Messages += sent
-	case failedErr != nil:
-		log.Printf("nudge: deliver %s batch for user %d: %v", b.info.Kind, b.info.UserID, failedErr)
-		for _, id := range b.ids {
-			if err := r.store.RecordNudgeDeliveryFailure(ctx, db.RecordNudgeDeliveryFailureParams{
-				ID:          id,
-				LastError:   failedErr.Error(),
-				MaxAttempts: r.cfg.MaxAttempts,
-			}); err != nil {
-				log.Printf("nudge: record failure %d: %v", id, err)
-			}
-		}
-		stats.Failed += len(b.ids)
-	default:
-		for _, id := range b.ids {
-			r.release(ctx, id)
-		}
-		stats.SoftSkips += len(b.ids)
-	}
-}
-
 // actionable re-derives the triggering condition from the live delivery context: a
 // disabled notification rule cancels every kind. Follow-up and interview-prep also
 // need the job still open and their own live condition; job-closed needs the
@@ -440,6 +403,13 @@ func (r *Runner) deliverBatch(ctx context.Context, b *batch, stats *Stats) {
 // outcome kinds need no re-derivation: their condition cannot lapse.
 func (r *Runner) actionable(info db.GetNudgeForDeliveryRow) bool {
 	if !info.NotificationsEnabled && !withoutOptIn(Kind(info.Kind)) {
+		return false
+	}
+	// The kinds sent without the nudge opt-in still stop at an explicit
+	// activity opt-out: every such mail carries that group's unsubscribe
+	// link, so the link has to work for them too. A missing settings row
+	// is not an opt-out and still sends.
+	if info.HasNotificationSettings && !info.NotificationsEnabled && withoutOptIn(Kind(info.Kind)) {
 		return false
 	}
 	stage := ""
@@ -474,36 +444,6 @@ func (r *Runner) actionable(info db.GetNudgeForDeliveryRow) bool {
 	default:
 		return false
 	}
-}
-
-// deliverChannels attempts each configured channel that has a usable destination,
-// sending the whole batch as one message per channel. It reports how many messages
-// landed (a count, since email plus Telegram is two) and the last hard error; a
-// channel with no destination or no notifier is a soft-skip. One successful channel
-// makes the batch delivered.
-func (r *Runner) deliverChannels(ctx context.Context, info db.GetNudgeForDeliveryRow, msgs []Message) (sent int, failedErr error) {
-	for _, ch := range channelsFor(info) {
-		dest, ok := notify.Recipient(ch, recipientInfo(info))
-		if !ok {
-			continue
-		}
-		err := r.notifier.Send(ctx, ch, dest, msgs)
-		if errors.Is(err, ErrChannelNotConfigured) {
-			continue
-		}
-		// Closed for good: forget it and skip this channel without recording a
-		// failure; a nudge whose other channel worked is still delivered.
-		if errors.Is(err, ErrRecipientGone) {
-			batchnotify.UnlinkTelegram(ctx, r.store, "nudge", info.UserID, err)
-			continue
-		}
-		if err != nil {
-			failedErr = err
-			continue
-		}
-		sent++
-	}
-	return sent, failedErr
 }
 
 // isAutoApplyOutcome reports the kinds that answer an attempt the candidate started
