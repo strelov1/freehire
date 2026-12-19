@@ -318,8 +318,8 @@ export function freehireCells(o: OurFacts, t: OurText = ourText(o)): Record<RowK
       href: '/features/tailor',
     },
     autofill: {
-      mark: 'paid',
-      text: 'Chrome and Firefox extension on Pro; you press Submit',
+      mark: 'free',
+      text: 'Free Chrome and Firefox extension fills standard fields; its AI agent fills the rest on Pro; you press Submit',
       href: '/features/extension',
     },
     'auto-apply': {
@@ -335,7 +335,11 @@ export function freehireCells(o: OurFacts, t: OurText = ourText(o)): Record<RowK
       href: '/tools/interview-prep',
     },
     agents: { mark: 'free', text: 'MCP server for Claude, ChatGPT and others, plus a CLI', href: '/mcp' },
-    ghost: { mark: 'free', text: 'A warning on each posting, with the reasons', href: '/features/ghost-jobs' },
+    ghost: {
+      mark: 'free',
+      text: 'Every posting checked; a warning, with the reasons, when one looks stale or reposted',
+      href: '/features/ghost-jobs',
+    },
     'open-source': { mark: 'free', text: 'Yes, MIT licence', href: 'https://github.com/strelov1/freehire' },
   };
 }
