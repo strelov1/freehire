@@ -12,6 +12,7 @@ import (
 	"github.com/strelov1/freehire/internal/job/jobderive"
 	"github.com/strelov1/freehire/internal/job/jobhash"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
 // New is the single construction door: it runs the deterministic derivation
@@ -189,6 +190,47 @@ func TestNew_CarriesManualSalary(t *testing.T) {
 	}
 	if f.ManualSalary.Currency != "EUR" || f.ManualSalary.Period != "year" {
 		t.Errorf("ManualSalary currency/period = %q/%q, want EUR/year", f.ManualSalary.Currency, f.ManualSalary.Period)
+	}
+
+	// The moderator-create mapping persists the whole salary, unit included: a range with no
+	// currency or period would be served as a salary without a unit.
+	p := f.UpsertManualParams(1)
+	if p.SalaryMinManual != pgconv.Int4(&min) || p.SalaryMaxManual != pgconv.Int4(&max) {
+		t.Errorf("UpsertManualParams salary range = %+v/%+v, want 90000/120000", p.SalaryMinManual, p.SalaryMaxManual)
+	}
+	if p.SalaryCurrencyManual != "EUR" || p.SalaryPeriodManual != "year" {
+		t.Errorf("UpsertManualParams salary currency/period = %q/%q, want EUR/year", p.SalaryCurrencyManual, p.SalaryPeriodManual)
+	}
+}
+
+// A source salary that states only a ceiling ("up to 60k") is still a salary: it reaches the
+// aggregate and the upsert params with the minimum left open.
+func TestNew_CarriesMaxOnlySourceSalary(t *testing.T) {
+	max := 60000
+	j, err := job.New(job.Draft{Input: jobderive.Input{
+		Source: "greenhouse", ExternalID: "acme:1", Title: "Engineer", Company: "Acme",
+		SalaryMax: &max, SalaryCurrency: "GBP", SalaryPeriod: "year",
+	}})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	f := j.Fields()
+	ss := f.SourceSalary
+	if ss == nil {
+		t.Fatal("SourceSalary = nil, want a max-only salary")
+	}
+	if ss.Min != nil || ss.Max == nil || *ss.Max != 60000 || ss.Currency != "GBP" || ss.Period != "year" {
+		t.Errorf("SourceSalary = %+v, want max 60000 GBP year with no min", ss)
+	}
+	p := f.UpsertParams()
+	if p.SalaryMinSource.Valid {
+		t.Errorf("SalaryMinSource = %+v, want NULL", p.SalaryMinSource)
+	}
+	if p.SalaryMaxSource != pgconv.Int4(&max) {
+		t.Errorf("SalaryMaxSource = %+v, want 60000", p.SalaryMaxSource)
+	}
+	if p.SalaryCurrencySource != "GBP" || p.SalaryPeriodSource != "year" {
+		t.Errorf("source salary unit = %q/%q, want GBP/year", p.SalaryCurrencySource, p.SalaryPeriodSource)
 	}
 }
 
@@ -481,28 +523,145 @@ func TestUpdateEmployerParams_CarriesSlugActorAndDerivedColumns(t *testing.T) {
 	}
 }
 
-func TestFields_MetrosReachEveryWriteParams(t *testing.T) {
+// The employer edit keeps the row's existing public_slug exactly like the moderator edit, so
+// its content_hash must cover that slug. Hashing the re-derived f.PublicSlug would stamp a
+// hash jobhash.OfRow can never reproduce, and backfills would flag the row changed forever.
+func TestUpdateEmployerParams_ContentHashUsesThePersistedSlugNotTheRederivedOne(t *testing.T) {
 	j, err := job.New(job.Draft{Input: jobderive.Input{
-		Source:      "manual",
-		ExternalID:  "https://acme.example/jobs/2",
-		Title:       "Backend Engineer",
+		Source:      "employer",
+		ExternalID:  "https://acme.example/jobs/1",
+		Title:       "Staff Go Developer",
 		Company:     "Acme",
-		Location:    "Folsom, CA",
 		Description: "We use Golang.",
 	}})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	want := []string{"Sacramento (US)"}
 	f := j.Fields()
-	if !slices.Equal(f.Metros, want) {
-		t.Fatalf("Fields.Metros = %v, want %v", f.Metros, want)
+
+	const existingSlug = "acme-senior-go-developer" // the row's real, pre-edit slug
+	if f.PublicSlug == existingSlug {
+		t.Fatalf("test fixture is not exercising a divergence: f.PublicSlug (%q) already equals existingSlug", f.PublicSlug)
 	}
-	if got := f.UpsertParams().Metros; !slices.Equal(got, want) {
-		t.Errorf("UpsertParams.Metros = %v", got)
+
+	params := f.UpdateEmployerParams(existingSlug, 7)
+
+	wantParams := f.UpsertParams()
+	wantParams.PublicSlug = existingSlug
+	want := jobhash.Of(wantParams)
+
+	if params.ContentHash.String != want {
+		t.Errorf("ContentHash = %q, want %q (derived from the persisted slug %q)", params.ContentHash.String, want, existingSlug)
 	}
-	if got := f.UpsertManualParams(1).Metros; !slices.Equal(got, want) {
-		t.Errorf("UpsertManualParams.Metros = %v", got)
+	if rederived := jobhash.Of(f.UpsertParams()); params.ContentHash.String == rederived {
+		t.Error("ContentHash was derived from f.PublicSlug (the freshly re-derived, never-persisted slug), not the row's actual public_slug")
+	}
+	if params.PublicSlug != existingSlug {
+		t.Errorf("PublicSlug = %q, want the persisted %q", params.PublicSlug, existingSlug)
+	}
+	if params.RoleFingerprint != wantParams.RoleFingerprint {
+		t.Errorf("RoleFingerprint = %q, want %q — it must not move with public_slug", params.RoleFingerprint.String, wantParams.RoleFingerprint.String)
+	}
+}
+
+// parityFields sets every column the write mappers share to a non-zero value, so a column a
+// mapper forgets cannot hide behind a zero value that happens to match.
+func parityFields() job.Fields {
+	posted := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	deadline := time.Date(2026, 5, 6, 0, 0, 0, 0, time.UTC)
+	yes, years, hoursMin, hoursMax := true, 5, 20, 30
+	return job.Fields{
+		Source:              "greenhouse",
+		ExternalID:          "acme:1",
+		URL:                 "https://acme.example/jobs/1",
+		Title:               "Senior Go Developer",
+		Company:             "Acme",
+		CompanySlug:         "acme",
+		PublicSlug:          "senior-go-developer-acme-abc",
+		Location:            "Berlin, Germany",
+		Remote:              true,
+		Description:         "We use Golang.",
+		PostedAt:            &posted,
+		ApplicationDeadline: &deadline,
+		Team:                "Platform",
+		BodyFromCatalogue:   true,
+
+		Countries: []string{"de"},
+		Regions:   []string{"eu"},
+		Cities:    []string{"Berlin"},
+		Metros:    []string{"Berlin (DE)"},
+		WorkMode:  "remote",
+		Skills:    []string{"go"},
+		Seniority: "senior",
+		Category:  "backend",
+		IsTech:    &yes,
+
+		RequiresClearance: &yes,
+		ViaRecruiter:      &yes,
+		Equity:            "options",
+		ClearanceLevels:   []string{"secret"},
+		Perks:             []string{"remote_work"},
+		Engagement:        []string{"b2b"},
+
+		PostingLanguage:    "en",
+		EmploymentType:     "full_time",
+		EducationLevel:     "bachelor",
+		EnglishLevel:       "b2",
+		ExperienceYearsMin: &years,
+		HoursPerWeekMin:    &hoursMin,
+		HoursPerWeekMax:    &hoursMax,
+	}
+}
+
+// UpsertParams is the one column mapping every write path shares; the moderator create, the
+// moderator and employer edits and the private-JD insert each repeat it by hand. Every column
+// a mapper shares with UpsertParams, by name, must carry the same value, so a column added to
+// one and forgotten in another fails here instead of silently writing a zero.
+func TestWriteMappers_ShareEveryColumnWithUpsertParams(t *testing.T) {
+	f := parityFields()
+	base := f.UpsertParams()
+	// The update mappers keep the row's persisted slug and re-hash against it; the dedicated
+	// slug tests cover those two columns.
+	updateSkip := map[string]bool{"PublicSlug": true, "ContentHash": true}
+
+	mappers := []struct {
+		name   string
+		params any
+		skip   map[string]bool
+	}{
+		{"UpsertManualParams", f.UpsertManualParams(7), nil},
+		{"UpdateManualParams", f.UpdateManualParams(f.PublicSlug, 7), updateSkip},
+		{"UpdateEmployerParams", f.UpdateEmployerParams(f.PublicSlug, 7), updateSkip},
+		{"InsertPrivateParams", f.InsertPrivateParams(7), nil},
+	}
+
+	want := reflect.ValueOf(base)
+	for _, m := range mappers {
+		t.Run(m.name, func(t *testing.T) {
+			got := reflect.ValueOf(m.params)
+			shared := 0
+			for i := 0; i < got.NumField(); i++ {
+				name := got.Type().Field(i).Name
+				if m.skip[name] {
+					continue
+				}
+				w := want.FieldByName(name)
+				if !w.IsValid() {
+					continue
+				}
+				shared++
+				if w.IsZero() {
+					t.Errorf("%s: fixture leaves the shared column zero, so the check proves nothing; set it in parityFields", name)
+					continue
+				}
+				if !reflect.DeepEqual(got.Field(i).Interface(), w.Interface()) {
+					t.Errorf("%s = %#v, want %#v (as UpsertParams carries it)", name, got.Field(i).Interface(), w.Interface())
+				}
+			}
+			if shared < 30 {
+				t.Errorf("only %d columns shared with UpsertParams; the name match is not covering the mapper", shared)
+			}
+		})
 	}
 }
 
