@@ -115,6 +115,16 @@ class AgentContextTest(unittest.TestCase):
         self.assertNotIn("Do", by_name["Do"].calls)
         self.assertIn("Do", by_name["use"].calls)
 
+    def test_web_body_after_two_object_types(self):
+        decls = HELPER["scan_web"](
+            Path("web/src/lib/m.ts"),
+            "export function seg(a: { x: number }): { y: number } { return { y: a.x }; }\n"
+            "export function next(): number { return 1; }\n",
+        )
+        seg = next(d for d in decls if d.names == ("seg",))
+        self.assertIn("return { y: a.x }", seg.source)
+        self.assertNotIn("next", seg.source)
+
     def test_real_example_and_invalid_budgets(self):
         command = [
             sys.executable,

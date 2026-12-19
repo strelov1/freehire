@@ -73,6 +73,11 @@ class AgentBenchTest(unittest.TestCase):
         cross = commit_all(self.repo, "fix: cross package change")
         self.assertIsNone(HELPER["candidate"](self.repo, cross))
 
+    def test_standalone_python_tree_uses_discovery(self):
+        command = HELPER["python_check"](".github/scripts/test_ci_changes.py")
+        self.assertIn("discover", command)
+        self.assertIn(".github/scripts", command)
+
     def test_verify_and_evaluate_with_python_check(self):
         bundle = self.repo / "bundle"
         prepared = HELPER["prepare"](self.repo, self.fix, bundle)

@@ -119,9 +119,16 @@ def test_names(patch):
 
 def python_check(test):
     # scripts/ tests carry their own runner, as in CI; package tests need
-    # unittest so their package imports resolve.
+    # unittest so their package imports resolve. Standalone trees such as
+    # .github/scripts have no package name, so discover them by directory.
     if test.startswith("scripts/"):
         return [sys.executable, "-B", test]
+    if any(part.startswith(".") for part in Path(test).parts):
+        directory = str(Path(test).parent)
+        return [
+            sys.executable, "-B", "-m", "unittest", "discover",
+            "-s", directory, "-t", directory, "-p", Path(test).name,
+        ]
     module = test.removesuffix(".py").replace("/", ".")
     return [sys.executable, "-B", "-m", "unittest", module]
 

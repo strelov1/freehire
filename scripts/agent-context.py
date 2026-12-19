@@ -197,15 +197,18 @@ def web_block(text, start):
         end = semi + 1 if semi != -1 else text.find("\n", start)
         return text[start : end if end != -1 else len(text)]
     end = balanced_end(text, brace)
-    # A destructured parameter list or return type can precede the body.
-    ahead = text.find("{", end)
-    stop = text.find(";", end)
-    if (
-        ahead != -1
-        and (stop == -1 or ahead < stop)
-        and ahead - end < 120
-        and not WEB_DECLARATION.search(text, end, ahead)
-    ):
+    # Parameter and return object types can precede the body; consume up to
+    # both plus the body, stopping at the next declaration.
+    for _ in range(2):
+        ahead = text.find("{", end)
+        stop = text.find(";", end)
+        if (
+            ahead == -1
+            or (stop != -1 and ahead >= stop)
+            or ahead - end >= 120
+            or WEB_DECLARATION.search(text, end, ahead)
+        ):
+            break
         end = balanced_end(text, ahead)
     tail = text[end : end + 8].lstrip()
     if tail.startswith(";"):
