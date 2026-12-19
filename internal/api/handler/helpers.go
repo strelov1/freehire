@@ -38,16 +38,19 @@ func requireUserIDFromContext(ctx context.Context) (int64, error) {
 func queryValues(c *fiber.Ctx) url.Values {
 	raw := string(c.Request().URI().QueryString())
 	vals, err := url.ParseQuery(raw)
-	if err != nil && vals.Get("limit") == "" {
+	if err != nil {
+		// The first raw `limit` pair decides, as it does for a repeated parameter
+		// that parses: only when that pair is the undecodable one does recovery
+		// keep it, in raw form, for the page-limit reader to refuse.
 		for _, pair := range strings.Split(raw, "&") {
 			key, value, _ := strings.Cut(pair, "=")
 			if k, kerr := url.QueryUnescape(key); kerr != nil || k != "limit" {
 				continue
 			}
-			if _, verr := url.QueryUnescape(value); verr != nil {
+			if _, verr := url.QueryUnescape(value); verr != nil || strings.Contains(value, ";") {
 				vals.Set("limit", value)
-				break
 			}
+			break
 		}
 	}
 	return vals

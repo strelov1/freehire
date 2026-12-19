@@ -105,6 +105,27 @@ func TestListRoutesServeALimitAboveTheCeiling(t *testing.T) {
 	}
 }
 
+// TestListRoutesRefuseAMalformedFirstLimit covers the two ways a raw `limit` pair fails
+// to decode at all (bad percent escapes, and the semicolon ParseQuery refuses), plus the
+// repeated-parameter rule: the first pair decides, so a malformed second pair after an
+// empty first one still serves the default, while a malformed first one is refused.
+func TestListRoutesRefuseAMalformedFirstLimit(t *testing.T) {
+	for _, route := range limitedListRoutes {
+		t.Run(route.name, func(t *testing.T) {
+			for _, query := range []string{"limit=1;bad", "limit=%ZZ&limit=5"} {
+				status, body := limitGet(t, route.mount(), withQuery(route.target, query))
+				if status != fiber.StatusBadRequest || !strings.Contains(body, "limit") {
+					t.Errorf("%s: %d %s, want a 400 that names the limit", query, status, body)
+				}
+			}
+			status, body := limitGet(t, route.mount(), withQuery(route.target, "limit=&limit=%ZZ"))
+			if status == fiber.StatusBadRequest || status == fiber.StatusNotFound {
+				t.Errorf("limit=&limit=%%ZZ: %d %s, want the empty first limit to serve the default", status, body)
+			}
+		})
+	}
+}
+
 // TestJobSearchLimitIsRefusedOrLowered drives both search endpoints with a working searcher:
 // an unreadable limit never reaches the index, and one above the ceiling is served at it.
 func TestJobSearchLimitIsRefusedOrLowered(t *testing.T) {
