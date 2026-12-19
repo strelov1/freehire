@@ -362,12 +362,15 @@ func (r *Runner) validate(ctx context.Context, id int64, stats *Stats) (db.GetNu
 		return info, false
 	}
 	if !r.actionable(info) {
-		if _, err := r.store.CancelNudgeAtFire(ctx, id); err != nil {
+		n, err := r.store.CancelNudgeAtFire(ctx, id)
+		if err != nil {
 			log.Printf("nudge: cancel-at-fire %d: %v", id, err)
 			r.release(ctx, id)
 			return info, false
 		}
-		stats.Cancelled++
+		if n > 0 {
+			stats.Cancelled++
+		}
 		return info, false
 	}
 	if deliverywindow.InQuietHours(r.now(), info.Timezone.String, pgconv.DurationPtr(info.QuietHoursStart), pgconv.DurationPtr(info.QuietHoursEnd)) {

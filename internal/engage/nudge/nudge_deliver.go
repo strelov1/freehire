@@ -45,12 +45,15 @@ func (r *Runner) deliverBatch(ctx context.Context, b *batch, stats *Stats) {
 		// trigger holds: releasing would re-claim the same oldest rows every
 		// pass and starve every newer nudge behind them. Cancel instead.
 		for _, id := range b.ids {
-			if _, err := r.store.CancelNudgeAtFire(ctx, id); err != nil {
+			n, err := r.store.CancelNudgeAtFire(ctx, id)
+			if err != nil {
 				log.Printf("nudge: cancel undeliverable %d: %v", id, err)
 				r.release(ctx, id)
 				continue
 			}
-			stats.Cancelled++
+			if n > 0 {
+				stats.Cancelled++
+			}
 		}
 	default:
 		for _, id := range b.ids {
@@ -94,4 +97,3 @@ func (r *Runner) deliverChannels(ctx context.Context, info db.GetNudgeForDeliver
 	}
 	return sent, failedErr, !sawDestination && !sawUnconfigured
 }
-
