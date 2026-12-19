@@ -32,6 +32,7 @@ func TestEmploymentTypeBCS(t *testing.T) {
 		{"either contract", "Stipendija", "Uvjet: da nisu zaposleni na određeno ili na neodređeno vrijeme.", ""},
 		{"parent perk", "Analitičar", "Obiteljski benefiti: skraćeno radno vrijeme nakon povratka s porodiljnog, pola radnog vremena za nove majke.", ""},
 		{"good practice", "Analitičar", "Primjena dobre prakse i mentorstvo pripravnika.", ""},
+		{"working with interns is a staff duty", "Voditelj tima", "Rad s praktikantima. Ugovor na neodređeno vrijeme.", "full_time"},
 	}
 	for _, c := range cases {
 		if got := EmploymentType(c.title, c.desc); got != c.want {
