@@ -123,7 +123,7 @@ def focused_check(info, names):
         command = ["sh", "scripts/heavy.sh", "go", "test", f"./{package}"]
         if names and all(re.fullmatch(r"Test\w+", n) for n in names):
             command += ["-run", f"^({'|'.join(names)})$"]
-        return command + ["-count=1"]
+        return [*command, "-count=1"]
     if any(p.endswith((".test.ts", ".spec.ts")) for p in info["tests"]):
         test = info["tests"][0]
         relative = test[len("web/"):] if test.startswith("web/") else test
