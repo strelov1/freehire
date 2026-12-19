@@ -2,7 +2,10 @@ package ats
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
@@ -10,6 +13,11 @@ import (
 
 // ashbyBaseURL is the Ashby public job-board API root.
 const ashbyBaseURL = "https://api.ashbyhq.com/posting-api/job-board"
+
+type ashbyHTTP interface {
+	kit.JSONGetter
+	kit.HTMLGetter
+}
 
 // ashby adapts the Ashby public job-board API. The list endpoint carries an HTML
 // description and the posting's workplace type, so no per-posting detail request is needed.
@@ -22,8 +30,8 @@ func NewAshby(c kit.JSONGetter) kit.Source { return ashby{http: c} }
 
 func (ashby) Provider() string { return "ashby" }
 
-// fullBoardListing: Fetch is a single unpaginated request returning the board's whole jobs
-// array — no loop that could stop early. See the fullBoardListing interface for the bar.
+// fullBoardListing: one unpaginated API request returns the whole jobs array.
+// The optional hosted-site check only verifies availability.
 func (ashby) FullBoardListing() {}
 
 // emptyBoardListing: an unknown board answers 404, and an emptied one answers 200 with "jobs": [];
@@ -33,16 +41,33 @@ func (ashby) EmptyBoardListing() {}
 func (a ashby) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, error) {
 	// includeCompensation=true is required: omitted, the API silently drops the compensation
 	// object rather than erroring.
-	url := fmt.Sprintf("%s/%s?includeCompensation=true", ashbyBaseURL, e.Board)
+	listingURL := fmt.Sprintf("%s/%s?includeCompensation=true", ashbyBaseURL, e.Board)
 
 	var resp struct {
 		Jobs []AshbyPosting `json:"jobs"`
 	}
-	if err := a.http.GetJSON(ctx, url, &resp); err != nil {
+	if err := a.http.GetJSON(ctx, listingURL, &resp); err != nil {
 		return nil, fmt.Errorf("ashby: fetch board %s: %w", e.Board, err)
 	}
 	if resp.Jobs == nil {
 		return nil, kit.ErrListingAbsent("ashby", e.Board, "jobs")
+	}
+
+	// The API can keep listing jobs after the employer disables the hosted site.
+	// The registered client supports HTML, but recorded listing replays can be JSON-only.
+	board, err := url.PathUnescape(e.Board)
+	if err != nil {
+		board = e.Board
+	}
+	if client, ok := a.http.(ashbyHTTP); ok && ashbyHostedOnly(board, resp.Jobs) {
+		// A probe the fetch context ends is inconclusive: the listing above is complete, and the
+		// pipeline reads a fetch whose context ended as cut short. A context error never matches
+		// *kit.StatusError, so it cannot report the board gone.
+		_, err := client.GetHTML(ctx, "https://jobs.ashbyhq.com/"+url.PathEscape(board))
+		var status *kit.StatusError
+		if errors.As(err, &status) && status.Code == http.StatusNotFound && !status.Challenge {
+			return nil, fmt.Errorf("ashby: board %s hosted site returned 404: %w", e.Board, kit.ErrBoardGone)
+		}
 	}
 
 	jobs := make([]kit.Job, 0, len(resp.Jobs))
@@ -53,6 +78,24 @@ func (a ashby) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, error)
 		jobs = append(jobs, job)
 	}
 	return jobs, nil
+}
+
+func ashbyHostedOnly(board string, jobs []AshbyPosting) bool {
+	for _, job := range jobs {
+		u, err := url.Parse(job.JobURL)
+		if err != nil || u.Scheme != "https" || !strings.EqualFold(u.Host, "jobs.ashbyhq.com") {
+			return false
+		}
+		segment, posting, ok := strings.Cut(strings.TrimPrefix(u.EscapedPath(), "/"), "/")
+		if !ok || posting == "" || strings.Contains(posting, "/") {
+			return false
+		}
+		slug, err := url.PathUnescape(segment)
+		if err != nil || !strings.EqualFold(slug, board) {
+			return false
+		}
+	}
+	return len(jobs) > 0
 }
 
 // AshbyPosting is one job from the Ashby public job-board API, exported so the
