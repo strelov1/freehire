@@ -34,7 +34,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = sqlc.arg(source)
-            AND bh.board = sqlc.arg(board)
+            AND lower(bh.board) = lower(sqlc.arg(board)) AND bh.board = sqlc.arg(board)
             AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - sqlc.arg(age_window)::interval)
               OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - sqlc.arg(age_window)::interval))
       )
@@ -59,7 +59,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health h
           WHERE h.provider = sqlc.arg(source)
-            AND h.board = sqlc.arg(board)
+            AND lower(h.board) = lower(sqlc.arg(board)) AND h.board = sqlc.arg(board)
             AND h.region = sqlc.arg(region)
             AND h.consecutive_board_gone_failures >= 3
             AND h.board_gone_since < now() - sqlc.arg(age_window)::interval
@@ -97,7 +97,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health h
       WHERE h.provider = sqlc.arg(source)
-        AND h.board = sqlc.arg(board)
+        AND lower(h.board) = lower(sqlc.arg(board)) AND h.board = sqlc.arg(board)
         AND h.region = sqlc.arg(region)
         AND h.consecutive_board_gone_failures >= 3
         AND h.board_gone_since < now() - sqlc.arg(age_window)::interval
@@ -135,7 +135,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = sqlc.arg(source)
-            AND bh.board = ''
+            AND lower(bh.board) = '' AND bh.board = ''
             AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - sqlc.arg(age_window)::interval)
               OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - sqlc.arg(age_window)::interval))
       )
@@ -158,7 +158,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = sqlc.arg(source)
-        AND bh.board = sqlc.arg(board)
+        AND lower(bh.board) = lower(sqlc.arg(board)) AND bh.board = sqlc.arg(board)
         AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - sqlc.arg(age_window)::interval)
           OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - sqlc.arg(age_window)::interval))
   );
@@ -172,7 +172,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = sqlc.arg(source)
-        AND bh.board = ''
+        AND lower(bh.board) = '' AND bh.board = ''
         AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - sqlc.arg(age_window)::interval)
           OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - sqlc.arg(age_window)::interval))
   );
@@ -207,7 +207,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = sqlc.arg(source)
-            AND bh.board = sqlc.arg(board)
+            AND lower(bh.board) = lower(sqlc.arg(board)) AND bh.board = sqlc.arg(board)
             AND bh.last_yield_at IS NOT NULL
             AND bh.last_yield_at < now() - sqlc.arg(age_window)::interval
             AND bh.last_success_at IS NOT NULL
@@ -238,7 +238,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = sqlc.arg(source)
-            AND bh.board = ''
+            AND lower(bh.board) = '' AND bh.board = ''
             AND bh.last_yield_at IS NOT NULL
             AND bh.last_yield_at < now() - sqlc.arg(age_window)::interval
             AND bh.last_success_at IS NOT NULL
@@ -264,7 +264,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = sqlc.arg(source)
-        AND bh.board = sqlc.arg(board)
+        AND lower(bh.board) = lower(sqlc.arg(board)) AND bh.board = sqlc.arg(board)
         AND bh.last_yield_at IS NOT NULL
         AND bh.last_yield_at < now() - sqlc.arg(age_window)::interval
         AND bh.last_success_at IS NOT NULL
@@ -281,7 +281,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = sqlc.arg(source)
-        AND bh.board = ''
+        AND lower(bh.board) = '' AND bh.board = ''
         AND bh.last_yield_at IS NOT NULL
         AND bh.last_yield_at < now() - sqlc.arg(age_window)::interval
         AND bh.last_success_at IS NOT NULL

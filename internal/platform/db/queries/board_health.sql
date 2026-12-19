@@ -7,9 +7,14 @@
 -- quiet_until rides along (migration 0198) so the one lookup a crawl already makes per board
 -- answers both pauses: a second query per board would double the per-board round trips over
 -- the crawl host's link to the database.
+--
+-- lower(board) = lower($2) adds no filter (board = $2 implies it) but is what reaches the one row
+-- through board_health_identity_key (provider, lower(board), region). Without it the lookup can use
+-- only the provider prefix and reads every board of the provider: ~17k rows, 6 ms over 25M calls on
+-- prod. Every per-board statement on board_health (here and in jobs_close_board.sql) carries it.
 SELECT cooldown_until, quiet_until
 FROM board_health
-WHERE provider = $1 AND board = $2 AND region = $3;
+WHERE provider = $1 AND board = $2 AND lower(board) = lower($2) AND region = $3;
 
 -- name: RecordBoardSuccess :one
 -- A successful crawl clears the failure state and stamps freshness. Upsert so a
@@ -111,7 +116,7 @@ RETURNING consecutive_failures;
 -- expected under the race, not an error, and the caller applies nothing further.
 UPDATE board_health
 SET cooldown_until = $4
-WHERE provider = $1 AND board = $2 AND region = $3 AND consecutive_failures = $5;
+WHERE provider = $1 AND board = $2 AND lower(board) = lower($2) AND region = $3 AND consecutive_failures = $5;
 
 -- name: SetBoardQuietUntil :execrows
 -- Apply the Go-computed quiet pause (pipeline.QuietFor) to a board whose listing was just found
@@ -121,7 +126,7 @@ WHERE provider = $1 AND board = $2 AND region = $3 AND consecutive_failures = $5
 -- Zero rows affected is that race, not an error.
 UPDATE board_health
 SET quiet_until = $4
-WHERE provider = $1 AND board = $2 AND region = $3 AND quiet_streak = $5;
+WHERE provider = $1 AND board = $2 AND lower(board) = lower($2) AND region = $3 AND quiet_streak = $5;
 
 -- name: DeleteBoardHealth :execrows
 -- Drop a board's health row entirely, for a board just retired from the catalog: it will
@@ -129,7 +134,7 @@ WHERE provider = $1 AND board = $2 AND region = $3 AND quiet_streak = $5;
 -- normal way (a successful crawl), and leaving the row would show it as permanently
 -- unhealthy on the public /status page (ProviderHealthRollup, ListUnhealthyBoards) forever.
 DELETE FROM board_health
-WHERE provider = $1 AND board = $2 AND region = $3;
+WHERE provider = $1 AND board = $2 AND lower(board) = lower($2) AND region = $3;
 
 -- name: ListUnhealthyBoards :many
 -- The worst $1 boards currently failing or cooled down, worst first — the source of the
@@ -231,7 +236,8 @@ LIMIT sqlc.arg(max_boards);
 -- makes the same check against board_health directly, since it has no crawl-run board list to
 -- consult and does not need one — board_health's own composite key already records every
 -- region a board name has ever been crawled under.
-SELECT count(*) FROM board_health WHERE provider = sqlc.arg(provider) AND board = sqlc.arg(board);
+SELECT count(*) FROM board_health
+WHERE provider = sqlc.arg(provider) AND lower(board) = lower(sqlc.arg(board)) AND board = sqlc.arg(board);
 
 -- name: ListCooledBoards :many
 -- Up to $2 (board, region) pairs currently in an active cooldown for a provider,
