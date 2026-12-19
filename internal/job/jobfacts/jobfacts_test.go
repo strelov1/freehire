@@ -108,7 +108,7 @@ func TestEmploymentType(t *testing.T) {
 		{"german praktikant underscore title", "Praktikant_in Marketing", "Unterstütze unser Team.", "internship"},
 		{"german praktikumsprogramm is managed, not the role", "Teamleiter", "Du koordinierst das Praktikumsprogramm.", ""},
 		{"czech praktikantum is not a german trainee word", "Vedoucí týmu", "Pomáháme praktikantům v jejich práci.", ""},
-		{"german experience im rahmen of the role is the role", "Marketing Assistenz", "Sammle Erfahrung im Rahmen deines Praktikums.", "internship"},
+		{"german experience im rahmen of the role is the role", "Marketing Assistenz", "Sammle Erfahrung im Rahmen eines Praktikums bei uns.", "internship"},
 		{"german experience im rahmen requirement is not the role", "Business Analyst (m/w/d)", "Erfahrung im Rahmen eines Praktikums ist von Vorteil.", ""},
 		{"german betreust kunden als it-praktikant is the role", "Marketing Assistenz", "Du betreust Kunden als IT-Praktikant.", "internship"},
 		{"german praktikum with betreuung stays an offer", "Studentische Hilfskraft", "Wir bieten ein Praktikum mit persönlicher Betreuung.", "internship"},
