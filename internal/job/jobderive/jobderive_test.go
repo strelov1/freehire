@@ -522,6 +522,8 @@ func TestDerive_WorldwideLineBeatsStructuredCountry(t *testing.T) {
 		{"Worldwide", []string{"de"}, []string{"eu"}},
 		{"Remote / Worldwide", []string{"us"}, []string{"north_america"}},
 		{"Remote, Worldwide", []string{"us"}, nil},
+		{"Remote - World Wide", []string{"us"}, nil},
+		{"World-Wide", []string{"us"}, nil},
 		{"Global Remote", []string{"us"}, nil},
 		{"Remote - Global", []string{"sg"}, []string{"apac"}},
 		{"Remote (Global)", []string{"co"}, nil},
