@@ -7,12 +7,18 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
 // ashbyBaseURL is the Ashby public job-board API root.
 const ashbyBaseURL = "https://api.ashbyhq.com/posting-api/job-board"
+
+// ashbyLinkCheckTimeout bounds movedCareersPage's two requests together. They run on the
+// crawl run's deadline, and a jobs.ashbyhq.com held after a 429 waits up to a minute per
+// request, which every Ashby board would otherwise pay in full.
+const ashbyLinkCheckTimeout = 10 * time.Second
 
 // ashbyOrgOp asks the embed GraphQL (ashbyGQLURL) for the careers page an organisation set
 // in Ashby to list its jobs on its own site.
@@ -98,6 +104,8 @@ func (a ashby) movedCareersPage(ctx context.Context, rawBoard string, postings [
 	if !ashbyHostedOnly(board, postings) {
 		return nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, ashbyLinkCheckTimeout)
+	defer cancel()
 	// The page lookup is one small JSON answer, while the hosted root is 100-400 KB of HTML,
 	// so the root is fetched only for a board that has somewhere else to send candidates.
 	page := ashbyCustomJobsPage(ctx, client, board)
@@ -159,11 +167,17 @@ func ashbyCustomJobsPage(ctx context.Context, c kit.JSONPoster, board string) *u
 }
 
 // ashbyPostingOnPage links one posting on the employer's careers page. Ashby's job-board embed
-// opens the posting ashby_jid names; a careers page built without the embed ignores it.
+// opens the posting ashby_jid names; a careers page built without the embed ignores it. The
+// page's own query is kept byte for byte: url.Values would drop a pair holding ";" and
+// re-encode the rest.
 func ashbyPostingOnPage(page url.URL, id string) string {
-	q := page.Query()
-	q.Set("ashby_jid", id)
-	page.RawQuery = q.Encode()
+	var pairs []string
+	for pair := range strings.SplitSeq(page.RawQuery, "&") {
+		if pair != "" && !strings.HasPrefix(pair, "ashby_jid=") {
+			pairs = append(pairs, pair)
+		}
+	}
+	page.RawQuery = strings.Join(append(pairs, "ashby_jid="+url.QueryEscape(id)), "&")
 	return page.String()
 }
 

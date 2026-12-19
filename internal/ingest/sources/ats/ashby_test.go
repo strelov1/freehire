@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -266,8 +267,9 @@ type ashbyTestHTTP struct {
 	org     string // the lookup's "organization" JSON; "" answers null
 	orgErr  error
 	orgURL  string
-	orgs    []string // boards looked up
-	roots   []string // hosted roots probed
+	orgLeft time.Duration // time left on the lookup's context
+	orgs    []string      // boards looked up
+	roots   []string      // hosted roots probed
 	rootErr error
 }
 
@@ -275,8 +277,11 @@ func (f *ashbyTestHTTP) GetJSON(ctx context.Context, url string, v any) error {
 	return f.listing.GetJSON(ctx, url, v)
 }
 
-func (f *ashbyTestHTTP) PostJSON(_ context.Context, url string, body, v any) error {
+func (f *ashbyTestHTTP) PostJSON(ctx context.Context, url string, body, v any) error {
 	f.orgURL = url
+	if deadline, ok := ctx.Deadline(); ok {
+		f.orgLeft = time.Until(deadline)
+	}
 	f.orgs = append(f.orgs, body.(ashbyGQLRequest).Variables["organizationHostedJobsPageName"].(string))
 	if f.orgErr != nil {
 		return f.orgErr
@@ -342,6 +347,10 @@ func TestAshbyMovedCareersPage(t *testing.T) {
 	if fake.orgURL != ashbyGQLURL+"?op="+ashbyOrgOp || !reflect.DeepEqual(fake.orgs, []string{"acme"}) {
 		t.Errorf("lookup = %q for %q", fake.orgURL, fake.orgs)
 	}
+	// The fetch above had no deadline, so any deadline on the lookup is the link check's own.
+	if fake.orgLeft <= 0 || fake.orgLeft > ashbyLinkCheckTimeout {
+		t.Errorf("lookup deadline %v away, want within %v", fake.orgLeft, ashbyLinkCheckTimeout)
+	}
 	if !reflect.DeepEqual(fake.roots, []string{"https://jobs.ashbyhq.com/acme"}) {
 		t.Errorf("hosted roots = %q", fake.roots)
 	}
@@ -396,15 +405,19 @@ func TestAshbyKeepsAPILinks(t *testing.T) {
 	}
 }
 
+// The page's own query survives as written, a ";" pair included, and a stale ashby_jid gives
+// way to the posting's.
 func TestAshbyPostingOnPage(t *testing.T) {
-	page, err := url.Parse("https://acme.example/jobs?team=eng#open")
+	const raw = "route=jobs;engineering&team=a%2Fb&ashby_jid=old"
+	page, err := url.Parse("https://acme.example/jobs?" + raw + "#open")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := ashbyPostingOnPage(*page, "one"), "https://acme.example/jobs?ashby_jid=one&team=eng#open"; got != want {
+	want := "https://acme.example/jobs?route=jobs;engineering&team=a%2Fb&ashby_jid=one#open"
+	if got := ashbyPostingOnPage(*page, "one"); got != want {
 		t.Errorf("ashbyPostingOnPage = %q, want %q", got, want)
 	}
-	if page.RawQuery != "team=eng" {
+	if page.RawQuery != raw {
 		t.Errorf("the page itself changed: %q", page.RawQuery)
 	}
 }
