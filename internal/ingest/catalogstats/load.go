@@ -80,11 +80,13 @@ func Load(ctx context.Context, c cache.Cache, est Estimator) Result {
 }
 
 // degraded assembles the best snapshot obtainable without the published one: an
-// approximate open-job count and the registry figures, which are pure in-process work.
-// The counts that exist only in the database — companies, configured channels — stay
-// zero, and Exact false is how a consumer knows not to show them.
+// approximate open-job count and the registry's share of the source figures, which is
+// pure in-process work. The counts that exist only in the database — companies,
+// configured channels — stay zero, and Exact false is how a consumer knows not to show
+// them.
 func degraded(ctx context.Context, est Estimator) Snapshot {
-	s := Snapshot{Sources: Sources(), ATSPlatforms: ATSPlatforms()}
+	var s Snapshot
+	s.Sources, s.ATSPlatforms = Reach(nil)
 
 	openJobs, err := est.EstimateOpenJobs(ctx)
 	if err != nil {

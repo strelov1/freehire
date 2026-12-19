@@ -20,6 +20,10 @@ func (s stubCounter) CountCatalogueScale(context.Context) (db.CountCatalogueScal
 	return s.row, s.err
 }
 
+func (stubCounter) ListSourceStats(context.Context) ([]db.ListSourceStatsRow, error) {
+	return nil, nil
+}
+
 type stubRecorder struct {
 	got []db.RecordCatalogSizeParams
 	err error

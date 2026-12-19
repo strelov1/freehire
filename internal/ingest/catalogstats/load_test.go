@@ -72,8 +72,8 @@ func storedSnapshot() Snapshot {
 	return Snapshot{
 		OpenJobs:         3_300_658,
 		Companies:        294_282,
-		Sources:          Sources(),
-		ATSPlatforms:     ATSPlatforms(),
+		Sources:          459,
+		ATSPlatforms:     187,
 		TelegramChannels: 95,
 		ComputedAt:       time.Unix(1_700_000_000, 0).UTC(),
 	}
@@ -119,9 +119,9 @@ func TestLoadDegradesOnAnEmptyCache(t *testing.T) {
 	}
 	// Registry-derived figures cost nothing and need no cache, so a degraded read
 	// should still carry them rather than reporting a catalogue with no sources.
-	if got.Sources != Sources() || got.ATSPlatforms != ATSPlatforms() {
-		t.Errorf("Sources/ATSPlatforms = %d/%d on the degraded path, want %d/%d",
-			got.Sources, got.ATSPlatforms, Sources(), ATSPlatforms())
+	if wantSources, wantATS := Reach(nil); got.Sources != wantSources || got.ATSPlatforms != wantATS {
+		t.Errorf("Sources/ATSPlatforms = %d/%d on the degraded path, want the registry's %d/%d",
+			got.Sources, got.ATSPlatforms, wantSources, wantATS)
 	}
 }
 
