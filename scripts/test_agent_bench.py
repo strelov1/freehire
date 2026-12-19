@@ -98,8 +98,9 @@ class AgentBenchTest(unittest.TestCase):
         bundle = self.repo / "bundle"
         prepared = HELPER["prepare"](self.repo, self.fix, bundle)
         # The generated command must run the fixture tests unmodified.
-        self.assertEqual(prepared["check"][-1], "pkg.test_calc")
+        self.assertIn("pkg.test_calc", prepared["check"])
         self.assertIn("-m", prepared["check"])
+        self.assertIn("test_add_negative", prepared["check"])
         result = HELPER["verify"](self.repo, bundle)
         self.assertTrue(result["sound"], result)
         good = HELPER["diff_text"](self.repo, self.base, self.fix, ["pkg/calc.py"])

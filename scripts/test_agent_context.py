@@ -135,6 +135,16 @@ class AgentContextTest(unittest.TestCase):
         self.assertIn("return { y: a.x }", seg.source)
         self.assertNotIn("next", seg.source)
 
+    def test_web_function_stops_after_body(self):
+        decls = HELPER["scan_web"](
+            Path("web/src/lib/m.test.ts"),
+            "export function parsePoint(a: { x: number }): { y: number } { return { y: a.x }; }\n"
+            "describe('parsePoint', () => { it('works', () => {}); });\n",
+        )
+        target = next(d for d in decls if d.names == ("parsePoint",))
+        self.assertIn("return { y: a.x }", target.source)
+        self.assertNotIn("describe", target.source)
+
     def test_real_example_and_invalid_budgets(self):
         command = [
             sys.executable,

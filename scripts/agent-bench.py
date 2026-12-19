@@ -119,10 +119,18 @@ def test_names(patch):
     return sorted(names)
 
 
-def python_check(test):
+def python_check(test, names=()):
     # scripts/ tests carry their own runner, as in CI; package tests need
     # unittest so their package imports resolve. Standalone trees such as
     # .github/scripts have no package name, so discover them by directory.
+    # Named tests select only themselves, so a withheld regression that
+    # passes at the base cannot hide behind unrelated failures.
+    selected = [
+        flag
+        for name in names
+        if re.fullmatch(r"test_\w+", name)
+        for flag in ("-k", name)
+    ]
     if test.startswith("scripts/"):
         return [sys.executable, "-B", test]
     if any(part.startswith(".") for part in Path(test).parts):
@@ -139,9 +147,10 @@ def python_check(test):
             directory,
             "-p",
             Path(test).name,
+            *selected,
         ]
     module = test.removesuffix(".py").replace("/", ".")
-    return [sys.executable, "-B", "-m", "unittest", module]
+    return [sys.executable, "-B", "-m", "unittest", module, *selected]
 
 
 def web_relative(test):
@@ -165,7 +174,7 @@ def focused_check(info, names):
             "run",
             web_relative(info["tests"][0]),
         ]
-    return python_check(info["tests"][0])
+    return python_check(info["tests"][0], names)
 
 
 def package_check(info):

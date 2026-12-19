@@ -36,7 +36,7 @@ def chain_for(root, agents_file):
 def collect(root):
     rows = []
     for path in sorted(root.rglob("AGENTS.md")):
-        if any(part in SKIP for part in path.parts):
+        if any(part in SKIP for part in path.relative_to(root).parts):
             continue
         total, files = chain_for(root, path)
         rows.append(

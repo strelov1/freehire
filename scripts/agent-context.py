@@ -150,7 +150,7 @@ def parse_source(path, source):
 
 WEB_DECLARATION = re.compile(
     r"^[ \t]*(?:export\s+)?(?:default\s+)?(?:declare\s+)?"
-    r"(?:(?:async\s+)?function|const|let|var|class|interface|type|enum)"
+    r"((?:async\s+)?function|const|let|var|class|interface|type|enum)"
     r"\s*\*?\s*([A-Za-z_$][\w$]*)",
     re.MULTILINE,
 )
@@ -189,6 +189,39 @@ def balanced_end(text, brace):
     return len(text)
 
 
+def balanced_paren_end(text, opening):
+    depth = 0
+    for index in range(opening, len(text)):
+        if text[index] == "(":
+            depth += 1
+        elif text[index] == ")":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+    return len(text)
+
+
+def function_end(text, start):
+    """End of a function: its body is the brace block after the signature.
+
+    An object return type contributes one extra block before the body.
+    Anything after the body (a following test, a callback) is not ours.
+    """
+    opening = text.find("(", start)
+    if opening == -1:
+        return None
+    brace = text.find("{", balanced_paren_end(text, opening))
+    if brace == -1:
+        return None
+    end = balanced_end(text, brace)
+    following = text.find("{", end)
+    gap = text[end:following] if following != -1 else ""
+    if following != -1 and not gap.strip(" \t\r\n;"):
+        # `{...} {` with nothing between: the first block was the return type.
+        end = balanced_end(text, following)
+    return end
+
+
 def web_block(text, start):
     """Return one declaration, including a function body after its signature."""
     brace = text.find("{", start)
@@ -196,19 +229,21 @@ def web_block(text, start):
     if brace == -1 or (semi != -1 and semi < brace):
         end = semi + 1 if semi != -1 else text.find("\n", start)
         return text[start : end if end != -1 else len(text)]
+    match = WEB_DECLARATION.match(text, start)
+    if match and "function" in match.group(1):
+        end = function_end(text, start)
+        if end is not None:
+            return text[start:end]
     end = balanced_end(text, brace)
-    # Parameter and return object types can precede the body; consume up to
-    # both plus the body, stopping at the next declaration.
-    for _ in range(2):
-        ahead = text.find("{", end)
-        stop = text.find(";", end)
-        if (
-            ahead == -1
-            or (stop != -1 and ahead >= stop)
-            or ahead - end >= 120
-            or WEB_DECLARATION.search(text, end, ahead)
-        ):
-            break
+    # A destructured parameter or object type can precede the value or body.
+    ahead = text.find("{", end)
+    stop = text.find(";", end)
+    if (
+        ahead != -1
+        and (stop == -1 or ahead < stop)
+        and ahead - end < 120
+        and not WEB_DECLARATION.search(text, end, ahead)
+    ):
         end = balanced_end(text, ahead)
     tail = text[end : end + 8].lstrip()
     if tail.startswith(";"):
@@ -232,7 +267,7 @@ def scan_web(path, source):
             Declaration(
                 path,
                 offset + text.count("\n", 0, match.start()),
-                (match.group(1),),
+                (match.group(2),),
                 block.strip(),
                 WEB_TOKENS.findall(block),
             )

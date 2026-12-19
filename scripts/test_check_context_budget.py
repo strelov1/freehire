@@ -44,6 +44,13 @@ class ContextBudgetTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn(b"not a directory", result.stderr)
 
+    def test_ancestor_named_node_modules_still_audits(self):
+        nested = self.root / "node_modules" / "repo"
+        nested.mkdir(parents=True)
+        (nested / "AGENTS.md").write_text("rules\n")
+        rows = HELPER["collect"](nested)
+        self.assertEqual([row["path"] for row in rows], ["AGENTS.md"])
+
     def test_skips_vendored_trees(self):
         vendored = self.root / "node_modules" / "dep"
         vendored.mkdir(parents=True)
