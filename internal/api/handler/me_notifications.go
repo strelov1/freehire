@@ -41,7 +41,10 @@ func (h *authHandlers) ListNotifications(ctx context.Context, _ apigen.ListNotif
 	if err != nil {
 		return nil, err
 	}
-	limit, offset := contractPageBounded(ctx, defaultLimit, maxLimit)
+	limit, offset, err := contractPageBounded(ctx, defaultLimit, maxLimit)
+	if err != nil {
+		return nil, err
+	}
 
 	rows, err := h.queries.ListUserNotifications(ctx, db.ListUserNotificationsParams{
 		UserID: userID, Lim: int32(limit), Off: int32(offset),

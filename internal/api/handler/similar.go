@@ -24,6 +24,13 @@ const (
 
 // SimilarJobs searches the live index within the source's location and specialization.
 func (h *searchHandlers) SimilarJobs(ctx context.Context, params apigen.SimilarJobsParams) (*apigen.SimilarJobsOK, error) {
+	// The limit comes from the request query, not the decoded params: the generated
+	// decoder drops an undecodable `limit` pair, and pageLimit must refuse it (see
+	// queryValues) rather than serve the default.
+	limit, err := pageLimit(contractQuery(ctx).Get("limit"), defaultSimilarLimit, maxSimilarLimit)
+	if err != nil {
+		return nil, err
+	}
 	row, err := h.queries.GetJobBySlug(ctx, params.Slug)
 	if err != nil {
 		return nil, err
@@ -31,7 +38,6 @@ func (h *searchHandlers) SimilarJobs(ctx context.Context, params apigen.SimilarJ
 	if err := jobVisibleToCaller(row, 0, false); err != nil {
 		return nil, err
 	}
-	limit := min(max(queryIntOr(contractQuery(ctx), "limit", defaultSimilarLimit), 1), maxSimilarLimit)
 	views, err := similarViews(ctx, h.search, h.queries, row, limit, func(row db.Job) bool {
 		return !row.ClosedAt.Valid && !row.IsPrivate
 	})

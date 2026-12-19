@@ -45,8 +45,8 @@ export const load: PageServerLoad = async ({ params, url, fetch }) => {
   let entity;
   try {
     // Only `company` is used (the list comes from `search`), so the returned job
-    // is discarded. We can't ask for zero jobs: the API clamps `limit` to >= 1
-    // (pageParams), so limit=1 is already the minimal fetch. Trimming this fully
+    // is discarded. We can't ask for zero jobs: the API refuses a `limit` below 1
+    // (pageLimit), so limit=1 is already the minimal fetch. Trimming this fully
     // needs a backend company-entity-only path — deferred to the latency follow-up.
     entity = await client.getCompany(params.slug, 1, 0);
   } catch (e) {

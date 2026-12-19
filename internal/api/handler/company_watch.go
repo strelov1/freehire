@@ -65,7 +65,10 @@ func (h *companyWatchHandlers) ListWatchlist(ctx context.Context, params apigen.
 	if err != nil {
 		return nil, err
 	}
-	limit, offset := contractPageBounded(ctx, 50, 100)
+	limit, offset, err := contractPageBounded(ctx, 50, 100)
+	if err != nil {
+		return nil, err
+	}
 	entries, total, err := h.watch.List(ctx, userID, params.Q.Value, limit, offset)
 	if err != nil {
 		return nil, companyWatchError(err)
