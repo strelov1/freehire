@@ -35,3 +35,18 @@ make it and the package pass. Record setup failures separately from model
 failures, and compare first-attempt passes, corrections, prompt overflows
 and out-of-scope edits across identical model settings. See the
 [small-context workflow](small-context.md).
+
+## Verified bundles
+
+Each row passed `verify` on its own base (withheld test red before, green
+after, package suite green). Task bytes are the prompt card; full-file
+bytes are the same files read whole at the base.
+
+| Fix | Task | Full files |
+| --- | ---: | ---: |
+| `3dcd3e773` location work-mode boundary | 821 | 27,092 |
+| `95a51d195` normalize German legal forms | 1,027 | 39,987 |
+| `a75c9f2a9` mcpapp UK country filter | 1,006 | 18,611 |
+| `20e01f4a9` atsboard vendor label suffix | 1,050 | 30,528 |
+| `6a47083f9` skilltag HTML-escaped skills | 995 | 23,981 |
+| `d162d8805` jobvite posting age at ingest | 931 | 15,069 |
