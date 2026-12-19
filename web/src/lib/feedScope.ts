@@ -3,14 +3,19 @@
 // and the client searches both go through here, so the two agree on what the feed is.
 
 /** Sets each `scope` param on `params` (scope wins over the visitor's value) and drops
- *  the visitor's `<param>_exclude` and `<param>_mode` for it: an exclusion of the pinned
- *  values empties the positive filter and widens the feed past its scope, and
- *  `_mode=and` over a comma-joined pin asks for postings carrying every value at once.
+ *  the visitor's `<param>_mode` for it: `_mode=and` over a comma-joined pin asks for
+ *  postings carrying every value at once. From `<param>_exclude` only the pinned
+ *  values themselves are dropped — excluding a pinned value would empty the positive
+ *  filter — while exclusions of any other value keep narrowing the feed, so a shared
+ *  link that excludes a different country still works on a country-pinned page.
  *  Mutates and returns `params`. */
 export function pinScope(params: URLSearchParams, scope: Record<string, string>): URLSearchParams {
   for (const [key, value] of Object.entries(scope)) {
     params.set(key, value);
-    params.delete(`${key}_exclude`);
+    const pinned = value.split(',');
+    const kept = (params.get(`${key}_exclude`)?.split(',') ?? []).filter((v) => v !== '' && !pinned.includes(v));
+    if (kept.length > 0) params.set(`${key}_exclude`, kept.join(','));
+    else params.delete(`${key}_exclude`);
     params.delete(`${key}_mode`);
   }
   return params;

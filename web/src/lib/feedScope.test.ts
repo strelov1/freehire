@@ -19,4 +19,18 @@ describe('pinScope', () => {
     expect(p.has('source_type_mode')).toBe(false);
     expect(p.get('skills_mode')).toBe('and');
   });
+
+  // Excluding a value the pin does not name narrows the feed without touching its
+  // scope, so it survives: a Germany role page keeps `countries_exclude=us`.
+  it('keeps exclusions that do not conflict with the pinned values', () => {
+    const p = pinScope(new URLSearchParams('countries_exclude=de,us'), { countries: 'de' });
+    expect(p.get('countries')).toBe('de');
+    expect(p.get('countries_exclude')).toBe('us');
+  });
+
+  it('drops an exclusion of only the pinned value', () => {
+    const p = pinScope(new URLSearchParams('company_slug_exclude=acme'), { company_slug: 'acme' });
+    expect(p.get('company_slug')).toBe('acme');
+    expect(p.has('company_slug_exclude')).toBe(false);
+  });
 });

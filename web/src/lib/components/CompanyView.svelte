@@ -72,7 +72,7 @@
          the way /jobs does, so the outline does not skip a level. -->
     <h2 class="sr-only">Open positions</h2>
     {#if initial}
-      <JobsView {initial} {currentPage} scope={{ company_slug: slug }} excludeFacets={['source']}>
+      <JobsView {initial} {currentPage} scope={{ company_slug: slug }} excludeFacets={['source', 'company_slug']}>
         {#snippet sidebarTop()}
           <CompanyFacts {company} />
           <CompanyAbout {company} />
