@@ -361,7 +361,7 @@
           </h3>
           <p class="mt-1 text-xs text-muted-foreground">
             Let Freehire offer times and reply to recruiters from your Gmail. It can book Google Meet interviews and
-            invite recruiters from your Calendar. See what happened in one daily email. Pro and Ultra only.
+            invite recruiters from your Calendar. See what happened in one daily email. Available with Pro.
           </p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">
