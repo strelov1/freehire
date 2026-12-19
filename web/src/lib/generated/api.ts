@@ -14527,7 +14527,7 @@ export interface operations {
                 job?: string;
                 /** @description Only applications at this stage. (e.g. `new`) */
                 stage?: string;
-                /** @description Page size, 1–100. (e.g. `50`) */
+                /** @description Page size, 1–100 (default 50). (e.g. `50`) */
                 limit?: string;
                 /** @description Rows to skip. (e.g. `0`) */
                 offset?: string;
@@ -14599,7 +14599,7 @@ export interface operations {
                 job?: string;
                 /** @description Only applications at this stage. */
                 stage?: string;
-                /** @description Maximum applications to return. */
+                /** @description Maximum applications to return, 1–100 (default 50). */
                 limit?: string;
                 /** @description Number of matching applications to skip. */
                 offset?: string;
@@ -20263,6 +20263,7 @@ export interface operations {
     buddySimilar: {
         parameters: {
             query?: {
+                /** @description Page size, 1–50 (default 20). */
                 limit?: string;
                 offset?: string;
             };
@@ -26959,7 +26960,7 @@ export interface operations {
                  */
                 filter?: string;
                 compact?: string;
-                /** @description Page size, 1–100. (e.g. `20`) */
+                /** @description Page size, 1–500. (e.g. `20`) */
                 limit?: string;
                 /** @description Rows to skip. (e.g. `0`) */
                 offset?: string;
@@ -27686,6 +27687,7 @@ export interface operations {
             query?: {
                 /** @description A substring of the company name. */
                 q?: string;
+                /** @description Page size, 1–100 (default 50). (e.g. `50`) */
                 limit?: string;
                 offset?: string;
             };
@@ -28061,6 +28063,7 @@ export interface operations {
     listConversationReports: {
         parameters: {
             query?: {
+                /** @description Page size, 1–100 (default 50). */
                 limit?: string;
                 offset?: string;
                 include_resolved?: string;

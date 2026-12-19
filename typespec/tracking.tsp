@@ -582,7 +582,7 @@ op listTrackedJobs(
    */
   @query filter?: string,
   @query compact?: string,
-  /** Page size, 1–100. (e.g. `20`) */
+  /** Page size, 1–500. (e.g. `20`) */
   @query limit?: string,
   /** Rows to skip. (e.g. `0`) */
   @query offset?: string,
