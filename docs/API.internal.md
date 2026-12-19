@@ -76,9 +76,9 @@ List and search endpoints page with `limit` (default 20, max 100, unless the end
 
 When present, `meta.total` reports the total matching the current filters, so you can compute the number of pages — unless `meta.total_is_lower_bound` is `true`, as on signed-in `GET /jobs/search` requests that page by `sort=match` with `min_skill_match`: there the total is only a minimum, and computing the number of pages from it can stop you before the results end. `GET /companies/{slug}/closed-jobs` uses `meta.has_more` to indicate whether another page is available. `GET /me/buddies/similar` and `GET /moderation/conversation-reports` return only `limit` and `offset` in `meta`.
 
-Pagination is bounded on **every** list endpoint: `offset + limit` may not exceed 10000, or 2000 on `GET /companies/{slug}/closed-jobs` (`pagination too deep` → 400). This is deep-paging protection, not a cap on the reported total — use filters to narrow rather than paging that far.
+Deep paging is refused on the public list endpoints: `offset + limit` may not exceed 10000, or 2000 on `GET /companies/{slug}/closed-jobs` (`pagination too deep` → 400). This is deep-paging protection, not a cap on the reported total — use filters to narrow rather than paging that far. Lists of one signed-in user's own resources do not refuse it: notifications, tracking, the watchlist and the inbox clamp `limit` and `offset` instead, so a page that far out simply comes back empty.
 
-The bound is a refusal rather than a clamp, deliberately: a clamped page would answer 200 carrying rows you did not ask for, and a client walking pages would loop over the same page forever without being able to tell. A 400 means "there is no such page", which is the truth.
+Where it applies, the bound is a refusal rather than a clamp, deliberately: a clamped page would answer 200 carrying rows you did not ask for, and a client walking pages would loop over the same page forever without being able to tell. A 400 means "there is no such page", which is the truth.
 
 ## Errors
 
