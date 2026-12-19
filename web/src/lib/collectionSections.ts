@@ -108,6 +108,12 @@ export const COLLECTION_SECTIONS: CollectionSectionDef[] = [
     description: 'Open tech roles by the kind of company hiring — startups, product companies, agencies and more.',
   },
   {
+    key: 'source',
+    slug: 'job-sources',
+    title: 'Job sources',
+    description: 'Open roles by where we read them, starting with the ones straight from the employer.',
+  },
+  {
     key: 'editorial',
     slug: 'company-lists',
     title: 'Company lists',

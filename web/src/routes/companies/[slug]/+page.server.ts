@@ -1,5 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import { ApiError, MovedError } from '#lib/api.js';
+import { pinScope } from '#lib/feedScope.js';
 import { pageExists, pageOffset, pageWithinWindow, parsePage } from '#lib/pagination.js';
 import { serverApi } from '#lib/server/api.js';
 import { rethrowUpstream } from '#lib/server/upstream.js';
@@ -26,8 +27,7 @@ const LIMIT = 20;
 // CompanyView renders the error state in place of the list.
 export const load: PageServerLoad = async ({ params, url, fetch }) => {
   const client = serverApi(fetch);
-  const facets = new URLSearchParams(url.searchParams);
-  facets.set('company_slug', params.slug);
+  const facets = pinScope(new URLSearchParams(url.searchParams), { company_slug: params.slug });
   // `page` addresses the feed, it is not a search facet.
   facets.delete('page');
 
