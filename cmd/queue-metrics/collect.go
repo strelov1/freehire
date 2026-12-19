@@ -37,6 +37,7 @@ type metricsQueries interface {
 const employmentBoilerplateCap = 500
 
 var employmentBoilerplateKinds = []string{
+	"internship_german_boilerplate",
 	"part_time_pay_policy",
 	"full_time_pay_policy",
 	"contract_boilerplate",

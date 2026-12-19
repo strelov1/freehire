@@ -36,8 +36,9 @@ func DegreeOptional(description string) bool {
 
 // Employment-type matchers, checked in precedence order: a "full-time internship"
 // is an internship, a part-time contract is part-time, etc. "temporary" / "fixed
-// term" map to contract (the closest vocabulary member). Bare \bintern\b is safe —
-// the boundary keeps it out of "internal"/"international". The contract matcher also
+// term" map to contract (the closest vocabulary member). The boundary on
+// \bintern\b keeps it out of "internal"/"international", but not out of the
+// German adverb sense below. The contract matcher also
 // covers the unambiguous US-market shorthands for an independent contractor: 1099
 // (the tax form) and "corp-to-corp". "consultant" is deliberately excluded — it is as
 // often a full-time title as a contract arrangement.
@@ -54,20 +55,35 @@ func DegreeOptional(description string) bool {
 // instrument ("agreement contract", "breach of contract", "contract law"), a
 // residency statement ("permanent resident"), and a travel perk ("temporary visa",
 // "temporary housing"): the bare token would otherwise label the posting.
+//
+// German trainee words carry two non-role senses the bare tokens cannot tell
+// apart. "Intern" is an adverb (internal, internally: "intern aufzusteigen",
+// "intern und extern", "intern wie extern") in benefits and duties prose, and
+// praktik*/werkstudent* in a requirements line name the candidate's past
+// experience ("Erfahrungen durch Praktika oder Werkstudentenjobs"), not this
+// role. internshipStated therefore counts the trainee words in the title as
+// they stand, but a body hit covered by reInternInternalDE,
+// reTraineeExperienceDE or reTraineePairDE does not count. The stems cover the inflections a
+// German posting actually uses (Praktikum, Praktika, Praktikant/in,
+// Werkstudent/in, Werkstudentenjobs); "Praktiker" (a practitioner) and
+// "praktisch" (practical) are different words and stay out.
 var (
-	reInternship         = regexp.MustCompile(`\b(internship|intern|co-?op|working student|praktikum|werkstudent)\b`)
-	rePartTime           = regexp.MustCompile(`\bpart[\s-]?time\b`)
-	rePartTimePolicy     = regexp.MustCompile(`\bpart[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
-	reFullTimePolicy     = regexp.MustCompile(`\bfull[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
-	rePermanentPolicy    = regexp.MustCompile(`\bpermanent\s+(?:roles|positions|employees|staff)\b`)
-	rePermanentStatus    = regexp.MustCompile(`\bpermanent\s+(?:resident|residency|authorization|address)\b`)
-	reProrate            = regexp.MustCompile(`\bpro[\s-]?rat`)
-	reContract           = regexp.MustCompile(`\b(contractor|contract|freelancer|freelance|fixed[\s-]?term|temporary|1099|corp[\s-]?to[\s-]?corp)\b`)
-	reContractShorthand  = regexp.MustCompile(`\b(b2b|c2c)\b[\s:/.-]*(only|contract|contractor|candidates?|welcome|accepted|basis|engagement|employment|position|arrangement|w2)\b`)
-	reContractInstrument = regexp.MustCompile(`\bagreement\s+contract\b|\bbreach\s+of\s+contract\b|\bcontract\s+law\b`)
-	reTemporaryNotJob    = regexp.MustCompile(`\btemporary\s+(?:visa|accommodation|housing|permit|resident|residency)\b`)
-	reFullTime           = regexp.MustCompile(`\b(full[\s-]?time|permanent)\b`)
-	reFellowship         = regexp.MustCompile(`\bfellowship\b`)
+	reInternship          = regexp.MustCompile(`\b(internship|intern|co-?op|working student)\b|praktik(?:ums?|a|ant\p{L}*)|werkstudent\p{L}*`)
+	reInternInternalDE    = regexp.MustCompile(`\bintern[ \t]+(?:und|wie|oder)[ \t]+extern\b|\bintern[ \t]+als[ \t]+auch\b|\bintern[ \t]+(?:\p{L}+zu\p{L}+|zu[ \t]+\p{L}+)`)
+	reTraineeExperienceDE = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,80}?(?:praktik(?:ums?|a|ant\p{L}*)|werkstudent\p{L}*)`)
+	reTraineePairDE       = regexp.MustCompile(`(?:praktik(?:ums?|a|ant\p{L}*)|werkstudent\p{L}*)[ \t]+oder[ \t]+(?:praktik(?:ums?|a|ant\p{L}*)|werkstudent\p{L}*)`)
+	rePartTime            = regexp.MustCompile(`\bpart[\s-]?time\b`)
+	rePartTimePolicy      = regexp.MustCompile(`\bpart[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
+	reFullTimePolicy      = regexp.MustCompile(`\bfull[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
+	rePermanentPolicy     = regexp.MustCompile(`\bpermanent\s+(?:roles|positions|employees|staff)\b`)
+	rePermanentStatus     = regexp.MustCompile(`\bpermanent\s+(?:resident|residency|authorization|address)\b`)
+	reProrate             = regexp.MustCompile(`\bpro[\s-]?rat`)
+	reContract            = regexp.MustCompile(`\b(contractor|contract|freelancer|freelance|fixed[\s-]?term|temporary|1099|corp[\s-]?to[\s-]?corp)\b`)
+	reContractShorthand   = regexp.MustCompile(`\b(b2b|c2c)\b[\s:/.-]*(only|contract|contractor|candidates?|welcome|accepted|basis|engagement|employment|position|arrangement|w2)\b`)
+	reContractInstrument  = regexp.MustCompile(`\bagreement\s+contract\b|\bbreach\s+of\s+contract\b|\bcontract\s+law\b`)
+	reTemporaryNotJob     = regexp.MustCompile(`\btemporary\s+(?:visa|accommodation|housing|permit|resident|residency)\b`)
+	reFullTime            = regexp.MustCompile(`\b(full[\s-]?time|permanent)\b`)
+	reFellowship          = regexp.MustCompile(`\bfellowship\b`)
 	// French contract types, which a French posting states as a label ("Type de contrat :
 	// CDI", "Contrat : CDD 6 mois") or in its title ("Stage - Assistant marketing",
 	// "Alternance - Chargé RH"). A CDI is the permanent contract, a CDD and an intérim
@@ -130,8 +146,7 @@ func EmploymentType(title, description string) string {
 	switch {
 	case reFellowship.MatchString(s) && !reFellowshipStaffRole.MatchString(s):
 		return "fellowship"
-	case reInternship.MatchString(s) || reTraineeBodyFR.MatchString(s) || frenchTraineeTitle(t) ||
-		reTraineeTitlePL.MatchString(t) || reTraineeTitleBCS.MatchString(t):
+	case internshipStated(t, s):
 		return "internship"
 	}
 	// A French title's own label is the advertised role's, and outranks a body that may
@@ -153,6 +168,55 @@ func EmploymentType(title, description string) string {
 		return "full_time"
 	}
 	return polishEmploymentType(t, s)
+}
+
+// internshipStated reports whether the title or body names this role itself as
+// a trainee role. The title's trainee words count as they stand; in the body a
+// hit covered by a German non-role context (the "intern" adverb, or a trainee
+// word inside an experience phrase) does not count, so a regular German posting
+// whose benefits say "intern aufzusteigen" is not an internship.
+func internshipStated(t, s string) bool {
+	if reInternship.MatchString(t) || frenchTraineeTitle(t) ||
+		reTraineeTitlePL.MatchString(t) || reTraineeTitleBCS.MatchString(t) {
+		return true
+	}
+	desc := strings.TrimPrefix(s, t+"\n")
+	return traineeBodyStated(desc) || reTraineeBodyFR.MatchString(s)
+}
+
+// traineeBodyStated reports whether a trainee word in the body names this role,
+// skipping hits the German non-role phrases cover.
+func traineeBodyStated(desc string) bool {
+	hits := reInternship.FindAllStringIndex(desc, -1)
+	if len(hits) == 0 {
+		return false
+	}
+	internal := reInternInternalDE.FindAllStringIndex(desc, -1)
+	// The two experience scans run separately so their spans may overlap: in
+	// "Erfahrungen durch Praktika oder Werkstudentenjobs" the first trainee word
+	// is covered by the experience phrase and the second by the pair.
+	experience := reTraineeExperienceDE.FindAllStringIndex(desc, -1)
+	pair := reTraineePairDE.FindAllStringIndex(desc, -1)
+	for _, m := range hits {
+		if spanCovered(m, internal) || spanCovered(m, experience) || spanCovered(m, pair) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// InternshipBoilerplateOnly reports whether a stored internship is carried only
+// by a trainee word the matcher no longer counts for this role: a German
+// "intern" adverb or an experience-phrase praktik*/werkstudent* mention. A
+// stored internship with no trainee word in the text at all is not boilerplate
+// — an ATS stated it and the body simply never repeats it.
+func InternshipBoilerplateOnly(title, description string) bool {
+	t, s := employmentText(title, description)
+	if internshipStated(t, s) {
+		return false
+	}
+	return reInternship.MatchString(s)
 }
 
 // polishEmploymentType reads the Polish contract words (rePartTimePL and its siblings)
@@ -183,6 +247,12 @@ func PartTimePayPolicyOnly(title, description string) bool {
 }
 
 func EmploymentBoilerplateKind(stored, title, description string) string {
+	if stored == "internship" {
+		if InternshipBoilerplateOnly(title, description) {
+			return "internship_german_boilerplate"
+		}
+		return ""
+	}
 	if stored == "part_time" {
 		if PartTimePayPolicyOnly(title, description) {
 			return "part_time_pay_policy"

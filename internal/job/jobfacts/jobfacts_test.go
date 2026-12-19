@@ -83,6 +83,24 @@ func TestEmploymentType(t *testing.T) {
 		{"title contract beats the employer's other roles", "Développeur en CDI", "Notre agence recrute en CDD et en intérim.", "full_time"},
 		{"title hours beat other prose", "Vendeur temps plein", "Nous avons aussi un poste à temps partiel.", "full_time"},
 		{"fellowship mention far from staff word still counts", "AI Policy Fellowship", strings.Repeat("Research the impact of AI governance policy. ", 20) + "Reports to the Program Manager.", "fellowship"},
+		// German: "intern" is an adverb (internal/internally) as often as a trainee,
+		// and praktik*/werkstudent* in a requirements line describe the candidate's
+		// past experience, not this role.
+		{"german intern aufzusteigen is not an internship", "Business Analyst (m/w/d)", "Du hast ein abgeschlossenes Studium. Bei uns kannst du intern aufzusteigen.", ""},
+		{"german intern weiterzuentwickeln is not an internship", "Business Analyst (m/w/d)", "Wir bieten dir die Möglichkeit, dich intern weiterzuentwickeln.", ""},
+		{"german intern und extern is not an internship", "Consultant (m/w/d)", "Du berätst unsere Kunden intern und extern.", ""},
+		{"german intern wie extern is not an internship", "Consultant (m/w/d)", "Die Stelle wird intern wie extern ausgeschrieben.", ""},
+		{"german experience through praktika is not the role", "Business Analyst (m/w/d)", "Erste Erfahrungen durch Praktika oder Werkstudentenjobs sind von Vorteil. Ein abgeschlossenes Studium ist erforderlich.", ""},
+		{"german praktika oder werkstudent list is past experience", "Analyst (m/w/d)", "Praktika oder Werkstudentenjobs sind ein Plus.", ""},
+		{"german experience phrase does not beat full-time", "Business Analyst (m/w/d)", "Erste Erfahrungen durch Praktika oder Werkstudentenjobs sind von Vorteil. This is a full-time position.", "full_time"},
+		{"german praktiker is a practitioner, not a trainee", "Berater (m/w/d)", "Wir suchen einen erfahrenen Praktiker für unser Team.", ""},
+		{"german praktische erfahrung is not an internship", "Analyst (m/w/d)", "Praktische Erfahrung im Controlling ist von Vorteil.", ""},
+		{"german praktikant title", "Praktikant (m/w/d) im Vertrieb", "Wir freuen uns auf deine Bewerbung.", "internship"},
+		{"german werkstudent title", "Werkstudent (m/w/d) Marketing", "Du studierst aktuell an einer Hochschule.", "internship"},
+		{"german praktikum body offer", "Studentische Hilfskraft", "Wir bieten ein Praktikum für Studierende an.", "internship"},
+		{"german werkstudent body role", "Marketing Assistenz", "Als Werkstudent unterstützt du unser Team im Tagesgeschäft.", "internship"},
+		{"german internship title survives the intern adverb", "Praktikant (m/w/d)", "Bei uns kannst du intern aufzusteigen.", "internship"},
+		{"english intern in body still counts", "Student Assistant", "Join us as an intern for the summer.", "internship"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -110,6 +128,10 @@ func TestEmploymentBoilerplateKind(t *testing.T) {
 		{"breach of contract stored as contract", "contract", "Counsel", "You will advise on breach of contract claims.", "contract_boilerplate"},
 		{"temporary visa stored as contract", "contract", "Engineer", "We do not sponsor a temporary visa.", "contract_boilerplate"},
 		{"real contract beside the legal phrase", "contract", "Dev", "12-month contract position. You will advise on breach of contract claims.", ""},
+		{"german intern adverb stored as internship", "internship", "Business Analyst (m/w/d)", "Bei uns kannst du intern aufzusteigen.", "internship_german_boilerplate"},
+		{"german experience phrase stored as internship", "internship", "Business Analyst (m/w/d)", "Erfahrungen durch Praktika oder Werkstudentenjobs sind von Vorteil.", "internship_german_boilerplate"},
+		{"real german internship stored as internship", "internship", "Praktikant (m/w/d)", "Wir bieten ein Praktikum an.", ""},
+		{"ats internship with no phrase", "internship", "Analyst", "Build the risk platform.", ""},
 		{"empty stored type", "", "Manager", "Salaries for part-time roles will be pro-rated.", ""},
 		{"full-time stored over a part-time policy", "full_time", "Manager", "Salaries for part-time roles will be pro-rated.", ""},
 	}

@@ -127,6 +127,7 @@ freehire_provider_boards{provider="gupy",state="cooled"} 2
 freehire_provider_boards{provider="gupy",state="uncrawled"} 3324
 # HELP freehire_employment_boilerplate Open postings in the recent sample whose stored employment type is explained only by boilerplate the dictionary ignores.
 # TYPE freehire_employment_boilerplate gauge
+freehire_employment_boilerplate{kind="internship_german_boilerplate"} 0
 freehire_employment_boilerplate{kind="part_time_pay_policy"} 0
 freehire_employment_boilerplate{kind="full_time_pay_policy"} 0
 freehire_employment_boilerplate{kind="contract_boilerplate"} 0
@@ -232,7 +233,7 @@ func TestRenderIsValidPrometheusTextFormat(t *testing.T) {
 		"freehire_notify_digests_max_per_user_24h":         1,
 		"freehire_notify_users_over_daily_cap_24h":         1,
 		"freehire_notify_profile_alerts_rewritten_1h":      1,
-		"freehire_employment_boilerplate":                  4,
+		"freehire_employment_boilerplate":                  5,
 		"freehire_employment_boilerplate_sample_size":      1,
 		"freehire_employment_boilerplate_truncated":        1,
 	}
