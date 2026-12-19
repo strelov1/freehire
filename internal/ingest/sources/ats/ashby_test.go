@@ -405,20 +405,26 @@ func TestAshbyKeepsAPILinks(t *testing.T) {
 	}
 }
 
-// The page's own query survives as written, a ";" pair included, and a stale ashby_jid gives
-// way to the posting's.
+// The page's own query survives as written, a ";" pair included, and every ashby_jid already
+// there, however spelled, gives way to the posting's.
 func TestAshbyPostingOnPage(t *testing.T) {
-	const raw = "route=jobs;engineering&team=a%2Fb&ashby_jid=old"
-	page, err := url.Parse("https://acme.example/jobs?" + raw + "#open")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := "https://acme.example/jobs?route=jobs;engineering&team=a%2Fb&ashby_jid=one#open"
-	if got := ashbyPostingOnPage(*page, "one"); got != want {
-		t.Errorf("ashbyPostingOnPage = %q, want %q", got, want)
-	}
-	if page.RawQuery != raw {
-		t.Errorf("the page itself changed: %q", page.RawQuery)
+	for _, tc := range []struct{ name, query, want string }{
+		{"no query", "", "ashby_jid=one"},
+		{"kept as written", "route=jobs;engineering&team=a%2Fb", "route=jobs;engineering&team=a%2Fb&ashby_jid=one"},
+		{"stale ids", "ashby_jid=old&%61shby_jid=old&ashby_jid&team=eng", "team=eng&ashby_jid=one"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page, err := url.Parse("https://acme.example/jobs?" + tc.query + "#open")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := ashbyPostingOnPage(*page, "one"), "https://acme.example/jobs?"+tc.want+"#open"; got != want {
+				t.Errorf("ashbyPostingOnPage = %q, want %q", got, want)
+			}
+			if page.RawQuery != tc.query {
+				t.Errorf("the page itself changed: %q", page.RawQuery)
+			}
+		})
 	}
 }
 

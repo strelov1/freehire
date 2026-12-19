@@ -169,13 +169,16 @@ func ashbyCustomJobsPage(ctx context.Context, c kit.JSONPoster, board string) *u
 // ashbyPostingOnPage links one posting on the employer's careers page. Ashby's job-board embed
 // opens the posting ashby_jid names; a careers page built without the embed ignores it. The
 // page's own query is kept byte for byte: url.Values would drop a pair holding ";" and
-// re-encode the rest.
+// re-encode the rest. An ashby_jid already there goes, however it is spelled, since a reader
+// takes the first one (internal/ingest/contribution's ashbyJobID does).
 func ashbyPostingOnPage(page url.URL, id string) string {
 	var pairs []string
 	for pair := range strings.SplitSeq(page.RawQuery, "&") {
-		if pair != "" && !strings.HasPrefix(pair, "ashby_jid=") {
-			pairs = append(pairs, pair)
+		key, _, _ := strings.Cut(pair, "=")
+		if k, err := url.QueryUnescape(key); pair == "" || (err == nil && k == "ashby_jid") {
+			continue
 		}
+		pairs = append(pairs, pair)
 	}
 	page.RawQuery = strings.Join(append(pairs, "ashby_jid="+url.QueryEscape(id)), "&")
 	return page.String()

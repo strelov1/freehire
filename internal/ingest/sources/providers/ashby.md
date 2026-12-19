@@ -23,6 +23,11 @@ page is set. A 404 without a challenge marker sends each posting to
 `<customJobsPageUrl>?ashby_jid=<id>`. Any other answer keeps the API's links for
 that run, and the first run that finds the hosted site back restores them.
 
+The moved link is for display only. Auto-apply's cloud agent opens the posting
+on `jobs.ashbyhq.com`, rebuilt from the posting id (`agentTargetURL` in
+`internal/api/atsapply`): the employer's careers page is not the posting the
+applicant approved.
+
 A hosted-site 404 stays out of `kit.ErrBoardGone`: the API still lists the jobs,
 so failing the crawl would stop new postings while the old ones kept their dead
 links until the chronic pass closed them (60 days by default). A board with the

@@ -113,7 +113,7 @@ func TestSubmit_BrowserUseFallback_UploadsAndAttachesTheApprovedResume(t *testin
 	}).WithBrowserUse(newTestBrowserUseExecutor(url))
 
 	result, err := c.Submit(context.Background(), autoapply.Claimed{
-		Provider: "ashby", JobURL: "https://jobs.ashbyhq.com/example/123", TailoredCVID: uuid.New(),
+		Provider: "ashby", ExternalID: "example:123", JobURL: "https://jobs.ashbyhq.com/example/123", TailoredCVID: uuid.New(),
 	}, map[string]string{"email": "ada@example.com"})
 	if err != nil {
 		t.Fatalf("Submit: %v", err)
@@ -173,7 +173,7 @@ func TestSubmit_BrowserUseFallback_FullyResolvedAshbyExecutesAndConfirms(t *test
 		WithBrowserUse(newTestBrowserUseExecutor(url))
 
 	result, err := c.Submit(context.Background(), autoapply.Claimed{
-		Provider: "ashby", JobURL: "https://jobs.ashbyhq.com/example/123",
+		Provider: "ashby", ExternalID: "example:123", JobURL: "https://jobs.ashbyhq.com/example/123",
 	}, map[string]string{"email": "ada@example.com"})
 	if err != nil {
 		t.Fatalf("Submit: %v", err)
@@ -264,7 +264,7 @@ func TestSubmit_BrowserUseFallback_ARunThatErrorsMidFlightIsUnconfirmedNotRetrya
 	c := (&Client{fetchers: map[string]applyform.Fetcher{"ashby": fakeAshbyFetcher{}}}).
 		WithBrowserUse(executor)
 
-	result, err := c.Submit(context.Background(), autoapply.Claimed{Provider: "ashby"}, map[string]string{"email": "ada@example.com"})
+	result, err := c.Submit(context.Background(), autoapply.Claimed{Provider: "ashby", ExternalID: "example:123"}, map[string]string{"email": "ada@example.com"})
 	if err != nil {
 		t.Fatalf("Submit: %v, want a nil error paired with StatusUnconfirmed — never a plain retryable error once a run has been created", err)
 	}
@@ -317,7 +317,7 @@ func TestSubmit_BrowserUseFallback_InsufficientBalanceBeforeTheRunIsDeferredNotF
 		WithBrowserUse(newTestBrowserUseExecutor(srv.URL))
 
 	_, err := c.Submit(context.Background(), autoapply.Claimed{
-		Provider: "ashby", JobURL: "https://jobs.ashbyhq.com/example/123",
+		Provider: "ashby", ExternalID: "example:123", JobURL: "https://jobs.ashbyhq.com/example/123",
 	}, map[string]string{"email": "ada@example.com"})
 	if err == nil {
 		t.Fatal("Submit: want an error, not a StatusUnconfirmed — no run was created")
