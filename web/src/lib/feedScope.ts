@@ -2,18 +2,28 @@
 // company page's company_slug) laid over the visitor's own filters. The server render
 // and the client searches both go through here, so the two agree on what the feed is.
 
+/** Facets whose identity the API reads case-insensitively (search.facetValue), so a
+ *  visitor's `BACKEND` and a pin's `backend` name the same value there. */
+const caseFoldedFacets = new Set(['category', 'regions', 'clearance_levels']);
+
 /** Sets each `scope` param on `params` (scope wins over the visitor's value) and drops
  *  the visitor's `<param>_mode` for it: `_mode=and` over a comma-joined pin asks for
  *  postings carrying every value at once. From `<param>_exclude` only the pinned
  *  values themselves are dropped — excluding a pinned value would empty the positive
  *  filter — while exclusions of any other value keep narrowing the feed, so a shared
  *  link that excludes a different country still works on a country-pinned page.
+ *  Exclusions are read from every repeated parameter, the way the browser collects
+ *  them, so the server render and the client search apply the same filter.
  *  Mutates and returns `params`. */
 export function pinScope(params: URLSearchParams, scope: Record<string, string>): URLSearchParams {
   for (const [key, value] of Object.entries(scope)) {
     params.set(key, value);
-    const pinned = value.split(',');
-    const kept = (params.get(`${key}_exclude`)?.split(',') ?? []).filter((v) => v !== '' && !pinned.includes(v));
+    const fold = caseFoldedFacets.has(key) ? (v: string) => v.trim().toLowerCase() : (v: string) => v;
+    const pinned = new Set(value.split(',').map(fold));
+    const kept = params
+      .getAll(`${key}_exclude`)
+      .flatMap((v) => v.split(','))
+      .filter((v) => v !== '' && !pinned.has(fold(v)));
     if (kept.length > 0) params.set(`${key}_exclude`, kept.join(','));
     else params.delete(`${key}_exclude`);
     params.delete(`${key}_mode`);

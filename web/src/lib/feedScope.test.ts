@@ -33,4 +33,19 @@ describe('pinScope', () => {
     expect(p.get('company_slug')).toBe('acme');
     expect(p.has('company_slug_exclude')).toBe(false);
   });
+
+  // The API folds category/regions values to lowercase, so `BACKEND` beside a
+  // `backend` pin names the pinned value itself and must not survive as an exclusion.
+  it('drops an exclusion that only differs from the pin by case on a case-folded facet', () => {
+    const p = pinScope(new URLSearchParams('category_exclude=BACKEND,Design'), { category: 'backend' });
+    expect(p.get('category_exclude')).toBe('Design');
+  });
+
+  // Shared links may repeat a parameter; the browser joins them, so the server-side
+  // pin must read them all or the two searches disagree.
+  it('reads exclusions from repeated parameters', () => {
+    const p = pinScope(new URLSearchParams('countries_exclude=us&countries_exclude=ca'), { countries: 'de' });
+    expect(p.get('countries_exclude')).toBe('us,ca');
+    expect(p.getAll('countries_exclude')).toHaveLength(1);
+  });
 });
