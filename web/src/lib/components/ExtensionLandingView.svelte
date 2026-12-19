@@ -107,7 +107,11 @@
         </Button>
         <Button href={resolve('/jobs')} variant="outline" size="lg">Browse jobs</Button>
       </div>
-      <p class="mt-4 text-sm text-muted-foreground">Free. Chrome, Chromium browsers with a side panel, and Firefox.</p>
+      <p class="mt-4 max-w-xl text-sm text-muted-foreground">
+        Free to install. A free account gets the match card and basic autofill of standard fields such as your name,
+        email and phone. The AI agent, which reads the page with you and fills the rest of the form your profile can
+        answer, comes with Pro. Chrome, Chromium browsers with a side panel, and Firefox.
+      </p>
     </div>
 
     <ExtensionPanelPreview />
@@ -364,7 +368,7 @@
     <div class="flex flex-col items-start gap-4 rounded-xl border border-border bg-secondary/40 p-6 sm:p-8">
       <h2 class="text-2xl font-semibold tracking-tight">Put it beside the next posting you open.</h2>
       <p class="max-w-xl leading-relaxed text-muted-foreground">
-        Free, and it works on whatever page you are already on — including the ones freehire does not track.
+        Free to install, and it works on whatever page you are already on, including the ones freehire does not track.
       </p>
       <div class="flex flex-wrap gap-3">
         <Button href={EXTENSION_STORE_URL} target="_blank" variant="primary" size="lg">
