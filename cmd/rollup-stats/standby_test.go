@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/strelov1/freehire/internal/ingest/catalogstats"
@@ -73,17 +74,70 @@ func TestPublishSnapshotRerunsACountTheStandbyCancelled(t *testing.T) {
 	}
 }
 
-func TestRerunOnStandbyConflictStartsAFreshAttempt(t *testing.T) {
+type snapshotPoolFunc func(context.Context, pgx.TxOptions) (pgx.Tx, error)
+
+func (f snapshotPoolFunc) BeginTx(ctx context.Context, opts pgx.TxOptions) (pgx.Tx, error) {
+	return f(ctx, opts)
+}
+
+type snapshotTx struct {
+	pgx.Tx
+	statement  string
+	committed  bool
+	rolledBack bool
+}
+
+func (tx *snapshotTx) Exec(_ context.Context, sql string, _ ...any) (pgconn.CommandTag, error) {
+	tx.statement = sql
+	return pgconn.CommandTag{}, nil
+}
+
+func (tx *snapshotTx) Commit(context.Context) error {
+	tx.committed = true
+	return nil
+}
+
+func (tx *snapshotTx) Rollback(context.Context) error {
+	if tx.committed || tx.rolledBack {
+		return pgx.ErrTxClosed
+	}
+	tx.rolledBack = true
+	return nil
+}
+
+func TestReadStandbySnapshotRetriesInANewTransaction(t *testing.T) {
 	t.Cleanup(worker.SetStandbyConflictPause(0))
-	attempts := 0
-	err := rerunOnStandbyConflict(context.Background(), "coverage", func() error {
-		attempts++
-		if attempts == 1 {
+	first, second := &snapshotTx{}, &snapshotTx{}
+	var begins, measurements int
+	pool := snapshotPoolFunc(func(_ context.Context, opts pgx.TxOptions) (pgx.Tx, error) {
+		if opts.AccessMode != pgx.ReadOnly || opts.IsoLevel != pgx.RepeatableRead {
+			t.Fatalf("unexpected transaction options: %+v", opts)
+		}
+		begins++
+		switch begins {
+		case 1:
+			return first, nil
+		case 2:
+			if !first.rolledBack || first.committed {
+				t.Fatal("the conflicting transaction must be rolled back before the retry")
+			}
+			return second, nil
+		default:
+			t.Fatalf("unexpected transaction %d", begins)
+			return nil, nil
+		}
+	})
+	err := readStandbySnapshot(context.Background(), pool, "coverage", pgx.RepeatableRead, "10min", func(tx pgx.Tx) error {
+		measurements++
+		if got := tx.(*snapshotTx).statement; got != "SET LOCAL statement_timeout = '10min'" {
+			t.Fatalf("timeout not set before measurement: %q", got)
+		}
+		if tx == first {
 			return recoveryConflict
 		}
 		return nil
 	})
-	if err != nil || attempts != 2 {
-		t.Errorf("err = %v after %d attempts, want success on the second", err, attempts)
+	if err != nil || begins != 2 || measurements != 2 || !second.committed {
+		t.Errorf("err = %v, transactions = %d, measurements = %d, retry committed = %t", err, begins, measurements, second.committed)
 	}
 }
