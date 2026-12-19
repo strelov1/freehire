@@ -272,13 +272,13 @@ op syncGmail(): Data<GmailSyncStarted> | Problem;
 
 // The caller's mail, newest first, without deleted messages. Filters: `source`,
 // `status`, `link`, `q`, `unread`, `unclassified`, `include_other`; `body` adds each
-// message's body (pages are then capped lower). A page param that does not read falls
-// back to its default.
+// message's body (pages are then capped lower).
 /**
  * `?body=1` returns each message's readable text inline and marks nothing read — that is
  * the agent read path, so sweeping a backlog never zeroes the owner's unread count
  * (`GET /me/emails/{id}` does mark read). Pages carrying bodies are capped at 50. An
- * unknown `source`, `status` or `link` value is a 400, never a silently empty page.
+ * unknown `source`, `status` or `link` value is a 400, never a silently empty page. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+ * refused with 400. An `offset` that does not read is 0.
  */
 @summary("List your mail, newest first, excluding deleted.")
 @useAuth(SessionOrKey)

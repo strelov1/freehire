@@ -610,7 +610,7 @@ export interface paths {
         };
         /**
          * List a company's feedback, newest first.
-         * @description Newest first. A page param that does not read falls back to its default.
+         * @description Newest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0.
          */
         get: operations["listCompanyFeedback"];
         put?: never;
@@ -4366,7 +4366,8 @@ export interface paths {
          * @description `?body=1` returns each message's readable text inline and marks nothing read — that is
          *     the agent read path, so sweeping a backlog never zeroes the owner's unread count
          *     (`GET /me/emails/{id}` does mark read). Pages carrying bodies are capped at 50. An
-         *     unknown `source`, `status` or `link` value is a 400, never a silently empty page.
+         *     unknown `source`, `status` or `link` value is a 400, never a silently empty page. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+         *     refused with 400. An `offset` that does not read is 0.
          */
         get: operations["getInbox"];
         put?: never;
@@ -5736,7 +5737,8 @@ export interface paths {
          *     collections, posted_at, and a `blurb` already cut to length. It does NOT carry the
          *     description; the full job view is on `GET /me/tracking/:slug`. `meta.counts` gives the
          *     per-filter totals for tab badges. Closed jobs stay listed so your history never
-         *     shrinks.
+         *     shrinks. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+         *     refused with 400. An `offset` that does not read is 0.
          */
         get: operations["listTrackedJobs"];
         put?: never;
@@ -6024,7 +6026,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description One page, newest first. A page param that does not read falls back to its default. */
+        /** @description One page, newest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0. */
         get: operations["listWatchlist"];
         put?: never;
         post?: never;
@@ -6174,7 +6176,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Moderators only: the reported conversations. Page params that do not read fall back to their defaults. */
+        /** @description Moderators only: the reported conversations. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0. */
         get: operations["listConversationReports"];
         put?: never;
         post?: never;
@@ -18045,7 +18047,7 @@ export interface operations {
     similarJobs: {
         parameters: {
             query?: {
-                /** @description Max similar jobs. (e.g. `10`) */
+                /** @description Max similar jobs, 1–20 (default 6). (e.g. `10`) */
                 limit?: string;
             };
             header?: never;
