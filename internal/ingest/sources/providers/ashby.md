@@ -1,20 +1,30 @@
 # Ashby
 
-The posting API can keep returning jobs after an employer disables its public
-career site. When every job in a nonempty listing links to the requested board
-on `jobs.ashbyhq.com`, the adapter checks `https://jobs.ashbyhq.com/<board>`
-once. A missing Ashby site tells us nothing about links on custom domains or
-other boards, so those listings skip the check.
+## A hosted site that is off
 
-Only a hosted-site 404 without a challenge marker raises `kit.ErrBoardGone`.
-This fails the crawl and prevents it from refreshing dead postings. Challenges,
-timeouts and other statuses leave the API listing usable. Caller cancellation
-stops the fetch.
+The posting API keeps listing jobs after an employer turns its Ashby-hosted
+career site off, and their `jobs.ashbyhq.com` links then answer 404, application
+form included. Verified live in December 2026 on PostHog: the API listed 6 jobs,
+`jobs.ashbyhq.com/PostHog` and every posting page answered 404, and all 6 were
+open on posthog.com/careers.
 
-The first 404 records evidence. The accelerated board-gone pass closes indexed
-jobs only after repeated failures, a recently successful sibling board and
-`close-chronic-boards --apply-board-gone`. Separately, because these failures
-stop successful crawls, the chronic pass (`close-chronic-boards --apply`) can
-close the same jobs once the board has gone without a success for its window
-(60 days by default), with neither prerequisite. A successful crawl resets the
-evidence and can reopen eligible jobs.
+Ashby's embed GraphQL names where such jobs went:
+`organizationFromHostedJobsPageName` returns `customJobsPageUrl`
+(`https://posthog.com/careers` for PostHog; null for Ramp and Notion, whose
+hosted sites answer 200). The organisation itself is null for a board that no
+longer exists. The board name matches case-insensitively. `ashby_jid=<id>` is
+the parameter Ashby's embed opens a posting by; on PostHog the link answers 200
+on its careers page, which lists every job.
+
+So the adapter keeps every posting and only moves its link. For a listing whose
+every link is on the board's own hosted pages, it looks the page up first (a
+small JSON answer) and fetches the hosted root (100-400 KB of HTML) only when a
+page is set. A 404 without a challenge marker sends each posting to
+`<customJobsPageUrl>?ashby_jid=<id>`. Any other answer keeps the API's links for
+that run, and the first run that finds the hosted site back restores them.
+
+A hosted-site 404 stays out of `kit.ErrBoardGone`: the API still lists the jobs,
+so failing the crawl would stop new postings while the old ones kept their dead
+links until the chronic pass closed them (60 days by default). A board with the
+site off and no `customJobsPageUrl` keeps its dead links: hiding them needs a
+close reason that reverses when the site returns, which an adapter cannot set.

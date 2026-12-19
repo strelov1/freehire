@@ -1,14 +1,17 @@
 package ats
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 )
 
@@ -256,85 +259,176 @@ func TestAshbyFetchIgnoresNonSalaryComponents(t *testing.T) {
 	}
 }
 
+// ashbyTestHTTP serves the posting API listing, the embed GraphQL page lookup and the hosted
+// site root, recording each lookup and probe.
 type ashbyTestHTTP struct {
 	listing fakeHTTP
-	roots   []string
+	org     string // the lookup's "organization" JSON; "" answers null
+	orgErr  error
+	orgURL  string
+	orgs    []string // boards looked up
+	roots   []string // hosted roots probed
 	rootErr error
-	cancel  context.CancelFunc
 }
 
 func (f *ashbyTestHTTP) GetJSON(ctx context.Context, url string, v any) error {
 	return f.listing.GetJSON(ctx, url, v)
 }
 
+func (f *ashbyTestHTTP) PostJSON(_ context.Context, url string, body, v any) error {
+	f.orgURL = url
+	f.orgs = append(f.orgs, body.(ashbyGQLRequest).Variables["organizationHostedJobsPageName"].(string))
+	if f.orgErr != nil {
+		return f.orgErr
+	}
+	return json.Unmarshal([]byte(`{"data":{"organization":`+cmp.Or(f.org, "null")+`}}`), v)
+}
+
 func (f *ashbyTestHTTP) GetHTML(_ context.Context, url string) (*html.Node, error) {
 	f.roots = append(f.roots, url)
-	if f.cancel != nil {
-		f.cancel()
-	}
 	return nil, f.rootErr
 }
 
-const ashbyHostedListing = `{"jobs":[
-	{"id":"one","jobUrl":"https://jobs.ashbyhq.com/acme/one",
-	 "compensation":{"compensationTiers":[{"components":[
-		{"compensationType":"Salary","interval":"1 YEAR","currencyCode":"USD","minValue":100000,"maxValue":120000}
-	 ]}]}},
-	{"id":"two","jobUrl":"https://jobs.ashbyhq.com/acme/two"},
-	{"id":"three","jobUrl":"https://jobs.ashbyhq.com/acme/three"}
-]}`
+const (
+	ashbyHostedListing = `{"jobs":[
+		{"id":"one","jobUrl":"https://jobs.ashbyhq.com/acme/one"},
+		{"id":"two","jobUrl":"https://jobs.ashbyhq.com/acme/two"},
+		{"id":"three","jobUrl":"https://jobs.ashbyhq.com/acme/three"}
+	]}`
+	ashbyMovedOrg = `{"customJobsPageUrl":"https://acme.example/careers"}`
+)
 
-func TestAshbyHostedSiteDisappearanceAndRecovery(t *testing.T) {
-	const root = "https://jobs.ashbyhq.com/acme"
-	fake := &ashbyTestHTTP{
-		listing: fakeHTTP{body: ashbyHostedListing},
-		rootErr: fmt.Errorf("get root: %w", &kit.StatusError{Code: 404}),
+var errAshbyHostedOff = fmt.Errorf("get root: %w", &kit.StatusError{Code: 404})
+
+func ashbyURLs(jobs []kit.Job) []string {
+	urls := make([]string, len(jobs))
+	for i, j := range jobs {
+		urls[i] = j.URL
 	}
+	return urls
+}
+
+var ashbyAPIURLs = []string{
+	"https://jobs.ashbyhq.com/acme/one",
+	"https://jobs.ashbyhq.com/acme/two",
+	"https://jobs.ashbyhq.com/acme/three",
+}
+
+// A board whose hosted site is off but whose employer lists the jobs on its own careers page
+// keeps every posting, linked there instead of to the dead jobs.ashbyhq.com pages, and gets
+// the API's links back once the hosted site returns.
+func TestAshbyMovedCareersPage(t *testing.T) {
+	fake := &ashbyTestHTTP{listing: fakeHTTP{body: ashbyHostedListing}, org: ashbyMovedOrg, rootErr: errAshbyHostedOff}
 	source := NewAshby(fake)
 	entry := kit.CompanyEntry{Board: "acme", Company: "Acme"}
+
 	jobs, err := source.Fetch(context.Background(), entry)
-	if len(jobs) != 0 || !errors.Is(err, kit.ErrBoardGone) {
-		t.Fatalf("disabled site returned %d jobs, err = %v", len(jobs), err)
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
 	}
-	if !strings.Contains(err.Error(), "acme") || !strings.Contains(err.Error(), "hosted site returned 404") {
-		t.Errorf("missing hosted site diagnostic: %v", err)
+	want := []string{
+		"https://acme.example/careers?ashby_jid=one",
+		"https://acme.example/careers?ashby_jid=two",
+		"https://acme.example/careers?ashby_jid=three",
 	}
-	if fake.listing.gotURL != ashbyBaseURL+"/acme?includeCompensation=true" || !reflect.DeepEqual(fake.roots, []string{root}) {
-		t.Fatalf("listing = %q, roots = %v", fake.listing.gotURL, fake.roots)
+	if got := ashbyURLs(jobs); !reflect.DeepEqual(got, want) {
+		t.Errorf("URLs = %q, want %q", got, want)
+	}
+	for i, id := range []string{"one", "two", "three"} {
+		if j := jobs[i]; j.ExternalID != id || j.Company != entry.Company {
+			t.Errorf("job %d: ExternalID = %q, Company = %q", i, j.ExternalID, j.Company)
+		}
+	}
+	if fake.orgURL != ashbyGQLURL+"?op="+ashbyOrgOp || !reflect.DeepEqual(fake.orgs, []string{"acme"}) {
+		t.Errorf("lookup = %q for %q", fake.orgURL, fake.orgs)
+	}
+	if !reflect.DeepEqual(fake.roots, []string{"https://jobs.ashbyhq.com/acme"}) {
+		t.Errorf("hosted roots = %q", fake.roots)
 	}
 
 	fake.rootErr = nil
 	jobs, err = source.Fetch(context.Background(), entry)
-	if err != nil || len(jobs) != 3 || !reflect.DeepEqual(fake.roots, []string{root, root}) {
-		t.Fatalf("recovery returned %d jobs, err = %v, roots = %v", len(jobs), err, fake.roots)
+	if err != nil {
+		t.Fatalf("Fetch after the hosted site returned: %v", err)
 	}
-	for i, id := range []string{"one", "two", "three"} {
-		if j := jobs[i]; j.ExternalID != id || j.URL != root+"/"+id || j.Company != entry.Company {
-			t.Errorf("job %d: ID = %q, URL = %q, company = %q", i, j.ExternalID, j.URL, j.Company)
-		}
-	}
-	j := jobs[0]
-	if j.SalaryMin == nil || *j.SalaryMin != 100000 || j.SalaryMax == nil || *j.SalaryMax != 120000 || j.SalaryCurrency != "USD" || j.SalaryPeriod != "year" {
-		t.Errorf("unexpected compensation after recovery: %+v", j)
+	if got := ashbyURLs(jobs); !reflect.DeepEqual(got, ashbyAPIURLs) {
+		t.Errorf("URLs after the hosted site returned = %q, want %q", got, ashbyAPIURLs)
 	}
 }
 
+// Without a usable careers page or a clear 404 from the hosted site, the API's links stand and
+// the fetch succeeds; the hosted root is fetched only once there is a page to link to.
+func TestAshbyKeepsAPILinks(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		org       string
+		orgErr    error
+		rootErr   error
+		wantProbe bool
+	}{
+		{name: "no organization", org: "null"},
+		{name: "no careers page", org: `{"customJobsPageUrl":null}`},
+		{name: "empty careers page", org: `{"customJobsPageUrl":""}`},
+		{name: "relative careers page", org: `{"customJobsPageUrl":"/careers"}`},
+		{name: "script careers page", org: `{"customJobsPageUrl":"javascript:alert(1)"}`},
+		{name: "lookup failed", orgErr: &kit.StatusError{Code: 500}},
+		{name: "lookup cancelled", orgErr: context.Canceled},
+		{name: "hosted site up", org: ashbyMovedOrg, wantProbe: true},
+		{name: "probe timed out", org: ashbyMovedOrg, rootErr: context.DeadlineExceeded, wantProbe: true},
+		{name: "challenge", org: ashbyMovedOrg, rootErr: &kit.StatusError{Code: 404, Challenge: true}, wantProbe: true},
+		{name: "forbidden", org: ashbyMovedOrg, rootErr: &kit.StatusError{Code: 403}, wantProbe: true},
+		{name: "rate limited", org: ashbyMovedOrg, rootErr: &kit.StatusError{Code: 429}, wantProbe: true},
+		{name: "unavailable", org: ashbyMovedOrg, rootErr: &kit.StatusError{Code: 503}, wantProbe: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &ashbyTestHTTP{listing: fakeHTTP{body: ashbyHostedListing}, org: tc.org, orgErr: tc.orgErr, rootErr: tc.rootErr}
+			jobs, err := NewAshby(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"})
+			if err != nil {
+				t.Fatalf("Fetch: %v", err)
+			}
+			if got := ashbyURLs(jobs); !reflect.DeepEqual(got, ashbyAPIURLs) {
+				t.Errorf("URLs = %q, want the API's %q", got, ashbyAPIURLs)
+			}
+			if probed := len(fake.roots) > 0; probed != tc.wantProbe {
+				t.Errorf("hosted roots = %q, want probed = %v", fake.roots, tc.wantProbe)
+			}
+		})
+	}
+}
+
+func TestAshbyPostingOnPage(t *testing.T) {
+	page, err := url.Parse("https://acme.example/jobs?team=eng#open")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := ashbyPostingOnPage(*page, "one"), "https://acme.example/jobs?ashby_jid=one&team=eng#open"; got != want {
+		t.Errorf("ashbyPostingOnPage = %q, want %q", got, want)
+	}
+	if page.RawQuery != "team=eng" {
+		t.Errorf("the page itself changed: %q", page.RawQuery)
+	}
+}
+
+// The lookup takes the decoded board name, as the embed GraphQL does; the hosted root takes it
+// path-escaped, and the jobUrl slug may differ from the board in case and escaping.
 func TestAshbyHostedBoardSlug(t *testing.T) {
-	for _, tc := range []struct{ board, jobSlug, rootSlug string }{
-		{"abridge", "Abridge", "abridge"},
-		{"stony%20creek%20homes", "Stony%20Creek%20Homes", "stony%20creek%20homes"},
-		{"stony creek homes", "stony%20creek%20homes", "stony%20creek%20homes"},
-		{"100%", "100%25", "100%25"},
+	for _, tc := range []struct{ board, jobSlug, org, rootSlug string }{
+		{"abridge", "Abridge", "abridge", "abridge"},
+		{"stony%20creek%20homes", "Stony%20Creek%20Homes", "stony creek homes", "stony%20creek%20homes"},
+		{"stony creek homes", "stony%20creek%20homes", "stony creek homes", "stony%20creek%20homes"},
+		{"100%", "100%25", "100%", "100%25"},
 	} {
 		t.Run(tc.board, func(t *testing.T) {
 			body := strings.ReplaceAll(ashbyHostedListing, "/acme/", "/"+tc.jobSlug+"/")
-			fake := &ashbyTestHTTP{listing: fakeHTTP{body: body}}
+			fake := &ashbyTestHTTP{listing: fakeHTTP{body: body}, org: ashbyMovedOrg}
 			if _, err := NewAshby(fake).Fetch(context.Background(), kit.CompanyEntry{Board: tc.board}); err != nil {
 				t.Fatal(err)
 			}
-			want := []string{"https://jobs.ashbyhq.com/" + tc.rootSlug}
-			if !reflect.DeepEqual(fake.roots, want) {
-				t.Errorf("hosted requests = %q, want %q", fake.roots, want)
+			if !reflect.DeepEqual(fake.orgs, []string{tc.org}) {
+				t.Errorf("looked up %q, want %q", fake.orgs, tc.org)
+			}
+			if want := []string{"https://jobs.ashbyhq.com/" + tc.rootSlug}; !reflect.DeepEqual(fake.roots, want) {
+				t.Errorf("hosted roots = %q, want %q", fake.roots, want)
 			}
 		})
 	}
@@ -348,32 +442,8 @@ func TestAshbyJSONOnlyReplay(t *testing.T) {
 	}
 }
 
-func TestAshbyInconclusiveHostedSite(t *testing.T) {
-	for _, probeErr := range []error{
-		context.DeadlineExceeded,
-		&kit.StatusError{Code: 404, Challenge: true},
-		&kit.StatusError{Code: 403},
-		&kit.StatusError{Code: 429},
-		&kit.StatusError{Code: 503},
-	} {
-		fake := &ashbyTestHTTP{listing: fakeHTTP{body: ashbyHostedListing}, rootErr: probeErr}
-		jobs, err := NewAshby(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"})
-		if err != nil || len(jobs) != 3 || len(fake.roots) != 1 {
-			t.Errorf("probe %v: got %d jobs, err = %v, roots = %v", probeErr, len(jobs), err, fake.roots)
-		}
-	}
-}
-
-func TestAshbyHostedSiteCancellation(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	fake := &ashbyTestHTTP{listing: fakeHTTP{body: ashbyHostedListing}, cancel: cancel, rootErr: context.Canceled}
-	jobs, err := NewAshby(fake).Fetch(ctx, kit.CompanyEntry{Board: "acme"})
-	if err != nil || len(jobs) != 3 || len(fake.roots) != 1 {
-		t.Fatalf("canceled probe returned %d jobs, err = %v, roots = %v", len(jobs), err, fake.roots)
-	}
-}
-
+// Only a listing whose every link is on the board's own Ashby-hosted site is checked: links on
+// a custom domain or another board say nothing about this board's hosted site.
 func TestAshbySkipsHostedSite(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -392,10 +462,10 @@ func TestAshbySkipsHostedSite(t *testing.T) {
 		{"missing URL", `{"jobs":[{}]}`, nil, 1, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fake := &ashbyTestHTTP{listing: fakeHTTP{body: tc.body, err: tc.apiErr}}
+			fake := &ashbyTestHTTP{listing: fakeHTTP{body: tc.body, err: tc.apiErr}, org: ashbyMovedOrg, rootErr: errAshbyHostedOff}
 			jobs, err := NewAshby(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"})
-			if len(fake.roots) != 0 || len(jobs) != tc.wantJobs || (err != nil) != tc.wantErr || errors.Is(err, kit.ErrBoardGone) {
-				t.Fatalf("got %d jobs, err = %v, roots = %v", len(jobs), err, fake.roots)
+			if len(fake.orgs) != 0 || len(fake.roots) != 0 || len(jobs) != tc.wantJobs || (err != nil) != tc.wantErr {
+				t.Fatalf("got %d jobs, err = %v, lookups = %q, roots = %q", len(jobs), err, fake.orgs, fake.roots)
 			}
 			if tc.apiErr != nil && !errors.Is(err, tc.apiErr) {
 				t.Errorf("lost API error: %v", err)
