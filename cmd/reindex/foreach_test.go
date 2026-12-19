@@ -111,8 +111,29 @@ func TestForEachCompanyStopsOnCancellationWithoutCountingFailures(t *testing.T) 
 	if strings.Contains(err.Error(), "failed;") {
 		t.Errorf("err = %q, a cancellation must not read as per-company failures", err)
 	}
-	if n := calls.Load(); n > 4 {
-		t.Errorf("fn called %d times after the cancellation at call 3, want the walk to stop", n)
+	if n := calls.Load(); n != 3 {
+		t.Errorf("fn called %d times, want 3: the walk stops at the cancellation in call 3", n)
+	}
+}
+
+// The dispatcher's select picks at random between a waiting worker and a dead context, so a
+// cancelled walk could still hand out companies (seen as a CI flake of the test above). A
+// worker must not run fn for a company it was handed after the cancellation.
+func TestForEachCompanyRunsNothingOnAnAlreadyCancelledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var calls atomic.Int32
+
+	_, err := forEachCompany(ctx, companyNames(1000), 4, func(context.Context, string) (int64, error) {
+		calls.Add(1)
+		return 1, nil
+	}, noCheckpoint)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want it to wrap context.Canceled", err)
+	}
+	if n := calls.Load(); n != 0 {
+		t.Errorf("fn called %d times on an already-cancelled context, want 0", n)
 	}
 }
 
