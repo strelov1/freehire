@@ -1,0 +1,115 @@
+---
+title: "How a senior Go developer in Argentina can find remote work with US startups"
+date: 2026-12-18
+summary: "Which remote Go roles are open to developers in Argentina, how many are at US companies and how few at startups freehire can identify, and how to check a role before you apply, with counts from 18 December 2026."
+type: article
+tags:
+  - job-seekers
+  - remote
+  - filters
+draft: true
+---
+
+Look for Go roles that name Argentina in their location, or that hire worldwide, then check
+where the company is based. On 18 December 2026 freehire held
+[170 remote Go roles tagged open to Argentina or worldwide](/jobs?skills=go&work_mode=remote&countries=ar&regions=global),
+and at least 34 of them were at companies headquartered in the US.
+
+Only four of the 170 were at companies freehire can identify as startups by their investors or
+valuation, so the practical search is wider: US companies of any size that hire in Argentina,
+plus roles open worldwide.
+Below are the views, the US employers we found, and what freehire cannot check for you.
+
+## What you need from a listing
+
+- **A role open to people in Argentina**, not one that says "LATAM" and means Brazil.
+- **A US company**, ideally a startup.
+- **Senior work in Go**, in English.
+- **Terms you can work under from Argentina**, often as a contractor, and pay in dollars.
+
+## The views, and what each holds
+
+| View | Open remote Go roles, 18 Dec 2026 |
+| --- | ---: |
+| [Located only in Argentina](/jobs?skills=go&work_mode=remote&countries=ar&countries_only=true) | 46 |
+| [Tagged with Argentina](/jobs?skills=go&work_mode=remote&countries=ar) | 115 |
+| [Open worldwide](/jobs?skills=go&work_mode=remote&regions=global) | 58 |
+| [Argentina or worldwide](/jobs?skills=go&work_mode=remote&countries=ar&regions=global) | 170 |
+| [Argentina or worldwide, senior](/jobs?skills=go&work_mode=remote&countries=ar&regions=global&seniority=senior) | 76 |
+| [Argentina or worldwide, posting in English](/jobs?skills=go&work_mode=remote&countries=ar&regions=global&posting_language=en) | 107 |
+
+The 46 roles located only in Argentina are mostly Spanish-language postings (32 of them),
+many at Argentine firms and recruiters. US companies more often list Argentina next to other
+countries, or hire worldwide.
+
+Signed in with Argentina saved as your location, the **Eligible for me** pill (All filters,
+Location) shows roles tagged with Argentina, roles open worldwide and roles with no location
+stated: 353 remote Go roles on the same day.
+
+## US companies hiring Go developers in Argentina
+
+Job search cannot filter by where a company is headquartered, so for this page we matched
+the 170 roles against freehire's company directory. At least 34 were at companies listed as
+headquartered in the US: 27 tagged with Argentina and 7 open worldwide. Companies with no
+headquarters on record were not counted.
+
+Read from the companies' own hiring systems, with Argentina in the location, these included:
+
+- Sezzle, six roles located "Argentina, Remote", from junior to senior
+- Mural, a platform engineering role located "Argentina Remote"
+- Fluxon, a staff software engineer located "Buenos Aires, Argentina, Remote"
+- Caylent, a senior security engineer located "Argentina"
+- HomeVision, a contract software engineer located "Argentina"
+- Community Phone, a growth engineer located "Remote (Argentina)"
+
+freehire cannot tell a startup from an established company directly. It tracks companies
+backed by investors such as Y Combinator, a16z and Founders Fund, and private companies valued
+at over $1 billion. On 18 December 2026 only four of the 170 roles were at companies on those
+lists: two at one company backed by both a16z and Founders Fund, and two at such private
+companies. None were at Y Combinator companies.
+
+## How freehire decides a role is open to Argentina
+
+- It reads the location the employer wrote, and phrases in the text such as "candidates
+  based in Argentina".
+- When neither names a place, a language model fills in the location, and those guesses are
+  the least reliable.
+- A posting that lists the countries of Latin America is tagged with each of them, Argentina
+  included.
+- When freehire folds copies of one role from several sites into a single listing, the
+  listing keeps every place any copy names.
+
+Of the 115 roles tagged with Argentina, 59 named a place in Argentina in their location. Of
+the other 56, 23 carried a list of Latin American countries, 11 named Brazil in their
+location, 10 carried a long list of countries across several regions, and 12 named another
+place or none.
+
+## What else to know
+
+- **The Go filter matches any role that lists Go.** That brings in platform, security and
+  full-stack roles where Go is one tool among several, as in some of the examples above.
+- **Contract terms are rarely stated.** freehire can filter by terms such as monotributo, but
+  none of the 170 roles stated them. 67 were full-time, 21 contracts, 3 part-time or
+  internships, and 79 did not say.
+- **Pay currency is rarely stated.** 26 of the 170 gave pay in US dollars.
+- **There is no time-zone filter.** Postings that ask for US hours say so only in the text.
+- **The numbers are from one day.** The views above show the current counts.
+
+## Questions people ask
+
+**Do US startups hire Go developers in Argentina?** Some US companies do. On 18 December 2026
+freehire held Go roles located in Argentina at US companies such as Sezzle, Mural, Fluxon,
+HomeVision and Community Phone. Whether each one counts as a startup is for you to judge:
+freehire marks only investor-backed companies and those valued at over $1 billion.
+
+**Should I search "LATAM" roles too?** Yes, but check each one: freehire's
+[Remote Latam](/collections/remote-latam) view includes roles that are open in Brazil or
+Mexico only.
+
+**How do I see only roles at venture-backed companies?** Add a company list such as
+[Y Combinator](/collections/yc) or [a16z portfolio](/collections/a16z-portfolio) to your
+search. Expect few Go roles open to Argentina among them.
+
+**Is a role tagged "worldwide" really open to Argentina?** Not always. The tag comes
+from words like "anywhere" or "worldwide" in the posting, or from the model's guess when
+the posting says nothing. Check the text for a country list.
