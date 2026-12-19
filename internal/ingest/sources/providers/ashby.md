@@ -11,6 +11,10 @@ This fails the crawl and prevents it from refreshing dead postings. Challenges,
 timeouts and other statuses leave the API listing usable. Caller cancellation
 stops the fetch.
 
-The first 404 records evidence. Closing indexed jobs requires repeated failures,
-a recently successful sibling board and `close-chronic-boards --apply-board-gone`.
-A successful crawl resets the evidence and can reopen eligible jobs.
+The first 404 records evidence. The accelerated board-gone pass closes indexed
+jobs only after repeated failures, a recently successful sibling board and
+`close-chronic-boards --apply-board-gone`. Separately, because these failures
+stop successful crawls, the chronic pass (`close-chronic-boards --apply`) can
+close the same jobs once the board has gone without a success for its window
+(60 days by default), with neither prerequisite. A successful crawl resets the
+evidence and can reopen eligible jobs.
