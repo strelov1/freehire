@@ -20,6 +20,17 @@ type fakeRepo struct {
 	booked  []NewBooking
 	bookErr error
 	sched   availability.Schedule
+	// bookings the cancel path reads: by interview id for the candidate, by id under the
+	// link for the recruiter. cancels records who cancelled what.
+	bookings map[int64]Booking
+	byIV     map[int64]int64
+	cancels  []cancelled
+	ownerRow Owner
+}
+
+type cancelled struct {
+	userID    int64
+	bookingID int64
 }
 
 func (f *fakeRepo) Schedule(context.Context, int64) (availability.Schedule, error) {
@@ -52,6 +63,13 @@ func (f *fakeRepo) ByHash(_ context.Context, h []byte) (Link, bool, error) {
 	return *f.link, true, nil
 }
 
+func (f *fakeRepo) ByID(_ context.Context, id int64) (Link, bool, error) {
+	if f.link == nil || f.link.ID != id {
+		return Link{}, false, nil
+	}
+	return *f.link, true, nil
+}
+
 func (f *fakeRepo) SetHash(_ context.Context, _ int64, h []byte) error {
 	f.link.TokenHash = h
 	return nil
@@ -67,6 +85,36 @@ func (f *fakeRepo) Book(_ context.Context, b NewBooking) error {
 	}
 	f.booked = append(f.booked, b)
 	return nil
+}
+
+func (f *fakeRepo) Booking(_ context.Context, linkID, bookingID int64) (Booking, bool, error) {
+	b, ok := f.bookings[bookingID]
+	if !ok || b.LinkID != linkID {
+		return Booking{}, false, nil
+	}
+	return b, true, nil
+}
+
+func (f *fakeRepo) BookingByInterview(_ context.Context, userID, interviewID int64) (int64, bool, error) {
+	id, ok := f.byIV[interviewID]
+	if !ok {
+		return 0, false, nil
+	}
+	return id, true, nil
+}
+
+func (f *fakeRepo) Owner(context.Context, int64) (Owner, error) { return f.ownerRow, nil }
+
+// Cancel answers like the UPDATE's guards: only a confirmed, future booking of the caller's.
+func (f *fakeRepo) Cancel(_ context.Context, userID, bookingID int64) (Cancelled, bool, error) {
+	f.cancels = append(f.cancels, cancelled{userID: userID, bookingID: bookingID})
+	b, ok := f.bookings[bookingID]
+	if !ok || b.UserID != userID || b.Status != "confirmed" || !b.StartsAt.After(now) {
+		return Cancelled{}, false, nil
+	}
+	b.Status = "cancelled"
+	f.bookings[bookingID] = b
+	return b, true, nil
 }
 
 type fakePlans map[int64]bool
@@ -311,5 +359,81 @@ func TestSettingsWithoutRulesUseTheDefaultWeek(t *testing.T) {
 	}
 	if res.Slots[1].Start.Sub(res.Slots[0].Start) != time.Hour {
 		t.Fatalf("slots %v and %v are not 60 minutes apart", res.Slots[0], res.Slots[1])
+	}
+}
+
+// booked seeds a confirmed future booking (id 11, interview 900) under the test link.
+func booked(t *testing.T, s *Service, repo *fakeRepo, tok string) Booking {
+	t.Helper()
+	l, ok, err := repo.ByHash(context.Background(), hashOf(tok))
+	if err != nil || !ok {
+		t.Fatalf("link: %v", err)
+	}
+	b := Booking{ID: 11, LinkID: l.ID, UserID: owner, StartsAt: now.AddDate(0, 0, 3), EndsAt: now.AddDate(0, 0, 3).Add(SlotDuration),
+		RecruiterName: "Jane", RecruiterEmail: "jane@acme.com", Status: "confirmed"}
+	repo.bookings = map[int64]Booking{b.ID: b}
+	repo.byIV = map[int64]int64{900: b.ID}
+	return b
+}
+
+// The candidate cancels from the interview's id, and only their own.
+func TestTheCandidateCancelsByInterviewID(t *testing.T) {
+	s, repo, tok := enabled(t)
+	b := booked(t, s, repo, tok)
+	c, err := s.Cancel(context.Background(), CancelInput{UserID: owner, InterviewID: 900})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ID != b.ID || c.Status != "cancelled" || c.Invited != b.Invited {
+		t.Fatalf("cancelled = %+v", c)
+	}
+	if len(repo.cancels) != 1 || repo.cancels[0].userID != owner || repo.cancels[0].bookingID != b.ID {
+		t.Fatalf("repo cancels = %+v", repo.cancels)
+	}
+	if _, err := s.Cancel(context.Background(), CancelInput{UserID: owner, InterviewID: 901}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown interview must be ErrNotFound, got %v", err)
+	}
+	if _, err := s.Cancel(context.Background(), CancelInput{UserID: owner + 1, InterviewID: 900}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("someone else's interview must be ErrNotFound, got %v", err)
+	}
+	// A second cancellation matches no row.
+	if _, err := s.Cancel(context.Background(), CancelInput{UserID: owner, InterviewID: 900}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a second cancel must be ErrNotFound, got %v", err)
+	}
+}
+
+// A recruiter cancels with the link and the manage token; a wrong token is forbidden, not
+// not-found, so a mistyped link is not mistaken for a dead one.
+func TestTheRecruiterCancelsWithTheManageToken(t *testing.T) {
+	s, repo, tok := enabled(t)
+	b := booked(t, s, repo, tok)
+	mt := s.ManageToken(b.ID)
+	if len(mt) < 22 {
+		t.Fatalf("manage token %q is too short to be 128 bits", mt)
+	}
+	c, err := s.Cancel(context.Background(), CancelInput{Token: tok, BookingID: b.ID, ManageToken: mt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ID != b.ID || c.RecruiterEmail != b.RecruiterEmail {
+		t.Fatalf("cancelled = %+v", c)
+	}
+	b2 := Booking{ID: 12, LinkID: b.LinkID, UserID: owner, StartsAt: now.AddDate(0, 0, 4), EndsAt: now.AddDate(0, 0, 4).Add(SlotDuration),
+		RecruiterName: "Jane", RecruiterEmail: "jane@acme.com", Status: "confirmed"}
+	repo.bookings[b2.ID] = b2
+	if _, err := s.Cancel(context.Background(), CancelInput{Token: tok, BookingID: b2.ID, ManageToken: mt}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("a token for another booking must be ErrForbidden, got %v", err)
+	}
+	if _, err := s.Cancel(context.Background(), CancelInput{Token: tok, BookingID: 99, ManageToken: mt}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("an unknown booking must be ErrForbidden, got %v", err)
+	}
+	// A lapsed owner's link is 404 before the token is even looked at.
+	if _, err := s.Cancel(context.Background(), CancelInput{Token: "nope", BookingID: b2.ID, ManageToken: mt}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown token must be ErrNotFound, got %v", err)
+	}
+	// The manage token is keyed on the server key, so a dump alone cancels nothing.
+	other := New(repo, fakePlans{owner: true}, []byte("another-key"), nil)
+	if other.ManageToken(b2.ID) == mt {
+		t.Fatal("a different server key derived the same manage token")
 	}
 }

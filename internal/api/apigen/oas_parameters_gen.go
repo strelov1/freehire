@@ -2553,6 +2553,189 @@ func decodeCancelAssistantTurnParams(args [1]string, argsEscaped bool, r *http.R
 	return params, nil
 }
 
+// CancelBookingLinkBookingParams is parameters of cancelBookingLinkBooking operation.
+type CancelBookingLinkBookingParams struct {
+	Token     string
+	BookingId int64
+}
+
+func unpackCancelBookingLinkBookingParams(packed middleware.Parameters) (params CancelBookingLinkBookingParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "token",
+			In:   "path",
+		}
+		params.Token = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "bookingId",
+			In:   "path",
+		}
+		params.BookingId = packed[key].(int64)
+	}
+	return params
+}
+
+func decodeCancelBookingLinkBookingParams(args [2]string, argsEscaped bool, r *http.Request) (params CancelBookingLinkBookingParams, _ error) {
+	// Decode path: token.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "token",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Token = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "token",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: bookingId.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "bookingId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt64(val)
+				if err != nil {
+					return err
+				}
+
+				params.BookingId = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "bookingId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// CancelBookingLinkInterviewParams is parameters of cancelBookingLinkInterview operation.
+type CancelBookingLinkInterviewParams struct {
+	InterviewId int64
+}
+
+func unpackCancelBookingLinkInterviewParams(packed middleware.Parameters) (params CancelBookingLinkInterviewParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "interviewId",
+			In:   "path",
+		}
+		params.InterviewId = packed[key].(int64)
+	}
+	return params
+}
+
+func decodeCancelBookingLinkInterviewParams(args [1]string, argsEscaped bool, r *http.Request) (params CancelBookingLinkInterviewParams, _ error) {
+	// Decode path: interviewId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "interviewId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt64(val)
+				if err != nil {
+					return err
+				}
+
+				params.InterviewId = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "interviewId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CancelSessionParams is parameters of cancelSession operation.
 type CancelSessionParams struct {
 	ID string

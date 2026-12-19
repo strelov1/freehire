@@ -11,6 +11,96 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cancelBookingLinkBooking = `-- name: CancelBookingLinkBooking :one
+UPDATE booking_link_bookings
+SET status = 'cancelled', cancelled_at = now(),
+    notice_kind = 'cancelled', notice_next_at = coalesce(notice_next_at, now()),
+    calendar_cancel_at = CASE WHEN calendar_invited_at IS NOT NULL THEN now() END
+WHERE id = $1 AND user_id = $2
+  AND status = 'confirmed' AND starts_at > now()
+RETURNING id, link_id, user_id, starts_at, ends_at, recruiter_name, recruiter_email,
+          calendar_event_key, calendar_invited_at
+`
+
+type CancelBookingLinkBookingParams struct {
+	ID     int64 `json:"id"`
+	UserID int64 `json:"user_id"`
+}
+
+type CancelBookingLinkBookingRow struct {
+	ID                int64              `json:"id"`
+	LinkID            int64              `json:"link_id"`
+	UserID            int64              `json:"user_id"`
+	StartsAt          pgtype.Timestamptz `json:"starts_at"`
+	EndsAt            pgtype.Timestamptz `json:"ends_at"`
+	RecruiterName     string             `json:"recruiter_name"`
+	RecruiterEmail    string             `json:"recruiter_email"`
+	CalendarEventKey  pgtype.UUID        `json:"calendar_event_key"`
+	CalendarInvitedAt pgtype.Timestamptz `json:"calendar_invited_at"`
+}
+
+// Cancel before the meeting starts. Three guards in one statement, all load-bearing, as
+// mentorship's CancelMentorBooking: status='confirmed' makes a second cancellation match no
+// row; starts_at > now() refuses a meeting already begun; and user_id must be the link
+// owner's, which is what stops a stranger cancelling with a booking id alone. A no-row
+// result is reported as "not found" without saying which guard failed.
+//
+// The recruiter is owed a cancellation notice in place of whatever they were owed: a
+// confirmation not yet sent is replaced (they must not be told "booked" after it is gone),
+// and a sent one is followed by the cancellation. Only a booking that minted an event has
+// one to remove.
+func (q *Queries) CancelBookingLinkBooking(ctx context.Context, arg CancelBookingLinkBookingParams) (CancelBookingLinkBookingRow, error) {
+	row := q.db.QueryRow(ctx, cancelBookingLinkBooking, arg.ID, arg.UserID)
+	var i CancelBookingLinkBookingRow
+	err := row.Scan(
+		&i.ID,
+		&i.LinkID,
+		&i.UserID,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.RecruiterName,
+		&i.RecruiterEmail,
+		&i.CalendarEventKey,
+		&i.CalendarInvitedAt,
+	)
+	return i, err
+}
+
+const claimBookingCalendarCancellation = `-- name: ClaimBookingCalendarCancellation :one
+WITH due AS (
+    SELECT b.id, i.provider_event_id, gc.refresh_token_enc
+    FROM booking_link_bookings b
+    JOIN application_interviews i ON i.user_id = b.user_id AND i.ical_uid = 'booking:' || b.id::text
+    JOIN gmail_connections gc ON gc.user_id = b.user_id
+    WHERE b.status = 'cancelled' AND b.calendar_cancel_at <= now()
+      AND i.provider_event_id <> ''
+      AND gc.status = 'connected'
+    ORDER BY b.calendar_cancel_at, b.id
+    LIMIT 1
+    FOR UPDATE OF b SKIP LOCKED
+)
+UPDATE booking_link_bookings b
+SET calendar_cancel_at = now() + interval '2 minutes'
+FROM due
+WHERE b.id = due.id
+RETURNING b.id, due.provider_event_id, due.refresh_token_enc
+`
+
+type ClaimBookingCalendarCancellationRow struct {
+	ID              int64  `json:"id"`
+	ProviderEventID string `json:"provider_event_id"`
+	RefreshTokenEnc string `json:"refresh_token_enc"`
+}
+
+// The mirror of ClaimBookingCalendarInvitation: a cancelled booking whose event still stands.
+// Resolved through the application's interview, which holds the provider's event id.
+func (q *Queries) ClaimBookingCalendarCancellation(ctx context.Context) (ClaimBookingCalendarCancellationRow, error) {
+	row := q.db.QueryRow(ctx, claimBookingCalendarCancellation)
+	var i ClaimBookingCalendarCancellationRow
+	err := row.Scan(&i.ID, &i.ProviderEventID, &i.RefreshTokenEnc)
+	return i, err
+}
+
 const claimBookingCalendarInvitation = `-- name: ClaimBookingCalendarInvitation :one
 WITH due AS (
     SELECT b.id, gc.refresh_token_enc
@@ -68,6 +158,119 @@ func (q *Queries) ClaimBookingCalendarInvitation(ctx context.Context, arg ClaimB
 	return i, err
 }
 
+const claimBookingLinkNotice = `-- name: ClaimBookingLinkNotice :one
+WITH due AS (
+    SELECT b.id
+    FROM booking_link_bookings b
+    WHERE b.notice_next_at <= now()
+    ORDER BY b.notice_next_at, b.id
+    LIMIT 1
+    FOR UPDATE OF b SKIP LOCKED
+)
+UPDATE booking_link_bookings b
+SET notice_next_at = now() + interval '2 minutes'
+FROM due
+WHERE b.id = due.id
+RETURNING b.id, b.link_id, b.starts_at, b.ends_at, b.recruiter_name, b.recruiter_email,
+          b.notice_kind
+`
+
+type ClaimBookingLinkNoticeRow struct {
+	ID             int64              `json:"id"`
+	LinkID         int64              `json:"link_id"`
+	StartsAt       pgtype.Timestamptz `json:"starts_at"`
+	EndsAt         pgtype.Timestamptz `json:"ends_at"`
+	RecruiterName  string             `json:"recruiter_name"`
+	RecruiterEmail string             `json:"recruiter_email"`
+	NoticeKind     pgtype.Text        `json:"notice_kind"`
+}
+
+// Claim one notice at a time, as the calendar invitation below. A claimed row stays due
+// until the send is recorded, so a failed send retries after its lease. status comes along
+// so the sender can read notice_kind against the booking's state.
+func (q *Queries) ClaimBookingLinkNotice(ctx context.Context) (ClaimBookingLinkNoticeRow, error) {
+	row := q.db.QueryRow(ctx, claimBookingLinkNotice)
+	var i ClaimBookingLinkNoticeRow
+	err := row.Scan(
+		&i.ID,
+		&i.LinkID,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.RecruiterName,
+		&i.RecruiterEmail,
+		&i.NoticeKind,
+	)
+	return i, err
+}
+
+const getBookingLinkBooking = `-- name: GetBookingLinkBooking :one
+SELECT b.id, b.user_id, b.starts_at, b.ends_at, b.recruiter_name, b.recruiter_email,
+       b.status, b.calendar_invited_at,
+       (SELECT i.provider_event_id FROM application_interviews i
+         WHERE i.user_id = b.user_id AND i.ical_uid = 'booking:' || b.id::text) AS provider_event_id
+  FROM booking_link_bookings b
+ WHERE b.link_id = $1 AND b.id = $2
+`
+
+type GetBookingLinkBookingParams struct {
+	LinkID int64 `json:"link_id"`
+	ID     int64 `json:"id"`
+}
+
+type GetBookingLinkBookingRow struct {
+	ID                int64              `json:"id"`
+	UserID            int64              `json:"user_id"`
+	StartsAt          pgtype.Timestamptz `json:"starts_at"`
+	EndsAt            pgtype.Timestamptz `json:"ends_at"`
+	RecruiterName     string             `json:"recruiter_name"`
+	RecruiterEmail    string             `json:"recruiter_email"`
+	Status            string             `json:"status"`
+	CalendarInvitedAt pgtype.Timestamptz `json:"calendar_invited_at"`
+	ProviderEventID   string             `json:"provider_event_id"`
+}
+
+// A recruiter's cancel link names its booking by the link it was booked through; the
+// service checks the manage token against the row this returns. The provider's event id
+// lives on the application's interview, read beside it.
+func (q *Queries) GetBookingLinkBooking(ctx context.Context, arg GetBookingLinkBookingParams) (GetBookingLinkBookingRow, error) {
+	row := q.db.QueryRow(ctx, getBookingLinkBooking, arg.LinkID, arg.ID)
+	var i GetBookingLinkBookingRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.RecruiterName,
+		&i.RecruiterEmail,
+		&i.Status,
+		&i.CalendarInvitedAt,
+		&i.ProviderEventID,
+	)
+	return i, err
+}
+
+const getBookingLinkBookingByInterview = `-- name: GetBookingLinkBookingByInterview :one
+SELECT b.id
+  FROM booking_link_bookings b
+  JOIN application_interviews i ON i.user_id = b.user_id AND i.ical_uid = 'booking:' || b.id::text
+ WHERE i.user_id = $1 AND i.id = $2
+`
+
+type GetBookingLinkBookingByInterviewParams struct {
+	UserID      int64 `json:"user_id"`
+	InterviewID int64 `json:"interview_id"`
+}
+
+// The candidate cancels from the lists that show application_interviews; resolve the booking
+// behind one of their interviews. A meeting read from a calendar has no booking and no
+// cancel from here: it is cancelled where it lives.
+func (q *Queries) GetBookingLinkBookingByInterview(ctx context.Context, arg GetBookingLinkBookingByInterviewParams) (int64, error) {
+	row := q.db.QueryRow(ctx, getBookingLinkBookingByInterview, arg.UserID, arg.InterviewID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getBookingLinkByHash = `-- name: GetBookingLinkByHash :one
 SELECT id, user_id, application_id, token_seed, token_hash, zone
   FROM booking_links
@@ -86,6 +289,35 @@ type GetBookingLinkByHashRow struct {
 func (q *Queries) GetBookingLinkByHash(ctx context.Context, tokenHash []byte) (GetBookingLinkByHashRow, error) {
 	row := q.db.QueryRow(ctx, getBookingLinkByHash, tokenHash)
 	var i GetBookingLinkByHashRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ApplicationID,
+		&i.TokenSeed,
+		&i.TokenHash,
+		&i.Zone,
+	)
+	return i, err
+}
+
+const getBookingLinkByID = `-- name: GetBookingLinkByID :one
+SELECT id, user_id, application_id, token_seed, token_hash, zone
+  FROM booking_links
+ WHERE id = $1
+`
+
+type GetBookingLinkByIDRow struct {
+	ID            int64  `json:"id"`
+	UserID        int64  `json:"user_id"`
+	ApplicationID int64  `json:"application_id"`
+	TokenSeed     []byte `json:"token_seed"`
+	TokenHash     []byte `json:"token_hash"`
+	Zone          string `json:"zone"`
+}
+
+func (q *Queries) GetBookingLinkByID(ctx context.Context, id int64) (GetBookingLinkByIDRow, error) {
+	row := q.db.QueryRow(ctx, getBookingLinkByID, id)
+	var i GetBookingLinkByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
@@ -131,6 +363,26 @@ func (q *Queries) GetBookingLinkForApplication(ctx context.Context, arg GetBooki
 	return i, err
 }
 
+const getBookingLinkOwner = `-- name: GetBookingLinkOwner :one
+SELECT u.email, u.timezone
+  FROM users u
+ WHERE u.id = $1
+`
+
+type GetBookingLinkOwnerRow struct {
+	Email    string      `json:"email"`
+	Timezone pgtype.Text `json:"timezone"`
+}
+
+// The candidate as their own notice addresses them: the address the bell's mail goes to and
+// the zone their time is stated in.
+func (q *Queries) GetBookingLinkOwner(ctx context.Context, userID int64) (GetBookingLinkOwnerRow, error) {
+	row := q.db.QueryRow(ctx, getBookingLinkOwner, userID)
+	var i GetBookingLinkOwnerRow
+	err := row.Scan(&i.Email, &i.Timezone)
+	return i, err
+}
+
 const insertBookingLinkBooking = `-- name: InsertBookingLinkBooking :one
 WITH invitation AS (
     SELECT EXISTS (
@@ -145,14 +397,15 @@ WITH invitation AS (
 )
 INSERT INTO booking_link_bookings (
     link_id, user_id, starts_at, ends_at, recruiter_name, recruiter_email,
-    calendar_event_key, calendar_invitation_next_at
+    calendar_event_key, calendar_invitation_next_at, notice_kind, notice_next_at
 )
 SELECT $1, $2, $3, $4,
        $5, $6,
        CASE WHEN enabled THEN gen_random_uuid() END,
-       CASE WHEN enabled THEN now() END
+       CASE WHEN enabled THEN now() END,
+       'booked', now()
 FROM invitation
-RETURNING id
+RETURNING id, calendar_event_key
 `
 
 type InsertBookingLinkBookingParams struct {
@@ -165,8 +418,14 @@ type InsertBookingLinkBookingParams struct {
 	CalendarWriteScope string             `json:"calendar_write_scope"`
 }
 
-// The EXCLUDE booking_link_bookings_no_overlap is what refuses a taken slot.
-func (q *Queries) InsertBookingLinkBooking(ctx context.Context, arg InsertBookingLinkBookingParams) (int64, error) {
+type InsertBookingLinkBookingRow struct {
+	ID               int64       `json:"id"`
+	CalendarEventKey pgtype.UUID `json:"calendar_event_key"`
+}
+
+// The EXCLUDE booking_link_bookings_no_overlap is what refuses a taken slot. Every booking
+// owes its recruiter a confirmation; the worker claims and sends it.
+func (q *Queries) InsertBookingLinkBooking(ctx context.Context, arg InsertBookingLinkBookingParams) (InsertBookingLinkBookingRow, error) {
 	row := q.db.QueryRow(ctx, insertBookingLinkBooking,
 		arg.LinkID,
 		arg.UserID,
@@ -176,9 +435,46 @@ func (q *Queries) InsertBookingLinkBooking(ctx context.Context, arg InsertBookin
 		arg.RecruiterEmail,
 		arg.CalendarWriteScope,
 	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
+	var i InsertBookingLinkBookingRow
+	err := row.Scan(&i.ID, &i.CalendarEventKey)
+	return i, err
+}
+
+const markBookingLinkInterviewCancelled = `-- name: MarkBookingLinkInterviewCancelled :execrows
+UPDATE application_interviews
+SET status = 'cancelled', updated_at = now()
+WHERE user_id = $1
+  AND ical_uid = 'booking:' || $2::bigint::text
+  AND status <> 'cancelled'
+`
+
+type MarkBookingLinkInterviewCancelledParams struct {
+	UserID    int64 `json:"user_id"`
+	BookingID int64 `json:"booking_id"`
+}
+
+// Mark, not delete, and leave the ledger's interview_scheduled standing: the scheduling
+// happened, as it does for a cancellation read from the candidate's calendar.
+func (q *Queries) MarkBookingLinkInterviewCancelled(ctx context.Context, arg MarkBookingLinkInterviewCancelledParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markBookingLinkInterviewCancelled, arg.UserID, arg.BookingID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const recordBookingCalendarCancelled = `-- name: RecordBookingCalendarCancelled :execrows
+UPDATE booking_link_bookings
+SET calendar_cancel_at = NULL
+WHERE id = $1 AND status = 'cancelled'
+`
+
+func (q *Queries) RecordBookingCalendarCancelled(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, recordBookingCalendarCancelled, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const recordBookingCalendarInvitation = `-- name: RecordBookingCalendarInvitation :execrows
@@ -211,6 +507,20 @@ type RecordBookingCalendarInvitationParams struct {
 // together. A cancellation can subsequently resolve through provider_event_id.
 func (q *Queries) RecordBookingCalendarInvitation(ctx context.Context, arg RecordBookingCalendarInvitationParams) (int64, error) {
 	result, err := q.db.Exec(ctx, recordBookingCalendarInvitation, arg.ProviderEventID, arg.JoinUrl, arg.BookingID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const recordBookingLinkNotice = `-- name: RecordBookingLinkNotice :execrows
+UPDATE booking_link_bookings
+SET notice_next_at = NULL, notice_kind = NULL
+WHERE id = $1 AND notice_kind IS NOT NULL
+`
+
+func (q *Queries) RecordBookingLinkNotice(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, recordBookingLinkNotice, id)
 	if err != nil {
 		return 0, err
 	}

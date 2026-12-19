@@ -66,7 +66,7 @@ func TestBookingLinkContractFlow(t *testing.T) {
 	calendar := &bookingCalendarStub{}
 	h := newBookingLinkHandlers(bookinglink.New(
 		bookinglink.NewQueriesRepository(db.New(pool), pool), paidUsers{owner: true}, []byte("k"), calendar,
-	), "https://freehire.test/")
+	), bookinglink.NewNoticeQueries(db.New(pool)), "https://freehire.test/")
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	cookies := map[int64]string{}
 	for _, id := range []int64{owner, free} {

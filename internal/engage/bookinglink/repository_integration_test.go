@@ -128,3 +128,107 @@ func TestBookingTwiceIsRefusedAndTheWinnerShowsOnTheApplication(t *testing.T) {
 		t.Fatal("the slot after a 30-minute open-ended interview should be free")
 	}
 }
+
+// Either side cancels a future booking: the row flips, the application's interview is marked
+// cancelled while the ledger's interview_scheduled stands, the slot is offered again, and a
+// second cancellation or a stranger's id matches nothing. The candidate by their interview's
+// id, the recruiter by the link and the manage token.
+func TestCancelFreesTheSlotMarksTheInterviewAndRefusesASecond(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+
+	var user, app int64
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('bl-cancel@example.test') RETURNING id`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO applications (user_id, company_slug, role_title, applied_at) VALUES ($1, 'acme', 'Engineer', now()) RETURNING id`,
+		user).Scan(&app); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := bookinglink.New(bookinglink.NewQueriesRepository(db.New(pool), pool), paid{}, []byte("k"), nil)
+	tok, err := svc.Enable(ctx, user, app, "Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := nextWeekday10(t)
+	_, err = svc.Book(ctx, bookinglink.BookInput{Token: tok, StartsAt: at, Name: "Jane", Email: "jane@acme.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var interviewID int64
+	if err := pool.QueryRow(ctx,
+		`SELECT id FROM application_interviews WHERE application_id = $1 AND ical_uid LIKE 'booking:'`, app,
+	).Scan(&interviewID); err != nil {
+		t.Fatal(err)
+	}
+
+	// The candidate cancels by the interview's id.
+	c, err := svc.Cancel(ctx, bookinglink.CancelInput{UserID: user, InterviewID: interviewID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Status != "cancelled" || !c.StartsAt.Equal(at) {
+		t.Fatalf("cancelled = %+v", c)
+	}
+
+	var status string
+	if err := pool.QueryRow(ctx, `SELECT status FROM application_interviews WHERE id = $1`, interviewID).Scan(&status); err != nil || status != "cancelled" {
+		t.Fatalf("interview status = %q, %v; want cancelled", status, err)
+	}
+	var events int
+	if err := pool.QueryRow(ctx,
+		`SELECT count(*) FROM application_events WHERE application_id = $1 AND kind = 'interview_scheduled'`, app,
+	).Scan(&events); err != nil || events != 1 {
+		t.Fatalf("ledger events = %d, %v; the scheduling happened, want 1", events, err)
+	}
+	var notice string
+	if err := pool.QueryRow(ctx, `SELECT notice_kind FROM booking_link_bookings WHERE id = $1`, c.ID).Scan(&notice); err != nil || notice != "cancelled" {
+		t.Fatalf("notice_kind = %q, %v; the recruiter is owed a cancellation", notice, err)
+	}
+
+	// The slot is offered again, and another recruiter can take it.
+	res, err := svc.Slots(ctx, tok, "UTC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	offered := false
+	for _, iv := range res.Slots {
+		if iv.Start.Equal(at) {
+			offered = true
+		}
+	}
+	if !offered {
+		t.Fatalf("the cancelled slot %v is not offered again", at)
+	}
+	if _, err := svc.Book(ctx, bookinglink.BookInput{Token: tok, StartsAt: at, Name: "Bob", Email: "bob@acme.com"}); err != nil {
+		t.Fatalf("re-booking the freed slot: %v", err)
+	}
+
+	// A second cancellation matches no row.
+	if _, err := svc.Cancel(ctx, bookinglink.CancelInput{UserID: user, InterviewID: interviewID}); !errors.Is(err, bookinglink.ErrNotFound) {
+		t.Fatalf("a second cancel must be ErrNotFound, got %v", err)
+	}
+	if _, err := svc.Cancel(ctx, bookinglink.CancelInput{UserID: user + 1, InterviewID: interviewID}); !errors.Is(err, bookinglink.ErrNotFound) {
+		t.Fatalf("a stranger must get ErrNotFound, got %v", err)
+	}
+
+	// The recruiter cancels the new booking with the link and the manage token; a wrong one
+	// is forbidden, not not-found.
+	var bookingID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM booking_link_bookings WHERE status = 'confirmed' AND user_id = $1`, user).Scan(&bookingID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Cancel(ctx, bookinglink.CancelInput{Token: tok, BookingID: bookingID, ManageToken: "wrong"}); !errors.Is(err, bookinglink.ErrForbidden) {
+		t.Fatalf("a wrong manage token must be ErrForbidden, got %v", err)
+	}
+	if _, err := svc.Cancel(ctx, bookinglink.CancelInput{Token: tok, BookingID: bookingID, ManageToken: svc.ManageToken(bookingID)}); err != nil {
+		t.Fatalf("the recruiter's cancel: %v", err)
+	}
+	var confirmed int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM booking_link_bookings WHERE user_id = $1 AND status = 'confirmed'`, user).Scan(&confirmed); err != nil || confirmed != 0 {
+		t.Fatalf("confirmed bookings = %d, %v; want 0", confirmed, err)
+	}
+}

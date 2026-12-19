@@ -107,3 +107,14 @@ func (c *GoogleCalendar) Invite(ctx context.Context, in Invitation) (string, err
 	}
 	return calsync.NewInterviewWriter(c.client(ctx, refresh)).Invite(ctx, in.Event)
 }
+
+// Cancel removes a cancelled booking's event from the candidate's calendar.
+func (c *GoogleCalendar) Cancel(ctx context.Context, in Cancellation) error {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	refresh, err := c.cipher.Decrypt(in.refreshTokenEnc)
+	if err != nil {
+		return fmt.Errorf("decrypt calendar grant: %w", err)
+	}
+	return calsync.NewInterviewWriter(c.client(ctx, refresh)).Cancel(ctx, in.EventID)
+}

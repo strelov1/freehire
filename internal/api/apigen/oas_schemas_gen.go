@@ -3380,6 +3380,22 @@ func (s *BookingLinkBooking) SetEndsAt(val time.Time) {
 	s.EndsAt = val
 }
 
+// Ref: #/components/schemas/BookingLinkCancelBody
+type BookingLinkCancelBody struct {
+	// The manage token the confirmation email's cancellation link carries.
+	ManageToken string `json:"manage_token"`
+}
+
+// GetManageToken returns the value of ManageToken.
+func (s *BookingLinkCancelBody) GetManageToken() string {
+	return s.ManageToken
+}
+
+// SetManageToken sets the value of ManageToken.
+func (s *BookingLinkCancelBody) SetManageToken(val string) {
+	s.ManageToken = val
+}
+
 // Ref: #/components/schemas/BookingLinkEnableBody
 type BookingLinkEnableBody struct {
 	// The candidate's IANA zone, sent by the browser; the default hours are wall-clock times in it.
@@ -5366,6 +5382,36 @@ func (s *BuddyUnreactOK) SetData(val BuddyReactions) {
 
 // CancelAssistantTurnNoContent is response for CancelAssistantTurn operation.
 type CancelAssistantTurnNoContent struct{}
+
+// A single item: `{"data": ...}`.
+type CancelBookingLinkBookingOK struct {
+	Data BookingLinkBooking `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *CancelBookingLinkBookingOK) GetData() BookingLinkBooking {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *CancelBookingLinkBookingOK) SetData(val BookingLinkBooking) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
+type CancelBookingLinkInterviewOK struct {
+	Data BookingLinkBooking `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *CancelBookingLinkInterviewOK) GetData() BookingLinkBooking {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *CancelBookingLinkInterviewOK) SetData(val BookingLinkBooking) {
+	s.Data = val
+}
 
 // A single item: `{"data": ...}`.
 type CancelSessionOK struct {
@@ -29205,7 +29251,10 @@ type ScheduledInterview struct {
 	Title   OptString   `json:"title"`
 	JoinURL OptString   `json:"join_url"`
 	// Suggested, confirmed or cancelled. A cancelled meeting is served.
-	Status      string    `json:"status"`
+	Status string `json:"status"`
+	// Calendar_google, booking_link or another source. Only a booking_link meeting can be cancelled from
+	// here.
+	Source      OptString `json:"source"`
 	CompanySlug string    `json:"company_slug"`
 	RoleTitle   OptString `json:"role_title"`
 	JobSlug     OptString `json:"job_slug"`
@@ -29244,6 +29293,11 @@ func (s *ScheduledInterview) GetJoinURL() OptString {
 // GetStatus returns the value of Status.
 func (s *ScheduledInterview) GetStatus() string {
 	return s.Status
+}
+
+// GetSource returns the value of Source.
+func (s *ScheduledInterview) GetSource() OptString {
+	return s.Source
 }
 
 // GetCompanySlug returns the value of CompanySlug.
@@ -29294,6 +29348,11 @@ func (s *ScheduledInterview) SetJoinURL(val OptString) {
 // SetStatus sets the value of Status.
 func (s *ScheduledInterview) SetStatus(val string) {
 	s.Status = val
+}
+
+// SetSource sets the value of Source.
+func (s *ScheduledInterview) SetSource(val OptString) {
+	s.Source = val
 }
 
 // SetCompanySlug sets the value of CompanySlug.

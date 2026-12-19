@@ -9,6 +9,7 @@
   import { currentUser } from '#lib/auth.svelte.js';
   import { boardRefFor } from '#lib/board.js';
   import AccountPageHeading from '#lib/components/AccountPageHeading.svelte';
+  import CancelInterviewButton from '#lib/components/CancelInterviewButton.svelte';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
   import type { ScheduledInterview } from '#lib/types.js';
@@ -119,6 +120,9 @@
                 class="px-2 py-1 text-sm text-muted-foreground underline-offset-4 hover:underline"
                 href={resolve('/my/tracking/[id]', { id: boardRef })}>{s.application}</a
               >
+            {/if}
+            {#if preset === 'interview' && meeting.source === 'booking_link' && meeting.status === 'confirmed'}
+              <CancelInterviewButton interviewId={meeting.id} oncancelled={loadMeetings} />
             {/if}
             {#if meeting.job_slug}
               <Button

@@ -61,6 +61,11 @@ func (r *QueriesRepository) ByHash(ctx context.Context, hash []byte) (Link, bool
 	return found(Link(row), err)
 }
 
+func (r *QueriesRepository) ByID(ctx context.Context, linkID int64) (Link, bool, error) {
+	row, err := r.q.GetBookingLinkByID(ctx, linkID)
+	return found(Link(row), err)
+}
+
 func found(l Link, err error) (Link, bool, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Link{}, false, nil
@@ -83,6 +88,77 @@ func (r *QueriesRepository) Busy(ctx context.Context, userID int64, from, to tim
 	all, err := availability.New(r.q).Busy(ctx, []int64{userID}, from, to)
 	return availability.Intervals(all[userID]), err
 }
+
+func (r *QueriesRepository) Booking(ctx context.Context, linkID, bookingID int64) (Booking, bool, error) {
+	row, err := r.q.GetBookingLinkBooking(ctx, db.GetBookingLinkBookingParams{LinkID: linkID, ID: bookingID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Booking{}, false, nil
+	}
+	if err != nil {
+		return Booking{}, false, err
+	}
+	return Booking{
+		ID: row.ID, LinkID: linkID, UserID: row.UserID,
+		StartsAt: row.StartsAt.Time, EndsAt: row.EndsAt.Time,
+		RecruiterName: row.RecruiterName, RecruiterEmail: row.RecruiterEmail,
+		Status: row.Status, Invited: row.CalendarInvitedAt.Valid,
+	}, true, nil
+}
+
+func (r *QueriesRepository) BookingByInterview(ctx context.Context, userID, interviewID int64) (int64, bool, error) {
+	id, err := r.q.GetBookingLinkBookingByInterview(ctx, db.GetBookingLinkBookingByInterviewParams{
+		UserID: userID, InterviewID: interviewID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil
+	}
+	return id, err == nil, err
+}
+
+func (r *QueriesRepository) Owner(ctx context.Context, userID int64) (Owner, error) {
+	row, err := r.q.GetBookingLinkOwner(ctx, userID)
+	if err != nil {
+		return Owner{}, err
+	}
+	return Owner{Email: row.Email, Zone: row.Timezone.String}, nil
+}
+
+// Cancel flips the booking and marks the application's interview in one transaction, so
+// the two can never disagree. The UPDATE's guards (confirmed, future, the owner's) make a
+// second cancellation, a begun meeting and a stranger's id all match no row.
+func (r *QueriesRepository) Cancel(ctx context.Context, userID, bookingID int64) (Cancelled, bool, error) {
+	var c Cancelled
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		q := r.q.WithTx(tx)
+		row, err := q.CancelBookingLinkBooking(ctx, db.CancelBookingLinkBookingParams{ID: bookingID, UserID: userID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		c = Cancelled{
+			ID: row.ID, LinkID: row.LinkID, UserID: row.UserID,
+			StartsAt: row.StartsAt.Time, EndsAt: row.EndsAt.Time,
+			RecruiterName: row.RecruiterName, RecruiterEmail: row.RecruiterEmail,
+			Status: "cancelled", Invited: row.CalendarInvitedAt.Valid,
+		}
+		_, err = q.MarkBookingLinkInterviewCancelled(ctx, db.MarkBookingLinkInterviewCancelledParams{
+			UserID: row.UserID, BookingID: row.ID,
+		})
+		return err
+	})
+	if errors.Is(err, errNotFound) {
+		return Cancelled{}, false, nil
+	}
+	if err != nil {
+		return Cancelled{}, false, err
+	}
+	return c, true, nil
+}
+
+// errNotFound is Cancel's internal no-row signal across the transaction boundary.
+var errNotFound = errors.New("bookinglink: booking not cancellable")
 
 func (r *QueriesRepository) Book(ctx context.Context, b NewBooking) error {
 	var err error
@@ -116,7 +192,7 @@ func (r *QueriesRepository) bookTx(ctx context.Context, b NewBooking) error {
 		_, err = q.UpsertApplicationInterview(ctx, db.UpsertApplicationInterviewParams{
 			UserID:        b.Link.UserID,
 			ApplicationID: b.Link.ApplicationID,
-			IcalUid:       "booking:" + strconv.FormatInt(id, 10),
+			IcalUid:       "booking:" + strconv.FormatInt(id.ID, 10),
 			StartsAt:      pgconv.Instant(b.StartsAt),
 			EndsAt:        pgconv.Instant(b.EndsAt),
 			Title:         b.RecruiterName + " <" + b.RecruiterEmail + ">",

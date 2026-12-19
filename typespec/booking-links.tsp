@@ -37,6 +37,11 @@ model BookingLinkBooking {
   ends_at: utcDateTime;
 }
 
+model BookingLinkCancelBody {
+  /** The manage token the confirmation email's cancellation link carries. */
+  manage_token: string;
+}
+
 /** Turn on the caller's booking link for one of their applications. Pro or Ultra only (402). */
 @summary("Turn on an application's booking link.")
 @opExample(#{ parameters: #{ id: 42, body: #{ timezone: "Europe/Berlin" } } })
@@ -70,5 +75,26 @@ op getBookingLinkSlots(@path token: string, @query tz?: string): MentorshipSlots
 @post
 op bookBookingLinkSlot(@path token: string, @body body: BookingLinkBookBody): {
   @statusCode _: 201;
+  @body body: Data<BookingLinkBooking>;
+} | Problem;
+
+/** Cancel a meeting the caller booked through a link, by the interview it wrote. 404 when it is not theirs, already cancelled or begun. */
+@summary("Cancel one of the caller's booking-link meetings.")
+@tag("Booking links")
+@route("/me/booking-links/bookings/{interviewId}/cancel")
+@post
+op cancelBookingLinkInterview(@path interviewId: int64): {
+  @statusCode _: 200;
+  @body body: Data<BookingLinkBooking>;
+} | Problem;
+
+/** A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404 when the link does not resolve. */
+@useAuth(NoAuth)
+@summary("Cancel a booking through its link, with the manage token from the confirmation.")
+@tag("Booking links")
+@route("/booking/{token}/bookings/{bookingId}/cancel")
+@post
+op cancelBookingLinkBooking(@path token: string, @path bookingId: int64, @body body: BookingLinkCancelBody): {
+  @statusCode _: 200;
   @body body: Data<BookingLinkBooking>;
 } | Problem;

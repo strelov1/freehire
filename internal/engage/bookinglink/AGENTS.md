@@ -3,10 +3,12 @@
 ## Scope
 A Pro or Ultra candidate turns on one unguessable link per application; a recruiter opens it,
 sees 30-minute slots and books one with a name and an address, no account (GH issue 4915, epic
-4912). Layer 7 (`engage`). Tables `booking_links` and `booking_link_bookings` (migration
-0287), queries in `internal/platform/db/queries/booking_links.sql`. HTTP is
-`internal/api/handler/booking_links.go` (contract `typespec/booking-links.tsp`), the public
-page `web/src/routes/booking/[token]`, the candidate's switch in the job drawer's History tab.
+4912). Either side then cancels before the start (#4919). Layer 7 (`engage`). Tables
+`booking_links` and `booking_link_bookings` (migrations 0287, 0302, 0353), queries in
+`internal/platform/db/queries/booking_links.sql`. HTTP is `internal/api/handler/booking_links.go`
+(contract `typespec/booking-links.tsp`), the public pages `web/src/routes/booking/[token]` and
+its `cancel/`, the candidate's switch in the job drawer's History tab, the candidate's cancel
+in `/my/interviews` and that tab (`CancelInterviewButton.svelte`).
 
 ## Always true
 - **Slots come from `internal/engage/slots` only**, over the owner's shared hours
@@ -45,7 +47,37 @@ page `web/src/routes/booking/[token]`, the candidate's switch in the job drawer'
   recruiter. The application's interview records the provider ID and Meet URL.
 - The anonymous pair is throttled per IP at the gateway (`freehire-ops`, `/api/v1/booking/*`),
   and `POST .../bookings` refuses an encoded body before reading it (`refuseEncodedBody`).
+- **Either side cancels before the start, and the slot reopens on the same statement.**
+  `CancelBookingLinkBooking` flips `status` with three guards in its WHERE (`confirmed`,
+  `starts_at > now()`, the owner's `user_id`) and marks the application's interview
+  `cancelled` in the same transaction; the ledger's `interview_scheduled` stands, as it does
+  for a cancellation read from a calendar. The EXCLUDE and `availability.Busy` are keyed on
+  `status = 'confirmed'`, so nothing else frees the hour. A second cancellation, a begun
+  meeting and a stranger's id are ONE answer: 404 `ErrNotFound`.
+- **The candidate cancels by their interview's id** (`/me/booking-links/bookings/{interviewId}/cancel`,
+  cookie): the lists that show the meeting show `application_interviews`, and `source =
+  'booking_link'` is what makes the button appear. A meeting read from a calendar has no
+  booking and is cancelled where it lives.
+- **The recruiter cancels by the link and a manage token** (`/booking/{token}/bookings/{id}/cancel`,
+  anonymous, in the confirmation email). The token is `HMAC-SHA256(JWT_SECRET, "booking-manage:"
+  || id)`, derived on read and never stored, for the reason the link token is. A wrong one is
+  403 `ErrForbidden` only after the link and the booking resolved, so a mistyped link is never
+  mistaken for a dead one; the link is resolved as `Slots` does, so a lapsed owner is 404.
+- **The recruiter is owed exactly one notice at a time** (`notice_kind`, `notice_next_at`):
+  `'booked'` as the booking is written, replaced by `'cancelled'` when the candidate cancels —
+  a recruiter must never be told "booked" after the meeting is gone. `RunNotices` claims and
+  sends it under a lease, as the calendar invitation does; the mail is `emailprefs.GroupEssential`.
+- **A cancellation removes the calendar event on the worker's next pass** (`calendar_cancel_at`,
+  set only when one was minted; `RunCancellations`). Google removes the recruiter's copy with
+  it. An event already gone is done, not failed. The deletion is never synchronous with the
+  click: a Google outage must not turn a completed cancellation into a 503.
+- **The two worker passes live where their credentials are.** `RunNotices` runs in
+  `cmd/mentorship-remind`, which holds the mail transport (`.env.notify`); `RunCancellations`
+  and `RunInvitations` in `cmd/interview-schedule`, which holds the Google OAuth client and
+  token key. A recruiter cancelling is recorded for the candidate in the request
+  (`NoticeQueries.RecruiterCancelled`, the bell); a candidate cancelling is mailed to the
+  recruiter by the remind worker.
 
 ## Not here yet
-A schedule editor (#4918), cancel
-(#4919), revoking by stage (#4920), turning a link off.
+A schedule editor (#4918), revoking by stage (#4920), turning a link off, a cancellation
+reason, rescheduling.

@@ -172,7 +172,7 @@ func newBookingLinkSurface(cfg Config, q *db.Queries, plans *plan.Store) *bookin
 	}
 	// A database dump alone cannot rebuild a link's URL.
 	service := bookinglink.New(bookinglink.NewQueriesRepository(q, cfg.Pool), plans, []byte(cfg.JWTSecret), calendar)
-	return newBookingLinkHandlers(service, cfg.FrontendOrigin)
+	return newBookingLinkHandlers(service, bookinglink.NewNoticeQueries(q), cfg.FrontendOrigin)
 }
 
 func newAvailabilitySurface(q *db.Queries, plans *plan.Store) *availabilityHandlers {

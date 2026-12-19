@@ -434,7 +434,13 @@
         {:else if emailsLoading || emailsError}
           <JobDrawerLoadState loading={emailsLoading} error={emailsError} onretry={() => loadEmails(true)} />
         {:else}
-          <JobDrawerHistory {events} {interviews} {applicationId} bind:bookingUrl />
+          <JobDrawerHistory
+            {events}
+            {interviews}
+            {applicationId}
+            bind:bookingUrl
+            oncancelled={() => void loadEmails(true)}
+          />
         {/if}
       {:else if tab === 'auto_apply' && (emails === null || emailsError)}
         <JobDrawerLoadState
