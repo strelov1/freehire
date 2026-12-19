@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { collectionSlugs } from './collections';
 import {
   SITEMAP_CHUNK,
   STATIC_PATHS,
@@ -93,6 +94,11 @@ describe('collectionPaths', () => {
     expect(paths).toContain('/collections/remote-worldwide'); // filter collection
     expect(paths).toContain('/collections/group/languages'); // hub section
     expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it('leaves out a landing its page keeps out of search results', () => {
+    expect(collectionSlugs()).toContain('talent-networks');
+    expect(collectionPaths()).not.toContain('/collections/talent-networks');
   });
 });
 

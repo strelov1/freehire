@@ -210,6 +210,7 @@ WHERE j.closed_at IS NULL
   AND NOT j.is_private
   AND j.public_slug IS NOT NULL
   AND j.description <> ''
+  AND NOT ('talent-networks' = ANY (j.collections))
   AND (j.is_tech IS TRUE) = $1::boolean
   AND NOT EXISTS (
       SELECT 1
@@ -240,6 +241,9 @@ type ListJobsToPingRow struct {
 // announcing is a URL the site itself claims, and the sitemap claims exactly what the
 // index holds. The body test is the raw column, not the stripped text the index tests;
 // a body that is only empty markup is the same small residual company_facets.sql names.
+// A talent network's posting ('talent-networks', collections.TalentNetworks) is indexed but
+// left out here, as the sitemap leaves it out: its page is noindex, and announcing it would
+// spend the daily budget on a URL the engine is told not to index.
 //
 // `technical` picks the tier, and the two tiers partition the gate: true is the
 // is_tech postings, false is every other posting — the catalogue beyond IT, uncategorized
