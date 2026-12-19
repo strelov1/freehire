@@ -111,7 +111,7 @@ func Derive(in Input) Derived {
 		IsTech:             isTech,
 		RequiresClearance:  trueOrNil(len(clearanceLevels) > 0),
 		ViaRecruiter:       trueOrNil(jobfacts.ViaRecruiter(in.Description)),
-		Equity:             jobfacts.Equity(in.Title, in.Description),
+		Equity:             jobfacts.Equity(title, in.Description),
 		ClearanceLevels:    clearanceLevels,
 		Perks:              perks.FromDescription(in.Description),
 		Engagement:         deriveEngagement(in.Engagement, title, in.Description),
@@ -264,9 +264,10 @@ func RetainEmploymentType(stored, title, description string) string {
 
 // deriveEngagement is the engagement column for a posting: the structured signal unioned
 // with what the title and description state, in vocab order, anything outside the
-// vocabulary dropped; nil when neither names a term.
+// vocabulary dropped; nil when neither names a term. title is the cleaned title
+// (normalize.CleanTitle), not the raw one.
 func deriveEngagement(signal []string, title, description string) []string {
-	text := engagement.FromText(normalize.CleanTitle(title), description)
+	text := engagement.FromText(title, description)
 	var out []string
 	for _, v := range vocab.EngagementValues {
 		if slices.Contains(signal, v) || slices.Contains(text, v) {
