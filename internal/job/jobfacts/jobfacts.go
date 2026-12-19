@@ -64,8 +64,8 @@ func DegreeOptional(description string) bool {
 // role. internshipStated therefore counts the trainee words in the title as
 // they stand, but a body hit covered by reInternInternalDE,
 // reTraineeExperienceDE or reTraineePairDE does not count. The experience
-// phrases need their connective ("Erfahrungen durch/aus Praktika", "im Rahmen
-// eines Praktikums") or a requirement marker ("Praktika oder
+// phrases need their connective ("Erfahrungen durch/aus Praktika", "in einem
+// Praktikum") or a requirement marker ("Praktika oder
 // Werkstudentenjobs sind ein Plus", "Erfahrung als Werkstudent ist von
 // Vorteil"): experience a posting promises the trainee will gain ("Du sammelst
 // Erfahrung als Werkstudent") is the role itself, and a pair stated as the
@@ -82,13 +82,13 @@ func DegreeOptional(description string) bool {
 // takes German endings only, so BCS inflections of the same loanword ("rad s
 // praktikantima") do not leak in; BCS trainee words count in their title rule.
 var (
-	reInternship          = regexp.MustCompile(`\b(internship|intern|co-?op|working student)\b|praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?\b)|werkstudent\p{L}*`)
+	reInternship          = regexp.MustCompile(`\b(internship|intern|co-?op|working student)\b|praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*`)
 	reInternInternalDE    = regexp.MustCompile(`\bintern[ \t]+(?:und|wie|oder)[ \t]+extern\b|\bintern[ \t]+als[ \t]+auch\b|\bintern[ \t]+(?:\p{L}+zu\p{L}+|zu[ \t]+\p{L}+)`)
-	reTraineeExperienceDE = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,60}?(?:durch|aus|über|im rahmen|in ein\p{L}*)[^\n.;]{0,40}?(?:praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?\b)|werkstudent\p{L}*)(?:[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?\b)|werkstudent\p{L}*))?`)
-	reTraineePairDE       = regexp.MustCompile(`(?:praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?\b)|werkstudent\p{L}*)[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?\b)|werkstudent\p{L}*)[^\n.;,]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
-	reTraineeSingleDE     = regexp.MustCompile(`erfahrung\p{L}*[^\n.;,]{0,20}?(?:praktik(?:ums?|a\b|ant(?:innen|in|en\p{L}*)?\b)|werkstudent\p{L}*)[^\n.;,]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
-	reTraineeSuperviseDE  = regexp.MustCompile(`(?:betreu\p{L}*|anleit\p{L}*|einarbeit\p{L}*|mentor\p{L}*|coach\p{L}*|beaufsichtig\p{L}*)[^\n.;]{0,40}?(?:praktikant(?:innen|in|en\p{L}*)?\b|werkstudent\p{L}*)`)
-	reAlsTraineeDE        = regexp.MustCompile(` als (?:praktik|werkstudent)`)
+	reTraineeExperienceDE = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,60}?(?:durch|aus|über|in ein\p{L}*)[^\n.;]{0,40}?(?:praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*)(?:[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*))?`)
+	reTraineePairDE       = regexp.MustCompile(`(?:praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*)[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*)[^\n.;,]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
+	reTraineeSingleDE     = regexp.MustCompile(`erfahrung\p{L}*[^\n.;,]{0,20}?(?:praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*)[^\n.;,]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
+	reTraineeSuperviseDE  = regexp.MustCompile(`(?:betreu\p{L}*|anleit\p{L}*|einarbeit\p{L}*|mentor\p{L}*|coach\p{L}*|beaufsichtig\p{L}*)[^\n.;]{0,40}?(?:praktikant(?:innen|_innen|in|_in|en\p{L}*)?\b|werkstudent\p{L}*)`)
+	reAlsTraineeDE        = regexp.MustCompile(` als (?:\p{L}+-)?(?:praktik|werkstudent)`)
 	rePartTime            = regexp.MustCompile(`\bpart[\s-]?time\b`)
 	rePartTimePolicy      = regexp.MustCompile(`\bpart[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
 	reFullTimePolicy      = regexp.MustCompile(`\bfull[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
@@ -185,71 +185,6 @@ func EmploymentType(title, description string) string {
 		return "full_time"
 	}
 	return polishEmploymentType(t, s)
-}
-
-// internshipStated reports whether the title or body names this role itself as
-// a trainee role. The title's trainee words count as they stand; in the body a
-// hit covered by a German non-role context (the "intern" adverb, or a trainee
-// word inside an experience phrase) does not count, so a regular German posting
-// whose benefits say "intern aufzusteigen" is not an internship.
-func internshipStated(t, s string) bool {
-	if reInternship.MatchString(t) || frenchTraineeTitle(t) ||
-		reTraineeTitlePL.MatchString(t) || reTraineeTitleBCS.MatchString(t) {
-		return true
-	}
-	desc := strings.TrimPrefix(s, t+"\n")
-	return traineeBodyStated(desc) || reTraineeBodyFR.MatchString(s)
-}
-
-// traineeBodyStated reports whether a trainee word in the body names this role,
-// skipping hits the German non-role phrases cover.
-func traineeBodyStated(desc string) bool {
-	hits := reInternship.FindAllStringIndex(desc, -1)
-	if len(hits) == 0 {
-		return false
-	}
-	internal := reInternInternalDE.FindAllStringIndex(desc, -1)
-	// The two experience scans run separately so their spans may overlap: in
-	// "Erfahrungen durch Praktika oder Werkstudentenjobs" the first trainee word
-	// is covered by the experience phrase and the second by the pair.
-	experience := reTraineeExperienceDE.FindAllStringIndex(desc, -1)
-	pair := reTraineePairDE.FindAllStringIndex(desc, -1)
-	single := reTraineeSingleDE.FindAllStringIndex(desc, -1)
-	// A supervision span counts only when the trainee is the supervised
-	// object: in "Du betreust Kunden als Werkstudent" the object is the
-	// customers and the trainee word names the subject's own role, so the
-	// check is whether "als" introduces a trainee word (a staff role it
-	// names, "als Teamleiter", does not give the span away).
-	var supervise [][]int
-	for _, m := range reTraineeSuperviseDE.FindAllStringIndex(desc, -1) {
-		if !reAlsTraineeDE.MatchString(desc[m[0]:m[1]]) {
-			supervise = append(supervise, m)
-		}
-	}
-	for _, m := range hits {
-		if spanCovered(m, internal) || spanCovered(m, experience) || spanCovered(m, pair) ||
-			spanCovered(m, single) || spanCovered(m, supervise) {
-			continue
-		}
-		return true
-	}
-	return false
-}
-
-// InternshipBoilerplateOnly reports whether a stored internship is carried only
-// by a trainee word the matcher no longer counts for this role: a German
-// "intern" adverb or an experience-phrase praktik*/werkstudent* mention. A
-// stored internship with no trainee word in the text at all is not boilerplate
-// — an ATS stated it and the body simply never repeats it.
-func InternshipBoilerplateOnly(title, description string) bool {
-	t, s := employmentText(title, description)
-	// EmploymentType is the whole matcher (it also reads the Polish trainee
-	// phrases internshipStated does not), so a posting it still calls an
-	// internship is not carried by the German phrases alone.
-	if internshipStated(t, s) || EmploymentType(title, description) == "internship" {
-		return false
-	}
-	return reInternship.MatchString(s)
 }
 
 // polishEmploymentType reads the Polish contract words (rePartTimePL and its siblings)
