@@ -8,6 +8,9 @@ export const PRO_PERKS: { text: string; href: string }[] = [
   { text: 'CV tailoring for each vacancy, with cover letters', href: resolve('/features/tailor') },
   { text: 'Recruiter contacts with work email on job pages', href: resolve('/features/recruiter-contacts') },
   { text: 'AI assistant', href: resolve('/features/tailor') },
-  { text: 'Chrome and Firefox extension that fills applications for you', href: resolve('/features/extension') },
+  {
+    text: 'The AI agent in the browser extension, which fills applications with you',
+    href: resolve('/features/extension'),
+  },
   { text: 'Auto-apply in the background, within a daily limit', href: resolve('/features/extension') },
 ];
