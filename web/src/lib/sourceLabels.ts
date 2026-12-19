@@ -181,6 +181,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   meincheckin: 'CHECK-IN',
   instahyre: 'Instahyre',
   hirist: 'Hirist',
+  michaelpage: 'Michael Page',
   justjoin: 'Just Join IT',
   rocketjobs: 'RocketJobs',
   iimjobs: 'iimjobs',
