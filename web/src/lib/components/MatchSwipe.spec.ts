@@ -45,7 +45,7 @@ describe('MatchSwipe', () => {
   it('shows the upgrade screen, not an error, when the plan lapsed (402)', async () => {
     meFeed.mockRejectedValue(new ApiError(402, 'The match feed needs Pro or Ultra'));
     render(MatchSwipe, { onClose: () => {} });
-    expect(await screen.findByText('Part of Pro and Ultra')).toBeTruthy();
+    expect(await screen.findByText('Part of Pro')).toBeTruthy();
     expect(screen.queryByText('Failed to load your matches.')).toBeNull();
   });
 

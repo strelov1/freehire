@@ -268,7 +268,7 @@
         >
           <img
             src="/brands/datacircle-ranked.svg"
-            alt="Ranked #1 Best Overall job postings API by Datacircle"
+            alt="Ranked #1 in Datacircle's ranking of the best full job posting APIs, the ones that return the job description"
             width="397"
             height="64"
             loading="lazy"
