@@ -53,6 +53,50 @@ func TestDeliver_FollowUp_CancelsWhenNoLongerSilent(t *testing.T) {
 	}
 }
 
+// The pre-send re-check must honour the same unconfirmed-reply guard as MATCH:
+// a follow-up matched while silent is cancelled once a reply sits unconfirmed.
+func TestDeliver_FollowUp_CancelsWhenReplyUnconfirmed(t *testing.T) {
+	chat := int64(555)
+	row := deliveryRow(KindFollowUp, "applied", 25, true, true, []string{"telegram"}, &chat, "")
+	row.HasPendingSuggestion = true
+	store := &fakeStore{due: []int64{1}, row: row}
+	notifier := &fakeNotifier{}
+	r := newRunner(store, notifier)
+
+	stats, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(notifier.sent) != 0 {
+		t.Errorf("must not send while a reply is unconfirmed, sent %v", notifier.sent)
+	}
+	if len(store.cancelled) != 1 {
+		t.Errorf("must cancel at fire, cancelled = %v", store.cancelled)
+	}
+	if stats.Cancelled != 1 {
+		t.Errorf("stats.Cancelled = %d, want 1", stats.Cancelled)
+	}
+}
+
+// Interview prep is only worth sending while the listing is still open, even
+// though the stage is still interview (settlement skips native-pending rows).
+func TestDeliver_InterviewPrep_CancelsWhenJobClosed(t *testing.T) {
+	chat := int64(555)
+	store := &fakeStore{due: []int64{1}, row: deliveryRow(KindInterviewPrep, "interview", 0, true, false, []string{"telegram"}, &chat, "")}
+	notifier := &fakeNotifier{}
+	r := newRunner(store, notifier)
+
+	if _, err := r.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(notifier.sent) != 0 {
+		t.Errorf("must not send interview prep for a closed job, sent %v", notifier.sent)
+	}
+	if len(store.cancelled) != 1 {
+		t.Errorf("must cancel at fire, cancelled = %v", store.cancelled)
+	}
+}
+
 func TestDeliver_InterviewPrep_DeliversWhileStillInterview(t *testing.T) {
 	chat := int64(555)
 	store := &fakeStore{due: []int64{1}, row: deliveryRow(KindInterviewPrep, "interview", 0, true, true, []string{"telegram"}, &chat, "")}
