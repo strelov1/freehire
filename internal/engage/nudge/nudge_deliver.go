@@ -60,7 +60,6 @@ func (r *Runner) deliverBatch(ctx context.Context, b *batch, stats *Stats) {
 	}
 }
 
-
 // deliverChannels attempts each configured channel that has a usable destination,
 // sending the whole batch as one message per channel. It reports how many messages
 // landed (a count, since email plus Telegram is two) and the last hard error; a
