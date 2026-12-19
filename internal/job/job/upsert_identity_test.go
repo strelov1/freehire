@@ -15,7 +15,7 @@ import (
 func TestResolveUpsertIdentity_RefusesAnInvalidLinkedInPosting(t *testing.T) {
 	cases := map[string]db.UpsertJobParams{
 		"http scheme":              {Source: "linkedin", URL: "http://www.linkedin.com/jobs/view/123/", ExternalID: "123"},
-		"user info":                {Source: "linkedin", URL: "https://user:pass@www.linkedin.com/jobs/view/123/", ExternalID: "123"},
+		"user info":                {Source: "linkedin", URL: "https://user@www.linkedin.com/jobs/view/123/", ExternalID: "123"},
 		"explicit port":            {Source: "linkedin", URL: "https://www.linkedin.com:8443/jobs/view/123/", ExternalID: "123"},
 		"foreign host":             {Source: "linkedin", URL: "https://evil.example/jobs/view/123/", ExternalID: "123"},
 		"linkedin.com as a prefix": {Source: "linkedin", URL: "https://linkedin.com.evil.example/jobs/view/123/", ExternalID: "123"},
