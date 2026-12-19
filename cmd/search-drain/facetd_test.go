@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -20,15 +21,17 @@ import (
 )
 
 type fakeQueue struct {
-	mu  sync.Mutex
-	ids []int64
-	err error
+	mu      sync.Mutex
+	ids     []int64
+	ctxErrs []error // ctx.Err() of each Enqueue call
+	err     error
 }
 
-func (q *fakeQueue) Enqueue(_ context.Context, ids []int64) error {
+func (q *fakeQueue) Enqueue(ctx context.Context, ids []int64) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.ids = append(q.ids, ids...)
+	q.ctxErrs = append(q.ctxErrs, ctx.Err())
 	return q.err
 }
 
@@ -115,6 +118,56 @@ func TestMirrorStopsCallingAfterFailure(t *testing.T) {
 	}
 }
 
+// A wave context whose deadline Meilisearch already spent must not fail a healthy facetd
+// write, nor the fallback enqueue after a failed one.
+func TestMirrorIgnoresSpentWaveDeadline(t *testing.T) {
+	expired := func() (context.Context, context.CancelFunc) {
+		return context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	}
+	wave := search.FacetdWrite{Upserts: []search.JobDocument{{ID: 1}}, Close: []int64{2}}
+
+	t.Run("write succeeds", func(t *testing.T) {
+		status := 200
+		c, bodies, stop := fakeFacetd(t, &status, 0)
+		defer stop()
+		q := &fakeQueue{}
+		m := &facetdMirror{client: c, queue: q, timeout: time.Second}
+		ctx, cancel := expired()
+		defer cancel()
+
+		m.Apply(ctx, wave)
+
+		if len(*bodies) != 1 || len(q.ids) != 0 || m.failures.Load() != 0 {
+			t.Fatalf("writes %d queued %v failures %d", len(*bodies), q.ids, m.failures.Load())
+		}
+	})
+
+	t.Run("enqueue after a failed write", func(t *testing.T) {
+		status := 500
+		c, _, stop := fakeFacetd(t, &status, 0)
+		defer stop()
+		q := &fakeQueue{}
+		m := &facetdMirror{client: c, queue: q, timeout: time.Second}
+		ctx, cancel := expired()
+		defer cancel()
+
+		m.Apply(ctx, wave)
+
+		slices.Sort(q.ids)
+		if !slices.Equal(q.ids, []int64{1, 2}) {
+			t.Fatalf("queued %v", q.ids)
+		}
+		if len(q.ctxErrs) == 0 {
+			t.Fatal("enqueue was not called")
+		}
+		for _, err := range q.ctxErrs {
+			if err != nil {
+				t.Fatalf("enqueue ran on a spent context: %v", err)
+			}
+		}
+	})
+}
+
 func TestMirrorUnsetMakesNoCalls(t *testing.T) {
 	var m *facetdMirror // FACETD_URL unset
 	m.Apply(context.Background(), search.FacetdWrite{Delete: []int64{1}})
@@ -162,12 +215,13 @@ func TestClassifyForFacetd(t *testing.T) {
 }
 
 type fakeRetryStore struct {
-	queued    []searchdrain.Claimed
-	jobs      []db.Job
-	completed []int64
-	failed    []int64
-	dead      []int64 // failed with maxAttempts 1: dead-lettered at once
-	claims    int
+	queued      []searchdrain.Claimed
+	jobs        []db.Job
+	completed   []int64
+	failed      []int64
+	dead        []int64 // failed with maxAttempts 1: dead-lettered at once
+	claims      int
+	failCtxErrs []error // ctx.Err() of each Fail call
 }
 
 func (s *fakeRetryStore) Claim(_ context.Context, batch, _ int) ([]searchdrain.Claimed, error) {
@@ -182,7 +236,8 @@ func (s *fakeRetryStore) Complete(_ context.Context, ids []int64) error {
 	s.completed = append(s.completed, ids...)
 	return nil
 }
-func (s *fakeRetryStore) Fail(_ context.Context, ids []int64, _ string, maxAttempts int) error {
+func (s *fakeRetryStore) Fail(ctx context.Context, ids []int64, _ string, maxAttempts int) error {
+	s.failCtxErrs = append(s.failCtxErrs, ctx.Err())
 	s.failed = append(s.failed, ids...)
 	if maxAttempts == 1 {
 		s.dead = append(s.dead, ids...)
@@ -327,6 +382,67 @@ func TestRetryPassCancelledRunDoesNotFail(t *testing.T) {
 		t.Fatalf("failed %v completed %v, want the claim left to expire", st.failed, st.completed)
 	}
 }
+
+func requireNilFailCtxErrs(t *testing.T, st *fakeRetryStore) {
+	t.Helper()
+	if len(st.failCtxErrs) == 0 {
+		t.Fatal("Fail was not called")
+	}
+	for _, err := range st.failCtxErrs {
+		if err != nil {
+			t.Fatalf("Fail ran on the ended run's context: %v", err)
+		}
+	}
+}
+
+// A job facetd rejects is dead-lettered even when the run is cancelled meanwhile.
+func TestRetryPassDeadLettersRejectedJobOnCancelledRun(t *testing.T) {
+	st, tg, r := retryFixture()
+	st.queued = st.queued[:1] // outbox 10, job 5
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	tg.reject = 5
+	tg.onWrite = cancel
+
+	r.Run(ctx, searchdrain.RunOptions{BatchSize: 10, MaxAttempts: 3})
+
+	if !slices.Equal(st.dead, []int64{10}) {
+		t.Fatalf("dead %v, want [10]", st.dead)
+	}
+	requireNilFailCtxErrs(t, st)
+}
+
+// A failed send records the attempt and releases the lease even when the run is stopped
+// between the failure and its bookkeeping. The only window there is the log call, so the
+// log writer ends the run. It swaps the global log output, so this test must not be parallel.
+func TestRetryPassRecordsFailureWhenRunEndsAfterSendFails(t *testing.T) {
+	st, tg, r := retryFixture()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	tg.write = errors.New("facetd down")
+	prev := log.Writer()
+	log.SetOutput(writerFunc(func(p []byte) (int, error) {
+		if strings.Contains(string(p), " jobs failed: ") {
+			cancel()
+		}
+		return len(p), nil
+	}))
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	r.Run(ctx, searchdrain.RunOptions{BatchSize: 10, MaxAttempts: 3})
+
+	if ctx.Err() == nil {
+		t.Fatal("the run was not ended by the failure log")
+	}
+	if !slices.Equal(st.failed, []int64{10, 11, 12}) {
+		t.Fatalf("failed %v, want [10 11 12]", st.failed)
+	}
+	requireNilFailCtxErrs(t, st)
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 
 func TestRetryPassHonoursStopAndMaxPerRun(t *testing.T) {
 	st, tg, r := retryFixture()
