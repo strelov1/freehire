@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/meilisearch/meilisearch-go"
 )
 
 // fakeDeleteStore is the deletion queue in memory: entries are handed out once per Claim
@@ -61,10 +63,24 @@ type fakeDeleter struct {
 	// successful per-item fallback is expressible.
 	failFirstN int
 	calls      int
+	// blockFromCall (1-based, 0 = off) makes that call and every later one hang until its
+	// context ends, so a batch can fail first and the per-item call then outrun CallTimeout.
+	blockFromCall int
+	// callErr, when set, supplies the error for call n (nil = fall through to the other fields).
+	callErr func(call int) error
 }
 
 func (d *fakeDeleter) DeleteBatch(ctx context.Context, jobIDs []int64) error {
 	d.calls++
+	if d.blockFromCall > 0 && d.calls >= d.blockFromCall {
+		<-ctx.Done()
+		return errors.New("meilisearch: communication error")
+	}
+	if d.callErr != nil {
+		if err := d.callErr(d.calls); err != nil {
+			return err
+		}
+	}
 	if d.delay > 0 {
 		select {
 		case <-time.After(d.delay):
@@ -250,5 +266,104 @@ func TestDeletionRunnerLeavesUnpreparedWaveForRetry(t *testing.T) {
 	}
 	if deleter.calls != 1 || len(store.failed) != 0 || len(store.completed) != 0 || stats.Deleted != 0 {
 		t.Fatalf("unprepared wave was retried per item: calls=%d failures=%v completed=%v stats=%+v", deleter.calls, store.failed, store.completed, stats)
+	}
+}
+
+// The wave failed for an ordinary reason and falls back per item; the per-item call then hits
+// CallTimeout. The entry is not at fault, so no attempt is charged.
+func TestDeletionRunnerDoesNotChargeAnAttemptWhenThePerItemCallTimesOut(t *testing.T) {
+	store := newFakeDeleteStore(60, 61)
+	deleter := &fakeDeleter{failFirstN: 1, blockFromCall: 2}
+	opt := deleteOptions()
+	opt.CallTimeout = 20 * time.Millisecond
+
+	stats, err := DeletionRunner{Store: store, Deleter: deleter}.Run(context.Background(), opt)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if deleter.calls != 3 {
+		t.Fatalf("deleter called %d times, want 3 (the wave, then each item) — the per-item path was not reached",
+			deleter.calls)
+	}
+	if len(store.failed) != 0 {
+		t.Errorf("recorded failures %v, want none — an abandoned call must not spend the attempt budget", store.failed)
+	}
+	if stats.Failed != 0 || stats.DeadLettered != 0 {
+		t.Errorf("stats = %+v, want no failures", stats)
+	}
+}
+
+// The wave fails for an ordinary reason, then the per-item call reports ErrSkipWave (the removal
+// could not be prepared). That says nothing about the entry, so no attempt is charged.
+func TestDeletionRunnerDoesNotChargeAnAttemptWhenThePerItemCallIsSkipped(t *testing.T) {
+	store := newFakeDeleteStore(70, 71)
+	deleter := &fakeDeleter{callErr: func(call int) error {
+		if call == 1 {
+			return errors.New("index unavailable")
+		}
+		return ErrSkipWave
+	}}
+
+	stats, err := DeletionRunner{Store: store, Deleter: deleter}.Run(context.Background(), deleteOptions())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if deleter.calls != 3 {
+		t.Fatalf("deleter called %d times, want 3 (the wave, then each item)", deleter.calls)
+	}
+	if len(store.failed) != 0 {
+		t.Errorf("recorded failures %v, want none — an unpreparable removal is not the entry's fault", store.failed)
+	}
+	if stats.Failed != 0 || stats.DeadLettered != 0 {
+		t.Errorf("stats = %+v, want no failures", stats)
+	}
+}
+
+// failErrDeleteStore reports a dead letter whose bookkeeping failed.
+type failErrDeleteStore struct{ *fakeDeleteStore }
+
+func (s failErrDeleteStore) Fail(ctx context.Context, outboxID int64, errMsg string, maxAttempts int) (bool, error) {
+	_, _ = s.fakeDeleteStore.Fail(ctx, outboxID, errMsg, maxAttempts)
+	return true, errors.New("connection reset")
+}
+
+// One outcome per entry: a dead letter whose bookkeeping failed counts as failed, not dead.
+func TestDeletionRunnerCountsAFailWhoseBookkeepingFailedAsFailedNotDead(t *testing.T) {
+	store := newFakeDeleteStore(80)
+	deleter := &fakeDeleter{err: errors.New("document rejected")}
+
+	stats, err := DeletionRunner{Store: failErrDeleteStore{store}, Deleter: deleter}.Run(context.Background(), deleteOptions())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if stats.Failed != 1 || stats.DeadLettered != 0 {
+		t.Errorf("stats = %+v, want Failed=1 DeadLettered=0", stats)
+	}
+}
+
+// The wave fails for an ordinary reason, then the engine becomes unreachable during the per-item
+// fallback. The removal is not at fault, and a dead-lettered removal would leave a private or
+// deleted job in the public index.
+func TestDeletionRunnerDoesNotChargeAnAttemptWhenThePerItemCallMeetsAnOutage(t *testing.T) {
+	store := newFakeDeleteStore(90, 91)
+	deleter := &fakeDeleter{callErr: func(call int) error {
+		if call == 1 {
+			return errors.New("document rejected")
+		}
+		return &meilisearch.Error{ErrCode: meilisearch.CommunicationError}
+	}}
+
+	stats, err := DeletionRunner{Store: store, Deleter: deleter}.Run(context.Background(), deleteOptions())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if deleter.calls != 3 {
+		t.Fatalf("deleter called %d times, want 3 (the wave, then each item)", deleter.calls)
+	}
+	if len(store.failed) != 0 {
+		t.Errorf("recorded failures %v, want none — an unreachable engine is not the entry's fault", store.failed)
+	}
+	if stats.Failed != 0 || stats.DeadLettered != 0 {
+		t.Errorf("stats = %+v, want no failures", stats)
 	}
 }
