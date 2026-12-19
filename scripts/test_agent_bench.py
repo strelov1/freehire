@@ -3,7 +3,6 @@
 import json
 import runpy
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -76,14 +75,10 @@ class AgentBenchTest(unittest.TestCase):
 
     def test_verify_and_evaluate_with_python_check(self):
         bundle = self.repo / "bundle"
-        HELPER["prepare"](self.repo, self.fix, bundle)
-        # The fixture has no heavy.sh; point the checks at plain unittest.
-        meta_path = bundle / "meta.json"
-        meta = json.loads(meta_path.read_text())
-        check = [sys.executable, "-B", "-m", "unittest", "pkg.test_calc", "-v"]
-        meta["check"] = check
-        meta["package_check"] = check
-        meta_path.write_text(json.dumps(meta, indent=2) + "\n")
+        prepared = HELPER["prepare"](self.repo, self.fix, bundle)
+        # The generated command must run the fixture tests unmodified.
+        self.assertEqual(prepared["check"][-1], "pkg.test_calc")
+        self.assertIn("-m", prepared["check"])
         result = HELPER["verify"](self.repo, bundle)
         self.assertTrue(result["sound"], result)
         good = HELPER["diff_text"](self.repo, self.base, self.fix, ["pkg/calc.py"])
@@ -96,6 +91,16 @@ class AgentBenchTest(unittest.TestCase):
         empty.write_text("")
         refused = HELPER["evaluate"](self.repo, bundle, empty)
         self.assertFalse(refused["pass"], refused)
+        outside = self.repo / "outside.patch"
+        outside.write_text(
+            good
+            + "diff --git a/outside.txt b/outside.txt\n"
+            + "new file mode 100644\n"
+            + "--- /dev/null\n+++ b/outside.txt\n@@ -0,0 +1 @@\n+extra\n"
+        )
+        judged = HELPER["evaluate"](self.repo, bundle, outside)
+        self.assertFalse(judged["pass"], judged)
+        self.assertEqual(judged["out_of_scope"], ["outside.txt"])
 
 
 if __name__ == "__main__":

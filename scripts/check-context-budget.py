@@ -62,6 +62,8 @@ def main():
     if args.max_bytes < 1:
         parser.error("--max-bytes must be a positive integer")
     root = args.root.resolve()
+    if not root.is_dir():
+        parser.error(f"--root is not a directory: {root}")
     rows = collect(root)
     over = [row for row in rows if row["chain_bytes"] > args.max_bytes]
     print(f"{len(rows)} instruction files; budget {args.max_bytes} bytes "

@@ -106,6 +106,15 @@ class AgentContextTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing symbol"):
             list(HELPER["context"](self.root, Path("web/src/lib/calc.ts"), "absent"))
 
+    def test_method_signature_is_not_a_call(self):
+        _, decls = HELPER["parse_source"](
+            self.path,
+            "package fixture\nfunc (B) Do() {}\nfunc use() { var b B; b.Do() }\n",
+        )
+        by_name = {decl.names[0]: decl for decl in decls}
+        self.assertNotIn("Do", by_name["Do"].calls)
+        self.assertIn("Do", by_name["use"].calls)
+
     def test_real_example_and_invalid_budgets(self):
         command = [
             sys.executable,

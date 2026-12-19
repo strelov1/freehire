@@ -31,6 +31,19 @@ class ContextBudgetTest(unittest.TestCase):
         root_row = next(r for r in rows if r["path"] == "AGENTS.md")
         self.assertEqual(root_row["depth"], 1)
 
+    def test_invalid_root_fails(self):
+        import subprocess
+        import sys
+
+        for target in (self.root / "missing", self.root / "AGENTS.md"):
+            with self.subTest(target=target):
+                result = subprocess.run(
+                    [sys.executable, str(SCRIPT), "--root", str(target)],
+                    capture_output=True,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(b"not a directory", result.stderr)
+
     def test_skips_vendored_trees(self):
         vendored = self.root / "node_modules" / "dep"
         vendored.mkdir(parents=True)

@@ -117,6 +117,19 @@ def test_names(patch):
     return sorted(names)
 
 
+def python_check(test):
+    # scripts/ tests carry their own runner, as in CI; package tests need
+    # unittest so their package imports resolve.
+    if test.startswith("scripts/"):
+        return [sys.executable, "-B", test]
+    module = test.removesuffix(".py").replace("/", ".")
+    return [sys.executable, "-B", "-m", "unittest", module]
+
+
+def web_relative(test):
+    return test[len("web/"):] if test.startswith("web/") else test
+
+
 def focused_check(info, names):
     package = info["package"]
     if any(p.endswith(".go") for p in info["tests"]):
@@ -125,16 +138,27 @@ def focused_check(info, names):
             command += ["-run", f"^({'|'.join(names)})$"]
         return [*command, "-count=1"]
     if any(p.endswith((".test.ts", ".spec.ts")) for p in info["tests"]):
-        test = info["tests"][0]
-        relative = test[len("web/"):] if test.startswith("web/") else test
-        return ["pnpm", "--dir", "web", "exec", "vitest", "run", relative]
-    return [sys.executable, "-B", info["tests"][0]]
+        return ["pnpm", "--dir", "web", "exec", "vitest", "run", web_relative(info["tests"][0])]
+    return python_check(info["tests"][0])
 
 
 def package_check(info):
+    checks = package_checks(info)
+    return checks[0]
+
+
+def package_checks(info):
+    """Run every test in the bundle's package, not only the focused file."""
     if any(p.endswith(".go") for p in info["tests"]):
-        return ["sh", "scripts/heavy.sh", "go", "test", f"./{info['package']}", "-count=1"]
-    return focused_check(info, [])
+        return [["sh", "scripts/heavy.sh", "go", "test", f"./{info['package']}", "-count=1"]]
+    if any(p.endswith((".test.ts", ".spec.ts")) for p in info["tests"]):
+        return [
+            [
+                "pnpm", "--dir", "web", "exec", "vitest", "run",
+                *[web_relative(test) for test in info["tests"]],
+            ]
+        ]
+    return [python_check(test) for test in info["tests"]]
 
 
 def changed_symbols(repo, base, commit, sources):
@@ -183,6 +207,7 @@ def prepare(repo, commit, out):
             "withheld_tests": names,
             "check": check,
             "package_check": package_check(info),
+            "package_checks": package_checks(info),
             "full_file_bytes": full_bytes,
         }
     )
@@ -273,9 +298,10 @@ def verify(repo, bundle):
         code, tail = run_check(tree, meta["check"])
         if code != 0:
             return {"sound": False, "stage": "fix-should-pass", "detail": tail}
-        code, tail = run_check(tree, meta["package_check"])
-        if code != 0:
-            return {"sound": False, "stage": "package-should-pass", "detail": tail}
+        for command in meta.get("package_checks", [meta["package_check"]]):
+            code, tail = run_check(tree, command)
+            if code != 0:
+                return {"sound": False, "stage": "package-should-pass", "detail": tail}
     return {"sound": True, "fix": meta["fix"], "base": meta["base"]}
 
 
@@ -287,7 +313,11 @@ def evaluate(repo, bundle, candidate_patch):
         ok, error = apply_patch(tree, patch_text)
         if not ok:
             return {"pass": False, "stage": "apply-candidate", "detail": error}
-        changed = git(tree, "diff", "--name-only").stdout.split()
+        changed = sorted(
+            set(git(tree, "diff", "--name-only").stdout.split())
+            | set(git(tree, "ls-files", "--others", "-z").stdout.split("\0"))
+            - {""}
+        )
         allowed = set(meta["sources"])
         touched_tests = [p for p in changed if is_test_file(p)]
         out_of_scope = [p for p in changed if p not in allowed and p not in meta["tests"]]
@@ -310,7 +340,10 @@ def evaluate(repo, bundle, candidate_patch):
             "detail": tail,
         }
         if code == 0:
-            code, tail = run_check(tree, meta["package_check"])
+            for command in meta.get("package_checks", [meta["package_check"]]):
+                code, tail = run_check(tree, command)
+                if code != 0:
+                    break
             result["pass"] = code == 0 and not out_of_scope
             result["stage"] = "package-check" if code == 0 else "package-check-failed"
             result["detail"] = tail

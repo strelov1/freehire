@@ -30,10 +30,15 @@ class Declaration:
 
     @cached_property
     def calls(self):
+        # A func signature names the declaration, not a call: only scan its body.
+        start = 0
+        if self.tokens[:1] == ["func"] and "{" in self.tokens:
+            start = self.tokens.index("{")
         return {
             token
             for index, token in enumerate(self.tokens[:-1])
-            if self.tokens[index + 1] == "("
+            if index >= start
+            and self.tokens[index + 1] == "("
             and (token.isidentifier() or token[:1] == "$")
         }
 
@@ -60,7 +65,8 @@ def source_file(root, path):
         raise ValueError(f"generated output: {relative}")
     with resolved.open(encoding="utf-8", newline="") as stream:
         source = stream.read()
-    if GENERATED.search(source):
+    header = source.split("\npackage ", 1)[0]
+    if GENERATED.search(header):
         raise ValueError(f"generated output: {relative}")
     return relative, source
 
@@ -194,7 +200,12 @@ def web_block(text, start):
     # A destructured parameter list or return type can precede the body.
     ahead = text.find("{", end)
     stop = text.find(";", end)
-    if ahead != -1 and (stop == -1 or ahead < stop) and ahead - end < 120:
+    if (
+        ahead != -1
+        and (stop == -1 or ahead < stop)
+        and ahead - end < 120
+        and not WEB_DECLARATION.search(text, end, ahead)
+    ):
         end = balanced_end(text, ahead)
     tail = text[end : end + 8].lstrip()
     if tail.startswith(";"):
