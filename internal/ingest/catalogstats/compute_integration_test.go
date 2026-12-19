@@ -10,10 +10,12 @@ package catalogstats
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
@@ -80,6 +82,15 @@ func TestComputeCountsOnlyThePaginatedSet(t *testing.T) {
 		t.Fatalf("mark private: %v", err)
 	}
 
+	// The per-source snapshot names a source with postings but no adapter; the source
+	// count must include it, since /sources lists it.
+	if _, err := pool.Exec(ctx, "TRUNCATE source_stats"); err != nil {
+		t.Fatalf("truncate source_stats: %v", err)
+	}
+	if err := q.InsertSourceStat(ctx, db.InsertSourceStatParams{Source: "telegram", OpenJobs: 3, MeasuredAt: pgconv.Instant(time.Now())}); err != nil {
+		t.Fatalf("seed source_stats: %v", err)
+	}
+
 	got, err := Compute(ctx, q, 7, 2)
 	if err != nil {
 		t.Fatalf("Compute: %v", err)
@@ -98,9 +109,9 @@ func TestComputeCountsOnlyThePaginatedSet(t *testing.T) {
 	if got.UniqueOpenJobs != 2 {
 		t.Errorf("UniqueOpenJobs = %d, want the 2 passed in", got.UniqueOpenJobs)
 	}
-	if got.Sources != Sources() || got.ATSPlatforms != ATSPlatforms() {
-		t.Errorf("Sources/ATSPlatforms = %d/%d, want the registry-derived %d/%d",
-			got.Sources, got.ATSPlatforms, Sources(), ATSPlatforms())
+	if wantSources, wantATS := Reach([]string{"telegram"}); got.Sources != wantSources || got.ATSPlatforms != wantATS {
+		t.Errorf("Sources/ATSPlatforms = %d/%d, want %d/%d — the registry plus the telegram "+
+			"row of the per-source snapshot, as /sources lists them", got.Sources, got.ATSPlatforms, wantSources, wantATS)
 	}
 	if got.ComputedAt.IsZero() {
 		t.Error("ComputedAt is zero — consumers cannot tell how stale a snapshot is")

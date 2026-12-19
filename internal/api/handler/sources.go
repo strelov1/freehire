@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
-	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/ingest/sourcestats"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -88,14 +87,11 @@ func buildSourceEntries(reg map[string]sources.Source, health []db.ProviderHealt
 	}
 
 	// The same Union the rollup builds its snapshot from, so the endpoint and the worker agree
-	// on which sources exist. Re-derived here rather than taken from the snapshot, which may
-	// not have run yet: listing every adapter with absent figures beats listing nothing until
-	// a cron fires.
-	adapters := make([]string, 0, len(reg))
-	for name := range reg {
-		adapters = append(adapters, vocab.SourceFamilyOf(name))
-	}
-	names := sourcestats.Union(adapters, slices.Collect(maps.Keys(bySnapshot)))
+	// on which sources exist, and the list catalogstats counts, so the source figure other
+	// pages quote is the number of entries here. Re-derived here rather than taken from the
+	// snapshot, which may not have run yet: listing every adapter with absent figures beats
+	// listing nothing until a cron fires.
+	names := sourcestats.Listed(slices.Collect(maps.Keys(reg)), slices.Collect(maps.Keys(bySnapshot)))
 
 	entries := make([]apigen.SourceEntry, 0, len(names))
 	for _, name := range names {

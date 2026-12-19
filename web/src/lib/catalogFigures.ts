@@ -7,7 +7,7 @@
 export const CATALOG_FALLBACK = {
   jobs: '8.2M+',
   companies: '1M+',
-  sources: '480+',
+  sources: '450+',
   atsPlatforms: '180+',
 } as const;
 

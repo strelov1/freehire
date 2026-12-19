@@ -9,6 +9,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
+	"github.com/strelov1/freehire/internal/ingest/catalogstats"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
@@ -40,6 +41,29 @@ func TestBuildSourceEntriesClassifiesByTheAdapterRegistry(t *testing.T) {
 	}
 	if string(got["adzuna"].Kind) != string(sources.KindAggregator) {
 		t.Errorf("adzuna kind = %q, want %q", got["adzuna"].Kind, sources.KindAggregator)
+	}
+}
+
+// The source and ATS figures /about and /open quote (catalogstats.Reach) are counts of
+// these entries, so a reader can check either one on /sources.
+func TestBuildSourceEntriesMatchesThePublishedFigures(t *testing.T) {
+	snap := []db.ListSourceStatsRow{
+		{Source: "telegram", OpenJobs: 3, MeasuredAt: ts(sourcesNow)},
+		{Source: "whatjobs-de", OpenJobs: 2, MeasuredAt: ts(sourcesNow)},
+	}
+
+	entries := buildSourceEntries(sources.Taxonomy(), nil, snap, sourcesNow)
+
+	ats := 0
+	for _, e := range entries {
+		if string(e.Kind) == string(sources.KindATS) {
+			ats++
+		}
+	}
+	wantSources, wantATS := catalogstats.Reach([]string{"telegram", "whatjobs-de"})
+	if len(entries) != wantSources || ats != wantATS {
+		t.Errorf("/sources lists %d entries, %d of kind ATS; the published figures say %d and %d",
+			len(entries), ats, wantSources, wantATS)
 	}
 }
 

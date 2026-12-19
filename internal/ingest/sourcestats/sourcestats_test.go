@@ -1,6 +1,7 @@
 package sourcestats
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -169,5 +170,16 @@ func TestRowsCarriesTheQualityCounts(t *testing.T) {
 	if got.MissingWorkModeJobs != 1 || got.MissingGeoJobs != 2 || got.MissingCompanyJobs != 3 ||
 		got.Unseen7dJobs != 4 || got.PostedOver60dJobs != 5 {
 		t.Errorf("quality counts not carried through: %+v", got)
+	}
+}
+
+// /sources lists one entry per source family, so WhatJobs' per-country adapters fold into
+// one whether the registry or the snapshot names them, and a source only the snapshot
+// knows is listed too.
+func TestListedFoldsFamiliesAndAddsSnapshotSources(t *testing.T) {
+	got := Listed([]string{"greenhouse", "whatjobs-de", "whatjobs-at"}, []string{"whatjobs-au", "telegram", "greenhouse"})
+
+	if want := []string{"greenhouse", "telegram", "whatjobs"}; !slices.Equal(got, want) {
+		t.Errorf("Listed = %v, want %v", got, want)
 	}
 }
