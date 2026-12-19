@@ -48,4 +48,17 @@ describe('pinScope', () => {
     expect(p.get('countries_exclude')).toBe('us,ca');
     expect(p.getAll('countries_exclude')).toHaveLength(1);
   });
+
+  // The API resolves skill aliases to canonical tags, so `golang` beside a `go` pin
+  // names the pinned value itself — alone or in a repeated parameter.
+  it('drops a skill exclusion that is an alias of the pinned skill', () => {
+    expect(pinScope(new URLSearchParams('skills_exclude=golang,rust'), { skills: 'go' }).get('skills_exclude')).toBe(
+      'rust',
+    );
+    expect(
+      pinScope(new URLSearchParams('skills_exclude=rust&skills_exclude=golang'), { skills: 'go' }).get(
+        'skills_exclude',
+      ),
+    ).toBe('rust');
+  });
 });
