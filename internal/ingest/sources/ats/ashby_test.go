@@ -369,8 +369,8 @@ func TestAshbyHostedSiteCancellation(t *testing.T) {
 	defer cancel()
 	fake := &ashbyTestHTTP{listing: fakeHTTP{body: ashbyHostedListing}, cancel: cancel, rootErr: context.Canceled}
 	jobs, err := NewAshby(fake).Fetch(ctx, kit.CompanyEntry{Board: "acme"})
-	if !errors.Is(err, context.Canceled) || len(jobs) != 0 {
-		t.Fatalf("canceled probe returned %d jobs, err = %v", len(jobs), err)
+	if err != nil || len(jobs) != 3 || len(fake.roots) != 1 {
+		t.Fatalf("canceled probe returned %d jobs, err = %v, roots = %v", len(jobs), err, fake.roots)
 	}
 }
 

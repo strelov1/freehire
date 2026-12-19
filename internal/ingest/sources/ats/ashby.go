@@ -60,10 +60,10 @@ func (a ashby) Fetch(ctx context.Context, e kit.CompanyEntry) ([]kit.Job, error)
 		board = e.Board
 	}
 	if client, ok := a.http.(ashbyHTTP); ok && ashbyHostedOnly(board, resp.Jobs) {
+		// A probe the fetch context ends is inconclusive: the listing above is complete, and the
+		// pipeline reads a fetch whose context ended as cut short. A context error never matches
+		// *kit.StatusError, so it cannot report the board gone.
 		_, err := client.GetHTML(ctx, "https://jobs.ashbyhq.com/"+url.PathEscape(board))
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
 		var status *kit.StatusError
 		if errors.As(err, &status) && status.Code == http.StatusNotFound && !status.Challenge {
 			return nil, fmt.Errorf("ashby: board %s hosted site returned 404: %w", e.Board, kit.ErrBoardGone)
