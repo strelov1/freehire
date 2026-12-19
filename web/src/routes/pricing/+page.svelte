@@ -42,7 +42,7 @@
   // The search result's snippet quotes the price checkout charges, like the headline, or
   // none at all when the plans could not be read.
   const description = $derived(
-    `For job seekers: search, alerts, tracking, the inbox and agent access over MCP are free; Pro adds CV tailoring, the AI assistant, the extension that fills applications and background auto-apply${monthly ? ` for ${money(monthly)} a month` : ''}. For builders: the Jobs API licenses the catalogue for your product at a flat monthly price.`,
+    `For job seekers: search, alerts, tracking, the inbox and agent access over MCP are free; Pro adds CV tailoring, the AI assistant, the AI agent in the browser extension and background auto-apply${monthly ? ` for ${money(monthly)} a month` : ''}. For builders: the Jobs API licenses the catalogue for your product at a flat monthly price.`,
   );
 
   // What one tier's allowance reads as. `unlimited` makes the number a fair-use guard rather
@@ -99,8 +99,12 @@
     { text: 'Daily saved-search alerts by email, Telegram and push', href: resolve('/features/notifications') },
     { text: 'Application tracking board', href: resolve('/features/tracking') },
     { text: 'Inbox that sorts employer replies into your applications', href: resolve('/features/inbox') },
-    { text: 'Ghost-job warnings on every posting', href: resolve('/features/ghost-jobs') },
+    {
+      text: 'Every posting checked, with a ghost-job warning when it looks stale or reposted',
+      href: resolve('/features/ghost-jobs'),
+    },
     { text: 'Search from ChatGPT, Claude or any agent over MCP, and the CLI', href: resolve('/mcp') },
+    { text: 'Browser extension with match scores and basic autofill', href: resolve('/features/extension') },
     { text: 'Anonymous employee referrals', href: resolve('/features/referrals') },
   ];
 

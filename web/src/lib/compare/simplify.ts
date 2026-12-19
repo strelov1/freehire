@@ -49,11 +49,11 @@ export const simplify: Rival = {
   differences: (t) => [
     {
       title: 'Who presses Submit',
-      body: "Simplify's free Copilot fills the form and you submit it; Autopilot submits without a review step. freehire's extension also fills the form and stops before Submit, but it is part of Pro. freehire's auto-apply submits only the jobs you queue, and only when it knows every required answer. Otherwise it asks you. A setting makes it wait for your approval on every application.",
+      body: "Simplify's free Copilot fills the form and you submit it; Autopilot submits without a review step. freehire's extension also fills the form and stops before Submit, but for free it fills only standard fields such as name, email and phone; its AI agent, which fills the rest, is part of Pro. freehire's auto-apply submits only the jobs you queue, and only when it knows every required answer. Otherwise it asks you. A setting makes it wait for your approval on every application.",
     },
     {
       title: 'Price',
-      body: `Simplify+ is $19.99 a week, $39.99 a month or $89.99 every three months. freehire Pro is ${t.proPrices}, and it includes CV tailoring, cover letters, the autofill extension and auto-apply.`,
+      body: `Simplify+ is $19.99 a week, $39.99 a month or $89.99 every three months. freehire Pro is ${t.proPrices}, and it includes CV tailoring, cover letters, the extension's AI agent that fills forms, and auto-apply.`,
     },
     {
       title: 'How many applications',
@@ -67,7 +67,7 @@ export const simplify: Rival = {
   rivalBetter: [
     {
       title: 'Free autofill',
-      body: "Copilot fills application forms on 100+ job sites without a paid plan. freehire's extension needs Pro.",
+      body: "Copilot fills application forms on 100+ job sites without a paid plan. freehire's extension fills only standard fields such as name, email and phone for free; its AI agent, which fills the rest of the form, needs Pro.",
     },
     {
       title: 'More auto-apply volume',
@@ -88,7 +88,7 @@ export const simplify: Rival = {
     },
     {
       question: 'What is a cheaper alternative to Simplify+?',
-      answer: `freehire Pro, which is ${t.proPrices}. It adds CV tailoring, cover letters, an autofill extension and auto-apply on supported forms, and freehire's search, alerts and tracker are free.`,
+      answer: `freehire Pro, which is ${t.proPrices}. It adds CV tailoring, cover letters, the extension's AI agent that fills forms, and auto-apply on supported forms, and freehire's search, alerts and tracker are free.`,
     },
     {
       question: 'Does Simplify Autopilot submit applications without asking?',

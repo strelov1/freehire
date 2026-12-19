@@ -41,7 +41,7 @@
 
 <!-- Datacircle's ranking and our sponsor, side by side. Byteful's link is their own,
      UTM tags included, as they asked for it. -->
-<a href="https://datacircle.dev/best-full-job-posting-api"><img src="docs/assets/readme-datacircle.svg" alt="Freehire ranked #1 for job postings APIs by Datacircle in November 2026" width="250" height="54"></a>
+<a href="https://datacircle.dev/best-full-job-posting-api"><img src="docs/assets/readme-datacircle.svg" alt="Freehire ranked #1 in Datacircle's ranking of the best full job posting APIs, November 2026" width="250" height="54"></a>
 <a href="https://byteful.com/?utm_source=github&amp;utm_medium=github-sponsor&amp;utm_campaign=freehire_github_sponsorship"><img src="docs/assets/readme-byteful.svg" alt="Sponsored by Byteful: ethical proxies. Code FREEHIRE10 for 10% off residential proxies" width="250" height="54"></a>
 
 <br>
@@ -91,7 +91,7 @@ ChatGPT, Claude or any agent over MCP.
 
 - **CV tailoring for each vacancy**, with a cover letter — it invents nothing
 - **The AI assistant**, unlimited
-- **The browser extension fills application forms** for you
+- **The browser extension's AI agent fills application forms** for you
 - **Auto-apply in the background**, within a daily limit
 
 Cancel any time; not what you expected — email within 14 days for a refund.
