@@ -66,10 +66,15 @@ func DegreeOptional(description string) bool {
 // reTraineeExperienceDE or reTraineePairDE does not count. The experience
 // phrases need their connective ("Erfahrungen durch/aus Praktika", "im Rahmen
 // eines Praktikums") or a requirement marker ("Praktika oder
-// Werkstudentenjobs sind ein Plus"): experience a posting promises the trainee
-// will gain ("Du sammelst Erfahrung als Werkstudent") is the role itself, and
-// a pair stated as the employment type ("Beschäftigungsart: Praktikum oder
-// Werkstudententätigkeit") is an offer, not an experience list. The stems
+// Werkstudentenjobs sind ein Plus", "Erfahrung als Werkstudent ist von
+// Vorteil"): experience a posting promises the trainee will gain ("Du sammelst
+// Erfahrung als Werkstudent") is the role itself, and a pair stated as the
+// employment type ("Beschäftigungsart: Praktikum oder Werkstudententätigkeit")
+// is an offer, not an experience list. Supervising trainees is a staff duty,
+// not a trainee role either ("Du betreust unsere Praktikanten"), so a
+// supervision verb before a trainee-person word covers that hit; the program
+// word itself (Praktikum) is never supervision, so "Praktikum mit Betreuung"
+// stays an offer. The stems
 // cover the inflections a German posting actually uses (Praktikum, Praktika,
 // Praktikant/in, Werkstudent/in, Werkstudentenjobs); "Praktiker" (a
 // practitioner), "praktisch" (practical) and "praktikabel" (feasible) are
@@ -79,6 +84,8 @@ var (
 	reInternInternalDE    = regexp.MustCompile(`\bintern[ \t]+(?:und|wie|oder)[ \t]+extern\b|\bintern[ \t]+als[ \t]+auch\b|\bintern[ \t]+(?:\p{L}+zu\p{L}+|zu[ \t]+\p{L}+)`)
 	reTraineeExperienceDE = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,60}?(?:durch|aus|über|im rahmen|in ein\p{L}*)[^\n.;]{0,40}?(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)(?:[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*))?`)
 	reTraineePairDE       = regexp.MustCompile(`(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)[^\n.;]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
+	reTraineeSingleDE     = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,20}?(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)[^\n.;]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
+	reTraineeSuperviseDE  = regexp.MustCompile(`(?:betreu\p{L}*|anleit\p{L}*|einarbeit\p{L}*|mentor\p{L}*|coach\p{L}*|beaufsichtig\p{L}*)[^\n.;]{0,40}?(?:praktikant\p{L}*|werkstudent\p{L}*)`)
 	rePartTime            = regexp.MustCompile(`\bpart[\s-]?time\b`)
 	rePartTimePolicy      = regexp.MustCompile(`\bpart[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
 	reFullTimePolicy      = regexp.MustCompile(`\bfull[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
@@ -204,8 +211,11 @@ func traineeBodyStated(desc string) bool {
 	// is covered by the experience phrase and the second by the pair.
 	experience := reTraineeExperienceDE.FindAllStringIndex(desc, -1)
 	pair := reTraineePairDE.FindAllStringIndex(desc, -1)
+	single := reTraineeSingleDE.FindAllStringIndex(desc, -1)
+	supervise := reTraineeSuperviseDE.FindAllStringIndex(desc, -1)
 	for _, m := range hits {
-		if spanCovered(m, internal) || spanCovered(m, experience) || spanCovered(m, pair) {
+		if spanCovered(m, internal) || spanCovered(m, experience) || spanCovered(m, pair) ||
+			spanCovered(m, single) || spanCovered(m, supervise) {
 			continue
 		}
 		return true
