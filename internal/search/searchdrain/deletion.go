@@ -7,6 +7,7 @@ import (
 	"log"
 
 	"github.com/strelov1/freehire/internal/platform/outbox"
+	"github.com/strelov1/freehire/internal/search/search"
 )
 
 // DeletionStore is the persistence the deletion runner needs: Store's lease/retry shape minus Jobs and Reap.
@@ -119,7 +120,9 @@ func (rn *deletionRun) processBatch(ctx context.Context, entries []Claimed) {
 		return
 	}
 
-	if errors.Is(err, ErrSkipWave) {
+	// An unreachable engine is not a per-document defect either. A dead-lettered removal leaves a
+	// private or deleted job in the public index, and nothing re-queues a job that is gone.
+	if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
 		log.Printf("search-drain: deletion wave of %d left claimed for lease-expiry retry: %v", len(entries), err)
 		return
 	}
@@ -141,7 +144,7 @@ func (rn *deletionRun) processOne(ctx context.Context, entry Claimed) {
 				entry.JobID, ctxErr, err)
 			return
 		}
-		if errors.Is(err, ErrSkipWave) {
+		if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
 			log.Printf("search-drain: deletion for job %d left claimed for lease-expiry retry: %v", entry.JobID, err)
 			return
 		}
