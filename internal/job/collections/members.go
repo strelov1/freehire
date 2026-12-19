@@ -103,6 +103,13 @@ var easternRootsData []byte
 //go:embed indian_roots.txt
 var indianRootsData []byte
 
+// talentNetworksData is the same shape for the talent-networks collection (see
+// TalentNetworks). Which companies run a talent network is our own call, so it is
+// embedded too.
+//
+//go:embed talent_networks.txt
+var talentNetworksData []byte
+
 // MaxLoggedUnmatched bounds the unmatched entries a hand list reports by name, so a
 // mis-edited list cannot flood a run's output.
 const MaxLoggedUnmatched = 50
