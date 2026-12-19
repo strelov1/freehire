@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { countryLabel } from '#lib/facets.js';
 import { countryFromSlug, countrySlug } from '#lib/countrySlugs.js';
+import { pinScope } from '#lib/feedScope.js';
 import { pageExists, pageOffset, pageWithinWindow, parsePage } from '#lib/pagination.js';
 import {
   categoryFromSlug,
@@ -70,8 +71,7 @@ export const load: PageServerLoad = async ({ params, url, fetch, setHeaders }) =
   // The feed starts from the visitor's filters, then pins the scope on top (scope
   // wins) — the company/collection pattern, so a shared filtered URL server-renders
   // the list it shows rather than the unfiltered one.
-  const feedFacets = new URLSearchParams(url.searchParams);
-  for (const [key, value] of Object.entries(scope)) feedFacets.set(key, value);
+  const feedFacets = pinScope(new URLSearchParams(url.searchParams), scope);
   feedFacets.delete('page');
 
   const pageNumber = parsePage(url.searchParams);

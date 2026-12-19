@@ -35,7 +35,8 @@ export type FilterCollectionGroup =
   | 'city'
   | 'job-type'
   | 'company-type'
-  | 'ai';
+  | 'ai'
+  | 'source';
 
 export const FILTER_COLLECTIONS: FilterCollection[] = [
   {
@@ -616,5 +617,19 @@ export const FILTER_COLLECTIONS: FilterCollection[] = [
     title: 'AI Infrastructure',
     description: 'Open DevOps and infrastructure roles on AI systems.',
     params: { ai_archetype: 'devops_infra_engineer' },
+  },
+  // Source landings: where a posting was read, not who wrote it. `ats` and `company`
+  // are the first-party kinds sources.ProviderKind assigns (an employer's own ATS
+  // board, its own careers site). They are comma-joined because `scope` is
+  // single-valued (see ResolvedCollection), and the API splits a comma-joined value
+  // into the same OR a repeated key gives (search.splitFacetValues). A staffing
+  // agency's own ATS board counts as first-party here: the kind names the source.
+  {
+    slug: 'direct-from-employers',
+    group: 'source',
+    title: 'Direct-from-Employer',
+    description:
+      "Postings read straight from a company's own applicant tracking system or careers site, with no job board in between.",
+    params: { source_type: 'ats,company' },
   },
 ];

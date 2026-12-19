@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { serverApi } from '#lib/server/api.js';
 import { collectionBySlug, skillForCollection } from '#lib/collections.js';
+import { pinScope } from '#lib/feedScope.js';
 import { pageExists, pageOffset, pageWithinWindow, parsePage } from '#lib/pagination.js';
 import { categoryLandingLink } from '#lib/roleLandings.js';
 import type { PageServerLoad } from './$types';
@@ -21,8 +22,7 @@ export const load: PageServerLoad = async ({ params, url, fetch }) => {
   const collection = collectionBySlug(params.slug);
   if (!collection) error(404, 'Collection not found');
 
-  const facets = new URLSearchParams(url.searchParams);
-  for (const [key, value] of Object.entries(collection.params)) facets.set(key, value);
+  const facets = pinScope(new URLSearchParams(url.searchParams), collection.params);
   // `page` addresses the feed, it is not a search facet — the API would ignore it,
   // but leaving it in the query would make it part of the cache key for nothing.
   facets.delete('page');

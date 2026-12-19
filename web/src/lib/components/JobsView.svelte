@@ -13,6 +13,7 @@
   import { ensureSavedLoaded } from '#lib/savedJobs.svelte.js';
   import { ensureAppliedCompaniesLoaded } from '#lib/appliedCompanies.svelte.js';
   import { ensureDismissedLoaded, isDismissed } from '#lib/dismissedJobs.svelte.js';
+  import { pinScope } from '#lib/feedScope.js';
   import { Paginator } from '#lib/paginated.svelte.js';
   import { pageCount, pageOffset, resumePage } from '#lib/pagination.js';
   import Pagination from './Pagination.svelte';
@@ -83,8 +84,7 @@
       p.delete('watchlist');
       p.delete('new_hiring');
     }
-    for (const [k, v] of Object.entries(scope)) p.set(k, v);
-    return p;
+    return pinScope(p, scope);
   };
 
   // The feed browses via keyword search, newest-first. Both take the same facet
