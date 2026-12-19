@@ -60,6 +60,10 @@ func (f *flakyCounter) CountCatalogueScale(context.Context) (db.CountCatalogueSc
 	return f.row, err
 }
 
+func (f *flakyCounter) ListSourceStats(context.Context) ([]db.ListSourceStatsRow, error) {
+	return nil, nil
+}
+
 func TestPublishSnapshotRerunsACountTheStandbyCancelled(t *testing.T) {
 	t.Cleanup(worker.SetStandbyConflictPause(0))
 	ctx := context.Background()
