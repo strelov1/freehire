@@ -6,11 +6,16 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	aiplan "github.com/strelov1/freehire/internal/ai/plan"
+	"github.com/strelov1/freehire/internal/application/gmailsync"
 	"github.com/strelov1/freehire/internal/engage/bookinglink"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
@@ -160,7 +165,7 @@ func TestCancelFreesTheSlotMarksTheInterviewAndRefusesASecond(t *testing.T) {
 
 	var interviewID int64
 	if err := pool.QueryRow(ctx,
-		`SELECT id FROM application_interviews WHERE application_id = $1 AND ical_uid LIKE 'booking:'`, app,
+		`SELECT id FROM application_interviews WHERE application_id = $1 AND ical_uid LIKE 'booking:%'`, app,
 	).Scan(&interviewID); err != nil {
 		t.Fatal(err)
 	}
@@ -187,6 +192,26 @@ func TestCancelFreesTheSlotMarksTheInterviewAndRefusesASecond(t *testing.T) {
 	var notice string
 	if err := pool.QueryRow(ctx, `SELECT notice_kind FROM booking_link_bookings WHERE id = $1`, c.ID).Scan(&notice); err != nil || notice != "cancelled" {
 		t.Fatalf("notice_kind = %q, %v; the recruiter is owed a cancellation", notice, err)
+	}
+
+	// The kind is what an acknowledgement clears, so a 'booked' still in flight cannot take
+	// the cancellation with it: the recruiter learns of the cancellation either way.
+	if n, err := db.New(pool).RecordBookingLinkNotice(ctx, db.RecordBookingLinkNoticeParams{ID: c.ID, NoticeKind: "booked"}); err != nil || n != 0 {
+		t.Fatalf("acknowledging the replaced 'booked' = %d, %v; want no row", n, err)
+	}
+	if n, err := db.New(pool).RecordBookingLinkNotice(ctx, db.RecordBookingLinkNoticeParams{ID: c.ID, NoticeKind: "cancelled"}); err != nil || n != 1 {
+		t.Fatalf("acknowledging the 'cancelled' = %d, %v; want the row", n, err)
+	}
+
+	// An event is removed by the booking's key, whether or not the invitation was recorded.
+	// This candidate has no calendar grant, so the booking minted no event and there is
+	// nothing to remove.
+	var cancelAt pgtype.Timestamptz
+	if err := pool.QueryRow(ctx, `SELECT calendar_cancel_at FROM booking_link_bookings WHERE id = $1`, c.ID).Scan(&cancelAt); err != nil {
+		t.Fatal(err)
+	}
+	if cancelAt.Valid {
+		t.Fatal("a booking with no event key must not queue a removal")
 	}
 
 	// The slot is offered again, and another recruiter can take it.
@@ -231,4 +256,75 @@ func TestCancelFreesTheSlotMarksTheInterviewAndRefusesASecond(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM booking_link_bookings WHERE user_id = $1 AND status = 'confirmed'`, user).Scan(&confirmed); err != nil || confirmed != 0 {
 		t.Fatalf("confirmed bookings = %d, %v; want 0", confirmed, err)
 	}
+}
+
+// With a calendar grant the booking names an event as it is written, and a cancel queues
+// that event's removal before any invitation records it: Google may already have minted
+// the event (a Meet still provisioning, or a race with the record), and it must not outlive
+// the meeting. The claim names the same event the invitation would.
+func TestCancelQueuesTheEventsRemovalBeforeTheInvitationIsRecorded(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+
+	var user, app int64
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email, interview_calendar_invites_enabled)
+		VALUES ('bl-cancel-event@example.test', true) RETURNING id`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO gmail_connections (user_id, email, refresh_token_enc, scopes)
+		VALUES ($1, 'bl-cancel-event@example.test', 'enc', ARRAY[$2])`, user, gmailsync.CalendarEventsScope); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO applications (user_id, company_slug, role_title, applied_at) VALUES ($1, 'acme', 'Engineer', now()) RETURNING id`,
+		user).Scan(&app); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := bookinglink.New(bookinglink.NewQueriesRepository(db.New(pool), pool), paid{}, []byte("k"), nil)
+	tok, err := svc.Enable(ctx, user, app, "Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := nextWeekday10(t)
+	if _, err := svc.Book(ctx, bookinglink.BookInput{Token: tok, StartsAt: at, Name: "Jane", Email: "jane@acme.com"}); err != nil {
+		t.Fatal(err)
+	}
+
+	var bookingID int64
+	var invitedAt, cancelAt pgtype.Timestamptz
+	if err := pool.QueryRow(ctx, `SELECT id, calendar_invited_at FROM booking_link_bookings WHERE user_id = $1`, user).
+		Scan(&bookingID, &invitedAt); err != nil {
+		t.Fatal(err)
+	}
+	if invitedAt.Valid {
+		t.Fatal("no worker ran; the invitation must be unrecorded")
+	}
+
+	if _, err := svc.Cancel(ctx, bookinglink.CancelInput{UserID: user, InterviewID: interviewIDOf(t, pool, app, bookingID)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT calendar_cancel_at FROM booking_link_bookings WHERE id = $1`, bookingID).Scan(&cancelAt); err != nil || !cancelAt.Valid {
+		t.Fatalf("calendar_cancel_at = %v, %v; want queued while the invitation is unrecorded", cancelAt, err)
+	}
+	claim, ok, err := bookinglink.NewNoticeQueries(db.New(pool)).ClaimCancellation(ctx)
+	if err != nil || !ok {
+		t.Fatalf("claiming the removal = %v, %v; want one", ok, err)
+	}
+	if claim.BookingID != bookingID || !strings.HasPrefix(claim.EventID, "freehire") || len(claim.EventID) != len("freehire")+32 {
+		t.Fatalf("claim = %+v; want this booking's event, named by its key", claim)
+	}
+}
+
+// interviewIDOf resolves the application interview a booking wrote, the way the candidate's
+// lists do.
+func interviewIDOf(t *testing.T, pool *pgxpool.Pool, app, bookingID int64) int64 {
+	t.Helper()
+	var id int64
+	if err := pool.QueryRow(context.Background(),
+		`SELECT id FROM application_interviews WHERE application_id = $1 AND ical_uid = 'booking:' || $2::bigint::text`, app, bookingID,
+	).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
 }

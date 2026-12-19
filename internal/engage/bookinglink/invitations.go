@@ -28,12 +28,19 @@ type InvitationStore interface {
 	Record(ctx context.Context, invitation Invitation, meetURL string) error
 }
 
+// InvitationSender mints a booking's event, and removes it again when the booking turns out
+// to have been cancelled while it was being minted: one writer owns both, so neither a
+// live event nor a stale one is left behind.
 type InvitationSender interface {
 	Invite(ctx context.Context, invitation Invitation) (string, error)
+	Cancel(ctx context.Context, cancellation Cancellation) error
 }
 
 // RunInvitations delivers due calendar invitations. A failed call leaves the claim
 // eligible for retry after its lease. Pending Meet provisioning is an ordinary retry.
+// A booking cancelled while its event was being minted no longer takes the record, and
+// the event goes rather than outliving the meeting: the cancellation worker may already
+// have looked for it and found nothing.
 func RunInvitations(ctx context.Context, store InvitationStore, sender InvitationSender, limit int) error {
 	var failures error
 	for range limit {
@@ -47,6 +54,9 @@ func RunInvitations(ctx context.Context, store InvitationStore, sender Invitatio
 		}
 		if err == nil {
 			err = store.Record(ctx, invitation, meetURL)
+		}
+		if errors.Is(err, ErrNoLongerPending) {
+			err = sender.Cancel(ctx, Cancellation{BookingID: invitation.BookingID, EventID: invitation.Event.ID, refreshTokenEnc: invitation.refreshTokenEnc})
 		}
 		if err != nil {
 			failures = errors.Join(failures, fmt.Errorf("calendar invitation for booking %d: %w", invitation.BookingID, err))
@@ -78,22 +88,25 @@ func (s *InvitationQueries) Claim(ctx context.Context) (Invitation, bool, error)
 	if !row.CalendarEventKey.Valid {
 		return Invitation{}, false, fmt.Errorf("booking %d has no calendar event key", row.ID)
 	}
-	id := "freehire" + strings.ReplaceAll(uuid.UUID(row.CalendarEventKey.Bytes).String(), "-", "")
 	return Invitation{
 		BookingID: row.ID,
 		Event: calsync.InterviewEvent{
-			ID: id, Attendee: row.RecruiterEmail, StartsAt: row.StartsAt.Time, EndsAt: row.EndsAt.Time,
+			ID: eventID(uuid.UUID(row.CalendarEventKey.Bytes)), Attendee: row.RecruiterEmail, StartsAt: row.StartsAt.Time, EndsAt: row.EndsAt.Time,
 		},
 		refreshTokenEnc: row.RefreshTokenEnc,
 	}, true, nil
 }
+
+// ErrNoLongerPending is Record's answer when the booking is no longer confirmed: it was
+// cancelled between the claim and the record. The caller removes the event it minted.
+var ErrNoLongerPending = errors.New("booking invitation no longer pending")
 
 func (s *InvitationQueries) Record(ctx context.Context, in Invitation, meetURL string) error {
 	updated, err := s.q.RecordBookingCalendarInvitation(ctx, db.RecordBookingCalendarInvitationParams{
 		BookingID: in.BookingID, ProviderEventID: in.Event.ID, JoinUrl: meetURL,
 	})
 	if err == nil && updated != 1 {
-		return errors.New("booking invitation no longer pending")
+		return ErrNoLongerPending
 	}
 	return err
 }
@@ -117,4 +130,10 @@ func (c *GoogleCalendar) Cancel(ctx context.Context, in Cancellation) error {
 		return fmt.Errorf("decrypt calendar grant: %w", err)
 	}
 	return calsync.NewInterviewWriter(c.client(ctx, refresh)).Cancel(ctx, in.EventID)
+}
+
+// eventID names the event a booking's key mints, as the writer's Invite does: the same
+// derivation for both, so a cancellation can name an event the invitation never recorded.
+func eventID(key uuid.UUID) string {
+	return "freehire" + strings.ReplaceAll(key.String(), "-", "")
 }

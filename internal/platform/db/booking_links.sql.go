@@ -15,7 +15,7 @@ const cancelBookingLinkBooking = `-- name: CancelBookingLinkBooking :one
 UPDATE booking_link_bookings
 SET status = 'cancelled', cancelled_at = now(),
     notice_kind = 'cancelled', notice_next_at = coalesce(notice_next_at, now()),
-    calendar_cancel_at = CASE WHEN calendar_invited_at IS NOT NULL THEN now() END
+    calendar_cancel_at = CASE WHEN calendar_event_key IS NOT NULL THEN now() END
 WHERE id = $1 AND user_id = $2
   AND status = 'confirmed' AND starts_at > now()
 RETURNING id, link_id, user_id, starts_at, ends_at, recruiter_name, recruiter_email,
@@ -47,8 +47,12 @@ type CancelBookingLinkBookingRow struct {
 //
 // The recruiter is owed a cancellation notice in place of whatever they were owed: a
 // confirmation not yet sent is replaced (they must not be told "booked" after it is gone),
-// and a sent one is followed by the cancellation. Only a booking that minted an event has
-// one to remove.
+// and a sent one is followed by the cancellation.
+//
+// The event to remove is keyed by calendar_event_key, not calendar_invited_at: the key is
+// written as the booking is, and names the event before the invitation records it, so a
+// cancel that lands after Google minted the event but before the record (a race, or a Meet
+// still provisioning) still removes it.
 func (q *Queries) CancelBookingLinkBooking(ctx context.Context, arg CancelBookingLinkBookingParams) (CancelBookingLinkBookingRow, error) {
 	row := q.db.QueryRow(ctx, cancelBookingLinkBooking, arg.ID, arg.UserID)
 	var i CancelBookingLinkBookingRow
@@ -68,12 +72,11 @@ func (q *Queries) CancelBookingLinkBooking(ctx context.Context, arg CancelBookin
 
 const claimBookingCalendarCancellation = `-- name: ClaimBookingCalendarCancellation :one
 WITH due AS (
-    SELECT b.id, i.provider_event_id, gc.refresh_token_enc
+    SELECT b.id, b.calendar_event_key, gc.refresh_token_enc
     FROM booking_link_bookings b
-    JOIN application_interviews i ON i.user_id = b.user_id AND i.ical_uid = 'booking:' || b.id::text
     JOIN gmail_connections gc ON gc.user_id = b.user_id
     WHERE b.status = 'cancelled' AND b.calendar_cancel_at <= now()
-      AND i.provider_event_id <> ''
+      AND b.calendar_event_key IS NOT NULL
       AND gc.status = 'connected'
     ORDER BY b.calendar_cancel_at, b.id
     LIMIT 1
@@ -83,21 +86,22 @@ UPDATE booking_link_bookings b
 SET calendar_cancel_at = now() + interval '2 minutes'
 FROM due
 WHERE b.id = due.id
-RETURNING b.id, due.provider_event_id, due.refresh_token_enc
+RETURNING b.id, due.calendar_event_key, due.refresh_token_enc
 `
 
 type ClaimBookingCalendarCancellationRow struct {
-	ID              int64  `json:"id"`
-	ProviderEventID string `json:"provider_event_id"`
-	RefreshTokenEnc string `json:"refresh_token_enc"`
+	ID               int64       `json:"id"`
+	CalendarEventKey pgtype.UUID `json:"calendar_event_key"`
+	RefreshTokenEnc  string      `json:"refresh_token_enc"`
 }
 
-// The mirror of ClaimBookingCalendarInvitation: a cancelled booking whose event still stands.
-// Resolved through the application's interview, which holds the provider's event id.
+// The mirror of ClaimBookingCalendarInvitation: a cancelled booking whose event may still
+// stand. The event is named by the booking's own key, the same way the invitation names the
+// event it creates, so a cancellation does not depend on the invitation having been recorded.
 func (q *Queries) ClaimBookingCalendarCancellation(ctx context.Context) (ClaimBookingCalendarCancellationRow, error) {
 	row := q.db.QueryRow(ctx, claimBookingCalendarCancellation)
 	var i ClaimBookingCalendarCancellationRow
-	err := row.Scan(&i.ID, &i.ProviderEventID, &i.RefreshTokenEnc)
+	err := row.Scan(&i.ID, &i.CalendarEventKey, &i.RefreshTokenEnc)
 	return i, err
 }
 
@@ -516,11 +520,20 @@ func (q *Queries) RecordBookingCalendarInvitation(ctx context.Context, arg Recor
 const recordBookingLinkNotice = `-- name: RecordBookingLinkNotice :execrows
 UPDATE booking_link_bookings
 SET notice_next_at = NULL, notice_kind = NULL
-WHERE id = $1 AND notice_kind IS NOT NULL
+WHERE id = $1 AND notice_kind = $2::text
 `
 
-func (q *Queries) RecordBookingLinkNotice(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, recordBookingLinkNotice, id)
+type RecordBookingLinkNoticeParams struct {
+	ID         int64  `json:"id"`
+	NoticeKind string `json:"notice_kind"`
+}
+
+// Acknowledge the kind that was sent, and only it. A cancel between the claim and this call
+// replaces a pending 'booked' with 'cancelled'; acknowledging by id alone would clear the
+// replacement and the recruiter would never learn of the cancellation. No row means the
+// notice is no longer the one sent, which is that replacement and not a failure.
+func (q *Queries) RecordBookingLinkNotice(ctx context.Context, arg RecordBookingLinkNoticeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, recordBookingLinkNotice, arg.ID, arg.NoticeKind)
 	if err != nil {
 		return 0, err
 	}

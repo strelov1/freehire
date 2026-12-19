@@ -25,7 +25,10 @@ describe('CancelInterviewButton', () => {
   });
 
   it('asks first and cancels only on confirm, then tells the parent', async () => {
-    cancelBookingLinkInterview.mockResolvedValue({ starts_at: '2026-12-01T09:00:00Z', ends_at: '2026-12-01T09:30:00Z' });
+    cancelBookingLinkInterview.mockResolvedValue({
+      starts_at: '2026-12-01T09:00:00Z',
+      ends_at: '2026-12-01T09:30:00Z',
+    });
     const oncancelled = vi.fn();
     render(CancelInterviewButton, { interviewId: 42, oncancelled });
 

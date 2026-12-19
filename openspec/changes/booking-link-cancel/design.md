@@ -73,12 +73,16 @@ mocks follow.
 ### 4. The calendar event is deleted on the worker's next pass
 
 `InterviewWriter.Cancel(eventID)` issues `DELETE events/{id}?sendUpdates=all`. The service
-records `calendar_cancel_at = now()` in the cancellation transaction only when
-`calendar_invited_at IS NOT NULL`; `RunCancellations` (in `cmd/interview-schedule`, beside
-the invitations, since both need Google) claims it. Deleting synchronously in the handler
-would couple a recruiter's click to Google's latency, and a Google outage must not turn a
-completed cancellation into a 503. Google removes the recruiter's copy of the event and
-notifies them itself.
+records `calendar_cancel_at = now()` in the cancellation transaction whenever the booking
+has an event key — the key is written as the booking is and names the event before any
+invitation records it, so an event Google minted but the record has not caught up with (a
+Meet still provisioning, a race with the record) is not left behind. `RunCancellations` (in
+`cmd/interview-schedule`, beside the invitations, since both need Google) claims it and
+derives the event id from the key exactly as the invitation does. An invitation that lands
+after the cancel is refused by the record and removes its own event. Deleting synchronously
+in the handler would couple a recruiter's click to Google's latency, and a Google outage
+must not turn a completed cancellation into a 503. Google removes the recruiter's copy of
+the event and notifies them itself.
 
 ### 5. Who is told
 

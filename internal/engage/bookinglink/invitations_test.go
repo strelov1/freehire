@@ -14,8 +14,9 @@ import (
 )
 
 type invitationTestStore struct {
-	queued   []Invitation
-	recorded map[int64]string
+	queued    []Invitation
+	recorded  map[int64]string
+	cancelled map[int64]bool
 }
 
 func (s *invitationTestStore) Claim(context.Context) (Invitation, bool, error) {
@@ -28,14 +29,27 @@ func (s *invitationTestStore) Claim(context.Context) (Invitation, bool, error) {
 }
 
 func (s *invitationTestStore) Record(_ context.Context, in Invitation, meetURL string) error {
+	if s.cancelled[in.BookingID] {
+		return ErrNoLongerPending
+	}
 	s.recorded[in.BookingID] = meetURL
 	return nil
 }
 
-type invitationSenderFunc func(context.Context, Invitation) (string, error)
+type invitationSenderFunc struct {
+	invite func(context.Context, Invitation) (string, error)
+	cancel func(context.Context, Cancellation) error
+}
 
-func (f invitationSenderFunc) Invite(ctx context.Context, in Invitation) (string, error) {
-	return f(ctx, in)
+func (f *invitationSenderFunc) Invite(ctx context.Context, in Invitation) (string, error) {
+	return f.invite(ctx, in)
+}
+
+func (f *invitationSenderFunc) Cancel(ctx context.Context, in Cancellation) error {
+	if f.cancel == nil {
+		return nil
+	}
+	return f.cancel(ctx, in)
 }
 
 func TestPendingCalendarInvitationDoesNotPreventOtherInvitations(t *testing.T) {
@@ -44,7 +58,7 @@ func TestPendingCalendarInvitationDoesNotPreventOtherInvitations(t *testing.T) {
 		recorded: map[int64]string{},
 	}
 	const meet = "https://meet.google.com/abc-defg-hij"
-	sender := invitationSenderFunc(func(_ context.Context, in Invitation) (string, error) {
+	sender := &invitationSenderFunc{invite: func(_ context.Context, in Invitation) (string, error) {
 		switch in.BookingID {
 		case 1:
 			return "", calsync.ErrConferencePending
@@ -53,7 +67,7 @@ func TestPendingCalendarInvitationDoesNotPreventOtherInvitations(t *testing.T) {
 		default:
 			return meet, nil
 		}
-	})
+	}}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := RunInvitations(ctx, store, sender, 3); err == nil {
@@ -61,6 +75,33 @@ func TestPendingCalendarInvitationDoesNotPreventOtherInvitations(t *testing.T) {
 	}
 	if len(store.recorded) != 1 || store.recorded[3] != meet {
 		t.Fatalf("recorded invitations = %v, want only the successful one", store.recorded)
+	}
+}
+
+// An event minted for a booking that was cancelled meanwhile is not recorded; it is
+// removed, so it does not outlive the meeting, and the next invitation still goes out.
+func TestMintedEventOfACancelledBookingIsRemoved(t *testing.T) {
+	store := &invitationTestStore{
+		queued:    []Invitation{{BookingID: 1}, {BookingID: 2}},
+		recorded:  map[int64]string{},
+		cancelled: map[int64]bool{1: true},
+	}
+	var cancelled []int64
+	sender := &invitationSenderFunc{invite: func(_ context.Context, in Invitation) (string, error) {
+		return "https://meet.google.com/abc-defg-hij", nil
+	}}
+	sender.cancel = func(_ context.Context, in Cancellation) error {
+		cancelled = append(cancelled, in.BookingID)
+		return nil
+	}
+	if err := RunInvitations(context.Background(), store, sender, 2); err != nil {
+		t.Fatal(err)
+	}
+	if len(cancelled) != 1 || cancelled[0] != 1 {
+		t.Fatalf("cancelled = %v, want the cancelled booking's event only", cancelled)
+	}
+	if _, ok := store.recorded[1]; ok {
+		t.Fatal("a cancelled booking must not be recorded as invited")
 	}
 }
 

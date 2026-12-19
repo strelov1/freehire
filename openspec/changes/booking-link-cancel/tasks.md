@@ -28,7 +28,7 @@
 - [x] 5.2 `CancelInterviewButton.svelte` (+ messages, spec): inline two-step ask; 404 worded as "begun or already cancelled".
 - [x] 5.3 `JobDrawerHistory.svelte` + `JobDrawer.svelte`: the button on a confirmed, future `booking_link` meeting; `oncancelled` reloads.
 - [x] 5.4 `/my/interviews`: the button on upcoming `booking_link` meetings; reload on cancel.
-- [x] 5.5 `/booking/[token]/cancel`: server load checks the link and the query shape; page asks once, submits with the manage token, words 403/404 as "nothing left to cancel".
+- [x] 5.5 `/booking/[token]/cancel`: server load checks the query shape only (the public slots read would ask Google for live availability, which this page does not need); page asks once, submits with the manage token, words 403/404 as "nothing left to cancel".
 
 ## 6. Documentation
 

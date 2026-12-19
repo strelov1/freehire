@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/strelov1/freehire/internal/engage/emailnotify"
@@ -155,10 +156,13 @@ func (n *NoticeQueries) ClaimNotice(ctx context.Context) (Notice, bool, error) {
 }
 
 func (n *NoticeQueries) RecordNotice(ctx context.Context, in Notice) error {
-	updated, err := n.q.RecordBookingLinkNotice(ctx, in.BookingID)
-	if err == nil && updated != 1 {
-		return errors.New("booking notice no longer pending")
+	kind := "booked"
+	if in.Cancelled {
+		kind = "cancelled"
 	}
+	// No row is the notice having been replaced since the claim (a cancel turned the pending
+	// 'booked' into 'cancelled'); the replacement is still due and goes on its own.
+	_, err := n.q.RecordBookingLinkNotice(ctx, db.RecordBookingLinkNoticeParams{ID: in.BookingID, NoticeKind: kind})
 	return err
 }
 
@@ -170,7 +174,7 @@ func (n *NoticeQueries) ClaimCancellation(ctx context.Context) (Cancellation, bo
 	if err != nil {
 		return Cancellation{}, false, err
 	}
-	return Cancellation{BookingID: row.ID, EventID: row.ProviderEventID, refreshTokenEnc: row.RefreshTokenEnc}, true, nil
+	return Cancellation{BookingID: row.ID, EventID: eventID(uuid.UUID(row.CalendarEventKey.Bytes)), refreshTokenEnc: row.RefreshTokenEnc}, true, nil
 }
 
 func (n *NoticeQueries) RecordCancellation(ctx context.Context, in Cancellation) error {

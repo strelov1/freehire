@@ -66,9 +66,14 @@ in `/my/interviews` and that tab (`CancelInterviewButton.svelte`).
 - **The recruiter is owed exactly one notice at a time** (`notice_kind`, `notice_next_at`):
   `'booked'` as the booking is written, replaced by `'cancelled'` when the candidate cancels —
   a recruiter must never be told "booked" after the meeting is gone. `RunNotices` claims and
-  sends it under a lease, as the calendar invitation does; the mail is `emailprefs.GroupEssential`.
+  sends it under a lease, as the calendar invitation does, and acknowledges by kind, so a
+  `'booked'` in flight cannot clear the `'cancelled'` that replaced it. The mail is
+  `emailprefs.GroupEssential`.
 - **A cancellation removes the calendar event on the worker's next pass** (`calendar_cancel_at`,
-  set only when one was minted; `RunCancellations`). Google removes the recruiter's copy with
+  set whenever the booking has an event key, minted or not yet; `RunCancellations`). The
+  event is named by the key, the same derivation the invitation uses, so an event Google
+  minted before the record (a Meet still provisioning, a race) is removed too; an invitation
+  that lands after the cancel removes its own event. Google removes the recruiter's copy with
   it. An event already gone is done, not failed. The deletion is never synchronous with the
   click: a Google outage must not turn a completed cancellation into a 503.
 - **The two worker passes live where their credentials are.** `RunNotices` runs in
