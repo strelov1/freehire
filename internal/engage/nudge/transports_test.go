@@ -366,12 +366,13 @@ func TestEmailNotifier_StoppedAttemptSingleOpensChatTab(t *testing.T) {
 			if err := n.Send(context.Background(), "email", "u@x.com", ms); err != nil {
 				t.Fatalf("Send: %v", err)
 			}
-			want := "/my/tracking/go-dev-acme?utm_source=email&utm_medium=email&tab=auto_apply"
-			if !strings.Contains(sender.html, want) {
-				t.Errorf("html = %q, want the chat-tab link %q", sender.html, want)
+			wantText := "/my/tracking/go-dev-acme?utm_source=email&utm_medium=email&tab=auto_apply"
+			wantHTML := "/my/tracking/go-dev-acme?utm_source=email&amp;utm_medium=email&amp;tab=auto_apply"
+			if !strings.Contains(sender.html, wantHTML) {
+				t.Errorf("html = %q, want the chat-tab link %q", sender.html, wantHTML)
 			}
-			if !strings.Contains(sender.text, want) {
-				t.Errorf("text = %q, want the chat-tab link %q", sender.text, want)
+			if !strings.Contains(sender.text, wantText) {
+				t.Errorf("text = %q, want the chat-tab link %q", sender.text, wantText)
 			}
 		})
 	}
