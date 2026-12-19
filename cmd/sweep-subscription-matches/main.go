@@ -44,8 +44,8 @@ func run() int {
 	}
 	// Checked before the multiplication, which would wrap a large day count into a short
 	// grace and delete early.
-	if days > math.MaxInt32/secondsPerDay {
-		log.Printf("sweep-subscription-matches: MATCH_SWEEP_GRACE_DAYS=%d is more than %d days", days, math.MaxInt32/secondsPerDay)
+	if days <= 0 || days > math.MaxInt32/secondsPerDay {
+		log.Printf("sweep-subscription-matches: MATCH_SWEEP_GRACE_DAYS=%d must be positive and at most %d", days, math.MaxInt32/secondsPerDay)
 		return 1
 	}
 	maxRows := worker.EnvInt32OrDefault("MATCH_SWEEP_MAX_ROWS", 100000)
