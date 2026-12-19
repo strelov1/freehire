@@ -247,7 +247,7 @@ def web_check(root, path):
         if (root / test).is_file():
             relative = test.as_posix()
             if relative.startswith("web/"):
-                relative = relative[len("web/"):]
+                relative = relative[len("web/") :]
             return f"sh scripts/heavy.sh pnpm --dir web exec vitest run {shlex.quote(relative)}"
     return "sh scripts/heavy.sh pnpm --dir web run check"
 

@@ -85,7 +85,9 @@ class AgentContextTest(unittest.TestCase):
     def test_web_navigation(self):
         web = self.root / "web" / "src" / "lib"
         web.mkdir(parents=True)
-        (self.root / "web" / "AGENTS.md").write_text("[Read](AGENT-REFERENCE.md#commands)\n")
+        (self.root / "web" / "AGENTS.md").write_text(
+            "[Read](AGENT-REFERENCE.md#commands)\n"
+        )
         (web / "calc.ts").write_text(
             "export function helper(n: number): number { return n + 1; }\n"
             "export function bump(n: number): number { const s = '}'; return helper(n); }\n"
@@ -98,10 +100,18 @@ class AgentContextTest(unittest.TestCase):
         )
         items = list(HELPER["context"](self.root, Path("web/src/lib/calc.ts"), "bump"))
         output = HELPER["bounded"](items, 8000).decode()
-        for item in ("export function bump", "helper", "Widget.svelte", "calc.test.ts", "vitest run src/lib/calc.test.ts"):
+        for item in (
+            "export function bump",
+            "helper",
+            "Widget.svelte",
+            "calc.test.ts",
+            "vitest run src/lib/calc.test.ts",
+        ):
             with self.subTest(item=item):
                 self.assertIn(item, output)
-        svelte = list(HELPER["context"](self.root, Path("web/src/lib/Widget.svelte"), "value"))
+        svelte = list(
+            HELPER["context"](self.root, Path("web/src/lib/Widget.svelte"), "value")
+        )
         self.assertIn("let value", HELPER["bounded"](svelte, 8000).decode())
         with self.assertRaisesRegex(ValueError, "missing symbol"):
             list(HELPER["context"](self.root, Path("web/src/lib/calc.ts"), "absent"))

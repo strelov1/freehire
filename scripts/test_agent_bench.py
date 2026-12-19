@@ -17,11 +17,23 @@ def run(repo, *args):
 
 def commit_all(repo, message):
     run(repo, "add", "-A")
-    run(repo, "-c", "user.name=Fixture", "-c", "user.email=f@example.invalid",
-        "-c", "commit.gpgsign=false", "commit", "-qm", message)
+    run(
+        repo,
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=f@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-qm",
+        message,
+    )
     return subprocess.run(
         ["git", "-C", str(repo), "rev-parse", "HEAD"],
-        check=True, capture_output=True, text=True,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.strip()
 
 
@@ -48,7 +60,9 @@ class AgentBenchTest(unittest.TestCase):
             "    def test_add(self):\n        self.assertEqual(add(1, 1), 2)\n"
             "    def test_add_negative(self):\n        self.assertEqual(add(-1, 1), 0)\n"
         )
-        self.fix = commit_all(self.repo, "fix(calc): add instead of subtract\n\nAdding must not subtract.")
+        self.fix = commit_all(
+            self.repo, "fix(calc): add instead of subtract\n\nAdding must not subtract."
+        )
 
     def test_candidate_and_prepare(self):
         info = HELPER["candidate"](self.repo, self.fix)
@@ -69,7 +83,9 @@ class AgentBenchTest(unittest.TestCase):
         self.assertIsNone(HELPER["candidate"](self.repo, self.base))
         (self.repo / "other").mkdir()
         (self.repo / "other" / "x.py").write_text("X = 1\n")
-        (self.repo / "pkg" / "calc.py").write_text("def add(a, b):\n    return a + b + 1\n")
+        (self.repo / "pkg" / "calc.py").write_text(
+            "def add(a, b):\n    return a + b + 1\n"
+        )
         cross = commit_all(self.repo, "fix: cross package change")
         self.assertIsNone(HELPER["candidate"](self.repo, cross))
 

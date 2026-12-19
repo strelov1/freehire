@@ -30,7 +30,9 @@ def git(repo, *args, check=True):
 
 def is_test_file(path):
     name = Path(path).name
-    return path.endswith(TEST_SUFFIXES) or (name.startswith("test_") and name.endswith(".py"))
+    return path.endswith(TEST_SUFFIXES) or (
+        name.startswith("test_") and name.endswith(".py")
+    )
 
 
 def is_excluded(path):
@@ -126,15 +128,24 @@ def python_check(test):
     if any(part.startswith(".") for part in Path(test).parts):
         directory = str(Path(test).parent)
         return [
-            sys.executable, "-B", "-m", "unittest", "discover",
-            "-s", directory, "-t", directory, "-p", Path(test).name,
+            sys.executable,
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            directory,
+            "-t",
+            directory,
+            "-p",
+            Path(test).name,
         ]
     module = test.removesuffix(".py").replace("/", ".")
     return [sys.executable, "-B", "-m", "unittest", module]
 
 
 def web_relative(test):
-    return test[len("web/"):] if test.startswith("web/") else test
+    return test[len("web/") :] if test.startswith("web/") else test
 
 
 def focused_check(info, names):
@@ -145,7 +156,15 @@ def focused_check(info, names):
             command += ["-run", f"^({'|'.join(names)})$"]
         return [*command, "-count=1"]
     if any(p.endswith((".test.ts", ".spec.ts")) for p in info["tests"]):
-        return ["pnpm", "--dir", "web", "exec", "vitest", "run", web_relative(info["tests"][0])]
+        return [
+            "pnpm",
+            "--dir",
+            "web",
+            "exec",
+            "vitest",
+            "run",
+            web_relative(info["tests"][0]),
+        ]
     return python_check(info["tests"][0])
 
 
@@ -157,11 +176,18 @@ def package_check(info):
 def package_checks(info):
     """Run every test in the bundle's package, not only the focused file."""
     if any(p.endswith(".go") for p in info["tests"]):
-        return [["sh", "scripts/heavy.sh", "go", "test", f"./{info['package']}", "-count=1"]]
+        return [
+            ["sh", "scripts/heavy.sh", "go", "test", f"./{info['package']}", "-count=1"]
+        ]
     if any(p.endswith((".test.ts", ".spec.ts")) for p in info["tests"]):
         return [
             [
-                "pnpm", "--dir", "web", "exec", "vitest", "run",
+                "pnpm",
+                "--dir",
+                "web",
+                "exec",
+                "vitest",
+                "run",
                 *[web_relative(test) for test in info["tests"]],
             ]
         ]
@@ -203,11 +229,12 @@ def prepare(repo, commit, out):
     goal_lines = [
         line
         for line in body.splitlines()
-        if line.strip()
-        and not line.startswith(("Signed-off-by:", "Co-authored-by:"))
+        if line.strip() and not line.startswith(("Signed-off-by:", "Co-authored-by:"))
     ]
     symbols = changed_symbols(repo, base, fix, info["sources"])
-    full_bytes = sum(file_size_at(repo, base, p) for p in info["sources"] + info["tests"])
+    full_bytes = sum(
+        file_size_at(repo, base, p) for p in info["sources"] + info["tests"]
+    )
     check = focused_check(info, names)
     info.update(
         {
@@ -322,12 +349,13 @@ def evaluate(repo, bundle, candidate_patch):
             return {"pass": False, "stage": "apply-candidate", "detail": error}
         changed = sorted(
             set(git(tree, "diff", "--name-only").stdout.split())
-            | set(git(tree, "ls-files", "--others", "-z").stdout.split("\0"))
-            - {""}
+            | set(git(tree, "ls-files", "--others", "-z").stdout.split("\0")) - {""}
         )
         allowed = set(meta["sources"])
         touched_tests = [p for p in changed if is_test_file(p)]
-        out_of_scope = [p for p in changed if p not in allowed and p not in meta["tests"]]
+        out_of_scope = [
+            p for p in changed if p not in allowed and p not in meta["tests"]
+        ]
         ok, error = apply_patch(tree, withheld)
         if not ok:
             return {
@@ -382,7 +410,9 @@ def main():
             commit = git(repo, "rev-parse", args.commit).stdout.strip()
             info = prepare(repo, commit, args.out.resolve())
             print(f"Bundle: {args.out}")
-            print(f"Task bytes: {info['task_bytes']}  Full files at base: {info['full_file_bytes']}")
+            print(
+                f"Task bytes: {info['task_bytes']}  Full files at base: {info['full_file_bytes']}"
+            )
             print("Keep withheld-test.patch with the evaluator, out of the prompt.")
         elif args.command == "verify":
             result = verify(repo, args.bundle.resolve())

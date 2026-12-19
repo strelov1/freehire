@@ -53,10 +53,15 @@ def collect(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--max-bytes", type=int, default=24000,
-                        help="fail when an inherited chain exceeds N bytes")
-    parser.add_argument("--top", type=int, default=20,
-                        help="how many largest chains to print")
+    parser.add_argument(
+        "--max-bytes",
+        type=int,
+        default=24000,
+        help="fail when an inherited chain exceeds N bytes",
+    )
+    parser.add_argument(
+        "--top", type=int, default=20, help="how many largest chains to print"
+    )
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args()
     if args.max_bytes < 1:
@@ -66,12 +71,16 @@ def main():
         parser.error(f"--root is not a directory: {root}")
     rows = collect(root)
     over = [row for row in rows if row["chain_bytes"] > args.max_bytes]
-    print(f"{len(rows)} instruction files; budget {args.max_bytes} bytes "
-          f"(~{args.max_bytes // 4} tokens) per inherited chain.")
+    print(
+        f"{len(rows)} instruction files; budget {args.max_bytes} bytes "
+        f"(~{args.max_bytes // 4} tokens) per inherited chain."
+    )
     for row in rows[: args.top]:
         mark = "OVER " if row["chain_bytes"] > args.max_bytes else "     "
-        print(f"{mark}{row['chain_bytes']:6} bytes  own {row['own_bytes']:6}  "
-              f"{row['path']}")
+        print(
+            f"{mark}{row['chain_bytes']:6} bytes  own {row['own_bytes']:6}  "
+            f"{row['path']}"
+        )
     if over:
         print(f"{len(over)} chain(s) over budget; largest: {over[0]['path']}.")
         return 1
