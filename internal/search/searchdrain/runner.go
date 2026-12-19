@@ -18,6 +18,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/outbox"
 	"github.com/strelov1/freehire/internal/platform/pgerr"
+	"github.com/strelov1/freehire/internal/search/search"
 )
 
 // Claimed is one outbox entry leased to this run.
@@ -194,7 +195,7 @@ func (rn *run) processBatch(ctx context.Context, entries []Claimed) {
 		if rn.skipOnContextEnd(callCtx, entries, "index") {
 			return
 		}
-		if errors.Is(err, ErrSkipWave) {
+		if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
 			log.Printf("search-drain: batch of %d not indexed, leaving claimed for "+
 				"lease-expiry retry: %v", len(entries), err)
 			return
@@ -304,7 +305,9 @@ func (rn *run) fail(callCtx context.Context, entry Claimed, cause error) {
 	// ErrSkipWave means the entry is not at fault (a dependency the indexer needed was
 	// unreadable). Honour it here too, not only in processBatch: a batch that fell back for another
 	// reason would meet the same dependency per entry and burn a healthy row's attempt budget.
-	if errors.Is(cause, ErrSkipWave) {
+	// An unreachable engine is the same: it says nothing about the entry, and three outage runs
+	// would otherwise dead-letter every queued job.
+	if errors.Is(cause, ErrSkipWave) || search.IsUnavailable(cause) {
 		log.Printf("search-drain: outbox=%d not indexed, leaving claimed for lease-expiry "+
 			"retry: %v", entry.OutboxID, cause)
 		return
