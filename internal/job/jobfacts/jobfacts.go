@@ -63,15 +63,22 @@ func DegreeOptional(description string) bool {
 // experience ("Erfahrungen durch Praktika oder Werkstudentenjobs"), not this
 // role. internshipStated therefore counts the trainee words in the title as
 // they stand, but a body hit covered by reInternInternalDE,
-// reTraineeExperienceDE or reTraineePairDE does not count. The stems cover the inflections a
-// German posting actually uses (Praktikum, Praktika, Praktikant/in,
-// Werkstudent/in, Werkstudentenjobs); "Praktiker" (a practitioner) and
-// "praktisch" (practical) are different words and stay out.
+// reTraineeExperienceDE or reTraineePairDE does not count. The experience
+// phrases need their connective ("Erfahrungen durch/aus Praktika", "im Rahmen
+// eines Praktikums") or a requirement marker ("Praktika oder
+// Werkstudentenjobs sind ein Plus"): experience a posting promises the trainee
+// will gain ("Du sammelst Erfahrung als Werkstudent") is the role itself, and
+// a pair stated as the employment type ("Beschäftigungsart: Praktikum oder
+// Werkstudententätigkeit") is an offer, not an experience list. The stems
+// cover the inflections a German posting actually uses (Praktikum, Praktika,
+// Praktikant/in, Werkstudent/in, Werkstudentenjobs); "Praktiker" (a
+// practitioner), "praktisch" (practical) and "praktikabel" (feasible) are
+// different words and stay out — Praktika must end the word.
 var (
-	reInternship          = regexp.MustCompile(`\b(internship|intern|co-?op|working student)\b|praktik(?:ums?|a|ant\p{L}*)|werkstudent\p{L}*`)
+	reInternship          = regexp.MustCompile(`\b(internship|intern|co-?op|working student)\b|praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*`)
 	reInternInternalDE    = regexp.MustCompile(`\bintern[ \t]+(?:und|wie|oder)[ \t]+extern\b|\bintern[ \t]+als[ \t]+auch\b|\bintern[ \t]+(?:\p{L}+zu\p{L}+|zu[ \t]+\p{L}+)`)
-	reTraineeExperienceDE = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,80}?(?:praktik(?:ums?|a|ant\p{L}*)|werkstudent\p{L}*)`)
-	reTraineePairDE       = regexp.MustCompile(`(?:praktik(?:ums?|a|ant\p{L}*)|werkstudent\p{L}*)[ \t]+oder[ \t]+(?:praktik(?:ums?|a|ant\p{L}*)|werkstudent\p{L}*)`)
+	reTraineeExperienceDE = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,60}?(?:durch|aus|über|im rahmen|in ein\p{L}*)[^\n.;]{0,40}?(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)(?:[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*))?`)
+	reTraineePairDE       = regexp.MustCompile(`(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?|a\b|ant\p{L}*)|werkstudent\p{L}*)[^\n.;]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
 	rePartTime            = regexp.MustCompile(`\bpart[\s-]?time\b`)
 	rePartTimePolicy      = regexp.MustCompile(`\bpart[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
 	reFullTimePolicy      = regexp.MustCompile(`\bfull[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
@@ -213,7 +220,10 @@ func traineeBodyStated(desc string) bool {
 // — an ATS stated it and the body simply never repeats it.
 func InternshipBoilerplateOnly(title, description string) bool {
 	t, s := employmentText(title, description)
-	if internshipStated(t, s) {
+	// EmploymentType is the whole matcher (it also reads the Polish trainee
+	// phrases internshipStated does not), so a posting it still calls an
+	// internship is not carried by the German phrases alone.
+	if internshipStated(t, s) || EmploymentType(title, description) == "internship" {
 		return false
 	}
 	return reInternship.MatchString(s)

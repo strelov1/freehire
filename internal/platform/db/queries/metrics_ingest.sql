@@ -189,6 +189,6 @@ FROM jobs j
 WHERE j.closed_at IS NULL
   AND NOT j.is_private
   AND j.created_at > now() - interval '10 minutes'
-  AND j.employment_type IN ('part_time', 'full_time', 'contract')
+  AND j.employment_type IN ('part_time', 'full_time', 'contract', 'internship')
 ORDER BY j.created_at DESC, j.id DESC
 LIMIT 501;

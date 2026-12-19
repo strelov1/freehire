@@ -333,6 +333,41 @@ func TestNewestOpenJobCreatedAtReportsNoRowsForAnEmptyCatalogue(t *testing.T) {
 	}
 }
 
+// EmploymentBoilerplateCandidates must hand cmd/queue-metrics every stored type
+// jobfacts can call boilerplate — internship included, or the German-boilerplate
+// gauge would read zero forever while its collection test passes on hand-built
+// rows. A fellowship row rides along as the type that must stay out.
+func TestEmploymentBoilerplateCandidatesIncludeInternships(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+
+	internshipID := queueJob(t, pool, "boilerplate-internship")
+	fellowshipID := queueJob(t, pool, "boilerplate-fellowship")
+	for id, typ := range map[int64]string{internshipID: "internship", fellowshipID: "fellowship"} {
+		if _, err := pool.Exec(ctx, `UPDATE jobs SET employment_type = $2 WHERE id = $1`, id, typ); err != nil {
+			t.Fatalf("set employment_type %s: %v", typ, err)
+		}
+	}
+
+	rows, err := q.EmploymentBoilerplateCandidates(ctx)
+	if err != nil {
+		t.Fatalf("EmploymentBoilerplateCandidates: %v", err)
+	}
+	var sawInternship bool
+	for _, r := range rows {
+		if r.EmploymentType == "internship" {
+			sawInternship = true
+		}
+		if r.EmploymentType == "fellowship" {
+			t.Errorf("candidates include a fellowship row, want only the boilerplate types")
+		}
+	}
+	if !sawInternship {
+		t.Errorf("candidates = %v, want the internship row among them", rows)
+	}
+}
+
 // assertRoughlyAgo checks a returned timestamp is about `want` old. The tolerance is
 // symmetric because this comparison straddles two clocks — the row was aged by Postgres's
 // now(), and time.Since reads this process's — so the difference can land on either side
