@@ -9,7 +9,7 @@ import (
 )
 
 func TestRetryStandbyConflict(t *testing.T) {
-	standbyConflictPause = 0
+	t.Cleanup(SetStandbyConflictPause(0))
 	conflict := &pgconn.PgError{Code: "40001", Message: "canceling statement due to conflict with recovery"}
 	other := errors.New("syntax error")
 

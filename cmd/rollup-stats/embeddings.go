@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"time"
 
@@ -30,14 +29,9 @@ func rebuildEmbedProgress(ctx context.Context, pool *pgxpool.Pool, redisURL stri
 	}
 	defer closeCache()
 
-	// A read-only transaction so SET LOCAL has a scope — the timeout must not outlive
-	// this measurement on a pooled connection — and REPEATABLE READ so the queue depth
-	// and the coverage counts read one snapshot: the live figure moves from that depth,
-	// and a drain between the two reads would be counted twice.
-	err = pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '"+coverageStatementTimeout+"'"); err != nil {
-			return fmt.Errorf("set statement_timeout: %w", err)
-		}
+	// REPEATABLE READ makes the queue depth and coverage counts read one snapshot.
+	// A drain between the two reads would be counted twice in the live figure.
+	err = readStandbySnapshot(ctx, pool, "SemanticCoverageCounts", pgx.RepeatableRead, coverageStatementTimeout, func(tx pgx.Tx) error {
 		return publishCoverage(ctx, db.New(tx), c, time.Now)
 	})
 	if err != nil {
