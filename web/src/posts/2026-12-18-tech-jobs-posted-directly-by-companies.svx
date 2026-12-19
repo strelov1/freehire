@@ -1,0 +1,121 @@
+---
+title: "Where to find tech jobs posted directly by companies, not recruiters or reposts"
+date: 2026-12-18
+summary: "Companies post their own openings in their applicant tracking system or on their careers site. How freehire reads those systems, how to see only their postings, and what that filter cannot catch, with numbers from 18 December 2026."
+type: article
+tags:
+  - job-seekers
+  - sources
+  - filters
+draft: false
+---
+
+Companies post their own openings in the applicant tracking system (ATS) behind their
+careers page, such as Greenhouse, Lever, Ashby or Workday, or on a careers site they run
+themselves. freehire reads those systems directly, and
+[Direct from employers](/collections/direct-from-employers) shows only what it read there,
+with no postings from job boards.
+
+freehire also lists postings it reads from job boards such as LinkedIn and WhatJobs. On
+18 December 2026 they were almost half of the open tech postings, so below is how each kind
+gets in, how to keep only the first, and what that filter cannot tell apart.
+
+## Where direct postings come from
+
+An ATS hosts one careers board per company: a Greenhouse board for one employer, a Lever
+board for another. What a company publishes there is the original posting, written by the
+company and linked to its own application form. On 18 December 2026 freehire read 188 ATS
+platforms, plus careers sites that companies run themselves. Most boards are read several
+times a day, and when the employer takes a posting down, freehire closes it.
+
+Every job page says where the posting was read: the source and, for nearly every source,
+whether it is an ATS, a company site, an aggregator (a job board) or a community channel.
+
+## How much of freehire is direct
+
+Open tech postings in freehire on 18 December 2026, by where they were read:
+
+| Where the posting was read | Open tech postings | Share |
+| --- | ---: | ---: |
+| The employer's ATS | 618,487 | 49.4% |
+| The employer's own careers site | 14,645 | 1.2% |
+| Job boards (aggregators) | 607,800 | 48.6% |
+| Social and community channels | 7,950 | 0.6% |
+| All open tech postings | 1,251,528 | 100% |
+
+The rows add up to 2,646 postings fewer than the total. Those postings carry no source kind
+in search, most of them from job boards, so the direct view leaves them out.
+
+The share moves a lot from one search to another. Of 6,033 open remote backend postings on
+the same day, 3,543 came from job boards and 2,461 from employers' own systems, so in that
+search an unfiltered list shows more job-board postings than direct ones.
+
+## What happens to job-board postings
+
+When a job-board posting matches a role freehire already read from the employer, search
+shows one listing and prefers the employer's own posting. On 17 December 2026, 587,722 open
+job-board postings were matched this way and hidden behind the employer's original.
+
+A job-board posting with no match stays in search, labelled with its source. No match does
+not prove the job is only on that board: the matching can miss a pair. A company may also
+post a role only on a job board, and in some markets job boards carry most of what freehire
+finds. Among open tech postings tagged with India on 18 December 2026, job boards supplied
+125,086 and employers' own systems 54,180.
+
+## Recruiters and agencies
+
+The direct filter answers where a posting was read, not who wrote it. Two cases follow
+from that:
+
+- A staffing agency that runs its own ATS board counts as direct, because the posting comes
+  from the agency's own system. The filter cannot tell an agency from the company you would
+  work for.
+- A company that posts only on a job board is left out, together with every recruiter
+  repost on that board.
+
+When the text of a posting says a recruiter publishes it for a client, with phrases such as
+"our client is" or "on behalf of our client", freehire records that. On 18 December 2026,
+16,395 open tech postings carried that mark. In the search API, `via_recruiter=false` leaves
+them out. A recruiter who does not say so is not caught.
+
+## How to see only direct postings
+
+- Open [Direct from employers](/collections/direct-from-employers) and narrow it with the
+  filters on that page.
+- Or, in [job search](/jobs), open All filters, go to Source, and under Source type pick ATS
+  and Company site.
+- In the API, `GET /api/v1/jobs/search?source_type=ats,company` returns the same set.
+
+A direct posting can still be one nobody is working to fill.
+[Ghost-job warnings](/features/ghost-jobs) show the facts behind each flag, such as how long
+a posting has been up and how often it was posted again.
+
+## What this view cannot do
+
+- It keeps recruiters and staffing agencies that post through their own ATS.
+- It leaves out companies that publish only on job boards.
+- It cannot prove a job-board posting is the only copy: an unmatched posting may still be
+  a repost.
+- The numbers on this page are from one day. The Direct from employers page shows the
+  current count.
+
+## Questions people ask
+
+**Is every job on freehire posted by the employer?** No. On 18 December 2026, 50.6% of the
+open tech postings came straight from employers' own systems and 48.6% from job boards.
+Every job page names its source.
+
+**Does freehire remove agency and recruiter postings?** No. It shows where each posting was
+read, lets you keep only postings from employers' own systems, and records postings that say
+a recruiter publishes them for a client.
+
+**Why list job-board postings at all?** A company may post a role only on a job board, and
+freehire would rather show it with its source than hide it. When the same role is also on
+the employer's ATS, search shows the employer's posting.
+
+**Which sources does freehire read?** The [sources page](/sources) lists every source, what
+kind it is and how many open jobs it carries.
+
+**Can I use the same filter in the API?** Yes. `source_type=ats,company` returns only
+postings read from employers' own systems, and `via_recruiter=false` drops postings that say
+a recruiter published them for a client.
