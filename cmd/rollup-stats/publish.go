@@ -14,6 +14,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/cache"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/pgconv"
+	"github.com/strelov1/freehire/internal/platform/worker"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -25,7 +26,11 @@ import (
 // snapshot does not fail the run. The open-jobs figure is also recorded as the day's
 // catalogue size (catalog_size_daily), only once the snapshot is stored.
 func publishSnapshot(ctx context.Context, counts catalogstats.ExactCounter, c cache.Cache, history sizeRecorder, telegramChannels int, uniqueOpenJobs int64) error {
-	snapshot, err := catalogstats.Compute(ctx, counts, telegramChannels, uniqueOpenJobs)
+	// The count reads the standby, where replay can cancel it; it is rerun like the rollups'
+	// statements rather than losing the day's snapshot.
+	snapshot, err := worker.RetryStandbyConflict(ctx, "CountCatalogueScale", func() (catalogstats.Snapshot, error) {
+		return catalogstats.Compute(ctx, counts, telegramChannels, uniqueOpenJobs)
+	})
 	if err != nil {
 		return err
 	}
