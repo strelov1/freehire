@@ -301,9 +301,11 @@ type SourceQualityMetricsRow struct {
 // last measured them (see AggregateOpenJobsBySource and migration 0213), plus when.
 //
 // Reads the snapshot, never `jobs`: the measurement is a full scan of the open catalogue,
-// which costs minutes on a loaded host and runs every 3 hours, while this worker runs every
+// which costs minutes on a loaded host and runs once a day, after the rollups of the 17:00 UTC
+// rollup-stats run, so the snapshot is up to about 24 hours old; this worker runs every
 // minute and must stay a few milliseconds. measured_at is published so a rollup that has
-// stopped running shows up as an ageing snapshot rather than as frozen, plausible counts.
+// stopped running shows up as a snapshot older than a day rather than as frozen, plausible
+// counts.
 //
 // Its own query rather than ListSourceStats, which serves the public /api/v1/sources and
 // should not change shape for an operator's gauge.

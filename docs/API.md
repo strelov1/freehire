@@ -4340,7 +4340,7 @@ curl "https://freehire.me/api/v1/stats/catalog-history"
 How much of the catalogue carries a semantic embedding, and how fast the rest is going.
 
 Backs the public /semantic-search page. `eligible` and `snapshot_covered` come from a
-snapshot `cmd/rollup-stats` measures every few hours (the count is too slow for a
+snapshot `cmd/rollup-stats` measures once a day (the count is too slow for a
 request); `queued` is the embedding queue, sampled every 15 seconds, and `covered` is
 `snapshot_covered` plus how much the queue has drained since that snapshot — not
 `eligible − queued`, since the queue also carries closed postings waiting to be

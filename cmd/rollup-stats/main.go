@@ -9,11 +9,14 @@
 // (growthWindowDays), and salary bands are per (currency, period) with a minimum
 // sample floor (minSalarySample).
 //
-// It is a run-once-and-exit worker (cron-scheduled intra-day, ~every few hours, so
-// the current day's data stays fresh without a live-overlay query). Computation
-// precedes one primary publication transaction, so readers keep the previous snapshot
-// and orphaned rows (e.g. a reopened job) vanish in the same step. Re-running is
-// safe. It exits non-zero if the rebuild transaction fails, so cron can alert.
+// It is a run-once-and-exit worker, run once a day (the 17:00 UTC timer in production),
+// so what it measures, the current day's activity included, is up to about 24 hours
+// old; there is no live-overlay query. A figure it could not measure and kept from an
+// earlier run can be older: while Meilisearch fails, the unique-jobs count is
+// republished under each new snapshot's time. Computation precedes one primary
+// publication transaction, so readers keep the previous snapshot and orphaned rows
+// (e.g. a reopened job) vanish in the same step. Re-running is safe. It exits non-zero
+// if the rebuild transaction fails, so cron can alert.
 package main
 
 import (

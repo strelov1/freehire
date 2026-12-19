@@ -291,8 +291,8 @@ func TestInsightsSkillHistorySnapshotIdempotentAndPruned(t *testing.T) {
 		t.Errorf("first snapshot rows = %d, want 2", n)
 	}
 
-	// Same week again: the intra-day rollup-stats cadence calls this several times a
-	// week; only the first run within a week should insert.
+	// Same week again: the daily rollup-stats run calls this several times a week;
+	// only the first run within a week should insert.
 	n, err = q.SnapshotInsightsSkillHistory(ctx, thisWeek)
 	if err != nil {
 		t.Fatalf("snapshot again: %v", err)
