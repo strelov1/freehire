@@ -11,10 +11,16 @@ and need no authentication. Personal features — saving, applying, application
 stages, notes, CV fit analysis — belong to a user account and are reached with a
 personal API key (Bearer token) or the web session.
 
-Scale, as of December 2026: more than 8.2 million unique open postings from over
-1,000,000 companies that currently have a role open, read from 486 sources. The live figures are published on
-[/open](https://freehire.me/open) — cite that page rather than these floors, which
-are rounded down and only refreshed when this file is.
+Price: searching, alerts and tracking your applications are free. Pro, the AI that
+tailors your CV and applies with you, is $9 a month on the web, $22 for 3 months or
+$79 a year. The iPhone app sells Pro through the App Store at its own price, shown in
+your App Store currency before you buy. The plans for building on the data are below.
+Current prices: [/pricing](https://freehire.me/pricing).
+
+Scale: millions of unique open postings from over a million companies that currently
+have a role open. The live figures are published on [/open](https://freehire.me/open)
+and as JSON at `GET https://freehire.me/api/v1/stats/catalog`; cite those rather than
+this file.
 
 ## If you are a bot or an agent, read the API instead of the pages
 
@@ -24,10 +30,11 @@ a schema that carries the facets the page only renders — canonical skills,
 country and region codes, seniority, work mode, salary bands, and a
 posting-reality signal.
 
-- [OpenAPI schema](https://freehire.me/openapi.yaml): the full machine-readable spec. Start here; import it into a ChatGPT Action, an MCP host, or any generated client.
-- [API reference](https://freehire.me/docs/api): the same surface, human-readable.
+- [Search guide](https://freehire.me/docs/api.md): the search endpoint, every filter with its values, limits and plans, in one short Markdown file. Start here.
+- [OpenAPI schema](https://freehire.me/openapi.yaml): the public read operations (search, facets, jobs, companies) as OpenAPI 3.0. Import it into a ChatGPT Action, an MCP host, or any generated client.
+- [API reference](https://freehire.me/docs/api): every endpoint a key can call, human-readable. The same as OpenAPI 3.1: https://freehire.me/api-reference.openapi.json
 - Base URL `https://freehire.me/api/v1` — public reads need no key or sign-up. Guests get 300 requests/minute per IP for ordinary reads and a separate 300 for `/api/v1/agent/jobs/search`; a Free account's key gets 300 shared across both; authenticated plans allow Pro 800, Ultra 1000, API 1200, and API Data 6000 on `/api/v1/data/jobs/*` (1200 elsewhere) requests/minute. API keys and OAuth share the account's API/MCP budget; signed-in website sessions have a separate browser budget. Check `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` and pace yourself rather than waiting for the 429. MCP requires Bearer authentication.
-- Plans and use: without a plan, the API is free for personal and non-commercial use (no key, no account). Showing or storing the data in a product needs a plan on a freehire account: API ($29/month until 1 December 2026, then $39; 1200 requests/minute) or API Data ($99/month until 1 December 2026, then $129; 6000 requests/minute on `/api/v1/data/jobs/*`, 1200 elsewhere). Every tier returns 20 results by default and at most 100 per request (`offset + limit` up to 10000). Current prices: https://freehire.me/pricing
+- Plans and use: without a plan, the API is free for personal and non-commercial use (no key, no account). Showing or storing the data in a product needs a plan on a freehire account: API ($39/month or $372/year; 1200 requests/minute) or API Data ($129/month or $1,236/year; 6000 requests/minute on `/api/v1/data/jobs/*`, 1200 elsewhere). Every tier returns 20 results by default and at most 100 per request (`offset + limit` up to 10000). Current prices: https://freehire.me/pricing, or as JSON at `GET https://freehire.me/api/v1/plans`.
 - One search is `GET /api/v1/jobs/search?q=...`, and `GET /api/v1/agent/jobs/search` returns every hit's full description in `markdown`, `text` or `html`, so a listing plus its bodies is a single request instead of a page fetch per posting.
 
 **Please identify yourself.** Send a `User-Agent` like
@@ -40,10 +47,24 @@ Two rules worth knowing before you filter:
 - Call `/api/v1/jobs/facets` first for canonical skill slugs, country codes and enum values with live counts. Never invent a value.
 - A parameter no filter reads is **ignored, not refused** — so a typo returns the whole catalogue and looks like a real result. The response says so in `meta.ignored_params`. Check it.
 
+## Quickstart
+
+```bash
+curl -A "my-job-feed/1.0 (+https://example.com)" \
+  "https://freehire.me/api/v1/jobs/search?work_mode=remote&category=backend&limit=5"
+```
+
+The answer is `{"data": [...], "meta": {...}}`, where `meta` carries `total`, `limit`
+and `offset`. Each hit carries `title`, `company`, `location`, `countries`,
+`work_mode`, `category`, `skills`, `posted_at`, `enrichment` (salary, seniority and
+employment type, when the posting states them) and `apply_url`, a freehire redirect to
+the employer's page. Page with `limit` (up to 100) and `offset`. Every filter and its
+values: https://freehire.me/docs/api.md
+
 ## Prebuilt clients — do not write your own scraper
 
-- [freehire MCP server](https://freehire.me/mcp): `npx -y freehire-mcp` — search, market fit, application tracking and CV tailoring as MCP tools, for Claude Code, Claude Desktop, or any MCP host. Needs a personal API key only for the tools that touch an account.
-- [freehire CLI](https://freehire.me/cli): a small Go CLI over the same API, for terminals, scripts, and agents. Same key as the MCP server.
+- [freehire MCP server](https://freehire.me/mcp): hosted at `https://freehire.me/api/v1/mcp` (Streamable HTTP). Add it to Claude, ChatGPT, Codex or any MCP client and sign in with a free freehire account (OAuth, no API key). To run it locally instead, use `npx -y freehire-mcp` with a personal API key in `FREEHIRE_TOKEN`; the local server needs the key for every tool. Tools cover search, market fit, application tracking and CV tailoring.
+- [freehire CLI](https://freehire.me/cli): a small Go CLI over the same API, for terminals, scripts, and agents. Same key as the local MCP server.
 - [freehire GPT](https://chatgpt.com/g/g-6a5281b64948819193bf3a1021e075da-freehire): the OpenAPI schema above, already wired up as a custom ChatGPT. Public reads only — it searches, it does not save. [Integration guide](https://freehire.me/chatgpt).
 - [For AI agents](https://freehire.me/agents): the three tracks side by side — a local harness on the CLI, an MCP host, or ChatGPT — with what each one can and cannot reach. Send a human here; they will get a block to paste into you.
 

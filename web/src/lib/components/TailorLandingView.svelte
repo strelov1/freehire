@@ -11,7 +11,7 @@
 
   const { price }: { price: PublicPrice | null } = $props();
 
-  const facts = ['8.2M+ live jobs', 'ATS-readable PDF', '9 templates', 'Open source · 3.2k★'];
+  const facts = ['Millions of live jobs', 'ATS-readable PDF', '9 templates', 'Open source'];
 
   const split = [
     {
