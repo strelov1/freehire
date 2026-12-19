@@ -5,8 +5,10 @@
   // as the next word in the list. The homepage headline uses it to say "every job" without
   // listing every kind of job: "tech" first, then the other specializations freehire carries.
   //
-  // The first word is what the server renders and what a screen reader hears; the cycling
-  // copy is aria-hidden, so the heading reads one stable sentence. Under
+  // The first word is the only one in the document's text: the sr-only copy, which a screen
+  // reader hears and a reader of the bare HTML (a crawler, reader mode, an agent) gets, so the
+  // heading reads "Every tech job" once. The visible, cycling word is drawn by CSS from
+  // `data-word`, which adds no text, on a span that is aria-hidden. Under
   // prefers-reduced-motion nothing moves: the first word simply stays.
   let { words }: { words: string[] } = $props();
 
@@ -88,12 +90,21 @@
   });
 </script>
 
-<span class="sr-only">{first}</span><span aria-hidden="true" class="glitch-word" class:glitching>{shown || first}</span>
+<span class="sr-only">{first}</span><span
+  aria-hidden="true"
+  class="glitch-word"
+  class:glitching
+  data-word={shown || first}
+></span>
 
 <style>
   .glitch-word {
     display: inline-block;
     white-space: nowrap;
+  }
+
+  .glitch-word::before {
+    content: attr(data-word);
   }
 
   .glitching {

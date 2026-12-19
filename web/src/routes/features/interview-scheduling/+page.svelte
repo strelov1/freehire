@@ -71,7 +71,7 @@
         {@render setupButton()}
         <Button href="#how-it-works" variant="ghost">How it works</Button>
       </div>
-      <p class="mt-4 text-sm text-muted-foreground">Available to eligible Pro and Ultra accounts during the pilot.</p>
+      <p class="mt-4 text-sm text-muted-foreground">Available to eligible Pro accounts during the pilot.</p>
     </div>
 
     <figure class="rounded-2xl border border-border bg-secondary/50 p-4 sm:p-6">

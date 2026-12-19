@@ -54,6 +54,6 @@ export const EXTENSION_FAQ: FaqItem[] = [
   {
     question: 'What does it cost?',
     answer:
-      'The extension is free. The agent draws on the same daily allowances the rest of freehire runs on: every plan can do every AI feature, and how much of each you can do in a day is what differs. It starts over every night.',
+      'The extension is free to install. On a free account it shows the match card, saves postings to your board and fills standard fields such as your name, email and phone from your profile. The AI agent, which reads the page, answers your questions about it and fills the rest of the form your profile can answer, needs Pro.',
   },
 ];

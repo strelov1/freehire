@@ -32,7 +32,7 @@
         you apply.
       </p>
       <p class="mt-4 text-sm font-medium">
-        {matchesOn ? 'Included in Pro and Ultra.' : 'Matches is currently unavailable.'}
+        {matchesOn ? 'Included in Pro.' : 'Matches is currently unavailable.'}
       </p>
       <div class="mt-6 flex flex-wrap gap-3">
         {#if matchesOn}
