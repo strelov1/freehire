@@ -259,6 +259,9 @@ func RetainEmploymentType(stored, title, description string) string {
 	if stored == "part_time" && jobfacts.PartTimePayPolicyOnly(title, description) {
 		return ""
 	}
+	if stored == "internship" && jobfacts.InternshipBoilerplateOnly(title, description) {
+		return ""
+	}
 	return stored
 }
 
