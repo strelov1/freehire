@@ -1,8 +1,8 @@
 # CI gates and linters
 
 What each check beyond `go build`/`go vet`/`go test` enforces, how to pass it, and its
-escape hatch. Read the entry before touching what it guards. The root
-[AGENTS.md](../../AGENTS.md) keeps a one-line summary of each.
+escape hatch. Read the entry before touching what it guards. The
+[command reference](../../AGENT-REFERENCE.md#commands) summarizes the checks.
 
 ## Migrations: `pnpm check:sql`
 
@@ -126,10 +126,10 @@ and comment triggers only become active after the workflow is on the default bra
   wrapped line beginning `#659` into a heading), so run `rumdl check` and read the diff of a
   `fmt`.
 - **`pnpm check:links`** (the `docs` CI job and a pre-commit hook) resolves every relative
-  Markdown link in the repository. A dead link in the module table sends a reader somewhere
-  confidently. The hook carries no glob on purpose: what breaks a link is renaming its
-  **target**, usually a `.go` or `.svelte` file. It strips `#fragment` before resolving, so a link to a
-  renamed heading still passes: check section links by hand.
+  Markdown link in the repository. It checks that the [module directory](../../AGENT-REFERENCE-MODULES.md)
+  links to each nested `AGENTS.md`. The hook runs for all changes because renaming a
+  `.go` or `.svelte` target can break a link. It strips `#fragment` before resolving,
+  so check section links by hand.
 
 ## Syntax rules: ast-grep
 
