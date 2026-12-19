@@ -406,7 +406,12 @@
        to is the question people actually hesitate on. -->
   <p class="text-center text-sm text-muted-foreground">
     Cancel any time — you keep your plan until the end of the period you have paid for. Nothing you have created is ever
-    withdrawn when a plan lapses. Not what you expected? Email us within 14 days and we'll refund it, no questions
-    asked.
+    withdrawn when a plan lapses. Bought on the web and not what you expected? Email us within 14 days and we'll refund
+    it, no questions asked.
+  </p>
+  <p class="text-center text-sm text-muted-foreground">
+    Pro in the iPhone app is sold through the App Store at its own price, which the App Store shows in your currency
+    before you buy. The prices on this page are for the web. App Store subscriptions are managed and refunded through
+    Apple.
   </p>
 </div>
