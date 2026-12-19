@@ -13,7 +13,7 @@ import (
 
 // unreadableLimits have no page size to serve: not a whole number, or below the contract's
 // floor of 1 ("Page size, 1–100"). A limit above the ceiling still has one, the ceiling.
-var unreadableLimits = []string{"abc", "2.5", "0", "-5", "1e3", "%20"}
+var unreadableLimits = []string{"abc", "2.5", "0", "-5", "1e3", "%20", "%ZZ"}
 
 // limitedListRoutes are the public list endpoints that take `limit`, each driven through the
 // register that really mounts it, at a target carrying any other param the endpoint requires.

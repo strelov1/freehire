@@ -24,7 +24,10 @@ const (
 
 // SimilarJobs searches the live index within the source's location and specialization.
 func (h *searchHandlers) SimilarJobs(ctx context.Context, params apigen.SimilarJobsParams) (*apigen.SimilarJobsOK, error) {
-	limit, err := pageLimit(params.Limit.Value, defaultSimilarLimit, maxSimilarLimit)
+	// The limit comes from the request query, not the decoded params: the generated
+	// decoder drops an undecodable `limit` pair, and pageLimit must refuse it (see
+	// queryValues) rather than serve the default.
+	limit, err := pageLimit(contractQuery(ctx).Get("limit"), defaultSimilarLimit, maxSimilarLimit)
 	if err != nil {
 		return nil, err
 	}
