@@ -24,14 +24,15 @@ export function pinScope(params: URLSearchParams, scope: Record<string, string>)
     const pinned = new Set(value.split(',').map(fold));
     // Skills compare by canonical tag, as the API resolves them: an exclusion of
     // `golang` beside a `go` pin names the pinned value itself.
-    const canonicalPinned =
-      key === 'skills' ? new Set(value.split(',').flatMap((v) => canonicalSkills(v))) : null;
+    const canonicalPinned = key === 'skills' ? new Set(value.split(',').flatMap((v) => canonicalSkills(v))) : null;
     const kept = params
       .getAll(`${key}_exclude`)
       .flatMap((v) => v.split(','))
       .filter(
         (v) =>
-          v !== '' && !pinned.has(fold(v)) && !(canonicalPinned && canonicalSkills(v).some((t) => canonicalPinned.has(t))),
+          v !== '' &&
+          !pinned.has(fold(v)) &&
+          !(canonicalPinned && canonicalSkills(v).some((t) => canonicalPinned.has(t))),
       );
     if (kept.length > 0) params.set(`${key}_exclude`, kept.join(','));
     else params.delete(`${key}_exclude`);
