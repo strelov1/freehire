@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/strelov1/freehire/internal/job/collections"
 	"github.com/strelov1/freehire/internal/job/jobreality"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -48,7 +49,7 @@ func indexJobsForSitemap(t *testing.T, c *Client, jobs []db.Job, classes []strin
 
 // TestIntegration_JobSitemapScope locks the sitemap's scope spec scenarios against a
 // real engine: every indexed posting is named, technical or not, except the one whose
-// reality class accuses it. The index is already the findable catalogue (open,
+// reality class accuses it and the one from a talent network. The index is already the findable catalogue (open,
 // canonical, categorised, with a body), so a categorised posting beyond IT — and one
 // whose is_tech is unknown — is a page the site claims like any other.
 func TestIntegration_JobSitemapScope(t *testing.T) {
@@ -63,11 +64,13 @@ func TestIntegration_JobSitemapScope(t *testing.T) {
 	unknown := pgtype.Bool{} // NULL — jobview omits the facet, so it filters as absent
 
 	jobs := []db.Job{
-		{ID: 1, Title: "Senior Go Engineer", Company: "Acme", PublicSlug: "tech-fresh", Category: "backend", IsTech: yes},
+		// Another collection's tag leaves a posting in; only the talent-networks tag takes it out.
+		{ID: 1, Title: "Senior Go Engineer", Company: "Acme", PublicSlug: "tech-fresh", Category: "backend", IsTech: yes, Collections: []string{"yc"}},
 		{ID: 2, Title: "Staff Platform Engineer", Company: "Acme", PublicSlug: "tech-stale", Category: "backend", IsTech: yes},
 		{ID: 3, Title: "Registered Nurse", Company: "Beta", PublicSlug: "non-tech", Category: "healthcare", IsTech: no},
 		{ID: 4, Title: "Store Manager", Company: "Gamma", PublicSlug: "unclassified", Category: "retail", IsTech: unknown},
 		{ID: 5, Title: "Backend Engineer", Company: "Delta", PublicSlug: "tech-evergreen", Category: "backend", IsTech: yes},
+		{ID: 6, Title: "AI Trainer", Company: "Epsilon", PublicSlug: "talent-network", Category: "backend", IsTech: yes, Collections: []string{"yc", collections.TalentNetworks}},
 	}
 	classes := []string{
 		jobreality.ClassFresh,
@@ -78,10 +81,11 @@ func TestIntegration_JobSitemapScope(t *testing.T) {
 		jobreality.ClassFresh,
 		jobreality.ClassFresh,
 		jobreality.ClassLikelyEvergreen,
+		jobreality.ClassFresh,
 	}
 	indexJobsForSitemap(t, c, jobs, classes)
 
-	t.Run("names every posting but the evergreen one, fresh and stale alike", func(t *testing.T) {
+	t.Run("names every posting but the evergreen one and the talent network's, fresh and stale alike", func(t *testing.T) {
 		docs, total, err := c.ListSitemapPage(ctx, 0, 100)
 		if err != nil {
 			t.Fatalf("ListSitemapPage: %v", err)
@@ -97,6 +101,9 @@ func TestIntegration_JobSitemapScope(t *testing.T) {
 		}
 		if got["tech-evergreen"] {
 			t.Errorf("sitemap should not name the likely-evergreen posting, got %v", got)
+		}
+		if got["talent-network"] {
+			t.Errorf("sitemap should not name the talent network's posting, got %v", got)
 		}
 		if total != 4 {
 			t.Errorf("total = %d, want 4", total)
