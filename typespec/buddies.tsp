@@ -124,7 +124,7 @@ op buddyLeave(): NoContentResponse | Problem;
 @tag("Buddies")
 @route("/me/buddies/similar")
 @get
-op buddySimilar(@query limit?: string, @query offset?: string): BuddySimilarPage | Problem;
+op buddySimilar(/** Page size, 1–50 (default 20). */ @query limit?: string, @query offset?: string): BuddySimilarPage | Problem;
 
 @tag("Buddies")
 @route("/me/buddies/feed")
