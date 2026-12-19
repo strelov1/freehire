@@ -352,7 +352,7 @@
     </div>
     {#if !digestPaid}
       <p class="mt-2 text-xs text-muted-foreground">
-        Available with Pro and Ultra. Delivery pauses when your subscription ends. <a
+        Available with Pro. Delivery pauses when your subscription ends. <a
           href={resolve('/pricing')}
           class="font-medium text-brand-strong hover:underline">View plans</a
         >
@@ -396,7 +396,7 @@
     </div>
     {#if !digestPaid}
       <p class="mt-2 text-xs text-muted-foreground">
-        Available with Pro and Ultra. Delivery pauses when your subscription ends. <a
+        Available with Pro. Delivery pauses when your subscription ends. <a
           href={resolve('/pricing')}
           class="font-medium text-brand-strong hover:underline">View plans</a
         >
@@ -477,7 +477,7 @@
       {:else}
         <p class="text-xs text-muted-foreground">
           Free accounts get new matches in one daily digest at the time you choose. Search stays free; Instant and
-          Batched alerts come with Pro and Ultra. <a
+          Batched alerts come with Pro. <a
             href={resolve('/pricing')}
             class="font-medium text-brand-strong hover:underline">View plans</a
           >
