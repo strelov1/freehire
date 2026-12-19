@@ -113,6 +113,10 @@ func TestRetainEmploymentType(t *testing.T) {
 		{"ats part time with no phrase is kept", "part_time", "Analyst", "Build the risk platform.", "part_time"},
 		{"real part-time sentence is kept", "part_time", "Barista", "This is a part-time role, 20h/week. " + disclaimer, "part_time"},
 		{"disclaimer-only part time is dropped", "part_time", "Manager", disclaimer, ""},
+		{"german adverb-only internship is dropped", "internship", "Business Analyst (m/w/d)", "Bei uns kannst du intern aufzusteigen.", ""},
+		{"german experience-only internship is dropped", "internship", "Business Analyst (m/w/d)", "Erfahrungen durch Praktika oder Werkstudentenjobs sind von Vorteil.", ""},
+		{"real german internship is kept", "internship", "Praktikant (m/w/d)", "Wir bieten ein Praktikum an.", "internship"},
+		{"ats internship with no phrase is kept", "internship", "Analyst", "Build the risk platform.", "internship"},
 		{"empty stays empty", "", "Manager", disclaimer, ""},
 	}
 	for _, c := range cases {
@@ -522,6 +526,8 @@ func TestDerive_WorldwideLineBeatsStructuredCountry(t *testing.T) {
 		{"Worldwide", []string{"de"}, []string{"eu"}},
 		{"Remote / Worldwide", []string{"us"}, []string{"north_america"}},
 		{"Remote, Worldwide", []string{"us"}, nil},
+		{"Remote - World Wide", []string{"us"}, nil},
+		{"World-Wide", []string{"us"}, nil},
 		{"Global Remote", []string{"us"}, nil},
 		{"Remote - Global", []string{"sg"}, []string{"apac"}},
 		{"Remote (Global)", []string{"co"}, nil},

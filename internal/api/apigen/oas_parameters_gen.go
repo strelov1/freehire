@@ -2308,6 +2308,7 @@ func decodeBuddyShowApplicationParams(args [1]string, argsEscaped bool, r *http.
 
 // BuddySimilarParams is parameters of buddySimilar operation.
 type BuddySimilarParams struct {
+	// Page size, 1–50 (default 20).
 	Limit  OptString `json:",omitempty,omitzero"`
 	Offset OptString `json:",omitempty,omitzero"`
 }
@@ -12468,6 +12469,7 @@ func decodeListConversationMessagesParams(args [1]string, argsEscaped bool, r *h
 
 // ListConversationReportsParams is parameters of listConversationReports operation.
 type ListConversationReportsParams struct {
+	// Page size, 1–100 (default 50).
 	Limit           OptString `json:",omitempty,omitzero"`
 	Offset          OptString `json:",omitempty,omitzero"`
 	IncludeResolved OptString `json:",omitempty,omitzero"`
@@ -12703,7 +12705,7 @@ type ListEmployerApplicationsParams struct {
 	Job OptString `json:",omitempty,omitzero"`
 	// Only applications at this stage. (e.g. `new`).
 	Stage OptString `json:",omitempty,omitzero"`
-	// Page size, 1–100. (e.g. `50`).
+	// Page size, 1–100 (default 50). (e.g. `50`).
 	Limit OptString `json:",omitempty,omitzero"`
 	// Rows to skip. (e.g. `0`).
 	Offset OptString `json:",omitempty,omitzero"`
@@ -15128,7 +15130,7 @@ type ListTrackedJobsParams struct {
 	// is a 400). (e.g. `applied`).
 	Filter  OptString `json:",omitempty,omitzero"`
 	Compact OptString `json:",omitempty,omitzero"`
-	// Page size, 1–100. (e.g. `20`).
+	// Page size, 1–500. (e.g. `20`).
 	Limit OptString `json:",omitempty,omitzero"`
 	// Rows to skip. (e.g. `0`).
 	Offset OptString `json:",omitempty,omitzero"`
@@ -15346,7 +15348,8 @@ func decodeListTrackedJobsParams(args [0]string, argsEscaped bool, r *http.Reque
 // ListWatchlistParams is parameters of listWatchlist operation.
 type ListWatchlistParams struct {
 	// A substring of the company name.
-	Q      OptString `json:",omitempty,omitzero"`
+	Q OptString `json:",omitempty,omitzero"`
+	// Page size, 1–100 (default 50). (e.g. `50`).
 	Limit  OptString `json:",omitempty,omitzero"`
 	Offset OptString `json:",omitempty,omitzero"`
 }
@@ -19908,7 +19911,7 @@ type SearchEmployerApplicationsParams struct {
 	Job OptString `json:",omitempty,omitzero"`
 	// Only applications at this stage.
 	Stage OptString `json:",omitempty,omitzero"`
-	// Maximum applications to return.
+	// Maximum applications to return, 1–100 (default 50).
 	Limit OptString `json:",omitempty,omitzero"`
 	// Number of matching applications to skip.
 	Offset OptString `json:",omitempty,omitzero"`
@@ -21144,7 +21147,7 @@ func decodeSetSubscriptionActiveParams(args [1]string, argsEscaped bool, r *http
 type SimilarJobsParams struct {
 	// The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`).
 	Slug string
-	// Max similar jobs. (e.g. `10`).
+	// Max similar jobs, 1–20 (default 6). (e.g. `10`).
 	Limit OptString `json:",omitempty,omitzero"`
 }
 

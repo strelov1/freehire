@@ -36,8 +36,9 @@ func DegreeOptional(description string) bool {
 
 // Employment-type matchers, checked in precedence order: a "full-time internship"
 // is an internship, a part-time contract is part-time, etc. "temporary" / "fixed
-// term" map to contract (the closest vocabulary member). Bare \bintern\b is safe —
-// the boundary keeps it out of "internal"/"international". The contract matcher also
+// term" map to contract (the closest vocabulary member). The boundary on
+// \bintern\b keeps it out of "internal"/"international", but not out of the
+// German adverb sense below. The contract matcher also
 // covers the unambiguous US-market shorthands for an independent contractor: 1099
 // (the tax form) and "corp-to-corp". "consultant" is deliberately excluded — it is as
 // often a full-time title as a contract arrangement.
@@ -54,20 +55,52 @@ func DegreeOptional(description string) bool {
 // instrument ("agreement contract", "breach of contract", "contract law"), a
 // residency statement ("permanent resident"), and a travel perk ("temporary visa",
 // "temporary housing"): the bare token would otherwise label the posting.
+//
+// German trainee words carry two non-role senses the bare tokens cannot tell
+// apart. "Intern" is an adverb (internal, internally: "intern aufzusteigen",
+// "intern und extern", "intern wie extern") in benefits and duties prose, and
+// praktik*/werkstudent* in a requirements line name the candidate's past
+// experience ("Erfahrungen durch Praktika oder Werkstudentenjobs"), not this
+// role. internshipStated therefore counts the trainee words in the title as
+// they stand, but a body hit covered by reInternInternalDE,
+// reTraineeExperienceDE or reTraineePairDE does not count. The experience
+// phrases need their connective ("Erfahrungen durch/aus Praktika", "in einem
+// Praktikum") or a requirement marker ("Praktika oder
+// Werkstudentenjobs sind ein Plus", "Erfahrung als Werkstudent ist von
+// Vorteil"): experience a posting promises the trainee will gain ("Du sammelst
+// Erfahrung als Werkstudent") is the role itself, and a pair stated as the
+// employment type ("Beschäftigungsart: Praktikum oder Werkstudententätigkeit")
+// is an offer, not an experience list. Supervising trainees is a staff duty,
+// not a trainee role either ("Du betreust unsere Praktikanten"), so a
+// supervision verb before a trainee-person word covers that hit; the program
+// word itself (Praktikum) is never supervision, so "Praktikum mit Betreuung"
+// stays an offer. The stems
+// cover the inflections a German posting actually uses (Praktikum, Praktika,
+// Praktikant/in, Werkstudent/in, Werkstudentenjobs); "Praktiker" (a
+// practitioner), "praktisch" (practical) and "praktikabel" (feasible) are
+// different words and stay out — Praktika must end the word. The person stem
+// takes German endings only, so BCS inflections of the same loanword ("rad s
+// praktikantima") do not leak in; BCS trainee words count in their title rule.
 var (
-	reInternship         = regexp.MustCompile(`\b(internship|intern|co-?op|working student|praktikum|werkstudent)\b`)
-	rePartTime           = regexp.MustCompile(`\bpart[\s-]?time\b`)
-	rePartTimePolicy     = regexp.MustCompile(`\bpart[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
-	reFullTimePolicy     = regexp.MustCompile(`\bfull[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
-	rePermanentPolicy    = regexp.MustCompile(`\bpermanent\s+(?:roles|positions|employees|staff)\b`)
-	rePermanentStatus    = regexp.MustCompile(`\bpermanent\s+(?:resident|residency|authorization|address)\b`)
-	reProrate            = regexp.MustCompile(`\bpro[\s-]?rat`)
-	reContract           = regexp.MustCompile(`\b(contractor|contract|freelancer|freelance|fixed[\s-]?term|temporary|1099|corp[\s-]?to[\s-]?corp)\b`)
-	reContractShorthand  = regexp.MustCompile(`\b(b2b|c2c)\b[\s:/.-]*(only|contract|contractor|candidates?|welcome|accepted|basis|engagement|employment|position|arrangement|w2)\b`)
-	reContractInstrument = regexp.MustCompile(`\bagreement\s+contract\b|\bbreach\s+of\s+contract\b|\bcontract\s+law\b`)
-	reTemporaryNotJob    = regexp.MustCompile(`\btemporary\s+(?:visa|accommodation|housing|permit|resident|residency)\b`)
-	reFullTime           = regexp.MustCompile(`\b(full[\s-]?time|permanent)\b`)
-	reFellowship         = regexp.MustCompile(`\bfellowship\b`)
+	reInternship          = regexp.MustCompile(`\b(internship|intern|co-?op|working student)\b|praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*`)
+	reInternInternalDE    = regexp.MustCompile(`\bintern[ \t]+(?:und|wie|oder)[ \t]+extern\b|\bintern[ \t]+als[ \t]+auch\b|\bintern[ \t]+(?:\p{L}+zu\p{L}+|zu[ \t]+\p{L}+)`)
+	reTraineeExperienceDE = regexp.MustCompile(`erfahrung\p{L}*[^\n.;]{0,60}?(?:durch|aus|über|in ein\p{L}*)[^\n.;]{0,40}?(?:praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*)(?:[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*))?`)
+	reTraineePairDE       = regexp.MustCompile(`(?:praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*)[ \t]+(?:oder|und)[ \t]+(?:praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*)[^\n.;,]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
+	reTraineeSingleDE     = regexp.MustCompile(`erfahrung\p{L}*[^\n.;,]{0,20}?(?:praktik(?:ums?\b|a\b|ant(?:innen|_innen|in|_in|en\p{L}*)?\b)|werkstudent\p{L}*)[^\n.;,]{0,20}?(?:von vorteil|ein plus|wünschenswert|gerne gesehen|voraussetzung)`)
+	reTraineeSuperviseDE  = regexp.MustCompile(`(?:betreu\p{L}*|anleit\p{L}*|einarbeit\p{L}*|mentor\p{L}*|coach\p{L}*|beaufsichtig\p{L}*)[^\n.;]{0,40}?(?:praktikant(?:innen|_innen|in|_in|en\p{L}*)?\b|werkstudent\p{L}*)`)
+	reAlsTraineeDE        = regexp.MustCompile(` als (?:\p{L}+-)?(?:praktik|werkstudent)`)
+	rePartTime            = regexp.MustCompile(`\bpart[\s-]?time\b`)
+	rePartTimePolicy      = regexp.MustCompile(`\bpart[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
+	reFullTimePolicy      = regexp.MustCompile(`\bfull[\s-]?time\s+(?:roles|positions|employees|staff)\b`)
+	rePermanentPolicy     = regexp.MustCompile(`\bpermanent\s+(?:roles|positions|employees|staff)\b`)
+	rePermanentStatus     = regexp.MustCompile(`\bpermanent\s+(?:resident|residency|authorization|address)\b`)
+	reProrate             = regexp.MustCompile(`\bpro[\s-]?rat`)
+	reContract            = regexp.MustCompile(`\b(contractor|contract|freelancer|freelance|fixed[\s-]?term|temporary|1099|corp[\s-]?to[\s-]?corp)\b`)
+	reContractShorthand   = regexp.MustCompile(`\b(b2b|c2c)\b[\s:/.-]*(only|contract|contractor|candidates?|welcome|accepted|basis|engagement|employment|position|arrangement|w2)\b`)
+	reContractInstrument  = regexp.MustCompile(`\bagreement\s+contract\b|\bbreach\s+of\s+contract\b|\bcontract\s+law\b`)
+	reTemporaryNotJob     = regexp.MustCompile(`\btemporary\s+(?:visa|accommodation|housing|permit|resident|residency)\b`)
+	reFullTime            = regexp.MustCompile(`\b(full[\s-]?time|permanent)\b`)
+	reFellowship          = regexp.MustCompile(`\bfellowship\b`)
 	// French contract types, which a French posting states as a label ("Type de contrat :
 	// CDI", "Contrat : CDD 6 mois") or in its title ("Stage - Assistant marketing",
 	// "Alternance - Chargé RH"). A CDI is the permanent contract, a CDD and an intérim
@@ -130,8 +163,7 @@ func EmploymentType(title, description string) string {
 	switch {
 	case reFellowship.MatchString(s) && !reFellowshipStaffRole.MatchString(s):
 		return "fellowship"
-	case reInternship.MatchString(s) || reTraineeBodyFR.MatchString(s) || frenchTraineeTitle(t) ||
-		reTraineeTitlePL.MatchString(t) || reTraineeTitleBCS.MatchString(t):
+	case internshipStated(t, s):
 		return "internship"
 	}
 	// A French title's own label is the advertised role's, and outranks a body that may
@@ -183,6 +215,12 @@ func PartTimePayPolicyOnly(title, description string) bool {
 }
 
 func EmploymentBoilerplateKind(stored, title, description string) string {
+	if stored == "internship" {
+		if InternshipBoilerplateOnly(title, description) {
+			return "internship_german_boilerplate"
+		}
+		return ""
+	}
 	if stored == "part_time" {
 		if PartTimePayPolicyOnly(title, description) {
 			return "part_time_pay_policy"
@@ -385,46 +423,6 @@ func frenchHoursTitle(title string) string {
 		return "full_time"
 	}
 	return "part_time"
-}
-
-// Croatian, Serbian and Bosnian contract types, which a posting states as a phrase
-// ("ugovor o radu na neodređeno vrijeme", "Radni odnos: puno radno vreme", "ugovor na
-// određeno s mogućnošću produljenja"). The indefinite contract is the permanent one
-// (full_time, as a French CDI), the fixed-term contract and the work contract ("ugovor
-// o djelu", "autorski ugovor") are contract, and "nepuno radno vrijeme" is part-time.
-// The fixed-term contract outranks the permanent one, as everywhere above: "na određeno
-// vrijeme, uz mogućnost zasnivanja radnog odnosa na neodređeno" is fixed-term today.
-//
-// A phrase followed by "ili" offers both and states neither ("na određeno ili na
-// neodređeno vrijeme" in a civil-service eligibility clause, "na puno ili nepuno radno
-// vrijeme", "na određeno / neodređeno vrijeme"), see bcsLabel. The trainee words count
-// in the TITLE only: a body says "praksa" for good practice, "pripravnik" for a junior
-// colleague's mentoring, and a civil-service notice cites the "pripravnički staž" in the
-// eligibility rules it shares across all the posts it lists. "Skraćeno radno vrijeme" and "pola
-// radnog vremena" are absent: both are a parent's benefit in a perks list.
-var (
-	rePartTimeBCS     = regexp.MustCompile(`\bnepuno radno vr(?:ij)?eme\b`)
-	reContractBCS     = regexp.MustCompile(`\bna odre(?:đ|dj|d)eno\b|\bugovor(?:u|a)? (?:o d(?:j)?elu|na odre(?:đ|dj|d)eno)\b|\bautorski ugovor\b`)
-	reFullTimeBCS     = regexp.MustCompile(`\bna neodre(?:đ|dj|d)eno\b|\bpuno radno vr(?:ij)?eme\b|\bstalni ugovor\b|\bstalni radni odnos\b`)
-	reTraineeTitleBCS = regexp.MustCompile(`\b(?:pripravni(?:k|ca|ci)|praksa|praktikant(?:ica)?|sta(?:ž|z)ist(?:a|kinja)?)\b`)
-)
-
-// bcsLabel reports whether re matches s at a place neither preceded nor followed by
-// "ili" (or) or a slash, which would offer both arrangements: "na određeno ili na
-// neodređeno vrijeme", "na puno ili nepuno radno vrijeme", "Vrsta ugovora: na određeno
-// vrijeme / neodređeno vrijeme".
-func bcsLabel(s string, re *regexp.Regexp) bool {
-	for _, m := range re.FindAllStringIndex(s, -1) {
-		before := strings.TrimSuffix(strings.TrimRight(s[:m[0]], " "), " na")
-		rest := strings.TrimLeft(s[m[1]:], " ")
-		rest = strings.TrimPrefix(strings.TrimPrefix(rest, "vrijeme "), "vreme ")
-		alternative := strings.HasSuffix(before, " ili") || strings.HasSuffix(before, "/") ||
-			strings.HasPrefix(rest, "ili ") || strings.HasPrefix(rest, "/")
-		if !alternative {
-			return true
-		}
-	}
-	return false
 }
 
 // EducationLevel resolves the required education from the description, returning

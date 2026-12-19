@@ -10,7 +10,8 @@ func TestDerive_WorldwideRemoteWithOfficeLocations(t *testing.T) {
 	const worldwide = "We accommodate 100% remote work, with teammates living around the globe and paid in their local currency."
 	tests := []struct {
 		name, title, location, description, workMode string
-		structuredCountries, countries, regions      []string
+		structuredCountries, structuredRegions       []string
+		countries, regions                           []string
 	}{
 		{name: "worldwide arrangement overrides office list", location: offices,
 			description: "<p>We accommodate <strong>100% remote work</strong>, with teammates living around the globe and paid in their local currency.</p>",
@@ -19,6 +20,9 @@ func TestDerive_WorldwideRemoteWithOfficeLocations(t *testing.T) {
 			description: "This role is fully remote and open worldwide.", regions: []string{"global"}},
 		{name: "worldwide application scope", location: offices,
 			description: "This is a fully remote position open to candidates anywhere in the world.", regions: []string{"global"}},
+		{name: "structured region keeps worldwide prose from overriding the office list", location: offices,
+			description:       "This is a fully remote position open to candidates anywhere in the world.",
+			structuredRegions: []string{"eu"}, countries: []string{"us"}, regions: []string{"eu"}},
 		{name: "restricted despite generic remote policy", location: offices,
 			description: worldwide + " Applicants must be in Europe.",
 			countries:   []string{"us"}, regions: []string{"north_america"}},
@@ -67,7 +71,7 @@ func TestDerive_WorldwideRemoteWithOfficeLocations(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := Derive(Input{Title: tt.title, Location: tt.location, Description: tt.description,
-				WorkMode: tt.workMode, Countries: tt.structuredCountries})
+				WorkMode: tt.workMode, Countries: tt.structuredCountries, Regions: tt.structuredRegions})
 			if !slices.Equal(got.Countries, tt.countries) || !slices.Equal(got.Regions, tt.regions) {
 				t.Fatalf("geography = %v / %v, want %v / %v", got.Countries, got.Regions, tt.countries, tt.regions)
 			}
@@ -173,6 +177,18 @@ func TestDerive_ExcludedCountriesAreNotPositiveGeography(t *testing.T) {
 		got := Derive(Input{Location: "Remote / Berlin, Germany / Toronto, Canada", Description: exclusion + "."})
 		if !slices.Equal(got.Cities, []string{"Toronto"}) {
 			t.Errorf("cities = %v, want [Toronto]", got.Cities)
+		}
+	})
+	t.Run("a refusal list keeps a worldwide line from overruling the structured country", func(t *testing.T) {
+		got := Derive(Input{Location: "Remote / Worldwide", Countries: []string{"ca"}, Description: exclusion + "."})
+		if !slices.Equal(got.Countries, []string{"ca"}) || !slices.Equal(got.Regions, []string{"north_america"}) {
+			t.Errorf("geography = %v / %v, want [ca] / [north_america]", got.Countries, got.Regions)
+		}
+	})
+	t.Run("exclusions apply to the parsed line before the rescues run", func(t *testing.T) {
+		got := Derive(Input{Location: "Remote / France", Description: exclusion + ". You must be based in Canada."})
+		if !slices.Equal(got.Countries, []string{"ca"}) || !slices.Equal(got.Regions, []string{"north_america"}) {
+			t.Errorf("geography = %v / %v, want [ca] / [north_america]", got.Countries, got.Regions)
 		}
 	})
 	t.Run("optional restriction is still a denial", func(t *testing.T) {

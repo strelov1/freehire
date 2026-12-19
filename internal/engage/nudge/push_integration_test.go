@@ -143,7 +143,7 @@ func TestPushNotifier_Integration_DeliversToARegisteredDevice(t *testing.T) {
 	}
 }
 
-func TestPushNotifier_Integration_SoftSkipsWithNoRegisteredDevice(t *testing.T) {
+func TestPushNotifier_Integration_CancelsWithNoRegisteredDevice(t *testing.T) {
 	pool := testdb.Pool(t)
 	queries := db.New(pool)
 	ctx := context.Background()
@@ -152,8 +152,9 @@ func TestPushNotifier_Integration_SoftSkipsWithNoRegisteredDevice(t *testing.T) 
 	jobID := seedClosedJob(t, pool, "push-nudge-softskip")
 	seedApplication(t, pool, userID, jobID, "applied")
 	seedNotificationSettings(t, pool, userID, []string{"push"})
-	// No user_push_tokens row: HasPushDevice reads false, so recipient() should
-	// soft-skip the push channel without ever calling the transport.
+	// No user_push_tokens row: HasPushDevice reads false, so no channel has a
+	// destination and the nudge is cancelled rather than released, without
+	// ever calling the transport.
 	nudgeID := seedPendingJobClosedNudge(t, pool, userID, jobID)
 
 	transport := &integrationPushTransport{}
@@ -164,13 +165,13 @@ func TestPushNotifier_Integration_SoftSkipsWithNoRegisteredDevice(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stats.SoftSkips != 1 {
-		t.Errorf("stats.SoftSkips = %d, want 1", stats.SoftSkips)
+	if stats.Cancelled != 1 || stats.SoftSkips != 0 {
+		t.Errorf("stats = %+v, want Cancelled=1 SoftSkips=0", stats)
 	}
 	if len(transport.sent) != 0 {
 		t.Errorf("sent = %v, want none (no registered device)", transport.sent)
 	}
-	if status := nudgeStatus(t, pool, nudgeID); status != "pending" {
-		t.Errorf("nudge status = %q, want %q (retried next pass, not failed)", status, "pending")
+	if status := nudgeStatus(t, pool, nudgeID); status != "cancelled" {
+		t.Errorf("nudge status = %q, want %q (undeliverable, not retried)", status, "cancelled")
 	}
 }

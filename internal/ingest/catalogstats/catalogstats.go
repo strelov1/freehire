@@ -14,10 +14,12 @@ package catalogstats
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/ingest/sourcestats"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -40,10 +42,10 @@ type Snapshot struct {
 	// Sources, ATSPlatforms and TelegramChannels describe reach rather than contents:
 	// what the crawler can read, whether or not each currently holds an open posting.
 	//
-	// Sources is every registered adapter; ATSPlatforms is the ATS subset. Both are
-	// published because they answer different questions — "how much of the market can
-	// you see" and "how many hiring systems do you speak" — and because quoting the
-	// wider number under the narrower label is the mistake this replaces.
+	// Sources is every source /sources lists; ATSPlatforms is the ATS subset of them (see
+	// Reach). Both are published because they answer different questions — "how much of
+	// the market can you see" and "how many hiring systems do you speak" — and because
+	// quoting the wider number under the narrower label is the mistake this replaces.
 	Sources          int `json:"sources"`
 	ATSPlatforms     int `json:"ats_platforms"`
 	TelegramChannels int `json:"telegram_channels"`
@@ -51,11 +53,13 @@ type Snapshot struct {
 	ComputedAt time.Time `json:"computed_at"`
 }
 
-// ExactCounter reads the exact catalogue totals. It is the one thing Compute needs from
-// the database, named narrowly so the dependency says so: *db.Queries satisfies it, and
-// nothing else about the query layer is reachable from here.
+// ExactCounter reads what Compute measures from the database: the exact catalogue totals,
+// and the per-source snapshot whose names Reach counts. Named narrowly so the dependency
+// says so: *db.Queries satisfies it, and nothing else about the query layer is reachable
+// from here.
 type ExactCounter interface {
 	CountCatalogueScale(ctx context.Context) (db.CountCatalogueScaleRow, error)
+	ListSourceStats(ctx context.Context) ([]db.ListSourceStatsRow, error)
 }
 
 // Compute measures the catalogue now.
@@ -66,47 +70,59 @@ type ExactCounter interface {
 // telegramChannels and uniqueOpenJobs are passed in rather than read here: neither is
 // part of the catalogue this measures — one is Meilisearch's channel config, the other
 // its index size — and reaching for either would put an unrelated query behind Compute.
+//
+// The per-source snapshot is read as it stands: cmd/rollup-stats publishes this before it
+// rebuilds that one, so a source first seen in today's scan is counted from the next run.
 func Compute(ctx context.Context, counts ExactCounter, telegramChannels int, uniqueOpenJobs int64) (Snapshot, error) {
 	exact, err := counts.CountCatalogueScale(ctx)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("catalogstats: counting catalogue scale: %w", err)
 	}
+	stats, err := counts.ListSourceStats(ctx)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("catalogstats: reading the per-source snapshot: %w", err)
+	}
+	snapshotSources := make([]string, len(stats))
+	for i, row := range stats {
+		snapshotSources[i] = row.Source
+	}
+	sourceCount, atsPlatforms := Reach(snapshotSources)
 
 	return Snapshot{
 		OpenJobs:         exact.OpenJobs,
 		Companies:        exact.Companies,
 		UniqueOpenJobs:   uniqueOpenJobs,
-		Sources:          Sources(),
-		ATSPlatforms:     ATSPlatforms(),
+		Sources:          sourceCount,
+		ATSPlatforms:     atsPlatforms,
 		TelegramChannels: telegramChannels,
 		ComputedAt:       time.Now().UTC(),
 	}, nil
 }
 
-// Sources counts every registered source adapter, of every kind — ATS platforms,
-// aggregators, and single-company career feeds alike. It is the breadth figure: how many
-// distinct places the crawler knows how to read.
-func Sources() int { return len(sources.Taxonomy()) }
-
-// ATSPlatforms counts the registered multi-tenant applicant-tracking systems: adapters
-// addressed by a board id that are not aggregators.
+// Reach counts the sources the catalogue lists and the ATS platforms among them, the way
+// /sources lists them: sourceCount is the number of entries GET /api/v1/sources returns
+// (sourcestats.Listed), atsPlatforms the entries of kind ATS. Counting the page's entries
+// rather than the adapters behind them is what makes either figure checkable: WhatJobs
+// runs one adapter per country and is one source there, and Telegram is a source with no
+// adapter at all.
 //
-// Both exclusions are the label doing its job. An aggregator republishes many
-// companies' postings and is not an ATS; a boardless adapter serves one company's own
-// careers feed and is not a platform. The registry holds all three kinds, and counting
-// all of them under "ATS platforms" is what the frontend constant this replaces did.
+// The ATS predicate is the page's own, sources.ProviderKind, so an aggregator (many
+// companies' postings) and a single company's careers feed are not counted, and neither is
+// a generic adapter whose board can be any site (sitemapldjson), which the page files
+// under other sources.
 //
-// It reads the taxonomy registry, which carries no transport, so this is pure in-process
-// work — no network, no credentials, and the same answer on every host.
-func ATSPlatforms() int {
+// snapshotSources is the source names of the stored per-source snapshot: the sources with
+// postings but no crawl adapter come only from there. Without it the count is the
+// registry's share alone. The registry is the taxonomy, which carries no transport, so
+// this is pure in-process work — no network, no credentials, and the same answer on every
+// host.
+func Reach(snapshotSources []string) (sourceCount, atsPlatforms int) {
 	registry := sources.Taxonomy()
-	aggregators := sources.TaxonomyAggregatorProviders()
-
-	n := 0
-	for _, provider := range sources.BoardKeyedProviders(registry) {
-		if !slices.Contains(aggregators, provider) {
-			n++
+	listed := sourcestats.Listed(slices.Collect(maps.Keys(registry)), snapshotSources)
+	for _, name := range listed {
+		if sources.ProviderKind(registry, name) == sources.KindATS {
+			atsPlatforms++
 		}
 	}
-	return n
+	return len(listed), atsPlatforms
 }

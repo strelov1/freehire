@@ -6,7 +6,7 @@ namespace Freehire;
 const ApiOverview = """
 ## Base URL
 
-All endpoints are served under `https://freehire.me/api/v1`. The API is read-first and open: the job, search, facet, and company endpoints need no authentication and may be called cross-origin.
+All endpoints are served under `https://freehire.me/api/v1`. The API is read-first and open: the job, search, facet, and company endpoints need no authentication for personal and non-commercial use; a product needs an API plan (see API plans below). Browsers allow cross-origin reads only from freehire's own sites, so call the API from a server or a script.
 
 Authenticated endpoints accept either the browser session cookie (set by sign-in, same-origin) or a personal API key sent as a Bearer token — see the authentication model below. Keys are created in your account, at [freehire.me/my/integrations/api-keys](https://freehire.me/my/integrations/api-keys), not through this API.
 
@@ -24,11 +24,13 @@ Single items are wrapped as `{ "data": ... }`. Collections add pagination metada
 
 ## Pagination
 
-List and search endpoints page with `limit` (default 20, max 100) and `offset` (default 0). `meta.total` reports the total matching the current filters, so you can compute the number of pages.
+List and search endpoints page with `limit` (default 20, max 100, unless the endpoint's `limit` parameter says otherwise) and `offset` (default 0). On those, and on `GET /jobs/changes` and `GET /jobs/{slug}/similar`, a whole-number `limit` above the endpoint's maximum is lowered to it, an empty one is the default, and any other that is not a whole number of at least 1 is refused with 400; `meta.limit`, where the response has one, reports the page size used. `GET /jobs/{slug}/copies` follows the same rule with its own bounds (default 50, max 200); it is exceptional only in reporting, returning just `meta.total`, so the effective page size is not reported there. `GET /talent` instead serves its default for a `limit` it cannot use and names the parameter in `meta.ignored_params`. Other endpoints that take a `limit` but no `offset` can read it their own way: `GET /me/conversations/{id}/messages` serves its default, 50, for a `limit` below 1 or one that does not read, and has no `meta`.
 
-Pagination is bounded on **every** list endpoint: `offset + limit` may not exceed 10000, or 2000 on `GET /companies/{slug}/closed-jobs` (`pagination too deep` → 400). This is deep-paging protection, not a cap on the reported total — use filters to narrow rather than paging that far.
+When present, `meta.total` reports the total matching the current filters, so you can compute the number of pages — unless `meta.total_is_lower_bound` is `true`, as on signed-in `GET /jobs/search` requests that page by `sort=match` with `min_skill_match`: there the total is only a minimum, and computing the number of pages from it can stop you before the results end. `GET /companies/{slug}/closed-jobs` uses `meta.has_more` to indicate whether another page is available. `GET /me/buddies/similar` and `GET /moderation/conversation-reports` return only `limit` and `offset` in `meta`.
 
-The bound is a refusal rather than a clamp, deliberately: a clamped page would answer 200 carrying rows you did not ask for, and a client walking pages would loop over the same page forever without being able to tell. A 400 means "there is no such page", which is the truth.
+Deep paging is refused on the public list endpoints: `offset + limit` may not exceed 10000, or 2000 on `GET /companies/{slug}/closed-jobs` (`pagination too deep` → 400). This is deep-paging protection, not a cap on the reported total — use filters to narrow rather than paging that far. Lists of one signed-in user's own resources do not refuse it: notifications, tracking, the watchlist and the inbox clamp `limit` and `offset` instead, so a page that far out simply comes back empty.
+
+Where it applies, the bound is a refusal rather than a clamp, deliberately: a clamped page would answer 200 carrying rows you did not ask for, and a client walking pages would loop over the same page forever without being able to tell. A 400 means "there is no such page", which is the truth.
 
 ## Errors
 
@@ -47,9 +49,9 @@ Send a full-access key as `Authorization: Bearer <token>`, or use the OAuth acce
 | API plan | full-access key or OAuth | any freehire account | yes, under the data licence | 1,200 per account, shared by ordinary reads and agent search; the original-link endpoints are counted apart, also at 1,200 | 100 | $39 / month, or $372 / year |
 | Data plan | full-access key or OAuth | any freehire account | yes, under the data licence | 6,000 per account on the original-link endpoints (`/data/jobs/search`, `/data/jobs/{slug}`), counted apart; the API plan's 1,200 everywhere else | 100 | $129 / month, or $1,236 / year |
 
-Pro and Ultra accounts (the AI job-search plans, which do not license the data) read at 800 and 1,000 requests per 60 seconds. Every tier gets the same filters, and no paid or free tier has a daily request cap. Prices are monthly, as of November 2026; [freehire.me/pricing](https://freehire.me/pricing) shows what is charged today.
+Pro and Ultra accounts (the AI job-search plans, which do not license the data) read at 800 and 1,000 requests per 60 seconds. Every tier gets the same filters, and no paid or free tier has a daily request cap. Prices are in US dollars; [freehire.me/pricing](https://freehire.me/pricing) shows what is charged today.
 
-Job reads do not carry the employer's own links: `url` is empty and `source_url` absent wherever `apply_url`, the freehire redirect to the same page, is set. The `/data/jobs` endpoints serve both to either paid API plan. The account shares one budget across its full-access API keys and OAuth connections, including public REST reads and agent search. A browser session cookie does not select the paid API rate.
+Job reads do not carry the employer's own links: `url` is empty and `source_url` absent wherever `apply_url`, the freehire redirect to the same page, is set. Adzuna postings keep both, for the attribution Adzuna requires: Adzuna's own page is `source_url` when present, otherwise `url`. The `/data/jobs` endpoints serve both to either paid API plan. The account shares one budget across its full-access API keys and OAuth connections, including public REST reads and agent search. A browser session cookie does not select the paid API rate.
 
 The limit counts HTTP requests, not returned listings or unique vacancies. A page containing 100 listings costs one request. Re-fetching the same page or vacancy costs another request, including when the data has not changed. There is no separate cooldown for refreshing a vacancy.
 
@@ -61,7 +63,7 @@ The gateway returns `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLim
 
 Freshness in one line: each posting is re-read on its source's crawl schedule (no fixed interval is promised), and a posting a complete crawl stops listing is closed after 48 hours unseen by default (some sources wait longer, up to 35 days, when the source itself keeps postings up that long).
 
-A posting is **open** until something closes it, and a closed posting carries `closed_at` and a `closed_reason`. Nothing is deleted. These are the closers, with the `closed_reason` each writes:
+A posting is **open** until something closes it. A closed posting carries `closed_at`, and its `closed` change in the change feed (`GET /jobs/changes`, below) carries the `closed_reason`; `GET /jobs/{slug}` does not return the reason. Nothing is deleted. These are the closers, with the `closed_reason` each writes:
 
 - The crawl no longer lists the posting: `unseen`. A crawl that ran incompletely, or whose board failed, closes nothing.
 - A source that streams removals reports the posting taken down: `feed_removed`.

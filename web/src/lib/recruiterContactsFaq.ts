@@ -24,7 +24,7 @@ export const RECRUITER_CONTACTS_FAQ: FaqItem[] = [
   {
     question: 'How many companies can I look up?',
     answer:
-      'Pro and Ultra each include a daily number of lookups; your plan page shows how many are left today. Opening a job you already looked up again is free.',
+      'Pro includes a daily number of lookups; your plan page shows how many are left today. Opening a job you already looked up again is free.',
   },
   {
     question: 'I recruit at a company and do not want to be listed.',

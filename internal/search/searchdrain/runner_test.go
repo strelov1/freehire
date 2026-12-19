@@ -130,6 +130,9 @@ type fakeIndexer struct {
 	// return its error — simulating a push that is genuinely still working server-side
 	// (Meilisearch never reported a failure) but outran the caller's CallTimeout.
 	blockUntilCtxDone bool
+	// blockSingles hangs only single-job calls until the context ends, so a batch can fail
+	// for an ordinary reason and the per-entry retry then outruns CallTimeout.
+	blockSingles bool
 	// stopRun cancels the run's own context from inside a push, standing in for the
 	// SIGTERM freehire-reindexw sends this service before every rebuild.
 	stopRun context.CancelFunc
@@ -152,7 +155,7 @@ func (ix *fakeIndexer) IndexBatch(ctx context.Context, jobs []db.Job) error {
 		ids[i] = j.ID
 	}
 	ix.indexCalls = append(ix.indexCalls, ids)
-	block, stop, opaque := ix.blockUntilCtxDone, ix.stopRun, ix.opaqueErr
+	block, stop, opaque := ix.blockUntilCtxDone || (ix.blockSingles && len(jobs) == 1), ix.stopRun, ix.opaqueErr
 	ix.mu.Unlock()
 
 	if stop != nil {

@@ -150,9 +150,15 @@ func forEachCompany(ctx context.Context, companies []string, workers int, fn fun
 	indices := make(chan int)
 	results := make(chan result)
 
+	// A select with a waiting worker AND a dead context picks either case at random, so the
+	// dispatcher can keep handing out companies after the cancellation. Both sides check the
+	// context first: the dispatcher stops, and a worker skips whatever it was handed late.
 	go func() {
 		defer close(indices)
 		for i := range companies {
+			if ctx.Err() != nil {
+				return
+			}
 			select {
 			case indices <- i:
 			case <-ctx.Done():
@@ -164,6 +170,9 @@ func forEachCompany(ctx context.Context, companies []string, workers int, fn fun
 	for range min(workers, len(companies)) {
 		wg.Go(func() {
 			for i := range indices {
+				if ctx.Err() != nil {
+					continue // unfinished, like a company the cancellation cut off mid-run
+				}
 				n, err := fn(ctx, companies[i])
 				results <- result{i: i, n: n, err: err}
 			}

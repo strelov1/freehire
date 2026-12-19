@@ -30,7 +30,8 @@ func (q *Queries) ClearProviderCooldowns(ctx context.Context, provider string) (
 }
 
 const countBoardHealthRegions = `-- name: CountBoardHealthRegions :one
-SELECT count(*) FROM board_health WHERE provider = $1 AND board = $2
+SELECT count(*) FROM board_health
+WHERE provider = $1 AND lower(board) = lower($2) AND board = $2
 `
 
 type CountBoardHealthRegionsParams struct {
@@ -58,7 +59,7 @@ func (q *Queries) CountBoardHealthRegions(ctx context.Context, arg CountBoardHea
 
 const deleteBoardHealth = `-- name: DeleteBoardHealth :execrows
 DELETE FROM board_health
-WHERE provider = $1 AND board = $2 AND region = $3
+WHERE provider = $1 AND board = $2 AND lower(board) = lower($2) AND region = $3
 `
 
 type DeleteBoardHealthParams struct {
@@ -82,7 +83,7 @@ func (q *Queries) DeleteBoardHealth(ctx context.Context, arg DeleteBoardHealthPa
 const getBoardCooldown = `-- name: GetBoardCooldown :one
 SELECT cooldown_until, quiet_until
 FROM board_health
-WHERE provider = $1 AND board = $2 AND region = $3
+WHERE provider = $1 AND board = $2 AND lower(board) = lower($2) AND region = $3
 `
 
 type GetBoardCooldownParams struct {
@@ -104,6 +105,11 @@ type GetBoardCooldownRow struct {
 // quiet_until rides along (migration 0198) so the one lookup a crawl already makes per board
 // answers both pauses: a second query per board would double the per-board round trips over
 // the crawl host's link to the database.
+//
+// lower(board) = lower($2) adds no filter (board = $2 implies it) but is what reaches the one row
+// through board_health_identity_key (provider, lower(board), region). Without it the lookup can use
+// only the provider prefix and reads every board of the provider: ~17k rows, 6 ms over 25M calls on
+// prod. Every per-board statement on board_health (here and in jobs_close_board.sql) carries it.
 func (q *Queries) GetBoardCooldown(ctx context.Context, arg GetBoardCooldownParams) (GetBoardCooldownRow, error) {
 	row := q.db.QueryRow(ctx, getBoardCooldown, arg.Provider, arg.Board, arg.Region)
 	var i GetBoardCooldownRow
@@ -682,7 +688,7 @@ func (q *Queries) RecordBoardSuccess(ctx context.Context, arg RecordBoardSuccess
 const setBoardCooldown = `-- name: SetBoardCooldown :execrows
 UPDATE board_health
 SET cooldown_until = $4
-WHERE provider = $1 AND board = $2 AND region = $3 AND consecutive_failures = $5
+WHERE provider = $1 AND board = $2 AND lower(board) = lower($2) AND region = $3 AND consecutive_failures = $5
 `
 
 type SetBoardCooldownParams struct {
@@ -722,7 +728,7 @@ func (q *Queries) SetBoardCooldown(ctx context.Context, arg SetBoardCooldownPara
 const setBoardQuietUntil = `-- name: SetBoardQuietUntil :execrows
 UPDATE board_health
 SET quiet_until = $4
-WHERE provider = $1 AND board = $2 AND region = $3 AND quiet_streak = $5
+WHERE provider = $1 AND board = $2 AND lower(board) = lower($2) AND region = $3 AND quiet_streak = $5
 `
 
 type SetBoardQuietUntilParams struct {

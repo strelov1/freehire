@@ -516,15 +516,15 @@ op clearApplicationStage(/** The tracking row id. (e.g. `42`) */ @path id: strin
 
 // The caller's interactions joined with their jobs, most recently touched first.
 // `filter` is all, viewed, saved, applied or board (400 otherwise); `compact` drops
-// each card's blurb, skills and ghost signal. A page param that does not read falls
-// back to its default.
+// each card's blurb, skills and ghost signal.
 /**
  * Each item carries a card of the job with your interaction timestamps alongside it —
  * what a list row draws: slug, title, company, closed_at, the stated facets, skills,
  * collections, posted_at, and a `blurb` already cut to length. It does NOT carry the
  * description; the full job view is on `GET /me/tracking/:slug`. `meta.counts` gives the
  * per-filter totals for tab badges. Closed jobs stay listed so your history never
- * shrinks.
+ * shrinks. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+ * refused with 400. An `offset` that does not read is 0.
  */
 @summary("Your tracked jobs joined with the job data.")
 @useAuth(SessionOrKey)
@@ -582,7 +582,7 @@ op listTrackedJobs(
    */
   @query filter?: string,
   @query compact?: string,
-  /** Page size, 1–100. (e.g. `20`) */
+  /** Page size, 1–500. (e.g. `20`) */
   @query limit?: string,
   /** Rows to skip. (e.g. `0`) */
   @query offset?: string,

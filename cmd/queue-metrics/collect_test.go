@@ -395,16 +395,18 @@ func TestCountEmploymentBoilerplate(t *testing.T) {
 		{EmploymentType: "full_time", Title: "Engineer", Description: "This is a full-time role."},
 		{EmploymentType: "full_time", Title: "Engineer", Description: "Applicants must be a permanent resident."},
 		{EmploymentType: "contract", Title: "Counsel", Description: "You will advise on breach of contract claims."},
+		{EmploymentType: "internship", Title: "Business Analyst (m/w/d)", Description: "Bei uns kannst du intern aufzusteigen."},
 	}
 	got := countEmploymentBoilerplate(rows)
-	if got.sampleSize != 4 || got.truncated {
-		t.Fatalf("sample = %d truncated %v, want 4/false", got.sampleSize, got.truncated)
+	if got.sampleSize != 5 || got.truncated {
+		t.Fatalf("sample = %d truncated %v, want 5/false", got.sampleSize, got.truncated)
 	}
 	want := map[string]int64{
-		"part_time_pay_policy": 1,
-		"full_time_pay_policy": 0,
-		"contract_boilerplate": 1,
-		"permanent_status":     1,
+		"internship_german_boilerplate": 1,
+		"part_time_pay_policy":          1,
+		"full_time_pay_policy":          0,
+		"contract_boilerplate":          1,
+		"permanent_status":              1,
 	}
 	for kind, n := range want {
 		if got.counts[kind] != n {

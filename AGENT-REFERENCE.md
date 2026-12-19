@@ -24,7 +24,8 @@ Stack: **Go + Fiber v2**, **PostgreSQL**, **sqlc**, **Meilisearch**, **Docker Co
 `internal/<block>/<pkg>/` — every package sits in exactly one of **eleven blocks**, forming
 **eight layers**. A block may import only blocks strictly below it; two blocks sharing a
 layer may not see each other in either direction. Each block carries an AGENTS.md saying
-what it is and what it may reach for; substantial packages carry their own (table below).
+what it is and what it may reach for. Substantial packages carry their own instructions.
+Find them in the [module directory](AGENT-REFERENCE-MODULES.md).
 
 ```text
 8. api           handlers, middleware, realtime, OG images
@@ -128,7 +129,8 @@ When changing a fact summarized there, update its concept and source provenance.
 
 ## Module files
 
-The module table — one self-contained reference per area — is the one in [AGENTS.md](AGENTS.md#module-files); it is not repeated here.
+The [module directory](AGENT-REFERENCE-MODULES.md) groups instructions by block.
+When adding a package guide, link it from that block.
 
 ## Conventions
 

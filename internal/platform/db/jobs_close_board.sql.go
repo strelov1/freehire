@@ -22,7 +22,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health h
           WHERE h.provider = $1
-            AND h.board = $3
+            AND lower(h.board) = lower($3) AND h.board = $3
             AND h.region = $4
             AND h.consecutive_board_gone_failures >= 3
             AND h.board_gone_since < now() - $5::interval
@@ -86,7 +86,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = $1
-            AND bh.board = $3
+            AND lower(bh.board) = lower($3) AND bh.board = $3
             AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - $4::interval)
               OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - $4::interval))
       )
@@ -153,7 +153,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = $1
-            AND bh.board = ''
+            AND lower(bh.board) = '' AND bh.board = ''
             AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - $2::interval)
               OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - $2::interval))
       )
@@ -196,7 +196,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = $1
-            AND bh.board = $3
+            AND lower(bh.board) = lower($3) AND bh.board = $3
             AND bh.last_yield_at IS NOT NULL
             AND bh.last_yield_at < now() - $4::interval
             AND bh.last_success_at IS NOT NULL
@@ -260,7 +260,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = $1
-            AND bh.board = ''
+            AND lower(bh.board) = '' AND bh.board = ''
             AND bh.last_yield_at IS NOT NULL
             AND bh.last_yield_at < now() - $2::interval
             AND bh.last_success_at IS NOT NULL
@@ -476,7 +476,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health h
       WHERE h.provider = $1
-        AND h.board = $3
+        AND lower(h.board) = lower($3) AND h.board = $3
         AND h.region = $4
         AND h.consecutive_board_gone_failures >= 3
         AND h.board_gone_since < now() - $5::interval
@@ -528,7 +528,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = $1
-        AND bh.board = $3
+        AND lower(bh.board) = lower($3) AND bh.board = $3
         AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - $4::interval)
           OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - $4::interval))
   )
@@ -563,7 +563,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = $1
-        AND bh.board = ''
+        AND lower(bh.board) = '' AND bh.board = ''
         AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - $2::interval)
           OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - $2::interval))
   )
@@ -591,7 +591,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = $1
-        AND bh.board = $3
+        AND lower(bh.board) = lower($3) AND bh.board = $3
         AND bh.last_yield_at IS NOT NULL
         AND bh.last_yield_at < now() - $4::interval
         AND bh.last_success_at IS NOT NULL
@@ -629,7 +629,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = $1
-        AND bh.board = ''
+        AND lower(bh.board) = '' AND bh.board = ''
         AND bh.last_yield_at IS NOT NULL
         AND bh.last_yield_at < now() - $2::interval
         AND bh.last_success_at IS NOT NULL

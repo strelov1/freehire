@@ -2,49 +2,77 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"net/url"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/strelov1/freehire/internal/platform/regexp"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
 // pageParamsBounded reads and clamps the shared limit/offset query params, with
-// caller-supplied bounds for endpoints sized differently from the shared list cap (the
-// unpaginated tracking board; the role-cluster copies list).
+// caller-supplied bounds. It refuses nothing: an absent, unreadable or out-of-range value
+// still collapses to a page. Only the routes no API client is documented to call read it
+// this way (the sitemap pages, which a crawler holding a stale index must never see fail,
+// and the match feed); every documented list reads its limit through pageLimit, by
+// pageParamsWindowed or the contract readers below.
 //
-// The unbounded-depth reader: every PUBLIC list calls pageParamsWindowed instead; what is
-// left here are one user's own resources (tracking board, inbox, notifications).
-//
-// It is the ONLY place the offset param is read, and a test enforces that. The clamp to
-// MaxInt32 matters: paginated columns bind as Postgres int4, QueryInt accepts a 64-bit value,
-// and the int32 conversion wraps NEGATIVE, which Postgres rejects, so ?offset=3000000000
-// would be a 500 rather than an empty page.
+// The clamp to MaxInt32 matters: paginated columns bind as Postgres int4, QueryInt accepts a
+// 64-bit value, and the int32 conversion wraps NEGATIVE, which Postgres rejects, so
+// ?offset=3000000000 would be a 500 rather than an empty page. This file is the ONLY place
+// the offset param is read, and a test enforces that.
 func pageParamsBounded(c *fiber.Ctx, fallback, ceiling int) (limit, offset int) {
-	return clampPage(c.QueryInt("limit", fallback), c.QueryInt("offset", 0), ceiling)
+	return min(max(c.QueryInt("limit", fallback), 1), ceiling), pageOffset(c.QueryInt("offset", 0))
 }
 
-// contractPageBounded is pageParamsBounded for a contract operation, which declares its page
-// params as strings so one that does not read falls back to the default, as Fiber's QueryInt
-// does, rather than being refused.
-func contractPageBounded(ctx context.Context, fallback, ceiling int) (limit, offset int) {
+// pageLimit reads the limit of a documented list: absent or empty is fallback, a whole
+// number above ceiling is ceiling, and anything that is not a whole number of at least 1 is
+// a 400. Above the ceiling there is a nearest page size to serve; below 1, or unreadable,
+// there is none, and serving the default instead would answer 200 with a page the caller
+// did not ask for.
+func pageLimit(raw string, fallback, ceiling int) (int, error) {
+	if raw == "" {
+		return fallback, nil
+	}
+	// Parsed at 32 bits because the page size binds as Postgres int4. Its error is not needed:
+	// wholeNumber rejects every syntax error (ParseInt reports "4294967296x" as out of range,
+	// not as bad syntax), and a value past int4 comes back as MaxInt32, above the ceiling.
+	n, _ := strconv.ParseInt(raw, 10, 32)
+	if !wholeNumber.MatchString(raw) || n < 1 {
+		return 0, fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("invalid limit %q (want a whole number from 1 to %d)", raw, ceiling))
+	}
+	return min(int(n), ceiling), nil
+}
+
+// wholeNumber is the limit syntax pageLimit accepts: decimal digits, with the optional plus
+// sign strconv allows.
+var wholeNumber = regexp.MustCompile(`^\+?[0-9]+$`)
+
+// pageOffset clamps an offset into Postgres int4 (see pageParamsBounded).
+func pageOffset(offset int) int {
+	return min(max(offset, 0), math.MaxInt32)
+}
+
+// contractPageBounded reads a contract operation's page params. The contract declares them
+// as strings, so the generated server passes any value through and this decides: the limit
+// by pageLimit, and an offset that does not read is 0.
+func contractPageBounded(ctx context.Context, fallback, ceiling int) (limit, offset int, err error) {
 	query := contractQuery(ctx)
-	return clampPage(queryIntOr(query, "limit", fallback), queryIntOr(query, "offset", 0), ceiling)
+	if limit, err = pageLimit(query.Get("limit"), fallback, ceiling); err != nil {
+		return 0, 0, err
+	}
+	return limit, pageOffset(queryIntOr(query, "offset", 0)), nil
 }
 
 // contractPageWindowed is pageParamsWithin at the shared window for a contract operation.
 func contractPageWindowed(ctx context.Context, fallback, ceiling int) (limit, offset int, err error) {
-	limit, offset = contractPageBounded(ctx, fallback, ceiling)
-	if offset+limit > maxPageWindow {
-		return 0, 0, fiber.NewError(fiber.StatusBadRequest, "pagination too deep")
+	if limit, offset, err = contractPageBounded(ctx, fallback, ceiling); err != nil {
+		return 0, 0, err
 	}
-	return limit, offset, nil
-}
-
-func clampPage(limit, offset, ceiling int) (int, int) {
-	return min(max(limit, 1), ceiling), min(max(offset, 0), math.MaxInt32)
+	return withinWindow(limit, offset, maxPageWindow)
 }
 
 // queryIntOr is Fiber's QueryInt over a parsed query: the first value, or fallback when it
@@ -57,8 +85,8 @@ func queryIntOr(query url.Values, key string, fallback int) int {
 	return n
 }
 
-// pageParamsWindowed is pageParamsBounded plus the deep-pagination refusal: 400 rather than
-// serving a page whose offset reaches past maxPageWindow.
+// pageParamsWindowed reads a documented list's page params, the limit by pageLimit, and
+// answers 400 rather than serving a page whose offset reaches past maxPageWindow.
 //
 // The clamp bounds the VALUE, not the WORK: `LIMIT n OFFSET k` reads and discards k rows, so
 // a caller-chosen offset sets how much of `jobs` one request walks (minutes of disk on
@@ -76,7 +104,14 @@ func pageParamsWindowed(c *fiber.Ctx, fallback, ceiling int) (limit, offset int,
 // pageParamsWithin is pageParamsWindowed with the window named by the caller, for an
 // endpoint whose rows cost more per skipped offset than the shared window allows for.
 func pageParamsWithin(c *fiber.Ctx, fallback, ceiling, window int) (limit, offset int, err error) {
-	limit, offset = pageParamsBounded(c, fallback, ceiling)
+	if limit, err = pageLimit(c.Query("limit"), fallback, ceiling); err != nil {
+		return 0, 0, err
+	}
+	return withinWindow(limit, pageOffset(c.QueryInt("offset", 0)), window)
+}
+
+// withinWindow refuses a page that reaches past window (see pageParamsWindowed).
+func withinWindow(limit, offset, window int) (int, int, error) {
 	if offset+limit > window {
 		return 0, 0, fiber.NewError(fiber.StatusBadRequest, "pagination too deep")
 	}

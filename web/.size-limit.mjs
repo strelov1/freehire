@@ -29,7 +29,9 @@ const nodeKey = (n) => `.svelte-kit/generated/build/client-optimized/nodes/${n}.
 const ENTRY_LIMIT = 77_300;
 const ROUTE_LIMITS = {
   '/': 366_500,
-  '/jobs': 258_700,
+  // 2026-12-19: pinScope compares skill exclusions by canonical tag, so the skill alias
+  // dictionary ships with the scoped feeds; 274.9 kB: the measured 273.89 kB plus ~1 kB of room.
+  '/jobs': 274_900,
   // 2026-11-24: main raised this to 354.3 kB for its own growth; the provider-link change
   // then adds ~220 B through the confirmation transport this page already loads
   // (recentAuth.ts, the auth API client); the link flow itself lives in providerLink.ts,
@@ -40,7 +42,9 @@ const ROUTE_LIMITS = {
   // moved beside the company) tip it 80 B over; 358.8 kB: the measured 357.78 kB plus ~1 kB of room.
   // 2026-12-17: two source labels (dou, themuse) and their contract values add ~120 B; 359.9 kB: the measured 358.82 kB plus ~1 kB of room.
   '/jobs/[slug]': 359_900,
-  '/companies/[slug]': 275_900,
+  // 2026-12-19: same canonical-skill comparison as /jobs; 291.6 kB: the measured
+  // 290.55 kB plus ~1 kB of room.
+  '/companies/[slug]': 291_600,
   // The CV-first flow replaced the seven-step tour on 2026-11-12: 180.9 kB measured, plus ~10%.
   // 2026-12-11: one input, the profile panel, the reading checklist and live matches (the skill
   // alias dictionary loads on demand); 200.1 kB: the measured 199.09 kB plus ~1 kB of room.

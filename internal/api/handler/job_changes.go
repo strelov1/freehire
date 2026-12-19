@@ -55,7 +55,10 @@ var errBadChangesCursor = fiber.NewError(fiber.StatusBadRequest, "invalid cursor
 // first, after a keyset position. The log and its ordering rules are in migration 0264 and
 // queries/job_changes.sql. Public like the other job reads; no tier gating.
 func (h *jobsHandlers) ListJobChanges(ctx context.Context, params apigen.ListJobChangesParams) (*apigen.JobChangesPage, error) {
-	limit, _ := contractPageBounded(ctx, defaultChangesLimit, maxChangesLimit)
+	limit, _, err := contractPageBounded(ctx, defaultChangesLimit, maxChangesLimit)
+	if err != nil {
+		return nil, err
+	}
 
 	// Validation first: a refused call costs no database work.
 	var (
