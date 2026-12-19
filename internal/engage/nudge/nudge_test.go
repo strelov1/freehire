@@ -203,6 +203,24 @@ func TestMatch_FollowUp_ActiveApplicationIsNotRecorded(t *testing.T) {
 	}
 }
 
+// A reply that arrived as an unconfirmed suggestion means the application is
+// not silent, however long ago its last confirmed activity was: no follow-up
+// may be recorded for it.
+func TestMatch_FollowUp_UnconfirmedReplyIsNotRecorded(t *testing.T) {
+	last := fixedNow.Add(-25 * 24 * time.Hour)
+	store := &fakeStore{followUp: []db.ListFollowUpCandidatesRow{
+		{UserID: 1, JobID: pgtype.Int8{Int64: 2, Valid: true}, Stage: pgtype.Text{String: "applied", Valid: true}, LastActivityAt: ts(last), HasPendingSuggestion: true},
+	}}
+	r := newRunner(store, &fakeNotifier{})
+
+	if _, err := r.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.recorded) != 0 {
+		t.Errorf("recorded = %d, want 0 (a reply may have arrived unconfirmed)", len(store.recorded))
+	}
+}
+
 func TestMatch_FollowUp_TerminalStageIsNeverRecorded(t *testing.T) {
 	last := fixedNow.Add(-90 * 24 * time.Hour)
 	store := &fakeStore{followUp: []db.ListFollowUpCandidatesRow{
