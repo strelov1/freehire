@@ -239,4 +239,3 @@ func TestNew_NoManualSalaryByDefault(t *testing.T) {
 		t.Errorf("ManualSalary = %v, want nil (none supplied)", j.Fields().ManualSalary)
 	}
 }
-
