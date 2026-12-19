@@ -397,7 +397,7 @@ func (r *Runner) message(info db.GetNudgeForDeliveryRow) Message {
 // deliverBatch sends one (account, kind) batch as a single message per channel and
 // finalizes every ledger row in it: one send outcome decides all of its nudges.
 func (r *Runner) deliverBatch(ctx context.Context, b *batch, stats *Stats) {
-	sent, failedErr := r.deliverChannels(ctx, b.info, b.msgs)
+	sent, failedErr, undeliverable := r.deliverChannels(ctx, b.info, b.msgs)
 
 	switch {
 	case sent > 0:
@@ -424,6 +424,18 @@ func (r *Runner) deliverBatch(ctx context.Context, b *batch, stats *Stats) {
 			}
 		}
 		stats.Failed += len(b.ids)
+	case undeliverable:
+		// No channel has a destination, and that cannot change while the
+		// trigger holds: releasing would re-claim the same oldest rows every
+		// pass and starve every newer nudge behind them. Cancel instead.
+		for _, id := range b.ids {
+			if _, err := r.store.CancelNudgeAtFire(ctx, id); err != nil {
+				log.Printf("nudge: cancel undeliverable %d: %v", id, err)
+				r.release(ctx, id)
+				continue
+			}
+			stats.Cancelled++
+		}
 	default:
 		for _, id := range b.ids {
 			r.release(ctx, id)
@@ -440,6 +452,13 @@ func (r *Runner) deliverBatch(ctx context.Context, b *batch, stats *Stats) {
 // outcome kinds need no re-derivation: their condition cannot lapse.
 func (r *Runner) actionable(info db.GetNudgeForDeliveryRow) bool {
 	if !info.NotificationsEnabled && !withoutOptIn(Kind(info.Kind)) {
+		return false
+	}
+	// The kinds sent without the nudge opt-in still stop at an explicit
+	// activity opt-out: every such mail carries that group's unsubscribe
+	// link, so the link has to work for them too. A missing settings row
+	// is not an opt-out and still sends.
+	if info.HasNotificationSettings && !info.NotificationsEnabled && withoutOptIn(Kind(info.Kind)) {
 		return false
 	}
 	stage := ""
@@ -480,15 +499,20 @@ func (r *Runner) actionable(info db.GetNudgeForDeliveryRow) bool {
 // sending the whole batch as one message per channel. It reports how many messages
 // landed (a count, since email plus Telegram is two) and the last hard error; a
 // channel with no destination or no notifier is a soft-skip. One successful channel
-// makes the batch delivered.
-func (r *Runner) deliverChannels(ctx context.Context, info db.GetNudgeForDeliveryRow, msgs []Message) (sent int, failedErr error) {
+// makes the batch delivered. undeliverable reports that no channel had a
+// destination and no notifier was merely unconfigured, so the batch can never
+// land while its trigger holds.
+func (r *Runner) deliverChannels(ctx context.Context, info db.GetNudgeForDeliveryRow, msgs []Message) (sent int, failedErr error, undeliverable bool) {
+	sawDestination, sawUnconfigured := false, false
 	for _, ch := range channelsFor(info) {
 		dest, ok := notify.Recipient(ch, recipientInfo(info))
 		if !ok {
 			continue
 		}
+		sawDestination = true
 		err := r.notifier.Send(ctx, ch, dest, msgs)
 		if errors.Is(err, ErrChannelNotConfigured) {
+			sawUnconfigured = true
 			continue
 		}
 		// Closed for good: forget it and skip this channel without recording a
@@ -503,7 +527,7 @@ func (r *Runner) deliverChannels(ctx context.Context, info db.GetNudgeForDeliver
 		}
 		sent++
 	}
-	return sent, failedErr
+	return sent, failedErr, !sawDestination && !sawUnconfigured
 }
 
 // isAutoApplyOutcome reports the kinds that answer an attempt the candidate started

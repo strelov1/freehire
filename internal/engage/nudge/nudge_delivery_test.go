@@ -11,6 +11,8 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
+// A nudge no channel can reach is cancelled, not released: released, it
+// would be re-claimed first on every pass and starve newer nudges behind it.
 func TestDeliver_SoftSkipsWhenNoDestination(t *testing.T) {
 	store := &fakeStore{due: []int64{1}, row: deliveryRow(KindFollowUp, "applied", 25, true, true, []string{"telegram"}, nil, "")}
 	notifier := &fakeNotifier{}
@@ -23,11 +25,95 @@ func TestDeliver_SoftSkipsWhenNoDestination(t *testing.T) {
 	if len(notifier.sent) != 0 {
 		t.Errorf("must not send with no destination, sent %v", notifier.sent)
 	}
+	if len(store.released) != 0 {
+		t.Errorf("must not release an undeliverable claim, released = %v", store.released)
+	}
+	if len(store.cancelled) != 1 {
+		t.Errorf("must cancel an undeliverable nudge, cancelled = %v", store.cancelled)
+	}
+	if stats.Cancelled != 1 || stats.SoftSkips != 0 {
+		t.Errorf("stats = %+v, want Cancelled=1 SoftSkips=0", stats)
+	}
+}
+
+// An undeliverable oldest nudge must not hold back a reachable newer one in
+// the same pass.
+func TestDeliver_UndeliverableNudgeDoesNotStarveReachableOnes(t *testing.T) {
+	stuck := deliveryRow(KindAutoApplyBlocked, "applied", 0, true, true, []string{"telegram"}, nil, "")
+	stuck.ID, stuck.UserID = 1, 41
+	reachable := groupRow(2, 42, KindFollowUp)
+	store := &fakeStore{due: []int64{1, 2}, rows: map[int64]db.GetNudgeForDeliveryRow{1: stuck, 2: reachable}}
+	notifier := &fakeNotifier{}
+	r := newRunner(store, notifier)
+
+	stats, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(store.cancelled) != 1 || store.cancelled[0] != 1 {
+		t.Errorf("cancelled = %v, want the stuck nudge [1]", store.cancelled)
+	}
+	if len(store.delivered) != 1 || store.delivered[0] != 2 {
+		t.Errorf("delivered = %v, want the reachable nudge [2]", store.delivered)
+	}
+	if stats.Delivered != 1 || stats.Cancelled != 1 {
+		t.Errorf("stats = %+v, want Delivered=1 Cancelled=1", stats)
+	}
+}
+
+// A paused or unconfigured channel is transient: the claim is released
+// without burning an attempt, so a later pass can still deliver.
+func TestDeliver_ChannelNotConfiguredReleasesWithoutFailure(t *testing.T) {
+	chat := int64(555)
+	store := &fakeStore{due: []int64{1}, row: deliveryRow(KindFollowUp, "applied", 25, true, true, []string{"telegram"}, &chat, "")}
+	notifier := &fakeNotifier{err: ErrChannelNotConfigured}
+	r := newRunner(store, notifier)
+
+	stats, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(store.released) != 1 {
 		t.Errorf("must release the claim, released = %v", store.released)
 	}
-	if stats.SoftSkips != 1 {
-		t.Errorf("stats.SoftSkips = %d, want 1", stats.SoftSkips)
+	if len(store.failed) != 0 || len(store.cancelled) != 0 {
+		t.Errorf("failed = %v cancelled = %v, want neither for a transient skip", store.failed, store.cancelled)
+	}
+	if stats.SoftSkips != 1 || stats.Failed != 0 {
+		t.Errorf("stats = %+v, want SoftSkips=1 Failed=0", stats)
+	}
+}
+
+// The activity unsubscribe stops every kind sent without the nudge opt-in,
+// not only apply-pending: each of those mails carries that link.
+func TestActionable_AutoApplyKindsStoppedByActivityOptOut(t *testing.T) {
+	r := newRunner(&fakeStore{}, &fakeNotifier{})
+	for _, kind := range []Kind{KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed, KindAutoApplyReviewReady} {
+		t.Run(string(kind), func(t *testing.T) {
+			row := deliveryRow(kind, "applied", 0, false, true, nil, nil, "a@b.c")
+			row.HasNotificationSettings = true
+			row.AutoApplyReviewPending = true
+			if r.actionable(row) {
+				t.Errorf("actionable() = true for %s after the activity opt-out, want false", kind)
+			}
+			row.HasNotificationSettings = false
+			if !r.actionable(row) {
+				t.Errorf("actionable() = false for %s with no settings row, want true", kind)
+			}
+		})
+	}
+}
+
+// Both halves of the email fallback: the rule on with no channels, and no
+// settings row with only Telegram configured, both hear by email.
+func TestChannelsFor_WithoutOptInFallbackHalves(t *testing.T) {
+	enabledNoChannels := db.GetNudgeForDeliveryRow{Kind: string(KindAutoApplyBlocked), HasNotificationSettings: true, NotificationsEnabled: true}
+	if got := channelsFor(enabledNoChannels); len(got) != 1 || got[0] != "email" {
+		t.Errorf("channelsFor(blocked, rule on, no channels) = %v, want [email]", got)
+	}
+	noRowTelegram := db.GetNudgeForDeliveryRow{Kind: string(KindAutoApplyBlocked), Channels: []string{"telegram"}}
+	if got := channelsFor(noRowTelegram); len(got) != 1 || got[0] != "email" {
+		t.Errorf("channelsFor(blocked, no settings row, telegram only) = %v, want [email]", got)
 	}
 }
 
