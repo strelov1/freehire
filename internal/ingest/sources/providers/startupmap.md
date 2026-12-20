@@ -28,12 +28,19 @@ project User-Agent):
   `/api/jobs`; those stale pages still render a `JobPosting` with a freshly rewritten
   `validThrough`, so they look alive even though the employer closed them. The sitemap is
   newest-first by `lastmod`, but its incompleteness makes API listing the source of truth.
+- **Geography:** `Countries` comes only from the posting's `job.job_country`; the employer-level
+  `startup.country` is `FallbackCountries`, so the geography resolver uses it only when the
+  posting itself states no country. Location prefers the page's job location fields, then the
+  listing row's `location_display`, and only then the employer office city.
+- **`fullCatalog`.** Every run reads the whole `/api/jobs` document or fails (a listing error or
+  empty list fails the crawl). A listed posting left for the detail budget, deadline, or a failed
+  detail keeps its `jobs_id` as a `DeferredDetail` marker, so the source-scoped sweep closes a
+  posting whose employer has left the catalogue without closing live deferred postings.
 - External id is the API `jobs_id`; the list and every seen-refresh use it directly. Seen rows
   carry identity fields only (`SeenRefresh`) and no URL, since the canonical page URL is only
   known after the detail's `url_code` lookup. The adapter paces requests to five a second
   (200 ms interval, burst 2), hydrates up to 600 unseen per run with 6 workers and a 5-minute
-  deadline margin; the default 48h unseen sweep owns removals (a 404/410 detail drops the
-  posting, an unreadable detail is deferred).
+  deadline margin; a 404/410 detail drops the posting and a closed posting is skipped.
 - StartupMap carries every startup function, not just engineering; the pipeline's dictionaries
   and enrichment decide relevance, not the adapter. It is a multi-company boardless aggregator;
   do not set `IsTechHint`.

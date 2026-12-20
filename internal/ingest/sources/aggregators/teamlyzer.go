@@ -40,13 +40,14 @@ const (
 )
 
 var teamlyzerHydration = kit.Hydration{
-	Provider:     "teamlyzer",
-	Noun:         "posting",
-	Plural:       "postings",
-	Unit:         "posting pages",
-	MaxNewPerRun: teamlyzerMaxNew,
-	Workers:      teamlyzerWorkers,
-	Deadline:     teamlyzerMarginMin,
+	Provider:        "teamlyzer",
+	Noun:            "posting",
+	Plural:          "postings",
+	Unit:            "posting pages",
+	MaxNewPerRun:    teamlyzerMaxNew,
+	Workers:         teamlyzerWorkers,
+	Deadline:        teamlyzerMarginMin,
+	DeferIdentities: true,
 }
 
 // NewTeamlyzer builds the Teamlyzer adapter over the given HTML client, paced to one request
@@ -69,6 +70,14 @@ func (teamlyzer) Boardless() {}
 
 // Every posting names its own employer.
 func (teamlyzer) Aggregator() {}
+
+// FullCatalog: every run walks the listing to its last page (deduplicating the promoted cards);
+// a page request failing, the first page naming no posting, or the page cap reached before the
+// end fails the run. The hydrating walk also yields a Deferred identity for every listed posting
+// it left for a later run, so a stored posting outside those deferred identities that the run
+// did not see is genuinely gone, even when its employer has left the catalogue. See the
+// fullCatalog interface (sources/markers.go) for the bar.
+func (teamlyzer) FullCatalog() {}
 
 // teamlyzerPostingPath matches a posting URL, /companies/<company-slug>/job/<slug>-<id>.
 var teamlyzerPostingPath = regexp.MustCompile(`^/companies/[^/]+/job/[^/]+-([0-9]+)$`)

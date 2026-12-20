@@ -15,7 +15,7 @@ and PL boards) still lives in `sources` and moves here one PR at a time (#4586).
   in the cross-source dedup pass's aggregator set. `TestMovedAggregatorsKeepTheirRegistryStanding`
   in `sources` holds the registry to it.
 - **How a removal is detected differs per adapter, and is declared by marker, not assumed by
-  family**: `jobnet`, `jobroom` and `worknew` list their whole catalogue (`FullCatalog`), `eures` reads each country
+  family**: `jobnet`, `jobroom`, `worknew`, `teamlyzer` and `startupmap` list their whole catalogue (`FullCatalog`), `eures` reads each country
   board to its stated total (`FullBoardListing`), `jobtech` closes its own postings from its
   stream (`SelfClosing`), `adzuna` reads only the newest slice and leaves removals to
   `cmd/adzuna-liveness` (`LivenessProbed`, a 14-day `SweepGrace`), `indeed` (no probe can read a posting) closes on a 30-day `SweepGrace` and `cmd/liveness`'s age rule, `jooble` is bounded like adzuna but has no probe, so it takes no marker (only the 14-day

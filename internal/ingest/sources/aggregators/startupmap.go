@@ -48,13 +48,14 @@ const (
 )
 
 var startupmapHydration = kit.Hydration{
-	Provider:     "startupmap",
-	Noun:         "posting",
-	Plural:       "postings",
-	Unit:         "posting pages",
-	MaxNewPerRun: startupmapMaxNew,
-	Workers:      startupmapWorkers,
-	Deadline:     startupmapMarginMin,
+	Provider:        "startupmap",
+	Noun:            "posting",
+	Plural:          "postings",
+	Unit:            "posting pages",
+	MaxNewPerRun:    startupmapMaxNew,
+	Workers:         startupmapWorkers,
+	Deadline:        startupmapMarginMin,
+	DeferIdentities: true,
 }
 
 // NewStartupmap builds the StartupMap adapter over the given streaming JSON and HTML client,
@@ -75,6 +76,13 @@ func (startupmap) Provider() string { return "startupmap" }
 func (startupmap) Boardless() {}
 
 func (startupmap) Aggregator() {}
+
+// FullCatalog: every run reads the whole /api/jobs document; a failed or empty listing fails the
+// run. A listed posting left unread for the detail budget or a failed detail keeps its listing
+// identity as a Deferred marker, so a stored posting the run did not see is genuinely gone, even
+// when its employer has left the catalogue. See the fullCatalog interface (sources/markers.go)
+// for the bar.
+func (startupmap) FullCatalog() {}
 
 type startupmapListingJob struct {
 	JobsID          string `json:"jobs_id"`
@@ -239,15 +247,17 @@ func (s startupmap) detail(ctx context.Context, p startupmapListingJob) (kit.Job
 		location = strings.TrimSpace(jobScript.Job.JobLocation)
 	}
 	if location == "" {
+		location = strings.TrimSpace(p.LocationDisplay)
+	}
+	if location == "" {
 		location = strings.TrimSpace(startupScript.Startup.OfficeCity)
 	}
-	country := strings.TrimSpace(jobScript.Job.JobCountry)
-	if country == "" {
-		country = strings.TrimSpace(startupScript.Startup.Country)
+	var countries, fallbackCountries []string
+	if jobCountry := strings.TrimSpace(jobScript.Job.JobCountry); jobCountry != "" {
+		countries = kit.CountriesFromCodes([]string{jobCountry})
 	}
-	var countries []string
-	if country != "" {
-		countries = kit.CountriesFromCodes([]string{country})
+	if employerCountry := strings.TrimSpace(startupScript.Startup.Country); employerCountry != "" {
+		fallbackCountries = kit.CountriesFromCodes([]string{employerCountry})
 	}
 	postedAt := kit.ParseRFC3339(jobScript.Job.PostedAt)
 	if postedAt == nil {
@@ -257,17 +267,18 @@ func (s startupmap) detail(ctx context.Context, p startupmapListingJob) (kit.Job
 		postedAt = kit.ParseRFC3339(p.PostedAt)
 	}
 	job := kit.Job{
-		ExternalID:     p.JobsID,
-		URL:            jobURL,
-		Title:          title,
-		Company:        company,
-		CompanyWebsite: strings.TrimSpace(startupScript.Startup.WebsiteURL),
-		Location:       location,
-		Countries:      countries,
-		Description:    startupmapDescription(jobScript.Text.Description),
-		Remote:         remote,
-		WorkMode:       workMode,
-		PostedAt:       postedAt,
+		ExternalID:        p.JobsID,
+		URL:               jobURL,
+		Title:             title,
+		Company:           company,
+		CompanyWebsite:    strings.TrimSpace(startupScript.Startup.WebsiteURL),
+		Location:          location,
+		Countries:         countries,
+		FallbackCountries: fallbackCountries,
+		Description:       startupmapDescription(jobScript.Text.Description),
+		Remote:            remote,
+		WorkMode:          workMode,
+		PostedAt:          postedAt,
 	}
 	stack := jobScript.Text.Facts.Stack
 	if len(stack) == 0 {

@@ -287,11 +287,12 @@ func joinUnique(parts ...string) string {
 	return strings.Join(out, ", ")
 }
 
-// ldLocation renders the place names the posting states and normalizes every country it names
-// (including the countries a remote posting accepts applicants from).
+// ldLocation renders the place names the posting states and normalizes its countries. A remote
+// posting that names applicantLocationRequirements uses those countries alone: the office
+// address is not where the work can be done, and the pipeline treats Countries as authoritative.
 func ldLocation(places ldPlaces, applicants ldNamedAreas, remote bool) (string, []string) {
 	var locs []string
-	var countries []string
+	var addressCountries []string
 	seenLoc := map[string]bool{}
 	for _, place := range places {
 		for _, addr := range place.Address {
@@ -300,12 +301,15 @@ func ldLocation(places ldPlaces, applicants ldNamedAreas, remote bool) (string, 
 				locs = append(locs, loc)
 			}
 			if c := addr.country(); c != "" {
-				countries = append(countries, c)
+				addressCountries = append(addressCountries, c)
 			}
 		}
 	}
 	applicantNames := applicants.names()
-	countries = append(countries, applicantNames...)
+	countries := addressCountries
+	if remote && len(applicantNames) > 0 {
+		countries = applicantNames
+	}
 	location := strings.Join(locs, "; ")
 	if location == "" && len(applicantNames) > 0 {
 		location = strings.Join(applicantNames, ", ")

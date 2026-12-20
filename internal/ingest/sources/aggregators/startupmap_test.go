@@ -2,6 +2,7 @@ package aggregators
 
 import (
 	"context"
+	"embed"
 	"errors"
 	"io"
 	"slices"
@@ -15,8 +16,12 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
+//go:embed testdata/startupmap
+var startupmapFixtures embed.FS
+
 type startupmapFake struct {
 	listing string
+	listErr error
 	meta    map[string]string
 	pages   map[string]string
 	metaErr map[string]error
@@ -28,6 +33,9 @@ type startupmapFake struct {
 }
 
 func (f *startupmapFake) GetStream(_ context.Context, _ string, _ string, fn func(io.Reader) error) error {
+	if f.listErr != nil {
+		return f.listErr
+	}
 	return fn(strings.NewReader(f.listing))
 }
 
@@ -61,44 +69,34 @@ func (f *startupmapFake) GetHTML(_ context.Context, u string) (*xhtml.Node, erro
 	return xhtml.Parse(strings.NewReader(body))
 }
 
-const startupmapListingJSON = `[
- {"jobs_id":"seen-1","job_title":"Seen Role","location_display":"Lisbon","is_remote":false,"workplace_type":"onsite"},
- {"jobs_id":"new-2","job_title":"Software Engineer","location_display":"Zurich","is_remote":false,"workplace_type":"onsite","posted_at":"2026-12-19T12:59:21.693Z"},
- {"jobs_id":"gone-3","job_title":"Gone Role","location_display":"Berlin","is_remote":true,"workplace_type":"remote"}
-]`
+func startupmapFixture(t *testing.T, name string) string {
+	t.Helper()
+	b, err := startupmapFixtures.ReadFile("testdata/startupmap/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
 
-const startupmapJobHTML = `<html><body>
-<script type="application/json" id="__job__">{
- "jobsId": "new-2",
- "startupId": "flinkrobotics",
- "urlCode": "5ttvybc4zc",
- "closed": false,
- "job": {"jobs_id":"new-2","startup_id":"flinkrobotics","job_title":"Software Engineer - Physical Reasoning","job_location":"Zurich","location_display":"Zurich","job_country":"Switzerland","workplace_type":"onsite","posted_at":"2026-12-19T12:59:21.693Z"},
- "text": {"description": "**Software Engineer**\n\nBuild autonomous robots at Flink.", "facts": {"stack": ["Python", "Docker"]}}
-}</script>
-<script type="application/json" id="__startup__">{
- "startupId": "flinkrobotics",
- "path": "/job/software-engineer-physical-reasoning-flink-robotics-5ttvybc4zc",
- "canonical": "https://startupmap.one/job/software-engineer-physical-reasoning-flink-robotics-5ttvybc4zc",
- "startup": {"startup_id":"flinkrobotics","name":"Flink Robotics","country":"Switzerland","office_city":"Zurich","website_url":"https://flink.so"}
-}</script>
-</body></html>`
-
-func newStartupmapFake() *startupmapFake {
+func newStartupmapFake(t *testing.T) *startupmapFake {
+	t.Helper()
 	return &startupmapFake{
-		listing: startupmapListingJSON,
+		listing: startupmapFixture(t, "listing.json"),
 		meta: map[string]string{
 			"new-2":  `{"jobs_id":"new-2","url_code":"5ttvybc4zc"}`,
 			"gone-3": `{}`,
 		},
-		pages:   map[string]string{"5ttvybc4zc": startupmapJobHTML},
+		pages:   map[string]string{"5ttvybc4zc": startupmapFixture(t, "job.html")},
 		metaErr: map[string]error{"gone-3": &kit.StatusError{Method: "GET", Code: 404}},
 		pageErr: map[string]error{},
 	}
 }
 
 func TestStartupmapHydratesNewAndRefreshesSeen(t *testing.T) {
-	f := newStartupmapFake()
+	f := newStartupmapFake(t)
+	if _, ok := NewStartupmap(f).(interface{ FullCatalog() }); !ok {
+		t.Fatal("startupmap must be a full catalogue: the API feed lists every live posting")
+	}
 	seen := func(id string) bool { return id == "seen-1" }
 	jobs, err := (startupmap{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, seen)
 	if err != nil {
@@ -124,8 +122,8 @@ func TestStartupmapHydratesNewAndRefreshesSeen(t *testing.T) {
 	if j.CompanyWebsite != "https://flink.so" {
 		t.Errorf("company website = %q", j.CompanyWebsite)
 	}
-	if j.Location != "Zurich" || !slices.Equal(j.Countries, []string{"ch"}) {
-		t.Errorf("location = %q countries = %v", j.Location, j.Countries)
+	if j.Location != "Zurich" || !slices.Equal(j.Countries, []string{"ch"}) || !slices.Equal(j.FallbackCountries, []string{"ch"}) {
+		t.Errorf("location = %q countries = %v fallback = %v", j.Location, j.Countries, j.FallbackCountries)
 	}
 	if j.PostedAt == nil || j.PostedAt.UTC().Format("2006-01-02") != "2026-12-19" {
 		t.Errorf("posted at = %v", j.PostedAt)
@@ -146,8 +144,45 @@ func TestStartupmapHydratesNewAndRefreshesSeen(t *testing.T) {
 	}
 }
 
+func TestStartupmapUsesListingLocationBeforeEmployerOffice(t *testing.T) {
+	f := newStartupmapFake(t)
+	f.listing = `[{"jobs_id":"new-2","job_title":"Field Engineer","location_display":"Germany","is_remote":false}]`
+	f.pages["5ttvybc4zc"] = startupmapFixture(t, "job_listing_location.html")
+	jobs, err := (startupmap{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 1 {
+		t.Fatalf("jobs = %+v, want one", jobs)
+	}
+	j := jobs[0]
+	if j.Location != "Germany" {
+		t.Errorf("Location = %q, want the listing location Germany before the Zurich office", j.Location)
+	}
+	if len(j.Countries) != 0 || !slices.Equal(j.FallbackCountries, []string{"ch"}) {
+		t.Errorf("Countries = %v FallbackCountries = %v, want no authoritative country and employer-country fallback ch", j.Countries, j.FallbackCountries)
+	}
+}
+
+func TestStartupmapKeepsEmployerCountryAsFallbackOnly(t *testing.T) {
+	f := newStartupmapFake(t)
+	f.listing = `[{"jobs_id":"new-2","job_title":"Backend Engineer","location_display":"Berlin","is_remote":false}]`
+	f.pages["5ttvybc4zc"] = startupmapFixture(t, "job_germany.html")
+	jobs, err := (startupmap{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 1 {
+		t.Fatalf("jobs = %+v, want one", jobs)
+	}
+	j := jobs[0]
+	if j.Location != "Berlin" || !slices.Equal(j.Countries, []string{"de"}) || !slices.Equal(j.FallbackCountries, []string{"ch"}) {
+		t.Errorf("location = %q countries = %v fallback = %v, want Berlin/de with ch fallback", j.Location, j.Countries, j.FallbackCountries)
+	}
+}
+
 func TestStartupmapIngestsPostingWithEmptyDescription(t *testing.T) {
-	f := newStartupmapFake()
+	f := newStartupmapFake(t)
 	f.listing = `[{"jobs_id":"no-desc","job_title":"Founding Engineer","location_display":"Leuven","is_remote":false}]`
 	f.meta["no-desc"] = `{"url_code":"abc"}`
 	f.pages["abc"] = `<html><body>
@@ -167,9 +202,9 @@ func TestStartupmapIngestsPostingWithEmptyDescription(t *testing.T) {
 }
 
 func TestStartupmapSkipsClosedPosting(t *testing.T) {
-	f := newStartupmapFake()
+	f := newStartupmapFake(t)
 	f.listing = `[{"jobs_id":"new-2","job_title":"Software Engineer"}]`
-	f.pages["5ttvybc4zc"] = strings.Replace(startupmapJobHTML, `"closed": false`, `"closed": true`, 1)
+	f.pages["5ttvybc4zc"] = strings.Replace(startupmapFixture(t, "job.html"), `"closed": false`, `"closed": true`, 1)
 	jobs, err := (startupmap{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(string) bool { return false })
 	if err != nil {
 		t.Fatal(err)
@@ -179,8 +214,49 @@ func TestStartupmapSkipsClosedPosting(t *testing.T) {
 	}
 }
 
+func TestStartupmapClosesDisappearedEmployer(t *testing.T) {
+	f := newStartupmapFake(t)
+	f.listing = `[{"jobs_id":"still-there","job_title":"Survivor","location_display":"Lisbon"}]`
+	seen := func(id string) bool { return id == "still-there" || id == "departed-employer-job" }
+	jobs, err := (startupmap{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, seen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 1 || jobs[0].ExternalID != "still-there" || !jobs[0].SeenRefresh {
+		t.Fatalf("jobs = %+v, want only the surviving employer's seen refresh; the departed employer's last posting is omitted for the source sweep", jobs)
+	}
+}
+
+func TestStartupmapKeepsDeferredIdentitiesPastBudget(t *testing.T) {
+	old := startupmapHydration.MaxNewPerRun
+	startupmapHydration.MaxNewPerRun = 1
+	t.Cleanup(func() { startupmapHydration.MaxNewPerRun = old })
+
+	f := newStartupmapFake(t)
+	seen := func(id string) bool { return id == "seen-1" }
+	jobs, err := (startupmap{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, seen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 3 {
+		t.Fatalf("jobs = %+v, want seen refresh, hydrated new posting and deferred identity", jobs)
+	}
+	deferred := map[string]bool{}
+	for _, j := range jobs {
+		if j.Deferred {
+			if !j.Unreadable || j.SeenRefresh || j.ExternalID == "" {
+				t.Errorf("deferred identity = %+v", j)
+			}
+			deferred[j.ExternalID] = true
+		}
+	}
+	if !deferred["gone-3"] {
+		t.Errorf("deferred ids = %v, want gone-3 past the budget", deferred)
+	}
+}
+
 func TestStartupmapFailsWhenNoDetailAnswers(t *testing.T) {
-	f := newStartupmapFake()
+	f := newStartupmapFake(t)
 	f.metaErr = map[string]error{"new-2": errors.New("connection refused")}
 	f.metaErr["gone-3"] = errors.New("connection refused")
 	f.listing = `[{"jobs_id":"new-2","job_title":"A"},{"jobs_id":"gone-3","job_title":"B"}]`
@@ -190,15 +266,23 @@ func TestStartupmapFailsWhenNoDetailAnswers(t *testing.T) {
 }
 
 func TestStartupmapFailsOnEmptyListing(t *testing.T) {
-	f := newStartupmapFake()
+	f := newStartupmapFake(t)
 	f.listing = `[]`
 	if _, err := (startupmap{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(string) bool { return false }); err == nil {
 		t.Fatal("want an error for an empty listing")
 	}
 }
 
+func TestStartupmapListingFailureFailsCrawl(t *testing.T) {
+	f := newStartupmapFake(t)
+	f.listErr = errors.New("connection refused")
+	if _, err := (startupmap{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(string) bool { return false }); err == nil {
+		t.Fatal("want an error for a failed listing")
+	}
+}
+
 func TestStartupmapDefersUnreadableDetailWhenAnotherAnswers(t *testing.T) {
-	f := newStartupmapFake()
+	f := newStartupmapFake(t)
 	f.listing = `[{"jobs_id":"new-2","job_title":"A"},{"jobs_id":"broken-4","job_title":"B"}]`
 	f.pageErr = map[string]error{}
 	f.meta["broken-4"] = `{"url_code":"broken"}`
@@ -207,13 +291,22 @@ func TestStartupmapDefersUnreadableDetailWhenAnotherAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "new-2" {
-		t.Fatalf("jobs = %+v, want only new-2", jobs)
+	if len(jobs) != 2 {
+		t.Fatalf("jobs = %+v, want hydrated new-2 and deferred broken-4", jobs)
+	}
+	var found bool
+	for _, j := range jobs {
+		if j.ExternalID == "broken-4" && j.Deferred && j.Unreadable {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("missing deferred identity for broken-4: %+v", jobs)
 	}
 }
 
 func TestStartupmapRejectsPageWithoutPayload(t *testing.T) {
-	f := newStartupmapFake()
+	f := newStartupmapFake(t)
 	f.listing = `[{"jobs_id":"new-2","job_title":"A"}]`
 	f.pages["5ttvybc4zc"] = `<html><body>no posting</body></html>`
 	if _, err := (startupmap{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(string) bool { return false }); err == nil {

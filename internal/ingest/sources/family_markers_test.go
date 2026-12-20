@@ -37,7 +37,7 @@ func TestMovedAggregatorsKeepTheirRegistryStanding(t *testing.T) {
 	if !slices.Contains(BoardKeyedProviders(reg), "eures") || slices.Contains(FullCatalogProviders(reg), "eures") {
 		t.Error("eures: want board-keyed (board = country) and not fullCatalog")
 	}
-	for _, p := range []string{"jobnet", "jobroom"} {
+	for _, p := range []string{"jobnet", "jobroom", "teamlyzer", "startupmap"} {
 		if !slices.Contains(FullCatalogProviders(reg), p) {
 			t.Errorf("%s: want fullCatalog", p)
 		}

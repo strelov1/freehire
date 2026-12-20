@@ -91,6 +91,12 @@ type Hydration struct {
 	MaxNewPerRun int
 	Workers      int
 	Deadline     time.Duration
+	// DeferIdentities yields a DeferredDetail marker for every listed posting left unread —
+	// past the budget, out of time, or a failed detail. A fullCatalog adapter sets it so a
+	// posting the run did not read still refreshes its stored row by identity (and does not
+	// withhold the source-scoped close); the listing must name each posting by the identity a
+	// detail read would store.
+	DeferIdentities bool
 }
 
 // NearDeadline reports that the run is inside the margin a hydrating adapter leaves to the
@@ -132,7 +138,7 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 	}
 
 	var kept []Job
-	var unseen []P
+	var unseen, deferredPostings []P
 	deferred := 0
 	for _, p := range postings {
 		b := base(p)
@@ -145,6 +151,9 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 		case order != nil || len(unseen) < h.MaxNewPerRun:
 			unseen = append(unseen, p)
 		default:
+			if h.DeferIdentities {
+				deferredPostings = append(deferredPostings, p)
+			}
 			deferred++
 		}
 	}
@@ -155,19 +164,42 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 		order(unseen)
 		if n := len(unseen) - h.MaxNewPerRun; n > 0 {
 			deferred = n
+			if h.DeferIdentities {
+				deferredPostings = append(deferredPostings, unseen[h.MaxNewPerRun:]...)
+			}
 			unseen = unseen[:h.MaxNewPerRun]
 		}
 	}
+	deferredMarker := func(p P) Job {
+		b := base(p)
+		return DeferredDetail(b.ExternalID, b.URL, b.Company)
+	}
+	deferredJobs := make([]Job, 0, len(deferredPostings))
+	for _, p := range deferredPostings {
+		deferredJobs = append(deferredJobs, deferredMarker(p))
+	}
 
 	var answered, outOfTime atomic.Int64
+	var failedMu sync.Mutex
+	var failedJobs []Job
 	read := FetchDetails(unseen, h.Workers, func(p P) (Job, bool) {
 		if h.nearDeadline(ctx) {
 			outOfTime.Add(1)
+			if h.DeferIdentities {
+				failedMu.Lock()
+				failedJobs = append(failedJobs, deferredMarker(p))
+				failedMu.Unlock()
+			}
 			return Job{}, false
 		}
 		job, ok, err := detail(ctx, p)
 		if err != nil {
 			log.Printf("%s: %s %v failed; deferring: %v", h.Provider, h.Noun, label(p), err)
+			if h.DeferIdentities {
+				failedMu.Lock()
+				failedJobs = append(failedJobs, deferredMarker(p))
+				failedMu.Unlock()
+			}
 			return Job{}, false
 		}
 		answered.Add(1)
@@ -184,7 +216,13 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 	if deferred > 0 {
 		log.Printf("%s: %d new %s past this run's bound of %d, deferred to later runs", h.Provider, deferred, h.Plural, h.MaxNewPerRun)
 	}
-	return append(kept, read...), nil
+	out := kept
+	out = append(out, read...)
+	if h.DeferIdentities {
+		out = append(out, deferredJobs...)
+		out = append(out, failedJobs...)
+	}
+	return out, nil
 }
 
 // FetchDetailsStream maps each posting to a Job via fetch, concurrently with a bounded worker

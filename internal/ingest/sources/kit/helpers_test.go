@@ -164,6 +164,45 @@ func TestHydrateNewNoneAnsweredVersusOutOfTime(t *testing.T) {
 	}
 }
 
+// DeferIdentities preserves every listed posting the run did not read as a Deferred marker, so a
+// fullCatalog source can refresh its stored row and close genuinely departed postings by source.
+func TestHydrateNewDeferIdentitiesMarksUnreadListings(t *testing.T) {
+	h := Hydration{Provider: "ex", Noun: "posting", Plural: "postings", Unit: "posting pages", MaxNewPerRun: 2, Workers: 1, DeferIdentities: true}
+	postings := []hydratePosting{{"1", "Failed"}, {"2", "Read"}, {"3", "Past budget"}}
+	jobs, err := HydrateNew(context.Background(), h, postings, func(string) bool { return false }, DetailGate{},
+		nil, hydrateBase, func(p hydratePosting) any { return p.id },
+		func(_ context.Context, p hydratePosting) (Job, bool, error) {
+			if p.id == "1" {
+				return Job{}, false, errors.New("timeout")
+			}
+			j := hydrateBase(p)
+			j.Description = "body"
+			return j, true, nil
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 3 {
+		t.Fatalf("jobs = %+v, want read posting plus identities for failed and past-budget postings", jobs)
+	}
+	deferred := map[string]bool{}
+	for _, j := range jobs {
+		if j.ExternalID == "2" {
+			if j.Unreadable || j.Deferred || j.Description != "body" {
+				t.Errorf("read posting = %+v", j)
+			}
+			continue
+		}
+		if !j.Unreadable || !j.Deferred || j.SeenRefresh || j.URL != "" {
+			t.Errorf("deferred posting = %+v", j)
+		}
+		deferred[j.ExternalID] = true
+	}
+	if !deferred["1"] || !deferred["3"] || deferred["2"] {
+		t.Errorf("deferred ids = %v, want 1 and 3", deferred)
+	}
+}
+
 // The budget stops the BUFFER at MaxNewPerRun when the listing's order stands, and the walk keeps
 // scanning for seen and covered postings past it; an ordered walk buffers every candidate so the
 // sort can pick from all of them.

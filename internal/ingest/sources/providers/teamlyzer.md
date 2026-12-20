@@ -24,11 +24,16 @@ project User-Agent):
   changes without changing the id.
 - `jobLocation` often states only `addressCountry: "PT"`; remote postings set `jobLocationType:
   TELECOMMUTE` and `applicantLocationRequirements` names the accepted country. Location falls
-  back to applicant countries when no locality/region exists, and countries are normalized
+  back to applicant countries when no locality/region exists. For a remote posting with
+  applicant countries, those countries are used alone — the office address country is not
+  combined with them; nonremote postings use their address country. Countries are normalized
   through `NormalizeCountry`.
 - There is no robots.txt Crawl-delay for the listing or posting pages, but an unpaced walk of
   the 33 listing pages (twice) plus a couple of detail fetches drew a connection refusal from
   the site on 2026-12-20. The adapter paces every listing and detail request at one a second
   across the run (a shared limiter, burst 1); hydration is bounded at 400 unseen postings per
-  run with 4 workers and a 5-minute deadline margin. Seen postings are re-listed by identity so
-  the default 48h unseen sweep closes removals.
+  run with 4 workers and a 5-minute deadline margin. Seen postings are re-listed by identity.
+- **`fullCatalog`.** Every run walks the listing to its end or fails (page error, empty first
+  page, or page cap reached); a listed posting left for the budget, deadline, or a failed detail
+  is yielded as a `DeferredDetail` identity, so the source-scoped sweep closes a posting whose
+  employer has left the catalogue without closing posts the run merely deferred.
