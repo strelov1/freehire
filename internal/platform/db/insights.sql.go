@@ -1049,7 +1049,7 @@ ON CONFLICT (skill, week_start) DO NOTHING
 // Appends this ISO week's global (category=”, country=”) skill open-counts
 // to the history table, reading the rollup this same transaction just
 // rebuilt rather than re-aggregating jobs. ON CONFLICT DO NOTHING is what
-// makes this safe to call on every intra-day rollup-stats run: only the
+// makes this safe to call on every rollup-stats run: only the
 // first run of a given week actually inserts, every later run this week is
 // a no-op.
 func (q *Queries) SnapshotInsightsSkillHistory(ctx context.Context, weekStart pgtype.Date) (int64, error) {

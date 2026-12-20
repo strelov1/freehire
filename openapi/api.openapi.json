@@ -24710,7 +24710,7 @@
       "get": {
         "operationId": "getEmbeddingProgress",
         "summary": "How much of the catalogue carries a semantic embedding, and how fast the rest is going.",
-        "description": "Backs the public /semantic-search page. `eligible` and `snapshot_covered` come from a\nsnapshot `cmd/rollup-stats` measures every few hours (the count is too slow for a\nrequest); `queued` is the embedding queue, sampled every 15 seconds, and `covered` is\n`snapshot_covered` plus how much the queue has drained since that snapshot — not\n`eligible − queued`, since the queue also carries closed postings waiting to be\ncleared. `rate_per_minute` counts only what left the queue over the last 10 minutes, so\na batch of new postings arriving at once does not read as negative progress. Any figure\nnot yet measured is `null`, never `0`.",
+        "description": "Backs the public /semantic-search page. `eligible` and `snapshot_covered` come from a\nsnapshot `cmd/rollup-stats` measures once a day (the count is too slow for a\nrequest); `queued` is the embedding queue, sampled every 15 seconds, and `covered` is\n`snapshot_covered` plus how much the queue has drained since that snapshot — not\n`eligible − queued`, since the queue also carries closed postings waiting to be\ncleared. `rate_per_minute` counts only what left the queue over the last 10 minutes, so\na batch of new postings arriving at once does not read as negative progress. Any figure\nnot yet measured is `null`, never `0`.",
         "parameters": [],
         "responses": {
           "200": {
