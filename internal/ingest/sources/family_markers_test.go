@@ -23,7 +23,7 @@ func TestMovedATSAdaptersKeepTheirMarkers(t *testing.T) {
 func TestMovedAggregatorsKeepTheirRegistryStanding(t *testing.T) {
 	reg := All(nil)
 	filterable, aggregators := FilterableProviders(), AggregatorProviders(reg)
-	for _, p := range []string{"adzuna", "careerjet", "eures", "indeed", "jobnet", "jobroom", "jobtech", "nofluffjobs"} {
+	for _, p := range []string{"adzuna", "careerjet", "eures", "indeed", "jobnet", "jobroom", "jobtech", "nofluffjobs", "teamlyzer", "startupmap"} {
 		if _, ok := reg[p]; !ok {
 			t.Errorf("All() does not register %s", p)
 		}

@@ -6,7 +6,7 @@ The multi-employer feeds: job boards and public employment services that list po
 many companies, so each posting names its own employer. Today: `adzuna`, `careerjet` and `jooble` (keyed search APIs),
 `cerulean` (a public keyword search, board = keyword, region = location), `indeed` (a keyword search read through the crawl host's browser),
 `eures` (the EU network, board = country), `jobnet` (Denmark), `jobroom` (Switzerland), `jobtech` (Sweden's JobSearch
-stream), `nofluffjobs` (Poland), `joveo` (a paid publisher feed, board = feed URL) and `worknew` (a Dutch contracting intermediary, a sitemap plus the job-details JSON its Softr pages load). The rest of the family (the SEEK network, the Russian, BR
+stream), `nofluffjobs` (Poland), `teamlyzer` (Portugal), `startupmap` (European startups), `joveo` (a paid publisher feed, board = feed URL) and `worknew` (a Dutch contracting intermediary, a sitemap plus the job-details JSON its Softr pages load). The rest of the family (the SEEK network, the Russian, BR
 and PL boards) still lives in `sources` and moves here one PR at a time (#4586).
 
 ## Always true
@@ -34,4 +34,4 @@ and PL boards) still lives in `sources` and moves here one PR at a time (#4586).
 - **`joveo` is a paid publisher feed**: its `url` carries Joveo's conversion tracking and must reach the
   visitor unmodified (`outboundurl.TagFor`). `FullCatalog`: the feed is the whole campaign.
 - **`cerulean` requires a visible credit** linking each posting's original Cerulean listing (`CeruleanAttribution.svelte`, MCP `source_url`, OJCP `agent_notes`); Apply keeps FreeHire's counted redirect.
-- Provider notes: [adzuna](../providers/adzuna.md), [cerulean](../providers/cerulean.md), [careerjet](../providers/careerjet.md), [indeed](../providers/indeed.md), [jooble](../providers/jooble.md), [jobnet](../providers/jobnet.md), [jobroom](../providers/jobroom.md), [joveo](../providers/joveo.md), [worknew](../providers/worknew.md).
+- Provider notes: [adzuna](../providers/adzuna.md), [cerulean](../providers/cerulean.md), [careerjet](../providers/careerjet.md), [indeed](../providers/indeed.md), [jooble](../providers/jooble.md), [jobnet](../providers/jobnet.md), [jobroom](../providers/jobroom.md), [joveo](../providers/joveo.md), [teamlyzer](../providers/teamlyzer.md), [startupmap](../providers/startupmap.md), [worknew](../providers/worknew.md).
