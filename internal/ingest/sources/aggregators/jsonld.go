@@ -13,8 +13,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// ldJobPosting decodes the first schema.org JobPosting block on a posting page into v. It
-// mirrors sources.ldJobPosting for the family subpackages, which may import only kit.
+// ldJobPosting decodes the first schema.org JobPosting ld+json block on a posting page into v.
 func ldJobPosting(root *xhtml.Node, v any) bool {
 	var raw json.RawMessage
 	walkNode(root, func(n *xhtml.Node) bool {
@@ -22,8 +21,12 @@ func ldJobPosting(root *xhtml.Node, v any) bool {
 			return false
 		}
 		if n.Type == xhtml.ElementNode && n.Data == "script" && nodeAttr(n, "type") == "application/ld+json" {
-			if msg, ok := ldJobPostingNode(flexjson.SanitizeControlChars([]byte(nodeText(n)))); ok {
-				raw = msg
+			b := flexjson.SanitizeControlChars([]byte(nodeText(n)))
+			var probe struct {
+				Type string `json:"@type"`
+			}
+			if json.Unmarshal(b, &probe) == nil && strings.EqualFold(probe.Type, "JobPosting") {
+				raw = b
 				return false
 			}
 		}
@@ -47,51 +50,6 @@ func scriptByID(root *xhtml.Node, id string) string {
 		return true
 	})
 	return out
-}
-
-func ldJobPostingNode(raw []byte) (json.RawMessage, bool) {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 {
-		return nil, false
-	}
-	if trimmed[0] == '[' {
-		var nodes []json.RawMessage
-		if json.Unmarshal(trimmed, &nodes) != nil {
-			return nil, false
-		}
-		for _, node := range nodes {
-			if isLDJobPosting(node) {
-				return node, true
-			}
-		}
-		return nil, false
-	}
-	if isLDJobPosting(trimmed) {
-		return trimmed, true
-	}
-	var wrapper struct {
-		Graph      []json.RawMessage `json:"@graph"`
-		MainEntity json.RawMessage   `json:"mainEntity"`
-	}
-	if json.Unmarshal(trimmed, &wrapper) != nil {
-		return nil, false
-	}
-	for _, node := range wrapper.Graph {
-		if isLDJobPosting(node) {
-			return node, true
-		}
-	}
-	if isLDJobPosting(wrapper.MainEntity) {
-		return wrapper.MainEntity, true
-	}
-	return nil, false
-}
-
-func isLDJobPosting(raw json.RawMessage) bool {
-	var probe struct {
-		Type string `json:"@type"`
-	}
-	return json.Unmarshal(raw, &probe) == nil && strings.EqualFold(probe.Type, "JobPosting")
 }
 
 func walkNode(n *xhtml.Node, fn func(*xhtml.Node) bool) {
@@ -226,24 +184,11 @@ func (a *ldAddresses) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// country returns the address country as written: a code ("PT", "CH") or a name ("Portugal").
-// Some boards emit it as a schema.org Country object, so both shapes are accepted.
+// country returns the address country code or name as written ("PT", "Portugal").
 func (a ldAddress) country() string {
-	raw := bytes.TrimSpace(a.AddressCountry)
-	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
-		return ""
-	}
-	if raw[0] == '"' {
-		var s string
-		if json.Unmarshal(raw, &s) == nil {
-			return strings.TrimSpace(s)
-		}
-	}
-	var obj struct {
-		Name string `json:"name"`
-	}
-	if json.Unmarshal(raw, &obj) == nil {
-		return strings.TrimSpace(obj.Name)
+	var s string
+	if json.Unmarshal(a.AddressCountry, &s) == nil {
+		return strings.TrimSpace(s)
 	}
 	return ""
 }

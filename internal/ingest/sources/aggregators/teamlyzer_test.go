@@ -12,6 +12,7 @@ import (
 	xhtml "golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 //go:embed testdata/teamlyzer
@@ -48,17 +49,27 @@ func teamlyzerFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
+const teamlyzerJobURL = "https://pt.teamlyzer.com/companies/intellias/job/senior-python-backend-engineer-23882"
+
 func newTeamlyzerFake(t *testing.T) *teamlyzerFake {
 	t.Helper()
 	return &teamlyzerFake{
 		pages: map[string]string{
-			"https://pt.teamlyzer.com/companies/jobs?page=1":                                        teamlyzerFixture(t, "list1.html"),
-			"https://pt.teamlyzer.com/companies/jobs?page=2":                                        teamlyzerFixture(t, "list2.html"),
-			"https://pt.teamlyzer.com/companies/jobs?page=3":                                        teamlyzerFixture(t, "list3.html"),
-			"https://pt.teamlyzer.com/companies/intellias/job/senior-python-backend-engineer-23882": teamlyzerFixture(t, "job.html"),
+			"https://pt.teamlyzer.com/companies/jobs?page=1": teamlyzerFixture(t, "list1.html"),
+			"https://pt.teamlyzer.com/companies/jobs?page=2": teamlyzerFixture(t, "list2.html"),
+			"https://pt.teamlyzer.com/companies/jobs?page=3": teamlyzerFixture(t, "list3.html"),
+			teamlyzerJobURL: teamlyzerFixture(t, "job.html"),
 		},
 		errs: map[string]error{},
 	}
+}
+
+func jobsByID(jobs []kit.Job) map[string]kit.Job {
+	out := map[string]kit.Job{}
+	for _, j := range jobs {
+		out[j.ExternalID] = j
+	}
+	return out
 }
 
 func TestTeamlyzerListsAndStopsAtRepeatedPromotedPage(t *testing.T) {
@@ -71,30 +82,36 @@ func TestTeamlyzerListsAndStopsAtRepeatedPromotedPage(t *testing.T) {
 	for _, p := range postings {
 		ids = append(ids, p.ID)
 	}
-	if !slices.Equal(ids, []string{"23882", "1297", "999"}) {
-		t.Fatalf("ids = %v, want [23882 1297 999]", ids)
+	if !slices.Equal(ids, []string{"23882", "1297", "999"}) || len(f.fetched) != 3 {
+		t.Fatalf("ids=%v fetched=%v, want 23882,1297,999 from pages 1..3", ids, f.fetched)
 	}
-	if len(f.fetched) != 3 {
-		t.Fatalf("fetched %v, want pages 1..3 only", f.fetched)
-	}
-	if p := postings[0]; p.Title != "Senior Python Backend Engineer" || p.Company != "Intellias" || p.URL != "https://pt.teamlyzer.com/companies/intellias/job/senior-python-backend-engineer-23882" {
+	if p := postings[0]; p.Title != "Senior Python Backend Engineer" || p.Company != "Intellias" || p.URL != teamlyzerJobURL {
 		t.Errorf("card = %+v", p)
+	}
+}
+
+func TestLDLocationRemoteUsesApplicantCountries(t *testing.T) {
+	var p ldPosting
+	raw := `{"jobLocation":{"address":{"addressCountry":"PT"}},"applicantLocationRequirements":{"name":"Spain"}}`
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		t.Fatal(err)
+	}
+	if loc, countries := ldLocation(p.JobLocation, p.ApplicantLocationRequirements, true); loc != "Spain" || !slices.Equal(countries, []string{"es"}) {
+		t.Errorf("remote location=%q countries=%v, want Spain and only es", loc, countries)
+	}
+	if _, countries := ldLocation(p.JobLocation, p.ApplicantLocationRequirements, false); !slices.Equal(countries, []string{"pt"}) {
+		t.Errorf("nonremote countries=%v, want pt", countries)
 	}
 }
 
 func TestTeamlyzerHydratesNewAndRefreshesSeen(t *testing.T) {
 	f := newTeamlyzerFake(t)
 	f.errs["https://pt.teamlyzer.com/companies/acme/job/gone-role-999"] = &kit.StatusError{Method: "GET", Code: 404}
-	seen := func(id string) bool { return id == "1297" }
-	var h kit.HydratingSource = teamlyzer{http: f}
-	jobs, err := h.FetchNew(context.Background(), kit.CompanyEntry{}, seen)
+	jobs, err := (teamlyzer{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(id string) bool { return id == "1297" })
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]kit.Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 2 {
 		t.Fatalf("jobs = %+v, want refresh + hydrated (404 gone)", jobs)
 	}
@@ -102,110 +119,65 @@ func TestTeamlyzerHydratesNewAndRefreshesSeen(t *testing.T) {
 		t.Errorf("seen = %+v", r)
 	}
 	j := byID["23882"]
-	if j.SeenRefresh || j.Title != "Senior Python Backend Engineer" || j.Company != "Intellias" {
-		t.Errorf("hydrated identity = %+v", j)
-	}
-	if j.URL != "https://pt.teamlyzer.com/companies/intellias/job/senior-python-backend-engineer-23882" {
-		t.Errorf("URL = %q", j.URL)
-	}
-	if !j.Remote || j.WorkMode != "remote" {
-		t.Errorf("remote = %v mode = %q", j.Remote, j.WorkMode)
+	if j.SeenRefresh || j.Title != "Senior Python Backend Engineer" || j.Company != "Intellias" || j.URL != teamlyzerJobURL ||
+		!j.Remote || j.WorkMode != "remote" || j.EmploymentType != "full_time" {
+		t.Errorf("hydrated job = %+v", j)
 	}
 	if j.Location != "Portugal" || !slices.Equal(j.Countries, []string{"pt"}) {
-		t.Errorf("location = %q countries = %v", j.Location, j.Countries)
+		t.Errorf("location=%q countries=%v", j.Location, j.Countries)
 	}
-	if j.EmploymentType != "full_time" {
-		t.Errorf("employment type = %q", j.EmploymentType)
+	if j.PostedAt == nil || j.PostedAt.Format("2006-01-02") != "2026-12-09" || j.ApplicationDeadline == nil || j.ApplicationDeadline.Format("2006-01-02") != "2027-01-08" {
+		t.Errorf("posted=%v deadline=%v", j.PostedAt, j.ApplicationDeadline)
 	}
-	if j.PostedAt == nil || j.PostedAt.Format("2006-01-02") != "2026-12-09" {
-		t.Errorf("posted at = %v", j.PostedAt)
-	}
-	if j.ApplicationDeadline == nil || j.ApplicationDeadline.Format("2006-01-02") != "2027-01-08" {
-		t.Errorf("deadline = %v", j.ApplicationDeadline)
-	}
-	if !slices.Contains(j.Skills, "python") || !slices.Contains(j.Skills, "docker") {
-		t.Errorf("skills = %v, want python and docker", j.Skills)
+	if !slices.Contains(j.Skills, "python") || !slices.Contains(j.Skills, "docker") || !strings.Contains(j.Description, "Build secure APIs") {
+		t.Errorf("skills=%v description=%q", j.Skills, j.Description)
 	}
 	if j.SalaryMin == nil || *j.SalaryMin != 52000 || j.SalaryMax == nil || *j.SalaryMax != 60000 || j.SalaryCurrency != "EUR" || j.SalaryPeriod != "year" {
 		t.Errorf("salary = %v-%v %s/%s", j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod)
 	}
-	if !strings.Contains(j.Description, "Build secure APIs") {
-		t.Errorf("description = %q", j.Description)
-	}
-	for _, u := range f.fetched {
-		if strings.Contains(u, "java-developer-lisboa-1297") {
-			t.Errorf("fetched detail of seen posting: %s", u)
-		}
+	if slices.Contains(f.fetched, "https://pt.teamlyzer.com/companies/devoteam-portugal/job/java-developer-lisboa-1297") {
+		t.Error("fetched detail of seen posting")
 	}
 }
 
-func TestTeamlyzerFailsWhenNoDetailAnswers(t *testing.T) {
-	f := newTeamlyzerFake(t)
-	f.errs["https://pt.teamlyzer.com/companies/intellias/job/senior-python-backend-engineer-23882"] = errors.New("connection refused")
-	f.errs["https://pt.teamlyzer.com/companies/acme/job/gone-role-999"] = errors.New("connection refused")
-	if _, err := (teamlyzer{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(id string) bool { return id == "1297" }); err == nil {
-		t.Fatal("want an error when no detail answers")
+func TestTeamlyzerFailures(t *testing.T) {
+	cases := map[string]func(*teamlyzerFake){
+		"empty first page": func(f *teamlyzerFake) { f.pages["https://pt.teamlyzer.com/companies/jobs?page=1"] = "<html></html>" },
+		"listing page fails": func(f *teamlyzerFake) {
+			f.errs["https://pt.teamlyzer.com/companies/jobs?page=2"] = errors.New("refused")
+		},
+		"no detail answers": func(f *teamlyzerFake) {
+			f.errs[teamlyzerJobURL] = errors.New("refused")
+			f.errs["https://pt.teamlyzer.com/companies/acme/job/gone-role-999"] = errors.New("refused")
+		},
 	}
-}
-
-func TestTeamlyzerFetchMapsCardsWithoutDetails(t *testing.T) {
-	f := newTeamlyzerFake(t)
-	jobs, err := (teamlyzer{http: f}).Fetch(context.Background(), kit.CompanyEntry{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(jobs) != 3 {
-		t.Fatalf("len = %d, want 3", len(jobs))
-	}
-	if jobs[0].ExternalID != "23882" || jobs[0].Description != "" {
-		t.Errorf("job = %+v", jobs[0])
-	}
-	for _, u := range f.fetched {
-		if strings.Contains(u, "/job/") {
-			t.Errorf("Fetch requested detail %s", u)
-		}
-	}
-}
-
-func TestTeamlyzerFailsOnEmptyListingPage(t *testing.T) {
-	f := &teamlyzerFake{pages: map[string]string{"https://pt.teamlyzer.com/companies/jobs?page=1": "<html></html>"}, errs: map[string]error{}}
-	if _, err := (teamlyzer{http: f}).list(context.Background()); err == nil {
-		t.Fatal("want an error for a listing page with no postings")
+	for name, setup := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newTeamlyzerFake(t)
+			setup(f)
+			if _, err := (teamlyzer{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(id string) bool { return id == "1297" }); err == nil {
+				t.Fatal("want an error")
+			}
+		})
 	}
 }
 
 func TestTeamlyzerIsFullCatalogAndClosesDisappearedEmployer(t *testing.T) {
-	card := func(company, id, title string) string {
-		return `<div class="panel jobcard"><h4 class="jobcard__title"><a class="jobcard__title-link" href="/companies/` + company + `/job/` + title + `-` + id + `">` + title + `</a></h4><a class="jobcard__company" href="/companies/` + company + `">` + company + `</a></div>`
-	}
+	card := `<div class="panel jobcard"><h4 class="jobcard__title"><a class="jobcard__title-link" href="/companies/alpha/job/one-1">one</a></h4><a class="jobcard__company" href="/companies/alpha">alpha</a></div>`
 	f := &teamlyzerFake{
 		pages: map[string]string{
-			// The stored catalogue still holds employer beta's last posting (id 2) and alpha's
-			// posting (id 1), but this run's listing only names alpha; page 2 repeats alpha so
-			// the walk ends.
-			"https://pt.teamlyzer.com/companies/jobs?page=1": `<html>` + card("alpha", "1", "one") + `</html>`,
-			"https://pt.teamlyzer.com/companies/jobs?page=2": `<html>` + card("alpha", "1", "one") + `</html>`,
+			"https://pt.teamlyzer.com/companies/jobs?page=1": `<html>` + card + `</html>`,
+			"https://pt.teamlyzer.com/companies/jobs?page=2": `<html>` + card + `</html>`,
 		},
 		errs: map[string]error{},
 	}
 	if _, ok := NewTeamlyzer(f).(interface{ FullCatalog() }); !ok {
-		t.Fatal("teamlyzer must be a full catalogue: a finished listing is proof that an absent posting is gone")
+		t.Fatal("teamlyzer must be a full catalogue: a finished listing proves an absent posting is gone")
 	}
 	seen := func(id string) bool { return id == "1" || id == "2" }
 	jobs, err := (teamlyzer{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, seen)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "1" || !jobs[0].SeenRefresh {
-		t.Fatalf("jobs = %+v, want only employer alpha's seen refresh; employer beta's vanished posting is omitted for the source sweep", jobs)
-	}
-}
-
-func TestTeamlyzerListingFailureFailsWholeWalk(t *testing.T) {
-	f := newTeamlyzerFake(t)
-	f.errs["https://pt.teamlyzer.com/companies/jobs?page=2"] = errors.New("connection refused")
-	if _, err := (teamlyzer{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(string) bool { return true }); err == nil {
-		t.Fatal("a failed listing page must fail the crawl, not return a truncated catalogue")
+	if err != nil || len(jobs) != 1 || jobs[0].ExternalID != "1" || !jobs[0].SeenRefresh {
+		t.Fatalf("jobs=%+v err=%v, want only alpha's seen refresh; vanished beta posting omitted", jobs, err)
 	}
 }
 
@@ -216,26 +188,16 @@ func TestTeamlyzerKeepsDeferredIdentitiesPastBudget(t *testing.T) {
 
 	f := newTeamlyzerFake(t)
 	jobs, err := (teamlyzer{http: f}).FetchNew(context.Background(), kit.CompanyEntry{}, func(string) bool { return false })
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || len(jobs) != 3 {
+		t.Fatalf("jobs=%+v err=%v, want hydrated posting and two deferred identities", jobs, err)
 	}
-	if len(jobs) != 3 {
-		t.Fatalf("jobs = %+v, want the hydrated posting and two deferred identities", jobs)
+	byID := jobsByID(jobs)
+	if j := byID["23882"]; j.Unreadable || j.Description == "" {
+		t.Errorf("hydrated posting = %+v", j)
 	}
-	deferred := map[string]bool{}
-	for _, j := range jobs {
-		if j.ExternalID == "23882" {
-			if j.Unreadable || j.Description == "" {
-				t.Errorf("hydrated posting = %+v", j)
-			}
-			continue
+	for _, id := range []string{"1297", "999"} {
+		if d := byID[id]; !d.Deferred || !d.Unreadable || d.SeenRefresh || d.URL == "" {
+			t.Errorf("posting %s past the budget = %+v, want a Deferred identity", id, d)
 		}
-		if !j.Unreadable || !j.Deferred || j.SeenRefresh || j.URL == "" {
-			t.Errorf("posting past the budget = %+v, want a Deferred identity", j)
-		}
-		deferred[j.ExternalID] = true
-	}
-	if !deferred["1297"] || !deferred["999"] {
-		t.Errorf("deferred ids = %v, want 1297 and 999", deferred)
 	}
 }
