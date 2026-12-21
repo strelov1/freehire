@@ -505,6 +505,24 @@ Turn on the caller's booking link for one of their applications. Pro or Ultra on
 curl -X POST "https://freehire.me/api/v1/me/applications/<id>/booking-link" -b cookies.txt -H 'Content-Type: application/json' -d '{"timezone":"Europe/Berlin"}'
 ```
 
+### `POST /me/booking-links/bookings/{interviewId}/cancel`
+
+**Auth:** Session only
+
+Cancel one of the caller's booking-link meetings.
+
+Cancel a meeting the caller booked through a link, by the interview it wrote. 404 when it is not theirs, already cancelled or begun.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `interviewId` | integer (int64) | yes |  |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/me/booking-links/bookings/<interviewId>/cancel" -b cookies.txt
+```
+
 ## Jobs
 
 Public, unauthenticated reads. Jobs are returned in one wire shape (addressed by `public_slug`, never an internal id) shared by the list, detail, company, and search responses. Closed postings are excluded from open lists and search. The detail endpoint keeps serving them. Interview prep can serve a closed posting to the account tracking it at the interview stage.

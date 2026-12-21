@@ -4,12 +4,17 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	aiplan "github.com/strelov1/freehire/internal/ai/plan"
+	"github.com/strelov1/freehire/internal/application/calsync"
 	"github.com/strelov1/freehire/internal/engage/availability"
 	"github.com/strelov1/freehire/internal/engage/slots"
+	"github.com/strelov1/freehire/internal/platform/tokencrypt"
 )
 
 type fakeRepo struct {
@@ -435,5 +440,45 @@ func TestTheRecruiterCancelsWithTheManageToken(t *testing.T) {
 	other := New(repo, fakePlans{owner: true}, []byte("another-key"), nil)
 	if other.ManageToken(b2.ID) == mt {
 		t.Fatal("a different server key derived the same manage token")
+	}
+}
+
+// The worker names a link in a recruiter's confirmation by its id: the same token the
+// recruiter booked through, and nothing once the link is gone.
+func TestTokenForLinkAnswersThePublicTokenAndNothingForAGoneLink(t *testing.T) {
+	s, repo, tok := enabled(t)
+	got, ok, err := s.TokenForLink(context.Background(), repo.link.ID)
+	if err != nil || !ok || got != tok {
+		t.Fatalf("TokenForLink = %q, %v, %v; want the public token", got, ok, err)
+	}
+	if _, ok, err := s.TokenForLink(context.Background(), repo.link.ID+1); err != nil || ok {
+		t.Fatalf("a gone link = %v, %v; want ok false", ok, err)
+	}
+}
+
+// The event a booking's key names is the same whichever pass derives it, so a cancellation
+// can name the event the invitation minted without having its record.
+func TestEventIDIsDerivedFromTheKeyAlone(t *testing.T) {
+	key := uuid.MustParse("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")
+	if got, want := eventID(key), "freehire"+strings.ReplaceAll(key.String(), "-", ""); got != want {
+		t.Fatalf("eventID = %q, want %q", got, want)
+	}
+}
+
+// A grant the worker cannot decrypt fails the one booking, naming no secret; the others
+// still go out.
+func TestACalendarGrantThatCannotBeDecryptedIsRefusedPerCall(t *testing.T) {
+	cipher, err := tokencrypt.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &GoogleCalendar{cipher: cipher}
+	when := time.Now().Add(time.Hour)
+	err = c.Cancel(context.Background(), Cancellation{BookingID: 1, EventID: "freehirex", refreshTokenEnc: "not-ciphertext"})
+	if err == nil || !strings.Contains(err.Error(), "decrypt calendar grant") || strings.Contains(err.Error(), "not-ciphertext") {
+		t.Fatalf("cancel with an undecryptable grant = %v; want the decrypt error without the grant", err)
+	}
+	if _, err := c.Invite(context.Background(), Invitation{BookingID: 1, Event: calsync.InterviewEvent{ID: "freehirex", StartsAt: when, EndsAt: when.Add(time.Minute)}, refreshTokenEnc: "not-ciphertext"}); err == nil {
+		t.Fatal("invite with an undecryptable grant must fail")
 	}
 }

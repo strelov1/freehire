@@ -17,6 +17,7 @@ ALTER TABLE booking_link_bookings
     ADD COLUMN calendar_cancel_at timestamptz;
 
 -- One partial index serves both claims: a notice the recruiter is owed, and an event to remove.
+-- squawk-ignore require-concurrent-index-creation -- both predicate columns are added by this same migration, so every existing row is NULL in both when this runs and the index builds empty; the block is the table scan alone, on a table a month old. CONCURRENTLY would buy nothing and brings the INVALID-index failure mode.
 CREATE INDEX IF NOT EXISTS booking_link_bookings_worker_due_idx
     ON booking_link_bookings (id)
     WHERE notice_next_at IS NOT NULL OR calendar_cancel_at IS NOT NULL;

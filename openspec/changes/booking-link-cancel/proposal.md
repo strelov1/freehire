@@ -1,9 +1,9 @@
 ## Why
 
-A meeting booked through a candidate's booking link (`internal/engage/bookinglink`, GH
-#4915) can only be cancelled by deleting the event in the candidate's own Google Calendar,
-and only when they connected one. The recruiter, who has no account, has no way to cancel at
-all, and the candidate is not told when the meeting vanishes. The table was built for
+A meeting booked through a candidate's booking link (`internal/engage/bookinglink`,
+GH #4915) can only be cancelled by deleting the event in the candidate's own Google
+Calendar, and only when they connected one. The recruiter, who has no account, has no way to
+cancel at all, and the candidate is not told when the meeting vanishes. The table was built for
 cancellation (`status IN ('confirmed', 'cancelled')`, the EXCLUDE and the slot engine's busy
 read both keyed on `status = 'confirmed'`) but nothing writes it. GH #4919.
 
