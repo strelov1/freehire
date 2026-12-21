@@ -9,42 +9,19 @@ import (
 	xhtml "golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
-	"github.com/strelov1/freehire/internal/platform/flexjson"
 	"github.com/strelov1/freehire/internal/platform/json"
 )
-
-// ldJobPosting decodes the first schema.org JobPosting ld+json block on a posting page into v.
-func ldJobPosting(root *xhtml.Node, v any) bool {
-	var raw json.RawMessage
-	walkNode(root, func(n *xhtml.Node) bool {
-		if raw != nil {
-			return false
-		}
-		if n.Type == xhtml.ElementNode && n.Data == "script" && nodeAttr(n, "type") == "application/ld+json" {
-			b := flexjson.SanitizeControlChars([]byte(nodeText(n)))
-			var probe struct {
-				Type string `json:"@type"`
-			}
-			if json.Unmarshal(b, &probe) == nil && strings.EqualFold(probe.Type, "JobPosting") {
-				raw = b
-				return false
-			}
-		}
-		return true
-	})
-	return raw != nil && json.Unmarshal(raw, v) == nil
-}
 
 // scriptByID returns the text of the script element carrying the given id, for server-rendered
 // pages that inline their page payload as JSON in a script tag.
 func scriptByID(root *xhtml.Node, id string) string {
 	var out string
-	walkNode(root, func(n *xhtml.Node) bool {
+	kit.Walk(root, func(n *xhtml.Node) bool {
 		if out != "" {
 			return false
 		}
-		if n.Type == xhtml.ElementNode && n.Data == "script" && nodeAttr(n, "id") == id {
-			out = nodeText(n)
+		if n.Type == xhtml.ElementNode && n.Data == "script" && kit.Attr(n, "id") == id {
+			out = kit.TextContent(n)
 			return false
 		}
 		return true
@@ -52,44 +29,8 @@ func scriptByID(root *xhtml.Node, id string) string {
 	return out
 }
 
-func walkNode(n *xhtml.Node, fn func(*xhtml.Node) bool) {
-	if n == nil || !fn(n) {
-		return
-	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		walkNode(c, fn)
-	}
-}
-
-func nodeAttr(n *xhtml.Node, key string) string {
-	for _, a := range n.Attr {
-		if a.Key == key {
-			return a.Val
-		}
-	}
-	return ""
-}
-
-func nodeText(n *xhtml.Node) string {
-	if n.Type == xhtml.TextNode {
-		return n.Data
-	}
-	var b strings.Builder
-	var collect func(*xhtml.Node)
-	collect = func(x *xhtml.Node) {
-		if x.Type == xhtml.TextNode {
-			b.WriteString(x.Data)
-		}
-		for c := x.FirstChild; c != nil; c = c.NextSibling {
-			collect(c)
-		}
-	}
-	collect(n)
-	return b.String()
-}
-
 func nodeClass(n *xhtml.Node, class string) bool {
-	for _, c := range strings.Fields(nodeAttr(n, "class")) {
+	for _, c := range strings.Fields(kit.Attr(n, "class")) {
 		if c == class {
 			return true
 		}
@@ -99,7 +40,7 @@ func nodeClass(n *xhtml.Node, class string) bool {
 
 func findClassNode(n *xhtml.Node, class string) *xhtml.Node {
 	var found *xhtml.Node
-	walkNode(n, func(x *xhtml.Node) bool {
+	kit.Walk(n, func(x *xhtml.Node) bool {
 		if found != nil {
 			return false
 		}

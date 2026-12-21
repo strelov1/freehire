@@ -170,11 +170,11 @@ func (s teamlyzer) list(ctx context.Context) ([]teamlyzerPosting, error) {
 
 func parseTeamlyzerList(root *xhtml.Node) []teamlyzerPosting {
 	var out []teamlyzerPosting
-	walkNode(root, func(n *xhtml.Node) bool {
+	kit.Walk(root, func(n *xhtml.Node) bool {
 		if n.Type != xhtml.ElementNode || n.Data != "a" || !nodeClass(n, "jobcard__title-link") {
 			return true
 		}
-		href := nodeAttr(n, "href")
+		href := kit.Attr(n, "href")
 		u, err := url.Parse(href)
 		if err != nil || (u.Host != "" && u.Host != "pt.teamlyzer.com") {
 			return true
@@ -186,14 +186,14 @@ func parseTeamlyzerList(root *xhtml.Node) []teamlyzerPosting {
 		p := teamlyzerPosting{
 			ID:    m[1],
 			URL:   teamlyzerBase + u.Path,
-			Title: strings.TrimSpace(nodeText(n)),
+			Title: kit.TextContent(n),
 		}
 		if card := enclosingClass(n, "jobcard"); card != nil {
 			if c := findClassNode(card, "jobcard__company"); c != nil {
-				p.Company = strings.TrimSpace(nodeText(c))
+				p.Company = kit.TextContent(c)
 			}
 			if l := findClassNode(card, "jobcard__location"); l != nil {
-				p.Location = strings.TrimSpace(nodeText(l))
+				p.Location = kit.TextContent(l)
 			}
 		}
 		if p.Title != "" {
@@ -226,7 +226,7 @@ func (s teamlyzer) detail(ctx context.Context, p teamlyzerPosting) (kit.Job, boo
 		return kit.Job{}, false, err
 	}
 	var ld ldPosting
-	if !ldJobPosting(root, &ld) {
+	if !kit.LDJobPosting(root, &ld) {
 		return kit.Job{}, false, fmt.Errorf("teamlyzer: posting %s carries no JobPosting", p.ID)
 	}
 	title := strings.TrimSpace(ld.Title)
