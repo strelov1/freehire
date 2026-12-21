@@ -184,7 +184,9 @@
 (?s)data:(\[.*?\]), sideChannel
 (?s)matador-job-meta-label">([^<]*):</span>\s*<span class="matador-job-meta-value">(.*?)</span>\s*</li>
 ([0-9]+)\s+Stellen?\s+gefunden
+([0-9][0-9,]*)万円(?:\s*-\s*([0-9][0-9,]*)万円)?
 ([0-9][0-9.]*)\s*Treffer
+([A-Z]{1,3}\$?)\s?([0-9][0-9,]*)(?:\s*-\s*[A-Z]{0,3}\$?\s?([0-9][0-9,]*))?
 (\d)[\s\x{00a0}.,](\d{3})\b
 (\d+)
 (\d+)\s*(일|시간|분)\s*전
@@ -233,6 +235,7 @@
 /en/vacancy/[^/?#]*-(blt[a-z0-9]+)_en(?:[/?#]|$)
 /jb/[^/]+/view/(\d+)
 /job-category/([a-z0-9-]+)/
+/job-detail/[^/]+/ref/jn-\d{6}-(\d+)/?$
 /job-details/
 /job-id-([0-9]+)\.html$
 /job-openings/([a-z0-9-]+)(?:[/?#]|$)

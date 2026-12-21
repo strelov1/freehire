@@ -246,3 +246,138 @@ WHERE s.id = m.subscription_id
   AND m.expired_at IS NULL
   AND m.query_revision = ss.query_revision
   AND (m.matched_at, m.job_id) < (sqlc.arg(before_matched_at)::timestamptz, sqlc.arg(before_job_id)::bigint);
+
+-- name: SweepUnlistedJobMatches :one
+-- Delete the ledger rows of postings that left the listing at least grace_seconds ago and
+-- have not come back. The departures come from job_changes (0264), read in id order after
+-- the sweep's cursor in job_change_cursors, so the work follows the closings rather than the
+-- size of the ledger. cmd/sweep-subscription-matches runs it in a loop
+-- (notify.SweepUnlistedMatches); docs/agents/notifications/ledger.md has the reasoning.
+--
+-- Why such a row can go: the ledger exists so a re-scan of the newest postings does not
+-- record one twice, and the matcher only ever sees listed postings. Every search it runs is
+-- filtered to open, canonical ones (search.withOpenJobs), and a private posting is never
+-- indexed. The caller's grace is at least notify's freshness window and a day: by then
+-- expiry has taken a departed posting's undelivered matches out of the pending set, and a
+-- send of one has finished, so what is left is history. The one fact in it that is still
+-- read, when a subscription last delivered, is kept: the newest notified_at among the
+-- deleted rows goes to subscription_swept_deliveries per subscription, in this same
+-- statement, for ListSubscriptionDeliveryStats. A failed row stays, as the dead-letter
+-- record an operator reads (attempts, failed_at, last_error).
+--
+-- One statement reads the next scan_entries entries after the cursor and keeps the prefix
+-- older than the grace period. A 'closed' entry in it counts when it is still the posting's
+-- latest (entries for one posting alternate, so a later one means it came back) and the
+-- jobs row agrees that it is not listed. It reads at most max_rows of those postings' rows
+-- and deletes them, except a row still leased to an in-flight send. The cursor moves past
+-- the window only when it is finished:
+--   - full_batch: max_rows rows were read, so the postings may have more; the next
+--     statement reads the same window again, and a posting with many rows is drained in
+--     several short statements, never skipped;
+--   - held: a row was left to a send (leased now, or taken between this statement's
+--     snapshot and its delete); the cursor stays so a later run can delete it once the
+--     lease is over, and the caller stops for this run.
+--
+-- A plain DELETE, not SKIP LOCKED: a row stepped over would be left behind the cursor.
+WITH pos AS (
+    SELECT COALESCE(
+        (SELECT c.after_id FROM job_change_cursors c WHERE c.reader = 'sweep-subscription-matches'),
+        0)::bigint AS after_id
+),
+scanned AS MATERIALIZED (
+    SELECT e.id, e.job_id, e.kind, e.at
+    FROM job_changes e
+    WHERE e.id > (SELECT after_id FROM pos)
+    ORDER BY e.id
+    LIMIT sqlc.arg(scan_entries)::int
+),
+-- at follows id closely but not exactly, so the prefix ends at the first entry inside the
+-- grace period, and everything from it on waits for a later run.
+ripe AS MATERIALIZED (
+    SELECT s.id, s.job_id, s.kind
+    FROM scanned s
+    WHERE s.id < COALESCE(
+        (SELECT min(f.id) FROM scanned f
+         WHERE f.at > now() - make_interval(secs => sqlc.arg(grace_seconds)::int)),
+        9223372036854775807)
+),
+unlisted AS MATERIALIZED (
+    SELECT DISTINCT r.job_id
+    FROM ripe r
+    JOIN jobs j ON j.id = r.job_id
+    WHERE r.kind = 'closed'
+      AND NOT (j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private)
+      AND NOT EXISTS (SELECT 1 FROM job_changes l WHERE l.job_id = r.job_id AND l.id > r.id)
+),
+batch AS MATERIALIZED (
+    SELECT m.subscription_id, m.job_id,
+           (m.notified_at IS NULL AND m.expired_at IS NULL
+            AND m.claimed_at IS NOT NULL
+            AND m.claimed_at >= now() - make_interval(secs => sqlc.arg(lease_seconds)::int)) AS leased
+    FROM subscription_matches m
+    WHERE m.job_id = ANY (ARRAY(SELECT u.job_id FROM unlisted u))
+      AND m.failed_at IS NULL
+    LIMIT sqlc.arg(max_rows)::int
+),
+-- The lease and the failure are checked again on the row being deleted: PostgreSQL
+-- re-evaluates this WHERE on a row that changed after the snapshot, so a send that took the
+-- row in between keeps it.
+deleted AS (
+    DELETE FROM subscription_matches m
+    USING batch b
+    WHERE NOT b.leased
+      AND m.subscription_id = b.subscription_id
+      AND m.job_id = b.job_id
+      AND m.failed_at IS NULL
+      AND NOT (m.notified_at IS NULL AND m.expired_at IS NULL
+               AND m.claimed_at IS NOT NULL
+               AND m.claimed_at >= now() - make_interval(secs => sqlc.arg(lease_seconds)::int))
+    RETURNING m.subscription_id, m.notified_at
+),
+-- Committed with the delete or not at all. Only the sweep writes this table, so it waits on
+-- no one; a value only moves forward.
+kept AS (
+    INSERT INTO subscription_swept_deliveries AS k (subscription_id, last_notified_at)
+    SELECT d.subscription_id, max(d.notified_at)
+    FROM deleted d
+    WHERE d.notified_at IS NOT NULL
+    GROUP BY d.subscription_id
+    ON CONFLICT (subscription_id) DO UPDATE
+    SET last_notified_at = EXCLUDED.last_notified_at
+    WHERE EXCLUDED.last_notified_at > k.last_notified_at
+),
+outcome AS (
+    SELECT count(*) >= sqlc.arg(max_rows)::int AS full_batch,
+           (bool_or(b.leased) IS TRUE
+            OR (SELECT count(*) FROM deleted) < count(*) FILTER (WHERE NOT b.leased)) AS held
+    FROM batch b
+),
+moved AS (
+    INSERT INTO job_change_cursors AS c (reader, after_id)
+    SELECT 'sweep-subscription-matches', max(r.id)
+    FROM ripe r
+    HAVING count(*) > 0 AND NOT (SELECT o.full_batch OR o.held FROM outcome o)
+    ON CONFLICT (reader) DO UPDATE
+    SET after_id = GREATEST(c.after_id, EXCLUDED.after_id), updated_at = now()
+    RETURNING c.after_id
+)
+SELECT
+    (SELECT count(*) FROM ripe)::bigint AS ripe,
+    (SELECT count(*) FROM unlisted)::bigint AS jobs,
+    (SELECT count(*) FROM deleted)::bigint AS deleted,
+    (SELECT o.full_batch FROM outcome o)::boolean AS full_batch,
+    (SELECT o.held FROM outcome o)::boolean AS held,
+    COALESCE((SELECT after_id FROM moved), (SELECT after_id FROM pos))::bigint AS after_id;
+
+-- name: DeleteOrphanSweptDeliveries :execrows
+-- Remove up to max_rows of the kept delivery times of subscriptions that no longer exist. The
+-- table has no foreign key (migration 0354), so deleting an alert or an account leaves its
+-- row behind; the sweep runs this at the start of each run, in statements of a bounded size,
+-- which also catches a time it kept for a subscription deleted while an earlier one ran.
+DELETE FROM subscription_swept_deliveries
+WHERE subscription_id IN (
+    SELECT w.subscription_id
+    FROM subscription_swept_deliveries w
+    WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.id = w.subscription_id)
+    LIMIT sqlc.arg(max_rows)
+);

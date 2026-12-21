@@ -23,7 +23,7 @@ func TestMovedATSAdaptersKeepTheirMarkers(t *testing.T) {
 func TestMovedAggregatorsKeepTheirRegistryStanding(t *testing.T) {
 	reg := All(nil)
 	filterable, aggregators := FilterableProviders(), AggregatorProviders(reg)
-	for _, p := range []string{"adzuna", "careerjet", "eures", "indeed", "jobnet", "jobroom", "jobtech", "nofluffjobs"} {
+	for _, p := range []string{"adzuna", "careerjet", "eures", "indeed", "jobnet", "jobroom", "jobtech", "nofluffjobs", "teamlyzer", "startupmap"} {
 		if _, ok := reg[p]; !ok {
 			t.Errorf("All() does not register %s", p)
 		}
@@ -37,7 +37,7 @@ func TestMovedAggregatorsKeepTheirRegistryStanding(t *testing.T) {
 	if !slices.Contains(BoardKeyedProviders(reg), "eures") || slices.Contains(FullCatalogProviders(reg), "eures") {
 		t.Error("eures: want board-keyed (board = country) and not fullCatalog")
 	}
-	for _, p := range []string{"jobnet", "jobroom"} {
+	for _, p := range []string{"jobnet", "jobroom", "teamlyzer", "startupmap"} {
 		if !slices.Contains(FullCatalogProviders(reg), p) {
 			t.Errorf("%s: want fullCatalog", p)
 		}
