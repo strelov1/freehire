@@ -37,7 +37,7 @@ require (
 	github.com/ledongthuc/pdf v0.0.0-20250511090121-5959a4027728
 	github.com/meilisearch/meilisearch-go v0.37.0
 	github.com/microcosm-cc/bluemonday v1.0.27
-	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/mozillazg/go-unidecode v0.2.0
 	github.com/ogen-go/ogen v1.26.0
 	github.com/pgvector/pgvector-go v0.4.1
