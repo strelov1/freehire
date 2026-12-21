@@ -130,9 +130,11 @@ func TestInterviewCancelDeletesAndTreatsGoneAsDone(t *testing.T) {
 		t.Fatalf("calls = %v %v", methods, queries)
 	}
 
-	status = http.StatusNotFound
-	if err := w.Cancel(context.Background(), eventID); err != nil {
-		t.Fatalf("an already-deleted event must cancel cleanly: %v", err)
+	for _, gone := range []int{http.StatusNotFound, http.StatusGone} {
+		status = gone
+		if err := w.Cancel(context.Background(), eventID); err != nil {
+			t.Fatalf("an already-deleted event (%d) must cancel cleanly: %v", gone, err)
+		}
 	}
 
 	status = http.StatusInternalServerError

@@ -21994,6 +21994,7 @@ const (
 	NotificationKindBuddyReaction            NotificationKind = "buddy_reaction"
 	NotificationKindBuddyMessage             NotificationKind = "buddy_message"
 	NotificationKindBuddyInvitation          NotificationKind = "buddy_invitation"
+	NotificationKindBookingLinkCancelled     NotificationKind = "booking_link_cancelled"
 )
 
 // AllValues returns all NotificationKind values.
@@ -22016,6 +22017,7 @@ func (NotificationKind) AllValues() []NotificationKind {
 		NotificationKindBuddyReaction,
 		NotificationKindBuddyMessage,
 		NotificationKindBuddyInvitation,
+		NotificationKindBookingLinkCancelled,
 	}
 }
 
@@ -22055,6 +22057,8 @@ func (s NotificationKind) MarshalText() ([]byte, error) {
 	case NotificationKindBuddyMessage:
 		return []byte(s), nil
 	case NotificationKindBuddyInvitation:
+		return []byte(s), nil
+	case NotificationKindBookingLinkCancelled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -22114,6 +22118,9 @@ func (s *NotificationKind) UnmarshalText(data []byte) error {
 		return nil
 	case NotificationKindBuddyInvitation:
 		*s = NotificationKindBuddyInvitation
+		return nil
+	case NotificationKindBookingLinkCancelled:
+		*s = NotificationKindBookingLinkCancelled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

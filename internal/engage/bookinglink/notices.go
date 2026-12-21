@@ -53,8 +53,10 @@ func (n *NoticeQueries) RecruiterCancelled(ctx context.Context, c Cancelled) err
 // Notice is one notice to a recruiter: a confirmation, or the candidate's cancellation.
 // Delivered by mail, the only surface a recruiter without an account has.
 type Notice struct {
-	// Cancelled says it is a cancellation rather than a confirmation.
+	// Cancelled says it is a cancellation rather than a confirmation; CancelledBy, who
+	// did it, so a recruiter is not mailed their own.
 	Cancelled      bool
+	CancelledBy    CancelledBy
 	BookingID      int64
 	LinkID         int64
 	StartsAt       time.Time
@@ -151,7 +153,7 @@ func (n *NoticeQueries) ClaimNotice(ctx context.Context) (Notice, bool, error) {
 	return Notice{
 		BookingID: row.ID, LinkID: row.LinkID, StartsAt: row.StartsAt.Time, EndsAt: row.EndsAt.Time,
 		RecruiterName: row.RecruiterName, RecruiterEmail: row.RecruiterEmail,
-		Cancelled: row.NoticeKind.String == "cancelled",
+		Cancelled: row.NoticeKind.String == "cancelled", CancelledBy: CancelledBy(row.CancelledBy.String),
 	}, true, nil
 }
 
@@ -209,6 +211,9 @@ func (m *Mailer) Notify(ctx context.Context, in Notice) error {
 		return nil
 	}
 	if in.Cancelled {
+		if in.CancelledBy == CancelledByRecruiter {
+			return nil // their own cancellation, through the manage link: nothing to tell them
+		}
 		return m.send(ctx, in.RecruiterEmail, "Interview cancelled", fmt.Sprintf(
 			"The candidate cancelled the interview for %s.", when(in.StartsAt, in.EndsAt, "")),
 			"", "")

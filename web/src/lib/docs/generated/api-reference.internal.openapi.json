@@ -17741,7 +17741,8 @@
           "buddy_mock_reminder",
           "buddy_reaction",
           "buddy_message",
-          "buddy_invitation"
+          "buddy_invitation",
+          "booking_link_cancelled"
         ],
         "description": "What a `user_notifications` row can be about. The column is free text; these are the kinds\nthe engines write (notify, reminder, nudge, buddy, messaging, auto-apply), plus\n`auto_apply_tailor_ready`, which only historical rows carry."
       },

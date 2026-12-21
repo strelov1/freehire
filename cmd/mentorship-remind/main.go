@@ -95,6 +95,14 @@ func run() int {
 	// Booking-link notices to recruiters: the confirmation of a booking, and the candidate's
 	// cancellation. They wait for this worker because it holds the mail transport; the
 	// calendar side of a cancellation is the interview-schedule worker's, which holds Google.
+	// The link's token is derived from the API's JWT_SECRET, and a notice re-derives it: with
+	// a different or missing secret it would rehash the link under a key of its own, and the
+	// URL the candidate shared would stop resolving. So this pass waits for the secret, and
+	// the reminder passes above are not held by it.
+	if len(cfg.JWTSecret) < 32 {
+		log.Print("mentorship-remind: JWT_SECRET is too short for booking links, their notices wait")
+		return exit
+	}
 	bookings := bookinglink.New(
 		bookinglink.NewQueriesRepository(q, pool), plan.NewStore(q, pool, plan.ConfigFromEnv()), []byte(cfg.JWTSecret), nil)
 	if err := bookinglink.RunNotices(ctx, bookinglink.NewNoticeQueries(q), bookinglink.NewMailer(

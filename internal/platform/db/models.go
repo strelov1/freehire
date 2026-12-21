@@ -316,6 +316,7 @@ type BookingLinkBooking struct {
 	CalendarInvitationNextAt pgtype.Timestamptz `json:"calendar_invitation_next_at"`
 	CalendarInvitedAt        pgtype.Timestamptz `json:"calendar_invited_at"`
 	CancelledAt              pgtype.Timestamptz `json:"cancelled_at"`
+	CancelledBy              pgtype.Text        `json:"cancelled_by"`
 	NoticeKind               pgtype.Text        `json:"notice_kind"`
 	NoticeNextAt             pgtype.Timestamptz `json:"notice_next_at"`
 	CalendarCancelAt         pgtype.Timestamptz `json:"calendar_cancel_at"`

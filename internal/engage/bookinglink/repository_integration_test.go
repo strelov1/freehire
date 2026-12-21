@@ -328,3 +328,63 @@ func interviewIDOf(t *testing.T, pool *pgxpool.Pool, app, bookingID int64) int64
 	}
 	return id
 }
+
+// A cancellation waits for an invitation still in flight: the invitation's claim holds its
+// lease over the Google call, during which the event may still be created, so the removal
+// stays queued until the lease is out and then goes ahead, by the booking's event key.
+func TestACancellationWaitsForAnInvitationInFlight(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+
+	var user, app int64
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email, interview_calendar_invites_enabled)
+		VALUES ('bl-cancel-waits@example.test', true) RETURNING id`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO gmail_connections (user_id, email, refresh_token_enc, scopes)
+		VALUES ($1, 'bl-cancel-waits@example.test', 'enc', ARRAY[$2])`, user, gmailsync.CalendarEventsScope); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO applications (user_id, company_slug, role_title, applied_at) VALUES ($1, 'acme', 'Engineer', now()) RETURNING id`,
+		user).Scan(&app); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := bookinglink.New(bookinglink.NewQueriesRepository(db.New(pool), pool), paid{}, []byte("k"), nil)
+	tok, err := svc.Enable(ctx, user, app, "Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := nextWeekday10(t)
+	if _, err := svc.Book(ctx, bookinglink.BookInput{Token: tok, StartsAt: at, Name: "Jane", Email: "jane@acme.com"}); err != nil {
+		t.Fatal(err)
+	}
+	var bookingID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM booking_link_bookings WHERE user_id = $1`, user).Scan(&bookingID); err != nil {
+		t.Fatal(err)
+	}
+
+	// The invitation worker claims the booking, and is now on the wire to Google.
+	if _, ok, err := bookinglink.NewInvitationQueries(db.New(pool), 0, "").Claim(ctx); err != nil || !ok {
+		t.Fatalf("claiming the invitation = %v, %v; want one", ok, err)
+	}
+	if _, err := svc.Cancel(ctx, bookinglink.CancelInput{UserID: user, InterviewID: interviewIDOf(t, pool, app, bookingID)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := bookinglink.NewNoticeQueries(db.New(pool)).ClaimCancellation(ctx); err != nil || ok {
+		t.Fatalf("claiming the removal under an invitation in flight = %v, %v; want none until its lease is out", ok, err)
+	}
+
+	// The lease runs out: the event may have been created meanwhile, and is removed now.
+	if _, err := pool.Exec(ctx, `UPDATE booking_link_bookings SET calendar_invitation_next_at = now() - interval '1 second' WHERE id = $1`, bookingID); err != nil {
+		t.Fatal(err)
+	}
+	claim, ok, err := bookinglink.NewNoticeQueries(db.New(pool)).ClaimCancellation(ctx)
+	if err != nil || !ok {
+		t.Fatalf("claiming the removal after the lease = %v, %v; want one", ok, err)
+	}
+	if claim.BookingID != bookingID {
+		t.Fatalf("claim = %+v; want this booking's", claim)
+	}
+}

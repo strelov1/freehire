@@ -13,18 +13,19 @@ import (
 
 const cancelBookingLinkBooking = `-- name: CancelBookingLinkBooking :one
 UPDATE booking_link_bookings
-SET status = 'cancelled', cancelled_at = now(),
+SET status = 'cancelled', cancelled_at = now(), cancelled_by = $1::text,
     notice_kind = 'cancelled', notice_next_at = coalesce(notice_next_at, now()),
     calendar_cancel_at = CASE WHEN calendar_event_key IS NOT NULL THEN now() END
-WHERE id = $1 AND user_id = $2
+WHERE id = $2 AND user_id = $3
   AND status = 'confirmed' AND starts_at > now()
 RETURNING id, link_id, user_id, starts_at, ends_at, recruiter_name, recruiter_email,
           calendar_event_key, calendar_invited_at
 `
 
 type CancelBookingLinkBookingParams struct {
-	ID     int64 `json:"id"`
-	UserID int64 `json:"user_id"`
+	CancelledBy string `json:"cancelled_by"`
+	ID          int64  `json:"id"`
+	UserID      int64  `json:"user_id"`
 }
 
 type CancelBookingLinkBookingRow struct {
@@ -47,14 +48,15 @@ type CancelBookingLinkBookingRow struct {
 //
 // The recruiter is owed a cancellation notice in place of whatever they were owed: a
 // confirmation not yet sent is replaced (they must not be told "booked" after it is gone),
-// and a sent one is followed by the cancellation.
+// and a sent one is followed by the cancellation — unless they cancelled themselves, in
+// which case there is nothing to tell them and the notice is their own echo.
 //
 // The event to remove is keyed by calendar_event_key, not calendar_invited_at: the key is
 // written as the booking is, and names the event before the invitation records it, so a
 // cancel that lands after Google minted the event but before the record (a race, or a Meet
 // still provisioning) still removes it.
 func (q *Queries) CancelBookingLinkBooking(ctx context.Context, arg CancelBookingLinkBookingParams) (CancelBookingLinkBookingRow, error) {
-	row := q.db.QueryRow(ctx, cancelBookingLinkBooking, arg.ID, arg.UserID)
+	row := q.db.QueryRow(ctx, cancelBookingLinkBooking, arg.CancelledBy, arg.ID, arg.UserID)
 	var i CancelBookingLinkBookingRow
 	err := row.Scan(
 		&i.ID,
@@ -77,6 +79,7 @@ WITH due AS (
     JOIN gmail_connections gc ON gc.user_id = b.user_id
     WHERE b.status = 'cancelled' AND b.calendar_cancel_at <= now()
       AND b.calendar_event_key IS NOT NULL
+      AND (b.calendar_invitation_next_at IS NULL OR b.calendar_invitation_next_at <= now())
       AND gc.status = 'connected'
     ORDER BY b.calendar_cancel_at, b.id
     LIMIT 1
@@ -98,6 +101,14 @@ type ClaimBookingCalendarCancellationRow struct {
 // The mirror of ClaimBookingCalendarInvitation: a cancelled booking whose event may still
 // stand. The event is named by the booking's own key, the same way the invitation names the
 // event it creates, so a cancellation does not depend on the invitation having been recorded.
+//
+// A cancellation does not take its task while an invitation claim is in flight (its lease
+// is still ahead): that Invite may still create the event after this pass looked and found
+// nothing, so the task stays due and the next pass, after the lease, removes the late event.
+//
+// Unlike the invitation, no calendar-scope filter: an event that stands must go whatever
+// the connection's scopes are now, and a connection without the scope fails the deletion,
+// which retries after its lease rather than being skipped for good.
 func (q *Queries) ClaimBookingCalendarCancellation(ctx context.Context) (ClaimBookingCalendarCancellationRow, error) {
 	row := q.db.QueryRow(ctx, claimBookingCalendarCancellation)
 	var i ClaimBookingCalendarCancellationRow
@@ -176,7 +187,7 @@ SET notice_next_at = now() + interval '2 minutes'
 FROM due
 WHERE b.id = due.id
 RETURNING b.id, b.link_id, b.starts_at, b.ends_at, b.recruiter_name, b.recruiter_email,
-          b.notice_kind
+          b.notice_kind, b.cancelled_by
 `
 
 type ClaimBookingLinkNoticeRow struct {
@@ -187,6 +198,7 @@ type ClaimBookingLinkNoticeRow struct {
 	RecruiterName  string             `json:"recruiter_name"`
 	RecruiterEmail string             `json:"recruiter_email"`
 	NoticeKind     pgtype.Text        `json:"notice_kind"`
+	CancelledBy    pgtype.Text        `json:"cancelled_by"`
 }
 
 // Claim one notice at a time, as the calendar invitation below. A claimed row stays due
@@ -203,6 +215,7 @@ func (q *Queries) ClaimBookingLinkNotice(ctx context.Context) (ClaimBookingLinkN
 		&i.RecruiterName,
 		&i.RecruiterEmail,
 		&i.NoticeKind,
+		&i.CancelledBy,
 	)
 	return i, err
 }
@@ -482,16 +495,21 @@ func (q *Queries) RecordBookingCalendarCancelled(ctx context.Context, id int64) 
 }
 
 const recordBookingCalendarInvitation = `-- name: RecordBookingCalendarInvitation :execrows
-WITH interview AS (
-    UPDATE application_interviews i
-    SET provider_event_id = $1,
-        join_url = $2,
-        updated_at = now()
+WITH booked AS (
+    SELECT b.id, b.user_id
     FROM booking_link_bookings b
-    WHERE b.id = $3
+    WHERE b.id = $1
       AND b.status = 'confirmed'
       AND b.calendar_invitation_next_at IS NOT NULL
-      AND i.user_id = b.user_id
+    FOR NO KEY UPDATE
+),
+interview AS (
+    UPDATE application_interviews i
+    SET provider_event_id = $2,
+        join_url = $3,
+        updated_at = now()
+    FROM booked b
+    WHERE i.user_id = b.user_id
       AND i.ical_uid = 'booking:' || b.id::text
     RETURNING b.id
 )
@@ -502,15 +520,20 @@ WHERE b.id = interview.id
 `
 
 type RecordBookingCalendarInvitationParams struct {
+	BookingID       int64  `json:"booking_id"`
 	ProviderEventID string `json:"provider_event_id"`
 	JoinUrl         string `json:"join_url"`
-	BookingID       int64  `json:"booking_id"`
 }
 
 // Retain the local interview identity and record the Google event and the Meet URL
-// together. A cancellation can subsequently resolve through provider_event_id.
+// together. A cancellation can subsequently resolve through the event key.
+//
+// The booking is locked first, and on the same lock order a cancellation takes (booking,
+// then interview), so the two cannot deadlock against each other. Zero rows is a booking
+// no longer confirmed, or one another worker already recorded: both leave this claim with
+// nothing to write, and neither is a reason to touch the event.
 func (q *Queries) RecordBookingCalendarInvitation(ctx context.Context, arg RecordBookingCalendarInvitationParams) (int64, error) {
-	result, err := q.db.Exec(ctx, recordBookingCalendarInvitation, arg.ProviderEventID, arg.JoinUrl, arg.BookingID)
+	result, err := q.db.Exec(ctx, recordBookingCalendarInvitation, arg.BookingID, arg.ProviderEventID, arg.JoinUrl)
 	if err != nil {
 		return 0, err
 	}

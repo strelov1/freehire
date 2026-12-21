@@ -59,7 +59,10 @@ const ROUTE_LIMITS = {
   // the header and footer; 319.1 kB: the measured 318.03 kB plus ~1 kB of room.
   // 2026-12-16: followed job titles (profile filters, profile store and its API method);
   // 320.3 kB: the measured 319.26 kB plus ~1 kB of room.
-  '/my/tracking': 320_300,
+  // 2026-12-21: cancelling a booked meeting (GH #4919) puts the inline CancelInterviewButton
+  // and its messages on the application drawer's History tab; 322 kB: the measured 320.89 kB
+  // plus ~1 kB of room.
+  '/my/tracking': 322_000,
   '/agents': 312_200,
   // 2026-11-30: svelte 5.59.1 adds 210 B; 178.2 kB: the measured 177.19 kB plus ~1 kB of room.
   // 2026-12-01: the reference documents checkout's source/from params; 179.3 kB: the measured 178.28 kB plus ~1 kB of room.

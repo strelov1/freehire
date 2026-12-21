@@ -81,6 +81,11 @@ op bookBookingLinkSlot(@path token: string, @body body: BookingLinkBookBody): {
 /** Cancel a meeting the caller booked through a link, by the interview it wrote. 404 when it is not theirs, already cancelled or begun. */
 @summary("Cancel one of the caller's booking-link meetings.")
 @tag("Booking links")
+@opExample(#{
+  parameters: #{
+    interviewId: 42,
+  },
+})
 @route("/me/booking-links/bookings/{interviewId}/cancel")
 @post
 op cancelBookingLinkInterview(@path interviewId: int64): {
@@ -88,10 +93,17 @@ op cancelBookingLinkInterview(@path interviewId: int64): {
   @body body: Data<BookingLinkBooking>;
 } | Problem;
 
-/** A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404 when the link does not resolve. */
+/** A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong or the booking is not this link's, so neither is told apart; 404 when the link does not resolve. */
 @useAuth(NoAuth)
 @summary("Cancel a booking through its link, with the manage token from the confirmation.")
 @tag("Booking links")
+@opExample(#{
+  parameters: #{
+    token: "k3Jt8QxZ0mVbN7cR2wYhF5sL9pD4nG6aT1uEiAo",
+    bookingId: 7,
+    body: #{ manage_token: "q7Xf2LmN9pR4sT8vW1yZ3aB6cD0eG5hJ" },
+  },
+})
 @route("/booking/{token}/bookings/{bookingId}/cancel")
 @post
 op cancelBookingLinkBooking(@path token: string, @path bookingId: int64, @body body: BookingLinkCancelBody): {

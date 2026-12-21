@@ -90,8 +90,9 @@
   const jobLabel = $derived(item.job?.title || item.role_title || s.removeUntitled);
 
   // Tailoring navigates away, and /tailor/[slug] owns its own bootstrap — so the wait is
-  // this component's to show.
-  const { busy: tailoring, start: startTailoring } = jobTailorStart(() => item.job);
+  // this component's to show. Read through the object, never destructured: `busy` is a
+  // getter over rune state, and destructuring would copy its value once.
+  const tailor = jobTailorStart(() => item.job);
 
   // Tailoring needs the posting. Absent rather than disabled when
   // it is gone — the same treatment View job gets. Follow up does not need one: the chase
@@ -340,8 +341,8 @@
         {stageLabel}
         canTailor={!!item.job}
         {tailorIsPrimary}
-        {tailoring}
-        onTailor={startTailoring}
+        tailoring={tailor.busy}
+        onTailor={tailor.start}
         jobSlug={item.job?.public_slug}
         {createInterviewSession}
         stage={item.stage}

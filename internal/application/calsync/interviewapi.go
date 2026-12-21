@@ -135,7 +135,8 @@ func (w *InterviewWriter) call(ctx context.Context, method, endpoint, etag strin
 		return event, fmt.Errorf("interview calendar: %w", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound {
+	// 404, or 410 with reason "deleted": an event the provider no longer has.
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
 		return event, ErrEventGone
 	}
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusNoContent {

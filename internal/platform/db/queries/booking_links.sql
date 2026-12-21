@@ -91,14 +91,15 @@ SELECT u.email, u.timezone
 --
 -- The recruiter is owed a cancellation notice in place of whatever they were owed: a
 -- confirmation not yet sent is replaced (they must not be told "booked" after it is gone),
--- and a sent one is followed by the cancellation.
+-- and a sent one is followed by the cancellation — unless they cancelled themselves, in
+-- which case there is nothing to tell them and the notice is their own echo.
 --
 -- The event to remove is keyed by calendar_event_key, not calendar_invited_at: the key is
 -- written as the booking is, and names the event before the invitation records it, so a
 -- cancel that lands after Google minted the event but before the record (a race, or a Meet
 -- still provisioning) still removes it.
 UPDATE booking_link_bookings
-SET status = 'cancelled', cancelled_at = now(),
+SET status = 'cancelled', cancelled_at = now(), cancelled_by = sqlc.arg(cancelled_by)::text,
     notice_kind = 'cancelled', notice_next_at = coalesce(notice_next_at, now()),
     calendar_cancel_at = CASE WHEN calendar_event_key IS NOT NULL THEN now() END
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
@@ -132,7 +133,7 @@ SET notice_next_at = now() + interval '2 minutes'
 FROM due
 WHERE b.id = due.id
 RETURNING b.id, b.link_id, b.starts_at, b.ends_at, b.recruiter_name, b.recruiter_email,
-          b.notice_kind;
+          b.notice_kind, b.cancelled_by;
 
 -- name: RecordBookingLinkNotice :execrows
 -- Acknowledge the kind that was sent, and only it. A cancel between the claim and this call
@@ -147,12 +148,21 @@ WHERE id = sqlc.arg(id) AND notice_kind = sqlc.arg(notice_kind)::text;
 -- The mirror of ClaimBookingCalendarInvitation: a cancelled booking whose event may still
 -- stand. The event is named by the booking's own key, the same way the invitation names the
 -- event it creates, so a cancellation does not depend on the invitation having been recorded.
+--
+-- A cancellation does not take its task while an invitation claim is in flight (its lease
+-- is still ahead): that Invite may still create the event after this pass looked and found
+-- nothing, so the task stays due and the next pass, after the lease, removes the late event.
+--
+-- Unlike the invitation, no calendar-scope filter: an event that stands must go whatever
+-- the connection's scopes are now, and a connection without the scope fails the deletion,
+-- which retries after its lease rather than being skipped for good.
 WITH due AS (
     SELECT b.id, b.calendar_event_key, gc.refresh_token_enc
     FROM booking_link_bookings b
     JOIN gmail_connections gc ON gc.user_id = b.user_id
     WHERE b.status = 'cancelled' AND b.calendar_cancel_at <= now()
       AND b.calendar_event_key IS NOT NULL
+      AND (b.calendar_invitation_next_at IS NULL OR b.calendar_invitation_next_at <= now())
       AND gc.status = 'connected'
     ORDER BY b.calendar_cancel_at, b.id
     LIMIT 1
@@ -198,17 +208,27 @@ RETURNING b.id, b.calendar_event_key, b.starts_at, b.ends_at, b.recruiter_email,
 
 -- name: RecordBookingCalendarInvitation :execrows
 -- Retain the local interview identity and record the Google event and the Meet URL
--- together. A cancellation can subsequently resolve through provider_event_id.
-WITH interview AS (
-    UPDATE application_interviews i
-    SET provider_event_id = sqlc.arg(provider_event_id),
-        join_url = sqlc.arg(join_url),
-        updated_at = now()
+-- together. A cancellation can subsequently resolve through the event key.
+--
+-- The booking is locked first, and on the same lock order a cancellation takes (booking,
+-- then interview), so the two cannot deadlock against each other. Zero rows is a booking
+-- no longer confirmed, or one another worker already recorded: both leave this claim with
+-- nothing to write, and neither is a reason to touch the event.
+WITH booked AS (
+    SELECT b.id, b.user_id
     FROM booking_link_bookings b
     WHERE b.id = sqlc.arg(booking_id)
       AND b.status = 'confirmed'
       AND b.calendar_invitation_next_at IS NOT NULL
-      AND i.user_id = b.user_id
+    FOR NO KEY UPDATE
+),
+interview AS (
+    UPDATE application_interviews i
+    SET provider_event_id = sqlc.arg(provider_event_id),
+        join_url = sqlc.arg(join_url),
+        updated_at = now()
+    FROM booked b
+    WHERE i.user_id = b.user_id
       AND i.ical_uid = 'booking:' || b.id::text
     RETURNING b.id
 )

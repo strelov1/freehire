@@ -1,15 +1,15 @@
 ## 1. Schema and queries
 
-- [x] 1.1 `migrations/0355_booking_link_cancel.sql`: `cancelled_at`, `notice_kind` (CHECK `booked|cancelled`), `notice_next_at`, `calendar_cancel_at`; one partial worker index.
+- [x] 1.1 `migrations/0355_booking_link_cancel.sql`: `cancelled_at`, `cancelled_by` (CHECK `candidate|recruiter`), `notice_kind` (CHECK `booked|cancelled`), `notice_next_at`, `calendar_cancel_at`; one partial worker index.
 - [x] 1.2 `queries/booking_links.sql`: `InsertBookingLinkBooking` sets `notice_kind='booked'`; `CancelBookingLinkBooking` (three guards, replaces the notice, sets the deletion); `MarkBookingLinkInterviewCancelled`; `GetBookingLinkBooking`, `GetBookingLinkBookingByInterview`, `GetBookingLinkByID`, `GetBookingLinkOwner`; `ClaimBookingLinkNotice`/`Record`; `ClaimBookingCalendarCancellation`/`Record`.
 - [x] 1.3 `queries/application_interviews.sql`: `source` on both list queries; `make sqlc`.
 
 ## 2. Service (`internal/engage/bookinglink`)
 
-- [x] 2.1 `Service.Cancel(CancelInput)`: candidate by interview id, recruiter by link token + booking id + `ManageToken` (HMAC, never stored). `ErrNotFound` for every no-row; `ErrForbidden` only after link and booking resolved.
+- [x] 2.1 `Service.Cancel(CancelInput)`: candidate by interview id, recruiter by link token + booking id + `ManageToken` (HMAC, never stored). `ErrNotFound` for every no-row, the recruiter's unknown booking included; `ErrForbidden` only after link and booking resolved.
 - [x] 2.2 `QueriesRepository.Cancel`: one transaction, UPDATE + interview mark; `Booking`, `BookingByInterview`, `Owner`, `ByID`.
 - [x] 2.3 `notices.go`: `RunNotices`, `RunCancellations`, `NoticeQueries` (claims, records, `RecruiterCancelled` for the bell), `Mailer` (essential mail, confirmation carries link + cancel link, cancellation carries neither; zone stated, UTC saying so).
-- [x] 2.4 `GoogleCalendar.Cancel`; `calsync.InterviewWriter.Cancel` (DELETE `sendUpdates=all`; 404 is done).
+- [x] 2.4 `GoogleCalendar.Cancel`; `calsync.InterviewWriter.Cancel` (DELETE `sendUpdates=all`; 404 and 410 are done).
 - [x] 2.5 Tests: unit (`Cancel` both sides, manage token keyed on the server key, `RunNotices`/`RunCancellations` retry, `Mailer` renders), integration (`TestCancelFreesTheSlotMarksTheInterviewAndRefusesASecond`: slot reopens and re-books, interview marked, ledger stands, notice replaced, second/stranger 404, wrong token 403), `calsync` cancel.
 
 ## 3. HTTP and contract

@@ -36,6 +36,7 @@ type fakeRepo struct {
 type cancelled struct {
 	userID    int64
 	bookingID int64
+	by        CancelledBy
 }
 
 func (f *fakeRepo) Schedule(context.Context, int64) (availability.Schedule, error) {
@@ -111,8 +112,8 @@ func (f *fakeRepo) BookingByInterview(_ context.Context, userID, interviewID int
 func (f *fakeRepo) Owner(context.Context, int64) (Owner, error) { return f.ownerRow, nil }
 
 // Cancel answers like the UPDATE's guards: only a confirmed, future booking of the caller's.
-func (f *fakeRepo) Cancel(_ context.Context, userID, bookingID int64) (Cancelled, bool, error) {
-	f.cancels = append(f.cancels, cancelled{userID: userID, bookingID: bookingID})
+func (f *fakeRepo) Cancel(_ context.Context, userID, bookingID int64, by CancelledBy) (Cancelled, bool, error) {
+	f.cancels = append(f.cancels, cancelled{userID: userID, bookingID: bookingID, by: by})
 	b, ok := f.bookings[bookingID]
 	if !ok || b.UserID != userID || b.Status != "confirmed" || !b.StartsAt.After(now) {
 		return Cancelled{}, false, nil
@@ -395,6 +396,9 @@ func TestTheCandidateCancelsByInterviewID(t *testing.T) {
 	if len(repo.cancels) != 1 || repo.cancels[0].userID != owner || repo.cancels[0].bookingID != b.ID {
 		t.Fatalf("repo cancels = %+v", repo.cancels)
 	}
+	if repo.cancels[0].by != CancelledByCandidate {
+		t.Fatalf("cancelled by %q, want the candidate: the recruiter is told of this one", repo.cancels[0].by)
+	}
 	if _, err := s.Cancel(context.Background(), CancelInput{UserID: owner, InterviewID: 901}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("an unknown interview must be ErrNotFound, got %v", err)
 	}
@@ -423,14 +427,17 @@ func TestTheRecruiterCancelsWithTheManageToken(t *testing.T) {
 	if c.ID != b.ID || c.RecruiterEmail != b.RecruiterEmail {
 		t.Fatalf("cancelled = %+v", c)
 	}
+	if len(repo.cancels) != 1 || repo.cancels[0].by != CancelledByRecruiter {
+		t.Fatalf("repo cancels = %+v, want the recruiter: they are not told of their own cancellation", repo.cancels)
+	}
 	b2 := Booking{ID: 12, LinkID: b.LinkID, UserID: owner, StartsAt: now.AddDate(0, 0, 4), EndsAt: now.AddDate(0, 0, 4).Add(SlotDuration),
 		RecruiterName: "Jane", RecruiterEmail: "jane@acme.com", Status: "confirmed"}
 	repo.bookings[b2.ID] = b2
 	if _, err := s.Cancel(context.Background(), CancelInput{Token: tok, BookingID: b2.ID, ManageToken: mt}); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("a token for another booking must be ErrForbidden, got %v", err)
 	}
-	if _, err := s.Cancel(context.Background(), CancelInput{Token: tok, BookingID: 99, ManageToken: mt}); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("an unknown booking must be ErrForbidden, got %v", err)
+	if _, err := s.Cancel(context.Background(), CancelInput{Token: tok, BookingID: 99, ManageToken: mt}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown booking on a live link must be ErrNotFound, got %v", err)
 	}
 	// A lapsed owner's link is 404 before the token is even looked at.
 	if _, err := s.Cancel(context.Background(), CancelInput{Token: "nope", BookingID: b2.ID, ManageToken: mt}); !errors.Is(err, ErrNotFound) {

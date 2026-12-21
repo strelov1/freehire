@@ -67,6 +67,11 @@ func run() int {
 	}
 	defer flush()
 	if model == nil {
+		// The calendar passes above already ran: their failure is this run's, and a skip
+		// must not report it green.
+		if failed > 0 {
+			return worker.ExitCode(failed, 0)
+		}
 		return worker.Skip("interview scheduling LLM")
 	}
 	keys := llmkey.NewResolver(q, llmkey.New(llmkey.Config{

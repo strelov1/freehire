@@ -3,10 +3,9 @@ package bookinglink
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
-
-	"strings"
 
 	"github.com/strelov1/freehire/internal/application/calsync"
 	"github.com/strelov1/freehire/internal/engage/emailnotify"
@@ -14,9 +13,11 @@ import (
 )
 
 type invitationTestStore struct {
-	queued    []Invitation
-	recorded  map[int64]string
-	cancelled map[int64]bool
+	queued   []Invitation
+	recorded map[int64]string
+	// stale books whose record no longer matches: cancelled meanwhile, or already
+	// recorded by a worker whose lease outlived this one's.
+	stale map[int64]bool
 }
 
 func (s *invitationTestStore) Claim(context.Context) (Invitation, bool, error) {
@@ -29,27 +30,17 @@ func (s *invitationTestStore) Claim(context.Context) (Invitation, bool, error) {
 }
 
 func (s *invitationTestStore) Record(_ context.Context, in Invitation, meetURL string) error {
-	if s.cancelled[in.BookingID] {
+	if s.stale[in.BookingID] {
 		return ErrNoLongerPending
 	}
 	s.recorded[in.BookingID] = meetURL
 	return nil
 }
 
-type invitationSenderFunc struct {
-	invite func(context.Context, Invitation) (string, error)
-	cancel func(context.Context, Cancellation) error
-}
+type invitationSenderFunc func(context.Context, Invitation) (string, error)
 
-func (f *invitationSenderFunc) Invite(ctx context.Context, in Invitation) (string, error) {
-	return f.invite(ctx, in)
-}
-
-func (f *invitationSenderFunc) Cancel(ctx context.Context, in Cancellation) error {
-	if f.cancel == nil {
-		return nil
-	}
-	return f.cancel(ctx, in)
+func (f invitationSenderFunc) Invite(ctx context.Context, in Invitation) (string, error) {
+	return f(ctx, in)
 }
 
 func TestPendingCalendarInvitationDoesNotPreventOtherInvitations(t *testing.T) {
@@ -58,7 +49,7 @@ func TestPendingCalendarInvitationDoesNotPreventOtherInvitations(t *testing.T) {
 		recorded: map[int64]string{},
 	}
 	const meet = "https://meet.google.com/abc-defg-hij"
-	sender := &invitationSenderFunc{invite: func(_ context.Context, in Invitation) (string, error) {
+	sender := invitationSenderFunc(func(_ context.Context, in Invitation) (string, error) {
 		switch in.BookingID {
 		case 1:
 			return "", calsync.ErrConferencePending
@@ -67,7 +58,7 @@ func TestPendingCalendarInvitationDoesNotPreventOtherInvitations(t *testing.T) {
 		default:
 			return meet, nil
 		}
-	}}
+	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := RunInvitations(ctx, store, sender, 3); err == nil {
@@ -78,30 +69,27 @@ func TestPendingCalendarInvitationDoesNotPreventOtherInvitations(t *testing.T) {
 	}
 }
 
-// An event minted for a booking that was cancelled meanwhile is not recorded; it is
-// removed, so it does not outlive the meeting, and the next invitation still goes out.
-func TestMintedEventOfACancelledBookingIsRemoved(t *testing.T) {
+// A record that no longer matches is skipped, never undone: a worker whose lease outlived
+// another's comes back to a booking already recorded, and must not remove the confirmed
+// meeting's event. A cancelled booking is the cancellation worker's, which waits for an
+// invitation in flight. Either way the next invitation still goes out.
+func TestARecordThatNoLongerMatchesIsSkippedAndTheEventStands(t *testing.T) {
 	store := &invitationTestStore{
-		queued:    []Invitation{{BookingID: 1}, {BookingID: 2}},
-		recorded:  map[int64]string{},
-		cancelled: map[int64]bool{1: true},
+		queued:   []Invitation{{BookingID: 1}, {BookingID: 2}},
+		recorded: map[int64]string{},
+		stale:    map[int64]bool{1: true},
 	}
-	var cancelled []int64
-	sender := &invitationSenderFunc{invite: func(_ context.Context, in Invitation) (string, error) {
+	sender := invitationSenderFunc(func(_ context.Context, _ Invitation) (string, error) {
 		return "https://meet.google.com/abc-defg-hij", nil
-	}}
-	sender.cancel = func(_ context.Context, in Cancellation) error {
-		cancelled = append(cancelled, in.BookingID)
-		return nil
-	}
+	})
 	if err := RunInvitations(context.Background(), store, sender, 2); err != nil {
 		t.Fatal(err)
 	}
-	if len(cancelled) != 1 || cancelled[0] != 1 {
-		t.Fatalf("cancelled = %v, want the cancelled booking's event only", cancelled)
-	}
 	if _, ok := store.recorded[1]; ok {
-		t.Fatal("a cancelled booking must not be recorded as invited")
+		t.Fatal("a stale claim must not record over the booking's state")
+	}
+	if store.recorded[2] != "https://meet.google.com/abc-defg-hij" {
+		t.Fatalf("recorded = %v, want the second invitation to go out", store.recorded)
 	}
 }
 
@@ -185,6 +173,14 @@ func TestMailerRendersAConfirmationAndACancellation(t *testing.T) {
 	}
 	if strings.Contains(x.Text, "http") || !strings.Contains(x.Text, "cancelled") {
 		t.Fatalf("cancellation text must have no link:\n%s", x.Text)
+	}
+	// A recruiter who cancelled through the manage link is not mailed their own echo.
+	if err := m.Notify(context.Background(), Notice{Cancelled: true, CancelledBy: CancelledByRecruiter, BookingID: 5,
+		StartsAt: when, EndsAt: when.Add(30 * time.Minute), RecruiterEmail: "jane@acme.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 2 {
+		t.Fatalf("sent %d messages, want the recruiter's own cancellation to add none", len(sent))
 	}
 	if NewMailer(nil, "", "https://freehire.test", nil, nil).Notify(context.Background(), Notice{}) != nil {
 		t.Fatal("a nil sender must drop the mail and report it sent")

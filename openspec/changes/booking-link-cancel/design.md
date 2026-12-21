@@ -78,8 +78,11 @@ has an event key — the key is written as the booking is and names the event be
 invitation records it, so an event Google minted but the record has not caught up with (a
 Meet still provisioning, a race with the record) is not left behind. `RunCancellations` (in
 `cmd/interview-schedule`, beside the invitations, since both need Google) claims it and
-derives the event id from the key exactly as the invitation does. An invitation that lands
-after the cancel is refused by the record and removes its own event. Deleting synchronously
+derives the event id from the key exactly as the invitation does. The invitation worker
+never removes an event: a claim that lands after the cancel is refused by the record and
+leaves the event where it is, because the removal is still due and waits for the claim's
+lease to run out before it looks, so a late-minted event is taken on the next pass. An event
+another worker already recorded is a confirmed meeting's, and stands. Deleting synchronously
 in the handler would couple a recruiter's click to Google's latency, and a Google outage
 must not turn a completed cancellation into a 503. Google removes the recruiter's copy of
 the event and notifies them itself.
@@ -105,8 +108,10 @@ the event and notifies them itself.
   the gateway's per-address throttle on `/api/v1/booking/*` already covers it. The public page
   is `/booking/[token]/cancel?b=<booking>&m=<manage_token>`.
 
-Both call `Service.Cancel`. The public one first resolves the link token as `Slots` does
-(`live`, so a lapsed owner's link is 404) and then checks the manage token.
+Both call `Service.Cancel`, naming who did (`cancelled_by`), which decides whether the
+recruiter is mailed: a candidate's cancellation is news to them, their own is not. The public
+one first resolves the link token as `Slots` does (`live`, so a lapsed owner's link is 404),
+then the booking (404, as an unknown interview is to the candidate) and then the manage token.
 
 ## Risks / Trade-offs
 

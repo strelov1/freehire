@@ -28,19 +28,22 @@ type InvitationStore interface {
 	Record(ctx context.Context, invitation Invitation, meetURL string) error
 }
 
-// InvitationSender mints a booking's event, and removes it again when the booking turns out
-// to have been cancelled while it was being minted: one writer owns both, so neither a
-// live event nor a stale one is left behind.
 type InvitationSender interface {
 	Invite(ctx context.Context, invitation Invitation) (string, error)
-	Cancel(ctx context.Context, cancellation Cancellation) error
 }
+
+// ErrNoLongerPending is Record's answer when the booking is no longer confirmed, or its
+// invitation was already recorded by a worker whose lease outlived this one's. Either way
+// there is nothing for this claim to write: the first is the cancellation worker's to
+// remove, by the booking's event key, and the second is already done.
+var ErrNoLongerPending = errors.New("booking invitation no longer pending")
 
 // RunInvitations delivers due calendar invitations. A failed call leaves the claim
 // eligible for retry after its lease. Pending Meet provisioning is an ordinary retry.
-// A booking cancelled while its event was being minted no longer takes the record, and
-// the event goes rather than outliving the meeting: the cancellation worker may already
-// have looked for it and found nothing.
+// A record that no longer matches is skipped, not undone: this worker never removes an
+// event. A booking cancelled meanwhile is removed by the cancellation worker, which waits
+// for an invitation still in flight before it looks; an event another worker already
+// recorded is a confirmed meeting's, and must stand.
 func RunInvitations(ctx context.Context, store InvitationStore, sender InvitationSender, limit int) error {
 	var failures error
 	for range limit {
@@ -54,9 +57,9 @@ func RunInvitations(ctx context.Context, store InvitationStore, sender Invitatio
 		}
 		if err == nil {
 			err = store.Record(ctx, invitation, meetURL)
-		}
-		if errors.Is(err, ErrNoLongerPending) {
-			err = sender.Cancel(ctx, Cancellation{BookingID: invitation.BookingID, EventID: invitation.Event.ID, refreshTokenEnc: invitation.refreshTokenEnc})
+			if errors.Is(err, ErrNoLongerPending) {
+				continue
+			}
 		}
 		if err != nil {
 			failures = errors.Join(failures, fmt.Errorf("calendar invitation for booking %d: %w", invitation.BookingID, err))
@@ -97,14 +100,13 @@ func (s *InvitationQueries) Claim(ctx context.Context) (Invitation, bool, error)
 	}, true, nil
 }
 
-// ErrNoLongerPending is Record's answer when the booking is no longer confirmed: it was
-// cancelled between the claim and the record. The caller removes the event it minted.
-var ErrNoLongerPending = errors.New("booking invitation no longer pending")
-
 func (s *InvitationQueries) Record(ctx context.Context, in Invitation, meetURL string) error {
 	updated, err := s.q.RecordBookingCalendarInvitation(ctx, db.RecordBookingCalendarInvitationParams{
 		BookingID: in.BookingID, ProviderEventID: in.Event.ID, JoinUrl: meetURL,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNoLongerPending
+	}
 	if err == nil && updated != 1 {
 		return ErrNoLongerPending
 	}

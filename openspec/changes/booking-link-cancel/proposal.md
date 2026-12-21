@@ -21,8 +21,8 @@ read both keyed on `status = 'confirmed'`) but nothing writes it. GH #4919.
 - **The calendar event is removed** when one was minted. The `interview-schedule` worker
   deletes it on its next pass; Google removes the recruiter's copy with it.
 - **The other side is told.** A recruiter's cancellation records a notification-center row
-  for the candidate; a candidate's cancellation mails the recruiter. Both name the time in
-  the reader's own zone.
+  for the candidate; a candidate's cancellation mails the recruiter, who is not mailed their
+  own. Both name the time in the reader's own zone.
 - The public `/booking/[token]` page gains a cancel route for the recruiter's link.
 
 ## Not in this change

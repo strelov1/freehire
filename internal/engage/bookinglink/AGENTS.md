@@ -61,19 +61,25 @@ in `/my/interviews` and that tab (`CancelInterviewButton.svelte`).
 - **The recruiter cancels by the link and a manage token** (`/booking/{token}/bookings/{id}/cancel`,
   anonymous, in the confirmation email). The token is `HMAC-SHA256(JWT_SECRET, "booking-manage:"
   || id)`, derived on read and never stored, for the reason the link token is. A wrong one is
-  403 `ErrForbidden` only after the link and the booking resolved, so a mistyped link is never
-  mistaken for a dead one; the link is resolved as `Slots` does, so a lapsed owner is 404.
+  403 `ErrForbidden` only after the link and the booking resolved; a booking the link does
+  not name is 404, as the candidate's unknown interview is. The link is resolved as `Slots`
+  does, so a lapsed owner is 404.
 - **The recruiter is owed exactly one notice at a time** (`notice_kind`, `notice_next_at`):
   `'booked'` as the booking is written, replaced by `'cancelled'` when the candidate cancels —
-  a recruiter must never be told "booked" after the meeting is gone. `RunNotices` claims and
+  a recruiter must never be told "booked" after the meeting is gone — and never when they
+  cancelled themselves (`cancelled_by`; the claim's mail is dropped, the notice acknowledged).
+  `RunNotices` claims and
   sends it under a lease, as the calendar invitation does, and acknowledges by kind, so a
   `'booked'` in flight cannot clear the `'cancelled'` that replaced it. The mail is
   `emailprefs.GroupEssential`.
 - **A cancellation removes the calendar event on the worker's next pass** (`calendar_cancel_at`,
   set whenever the booking has an event key, minted or not yet; `RunCancellations`). The
   event is named by the key, the same derivation the invitation uses, so an event Google
-  minted before the record (a Meet still provisioning, a race) is removed too; an invitation
-  that lands after the cancel removes its own event. Google removes the recruiter's copy with
+  minted before the record (a Meet still provisioning, a race) is removed too. An invitation
+  still in flight holds its lease over the Google call, and the removal waits for it: a
+  claim that lands after the cancel finds nothing to write and leaves the event alone, since
+  the removal is still due and takes it on its next pass. An event another worker already
+  recorded is a confirmed meeting's, and stands. Google removes the recruiter's copy with
   it. An event already gone is done, not failed. The deletion is never synchronous with the
   click: a Google outage must not turn a completed cancellation into a 503.
 - **The two worker passes live where their credentials are.** `RunNotices` runs in

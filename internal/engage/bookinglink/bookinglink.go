@@ -147,10 +147,20 @@ type Repository interface {
 	// Owner reads the link owner's address and zone for a notice.
 	Owner(ctx context.Context, userID int64) (Owner, error)
 	// Cancel flips a confirmed, future booking to cancelled and marks its interview in the
-	// same transaction. ok is false when the booking is not the user's, already cancelled or
-	// begun; the service answers all three alike.
-	Cancel(ctx context.Context, userID, bookingID int64) (Cancelled, bool, error)
+	// same transaction. by is who did: CancelledByCandidate or CancelledByRecruiter, which
+	// decides whether the recruiter is told. ok is false when the booking is not the user's,
+	// already cancelled or begun; the service answers all three alike.
+	Cancel(ctx context.Context, userID, bookingID int64, by CancelledBy) (Cancelled, bool, error)
 }
+
+// CancelledBy names who cancelled a booking. The recruiter is mailed a candidate's
+// cancellation, never their own echo.
+type CancelledBy string
+
+const (
+	CancelledByCandidate CancelledBy = "candidate"
+	CancelledByRecruiter CancelledBy = "recruiter"
+)
 
 // Entitlement is the plan question; *plan.Store satisfies it.
 type Entitlement interface {
@@ -432,7 +442,7 @@ func (s *Service) Cancel(ctx context.Context, in CancelInput) (Cancelled, error)
 		if !ok {
 			return Cancelled{}, ErrNotFound
 		}
-		return s.cancel(ctx, in.UserID, bookingID)
+		return s.cancel(ctx, in.UserID, bookingID, CancelledByCandidate)
 	}
 	l, err := s.live(ctx, in.Token)
 	if err != nil {
@@ -442,14 +452,20 @@ func (s *Service) Cancel(ctx context.Context, in CancelInput) (Cancelled, error)
 	if err != nil {
 		return Cancelled{}, err
 	}
-	if !ok || !hmac.Equal([]byte(in.ManageToken), []byte(s.ManageToken(in.BookingID))) {
+	if !ok {
+		// The link is live but names no such booking: 404, as the candidate's path answers
+		// an unknown interview. Nothing is learnt from it: the link is public, and the
+		// manage token is keyed on the server's secret, not on the booking's existence.
+		return Cancelled{}, ErrNotFound
+	}
+	if !hmac.Equal([]byte(in.ManageToken), []byte(s.ManageToken(in.BookingID))) {
 		return Cancelled{}, ErrForbidden
 	}
-	return s.cancel(ctx, l.UserID, in.BookingID)
+	return s.cancel(ctx, l.UserID, in.BookingID, CancelledByRecruiter)
 }
 
-func (s *Service) cancel(ctx context.Context, userID, bookingID int64) (Cancelled, error) {
-	c, ok, err := s.repo.Cancel(ctx, userID, bookingID)
+func (s *Service) cancel(ctx context.Context, userID, bookingID int64, by CancelledBy) (Cancelled, error) {
+	c, ok, err := s.repo.Cancel(ctx, userID, bookingID, by)
 	if err != nil {
 		return Cancelled{}, err
 	}

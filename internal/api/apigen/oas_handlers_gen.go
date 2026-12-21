@@ -4160,8 +4160,8 @@ func (s *Server) handleCancelAssistantTurnRequest(args [1]string, argsEscaped bo
 
 // handleCancelBookingLinkBookingRequest handles cancelBookingLinkBooking operation.
 //
-// A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404
-// when the link does not resolve.
+// A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong or the
+// booking is not this link's, so neither is told apart; 404 when the link does not resolve.
 //
 // POST /booking/{token}/bookings/{bookingId}/cancel
 func (s *Server) handleCancelBookingLinkBookingRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

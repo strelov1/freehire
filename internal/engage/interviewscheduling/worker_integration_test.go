@@ -33,8 +33,6 @@ func (calendarStub) Invite(context.Context, bookinglink.Invitation) (string, err
 	return "https://meet.google.com/abc-defg-hij", nil
 }
 
-func (calendarStub) Cancel(context.Context, bookinglink.Cancellation) error { return nil }
-
 func TestInterviewIsNegotiatedAndConfirmedInTheOriginalEmailThread(t *testing.T) {
 	ctx := context.Background()
 	pool := testdb.Pool(t)

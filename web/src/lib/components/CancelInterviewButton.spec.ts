@@ -59,4 +59,23 @@ describe('CancelInterviewButton', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('already'));
     expect(oncancelled).not.toHaveBeenCalled();
   });
+
+  // A failed request leaves the controls in place, so a temporary refusal is retried from
+  // the same button rather than after a remount; the alert goes with the next attempt.
+  it('keeps the controls after a failed request and lets it be retried', async () => {
+    cancelBookingLinkInterview
+      .mockRejectedValueOnce(new StubApiError(503, 'unavailable'))
+      .mockResolvedValueOnce(undefined);
+    const oncancelled = vi.fn();
+    render(CancelInterviewButton, { interviewId: 42, oncancelled });
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel meeting' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('unavailable'));
+    expect(screen.queryByRole('button', { name: 'Cancel meeting' })).not.toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel meeting' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel' }));
+    await waitFor(() => expect(oncancelled).toHaveBeenCalledOnce());
+  });
 });

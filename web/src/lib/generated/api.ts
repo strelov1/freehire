@@ -503,7 +503,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a booking through its link, with the manage token from the confirmation.
-         * @description A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404 when the link does not resolve.
+         * @description A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong or the booking is not this link's, so neither is told apart; 404 when the link does not resolve.
          */
         post: operations["cancelBookingLinkBooking"];
         delete?: never;
@@ -10539,7 +10539,7 @@ export interface components {
          *     `auto_apply_tailor_ready`, which only historical rows carry.
          * @enum {string}
          */
-        NotificationKind: "subscription_digest" | "reminder" | "nudge_follow_up" | "nudge_interview_prep" | "nudge_job_closed" | "nudge_auto_apply_submitted" | "nudge_auto_apply_blocked" | "nudge_auto_apply_failed" | "auto_apply_tailor_ready" | "auto_apply_ready_for_review" | "auto_apply_tailoring_failed" | "buddy_mock_booked" | "buddy_mock_cancelled" | "buddy_mock_reminder" | "buddy_reaction" | "buddy_message" | "buddy_invitation";
+        NotificationKind: "subscription_digest" | "reminder" | "nudge_follow_up" | "nudge_interview_prep" | "nudge_job_closed" | "nudge_auto_apply_submitted" | "nudge_auto_apply_blocked" | "nudge_auto_apply_failed" | "auto_apply_tailor_ready" | "auto_apply_ready_for_review" | "auto_apply_tailoring_failed" | "buddy_mock_booked" | "buddy_mock_cancelled" | "buddy_mock_reminder" | "buddy_reaction" | "buddy_message" | "buddy_invitation" | "booking_link_cancelled";
         NotificationListMeta: {
             /** Format: int64 */
             total: number;
@@ -13299,6 +13299,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "manage_token": "q7Xf2LmN9pR4sT8vW1yZ3aB6cD0eG5hJ"
+                 *     }
+                 */
                 "application/json": components["schemas"]["BookingLinkCancelBody"];
             };
         };

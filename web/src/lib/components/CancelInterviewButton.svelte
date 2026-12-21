@@ -33,9 +33,12 @@
   }
 </script>
 
+<!-- A failure is said and the controls stay: a refused request is retried from here, and
+     clearing it is the next attempt's first move. -->
 {#if failed}
   <p role="alert" class="text-sm text-destructive">{failed}</p>
-{:else if asking}
+{/if}
+{#if asking}
   <span class="flex flex-wrap items-center gap-2">
     <span class="text-sm text-muted-foreground">{s.sure}</span>
     <Button variant="ghost" size="sm" class="text-destructive" disabled={busy} onclick={cancel}>
@@ -44,5 +47,7 @@
     <Button variant="ghost" size="sm" disabled={busy} onclick={() => (asking = false)}>{s.keep}</Button>
   </span>
 {:else}
-  <Button variant="ghost" size="sm" class="text-destructive" onclick={() => (asking = true)}>{s.cancel}</Button>
+  <Button variant="ghost" size="sm" class="text-destructive" onclick={() => ((asking = true), (failed = ''))}
+    >{s.cancel}</Button
+  >
 {/if}

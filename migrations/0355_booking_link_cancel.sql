@@ -11,6 +11,8 @@
 -- cancelled by the worker.
 ALTER TABLE booking_link_bookings
     ADD COLUMN cancelled_at timestamptz,
+    ADD COLUMN cancelled_by text
+        CHECK (cancelled_by IN ('candidate', 'recruiter')),
     ADD COLUMN notice_kind text
         CHECK (notice_kind IN ('booked', 'cancelled')),
     ADD COLUMN notice_next_at timestamptz,

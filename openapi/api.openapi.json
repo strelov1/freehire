@@ -1723,7 +1723,7 @@
       "post": {
         "operationId": "cancelBookingLinkBooking",
         "summary": "Cancel a booking through its link, with the manage token from the confirmation.",
-        "description": "A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404 when the link does not resolve.",
+        "description": "A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong or the booking is not this link's, so neither is told apart; 404 when the link does not resolve.",
         "parameters": [
           {
             "name": "token",
@@ -1783,6 +1783,9 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BookingLinkCancelBody"
+              },
+              "example": {
+                "manage_token": "q7Xf2LmN9pR4sT8vW1yZ3aB6cD0eG5hJ"
               }
             }
           }
@@ -36842,7 +36845,8 @@
           "buddy_mock_reminder",
           "buddy_reaction",
           "buddy_message",
-          "buddy_invitation"
+          "buddy_invitation",
+          "booking_link_cancelled"
         ],
         "description": "What a `user_notifications` row can be about. The column is free text; these are the kinds\nthe engines write (notify, reminder, nudge, buddy, messaging, auto-apply), plus\n`auto_apply_tailor_ready`, which only historical rows carry."
       },

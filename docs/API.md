@@ -373,7 +373,7 @@ curl -X POST "https://freehire.me/api/v1/booking/<token>/bookings" -H 'Content-T
 
 Cancel a booking through its link, with the manage token from the confirmation.
 
-A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404 when the link does not resolve.
+A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong or the booking is not this link's, so neither is told apart; 404 when the link does not resolve.
 
 **Path parameters**
 
@@ -389,7 +389,7 @@ A recruiter cancels from the link in their confirmation. 403 when the manage tok
 | `manage_token` | string | yes | The manage token the confirmation email's cancellation link carries. |
 
 ```bash
-curl -X POST "https://freehire.me/api/v1/booking/<token>/bookings/<bookingId>/cancel"
+curl -X POST "https://freehire.me/api/v1/booking/<token>/bookings/<bookingId>/cancel" -H 'Content-Type: application/json' -d '{"manage_token":"q7Xf2LmN9pR4sT8vW1yZ3aB6cD0eG5hJ"}'
 ```
 
 ### `GET /booking/{token}/slots`

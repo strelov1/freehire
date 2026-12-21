@@ -68552,6 +68552,8 @@ func (s *NotificationKind) Decode(d *jx.Decoder) error {
 		*s = NotificationKindBuddyMessage
 	case NotificationKindBuddyInvitation:
 		*s = NotificationKindBuddyInvitation
+	case NotificationKindBookingLinkCancelled:
+		*s = NotificationKindBookingLinkCancelled
 	default:
 		*s = NotificationKind(v)
 	}

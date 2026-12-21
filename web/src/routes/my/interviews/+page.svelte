@@ -121,7 +121,8 @@
                 href={resolve('/my/tracking/[id]', { id: boardRef })}>{s.application}</a
               >
             {/if}
-            {#if preset === 'interview' && meeting.source === 'booking_link' && meeting.status === 'confirmed'}
+            <!-- Only a booking that has not begun: the server refuses a meeting in progress. -->
+            {#if preset === 'interview' && meeting.source === 'booking_link' && meeting.status === 'confirmed' && Date.parse(meeting.starts_at) > now}
               <CancelInterviewButton interviewId={meeting.id} oncancelled={loadMeetings} />
             {/if}
             {#if meeting.job_slug}

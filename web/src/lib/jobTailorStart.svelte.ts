@@ -26,5 +26,13 @@ export function jobTailorStart(job: () => JobCard | null) {
     await goto(tailorHref(current.public_slug, choice.baseCvId));
   }
 
-  return { busy, start };
+  // A getter, not a property: a returned `busy` would be read once here, and the drawer's
+  // button would never show the wait nor refuse a second press. The way confirmTailorDialog
+  // hands out its own state.
+  return {
+    get busy() {
+      return busy;
+    },
+    start,
+  };
 }
