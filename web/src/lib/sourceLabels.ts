@@ -205,6 +205,8 @@ export const SOURCE_LABELS: Record<string, string> = {
   workforceaustralia: 'Workforce Australia',
   jobsge: 'Jobs.ge',
   itjobs: 'ITJobs.pt',
+  teamlyzer: 'Teamlyzer',
+  startupmap: 'StartupMap',
   feinaactiva: 'Feina Activa',
   mojedelo: 'MojeDelo',
   optius: 'Optius',
