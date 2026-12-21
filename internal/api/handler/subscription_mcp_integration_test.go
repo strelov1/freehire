@@ -139,14 +139,19 @@ func TestSubscriptionMCP_SubscribeListUpdateUnsubscribe(t *testing.T) {
 		t.Fatalf("delivery_schedule = %v", sched)
 	}
 
-	// The ledger: one open posting matched, one that has since closed.
+	// The ledger: one open posting matched, one that has since closed and one that has since
+	// become a duplicate of the open one.
 	open := seedJobSlug(t, pool, "mcp-subs-open-job")
 	closed := seedJobSlug(t, pool, "mcp-subs-closed-job")
+	duplicate := seedJobSlug(t, pool, "mcp-subs-duplicate-job")
 	if _, err := pool.Exec(ctx, `UPDATE jobs SET closed_at = now() WHERE id = $1`, closed); err != nil {
 		t.Fatalf("close job: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO subscription_matches (subscription_id, job_id) VALUES ($1, $2), ($1, $3)`,
-		subID, open, closed); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE jobs SET duplicate_of_role = $2 WHERE id = $1`, duplicate, open); err != nil {
+		t.Fatalf("mark duplicate: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO subscription_matches (subscription_id, job_id) VALUES ($1, $2), ($1, $3), ($1, $4)`,
+		subID, open, closed, duplicate); err != nil {
 		t.Fatalf("seed matches: %v", err)
 	}
 	updates := a.ok("subscription_updates", map[string]any{"id": alertID})["postings"].([]any)

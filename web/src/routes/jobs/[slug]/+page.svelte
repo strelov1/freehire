@@ -9,7 +9,7 @@
   import { filterHref } from '#lib/enrichment.js';
   import { categoryLabel } from '#lib/labels.js';
   import { categoryLandingLink } from '#lib/roleLandings.js';
-  import { breadcrumbJsonLd, jobPageTitle, jsonLdScript, metaDescription } from '#lib/seo.js';
+  import { breadcrumbJsonLd, jobPageRobots, jobPageTitle, jsonLdScript, metaDescription } from '#lib/seo.js';
   import { jobPostingJsonLd } from '#lib/seoJobPosting.js';
   import type { Job } from '#lib/types.js';
   import { Breadcrumbs } from '#lib/ui/index.js';
@@ -103,14 +103,8 @@
   );
 </script>
 
-<!-- A closed posting stays readable (its history is the record), but drops out of search results. -->
-<Seo
-  title={jobPageTitle(data.job)}
-  {description}
-  {canonical}
-  image={ogImage}
-  robots={data.job.closed_at ? 'noindex, follow' : undefined}
-/>
+<!-- A closed posting, and a talent network's, stays readable but drops out of search results. -->
+<Seo title={jobPageTitle(data.job)} {description} {canonical} image={ogImage} robots={jobPageRobots(data.job)} />
 
 <svelte:head>
   <!-- JobPosting structured data — eligible for Google Jobs. -->

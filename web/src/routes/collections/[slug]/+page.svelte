@@ -4,7 +4,14 @@
   import JobsView from '#lib/components/JobsView.svelte';
   import Seo from '#lib/components/Seo.svelte';
   import { skillLabel } from '#lib/facets.js';
-  import { breadcrumbJsonLd, collectionHeading, collectionPageJsonLd, jobListItems, jsonLdScript } from '#lib/seo.js';
+  import {
+    breadcrumbJsonLd,
+    collectionHeading,
+    collectionPageJsonLd,
+    collectionPageRobots,
+    jobListItems,
+    jsonLdScript,
+  } from '#lib/seo.js';
   import { backerBadges } from '#lib/backers.js';
   import type { PageData } from './$types';
 
@@ -52,7 +59,7 @@
   );
 </script>
 
-<Seo title={pageTitle} description={data.collection.description} {canonical} />
+<Seo title={pageTitle} description={data.collection.description} {canonical} robots={collectionPageRobots(data.slug)} />
 
 <svelte:head>
   <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->

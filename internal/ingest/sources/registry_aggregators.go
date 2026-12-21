@@ -70,7 +70,6 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		NewHackerNews(c),
 		browserUASource(c, NewFourDayWeek),
 		NewFunctionalWorks(c),
-		NewTheHub(c),
 		NewCompleo(c),
 		NewInstaffo(c),
 		NewTechTree(c),
@@ -97,7 +96,6 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		// (classification/dedup must know about it) but every crawl attempt simply 403s, the
 		// same shape bayt/gulftalent already have.
 		NewWellfound(c),
-		NewLandingJobs(c),
 		NewTheMuse(c),
 		aggregators.NewNoFluffJobs(c),
 		// Just Join IT (justjoin.it) and its non-IT sibling RocketJobs (rocketjobs.pl): one

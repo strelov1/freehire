@@ -9,11 +9,15 @@ are matched; `cmd/import-collections` writes `companies.collections`, and the se
 (`jobs.collections`) serves it.
 
 ## Always true
-- **The registry is code.** `All` (collections.go — 28 slugs, in display order) is
+- **The registry is code.** `All` (collections.go — 29 slugs, in display order) is
   the fixed set; adding a tag is one entry with exactly one membership source: a static
   `Slugs` hand list or a `Dataset`. `Kind` decides how the tag renders (editorial chip /
   credential with issuing body and snapshot date / backer brand mark) and its zero value is
   deliberately invalid so a forgotten one fails the registry test (collections.go:99-110).
+- **`talent-networks` is read outside this package.** The job sitemap
+  (`internal/search/search/sitemap.go`), `ListJobsToPing` (job_search_pings.sql) and the web
+  job page (`web/src/lib/talentNetworks.ts`) key on `TalentNetworks` to keep those postings
+  out of search engines. A rename moves all three.
 - **A partial dataset read reconciles the tag OFF every company it failed to reach.** A
   `Dataset.Records` source must read completely and error otherwise — a partial read is
   indistinguishable from a shrunken source (collections.go:34-59). `Dataset.Valid` enforces

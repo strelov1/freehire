@@ -306,6 +306,16 @@ it('shows an approved in-product referrer before the LinkedIn option', () => {
   expect(referral.compareDocumentPosition(people) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
 });
 
+it("states under the title that a talent network's posting comes from one", () => {
+  render(JobView, { job: { ...job, collections: ['yc', 'talent-networks'] } });
+  expect(screen.getByText(/^This posting comes from a talent network:/)).not.toBeNull();
+});
+
+it('says nothing of talent networks on any other posting', () => {
+  render(JobView, { job: { ...job, collections: ['yc'] } });
+  expect(screen.queryByText(/comes from a talent network/)).toBeNull();
+});
+
 it.each([JobView, JobRow])('shows the equity and application-form chips when the posting carries them', (component) => {
   render(component, { job: { ...job, equity: 'salary_and_equity', apply_questions: 0 } });
   expect(screen.getByText('Salary + equity')).not.toBeNull();

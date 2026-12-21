@@ -10,6 +10,7 @@ import { RIVALS, comparePath } from './compare';
 import { contributorGroups } from './contributors';
 import type { ContributorsSnapshot } from './contributors';
 import contributorsSnapshot from './data/contributors.json';
+import { collectionPageRobots } from './seo';
 import { isSearchBusy } from './transientNoise';
 
 // Must equal the backend's companySitemapChunk — the page size the offsets are
@@ -184,13 +185,16 @@ export const STATIC_PATHS = [
   '/roles',
 ];
 
-/** The curated collection landing pages (`/collections/:slug`), one per collection,
- *  plus the hub section pages (`/collections/group/:slug`).
+/** The curated collection landing pages (`/collections/:slug`), one per collection
+ *  whose landing is indexable (collectionPageRobots), plus the hub section pages
+ *  (`/collections/group/:slug`).
  *  A small, fixed set, so they ride in the static-pages sub-sitemap alongside
  *  STATIC_PATHS rather than needing their own chunked file. */
 export function collectionPaths(): string[] {
   return [
-    ...collectionSlugs().map((slug) => `/collections/${slug}`),
+    ...collectionSlugs()
+      .filter((slug) => collectionPageRobots(slug) === undefined)
+      .map((slug) => `/collections/${slug}`),
     ...COLLECTION_SECTIONS.map((section) => `/collections/group/${section.slug}`),
   ];
 }

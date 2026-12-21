@@ -1421,6 +1421,13 @@ type JobChange struct {
 	Xid    int64              `json:"xid"`
 }
 
+// Resume point of an internal job_changes reader: the last entry id it finished. Machine-owned; a missing row means start at the beginning of the log.
+type JobChangeCursor struct {
+	Reader    string             `json:"reader"`
+	AfterID   int64              `json:"after_id"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type JobDailyStat struct {
 	Day        pgtype.Date        `json:"day"`
 	Added      int32              `json:"added"`
@@ -2202,6 +2209,11 @@ type SubscriptionMatch struct {
 	LastError      string             `json:"last_error"`
 	ExpiredAt      pgtype.Timestamptz `json:"expired_at"`
 	QueryRevision  int32              `json:"query_revision"`
+}
+
+type SubscriptionSweptDelivery struct {
+	SubscriptionID int64              `json:"subscription_id"`
+	LastNotifiedAt pgtype.Timestamptz `json:"last_notified_at"`
 }
 
 type TelegramChannel struct {

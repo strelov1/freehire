@@ -225,7 +225,7 @@ Every facet below supports repeat-OR, `_mode=and`, and `_exclude` as described a
 
 | Param | Filter | Values |
 | --- | --- | --- |
-| `collections` | Collection | yc, techstars, a16z-portfolio, a16z-speedrun, sequoia, accel, greylock, usv, bond, lightspeed, index-ventures, softbank-vision-fund, founders-fund, european, ai, mag7, bigtech, unicorn, fortune500, eastern-roots, indian-roots, ai-native, uk-skilled-worker-sponsor, nl-recognised-sponsor, us-h1b-sponsor, ca-lmia-employer, ie-permit-employer, dk-fast-track-company |
+| `collections` | Collection | yc, techstars, a16z-portfolio, a16z-speedrun, sequoia, accel, greylock, usv, bond, lightspeed, index-ventures, softbank-vision-fund, founders-fund, european, ai, mag7, bigtech, unicorn, fortune500, eastern-roots, indian-roots, ai-native, talent-networks, uk-skilled-worker-sponsor, nl-recognised-sponsor, us-h1b-sponsor, ca-lmia-employer, ie-permit-employer, dk-fast-track-company |
 | `regions` | Region | global, north_america, latam, eu, uk, mena, africa, apac, cis, none |
 | `work_mode` | Work format | remote, hybrid, onsite |
 | `category` | Specialization | software_engineering, backend, frontend, fullstack, mobile, devops, sre, network_engineering, system_administration, telecommunications_engineering, it_support, data_engineering, data_science, data_analytics, ml_ai, ai_engineering, qa, security, hardware, embedded, blockchain, architecture, design, creative, engineering_design, industrial_engineering, occupational_safety, product, project_management, healthcare, skilled_trades, retail, hospitality, logistics, education, personal_services, administration, social_services, science, manufacturing, public_safety, marketing, sales, support, business_analysis, solutions_engineering, developer_relations, technical_writing, recruiting, hr, finance, legal, operations, customer_success, learning_development, instructional_design, digital_learning, learning_strategy, other. The retired value management is still accepted and answered as role_type=people_manager |
@@ -4274,7 +4274,7 @@ curl "https://freehire.me/api/v1/stats/catalog-history"
 How much of the catalogue carries a semantic embedding, and how fast the rest is going.
 
 Backs the public /semantic-search page. `eligible` and `snapshot_covered` come from a
-snapshot `cmd/rollup-stats` measures every few hours (the count is too slow for a
+snapshot `cmd/rollup-stats` measures once a day (the count is too slow for a
 request); `queued` is the embedding queue, sampled every 15 seconds, and `covered` is
 `snapshot_covered` plus how much the queue has drained since that snapshot — not
 `eligible − queued`, since the queue also carries closed postings waiting to be

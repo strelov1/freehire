@@ -458,3 +458,72 @@ func TestEmailNotifier_RenderErrorSendsNothing(t *testing.T) {
 		})
 	}
 }
+
+// Telegram nudges are sent with parse_mode=HTML; both single-nudge copy
+// (renderOne) and batch lines (jobLine) must escape job titles and companies.
+func TestTelegramCopy_EscapesHTMLInSingleAndBatch(t *testing.T) {
+	n := newTelegramCopy("https://freehire.me")
+
+	single := n.render([]Message{{
+		Kind:       KindFollowUp,
+		JobTitle:   "R&D <Lead>",
+		Company:    "AT&T",
+		Slug:       "rd-lead-att",
+		DaysSilent: 14,
+	}})
+	if !strings.Contains(single, "R&amp;D &lt;Lead&gt;") || !strings.Contains(single, "AT&amp;T") {
+		t.Errorf("single render = %q, want HTML-escaped title and company", single)
+	}
+	if strings.Contains(single, "AT&T") || strings.Contains(single, "<Lead>") {
+		t.Errorf("single render = %q, contains unescaped HTML", single)
+	}
+
+	batch := n.render([]Message{
+		{Kind: KindFollowUp, JobTitle: "R&D <Lead>", Company: "AT&T", Slug: "job-a", DaysSilent: 14},
+		{Kind: KindFollowUp, JobTitle: "Staff Dev", Company: "Johnson & Johnson", Slug: "job-b", DaysSilent: 15},
+	})
+	if !strings.Contains(batch, "R&amp;D &lt;Lead&gt;") || !strings.Contains(batch, "AT&amp;T") || !strings.Contains(batch, "Johnson &amp; Johnson") {
+		t.Errorf("batch render = %q, want HTML-escaped title and companies", batch)
+	}
+	if strings.Contains(batch, "AT&T") || strings.Contains(batch, "Johnson & Johnson") || strings.Contains(batch, "<Lead>") {
+		t.Errorf("batch render = %q, contains unescaped HTML", batch)
+	}
+}
+
+// Failed auto-apply attempts must link to the application chat (?tab=auto_apply)
+// in both email jobURL and Telegram batch lines, just like blocked attempts.
+func TestStoppedAttemptLinks_FailedOpensChat(t *testing.T) {
+	e := emailCopy{origin: "https://freehire.me"}
+	gotURL := e.jobURL(Message{Kind: KindAutoApplyFailed, Slug: "go-dev-acme"})
+	if !strings.Contains(gotURL, "/my/tracking/go-dev-acme") || !strings.Contains(gotURL, "tab=auto_apply") {
+		t.Errorf("emailCopy.jobURL(failed) = %q, want /my/tracking/<slug> with tab=auto_apply", gotURL)
+	}
+
+	tg := newTelegramCopy("https://freehire.me")
+	gotTG := tg.render(batchOf(KindAutoApplyFailed, 2))
+	if !strings.Contains(gotTG, "/my/tracking/job-0") || !strings.Contains(gotTG, "tab=auto_apply") {
+		t.Errorf("telegram batch(failed) = %q, want /my/tracking/<slug> with tab=auto_apply", gotTG)
+	}
+}
+
+// Single blocked and failed auto-apply emails must point their CTA to the
+// application's auto_apply chat tab in both HTML and plain text.
+func TestEmailNotifier_StoppedAttemptSingle_LinksToAutoApplyChatTab(t *testing.T) {
+	for _, kind := range []Kind{KindAutoApplyBlocked, KindAutoApplyFailed} {
+		t.Run(string(kind), func(t *testing.T) {
+			sender := &captureSender{}
+			n := NewEmailNotifier(sender, "jobs@freehire.me", "https://freehire.me", testLinks())
+			ms := []Message{{UserID: testUserID, Kind: kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}}
+			if err := n.Send(context.Background(), "email", "u@x.com", ms); err != nil {
+				t.Fatalf("Send: %v", err)
+			}
+			wantText := "/my/tracking/go-dev-acme?utm_source=email&utm_medium=email&tab=auto_apply"
+			if !strings.Contains(sender.text, wantText) {
+				t.Errorf("text = %q, want %q", sender.text, wantText)
+			}
+			if !strings.Contains(sender.html, "/my/tracking/go-dev-acme") || !strings.Contains(sender.html, "tab=auto_apply") {
+				t.Errorf("html = %q, want /my/tracking/go-dev-acme with tab=auto_apply", sender.html)
+			}
+		})
+	}
+}

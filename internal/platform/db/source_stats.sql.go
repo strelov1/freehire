@@ -68,7 +68,7 @@ type AggregateOpenJobsBySourceRow struct {
 // excluded from the search index at enqueue, and counting them here would both inflate a
 // public figure and make it disagree with the de-duplicated count measured beside it.
 //
-// No index backs this. It is one sequential scan per rollup-stats run (every 3 hours, on a
+// No index backs this. It is one sequential scan per rollup-stats run (once a day, on a
 // worker that already sweeps `jobs` several times per run), and an index on jobs(source)
 // would be built and maintained on an 11M-row table to serve exactly one query.
 //
