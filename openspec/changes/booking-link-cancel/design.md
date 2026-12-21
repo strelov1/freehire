@@ -121,7 +121,7 @@ Both call `Service.Cancel`. The public one first resolves the link token as `Slo
 
 ## Migration Plan
 
-`0353_booking_link_cancel.sql` adds `cancelled_at`, `notice_kind` (CHECK `booked|cancelled`),
+`0355_booking_link_cancel.sql` adds `cancelled_at`, `notice_kind` (CHECK `booked|cancelled`),
 `notice_next_at` and `calendar_cancel_at` to `booking_link_bookings`, and one partial index for
 the worker's two claims. No backfill: every existing booking already got its calendar
 invitation and no confirmation, so every new column defaults to NULL and no worker touches an

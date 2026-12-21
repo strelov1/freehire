@@ -1,6 +1,6 @@
 ## 1. Schema and queries
 
-- [x] 1.1 `migrations/0353_booking_link_cancel.sql`: `cancelled_at`, `notice_kind` (CHECK `booked|cancelled`), `notice_next_at`, `calendar_cancel_at`; one partial worker index.
+- [x] 1.1 `migrations/0355_booking_link_cancel.sql`: `cancelled_at`, `notice_kind` (CHECK `booked|cancelled`), `notice_next_at`, `calendar_cancel_at`; one partial worker index.
 - [x] 1.2 `queries/booking_links.sql`: `InsertBookingLinkBooking` sets `notice_kind='booked'`; `CancelBookingLinkBooking` (three guards, replaces the notice, sets the deletion); `MarkBookingLinkInterviewCancelled`; `GetBookingLinkBooking`, `GetBookingLinkBookingByInterview`, `GetBookingLinkByID`, `GetBookingLinkOwner`; `ClaimBookingLinkNotice`/`Record`; `ClaimBookingCalendarCancellation`/`Record`.
 - [x] 1.3 `queries/application_interviews.sql`: `source` on both list queries; `make sqlc`.
 

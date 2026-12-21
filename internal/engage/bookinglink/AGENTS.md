@@ -4,7 +4,7 @@
 A Pro or Ultra candidate turns on one unguessable link per application; a recruiter opens it,
 sees 30-minute slots and books one with a name and an address, no account (GH issue 4915, epic
 4912). Either side then cancels before the start (#4919). Layer 7 (`engage`). Tables
-`booking_links` and `booking_link_bookings` (migrations 0287, 0302, 0353), queries in
+`booking_links` and `booking_link_bookings` (migrations 0287, 0302, 0355), queries in
 `internal/platform/db/queries/booking_links.sql`. HTTP is `internal/api/handler/booking_links.go`
 (contract `typespec/booking-links.tsp`), the public pages `web/src/routes/booking/[token]` and
 its `cancel/`, the candidate's switch in the job drawer's History tab, the candidate's cancel
