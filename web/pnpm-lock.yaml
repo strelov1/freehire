@@ -77,8 +77,8 @@ importers:
         specifier: ^16.38.1
         version: 16.38.1
       svelte-dnd-action:
-        specifier: ^0.9.81
-        version: 0.9.81(svelte@5.59.2(@typescript-eslint/types@8.73.0))
+        specifier: ^0.9.82
+        version: 0.9.82(svelte@5.59.2(@typescript-eslint/types@8.73.0))
       three:
         specifier: ^0.187.0
         version: 0.187.0
@@ -1174,6 +1174,9 @@ packages:
 
   '@rolldown/pluginutils@1.1.0':
     resolution: {integrity: sha512-K+NU2HDCEem4sClgHH4ZZXwdJeNFkJo+hRk479DIwdIviAPN2hFJH1KHHwg8CxHQXvi0M5XY4deTXINfIiSG6w==}
+
+  '@rolldown/pluginutils@1.1.2':
+    resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
@@ -3224,8 +3227,8 @@ packages:
       svelte: ^4.0.0 || ^5.0.0-next.0
       typescript: ^5.0.0 || ^6.0.0
 
-  svelte-dnd-action@0.9.81:
-    resolution: {integrity: sha512-MYRwG5s+G7c+I3VWAkLGbb+X2laHsU+qo2MdNwZd2mCT+PkgReTr9I8yKaF5HVkykRddPWJiUfiTa7jJ3/58pA==}
+  svelte-dnd-action@0.9.82:
+    resolution: {integrity: sha512-xeKJrPY3As9g08CPKAWY+TyPprVX3PZODR5mz51sBWYrsSfeAzUhy0TFU0thhjcBg05xb8PrDVKOXt0WhaIubg==}
     peerDependencies:
       svelte: '>=3.23.0 || ^5.0.0-next.0'
 
@@ -4481,6 +4484,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.0': {}
+
+  '@rolldown/pluginutils@1.1.2': {}
 
   '@rolldown/pluginutils@1.1.2': {}
 
@@ -7127,7 +7132,7 @@ snapshots:
     transitivePeerDependencies:
       - picomatch
 
-  svelte-dnd-action@0.9.81(svelte@5.59.2(@typescript-eslint/types@8.73.0)):
+  svelte-dnd-action@0.9.82(svelte@5.59.2(@typescript-eslint/types@8.73.0)):
     dependencies:
       svelte: 5.59.2(@typescript-eslint/types@8.73.0)
 
