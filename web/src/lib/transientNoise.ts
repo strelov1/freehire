@@ -160,15 +160,17 @@ export function isModuleLoadFailure(err: unknown): boolean {
   return MODULE_LOAD_MESSAGES.some((fragment) => lower.includes(fragment));
 }
 
-/** True when a JS chunk arrived but did not parse: a frameless SyntaxError. Every chunk we
- *  ship parses (the e2e run loads them all), so a module that fails to parse here was cut
- *  short on the way — a proxy or a flaky link truncating the response. Chrome rejects the
- *  import with "Unexpected end of input" (or "Invalid or unexpected token" when the cut lands
- *  inside a string) and a stack of the message alone. On 2026-12-19 a distributed crawler
- *  hit that on every job page it opened, one report per page view. It is the same condition
- *  as a chunk that did not load: noise for the window listeners, and in handleError the same
- *  once-only reload and report. A parse error with frames, or a missing export after a
- *  deploy, is not this and still reports. */
+/** True when a JS chunk arrived but did not link: a frameless SyntaxError. Every chunk we
+ *  ship parses and exports what its importers ask for (the e2e run loads them all), so a
+ *  module that fails either here was altered on the way — a proxy or a flaky link truncating
+ *  the response. Chrome rejects the import with "Unexpected end of input" (or "Invalid or
+ *  unexpected token" when the cut lands inside a string, or "does not provide an export named"
+ *  when the trailing export statement is what went missing) and a stack of the message alone.
+ *  On 2026-12-19 and again on 2026-12-21 a distributed crawler hit that on the job pages it
+ *  opened, one report per page view. It is the same condition as a chunk that did not load:
+ *  noise for the window listeners, and in handleError the same once-only reload and report.
+ *  A parse error with frames, or a missing export after a deploy, is not this and still
+ *  reports. */
 export function isUnparsedModule(err: unknown): boolean {
   if (!(err instanceof Error) || err.name !== 'SyntaxError' || typeof err.stack !== 'string') return false;
   return err.stack.trim() === `SyntaxError: ${err.message}`;

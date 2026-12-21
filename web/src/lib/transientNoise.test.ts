@@ -113,13 +113,16 @@ describe('isUnparsedModule', () => {
   const frameless = (message: string) => Object.assign(new SyntaxError(message), { stack: `SyntaxError: ${message}` });
 
   // Production 2026-12-19: a crawler's truncated chunk responses, one report per page view.
-  it.each([['Unexpected end of input'], ['Invalid or unexpected token']])(
-    'recognizes a chunk cut short: %s',
-    (message) => {
-      expect(isUnparsedModule(frameless(message))).toBe(true);
-      expect(isTransientNoise(frameless(message))).toBe(true);
-    },
-  );
+  // Production 2026-12-21: the same crawler, same frameless stack, but the chunk parsed and
+  // only its export was missing.
+  it.each([
+    ['Unexpected end of input'],
+    ['Invalid or unexpected token'],
+    ["The requested module './a.js' does not provide an export named 't'"],
+  ])('recognizes a chunk that did not link: %s', (message) => {
+    expect(isUnparsedModule(frameless(message))).toBe(true);
+    expect(isTransientNoise(frameless(message))).toBe(true);
+  });
 
   it.each([
     [
