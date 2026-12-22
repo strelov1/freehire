@@ -149,9 +149,7 @@ func CanonicalForFuzzy(ctx context.Context, q fuzzyInsertQuerier, p db.UpsertJob
 	if err != nil {
 		return 0, false, fmt.Errorf("fuzzy candidates for %s: %w", p.CompanySlug, err)
 	}
-	if len(rows) > FuzzySyncMaxCandidates {
-		return 0, false, nil
-	}
+	// An oversized company comes back empty (the query's over-cap rule): no bucket, no canon.
 	key := jobhash.RoleKey("", p.Title)
 	size, older := 0, []int64{}
 	for _, r := range rows {
