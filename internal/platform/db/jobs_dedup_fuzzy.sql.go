@@ -129,12 +129,23 @@ func (q *Queries) FuzzyDedupCandidateTitlesForCompany(ctx context.Context, compa
 }
 
 const fuzzyDedupCandidateTitlesForCompanyCapped = `-- name: FuzzyDedupCandidateTitlesForCompanyCapped :many
-SELECT id, title
-FROM jobs
-WHERE company_slug = $1 AND closed_at IS NULL
-  AND duplicate_of_aggregator IS NULL AND duplicate_of_role IS NULL
-  AND NOT is_private
-ORDER BY id
+WITH over_cap AS (
+    SELECT count(*) >= $2::int AS yes
+    FROM (
+        SELECT 1 FROM jobs c
+        WHERE c.company_slug = $1 AND c.closed_at IS NULL
+          AND c.duplicate_of_aggregator IS NULL AND c.duplicate_of_role IS NULL
+          AND NOT c.is_private
+        LIMIT $2::int
+    ) candidates
+)
+SELECT j.id, j.title
+FROM jobs j
+WHERE j.company_slug = $1 AND j.closed_at IS NULL
+  AND j.duplicate_of_aggregator IS NULL AND j.duplicate_of_role IS NULL
+  AND NOT j.is_private
+  AND NOT (SELECT yes FROM over_cap)
+ORDER BY j.id
 LIMIT $2::int
 `
 
@@ -152,9 +163,12 @@ type FuzzyDedupCandidateTitlesForCompanyCappedRow struct {
 // (jobdedup.CanonicalForFuzzy). THE PREDICATE MUST STAY IDENTICAL to that query's: the two tiers
 // agree on the canon only while they see the same candidate set (an integration test pins it).
 // Served by jobs_open_fuzzy_candidate_idx (migration 0276) in id order, so the cost is bounded
-// by max_rows rows, not by the company's size. The caller asks for
-// cap+1 rows and skips the check when it gets more than cap: a company that large is left to the
-// batch pass rather than paying a scan on every insert.
+// by max_rows rows, not by the company's size. The caller asks with max_rows = cap+1: a company
+// with max_rows candidates or more is over the cap, is left to the batch pass, and gets NO rows.
+// over_cap decides that with an index-only count (the heap is touched only for pages not yet
+// all-visible), and the title read never runs for an over-cap company: reading titles only to
+// discard them was ~44% of the rows this statement read for the busiest inserting companies on
+// prod (2026-12-19). Both reads carry the same predicate.
 func (q *Queries) FuzzyDedupCandidateTitlesForCompanyCapped(ctx context.Context, arg FuzzyDedupCandidateTitlesForCompanyCappedParams) ([]FuzzyDedupCandidateTitlesForCompanyCappedRow, error) {
 	rows, err := q.db.Query(ctx, fuzzyDedupCandidateTitlesForCompanyCapped, arg.Company, arg.MaxRows)
 	if err != nil {
