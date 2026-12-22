@@ -38,9 +38,9 @@ func TestCloudAgentIsSentTheFormsOwnPage(t *testing.T) {
 
 // A provider whose posting URL IS the form page is handed it unchanged.
 func TestCloudAgentTargetIsUnchangedWhereTheFormLivesOnThePosting(t *testing.T) {
-	posting := "https://jobs.ashbyhq.com/acme/abc-123"
+	posting := "https://acme.recruitee.com/o/backend-engineer"
 
-	got, err := agentTargetURL(autoapply.Claimed{Provider: "ashby", ExternalID: "acme:abc-123", JobURL: posting})
+	got, err := agentTargetURL(autoapply.Claimed{Provider: "recruitee", ExternalID: "acme:12345", JobURL: posting})
 	if err != nil {
 		t.Fatal(err)
 	}

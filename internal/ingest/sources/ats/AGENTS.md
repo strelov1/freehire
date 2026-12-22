@@ -35,6 +35,9 @@ here one PR at a time (#4586).
   English feeds and detail pages may fill missing descriptions without changing which
   positions the default listing includes. [Personio provider notes](../providers/personio.md)
   record the valid and invalid empty responses.
+- **Ashby links a posting to the employer's careers page when its hosted site is off**, and
+  never fails the fetch over it. [Ashby provider notes](../providers/ashby.md) record the
+  checks and why a hosted-site 404 is not `kit.ErrBoardGone`.
 - Provider notes: [greenhouse](../providers/greenhouse.md), [recruitee](../providers/recruitee.md).
   The rules every adapter meets are in [the sources reference](../AGENT-REFERENCE.md).
 

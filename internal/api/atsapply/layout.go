@@ -75,7 +75,7 @@ func (l formLayout) formURL(externalID, postingURL string) (string, error) {
 		ids = append(ids, escape(id))
 	}
 	host := l.host
-	if u, err := url.Parse(postingURL); err == nil && u.Hostname() == l.euHost {
+	if u, err := url.Parse(postingURL); err == nil && l.euHost != "" && u.Hostname() == l.euHost {
 		host = l.euHost
 	}
 	return "https://" + host + fmt.Sprintf(l.pagePath, ids...), nil
