@@ -21,12 +21,18 @@ process, called only via `Client.WithBrowserUse`. Scope is deliberately narrow:
   **Recruitee is handed its posting URL unchanged.** Its form is on the posting page itself:
   three open live postings (a `*.recruitee.com` board and a custom careers domain) all
   answered 200 with no redirect and `<form id="offer-application-form">`, so it needs no
-  `formLayout` and no URL derivation — `agentTargetURL` returns `claimed.JobURL`, as for Ashby.
+  `formLayout` and no URL derivation — `agentTargetURL` returns `claimed.JobURL`.
   Its schema is the form the ingest crawl stored (`fetchSchema`'s stored-form fallback in
   [AGENT-REFERENCE.md](AGENT-REFERENCE.md)), possibly stale: the agent is told to stop rather
   than touch a field it was not given, so a form that gained a required question parks. Before
   2026-11-27 a fully-resolved `Plan` parked with `reasonSubmissionNotImplemented`. Drafting and
   its paid-plan check now run for it too.
+  **Ashby is sent to its posting page on `jobs.ashbyhq.com`, rebuilt from the posting id**
+  (`ashbyPostingPage`). The form is on that page, but the stored URL can be the employer's own
+  careers page: ingest moves it there when the board's Ashby-hosted site is off
+  ([Ashby provider notes](../../ingest/sources/providers/ashby.md)). The agent carries the
+  applicant's answers and résumé, so it opens Ashby's page; on such a board that answers 404
+  and the attempt fails, as it did before the link moved.
   **Teamtailor is sent to its form page, derived from the posting's own URL.** Its form is a
   separate server-rendered page (`<form id="job-application-form">`) at the posting URL plus
   `/applications/new`, on whatever host serves the posting — a company's own domain as often
