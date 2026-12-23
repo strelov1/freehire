@@ -3,6 +3,8 @@ package sources
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -143,26 +145,35 @@ func TestRipplingFetchReadsTheLegacyHostWhenRefused(t *testing.T) {
 	}
 }
 
-// The legacy host never had the boards of the newer ATS, so its 404 is not the board's end and
-// must stay out of the error: cmd/quality-audit reads "status 404" there as a gone board.
+// The legacy host never had the boards of the newer ATS, and it may be switched off itself, so
+// neither its 404 nor its missing DNS name is the board's end. Both must stay out of the error:
+// cmd/quality-audit reads "status 404" and "no such host" there as a gone board.
 func TestRipplingFetchErrorWhenBothHostsFail(t *testing.T) {
+	status := func(code int) error { return &StatusError{Method: http.MethodGet, Code: code} }
 	for _, tc := range []struct {
-		name         string
-		legacy, want int
+		name   string
+		legacy error
+		want   int
 	}{
-		{"legacy host lacks the board", http.StatusNotFound, http.StatusForbidden},
-		{"legacy host fails too", http.StatusTooManyRequests, http.StatusTooManyRequests},
+		{"legacy host lacks the board", status(http.StatusNotFound), http.StatusForbidden},
+		{
+			"legacy host does not resolve",
+			fmt.Errorf("sources: GET failed after 3 attempts: %w", &net.DNSError{Err: "no such host", Name: "api.rippling.com", IsNotFound: true}),
+			http.StatusForbidden,
+		},
+		{"legacy host fails too", status(http.StatusTooManyRequests), http.StatusTooManyRequests},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fake := ripplingWalled().
-				routeErr("api.rippling.com/", &StatusError{Method: http.MethodGet, Code: tc.legacy})
+			fake := ripplingWalled().routeErr("api.rippling.com/", tc.legacy)
 			_, err := NewRippling(fake).Fetch(context.Background(), CompanyEntry{Provider: "rippling", Board: "acme"})
 			var se *StatusError
 			if !errors.As(err, &se) || se.Code != tc.want {
 				t.Fatalf("err = %v, want status %d", err, tc.want)
 			}
-			if strings.Contains(err.Error(), "status 404") {
-				t.Errorf("err = %q, must not read as a gone board", err)
+			for _, gone := range []string{"status 404", "no such host"} {
+				if strings.Contains(err.Error(), gone) {
+					t.Errorf("err = %q, must not read as a gone board", err)
+				}
 			}
 		})
 	}

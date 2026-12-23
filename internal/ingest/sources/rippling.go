@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 )
 
@@ -60,10 +61,15 @@ func (r rippling) listBoard(ctx context.Context, board string) (string, []rippli
 		return ripplingBaseURL, postings, err
 	}
 	postings, legacyErr := r.list(ctx, ripplingLegacyBaseURL, board)
-	if isGone(legacyErr) {
-		// Not the board's end: the legacy host lacks the newer ATS's boards. Its 404 stays out of
-		// the error, where cmd/quality-audit would read it as a gone board (goneEvidence).
+	// Neither case below is the board's end: the legacy host lacks the newer ATS's boards, and it
+	// may be switched off itself. What it said stays out of the error, where cmd/quality-audit
+	// would read it as a gone board (goneEvidence).
+	var dnsErr *net.DNSError
+	switch {
+	case isGone(legacyErr):
 		return "", nil, fmt.Errorf("%w; not on the legacy host", err)
+	case errors.As(legacyErr, &dnsErr) && dnsErr.IsNotFound:
+		return "", nil, fmt.Errorf("%w; the legacy host does not resolve", err)
 	}
 	return ripplingLegacyBaseURL, postings, legacyErr
 }

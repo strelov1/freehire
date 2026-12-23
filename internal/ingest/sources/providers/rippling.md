@@ -33,3 +33,6 @@ among them, were read from the first host days before. So that 404 is never
 it: `cmd/quality-audit` reads "status 404" in a board's last error as the
 platform saying the board is gone. Those boards fail until the first host
 answers again.
+
+The same holds if the legacy host is ever switched off: the audit reads "no such
+host" the same way, so that error is not quoted either.
