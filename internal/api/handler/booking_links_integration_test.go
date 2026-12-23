@@ -66,7 +66,7 @@ func TestBookingLinkContractFlow(t *testing.T) {
 	calendar := &bookingCalendarStub{}
 	h := newBookingLinkHandlers(bookinglink.New(
 		bookinglink.NewQueriesRepository(db.New(pool), pool), paidUsers{owner: true}, []byte("k"), calendar,
-	), "https://freehire.test/")
+	), bookinglink.NewNoticeQueries(db.New(pool)), "https://freehire.test/")
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	cookies := map[int64]string{}
 	for _, id := range []int64{owner, free} {
@@ -203,5 +203,47 @@ func TestBookingLinkContractFlow(t *testing.T) {
 	}
 	if n != 1 || !start.Equal(at) || status != "confirmed" {
 		t.Fatalf("application interviews = %d, first at %v (%s); want 1 at %v (confirmed)", n, start, status, at)
+	}
+
+	// Cancellation, both ways round. The candidate by their interview's id, the recruiter by
+	// the link and the manage token; each refusal is the one the contract promises.
+	var interviewID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM application_interviews WHERE application_id = $1`, ownerApp).Scan(&interviewID); err != nil {
+		t.Fatal(err)
+	}
+	meCancel := func(user int64) (int, map[string]any) {
+		return call(user, "POST", "/me/booking-links/bookings/"+strconv.FormatInt(interviewID, 10)+"/cancel", "")
+	}
+	st, body = meCancel(0)
+	expect(st, 401, "anonymous cancel", body)
+	st, body = meCancel(free)
+	expect(st, 404, "someone else's interview", body)
+	st, body = call(0, "POST", "/booking/"+token+"/bookings/1/cancel", `{"manage_token":"wrong"}`)
+	expect(st, 403, "wrong manage token", body)
+
+	st, body = meCancel(owner)
+	expect(st, 200, "the candidate cancels", body)
+	if body["data"].(map[string]any)["starts_at"] != first {
+		t.Fatalf("cancel answered %v, want the meeting's start %v", body["data"], first)
+	}
+	st, body = meCancel(owner)
+	expect(st, 404, "a second cancel", body)
+	if err := pool.QueryRow(ctx, `SELECT status FROM application_interviews WHERE id = $1`, interviewID).Scan(&status); err != nil || status != "cancelled" {
+		t.Fatalf("interview status = %q, %v; want cancelled", status, err)
+	}
+
+	// A freed slot can be taken again, and the new booking is the recruiter's to cancel.
+	st, body = book(first, "Rec", "r@acme.com")
+	expect(st, 201, "book the freed slot", body)
+	var bookingID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM booking_link_bookings WHERE user_id = $1 AND status = 'confirmed'`, owner).Scan(&bookingID); err != nil {
+		t.Fatal(err)
+	}
+	st, body = call(0, "POST", "/booking/"+token+"/bookings/"+strconv.FormatInt(bookingID, 10)+"/cancel",
+		`{"manage_token":"`+h.links.ManageToken(bookingID)+`"}`)
+	expect(st, 200, "the recruiter cancels", body)
+	var kinds int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM user_notifications WHERE user_id = $1 AND kind = 'booking_link_cancelled'`, owner).Scan(&kinds); err != nil || kinds != 1 {
+		t.Fatalf("candidate's cancellation notifications = %d (%v); want 1, for the recruiter's cancel", kinds, err)
 	}
 }

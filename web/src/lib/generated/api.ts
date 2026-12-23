@@ -492,6 +492,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/booking/{token}/bookings/{bookingId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a booking through its link, with the manage token from the confirmation.
+         * @description A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404 when the link does not resolve, or the booking is not this link's, already cancelled or already begun.
+         */
+        post: operations["cancelBookingLinkBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/booking/{token}/slots": {
         parameters: {
             query?: never;
@@ -2885,6 +2905,26 @@ export interface paths {
          * @description Remove one of the caller's own rules.
          */
         delete: operations["deleteAvailabilityEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/booking-links/bookings/{interviewId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel one of the caller's booking-link meetings.
+         * @description Cancel a meeting the caller booked through a link, by the interview it wrote. 404 when it is not theirs, already cancelled or begun.
+         */
+        post: operations["cancelBookingLinkInterview"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7767,6 +7807,10 @@ export interface components {
             /** Format: date-time */
             ends_at: string;
         };
+        BookingLinkCancelBody: {
+            /** @description The manage token the confirmation email's cancellation link carries. */
+            manage_token: string;
+        };
         BookingLinkEnableBody: {
             /** @description The candidate's IANA zone, sent by the browser; the default hours are wall-clock times in it. */
             timezone: string;
@@ -10495,7 +10539,7 @@ export interface components {
          *     `auto_apply_tailor_ready`, which only historical rows carry.
          * @enum {string}
          */
-        NotificationKind: "subscription_digest" | "reminder" | "nudge_follow_up" | "nudge_interview_prep" | "nudge_job_closed" | "nudge_auto_apply_submitted" | "nudge_auto_apply_blocked" | "nudge_auto_apply_failed" | "auto_apply_tailor_ready" | "auto_apply_ready_for_review" | "auto_apply_tailoring_failed" | "buddy_mock_booked" | "buddy_mock_cancelled" | "buddy_mock_reminder" | "buddy_reaction" | "buddy_message" | "buddy_invitation";
+        NotificationKind: "subscription_digest" | "reminder" | "nudge_follow_up" | "nudge_interview_prep" | "nudge_job_closed" | "nudge_auto_apply_submitted" | "nudge_auto_apply_blocked" | "nudge_auto_apply_failed" | "auto_apply_tailor_ready" | "auto_apply_ready_for_review" | "auto_apply_tailoring_failed" | "buddy_mock_booked" | "buddy_mock_cancelled" | "buddy_mock_reminder" | "buddy_reaction" | "buddy_message" | "buddy_invitation" | "booking_link_cancelled";
         NotificationListMeta: {
             /** Format: int64 */
             total: number;
@@ -11268,6 +11312,8 @@ export interface components {
             join_url?: string;
             /** @description suggested, confirmed or cancelled. A cancelled meeting is served. */
             status: string;
+            /** @description calendar_google, booking_link or another source. Only a booking_link meeting can be cancelled from here. */
+            source?: string;
             company_slug: string;
             role_title?: string;
             job_slug?: string;
@@ -13221,6 +13267,49 @@ export interface operations {
         responses: {
             /** @description The request has succeeded and a new resource has been created as a result. */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BookingLinkBooking"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelBookingLinkBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                bookingId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "manage_token": "q7Xf2LmN9pR4sT8vW1yZ3aB6cD0eG5hJ"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BookingLinkCancelBody"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19445,6 +19534,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelBookingLinkInterview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interviewId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BookingLinkBooking"];
+                    };
+                };
             };
             /** @description An unexpected error response. */
             default: {

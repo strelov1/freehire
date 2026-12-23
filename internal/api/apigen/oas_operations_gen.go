@@ -48,6 +48,8 @@ const (
 	BuddyStatusOperation                        OperationName = "BuddyStatus"
 	BuddyUnreactOperation                       OperationName = "BuddyUnreact"
 	CancelAssistantTurnOperation                OperationName = "CancelAssistantTurn"
+	CancelBookingLinkBookingOperation           OperationName = "CancelBookingLinkBooking"
+	CancelBookingLinkInterviewOperation         OperationName = "CancelBookingLinkInterview"
 	CancelSessionOperation                      OperationName = "CancelSession"
 	CancelSupportTurnOperation                  OperationName = "CancelSupportTurn"
 	CatalogHistoryOperation                     OperationName = "CatalogHistory"

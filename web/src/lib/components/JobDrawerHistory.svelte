@@ -6,6 +6,7 @@
   import { timeAgo } from '#lib/utils.js';
   import JobDrawerBookingLink from './JobDrawerBookingLink.svelte';
   import { messages } from './JobDrawer.messages';
+  import CancelInterviewButton from './CancelInterviewButton.svelte';
 
   // The drawer's History tab once its events are loaded: the booking link, the meetings
   // arranged for the application, and its timeline.
@@ -14,11 +15,14 @@
     interviews = [],
     applicationId = null,
     bookingUrl = $bindable(null),
+    oncancelled,
   }: {
     events: TimelineEvent[];
     interviews?: ScheduledInterview[];
     applicationId?: number | null;
     bookingUrl?: string | null;
+    // Reloads the application after a meeting is cancelled here.
+    oncancelled?: () => void;
   } = $props();
 
   const s = $derived(t(messages, locale()));
@@ -44,14 +48,21 @@
     <h3 class="font-medium">{s.bookingLink.meetings}</h3>
     <ul class="flex flex-col gap-1">
       {#each interviews as iv (iv.id)}
+        {@const cancellable =
+          iv.source === 'booking_link' && iv.status === 'confirmed' && Date.parse(iv.starts_at) > Date.now()}
         <li
-          class="flex flex-col sm:flex-row sm:justify-between sm:gap-3"
+          class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
           class:line-through={iv.status === 'cancelled'}
         >
           <span class="min-w-0">{iv.title || iv.company_slug}</span>
-          <time datetime={iv.starts_at} class="text-xs text-muted-foreground sm:whitespace-nowrap"
-            >{when(iv.starts_at)}</time
-          >
+          <span class="flex items-center gap-3 sm:shrink-0">
+            <time datetime={iv.starts_at} class="text-xs text-muted-foreground sm:whitespace-nowrap"
+              >{when(iv.starts_at)}</time
+            >
+            {#if cancellable && oncancelled}
+              <CancelInterviewButton interviewId={iv.id} {oncancelled} />
+            {/if}
+          </span>
         </li>
       {/each}
     </ul>

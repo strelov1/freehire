@@ -367,6 +367,31 @@ Book one of a link's slots. A taken or no longer offered slot is 409 `slot_unava
 curl -X POST "https://freehire.me/api/v1/booking/<token>/bookings" -H 'Content-Type: application/json' -d '{"starts_at":"2026-12-01T09:00:00Z","name":"Jane Recruiter","email":"jane@example.com"}'
 ```
 
+### `POST /booking/{token}/bookings/{bookingId}/cancel`
+
+**Auth:** Public
+
+Cancel a booking through its link, with the manage token from the confirmation.
+
+A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404 when the link does not resolve, or the booking is not this link's, already cancelled or already begun.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `token` | string | yes |  |
+| `bookingId` | integer (int64) | yes |  |
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `manage_token` | string | yes | The manage token the confirmation email's cancellation link carries. |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/booking/<token>/bookings/<bookingId>/cancel" -H 'Content-Type: application/json' -d '{"manage_token":"q7Xf2LmN9pR4sT8vW1yZ3aB6cD0eG5hJ"}'
+```
+
 ### `GET /booking/{token}/slots`
 
 **Auth:** Public

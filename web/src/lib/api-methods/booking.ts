@@ -37,5 +37,26 @@ export function bookingApi({ request, requestData }: Http) {
     );
   }
 
-  return { enableBookingLink, getBookingSlots, bookBookingSlot };
+  /** Cancel one of the caller's booking-link meetings, by the interview it wrote.
+   *  404 when it is not theirs, already cancelled or begun. */
+  async function cancelBookingLinkInterview(interviewId: number): Promise<BookingLinkBooking> {
+    return requestData<BookingLinkBooking>(`/api/v1/me/booking-links/bookings/${interviewId}/cancel`, {
+      method: 'POST',
+    });
+  }
+
+  /** A recruiter cancels from the link in their confirmation: 403 when the manage token
+   *  is wrong, 404 when the link does not resolve. */
+  async function cancelBookingLinkBooking(
+    token: string,
+    bookingId: number,
+    manageToken: string,
+  ): Promise<BookingLinkBooking> {
+    return requestData<BookingLinkBooking>(
+      `/api/v1/booking/${encodeURIComponent(token)}/bookings/${bookingId}/cancel`,
+      jsonBody('POST', { manage_token: manageToken } satisfies Schemas['BookingLinkCancelBody']),
+    );
+  }
+
+  return { enableBookingLink, getBookingSlots, bookBookingSlot, cancelBookingLinkInterview, cancelBookingLinkBooking };
 }

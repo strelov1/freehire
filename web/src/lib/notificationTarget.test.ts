@@ -102,6 +102,10 @@ describe('notificationTarget', () => {
     }
   });
 
+  it('sends a recruiter cancellation to the interviews page', () => {
+    expect(notificationTarget({ kind: 'booking_link_cancelled', public_slug: null })).toEqual({ kind: 'interviews' });
+  });
+
   // A reaction opens the feed it was given in; a buddy message or invitation opens the chats.
   it('sends a buddy reaction to the feed and a buddy message to the chats', () => {
     expect(notificationTarget({ kind: 'buddy_reaction', public_slug: null })).toEqual({ kind: 'buddies' });
