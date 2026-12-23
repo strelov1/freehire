@@ -51,6 +51,29 @@ func TestPrepareLinkedInPreservesTheNativeApplicationGate(t *testing.T) {
 	}
 }
 
+func TestLinkedInSearchViewLinkResolvesLikeThePostingLink(t *testing.T) {
+	j := sources.Job{ExternalID: "123", URL: "https://www.linkedin.com/jobs/view/123/", Title: "Java Engineer", Company: "Gist Limited", Description: "Build Java services", ApplyMethod: sources.ApplyOnSite}
+	im := &Importer{ingest: map[string]sources.Source{"linkedin": linkedInTestSource{posting: j}}}
+	for _, raw := range []string{
+		"https://www.linkedin.com/jobs/search/?currentJobId=123&keywords=java",
+		"https://de.linkedin.com/jobs/collections/recommended/?currentJobId=123",
+	} {
+		t.Run(raw, func(t *testing.T) {
+			resolved, ok, err := im.Resolve(context.Background(), raw, Board{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !ok || resolved.Source != "linkedin" || resolved.Job.ExternalID != "123" {
+				t.Fatalf("resolved=%+v ok=%v", resolved, ok)
+			}
+		})
+	}
+
+	if _, err := im.PrepareLinkedIn(context.Background(), "https://www.linkedin.com/feed/?currentJobId=123"); err == nil {
+		t.Fatal("a link outside /jobs/ must stay refused")
+	}
+}
+
 func TestPrepareLinkedInResolvesExternalPostingUnderItsATS(t *testing.T) {
 	const raw = "https://gistworld.mua.hrdepartment.com/hrsmart/ats/Posting/view/3735"
 	j := sources.Job{ExternalID: "123", Title: "Java Engineer", Company: "Gist Limited", Description: "Build Java services", ApplyMethod: sources.ApplyExternal, ExternalApplyURL: raw}
