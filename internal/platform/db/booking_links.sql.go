@@ -563,6 +563,19 @@ func (q *Queries) RecordBookingLinkNotice(ctx context.Context, arg RecordBooking
 	return result.RowsAffected(), nil
 }
 
+const requeueBookingCalendarCancellation = `-- name: RequeueBookingCalendarCancellation :exec
+UPDATE booking_link_bookings
+SET calendar_cancel_at = now()
+WHERE id = $1 AND status = 'cancelled' AND calendar_event_key IS NOT NULL
+`
+
+// An invitation worker that outlived its lease may create the event after the removal ran and
+// found nothing. A confirmed booking matches no row, so its event stands.
+func (q *Queries) RequeueBookingCalendarCancellation(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, requeueBookingCalendarCancellation, id)
+	return err
+}
+
 const setBookingLinkTokenHash = `-- name: SetBookingLinkTokenHash :exec
 UPDATE booking_links SET token_hash = $1 WHERE id = $2
 `

@@ -33,6 +33,13 @@ matchesAny(finding.secret, [
   `^fh_live_abc123$`,
 ]) ||
 
+// Invented tokens in the booking-link API examples (typespec/booking-links.tsp and the
+// documents generated from it).
+matchesAny(finding.secret, [
+  `^k3Jt8QxZ0mVbN7cR2wYhF5sL9pD4nG6aT1uEiAo$`,
+  `^q7Xf2LmN9pR4sT8vW1yZ3aB6cD0eG5hJ$`,
+]) ||
+
 // logo.dev publishable key, history only. It was a `pk_` token — the kind designed to ship to a
 // browser — and the code no longer carries it: company logos now go through our own
 // logo.freehire.me proxy, which holds the credential server-side. Kept because the finding is

@@ -366,7 +366,9 @@ func TestACancellationWaitsForAnInvitationInFlight(t *testing.T) {
 	}
 
 	// The invitation worker claims the booking, and is now on the wire to Google.
-	if _, ok, err := bookinglink.NewInvitationQueries(db.New(pool), 0, "").Claim(ctx); err != nil || !ok {
+	invitations := bookinglink.NewInvitationQueries(db.New(pool), 0, "")
+	invitation, ok, err := invitations.Claim(ctx)
+	if err != nil || !ok {
 		t.Fatalf("claiming the invitation = %v, %v; want one", ok, err)
 	}
 	if _, err := svc.Cancel(ctx, bookinglink.CancelInput{UserID: user, InterviewID: interviewIDOf(t, pool, app, bookingID)}); err != nil {
@@ -386,5 +388,18 @@ func TestACancellationWaitsForAnInvitationInFlight(t *testing.T) {
 	}
 	if claim.BookingID != bookingID {
 		t.Fatalf("claim = %+v; want this booking's", claim)
+	}
+
+	// The removal found nothing and is done; the stalled invitation then creates the event.
+	// Its record matches no confirmed booking and queues the removal again.
+	notices := bookinglink.NewNoticeQueries(db.New(pool))
+	if err := notices.RecordCancellation(ctx, claim); err != nil {
+		t.Fatal(err)
+	}
+	if err := invitations.Record(ctx, invitation, "https://meet.google.com/abc"); !errors.Is(err, bookinglink.ErrNoLongerPending) {
+		t.Fatalf("recording a cancelled booking's invitation = %v; want ErrNoLongerPending", err)
+	}
+	if late, ok, err := notices.ClaimCancellation(ctx); err != nil || !ok || late.BookingID != bookingID {
+		t.Fatalf("claiming the late event's removal = %+v, %v, %v; want this booking's", late, ok, err)
 	}
 }

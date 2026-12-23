@@ -179,6 +179,13 @@ UPDATE booking_link_bookings
 SET calendar_cancel_at = NULL
 WHERE id = sqlc.arg(id) AND status = 'cancelled';
 
+-- name: RequeueBookingCalendarCancellation :exec
+-- An invitation worker that outlived its lease may create the event after the removal ran and
+-- found nothing. A confirmed booking matches no row, so its event stands.
+UPDATE booking_link_bookings
+SET calendar_cancel_at = now()
+WHERE id = sqlc.arg(id) AND status = 'cancelled' AND calendar_event_key IS NOT NULL;
+
 -- name: ClaimBookingCalendarInvitation :one
 -- Claim one at a time so the lease covers the Google call rather than a whole batch.
 -- A claimed row remains due for retry until the invitation is recorded.

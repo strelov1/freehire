@@ -35,7 +35,8 @@ type InvitationSender interface {
 // ErrNoLongerPending is Record's answer when the booking is no longer confirmed, or its
 // invitation was already recorded by a worker whose lease outlived this one's. Either way
 // there is nothing for this claim to write: the first is the cancellation worker's to
-// remove, by the booking's event key, and the second is already done.
+// remove, by the booking's event key (Record queues it again, in case that worker already
+// looked), and the second is already done.
 var ErrNoLongerPending = errors.New("booking invitation no longer pending")
 
 // RunInvitations delivers due calendar invitations. A failed call leaves the claim
@@ -104,13 +105,16 @@ func (s *InvitationQueries) Record(ctx context.Context, in Invitation, meetURL s
 	updated, err := s.q.RecordBookingCalendarInvitation(ctx, db.RecordBookingCalendarInvitationParams{
 		BookingID: in.BookingID, ProviderEventID: in.Event.ID, JoinUrl: meetURL,
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
+	if err != nil {
+		return err
+	}
+	if updated != 1 {
+		if err := s.q.RequeueBookingCalendarCancellation(ctx, in.BookingID); err != nil {
+			return fmt.Errorf("queueing removal of a late event: %w", err)
+		}
 		return ErrNoLongerPending
 	}
-	if err == nil && updated != 1 {
-		return ErrNoLongerPending
-	}
-	return err
+	return nil
 }
 
 func (c *GoogleCalendar) Invite(ctx context.Context, in Invitation) (string, error) {

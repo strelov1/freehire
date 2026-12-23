@@ -173,11 +173,14 @@ function optInPostHog(sdk: PostHog): void {
 
 // A booking link's path segment is its token, a credential for booking someone's time.
 const BOOKING_TOKEN = /\/booking\/[^/?#]+/g;
+// The cancel link in a confirmation also carries a manage token, in `m`.
+const BOOKING_MANAGE_TOKEN = /([?&]m=)[^&#]*/g;
 const URL_PROPERTIES = ['$current_url', '$pathname', '$referrer', '$initial_current_url', '$initial_referrer'];
 
-/** Rewrites any /booking/<token> in a URL to /booking/:token. */
+/** Rewrites any /booking/<token> in a URL to /booking/:token, and its manage token to :token. */
 export function redactBookingToken(url: string): string {
-  return url.replace(BOOKING_TOKEN, '/booking/:token');
+  if (!url.includes('/booking/')) return url;
+  return url.replace(BOOKING_TOKEN, '/booking/:token').replace(BOOKING_MANAGE_TOKEN, '$1:token');
 }
 
 type PersonProps = { $set?: Record<string, unknown>; $set_once?: Record<string, unknown> };

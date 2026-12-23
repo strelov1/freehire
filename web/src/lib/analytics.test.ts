@@ -402,5 +402,12 @@ describe('redactBookingToken', () => {
     );
     expect(redactBookingToken('/booking/abc')).toBe('/booking/:token');
     expect(redactBookingToken('https://freehire.me/jobs/x')).toBe('https://freehire.me/jobs/x');
+    expect(redactBookingToken('https://freehire.me/jobs?m=1')).toBe('https://freehire.me/jobs?m=1');
+  });
+
+  it('replaces the manage token a cancel link carries', () => {
+    expect(redactBookingToken('https://freehire.me/booking/abc/cancel?b=7&m=s3cr_et-x#top')).toBe(
+      'https://freehire.me/booking/:token/cancel?b=7&m=:token#top',
+    );
   });
 });

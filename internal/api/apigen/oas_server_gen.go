@@ -218,8 +218,9 @@ type Handler interface {
 	CancelAssistantTurn(ctx context.Context, params CancelAssistantTurnParams) error
 	// CancelBookingLinkBooking implements cancelBookingLinkBooking operation.
 	//
-	// A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong or the
-	// booking is not this link's, so neither is told apart; 404 when the link does not resolve.
+	// A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404
+	// when the link does not resolve, or the booking is not this link's, already cancelled or already
+	// begun.
 	//
 	// POST /booking/{token}/bookings/{bookingId}/cancel
 	CancelBookingLinkBooking(ctx context.Context, req *BookingLinkCancelBody, params CancelBookingLinkBookingParams) (*CancelBookingLinkBookingOK, error)
