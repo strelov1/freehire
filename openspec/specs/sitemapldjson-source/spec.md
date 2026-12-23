@@ -5,13 +5,14 @@
 The sitemap JSON-LD adapter. One board is one sitemap URL (plain XML or a gzip body). The
 board region is an optional URL filter. Matching pages are read for a schema.org JobPosting.
 Already-stored URLs are refreshed without a fetch. New pages are hydrated up to a fixed cap.
-Pages with no JobPosting are skipped. A failed child sitemap fails the board.
+Pages with no JobPosting are skipped. A failed child sitemap fails the board. A posting that
+leaves the sitemap is closed.
 
 ## Requirements
 
 ### Requirement: A board is one sitemap URL
 
-The system SHALL register provider `sitemapldjson` in `sources.All` as a hydrating source that does not claim a full board listing. The board value MUST be an absolute http or https URL. Any other board value MUST fail the crawl before any page is fetched.
+The system SHALL register provider `sitemapldjson` in `sources.All` as a hydrating source that claims a full board listing, and MUST NOT claim that an empty listing is an empty board. The board value MUST be an absolute http or https URL. Any other board value MUST fail the crawl before any page is fetched.
 
 #### Scenario: A non-URL board is refused
 
@@ -21,11 +22,11 @@ The system SHALL register provider `sitemapldjson` in `sources.All` as a hydrati
 #### Scenario: The provider is hydrating
 
 - **WHEN** the provider is looked up in `sources.All`
-- **THEN** it implements the hydrating fetch and does not implement `fullBoardListing`
+- **THEN** it implements the hydrating fetch and `fullBoardListing`, and does not implement `emptyBoardListing`
 
 ### Requirement: Sitemap documents include gzip files and indexes
 
-The system SHALL read a sitemap body that is XML or gzip (bytes starting with gzip magic `1f 8b`), including after a UTF-8 BOM. A sitemap index MUST be walked for its child sitemaps. A child that cannot be fetched or is not a `urlset` or `sitemapindex` MUST fail the whole board. An empty valid `urlset` MUST succeed with no jobs. The walk MUST refuse more than 1000 sitemap documents or an index nested past depth 3.
+The system SHALL read a sitemap body that is XML or gzip (bytes starting with gzip magic `1f 8b`), including after a UTF-8 BOM. A sitemap index MUST be walked for its child sitemaps. A child that cannot be fetched, is not a `urlset` or `sitemapindex`, or whose loc is not an http(s) URL MUST fail the whole board. An empty valid `urlset` MUST succeed with no jobs. The walk MUST refuse more than 1000 sitemap documents or an index nested past depth 3.
 
 #### Scenario: A gzip child of an index yields its jobs
 
@@ -35,6 +36,11 @@ The system SHALL read a sitemap body that is XML or gzip (bytes starting with gz
 #### Scenario: A failed child fails the board
 
 - **WHEN** a child sitemap cannot be fetched
+- **THEN** the crawl returns an error
+
+#### Scenario: A child that names no document fails the board
+
+- **WHEN** an index lists a child whose loc is empty or not an http(s) URL
 - **THEN** the crawl returns an error
 
 #### Scenario: HTML is not a sitemap
@@ -58,7 +64,7 @@ The system SHALL keep a sitemap loc only when it matches the board region. An em
 
 ### Requirement: New pages are hydrated up to a cap; seen pages are not fetched
 
-The system SHALL return an already-stored external id as a seen refresh and MUST NOT fetch its HTML. HTML fetches MUST run only for new URLs, at most 200 per board per run, after shuffling the new set. A fetch error on a new URL MUST omit that page so a later run can retry it. A page with no `JobPosting`, or with no title, or with no company, MUST be omitted and MUST NOT be recorded as unreadable.
+The system SHALL return an already-stored external id as a seen refresh and MUST NOT fetch its HTML. HTML fetches MUST run only for new URLs, at most 200 per board per run, after shuffling the new set. A new URL past the cap, and one whose fetch got no answer, MUST be returned as deferred under the external id a read would store, so a later run can retry it and a stored posting due for a re-read still counts as listed. A page the site answers 404 or 410 for, and a page with no `JobPosting`, no title or no company, MUST be omitted and MUST NOT be recorded as unreadable.
 
 #### Scenario: A seen URL is not fetched
 
@@ -68,7 +74,21 @@ The system SHALL return an already-stored external id as a seen refresh and MUST
 #### Scenario: New fetches stop at the cap
 
 - **WHEN** the sitemap lists more new URLs than the cap
-- **THEN** the crawl fetches at most that many new pages
+- **THEN** the crawl fetches at most that many new pages and returns the rest as deferred
+
+#### Scenario: A page that gives no answer is deferred
+
+- **WHEN** a new page answers 403 while another new page is read
+- **THEN** the crawl succeeds and returns the refused page as deferred
+
+### Requirement: A posting that leaves the sitemap is closed
+
+A finished crawl reads the whole sitemap, so the board-scoped sweep SHALL close a stored posting of that board that no crawl has listed for the sweep window, whether or not its employer still has other postings there. A board whose sitemap names only its newest postings MUST NOT be added.
+
+#### Scenario: An employer's last posting leaves the sitemap
+
+- **WHEN** the sitemap stops listing the only posting of an employer and the sweep window passes
+- **THEN** the posting is closed as unseen
 
 ### Requirement: A JobPosting maps onto a catalogue job
 
