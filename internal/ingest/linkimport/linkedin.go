@@ -42,6 +42,7 @@ func linkedInURL(raw string) bool {
 // applications may become LinkedIn jobs; other discoveries need their native ATS.
 func (im *Importer) PrepareLinkedIn(ctx context.Context, raw string) (LinkedInResolution, error) {
 	var out LinkedInResolution
+	raw = sources.CanonicalPostingURL(raw)
 	id := sources.LinkedInPostingID(raw)
 	if id == "" {
 		return out, fmt.Errorf("invalid LinkedIn posting URL")
