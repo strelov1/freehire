@@ -1,10 +1,10 @@
 //go:build integration
 
-// Integration test for PropagateCollectionsToJobsBatch: a company's curated-collection
-// set is denormalized onto its jobs (matched by company_slug), an untagged
-// company's jobs stay empty, and re-running is idempotent. This is SQL behavior
-// (UPDATE ... FROM with an IS DISTINCT FROM guard), so it runs against a real
-// Postgres. Run with: go test -tags=integration ./internal/platform/db/
+// Integration tests for jobs.collections, the copy of the company's curated-collection set that a
+// posting carries: triggers take it when the posting is written, moves or reopens (migration
+// 0356), and cmd/import-collections brings open postings in line after a company's set changed.
+// Both are SQL behavior, so they run against a real Postgres.
+// Run with: go test -tags=integration ./internal/platform/db/
 package db
 
 import (
@@ -12,6 +12,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -74,59 +75,151 @@ func jobCollections(t *testing.T, pool *pgxpool.Pool, externalID string) []strin
 	return got
 }
 
-func TestPropagateCollectionsToJobsBatch(t *testing.T) {
+func retagCompany(t *testing.T, pool *pgxpool.Pool, slug string, collections ...string) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE companies SET collections = COALESCE($2::text[], '{}') WHERE slug = $1`, slug, collections); err != nil {
+		t.Fatalf("tag company %q: %v", slug, err)
+	}
+}
+
+func TestAPostingTakesTheTagsOfItsCompany(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
-
-	if _, err := pool.Exec(ctx, "TRUNCATE jobs, companies RESTART IDENTITY CASCADE"); err != nil {
-		t.Fatalf("truncate: %v", err)
-	}
-
+	truncate(t, pool)
 	insertCompanyWithCollections(t, pool, "stripe", "Stripe", []string{"yc", "bigtech"})
-	insertCompanyWithCollections(t, pool, "acme", "Acme", []string{})
-	insertJobForCompany(t, pool, "j-stripe-1", "stripe")
-	insertJobForCompany(t, pool, "j-acme", "acme")
-	insertJobForCompany(t, pool, "j-stripe-2", "stripe")
 
-	// A batch of one walks the keyset: each batch takes the next diverging job past
-	// the cursor, and acme's job (its empty set already matches) is never a batch.
-	var after, total int64
-	for batches := 0; ; batches++ {
-		if batches > 3 {
-			t.Fatal("propagation did not converge")
+	crawl := func(p UpsertJobParams) {
+		t.Helper()
+		if _, err := ingestUpsert(ctx, q, p); err != nil {
+			t.Fatal(err)
 		}
-		got, err := q.PropagateCollectionsToJobsBatch(ctx, PropagateCollectionsToJobsBatchParams{AfterID: after, BatchSize: 1})
+	}
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	want := func(when, externalID string, collections ...string) {
+		t.Helper()
+		if got := jobCollections(t, pool, externalID); !slices.Equal(got, collections) {
+			t.Errorf("%s: %s carries %v, want %v", when, externalID, got, collections)
+		}
+	}
+
+	stripe := ingestParams("stripe:1", "Backend Engineer")
+	stripe.Company, stripe.CompanySlug = "Stripe", "stripe"
+	crawl(stripe)
+	want("crawled from a tagged company", "stripe:1", "yc", "bigtech")
+	crawl(ingestParams("acme:1", "Backend Engineer"))
+	want("crawled from a company nobody tagged", "acme:1")
+
+	exec(`UPDATE jobs SET company_slug = 'stripe' WHERE external_id = 'acme:1'`)
+	want("moved to a tagged company", "acme:1", "yc", "bigtech")
+	exec(`UPDATE jobs SET company_slug = 'acme' WHERE external_id = 'acme:1'`)
+	want("moved back", "acme:1")
+
+	// The weekly pass leaves closed postings alone, so a reopened one has to take the set it missed.
+	exec(`UPDATE jobs SET closed_at = now() WHERE external_id = 'stripe:1'`)
+	retagCompany(t, pool, "stripe", "yc")
+	want("closed", "stripe:1", "yc", "bigtech")
+	crawl(stripe)
+	want("reopened", "stripe:1", "yc")
+}
+
+func TestCopyCompanyCollectionsToJobs(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+	truncate(t, pool)
+	names := func(sql string, args ...any) []string {
+		t.Helper()
+		rows, err := pool.Query(ctx, sql, args...)
 		if err != nil {
-			t.Fatalf("PropagateCollectionsToJobsBatch: %v", err)
+			t.Fatal(err)
 		}
-		if got.Updated == 0 {
-			break
+		got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
 		}
-		if got.LastID <= after {
-			t.Fatalf("cursor did not advance: %d -> %d", after, got.LastID)
-		}
-		after, total = got.LastID, total+got.Updated
-	}
-	if total != 2 {
-		t.Errorf("jobs updated = %d, want 2", total)
+		return got
 	}
 
-	for _, id := range []string{"j-stripe-1", "j-stripe-2"} {
-		if got := jobCollections(t, pool, id); !slices.Equal(got, []string{"yc", "bigtech"}) {
-			t.Errorf("%s collections = %v, want [yc bigtech]", id, got)
+	// Every posting is written before its company's set changes, or it would carry the new one.
+	insertCompanyWithCollections(t, pool, "stripe", "Stripe", []string{})
+	insertCompanyWithCollections(t, pool, "globex", "Globex", []string{"yc"})
+	insertCompanyWithCollections(t, pool, "initech", "Initech", []string{"yc"})
+	insertJobForCompany(t, pool, "globex-1", "globex")
+	insertJobForCompany(t, pool, "initech-1", "initech")
+	insertJobForCompany(t, pool, "stripe-1", "stripe")
+	insertJobForCompany(t, pool, "stripe-copy", "stripe")
+	insertJobForCompany(t, pool, "stripe-late", "stripe")
+	insertJobForCompany(t, pool, "stripe-closed", "stripe")
+	insertUnsearchableJob(t, pool, "stripe-private", "stripe", "private")
+	for _, stmt := range []string{
+		`UPDATE jobs SET duplicate_of_role = (SELECT id FROM jobs WHERE external_id = 'stripe-1') WHERE external_id = 'stripe-copy'`,
+		`UPDATE jobs SET closed_at = now() WHERE external_id = 'stripe-closed'`,
+		// A drain wave has already claimed stripe-1, so it read the posting without the new set.
+		`DELETE FROM search_outbox`,
+		`INSERT INTO search_outbox (job_id, claimed_at) SELECT id, now() FROM jobs WHERE external_id = 'stripe-1'`,
+	} {
+		if _, err := pool.Exec(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
 		}
 	}
-	if got := jobCollections(t, pool, "j-acme"); len(got) != 0 {
-		t.Errorf("acme job collections = %v, want empty", got)
+	var claimed int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM search_outbox`).Scan(&claimed); err != nil {
+		t.Fatal(err)
 	}
+	retagCompany(t, pool, "stripe", "yc", "bigtech")
+	retagCompany(t, pool, "globex")
 
-	// Idempotent: a fresh pass from the start finds nothing to change.
-	got, err := q.PropagateCollectionsToJobsBatch(ctx, PropagateCollectionsToJobsBatchParams{AfterID: 0, BatchSize: 100})
+	ids, err := q.ListJobsWithOutdatedCollections(ctx)
 	if err != nil {
-		t.Fatalf("PropagateCollectionsToJobsBatch (2nd pass): %v", err)
+		t.Fatal(err)
 	}
-	if got.Updated != 0 {
-		t.Errorf("2nd pass updated = %d, want 0 (idempotent)", got.Updated)
+	got := names(`SELECT j.external_id FROM unnest($1::bigint[]) WITH ORDINALITY u(id, n) JOIN jobs j USING (id) ORDER BY n`, ids)
+	if want := []string{"globex-1", "stripe-1", "stripe-copy", "stripe-late"}; !slices.Equal(got, want) {
+		t.Fatalf("outdated postings: %v, want %v", got, want)
+	}
+
+	// One of them closes between the read and the update.
+	if _, err := pool.Exec(ctx, `UPDATE jobs SET closed_at = now() WHERE external_id = 'stripe-late'`); err != nil {
+		t.Fatal(err)
+	}
+	const lastWrite = `SELECT max(updated_at)::text FROM jobs`
+	before := names(lastWrite)
+	if n, err := q.CopyCompanyCollectionsToJobs(ctx, ids); err != nil || n != 3 {
+		t.Fatalf("updated %d postings (%v), want 3", n, err)
+	}
+	for externalID, want := range map[string][]string{
+		"stripe-1": {"yc", "bigtech"}, "stripe-copy": {"yc", "bigtech"}, "globex-1": {}, "initech-1": {"yc"},
+		"stripe-late": {}, "stripe-closed": {}, "stripe-private": {},
+	} {
+		if got := jobCollections(t, pool, externalID); !slices.Equal(got, want) {
+			t.Errorf("%s carries %v, want %v", externalID, got, want)
+		}
+	}
+	if after := names(lastWrite); !slices.Equal(after, before) {
+		t.Errorf("updated_at moved from %v to %v: the sitemap would announce every tagged page as changed", before, after)
+	}
+
+	// Search is told about every changed posting it lists. The copy is not one of them.
+	const queued = `SELECT j.external_id FROM search_outbox o JOIN jobs j ON j.id = o.job_id ORDER BY 1`
+	if got, want := names(queued), []string{"globex-1", "stripe-1"}; !slices.Equal(got, want) {
+		t.Errorf("queued for search: %v, want %v", got, want)
+	}
+	// The wave in flight completes the entry it claimed. The posting's new one must survive that.
+	if err := q.DeleteSearchOutboxEntries(ctx, []int64{claimed}); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(queued); len(got) != 2 {
+		t.Errorf("queued once the claimed entry is completed: %v, want both", got)
+	}
+
+	if ids, err = q.ListJobsWithOutdatedCollections(ctx); err != nil || len(ids) != 0 {
+		t.Errorf("%d postings still outdated (%v)", len(ids), err)
 	}
 }
