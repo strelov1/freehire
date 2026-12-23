@@ -15,12 +15,12 @@ Ukrainian: «вакансія» and «вакансия» differ by a single lett
 letter is a different letter entirely — not a spelling variant. So a post that opened
 with «Шукаємо Golang розробника» was set aside before anyone looked at it.
 
-**Seven Ukrainian channels are now crawled** — two recruiter boards and five DOU
+*Seven Ukrainian channels are now crawled* — two recruiter boards and five DOU
 verticals covering DevOps, QA, frontend, gamedev and junior roles. On one of them the
 filter had been letting through three posts in eighteen; it now lets through nine. On
 another it had been letting through none at all.
 
-The second half was geography. **Lviv, Kharkiv, Dnipro, Odesa** and the other regional
+The second half was geography. *Lviv, Kharkiv, Dnipro, Odesa* and the other regional
 centres used to arrive as a city name with no country attached, which meant a job in
 Lviv was missing from the Ukraine filter and from Europe — you could only find it by
 typing the city. They now carry both.

@@ -14,7 +14,7 @@ optional — pick a reason and send, or add a line if there is something we woul
 guess. The Telegram contact field is gone.
 
 "No response — applied but never heard back" now works differently from the rest.
-Instead of a text box, it asks one thing: **when did you apply?** That date is what
+Instead of a text box, it asks one thing: *when did you apply?* That date is what
 makes the report useful to anyone other than us. Without it, "nobody answered me"
 cannot be told apart from "I applied on Tuesday", and there was nothing we could do
 with it beyond reading it.

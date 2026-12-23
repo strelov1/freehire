@@ -10,7 +10,7 @@ tags:
 draft: false
 ---
 
-Clicking **Tailor CV** used to jump straight into the tailoring workspace. It now shows a
+Clicking *Tailor CV* used to jump straight into the tailoring workspace. It now shows a
 quick check first: which of the job's required skills your profile already covers, which
 are missing, and whether anything about the role — location, work mode, work authorization —
 doesn't line up with your profile.
@@ -21,5 +21,5 @@ your own profile might already flag. If everything lines up, the check says so a
 of the way. If it doesn't, you can still tailor anyway — nothing is blocked, you just see it
 first.
 
-This shows up everywhere **Tailor CV** does: the job page, your applications list, and the
+This shows up everywhere *Tailor CV* does: the job page, your applications list, and the
 [browser extension](/extension)'s side panel.

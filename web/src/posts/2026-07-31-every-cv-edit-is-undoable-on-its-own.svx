@@ -13,7 +13,7 @@ Two hands edit a tailored CV: yours and the assistant's. Until now you could see
 nothing else. If the assistant rewrote eleven bullets and you disliked one of them, the only way
 back was to undo the whole run — losing the ten you were happy with.
 
-The [tailoring workspace](/features/tailor) has a **History** tab. Every change to the CV is an
+The [tailoring workspace](/features/tailor) has a *History* tab. Every change to the CV is an
 entry: who made it, when, what it changed, and a button that reverses that one edit and leaves the
 rest alone. Hovering an entry underlines what it touched in the live preview, so "what did it
 actually change" is answered by looking at the page rather than by reading a description of it.

@@ -15,7 +15,7 @@ pages in the catalogue at once. Some companies do the opposite — they install 
 on their own server, on their own domain, and answer to nobody's directory. There is no
 list of them anywhere. Until now their vacancies were simply outside our reach.
 
-**We now read those portals too.** The first batch is 251 vacancies from nine employers
+*We now read those portals too.* The first batch is 251 vacancies from nine employers
 running OpenCATS, an open-source hiring system: security work at
 [G4S](/companies/g4s), telecom and network engineering at
 [Indovision Services](/companies/indovision-services-pvt-ltd), development roles at

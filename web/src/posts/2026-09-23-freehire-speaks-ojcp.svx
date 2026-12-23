@@ -14,7 +14,7 @@ If you ask an AI assistant to find you a job today, it mostly scrapes. It loads
 pages built for human eyes and guesses at what's a salary and what's a footer.
 That's why the answers are often stale, or quietly wrong.
 
-freehire now supports **[OJCP](https://spec.ojcp.dev/)** — the Open Job Context
+freehire now supports *[OJCP](https://spec.ojcp.dev/)* — the Open Job Context
 Protocol, a draft open standard for how an agent asks a job board for jobs
 directly. An agent reads one file at
 [/.well-known/ojcp.json](https://freehire.me/.well-known/ojcp.json), learns what
@@ -23,10 +23,10 @@ specifically — that's the whole point of a standard.
 
 Three things an agent can do:
 
-- **Search the catalogue** — the same postings you see on the site, narrowed by
+- *Search the catalogue* — the same postings you see on the site, narrowed by
   location, salary, employment type, seniority and how recently they went up
-- **Pull one posting in full** — description, salary, skills, how to apply
-- **Ask about an employer** — who they are, what they're hiring for
+- *Pull one posting in full* — description, salary, skills, how to apply
+- *Ask about an employer* — who they are, what they're hiring for
 
 The standard defines fewer filters than the site has, so the finer ones —
 category, skills, hybrid versus on-site, the eligibility gates — are not reachable

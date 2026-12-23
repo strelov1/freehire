@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
-import { svelteOptions } from './svelte.options.ts';
+import { markdownPlugin, svelteOptions } from './svelte.options.ts';
 
 // A standalone vitest config (not the SvelteKit vite.config), split into two
 // projects with nothing in common — same shape as design-system/vitest.config.ts.
@@ -66,7 +66,7 @@ export default defineConfig({
       },
       {
         resolve: { alias: appStubAlias, conditions: ['browser'] },
-        plugins: [svelte(svelteOptions)],
+        plugins: [markdownPlugin(), svelte(svelteOptions)],
         test: {
           name: 'components',
           environment: 'jsdom',

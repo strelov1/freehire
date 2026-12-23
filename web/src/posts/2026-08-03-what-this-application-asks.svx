@@ -30,9 +30,9 @@ What this application asks                                        Greenhouse
 ```
 
 Those are the employer's own questions, as they wrote them, read straight off the
-application form. The word on the right is the shape of the answer — **written answer**
-for the ones that want a paragraph, **choose one**, **choose any**, **yes / no**,
-**upload**. That word is the whole difference between a question worth a minute and one
+application form. The word on the right is the shape of the answer — *written answer*
+for the ones that want a paragraph, *choose one*, *choose any*, *yes / no*,
+*upload*. That word is the whole difference between a question worth a minute and one
 worth twenty.
 
 ## What we found looking at a hundred thousand of them

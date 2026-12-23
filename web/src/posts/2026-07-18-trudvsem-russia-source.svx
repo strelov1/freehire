@@ -9,7 +9,7 @@ tags:
 draft: false
 ---
 
-The catalogue now includes **Trudvsem** — the job board of «Работа России», the
+The catalogue now includes *Trudvsem* — the job board of «Работа России», the
 Russian federal employment service, published as open government data.
 
 Each posting comes straight from the hiring employer and carries its own company,

@@ -101,21 +101,21 @@ a posting has been up and how often it was posted again.
 
 ## Questions people ask
 
-**Is every job on freehire posted by the employer?** No. On 18 December 2026, 50.6% of the
+*Is every job on freehire posted by the employer?* No. On 18 December 2026, 50.6% of the
 open tech postings came straight from employers' own systems and 48.6% from job boards.
 Every job page names its source.
 
-**Does freehire remove agency and recruiter postings?** No. It shows where each posting was
+*Does freehire remove agency and recruiter postings?* No. It shows where each posting was
 read, lets you keep only postings from employers' own systems, and records postings that say
 a recruiter publishes them for a client.
 
-**Why list job-board postings at all?** A company may post a role only on a job board, and
+*Why list job-board postings at all?* A company may post a role only on a job board, and
 freehire would rather show it with its source than hide it. When the same role is also on
 the employer's ATS, search shows the employer's posting.
 
-**Which sources does freehire read?** The [sources page](/sources) lists every source, what
+*Which sources does freehire read?* The [sources page](/sources) lists every source, what
 kind it is and how many open jobs it carries.
 
-**Can I use the same filter in the API?** Yes. `source_type=ats,company` returns only
+*Can I use the same filter in the API?* Yes. `source_type=ats,company` returns only
 postings read from employers' own systems, and `via_recruiter=false` drops postings that say
 a recruiter published them for a client.
