@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"path"
 	"strings"
 	"syscall"
 	"time"
@@ -20,17 +21,20 @@ import (
 // rebuilt into a 160 GiB file.
 const rebuildFactor = 1.4
 
-// exporterTimeout bounds the one read of the Meilisearch host's metrics.
-const exporterTimeout = 10 * time.Second
+// guardTimeout bounds the guard's two reads together. The run already holds the heavy-index lock here, so a host
+// that takes a request and never answers must not keep every other catalogue-wide job waiting.
+const guardTimeout = time.Minute
 
 // guardDisk refuses a swap-rebuild that the disk Meilisearch writes to has no room for. A rebuild holds a second
 // copy of the index until the swap, so on a tight disk it can fill the volume and take search down with it.
 // Refusing up front costs only a staler index, which the drain keeps fresh anyway. MinFreeGB <= 0 disables the
-// guard. liveBytes reads what the live index uses.
-func guardDisk(ctx context.Context, cfg config.Reindex, liveBytes func(context.Context) (uint64, error)) error {
+// guard. sizes is search.Client.RebuildSizes.
+func guardDisk(ctx context.Context, cfg config.Reindex, sizes func(context.Context) (live, leftover uint64, err error)) error {
 	if cfg.MinFreeGB <= 0 {
 		return nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, guardTimeout)
+	defer cancel()
 	free, err := freeSpace(ctx, cfg)
 	if err != nil {
 		if cfg.MeiliNodeExporterURL != "" {
@@ -40,13 +44,14 @@ func guardDisk(ctx context.Context, cfg config.Reindex, liveBytes func(context.C
 		log.Printf("reindex: disk guard skipped: cannot measure free space on %s (set MEILI_NODE_EXPORTER_URL if Meilisearch runs on another host): %v", cfg.MeiliDataDir, err)
 		return nil
 	}
-	live, err := liveBytes(ctx)
+	live, leftover, err := sizes(ctx)
 	if err != nil {
 		return err
 	}
-	if need := max(float64(cfg.MinFreeGB), gib(live)*rebuildFactor); gib(free) < need {
-		return fmt.Errorf("refusing rebuild: it needs %.0f GiB on %s and %.0f GiB are free (the live index uses %.0f GiB, the floor REINDEX_MIN_FREE_GB is %d GiB)",
-			need, cfg.MeiliDataDir, gib(free), gib(live), cfg.MinFreeGB)
+	// The rebuild drops an aborted run's leftover before it writes, so that space is as good as free.
+	if need := max(float64(cfg.MinFreeGB), gib(live)*rebuildFactor); gib(free+leftover) < need {
+		return fmt.Errorf("refusing rebuild: it needs %.0f GiB on %s and %.0f GiB are free, plus %.0f GiB an aborted rebuild left (the live index uses %.0f GiB, the floor REINDEX_MIN_FREE_GB is %d GiB)",
+			need, cfg.MeiliDataDir, gib(free), gib(leftover), gib(live), cfg.MinFreeGB)
 	}
 	return nil
 }
@@ -68,8 +73,6 @@ func freeSpace(ctx context.Context, cfg config.Reindex) (uint64, error) {
 
 // exporterFree reads the free space of the filesystem holding dir from the node_exporter at url.
 func exporterFree(ctx context.Context, url, dir string) (uint64, error) {
-	ctx, cancel := context.WithTimeout(ctx, exporterTimeout)
-	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return 0, err
@@ -87,20 +90,30 @@ func exporterFree(ctx context.Context, url, dir string) (uint64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", url, err)
 	}
-	var mount string
-	var free uint64
-	for _, m := range families["node_filesystem_avail_bytes"].GetMetric() {
-		for _, l := range m.GetLabel() {
-			// The deepest mount point above dir is the filesystem dir is on.
-			if l.GetName() == "mountpoint" && len(l.GetValue()) > len(mount) && holds(l.GetValue(), dir) {
-				mount, free = l.GetValue(), uint64(m.GetGauge().GetValue())
+	byMount := func(metric string) map[string]float64 {
+		values := map[string]float64{}
+		for _, m := range families[metric].GetMetric() {
+			for _, l := range m.GetLabel() {
+				if l.GetName() == "mountpoint" {
+					values[l.GetValue()] = m.GetGauge().GetValue()
+				}
 			}
 		}
+		return values
 	}
-	if mount == "" {
-		return 0, fmt.Errorf("%s: no node_filesystem_avail_bytes for %s", url, dir)
+	// The deepest mount point above dir is the filesystem dir is on. device_error lists them all, avail_bytes leaves
+	// out one node_exporter failed to read, and then the free space of its parent must not stand in.
+	var mount string
+	for m := range byMount("node_filesystem_device_error") {
+		if len(m) > len(mount) && holds(m, path.Clean(dir)) {
+			mount = m
+		}
 	}
-	return free, nil
+	free, ok := byMount("node_filesystem_avail_bytes")[mount]
+	if !ok {
+		return 0, fmt.Errorf("%s: no free space reported for the filesystem of %s", url, dir)
+	}
+	return uint64(free), nil
 }
 
 // holds reports whether dir is mount or lies under it.

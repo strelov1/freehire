@@ -146,7 +146,7 @@ func run() int {
 
 	// Guard free disk for the swap rebuild up front, BEFORE the recompute, so a refusal is a true no-op.
 	if !*facetdOnly {
-		if err := guardDisk(ctx, rcfg, client.LiveIndexBytes); err != nil {
+		if err := guardDisk(ctx, rcfg, client.RebuildSizes); err != nil {
 			log.Printf("reindex: %v", err)
 			return 1
 		}
