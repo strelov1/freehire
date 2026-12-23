@@ -1,5 +1,10 @@
 # Knowledge update history
 
+## 2026-12-23
+
+- Replaced the two WantApply site inventories with its keyed partner feed. Evidence is the
+  adapter, its tests and one full read of the live feed; the production switch is applied separately.
+
 ## 2026-12-08
 
 - Recorded how Matches uses the background index cutoff when opening a feed.
