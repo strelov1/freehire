@@ -293,7 +293,7 @@ func TestRateLimitedJSONPoster_GatesThenDelegates(t *testing.T) {
 	inner := &recordingJSONPoster{}
 	p := rateLimitedJSONPoster{inner: inner, limiter: waiter}
 
-	if err := p.PostJSON(context.Background(), "https://www.seek.com.au/graphql", nil, nil); err != nil {
+	if err := p.PostJSON(context.Background(), "https://api.example.com/graphql", nil, nil); err != nil {
 		t.Fatalf("PostJSON returned error: %v", err)
 	}
 	if waiter.calls != 1 {
@@ -310,7 +310,7 @@ func TestRateLimitedJSONPoster_WaitErrorShortCircuits(t *testing.T) {
 	inner := &recordingJSONPoster{}
 	p := rateLimitedJSONPoster{inner: inner, limiter: waiter}
 
-	err := p.PostJSON(context.Background(), "https://www.seek.com.au/graphql", nil, nil)
+	err := p.PostJSON(context.Background(), "https://api.example.com/graphql", nil, nil)
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("PostJSON error = %v, want %v", err, sentinel)
 	}

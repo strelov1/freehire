@@ -277,8 +277,8 @@ type CloseUnseenJobsForBoardParams struct {
 // place this posting lived did not list it — reaching rows its scope previously could not.
 //
 // url_pattern narrows the close to one REGION of a board, for an adapter whose board id repeats
-// across regions while external_id carries no region (jobstreet: subclass "6290" is a board in
-// six markets). Each region's postings live on that market's own host, so the pattern is the
+// across regions while external_id carries no region (one industry code being a board in every
+// market). Each region's postings live on that market's own host, so the pattern is the
 // LIKE-escaped prefix of the region's posting URLs (sources.BoardURLPrefix); ” is no narrowing,
 // which is every other provider. A predicate on the url rather than a region in external_id
 // because the latter would re-key every stored row of the provider, and the dedup key with it.
