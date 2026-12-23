@@ -41,9 +41,9 @@ func TestSweep_ClosesPostingsPastTheSourcesMaxUnseen(t *testing.T) {
 			want := map[int64]bool{
 				seed("wantapply", "expired", time.Hour): true,
 				// Closes at the declared 30 minutes, which leave room for a cadence and a refresh.
-				seed("wantapply", "between", 45*time.Minute):  true,
-				seed("wantapply", "fresh", 20*time.Minute):    false,
-				seed("habr_career", "unlimited", 2*time.Hour): false,
+				seed("wantapply", "past-window", 31*time.Minute): true,
+				seed("wantapply", "fresh", 20*time.Minute):       false,
+				seed("habr_career", "unlimited", 2*time.Hour):    false,
 			}
 			runStats := pipeline.RunStats{"wantapply": stats, "habr_career": stats}
 			if failed := sweep(ctx, q, sources.Taxonomy(), runStats, newCrawledSet(), nil, false, false); failed != 0 {
