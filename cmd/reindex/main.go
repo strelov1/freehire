@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/ingest/applyform"
@@ -41,9 +42,17 @@ const progressInterval = 60 * time.Second
 // drainHoldTTL is how long the drain stays paused if this process dies without lifting it.
 const drainHoldTTL = 30 * time.Minute
 
-// lookupWorkMem is the sort and hash budget for the closure geo lookup on the primary, as in the
-// rollups: at the default it spills to disk for hours.
-const lookupWorkMem = "256MB"
+// The settings the two whole-catalogue lookups run under (see withLocal).
+const (
+	// sortInMemory is the sort and hash budget for the closure geo lookup on the primary, as in the
+	// rollups: at the default it spills to disk for hours.
+	sortInMemory = "work_mem = '256MB'"
+	// readInHeapOrder keeps the reality lookup off the index that covers it. That scan goes in key order and
+	// still visits the table for every entry on a recently changed page, one random read each: it ran past
+	// the reader's 30-minute statement_timeout on 2026-12-22, where reading all of jobs in heap order took
+	// 6m35s (39.9M rows, 2026-12-23).
+	readInHeapOrder = "enable_indexonlyscan = off"
+)
 
 func main() {
 	worker.Main(run)
@@ -137,7 +146,7 @@ func run() int {
 
 	// Guard free disk for the swap rebuild up front, BEFORE the recompute, so a refusal is a true no-op.
 	if !*facetdOnly {
-		if err := guardDisk(rcfg.MeiliDataDir, rcfg.MinFreeGB, statfsFree); err != nil {
+		if err := guardDisk(ctx, rcfg, client.RebuildSizes); err != nil {
 			log.Printf("reindex: %v", err)
 			return 1
 		}
@@ -164,7 +173,7 @@ func run() int {
 	defer analytics.Close()
 	done := worker.Stage("reality lookup")
 	lookup, err := worker.RetryStandbyConflict(ctx, "RoleClusterCountsAll", func() (realityLookup, error) {
-		return buildRealityLookup(ctx, db.New(analytics))
+		return withLocal(ctx, analytics, readInHeapOrder, buildRealityLookup)
 	})
 	if err != nil {
 		log.Printf("reindex: build reality lookup: %v", err)
@@ -175,11 +184,7 @@ func run() int {
 	// The closure geo lookup stays on the primary: measured 2026-11-23 it ran 72 min on the standby,
 	// past the reader's 30-minute statement_timeout, with the volume's reads as the bottleneck.
 	done = worker.Stage("closure geo lookup")
-	var geo closureGeoLookup
-	err = withLookupMemory(ctx, pool, func(q *db.Queries) (err error) {
-		geo, err = buildClosureGeoLookup(ctx, q)
-		return err
-	})
+	geo, err := withLocal(ctx, pool, sortInMemory, buildClosureGeoLookup)
 	if err != nil {
 		log.Printf("reindex: build closure geo lookup: %v", err)
 		return 1
@@ -437,20 +442,18 @@ type realityLookup func(companySlug, fingerprint string) (repost, mass int)
 // widening entirely (tests that do not exercise clustering).
 type closureGeoLookup func(ownerID int64) jobview.ClosureGeo
 
-// withLookupMemory runs read in a transaction with the lookups' sort and hash budget.
-func withLookupMemory(ctx context.Context, pool *pgxpool.Pool, read func(*db.Queries) error) error {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
+// withLocal runs read in a transaction under one SET LOCAL setting.
+func withLocal[T any](ctx context.Context, pool *pgxpool.Pool, setting string, read func(context.Context, *db.Queries) (T, error)) (T, error) {
+	var result T
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SET LOCAL "+setting); err != nil {
+			return err
+		}
+		var err error
+		result, err = read(ctx, db.New(tx))
 		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, "SET LOCAL work_mem = '"+lookupWorkMem+"'"); err != nil {
-		return err
-	}
-	if err := read(db.New(pool).WithTx(tx)); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	})
+	return result, err
 }
 
 // buildRealityLookup precomputes the whole-catalogue role-cluster counts once, so classification is a map read.
