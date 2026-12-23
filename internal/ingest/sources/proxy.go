@@ -244,14 +244,6 @@ func ApplyProxyEgress(registry map[string]Source) error {
 		}
 		registry[name] = build(client)
 	}
-	// SEEK keeps the direct IP and gets a proxy lane for its GraphQL detail only,
-	// taken after SEEK refuses the direct one (seekDetailNetwork). Unlike refusalRetryProviders
-	// the refusal is a 200 carrying a GraphQL error, which the client cannot see, so the switch
-	// is the adapter's.
-	if _, ok := registry["seek"]; ok {
-		direct := NewClient()
-		registry["seek"] = NewSeek(direct, newSeekDetailNetwork(pacedSeekPoster(direct), pacedSeekProxyPoster(NewProxyClient(u))))
-	}
 	// Homerun keeps the direct IP and moves the rest of a run onto the ROTATING gateway after
 	// its edge first refuses the direct one (homerunEgress). Never the fixed exit: one address
 	// is exactly what Homerun blocks once a run's volume has landed on it.
