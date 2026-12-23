@@ -173,11 +173,14 @@ function optInPostHog(sdk: PostHog): void {
 
 // A booking link's path segment is its token, a credential for booking someone's time.
 const BOOKING_TOKEN = /\/booking\/[^/?#]+/g;
+// The cancel link in a confirmation also carries a manage token, in `m`.
+const BOOKING_MANAGE_TOKEN = /([?&]m=)[^&#]*/g;
 const URL_PROPERTIES = ['$current_url', '$pathname', '$referrer', '$initial_current_url', '$initial_referrer'];
 
-/** Rewrites any /booking/<token> in a URL to /booking/:token. */
+/** Rewrites any /booking/<token> in a URL to /booking/:token, and its manage token to :token. */
 export function redactBookingToken(url: string): string {
-  return url.replace(BOOKING_TOKEN, '/booking/:token');
+  if (!url.includes('/booking/')) return url;
+  return url.replace(BOOKING_TOKEN, '/booking/:token').replace(BOOKING_MANAGE_TOKEN, '$1:token');
 }
 
 type PersonProps = { $set?: Record<string, unknown>; $set_once?: Record<string, unknown> };
@@ -252,6 +255,8 @@ export function consentSignals(adsMeasurement: boolean): Record<string, 'granted
 function initGoogleAnalytics(adsMeasurement: boolean): void {
   if (gaLoaded) return;
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  // gtag reports the page's raw URL, and a booking link's holds its tokens.
+  if (location.pathname.startsWith('/booking/')) return;
   gaLoaded = true;
   if (gaInjected) {
     // Accepted again after a refusal in another tab: restore the signals, no new script,

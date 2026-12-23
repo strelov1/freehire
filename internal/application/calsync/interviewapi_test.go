@@ -102,3 +102,51 @@ func TestInterviewInviteWaitsForMeetAndRecoversAnAlreadySentInvite(t *testing.T)
 		t.Fatalf("calendar calls = %v, want %v", calls, want)
 	}
 }
+
+// Cancel deletes the candidate's event with sendUpdates=all, so Google removes the
+// recruiter's copy at once; an event that is already gone is a completed cancellation, and
+// any other failure is returned for the worker to retry.
+func TestInterviewCancelDeletesAndTreatsGoneAsDone(t *testing.T) {
+	const eventID = "freehireabc123"
+	var methods []string
+	var queries []string
+	status := http.StatusNoContent
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		methods = append(methods, req.Method)
+		queries = append(queries, req.URL.RawQuery)
+		if req.URL.Path != "/calendar/v3/calendars/primary/events/"+eventID {
+			t.Errorf("unexpected path: %s", req.URL.Path)
+		}
+		w.WriteHeader(status)
+	}))
+	defer srv.Close()
+	client := &http.Client{Transport: interviewTransport{host: mustParse(srv.URL), base: http.DefaultTransport}}
+	w := NewInterviewWriter(client)
+
+	if err := w.Cancel(context.Background(), eventID); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	if !slices.Equal(methods, []string{http.MethodDelete}) || queries[0] != "sendUpdates=all" {
+		t.Fatalf("calls = %v %v", methods, queries)
+	}
+
+	for _, gone := range []int{http.StatusNotFound, http.StatusGone} {
+		status = gone
+		if err := w.Cancel(context.Background(), eventID); err != nil {
+			t.Fatalf("an already-deleted event (%d) must cancel cleanly: %v", gone, err)
+		}
+	}
+
+	status = http.StatusInternalServerError
+	if err := w.Cancel(context.Background(), eventID); err == nil {
+		t.Fatal("a provider failure must be returned for the worker to retry")
+	}
+}
+
+func mustParse(raw string) *url.URL {
+	u, err := url.Parse(raw)
+	if err != nil {
+		panic(err)
+	}
+	return u
+}

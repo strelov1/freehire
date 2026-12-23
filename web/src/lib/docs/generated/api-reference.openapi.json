@@ -1190,6 +1190,82 @@
         ]
       }
     },
+    "/booking/{token}/bookings/{bookingId}/cancel": {
+      "post": {
+        "operationId": "cancelBookingLinkBooking",
+        "summary": "Cancel a booking through its link, with the manage token from the confirmation.",
+        "description": "A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404 when the link does not resolve, or the booking is not this link's, already cancelled or already begun.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BookingLinkBooking"
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Booking links"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingLinkCancelBody"
+              },
+              "example": {
+                "manage_token": "q7Xf2LmN9pR4sT8vW1yZ3aB6cD0eG5hJ"
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/booking/{token}/slots": {
       "get": {
         "operationId": "getBookingLinkSlots",
@@ -17366,6 +17442,18 @@
           }
         }
       },
+      "BookingLinkCancelBody": {
+        "type": "object",
+        "required": [
+          "manage_token"
+        ],
+        "properties": {
+          "manage_token": {
+            "type": "string",
+            "description": "The manage token the confirmation email's cancellation link carries."
+          }
+        }
+      },
       "BuddyMockRule": {
         "type": "object",
         "properties": {
@@ -23726,6 +23814,10 @@
           "status": {
             "type": "string",
             "description": "suggested, confirmed or cancelled. A cancelled meeting is served."
+          },
+          "source": {
+            "type": "string",
+            "description": "calendar_google, booking_link or another source. Only a booking_link meeting can be cancelled from here."
           },
           "company_slug": {
             "type": "string"

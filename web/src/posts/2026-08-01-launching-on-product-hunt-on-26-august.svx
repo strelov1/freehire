@@ -10,7 +10,7 @@ tags:
 
 freehire has been shipping quietly for months: a job catalogue aggregated from
 hundreds of company boards, deduplicated, and filterable down to the region, the
-seniority, and the stack. On **26 August 2026** it goes up on
+seniority, and the stack. On *26 August 2026* it goes up on
 [Product Hunt](https://www.producthunt.com/products/freehire?utm_source=blog&utm_medium=post&utm_campaign=launch-announcement).
 
 There is nothing to do yet. The product page is live now, so you can follow it and

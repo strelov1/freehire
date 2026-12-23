@@ -186,7 +186,10 @@ type Interview struct {
 	JoinURL       string
 	// Status is suggested | confirmed | cancelled. A cancelled meeting is served rather than
 	// filtered: a vanished interview cannot be told apart from a calendar that failed to load.
-	Status      string
+	Status string
+	// Source is calendar_google, booking_link or another writer; a booking_link meeting is the
+	// only kind the candidate can cancel from here rather than where it lives.
+	Source      string
 	CompanySlug string
 	RoleTitle   string
 	JobSlug     string
@@ -238,6 +241,7 @@ func interviewsOf(rows []db.ListApplicationInterviewsInRangeRow) []Interview {
 			Title:         r.Title,
 			JoinURL:       r.JoinUrl,
 			Status:        r.Status,
+			Source:        r.Source,
 			CompanySlug:   r.CompanySlug,
 			RoleTitle:     r.RoleTitle,
 			JobSlug:       r.JobSlug.String,

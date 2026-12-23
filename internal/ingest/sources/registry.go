@@ -34,11 +34,6 @@ func TaxonomyAggregatorProviders() []string { return slices.Clone(taxonomyAggreg
 // HTTP client across them. Adding a platform is a new adapter plus one line here.
 // A nil client builds the transport-free taxonomy registry — call Taxonomy for that.
 func All(c HTTPClient) map[string]Source {
-	// SEEK, JobStreet and JobsDB share the same frontend/GraphQL infrastructure and our
-	// crawl egresses from one IP, so their detail requests must compete for ONE token bucket
-	// and share one ban state and run budget (seekDetailNetwork). Two independent networks would
-	// silently double the safe rate. The proxy lane is attached by ApplyProxyEgress.
-	seekNetworkDetail := newSeekDetailNetwork(pacedSeekPoster(c), nil)
 	registry := reg(slices.Concat(
 		[]Source{
 			ats.NewGreenhouse(c),
@@ -251,7 +246,7 @@ func All(c HTTPClient) map[string]Source {
 			// companies that host their application there instead of on an ATS of their own.
 			NewSpeedrun(c),
 		},
-		aggregatorSources(c, seekNetworkDetail),
+		aggregatorSources(c),
 		europeanSources(c),
 		publicJobBoards(c),
 		dutchSources(c),
@@ -261,7 +256,6 @@ func All(c HTTPClient) map[string]Source {
 		apacCISSources(c),
 		catalogBoardSources(c),
 		feedBoardSources(c),
-		recruitmentAgencySources(c),
 		ruCompanySources(c),
 	)...)
 	registerSpecialTransports(registry, c)

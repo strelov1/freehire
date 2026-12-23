@@ -16,13 +16,13 @@ whether it was worth an account.
 Now it shows a blurred preview. The skills in it are the ones the posting actually asks
 for, tinted as "you have this" or "you don't", with a coverage bar above them. The
 numbers are a placeholder — nobody can compute your match before you have a profile —
-so they are blurred, and the same preview sits on the job page under **Profile match**
+so they are blurred, and the same preview sits on the job page under *Profile match*
 with a way in.
 
 The salary stays sharp. So do the skill names, near enough to read: the blur is there to
 mark the figures as not-yours-yet, not to hide what the job wants.
 
-The **Analyze match** offer under it is visible too now — the deeper read of your CV
+The *Analyze match* offer under it is visible too now — the deeper read of your CV
 against the role, with gaps and ATS flags. Pressing it asks you to sign in first, since
 it needs a CV to read.
 

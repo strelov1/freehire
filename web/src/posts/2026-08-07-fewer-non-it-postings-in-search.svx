@@ -12,7 +12,7 @@ draft: false
 A lot of our sources are a company's whole career page, not just its engineering roles —
 so a crawl brings back everything that page lists, IT or not. Most of that gets caught and
 kept out on the way in. Some of it wasn't: titles generic enough that nothing recognized
-them as tech *or* as clearly not tech, so they sat in the catalogue with no
+them as tech _or_ as clearly not tech, so they sat in the catalogue with no
 [specialization](/jobs) at all — unsearchable by role, unfilterable, just noise between
 the postings you were actually looking for.
 

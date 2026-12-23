@@ -4216,6 +4216,58 @@
         "x-audience": "extension"
       }
     },
+    "/me/booking-links/bookings/{interviewId}/cancel": {
+      "post": {
+        "operationId": "cancelBookingLinkInterview",
+        "summary": "Cancel one of the caller's booking-link meetings.",
+        "description": "Cancel a meeting the caller booked through a link, by the interview it wrote. 404 when it is not theirs, already cancelled or begun.",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BookingLinkBooking"
+                    }
+                  },
+                  "description": "A single item: `{\"data\": ...}`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Booking links"
+        ]
+      }
+    },
     "/me/buddies": {
       "get": {
         "operationId": "buddyStatus",
@@ -13270,6 +13322,25 @@
           }
         }
       },
+      "BookingLinkBooking": {
+        "type": "object",
+        "required": [
+          "starts_at",
+          "ends_at"
+        ],
+        "properties": {
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "x-ogen-time-format": "2006-01-02T15:04:05.999999999Z07:00"
+          }
+        }
+      },
       "BookingLinkEnableBody": {
         "type": "object",
         "required": [
@@ -17670,7 +17741,8 @@
           "buddy_mock_reminder",
           "buddy_reaction",
           "buddy_message",
-          "buddy_invitation"
+          "buddy_invitation",
+          "booking_link_cancelled"
         ],
         "description": "What a `user_notifications` row can be about. The column is free text; these are the kinds\nthe engines write (notify, reminder, nudge, buddy, messaging, auto-apply), plus\n`auto_apply_tailor_ready`, which only historical rows carry."
       },

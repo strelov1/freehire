@@ -118,7 +118,7 @@ func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources
 
 // sweepBoards closes every qualifying board's unseen jobs in one statement per url scope, one
 // scan of the provider's open rows rather than a round trip per board. Every provider but a
-// region-scoped one has a single (empty) scope; a region-scoped one (jobstreet) gets one statement
+// region-scoped one has a single (empty) scope; a region-scoped one gets one statement
 // per region, narrowed to its url prefix (sources.BoardURLPrefix). sweeppolicy.SweepableBoards
 // has already cleared the region of every board of an unscoped provider.
 func sweepBoards(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, boards []pipeline.BoardRef, src sources.Source) (closed int64, failed int) {

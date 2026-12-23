@@ -12,7 +12,7 @@ draft: false
 Someone in Indonesia flagged a posting listed as remote that turned out to be open
 only to candidates in Canada. Reading the fine print on every "Remote" listing to
 check gets old fast, so open [All filters → Location](/jobs) and there's a new
-**Eligible for me** pill.
+*Eligible for me* pill.
 
 Turn it on and anything scoped to a country or region you're not in drops out of
 the list. It leaves worldwide-remote postings alone, and it leaves postings whose

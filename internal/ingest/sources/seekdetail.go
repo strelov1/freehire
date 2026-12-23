@@ -9,9 +9,8 @@ import (
 	"sync"
 )
 
-// seekDetailNetwork is the one GraphQL jobDetails client the whole SEEK network shares: seek
-// (AU/NZ) and jobstreet (JobStreet/JobsDB) use the same infrastructure, so a ban on one is a ban
-// on both. It is built once per registry and handed to both adapters.
+// seekDetailNetwork is SEEK's GraphQL jobDetails client, built once per registry: a ban in one
+// market is a ban in both.
 //
 // It owns three run-scoped decisions no single board can make:
 //
@@ -56,10 +55,9 @@ func (l seekLane) String() string {
 	return "stopped"
 }
 
-// seekDetailRunBudget caps the jobDetails requests one run may send across the whole network,
-// both lanes counted. SEEK bans on cumulative volume, not rate, so this is a budget rather than a
-// pacer. Postings past the cap are deferred to the next run, so a large bootstrap accretes over
-// several runs.
+// seekDetailRunBudget caps the jobDetails requests one run may send, both lanes counted. SEEK
+// bans on cumulative volume, not rate, so this is a budget rather than a pacer. Postings past
+// the cap are deferred to the next run, so a large bootstrap accretes over several runs.
 const seekDetailRunBudget = 1500
 
 // newSeekDetailNetwork wires the shared detail client. direct and proxy must already be paced; a
@@ -121,22 +119,21 @@ func (r seekDetailResponse) rateLimited() bool {
 // content fetches one posting's description (raw HTML, unsanitized) from host's GraphQL endpoint.
 // A refusal is never returned to the caller as such: it moves the network to its next lane and the
 // same posting is retried there, so the caller only ever sees a body, a failure, or a stop.
-// provider only labels the log line a lane change emits.
-func (n *seekDetailNetwork) content(ctx context.Context, provider, host, id string) (string, seekDetailOutcome) {
+func (n *seekDetailNetwork) content(ctx context.Context, host, id string) (string, seekDetailOutcome) {
 	body := map[string]any{
 		"operationName": "jobDetails",
 		"query":         seekDetailQuery,
 		"variables":     map[string]any{"jobId": id},
 	}
 	for {
-		lane, poster, ok := n.acquire(provider)
+		lane, poster, ok := n.acquire()
 		if !ok {
 			return "", detailStopped
 		}
 		var resp seekDetailResponse
 		err := poster.PostJSON(ctx, host+"/graphql", body, &resp)
 		if seekRefused(err, resp) {
-			n.refused(provider, lane)
+			n.refused(lane)
 			continue // the lane moved on (or another worker already moved it): try the next one
 		}
 		content := resp.Data.JobDetails.Job.Content
@@ -158,14 +155,14 @@ func seekRefused(err error, resp seekDetailResponse) bool {
 
 // acquire charges one request to the run's budget and returns the lane to send it on, or ok=false
 // when the network has stopped or the budget is spent.
-func (n *seekDetailNetwork) acquire(provider string) (seekLane, JSONPoster, bool) {
+func (n *seekDetailNetwork) acquire() (seekLane, JSONPoster, bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.lane == seekLaneStopped {
 		return seekLaneStopped, nil, false
 	}
 	if n.total() >= n.budget {
-		n.stop(provider, "the run's detail budget is spent")
+		n.stop("the run's detail budget is spent")
 		return seekLaneStopped, nil, false
 	}
 	n.sent[n.lane]++
@@ -178,7 +175,7 @@ func (n *seekDetailNetwork) acquire(provider string) (seekLane, JSONPoster, bool
 // refused advances the network past lane after a refusal on it. It is a no-op when lane is no
 // longer the current one: requests already in flight on the direct lane when the switch happened
 // come back refused too, and must not count against the proxy lane they never touched.
-func (n *seekDetailNetwork) refused(provider string, lane seekLane) {
+func (n *seekDetailNetwork) refused(lane seekLane) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if lane != n.lane {
@@ -187,22 +184,22 @@ func (n *seekDetailNetwork) refused(provider string, lane seekLane) {
 	switch {
 	case lane == seekLaneDirect && n.proxy != nil:
 		n.lane = seekLaneProxy
-		log.Printf("%s: SEEK jobDetails RATE_LIMITED on the direct IP after %d detail requests this run; "+
-			"switching the rest of the run's detail requests to the proxy lane", provider, n.sent[seekLaneDirect])
+		log.Printf("seek: jobDetails RATE_LIMITED on the direct IP after %d detail requests this run; "+
+			"switching the rest of the run's detail requests to the proxy lane", n.sent[seekLaneDirect])
 	case lane == seekLaneDirect:
-		n.stop(provider, "jobDetails RATE_LIMITED on the direct IP and no proxy is configured")
+		n.stop("jobDetails RATE_LIMITED on the direct IP and no proxy is configured")
 	default:
-		n.stop(provider, "jobDetails RATE_LIMITED on the proxy lane too")
+		n.stop("jobDetails RATE_LIMITED on the proxy lane too")
 	}
 }
 
 // stop ends hydration for the rest of the run and logs it. Callers hold mu and reach it only from
 // a live lane, so the line is written once per run.
-func (n *seekDetailNetwork) stop(provider, why string) {
+func (n *seekDetailNetwork) stop(why string) {
 	n.lane = seekLaneStopped
-	log.Printf("%s: SEEK detail hydration stopped for the rest of the run (%s) after %d requests "+
+	log.Printf("seek: detail hydration stopped for the rest of the run (%s) after %d requests "+
 		"(direct %d, proxy %d); every posting still lacking a body is deferred to the next run",
-		provider, why, n.total(), n.sent[seekLaneDirect], n.sent[seekLaneProxy])
+		why, n.total(), n.sent[seekLaneDirect], n.sent[seekLaneProxy])
 }
 
 func (n *seekDetailNetwork) total() int { return n.sent[seekLaneDirect] + n.sent[seekLaneProxy] }

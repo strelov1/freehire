@@ -23,11 +23,11 @@ many exist.
 Only the criteria that fired are coloured, and the tone climbs as more of them do — one
 is yellow, all four are red. The grey segments are deliberately grey rather than green:
 they mean we did not observe that criterion, never that we checked it and found the
-posting clean. That is also why the summary line now says **Not observed** instead of
+posting clean. That is also why the summary line now says *Not observed* instead of
 "No data" — for some criteria we do look every time, so claiming an absence of data
 would be untrue.
 
-Press **Details** and you get what the panel used to show, minus the repetition: the
+Press *Details* and you get what the panel used to show, minus the repetition: the
 criteria that fired with the facts behind them, one line naming the rest, and a link to
 [how the whole thing works](/features/ghost-jobs) — including where it is blind, and why
 a staffing agency can trip a criterion honestly.

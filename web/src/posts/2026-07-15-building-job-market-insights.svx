@@ -32,21 +32,21 @@ hiring velocity, and salary bands — every few hours, as one atomic swap. The r
 then become cheap lookups on tiny tables. A page load never counts anything; it reads
 a few hundred pre-aggregated rows.
 
-Two design choices made the rollups a *pure function of the current data*, which
+Two design choices made the rollups a _pure function of the current data_, which
 means re-running them is always safe and never drifts:
 
-- **Growth without history.** "How fast is this role growing" needs a before-and-
+- *Growth without history.* "How fast is this role growing" needs a before-and-
   after. Rather than keep historical snapshots, we derive "open as of a date" straight
   from each job's `created_at` and `closed_at`. Open now versus open 30 days ago is a
   single query over today's table — no snapshot bookkeeping to fall out of sync.
-- **Salary that never mixes apples.** Salaries come in different currencies and pay
+- *Salary that never mixes apples.* Salaries come in different currencies and pay
   periods. We compute percentiles per `(currency, period)` and never across them, and
   we suppress any band built from too few disclosed salaries — both because a
   three-sample "median" is noise, and because a one-sample band could point at a
   specific person. A single SQL `CUBE` gives us the exact role, the category-wide
   band, and every seniority in between, in one pass.
 
-The result, for backend today: a median of about **$195,000/year** across ~400
+The result, for backend today: a median of about *$195,000/year* across \~400
 postings that disclose pay. That number is computed, not guessed.
 
 ## Pages that earn their place in the index
@@ -58,7 +58,7 @@ sentence, an internal-link rail, and `Dataset` + `BreadcrumbList` structured dat
 
 The trap with programmatic pages is thin content: generate a page for every possible
 slug and most of them are empty, which Google punishes. So every category runs through
-a **data-quality gate** — it only gets pages (and a sitemap entry) once it clears a
+a *data-quality gate* — it only gets pages (and a sitemap entry) once it clears a
 minimum amount of real demand. A category that's present in the data but too small
 returns a 404 rather than an empty page, and the covered set is derived live, so it
 grows and shrinks with the catalogue on its own.
@@ -74,12 +74,12 @@ The cause was mundane: the velocity query scanned the jobs table eight separate 
 invisible; on the real one it dominates. Two fixes followed. First, a batch worker
 legitimately wants more working memory than the default tuned for tiny transactions,
 so we raise it for that one transaction. Then we rewrote the query to scan the table
-**once** and expand each job into its events inline. The velocity step dropped from
+*once* and expand each job into its events inline. The velocity step dropped from
 five-plus minutes to under a minute, which also keeps the long batch transaction from
 getting in the way of routine table cleanup.
 
 It's a good reminder that some costs are only measurable at real scale — and that
-shipping to production *is* part of the test.
+shipping to production _is_ part of the test.
 
 ## What it's for
 

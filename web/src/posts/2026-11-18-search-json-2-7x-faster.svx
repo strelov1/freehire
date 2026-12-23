@@ -38,7 +38,7 @@ Two places, both encoding data we produce ourselves:
 - the list encoder behind the search page and four other job lists;
 - the documents we send to our search index, Meilisearch.
 
-Everything that comes **in** from users still goes through the standard library. moego is
+Everything that comes *in* from users still goes through the standard library. moego is
 three weeks old, labelled `v0.1.0-alpha.4`, and contains hand-written assembly. That is
 fine for turning our own structs into text. It is not something we want parsing input
 from strangers yet.
@@ -54,8 +54,8 @@ same loop production runs, once per posting, six times with each encoder, direct
 the production server, at low priority on one core:
 
 | Per search page (20 jobs) | `encoding/json` | moego | Change |
-|---|--:|--:|--:|
-| Time (median of 6) | 503.7 µs | 183.7 µs | **2.7x faster** |
+| --- | ---: | ---: | ---: |
+| Time (median of 6) | 503.7 µs | 183.7 µs | *2.7x faster* |
 | Memory | 171 KB | 150.5 KB | −12% |
 | Allocations | 60 | 40 | −33% |
 
@@ -78,11 +78,11 @@ of the CPU on the same output is a small, permanent discount on every page anyon
 
 ## What we left alone
 
-- **Incoming requests.** Untrusted input stays on the standard library until moego has
+- *Incoming requests.* Untrusted input stays on the standard library until moego has
   more mileage.
-- **Reading search results.** The Meilisearch client decodes each hit with
+- *Reading search results.* The Meilisearch client decodes each hit with
   `encoding/json` internally, past the hook we can replace.
-- **Ingest.** JSON is 0.1% of the crawler's profile. Not worth the risk.
+- *Ingest.* JSON is 0.1% of the crawler's profile. Not worth the risk.
 
 ## The takeaway
 

@@ -4158,6 +4158,226 @@ func (s *Server) handleCancelAssistantTurnRequest(args [1]string, argsEscaped bo
 	}
 }
 
+// handleCancelBookingLinkBookingRequest handles cancelBookingLinkBooking operation.
+//
+// A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404
+// when the link does not resolve, or the booking is not this link's, already cancelled or already
+// begun.
+//
+// POST /booking/{token}/bookings/{bookingId}/cancel
+func (s *Server) handleCancelBookingLinkBookingRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/booking/{token}/bookings/{bookingId}/cancel"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CancelBookingLinkBookingOperation,
+			ID:   "cancelBookingLinkBooking",
+		}
+	)
+	params, err := decodeCancelBookingLinkBookingParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCancelBookingLinkBookingRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *CancelBookingLinkBookingOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CancelBookingLinkBookingOperation,
+			OperationSummary: "Cancel a booking through its link, with the manage token from the confirmation.",
+			OperationID:      "cancelBookingLinkBooking",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "token",
+					In:   "path",
+				}: params.Token,
+				{
+					Name: "bookingId",
+					In:   "path",
+				}: params.BookingId,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = *BookingLinkCancelBody
+			Params   = CancelBookingLinkBookingParams
+			Response = *CancelBookingLinkBookingOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCancelBookingLinkBookingParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CancelBookingLinkBooking(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CancelBookingLinkBooking(ctx, request, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCancelBookingLinkBookingResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCancelBookingLinkInterviewRequest handles cancelBookingLinkInterview operation.
+//
+// Cancel a meeting the caller booked through a link, by the interview it wrote. 404 when it is not
+// theirs, already cancelled or begun.
+//
+// POST /me/booking-links/bookings/{interviewId}/cancel
+func (s *Server) handleCancelBookingLinkInterviewRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/me/booking-links/bookings/{interviewId}/cancel"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CancelBookingLinkInterviewOperation,
+			ID:   "cancelBookingLinkInterview",
+		}
+	)
+	params, err := decodeCancelBookingLinkInterviewParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *CancelBookingLinkInterviewOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CancelBookingLinkInterviewOperation,
+			OperationSummary: "Cancel one of the caller's booking-link meetings.",
+			OperationID:      "cancelBookingLinkInterview",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "interviewId",
+					In:   "path",
+				}: params.InterviewId,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CancelBookingLinkInterviewParams
+			Response = *CancelBookingLinkInterviewOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCancelBookingLinkInterviewParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CancelBookingLinkInterview(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CancelBookingLinkInterview(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCancelBookingLinkInterviewResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCancelSessionRequest handles cancelSession operation.
 //
 // POST /me/mentorship/sessions/{id}/cancel

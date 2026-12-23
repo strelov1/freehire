@@ -17,38 +17,38 @@ with a small model we run ourselves on a CPU, for basically free?
 
 It's a reasonable plan. We already have the perfect training set: every field the LLM has
 ever filled in is a labelled example. Distill the big model into a tiny one, run it locally,
-stop paying. We picked the hardest, most valuable field to test the idea on — **company
-type** (product, startup, outsource, agency, in-house, government) — because it's the one
+stop paying. We picked the hardest, most valuable field to test the idea on — *company
+type* (product, startup, outsource, agency, in-house, government) — because it's the one
 field a dictionary can't derive, so it's the one that would actually justify a model.
 
 ## The experiment
 
-We pulled ~38,000 companies with their LLM labels, and fine-tuned a small multilingual
+We pulled \~38,000 companies with their LLM labels, and fine-tuned a small multilingual
 encoder on a laptop. Then we measured how often it agreed with the teacher on jobs it hadn't
 seen.
 
-It plateaued at a macro-F1 of **0.42** — below the score you'd get by ignoring the input
+It plateaued at a macro-F1 of *0.42* — below the score you'd get by ignoring the input
 entirely and guessing "product" every time. The per-class picture explained why: the model
 nailed the distinctive categories (a government employer, an agency) and completely fell
 apart on the middle — product vs in-house vs outsource vs startup.
 
-And here's the tell: the model ran in **26 milliseconds per company** on the CPU. Speed was
+And here's the tell: the model ran in *26 milliseconds per company* on the CPU. Speed was
 never the problem. Quality was. A faster model wouldn't help. A bigger model wouldn't help
 much either.
 
 ## The problem wasn't the model — it was the question
 
-We stopped and checked something we should have checked first: is the *teacher* even right?
+We stopped and checked something we should have checked first: is the _teacher_ even right?
 
 On the clear cases, absolutely. Every single job from the US federal job system got labelled
 "government" — 100% correct, because the signal is unambiguous. But then we looked at YC
 companies, which are startups by definition. The LLM called 77% of them "product" and 22%
 "startup".
 
-That's not the LLM being wrong. That's the **question** being wrong. A YC company *is* a
-product company *and* a startup — those aren't opposites. "Company type" quietly jams two
-unrelated ideas into one field: what a company *does* (builds a product, sells services) and
-how far along it *is* (startup, scaleup, enterprise). Forcing a single label onto that means
+That's not the LLM being wrong. That's the *question* being wrong. A YC company _is_ a
+product company _and_ a startup — those aren't opposites. "Company type" quietly jams two
+unrelated ideas into one field: what a company _does_ (builds a product, sells services) and
+how far along it _is_ (startup, scaleup, enterprise). Forcing a single label onto that means
 there's no correct answer — not for the LLM, not for a distilled model, not for a person.
 
 Our model didn't fail because it was small. It failed because we asked it to reproduce a
@@ -59,16 +59,16 @@ coin flip.
 Once you separate the two axes, one of them turns out to be easy — and it needs no model at
 all.
 
-A company's **stage** is knowable from facts we already store: whether it went through Y
+A company's *stage* is knowable from facts we already store: whether it went through Y
 Combinator, its headcount, when it was founded, whether it hires through government job
 systems. So we compute it directly, with a handful of rules, once per company:
 
-- Hires through the federal job system, or marked a government org → **government**
-- 1,000+ people → **enterprise** (a public YC alumnus at that size is an enterprise, not a
+- Hires through the federal job system, or marked a government org → *government*
+- 1,000+ people → *enterprise* (a public YC alumnus at that size is an enterprise, not a
   startup — the historical badge doesn't override the headcount)
-- Still an active YC company, or small and recently founded → **startup**
-- Somewhere in the middle → **scaleup**
-- Not enough signal → **nothing**, honestly left blank
+- Still an active YC company, or small and recently founded → *startup*
+- Somewhere in the middle → *scaleup*
+- Not enough signal → *nothing*, honestly left blank
 
 No LLM. No per-job cost. No model to train, serve, or retrain. It runs inside a database
 refresh we already do every few hours. And when we can't tell, we say so — a company with no
@@ -89,9 +89,9 @@ have had to maintain forever.
 
 Two questions are worth asking before training anything:
 
-1. **Is this already deterministic?** If the reliable answers come from facts you already
+1. *Is this already deterministic?* If the reliable answers come from facts you already
    store, a rule is cheaper, faster, and easier to trust than any model.
-2. **Does the question even have an answer?** If the labels are ambiguous to a human, no
+2. *Does the question even have an answer?* If the labels are ambiguous to a human, no
    model will fix that. Fix the question first.
 
 The cheapest model is the one you never train.

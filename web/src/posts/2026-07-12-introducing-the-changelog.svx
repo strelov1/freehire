@@ -15,7 +15,7 @@ longer write-up on how freehire works under the hood.
 
 ## What to expect
 
-- **Changelog notes** — the short entries, like this one, for day-to-day changes.
-- **Articles** — longer posts when a change deserves the room.
+- *Changelog notes* — the short entries, like this one, for day-to-day changes.
+- *Articles* — longer posts when a change deserves the room.
 
 Subscribe via [RSS](/blog/rss.xml) to follow along.

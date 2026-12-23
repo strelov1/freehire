@@ -42,7 +42,7 @@ func (q *Queries) CancelApplicationInterview(ctx context.Context, arg CancelAppl
 
 const listApplicationInterviews = `-- name: ListApplicationInterviews :many
 SELECT i.id, i.application_id, i.ical_uid, i.starts_at, i.ends_at, i.title, i.join_url,
-       i.status, a.company_slug, a.role_title, j.public_slug AS job_slug
+       i.status, i.source, a.company_slug, a.role_title, j.public_slug AS job_slug
   FROM application_interviews i
   JOIN applications a ON a.id = i.application_id
   LEFT JOIN jobs j    ON j.id = a.job_id
@@ -65,6 +65,7 @@ type ListApplicationInterviewsRow struct {
 	Title         string             `json:"title"`
 	JoinUrl       string             `json:"join_url"`
 	Status        string             `json:"status"`
+	Source        string             `json:"source"`
 	CompanySlug   string             `json:"company_slug"`
 	RoleTitle     string             `json:"role_title"`
 	JobSlug       pgtype.Text        `json:"job_slug"`
@@ -90,6 +91,7 @@ func (q *Queries) ListApplicationInterviews(ctx context.Context, arg ListApplica
 			&i.Title,
 			&i.JoinUrl,
 			&i.Status,
+			&i.Source,
 			&i.CompanySlug,
 			&i.RoleTitle,
 			&i.JobSlug,
@@ -106,7 +108,7 @@ func (q *Queries) ListApplicationInterviews(ctx context.Context, arg ListApplica
 
 const listApplicationInterviewsInRange = `-- name: ListApplicationInterviewsInRange :many
 SELECT i.id, i.application_id, i.ical_uid, i.starts_at, i.ends_at, i.title, i.join_url,
-       i.status, a.company_slug, a.role_title, j.public_slug AS job_slug
+       i.status, i.source, a.company_slug, a.role_title, j.public_slug AS job_slug
   FROM application_interviews i
   JOIN applications a ON a.id = i.application_id
   LEFT JOIN jobs j    ON j.id = a.job_id
@@ -131,6 +133,7 @@ type ListApplicationInterviewsInRangeRow struct {
 	Title         string             `json:"title"`
 	JoinUrl       string             `json:"join_url"`
 	Status        string             `json:"status"`
+	Source        string             `json:"source"`
 	CompanySlug   string             `json:"company_slug"`
 	RoleTitle     string             `json:"role_title"`
 	JobSlug       pgtype.Text        `json:"job_slug"`
@@ -139,7 +142,9 @@ type ListApplicationInterviewsInRangeRow struct {
 // One caller's meetings over a date range, for the tracking calendar's second layer.
 //
 // Cancelled meetings are returned and marked rather than filtered: the view shows them
-// struck through, because a silently missing interview reads as a fault.
+// struck through, because a silently missing interview reads as a fault. source tells a
+// booking-link meeting, the only kind the candidate can cancel from here, apart from the
+// rest (the others are read from a calendar and cancelled there).
 func (q *Queries) ListApplicationInterviewsInRange(ctx context.Context, arg ListApplicationInterviewsInRangeParams) ([]ListApplicationInterviewsInRangeRow, error) {
 	rows, err := q.db.Query(ctx, listApplicationInterviewsInRange, arg.UserID, arg.FromAt, arg.ToAt)
 	if err != nil {
@@ -158,6 +163,7 @@ func (q *Queries) ListApplicationInterviewsInRange(ctx context.Context, arg List
 			&i.Title,
 			&i.JoinUrl,
 			&i.Status,
+			&i.Source,
 			&i.CompanySlug,
 			&i.RoleTitle,
 			&i.JobSlug,

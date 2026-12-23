@@ -170,9 +170,9 @@ type providerBoard struct{ provider, board string }
 // alive, so an ambiguous board name never qualifies through this scope, regardless of how any
 // single region's crawl went — it falls back to the company scope instead.
 //
-// A provider whose adapter scopes boards by region (sources.ScopesBoardsByRegion — jobstreet,
-// whose subclass ids repeat in all six markets) is exempt: its close carries the region as a
-// predicate on the posting URL, so each region's crawl proves coverage of that region alone.
+// A provider whose adapter scopes boards by region (sources.ScopesBoardsByRegion) is exempt:
+// its close carries the region as a predicate on the posting URL, so each region's crawl proves
+// coverage of that region alone.
 func ambiguousRegionBoards(entries []sources.CompanyEntry, registry map[string]sources.Source) map[providerBoard]bool {
 	regions := make(map[providerBoard]map[string]bool)
 	for _, e := range entries {

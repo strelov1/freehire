@@ -45,6 +45,9 @@ model ScheduledInterview {
   /** suggested, confirmed or cancelled. A cancelled meeting is served. */
   status: string;
 
+  /** calendar_google, booking_link or another source. Only a booking_link meeting can be cancelled from here. */
+  source?: string;
+
   company_slug: string;
   role_title?: string;
   job_slug?: string;
