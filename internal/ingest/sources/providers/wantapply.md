@@ -9,3 +9,4 @@
 - **A refresh may start at most once in 15 minutes**, a failed one included. Keep `ingest_schedule.cadence_sec` at 1200: under 900 breaks the feed's limit, and 3600 leaves no spare run inside the hour.
 - **The posting id is the page slug, not the feed's `id`**, so postings crawled before the feed keep their rows and public URLs.
 - **`salaryMin`/`salaryMax` are almost never set**; the free-text `salary` (about 8% of postings) goes into the body.
+- **The feed states no application deadline.** The site crawl did, and an upsert keeps a stored deadline, so migration 0356 cleared them: a kept one would close a live posting for good.
