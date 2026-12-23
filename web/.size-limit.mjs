@@ -70,7 +70,9 @@ const ROUTE_LIMITS = {
   // The expanded skill catalogue adds about 2 kB to that route.
   // 2026-12-10: the events section (shared API client, header, footer); 184 kB: the measured
   // 183.01 kB plus ~1 kB of room.
-  '/docs/api': 184_000,
+  // 2026-12-23: tailwind-merge 3.7.3 adds class groups to the merge config; 185 kB: the measured
+  // 184.16 kB plus ~1 kB of room.
+  '/docs/api': 185_000,
 };
 
 function fail(message) {
