@@ -169,7 +169,11 @@ func (s workllama) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 
 // workllamaBoardPattern is "<company code>" or "<subdomain>/<company code>", each part one DNS
 // label: the subdomain is spliced into every posting URL, so a full host would break them all.
-var workllamaBoardPattern = regexp.MustCompile(`^(?:([A-Za-z0-9-]+)/)?([A-Za-z0-9-]+)$`)
+var workllamaBoardPattern = regexp.MustCompile(
+	`^(?:(` + workllamaLabel + `)/)?(` + workllamaLabel + `)$`)
+
+// workllamaLabel is one DNS label: up to 63 letters, digits and inner hyphens.
+const workllamaLabel = `[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?`
 
 // workllamaBoard splits a board into the portal's subdomain and the company code. A board
 // without a slash is a tenant whose subdomain is its code.

@@ -345,6 +345,7 @@ func TestWorkllamaBoardNamesSubdomainAndCompanyCode(t *testing.T) {
 func TestWorkllamaMalformedBoardFails(t *testing.T) {
 	for _, board := range []string{
 		"", "/merck", "agileonepharma/", "a/b/c", "agileonepharma.workllama.com/merck", "https://merck",
+		"-/merck", "-agileone/merck", "agileone-/merck", strings.Repeat("a", 64) + "/merck",
 	} {
 		if err := (workllama{}).ValidateBoard(board); err == nil {
 			t.Errorf("ValidateBoard(%q) = nil, want error", board)
@@ -353,7 +354,7 @@ func TestWorkllamaMalformedBoardFails(t *testing.T) {
 			t.Errorf("Fetch(%q) = nil error, want failure", board)
 		}
 	}
-	for _, board := range []string{"matrixcare", "agileonepharma/merck"} {
+	for _, board := range []string{"matrixcare", "agileonepharma/merck", "agile-one/merck", strings.Repeat("a", 63) + "/m"} {
 		if err := (workllama{}).ValidateBoard(board); err != nil {
 			t.Errorf("ValidateBoard(%q) = %v, want nil", board, err)
 		}
@@ -388,8 +389,15 @@ func TestWorkllamaPesoPayOutsideColombiaIsDropped(t *testing.T) {
 			t.Fatalf("Fetch: %v", err)
 		}
 		j := jobs[0]
-		if got := j.SalaryMin != nil || j.SalaryMax != nil || j.SalaryCurrency != "" || j.SalaryPeriod != ""; got != wantPay {
-			t.Errorf("country %q: pay kept = %v, want %v", country, got, wantPay)
+		if !wantPay {
+			if j.SalaryMin != nil || j.SalaryMax != nil || j.SalaryCurrency != "" || j.SalaryPeriod != "" {
+				t.Errorf("country %q: pay = %v-%v %s/%s, want none", country, j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod)
+			}
+			continue
+		}
+		if j.SalaryMin == nil || *j.SalaryMin != 220000 || j.SalaryMax == nil || *j.SalaryMax != 240000 ||
+			j.SalaryCurrency != "COP" || j.SalaryPeriod != "year" {
+			t.Errorf("country %q: pay = %v-%v %s/%s, want 220000-240000 COP/year", country, j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod)
 		}
 	}
 }
