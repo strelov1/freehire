@@ -14,7 +14,7 @@ Some of our sources are a company's entire career page, not just its engineering
 crawl of a broad ATS board brings back everything that page lists — painters, warehouse
 stockers, drivers, nurses — alongside the software roles we're actually built for. Most of
 that noise gets caught on the way in. Some of it doesn't: titles generic enough that
-nothing recognizes them as tech *or* as clearly not tech, so they land in the catalogue
+nothing recognizes them as tech _or_ as clearly not tech, so they land in the catalogue
 with no specialization at all. Unsearchable by role, unfilterable, just static between the
 postings someone was actually looking for.
 
@@ -62,7 +62,7 @@ didn't fit in RAM, and that caused downtime."
 We checked. Thirty days of kernel logs, thirty days of Meilisearch's own logs — no
 out-of-memory kill, ever. That specific story isn't true, so we're not telling it.
 
-What *is* true, and already caused a real outage six days earlier: Meilisearch re-merges
+What _is_ true, and already caused a real outage six days earlier: Meilisearch re-merges
 its entire inverted index on every single push, regardless of how many documents changed.
 Cost scales with total index size, not with the size of the change. When our incremental
 indexer's timeout was tuned too tight for that cost, a normal-but-slow push got
@@ -78,8 +78,8 @@ than reach for a cleaner-sounding cause we can't back up.
 
 ## The numbers
 
-- Search index: **2,735,456 → 998,841 documents** (a little over 60% smaller)
-- Same index's on-disk size: **~9.96GB → ~3.71GB**
+- Search index: *2,735,456 → 998,841 documents* (a little over 60% smaller)
+- Same index's on-disk size: *\~9.96GB → \~3.71GB*
 - Every one of the 36 real specializations we filter by — backend, frontend, design,
   management, sales, and the rest — checked before and after: unchanged, document for
   document. Only the "couldn't tell what this even is" bucket is gone.

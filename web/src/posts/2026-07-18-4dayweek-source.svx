@@ -9,7 +9,7 @@ tags:
 draft: false
 ---
 
-The catalogue now includes **[4 Day Week](https://4dayweek.io)** — a curated board
+The catalogue now includes *[4 Day Week](https://4dayweek.io)* — a curated board
 of companies that hire on a shortened work week (four-day weeks, nine-day
 fortnights, compressed schedules, and the like).
 

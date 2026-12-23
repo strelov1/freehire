@@ -24,10 +24,10 @@ open to India, where that goes wrong, and how to find roles at US and European c
 
 ## What you need from a listing
 
-- **A role that accepts people living in India.** This is the filter that matters most, and
+- *A role that accepts people living in India.* This is the filter that matters most, and
   the one a "Remote" label does not answer.
-- **Working hours you can keep.** Some postings ask for overlap with US or European hours.
-- **Often, a company based in the US or Europe.** freehire can point you to some of them,
+- *Working hours you can keep.* Some postings ask for overlap with US or European hours.
+- *Often, a company based in the US or Europe.* freehire can point you to some of them,
   with limits described below.
 
 ## Four views, and what each holds
@@ -42,7 +42,7 @@ open to India, where that goes wrong, and how to find roles at US and European c
 The last view adds roles whose location freehire could not read at all. Some of them will be
 open to you and some will not, so read each one.
 
-Signed in with India saved as your location, the **Eligible for me** pill (All filters,
+Signed in with India saved as your location, the *Eligible for me* pill (All filters,
 Location) gives you that last view on any search. Signed out, it uses your rough region,
 Asia-Pacific, which also keeps roles limited to Japan, Australia or the Philippines.
 
@@ -71,7 +71,7 @@ We read the location text of all 618 remote backend postings tagged with India o
 | A wide region such as APAC or worldwide | 4 |
 
 All 70 that named only other places were tagged with several countries. Turning on
-**Hide remote jobs open to many countries** (All filters, Location) leaves the 476 roles
+*Hide remote jobs open to many countries* (All filters, Location) leaves the 476 roles
 tagged with India alone: 361 name a place in India, 114 say only "Remote" and one says
 "Global - Remote".
 Most of the 114 came from job boards that serve India, such as Instahyre and Hirist. The
@@ -82,7 +82,7 @@ separately.
 
 Job search cannot filter by where a company is headquartered. Two ways around that:
 
-**Company lists.** Remote backend roles on 18 December 2026 at companies on each list:
+*Company lists.* Remote backend roles on 18 December 2026 at companies on each list:
 
 | List | Located only in India | Open worldwide |
 | --- | ---: | ---: |
@@ -98,7 +98,7 @@ filed US visa petitions; it is not always headquartered in the US. The wider "ta
 India" view adds 49 more roles at companies on these lists, but 38 of those name only places
 outside India, such as "Remote - United States". Read the location line before you apply.
 
-**Employers with roles located in India.** Among companies freehire's directory lists as
+*Employers with roles located in India.* Among companies freehire's directory lists as
 headquartered in the US, these had remote backend roles located only in India on
 18 December 2026: Omnissa, HighLevel, SigNoz and Whatfix, read from their own hiring
 systems, and GitLab, GlobalLogic, Grafana Labs and Hinge Health, read from job boards.
@@ -114,18 +114,18 @@ systems, and GitLab, GlobalLogic, Grafana Labs and Hinge Health, read from job b
 
 ## Questions people ask
 
-**Do US companies hire remote backend developers in India?** Some do. On 18 December 2026
+*Do US companies hire remote backend developers in India?* Some do. On 18 December 2026
 freehire held remote backend roles located in India at US-headquartered companies such as
 Omnissa, HighLevel and SigNoz. Many remote roles do not hire across borders: in September
 2026, 77.7% of open postings marked remote on freehire were limited to one country.
 
-**Is "Remote" in the title enough?** No. Check the location line and the text for a country
+*Is "Remote" in the title enough?* No. Check the location line and the text for a country
 list or a phrase such as "must be based in".
 
-**Why does a role that says "Remote - United States" show up under India?** Most likely because
+*Why does a role that says "Remote - United States" show up under India?* Most likely because
 a copy of it on another site named India, and freehire keeps every place any copy names. Turn on
 Hide remote jobs open to many countries to drop most of these.
 
-**What does Eligible for me do?** With India as your profile location, it keeps roles tagged
+*What does Eligible for me do?* With India as your profile location, it keeps roles tagged
 with India, roles open worldwide, and roles with no location stated. Signed out, it uses your
 rough region instead.

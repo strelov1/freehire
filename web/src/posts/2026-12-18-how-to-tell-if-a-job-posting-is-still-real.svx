@@ -56,9 +56,9 @@ posted it for a client.
 
 While you are there:
 
-- **Open the application form.** A form that loads and asks for your CV is a good sign. A
+- *Open the application form.* A form that loads and asks for your CV is a good sign. A
   link that ends on a general careers page or an error is not.
-- **Look for an apply-by date.** If it has passed, move on.
+- *Look for an apply-by date.* If it has passed, move on.
 
 ### 2. Find out how long it has really been open
 
@@ -123,7 +123,7 @@ your application short.
 If the application asks for a cover letter, an assessment or a long questionnaire, send the
 recruiter or the hiring manager one short message first:
 
-> Hi [name], I'd like to apply for the [title] role. Is it still open, and are you
+> Hi \[name\], I'd like to apply for the \[title\] role. Is it still open, and are you
 > reviewing applications now?
 
 A vague answer, or no answer within a few days, tells you something too.
@@ -144,26 +144,26 @@ A vague answer, or no answer within a few days, tells you something too.
 
 Everything in this section is free, and viewing it needs no account.
 
-- **Labels on every job page.** "New" appears only when the posting's own date is a week
+- *Labels on every job page.* "New" appears only when the posting's own date is a week
   old or less and our own records agree that it is new. After two weeks, an "Open 30d" chip
   counts the days since we first saw the posting. "Likely evergreen" appears when at least
   two of these hold: open for 90 days or more, posted repeatedly, five or more copies open
   at once, or pipeline wording in the text.
-- **A warning when the evidence adds up.** "Possibly inactive" appears, with the facts
+- *A warning when the evidence adds up.* "Possibly inactive" appears, with the facts
   behind it, when two of four checks fire: the evergreen pattern above, the role missing
   from the employer's own board (judged only where we read that board), applications
   through freehire that went unanswered (counted only when a mailbox is connected so a
   reply would have been seen), and people reporting no response. Two different people
   reporting silence also raise it. "Likely inactive" needs both. A flagged posting is not
   hidden or pushed down. [How the warning works](/features/ghost-jobs).
-- **Closed postings leave search.** We close a posting when its source stops listing it
+- *Closed postings leave search.* We close a posting when its source stops listing it
   (after 48 hours by default, longer for a few sources), when its page reads as expired on
   two checks in a row, or when its apply-by date passes. The page stays up and says "This
   posting is no longer listed as open", so a saved link still tells you what happened.
-- **Filters.** In the job filters, open Posted and choose Fresh under Posting reality, or
+- *Filters.* In the job filters, open Posted and choose Fresh under Posting reality, or
   exclude Likely evergreen. [Fresh postings](/jobs?reality=fresh) are ones we first saw in
   the last 14 days with nothing marking them as a standing posting.
-- **Your report counts.** With a free account, if you applied and heard nothing, choose
+- *Your report counts.* With a free account, if you applied and heard nothing, choose
   Report and then "No response" on the job page, with the date you applied. You can take
   it back if the company answers.
 

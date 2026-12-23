@@ -10,7 +10,7 @@ draft: false
 ---
 
 Whether you want an early startup or a large enterprise says a lot about the job — the
-pace, the team size, how much is already built. So there's now a **Company stage** filter
+pace, the team size, how much is already built. So there's now a *Company stage* filter
 on the [companies page](/companies): Startup, Scaleup, Enterprise, or Government.
 
 The stage is worked out deterministically from what we already know about each company —

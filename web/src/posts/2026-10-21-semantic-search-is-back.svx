@@ -41,7 +41,7 @@ found by keywords alone.
 
 ## Where to use it
 
-- On a job page, **Similar jobs** finds postings that describe the same work in
+- On a job page, *Similar jobs* finds postings that describe the same work in
   different words.
 - AI agents can ask for it directly: set `semantic` to `true` on a search
   through the MCP server, the `freehire` command-line tool or the agent API. The
