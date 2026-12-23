@@ -52,3 +52,38 @@ func TestRebuildPushSendsBoundedNDJSON(t *testing.T) {
 		t.Fatalf("tracked tasks %v, want [11 22]", r.tasks)
 	}
 }
+
+func TestLiveIndexBytes(t *testing.T) {
+	for _, tt := range []struct {
+		name, body string
+		status     int
+		want       uint64
+		wantErr    bool
+	}{
+		{"the used size, not the file size", `{"numberOfDocuments":3,"indexSize":256920719360,"usedIndexSize":170071834624}`, http.StatusOK, 170071834624, false},
+		{"no index yet", `{"message":"Index jobs not found.","code":"index_not_found","type":"invalid_request","link":""}`, http.StatusNotFound, 0, false},
+		{"engine error", `{"message":"boom","code":"internal","type":"internal","link":""}`, http.StatusInternalServerError, 0, true},
+		{"an engine that does not report it", `{"numberOfDocuments":3}`, http.StatusOK, 0, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				if req.URL.Path != "/indexes/jobs/stats" {
+					t.Errorf("read %s, want the jobs index's stats", req.URL.Path)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tt.status)
+				_, _ = io.WriteString(w, tt.body)
+			}))
+			defer srv.Close()
+
+			got, err := NewClient(srv.URL, "test-key").LiveIndexBytes(t.Context())
+
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, want an error: %t", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("bytes = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}

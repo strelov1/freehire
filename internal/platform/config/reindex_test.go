@@ -32,12 +32,16 @@ func TestLoadReindex_Defaults(t *testing.T) {
 
 func TestLoadReindex_FromEnv(t *testing.T) {
 	t.Setenv("MEILI_DATA_DIR", "/data/meili")
+	t.Setenv("MEILI_NODE_EXPORTER_URL", "http://10.0.0.2:9100/metrics")
 	t.Setenv("REINDEX_MIN_FREE_GB", "120")
 
 	r := LoadReindex()
 
 	if r.MeiliDataDir != "/data/meili" {
 		t.Errorf("MeiliDataDir = %q, want /data/meili", r.MeiliDataDir)
+	}
+	if r.MeiliNodeExporterURL != "http://10.0.0.2:9100/metrics" {
+		t.Errorf("MeiliNodeExporterURL = %q", r.MeiliNodeExporterURL)
 	}
 	if r.MinFreeGB != 120 {
 		t.Errorf("MinFreeGB = %d, want 120", r.MinFreeGB)

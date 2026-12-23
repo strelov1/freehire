@@ -3,6 +3,7 @@ package search
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -21,6 +22,24 @@ type Rebuild struct {
 	settings   *meilisearch.Settings
 	rebuild    meilisearch.IndexManager
 	tasks      []int64
+}
+
+// LiveIndexBytes is the disk the live jobs index uses, not counting the free pages in its file: about the size of
+// the data a full rebuild writes a second time. Zero while there is no index.
+func (c *Client) LiveIndexBytes(ctx context.Context) (uint64, error) {
+	stats, err := c.facet.GetStats(ctx, nil)
+	var engineErr *meilisearch.Error
+	if errors.As(err, &engineErr) && engineErr.APIError.Code == meilisearch.APIErrCodeIndexNotFound {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("search: index stats: %w", err)
+	}
+	used, ok := stats.UsedIndexSize.(float64)
+	if !ok {
+		return 0, fmt.Errorf("search: index stats carry no usedIndexSize (got %v)", stats.UsedIndexSize)
+	}
+	return uint64(used), nil
 }
 
 // NewFacetRebuild starts a full rebuild of the facet/keyword production index.
