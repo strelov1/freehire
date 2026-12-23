@@ -1,11 +1,10 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { resolve } from '$app/paths';
-  import { goto } from '$app/navigation';
   import { Button, ConfirmDialog, cn } from '#lib/ui/index.js';
   import { Trash2 } from '@lucide/svelte';
-  import { askConfirmTailor, confirmTailorDialog } from '#lib/confirmTailorDialog.svelte.js';
-  import { tailorHref } from '#lib/tailorHref.js';
+  import { confirmTailorDialog } from '#lib/confirmTailorDialog.svelte.js';
+  import { jobTailorStart } from '#lib/jobTailorStart.svelte.js';
   import { humanizeStage } from '#lib/stages.js';
   import { canFollowUp } from '#lib/followup.js';
   import type { ClosedOutcome } from '#lib/board.js';
@@ -91,20 +90,9 @@
   const jobLabel = $derived(item.job?.title || item.role_title || s.removeUntitled);
 
   // Tailoring navigates away, and /tailor/[slug] owns its own bootstrap — so the wait is
-  // this component's to show.
-  let tailoring = $state(false);
-
-  async function startTailoring() {
-    if (!item.job || tailoring) return;
-    tailoring = true;
-    const choice = await askConfirmTailor(item.job.public_slug, `${item.job.title} at ${item.job.company}`);
-    if (!choice) {
-      tailoring = false;
-      return;
-    }
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- tailorHref() wraps resolve('/tailor/[slug]'); the rule can't see through the appended ?base= query
-    await goto(tailorHref(item.job.public_slug, choice.baseCvId));
-  }
+  // this component's to show. Read through the object, never destructured: `busy` is a
+  // getter over rune state, and destructuring would copy its value once.
+  const tailor = jobTailorStart(() => item.job);
 
   // Tailoring needs the posting. Absent rather than disabled when
   // it is gone — the same treatment View job gets. Follow up does not need one: the chase
@@ -266,6 +254,11 @@
     }
   }
 
+  // Reloads the application after a tab changed it; fire-and-forget, so no caller waits.
+  function reloadHistory() {
+    void loadEmails(true);
+  }
+
   // Load the linked mail eagerly (moderator or beta only) so the tab shows its count
   // before it's opened. Re-keyed per job by the parent, so this runs once per application.
   $effect(() => {
@@ -348,8 +341,8 @@
         {stageLabel}
         canTailor={!!item.job}
         {tailorIsPrimary}
-        {tailoring}
-        onTailor={startTailoring}
+        tailoring={tailor.busy}
+        onTailor={tailor.start}
         jobSlug={item.job?.public_slug}
         {createInterviewSession}
         stage={item.stage}
@@ -416,7 +409,7 @@
     >
       {#if applyChatStarted}
         <div class="flex min-h-0 flex-1 flex-col" hidden={!chatOpen}>
-          <JobDrawerAutoApply slug={item.job?.public_slug ?? null} onTurnComplete={() => void loadEmails(true)} />
+          <JobDrawerAutoApply slug={item.job?.public_slug ?? null} onTurnComplete={reloadHistory} />
         </div>
       {/if}
       {#if tab === 'application'}
@@ -434,13 +427,13 @@
         {:else if emailsLoading || emailsError}
           <JobDrawerLoadState loading={emailsLoading} error={emailsError} onretry={() => loadEmails(true)} />
         {:else}
-          <JobDrawerHistory {events} {interviews} {applicationId} bind:bookingUrl />
+          <JobDrawerHistory {events} {interviews} {applicationId} bind:bookingUrl oncancelled={reloadHistory} />
         {/if}
       {:else if tab === 'auto_apply' && (emails === null || emailsError)}
         <JobDrawerLoadState
           loading={emailsLoading || (emails === null && !emailsError)}
           error={emailsError}
-          onretry={() => loadEmails(true)}
+          onretry={reloadHistory}
         />
       {:else if tab === 'fit'}
         <div class="flex flex-col gap-6">

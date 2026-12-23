@@ -14,7 +14,7 @@ The search box takes a few operators now. Typing plain words works the same as
 before; the operators only apply when you write them.
 
 | Type | What it does |
-|---|---|
+| --- | --- |
 | `golang OR rust` | jobs matching either one. Uppercase `OR`, up to five alternatives |
 | `title:"product owner"` | the role has to be in the job title, not just mentioned somewhere in the description |
 | `-junior` | leaves out postings that match the word |

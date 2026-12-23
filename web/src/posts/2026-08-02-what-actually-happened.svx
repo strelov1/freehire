@@ -21,7 +21,7 @@ because it is the deepest step, not because it is the latest. Nothing on screen 
 It was also almost empty. Three timestamps, whatever else had happened. An application with
 seven linked emails, two stage changes and a follow-up showed none of them.
 
-**The panel now shows the application's actual history**, newest first, on the Application
+*The panel now shows the application's actual history*, newest first, on the Application
 tab:
 
 ```
@@ -35,7 +35,7 @@ Every one of those was already recorded — the same ledger the Calendar tab pai
 from. It just had never been read for a single application, so the panel showed a funnel
 where a history belonged.
 
-Two things are deliberately not in it. **Viewed and saved are gone**: they are marks on a
+Two things are deliberately not in it. *Viewed and saved are gone*: they are marks on a
 posting rather than events of an application, and "viewed" is refreshed every time you open
 the job, so at the foot of a history it would claim to be the first time while holding the
 date of the most recent one. And the rows don't link anywhere — the Emails tab is one click

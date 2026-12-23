@@ -14,7 +14,7 @@ three, and its actual reasoning — the part worth reading — trailed off in a 
 below. Three blocks per vacancy, two of them saying the same thing, and prose splitting the
 list wherever the model felt like a sentence.
 
-**Now a recommendation is a set of cards and nothing else.** They arrive as one stack under
+*Now a recommendation is a set of cards and nothing else.* They arrive as one stack under
 a heading, in the order the assistant ranked them, and each card carries its own reasoning
 inside its border: one sentence on what the role actually is, the concrete overlaps with
 your experience, and any real caveat it found. Nothing is repeated — the card already shows

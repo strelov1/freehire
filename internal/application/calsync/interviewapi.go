@@ -19,6 +19,10 @@ import (
 // ErrConferencePending means the calendar event exists and Google is still creating its Meet link.
 var ErrConferencePending = errors.New("interview calendar: conference pending")
 
+// ErrEventGone means the event no longer exists at the provider, so a cancellation that
+// finds it already deleted is done, not failed.
+var ErrEventGone = errors.New("interview calendar: event gone")
+
 // InterviewEvent identifies one interview. ID must be a stable Google event ID for this booking.
 type InterviewEvent struct {
 	ID       string
@@ -131,11 +135,30 @@ func (w *InterviewWriter) call(ctx context.Context, method, endpoint, etag strin
 		return event, fmt.Errorf("interview calendar: %w", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+	// 404, or 410 with reason "deleted": an event the provider no longer has.
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+		return event, ErrEventGone
+	}
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusNoContent {
 		return event, gmailsync.NewAPIError("interview calendar", resp)
+	}
+	if resp.StatusCode == http.StatusNoContent {
+		return event, nil
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&event); err != nil {
 		return event, fmt.Errorf("decode calendar event: %w", err)
 	}
 	return event, nil
+}
+
+// Cancel deletes the event the candidate owns. Google removes the recruiter's copy and
+// tells them itself; sendUpdates=all is what makes it do so now rather than on their next
+// sync. An event that is already gone is a completed cancellation.
+func (w *InterviewWriter) Cancel(ctx context.Context, eventID string) error {
+	eventURL := eventsURL + "/" + url.PathEscape(eventID)
+	_, err := w.call(ctx, http.MethodDelete, eventURL+"?sendUpdates=all", "", nil)
+	if errors.Is(err, ErrEventGone) {
+		return nil
+	}
+	return err
 }

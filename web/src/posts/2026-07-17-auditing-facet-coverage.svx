@@ -18,7 +18,7 @@ detectors that never guess: if the text doesn't clearly state something, the
 facet is left blank.
 
 That "never guess" rule keeps the filters trustworthy, but it raises an obvious
-question: **how often are we blank when we shouldn't be?** A filter is only as
+question: *how often are we blank when we shouldn't be?* A filter is only as
 good as its coverage. So we measured it.
 
 ## The audit
@@ -28,9 +28,9 @@ deterministic derivation produced against what a language model extracted from
 the same text. The model isn't the source of truth for the live site — it's a
 yardstick for "what's actually in the description that we're missing."
 
-The gaps were large on paper: most postings had no skills tagged, ~70% had no
-category, ~80% no seniority, ~30% no language. But a raw gap number doesn't tell
-you whether it's *recoverable* — the text might genuinely say nothing. So we
+The gaps were large on paper: most postings had no skills tagged, \~70% had no
+category, \~80% no seniority, \~30% no language. But a raw gap number doesn't tell
+you whether it's _recoverable_ — the text might genuinely say nothing. So we
 looked closer, facet by facet.
 
 ## Language: a real, cheap gap — shipped
@@ -43,22 +43,22 @@ right there — the model agreed those postings were English about 99% of the ti
 This one was worth fixing, and cheaply: when the detector is unsure but its own
 best guess is English and the text is Latin-script, we now label it English.
 Genuinely non-English postings are detected confidently and are untouched.
-Result: **96%** of previously-blank postings now carry a language, with no
+Result: *96%* of previously-blank postings now carry a language, with no
 mislabelling.
 
 ## Category: looked recoverable, wasn't — dropped
 
-Category was the tempting one. The model could fill a category for ~94% of the
-blank jobs, so it *looked* like a huge win. Our category comes from the job
+Category was the tempting one. The model could fill a category for \~94% of the
+blank jobs, so it _looked_ like a huge win. Our category comes from the job
 title; a title like "Join our team" names no role, so those jobs stayed blank
 even when the description clearly described one.
 
 The catch is precision. The model reads a description and understands it. A
 keyword match just looks for category words — and category words are treacherous.
 When we prototyped filling the category from description keywords and measured it
-against the model's judgement, the two agreed **8% of the time**. The word
+against the model's judgement, the two agreed *8% of the time*. The word
 "security" matched 56 postings; the model agreed it was a security role in
-**one** of them. The rest were "security clearance", "social security", "job
+*one* of them. The rest were "security clearance", "social security", "job
 security". Sixty-two percent of the keyword guesses were flat wrong.
 
 So we didn't ship it. Filling category from the description needs the model's

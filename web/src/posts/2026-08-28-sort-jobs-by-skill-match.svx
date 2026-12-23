@@ -11,7 +11,7 @@ draft: false
 ---
 
 The jobs feed could sort by date, by salary, or by keyword relevance. None of those knew
-anything about you. There is now a **Best match** option that does: it orders the whole
+anything about you. There is now a *Best match* option that does: it orders the whole
 catalogue by how much of each job's skill list your profile already covers.
 
 It reads as one descending run. Every job you fully cover comes first, then the ones you

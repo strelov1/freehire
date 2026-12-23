@@ -10,7 +10,7 @@ tags:
 draft: false
 ---
 
-**Update, 13 November 2026:** the hosted MCP now requires sign-in for every tool,
+*Update, 13 November 2026:* the hosted MCP now requires sign-in for every tool,
 search included, because Claude.ai and other assistants only offer sign-in when a
 server asks for it on the first request. If you added freehire before that date
 and your assistant now says the server asked for sign-in but the connector does
@@ -50,7 +50,7 @@ account or API key.
 After you approve OAuth access, your assistant can read your profile and tracking
 board, save jobs, update application stages and manage job alerts. Those changes
 appear in the same account you use on the website. You can revoke the connection
-from **Connected devices** in your account.
+from *Connected devices* in your account.
 
 For example, start with:
 
@@ -85,8 +85,8 @@ provider's review. The guide includes custom-connection instructions.
 Saving a job or marking it applied changes your tracking board. Neither action
 sends anything to an employer.
 
-For automatic applications, connect with OAuth and enable **Let connected agents
-apply for me** under **Account → Integrations → API keys**. Then explicitly ask
+For automatic applications, connect with OAuth and enable *Let connected agents
+apply for me* under *Account → Integrations → API keys*. Then explicitly ask
 your assistant to prepare an application on a supported employer form. You review
 the prepared application before approving submission. This workflow is subject to
 your plan and allowance.
@@ -95,4 +95,3 @@ The account tools also let an agent suggest a missing skill, specialization or
 industry for the dictionary, and report a failed operation. An empty search alone
 is not evidence that a dictionary term is missing. Problem reports should omit
 secrets and personal documents.
-
