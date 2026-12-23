@@ -255,6 +255,8 @@ export function consentSignals(adsMeasurement: boolean): Record<string, 'granted
 function initGoogleAnalytics(adsMeasurement: boolean): void {
   if (gaLoaded) return;
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  // gtag reports the page's raw URL, and a booking link's holds its tokens.
+  if (location.pathname.startsWith('/booking/')) return;
   gaLoaded = true;
   if (gaInjected) {
     // Accepted again after a refusal in another tab: restore the signals, no new script,
