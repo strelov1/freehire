@@ -14,5 +14,5 @@ fields — no submission date, and no way to see how the profile would actually
 look once published.
 
 Both are fixed now: each pending application shows when it came in, and a
-**Preview** toggle renders it the way a visitor would see it — photo included,
+*Preview* toggle renders it the way a visitor would see it — photo included,
 if the mentor opted in to show one — before anyone hits approve or reject.

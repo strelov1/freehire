@@ -12,14 +12,14 @@ draft: false
 Three more sources just started feeding the catalogue, widening coverage into two
 markets we reached only thinly before:
 
-- **Bundesagentur für Arbeit** — Germany's federal employment agency, the
+- *Bundesagentur für Arbeit* — Germany's federal employment agency, the
   country's largest job board. We pull its first-party IT postings (software
   development, IT administration, systems analysis), not the listings it
   re-syndicates from elsewhere.
-- **NoFluffJobs** — a major Polish/CEE IT board, the complement to justjoin.it.
+- *NoFluffJobs* — a major Polish/CEE IT board, the complement to justjoin.it.
   Each role brings its own tech stack, seniority, and salary straight from the
   posting.
-- **Jobspresso** — a curated, remote-only board of vetted roles at companies
+- *Jobspresso* — a curated, remote-only board of vetted roles at companies
   hiring worldwide.
 
 [Browse the newest jobs](/jobs) to see them roll in.

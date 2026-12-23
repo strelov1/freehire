@@ -22,10 +22,10 @@ Below are the views, the US employers we found, and what freehire cannot check f
 
 ## What you need from a listing
 
-- **A role open to people in Argentina**, not one that says "LATAM" and means Brazil.
-- **A US company**, ideally a startup.
-- **Senior work in Go**, in English.
-- **Terms you can work under from Argentina**, often as a contractor, and pay in dollars.
+- *A role open to people in Argentina*, not one that says "LATAM" and means Brazil.
+- *A US company*, ideally a startup.
+- *Senior work in Go*, in English.
+- *Terms you can work under from Argentina*, often as a contractor, and pay in dollars.
 
 ## The views, and what each holds
 
@@ -42,7 +42,7 @@ The 46 roles located only in Argentina are mostly Spanish-language postings (32 
 many at Argentine firms and recruiters. US companies more often list Argentina next to other
 countries, or hire worldwide.
 
-Signed in with Argentina saved as your location, the **Eligible for me** pill (All filters,
+Signed in with Argentina saved as your location, the *Eligible for me* pill (All filters,
 Location) shows roles tagged with Argentina, roles open worldwide and roles with no location
 stated: 353 remote Go roles on the same day.
 
@@ -86,30 +86,30 @@ place or none.
 
 ## What else to know
 
-- **The Go filter matches any role that lists Go.** That brings in platform, security and
+- *The Go filter matches any role that lists Go.* That brings in platform, security and
   full-stack roles where Go is one tool among several, as in some of the examples above.
-- **Contract terms are rarely stated.** freehire can filter by terms such as monotributo, but
+- *Contract terms are rarely stated.* freehire can filter by terms such as monotributo, but
   none of the 170 roles stated them. 67 were full-time, 21 contracts, 3 part-time or
   internships, and 79 did not say.
-- **Pay currency is rarely stated.** 26 of the 170 gave pay in US dollars.
-- **There is no time-zone filter.** Postings that ask for US hours say so only in the text.
-- **The numbers are from one day.** The views above show the current counts.
+- *Pay currency is rarely stated.* 26 of the 170 gave pay in US dollars.
+- *There is no time-zone filter.* Postings that ask for US hours say so only in the text.
+- *The numbers are from one day.* The views above show the current counts.
 
 ## Questions people ask
 
-**Do US startups hire Go developers in Argentina?** Some US companies do. On 18 December 2026
+*Do US startups hire Go developers in Argentina?* Some US companies do. On 18 December 2026
 freehire held Go roles located in Argentina at US companies such as Sezzle, Mural, Fluxon,
 HomeVision and Community Phone. Whether each one counts as a startup is for you to judge:
 freehire marks only investor-backed companies and those valued at over $1 billion.
 
-**Should I search "LATAM" roles too?** Yes, but check each one: freehire's
+*Should I search "LATAM" roles too?* Yes, but check each one: freehire's
 [Remote Latam](/collections/remote-latam) view includes roles that are open in Brazil or
 Mexico only.
 
-**How do I see only roles at venture-backed companies?** Add a company list such as
+*How do I see only roles at venture-backed companies?* Add a company list such as
 [Y Combinator](/collections/yc) or [a16z portfolio](/collections/a16z-portfolio) to your
 search. Expect few Go roles open to Argentina among them.
 
-**Is a role tagged "worldwide" really open to Argentina?** Not always. The tag comes
+*Is a role tagged "worldwide" really open to Argentina?* Not always. The tag comes
 from words like "anywhere" or "worldwide" in the posting, or from the model's guess when
 the posting says nothing. Check the text for a country list.

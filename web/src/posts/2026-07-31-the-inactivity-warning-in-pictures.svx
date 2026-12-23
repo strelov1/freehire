@@ -8,9 +8,9 @@ tags:
   - job-seekers
 ---
 
-When a posting carries a **Possibly inactive** mark, the Details line links to a page
-explaining it. Most people arrive there with one question — *why is this posting marked,
-and why is the warning not stronger* — and until now the answer was two and a half
+When a posting carries a *Possibly inactive* mark, the Details line links to a page
+explaining it. Most people arrive there with one question — _why is this posting marked,
+and why is the warning not stronger_ — and until now the answer was two and a half
 thousand words of prose.
 
 [That page](/features/ghost-jobs) has been redrawn. Each of the four criteria now has a

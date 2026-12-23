@@ -9,7 +9,7 @@ tags:
 draft: false
 ---
 
-The catalogue now includes **[Functional Works](https://functional.works-hub.com)** —
+The catalogue now includes *[Functional Works](https://functional.works-hub.com)* —
 a niche board for functional-programming and adjacent engineering roles (Scala,
 Haskell, Clojure, Rust, and the like), heavy on remote and blockchain work.
 

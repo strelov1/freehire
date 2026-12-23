@@ -18,15 +18,15 @@ If the pitch is "open and free", the numbers should be open too. So we built
 
 ## What's on it
 
-- **The catalogue** — how many open jobs, companies, ATS platforms, and Telegram
+- *The catalogue* — how many open jobs, companies, ATS platforms, and Telegram
   channels we cover. This is the core of what freehire is: reach.
-- **Daily movement** — vacancies crawled in versus postings detected as closed,
+- *Daily movement* — vacancies crawled in versus postings detected as closed,
   per day. It shows the catalogue breathing, not a static number.
-- **Members and engagement** — how many people signed up, and how many jobs get
+- *Members and engagement* — how many people signed up, and how many jobs get
   saved, applied to, and viewed. Real usage, aggregate-only.
-- **What's inside** — the shape of the catalogue: top countries, skills,
+- *What's inside* — the shape of the catalogue: top countries, skills,
   seniority, and the remote share.
-- **Open source** — GitHub stars, forks, and contributors.
+- *Open source* — GitHub stars, forks, and contributors.
 
 ## Live, not curated
 

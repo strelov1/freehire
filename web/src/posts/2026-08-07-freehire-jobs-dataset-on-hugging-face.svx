@@ -18,8 +18,8 @@ see if we could get seniority and category tagging cheaper than an LLM call
 per job. What we found instead is that the dictionary-plus-LLM pipeline
 already in production beats what a from-scratch classifier gets you, by
 enough of a margin that the classifier isn't worth finishing right now. So
-instead of a model, here's the data: **[freehire jobs on Hugging
-Face](https://huggingface.co/datasets/istrelov/freehire-jobs)**, 6,041,471
+instead of a model, here's the data: *[freehire jobs on Hugging
+Face](https://huggingface.co/datasets/istrelov/freehire-jobs)*, 6,041,471
 postings, open to poke at.
 
 ## What's in a row
@@ -30,18 +30,18 @@ derives from it. The facets aren't all derived the same way, and which
 method produced a given field says something about how much you should
 trust it:
 
-- **Dictionary-only, deterministic**: `skills`, `seniority`, `category`,
+- *Dictionary-only, deterministic*: `skills`, `seniority`, `category`,
   `work_mode`, `posting_language`, `employment_type`, `education_level`,
   `english_level`, `experience_years_min`. These come from alias tables and
   title/description pattern matching — no LLM in the loop, no hallucination
   risk, but also nothing outside the dictionary's vocabulary. An unlisted
   skill or an unusual title just doesn't get tagged; it never gets a guessed
   tag either.
-- **Dictionary-first, LLM-filled**: `countries`, `regions`, `cities`. The
+- *Dictionary-first, LLM-filled*: `countries`, `regions`, `cities`. The
   location dictionary pins what it recognizes; an LLM only fills in the
   remainder the dictionary couldn't place (mostly ambiguous or informally
   written locations). The dictionary always wins where it has an answer.
-- **LLM-only**: `salary_min`, `salary_max`, `salary_currency`,
+- *LLM-only*: `salary_min`, `salary_max`, `salary_currency`,
   `salary_period`. Postings state pay in every format imaginable — ranges,
   single figures, hourly vs. annual, a dozen currencies — and there's no
   dictionary for that. This is the one facet group where you're trusting the
