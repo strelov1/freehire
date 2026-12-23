@@ -34,12 +34,12 @@ company, same role, similar title. So we match on that.
 Within a single company, an aggregator posting is treated as a duplicate of a first-party
 one when their titles line up. "Line up" turned out to need three passes:
 
-- **Exact** — the normalized titles are identical.
-- **Reformatted** — the aggregator mangled the title in a predictable way. A hotel chain's
+- *Exact* — the normalized titles are identical.
+- *Reformatted* — the aggregator mangled the title in a predictable way. A hotel chain's
   system lists `Assistant Director of Sales - Leisure`; the aggregator drops the trailing
   part and leaves `Assistant Director of Sales`. Or it leaves an HTML entity undecoded, so
   `F&amp;B` never matched `F&B`. We normalize both away.
-- **Word-subset** — the aggregator dropped words from the middle, not just the end.
+- *Word-subset* — the aggregator dropped words from the middle, not just the end.
   `Guest Service Agent` is the same job as `Guest Service Agent Front Office`. When every
   word of the aggregator title appears in the first-party one, it's a match.
 

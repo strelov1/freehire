@@ -12,19 +12,19 @@ The board tells you where an application stands. The list tells you what you're 
 on. Neither answers the question you ask yourself in a bad week: what actually happened
 in July?
 
-**Tracking now has a Calendar tab.** A month at a time, with a mark on every day
+*Tracking now has a Calendar tab.* A month at a time, with a mark on every day
 something happened — applications sent, replies that came back, follow-ups you chased,
 stages you moved. Click a day and it opens beneath the grid: which employer, which role,
 what the message said, with a link to the application and to the message itself.
 
 Two things it does deliberately.
 
-It shows you **which dates were observed and which you typed**. A reply from an employer
+It shows you *which dates were observed and which you typed*. A reply from an employer
 is dated by their message. A stage you moved yourself is dated by the evening you got
 around to updating your board. Those are not the same kind of fact, so they aren't drawn
 the same way — filled marks were seen, hollow ones were recorded.
 
-And it puts the day where **your** clock says it is. A message that arrived at half past
+And it puts the day where *your* clock says it is. A message that arrived at half past
 eleven at night belongs to that night, not to the next morning in some server's timezone.
 
 ## Interviews, if you want them there

@@ -10,8 +10,8 @@ draft: false
 ---
 
 The API reference at [/docs/api](/docs/api) has a new look. It's searchable,
-grouped by feature area in a proper sidebar, and every endpoint has a **Try
-it** panel — fill in the parameters and see a real response, no separate
+grouped by feature area in a proper sidebar, and every endpoint has a *Try
+it* panel — fill in the parameters and see a real response, no separate
 tool needed.
 
 Old bookmarks to a specific endpoint's own page still work; they land you on

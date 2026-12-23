@@ -12,7 +12,7 @@ draft: false
 
 If you have looked for a job at a large company, you have probably filled in a Workday
 form. It is the hiring system behind more open postings than any other we crawl:
-**842,756** of them right now, at **5,424** employers. This is the first in a series on
+*842,756* of them right now, at *5,424* employers. This is the first in a series on
 what the big hiring systems look like from the job seeker's side, and it starts with the
 biggest.
 
@@ -31,15 +31,15 @@ and we keep it.
 | 6 months | 14.3% |
 | a year | 5.3% |
 
-**Two in three** open Workday postings are past the point where the label stops counting.
-The median one is **50 days** old; across all the other sources we can date, it is 40, and
+*Two in three* open Workday postings are past the point where the label stops counting.
+The median one is *50 days* old; across all the other sources we can date, it is 40, and
 59% are past 30 days. One Workday posting in twenty has been up for more than a year, and
 on the career site it looks the same as one posted five weeks ago.
 
 ## How long a Workday posting stays up
 
-Of the **1,295,156** Workday postings we saw come down since June, half were gone within
-**42 days**. A quarter came down within 20 days, three in four within 76. Only 5% closed in
+Of the *1,295,156* Workday postings we saw come down since June, half were gone within
+*42 days*. A quarter came down within 20 days, three in four within 76. Only 5% closed in
 their first week, and 19% stayed up three months or more.
 
 That is slower than the market: across all sources, half of closed postings were gone
@@ -57,17 +57,17 @@ see is past the 30-day mark.
 Workday gives every employer the same fields, but several are optional, and many
 employers leave them empty.
 
-- **The date.** Always there in the data: every open Workday posting we hold has one. The
+- *The date.* Always there in the data: every open Workday posting we hold has one. The
   career site just rounds it off.
-- **Remote or not.** Workday has a field for it, yet for **84%** of open postings neither
+- *Remote or not.* Workday has a field for it, yet for *84%* of open postings neither
   that field nor the description gave us an answer. Of the rest, hybrid is the most common answer (7.5% of all postings),
   then on-site (5.0%) and remote (3.9%). For the rest, the answer is somewhere in the
   description, or nowhere.
-- **Full or part time.** Workday's own field only knows those two. Contracts, internships
+- *Full or part time.* Workday's own field only knows those two. Contracts, internships
   and fixed-term roles have to be read out of the title or the text: 9% of open postings are
   contracts and 3% internships by our reading, and for 39% we could not tell.
-- **Pay.** The posting data Workday career sites give out has no pay field. Where there is a
-  range, it is in the description. In the United States **35%** of open Workday postings
+- *Pay.* The posting data Workday career sites give out has no pay field. Where there is a
+  range, it is in the description. In the United States *35%* of open Workday postings
   name a dollar figure there, against 22% for everything else we crawl — and where the law
   asks for it, about half do.
 
@@ -95,14 +95,14 @@ market. Tuesday is the busiest day across the market too.
 
 ## What it means for your search
 
-- **Treat "30+ Days Ago" as "unknown, probably much older".** Of the postings with that
+- *Treat "30+ Days Ago" as "unknown, probably much older".* Of the postings with that
   label, two in three are more than two months old, and one in five more than six months.
-- **Find the real date before you spend an hour on the form.** freehire shows the date the
+- *Find the real date before you spend an hour on the form.* freehire shows the date the
   employer gave the posting, so a Workday job posted 14 months ago says so.
-- **Apply early, but do not rule out an old posting.** Postings at large employers stay
+- *Apply early, but do not rule out an old posting.* Postings at large employers stay
   open for a long time, and some of the old ones are roles that hire continuously. An old
   posting is worth a check, not an automatic skip.
-- **Expect one account per employer.** Each company's Workday site is separate, so applying
+- *Expect one account per employer.* Each company's Workday site is separate, so applying
   to five companies means five sign-ups. A password manager saves a lot of time.
 
 ## How we counted

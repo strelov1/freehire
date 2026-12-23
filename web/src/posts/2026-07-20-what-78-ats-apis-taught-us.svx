@@ -16,7 +16,7 @@ part is the point. The unglamorous part is that "one shape" hides a long tail of
 applicant-tracking systems that agree on almost nothing about how you're supposed
 to read them.
 
-As of this week the catalogue pulls from **78 ATS platforms** — 2.9M open
+As of this week the catalogue pulls from *78 ATS platforms* — 2.9M open
 postings between them. Here's what integrating that many taught us, grouped not by
 vendor but by the kind of problem each one hands you.
 
@@ -46,7 +46,7 @@ count the source gives you as a claim to verify, not a fact.
 ## The streamers
 
 Some platforms don't hand you a paginated API at all — they hand you the whole
-thing at once. nofluffjobs answers its listing as a single ~60 MB document;
+thing at once. nofluffjobs answers its listing as a single \~60 MB document;
 several isolved tenants ship their entire job sitemap as one stream. You cannot
 buffer these into memory and parse them; the adapter has to stream-decode as the
 bytes arrive. It's a good reminder that "the API" is sometimes just "a very large

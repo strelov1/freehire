@@ -12,10 +12,10 @@ tags:
 Connected mail has only ever worked one way. A message arrives, we work out which
 application it belongs to, and either attach it or leave it as a suggestion for you to
 confirm. When that guess came up empty, the message sat in the inbox and the application
-sat there looking untouched — and there was nothing you could press to say *this one has
-mail, go and find it*.
+sat there looking untouched — and there was nothing you could press to say _this one has
+mail, go and find it_.
 
-Open an application, go to **Emails**, and there is now a button that does exactly that. It
+Open an application, go to *Emails*, and there is now a button that does exactly that. It
 looks through the mail around the date you applied that isn't attached to anything yet,
 works out which of it belongs here, and shows you what it found:
 
@@ -27,7 +27,7 @@ works out which of it belongs here, and shows you what it found:
                    Carries a calendar invitation
 ```
 
-**Nothing is attached until you press Link.** That is deliberate rather than cautious:
+*Nothing is attached until you press Link.* That is deliberate rather than cautious:
 attaching a message to the wrong employer quietly rewrites that company's reply history, and
 it is the sort of mistake nobody notices for months. A suggestion you dismiss costs one
 click.

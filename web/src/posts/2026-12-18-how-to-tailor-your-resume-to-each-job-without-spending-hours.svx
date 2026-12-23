@@ -38,39 +38,39 @@ including freehire Pro.
 
 ## Build the master resume once
 
-- **Put everything in one long document.** Every role, project and result. You never send
+- *Put everything in one long document.* Every role, project and result. You never send
   it; you copy from it.
-- **Write more bullets than will ever fit on a page.** Each one says what you did, with
+- *Write more bullets than will ever fit on a page.* Each one says what you did, with
   what, and what changed because of it.
-- **Keep a second version of your strongest bullets** that stresses something different:
+- *Keep a second version of your strongest bullets* that stresses something different:
   leadership, speed, reliability or cost.
-- **Use the words your field uses.** freehire's skills pages rank what open postings in
+- *Use the words your field uses.* freehire's skills pages rank what open postings in
   each role ask for, for example [backend](/insights/skills/backend),
   [frontend](/insights/skills/frontend),
   [data engineering](/insights/skills/data_engineering) and
   [DevOps](/insights/skills/devops). If you have a skill from that list, make sure the
   master names it the same way. Be specific: name the services and tools you used, not only
   the platform.
-- **Cut a one-page base version** for each kind of role you apply for, if there are two
+- *Cut a one-page base version* for each kind of role you apply for, if there are two
   or three.
-- **Add to the master as things happen.** It is much easier than reconstructing a year
+- *Add to the master as things happen.* It is much easier than reconstructing a year
   later.
 
 ## The routine for each job
 
-1. **Read the posting and pick the top requirements.** List five to ten. Mark which are
+1. *Read the posting and pick the top requirements.* List five to ten. Mark which are
    required and which are nice to have. Note the job title and the exact names the posting
    uses for tools. If the posting is vague, read two or three similar postings and use the
    terms they share.
-2. **Rewrite the summary.** Two sentences: the job title if it honestly describes you, your
+2. *Rewrite the summary.* Two sentences: the job title if it honestly describes you, your
    years in the field, the two or three must-haves you have, and your domain.
-3. **Reorder your skills.** The posting's skills that you have go first. Leave out any you
+3. *Reorder your skills.* The posting's skills that you have go first. Leave out any you
    could not talk about in an interview.
-4. **Move and reword three to five bullets.** In your recent roles, put the bullets that
+4. *Move and reword three to five bullets.* In your recent roles, put the bullets that
    match the main requirements first, and use the posting's words where they truthfully
    describe what you did. If your base version lacks a matching bullet, take one from the
    master.
-5. **Check and save.** Read the top third of page one and ask whether it answers the
+5. *Check and save.* Read the top third of page one and ask whether it answers the
    posting's three biggest requirements. Save a PDF with a clear name, such as
    `Name_Company_Role.pdf`, and note which version went to which job and whether you heard
    back.
@@ -80,9 +80,9 @@ posting's sentences into your resume.
 
 ### Set a time budget
 
-- **Strong fit, posting checked:** the full routine.
-- **Reasonable fit:** the summary and the order of your skills only.
-- **Doubtful posting or weak fit:** send your closest base version as it is, or skip it.
+- *Strong fit, posting checked:* the full routine.
+- *Reasonable fit:* the summary and the order of your skills only.
+- *Doubtful posting or weak fit:* send your closest base version as it is, or skip it.
 
 A posting nobody is filling is the most expensive one to tailor for.
 [How to check a posting first](/blog/2026-12-18-how-to-tell-if-a-job-posting-is-still-real).
@@ -91,12 +91,12 @@ A posting nobody is filling is the most expensive one to tailor for.
 
 The resume is often the quick part. Cover letters and screening questions take longer.
 
-- **Keep a document of answers** to the questions that come up again and again: why this
+- *Keep a document of answers* to the questions that come up again and again: why this
   company, notice period, salary expectations, work authorization, relocation. Adjust them
   for each form instead of writing them from scratch.
-- **Write a cover letter when the form asks for one,** or for the roles you care about
+- *Write a cover letter when the form asks for one,* or for the roles you care about
   most. Keep it short: two or three results that match the posting.
-- **Start with short forms when you apply to many jobs.** On freehire, the Short
+- *Start with short forms when you apply to many jobs.* On freehire, the Short
   application filter keeps postings whose form asks at most three questions beyond your CV
   and contact details ([short applications](/jobs?apply_questions_max=3)).
 
@@ -136,15 +136,15 @@ requirements your CV already covers, then let the agent rewrite your CV toward t
 posting or edit it yourself. The job match score updates after each edit, and you download
 the result as a single-column PDF.
 
-- **It does not invent experience.** It splits the posting's requirements into what your
+- *It does not invent experience.* It splits the posting's requirements into what your
   history covers and what it does not, brings the first forward and asks you about the
   second. That rule is in the code, and the code is open source.
-- **Answers carry over.** What you confirm while tailoring is saved to your history, so the
+- *Answers carry over.* What you confirm while tailoring is saved to your history, so the
   next posting does not ask again.
-- **Each job gets its own copy.** Your original CV is not changed.
-- **Cover letters** are drafted in the posting's language from achievements you have
+- *Each job gets its own copy.* Your original CV is not changed.
+- *Cover letters* are drafted in the posting's language from achievements you have
   confirmed.
-- **Auto-apply**, if you want it, sends up to 10 applications a day. By default, an
+- *Auto-apply*, if you want it, sends up to 10 applications a day. By default, an
   application whose form asks nothing only you can answer goes out once its tailored CV is
   ready. If you turn on confirming each application, every one waits for your approval.
   When a required question cannot be answered from your profile and history, it stops and

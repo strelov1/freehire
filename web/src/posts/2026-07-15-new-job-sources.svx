@@ -12,11 +12,11 @@ draft: false
 freehire keeps widening the net. Four more career sites just started feeding the
 catalogue:
 
-- **EnzRossi** — remote software engineering roles (full-stack, backend
+- *EnzRossi* — remote software engineering roles (full-stack, backend
   Python/FastAPI, React/Node) open across Latin America.
-- **Revun** and **Langford Staffing** — recruiting brands placing
+- *Revun* and *Langford Staffing* — recruiting brands placing
   engineering-leadership and operations roles.
-- **Alignerr** — remote, contract "AI training" work: writing the expert tasks
+- *Alignerr* — remote, contract "AI training" work: writing the expert tasks
   that train and evaluate AI models, paid by the hour.
 
 [Browse the newest jobs](/jobs) to see them roll in.

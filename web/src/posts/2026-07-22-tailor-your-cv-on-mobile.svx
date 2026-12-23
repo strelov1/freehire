@@ -16,7 +16,7 @@ on the right. On a phone only the left column fit — everything else was off-sc
 way to reach it.
 
 Now the workspace collapses to a single view on mobile with a tab bar across the top. Switch
-between **Chat, Editor, Preview, Templates, Job, and Verdict** — each fills the screen, so you
+between *Chat, Editor, Preview, Templates, Job, and Verdict* — each fills the screen, so you
 can talk to the agent, watch the CV re-render, swap a template, or re-read the role without
-leaving your phone. The account sidebar tucks behind a **☰** menu so it stays out of the way
+leaving your phone. The account sidebar tucks behind a *☰* menu so it stays out of the way
 until you need it.
