@@ -11,6 +11,7 @@ func TestLinkedInPostingDistinguishesNativeAndExternalApplications(t *testing.T)
 		{"native", `<button data-tracking-control-name="public_jobs_apply-link-onsite">Apply</button>`, "onsite", ""},
 		{"external hidden", `<button data-modal="job-details-topcard-apply-modal"><icon data-svg-class-name="apply-button__offsite-apply-icon-svg"></icon>Apply</button>`, "external", ""},
 		{"external URL", `<a data-tracking-control-name="public_jobs_apply-link-offsite" href="https://boards.greenhouse.io/acme/jobs/123">Apply</a>`, "external", "https://boards.greenhouse.io/acme/jobs/123"},
+		{"both", `<button data-tracking-control-name="public_jobs_apply-link-onsite">Apply</button><a data-tracking-control-name="public_jobs_apply-link-offsite" href="https://boards.greenhouse.io/acme/jobs/123">Apply</a>`, "", ""},
 		{"unknown", old, "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

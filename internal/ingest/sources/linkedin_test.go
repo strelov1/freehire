@@ -122,7 +122,7 @@ func TestLinkedInDetailFailuresPreserveUncertainty(t *testing.T) {
 		{"refused", "", &StatusError{Code: 429}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fake := (&routedHTTP{}).route("start=0", listing).route("start=1", listing).route("/jobs-guest/jobs/api/jobPosting/123", tc.detail)
+			fake := (&routedHTTP{}).route("start=0", listing).route("start=1", listing).route("start=2", "").route("/jobs-guest/jobs/api/jobPosting/123", tc.detail)
 			if tc.err != nil {
 				fake.routeErr("/jobs-guest/jobs/api/jobPosting/123", tc.err)
 			}
@@ -132,11 +132,71 @@ func TestLinkedInDetailFailuresPreserveUncertainty(t *testing.T) {
 			if err == nil {
 				t.Fatal("all-unreadable crawl reported success")
 			}
+			if tc.wantUnreadable && !strings.Contains(err.Error(), "none of 1 listed postings could be read") {
+				t.Fatalf("all-unreadable crawl failed for another reason: %v", err)
+			}
 			if tc.wantUnreadable && (len(jobs) != 1 || !jobs[0].Unreadable || jobs[0].Removed || jobs[0].SeenRefresh) {
 				t.Fatalf("expected only an unreadable marker: %+v", jobs)
 			}
 			if tc.err != nil && !tc.wantUnreadable && !errors.Is(err, tc.err) {
 				t.Fatalf("lost refusal: %v", err)
+			}
+		})
+	}
+}
+
+func TestLinkedInRefusesListingsResolvedAwayFromTheSearchEndpoint(t *testing.T) {
+	card := `<div data-entity-urn="urn:li:jobPosting:123"><h3 class="base-search-card__title">Engineer</h3><h4 class="base-search-card__subtitle">Acme</h4></div>`
+	for _, tc := range []struct{ name, final string }{
+		{"authwall", "https://www.linkedin.com/authwall?trk=x"},
+		{"other host", "https://example.org/jobs-guest/jobs/api/seeMoreJobPostings/search"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var details []string
+			getter := linkedInGetterFunc(func(_ context.Context, raw string) (*html.Node, string, error) {
+				if strings.Contains(raw, "/jobPosting/") {
+					details = append(details, raw)
+				}
+				root, err := html.Parse(strings.NewReader(card))
+				return root, tc.final, err
+			})
+			s := NewLinkedIn(getter).(linkedIn)
+			s.pace, s.backoff = &recordingWaiter{}, 0
+			jobs, err := s.Fetch(context.Background(), CompanyEntry{Board: "Go", Region: "London"})
+			if err == nil || !strings.Contains(err.Error(), "search redirected away from listing") {
+				t.Fatalf("redirected listing accepted: jobs=%+v err=%v", jobs, err)
+			}
+			if len(details) != 0 {
+				t.Fatalf("detail read from a redirected listing: %v", details)
+			}
+		})
+	}
+}
+
+func TestLinkedInPostingReadsOnlyALinkedInCompanyProfileURL(t *testing.T) {
+	const anchor = `<a class="topcard__org-name-link">Acme</a>`
+	for _, tc := range []struct{ name, href, want string }{
+		{"company page", "https://uk.linkedin.com/company/acme/?trk=x#y", "https://uk.linkedin.com/company/acme/"},
+		{"no href", "", ""},
+		{"http", "http://www.linkedin.com/company/acme", ""},
+		{"other host", "https://evil.test/company/acme", ""},
+		{"lookalike host", "https://linkedin.com.evil.test/company/acme", ""},
+		{"person profile", "https://www.linkedin.com/in/someone", ""},
+		{"userinfo", "https://u@www.linkedin.com/company/acme", ""},
+		{"port", "https://www.linkedin.com:8443/company/acme", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			link := anchor
+			if tc.href != "" {
+				link = strings.Replace(anchor, "<a ", `<a href="`+tc.href+`" `, 1)
+			}
+			root := parseHTML(t, strings.Replace(linkedInOpenPage, anchor, link, 1))
+			j, err := LinkedInPosting(root, "https://www.linkedin.com/jobs/view/123/", "123")
+			if err != nil || j.Company != "Acme" {
+				t.Fatalf("posting: %+v, %v", j, err)
+			}
+			if j.CompanyProfileURL != tc.want {
+				t.Fatalf("CompanyProfileURL = %q, want %q", j.CompanyProfileURL, tc.want)
 			}
 		})
 	}
