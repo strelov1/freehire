@@ -62,7 +62,7 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	}
 	// WantApply issues the key to freehire as a feed partner; it expires and is replaced by hand.
 	if key := os.Getenv("WANTAPPLY_API_KEY"); c == nil || key != "" {
-		registry["wantapply"] = aggregators.NewWantapply(c, key)
+		registry["wantapply"] = aggregators.NewWantapply(withoutRedirects(c), key)
 	}
 	// whatjobs' credential is a publisher id rather than an API key, and it is per-country — one
 	// account per market, each under its own provider name (whatjobsMarkets). Rather than one

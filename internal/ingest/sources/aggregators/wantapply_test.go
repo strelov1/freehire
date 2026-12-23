@@ -98,6 +98,8 @@ func TestWantapplyRejectsAnIncompleteFeed(t *testing.T) {
 		"later page fails":        {"": wantapplyTestPage("0a", a)},
 		"unknown schema":          {"": `{"schemaVersion":2,"data":[],"nextCursor":null}`},
 		"no collection":           {"": `{"schemaVersion":1,"nextCursor":null}`},
+		"no cursor field":         {"": `{"schemaVersion":1,"data":[]}`},
+		"cursor is not a string":  {"": `{"schemaVersion":1,"data":[` + a + `],"nextCursor":7}`},
 		"ids do not rise":         {"": wantapplyTestPage("", b, a)},
 		"page repeats":            {"": wantapplyTestPage("0a", a), "0a": wantapplyTestPage("0a", a)},
 		"cursor is not last id":   {"": wantapplyTestPage("0a", a, b), "0a": wantapplyTestPage("")},

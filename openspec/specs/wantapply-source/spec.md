@@ -22,7 +22,7 @@ and Cyprus sites, so no separate Cyprus source exists.
 
 A crawl SHALL succeed only after reading pages of schema version 1 up to a null `nextCursor`, with
 job ids rising across the whole walk and every cursor equal to the last id of its page. Any other
-answer, a failed request, an unusable job or a repeated posting SHALL fail the crawl without
+answer, a missing `nextCursor`, a redirect, a failed request, an unusable job or a repeated posting SHALL fail the crawl without
 returning a partial feed.
 
 #### Scenario: A later page fails
@@ -54,10 +54,16 @@ description survives.
 ### Requirement: Removal and staleness
 
 A posting absent from a complete refresh SHALL close in that run. When no refresh has succeeded for
-50 minutes, the next run SHALL close every posting of the source even if it failed, so that nothing
-is shown much past the hour the feed allows. A posting the feed lists again SHALL reopen.
+30 minutes, the next run SHALL close every posting of the source even if it failed, so that nothing
+is shown past the hour the feed allows. A posting the feed lists again SHALL reopen.
+An unchanged feed SHALL NOT put the source on the quiet-board pause, which would outlast that limit.
 
 #### Scenario: The feed is down
 
 - **WHEN** crawls keep failing for an hour
 - **THEN** the source's open postings are closed, and the next successful crawl reopens them
+
+#### Scenario: The feed does not change
+
+- **WHEN** consecutive crawls read the same postings
+- **THEN** every scheduled run still refreshes them and none is closed

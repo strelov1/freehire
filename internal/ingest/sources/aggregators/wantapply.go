@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 // wantapply reads WantApply's partner job feed (https://docs.wantapply.com), which covers both of
@@ -22,14 +23,16 @@ type wantapply struct {
 const (
 	wantapplyFeedURL       = "https://api.wantapply.com/api/v1/integrations/jobs"
 	wantapplySchemaVersion = 1
-	// wantapplyRefreshTimeout keeps one refresh inside the 15 minutes the feed allows it.
-	wantapplyRefreshTimeout = 10 * time.Minute
+	// wantapplyRefreshTimeout bounds one refresh, and with it how late a failed run's close can be
+	// (see wantapplyMaxUnseen).
+	wantapplyRefreshTimeout = 5 * time.Minute
 	// wantapplySweepGrace closes a posting on the first complete refresh that lacks it: shorter
 	// than the gap between two refreshes (at least 15 minutes), longer than one refresh's writes.
 	wantapplySweepGrace = 10 * time.Minute
 	// wantapplyMaxUnseen takes every posting down when the feed stops refreshing. The feed allows
-	// an hour; the close runs only when a crawl does, so the window leaves room for that.
-	wantapplyMaxUnseen = 50 * time.Minute
+	// an hour, but the close runs only after a crawl, so a posting can stay up for this window plus
+	// one 20-minute cadence plus one refresh timeout: 55 minutes.
+	wantapplyMaxUnseen = 30 * time.Minute
 )
 
 // NewWantapply builds the WantApply partner feed adapter over the given HTTP client and API key.
@@ -50,7 +53,9 @@ func (wantapply) MaxUnseen() time.Duration  { return wantapplyMaxUnseen }
 type wantapplyPage struct {
 	SchemaVersion int            `json:"schemaVersion"`
 	Data          []wantapplyJob `json:"data"`
-	NextCursor    *string        `json:"nextCursor"`
+	// NextCursor is raw to tell a missing field (nil), which proves nothing, from the null that
+	// ends the feed.
+	NextCursor json.RawMessage `json:"nextCursor"`
 }
 
 type wantapplyJob struct {
@@ -112,13 +117,17 @@ func (s wantapply) Fetch(ctx context.Context, _ kit.CompanyEntry) ([]kit.Job, er
 			seen[j.ExternalID] = true
 			jobs = append(jobs, j)
 		}
-		if p.NextCursor == nil {
+		if string(p.NextCursor) == "null" {
 			return jobs, nil
 		}
-		if len(p.Data) == 0 || strings.ToLower(*p.NextCursor) != last {
-			return nil, fmt.Errorf("wantapply: page %d: cursor %q is not the page's last job", page, *p.NextCursor)
+		var cursor string
+		if err := json.Unmarshal(p.NextCursor, &cursor); err != nil {
+			return nil, fmt.Errorf("wantapply: page %d: no readable nextCursor: %w", page, err)
 		}
-		endpoint = wantapplyFeedURL + "?" + url.Values{"cursor": {*p.NextCursor}}.Encode()
+		if len(p.Data) == 0 || strings.ToLower(cursor) != last {
+			return nil, fmt.Errorf("wantapply: page %d: cursor %q is not the page's last job", page, cursor)
+		}
+		endpoint = wantapplyFeedURL + "?" + url.Values{"cursor": {cursor}}.Encode()
 	}
 }
 

@@ -19,6 +19,8 @@ func TestSweep_ClosesPostingsPastTheSourcesMaxUnseen(t *testing.T) {
 	for name, stats := range map[string]pipeline.Stats{
 		"failed": {Failed: 1, SkippedBoards: []string{""}},
 		"cooled": {Cooled: 1, SkippedBoards: []string{""}},
+		// Stopped before its first board (RunStats.Launched).
+		"no board admitted": {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			pool := testdb.Pool(t)

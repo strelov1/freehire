@@ -118,6 +118,14 @@ func (rs RunStats) SkipBoards(boards []string) {
 	}
 }
 
+// Launched makes sure provider has an entry. A run stopped before it admitted a board has none, yet
+// the sweep's close by age (closePastMaxUnseen in cmd/ingest) must still see that it ran.
+func (rs RunStats) Launched(provider string) {
+	if _, ok := rs[provider]; !ok {
+		rs[provider] = Stats{}
+	}
+}
+
 // Total sums the per-provider stats into one aggregate (for the run's done-log line).
 func (rs RunStats) Total() Stats {
 	var t Stats

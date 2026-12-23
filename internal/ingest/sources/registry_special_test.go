@@ -1,6 +1,10 @@
 package sources
 
-import "testing"
+import (
+	"net/http"
+	"strings"
+	"testing"
+)
 
 func TestCrawlRegistryRequiresCompleteCredentialPairs(t *testing.T) {
 	providers := []struct {
@@ -54,6 +58,24 @@ func TestCrawlRegistryRequiresWantapplyKey(t *testing.T) {
 		t.Setenv("WANTAPPLY_API_KEY", key)
 		if _, registered := All(NewClient())["wantapply"]; registered != want {
 			t.Errorf("All(client) registered wantapply with key %q = %t, want %t", key, registered, want)
+		}
+	}
+}
+
+// The partner key goes in a custom header, which net/http would forward to a redirect's target.
+func TestWantapplyKeyNeverFollowsARedirect(t *testing.T) {
+	t.Setenv("WANTAPPLY_API_KEY", "test-key")
+	for _, target := range []string{"https://elsewhere.example/jobs", "http://api.wantapply.com/jobs"} {
+		var asked []string
+		c := &Client{httpClient: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			asked = append(asked, r.URL.String())
+			return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {target}}, Body: http.NoBody, Request: r}, nil
+		})}}
+		if _, err := All(c)["wantapply"].Fetch(t.Context(), CompanyEntry{}); err == nil {
+			t.Errorf("redirect to %s: Fetch succeeded", target)
+		}
+		if len(asked) != 1 || !strings.HasPrefix(asked[0], "https://api.wantapply.com/") {
+			t.Errorf("redirect to %s: requests = %v, want only the feed", target, asked)
 		}
 	}
 }
