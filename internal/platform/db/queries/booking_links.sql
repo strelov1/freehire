@@ -29,6 +29,11 @@ SELECT id, user_id, application_id, token_seed, token_hash, zone
 -- Re-point a link at the token its seed now derives to, after the server key changed.
 UPDATE booking_links SET token_hash = sqlc.arg(token_hash) WHERE id = sqlc.arg(id);
 
+-- name: LockBookingLinkOwner :exec
+-- One booking at a time per candidate, until the transaction ends. Concurrent inserts into
+-- the GiST exclusion index can wait on each other, and Postgres then aborts one with 40P01.
+SELECT pg_advisory_xact_lock(hashtextextended('booking_link_owner:' || sqlc.arg(user_id)::bigint::text, 0));
+
 -- name: InsertBookingLinkBooking :one
 -- The EXCLUDE booking_link_bookings_no_overlap is what refuses a taken slot. Every booking
 -- owes its recruiter a confirmation; the worker claims and sends it.

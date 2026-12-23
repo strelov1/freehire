@@ -25,10 +25,6 @@ const constraintNoOverlap = "booking_link_bookings_no_overlap"
 // InterviewSource is application_interviews.source for a meeting booked through a link.
 const InterviewSource = "booking_link"
 
-// bookAttempts bounds the deadlock retry: two inserts into the GiST exclusion index can
-// each wait on the other and Postgres aborts one with 40P01; the retry meets the EXCLUDE.
-const bookAttempts = 3
-
 // QueriesRepository is the Postgres Repository.
 type QueriesRepository struct {
 	q    *db.Queries
@@ -163,12 +159,7 @@ func (r *QueriesRepository) Cancel(ctx context.Context, userID, bookingID int64,
 var errNotFound = errors.New("bookinglink: booking not cancellable")
 
 func (r *QueriesRepository) Book(ctx context.Context, b NewBooking) error {
-	var err error
-	for range bookAttempts {
-		if err = r.bookTx(ctx, b); !pgerr.IsDeadlock(err) {
-			break
-		}
-	}
+	err := r.bookTx(ctx, b)
 	// SQLSTATE 23P01, not 23505; matched by name so another constraint is never mistaken for it.
 	if name, ok := pgerr.ExclusionViolationConstraint(err); ok && name == constraintNoOverlap {
 		return ErrSlotUnavailable
@@ -182,6 +173,9 @@ func (r *QueriesRepository) Book(ctx context.Context, b NewBooking) error {
 func (r *QueriesRepository) bookTx(ctx context.Context, b NewBooking) error {
 	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		q := r.q.WithTx(tx)
+		if err := q.LockBookingLinkOwner(ctx, b.Link.UserID); err != nil {
+			return err
+		}
 		id, err := q.InsertBookingLinkBooking(ctx, db.InsertBookingLinkBookingParams{
 			LinkID: b.Link.ID, UserID: b.Link.UserID,
 			StartsAt: pgconv.Instant(b.StartsAt), EndsAt: pgconv.Instant(b.EndsAt),

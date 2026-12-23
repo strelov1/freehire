@@ -457,6 +457,17 @@ func (q *Queries) InsertBookingLinkBooking(ctx context.Context, arg InsertBookin
 	return i, err
 }
 
+const lockBookingLinkOwner = `-- name: LockBookingLinkOwner :exec
+SELECT pg_advisory_xact_lock(hashtextextended('booking_link_owner:' || $1::bigint::text, 0))
+`
+
+// One booking at a time per candidate, until the transaction ends. Concurrent inserts into
+// the GiST exclusion index can wait on each other, and Postgres then aborts one with 40P01.
+func (q *Queries) LockBookingLinkOwner(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, lockBookingLinkOwner, userID)
+	return err
+}
+
 const markBookingLinkInterviewCancelled = `-- name: MarkBookingLinkInterviewCancelled :execrows
 UPDATE application_interviews
 SET status = 'cancelled', updated_at = now()

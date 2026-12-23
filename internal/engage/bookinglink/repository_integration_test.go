@@ -67,7 +67,7 @@ func TestBookingTwiceIsRefusedAndTheWinnerShowsOnTheApplication(t *testing.T) {
 
 	at := nextWeekday10(t)
 	var wg sync.WaitGroup
-	errs := make([]error, 4)
+	errs := make([]error, 12)
 	for i := range errs {
 		wg.Add(1)
 		go func() {
