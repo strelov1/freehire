@@ -59,7 +59,7 @@ func (s *intakeService) Resolve(ctx context.Context, userID int64, pageURL, surf
 	if slug != "" {
 		return intakeOutcome{Status: outcomeFound, PublicSlug: slug}, nil
 	}
-	if sources.LinkedInPostingID(pageURL) != "" {
+	if sources.LinkedInPostingID(sources.CanonicalPostingURL(pageURL)) != "" {
 		return s.resolveLinkedIn(ctx, userID, pageURL, surface)
 	}
 
