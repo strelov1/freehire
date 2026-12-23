@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isModuleLoadFailure, isSearchBusyPage, isTransientNoise, SEARCH_BUSY_PAGE_MESSAGE } from './transientNoise';
+import {
+  isModuleLoadFailure,
+  isSearchBusyPage,
+  isTransientNoise,
+  isUnparsedModule,
+  SEARCH_BUSY_PAGE_MESSAGE,
+} from './transientNoise';
 
 /** The shape `#lib/api`'s `call()` throws, without importing it — see the module's own
  *  note on why the filter duck-types instead. */
@@ -100,6 +106,41 @@ describe('isModuleLoadFailure', () => {
     ['a string', 'Importing a module script failed.'],
   ])('ignores %s', (_label, error) => {
     expect(isModuleLoadFailure(error)).toBe(false);
+  });
+});
+
+describe('isUnparsedModule', () => {
+  const frameless = (message: string) => Object.assign(new SyntaxError(message), { stack: `SyntaxError: ${message}` });
+
+  // Production 2026-12-19: a crawler's truncated chunk responses, one report per page view.
+  // Production 2026-12-21: the same crawler, same frameless stack, but the chunk parsed and
+  // only its export was missing.
+  it.each([
+    ['Unexpected end of input'],
+    ['Invalid or unexpected token'],
+    ["The requested module './a.js' does not provide an export named 't'"],
+  ])('recognizes a chunk that did not link: %s', (message) => {
+    expect(isUnparsedModule(frameless(message))).toBe(true);
+    expect(isTransientNoise(frameless(message))).toBe(true);
+  });
+
+  it.each([
+    [
+      'a parse error with frames',
+      Object.assign(new SyntaxError('Unexpected token'), {
+        stack: 'SyntaxError: Unexpected token\n    at parse (https://freehire.me/_app/immutable/chunks/a.js:1:2)',
+      }),
+    ],
+    [
+      'a missing export after a deploy',
+      Object.assign(new SyntaxError("The requested module './a.js' does not provide an export named 't'"), {
+        stack: "SyntaxError: The requested module './a.js' does not provide an export named 't'\n    at x",
+      }),
+    ],
+    ['a frameless error of another class', Object.assign(new TypeError('x'), { stack: 'TypeError: x' })],
+    ['no error at all', undefined],
+  ])('ignores %s', (_label, error) => {
+    expect(isUnparsedModule(error)).toBe(false);
   });
 });
 

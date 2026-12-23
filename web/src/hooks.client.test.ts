@@ -79,3 +79,17 @@ it('reports an uncured module-load failure once per URL, not on every reopened p
   expect(reload).toHaveBeenCalledTimes(1);
   expect(capture).toHaveBeenCalledTimes(1);
 });
+
+it('treats a chunk that arrived truncated like one that did not load', () => {
+  // Production 2026-12-19: a distributed crawler got truncated chunks on every job page; the
+  // frameless parse error was reported once per page view.
+  const failure = () =>
+    Object.assign(new SyntaxError('Unexpected end of input'), { stack: 'SyntaxError: Unexpected end of input' });
+  handle(failure()); // reloads
+  const error = failure();
+  const result = handle(error); // reported once
+  handle(failure());
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect(capture).toHaveBeenCalledWith(error, { errorId: (result as { id: string }).id, reportNoise: true });
+});
