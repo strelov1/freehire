@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -20,60 +19,27 @@ import (
 // /software-engineer-jobs/... answers 403 "Just a moment..."), but its own frontend search API does
 // not: /api/jobsearch/v5/search serves JSON to any client — no cookie, no credential and no
 // browser-shaped User-Agent.
-//
-// seekCrawler is the protocol both providers share. Each provider is its own type over it —
-// seek and jobStreet — because the sweep markers differ and a marker is a method set, not a
-// field: SEEK AU/NZ reads only a window of each slice (sweepGrace), while JobStreet reads each
-// board to the total its search states (fullBoardListing, boardURLPrefix).
-type seekCrawler struct {
-	provider string
-	markets  map[string]seekMarket
-	maxPages int
-	// verifyTotal makes the walk a proof of the whole board: reaching the page ceiling, a later
-	// page failing, or a walk whose distinct postings differ from the search's stated totalCount
-	// all fail the crawl instead of returning what was gathered. JobStreet only.
-	verifyTotal bool
-	http        JSONGetter
-	details     *seekDetailNetwork
+type seek struct {
+	http    JSONGetter
+	details *seekDetailNetwork
 }
-
-// seek is SEEK AU/NZ.
-type seek struct{ seekCrawler }
-
-// jobStreet is JobStreet (SG/MY/ID/PH) and JobsDB (HK/TH).
-type jobStreet struct{ seekCrawler }
 
 // NewSeek builds the SEEK adapter. The listing and the detail take SEPARATE transports because only
 // one of them needs pacing: the search listing is never refused, while the GraphQL detail is
 // metered by a per-IP budget (see seekDetailInterval). sources.All hands
-// the bare client for the first and the network's one shared detail client for the second.
+// the bare client for the first and the paced detail client for the second.
 func NewSeek(list JSONGetter, detail *seekDetailNetwork) Source {
-	return seek{seekCrawler{provider: "seek", markets: seekMarkets, maxPages: seekMaxPages, http: list, details: detail}}
+	return seek{http: list, details: detail}
 }
 
-// NewJobStreet builds the JobStreet/JobsDB adapter over the same SEEK frontend protocol.
-// JobStreet (SG/MY/ID/PH) and JobsDB (HK/TH) share SEEK's v5 search and GraphQL schemas but use
-// different market hosts/site keys, so they are one implementation with a distinct provider
-// identity and board catalogue.
-func NewJobStreet(list JSONGetter, detail *seekDetailNetwork) Source {
-	return jobStreet{seekCrawler{provider: "jobstreet", markets: jobStreetMarkets, maxPages: jobStreetMaxPages, verifyTotal: true, http: list, details: detail}}
-}
+func (seek) Provider() string { return "seek" }
 
-// seekNetworkProviders are the adapters that share one seekDetailNetwork. ApplyProxyEgress rebuilds
-// them together over a network that has a proxy lane, so a ban either of them meets moves both.
-var seekNetworkProviders = map[string]func(JSONGetter, *seekDetailNetwork) Source{
-	"seek":      NewSeek,
-	"jobstreet": NewJobStreet,
-}
-
-func (s seekCrawler) Provider() string { return s.provider }
-
-// BoardURLPrefix: a SEEK or JobStreet board id (an ICT subclassification) repeats in every market, and
+// BoardURLPrefix: a SEEK board id (an ICT subclassification) repeats in both markets, and
 // external_id carries no market, so the board-scoped close narrows each board to its market
 // by the host its postings are served from (toJob builds every URL as host + "/job/" + id).
 // See the RegionScopedBoards interface.
-func (s seekCrawler) BoardURLPrefix(region string) (string, bool) {
-	m, ok := s.markets[strings.ToLower(strings.TrimSpace(region))]
+func (seek) BoardURLPrefix(region string) (string, bool) {
+	m, ok := seekMarkets[strings.ToLower(strings.TrimSpace(region))]
 	if !ok {
 		return "", false
 	}
@@ -84,7 +50,7 @@ func (s seekCrawler) BoardURLPrefix(region string) (string, bool) {
 // its own ATS appears here too, so the cross-source dedup pass prefers the first-party copy. Unlike
 // the boardless aggregators seek still requires a board (the subclassification id) to bound the
 // crawl, so it is not boardless.
-func (seekCrawler) Aggregator() {}
+func (seek) Aggregator() {}
 
 // sweepGrace widens the unseen sweep because the crawl reaches only a SLICE of each subclassification:
 // SEEK stops serving results past roughly the 550th (see seekMaxPages), so the busiest slices
@@ -102,13 +68,6 @@ func (seek) SweepGrace() time.Duration { return 14 * 24 * time.Hour }
 // removal, and is left to the window alone, as WhatJobs does. See the sliceBoardListing interface.
 func (seek) SliceBoardListing() {}
 
-// fullBoardListing: JobStreet has no SEEK-style result window, and at pageSize 100 the search's
-// totalCount equals the distinct postings a full walk reads. The walk fails on a later page's
-// error, on the page ceiling,
-// and on a distinct count that differs from the last page's totalCount. See the
-// fullBoardListing interface for the bar.
-func (jobStreet) FullBoardListing() {}
-
 const (
 	seekPageSize = 100
 	// seekMaxPages backstops the page loop at SEEK's result-window cap: at pageSize 100 the edge
@@ -116,11 +75,6 @@ const (
 	// window and confirm its end. The walk's real stop condition is a page adding no new posting;
 	// this only bounds an edge that keeps answering with fresh inventory.
 	seekMaxPages = 6
-	// JobStreet/JobsDB does not share SEEK AU/NZ's ~550-result window. Keep a generous
-	// safety ceiling, but unlike SEEK treat reaching it as a crawl failure: JobStreet
-	// has a natural end, so silently accepting a capped walk would throw
-	// away inventory the API was willing to serve.
-	jobStreetMaxPages = 100
 )
 
 // seekMarket is one SEEK country site. The three request fields travel together because none works
@@ -140,26 +94,11 @@ var seekMarkets = map[string]seekMarket{
 	"nz": {host: "https://www.seek.co.nz", siteKey: "NZ-Main", where: "All New Zealand"},
 }
 
-// jobStreetMarkets are the APAC SEEK-network sites on the same v5 API. `where` is load-bearing
-// and is NOT spelled "All <country>" on these sites: Singapore returns zero results for
-// "All Singapore". Hong Kong and Thailand expose the same platform under the legacy JobsDB brand.
-var jobStreetMarkets = map[string]seekMarket{
-	"sg": {host: "https://sg.jobstreet.com", siteKey: "SG-Main", where: "Singapore"},
-	"my": {host: "https://my.jobstreet.com", siteKey: "MY-Main", where: "Malaysia"},
-	"id": {host: "https://id.jobstreet.com", siteKey: "ID-Main", where: "Indonesia"},
-	"ph": {host: "https://ph.jobstreet.com", siteKey: "PH-Main", where: "Philippines"},
-	"hk": {host: "https://hk.jobsdb.com", siteKey: "HK-Main", where: "Hong Kong"},
-	"th": {host: "https://th.jobsdb.com", siteKey: "TH-Main", where: "Thailand"},
-}
-
-// seekSearchPage is the slice of a search response the adapter reads. SEEK AU/NZ's totalCount is
-// not a check: SEEK reports it as a function of pageSize (the same query answered 36 at pageSize=1, 688
+// seekSearchPage is the slice of a search response the adapter reads. totalCount is left out on
+// purpose: SEEK reports it as a function of pageSize (the same query answered 36 at pageSize=1, 688
 // at pageSize=20 and 666 at pageSize=100), so it can drive neither pagination nor a truncation check.
 type seekSearchPage struct {
 	Data []seekPosting `json:"data"`
-	// TotalCount is read only where it was measured to be exact (verifyTotal): JobStreet at
-	// pageSize 100. SEEK AU/NZ's varies with the page size, as above.
-	TotalCount int `json:"totalCount"`
 }
 
 // seekPosting is one search-result posting. It carries every field the adapter needs except the
@@ -197,7 +136,7 @@ type seekLocation struct {
 }
 
 // Fetch is the list-only crawl (no description).
-func (s seekCrawler) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
+func (s seek) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	m, postings, err := s.crawl(ctx, e)
 	if err != nil {
 		return nil, err
@@ -216,7 +155,7 @@ func (s seekCrawler) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 // SeenRefresh, so the pipeline refreshes liveness without spending a detail request or wiping the
 // body hydrated when it was new. A single detail failure is isolated (logged, list-only fallback) —
 // a posting is never dropped over a missing description.
-func (s seekCrawler) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
+func (s seek) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	m, postings, err := s.crawl(ctx, e)
 	if err != nil {
 		return nil, err
@@ -227,10 +166,8 @@ func (s seekCrawler) FetchNew(ctx context.Context, e CompanyEntry, seen func(ext
 // FetchNewGated lets the pipeline tell this aggregator which listed employers are already
 // covered by first-party ATS sources before we spend SEEK's scarce GraphQL detail budget.
 // Covered postings are still emitted list-only so the ordinary aggregator gate can count and
-// discard them; only the body request is skipped. This matters especially for JobStreet, where
-// a first crawl spans tens of thousands of listings and many employers are already covered
-// directly.
-func (s seekCrawler) FetchNewGated(ctx context.Context, e CompanyEntry, seen func(externalID string) bool, gate DetailGate) ([]Job, error) {
+// discard them; only the body request is skipped.
+func (s seek) FetchNewGated(ctx context.Context, e CompanyEntry, seen func(externalID string) bool, gate DetailGate) ([]Job, error) {
 	m, postings, err := s.crawl(ctx, e)
 	if err != nil {
 		return nil, err
@@ -244,7 +181,7 @@ func (s seekCrawler) FetchNewGated(ctx context.Context, e CompanyEntry, seen fun
 	return s.hydrate(ctx, e, m, postings, seen, gate.Covered(names)), nil
 }
 
-func (s seekCrawler) hydrate(ctx context.Context, e CompanyEntry, m seekMarket, postings []seekPosting,
+func (s seek) hydrate(ctx context.Context, e CompanyEntry, m seekMarket, postings []seekPosting,
 	seen func(externalID string) bool, skip map[string]bool) []Job {
 	return fetchDetails(postings, defaultDetailWorkers, func(p seekPosting) (Job, bool) {
 		base, ok := p.toJob(m)
@@ -260,13 +197,13 @@ func (s seekCrawler) hydrate(ctx context.Context, e CompanyEntry, m seekMarket, 
 			base.Description = "" // aggregator gate will discard it; a detail request is pure loss
 			return base, true
 		}
-		body, outcome := s.details.content(ctx, s.provider, m.host, p.ID)
+		body, outcome := s.details.content(ctx, m.host, p.ID)
 		switch outcome {
 		case detailHydrated:
 			base.Description += sanitizeHTML(body) // base.Description is the salary paragraph (or "")
 			return base, true
 		case detailFailed:
-			log.Printf("%s: detail %s/%s failed; deferring the posting to the next crawl", s.provider, e.Region, p.ID)
+			log.Printf("seek: detail %s/%s failed; deferring the posting to the next crawl", e.Region, p.ID)
 		case detailStopped:
 			// Network-wide, and logged once when it happened, not per posting.
 		}
@@ -275,43 +212,19 @@ func (s seekCrawler) hydrate(ctx context.Context, e CompanyEntry, m seekMarket, 
 }
 
 // crawl pages the search listing until a page yields no posting it has not already collected.
-//
-// With verifyTotal the walk must end with exactly the distinct postings the search states, and
-// one that does not is walked once more before the crawl fails: a posting listed or withdrawn
-// while the walk is under way shifts every later page by one, which leaves the count one off
-// without anything being wrong with the board. A second mismatch is not that.
-func (s seekCrawler) crawl(ctx context.Context, e CompanyEntry) (seekMarket, []seekPosting, error) {
-	m, ok := s.markets[strings.ToLower(strings.TrimSpace(e.Region))]
+func (s seek) crawl(ctx context.Context, e CompanyEntry) (seekMarket, []seekPosting, error) {
+	m, ok := seekMarkets[strings.ToLower(strings.TrimSpace(e.Region))]
 	if !ok {
-		return seekMarket{}, nil, fmt.Errorf("%s: company %q has an unknown market (Region) %q", s.provider, e.Company, e.Region)
+		return seekMarket{}, nil, fmt.Errorf("seek: company %q has an unknown market (Region) %q", e.Company, e.Region)
 	}
-	out, err := s.walk(ctx, e, m)
-	var miscount errSeekMiscount
-	if errors.As(err, &miscount) {
-		out, err = s.walk(ctx, e, m)
-	}
-	if err != nil {
-		return seekMarket{}, nil, err
-	}
-	return m, out, nil
-}
-
-// errSeekMiscount is a verifyTotal walk that reached the listing's end with a different number of
-// distinct postings than the search states.
-type errSeekMiscount struct{ msg string }
-
-func (e errSeekMiscount) Error() string { return e.msg }
-
-// walk is one pass over a board's search listing; see crawl.
-func (s seekCrawler) walk(ctx context.Context, e CompanyEntry, m seekMarket) ([]seekPosting, error) {
 	board := strings.TrimSpace(e.Board)
 	var out []seekPosting
 	seen := map[string]bool{}
-	for page := 1; page <= s.maxPages; page++ {
+	for page := 1; page <= seekMaxPages; page++ {
 		var resp seekSearchPage
 		if err := s.http.GetJSON(ctx, s.searchURL(m, board, page), &resp); err != nil {
-			if page == 1 || s.verifyTotal {
-				return nil, fmt.Errorf("%s: search %s subclass %q page %d: %w", s.provider, e.Region, board, page, err)
+			if page == 1 {
+				return seekMarket{}, nil, fmt.Errorf("seek: search %s subclass %q page %d: %w", e.Region, board, page, err)
 			}
 			break
 		}
@@ -325,17 +238,10 @@ func (s seekCrawler) walk(ctx context.Context, e CompanyEntry, m seekMarket) ([]
 			added++
 		}
 		if added == 0 { // empty page, repeated tail, or SEEK's result window exhausted
-			if s.verifyTotal && len(seen) != resp.TotalCount {
-				return nil, errSeekMiscount{fmt.Sprintf("%s: search %s subclass %q ended at page %d with %d distinct postings, the search states %d",
-					s.provider, e.Region, board, page, len(seen), resp.TotalCount)}
-			}
-			return out, nil
+			break
 		}
 	}
-	if s.verifyTotal {
-		return nil, fmt.Errorf("%s: search %s subclass %q exceeded %d pages without reaching the end", s.provider, e.Region, board, s.maxPages)
-	}
-	return out, nil
+	return m, out, nil
 }
 
 // seekPrivateAdvertiser is the label SEEK shows for a posting whose employer stays anonymous. It is
@@ -406,7 +312,7 @@ func (p seekPosting) salaryParagraph() string {
 }
 
 // searchURL builds one page of a subclassification search, newest-first.
-func (seekCrawler) searchURL(m seekMarket, subclassification string, page int) string {
+func (seek) searchURL(m seekMarket, subclassification string, page int) string {
 	q := url.Values{}
 	q.Set("siteKey", m.siteKey)
 	q.Set("where", m.where)

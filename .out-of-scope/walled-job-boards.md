@@ -2,7 +2,7 @@
 
 This project does not crawl FlexJobs, Remote.co, DailyRemote, jobMaster, Trade Me Jobs, Jobr Kurwa,
 Careerspace, hirehi.ru, hirify.me, Robert Half UAE, Mihnati, Totaljobs, CWJobs, Tanqeeb, Daijob,
-Rust Jobs, Coroflot, NodeFlair, TokyoDev or Behance Jobs. Their postings sit behind an account, a paywall or a bot wall,
+Rust Jobs, Coroflot, NodeFlair or Behance Jobs. Their postings sit behind an account, a paywall or a bot wall,
 or they have no listing to walk; where the board is small, the employers' own boards are cheaper.
 
 ## Why this is out of scope
@@ -21,8 +21,7 @@ An account or a paid plan stands between a visitor and the posting:
 - **jobMaster** (Israel): the first page of each filter (16 cards) is public; page two and the
   unfiltered `/jobs/` redirect to the login page.
 - **Trade Me Jobs** (New Zealand): the site answers 406 to plain clients, the API requires
-  registered OAuth credentials (401), and the jobs sitemap lists 2,000 category pages. New Zealand
-  is crawled through `seek`.
+  registered OAuth credentials (401), and the jobs sitemap lists 2,000 category pages.
 - **Jobr Kurwa**: a FlutterFlow app over Supabase; its public key reads no table, and listings come
   only from a per-user search call with a sending quota.
 - **Careerspace**: `/jobs` shows eight personalised cards, posting pages carry no JobPosting and no
@@ -53,16 +52,13 @@ A bot wall around a small board:
 - **Rust Jobs**: a Vercel checkpoint (429) on every path; about ten live postings.
 - **Coroflot**: a Cloudflare block page (not a challenge) for plain clients and headless Chrome.
 - **NodeFlair** (Singapore): a Cloudflare challenge a headless browser did not pass in 15 seconds.
-- **TokyoDev** (Japan): a Cloudflare challenge; about 135 postings, mostly on employers' Greenhouse,
-  Lever or own career pages.
 - **Behance Jobs**: a JavaScript cookie challenge (403) on `/joblist`.
 
 The Scrapling browser tier could pass most of these walls, but each page costs a stealth Chromium
 session on a crawl host that has no capacity to spare, for boards of a few hundred postings at
 most.
 
-Revisit if a board opens a keyless listing, or if the browser tier gains spare capacity: TokyoDev
-first, read once to add its employers' ATS boards.
+Revisit if a board opens a keyless listing, or if the browser tier gains spare capacity.
 
 ## Prior requests
 

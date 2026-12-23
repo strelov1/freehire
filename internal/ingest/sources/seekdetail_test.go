@@ -79,7 +79,7 @@ func TestSeekDetailNetworkSwitchesToTheProxyOnTheFirstRefusal(t *testing.T) {
 	n := newSeekDetailNetwork(direct, proxy)
 
 	for _, id := range []string{"1", "2", "3"} {
-		body, outcome := n.content(context.Background(), "jobstreet", "https://sg.jobstreet.com", id)
+		body, outcome := n.content(context.Background(), "https://www.seek.com.au", id)
 		if outcome != detailHydrated || !strings.Contains(body, "A real body") {
 			t.Fatalf("posting %s: outcome %v body %q, want hydrated through the proxy", id, outcome, body)
 		}
@@ -98,7 +98,7 @@ func TestSeekDetailNetworkStopsWhenTheProxyIsRefusedToo(t *testing.T) {
 	n := newSeekDetailNetwork(direct, proxy)
 
 	for _, id := range []string{"1", "2", "3", "4"} {
-		if _, outcome := n.content(context.Background(), "seek", "https://www.seek.com.au", id); outcome != detailStopped {
+		if _, outcome := n.content(context.Background(), "https://www.seek.com.au", id); outcome != detailStopped {
 			t.Fatalf("posting %s: outcome %v, want stopped", id, outcome)
 		}
 	}
@@ -112,7 +112,7 @@ func TestSeekDetailNetworkWithoutAProxyStopsOnTheFirstRefusal(t *testing.T) {
 	n := newSeekDetailNetwork(direct, nil)
 
 	for _, id := range []string{"1", "2", "3"} {
-		if _, outcome := n.content(context.Background(), "seek", "https://www.seek.com.au", id); outcome != detailStopped {
+		if _, outcome := n.content(context.Background(), "https://www.seek.com.au", id); outcome != detailStopped {
 			t.Fatalf("posting %s: outcome %v, want stopped", id, outcome)
 		}
 	}
@@ -129,7 +129,7 @@ func TestSeekDetailNetworkStopsAtTheRunBudget(t *testing.T) {
 
 	var hydrated, stopped int
 	for _, id := range []string{"1", "2", "3", "4", "5"} {
-		switch _, outcome := n.content(context.Background(), "seek", "https://www.seek.com.au", id); outcome {
+		switch _, outcome := n.content(context.Background(), "https://www.seek.com.au", id); outcome {
 		case detailHydrated:
 			hydrated++
 		case detailStopped:
@@ -148,7 +148,7 @@ func TestSeekDetailNetworkTransportFailureDoesNotSwitchLanes(t *testing.T) {
 	proxy := &seekLaneFake{body: seekHydratedBody}
 	n := newSeekDetailNetwork(direct, proxy)
 
-	if _, outcome := n.content(context.Background(), "seek", "https://www.seek.com.au", "1"); outcome != detailFailed {
+	if _, outcome := n.content(context.Background(), "https://www.seek.com.au", "1"); outcome != detailFailed {
 		t.Fatalf("outcome %v, want failed", outcome)
 	}
 	if proxy.count() != 0 {
@@ -156,49 +156,23 @@ func TestSeekDetailNetworkTransportFailureDoesNotSwitchLanes(t *testing.T) {
 	}
 }
 
-// A ban jobstreet meets must stop seek too: the two adapters share one network.
-func TestSeekNetworkStopIsSharedAcrossProviders(t *testing.T) {
-	limited := &seekLaneFake{body: seekRateLimitedBody}
-	n := newSeekDetailNetwork(limited, nil)
-	posting := func(id string) map[int][]seekPosting {
-		return map[int][]seekPosting{1: {seekPost(id, "Role", "Co")}}
-	}
-	notSeen := func(string) bool { return false }
-
-	jobstreet := NewJobStreet(&seekFake{searchByPage: posting("1")}, n).(HydratingSource)
-	if jobs, err := jobstreet.FetchNew(context.Background(), CompanyEntry{Region: "sg", Board: "6290"}, notSeen); err != nil || len(jobs) != 0 {
-		t.Fatalf("jobstreet: %d jobs, err %v; want the refused posting deferred", len(jobs), err)
-	}
-	seekSrc := NewSeek(&seekFake{searchByPage: posting("2")}, n).(HydratingSource)
-	if jobs, err := seekSrc.FetchNew(context.Background(), CompanyEntry{Region: "au", Board: "6290"}, notSeen); err != nil || len(jobs) != 0 {
-		t.Fatalf("seek: %d jobs, err %v; want the posting deferred", len(jobs), err)
-	}
-	if limited.count() != 1 {
-		t.Errorf("sent %d detail requests, want 1 — seek must not hammer a network jobstreet saw banned", limited.count())
-	}
-}
-
-// ApplyProxyEgress must give both SEEK-network providers ONE network with a proxy lane, and leave
-// them direct-only when no proxy is configured.
-func TestApplyProxyEgressGivesTheSeekNetworkOneProxyLane(t *testing.T) {
+// ApplyProxyEgress must give SEEK a proxy lane, and leave it direct-only when no proxy is
+// configured.
+func TestApplyProxyEgressGivesSeekAProxyLane(t *testing.T) {
 	t.Setenv("SOURCES_PROXY_URL", "")
 	registry := All(NewClient())
 	if err := ApplyProxyEgress(registry); err != nil {
 		t.Fatalf("ApplyProxyEgress: %v", err)
 	}
 	if registry["seek"].(seek).details.proxy != nil {
-		t.Error("the SEEK network has a proxy lane with no proxy configured")
+		t.Error("SEEK has a proxy lane with no proxy configured")
 	}
 
 	t.Setenv("SOURCES_PROXY_URL", "http://user:pass@proxy.example:8080")
 	if err := ApplyProxyEgress(registry); err != nil {
 		t.Fatalf("ApplyProxyEgress: %v", err)
 	}
-	s, js := registry["seek"].(seek), registry["jobstreet"].(jobStreet)
-	if s.details != js.details {
-		t.Error("seek and jobstreet were given separate detail networks; a ban must be shared")
-	}
-	if s.details.proxy == nil {
-		t.Error("the SEEK network has no proxy lane with a proxy configured")
+	if registry["seek"].(seek).details.proxy == nil {
+		t.Error("SEEK has no proxy lane with a proxy configured")
 	}
 }
