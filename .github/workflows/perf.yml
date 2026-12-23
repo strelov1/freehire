@@ -271,7 +271,7 @@ jobs:
         # same floors apply to all four pages: companies and jobview both scored
         # higher than the homepage when audited, so the shared floor has
         # headroom everywhere, not just on the page it was measured against.
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        uses: treosh/lighthouse-ci-action@f7e634c1119b73c70851271c2182a2be93d762a1 # v13.8.0
         with:
           configPath: ./perf/lighthouse/lighthouserc.json
           urls: ${{ steps.urls.outputs.urls }}
