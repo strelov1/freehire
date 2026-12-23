@@ -216,6 +216,21 @@ type Handler interface {
 	//
 	// POST /assistant/sessions/{id}/cancel
 	CancelAssistantTurn(ctx context.Context, params CancelAssistantTurnParams) error
+	// CancelBookingLinkBooking implements cancelBookingLinkBooking operation.
+	//
+	// A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404
+	// when the link does not resolve, or the booking is not this link's, already cancelled or already
+	// begun.
+	//
+	// POST /booking/{token}/bookings/{bookingId}/cancel
+	CancelBookingLinkBooking(ctx context.Context, req *BookingLinkCancelBody, params CancelBookingLinkBookingParams) (*CancelBookingLinkBookingOK, error)
+	// CancelBookingLinkInterview implements cancelBookingLinkInterview operation.
+	//
+	// Cancel a meeting the caller booked through a link, by the interview it wrote. 404 when it is not
+	// theirs, already cancelled or begun.
+	//
+	// POST /me/booking-links/bookings/{interviewId}/cancel
+	CancelBookingLinkInterview(ctx context.Context, params CancelBookingLinkInterviewParams) (*CancelBookingLinkInterviewOK, error)
 	// CancelSession implements cancelSession operation.
 	//
 	// POST /me/mentorship/sessions/{id}/cancel

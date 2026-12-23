@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/mail"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -71,6 +72,10 @@ var (
 	ErrInvalidZone = errors.New("bookinglink: invalid timezone")
 	// ErrCalendarUnavailable → 503 when live availability cannot be verified.
 	ErrCalendarUnavailable = errors.New("bookinglink: calendar availability unavailable")
+	// ErrForbidden → 403: a recruiter's manage token that does not match the booking. It is
+	// only produced after the link and the booking resolved, so it says the token is wrong,
+	// not that the booking is.
+	ErrForbidden = errors.New("bookinglink: forbidden")
 )
 
 // Link is one stored link. TokenSeed and TokenHash never go on the wire.
@@ -92,6 +97,32 @@ type NewBooking struct {
 	RecruiterEmail string
 }
 
+// Booking is one stored booking as a cancel or a notice reads it.
+type Booking struct {
+	ID             int64
+	LinkID         int64
+	UserID         int64
+	StartsAt       time.Time
+	EndsAt         time.Time
+	RecruiterName  string
+	RecruiterEmail string
+	// Status is confirmed or cancelled.
+	Status string
+	// Invited says a calendar event was minted for it.
+	Invited bool
+}
+
+// Owner is the candidate as a notice addresses them.
+type Owner struct {
+	Email string
+	// Zone is their IANA zone, empty when unset (the notice then says UTC).
+	Zone string
+}
+
+// Cancelled is what a cancellation did, for the caller to tell the other side: the booking
+// as it was, with Invited saying the worker will remove its calendar event.
+type Cancelled = Booking
+
 // Repository is the storage the service needs; QueriesRepository is the Postgres one.
 type Repository interface {
 	// Upsert turns the link on, keeping an existing seed. ok is false when the application
@@ -99,6 +130,7 @@ type Repository interface {
 	Upsert(ctx context.Context, userID, applicationID int64, seed, hash []byte, zone string) (l Link, ok bool, err error)
 	ForApplication(ctx context.Context, userID, applicationID int64) (Link, bool, error)
 	ByHash(ctx context.Context, hash []byte) (Link, bool, error)
+	ByID(ctx context.Context, linkID int64) (Link, bool, error)
 	SetHash(ctx context.Context, linkID int64, hash []byte) error
 	// Schedule is the owner's shared availability (hours, zone, meeting length, notice).
 	Schedule(ctx context.Context, userID int64) (availability.Schedule, error)
@@ -107,7 +139,28 @@ type Repository interface {
 	// Book writes the booking, the application's interview and its ledger event in one
 	// transaction, answering ErrSlotUnavailable when the EXCLUDE refuses it.
 	Book(ctx context.Context, b NewBooking) error
+	// Booking reads one booked through a link; ok is false when there is none.
+	Booking(ctx context.Context, linkID, bookingID int64) (Booking, bool, error)
+	// BookingByInterview resolves the booking behind one of the caller's booking-link
+	// interviews; ok is false when the interview is not theirs or not a booking's.
+	BookingByInterview(ctx context.Context, userID, interviewID int64) (int64, bool, error)
+	// Owner reads the link owner's address and zone for a notice.
+	Owner(ctx context.Context, userID int64) (Owner, error)
+	// Cancel flips a confirmed, future booking to cancelled and marks its interview in the
+	// same transaction. by is who did: CancelledByCandidate or CancelledByRecruiter, which
+	// decides whether the recruiter is told. ok is false when the booking is not the user's,
+	// already cancelled or begun; the service answers all three alike.
+	Cancel(ctx context.Context, userID, bookingID int64, by CancelledBy) (Cancelled, bool, error)
 }
+
+// CancelledBy names who cancelled a booking. The recruiter is mailed a candidate's
+// cancellation, never their own echo.
+type CancelledBy string
+
+const (
+	CancelledByCandidate CancelledBy = "candidate"
+	CancelledByRecruiter CancelledBy = "recruiter"
+)
 
 // Entitlement is the plan question; *plan.Store satisfies it.
 type Entitlement interface {
@@ -187,6 +240,17 @@ func (s *Service) Enable(ctx context.Context, userID, applicationID int64, zone 
 // was never turned on.
 func (s *Service) TokenFor(ctx context.Context, userID, applicationID int64) (string, bool, error) {
 	l, ok, err := s.repo.ForApplication(ctx, userID, applicationID)
+	if err != nil || !ok {
+		return "", false, err
+	}
+	tok, err := s.tokenFor(ctx, l)
+	return tok, err == nil, err
+}
+
+// TokenForLink is a link's public token by its id, for the worker that names the link in a
+// recruiter's confirmation; ok is false when the link is gone.
+func (s *Service) TokenForLink(ctx context.Context, linkID int64) (string, bool, error) {
+	l, ok, err := s.repo.ByID(ctx, linkID)
 	if err != nil || !ok {
 		return "", false, err
 	}
@@ -339,6 +403,76 @@ func (s *Service) Book(ctx context.Context, in BookInput) (NewBooking, error) {
 		return NewBooking{}, err
 	}
 	return b, nil
+}
+
+// CancelInput is who is cancelling and which booking. Exactly one pair names it: the
+// candidate by InterviewID, the application interview a booking writes (its id is what the
+// candidate's lists show); the recruiter by BookingID under the link token the booking came
+// through, plus ManageToken, the signed value their confirmation carries.
+type CancelInput struct {
+	UserID      int64
+	InterviewID int64
+	Token       string
+	BookingID   int64
+	ManageToken string
+}
+
+// ManageToken is the value a recruiter's cancel link carries: HMAC(server key, booking id).
+// Derived on read and never stored, for the reason the link token is: a database dump alone
+// cancels nothing, and nothing needs healing when the key changes.
+func (s *Service) ManageToken(bookingID int64) string {
+	m := hmac.New(sha256.New, s.key)
+	m.Write([]byte("booking-manage:"))
+	m.Write([]byte(strconv.FormatInt(bookingID, 10)))
+	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
+}
+
+// Cancel ends a confirmed booking before it starts. The candidate cancels by their
+// interview's id; a recruiter by the link, the booking's id and the manage token their
+// confirmation named. A booking that is not the caller's, already cancelled or already
+// begun is one answer, ErrNotFound, so a stranger learns nothing from it. A recruiter whose
+// token is wrong gets ErrForbidden only after the link and the booking resolved, so a wrong
+// token is never mistaken for a dead link.
+func (s *Service) Cancel(ctx context.Context, in CancelInput) (Cancelled, error) {
+	if in.InterviewID != 0 {
+		bookingID, ok, err := s.repo.BookingByInterview(ctx, in.UserID, in.InterviewID)
+		if err != nil {
+			return Cancelled{}, err
+		}
+		if !ok {
+			return Cancelled{}, ErrNotFound
+		}
+		return s.cancel(ctx, in.UserID, bookingID, CancelledByCandidate)
+	}
+	l, err := s.live(ctx, in.Token)
+	if err != nil {
+		return Cancelled{}, err
+	}
+	_, ok, err := s.repo.Booking(ctx, l.ID, in.BookingID)
+	if err != nil {
+		return Cancelled{}, err
+	}
+	if !ok {
+		// The link is live but names no such booking: 404, as the candidate's path answers
+		// an unknown interview. Nothing is learnt from it: the link is public, and the
+		// manage token is keyed on the server's secret, not on the booking's existence.
+		return Cancelled{}, ErrNotFound
+	}
+	if !hmac.Equal([]byte(in.ManageToken), []byte(s.ManageToken(in.BookingID))) {
+		return Cancelled{}, ErrForbidden
+	}
+	return s.cancel(ctx, l.UserID, in.BookingID, CancelledByRecruiter)
+}
+
+func (s *Service) cancel(ctx context.Context, userID, bookingID int64, by CancelledBy) (Cancelled, error) {
+	c, ok, err := s.repo.Cancel(ctx, userID, bookingID, by)
+	if err != nil {
+		return Cancelled{}, err
+	}
+	if !ok {
+		return Cancelled{}, ErrNotFound
+	}
+	return c, nil
 }
 
 // validRecruiter trims and checks the recruiter's name and address. The address must be a

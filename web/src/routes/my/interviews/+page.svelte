@@ -9,6 +9,7 @@
   import { currentUser } from '#lib/auth.svelte.js';
   import { boardRefFor } from '#lib/board.js';
   import AccountPageHeading from '#lib/components/AccountPageHeading.svelte';
+  import CancelInterviewButton from '#lib/components/CancelInterviewButton.svelte';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
   import type { ScheduledInterview } from '#lib/types.js';
@@ -34,6 +35,13 @@
     (meetings ?? []).filter((meeting) => meeting.status !== 'cancelled').sort(byStart),
   );
   const upcoming = $derived(confirmedOrSuggested.filter((meeting) => !hasEnded(meeting, now)));
+  // The recruiter's cancellation notice links here, so the meeting it names must be on the page.
+  const cancelled = $derived(
+    (meetings ?? [])
+      .filter((meeting) => meeting.status === 'cancelled')
+      .sort(byStart)
+      .reverse(),
+  );
   const past = $derived(confirmedOrSuggested.filter((meeting) => hasEnded(meeting, now)).reverse());
 
   function byStart(a: ScheduledInterview, b: ScheduledInterview) {
@@ -94,7 +102,7 @@
 
 <svelte:head><title>{s.title} · freehire</title></svelte:head>
 
-{#snippet meetingList(items: ScheduledInterview[], preset: 'interview' | 'debrief')}
+{#snippet meetingList(items: ScheduledInterview[], preset: 'interview' | 'debrief' | null)}
   {#if items.length}
     <ul class="divide-y divide-border border-y border-border">
       {#each items as meeting (meeting.id)}
@@ -120,7 +128,11 @@
                 href={resolve('/my/tracking/[id]', { id: boardRef })}>{s.application}</a
               >
             {/if}
-            {#if meeting.job_slug}
+            <!-- Only a booking that has not begun: the server refuses a meeting in progress. -->
+            {#if preset === 'interview' && meeting.source === 'booking_link' && meeting.status === 'confirmed' && Date.parse(meeting.starts_at) > now}
+              <CancelInterviewButton interviewId={meeting.id} oncancelled={loadMeetings} />
+            {/if}
+            {#if preset && meeting.job_slug}
               <Button
                 size="sm"
                 variant={preset === 'interview' ? 'primary' : 'outline'}
@@ -206,6 +218,13 @@
     <section aria-labelledby="past-interviews" class="flex flex-col gap-3">
       <h2 id="past-interviews" class="text-lg font-semibold">{s.past}</h2>
       {@render meetingList(past, 'debrief')}
+    </section>
+  {/if}
+
+  {#if cancelled.length}
+    <section aria-labelledby="cancelled-interviews" class="flex flex-col gap-3">
+      <h2 id="cancelled-interviews" class="text-lg font-semibold">{s.cancelled}</h2>
+      {@render meetingList(cancelled, null)}
     </section>
   {/if}
 </div>

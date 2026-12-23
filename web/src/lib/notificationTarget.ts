@@ -10,6 +10,7 @@ export type NotificationTarget =
   | { kind: 'digest'; id: number }
   | { kind: 'tailor'; slug: string }
   | { kind: 'mocks' }
+  | { kind: 'interviews' }
   | { kind: 'buddies' }
   | { kind: 'buddy_chats' }
   | { kind: 'none' };
@@ -64,6 +65,9 @@ export function notificationTarget(
   ) {
     return { kind: 'mocks' };
   }
+  // A recruiter cancelling a booking-link meeting opens the candidate's interviews, where
+  // the meeting is listed as cancelled.
+  if (item.kind === 'booking_link_cancelled') return { kind: 'interviews' };
   // A reaction opens the feed it was given in; a message or an invitation, the chats.
   if (item.kind === 'buddy_reaction') return { kind: 'buddies' };
   if (item.kind === 'buddy_message' || item.kind === 'buddy_invitation') return { kind: 'buddy_chats' };

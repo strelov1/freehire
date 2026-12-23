@@ -49,6 +49,7 @@
     buddy_reaction: Heart,
     buddy_message: MessagesSquare,
     buddy_invitation: MessagesSquare,
+    booking_link_cancelled: CalendarClock,
   };
 
   const target = $derived(notificationTarget(item));
@@ -72,6 +73,8 @@
         return resolve('/tailor/[slug]', { slug: t.slug });
       case 'mocks':
         return resolve('/buddies/mocks');
+      case 'interviews':
+        return resolve('/my/interviews');
       case 'buddies':
         return resolve('/buddies');
       case 'buddy_chats':

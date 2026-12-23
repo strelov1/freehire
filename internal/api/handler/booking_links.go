@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 	"time"
 
@@ -15,15 +16,17 @@ import (
 )
 
 // bookingLinkHandlers serves the candidate's booking link: turning it on (the owner, by
-// cookie) and the public pair a recruiter uses with no account. The public answers never
-// name the candidate, their address, the application or other bookings.
+// cookie) and the public pair a recruiter uses with no account, plus the two cancellation
+// routes. The public answers never name the candidate, their address, the application or
+// other bookings.
 type bookingLinkHandlers struct {
-	links  *bookinglink.Service
-	origin string
+	links   *bookinglink.Service
+	notices *bookinglink.NoticeQueries
+	origin  string
 }
 
-func newBookingLinkHandlers(links *bookinglink.Service, frontendOrigin string) *bookingLinkHandlers {
-	return &bookingLinkHandlers{links: links, origin: strings.TrimRight(frontendOrigin, "/")}
+func newBookingLinkHandlers(links *bookinglink.Service, notices *bookinglink.NoticeQueries, frontendOrigin string) *bookingLinkHandlers {
+	return &bookingLinkHandlers{links: links, notices: notices, origin: strings.TrimRight(frontendOrigin, "/")}
 }
 
 func (h *bookingLinkHandlers) register(api fiber.Router, mw middleware, contract fiber.Handler) {
@@ -31,6 +34,8 @@ func (h *bookingLinkHandlers) register(api fiber.Router, mw middleware, contract
 	// Anonymous; the gateway rate-limits /api/v1/booking/* per address.
 	api.Get("/booking/:token/slots", contract)
 	api.Post("/booking/:token/bookings", refuseEncodedBodyMW, contract)
+	api.Post("/booking/:token/bookings/:bookingId/cancel", refuseEncodedBodyMW, contract)
+	api.Post("/me/booking-links/bookings/:interviewId/cancel", mw.cookie, contract)
 }
 
 // refuseEncodedBodyMW is refuseEncodedBody as route middleware, for an anonymous contract
@@ -90,6 +95,40 @@ func (h *bookingLinkHandlers) BookBookingLinkSlot(ctx context.Context, req *apig
 	return &apigen.BookBookingLinkSlotCreated{Data: apigen.BookingLinkBooking{StartsAt: b.StartsAt, EndsAt: b.EndsAt}}, nil
 }
 
+// CancelBookingLinkInterview is the candidate cancelling one of their meetings.
+func (h *bookingLinkHandlers) CancelBookingLinkInterview(ctx context.Context, params apigen.CancelBookingLinkInterviewParams) (*apigen.CancelBookingLinkInterviewOK, error) {
+	userID, err := requireUserIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c, err := h.links.Cancel(ctx, bookinglink.CancelInput{UserID: userID, InterviewID: params.InterviewId})
+	if err != nil {
+		return nil, bookingLinkError(err)
+	}
+	return &apigen.CancelBookingLinkInterviewOK{Data: bookingOut(c)}, nil
+}
+
+// CancelBookingLinkBooking is a recruiter cancelling from the link in their confirmation.
+// The candidate is told in the same request: the row the bell shows is written here, and
+// the recruiter's own calendar copy goes with the event the worker removes.
+func (h *bookingLinkHandlers) CancelBookingLinkBooking(ctx context.Context, req *apigen.BookingLinkCancelBody, params apigen.CancelBookingLinkBookingParams) (*apigen.CancelBookingLinkBookingOK, error) {
+	c, err := h.links.Cancel(ctx, bookinglink.CancelInput{
+		Token: params.Token, BookingID: params.BookingId, ManageToken: req.ManageToken,
+	})
+	if err != nil {
+		return nil, bookingLinkError(err)
+	}
+	if err := h.notices.RecruiterCancelled(ctx, c); err != nil {
+		// The cancellation stands; the candidate still sees it on their interviews page.
+		log.Printf("booking link: recording cancellation of booking %d: %v", c.ID, err)
+	}
+	return &apigen.CancelBookingLinkBookingOK{Data: bookingOut(c)}, nil
+}
+
+func bookingOut(b bookinglink.Booking) apigen.BookingLinkBooking {
+	return apigen.BookingLinkBooking{StartsAt: b.StartsAt, EndsAt: b.EndsAt}
+}
+
 // bookingLinkError maps the bookinglink sentinels onto HTTP.
 func bookingLinkError(err error) error {
 	switch {
@@ -97,6 +136,8 @@ func bookingLinkError(err error) error {
 		return fiber.NewError(fiber.StatusPaymentRequired, "A booking link needs Pro or Ultra")
 	case errors.Is(err, bookinglink.ErrNotFound):
 		return fiber.NewError(fiber.StatusNotFound, "not found")
+	case errors.Is(err, bookinglink.ErrForbidden):
+		return fiber.NewError(fiber.StatusForbidden, "this cancellation link is not valid")
 	case errors.Is(err, bookinglink.ErrSlotUnavailable):
 		return &codedError{status: fiber.StatusConflict, code: "slot_unavailable", message: "this time is no longer available"}
 	case errors.Is(err, bookinglink.ErrCalendarUnavailable):
