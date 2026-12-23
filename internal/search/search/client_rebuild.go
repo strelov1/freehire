@@ -25,8 +25,7 @@ type Rebuild struct {
 
 // RebuildSizes reads the two sizes that decide whether a full rebuild of the jobs index fits on the disk. live is
 // what the live index uses, not counting the free pages in its file: about the data the rebuild writes a second
-// time. leftover is the file of a rebuild index an aborted run left behind, which Prepare drops. Each is zero while
-// there is no such index.
+// time. leftover is the file of a rebuild index a killed run left behind. Each is zero while there is no such index.
 func (c *Client) RebuildSizes(ctx context.Context) (live, leftover uint64, err error) {
 	stats, err := c.manager.GetStats(ctx, nil)
 	if err != nil {

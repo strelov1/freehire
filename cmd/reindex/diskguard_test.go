@@ -52,8 +52,8 @@ func TestGuardDisk(t *testing.T) {
 	}{
 		{"room for the second copy", 70, 71 * giB, 0, ""},
 		{"the second copy does not fit", 70, 80 * giB, 0, "it needs 112 GiB on /var/lib/freehire/meili and 100 GiB are free"},
-		{"it fits once the leftover is dropped", 70, 80 * giB, 12 * giB, ""},
-		{"it does not fit even then", 70, 80 * giB, 11 * giB, "100 GiB are free, plus 11 GiB an aborted rebuild left"},
+		{"a killed run's leftover does not count as free", 70, 80 * giB, 12 * giB, "a killed run left 12 GiB in jobs_rebuild, delete that index"},
+		{"a leftover is no reason to refuse", 70, 71 * giB, 12 * giB, ""},
 		{"a small index still needs the floor", 101, giB, 0, "it needs 101 GiB"},
 		{"floor 0 disables the guard", 0, 1000 * giB, 0, ""},
 	} {

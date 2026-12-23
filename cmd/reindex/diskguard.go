@@ -48,10 +48,15 @@ func guardDisk(ctx context.Context, cfg config.Reindex, sizes func(context.Conte
 	if err != nil {
 		return err
 	}
-	// The rebuild drops an aborted run's leftover before it writes, so that space is as good as free.
-	if need := max(float64(cfg.MinFreeGB), gib(live)*rebuildFactor); gib(free+leftover) < need {
-		return fmt.Errorf("refusing rebuild: it needs %.0f GiB on %s and %.0f GiB are free, plus %.0f GiB an aborted rebuild left (the live index uses %.0f GiB, the floor REINDEX_MIN_FREE_GB is %d GiB)",
-			need, cfg.MeiliDataDir, gib(free), gib(leftover), gib(live), cfg.MinFreeGB)
+	if need := max(float64(cfg.MinFreeGB), gib(live)*rebuildFactor); gib(free) < need {
+		// The rebuild drops a killed run's leftover before it writes, but that space cannot count as free:
+		// Meilisearch reports an index deleted before its file is gone.
+		hint := ""
+		if leftover > 0 {
+			hint = fmt.Sprintf("; a killed run left %.0f GiB in jobs_rebuild, delete that index and start again", gib(leftover))
+		}
+		return fmt.Errorf("refusing rebuild: it needs %.0f GiB on %s and %.0f GiB are free (the live index uses %.0f GiB, the floor REINDEX_MIN_FREE_GB is %d GiB)%s",
+			need, cfg.MeiliDataDir, gib(free), gib(live), cfg.MinFreeGB, hint)
 	}
 	return nil
 }
