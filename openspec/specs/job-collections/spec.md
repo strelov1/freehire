@@ -81,11 +81,11 @@ SHALL be matched on name alone, unchanged from prior behaviour.
 The system SHALL denormalize a company's collection set onto the jobs that
 company owns, into a `jobs.collections` field, so that "jobs in a collection" is a
 single-table/search filter with no join — mirroring `company_slug`. A job SHALL take
-its company's set (matched by `company_slug`) when it is written, when it moves to
-another company and when it reopens. When a company's set changes, propagation SHALL
-bring that company's open jobs in line and queue the ones search lists, so the change
-reaches the index without a rebuild. A closed job MAY keep an older set until it
-reopens. A job whose company has no collections SHALL carry an empty `collections`
+its company's set (matched by `company_slug`) when it is first written. When the two
+differ later (the company's set changed, or the job moved to another company or
+reopened), propagation SHALL bring the open jobs in line and queue the ones search
+lists, so the change reaches the index without a rebuild. A closed job MAY keep an
+older set. A job whose company has no collections SHALL carry an empty `collections`
 set. The copy is deterministic, distinct from `jobderive` (which derives only from the
 job's own text).
 
@@ -108,8 +108,8 @@ job's own text).
 
 #### Scenario: A closed job reopens
 
-- **WHEN** a job closed before its company's set changed is reopened
-- **THEN** it takes the company's current set
+- **WHEN** a job closed before its company's set changed is reopened and propagation runs
+- **THEN** it carries the company's current set
 
 ### Requirement: The import worker resolves and populates membership idempotently
 

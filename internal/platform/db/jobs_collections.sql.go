@@ -64,14 +64,14 @@ WHERE j.closed_at IS NULL
 ORDER BY j.id
 `
 
-// The open postings whose copy of the company's curated-collection set (jobs.collections, taken by
-// the triggers of migration 0356) no longer matches the company's own, for cmd/import-collections to
-// hand to CopyCompanyCollectionsToJobs.
+// The open postings whose copy of the company's curated-collection set (jobs.collections, taken when
+// the posting is inserted) no longer matches the company's own, for cmd/import-collections to hand to
+// CopyCompanyCollectionsToJobs.
 //
 // One read of the whole table, for the analytics replica. It finds every difference, whatever left
-// it behind, a run that died halfway included, and costs less than looking up the postings of
-// 25,000 tagged companies one by one. Closed postings are left out: search does not show them, and
-// a reopened one takes the set again.
+// it behind: a change of the company's set, a posting that moved to another company or reopened, a
+// run that died halfway. That costs less than looking up the postings of 25,000 tagged companies
+// one by one. Closed postings are left out, since search does not show them.
 func (q *Queries) ListJobsWithOutdatedCollections(ctx context.Context) ([]int64, error) {
 	rows, err := q.db.Query(ctx, listJobsWithOutdatedCollections)
 	if err != nil {

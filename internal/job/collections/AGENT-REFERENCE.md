@@ -127,13 +127,14 @@ catalogue (`Members`), and writes `companies.collections` via `SetCompanyCollect
 stored — resolution is all-or-nothing on purpose, so one upstream that is down would
 otherwise block every collection; a scoped run does not reconcile `RetiredSlugs`.
 
-A posting takes its company's set by itself when it is written, moves to another company or
-reopens (triggers, migration 0356). So the run only copies what changed on the company: one read
-of the whole `jobs` table on the analytics replica (`ListJobsWithOutdatedCollections`, 5.5 minutes
-on 2026-12-23) lists every open posting that differs from its company, and batches of 1,000 update
-them on the primary and queue the listed ones for search (`CopyCompanyCollectionsToJobs`). It asks
-for every difference and not for this run's companies, so it also repairs what a run that died
-halfway, or a hand-written UPDATE, left behind. Closed postings keep an old set until they reopen.
+A new posting takes its company's set in the insert itself (`UpsertJob`, `UpsertManualJob`). The
+run copies the rest: one read of the whole `jobs` table on the analytics replica
+(`ListJobsWithOutdatedCollections`, 5.5 minutes on 2026-12-23) lists every open posting that differs
+from its company, and batches of 1,000 update them on the primary and queue the listed ones for
+search (`CopyCompanyCollectionsToJobs`). It asks for every difference and not for this run's
+companies, so it also covers a posting that moved to another company or reopened, and what a run
+that died halfway left behind. Nothing else may change the set of a stored posting: a write that
+does and queues nothing leaves search wrong, and the run no longer sees a difference to repair.
 
 Dataset fetches egress through `SOURCES_PROXY_URL` when set — always falling
 back to direct (main.go:196-228) — and a per-collection `<SLUG>_DATASET_URL` override

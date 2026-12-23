@@ -1,9 +1,8 @@
 //go:build integration
 
 // Integration tests for jobs.collections, the copy of the company's curated-collection set that a
-// posting carries: triggers take it when the posting is written, moves or reopens (migration
-// 0356), and cmd/import-collections brings open postings in line after a company's set changed.
-// Both are SQL behavior, so they run against a real Postgres.
+// posting carries: it is taken when the posting is inserted, and cmd/import-collections brings the
+// open postings that differ in line. Both are SQL behavior, so they run against a real Postgres.
 // Run with: go test -tags=integration ./internal/platform/db/
 package db
 
@@ -83,25 +82,12 @@ func retagCompany(t *testing.T, pool *pgxpool.Pool, slug string, collections ...
 	}
 }
 
-func TestAPostingTakesTheTagsOfItsCompany(t *testing.T) {
+func TestANewPostingTakesTheTagsOfItsCompany(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
 	truncate(t, pool)
 	insertCompanyWithCollections(t, pool, "stripe", "Stripe", []string{"yc", "bigtech"})
-
-	crawl := func(p UpsertJobParams) {
-		t.Helper()
-		if _, err := ingestUpsert(ctx, q, p); err != nil {
-			t.Fatal(err)
-		}
-	}
-	exec := func(sql string) {
-		t.Helper()
-		if _, err := pool.Exec(ctx, sql); err != nil {
-			t.Fatalf("%s: %v", sql, err)
-		}
-	}
 	want := func(when, externalID string, collections ...string) {
 		t.Helper()
 		if got := jobCollections(t, pool, externalID); !slices.Equal(got, collections) {
@@ -109,24 +95,31 @@ func TestAPostingTakesTheTagsOfItsCompany(t *testing.T) {
 		}
 	}
 
-	stripe := ingestParams("stripe:1", "Backend Engineer")
-	stripe.Company, stripe.CompanySlug = "Stripe", "stripe"
-	crawl(stripe)
-	want("crawled from a tagged company", "stripe:1", "yc", "bigtech")
-	crawl(ingestParams("acme:1", "Backend Engineer"))
+	crawled := ingestParams("stripe:1", "Backend Engineer")
+	crawled.Company, crawled.CompanySlug = "Stripe", "stripe"
+	if _, err := ingestUpsert(ctx, q, crawled); err != nil {
+		t.Fatal(err)
+	}
+	want("crawled", "stripe:1", "yc", "bigtech")
+	if _, err := ingestUpsert(ctx, q, ingestParams("acme:1", "Backend Engineer")); err != nil {
+		t.Fatal(err)
+	}
 	want("crawled from a company nobody tagged", "acme:1")
+	moderator := insertUser(t, pool, "moderator@example.test")
+	manual := manualParams("https://example.test/stripe", "Backend Engineer", moderator, moderator)
+	manual.Company, manual.CompanySlug = "Stripe", "stripe"
+	if _, err := q.UpsertManualJob(ctx, manual); err != nil {
+		t.Fatal(err)
+	}
+	want("added by a moderator", manual.ExternalID, "yc", "bigtech")
 
-	exec(`UPDATE jobs SET company_slug = 'stripe' WHERE external_id = 'acme:1'`)
-	want("moved to a tagged company", "acme:1", "yc", "bigtech")
-	exec(`UPDATE jobs SET company_slug = 'acme' WHERE external_id = 'acme:1'`)
-	want("moved back", "acme:1")
-
-	// The weekly pass leaves closed postings alone, so a reopened one has to take the set it missed.
-	exec(`UPDATE jobs SET closed_at = now() WHERE external_id = 'stripe:1'`)
+	// A later crawl leaves the set alone: only the pass that also tells search may change it.
 	retagCompany(t, pool, "stripe", "yc")
-	want("closed", "stripe:1", "yc", "bigtech")
-	crawl(stripe)
-	want("reopened", "stripe:1", "yc")
+	crawled.Title = "Senior Backend Engineer"
+	if _, err := ingestUpsert(ctx, q, crawled); err != nil {
+		t.Fatal(err)
+	}
+	want("crawled again", "stripe:1", "yc", "bigtech")
 }
 
 func TestCopyCompanyCollectionsToJobs(t *testing.T) {
@@ -147,9 +140,8 @@ func TestCopyCompanyCollectionsToJobs(t *testing.T) {
 		return got
 	}
 
-	// Every posting is written before its company's set changes, or it would carry the new one.
-	insertCompanyWithCollections(t, pool, "stripe", "Stripe", []string{})
-	insertCompanyWithCollections(t, pool, "globex", "Globex", []string{"yc"})
+	insertCompanyWithCollections(t, pool, "stripe", "Stripe", []string{"yc", "bigtech"})
+	insertCompanyWithCollections(t, pool, "globex", "Globex", []string{})
 	insertCompanyWithCollections(t, pool, "initech", "Initech", []string{"yc"})
 	insertJobForCompany(t, pool, "globex-1", "globex")
 	insertJobForCompany(t, pool, "initech-1", "initech")
@@ -158,7 +150,9 @@ func TestCopyCompanyCollectionsToJobs(t *testing.T) {
 	insertJobForCompany(t, pool, "stripe-late", "stripe")
 	insertJobForCompany(t, pool, "stripe-closed", "stripe")
 	insertUnsearchableJob(t, pool, "stripe-private", "stripe", "private")
+	insertJobForCompany(t, pool, "merged-1", "initech-inc")
 	for _, stmt := range []string{
+		`UPDATE jobs SET collections = '{yc}' WHERE external_id IN ('globex-1', 'initech-1')`,
 		`UPDATE jobs SET duplicate_of_role = (SELECT id FROM jobs WHERE external_id = 'stripe-1') WHERE external_id = 'stripe-copy'`,
 		`UPDATE jobs SET closed_at = now() WHERE external_id = 'stripe-closed'`,
 		// A drain wave has already claimed stripe-1, so it read the posting without the new set.
@@ -173,15 +167,19 @@ func TestCopyCompanyCollectionsToJobs(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT id FROM search_outbox`).Scan(&claimed); err != nil {
 		t.Fatal(err)
 	}
-	retagCompany(t, pool, "stripe", "yc", "bigtech")
-	retagCompany(t, pool, "globex")
+	// A merge moves a posting to a tagged company and tells search nothing.
+	if _, err := q.RekeyCompanySlugChunk(ctx, RekeyCompanySlugChunkParams{
+		AliasSlug: "initech-inc", CanonicalSlug: "initech", ChunkSize: 10,
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	ids, err := q.ListJobsWithOutdatedCollections(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := names(`SELECT j.external_id FROM unnest($1::bigint[]) WITH ORDINALITY u(id, n) JOIN jobs j USING (id) ORDER BY n`, ids)
-	if want := []string{"globex-1", "stripe-1", "stripe-copy", "stripe-late"}; !slices.Equal(got, want) {
+	if want := []string{"globex-1", "stripe-1", "stripe-copy", "stripe-late", "merged-1"}; !slices.Equal(got, want) {
 		t.Fatalf("outdated postings: %v, want %v", got, want)
 	}
 
@@ -191,11 +189,11 @@ func TestCopyCompanyCollectionsToJobs(t *testing.T) {
 	}
 	const lastWrite = `SELECT max(updated_at)::text FROM jobs`
 	before := names(lastWrite)
-	if n, err := q.CopyCompanyCollectionsToJobs(ctx, ids); err != nil || n != 3 {
-		t.Fatalf("updated %d postings (%v), want 3", n, err)
+	if n, err := q.CopyCompanyCollectionsToJobs(ctx, ids); err != nil || n != 4 {
+		t.Fatalf("updated %d postings (%v), want 4", n, err)
 	}
 	for externalID, want := range map[string][]string{
-		"stripe-1": {"yc", "bigtech"}, "stripe-copy": {"yc", "bigtech"}, "globex-1": {}, "initech-1": {"yc"},
+		"stripe-1": {"yc", "bigtech"}, "stripe-copy": {"yc", "bigtech"}, "globex-1": {}, "initech-1": {"yc"}, "merged-1": {"yc"},
 		"stripe-late": {}, "stripe-closed": {}, "stripe-private": {},
 	} {
 		if got := jobCollections(t, pool, externalID); !slices.Equal(got, want) {
@@ -208,15 +206,15 @@ func TestCopyCompanyCollectionsToJobs(t *testing.T) {
 
 	// Search is told about every changed posting it lists. The copy is not one of them.
 	const queued = `SELECT j.external_id FROM search_outbox o JOIN jobs j ON j.id = o.job_id ORDER BY 1`
-	if got, want := names(queued), []string{"globex-1", "stripe-1"}; !slices.Equal(got, want) {
+	if got, want := names(queued), []string{"globex-1", "merged-1", "stripe-1"}; !slices.Equal(got, want) {
 		t.Errorf("queued for search: %v, want %v", got, want)
 	}
 	// The wave in flight completes the entry it claimed. The posting's new one must survive that.
 	if err := q.DeleteSearchOutboxEntries(ctx, []int64{claimed}); err != nil {
 		t.Fatal(err)
 	}
-	if got := names(queued); len(got) != 2 {
-		t.Errorf("queued once the claimed entry is completed: %v, want both", got)
+	if got := names(queued); len(got) != 3 {
+		t.Errorf("queued once the claimed entry is completed: %v, want all three", got)
 	}
 
 	if ids, err = q.ListJobsWithOutdatedCollections(ctx); err != nil || len(ids) != 0 {

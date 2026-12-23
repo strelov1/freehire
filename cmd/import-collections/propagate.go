@@ -34,7 +34,7 @@ type collectionsCopier interface {
 // the replica waits until it has replayed those writes.
 //
 // It looks for every outdated posting, not for those of the companies this run changed, so it
-// also finishes what a run that died halfway left behind.
+// also covers one that moved to another company, and what a run that died halfway left behind.
 func propagate(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
 	analytics, err := worker.AnalyticsPool(ctx, pool)
 	if err != nil {
