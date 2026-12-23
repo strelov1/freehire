@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // workllama adapts WorkLLama-powered candidate portals (<code>.workllama.com), a multi-tenant
@@ -15,6 +16,9 @@ import (
 // candidate-connection storefronts on the employer's own domain
 // (matrixcarejobs.agscandidateconnection.com), which replicate the postings and carry the same
 // numeric ids.
+//
+// The subdomain is not always the code: agileonepharma.workllama.com serves MERCK, and
+// merck.workllama.com does not resolve. Such a board spells both, "agileonepharma/merck".
 //
 // The portal pages sit behind edge firewalls, but the anonymous jobs service the SPA loads its
 // data from answers keyless on the platform's shared host:
@@ -53,6 +57,11 @@ const (
 	workllamaDetailURL = workllamaAPIBase + "/job-posting/%d?companyCode=%s"
 	workllamaPageSize  = 100
 )
+
+// workllamaUserAgent names the project without a link. WorkLLama's firewall answers 403 to any
+// User-Agent holding a URL or the word "bot", the shared client's string included, and 200 to
+// the rest (2026-12-23). No robots.txt disallows the path.
+const workllamaUserAgent = "freehire/0.1 (freehire.me)"
 
 // workllamaHTTP is the transport the adapter needs: the POST listing and the GET detail.
 type workllamaHTTP interface {
@@ -101,7 +110,7 @@ type workllamaPosting struct {
 	PayUOMText string `json:"jobPayUOMText"`
 	Currency   string `json:"jobCurrencyCode"`
 	// PlacementText is the engagement picklist's text (Direct Hire / Contract /
-	// Contract To Hire).
+	// Contract To Hire / Temporary Assignment).
 	PlacementText string            `json:"candidatePlacementTypeText"`
 	CompanyCode   string            `json:"companyCode"`
 	CompanyName   string            `json:"companyName"`
@@ -136,15 +145,19 @@ type workllamaFilter struct {
 // short page. WorkLLama states no closure flag anywhere in its API, so a posting that leaves
 // the listing closes through the unseen sweep.
 func (s workllama) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
+	subdomain, code, err := workllamaBoard(e.Board)
+	if err != nil {
+		return nil, err
+	}
 	var jobs []Job
 	for page := 1; ; page++ {
-		resp, err := s.listPage(ctx, e.Board, page)
+		resp, err := s.listPage(ctx, code, page)
 		if err != nil {
 			return nil, err
 		}
 		rows := resp.PublishedJobs
 		for _, p := range rows {
-			if job, ok := p.toJob(e.Board); ok {
+			if job, ok := p.toJob(subdomain); ok {
 				jobs = append(jobs, job)
 			}
 		}
@@ -154,31 +167,65 @@ func (s workllama) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	}
 }
 
+// workllamaBoardPattern is "<company code>" or "<subdomain>/<company code>", each part one DNS
+// label: the subdomain is spliced into every posting URL, so a full host would break them all.
+var workllamaBoardPattern = regexp.MustCompile(
+	`^(?:(` + workllamaLabel + `)/)?(` + workllamaLabel + `)$`)
+
+// workllamaLabel is one DNS label: up to 63 letters, digits and inner hyphens.
+const workllamaLabel = `[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?`
+
+// workllamaBoard splits a board into the portal's subdomain and the company code. A board
+// without a slash is a tenant whose subdomain is its code.
+func workllamaBoard(board string) (subdomain, code string, err error) {
+	m := workllamaBoardPattern.FindStringSubmatch(board)
+	if m == nil {
+		return "", "", fmt.Errorf("workllama: board %q is not <company code> or <subdomain>/<company code>", board)
+	}
+	subdomain, code = m[1], m[2]
+	if subdomain == "" {
+		subdomain = code
+	}
+	return subdomain, code, nil
+}
+
+// ValidateBoard refuses a malformed board when it is added, not on its first crawl.
+func (workllama) ValidateBoard(board string) error {
+	_, _, err := workllamaBoard(board)
+	return err
+}
+
+// workllamaCompanyCode is the board's identity: the code alone selects the postings, the
+// subdomain only builds their links.
+func workllamaCompanyCode(board string) string {
+	return board[strings.LastIndexByte(board, '/')+1:]
+}
+
 // listPage fetches one listing page. err means the page could not be read; a filter matching
 // nothing (errorCode present, publishedJobs null) is an empty page, the same reading an
 // unknown companyCode's empty array gets.
-func (s workllama) listPage(ctx context.Context, board string, page int) (workllamaListResponse, error) {
+func (s workllama) listPage(ctx context.Context, code string, page int) (workllamaListResponse, error) {
 	var resp workllamaListResponse
 	body := workllamaListRequest{
-		Filter:     workllamaFilter{CompanyCode: strings.ToUpper(board)},
+		Filter:     workllamaFilter{CompanyCode: strings.ToUpper(code)},
 		ResultSize: workllamaPageSize,
 		ResultPage: page,
 	}
 	if err := s.http.PostJSON(ctx, workllamaListURL, body, &resp); err != nil {
-		return workllamaListResponse{}, fmt.Errorf("workllama: listing %s page %d: %w", board, page, err)
+		return workllamaListResponse{}, fmt.Errorf("workllama: listing %s page %d: %w", code, page, err)
 	}
 	return resp, nil
 }
 
 // detail fetches one posting's full detail (the single-posting shape boardresolve-style flows
 // need; the crawl itself never calls it — the listing already carries the bodies).
-func (s workllama) detail(ctx context.Context, board string, id int64) (workllamaPosting, bool, error) {
+func (s workllama) detail(ctx context.Context, code string, id int64) (workllamaPosting, bool, error) {
 	var resp struct {
 		PublishedJobs []workllamaPosting `json:"publishedJobs"`
 	}
-	url := fmt.Sprintf(workllamaDetailURL, id, strings.ToUpper(board))
+	url := fmt.Sprintf(workllamaDetailURL, id, strings.ToUpper(code))
 	if err := s.http.GetJSON(ctx, url, &resp); err != nil {
-		return workllamaPosting{}, false, fmt.Errorf("workllama: detail %s/%d: %w", board, id, err)
+		return workllamaPosting{}, false, fmt.Errorf("workllama: detail %s/%d: %w", code, id, err)
 	}
 	if len(resp.PublishedJobs) == 0 {
 		return workllamaPosting{}, false, nil
@@ -188,7 +235,7 @@ func (s workllama) detail(ctx context.Context, board string, id int64) (workllam
 
 // toJob maps a listing row to a Job. Company is the tenant's own employer name the row states
 // on every row ("MatrixCare"), so the board's display name needs no placeholder.
-func (p workllamaPosting) toJob(board string) (Job, bool) {
+func (p workllamaPosting) toJob(subdomain string) (Job, bool) {
 	if p.JobPostingID == 0 || p.PostingName == "" {
 		return Job{}, false
 	}
@@ -197,7 +244,7 @@ func (p workllamaPosting) toJob(board string) (Job, bool) {
 		ExternalID: fmt.Sprintf("%d", p.JobPostingID),
 		URL: fmt.Sprintf(
 			"https://%s.workllama.com/atsuser/jobdetails/%d",
-			strings.ToLower(board), p.JobPostingID),
+			strings.ToLower(subdomain), p.JobPostingID),
 		Title:     strings.TrimSpace(p.PostingName),
 		Company:   strings.TrimSpace(p.CompanyName),
 		Location:  loc,
@@ -208,7 +255,7 @@ func (p workllamaPosting) toJob(board string) (Job, bool) {
 		job.Description = sanitizeHTML(p.Description)
 	}
 	job.ApplyMethod = ApplyOnSite
-	if lo, hi := int(p.PayLow), int(p.PayHigh); lo > 0 || hi > 0 {
+	if lo, hi := int(p.PayLow), int(p.PayHigh); (lo > 0 || hi > 0) && !p.misstatesCurrency() {
 		job.SalaryMin, job.SalaryMax = &lo, &hi
 		job.SalaryCurrency = strings.TrimSpace(p.Currency)
 		job.SalaryPeriod = workllamaPayPeriod(p.PayUOMText)
@@ -223,6 +270,14 @@ func (p workllamaPosting) toJob(board string) (Job, bool) {
 		job.WorkMode = "remote"
 	}
 	return job, true
+}
+
+// misstatesCurrency reports a row priced in Colombian pesos outside Colombia. The portal's
+// currency picklist shows both COP and USD as "$", and recruiters pick the wrong one: two of
+// Merck's five US postings read 50-56 COP an hour (2026-12-23). The row does not say which
+// currency was meant, so its pay is dropped.
+func (p workllamaPosting) misstatesCurrency() bool {
+	return strings.TrimSpace(p.Currency) == "COP" && !strings.EqualFold(strings.TrimSpace(p.Facility.Country), "CO")
 }
 
 // workllamaLocation builds the location string from the facility's stated parts: "City,
@@ -241,8 +296,12 @@ func workllamaLocation(f workllamaFacility) string {
 
 // workllamaEmploymentType maps the employment picklist onto vocab.EmploymentTypeValues: the
 // text spelling when the row states one, the code picklist (01 full, 02/03 part) as the
-// fallback, unknown → unset for the pipeline's dictionaries.
+// fallback, unknown → unset for the pipeline's dictionaries. A temporary assignment is a
+// contract whatever the picklist says: Merck's temporary rows all carry code 01.
 func workllamaEmploymentType(p workllamaPosting) string {
+	if strings.TrimSpace(p.PlacementText) == "Temporary Assignment" {
+		return "contract"
+	}
 	switch strings.TrimSpace(p.TypeText) {
 	case "Full Time":
 		return "full_time"
@@ -288,7 +347,7 @@ func workllamaPayPeriod(t string) string {
 
 // compile-time guard that the mapped vocabularies only emit values their vocabularies hold.
 var (
-	workllamaEmploymentTypes = []string{"full_time", "part_time"}
+	workllamaEmploymentTypes = []string{"full_time", "part_time", "contract"}
 	workllamaEngagements     = []string{"contract_to_hire"}
 	workllamaPayPeriods      = []string{"year", "month", "day", "hour"}
 )

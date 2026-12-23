@@ -79,7 +79,7 @@ func (jobleads) Provider() string { return "jobleads" }
 func (jobleads) Aggregator() {}
 
 // jobleads is NOT boardless: an entry's board is the search keyword selecting its slice of
-// the catalogue, like whatjobs/hh/seek.
+// the catalogue, like whatjobs/hh.
 //
 // The post-run unseen sweep waits jobleadsSweepGrace (14d) instead of the 48h default: the
 // vdb ranking rotates between runs and the window end is volatile, so a posting can drift

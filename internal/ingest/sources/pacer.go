@@ -237,8 +237,7 @@ const (
 	joinRequestBurst    = 2
 )
 
-// rateLimitedJSONPoster is the JSON-POST counterpart of rateLimitedHTMLGetter, for detail
-// endpoints that are not GETs (SEEK's is a GraphQL POST).
+// rateLimitedJSONPoster is the JSON-POST counterpart of rateLimitedHTMLGetter.
 type rateLimitedJSONPoster struct {
 	inner   JSONPoster
 	limiter waiter
@@ -247,46 +246,6 @@ type rateLimitedJSONPoster struct {
 // PostJSON blocks on the limiter before delegating; a cancelled context surfaces as the Wait error.
 func (p rateLimitedJSONPoster) PostJSON(ctx context.Context, url string, body, v any) error {
 	return gate{limiter: p.limiter}.call(ctx, func() error { return p.inner.PostJSON(ctx, url, body, v) })
-}
-
-// www.seek.com.au/graphql enforces a per-IP request BUDGET rather than degrading under load: an
-// unpaced crawl fired thousands of detail POSTs in under two minutes and was 429'd on nearly all,
-// while a single request after idle returned 200. A refusal that clears on idle is a window, not
-// saturation, hence a rate limiter and not the in-flight cap trudvsem and emagine use.
-//
-// The rate is far below the refused one and conservative since the budget is unknown. The first
-// backfill spans a few runs, which is safe only because seek defers a posting it could not
-// hydrate instead of storing it body-less. Tune from the description-fill rate.
-const (
-	seekDetailInterval = 500 * time.Millisecond // ~2 req/s
-	seekDetailBurst    = 2
-)
-
-// pacedSeekPoster wraps a poster with a fresh limiter shared across one registry build. Only the
-// detail path is wrapped: seek's search listing has never been refused.
-func pacedSeekPoster(c JSONPoster) JSONPoster {
-	return rateLimitedJSONPoster{
-		inner:   c,
-		limiter: rate.NewLimiter(rate.Every(seekDetailInterval), seekDetailBurst),
-	}
-}
-
-// The SEEK proxy lane (see seekDetailNetwork) runs on its OWN bucket: it is a different IP, and
-// SEEK's budget is per IP. Its pace is half the direct lane's because the proxy is one static
-// address that every proxiedProviders entry egresses through, and losing it to a SEEK ban would
-// leave the network with no lane. 1 req/s still spends the whole seekDetailRunBudget inside half
-// a run's timeout.
-const (
-	seekProxyDetailInterval = time.Second // ~1 req/s
-	seekProxyDetailBurst    = 1
-)
-
-// pacedSeekProxyPoster wraps the proxied poster with its own fresh limiter.
-func pacedSeekProxyPoster(c JSONPoster) JSONPoster {
-	return rateLimitedJSONPoster{
-		inner:   c,
-		limiter: rate.NewLimiter(rate.Every(seekProxyDetailInterval), seekProxyDetailBurst),
-	}
 }
 
 // Eightfold rate-limits an IP to a request budget per window, and its crawl egresses through the

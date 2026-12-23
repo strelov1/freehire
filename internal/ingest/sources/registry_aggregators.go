@@ -243,13 +243,6 @@ func aggregatorSources(c HTTPClient) []Source {
 		// keyless API, enumerated by search keyword (board) because few of its postings are
 		// technical and the platform's own category taxonomy cannot select them. Hydrating.
 		NewSchoolSpring(c),
-		// SEEK: the dominant AU/NZ job board, multi-company aggregator enumerated by ICT
-		// subclassification (board) with the market in region, reading its frontend search API and
-		// hydrating descriptions from its GraphQL endpoint. Keyless.
-		// Its GraphQL detail endpoint meters by a per-IP request budget, so only that path is
-		// rate-paced; the search listing stays on the bare client. ApplyProxyEgress attaches
-		// its proxy lane.
-		NewSeek(c, newSeekDetailNetwork(pacedSeekPoster(c), nil)),
 		// Japan Dev: curated Japan technology aggregator. One public sitemap lists posting URLs;
 		// detail pages carry structured Nuxt SSR state and official ATS apply links when available.
 		NewJapanDev(c),

@@ -26,6 +26,10 @@ var telekomJobPath = regexp.MustCompile(`^/(?:en|de)/jobs/[a-z0-9-]+-[0-9]{10,}$
 // numeric id last is what the path is matched on.
 var matrixcareVanityJobPath = regexp.MustCompile(`^/job/[a-z0-9-]+-[0-9]{4,}$`)
 
+// pharmaTempJobPath is the same posting path on the AgileOne | Merck storefront, whose slugs
+// also keep a title's dots ("sr.-specialist-...").
+var pharmaTempJobPath = regexp.MustCompile(`^/job/[a-z0-9.-]+-[0-9]{4,}$`)
+
 // recognizeCustomCareerHost covers verified employer domains whose job pages
 // may be unreachable even while the corresponding board's feed is available.
 func recognizeCustomCareerHost(u *url.URL) (source, board, canonical string, ok bool) {
@@ -89,6 +93,16 @@ func recognizeCustomCareerHost(u *url.URL) (source, board, canonical string, ok 
 		id := u.Path[strings.LastIndexByte(u.Path, '-')+1:]
 		return "workllama", "matrixcare",
 			"https://matrixcare.workllama.com/atsuser/jobdetails/" + id, true
+	case "pharmatempjobs.workllama.com":
+		// AgileOne's storefront for its Merck contract roles. Each posting links to the portal
+		// agileonepharma.workllama.com, which serves company code MERCK; ids are the same on
+		// both. Verified live 2026-12-23. Non-posting pages are declined, as above.
+		if !pharmaTempJobPath.MatchString(u.Path) {
+			return "", "", "", false
+		}
+		id := u.Path[strings.LastIndexByte(u.Path, '-')+1:]
+		return "workllama", "agileonepharma/merck",
+			"https://agileonepharma.workllama.com/atsuser/jobdetails/" + id, true
 	case "apply.ford.com":
 		// Ford's branded entry point serves Oracle's CX_1 site from this pod.
 		if fordRecruitingSite.MatchString(u.Path) {

@@ -3,7 +3,7 @@
 # Each block is providers x keywords x regions. A provider named anywhere here is MANAGED:
 # its curator boards that this file does not list are retired on the next sync, and a search
 # listed here and missing from the catalogue is added as pending. Providers not named here
-# (hh, trudvsem, seek: their boards are ids, not keywords) are never touched.
+# (hh, trudvsem: their boards are ids, not keywords) are never touched.
 #
 # regions: omitted = the provider default (whole country / the account). tenants: only used when
 # a search is first added; an existing board keeps what it has. Keyword groups can be shared with

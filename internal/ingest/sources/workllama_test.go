@@ -298,3 +298,123 @@ func TestWorkllamaDetailReadsOnePosting(t *testing.T) {
 		t.Errorf("unknown detail = found %v err %v, want not found, nil", found, err)
 	}
 }
+
+// The AgileOne | Merck tenant: the portal's subdomain (agileonepharma) is not the company code
+// (MERCK), so the board spells both. Row values are the live ones of 2026-12-23.
+func TestWorkllamaBoardNamesSubdomainAndCompanyCode(t *testing.T) {
+	fake := &workllamaFake{
+		listCode: "MERCK",
+		firstPage: `{"publishedJobs":[{
+			"jobPostingId":7317342,
+			"jobPostingName":"Scientist, FAIR Data Platform",
+			"jobPostingType":"01",
+			"companyName":"AgileOne | Merck",
+			"companyCode":"MERCK",
+			"jobPayRateLow":48.0,
+			"jobPayRateHigh":72.0,
+			"jobPayUOMText":"Hour",
+			"jobCurrencyCode":"USD",
+			"candidatePlacementTypeText":"Temporary Assignment",
+			"facility":{"city":"Cambridge","state":"MA","country":"US"}
+		}]}`,
+	}
+	jobs, err := NewWorkllama(fake).Fetch(context.Background(), CompanyEntry{Board: "agileonepharma/merck"})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if len(jobs) != 1 {
+		t.Fatalf("want 1 job, got %d", len(jobs))
+	}
+	j := jobs[0]
+	if want := "https://agileonepharma.workllama.com/atsuser/jobdetails/7317342"; j.URL != want {
+		t.Errorf("URL = %q, want %q", j.URL, want)
+	}
+	if j.Company != "AgileOne | Merck" {
+		t.Errorf("Company = %q", j.Company)
+	}
+	// The type picklist says "01" (Full Time) on every row; the placement says it is temporary.
+	if j.EmploymentType != "contract" {
+		t.Errorf("EmploymentType = %q, want contract", j.EmploymentType)
+	}
+	if j.SalaryMin == nil || *j.SalaryMin != 48 || j.SalaryMax == nil || *j.SalaryMax != 72 ||
+		j.SalaryCurrency != "USD" || j.SalaryPeriod != "hour" {
+		t.Errorf("salary = %v-%v %s/%s, want 48-72 USD/hour", j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod)
+	}
+}
+
+func TestWorkllamaMalformedBoardFails(t *testing.T) {
+	for _, board := range []string{
+		"", "/merck", "agileonepharma/", "a/b/c", "agileonepharma.workllama.com/merck", "https://merck",
+		"-/merck", "-agileone/merck", "agileone-/merck", strings.Repeat("a", 64) + "/merck",
+		"agileonepharma/-merck", "agileonepharma/merck-", "agileonepharma/" + strings.Repeat("a", 64),
+	} {
+		if err := (workllama{}).ValidateBoard(board); err == nil {
+			t.Errorf("ValidateBoard(%q) = nil, want error", board)
+		}
+		if _, err := NewWorkllama(&workllamaFake{}).Fetch(context.Background(), CompanyEntry{Board: board}); err == nil {
+			t.Errorf("Fetch(%q) = nil error, want failure", board)
+		}
+	}
+	for _, board := range []string{"matrixcare", "agileonepharma/merck", "agile-one/merck", strings.Repeat("a", 63) + "/m"} {
+		if err := (workllama{}).ValidateBoard(board); err != nil {
+			t.Errorf("ValidateBoard(%q) = %v, want nil", board, err)
+		}
+	}
+}
+
+// The company code alone selects the postings, so every subdomain before it is the same board.
+func TestWorkllamaBoardsShareAnIdentityByCompanyCode(t *testing.T) {
+	key := func(board string) string {
+		k, _ := BoardDedupeKey(CompanyEntry{Provider: "workllama", Board: board})
+		return k
+	}
+	want := key("agileonepharma/merck")
+	for _, board := range []string{"merck", "MERCK", "pharmatempjobs/merck"} {
+		if got := key(board); got != want {
+			t.Errorf("BoardDedupeKey(%q) = %q, want %q", board, got, want)
+		}
+	}
+	if key("matrixcare") == want {
+		t.Error("two tenants share a board identity")
+	}
+}
+
+func TestWorkllamaPesoPayOutsideColombiaIsDropped(t *testing.T) {
+	for country, wantPay := range map[string]bool{"US": false, "": false, "CO": true} {
+		row := workllamaRow(12, "Scientist - II")
+		row.Currency = "COP"
+		row.Facility.Country = country
+		fake := &workllamaFake{pages: map[int][]workllamaPosting{1: {row}}}
+		jobs, err := NewWorkllama(fake).Fetch(context.Background(), CompanyEntry{Board: "matrixcare"})
+		if err != nil {
+			t.Fatalf("Fetch: %v", err)
+		}
+		j := jobs[0]
+		if !wantPay {
+			if j.SalaryMin != nil || j.SalaryMax != nil || j.SalaryCurrency != "" || j.SalaryPeriod != "" {
+				t.Errorf("country %q: pay = %v-%v %s/%s, want none", country, j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod)
+			}
+			continue
+		}
+		if j.SalaryMin == nil || *j.SalaryMin != 220000 || j.SalaryMax == nil || *j.SalaryMax != 240000 ||
+			j.SalaryCurrency != "COP" || j.SalaryPeriod != "year" {
+			t.Errorf("country %q: pay = %v-%v %s/%s, want 220000-240000 COP/year", country, j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod)
+		}
+	}
+}
+
+// The platform's firewall refuses a User-Agent holding a link or "bot".
+func TestWorkllamaRegistryUserAgentHasNoLink(t *testing.T) {
+	src, ok := All(NewClient())["workllama"].(workllama)
+	if !ok {
+		t.Fatal("workllama is not registered")
+	}
+	client, ok := src.http.(*Client)
+	if !ok {
+		t.Fatalf("transport = %T, want *Client", src.http)
+	}
+	ua := strings.ToLower(client.userAgent)
+	if !strings.Contains(ua, "freehire") || strings.Contains(ua, "://") || strings.Contains(ua, "bot") {
+		t.Errorf("User-Agent = %q, want one naming the project without a link or \"bot\"", client.userAgent)
+	}
+}
