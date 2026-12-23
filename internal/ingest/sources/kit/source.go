@@ -144,7 +144,8 @@ type CompanyDescriber interface {
 // unless the adapter can say where one region's postings live: BoardURLPrefix returns the prefix
 // every posting URL of that region starts with, which the close adds as a url predicate. It must
 // be exact — a prefix shared by two regions would let one region's crawl close the other's rows —
-// and ok=false for a region it does not know. See the package-level BoardURLPrefix.
+// and ok=false for a region it does not know. See the package-level BoardURLPrefix. No registered
+// adapter carries it today.
 type RegionScopedBoards interface {
 	BoardURLPrefix(region string) (prefix string, ok bool)
 }

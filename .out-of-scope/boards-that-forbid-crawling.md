@@ -52,5 +52,4 @@ permitted way to reach Norwegian postings without FINN.
 
 - 2026-12-17: a 175-source job-search catalogue, checked source by source.
 - #5707: the Michael Page adapter.
-- The `jobstreet` adapter, removed in December 2026; the code is in git history. The `seek` adapter
-  goes in the next change, and until then its boards stay retired: do not add one.
+- The `seek` and `jobstreet` adapters, removed in December 2026; the code is in git history.
