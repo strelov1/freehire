@@ -208,6 +208,7 @@ func run() int {
 	}
 	runStats, crawlErr := runner.Run(crawlCtx, sourceCfg.Sources)
 	cancelCrawl()
+	runStats.Launched(provider)
 	runStats.SkipBoards(outOfScopeBoards)
 
 	// Everything after the crawl runs on its own context, detached from the crawl's, so the

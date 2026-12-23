@@ -22,7 +22,7 @@ sources:
   - resource: ../../cmd/harvest-linkedin/register.go
   - resource: ../../harvest/linkedin-queries.yml
   - resource: ../../internal/ingest/sources/linkedin_search_options.go
-  - resource: ../../internal/ingest/sources/wantapply.go
+  - resource: ../../internal/ingest/sources/aggregators/wantapply.go
   - resource: ../../internal/ingest/pipeline/pipeline_write.go
   - resource: ../../internal/ingest/sources/providers/linkedin.md
   - resource: ../../internal/ingest/linkimport/native_write.go
@@ -121,15 +121,12 @@ region to the signed-in contributor, and queues unreadable or unverified destina
 without publishing them. A recorded board adopts its provider even after a failed posting
 read, while an existing operator pause remains unchanged.
 
-## WantApply regional inventory
+## WantApply partner feed
 
-WantApply global (`wantapply.com`, source `wantapply`) and Cyprus (`wantapply.cy`,
-source `wantapply-cy`) have independent vacancy sets. Neither domain substitutes the
-other. Original-posting boards bypass company-wide ingest coverage: another open
-vacancy at an employer does not establish that its whole inventory is present.
-Posting-level duplicate matching remains in place. See the
-[adapter](../../internal/ingest/sources/wantapply.go) and
-[coverage rule](../../internal/ingest/pipeline/pipeline_write.go).
+WantApply (`wantapply`) is read from its keyed partner feed, which covers both of its sites; the
+sites themselves are no longer crawled, and the separate Cyprus source is gone. The feed carries
+summaries instead of descriptions, and its postings close when it has not been refreshed for about
+an hour. See the [provider note](../../internal/ingest/sources/providers/wantapply.md).
 
 ## LinkedIn source identity and related discovery
 
