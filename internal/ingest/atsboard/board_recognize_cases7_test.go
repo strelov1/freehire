@@ -53,4 +53,20 @@ var recognizeCases7 = []recognizeCase{
 	{"unknown host", "https://example.com/careers/1", "", "", "", false},
 	{"not http", "ftp://acme.recruitee.com", "", "", "", false},
 	{"garbage", "not a url", "", "", "", false},
+	// MatrixCare: a vanity candidate-connection storefront replicating the tenant's WorkLLama
+	// postings; the board is the tenant's own *.workllama.com subdomain spelling, so the vanity
+	// link and the crawled board are one row. Verified live 2026-12-07; see board_custom_hosts.go.
+	{"workllama vanity posting resolves to the tenant board", "https://matrixcarejobs.agscandidateconnection.com/job/vp-quality-engineering-in-remote-us-7297834", "workllama", "matrixcare", "https://matrixcare.workllama.com/atsuser/jobdetails/7297834", true},
+	{"workllama vanity posting query is dropped", "https://matrixcarejobs.agscandidateconnection.com/job/some-role-7310090?utm=x", "workllama", "matrixcare", "https://matrixcare.workllama.com/atsuser/jobdetails/7310090", true},
+	{"workllama vanity bare host is declined", "https://matrixcarejobs.agscandidateconnection.com/", "", "", "", false},
+	{"workllama vanity listing page is declined", "https://matrixcarejobs.agscandidateconnection.com/search-jobs", "", "", "", false},
+	{"workllama vanity posting without numeric id is declined", "https://matrixcarejobs.agscandidateconnection.com/job/some-role", "", "", "", false},
+	{"workllama other vanity tenant portal is declined", "https://bmo.agscandidateconnection.com/job/some-role-1234567", "", "", "", false},
+	// AgileOne | Merck: the storefront is a workllama.com subdomain of its own, and the portal its
+	// postings link to is another. Verified live 2026-12-23.
+	{"workllama merck storefront posting", "https://pharmatempjobs.workllama.com/job/scientist-ii-in-rahway-nj-7305499", "workllama", "agileonepharma/merck", "https://agileonepharma.workllama.com/atsuser/jobdetails/7305499", true},
+	{"workllama merck storefront slug with a dot", "https://pharmatempjobs.workllama.com/job/sr.-specialist-supply-chain-management-master-data-new-product-in-wilson-nc-7309076", "workllama", "agileonepharma/merck", "https://agileonepharma.workllama.com/atsuser/jobdetails/7309076", true},
+	{"workllama merck storefront bare host is declined", "https://pharmatempjobs.workllama.com/", "", "", "", false},
+	{"workllama merck storefront listing is declined", "https://pharmatempjobs.workllama.com/jobs", "", "", "", false},
+	{"workllama generic tenant host is not recognized", "https://matrixcare.workllama.com/atsuser/jobdetails/7297834", "", "", "", false},
 }
