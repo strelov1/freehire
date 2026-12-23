@@ -47,7 +47,7 @@
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.15.0",
     "jsdom": "^31.0.1",
-    "mdsvex": "^0.12.8",
+    "mdsvex": "^1.2.0",
     "oxfmt": "0.81.0",
     "oxlint": "^1.93.0",
     "size-limit": "^14.3.0",
