@@ -283,16 +283,16 @@ func TestSweepableBoards(t *testing.T) {
 			want:                nil,
 		},
 		{
-			// jobstreet: subclass "6290" is a board in every market, so each finished (board,
-			// region) is its own scope, and the region survives to narrow the close by url.
+			// Board "6290" exists in every market, so each finished (board, region) is its own
+			// scope, and the region survives to narrow the close by url.
 			name:  "a region-scoped provider keeps each board's region",
 			scope: BoardScope{FullBoardListing: true, RegionScoped: true},
 			stats: pipeline.Stats{QualifyingBoards: []pipeline.BoardRef{{Board: "6290", Region: "sg"}, {Board: "6290", Region: "my"}, {Board: "6290", Region: "sg"}}},
 			want:  []pipeline.BoardRef{{Board: "6290", Region: "my"}, {Board: "6290", Region: "sg"}},
 		},
 		{
-			// seek: a finished slice closes on the grace window and keeps its market, since
-			// subclassification "6290" is a board in AU and NZ alike.
+			// A finished slice closes on the grace window and keeps its market, since "6290" is a
+			// board in AU and NZ alike.
 			name:  "a region-scoped slice provider keeps each finished slice's region",
 			scope: BoardScope{HasGrace: true, SliceBoardListing: true, RegionScoped: true},
 			stats: pipeline.Stats{QualifyingBoards: []pipeline.BoardRef{{Board: "6290", Region: "nz"}, {Board: "6290", Region: "au"}}},

@@ -53,6 +53,12 @@ func run() int {
 		log.Printf("interview-schedule: calendar: %v", err)
 		failed++
 	}
+	// The event a cancelled booking minted, removed from the candidate's calendar so Google
+	// removes the recruiter's copy too. No mail here: the notices are the remind worker's.
+	if err := bookinglink.RunCancellations(ctx, bookinglink.NewNoticeQueries(q), calendar, 30); err != nil {
+		log.Printf("interview-schedule: calendar cancellations: %v", err)
+		failed++
+	}
 
 	model, flush, err := llm.NewClient(cfg.Settings(cfg.Model), "interview-schedule")
 	if err != nil {
@@ -61,6 +67,11 @@ func run() int {
 	}
 	defer flush()
 	if model == nil {
+		// The calendar passes above already ran: their failure is this run's, and a skip
+		// must not report it green.
+		if failed > 0 {
+			return worker.ExitCode(failed, 0)
+		}
 		return worker.Skip("interview scheduling LLM")
 	}
 	keys := llmkey.NewResolver(q, llmkey.New(llmkey.Config{

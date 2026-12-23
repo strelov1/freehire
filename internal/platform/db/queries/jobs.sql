@@ -88,7 +88,7 @@ LIMIT sqlc.arg(batch_size);
 -- REOPENS: ingest's Toucher refreshes liveness "(last_seen_at, reopen if closed) ...
 -- WITHOUT rewriting its content" (internal/ingest/pipeline/pipeline_ports.go), and a posting
 -- that merely drifts out of a feed for 48h is closed and reopened as it drifts back
--- (see the notes in sources/seek.go and sources/whatjobs.go). Skipping it on
+-- (see the note in sources/whatjobs.go). Skipping it on
 -- `closed_at IS NULL` would return it to the catalogue carrying the facets the old
 -- dictionary gave it, with nothing downstream reporting the staleness.
 --

@@ -222,6 +222,8 @@ enum NotificationKind {
   buddy_reaction,
   buddy_message,
   buddy_invitation,
+  /** The recruiter cancelled a booking-link meeting (GH #4919). */
+  booking_link_cancelled,
 }
 
 /** One job of a multi-job digest, as recorded at delivery (notify.SnapshotJob). */

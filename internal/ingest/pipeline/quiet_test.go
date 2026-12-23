@@ -288,13 +288,13 @@ func (s deferringSource) FetchNew(_ context.Context, e sources.CompanyEntry, see
 // A crawl that left new postings un-hydrated has work pending, so it must not count as quiet:
 // otherwise a board whose budget keeps running out looks unchanged and its backlog starves.
 func TestRunPassesNoFingerprintWhenNewPostingsWereDeferred(t *testing.T) {
-	src := deferringSource{provider: "seek", listed: []string{"1", "2", "3"}, hydrate: 1}
+	src := deferringSource{provider: "hydrating", listed: []string{"1", "2", "3"}, hydrate: 1}
 	health := &fakeHealth{cooldowns: map[string]time.Time{}}
 	r := Runner{Registry: registry(src), Store: &fakeStore{}, BoardHealth: health}
-	if _, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "seek", Board: "6287"}}); err != nil {
+	if _, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "hydrating", Board: "6287"}}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if got := health.fingerprints["seek/6287/"]; len(got) != 1 || got[0] != "" {
+	if got := health.fingerprints["hydrating/6287/"]; len(got) != 1 || got[0] != "" {
 		t.Errorf("fingerprints = %q, want one neutral \"\" for a crawl that deferred postings", got)
 	}
 }
@@ -302,14 +302,14 @@ func TestRunPassesNoFingerprintWhenNewPostingsWereDeferred(t *testing.T) {
 // A hydrating crawl that hydrated every new posting is complete, and the fingerprint covers
 // every id it listed — the seen ones included.
 func TestRunFingerprintsACompleteHydratingCrawl(t *testing.T) {
-	src := deferringSource{provider: "seek", listed: []string{"1", "2"}, hydrate: 2}
+	src := deferringSource{provider: "hydrating", listed: []string{"1", "2"}, hydrate: 2}
 	store := &fakeStore{seenByBrd: map[string]map[string]bool{"6287": {"6287:1": true}}}
 	health := &fakeHealth{cooldowns: map[string]time.Time{}}
 	r := Runner{Registry: registry(src), Store: store, BoardHealth: health}
-	if _, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "seek", Board: "6287"}}); err != nil {
+	if _, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "hydrating", Board: "6287"}}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if got, want := health.fingerprints["seek/6287/"], listingFingerprint([]string{"1", "2"}); len(got) != 1 || got[0] != want {
+	if got, want := health.fingerprints["hydrating/6287/"], listingFingerprint([]string{"1", "2"}); len(got) != 1 || got[0] != want {
 		t.Errorf("fingerprints = %q, want [%s]", got, want)
 	}
 }

@@ -152,7 +152,7 @@ describe('Google Analytics bootstrap', () => {
     // plain-node test environment.
     Object.assign(globalThis, {
       window: globalThis,
-      location: { hostname: 'freehire.me' },
+      location: { hostname: 'freehire.me', pathname: '/' },
       document: { createElement: () => ({}), head: { appendChild: () => {} } },
     });
 
@@ -188,6 +188,14 @@ describe('track → Google Analytics', () => {
   it('sends nothing to GA before the trackers are started', async () => {
     const analytics = await freshAnalytics();
     analytics.track('job_apply', { slug: 'x' });
+    expect(queued()).toHaveLength(0);
+  });
+
+  it('never starts GA on a booking page, whose URL holds the link tokens', async () => {
+    const analytics = await freshAnalytics();
+    Object.assign(globalThis.location, { pathname: '/booking/abc/cancel' });
+    analytics.initTrackers({ key: '', apiHost: '/ingest' });
+    analytics.track('job_view', { slug: 'x' });
     expect(queued()).toHaveLength(0);
   });
 
@@ -344,7 +352,7 @@ describe('trackSignupIfNew → GA4 sign-up', () => {
     const store = new Map<string, string>();
     Object.assign(globalThis, {
       window: globalThis,
-      location: { hostname: 'freehire.me' },
+      location: { hostname: 'freehire.me', pathname: '/' },
       document: { createElement: () => ({}), head: { appendChild: () => {} }, cookie: '' },
       dataLayer: [],
       localStorage: {
@@ -402,5 +410,12 @@ describe('redactBookingToken', () => {
     );
     expect(redactBookingToken('/booking/abc')).toBe('/booking/:token');
     expect(redactBookingToken('https://freehire.me/jobs/x')).toBe('https://freehire.me/jobs/x');
+    expect(redactBookingToken('https://freehire.me/jobs?m=1')).toBe('https://freehire.me/jobs?m=1');
+  });
+
+  it('replaces the manage token a cancel link carries', () => {
+    expect(redactBookingToken('https://freehire.me/booking/abc/cancel?b=7&m=s3cr_et-x#top')).toBe(
+      'https://freehire.me/booking/:token/cancel?b=7&m=:token#top',
+    );
   });
 });

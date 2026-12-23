@@ -117,6 +117,7 @@ func scheduledInterviewsWire(found []apptimeline.Interview) []apigen.ScheduledIn
 			Title:       optString(iv.Title),
 			JoinURL:     optString(iv.JoinURL),
 			Status:      iv.Status,
+			Source:      optString(iv.Source),
 			CompanySlug: iv.CompanySlug,
 			RoleTitle:   optString(iv.RoleTitle),
 			JobSlug:     optString(iv.JobSlug),

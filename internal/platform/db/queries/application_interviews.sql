@@ -154,9 +154,11 @@ SELECT a.id AS application_id,
 -- One caller's meetings over a date range, for the tracking calendar's second layer.
 --
 -- Cancelled meetings are returned and marked rather than filtered: the view shows them
--- struck through, because a silently missing interview reads as a fault.
+-- struck through, because a silently missing interview reads as a fault. source tells a
+-- booking-link meeting, the only kind the candidate can cancel from here, apart from the
+-- rest (the others are read from a calendar and cancelled there).
 SELECT i.id, i.application_id, i.ical_uid, i.starts_at, i.ends_at, i.title, i.join_url,
-       i.status, a.company_slug, a.role_title, j.public_slug AS job_slug
+       i.status, i.source, a.company_slug, a.role_title, j.public_slug AS job_slug
   FROM application_interviews i
   JOIN applications a ON a.id = i.application_id
   LEFT JOIN jobs j    ON j.id = a.job_id
@@ -169,7 +171,7 @@ SELECT i.id, i.application_id, i.ical_uid, i.starts_at, i.ends_at, i.title, i.jo
 -- One application's meetings, oldest first: the application panel's list, where
 -- ListApplicationInterviewsInRange paints a month. Same columns so the two views agree.
 SELECT i.id, i.application_id, i.ical_uid, i.starts_at, i.ends_at, i.title, i.join_url,
-       i.status, a.company_slug, a.role_title, j.public_slug AS job_slug
+       i.status, i.source, a.company_slug, a.role_title, j.public_slug AS job_slug
   FROM application_interviews i
   JOIN applications a ON a.id = i.application_id
   LEFT JOIN jobs j    ON j.id = a.job_id

@@ -42,13 +42,13 @@ func TestOutOfScopeBoards(t *testing.T) {
 // entries carry it.
 func TestOutOfScopeBoardsByNameAlone(t *testing.T) {
 	catalog := []sources.CompanyEntry{
-		{Company: "A", Provider: "jobstreet", Board: "6290", Region: "sg"},
-		{Company: "B", Provider: "jobstreet", Board: "6290", Region: "my"},
-		{Company: "C", Provider: "jobstreet", Board: "7000", Region: "sg"},
-		{Company: "C", Provider: "jobstreet", Board: "7000", Region: "my"},
-		{Company: "D", Provider: "jobstreet"},
-		{Company: "E", Provider: "jobstreet", Board: "Capital_One"},
-		{Company: "E again", Provider: "jobstreet", Board: "Capital_One", Region: "us"},
+		{Company: "A", Provider: "market-board", Board: "6290", Region: "sg"},
+		{Company: "B", Provider: "market-board", Board: "6290", Region: "my"},
+		{Company: "C", Provider: "market-board", Board: "7000", Region: "sg"},
+		{Company: "C", Provider: "market-board", Board: "7000", Region: "my"},
+		{Company: "D", Provider: "market-board"},
+		{Company: "E", Provider: "market-board", Board: "Capital_One"},
+		{Company: "E again", Provider: "market-board", Board: "Capital_One", Region: "us"},
 	}
 	crawl := []sources.CompanyEntry{catalog[0], catalog[2], catalog[3]}
 	want := []string{"6290", "Capital_One"}

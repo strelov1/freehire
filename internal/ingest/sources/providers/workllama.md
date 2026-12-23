@@ -17,3 +17,18 @@ ApostropheCMS behind an AR/Prisma WAAS that refuses plain clients on the `/job/`
 curl's default UA) replicating the same postings; the recognizer maps its posting paths to the
 tenant board. The domain fronts other Unicru tenant portals (bmo, amazon, gsk via
 crt.sh) — none verified, all declined.
+
+**A subdomain that is not the company code.** `agileonepharma.workllama.com` serves company code
+`MERCK` (the portal page states `companyCode: 'MERCK'`), `merck.workllama.com` does not resolve, and
+asking the API for `AGILEONEPHARMA` or `PHARMATEMPJOBS` answers an empty list. Such a board is
+`<subdomain>/<company code>`: `agileonepharma/merck`. To add a tenant, open its portal, read
+`companyCode` in the page source and check that the listing is not empty. The public storefront
+`pharmatempjobs.workllama.com` shows the same ids; the recognizer maps its posting links to this
+board. Verified 2026-12-23 (5 postings). Its rows carry two traps: temporary assignments have
+employment code `01` (Full Time), so the placement text wins, and two of five US rows are priced in
+`COP`, so peso pay outside Colombia is dropped.
+
+**User-Agent.** The platform's WAAS firewall answers 403 ("Request violates WAAS Firewall rule") to
+a User-Agent holding `http://`-style links or `bot`, so the shared client's string cannot read any
+board. The adapter sends `freehire/0.1 (freehire.me)`, which still names the project. The jobs API
+host has no `robots.txt` and the portal's allows everything (checked 2026-12-23).

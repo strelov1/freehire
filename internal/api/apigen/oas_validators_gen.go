@@ -7009,6 +7009,8 @@ func (s NotificationKind) Validate() error {
 		return nil
 	case "buddy_invitation":
 		return nil
+	case "booking_link_cancelled":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

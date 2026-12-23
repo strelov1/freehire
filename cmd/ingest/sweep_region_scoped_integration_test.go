@@ -1,12 +1,11 @@
 //go:build integration
 
-// Integration test for the region-scoped board close. A jobstreet board id (an ICT
-// subclassification, "6290") exists in six markets and external_id carries no market, so the
-// board scope used to refuse every jobstreet board as region-ambiguous and only the company
-// scope remained: a company that left the feed stranded its rows open (2,794 jobstreet rows
-// unseen past 48h on 2026-10-29, 106 of them under a company with a fresh posting). The close
-// now narrows each finished (board, region) to the market's posting host, so one market's crawl
-// closes what it stopped listing there and never touches the same board in another market.
+// Integration test for the region-scoped board close. A board id can exist in several markets
+// while external_id carries no market, so the board scope refuses such a board as
+// region-ambiguous and only the company scope remains: a company that left the feed strands its
+// rows open. For an adapter that says where each market's postings live, the close narrows each
+// finished (board, region) to the market's posting host, so one market's crawl closes what it
+// stopped listing there and never touches the same board in another market.
 // Run with: go test -tags=integration ./cmd/ingest/
 // Requires Docker (testcontainers spins up a throwaway Postgres with the migrations).
 package main
@@ -26,13 +25,15 @@ import (
 )
 
 // marketSource lists one live posting per board on the market's own host, and scopes its boards
-// by region the way the real jobstreet adapter does.
+// by region (sources.RegionScopedBoards).
 type marketSource struct{ provider string }
 
 func (s marketSource) Provider() string { return s.provider }
 
-func (s marketSource) BoardURLPrefix(region string) (string, bool) {
-	return sources.BoardURLPrefix(sources.Taxonomy()["jobstreet"], region)
+func (marketSource) FullBoardListing() {}
+
+func (marketSource) BoardURLPrefix(region string) (string, bool) {
+	return "https://" + region + ".example.com/job/", true
 }
 
 func (s marketSource) Fetch(_ context.Context, e sources.CompanyEntry) ([]sources.Job, error) {
@@ -48,8 +49,8 @@ func (s marketSource) Fetch(_ context.Context, e sources.CompanyEntry) ([]source
 }
 
 func TestRegionScopedBoardClosesOnlyTheMarketTheRunFinished(t *testing.T) {
-	const provider = "jobstreet"
-	registry := sources.Taxonomy()
+	const provider = "market-board"
+	registry := map[string]sources.Source{provider: marketSource{provider}}
 	if !sources.FullBoardListingProviders(registry)[provider] || !sources.ScopesBoardsByRegion(registry[provider]) {
 		t.Fatalf("fixture: %s must carry fullBoardListing and scope its boards by region", provider)
 	}
@@ -87,8 +88,8 @@ func TestRegionScopedBoardClosesOnlyTheMarketTheRunFinished(t *testing.T) {
 	otherMarket := seed("my", "3003", "Left The Feed Sdn Bhd")
 
 	entries := []sources.CompanyEntry{
-		{Company: "JobStreet SG", Provider: provider, Board: "6290", Region: "sg"},
-		{Company: "JobStreet MY", Provider: provider, Board: "6290", Region: "my"},
+		{Company: "Market SG", Provider: provider, Board: "6290", Region: "sg"},
+		{Company: "Market MY", Provider: provider, Board: "6290", Region: "my"},
 	}
 	// The full catalogue holds the board in both markets; the run crawls only SG (MY is
 	// quiet-paused, cooled, or in another shard).
@@ -98,7 +99,7 @@ func TestRegionScopedBoardClosesOnlyTheMarketTheRunFinished(t *testing.T) {
 	}
 	crawled := newCrawledSet()
 	store := newDBStore(pool, 1, crawled, nil, defaultSeenPolicy())
-	runner := pipeline.Runner{Registry: map[string]sources.Source{provider: marketSource{provider}}, Store: store}
+	runner := pipeline.Runner{Registry: registry, Store: store}
 	runStats, err := runner.Run(ctx, entries[:1])
 	if err != nil {
 		t.Fatalf("run: %v", err)
