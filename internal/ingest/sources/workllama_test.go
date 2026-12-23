@@ -346,6 +346,7 @@ func TestWorkllamaMalformedBoardFails(t *testing.T) {
 	for _, board := range []string{
 		"", "/merck", "agileonepharma/", "a/b/c", "agileonepharma.workllama.com/merck", "https://merck",
 		"-/merck", "-agileone/merck", "agileone-/merck", strings.Repeat("a", 64) + "/merck",
+		"agileonepharma/-merck", "agileonepharma/merck-", "agileonepharma/" + strings.Repeat("a", 64),
 	} {
 		if err := (workllama{}).ValidateBoard(board); err == nil {
 			t.Errorf("ValidateBoard(%q) = nil, want error", board)
