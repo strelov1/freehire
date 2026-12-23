@@ -126,7 +126,7 @@ so one dead page cannot cost several browser timeouts.
 `cmd/ingest` SHALL rebuild the providers named in `scraplingProviders` over the Scrapling
 transport at startup, each with its own mode and proxy flag, when `SCRAPLING_FETCH_URL` is set.
 When it is unset, every provider SHALL keep its existing transport. The allowlist SHALL cover
-infojobs, bayt, gulftalent, wantapply, wellfound, hh (detail only), startupjobs (its
+infojobs, bayt, gulftalent, wellfound, hh (detail only), startupjobs (its
 Cloudflare-challenged pages only), cleverstaff and kontur.
 
 #### Scenario: Unset means unchanged
