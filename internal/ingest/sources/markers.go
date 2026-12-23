@@ -91,6 +91,14 @@ type sliceBoardListing interface{ SliceBoardListing() }
 // See SweepGraceWindows.
 type sweepGrace interface{ SweepGrace() time.Duration }
 
+// maxUnseen marks an adapter whose source forbids showing its postings once they are older than
+// the given time since the last successful refresh. The sweep then closes the source's postings
+// past it even when the run failed, the one close that needs no proof of what the run covered:
+// it says the source's terms no longer let us show them, not that they are gone, and the next
+// successful crawl reopens them. Grant it only on the source's written terms, with a crawl
+// cadence that fits at least two runs into the window. See MaxUnseenWindows.
+type maxUnseen interface{ MaxUnseen() time.Duration }
+
 // livenessProbed marks an adapter whose crawl cannot re-list every live posting it holds — it
 // reads only the newest slice of a feed deeper than any run can walk, so an older posting is
 // never listed again however long it stays up — and whose removals are therefore judged by a

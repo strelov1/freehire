@@ -74,6 +74,18 @@ func SweepGraceWindows(reg map[string]Source) map[string]time.Duration {
 	return out
 }
 
+// MaxUnseenWindows returns, for each adapter in reg that declares one, how long its postings may
+// stay open without a successful refresh (see maxUnseen).
+func MaxUnseenWindows(reg map[string]Source) map[string]time.Duration {
+	out := make(map[string]time.Duration)
+	for name, src := range reg {
+		if s, ok := src.(maxUnseen); ok {
+			out[name] = s.MaxUnseen()
+		}
+	}
+	return out
+}
+
 // UnseenWindows returns, per provider, how long one of its postings may go unseen by the
 // crawl before search stops showing it (the safety net for postings the post-run sweep never
 // closed, because no run proved it covered their board). Every crawled provider gets floor,
