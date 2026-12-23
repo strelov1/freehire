@@ -38,11 +38,8 @@ type seekFake struct {
 	searchByPage map[int][]seekPosting // page -> postings that page yields
 	searchErr    map[int]bool          // page -> GetJSON returns an error
 	searchURLs   []string              // search URLs requested, in order
-	// total, when set, is the totalCount every search page states; otherwise it is the number
-	// of distinct postings across searchByPage, which is what JobStreet states at pageSize 100.
-	total      *int
-	detailByID map[string]string // job id -> the GraphQL content it answers
-	detailErr  map[string]bool   // job id -> PostJSON returns an error
+	detailByID   map[string]string     // job id -> the GraphQL content it answers
+	detailErr    map[string]bool       // job id -> PostJSON returns an error
 	// The adapter fans its detail fetches out across a worker pool, so these recorders are written
 	// from several goroutines at once. Assertions read them after FetchNew has joined the pool.
 	mu         sync.Mutex
@@ -70,21 +67,7 @@ func (f *seekFake) GetJSON(_ context.Context, u string, v any) error {
 		return errSeekTest
 	}
 	out.Data = f.searchByPage[page]
-	out.TotalCount = f.statedTotal()
 	return nil
-}
-
-func (f *seekFake) statedTotal() int {
-	if f.total != nil {
-		return *f.total
-	}
-	ids := map[string]bool{}
-	for _, posts := range f.searchByPage {
-		for _, p := range posts {
-			ids[p.ID] = true
-		}
-	}
-	return len(ids)
 }
 
 // PostJSON serves the GraphQL detail. It records the job id every detail call asked for, so a test

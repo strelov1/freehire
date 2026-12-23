@@ -493,8 +493,7 @@ func boardNames(refs []BoardRef) []string {
 	return names
 }
 
-// regionScopedSource is a fake adapter that narrows its boards to a region by posting URL, the
-// way jobstreet does.
+// regionScopedSource is a fake adapter that narrows its boards to a region by posting URL.
 type regionScopedSource struct{ fakeSource }
 
 func (regionScopedSource) BoardURLPrefix(region string) (string, bool) {
@@ -505,17 +504,17 @@ func (regionScopedSource) BoardURLPrefix(region string) (string, bool) {
 // tell which region proved coverage — but not for one whose close narrows each board to its
 // region: there every region's finished crawl qualifies its own (board, region).
 func TestRunQualifiesEachRegionOfARegionScopedBoard(t *testing.T) {
-	src := regionScopedSource{fakeSource{provider: "jobstreet", jobs: []sources.Job{{ExternalID: "1", Title: "Backend Engineer"}}}}
+	src := regionScopedSource{fakeSource{provider: "market-board", jobs: []sources.Job{{ExternalID: "1", Title: "Backend Engineer"}}}}
 	r := Runner{Registry: registry(src), Store: &fakeStore{}}
 	entries := []sources.CompanyEntry{
-		{Company: "JobStreet SG", Provider: "jobstreet", Board: "6290", Region: "sg"},
-		{Company: "JobStreet MY", Provider: "jobstreet", Board: "6290", Region: "my"},
+		{Company: "Market SG", Provider: "market-board", Board: "6290", Region: "sg"},
+		{Company: "Market MY", Provider: "market-board", Board: "6290", Region: "my"},
 	}
 	stats, err := r.Run(context.Background(), entries)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	got := stats["jobstreet"].QualifyingBoards
+	got := stats["market-board"].QualifyingBoards
 	for _, want := range []BoardRef{{"6290", "sg"}, {"6290", "my"}} {
 		if !slices.Contains(got, want) {
 			t.Errorf("QualifyingBoards = %v, want it to contain %v", got, want)

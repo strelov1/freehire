@@ -128,23 +128,3 @@ func TestSeekSlicesCloseOnTheGraceWindowScopedToTheirMarket(t *testing.T) {
 		t.Error("a market seek does not serve must have no prefix")
 	}
 }
-
-// shiftedTotalFake states a total one higher than the listing on its first walk only — a
-// posting listed while that walk was under way.
-type shiftedTotalFake struct {
-	*seekFake
-	walks int
-}
-
-func (f *shiftedTotalFake) GetJSON(ctx context.Context, u string, v any) error {
-	if strings.Contains(u, "page=1&") {
-		f.walks++
-	}
-	if err := f.seekFake.GetJSON(ctx, u, v); err != nil {
-		return err
-	}
-	if f.walks == 1 {
-		v.(*seekSearchPage).TotalCount++
-	}
-	return nil
-}

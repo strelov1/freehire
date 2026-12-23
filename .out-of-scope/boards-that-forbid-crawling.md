@@ -1,8 +1,8 @@
 # Job boards whose robots.txt or terms forbid crawling
 
-This project does not crawl FINN jobb, StepStone, Hays, Michael Page, Akhtaboot, GaijinPot Jobs,
-Eluta or Jora. Each one's `robots.txt` or terms of use forbid a general crawler, so they need the
-owner's permission or a partner feed.
+This project does not crawl SEEK, JobStreet, JobsDB, FINN jobb, StepStone, Hays, Michael Page,
+Akhtaboot, GaijinPot Jobs, Eluta or Jora. Each one's `robots.txt` or terms of use forbid a general
+crawler, so they need the owner's permission or a partner feed.
 
 ## Why this is out of scope
 
@@ -34,7 +34,14 @@ Checked live on 2026-12-17:
   reaches the catalogue through `jobbankca` and the ATS adapters.
 - **Jora** (SEEK): `robots.txt` disallows `/job/`, `/job-search/`, `/view-job/`, `/rss` and, for
   agents it does not list, `/`; every page also answers a Cloudflare challenge. Its SEEK share is
-  crawled through `seek`; the rest comes from employer career sites.
+  out for the reason below; the rest comes from employer career sites.
+- **SEEK** (Australia, New Zealand), **JobStreet** (Singapore, Malaysia, Indonesia, the Philippines)
+  and **JobsDB** (Hong Kong, Thailand): one platform. `robots.txt` on all eight sites disallows `*?`,
+  `/graphql` and `/api/jobsearch/` for agents it does not name, which is every address the listings
+  and descriptions come from, and six of them disallow the posting pages (`*/job/`) too (read on
+  2026-12-23). They were crawled until that day, when their boards were retired and their postings
+  closed; by then the sites answered the crawler with a Cloudflare block, JobStreet and JobsDB since
+  November and SEEK since mid-December.
 
 Revisit if an owner grants written permission or offers a partner feed. FINN is the one worth
 asking: it is the largest Norwegian board, and no Norwegian board is crawled here. NAV's job feed
@@ -45,3 +52,5 @@ permitted way to reach Norwegian postings without FINN.
 
 - 2026-12-17: a 175-source job-search catalogue, checked source by source.
 - #5707: the Michael Page adapter.
+- The `jobstreet` adapter, removed in December 2026; the code is in git history. The `seek` adapter
+  goes in the next change, and until then its boards stay retired: do not add one.
