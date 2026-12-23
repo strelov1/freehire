@@ -6,6 +6,7 @@ import { APP_STORE_URL } from './appLinks';
 import { countryLabel } from './facets';
 import { filtersFromParams, filtersToParams } from './facetModel';
 import { parsePage } from './pagination';
+import { TALENT_NETWORKS, isTalentNetworkJob } from './talentNetworks';
 import type { Company, Job, JobCard } from './types';
 
 export const SITE = 'freehire';
@@ -164,6 +165,20 @@ export function companiesPageTitle(total: number | undefined): string {
  *  transient search failure must not be spelled the same way as an empty company. */
 export function listingRobots(total: number | undefined): string | undefined {
   return total === 0 ? 'noindex, follow' : undefined;
+}
+
+/** A job page's robots directive. A closed posting stays readable (its history is the
+ *  record) but drops out of search results, and so does a talent network's posting,
+ *  which stays listed on the site (see talentNetworks.ts). */
+export function jobPageRobots(job: Pick<Job, 'closed_at' | 'collections'>): string | undefined {
+  return job.closed_at || isTalentNetworkJob(job) ? 'noindex, follow' : undefined;
+}
+
+/** A collection landing's robots directive: the talent-networks landing lists only
+ *  postings whose own pages are kept out of search results, so it is kept out too. The
+ *  collections sitemap offers only the landings this leaves indexable. */
+export function collectionPageRobots(slug: string): string | undefined {
+  return slug === TALENT_NETWORKS ? 'noindex, follow' : undefined;
 }
 
 /** Canonical and robots for the /jobs feed at `url`.

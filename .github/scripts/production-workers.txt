@@ -72,6 +72,7 @@ seed-adzuna-description-queue
 serve-probe
 social-digest
 sweep-recruiter-contacts
+sweep-subscription-matches
 sweep-tracer-clicks
 sync-searches
 tg-extract
