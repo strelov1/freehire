@@ -148,11 +148,11 @@ const staleCutoff = sources.DefaultSweepGrace
 // expireDespiteRegisteredPrefixes lists registered-provider FAMILIES with the same
 // company_slug/keyword-scope leak as probeDespiteRegistered but no evidence a probe can
 // read. whatjobs' jobs.url is the ad network's billing landing page (see whatjobs.go);
-// adzuna's stored `/land/ad/<id>` tracking redirect answers 403 to a bot, which classifies
-// uncertain, so this worker can never close an adzuna posting (cmd/adzuna-liveness reads
-// the hosted page, and this age rule is the backstop); careerjet's jobs.url is a
-// jobviewtrack.com click-tracking link with no page to read; jooble's `link` is a jooble.org
-// tracking URL with no probe at all. All four also lose postings from a date-ordered, bounded crawl that never revisits an ageing one.
+// careerjet's jobs.url is a jobviewtrack.com click-tracking link with no page to read; jooble's
+// `link` is a jooble.org tracking URL with no probe at all. All three also lose postings from a
+// date-ordered, bounded crawl that never revisits an ageing one. adzuna loses them the same way
+// and is not here: cmd/adzuna-liveness reads each posting's own page, so an age guess could only
+// close one that page still calls live.
 //
 // Unlike unsignalledSources, these are re-crawled, so the age guess must agree with what
 // the crawl last saw before it may close anything (CloseStaleUnseenUnprobeableJobs and
@@ -165,7 +165,7 @@ const staleCutoff = sources.DefaultSweepGrace
 //
 // A prefix, not a list: whatjobs runs one registered provider per country ("whatjobs" for
 // the US, "whatjobs-<cc>" otherwise), so a new market is covered automatically.
-var expireDespiteRegisteredPrefixes = []string{"whatjobs", "adzuna", "careerjet", "jooble", "indeed", "secrettelaviv"}
+var expireDespiteRegisteredPrefixes = []string{"whatjobs", "careerjet", "jooble", "indeed", "secrettelaviv"}
 
 // optionalExpirePrefixes are expireDespiteRegisteredPrefixes members a host may crawl without:
 // careerjet and jooble are new and optional, and registeredAgeFallback reads membership from
