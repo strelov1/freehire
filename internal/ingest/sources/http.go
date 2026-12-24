@@ -553,8 +553,11 @@ func (c *Client) do(ctx context.Context, r request) error {
 	return fmt.Errorf("sources: %s %s failed after %d attempts: %w", r.method, r.url, c.maxRetries+1, lastErr)
 }
 
-// redirectTarget is the absolute URL resp redirects to, or "" when it names none.
+// redirectTarget is the absolute URL resp redirects to, or "" when it is no redirect or names none.
 func redirectTarget(resp *http.Response) string {
+	if resp.StatusCode/100 != 3 {
+		return ""
+	}
 	to, err := resp.Location()
 	if err != nil {
 		return ""

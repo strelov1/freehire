@@ -125,13 +125,11 @@ func registerLongTimeoutTransports(registry map[string]Source, c HTTPClient) {
 		registry["ess"] = NewESS(longTimeout)
 	}
 	// PageUp: board = numeric institution id, one RSS document per career portal with every posting
-	// body inline. The largest tenant's is 40 MB and took 15.5 s from the crawl host, past the
-	// standard 15s client timeout. Redirects are refused because the adapter reads where one
-	// points. See pageup.go.
+	// body inline. See pageup.go.
 	if c == nil {
 		registry["pageup"] = NewPageUp(nil)
 	} else {
-		registry["pageup"] = NewPageUp(withoutRedirects(longTimeout))
+		registry["pageup"] = NewPageUp(NewPageUpClient())
 	}
 	// Workforce Australia: the Australian government's job board. Boardless; the search's
 	// excludeExternal filter keeps the ~8k postings employers placed there (the other ~172k rows

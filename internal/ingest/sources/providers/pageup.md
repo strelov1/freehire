@@ -7,7 +7,8 @@ measured on the 212 catalogue boards on 2026-12-24.
   every open posting and its full body (`job:description`, namespace `http://pageuppeople.com/`; the
   plain `description` is a teaser). It is served keylessly without a WAF, including for tenants whose
   career site has moved behind one. On all 146 boards that state a count the feed held at least that
-  many, never fewer. The adapter fails a feed shorter than the count, so a partial one closes nothing.
+  many, never fewer, and none of the 20,428 items lacked an id or a title or repeated an id. So the
+  adapter fails a feed that is shorter than the count or has an unreadable item, and closes nothing.
 - **The search page says where the tenant is.** `GET /{id}/cw/en/search/` with
   `X-Requested-With: XMLHttpRequest` answers in one of four ways:
   - JSON with `count` (72 boards): the default portal, `cw/en`.
@@ -21,7 +22,8 @@ measured on the 212 catalogue boards on 2026-12-24.
     sits behind an AWS WAF challenge, but `https://{domain}/cw/en/job/{id}` still leads to the posting on
     every one of them. The canonical job link does not; it lands on the domain's home page.
   - 404 (8 boards, mostly NSW agencies that publish on the state's own board). The posting page is a 404
-    too, so the posting links to `job:applyLink`, which opens the application form.
+    too, so the posting links to `job:applyLink`, which opens the application form. Only here does a
+    feed that is a 404 as well mean the tenant is gone.
 - **Redirects must not be followed**, or the client ends on the WAF page. The registry hands the adapter
   a client that refuses them, and `StatusError.Location` carries the target.
 - **The largest feed (873, 40 MB) took 15.5 s** from the crawl host, so the client has the long timeout.

@@ -34,6 +34,13 @@ type pageupHTTP interface {
 // NewPageUp builds the PageUp adapter over an HTTP client that does not follow redirects.
 func NewPageUp(c pageupHTTP) Source { return pageup{http: c} }
 
+// NewPageUpClient builds that client. It waits past the standard 15s timeout, because the largest
+// feed (board 873) is 40 MB and took 15.5 s from the crawl host.
+func NewPageUpClient() *Client {
+	c, _ := withoutRedirects(NewLongTimeoutClient()).(*Client)
+	return c
+}
+
 func (pageup) Provider() string { return "pageup" }
 
 // fullBoardListing: the feed is one unpaginated document, checked against the search page's count
@@ -51,8 +58,9 @@ const (
 var pageupXHR = map[string]string{"X-Requested-With": "XMLHttpRequest"}
 
 var (
-	// pageupPortalRe reads "<portal>/<locale>" from a search page's path, /873/cw/en-us/search.
-	pageupPortalRe = regexp.MustCompile(`^/\d+/([a-z]+/[a-z-]+)/search`)
+	// pageupPortalRe reads "<portal>/<locale>" from the part of a search page's path after the
+	// board, cw/en-us/search.
+	pageupPortalRe = regexp.MustCompile(`^([a-z]+/[a-z-]+)/search`)
 	// pageupDomainPortalRe reads it from the employer's own domain, /nmh/en-us. Nearly every
 	// tenant redirects to the domain's root instead.
 	pageupDomainPortalRe = regexp.MustCompile(`^/([a-z]+/[a-z]{2}(?:-[a-z]{2})?)/?$`)
@@ -78,24 +86,24 @@ func (p pageup) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, fmt.Errorf("pageup: search %s: %w", e.Board, err)
 	}
-	items, err := p.feed(ctx, e.Board, site.portal)
+	items, err := p.feed(ctx, e.Board, site)
 	if err != nil {
 		return nil, fmt.Errorf("pageup: feed %s: %w", e.Board, err)
 	}
+	// The sweep closes what a crawl leaves out, so an unreadable item fails the board, and so does
+	// a feed with fewer postings than the search page counts.
 	jobs := make([]Job, 0, len(items))
+	ids := make(map[string]bool, len(items))
 	for _, it := range items {
-		if job, ok := it.toJob(e.Company, site); ok {
-			jobs = append(jobs, job)
+		job, ok := it.toJob(e.Company, site)
+		if !ok {
+			return nil, fmt.Errorf("pageup: feed %s: unreadable item %q", e.Board, it.Link)
 		}
+		jobs = append(jobs, job)
+		ids[job.ExternalID] = true
 	}
-	// A short feed must not close the postings it left out. Where the search page states no count,
-	// all that can be asked of a feed with items is that one of them was readable.
-	want := min(1, len(items))
-	if site.listed != nil {
-		want = *site.listed
-	}
-	if len(jobs) < want {
-		return nil, fmt.Errorf("pageup: incomplete feed %s: read %d of %d", e.Board, len(jobs), want)
+	if site.listed != nil && len(ids) < *site.listed {
+		return nil, fmt.Errorf("pageup: incomplete feed %s: read %d of %d", e.Board, len(ids), *site.listed)
 	}
 	return jobs, nil
 }
@@ -147,8 +155,9 @@ func (p pageup) site(ctx context.Context, board string) (pageupSite, error) {
 			}
 			return site, nil
 		}
-		m := pageupPortalRe.FindStringSubmatch(to.Path)
-		if m == nil {
+		path, own := strings.CutPrefix(to.Path, "/"+board+"/")
+		m := pageupPortalRe.FindStringSubmatch(path)
+		if !own || m == nil {
 			return site, fmt.Errorf("redirected to %s", answer.Location)
 		}
 		site.portal, next = m[1], answer.Location
@@ -156,17 +165,17 @@ func (p pageup) site(ctx context.Context, board string) (pageupSite, error) {
 	return site, fmt.Errorf("still redirecting after %d requests, to %s", pageupMaxHops, next)
 }
 
-// feed reads a portal's RSS document. The largest (board 873) is 40 MB, hence the long-timeout
-// client in the registry.
-func (p pageup) feed(ctx context.Context, board, portal string) ([]pageupItem, error) {
+// feed reads the portal's RSS document.
+func (p pageup) feed(ctx context.Context, board string, site pageupSite) ([]pageupItem, error) {
 	// XMLName is checked, so an answer that is not the feed is an error, not an empty board.
 	var doc struct {
 		XMLName xml.Name     `xml:"rss"`
 		Items   []pageupItem `xml:"channel>item"`
 	}
-	err := p.http.GetXML(ctx, fmt.Sprintf("https://%s/%s/%s/rss", pageupHost, board, portal), &doc)
+	err := p.http.GetXML(ctx, fmt.Sprintf("https://%s/%s/%s/rss", pageupHost, board, site.portal), &doc)
+	// A missing feed says the tenant is gone only where its search page is missing too.
 	var answer *StatusError
-	if errors.As(err, &answer) && (answer.Code == http.StatusNotFound || answer.Code == http.StatusGone) {
+	if site.formOnly && errors.As(err, &answer) && answer.Code == http.StatusNotFound {
 		return nil, ErrBoardGone
 	}
 	return doc.Items, err

@@ -38,6 +38,12 @@ func TestNeogovRegistered(t *testing.T) {
 	}
 }
 
+func TestPageupRegistered(t *testing.T) {
+	if _, ok := probers["pageup"]; !ok {
+		t.Fatal(`probers["pageup"] missing`)
+	}
+}
+
 func TestProberForPrefersTheBespokeProber(t *testing.T) {
 	p, ok := proberFor("greenhouse")
 	if !ok {
@@ -52,7 +58,7 @@ func TestProberForPrefersTheBespokeProber(t *testing.T) {
 func TestProberForFallsBackToTheProvidersAdapter(t *testing.T) {
 	// Platforms with a board-keyed adapter and no bespoke prober. Before the fallback these
 	// were unharvestable: harvest-boards refused the provider outright.
-	for _, provider := range []string{"rippling", "ukg", "hibob", "herp", "hrmos", "scalis", "selfrecruit", "humanbit", "recrutei", "recruiterflow", "friendwork", "potok", "pageup"} {
+	for _, provider := range []string{"rippling", "ukg", "hibob", "herp", "hrmos", "scalis", "selfrecruit", "humanbit", "recrutei", "recruiterflow", "friendwork", "potok"} {
 		p, ok := proberFor(provider)
 		if !ok {
 			t.Errorf("proberFor(%q) not found; the provider has an adapter and is board-keyed", provider)

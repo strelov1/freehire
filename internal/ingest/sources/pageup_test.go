@@ -126,14 +126,19 @@ func TestPageupFailsOnAnAnswerThatIsNotTheWholeFeed(t *testing.T) {
 			route("/search/", `{"count":2}`).route("/rss", pageupFeed(item))},
 		{"empty feed for a counted board", (&routedHTTP{}).
 			route("/search/", `{"count":2}`).route("/rss", pageupFeed())},
-		{"no readable item on a board with no count", (&routedHTTP{}).
-			routeErr("/search/", pageupTo("https://careers.jccc.edu/")).route("/rss", pageupFeed(pageupItemAt("/vacancy/1")))},
+		{"one posting twice where the search page counts two", (&routedHTTP{}).
+			route("/search/", `{"count":2}`).route("/rss", pageupFeed(item, item))},
+		{"an unreadable item on a board with no count", (&routedHTTP{}).
+			routeErr("/search/", pageupTo("https://careers.jccc.edu/")).route("/rss", pageupFeed(item, pageupItemAt("/vacancy/1")))},
 		{"a page instead of the feed", (&routedHTTP{}).
 			route("/search/", `{"count":0}`).route("/rss", `<html><body>Maintenance</body></html>`)},
 		{"search page redirecting to itself", (&routedHTTP{}).
 			routeErr("/cw/en/search", pageupTo("https://careers.pageuppeople.com/1033/cw/en/search?page-items=1")).route("/rss", pageupFeed(item))},
 		{"redirect to something else on the host", (&routedHTTP{}).
 			routeErr("/search/", pageupTo("https://careers.pageuppeople.com/error")).route("/rss", pageupFeed(item))},
+		{"redirect to another tenant", (&routedHTTP{}).
+			routeErr("/1033/cw/en/search/", pageupTo("https://careers.pageuppeople.com/873/cw/en-us/search?page-items=1")).
+			route("/873/cw/en-us/search", `{"count":1}`).route("/rss", pageupFeed(item))},
 		{"refused search", (&routedHTTP{}).
 			routeErr("/search/", &StatusError{Method: http.MethodGet, Code: http.StatusForbidden, URL: "search"}).route("/rss", pageupFeed(item))},
 	} {
@@ -157,6 +162,11 @@ func TestPageupUnknownBoardIsGone(t *testing.T) {
 	fake := (&routedHTTP{}).routeErr("/600/", notFound)
 	if _, err := fetchPageup(fake, "600"); !errors.Is(err, ErrBoardGone) {
 		t.Fatalf("err = %v, want ErrBoardGone", err)
+	}
+	// A tenant whose search page answers is there, whatever became of its feed.
+	fake = (&routedHTTP{}).route("/search/", `{"count":1}`).routeErr("/rss", notFound)
+	if _, err := fetchPageup(fake, "600"); err == nil || errors.Is(err, ErrBoardGone) {
+		t.Fatalf("err = %v, want a failed crawl, not ErrBoardGone", err)
 	}
 }
 

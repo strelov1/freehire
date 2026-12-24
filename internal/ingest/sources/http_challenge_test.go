@@ -97,17 +97,24 @@ func TestClientTreatsCloudflareChallengeAsRefusal(t *testing.T) {
 	}
 }
 
-// The redirect target is the only thing a client that does not follow one gets out of it.
+// The redirect target is the only thing a client that does not follow one gets out of it. An answer
+// that is no redirect has none, whatever its Location header says.
 func TestWithoutRedirectsReportsWhereOnePoints(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/873/cw/en-us/search", http.StatusFound)
-	}))
-	defer srv.Close()
+	for code, want := range map[int]string{http.StatusFound: "/873/cw/en-us/search", http.StatusForbidden: ""} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Location", "/873/cw/en-us/search")
+			w.WriteHeader(code)
+		}))
+		defer srv.Close()
+		if want != "" {
+			want = srv.URL + want
+		}
 
-	c := withoutRedirects(&Client{httpClient: srv.Client()})
-	err := c.GetJSON(context.Background(), srv.URL+"/873/cw/en/search/", &struct{}{})
-	var refused *StatusError
-	if !errors.As(err, &refused) || refused.Code != http.StatusFound || refused.Location != srv.URL+"/873/cw/en-us/search" {
-		t.Fatalf("err = %#v, want a 302 naming its target", err)
+		c := withoutRedirects(&Client{httpClient: srv.Client()})
+		err := c.GetJSON(context.Background(), srv.URL+"/873/cw/en/search/", &struct{}{})
+		var answer *StatusError
+		if !errors.As(err, &answer) || answer.Code != code || answer.Location != want {
+			t.Errorf("err = %#v, want a %d with target %q", err, code, want)
+		}
 	}
 }
