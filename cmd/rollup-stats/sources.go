@@ -56,7 +56,9 @@ func publishSourceStats(ctx context.Context, reader, pool *pgxpool.Pool, meiliUR
 
 	// Taxonomy, not a crawl registry: a keyed adapter is absent from a crawl registry
 	// wherever its credential is unset. Built once because it assembles every adapter.
-	registry := slices.Collect(maps.Keys(sources.Taxonomy()))
+	taxonomy := sources.Taxonomy()
+	registry := slices.Collect(maps.Keys(taxonomy))
+	sourcestats.DropExpectedUnseen(agg, sources.UnseenWindows(taxonomy, sourcestats.UnseenAge))
 
 	rows := sourcestats.Rows(registry, agg, previous, fetchBrowsableCounts(ctx, meiliURL, meiliKey), time.Now().UTC())
 

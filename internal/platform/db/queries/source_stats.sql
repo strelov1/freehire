@@ -37,8 +37,12 @@
 -- column they read is narrow, so each FILTER costs CPU on a row already read, not a second
 -- pass. "Has no description" is deliberately NOT among them — see above. An unseen posting
 -- is measured from job_activity.last_seen_at, which a crawl refreshes for every posting it lists, so a
--- source whose crawl never re-lists (telegram) reads high here permanently; the alert rule
--- watches the change, not the level.
+-- source that may leave a live posting unlisted for over a week reads high with nothing wrong:
+-- cmd/rollup-stats stores 0 for it (sourcestats.DropExpectedUnseen).
+--
+-- posted_over_60d reads posted_at alone. Without a posting date the only age left is how long ago
+-- the row was first stored, and by that measure every source that states no dates seemed to go
+-- stale at once, 60 days after it was added.
 SELECT source,
        count(*)::bigint                                                    AS open_jobs,
        (count(*) FILTER (WHERE duplicate_of_aggregator IS NOT NULL))::bigint AS ats_matched_jobs,
@@ -47,7 +51,7 @@ SELECT source,
                            AND coalesce(cardinality(regions), 0) = 0))::bigint AS missing_geo_jobs,
        (count(*) FILTER (WHERE company_slug = ''))::bigint                 AS missing_company_jobs,
        (count(*) FILTER (WHERE a.last_seen_at < now() - interval '7 days'))::bigint AS unseen_7d_jobs,
-       (count(*) FILTER (WHERE coalesce(posted_at, created_at) < now() - interval '60 days'))::bigint AS posted_over_60d_jobs
+       (count(*) FILTER (WHERE posted_at < now() - interval '60 days'))::bigint AS posted_over_60d_jobs
 FROM jobs j
 LEFT JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL AND NOT j.is_private
