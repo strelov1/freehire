@@ -175,6 +175,17 @@ SELECT COALESCE((SELECT u.id FROM up u WHERE u.duplicate_of IS NULL LIMIT 1), 0)
 -- collapsed role. Each copy keeps its own location and apply URL, so a seeker picks their city;
 -- the owner itself is included (it is one of the openings). Ordered by location.
 --
+-- At most member_cap members are read. A retail employer folds thousands of per-store postings
+-- under one canon, and reading them all to sort and count one page ran into the statement
+-- timeout. The walk stops itself because nothing sorts or aggregates between the recursion and
+-- the LIMIT in walked: Postgres evaluates a recursive CTE only as far as its reader fetches, so
+-- an ORDER BY, a count or a join added inside that LIMIT would bring the whole walk back. It
+-- reads one member past the cap to learn that there is more. Then `capped` is true on every
+-- row, total counts the open public rows among the members read (a lower bound), and the pages
+-- cover those members ordered by location, not the first locations of the whole group; that is
+-- the one way this list omits a city the closure below claims in search. Closed members are
+-- dropped inside the walk and do not count, so they still cost their heap read.
+--
 -- Membership is the DUPLICATE CLOSURE, not a shared role_fingerprint, and it is deliberately
 -- the same closure DuplicateClosureGeoAll unions geography over. The two must not disagree: a
 -- posting whose city the canon claims in search but whose row this list omits is a location a
@@ -222,10 +233,14 @@ member AS (
     FROM member m
     JOIN jobs c ON c.duplicate_of = m.member_id
     WHERE c.closed_at IS NULL AND m.depth < 8
+),
+walked AS (
+    SELECT member_id FROM member LIMIT sqlc.arg(member_cap)::int + 1
 )
 SELECT j.public_slug, j.source, j.external_id, j.location, COALESCE(NULLIF(j.application_url, ''), j.url)::text AS url, j.posted_at,
-    COUNT(*) OVER()::bigint AS total
-FROM member m
+    COUNT(*) OVER()::bigint AS total,
+    ((SELECT COUNT(*) FROM walked) > sqlc.arg(member_cap)::int)::boolean AS capped
+FROM (SELECT member_id FROM walked LIMIT sqlc.arg(member_cap)::int) m
 JOIN jobs j ON j.id = m.member_id
 WHERE j.closed_at IS NULL
   AND NOT j.is_private
