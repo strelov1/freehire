@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"errors"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -235,4 +236,65 @@ func TestSoftgardenFeedAcceptsAnUppercaseBoard(t *testing.T) {
 	if err != nil || len(jobs) != 2 {
 		t.Fatalf("jobs=%d err=%v, want 2 jobs: DNS labels are case-insensitive", len(jobs), err)
 	}
+}
+
+// A deactivated tenant's feed keeps listing years-old ads whose pages answer 404 (noname,
+// 2026-12-23: newest posted 2025-05-05, every item URL 404).
+func TestSoftgardenDeadTenantsStaleFeedIsBoardGone(t *testing.T) {
+	gone := &StatusError{Method: "GET", Code: 404, URL: "https://acme.career.softgarden.de/jobs/1/"}
+	fake := (&routedHTTP{}).
+		route("jobs.feed.json", sgDeadFeed(t)).
+		routeErr("/jobs/55884177/", gone).
+		routeErr("/jobs/2300261/", gone)
+
+	jobs, err := NewSoftgarden(fake).Fetch(context.Background(), CompanyEntry{Company: "Acme", Board: "acme"})
+	if !errors.Is(err, ErrBoardGone) {
+		t.Fatalf("jobs=%d err=%v, want ErrBoardGone", len(jobs), err)
+	}
+}
+
+// A live tenant's evergreen ads are just as old; their pages still answer.
+func TestSoftgardenOldFeedWithAServedPostingIsKept(t *testing.T) {
+	gone := &StatusError{Method: "GET", Code: 404, URL: "https://acme.career.softgarden.de/jobs/1/"}
+	for name, fake := range map[string]*routedHTTP{
+		"newest page answers": (&routedHTTP{}).
+			route("jobs.feed.json", sgDeadFeed(t)).
+			route("/jobs/55884177/", "<html></html>").
+			routeErr("/jobs/2300261/", gone),
+		"only the newest was taken down": (&routedHTTP{}).
+			route("jobs.feed.json", sgDeadFeed(t)).
+			routeErr("/jobs/55884177/", gone).
+			route("/jobs/2300261/", "<html></html>"),
+		"pages cannot be read": (&routedHTTP{}).
+			route("jobs.feed.json", sgDeadFeed(t)).
+			routeErr("/jobs/", &StatusError{Method: "GET", Code: 403}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			jobs, err := NewSoftgarden(fake).Fetch(context.Background(), CompanyEntry{Company: "Acme", Board: "acme"})
+			if err != nil || len(jobs) != 2 {
+				t.Fatalf("jobs=%d err=%v, want both postings", len(jobs), err)
+			}
+		})
+	}
+}
+
+// A feed with a recent posting is not probed at all.
+func TestSoftgardenFreshFeedRequestsNoPostingPage(t *testing.T) {
+	recent := time.Now().AddDate(0, -1, 0).Format(time.RFC3339)
+	fake := (&routedHTTP{}).route("jobs.feed.json",
+		strings.Replace(sgDeadFeed(t), "2025-05-05T09:58:08.225+02:00", recent, 1))
+
+	jobs, err := NewSoftgarden(fake).Fetch(context.Background(), CompanyEntry{Company: "Acme", Board: "acme"})
+	if err != nil || len(jobs) != 2 || fake.calls != 1 {
+		t.Fatalf("jobs=%d err=%v requests=%d, want both postings from the feed alone", len(jobs), err, fake.calls)
+	}
+}
+
+func sgDeadFeed(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("testdata/softgarden/dead_tenant_feed.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

@@ -1,0 +1,12 @@
+{"@type":"DataFeed","dataFeedElement":[
+ {"@type":"DataFeedItem","item":{"@type":"JobPosting","title":"Office Manager",
+  "url":"https://acme.career.softgarden.de/jobs/2300261/Office-Manager/",
+  "datePosted":"2021-03-17T10:00:00.000+01:00","identifier":{"@type":"PropertyValue","value":2300261},
+  "description":"<p>Run the office.</p>",
+  "jobLocation":{"@type":"Place","address":{"addressLocality":"Berlin","addressCountry":"Deutschland"}}}},
+ {"@type":"DataFeedItem","item":{"@type":"JobPosting","title":"Consultant",
+  "url":"https://acme.career.softgarden.de/jobs/55884177/Consultant/",
+  "datePosted":"2025-05-05T09:58:08.225+02:00","identifier":{"@type":"PropertyValue","value":55884177},
+  "description":"<p>Consult.</p>",
+  "jobLocation":{"@type":"Place","address":{"addressLocality":"Hamburg","addressCountry":"Deutschland"}}}}
+]}

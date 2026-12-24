@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -29,6 +30,9 @@ import (
 // JobPosting ld+json block, so the description comes from a per-job detail fetch
 // (bounded-concurrency). That listing is a single page: softgarden paginates via a Wicket
 // AJAX callback rather than a stable ?page=N URL, so a large tenant is truncated to it.
+//
+// A deactivated tenant's feed keeps serving its years-old ads while their pages answer 404, so a
+// feed with nothing recent has one or two posting pages checked (abandoned).
 //
 // Both paths yield the same native posting id, so a board moving between them updates its
 // stored rows in place.
@@ -192,7 +196,42 @@ func (s softgarden) fetchFeed(ctx context.Context, e CompanyEntry) ([]Job, error
 			PostedAt:    parseRFC3339(p.DatePosted),
 		})
 	}
+	if s.abandoned(ctx, jobs) {
+		return nil, fmt.Errorf("softgarden: feed %s: its postings' pages answer 404: %w", e.Board, ErrBoardGone)
+	}
 	return jobs, nil
+}
+
+// sgStaleFeedAge is how old a feed's newest posting must be before its pages are checked: a live
+// tenant may keep an evergreen ad far longer, so age alone says nothing.
+const sgStaleFeedAge = 365 * 24 * time.Hour
+
+// abandoned reports whether the feed belongs to a dead tenant: nothing in it is newer than
+// sgStaleFeedAge, and both the newest and the oldest posting's page answer 404. Any other answer,
+// a failed request included, is no evidence and keeps the feed.
+func (s softgarden) abandoned(ctx context.Context, jobs []Job) bool {
+	var oldest, newest *Job
+	for i := range jobs {
+		j := &jobs[i]
+		if j.PostedAt == nil {
+			continue
+		}
+		if newest == nil || j.PostedAt.After(*newest.PostedAt) {
+			newest = j
+		}
+		if oldest == nil || j.PostedAt.Before(*oldest.PostedAt) {
+			oldest = j
+		}
+	}
+	if newest == nil || time.Since(*newest.PostedAt) <= sgStaleFeedAge {
+		return false
+	}
+	gone := func(j *Job) bool {
+		_, err := s.http.GetHTML(ctx, j.URL)
+		var se *StatusError
+		return errors.As(err, &se) && se.Code == http.StatusNotFound
+	}
+	return gone(newest) && (oldest == newest || gone(oldest))
 }
 
 // sgTenant bounds a board to a DNS label, since it is spliced into a hostname.
