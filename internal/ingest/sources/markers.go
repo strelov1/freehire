@@ -40,8 +40,8 @@ type unknownOrigin interface{ UnknownOrigin() }
 // stream's removal events are the authoritative close signal instead. See UnseenSweepExemptProviders.
 type selfClosing interface{ SelfClosing() }
 
-// probeClosing marks a bounded search whose missing postings can only be closed by
-// cmd/liveness, never by a company-, board-, or source-scoped unseen sweep.
+// probeClosing marks a bounded search whose missing postings can only be closed by a probe
+// (cmd/liveness, cmd/adzuna-liveness), never by a company-, board-, or source-scoped unseen sweep.
 type probeClosing interface{ ProbeClosing() }
 
 // fullCatalog marks an aggregator whose every crawl lists the WHOLE catalogue in one run —
