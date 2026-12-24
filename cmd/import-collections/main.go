@@ -2,8 +2,9 @@
 // internal/job/collections. For each entry it resolves the member companies (a static hand
 // list, a remote dataset, or a public register), matches them onto our companies, applies
 // the entry's gate, writes companies.collections (reconciling only the tags it manages),
-// then denormalizes onto jobs.collections. Run-once-and-exit; a search reindex is required
-// afterwards to surface the changes.
+// then copies the sets onto the open jobs that carry another one and queues those for search.
+// Run-once-and-exit. The jobs scan reads the analytics replica (ANALYTICS_DATABASE_URL, see
+// worker.AnalyticsPool).
 //
 // Idempotent: re-running with the same inputs writes the same membership and
 // changes nothing on the second pass.
@@ -136,7 +137,7 @@ func run() int {
 		}
 	}
 
-	propagated, err := propagate(ctx, q)
+	propagated, err := propagate(ctx, pool)
 	if err != nil {
 		log.Printf("import-collections: propagate to jobs: %v", err)
 		return 1
@@ -144,7 +145,6 @@ func run() int {
 
 	report(p, len(rows), scope)
 	log.Printf("import-collections done: companies updated=%d, jobs updated=%d", len(p.writes), propagated)
-	log.Printf("import-collections: run `make reindex` to surface jobs.collections in the search index")
 	if exitCode != 0 {
 		log.Printf("import-collections: %d collection(s) skipped, see SKIPPED above", len(failed))
 	}
