@@ -12,7 +12,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
-	"golang.org/x/time/rate"
 )
 
 // tenstreet adapts Tenstreet's "Pulse" share pages, the public job pages of a recruiting
@@ -317,21 +316,6 @@ type tenstreetHTTP interface {
 	HTMLResolvedGetter
 }
 
-type tenstreetClient struct {
-	*Client
-	limiter waiter
-}
-
-func newTenstreetClient() tenstreetClient {
-	return tenstreetClient{Client: NewLongTimeoutClient(), limiter: rate.NewLimiter(rate.Every(tenstreetRequestInterval), tenstreetRequestBurst)}
-}
-func (c tenstreetClient) GetHTML(ctx context.Context, u string) (*html.Node, error) {
-	root, _, err := c.GetHTMLResolved(ctx, u)
-	return root, err
-}
-func (c tenstreetClient) GetHTMLResolved(ctx context.Context, u string) (*html.Node, string, error) {
-	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, "", err
-	}
-	return c.Client.GetHTMLResolved(ctx, u)
+func pacedTenstreet(c HTMLResolvedGetter) rateLimitedResolvedGetter {
+	return pacedResolvedGetter(c, tenstreetRequestInterval, tenstreetRequestBurst)
 }
