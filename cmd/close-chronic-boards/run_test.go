@@ -58,7 +58,7 @@ func seedChronicBoard(t *testing.T, pool *pgxpool.Pool, provider, board string, 
 }
 
 // seedBoardHealthRegion is seedChronicBoard with an explicit region, for the region-ambiguity
-// tests: Adzuna-shaped providers register the same board name once per country.
+// tests: a careerjet-shaped provider registers the same board name once per locale.
 func seedBoardHealthRegion(t *testing.T, pool *pgxpool.Pool, provider, board, region string, daysSinceSuccess int) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
@@ -200,20 +200,21 @@ func TestCloseChronicBoardsHandlesBoardlessProvider(t *testing.T) {
 }
 
 // TestCloseChronicBoardsSkipsRegionAmbiguousBoardNames mirrors
-// TestBoardHealth_RegionDisambiguates (cmd/ingest): Adzuna registers the same board name once
-// per country, so "it-jobs" is chronic in gb while still crawling fine in us. jobs.external_id
-// carries no region dimension, so a board-scoped close on the name "it-jobs" cannot tell gb's
-// postings from us's — the worker must refuse to touch it at all, the same way the ordinary
-// sweep's ambiguousRegionBoards falls back rather than risk closing a healthy region's jobs.
+// TestBoardHealth_RegionDisambiguates (cmd/ingest): Careerjet registers the same board name once
+// per locale, so "developer" is chronic in en_GB while still crawling fine in en_US.
+// jobs.external_id carries no region dimension, so a board-scoped close on the name "developer"
+// cannot tell en_GB's postings from en_US's — the worker must refuse to touch it at all, the same
+// way the ordinary sweep's ambiguousRegionBoards falls back rather than risk closing a healthy
+// region's jobs.
 func TestCloseChronicBoardsSkipsRegionAmbiguousBoardNames(t *testing.T) {
 	pool := startPostgres(t)
 	q := db.New(pool)
 	ctx := context.Background()
 	truncate(t, pool)
 
-	seedBoardHealthRegion(t, pool, "adzuna", "it-jobs", "gb", 61) // chronic
-	seedBoardHealthRegion(t, pool, "adzuna", "it-jobs", "us", 0)  // healthy, crawled today
-	job, err := q.UpsertJob(ctx, ingestParams(externalid.Namespace("it-jobs", "1"), "Ambiguous board job"))
+	seedBoardHealthRegion(t, pool, "careerjet", "developer", "en_GB", 61) // chronic
+	seedBoardHealthRegion(t, pool, "careerjet", "developer", "en_US", 0)  // healthy, crawled today
+	job, err := q.UpsertJob(ctx, ingestParams(externalid.Namespace("developer", "1"), "Ambiguous board job"))
 	if err != nil {
 		t.Fatalf("upsert: %v", err)
 	}
@@ -246,9 +247,9 @@ func TestCloseChronicBoardsDryRunSkipsRegionAmbiguousBoardNames(t *testing.T) {
 	ctx := context.Background()
 	truncate(t, pool)
 
-	seedBoardHealthRegion(t, pool, "adzuna", "it-jobs", "gb", 61)
-	seedBoardHealthRegion(t, pool, "adzuna", "it-jobs", "us", 0)
-	if _, err := q.UpsertJob(ctx, ingestParams(externalid.Namespace("it-jobs", "1"), "Ambiguous board job")); err != nil {
+	seedBoardHealthRegion(t, pool, "careerjet", "developer", "en_GB", 61)
+	seedBoardHealthRegion(t, pool, "careerjet", "developer", "en_US", 0)
+	if _, err := q.UpsertJob(ctx, ingestParams(externalid.Namespace("developer", "1"), "Ambiguous board job")); err != nil {
 		t.Fatalf("upsert: %v", err)
 	}
 
