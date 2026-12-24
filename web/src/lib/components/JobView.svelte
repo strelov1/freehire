@@ -29,6 +29,7 @@
   import { JobCardActions } from './jobCardActions.svelte';
   import { HiddenJobUndo } from './hiddenJobUndo.svelte';
   import HiddenToast from './HiddenToast.svelte';
+  import JobHiddenNotice from './JobHiddenNotice.svelte';
   import { ensureDismissedLoaded, isDismissed } from '#lib/dismissedJobs.svelte.js';
   import { JobContentTabs } from './jobContentTabs.svelte';
   import JobPeopleLinks from './JobPeopleLinks.svelte';
@@ -65,11 +66,16 @@
   // The signed-in user's interaction with this job (see JobInteraction).
   const tracking = new JobInteraction(() => job);
   const hiddenUndo = new HiddenJobUndo();
-  const hideAction = new JobCardActions(
-    () => job.public_slug,
-    () => api.unsaveJob,
-    () => hiddenUndo.onHide,
-  );
+  const hideAction = $derived.by(() => {
+    const slug = job.public_slug;
+    return new JobCardActions(
+      () => slug,
+      () => api.unsaveJob,
+      () => (hiddenSlug: string) => {
+        if (job.public_slug === hiddenSlug) hiddenUndo.onHide(hiddenSlug);
+      },
+    );
+  });
   // Signed-out gate: the "Apply" click offers sign-in before opening the posting.
   let showSignInPrompt = $state(false);
   let mobileSignInFeedback: HTMLDivElement | undefined = $state();
@@ -124,6 +130,7 @@
   // navigation to another job, resetting the per-user state first.
   $effect(() => {
     const slug = job.public_slug; // track the current job
+    hiddenUndo.close();
     tracking.reset();
     showSignInPrompt = false;
     directApply.close();
@@ -369,6 +376,16 @@
     <JobTitle title={job.title} lang={contentLang} {applied} {appliedToCompany} />
 
     <JobClosedNotice {job} {hasSimilar} />
+
+    {#if isDismissed(job.public_slug) && hiddenUndo.pending?.slug !== job.public_slug}
+      <JobHiddenNotice
+        hiding={hideAction.hiding}
+        onUndo={() => {
+          hiddenUndo.onHide(job.public_slug);
+          void hiddenUndo.undo();
+        }}
+      />
+    {/if}
 
     <!-- The CTAs take a row of their own under the title rather than riding its right
          edge: the title is the longest string on the page and the buttons are the widest
