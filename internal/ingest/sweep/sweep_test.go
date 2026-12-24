@@ -409,21 +409,29 @@ func TestSitemapLDJSONRereadsStoredDeadlines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cutoff := time.Date(2026, time.December, 25, 0, 0, 0, 0, time.UTC)
+	cutoff := time.Date(2026, time.December, 26, 0, 0, 0, 0, time.UTC)
 	if off.WithDetailReread("sitemapldjson", cutoff.Add(-time.Hour)).Enabled() {
 		t.Error("a refresh before the cutoff would keep offering the same pages")
 	}
-	want := BodyRefresh{Cutoff: cutoff, Slices: 64, Slot: 31}
+	want := BodyRefresh{Cutoff: cutoff, Slices: 64, Slot: 36}
 	if got := off.WithDetailReread("sitemapldjson", now); got != want {
 		t.Fatalf("deadline refresh = %+v, want %+v", got, want)
 	}
-	if off.WithDetailReread("sitemapldjson", cutoff.AddDate(0, 0, 193)).Enabled() {
-		t.Error("deadline backfill still running after three passes")
+	// The window crosses New Year, and every slice still gets its three days.
+	passes := map[int64]int{}
+	for day := range 200 {
+		if r := off.WithDetailReread("sitemapldjson", cutoff.AddDate(0, 0, day)); r.Enabled() {
+			passes[r.Slot]++
+		}
+	}
+	for slot := range int64(64) {
+		if passes[slot] != 3 {
+			t.Errorf("slice %d is read on %d days, want 3", slot, passes[slot])
+		}
 	}
 }
 
 func TestWithDetailReread(t *testing.T) {
-	// 2026-11-04 is day 308 of the year; 308 % 7 = 0.
 	now := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
 	off, err := BodyRefreshFor("", "", now)
 	if err != nil {

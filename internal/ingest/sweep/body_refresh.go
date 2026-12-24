@@ -101,7 +101,7 @@ var detailFieldAdded = map[string]struct {
 	"optius":   {deadlineReadLive, detailRereadSlices},
 	// The board in #5857 lists about 8,000 postings. At 125 per day on average,
 	// new pages still have room under the 200-page cap per board and run.
-	"sitemapldjson": {time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC), 64},
+	"sitemapldjson": {time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC), 64},
 }
 
 // detailRereadSlices spreads a detailFieldAdded re-read over a week. The slice is what keeps the
@@ -119,14 +119,16 @@ func (b BodyRefresh) WithDetailReread(provider string, now time.Time) BodyRefres
 	if !ok || b.Enabled() || now.Before(field.added) {
 		return b
 	}
-	window := 3 * time.Duration(field.slices) * 24 * time.Hour
-	if now.After(field.added.Add(window)) {
+	// Counted from the entry's own day, not the day of the year: that restarts on January 1 and
+	// would give some slices only two of the three passes.
+	day := int64(now.Sub(field.added) / (24 * time.Hour))
+	if day >= 3*field.slices {
 		return b
 	}
 	return BodyRefresh{
 		Cutoff: field.added,
 		Slices: field.slices,
-		Slot:   sliceOfDay(now, field.slices),
+		Slot:   day % field.slices,
 	}
 }
 
