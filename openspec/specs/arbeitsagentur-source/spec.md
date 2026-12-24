@@ -12,12 +12,12 @@ The system SHALL provide an `arbeitsagentur` source adapter that queries the Bun
 Arbeit search API at `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs`,
 attaching the static public `X-API-Key: jobboerse-jobsuche` header. The adapter SHALL filter by the
 `berufsfeld` professional-field value carried as the board's name, and SHALL paginate (`size=100`,
-`page=1..N`) until the pages read cover the total the API states (`maxErgebnisse`). It SHALL NOT
-bound the listing by publication date: a posting older than the bound would read as gone.
+`page=1..N`) until the pages carry as many postings as the API states (`maxErgebnisse`). It SHALL
+NOT bound the listing by publication date: a posting older than the bound would read as gone.
 
 The adapter is a full board listing: a stored posting that finished crawls of its field stop naming
-is closed. A crawl SHALL therefore fail when any page fails, when a page before the stated end is
-short, or when the field holds more than the 10,000 postings the API can page through.
+is closed. A crawl SHALL therefore fail when any page fails, when the pages carry fewer postings
+than the stated total, or when the field holds more than the 10,000 the API can page through.
 
 The adapter is board-based (the `board` is the `berufsfeld`) and multi-company (each posting's
 company is its `firma`); it carries neither the boardless nor the aggregator marker. The public
@@ -31,8 +31,8 @@ key is a constant, so the provider registers unconditionally.
 
 #### Scenario: An incomplete walk closes nothing
 
-- **WHEN** a later page fails, a page before the stated end is short, or the field is past the
-  API's depth cap
+- **WHEN** a later page fails, the pages carry fewer postings than the stated total, or the field
+  is past the API's depth cap
 - **THEN** the crawl of that board fails and none of its postings are closed
 
 ### Requirement: Arbeitsagentur keeps only first-party postings

@@ -126,7 +126,7 @@ func (a arbeitsagentur) FetchNew(ctx context.Context, e CompanyEntry, seen func(
 func (a arbeitsagentur) list(ctx context.Context, field string) ([]arbeitsagenturPosting, error) {
 	var kept []arbeitsagenturPosting
 	listed := map[string]bool{} // postings of one publication date change places between pages
-	total := 0
+	rows, total := 0, 0
 	for page := 1; page <= arbeitsagenturMaxPages; page++ {
 		var resp arbeitsagenturSearch
 		if err := a.http.GetJSONWithHeaders(ctx, arbeitsagenturListURL(field, page), arbeitsagenturHeaders(), &resp); err != nil {
@@ -139,8 +139,11 @@ func (a arbeitsagentur) list(ctx context.Context, field string) ([]arbeitsagentu
 			listed[p.Referenznummer] = true
 			kept = append(kept, p)
 		}
-		total = max(total, resp.MaxErgebnisse) // a later page that states less does not end the walk
-		if page*arbeitsagenturPageSize >= total {
+		rows += len(resp.Ergebnisliste)
+		if resp.MaxErgebnisse > 0 { // a later page that states no total does not end the walk
+			total = resp.MaxErgebnisse
+		}
+		if rows >= total {
 			return kept, nil
 		}
 		if n := len(resp.Ergebnisliste); n < arbeitsagenturPageSize {

@@ -216,8 +216,8 @@ func TestArbeitsagenturScrapesDescription(t *testing.T) {
 
 func TestArbeitsagenturWalksTheWholeField(t *testing.T) {
 	fake := &arbeitsagenturFake{searchByPage: map[int]string{
-		1: arbeitsagenturPage(arbeitsagenturPageSize, 1, arbeitsagenturPageSize+3),
-		// The first row repeats page 1's last: a posting moved between the two reads.
+		1: arbeitsagenturPage(arbeitsagenturPageSize, 1, arbeitsagenturPageSize+4),
+		// Between the two reads one posting closed and another moved: a row of page 1 comes again.
 		2: arbeitsagenturPage(3, arbeitsagenturPageSize, arbeitsagenturPageSize+3),
 	}}
 	jobs, err := NewArbeitsagentur(fake).Fetch(context.Background(), CompanyEntry{Board: "Informatik"})
@@ -246,6 +246,7 @@ func TestArbeitsagenturFailsAnIncompleteWalk(t *testing.T) {
 	for name, fake := range map[string]*arbeitsagenturFake{
 		"a later page fails":             {searchByPage: map[int]string{1: full(150)}, searchErr: map[int]bool{2: true}},
 		"a page is short of the total":   {searchByPage: map[int]string{1: full(300), 2: arbeitsagenturPage(40, 101, 300)}},
+		"the last page is short":         {searchByPage: map[int]string{1: full(150), 2: arbeitsagenturPage(20, 101, 150)}},
 		"a later page states no total":   {searchByPage: map[int]string{1: full(300)}},
 		"the field is past the page cap": {searchByPage: pastTheCap},
 	} {
