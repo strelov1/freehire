@@ -18,7 +18,7 @@ and PL boards) still lives in `sources` and moves here one PR at a time (#4586).
   family**: `jobnet`, `jobroom`, `worknew`, `teamlyzer` and `startupmap` list their whole catalogue (`FullCatalog`; so does `wantapply`), `eures` reads each country
   board to its stated total (`FullBoardListing`), `jobtech` closes its own postings from its
   stream (`SelfClosing`), `adzuna` reads only the newest slice and leaves removals to
-  `cmd/adzuna-liveness` (`LivenessProbed`, a 14-day `SweepGrace`), `indeed` (no probe can read a posting) closes on a 30-day `SweepGrace` and `cmd/liveness`'s age rule, `jooble` is bounded like adzuna but has no probe, so it takes no marker (only the 14-day
+  `cmd/adzuna-liveness` (`ProbeClosing`, `LivenessProbed`), `indeed` (no probe can read a posting) closes on a 30-day `SweepGrace` and `cmd/liveness`'s age rule, `jooble` is bounded like adzuna but has no probe, so it takes no marker (only the 14-day
   `SweepGrace` and `cmd/liveness`'s age rule), `cerulean` is a bounded search whose gaps never close a posting (`ProbeClosing`, `LivenessProbed`; `cmd/liveness` reads each slug's explicit status), and `nofluffjobs` relies on the default sweep. Read the marker's doc comment in `sources/markers.go` before granting
   one to a new member.
 - **Import `sources/kit` (and `applyform`) and nothing else of ingest**, the same rule as
@@ -27,7 +27,7 @@ and PL boards) still lives in `sources` and moves here one PR at a time (#4586).
   `ADZUNA_APP_ID`/`ADZUNA_APP_KEY` set (`registry_special.go`); the taxonomy registry always
   carries it.
 - **`careerjet` is credential-gated** on `CAREERJET_API_KEY` and `CAREERJET_USER_IP` (the server's
-  public egress IP, its required `user_ip`). Its urls are click-tracking links, so like `adzuna` it
+  public egress IP, its required `user_ip`). Its urls are click-tracking links, so it
   cannot be probed: a 14-day `SweepGrace`, and `cmd/liveness` age-expires it
   (`expireDespiteRegisteredPrefixes`; optional there, so a liveness host needs no credential).
 - **`jooble` is credential-gated** on `JOOBLE_API_KEY`. Its `link` is a tracking URL with no probe: a 14-day `SweepGrace`, and `cmd/liveness` age-expires it (optional there, so a liveness host needs no key).

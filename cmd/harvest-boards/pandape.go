@@ -93,7 +93,7 @@ func (p pandapeProber) probe(ctx context.Context, c httpClient, tenant string) (
 		log.Printf("pandape probe: %s states %d vacancies, past the pager's %d window; skipping", tenant, n, sources.PandapeListingWindow)
 		return "", 0, nil
 	}
-	name := tenant
+	var name string
 	if m := pandapeTitle.FindStringSubmatch(pageTitle(root)); m != nil {
 		name = strings.TrimSpace(m[1])
 	}
