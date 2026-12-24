@@ -29,6 +29,7 @@ func TestRepairReopensOnlyWhatIsLiveOnItsOwnPage(t *testing.T) {
 		{"105", "https://www.adzuna.com/details/105?utm_medium=api", "acme", "unseen", nil},
 		{"106", "https://www.adzuna.de/details/106?utm_medium=api", "blocked-later", "probe_expired", nil},
 		{"107", "https://www.adzuna.de/details/107?utm_medium=api", "acme", "probe_expired", "2020-01-01"},
+		{"108", "https://www.adzuna.de/details/108?utm_medium=api", "blocked-meanwhile", "probe_expired", nil},
 	}
 	for _, s := range seed {
 		if _, err := pool.Exec(ctx, `INSERT INTO jobs (source, external_id, url, title, public_slug, company, company_slug, closed_at, closed_reason, application_deadline)
@@ -52,7 +53,8 @@ func TestRepairReopensOnlyWhatIsLiveOnItsOwnPage(t *testing.T) {
 		page, _, _ := strings.Cut(pageURL, "?")
 		asked = append(asked, page)
 		switch {
-		case strings.HasSuffix(page, "/107"):
+		case strings.HasSuffix(page, "/108"):
+			block("blocked-meanwhile")
 			block("blocked-later")
 		case strings.HasSuffix(page, "/102"):
 			return 410, "", nil
@@ -66,11 +68,11 @@ func TestRepairReopensOnlyWhatIsLiveOnItsOwnPage(t *testing.T) {
 	if code := fix.run(ctx, pool, get); code != 0 {
 		t.Fatalf("run() = %d, want 0", code)
 	}
-	if want := []string{"https://www.adzuna.de/details/107", "https://www.adzuna.co.uk/jobs/details/102", "https://www.adzuna.de/details/101"}; !slices.Equal(asked, want) {
+	if want := []string{"https://www.adzuna.de/details/108", "https://www.adzuna.de/details/107", "https://www.adzuna.co.uk/jobs/details/102", "https://www.adzuna.de/details/101"}; !slices.Equal(asked, want) {
 		t.Errorf("asked %v, want %v: newest first, no verdict already read on its own page, no company blocked by then", asked, want)
 	}
-	if want := "reopened=1 still closed=2 unanswered=0"; !strings.Contains(out.String(), want) {
-		t.Errorf("log = %q, want %q: a live posting past its own deadline stays closed", out.String(), want)
+	if want := "reopened=1 still closed=3 unanswered=0"; !strings.Contains(out.String(), want) {
+		t.Errorf("log = %q, want %q: a live posting past its own deadline, or of a company blocked during its probe, stays closed", out.String(), want)
 	}
 
 	rows, err := pool.Query(ctx, `SELECT j.public_slug FROM jobs j JOIN job_activity a ON a.job_id = j.id

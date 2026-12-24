@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -92,6 +93,24 @@ func TestRunFailsOnASmallSampleLeftUnanswered(t *testing.T) {
 	for n, want := range map[int]int{0: 0, 1: 1, maxSilent - 1: 1, maxSilent: 1} {
 		if failed := unpaced().run(t.Context(), &fakeStore{n: n}, refuse, 200); failed != want {
 			t.Errorf("run() over %d refused probes = %d failures, want %d", n, failed, want)
+		}
+	}
+}
+
+// A row whose stored url cannot be read is not a probe, and must not hide that no probe was answered.
+func TestRunFailsWhenNothingWasAnsweredBesideUnreadableRows(t *testing.T) {
+	refuse := func(context.Context, string) (int, string, error) { return 403, "", nil }
+	for _, unreadable := range []int{1, 3} {
+		r := unpaced()
+		read := r.pageURL
+		r.pageURL = func(externalID, url string) (string, bool) {
+			if id, _ := postingID(externalID); id <= strconv.Itoa(unreadable) {
+				return "", false
+			}
+			return read(externalID, url)
+		}
+		if failed := r.run(t.Context(), &fakeStore{n: 3}, refuse, 200); failed != 1 {
+			t.Errorf("run() with %d of 3 rows unreadable and the rest refused = %d failures, want 1", unreadable, failed)
 		}
 	}
 }

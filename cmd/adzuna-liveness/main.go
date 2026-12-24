@@ -222,7 +222,7 @@ func (r route) run(ctx context.Context, queries store, get getter, maxRows int32
 	if st.silent >= maxSilent {
 		log.Printf("%s-liveness: stopped after %d probes in a row went unanswered", r.source, st.silent)
 	}
-	if st.probed > 0 && st.probed == st.unanswered {
+	if len(candidates) > 0 && st.answered == 0 {
 		st.failed++
 	}
 	return st.failed
@@ -231,8 +231,8 @@ func (r route) run(ctx context.Context, queries store, get getter, maxRows int32
 // stats counts what one source's pass did.
 type stats struct {
 	probed, closed, live, unanswered, failed int
-	// silent is how many probes in a row the source has left unanswered.
-	silent int
+	// answered is how many probes got a verdict; silent is how many in a row have not.
+	answered, silent int
 }
 
 // judge probes one candidate and writes the verdict. cutoff is the staleness bound the
@@ -248,6 +248,7 @@ func (s *stats) judge(ctx context.Context, queries store, get getter, r route, c
 	s.probed++
 	verdict, tries, err := probe(ctx, get, url, r.attempts)
 	if verdict != liveness.Uncertain {
+		s.answered++
 		s.silent = 0
 	}
 	switch verdict {

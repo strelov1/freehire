@@ -83,23 +83,17 @@ func (r repair) run(ctx context.Context, pool *pgxpool.Pool, get getter) int {
 // scan takes the closed postings one at a time, because a repair runs for hours: a company blocked
 // or a posting moderated in the meantime must be seen before its turn comes.
 func (r repair) scan(ctx context.Context, pool *pgxpool.Pool, get getter, did *repairTally) error {
-	queries := db.New(pool)
 	pace := rate.NewLimiter(rate.Every(r.route.interval), 1)
 	before := r.beforeID
 	for taken := 1; ; taken++ {
-		next, err := queries.ListClosedJobsByReason(ctx, db.ListClosedJobsByReasonParams{
-			Source: r.route.source, ClosedReason: r.reason, FromID: r.fromID, BeforeID: before, MaxRows: 1,
-		})
-		if err != nil {
+		j, found, err := r.next(ctx, pool, r.fromID, before)
+		if err != nil || !found {
 			return err
 		}
-		if len(next) == 0 {
-			return nil
-		}
-		if err := r.recheck(ctx, pool, pace, get, next[0], did); err != nil {
+		if err := r.recheck(ctx, pool, pace, get, j, did); err != nil {
 			return err
 		}
-		before = next[0].ID
+		before = j.ID
 		if did.silent == 0 {
 			did.resume = before
 		}
@@ -107,6 +101,17 @@ func (r repair) scan(ctx context.Context, pool *pgxpool.Pool, get getter, did *r
 			log.Printf("adzuna-liveness: reopen %s: %s", r.reason, did)
 		}
 	}
+}
+
+// next returns the newest posting this repair may still reopen among the ids from..before.
+func (r repair) next(ctx context.Context, pool *pgxpool.Pool, from, before int64) (db.ListClosedJobsByReasonRow, bool, error) {
+	rows, err := db.New(pool).ListClosedJobsByReason(ctx, db.ListClosedJobsByReasonParams{
+		Source: r.route.source, ClosedReason: r.reason, FromID: from, BeforeID: before, MaxRows: 1,
+	})
+	if err != nil || len(rows) == 0 {
+		return db.ListClosedJobsByReasonRow{}, false, err
+	}
+	return rows[0], true, nil
 }
 
 // repairTally counts what a repair did; silent is how many postings in a row went unanswered.
@@ -144,6 +149,15 @@ func (r repair) recheck(ctx context.Context, pool *pgxpool.Pool, pace *rate.Limi
 	}
 	did.silent = 0
 	if verdict == liveness.Expired {
+		did.closed++
+		return nil
+	}
+	// Asked again because the probe took a while: its company may be blocked by now.
+	_, still, err := r.next(ctx, pool, j.ID, j.ID+1)
+	if err != nil {
+		return err
+	}
+	if !still {
 		did.closed++
 		return nil
 	}
