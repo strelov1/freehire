@@ -45,6 +45,20 @@ func TestInploiRejectsUnrelatedOrIncompleteSearchConfig(t *testing.T) {
 	}
 }
 
+// The employer's key without a filter also lists what the site hides.
+func TestInploiRefusesAnEmptyDefaultFilter(t *testing.T) {
+	const filter = `{\"_45\":56}`
+	fixture := inploiSearchFixture(t, "pk_live_example_key_1", "248")
+	if strings.Count(fixture, filter) != 1 {
+		t.Fatal("the fixture's default filter moved")
+	}
+	fake := inploiOne(t, `{"data":[],"pagination":{"total":0,"current_page":1,"last_page":1}}`)
+	fake.pages[inploiSearchURL("compass")] = strings.Replace(fixture, filter, `{}`, 1)
+	if _, err := NewInploi(fake).Fetch(context.Background(), CompanyEntry{Board: "compass"}); err == nil {
+		t.Error("a search page that starts from no filter was read")
+	}
+}
+
 // The site searches by whatever its page names as the default filter: Oxford Health's is not a
 // segment.
 func TestInploiSendsThePagesDefaultFilter(t *testing.T) {

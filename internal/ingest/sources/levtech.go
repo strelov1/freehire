@@ -181,7 +181,8 @@ func levtechPageCards(root *html.Node) ([]levtechCard, error) {
 	if err != nil {
 		return nil, err
 	}
-	return flightArray[levtechCard](flight, `"projectPage":{"items":`)
+	// The key ends in the list's own bracket, so another list on the page is never read for it.
+	return flightArray[levtechCard](flight, `"projectPage":{"items":[`)
 }
 
 // hydrate maps the listed cards to Jobs. A seen posting is a liveness refresh with no request;

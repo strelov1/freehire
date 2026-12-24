@@ -291,7 +291,7 @@ func inploiCreds(text string) (key string, filters inploiFilters) {
 
 // inploiDefaultFilters finds the filter the page's search starts with ("defaultFilters", a list
 // of values per field) anywhere under its sections. ok is false when no search names one, when
-// two disagree, or when one is not lists of text.
+// two disagree, or when one is empty or not lists of text.
 func inploiDefaultFilters(sections any) (found inploiFilters, ok bool) {
 	valid := true
 	var visit func(any)
@@ -320,7 +320,7 @@ func inploiDefaultFilters(sections any) (found inploiFilters, ok bool) {
 
 func inploiReadFilters(raw any) (inploiFilters, bool) {
 	fields, ok := raw.(map[string]any)
-	if !ok {
+	if !ok || len(fields) == 0 {
 		return nil, false
 	}
 	out := make(inploiFilters, len(fields))
