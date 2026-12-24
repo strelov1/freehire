@@ -355,14 +355,22 @@ export function xmlResponse(body: string): Response {
   });
 }
 
-/** Build a sitemap that reads the search engine, answering a busy engine as 503 with
- *  Retry-After (the API's `search.BusyRetryAfter`) and no caching, so a crawler retries
- *  shortly instead of recording a 500. Any other failure still throws and is reported. */
-export async function searchSitemap(build: () => Promise<Response>): Promise<Response> {
+/** Build a sitemap that reads the API, answering a temporary failure (a busy search
+ *  engine, or a read past the SSR deadline) as 503 with Retry-After (the API's
+ *  `search.BusyRetryAfter`) and no caching, so a crawler retries shortly instead of
+ *  recording a 500. Any other failure still throws and is reported. */
+export async function retryableSitemap(build: () => Promise<Response>): Promise<Response> {
   try {
     return await build();
   } catch (err) {
-    if (!isSearchBusy(err)) throw err;
+    if (!isSearchBusy(err) && !isDeadline(err)) throw err;
     return new Response(null, { status: 503, headers: { 'retry-after': '10', 'cache-control': 'no-store' } });
   }
+}
+
+/** The SSR read deadline: `call()` in #lib/api turns it into ApiError 504, but one that
+ *  passes while the body is being read is still AbortSignal.timeout's TimeoutError. */
+function isDeadline(err: unknown): boolean {
+  const e = err as { name?: unknown; status?: unknown } | null | undefined;
+  return e?.name === 'TimeoutError' || (e?.name === 'ApiError' && e.status === 504);
 }

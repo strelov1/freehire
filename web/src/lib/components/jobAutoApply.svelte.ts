@@ -79,7 +79,7 @@ export class JobAutoApply {
     this.submitting = true;
     try {
       await api.autoApplyJob(slug);
-      this.overrideStatus = 'queued';
+      if (this.job().public_slug === slug) this.overrideStatus = 'queued';
       track('job_auto_apply', { slug });
     } catch (err) {
       // A 409 for an attempt that already exists (stopped, declined) is answered by showing
@@ -88,6 +88,7 @@ export class JobAutoApply {
         await this.refreshStatus();
         if (this.callerStatus) return;
       }
+      if (this.job().public_slug !== slug) return;
       this.error = err instanceof ApiError ? err.message : 'Something went wrong — please try again.';
     } finally {
       this.submitting = false;

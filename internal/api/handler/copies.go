@@ -16,6 +16,11 @@ const (
 	maxCopiesLimit     = 200
 )
 
+// maxCopiesMembers bounds how much of one duplicate group a request reads. A retail employer
+// folds thousands of per-store postings under one canon, and reading them all to serve a page
+// ran into the statement timeout. Past it the total is reported as a lower bound.
+const maxCopiesMembers = 1000
+
 // JobCopies lists the open postings represented by the job addressed by :slug — the per-city
 // openings folded under one canonical card by the content-dedup collapse. Public
 // (unauthenticated) like the other job reads.
@@ -23,8 +28,8 @@ const (
 // Membership is the duplicate closure, the same one the search document's geography union is
 // built from, so a city a candidate can filter to is a city they can reach. The addressed job
 // may itself be a suppressed posting (those stay readable by slug); the query resolves it to
-// its owner and lists that owner's whole group rather than a fragment. Response:
-// {"data": [copy...]}.
+// its owner and lists that owner's group rather than a fragment, read up to maxCopiesMembers.
+// Response: {"data": [copy...], "meta": {"total": n}}, plus meta.total_capped past that bound.
 func (h *jobsHandlers) JobCopies(ctx context.Context, params apigen.JobCopiesParams) (*apigen.JobCopiesPage, error) {
 	// Before the slug lookup: a refused page must cost no database work at all. See
 	// GetCompany, which orders its own two reads the same way.
@@ -43,6 +48,7 @@ func (h *jobsHandlers) JobCopies(ctx context.Context, params apigen.JobCopiesPar
 
 	rows, err := h.queries.ListJobCopies(ctx, db.ListJobCopiesParams{
 		JobID:     anchor.ID,
+		MemberCap: maxCopiesMembers,
 		RowLimit:  int32(limit),
 		RowOffset: int32(offset),
 	})
@@ -65,11 +71,15 @@ func (h *jobsHandlers) JobCopies(ctx context.Context, params apigen.JobCopiesPar
 		copies[i] = cp
 	}
 
-	// total is the whole closure's open size (COUNT(*) OVER, pre-LIMIT), so the client's
-	// "N openings" header stays accurate even when the list is a capped page.
-	var total int64
+	// total is the open size of what was read (COUNT(*) OVER, pre-LIMIT), so the client's
+	// "N openings" header stays accurate even when the list is a capped page. total_capped is
+	// set only when the group went past the cap, so every other answer keeps its shape.
+	var meta apigen.JobCopiesMeta
 	if len(rows) > 0 {
-		total = rows[0].Total
+		meta.Total = rows[0].Total
+		if rows[0].Capped {
+			meta.TotalCapped = apigen.NewOptBool(true)
+		}
 	}
-	return &apigen.JobCopiesPage{Data: copies, Meta: apigen.JobCopiesMeta{Total: total}}, nil
+	return &apigen.JobCopiesPage{Data: copies, Meta: meta}, nil
 }
