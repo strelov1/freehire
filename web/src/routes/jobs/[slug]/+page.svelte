@@ -122,7 +122,13 @@
        on the Similar tab whenever there are similar postings, which is the only case in
        which JobView offers the link. Full page width: the rail above has ended by here. -->
   <div id="similar-jobs">
-    <JobRelated {similar} copies={data.copies} copiesTotal={data.copiesTotal} slug={data.job.public_slug} />
+    <JobRelated
+      {similar}
+      copies={data.copies}
+      copiesTotal={data.copiesTotal}
+      copiesTotalCapped={data.copiesTotalCapped}
+      slug={data.job.public_slug}
+    />
   </div>
 
   <!-- Below the related postings and right above "See also" on every width: at the top
