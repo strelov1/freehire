@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // pageupFeed wraps items the way careers.pageuppeople.com/<id>/cw/en/rss does (2026-12-24).
@@ -130,6 +132,9 @@ func TestPageupFailsOnAnAnswerThatIsNotTheWholeFeed(t *testing.T) {
 			route("/search/", `{"count":2}`).route("/rss", pageupFeed(item, item))},
 		{"an unreadable item on a board with no count", (&routedHTTP{}).
 			routeErr("/search/", pageupTo("https://careers.jccc.edu/")).route("/rss", pageupFeed(item, pageupItemAt("/vacancy/1")))},
+		{"no application form for a tenant without a career site", (&routedHTTP{}).
+			routeErr("/search/", &StatusError{Method: http.MethodGet, Code: http.StatusNotFound, URL: "search"}).
+			route("/rss", pageupFeed(regexp.MustCompile(`<job:applyLink>.*</job:applyLink>`).ReplaceAllString(item, "")))},
 		{"a page instead of the feed", (&routedHTTP{}).
 			route("/search/", `{"count":0}`).route("/rss", `<html><body>Maintenance</body></html>`)},
 		{"search page redirecting to itself", (&routedHTTP{}).

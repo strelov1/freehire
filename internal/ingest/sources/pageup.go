@@ -192,7 +192,9 @@ func (it pageupItem) toJob(company string, site pageupSite) (Job, bool) {
 	case site.domain != "":
 		link = "https://" + site.domain + "/cw/en/job/" + id[1]
 	case site.formOnly:
-		link = strings.TrimSpace(it.ApplyLink)
+		if link = strings.TrimSpace(it.ApplyLink); link == "" {
+			return Job{}, false
+		}
 	}
 	return Job{
 		ExternalID:          id[1],
