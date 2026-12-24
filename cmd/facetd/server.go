@@ -445,6 +445,7 @@ type writeReq struct {
 	Close     []int64           `json:"close"`
 	Duplicate []int64           `json:"duplicate"`
 	Delete    []int64           `json:"delete"`
+	Assign    []facetidx.Assign `json:"assign,omitempty"`
 }
 
 func (s *Server) write(w http.ResponseWriter, r *http.Request) {

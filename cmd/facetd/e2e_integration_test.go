@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/meilisearch/meilisearch-go"
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -418,6 +419,35 @@ func TestEndToEndFacetdMatchesMeilisearch(t *testing.T) {
 				t.Errorf("fallback %s = %d, want 0 (%+v)", reason, n, c)
 			}
 		}
+	}
+
+	// The one change made by filter rather than by document: both engines move the same postings.
+	if _, err := meilisearch.New(meiliURL, meilisearch.WithAPIKey("test-master-key")).ExperimentalFeatures().
+		SetEditDocumentsByFunction(true).Update(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	expired, err := meili.ExpireFresh(ctx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if expired == 0 {
+		t.Fatal("no generated posting is past the fresh window: the comparison below proves nothing")
+	}
+	if err := search.NewFacetdClient(srv.URL, nil).Write(ctx, search.FreshExpiry(now)); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []url.Values{{}, {"reality": {"fresh"}}, {"reality": {"stale"}}, {"reality_exclude": {"stale"}}, {"reality": {"fresh"}, "open_within_days": {"14"}}} {
+		p := search.FacetParams{Filter: search.FilterFromValues(q), Facets: []string{"reality.class", "source"}}
+		want, err := meili.FacetCounts(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := routed.FacetCounts(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check("FacetCounts after the fresh class expired", q, want, got)
 	}
 
 	// Writes through /write show up in the next facetd-mode answer.

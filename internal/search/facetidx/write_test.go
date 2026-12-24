@@ -2,6 +2,7 @@ package facetidx
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"maps"
 	"math/rand"
@@ -182,6 +183,15 @@ func TestBatchesEqualFreshBuild(t *testing.T) {
 				j.del = true
 			}
 		}
+		// company_slug keeps a forward array, work_mode does not.
+		attr := []string{"company_slug", "work_mode"}[round%2]
+		posted, value := r.Intn(1000), []string{"co001", "remote", "never-seen"}[r.Intn(3)]
+		b.Assign = []Assign{{Filter: fmt.Sprintf(`source = "lever" AND posted_ts <= %d`, posted), Attr: attr, Value: value}}
+		for _, j := range model {
+			if ts, ok := j.doc["posted_ts"].(int); ok && ts <= posted && j.doc["source"] == "lever" && !j.del {
+				j.doc[attr] = value
+			}
+		}
 		if _, err := st.Apply(b); err != nil {
 			t.Fatal(err)
 		}
@@ -233,6 +243,27 @@ func TestReopenAndRevive(t *testing.T) {
 	st.Replace(build(t, `{"id":9,"work_mode":"remote"}`))
 	if count() != 1 || st.Current().Generation() != 4 {
 		t.Fatal("replace")
+	}
+}
+
+// An assignment the index cannot read is refused whole: matching everything, or silently nothing,
+// would leave facet counts no later write corrects.
+func TestAssignRefusals(t *testing.T) {
+	st := NewStore(build(t, `{"id":1,"work_mode":"remote"}`, `{"id":2,"work_mode":"hybrid"}`))
+	for name, tc := range map[string]struct {
+		a    Assign
+		want error
+	}{
+		"no filter":         {Assign{Attr: "work_mode", Value: "onsite"}, ErrUnsupportedFilter},
+		"unreadable filter": {Assign{Filter: "work_mode ~ remote", Attr: "work_mode", Value: "onsite"}, ErrUnsupportedFilter},
+		"unknown attribute": {Assign{Filter: "id = 1", Attr: "title", Value: "x"}, ErrUnknownFacet},
+	} {
+		if _, err := st.Apply(Batch{Close: []int64{1}, Assign: []Assign{tc.a}}); !errors.Is(err, tc.want) {
+			t.Errorf("%s: err = %v, want %v", name, err, tc.want)
+		}
+	}
+	if got := ids(t, st.Current(), `work_mode != "onsite"`); len(got) != 2 || st.Current().Generation() != 0 {
+		t.Errorf("a refused assignment changed the index: %v at generation %d", got, st.Current().Generation())
 	}
 }
 
