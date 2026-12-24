@@ -32,6 +32,9 @@ const (
 	OriginCLI         Origin = "cli"
 	OriginTemplate    Origin = "template"
 	OriginImport      Origin = "import"
+	// OriginUndo marks the revision an undo records. It differs from every edit's origin, so
+	// typing right after an undo can never be folded into it.
+	OriginUndo Origin = "undo"
 )
 
 // Revision is one recorded change: what it did, what would undo it, who made it, and the
@@ -324,9 +327,6 @@ func (e *Editor) continues(newest Revision, ch Change) bool {
 	// position are two additions, and keeping only the second loses the first).
 	if !allSets(newest.Ops) || !allSets(ch.Ops) {
 		return false
-	}
-	if newest.RevertsID != uuid.Nil {
-		return false // an undo is a landmark; folding an edit into it would hide both
 	}
 	if e.now().Sub(newest.UpdatedAt) > coalesceWindow {
 		return false
