@@ -34,7 +34,7 @@ func TestScraplingTierCarriesTheMeasuredProviders(t *testing.T) {
 		got = append(got, name)
 	}
 	sort.Strings(got)
-	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "dou", "echojobs", "epreselec", "foundit", "founditgulf", "glints", "gradcracker", "gulftalent", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobbankdk", "jobgether", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pageup", "pracuj", "rwb", "senior", "sitemapldjson", "spainjobs", "startupjobs", "themuse", "turijobs", "vagas", "viterbit", "wantapply", "wellfound", "wuzzuf"}
+	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "dou", "echojobs", "epreselec", "foundit", "founditgulf", "glints", "gradcracker", "gulftalent", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobbankdk", "jobgether", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pageup", "pracuj", "rwb", "senior", "sitemapldjson", "spainjobs", "startupjobs", "themuse", "turijobs", "vagas", "viterbit", "wellfound", "wuzzuf"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("scraplingProviders = %v, want %v", got, want)
 	}
@@ -99,7 +99,6 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"infojobs":       {scraplingfetch.ModeBrowser, true},
 		"bayt":           {scraplingfetch.ModeBrowser, false},
 		"gulftalent":     {scraplingfetch.ModeBrowser, false},
-		"wantapply":      {scraplingfetch.ModeBrowser, false},
 		"wellfound":      {scraplingfetch.ModeHTTP, true},
 		"hh":             {scraplingfetch.ModeHTTP, false},
 		"startupjobs":    {scraplingfetch.ModeBrowser, false},

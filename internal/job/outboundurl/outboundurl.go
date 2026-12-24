@@ -60,8 +60,9 @@ func ApplyURL(slug string, src Src) string {
 
 // untaggedProviders are the sources whose destination must reach the visitor byte for byte: a
 // paid feed that attributes its conversions by the URL's own parameters and forbids any change
-// to it (joveo, see internal/ingest/sources/providers/joveo.md).
-var untaggedProviders = map[string]bool{"joveo": true}
+// to it (joveo), and a partner feed whose terms ask for its exact URL (wantapply). See their
+// notes in internal/ingest/sources/providers.
+var untaggedProviders = map[string]bool{"joveo": true, "wantapply": true}
 
 // isMicro1Referral reports a micro1 referral share link (see internal/ingest/sources/micro1.go):
 // it must match what micro1's share button emits, so its utm_source=referral is not overwritten.

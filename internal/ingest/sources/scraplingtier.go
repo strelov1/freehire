@@ -114,11 +114,6 @@ var scraplingProviders = map[string]scraplingProvider{
 	"gulftalent": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
 		return NewGulfTalent(f)
 	}},
-	// The global catalogue's public listing must come from .com. The Cyprus
-	// catalogue is a separate provider, never a fallback for a refused global page.
-	"wantapply": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
-		return NewWantapply(f)
-	}},
 	// 403 to a plain request; the impersonating fetcher through the proxy is served. Its role
 	// slices are crawled concurrently, so the in-flight cap the hosted tier needed is kept.
 	"wellfound": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
