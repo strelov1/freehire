@@ -416,3 +416,25 @@ func TestBaytIsAHydratingSource(t *testing.T) {
 		t.Fatal("bayt must implement HydratingSource")
 	}
 }
+
+// Every page asked for refused is a wall, and a run that hid it as a success would go on for weeks.
+// A country with nothing new, or whose only new posting is gone, still succeeds.
+func TestBaytFetchNewFailsWhenItReadsNoneOfItsNewPostings(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		code int
+		fail bool
+	}{{"refused", 403, true}, {"gone", 404, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := (&routedHTTP{}).
+				route("/en/uae/jobs/?page=1", baytListingHTML("/en/uae/jobs/s-9/", "/en/uae/jobs/a-1/")).
+				route("/en/uae/jobs/?page=2", baytListingHTML()).
+				routeErr("/en/uae/jobs/a-1/", &StatusError{Method: "GET", Code: tc.code, URL: "https://www.bayt.com/en/uae/jobs/a-1/"})
+			jobs, err := NewBayt(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{Company: "Bayt", Board: "uae"},
+				func(id string) bool { return id == "9" })
+			if tc.fail != (err != nil) || (!tc.fail && len(jobs) != 1) {
+				t.Errorf("FetchNew = %v, %v; want failure %t, else only the seen posting", jobs, err, tc.fail)
+			}
+		})
+	}
+}

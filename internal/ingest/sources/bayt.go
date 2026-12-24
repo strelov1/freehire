@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -147,9 +148,14 @@ func (b bayt) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID
 	if deferred > 0 {
 		log.Printf("bayt: %s: hydration budget %d reached; %d new postings deferred to a later run", e.Board, budget, deferred)
 	}
-	return append(jobs, fetchDetails(fresh, baytDetailWorkers, func(link string) (Job, bool) {
+	hydrated := fetchDetails(fresh, baytDetailWorkers, func(link string) (Job, bool) {
 		return b.detail(ctx, e, link)
-	})...), nil
+	})
+	// A posting that is gone was dropped, so every row left here is one that was read or was not.
+	if len(hydrated) > 0 && !slices.ContainsFunc(hydrated, func(j Job) bool { return !j.Unreadable }) {
+		return nil, fmt.Errorf("bayt: %s: listed %d new postings and read none of their pages", e.Board, len(hydrated))
+	}
+	return append(jobs, hydrated...), nil
 }
 
 // listing walks the country's listing pages sequentially (one request at a time: the edge's burst

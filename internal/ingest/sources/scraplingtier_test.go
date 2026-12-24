@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +10,6 @@ import (
 	"reflect"
 	"sort"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -357,73 +355,6 @@ func TestOCCPostingJSONStaysOffTheTier(t *testing.T) {
 	if any(split.HTMLGetter) == any(split.JSONGetter) {
 		t.Error("the posting JSON goes through the same client as the listing")
 	}
-}
-
-// Cloudflare challenges most of the proxy's exits on these sites and serves the rest, so a refused
-// page is asked for again. The service refuses each page once and then says it is gone: a crawl
-// that asked again ends on the 404.
-func TestChallengedSitesAreAskedAgain(t *testing.T) {
-	for name, source := range map[string]Source{
-		"bayt": NewBayt(nil), "occ": NewOCC(nil), "startupjobs": NewStartupJobs(nil, nil, nil, 0), "tenstreet": NewTenstreet(nil),
-	} {
-		t.Run(name, func(t *testing.T) {
-			service, asks := scraplingAnswers(t, http.StatusForbidden, http.StatusNotFound)
-			t.Setenv("SCRAPLING_FETCH_URL", service)
-			t.Setenv("SCRAPLING_FETCH_TOKEN", "tok")
-			registry := map[string]Source{name: source}
-			if err := ApplyScraplingEgress(registry); err != nil {
-				t.Fatal(err)
-			}
-			_, err := registry[name].Fetch(t.Context(), CompanyEntry{Board: "774"})
-			var status *StatusError
-			if !errors.As(err, &status) || status.Code != http.StatusNotFound || asks.Load() != 2 {
-				t.Errorf("Fetch asked %d times and ended on %v, want two asks and the 404", asks.Load(), err)
-			}
-		})
-	}
-}
-
-func TestNextExitAsksUntilServed(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		answers []int
-		asks    int64
-		want    int // the status the page ends on, 0 for a served page
-	}{
-		{"served on the third ask", []int{http.StatusForbidden, http.StatusTooManyRequests, http.StatusOK}, 3, 0},
-		{"refused by every exit", []int{http.StatusForbidden}, nextExitAsks, http.StatusForbidden},
-		{"gone", []int{http.StatusGone}, 1, http.StatusGone},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			service, asks := scraplingAnswers(t, tc.answers...)
-			c, err := newScraplingClient(scraplingfetch.Config{URL: service, Token: "tok"}, scraplingRoute{scraplingfetch.ModeHTTP, true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = nextExit{c}.GetHTML(t.Context(), "https://www.bayt.com/en/uae/jobs/?page=7")
-			got := 0
-			var status *StatusError
-			if errors.As(err, &status) {
-				got = status.Code
-			}
-			if got != tc.want || (err == nil) != (tc.want == 0) || asks.Load() != tc.asks {
-				t.Errorf("asked %d times and ended on %v, want %d asks and status %d", asks.Load(), err, tc.asks, tc.want)
-			}
-		})
-	}
-}
-
-// scraplingAnswers starts a fetch service that answers one status per ask, the last one for good,
-// and returns its URL and the count of asks.
-func scraplingAnswers(t *testing.T, statuses ...int) (string, *atomic.Int64) {
-	t.Helper()
-	asks := new(atomic.Int64)
-	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		status := statuses[min(int(asks.Add(1)), len(statuses))-1]
-		_ = json.NewEncoder(w).Encode(map[string]any{"status": status})
-	}))
-	t.Cleanup(service.Close)
-	return service.URL, asks
 }
 
 func TestScraplingClientAllowsTimeForBrowserChallenges(t *testing.T) {

@@ -1,7 +1,6 @@
 package sources
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
@@ -11,7 +10,6 @@ import (
 
 	"github.com/strelov1/freehire/internal/ingest/sources/aggregators"
 	"github.com/strelov1/freehire/internal/platform/scraplingfetch"
-	"golang.org/x/net/html"
 )
 
 // scraplingRoute is how one provider's requests reach the Scrapling fetch service: which of its
@@ -132,7 +130,8 @@ var scraplingProviders = map[string]scraplingProvider{
 	// index have no Cloudflare in front and stay on the plain client. Refused like bayt.
 	"startupjobs": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		plain := NewClient()
-		return NewStartupJobs(pacedStartupJobsSite(nextExit{f}), plain, plain, 0)
+		site := pacedResolvedGetter(f, startupjobsDetailInterval, startupjobsDetailBurst)
+		return NewStartupJobs(nextExit{site}, plain, plain, 0)
 	}},
 	// 403 to the Go client's TLS fingerprint and to every proxied request; Chrome's fingerprint
 	// from the crawl host is served.
@@ -211,7 +210,7 @@ var scraplingProviders = map[string]scraplingProvider{
 	// Since 2026-12-19 Cloudflare challenges every plain client on the listing and the posting
 	// pages. Refused like bayt, still paced.
 	"tenstreet": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
-		return NewTenstreet(pacedTenstreet(nextExit{f}))
+		return NewTenstreet(nextExit{pacedTenstreet(f)})
 	}},
 	// The fixed proxy exit is 429'd on every detail page once a run has spent its budget, so a
 	// large hydration run times out with nothing stored. The impersonating fetcher over the
@@ -308,28 +307,6 @@ var scraplingProviders = map[string]scraplingProvider{
 	"jobgether": {scraplingRoute{scraplingfetch.ModeBrowser, true}, func(f *Client) Source {
 		return NewJobgetherBounded(f, jobgetherBrowserMaxNewPerRun)
 	}},
-}
-
-// nextExit asks for a page again while the site refuses it. It is for a site that challenges most
-// of the rotating proxy's addresses and serves the rest: every ask leaves from other ones.
-type nextExit struct{ client *Client }
-
-// nextExitAsks bounds the asks for one page. Of the sites on it the strictest served two asks in
-// five (2026-12-24; the fetch service tries three addresses in each), so all 15 fail for about one
-// page in two thousand. A listing walk needs every page of hundreds.
-const nextExitAsks = 15
-
-func (n nextExit) GetHTML(ctx context.Context, url string) (*html.Node, error) {
-	root, _, err := n.GetHTMLResolved(ctx, url)
-	return root, err
-}
-
-func (n nextExit) GetHTMLResolved(ctx context.Context, url string) (root *html.Node, final string, err error) {
-	err = retryWhile(ctx, nextExitAsks-1, 0, isRefusedOrTransient, func() (err error) {
-		root, final, err = n.client.GetHTMLResolved(ctx, url)
-		return err
-	})
-	return root, final, err
 }
 
 // A browser fetch that meets a challenge on its first page can take ~110 s, and the service
