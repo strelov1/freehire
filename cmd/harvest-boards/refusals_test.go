@@ -76,6 +76,15 @@ func TestCountingClientCountsSuccessfulAnswers(t *testing.T) {
 	}
 }
 
+// A prober reads postings out of a body cut at the size cap, so the platform did answer.
+func TestCountingClientCountsAnOversizedBodyAsAnswered(t *testing.T) {
+	c := newCountingClient(erroringClient{err: &sources.BodyTooLargeError{URL: "u", Limit: 1}})
+	_, _ = c.GetText(context.Background(), "u")
+	if c.answered() != 1 || c.refused() != 0 {
+		t.Errorf("answered = %d, refused = %d, want 1 and 0", c.answered(), c.refused())
+	}
+}
+
 // The whole point: a run the platform mostly refused is not a harvest that found nothing,
 // and it must not be reported as one.
 func TestRefusalsDominated(t *testing.T) {
