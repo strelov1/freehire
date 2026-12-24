@@ -209,11 +209,14 @@ func TestDeliver_DeadWebhooksDoNotStopTheChannel(t *testing.T) {
 }
 
 // A channel this run cannot send on (mail paused, no credentials) is asked once. Leasing and
-// releasing its queue every pass would rewrite every pending match for nothing.
+// releasing its queue every pass would rewrite every pending match for nothing. The frequent
+// alerts learn it for the dailies behind them too.
 func TestDeliver_ChannelThatIsOffIsAskedOnce(t *testing.T) {
-	store := dueStore(6)
+	store := mixedStore(6, 3)
 	notifier := &fakeNotifier{err: ErrChannelNotConfigured}
-	stats, err := New(store, &fakeSearcher{}, notifier, claimsOf(2)).Run(context.Background())
+	r := New(store, &fakeSearcher{}, notifier, claimsOf(2))
+	r.now = tenInTheMorning
+	stats, err := r.Run(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

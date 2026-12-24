@@ -38,9 +38,9 @@ func (r *Runner) deliver(ctx context.Context, stats *Stats) error {
 		return err
 	}
 
-	lanes := make(map[lane]*laneState)
+	channels := make(map[string]*channelState)
 	for _, m := range queue {
-		lanes[m.lane()] = &laneState{}
+		channels[m.key.channel] = &channelState{}
 	}
 	done, total := 0, len(queue)
 	for len(queue) > 0 && ctx.Err() == nil {
@@ -55,11 +55,11 @@ func (r *Runner) deliver(ctx context.Context, stats *Stats) error {
 			if ctx.Err() != nil {
 				break
 			}
-			r.deliverMessage(ctx, m.subIDs, claims, lanes[m.lane()], stats)
+			r.deliverMessage(ctx, m, claims, channels[m.key.channel], stats)
 			done++
 		}
 		left := len(queue)
-		queue = slices.DeleteFunc(queue, func(m dueMessage) bool { return lanes[m.lane()].off })
+		queue = slices.DeleteFunc(queue, func(m dueMessage) bool { return channels[m.key.channel].off(m.rank) })
 		stats.SoftSkips += left - len(queue)
 	}
 	// A cancelled run stops rather than fails: every remaining message would fail against the same
@@ -120,23 +120,20 @@ func (r *Runner) claim(ctx context.Context, batch []dueMessage) (map[int64]*subs
 	return claims, nil
 }
 
-// lane is the messages of one channel that go out one after another: its daily digests, or its more
-// frequent ones, which all go first (dueMessages). They are judged apart, or a few dead recipients
-// among the frequent ones would stop every daily behind them.
-type lane struct {
-	channel string
-	rank    int
+// channelState is what this pass has learned about a channel by sending on it.
+type channelState struct {
+	// unconfigured: the channel cannot send anything this run (mail paused, no credentials).
+	unconfigured bool
+	// failed is how many sends have failed since the last one that worked, by dueMessage.rank. The
+	// more frequent messages all go first, so the ranks are judged apart, or a few dead recipients
+	// among them would stop every daily behind them.
+	failed [2]int
 }
 
-func (m dueMessage) lane() lane { return lane{m.key.channel, m.rank} }
-
-// laneState is what this pass has learned about a lane by sending on it.
-type laneState struct {
-	// off: the rest of this pass sends nothing on it and leases nothing for it. The channel is not
-	// configured this run, or maxFailuresInARow sends just failed.
-	off bool
-	// failed is how many sends have failed since the last one that worked.
-	failed int
+// off reports that the rest of this pass sends nothing of this rank on the channel and leases
+// nothing for it.
+func (c *channelState) off(rank int) bool {
+	return c.unconfigured || c.failed[rank] >= maxFailuresInARow
 }
 
 // maxFailuresInARow is how many sends in a row may fail before the channel is to blame, not the
