@@ -96,3 +96,18 @@ func TestClientTreatsCloudflareChallengeAsRefusal(t *testing.T) {
 		})
 	}
 }
+
+// The redirect target is the only thing a client that does not follow one gets out of it.
+func TestWithoutRedirectsReportsWhereOnePoints(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/873/cw/en-us/search", http.StatusFound)
+	}))
+	defer srv.Close()
+
+	c := withoutRedirects(&Client{httpClient: srv.Client()})
+	err := c.GetJSON(context.Background(), srv.URL+"/873/cw/en/search/", &struct{}{})
+	var refused *StatusError
+	if !errors.As(err, &refused) || refused.Code != http.StatusFound || refused.Location != srv.URL+"/873/cw/en-us/search" {
+		t.Fatalf("err = %#v, want a 302 naming its target", err)
+	}
+}
