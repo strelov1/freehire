@@ -37,7 +37,8 @@ export class JobInteraction {
       .then((rec) => {
         // Mark it locally so its card dims on back-navigation without a reload.
         markViewed(slug);
-        if (this.job().public_slug === slug) this.current = rec;
+        // A save or apply reply that landed first is newer than this record.
+        if (this.job().public_slug === slug && this.current === null) this.current = rec;
       })
       .catch(() => {});
   }
@@ -95,10 +96,11 @@ export class JobInteraction {
   toggleSave = async () => {
     const slug = this.job().public_slug;
     try {
-      this.current = this.current?.saved_at != null ? await api.unsaveJob(slug) : await api.saveJob(slug);
+      const result = this.current?.saved_at != null ? await api.unsaveJob(slug) : await api.saveJob(slug);
+      if (this.job().public_slug === slug) this.current = result;
       // Keep the shared saved set in sync so a browse card's bookmark reflects this on
       // back-navigation without a reload (mirrors markViewed above).
-      if (this.current?.saved_at != null) {
+      if (result.saved_at != null) {
         markSaved(slug);
         track('job_save', { slug });
       } else markUnsaved(slug);
