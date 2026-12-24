@@ -403,6 +403,25 @@ func refs(boards ...string) []pipeline.BoardRef {
 	return out
 }
 
+func TestSitemapLDJSONRereadsStoredDeadlines(t *testing.T) {
+	now := time.Date(2027, time.January, 31, 12, 0, 0, 0, time.UTC)
+	off, err := BodyRefreshFor("", "", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cutoff := time.Date(2026, time.December, 25, 0, 0, 0, 0, time.UTC)
+	if off.WithDetailReread("sitemapldjson", cutoff.Add(-time.Hour)).Enabled() {
+		t.Error("a refresh before the cutoff would keep offering the same pages")
+	}
+	want := BodyRefresh{Cutoff: cutoff, Slices: 64, Slot: 31}
+	if got := off.WithDetailReread("sitemapldjson", now); got != want {
+		t.Fatalf("deadline refresh = %+v, want %+v", got, want)
+	}
+	if off.WithDetailReread("sitemapldjson", cutoff.AddDate(0, 0, 193)).Enabled() {
+		t.Error("deadline backfill still running after three passes")
+	}
+}
+
 func TestWithDetailReread(t *testing.T) {
 	// 2026-11-04 is day 308 of the year; 308 % 7 = 0.
 	now := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
@@ -412,7 +431,7 @@ func TestWithDetailReread(t *testing.T) {
 	}
 
 	got := off.WithDetailReread("ess", now)
-	want := BodyRefresh{Cutoff: detailFieldAdded["ess"], Slices: detailRereadSlices, Slot: 0}
+	want := BodyRefresh{Cutoff: deadlineReadLive, Slices: 7, Slot: 0}
 	if got != want {
 		t.Errorf("listed provider = %+v, want %+v", got, want)
 	}
@@ -422,7 +441,7 @@ func TestWithDetailReread(t *testing.T) {
 	}
 
 	// A row that can never be stamped must not come back for as long as the source lists it.
-	over := detailFieldAdded["ess"].Add(detailRereadWindow + time.Hour)
+	over := deadlineReadLive.Add(21*24*time.Hour + time.Hour)
 	if got := off.WithDetailReread("ess", over); got.Enabled() {
 		t.Errorf("past the window = %+v, want disabled", got)
 	}
