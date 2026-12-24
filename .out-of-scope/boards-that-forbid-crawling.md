@@ -1,8 +1,8 @@
 # Job boards whose robots.txt or terms forbid crawling
 
 This project does not crawl SEEK, JobStreet, JobsDB, FINN jobb, StepStone, Hays, Michael Page,
-Akhtaboot, GaijinPot Jobs, Eluta or Jora. Each one's `robots.txt` or terms of use forbid a general
-crawler, so they need the owner's permission or a partner feed.
+Idealist, Akhtaboot, GaijinPot Jobs, Eluta or Jora. Each one's `robots.txt` or terms of use forbid a
+general crawler, so they need the owner's permission or a partner feed.
 
 ## Why this is out of scope
 
@@ -25,6 +25,10 @@ Checked live on 2026-12-17:
   read on 2026-12-23) allow the content only "for non-commercial or personal use" and forbid to
   "reproduce, adapt, store, transmit, print, display, commercialise, publish" it otherwise. An
   adapter was merged on 2026-12-19 (#5707) and removed before any board was added.
+- **Idealist** (idealist.org, nonprofit jobs): technically easy. `robots.txt` leaves the postings
+  open, and the sitemap named about 2,070 English ones on 2026-12-21. But the terms (updated on
+  2026-06-15, read on 2026-12-23) ban "spiders, robots, scrapers, crawlers" in clause 3.d(j), and in
+  3.d(k) forbid to "scrape, copy, republish, license or sell the data".
 - **Akhtaboot** (Jordan, Gulf): `robots.txt` ends with `User-agent: *` / `Disallow: /` and admits
   only named search and aggregator bots. The board lists 74 postings, 5 of them in the UAE.
 - **GaijinPot Jobs** (Japan): `robots.txt` is `User-agent: *` / `Disallow: /` with an allow-list of
@@ -53,3 +57,4 @@ permitted way to reach Norwegian postings without FINN.
 - 2026-12-17: a 175-source job-search catalogue, checked source by source.
 - #5707: the Michael Page adapter.
 - The `seek` and `jobstreet` adapters, removed in December 2026; the code is in git history.
+- 2026-12-21: the job providers in Firecrawl Alexandria's job-postings benchmark, checked one by one.
