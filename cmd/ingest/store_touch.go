@@ -41,9 +41,10 @@ func (s *dbStore) Touch(ctx context.Context, source, externalID string, deadline
 		companySlug = touched.CompanySlug
 		// A re-listing must not undo a takedown: a blocked company's closed posting stays closed.
 		if touched.Deferred && !s.blocked.blocks(companySlug, source) {
-			if companySlug, err = s.reopenAndRederive(ctx, params); err != nil {
+			if touched, err = rederive.Reopen(ctx, s.pool, params); err != nil {
 				return "", fmt.Errorf("reopen job %s/%s: %w", source, externalID, err)
 			}
+			companySlug = touched.CompanySlug
 		}
 	}
 	// Record the company as crawled, exactly as Save does, so the post-run stale sweep keeps
@@ -91,7 +92,7 @@ func (s *dbStore) touchLive(ctx context.Context, params db.TouchJobParams) (comp
 // touchFull is the touch that may move lifecycle (a deadline closing the row, a closed row it is
 // not allowed to reopen), in one transaction with the observation of the activity row: the
 // lifecycle SQL and its triggers run first, so the observation is a separate command after them.
-// A touch that would reopen writes nothing and reports Deferred for reopenAndRederive.
+// A touch that would reopen writes nothing and reports Deferred for rederive.Reopen.
 func (s *dbStore) touchFull(ctx context.Context, params db.TouchJobParams) (db.TouchJobRow, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -106,48 +107,4 @@ func (s *dbStore) touchFull(ctx context.Context, params db.TouchJobParams) (db.T
 		return db.TouchJobRow{}, err
 	}
 	return touched, tx.Commit(ctx)
-}
-
-// reopenAndRederive reopens a posting the plain touch deferred and re-derives it in the same
-// transaction. A touch writes no content, so a posting closed under an older dictionary would
-// otherwise come back with that dictionary's facets, and backfill-derive reaches closed rows
-// only within its closed-within window. One transaction because the reopen is a one-shot
-// signal: a re-derive that failed after a committed reopen would never be retried. The row is
-// locked by the touch, so the derive reads the version it writes over. The company slug and
-// fingerprint stay as stored: moving them needs the companies reconcile only backfill-derive
-// runs. The row is requeued with a re-stamp, superseding the touch's own entry.
-func (s *dbStore) reopenAndRederive(ctx context.Context, params db.TouchJobParams) (string, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	qtx := s.q.WithTx(tx)
-	params.AllowReopen = true
-	touched, err := qtx.TouchJob(ctx, params)
-	if err != nil {
-		return "", err
-	}
-	if err := job.Observe(ctx, tx, touched.ID, false, touched.ResetStrikes); err != nil {
-		return "", err
-	}
-	if touched.Reopened {
-		j, err := qtx.GetJob(ctx, touched.ID)
-		if err != nil {
-			return "", err
-		}
-		params, _, _ := rederive.Row(j, nil)
-		params.CompanySlug, params.RoleFingerprint = j.CompanySlug, j.RoleFingerprint
-		if rederive.FacetsDiffer(params, j) {
-			if err := qtx.UpdateJobDerived(ctx, params); err != nil {
-				return "", err
-			}
-		}
-		// Re-stamp after writing the final facets. Touch also re-arms its entry;
-		// this keeps the re-derived row's search publication explicit in this transaction.
-		if err := qtx.RequeueSearchOutbox(ctx, touched.ID); err != nil {
-			return "", err
-		}
-	}
-	return touched.CompanySlug, tx.Commit(ctx)
 }

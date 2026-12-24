@@ -233,9 +233,9 @@ func TestCloseEmptyFeedBoardsSkipsARegionAmbiguousBoard(t *testing.T) {
 	ctx := context.Background()
 	truncate(t, pool)
 
-	seedEmptyFeedBoardRegion(t, pool, "adzuna", "it-jobs", "hu", 40)
-	seedEmptyFeedBoardRegion(t, pool, "adzuna", "it-jobs", "at", 40)
-	if _, err := q.UpsertJob(ctx, ingestParams(externalid.Namespace("it-jobs", "1"), "Ambiguous")); err != nil {
+	seedEmptyFeedBoardRegion(t, pool, "careerjet", "developer", "hu_HU", 40)
+	seedEmptyFeedBoardRegion(t, pool, "careerjet", "developer", "de_AT", 40)
+	if _, err := q.UpsertJob(ctx, ingestParams(externalid.Namespace("developer", "1"), "Ambiguous")); err != nil {
 		t.Fatalf("upsert: %v", err)
 	}
 

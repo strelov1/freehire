@@ -271,6 +271,72 @@ func (q *Queries) FinishLivenessProbeRequests(ctx context.Context, arg FinishLiv
 	return err
 }
 
+const listClosedJobsByReason = `-- name: ListClosedJobsByReason :many
+SELECT j.id, j.external_id, j.url, j.public_slug
+FROM jobs j
+WHERE j.source = $1
+  AND j.id >= $2 AND j.id < $3
+  AND j.closed_at IS NOT NULL
+  AND j.closed_reason = $4
+  AND NOT j.is_private
+  AND NOT EXISTS (
+      SELECT 1 FROM ingest_company_blocklist b
+      WHERE b.company_slug = j.company_slug AND (b.source IS NULL OR b.source = j.source)
+  )
+ORDER BY j.id DESC
+LIMIT $5
+`
+
+type ListClosedJobsByReasonParams struct {
+	Source       string `json:"source"`
+	FromID       int64  `json:"from_id"`
+	BeforeID     int64  `json:"before_id"`
+	ClosedReason string `json:"closed_reason"`
+	MaxRows      int32  `json:"max_rows"`
+}
+
+type ListClosedJobsByReasonRow struct {
+	ID         int64  `json:"id"`
+	ExternalID string `json:"external_id"`
+	URL        string `json:"url"`
+	PublicSlug string `json:"public_slug"`
+}
+
+// One source's public postings closed for one reason, newest id first, for a repair that asks the
+// source about each again (cmd/adzuna-liveness -reopen). A blocked company's posting is left out:
+// it stays closed whatever its page says. The id bounds keep a page a range scan of
+// (source, id) even once the matches run out.
+func (q *Queries) ListClosedJobsByReason(ctx context.Context, arg ListClosedJobsByReasonParams) ([]ListClosedJobsByReasonRow, error) {
+	rows, err := q.db.Query(ctx, listClosedJobsByReason,
+		arg.Source,
+		arg.FromID,
+		arg.BeforeID,
+		arg.ClosedReason,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClosedJobsByReasonRow{}
+	for rows.Next() {
+		var i ListClosedJobsByReasonRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ExternalID,
+			&i.URL,
+			&i.PublicSlug,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockRelayedPostingsOfClosedTwin = `-- name: LockRelayedPostingsOfClosedTwin :many
 WITH closed_twins AS MATERIALIZED (
     SELECT DISTINCT r.relay_id, r.relay_url, t.id AS twin_id
@@ -584,9 +650,9 @@ type SelectScraplingLivenessCandidatesRow struct {
 // strands a posting whose company left every role slice the crawl reads, out of the sweep's
 // reach. The source's own page settles both, and that worker reads it.
 //
-// ORDER BY random() rather than by age because most adzuna probes end on a challenge page and
-// leave the row untouched: a fixed order would hand the same unanswered rows to every
-// bounded run and never reach the rest. Sampling reaches every row with nothing to store.
+// ORDER BY random() rather than by age because a live or unanswered probe leaves the row
+// untouched: a fixed order would hand the same rows to every bounded run and never reach the
+// rest. Sampling reaches every row with nothing to store.
 func (q *Queries) SelectScraplingLivenessCandidates(ctx context.Context, arg SelectScraplingLivenessCandidatesParams) ([]SelectScraplingLivenessCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, selectScraplingLivenessCandidates, arg.Source, arg.Cutoff, arg.MaxRows)
 	if err != nil {
