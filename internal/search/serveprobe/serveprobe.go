@@ -100,8 +100,8 @@ type Count struct {
 	Gaps   int
 }
 
-// Missing is the Unindexed reason for a row no search rule withholds: its document should
-// exist and does not — lost by the index, or still queued for the drain.
+// Missing is the Unindexed reason for a row no search rule withholds: search should show its
+// document and does not. The index lost it, or its entry is still queued for the drain.
 const Missing = "missing"
 
 // UnindexedReasons lists every Unindexed key, for a stable report.
@@ -109,7 +109,7 @@ var UnindexedReasons = []string{
 	string(search.WithheldNoDescription), string(search.WithheldUnseen), Missing,
 }
 
-// Report is one probe's result. Unindexed counts sampled rows with no Meilisearch document, by
+// Report is one probe's result. Unindexed counts sampled rows with no document search can show, by
 // why: a search.WithholdReason when search keeps the row out on purpose, Missing when nothing
 // does. Neither is a field gap, since there is no document to compare.
 type Report struct {

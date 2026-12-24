@@ -458,9 +458,10 @@ func TestIntegration_HardDeletedJobRemovesItsDocument(t *testing.T) {
 	}
 }
 
-// A posting that becomes withheld after it was indexed must leave the index on its next
-// drain, not at a full rebuild that no longer runs on a schedule.
-func TestIntegration_SearchDrainRemovesAJobThatBecameWithheld(t *testing.T) {
+// A posting that becomes withheld after it was indexed must leave search on its next drain, and
+// come back on the drain after it is listable again. No deletion task on the way: one costs
+// minutes on the production index whatever it is given.
+func TestIntegration_SearchDrainHidesAJobThatBecameWithheld(t *testing.T) {
 	ctx := context.Background()
 	meiliURL, key := startMeili(t)
 	pool := testdb.Pool(t)
@@ -470,33 +471,54 @@ func TestIntegration_SearchDrainRemovesAJobThatBecameWithheld(t *testing.T) {
 		t.Fatalf("EnsureIndex: %v", err)
 	}
 	runner := searchdrain.Runner{Store: newDBStore(pool), Indexer: searchIndexer{client: client, q: db.New(pool)}}
-	opts := searchdrain.RunOptions{BatchSize: 500, LeaseSeconds: 180, MaxAttempts: 3}
-
 	shownID := seedJob(t, pool, "shown", "Backend Engineer", "acme", "fp-a", []string{"Berlin"}, nil)
 	goneID := seedJob(t, pool, "gone", "Backend Engineer", "acme", "fp-b", []string{"Paris"}, nil)
-	enqueue(t, pool, shownID)
-	enqueue(t, pool, goneID)
-	if _, err := runner.Run(ctx, opts); err != nil {
-		t.Fatalf("first Run: %v", err)
+
+	// drained runs one drain over both jobs and returns the ids search then finds.
+	drained := func() []int64 {
+		t.Helper()
+		enqueue(t, pool, shownID)
+		enqueue(t, pool, goneID)
+		stats, err := runner.Run(ctx, searchdrain.RunOptions{BatchSize: 500, LeaseSeconds: 180, MaxAttempts: 3})
+		if err != nil || stats.Failed != 0 {
+			t.Fatalf("Run: stats=%+v err=%v", stats, err)
+		}
+		found, err := client.Search(ctx, search.SearchParams{Query: "Engineer", Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := make([]int64, 0, len(found.Hits))
+		for _, hit := range found.Hits {
+			ids = append(ids, hit.ID)
+		}
+		slices.Sort(ids)
+		return ids
 	}
-	if found, _ := meiliDoc(t, meiliURL, key, goneID); !found {
-		t.Fatalf("job %d not indexed by the first drain", goneID)
+	setBody := func(body string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, "UPDATE jobs SET description = $2 WHERE id = $1", goneID, body); err != nil {
+			t.Fatal(err)
+		}
 	}
 
-	// The body disappears: search.Withheld now says no.
-	if _, err := pool.Exec(ctx, "UPDATE jobs SET description = '' WHERE id = $1", goneID); err != nil {
+	if got := drained(); !slices.Equal(got, []int64{shownID, goneID}) {
+		t.Fatalf("search finds %v after the first drain, want both of %d and %d", got, shownID, goneID)
+	}
+	setBody("") // search.Withheld now says no
+	if got := drained(); !slices.Equal(got, []int64{shownID}) {
+		t.Errorf("search finds %v once job %d is withheld, want only %d", got, goneID, shownID)
+	}
+	setBody("Build things.")
+	if got := drained(); !slices.Equal(got, []int64{shownID, goneID}) {
+		t.Errorf("search finds %v once job %d is listable again, want both", got, goneID)
+	}
+
+	deletions, err := meilisearch.New(meiliURL, meilisearch.WithAPIKey(key)).GetTasks(ctx,
+		&meilisearch.TasksQuery{Types: []meilisearch.TaskType{meilisearch.TaskTypeDocumentDeletion}})
+	if err != nil {
 		t.Fatal(err)
 	}
-	enqueue(t, pool, shownID)
-	enqueue(t, pool, goneID)
-	if stats, err := runner.Run(ctx, opts); err != nil || stats.Failed != 0 {
-		t.Fatalf("second Run: stats=%+v err=%v", stats, err)
-	}
-
-	if found, _ := meiliDoc(t, meiliURL, key, goneID); found {
-		t.Errorf("withheld job %d still indexed after its drain", goneID)
-	}
-	if found, _ := meiliDoc(t, meiliURL, key, shownID); !found {
-		t.Errorf("listable job %d removed along with the withheld one", shownID)
+	if deletions.Total != 0 {
+		t.Errorf("the drains sent %d deletion tasks, want none", deletions.Total)
 	}
 }
