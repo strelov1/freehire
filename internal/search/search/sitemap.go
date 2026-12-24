@@ -40,8 +40,8 @@ const (
 // publishes it on the pages the sitemap would otherwise invite crawlers to.
 //
 // Both attributes are already filterable (facetSettings), so no settings patch is needed. A
-// posting leaves the sitemap once its search document carries the collections tag, which
-// cmd/import-collections writes to jobs.collections and a reindex carries into the index.
+// posting leaves the sitemap once its search document carries the collections tag:
+// cmd/import-collections writes it to jobs.collections and queues the posting for the drain.
 const jobSitemapFilter = `reality.class != "likely-evergreen" AND collections != "` +
 	collections.TalentNetworks + `" AND ` + openJobsFilter
 

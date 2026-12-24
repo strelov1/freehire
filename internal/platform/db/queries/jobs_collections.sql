@@ -1,37 +1,53 @@
--- name: PropagateCollectionsToJobsBatch :one
--- Denormalize each company's curated-collection set onto its jobs, so the search
--- facet (jobs.collections) reflects current membership — one keyset batch at a
--- time. Run by cmd/import-collections after it writes companies.collections, which
--- loops until a batch updates nothing. updated_at is bumped so `reindex --since`
--- picks the changed rows up; the IS DISTINCT FROM guard skips unchanged rows, making
--- re-runs idempotent and cheap.
+-- name: ListJobsWithOutdatedCollections :many
+-- The open postings whose copy of the company's curated-collection set (jobs.collections, taken when
+-- the posting is inserted) no longer matches the company's own, for cmd/import-collections to hand to
+-- CopyCompanyCollectionsToJobs.
 --
--- Batched because it is no longer safe as one statement: a credential reaching a
--- few thousand more companies rewrites hundreds of thousands of jobs, and a single
--- UPDATE holding all those row locks at once deadlocked against the live ingest
--- writers on 2026-10-21. A batch locks at most batch_size rows, in id order, and is
--- its own transaction, so a deadlock costs one batch's retry rather than the run.
+-- One read of the whole table, for the analytics replica. It finds every difference, whatever left
+-- it behind: a change of the company's set, a posting that moved to another company or reopened, a
+-- run that died halfway. That costs less than looking up the postings of 25,000 tagged companies
+-- one by one. Closed postings are left out, since search does not show them.
+SELECT j.id
+FROM jobs j
+JOIN companies c ON c.slug = j.company_slug
+WHERE j.closed_at IS NULL
+  AND NOT j.is_private
+  AND j.collections IS DISTINCT FROM c.collections
+ORDER BY j.id;
+
+-- name: CopyCompanyCollectionsToJobs :one
+-- Give the listed postings their companies' collection sets, queue for search the ones it shows and
+-- return how many changed. The rows are compared again under the lock, so one that closed or got the
+-- set since it was listed is left alone.
 --
--- Keyset on id rather than an id-range walk: ids are sparse (12M rows over a 1.6B
--- span), so fixed ranges would be tens of thousands of mostly-empty statements.
--- last_id is the cursor for the next batch; updated = 0 means nothing past
--- after_id diverges and the pass is done.
-WITH batch AS (
+-- The caller passes a bounded batch: one UPDATE over hundreds of thousands of rows deadlocked
+-- against the live ingest writers on 2026-10-21. Postings are locked in id order and before their
+-- queue entries. A live entry is re-stamped, as RequeueSearchOutbox does, because the wave that
+-- claimed it may have read the old set.
+--
+-- updated_at stays: the sitemap serves it as <lastmod>, and a tag is not a change of the page. It
+-- is also in an index, so leaving it alone lets the row change without touching any of them.
+WITH outdated AS MATERIALIZED (
     SELECT j.id, c.collections
     FROM jobs j
     JOIN companies c ON c.slug = j.company_slug
-    WHERE j.id > sqlc.arg(after_id)::bigint
+    WHERE j.id = ANY(sqlc.arg(ids)::bigint[])
+      AND j.closed_at IS NULL
+      AND NOT j.is_private
       AND j.collections IS DISTINCT FROM c.collections
     ORDER BY j.id
-    LIMIT sqlc.arg(batch_size)::int
+    FOR NO KEY UPDATE OF j
 ), updated AS (
     UPDATE jobs
-    SET collections = batch.collections,
-        updated_at  = now()
-    FROM batch
-    WHERE jobs.id = batch.id
-    RETURNING jobs.id
+    SET collections = outdated.collections
+    FROM outdated
+    WHERE jobs.id = outdated.id
+    RETURNING jobs.id, jobs.duplicate_of, COALESCE(jobs.posted_at, jobs.created_at) AS eff_posted_at
+), queued AS (
+    INSERT INTO search_outbox (job_id, job_posted_at)
+    SELECT id, eff_posted_at FROM updated WHERE duplicate_of IS NULL
+    ORDER BY id
+    ON CONFLICT (job_id) DO UPDATE
+        SET id = DEFAULT, created_at = now(), attempts = 0, last_error = '', failed_at = NULL
 )
-SELECT count(*)::bigint AS updated,
-       COALESCE(max(id), 0)::bigint AS last_id
-FROM updated;
+SELECT count(*)::bigint FROM updated;

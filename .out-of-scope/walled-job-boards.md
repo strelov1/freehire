@@ -2,12 +2,13 @@
 
 This project does not crawl FlexJobs, Remote.co, DailyRemote, jobMaster, Trade Me Jobs, Jobr Kurwa,
 Careerspace, hirehi.ru, hirify.me, Robert Half UAE, Mihnati, Totaljobs, CWJobs, Tanqeeb, Daijob,
-Rust Jobs, Coroflot, NodeFlair or Behance Jobs. Their postings sit behind an account, a paywall or a bot wall,
-or they have no listing to walk; where the board is small, the employers' own boards are cheaper.
+Rust Jobs, Coroflot, NodeFlair, Behance Jobs, ZipRecruiter, CV-Library, JobMedley or Wayfair's own
+career site. Their postings sit behind an account, a paywall or a bot wall, or they have no listing
+to walk; where the board is small, the employers' own boards are cheaper.
 
 ## Why this is out of scope
 
-Checked live on 2026-12-17.
+Checked live on 2026-12-17, the large boards and Wayfair on 2026-12-23.
 
 An account or a paid plan stands between a visitor and the posting:
 
@@ -53,13 +54,30 @@ A bot wall around a small board:
 - **Coroflot**: a Cloudflare block page (not a challenge) for plain clients and headless Chrome.
 - **NodeFlair** (Singapore): a Cloudflare challenge a headless browser did not pass in 15 seconds.
 - **Behance Jobs**: a JavaScript cookie challenge (403) on `/joblist`.
+- **Wayfair** (the employer's own site): the crawl host gets a PerimeterX captcha (429, two tries of
+  two), while a residential address gets the pages. The site counts 331 full-time and 52 part-time
+  openings; the SmartRecruiters board `wayfair` holds one.
 
 The Scrapling browser tier could pass most of these walls, but each page costs a stealth Chromium
 session on a crawl host that has no capacity to spare, for boards of a few hundred postings at
 most.
 
-Revisit if a board opens a keyless listing, or if the browser tier gains spare capacity.
+A bot wall around a large board, for the crawl host and a residential address alike:
+
+- **ZipRecruiter** (US): a Cloudflare challenge (403) on the home page and the search; only
+  `robots.txt` answers. Third parties describe a search API for publishers it approves one by one.
+- **CV-Library** (UK): a Cloudflare block page (403) on every search page. Its
+  [Job Search API](https://www.cv-library.co.uk/developers/job-search-api) needs a key from its
+  partner team, and a full description takes one request per posting.
+- **JobMedley** (Japan, medical and care jobs): an AWS load balancer answers 403 to the home page
+  and `robots.txt` alike.
+
+For these the browser tier would need a session per page over a far larger catalogue.
+
+Revisit if a board opens a keyless listing, if an owner grants a key for the whole catalogue, or if
+the browser tier gains spare capacity.
 
 ## Prior requests
 
 - 2026-12-17: a 175-source job-search catalogue, checked source by source.
+- 2026-12-21: the job providers in Firecrawl Alexandria's job-postings benchmark, checked one by one.
