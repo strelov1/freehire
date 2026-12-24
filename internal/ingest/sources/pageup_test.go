@@ -3,281 +3,223 @@ package sources
 import (
 	"context"
 	"errors"
-	"fmt"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
-// fakePageup serves the search envelope from search and each job's detail envelope from
-// detail (keyed by the job's full URL), recording every URL fetched and the XHR header
-// sent — both the listing and the detail endpoint require it, or the tenant 302s to the
-// full HTML page instead of the JSON envelope.
-type fakePageup struct {
-	search string
-	detail map[string]string
-	calls  []string
+// pageupFeed wraps items the way careers.pageuppeople.com/<id>/cw/en/rss does (2026-12-24).
+func pageupFeed(items ...string) string {
+	return `<?xml version="1.0" encoding="utf-8"?><rss xmlns:a10="http://www.w3.org/2005/Atom" version="2.0">` +
+		`<channel xmlns:job="http://pageuppeople.com/"><title /><link>https://careers.pageuppeople.com/1033/cw/en/listing/</link>` +
+		`<description /><a10:link rel="self" href="https://careers.pageuppeople.com/1033/cw/en/latest_jobs.rss" />` +
+		strings.Join(items, "") + `</channel></rss>`
 }
 
-func (f *fakePageup) GetJSONWithHeaders(_ context.Context, url string, headers map[string]string, v any) error {
-	f.calls = append(f.calls, url)
-	if headers["X-Requested-With"] != "XMLHttpRequest" {
-		return errors.New("fakePageup: missing XHR header")
-	}
-	if strings.Contains(url, "/search/") {
-		return json.Unmarshal([]byte(f.search), v)
-	}
-	raw, ok := f.detail[url]
-	if !ok {
-		return fmt.Errorf("fakePageup: no canned detail for %s", url)
-	}
-	return json.Unmarshal([]byte(raw), v)
+// pageupItemAt is a real item, its body cut short and its link pointed at path.
+func pageupItemAt(path string) string {
+	return `<item><guid isPermaLink="true">https://careers.pageuppeople.com` + path + `</guid>` +
+		`<link>https://careers.pageuppeople.com` + path + `</link><title>Employment Consultant</title>` +
+		`<description>A teaser, not the posting.</description><pubDate>Wed, 16 Dec 2026 22:50:00 Z</pubDate>` +
+		`<a10:updated>2026-12-16T22:50:00Z</a10:updated><job:category>Disability Employment Services &amp; SLES|Employment Consultant</job:category>` +
+		`<job:refNo>495518</job:refNo><job:description>&lt;p&gt;Support people with &lt;strong&gt;disability&lt;/strong&gt;.&lt;/p&gt;</job:description>` +
+		`<job:applyLink>https://secure.dc2.pageuppeople.com/apply/1033/gateway/default.aspx?c=apply&amp;lJobID=495518</job:applyLink>` +
+		`<job:closingDate>Sat, 16 Jan 2027 12:55:00 GMT</job:closingDate><job:location>VIC|Victoria</job:location>` +
+		`<job:workType>Full time</job:workType><job:businessLayer1>IEA</job:businessLayer1></item>`
 }
 
-// A tenant's fragment is homogeneous — Monash renders a <tr> table, Melbourne Water a <li>
-// list. Each is tested on its own valid fragment (mixing the two in one document would
-// trigger the HTML parser's table foster-parenting and reorder nodes, which never happens in
-// a real single-tenant response). Both must yield the same fields off the stable a.job-link.
-// The real endpoint returns bare <tr> rows with NO <table> wrapper (the page's JS injects
-// them into an existing table), so the parser must supply the table context itself — parsing
-// bare rows directly triggers foster-parenting that drops the row structure.
-const pageupTableFixture = `
-  <tr>
-    <td><a class="job-link" href="/513/cw/en/job/694504/senior-audiovisual-design-engineer">Senior Audiovisual Design Engineer</a></td>
-    <td><span class="location">Clayton campus</span></td>
-    <td>HEW 8</td>
-    <td><span class="close-date"><time datetime="2026-08-02T13:55:00Z">2 Aug 2026</time></span></td>
-  </tr>
-  <tr class="summary"><td colspan="4">Support the University's audiovisual design team.</td></tr>
-  <tr><td>No anchor here — ignored.</td></tr>`
-
-const pageupListFixture = `
-<ul>
-  <li class="jobs-item">
-    <a class="job-link" href="/391/cw/en/job/980277/education-and-events-lead">Education and Events Lead</a>
-    <span class="jobs-info">
-      <span class="label">Work type:</span> <span class="work-type permanent-part-time">Permanent Part Time</span>
-      <span class="label">Location:</span> <span class="location">Melbourne - Docklands</span>
-    </span>
-    <p class="jobs-summary">Lead education and events programs.</p>
-  </li>
-</ul>`
-
-// A third tenant shape (e.g. board 709): the summary is a bare, unclassed <p> — no
-// "summary"/"jobs-summary" class anywhere — sitting right after the title, with the
-// location tucked inside a classed <li> further down.
-const pageupCardFixture = `
-<div class="job-listing">
-  <div class="job-listing-left">
-    <h3 class="job-listing-title"><a class="job-link" href="/709/cw/en/job/501297/senior-quantity-surveyor-indonesia">Senior Quantity Surveyor, Indonesia</a></h3>
-    <p>Currently, Leighton Contractors Indonesia is looking for a Quantity Surveyor.</p>
-  </div>
-  <ul class="job-listing-meta">
-    <li><span class="categories">Commercial / Project Finance</span></li>
-    <li><span class="location">Indonesia</span></li>
-  </ul>
-</div>`
-
-func TestPageupParseListing(t *testing.T) {
-	t.Run("table layout", func(t *testing.T) {
-		jobs, err := pageupParseListing(pageupTableFixture, "513")
-		if err != nil {
-			t.Fatalf("pageupParseListing: %v", err)
-		}
-		if len(jobs) != 1 {
-			t.Fatalf("got %d jobs, want 1: %+v", len(jobs), jobs)
-		}
-		j := jobs[0]
-		if j.ExternalID != "694504" || j.Title != "Senior Audiovisual Design Engineer" {
-			t.Errorf("id/title = %q/%q", j.ExternalID, j.Title)
-		}
-		if j.URL != "https://careers.pageuppeople.com/513/cw/en/job/694504/senior-audiovisual-design-engineer" {
-			t.Errorf("URL = %q", j.URL)
-		}
-		if j.Location != "Clayton campus" {
-			t.Errorf("Location = %q", j.Location)
-		}
-		if j.Description != "Support the University's audiovisual design team." {
-			t.Errorf("Description = %q", j.Description)
-		}
-	})
-
-	t.Run("list layout", func(t *testing.T) {
-		jobs, err := pageupParseListing(pageupListFixture, "391")
-		if err != nil {
-			t.Fatalf("pageupParseListing: %v", err)
-		}
-		if len(jobs) != 1 {
-			t.Fatalf("got %d jobs, want 1: %+v", len(jobs), jobs)
-		}
-		j := jobs[0]
-		if j.ExternalID != "980277" || j.Location != "Melbourne - Docklands" {
-			t.Errorf("id/loc = %q/%q", j.ExternalID, j.Location)
-		}
-		if j.Description != "Lead education and events programs." {
-			t.Errorf("Description = %q", j.Description)
-		}
-	})
-
-	t.Run("card layout with unclassed summary paragraph", func(t *testing.T) {
-		jobs, err := pageupParseListing(pageupCardFixture, "709")
-		if err != nil {
-			t.Fatalf("pageupParseListing: %v", err)
-		}
-		if len(jobs) != 1 {
-			t.Fatalf("got %d jobs, want 1: %+v", len(jobs), jobs)
-		}
-		j := jobs[0]
-		if j.ExternalID != "501297" || j.Location != "Indonesia" {
-			t.Errorf("id/loc = %q/%q", j.ExternalID, j.Location)
-		}
-		if j.Description != "Currently, Leighton Contractors Indonesia is looking for a Quantity Surveyor." {
-			t.Errorf("Description = %q", j.Description)
-		}
-	})
+// pageupTo is the search page redirecting to location.
+func pageupTo(location string) error {
+	return &StatusError{Method: http.MethodGet, Code: http.StatusFound, URL: "search", Location: location}
 }
 
-// pageupNoSummaryFixture mirrors board 798: the listing row carries nothing but the link
-// and a department name — no summary of any shape — so the description can only come
-// from a detail-page fetch.
-const pageupNoSummaryFixture = `
-  <tr>
-    <td><a class="job-link" href="/798/cw/en/job/496049/senior-application-development-manager">Senior Application Development Manager</a></td>
-    <td>Information Technology Department</td>
-  </tr>`
-
-func TestPageupFetchFallsBackToDetailPageWhenListingHasNoSummary(t *testing.T) {
-	jobURL := "https://careers.pageuppeople.com/798/cw/en/job/496049/senior-application-development-manager"
-	fake := &fakePageup{
-		search: fmt.Sprintf(`{"results":%q}`, pageupNoSummaryFixture),
-		detail: map[string]string{
-			jobURL: `{"results":"<h2>Senior Application Development Manager</h2><div id=\"job-details\"><p>Own the delivery of trading systems.</p></div>"}`,
-		},
-	}
-
-	jobs, err := NewPageUp(fake).Fetch(context.Background(), CompanyEntry{Company: "Bank", Provider: "pageup", Board: "798"})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if len(jobs) != 1 {
-		t.Fatalf("got %d jobs, want 1: %+v", len(jobs), jobs)
-	}
-	if got := jobs[0].Description; got != "<p>Own the delivery of trading systems.</p>" {
-		t.Errorf("Description = %q", got)
-	}
-	if len(fake.calls) != 2 || fake.calls[1] != jobURL {
-		t.Errorf("calls = %v, want the search URL then exactly %q", fake.calls, jobURL)
-	}
+func fetchPageup(fake *routedHTTP, board string) ([]Job, error) {
+	return NewPageUp(fake).Fetch(context.Background(), CompanyEntry{Company: "Afford", Provider: "pageup", Board: board})
 }
 
-func TestPageupFetchSkipsDetailFetchWhenListingAlreadyHasSummary(t *testing.T) {
-	fake := &fakePageup{
-		search: fmt.Sprintf(`{"results":%q}`, pageupTableFixture),
-	}
-
-	jobs, err := NewPageUp(fake).Fetch(context.Background(), CompanyEntry{Company: "Monash", Provider: "pageup", Board: "513"})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if len(jobs) != 1 || jobs[0].Description != "Support the University's audiovisual design team." {
-		t.Fatalf("jobs = %+v", jobs)
-	}
-	if len(fake.calls) != 1 {
-		t.Errorf("calls = %v, want only the search request — no detail fetch when the listing already has a summary", fake.calls)
-	}
-}
-
-func TestPageupFetchAlwaysFetchesDetailOnTeaserSummaryBoard(t *testing.T) {
-	jobURL := "https://careers.pageuppeople.com/889/cw/en/job/532245/sales-travel-consultant"
-	fixture := `
-  <tr>
-    <td><a class="job-link" href="/889/cw/en/job/532245/sales-travel-consultant">Sales Travel Consultant</a></td>
-    <td><span class="location">South Australia</span></td>
-  </tr>
-  <tr class="summary"><td colspan="2">Start your travel career with Flight Centre!</td></tr>`
-	fake := &fakePageup{
-		search: fmt.Sprintf(`{"results":%q}`, fixture),
-		detail: map[string]string{
-			jobURL: `{"results":"<div id=\"job-details\"><p>The full posting body, much longer than the teaser.</p></div>"}`,
-		},
-	}
-
-	jobs, err := NewPageUp(fake).Fetch(context.Background(), CompanyEntry{Company: "Flight Centre", Provider: "pageup", Board: "889"})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if len(jobs) != 1 {
-		t.Fatalf("got %d jobs, want 1: %+v", len(jobs), jobs)
-	}
-	if got := jobs[0].Description; got != "<p>The full posting body, much longer than the teaser.</p>" {
-		t.Errorf("Description = %q, want the detail page body, not the listing teaser", got)
-	}
-	if len(fake.calls) != 2 || fake.calls[1] != jobURL {
-		t.Errorf("calls = %v, want the search URL then exactly %q", fake.calls, jobURL)
-	}
-}
-
-func TestPageupFetchDetailFailureLeavesDescriptionEmptyRatherThanDroppingTheJob(t *testing.T) {
-	fake := &fakePageup{
-		search: fmt.Sprintf(`{"results":%q}`, pageupNoSummaryFixture),
-		detail: map[string]string{}, // no canned detail → fakePageup errors on the fetch
-	}
-
-	jobs, err := NewPageUp(fake).Fetch(context.Background(), CompanyEntry{Company: "Bank", Provider: "pageup", Board: "798"})
-	if err != nil {
-		t.Fatalf("Fetch: %v", err)
-	}
-	if len(jobs) != 1 {
-		t.Fatalf("got %d jobs, want 1 (a failed detail fetch must not drop the posting): %+v", len(jobs), jobs)
-	}
-	if jobs[0].Description != "" {
-		t.Errorf("Description = %q, want empty", jobs[0].Description)
-	}
-}
-
-func TestPageupNorthMemorialCustomRoute(t *testing.T) {
-	const path = "/nmh/en-us/job/514883/environmental-services-aide"
-	fixture := `<a class="job-link" href="` + path + `">Environmental Services Aide</a><span class="location">Robbinsdale</span><p class="summary">Teaser</p>`
-	fake := &fakePageup{search: fmt.Sprintf(`{"count":1,"results":%q}`, fixture+fixture), detail: map[string]string{
-		"https://jobs.northmemorial.com" + path: `{"results":"<div id=\"job-details\"><p>Real hospital posting.</p></div>"}`,
-	}}
-	jobs, err := NewPageUp(fake).Fetch(context.Background(), CompanyEntry{Board: "1023", Company: "1023"})
+func TestPageupMapsAFeedItem(t *testing.T) {
+	fake := (&routedHTTP{}).
+		route("/1033/cw/en/search/", `{"results":"<tr></tr>","count":1}`).
+		route("/1033/cw/en/rss", pageupFeed(pageupItemAt("/1033/cw/en/job/495518")))
+	jobs, err := fetchPageup(fake, "1033")
 	if err != nil || len(jobs) != 1 {
-		t.Fatalf("jobs=%+v err=%v", jobs, err)
+		t.Fatalf("jobs = %+v, err = %v, want one job", jobs, err)
 	}
-	if jobs[0].ExternalID != "514883" || jobs[0].Company != "1023" || jobs[0].Description != "<p>Real hospital posting.</p>" {
-		t.Fatalf("job=%+v", jobs[0])
+	j := jobs[0]
+	if j.ExternalID != "495518" || j.Title != "Employment Consultant" || j.Company != "Afford" ||
+		j.URL != "https://careers.pageuppeople.com/1033/cw/en/job/495518" || j.Location != "Victoria, VIC" ||
+		j.Description != "<p>Support people with <strong>disability</strong>.</p>" || j.EmploymentType != "full_time" {
+		t.Errorf("job = %+v", j)
 	}
-	if len(fake.calls) != 2 || fake.calls[0] != "https://jobs.northmemorial.com/nmh/en-us/search/?page-items=1000" {
-		t.Fatalf("calls=%v", fake.calls)
+	if want := time.Date(2026, 12, 16, 22, 50, 0, 0, time.UTC); j.PostedAt == nil || !j.PostedAt.Equal(want) {
+		t.Errorf("PostedAt = %v, want %v", j.PostedAt, want)
+	}
+	if want := time.Date(2027, 1, 16, 12, 55, 0, 0, time.UTC); j.ApplicationDeadline == nil || !j.ApplicationDeadline.Equal(want) {
+		t.Errorf("ApplicationDeadline = %v, want %v", j.ApplicationDeadline, want)
 	}
 }
 
-func TestPageupIncompleteListingFails(t *testing.T) {
-	for _, fragment := range []string{"<p>Changed markup</p>", pageupListFixture} {
-		fake := &fakePageup{search: fmt.Sprintf(`{"count":2,"results":%q}`, fragment)}
-		jobs, err := NewPageUp(fake).Fetch(context.Background(), CompanyEntry{Board: "391"})
-		if err == nil || len(jobs) != 0 || len(fake.calls) != 1 {
-			t.Fatalf("jobs=%v err=%v calls=%v", jobs, err, fake.calls)
+// Where a tenant's career site is decides both the feed's path and the link a reader can open.
+func TestPageupFollowsTheCareerSite(t *testing.T) {
+	for _, tc := range []struct {
+		name, board string
+		fake        *routedHTTP
+		wantURL     string
+	}{
+		{
+			"own portal", "873",
+			(&routedHTTP{}).
+				routeErr("/873/cw/en/search/", pageupTo("https://careers.pageuppeople.com/873/cw/en-us/search?page-items=1")).
+				route("/873/cw/en-us/search", `{"count":1}`).
+				route("/873/cw/en-us/rss", pageupFeed(pageupItemAt("/873/cw/en-us/job/564868"))),
+			"https://careers.pageuppeople.com/873/cw/en-us/job/564868",
+		},
+		{
+			"own domain", "1000",
+			(&routedHTTP{}).
+				routeErr("/1000/cw/en/search/", pageupTo("https://careers.knox.vic.gov.au")).
+				route("/1000/cw/en/rss", pageupFeed(pageupItemAt("/1000/cw/en/job/496713"))),
+			"https://careers.knox.vic.gov.au/cw/en/job/496713",
+		},
+		{
+			"own portal, then own domain", "1003",
+			(&routedHTTP{}).
+				routeErr("/1003/cw/en/search/", pageupTo("https://careers.pageuppeople.com/1003/cw/en-us/search?page-items=1")).
+				routeErr("/1003/cw/en-us/search", pageupTo("https://careers.jccc.edu/")).
+				route("/1003/cw/en-us/rss", pageupFeed(pageupItemAt("/1003/cw/en-us/job/499420"))),
+			"https://careers.jccc.edu/cw/en/job/499420",
+		},
+		{
+			"portal named only by the own domain", "1023",
+			(&routedHTTP{}).
+				routeErr("/1023/cw/en/search/", pageupTo("https://careers.pageuppeople.com/1023/cw/en-us/search?page-items=1")).
+				routeErr("/1023/cw/en-us/search", pageupTo("https://jobs.northmemorial.com/nmh/en-us")).
+				route("/1023/nmh/en-us/rss", pageupFeed(pageupItemAt("/1023/nmh/en-us/job/515001"))),
+			"https://jobs.northmemorial.com/cw/en/job/515001",
+		},
+		{
+			"no career site", "1155",
+			(&routedHTTP{}).
+				routeErr("/1155/cw/en/search/", &StatusError{Method: http.MethodGet, Code: http.StatusNotFound, URL: "search"}).
+				route("/1155/cw/en/rss", pageupFeed(pageupItemAt("/1155/cw/en/job/506016"))),
+			"https://secure.dc2.pageuppeople.com/apply/1033/gateway/default.aspx?c=apply&lJobID=495518",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			jobs, err := fetchPageup(tc.fake, tc.board)
+			if err != nil || len(jobs) != 1 || jobs[0].URL != tc.wantURL {
+				t.Fatalf("jobs = %+v, err = %v, want one job at %s", jobs, err, tc.wantURL)
+			}
+		})
+	}
+}
+
+// Every one of these would otherwise read as a board whose postings are gone.
+func TestPageupFailsOnAnAnswerThatIsNotTheWholeFeed(t *testing.T) {
+	item := pageupItemAt("/1033/cw/en/job/495518")
+	for _, tc := range []struct {
+		name string
+		fake *routedHTTP
+	}{
+		{"feed shorter than the search page's count", (&routedHTTP{}).
+			route("/search/", `{"count":2}`).route("/rss", pageupFeed(item))},
+		{"empty feed for a counted board", (&routedHTTP{}).
+			route("/search/", `{"count":2}`).route("/rss", pageupFeed())},
+		{"one posting twice where the search page counts two", (&routedHTTP{}).
+			route("/search/", `{"count":2}`).route("/rss", pageupFeed(item, item))},
+		{"an unreadable item on a board with no count", (&routedHTTP{}).
+			routeErr("/search/", pageupTo("https://careers.jccc.edu/")).route("/rss", pageupFeed(item, pageupItemAt("/vacancy/1")))},
+		{"no application form for a tenant without a career site", (&routedHTTP{}).
+			routeErr("/search/", &StatusError{Method: http.MethodGet, Code: http.StatusNotFound, URL: "search"}).
+			route("/rss", pageupFeed(regexp.MustCompile(`<job:applyLink>.*</job:applyLink>`).ReplaceAllString(item, "")))},
+		{"a page instead of the feed", (&routedHTTP{}).
+			route("/search/", `{"count":0}`).route("/rss", `<html><body>Maintenance</body></html>`)},
+		{"search page redirecting to itself", (&routedHTTP{}).
+			routeErr("/cw/en/search", pageupTo("https://careers.pageuppeople.com/1033/cw/en/search?page-items=1")).route("/rss", pageupFeed(item))},
+		{"redirect to something else on the host", (&routedHTTP{}).
+			routeErr("/search/", pageupTo("https://careers.pageuppeople.com/error")).route("/rss", pageupFeed(item))},
+		{"redirect to another tenant", (&routedHTTP{}).
+			routeErr("/1033/cw/en/search/", pageupTo("https://careers.pageuppeople.com/873/cw/en-us/search?page-items=1")).
+			route("/873/cw/en-us/search", `{"count":1}`).route("/rss", pageupFeed(item))},
+		{"refused search", (&routedHTTP{}).
+			routeErr("/search/", &StatusError{Method: http.MethodGet, Code: http.StatusForbidden, URL: "search"}).route("/rss", pageupFeed(item))},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if jobs, err := fetchPageup(tc.fake, "1033"); err == nil {
+				t.Fatalf("jobs = %+v, want an error", jobs)
+			}
+		})
+	}
+}
+
+func TestPageupEmptyBoard(t *testing.T) {
+	fake := (&routedHTTP{}).route("/search/", `{"count":0}`).route("/rss", pageupFeed())
+	if jobs, err := fetchPageup(fake, "819"); err != nil || len(jobs) != 0 {
+		t.Fatalf("jobs = %+v, err = %v, want none", jobs, err)
+	}
+}
+
+func TestPageupUnknownBoardIsGone(t *testing.T) {
+	notFound := &StatusError{Method: http.MethodGet, Code: http.StatusNotFound, URL: "u"}
+	fake := (&routedHTTP{}).routeErr("/600/", notFound)
+	if _, err := fetchPageup(fake, "600"); !errors.Is(err, ErrBoardGone) {
+		t.Fatalf("err = %v, want ErrBoardGone", err)
+	}
+	// A tenant whose search page answers is there, whatever became of its feed.
+	fake = (&routedHTTP{}).route("/search/", `{"count":1}`).routeErr("/rss", notFound)
+	if _, err := fetchPageup(fake, "600"); err == nil || errors.Is(err, ErrBoardGone) {
+		t.Fatalf("err = %v, want a failed crawl, not ErrBoardGone", err)
+	}
+}
+
+func TestPageupLocation(t *testing.T) {
+	for raw, want := range map[string]string{
+		"":                            "",
+		"Melbourne":                   "Melbourne",
+		"CDL Facility - Edgerton, KS": "CDL Facility - Edgerton, KS",
+		"VIC|Northern Suburbs":        "Northern Suburbs, VIC",
+		"New Zealand grouping|Auckland office,VIC|Northern Suburbs": "Auckland office, New Zealand grouping; Northern Suburbs, VIC",
+		"Troy, NY,Hybrid: in-office and remote work":                "Troy, NY; Hybrid: in-office and remote work",
+	} {
+		if got := pageupLocation(raw); got != want {
+			t.Errorf("pageupLocation(%q) = %q, want %q", raw, got, want)
 		}
 	}
 }
 
-func TestPageupNorthMemorialMissingCountFails(t *testing.T) {
-	fake := &fakePageup{search: `{"results":""}`}
-	if _, err := NewPageUp(fake).Fetch(context.Background(), CompanyEntry{Board: "1023"}); err == nil {
-		t.Fatal("missing envelope count succeeded")
+func TestPageupEmploymentType(t *testing.T) {
+	for label, want := range map[string]string{
+		"Full time":              "full_time",
+		"Staff Full-Time":        "full_time",
+		"Fulltime Staff":         "full_time",
+		"Fixed-term (Full-time)": "full_time",
+		"Permanent - Part Time":  "part_time",
+		"Casual":                 "contract",
+		"Instructional Faculty - Temporary/Lecturer": "contract",
+		"Fixed Term Appointment":                     "contract",
+		"Internship":                                 "internship",
+		"Full time,Part time":                        "",
+		"Management (MPP)":                           "",
+		"":                                           "",
+	} {
+		if got := pageupEmploymentType(label); got != want {
+			t.Errorf("pageupEmploymentType(%q) = %q, want %q", label, got, want)
+		}
 	}
 }
 
-func TestPageupAdjacentResponsiveLinksKeepMetadata(t *testing.T) {
-	link := `<a class="job-link" href="/nmh/en-us/job/514883/environmental-services-aide">Environmental Services Aide</a>`
-	jobs, err := pageupParseListing(link+link+`<span class="location">Maple Grove, MN</span><p class="summary">Hospital posting</p>`, "1023")
-	if err != nil || len(jobs) != 1 {
-		t.Fatalf("jobs=%v err=%v", jobs, err)
+func TestPageupRegistration(t *testing.T) {
+	if !FullBoardListingProviders(All(nil))["pageup"] {
+		t.Error("FullBoardListingProviders(All(nil)) should include pageup")
 	}
-	if jobs[0].Location != "Maple Grove, MN" || jobs[0].Description != "Hospital posting" {
-		t.Fatalf("metadata lost: %+v", jobs[0])
+	c := All(NewClient())["pageup"].(pageup).http.(*Client)
+	if c.httpClient.CheckRedirect == nil {
+		t.Error("pageup's client follows redirects, so the adapter cannot read where one points")
+	}
+	if c.httpClient.Timeout != longTimeout {
+		t.Errorf("timeout = %v, want %v for the 40 MB feed", c.httpClient.Timeout, longTimeout)
 	}
 }

@@ -59,10 +59,6 @@ var scraplingProviders = map[string]scraplingProvider{
 		plain := NewClient()
 		return NewClinch(plain, pacedHTMLGetter(clinchDetailHTTP{plain: plain, migrated: f}, clinchRequestInterval, clinchRequestBurst))
 	}},
-	// Only North Memorial's custom PageUp host needs this lane; canonical tenants stay direct.
-	"pageup": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
-		return NewPageUp(pageupCustomHTTP{plain: NewClient(), custom: f})
-	}},
 	// Direct HTTP returned 498; browser listing pages and vacancy details passed.
 	"rwb": {scraplingRoute{mode: scraplingfetch.ModeBrowser, proxy: false}, func(f *Client) Source {
 		return NewRWB(f)
@@ -207,6 +203,13 @@ var scraplingProviders = map[string]scraplingProvider{
 	// a plain client with the browser-compatible User-Agent.
 	"occ": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
 		return NewOCC(occSplit{HTMLGetter: f, JSONGetter: NewCompatibleUAClient()})
+	}},
+	// Since 2026-12-17 Cloudflare challenges every client without Chrome's TLS fingerprint, from
+	// every address; the impersonating fetcher from the crawl host's own IP is served the landing
+	// and the posting pages. The adapter paces itself. No redirect is followed, as on the plain
+	// client: robots.txt forbids every query string, and a redirect can add one.
+	"hellowork": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		return NewHelloWork(withoutRedirects(f))
 	}},
 	// The fixed proxy exit is 429'd on every detail page once a run has spent its budget, so a
 	// large hydration run times out with nothing stored. The impersonating fetcher over the

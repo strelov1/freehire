@@ -2,6 +2,8 @@
 
 The normal `harvest-boards` command discovers and validates new ATS boards. It reports by default and inserts pending boards only with `--apply`.
 
+A run exits 1 when seed resolutions failed and no seed resolved to a board; a partial loss is the `seed-failures` count on the `live boards found=` line. `-rotating` is refused for a prober that probes through a client of its own (`pandapelatam`, `hireclick`, `profession`).
+
 ## Feed audit
 
 `-audit-feeds` compares a provider's documented machine feed against the current source adapter. It currently supports **Scalis** and **Teamtailor**. It is read-only and rejects `--apply`.

@@ -53387,10 +53387,17 @@ func (s *JobCopiesMeta) encodeFields(e *jx.Encoder) {
 		e.FieldStart("total")
 		e.Int64(s.Total)
 	}
+	{
+		if s.TotalCapped.Set {
+			e.FieldStart("total_capped")
+			s.TotalCapped.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfJobCopiesMeta = [1]string{
+var jsonFieldsNameOfJobCopiesMeta = [2]string{
 	0: "total",
+	1: "total_capped",
 }
 
 // Decode decodes JobCopiesMeta from json.
@@ -53413,6 +53420,16 @@ func (s *JobCopiesMeta) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"total\"")
+			}
+		case "total_capped":
+			if err := func() error {
+				s.TotalCapped.Reset()
+				if err := s.TotalCapped.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total_capped\"")
 			}
 		default:
 			return d.Skip()

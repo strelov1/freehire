@@ -11,7 +11,7 @@ import {
   eventSitemapPaths,
   roleLandingPaths,
   skillGlossaryPaths,
-  searchSitemap,
+  retryableSitemap,
   urlsetXml,
   xmlResponse,
 } from './sitemap';
@@ -202,23 +202,40 @@ describe('skillGlossaryPaths', () => {
   });
 });
 
-describe('searchSitemap', () => {
+describe('retryableSitemap', () => {
   const apiError = (status: number, message: string) => Object.assign(new Error(message), { name: 'ApiError', status });
 
   it('answers a busy search engine as an uncached 503 a crawler retries', async () => {
-    const res = await searchSitemap(() => Promise.reject(apiError(503, 'search is busy, try again shortly')));
+    const res = await retryableSitemap(() => Promise.reject(apiError(503, 'search is busy, try again shortly')));
     expect(res.status).toBe(503);
     expect(res.headers.get('retry-after')).toBe('10');
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
+  // `call()` in #lib/api mints this 504 when the SSR deadline passes before the answer does.
+  it('answers an API call past the SSR deadline as the same uncached 503', async () => {
+    const res = await retryableSitemap(() => Promise.reject(apiError(504, 'The API did not answer within 10000ms')));
+    expect(res.status).toBe(503);
+    expect(res.headers.get('retry-after')).toBe('10');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  // The same deadline can pass while the body is still being read, which is after `call()`
+  // has translated anything: it surfaces as AbortSignal.timeout's own rejection.
+  it('answers a body cut off by the SSR deadline the same way', async () => {
+    const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    const res = await retryableSitemap(() => Promise.reject(timeout));
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
   it('rethrows any other failure so it is reported', async () => {
     const err = apiError(503, 'search is not available');
-    await expect(searchSitemap(() => Promise.reject(err))).rejects.toBe(err);
+    await expect(retryableSitemap(() => Promise.reject(err))).rejects.toBe(err);
   });
 
   it('passes a built sitemap through', async () => {
-    const res = await searchSitemap(async () => xmlResponse(urlsetXml([])));
+    const res = await retryableSitemap(async () => xmlResponse(urlsetXml([])));
     expect(res.status).toBe(200);
   });
 });

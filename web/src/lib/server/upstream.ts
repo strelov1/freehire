@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 
 import { ApiError } from '#lib/api.js';
+import { DEADLINE_PAGE_MESSAGE } from '#lib/transientNoise.js';
 
 /** Re-throw an API failure a `load` could not handle, mapping the statuses that mean
  *  something to the CLIENT onto the response instead of letting them become a 500.
@@ -21,7 +22,7 @@ export function rethrowUpstream(e: unknown): never {
         return error(503, 'Service unavailable');
       case 504:
         // createApi uses 504 when the SSR deadline aborts an unanswered request.
-        return error(504, 'Gateway timeout');
+        return error(504, DEADLINE_PAGE_MESSAGE);
     }
   }
   throw e;

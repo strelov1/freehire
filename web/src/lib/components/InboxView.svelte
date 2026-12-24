@@ -297,16 +297,17 @@
     selected = null;
     bodyLoading = true;
     try {
-      selected = await api.getEmail(id);
+      const message = await api.getEmail(id);
+      if (selectedId === id) selected = message;
       // Reflect the just-opened message as read in the list without a refetch.
       pager.items = pager.items.map((m) => (m.id === id ? { ...m, read: true } : m));
       // An email with no link and no suggestion can be linked by hand — make sure
       // the picker has the caller's applications ready.
-      if (!selected.linked_slug && !selected.suggested_slug) void ensureTrackedApps();
+      if (!message.linked_slug && !message.suggested_slug) void ensureTrackedApps();
     } catch (e) {
-      actionError.fail(e, s.errors.loadMessage);
+      if (selectedId === id) actionError.fail(e, s.errors.loadMessage);
     } finally {
-      bodyLoading = false;
+      if (selectedId === id || selectedId === null) bodyLoading = false;
     }
   }
 

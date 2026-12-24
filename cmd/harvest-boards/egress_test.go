@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/ingest/sources"
 )
 
 // -rotating is asked for on purpose, so a missing or broken gateway must stop the run rather
@@ -29,17 +31,22 @@ func TestEgressForRotatingBuildsAClientFromTheGateway(t *testing.T) {
 	}
 }
 
-// pandapelatam probes through a client of its own; -rotating must refuse it rather than let that
-// client silently replace the rotating egress.
+// A prober that probes through a client of its own never reaches the rotating egress; -rotating
+// must refuse it rather than let the run look rotated.
 func TestWithProberClientRefusesRotatingForAProberWithItsOwnClient(t *testing.T) {
-	p, ok := proberFor("pandapelatam")
-	if !ok {
-		t.Skip("pandapelatam prober not registered")
-	}
-	if _, err := withProberClient(p, nil, true); err == nil {
-		t.Fatal("withProberClient(-rotating) = nil error, want a refusal")
-	}
-	if c, err := withProberClient(p, nil, false); err != nil || c == nil {
-		t.Fatalf("withProberClient(no -rotating) = (%v, %v), want the prober's own client", c, err)
+	for name, p := range map[string]prober{
+		"pandapelatam": pandapeLatamProber,
+		"hireclick":    hireclickProber{client: sources.NewLongTimeoutClient()},
+		"pageup":       pageupProber{},
+		"profession":   newProfessionProber(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := withProberClient(p, nil, true); err == nil {
+				t.Fatal("withProberClient(-rotating) = nil error, want a refusal")
+			}
+			if c, err := withProberClient(p, nil, false); err != nil || c == nil {
+				t.Fatalf("withProberClient(no -rotating) = (%v, %v), want the prober's own client", c, err)
+			}
+		})
 	}
 }

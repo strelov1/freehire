@@ -856,7 +856,9 @@ Other open postings in the same role cluster (per-city duplicates).
 The per-city openings folded under one canonical card by content-dedup — each keeps its
 own `location` and `apply_url` so a seeker picks their city. The anchor job itself is
 included. `meta.total` is the whole cluster size, so it stays accurate when the list is
-a capped page.
+a capped page. A cluster of more than 1000 openings is read only that far: the answer then
+carries `meta.total_capped: true`, `meta.total` is a lower bound, and the list holds the
+openings that were read, ordered by location, not the first of the whole cluster.
 
 **Path parameters**
 

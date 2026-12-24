@@ -15,17 +15,19 @@ test('register, save a job from the feed, see it on the board', async ({ page })
   // Before hydration the form submits natively (a GET to /signin?) and nothing registers.
   await page.waitForLoadState('networkidle');
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  // The screen opens on a mailed code, which this stack cannot send.
+  await page.getByRole('button', { name: 'Use a password instead' }).click();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('verify-password-123');
+  // A new account is sent through /onboarding once. The page reports itself seen as it opens; a
+  // page load before that lands would be sent back to it.
+  const seen = page.waitForResponse('**/me/onboarding/complete');
   await page.getByRole('button', { name: 'Create your account' }).click();
-  await expect(page).not.toHaveURL(/\/signin/);
+  await seen;
+  await page.getByRole('link', { name: 'Skip for now' }).click();
+  await expect(page).not.toHaveURL(/\/(signin|onboarding)/);
   await page.screenshot({ path: shot('1-registered'), fullPage: false });
 
-  // A new account may get the onboarding tour as a modal over the feed, at any moment after
-  // load; Playwright skips it whenever it shows up before an action.
-  const tour = page.getByRole('dialog', { name: 'Get to know freehire' });
-  // Close dismisses the whole tour; Skip may only move it one step on.
-  await page.addLocatorHandler(tour, () => tour.getByRole('button', { name: 'Close', exact: true }).click());
   await page.goto('/jobs');
   await page.waitForLoadState('networkidle');
   const card = page.getByTestId('job-card').first();

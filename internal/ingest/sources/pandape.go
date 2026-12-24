@@ -114,11 +114,27 @@ func (s pandape) Provider() string { return s.domain.provider }
 // page failing, a page that adds nothing before the end, and the page cap all fail the crawl.
 func (pandape) FullBoardListing() {}
 
+// emptyBoardListing: an unknown tenant answers 404, and an emptied one answers 200 with the
+// site's own "no vacancies" card, believed only after listHalves got it twice more.
+func (pandape) EmptyBoardListing() {}
+
 // pandapePage is the pager's answer.
 type pandapePage struct {
 	View     string `json:"view"`
 	IsLast   *bool  `json:"isLast"`
 	Subtotal *int   `json:"subtotal"`
+}
+
+// pandapeNoVacancies marks the card ("Sem resultados. Não há vagas") the pager answers with when
+// it has nothing to list. That answer states no total.
+const pandapeNoVacancies = `id="CardNoResults"`
+
+// pandapeRows is one listing page, read.
+type pandapeRows struct {
+	cards []pandapeCard
+	last  bool
+	total int
+	none  bool // the page is the pandapeNoVacancies card
 }
 
 // pandapeCard is one vacancy card of the listing: the title and the icon-tagged facts.
@@ -160,12 +176,11 @@ func (s pandape) list(ctx context.Context, board string) ([]pandapeCard, error) 
 		if page > pandapeMaxPages {
 			return nil, fmt.Errorf("pandape: no end of the listing after %d pages", pandapeMaxPages)
 		}
-		if err := s.limiter.Wait(ctx); err != nil {
-			return nil, err
+		rows, err := s.listPage(ctx, board, page, pandapePageSize)
+		if err == nil && rows.none {
+			rows, err = s.listHalves(ctx, board, page)
 		}
-		var resp pandapePage
-		form := url.Values{"PageNumber": {strconv.Itoa(page)}, "PageSize": {strconv.Itoa(pandapePageSize)}}
-		if err := s.http.PostFormJSON(ctx, s.domain.site(board)+"/ListVacancies", form, &resp); err != nil {
+		if err != nil {
 			// An unknown tenant answers 404 with the platform's "A Página de Carreiras desta
 			// empresa não está mais disponível no Pandapé" page; a live one never does.
 			var se *StatusError
@@ -174,26 +189,22 @@ func (s pandape) list(ctx context.Context, board string) ([]pandapeCard, error) 
 			}
 			return nil, fmt.Errorf("pandape: page %d: %w", page, err)
 		}
-		if resp.IsLast == nil || resp.Subtotal == nil {
-			return nil, fmt.Errorf("pandape: page %d carries no isLast/subtotal", page)
-		}
-		if total < 0 {
-			total = *resp.Subtotal
+		if page == 1 {
+			if rows.none {
+				return nil, nil // the career site has no vacancies now
+			}
+			total = rows.total
 			if total > PandapeListingWindow {
 				return nil, fmt.Errorf("pandape: the career site states %d vacancies, past the pager's %d-page window", total, pandapeMaxPages)
 			}
 		}
-		got, err := parsePandapeCards(resp.View)
-		if err != nil {
-			return nil, fmt.Errorf("pandape: page %d: %w", page, err)
-		}
-		for _, c := range got {
+		for _, c := range rows.cards {
 			if !ids[c.ID] {
 				ids[c.ID] = true
 				cards = append(cards, c)
 			}
 		}
-		if *resp.IsLast {
+		if rows.last {
 			// More than the total is fine — a vacancy published mid-walk shifts the pages and
 			// the total was read before it existed. Fewer is a walk that missed some.
 			if len(cards) < total {
@@ -203,10 +214,53 @@ func (s pandape) list(ctx context.Context, board string) ([]pandapeCard, error) 
 		}
 		// The empty-page proof is the RAW card count: a page of already-seen cards (a re-served
 		// page) is not proof that nothing follows it.
-		if len(got) == 0 {
+		if len(rows.cards) == 0 {
 			return nil, fmt.Errorf("pandape: page %d is empty before the last page (%d of %d)", page, len(cards), total)
 		}
 	}
+}
+
+// listPage reads one page of the listing at size vacancies a page.
+func (s pandape) listPage(ctx context.Context, board string, page, size int) (pandapeRows, error) {
+	if err := s.limiter.Wait(ctx); err != nil {
+		return pandapeRows{}, err
+	}
+	var resp pandapePage
+	form := url.Values{"PageNumber": {strconv.Itoa(page)}, "PageSize": {strconv.Itoa(size)}}
+	if err := s.http.PostFormJSON(ctx, s.domain.site(board)+"/ListVacancies", form, &resp); err != nil {
+		return pandapeRows{}, err
+	}
+	cards, err := parsePandapeCards(resp.View)
+	if err != nil {
+		return pandapeRows{}, err
+	}
+	if len(cards) == 0 && resp.IsLast != nil && *resp.IsLast && strings.Contains(resp.View, pandapeNoVacancies) {
+		return pandapeRows{last: true, none: true}, nil
+	}
+	if resp.IsLast == nil || resp.Subtotal == nil {
+		return pandapeRows{}, errors.New("no isLast/subtotal")
+	}
+	return pandapeRows{cards: cards, last: *resp.IsLast, total: *resp.Subtotal}, nil
+}
+
+// listHalves reads the vacancies of one page as two pages of half the size. For minutes at a time
+// the pager answers "no vacancies" for a page in the middle of a listing while it serves the same
+// rows at another page size (page 76 of 327, 2026-12-24), so that answer counts only when both
+// halves repeat it.
+func (s pandape) listHalves(ctx context.Context, board string, page int) (pandapeRows, error) {
+	rows := pandapeRows{last: true, none: true}
+	for n := 2*page - 1; n <= 2*page; n++ {
+		half, err := s.listPage(ctx, board, n, pandapePageSize/2)
+		if err != nil {
+			return pandapeRows{}, err
+		}
+		if half.none {
+			continue
+		}
+		half.cards = append(rows.cards, half.cards...)
+		rows = half
+	}
+	return rows, nil
 }
 
 var pandapeDetailPath = regexp.MustCompile(`^/Detail/(\d+)$`)
@@ -512,70 +566,3 @@ func pandapeLatamEmploymentType(contract, schedule string) string {
 }
 
 var pandapeWeeklyHours = regexp.MustCompile(`^Jornada de (\d+) horas semanales$`)
-
-// pandapeLatamCurrencies is the currency a Latin-American tenant's country pays in and the
-// symbol its cards write it with ("S/ 1,230", "1.000.000 $"). The JobPosting says BRL for
-// every one of them, so the currency is taken from the country, and only when the card's
-// salary carries that country's own symbol, so a posting paying in dollars is never recorded
-// in pesos.
-//
-// monthlyMedian is the median monthly salary_min of that country's open postings, what
-// pandapeLatamSalaryPlausible measures a monthly salary against. Re-measure it when it drifts.
-var pandapeLatamCurrencies = map[string]struct {
-	code, symbol  string
-	monthlyMedian int
-}{
-	"ar": {"ARS", "$", 680_000},
-	"cl": {"CLP", "$", 657_553},
-	"co": {"COP", "$", 1_800_000},
-	"mx": {"MXN", "$", 11_000},
-	"pe": {"PEN", "S/", 1_230},
-	"uy": {"UYU", "$", 30_000},
-}
-
-// pandapeLatamSalaryPlausible reports whether a salary range the employer typed into the
-// career site's form is a figure at all. The form is free: the page writes back whatever was
-// typed, with the portal's one symbol and "(Mensual bruto)", and states no other currency
-// anywhere — so a value that cannot be a wage in that currency is dropped, never re-read as
-// dollars or as an hourly rate, which would be a guess.
-//
-// Two things mark a range as not a figure:
-//
-//   - a bound that is one digit repeated five or more times (11111, 222222, 1111111): the
-//     filler the form's required field gets. A run of nines is not filler (Chile's
-//     "999.999 $ a 1.000.000 $" is "up to a million"), and neither are four digits, since 2222
-//     is a believable sol or peso figure.
-//   - a monthly bound under a twentieth of its country's median. Genuine low ends (part-time
-//     and half-wage postings) sit between a half and a sixth of the median, so a twentieth
-//     leaves a wide margin. Peso inflation only lowers the floor relative to real pay, so a
-//     stale median admits more rather than refusing a real wage.
-//
-// No period but the month has been observed, so no other period has a floor; a country with
-// no measured median is never vouched for.
-func pandapeLatamSalaryPlausible(country, period string, lo, hi int) bool {
-	cur, ok := pandapeLatamCurrencies[country]
-	if !ok || pandapeFillerDigits(lo) || pandapeFillerDigits(hi) {
-		return false
-	}
-	return period != "month" || lo*20 >= cur.monthlyMedian
-}
-
-// pandapeFillerDigits reports a number written as one digit, 1 to 8, repeated five or more
-// times.
-func pandapeFillerDigits(n int) bool {
-	s := strconv.Itoa(n)
-	return len(s) >= 5 && s[0] != '9' && strings.Count(s, s[:1]) == len(s)
-}
-
-func pandapeLatamCurrency(country, cardSalary string) string {
-	cur, ok := pandapeLatamCurrencies[country]
-	if !ok || !strings.Contains(cardSalary, cur.symbol) {
-		return ""
-	}
-	for _, foreign := range []string{"US$", "USD", "U$S"} {
-		if strings.Contains(cardSalary, foreign) {
-			return ""
-		}
-	}
-	return cur.code
-}

@@ -416,6 +416,25 @@ func TestHelloWorkRegistryPacesEachAttemptAndStopsRedirects(t *testing.T) {
 	}
 }
 
+// On the Scrapling tier too, a redirect must not lead to a query string.
+func TestHelloWorkFollowsNoRedirectOnTheTier(t *testing.T) {
+	scraplingEnv(t)
+	registry := map[string]Source{"hellowork": NewHelloWork(nil)}
+	if err := ApplyScraplingEgress(registry); err != nil {
+		t.Fatal(err)
+	}
+	s := registry["hellowork"].(hellowork)
+	const landing = "https://www.hellowork.com/fr-fr/emploi/domaine_informatique.html"
+	var asked []string
+	s.http.(*Client).httpClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		asked = append(asked, r.URL.String())
+		return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {landing + "?p=2"}}, Body: http.NoBody, Request: r}, nil
+	})
+	if _, _, err := s.page(t.Context(), landing); err == nil || !slices.Equal(asked, []string{landing}) {
+		t.Errorf("asked for %v, err = %v; want the landing page alone and its redirect refused", asked, err)
+	}
+}
+
 func TestHelloWorkIsBoardlessAggregatorWithAPostingLifetimeGrace(t *testing.T) {
 	s := NewHelloWork(nil)
 	if _, ok := s.(boardless); !ok {

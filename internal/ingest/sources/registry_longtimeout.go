@@ -91,6 +91,15 @@ func registerLongTimeoutTransports(registry map[string]Source, c HTTPClient) {
 	} else {
 		registry["hireclick"] = NewHireClick(limitedHireClick(longTimeout))
 	}
+	// RU federal open-data aggregator: board-based, sharded per region (board = OKATO code). A page
+	// took 14-29 s in December 2026 whatever its size, past the standard 15s client timeout.
+	// Concurrency-limited: its gov API degrades under the pipeline's board concurrency (500s and
+	// slow reads), so its in-flight requests are capped to a gentle few. See trudvsem.go.
+	if c == nil {
+		registry["trudvsem"] = NewTrudvsem(nil)
+	} else {
+		registry["trudvsem"] = NewTrudvsem(limitedTrudvsemGetter(longTimeout))
+	}
 	// HerKey's posting resource answers in 4-15 s, close enough to the standard 15 s timeout
 	// that a share of every run would time out, so it rides the long-timeout transport, paced
 	// (see herkeyRequestInterval).
@@ -114,6 +123,13 @@ func registerLongTimeoutTransports(registry map[string]Source, c HTTPClient) {
 		registry["ess"] = NewESS(nil)
 	} else {
 		registry["ess"] = NewESS(longTimeout)
+	}
+	// PageUp: board = numeric institution id, one RSS document per career portal with every posting
+	// body inline. See pageup.go.
+	if c == nil {
+		registry["pageup"] = NewPageUp(nil)
+	} else {
+		registry["pageup"] = NewPageUp(NewPageUpClient())
 	}
 	// Workforce Australia: the Australian government's job board. Boardless; the search's
 	// excludeExternal filter keeps the ~8k postings employers placed there (the other ~172k rows
