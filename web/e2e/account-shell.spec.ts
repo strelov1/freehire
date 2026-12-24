@@ -8,8 +8,7 @@ test('mobile account navigation remains available without a CV', async ({ page }
     data: { email: `verify-mobile-${Date.now()}@example.com`, password: 'verify-password-123' },
   });
   expect(registration.ok()).toBe(true);
-  const tour = page.getByRole('dialog', { name: 'Get to know freehire' });
-  await page.addLocatorHandler(tour, () => tour.getByRole('button', { name: 'Close', exact: true }).click());
+  expect((await page.request.post('/api/v1/me/onboarding/complete', { data: {} })).ok()).toBe(true);
   await page.goto('/my/profile/cv-readiness');
   await page.waitForLoadState('networkidle');
   const navigation = page.getByRole('button', { name: /Account sections:/ });
