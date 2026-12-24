@@ -59,10 +59,6 @@ var scraplingProviders = map[string]scraplingProvider{
 		plain := NewClient()
 		return NewClinch(plain, pacedHTMLGetter(clinchDetailHTTP{plain: plain, migrated: f}, clinchRequestInterval, clinchRequestBurst))
 	}},
-	// Only North Memorial's custom PageUp host needs this lane; canonical tenants stay direct.
-	"pageup": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
-		return NewPageUp(pageupCustomHTTP{plain: NewClient(), custom: f})
-	}},
 	// Direct HTTP returned 498; browser listing pages and vacancy details passed.
 	"rwb": {scraplingRoute{mode: scraplingfetch.ModeBrowser, proxy: false}, func(f *Client) Source {
 		return NewRWB(f)

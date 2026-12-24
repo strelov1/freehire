@@ -535,7 +535,10 @@ func (c *Client) do(ctx context.Context, r request) error {
 			continue // server error — transient
 		default:
 			resp.Body.Close()
-			lastErr = &StatusError{Method: r.method, Code: resp.StatusCode, URL: r.url, Challenge: challenge}
+			lastErr = &StatusError{
+				Method: r.method, Code: resp.StatusCode, URL: r.url, Challenge: challenge,
+				Location: redirectTarget(resp),
+			}
 			// A 403 or a challenge is final on this IP but not necessarily on another: it is the
 			// shape an edge uses to turn away an address it has judged, which is the one refusal
 			// a different egress can fix. So it retries once through the fallback when there is
@@ -548,6 +551,18 @@ func (c *Client) do(ctx context.Context, r request) error {
 		}
 	}
 	return fmt.Errorf("sources: %s %s failed after %d attempts: %w", r.method, r.url, c.maxRetries+1, lastErr)
+}
+
+// redirectTarget is the absolute URL resp redirects to, or "" when it is no redirect or names none.
+func redirectTarget(resp *http.Response) string {
+	if resp.StatusCode/100 != 3 {
+		return ""
+	}
+	to, err := resp.Location()
+	if err != nil {
+		return ""
+	}
+	return to.String()
 }
 
 // switchToRefusalEgress points client at the fallback transport for the remaining attempts,

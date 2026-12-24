@@ -66,10 +66,14 @@ func ParseDate(s string) *time.Time { return ParseLayout("2006-01-02", s) }
 // would be read as offset 0, acceptable for an approximate posted_at.
 func ParseSpaceTime(s string) *time.Time { return ParseLayout("2006-01-02 15:04:05 MST", s) }
 
-// ParsePubDate parses an RSS <pubDate>, an RFC1123 timestamp with or without a numeric zone
-// offset. Shared by the RSS-feed adapters (trakstar, earcu, likeit).
+// ParsePubDate parses an RSS <pubDate>, an RFC1123 timestamp with a numeric offset, a zone name,
+// or the bare "Z" .NET's feed writer uses for UTC, which time.RFC1123 does not accept. Shared by
+// the RSS-feed adapters (trakstar, earcu, likeit, pageup).
 func ParsePubDate(s string) *time.Time {
 	if t := ParseLayout(time.RFC1123Z, s); t != nil {
+		return t
+	}
+	if t := ParseLayout("Mon, 02 Jan 2006 15:04:05 Z", s); t != nil {
 		return t
 	}
 	return ParseLayout(time.RFC1123, s)

@@ -175,6 +175,18 @@ SELECT COALESCE((SELECT u.id FROM up u WHERE u.duplicate_of IS NULL LIMIT 1), 0)
 -- collapsed role. Each copy keeps its own location and apply URL, so a seeker picks their city;
 -- the owner itself is included (it is one of the openings). Ordered by location.
 --
+-- At most member_cap openings are read. A retail employer folds thousands of per-store postings
+-- under one canon, and reading them all to sort and count one page ran into the statement
+-- timeout. The walk stops itself because nothing sorts or aggregates between the recursion and
+-- the LIMIT in walked: Postgres evaluates a recursive CTE only as far as its reader fetches, so
+-- an ORDER BY, a count or a join added inside that LIMIT would bring the whole walk back. It
+-- reads one opening past the cap to learn that there is more. Then `capped` is true on every
+-- row, total is the cap (a lower bound), and the pages cover the openings read, ordered by
+-- location, not the first locations of the whole group; that is the one way this list omits a
+-- city the closure below claims in search. Only a `listed` member takes a place under the cap,
+-- so a closed owner or a private member changes neither the total nor `capped`. Passing over
+-- one still costs its heap read.
+--
 -- Membership is the DUPLICATE CLOSURE, not a shared role_fingerprint, and it is deliberately
 -- the same closure DuplicateClosureGeoAll unions geography over. The two must not disagree: a
 -- posting whose city the canon claims in search but whose row this list omits is a location a
@@ -193,42 +205,44 @@ SELECT COALESCE((SELECT u.id FROM up u WHERE u.duplicate_of IS NULL LIMIT 1), 0)
 -- a marker cycle simply resolves to no owner and lists nothing.
 --
 -- The upward walk does not test closed_at. An anchor pointing at a closed parent still resolves
--- through it to the open owner, so the closed row costs the group nothing; the final filter is
--- what keeps closed rows out of the OUTPUT. That makes this list broader than search in one
+-- through it to the open owner, so the closed row costs the group nothing; `listed` is what
+-- keeps closed rows out of the OUTPUT. That makes this list broader than search in one
 -- direction only — it can show an open posting search does not — which is the safe direction:
 -- listing a posting a candidate can apply to is never a leak, and hiding one is the complaint.
 --
--- AND NOT j.is_private excludes the jd-tailor-intake private-job path: without it, a private
+-- NOT is_private in `listed` excludes the jd-tailor-intake private-job path: without it, a private
 -- job inside the same closure would surface (slug, location, url) to anyone browsing that
 -- PUBLIC job's copies — a listing leak, not merely "you'd need the direct link", which is what
 -- never indexing/listing it is for.
 WITH RECURSIVE up AS (
-    SELECT a.id, a.duplicate_of, 0 AS depth
+    SELECT a.id, a.duplicate_of, a.closed_at IS NULL AND NOT a.is_private AS listed, 0 AS depth
     FROM jobs a
     WHERE a.id = sqlc.arg(job_id)
     UNION ALL
-    SELECT p.id, p.duplicate_of, u.depth + 1
+    SELECT p.id, p.duplicate_of, p.closed_at IS NULL AND NOT p.is_private, u.depth + 1
     FROM up u
     JOIN jobs p ON p.id = u.duplicate_of
     WHERE u.depth < 8
 ),
 owner AS (
-    SELECT id FROM up WHERE duplicate_of IS NULL LIMIT 1
+    SELECT id, listed FROM up WHERE duplicate_of IS NULL LIMIT 1
 ),
 member AS (
-    SELECT o.id AS member_id, 0 AS depth FROM owner o
+    SELECT o.id AS member_id, o.listed, 0 AS depth FROM owner o
     UNION ALL
-    SELECT c.id, m.depth + 1
+    SELECT c.id, NOT c.is_private, m.depth + 1
     FROM member m
     JOIN jobs c ON c.duplicate_of = m.member_id
     WHERE c.closed_at IS NULL AND m.depth < 8
+),
+walked AS (
+    SELECT member_id FROM member WHERE listed LIMIT sqlc.arg(member_cap)::int + 1
 )
 SELECT j.public_slug, j.source, j.external_id, j.location, COALESCE(NULLIF(j.application_url, ''), j.url)::text AS url, j.posted_at,
-    COUNT(*) OVER()::bigint AS total
-FROM member m
+    COUNT(*) OVER()::bigint AS total,
+    ((SELECT COUNT(*) FROM walked) > sqlc.arg(member_cap)::int)::boolean AS capped
+FROM (SELECT member_id FROM walked LIMIT sqlc.arg(member_cap)::int) m
 JOIN jobs j ON j.id = m.member_id
-WHERE j.closed_at IS NULL
-  AND NOT j.is_private
 ORDER BY j.location, j.id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 

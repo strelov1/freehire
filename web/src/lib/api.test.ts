@@ -257,3 +257,11 @@ describe('timezone adoption', () => {
     expect(JSON.parse(String(seen.init?.body))).toEqual({ timezone: 'Europe/Berlin', only_if_unset: false });
   });
 });
+
+it.each([
+  [{ total: 4 }, false],
+  [{ total: 1000, total_capped: true }, true],
+])('reads whether a copies total is a lower bound from meta %o', async (meta, totalCapped) => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [], meta }));
+  expect(await createApi(fetcher).getJobCopies('a', 10)).toEqual({ copies: [], total: meta.total, totalCapped });
+});
