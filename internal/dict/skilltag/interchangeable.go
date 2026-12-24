@@ -165,3 +165,18 @@ var surfaceIndex, proseDisplays = func() (map[string][]surfaceVariant, map[strin
 func ProseSurfaces(canonical string) []string {
 	return proseDisplays[canonical]
 }
+
+// Spellings returns the names a search may use for canonical: its label, then the curated
+// spellings of the same skill, which can repeat the label. Aliases would be too wide: "spring
+// boot" resolves to spring, but a posting that asks for Spring must not be found as Spring Boot.
+// "TS" is left out: it also reads as a Top Secret clearance ("TS/SCI"), and hardly anyone
+// searches for it.
+func Spellings(canonical string) []string {
+	names := []string{Label(canonical)}
+	for _, s := range interchangeableSurfaces[canonical] {
+		if s != "TS" {
+			names = append(names, s)
+		}
+	}
+	return names
+}
