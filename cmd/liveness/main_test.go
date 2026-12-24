@@ -37,6 +37,9 @@ var probedButWithheld = map[string]string{
 	"betterteam":     "the probe's backlog is days deep",
 	"hellowork":      "a bounded probe must verify jobs omitted by partial landing pages",
 	"dice":           "keep the 31-day unseen window while the bounded probe samples the backlog",
+	// Expired pages piled up behind a ten-item feed, so grant the marker once they are closed.
+	"nodesk":             "the probe has not yet worked off the expired backlog",
+	"cryptocurrencyjobs": "the probe has not yet worked off the expired backlog",
 }
 
 // A source this worker probes is usually one whose crawl cannot re-list every live posting, so

@@ -115,12 +115,12 @@ const expiryWindow = 45 * 24 * time.Hour
 // drops an employer's company from the sweep scope when it leaves the feed; torre's
 // sitemap still names some closed postings; jobtech is never swept, it closes from its
 // change feed, and a removal missed inside the feed's 72h window is never resent.
-var probeDespiteRegistered = []string{"himalayas", "echojobs", "jobicy", "remoteok", "hh", "empregos", "djinni", "4dayweek", "torre", "arbeitnow", "jobtech", "instaffo", "remotedotcom", "thehub", "reed", "arbeitsagentur", "xing", "gradcracker", "engage", "betterteam", "linkedin", "hellowork", "dice", "cerulean"}
+var probeDespiteRegistered = []string{"himalayas", "echojobs", "jobicy", "remoteok", "hh", "empregos", "djinni", "4dayweek", "torre", "arbeitnow", "jobtech", "instaffo", "remotedotcom", "thehub", "reed", "arbeitsagentur", "xing", "gradcracker", "engage", "betterteam", "linkedin", "hellowork", "dice", "cerulean", "nodesk", "cryptocurrencyjobs"}
 
 // probeDespiteRegisteredGET is the probeDespiteRegistered subset verified by the plain
 // GET-then-Classify probe. Every other member needs its own evidence path, decided case by
 // case: there is no generic per-source plugin, since a GET is not guaranteed to work.
-var probeDespiteRegisteredGET = []string{"jobicy", "remoteok", "empregos"}
+var probeDespiteRegisteredGET = []string{"jobicy", "remoteok", "empregos", "nodesk", "cryptocurrencyjobs"}
 
 // pacedPasses are the probeDespiteRegistered members probed one request at a time rather than
 // on the fan-out: each meters the host the crawl reads it from (see paced.go), and each reads
