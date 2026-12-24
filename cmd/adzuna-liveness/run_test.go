@@ -86,6 +86,16 @@ func TestRunStopsAndFailsWhenTheSourceAnswersNothing(t *testing.T) {
 	}
 }
 
+// A sample too small to reach maxSilent is still a source that answered nothing.
+func TestRunFailsOnASmallSampleLeftUnanswered(t *testing.T) {
+	refuse := func(context.Context, string) (int, string, error) { return 403, "", nil }
+	for n, want := range map[int]int{0: 0, 1: 1, maxSilent - 1: 1, maxSilent: 1} {
+		if failed := unpaced().run(t.Context(), &fakeStore{n: n}, refuse, 200); failed != want {
+			t.Errorf("run() over %d refused probes = %d failures, want %d", n, failed, want)
+		}
+	}
+}
+
 func TestRunGoesOnWhileTheSourceStillAnswers(t *testing.T) {
 	st := &fakeStore{n: 200}
 	asked := 0

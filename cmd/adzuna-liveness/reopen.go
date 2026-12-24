@@ -16,8 +16,13 @@ import (
 	"github.com/strelov1/freehire/internal/platform/worker"
 )
 
-// repairPage is how many closed postings a repair reads from the database at once.
-const repairPage = 500
+const (
+	// repairAttempts is how often a repair asks about one posting. It is more than a run's, which
+	// samples a posting left unanswered again later, while a repair passes each one once.
+	repairAttempts = 3
+	// repairLogEvery is how many postings a repair takes between two progress lines.
+	repairLogEvery = 500
+)
 
 // repair reopens adzuna postings that were closed without evidence:
 //
@@ -65,40 +70,57 @@ func (r repair) provedGone(pageURL string) bool {
 }
 
 func (r repair) run(ctx context.Context, pool *pgxpool.Pool, get getter) int {
+	did := repairTally{resume: r.beforeID}
+	err := r.scan(ctx, pool, get, &did)
+	log.Printf("adzuna-liveness: reopen %s: %s", r.reason, did)
+	if err != nil {
+		log.Printf("adzuna-liveness: reopen %s stopped: %v", r.reason, err)
+		return 1
+	}
+	return 0
+}
+
+// scan takes the closed postings one at a time, because a repair runs for hours: a company blocked
+// or a posting moderated in the meantime must be seen before its turn comes.
+func (r repair) scan(ctx context.Context, pool *pgxpool.Pool, get getter, did *repairTally) error {
 	queries := db.New(pool)
 	pace := rate.NewLimiter(rate.Every(r.route.interval), 1)
-	var did repairTally
-	// resume trails before by the postings still waiting for an answer, so a run the source cut
-	// short asks about them again.
-	before, resume := r.beforeID, r.beforeID
-	for {
-		jobs, err := queries.ListClosedJobsByReason(ctx, db.ListClosedJobsByReasonParams{
-			Source: r.route.source, ClosedReason: r.reason, FromID: r.fromID, BeforeID: before, MaxRows: repairPage,
+	before := r.beforeID
+	for taken := 1; ; taken++ {
+		next, err := queries.ListClosedJobsByReason(ctx, db.ListClosedJobsByReasonParams{
+			Source: r.route.source, ClosedReason: r.reason, FromID: r.fromID, BeforeID: before, MaxRows: 1,
 		})
-		for _, j := range jobs {
-			if err = r.recheck(ctx, pool, pace, get, j, &did); err != nil {
-				break
-			}
-			before = j.ID
-			if did.silent == 0 {
-				resume = before
-			}
-		}
-		log.Printf("adzuna-liveness: reopen %s: reopened=%d gone=%d unanswered=%d, resume with -before-id=%d",
-			r.reason, did.reopened, did.gone, did.unanswered, resume)
 		if err != nil {
-			log.Printf("adzuna-liveness: reopen %s stopped: %v", r.reason, err)
-			return 1
+			return err
 		}
-		if len(jobs) < repairPage {
-			return 0
+		if len(next) == 0 {
+			return nil
+		}
+		if err := r.recheck(ctx, pool, pace, get, next[0], did); err != nil {
+			return err
+		}
+		before = next[0].ID
+		if did.silent == 0 {
+			did.resume = before
+		}
+		if taken%repairLogEvery == 0 {
+			log.Printf("adzuna-liveness: reopen %s: %s", r.reason, did)
 		}
 	}
 }
 
-// repairTally counts what a repair did; silent is how many probes in a row went unanswered.
+// repairTally counts what a repair did; silent is how many postings in a row went unanswered.
 type repairTally struct {
-	reopened, gone, unanswered, silent int
+	reopened, closed, unanswered, silent int
+	// resume is the id a repair cut short goes on from. It stays above the postings a refusing
+	// source left unanswered in a row, so they are asked about again, but not above one unanswered
+	// among answered ones: that would repeat hours of probes for a single posting.
+	resume int64
+}
+
+func (t repairTally) String() string {
+	return fmt.Sprintf("reopened=%d still closed=%d unanswered=%d, resume with -before-id=%d",
+		t.reopened, t.closed, t.unanswered, t.resume)
 }
 
 // recheck asks about one closed posting and reopens it when its own page calls it live. An error
@@ -111,7 +133,7 @@ func (r repair) recheck(ctx context.Context, pool *pgxpool.Pool, pace *rate.Limi
 	if err := pace.Wait(ctx); err != nil {
 		return err
 	}
-	verdict, _, _ := probe(ctx, get, pageURL, r.route.attempts)
+	verdict, _, _ := probe(ctx, get, pageURL, repairAttempts)
 	if verdict == liveness.Uncertain {
 		did.unanswered++
 		did.silent++
@@ -122,12 +144,17 @@ func (r repair) recheck(ctx context.Context, pool *pgxpool.Pool, pace *rate.Limi
 	}
 	did.silent = 0
 	if verdict == liveness.Expired {
-		did.gone++
+		did.closed++
 		return nil
 	}
-	if _, err := rederive.Reopen(ctx, pool, db.TouchJobParams{Source: r.route.source, ExternalID: j.ExternalID}); err != nil {
+	touched, err := rederive.Reopen(ctx, pool, db.TouchJobParams{Source: r.route.source, ExternalID: j.ExternalID})
+	if err != nil {
 		return fmt.Errorf("reopen %s: %w", j.PublicSlug, err)
 	}
-	did.reopened++
+	if touched.Reopened {
+		did.reopened++
+	} else {
+		did.closed++ // its stored application deadline has passed
+	}
 	return nil
 }

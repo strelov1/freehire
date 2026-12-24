@@ -4,7 +4,9 @@ package main
 
 import (
 	"context"
+	"log"
 	"math"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -16,23 +18,31 @@ import (
 func TestRepairReopensOnlyWhatIsLiveOnItsOwnPage(t *testing.T) {
 	ctx := t.Context()
 	pool := testdb.Pool(t)
-	seed := []struct{ id, url, company, reason string }{
-		{"101", "https://www.adzuna.de/details/101?utm_medium=api", "acme", "probe_expired"},
-		{"102", "https://www.adzuna.co.uk/jobs/land/ad/102?utm_medium=api", "acme", "probe_expired"},
-		{"103", "https://www.adzuna.com/details/103?utm_medium=api", "acme", "probe_expired"},
-		{"104", "https://www.adzuna.de/details/104?utm_medium=api", "blocked-co", "probe_expired"},
-		{"105", "https://www.adzuna.com/details/105?utm_medium=api", "acme", "unseen"},
+	seed := []struct {
+		id, url, company, reason string
+		deadline                 any
+	}{
+		{"101", "https://www.adzuna.de/details/101?utm_medium=api", "acme", "probe_expired", nil},
+		{"102", "https://www.adzuna.co.uk/jobs/land/ad/102?utm_medium=api", "acme", "probe_expired", nil},
+		{"103", "https://www.adzuna.com/details/103?utm_medium=api", "acme", "probe_expired", nil},
+		{"104", "https://www.adzuna.de/details/104?utm_medium=api", "blocked-co", "probe_expired", nil},
+		{"105", "https://www.adzuna.com/details/105?utm_medium=api", "acme", "unseen", nil},
+		{"106", "https://www.adzuna.de/details/106?utm_medium=api", "blocked-later", "probe_expired", nil},
+		{"107", "https://www.adzuna.de/details/107?utm_medium=api", "acme", "probe_expired", "2020-01-01"},
 	}
 	for _, s := range seed {
-		if _, err := pool.Exec(ctx, `INSERT INTO jobs (source, external_id, url, title, public_slug, company, company_slug, closed_at, closed_reason)
-			VALUES ('adzuna', 'it-jobs:' || $1, $2, 'Backend Engineer', 'adz-' || $1, $3, $3, now(), $4)`,
-			s.id, s.url, s.company, s.reason); err != nil {
+		if _, err := pool.Exec(ctx, `INSERT INTO jobs (source, external_id, url, title, public_slug, company, company_slug, closed_at, closed_reason, application_deadline)
+			VALUES ('adzuna', 'it-jobs:' || $1, $2, 'Backend Engineer', 'adz-' || $1, $3, $3, now(), $4, $5::text::date)`,
+			s.id, s.url, s.company, s.reason, s.deadline); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO ingest_company_blocklist (company_slug, reason) VALUES ('blocked-co', 'fraud')`); err != nil {
-		t.Fatal(err)
+	block := func(company string) {
+		if _, err := pool.Exec(ctx, `INSERT INTO ingest_company_blocklist (company_slug, reason) VALUES ($1, 'fraud')`, company); err != nil {
+			t.Fatal(err)
+		}
 	}
+	block("blocked-co")
 	if _, err := pool.Exec(ctx, `UPDATE job_activity SET last_seen_at = now() - interval '30 days', liveness_strikes = 1`); err != nil {
 		t.Fatal(err)
 	}
@@ -41,17 +51,26 @@ func TestRepairReopensOnlyWhatIsLiveOnItsOwnPage(t *testing.T) {
 	get := func(_ context.Context, pageURL string) (int, string, error) {
 		page, _, _ := strings.Cut(pageURL, "?")
 		asked = append(asked, page)
-		if strings.HasSuffix(page, "/102") {
+		switch {
+		case strings.HasSuffix(page, "/107"):
+			block("blocked-later")
+		case strings.HasSuffix(page, "/102"):
 			return 410, "", nil
 		}
 		return 200, "JobPosting", nil
 	}
+	var out strings.Builder
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	fix := repair{route: unpaced(), reason: "probe_expired", fromID: 1, beforeID: math.MaxInt64}
 	if code := fix.run(ctx, pool, get); code != 0 {
 		t.Fatalf("run() = %d, want 0", code)
 	}
-	if want := []string{"https://www.adzuna.co.uk/jobs/details/102", "https://www.adzuna.de/details/101"}; !slices.Equal(asked, want) {
-		t.Errorf("asked %v, want %v: newest first, no verdict already read on its own page, no blocked company", asked, want)
+	if want := []string{"https://www.adzuna.de/details/107", "https://www.adzuna.co.uk/jobs/details/102", "https://www.adzuna.de/details/101"}; !slices.Equal(asked, want) {
+		t.Errorf("asked %v, want %v: newest first, no verdict already read on its own page, no company blocked by then", asked, want)
+	}
+	if want := "reopened=1 still closed=2 unanswered=0"; !strings.Contains(out.String(), want) {
+		t.Errorf("log = %q, want %q: a live posting past its own deadline stays closed", out.String(), want)
 	}
 
 	rows, err := pool.Query(ctx, `SELECT j.public_slug FROM jobs j JOIN job_activity a ON a.job_id = j.id

@@ -221,9 +221,9 @@ func (r route) run(ctx context.Context, queries store, get getter, maxRows int32
 		st.probed, st.closed, st.live, st.unanswered, st.failed)
 	if st.silent >= maxSilent {
 		log.Printf("%s-liveness: stopped after %d probes in a row went unanswered", r.source, st.silent)
-		if st.closed+st.live == 0 {
-			st.failed++
-		}
+	}
+	if st.probed > 0 && st.probed == st.unanswered {
+		st.failed++
 	}
 	return st.failed
 }
