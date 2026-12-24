@@ -64,6 +64,7 @@ func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources
 	// An emptyBoardListing provider's adapter answers an emptied board distinguishably from a
 	// failed fetch, so a finished board that listed nothing joins its board scope too.
 	emptyBoardListing := sources.EmptyBoardListingProviders(registry)
+	failed += closePastMaxUnseen(ctx, queries, sources.MaxUnseenWindows(registry), runStats, now)
 	for _, provider := range sweeppolicy.SweepableProviders(runStats) {
 		if sweepExempt[provider] {
 			continue
@@ -111,6 +112,26 @@ func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources
 			if boardFailed > 0 {
 				failed++
 			}
+		}
+	}
+	return failed
+}
+
+// closePastMaxUnseen closes the postings a source's terms no longer allow to be shown
+// (sources.MaxUnseenWindows). It runs for every provider of the run whatever its outcome: a failed
+// or cooled crawl is the case it exists for. It returns how many providers' closes failed.
+func closePastMaxUnseen(ctx context.Context, queries *db.Queries, windows map[string]time.Duration, runStats pipeline.RunStats, now time.Time) (failed int) {
+	for provider, window := range windows {
+		if _, ran := runStats[provider]; !ran {
+			continue
+		}
+		closed, skipped, err := sweepProvider(ctx, queries, provider, pgconv.Instant(now.Add(-window)), nil, nil, true)
+		if err != nil || skipped > 0 {
+			failed++
+			log.Printf("close %s jobs not refreshed for %s: skipped %d: %v", provider, window, skipped, err)
+		}
+		if closed > 0 {
+			log.Printf("closed %d %s jobs not refreshed for %s", closed, provider, window)
 		}
 	}
 	return failed

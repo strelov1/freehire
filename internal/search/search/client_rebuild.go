@@ -23,6 +23,27 @@ type Rebuild struct {
 	tasks      []int64
 }
 
+// RebuildSizes reads the two sizes that decide whether a full rebuild of the jobs index fits on the disk. live is
+// what the live index uses, not counting the free pages in its file: about the data the rebuild writes a second
+// time. leftover is the file of a rebuild index a killed run left behind. Each is zero while there is no such index.
+func (c *Client) RebuildSizes(ctx context.Context) (live, leftover uint64, err error) {
+	stats, err := c.manager.GetStats(ctx, nil)
+	if err != nil {
+		return 0, 0, fmt.Errorf("search: stats: %w", err)
+	}
+	if index, ok := stats.Indexes[facetIndexUID]; ok {
+		used, ok := index.UsedIndexSize.(float64)
+		if !ok {
+			return 0, 0, fmt.Errorf("search: stats of %s carry no usedIndexSize (got %v)", facetIndexUID, index.UsedIndexSize)
+		}
+		live = uint64(used)
+	}
+	if file, ok := stats.Indexes[facetRebuildUID].IndexSize.(float64); ok {
+		leftover = uint64(file)
+	}
+	return live, leftover, nil
+}
+
 // NewFacetRebuild starts a full rebuild of the facet/keyword production index.
 func (c *Client) NewFacetRebuild() *Rebuild {
 	return &Rebuild{c: c, liveUID: facetIndexUID, rebuildUID: facetRebuildUID, settings: facetSettings()}

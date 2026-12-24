@@ -12,7 +12,7 @@ import (
 // their own (a cookie session, a long timeout, a TLS fingerprint). It follows All's rule: on the
 // taxonomy path (c == nil) every provider registers, transport-free.
 func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
-	// usajobs, reed, whatjobs, adzuna, careerjet, jooble and arc are the keyed sources: each needs a credential read from
+	// usajobs, reed, whatjobs, adzuna, careerjet, jooble, wantapply and arc are the keyed sources: each needs a credential read from
 	// the environment, never from a board file. The credential gates the CRAWL registry only — a
 	// host without it must not register a provider whose every board would fail to authenticate,
 	// so its board file fails config validation before a request goes out. The taxonomy path
@@ -59,6 +59,10 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// sees US listings only). The key is a URL path segment, so the adapter redacts it from errors.
 	if key := os.Getenv("JOOBLE_API_KEY"); c == nil || key != "" {
 		registry["jooble"] = aggregators.NewJooble(c, key)
+	}
+	// WantApply issues the key to freehire as a feed partner; it expires and is replaced by hand.
+	if key := os.Getenv("WANTAPPLY_API_KEY"); c == nil || key != "" {
+		registry["wantapply"] = aggregators.NewWantapply(withoutRedirects(c), key)
 	}
 	// whatjobs' credential is a publisher id rather than an API key, and it is per-country — one
 	// account per market, each under its own provider name (whatjobsMarkets). Rather than one

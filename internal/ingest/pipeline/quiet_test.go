@@ -387,3 +387,34 @@ func TestCompleteListingFingerprintSkipsIndeed(t *testing.T) {
 		t.Error("greenhouse fingerprint is empty, want one")
 	}
 }
+
+type maxUnseenSource struct{ fakeSource }
+
+func (maxUnseenSource) MaxUnseen() time.Duration { return 30 * time.Minute }
+
+// The shortest quiet pause outlasts such a source's limit, so an unchanged listing must not
+// pause it: the sweep would then close every posting it has.
+func TestRunNeverQuietsASourceThatLimitsUnseen(t *testing.T) {
+	src := maxUnseenSource{fakeSource{provider: "partner", jobs: []sources.Job{{ExternalID: "1", Title: "Engineer", URL: "https://example.com/1", Company: "Acme"}}}}
+	health := &fakeHealth{cooldowns: map[string]time.Time{}}
+	r := Runner{Registry: registry(src), Store: &fakeStore{}, BoardHealth: health}
+	stats, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "partner", Board: "b"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stats.Total(); got.Ingested != 1 || got.Failed != 0 {
+		t.Fatalf("stats = %+v, want one clean ingest", got)
+	}
+	if got := health.fingerprints["partner/b/"]; len(got) != 1 || got[0] != "" {
+		t.Errorf("fingerprints = %q, want one empty", got)
+	}
+}
+
+func TestRunStatsLaunchedKeepsAnExistingEntry(t *testing.T) {
+	rs := RunStats{"a": {Ingested: 2}}
+	rs.Launched("a")
+	rs.Launched("b")
+	if _, ok := rs["b"]; !ok || rs["a"].Ingested != 2 {
+		t.Errorf("stats = %+v, want a kept and an empty b", rs)
+	}
+}
