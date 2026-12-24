@@ -2,68 +2,68 @@
 
 ## Purpose
 
-Collect original WantApply vacancies from the independent global and Cyprus catalogues,
-using the public listing the website itself reads.
+Collect WantApply vacancies from its partner job feed, within the terms the feed sets.
 
 ## Requirements
 
-### Requirement: Independent regional catalogues
+### Requirement: Partner feed only
 
-The `wantapply` source SHALL read `https://wantapply.com/api/jobs` with
-`filters={"domain":"tech"}`. The `wantapply-cy` source SHALL read
-`https://wantapply.cy/api/jobs` with `filters={"jobLocations":["CYP"]}`.
-Both are boardless multi-employer sources. A transport failure SHALL NOT switch domains.
-The global source uses the Scrapling browser in production; Cyprus retains proxy egress.
+The `wantapply` source SHALL read `https://api.wantapply.com/api/v1/integrations/jobs` with the
+key from `WANTAPPLY_API_KEY` in the `x-api-key` header, and SHALL NOT request WantApply's
+websites. It SHALL be registered for crawling only when the key is set. The feed covers the global
+and Cyprus sites, so no separate Cyprus source exists.
 
-#### Scenario: Preserve published identity
+#### Scenario: No key
 
-- **WHEN** either listing returns `url="backend-at-acme"`
-- **THEN** its adapter yields `ExternalID="backend-at-acme"` and that source's own domain URL
-- **AND** it does not replace the existing slug identity with the API's UUID
+- **WHEN** `WANTAPPLY_API_KEY` is unset
+- **THEN** the crawl registry omits `wantapply` and the taxonomy registry still classifies it as an aggregator
 
-### Requirement: Complete, bounded pagination
+### Requirement: Complete feed or failure
 
-The adapter SHALL request pages of 50, the frontend's actual maximum, and follow
-`hasNextPage`. A crawl SHALL succeed only after observing an explicit collection,
-explicit pagination metadata, a stable nonnegative `total`, and exactly that many
-unique usable published vacancies. A missing collection, request failure, repeated
-posting, changed total, count mismatch, empty nonterminal page, or page ceiling SHALL
-fail the crawl without returning a partial catalogue.
+A crawl SHALL succeed only after reading pages of schema version 1 up to a null `nextCursor`, with
+job ids rising across the whole walk and every cursor equal to the last id of its page. Any other
+answer, a missing `nextCursor`, a redirect, a failed request, an unusable job or a repeated posting SHALL fail the crawl without
+returning a partial feed.
 
 #### Scenario: A later page fails
 
 - **WHEN** a later request fails after an earlier page was read
-- **THEN** Fetch returns an error and no partial jobs, preventing a source-wide close
+- **THEN** Fetch returns an error and no jobs
 
-#### Scenario: A verified empty catalogue
+### Requirement: Published identity
 
-- **WHEN** the API returns `data=[]`, `hasNextPage=false`, and `total=0`
-- **THEN** Fetch succeeds with an empty result
+A posting SHALL be identified by the slug of its `wantapplyUrl`, and Apply SHALL open that exact
+URL without added parameters.
 
-### Requirement: Inline posting content
+#### Scenario: A posting stored before the feed
 
-The adapter SHALL read sanitized rich descriptions, employer names, publication timestamps (creation time as fallback),
-expiration dates, structured country codes, remote/workplace types, and employment types
-from the listing. Employer names use the company profile name, falling back to the posting's company-name field. It SHALL refresh
-all listed bodies each pass without an individual HTML request or a seen-set hydration gate.
+- **WHEN** the feed lists `https://wantapply.com/backend-at-acme`
+- **THEN** its `ExternalID` is `backend-at-acme`, the identity the site crawl stored it under
 
-#### Scenario: An employer edits a description
+### Requirement: Summary instead of a description
 
-- **WHEN** the next listing contains an edited description for an existing slug
-- **THEN** the pipeline receives the new body under the same posting identity
+The body SHALL be the feed's `summary` and salary text, escaped as plain text. A posting without a
+summary SHALL carry a pointer to WantApply rather than an empty body, so that no stored full
+description survives.
 
-### Requirement: Original postings survive company coverage
+#### Scenario: No summary
 
-Both sources SHALL retain original postings even when another source has an open vacancy
-at the same employer. Posting-level deduplication SHALL still apply.
+- **WHEN** the feed answers `summary: null` for a stored posting
+- **THEN** the stored description is replaced by the pointer and the posting stays visible
 
-#### Scenario: Another vacancy does not establish duplication
+### Requirement: Removal and staleness
 
-- **WHEN** WantApply publishes a Backend Engineer vacancy and another source covers the employer
-- **THEN** the pipeline saves the vacancy rather than discarding it by company coverage
+A posting absent from a complete refresh SHALL close in that run. When no refresh has succeeded for
+30 minutes, the next run SHALL close every posting of the source even if it failed, so that nothing
+is shown past the hour the feed allows. A posting the feed lists again SHALL reopen.
+An unchanged feed SHALL NOT put the source on the quiet-board pause, which would outlast that limit.
 
-### Requirement: Verified source-wide unseen sweep
+#### Scenario: The feed is down
 
-Both adapters SHALL carry the full-catalogue capability because incomplete reads fail.
-A vacancy absent from a complete published listing SHALL age out through the ordinary
-source-wide unseen sweep. Neither source is self-closing.
+- **WHEN** crawls keep failing for an hour
+- **THEN** the source's open postings are closed, and the next successful crawl reopens them
+
+#### Scenario: The feed does not change
+
+- **WHEN** consecutive crawls read the same postings
+- **THEN** every scheduled run still refreshes them and none is closed

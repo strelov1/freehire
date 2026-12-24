@@ -8,9 +8,14 @@ type Reindex struct {
 	// MeiliDataDir is the path the disk guard measures free space on. It must be the volume
 	// Meilisearch stores its indexes under.
 	MeiliDataDir string
+	// MeiliNodeExporterURL is the metrics address of the node_exporter on the host Meilisearch runs
+	// on (MEILI_NODE_EXPORTER_URL), for when that is not this host: MeiliDataDir is then a path over
+	// there, and its free space is read from the exporter. A rebuild that cannot read it is refused.
+	MeiliNodeExporterURL string
 	// MinFreeGB is the minimum free space (GiB) on MeiliDataDir before a swap-rebuild may start.
-	// A rebuild transiently holds a second copy of the index; below the floor the reindex refuses
-	// rather than risk a disk-full outage. 0 disables the guard.
+	// A rebuild transiently holds a second copy of the index, so the guard also asks for room for
+	// that copy; short of either, the reindex refuses rather than risk a disk-full outage. 0
+	// disables the guard.
 	MinFreeGB int
 	// Dedup runs the three duplicate-marker passes (role clusters, aggregator suppression, fuzzy
 	// collapse) before the index rebuild. Off by default: the passes are slow enough to hit the unit
@@ -35,11 +40,12 @@ type Reindex struct {
 // at the cmd/reindex call site, so this never fails.
 func LoadReindex() Reindex {
 	r := Reindex{
-		MeiliDataDir: env("MEILI_DATA_DIR", "/var/lib/freehire/meili"),
-		MinFreeGB:    envInt("REINDEX_MIN_FREE_GB", 70),
-		Dedup:        envBool("REINDEX_DEDUP", false),
-		DedupOnly:    envBool("REINDEX_DEDUP_ONLY", false),
-		DedupBudget:  envDuration("REINDEX_DEDUP_BUDGET", 3*time.Hour+40*time.Minute),
+		MeiliDataDir:         env("MEILI_DATA_DIR", "/var/lib/freehire/meili"),
+		MeiliNodeExporterURL: env("MEILI_NODE_EXPORTER_URL", ""),
+		MinFreeGB:            envInt("REINDEX_MIN_FREE_GB", 70),
+		Dedup:                envBool("REINDEX_DEDUP", false),
+		DedupOnly:            envBool("REINDEX_DEDUP_ONLY", false),
+		DedupBudget:          envDuration("REINDEX_DEDUP_BUDGET", 3*time.Hour+40*time.Minute),
 	}
 	// A negative floor would make `free < floor` always false, silently disabling the guard. Clamp to 0.
 	if r.MinFreeGB < 0 {

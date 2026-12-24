@@ -97,6 +97,10 @@ func TestTagForLeavesAPaidFeedURLUntouched(t *testing.T) {
 	if got := TagFor("joveo", tracked); got != tracked {
 		t.Errorf("TagFor(joveo) = %q, want it unchanged", got)
 	}
+	const partner = "https://wantapply.com/backend-at-acme"
+	if got := TagFor("wantapply", partner); got != partner {
+		t.Errorf("TagFor(wantapply) = %q, want it unchanged", got)
+	}
 	const referral = "https://jobs.micro1.ai/post/x?referralCode=c&utm_campaign=job_referral&utm_medium=share&utm_source=referral"
 	if got := TagFor("micro1", referral); got != referral {
 		t.Errorf("TagFor(micro1) = %q, want it unchanged", got)

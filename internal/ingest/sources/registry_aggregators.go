@@ -105,8 +105,6 @@ func aggregatorSources(c HTTPClient) []Source {
 		// Centralna Baza Ofert Pracy (oferty.praca.gov.pl): Poland's public job board, listed whole
 		// from the portal's search API, whose rows carry the full offer. See cbop.go.
 		NewCBOP(c),
-		NewWantapply(c),
-		NewWantapplyCy(c),
 		NewInfoJobs(c),
 		aggregators.NewJobtech(c),
 		aggregators.NewJobnet(c),

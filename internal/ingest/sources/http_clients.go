@@ -46,6 +46,20 @@ func NewRotatingRefusalRetryClient(proxy *url.URL) *Client {
 	return c
 }
 
+// withoutRedirects returns c refusing every redirect, for a feed whose key travels in a custom
+// header: net/http drops Authorization on a cross-host redirect but forwards any other header. A
+// client that is not a *Client (the taxonomy's nil, a test double) comes back unchanged.
+func withoutRedirects(c HTTPClient) HTTPClient {
+	direct, ok := c.(*Client)
+	if !ok || direct == nil {
+		return c
+	}
+	guarded, transport := *direct, *direct.httpClient
+	transport.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	guarded.httpClient = &transport
+	return &guarded
+}
+
 func freshConnectionPerRequest(c *http.Client) {
 	if t, ok := c.Transport.(*http.Transport); ok {
 		t.DisableKeepAlives = true
