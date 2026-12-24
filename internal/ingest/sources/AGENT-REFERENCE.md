@@ -110,6 +110,15 @@ had poisoned the spike's measurements: `neogov` (the crawl host's IP times out a
 to have a chromedp browser tier of its own (`browsertier.go`, freehire#2588); the checkpoint
 began answering it with a 403 and it was deleted in favour of this row.
 
+**`nextExit` is for a site that challenges addresses, not clients.** Since 2026-12-21 Cloudflare
+gives the crawl host's own IP an interactive challenge on several sites, and no browser passes
+it. Most of the rotating proxy's exits are challenged too, but some are served, so bayt, occ,
+startupjobs and tenstreet go through `http` + proxy and ask for a refused page again, up to
+`nextExitAsks` times. A paced site hands it the paced getter, so that every ask waits its turn,
+and `nextExitWindow` keeps one page inside the time a run leaves free at its end. Measure the
+share of asks that pass before adding a row (2026-12-24: 5 to 9 of 12 on these four; 0 or 1 of 12
+on wuzzuf, indeed, jobbankdk, gradcracker, itviec and civilservicejobs, where it does not help).
+
 It replaced the hosted Firecrawl tier, which carried bayt, gulftalent, wellfound, wantapply's
 sitemap and hh's detail pages at a credit per page and ran out of credits in 2026-10.
 
