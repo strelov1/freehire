@@ -141,6 +141,10 @@ func TestIntegration_VisibilityUpdatesRetainContentAndHideFromAllReaders(t *test
 			if err != nil || count != 1 {
 				t.Fatalf("distinct companies=%d err=%v, want 1", count, err)
 			}
+			views, err := c.JobViewsByID(ctx, []int64{1, 2})
+			if _, open := views[2]; err != nil || len(views) != 1 || !open {
+				t.Fatalf("served by id: %+v err=%v, want only the open job", views, err)
+			}
 			if err := c.IndexJobs(ctx, docs[:1]); err != nil {
 				t.Fatal(err)
 			}

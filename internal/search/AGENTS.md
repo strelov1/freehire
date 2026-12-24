@@ -33,7 +33,7 @@ hide live postings. Visibility is reconciled incrementally as well as by a full 
 `cmd/reindex` in marker-only mode (`REINDEX_DEDUP_ONLY=1`) queues postings that crossed the
 unseen window through time alone (`enqueueTimeCrossings`), and `RefreshUnchangedJob`
 queues an unchanged posting listed again after its withholding threshold. The search
-drain then applies `Withheld` to remove or restore the document; content writes also
+drain then applies `Withheld` to hide or restore the document; content writes also
 queue work, and `linkimport` applies the rule to its writes. These transitions require
 the corresponding worker runs; a stopped full-rebuild timer alone does not prevent
 incremental reconciliation. See
