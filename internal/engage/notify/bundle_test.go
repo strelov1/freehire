@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -52,6 +53,15 @@ func digestNames(m Message) []string {
 	return names
 }
 
+// sortDigests and sortMessages undo the random order a pass sends in, by saved search name.
+func sortDigests(ds []Digest) {
+	slices.SortFunc(ds, func(a, b Digest) int { return strings.Compare(a.SavedSearchName, b.SavedSearchName) })
+}
+
+func sortMessages(ms []Message) {
+	slices.SortFunc(ms, func(a, b Message) int { return slices.Compare(digestNames(a), digestNames(b)) })
+}
+
 func TestDeliver_OneMessagePerPersonAndChannel(t *testing.T) {
 	store := bundleStore()
 	notifier := &fakeNotifier{}
@@ -65,16 +75,17 @@ func TestDeliver_OneMessagePerPersonAndChannel(t *testing.T) {
 	if len(notifier.messages) != 4 {
 		t.Fatalf("messages = %d, want 4", len(notifier.messages))
 	}
+	sortMessages(notifier.messages) // Go…, Hook A, Hook B, Python
 	if got := digestNames(notifier.messages[0]); !slices.Equal(got, []string{"Go", "Rust", "My profile"}) {
 		t.Errorf("user 42 email digests = %v, want [Go Rust My profile]", got)
 	}
 	if m := notifier.messages[0]; m.UserID != 42 || m.Total() != 4 {
 		t.Errorf("user 42 email message = user %d total %d, want user 42 total 4", m.UserID, m.Total())
 	}
-	if got := digestNames(notifier.messages[1]); !slices.Equal(got, []string{"Python"}) {
+	if got := digestNames(notifier.messages[3]); !slices.Equal(got, []string{"Python"}) {
 		t.Errorf("user 43 digests = %v, want [Python]", got)
 	}
-	for _, m := range notifier.messages[2:] {
+	for _, m := range notifier.messages[1:3] {
 		if len(m.Digests) != 1 {
 			t.Errorf("webhook message carries %d digests, want 1", len(m.Digests))
 		}
