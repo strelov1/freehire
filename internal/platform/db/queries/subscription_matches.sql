@@ -104,8 +104,8 @@ WITH claimable AS (
                  THEN COALESCE(ns.digest_frequency, 'daily') ELSE 'daily' END) <> 'interval'
            OR COALESCE(pl.last_sent, '-infinity')
               <= now() - make_interval(hours => COALESCE(ns.digest_interval_hours, 1)::int))
-    -- A backstop, not the working bound: per_subscription x active subscriptions is what
-    -- a pass normally claims. This only caps a pathological subscription count.
+    -- Not the working bound: the caller leaves room for per_subscription of every
+    -- subscription it names, so this never cuts one off.
     LIMIT sqlc.arg(batch_size)
 )
 UPDATE subscription_matches m

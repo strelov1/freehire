@@ -78,23 +78,44 @@ SHALL be matched on name alone, unchanged from prior behaviour.
 
 ### Requirement: Collection membership is propagated onto jobs for the search facet
 
-The system SHALL denormalize a company's collection set onto every job that
+The system SHALL denormalize a company's collection set onto the jobs that
 company owns, into a `jobs.collections` field, so that "jobs in a collection" is a
-single-table/search filter with no join — mirroring `company_slug`. The
-propagation SHALL set each job's `collections` to its company's `collections`
-(matched by `company_slug`). A job whose company has no collections SHALL carry an
-empty `collections` set. Propagation is a deterministic copy, distinct from
-`jobderive` (which derives only from the job's own text).
+single-table/search filter with no join — mirroring `company_slug`. A public job SHALL
+take its company's set (matched by `company_slug`) when it is first written. When the two
+differ later (the company's set changed, or the job moved to another company or
+reopened), propagation SHALL bring the open public jobs in line and queue the ones search
+lists, so the change reaches the index without a rebuild. A closed job MAY keep an
+older set. A private job (`is_private`), which search never lists, SHALL be left out of
+both. A public job whose company has no collections SHALL carry an empty `collections`
+set. The copy is deterministic, distinct from `jobderive` (which derives only from the
+job's own text).
 
-#### Scenario: A tagged company's job carries the collection
+#### Scenario: A new job of a tagged company carries the collection
 
-- **WHEN** company `acme` is in collection `yc` and propagation runs
-- **THEN** every job with `company_slug = acme` has `yc` in its `collections`
+- **WHEN** company `acme` is in collection `yc` and a public job with
+  `company_slug = acme` is written
+- **THEN** the job has `yc` in its `collections` from that write on
+
+#### Scenario: A company gains a collection
+
+- **WHEN** company `acme` is added to collection `yc` and propagation runs
+- **THEN** every open public job with `company_slug = acme` has `yc` in its
+  `collections`, and those that search lists are queued for the index
 
 #### Scenario: An untagged company's job carries no collections
 
 - **WHEN** a company has an empty collection set and propagation runs
-- **THEN** its jobs carry an empty `collections` set
+- **THEN** its open public jobs carry an empty `collections` set
+
+#### Scenario: A private job is left alone
+
+- **WHEN** a private job has `company_slug = acme` and propagation runs
+- **THEN** its `collections` stay as they were and nothing is queued for the index
+
+#### Scenario: A closed job reopens
+
+- **WHEN** a job closed before its company's set changed is reopened and propagation runs
+- **THEN** it carries the company's current set
 
 ### Requirement: The import worker resolves and populates membership idempotently
 
@@ -110,7 +131,8 @@ membership) and SHALL only modify the collection tags it manages, leaving any ot
 tags on a company untouched. If any collection's source cannot be resolved (e.g. a
 dataset fetch fails, or a parse yields zero records) the worker SHALL abort before
 writing — a partial resolve would reconcile a collection's tag off every company.
-After propagation the worker SHALL signal that a search reindex is required.
+Propagation SHALL cover every open public job that differs from its company, whichever
+run left it behind, so a run that died halfway is completed by the next one.
 
 Where a gate needs company attributes beyond the slug and the current tag set, the
 worker SHALL load those attributes alongside the membership it reconciles.

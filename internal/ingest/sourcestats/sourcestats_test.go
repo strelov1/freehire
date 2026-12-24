@@ -173,6 +173,25 @@ func TestRowsCarriesTheQualityCounts(t *testing.T) {
 	}
 }
 
+// Only a source that lists every live posting within a week has gone wrong when one goes unseen for
+// longer: one with a wider window, or with none (telegram, a newest-only feed), has not.
+func TestDropExpectedUnseenKeepsOnlyWeeklySources(t *testing.T) {
+	agg := []db.AggregateOpenJobsBySourceRow{
+		{Source: "greenhouse", OpenJobs: 10, Unseen7dJobs: 4},
+		{Source: "dice", OpenJobs: 10, Unseen7dJobs: 5},
+		{Source: "telegram", OpenJobs: 10, Unseen7dJobs: 6},
+	}
+
+	DropExpectedUnseen(agg, map[string]time.Duration{"greenhouse": UnseenAge, "dice": 31 * 24 * time.Hour})
+
+	want := []int64{4, 0, 0}
+	for i, r := range agg {
+		if r.Unseen7dJobs != want[i] || r.OpenJobs != 10 {
+			t.Errorf("%s = %+v, want %d unseen of 10 open", r.Source, r, want[i])
+		}
+	}
+}
+
 // /sources lists one entry per source family, so WhatJobs' per-country adapters fold into
 // one whether the registry or the snapshot names them, and a source only the snapshot
 // knows is listed too.

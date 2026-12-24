@@ -314,6 +314,7 @@ func TestDeliver_OneDigestPerSubscription(t *testing.T) {
 		t.Fatalf("digests sent = %d, want 2 (one per subscription)", len(notifier.sent))
 	}
 	// Subscription 1's digest carries both its jobs; all claimed marked notified.
+	sortDigests(notifier.sent)
 	if notifier.sent[0].Total != 2 || len(notifier.sent[0].Jobs) != 2 {
 		t.Errorf("first digest = %+v, want 2 jobs", notifier.sent[0])
 	}

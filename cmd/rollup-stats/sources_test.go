@@ -2,10 +2,12 @@ package main
 
 import (
 	"errors"
+	"maps"
 	"testing"
 	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sourcestats"
+	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -25,6 +27,28 @@ func browsableFor(t *testing.T, counts sourcestats.BrowsableCounts, sources ...s
 		out[row.Source] = nil
 	}
 	return out
+}
+
+// Going unseen for a week means something only where the adapter lists every live posting that
+// often: not on Dice (a 31-day grace), on Cerulean (its newest postings only) or for Telegram,
+// which has no adapter.
+func TestSourceRowsCountsUnseenOnlyForWeeklySources(t *testing.T) {
+	want := map[string]int64{"greenhouse": 4, "dice": 0, "cerulean": 0, "telegram": 0}
+	var agg []db.AggregateOpenJobsBySourceRow
+	for source := range want {
+		agg = append(agg, db.AggregateOpenJobsBySourceRow{Source: source, OpenJobs: 10, Unseen7dJobs: 4})
+	}
+
+	got := map[string]int64{}
+	for _, row := range sourceRows(agg, nil, sourcestats.Unmeasured()) {
+		if row.OpenJobs > 0 {
+			got[row.Source] = row.Unseen7dJobs
+		}
+	}
+
+	if !maps.Equal(got, want) {
+		t.Errorf("unseen counts = %v, want %v", got, want)
+	}
 }
 
 func TestResolveBrowsableCountsMeasuresWhatMeilisearchAnswered(t *testing.T) {

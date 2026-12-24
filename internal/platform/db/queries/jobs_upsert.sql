@@ -77,7 +77,7 @@ INSERT INTO jobs (
     public_slug, countries, regions, cities, metros, work_mode, skills, seniority, category, is_tech, requires_clearance, via_recruiter, equity, clearance_levels, perks, engagement,
     posting_language, employment_type, education_level, english_level, experience_years_min, hours_per_week_min, hours_per_week_max,
     salary_min_source, salary_max_source, salary_currency_source, salary_period_source,
-    content_hash, role_fingerprint, requirements_derived, application_deadline, closed_at, closed_reason, team
+    content_hash, role_fingerprint, requirements_derived, application_deadline, closed_at, closed_reason, team, collections
 ) VALUES (
     sqlc.arg(source), sqlc.arg(external_id), sqlc.arg(url), sqlc.arg(title),
     sqlc.arg(company), sqlc.arg(company_slug), replace(sqlc.arg(company_slug), '-', ''), sqlc.arg(location), sqlc.arg(remote),
@@ -98,7 +98,11 @@ INSERT INTO jobs (
     sqlc.narg(application_deadline)::date,
     CASE WHEN sqlc.narg(application_deadline)::date < (now() AT TIME ZONE 'UTC')::date THEN now() END,
     CASE WHEN sqlc.narg(application_deadline)::date < (now() AT TIME ZONE 'UTC')::date THEN 'expired' ELSE '' END,
-    sqlc.arg(team)
+    sqlc.arg(team),
+    -- The company's curated-collection set, so search can filter a new posting by it at once. The
+    -- conflict below leaves a stored set alone, also when the posting moves to another company:
+    -- cmd/import-collections finds the ones that differ and tells search about each.
+    COALESCE((SELECT c.collections FROM companies c WHERE c.slug = sqlc.arg(company_slug)), '{}')
 )
 -- public_slug is deliberately NOT in the DO UPDATE SET: the slug is minted once
 -- at insert and is the row's stable public identity. Re-ingest of the same

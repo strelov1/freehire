@@ -273,10 +273,9 @@ type Config struct {
 	// LeaseSeconds is the delivery lease: a claimed-but-undelivered match is
 	// reclaimable after this, which doubles as the crash reaper.
 	LeaseSeconds int32
-	// ClaimBatch bounds how many pending matches one pass delivers, across all
-	// subscriptions. It is a backstop: a pass normally claims SnapshotCap per
-	// subscription. Keep it above SnapshotCap x the active subscription count, or the
-	// cut falls on whichever subscriptions the scan reached last (starvation).
+	// ClaimBatch bounds how many pending matches one claim leases. It sizes a claim, not the
+	// pass: a pass keeps claiming until everybody due is served. What one claim leases must be
+	// sent within LeaseSeconds.
 	ClaimBatch int32
 	// MaxAttempts dead-letters a match after this many failed deliveries.
 	MaxAttempts int32
@@ -304,8 +303,8 @@ func DefaultConfig() Config {
 	return Config{
 		MatchLimit:   200,
 		LeaseSeconds: 600,
-		// 200 per subscription x room for 250 active subscriptions; the headroom is
-		// deliberate, since hitting this bound is what starvation looks like.
+		// 250 subscriptions a claim at SnapshotCap each, sent in 3 to 5 minutes: under a
+		// second a message, measured on prod.
 		ClaimBatch:  50000,
 		MaxAttempts: 5,
 		// Matches MaxAttempts: five chances, whether spread across matches or one
@@ -330,7 +329,7 @@ type Stats struct {
 	FailedQueries  int // distinct queries whose search or record step errored and was skipped
 	Matched        int // newly recorded (subscription, job) matches
 	Delivered      int // messages sent (one per person and channel, carrying a digest per subscription)
-	SoftSkips      int // digests skipped (e.g. Telegram not linked)
+	SoftSkips      int // digests skipped (e.g. Telegram not linked, or a channel that is off this pass)
 	Deferred       int // digests held back by quiet hours or a not-yet-due daily digest time
 	Expired        int // pending matches that went stale (too old, or the job closed) undelivered
 	Failed         int // digest deliveries that errored

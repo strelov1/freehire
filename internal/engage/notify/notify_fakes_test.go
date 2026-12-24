@@ -233,8 +233,9 @@ func (s *fakeStore) ClaimSubscriptionMatches(_ context.Context, a db.ClaimSubscr
 		if c.UserID == 0 {
 			c.UserID = c.SubscriptionID
 		}
-		// Like the SQL, only the subscriptions the caller named are leased.
-		if slices.Contains(a.SubscriptionIds, c.SubscriptionID) {
+		// Like the SQL, only the subscriptions the caller named are leased, and never more
+		// than the batch in all.
+		if slices.Contains(a.SubscriptionIds, c.SubscriptionID) && len(rows) < int(a.BatchSize) {
 			rows = append(rows, c)
 		}
 	}

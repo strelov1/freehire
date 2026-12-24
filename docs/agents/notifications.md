@@ -74,11 +74,13 @@ mail-ingest before enabling delivery, as with the inbox summary.
 ## Always true
 
 - **Every subscription with something pending gets served in a pass — the claim is capped
-  PER SUBSCRIPTION, not globally.** `ClaimSubscriptionMatches` takes at most `SnapshotCap`
-  rows per subscription through a `LATERAL`; `ClaimBatch` is a backstop above
-  `SnapshotCap x active subscriptions`, not the working bound. Set it low and the cut
-  lands on whichever subscriptions the scan reached last, which is the failure this
-  replaced: the claim used to be one flat `ORDER BY subscription_id, matched_at LIMIT
+  PER SUBSCRIPTION, and a pass keeps claiming until nobody due is left.**
+  `ClaimSubscriptionMatches` takes at most `SnapshotCap` rows per subscription through a
+  `LATERAL`; `ClaimBatch` sizes one claim (250 subscriptions), not the pass. A person's
+  subscriptions always travel in the same claim, or the rest of them would be a second
+  message. Until 2026-12-23 a pass made one claim and stopped: it mailed about 400 people
+  however many were due, and some waited over two days. The cap per subscription
+  replaced an older failure: the claim used to be one flat `ORDER BY subscription_id, matched_at LIMIT
   batch_size`, which reads as "oldest first" and is really "lowest subscription id
   first". Measured on prod 2026-09-04, reported as "I get no Telegram notifications":
 
@@ -95,6 +97,14 @@ mail-ingest before enabling delivery, as with the inbox summary.
   had `attempts = 0` since the day it was created: not retried, not dead-lettered, never
   in a batch. **`failed=0` is not evidence that delivery works**; `delivered` far below
   the number of subscriptions with pending matches is what says it does not.
+
+- **A dead transport stops its channel, not the queue.** A pass reaches everybody, so trying
+  them all would cost everybody an attempt and dead-letter the queue in `MaxAttempts` passes.
+  After `maxFailuresInARow` failures in a row the pass sends nothing more on that channel. It
+  works in random order for the same reason: recipients that always fail would otherwise
+  gather at the head and end every pass there. Anything more frequent than daily goes first and
+  is counted apart, so dead recipients there do not stop the dailies. A channel this run cannot
+  send on at all (mail paused, no credentials) is asked once.
 
 - **A subscription must carry a filter.** An empty saved search is legitimate — it is the
   "show all" view, and `internal/search/savedsearch` says so. SUBSCRIBING to one asks to
