@@ -20,11 +20,12 @@ finds it on their tracking board at `/my/tracking`.
 Preconditions: baseline; a fresh email.
 
 - **Register.** `goto('/signin#register')`, wait for `networkidle`. Heading `Create your account`.
-  Fill `getByLabel('Email')`, `getByLabel('Password')` (8+ chars), click button `Create your account`.
-  The URL leaves `/signin`.
-- **Save.** `goto('/jobs')`, wait for `networkidle`. The onboarding tour (dialog
-  `Get to know freehire`) can cover the page at any moment: register
-  `page.addLocatorHandler` on it that clicks `Close` (`Skip` may only advance one step), rather than checking once. In the first card click button
+  Click button `Use a password instead` (the screen opens on a mailed code), fill
+  `getByLabel('Email')`, `getByLabel('Password')` (8+ chars), click button `Create your account`.
+  A new account is then sent to `/onboarding` once: wait for the response of
+  `POST /api/v1/me/onboarding/complete`, click link `Skip for now`. The URL leaves `/signin` and
+  `/onboarding`.
+- **Save.** `goto('/jobs')`, wait for `networkidle`. In the first card click button
   `/^Save to (your )?board$/`. It becomes `/^Remove from (your board|saved)$/` and ENABLED (disabled means the save request is still in flight).
 - **Board.** `goto('/my/tracking')`. A button `Open <title> at <company>` is visible
   (title from `GET /api/v1/jobs/<slug>`).
@@ -36,10 +37,10 @@ Preconditions: baseline; a fresh email.
 
 ## Gotchas
 
-- A fresh account may get the onboarding tour as a modal over `/jobs`; whether it shows
-  depends on where registration landed (it marks itself seen when shown). Close it when present.
-
+- Any page a fresh account loads sends it to `/onboarding` until that page has reported itself
+  seen. A spec about something else posts `/api/v1/me/onboarding/complete` right after registering.
 - Submitting before hydration sends a native GET (`/signin?#register`) and registers nothing.
 - No mail transport: the account stays unverified. Anything gated on a verified email
-  (minting API keys) cannot be driven here; report it as not verified.
+  (minting API keys) cannot be driven here; report it as not verified. The same goes for signing
+  up or in with a mailed code: the server answers 202 and sends nothing.
 - The board names cards by title and company, not by link; match the title the API serves.
