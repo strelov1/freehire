@@ -87,8 +87,9 @@ func TestPandapeProbe(t *testing.T) {
 	getter := pdStatusGetter{fakeGetter: fakeGetter{
 		"https://braspress.pandape.infojobs.com.br/Vacancies": `<html><head><title>Braspress - Trabalhe Conosco | Pandapé</title></head><body>
 <div id="textFiltered"><span id="subTotal">54</span> Vagas encontradas com o filtro aplicado</div></body></html>`,
-		"https://huge.pandape.infojobs.com.br/Vacancies":  `<html><head><title>Huge - Trabalhe Conosco | Pandapé</title></head><body><span id="subTotal">55483</span></body></html>`,
-		"https://quiet.pandape.infojobs.com.br/Vacancies": `<html><head><title>Quiet - Trabalhe Conosco | Pandapé</title></head><body><span id="subTotal">0</span></body></html>`,
+		"https://huge.pandape.infojobs.com.br/Vacancies":     `<html><head><title>Huge - Trabalhe Conosco | Pandapé</title></head><body><span id="subTotal">55483</span></body></html>`,
+		"https://quiet.pandape.infojobs.com.br/Vacancies":    `<html><head><title>Quiet - Trabalhe Conosco | Pandapé</title></head><body><span id="subTotal">0</span></body></html>`,
+		"https://untitled.pandape.infojobs.com.br/Vacancies": `<html><head><title>Vagas | Pandapé</title></head><body><span id="subTotal">3</span></body></html>`,
 	}, codes: map[string]int{
 		"https://missing.pandape.infojobs.com.br/Vacancies": 404,
 		"https://refused.pandape.infojobs.com.br/Vacancies": 403,
@@ -100,9 +101,10 @@ func TestPandapeProbe(t *testing.T) {
 	}{
 		{"braspress", "Braspress", 54, false},
 		{"quiet", "", 0, false},
-		{"huge", "", 0, false},    // past the pager's window: the crawl could never list it whole
-		{"missing", "", 0, false}, // the platform's 404 "não está mais disponível" page -> skip
-		{"refused", "", 0, true},  // the burst 403 is a probe that did not happen, not an absent board
+		{"untitled", "", 3, false}, // a title naming no employer: no name, never the tenant
+		{"huge", "", 0, false},     // past the pager's window: the crawl could never list it whole
+		{"missing", "", 0, false},  // the platform's 404 "não está mais disponível" page -> skip
+		{"refused", "", 0, true},   // the burst 403 is a probe that did not happen, not an absent board
 	}
 	for _, c := range cases {
 		name, n, err := pandapeBrazilProber.probe(context.Background(), getter, c.tenant)

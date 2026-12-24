@@ -6,7 +6,7 @@ import {
   sitemapIndexLocs,
   sitemapIndexXml,
   xmlResponse,
-  searchSitemap,
+  retryableSitemap,
 } from '#lib/sitemap.js';
 import type { RequestHandler } from './$types';
 
@@ -20,7 +20,7 @@ import type { RequestHandler } from './$types';
 // requirement, and a requirement asserted against a rendered XML string is barely
 // asserted at all.
 export const GET: RequestHandler = ({ url, fetch }) =>
-  searchSitemap(async () => {
+  retryableSitemap(async () => {
     const api = serverApi(fetch);
     // Two independent boundary reads; run them together rather than in series.
     const [companyOffsets, jobOffsets] = await Promise.all([

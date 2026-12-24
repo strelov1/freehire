@@ -192,7 +192,6 @@ func All(c HTTPClient) map[string]Source {
 			// JSON listing ten rows a page; the body is hydrated per new posting. See hcshiring.go.
 			NewHCSHiring(c),
 			NewEarcu(c),
-			NewPageUp(c),
 			NewNeogov(c),
 			NewDeel(c),
 			NewScalis(c),

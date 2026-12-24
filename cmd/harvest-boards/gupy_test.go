@@ -25,7 +25,7 @@ func TestGupyProbe(t *testing.T) {
 	getter := fakeGetter{
 		sources.GupyJobsURL + "?subdomain=origoenergiainterno": `{"data":[{"id":12679978,"name":"Analista Sênior de Garantia da Receita","workplaceType":"hybrid"}]}`,
 		gupyCareerPageURL + "origoenergiainterno":              `{"careerPage":{"id":134980,"companyId":48481,"name":"Órigo Energia Recrutamento Interno","publicationName":"Órigo Energia - Recrutamento Interno","subdomain":"origoenergiainterno"}}`,
-		// postings but no career-page description reachable -> falls back to the subdomain
+		// postings but no career-page description reachable -> no name
 		sources.GupyJobsURL + "?subdomain=caju": `{"data":[{"id":12691526},{"id":12691527}]}`,
 		// a live page with nothing published -> skip
 		sources.GupyJobsURL + "?subdomain=datalawyer": `{"data":[]}`,
@@ -37,7 +37,7 @@ func TestGupyProbe(t *testing.T) {
 		wantN    int
 	}{
 		{"origoenergiainterno", "Órigo Energia - Recrutamento Interno", 1},
-		{"caju", "caju", 2},
+		{"caju", "", 2},
 		{"datalawyer", "", 0},
 		{"missing", "", 0}, // Gupy's 404 "Career Page not Found" -> getter error -> skip, never fatal
 	}

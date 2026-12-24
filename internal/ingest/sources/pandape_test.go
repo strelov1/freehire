@@ -32,7 +32,11 @@ func pdFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-// pdFake serves listing pages by "<url>#<PageNumber>" and vacancy pages by URL.
+// pdNoVacancies is the pager's answer when it has nothing to list, whole (adecco, 2026-12-24).
+const pdNoVacancies = `{"view":"\n<div id=\"CardNoResults\" class=\"card card-noresults w-100\" style=\"\"><div class=\"card-body text-center\"><div class=\"card-title fw-600 font-xl\">Sem resultados</div><div class=\"card-subtitle text-gray-500\">Não há vagas</div></div></div>","isLast":true}`
+
+// pdFake serves listing pages by "<url>#<PageNumber>" (a page of another size by
+// "<url>#<PageNumber>/<PageSize>") and vacancy pages by URL.
 type pdFake struct {
 	pages map[string]string
 	// mu guards gets, which the detail workers append to concurrently.
@@ -41,7 +45,11 @@ type pdFake struct {
 }
 
 func (f *pdFake) PostFormJSON(_ context.Context, u string, v url.Values, out any) error {
-	body, ok := f.pages[u+"#"+v.Get("PageNumber")]
+	key := u + "#" + v.Get("PageNumber")
+	if size := v.Get("PageSize"); size != "20" {
+		key += "/" + size
+	}
+	body, ok := f.pages[key]
 	if !ok {
 		return &StatusError{Method: "POST", Code: 500, URL: u}
 	}
@@ -151,6 +159,32 @@ func TestPandapeFailsALaterPage(t *testing.T) {
 	delete(f.pages, pdBraspress+"/ListVacancies#2")
 	if _, err := pdAdapter(f).FetchNew(context.Background(), CompanyEntry{Board: "braspress"}, func(string) bool { return true }); err == nil {
 		t.Fatal("a failed later page must fail the crawl")
+	}
+}
+
+// For minutes at a time the pager says "no vacancies" for a page in the middle of a listing, and
+// serves the same rows at another page size. That must neither end the walk nor fail it.
+func TestPandapeReadsAHoleInTheListingAsTwoHalves(t *testing.T) {
+	f := braspressFake(t)
+	list := pdBraspress + "/ListVacancies#"
+	f.pages[list+"3/10"], f.pages[list+"4/10"] = f.pages[list+"2"], pdNoVacancies
+	f.pages[list+"2"] = pdNoVacancies
+	jobs, err := pdAdapter(f).FetchNew(context.Background(), CompanyEntry{Board: "braspress"}, func(string) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 5 {
+		t.Errorf("jobs = %d, want the whole listing of 5", len(jobs))
+	}
+}
+
+// "No vacancies" at every page size before the stated total is reached is still a short walk.
+func TestPandapeFailsAWalkThatEndsOnNoVacancies(t *testing.T) {
+	f := braspressFake(t)
+	list := pdBraspress + "/ListVacancies#"
+	f.pages[list+"2"], f.pages[list+"3/10"], f.pages[list+"4/10"] = pdNoVacancies, pdNoVacancies, pdNoVacancies
+	if jobs, err := pdAdapter(f).FetchNew(context.Background(), CompanyEntry{Board: "braspress"}, func(string) bool { return true }); err == nil {
+		t.Fatalf("got %d jobs and no error, want a failed crawl", len(jobs))
 	}
 }
 

@@ -43,6 +43,13 @@ func newProfessionProber() professionProber {
 	}
 }
 
+// probeClient makes the run treat the prober's own client as its egress, so -rotating is refused
+// rather than ignored.
+func (p professionProber) probeClient() *sources.Client {
+	c, _ := p.client.(*sources.Client)
+	return c
+}
+
 // professionCategoryIndex memoizes the category-to-sitemap map for one harvest run. Only a
 // successful read is kept, so a transient failure on one candidate does not decide the rest.
 type professionCategoryIndex struct {

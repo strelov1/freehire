@@ -108,6 +108,19 @@ func TestADPMyJobsProberReadsTheSiteThenTheCount(t *testing.T) {
 	}
 }
 
+// A listing that states no count is still live off the rows it returned, employer name included.
+func TestADPMyJobsProberFallsBackToTheRowsWhenTheCountIsAbsent(t *testing.T) {
+	fake := fakeGetter{
+		adpMyJobsProbeSiteURL: `{"orgoid":"ORG1","clientName":"Acme"}`,
+		adpMyJobsProbeListURL: `{"jobRequisitions":[{"reqId":"1"},{"reqId":"2"}]}`,
+	}
+
+	name, n, err := (adpMyJobsProber{}).probe(context.Background(), fake, "acme")
+	if name != "Acme" || n != 2 || err != nil {
+		t.Errorf(`probe = (%q, %d, %v), want ("Acme", 2, nil)`, name, n, err)
+	}
+}
+
 // No orgoid means the listing cannot be authorised, so the board cannot be crawled even if
 // postings sit behind it. Reporting it dead is the honest answer, and it must not go on to ask.
 func TestADPMyJobsProberDeclinesASiteWithNoOrgoid(t *testing.T) {

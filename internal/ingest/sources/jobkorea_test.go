@@ -316,15 +316,20 @@ func TestJobKoreaGonePostingIsNotAnError(t *testing.T) {
 	}
 }
 
-type emptyIndexJobKorea struct{ jobkoreaFake }
-
-func (*emptyIndexJobKorea) GetStream(_ context.Context, _ string, _ string, fn func(io.Reader) error) error {
-	return fn(strings.NewReader(`<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://www.jobkorea.co.kr/content/sitemapindex/qna/qstnno_001.xml</loc></sitemap></sitemapindex>`))
+type emptyIndexJobKorea struct {
+	jobkoreaFake
+	asked []string
 }
 
+func (f *emptyIndexJobKorea) GetStream(_ context.Context, loc string, _ string, fn func(io.Reader) error) error {
+	f.asked = append(f.asked, loc)
+	return fn(strings.NewReader(`<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://www.jobkorea.co.kr/content/sitemapindex/qna/qstnno_001.xml</loc></sitemap><sitemap><loc>https://elsewhere.example/content/sitemapindex/agi/agi_0001.xml</loc></sitemap></sitemapindex>`))
+}
+
+// A posting file on another host is not the site's, and the proxy would fetch it from anywhere.
 func TestJobKoreaListFailsWithoutPostingFiles(t *testing.T) {
-	s := newJobKoreaForTest(&emptyIndexJobKorea{})
-	if _, err := s.list(context.Background()); err == nil {
-		t.Fatal("an index naming no posting file must fail the crawl")
+	f := &emptyIndexJobKorea{}
+	if _, err := newJobKoreaForTest(f).list(context.Background()); err == nil || len(f.asked) != 1 {
+		t.Fatalf("asked for %v, err = %v; want the index alone and a failed crawl", f.asked, err)
 	}
 }

@@ -1,32 +1,46 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/job/liveness"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
-
-// adzunaDetailsURL is Adzuna's own page for one posting. The stored jobs.url is usually the
-// ad-network redirect, which answers "Access Denied" to non-browsers; /details/<id> answers
-// honestly.
-const adzunaDetailsURL = "https://www.adzuna.com/details/%s"
 
 // maxBodyBytes bounds one page read; it only has to stop a runaway answer.
 const maxBodyBytes = 4 << 20
 
-// detailsURL builds the page to probe from a stored external_id, since jobs.url is the
-// redirect.
-func detailsURL(externalID string) (string, bool) {
+// adzunaHost matches Adzuna's country sites (www.adzuna.com, .de, .co.uk, .com.au).
+var adzunaHost = regexp.MustCompile(`^www\.adzuna\.(com|[a-z]{2}|com?\.[a-z]{2})$`)
+
+// adzunaPageURL turns a row's stored url into the posting's own page, on the country site that
+// lists it: each site carries its own inventory, and www.adzuna.com answers 404 for a posting
+// that is live on adzuna.de. The stored url is either that page (/details/<id>) or the
+// ad-network redirect (/land/ad/<id>), which answers "Access Denied" to non-browsers. The query
+// is kept because it is what the API issued the link with: a plain request carrying it is
+// answered, and one without it meets a challenge.
+func adzunaPageURL(externalID, rawURL string) (string, bool) {
 	id, ok := postingID(externalID)
 	if !ok {
 		return "", false
 	}
-	return fmt.Sprintf(adzunaDetailsURL, id), true
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" || !adzunaHost.MatchString(u.Host) {
+		return "", false
+	}
+	site, found := strings.CutSuffix(u.Path, "/details/"+id)
+	if !found {
+		site, found = strings.CutSuffix(u.Path, "/land/ad/"+id)
+	}
+	if !found || (site != "" && site != "/jobs") {
+		return "", false
+	}
+	u.Path = site + "/details/" + id
+	return u.String(), true
 }
 
 // wellfoundJobsPrefix is where every Wellfound posting page lives: /jobs/<id>-<title slug>.
@@ -65,59 +79,83 @@ func postingID(externalID string) (string, bool) {
 	return id, true
 }
 
+// canonicalLink finds the page's <link rel="canonical">, whatever order its attributes come in.
+var canonicalLink = regexp.MustCompile(`<link[^>]*rel="canonical"[^>]*>`)
+
 // classify reads one answer from a source's own posting page, in three shapes:
 //
 //   - 404 or 410: the source says the posting is gone.
-//   - 200 carrying the schema.org JobPosting block: the posting is live.
-//   - anything else is not an answer. Adzuna answers 405 "Human Verification" about nine
-//     requests in ten, so the caller asks again from another exit IP. A 200 without the
-//     JobPosting block is not an answer either; it is the shape of a challenge or interstitial.
-func classify(status int, body []byte) (liveness.Verdict, bool) {
+//   - 200 on a page that is the posting's: it carries the schema.org JobPosting block, or, for the
+//     live postings published without one, names pageURL as its canonical address.
+//   - anything else is not an answer: a refusal, a rate limit, a redirect elsewhere, or a 200
+//     that is a challenge or interstitial.
+func classify(pageURL string, status int, body string) (liveness.Verdict, bool) {
 	switch {
 	case status == http.StatusNotFound || status == http.StatusGone:
 		return liveness.Expired, true
-	case status == http.StatusOK && bytes.Contains(body, []byte("JobPosting")):
+	case status == http.StatusOK && (strings.Contains(body, "JobPosting") || namesItself(pageURL, body)):
 		return liveness.Live, true
 	default:
 		return liveness.Uncertain, false
 	}
 }
 
-// probe asks the source about one posting up to attempts times, stopping at the first answer.
-// Each request leaves through the Scrapling rotating proxy, so each attempt is a fresh exit IP
-// past a challenge. A transport failure counts as an attempt with no answer and is never read
-// as a verdict.
-func probe(ctx context.Context, client *http.Client, url string, attempts int) (liveness.Verdict, int, error) {
+func namesItself(pageURL, body string) bool {
+	page, _, _ := strings.Cut(pageURL, "?")
+	return strings.Contains(canonicalLink.FindString(body), `href="`+page+`"`)
+}
+
+// getter reads one page: its status and body.
+type getter func(ctx context.Context, pageURL string) (status int, body string, err error)
+
+// direct asks the source itself, under the project's own User-Agent. Redirects are not followed:
+// a 404 is evidence only from the posting's own page.
+func direct(client *http.Client) getter {
+	own := *client
+	own.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return func(ctx context.Context, pageURL string) (int, string, error) {
+		status, _, body, err := liveness.Fetch(ctx, &own, pageURL)
+		return status, body, err
+	}
+}
+
+// proxied asks through the Scrapling rotating proxy, so each attempt is a fresh exit IP past a
+// challenge. The service sends its own browser headers.
+func proxied(client *http.Client) getter {
+	return func(ctx context.Context, pageURL string) (int, string, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
+		if err != nil {
+			return 0, "", err
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			return 0, "", err
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
+		if err != nil {
+			return 0, "", err
+		}
+		return resp.StatusCode, string(body), nil
+	}
+}
+
+// probe asks the source about one posting up to attempts times, stopping at the first answer. A
+// transport failure counts as an attempt with no answer and is never read as a verdict.
+func probe(ctx context.Context, get getter, pageURL string, attempts int) (liveness.Verdict, int, error) {
 	var lastErr error
 	for i := 0; i < attempts; i++ {
 		if ctx.Err() != nil {
 			return liveness.Uncertain, i, ctx.Err()
 		}
-		status, body, err := get(ctx, client, url)
+		status, body, err := get(ctx, pageURL)
 		if err != nil {
 			lastErr = err
 			continue
 		}
-		if verdict, answered := classify(status, body); answered {
+		if verdict, answered := classify(pageURL, status, body); answered {
 			return verdict, i + 1, nil
 		}
 	}
 	return liveness.Uncertain, attempts, lastErr
-}
-
-func get(ctx context.Context, client *http.Client, url string) (int, []byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return 0, nil, err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, nil, err
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
-	if err != nil {
-		return 0, nil, err
-	}
-	return resp.StatusCode, body, nil
 }

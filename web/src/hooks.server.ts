@@ -5,7 +5,7 @@ import { sequence } from '@sveltejs/kit/hooks';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { hasSessionCookie } from '#lib/authCookie.js';
 import { cachePolicy, variesOnCookie } from '#lib/httpCache.js';
-import { isSearchBusyPage } from '#lib/transientNoise.js';
+import { isTransientPage } from '#lib/transientNoise.js';
 import { isTranslatedLocale, LOCALE_COOKIE } from '#lib/i18n/locale.js';
 import { CAPTURE_MAX_AGE_SECONDS, REF_COOKIE, captureRef, capturePromo } from '#lib/referral.js';
 
@@ -200,8 +200,8 @@ export const handle = sequence(permissionsPolicy, preloadPolicy, locale, cacheCo
 // undefined, which is how every 404 came back into the journal.
 const reportError: HandleServerError = (input) => {
   if (input.kind !== 'unknown' && input.error.status >= 400 && input.error.status < 500) return;
-  // A search-backed page's busy 503 is a condition, not a defect (see isSearchBusyPage).
-  if (input.kind !== 'unknown' && isSearchBusyPage(input.error)) return;
+  // A page's answer to a busy or slow API is a condition, not a defect (see isTransientPage).
+  if (input.kind !== 'unknown' && isTransientPage(input.error)) return;
   if (otelEndpoint) {
     telemetry?.capture(input.error, {
       route: input.event.route.id,

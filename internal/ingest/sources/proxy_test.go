@@ -4,12 +4,31 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 )
 
 // proxiedProbe is a provider we can safely rewire in tests without a live client.
 const proxiedProbe = "eightfold"
+
+// sameSource reports whether a and b are the same build of a source. It is a == b, which panics
+// on an adapter struct that holds a func (jobkorea's clock); there every other field is compared.
+func sameSource(a, b Source) bool {
+	va, vb := reflect.ValueOf(a), reflect.ValueOf(b)
+	if va.Type() != vb.Type() {
+		return false
+	}
+	if va.Comparable() {
+		return a == b
+	}
+	for i := range va.NumField() {
+		if va.Field(i).Kind() != reflect.Func && !va.Field(i).Equal(vb.Field(i)) {
+			return false
+		}
+	}
+	return true
+}
 
 func TestApplyProxyEgressNoopWhenUnset(t *testing.T) {
 	t.Setenv("SOURCES_PROXY_URL", "")
@@ -39,12 +58,50 @@ func TestApplyProxyEgressRewiresProxiedProviderOnly(t *testing.T) {
 		t.Fatalf("valid proxy: %v", err)
 	}
 	for name, before := range proxiedBefore {
-		if registry[name] == before {
+		if sameSource(registry[name], before) {
 			t.Errorf("proxied provider %q must be rewired onto the proxy client", name)
 		}
 	}
 	if registry["greenhouse"] != directBefore {
 		t.Error("a non-proxied provider must stay on the direct client")
+	}
+}
+
+// unstop needs both at once: its site refuses the crawl host, and one of its pages is several
+// megabytes. A long-timeout client built from scratch would lose the proxy, and the proxied client
+// alone gives up after the standard 15 s.
+func TestApplyProxyEgressKeepsUnstopOnTheLongTimeout(t *testing.T) {
+	t.Setenv("SOURCES_PROXY_URL", "http://user:pass@proxy.example:8080")
+	shared := NewClient()
+	registry := All(shared)
+	if err := ApplyProxyEgress(registry); err != nil {
+		t.Fatalf("valid proxy: %v", err)
+	}
+	src, ok := registry["unstop"].(unstop)
+	if !ok {
+		t.Fatalf("unstop is %T", registry["unstop"])
+	}
+	paced, ok := src.http.(rateLimitedJSONGetter)
+	if !ok {
+		t.Fatalf("unstop's getter is %T, want the paced one", src.http)
+	}
+	c, ok := paced.inner.(*Client)
+	if !ok {
+		t.Fatalf("unstop's client is %T, want *Client", paced.inner)
+	}
+	if c.httpClient.Timeout != longTimeout {
+		t.Errorf("httpClient.Timeout = %v, want %v", c.httpClient.Timeout, longTimeout)
+	}
+	tr, ok := c.httpClient.Transport.(*http.Transport)
+	if !ok || tr.Proxy == nil {
+		t.Fatal("unstop's client has no proxy")
+	}
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, unstopListURL, nil)
+	if got, err := tr.Proxy(req); err != nil || got.Host != "proxy.example:8080" {
+		t.Errorf("proxy = %v, %v; want proxy.example:8080", got, err)
+	}
+	if shared.httpClient.Timeout == longTimeout {
+		t.Error("withLongTimeout must not change the shared client")
 	}
 }
 

@@ -106,6 +106,22 @@ var proxiedProviders = map[string]func(HTTPClient) Source{
 	"naukri": func(c HTTPClient) Source {
 		return NewNaukri(pacedNaukriGetter(withUserAgent(c, naukriUserAgent)))
 	},
+	// jobkorea.co.kr drops the crawl host's IP at TCP connect, while the proxy is served the
+	// sitemaps, the posting pages and the body frames. The adapter paces itself.
+	"jobkorea": func(c HTTPClient) Source { return NewJobKorea(c) },
+	// Computrabajo's AWS edge answers 403 to both crawl hosts' ranges, while the proxy is served.
+	// It refuses the project's bare User-Agent on any IP, so the compatible form is re-applied.
+	"computrabajo": func(c HTTPClient) Source {
+		return NewComputrabajo(withUserAgent(c, compatibleUserAgent))
+	},
+	// api.oorwin.ai's AWS edge answers 403 to the crawl host's IP, while the proxy is served.
+	"oorwin": func(c HTTPClient) Source { return NewOorwin(limitedOorwinPoster(c)) },
+	// clearancejobs.com's CloudFront edge answers 403 to the crawl host's IP on every path,
+	// while the proxy is served.
+	"clearancejobs": func(c HTTPClient) Source { return NewClearanceJobs(c) },
+	// unstop.com's CloudFront edge answers 403 to both crawl hosts' ranges, while the proxy is
+	// served. Its multi-megabyte pages need the longer timeout on this lane too.
+	"unstop": func(c HTTPClient) Source { return NewUnstop(pacedUnstopGetter(withLongTimeout(c))) },
 }
 
 // rotatingProxyProviders are the providers whose PROXY lane uses the ROTATING gateway
@@ -185,6 +201,11 @@ var refusalRetryProviders = map[string]func(HTTPClient) Source{
 	"adpmyjobs": func(c HTTPClient) Source {
 		return NewADPMyJobs(pacedADPMyJobsGetter(c))
 	},
+	// Pandapé's edge answers 403 to about one request in seven once a run has held the adapter's
+	// pace for a few minutes, and one refused page fails the whole career site: a tenant of a
+	// hundred pages never got through. The refused request goes out once through the proxy; the
+	// adapter keeps its own pacer.
+	"pandape": func(c HTTPClient) Source { return NewPandape(c) },
 }
 
 // ApplyProxyEgress rewires the proxiedProviders in registry to egress through the proxy named by

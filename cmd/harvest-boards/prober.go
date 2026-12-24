@@ -48,7 +48,8 @@ type idProber interface {
 
 // greenhouseProber probes the Greenhouse public boards API. The jobs endpoint lists only
 // live postings, so a non-empty list means a live board. The company name comes from the
-// board-metadata endpoint, fetched only once a board is known to have jobs.
+// board-metadata endpoint, fetched only once a board is known to have jobs; it is "" when that
+// request fails or states none.
 type greenhouseProber struct{}
 
 func greenhouseJobsURL(slug string) string {
@@ -89,11 +90,7 @@ func (greenhouseProber) probe(ctx context.Context, c httpClient, slug string) (s
 		Name string `json:"name"`
 	}
 	_ = c.GetJSON(ctx, fmt.Sprintf("%s/%s", ats.GreenhouseBaseURL, slug), &meta)
-	name := meta.Name
-	if name == "" {
-		name = slug
-	}
-	return name, len(jr.Jobs), nil
+	return meta.Name, len(jr.Jobs), nil
 }
 
 // greenhouseBoardsHost is the web host Common Crawl actually visits. Validation still goes through
@@ -299,8 +296,8 @@ type discoverer interface {
 	discover(ctx context.Context, c httpClient) ([]string, error)
 }
 
-// probeClienter is the opt-in capability of a prober whose platform refuses the default
-// client the way it refuses the adapter's (an edge that filters on the User-Agent): its
+// probeClienter is the opt-in capability of a prober that needs a client of its own (an edge that
+// filters on the User-Agent, a slow or connection-reusing server): its
 // non-nil client replaces the provider's default egress for the whole run, pacing included.
 type probeClienter interface {
 	probeClient() *sources.Client

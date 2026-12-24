@@ -151,9 +151,9 @@ WHERE j.closed_at IS NULL
 -- strands a posting whose company left every role slice the crawl reads, out of the sweep's
 -- reach. The source's own page settles both, and that worker reads it.
 --
--- ORDER BY random() rather than by age because most adzuna probes end on a challenge page and
--- leave the row untouched: a fixed order would hand the same unanswered rows to every
--- bounded run and never reach the rest. Sampling reaches every row with nothing to store.
+-- ORDER BY random() rather than by age because a live or unanswered probe leaves the row
+-- untouched: a fixed order would hand the same rows to every bounded run and never reach the
+-- rest. Sampling reaches every row with nothing to store.
 SELECT j.id, j.external_id, j.url, j.public_slug, a.liveness_strikes
 FROM jobs j
 JOIN job_activity a ON a.job_id = j.id
@@ -162,6 +162,25 @@ WHERE j.closed_at IS NULL
   AND j.source = sqlc.arg(source)
   AND a.last_seen_at < sqlc.arg(cutoff)
 ORDER BY random()
+LIMIT sqlc.arg(max_rows);
+
+-- name: ListClosedJobsByReason :many
+-- One source's public postings closed for one reason, newest id first, for a repair that asks the
+-- source about each again (cmd/adzuna-liveness -reopen). A blocked company's posting is left out:
+-- it stays closed whatever its page says. The id bounds keep a page a range scan of
+-- (source, id) even once the matches run out.
+SELECT j.id, j.external_id, j.url, j.public_slug
+FROM jobs j
+WHERE j.source = sqlc.arg(source)
+  AND j.id >= sqlc.arg(from_id) AND j.id < sqlc.arg(before_id)
+  AND j.closed_at IS NOT NULL
+  AND j.closed_reason = sqlc.arg(closed_reason)
+  AND NOT j.is_private
+  AND NOT EXISTS (
+      SELECT 1 FROM ingest_company_blocklist b
+      WHERE b.company_slug = j.company_slug AND (b.source IS NULL OR b.source = j.source)
+  )
+ORDER BY j.id DESC
 LIMIT sqlc.arg(max_rows);
 
 -- name: MarkLivenessExpired :one

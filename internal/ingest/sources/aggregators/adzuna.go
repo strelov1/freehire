@@ -48,10 +48,6 @@ const (
 	// TestAdzunaPageBudgetStaysWithinTheDailyCeiling holds the arithmetic; the timer cadence lives
 	// outside this repo, in freehire-ops' provision/host2/systemd/freehire-ingest@adzuna.timer.
 	adzunaMaxPages = 15
-	// adzunaSweepGrace widens the unseen sweep for the same reason whatjobs' does: redirect_url
-	// routes through Adzuna's own domain rather than the employer's site, so a posting's liveness
-	// cannot be probed directly, and the crawl reaches only a bounded slice of a much deeper feed.
-	adzunaSweepGrace = 14 * 24 * time.Hour
 )
 
 // NewAdzuna builds the Adzuna adapter over the given HTTP client and credential pair.
@@ -64,11 +60,11 @@ func (adzuna) Provider() string { return "adzuna" }
 // adzuna aggregates postings from many employers, so it stays in the source facet.
 func (adzuna) Aggregator() {}
 
-func (adzuna) SweepGrace() time.Duration { return adzunaSweepGrace }
-
-// Unseen is not evidence a posting closed: a crawl reaches only a small slice of a much deeper
-// feed, most of which is older than 21 days. cmd/adzuna-liveness reads Adzuna's own /details page
-// and closes on a 404/410.
+// Unseen is not evidence a posting closed, however long it lasts: a crawl reads the last two days
+// of a much deeper feed, most of which is older than 21 days, and a 14-day sweep closed postings
+// of which 37 in 45 sampled were live (2026-12-24). cmd/adzuna-liveness reads Adzuna's own
+// /details page and closes on a 404/410.
+func (adzuna) ProbeClosing()   {}
 func (adzuna) LivenessProbed() {}
 
 // adzunaPosting is one search result. salary_min/salary_max/salary_is_predicted and category are

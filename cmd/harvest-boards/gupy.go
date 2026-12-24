@@ -34,7 +34,7 @@ type gupyProber struct{}
 
 // probe counts one career page's published postings and reads the name it publishes under.
 // A missing page (Gupy answers 404 "Career Page not Found") or one with no postings yields
-// ("", 0, nil) — a skip — and the name falls back to the subdomain when the page states none.
+// ("", 0, nil) — a skip — and a live page whose name cannot be read reports "".
 func (gupyProber) probe(ctx context.Context, c httpClient, page string) (string, int, error) {
 	var list struct {
 		Data []struct {
@@ -47,7 +47,7 @@ func (gupyProber) probe(ctx context.Context, c httpClient, page string) (string,
 	if len(list.Data) == 0 {
 		return "", 0, nil
 	}
-	name := page
+	var name string
 	var cp struct {
 		CareerPage struct {
 			Name            string `json:"name"`

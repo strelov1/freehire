@@ -50,7 +50,7 @@ func TestJobApplicationDestinationSurvivesIngest(t *testing.T) {
 	if row.URL != p.URL || row.ApplicationUrl != destination {
 		t.Fatalf("re-ingest lost destination or source URL: %q %q", row.URL, row.ApplicationUrl)
 	}
-	copies, err := q.ListJobCopies(ctx, ListJobCopiesParams{JobID: created.ID, RowLimit: 10})
+	copies, err := q.ListJobCopies(ctx, ListJobCopiesParams{JobID: created.ID, MemberCap: 10, RowLimit: 10})
 	if err != nil || len(copies) != 1 || copies[0].URL != destination {
 		t.Fatalf("copy destination: %+v, %v", copies, err)
 	}

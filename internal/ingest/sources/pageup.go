@@ -2,207 +2,264 @@ package sources
 
 import (
 	"context"
+	"encoding/xml"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
-	"golang.org/x/net/html"
 )
 
-// pageup adapts PageUp People career sites, a multi-tenant ATS. Every tenant is served keylessly
-// through careers.pageuppeople.com/<instID>/, except verified custom board 1023.
-// The board remains the numeric institution id. The
-// listing endpoint returns a JSON envelope whose "results" is a rendered HTML fragment; the row
-// wrapper differs per tenant (<tr>, <li> or <div>), so parsing keys on the stable a.job-link
-// anchor and pairs each job with the location and summary that follow it in document order. A
-// job with no listing summary gets one more fetch against its detail page (detailDescription).
-// Posted date is not exposed by either endpoint.
+// pageup adapts PageUp People career sites, a multi-tenant ATS. The board is the tenant's numeric
+// institution id on careers.pageuppeople.com.
+//
+// A portal's RSS feed is one unpaginated document with every open posting and its full body, and
+// it is served keylessly even where the career site itself has moved to the employer's own
+// WAF-guarded domain or answers 404. The feed does not say which portal the tenant uses, where its
+// postings are read or how many there are, so a crawl asks the search page first.
 type pageup struct {
 	http pageupHTTP
 }
 
-// pageupHTTP is the transport PageUp needs: a JSON GET that can set the XHR header the
-// endpoint requires (without it the search URL 302s to the full HTML page).
+// pageupHTTP is the transport PageUp needs. Its JSON getter must not follow redirects: where the
+// search page points is part of the answer (see site).
 type pageupHTTP interface {
-	GetJSONWithHeaders(ctx context.Context, url string, headers map[string]string, v any) error
+	HeaderJSONGetter
+	XMLGetter
 }
 
-// NewPageUp builds the PageUp adapter over the given HTTP client.
+// NewPageUp builds the PageUp adapter over an HTTP client that does not follow redirects.
 func NewPageUp(c pageupHTTP) Source { return pageup{http: c} }
+
+// NewPageUpClient builds that client. It waits past the standard 15s timeout, because the largest
+// feed (board 873) is 40 MB and took 15.5 s from the crawl host.
+func NewPageUpClient() *Client {
+	c, _ := withoutRedirects(NewLongTimeoutClient()).(*Client)
+	return c
+}
 
 func (pageup) Provider() string { return "pageup" }
 
-// pageupHost is the canonical multi-tenant host; vanity hosts often sit behind a WAF, this
-// one is served cleanly and keylessly.
-const pageupHost = "https://careers.pageuppeople.com"
+// fullBoardListing: the feed is one unpaginated document, checked against the search page's count
+// where it states one.
+func (pageup) FullBoardListing() {}
 
-// pageupXHR is the header the search/detail endpoints require to return their JSON envelope.
+const (
+	pageupHost = "careers.pageuppeople.com"
+	// pageupMaxHops bounds the search page's redirect chain. A tenant takes one hop to its portal
+	// and one more to its own domain; board 100 redirects to itself.
+	pageupMaxHops = 3
+)
+
+// pageupXHR is the header the search page needs to answer with JSON instead of the HTML page.
 var pageupXHR = map[string]string{"X-Requested-With": "XMLHttpRequest"}
 
-// pageupJobRe extracts the stable numeric job id from a job-link href of the form
-// /<instID>/cw/en/job/<jobID>/<slug>.
-var pageupJobRe = regexp.MustCompile(`/cw/en/job/(\d+)/`)
-var pageupNorthMemorialJobRe = regexp.MustCompile(`^/nmh/en-us/job/(\d+)/`)
+var (
+	// pageupPortalRe reads "<portal>/<locale>" from the part of a search page's path after the
+	// board, cw/en-us/search.
+	pageupPortalRe = regexp.MustCompile(`^([a-z]+/[a-z-]+)/search`)
+	// pageupDomainPortalRe reads it from the employer's own domain, /nmh/en-us. Nearly every
+	// tenant redirects to the domain's root instead.
+	pageupDomainPortalRe = regexp.MustCompile(`^/([a-z]+/[a-z]{2}(?:-[a-z]{2})?)/?$`)
+	// pageupJobRe reads the numeric job id from an item's link, /873/cw/en-us/job/564868.
+	pageupJobRe = regexp.MustCompile(`/job/(\d+)`)
+)
 
-// pageupEnvelope is the search endpoint's JSON envelope; results is an HTML fragment.
-type pageupEnvelope struct {
-	Results string `json:"results"`
-	Count   *int   `json:"count"`
+// pageupItem is one open posting. The unnamespaced description is a short teaser, so only the
+// job-namespace one is read.
+type pageupItem struct {
+	Title       string `xml:"title"`
+	Link        string `xml:"link"`
+	PubDate     string `xml:"pubDate"`
+	Description string `xml:"http://pageuppeople.com/ description"`
+	ApplyLink   string `xml:"http://pageuppeople.com/ applyLink"`
+	ClosingDate string `xml:"http://pageuppeople.com/ closingDate"`
+	Location    string `xml:"http://pageuppeople.com/ location"`
+	WorkType    string `xml:"http://pageuppeople.com/ workType"`
 }
 
 func (p pageup) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
-	searchURL := fmt.Sprintf("%s/%s/cw/en/search/?page-items=1000", pageupHost, e.Board)
-	if e.Board == "1023" {
-		searchURL = "https://jobs.northmemorial.com/nmh/en-us/search/?page-items=1000"
-	}
-	var env pageupEnvelope
-	if err := p.http.GetJSONWithHeaders(ctx, searchURL, pageupXHR, &env); err != nil {
+	site, err := p.site(ctx, e.Board)
+	if err != nil {
 		return nil, fmt.Errorf("pageup: search %s: %w", e.Board, err)
 	}
-	jobs, err := pageupParseListing(env.Results, e.Board)
+	items, err := p.feed(ctx, e.Board, site)
 	if err != nil {
-		return nil, fmt.Errorf("pageup: parse %s: %w", e.Board, err)
+		return nil, fmt.Errorf("pageup: feed %s: %w", e.Board, err)
 	}
-	if e.Board == "1023" && env.Count == nil {
-		return nil, fmt.Errorf("pageup: search %s: missing count", e.Board)
-	}
-	if env.Count != nil && len(jobs) != *env.Count {
-		return nil, fmt.Errorf("pageup: incomplete listing %s: recognized %d of %d", e.Board, len(jobs), *env.Count)
-	}
-	for i := range jobs {
-		jobs[i].Company = e.Company
-	}
-
-	// Some tenants' rows carry no summary (the text lives only on the detail page); others only
-	// a short teaser (pageupAlwaysDetailBoards). Fan out for both, so tenants whose summary is
-	// the full text never pay the extra request.
-	var need []int
-	for i, j := range jobs {
-		if j.Description == "" || pageupAlwaysDetailBoards[e.Board] {
-			need = append(need, i)
+	// The sweep closes what a crawl leaves out, so an unreadable item fails the board, and so does
+	// a feed with fewer postings than the search page counts.
+	jobs := make([]Job, 0, len(items))
+	ids := make(map[string]bool, len(items))
+	for _, it := range items {
+		job, ok := it.toJob(e.Company, site)
+		if !ok {
+			return nil, fmt.Errorf("pageup: feed %s: unreadable item %q", e.Board, it.Link)
 		}
+		jobs = append(jobs, job)
+		ids[job.ExternalID] = true
 	}
-	if len(need) > 0 {
-		filled := fetchDetails(need, defaultDetailWorkers, func(i int) (Job, bool) {
-			j := jobs[i]
-			j.Description = p.detailDescription(ctx, j.URL)
-			return j, true
-		})
-		for k, i := range need {
-			jobs[i] = filled[k]
-		}
+	if site.listed != nil && len(ids) < *site.listed {
+		return nil, fmt.Errorf("pageup: incomplete feed %s: read %d of %d", e.Board, len(ids), *site.listed)
 	}
 	return jobs, nil
 }
 
-// pageupDetailDescriptionID is the container the detail page's XHR envelope wraps the posting
-// body in. A tenant theme with a different container yields "" here, like a fetch failure: the
-// posting keeps an empty description rather than being dropped.
-const pageupDetailDescriptionID = "job-details"
-
-// pageupAlwaysDetailBoards are tenants whose listing summary is a short marketing teaser, so the
-// "already has a summary" skip would leave every job stuck with it; the full posting is in the
-// same #job-details container.
-var pageupAlwaysDetailBoards = map[string]bool{
-	"889":  true,
-	"1023": true,
+// pageupSite is what the search page says about a tenant.
+type pageupSite struct {
+	// portal is the "<portal>/<locale>" path the tenant's feed is under.
+	portal string
+	// listed is the number of open postings the search page states; nil when it states none.
+	listed *int
+	// domain is the employer's own host once the career site has moved there. It answers behind a
+	// WAF, but still sends /cw/en/job/<id> on to the posting.
+	domain string
+	// formOnly marks a tenant whose career site answers 404 (NSW agencies, which publish on the
+	// state's own board): its posting pages are gone too, and only the application form opens.
+	formOnly bool
 }
 
-// detailDescription fetches one job's detail page and returns its sanitized description
-// HTML, or "" when the fetch fails or the known container is absent.
-func (p pageup) detailDescription(ctx context.Context, jobURL string) string {
-	var env pageupEnvelope
-	if err := p.http.GetJSONWithHeaders(ctx, jobURL, pageupXHR, &env); err != nil {
-		return ""
-	}
-	root, err := html.Parse(strings.NewReader(env.Results))
-	if err != nil {
-		return ""
-	}
-	node := firstByID(root, pageupDetailDescriptionID)
-	if node == nil {
-		return ""
-	}
-	return sanitizeHTML(innerHTML(node))
-}
-
-// pageupParseListing parses a search-results HTML fragment into jobs. An a.job-link starts a new
-// job, and the location and summary that follow before the next job-link attach to it; the link
-// is the only anchor common to the <tr> and <li> layouts.
-func pageupParseListing(fragment, board string) ([]Job, error) {
-	base := pageupHost
-	jobRe := pageupJobRe
-	if board == "1023" {
-		base = "https://jobs.northmemorial.com"
-		jobRe = pageupNorthMemorialJobRe
-	}
-	// Bare <tr>s meant for an existing <table> lose their cells to foster-parenting and drop the
-	// summary row, so supply the table wrapper.
-	if strings.Contains(fragment, "<tr") {
-		fragment = "<table>" + fragment + "</table>"
-	}
-	root, err := html.Parse(strings.NewReader(fragment))
-	if err != nil {
-		return nil, err
-	}
-	var (
-		jobs []Job
-		cur  *Job
-	)
-	seen := map[string]int{}
-	flush := func() {
-		if cur != nil && cur.ExternalID != "" {
-			if i, ok := seen[cur.ExternalID]; ok {
-				if jobs[i].Title == "" {
-					jobs[i].Title = cur.Title
-				}
-				if jobs[i].Location == "" {
-					jobs[i].Location = cur.Location
-				}
-				if jobs[i].Description == "" {
-					jobs[i].Description = cur.Description
-				}
-			} else {
-				seen[cur.ExternalID] = len(jobs)
-				jobs = append(jobs, *cur)
+// site asks the search page where the tenant's postings are: it answers with the default portal's
+// count, or redirects to the tenant's own portal, its own domain, or both in turn.
+func (p pageup) site(ctx context.Context, board string) (pageupSite, error) {
+	site := pageupSite{portal: "cw/en"}
+	next := fmt.Sprintf("https://%s/%s/%s/search/?page-items=1", pageupHost, board, site.portal)
+	for range pageupMaxHops {
+		var page struct {
+			Count *int `json:"count"`
+		}
+		err := p.http.GetJSONWithHeaders(ctx, next, pageupXHR, &page)
+		if err == nil {
+			site.listed = page.Count
+			return site, nil
+		}
+		var answer *StatusError
+		if !errors.As(err, &answer) {
+			return site, err
+		}
+		if answer.Code == http.StatusNotFound {
+			site.formOnly = true
+			return site, nil
+		}
+		to, parseErr := url.Parse(answer.Location)
+		if answer.Location == "" || parseErr != nil {
+			return site, err
+		}
+		if to.Host != pageupHost {
+			site.domain = to.Host
+			if m := pageupDomainPortalRe.FindStringSubmatch(to.Path); m != nil {
+				site.portal = m[1]
 			}
+			return site, nil
 		}
-		cur = nil
+		path, own := strings.CutPrefix(to.Path, "/"+board+"/")
+		m := pageupPortalRe.FindStringSubmatch(path)
+		if !own || m == nil {
+			return site, fmt.Errorf("redirected to %s", answer.Location)
+		}
+		site.portal, next = m[1], answer.Location
 	}
-	walk(root, func(n *html.Node) bool {
-		if n.Type != html.ElementNode {
-			return true
+	return site, fmt.Errorf("still redirecting after %d requests, to %s", pageupMaxHops, next)
+}
+
+// feed reads the portal's RSS document.
+func (p pageup) feed(ctx context.Context, board string, site pageupSite) ([]pageupItem, error) {
+	// XMLName is checked, so an answer that is not the feed is an error, not an empty board.
+	var doc struct {
+		XMLName xml.Name     `xml:"rss"`
+		Items   []pageupItem `xml:"channel>item"`
+	}
+	err := p.http.GetXML(ctx, fmt.Sprintf("https://%s/%s/%s/rss", pageupHost, board, site.portal), &doc)
+	// A missing feed says the tenant is gone only where its search page is missing too.
+	var answer *StatusError
+	if site.formOnly && errors.As(err, &answer) && answer.Code == http.StatusNotFound {
+		return nil, ErrBoardGone
+	}
+	return doc.Items, err
+}
+
+func (it pageupItem) toJob(company string, site pageupSite) (Job, bool) {
+	link := strings.TrimSpace(it.Link)
+	id := pageupJobRe.FindStringSubmatch(link)
+	title := strings.TrimSpace(it.Title)
+	if id == nil || title == "" {
+		return Job{}, false
+	}
+	switch {
+	case site.domain != "":
+		link = "https://" + site.domain + "/cw/en/job/" + id[1]
+	case site.formOnly:
+		if link = strings.TrimSpace(it.ApplyLink); link == "" {
+			return Job{}, false
 		}
-		switch {
-		case n.Data == "a" && HasClass(n, "job-link"):
-			href := Attr(n, "href")
-			parsed, err := url.Parse(href)
-			if err != nil || (parsed.IsAbs() && parsed.Scheme+"://"+parsed.Host != base) {
+	}
+	return Job{
+		ExternalID:          id[1],
+		URL:                 link,
+		Title:               title,
+		Company:             company,
+		Location:            pageupLocation(it.Location),
+		Description:         sanitizeHTML(it.Description),
+		PostedAt:            parsePubDate(strings.TrimSpace(it.PubDate)),
+		ApplicationDeadline: pageupDeadline(it.ClosingDate),
+		EmploymentType:      pageupEmploymentType(it.WorkType),
+	}, true
+}
+
+// pageupLocation renders the feed's place list. Entries are separated by a comma with no space
+// after it, so a name keeps its own ", ", and a nested place is written "VIC|Northern Suburbs".
+func pageupLocation(raw string) string {
+	const inName = "\x00"
+	places := strings.Split(strings.ReplaceAll(raw, ", ", inName), ",")
+	for i, place := range places {
+		if parent, child, nested := strings.Cut(place, "|"); nested {
+			place = child + ", " + parent
+		}
+		places[i] = strings.TrimSpace(strings.ReplaceAll(place, inName, ", "))
+	}
+	return strings.Join(places, "; ")
+}
+
+// pageupDeadline reads the closing date, "Sat, 16 Jan 2027 12:55:00 GMT"; empty when the employer
+// set none.
+func pageupDeadline(s string) *time.Time {
+	t, err := time.Parse(time.RFC1123, strings.TrimSpace(s))
+	if err != nil {
+		return nil
+	}
+	t = t.UTC()
+	return &t
+}
+
+// pageupEmploymentType reads the work type, a label each tenant words itself ("Staff Full-Time",
+// "Permanent - Part Time", "Casual"). A label that names both hours, or none of these words,
+// leaves the field to the pipeline's dictionaries.
+func pageupEmploymentType(label string) string {
+	label = strings.ReplaceAll(strings.ToLower(label), "-", " ")
+	names := func(words ...string) bool {
+		for _, w := range words {
+			if strings.Contains(label, w) {
 				return true
 			}
-			m := jobRe.FindStringSubmatch(parsed.Path)
-			if m == nil {
-				return true // a nav/back link, not a posting
-			}
-			flush()
-			cur = &Job{
-				ExternalID: m[1],
-				Title:      textContent(n),
-				URL:        base + parsed.RequestURI(),
-			}
-		case cur == nil:
-			// nothing to attach yet
-		case HasClass(n, "location") && cur.Location == "":
-			cur.Location = textContent(n)
-		case (HasClass(n, "jobs-summary") || HasClass(n, "summary")) && cur.Description == "":
-			cur.Description = textContent(n)
-		// Some tenants render the summary as a bare classless <p>.
-		case n.Data == "p" && Attr(n, "class") == "" && cur.Description == "":
-			cur.Description = textContent(n)
 		}
-		return true
-	})
-	flush()
-	return jobs, nil
+		return false
+	}
+	full, part := names("full time", "fulltime"), names("part time", "parttime")
+	switch {
+	case full && part:
+		return ""
+	case full:
+		return "full_time"
+	case part:
+		return "part_time"
+	case names("casual", "temporary", "fixed term", "contract"):
+		return "contract"
+	case names("internship"):
+		return "internship"
+	default:
+		return ""
+	}
 }
