@@ -246,7 +246,8 @@ func aggregatorSources(c HTTPClient) []Source {
 		NewJapanDev(c),
 		// sitemapldjson: board is a sitemap URL (plain XML or .xml.gz, index walked
 		// to a fixed depth). Region is an optional URL glob. Pages with no JobPosting
-		// are skipped. Hydrating, with a per-run cap on new detail fetches.
+		// are skipped. Hydrating, with a per-run cap on new detail fetches. A posting that
+		// leaves the sitemap is closed.
 		NewSitemapLDJSON(c),
 		NewStaffAM(pacedHTMLGetter(c, time.Second, 1)),
 		// Get in IT: German entry-level IT board. The public sitemap names the whole catalogue;
