@@ -77,6 +77,10 @@ func (r repair) run(ctx context.Context, pool *pgxpool.Pool, get getter) int {
 		log.Printf("adzuna-liveness: reopen %s stopped: %v", r.reason, err)
 		return 1
 	}
+	if did.unanswered > 0 && did.reopened+did.closed == 0 {
+		log.Printf("adzuna-liveness: reopen %s: no probe got a verdict", r.reason)
+		return 1
+	}
 	return 0
 }
 

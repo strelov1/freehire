@@ -96,3 +96,21 @@ func TestRepairReopensOnlyWhatIsLiveOnItsOwnPage(t *testing.T) {
 		t.Errorf("reopened, stamped and queued = %v, want only adz-101", open)
 	}
 }
+
+// A short repair whose every posting is refused never reaches the silence limit, and must not
+// look like one with nothing to do.
+func TestRepairFailsWhenNoProbeGotAVerdict(t *testing.T) {
+	pool := testdb.Pool(t)
+	refuse := func(context.Context, string) (int, string, error) { return 403, "", nil }
+	fix := repair{route: unpaced(), reason: "probe_expired", fromID: 1, beforeID: math.MaxInt64}
+	if code := fix.run(t.Context(), pool, refuse); code != 0 {
+		t.Errorf("run() with nothing to repair = %d, want 0", code)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO jobs (source, external_id, url, title, public_slug, company, company_slug, closed_at, closed_reason)
+		VALUES ('adzuna', 'it-jobs:201', 'https://www.adzuna.de/details/201?utm_medium=api', 'Backend Engineer', 'adz-201', 'acme', 'acme', now(), 'probe_expired')`); err != nil {
+		t.Fatal(err)
+	}
+	if code := fix.run(t.Context(), pool, refuse); code != 1 {
+		t.Errorf("run() with its only posting refused = %d, want 1", code)
+	}
+}

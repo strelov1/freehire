@@ -4,12 +4,11 @@
 // the ones it says are gone. It began with adzuna alone and kept the name; the binary and its
 // crawl-host unit are deployed under it.
 //
-// Neither existing close can reach these rows; the ingest sweep closes only what a crawl
-// proves unseen.
+// Nothing else closes these rows: the ingest sweep closes only what a crawl proves unseen.
 //
 //   - Adzuna's feed is far deeper than the crawl's request budget, so most of the open
-//     catalogue is unseen whether live or not. cmd/liveness falls back to an age guess for
-//     adzuna, and Adzuna keeps postings far longer than any sane guess.
+//     catalogue is unseen whether live or not, and Adzuna keeps postings far longer than any
+//     sane age guess. The sweep and cmd/liveness both leave it to this worker.
 //   - Wellfound is crawled as role slices and swept by company, so a posting whose company
 //     has left every slice is never in a run's scope again (job-lifecycle.md (1)).
 //
@@ -21,10 +20,10 @@
 // crawl host, while cmd/liveness runs on the database host and holds a single-flight advisory
 // lock a second instance would collide with.
 //
-// A run without SCRAPLING_FETCH_URL is a no-op that never opens the pool, which is also the
-// rollback. It exits non-zero when a verdict could not be written, or when a source answered
-// none of its probes: nothing else closes these postings, so a refusal must not look like a
-// quiet run.
+// A run without SCRAPLING_FETCH_URL is a no-op that never opens the pool, since only the crawl
+// host sets it. That stops both sources, so it is not a rollback: their removed postings stay
+// open until the worker runs again. It exits non-zero when a verdict could not be written, or
+// when a source answered none of its probes, because a refusal must not look like a quiet run.
 //
 // -reopen is a separate one-off mode that undoes closes which proved nothing; see repair.
 package main
