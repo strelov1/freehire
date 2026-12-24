@@ -7,94 +7,80 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
-
-	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// fakePropagator replays scripted batch results and records the cursor each call
-// was given.
-type fakePropagator struct {
-	results []db.PropagateCollectionsToJobsBatchRow
-	errs    []error
-	afters  []int64
+// fakeCopier updates every posting it is given but one per batch, fails the calls errs scripts
+// and records the first id of each batch.
+type fakeCopier struct {
+	errs   []error
+	starts []int64
+	sizes  []int
 }
 
-func (f *fakePropagator) PropagateCollectionsToJobsBatch(_ context.Context, arg db.PropagateCollectionsToJobsBatchParams) (db.PropagateCollectionsToJobsBatchRow, error) {
-	i := len(f.afters)
-	f.afters = append(f.afters, arg.AfterID)
+func (f *fakeCopier) CopyCompanyCollectionsToJobs(_ context.Context, ids []int64) (int64, error) {
+	i := len(f.starts)
+	f.starts, f.sizes = append(f.starts, ids[0]), append(f.sizes, len(ids))
 	if i < len(f.errs) && f.errs[i] != nil {
-		return db.PropagateCollectionsToJobsBatchRow{}, f.errs[i]
+		return 0, f.errs[i]
 	}
-	if i < len(f.results) {
-		return f.results[i], nil
-	}
-	return db.PropagateCollectionsToJobsBatchRow{}, nil
+	return int64(len(ids)) - 1, nil
 }
 
 var deadlock = &pgconn.PgError{Code: "40P01"}
 
 func init() { deadlockBackoff = 0 }
 
-func TestPropagate_WalksTheCursorUntilABatchChangesNothing(t *testing.T) {
-	f := &fakePropagator{results: []db.PropagateCollectionsToJobsBatchRow{
-		{Updated: 5000, LastID: 900},
-		{Updated: 12, LastID: 70000},
-		{Updated: 0},
-	}}
-	total, err := propagate(context.Background(), f)
+// jobIDs is 1..n.
+func jobIDs(n int) []int64 {
+	ids := make([]int64, n)
+	for i := range ids {
+		ids[i] = int64(i) + 1
+	}
+	return ids
+}
+
+func TestCopyToJobs_SplitsTheListAndSumsWhatChanged(t *testing.T) {
+	f := &fakeCopier{}
+	total, err := copyToJobs(context.Background(), f, jobIDs(2*propagateBatchSize+7))
 	if err != nil {
-		t.Fatalf("propagate: %v", err)
+		t.Fatalf("copyToJobs: %v", err)
 	}
-	if total != 5012 {
-		t.Errorf("total = %d, want 5012", total)
+	if want := []int{propagateBatchSize, propagateBatchSize, 7}; !slices.Equal(f.sizes, want) {
+		t.Errorf("batch sizes = %v, want %v", f.sizes, want)
 	}
-	if want := []int64{0, 900, 70000}; !slices.Equal(f.afters, want) {
-		t.Errorf("cursors = %v, want %v", f.afters, want)
-	}
-}
-
-func TestPropagate_RetriesADeadlockedBatchFromTheSameCursor(t *testing.T) {
-	f := &fakePropagator{
-		errs: []error{nil, deadlock, nil, nil},
-		results: []db.PropagateCollectionsToJobsBatchRow{
-			{Updated: 3, LastID: 40},
-			{},
-			{Updated: 2, LastID: 90},
-			{Updated: 0},
-		},
-	}
-	total, err := propagate(context.Background(), f)
-	if err != nil {
-		t.Fatalf("propagate: %v", err)
-	}
-	if total != 5 {
-		t.Errorf("total = %d, want 5", total)
-	}
-	if want := []int64{0, 40, 40, 90}; !slices.Equal(f.afters, want) {
-		t.Errorf("cursors = %v, want %v (the deadlocked batch must be re-run, not skipped)", f.afters, want)
+	if want := int64(2*propagateBatchSize + 7 - 3); total != want {
+		t.Errorf("total = %d, want %d: the count is what the statement changed, not what it was given", total, want)
 	}
 }
 
-func TestPropagate_GivesUpOnAPersistentDeadlock(t *testing.T) {
-	errs := make([]error, maxDeadlockRetries+1)
-	for i := range errs {
-		errs[i] = deadlock
+func TestCopyToJobs_RetriesADeadlockedBatch(t *testing.T) {
+	f := &fakeCopier{errs: []error{nil, deadlock, deadlock}}
+	if _, err := copyToJobs(context.Background(), f, jobIDs(3*propagateBatchSize)); err != nil {
+		t.Fatalf("copyToJobs: %v", err)
 	}
-	f := &fakePropagator{errs: errs}
-	if _, err := propagate(context.Background(), f); !errors.Is(err, deadlock) {
-		t.Fatalf("propagate err = %v, want the deadlock after %d retries", err, maxDeadlockRetries)
-	}
-	if len(f.afters) != maxDeadlockRetries+1 {
-		t.Errorf("attempts = %d, want %d", len(f.afters), maxDeadlockRetries+1)
+	const second, third = propagateBatchSize + 1, 2*propagateBatchSize + 1
+	if want := []int64{1, second, second, second, third}; !slices.Equal(f.starts, want) {
+		t.Errorf("batches started at %v, want %v (the deadlocked batch must be re-run, not skipped)", f.starts, want)
 	}
 }
 
-func TestPropagate_DoesNotRetryOtherErrors(t *testing.T) {
-	f := &fakePropagator{errs: []error{errors.New("connection refused")}}
-	if _, err := propagate(context.Background(), f); err == nil {
-		t.Fatal("propagate swallowed a non-deadlock error")
+func TestCopyToJobs_GivesUpOnAPersistentDeadlock(t *testing.T) {
+	f := &fakeCopier{errs: slices.Repeat([]error{deadlock}, maxDeadlockRetries+1)}
+	if _, err := copyToJobs(context.Background(), f, jobIDs(1)); !errors.Is(err, deadlock) {
+		t.Fatalf("copyToJobs err = %v, want the deadlock after %d retries", err, maxDeadlockRetries)
 	}
-	if len(f.afters) != 1 {
-		t.Errorf("attempts = %d, want 1", len(f.afters))
+	if len(f.starts) != maxDeadlockRetries+1 {
+		t.Errorf("attempts = %d, want %d", len(f.starts), maxDeadlockRetries+1)
+	}
+}
+
+func TestCopyToJobs_StopsAtAnotherError(t *testing.T) {
+	f := &fakeCopier{errs: []error{nil, errors.New("connection refused")}}
+	total, err := copyToJobs(context.Background(), f, jobIDs(3*propagateBatchSize))
+	if err == nil {
+		t.Fatal("copyToJobs swallowed a non-deadlock error")
+	}
+	if len(f.starts) != 2 || total != propagateBatchSize-1 {
+		t.Errorf("calls = %d, total = %d, want 2 calls and the first batch counted", len(f.starts), total)
 	}
 }

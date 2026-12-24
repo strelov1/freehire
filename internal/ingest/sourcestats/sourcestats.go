@@ -130,6 +130,23 @@ func Rows(registry []string, agg []db.AggregateOpenJobsBySourceRow, previous []d
 	return rows
 }
 
+// UnseenAge is how long a posting has gone unlisted when AggregateOpenJobsBySource counts it as
+// unseen (unseen_7d).
+const UnseenAge = 7 * 24 * time.Hour
+
+// DropExpectedUnseen zeroes the unseen count of every source that may leave a live posting
+// unlisted for longer than UnseenAge: it lists only its newest postings, or shows its pool in
+// spells, so there the count grows while nothing is wrong. windows is
+// sources.UnseenWindows(reg, UnseenAge), where such a source has a wider window or none. On
+// 2026-12-23 they were 15 of the 32 sources the quality alert named.
+func DropExpectedUnseen(agg []db.AggregateOpenJobsBySourceRow, windows map[string]time.Duration) {
+	for i := range agg {
+		if window, ok := windows[agg[i].Source]; !ok || window > UnseenAge {
+			agg[i].Unseen7dJobs = 0
+		}
+	}
+}
+
 // snapshotNames is the source keys a stored snapshot holds.
 func snapshotNames(rows []db.ListSourceStatsRow) []string {
 	out := make([]string, len(rows))

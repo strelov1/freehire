@@ -53,7 +53,7 @@ func TestAggregateOpenJobsBySourceCountsQualityGaps(t *testing.T) {
 			t.Fatalf("stamp %s: %v", values, err)
 		}
 	}
-	// No posting date: its age falls back to when we first stored it.
+	// No posting date: how long we have stored it is not its age, so it counts nowhere.
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO jobs (source, external_id, company_slug, work_mode, countries, url, title, public_slug, created_at)
 		 VALUES ('src', 'undated', 'acme', 'remote', '{de}', 'http://example.test', 'A job', 'job-undated',
@@ -82,7 +82,7 @@ func TestAggregateOpenJobsBySourceCountsQualityGaps(t *testing.T) {
 		MissingGeoJobs:      1,
 		MissingCompanyJobs:  1,
 		Unseen7dJobs:        1,
-		PostedOver60dJobs:   2,
+		PostedOver60dJobs:   1,
 	}
 	if got != want {
 		t.Errorf("got  %+v\nwant %+v", got, want)

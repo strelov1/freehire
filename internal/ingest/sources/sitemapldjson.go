@@ -5,11 +5,9 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"math/rand/v2"
 	"net/url"
 	"strings"
-	"sync/atomic"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -46,6 +44,15 @@ func (sitemapldjson) Provider() string { return "sitemapldjson" }
 // unknownOrigin: the board is any sitemap URL, so the posting's origin is not the adapter's.
 func (sitemapldjson) UnknownOrigin() {}
 
+// FullBoardListing: list walks the sitemap and every child of an index to the end, and a child
+// that fails, names no document or passes a cap fails the board. A page left unread keeps its
+// identity (hydration.DeferIdentities), so a stored posting that a finished crawl did not name has
+// left the sitemap. Not EmptyBoardListing: a site rebuilding its sitemap answers an empty one too.
+//
+// It follows that a sitemap of only the newest postings is no board for this adapter: see
+// providers/sitemapldjson.md for what to check before adding one.
+func (sitemapldjson) FullBoardListing() {}
+
 func (s sitemapldjson) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	return s.crawl(ctx, e, func(string) bool { return false })
 }
@@ -73,47 +80,24 @@ func (s sitemapldjson) crawl(ctx context.Context, e CompanyEntry, seen func(stri
 	if err != nil {
 		return nil, fmt.Errorf("sitemapldjson: %w", err)
 	}
-	var refresh []Job
-	var fresh []sitemapldjsonHit
-	for _, hit := range hits {
-		if seen(hit.id) {
-			refresh = append(refresh, Job{
-				ExternalID:  hit.id,
-				URL:         hit.url,
-				Company:     e.Company,
-				SeenRefresh: true,
-			})
-			continue
-		}
-		fresh = append(fresh, hit)
+	// The budget buys a random slice of the new pages, not the sitemap's first: a page with no
+	// posting is never stored, so a fixed prefix of such pages would take every run's budget.
+	shuffle := func(fresh []sitemapldjsonHit) {
+		rand.Shuffle(len(fresh), func(i, j int) { fresh[i], fresh[j] = fresh[j], fresh[i] }) //nolint:gosec // Only selects which postings to crawl this run.
 	}
-	rand.Shuffle(len(fresh), func(i, j int) {
-		fresh[i], fresh[j] = fresh[j], fresh[i]
-	})
-	deferred := 0
-	if len(fresh) > s.limit() {
-		deferred = len(fresh) - s.limit()
-		fresh = fresh[:s.limit()]
-	}
-	if deferred > 0 {
-		log.Printf("sitemapldjson: hydration budget %d reached; %d new pages deferred to a later run", s.limit(), deferred)
-	}
-	var answered atomic.Int64
-	jobs := fetchDetails(fresh, sitemapLDJSONWorkers, func(hit sitemapldjsonHit) (Job, bool) {
-		j, ok, err := s.detail(ctx, e, hit)
-		if err != nil {
-			log.Printf("sitemapldjson: detail %s: %v", hit.url, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return j, ok
-	})
-	// A board that listed new pages and read none of them is broken, not quiet: a bot wall, a
-	// fetcher outage or a redirect the tier refuses would otherwise pass as a run with nothing new.
-	if len(fresh) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("sitemapldjson: requested %d new pages and none answered", len(fresh))
-	}
-	return append(refresh, jobs...), nil
+	return hydrateNew(ctx, hydration{
+		Provider:        "sitemapldjson",
+		Noun:            "page",
+		Plural:          "pages",
+		Unit:            "new pages",
+		MaxNewPerRun:    s.limit(),
+		Workers:         sitemapLDJSONWorkers,
+		DeferIdentities: true,
+	}, hits, seen, DetailGate{}, shuffle,
+		func(hit sitemapldjsonHit) Job { return Job{ExternalID: hit.id, URL: hit.url, Company: e.Company} },
+		func(hit sitemapldjsonHit) any { return hit.url },
+		func(ctx context.Context, hit sitemapldjsonHit) (Job, bool, error) { return s.detail(ctx, e, hit) },
+	)
 }
 
 func (s sitemapldjson) list(ctx context.Context, board, pattern string) ([]sitemapldjsonHit, error) {
@@ -148,7 +132,7 @@ func (s sitemapldjson) list(ctx context.Context, board, pattern string) ([]sitem
 			for _, sm := range doc.Sitemaps {
 				child := resolveSitemapLoc(pageURL, sm.Loc)
 				if child == "" {
-					continue
+					return fmt.Errorf("sitemap %s: child %q names no document", pageURL, sm.Loc)
 				}
 				if err := walk(child, depth+1); err != nil {
 					return err

@@ -26,7 +26,19 @@ type verdictStore interface {
 type pacedVerdict struct {
 	verdict liveness.Verdict
 	reason  string
+	// stated marks an Expired verdict the posting's own page puts in words ("No longer accepting
+	// applications"). It closes on one read. The second read is there to absorb a transient
+	// status, and a sentence is not one: all 26 LinkedIn postings sampled with one strike were
+	// still closed (2026-12-24), while 93k waited over a week for that second read.
+	stated  bool
 	refused bool
+}
+
+func (v pacedVerdict) threshold() int32 {
+	if v.stated {
+		return 1
+	}
+	return closeThreshold
 }
 
 // pacedPass is a source probed one request at a time instead of on applyVerdicts' fan-out:
@@ -35,11 +47,13 @@ type pacedVerdict struct {
 // probes through rotating exits (refusalPause), where a refusal names one exit, not the host.
 type pacedPass struct {
 	source string
-	// oldestFirst breaks ties by last_seen_at, oldest first; otherwise the most recently
-	// unseen go first. The two answer different backlogs: dice's pool is bounded by the sweep
-	// and its budget now covers it, so FIFO drains it; linkedin's stale pool grows faster than
-	// any budget reaches, so the postings a visitor just saw come first.
+	// oldestFirst breaks ties by last_seen_at, oldest first; otherwise the most recently unseen go
+	// first. It suits a pool the budget covers, which it drains in order (dice).
 	oldestFirst bool
+	// bothEnds suits a pool that outgrows the budget (linkedin), where either order alone never
+	// reaches the other end: never-probed postings are read in turn from the most recently unseen
+	// and from the longest unseen.
+	bothEnds bool
 	// refusalPause is how long to wait out a refused probe before the next one. Zero stops the
 	// pass at the first refusal; with it, refusalLimit consecutive refusals still end the pass.
 	refusalPause time.Duration
@@ -52,17 +66,12 @@ type pacedPass struct {
 	check     func(ctx context.Context, c candidate) pacedVerdict
 }
 
-// applyPaced probes a bounded sample of one source's candidates one at a time, spaced by
-// p.interval, and stops at the first refusal unless the pass backs off.
-//
-// The sample puts struck candidates first (a close takes two consecutive Expired reads), then
-// the least recently probed (never probed first — liveness_probed_at, which the pass stamps on
-// every row it answered, so a pool larger than the budget yields a different slice each run and
-// live head rows cannot starve the rest), with last_seen_at as the tiebreak (pacedPass.oldestFirst).
-func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates []candidate, p pacedPass) {
-	if len(candidates) == 0 {
-		return
-	}
+// order sorts the candidates into the order the pass reads them: struck ones first (an unstated
+// close takes two consecutive Expired reads), then the least recently probed (never probed first —
+// liveness_probed_at, which the pass stamps on every row it answered, so a pool larger than the
+// budget yields a different slice each run and live head rows cannot starve the rest), with
+// last_seen_at as the tiebreak (oldestFirst, bothEnds).
+func (p pacedPass) order(candidates []candidate) {
 	slices.SortStableFunc(candidates, func(a, b candidate) int {
 		if c := cmp.Compare(min(b.strikes, 1), min(a.strikes, 1)); c != 0 {
 			return c
@@ -75,6 +84,41 @@ func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates
 		}
 		return b.lastSeenAt.Time.Compare(a.lastSeenAt.Time)
 	})
+	struck, neverProbed := 0, 0
+	for _, c := range candidates {
+		switch {
+		case c.strikes > 0:
+			struck++
+		case !c.lastProbedAt.Valid:
+			neverProbed++
+		}
+	}
+	log.Printf("liveness: %s has %d candidates (%d struck, %d never probed), probing up to %d",
+		p.source, len(candidates), struck, neverProbed, p.maxPerRun)
+	if p.bothEnds {
+		alternateEnds(candidates[struck : struck+neverProbed])
+	}
+}
+
+// alternateEnds reorders s as its first, its last, its second, its last but one, and so on.
+func alternateEnds(s []candidate) {
+	sorted := slices.Clone(s)
+	for i := range s {
+		if i%2 == 0 {
+			s[i] = sorted[i/2]
+		} else {
+			s[i] = sorted[len(s)-1-i/2]
+		}
+	}
+}
+
+// applyPaced probes a bounded sample of one source's candidates one at a time, in the pass's own
+// order, spaced by p.interval, and stops at the first refusal unless the pass backs off.
+func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates []candidate, p pacedPass) {
+	if len(candidates) == 0 {
+		return
+	}
+	p.order(candidates)
 	if len(candidates) > p.maxPerRun {
 		s.skip(candidates[p.maxPerRun:])
 		candidates = candidates[:p.maxPerRun]
@@ -131,7 +175,7 @@ func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates
 			continue
 		}
 		refusals = 0
-		s.apply(ctx, queries, c, v.verdict, v.reason)
+		s.apply(ctx, queries, c, v.verdict, v.reason, v.threshold())
 	}
 }
 

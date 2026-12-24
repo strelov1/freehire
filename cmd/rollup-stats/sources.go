@@ -54,11 +54,7 @@ func publishSourceStats(ctx context.Context, reader, pool *pgxpool.Pool, meiliUR
 		return 0, err
 	}
 
-	// Taxonomy, not a crawl registry: a keyed adapter is absent from a crawl registry
-	// wherever its credential is unset. Built once because it assembles every adapter.
-	registry := slices.Collect(maps.Keys(sources.Taxonomy()))
-
-	rows := sourcestats.Rows(registry, agg, previous, fetchBrowsableCounts(ctx, meiliURL, meiliKey), time.Now().UTC())
+	rows := sourceRows(agg, previous, fetchBrowsableCounts(ctx, meiliURL, meiliKey))
 
 	// Delete-and-reinsert in one transaction so a reader never sees a partial snapshot.
 	tx, err := pool.Begin(ctx)
@@ -80,6 +76,15 @@ func publishSourceStats(ctx context.Context, reader, pool *pgxpool.Pool, meiliUR
 		return 0, err
 	}
 	return len(rows), nil
+}
+
+// sourceRows folds the scan into the snapshot's rows, one per source.
+func sourceRows(agg []db.AggregateOpenJobsBySourceRow, previous []db.ListSourceStatsRow, browsable sourcestats.BrowsableCounts) []db.InsertSourceStatParams {
+	// Taxonomy, not a crawl registry: a keyed adapter is absent from a crawl registry
+	// wherever its credential is unset. Built once because it assembles every adapter.
+	taxonomy := sources.Taxonomy()
+	sourcestats.DropExpectedUnseen(agg, sources.UnseenWindows(taxonomy, sourcestats.UnseenAge))
+	return sourcestats.Rows(slices.Collect(maps.Keys(taxonomy)), agg, previous, browsable, time.Now().UTC())
 }
 
 // sourceAggregator is the one standby query the source snapshot reads.

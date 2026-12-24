@@ -37,7 +37,7 @@ func TestDiceProbeDoesNotClosePostingSeenAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	var s stats
-	s.apply(ctx, q, c, liveness.Expired, "http_gone")
+	s.apply(ctx, q, c, liveness.Expired, "http_gone", closeThreshold)
 	var closed, queued bool
 	var strikes int
 	if err := pool.QueryRow(ctx, `SELECT j.closed_at IS NOT NULL, a.liveness_strikes,

@@ -1,10 +1,13 @@
 package notify
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log"
+	"math/rand/v2"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -16,76 +19,127 @@ import (
 	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
-// deliver leases a batch of pending matches, groups them by subscription and recipient, and
-// sends one message per person and channel with a digest per subscription. Sent matches are
-// marked notified; failures go to the retry/dead-letter bookkeeping. A subscription not
-// deliverable now (quiet hours, daily digest not due, Telegram unlinked) is never leased
-// (deliverableSubscriptions); one that became undeliverable after the lease has its claim
-// released. Stale matches are expired first, so nothing stale is claimed.
+// deliver sends every message that can go out now. It lists them once, then leases and sends them
+// a claim at a time until nobody is left: a pass that stopped after one claim mailed about 400
+// people however many were due, and some waited over two days (prod, 2026-12-23).
+//
+// Sent matches are marked notified; failures go to the retry/dead-letter bookkeeping. A
+// subscription not deliverable now (quiet hours, daily digest not due, Telegram unlinked) is never
+// leased (dueMessages); one that became undeliverable after the lease has its claim released.
+// Stale matches are expired first, so nothing stale is claimed.
 func (r *Runner) deliver(ctx context.Context, stats *Stats) error {
 	expired, err := r.expireStale(ctx)
 	stats.Expired += expired
 	if err != nil {
 		return fmt.Errorf("expire stale matches: %w", err)
 	}
-
-	// One digest's worth per subscription, so a pass serves every subscription with anything
-	// pending, not the lowest ids only. Floored like the batch size: zero is LIMIT 0 in the LATERAL,
-	// which claims nothing, reports no error and idles the whole worker.
-	perSubscription := int32(r.cfg.SnapshotCap)
-	if perSubscription < 1 {
-		perSubscription = 1
-	}
-	eligible, err := r.deliverableSubscriptions(ctx, stats)
+	queue, err := r.dueMessages(ctx, stats)
 	if err != nil {
 		return err
 	}
-	if len(eligible) == 0 {
-		return nil
+
+	channels := make(map[string]*channelState)
+	for _, m := range queue {
+		channels[m.key.channel] = &channelState{}
+	}
+	done, total := 0, len(queue)
+	for len(queue) > 0 && ctx.Err() == nil {
+		n := r.claimLength(queue)
+		batch := queue[:n]
+		queue = queue[n:]
+		claims, err := r.claim(ctx, batch)
+		if err != nil && ctx.Err() == nil {
+			return err
+		}
+		for _, m := range batch {
+			if ctx.Err() != nil {
+				break
+			}
+			r.deliverMessage(ctx, m, claims, channels[m.key.channel], stats)
+			done++
+		}
+		left := len(queue)
+		queue = slices.DeleteFunc(queue, func(m dueMessage) bool { return channels[m.key.channel].off(m.rank) })
+		stats.SoftSkips += left - len(queue)
+	}
+	// A cancelled run stops rather than fails: every remaining message would fail against the same
+	// dead context and count as a delivery failure, so one SIGTERM would look like an outage. The
+	// claims expire and the next pass retries them.
+	if ctx.Err() != nil {
+		log.Printf("notify: delivery stopped after %d of %d messages: %v", done, total, ctx.Err())
+	}
+	return nil
+}
+
+// claimLength is how many messages from the head of the queue one claim leases: as many as
+// ClaimBatch has room for at SnapshotCap matches per subscription, and at least one. The cut never
+// falls inside a message, whose other half would go out as a second one.
+func (r *Runner) claimLength(queue []dueMessage) int {
+	limit := int(r.cfg.ClaimBatch) / r.perSubscription()
+	n, subs := 0, 0
+	for n < len(queue) && (n == 0 || subs+len(queue[n].subIDs) <= limit) {
+		subs += len(queue[n].subIDs)
+		n++
+	}
+	return n
+}
+
+// perSubscription is one digest's worth, so a busy subscription cannot crowd out the rest of its
+// claim. Floored: zero is LIMIT 0 in the LATERAL, which claims nothing, reports no error and idles
+// the whole worker.
+func (r *Runner) perSubscription() int { return max(r.cfg.SnapshotCap, 1) }
+
+// claim leases the pending matches of the messages' subscriptions, keyed by subscription. One with
+// nothing left to lease is absent.
+func (r *Runner) claim(ctx context.Context, batch []dueMessage) (map[int64]*subscriptionClaim, error) {
+	var ids []int64
+	for _, m := range batch {
+		ids = append(ids, m.subIDs...)
 	}
 	claimed, err := r.store.ClaimSubscriptionMatches(ctx, db.ClaimSubscriptionMatchesParams{
 		LeaseSeconds:    r.cfg.LeaseSeconds,
-		PerSubscription: perSubscription,
-		BatchSize:       r.cfg.ClaimBatch,
-		SubscriptionIds: eligible,
+		PerSubscription: int32(r.perSubscription()),            //nolint:gosec // a digest's worth
+		BatchSize:       int32(len(ids) * r.perSubscription()), //nolint:gosec // room for every match, so the cap never cuts one off
+		SubscriptionIds: ids,
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	// Group claimed matches by subscription (one digest each) and by recipient (one message per channel).
-	claims := make(map[int64]*subscriptionClaim)
-	messages := make(map[messageKey][]int64)
-	order := make([]messageKey, 0)
+	claims := make(map[int64]*subscriptionClaim, len(ids))
 	for _, c := range claimed {
 		sc, seen := claims[c.SubscriptionID]
 		if !seen {
 			sc = &subscriptionClaim{oldest: c, personLastSent: c.PersonLastSentAt}
 			claims[c.SubscriptionID] = sc
-			key := keyOf(c)
-			if _, ok := messages[key]; !ok {
-				order = append(order, key)
-			}
-			messages[key] = append(messages[key], c.SubscriptionID)
 		}
 		sc.add(c)
 	}
 	for _, sc := range claims {
-		sc.full = len(sc.jobIDs) >= int(perSubscription)
+		sc.full = len(sc.jobIDs) >= r.perSubscription()
 	}
-
-	for i, key := range order {
-		// A cancelled run stops here: every remaining message would fail against the same dead context
-		// and count as a delivery failure, so one SIGTERM would look like an outage. Their claims expire
-		// and the next pass retries them.
-		if ctx.Err() != nil {
-			log.Printf("notify: delivery stopped after %d of %d claimed messages: %v", i, len(order), ctx.Err())
-			return nil
-		}
-		r.deliverMessage(ctx, messages[key], claims, stats)
-	}
-	return nil
+	return claims, nil
 }
+
+// channelState is what this pass has learned about a channel by sending on it.
+type channelState struct {
+	// unconfigured: the channel cannot send anything this run (mail paused, no credentials).
+	unconfigured bool
+	// failed is how many sends have failed since the last one that worked, by dueMessage.rank. The
+	// more frequent messages all go first, so the ranks are judged apart, or a few dead recipients
+	// among them would stop every daily behind them.
+	failed [2]int
+}
+
+// off reports that the rest of this pass sends nothing of this rank on the channel and leases
+// nothing for it.
+func (c *channelState) off(rank int) bool {
+	return c.unconfigured || c.failed[rank] >= maxFailuresInARow
+}
+
+// maxFailuresInARow is how many sends in a row may fail before the channel is to blame, not the
+// recipients. A pass reaches everybody, so without it a dead transport would cost the whole queue
+// an attempt a pass and dead-letter it in MaxAttempts passes.
+const maxFailuresInARow = 10
 
 // messageKey is who one message goes to: a person on a channel. A webhook is keyed
 // by its subscription too, since its receiver reads one saved search per payload.
@@ -93,10 +147,6 @@ type messageKey struct {
 	userID       int64
 	channel      string
 	subscription int64
-}
-
-func keyOf(c db.ClaimSubscriptionMatchesRow) messageKey {
-	return newMessageKey(c.UserID, c.Channel, c.SubscriptionID)
 }
 
 func newMessageKey(userID int64, channel string, subscriptionID int64) messageKey {
@@ -143,37 +193,59 @@ func deliveryHold(now time.Time, info db.GetSubscriptionForDeliveryRow, personLa
 	return dest, holdNone
 }
 
-// deliverableSubscriptions lists the subscriptions with pending matches whose message can go out
-// now, so only they are leased. Stats count each held message once.
-func (r *Runner) deliverableSubscriptions(ctx context.Context, stats *Stats) ([]int64, error) {
+// dueMessage is one message a pass owes: who it goes to and which of their subscriptions it carries.
+type dueMessage struct {
+	key    messageKey
+	subIDs []int64
+	rank   int // 1 for a daily digest, 0 for anything more frequent, which goes first
+}
+
+// dueMessages lists the messages that can go out now, so only their subscriptions are leased.
+// Stats count each held message once.
+//
+// The order is random, so recipients that always fail cannot gather at the head and end every
+// pass there (maxFailuresInARow). Anything more frequent than daily still goes before the
+// dailies: a long pass must not make it late.
+func (r *Runner) dueMessages(ctx context.Context, stats *Stats) ([]dueMessage, error) {
 	rows, err := r.store.ListDeliveryCandidates(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list delivery candidates: %w", err)
 	}
 	now := r.now()
-	eligible := make([]int64, 0, len(rows))
+	var due []dueMessage
+	at := make(map[messageKey]int)
 	held := make(map[messageKey]bool)
 	for _, row := range rows {
 		// Same columns as GetSubscriptionForDelivery: the conversion stops compiling if the
 		// two queries drift apart.
 		info := db.GetSubscriptionForDeliveryRow(row)
-		_, h := deliveryHold(now, info, row.PersonLastSentAt)
-		if h == holdNone {
-			eligible = append(eligible, row.ID)
-			continue
-		}
 		key := newMessageKey(row.UserID, row.Channel, row.ID)
-		if held[key] {
+		if _, h := deliveryHold(now, info, row.PersonLastSentAt); h != holdNone {
+			if held[key] {
+				continue
+			}
+			held[key] = true
+			if h == holdDeferred {
+				stats.Deferred++
+			} else {
+				stats.SoftSkips++
+			}
 			continue
 		}
-		held[key] = true
-		if h == holdDeferred {
-			stats.Deferred++
-		} else {
-			stats.SoftSkips++
+		i, ok := at[key]
+		if !ok {
+			i = len(due)
+			at[key] = i
+			due = append(due, dueMessage{key: key})
+			if info.DigestFrequency == FrequencyDaily {
+				due[i].rank = 1
+			}
 		}
+		due[i].subIDs = append(due[i].subIDs, row.ID)
 	}
-	return eligible, nil
+	rand.Shuffle(len(due), func(i, j int) { due[i], due[j] = due[j], due[i] }) //nolint:gosec // an order, not a secret
+	slices.SortStableFunc(due, func(a, b dueMessage) int { return cmp.Compare(a.rank, b.rank) })
+	return due, nil
 }
 
 // part is one subscription's digest inside a message being assembled.
@@ -463,7 +535,7 @@ func (r *Runner) countCovered(ctx context.Context, subID int64, claim *subscript
 // difference between Total and Digest.Listed; with covered above zero the
 // digest is Overflowed and that tail leads to the saved search.
 //
-// A claimed id with no job row (pruned between match and delivery) carries no
+// A claimed id with no open job (closed or pruned since it matched) carries no
 // job here but stays in the claim, so it is stamped notified with the rest
 // rather than re-claimed every pass forever.
 func buildDigest(name string, jobs []db.GetJobsForDigestRow, covered int) Digest {
@@ -474,7 +546,7 @@ func buildDigest(name string, jobs []db.GetJobsForDigestRow, covered int) Digest
 			Company:        j.Company,
 			Slug:           j.PublicSlug,
 			URL:            j.URL,
-			StaysOnSite:    j.IsPrivate || job.IsDirectApply(j.Source, j.ExternalID),
+			StaysOnSite:    job.IsDirectApply(j.Source, j.ExternalID),
 			SalaryMin:      int(j.SalaryMin),
 			SalaryMax:      int(j.SalaryMax),
 			SalaryCurrency: j.SalaryCurrency,

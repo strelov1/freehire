@@ -1,0 +1,8 @@
+**Sitemap JSON-LD traps** (`sitemapldjson`; live-checked 2026-12-23):
+
+- **A posting that leaves the sitemap is closed** (`FullBoardListing`), once no crawl has listed it for 48 hours. The company scope alone left an employer's last posting open: ICTjobs.ch held 313 open postings while its sitemap named 190, and 12 of 12 sampled extras answered 404.
+- **Before adding a board, check that its sitemap names every open posting, and that a posting that left it is closed.** A sitemap of only the newest postings would get its older live ones closed. Such caps exist: Teamlyzer's job sitemap stopped at 1,200 URLs (see [teamlyzer.md](teamlyzer.md)).
+- **A sitemap can drop live postings while the site rebuilds it.** SIRE's went from 204 to 165 postings within half an hour, and 47 of the missing ones were still open. The 48-hour window absorbs that: of 96 sampled postings that it had closed on ICTjobs.ch, SIRE and Vseti, none was still open at its URL.
+- **A page probe cannot replace the sitemap, because sites retire a posting differently.** ICTjobs.ch answers 404. SIRE redirects to its job list. Vseti keeps the page without its JobPosting. Freep keeps the page and the JobPosting, and writes "Deze opdracht is gesloten".
+- **A listed page left unread is yielded as `DeferredDetail`**: past the 200-page budget, or no answer. Otherwise a stored posting due for a re-read would close for want of budget. A page that answers with no JobPosting is dropped, because a sitemap can list ordinary pages too. Set `--region` so that they do not take the budget.
+- **An index entry that is not an http(s) URL fails the board**, as a child sitemap that fails does: the listing is then not known to be whole.

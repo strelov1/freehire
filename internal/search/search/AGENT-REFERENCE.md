@@ -116,9 +116,8 @@ HNSW index were dropped by `0228_drop_precomputed_similar_jobs.sql` and
   and `/api/v1/companies/sitemap`), which makes the withholding rules above (no body, unseen)
   a decision about what Google crawls, not only about what search
   returns. The job sitemap also leaves out talent networks' postings (`jobSitemapFilter`),
-  read from the document's `collections`: `import-collections` writes `jobs.collections`
-  without queueing `search_outbox`, so a newly tagged posting leaves the sitemap only once a
-  reindex or a later re-push rewrites its document. They read through `GET /indexes/<uid>/documents` — offset-addressed, unaffected
+  read from the document's `collections`, so a newly tagged posting leaves the sitemap once
+  the drain has pushed it (`import-collections` queues it). They read through `GET /indexes/<uid>/documents` — offset-addressed, unaffected
   by `maxTotalHits` and `maxPageWindow` (both bound `/search`, not this route), and
   measured flat in the offset: 0 and 1.2M both answer under 0.25s on prod. That replaced a
   Postgres `row_number()` walk which had grown to 64s over 3.4M rows and was timing out

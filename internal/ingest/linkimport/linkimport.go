@@ -326,12 +326,19 @@ func (im *Importer) Write(ctx context.Context, r linksource.Resolved) (Result, b
 		}); err != nil {
 			return Result{}, false, err
 		}
-	} else if _, err := qtx.EnqueueJobEnrichment(ctx, db.EnqueueJobEnrichmentParams{
+	} else {
 		// A duplicate never reaches search, so enriching it pays an LLM for an invisible row.
-		TargetVersion: int32(enrich.Version),
-		JobID:         saved.ID,
-	}); err != nil {
-		return Result{}, false, err
+		if _, err := qtx.EnqueueJobEnrichment(ctx, db.EnqueueJobEnrichmentParams{
+			TargetVersion: int32(enrich.Version),
+			JobID:         saved.ID,
+		}); err != nil {
+			return Result{}, false, err
+		}
+		// The push below is best-effort, and a drain wave that read this posting while search
+		// still withheld it hides the pushed document when it ends. This entry outlives that wave.
+		if err := qtx.RequeueSearchOutbox(ctx, saved.ID); err != nil {
+			return Result{}, false, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return Result{}, false, err
@@ -357,16 +364,13 @@ func (im *Importer) Write(ctx context.Context, r linksource.Resolved) (Result, b
 
 // index pushes a just-written open job to the live search index, best-effort — same doc
 // build as cmd/ingest, so the company page and /jobs search show it immediately instead of
-// waiting for the next full reindex. Unlike ingest it does NOT gate on Inserted/Changed: an
+// waiting for the next drain. Unlike ingest it does NOT gate on Inserted/Changed: an
 // import is an explicit act on one URL, so a re-import must (re)index an already-present
 // posting rather than silently no-op on an unchanged hash. The Meili upsert is idempotent.
-// A build or push failure is logged and swallowed — the job is already persisted and the
-// batch reindex reconciles. A non-canonical repost, a closed job, or one search withholds
-// (search.Withheld: no resolved category, no posting body, or a source that stopped showing
-// it) is never made searchable, matching cmd/reindex/cmd/search-drain.
-// The category case is common here specifically: an import is a fresh URL, so enrichment has
-// usually not run yet — the job becomes searchable once the next full reindex re-evaluates it
-// with a category, or immediately if is_tech is already confidently true.
+// A build or push failure is logged and swallowed: the queue entry Write left brings the
+// posting to the index with a later drain. A non-canonical repost, a closed job, or one
+// search withholds (search.Withheld: no posting body, or a source that stopped showing it)
+// is never made searchable, matching cmd/reindex/cmd/search-drain.
 func (im *Importer) index(ctx context.Context, saved db.Job) {
 	if im.idx == nil || saved.DuplicateOf.Valid || saved.ClosedAt.Valid ||
 		search.Withheld(saved, time.Now(), unseenWindows) {

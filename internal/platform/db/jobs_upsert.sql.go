@@ -71,7 +71,7 @@ INSERT INTO jobs (
     public_slug, countries, regions, cities, metros, work_mode, skills, seniority, category, is_tech, requires_clearance, via_recruiter, equity, clearance_levels, perks, engagement,
     posting_language, employment_type, education_level, english_level, experience_years_min, hours_per_week_min, hours_per_week_max,
     salary_min_source, salary_max_source, salary_currency_source, salary_period_source,
-    content_hash, role_fingerprint, requirements_derived, application_deadline, closed_at, closed_reason, team
+    content_hash, role_fingerprint, requirements_derived, application_deadline, closed_at, closed_reason, team, collections
 ) VALUES (
     $1, $2, $3, $4,
     $5, $6, replace($6, '-', ''), $7, $8,
@@ -92,7 +92,11 @@ INSERT INTO jobs (
     $41::date,
     CASE WHEN $41::date < (now() AT TIME ZONE 'UTC')::date THEN now() END,
     CASE WHEN $41::date < (now() AT TIME ZONE 'UTC')::date THEN 'expired' ELSE '' END,
-    $42
+    $42,
+    -- The company's curated-collection set, so search can filter a new posting by it at once. The
+    -- conflict below leaves a stored set alone, also when the posting moves to another company:
+    -- cmd/import-collections finds the ones that differ and tells search about each.
+    COALESCE((SELECT c.collections FROM companies c WHERE c.slug = $6), '{}')
 )
 ON CONFLICT (source, external_id) DO UPDATE SET
     url          = EXCLUDED.url,
