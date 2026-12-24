@@ -229,6 +229,42 @@ func TestListJobCopies_StopsAtTheMemberCap(t *testing.T) {
 	}
 }
 
+// Only an opening the list shows takes a place under the cap: a closed owner and a private member
+// neither push an opening out nor mark a complete list as partial.
+func TestListJobCopies_OnlyListedMembersCountTowardsTheCap(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	truncate(t, pool)
+
+	mustUpsert(t, q, withFingerprint("acme:owner", "Staff Engineer", "role-mixed"))
+	ownerID, _ := dupOf(t, pool, "acme:owner")
+	for _, ext := range []string{"acme:private", "acme:open-1", "acme:open-2", "acme:open-3"} {
+		mustUpsert(t, q, withFingerprint(ext, "Staff Engineer", "role-mixed"))
+		id, _ := dupOf(t, pool, ext)
+		markDuplicate(t, pool, id, ownerID)
+	}
+	if _, err := pool.Exec(context.Background(), `UPDATE jobs SET
+			closed_at = CASE WHEN external_id = 'acme:owner' THEN now() END,
+			is_private = external_id = 'acme:private'
+		WHERE external_id IN ('acme:owner', 'acme:private')`); err != nil {
+		t.Fatalf("close the owner and hide a member: %v", err)
+	}
+
+	for memberCap, want := range map[int32]struct {
+		total  int64
+		capped bool
+	}{3: {total: 3}, 2: {total: 2, capped: true}} {
+		rows, err := q.ListJobCopies(context.Background(),
+			ListJobCopiesParams{JobID: ownerID, MemberCap: memberCap, RowLimit: 100})
+		if err != nil {
+			t.Fatalf("cap %d: %v", memberCap, err)
+		}
+		if int64(len(rows)) != want.total || rows[0].Total != want.total || rows[0].Capped != want.capped {
+			t.Errorf("cap %d: rows = %+v, want %d of them, capped %t", memberCap, rows, want.total, want.capped)
+		}
+	}
+}
+
 // An offset past the end is an empty page, never an error. The handler clamps into int32 via
 // pageParamsBounded (TestOffsetIsParsedOnlyByTheSharedHelper pins that it must), but the query
 // has to survive the clamped extreme too — this endpoint is public and unauthenticated, and it

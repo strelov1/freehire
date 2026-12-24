@@ -104,9 +104,7 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
     if (limit != null) qs.set('limit', String(limit));
     if (offset != null) qs.set('offset', String(offset));
     const suffix = qs.toString() ? `?${qs}` : '';
-    const res = await request<{ data: JobCopy[]; meta: { total: number; total_capped?: boolean } }>(
-      `/api/v1/jobs/${slug}/copies${suffix}`,
-    );
+    const res = await request<components['schemas']['JobCopiesPage']>(`/api/v1/jobs/${slug}/copies${suffix}`);
     // Every list endpoint returns a `meta` envelope (see the backend contract), so
     // access it directly — same convention as toSlice/listMyJobs/getInbox.
     return { copies: res.data, total: res.meta.total, totalCapped: res.meta.total_capped ?? false };
