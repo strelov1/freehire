@@ -129,12 +129,13 @@ otherwise block every collection; a scoped run does not reconcile `RetiredSlugs`
 
 A new posting takes its company's set in the insert itself (`UpsertJob`, `UpsertManualJob`). The
 run copies the rest: one read of the whole `jobs` table on the analytics replica
-(`ListJobsWithOutdatedCollections`, 5.5 minutes on 2026-12-23) lists every open posting that differs
-from its company, and batches of 1,000 update them on the primary and queue the listed ones for
-search (`CopyCompanyCollectionsToJobs`). It asks for every difference and not for this run's
-companies, so it also covers a posting that moved to another company or reopened, and what a run
-that died halfway left behind. Nothing else may change the set of a stored posting: a write that
-does and queues nothing leaves search wrong, and the run no longer sees a difference to repair.
+(`ListJobsWithOutdatedCollections`, 5.5 minutes on 2026-12-23) lists every open public posting that
+differs from its company, and batches of 1,000 update them on the primary and queue the listed ones
+for search (`CopyCompanyCollectionsToJobs`). It asks for every difference and not for this run's
+companies, so it also covers a posting that moved to another company or reopened, what a run that
+died halfway left behind, and an insert that read its company just before the last run changed it.
+Nothing else may change the set of a stored posting: a write that does and queues nothing leaves
+search wrong, and the run no longer sees a difference to repair.
 
 Dataset fetches egress through `SOURCES_PROXY_URL` when set — always falling
 back to direct (main.go:196-228) — and a per-collection `<SLUG>_DATASET_URL` override
