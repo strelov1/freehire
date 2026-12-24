@@ -149,7 +149,7 @@ export const load: PageServerLoad = async ({ params, fetch, url }) => {
     jobPromise,
     // A small preview of the other-locations tab (the full list is /jobs/:slug/copies).
     // Non-essential and only meaningful for a mass-posted role, so it degrades to empty.
-    api.getJobCopies(params.slug, 10).catch(() => ({ copies: [], total: 0 })),
+    api.getJobCopies(params.slug, 10).catch(() => ({ copies: [], total: 0, totalCapped: false })),
     applyFormPromise,
     seeAlsoPromise,
   ]);
@@ -165,6 +165,7 @@ export const load: PageServerLoad = async ({ params, fetch, url }) => {
     job,
     copies: copiesResult.copies,
     copiesTotal: copiesResult.total,
+    copiesTotalCapped: copiesResult.totalCapped,
     applyForm,
     seeAlso,
   };
