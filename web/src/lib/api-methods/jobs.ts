@@ -93,20 +93,21 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
 
   /** The open postings sharing this job's role cluster — the "openings across cities"
    *  list under a collapsed role. `total` is the whole cluster's open size (pre-limit),
-   *  so the header stays accurate when `copies` is a capped page. */
+   *  so the header stays accurate when `copies` is a capped page. `totalCapped` says the
+   *  cluster is larger than the API reads, and `total` is then a lower bound. */
   async function getJobCopies(
     slug: string,
     limit?: number,
     offset?: number,
-  ): Promise<{ copies: JobCopy[]; total: number }> {
+  ): Promise<{ copies: JobCopy[]; total: number; totalCapped: boolean }> {
     const qs = new URLSearchParams();
     if (limit != null) qs.set('limit', String(limit));
     if (offset != null) qs.set('offset', String(offset));
     const suffix = qs.toString() ? `?${qs}` : '';
-    const res = await request<{ data: JobCopy[]; meta: { total: number } }>(`/api/v1/jobs/${slug}/copies${suffix}`);
+    const res = await request<components['schemas']['JobCopiesPage']>(`/api/v1/jobs/${slug}/copies${suffix}`);
     // Every list endpoint returns a `meta` envelope (see the backend contract), so
     // access it directly — same convention as toSlice/listMyJobs/getInbox.
-    return { copies: res.data, total: res.meta.total };
+    return { copies: res.data, total: res.meta.total, totalCapped: res.meta.total_capped ?? false };
   }
 
   /** How well the job addressed by `slug` is covered by the caller's profile skills:
