@@ -18,7 +18,7 @@ func (f fakeDiscoverer) discover(context.Context, httpClient) ([]string, error) 
 }
 
 func TestResolveCandidatesDiscoversWhenNoSeed(t *testing.T) {
-	got, _, err := resolveCandidates(context.Background(), fakeDiscoverer{ids: []string{"316", "89896"}}, nil, "")
+	got, _, _, err := resolveCandidates(context.Background(), fakeDiscoverer{ids: []string{"316", "89896"}}, nil, "")
 	if err != nil {
 		t.Fatalf("resolveCandidates: %v", err)
 	}
@@ -30,7 +30,7 @@ func TestResolveCandidatesDiscoversWhenNoSeed(t *testing.T) {
 func TestResolveCandidatesNonDiscovererNeedsSeed(t *testing.T) {
 	// leverProber is deliberately not a discoverer (Lever's own robots.txt disallows
 	// CCBot, so no Common Crawl discovery is possible for it — see commoncrawl.go).
-	_, _, err := resolveCandidates(context.Background(), leverProber{}, nil, "")
+	_, _, _, err := resolveCandidates(context.Background(), leverProber{}, nil, "")
 	if err == nil {
 		t.Error("a non-discoverer prober with no seed file should error, not silently no-op")
 	}

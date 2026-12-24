@@ -31,12 +31,14 @@ func newCountingClient(inner httpClient) *countingClient {
 
 // record classifies one transport outcome. Only a 429 is a refusal. Any other status is the platform
 // answering, including a 503: Traffit answers an unknown tenant with 503, and counting it turned an
-// all-absent run into "refused=15467". A non-HTTP failure (timeout, DNS, closed connection) is a dead
-// host, neither refused nor answered.
+// all-absent run into "refused=15467". A body past the size cap was answered too: a prober may count
+// the postings in the part that was read. A non-HTTP failure (timeout, DNS, closed connection) is a
+// dead host, neither refused nor answered.
 func (c *countingClient) record(err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err == nil {
+	var tooLarge *sources.BodyTooLargeError
+	if err == nil || errors.As(err, &tooLarge) {
 		c.answeredN++
 		return
 	}

@@ -6,6 +6,8 @@
 
   let { data }: { data: PageData } = $props();
 
+  // A group too large to read whole reports a lower bound, so its number carries a "+".
+  const totalLabel = $derived(data.totalCapped ? `${data.total}+` : `${data.total}`);
   const from = $derived(data.total === 0 ? 0 : data.offset + 1);
   const to = $derived(data.offset + data.copies.length);
   const hasPrev = $derived(data.offset > 0);
@@ -29,7 +31,7 @@
     class="text-sm text-muted-foreground hover:text-foreground">← {data.job.title}</a
   >
 
-  <h1 class="mt-2 text-xl font-semibold">{data.total} openings across locations</h1>
+  <h1 class="mt-2 text-xl font-semibold">{totalLabel} openings across locations</h1>
   <p class="mt-1 text-sm text-muted-foreground">{data.job.title}</p>
 
   <ul class="mt-5 divide-y divide-border overflow-hidden rounded-lg border border-border">
@@ -56,7 +58,7 @@
       {:else}
         <span></span>
       {/if}
-      <span class="text-muted-foreground">{from}–{to} of {data.total}</span>
+      <span class="text-muted-foreground">{from}–{to} of {totalLabel}</span>
       {#if hasNext}
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- copiesHref is already resolve()'d; only a query-string offset is appended, which the linter can't trace through the variable -->
         <a href={nextHref} class="font-medium text-brand-strong hover:underline" data-sveltekit-reset="false">Next →</a>

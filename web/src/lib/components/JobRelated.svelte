@@ -8,9 +8,16 @@
   // The two "more like this" surfaces for a job, tabbed: semantically similar jobs and,
   // for a collapsed mass-posted role, the other cities it is open in. `copies` is a small
   // preview (the full list lives at /jobs/{slug}/copies); `copiesTotal` is the whole
-  // cluster size.
-  let { similar, copies, copiesTotal, slug }: { similar: Job[]; copies: JobCopy[]; copiesTotal: number; slug: string } =
-    $props();
+  // cluster size, or a lower bound of it when `copiesTotalCapped`.
+  let {
+    similar,
+    copies,
+    copiesTotal,
+    copiesTotalCapped,
+    slug,
+  }: { similar: Job[]; copies: JobCopy[]; copiesTotal: number; copiesTotalCapped: boolean; slug: string } = $props();
+
+  const totalLabel = $derived(copiesTotalCapped ? `${copiesTotal}+` : `${copiesTotal}`);
 
   const hasSimilar = $derived(similar.length > 0);
   const hasCopies = $derived(copiesTotal > 1);
@@ -26,7 +33,7 @@
   // that leaves one — a single tab is a heading, not a choice.
   const tabs = $derived([
     ...(hasSimilar ? [{ id: 'similar' as const, label: 'Similar jobs' }] : []),
-    ...(hasCopies ? [{ id: 'copies' as const, label: `Other locations (${copiesTotal})` }] : []),
+    ...(hasCopies ? [{ id: 'copies' as const, label: `Other locations (${totalLabel})` }] : []),
   ]);
 
   const panelId = 'job-related-panel';
@@ -68,7 +75,7 @@
             href={resolve('/jobs/[slug]/copies', { slug })}
             class="mt-3 inline-block text-sm font-medium text-brand-strong hover:underline"
           >
-            View all {copiesTotal} locations →
+            {copiesTotalCapped ? 'View more locations →' : `View all ${copiesTotal} locations →`}
           </a>
         {/if}
       {/if}

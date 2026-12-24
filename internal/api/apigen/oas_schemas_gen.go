@@ -16820,8 +16820,12 @@ func (s *JobChangesPage) SetMeta(val JobChangesMeta) {
 
 // Ref: #/components/schemas/JobCopiesMeta
 type JobCopiesMeta struct {
-	// The whole closure's open size, even when the list is a capped page.
+	// The whole closure's open size, even when the list is a capped page. A lower bound when
+	// `total_capped` is true.
 	Total int64 `json:"total"`
+	// Present and true when the group is larger than the 1000 openings this endpoint reads: `total` then
+	// means "at least this many", and paging ends at it.
+	TotalCapped OptBool `json:"total_capped"`
 }
 
 // GetTotal returns the value of Total.
@@ -16829,9 +16833,19 @@ func (s *JobCopiesMeta) GetTotal() int64 {
 	return s.Total
 }
 
+// GetTotalCapped returns the value of TotalCapped.
+func (s *JobCopiesMeta) GetTotalCapped() OptBool {
+	return s.TotalCapped
+}
+
 // SetTotal sets the value of Total.
 func (s *JobCopiesMeta) SetTotal(val int64) {
 	s.Total = val
+}
+
+// SetTotalCapped sets the value of TotalCapped.
+func (s *JobCopiesMeta) SetTotalCapped(val OptBool) {
+	s.TotalCapped = val
 }
 
 // Ref: #/components/schemas/JobCopiesPage

@@ -18,10 +18,12 @@ const (
 	// about one page in two thousand. A listing walk needs every page of hundreds.
 	nextExitAsks = 15
 	// nextExitWindow is how long after the first ask another may still start. A refusal takes
-	// seconds, but an address that never answers holds its ask for scraplingHTTPTimeout. Window
-	// and last ask together stay inside the five minutes a run keeps free at its end
-	// (startupjobsDeadlineMargin).
+	// seconds, but an address that never answers holds its ask for scraplingHTTPTimeout.
 	nextExitWindow = 3 * time.Minute
+	// nextExitBudget bounds the whole call: the last ask can also wait out a hold that another
+	// page's 429 put on the site. It stays inside the five minutes a run keeps free at its end
+	// (startupjobsDeadlineMargin).
+	nextExitBudget = nextExitWindow + scraplingHTTPTimeout
 )
 
 func (n nextExit) GetHTML(ctx context.Context, url string) (*html.Node, error) {
@@ -30,6 +32,8 @@ func (n nextExit) GetHTML(ctx context.Context, url string) (*html.Node, error) {
 }
 
 func (n nextExit) GetHTMLResolved(ctx context.Context, url string) (root *html.Node, final string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, nextExitBudget)
+	defer cancel()
 	start := time.Now()
 	again := func(err error) bool { return isRefusedOrTransient(err) && time.Since(start) < nextExitWindow }
 	err = retryWhile(ctx, nextExitAsks-1, 0, again, func() (err error) {

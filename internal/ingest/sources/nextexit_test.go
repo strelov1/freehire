@@ -86,24 +86,34 @@ func TestNextExitAsksUntilServed(t *testing.T) {
 	}
 }
 
-// An address that never answers holds its ask until the client gives up. A page that meets only
-// such addresses must end inside the time a run keeps free at its end, or it takes the run with it.
+// An address that never answers holds its ask until the client gives up, and a 429 to another page
+// holds the ask before it starts. A page that meets only that must end inside the time a run keeps
+// free at its end, or it takes the run with it.
 func TestNextExitEndsInsideTheRunsMargin(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		start := time.Now()
-		_, err := nextExit{silentSite{}}.GetHTML(t.Context(), "https://startup.jobs/a-posting")
-		if took := time.Since(start); err == nil || took <= scraplingHTTPTimeout || took >= startupjobsDeadlineMargin {
-			t.Errorf("gave up after %v with %v, want more than one ask and an end inside %v", took, err, startupjobsDeadlineMargin)
-		}
-	})
+	for name, hold := range map[string]time.Duration{"silent": 0, "silent and held": hostBackoffMax} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				start := time.Now()
+				_, err := nextExit{silentSite{hold}}.GetHTML(t.Context(), "https://startup.jobs/a-posting")
+				if took := time.Since(start); err == nil || took <= scraplingHTTPTimeout+hold || took >= startupjobsDeadlineMargin {
+					t.Errorf("gave up after %v with %v, want more than one ask and an end inside %v", took, err, startupjobsDeadlineMargin)
+				}
+			})
+		})
+	}
 }
 
-// silentSite holds every request for as long as the fetch client waits, then fails it.
-type silentSite struct{}
+// silentSite holds every request for hold and then for as long as the fetch client waits, and
+// fails it.
+type silentSite struct{ hold time.Duration }
 
-func (silentSite) GetHTMLResolved(context.Context, string) (*html.Node, string, error) {
-	time.Sleep(scraplingHTTPTimeout)
-	return nil, "", context.DeadlineExceeded
+func (s silentSite) GetHTMLResolved(ctx context.Context, _ string) (*html.Node, string, error) {
+	select {
+	case <-ctx.Done():
+		return nil, "", ctx.Err()
+	case <-time.After(s.hold + scraplingHTTPTimeout):
+		return nil, "", context.DeadlineExceeded
+	}
 }
 
 // scraplingAnswers starts a fetch service that answers one status per ask, the last one for good,

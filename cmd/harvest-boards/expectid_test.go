@@ -166,7 +166,7 @@ func TestExpectIDOnlySeedRejectsWrongBoard(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := scriptedIDProber{scriptedProber: scriptedProber{"acme": {company: "Acme", openJobs: 2}}, ids: map[string][]string{"acme": {"111"}}}
-	boards, expected, err := resolveCandidates(context.Background(), p, nil, path)
+	boards, expected, _, err := resolveCandidates(context.Background(), p, nil, path)
 	if err != nil {
 		t.Fatal(err)
 	}
