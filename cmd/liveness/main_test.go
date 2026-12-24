@@ -40,6 +40,7 @@ var probedButWithheld = map[string]string{
 	// Expired pages piled up behind a ten-item feed, so grant the marker once they are closed.
 	"nodesk":             "the probe has not yet worked off the expired backlog",
 	"cryptocurrencyjobs": "the probe has not yet worked off the expired backlog",
+	"remotejobsfinder":   "the probe's backlog is days deep",
 }
 
 // A source this worker probes is usually one whose crawl cannot re-list every live posting, so
