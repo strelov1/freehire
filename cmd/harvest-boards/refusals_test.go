@@ -134,7 +134,7 @@ func TestRunCandidatesKeepsDiscoveryOutOfRefusalGuard(t *testing.T) {
 		cdx + "careers.smartrecruiters.com/*&output=json&showNumPages=true&pageSize=1": `{"pages":1}`,
 		cdx + "careers.smartrecruiters.com/*&output=json&page=0&pageSize=1":            `{"url": "https://careers.smartrecruiters.com/Beta"}`,
 	})
-	raw, _, err := runCandidates(context.Background(), "smartrecruiters", probers["smartrecruiters"], c, "")
+	raw, _, _, err := runCandidates(context.Background(), "smartrecruiters", probers["smartrecruiters"], c, "")
 	if err != nil {
 		t.Fatalf("runCandidates: %v", err)
 	}

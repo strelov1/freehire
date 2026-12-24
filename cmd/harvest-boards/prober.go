@@ -296,8 +296,8 @@ type discoverer interface {
 	discover(ctx context.Context, c httpClient) ([]string, error)
 }
 
-// probeClienter is the opt-in capability of a prober whose platform refuses the default
-// client the way it refuses the adapter's (an edge that filters on the User-Agent): its
+// probeClienter is the opt-in capability of a prober that needs a client of its own (an edge that
+// filters on the User-Agent, a slow or connection-reusing server): its
 // non-nil client replaces the provider's default egress for the whole run, pacing included.
 type probeClienter interface {
 	probeClient() *sources.Client
