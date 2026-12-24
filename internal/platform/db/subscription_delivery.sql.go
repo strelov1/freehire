@@ -12,7 +12,7 @@ import (
 )
 
 const getJobsForDigest = `-- name: GetJobsForDigest :many
-SELECT id, title, company, public_slug, url, source, external_id, is_private, posted_at,
+SELECT id, title, company, public_slug, url, source, external_id, posted_at,
        COALESCE(CASE WHEN salary_min_manual IS NOT NULL OR salary_max_manual IS NOT NULL THEN salary_min_manual
                      WHEN salary_min_source IS NOT NULL OR salary_max_source IS NOT NULL THEN salary_min_source
                      ELSE (enrichment->>'salary_min')::int END, 0)::int AS salary_min,
@@ -28,6 +28,7 @@ SELECT id, title, company, public_slug, url, source, external_id, is_private, po
 FROM jobs
 WHERE id = ANY($1::bigint[])
   AND closed_at IS NULL
+  AND NOT is_private
 ORDER BY COALESCE(posted_at, created_at) DESC
 `
 
@@ -39,7 +40,6 @@ type GetJobsForDigestRow struct {
 	URL            string             `json:"url"`
 	Source         string             `json:"source"`
 	ExternalID     string             `json:"external_id"`
-	IsPrivate      bool               `json:"is_private"`
 	PostedAt       pgtype.Timestamptz `json:"posted_at"`
 	SalaryMin      int32              `json:"salary_min"`
 	SalaryMax      int32              `json:"salary_max"`
@@ -54,7 +54,8 @@ type GetJobsForDigestRow struct {
 // (#4587). Zero / empty means unknown, so a card renders compensation only when known.
 // The description's pay line, the projection's last fallback, is Go-only and not read here.
 // Open postings only: one may close after the pass expired the stale matches, which can be an
-// hour before this read.
+// hour before this read. A private posting never matches (it is not in the search index), so its
+// clause drops nothing today.
 func (q *Queries) GetJobsForDigest(ctx context.Context, jobIds []int64) ([]GetJobsForDigestRow, error) {
 	rows, err := q.db.Query(ctx, getJobsForDigest, jobIds)
 	if err != nil {
@@ -72,7 +73,6 @@ func (q *Queries) GetJobsForDigest(ctx context.Context, jobIds []int64) ([]GetJo
 			&i.URL,
 			&i.Source,
 			&i.ExternalID,
-			&i.IsPrivate,
 			&i.PostedAt,
 			&i.SalaryMin,
 			&i.SalaryMax,
