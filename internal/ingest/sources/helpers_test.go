@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"encoding/xml"
+	"net/url"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -93,6 +94,10 @@ func (f *fakeHTTP) PostJSON(_ context.Context, url string, _, v any) error {
 		return f.err
 	}
 	return json.Unmarshal([]byte(f.body), v)
+}
+
+func (f *fakeHTTP) PostFormJSON(ctx context.Context, u string, _ url.Values, v any) error {
+	return f.PostJSON(ctx, u, nil, v)
 }
 
 func (f *fakeHTTP) GetHTML(_ context.Context, url string) (*html.Node, error) {

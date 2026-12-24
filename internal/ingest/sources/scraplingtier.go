@@ -208,6 +208,13 @@ var scraplingProviders = map[string]scraplingProvider{
 	"occ": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
 		return NewOCC(occSplit{HTMLGetter: f, JSONGetter: NewCompatibleUAClient()})
 	}},
+	// Since 2026-12-17 Cloudflare challenges every client without Chrome's TLS fingerprint, from
+	// every address; the impersonating fetcher from the crawl host's own IP is served the landing
+	// and the posting pages. The adapter paces itself. No redirect is followed, as on the plain
+	// client: robots.txt forbids every query string, and a redirect can add one.
+	"hellowork": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		return NewHelloWork(withoutRedirects(f))
+	}},
 	// The fixed proxy exit is 429'd on every detail page once a run has spent its budget, so a
 	// large hydration run times out with nothing stored. The impersonating fetcher over the
 	// rotating exit mostly passes; the misses are a 403 per bad IP and are retried next run.
