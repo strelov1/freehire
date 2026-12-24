@@ -19,10 +19,8 @@ import (
 type freeworkFake struct {
 	listErr  error
 	laterErr error
-	// fullFirst pads page 1 to a full page with postings that name no employer (dropped), so
-	// the walk asks for page 2 — which the API answers, past the end, with the last page again.
-	fullFirst bool
-	// laterNew makes page 2 a short page repeating one posting of page 1 beside a new one.
+	// laterNew makes every page after the first repeat one posting of page 1 beside a new one.
+	// Without it they repeat page 1, as the API repeats its last page past the end.
 	laterNew bool
 	// unpublished makes every posting resource answer a status other than "published".
 	unpublished bool
@@ -47,13 +45,7 @@ func (f *freeworkFake) GetJSON(_ context.Context, u string, v any) error {
 			return err
 		}
 		cards := v.(*[]freeworkCard)
-		if f.fullFirst {
-			for i := len(*cards); i < freeworkPageSize; i++ {
-				*cards = append(*cards, freeworkCard{ID: int64(i + 1), Slug: "pad", Title: "Pad"})
-			}
-		}
 		if f.laterNew && !strings.Contains(u, "?page=1&") {
-			// Page 2 repeats one posting of page 1 and names one of its own.
 			later := (*cards)[0]
 			later.ID, later.Slug = 700001, "later-posting"
 			*cards = []freeworkCard{(*cards)[0], later}
@@ -150,8 +142,8 @@ func TestFreeWorkHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	}
 	for _, p := range f.pages {
 		q, err := url.Parse(p)
-		if err != nil || q.Query().Get("itemsPerPage") != "300" || len(q.Query()["properties[]"]) == 0 {
-			t.Errorf("listing request %q does not ask for the trimmed 300-posting page", p)
+		if err != nil || q.Query().Get("itemsPerPage") != "100" || len(q.Query()["properties[]"]) == 0 {
+			t.Errorf("listing request %q does not ask for the trimmed 100-posting page", p)
 		}
 	}
 }
@@ -206,19 +198,10 @@ func TestFreeWorkBudgetDefersTheRest(t *testing.T) {
 	}
 }
 
-func TestFreeWorkStopsAtAShortPage(t *testing.T) {
-	f := &freeworkFake{laterErr: errors.New("must not be asked")}
-	if _, err := newTestFreeWork(f).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return true }); err != nil {
-		t.Fatal(err)
-	}
-	if len(f.pages) != 1 {
-		t.Errorf("listing requests = %v, want one: the page was short", f.pages)
-	}
-}
-
-// Past the end the API answers the last page again; a page naming nothing new ends the walk.
+// Past the end the API answers the last page again; a page naming nothing new ends the walk, and
+// a short one does not: the API can lower how many rows it returns.
 func TestFreeWorkStopsAtARepeatedPage(t *testing.T) {
-	f := &freeworkFake{fullFirst: true}
+	f := &freeworkFake{}
 	jobs, err := newTestFreeWork(f).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return true })
 	if err != nil {
 		t.Fatal(err)
@@ -238,7 +221,7 @@ func TestFreeWorkListingFailureFailsTheCrawl(t *testing.T) {
 // A listing cut short must not pass for a whole one: the company-scoped sweep would close the
 // postings of the employers it saw on the pages it never read.
 func TestFreeWorkLaterListingFailureFailsTheCrawl(t *testing.T) {
-	f := &freeworkFake{fullFirst: true, laterErr: errors.New("502")}
+	f := &freeworkFake{laterErr: errors.New("502")}
 	if _, err := newTestFreeWork(f).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false }); err == nil {
 		t.Fatal("a failed second listing page did not fail the crawl")
 	}
@@ -308,7 +291,7 @@ func TestFreeWorkMappings(t *testing.T) {
 
 // A later page's own postings are read, and a posting met on two pages is yielded once.
 func TestFreeWorkReadsALaterPage(t *testing.T) {
-	f := &freeworkFake{fullFirst: true, laterNew: true}
+	f := &freeworkFake{laterNew: true}
 	jobs, err := newTestFreeWork(f).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return true })
 	if err != nil {
 		t.Fatal(err)
@@ -317,7 +300,7 @@ func TestFreeWorkReadsALaterPage(t *testing.T) {
 	for _, j := range jobs {
 		ids[j.ExternalID]++
 	}
-	if len(f.pages) != 2 || ids["700001"] != 1 || ids["687964"] != 1 || len(jobs) != 5 {
-		t.Errorf("listing requests = %d, jobs = %v; want two requests, the four page-1 postings and the later one, each once", len(f.pages), ids)
+	if len(f.pages) != 3 || ids["700001"] != 1 || ids["687964"] != 1 || len(jobs) != 5 {
+		t.Errorf("listing requests = %d, jobs = %v; want three requests, the four page-1 postings and the later one, each once", len(f.pages), ids)
 	}
 }
