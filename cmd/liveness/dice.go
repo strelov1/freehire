@@ -17,16 +17,21 @@ import (
 	"github.com/strelov1/freehire/internal/platform/worker"
 )
 
-// Dice lists only the last day. Probe older listings at the crawler's pace, oldest first, with
-// a budget that covers the unseen backlog between two runs a day (500 closed at most ~250 a
-// day against a pool of 8–9k); DICE_LIVENESS_MAX_PER_RUN overrides it. 3000 fits one run at
-// 1 req/s (50 min) next to the linkedin pass, which already runs longer.
+// diceRemovedNotice is what a removed posting's page says above the similar jobs. The page still
+// answers 200, without the JobPosting block; until 2026-12 it answered 410.
+const diceRemovedNotice = "Sorry this job is no longer available"
+
+// Dice lists only the last day, so every posting ages into this pass and live ones are read
+// again and again: about 72k stale postings on 2026-12-24, half of them removed. Probe them at
+// the crawler's pace, oldest first. At 1 req/s 9000 take 2.5 hours, as long as the linkedin pass
+// beside it, and two runs a day read the whole pool every four days; DICE_LIVENESS_MAX_PER_RUN
+// overrides it.
 func dicePass(client *http.Client) pacedPass {
 	return pacedPass{
 		source:      "dice",
 		oldestFirst: true,
 		interval:    time.Second,
-		maxPerRun:   int(worker.EnvInt32OrDefault("DICE_LIVENESS_MAX_PER_RUN", 3000)),
+		maxPerRun:   int(worker.EnvInt32OrDefault("DICE_LIVENESS_MAX_PER_RUN", 9000)),
 		check: func(ctx context.Context, c candidate) pacedVerdict {
 			return checkDiceLive(ctx, client, c)
 		},
@@ -71,8 +76,15 @@ func checkDiceLive(ctx context.Context, client *http.Client, c candidate) pacedV
 			return unknown
 		}
 		root, err := html.Parse(bytes.NewReader(body))
-		if err == nil && sources.LDJobPosting(root, &struct{}{}) {
+		if err != nil {
+			return unknown
+		}
+		// The block first: a live posting's own text may quote the notice.
+		if sources.LDJobPosting(root, &struct{}{}) {
 			return pacedVerdict{verdict: liveness.Live}
+		}
+		if bytes.Contains(body, []byte(diceRemovedNotice)) {
+			return pacedVerdict{verdict: liveness.Expired, reason: "dice_post_removed", stated: true}
 		}
 	}
 	return unknown

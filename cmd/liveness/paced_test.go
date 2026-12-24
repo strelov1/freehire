@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
@@ -100,6 +101,24 @@ func TestEveryProbedSourceHasExactlyOneEvidencePath(t *testing.T) {
 	}
 }
 
+// A posting whose own page says it is closed closes on that read. Any other expired verdict
+// waits for a second one.
+func TestApplyPacedClosesAStatedCloseOnOneRead(t *testing.T) {
+	st := &fakeVerdictStore{}
+	p := pacedPass{source: "x", interval: time.Millisecond, maxPerRun: 2,
+		check: func(_ context.Context, c candidate) pacedVerdict {
+			return pacedVerdict{verdict: liveness.Expired, stated: c.id == 1}
+		}}
+	new(stats).applyPaced(t.Context(), st, []candidate{{id: 1, source: "x"}, {id: 2, source: "x"}}, p)
+	got := map[int64]int32{}
+	for _, e := range st.expired {
+		got[e.ID] = e.Threshold
+	}
+	if want := map[int64]int32{1: 1, 2: closeThreshold}; !maps.Equal(got, want) {
+		t.Errorf("strikes needed to close = %v, want %v", got, want)
+	}
+}
+
 func TestApplyPacedRecordsSkippedIDs(t *testing.T) {
 	var cands []candidate
 	for i := int64(1); i <= 5; i++ {
@@ -159,13 +178,27 @@ func TestApplyPacedReadsOldestFirst(t *testing.T) {
 }
 
 func TestApplyPacedReadsMostRecentlyUnseenFirst(t *testing.T) {
-	p, seen := recordingPass("linkedin", 3)
+	p, seen := recordingPass("hh", 3)
 	cands := datedCandidates()
 	slices.Reverse(cands)
 	var st stats
 	st.applyPaced(context.Background(), nil, cands, p)
 	if want := []int64{49, 48, 47}; !slices.Equal(seen(), want) {
 		t.Errorf("read %v, want the most recently unseen %v", seen(), want)
+	}
+}
+
+// A pool that outgrows the budget starves whichever end the pass does not start from.
+func TestApplyPacedReadsNeverProbedPostingsFromBothEnds(t *testing.T) {
+	p, seen := recordingPass("linkedin", 6)
+	p.bothEnds = true
+	cands := datedCandidates()[:7]
+	cands[2].strikes = 1
+	cands[6].lastProbedAt = pgtype.Timestamptz{Time: time.Unix(0, 0), Valid: true}
+	var st stats
+	st.applyPaced(context.Background(), nil, cands, p)
+	if want := []int64{2, 5, 0, 4, 1, 3}; !slices.Equal(seen(), want) {
+		t.Errorf("read %v, want the struck row, then the never-probed newest and oldest in turn %v", seen(), want)
 	}
 }
 
@@ -215,9 +248,11 @@ func TestApplyPacedStopsAfterConsecutiveRefusals(t *testing.T) {
 // fakeVerdictStore records the probe-memory writes a pass issues; every other write is a no-op.
 type fakeVerdictStore struct {
 	touched [][]int64
+	expired []db.MarkLivenessExpiredParams
 }
 
-func (f *fakeVerdictStore) MarkLivenessExpired(context.Context, db.MarkLivenessExpiredParams) (db.MarkLivenessExpiredRow, error) {
+func (f *fakeVerdictStore) MarkLivenessExpired(_ context.Context, arg db.MarkLivenessExpiredParams) (db.MarkLivenessExpiredRow, error) {
+	f.expired = append(f.expired, arg)
 	return db.MarkLivenessExpiredRow{}, nil
 }
 func (f *fakeVerdictStore) ResetLivenessStrikes(context.Context, int64) error { return nil }
