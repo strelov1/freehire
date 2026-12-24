@@ -20,7 +20,7 @@ func expiredFresh(now time.Time) string {
 }
 
 // ExpireFresh turns the reality class of open documents from fresh to stale once their job is
-// past the fresh window (jobreality.StaleAgeDays), and returns how many documents that was. The age
+// past the fresh window (jobreality.StaleAgeDays), and returns how many were due when it began. The age
 // decides it alone, so the documents are edited where they are. Sent through search_outbox instead,
 // every posting was built and indexed again on its 15th day for this one word, up to half a million
 // of them a day, and real changes waited behind them for days (2026-12-23).

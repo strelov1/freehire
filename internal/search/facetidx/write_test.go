@@ -267,6 +267,23 @@ func TestAssignRefusals(t *testing.T) {
 	}
 }
 
+// An assignment leaves the index a build of the same documents gives: a deleted document gets no
+// postings back, and the empty string is an empty value.
+func TestAssignMatchesAFreshBuild(t *testing.T) {
+	st := NewStore(build(t, `{"id":1,"work_mode":"remote"}`, `{"id":2}`, `{"id":3,"work_mode":"hybrid"}`))
+	mustApply(t, st, Batch{Delete: []int64{1}})
+	mustApply(t, st, Batch{Assign: []Assign{
+		{Filter: "id = 1", Attr: "work_mode", Value: "onsite"},
+		{Filter: "id = 3", Attr: "work_mode", Value: ""},
+	}})
+	want := build(t, `{"id":2}`, `{"id":3,"work_mode":""}`)
+	for _, filter := range []string{`work_mode != "remote"`, `work_mode = "onsite"`, "work_mode IS EMPTY", "work_mode EXISTS"} {
+		if got, want := ids(t, st.Current(), filter), ids(t, want, filter); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %v, want %v", filter, got, want)
+		}
+	}
+}
+
 func TestOverlayMerges(t *testing.T) {
 	st := NewStore(NewBuilder().Build())
 	var b Batch

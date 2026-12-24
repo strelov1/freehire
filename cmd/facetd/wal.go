@@ -25,6 +25,8 @@ import (
 // A record already contained in the snapshot is replayed again, which is harmless: a batch is
 // a set of per-job full replaces and marks, so the last operation per job wins either way, and
 // an assignment writes the same value again or is followed by the replace that came after it.
+// That holds while no assignment's value matches another one's filter: over a newer snapshot such
+// a chain would run a second time. FreshExpiry, the only assignment sent, has no such pair.
 // A snapshot rotates the log: records appended after the snapshot's index was captured
 // (offset walOff at that instant) are kept, everything before is dropped, via temp file +
 // rename, so an acknowledged batch is always in the snapshot or in the log.

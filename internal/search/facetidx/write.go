@@ -184,7 +184,9 @@ func (ix *Index) assign(a Assign) error {
 	if err != nil {
 		return err
 	}
-	value := &posting{strs: []string{a.Value}}
+	docs = roaring.AndNot(docs, ix.deleted) // a deleted document has no postings and gets none here
+	value := new(posting)
+	value.add(a.Value)
 	adds := make([]fieldAdd, 0, docs.GetCardinality())
 	for it := docs.Iterator(); it.HasNext(); {
 		adds = append(adds, fieldAdd{it.Next(), value})
