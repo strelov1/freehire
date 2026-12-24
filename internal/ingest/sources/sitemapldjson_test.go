@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func sitemapLDJSONURLSet(locs ...string) string {
@@ -106,6 +107,40 @@ func TestSitemapLDJSONHydratesMatchingJobPages(t *testing.T) {
 	}
 	if fake.calls != 3 {
 		t.Errorf("calls = %d, want 3 (sitemap + job + about; product not fetched)", fake.calls)
+	}
+}
+
+func TestSitemapLDJSONApplicationDeadline(t *testing.T) {
+	const jobURL = "https://jobs.example.com/jobs/1"
+	for _, tc := range []struct {
+		name, field, want string
+	}{
+		{"past date", `,"validThrough":"2020-10-31"`, "2020-10-31"},
+		{"board calendar day", `,"validThrough":"2026-10-31T23:59:00-05:00"`, "2026-10-31"},
+		{"future date", `,"validThrough":"2099-01-01"`, "2099-01-01"},
+		{"missing", "", ""},
+		{"invalid date", `,"validThrough":"2026-02-30"`, ""},
+		{"unexpected type", `,"validThrough":{}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page := `<script type="application/ld+json">{"@type":"JobPosting","title":"Engineer"` + tc.field + `}</script>`
+			fake := (&routedHTTP{}).
+				route("sitemap.xml", sitemapLDJSONURLSet(jobURL)).
+				route(jobURL, page)
+			jobs, err := NewSitemapLDJSON(fake).Fetch(t.Context(), CompanyEntry{
+				Company: "Example", Board: "https://jobs.example.com/sitemap.xml",
+			})
+			if err != nil || len(jobs) != 1 {
+				t.Fatalf("Fetch returned %d jobs, err = %v, want one job", len(jobs), err)
+			}
+			var got string
+			if deadline := jobs[0].ApplicationDeadline; deadline != nil {
+				got = deadline.UTC().Format(time.DateOnly)
+			}
+			if got != tc.want {
+				t.Errorf("application deadline = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 

@@ -1,5 +1,6 @@
 **Sitemap JSON-LD traps** (`sitemapldjson`; live-checked 2026-12-23):
 
+- **A posting can expire while its URL stays in the sitemap** (#5857). Keep the calendar day from `validThrough` even when it has passed. The upsert closes the posting and later sitemap sightings respect that deadline. Dropping the page would leave it competing for the 200 detail reads on every crawl.
 - **A posting that leaves the sitemap is closed** (`FullBoardListing`), once no crawl has listed it for 48 hours. The company scope alone left an employer's last posting open: ICTjobs.ch held 313 open postings while its sitemap named 190, and 12 of 12 sampled extras answered 404.
 - **Before adding a board, check that its sitemap names every open posting, and that a posting that left it is closed.** A sitemap of only the newest postings would get its older live ones closed. Such caps exist: Teamlyzer's job sitemap stopped at 1,200 URLs (see [teamlyzer.md](teamlyzer.md)).
 - **A sitemap can drop live postings while the site rebuilds it.** SIRE's went from 204 to 165 postings within half an hour, and 47 of the missing ones were still open. The 48-hour window absorbs that: of 96 sampled postings that it had closed on ICTjobs.ch, SIRE and Vseti, none was still open at its URL.
