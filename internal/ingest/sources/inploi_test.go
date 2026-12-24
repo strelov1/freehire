@@ -113,8 +113,8 @@ func TestInploiFetchListsPostings(t *testing.T) {
 	if !strings.Contains(night.Description, "<p>Cover the ward.</p>") || !strings.Contains(night.Description, "<p>Call the nurse.</p>") {
 		t.Errorf("Description = %q, want the plain text rebuilt as paragraphs", night.Description)
 	}
-	if fake.header != "pk_live_example_key_1" {
-		t.Errorf("publishable key header = %q", fake.header)
+	if fake.header != "pk_live_example_key_1" || fake.query.Get("filters[segment_ids][0]") != "248" {
+		t.Errorf("publishable key header = %q, query = %v", fake.header, fake.query)
 	}
 }
 
@@ -346,7 +346,7 @@ func TestInploiFetchRejectsABadLabel(t *testing.T) {
 	}
 }
 
-func TestInploiFetchRejectsAPageWithoutASegment(t *testing.T) {
+func TestInploiFetchRejectsAPageWithoutASearchState(t *testing.T) {
 	fake := &inploiFake{
 		pages: map[string]string{
 			"https://www.inploi.com/company/puregym/search": `<html><script>pk_live_example_key_1</script></html>`,
@@ -356,7 +356,7 @@ func TestInploiFetchRejectsAPageWithoutASegment(t *testing.T) {
 		},
 	}
 	if _, err := NewInploi(fake).Fetch(context.Background(), CompanyEntry{Board: "puregym"}); err == nil {
-		t.Fatal("Fetch succeeded without a segment id")
+		t.Fatal("Fetch succeeded without the page's default filter")
 	}
 }
 
@@ -382,6 +382,7 @@ type inploiFake struct {
 	html   map[string]string
 	status map[string]int
 	header string
+	query  url.Values
 	htmlN  atomic.Int64
 }
 
@@ -416,7 +417,8 @@ func (f *inploiFake) GetJSONWithHeaders(_ context.Context, raw string, headers m
 	if err != nil {
 		return err
 	}
-	body, ok := f.json[u.Query().Get("page")]
+	f.query = u.Query()
+	body, ok := f.json[f.query.Get("page")]
 	if !ok {
 		return errors.New("missing page " + u.Query().Get("page"))
 	}

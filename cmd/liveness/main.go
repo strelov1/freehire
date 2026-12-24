@@ -18,9 +18,9 @@
 // It is a run-once-and-exit worker: select candidates, probe each, apply the
 // strike/close/reset update, and exit. Re-running is safe. Only a definitive death
 // signal confirmed twice in a row closes a job, so orphans (which have no re-ingest to
-// reopen them) stay open rather than risk a false close. It exits non-zero when a
+// reopen them) stay open rather than risk a false close. A LinkedIn or Dice page that says
+// in words that it is closed needs one read (pacedVerdict.stated). It exits non-zero when a
 // probe could not apply its DB update, so cron can alert.
-// could not apply its DB update, so cron can alert.
 package main
 
 import (

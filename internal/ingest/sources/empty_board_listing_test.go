@@ -28,6 +28,8 @@ var emptyBoardListingAdapters = map[string]struct {
 	"workday":        {func(f *fakeHTTP) Source { return NewWorkday(f) }, `{"total":0,"jobPostings":[],"facets":[]}`, []string{`{}`, `{"total":0}`, `{"jobPostings":null}`, `{"total":5,"jobPostings":[]}`}},
 	"beehire":        {func(f *fakeHTTP) Source { return NewBeehire(f) }, `{"campaigns":[]}`, []string{`{}`, `{"campaigns":null}`}},
 	"sourceflow":     {func(f *fakeHTTP) Source { return NewSourceflow(f) }, `{"total_size":0,"results":[],"histogram_results":[],"metadata":{}}`, []string{`{}`, `{"total_size":0}`, `{"results":null}`, `{"results":[]}`, `{"total_size":5,"results":[]}`}},
+	"pandape":        {func(f *fakeHTTP) Source { return NewPandape(f) }, pdNoVacancies, []string{`{}`, `{"isLast":true}`, `{"view":"","isLast":true}`, `{"view":"<div>Sem resultados</div>","isLast":true}`}},
+	"pandapelatam":   {func(f *fakeHTTP) Source { return NewPandapeLatam(f) }, pdNoVacancies, []string{`{}`, `{"isLast":true}`, `{"view":"","isLast":true}`}},
 	"seamlesshiring": {func(f *fakeHTTP) Source { return NewSeamlessHiring(f) }, `{"status":"success","status_code":200,"data":{"jobs":{"data":[],"total":0,"current_page":1,"last_page":1,"per_page":100}}}`, []string{`{}`, `{"status":"success","status_code":200,"data":null}`, `{"status":"success","status_code":200,"data":{"jobs":null}}`, `{"status":"success","status_code":200,"data":{"jobs":{"total":0,"current_page":1,"last_page":1,"per_page":100,"data":null}}}`}},
 }
 

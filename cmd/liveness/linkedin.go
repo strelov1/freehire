@@ -48,10 +48,11 @@ func linkedInClient(direct *http.Client) (*http.Client, bool) {
 // guest posting URL itself (an unknown id answers 404; every listed posting sampled answered 200).
 // Through the proxy each request leaves from a new exit IP, so a refusal names one throttled
 // exit and is retried; a refusal on every attempt pauses the pass, and only three in a row
-// stop it. Unstruck postings are read most recently unseen first: the stale pool grows faster
-// than the budget drains it, and the ones a visitor just saw are the ones still reported.
+// stop it. Never-probed postings are read from both ends of the pool: the most recently unseen
+// are the ones visitors still open, and the longest unseen are the likeliest closed (23 of 26
+// sampled past 30 days, against 12 of 26 in the first week, 2026-12-24).
 func linkedInPass(client *http.Client, proxied bool) pacedPass {
-	p := pacedPass{source: "linkedin", interval: 2 * time.Second, maxPerRun: 300}
+	p := pacedPass{source: "linkedin", bothEnds: true, interval: 2 * time.Second, maxPerRun: 300}
 	attempts, timeout := 1, probeTimeout
 	if proxied {
 		// The fetch tier retries a stalled exit itself (up to ~40 s each); a shorter deadline here
@@ -118,7 +119,7 @@ func linkedInProbe(ctx context.Context, client *http.Client, id string, timeout 
 		return unknown
 	}
 	if job.Removed {
-		return pacedVerdict{verdict: liveness.Expired, reason: "linkedin_post_closed"}
+		return pacedVerdict{verdict: liveness.Expired, reason: "linkedin_post_closed", stated: true}
 	}
 	return pacedVerdict{verdict: liveness.Live}
 }

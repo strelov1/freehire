@@ -17,7 +17,8 @@ import (
 //go:embed testdata/vietnamworks
 var vietnamworksFixtures embed.FS
 
-// The fixtures are trimmed from live responses fetched from the crawl host on 2026-11-22: one
+// The fixtures are trimmed from live responses fetched from the crawl host on 2026-11-22, the
+// posting pages reshaped to what the site served on 2026-12-24: one
 // search page (a salaried IT posting listed twice, as the shuffling ranking does, a non-IT one,
 // an anonymous employer and a row with no URL) and posting pages whose RSC flight carries the
 // body either inline or as a "$<hex>" text row.
@@ -252,17 +253,18 @@ func TestVietnamworksUnreadableDetailKeepsListingIdentity(t *testing.T) {
 
 func TestVietnamworksDetailReadsOnlyItsRecord(t *testing.T) {
 	for _, tc := range []struct {
-		name, flight string
+		name, record string
 		wantBody     bool
 	}{
-		{"missing record fields", `27:{"jobId":2125488,"jobTitle":"Target"}`, false},
-		{"missing requirements", `27:{"jobTitle":"Target {with braces}","jobId":2125488,"jobDescription":"<p>Target body</p>"}`, true},
-		{"missing text row", `27:{"jobId":2125488,"jobDescription":"<p>Target body</p>","jobRequirement":"$29"}`, false},
+		{"missing record fields", `{"jobId":2125488,"jobTitle":"Target"}`, false},
+		{"missing requirements", `{"jobTitle":"Target {with braces}","jobId":2125488,"jobDescription":"<p>Target body</p>"}`, true},
+		{"missing text row", `{"jobId":2125488,"jobDescription":"<p>Target body</p>","jobRequirement":"$29"}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newVietnamworksFake(t)
-			// A length-prefixed text row can run directly into the target model row.
-			flight := "7:Tb,<p>text</p>" + tc.flight + "\n" + `28:{"jobId":1,"jobDescription":"<p>Unrelated body</p>","jobRequirement":"<p>Unrelated requirements</p>"}` + "\n"
+			// A length-prefixed text row can run directly into the component row that holds the record.
+			flight := "7:Tb,<p>text</p>" + `27:["$","$L4d",null,{"user":null,"jobDetail":` + tc.record + `,"children":"$L50"}]` + "\n" +
+				`28:["$","$L4d",null,{"jobDetail":{"jobId":1,"jobDescription":"<p>Unrelated body</p>","jobRequirement":"<p>Unrelated requirements</p>"}}]` + "\n"
 			encoded, err := json.Marshal(flight)
 			if err != nil {
 				t.Fatal(err)

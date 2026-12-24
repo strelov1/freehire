@@ -315,8 +315,9 @@ type vietnamworksDetailRecord struct {
 	Requirement string `json:"jobRequirement"`
 }
 
-// vietnamworksFlightRecord finds the model row for id. Text rows have byte lengths and may
-// contain newlines or run directly into the next row. Other rows end at a newline.
+// vietnamworksFlightRecord finds the posting's own record, the "jobDetail" property of the page's
+// component row. Text rows have byte lengths and may contain newlines or run directly into the
+// next row. Other rows end at a newline.
 func vietnamworksFlightRecord(flight string, id int64) (vietnamworksDetailRecord, bool) {
 	for flight != "" {
 		_, payload, ok := strings.Cut(flight, ":")
@@ -334,9 +335,9 @@ func vietnamworksFlightRecord(flight string, id int64) (vietnamworksDetailRecord
 		}
 		var line string
 		line, flight, _ = strings.Cut(payload, "\n")
-		if strings.HasPrefix(line, "{") && strings.Contains(line, `"jobId"`) {
+		if raw, found := bracketSlice(line, `"jobDetail":{`, '{', '}'); found {
 			var record vietnamworksDetailRecord
-			if json.Unmarshal([]byte(line), &record) == nil && record.ID == id {
+			if json.Unmarshal([]byte(raw), &record) == nil && record.ID == id {
 				return record, true
 			}
 		}
