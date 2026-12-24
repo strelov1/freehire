@@ -20,7 +20,8 @@ type paycomHTTP interface {
 }
 
 // paycom adapts Paycom's ATS career portals. A portal is reached at
-// paycomonline.net/v4/ats/web.php/portal/<clientkey>/..., a JS app whose SSR shell embeds a
+// paycomonline.net/v4/ats/web.php/portal/<clientkey>/... (for some keys only on a regional host,
+// see paycomPortalBases), a JS app whose SSR shell embeds a
 // per-portal session JWT (configsFromHost.sessionJWT) and the regional "Mantle" API host.
 // With that JWT as the Authorization header, the Mantle API lists postings
 // (POST .../api/ats/job-posting-previews/search, paginated by skip/take) and serves each
@@ -36,9 +37,16 @@ func NewPaycom(c paycomHTTP) Source { return paycom{http: c} }
 
 func (paycom) Provider() string { return "paycom" }
 
+// paycomPortalBases are the hosts a portal may be served from, in the order they are asked. Some
+// client keys exist only on their regional host, and the default one answers those with the same
+// "no such board" notice it gives a retired key (#5807).
+var paycomPortalBases = []string{
+	"https://www.paycomonline.net/v4/ats/web.php/portal",
+	"https://phx.us-west.paycomonline.net/v4/ats/web.php/portal",
+}
+
 const (
-	paycomPortalBase = "https://www.paycomonline.net/v4/ats/web.php/portal"
-	paycomPageSize   = 50
+	paycomPageSize = 50
 	// paycomMaxPages bounds pagination so a miscounted total can't loop forever. Reaching it
 	// before the stated total fails the crawl (fullBoardListing).
 	paycomMaxPages = 200
@@ -57,17 +65,9 @@ const (
 func (paycom) FullBoardListing() {}
 
 func (s paycom) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
-	// The SSR portal shell embeds the session JWT + the regional Mantle host; any job-id path
-	// segment serves the same shell, so "1" bootstraps without knowing a real posting.
-	page, err := s.http.GetText(ctx, fmt.Sprintf("%s/%s/jobs/1", paycomPortalBase, e.Board))
+	base, page, err := s.portal(ctx, e.Board)
 	if err != nil {
-		return nil, fmt.Errorf("paycom: bootstrap %s: %w", e.Board, err)
-	}
-	// A retired client key still answers 200, with a one-line notice in place of the portal
-	// shell. Checked before the JWT: without it the crawl fails on the missing token, which
-	// reads as a parse bug against a portal that was never served.
-	if strings.Contains(page, paycomNoSuchBoard) {
-		return nil, fmt.Errorf("paycom: board %q: %w", e.Board, ErrBoardGone)
+		return nil, err
 	}
 	jwt := paycomSessionJWT(page)
 	mantle := paycomMantleHost(page)
@@ -89,8 +89,30 @@ func (s paycom) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 		return nil, fmt.Errorf("paycom: board %q: %w", e.Board, err)
 	}
 	return fetchDetails(ids, defaultDetailWorkers, func(id string) (Job, bool) {
-		return s.detail(ctx, e.Board, mantle, auth, company, id)
+		return s.detail(ctx, base+"/"+e.Board, mantle, auth, company, id)
 	}), nil
+}
+
+// portal returns the portal shell and the base URL of the host that served it. The shell embeds
+// the session JWT + the regional Mantle host; any job-id path segment serves the same shell, so
+// "1" bootstraps without knowing a real posting.
+//
+// A client key a host does not serve still answers 200, with a one-line notice in place of the
+// shell. It is checked here, before the JWT: without it the crawl fails on the missing token,
+// which reads as a parse bug against a portal that was never served. Only that notice from every
+// host is ErrBoardGone; a host that could not be read fails the crawl, since it may be the one
+// serving the board.
+func (s paycom) portal(ctx context.Context, board string) (base, page string, err error) {
+	for _, base := range paycomPortalBases {
+		page, err := s.http.GetText(ctx, fmt.Sprintf("%s/%s/jobs/1", base, board))
+		if err != nil {
+			return "", "", fmt.Errorf("paycom: bootstrap %s: %w", board, err)
+		}
+		if !strings.Contains(page, paycomNoSuchBoard) {
+			return base, page, nil
+		}
+	}
+	return "", "", fmt.Errorf("paycom: board %q: %w", board, ErrBoardGone)
 }
 
 // listJobIDs pages the previews search (skip/take) and returns every posting id, first-seen
@@ -136,8 +158,8 @@ func (s paycom) listJobIDs(ctx context.Context, mantle string, auth map[string]s
 // is gone and dropped (ok=false); any other failure, or a 200 that carries no posting, comes
 // back as an unreadableDetail marker — the detail is this adapter's only source for the posting,
 // and a dropped one would read as a posting taken down.
-func (s paycom) detail(ctx context.Context, board, mantle string, auth map[string]string, company, id string) (Job, bool) {
-	url := fmt.Sprintf("%s/%s/jobs/%s", paycomPortalBase, board, id)
+func (s paycom) detail(ctx context.Context, portalURL, mantle string, auth map[string]string, company, id string) (Job, bool) {
+	url := fmt.Sprintf("%s/jobs/%s", portalURL, id)
 	var resp struct {
 		JobPosting struct {
 			JobID       json.Number `json:"jobId"`
