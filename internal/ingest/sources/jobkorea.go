@@ -54,8 +54,8 @@ const (
 	jobkoreaSitemapIndex = jobkoreaBase + "/content/sitemapindex.xml"
 	// The index names ~270 files of company, salary, Q&A and search landing pages beside the
 	// posting ones; the posting files all live under this directory.
-	jobkoreaPostingNeedle = "/sitemapindex/agi/"
-	jobkoreaPostingURL    = jobkoreaBase + "/Recruit/GI_Read/%d"
+	jobkoreaPostingFiles = jobkoreaBase + "/content/sitemapindex/agi/"
+	jobkoreaPostingURL   = jobkoreaBase + "/Recruit/GI_Read/%d"
 	// jobkoreaBodyURL is the frame the poster's body is rendered in. It is not disallowed
 	// (robots.txt names /Recruit/JobList/SpaceClick and nothing else under /Recruit/).
 	jobkoreaBodyURL = jobkoreaBase + "/Recruit/GI_Read_Comt_Ifrm?Gno=%d"
@@ -188,13 +188,14 @@ func (s jobkorea) list(ctx context.Context) ([]jobkoreaPosting, error) {
 	var out []jobkoreaPosting
 	files := 0
 	for _, sm := range index.Sitemaps {
-		if !strings.Contains(sm.Loc, jobkoreaPostingNeedle) {
+		loc := strings.TrimSpace(sm.Loc)
+		if !strings.HasPrefix(loc, jobkoreaPostingFiles) {
 			continue
 		}
 		files++
-		doc, err := s.sitemap(ctx, strings.TrimSpace(sm.Loc))
+		doc, err := s.sitemap(ctx, loc)
 		if err != nil {
-			return nil, fmt.Errorf("jobkorea: sitemap %s: %w", sm.Loc, err)
+			return nil, fmt.Errorf("jobkorea: sitemap %s: %w", loc, err)
 		}
 		for _, u := range doc.URLs {
 			p, ok := jobkoreaParsePosting(u.Loc)
@@ -206,7 +207,7 @@ func (s jobkorea) list(ctx context.Context) ([]jobkoreaPosting, error) {
 		}
 	}
 	if files == 0 {
-		return nil, fmt.Errorf("jobkorea: sitemap index names no %s file", jobkoreaPostingNeedle)
+		return nil, fmt.Errorf("jobkorea: sitemap index names no %s file", jobkoreaPostingFiles)
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("jobkorea: the sitemaps list no posting")

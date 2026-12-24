@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -103,7 +105,7 @@ func (s inploi) list(ctx context.Context, e CompanyEntry) ([]inploiPosting, erro
 	if !inploiBoard.MatchString(board) {
 		return nil, fmt.Errorf("inploi: board %q is not a company slug", e.Board)
 	}
-	key, segment, host, err := s.creds(ctx, board)
+	key, filters, host, err := s.creds(ctx, board)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +116,7 @@ func (s inploi) list(ctx context.Context, e CompanyEntry) ([]inploiPosting, erro
 		if page > (inploiMaxTotal+s.pageSize-1)/s.pageSize {
 			return nil, fmt.Errorf("inploi: board %s: page %d is past the listing cap", board, page)
 		}
-		body, err := s.page(ctx, board, key, segment, page)
+		body, err := s.page(ctx, board, key, filters, page)
 		if err != nil {
 			return nil, err
 		}
@@ -151,34 +153,38 @@ func (s inploi) list(ctx context.Context, e CompanyEntry) ([]inploiPosting, erro
 	return postings, nil
 }
 
-func (s inploi) creds(ctx context.Context, board string) (key, segment, host string, err error) {
+// inploiFilters is the filter a career site's own search applies before a visitor picks one, by
+// field name ({"segment_ids": ["248"]}).
+type inploiFilters map[string][]string
+
+func (s inploi) creds(ctx context.Context, board string) (key string, filters inploiFilters, host string, err error) {
 	root, final, err := s.http.GetHTMLResolved(ctx, inploiSearchURL(board))
 	if err != nil {
 		var se *StatusError
 		if errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusGone) {
-			return "", "", "", fmt.Errorf("inploi: board %q: %w", board, ErrBoardGone)
+			return "", nil, "", fmt.Errorf("inploi: board %q: %w", board, ErrBoardGone)
 		}
-		return "", "", "", fmt.Errorf("inploi: board %s: %w", board, err)
+		return "", nil, "", fmt.Errorf("inploi: board %s: %w", board, err)
 	}
 	host, err = inploiCareerHost(final)
 	if err != nil {
-		return "", "", "", fmt.Errorf("inploi: board %s: %w", board, err)
+		return "", nil, "", fmt.Errorf("inploi: board %s: %w", board, err)
 	}
-	key, segment = inploiCreds(inploiNodeText(root))
-	if key != "" && segment != "" {
-		return key, segment, host, nil
+	key, filters = inploiCreds(inploiNodeText(root))
+	if key != "" {
+		return key, filters, host, nil
 	}
 	if path, err := url.Parse(final); err == nil && !inploiSearchPath(path.Path) {
 		root, err = s.http.GetHTML(ctx, "https://"+host+"/search")
 		if err != nil {
-			return "", "", "", fmt.Errorf("inploi: board %s: %w", board, err)
+			return "", nil, "", fmt.Errorf("inploi: board %s: %w", board, err)
 		}
-		key, segment = inploiCreds(inploiNodeText(root))
+		key, filters = inploiCreds(inploiNodeText(root))
 	}
-	if key == "" || segment == "" {
-		return "", "", "", fmt.Errorf("inploi: board %s: search page did not name its key and segment", board)
+	if key == "" {
+		return "", nil, "", fmt.Errorf("inploi: board %s: search page did not name its key and default filter", board)
 	}
-	return key, segment, host, nil
+	return key, filters, host, nil
 }
 
 func inploiSearchURL(board string) string {
@@ -200,8 +206,9 @@ func inploiCareerHost(raw string) (string, error) {
 
 // React Router serializes search configuration as a flat table: object keys and
 // values reference other cells. Resolve the schema before choosing credentials;
-// adjacent strings or an unrelated filter's default are not segment evidence.
-func inploiCreds(text string) (key, segment string) {
+// adjacent strings or a filter's options are not evidence of what the page searches by.
+// key is empty unless the page names both its key and its search's default filter.
+func inploiCreds(text string) (key string, filters inploiFilters) {
 	const prefix = "window.__reactRouterContext.streamController.enqueue("
 	for _, chunk := range strings.Split(text, prefix)[1:] {
 		var encoded string
@@ -269,41 +276,68 @@ func inploiCreds(text string) (key, segment string) {
 			if pageKey == "" || inploiKey.FindString(pageKey) != pageKey {
 				continue
 			}
-			var pageSegment string
-			valid := true
-			var walk func(any)
-			walk = func(value any) {
-				switch v := value.(type) {
-				case map[string]any:
-					if v["key"] == "segment_ids" && v["~slug"] == "jobSearchFilter" {
-						id, ok := v["defaultValue"].(string)
-						n, err := strconv.ParseUint(id, 10, 64)
-						if !ok || err != nil || n == 0 || (pageSegment != "" && pageSegment != id) {
-							valid = false
-						} else {
-							pageSegment = id
-						}
-					}
-					for _, child := range v {
-						walk(child)
-					}
-				case []any:
-					for _, child := range v {
-						walk(child)
-					}
-				}
-			}
-			walk(page["sections"])
-			if !valid || pageSegment == "" {
+			pageFilters, ok := inploiDefaultFilters(page["sections"])
+			if !ok {
 				continue
 			}
-			if key != "" && (key != pageKey || segment != pageSegment) {
-				return "", ""
+			if key != "" && (key != pageKey || !maps.EqualFunc(filters, pageFilters, slices.Equal)) {
+				return "", nil
 			}
-			key, segment = pageKey, pageSegment
+			key, filters = pageKey, pageFilters
 		}
 	}
-	return key, segment
+	return key, filters
+}
+
+// inploiDefaultFilters finds the filter the page's search starts with ("defaultFilters", a list
+// of values per field) anywhere under its sections. ok is false when no search names one, when
+// two disagree, or when one is empty or not lists of text.
+func inploiDefaultFilters(sections any) (found inploiFilters, ok bool) {
+	valid := true
+	var visit func(any)
+	visit = func(value any) {
+		switch v := value.(type) {
+		case map[string]any:
+			if raw := v["defaultFilters"]; raw != nil {
+				f, readable := inploiReadFilters(raw)
+				if !readable || (ok && !maps.EqualFunc(found, f, slices.Equal)) {
+					valid = false
+				}
+				found, ok = f, true
+			}
+			for _, child := range v {
+				visit(child)
+			}
+		case []any:
+			for _, child := range v {
+				visit(child)
+			}
+		}
+	}
+	visit(sections)
+	return found, ok && valid
+}
+
+func inploiReadFilters(raw any) (inploiFilters, bool) {
+	fields, ok := raw.(map[string]any)
+	if !ok || len(fields) == 0 {
+		return nil, false
+	}
+	out := make(inploiFilters, len(fields))
+	for name, value := range fields {
+		list, ok := value.([]any)
+		if !ok || len(list) == 0 {
+			return nil, false
+		}
+		for _, item := range list {
+			text, ok := item.(string)
+			if !ok || text == "" {
+				return nil, false
+			}
+			out[name] = append(out[name], text)
+		}
+	}
+	return out, true
 }
 
 func inploiNodeText(n *html.Node) string {
@@ -325,9 +359,14 @@ func inploiNodeText(n *html.Node) string {
 	return b.String()
 }
 
-func (s inploi) page(ctx context.Context, board, key, segment string, page int) (inploiEnvelope, error) {
-	u := fmt.Sprintf("%s?filters[segment_ids][0]=%s&query=&page=%d&per_page=%d",
-		inploiAPI, url.QueryEscape(segment), page, s.pageSize)
+func (s inploi) page(ctx context.Context, board, key string, filters inploiFilters, page int) (inploiEnvelope, error) {
+	query := url.Values{"query": {""}, "page": {strconv.Itoa(page)}, "per_page": {strconv.Itoa(s.pageSize)}}
+	for name, values := range filters {
+		for i, value := range values {
+			query.Set(fmt.Sprintf("filters[%s][%d]", name, i), value)
+		}
+	}
+	u := inploiAPI + "?" + query.Encode()
 	var body inploiEnvelope
 	err := s.http.GetJSONWithHeaders(ctx, u, map[string]string{inploiKeyHeader: key}, &body)
 	if err != nil {

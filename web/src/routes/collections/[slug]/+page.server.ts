@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { serverApi } from '#lib/server/api.js';
+import { ApiError } from '#lib/api.js';
+import { serverApi, throwSearchPageError } from '#lib/server/api.js';
 import { collectionBySlug, skillForCollection } from '#lib/collections.js';
 import { pinScope } from '#lib/feedScope.js';
 import { pageExists, pageOffset, pageWithinWindow, parsePage } from '#lib/pagination.js';
@@ -18,7 +19,7 @@ const LIMIT = 20;
 // collection's scope params on top (scope wins) — mirroring the company page — so
 // a shared or reloaded filtered collection URL (e.g. ?skills=go) server-renders
 // the same filtered list the hydrated JobsView shows, not the unfiltered feed.
-export const load: PageServerLoad = async ({ params, url, fetch }) => {
+export const load: PageServerLoad = async ({ params, url, fetch, setHeaders }) => {
   const collection = collectionBySlug(params.slug);
   if (!collection) error(404, 'Collection not found');
 
@@ -36,7 +37,13 @@ export const load: PageServerLoad = async ({ params, url, fetch }) => {
   // Before the search: a page past the window is the costliest one the URL could
   // name, so refusing it afterwards would mean paying for it first. See FEED_WINDOW.
   if (!pageWithinWindow(pageNumber)) error(404, 'Page not found');
-  const initial = await serverApi(fetch).searchJobs(facets, LIMIT, pageOffset(pageNumber));
+  const initial = await serverApi(fetch)
+    .searchJobs(facets, LIMIT, pageOffset(pageNumber))
+    .catch((cause: unknown) => {
+      // Search validates the URL's query. A refusal is a bad request, not a broken page.
+      if (cause instanceof ApiError && cause.status === 400) error(400, cause.message);
+      throwSearchPageError(cause, setHeaders);
+    });
   // Past the last page the matches fill there is no page, only an empty feed under
   // a self-referencing canonical. The window check above cannot see this one: page 40
   // of a listing holding thirty rows is well inside the window and still addresses

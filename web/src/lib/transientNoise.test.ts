@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEADLINE_PAGE_MESSAGE,
   isModuleLoadFailure,
-  isSearchBusyPage,
   isTransientNoise,
+  isTransientPage,
   isUnparsedModule,
   SEARCH_BUSY_PAGE_MESSAGE,
 } from './transientNoise';
@@ -144,9 +145,15 @@ describe('isUnparsedModule', () => {
   });
 });
 
-describe('isSearchBusyPage', () => {
-  it("recognizes the page-level 503 a search-backed route renders for the API's busy 503", () => {
-    expect(isSearchBusyPage({ status: 503, message: SEARCH_BUSY_PAGE_MESSAGE })).toBe(true);
+describe('isTransientPage', () => {
+  it.each([
+    [
+      "the 503 a search-backed route renders for the API's busy 503",
+      { status: 503, message: SEARCH_BUSY_PAGE_MESSAGE },
+    ],
+    ['the 504 a route renders for an API past the SSR deadline', { status: 504, message: DEADLINE_PAGE_MESSAGE }],
+  ])('recognizes %s', (_label, error) => {
+    expect(isTransientPage(error)).toBe(true);
   });
 
   it.each([
@@ -155,6 +162,6 @@ describe('isSearchBusyPage', () => {
     ['an unhandled exception', new Error(SEARCH_BUSY_PAGE_MESSAGE)],
     ['no error at all', undefined],
   ])('reports %s', (_label, error) => {
-    expect(isSearchBusyPage(error)).toBe(false);
+    expect(isTransientPage(error)).toBe(false);
   });
 });

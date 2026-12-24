@@ -39,7 +39,8 @@ const (
 		"&properties%%5Blocation%%5D%%5B%%5D=label&properties%%5Blocation%%5D%%5B%%5D=countryCode"
 	freeworkDetailURL = freeworkAPI + "/job_postings/%s"
 	freeworkSite      = "https://www.free-work.com/fr/tech-it/job-mission/"
-	freeworkPageSize  = 300
+	// freeworkPageSize is the most rows a page returns: a larger itemsPerPage is silently cut to it.
+	freeworkPageSize = 100
 
 	// freeworkRequestInterval paces every request of a run at one a second — a courtesy ceiling,
 	// not a known limit.
@@ -136,11 +137,15 @@ func (s freework) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(e
 // list walks the listing page by page and returns every posting with a title and an employer,
 // newest first. The client asks for application/json, and in that format the API answers a bare
 // list with no total and no "next" link, and answers any page past the end with the LAST page
-// again. So the walk ends at a short page, or at a page that names no posting it had not already
-// read. The API refuses every ordering parameter, and its default order is the publication
-// date, which a republished posting moves to the top mid-walk: a walk sees a few postings
-// twice (deduplicated here) and misses as many, which the 48 h unseen sweep absorbs. Any page failing fails the crawl — a partial listing would let the
-// company-scoped sweep close the postings of the employers it did see on the pages it did not.
+// again. So the walk ends at a page that names no posting it had not already read. A short page
+// is not the end: when the API lowered its row limit from 300 to 100, a walk that stopped at one
+// read the first page alone, every run, without an error.
+//
+// The API refuses every ordering parameter, and its default order is the publication date, which
+// a republished posting moves to the top mid-walk: a walk sees a few postings twice (deduplicated
+// here) and misses as many, which the 48 h unseen sweep absorbs. Any page failing fails the
+// crawl — a partial listing would let the company-scoped sweep close the postings of the
+// employers it did see on the pages it did not.
 func (s freework) list(ctx context.Context) ([]freeworkCard, error) {
 	listed := make(map[int64]bool) // every id a page named, for the end-of-list test
 	kept := make(map[int64]bool)   // the ids yielded, each once
@@ -168,7 +173,7 @@ func (s freework) list(ctx context.Context) ([]freeworkCard, error) {
 			kept[c.ID] = true
 			out = append(out, c)
 		}
-		if len(cards) < freeworkPageSize || fresh == 0 {
+		if fresh == 0 {
 			return out, nil
 		}
 	}

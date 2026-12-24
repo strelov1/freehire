@@ -31,6 +31,9 @@ type StatusError struct {
 	// Workday's edge serves it as a 429. Callers branching on the code see it unchanged; the
 	// mark names the challenge in the message, where a bare "status 429" passes for a rate limit.
 	Challenge bool
+	// Location is the absolute URL a 3xx points at. Only a client that does not follow redirects
+	// sees one; it is empty for every other answer.
+	Location string
 }
 
 func (e *StatusError) Error() string {

@@ -144,7 +144,7 @@ func run() int {
 		log.Printf("harvest-boards: pacing probes at %.2f req/s with %d workers", probeRate, *workers)
 	}
 
-	raw, expected, err := runCandidates(ctx, provider, p, client, seedPath)
+	raw, expected, seedFailures, err := runCandidates(ctx, provider, p, client, seedPath)
 	if err != nil {
 		log.Printf("harvest-boards: %v", err)
 		return 1
@@ -162,8 +162,8 @@ func run() int {
 		provider, len(raw), len(existing), len(candidates))
 
 	kept, failures, mismatches := probeAll(ctx, client, p, candidates, expected, *workers, *probeTimeout)
-	log.Printf("harvest-boards: live boards found=%d probe-failures=%d mismatches=%d refused=%d answered=%d",
-		len(kept), failures, mismatches, client.refused(), client.answered())
+	log.Printf("harvest-boards: live boards found=%d seed-failures=%d probe-failures=%d mismatches=%d refused=%d answered=%d",
+		len(kept), seedFailures, failures, mismatches, client.refused(), client.answered())
 	if exit, stop, msg := probeVerdict(len(candidates), len(kept), failures, mismatches, client.refused(), client.answered()); stop {
 		if msg != "" {
 			log.Print(msg)
@@ -246,30 +246,31 @@ func addBoards(ctx context.Context, repo boardcatalog.Repository, provider, regi
 // runCandidates is resolveCandidates for a run: a seedless run also discovers through the Common
 // Crawl sweep when the prober cannot discover by itself, and then forgets the discovery traffic so
 // the refusal guard judges the platform being probed, not the index discovery read.
-func runCandidates(ctx context.Context, provider string, p prober, client *countingClient, seedPath string) ([]string, map[string]expectation, error) {
+func runCandidates(ctx context.Context, provider string, p prober, client *countingClient, seedPath string) ([]string, map[string]expectation, int, error) {
 	if seedPath != "" {
 		return resolveCandidates(ctx, p, client, seedPath)
 	}
-	raw, expected, err := resolveCandidates(ctx, crawlDiscovery(provider, p), client, seedPath)
+	raw, expected, failed, err := resolveCandidates(ctx, crawlDiscovery(provider, p), client, seedPath)
 	client.reset()
-	return raw, expected, err
+	return raw, expected, failed, err
 }
 
 // resolveCandidates supplies a run's candidate board ids. With no seed file the prober must
 // support discovery and enumerates its own candidates; otherwise they come from the seed file,
-// mapped through the prober.
-func resolveCandidates(ctx context.Context, p prober, c httpClient, seedPath string) ([]string, map[string]expectation, error) {
+// mapped through the prober. failed counts the seeds whose resolution errored; when there are some
+// and no seed resolved to a board, that is an error: the run never got to look.
+func resolveCandidates(ctx context.Context, p prober, c httpClient, seedPath string) (kept []string, expected map[string]expectation, failed int, err error) {
 	if seedPath == "" {
 		d, ok := p.(discoverer)
 		if !ok {
-			return nil, nil, fmt.Errorf("provider needs a seed file (it has no discovery support)")
+			return nil, nil, 0, fmt.Errorf("provider needs a seed file (it has no discovery support)")
 		}
 		boards, err := d.discover(ctx, c)
-		return boards, nil, err
+		return boards, nil, 0, err
 	}
 	items, err := loadSeedItems(seedPath)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, 0, err
 	}
 	tokens := make([]string, len(items))
 	for i, it := range items {
@@ -277,12 +278,11 @@ func resolveCandidates(ctx context.Context, p prober, c httpClient, seedPath str
 	}
 	var boards []string
 	if r, ok := p.(seedResolver); ok {
-		boards = resolveSeeds(ctx, r, c, tokens)
+		boards, failed = resolveSeeds(ctx, r, c, tokens)
 	} else {
 		boards = mapSeeds(p, tokens)
 	}
-	expected := make(map[string]expectation)
-	var kept []string
+	expected = make(map[string]expectation)
 	for i, b := range boards {
 		if b == "" {
 			continue // a seed that names no board on this platform
@@ -292,13 +292,16 @@ func resolveCandidates(ctx context.Context, p prober, c httpClient, seedPath str
 			expected[b] = expectation{company: items[i].Company, postingID: items[i].ExpectID}
 		}
 	}
-	return kept, expected, nil
+	if failed > 0 && len(kept) == 0 {
+		return nil, nil, failed, fmt.Errorf("no seed resolved: %d of %d resolutions failed", failed, len(tokens))
+	}
+	return kept, expected, failed, nil
 }
 
 // resolveSeeds maps every token through a seedResolver, one at a time over the run's paced
 // client, leaving "" where a token names no board. A failed resolution is logged and skipped
-// like a failed probe.
-func resolveSeeds(ctx context.Context, r seedResolver, c httpClient, tokens []string) []string {
+// like a failed probe, and counted.
+func resolveSeeds(ctx context.Context, r seedResolver, c httpClient, tokens []string) ([]string, int) {
 	boards := make([]string, len(tokens))
 	failed := 0
 	for i, tok := range tokens {
@@ -311,7 +314,7 @@ func resolveSeeds(ctx context.Context, r seedResolver, c httpClient, tokens []st
 		boards[i] = b
 	}
 	log.Printf("harvest-boards: resolved %d seeds, %d failed", len(tokens), failed)
-	return boards
+	return boards, failed
 }
 
 // probeAll probes every candidate concurrently (bounded), returning the live boards as

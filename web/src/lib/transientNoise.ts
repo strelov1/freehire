@@ -141,14 +141,21 @@ export function isSearchBusy(err: unknown): boolean {
  *  drift apart. */
 export const SEARCH_BUSY_PAGE_MESSAGE = 'Job search is busy. Reload this page in a moment.';
 
-/** True when this is the page-level 503 a search-backed route renders for a busy search
- *  engine. `isSearchBusy` drops the API's 503 it came from, but the route rethrows it as
- *  SvelteKit's own `{ status, message }`, which reaches handleError as a kit error rather
- *  than an ApiError, so one indexing stall was still one report per visitor per page. */
-export function isSearchBusyPage(err: unknown): boolean {
+/** What a page answers when the API did not answer within the SSR deadline
+ *  (`rethrowUpstream` in #lib/server/upstream). Shared for the same reason. */
+export const DEADLINE_PAGE_MESSAGE = 'Gateway timeout';
+
+/** True when this is the page-level error a route renders for a busy search engine or an API
+ *  past the SSR deadline. `isTransientNoise` drops the ApiError it came from, but the route
+ *  rethrows it as SvelteKit's own `{ status, message }`, which reaches handleError as a kit
+ *  error rather than an ApiError, so one stall was still one report per visitor per page. */
+export function isTransientPage(err: unknown): boolean {
   if (err == null || typeof err !== 'object') return false;
   const e = err as { message?: unknown; status?: unknown };
-  return e.status === 503 && e.message === SEARCH_BUSY_PAGE_MESSAGE;
+  return (
+    (e.status === 503 && e.message === SEARCH_BUSY_PAGE_MESSAGE) ||
+    (e.status === 504 && e.message === DEADLINE_PAGE_MESSAGE)
+  );
 }
 
 /** True when this failure is a browser's report that a JS module (chunk) did not load. */

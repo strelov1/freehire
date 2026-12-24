@@ -42,7 +42,9 @@ func TestMovedAggregatorsKeepTheirRegistryStanding(t *testing.T) {
 			t.Errorf("%s: want fullCatalog", p)
 		}
 	}
-	if !slices.Contains(UnseenSweepExemptProviders(reg), "jobtech") {
-		t.Error("jobtech: want exempt from the unseen sweep")
+	for _, p := range []string{"jobtech", "adzuna"} {
+		if !slices.Contains(UnseenSweepExemptProviders(reg), p) {
+			t.Errorf("%s: want exempt from the unseen sweep", p)
+		}
 	}
 }

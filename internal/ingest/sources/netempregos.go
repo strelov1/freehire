@@ -32,7 +32,8 @@ import (
 // schema.org JobPosting, newest id first, within a per-run budget; the rest are refreshed by
 // identity while they stay in the window.
 type netempregos struct {
-	http         TextGetter
+	http         HeaderTextGetter
+	limiter      waiter
 	maxNewPerRun int
 	// deadlineMargin is how much of the run's deadline hydration leaves to the pipeline: a
 	// hydrating crawl writes nothing until FetchNew returns, so one that runs into its deadline
@@ -75,9 +76,10 @@ const netempregosHidden = "anónimo"
 const netempregosTechIndustry = "informática"
 
 // NewNetEmpregos builds the adapter over the given client.
-func NewNetEmpregos(c TextGetter) Source {
+func NewNetEmpregos(c HeaderTextGetter) Source {
 	return netempregos{
-		http:           rateLimitedTextGetter{inner: c, limiter: rate.NewLimiter(rate.Every(netempregosRequestInterval), 1)},
+		http:           c,
+		limiter:        rate.NewLimiter(rate.Every(netempregosRequestInterval), 1),
 		maxNewPerRun:   netempregosMaxNewPerRun,
 		deadlineMargin: netempregosDeadlineMargin,
 	}
@@ -243,12 +245,19 @@ func (s netempregos) list(ctx context.Context) ([]netempregosPosting, error) {
 	return out, nil
 }
 
+// netempregosHeaders carry the cookie every visitor has. A request for a posting without it is
+// redirected to /nechk.html, whose script sets this same cookie for everybody and goes back;
+// robots.txt disallows that page, so the crawl never asks for it.
+var netempregosHeaders = map[string]string{"Cookie": "nechk=1"}
+
 // get fetches one document and decodes it from Windows-1252: the site serves ISO-8859-1 and
 // declares no charset in its Content-Type, so the shared getters' UTF-8 reading would turn every
 // accented letter into U+FFFD. Windows-1252 is the superset that also maps the curly quotes and
 // dashes such sites emit in the 0x80-0x9F range.
 func (s netempregos) get(ctx context.Context, u string) (string, error) {
-	raw, err := s.http.GetText(ctx, u)
+	raw, err := gated(ctx, gate{limiter: s.limiter}, func() (string, error) {
+		return s.http.GetTextWithHeaders(ctx, u, netempregosHeaders)
+	})
 	if err != nil {
 		return "", err
 	}

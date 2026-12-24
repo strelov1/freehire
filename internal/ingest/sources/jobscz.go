@@ -73,9 +73,11 @@ const (
 	jobsczPartnerLogo = "my.teamio.com/recruit/logo"
 )
 
-// jobsczHeaders pins the request to the site's control bucket. Without the cookie the edge sends
-// roughly one request in three to beta.jobs.cz, a different markup this adapter does not read.
-var jobsczHeaders = map[string]string{"Cookie": "beta_bucket=5%3AB"}
+// jobsczHeaders pins the request to the site's control bucket. Without the cookie, or with one of
+// an earlier test, the edge sends a share of requests to beta.jobs.cz, a different markup this
+// adapter does not read. The number is the site's test and it moves (5 in November, 6 in December
+// 2026): when pages start to redirect, read it from the Set-Cookie of a plain request.
+var jobsczHeaders = map[string]string{"Cookie": "beta_bucket=6%3AB"}
 
 // jobsczFields are the site's "obor" filter values (field[0]=...): 200900001-200900045, minus
 // the seven ids that match nothing. A new field is not named here until it is added.

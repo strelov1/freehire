@@ -11,7 +11,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
@@ -23,7 +22,7 @@ import (
 // under the one employer the board itself is, like emagine.
 //
 // Boardless. The listing is the site's own search, /project/search/p<N>/, 40 projects a page,
-// server-rendered into a Nuxt devalue payload (<script id="__NUXT_DATA__">). The same
+// server-rendered into the page's Next.js flight stream. The same
 // listing also holds the ~125k projects the site has closed, ordered AFTER every open one, so
 // the walk ends at the first page that carries no open project. A card carries the title,
 // monthly rate, nearest station and remote kind; the body, the city
@@ -109,14 +108,16 @@ func (s levtech) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externa
 // levtechCard is one listed project, reduced to what the adapter reads.
 type levtechCard struct {
 	BaseData struct {
-		ContractType          string         `json:"contractType"`
+		ContractType          int            `json:"contractType"`
 		ID                    flexjson.Int64 `json:"id"`
 		Name                  string         `json:"name"`
 		StationName           string         `json:"stationName"`
 		StationPrefectureName string         `json:"stationPrefectureName"`
 	} `json:"baseData"`
-	IsClosed         bool           `json:"isClosed"`
-	RemoteWorkTypeID flexjson.Int64 `json:"remoteWorkTypeId"`
+	IsClosed         bool `json:"isClosed"`
+	RemoteWorkTypeID struct {
+		Value flexjson.Int64 `json:"value"`
+	} `json:"remoteWorkTypeId"`
 }
 
 // levtechRemote* are the site's remoteWorkTypeId values; anything else (999999999 on a posting
@@ -125,6 +126,10 @@ const (
 	levtechFullRemote    = 1
 	levtechPartialRemote = 2
 )
+
+// levtechSubcontract is the contractType of a 業務委託 project; 2 is a 派遣 (dispatch) one, which has
+// no freehire counterpart.
+const levtechSubcontract = 1
 
 func levtechPageURL(page int) string {
 	if page <= 1 {
@@ -149,6 +154,11 @@ func (s levtech) list(ctx context.Context) ([]levtechCard, error) {
 		if err != nil {
 			return nil, fmt.Errorf("levtech: listing page %d: %w", page, err)
 		}
+		// Some 3,000 pages of closed projects follow the open ones, so a page without any project
+		// is a broken answer, never the end.
+		if len(cards) == 0 {
+			return nil, fmt.Errorf("levtech: listing page %d holds no project, open or closed", page)
+		}
 		open := 0
 		for _, c := range cards {
 			if c.IsClosed || c.BaseData.ID <= 0 {
@@ -168,61 +178,15 @@ func (s levtech) list(ctx context.Context) ([]levtechCard, error) {
 	return nil, fmt.Errorf("levtech: no all-closed page within %d pages; refusing a possibly truncated catalogue", levtechMaxPages)
 }
 
-// levtechPageCards decodes the project cards out of a listing page's Nuxt payload. A page whose
-// payload carries no project list is not a results page (selector drift, a challenge page), which
-// is an error: an empty results page still carries the list, just empty.
+// levtechPageCards decodes the project cards out of a listing page's flight stream. A page with no
+// project list is not a results page (selector drift, a challenge page), which is an error.
 func levtechPageCards(root *html.Node) ([]levtechCard, error) {
-	raw := scriptTextByID(root, "__NUXT_DATA__")
-	if strings.TrimSpace(raw) == "" {
-		return nil, errors.New("page carries no __NUXT_DATA__ payload")
-	}
-	var table []json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &table); err != nil {
-		return nil, fmt.Errorf("undecodable payload: %w", err)
-	}
-	tree, err := unflattenPayload(table)
-	if err != nil {
-		return nil, fmt.Errorf("unresolvable payload: %w", err)
-	}
-	projects, ok := levtechFindProjects(tree)
-	if !ok {
-		return nil, errors.New("payload carries no project list")
-	}
-	b, err := json.Marshal(projects)
+	flight, err := decodeNextFlight(root)
 	if err != nil {
 		return nil, err
 	}
-	var cards []levtechCard
-	if err := json.Unmarshal(b, &cards); err != nil {
-		return nil, fmt.Errorf("undecodable project list: %w", err)
-	}
-	return cards, nil
-}
-
-// levtechFindProjects walks the resolved payload for the search result: the map that carries the
-// project list beside its pagination. Walking rather than a fixed key path keeps the adapter
-// robust to Nuxt's surrounding route-state nesting.
-func levtechFindProjects(node any) ([]any, bool) {
-	switch n := node.(type) {
-	case map[string]any:
-		if p, ok := n["projects"].([]any); ok {
-			if _, paged := n["paginationMeta"]; paged {
-				return p, true
-			}
-		}
-		for _, v := range n {
-			if p, ok := levtechFindProjects(v); ok {
-				return p, true
-			}
-		}
-	case []any:
-		for _, v := range n {
-			if p, ok := levtechFindProjects(v); ok {
-				return p, true
-			}
-		}
-	}
-	return nil, false
+	// The key ends in the list's own bracket, so another list on the page is never read for it.
+	return flightArray[levtechCard](flight, `"projectPage":{"items":[`)
 }
 
 // hydrate maps the listed cards to Jobs. A seen posting is a liveness refresh with no request;
@@ -286,13 +250,13 @@ func levtechBaseJob(c levtechCard) (Job, bool) {
 		IsTechHint:        true,
 		FallbackCountries: []string{"jp"},
 	}
-	switch int64(c.RemoteWorkTypeID) {
+	switch int64(c.RemoteWorkTypeID.Value) {
 	case levtechFullRemote:
 		j.Remote, j.WorkMode = true, "remote"
 	case levtechPartialRemote:
 		j.WorkMode = "hybrid"
 	}
-	if c.BaseData.ContractType == "subcontractor" {
+	if c.BaseData.ContractType == levtechSubcontract {
 		j.EmploymentType = "contract"
 	}
 	return j, true

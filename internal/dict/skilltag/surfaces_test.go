@@ -159,3 +159,18 @@ func TestPreferredFromText_Deterministic(t *testing.T) {
 		}
 	}
 }
+
+// A search may name a skill only by spellings of that same skill: "spring boot" resolves to
+// spring, but a Spring posting must not be found as Spring Boot, nor a TypeScript one as "TS".
+func TestSpellings(t *testing.T) {
+	for canonical, want := range map[string][]string{
+		"kubernetes": {"Kubernetes", "Kubernetes", "K8s"},
+		"python":     {"Python"},
+		"spring":     {"Spring"},
+		"typescript": {"TypeScript", "TypeScript"},
+	} {
+		if got := Spellings(canonical); !slices.Equal(got, want) {
+			t.Errorf("Spellings(%q) = %q, want %q", canonical, got, want)
+		}
+	}
+}

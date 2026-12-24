@@ -121,6 +121,77 @@ func TestReadTeamtailorAuditPaginatesAndRejectsPartialLists(t *testing.T) {
 	}
 }
 
+// Two location rows of one posting are merged: a field stated on any row is present.
+func TestReadScalisAuditUnionsFieldsAcrossLocationRows(t *testing.T) {
+	const endpoint = "https://acme.scalis.ai/api/job-listings/feed"
+	const id = "a1b2ba0f-53d3-4b43-99dd-6ed80e4834f5"
+	row := func(mapping string) string {
+		return `<job><jobinformation><title>Engineer</title></jobinformation>
+<mapping_information>` + mapping + `</mapping_information>
+<contact_information><vacancy_url>https://acme.scalis.ai/job/` + id + `</vacancy_url></contact_information></job>`
+	}
+	salary := row(`<salary_min>100000</salary_min>`)
+	for name, rows := range map[string]string{
+		"salary on the first row":  salary + row(""),
+		"salary on the second row": row("") + salary,
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := feedFixtureClient{pages: map[string]string{endpoint: `<jobs>` + rows + `</jobs>`}}
+			got, err := readAuditFeed(context.Background(), client, "scalis", "acme")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !got.Jobs[id].Fields["salary"] {
+				t.Fatalf("fields = %v, want salary", got.Jobs[id].Fields)
+			}
+		})
+	}
+}
+
+// Each feed here is well formed and fails one guard only; the reader must say which.
+func TestReadAuditRejectsUnusableRows(t *testing.T) {
+	const scalis = "https://acme.scalis.ai/api/job-listings/feed"
+	const teamtailor = "https://jobs.acme.com/jobs.rss?offset=0&per_page=500"
+	row := func(title, body string) string {
+		return `<job><jobinformation><title>` + title + `</title><job_description>` + body + `</job_description></jobinformation>
+<contact_information><vacancy_url>https://acme.scalis.ai/job/a1b2ba0f-53d3-4b43-99dd-6ed80e4834f5</vacancy_url></contact_information></job>`
+	}
+	item := func(title string) string {
+		return `<item><title>` + title + `</title><link>https://jobs.acme.com/jobs/7-engineer</link></item>`
+	}
+	for _, tc := range []struct{ name, provider, board, endpoint, body, want string }{
+		{
+			name: "scalis empty title", provider: "scalis", board: "acme", endpoint: scalis,
+			body: `<jobs>` + row(" ", "Body") + `</jobs>`, want: "has no title",
+		},
+		{
+			name: "scalis rows with different bodies", provider: "scalis", board: "acme", endpoint: scalis,
+			body: `<jobs>` + row("Engineer", "One") + row("Engineer", "Two") + `</jobs>`, want: "conflicting location rows",
+		},
+		{
+			name: "scalis rows with different titles", provider: "scalis", board: "acme", endpoint: scalis,
+			body: `<jobs>` + row("Engineer", "Body") + row("Designer", "Body") + `</jobs>`, want: "conflicting location rows",
+		},
+		{
+			// A short page ends the walk, so only the repeated-id check can refuse this one.
+			name: "teamtailor id repeated on a short page", provider: "teamtailor", board: "jobs.acme.com", endpoint: teamtailor,
+			body: `<rss><channel>` + item("Engineer") + item("Engineer") + `</channel></rss>`, want: "repeats job 7",
+		},
+		{
+			name: "teamtailor empty title", provider: "teamtailor", board: "jobs.acme.com", endpoint: teamtailor,
+			body: `<rss><channel>` + item(" ") + `</channel></rss>`, want: "has no title",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := feedFixtureClient{pages: map[string]string{tc.endpoint: tc.body}}
+			_, err := readAuditFeed(context.Background(), client, tc.provider, tc.board)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestReadAuditEmptyFeedIsValid(t *testing.T) {
 	client := feedFixtureClient{pages: map[string]string{
 		"https://acme.scalis.ai/api/job-listings/feed": `<jobs/>`,

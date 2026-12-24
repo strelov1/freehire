@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"golang.org/x/time/rate"
 )
 
 // netempregosFake serves the real fixtures (fetched 2026-10-27, still in the site's
@@ -28,7 +30,10 @@ type netempregosFake struct {
 	pages []string
 }
 
-func (f *netempregosFake) GetText(_ context.Context, u string) (string, error) {
+func (f *netempregosFake) GetTextWithHeaders(_ context.Context, u string, headers map[string]string) (string, error) {
+	if headers["Cookie"] != "nechk=1" {
+		return "", errors.New("asked without the visitor cookie: the site answers its cookie check instead")
+	}
 	file := ""
 	switch u {
 	case netempregosSitemap:
@@ -77,7 +82,7 @@ func (f *netempregosFake) GetText(_ context.Context, u string) (string, error) {
 
 func newTestNetEmpregos(f *netempregosFake) netempregos {
 	s := NewNetEmpregos(f).(netempregos)
-	s.http = f
+	s.limiter = rate.NewLimiter(rate.Inf, 1)
 	return s
 }
 
