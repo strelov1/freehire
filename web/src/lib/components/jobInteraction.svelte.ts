@@ -20,10 +20,14 @@ export class JobInteraction {
    *  Tracking board where the job now sits. Reset when the job changes. */
   justApplied = $state(false);
 
+  /** Counts the postings shown, to tell this visit to a posting from an earlier one. */
+  private visit = 0;
+
   constructor(private readonly job: () => Job) {}
 
   /** A different posting: forget everything said about the last one. */
   reset() {
+    this.visit++;
     this.current = null;
     this.askApplied = false;
     this.justApplied = false;
@@ -32,13 +36,14 @@ export class JobInteraction {
   /** Silent history that also tells us whether they already applied; a failed view must
    *  not break the page. */
   record(slug: string) {
+    const visit = this.visit;
     api
       .recordJobView(slug)
       .then((rec) => {
         // Mark it locally so its card dims on back-navigation without a reload.
         markViewed(slug);
         // A save or apply reply that landed first is newer than this record.
-        if (this.job().public_slug === slug && this.current === null) this.current = rec;
+        if (this.visit === visit && this.current === null) this.current = rec;
       })
       .catch(() => {});
   }

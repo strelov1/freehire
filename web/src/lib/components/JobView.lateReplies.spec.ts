@@ -180,6 +180,24 @@ describe('per-job replies that land late', () => {
     expect(boardButtons()).toHaveLength(shown);
   });
 
+  // Opened, saved, left and opened again: the first visit's record predates the save.
+  it('ignores the view record of an earlier visit to the same job', async () => {
+    const [first, again] = [Promise.withResolvers<UserJob>(), Promise.withResolvers<UserJob>()];
+    recordJobView.mockReturnValueOnce(first.promise).mockResolvedValueOnce(interaction());
+    recordJobView.mockReturnValueOnce(again.promise);
+    saveJob.mockResolvedValue(savedReply);
+    const view = render(JobView, { job });
+    await clickSave();
+    await waitFor(() => expect(boardButtons()).not.toHaveLength(0));
+    await view.rerender({ job: globex });
+    await view.rerender({ job });
+
+    await land(first, interaction());
+    await land(again, savedReply);
+
+    expect(boardButtons()).not.toHaveLength(0);
+  });
+
   async function startAutoApply() {
     myPlan.mockResolvedValue({ plan: 'pro', resets_at: '2026-12-01T00:00:00Z', allowances: [] });
     getJob.mockImplementation(async (slug: string) => ({
