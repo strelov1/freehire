@@ -3,7 +3,12 @@
 // notify, reminder and nudge engines, so the timing math lives in one place.
 package deliverywindow
 
-import "time"
+import (
+	"time"
+	// Browsers report old zone names (Asia/Calcutta, Europe/Kiev) that Ubuntu moved out of its
+	// tzdata package, and an unknown zone reads as UTC.
+	_ "time/tzdata"
+)
 
 // resolveLocation maps tz to a *time.Location, falling back to UTC for an empty or
 // unrecognized zone: a bad timezone must never block delivery.

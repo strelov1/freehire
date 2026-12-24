@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -193,11 +194,46 @@ func TestSitemapLDJSONBoundsNewDetails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	if len(jobs) != 2 {
-		t.Fatalf("jobs = %d, want 2", len(jobs))
+	if read, left := readPostings(jobs), unreadableMarkers(jobs); len(read) != 2 || len(left) != 3 {
+		t.Fatalf("read %d and left %d, want 2 and 3", len(read), len(left))
 	}
 	if fake.calls != 3 {
 		t.Errorf("calls = %d, want 3 (sitemap + 2 details)", fake.calls)
+	}
+	// Every listed page is accounted for by the identity a read would store, and one left for a
+	// later run is deferred: a plain unreadable marker would withhold the board's close.
+	for _, j := range jobs {
+		if !slices.Contains(locs, j.ExternalID) || j.URL != j.ExternalID || j.Unreadable != j.Deferred {
+			t.Errorf("job = %+v, want a listed page, deferred when unread", j)
+		}
+	}
+}
+
+// A page that gave no answer keeps its listing identity, so a stored posting due for a re-read
+// is refreshed rather than closed. A page that answered it is gone, or answered with no posting,
+// names nothing to keep.
+func TestSitemapLDJSONDefersAPageThatGaveNoAnswer(t *testing.T) {
+	const base = "https://jobs.example.com/jobs/"
+	fake := (&routedHTTP{}).
+		route("sitemap.xml", sitemapLDJSONURLSet(base+"read", base+"refused", base+"gone", base+"about")).
+		route(base+"read", sitemapLDJSONPage("Role", "Co", "desc", `"FULL_TIME"`)).
+		routeErr(base+"refused", &StatusError{Method: "GET", Code: 403, URL: base + "refused"}).
+		routeErr(base+"gone", &StatusError{Method: "GET", Code: 404, URL: base + "gone"}).
+		route(base+"about", "<html><body>about</body></html>")
+
+	jobs, err := (sitemapldjson{http: fake, maxNew: 10}).FetchNew(
+		context.Background(),
+		CompanyEntry{Company: "Co", Board: "https://jobs.example.com/sitemap.xml"},
+		func(string) bool { return false },
+	)
+	if err != nil {
+		t.Fatalf("FetchNew: %v", err)
+	}
+	if read := readPostings(jobs); len(read) != 1 || read[0].ExternalID != base+"read" {
+		t.Errorf("read = %+v, want the one posting that answered", read)
+	}
+	if left := unreadableMarkers(jobs); len(left) != 1 || left[0].ExternalID != base+"refused" || !left[0].Deferred {
+		t.Errorf("left = %+v, want the one page that gave no answer, deferred", left)
 	}
 }
 
@@ -232,6 +268,25 @@ func TestSitemapLDJSONChildSitemapFailureFailsTheBoard(t *testing.T) {
 	)
 	if err == nil {
 		t.Fatal("Fetch error = nil, want child sitemap failure")
+	}
+}
+
+// An index entry that names no readable document hides part of the listing, and a board read
+// that way must not look complete.
+func TestSitemapLDJSONUnresolvableChildFailsTheBoard(t *testing.T) {
+	jobURL := "https://jobs.example.com/jobs/engineer"
+	for _, child := range []string{"", "ftp://jobs.example.com/more.xml", "https://jobs.example.com/%zz.xml"} {
+		fake := (&routedHTTP{}).
+			route("sitemap.xml", sitemapLDJSONIndex("https://jobs.example.com/jobs.xml", child)).
+			route("jobs.xml", sitemapLDJSONURLSet(jobURL)).
+			route(jobURL, sitemapLDJSONPage("Engineer", "Co", "desc", `"FULL_TIME"`))
+		_, err := (sitemapldjson{http: fake, maxNew: 5}).Fetch(
+			context.Background(),
+			CompanyEntry{Company: "Co", Board: "https://jobs.example.com/sitemap.xml"},
+		)
+		if err == nil {
+			t.Errorf("child %q: Fetch error = nil, want the board to fail", child)
+		}
 	}
 }
 
@@ -285,8 +340,12 @@ func TestSitemapLDJSONRegisteredAsHydratingBoard(t *testing.T) {
 	if _, ok := src.(HydratingSource); !ok {
 		t.Fatal("sitemapldjson is not a HydratingSource")
 	}
-	if _, ok := src.(fullBoardListing); ok {
-		t.Fatal("sitemapldjson claims fullBoardListing")
+	if _, ok := src.(fullBoardListing); !ok {
+		t.Fatal("sitemapldjson does not claim fullBoardListing, so a posting that left the sitemap stays open")
+	}
+	// An empty sitemap is also what a site regenerating its own answers.
+	if _, ok := src.(emptyBoardListing); ok {
+		t.Fatal("sitemapldjson claims emptyBoardListing")
 	}
 	// A sitemap can belong to an employer, an ATS tenant or a job board, so the adapter
 	// says nothing about where a posting came from — and an `ats` label would put a job
@@ -335,15 +394,16 @@ func TestSitemapLDJSONFailsABoardThatReadNoneOfItsNewPages(t *testing.T) {
 		name     string
 		fake     *routedHTTP
 		wantErr  bool
-		wantJobs int
+		wantRead int
+		wantLeft int
 	}{
 		{"every page unanswered", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet(a, b)).
-			routeErr("/jobs/", errSentinel("refused")), true, 0},
+			routeErr("/jobs/", errSentinel("refused")), true, 0, 0},
 		{"one page answered", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet(a, b)).
-			routeErr(b, errSentinel("refused")).route(a, page), false, 1},
+			routeErr(b, errSentinel("refused")).route(a, page), false, 1, 1},
 		{"every page gone", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet(a, b)).
-			routeErr("/jobs/", gone), false, 0},
-		{"nothing listed", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet()), false, 0},
+			routeErr("/jobs/", gone), false, 0, 0},
+		{"nothing listed", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet()), false, 0, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			jobs, err := (sitemapldjson{http: tc.fake, maxNew: 5}).FetchNew(
@@ -354,8 +414,8 @@ func TestSitemapLDJSONFailsABoardThatReadNoneOfItsNewPages(t *testing.T) {
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("err = %v, want error %t", err, tc.wantErr)
 			}
-			if len(jobs) != tc.wantJobs {
-				t.Errorf("jobs = %d, want %d", len(jobs), tc.wantJobs)
+			if read, left := readPostings(jobs), unreadableMarkers(jobs); len(read) != tc.wantRead || len(left) != tc.wantLeft {
+				t.Errorf("read %d and left %d, want %d and %d", len(read), len(left), tc.wantRead, tc.wantLeft)
 			}
 		})
 	}

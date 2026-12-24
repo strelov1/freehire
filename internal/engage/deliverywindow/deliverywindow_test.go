@@ -99,3 +99,20 @@ func TestDigestDue(t *testing.T) {
 		}
 	})
 }
+
+// Chrome calls India's zone Asia/Calcutta. The server did not know that name, so 3,400 people got
+// their nine o'clock digest from half past two (prod, 2026-12-23).
+func TestDigestDue_OldZoneNames(t *testing.T) {
+	for tz, nine := range map[string]time.Time{
+		"Asia/Calcutta":        time.Date(2026, 8, 14, 3, 30, 0, 0, time.UTC),
+		"America/Buenos_Aires": time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC),
+		"Europe/Kiev":          time.Date(2026, 8, 14, 6, 0, 0, 0, time.UTC),
+	} {
+		if !DigestDue(nine, tz, dur(9, 0), nil) {
+			t.Errorf("%s: not due at nine local time", tz)
+		}
+		if DigestDue(nine.Add(-time.Minute), tz, dur(9, 0), nil) {
+			t.Errorf("%s: due a minute before nine local time", tz)
+		}
+	}
+}

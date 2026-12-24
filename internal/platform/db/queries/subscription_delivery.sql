@@ -106,7 +106,10 @@ WHERE id = $1;
 -- left the ATS range out of every alert on a posting the model had not reached yet
 -- (#4587). Zero / empty means unknown, so a card renders compensation only when known.
 -- The description's pay line, the projection's last fallback, is Go-only and not read here.
-SELECT id, title, company, public_slug, url, source, external_id, is_private, posted_at,
+-- Open postings only: one may close after the pass expired the stale matches, which can be an
+-- hour before this read. A private posting never matches (it is not in the search index), so its
+-- clause drops nothing today.
+SELECT id, title, company, public_slug, url, source, external_id, posted_at,
        COALESCE(CASE WHEN salary_min_manual IS NOT NULL OR salary_max_manual IS NOT NULL THEN salary_min_manual
                      WHEN salary_min_source IS NOT NULL OR salary_max_source IS NOT NULL THEN salary_min_source
                      ELSE (enrichment->>'salary_min')::int END, 0)::int AS salary_min,
@@ -121,6 +124,8 @@ SELECT id, title, company, public_slug, url, source, external_id, is_private, po
                      ELSE enrichment->>'salary_period' END, '')::text AS salary_period
 FROM jobs
 WHERE id = ANY(sqlc.arg(job_ids)::bigint[])
+  AND closed_at IS NULL
+  AND NOT is_private
 ORDER BY COALESCE(posted_at, created_at) DESC;
 
 -- name: MarkMatchesNotified :execrows

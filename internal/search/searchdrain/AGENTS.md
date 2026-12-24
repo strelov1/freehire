@@ -23,7 +23,7 @@ Read [The removal queue](AGENT-REFERENCE.md#the-removal-queue) before work invol
 
 ## The facetd mirror and its retry queue
 
-Read [The facetd mirror and its retry queue](AGENT-REFERENCE.md#the-facetd-mirror-and-its-retry-queue) before work involving this topic.
+Read [The facetd mirror and its retry queue](AGENT-REFERENCE-FACETD.md) before work involving this topic.
 
 ## How it works
 

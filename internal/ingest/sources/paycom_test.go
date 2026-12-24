@@ -119,6 +119,9 @@ func TestPaycomFetchBootstrapsListsAndMaps(t *testing.T) {
 	if strings.Contains(v.Description, "<script>") {
 		t.Errorf("description not sanitized: %q", v.Description)
 	}
+	if want := "https://www.paycomonline.net/v4/ats/web.php/portal/CK/jobs/546849"; v.URL != want {
+		t.Errorf("job 546849 URL = %q, want %q from the default host", v.URL, want)
+	}
 	if v.PostedAt == nil {
 		t.Errorf("job 546849 PostedAt is nil, want parsed startDate")
 	}
@@ -147,6 +150,47 @@ func TestPaycomFetchReportsBoardGone(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "deadkey") {
 		t.Errorf("err = %q, want the board named in it", err)
+	}
+}
+
+// Some client keys are served only by their regional host, while the default one answers them with
+// the retired-board notice. Such a board is live: it is crawled there, and its postings link to
+// the host that serves them.
+func TestPaycomFetchFallsBackToTheRegionalPortalHost(t *testing.T) {
+	fake := &paycomFake{
+		pages: map[string]string{
+			"www.paycomonline.net/":         paycomRetiredPortal,
+			"phx.us-west.paycomonline.net/": strings.ReplaceAll(paycomPortalPage, "us-cent", "us-west"),
+		},
+		gets: map[string]string{
+			"portal-applicant-tracking.us-west.paycomonline.net/api/ats/job-postings/7": `{"jobPosting":{"jobId":7,"jobTitle":"Paralegal"}}`,
+		},
+		posts: map[string]string{
+			"portal-applicant-tracking.us-west.paycomonline.net/api/ats/job-posting-previews/search": `{"jobPostingPreviewsCount":1,"jobPostingPreviews":[{"jobId":7}]}`,
+		},
+	}
+	jobs, err := NewPaycom(fake).Fetch(context.Background(), CompanyEntry{Board: "CK"})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if len(jobs) != 1 || jobs[0].Unreadable {
+		t.Fatalf("jobs = %+v, want the one regional posting", jobs)
+	}
+	if want := "https://phx.us-west.paycomonline.net/v4/ats/web.php/portal/CK/jobs/7"; jobs[0].URL != want {
+		t.Errorf("URL = %q, want %q", jobs[0].URL, want)
+	}
+}
+
+// The default host's notice alone does not close a board: when the regional host could not be read,
+// the board may be live there.
+func TestPaycomFetchDoesNotReportBoardGoneWhenTheRegionalHostFails(t *testing.T) {
+	fake := &paycomFake{pages: map[string]string{"www.paycomonline.net/": paycomRetiredPortal}}
+	_, err := NewPaycom(fake).Fetch(context.Background(), CompanyEntry{Board: "CK"})
+	if err == nil {
+		t.Fatal("an unreadable regional host must fail the crawl")
+	}
+	if errors.Is(err, ErrBoardGone) {
+		t.Errorf("err = %v, want a transport failure, not ErrBoardGone", err)
 	}
 }
 

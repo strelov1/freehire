@@ -26,7 +26,7 @@ INSERT INTO jobs (
     posting_language, employment_type, education_level, english_level, experience_years_min, hours_per_week_min, hours_per_week_max,
     salary_min_manual, salary_max_manual, salary_currency_manual, salary_period_manual, enrichment,
     content_hash, role_fingerprint, requirements_derived,
-    created_by
+    created_by, collections
 ) VALUES (
     sqlc.arg(source), sqlc.arg(external_id), sqlc.arg(url), sqlc.arg(title),
     sqlc.arg(company), sqlc.arg(company_slug), replace(sqlc.arg(company_slug), '-', ''), sqlc.arg(location), sqlc.arg(remote),
@@ -54,7 +54,9 @@ INSERT INTO jobs (
     -- (internal/job/job's withDerived), so a hand-curated posting is not the one kind
     -- of posting whose requirements never appear.
     COALESCE(sqlc.arg(requirements_derived)::jsonb, '[]'::jsonb),
-    sqlc.arg(created_by)::bigint
+    sqlc.arg(created_by)::bigint,
+    -- As in UpsertJob: a new posting starts with its company's set.
+    COALESCE((SELECT c.collections FROM companies c WHERE c.slug = sqlc.arg(company_slug)), '{}')
 )
 ON CONFLICT (source, external_id) DO UPDATE SET
     url          = EXCLUDED.url,

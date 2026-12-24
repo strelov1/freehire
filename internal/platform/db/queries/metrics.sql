@@ -246,9 +246,11 @@ LIMIT 1;
 -- the `true` one.
 --
 -- The CASE is the SQL twin of recipient() in internal/engage/notify/notify.go, over the
--- same live columns GetSubscriptionForDelivery reads (queries/subscription_delivery.sql). Change
+-- same live columns GetSubscriptionForDelivery reads (queries/subscription_delivery.sql), plus the
+-- account's "job alerts by email" switch, which ClaimSubscriptionMatches applies itself. Change
 -- one and change the other: a metric that disagrees with the sender about who is reachable
--- would page on a subscription the sender correctly skips, or hide one it fails.
+-- would page on a subscription the sender correctly skips, or hide one it fails. Without the
+-- switch, whoever turned the emails off held the deliverable age at the freshness window.
 --
 -- A deliverability state with no pending subscription yields no row; cmd/queue-metrics
 -- publishes it as an explicit zero, because an absent series is how the consuming alert
@@ -267,7 +269,8 @@ WITH pending AS (
 SELECT
     (CASE s.channel
         WHEN 'telegram' THEN u.banned_at IS NULL AND tl.chat_id IS NOT NULL
-        WHEN 'email'    THEN mail_recipient(u.email, u.email_verified, u.last_active_at, u.banned_at) <> ''
+        WHEN 'email'    THEN COALESCE(ns.alerts_email_enabled, true)
+                         AND mail_recipient(u.email, u.email_verified, u.last_active_at, u.banned_at) <> ''
         WHEN 'push'     THEN u.banned_at IS NULL AND EXISTS (SELECT 1 FROM user_push_tokens upt WHERE upt.user_id = s.user_id)
         WHEN 'webhook'  THEN u.banned_at IS NULL AND COALESCE(wc.enabled, false) AND COALESCE(wc.url, '') <> ''
         ELSE COALESCE(s.destination, '') <> ''
@@ -279,6 +282,7 @@ JOIN subscriptions s ON s.id = p.subscription_id
 JOIN users u ON u.id = s.user_id
 LEFT JOIN telegram_links tl ON tl.user_id = s.user_id
 LEFT JOIN webhook_configs wc ON wc.user_id = s.user_id
+LEFT JOIN notification_settings ns ON ns.user_id = s.user_id
 WHERE s.active
 GROUP BY 1
 ORDER BY 1 DESC;

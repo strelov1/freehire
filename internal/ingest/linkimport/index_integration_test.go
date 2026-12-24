@@ -94,3 +94,30 @@ func TestIndex_ClosureReadFailureKeepsIndexedGeography(t *testing.T) {
 		t.Fatalf("recovered pushes = %d, want 1", len(pushes))
 	}
 }
+
+// A drain wave that claimed the posting while search still withheld it hides its document when it
+// ends, the one this import has just pushed included. The import's own queue entry has to outlive
+// that wave, or the posting stays hidden.
+func TestImport_QueuesThePostingForTheNextDrain(t *testing.T) {
+	ctx := context.Background()
+	pool := startPostgres(t)
+	im := New(pool, db.New(pool), nil, pageClient{body: jobPostingPage}, nil, nil)
+	importAndReadEntry := func() (id int64) {
+		t.Helper()
+		if _, ok, err := im.Import(ctx, pageURL, Board{}); err != nil || !ok {
+			t.Fatalf("import: ok=%v err=%v", ok, err)
+		}
+		if err := pool.QueryRow(ctx, `SELECT id FROM search_outbox`).Scan(&id); err != nil {
+			t.Fatalf("read the imported posting's queue entry: %v", err)
+		}
+		return id
+	}
+
+	claimed := importAndReadEntry()
+	if _, err := pool.Exec(ctx, `UPDATE search_outbox SET claimed_at = now()`); err != nil {
+		t.Fatal(err)
+	}
+	if again := importAndReadEntry(); again == claimed {
+		t.Error("the wave's completion would delete the only entry of a posting imported while it ran")
+	}
+}
