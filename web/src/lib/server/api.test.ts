@@ -35,9 +35,17 @@ describe('throwSearchPageError', () => {
     expect(setHeaders).not.toHaveBeenCalled();
   });
 
+  it('answers a timed-out search with a 504', () => {
+    const setHeaders = vi.fn();
+    const result = thrownBySearchPage(new ApiError(504, 'API timed out'), setHeaders);
+
+    expect(result).toMatchObject({ status: 504, body: { message: 'Gateway timeout' } });
+    expect(setHeaders).not.toHaveBeenCalled();
+  });
+
   it('rethrows other failures for normal handling', () => {
     const setHeaders = vi.fn();
-    const failure = new ApiError(504, 'API timed out');
+    const failure = new ApiError(500, 'internal error');
 
     expect(thrownBySearchPage(failure, setHeaders)).toBe(failure);
     expect(setHeaders).not.toHaveBeenCalled();

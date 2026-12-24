@@ -34,7 +34,7 @@ export function throwSearchPageError(cause: unknown, setHeaders: RequestEvent['s
     setHeaders({ 'retry-after': '10' });
     error(503, SEARCH_BUSY_PAGE_MESSAGE);
   }
-  if (cause instanceof ApiError && cause.status === 503) rethrowUpstream(cause);
+  if (cause instanceof ApiError && (cause.status === 503 || cause.status === 504)) rethrowUpstream(cause);
   throw cause;
 }
 
