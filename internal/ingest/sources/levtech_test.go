@@ -256,6 +256,12 @@ func TestLevtechListingFailuresFailTheCrawl(t *testing.T) {
 	if _, err := NewLevtech(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Error("an unrelated empty array was read as an empty results page")
 	}
+
+	f = newLevtechFake()
+	f.pages[levtechPageURL(2)] = `<script>self.__next_f.push([1,"a:{\"projectPage\":{\"items\":[]}}"])</script>`
+	if jobs, err := NewLevtech(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Errorf("an empty page before the closed projects ended the list at %d postings", len(jobs))
+	}
 }
 
 func TestLevtechIsBoardlessAggregator(t *testing.T) {

@@ -154,6 +154,11 @@ func (s levtech) list(ctx context.Context) ([]levtechCard, error) {
 		if err != nil {
 			return nil, fmt.Errorf("levtech: listing page %d: %w", page, err)
 		}
+		// Some 3,000 pages of closed projects follow the open ones, so a page without any project
+		// is a broken answer, never the end.
+		if len(cards) == 0 {
+			return nil, fmt.Errorf("levtech: listing page %d holds no project, open or closed", page)
+		}
 		open := 0
 		for _, c := range cards {
 			if c.IsClosed || c.BaseData.ID <= 0 {
@@ -174,8 +179,7 @@ func (s levtech) list(ctx context.Context) ([]levtechCard, error) {
 }
 
 // levtechPageCards decodes the project cards out of a listing page's flight stream. A page with no
-// project list is not a results page (selector drift, a challenge page), which is an error: an
-// empty results page still carries the list, just empty.
+// project list is not a results page (selector drift, a challenge page), which is an error.
 func levtechPageCards(root *html.Node) ([]levtechCard, error) {
 	flight, err := decodeNextFlight(root)
 	if err != nil {
