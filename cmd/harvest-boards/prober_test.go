@@ -83,9 +83,11 @@ func TestGreenhouseProbe(t *testing.T) {
 		"https://boards-api.greenhouse.io/v1/boards/acme/jobs":  `{"jobs":[{"id":1},{"id":2}]}`,
 		"https://boards-api.greenhouse.io/v1/boards/acme":       `{"name":"Acme Inc"}`,
 		"https://boards-api.greenhouse.io/v1/boards/empty/jobs": `{"jobs":[]}`,
-		// A board whose jobs endpoint works but metadata lacks a name falls back to the slug.
+		// A board whose jobs endpoint works but metadata states no name, or does not answer,
+		// reports none.
 		"https://boards-api.greenhouse.io/v1/boards/noname/jobs": `{"jobs":[{"id":7}]}`,
 		"https://boards-api.greenhouse.io/v1/boards/noname":      `{}`,
+		"https://boards-api.greenhouse.io/v1/boards/nometa/jobs": `{"jobs":[{"id":8}]}`,
 	}
 
 	cases := []struct {
@@ -95,7 +97,8 @@ func TestGreenhouseProbe(t *testing.T) {
 	}{
 		{"acme", "Acme Inc", 2},
 		{"empty", "", 0},
-		{"noname", "noname", 1},
+		{"noname", "", 1},
+		{"nometa", "", 1},
 		{"gone", "", 0}, // absent from greenhouse (getter error) => skip, not failure
 	}
 	for _, tc := range cases {
@@ -106,6 +109,36 @@ func TestGreenhouseProbe(t *testing.T) {
 		if name != tc.wantName || n != tc.wantN {
 			t.Errorf("%s: got (%q,%d), want (%q,%d)", tc.slug, name, n, tc.wantName, tc.wantN)
 		}
+	}
+}
+
+// A live board whose employer name could not be read reports "", so the seed's company labels it
+// and the corroboration gate does not test a board token the employer never chose.
+func TestAnUnreadableNameLeavesTheSeedCompany(t *testing.T) {
+	getter := fakeGetter{
+		"https://boards-api.greenhouse.io/v1/boards/acmeinc/jobs": `{"jobs":[{"id":1}]}`,
+		sources.GupyJobsURL + "?subdomain=acmeinc":                `{"data":[{"id":1}]}`,
+		"https://acmeinc.pandape.infojobs.com.br/Vacancies":       `<html><head><title>Vagas</title></head><body><span id="subTotal">1</span></body></html>`,
+	}
+	want := expectation{company: "Acme Inc"}
+	for provider, p := range map[string]prober{
+		"greenhouse": greenhouseProber{},
+		"gupy":       gupyProber{},
+		"pandape":    pandapeBrazilProber,
+	} {
+		t.Run(provider, func(t *testing.T) {
+			name, n, err := p.probe(context.Background(), getter, "acmeinc")
+			if err != nil || n != 1 {
+				t.Fatalf("probe = (%q, %d, %v), want a live board", name, n, err)
+			}
+			reason, err := mismatchReason(context.Background(), getter, p, "acmeinc", name, want)
+			if reason != "" || err != nil {
+				t.Errorf(`mismatchReason = (%q, %v), want ("", nil)`, reason, err)
+			}
+			if got := chooseCompany(name, want.company, "acmeinc"); got != "Acme Inc" {
+				t.Errorf("chooseCompany = %q, want the seed's company", got)
+			}
+		})
 	}
 }
 
