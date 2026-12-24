@@ -3,10 +3,62 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ingest/boardcatalog"
 )
+
+// failingResolver is a seedResolver that fails for every token but the ones in boards, where an
+// entry of "" is a token that names no board.
+type failingResolver struct {
+	prober
+	boards map[string]string
+}
+
+func (r failingResolver) resolveSeed(_ context.Context, _ httpClient, token string) (string, error) {
+	b, ok := r.boards[token]
+	if !ok {
+		return "", errors.New("status 403")
+	}
+	return b, nil
+}
+
+func TestResolveCandidatesFailsWhenNoSeedResolves(t *testing.T) {
+	seed := filepath.Join(t.TempDir(), "seed.json")
+	if err := os.WriteFile(seed, []byte(`["one","two"]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name       string
+		boards     map[string]string
+		wantBoards []string
+		wantFailed int
+		wantErr    string
+	}{
+		{name: "every seed fails", wantFailed: 2,
+			wantErr: "no seed resolved: 2 of 2 resolutions failed"},
+		{name: "one fails and the other names no board", boards: map[string]string{"one": ""}, wantFailed: 1,
+			wantErr: "no seed resolved: 1 of 2 resolutions failed"},
+		{name: "one of two fails", boards: map[string]string{"one": "acme"},
+			wantBoards: []string{"acme"}, wantFailed: 1},
+		{name: "no seed names a board", boards: map[string]string{"one": "", "two": ""}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			boards, _, failed, err := resolveCandidates(context.Background(), failingResolver{boards: tc.boards}, nil, seed)
+			var gotErr string
+			if err != nil {
+				gotErr = err.Error()
+			}
+			if !slices.Equal(boards, tc.wantBoards) || failed != tc.wantFailed || gotErr != tc.wantErr {
+				t.Errorf("resolveCandidates = (%v, failed %d, %q), want (%v, failed %d, %q)",
+					boards, failed, gotErr, tc.wantBoards, tc.wantFailed, tc.wantErr)
+			}
+		})
+	}
+}
 
 func TestProbeVerdict(t *testing.T) {
 	tests := []struct {
