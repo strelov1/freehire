@@ -13,77 +13,47 @@ import (
 	"golang.org/x/net/html"
 )
 
-// levtechTable flattens a Go value into Nuxt's devalue reference table the way the site's pages
-// carry it: every object field and array element is an index, scalars sit in cells of their own,
-// and the root is wrapped like the page's ["ShallowReactive", n] header.
-func levtechTable(root any) []any {
-	table := []any{nil}
-	var add func(v any) int
-	add = func(v any) int {
-		switch x := v.(type) {
-		case map[string]any:
-			obj := make(map[string]any, len(x))
-			idx := len(table)
-			table = append(table, nil)
-			for k, f := range x {
-				obj[k] = add(f)
-			}
-			table[idx] = obj
-			return idx
-		case []any:
-			idx := len(table)
-			table = append(table, nil)
-			refs := make([]any, 0, len(x))
-			for _, e := range x {
-				refs = append(refs, add(e))
-			}
-			table[idx] = refs
-			return idx
-		default:
-			table = append(table, v)
-			return len(table) - 1
-		}
-	}
-	inner := add(root)
-	table[0] = []any{"ShallowReactive", inner}
-	return table
-}
-
 type levtechProj struct {
 	ID       int
 	Name     string
 	Closed   bool
 	Remote   int
-	Contract string
+	Dispatch bool
 	Station  string
 	Pref     string
 }
 
+// levtechListPage is a listing page the way the site serves it: the projects sit in the Next.js
+// flight stream, under projectPage, cut into chunks at any byte.
 func levtechListPage(projects ...levtechProj) string {
 	items := []any{}
 	for _, p := range projects {
-		if p.Contract == "" {
-			p.Contract = "subcontractor"
+		contract := levtechSubcontract
+		if p.Dispatch {
+			contract = 2
 		}
 		items = append(items, map[string]any{
 			"baseData": map[string]any{
-				"contractType": p.Contract, "id": float64(p.ID), "name": p.Name,
-				"payUpperLimit": float64(900000), "payType": "negotiations",
+				"contractType": contract, "id": p.ID, "name": p.Name,
+				"payUpperLimit": 900000, "payType": 4,
 				"stationName": p.Station, "stationPrefectureName": p.Pref,
 				"skills": []any{},
 			},
 			"isClosed":         p.Closed,
-			"remoteWorkTypeId": float64(p.Remote),
+			"remoteWorkTypeId": map[string]any{"value": p.Remote},
 		})
 	}
-	root := map[string]any{
-		"data": map[string]any{
-			"state":    map[string]any{"projects": []any{"decoy-not-a-project-list"}},
-			"projects": map[string]any{"projects": items, "paginationMeta": map[string]any{"totalPages": float64(3183)}},
-		},
+	list, _ := json.Marshal(items)
+	flight := `a:["$","$L1f",null,{"items":["decoy-not-a-project-list"],"projectPage":{"items":` + string(list) +
+		`,"pagination":{"currentPage":1,"itemsPerPage":40,"totalPages":3061},"source":"matches"}}]` + "\n"
+	var page strings.Builder
+	page.WriteString("<html><body>")
+	for _, chunk := range []string{flight[:len(flight)/2], flight[len(flight)/2:]} {
+		encoded, _ := json.Marshal(chunk)
+		page.WriteString("<script>self.__next_f.push([1," + string(encoded) + "])</script>")
 	}
-	b, _ := json.Marshal(levtechTable(root))
-	return `<html><body><script type="application/json" id="__NUXT_DATA__">` + string(b) + `</script></body></html>`
+	page.WriteString("</body></html>")
+	return page.String()
 }
 
 func levtechDetailPage(id int, unit, value, locality string) string {
@@ -155,7 +125,7 @@ func newLevtechFake() *levtechFake {
 				levtechProj{ID: 102, Name: "【Java】基幹システム開発", Remote: 2, Station: "渋谷", Pref: "東京都"}),
 			levtechPageURL(2): levtechListPage(
 				levtechProj{ID: 102, Name: "【Java】基幹システム開発", Remote: 2},
-				levtechProj{ID: 103, Name: "【UI】UIデザイン", Remote: 999999999, Contract: "temporary", Station: "新宿", Pref: "東京都"},
+				levtechProj{ID: 103, Name: "【UI】UIデザイン", Remote: 999999999, Dispatch: true, Station: "新宿", Pref: "東京都"},
 				levtechProj{ID: 900, Name: "closed", Closed: true}),
 			levtechPageURL(3):       levtechListPage(levtechProj{ID: 901, Name: "closed", Closed: true}),
 			levtechDetailURL("101"): levtechDetailPage(101, "MONTH", "770000", "名古屋市中村区"),
@@ -279,6 +249,18 @@ func TestLevtechListingFailuresFailTheCrawl(t *testing.T) {
 	f.pages[levtechPageURL(1)] = `<html><body>challenge</body></html>`
 	if _, err := NewLevtech(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Error("a page with no payload is not a results page")
+	}
+
+	f = newLevtechFake()
+	f.pages[levtechPageURL(1)] = `<script>self.__next_f.push([1,"a:{\"projectPage\":{\"items\":null},\"facets\":[]}"])</script>`
+	if _, err := NewLevtech(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Error("an unrelated empty array was read as an empty results page")
+	}
+
+	f = newLevtechFake()
+	f.pages[levtechPageURL(2)] = `<script>self.__next_f.push([1,"a:{\"projectPage\":{\"items\":[]}}"])</script>`
+	if jobs, err := NewLevtech(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Errorf("an empty page before the closed projects ended the list at %d postings", len(jobs))
 	}
 }
 
