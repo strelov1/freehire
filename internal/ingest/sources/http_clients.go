@@ -158,6 +158,21 @@ func withUserAgent(c HTTPClient, ua string) HTTPClient {
 	return &cp
 }
 
+// withLongTimeout returns a copy of c that waits longTimeout for a buffered request, for a provider
+// with slow pages that must ALSO egress through whatever transport the registry wiring hands it
+// (unstop, rebuilt over the proxied client by ApplyProxyEgress). A client that is not a *Client
+// (the taxonomy's nil, a test double) comes back unchanged.
+func withLongTimeout(c HTTPClient) HTTPClient {
+	cl, ok := c.(*Client)
+	if !ok || cl == nil {
+		return c
+	}
+	cp, patient := *cl, *cl.httpClient
+	patient.Timeout = longTimeout
+	cp.httpClient = &patient
+	return &cp
+}
+
 // compatibleUserAgent is the project's own identity in browser-compatible form, for an edge that
 // refuses any string not starting with a browser token (OCC Mundial) yet does not ask for a
 // browser. It still names us, so prefer it to BrowserUserAgent wherever it is enough.
