@@ -26,6 +26,22 @@ func dueStore(n int) *fakeStore {
 	return store
 }
 
+// mixedStore is dueStore(n) at ten in the morning, when everybody but the first few is owed the
+// daily digest of nine o'clock. Those get an alert more often.
+func mixedStore(n, frequent int) *fakeStore {
+	store := dueStore(n)
+	for id, info := range store.delivery {
+		info.DigestFrequency = FrequencyInterval
+		if id > int64(frequent) {
+			info.DigestFrequency, info.DigestTime = FrequencyDaily, pgTime(9, 0)
+		}
+		store.delivery[id] = info
+	}
+	return store
+}
+
+func tenInTheMorning() time.Time { return time.Date(2026, 8, 14, 10, 0, 0, 0, time.UTC) }
+
 // claimsOf sizes a pass so one claim leases n subscriptions.
 func claimsOf(n int) Config {
 	cfg := DefaultConfig()
@@ -75,23 +91,34 @@ func TestDeliver_NeverSplitsAPersonBetweenClaims(t *testing.T) {
 
 // Anything more frequent than daily goes out before the dailies: a long pass must not make it late.
 func TestDeliver_DailiesGoLast(t *testing.T) {
-	now := time.Date(2026, 8, 14, 10, 0, 0, 0, time.UTC)
-	store := dueStore(6)
-	for id, info := range store.delivery {
-		info.DigestFrequency, info.DigestTime = FrequencyDaily, pgTime(9, 0)
-		if id > 4 {
-			info.DigestFrequency = FrequencyInterval
-		}
-		store.delivery[id] = info
-	}
 	notifier := &fakeNotifier{}
-	r := New(store, &fakeSearcher{}, notifier, claimsOf(1))
-	r.now = func() time.Time { return now }
+	r := New(mixedStore(6, 2), &fakeSearcher{}, notifier, claimsOf(1))
+	r.now = tenInTheMorning
 	if _, err := r.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(notifier.messages) != 6 || notifier.messages[0].UserID <= 4 || notifier.messages[1].UserID <= 4 {
-		t.Errorf("messages = %+v, want all 6 with users 5 and 6 first", notifier.messages)
+	if len(notifier.messages) != 6 || notifier.messages[0].UserID > 2 || notifier.messages[1].UserID > 2 {
+		t.Errorf("messages = %+v, want all 6 with users 1 and 2 first", notifier.messages)
+	}
+}
+
+// The frequent alerts all go first, whatever the random order, so dead recipients among them must
+// not stop the dailies behind them.
+func TestDeliver_DeadFrequentRecipientsDoNotStopTheDailies(t *testing.T) {
+	notifier := notifierFunc(func(_ string, m Message) error {
+		if m.UserID <= maxFailuresInARow {
+			return errors.New("mailbox unavailable")
+		}
+		return nil
+	})
+	r := New(mixedStore(maxFailuresInARow+5, maxFailuresInARow), &fakeSearcher{}, notifier, claimsOf(4))
+	r.now = tenInTheMorning
+	stats, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Failed != maxFailuresInARow || stats.Delivered != 5 {
+		t.Errorf("failed=%d delivered=%d, want %d and all 5 dailies", stats.Failed, stats.Delivered, maxFailuresInARow)
 	}
 }
 

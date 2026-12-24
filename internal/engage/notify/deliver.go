@@ -38,9 +38,9 @@ func (r *Runner) deliver(ctx context.Context, stats *Stats) error {
 		return err
 	}
 
-	channels := make(map[string]*channelState)
+	lanes := make(map[lane]*laneState)
 	for _, m := range queue {
-		channels[m.key.channel] = &channelState{}
+		lanes[m.lane()] = &laneState{}
 	}
 	done, total := 0, len(queue)
 	for len(queue) > 0 && ctx.Err() == nil {
@@ -55,11 +55,11 @@ func (r *Runner) deliver(ctx context.Context, stats *Stats) error {
 			if ctx.Err() != nil {
 				break
 			}
-			r.deliverMessage(ctx, m.subIDs, claims, channels[m.key.channel], stats)
+			r.deliverMessage(ctx, m.subIDs, claims, lanes[m.lane()], stats)
 			done++
 		}
 		left := len(queue)
-		queue = slices.DeleteFunc(queue, func(m dueMessage) bool { return channels[m.key.channel].off })
+		queue = slices.DeleteFunc(queue, func(m dueMessage) bool { return lanes[m.lane()].off })
 		stats.SoftSkips += left - len(queue)
 	}
 	// A cancelled run stops rather than fails: every remaining message would fail against the same
@@ -120,8 +120,18 @@ func (r *Runner) claim(ctx context.Context, batch []dueMessage) (map[int64]*subs
 	return claims, nil
 }
 
-// channelState is what this pass has learned about a channel by sending on it.
-type channelState struct {
+// lane is the messages of one channel that go out one after another: its daily digests, or its more
+// frequent ones, which all go first (dueMessages). They are judged apart, or a few dead recipients
+// among the frequent ones would stop every daily behind them.
+type lane struct {
+	channel string
+	rank    int
+}
+
+func (m dueMessage) lane() lane { return lane{m.key.channel, m.rank} }
+
+// laneState is what this pass has learned about a lane by sending on it.
+type laneState struct {
 	// off: the rest of this pass sends nothing on it and leases nothing for it. The channel is not
 	// configured this run, or maxFailuresInARow sends just failed.
 	off bool
@@ -528,7 +538,7 @@ func (r *Runner) countCovered(ctx context.Context, subID int64, claim *subscript
 // difference between Total and Digest.Listed; with covered above zero the
 // digest is Overflowed and that tail leads to the saved search.
 //
-// A claimed id with no job row (pruned between match and delivery) carries no
+// A claimed id with no open job (closed or pruned since it matched) carries no
 // job here but stays in the claim, so it is stamped notified with the rest
 // rather than re-claimed every pass forever.
 func buildDigest(name string, jobs []db.GetJobsForDigestRow, covered int) Digest {

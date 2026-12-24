@@ -27,6 +27,7 @@ SELECT id, title, company, public_slug, url, source, external_id, is_private, po
                      ELSE enrichment->>'salary_period' END, '')::text AS salary_period
 FROM jobs
 WHERE id = ANY($1::bigint[])
+  AND closed_at IS NULL
 ORDER BY COALESCE(posted_at, created_at) DESC
 `
 
@@ -52,6 +53,8 @@ type GetJobsForDigestRow struct {
 // left the ATS range out of every alert on a posting the model had not reached yet
 // (#4587). Zero / empty means unknown, so a card renders compensation only when known.
 // The description's pay line, the projection's last fallback, is Go-only and not read here.
+// Open postings only: one may close after the pass expired the stale matches, which can be an
+// hour before this read.
 func (q *Queries) GetJobsForDigest(ctx context.Context, jobIds []int64) ([]GetJobsForDigestRow, error) {
 	rows, err := q.db.Query(ctx, getJobsForDigest, jobIds)
 	if err != nil {

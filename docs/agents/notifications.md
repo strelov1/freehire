@@ -102,8 +102,9 @@ mail-ingest before enabling delivery, as with the inbox summary.
   them all would cost everybody an attempt and dead-letter the queue in `MaxAttempts` passes.
   After `maxFailuresInARow` failures in a row the pass sends nothing more on that channel. It
   works in random order for the same reason: recipients that always fail would otherwise
-  gather at the head and end every pass there. A channel this run cannot send on at all (mail
-  paused, no credentials) is asked once.
+  gather at the head and end every pass there. Anything more frequent than daily goes first and
+  is counted apart, so dead recipients there do not stop the dailies. A channel this run cannot
+  send on at all (mail paused, no credentials) is asked once.
 
 - **A subscription must carry a filter.** An empty saved search is legitimate — it is the
   "show all" view, and `internal/search/savedsearch` says so. SUBSCRIBING to one asks to

@@ -56,6 +56,38 @@ func TestRunnerServesEveryDuePersonInOnePass(t *testing.T) {
 	}
 }
 
+// A pass can last an hour. A posting that closes while earlier people are served is not announced,
+// and its match is left for the next pass to expire.
+func TestRunnerLeavesOutPostingsClosedDuringThePass(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	for i := range 2 {
+		name := "closed-mid-pass-" + strconv.Itoa(i)
+		userID := insertNotifyIntegrationUser(t, pool, name+"@example.test")
+		subID := insertNotifySubscription(t, pool, userID, insertNotifySavedSearch(t, pool, userID, name, "q="+name), ChannelEmail)
+		insertNotifyPendingMatch(t, pool, subID, insertNotifyJob(t, pool, name, "Engineer", name))
+	}
+	sent := 0
+	notifier := notifierFunc(func(string, Message) error {
+		sent++
+		_, err := pool.Exec(ctx, `UPDATE jobs SET closed_at = now() WHERE closed_at IS NULL`)
+		return err
+	})
+	cfg := DefaultConfig()
+	cfg.SnapshotCap, cfg.ClaimBatch = 2, 2 // one subscription a claim
+	if _, err := New(db.New(pool), &fakeSearcher{}, notifier, cfg).Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var notified, pending int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE notified_at IS NOT NULL),
+		count(*) FILTER (WHERE notified_at IS NULL AND claimed_at IS NULL) FROM subscription_matches`).Scan(&notified, &pending); err != nil {
+		t.Fatal(err)
+	}
+	if sent != 1 || notified != 1 || pending != 1 {
+		t.Errorf("sent=%d notified=%d pending=%d, want the first person's only and the other's match released", sent, notified, pending)
+	}
+}
+
 // Whoever turned job alert emails off is not waiting for one. Counted as deliverable, their
 // matches held the age the alert reads at the 72-hour freshness window.
 func TestBacklogMetricLeavesOutEmailsTurnedOff(t *testing.T) {

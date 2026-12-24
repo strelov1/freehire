@@ -13,12 +13,12 @@ import (
 // and finalizes every claimed match in it. A subscription whose own reads fail is
 // released and counted, and the rest of the message still goes out. One the claim
 // found nothing for is left out, and a message with none left is not sent.
-func (r *Runner) deliverMessage(ctx context.Context, subIDs []int64, claims map[int64]*subscriptionClaim, ch *channelState, stats *Stats) {
+func (r *Runner) deliverMessage(ctx context.Context, subIDs []int64, claims map[int64]*subscriptionClaim, ln *laneState, stats *Stats) {
 	subIDs = slices.DeleteFunc(subIDs, func(id int64) bool { return claims[id] == nil })
 	if len(subIDs) == 0 {
 		return
 	}
-	if ch.off {
+	if ln.off {
 		for _, subID := range subIDs {
 			r.release(ctx, subID, claims[subID].jobIDs)
 		}
@@ -82,6 +82,11 @@ func (r *Runner) deliverMessage(ctx context.Context, subIDs []int64, claims map[
 			stats.Failed++
 			continue
 		}
+		if len(jobs) == 0 {
+			// Every posting closed after this pass expired the stale matches. The next one expires these.
+			r.release(ctx, p.subID, p.claim.jobIDs)
+			continue
+		}
 		// The claim took the newest SnapshotCap matches. Anything pending behind it is COUNTED by this
 		// digest, not re-queued: re-queuing left a busy `daily` subscription mailing the same backlog
 		// for weeks. The count is read before the send so the message can state it.
@@ -127,7 +132,7 @@ func (r *Runner) deliverMessage(ctx context.Context, subIDs []int64, claims map[
 		// soft-skip, so matches stay pending without burning an attempt.
 		if errors.Is(err, ErrChannelNotConfigured) {
 			log.Printf("notify: nothing goes out on %s this pass: %v", info.Channel, err)
-			ch.off = true
+			ln.off = true
 			releaseAll()
 			stats.SoftSkips++
 			return
@@ -153,9 +158,9 @@ func (r *Runner) deliverMessage(ctx context.Context, subIDs []int64, claims map[
 		// that failed, so it says nothing about the channel.
 		if info.Channel == ChannelWebhook {
 			r.recordWebhookFailure(ctx, parts[0].subID, info.UserID, err)
-		} else if ch.failed++; ch.failed == maxFailuresInARow {
-			log.Printf("notify: %d sends in a row failed on %s, nothing more goes out on it this pass", ch.failed, info.Channel)
-			ch.off = true
+		} else if ln.failed++; ln.failed == maxFailuresInARow {
+			log.Printf("notify: %d sends in a row failed on %s, the rest wait for the next pass", ln.failed, info.Channel)
+			ln.off = true
 		}
 		for _, p := range parts {
 			if ferr := r.store.RecordMatchDeliveryFailure(ctx, db.RecordMatchDeliveryFailureParams{
@@ -171,7 +176,7 @@ func (r *Runner) deliverMessage(ctx context.Context, subIDs []int64, claims map[
 		return
 	}
 
-	ch.failed = 0
+	ln.failed = 0
 	for _, p := range parts {
 		r.finalize(ctx, p, stamped)
 		// Counted once the mail is out: a failed send shows nobody the ad.
