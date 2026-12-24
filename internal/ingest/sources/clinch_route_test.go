@@ -64,20 +64,6 @@ func TestClinchScraplingDetailRoute(t *testing.T) {
 	}
 }
 
-func TestPageupCustomTransportLeavesCanonicalDirect(t *testing.T) {
-	plain := &fakePageup{search: `{"count":0,"results":""}`}
-	custom := &fakePageup{search: `{"count":0,"results":""}`}
-	p := NewPageUp(pageupCustomHTTP{plain: plain, custom: custom})
-	for _, board := range []string{"889", "1023"} {
-		if _, err := p.Fetch(context.Background(), CompanyEntry{Board: board}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if len(plain.calls) != 1 || len(custom.calls) != 1 || !strings.HasPrefix(plain.calls[0], pageupHost) {
-		t.Fatalf("plain=%v custom=%v", plain.calls, custom.calls)
-	}
-}
-
 func TestClinchWaymoUsesVerifiedProxyRoute(t *testing.T) {
 	url := "https://careers.withwaymo.com/jobs/" +
 		"software-engineer-mountain-view-california-united-states-050e0262-1397-4e90-a506-f0087e68b30b"
@@ -117,56 +103,5 @@ func TestClinchPrivateSitemapLinkNeverReachesProxy(t *testing.T) {
 	}
 	if len(migrated.calls) != 0 {
 		t.Fatal("private target reached proxy lane")
-	}
-}
-
-func TestPageupRegistryRoutesSearchAndDetailThroughScrapling(t *testing.T) {
-	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			URL, Mode string
-			Proxy     bool
-			Headers   map[string]string
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Error(err)
-			return
-		}
-		if req.Mode != "http" || !req.Proxy || req.Headers["X-Requested-With"] != "XMLHttpRequest" {
-			t.Errorf("request=%+v", req)
-		}
-		calls++
-		body := `{"results":"<div id=\"job-details\"><p>Hospital posting</p></div>"}`
-		if strings.Contains(req.URL, "/search/") {
-			body = `{"count":1,"results":"<a class=\"job-link\" href=\"/nmh/en-us/job/514883/environmental-services-aide\">Environmental Services Aide</a>"}`
-		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"status": 200, "url": req.URL, "headers": map[string]string{}, "body": base64.StdEncoding.EncodeToString([]byte(body))})
-	}))
-	defer server.Close()
-	t.Setenv("SCRAPLING_FETCH_URL", server.URL)
-	t.Setenv("SCRAPLING_FETCH_TOKEN", "test")
-	registry := map[string]Source{"pageup": NewPageUp(nil)}
-	if err := ApplyScraplingEgress(registry); err != nil {
-		t.Fatal(err)
-	}
-	jobs, err := registry["pageup"].Fetch(context.Background(), CompanyEntry{Board: "1023", Company: "1023"})
-	if err != nil || len(jobs) != 1 || calls != 2 {
-		t.Fatalf("jobs=%v calls=%d err=%v", jobs, calls, err)
-	}
-	if jobs[0].ExternalID != "514883" || jobs[0].Description != "<p>Hospital posting</p>" {
-		t.Fatalf("job=%+v", jobs[0])
-	}
-	canonical := &fakePageup{search: `{"count":0,"results":""}`}
-	p := registry["pageup"].(pageup)
-	dispatch := p.http.(pageupCustomHTTP)
-	if _, ok := dispatch.plain.(*Client); !ok {
-		t.Fatal("canonical client is not direct")
-	}
-	dispatch.plain = canonical
-	if _, err := NewPageUp(dispatch).Fetch(context.Background(), CompanyEntry{Board: "889"}); err != nil {
-		t.Fatal(err)
-	}
-	if len(canonical.calls) != 1 || calls != 2 {
-		t.Fatal("canonical board entered Scrapling")
 	}
 }

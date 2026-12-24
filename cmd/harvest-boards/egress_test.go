@@ -37,6 +37,7 @@ func TestWithProberClientRefusesRotatingForAProberWithItsOwnClient(t *testing.T)
 	for name, p := range map[string]prober{
 		"pandapelatam": pandapeLatamProber,
 		"hireclick":    hireclickProber{client: sources.NewLongTimeoutClient()},
+		"pageup":       pageupProber{},
 		"profession":   newProfessionProber(),
 	} {
 		t.Run(name, func(t *testing.T) {
