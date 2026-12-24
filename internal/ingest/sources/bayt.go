@@ -21,9 +21,9 @@ import (
 // Chrome-fingerprint transport (fingerprintHTTP) rather than the shared client. Keyless.
 //
 // That fingerprint stopped passing: Bayt's Cloudflare-managed challenge 403s every plain request,
-// direct or proxied, so production crawls it through the Scrapling tier's browser (scraplingtier.go).
-// A browser page is slow (seconds), so the whole listing is walked (the sweep relies on it) but only
-// NEW postings are hydrated, up to maxNewPerRun per country per run.
+// direct or proxied, so production crawls it through the Scrapling tier (scraplingtier.go). A page
+// takes seconds there, so the whole listing is walked (the sweep relies on it) but only NEW postings
+// are hydrated, up to maxNewPerRun per country per run.
 
 // baytHTTP is the transport bayt needs: HTML listing and detail pages.
 type baytHTTP interface{ HTMLGetter }
@@ -60,7 +60,7 @@ const (
 	// baytMaxPages caps the per-country pagination so a listing that never runs dry (or a
 	// markup change that keeps yielding "new" links) cannot loop unboundedly.
 	baytMaxPages = 2000
-	// baytMaxNewPerRun is the default hydration budget per country per run, (browser pages are slow).
+	// baytMaxNewPerRun is the default hydration budget per country per run (a page takes seconds).
 	baytMaxNewPerRun = 300
 	// baytDetailWorkers bounds the detail fan-out well below the shared defaultDetailWorkers (8):
 	// Bayt's Akamai edge throttles a fast burst to 403 (observed live), and the fingerprint

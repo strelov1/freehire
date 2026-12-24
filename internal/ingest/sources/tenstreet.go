@@ -318,12 +318,12 @@ type tenstreetHTTP interface {
 }
 
 type tenstreetClient struct {
-	*Client
+	http    HTMLResolvedGetter
 	limiter waiter
 }
 
-func newTenstreetClient() tenstreetClient {
-	return tenstreetClient{Client: NewLongTimeoutClient(), limiter: rate.NewLimiter(rate.Every(tenstreetRequestInterval), tenstreetRequestBurst)}
+func pacedTenstreet(c HTMLResolvedGetter) tenstreetClient {
+	return tenstreetClient{http: c, limiter: rate.NewLimiter(rate.Every(tenstreetRequestInterval), tenstreetRequestBurst)}
 }
 func (c tenstreetClient) GetHTML(ctx context.Context, u string) (*html.Node, error) {
 	root, _, err := c.GetHTMLResolved(ctx, u)
@@ -333,5 +333,5 @@ func (c tenstreetClient) GetHTMLResolved(ctx context.Context, u string) (*html.N
 	if err := c.limiter.Wait(ctx); err != nil {
 		return nil, "", err
 	}
-	return c.Client.GetHTMLResolved(ctx, u)
+	return c.http.GetHTMLResolved(ctx, u)
 }

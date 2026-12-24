@@ -18,8 +18,8 @@ import (
 // its body again, while a deferred one is simply new on a later run.
 //
 // Once the edge refuses one request (403/429) the rest of the run's hydration is deferred too:
-// the refusal is about the IP, and every further request would be refused alike and only
-// prolong the penalty.
+// production asks for a page through many exits first (nextExit), so what is refused here is
+// refused to all of them, and every further request would be refused alike.
 //
 // The same stop follows a run of consecutive unreadable pages (not only a 403/429) and the
 // window's end coming inside startupjobsDeadlineMargin: both defer what is left, and what is
