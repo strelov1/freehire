@@ -24,9 +24,14 @@ type subscription struct {
 	// CurrentPeriodEnd is when the paid period runs out. Zero means unreadable and entitles
 	// nobody (see the note on the missing sentinel below).
 	CurrentPeriodEnd time.Time
-	// CancelAt is set when the customer cancelled but the paid period has not finished. It is
-	// NOT a reason to revoke.
+	// CancelAt is set when the customer cancelled but the period has not finished. It is NOT a
+	// reason to revoke while that period is paid for (see cancelledUnpaid).
 	CancelAt time.Time
+	// InvoiceID, InvoiceStatus and InvoiceReason are the latest invoice: a renewal's, the first
+	// purchase's or a plan change's.
+	InvoiceID     string
+	InvoiceStatus string
+	InvoiceReason string
 	// PriceIDs are the prices this subscription is for; one for something other than Pro must
 	// not confer Pro.
 	PriceIDs []string

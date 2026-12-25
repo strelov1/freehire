@@ -300,3 +300,40 @@ func TestDelete_AppleGrantsFailureLeavesObjectsUntouched(t *testing.T) {
 		t.Error("rows were deleted despite the FK still being blocked")
 	}
 }
+
+// A subscription outlives the row that names its customer, so it ends before the row goes. It
+// also ends before the objects, which cannot be brought back, and after the keys are read,
+// because an ended subscription cannot be brought back either.
+func TestDelete_EndsSubscriptionsBetweenTheKeysAndTheObjects(t *testing.T) {
+	var calls []string
+	repo := &fakeRepo{keys: []string{"resumes/7"}, calls: &calls}
+	blobs := &fakeBlobs{calls: &calls}
+	svc := New(repo, blobs, nil).WithSubscriptions(func(context.Context, int64) error {
+		calls = append(calls, "end-subscriptions")
+		return nil
+	})
+
+	if err := svc.Delete(context.Background(), 7); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	want := []string{"list-keys", "end-subscriptions", "delete-object:resumes/7", "delete-rows"}
+	if !slices.Equal(calls, want) {
+		t.Errorf("calls = %q, want %q", calls, want)
+	}
+}
+
+func TestDelete_SubscriptionFailureLeavesTheAccountIntact(t *testing.T) {
+	var calls []string
+	repo := &fakeRepo{keys: []string{"resumes/7"}, calls: &calls}
+	blobs := &fakeBlobs{calls: &calls}
+	svc := New(repo, blobs, nil).WithSubscriptions(func(context.Context, int64) error {
+		return errors.New("provider timeout")
+	})
+
+	if err := svc.Delete(context.Background(), 7); !errors.Is(err, ErrBillingUnavailable) {
+		t.Errorf("err = %v, want ErrBillingUnavailable", err)
+	}
+	if len(blobs.deleted) != 0 || repo.deleteSeen {
+		t.Errorf("calls = %q, want nothing deleted while the subscription still charges", calls)
+	}
+}
