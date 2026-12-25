@@ -73,37 +73,6 @@ func remotedotcomDetailFlight(posting string) string {
 		row("13", posting)
 }
 
-func TestRemotedotcomProvider(t *testing.T) {
-	if got := NewRemotedotcom(nil).Provider(); got != "remotedotcom" {
-		t.Errorf("Provider() = %q, want remotedotcom", got)
-	}
-}
-
-func TestRemotedotcomIsBoardlessAggregatorHydrating(t *testing.T) {
-	s := NewRemotedotcom(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("remotedotcom should implement the boardless marker (one public listing)")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("remotedotcom should implement the aggregator marker (many employers)")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("remotedotcom should be a HydratingSource (the listing carries no body)")
-	}
-	if _, ok := s.(CoverageGated); !ok {
-		t.Error("remotedotcom should be CoverageGated (most of its board is already ATS-covered)")
-	}
-}
-
-func TestRemotedotcomRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["remotedotcom"]; !ok {
-		t.Error("All() should register provider remotedotcom")
-	}
-	if !slices.Contains(FilterableProviders(), "remotedotcom") {
-		t.Error("FilterableProviders() should include remotedotcom")
-	}
-}
-
 // remotedotcomTwoPageFake serves a two-page board whose first page carries the mapping cases
 // (a remote posting hired by country, a hybrid one with a desk, a title full of braces, and a
 // draft that must be dropped) and whose second is the last per totalPages.

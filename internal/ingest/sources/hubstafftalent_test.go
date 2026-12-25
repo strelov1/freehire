@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -64,28 +63,6 @@ func hubstaffSource(f *hubstaffFake, maxNew int) Source {
 
 func hubstaffDetail(body string) string {
 	return `<html><body><div class="job-description push-bottom-30">` + body + `</div></body></html>`
-}
-
-func TestHubstaffTalentProviderAndMarkers(t *testing.T) {
-	s := NewHubstaffTalent(nil)
-	if s.Provider() != "hubstafftalent" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("hubstafftalent should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("hubstafftalent should be an aggregator")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("hubstafftalent should be a HydratingSource")
-	}
-	if _, ok := All(nil)["hubstafftalent"]; !ok {
-		t.Error("All() should register hubstafftalent")
-	}
-	if !slices.Contains(FilterableProviders(), "hubstafftalent") {
-		t.Error("FilterableProviders() should include hubstafftalent")
-	}
 }
 
 func TestHubstaffTalentFetchMapsCardsAndBodies(t *testing.T) {

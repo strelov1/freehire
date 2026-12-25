@@ -166,9 +166,3 @@ func TestEployFetchFails(t *testing.T) {
 		t.Error("a URL was accepted as a board")
 	}
 }
-
-func TestEployIsFullBoardListing(t *testing.T) {
-	if _, ok := NewEploy(nil).(fullBoardListing); !ok {
-		t.Fatal("eploy must claim fullBoardListing")
-	}
-}

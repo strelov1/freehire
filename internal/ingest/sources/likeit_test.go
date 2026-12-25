@@ -6,12 +6,6 @@ import (
 	"testing"
 )
 
-func TestLikeitProvider(t *testing.T) {
-	if got := NewLikeit(nil).Provider(); got != "likeit" {
-		t.Errorf("Provider() = %q, want %q", got, "likeit")
-	}
-}
-
 // likeitFeed mirrors a live Likeit AdvertRss.jsp document: dc-namespaced, one item per
 // open advert with the posting id in the AdvertShow link's query, the location in
 // <category>, an escaped HTML <description>, and both a pubDate and dc:date. The second

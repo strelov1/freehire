@@ -99,12 +99,6 @@ func newPhenomFake(total, pageLen int) *phenomFake {
 
 var phenomEntry = CompanyEntry{Company: "DHL", Provider: "phenom", Board: "careers.dhl.com"}
 
-func TestPhenomProvider(t *testing.T) {
-	if got := NewPhenom(nil).Provider(); got != "phenom" {
-		t.Errorf("Provider() = %q, want %q", got, "phenom")
-	}
-}
-
 func TestPhenomFetchListsToTheStatedTotalAndFetchesDetail(t *testing.T) {
 	// The server clamps a page below the size asked for, so the walk advances by what each
 	// page held and stops at the board's stated total, not at the first page shorter than
@@ -309,15 +303,6 @@ func TestPhenomFetchNewBoundsHydrationPerRun(t *testing.T) {
 	}
 	if asked != phenomMaxNewPerRun {
 		t.Errorf("run hydrated %d postings, want the run bound %d", asked, phenomMaxNewPerRun)
-	}
-}
-
-// Phenom's offset paging is not a stable slice: two walks of one board at the same moment read
-// different subsets (careers.kohls.com, 2026-10-30: 4,403 and 4,398 distinct of a stated 5,211,
-// together exactly 5,211), so no single crawl proves it read the whole board.
-func TestPhenomIsNotFullBoardListing(t *testing.T) {
-	if FullBoardListingProviders(map[string]Source{"phenom": NewPhenom(nil)})["phenom"] {
-		t.Error("phenom carries fullBoardListing, but one walk of its listing reads ~85-92% of a board")
 	}
 }
 

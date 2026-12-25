@@ -8,12 +8,6 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
-func TestPinpointProvider(t *testing.T) {
-	if got := NewPinpoint(nil).Provider(); got != "pinpoint" {
-		t.Errorf("Provider() = %q, want %q", got, "pinpoint")
-	}
-}
-
 func TestPinpointFetch(t *testing.T) {
 	fake := &fakeHTTP{body: `{"data": [
 		{

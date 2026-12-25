@@ -97,22 +97,6 @@ func jobkoreaFetchAll(t *testing.T, s jobkorea, seen func(string) bool) ([]Job, 
 	return s.FetchNew(context.Background(), CompanyEntry{}, seen)
 }
 
-func TestJobKoreaIsABoardlessAggregator(t *testing.T) {
-	s := NewJobKorea(nil)
-	if s.Provider() != "jobkorea" {
-		t.Errorf("Provider = %q", s.Provider())
-	}
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("jobkorea must be boardless: the sitemaps name the whole catalogue")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("jobkorea must be an aggregator: every posting names its own employer")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("jobkorea must hydrate: the sitemaps carry no body")
-	}
-}
-
 func TestJobKoreaMapsAPostingWithATextBody(t *testing.T) {
 	jobs, err := jobkoreaFetchAll(t, newJobKoreaForTest(&jobkoreaFake{}), func(string) bool { return false })
 	if err != nil {

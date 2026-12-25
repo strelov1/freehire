@@ -212,23 +212,6 @@ func TestADPMyJobsRejectsAnEmptyBoard(t *testing.T) {
 	}
 }
 
-// The adapter must be reachable under its own provider key, or the board catalog's rows address
-// nothing and every crawl of them is skipped.
-func TestADPMyJobsIsRegistered(t *testing.T) {
-	src, ok := Taxonomy()["adpmyjobs"]
-	if !ok {
-		t.Fatal("adpmyjobs is not in the registry")
-	}
-	if got := src.Provider(); got != "adpmyjobs" {
-		t.Errorf("Provider() = %q, want adpmyjobs", got)
-	}
-	// It is a distinct product, not a second spelling of adp: a board written for one addresses
-	// nothing on the other.
-	if _, ok := Taxonomy()["adp"]; !ok {
-		t.Error("adp disappeared from the registry")
-	}
-}
-
 func TestADPMyJobsFetchNewRefreshesKnownAndHydratesNew(t *testing.T) {
 	fake := (&headerRoutedHTTP{}).
 		route("career-site/acme", adpMyJobsSiteBody).

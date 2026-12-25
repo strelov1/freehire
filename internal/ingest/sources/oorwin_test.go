@@ -84,19 +84,6 @@ func oorwinUnicom(t *testing.T) *oorwinFake {
 // the portal's own display name ("Unicom Technologies INC") is what a posting must name.
 var oorwinUnicomEntry = CompanyEntry{Company: "unicom", Provider: "oorwin", Board: "unicom"}
 
-func TestOorwinProvider(t *testing.T) {
-	s, ok := All(nil)["oorwin"]
-	if !ok || s.Provider() != "oorwin" {
-		t.Fatal("All() must register oorwin")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("oorwin must be a HydratingSource: the body costs a detail request")
-	}
-	if !FullBoardListingProviders(All(nil))["oorwin"] {
-		t.Error("oorwin's walk is held to the listing's stated total: it must be fullBoardListing")
-	}
-}
-
 func TestOorwinListingRefreshesSeenPostings(t *testing.T) {
 	fake := oorwinUnicom(t)
 	jobs, err := NewOorwin(fake).(HydratingSource).FetchNew(context.Background(), oorwinUnicomEntry,

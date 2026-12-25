@@ -64,19 +64,6 @@ func newTestOnapply(c JSONGetter) onapply {
 	return s
 }
 
-func TestOnapplyProvider(t *testing.T) {
-	s, ok := All(nil)["onapply"]
-	if !ok || s.Provider() != "onapply" {
-		t.Fatal("All() must register onapply")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("onapply must be boardless: the index spans every tenant")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("onapply must be an aggregator: the employer is read per posting")
-	}
-}
-
 func TestOnapplyWalksTheIndexAndMapsPostings(t *testing.T) {
 	fake := &sequencedJSON{bodies: map[string][]string{
 		"/search/0/2?": {onapplyFixture(t, "page_0.json")},

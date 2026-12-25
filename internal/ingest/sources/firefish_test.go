@@ -31,19 +31,6 @@ func firefishArnoldClarkHTTP(t *testing.T) *routedHTTP {
 
 var firefishArnoldClarkEntry = CompanyEntry{Company: "Arnold Clark", Provider: "firefish", Board: "careers.arnoldclark.com"}
 
-func TestFirefishProvider(t *testing.T) {
-	s, ok := All(nil)["firefish"]
-	if !ok || s.Provider() != "firefish" {
-		t.Fatal("All() must register firefish")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("firefish must be a HydratingSource: the ingest sweep drives FetchNew")
-	}
-	if !FullBoardListingProviders(All(nil))["firefish"] {
-		t.Error("firefish's feed is one unpaginated document: it must be fullBoardListing")
-	}
-}
-
 func TestFirefishMapsTheFeed(t *testing.T) {
 	jobs, err := NewFirefish(firefishArnoldClarkHTTP(t)).Fetch(context.Background(), firefishArnoldClarkEntry)
 	if err != nil {

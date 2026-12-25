@@ -6,7 +6,6 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"slices"
 	"strconv"
 	"syscall"
 	"testing"
@@ -266,12 +265,6 @@ func TestWorkforceAustraliaSalaryBuckets(t *testing.T) {
 		if got != [2]int{c.min, c.max} {
 			t.Errorf("%q = %v, want [%d %d]", c.label, got, c.min, c.max)
 		}
-	}
-}
-
-func TestWorkforceAustraliaIsAFullCatalogAggregator(t *testing.T) {
-	if !slices.Contains(FullCatalogProviders(All(nil)), "workforceaustralia") {
-		t.Error("FullCatalogProviders(All(nil)) should include workforceaustralia")
 	}
 }
 

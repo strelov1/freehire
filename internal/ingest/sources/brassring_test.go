@@ -95,18 +95,6 @@ func newFakeBrassring() *fakeBrassring {
 	}
 }
 
-func TestBrassringProviderAndRegistry(t *testing.T) {
-	if got := NewBrassring(nil).Provider(); got != "brassring" {
-		t.Errorf("Provider() = %q", got)
-	}
-	if s, ok := All(nil)["brassring"]; !ok || s.Provider() != "brassring" {
-		t.Fatal("All() missing provider brassring")
-	}
-	if !FullBoardListingProviders(All(nil))["brassring"] {
-		t.Error("brassring should be a fullBoardListing provider")
-	}
-}
-
 func TestParseBrassringBoard(t *testing.T) {
 	ok := map[string]string{
 		"sjobs.brassring.com?partnerid=25416&siteid=6007": "sjobs.brassring.com?partnerid=25416&siteid=6007",

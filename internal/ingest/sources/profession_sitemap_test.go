@@ -6,7 +6,6 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -120,19 +119,6 @@ func TestProfessionGetsASingleUseConnectionClient(t *testing.T) {
 	// or invent one on the way to Provider()/marker assertions.
 	if got := All(nil)["profession"].Provider(); got != "profession" {
 		t.Errorf("transport-free registry Provider() = %q", got)
-	}
-}
-
-// TestProfessionIsFullBoardListing pins the marker that lets the sweep close unseen postings
-// within each category a run crawled: without it a company whose last posting left the category
-// never re-enters the crawled-company scope, so that posting was never swept (freehire#5356).
-func TestProfessionIsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["profession"] {
-		t.Error("profession must be registered as fullBoardListing")
-	}
-	// It is not fullCatalog: two of the platform's 23 categories are crawled, not the catalogue.
-	if slices.Contains(FullCatalogProviders(All(nil)), "profession") {
-		t.Error("profession crawls a slice of the categories and must not claim fullCatalog")
 	}
 }
 

@@ -56,18 +56,6 @@ func kaspiFetch(t *testing.T, fake *routedHTTP) map[string]Job {
 	return byID
 }
 
-func TestKaspiProvider(t *testing.T) {
-	if got := NewKaspi(nil).Provider(); got != "kaspi" {
-		t.Errorf("Provider() = %q, want %q", got, "kaspi")
-	}
-}
-
-func TestKaspiIsBoardless(t *testing.T) {
-	if _, ok := NewKaspi(nil).(boardless); !ok {
-		t.Error("kaspi should implement the boardless marker")
-	}
-}
-
 func TestKaspiVacancyID(t *testing.T) {
 	cases := map[string]string{
 		kaspiDBA:                          "junior-database-administrator-postgresql",

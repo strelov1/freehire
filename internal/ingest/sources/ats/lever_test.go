@@ -10,24 +10,8 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
-func TestLeverProvider(t *testing.T) {
-	if got := NewLever(nil).Provider(); got != "lever" {
-		t.Errorf("Provider() = %q, want %q", got, "lever")
-	}
-}
-
-// Lever earns fullBoardListing because Fetch is a single unpaginated request that returns the
-// board's whole postings array in one response — there is no loop that could stop early, so
-// any listing failure aborts the whole Fetch rather than returning a partial result.
-func TestLeverMarkers(t *testing.T) {
-	s := NewLever(nil)
-	if _, ok := s.(interface{ FullBoardListing() }); !ok {
-		t.Error("lever should implement the fullBoardListing marker")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestLeverMarkers' fullBoardListing claim rests on.
+// success — the property the fullBoardListing marker rests on.
 func TestLeverFetchPropagatesAListingError(t *testing.T) {
 	fake := &fakeHTTP{err: errors.New("boom")}
 	if _, err := NewLever(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {

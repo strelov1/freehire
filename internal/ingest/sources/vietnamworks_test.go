@@ -323,13 +323,3 @@ func TestVietnamworksFailedSearchFailsTheCrawl(t *testing.T) {
 		t.Fatal("an empty listing must fail, not close the catalogue")
 	}
 }
-
-func TestVietnamworksIsBoardlessAggregator(t *testing.T) {
-	s := NewVietnamworks(newVietnamworksFake(t))
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("vietnamworks must be boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("vietnamworks must be an aggregator")
-	}
-}

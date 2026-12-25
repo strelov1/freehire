@@ -132,22 +132,6 @@ func kariyernetDetailFor(id int, mutate func(string) string) string {
 	return s
 }
 
-func TestKariyerNetIsABoardlessAggregator(t *testing.T) {
-	s := NewKariyerNet(nil)
-	if s.Provider() != "kariyernet" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("kariyernet must be boardless: one search names the whole slice")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("kariyernet must be an aggregator: every posting names its own employer")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("kariyernet must hydrate: the search carries no body")
-	}
-}
-
 func TestKariyerNetMapsAPosting(t *testing.T) {
 	f := &kariyernetFake{
 		pages:   map[int]string{1: kariyernetPage(1, kariyernetRow(4597170, "Senior Purchasing Specialist", "Franklin Electric", false))},

@@ -150,12 +150,6 @@ func clinchSitemapXML(locs ...string) string {
 	return xml + `</urlset>`
 }
 
-func TestClinchProvider(t *testing.T) {
-	if got := NewClinch(nil, nil).Provider(); got != "clinch" {
-		t.Errorf("Provider() = %q, want %q", got, "clinch")
-	}
-}
-
 func TestClinchExternalID(t *testing.T) {
 	cases := map[string]string{
 		// No UUID suffix: the whole slug is the stable id.

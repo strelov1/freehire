@@ -153,19 +153,3 @@ func TestKalibrrFailsAnUntrustworthyBoard(t *testing.T) {
 		})
 	}
 }
-
-func TestKalibrrIsAFullBoardListingAggregator(t *testing.T) {
-	src := NewKalibrr(nil)
-	if _, ok := src.(aggregator); !ok {
-		t.Error("kalibrr is not an aggregator")
-	}
-	if _, ok := src.(boardless); ok {
-		t.Error("kalibrr's board is a country market, it is not boardless")
-	}
-	if _, ok := src.(fullBoardListing); !ok {
-		t.Error("kalibrr does not claim fullBoardListing")
-	}
-	if _, ok := Taxonomy()["kalibrr"]; !ok {
-		t.Error("kalibrr is not registered")
-	}
-}

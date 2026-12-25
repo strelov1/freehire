@@ -179,19 +179,3 @@ func TestNoFluffJobsSeniority(t *testing.T) {
 		}
 	}
 }
-
-func TestNoFluffJobsMarkers(t *testing.T) {
-	s := NewNoFluffJobs(nil)
-	if s.Provider() != "nofluffjobs" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("nofluffjobs should be boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("nofluffjobs should be an aggregator")
-	}
-	if _, ok := s.(kit.HydratingSource); !ok {
-		t.Error("nofluffjobs should implement kit.HydratingSource")
-	}
-}

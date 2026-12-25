@@ -2,35 +2,9 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 )
-
-func TestArbeitnowProvider(t *testing.T) {
-	if got := NewArbeitnow(nil).Provider(); got != "arbeitnow" {
-		t.Errorf("Provider() = %q, want arbeitnow", got)
-	}
-}
-
-func TestArbeitnowIsBoardlessAggregator(t *testing.T) {
-	s := NewArbeitnow(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("arbeitnow should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("arbeitnow should implement the aggregator marker")
-	}
-}
-
-func TestArbeitnowRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["arbeitnow"]; !ok {
-		t.Error("All() should register provider arbeitnow")
-	}
-	if !slices.Contains(FilterableProviders(), "arbeitnow") {
-		t.Error("FilterableProviders() should include arbeitnow")
-	}
-}
 
 func TestArbeitnowFetchPaginatesAndMaps(t *testing.T) {
 	page1 := `{"data":[

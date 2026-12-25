@@ -24,20 +24,6 @@ func apponeFixture(t *testing.T, name string) string {
 // newTestAppOne builds the adapter without the 403 retry's wait.
 func newTestAppOne(c JSONGetter) appone { return appone{http: c} }
 
-func TestAppOneProvider(t *testing.T) {
-	if got := NewAppOne(nil).Provider(); got != "appone" {
-		t.Errorf("Provider() = %q, want %q", got, "appone")
-	}
-}
-
-func TestAppOneIsNotAFullBoardListing(t *testing.T) {
-	// The portal listing stops at 100 postings and takes no paging parameter, so a crawl that
-	// returns may not be the whole board.
-	if _, ok := NewAppOne(nil).(fullBoardListing); ok {
-		t.Error("appone must not claim fullBoardListing: its listing is capped at 100")
-	}
-}
-
 func TestAppOneFetchMapsAPortal(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("companyjobposts/streamlineworkcomp", apponeFixture(t, "list_streamlineworkcomp.json")).

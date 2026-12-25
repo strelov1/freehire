@@ -167,8 +167,9 @@ func claimBudget(budget *atomic.Int64, want int64) int64 {
 //
 // It is not a proof of the whole board, and the adapter does not claim fullBoardListing: the
 // listing's order is not stable between requests, so one walk reads only part of a board's
-// distinct postings (see TestPhenomIsNotFullBoardListing). Successive walks read different
-// subsets, which is what keeps the 48h company-scoped sweep safe.
+// distinct postings (careers.kohls.com, 2026-10-30: 4,403 and 4,398 of a stated 5,211, all of
+// them only together). Successive walks read different subsets, which is what keeps the 48h
+// company-scoped sweep safe.
 func (s phenom) list(ctx context.Context, board string) ([]phenomPosting, error) {
 	first, err := s.page(ctx, board, nil, 0, true)
 	if err != nil {

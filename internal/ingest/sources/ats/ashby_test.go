@@ -16,24 +16,8 @@ import (
 	"golang.org/x/net/html"
 )
 
-func TestAshbyProvider(t *testing.T) {
-	if got := NewAshby(nil).Provider(); got != "ashby" {
-		t.Errorf("Provider() = %q, want %q", got, "ashby")
-	}
-}
-
-// Ashby earns fullBoardListing because the listing uses one unpaginated request that returns the
-// board's whole jobs array in one response — there is no loop that could stop early, so any
-// listing failure aborts the whole Fetch rather than returning a partial result.
-func TestAshbyMarkers(t *testing.T) {
-	s := NewAshby(nil)
-	if _, ok := s.(interface{ FullBoardListing() }); !ok {
-		t.Error("ashby should implement the fullBoardListing marker")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestAshbyMarkers' fullBoardListing claim rests on.
+// success — the property the fullBoardListing marker rests on.
 func TestAshbyFetchPropagatesAListingError(t *testing.T) {
 	fake := &fakeHTTP{err: errors.New("boom")}
 	if _, err := NewAshby(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {

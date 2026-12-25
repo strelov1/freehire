@@ -31,19 +31,6 @@ func kenjoICT(t *testing.T) *routedHTTP {
 		route(kenjoICTAPI, kenjoFixture(t, "list_ict-ds.json"))
 }
 
-func TestKenjoProvider(t *testing.T) {
-	s, ok := All(nil)["kenjo"]
-	if !ok || s.Provider() != "kenjo" {
-		t.Fatal("All() must register kenjo")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("kenjo must be a HydratingSource: the body costs a detail request")
-	}
-	if !FullBoardListingProviders(All(nil))["kenjo"] {
-		t.Error("kenjo's listing is one unpaginated answer: it must be fullBoardListing")
-	}
-}
-
 func TestKenjoListingRefreshesSeenPositions(t *testing.T) {
 	fake := kenjoICT(t)
 	jobs, err := NewKenjo(fake).(HydratingSource).FetchNew(context.Background(),

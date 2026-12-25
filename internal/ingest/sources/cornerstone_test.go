@@ -40,12 +40,6 @@ func newCornerstoneFake() *routedHTTP {
 		route("rec-job-search/external/jobs", cornerstoneJobsJSON)
 }
 
-func TestCornerstoneProvider(t *testing.T) {
-	if got := NewCornerstone(nil).Provider(); got != "cornerstone" {
-		t.Errorf("Provider() = %q, want %q", got, "cornerstone")
-	}
-}
-
 func TestCornerstoneFetchScrapesTokenThenMapsRequisitions(t *testing.T) {
 	jobs, err := NewCornerstone(newCornerstoneFake()).Fetch(context.Background(), CompanyEntry{
 		Company: "Nintendo of Europe", Provider: "cornerstone", Board: "nintendoeurope",

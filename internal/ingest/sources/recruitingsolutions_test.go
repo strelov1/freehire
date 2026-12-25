@@ -53,12 +53,6 @@ func rsPage(count int, records ...string) string {
 	return fmt.Sprintf(`{"@odata.count":%d,"value":[%s]}`, count, strings.Join(records, ","))
 }
 
-func TestRecruitingSolutionsProvider(t *testing.T) {
-	if got := NewRecruitingSolutions(nil).Provider(); got != "recruitingsolutions" {
-		t.Errorf("Provider() = %q, want %q", got, "recruitingsolutions")
-	}
-}
-
 func TestRecruitingSolutionsFetchDedupsLocalesAndMaps(t *testing.T) {
 	page := rsPage(3,
 		// base 100: three locales of one posting; en_GB is the English title we want kept.

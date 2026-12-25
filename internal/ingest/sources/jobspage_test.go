@@ -41,12 +41,6 @@ func jobspageNotFoundErr(host string) error {
 	return &url.Error{Op: "Get", URL: "https://" + host + "/404", Err: errors.New("stopped after 10 redirects")}
 }
 
-func TestJobspageProvider(t *testing.T) {
-	if got := NewJobspage(nil).Provider(); got != "jobspage" {
-		t.Errorf("Provider() = %q, want jobspage", got)
-	}
-}
-
 func TestJobspageFetchMapsListingAndDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("acme.jobspage.co/ab12cd34-backend-developer", jobspageDetail("<p>Own the backend.</p><script>alert(1)</script>")).

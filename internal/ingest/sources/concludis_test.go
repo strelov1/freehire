@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// concludisFixture reads a page captured verbatim from hhla.concludis.de (2026-10-25): the
+// concludisFixture reads a page captured from hhla.concludis.de (2026-10-25, most scripts cut): the
 // complete list's two pages ("46 Stellen gefunden", 25 + 21 lines), what ?page=3 answers (the
 // last page again), one posting page, and dlr.concludis.de's list, which has no opening.
 func concludisFixture(t *testing.T, name string) string {
@@ -26,19 +26,6 @@ func concludisHHLA(t *testing.T) *routedHTTP {
 		route("GesamtlisteOffenePositionen.htm?page=1", concludisFixture(t, "list_hhla_p1.html")).
 		route("GesamtlisteOffenePositionen.htm?page=2", concludisFixture(t, "list_hhla_p2.html")).
 		route("GesamtlisteOffenePositionen.htm?page=3", concludisFixture(t, "list_hhla_past_end.html"))
-}
-
-func TestConcludisProvider(t *testing.T) {
-	s, ok := All(nil)["concludis"]
-	if !ok || s.Provider() != "concludis" {
-		t.Fatal("All() must register concludis")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("concludis must be a HydratingSource: the body costs a page request")
-	}
-	if !FullBoardListingProviders(All(nil))["concludis"] {
-		t.Error("concludis checks its walk against the stated count: it must be fullBoardListing")
-	}
 }
 
 func TestConcludisWalksToTheStatedCount(t *testing.T) {

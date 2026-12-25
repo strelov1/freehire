@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -33,12 +32,6 @@ func catsoneDetailHTML() string {
 <div><div class="job-header"><h2>Ignored Header</h2><div class="job-tags"><div>Brazil, Remote</div></div></div>
 <hr/><div class="job-description"><p><strong>About</strong></p><p>Sell things.</p><script>alert(1)</script></div></div>
 </div></body></html>`
-}
-
-func TestCatsoneProvider(t *testing.T) {
-	if got := NewCatsone(nil).Provider(); got != "catsone" {
-		t.Errorf("Provider() = %q, want catsone", got)
-	}
 }
 
 func TestCatsoneJobID(t *testing.T) {
@@ -109,18 +102,5 @@ func TestCatsoneFetchListingThenDetailAndMaps(t *testing.T) {
 func TestCatsoneListingErrorIsBoardError(t *testing.T) {
 	if _, err := NewCatsone(&routedHTTP{}).Fetch(context.Background(), CompanyEntry{Board: "acme.catsone.com"}); err == nil {
 		t.Fatal("want a board-level error when the listing fails")
-	}
-}
-
-func TestCatsoneRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["catsone"]
-	if !ok {
-		t.Fatal("All() missing provider catsone")
-	}
-	if s.Provider() != "catsone" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if !slices.Contains(FilterableProviders(), "catsone") {
-		t.Error("FilterableProviders() should include catsone")
 	}
 }

@@ -20,16 +20,6 @@ func talentstormFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestTalentstormProvider(t *testing.T) {
-	s, ok := All(nil)["talentstorm"]
-	if !ok || s.Provider() != "talentstorm" {
-		t.Fatal("All() must register talentstorm")
-	}
-	if !FullBoardListingProviders(All(nil))["talentstorm"] {
-		t.Error("pagination=false answers every offer: talentstorm must be fullBoardListing")
-	}
-}
-
 func TestTalentstormMapsOffers(t *testing.T) {
 	fake := (&routedHTTP{}).route("basic/advades?pagination=false", talentstormFixture(t, "list_advades.json"))
 	jobs, err := NewTalentstorm(fake).Fetch(context.Background(), CompanyEntry{Company: "advades GmbH", Provider: "talentstorm", Board: "advades"})

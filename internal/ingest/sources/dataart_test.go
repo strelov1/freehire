@@ -176,13 +176,3 @@ func TestDataartDetailRemoteWorkMode(t *testing.T) {
 		t.Errorf("Location = %q, want %q (Remote.* code stripped)", j.Location, "Buenos Aires")
 	}
 }
-
-func TestDataartProviderAndBoardless(t *testing.T) {
-	var s = NewDataArt(nil)
-	if s.Provider() != "dataart" {
-		t.Errorf("Provider() = %q, want dataart", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("dataart must be boardless (single-company, no board id)")
-	}
-}

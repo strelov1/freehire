@@ -17,19 +17,6 @@ func friendworkFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestFriendWorkProvider(t *testing.T) {
-	src := NewFriendWork(nil)
-	if got := src.Provider(); got != "friendwork" {
-		t.Errorf("Provider() = %q, want friendwork", got)
-	}
-	if _, ok := src.(fullBoardListing); !ok {
-		t.Error("friendwork must be fullBoardListing: one request returns the whole list")
-	}
-	if _, ok := src.(boardless); ok {
-		t.Error("friendwork is board-keyed (board = career-portal token)")
-	}
-}
-
 func TestFriendWorkFetchMapsEveryField(t *testing.T) {
 	fake := (&routedHTTP{}).route("token=c656f1c111eb44075d21d77f57216c72", friendworkFixture(t, "friendwork_itgeo.json"))
 

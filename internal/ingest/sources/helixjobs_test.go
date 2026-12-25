@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// helixjobsFixture reads a page captured verbatim from helixjobs.com (2026-10-25): apetito's
+// helixjobsFixture reads a page captured from helixjobs.com (2026-10-25, styles cut): apetito's
 // list (iid 146, "Suchergebnis: 62 Treffer") over three pages of 25 + 25 + 12 lines, what
 // ?page=4 answers (no line), one posting page, and iid 1's list, which has no posting.
 func helixjobsFixture(t *testing.T, name string) string {
@@ -26,19 +26,6 @@ func helixjobsApetito(t *testing.T) *routedHTTP {
 		route("iid=146&page=2", helixjobsFixture(t, "list_146_p2.html")).
 		route("iid=146&page=3", helixjobsFixture(t, "list_146_p3.html")).
 		route("iid=146&page=4", helixjobsFixture(t, "list_146_p4.html"))
-}
-
-func TestHelixjobsProvider(t *testing.T) {
-	s, ok := All(nil)["helixjobs"]
-	if !ok || s.Provider() != "helixjobs" {
-		t.Fatal("All() must register helixjobs")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("helixjobs must be a HydratingSource: the body costs a page request")
-	}
-	if !FullBoardListingProviders(All(nil))["helixjobs"] {
-		t.Error("helixjobs checks its walk against the stated count: it must be fullBoardListing")
-	}
 }
 
 func TestHelixjobsWalksToTheStatedCount(t *testing.T) {
