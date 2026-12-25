@@ -8,6 +8,15 @@ import {
   pickTailoredCVForJob,
   runAgentAutofill,
   getJob,
+  getMatch,
+  getMatchAnalysis,
+  saveJob,
+  unsaveJob,
+  markApplied,
+  resolveJob,
+  findJob,
+  listSavedSlugs,
+  signedInPath,
   allowanceRefuses,
   allowanceRemaining,
   type Blocker,
@@ -204,6 +213,39 @@ describe('authenticated calls', () => {
     }
     const post = (fetchMock.mock.calls as unknown as [string, RequestInit][])[1];
     expect((post?.[1].headers as Record<string, string> | undefined)?.['Content-Type']).toBeTruthy();
+  });
+});
+
+// Cloudflare exempts /api/v1/me/* from its challenge and nothing else these calls reach, so
+// one that leaves the prefix works everywhere except on a VPN.
+describe('calls on a network Cloudflare challenges', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each<[string, (token: string) => Promise<unknown>]>([
+    ['getJob', (t) => getJob('slug', t)],
+    ['getMatch', (t) => getMatch('slug', t)],
+    ['getMatchAnalysis', (t) => getMatchAnalysis('slug', t)],
+    ['saveJob', (t) => saveJob('slug', t)],
+    ['unsaveJob', (t) => unsaveJob('slug', t)],
+    ['markApplied', (t) => markApplied('slug', t)],
+    ['resolveJob', (t) => resolveJob('https://example.com/job', t)],
+    ['findJob', (t) => findJob('https://example.com/job', t)],
+    ['listSavedSlugs', (t) => listSavedSlugs(t)],
+    ['runAgentAutofill', (t) => runAgentAutofill(t)],
+  ])('%s stays under /api/v1/me/', async (_name, call) => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, text: async () => '{"data":{}}' }));
+    vi.stubGlobal('fetch', fetchMock);
+    await call('tok');
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(new URL(url).pathname).toMatch(/^\/api\/v1\/me\//);
+  });
+
+  it('sends a catalogue path through the door with its query, and leaves a /me path alone', () => {
+    expect(signedInPath('/api/v1/jobs/find?url=https%3A%2F%2Fx.test%2Fapi%2Fv1%2Fa')).toBe(
+      '/api/v1/me/api/jobs/find?url=https%3A%2F%2Fx.test%2Fapi%2Fv1%2Fa',
+    );
+    // The door does not nest: /me/api/me/cvs would be served, /me/api/me/api/... is a 404.
+    expect(signedInPath('/api/v1/me/cvs')).toBe('/api/v1/me/cvs');
   });
 });
 
