@@ -150,8 +150,12 @@ type CompleteSearchOutboxParams struct {
 // (2026-12-25).
 //
 // A job that closed or became a copy has changed too. No claim takes its entry, but a job that is
-// reopened a moment later counts on it (ReopenEmployerJob), and DeleteIneligibleSearchOutbox drops the
-// rest. An entry claimed again after this wave's lease ran out belongs to that claim.
+// reopened counts on it, since that queues with DO NOTHING as well. The daily cleanup
+// (ReapIneligibleSearchOutboxAfter) drops the rest. An entry claimed again after this wave's lease ran
+// out belongs to that claim.
+//
+// A change committed between this statement's read and its delete, a few seconds, is still lost: about
+// one posting in 80 waves. Closing that gap would take a lock on every job of the wave.
 func (q *Queries) CompleteSearchOutbox(ctx context.Context, arg CompleteSearchOutboxParams) (int64, error) {
 	row := q.db.QueryRow(ctx, completeSearchOutbox,
 		arg.Ids,
