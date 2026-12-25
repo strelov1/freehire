@@ -180,7 +180,7 @@ func TestTenstreetFetchHydratesOnlyNewPostings(t *testing.T) {
 	}
 }
 
-func TestTenstreetGonePostingIsDeferred(t *testing.T) {
+func TestTenstreetTellsAClosedPostingFromAnUnreadOne(t *testing.T) {
 	pages := tenstreetPodiumPages(t)
 	pages[tenstreetPostingURL(tenstreetPodium, "83647")] = tenstreetFixture(t, "posting_gone.html")
 	delete(pages, tenstreetPostingURL(tenstreetPodium, "83575")) // a 404
@@ -189,8 +189,9 @@ func TestTenstreetGonePostingIsDeferred(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "83960" {
-		t.Errorf("jobs = %+v", jobs)
+	// The closed one is dropped. The unread one is named, so a row already stored for it stays open.
+	if len(jobs) != 2 || jobs[0].ExternalID != "83575" || !jobs[0].Deferred || jobs[1].ExternalID != "83960" || jobs[1].Unreadable {
+		t.Errorf("jobs = %+v, want 83575 deferred and 83960 read", jobs)
 	}
 
 	// A closed posting keeps its card, so when it is the only new one the page's empty answer must

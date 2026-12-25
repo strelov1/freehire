@@ -125,8 +125,9 @@ func (s tenstreet) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 
 // FetchNew reads the carrier's listing and the posting page of each posting the catalogue
 // lacks. A page that could not be read is deferred to a later run rather than stored body-less,
-// and a crawl that listed new postings and got an answer for none of them fails. A closed posting
-// is an answer: its card stays in the listing, so failing on it would fail the board every run.
+// under its listed id, which keeps a row already stored for it open. A crawl that listed new
+// postings and got an answer for none of them fails. A closed posting is an answer: its card stays
+// in the listing, so failing on it would fail the board every run.
 func (s tenstreet) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	board := strings.TrimSpace(e.Board)
 	l, err := ReadTenstreetListing(ctx, s.http, board)
@@ -140,21 +141,10 @@ func (s tenstreet) FetchNew(ctx context.Context, e CompanyEntry, seen func(exter
 			return Job{ExternalID: id, URL: u, Company: e.Company, SeenRefresh: true}, true
 		}
 		wanted.Add(1)
-		root, final, err := s.http.GetHTMLResolved(ctx, u)
-		if err == nil {
-			resolved, parseErr := url.Parse(final)
-			if parseErr != nil || resolved.Host != "pulse.tenstreet.com" || resolved.Query().Get("company_id") != board || resolved.Query().Get("active_job_id") != id {
-				return Job{}, false
-			}
-		}
+		job, ok, err := s.posting(ctx, board, id, u)
 		if err != nil {
 			log.Printf("tenstreet: %s: %v; deferring", u, err)
-			return Job{}, false
-		}
-		job, ok, err := parseTenstreetPosting(root, id)
-		if err != nil {
-			log.Printf("tenstreet: %s: %v; deferring", u, err)
-			return Job{}, false
+			return deferredDetail(id, u, e.Company), true
 		}
 		answered.Add(1)
 		job.URL = u
@@ -165,6 +155,22 @@ func (s tenstreet) FetchNew(ctx context.Context, e CompanyEntry, seen func(exter
 		return nil, fmt.Errorf("tenstreet: listed %d new postings and read none of their pages", wanted.Load())
 	}
 	return jobs, nil
+}
+
+// posting reads one posting's page. No job and no error means the posting is closed.
+func (s tenstreet) posting(ctx context.Context, board, id, u string) (Job, bool, error) {
+	root, final, err := s.http.GetHTMLResolved(ctx, u)
+	if err != nil {
+		return Job{}, false, err
+	}
+	resolved, err := url.Parse(final)
+	if err != nil {
+		return Job{}, false, err
+	}
+	if resolved.Host != "pulse.tenstreet.com" || resolved.Query().Get("company_id") != board || resolved.Query().Get("active_job_id") != id {
+		return Job{}, false, errTenstreetOtherPosting
+	}
+	return parseTenstreetPosting(root, id)
 }
 
 // tenstreetRow is one row of a posting page's active_job_array: the posting repeated once per
