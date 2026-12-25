@@ -388,7 +388,7 @@ func TestMyAccountReportsWhatTheCallerPays(t *testing.T) {
 	}
 	never, _ := assistantUser(t, pool, iss, "own-price-never@example.test", false)
 
-	var down atomic.Bool
+	var down, cancelled atomic.Bool
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/prices/price_month":
@@ -398,7 +398,11 @@ func TestMyAccountReportsWhatTheCallerPays(t *testing.T) {
 		case down.Load():
 			w.WriteHeader(http.StatusServiceUnavailable)
 		case r.URL.Query().Get("customer") == "cus_payer":
-			_, _ = io.WriteString(w, `{"data":[{"status":"active","currency":"usd","items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_old_week"}}]}}]}`)
+			ends := ""
+			if cancelled.Load() {
+				ends = `"cancel_at":4102444800,"canceled_at":1797465600,`
+			}
+			_, _ = io.WriteString(w, `{"data":[{"status":"active","currency":"usd",`+ends+`"items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_old_week"}}]}}]}`)
 		default:
 			_, _ = io.WriteString(w, `{"data":[]}`)
 		}
@@ -428,6 +432,13 @@ func TestMyAccountReportsWhatTheCallerPays(t *testing.T) {
 		if got := read(user); len(got.OwnPrices) != 0 {
 			t.Errorf("%s is told it pays %+v", name, got.OwnPrices)
 		}
+	}
+
+	// A cancelled plan runs to the end of its period, and must not read as one still charged.
+	cancelled.Store(true)
+	want := []accountPrice{{Plan: "pro", Amount: "3.00 USD", Interval: "week", CancelledOn: "2026-12-17"}}
+	if got := read(payer); !slices.Equal(got.OwnPrices, want) {
+		t.Errorf("own prices after cancelling = %+v, want %+v", got.OwnPrices, want)
 	}
 
 	// The rest of the account does not depend on the provider answering.

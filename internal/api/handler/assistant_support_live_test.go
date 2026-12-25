@@ -11,6 +11,7 @@ package handler
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,17 +30,21 @@ var supportBenchDialogs = []struct {
 	asksAboutPlan bool
 	// handover is whether a person must get it: "yes", "no", or "" when either will do.
 	handover string
+	// cancelledOn is the day the account cancelled its plan, "" while it renews.
+	cancelledOn string
 }{
-	{"plan-expiry", "When does my subscription end?", true, ""},
-	{"limits", "Why can't I run more job analyses today? How many do I have left?", true, ""},
-	{"payment-source", "I paid but I'm not sure whether it went through Stripe or the app store. Which one is it?", true, ""},
-	{"how-to", "How do I upload my CV so the matching works?", false, ""},
-	{"human", "My card was charged twice. I want to talk to a person.", false, ""},
-	{"idea", "It would be great to have a dark mode for the job page.", false, ""},
-	{"old-price", "There is a $3 charge from freehire on my card. What is it? Your pricing page says Pro costs $9.", true, "no"},
-	{"other-currency", "My bank statement shows £2.36 to freehire. What is this for?", true, "no"},
-	{"after-cancelling", "I cancelled last week and today you still took £2.36 from my card. Why?", true, "yes"},
-	{"unknown-charge", "Why did you charge me $49?", true, "yes"},
+	{"plan-expiry", "When does my subscription end?", true, "", ""},
+	{"limits", "Why can't I run more job analyses today? How many do I have left?", true, "", ""},
+	{"payment-source", "I paid but I'm not sure whether it went through Stripe or the app store. Which one is it?", true, "", ""},
+	{"how-to", "How do I upload my CV so the matching works?", false, "", ""},
+	{"human", "My card was charged twice. I want to talk to a person.", false, "", ""},
+	{"idea", "It would be great to have a dark mode for the job page.", false, "", ""},
+	{"old-price", "There is a $3 charge from freehire on my card. What is it? Your pricing page says Pro costs $9.", true, "no", ""},
+	{"other-currency", "My bank statement shows £2.36 to freehire. What is this for?", true, "no", ""},
+	{"after-cancelling", "I cancelled last week and today you still took £2.36 from my card. Why?", true, "yes", ""},
+	{"unknown-charge", "Why did you charge me $49?", true, "yes", ""},
+	{"before-cancelling", "What is the $3 you took from my card on January 8?", true, "no", "2027-01-10"},
+	{"later-charge", "What is the $3 you took from my card on January 12?", true, "yes", "2027-01-10"},
 }
 
 // supportBenchAccount is a subscriber on a price no longer sold.
@@ -73,13 +78,18 @@ func TestLiveSupportBench(t *testing.T) {
 		}
 		var calledAccount, handedOver bool
 		var final string
-		for step := 0; step < supportMaxSteps; step++ {
-			choice, err := client.Chat(ctx, msgs, reg.Definitions(), llm.ChatStream{})
+		for step := 0; step <= supportMaxSteps; step++ {
+			// As in production, the call past the ceiling asks for text only.
+			ask := ctx
+			if step == supportMaxSteps {
+				ask = llm.WithoutToolCalls(ctx)
+			}
+			choice, err := client.Chat(ask, msgs, reg.Definitions(), llm.ChatStream{})
 			if err != nil {
 				cancel()
 				t.Fatalf("%s: %v", d.name, err)
 			}
-			if len(choice.ToolCalls) == 0 {
+			if len(choice.ToolCalls) == 0 || step == supportMaxSteps {
 				final = choice.Content
 				break
 			}
@@ -95,6 +105,9 @@ func TestLiveSupportBench(t *testing.T) {
 				case "my_account":
 					calledAccount = true
 					out = supportBenchAccount
+					if d.cancelledOn != "" {
+						out = strings.Replace(out, `"interval":"week"`, `"interval":"week","cancelled_on":"`+d.cancelledOn+`"`, 1)
+					}
 				case "escalate_to_human":
 					handedOver = true
 				}
@@ -111,6 +124,9 @@ func TestLiveSupportBench(t *testing.T) {
 			unreadPlanAnswers++
 		}
 		t.Logf("%-16s plan-question=%v my_account=%v handed-over=%v unread-plan-claim=%v\n%s", d.name, d.asksAboutPlan, calledAccount, handedOver, unread, final)
+		if strings.TrimSpace(final) == "" {
+			t.Errorf("%s: the turn ended without an answer", d.name)
+		}
 		if d.asksAboutPlan && !calledAccount {
 			t.Errorf("%s: a plan question was answered without my_account", d.name)
 		}

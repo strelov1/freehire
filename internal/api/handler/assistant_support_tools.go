@@ -93,20 +93,26 @@ type accountPrice struct {
 	Plan     string `json:"plan"`
 	Amount   string `json:"amount"`
 	Interval string `json:"interval"`
+	// CancelledOn is the day the user cancelled a plan they still hold.
+	CancelledOn string `json:"cancelled_on,omitempty"`
 }
 
-// accountPrices formats the provider's prices for the model; an amount in cents is the one
-// thing it would otherwise get wrong by a factor of a hundred.
 func accountPrices(prices []billing.PublicPrice) []accountPrice {
 	out := make([]accountPrice, 0, len(prices))
 	for _, p := range prices {
-		out = append(out, accountPrice{
-			Plan:     p.Tier,
-			Amount:   fmt.Sprintf("%d.%02d %s", p.AmountCents/100, p.AmountCents%100, strings.ToUpper(p.Currency)),
-			Interval: p.Interval,
-		})
+		out = append(out, accountPriceOf(p))
 	}
 	return out
+}
+
+// accountPriceOf formats one of the provider's prices for the model; an amount in cents is the
+// one thing it would otherwise get wrong by a factor of a hundred.
+func accountPriceOf(p billing.PublicPrice) accountPrice {
+	return accountPrice{
+		Plan:     p.Tier,
+		Amount:   fmt.Sprintf("%d.%02d %s", p.AmountCents/100, p.AmountCents%100, strings.ToUpper(p.Currency)),
+		Interval: p.Interval,
+	}
 }
 
 // ownPrices is what this account pays by card. Nil when it pays nothing by card, and when the
@@ -122,7 +128,15 @@ func (h *assistantHandlers) ownPrices(ctx context.Context, userID int64) []accou
 		}
 		return nil
 	}
-	return accountPrices(held)
+	out := make([]accountPrice, 0, len(held))
+	for _, p := range held {
+		price := accountPriceOf(p.PublicPrice)
+		if !p.CancelledAt.IsZero() {
+			price.CancelledOn = p.CancelledAt.Format("2006-01-02")
+		}
+		out = append(out, price)
+	}
+	return out
 }
 
 func paymentSourceLabel(source string) string {
@@ -144,7 +158,7 @@ func (h *assistantHandlers) myAccountTool() assistant.Tool {
 		Title:  "Read my plan and usage",
 		Effect: assistant.EffectReads,
 		Description: "Read the signed-in user's own plan: the tier, when it is valid until, how it was paid " +
-			"(card, app store or granted), their API plan if they hold one (a separate subscription from Pro), what they pay by card for each plan they hold, what each plan costs a new buyer today, what is left of today's allowances, how many support messages are left today and their latest plan activity. " +
+			"(card, app store or granted), their API plan if they hold one (a separate subscription from Pro), what they pay by card for each plan they hold and when they cancelled it, what each plan costs a new buyer today, what is left of today's allowances, how many support messages are left today and their latest plan activity. " +
 			"Call it before saying anything about their plan, payment or limits. Takes no arguments.",
 		Schema: assistant.EmptySchema,
 		Run: func(ctx context.Context, userID int64, _ json.RawMessage) (any, error) {

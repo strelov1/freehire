@@ -213,8 +213,8 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 }
 
 // priceIn is price as a subscription billed in this currency pays it. One price can carry a
-// fixed amount per currency, and its unit_amount is only the default one. A currency it does not
-// carry is an error: the default amount would be a wrong one.
+// fixed amount per currency, and its unit_amount is only the default one. A price without a
+// fixed amount in that currency is an error: the default amount, or zero, would be a wrong one.
 func (c *client) priceIn(ctx context.Context, id, currency string) (PublicPrice, error) {
 	path := "/prices/" + url.PathEscape(id)
 	if currency != "" {
@@ -222,10 +222,10 @@ func (c *client) priceIn(ctx context.Context, id, currency string) (PublicPrice,
 	}
 	var raw struct {
 		ID              string `json:"id"`
-		UnitAmount      int64  `json:"unit_amount"`
+		UnitAmount      *int64 `json:"unit_amount"`
 		Currency        string `json:"currency"`
 		CurrencyOptions map[string]struct {
-			UnitAmount int64 `json:"unit_amount"`
+			UnitAmount *int64 `json:"unit_amount"`
 		} `json:"currency_options"`
 		// A pointer so that only an explicit false archives: a reply without the field
 		// keeps selling what is configured, as before the field was read.
@@ -239,15 +239,14 @@ func (c *client) priceIn(ctx context.Context, id, currency string) (PublicPrice,
 		return PublicPrice{}, err
 	}
 	if currency != "" && currency != raw.Currency {
-		option, ok := raw.CurrencyOptions[currency]
-		if !ok {
-			return PublicPrice{}, fmt.Errorf("billing: price %q has no amount in %q", id, currency)
-		}
-		raw.UnitAmount, raw.Currency = option.UnitAmount, currency
+		raw.UnitAmount, raw.Currency = raw.CurrencyOptions[currency].UnitAmount, currency
+	}
+	if raw.UnitAmount == nil {
+		return PublicPrice{}, fmt.Errorf("billing: price %q has no fixed amount in %q", id, raw.Currency)
 	}
 	return PublicPrice{
 		ID:          raw.ID,
-		AmountCents: raw.UnitAmount,
+		AmountCents: *raw.UnitAmount,
 		Currency:    raw.Currency,
 		Interval:    intervalName(raw.Recurring.Interval, raw.Recurring.IntervalCount),
 		archived:    raw.Active != nil && !*raw.Active,

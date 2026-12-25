@@ -128,6 +128,7 @@ type stripeSubscriptionList struct {
 		Currency          string `json:"currency"`
 		CurrentPeriodEnd  int64  `json:"current_period_end"`
 		CancelAt          int64  `json:"cancel_at"`
+		CanceledAt        int64  `json:"canceled_at"`
 		CancelAtPeriodEnd bool   `json:"cancel_at_period_end"`
 		LatestInvoice     struct {
 			ID            string `json:"id"`
@@ -172,6 +173,9 @@ func (c *client) subscriberState(ctx context.Context, customerID string) (subscr
 		}
 		if s.CancelAt > 0 {
 			sub.CancelAt = time.Unix(s.CancelAt, 0).UTC()
+		}
+		if s.CanceledAt > 0 {
+			sub.CancelledAt = time.Unix(s.CanceledAt, 0).UTC()
 		}
 
 		// The furthest item decides how long access lasts.

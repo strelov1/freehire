@@ -30,6 +30,8 @@ type subscription struct {
 	// CancelAt is set when the customer cancelled but the period has not finished. It is NOT a
 	// reason to revoke while that period is paid for (see cancelledUnpaid).
 	CancelAt time.Time
+	// CancelledAt is when they cancelled it, where CancelAt is when it stops.
+	CancelledAt time.Time
 	// InvoiceID, InvoiceStatus and InvoiceReason are the latest invoice: a renewal's, the first
 	// purchase's or a plan change's.
 	InvoiceID     string

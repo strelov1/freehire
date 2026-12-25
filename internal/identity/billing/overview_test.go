@@ -224,7 +224,7 @@ func heldByCustomer(apiCurrency string) http.HandlerFunc {
 		switch r.URL.Path {
 		case "/subscriptions":
 			_, _ = fmt.Fprintf(w, `{"object":"list","data":[`+
-				`{"status":"active","currency":"usd","items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_pro_monthly"}}]}},`+
+				`{"status":"active","currency":"usd","cancel_at":4102444800,"canceled_at":1797465600,"items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_pro_monthly"}}]}},`+
 				`{"status":"past_due","currency":%q,"items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_api_monthly"}}]}},`+
 				`{"status":"canceled","currency":"usd","items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_pro_monthly"}}]}},`+
 				`{"status":"active","currency":"usd","items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_something_else"}}]}}]}`, apiCurrency)
@@ -245,7 +245,8 @@ func heldByCustomer(apiCurrency string) http.HandlerFunc {
 
 // TestHeldPricesAreWhatTheAccountPays covers the answer the public price list cannot give: what
 // THIS account is charged. Both live subscriptions are on it, each at its own price and in the
-// currency it is billed in.
+// currency it is billed in, and the cancelled one says when that was: it still looks held until
+// its period ends.
 func TestHeldPricesAreWhatTheAccountPays(t *testing.T) {
 	t.Setenv("STRIPE_API_PRICE_IDS", apiPrice)
 	s := serviceWithProvider(t, heldByCustomer("brl"))
@@ -256,9 +257,13 @@ func TestHeldPricesAreWhatTheAccountPays(t *testing.T) {
 	}
 	var got []string
 	for _, p := range held {
-		got = append(got, fmt.Sprintf("%s %d %s/%s", p.Tier, p.AmountCents, p.Currency, p.Interval))
+		line := fmt.Sprintf("%s %d %s/%s", p.Tier, p.AmountCents, p.Currency, p.Interval)
+		if !p.CancelledAt.IsZero() {
+			line += p.CancelledAt.Format(" cancelled 2006-01-02")
+		}
+		got = append(got, line)
 	}
-	want := []string{"pro 300 usd/week", "api 16900 brl/month"}
+	want := []string{"pro 300 usd/week cancelled 2026-12-17", "api 16900 brl/month"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("held prices = %q, want %q", got, want)
 	}
@@ -268,20 +273,26 @@ func TestHeldPricesAreWhatTheAccountPays(t *testing.T) {
 // one that belongs to nothing the account holds.
 func TestHeldPricesAreAllOrNothing(t *testing.T) {
 	t.Setenv("STRIPE_API_PRICE_IDS", apiPrice)
-	outage := func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/prices/price_api_monthly" {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
+	apiPriceAnswers := func(status int, body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/prices/price_api_monthly" {
+				heldByCustomer("usd")(w, r)
+				return
+			}
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
 		}
-		heldByCustomer("brl")(w, r)
 	}
 	for name, provider := range map[string]http.HandlerFunc{
-		"a price that cannot be read":                    outage,
+		"a price that cannot be read": apiPriceAnswers(http.StatusServiceUnavailable, ""),
+		"a price with no fixed amount": apiPriceAnswers(http.StatusOK,
+			`{"id":"price_api_monthly","billing_scheme":"tiered","unit_amount":null,"currency":"usd","recurring":{"interval":"month"}}`),
 		"a price with no amount in the currency charged": heldByCustomer("jpy"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if held, err := serviceWithProvider(t, provider).heldPricesOf(context.Background(), "cus_9"); err == nil {
-				t.Fatalf("want an error, got %+v", held)
+			held, err := serviceWithProvider(t, provider).heldPricesOf(context.Background(), "cus_9")
+			if err == nil || held != nil {
+				t.Fatalf("want an error and no prices, got %+v and %v", held, err)
 			}
 		})
 	}
