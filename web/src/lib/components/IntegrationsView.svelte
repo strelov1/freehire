@@ -335,6 +335,7 @@
             <!-- eslint-disable svelte/no-navigation-without-resolve -- an API route the browser must navigate to so Google can redirect it back, not a SvelteKit page to resolve -->
             <a
               href="/api/v1/me/calendar/connect"
+              data-sveltekit-reload
               class="shrink-0 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
               >Connect</a
             >
