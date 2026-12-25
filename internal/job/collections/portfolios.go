@@ -300,47 +300,33 @@ func firstNonEmpty(values ...string) string {
 }
 
 const (
-	lightspeedPortfolioURL   = "https://lsvp.com/portfolio/"
+	lightspeedPortfolioURL   = "https://www.lsvp.com/companies.md"
 	indexPortfolioURL        = "https://www.indexventures.com/companies/"
 	visionFundPortfolioURL   = "https://visionfund.com/portfolio"
 	foundersFundPortfolioURL = "https://foundersfund.com/wp-json/wp/v2/company?per_page=100"
 )
 
-var (
-	// One Lightspeed portfolio entry opens with this item; the spotlight founders
-	// carousel above the list reuses data-company-id but never data-investor.
-	lightspeedItem   = regexp.MustCompile(`<li[^>]*\bdata-company-id="[^"]*"[^>]*\bdata-investor="[^"]*"[^>]*>`)
-	lightspeedName   = regexp.MustCompile(`(?s)<h5>\s*(.*?)\s*</h5>`)
-	lightspeedStatus = regexp.MustCompile(`(?s)<strong>Status</strong>\s*<span>\s*(.*?)\s*</span>`)
-)
+// lightspeedCompany is one line of Lightspeed's markdown company list:
+// "- [Name](https://www.lsvp.com/companies/<slug>.md) — sectors — status", where the status
+// ("Private", "Public", "Public via SPAC", "Acquired by <buyer>") may be missing.
+var lightspeedCompany = regexp.MustCompile(`(?m)^- \[(.+?)\]\(https://www\.lsvp\.com/companies/[^)\s]+\)(.*)$`)
 
-// ParseLightspeed reads Lightspeed's portfolio page, which lists every company with a
-// Status (Private, IPO, Public, SPAC or Acquired) and no website.
+// ParseLightspeed reads the markdown copy of Lightspeed's company list (the HTML /portfolio/
+// page it replaced was retired in December 2026). It names every company with no website, and
+// an acquired one says so in its last field.
 func ParseLightspeed(data []byte) ([]Record, error) {
-	page := string(data)
-	starts := lightspeedItem.FindAllStringIndex(page, -1)
-	if len(starts) == 0 {
+	matches := lightspeedCompany.FindAllSubmatch(data, -1)
+	if len(matches) == 0 {
 		return nil, fmt.Errorf("collections: lightspeed portfolio: no company entries")
 	}
 	var out []Record
-	for i, at := range starts {
-		end := len(page)
-		if i+1 < len(starts) {
-			end = starts[i+1][0]
-		}
-		item := page[at[0]:end]
-		name := lightspeedName.FindStringSubmatch(item)
-		if name == nil {
+	for _, m := range matches {
+		fields := strings.Split(string(m[2]), "—")
+		if status := strings.TrimSpace(fields[len(fields)-1]); strings.HasPrefix(status, "Acquired") {
 			continue
 		}
-		if status := lightspeedStatus.FindStringSubmatch(item); status != nil && strings.EqualFold(status[1], "acquired") {
-			continue
-		}
-		// A company backed by both funds carries an info tooltip inside its heading;
-		// the name is the text before it.
-		text, _, _ := strings.Cut(name[1], "<")
-		if text = strings.TrimSpace(html.UnescapeString(text)); text != "" {
-			out = append(out, record(text, ""))
+		if name := strings.TrimSpace(string(m[1])); name != "" {
+			out = append(out, record(name, ""))
 		}
 	}
 	return out, nil

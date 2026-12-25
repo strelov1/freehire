@@ -36,9 +36,9 @@ type supportDeps struct {
 	runner *assistant.Runner
 	mail   supportMail
 
-	// prices reads what each plan costs now, from the same provider cache as the pricing
-	// page. Without billing (or nil, in tests) my_account carries no prices.
-	prices func(context.Context) []billing.PublicPrice
+	// billing reads what each plan costs now, from the same provider cache as the pricing page,
+	// and what this account pays. Disabled (or nil, in tests) my_account carries no prices.
+	billing *billing.Service
 
 	// pool opens the transaction that makes a blank session's get-or-create atomic.
 	pool *pgxpool.Pool
