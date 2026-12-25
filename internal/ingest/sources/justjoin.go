@@ -111,6 +111,12 @@ func (justjoinSite) Boardless() {}
 // Thousands of employers and agencies post here, each named per offer.
 func (justjoinSite) Aggregator() {}
 
+// Every run reads the whole sitemap or fails (see list), and every offer it names reaches the
+// pipeline by its slug: a stored one as SeenRefresh, a read one as itself, one left for a later run
+// as a Deferred identity. So the sweep may close an unseen offer by source alone, which the
+// crawled-company scope never does for an employer with no other offer (#5856).
+func (justjoinSite) FullCatalog() {}
+
 // justjoinPosting is one sitemap entry: the offer's slug, its URL and when the site last touched
 // it.
 type justjoinPosting struct {
@@ -147,8 +153,9 @@ func (s justjoinSite) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) 
 }
 
 // FetchNew lists every offer the sitemap names, refreshes the ones already stored, and reads the
-// pages hydrationLanes picks out of the rest. An offer whose page cannot be read is not yielded;
-// a later run tries again.
+// pages hydrationLanes picks out of the rest. An offer left unread keeps its identity as a Deferred
+// marker: the seen-set withholds a stored offer whose body is due a re-read, and yielding nothing
+// for it would let the sweep close an offer the site still lists.
 func (s justjoinSite) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	postings, err := s.list(ctx)
 	if err != nil {
@@ -164,16 +171,25 @@ func (s justjoinSite) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 		unseen = append(unseen, p)
 	}
 	picked := hydrationLanes(unseen, s.freshPerRun, s.backlogPerRun, s.now())
+	toRead := make(map[string]bool, len(picked))
+	for _, p := range picked {
+		toRead[p.slug] = true
+	}
+	for _, p := range unseen {
+		if !toRead[p.slug] {
+			jobs = append(jobs, deferredDetail(p.slug, p.url, ""))
+		}
+	}
 	var answered, outOfTime atomic.Int64
 	read := fetchDetails(picked, justjoinDetailWorkers, func(p justjoinPosting) (Job, bool) {
 		if nearDeadline(ctx, s.deadlineMargin) {
 			outOfTime.Add(1)
-			return Job{}, false
+			return deferredDetail(p.slug, p.url, ""), true
 		}
 		job, ok, err := s.detail(ctx, p)
 		if err != nil {
 			log.Printf("%s: offer %s failed; deferring: %v", s.provider, p.slug, err)
-			return Job{}, false
+			return deferredDetail(p.slug, p.url, ""), true
 		}
 		answered.Add(1)
 		return job, ok
@@ -209,6 +225,11 @@ func (s justjoinSite) list(ctx context.Context) ([]justjoinPosting, error) {
 		doc, err := s.sitemap(ctx, strings.TrimSpace(part.Loc))
 		if err != nil {
 			return nil, fmt.Errorf("%s: sitemap %s: %w", s.provider, part.Loc, err)
+		}
+		// A 200 that is not a sitemap (an error document) decodes without error and would read as
+		// a part that lists nothing.
+		if doc.XMLName.Local != "urlset" {
+			return nil, fmt.Errorf("%s: sitemap %s: root element %q, want urlset", s.provider, part.Loc, doc.XMLName.Local)
 		}
 		for _, loc := range doc.URLs {
 			p, ok := s.parsePosting(loc)
@@ -280,13 +301,17 @@ type justjoinPay struct {
 	Unit           string   `json:"unit"`
 }
 
-// errJustJoinNoOffer marks a page that answered without an offer object. An unknown slug answers
-// 404, so this is the absence of an answer (a changed page, a challenge), not a gone offer.
-var errJustJoinNoOffer = errors.New("page carries no offer")
+// errJustJoinNoOffer marks a page that answered without an offer object, and errJustJoinBareOffer
+// one whose active offer states no title, employer or body. An unknown slug answers 404, so either
+// is the absence of an answer (a changed page, a challenge), not a gone offer.
+var (
+	errJustJoinNoOffer   = errors.New("page carries no offer")
+	errJustJoinBareOffer = errors.New("active offer states no title, employer or body")
+)
 
 // detail reads one offer page. ok=false with a nil error is the site's answer that the offer is
 // gone (404/410, or the page's own isOfferActive=false — the sitemap still names an expired offer
-// for about a day) or carries no usable posting; an error is the absence of an answer.
+// for about a day); an error is the absence of an answer.
 func (s justjoinSite) detail(ctx context.Context, p justjoinPosting) (Job, bool, error) {
 	if err := s.limiter.Wait(ctx); err != nil {
 		return Job{}, false, err
@@ -323,7 +348,10 @@ func (s justjoinSite) detail(ctx context.Context, p justjoinPosting) (Job, bool,
 		o.Body = row
 	}
 	job, ok := s.job(o, p)
-	return job, ok, nil
+	if !ok {
+		return Job{}, false, errJustJoinBareOffer
+	}
+	return job, true, nil
 }
 
 // job maps an offer to a Job. ok is false for one with no title, employer or body.

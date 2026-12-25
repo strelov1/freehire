@@ -236,12 +236,39 @@ func TestBuiltInHydrationBudgetDefersTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Cards come in listing order, so the budget's one page goes to the first card (Xero),
-	// whose page the fake does not serve: a gone posting, deferred without failing the run.
-	if len(jobs) != 0 {
-		t.Errorf("jobs = %+v, want none: one budgeted page (gone) and three deferred", jobs)
+	// whose page the fake does not serve: a gone posting, which the run does not name.
+	if got := builtinDeferred(jobs); len(jobs) != 3 || !slices.Equal(got, []string{"11691513", "11687409", "11691412"}) {
+		t.Errorf("%d jobs, deferred %v, want the three postings past the budget by identity alone", len(jobs), got)
 	}
 	if !site.requested(builtinXero) || site.requested(builtinWasabi) {
 		t.Errorf("requests = %v", site.got)
+	}
+}
+
+// builtinDeferred returns the ids of the postings yielded by identity alone.
+func builtinDeferred(jobs []Job) []string {
+	var ids []string
+	for _, j := range jobs {
+		if j.Deferred && j.URL != "" && j.Company != "" {
+			ids = append(ids, j.ExternalID)
+		}
+	}
+	return ids
+}
+
+// A stored posting whose body is due a re-read is unseen to the adapter. If its page is then left
+// unread, only the deferred identity keeps the source-wide close from reading it as gone.
+func TestBuiltInDefersAPostingWhosePageItCouldNotRead(t *testing.T) {
+	site := builtinSite(t)
+	site.errs = map[string]error{builtinPwC: &StatusError{Method: "GET", Code: 503, URL: builtinPwC}}
+	site.pages[builtinGM] = "<html><body>no JobPosting here</body></html>"
+	jobs, err := (builtin{http: site, maxNewPerRun: 10}).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Wasabi's page is read, and Xero's answers 404: that posting is gone, so it is not named.
+	if got := builtinDeferred(jobs); len(jobs) != 3 || !slices.Equal(got, []string{"11691513", "11691412"}) {
+		t.Errorf("%d jobs, deferred %v, want one read and the two unread ones by identity alone", len(jobs), got)
 	}
 }
 
@@ -310,5 +337,16 @@ func TestBuiltInWalksEveryFamilyTechnicalFirst(t *testing.T) {
 	if builtinCategories[0] != "dev-engineering" || !slices.Contains(builtinCategories, "sales") ||
 		!slices.Contains(builtinCategories, "marketing") {
 		t.Errorf("categories = %v", builtinCategories)
+	}
+}
+
+// Boardless, so the board scope never reaches it: its slice is the source, closed on the window.
+func TestBuiltInIsABoardlessSlice(t *testing.T) {
+	reg := Taxonomy()
+	if !SliceBoardListingProviders(reg)["builtin"] {
+		t.Error("SliceBoardListingProviders() lacks builtin, so an employer's last posting never closes")
+	}
+	if slices.Contains(BoardKeyedProviders(reg), "builtin") {
+		t.Error("builtin has no per-tenant board to scope a close to")
 	}
 }
