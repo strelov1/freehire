@@ -54,54 +54,6 @@ const (
 	concurrency = 8
 )
 
-// unsignalledSources carry no close signal at all: no re-crawl that could stop seeing
-// them, no change feed, and a stored URL that is a container outliving the vacancy rather
-// than its own page, so a probe can never reach a death verdict. Only telegram qualifies:
-// its URL is usually the Telegram post, which stays live after the job is filled, and an
-// apply link it names is mostly LinkedIn, which answers a bot with a login wall.
-//
-// This one list is both the probe exclusion and the age-close set, so a source can never
-// be dropped from the probe without something else taking over its closes. Two paths reach
-// a posting that relays another site's link anyway: unsignalledPass routes a LinkedIn or
-// Workday posting URL to that host's paced pass, and a posting whose native twin row has
-// been closed on evidence is closed with it (CloseRelayedPostingsOfClosedTwin). The age
-// rule stays every one of them's backstop.
-var unsignalledSources = []string{"telegram"}
-
-// unsignalledPass names the paced pass that can judge an unsignalledSource posting by its
-// stored URL, or "" when none can (a t.me post, an unknown host) and only age closes it.
-// The plain GET probe is deliberately not used: Workday, Ashby and other SPA hosts answer
-// it with a JS shell that Classify reads as expired.
-func unsignalledPass(rawURL string) string {
-	switch {
-	case sources.LinkedInPostingID(rawURL) != "":
-		return "linkedin"
-	case workdayJobAPI(rawURL) != "":
-		return "workday"
-	}
-	return ""
-}
-
-// routeUnsignalled returns the orphans the plain GET probe judges and adds every
-// unsignalledSource posting unsignalledPass can judge to that pass's queue in paced, so it
-// shares the host's pace and per-run budget. The rest are dropped: only age closes them.
-func routeUnsignalled(rows []db.SelectOrphanLivenessCandidatesRow, paced map[string][]candidate) (orphans []db.SelectOrphanLivenessCandidatesRow, routed int) {
-	for _, r := range rows {
-		if !slices.Contains(unsignalledSources, r.Source) {
-			orphans = append(orphans, r)
-		} else if pass := unsignalledPass(r.URL); pass != "" {
-			paced[pass] = append(paced[pass], orphanCandidate(r))
-			routed++
-		}
-	}
-	return orphans, routed
-}
-
-// expiryWindow is how old an unsignalledSource posting must be before it is presumed
-// filled. Generous on purpose: this is the only close that rests on a guess, so it takes
-// the same under-closing bias as the probe.
-const expiryWindow = 45 * 24 * time.Hour
-
 // probeDespiteRegistered lists registered ATS providers whose ingest sweep still can't
 // close every open job: each is a recency-ordered aggregator whose crawl budget (page
 // count, offset cap or freshness window) is smaller than its live catalogue, so a company
@@ -114,13 +66,14 @@ const expiryWindow = 45 * 24 * time.Hour
 // read the rest; djinni lists only the last month, arbeitnow the last week; 4dayweek
 // drops an employer's company from the sweep scope when it leaves the feed; torre's
 // sitemap still names some closed postings; jobtech is never swept, it closes from its
-// change feed, and a removal missed inside the feed's 72h window is never resent.
-var probeDespiteRegistered = []string{"himalayas", "echojobs", "jobicy", "remoteok", "hh", "empregos", "djinni", "4dayweek", "torre", "arbeitnow", "jobtech", "instaffo", "remotedotcom", "thehub", "reed", "arbeitsagentur", "xing", "gradcracker", "engage", "betterteam", "linkedin", "hellowork", "dice", "cerulean"}
+// change feed, and a removal missed inside the feed's 72h window is never resent;
+// remotejobsfinder's sitemap is gone, so its crawl fails and is never swept.
+var probeDespiteRegistered = []string{"himalayas", "echojobs", "jobicy", "remoteok", "hh", "empregos", "djinni", "4dayweek", "torre", "arbeitnow", "jobtech", "instaffo", "remotedotcom", "thehub", "reed", "xing", "gradcracker", "engage", "betterteam", "linkedin", "hellowork", "dice", "cerulean", "nodesk", "cryptocurrencyjobs", "remotejobsfinder"}
 
 // probeDespiteRegisteredGET is the probeDespiteRegistered subset verified by the plain
 // GET-then-Classify probe. Every other member needs its own evidence path, decided case by
 // case: there is no generic per-source plugin, since a GET is not guaranteed to work.
-var probeDespiteRegisteredGET = []string{"jobicy", "remoteok", "empregos"}
+var probeDespiteRegisteredGET = []string{"jobicy", "remoteok", "empregos", "nodesk", "cryptocurrencyjobs"}
 
 // pacedPasses are the probeDespiteRegistered members probed one request at a time rather than
 // on the fan-out: each meters the host the crawl reads it from (see paced.go), and each reads

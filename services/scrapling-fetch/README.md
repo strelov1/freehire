@@ -31,6 +31,13 @@ only the service reads — no proxy credential crosses the wire. The caller's `U
 transport headers are dropped (they would undo the impersonation), and the returned headers omit
 `Content-Encoding`/`Content-Length`/`Transfer-Encoding`, because the body comes back decoded.
 
+`http` mode adds no header of its own to those of the impersonated browser. Scrapling would add
+`Referer: https://www.google.com/` to every request, and Cloudflare refuses many a request for it:
+on 2026-12-24 KariyerNet served 0 of 20 posting pages with it and 20 of 20 without, Cadremploi 0
+of 10 and 8 of 10, and of the 100 proxy exits Bayt served 4 and 28, OCC 13 and 36, Startup Jobs 8
+and 35. No other caller's pages answered differently. A source that wants a `Referer` names its own
+(HelloWork: `withReferer` in `internal/ingest/sources`).
+
 ## Browser sessions
 
 One warm session per `(host, proxy)`, reused across requests so a challenge is solved once per
@@ -85,7 +92,9 @@ curl -s 127.0.0.1:8098/fetch -H "Authorization: Bearer $TOKEN" \
 ```
 
 On host2 it runs under a systemd unit kept in `freehire-ops` (`provision/host2/`). `release.sh`
-does not build or restart it: an image bump is a manual `docker build` and unit restart.
+does not build or restart it: an image bump is a manual `docker build` and unit restart. When a
+crawler starts sending what this service stops adding (HelloWork's own `Referer`), restart only
+after the release with that crawler is live.
 
 ## Test
 

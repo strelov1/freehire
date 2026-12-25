@@ -25,18 +25,21 @@ var probedButWithheld = map[string]string{
 	// 64 of 100 such rows sampled when the probe landed were dead (~7k of ~11k), and the probe
 	// reads ~5k a day, so the marker would put them back in search for days. Grant it once the
 	// backlog is worked off and only the live tail is left unseen.
-	"arbeitnow":      "the probe's backlog is days deep",
-	"instaffo":       "the probe's backlog is days deep",
-	"remotedotcom":   "the probe's backlog is days deep",
-	"thehub":         "the probe's backlog is days deep",
-	"reed":           "the probe's backlog is days deep",
-	"arbeitsagentur": "the probe's backlog is days deep",
-	"xing":           "the probe's backlog is days deep",
-	"gradcracker":    "the probe's backlog is days deep",
-	"engage":         "the probe's backlog is days deep",
-	"betterteam":     "the probe's backlog is days deep",
-	"hellowork":      "a bounded probe must verify jobs omitted by partial landing pages",
-	"dice":           "keep the 31-day unseen window while the bounded probe samples the backlog",
+	"arbeitnow":    "the probe's backlog is days deep",
+	"instaffo":     "the probe's backlog is days deep",
+	"remotedotcom": "the probe's backlog is days deep",
+	"thehub":       "the probe's backlog is days deep",
+	"reed":         "the probe's backlog is days deep",
+	"xing":         "the probe's backlog is days deep",
+	"gradcracker":  "the probe's backlog is days deep",
+	"engage":       "the probe's backlog is days deep",
+	"betterteam":   "the probe's backlog is days deep",
+	"hellowork":    "a bounded probe must verify jobs omitted by partial landing pages",
+	"dice":         "keep the 31-day unseen window while the bounded probe samples the backlog",
+	// Expired pages piled up behind a ten-item feed, so grant the marker once they are closed.
+	"nodesk":             "the probe has not yet worked off the expired backlog",
+	"cryptocurrencyjobs": "the probe has not yet worked off the expired backlog",
+	"remotejobsfinder":   "the probe's backlog is days deep",
 }
 
 // A source this worker probes is usually one whose crawl cannot re-list every live posting, so
