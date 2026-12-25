@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/json"
-	"github.com/yuin/goldmark"
 	"golang.org/x/time/rate"
 )
 
@@ -147,20 +146,6 @@ func (j join) detail(ctx context.Context, e CompanyEntry, it joinJob) (Job, bool
 		Remote:   it.WorkplaceType == "REMOTE" || isRemote(location),
 		PostedAt: parseRFC3339(it.CreatedAt),
 	}, true
-}
-
-// markdownToHTML renders a Markdown body to HTML for providers publishing Markdown;
-// the rendered HTML is then sanitized so the stored description matches the "descriptions
-// are sanitized HTML" convention. A render error (or empty input) yields "".
-func markdownToHTML(md string) string {
-	if strings.TrimSpace(md) == "" {
-		return ""
-	}
-	var b strings.Builder
-	if err := goldmark.Convert([]byte(md), &b); err != nil {
-		return ""
-	}
-	return b.String()
 }
 
 // JoinGraphQLURL is the public candidate API the adapter and the harvest prober both read.

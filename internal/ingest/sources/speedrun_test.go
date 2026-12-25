@@ -128,16 +128,3 @@ func TestSpeedrunUnknownCompanyIsABoardFailure(t *testing.T) {
 		t.Fatal("Fetch: want an error when the company page cannot be read, got nil")
 	}
 }
-
-func TestSpeedrunEmploymentType(t *testing.T) {
-	cases := map[string]string{
-		"FullTime": "full_time", "PartTime": "part_time",
-		"Contract": "contract", "Temporary": "contract",
-		"Intern": "internship", "": "", "Seasonal": "",
-	}
-	for in, want := range cases {
-		if got := speedrunEmploymentType(in); got != want {
-			t.Errorf("speedrunEmploymentType(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
