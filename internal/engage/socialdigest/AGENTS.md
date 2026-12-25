@@ -46,11 +46,10 @@ already publishes.
   for finished on 2026-12-24, when the rollup was a day behind. A rollup holding only a stub
   reports NO data, which arrives here as `ErrNoViewData` and exits non-zero: loud once on a
   fresh host beats silent daily.
-- **The timer has to follow the rollup.** Both live in `freehire-ops`. The rollup takes hours
-  (17:00 UTC since 2026-11-04, its nginx stage alone 1h42m), so the digest runs at 21:00 UTC.
-  Run before it finishes, a day holds partial counts or only a stub: on 2026-11-05 the 13:00
-  run found nothing above the floor and exited 0, and a list published by hand during the
-  rollup led with 8 views on a day whose busiest posting was later measured at 65.
+- **The timer has to follow the rollup.** Both live in `freehire-ops`: the rollup starts at
+  17:00 UTC and the digest at 21:00 UTC. A log file is applied whole, and its day becomes
+  finished with it, so a digest that comes too early takes the day before: only a channel that
+  failed on it gets a post, and the new day's post is lost.
 - `Service.Build` / `Service.Dispatch` — assemble, then deliver. Every publisher is
   attempted even after one fails, and the failures are joined: a Discord outage must
   not cost the day everywhere, and the log should name every channel that broke.
@@ -83,8 +82,7 @@ already publishes.
   means only that the quarantine took everything above the floor. `ErrNoViewData`,
   `ErrStaleViewData` and `ErrThinViewData` (nothing clears the floor at all, which is a
   stub day) are the other thing: the pipeline is broken or behind, the run exits non-zero
-  and nothing is published. It cannot see a day the rollup has half finished: that still
-  clears the floor, which is why the timer has to follow the rollup.
+  and nothing is published.
 - **A channel with no credential is not configured**, so it is absent from the
   publisher list rather than present and disabled — the same degradation as the rest
   of this worker fleet.
