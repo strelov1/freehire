@@ -32,7 +32,7 @@ func (s *dbStore) Claim(ctx context.Context, batch, leaseSeconds int) ([]searchd
 	}
 	out := make([]searchdrain.Claimed, len(rows))
 	for i, r := range rows {
-		out[i] = searchdrain.Claimed{OutboxID: r.ID, JobID: r.JobID}
+		out[i] = searchdrain.Claimed{OutboxID: r.ID, JobID: r.JobID, ClaimedAt: r.ClaimedAt.Time}
 	}
 	return out, nil
 }
@@ -48,11 +48,17 @@ const completeChunk = 1000
 
 func (s *dbStore) Complete(ctx context.Context, entries []searchdrain.Claimed) error {
 	var kept int64
+	defer func() {
+		if kept > 0 {
+			log.Printf("search-drain: %d of %d jobs changed while their wave was in flight and stay queued", kept, len(entries))
+		}
+	}()
 	for chunk := range slices.Chunk(entries, completeChunk) {
 		var arg db.CompleteSearchOutboxParams
 		for _, e := range chunk {
 			arg.Ids = append(arg.Ids, e.OutboxID)
 			arg.JobIds = append(arg.JobIds, e.JobID)
+			arg.ClaimedAt = append(arg.ClaimedAt, pgconv.Instant(e.ClaimedAt))
 			arg.JobsUpdatedAt = append(arg.JobsUpdatedAt, pgconv.Instant(e.JobUpdatedAt))
 		}
 		n, err := s.q.CompleteSearchOutbox(ctx, arg)
@@ -60,9 +66,6 @@ func (s *dbStore) Complete(ctx context.Context, entries []searchdrain.Claimed) e
 			return err
 		}
 		kept += n
-	}
-	if kept > 0 {
-		log.Printf("search-drain: %d of %d jobs changed while their wave was in flight and stay queued", kept, len(entries))
 	}
 	return nil
 }

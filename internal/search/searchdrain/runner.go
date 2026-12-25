@@ -25,8 +25,10 @@ import (
 type Claimed struct {
 	OutboxID int64
 	JobID    int64
-	// JobUpdatedAt is the job's updated_at as the wave read it, set by that read. A removal reads no
-	// job and leaves it zero.
+	// ClaimedAt tells this claim of the entry from a later one, made once the lease ran out.
+	ClaimedAt time.Time
+	// JobUpdatedAt is the job's updated_at as the wave read it, set by that read. A removal needs
+	// neither time and leaves both zero.
 	JobUpdatedAt time.Time
 }
 
@@ -39,7 +41,8 @@ type Store interface {
 	// aborts the whole load, so the runner retries such a batch per item to isolate it.
 	Jobs(ctx context.Context, ids []int64) ([]db.Job, error)
 	// Complete deletes the outbox entries of a wave that was successfully indexed. The entry of a job
-	// that changed after the wave read it (Claimed.JobUpdatedAt) stays, free for the next claim.
+	// that changed after the wave read it (Claimed.JobUpdatedAt) stays, free for the next claim. An
+	// entry that was claimed again since (Claimed.ClaimedAt) is left to that claim.
 	Complete(ctx context.Context, entries []Claimed) error
 	// Fail records a failed attempt for one entry; it reports whether it dead-lettered.
 	Fail(ctx context.Context, outboxID int64, errMsg string, maxAttempts int) (deadLettered bool, err error)

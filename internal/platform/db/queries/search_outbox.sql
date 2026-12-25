@@ -76,41 +76,42 @@ UPDATE search_outbox o
 SET claimed_at = now()
 FROM claimable c
 WHERE o.job_id = c.job_id
-RETURNING o.id, o.job_id;
+RETURNING o.id, o.job_id, o.claimed_at;
 
 -- name: CompleteSearchOutbox :one
--- End a wave whose documents are indexed: delete its entries, except those of jobs that changed
--- after the wave read them, and count these. The arrays run in parallel: the claimed entry, its job,
--- and that job's updated_at as the wave read it.
+-- End a wave whose documents are indexed: delete the entries of jobs that are as the wave read them,
+-- free the others for the next claim, and count these. The arrays run in parallel: the claimed entry,
+-- its job, the time of the claim, and the job's updated_at as the wave read it.
 --
--- Such a change is not in the document, and only the entry the wave holds can still bring it to
--- search: a writer that queues with DO NOTHING (EnqueueSearchOutbox, the dedup passes) meets that
--- entry and leaves it as it is. So its write has to stamp updated_at. A writer that re-stamps an
--- entry gives it a new id, which is why the entries are looked up by job. Before this check 10 to 20
--- searchable postings of every 40,000 kept an old document until they changed again (2026-12-25).
+-- A change made after that read is not in the document, and only the entry the wave holds can still
+-- bring it to search: a writer that queues with DO NOTHING (EnqueueSearchOutbox, the dedup passes)
+-- meets that entry and leaves it as it is. So its write has to stamp updated_at. A writer that
+-- re-stamps an entry gives it a new id, which is why the entries are looked up by job. Before this
+-- check 10 to 20 searchable postings of every 40,000 kept an old document until they changed again
+-- (2026-12-25).
 --
--- A kept entry is free for the next claim at once. One whose job no claim would take any more
--- (closed, a copy) goes with the rest.
+-- A job that closed or became a copy has changed too. No claim takes its entry, but a job that is
+-- reopened a moment later counts on it (ReopenEmployerJob), and DeleteIneligibleSearchOutbox drops the
+-- rest. An entry claimed again after this wave's lease ran out belongs to that claim.
 WITH wave AS (
     SELECT unnest(sqlc.arg(ids)::bigint[]) AS id,
            unnest(sqlc.arg(job_ids)::bigint[]) AS job_id,
+           unnest(sqlc.arg(claimed_at)::timestamptz[]) AS claimed_at,
            unnest(sqlc.arg(jobs_updated_at)::timestamptz[]) AS job_updated_at
 ), entries AS MATERIALIZED (
-    SELECT o.id,
-           (o.id <> w.id OR j.updated_at <> w.job_updated_at)
-               AND j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private AS keep
+    SELECT o.id, w.claimed_at, (o.id <> w.id OR j.updated_at <> w.job_updated_at) AS changed
     FROM wave w
     JOIN search_outbox o ON o.job_id = w.job_id
     JOIN jobs j ON j.id = w.job_id
 ), completed AS (
     DELETE FROM search_outbox o
     USING entries e
-    WHERE o.id = e.id AND NOT e.keep
+    WHERE o.id = e.id AND o.claimed_at = e.claimed_at AND NOT e.changed
 ), kept AS (
     UPDATE search_outbox o
     SET claimed_at = NULL
     FROM entries e
-    WHERE o.id = e.id AND e.keep
+    WHERE o.id = e.id AND o.claimed_at = e.claimed_at AND e.changed
     RETURNING 1
 )
 SELECT count(*)::bigint AS kept FROM kept;

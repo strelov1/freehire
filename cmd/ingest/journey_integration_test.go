@@ -337,7 +337,7 @@ func (s journeyDrainStore) Claim(ctx context.Context, batch, lease int) ([]searc
 	rows, err := s.q.ClaimSearchOutboxBatch(ctx, db.ClaimSearchOutboxBatchParams{LeaseSeconds: int32(lease), BatchSize: int32(batch)}) //nolint:gosec // the test's own small RunOptions
 	out := make([]searchdrain.Claimed, len(rows))
 	for i, r := range rows {
-		out[i] = searchdrain.Claimed{OutboxID: r.ID, JobID: r.JobID}
+		out[i] = searchdrain.Claimed{OutboxID: r.ID, JobID: r.JobID, ClaimedAt: r.ClaimedAt.Time}
 	}
 	return out, err
 }
@@ -351,6 +351,7 @@ func (s journeyDrainStore) Complete(ctx context.Context, entries []searchdrain.C
 	for _, e := range entries {
 		arg.Ids = append(arg.Ids, e.OutboxID)
 		arg.JobIds = append(arg.JobIds, e.JobID)
+		arg.ClaimedAt = append(arg.ClaimedAt, pgconv.Instant(e.ClaimedAt))
 		arg.JobsUpdatedAt = append(arg.JobsUpdatedAt, pgconv.Instant(e.JobUpdatedAt))
 	}
 	_, err := s.q.CompleteSearchOutbox(ctx, arg)

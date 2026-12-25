@@ -43,7 +43,7 @@ UPDATE search_outbox o
 SET claimed_at = now()
 FROM claimable c
 WHERE o.job_id = c.job_id
-RETURNING o.id, o.job_id
+RETURNING o.id, o.job_id, o.claimed_at
 `
 
 type ClaimSearchOutboxBatchParams struct {
@@ -52,8 +52,9 @@ type ClaimSearchOutboxBatchParams struct {
 }
 
 type ClaimSearchOutboxBatchRow struct {
-	ID    int64 `json:"id"`
-	JobID int64 `json:"job_id"`
+	ID        int64              `json:"id"`
+	JobID     int64              `json:"job_id"`
+	ClaimedAt pgtype.Timestamptz `json:"claimed_at"`
 }
 
 // Claim a batch of live, unleased entries for OPEN canonical jobs, freshest job
@@ -94,7 +95,7 @@ func (q *Queries) ClaimSearchOutboxBatch(ctx context.Context, arg ClaimSearchOut
 	items := []ClaimSearchOutboxBatchRow{}
 	for rows.Next() {
 		var i ClaimSearchOutboxBatchRow
-		if err := rows.Scan(&i.ID, &i.JobID); err != nil {
+		if err := rows.Scan(&i.ID, &i.JobID, &i.ClaimedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -109,23 +110,22 @@ const completeSearchOutbox = `-- name: CompleteSearchOutbox :one
 WITH wave AS (
     SELECT unnest($1::bigint[]) AS id,
            unnest($2::bigint[]) AS job_id,
-           unnest($3::timestamptz[]) AS job_updated_at
+           unnest($3::timestamptz[]) AS claimed_at,
+           unnest($4::timestamptz[]) AS job_updated_at
 ), entries AS MATERIALIZED (
-    SELECT o.id,
-           (o.id <> w.id OR j.updated_at <> w.job_updated_at)
-               AND j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private AS keep
+    SELECT o.id, w.claimed_at, (o.id <> w.id OR j.updated_at <> w.job_updated_at) AS changed
     FROM wave w
     JOIN search_outbox o ON o.job_id = w.job_id
     JOIN jobs j ON j.id = w.job_id
 ), completed AS (
     DELETE FROM search_outbox o
     USING entries e
-    WHERE o.id = e.id AND NOT e.keep
+    WHERE o.id = e.id AND o.claimed_at = e.claimed_at AND NOT e.changed
 ), kept AS (
     UPDATE search_outbox o
     SET claimed_at = NULL
     FROM entries e
-    WHERE o.id = e.id AND e.keep
+    WHERE o.id = e.id AND o.claimed_at = e.claimed_at AND e.changed
     RETURNING 1
 )
 SELECT count(*)::bigint AS kept FROM kept
@@ -134,23 +134,31 @@ SELECT count(*)::bigint AS kept FROM kept
 type CompleteSearchOutboxParams struct {
 	Ids           []int64              `json:"ids"`
 	JobIds        []int64              `json:"job_ids"`
+	ClaimedAt     []pgtype.Timestamptz `json:"claimed_at"`
 	JobsUpdatedAt []pgtype.Timestamptz `json:"jobs_updated_at"`
 }
 
-// End a wave whose documents are indexed: delete its entries, except those of jobs that changed
-// after the wave read them, and count these. The arrays run in parallel: the claimed entry, its job,
-// and that job's updated_at as the wave read it.
+// End a wave whose documents are indexed: delete the entries of jobs that are as the wave read them,
+// free the others for the next claim, and count these. The arrays run in parallel: the claimed entry,
+// its job, the time of the claim, and the job's updated_at as the wave read it.
 //
-// Such a change is not in the document, and only the entry the wave holds can still bring it to
-// search: a writer that queues with DO NOTHING (EnqueueSearchOutbox, the dedup passes) meets that
-// entry and leaves it as it is. So its write has to stamp updated_at. A writer that re-stamps an
-// entry gives it a new id, which is why the entries are looked up by job. Before this check 10 to 20
-// searchable postings of every 40,000 kept an old document until they changed again (2026-12-25).
+// A change made after that read is not in the document, and only the entry the wave holds can still
+// bring it to search: a writer that queues with DO NOTHING (EnqueueSearchOutbox, the dedup passes)
+// meets that entry and leaves it as it is. So its write has to stamp updated_at. A writer that
+// re-stamps an entry gives it a new id, which is why the entries are looked up by job. Before this
+// check 10 to 20 searchable postings of every 40,000 kept an old document until they changed again
+// (2026-12-25).
 //
-// A kept entry is free for the next claim at once. One whose job no claim would take any more
-// (closed, a copy) goes with the rest.
+// A job that closed or became a copy has changed too. No claim takes its entry, but a job that is
+// reopened a moment later counts on it (ReopenEmployerJob), and DeleteIneligibleSearchOutbox drops the
+// rest. An entry claimed again after this wave's lease ran out belongs to that claim.
 func (q *Queries) CompleteSearchOutbox(ctx context.Context, arg CompleteSearchOutboxParams) (int64, error) {
-	row := q.db.QueryRow(ctx, completeSearchOutbox, arg.Ids, arg.JobIds, arg.JobsUpdatedAt)
+	row := q.db.QueryRow(ctx, completeSearchOutbox,
+		arg.Ids,
+		arg.JobIds,
+		arg.ClaimedAt,
+		arg.JobsUpdatedAt,
+	)
 	var kept int64
 	err := row.Scan(&kept)
 	return kept, err
