@@ -6,6 +6,7 @@ import (
 	"log"
 	"sync"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/ingest/applyform"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/job"
@@ -81,12 +82,31 @@ func (r Runner) fetchBoard(ctx context.Context, e sources.CompanyEntry, src sour
 		return false
 	}
 	if cg, ok := src.(sources.CoverageGated); ok {
-		gate := sources.DetailGate{Covered: func([]string) map[string]bool { return nil }}
+		gate := sources.DetailGate{Covered: r.refusedCompanies(e.Provider)}
 		jobs, err := cg.FetchNewGated(ctx, e, seen, gate)
 		return fetchedBoard{jobs: jobs, deferred: deferredAny(jobs), seenUnknown: seenUnknown}, err
 	}
 	jobs, err := hs.FetchNew(ctx, e, seen)
 	return fetchedBoard{jobs: jobs, deferred: deferredAny(jobs), seenUnknown: seenUnknown}, err
+}
+
+// refusedCompanies answers DetailGate.Covered: which of the listed employers the Store will not
+// write. A name that reaches its blocked slug only through the alias registry is not recognised
+// here: its pages are read, and the write refuses them.
+func (r Runner) refusedCompanies(source string) func(companies []string) map[string]bool {
+	return func(companies []string) map[string]bool {
+		b, ok := r.Store.(CompanyBlocker)
+		if !ok {
+			return nil
+		}
+		refused := map[string]bool{}
+		for _, company := range companies {
+			if b.BlocksCompany(source, normalize.CompanySlug(company)) {
+				refused[company] = true
+			}
+		}
+		return refused
+	}
 }
 
 // seenScope is the board argument of the seen-set lookup: the namespace the provider's rows are

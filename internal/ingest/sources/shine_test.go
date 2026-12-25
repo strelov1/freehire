@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"golang.org/x/net/html"
 )
@@ -19,6 +21,7 @@ import (
 // trimmed to its JobPosting. A posting with no page fixture answers 404, as a gone posting does.
 type shineFake struct {
 	pageErr error
+	sitemap string // replaces the job sitemap's fixture
 
 	mu    sync.Mutex
 	xmls  []string
@@ -43,6 +46,9 @@ func (f *shineFake) GetXML(_ context.Context, u string, v any) error {
 	if err != nil {
 		return err
 	}
+	if f.sitemap != "" && u != shineSitemapIndex {
+		raw = []byte(f.sitemap)
+	}
 	return xml.Unmarshal(raw, v)
 }
 
@@ -63,10 +69,24 @@ func (f *shineFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
 	return html.Parse(strings.NewReader(string(raw)))
 }
 
+// newTestShine runs on the day the fixtures were fetched, when all five postings were fresh.
 func newTestShine(f *shineFake) shine {
 	s := NewShine(f).(shine)
 	s.limiter = noWait{}
+	s.now = func() time.Time { return time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC) }
 	return s
+}
+
+// shineTurn is the start of the run, from day on, in which the rotation reads id's page.
+func shineTurn(t *testing.T, id int64, day time.Time) time.Time {
+	t.Helper()
+	for at := day; at.Before(day.Add(shineRotation)); at = at.Add(shineRunEvery) {
+		if (shinePosting{id: id}).due(at) {
+			return at
+		}
+	}
+	t.Fatalf("posting %d has no turn within the rotation", id)
+	return time.Time{}
 }
 
 func TestShineHydratesNewPostingsNewestFirst(t *testing.T) {
@@ -108,6 +128,147 @@ func TestShineHydratesNewPostingsNewestFirst(t *testing.T) {
 	}
 	if j.SalaryMin != nil {
 		t.Errorf("a posting with no baseSalary got one: %v", *j.SalaryMin)
+	}
+}
+
+// The sitemaps go on naming a posting that is over (freehire#5881). Past the longest validity its
+// stored row is closed by the deadline the listing implies, without reading a page, and a posting
+// the catalogue lacks is not read at all.
+func TestShineClosesPostingsPastTheirValidity(t *testing.T) {
+	const stored = "19825107" // listed as posted on 2026-10-15
+	lastDay := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
+	after := func(days int) time.Time { return lastDay.AddDate(0, 0, days) }
+	for _, tc := range []struct {
+		name string
+		now  time.Time
+		want bool
+	}{
+		{"on its last day", lastDay, false},
+		{"the day after", after(1), true},
+		{"until the seen-set names closed rows again", after(shineRecheckDays), true},
+		{"later", after(shineRecheckDays + 1), false},
+		{"later, in its turn", shineTurn(t, 19825107, after(shineRecheckDays+1)), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &shineFake{}
+			s := newTestShine(f)
+			s.now = func() time.Time { return tc.now }
+			jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(id string) bool { return id == stored })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(f.pages) != 0 {
+				t.Errorf("read %v, want no page", f.pages)
+			}
+			closed := len(jobs) == 1 && jobs[0].ExternalID == stored && jobs[0].SeenRefresh &&
+				jobs[0].ApplicationDeadline != nil && jobs[0].ApplicationDeadline.Equal(lastDay)
+			if closed != tc.want {
+				t.Errorf("jobs = %+v, want the row closed: %v", jobs, tc.want)
+			}
+		})
+	}
+}
+
+// A posting may be over long before the longest validity, and only its page says so: a stored
+// posting's page is read again once per rotation.
+func TestShineRereadsStoredPostingsInTurn(t *testing.T) {
+	const gone = "19825107"
+	for _, id := range []string{shinePageID, gone} {
+		t.Run(id, func(t *testing.T) {
+			n, _ := strconv.ParseInt(id, 10, 64)
+			turn := shineTurn(t, n, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC))
+			f := &shineFake{}
+			s := newTestShine(f)
+			read := func(at time.Time) Job {
+				t.Helper()
+				f.pages = nil
+				s.now = func() time.Time { return at }
+				jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return true })
+				if err != nil {
+					t.Fatal(err)
+				}
+				i := slices.IndexFunc(jobs, func(j Job) bool { return j.ExternalID == id })
+				if len(jobs) != 5 || i < 0 {
+					t.Fatalf("jobs = %+v, want all five stored postings", jobs)
+				}
+				return jobs[i]
+			}
+			readPage := func() bool {
+				return slices.ContainsFunc(f.pages, func(u string) bool { return strings.HasSuffix(u, "/"+id) })
+			}
+
+			j := read(turn)
+			if !readPage() || j.ApplicationDeadline == nil {
+				t.Fatalf("pages %v, job %+v, want the page read and a deadline", f.pages, j)
+			}
+			day := j.ApplicationDeadline.Format(time.DateOnly)
+			switch id {
+			case shinePageID:
+				if j.SeenRefresh || day != "2026-11-01" || j.Description == "" {
+					t.Errorf("job = %+v, want the page's posting with its validThrough", j)
+				}
+			case gone:
+				if !j.SeenRefresh || day != turn.AddDate(0, 0, -1).Format(time.DateOnly) {
+					t.Errorf("job = %+v, want a refresh that closes the row", j)
+				}
+			}
+
+			if j := read(turn.Add(shineRunEvery)); readPage() || !j.SeenRefresh || j.ApplicationDeadline != nil {
+				t.Errorf("next run: pages %v, job %+v, want a plain refresh", f.pages, j)
+			}
+		})
+	}
+}
+
+// The seen-set leaves a closed row out for two weeks after its deadline, so a posting that is over
+// looks new. Reading it on every run would leave no budget for the rotation.
+func TestShineReadsOldUnstoredPostingsInTurn(t *testing.T) {
+	const id = 19825107 // listed as posted on 2026-10-15
+	turn := shineTurn(t, id, time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC))
+	for _, tc := range []struct {
+		at   time.Time
+		want bool
+	}{{turn, true}, {turn.Add(shineRunEvery), false}} {
+		f := &shineFake{}
+		s := newTestShine(f)
+		s.now = func() time.Time { return tc.at }
+		if _, err := s.Fetch(context.Background(), CompanyEntry{}); err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.ContainsFunc(f.pages, func(u string) bool { return strings.HasSuffix(u, "/19825107") }); got != tc.want {
+			t.Errorf("at %s read %v, want the old posting read: %v", tc.at, f.pages, tc.want)
+		}
+	}
+}
+
+// When every page answers 404 the site has changed. Closing rows on that would empty the source.
+// One page that still answers says it has not.
+func TestShineFailsWhenEveryPageIsGone(t *testing.T) {
+	for _, tc := range []struct {
+		gone    int
+		live    bool
+		wantErr bool
+	}{
+		{shineAllGone - 1, false, false},
+		{shineAllGone, false, true},
+		{shineAllGone, true, false},
+	} {
+		var b strings.Builder
+		b.WriteString("<urlset>")
+		entry := func(id string) {
+			fmt.Fprintf(&b, "<url><loc>https://www.shine.com/jobs/a/b/%s</loc><lastmod>2026-10-24T10:00:00+05:30</lastmod></url>", id)
+		}
+		for i := range tc.gone {
+			entry(strconv.Itoa(19900000 + i))
+		}
+		if tc.live {
+			entry(shinePageID)
+		}
+		b.WriteString("</urlset>")
+		_, err := newTestShine(&shineFake{sitemap: b.String()}).Fetch(context.Background(), CompanyEntry{})
+		if (err != nil) != tc.wantErr {
+			t.Errorf("%d gone pages, a live one %v: err = %v, want an error: %v", tc.gone, tc.live, err, tc.wantErr)
+		}
 	}
 }
 
