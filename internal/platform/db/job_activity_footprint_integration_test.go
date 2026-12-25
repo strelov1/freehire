@@ -165,11 +165,12 @@ func TestTouchOfAnExpiredPostingWritesNoNewVersion(t *testing.T) {
 		return f
 	}
 
-	closed := touch(daysAgo(1))
+	yesterday := daysAgo(1)
+	closed := touch(yesterday)
 	if got := touch(pgtype.Date{}); got != closed {
 		t.Errorf("a touch with no deadline rewrote the row: %+v -> %+v", closed, got)
 	}
-	if got := touch(daysAgo(1)); got != closed {
+	if got := touch(yesterday); got != closed {
 		t.Errorf("a touch with the stored deadline rewrote the row: %+v -> %+v", closed, got)
 	}
 	if got := touch(daysAgo(2)); got == closed {
