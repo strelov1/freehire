@@ -68,7 +68,7 @@ const (
 // sitemap still names some closed postings; jobtech is never swept, it closes from its
 // change feed, and a removal missed inside the feed's 72h window is never resent;
 // remotejobsfinder's sitemap is gone, so its crawl fails and is never swept.
-var probeDespiteRegistered = []string{"himalayas", "echojobs", "jobicy", "remoteok", "hh", "empregos", "djinni", "4dayweek", "torre", "arbeitnow", "jobtech", "instaffo", "remotedotcom", "thehub", "reed", "arbeitsagentur", "xing", "gradcracker", "engage", "betterteam", "linkedin", "hellowork", "dice", "cerulean", "nodesk", "cryptocurrencyjobs", "remotejobsfinder"}
+var probeDespiteRegistered = []string{"himalayas", "echojobs", "jobicy", "remoteok", "hh", "empregos", "djinni", "4dayweek", "torre", "arbeitnow", "jobtech", "instaffo", "remotedotcom", "thehub", "reed", "xing", "gradcracker", "engage", "betterteam", "linkedin", "hellowork", "dice", "cerulean", "nodesk", "cryptocurrencyjobs", "remotejobsfinder"}
 
 // probeDespiteRegisteredGET is the probeDespiteRegistered subset verified by the plain
 // GET-then-Classify probe. Every other member needs its own evidence path, decided case by
