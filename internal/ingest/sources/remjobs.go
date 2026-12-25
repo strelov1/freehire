@@ -27,7 +27,7 @@ func (remJobs) SweepGrace() time.Duration { return 14 * 24 * time.Hour }
 
 func (s remJobs) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	var jobs []Job
-	seen := make(map[string]bool)
+	listed := make(map[string]int) // the posting's index in jobs
 	for _, path := range []string{
 		"/jobs/remote",
 		"/jobs/remote/worldwide",
@@ -46,9 +46,11 @@ func (s remJobs) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 			return nil, fmt.Errorf("remjobs %s: no readable vacancy cards", path)
 		}
 		for _, job := range page {
-			if !seen[job.ExternalID] {
+			if i, ok := listed[job.ExternalID]; !ok {
+				listed[job.ExternalID] = len(jobs)
 				jobs = append(jobs, job)
-				seen[job.ExternalID] = true
+			} else if jobs[i].Unreadable {
+				jobs[i] = job // the hubs overlap, and this one may show the card whole
 			}
 		}
 	}

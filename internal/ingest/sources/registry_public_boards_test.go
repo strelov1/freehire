@@ -74,8 +74,8 @@ func TestPublicBoardParsers(t *testing.T) {
 			<p><span>` + place + `<span><svg></svg><time dateTime="2026-01-01T13:00:00Z">today</time></span></span></p>
 			</li>`
 		}
-		root := publicBoardHTML(t, `<ul>`+
-			card(path, `<span title="Remote, Worldwide"><svg></svg><span>Remote, Worldwide</span></span>`)+
+		const place = `<span title="Remote, Worldwide"><svg></svg><span>Remote, Worldwide</span></span>`
+		root := publicBoardHTML(t, `<ul>`+card(path, place)+
 			card("/job/example/unplaced-0000000000000002", "Remote")+`</ul>`)
 		jobs := parseRemJobs(root)
 		if len(jobs) != 2 || !jobs[1].Unreadable || jobs[1].ExternalID != "0000000000000002" {
@@ -91,6 +91,14 @@ func TestPublicBoardParsers(t *testing.T) {
 		hub := (&routedHTTP{}).route("/jobs/remote", `<ul>`+card(path, "Remote")+`</ul>`)
 		if jobs, err := (remJobs{http: hub}).Fetch(context.Background(), CompanyEntry{}); err == nil {
 			t.Fatalf("a hub with no readable card: got %+v and no error", jobs)
+		}
+
+		hubs := (&routedHTTP{}).
+			route("/jobs/remote/worldwide", `<ul>`+card(path, place)+`</ul>`).
+			route("/jobs/remote", `<ul>`+card(path, "Remote")+card("/job/example/placed-0000000000000003", place)+`</ul>`)
+		jobs, err := (remJobs{http: hubs}).Fetch(context.Background(), CompanyEntry{})
+		if err != nil || len(jobs) != 2 || jobs[0].Unreadable || jobs[0].Location != "Remote, Worldwide" {
+			t.Fatalf("a card one hub shows without a place and the next shows whole: got %+v, %v", jobs, err)
 		}
 	})
 }

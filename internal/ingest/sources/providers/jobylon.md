@@ -13,6 +13,7 @@ careers site (HEMA, WE Fashion, Dirk, Philadelphia). All ten sampled postings of
 live and carried no such mark.
 
 **A closed posting answers 200** with `noindex, nofollow` and no JobPosting, so a listed page with
-that mark is dropped like a 404. Any other page that could not be read leaves the posting's identity
-in the crawl: closing by source must not take a posting the sitemap still names. For the same reason
-every jobs sitemap of the index is read, and one that fails or is empty fails the run.
+that mark is dropped like a 404. Only a new posting's page is read, so a stored one stays open until
+the sitemap drops it. Any other page that could not be read leaves the posting's identity in the
+crawl: closing by source must not take a posting the sitemap still names. For the same reason every
+jobs sitemap of the index is read, and one that fails or is empty fails the run.
