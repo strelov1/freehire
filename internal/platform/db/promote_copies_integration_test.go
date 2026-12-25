@@ -151,7 +151,7 @@ func TestPromoteCopies_ALoneCopyIsQueuedForSearch(t *testing.T) {
 	}
 }
 
-// A drain that claimed the copy's entry and then read it as a copy takes it out of the index and deletes
+// A drain that claimed the copy's entry and then read it as a copy takes it out of the index and completes
 // the entry it claimed. The promotion that came in between has to stay queued.
 func TestPromoteCopies_ADrainInFlightDoesNotAcknowledgeThePromotion(t *testing.T) {
 	pool, q := promotable(t, "original", "copy")
@@ -169,9 +169,7 @@ func TestPromoteCopies_ADrainInFlightDoesNotAcknowledgeThePromotion(t *testing.T
 	closeFor(t, pool, "original", "unseen")
 
 	assertPromoted(t, q, 1, 1)
-	if err := q.DeleteSearchOutboxEntries(ctx, []int64{claimed[0].ID}); err != nil {
-		t.Fatalf("acknowledge: %v", err)
-	}
+	completeSearchEntry(t, q, claimed[0].ID, id)
 	if !queued(t, pool, "search_outbox")[id] {
 		t.Error("the promoted copy is no longer queued for search")
 	}
