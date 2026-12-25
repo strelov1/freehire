@@ -109,7 +109,8 @@ widening, disjunctive facets) SHALL run unchanged for both engines.
 
 `search-drain` SHALL apply every document upsert, close, duplicate mark and delete to facetd from
 the same batch it sends to Meilisearch. A failed facetd write SHALL NOT fail or delay the Meilisearch
-write, and SHALL be retried so facetd converges.
+write, and SHALL be retried so facetd converges. A change made to Meilisearch documents by filter
+rather than by job SHALL be sent to facetd as the same filter and value.
 
 #### Scenario: An upsert reaches both engines
 

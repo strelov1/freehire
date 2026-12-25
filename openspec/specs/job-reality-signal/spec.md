@@ -73,6 +73,10 @@ The system SHALL serve the reality class as a top-level job-view field and index
 - **WHEN** the reality dictionary or thresholds change
 - **THEN** `make reindex` recomputes the class at index time on existing jobs (the class is computed at index, not stored, so no `backfill-derive` step is needed for it)
 
+#### Scenario: A posting outgrows the fresh window
+- **WHEN** an indexed `fresh` posting passes the end of the fresh window and nothing else about it changes
+- **THEN** the next marker-only `reindex` run marks its document `stale` in place in both search engines, without queuing the posting for `search-drain`
+
 ### Requirement: The job view surfaces facts-backed evidence, not a bare verdict
 The system SHALL accompany a non-`fresh` classification with the observable facts that produced it — age in days, repost count, and mass-posting count — so the UI states facts ("open 240 days · reposted 6×") rather than an unsupported accusation.
 

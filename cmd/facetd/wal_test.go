@@ -30,7 +30,8 @@ func recover_(t *testing.T, snap string) (*Server, http.Handler) {
 func TestWALReplayAfterCrash(t *testing.T) {
 	snap := filepath.Join(t.TempDir(), "idx.snap")
 	_, h := loaded(t, snap, doc(1, "a"), doc(2, "a"))
-	for _, body := range []string{upsert(3, 4), `{"close":[1]}`, `{"delete":[2]}`} {
+	for _, body := range []string{upsert(3, 4), `{"close":[1]}`, `{"delete":[2]}`,
+		`{"assign":[{"filter":"id = 3","attr":"source","value":"relabelled"}]}`} {
 		if c, out := call(t, h, "POST", "/write", body); c != 200 {
 			t.Fatalf("write %s: %d %v", body, c, out)
 		}
@@ -40,8 +41,11 @@ func TestWALReplayAfterCrash(t *testing.T) {
 	if got := total(t, h2, "null"); got != want {
 		t.Fatalf("after replay total = %v, want %v", got, want)
 	}
-	if got := total(t, h2, `"source = w"`); got != 2 {
-		t.Fatalf("replayed upserts = %v, want 2", got)
+	if got := total(t, h2, `"source = w"`); got != 1 {
+		t.Fatalf("replayed upserts left as they came = %v, want 1", got)
+	}
+	if got := total(t, h2, `"source = relabelled"`); got != 1 {
+		t.Fatalf("replayed assignment = %v, want 1", got)
 	}
 }
 

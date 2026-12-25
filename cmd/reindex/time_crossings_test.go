@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/search/search"
 )
 
 type crossingsFake struct {
@@ -127,4 +129,51 @@ func TestEnqueueTimeCrossings(t *testing.T) {
 			t.Fatal("want an error and no enqueue")
 		}
 	})
+}
+
+type expirerFake struct {
+	at  []time.Time
+	err error
+}
+
+func (f *expirerFake) ExpireFresh(_ context.Context, now time.Time) (int64, error) {
+	f.at = append(f.at, now)
+	return 7, f.err
+}
+
+type facetdFake struct {
+	writes []search.FacetdWrite
+	err    error
+}
+
+func (f *facetdFake) Write(_ context.Context, w search.FacetdWrite) error {
+	f.writes = append(f.writes, w)
+	return f.err
+}
+
+// A failure of one engine must not cost the other its edit, and neither may pass for success.
+func TestExpireFreshTellsBothEngines(t *testing.T) {
+	now := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
+	down := errors.New("engine down")
+	for name, tc := range map[string]struct {
+		meiliErr, facetdErr error
+		want                error
+	}{
+		"both up":     {},
+		"meili down":  {meiliErr: down, want: down},
+		"facetd down": {facetdErr: down, want: down},
+	} {
+		t.Run(name, func(t *testing.T) {
+			meili, facetd := &expirerFake{err: tc.meiliErr}, &facetdFake{err: tc.facetdErr}
+			if err := expireFresh(context.Background(), meili, facetd, now); !errors.Is(err, tc.want) {
+				t.Errorf("err = %v, want %v", err, tc.want)
+			}
+			if len(meili.at) != 1 || !meili.at[0].Equal(now) {
+				t.Errorf("meilisearch asked at %v, want once at %v", meili.at, now)
+			}
+			if len(facetd.writes) != 1 || !reflect.DeepEqual(facetd.writes[0], search.FreshExpiry(now)) {
+				t.Errorf("facetd got %+v, want one %+v", facetd.writes, search.FreshExpiry(now))
+			}
+		})
+	}
 }
