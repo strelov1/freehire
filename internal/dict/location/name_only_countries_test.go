@@ -112,8 +112,9 @@ func TestCallersCountryNamesTheTown(t *testing.T) {
 		t.Errorf(`ParseIn("Liberia", lr) countries = %v, want [lr]`, g.Countries)
 	}
 	// The line states its own country, so the caller's is not asked.
-	if g := ParseIn("Jamaica, US", []string{"jm"}); !reflect.DeepEqual(g.Countries, []string{"us"}) {
-		t.Errorf(`ParseIn("Jamaica, US", jm) countries = %v, want [us]`, g.Countries)
+	queens := ParseIn("Jamaica, US", []string{"jm"})
+	if !reflect.DeepEqual(queens.Countries, []string{"us"}) || !reflect.DeepEqual(queens.Cities, []string{"Jamaica"}) {
+		t.Errorf(`ParseIn("Jamaica, US", jm) = %v %v, want the town in Queens`, queens.Countries, queens.Cities)
 	}
 }
 

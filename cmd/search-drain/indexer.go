@@ -50,17 +50,24 @@ func (ix searchIndexer) IndexBatch(ctx context.Context, jobs []db.Job) (searchdr
 	if err != nil {
 		return nil, err
 	}
-	index := ix.client.Async()
-	if err := index.IndexJobs(ctx, docs); err != nil {
-		return nil, err
-	}
 	// A withheld job may still have a document from before search withheld it. It is marked closed,
 	// because a deletion task costs minutes on this index whatever it is given. Not through
 	// search_delete_outbox: that queue treats an open canonical job as reopened and puts it
 	// straight back on this one.
+	//
+	// The marks go before the documents: an idle engine starts on the first task at once, the marks
+	// take it 16-31 s and all parts of a wave arrive within 4 s, so it merges those into one pass
+	// over the index. With the documents first, part one had a pass of its own, which cost the first
+	// wave of a run 18-24 minutes (2026-12-25). Refused marks do not hold the documents back: search
+	// gets them now, and the wave is retried whole.
 	hide := ix.client.Async()
-	if err := hide.CloseJobs(ctx, withheld); err != nil {
-		return nil, hideErr(err)
+	refused := hide.CloseJobs(ctx, withheld)
+	index := ix.client.Async()
+	if err := index.IndexJobs(ctx, docs); err != nil {
+		return nil, err
+	}
+	if refused != nil {
+		return nil, hideErr(refused)
 	}
 	return func(ctx context.Context) error {
 		if err := index.Wait(ctx); err != nil {
