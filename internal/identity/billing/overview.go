@@ -104,14 +104,15 @@ func (s *Service) overviewFor(ctx context.Context, customer string) (Overview, e
 	return out, nil
 }
 
-// priceOf reads what this subscription actually charges, including a price we no longer
-// sell. It errors rather than returning zeroes when no price resolves, since zero renders as
-// "free". The tier list only sets the order tried: during an upgrade one subscription can
-// carry an item from each tier, and the amount must match the tier shown.
+// priceOf reads what this subscription actually charges, in the currency it is billed in and
+// including a price we no longer sell. It errors rather than returning zeroes when no price
+// resolves, since zero renders as "free". The tier list only sets the order tried: during an
+// upgrade one subscription can carry an item from each tier, and the amount must match the
+// tier shown.
 func (s *Service) priceOf(ctx context.Context, sub subscription, tierPrices []string) (int64, string, string, error) {
 	var lastErr error
 	for _, id := range tierFirst(sub.PriceIDs, tierPrices) {
-		p, err := s.client.price(ctx, id)
+		p, err := s.client.priceIn(ctx, id, sub.Currency)
 		if err == nil {
 			return p.AmountCents, p.Currency, p.Interval, nil
 		}
