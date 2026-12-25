@@ -255,7 +255,7 @@ func avatureSearchWalk(ctx context.Context, c avatureHTTP, pageURL string, other
 		if known == 0 && avatureFirstGone(ctx, c, entries) {
 			return nil, false, errAvatureListsClosed
 		}
-		next, err := base.Parse(elementAttr(root, "a", "paginationNextLink", "href"))
+		next, err := base.Parse(ElementAttr(root, "a", "paginationNextLink", "href"))
 		if err != nil {
 			return nil, false, fmt.Errorf("%w: page %s: next link: %w", errAvatureSearch, pageURL, err)
 		}
