@@ -5,25 +5,19 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/application/viewlog"
-	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// chunkFixture seeds six jobs and one rotated log over two days, and returns the jobs and
-// the per-job figures a single transaction applying the whole file would leave. Job i has
-// i page visitors and one API visitor on the first day, so `uniques` (i+1) and
-// `page_uniques` (i) differ on every row — a write that conflated the two columns cannot
-// pass. Jobs 2 and 4 are seen on a second day too, so a job spans two batch rows and a
-// chunk boundary can fall between them.
+// chunkFixture seeds six jobs and one rotated log over two days, and returns the jobs with the
+// figures the log should leave. Job i has i page visitors and one API visitor on the first day, so
+// `uniques` (i+1) and `page_uniques` (i) differ on every row: a write that conflated the two
+// columns cannot pass. Jobs 2 and 4 are seen on a second day too, so a job spans two rows and a
+// chunk boundary can fall between them. 29 views in all: 27 on the first day, 2 on the second.
 type chunkWant struct{ uniques, page, viewCount int32 }
 
 func chunkFixture(t *testing.T, pool *pgxpool.Pool) ([]viewlog.LogFile, []int64, []chunkWant) {
@@ -81,31 +75,25 @@ func withChunkRows(t *testing.T, n int) {
 	t.Cleanup(func() { applyChunkRows = prev })
 }
 
-// Committing in chunks must leave exactly what one transaction over the whole file did.
-func TestProcessChunkedMatchesOneTransaction(t *testing.T) {
+// The first chunk boundary falls between the two days of job 2.
+func TestProcessAppliesAFileInChunks(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	withChunkRows(t, 3) // 8 batch rows -> chunks of 3, 3, 2
+	withChunkRows(t, 2)
 
 	files, ids, want := chunkFixture(t, pool)
 	nFiles, nViews, err := process(ctx, pool, files)
 	if err != nil {
 		t.Fatalf("process: %v", err)
 	}
-	if nFiles != 1 || nViews != 29 { // sum(i+1) for i=1..6 = 27, plus 2 second-day views
+	if nFiles != 1 || nViews != 29 {
 		t.Errorf("got %d files / %d views, want 1 / 29", nFiles, nViews)
-	}
-	checkChunkTotals(t, pool, ids, want)
-
-	if n, _, err := process(ctx, pool, files); err != nil || n != 0 {
-		t.Fatalf("re-run: %d files, err %v; want 0 files", n, err)
 	}
 	checkChunkTotals(t, pool, ids, want)
 }
 
-// A run that fails part-way leaves the chunks before the failure committed. The re-run
-// must resume after them and not add their views a second time.
-func TestProcessResumesAfterAPartialFailure(t *testing.T) {
+// A file is applied whole or not at all: the digest reads the day as soon as its rows show.
+func TestAFailedRunAppliesNothing(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	withChunkRows(t, 3)
@@ -126,13 +114,13 @@ func TestProcessResumesAfterAPartialFailure(t *testing.T) {
 	if _, _, err := process(ctx, pool, files); err == nil || !strings.Contains(err.Error(), "injected failure") {
 		t.Fatalf("first run err = %v, want the injected failure", err)
 	}
-	// Jobs 1-4 (the first two chunks) are applied; job 5 onwards is not, and the file is
-	// not marked finished.
-	if v := viewCount(t, pool, ids[0]); v != want[0].viewCount {
-		t.Errorf("job 1 after the failed run: view_count = %d, want %d (its chunk committed)", v, want[0].viewCount)
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM job_daily_views)
+		+ (SELECT count(*) FROM job_view_counts) + (SELECT count(*) FROM processed_view_logs)`).Scan(&left); err != nil {
+		t.Fatal(err)
 	}
-	if v := viewCount(t, pool, ids[5]); v != 0 {
-		t.Errorf("job 6 after the failed run: view_count = %d, want 0", v)
+	if left != 0 {
+		t.Errorf("the failed run left %d rows, want none", left)
 	}
 
 	if _, err := pool.Exec(ctx, `DROP TRIGGER fail_job_5 ON job_daily_views`); err != nil {
@@ -142,94 +130,52 @@ func TestProcessResumesAfterAPartialFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("re-run: %v", err)
 	}
-	if nFiles != 1 || nViews != 29-16 { // jobs 1-4 carried 2+3+4+5 + 2 second-day = 16
-		t.Errorf("re-run: %d files / %d views, want 1 / 13 (only what the failed run left)", nFiles, nViews)
+	if nFiles != 1 || nViews != 29 {
+		t.Errorf("re-run: %d files / %d views, want 1 / 29", nFiles, nViews)
 	}
 	checkChunkTotals(t, pool, ids, want)
 }
 
-// Two runs over one file: a run whose cursor is stale (another run moved it) must apply
-// nothing rather than a chunk the other run already applied.
-func TestAdvanceViewLogCursorRefusesAStaleCursor(t *testing.T) {
+// The switch from the version that added to jobs.view_count and committed a file in chunks, stopped
+// after job 3 of this one: the first run totals what is there, then applies the rest.
+func TestFirstRunTakesOverAHalfAppliedFile(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	q := db.New(pool)
-	day := pgtype.Date{Time: time.Date(2026, 7, 21, 0, 0, 0, 0, time.UTC), Valid: true}
+	files, ids, want := chunkFixture(t, pool)
 
-	advance := func(jobID int64, prev *int64) int64 {
-		t.Helper()
-		p := db.AdvanceViewLogCursorParams{Signature: 7, Filename: "f", JobID: jobID, Day: day}
-		if prev != nil {
-			p.PrevJobID = pgtype.Int8{Int64: *prev, Valid: true}
-			p.PrevDay = day
-		}
-		n, err := q.AdvanceViewLogCursor(ctx, p)
-		if err != nil {
+	sig, err := signature(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sql := range []string{
+		`INSERT INTO job_daily_views (day, job_id, uniques, page_uniques) VALUES
+			('2026-07-21', $1, 2, 1), ('2026-07-21', $2, 3, 2), ('2026-07-22', $2, 1, 1), ('2026-07-21', $3, 4, 3)`,
+		`UPDATE jobs SET view_count = CASE id WHEN $1 THEN 2 WHEN $2 THEN 4 WHEN $3 THEN 4 END WHERE id IN ($1, $2, $3)`,
+	} {
+		if _, err := pool.Exec(ctx, sql, ids[0], ids[1], ids[2]); err != nil {
 			t.Fatal(err)
 		}
-		return n
 	}
-	ten := int64(10)
-	if n := advance(10, nil); n != 1 {
-		t.Fatalf("first advance = %d, want 1", n)
-	}
-	if n := advance(20, nil); n != 0 {
-		t.Errorf("advance from no cursor over an existing one = %d, want 0", n)
-	}
-	if n := advance(20, &ten); n != 1 {
-		t.Errorf("advance from the current cursor = %d, want 1", n)
-	}
-	if n := advance(30, &ten); n != 0 {
-		t.Errorf("advance from a stale cursor = %d, want 0", n)
-	}
-}
-
-// The agent pass is chunked too, and resumes the same way.
-func TestProcessAgentResumesAfterAPartialFailure(t *testing.T) {
-	pool := startPostgres(t)
-	ctx := context.Background()
-	withChunkRows(t, 2)
-
-	var ids []int64
-	var lines strings.Builder
-	for i := 1; i <= 5; i++ {
-		ids = append(ids, seedJob(t, pool, fmt.Sprintf("agent-%d", i)))
-		for v := 0; v < i; v++ {
-			fmt.Fprintf(&lines, `{"ts":"2026-10-26T10:00:00Z","kind":"detail","surface":"mcp","viewer":"v%d","job_ids":[%d]}`+"\n", v, ids[i-1])
-		}
-	}
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "agent-views-2026-10-26.jsonl"), []byte(lines.String()), 0o644); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO view_log_cursors (signature, filename, job_id, day)
+		VALUES ($1, 'access.log.1', $2, '2026-07-21')`, sig, ids[2]); err != nil {
 		t.Fatal(err)
 	}
-	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
 
-	if _, err := pool.Exec(ctx, fmt.Sprintf(`
-		CREATE FUNCTION fail_agent_4() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN
-			IF NEW.job_id = %d THEN RAISE EXCEPTION 'injected failure'; END IF;
-			RETURN NEW;
-		END $$;
-		CREATE TRIGGER fail_agent_4 BEFORE INSERT ON job_daily_views
-			FOR EACH ROW EXECUTE FUNCTION fail_agent_4();`, ids[3])); err != nil {
-		t.Fatal(err)
+	if n, err := fillViewCounts(ctx, pool); err != nil || n != 3 {
+		t.Fatalf("fillViewCounts = %d, %v; want 3 jobs", n, err)
 	}
-	if _, _, err := processAgent(ctx, pool, dir, now); err == nil {
-		t.Fatal("first run: want the injected failure")
-	}
-	if _, err := pool.Exec(ctx, `DROP TRIGGER fail_agent_4 ON job_daily_views`); err != nil {
-		t.Fatal(err)
-	}
-	nFiles, nViews, err := processAgent(ctx, pool, dir, now)
+	nFiles, nViews, err := process(ctx, pool, files)
 	if err != nil {
-		t.Fatalf("re-run: %v", err)
+		t.Fatalf("process: %v", err)
 	}
-	if nFiles != 1 || nViews != 3+4+5 { // jobs 1-2 (3 views) committed in the failed run
-		t.Errorf("re-run: %d files / %d views, want 1 / 12", nFiles, nViews)
+	if nFiles != 1 || nViews != 29-10 {
+		t.Errorf("got %d files / %d views, want 1 / 19 (jobs 1-3 had 10)", nFiles, nViews)
 	}
-	for i, id := range ids {
-		if v := viewCount(t, pool, id); v != int32(i+1) {
-			t.Errorf("agent job %d: view_count = %d, want %d", i+1, v, i+1)
-		}
+	checkChunkTotals(t, pool, ids, want)
+
+	// Every later run finds the table filled and must not add the daily rows again.
+	if n, err := fillViewCounts(ctx, pool); err != nil || n != 0 {
+		t.Fatalf("second fillViewCounts = %d, %v; want 0", n, err)
 	}
+	checkChunkTotals(t, pool, ids, want)
 }

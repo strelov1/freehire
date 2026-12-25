@@ -166,8 +166,8 @@ type Job struct {
 	Enrichment        enrich.Enrichment `json:"enrichment"`
 	EnrichedAt        *string           `json:"enriched_at"`
 	EnrichmentVersion int32             `json:"enrichment_version"`
-	// ViewCount/AppliedCount are the materialized counters of distinct signed-in users who
-	// viewed and who marked applied, served straight from the jobs columns.
+	// ViewCount is the posting's total views, people, API and agents (cmd/rollup-views).
+	// AppliedCount counts the distinct signed-in users who marked applied.
 	ViewCount    int32 `json:"view_count"`
 	AppliedCount int32 `json:"applied_count"`
 	// UpvoteCount/DownvoteCount are the materialized public thumbs counters, served
