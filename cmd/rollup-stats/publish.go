@@ -24,7 +24,8 @@ import (
 //
 // The error is returned, not acted on: the rollups have already committed, and a failed
 // snapshot does not fail the run. The open-jobs figure is also recorded as the day's
-// catalogue size (catalog_size_daily), only once the snapshot is stored.
+// catalogue size (catalog_size_daily), only once the snapshot is stored: cmd/queue-metrics
+// reads that row to say how old the published figures are.
 func publishSnapshot(ctx context.Context, counts catalogstats.ExactCounter, c cache.Cache, history sizeRecorder, telegramChannels int, uniqueOpenJobs int64) error {
 	// The count reads the standby, where replay can cancel it; it is rerun like the rollups'
 	// statements rather than losing the day's snapshot.

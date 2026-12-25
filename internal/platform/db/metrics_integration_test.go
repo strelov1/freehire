@@ -333,6 +333,34 @@ func TestNewestOpenJobCreatedAtReportsNoRowsForAnEmptyCatalogue(t *testing.T) {
 	}
 }
 
+// A reconstructed day is stamped when the history was filled in, so counting one would show a
+// site whose figures were never measured as freshly measured.
+func TestCatalogueFiguresMeasuredAtCountsMeasuredDaysOnly(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	ctx := context.Background()
+
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO catalog_size_daily (day, open_jobs, reconstructed) VALUES (current_date - 5, 10, true)`); err != nil {
+		t.Fatalf("insert the reconstructed day: %v", err)
+	}
+	if got, err := q.CatalogueFiguresMeasuredAt(ctx); err != nil || got.Valid {
+		t.Fatalf("with no measured day = %v, %v, want NULL", got, err)
+	}
+
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO catalog_size_daily (day, open_jobs, reconstructed, computed_at)
+		 VALUES (current_date - 3, 10, false, now() - interval '3 days'),
+		        (current_date - 4, 10, false, now() - interval '4 days')`); err != nil {
+		t.Fatalf("insert the measured days: %v", err)
+	}
+	got, err := q.CatalogueFiguresMeasuredAt(ctx)
+	if err != nil {
+		t.Fatalf("CatalogueFiguresMeasuredAt: %v", err)
+	}
+	assertRoughlyAgo(t, got, 72*time.Hour)
+}
+
 // EmploymentBoilerplateCandidates must hand cmd/queue-metrics every stored type
 // jobfacts can call boilerplate — internship included, or the German-boilerplate
 // gauge would read zero forever while its collection test passes on hand-built
