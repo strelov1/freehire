@@ -16,7 +16,7 @@ import { api } from '#lib/api.js';
 import { SlugSet } from '#lib/userResource.svelte.js';
 
 class SavedJobs extends SlugSet {
-  protected load(): Promise<string[]> {
+  protected list(): Promise<string[]> {
     return api.listSavedSlugs();
   }
 }
