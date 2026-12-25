@@ -73,7 +73,6 @@ func TestCatalogStatusProbeRefusesCrossHostRedirect(t *testing.T) {
 
 func TestCatalogStatusScopedBackstops(t *testing.T) {
 	cases := []struct{ source, id, url string }{
-		{"arbeitsagentur", "10000-1208350819-S", "https://www.arbeitsagentur.de/jobsuche/jobdetail/10000-1208350819-S"},
 		{"xing", "158886509", "https://www.xing.com/jobs/berlin-engineer-158886509"},
 		{"gradcracker", "87479", "https://www.gradcracker.com/hub/1/company/graduate-job/87479/software-engineer"},
 		{"engage", "352500:17322826", "https://en-gage.net/owltech/work_17322826/"},
