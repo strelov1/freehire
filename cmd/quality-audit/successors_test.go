@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -88,6 +89,36 @@ func TestFindSuccessorsResolvesCatalogue(t *testing.T) {
 	}
 	if status["acme"] != "absent" || status["beta"] != "active" {
 		t.Fatalf("successor statuses = %v, want acme absent, beta active", status)
+	}
+}
+
+// recordingQueries records the boards whose postings were read.
+type recordingQueries struct {
+	fakeSuccessorQueries
+	read []string
+}
+
+func (q *recordingQueries) SuccessorAuditBoardJobs(ctx context.Context, p db.SuccessorAuditBoardJobsParams) (db.SuccessorAuditBoardJobsRow, error) {
+	q.read = append(q.read, p.Source+"/"+p.BoardPattern)
+	return q.fakeSuccessorQueries.SuccessorAuditBoardJobs(ctx, p)
+}
+
+// Reading an aggregator's keyword board is what kept a run from ever probing one (#5859).
+func TestFindSuccessorsReadsNoAggregatorBoard(t *testing.T) {
+	q := &recordingQueries{fakeSuccessorQueries: fakeSuccessorQueries{
+		chronic: []db.ListChronicBoardsRow{
+			{Provider: "jobleads", Board: "Frontend Developer", Region: "de", Total: 3},
+			{Provider: "jobleads", Board: "Frontend Developer", Region: "us", Total: 3},
+			{Provider: "icims", Board: "acme", Total: 3},
+		},
+		urls: map[string]string{"icims/acme:%": "https://careers-acme.icims.com/jobs/1/x/job"},
+	}}
+	prober := &fakeProber{}
+	if _, err := findSuccessors(context.Background(), q, prober, 7, 10); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(q.read, []string{"icims/acme:%"}) || len(prober.got) != 1 {
+		t.Fatalf("read %v, probed %d, want only icims/acme", q.read, len(prober.got))
 	}
 }
 
