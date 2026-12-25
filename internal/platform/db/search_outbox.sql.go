@@ -186,43 +186,47 @@ INSERT INTO search_outbox (job_id, job_posted_at)
 SELECT c.id, c.posted_at
 FROM (
     SELECT j.id, COALESCE(j.posted_at, j.created_at) AS posted_at
-    FROM unnest($1::int[]) AS d(days)
-    JOIN jobs j
-      ON j.closed_at IS NULL
-     AND j.created_at >  $2::timestamptz - make_interval(days => d.days)
-     AND j.created_at <= $3::timestamptz - make_interval(days => d.days)
-    WHERE j.duplicate_of IS NULL AND NOT j.is_private
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+      AND j.created_at >  $1::timestamptz - make_interval(days => $2::int)
+      AND j.created_at <= $3::timestamptz - make_interval(days => $2::int)
     UNION
     SELECT j.id, COALESCE(j.posted_at, j.created_at)
-    FROM unnest($4::int[]) AS d(days)
-    JOIN jobs j
-      ON j.closed_at IS NULL
-     AND j.posted_at IS NOT NULL
-     AND COALESCE(j.posted_at, j.created_at) >  $2::timestamptz - make_interval(days => d.days)
-     AND COALESCE(j.posted_at, j.created_at) <= $3::timestamptz - make_interval(days => d.days)
-    WHERE j.duplicate_of IS NULL AND NOT j.is_private
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+      AND j.posted_at IS NOT NULL
+      AND COALESCE(j.posted_at, j.created_at) >  $1::timestamptz - make_interval(days => $4::int)
+      AND COALESCE(j.posted_at, j.created_at) <= $3::timestamptz - make_interval(days => $4::int)
+      AND j.created_at <= $3::timestamptz - make_interval(days => $2::int)
 ) c
 ORDER BY c.id
 ON CONFLICT (job_id) DO NOTHING
 `
 
 type EnqueueSearchAgeCrossingsParams struct {
-	AgeDays       []int32            `json:"age_days"`
-	Since         pgtype.Timestamptz `json:"since"`
-	Until         pgtype.Timestamptz `json:"until"`
-	PostedAgeDays []int32            `json:"posted_age_days"`
+	Since     pgtype.Timestamptz `json:"since"`
+	OldDays   int32              `json:"old_days"`
+	Until     pgtype.Timestamptz `json:"until"`
+	StaleDays int32              `json:"stale_days"`
 }
 
 // Queue the open canonical postings whose search document changed in the window (since, until]
-// through their age alone, with no write to the row: their created_at age crossed one of
-// age_days — the reality class turns at fixed ages (jobreality.AgeCrossingDays) — or their
-// posted_at age crossed one of posted_age_days, where the fake-freshness flag turns
-// (jobreality.PostedAgeCrossingDays). Nothing else would ever queue them, so without this pass
-// they waited for a full rebuild. EnqueueSearchUnseenCrossings is the other half of the pass.
+// through their age alone, with no write to the row, and has to be built again to show it:
+//   - first seen old_days ago (jobreality.OldAgeDays): the "old" signal fires, and the class
+//     then depends on signals only this database has;
+//   - already that old when their posted date turned stale_days old (jobreality.StaleAgeDays):
+//     the fake-freshness flag turns off. A younger posting has no such flag, so its posted date
+//     changes nothing: without that condition this half queued ~140,000 postings a day for a
+//     couple of thousand real changes (2026-12-24).
+//
+// Nothing else would ever queue them, so without this pass they waited for a full rebuild. The
+// commonest crossing is not here: at stale_days since first seen a fresh posting turns stale,
+// which needs nothing from this database, so the pass edits those documents where they are
+// (search.Client.ExpireFresh). EnqueueSearchUnseenCrossings is the other half of the queue.
 //
 // Each band is a range scan: created_at on jobs_open_created_idx, posted_at on
 // jobs_open_enrich_freshness_idx (COALESCE(posted_at, created_at) is posted_at whenever
-// posted_at is set). One OR over the three conditions read the whole jobs heap, 41 minutes on
+// posted_at is set). One OR over the conditions read the whole jobs heap, 41 minutes on
 // average on prod (2026-11-22), and a bare posted_at range made the planner skip-scan
 // jobs_company_slug_idx instead.
 //
@@ -234,10 +238,10 @@ type EnqueueSearchAgeCrossingsParams struct {
 // last hour of this window for exactly that case (cmd/reindex timeCrossingsOverlap).
 func (q *Queries) EnqueueSearchAgeCrossings(ctx context.Context, arg EnqueueSearchAgeCrossingsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, enqueueSearchAgeCrossings,
-		arg.AgeDays,
 		arg.Since,
+		arg.OldDays,
 		arg.Until,
-		arg.PostedAgeDays,
+		arg.StaleDays,
 	)
 	if err != nil {
 		return 0, err

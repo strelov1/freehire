@@ -99,6 +99,26 @@ func pacedHTMLGetter(c HTMLGetter, interval time.Duration, burst int) HTMLGetter
 	}
 }
 
+// rateLimitedResolvedGetter is rateLimitedHTMLGetter over a getter that also reports the final URL.
+type rateLimitedResolvedGetter struct {
+	inner   HTMLResolvedGetter
+	limiter waiter
+}
+
+func (g rateLimitedResolvedGetter) GetHTML(ctx context.Context, url string) (*html.Node, error) {
+	root, _, err := g.GetHTMLResolved(ctx, url)
+	return root, err
+}
+
+func (g rateLimitedResolvedGetter) GetHTMLResolved(ctx context.Context, url string) (*html.Node, string, error) {
+	return gatedResolved(ctx, gate{limiter: g.limiter}, func() (*html.Node, string, error) { return g.inner.GetHTMLResolved(ctx, url) })
+}
+
+// pacedResolvedGetter is pacedHTMLGetter over a getter that also reports the final URL.
+func pacedResolvedGetter(c HTMLResolvedGetter, interval time.Duration, burst int) rateLimitedResolvedGetter {
+	return rateLimitedResolvedGetter{inner: c, limiter: rate.NewLimiter(rate.Every(interval), burst)}
+}
+
 // rateLimitedTextGetter is the raw-body counterpart of rateLimitedHTMLGetter.
 type rateLimitedTextGetter struct {
 	inner   TextGetter
