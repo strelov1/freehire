@@ -40,6 +40,7 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/ats"
 	"github.com/strelov1/freehire/internal/job/jobview"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 	"github.com/strelov1/freehire/internal/search/search"
 	"github.com/strelov1/freehire/internal/search/searchdrain"
@@ -346,11 +347,14 @@ func (s journeyDrainStore) Jobs(ctx context.Context, ids []int64) ([]db.Job, err
 }
 
 func (s journeyDrainStore) Complete(ctx context.Context, entries []searchdrain.Claimed) error {
-	ids := make([]int64, len(entries))
-	for i, e := range entries {
-		ids[i] = e.OutboxID
+	var arg db.CompleteSearchOutboxParams
+	for _, e := range entries {
+		arg.Ids = append(arg.Ids, e.OutboxID)
+		arg.JobIds = append(arg.JobIds, e.JobID)
+		arg.JobsUpdatedAt = append(arg.JobsUpdatedAt, pgconv.Instant(e.JobUpdatedAt))
 	}
-	return s.q.DeleteSearchOutboxEntries(ctx, ids)
+	_, err := s.q.CompleteSearchOutbox(ctx, arg)
+	return err
 }
 
 func (s journeyDrainStore) Fail(ctx context.Context, id int64, msg string, maxAttempts int) (bool, error) {

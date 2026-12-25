@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"log"
+	"slices"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 	"github.com/strelov1/freehire/internal/search/searchdrain"
 )
 
@@ -38,12 +41,30 @@ func (s *dbStore) Jobs(ctx context.Context, ids []int64) ([]db.Job, error) {
 	return s.q.GetJobsByIDs(ctx, ids)
 }
 
+// completeChunk is how many entries one statement completes. It compares their jobs with what the
+// wave read right before it deletes them, so little time is left for a change to slip in between, and
+// a crawler that meets an entry on its way out waits for one chunk, not for the wave.
+const completeChunk = 1000
+
 func (s *dbStore) Complete(ctx context.Context, entries []searchdrain.Claimed) error {
-	ids := make([]int64, len(entries))
-	for i, e := range entries {
-		ids[i] = e.OutboxID
+	var kept int64
+	for chunk := range slices.Chunk(entries, completeChunk) {
+		var arg db.CompleteSearchOutboxParams
+		for _, e := range chunk {
+			arg.Ids = append(arg.Ids, e.OutboxID)
+			arg.JobIds = append(arg.JobIds, e.JobID)
+			arg.JobsUpdatedAt = append(arg.JobsUpdatedAt, pgconv.Instant(e.JobUpdatedAt))
+		}
+		n, err := s.q.CompleteSearchOutbox(ctx, arg)
+		if err != nil {
+			return err
+		}
+		kept += n
 	}
-	return s.q.DeleteSearchOutboxEntries(ctx, ids)
+	if kept > 0 {
+		log.Printf("search-drain: %d of %d jobs changed while their wave was in flight and stay queued", kept, len(entries))
+	}
+	return nil
 }
 
 func (s *dbStore) Reap(ctx context.Context, maxRows int) (int64, error) {

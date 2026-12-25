@@ -105,6 +105,57 @@ func (q *Queries) ClaimSearchOutboxBatch(ctx context.Context, arg ClaimSearchOut
 	return items, nil
 }
 
+const completeSearchOutbox = `-- name: CompleteSearchOutbox :one
+WITH wave AS (
+    SELECT unnest($1::bigint[]) AS id,
+           unnest($2::bigint[]) AS job_id,
+           unnest($3::timestamptz[]) AS job_updated_at
+), entries AS MATERIALIZED (
+    SELECT o.id,
+           (o.id <> w.id OR j.updated_at <> w.job_updated_at)
+               AND j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private AS keep
+    FROM wave w
+    JOIN search_outbox o ON o.job_id = w.job_id
+    JOIN jobs j ON j.id = w.job_id
+), completed AS (
+    DELETE FROM search_outbox o
+    USING entries e
+    WHERE o.id = e.id AND NOT e.keep
+), kept AS (
+    UPDATE search_outbox o
+    SET claimed_at = NULL
+    FROM entries e
+    WHERE o.id = e.id AND e.keep
+    RETURNING 1
+)
+SELECT count(*)::bigint AS kept FROM kept
+`
+
+type CompleteSearchOutboxParams struct {
+	Ids           []int64              `json:"ids"`
+	JobIds        []int64              `json:"job_ids"`
+	JobsUpdatedAt []pgtype.Timestamptz `json:"jobs_updated_at"`
+}
+
+// End a wave whose documents are indexed: delete its entries, except those of jobs that changed
+// after the wave read them, and count these. The arrays run in parallel: the claimed entry, its job,
+// and that job's updated_at as the wave read it.
+//
+// Such a change is not in the document, and only the entry the wave holds can still bring it to
+// search: a writer that queues with DO NOTHING (EnqueueSearchOutbox, the dedup passes) meets that
+// entry and leaves it as it is. So its write has to stamp updated_at. A writer that re-stamps an
+// entry gives it a new id, which is why the entries are looked up by job. Before this check 10 to 20
+// searchable postings of every 40,000 kept an old document until they changed again (2026-12-25).
+//
+// A kept entry is free for the next claim at once. One whose job no claim would take any more
+// (closed, a copy) goes with the rest.
+func (q *Queries) CompleteSearchOutbox(ctx context.Context, arg CompleteSearchOutboxParams) (int64, error) {
+	row := q.db.QueryRow(ctx, completeSearchOutbox, arg.Ids, arg.JobIds, arg.JobsUpdatedAt)
+	var kept int64
+	err := row.Scan(&kept)
+	return kept, err
+}
+
 const deleteIneligibleSearchOutbox = `-- name: DeleteIneligibleSearchOutbox :execrows
 DELETE FROM search_outbox
 WHERE id IN (
@@ -174,16 +225,6 @@ func (q *Queries) DeleteSearchOutboxCreatedBefore(ctx context.Context, before pg
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const deleteSearchOutboxEntries = `-- name: DeleteSearchOutboxEntries :exec
-DELETE FROM search_outbox
-WHERE id = ANY($1::bigint[])
-`
-
-func (q *Queries) DeleteSearchOutboxEntries(ctx context.Context, ids []int64) error {
-	_, err := q.db.Exec(ctx, deleteSearchOutboxEntries, ids)
-	return err
 }
 
 const enqueueSearchAgeCrossings = `-- name: EnqueueSearchAgeCrossings :execrows
@@ -266,10 +307,12 @@ ON CONFLICT (job_id) DO NOTHING
 // transaction as the job's upsert, only when the write inserted or changed indexed
 // content (mirrors the gate the old inline SubmitJobs push used). ON CONFLICT keeps
 // exactly one live entry per job, so a job changed again before it drains is not
-// queued twice. job_posted_at denormalizes COALESCE(posted_at, created_at) onto the
-// outbox row so ClaimSearchOutboxBatch can sort by it without joining jobs on every
-// claim (see that query's doc comment); the single-row subquery here costs nothing
-// beyond the jobs PK lookup this call already implies.
+// queued twice. An entry a drain wave holds is left alone too: the wave sees by the
+// job's updated_at that it changed (CompleteSearchOutbox). job_posted_at denormalizes
+// COALESCE(posted_at, created_at) onto the outbox row so ClaimSearchOutboxBatch can
+// sort by it without joining jobs on every claim (see that query's doc comment); the
+// single-row subquery here costs nothing beyond the jobs PK lookup this call already
+// implies.
 func (q *Queries) EnqueueSearchOutbox(ctx context.Context, jobID int64) error {
 	_, err := q.db.Exec(ctx, enqueueSearchOutbox, jobID)
 	return err

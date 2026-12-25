@@ -3,10 +3,12 @@
 -- transaction as the job's upsert, only when the write inserted or changed indexed
 -- content (mirrors the gate the old inline SubmitJobs push used). ON CONFLICT keeps
 -- exactly one live entry per job, so a job changed again before it drains is not
--- queued twice. job_posted_at denormalizes COALESCE(posted_at, created_at) onto the
--- outbox row so ClaimSearchOutboxBatch can sort by it without joining jobs on every
--- claim (see that query's doc comment); the single-row subquery here costs nothing
--- beyond the jobs PK lookup this call already implies.
+-- queued twice. An entry a drain wave holds is left alone too: the wave sees by the
+-- job's updated_at that it changed (CompleteSearchOutbox). job_posted_at denormalizes
+-- COALESCE(posted_at, created_at) onto the outbox row so ClaimSearchOutboxBatch can
+-- sort by it without joining jobs on every claim (see that query's doc comment); the
+-- single-row subquery here costs nothing beyond the jobs PK lookup this call already
+-- implies.
 INSERT INTO search_outbox (job_id, job_posted_at)
 SELECT sqlc.arg(job_id)::bigint, COALESCE(posted_at, created_at)
 FROM jobs
@@ -76,9 +78,42 @@ FROM claimable c
 WHERE o.job_id = c.job_id
 RETURNING o.id, o.job_id;
 
--- name: DeleteSearchOutboxEntries :exec
-DELETE FROM search_outbox
-WHERE id = ANY(sqlc.arg(ids)::bigint[]);
+-- name: CompleteSearchOutbox :one
+-- End a wave whose documents are indexed: delete its entries, except those of jobs that changed
+-- after the wave read them, and count these. The arrays run in parallel: the claimed entry, its job,
+-- and that job's updated_at as the wave read it.
+--
+-- Such a change is not in the document, and only the entry the wave holds can still bring it to
+-- search: a writer that queues with DO NOTHING (EnqueueSearchOutbox, the dedup passes) meets that
+-- entry and leaves it as it is. So its write has to stamp updated_at. A writer that re-stamps an
+-- entry gives it a new id, which is why the entries are looked up by job. Before this check 10 to 20
+-- searchable postings of every 40,000 kept an old document until they changed again (2026-12-25).
+--
+-- A kept entry is free for the next claim at once. One whose job no claim would take any more
+-- (closed, a copy) goes with the rest.
+WITH wave AS (
+    SELECT unnest(sqlc.arg(ids)::bigint[]) AS id,
+           unnest(sqlc.arg(job_ids)::bigint[]) AS job_id,
+           unnest(sqlc.arg(jobs_updated_at)::timestamptz[]) AS job_updated_at
+), entries AS MATERIALIZED (
+    SELECT o.id,
+           (o.id <> w.id OR j.updated_at <> w.job_updated_at)
+               AND j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private AS keep
+    FROM wave w
+    JOIN search_outbox o ON o.job_id = w.job_id
+    JOIN jobs j ON j.id = w.job_id
+), completed AS (
+    DELETE FROM search_outbox o
+    USING entries e
+    WHERE o.id = e.id AND NOT e.keep
+), kept AS (
+    UPDATE search_outbox o
+    SET claimed_at = NULL
+    FROM entries e
+    WHERE o.id = e.id AND e.keep
+    RETURNING 1
+)
+SELECT count(*)::bigint AS kept FROM kept;
 
 -- name: DeleteSearchOutboxCreatedBefore :execrows
 -- A full facet reindex reads every job's CURRENT content directly from Postgres, so
