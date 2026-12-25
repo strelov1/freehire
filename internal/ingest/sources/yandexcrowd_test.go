@@ -37,18 +37,6 @@ func yandexCrowdGroupJSON(vacancies ...string) string {
 		`"vacancies":[` + strings.Join(vacancies, ",") + `]}`
 }
 
-func TestYandexCrowdProvider(t *testing.T) {
-	if got := NewYandexCrowd(nil).Provider(); got != "yandexcrowd" {
-		t.Errorf("Provider() = %q, want %q", got, "yandexcrowd")
-	}
-}
-
-func TestYandexCrowdIsBoardless(t *testing.T) {
-	if _, ok := NewYandexCrowd(nil).(boardless); !ok {
-		t.Error("yandexcrowd must implement boardless: it is a single-company adapter with no per-tenant board")
-	}
-}
-
 func TestYandexCrowdFetchKeepsAvailableAndMaps(t *testing.T) {
 	// The catalogue is a stale list: only available:true vacancies still have a live page, so
 	// the taken-down (available:false) one is dropped. External identity is the URL path slug;

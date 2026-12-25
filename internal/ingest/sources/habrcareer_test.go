@@ -110,22 +110,6 @@ func jobByID(jobs []Job, id string) (Job, bool) {
 	return Job{}, false
 }
 
-func TestHabrCareerProvider(t *testing.T) {
-	if got := NewHabrCareer(nil).Provider(); got != "habr_career" {
-		t.Errorf("Provider() = %q, want habr_career", got)
-	}
-}
-
-func TestHabrCareerIsBoardlessAggregator(t *testing.T) {
-	s := NewHabrCareer(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("habr_career must be boardless (no per-tenant board id)")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("habr_career must be an aggregator (stays in the source facet)")
-	}
-}
-
 func TestHabrCareerFetchPaginatesAndMaps(t *testing.T) {
 	fake := newHabrFake(t)
 	fake.detailErr[1000167078] = true // detail fails → vacancy still yielded, empty description

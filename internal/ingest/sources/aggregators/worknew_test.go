@@ -112,25 +112,6 @@ func keys(m map[string]kit.Job) []string {
 	return out
 }
 
-func TestWorkNewIsABoardlessHydratingAggregator(t *testing.T) {
-	s := NewWorkNew(&worknewFake{t: t})
-	if s.Provider() != "worknew" {
-		t.Fatalf("provider = %q", s.Provider())
-	}
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("worknew must be boardless: one sitemap names every posting")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("worknew must be an aggregator: the end client is read per posting")
-	}
-	if _, ok := s.(interface{ FullCatalog() }); !ok {
-		t.Error("worknew must be a full catalogue: the sitemap names every open posting, so the sweep may close by source")
-	}
-	if _, ok := s.(kit.HydratingSource); !ok {
-		t.Error("worknew must be a HydratingSource: the body costs a request")
-	}
-}
-
 func TestWorkNewMapsOpenPostings(t *testing.T) {
 	s, _ := newTestWorkNew(t)
 	jobs, err := s.FetchNew(context.Background(), kit.CompanyEntry{Provider: "worknew"}, func(string) bool { return false })

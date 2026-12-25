@@ -7,34 +7,6 @@ import (
 	"testing"
 )
 
-func TestCutshortProvider(t *testing.T) {
-	if got := NewCutshort(nil).Provider(); got != "cutshort" {
-		t.Errorf("Provider() = %q, want cutshort", got)
-	}
-}
-
-func TestCutshortIsBoardlessAggregatorFullBoard(t *testing.T) {
-	s := NewCutshort(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("cutshort should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("cutshort should implement the aggregator marker")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("cutshort should implement the fullBoardListing marker")
-	}
-}
-
-func TestCutshortRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["cutshort"]; !ok {
-		t.Error("All() should register provider cutshort")
-	}
-	if !slices.Contains(FilterableProviders(), "cutshort") {
-		t.Error("FilterableProviders() should include cutshort")
-	}
-}
-
 func TestCutshortFetchCollapsesCitiesAndMaps(t *testing.T) {
 	feed := `<?xml version="1.0" encoding="utf-8"?>
 <source>

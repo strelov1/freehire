@@ -42,16 +42,6 @@ func newTestTalentclue(c talentclueHTTP) talentclue {
 	return s
 }
 
-func TestTalentclueProvider(t *testing.T) {
-	s, ok := All(nil)["talentclue"]
-	if !ok || s.Provider() != "talentclue" {
-		t.Fatal("All() must register talentclue")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("talentclue must be a HydratingSource: a body costs a page request")
-	}
-}
-
 func TestTalentclueFilterIsTheWidgetDefault(t *testing.T) {
 	b, err := base64.StdEncoding.DecodeString(talentclueFilter)
 	if err != nil {

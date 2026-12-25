@@ -121,12 +121,6 @@ func hrmdirectEnvelope(total int, ids ...string) string {
 
 var hrmdirectEntry = CompanyEntry{Company: "SMS Data Products", Provider: "hrmdirect", Board: "sms"}
 
-func TestHRMDirectProvider(t *testing.T) {
-	if got := NewHRMDirect(nil).Provider(); got != "hrmdirect" {
-		t.Errorf("Provider() = %q, want %q", got, "hrmdirect")
-	}
-}
-
 func TestHRMDirectFetchMapsPostings(t *testing.T) {
 	jobs, err := NewHRMDirect(hrmdirectBoard(hrmdirectAPIPage)).Fetch(context.Background(), hrmdirectEntry)
 	if err != nil {
@@ -232,11 +226,5 @@ func TestHRMDirectFetchFailures(t *testing.T) {
 				t.Errorf("Fetch = %d jobs and no error, want a failed fetch", len(jobs))
 			}
 		})
-	}
-}
-
-func TestHRMDirectIsAFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["hrmdirect"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include hrmdirect")
 	}
 }

@@ -319,19 +319,6 @@ func TestCSJEmploymentType(t *testing.T) {
 	}
 }
 
-func TestCSJIsAFullCatalogAggregator(t *testing.T) {
-	s := NewCivilServiceJobs(nil)
-	if _, ok := s.(fullCatalog); !ok {
-		t.Error("not fullCatalog")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("not an aggregator")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("not hydrating")
-	}
-}
-
 func TestCSJFieldValueSeparatesLines(t *testing.T) {
 	root, err := html.Parse(strings.NewReader(`<div class="vac_display_field_value">Permanent<br>Loan<BR> Secondment </div>`))
 	if err != nil {

@@ -203,19 +203,3 @@ func TestTechInAsiaFailsAnIncompleteRead(t *testing.T) {
 		})
 	}
 }
-
-func TestTechInAsiaIsAFullCatalogAggregator(t *testing.T) {
-	src := NewTechInAsia(nil)
-	if _, ok := src.(boardless); !ok {
-		t.Error("techinasia is not boardless")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("techinasia is not an aggregator")
-	}
-	if _, ok := src.(fullCatalog); !ok {
-		t.Error("techinasia does not claim fullCatalog")
-	}
-	if _, ok := Taxonomy()["techinasia"]; !ok {
-		t.Error("techinasia is not registered")
-	}
-}

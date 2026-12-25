@@ -8,18 +8,6 @@ import (
 	"testing"
 )
 
-func TestHireHiveProvider(t *testing.T) {
-	if got := NewHireHive(nil).Provider(); got != "hirehive" {
-		t.Errorf("Provider() = %q, want hirehive", got)
-	}
-}
-
-func TestHireHiveRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["hirehive"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include hirehive")
-	}
-}
-
 func TestHireHiveFetchListsPostings(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("page=1&page_size=100", `{

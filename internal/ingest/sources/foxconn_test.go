@@ -144,16 +144,6 @@ func TestFoxconnFailsRatherThanEmpty(t *testing.T) {
 	}
 }
 
-func TestFoxconnIsBoardlessNotFullListing(t *testing.T) {
-	s := NewFoxconn(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("must be boardless")
-	}
-	if _, ok := s.(fullBoardListing); ok {
-		t.Error("a single response with no total must not claim fullBoardListing")
-	}
-}
-
 func TestFoxconnEmptyDescriptionsAreReadableNotAnOutage(t *testing.T) {
 	jobs, err := NewFoxconn(&foxconnFake{emptyBody: true}).Fetch(context.Background(), CompanyEntry{Company: "Foxconn"})
 	if err != nil {

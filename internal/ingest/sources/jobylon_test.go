@@ -46,39 +46,6 @@ const jobylonEmptyCoHTML = `<html><head>
 "jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Berlin"}}}
 </script></head><body></body></html>`
 
-func TestJobylonRegistered(t *testing.T) {
-	if _, ok := All(nil)["jobylon"]; !ok {
-		t.Fatal("jobylon must be registered in sources.All")
-	}
-	// A boardless aggregator stays in the source facet (unlike a single-company boardless source).
-	found := false
-	for _, p := range FilterableProviders() {
-		if p == "jobylon" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Error("jobylon must be listed by FilterableProviders (boardless aggregator)")
-	}
-}
-
-func TestJobylonProviderAndMarkers(t *testing.T) {
-	s := NewJobylon(nil)
-	if got := s.Provider(); got != "jobylon" {
-		t.Errorf("Provider() = %q, want jobylon", got)
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("jobylon must be boardless (one global feed, no per-tenant board)")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("jobylon must be an aggregator (company comes from each posting)")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("jobylon must be a HydratingSource (incremental detail hydration)")
-	}
-}
-
 func TestJobylonFetchMapsJob(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("sitemap-jobs", jobylonJobsXML).

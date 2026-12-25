@@ -36,18 +36,6 @@ func deelParse(t *testing.T, name string) *html.Node {
 	return root
 }
 
-func TestDeelProvider(t *testing.T) {
-	if got := NewDeel(nil).Provider(); got != "deel" {
-		t.Errorf("Provider() = %q, want %q", got, "deel")
-	}
-}
-
-func TestDeelIsBoardBased(t *testing.T) {
-	if _, ok := NewDeel(nil).(boardless); ok {
-		t.Error("deel adapter must be board-based (per-tenant slug), not boardless")
-	}
-}
-
 // TestDeelDecodeFlight pins that the embedded Next.js flight chunks concatenate and
 // decode into one stream carrying the postings payload, with multibyte text decoded as
 // correct UTF-8 (no mojibake).

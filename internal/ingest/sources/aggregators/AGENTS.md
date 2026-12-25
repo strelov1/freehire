@@ -12,8 +12,8 @@ and PL boards) still lives in `sources` and moves here one PR at a time (#4586).
 ## Always true
 
 - **Every adapter here carries `Aggregator()`**: it keeps the source in the source facet and
-  in the cross-source dedup pass's aggregator set. `TestMovedAggregatorsKeepTheirRegistryStanding`
-  in `sources` holds the registry to it.
+  in the cross-source dedup pass's aggregator set. `TestProviderMarkers` in `sources` holds the
+  registry to it.
 - **How a removal is detected differs per adapter, and is declared by marker, not assumed by
   family**: `jobnet`, `jobroom`, `worknew`, `teamlyzer` and `startupmap` list their whole catalogue (`FullCatalog`; so does `wantapply`), `eures` reads each country
   board to its stated total (`FullBoardListing`), `jobtech` closes its own postings from its

@@ -107,30 +107,6 @@ func herkeyByID(jobs []Job) map[string]Job {
 	return out
 }
 
-func TestHerKeyRegistrationAndMarkers(t *testing.T) {
-	s := NewHerKey(nil)
-	if s.Provider() != "herkey" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	for name, ok := range map[string]bool{
-		"boardless":       func() bool { _, ok := s.(boardless); return ok }(),
-		"aggregator":      func() bool { _, ok := s.(aggregator); return ok }(),
-		"fullCatalog":     func() bool { _, ok := s.(fullCatalog); return ok }(),
-		"HydratingSource": func() bool { _, ok := s.(HydratingSource); return ok }(),
-		"CoverageGated":   func() bool { _, ok := s.(CoverageGated); return ok }(),
-	} {
-		if !ok {
-			t.Errorf("herkey should implement %s", name)
-		}
-	}
-	if _, ok := All(nil)["herkey"]; !ok {
-		t.Error("All() should register herkey")
-	}
-	if !slices.Contains(FilterableProviders(), "herkey") {
-		t.Error("FilterableProviders() should include herkey")
-	}
-}
-
 func TestHerKeyFetchMapsTheRealFixtures(t *testing.T) {
 	f := herkeyFixtures(t)
 	jobs, err := NewHerKey(f).Fetch(context.Background(), CompanyEntry{})

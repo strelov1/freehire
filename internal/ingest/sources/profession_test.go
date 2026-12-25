@@ -169,29 +169,6 @@ func professionEntry() CompanyEntry {
 	}
 }
 
-func TestProfessionProvider(t *testing.T) {
-	if got := NewProfession(nil).Provider(); got != "profession" {
-		t.Errorf("Provider() = %q, want %q", got, "profession")
-	}
-}
-
-func TestProfessionRegisteredAndFacet(t *testing.T) {
-	if _, ok := All(nil)["profession"]; !ok {
-		t.Fatal("profession not registered in sources.All")
-	}
-	// The board selects a category of one central catalogue, not a tenant, and every
-	// posting names its own employer.
-	if !slices.Contains(BoardKeyedProviders(Taxonomy()), "profession") {
-		t.Error("profession should be board-keyed")
-	}
-	if !slices.Contains(AggregatorProviders(Taxonomy()), "profession") {
-		t.Error("profession should be an aggregator")
-	}
-	if !slices.Contains(FilterableProviders(), "profession") {
-		t.Error("profession should appear in the source facet")
-	}
-}
-
 func TestProfessionFetch(t *testing.T) {
 	jobs, err := NewProfession(professionFixture()).Fetch(context.Background(), professionEntry())
 	if err != nil {

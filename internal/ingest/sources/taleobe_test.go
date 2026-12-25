@@ -35,12 +35,6 @@ func taleobeFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestTaleoBEProvider(t *testing.T) {
-	if got := NewTaleoBE(nil).Provider(); got != "taleobe" {
-		t.Errorf("Provider() = %q, want taleobe", got)
-	}
-}
-
 // The request goes through the dispatcher, never to a pod: the org's pod is not part of the
 // board, and the dispatcher is what finds it.
 func TestTaleoBEFeedURL(t *testing.T) {

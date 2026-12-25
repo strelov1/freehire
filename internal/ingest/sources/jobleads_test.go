@@ -3,11 +3,9 @@ package sources
 import (
 	"context"
 	"errors"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 )
@@ -63,41 +61,6 @@ const (
 	jobleadsP2 = `{"id":"external-1d395e48ce14e05faf2a654272b97a96","companyName":"HNRG","jobTitle":"React Developer","jobLink":"/it/job/react-developer--limena--e6a7e4e033a20bc1da22e2a6bc665ee03","cityName":["Limena"],"regionName":["Veneto"],"alpha2Country":"IT","validFrom":1786425092,"jobLocationType":["in_person"],"contractType":["full_time"],"jobDescription":null}`
 	jobleadsP3 = `{"id":"external-bad","companyName":"","jobTitle":"no company drops the posting","jobLink":"/it/job/x"}`
 )
-
-func TestJobleadsProvider(t *testing.T) {
-	if got := NewJobleads(nil).Provider(); got != "jobleads" {
-		t.Errorf("Provider() = %q, want jobleads", got)
-	}
-}
-
-func TestJobleadsMarkers(t *testing.T) {
-	s := NewJobleads(nil)
-	if _, ok := s.(aggregator); !ok {
-		t.Error("jobleads should implement the aggregator marker")
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("jobleads must NOT be boardless: the board is the search keyword")
-	}
-	g, ok := s.(sweepGrace)
-	if !ok {
-		t.Fatal("jobleads should implement the sweepGrace marker")
-	}
-	if want := 14 * 24 * time.Hour; g.SweepGrace() != want {
-		t.Errorf("sweepGrace() = %v, want %v (volatile vdb window)", g.SweepGrace(), want)
-	}
-}
-
-func TestJobleadsRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["jobleads"]; !ok {
-		t.Error("All() should register provider jobleads")
-	}
-	if !slices.Contains(FilterableProviders(), "jobleads") {
-		t.Error("FilterableProviders() should include jobleads")
-	}
-	if !slices.Contains(AggregatorProviders(All(nil)), "jobleads") {
-		t.Error("AggregatorProviders() should include jobleads — its copies must be suppressed in the cross-source dedup")
-	}
-}
 
 func TestJobleadsFetchMapsAndWalks(t *testing.T) {
 	fake := &jobleadsFake{

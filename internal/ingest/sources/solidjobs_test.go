@@ -6,45 +6,6 @@ import (
 	"testing"
 )
 
-func TestSolidJobsProvider(t *testing.T) {
-	if got := NewSolidJobs(nil).Provider(); got != "solidjobs" {
-		t.Errorf("Provider() = %q, want solidjobs", got)
-	}
-}
-
-// Negative control for the fullBoardListing marker (freehire#2328, freehire#2337): solidjobs
-// caps its board at the first 500 of a much larger catalogue and returns that as an
-// unqualified success — the exact silent-truncation shape the marker's structural bar exists
-// to exclude. It must never earn the marker as the adapter stands today.
-func TestSolidJobsIsNotFullBoardListing(t *testing.T) {
-	s := NewSolidJobs(nil)
-	if _, ok := s.(fullBoardListing); ok {
-		t.Error("solidjobs must not implement the fullBoardListing marker — its 500-item pagination cap is silent, not a hard failure")
-	}
-	if FullBoardListingProviders(All(nil))["solidjobs"] {
-		t.Error("FullBoardListingProviders(All(nil)) must not include solidjobs")
-	}
-}
-
-func TestSolidJobsIsAggregatorNotBoardless(t *testing.T) {
-	s := NewSolidJobs(nil)
-	if _, ok := s.(boardless); ok {
-		t.Error("solidjobs should NOT implement the boardless marker (board is a required division slug)")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("solidjobs should implement the aggregator marker")
-	}
-}
-
-func TestSolidJobsRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["solidjobs"]; !ok {
-		t.Error("All() should register provider solidjobs")
-	}
-	if !slices.Contains(FilterableProviders(), "solidjobs") {
-		t.Error("FilterableProviders() should include solidjobs")
-	}
-}
-
 func TestSolidJobsFetchRejectsBlankBoard(t *testing.T) {
 	_, err := NewSolidJobs(&routedHTTP{}).Fetch(context.Background(), CompanyEntry{Company: "SolidJobs"})
 	if err == nil {

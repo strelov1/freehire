@@ -53,12 +53,6 @@ func avatureURLset(locs ...string) string {
 	return b.String()
 }
 
-func TestAvatureProvider(t *testing.T) {
-	if got := NewAvature(nil).Provider(); got != "avature" {
-		t.Errorf("Provider() = %q, want %q", got, "avature")
-	}
-}
-
 func TestAvatureJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://jobs.ea.com/en_US/careers/JobDetail/Senior-Product-Manager/214840": "214840",

@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -25,31 +24,6 @@ func jobstashListPage(total int, jobs ...string) string {
 }
 
 func itoa64(n int64) string { return itoa(int(n)) }
-
-func TestJobStashProvider(t *testing.T) {
-	if got := NewJobStash(nil).Provider(); got != "jobstash" {
-		t.Errorf("Provider() = %q, want %q", got, "jobstash")
-	}
-}
-
-func TestJobStashIsBoardlessAggregator(t *testing.T) {
-	s := NewJobStash(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("jobstash should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("jobstash should implement the aggregator marker (multi-company)")
-	}
-}
-
-func TestJobStashRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["jobstash"]; !ok {
-		t.Error("All() should register provider jobstash")
-	}
-	if !slices.Contains(FilterableProviders(), "jobstash") {
-		t.Error("FilterableProviders() should include the jobstash aggregator")
-	}
-}
 
 func TestJobStashFetchPaginatesAndMaps(t *testing.T) {
 	// total=2 across two pages: the walk reads page 2 because page 1 left it short of the
@@ -218,18 +192,5 @@ func TestJobStashPageWithoutTotalIsAnError(t *testing.T) {
 
 	if _, err := NewJobStash(fake).Fetch(context.Background(), CompanyEntry{Provider: "jobstash"}); err == nil {
 		t.Fatal("want an error: page 2 stated no total")
-	}
-}
-
-// JobStash's list endpoint pages through the whole catalogue (measured 2026-10-31: 85 pages,
-// 16,963 postings, every page full until the last), so an open posting a clean run did not list
-// is gone — including one whose company has no posting left in the feed, which the company
-// scope never reaches.
-func TestJobStashIsFullCatalog(t *testing.T) {
-	if !isFullCatalog(NewJobStash(nil)) {
-		t.Error("jobstash should implement the fullCatalog marker")
-	}
-	if !slices.Contains(FullCatalogProviders(All(nil)), "jobstash") {
-		t.Error("FullCatalogProviders() should include jobstash")
 	}
 }

@@ -59,19 +59,6 @@ func garenaFixtures(t *testing.T) *garenaFake {
 	return f
 }
 
-func TestGarenaProviderAndMarkers(t *testing.T) {
-	s := NewGarena(nil)
-	if s.Provider() != "garena" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("garena should implement the boardless marker")
-	}
-	if !FullBoardListingProviders(All(nil))["garena"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include garena")
-	}
-}
-
 func TestGarenaFetchMapsRealResponses(t *testing.T) {
 	f := garenaFixtures(t)
 	jobs, err := NewGarena(f).Fetch(context.Background(), CompanyEntry{Company: "Garena"})

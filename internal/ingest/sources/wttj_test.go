@@ -192,25 +192,6 @@ func wttjByID(jobs []Job) map[string]Job {
 	return out
 }
 
-func TestWTTJProviderAndMarkers(t *testing.T) {
-	s := NewWTTJ(nil)
-	if s.Provider() != "wttj" {
-		t.Fatalf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("wttj must be an aggregator")
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("wttj selects its slice by board and must not be boardless")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("wttj proves every window's count and must carry fullBoardListing")
-	}
-	if _, ok := s.(CoverageGated); !ok {
-		t.Error("wttj must be CoverageGated")
-	}
-}
-
 func TestWTTJWorkMode(t *testing.T) {
 	for remote, want := range map[string]string{
 		"fulltime": "remote", "partial": "hybrid", "punctual": "hybrid", "no": "onsite", "unknown": "", "": "",

@@ -327,17 +327,6 @@ func TestVagasSkipsDetailForAlreadyIngestedPostings(t *testing.T) {
 	}
 }
 
-// The pipeline only offers a seen-set to a source that declares itself hydrating, so the
-// interface assertion is what actually turns the change on.
-func TestVagasIsAHydratingSource(t *testing.T) {
-	var s any = NewVagas(&vagasFake{pages: map[string]string{}})
-	if _, ok := s.(interface {
-		FetchNew(context.Context, CompanyEntry, func(string) bool) ([]Job, error)
-	}); !ok {
-		t.Error("vagas does not satisfy the hydrating shape; the pipeline will keep re-reading every posting")
-	}
-}
-
 // Measured 2026-10-22: only 2 of the 40 postings on the first listing page were stored, so a
 // run faced ~1 200 new postings at about two seconds a detail page through the proxy, overran
 // its 50-minute budget, and — the board writes only after the fetch — stored none of them. The

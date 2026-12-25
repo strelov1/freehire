@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,25 +22,6 @@ func vouchPage(flightBody string) string {
 // other RSC content, so bracketSlice must isolate the array).
 func vouchFlight(listingsJSON string) string {
 	return `["$","div",null,{"id":"jobs","children":["$","$L37",null,{"listings":` + listingsJSON + `}]}],"footer":1`
-}
-
-func TestVouchProvider(t *testing.T) {
-	if got := NewVouch(nil).Provider(); got != "vouch" {
-		t.Errorf("Provider() = %q, want %q", got, "vouch")
-	}
-}
-
-func TestVouchRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["vouch"]
-	if !ok {
-		t.Fatal("All() missing provider vouch")
-	}
-	if s.Provider() != "vouch" {
-		t.Errorf("All()[vouch].Provider() = %q", s.Provider())
-	}
-	if !slices.Contains(FilterableProviders(), "vouch") {
-		t.Error("FilterableProviders() should include vouch")
-	}
 }
 
 func TestVouchNoFlightIsError(t *testing.T) {

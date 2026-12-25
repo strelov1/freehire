@@ -199,12 +199,6 @@ func TestHiringRoomFetchFails(t *testing.T) {
 	}
 }
 
-func TestHiringRoomIsFullBoardListing(t *testing.T) {
-	if _, ok := NewHiringRoom(nil).(fullBoardListing); !ok {
-		t.Fatal("hiringroom must claim fullBoardListing")
-	}
-}
-
 // A tenant whose public portal is off answers 404 on /jobs; the crawl stops there, before the
 // pager and before any vacancy page.
 func TestHiringRoomPortalOffYieldsNothing(t *testing.T) {

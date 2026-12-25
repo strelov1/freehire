@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -168,30 +167,5 @@ func TestJobspressoFetchAppliesRules(t *testing.T) {
 	// Item D: body falls back to <description> when content:encoded is absent.
 	if jobs[1].ExternalID != "42" || !strings.Contains(jobs[1].Description, "Summary body D") {
 		t.Errorf("jobs[1] = {id:%q, desc:%q}, want id 42 with the description body", jobs[1].ExternalID, jobs[1].Description)
-	}
-}
-
-func TestJobspressoProvider(t *testing.T) {
-	if got := NewJobspresso(nil).Provider(); got != "jobspresso" {
-		t.Errorf("Provider() = %q, want jobspresso", got)
-	}
-}
-
-func TestJobspressoIsBoardlessAggregator(t *testing.T) {
-	s := NewJobspresso(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("jobspresso should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("jobspresso should implement the aggregator marker")
-	}
-}
-
-func TestJobspressoRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["jobspresso"]; !ok {
-		t.Error("All() should register provider jobspresso")
-	}
-	if !slices.Contains(FilterableProviders(), "jobspresso") {
-		t.Error("FilterableProviders() should include jobspresso")
 	}
 }

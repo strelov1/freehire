@@ -25,18 +25,6 @@ func applicantstackFixture(t *testing.T, name string) string {
 // testApplicantStack is the adapter without the per-board crawl delay.
 func testApplicantStack(c HTMLGetter) applicantstack { return applicantstack{http: c} }
 
-func TestApplicantStackProvider(t *testing.T) {
-	if got := NewApplicantStack(nil).Provider(); got != "applicantstack" {
-		t.Errorf("Provider() = %q, want applicantstack", got)
-	}
-	if _, ok := NewApplicantStack(nil).(HydratingSource); !ok {
-		t.Error("applicantstack must be a HydratingSource")
-	}
-	if _, ok := NewApplicantStack(nil).(fullBoardListing); !ok {
-		t.Error("applicantstack must carry the fullBoardListing marker")
-	}
-}
-
 func TestApplicantStackFetchNewHydratesOnlyUnseenPostings(t *testing.T) {
 	const hydrated = "a23rqqe2fctl"
 	const gone = "a23rqqeo6x57"

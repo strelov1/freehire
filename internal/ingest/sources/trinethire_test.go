@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -19,19 +18,6 @@ func trinethireFixture(t *testing.T, name string) string {
 		t.Fatalf("read fixture %s: %v", name, err)
 	}
 	return string(b)
-}
-
-func TestTrinetHireProvider(t *testing.T) {
-	s, ok := All(nil)["trinethire"]
-	if !ok || s.Provider() != "trinethire" {
-		t.Fatal("All() must register trinethire")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("trinethire must be a HydratingSource: the body costs a page request")
-	}
-	if !slices.Contains(FilterableProviders(), "trinethire") {
-		t.Error("FilterableProviders() should include trinethire")
-	}
 }
 
 func TestTrinetHireFetchMapsACompany(t *testing.T) {

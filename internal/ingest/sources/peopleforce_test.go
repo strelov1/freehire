@@ -109,12 +109,6 @@ func peopleforceDetailHTMLTailwind(location string) string {
 </div></body></html>`
 }
 
-func TestPeopleForceProvider(t *testing.T) {
-	if got := NewPeopleForce(nil).Provider(); got != "peopleforce" {
-		t.Errorf("Provider() = %q, want %q", got, "peopleforce")
-	}
-}
-
 func TestPeopleForceJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://acme.peopleforce.io/careers/v/222906-brand-leader": "222906",
@@ -364,28 +358,6 @@ func TestPeopleForceSinglePageBoardWithNoNavStopsAtPageOne(t *testing.T) {
 	}
 	if len(jobs) != 1 {
 		t.Fatalf("got %d jobs, want 1", len(jobs))
-	}
-}
-
-func TestPeopleForceRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["peopleforce"]
-	if !ok {
-		t.Fatal("All() missing provider peopleforce")
-	}
-	if s.Provider() != "peopleforce" {
-		t.Errorf("All()[peopleforce].Provider() = %q", s.Provider())
-	}
-	if !slices.Contains(FilterableProviders(), "peopleforce") {
-		t.Error("FilterableProviders() should include peopleforce (board-based)")
-	}
-}
-
-func TestPeopleForceRegisteredAsFullBoardListing(t *testing.T) {
-	if _, ok := NewPeopleForce(nil).(fullBoardListing); !ok {
-		t.Error("peopleforce should implement the fullBoardListing marker")
-	}
-	if !FullBoardListingProviders(All(nil))["peopleforce"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include peopleforce")
 	}
 }
 

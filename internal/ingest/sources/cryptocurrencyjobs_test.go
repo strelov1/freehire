@@ -3,36 +3,10 @@ package sources
 import (
 	"context"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 )
-
-func TestCryptocurrencyJobsProvider(t *testing.T) {
-	if got := NewCryptocurrencyJobs(nil).Provider(); got != "cryptocurrencyjobs" {
-		t.Errorf("Provider() = %q, want cryptocurrencyjobs", got)
-	}
-}
-
-func TestCryptocurrencyJobsIsBoardlessAggregator(t *testing.T) {
-	s := NewCryptocurrencyJobs(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("cryptocurrencyjobs should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("cryptocurrencyjobs should implement the aggregator marker")
-	}
-}
-
-func TestCryptocurrencyJobsRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["cryptocurrencyjobs"]; !ok {
-		t.Error("All() should register provider cryptocurrencyjobs")
-	}
-	if !slices.Contains(FilterableProviders(), "cryptocurrencyjobs") {
-		t.Error("FilterableProviders() should include cryptocurrencyjobs")
-	}
-}
 
 // Same feed generator family as nodesk (see the adapter's doc comment): reproduces the raw,
 // non-CDATA "&rsquo;" entity shape so a regression back to strict GetXML decoding fails loudly.

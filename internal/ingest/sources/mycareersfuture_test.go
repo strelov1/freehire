@@ -3,38 +3,12 @@ package sources
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 )
-
-func TestMyCareersFutureProvider(t *testing.T) {
-	if got := NewMyCareersFuture(nil).Provider(); got != "mycareersfuture" {
-		t.Errorf("Provider() = %q, want mycareersfuture", got)
-	}
-}
-
-func TestMyCareersFutureIsBoardlessAggregator(t *testing.T) {
-	s := NewMyCareersFuture(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("mycareersfuture should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("mycareersfuture should implement the aggregator marker")
-	}
-}
-
-func TestMyCareersFutureRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["mycareersfuture"]; !ok {
-		t.Error("All() should register provider mycareersfuture")
-	}
-	if !slices.Contains(FilterableProviders(), "mycareersfuture") {
-		t.Error("FilterableProviders() should include mycareersfuture")
-	}
-}
 
 func TestMyCareersFutureFetchMapsAndPaginationStops(t *testing.T) {
 	// One result (< page size) ends pagination after the first page.

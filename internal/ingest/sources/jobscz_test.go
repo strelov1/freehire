@@ -432,16 +432,3 @@ func TestJobsCzQuery(t *testing.T) {
 		}
 	}
 }
-
-func TestJobsCzIsABoardlessAggregator(t *testing.T) {
-	s := NewJobsCz(nil)
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("jobscz is not boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("jobscz is not an aggregator")
-	}
-	if s.Provider() != "jobscz" {
-		t.Errorf("provider = %q", s.Provider())
-	}
-}
