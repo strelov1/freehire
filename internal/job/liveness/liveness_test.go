@@ -40,6 +40,16 @@ func TestClassify(t *testing.T) {
 			wantReason:  "http_gone",
 		},
 		{
+			// nodesk.co and cryptocurrencyjobs.co keep an expired posting up under 200.
+			name:     "expired nodesk posting",
+			status:   200,
+			finalURL: "https://nodesk.co/remote-jobs/acme-account-manager/",
+			body: `<p>Looks like this career opportunity is no longer available. We know this
+isn't what you were hoping for.</p>` + healthyBody,
+			wantVerdict: Expired,
+			wantReason:  "expired_body",
+		},
+		{
 			name:        "redirect to error url",
 			status:      200,
 			finalURL:    "https://boards.example.com/jobs/123?error=true",

@@ -51,6 +51,8 @@ var hardExpired = regexp.MustCompile(`(?i)` + strings.Join([]string{
 	// remoteok's closed-posting banner ("This job post is closed and the position is
 	// probably filled."); the extra "post" is why the pattern above does not cover it.
 	`this job post is closed`,
+	// nodesk.co's and cryptocurrencyjobs.co's banner on an expired posting, which still answers 200.
+	`looks like this career opportunity is no longer available`,
 	// djinni's alert on a removed posting, which still answers 200 with the full page.
 	`the job ad is no longer active`,
 	`job (listing )?not found`,
