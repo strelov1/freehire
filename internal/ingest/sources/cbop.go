@@ -92,13 +92,7 @@ func (s cbop) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	jobs := make([]Job, 0, len(offers))
-	for _, o := range offers {
-		if j, ok := o.job(); ok {
-			jobs = append(jobs, j)
-		}
-	}
-	return jobs, nil
+	return listedJobs(offers, cbopOffer.job), nil
 }
 
 // list walks the search newest first and returns each offer once. A page the service refuses
