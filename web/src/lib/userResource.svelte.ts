@@ -8,7 +8,7 @@
 // viewed-jobs leak: the reset list lived apart from the store definitions).
 
 import { browser } from '$app/env';
-import { SvelteSet } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 // Every UserResource registers here on construction; resetUserStores() (called from
 // the root layout on sign-out) drops them all, so a new per-user store participates
@@ -121,13 +121,26 @@ export abstract class UserResource<T> {
   }
 }
 
+/** A list of slugs, and when it was asked for. */
+interface SlugList {
+  asked: number;
+  slugs: string[];
+}
+
+/** The newest write about one slug, while it is on its way. */
+interface PendingWrite {
+  marked: boolean;
+  /** Settles with the write, and never rejects. */
+  settled: Promise<void>;
+}
+
 /**
  * SlugSet is a UserResource whose payload is a set of job slugs — "which jobs has this user
  * saved / viewed / dismissed". All three answered that question with the same thirty lines:
  * a SvelteSet in $state, `has`, `mark`, sometimes `unmark`, and the two hooks that swap the
  * set on load and drop it on reset. Only the endpoint differed.
  *
- * A subclass supplies `load()` and nothing else. `unmark` is here rather than in the two
+ * A subclass supplies `list()` and nothing else. `unmark` is here rather than in the two
  * subclasses that had it because the third simply never needed it — an absent caller is not a
  * different rule.
  *
@@ -135,28 +148,90 @@ export abstract class UserResource<T> {
  * `.add`/`.delete` would not re-run readers. SvelteSet makes both the mutation and the load
  * reassignment trigger dependent $derived/$effect.
  */
-export abstract class SlugSet extends UserResource<string[]> {
+export abstract class SlugSet extends UserResource<SlugList> {
+  // The marks as the server told them. A read is as old as its question and a write as new as its
+  // answer; older news never replaces newer.
   #slugs = $state(new SvelteSet<string>());
+  #clock = 0;
+  #listedAt = 0;
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never read in a reactive context
+  #toldAt = new Map<string, number>();
+  // What the user chose since. It is shown until the server has answered.
+  #writing = new SvelteMap<string, PendingWrite>();
+
+  /** Fetch the user's slugs. */
+  protected abstract list(): Promise<string[]>;
+
+  protected async load(): Promise<SlugList> {
+    const asked = ++this.#clock;
+    return { asked, slugs: await this.list() };
+  }
 
   has(slug: string): boolean {
-    return this.#slugs.has(slug);
+    return this.#writing.get(slug)?.marked ?? this.#slugs.has(slug);
   }
 
   /** Record a slug locally, so the card reacts immediately without re-fetching the set. */
   mark(slug: string) {
-    this.#slugs.add(slug);
+    this.#learn(slug, true);
   }
 
   /** Drop a slug's mark locally, after the write that undid it succeeded. */
   unmark(slug: string) {
-    this.#slugs.delete(slug);
+    this.#learn(slug, false);
   }
 
-  protected apply(slugs: string[]) {
-    this.#slugs = new SvelteSet(slugs);
+  #learn(slug: string, marked: boolean, at = ++this.#clock) {
+    if (at < this.#listedAt || at < (this.#toldAt.get(slug) ?? 0)) return;
+    this.#toldAt.set(slug, at);
+    if (marked) this.#slugs.add(slug);
+    else this.#slugs.delete(slug);
+  }
+
+  /** Take one slug's mark from a read of it. */
+  async read(slug: string, answer: Promise<boolean>): Promise<void> {
+    const session = this.generation;
+    const asked = ++this.#clock;
+    const marked = await answer;
+    if (session === this.generation) this.#learn(slug, marked, asked);
+  }
+
+  /**
+   * Show the user's choice about one slug at once and tell the server. Choices about one slug wait
+   * for each other, so the server takes them in the order the user made them. When it refuses one,
+   * the promise rejects and the mark is again as the server told it.
+   */
+  async write(slug: string, marked: boolean, send: () => Promise<unknown>): Promise<void> {
+    const session = this.generation;
+    const earlier = this.#writing.get(slug)?.settled;
+    const sent = (async () => {
+      await earlier;
+      if (session !== this.generation) return; // not with the next account's session
+      await send();
+      if (session === this.generation) this.#learn(slug, marked);
+    })();
+    const write = { marked, settled: sent.catch(() => {}) };
+    this.#writing.set(slug, write);
+    await write.settled;
+    if (this.#writing.get(slug) === write) this.#writing.delete(slug);
+    return sent;
+  }
+
+  protected apply({ asked, slugs }: SlugList) {
+    const marks = new SvelteSet(slugs);
+    // What was told of one slug since the list was asked for is newer than the list.
+    for (const [slug, at] of this.#toldAt) {
+      if (at < asked) continue;
+      if (this.#slugs.has(slug)) marks.add(slug);
+      else marks.delete(slug);
+    }
+    this.#slugs = marks;
+    this.#listedAt = asked;
   }
 
   protected clearState() {
     this.#slugs = new SvelteSet();
+    this.#toldAt.clear();
+    this.#writing.clear();
   }
 }

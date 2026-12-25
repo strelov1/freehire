@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ExternalLink, Flag } from '@lucide/svelte';
+  import { ExternalLink, EyeOff, Flag } from '@lucide/svelte';
   import { Button } from '#lib/ui/index.js';
   import JobSaveButton from './JobSaveButton.svelte';
   import JobShareButton from './JobShareButton.svelte';
@@ -12,6 +12,8 @@
     saved,
     onSaveClick,
     onReportClick,
+    hidden,
+    onHideClick,
     applyUrl,
     applyLabel,
     onApplyClick,
@@ -23,6 +25,9 @@
     saved: boolean;
     onSaveClick: () => void;
     onReportClick: () => void;
+    /** Already hidden: JobHiddenNotice carries the way back, so there is nothing to offer. */
+    hidden: boolean;
+    onHideClick: () => void;
     /** The posting's own page, linked here only while auto-apply leads the bottom bar. */
     applyUrl: string | null;
     applyLabel: string;
@@ -59,6 +64,18 @@
          weigh as much as Apply. The accessible name stays on the button. -->
     <span class="sr-only">Report</span>
   </Button>
+  {#if !hidden}
+    <Button
+      variant="ghost"
+      size="sm"
+      onclick={onHideClick}
+      aria-label="Hide this job"
+      title="Not interested — hide this job"
+      class={`shrink-0 text-muted-foreground ${iconOnly ? 'size-11 px-0' : 'px-2'}`}
+    >
+      <EyeOff class="size-4 shrink-0" aria-hidden="true" />
+    </Button>
+  {/if}
   <JobSaveButton {saved} onclick={onSaveClick} className={iconOnly ? 'size-11 px-0' : ''} {iconOnly} />
   <JobShareButton {slug} {title} />
   <!-- The link out, phone only. Below lg the sticky bottom bar belongs to auto-apply
