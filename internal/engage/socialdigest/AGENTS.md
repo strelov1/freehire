@@ -38,14 +38,14 @@ already publishes.
   stale list. Past `StaleAfterDays` it returns `ErrStaleViewData` rather than a day.
 
   **Two places decide the day, and this is only the second.** What "latest" means is
-  settled in SQL: `LatestJobViewDay` excludes the day in PROGRESS (`WHERE day < (now()
-  AT TIME ZONE 'utc')::date`), because a rotated file spans midnight and lands a
-  few dozen rows on the current day — so a plain `max(day)` reads a stub whose best
-  posting has one view. Nothing clears `MinPageUniques`, the run reports a quiet day
-  and exits 0, and the finished day beside it is lost for good. That cost three digests
-  before it was found, and a silent exit 0 is indistinguishable from a quiet day. A
-  rollup holding only the day in progress therefore reports NO data, which arrives here
-  as `ErrNoViewData` and exits non-zero: loud once on a fresh host beats silent daily.
+  settled in SQL: `LatestJobViewDay` wants a FINISHED day, one with a later day's nginx rows
+  beside it. A rotated file runs a few minutes past midnight, so applying day D also lands a
+  few rows on D+1, and a plain `max(day)` reads that stub: its best posting has one view,
+  nothing clears `MinPageUniques`, the run reports a quiet day and exits 0. That cost three
+  digests before it was found. The clock cannot settle it either: `day < today` took the stub
+  for finished on 2026-12-24, when the rollup was a day behind. A rollup holding only a stub
+  reports NO data, which arrives here as `ErrNoViewData` and exits non-zero: loud once on a
+  fresh host beats silent daily.
 - **The timer has to follow the rollup.** Both live in `freehire-ops`. The rollup takes hours
   (17:00 UTC since 2026-11-04, its nginx stage alone 1h42m), so the digest runs at 21:00 UTC.
   Run before it finishes, a day holds partial counts or only a stub: on 2026-11-05 the 13:00
