@@ -13,14 +13,15 @@ import (
 )
 
 // fakePromoteStore answers like the statement: a page ends at the feed's entry number MaxEntries, or at
-// `until` when fewer are left. entryEvery is the time between two entries; failAt makes the nth page
-// (from 1) fail.
+// `until` when fewer are left. entryEvery is the time between two entries; failAt makes the nth read
+// (from 1) fail, and a read in busyAt finds two copies more than it moves.
 type fakePromoteStore struct {
 	cursor     string
 	saved      []string
 	read       []time.Time // where each page began
 	entryEvery time.Duration
 	failAt     int
+	busyAt     map[int]bool
 }
 
 func (f *fakePromoteStore) GetMarkerPassCursor(context.Context, string) (string, error) {
@@ -48,8 +49,12 @@ func (f *fakePromoteStore) PromoteCopiesOfClosedJobs(_ context.Context, arg db.P
 	if end.After(arg.Until.Time) {
 		end = arg.Until.Time
 	}
+	found := int64(3)
+	if f.busyAt[len(f.read)] {
+		found += 2
+	}
 	return db.PromoteCopiesOfClosedJobsRow{
-		Promoted: 1, Moved: 3, CoveredTo: pgconv.Instant(end.Truncate(time.Microsecond)), // as Postgres keeps it
+		Found: found, Promoted: 1, Moved: 3, CoveredTo: pgconv.Instant(end.Truncate(time.Microsecond)), // as Postgres keeps it
 	}, nil
 }
 
@@ -92,6 +97,26 @@ func TestPromoteCopiesReadsBackPastTheCursorWithoutMovingItBack(t *testing.T) {
 	}
 	if f.cursor != promoteNowSaved {
 		t.Errorf("cursor = %q, want %q", f.cursor, promoteNowSaved)
+	}
+}
+
+// The next run reads an hour back only, so a run that catches up on days has to come back itself to the
+// groups it found busy.
+func TestPromoteCopiesReadsABusyPageAgainAtTheEnd(t *testing.T) {
+	// Four pages; the first two are busy, and the second of them still is when it is read again.
+	f := &fakePromoteStore{entryEvery: 100 * time.Second, busyAt: map[int]bool{1: true, 2: true, 6: true}}
+	st, err := PromoteCopies(context.Background(), f, promoteNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.read) != 6 || !f.read[4].Equal(f.read[0]) || !f.read[5].Equal(f.read[1]) {
+		t.Fatalf("read pages from %v, want four and then the first two again", f.read)
+	}
+	if st.Moved != 18 || st.Busy != 2 {
+		t.Errorf("stats %+v, want 18 moved and the 2 copies still busy at the end", st)
+	}
+	if f.cursor != promoteNowSaved {
+		t.Errorf("cursor = %q, want the end of the run %q", f.cursor, promoteNowSaved)
 	}
 }
 

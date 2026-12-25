@@ -121,21 +121,33 @@ func TestPromoteCopies_WithoutAnExactCopyTheOldestSimilarOneTakesTheGroup(t *tes
 	}
 }
 
-// The only copy left has nobody to point at it, so no trigger queues it: the statement has to.
+// The only copy left has nobody to point at it, so no trigger queues it: the statement has to. An entry
+// that already waits may have failed for good, or be in the hands of a drain that read the posting as a
+// copy and will delete it by its id, so the copy gets a new one.
 func TestPromoteCopies_ALoneCopyIsQueuedForSearch(t *testing.T) {
 	pool, q := promotable(t, "original", "copy")
 	markCopy(t, pool, "copy", "duplicate_of_role", "original")
 	closeFor(t, pool, "original", "probe_expired")
 	clearQueues(t, pool)
+	ctx := context.Background()
+	id, _ := dupOf(t, pool, "copy")
+	var before, after int64
+	if err := pool.QueryRow(ctx, `INSERT INTO search_outbox (job_id, job_posted_at, attempts, last_error, failed_at)
+		VALUES ($1, now(), 5, 'engine refused it', now()) RETURNING id`, id).Scan(&before); err != nil {
+		t.Fatalf("queue a failed entry: %v", err)
+	}
 
 	assertPromoted(t, q, 1, 1)
 
-	id, dup := dupOf(t, pool, "copy")
-	if dup != -1 {
+	if _, dup := dupOf(t, pool, "copy"); dup != -1 {
 		t.Errorf("copy is still marked a copy of %d", dup)
 	}
-	if ids := queued(t, pool, "search_outbox"); !ids[id] {
-		t.Errorf("queued for search: %v, want the promoted copy %d", ids, id)
+	if err := pool.QueryRow(ctx,
+		`SELECT id FROM search_outbox WHERE job_id = $1 AND failed_at IS NULL AND attempts = 0`, id).Scan(&after); err != nil {
+		t.Fatalf("no live entry for the promoted copy: %v", err)
+	}
+	if after == before {
+		t.Error("the promoted copy kept its old entry, want a new one")
 	}
 }
 
@@ -231,6 +243,54 @@ func TestPromoteCopies_ABusyGroupIsLeftToTheNextRead(t *testing.T) {
 	assertPromoted(t, q, 1, 1)
 	if got := dupExt(t, pool, "staying"); got != "" {
 		t.Errorf("staying is a copy of %q, want it promoted", got)
+	}
+}
+
+// A crawl refreshes an unchanged posting through its activity row alone, and moving the marker writes that
+// row too.
+func TestPromoteCopies_ACopyBeingRefreshedIsBusy(t *testing.T) {
+	pool, q := promotable(t, "original", "copy")
+	markCopy(t, pool, "copy", "duplicate_of_role", "original")
+	closeFor(t, pool, "original", "unseen")
+
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `UPDATE job_activity SET last_seen_at = now()
+		WHERE job_id = (SELECT id FROM jobs WHERE external_id = 'copy')`); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+
+	if r := promote(t, q, lastHour()); r.Found != 1 || r.Moved != 0 {
+		t.Errorf("found %d and moved %d, want the busy copy found and left alone", r.Found, r.Moved)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	assertPromoted(t, q, 1, 1)
+}
+
+// The next page begins after the last instant of this one, so what shares that instant belongs to it.
+func TestPromoteCopies_APageTakesAllOfItsLastInstant(t *testing.T) {
+	pool, q := promotable(t, "original-1", "copy-1", "original-2", "copy-2")
+	markCopy(t, pool, "copy-1", "duplicate_of_role", "original-1")
+	markCopy(t, pool, "copy-2", "duplicate_of_role", "original-2")
+	if _, err := pool.Exec(context.Background(), `TRUNCATE job_changes`); err != nil {
+		t.Fatalf("truncate job_changes: %v", err)
+	}
+	closeFor(t, pool, "original-1", "unseen")
+	closeFor(t, pool, "original-2", "unseen")
+	if _, err := pool.Exec(context.Background(), `UPDATE job_changes SET at = date_trunc('second', now())`); err != nil {
+		t.Fatalf("give both closings one instant: %v", err)
+	}
+
+	arg := lastHour()
+	arg.MaxEntries = 1
+	if r := promote(t, q, arg); r.Promoted != 2 || !r.CoveredTo.Time.Before(arg.Until.Time) {
+		t.Errorf("promoted %d up to %s, want both copies and the instant of the closings", r.Promoted, r.CoveredTo.Time)
 	}
 }
 

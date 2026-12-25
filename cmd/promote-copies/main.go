@@ -30,8 +30,9 @@ func run() int {
 	defer cleanup()
 
 	st, err := jobdedup.PromoteCopies(ctx, db.New(pool), time.Now())
-	worker.ReportWork(st.Moved, st.Moved)
-	log.Printf("promote-copies: promoted=%d moved=%d since=%s", st.Promoted, st.Moved, st.Since.UTC().Format(time.RFC3339))
+	worker.ReportWork(st.Moved+st.Busy, st.Moved)
+	log.Printf("promote-copies: promoted=%d moved=%d busy=%d since=%s",
+		st.Promoted, st.Moved, st.Busy, st.Since.UTC().Format(time.RFC3339))
 	if err != nil {
 		log.Printf("promote-copies: %v", err)
 		return 1
