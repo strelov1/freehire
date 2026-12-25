@@ -2,14 +2,15 @@ import { api } from '#lib/api.js';
 import { track } from '#lib/analytics.js';
 import { currentUser } from '#lib/auth.svelte.js';
 import { markAppliedToCompany } from '#lib/appliedCompanies.svelte.js';
+import { ensureDismissedLoaded, markDismissed, markUndismissed } from '#lib/dismissedJobs.svelte.js';
 import { markSaved, markUnsaved } from '#lib/savedJobs.svelte.js';
 import type { Job, UserJob } from '#lib/types.js';
 import { markViewed } from '#lib/viewedJobs.svelte.js';
 
 /**
  * The signed-in user's interaction with the job page's posting: the view it records, the
- * save toggle, and the "Did you apply?" question the Apply link raises. Every answer is the
- * server's, so the page can never drift from what tracking holds.
+ * save and hide toggles, and the "Did you apply?" question the Apply link raises. Every
+ * answer is the server's, so the page can never drift from what tracking holds.
  */
 export class JobInteraction {
   /** Null when signed out or not yet loaded. */
@@ -109,6 +110,26 @@ export class JobInteraction {
         markSaved(slug);
         track('job_save', { slug });
       } else markUnsaved(slug);
+    } catch {
+      // Leave the current state; the user can retry.
+    }
+  };
+
+  /** Hide the posting from the reader's feed, or take that back. Like the save toggle it flips
+   *  on the server's answer, so Undo is never offered for a hide that is still on its way. */
+  toggleHidden = async () => {
+    const slug = this.job().public_slug;
+    const userID = currentUser()?.id;
+    try {
+      // The feed reads the shared set: its first load lands before the mark, never over it.
+      const [result] = await Promise.all([
+        this.current?.dismissed_at != null ? api.undismissJob(slug) : api.dismissJob(slug),
+        ensureDismissedLoaded(),
+      ]);
+      if (currentUser()?.id !== userID) return;
+      if (this.job().public_slug === slug) this.current = result;
+      if (result.dismissed_at != null) markDismissed(slug);
+      else markUndismissed(slug);
     } catch {
       // Leave the current state; the user can retry.
     }

@@ -1,7 +1,7 @@
 import { api } from '#lib/api.js';
 import { isUnauthorized } from '#lib/api-core.js';
 import { currentUser, isAuthenticated } from '#lib/auth.svelte.js';
-import { markDismissed, markUndismissed } from '#lib/dismissedJobs.svelte.js';
+import { ensureDismissedLoaded, markDismissed, markUndismissed } from '#lib/dismissedJobs.svelte.js';
 import { ensureSavedLoaded, isSaved, markSaved, markUnsaved } from '#lib/savedJobs.svelte.js';
 import { promptSignIn } from '#lib/signin.js';
 
@@ -80,8 +80,11 @@ export class JobCardActions {
     this.hiding = true;
     const slug = this.slug();
     const userID = currentUser()?.id;
-    markDismissed(slug);
     try {
+      // As in toggleSave: a late initial load must never undo the hide.
+      await ensureDismissedLoaded();
+      if (currentUser()?.id !== userID) return;
+      markDismissed(slug);
       await api.dismissJob(slug);
       if (currentUser()?.id === userID) this.onHide()?.(slug);
     } catch (e) {

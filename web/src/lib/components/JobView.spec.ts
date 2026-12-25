@@ -34,8 +34,6 @@ vi.mock('./ReportDialog.svelte', async (importOriginal) => {
 });
 
 const {
-  dismissJob,
-  undismissJob,
   markJobApplied,
   listAppliedCompanySlugs,
   listSavedSlugs,
@@ -45,8 +43,6 @@ const {
   recordEmployerVacancyApplyClick,
 } = vi.hoisted(() => ({
   getCompany: vi.fn(async () => ({ company: null as unknown })),
-  dismissJob: vi.fn(),
-  undismissJob: vi.fn(),
   markJobApplied: vi.fn(),
   listAppliedCompanySlugs: vi.fn(),
   listSavedSlugs: vi.fn(),
@@ -58,11 +54,8 @@ vi.mock('#lib/api.js', () => ({
   ApiError: class extends Error {},
   RESUME_MAX_MB: 10,
   api: {
-    dismissJob,
-    undismissJob,
     markJobApplied,
     listAppliedCompanySlugs,
-    listDismissedSlugs: async () => [],
     listSavedSlugs,
     getProfile,
     getDirectApplyForm,
@@ -114,8 +107,6 @@ beforeEach(() => {
     },
   );
   resetUserStores();
-  dismissJob.mockReset().mockResolvedValue(undefined);
-  undismissJob.mockReset().mockResolvedValue(undefined);
   markJobApplied.mockReset();
   recordEmployerVacancyApplyClick.mockClear();
   listAppliedCompanySlugs.mockReset().mockResolvedValue([]);
@@ -183,6 +174,17 @@ it.each([true, false])('records an anonymous employer vacancy Apply click (direc
   if (!apply) throw new Error('Missing Apply control');
   await fireEvent.click(apply);
   expect(recordEmployerVacancyApplyClick).toHaveBeenCalledExactlyOnceWith('acme-job');
+});
+
+it('sends a signed-out reader who hides a job to sign in', async () => {
+  session.userID = null;
+  goto.mockClear();
+  render(JobView, { job });
+  const [hide] = screen.getAllByRole('button', { name: 'Hide this job' });
+  if (!hide) throw new Error('Missing hide button');
+  await fireEvent.click(hide);
+  expect(String(goto.mock.calls.at(-1)?.[0])).toContain('/onboarding');
+  expect(screen.queryByText('Job hidden')).toBeNull();
 });
 
 it('only opens a report for the job the user clicked', async () => {
@@ -516,33 +518,4 @@ describe('sponsored cards', () => {
     expect(screen.queryByText('Sponsored')).toBeNull();
     expect(screen.getByRole('link', { name: /Engineer at Acme/ }).getAttribute('href')).toBe('/jobs/[slug]');
   });
-});
-
-function hideJobButton() {
-  const [button] = screen.getAllByRole('button', { name: 'Hide this job' });
-  if (!button) throw new Error('Hide button not found');
-  return button;
-}
-
-it('hides a job and allows undo on the same page', async () => {
-  render(JobView, { job });
-  await fireEvent.click(hideJobButton());
-  expect(dismissJob).toHaveBeenCalledWith(job.public_slug);
-  expect(await screen.findByText('Job hidden')).not.toBeNull();
-  await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-  expect(undismissJob).toHaveBeenCalledWith(job.public_slug);
-});
-
-it('ignores a hide response after navigating to another job', async () => {
-  const response = Promise.withResolvers<undefined>();
-  dismissJob.mockReturnValueOnce(response.promise);
-  const view = render(JobView, { job });
-  await fireEvent.click(hideJobButton());
-  await view.rerender({ job: { ...job, public_slug: 'other-job', title: 'Other engineer' } });
-  expect((hideJobButton() as HTMLButtonElement).disabled).toBe(false);
-  response.resolve(undefined);
-  await tick();
-  await tick();
-  expect(screen.queryByText('Job hidden')).toBeNull();
-  expect(screen.getAllByRole('button', { name: 'Hide this job' }).length).toBeGreaterThan(0);
 });

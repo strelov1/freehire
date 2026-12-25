@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import type { Job, UserJob } from '#lib/types.js';
 import { resetUserStores } from '#lib/userResource.svelte.js';
 import { isSaved } from '#lib/savedJobs.svelte.js';
+import { ensureDismissedLoaded, isDismissed } from '#lib/dismissedJobs.svelte.js';
 import JobView from './JobView.svelte';
 
 // The late-reply cases of JobView, apart from JobView.spec.ts for the file size limit.
@@ -17,9 +18,22 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => true, currentUser: () => ({ id: 7 }) }));
 vi.mock('#lib/analytics.js', () => ({ track() {} }));
 
-const { saveJob, unsaveJob, autoApplyJob, getJob, myPlan, recordJobView } = vi.hoisted(() => ({
+const {
+  saveJob,
+  unsaveJob,
+  dismissJob,
+  undismissJob,
+  listDismissedSlugs,
+  autoApplyJob,
+  getJob,
+  myPlan,
+  recordJobView,
+} = vi.hoisted(() => ({
   saveJob: vi.fn(),
   unsaveJob: vi.fn(),
+  dismissJob: vi.fn(),
+  undismissJob: vi.fn(),
+  listDismissedSlugs: vi.fn(),
   autoApplyJob: vi.fn(),
   getJob: vi.fn(),
   myPlan: vi.fn(),
@@ -31,6 +45,9 @@ vi.mock('#lib/api.js', () => ({
   api: {
     saveJob,
     unsaveJob,
+    dismissJob,
+    undismissJob,
+    listDismissedSlugs,
     autoApplyJob,
     getJob,
     myPlan,
@@ -84,6 +101,9 @@ beforeEach(() => {
   resetUserStores();
   saveJob.mockReset();
   unsaveJob.mockReset();
+  dismissJob.mockReset();
+  undismissJob.mockReset();
+  listDismissedSlugs.mockReset().mockResolvedValue([]);
   autoApplyJob.mockReset();
   getJob.mockReset();
   myPlan.mockReset().mockResolvedValue(null);
@@ -196,6 +216,99 @@ describe('per-job replies that land late', () => {
     await land(again, savedReply);
 
     expect(boardButtons()).not.toHaveLength(0);
+  });
+
+  const hiddenReply = interaction({ dismissed_at: '2026-10-31T12:00:00Z' });
+  const hideButtons = () => screen.queryAllByRole('button', { name: 'Hide this job' });
+  const undoHide = () => screen.queryByRole('button', { name: 'Undo hide' });
+
+  async function clickHide() {
+    const [hide] = hideButtons();
+    if (!hide) throw new Error('Missing hide button');
+    await fireEvent.click(hide);
+  }
+
+  it('hides a job and takes it back on the same page', async () => {
+    dismissJob.mockResolvedValue(hiddenReply);
+    undismissJob.mockResolvedValue(interaction());
+    render(JobView, { job });
+    await clickHide();
+    expect(await screen.findByText('Job hidden')).not.toBeNull();
+    expect(dismissJob).toHaveBeenCalledExactlyOnceWith('acme-job');
+    expect(hideButtons()).toHaveLength(0);
+    expect(isDismissed('acme-job')).toBe(true);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Undo hide' }));
+    await waitFor(() => expect(screen.queryByText('Job hidden')).toBeNull());
+    expect(undismissJob).toHaveBeenCalledExactlyOnceWith('acme-job');
+    expect(hideButtons()).not.toHaveLength(0);
+    expect(isDismissed('acme-job')).toBe(false);
+  });
+
+  it('says that a job hidden earlier is hidden', async () => {
+    recordJobView.mockResolvedValue(hiddenReply);
+    render(JobView, { job });
+
+    expect(await screen.findByText('Job hidden')).not.toBeNull();
+    expect(hideButtons()).toHaveLength(0);
+  });
+
+  it('leaves the job as it was when hiding fails', async () => {
+    const reply = Promise.withResolvers<UserJob>();
+    dismissJob.mockReturnValue(reply.promise);
+    render(JobView, { job });
+    await clickHide();
+    reply.reject(new Error('boom'));
+    await reply.promise.catch(() => {});
+    await tick();
+
+    expect(screen.queryByText('Job hidden')).toBeNull();
+    expect(hideButtons()).not.toHaveLength(0);
+    expect(isDismissed('acme-job')).toBe(false);
+  });
+
+  it('keeps a hide reply for the previous job off the next one', async () => {
+    const reply = Promise.withResolvers<UserJob>();
+    dismissJob.mockReturnValue(reply.promise);
+    const view = render(JobView, { job });
+    await clickHide();
+    await view.rerender({ job: globex });
+    await land(reply, hiddenReply);
+
+    // The feed's set is keyed by slug, so the job that was hidden still leaves the feed.
+    await waitFor(() => expect(isDismissed('acme-job')).toBe(true));
+    expect(isDismissed('globex-job')).toBe(false);
+    expect(screen.queryByText('Job hidden')).toBeNull();
+    expect(hideButtons()).not.toHaveLength(0);
+  });
+
+  // An undo sent before the hide is recorded could be overtaken by it.
+  it('offers no undo for a hide still on its way when the reader comes back to the job', async () => {
+    const reply = Promise.withResolvers<UserJob>();
+    dismissJob.mockReturnValue(reply.promise);
+    recordJobView.mockResolvedValue(interaction());
+    const view = render(JobView, { job });
+    await clickHide();
+    await view.rerender({ job: globex });
+    await view.rerender({ job });
+    await tick();
+    expect(undoHide()).toBeNull();
+
+    await land(reply, hiddenReply);
+    await waitFor(() => expect(undoHide()).not.toBeNull());
+  });
+
+  it('keeps a job hidden when the list of hidden jobs was asked for before the hide', async () => {
+    const list = Promise.withResolvers<string[]>();
+    listDismissedSlugs.mockReturnValue(list.promise);
+    void ensureDismissedLoaded(); // the feed the reader came from
+    dismissJob.mockResolvedValue(hiddenReply);
+    render(JobView, { job });
+    await clickHide();
+    await land(list, []);
+
+    expect(await screen.findByText('Job hidden')).not.toBeNull();
+    expect(isDismissed('acme-job')).toBe(true);
   });
 
   async function startAutoApply() {
