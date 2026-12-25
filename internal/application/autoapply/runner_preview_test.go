@@ -72,7 +72,7 @@ func (f *fakePreviewStore) FailPreview(ctx context.Context, c Claimed, errMsg st
 	f.failed = append(f.failed, c.QueueID)
 	f.failClaim = c
 	f.failMax = maxAttempts
-	return true, nil
+	return len(f.failed) >= maxAttempts, nil
 }
 
 type fakePreviewSidecar struct {
@@ -146,7 +146,40 @@ func TestRunPreviews_ASidecarErrorIsTreatedAsATransientFailure(t *testing.T) {
 	if !store.failClaim.ClaimedAt.Equal(claimedAt) {
 		t.Errorf("FailPreview got ClaimedAt %v, want the claim's own %v", store.failClaim.ClaimedAt, claimedAt)
 	}
-	_ = stats
+	if want := (PreviewStats{Failed: 1}); stats != want {
+		t.Errorf("stats = %+v, want %+v", stats, want)
+	}
+}
+
+// Same reading as TestRunReportsAnExhaustedAttemptAsDeadLettered, on the preview's own budget.
+func TestRunPreviews_ReportsAnExhaustedPreviewAsDeadLettered(t *testing.T) {
+	store := &fakePreviewStore{waves: [][]Claimed{{{QueueID: 1}}}}
+	sidecar := &fakePreviewSidecar{err: errors.New("launch browser: no chrome binary")}
+
+	stats, err := RunPreviews(context.Background(), store, &fakeAnswers{}, sidecar, RunOptions{BatchSize: 10, Concurrency: 1, MaxAttempts: 1})
+	if err != nil {
+		t.Fatalf("RunPreviews: %v", err)
+	}
+	if want := (PreviewStats{DeadLettered: 1}); stats != want {
+		t.Errorf("stats = %+v, want %+v", stats, want)
+	}
+}
+
+// Same reading as TestRunDoesNotRetryAnAttemptWhoseParkWriteFailed.
+func TestRunPreviews_DoesNotRetryAnEntryWhoseParkWriteFailed(t *testing.T) {
+	store := &fakePreviewStore{waves: [][]Claimed{{{QueueID: 1}}}, parkErr: errors.New("db unavailable")}
+	sidecar := &fakePreviewSidecar{result: PreviewResult{Parked: true, Reason: "requires_captcha"}}
+
+	stats, err := RunPreviews(context.Background(), store, &fakeAnswers{}, sidecar, RunOptions{BatchSize: 10, Concurrency: 1, MaxAttempts: 3})
+	if err != nil {
+		t.Fatalf("RunPreviews: %v", err)
+	}
+	if want := (PreviewStats{Parked: 1}); stats != want {
+		t.Errorf("stats = %+v, want %+v", stats, want)
+	}
+	if len(store.failed) != 0 {
+		t.Errorf("FailPreview calls = %v, want none", store.failed)
+	}
 }
 
 func TestPreviewStatsDegraded(t *testing.T) {
