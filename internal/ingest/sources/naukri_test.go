@@ -534,6 +534,25 @@ func TestNaukriRefusedBoardKeepsItsSeenRefreshes(t *testing.T) {
 	}
 }
 
+// A posting of a blocked employer is yielded unread, so it is no sign that the posting API answers.
+func TestNaukriRefusedBoardFailsDespiteABlockedEmployer(t *testing.T) {
+	f := naukriFixtures(t)
+	for _, id := range naukriFixtureIDs {
+		f.fail[id] = naukriRecaptcha()
+	}
+	gate := DetailGate{Covered: func(companies []string) map[string]bool {
+		return map[string]bool{companies[0]: true}
+	}}
+	src := NewNaukri(f).(CoverageGated)
+	_, err := src.FetchNewGated(context.Background(), CompanyEntry{Board: "5"}, func(string) bool { return false }, gate)
+	if err == nil || !strings.Contains(err.Error(), "refused") {
+		t.Fatalf("error = %v, want the board failed as refused", err)
+	}
+	if n := len(f.detailCalls()); n == 0 || n >= len(naukriFixtureIDs) {
+		t.Errorf("sent %d detail requests for %d postings, want all but the blocked employer's", n, len(naukriFixtureIDs))
+	}
+}
+
 func TestWithUserAgentOverridesOnlyTheCopy(t *testing.T) {
 	base := NewClient()
 	got, ok := withUserAgent(base, naukriUserAgent).(*Client)
