@@ -570,12 +570,18 @@ func TestIntegration_SearchDrainHidesAJobThatBecameWithheld(t *testing.T) {
 		t.Errorf("search finds %v once job %d is listable again, want both", got, goneID)
 	}
 
-	deletions, err := meilisearch.New(meiliURL, meilisearch.WithAPIKey(key)).GetTasks(ctx,
-		&meilisearch.TasksQuery{Types: []meilisearch.TaskType{meilisearch.TaskTypeDocumentDeletion}})
+	// The mark goes ahead of its wave's documents (see IndexBatch), and nothing is deleted.
+	documents, mark := meilisearch.TaskTypeDocumentAdditionOrUpdate, meilisearch.TaskType("documentEdition")
+	tasks, err := meilisearch.New(meiliURL, meilisearch.WithAPIKey(key)).GetTasks(ctx,
+		&meilisearch.TasksQuery{Types: []meilisearch.TaskType{documents, mark, meilisearch.TaskTypeDocumentDeletion}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if deletions.Total != 0 {
-		t.Errorf("the drains sent %d deletion tasks, want none", deletions.Total)
+	sent := make([]meilisearch.TaskType, 0, len(tasks.Results))
+	for _, task := range slices.Backward(tasks.Results) { // the engine lists the newest first
+		sent = append(sent, task.Type)
+	}
+	if want := []meilisearch.TaskType{documents, mark, documents, documents}; !slices.Equal(sent, want) {
+		t.Errorf("the three drains sent the engine %v, want %v", sent, want)
 	}
 }

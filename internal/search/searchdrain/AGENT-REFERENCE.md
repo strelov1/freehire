@@ -69,7 +69,9 @@ pass spent fifteen minutes sending tiny waves while the next deletion pass waite
 **The next pair of waves is read and handed over while the engine works on the last one**
 (`submit` and `settle` in `runner.go` and `deletion.go`, over `search.Async`). Reading a wave of
 40,000 took 13-24 minutes with the engine idle, and an idle engine then took the wave's first part
-alone and paid for a second pass over the index (2026-12-24). At most two pairs are in flight. One
+alone and paid for a second pass over the index (2026-12-24). A run's first wave still meets an idle
+engine, so a wave's marks (`CloseJobs`, 16-31 s of engine time) are handed over before its documents:
+all of its parts are queued by the time the marks are done. At most two pairs are in flight. One
 goroutine reads, hands over and settles, and that is what keeps the order: the engine applies tasks
 in the order it got them, so a removal prepared after an indexing wave was read lands after it. Do
 not move a read or a submit to a goroutine of its own, and settle in the order of the submits,
