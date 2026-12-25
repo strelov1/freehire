@@ -286,7 +286,9 @@ func (p *pacer) get(ctx context.Context, client *http.Client, rawURL string, wit
 		return 0, nil, "", true
 	}
 	req.Header.Set("User-Agent", liveness.UserAgent)
-	req.Header.Set("Accept", "application/json,text/html,application/xhtml+xml")
+	// The page comes first: with JSON ahead of it, a Rails site (HiringThing, JobScore) looks for a
+	// JSON posting it does not have and answers 404 to a live one.
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/json;q=0.5")
 	resp, err := client.Do(req)
 	if errors.Is(err, errStopped) {
 		return 0, nil, "", false
