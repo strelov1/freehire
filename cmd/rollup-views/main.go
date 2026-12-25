@@ -11,8 +11,9 @@
 //
 // Files are applied oldest first, each in one transaction with its processed mark (applyFile),
 // so a re-run is idempotent and no reader meets a file half applied. An ordinary run looks back
-// to the newest file already applied, which makes up for a run that did not happen; --backfill
-// checks the whole .gz history. With no log dir (local/dev) it is a clean no-op.
+// to the newest file already applied, which makes up for a run that did not happen; --backfill,
+// and a run that had to fill job_view_counts, check the whole .gz history. With no log dir
+// (local/dev) it is a clean no-op.
 // Run-once-and-exit, scheduled daily, non-zero exit on failure.
 //
 // A second pass reads internal/application/agentview's day files under AGENT_VIEW_LOG_DIR
@@ -61,12 +62,13 @@ func run() int {
 	}
 	defer cleanup()
 
-	switch n, err := fillViewCounts(ctx, pool); {
-	case err != nil:
+	filled, err := fillViewCounts(ctx, pool)
+	if err != nil {
 		log.Printf("fill view counts: %v", err)
 		return 1
-	case n > 0:
-		log.Printf("rollup-views: filled the view totals of %d job(s) from the daily rows", n)
+	}
+	if filled > 0 {
+		log.Printf("rollup-views: filled the view totals of %d job(s) from the daily rows", filled)
 	}
 
 	dir := cmp.Or(os.Getenv("VIEW_LOG_DIR"), "/var/log/nginx")
@@ -84,7 +86,9 @@ func run() int {
 		log.Printf("rollup-views: no rotated logs to process in %s", dir)
 	default:
 		done := worker.Stage("nginx logs")
-		nFiles, nViews, err := process(ctx, pool, files, *backfill)
+		// The version before job_view_counts could miss a day and still apply the next one, so the
+		// first run on the new table checks the whole history.
+		nFiles, nViews, err := process(ctx, pool, files, *backfill || filled > 0)
 		done()
 		reportFiles(nFiles, nViews)
 		if err != nil {

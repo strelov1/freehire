@@ -64,11 +64,13 @@ parses as nothing silently counts nothing.
   in chunks, so readers met half-applied days. The totals live in `job_view_counts`
   (migration 0358), and `jobs_read` serves the greater of that and the old column. It is
   derived: a run that finds it empty fills it from `job_daily_views` first, so `TRUNCATE`
-  rebuilds it.
+  rebuilds it. Do that after a rollback too: the older version adds its days to
+  `job_daily_views` and the old column only.
 - **A file is applied whole**, in one transaction with its `processed_view_logs` mark, so a
   day's nginx figures appear at once. The apply is additive: never run it outside that mark.
 - **A run looks back to the newest file already applied**, so the run after a missed one makes
-  the day up from the `.gz` history. `--backfill` checks the whole history.
+  the day up from the `.gz` history. `--backfill` checks the whole history, and so does the run
+  that fills the totals: the version before it could apply a day past one it had missed.
 - **Every reader of "how much a posting was LOOKED AT" uses `job_daily_views.page_uniques`,
   never `uniques`.** `uniques` fuses bot-filtered page opens with UNFILTERED API reads, and
   crawlers are most of this host's traffic, so a figure built on it reports what robots

@@ -134,8 +134,9 @@ file whose signature is already marked. The signature SHALL be stable across
 logrotate's rename and gzip, so the same content is recognized whether stored
 uncompressed or gzipped. It SHALL only process files carrying logrotate's number, never
 the live `access.log` or a copy kept beside it. A run SHALL process every unmarked file
-newer than the newest marked one, oldest first. Re-running the worker or the backfill
-SHALL NOT reprocess an already-marked file.
+newer than the newest marked one, oldest first; the run that fills the empty totals SHALL
+process every unmarked file. Re-running the worker or the backfill SHALL NOT reprocess an
+already-marked file.
 
 #### Scenario: Already-processed file is skipped
 
