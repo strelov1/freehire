@@ -61,6 +61,25 @@ func withoutRedirects(c HTTPClient) HTTPClient {
 	return &guarded
 }
 
+// withReferer returns c naming referer in every request but a streamed one, for a site that
+// refuses a page to a request that does not say where it came from.
+func withReferer(c *Client, referer string) *Client {
+	named, transport := *c, *c.httpClient
+	next := transport.Transport
+	transport.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		req = req.Clone(req.Context()) // a RoundTripper must leave the caller's request as it is
+		req.Header.Set("Referer", referer)
+		return next.RoundTrip(req)
+	})
+	named.httpClient = &transport
+	return &named
+}
+
+// roundTripFunc is an http.RoundTripper made of one function.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func freshConnectionPerRequest(c *http.Client) {
 	if t, ok := c.Transport.(*http.Transport); ok {
 		t.DisableKeepAlives = true
