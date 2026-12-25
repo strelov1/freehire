@@ -91,6 +91,13 @@ type SeenLookup interface {
 	ExistingExternalIDs(ctx context.Context, source, board string) (map[string]bool, error)
 }
 
+// CompanyBlocker is the optional Store capability behind DetailGate: whether the Store refuses to
+// write a company's postings from a source, asked before their pages are read. A refused posting
+// is never stored, so it stays unseen and a hydrating crawl would read it again on every run.
+type CompanyBlocker interface {
+	BlocksCompany(source, companySlug string) bool
+}
+
 // PostingReadRecorder is the optional Store capability behind the LinkedIn negative cache: a
 // posting whose detail was read and found not on-site is never stored as a row, so without a
 // record the next crawl would read it again. The Store's seen-set lookup reads the record back
