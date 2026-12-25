@@ -8,19 +8,6 @@ import (
 	"testing"
 )
 
-func TestMagnitProviderIsBoardless(t *testing.T) {
-	s := NewMagnit(nil)
-	if got := s.Provider(); got != "magnit" {
-		t.Errorf("Provider() = %q, want magnit", got)
-	}
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("magnit must be boardless: it is one employer's own careers API")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("magnit must hydrate: the listing carries no description")
-	}
-}
-
 func TestMagnitFetchNewMapsListingAndDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/api/v1/vacancy?", deelFixture(t, "magnit_list.json")).

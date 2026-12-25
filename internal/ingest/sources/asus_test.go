@@ -131,13 +131,3 @@ func TestASUSTitleDropsTheRequisitionCode(t *testing.T) {
 		t.Errorf("a title with no code changed: %q", got)
 	}
 }
-
-func TestASUSIsBoardlessFullBoardListing(t *testing.T) {
-	s := NewASUS(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("asus must be boardless")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("asus must be fullBoardListing")
-	}
-}

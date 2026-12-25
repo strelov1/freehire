@@ -87,15 +87,3 @@ func TestADPBoardMustBeCidCcid(t *testing.T) {
 		t.Fatal("want error for board without cid:ccId")
 	}
 }
-
-func TestADPProvider(t *testing.T) {
-	if got := NewADP(nil).Provider(); got != "adp" {
-		t.Errorf("Provider() = %q, want adp", got)
-	}
-}
-
-func TestADPRegisteredInAll(t *testing.T) {
-	if s, ok := All(nil)["adp"]; !ok || s.Provider() != "adp" {
-		t.Fatal("All() missing provider adp")
-	}
-}

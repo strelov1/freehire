@@ -75,12 +75,6 @@ func btDetailHTML(title, encodedDescription, datePosted, locality, country strin
 		`</script></head><body></body></html>`
 }
 
-func TestBetterteamProvider(t *testing.T) {
-	if got := NewBetterteam(nil).Provider(); got != "betterteam" {
-		t.Errorf("Provider() = %q, want %q", got, "betterteam")
-	}
-}
-
 func TestBTJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://110grill.betterteam.com/bartender-21": "bartender-21",

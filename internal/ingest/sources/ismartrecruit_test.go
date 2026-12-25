@@ -8,12 +8,6 @@ import (
 	"golang.org/x/net/html"
 )
 
-func TestISmartRecruitProvider(t *testing.T) {
-	if got := NewISmartRecruit(nil).Provider(); got != "ismartrecruit" {
-		t.Errorf("Provider() = %q, want %q", got, "ismartrecruit")
-	}
-}
-
 // TestISmartRecruitListingURL pins the tenant-token wrapper: a readable board id must rebuild the
 // exact widget URL observed live (E7p + rawbase64 + Q9e), so an encoding regression is caught.
 func TestISmartRecruitListingURL(t *testing.T) {

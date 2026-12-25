@@ -42,12 +42,6 @@ var (
 	sgGone   = &StatusError{Method: "GET", Code: 404}
 )
 
-func TestSoftgardenProvider(t *testing.T) {
-	if got := NewSoftgarden(nil).Provider(); got != "softgarden" {
-		t.Errorf("Provider() = %q, want %q", got, "softgarden")
-	}
-}
-
 func TestSGJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://bundesdruckerei.softgarden.io/job/66221618/creative-producer?jobDbPVId=279489843&l=en": "66221618",

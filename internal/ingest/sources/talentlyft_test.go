@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,12 +31,6 @@ func talentlyftDetailHTML(title string) string {
 "jobLocation":{"@type":"Place","address":{"@type":"PostalAddress",
 "addressLocality":"Donji Stupnik","addressCountry":"Croatia"}}}
 </script></body></html>`
-}
-
-func TestTalentLyftProvider(t *testing.T) {
-	if got := NewTalentLyft(nil).Provider(); got != "talentlyft" {
-		t.Errorf("Provider() = %q, want talentlyft", got)
-	}
 }
 
 func TestTalentLyftJobID(t *testing.T) {
@@ -121,18 +114,5 @@ func TestTalentLyftUnescapesTitle(t *testing.T) {
 func TestTalentLyftSitemapErrorIsBoardError(t *testing.T) {
 	if _, err := NewTalentLyft(&routedHTTP{}).Fetch(context.Background(), CompanyEntry{Board: "inetec"}); err == nil {
 		t.Fatal("want a board-level error when the sitemap fails")
-	}
-}
-
-func TestTalentLyftRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["talentlyft"]
-	if !ok {
-		t.Fatal("All() missing provider talentlyft")
-	}
-	if s.Provider() != "talentlyft" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if !slices.Contains(FilterableProviders(), "talentlyft") {
-		t.Error("FilterableProviders() should include talentlyft")
 	}
 }

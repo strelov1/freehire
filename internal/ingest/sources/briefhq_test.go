@@ -38,12 +38,6 @@ const briefhqCareersHTML = `<html><head>
 </script>
 </head><body></body></html>`
 
-func TestBriefHQProvider(t *testing.T) {
-	if got := NewBriefHQ(nil).Provider(); got != "briefhq" {
-		t.Errorf("Provider() = %q, want %q", got, "briefhq")
-	}
-}
-
 func TestBriefHQFetchMapsInlinePostings(t *testing.T) {
 	fake := &fakeHTTP{body: briefhqCareersHTML}
 

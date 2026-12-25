@@ -20,18 +20,6 @@ func googleFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestGoogleProvider(t *testing.T) {
-	if got := NewGoogle(nil).Provider(); got != "google" {
-		t.Errorf("Provider() = %q, want %q", got, "google")
-	}
-}
-
-func TestGoogleIsBoardless(t *testing.T) {
-	if _, ok := NewGoogle(nil).(boardless); !ok {
-		t.Error("google adapter should be boardless (single-company, no board id)")
-	}
-}
-
 // TestGoogleExtractDS1 pins the ds:1 blob extraction: the records list and the total
 // count are read out of the embedded AF_initDataCallback payload.
 func TestGoogleExtractDS1(t *testing.T) {

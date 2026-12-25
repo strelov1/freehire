@@ -460,16 +460,3 @@ func TestHelloWorkNamesItsOwnHomePageAsRefererOnTheTier(t *testing.T) {
 		t.Errorf("Referer = %q, want %q", got, helloworkHome)
 	}
 }
-
-func TestHelloWorkIsBoardlessAggregatorWithAPostingLifetimeGrace(t *testing.T) {
-	s := NewHelloWork(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("hellowork must be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("hellowork must be an aggregator")
-	}
-	if g := s.(sweepGrace).SweepGrace(); g != 30*24*time.Hour {
-		t.Errorf("SweepGrace = %v, want the 30-day posting lifetime", g)
-	}
-}

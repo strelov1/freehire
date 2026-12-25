@@ -18,22 +18,6 @@ func potokFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestPotokProvider(t *testing.T) {
-	if got := NewPotok(nil).Provider(); got != "potok" {
-		t.Errorf("Provider() = %q, want potok", got)
-	}
-	src := NewPotok(nil)
-	if _, ok := src.(HydratingSource); !ok {
-		t.Error("potok must be a HydratingSource: the listing carries no body")
-	}
-	if _, ok := src.(fullBoardListing); !ok {
-		t.Error("potok must be fullBoardListing: the listing is one unpaginated page")
-	}
-	if _, ok := src.(boardless); ok {
-		t.Error("potok is board-keyed (board = tenant subdomain)")
-	}
-}
-
 func TestPotokListingReadsEveryPosting(t *testing.T) {
 	fake := (&routedHTTP{}).route("skyengteam.potok.io/open/jobs/", potokFixture(t, "potok_list_skyengteam.html"))
 

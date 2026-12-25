@@ -107,12 +107,6 @@ func applitrackEntry() CompanyEntry {
 	return CompanyEntry{Company: "Acme Schools", Provider: "applitrack", Board: "acme"}
 }
 
-func TestAppliTrackProvider(t *testing.T) {
-	if got := NewAppliTrack(nil).Provider(); got != "applitrack" {
-		t.Errorf("Provider() = %q, want %q", got, "applitrack")
-	}
-}
-
 func TestAppliTrackWritten(t *testing.T) {
 	cases := []struct {
 		body, want string

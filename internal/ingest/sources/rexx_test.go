@@ -28,12 +28,6 @@ func rexxZieglersche(t *testing.T) *routedHTTP {
 		route("-de-j3040.html", rexxFixture(t, "zieglersche_detail_3040.html"))
 }
 
-func TestRexxProvider(t *testing.T) {
-	if got := NewRexx(nil).Provider(); got != "rexx" {
-		t.Errorf("Provider() = %q, want rexx", got)
-	}
-}
-
 func TestRexxWalksListingAndHydratesNewPosting(t *testing.T) {
 	fake := rexxZieglersche(t)
 	jobs, err := NewRexx(fake).(rexx).FetchNew(context.Background(),

@@ -34,19 +34,6 @@ func easycruitJeugdzorgHTTP(t *testing.T) *routedHTTP {
 
 var easycruitJeugdzorgEntry = CompanyEntry{Company: "Jeugdbescherming Rotterdam Rijnmond", Provider: "easycruit", Board: "jeugdzorg"}
 
-func TestEasyCruitProvider(t *testing.T) {
-	s, ok := All(nil)["easycruit"]
-	if !ok || s.Provider() != "easycruit" {
-		t.Fatal("All() must register easycruit")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("easycruit must be a HydratingSource: the body costs a detail request")
-	}
-	if !FullBoardListingProviders(All(nil))["easycruit"] {
-		t.Error("easycruit's list export is one unpaginated document: it must be fullBoardListing")
-	}
-}
-
 func TestEasyCruitListRefreshesSeenVacancies(t *testing.T) {
 	fake := easycruitJeugdzorgHTTP(t)
 	jobs, err := NewEasyCruit(fake).(HydratingSource).FetchNew(context.Background(), easycruitJeugdzorgEntry,

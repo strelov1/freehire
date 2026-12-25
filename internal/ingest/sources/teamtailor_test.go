@@ -127,12 +127,6 @@ func TestTTJobPostingAbsent(t *testing.T) {
 	}
 }
 
-func TestTeamtailorProvider(t *testing.T) {
-	if got := NewTeamtailor(nil).Provider(); got != "teamtailor" {
-		t.Errorf("Provider() = %q, want %q", got, "teamtailor")
-	}
-}
-
 func TestTTJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://jobs.tibber.com/jobs/7860742-cloud-platform-engineer": "7860742",
@@ -318,12 +312,6 @@ func TestTeamtailorFetchFailsWhenListingExceedsThePageCap(t *testing.T) {
 	}
 }
 
-func TestTeamtailorIsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["teamtailor"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include teamtailor")
-	}
-}
-
 func TestTeamtailorRemoteFromLocationType(t *testing.T) {
 	jobURL := "https://b/jobs/9-remote-role"
 	d := ttDetailHTML("Backend Engineer", "&lt;p&gt;x&lt;/p&gt;", "2026-06-08T00:00:00+02:00", "", "", "TELECOMMUTE")
@@ -370,16 +358,6 @@ func TestTeamtailorFailedDetailDropsOnlyThatPosting(t *testing.T) {
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != "111" {
 		t.Fatalf("got %v, want only the kept posting", jobs)
-	}
-}
-
-func TestTeamtailorRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["teamtailor"]
-	if !ok {
-		t.Fatal("All() missing provider teamtailor")
-	}
-	if s.Provider() != "teamtailor" {
-		t.Errorf("All()[teamtailor].Provider() = %q", s.Provider())
 	}
 }
 

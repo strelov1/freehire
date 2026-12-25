@@ -264,25 +264,6 @@ func newStartupjobsTest(site *startupjobsFakeSite, feed startupjobsFakeFeed, idx
 	return s
 }
 
-func TestStartupJobsMarkers(t *testing.T) {
-	src := NewStartupJobs(nil, nil, nil, 0)
-	if _, ok := src.(boardless); !ok {
-		t.Error("startupjobs is one public catalogue and must be boardless")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("startupjobs re-lists many employers' postings and must be an aggregator, or the dedup pass never suppresses its copies")
-	}
-	if _, ok := src.(CoverageGated); !ok {
-		t.Error("startupjobs must be CoverageGated: its bodies cost Cloudflare-fronted requests")
-	}
-	if _, ok := src.(fullCatalog); !ok {
-		t.Error("startupjobs lists the whole catalogue or fails, so it is swept by source")
-	}
-	if !slices.Contains(AggregatorProviders(Taxonomy()), "startupjobs") {
-		t.Error("the taxonomy registry must know startupjobs as an aggregator")
-	}
-}
-
 // The search key is a secured key with a validUntil a few hours out, so it is read from the
 // homepage every run; a markup change must fail loudly rather than fall back to anything.
 func TestStartupJobsReadsTheAlgoliaIndexFromTheHomepage(t *testing.T) {

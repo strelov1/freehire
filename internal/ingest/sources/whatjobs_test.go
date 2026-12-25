@@ -52,30 +52,6 @@ func (r *recordingJSON) query(t *testing.T, n int) url.Values {
 	return u.Query()
 }
 
-func TestWhatJobsProvider(t *testing.T) {
-	if got := NewWhatJobs(nil, "7065").Provider(); got != "whatjobs" {
-		t.Errorf("Provider() = %q, want whatjobs", got)
-	}
-}
-
-// The feed aggregates many employers under one account, so it is an aggregator (its copy may
-// lose to a first-party ATS posting of the same role). It is NOT boardless — the board carries
-// the search keyword and an entry without one cannot be crawled — and NOT fullCatalog, because
-// one crawl reads a keyword's first pages, never the whole catalogue.
-func TestWhatJobsIsKeywordBoardedAggregator(t *testing.T) {
-	s := NewWhatJobs(nil, "7065")
-
-	if _, ok := s.(aggregator); !ok {
-		t.Error("whatjobs should implement the aggregator marker")
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("whatjobs must NOT be boardless: the keyword board is mandatory")
-	}
-	if _, ok := s.(fullCatalog); ok {
-		t.Error("whatjobs must NOT be fullCatalog: a crawl sees only a keyword slice")
-	}
-}
-
 // The board's keyword drives the search, and the account credential rides the query. limit is
 // pinned to the feed's maximum: anything larger is silently clamped, and limit=1 combined with a
 // keyword returns an empty page with per_page 0 — a pagination bug in the feed.

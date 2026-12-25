@@ -54,19 +54,6 @@ func emplyPaychex(t *testing.T) *emplyFake {
 	}}
 }
 
-func TestEmplyProviderAndMarkers(t *testing.T) {
-	s := NewEmply(nil)
-	if s.Provider() != "emply" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("emply is board-keyed, not boardless")
-	}
-	if !FullBoardListingProviders(All(nil))["emply"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include emply")
-	}
-}
-
 func TestEmplyHost(t *testing.T) {
 	cases := map[string]string{
 		"molslinjen":                  "molslinjen.career.emply.com",

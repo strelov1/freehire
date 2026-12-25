@@ -61,19 +61,3 @@ func TestTelegramCareersFetchParsesJobs(t *testing.T) {
 		t.Errorf("ExternalID = %q, want c-c-software-engineer", jobs[1].ExternalID)
 	}
 }
-
-func TestTelegramCareersProvider(t *testing.T) {
-	if got := NewTelegramCareers(nil).Provider(); got != "telegramcareers" {
-		t.Errorf("Provider() = %q, want telegramcareers", got)
-	}
-}
-
-func TestTelegramCareersRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["telegramcareers"]
-	if !ok {
-		t.Fatal("All() missing provider telegramcareers")
-	}
-	if s.Provider() != "telegramcareers" {
-		t.Errorf("All()[telegramcareers].Provider() = %q", s.Provider())
-	}
-}

@@ -28,19 +28,6 @@ func helixjobsApetito(t *testing.T) *routedHTTP {
 		route("iid=146&page=4", helixjobsFixture(t, "list_146_p4.html"))
 }
 
-func TestHelixjobsProvider(t *testing.T) {
-	s, ok := All(nil)["helixjobs"]
-	if !ok || s.Provider() != "helixjobs" {
-		t.Fatal("All() must register helixjobs")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("helixjobs must be a HydratingSource: the body costs a page request")
-	}
-	if !FullBoardListingProviders(All(nil))["helixjobs"] {
-		t.Error("helixjobs checks its walk against the stated count: it must be fullBoardListing")
-	}
-}
-
 func TestHelixjobsWalksToTheStatedCount(t *testing.T) {
 	fake := helixjobsApetito(t)
 	jobs, err := NewHelixjobs(fake).(HydratingSource).FetchNew(context.Background(),

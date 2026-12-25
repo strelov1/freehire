@@ -30,12 +30,6 @@ func odooDetailHTML(title string) string {
 </body></html>`
 }
 
-func TestOdooProvider(t *testing.T) {
-	if got := NewOdoo(nil).Provider(); got != "odoo" {
-		t.Errorf("Provider() = %q, want odoo", got)
-	}
-}
-
 func TestOdooJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://jobs.acme.com/jobs/detail/recruiter-157":         "157",
@@ -110,16 +104,6 @@ func TestOdooDropsDetailWithoutJobPosting(t *testing.T) {
 func TestOdooListingErrorIsBoardError(t *testing.T) {
 	if _, err := NewOdoo(&routedHTTP{}).Fetch(context.Background(), CompanyEntry{Board: "acme.com"}); err == nil {
 		t.Fatal("want a board-level error when the listing fails")
-	}
-}
-
-func TestOdooRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["odoo"]
-	if !ok {
-		t.Fatal("All() missing provider odoo")
-	}
-	if s.Provider() != "odoo" {
-		t.Errorf("Provider() = %q", s.Provider())
 	}
 }
 

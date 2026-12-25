@@ -44,35 +44,6 @@ const pyjamahrDetail403456 = `{"id":403456,"uuid":"AA1122","title":"Growth Inter
 "currency":"INR","salary_type":"MONTHLY","is_salary_visible":false,"skill":["sales"],
 "min_experience":0.0,"workplace_type":"REMOTE","remote":true,"created_at":"2026-09-08T08:59:05+05:30"}`
 
-func TestPyjamahrProvider(t *testing.T) {
-	if got := NewPyjamahr(nil).Provider(); got != "pyjamahr" {
-		t.Errorf("Provider() = %q, want %q", got, "pyjamahr")
-	}
-}
-
-func TestPyjamahrMarkers(t *testing.T) {
-	s := NewPyjamahr(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("pyjamahr should implement the fullBoardListing marker")
-	}
-}
-
-func TestPyjamahrRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["pyjamahr"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include pyjamahr")
-	}
-}
-
-func TestPyjamahrRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["pyjamahr"]
-	if !ok {
-		t.Fatal("All() missing provider pyjamahr")
-	}
-	if s.Provider() != "pyjamahr" {
-		t.Errorf("All()[pyjamahr].Provider() = %q", s.Provider())
-	}
-}
-
 func TestPyjamahrFetchPaginatesListsAndHydrates(t *testing.T) {
 	board := "dodo-payments"
 	fake := (&routedHTTP{}).

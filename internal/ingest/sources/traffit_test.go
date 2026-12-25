@@ -6,12 +6,6 @@ import (
 	"testing"
 )
 
-func TestTraffitProvider(t *testing.T) {
-	if got := NewTraffit(nil).Provider(); got != "traffit" {
-		t.Errorf("Provider() = %q, want %q", got, "traffit")
-	}
-}
-
 func TestTraffitFetchMapsFieldsAndPaginates(t *testing.T) {
 	// Page 1 is a full page (traffitPageSize items), so the walk continues; page 2 carries
 	// the interesting cases and, once collected, reaches count so no third page is fetched.

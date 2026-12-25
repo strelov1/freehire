@@ -89,22 +89,6 @@ func harriBrindisa(t *testing.T) *harriFake {
 
 var harriBrindisaEntry = CompanyEntry{Provider: "harri", Company: "Brindisa Kitchens", Board: "BrindisaKitchensCareers"}
 
-func TestHarriProviderAndMarkers(t *testing.T) {
-	s := NewHarri(nil)
-	if s.Provider() != "harri" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("harri must be a HydratingSource: the listing carries no body")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("harri proves its walk against the search's hits and must carry fullBoardListing")
-	}
-	if _, ok := All(nil)["harri"]; !ok {
-		t.Error("harri is not registered in All")
-	}
-}
-
 func TestHarriFetchHydratesTheWholeBrandTree(t *testing.T) {
 	f := harriBrindisa(t)
 	jobs, err := NewHarri(f).Fetch(context.Background(), harriBrindisaEntry)

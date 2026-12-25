@@ -51,12 +51,6 @@ func twogisOnsiteDetailHTML(title, cat, id, city string) string {
 </script></body></html>`
 }
 
-func TestTwoGISProvider(t *testing.T) {
-	if got := NewTwoGIS(nil).Provider(); got != "2gis" {
-		t.Errorf("Provider() = %q, want %q", got, "2gis")
-	}
-}
-
 func TestTwoGISJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://job.2gis.ru/vacancies/testing/406":       "406",

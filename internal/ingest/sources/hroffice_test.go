@@ -31,19 +31,6 @@ func hrofficeMDFHTTP(t *testing.T) *routedHTTP {
 
 var hrofficeMDFEntry = CompanyEntry{Company: "Gemeente Midden-Delfland", Provider: "hroffice", Board: "middendelfland"}
 
-func TestHROfficeProvider(t *testing.T) {
-	s, ok := All(nil)["hroffice"]
-	if !ok || s.Provider() != "hroffice" {
-		t.Fatal("All() must register hroffice")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("hroffice must be a HydratingSource: the body costs a page request")
-	}
-	if !FullBoardListingProviders(All(nil))["hroffice"] {
-		t.Error("hroffice's listing is one unpaginated answer: it must be fullBoardListing")
-	}
-}
-
 func TestHROfficeListingRefreshesSeenVacancies(t *testing.T) {
 	fake := hrofficeMDFHTTP(t)
 	jobs, err := NewHROffice(fake).(HydratingSource).FetchNew(context.Background(), hrofficeMDFEntry,

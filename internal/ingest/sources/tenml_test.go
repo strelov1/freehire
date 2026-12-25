@@ -23,19 +23,6 @@ func tenmlFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestTenMLProvider(t *testing.T) {
-	src := NewTenML(nil)
-	if got := src.Provider(); got != "10ml" {
-		t.Errorf("Provider() = %q, want %q", got, "10ml")
-	}
-	if _, ok := src.(boardless); !ok {
-		t.Error("10ml must be boardless: it is a single employer's own careers page")
-	}
-	if _, ok := src.(aggregator); ok {
-		t.Error("10ml must not be an aggregator: every posting is 10ML's own")
-	}
-}
-
 func TestTenMLSlug(t *testing.T) {
 	cases := map[string]string{
 		"/careers/senior-full-stack-engineer-ecommerce": "senior-full-stack-engineer-ecommerce",

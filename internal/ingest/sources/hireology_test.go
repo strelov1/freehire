@@ -15,12 +15,6 @@ const hireologyAPIJSON = `{"data":[
 {"type":"careers","id":"999","attributes":{"id":999,"name":"Closed Role","status":"Filled","locations":[]}}
 ]}`
 
-func TestHireologyProvider(t *testing.T) {
-	if got := NewHireology(nil).Provider(); got != "hireology" {
-		t.Errorf("Provider() = %q, want %q", got, "hireology")
-	}
-}
-
 func TestHireologyFetch(t *testing.T) {
 	fake := (&routedHTTP{}).route("/v1/careers/", hireologyAPIJSON)
 

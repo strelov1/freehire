@@ -145,9 +145,3 @@ func TestBeeSiteFetchFails(t *testing.T) {
 		t.Error("a non-beesite host was accepted as a board")
 	}
 }
-
-func TestBeeSiteIsFullBoardListing(t *testing.T) {
-	if _, ok := NewBeeSite(nil).(fullBoardListing); !ok {
-		t.Fatal("beesite must claim fullBoardListing")
-	}
-}

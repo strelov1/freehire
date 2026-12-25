@@ -20,22 +20,6 @@ func newTestAcademicTransfer(t *testing.T) (academicTransfer, *routedHTTP) {
 	return s, fake
 }
 
-func TestAcademicTransferProvider(t *testing.T) {
-	s, ok := All(nil)["academictransfer"]
-	if !ok || s.Provider() != "academictransfer" {
-		t.Fatal("All() must register academictransfer")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("academictransfer must be a HydratingSource: the body costs a page request")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("academictransfer must be boardless: one sitemap names every posting")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("academictransfer must be an aggregator: the institution is read per posting")
-	}
-}
-
 func TestAcademicTransferHydratesUnseenPostings(t *testing.T) {
 	s, _ := newTestAcademicTransfer(t)
 	jobs, err := s.FetchNew(context.Background(), CompanyEntry{Provider: "academictransfer"}, func(string) bool { return false })

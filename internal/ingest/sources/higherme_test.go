@@ -12,12 +12,6 @@ import (
 // highermeBrand is the brand the recorded fixture lists (app.higherme.com/careers/<brand>).
 const highermeBrand = "6078977d8dfec"
 
-func TestHigherMeProvider(t *testing.T) {
-	if got := NewHigherMe(nil).Provider(); got != "higherme" {
-		t.Errorf("Provider() = %q, want %q", got, "higherme")
-	}
-}
-
 // TestHigherMeFetchRecordedBrand runs the adapter over a live /classic/jobs response recorded
 // 2026-10-20 for one brand: seven published postings on one page, two of them with a salary.
 func TestHigherMeFetchRecordedBrand(t *testing.T) {

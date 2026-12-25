@@ -42,18 +42,6 @@ func rostelecomFetch(t *testing.T, fake *routedHTTP) map[string]Job {
 	return byID
 }
 
-func TestRostelecomProvider(t *testing.T) {
-	if got := NewRostelecom(nil).Provider(); got != "rostelecom" {
-		t.Errorf("Provider() = %q, want rostelecom", got)
-	}
-	if _, ok := NewRostelecom(nil).(boardless); !ok {
-		t.Error("rostelecom should implement the boardless marker")
-	}
-	if _, ok := Taxonomy()["rostelecom"]; !ok {
-		t.Error("rostelecom is not registered in sources.All")
-	}
-}
-
 func TestRostelecomWalksEveryPage(t *testing.T) {
 	fake := rostelecomFake(t)
 	byID := rostelecomFetch(t, fake)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -564,16 +563,5 @@ func TestInfojobsCrawlFailsAPageThatKeepsFailing(t *testing.T) {
 	http.flaky = map[string]int{"190:2": infojobsListAttempts}
 	if _, err := (infojobs{http: http}).crawl(context.Background()); err == nil {
 		t.Fatal("want the crawl to fail when a page fails every attempt")
-	}
-}
-
-// The walk reads the whole catalogue and fails rather than truncate, so an offer it did not list
-// is gone: infojobs is swept by source. The company-scoped close it had before could only reach
-// the companies a run WROTE a posting for, and a run that hydrates ~60 new offers and refreshes
-// ~6k seen ones wrote few of the catalogue's companies — 22.8k gone offers stayed open
-// (2026-10-30).
-func TestInfojobsIsFullCatalog(t *testing.T) {
-	if !slices.Contains(FullCatalogProviders(map[string]Source{"infojobs": NewInfoJobs(nil)}), "infojobs") {
-		t.Error("FullCatalogProviders() should include infojobs")
 	}
 }

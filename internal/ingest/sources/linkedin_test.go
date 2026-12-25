@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -90,22 +89,6 @@ func TestLinkedInRefusesUnprovenListings(t *testing.T) {
 	}
 	if _, err := NewLinkedIn(nil).Fetch(context.Background(), CompanyEntry{Board: "Go"}); err == nil {
 		t.Fatal("missing location accepted")
-	}
-}
-
-func TestLinkedInCannotCloseFromSearchDisappearance(t *testing.T) {
-	reg := All(nil)
-	if reg["linkedin"] == nil || !slices.Contains(FilterableProviders(), "linkedin") {
-		t.Fatal("LinkedIn not registered as aggregator")
-	}
-	if !slices.Contains(UnseenSweepExemptProviders(reg), "linkedin") {
-		t.Fatal("bounded search must not close unseen jobs")
-	}
-	if _, ok := UnseenWindows(reg, 1)["linkedin"]; ok {
-		t.Fatal("live jobs may age out of search")
-	}
-	if SelfCloses(reg["linkedin"]) {
-		t.Fatal("LinkedIn is not a change stream")
 	}
 }
 

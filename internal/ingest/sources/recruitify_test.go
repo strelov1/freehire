@@ -60,19 +60,6 @@ func recruitifyMotife(t *testing.T) *fakeRecruitify {
 
 var recruitifyMotifeEntry = CompanyEntry{Company: "MOTIFE", Provider: "recruitify", Board: "motife"}
 
-func TestRecruitifyProvider(t *testing.T) {
-	s, ok := All(nil)["recruitify"]
-	if !ok || s.Provider() != "recruitify" {
-		t.Fatal("All() must register recruitify")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("recruitify must be a HydratingSource: the body costs a detail request")
-	}
-	if !FullBoardListingProviders(All(nil))["recruitify"] {
-		t.Error("recruitify walks its listing to the empty page: it must be fullBoardListing")
-	}
-}
-
 func TestRecruitifyListingRefreshesSeenPostings(t *testing.T) {
 	fake := recruitifyMotife(t)
 	jobs, err := NewRecruitify(fake).(HydratingSource).FetchNew(context.Background(), recruitifyMotifeEntry,

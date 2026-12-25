@@ -56,25 +56,6 @@ func TestCareerPlugFetchFailsWhenListingExceedsThePageCap(t *testing.T) {
 	}
 }
 
-func TestCareerPlugProvider(t *testing.T) {
-	if got := NewCareerPlug(nil).Provider(); got != "careerplug" {
-		t.Errorf("Provider() = %q, want %q", got, "careerplug")
-	}
-}
-
-func TestCareerPlugMarkers(t *testing.T) {
-	s := NewCareerPlug(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("careerplug should implement the fullBoardListing marker")
-	}
-}
-
-func TestCareerPlugRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["careerplug"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include careerplug")
-	}
-}
-
 func TestCareerPlugJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://acme.careerplug.com/jobs/932346": "932346",

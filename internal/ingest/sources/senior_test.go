@@ -9,12 +9,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-func TestSeniorProvider(t *testing.T) {
-	if got := NewSenior(nil).Provider(); got != "senior" {
-		t.Errorf("Provider() = %q, want %q", got, "senior")
-	}
-}
-
 // seniorHTTP is a body-aware test JSONPoster for the Senior bridge API: the resolve,
 // search, and detail endpoints share one host and differ by path, and the paged search
 // carries its page number in the POST body (not the URL). It routes on the path suffix

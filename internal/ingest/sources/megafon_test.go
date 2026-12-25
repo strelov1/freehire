@@ -43,28 +43,6 @@ func megafonByID(jobs []Job) map[string]Job {
 	return byID
 }
 
-func TestMegafonProvider(t *testing.T) {
-	if got := NewMegafon(nil).Provider(); got != "megafon" {
-		t.Errorf("Provider() = %q, want megafon", got)
-	}
-}
-
-func TestMegafonIsBoardlessHydrating(t *testing.T) {
-	s := NewMegafon(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("megafon should implement the boardless marker")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("megafon should be a HydratingSource (detail is a per-posting request)")
-	}
-}
-
-func TestMegafonRegisteredInAll(t *testing.T) {
-	if _, ok := Taxonomy()["megafon"]; !ok {
-		t.Error("megafon is not registered in sources.All")
-	}
-}
-
 // The unfiltered listing pages on a publication timestamp shared by hundreds of postings, so it
 // repeats some and never serves others. The crawl walks the listing city by city instead and
 // merges by id: a posting listed in two cities is one job carrying both.

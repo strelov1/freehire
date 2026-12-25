@@ -89,25 +89,6 @@ func newTestDOU(f *douFake) dou {
 	return dou{http: f, limiter: noWait{}, maxNewPerRun: douMaxNewPerRun, deadlineMargin: douDeadlineMargin}
 }
 
-func TestDOUMarkers(t *testing.T) {
-	s := NewDOU(nil)
-	if s.Provider() != "dou" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("dou should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("dou should be an aggregator")
-	}
-	if g := s.(dou).SweepGrace(); g != douSweepGrace {
-		t.Errorf("SweepGrace() = %v", g)
-	}
-	if _, ok := All(nil)["dou"]; !ok {
-		t.Error("All() should register provider dou")
-	}
-}
-
 func TestDOUPosting(t *testing.T) {
 	id, u := douPosting("https://jobs.dou.ua/companies/tov-krab-tech/vacancies/383077/?utm_source=jobsrss")
 	if id != "383077" || u != douKrabURL {

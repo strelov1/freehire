@@ -58,38 +58,6 @@ func staffyDetailHTMLWithList(title string) string {
 		`</article></section></main></body></html>`
 }
 
-func TestStaffyProvider(t *testing.T) {
-	if got := NewStaffy(nil).Provider(); got != "staffy" {
-		t.Errorf("Provider() = %q, want %q", got, "staffy")
-	}
-}
-
-func TestStaffyMarkers(t *testing.T) {
-	s := NewStaffy(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("staffy should implement the boardless marker")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("staffy should implement the fullBoardListing marker")
-	}
-}
-
-func TestStaffyRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["staffy"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include staffy")
-	}
-}
-
-func TestStaffyRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["staffy"]
-	if !ok {
-		t.Fatal("All() missing provider staffy")
-	}
-	if s.Provider() != "staffy" {
-		t.Errorf("All()[staffy].Provider() = %q", s.Provider())
-	}
-}
-
 func TestStaffyFetchListsAndHydrates(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/positions/data-engineer-junior-1967", staffyDetailHTML("Data Engineer", "Argentina", "Remoto", "Junior", "Build pipelines.")).

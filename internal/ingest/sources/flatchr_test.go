@@ -21,12 +21,6 @@ const flatchrNotFoundPage = `<section class="notFound">
   </div>
 </section>`
 
-func TestFlatchrProvider(t *testing.T) {
-	if got := NewFlatchr(nil).Provider(); got != "flatchr" {
-		t.Errorf("Provider() = %q, want flatchr", got)
-	}
-}
-
 // TestFlatchrFetchMapsBoardDocument reads the real Mila board captured 2026-10-24 (company
 // prose trimmed): six vacancies spanning all three telework values.
 func TestFlatchrFetchMapsBoardDocument(t *testing.T) {

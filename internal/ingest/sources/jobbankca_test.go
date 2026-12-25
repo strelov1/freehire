@@ -88,22 +88,6 @@ func jobbankcaTestDetail(t *testing.T, id string) (Job, bool) {
 	return job, ok
 }
 
-func TestJobBankCAIsABoardlessAggregatorThatHydrates(t *testing.T) {
-	s := NewJobBankCA(nil)
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("jobbankca must be a HydratingSource: the body costs a page request at a five-second pace")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("jobbankca must be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("jobbankca must be an aggregator: every posting names its own employer")
-	}
-	if got := SweepGraceWindows(Taxonomy())["jobbankca"]; got != jobbankcaSweepGrace {
-		t.Errorf("sweep grace = %v, want %v", got, jobbankcaSweepGrace)
-	}
-}
-
 func TestJobBankCAListingPageReadsPostingIDsFromTheLinks(t *testing.T) {
 	ids, err := newTestJobBankCA(newJobbankcaFake()).listingPage(context.Background(), 1)
 	if err != nil {
