@@ -9,6 +9,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/net/html"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 func TestCountryFromCode(t *testing.T) {
@@ -228,5 +232,115 @@ func TestHydrateNewOrderSpendsTheBudgetOnTheHead(t *testing.T) {
 		})
 	if err != nil || strings.Join(read, ",") != "1,2" {
 		t.Fatalf("read = %v, err = %v; want the two oldest after ordering, in that order", read, err)
+	}
+}
+
+func TestPascalEmploymentType(t *testing.T) {
+	cases := map[string]string{
+		"FullTime": "full_time", "PartTime": "part_time",
+		"Contract": "contract", "Temporary": "contract",
+		"Intern": "internship", "Internship": "internship",
+		"": "", "Volunteer": "",
+	}
+	for in, want := range cases {
+		if got := PascalEmploymentType(in); got != want {
+			t.Errorf("PascalEmploymentType(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestSchemaEmploymentType(t *testing.T) {
+	cases := map[string]string{
+		"FULL_TIME": "full_time", "PART_TIME": "part_time",
+		"CONTRACTOR": "contract", "TEMPORARY": "contract",
+		"INTERN": "internship", "OTHER": "", "": "",
+	}
+	for in, want := range cases {
+		if got := SchemaEmploymentType(in); got != want {
+			t.Errorf("SchemaEmploymentType(%q) = %q, want %q", in, got, want)
+		}
+	}
+	// A list stands for its first value that maps.
+	for raw, want := range map[string]string{
+		`"FULL_TIME"`: "full_time", `["FULL_TIME","PART_TIME"]`: "full_time", `["OTHER","PART_TIME"]`: "part_time",
+		`["OTHER"]`: "", `null`: "", `42`: "",
+	} {
+		if got := SchemaEmploymentRaw(json.RawMessage(raw)); got != want {
+			t.Errorf("SchemaEmploymentRaw(%s) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestOneOrMany(t *testing.T) {
+	type area struct {
+		Name string `json:"name"`
+	}
+	// Both element kinds the adapters decode: an enum string, and a schema.org node. A row
+	// names the kind it applies to; the other kind is a type mismatch and must error.
+	tests := []struct {
+		name string
+		raw  string
+		strs []string // want for OneOrMany[string]; nil means a type mismatch
+		objs []area   // want for OneOrMany[area]; nil means a type mismatch
+	}{
+		{name: "one string", raw: `"FULL_TIME"`, strs: []string{"FULL_TIME"}},
+		{name: "array of strings", raw: `["FULL_TIME","TEMPORARY"]`, strs: []string{"FULL_TIME", "TEMPORARY"}},
+		{name: "one object", raw: `{"name":"US"}`, objs: []area{{Name: "US"}}},
+		{name: "array of objects", raw: `[{"name":"US"},{"name":"Canada"}]`, objs: []area{{Name: "US"}, {Name: "Canada"}}},
+		{name: "empty array", raw: `[]`, strs: []string{}, objs: []area{}},
+		// null is "nothing stated" and decodes to one zero value, as it did at every caller
+		// before the helper; a caller that must not keep it drops it itself (ptsecurity).
+		{name: "null", raw: `null`, strs: []string{""}, objs: []area{{}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := OneOrMany[string](json.RawMessage(tc.raw))
+			if tc.strs == nil {
+				if err == nil {
+					t.Errorf("OneOrMany[string](%s) = %q, want a type error", tc.raw, got)
+				}
+			} else if err != nil || !slices.Equal(got, tc.strs) {
+				t.Errorf("OneOrMany[string](%s) = %q, %v; want %q", tc.raw, got, err, tc.strs)
+			}
+			gotObj, err := OneOrMany[area](json.RawMessage(tc.raw))
+			if tc.objs == nil {
+				if err == nil {
+					t.Errorf("OneOrMany[area](%s) = %+v, want a type error", tc.raw, gotObj)
+				}
+			} else if err != nil || !slices.Equal(gotObj, tc.objs) {
+				t.Errorf("OneOrMany[area](%s) = %+v, %v; want %+v", tc.raw, gotObj, err, tc.objs)
+			}
+		})
+	}
+
+	// A body that is not JSON at all is an error too, never a zero value.
+	for _, raw := range []string{``, `nul`, `42`} {
+		if _, err := OneOrMany[string](json.RawMessage(raw)); err == nil {
+			t.Errorf("OneOrMany[string](%s) must error", raw)
+		}
+	}
+}
+
+// A class is one whole word of the attribute, and both lookups take the first match in the page.
+func TestElementLookups(t *testing.T) {
+	root, err := html.Parse(strings.NewReader(
+		`<div class="job-card"><p class="card">one</p><p class="card wide">two</p></div>` +
+			`<script>first</script><script id="data">{"a":1}</script>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for class, want := range map[string]string{"card": "one", "wide": "two", "job-card": "onetwo"} {
+		if n := FirstByClass(root, class); n == nil || TextContent(n) != want {
+			t.Errorf("FirstByClass(%q) = %v, want the element reading %q", class, n, want)
+		}
+	}
+	if n := FirstByClass(root, "job"); n != nil {
+		t.Errorf("FirstByClass(job) = %v, want nil: job-card is another class", n)
+	}
+	if got := ScriptTextByID(root, "data"); got != `{"a":1}` {
+		t.Errorf("ScriptTextByID(data) = %q", got)
+	}
+	if got := ScriptTextByID(root, "absent"); got != "" {
+		t.Errorf("ScriptTextByID(absent) = %q, want nothing", got)
 	}
 }

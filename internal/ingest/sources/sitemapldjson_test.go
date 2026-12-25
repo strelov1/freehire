@@ -10,26 +10,6 @@ import (
 	"time"
 )
 
-func sitemapLDJSONURLSet(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, loc := range locs {
-		b.WriteString("<url><loc>" + loc + "</loc></url>")
-	}
-	b.WriteString("</urlset>")
-	return b.String()
-}
-
-func sitemapLDJSONIndex(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, loc := range locs {
-		b.WriteString("<sitemap><loc>" + loc + "</loc></sitemap>")
-	}
-	b.WriteString("</sitemapindex>")
-	return b.String()
-}
-
 func sitemapLDJSONPage(title, company, description, employment string) string {
 	return `<!doctype html><html><head>` +
 		`<script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting",` +
@@ -59,7 +39,7 @@ func TestSitemapLDJSONHydratesMatchingJobPages(t *testing.T) {
 	productURL := "https://jobs.example.com/products/widget"
 	emptyURL := "https://jobs.example.com/jobs/about"
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", sitemapLDJSONURLSet(jobURL, productURL, emptyURL)).
+		route("sitemap.xml", urlsetXML(jobURL, productURL, emptyURL)).
 		route(jobURL, sitemapLDJSONPage("Engineer", "Example Agency", "&lt;p&gt;Build it.&lt;/p&gt;", `"FULL_TIME"`)).
 		route(emptyURL, "<html><body>about</body></html>").
 		route(productURL, sitemapLDJSONPage("Widget", "Shop", "A product", `"FULL_TIME"`))
@@ -125,7 +105,7 @@ func TestSitemapLDJSONApplicationDeadline(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			page := `<script type="application/ld+json">{"@type":"JobPosting","title":"Engineer"` + tc.field + `}</script>`
 			fake := (&routedHTTP{}).
-				route("sitemap.xml", sitemapLDJSONURLSet(jobURL)).
+				route("sitemap.xml", urlsetXML(jobURL)).
 				route(jobURL, page)
 			jobs, err := NewSitemapLDJSON(fake).Fetch(t.Context(), CompanyEntry{
 				Company: "Example", Board: "https://jobs.example.com/sitemap.xml",
@@ -153,7 +133,7 @@ func TestSitemapLDJSONCountriesStayWithJobLocation(t *testing.T) {
 			`"applicantLocationRequirements":{"@type":"Country","name":"Canada"}`,
 	)
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", sitemapLDJSONURLSet(jobURL)).
+		route("sitemap.xml", urlsetXML(jobURL)).
 		route(jobURL, page)
 	jobs, err := (sitemapldjson{http: fake, maxNew: 5}).Fetch(
 		context.Background(),
@@ -178,7 +158,7 @@ func TestSitemapLDJSONCompanyFallsBackToBoard(t *testing.T) {
 		`"hiringOrganization":{"@type":"Organization","name":""}`,
 	)
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", sitemapLDJSONURLSet(jobURL)).
+		route("sitemap.xml", urlsetXML(jobURL)).
 		route(jobURL, page)
 
 	jobs, err := (sitemapldjson{http: fake, maxNew: 5}).Fetch(
@@ -196,7 +176,7 @@ func TestSitemapLDJSONCompanyFallsBackToBoard(t *testing.T) {
 func TestSitemapLDJSONSeenSkipsDetail(t *testing.T) {
 	jobURL := "https://jobs.example.com/jobs/engineer"
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", sitemapLDJSONURLSet(jobURL)).
+		route("sitemap.xml", urlsetXML(jobURL)).
 		routeErr(jobURL, errSentinel("detail must not be fetched"))
 
 	jobs, err := (sitemapldjson{http: fake, maxNew: 5}).FetchNew(
@@ -218,7 +198,7 @@ func TestSitemapLDJSONBoundsNewDetails(t *testing.T) {
 		locs[i] = "https://jobs.example.com/jobs/" + string(rune('a'+i))
 	}
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", sitemapLDJSONURLSet(locs...)).
+		route("sitemap.xml", urlsetXML(locs...)).
 		route("/jobs/", sitemapLDJSONPage("Role", "Co", "desc", `"FULL_TIME"`))
 
 	jobs, err := (sitemapldjson{http: fake, maxNew: 2}).FetchNew(
@@ -250,7 +230,7 @@ func TestSitemapLDJSONBoundsNewDetails(t *testing.T) {
 func TestSitemapLDJSONDefersAPageThatGaveNoAnswer(t *testing.T) {
 	const base = "https://jobs.example.com/jobs/"
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", sitemapLDJSONURLSet(base+"read", base+"refused", base+"gone", base+"about")).
+		route("sitemap.xml", urlsetXML(base+"read", base+"refused", base+"gone", base+"about")).
 		route(base+"read", sitemapLDJSONPage("Role", "Co", "desc", `"FULL_TIME"`)).
 		routeErr(base+"refused", &StatusError{Method: "GET", Code: 403, URL: base + "refused"}).
 		routeErr(base+"gone", &StatusError{Method: "GET", Code: 404, URL: base + "gone"}).
@@ -276,8 +256,8 @@ func TestSitemapLDJSONReadsGzipAndIndex(t *testing.T) {
 	jobURL := "https://jobs.example.com/jobs/engineer"
 	child := "https://jobs.example.com/jobs.xml.gz"
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", sitemapLDJSONIndex(child)).
-		route("jobs.xml.gz", gzipString(t, sitemapLDJSONURLSet(jobURL))).
+		route("sitemap.xml", sitemapIndexXML(child)).
+		route("jobs.xml.gz", gzipString(t, urlsetXML(jobURL))).
 		route(jobURL, sitemapLDJSONPage("Engineer", "Co", "desc", `["FULL_TIME","OTHER"]`))
 
 	jobs, err := (sitemapldjson{http: fake, maxNew: 5}).Fetch(
@@ -294,7 +274,7 @@ func TestSitemapLDJSONReadsGzipAndIndex(t *testing.T) {
 
 func TestSitemapLDJSONChildSitemapFailureFailsTheBoard(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", sitemapLDJSONIndex("https://jobs.example.com/jobs.xml")).
+		route("sitemap.xml", sitemapIndexXML("https://jobs.example.com/jobs.xml")).
 		routeErr("jobs.xml", errSentinel("origin down"))
 
 	_, err := (sitemapldjson{http: fake, maxNew: 5}).Fetch(
@@ -312,8 +292,8 @@ func TestSitemapLDJSONUnresolvableChildFailsTheBoard(t *testing.T) {
 	jobURL := "https://jobs.example.com/jobs/engineer"
 	for _, child := range []string{"", "ftp://jobs.example.com/more.xml", "https://jobs.example.com/%zz.xml"} {
 		fake := (&routedHTTP{}).
-			route("sitemap.xml", sitemapLDJSONIndex("https://jobs.example.com/jobs.xml", child)).
-			route("jobs.xml", sitemapLDJSONURLSet(jobURL)).
+			route("sitemap.xml", sitemapIndexXML("https://jobs.example.com/jobs.xml", child)).
+			route("jobs.xml", urlsetXML(jobURL)).
 			route(jobURL, sitemapLDJSONPage("Engineer", "Co", "desc", `"FULL_TIME"`))
 		_, err := (sitemapldjson{http: fake, maxNew: 5}).Fetch(
 			context.Background(),
@@ -346,7 +326,7 @@ func TestSitemapLDJSONRejectsANonSitemapAndANonURL(t *testing.T) {
 func TestSitemapLDJSONResolvesRelativeLocs(t *testing.T) {
 	jobURL := "https://jobs.example.com/jobs/engineer"
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", sitemapLDJSONURLSet("/jobs/engineer?utm=1")).
+		route("sitemap.xml", urlsetXML("/jobs/engineer?utm=1")).
 		route(jobURL, sitemapLDJSONPage("Engineer", "Co", "desc", `"FULL_TIME"`))
 
 	jobs, err := (sitemapldjson{http: fake, maxNew: 5}).Fetch(
@@ -382,12 +362,12 @@ func TestURLMatchesPattern(t *testing.T) {
 		{"*/engineer", true},
 		{"*/missing", false},
 	}
-	if !urlMatchesPattern("https://engineering.example.com/jobs/senior-engineer", "*engineer") {
-		t.Error("urlMatchesPattern(*engineer) missed a later engineer after an earlier prefix")
+	if !urlPattern("*engineer")("https://engineering.example.com/jobs/senior-engineer") {
+		t.Error("urlPattern(*engineer) missed a later engineer after an earlier prefix")
 	}
 	for _, tc := range cases {
-		if got := urlMatchesPattern(raw, tc.pattern); got != tc.want {
-			t.Errorf("urlMatchesPattern(%q) = %v, want %v", tc.pattern, got, tc.want)
+		if got := urlPattern(tc.pattern)(raw); got != tc.want {
+			t.Errorf("urlPattern(%q) = %v, want %v", tc.pattern, got, tc.want)
 		}
 	}
 }
@@ -409,13 +389,13 @@ func TestSitemapLDJSONFailsABoardThatReadNoneOfItsNewPages(t *testing.T) {
 		wantRead int
 		wantLeft int
 	}{
-		{"every page unanswered", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet(a, b)).
+		{"every page unanswered", (&routedHTTP{}).route("sitemap.xml", urlsetXML(a, b)).
 			routeErr("/jobs/", errSentinel("refused")), true, 0, 0},
-		{"one page answered", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet(a, b)).
+		{"one page answered", (&routedHTTP{}).route("sitemap.xml", urlsetXML(a, b)).
 			routeErr(b, errSentinel("refused")).route(a, page), false, 1, 1},
-		{"every page gone", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet(a, b)).
+		{"every page gone", (&routedHTTP{}).route("sitemap.xml", urlsetXML(a, b)).
 			routeErr("/jobs/", gone), false, 0, 0},
-		{"nothing listed", (&routedHTTP{}).route("sitemap.xml", sitemapLDJSONURLSet()), false, 0, 0},
+		{"nothing listed", (&routedHTTP{}).route("sitemap.xml", urlsetXML()), false, 0, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			jobs, err := (sitemapldjson{http: tc.fake, maxNew: 5}).FetchNew(

@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"encoding/xml"
 	"fmt"
 	"strings"
 	"time"
@@ -30,20 +29,13 @@ import (
 // of erroring, and html.UnescapeString (same helper weworkremotely already uses for its CDATA
 // content) then resolves it.
 type nodesk struct {
-	http nodeskHTTP
-}
-
-// nodeskHTTP is the transport nodesk needs: the text feed plus HTML detail pages for the
-// full description.
-type nodeskHTTP interface {
-	TextGetter
-	HTMLGetter
+	http HTMLTextGetter
 }
 
 const nodeskFeedURL = "https://nodesk.co/remote-jobs/index.xml"
 
 // NewNoDesk builds the NoDesk adapter over the given HTTP client.
-func NewNoDesk(c nodeskHTTP) Source { return nodesk{http: c} }
+func NewNoDesk(c HTMLTextGetter) Source { return nodesk{http: c} }
 
 func (nodesk) Provider() string { return "nodesk" }
 
@@ -51,66 +43,17 @@ func (nodesk) Boardless() {}
 
 func (nodesk) Aggregator() {}
 
-// nodeskItem is one RSS <item>: the title is "Role at Company", description is the plain-text
-// body, and guid is the native posting id (same value as link).
-type nodeskItem struct {
-	Title       string `xml:"title"`
-	Link        string `xml:"link"`
-	GUID        string `xml:"guid"`
-	PubDate     string `xml:"pubDate"`
-	Description string `xml:"description"`
-}
-
 func (s nodesk) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
-	raw, err := s.http.GetText(ctx, nodeskFeedURL)
+	jobs, err := fetchBlurbFeed(ctx, s.http, nodeskFeedURL, nodeskJob)
 	if err != nil {
-		return nil, fmt.Errorf("nodesk: feed: %w", err)
+		return nil, fmt.Errorf("nodesk: %w", err)
 	}
-	var feed struct {
-		Channel struct {
-			Items []nodeskItem `xml:"item"`
-		} `xml:"channel"`
-	}
-	dec := xml.NewDecoder(strings.NewReader(raw))
-	dec.Strict = false
-	if err := dec.Decode(&feed); err != nil {
-		return nil, fmt.Errorf("nodesk: feed: %w", err)
-	}
-	return fetchDetails(feed.Channel.Items, defaultDetailWorkers, func(it nodeskItem) (Job, bool) {
-		return s.detail(ctx, it)
-	}), nil
+	return jobs, nil
 }
 
-// detail maps one RSS item to a Job, then fetches its page for the full description —
-// falling back to the feed's blurb (already set by toJob) when the page fetch fails or
-// carries no JobPosting ld+json.
-func (s nodesk) detail(ctx context.Context, it nodeskItem) (Job, bool) {
-	job, ok := it.toJob()
-	if !ok {
-		return Job{}, false
-	}
-	root, err := s.http.GetHTML(ctx, it.Link)
-	if err != nil {
-		return job, true
-	}
-	var p struct {
-		Description  string `json:"description"`
-		ValidThrough string `json:"validThrough"`
-	}
-	if ldJobPosting(root, &p) {
-		if p.Description != "" {
-			job.Description = sanitizeHTML(xhtml.UnescapeString(p.Description))
-		}
-		// An expired posting stays up under 200 and leaves the newest-items feed long before,
-		// so its stated deadline is what closes it.
-		job.ApplicationDeadline = helloworkDeadline(p.ValidThrough)
-	}
-	return job, true
-}
-
-// toJob maps an RSS item to a Job, returning ok=false for an unusable item (no guid to key
+// nodeskJob maps an RSS item to a Job, returning ok=false for an unusable item (no guid to key
 // on, or no " at " split which would leave the company empty and break the slug).
-func (it nodeskItem) toJob() (Job, bool) {
+func nodeskJob(it blurbFeedItem) (Job, bool) {
 	title, company, ok := strings.Cut(it.Title, " at ")
 	if it.GUID == "" || !ok || company == "" {
 		return Job{}, false

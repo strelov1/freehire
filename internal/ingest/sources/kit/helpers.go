@@ -503,6 +503,13 @@ func IsRateLimited(err error) bool {
 	return errors.As(err, &se) && (se.Code == 403 || se.Code == 429)
 }
 
+// IsRefused reports an answer worth asking again: a refusal (403), a rate limit (429) or a server
+// failure (5xx). A request no answer arrived for is not one; IsRefusedOrTransient counts it too.
+func IsRefused(err error) bool {
+	var se *StatusError
+	return errors.As(err, &se) && (se.Code == 403 || se.Code == 429 || se.Code >= 500)
+}
+
 // IsRefusedOrTransient reports whether a request is worth repeating: the platform refused it
 // (403/429), answered with a server error (5xx), or no answer arrived at all — a timeout, a
 // reset, a body cut short. A 4xx answer is the platform's verdict and is not repeated. It is for
@@ -514,7 +521,36 @@ func IsRefusedOrTransient(err error) bool {
 	if !errors.As(err, &se) {
 		return !errors.Is(err, context.Canceled)
 	}
-	return se.Code == 403 || se.Code == 429 || se.Code >= 500
+	return IsRefused(err)
+}
+
+// PascalEmploymentType maps an enum spelled "FullTime" (Ashby, Speedrun) onto the freehire
+// vocabulary, returning "" for an unknown/absent value so the description parser decides.
+func PascalEmploymentType(t string) string {
+	switch t {
+	case "FullTime":
+		return "full_time"
+	case "PartTime":
+		return "part_time"
+	case "Contract", "Temporary":
+		return "contract"
+	case "Intern", "Internship":
+		return "internship"
+	default:
+		return ""
+	}
+}
+
+// ListedJobs maps every listed posting and keeps the ones toJob accepts, for a listing that already
+// states all a Job needs.
+func ListedJobs[P any](postings []P, toJob func(P) (Job, bool)) []Job {
+	jobs := make([]Job, 0, len(postings))
+	for _, p := range postings {
+		if job, ok := toJob(p); ok {
+			jobs = append(jobs, job)
+		}
+	}
+	return jobs
 }
 
 // HeadedSection renders one body section under its heading, or "" when it is empty.
