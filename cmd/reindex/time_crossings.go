@@ -44,9 +44,9 @@ type timeCrossingsStore interface {
 }
 
 // enqueueTimeCrossings queues the postings whose search document changed since the last run
-// through time alone (jobreality.AgeCrossingDays, search.Withheld's unseen rule), then moves
-// the cursor. The cursor moves only after the enqueue succeeds, so a failed run is covered
-// by the next one's wider band.
+// through time alone and has to be built again (jobreality.OldAgeDays, search.Withheld's unseen
+// rule), then moves the cursor. The cursor moves only after the enqueue succeeds, so a failed
+// run is covered by the next one's wider band.
 func enqueueTimeCrossings(ctx context.Context, q timeCrossingsStore, now time.Time) error {
 	since := now.Add(-firstTimeCrossingsBand)
 	stored, err := q.GetMarkerPassCursor(ctx, timeCrossingsPass)
@@ -74,10 +74,10 @@ func enqueueTimeCrossings(ctx context.Context, q timeCrossingsStore, now time.Ti
 	}
 
 	n, err := q.EnqueueSearchAgeCrossings(ctx, db.EnqueueSearchAgeCrossingsParams{
-		AgeDays:       jobreality.AgeCrossingDays(),
-		PostedAgeDays: jobreality.PostedAgeCrossingDays(),
-		Since:         pgconv.Instant(since),
-		Until:         pgconv.Instant(now),
+		Since:     pgconv.Instant(since),
+		Until:     pgconv.Instant(now),
+		OldDays:   jobreality.OldAgeDays,
+		StaleDays: jobreality.StaleAgeDays,
 	})
 	if err != nil {
 		return fmt.Errorf("enqueue age crossings: %w", err)
@@ -108,4 +108,35 @@ func enqueueTimeCrossings(ctx context.Context, q timeCrossingsStore, now time.Ti
 	log.Printf("reindex: queued %d postings whose search document changed with time since %s",
 		n, since.UTC().Format(time.RFC3339))
 	return nil
+}
+
+// facetdWriteTimeout bounds the one write to facetd. It applies batches one at a time, so this
+// one can wait for a drain wave's.
+const facetdWriteTimeout = 2 * time.Minute
+
+type freshExpirer interface {
+	ExpireFresh(ctx context.Context, now time.Time) (int64, error)
+}
+
+type facetdWriter interface {
+	Write(ctx context.Context, w search.FacetdWrite) error
+}
+
+// expireFresh turns the reality class of the postings past the fresh window to stale in both
+// search engines, where the documents are. It keeps no cursor: each run takes every document
+// still marked fresh past that age, so it also covers a run that failed and a drain wave that
+// had built its documents just before the crossing. facetd is nil when FACETD_URL is unset.
+func expireFresh(ctx context.Context, meili freshExpirer, facetd facetdWriter, now time.Time) error {
+	var facetdErr error
+	// facetd first: it answers in seconds, while Meilisearch may be busy with a wave.
+	if facetd != nil {
+		wctx, cancel := context.WithTimeout(ctx, facetdWriteTimeout)
+		facetdErr = facetd.Write(wctx, search.FreshExpiry(now))
+		cancel()
+	}
+	n, err := meili.ExpireFresh(ctx, now)
+	if err == nil {
+		log.Printf("reindex: %d postings past the fresh window are now stale in search", n)
+	}
+	return errors.Join(facetdErr, err)
 }

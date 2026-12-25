@@ -185,17 +185,18 @@ func (s sitemapldjson) detail(ctx context.Context, e CompanyEntry, hit sitemapld
 	remote := IsTelecommute(p.JobLocationType)
 	loc := p.location()
 	return Job{
-		ExternalID:     hit.id,
-		URL:            hit.url,
-		Title:          title,
-		Company:        company,
-		Location:       loc,
-		Countries:      p.countries(),
-		Description:    sanitizeHTML(html.UnescapeString(p.Description)),
-		Remote:         remote || isRemote(loc),
-		WorkMode:       workModeFromRemote(remote),
-		EmploymentType: schemaEmploymentRaw(p.EmploymentType),
-		PostedAt:       parseRFC3339OrDate(p.DatePosted),
+		ExternalID:          hit.id,
+		URL:                 hit.url,
+		Title:               title,
+		Company:             company,
+		Location:            loc,
+		Countries:           p.countries(),
+		Description:         sanitizeHTML(html.UnescapeString(p.Description)),
+		Remote:              remote || isRemote(loc),
+		WorkMode:            workModeFromRemote(remote),
+		EmploymentType:      schemaEmploymentRaw(p.EmploymentType),
+		PostedAt:            parseRFC3339OrDate(p.DatePosted),
+		ApplicationDeadline: ictjobsDeadline(p.ValidThrough),
 	}, true, nil
 }
 
@@ -203,6 +204,7 @@ type sitemapldjsonPosting struct {
 	Title                         string              `json:"title"`
 	Description                   string              `json:"description"`
 	DatePosted                    string              `json:"datePosted"`
+	ValidThrough                  json.RawMessage     `json:"validThrough"`
 	EmploymentType                json.RawMessage     `json:"employmentType"`
 	JobLocationType               string              `json:"jobLocationType"`
 	JobLocation                   sitemapldjsonPlaces `json:"jobLocation"`

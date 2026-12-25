@@ -51,7 +51,8 @@ func TestRefreshDuplicateMarkersReportsHowManyPassesFailed(t *testing.T) {
 // the mode to `refreshDuplicateMarkers(ctx, q); return 0` left this package green. This one
 // goes through the seam the mode actually runs.
 func TestDedupOnlyExitsNonZeroWhenThePassesFailed(t *testing.T) {
-	if got := dedupOnlyExit(context.Background(), db.New(failingDBTX{err: errors.New("statement timeout")}), 4); got != 1 {
+	expired := func(context.Context) error { return nil }
+	if got := dedupOnlyExit(context.Background(), db.New(failingDBTX{err: errors.New("statement timeout")}), 4, expired); got != 1 {
 		t.Errorf("exit code = %d, want 1 for a run that re-marked nothing it was asked to", got)
 	}
 }

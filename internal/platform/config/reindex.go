@@ -22,12 +22,12 @@ type Reindex struct {
 	// timeout before the rebuild, so they run on their own schedule (REINDEX_DEDUP=1). Markers are
 	// eventually consistent and best-effort, so running them less often costs freshness only.
 	Dedup bool
-	// DedupOnly runs the marker passes and exits, without the facet rebuild. The passes are pure
-	// Postgres, so this can run on a tighter cadence than Dedup; the rebuild reads whatever markers
-	// are current.
+	// DedupOnly runs the marker passes and what time alone changed, then exits, without the facet
+	// rebuild. That is Postgres work and one edit of the live documents, so this can run on a tighter
+	// cadence than Dedup; the rebuild reads whatever markers are current.
 	//
-	// Takes precedence over Dedup: it short-circuits before the disk guard and Meilisearch client
-	// setup, and Dedup is not consulted.
+	// Takes precedence over Dedup: it short-circuits before the disk guard and the rebuild's setup,
+	// and Dedup is not consulted.
 	DedupOnly bool
 	// DedupBudget bounds a DedupOnly run (REINDEX_DEDUP_BUDGET, default 3h40m; 0 disables). Every
 	// marker pass resumes from where the previous run stopped, so a run that spends its budget saves
