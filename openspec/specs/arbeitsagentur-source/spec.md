@@ -16,10 +16,10 @@ attaching the static public `X-API-Key: jobboerse-jobsuche` header. The adapter 
 NOT bound the listing by publication date: a posting older than the bound would read as gone.
 
 The adapter is a full board listing: a stored posting that finished crawls of its field stop naming
-is closed. A crawl SHALL therefore fail when any page fails, when no page states a total, when the
-walk names fewer than 99% of the highest total a page stated, or when the field holds more than the
-10,000 the API can page through. The missing 1% is allowed because the API answers from index copies
-that differ by a posting or two and order postings of one publication date differently.
+is closed. A crawl SHALL therefore fail when any page fails, when postings come with no total stated,
+when the walk misses 1% or more of the highest total a page stated, or when a page states more than
+the 10,000 the API can page through. A smaller gap is allowed because the API answers from index
+copies that differ by a posting or two and order postings of one publication date differently.
 
 The adapter is board-based (the `board` is the `berufsfeld`) and multi-company (each posting's
 company is its `firma`); it carries neither the boardless nor the aggregator marker. The public
@@ -33,8 +33,8 @@ key is a constant, so the provider registers unconditionally.
 
 #### Scenario: An incomplete walk closes nothing
 
-- **WHEN** a later page fails, the walk names under 99% of the highest stated total or no total is
-  stated, or the field is past the API's depth cap
+- **WHEN** a later page fails, the walk misses 1% or more of the highest stated total, postings come
+  with no total stated, or a page states more than the 10,000 the API can page through
 - **THEN** the crawl of that board fails and none of its postings are closed
 
 ### Requirement: Arbeitsagentur keeps only first-party postings

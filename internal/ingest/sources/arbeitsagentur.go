@@ -39,8 +39,8 @@ const (
 	arbeitsagenturDetailPageURL = "https://www.arbeitsagentur.de/jobsuche/jobdetail/"
 	arbeitsagenturAPIKey        = "jobboerse-jobsuche"
 	arbeitsagenturPageSize      = 100
-	// arbeitsagenturMaxPages is the API's depth cap: a page past 10 000 results answers 400.
-	arbeitsagenturMaxPages = 10000 / arbeitsagenturPageSize
+	// arbeitsagenturMaxResults is the API's depth cap: a page past it answers 400.
+	arbeitsagenturMaxResults = 10000
 	// arbeitsagenturMaxNewPerRun bounds one field's detail reads in a run. After some 2,800 details in
 	// a row the exchange answers an address 403 for minutes; the four fields together stay at 2,000.
 	arbeitsagenturMaxNewPerRun   = 500
@@ -131,12 +131,12 @@ func (a arbeitsagentur) FetchNew(ctx context.Context, e CompanyEntry, seen func(
 // copies that differ a little: the stated total moves by a posting or two and postings of one
 // publication date change places, so a whole walk comes out a little short of the highest total
 // (0.33% at most in twelve). One page is at least 1% of any field the API can page through, so a
-// walk under 99% is incomplete.
+// walk that misses 1% is incomplete.
 func (a arbeitsagentur) list(ctx context.Context, field string) ([]arbeitsagenturPosting, error) {
 	var kept []arbeitsagenturPosting
 	named := map[string]bool{}
 	rows, total := 0, 0
-	for page := 1; page <= arbeitsagenturMaxPages; page++ {
+	for page := 1; ; page++ {
 		var resp arbeitsagenturSearch
 		if err := a.http.GetJSONWithHeaders(ctx, arbeitsagenturListURL(field, page), arbeitsagenturHeaders(), &resp); err != nil {
 			return nil, fmt.Errorf("arbeitsagentur: search board %q page %d: %w", field, page, err)
@@ -152,15 +152,20 @@ func (a arbeitsagentur) list(ctx context.Context, field string) ([]arbeitsagentu
 		}
 		rows += len(resp.Ergebnisliste)
 		total = max(total, resp.MaxErgebnisse)
+		if total > arbeitsagenturMaxResults {
+			return nil, fmt.Errorf("arbeitsagentur: board %q holds %d postings, the API pages through %d", field, total, arbeitsagenturMaxResults)
+		}
 		if len(resp.Ergebnisliste) == arbeitsagenturPageSize && rows < total {
 			continue
 		}
-		if (total == 0 && rows > 0) || len(named)*100 < total*99 {
+		if rows == 0 && total == 0 {
+			return nil, nil // the field is empty
+		}
+		if total == 0 || len(named)*100 <= total*99 {
 			return nil, fmt.Errorf("arbeitsagentur: board %q named %d postings of the stated %d", field, len(named), total)
 		}
 		return kept, nil
 	}
-	return nil, fmt.Errorf("arbeitsagentur: board %q holds more than the %d postings the API can page through", field, arbeitsagenturMaxPages*arbeitsagenturPageSize)
 }
 
 // arbeitsagenturListURL is one page of a field's first-party postings, newest first.

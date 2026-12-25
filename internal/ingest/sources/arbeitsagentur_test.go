@@ -243,21 +243,22 @@ func TestArbeitsagenturFailsAnIncompleteWalk(t *testing.T) {
 	full := func(page, total int) string {
 		return arbeitsagenturPage(arbeitsagenturPageSize, (page-1)*arbeitsagenturPageSize+1, total)
 	}
-	pastTheCap := map[int]string{}
-	for page := 1; page <= arbeitsagenturMaxPages; page++ {
-		pastTheCap[page] = full(page, 10001)
+	pastTheCap, lostLastPage := map[int]string{100: arbeitsagenturPage(99, 9901, 9999)}, map[int]string{}
+	for page := 1; page <= 99; page++ {
+		pastTheCap[page], lostLastPage[page] = full(page, 10001), full(page, 10000)
 	}
 	for name, tc := range map[string]struct {
 		fake *arbeitsagenturFake
 		want string
 	}{
-		"a later page fails":             {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 150)}, searchErr: map[int]bool{2: true}}, "page 2: search boom"},
-		"a page is short":                {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 300), 2: arbeitsagenturPage(40, 101, 300)}}, "named 140 postings of the stated 300"},
-		"a later page is empty":          {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 300)}}, "named 100 postings of the stated 300"},
-		"a later page states far less":   {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 150), 2: arbeitsagenturPage(20, 101, 120)}}, "named 120 postings of the stated 150"},
-		"a page comes twice":             {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 200), 2: full(1, 200)}}, "named 100 postings of the stated 200"},
-		"no total is stated":             {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 0)}}, "named 100 postings of the stated 0"},
-		"the field is past the page cap": {&arbeitsagenturFake{searchByPage: pastTheCap}, "holds more than the 10000 postings"},
+		"a later page fails":               {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 150)}, searchErr: map[int]bool{2: true}}, "page 2: search boom"},
+		"a page is short":                  {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 300), 2: arbeitsagenturPage(40, 101, 300)}}, "named 140 postings of the stated 300"},
+		"a later page is empty":            {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 300)}}, "named 100 postings of the stated 300"},
+		"the last page of 100 is empty":    {&arbeitsagenturFake{searchByPage: lostLastPage}, "named 9900 postings of the stated 10000"},
+		"a later page states far less":     {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 150), 2: arbeitsagenturPage(20, 101, 120)}}, "named 120 postings of the stated 150"},
+		"a page comes twice":               {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 200), 2: full(1, 200)}}, "named 100 postings of the stated 200"},
+		"no total is stated":               {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 0)}}, "named 100 postings of the stated 0"},
+		"a total is past the API's 10,000": {&arbeitsagenturFake{searchByPage: pastTheCap}, "holds 10001 postings"},
 	} {
 		jobs, err := NewArbeitsagentur(tc.fake).Fetch(context.Background(), CompanyEntry{Board: "Informatik"})
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
