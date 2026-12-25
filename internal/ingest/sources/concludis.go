@@ -4,14 +4,12 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 
-	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -33,17 +31,13 @@ import (
 // address redirects to the tenant's site, which mostly states no JobPosting (smurfitkappa; transdev
 // routes some to its subsidiaries' sites). Such a posting is dropped.
 type concludis struct {
-	http concludisGetter
-}
-
-// concludisGetter is the transport the adapter needs: pages with their final URL, to see a
-// tenant redirecting its list or a posting away to its own site.
-type concludisGetter interface {
-	HTMLResolvedGetter
+	// Pages come with their final URL, to see a tenant redirecting its list or a posting away to
+	// its own site.
+	http HTMLResolvedGetter
 }
 
 // NewConcludis builds the concludis adapter over the given HTTP client.
-func NewConcludis(c concludisGetter) Source { return concludis{http: c} }
+func NewConcludis(c HTMLResolvedGetter) Source { return concludis{http: c} }
 
 func (concludis) Provider() string { return "concludis" }
 
@@ -82,13 +76,7 @@ type concludisLine struct {
 
 // Fetch walks the list and reads every posting's page.
 func (s concludis) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
-	lines, err := s.list(ctx, e.Board)
-	if err != nil {
-		return nil, err
-	}
-	return fetchDetails(lines, defaultDetailWorkers, func(l concludisLine) (Job, bool) {
-		return s.detail(ctx, e, l)
-	}), nil
+	return s.FetchNew(ctx, e, func(string) bool { return false })
 }
 
 // FetchNew is Fetch that spends a page request only on postings the catalogue does not hold; a
@@ -102,7 +90,7 @@ func (s concludis) FetchNew(ctx context.Context, e CompanyEntry, seen func(exter
 		if seen(l.ID) {
 			return Job{ExternalID: l.ID, URL: l.URL, Title: l.Title, Company: e.Company, SeenRefresh: true}, true
 		}
-		return s.detail(ctx, e, l)
+		return concludisDetail(ctx, s.http, e, l)
 	}), nil
 }
 
@@ -147,9 +135,6 @@ func (s concludis) list(ctx context.Context, board string) ([]concludisLine, err
 		}
 		if added == 0 {
 			return nil, fmt.Errorf("concludis: board %s: list ended at %d of the %d positions it states", board, len(lines), want)
-		}
-		if page == concludisMaxPages {
-			return nil, fmt.Errorf("concludis: board %s: %d pages without reaching the %d positions it states", board, page, want)
 		}
 	}
 	if len(lines) != want {
@@ -215,11 +200,12 @@ type concludisJobPosting struct {
 	JobLocation schemaPlaces `json:"jobLocation"`
 }
 
-// detail fetches one posting page and maps its JobPosting, with the list line, to a Job. A 404
-// is the platform's own "no such posting" and drops it; any other failure, or a page carrying
-// no JobPosting body, is an unreadableDetail marker — the page is the only source of the body.
-func (s concludis) detail(ctx context.Context, e CompanyEntry, l concludisLine) (Job, bool) {
-	root, final, err := s.http.GetHTMLResolved(ctx, l.URL)
+// concludisDetail fetches one posting page (the tenant's own, or the helixjobs portal's copy of
+// it) and maps its JobPosting, with the list line, to a Job. A 404 is the platform's own "no such
+// posting" and drops it; any other failure, or a page carrying no JobPosting body, is an
+// unreadableDetail marker — the page is the only source of the body.
+func concludisDetail(ctx context.Context, c HTMLResolvedGetter, e CompanyEntry, l concludisLine) (Job, bool) {
+	root, final, err := c.GetHTMLResolved(ctx, l.URL)
 	if err != nil {
 		if detailUnreadable(err) {
 			return unreadableDetail(l.ID, l.URL, e.Company), true
@@ -242,7 +228,7 @@ func (s concludis) detail(ctx context.Context, e CompanyEntry, l concludisLine) 
 	// jobLocationType is not stated in practice; TELECOMMUTE is still read as the remote statement
 	// schema.org defines it to be, and its absence says nothing — the description parser decides.
 	remote := IsTelecommute(jp.JobLocationType)
-	loc, countries := concludisPlaces(jp.JobLocation)
+	loc, countries := schemaPlacesLocation(jp.JobLocation)
 	return Job{
 		ExternalID:     l.ID,
 		URL:            l.URL,
@@ -265,32 +251,13 @@ func concludisLeftTenant(final, requested string) bool {
 	return final != "" && ferr == nil && rerr == nil && !strings.EqualFold(f.Hostname(), r.Hostname())
 }
 
-// concludisPlaces renders the workplace addresses as "City, Region" (several joined by "; ")
-// and collects their countries, which concludis writes as ISO codes ("DE").
-func concludisPlaces(places schemaPlaces) (string, []string) {
-	var parts, countries []string
-	for _, pl := range places {
-		if p := joinNonEmpty(pl.Address.AddressLocality, pl.Address.AddressRegion); p != "" && !slices.Contains(parts, p) {
-			parts = append(parts, p)
-		}
-		if c := location.NormalizeCountry(pl.Address.AddressCountry); c != "" && !slices.Contains(countries, c) {
-			countries = append(countries, c)
-		}
-	}
-	return strings.Join(parts, "; "), countries
-}
-
 // concludisEmploymentType maps employmentType, which concludis writes as one enum or a list
 // (["FULL_TIME","TEMPORARY"]). A list names several arrangements at once, so only a single
 // value is mapped; a list, and "OTHER", are left to the description parser.
 func concludisEmploymentType(raw json.RawMessage) string {
-	var one string
-	if json.Unmarshal(raw, &one) == nil {
-		return schemaEmploymentType(one)
+	types, err := oneOrMany[string](raw)
+	if err != nil || len(types) != 1 {
+		return ""
 	}
-	var many []string
-	if json.Unmarshal(raw, &many) == nil && len(many) == 1 {
-		return schemaEmploymentType(many[0])
-	}
-	return ""
+	return schemaEmploymentType(types[0])
 }

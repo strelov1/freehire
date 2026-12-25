@@ -14,25 +14,6 @@ import (
 // is server-rendered HTML (successfactors, vk, …) and by jsonld.go. They carry no
 // platform-specific logic; an adapter selects the elements it needs by tag/attr/itemprop.
 
-// scriptTextByID returns the text of the first <script> element with the given id, or "".
-func scriptTextByID(root *html.Node, id string) string {
-	var found *html.Node
-	walk(root, func(n *html.Node) bool {
-		if found != nil {
-			return false
-		}
-		if n.Type == html.ElementNode && n.Data == "script" && Attr(n, "id") == id {
-			found = n
-			return false
-		}
-		return true
-	})
-	if found == nil {
-		return ""
-	}
-	return textContent(found)
-}
-
 // innerHTML renders n's children back to HTML markup.
 func innerHTML(n *html.Node) string {
 	var b strings.Builder
@@ -83,16 +64,9 @@ func itempropHTML(root *html.Node, prop string) string {
 	return innerHTML(best)
 }
 
-// ElementAttr is the exported form of elementAttr, for sibling packages (e.g.
-// internal/ingest/linksource) that read a single attribute off a server-rendered element — e.g.
-// the datetime of a <time class="..."> publish-date element.
-func ElementAttr(root *html.Node, tag, class, name string) string {
-	return elementAttr(root, tag, class, name)
-}
-
-// elementAttr returns the named attribute of the first <tag> element whose class list
+// ElementAttr returns the named attribute of the first <tag> element whose class list
 // contains class, or "" when none matches. An empty class matches any element of that tag.
-func elementAttr(root *html.Node, tag, class, name string) string {
+func ElementAttr(root *html.Node, tag, class, name string) string {
 	var found string
 	walk(root, func(n *html.Node) bool {
 		if found != "" {
@@ -139,22 +113,6 @@ func firstByTag(root *html.Node, tag string) *html.Node {
 	return found
 }
 
-// firstByClass returns the first element node carrying the given class, or nil.
-func firstByClass(root *html.Node, class string) *html.Node {
-	var found *html.Node
-	walk(root, func(n *html.Node) bool {
-		if found != nil {
-			return false
-		}
-		if n.Type == html.ElementNode && HasClass(n, class) {
-			found = n
-			return false
-		}
-		return true
-	})
-	return found
-}
-
 // titleText returns the trimmed text of the page's first <title> element, or "" when the
 // page has none.
 func titleText(root *html.Node) string {
@@ -170,20 +128,6 @@ func titleText(root *html.Node) string {
 		return true
 	})
 	return t
-}
-
-// HasClass reports whether n's space-separated class attribute contains class; an empty
-// class matches any element. Exported alongside Attr, for the same sibling packages.
-func HasClass(n *html.Node, class string) bool {
-	if class == "" {
-		return true
-	}
-	for _, c := range strings.Fields(Attr(n, "class")) {
-		if c == class {
-			return true
-		}
-	}
-	return false
 }
 
 // jobLinks walks the listing DOM and returns the absolute, deduplicated href of
@@ -217,13 +161,17 @@ func jobLinks(base *url.URL, root *html.Node, isJob func(href string) bool) []st
 
 // metaProperty returns the content of <meta property="..."> (e.g. og:title), or "".
 func metaProperty(root *html.Node, property string) string {
+	return metaContent(root, "property", property)
+}
+
+// metaContent returns the content of the first <meta> whose attr equals value, or "".
+func metaContent(root *html.Node, attr, value string) string {
 	var found string
 	walk(root, func(n *html.Node) bool {
 		if found != "" {
 			return false
 		}
-		if n.Type == html.ElementNode && n.Data == "meta" &&
-			Attr(n, "property") == property {
+		if n.Type == html.ElementNode && n.Data == "meta" && Attr(n, attr) == value {
 			found = Attr(n, "content")
 			return false
 		}

@@ -62,24 +62,9 @@ var (
 // helixjobsNoResults is the list's statement that the iid has no posting.
 const helixjobsNoResults = "Keine Ergebnisse gefunden"
 
-// helixjobsLine is one line of the list.
-type helixjobsLine struct {
-	ID, URL, Title string
-}
-
-func helixjobsPostingURL(id string) string {
-	return "https://" + helixjobsHost + "/_/jobad?prj=" + id
-}
-
 // Fetch walks the list and reads every posting's page.
 func (s helixjobs) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
-	lines, err := s.list(ctx, e.Board)
-	if err != nil {
-		return nil, err
-	}
-	return fetchDetails(lines, defaultDetailWorkers, func(l helixjobsLine) (Job, bool) {
-		return s.detail(ctx, e, l)
-	}), nil
+	return s.FetchNew(ctx, e, func(string) bool { return false })
 }
 
 // FetchNew is Fetch that spends a page request only on postings the catalogue does not hold; a
@@ -89,23 +74,23 @@ func (s helixjobs) FetchNew(ctx context.Context, e CompanyEntry, seen func(exter
 	if err != nil {
 		return nil, err
 	}
-	return fetchDetails(lines, defaultDetailWorkers, func(l helixjobsLine) (Job, bool) {
+	return fetchDetails(lines, defaultDetailWorkers, func(l concludisLine) (Job, bool) {
 		if seen(l.ID) {
 			return Job{ExternalID: l.ID, URL: l.URL, Title: l.Title, Company: e.Company, SeenRefresh: true}, true
 		}
-		return s.detail(ctx, e, l)
+		return concludisDetail(ctx, s.http, e, l)
 	}), nil
 }
 
 // list walks the list pages. ANY page failing fails the board, and so does a walk that ends
 // without collecting the stated number of postings: a short walk is a truncation the unseen
 // sweep must never read as closures.
-func (s helixjobs) list(ctx context.Context, rawBoard string) ([]helixjobsLine, error) {
+func (s helixjobs) list(ctx context.Context, rawBoard string) ([]concludisLine, error) {
 	board := strings.TrimSpace(rawBoard)
 	if !HelixjobsBoard.MatchString(board) {
 		return nil, fmt.Errorf("helixjobs: board %q is not an instance id", rawBoard)
 	}
-	var lines []helixjobsLine
+	var lines []concludisLine
 	seen := map[string]bool{}
 	want := -1
 	for page := 1; page <= helixjobsMaxPages; page++ {
@@ -139,9 +124,6 @@ func (s helixjobs) list(ctx context.Context, rawBoard string) ([]helixjobsLine, 
 		if added == 0 {
 			return nil, fmt.Errorf("helixjobs: board %s: list ended at %d of the %d postings it states", board, len(lines), want)
 		}
-		if page == helixjobsMaxPages {
-			return nil, fmt.Errorf("helixjobs: board %s: %d pages without reaching the %d postings it states", board, page, want)
-		}
 	}
 	if len(lines) != want {
 		return nil, fmt.Errorf("helixjobs: board %s: list holds %d postings, states %d", board, len(lines), want)
@@ -169,8 +151,8 @@ func helixjobsStatedCount(root *html.Node) (int, error) {
 // helixjobsLines reads every line of a list page: the posting id from the line's address and
 // the title from its heading. A line whose posting belongs to another iid is skipped — the
 // board's own list never carries one, so it is not this board's.
-func helixjobsLines(root *html.Node, board string) []helixjobsLine {
-	var lines []helixjobsLine
+func helixjobsLines(root *html.Node, board string) []concludisLine {
+	var lines []concludisLine
 	walk(root, func(n *html.Node) bool {
 		if n.Type != html.ElementNode || n.Data != "li" || !HasClass(n, "joblist-item") {
 			return true
@@ -183,7 +165,7 @@ func helixjobsLines(root *html.Node, board string) []helixjobsLine {
 			if id == "" || !strings.HasPrefix(id, board+"P") {
 				return true
 			}
-			l := helixjobsLine{ID: id, URL: helixjobsPostingURL(id)}
+			l := concludisLine{ID: id, URL: "https://" + helixjobsHost + "/_/jobad?prj=" + id}
 			if h := firstByTag(a, "h3"); h != nil {
 				l.Title = strings.TrimSpace(textContent(h))
 			}
@@ -207,44 +189,4 @@ func helixjobsPostingID(href string) string {
 		return ""
 	}
 	return m[1] + "P" + m[2]
-}
-
-// detail fetches one posting page and maps its JobPosting, with the list line, to a Job. A 404
-// is the portal's own "no such posting" and drops it; any other failure, or a portal page
-// carrying no JobPosting body, is an unreadableDetail marker — the page is the only source of
-// the body.
-func (s helixjobs) detail(ctx context.Context, e CompanyEntry, l helixjobsLine) (Job, bool) {
-	root, final, err := s.http.GetHTMLResolved(ctx, l.URL)
-	if err != nil {
-		if detailUnreadable(err) {
-			return unreadableDetail(l.ID, l.URL, e.Company), true
-		}
-		return Job{}, false
-	}
-	var jp concludisJobPosting
-	if !ldJobPosting(root, &jp) || strings.TrimSpace(jp.Description) == "" {
-		// A posting relayed to another platform is not on any page this adapter reads, and
-		// never will be — a marker would recur every run and hold the board's sweep shut.
-		if concludisLeftTenant(final, l.URL) {
-			return Job{}, false
-		}
-		return unreadableDetail(l.ID, l.URL, e.Company), true
-	}
-	// TELECOMMUTE is read as the remote statement schema.org defines it to be; jobLocationType
-	// is rarely stated, and its absence says nothing.
-	remote := IsTelecommute(jp.JobLocationType)
-	loc, countries := concludisPlaces(jp.JobLocation)
-	return Job{
-		ExternalID:     l.ID,
-		URL:            l.URL,
-		Title:          firstNonEmpty(strings.TrimSpace(jp.Title), l.Title),
-		Company:        firstNonEmpty(strings.TrimSpace(jp.HiringOrganization.Name), e.Company),
-		Location:       loc,
-		Description:    sanitizeHTML(jp.Description),
-		Remote:         remote,
-		WorkMode:       workModeFromRemote(remote),
-		EmploymentType: concludisEmploymentType(jp.EmploymentType),
-		PostedAt:       parseRFC3339OrDate(strings.TrimSpace(jp.DatePosted)),
-		Countries:      countries,
-	}, true
 }

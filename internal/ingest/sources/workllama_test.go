@@ -11,14 +11,11 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// workllamaFake serves the POST listing pages and the GET detail the adapter calls.
+// workllamaFake serves the POST listing pages.
 type workllamaFake struct {
 	pages     map[int][]workllamaPosting // resultPage -> the postings that page answers
 	errCode   string                     // when set, every page answers errorCode=<code>, no jobs
 	listErr   bool                       // the listing POST fails
-	details   map[int64]workllamaPosting
-	detailOK  map[int64]bool // ids that answer a posting (false/absent = none found)
-	detailErr map[int64]bool
 	listCode  string
 	firstPage string
 }
@@ -56,33 +53,6 @@ func (f *workllamaFake) PostJSON(_ context.Context, url string, body, v any) err
 		resp.PublishedJobs = f.pages[req.ResultPage]
 	}
 	b, err := json.Marshal(resp)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(b, v)
-}
-
-func (f *workllamaFake) GetJSON(_ context.Context, url string, v any) error {
-	if !strings.Contains(url, "/job-posting/") {
-		return fmt.Errorf("workllamaFake: unexpected URL %q", url)
-	}
-	var id int64
-	var code string
-	if _, err := fmt.Sscanf(url, "https://hiring.workllama.com/wl-jobs-svc/api/anon/job-posting/%d?companyCode=%s", &id, &code); err != nil {
-		return fmt.Errorf("workllamaFake: bad detail URL %q: %w", url, err)
-	}
-	if f.detailErr[id] {
-		return errors.New("detail boom")
-	}
-	if !f.detailOK[id] {
-		b, _ := json.Marshal(struct {
-			PublishedJobs []workllamaPosting `json:"publishedJobs"`
-		}{})
-		return json.Unmarshal(b, v)
-	}
-	b, err := json.Marshal(struct {
-		PublishedJobs []workllamaPosting `json:"publishedJobs"`
-	}{PublishedJobs: []workllamaPosting{f.details[id]}})
 	if err != nil {
 		return err
 	}
@@ -278,24 +248,6 @@ func TestWorkllamaEngagementAndPartTimeMap(t *testing.T) {
 	}
 	if j.SalaryPeriod != "day" {
 		t.Errorf("SalaryPeriod = %q, want day", j.SalaryPeriod)
-	}
-}
-
-func TestWorkllamaDetailReadsOnePosting(t *testing.T) {
-	fake := &workllamaFake{
-		details:  map[int64]workllamaPosting{7297834: workllamaRow(7297834, "VP Quality Engineering")},
-		detailOK: map[int64]bool{7297834: true},
-	}
-	s := NewWorkllama(fake).(interface {
-		detail(ctx context.Context, board string, id int64) (workllamaPosting, bool, error)
-	})
-	p, found, err := s.detail(context.Background(), "matrixcare", 7297834)
-	if err != nil || !found || p.PostingName != "VP Quality Engineering" {
-		t.Errorf("detail = %v/%v/%v, want the posting", p, found, err)
-	}
-	_, found, err = s.detail(context.Background(), "matrixcare", 1)
-	if err != nil || found {
-		t.Errorf("unknown detail = found %v err %v, want not found, nil", found, err)
 	}
 }
 
