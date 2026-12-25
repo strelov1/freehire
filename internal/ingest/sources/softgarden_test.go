@@ -36,7 +36,10 @@ func sgDetailHTML(title, encodedDescription, datePosted, locality, country strin
 		`</script></head><body></body></html>`
 }
 
-var sgNoFeed = &StatusError{Method: "GET", Code: 404, URL: "https://x.career.softgarden.de/jobs.feed.json"}
+var (
+	sgNoFeed = &StatusError{Method: "GET", Code: 404, URL: "https://x.career.softgarden.de/jobs.feed.json"}
+	sgGone   = &StatusError{Method: "GET", Code: 404}
+)
 
 func TestSoftgardenProvider(t *testing.T) {
 	if got := NewSoftgarden(nil).Provider(); got != "softgarden" {
@@ -238,14 +241,10 @@ func TestSoftgardenFeedAcceptsAnUppercaseBoard(t *testing.T) {
 	}
 }
 
-// A deactivated tenant's feed keeps listing years-old ads whose pages answer 404 (noname,
-// 2026-12-23: newest posted 2025-05-05, every item URL 404).
+// A deactivated tenant's feed keeps listing years-old ads whose pages answer 404, and its site
+// answers 404 like a name softgarden never had (shimadzu, 2026-12-25: newest posted 2021-07-14).
 func TestSoftgardenDeadTenantsStaleFeedIsBoardGone(t *testing.T) {
-	gone := &StatusError{Method: "GET", Code: 404, URL: "https://acme.career.softgarden.de/jobs/1/"}
-	fake := (&routedHTTP{}).
-		route("jobs.feed.json", sgDeadFeed(t)).
-		routeErr("/jobs/55884177/", gone).
-		routeErr("/jobs/2300261/", gone)
+	fake := sgStalePages(t).routeErr("https://acme.softgarden.io/", sgGone)
 
 	jobs, err := NewSoftgarden(fake).Fetch(context.Background(), CompanyEntry{Company: "Acme", Board: "acme"})
 	if !errors.Is(err, ErrBoardGone) {
@@ -253,20 +252,55 @@ func TestSoftgardenDeadTenantsStaleFeedIsBoardGone(t *testing.T) {
 	}
 }
 
-// A live tenant's evergreen ads are just as old; their pages still answer.
+// A tenant can leave a stale feed behind and still list its postings on the site (radiobremen,
+// 2026-12-25: a feed of two dead ads from 2022, five open postings on the site).
+func TestSoftgardenStaleFeedOfALiveTenantGivesWayToItsSite(t *testing.T) {
+	fake := sgStalePages(t).
+		route("/job/77/", sgDetailHTML("Volontariat", "<p>Read the news.</p>", "2026-12-01T09:00:00Z", "Bremen", "Deutschland")).
+		route("https://acme.softgarden.io/", sgListingHTML("../job/77/Volontariat?jobDbPVId=1"))
+
+	jobs, err := NewSoftgarden(fake).Fetch(context.Background(), CompanyEntry{Company: "Acme", Board: "acme"})
+	if err != nil || len(jobs) != 1 || jobs[0].ExternalID != "77" {
+		t.Fatalf("jobs=%+v err=%v, want the posting the site lists", jobs, err)
+	}
+}
+
+// A site that refuses the request says nothing about the tenant, and neither does its stale feed.
+func TestSoftgardenStaleFeedWithAnUnreadableSiteFailsTheRead(t *testing.T) {
+	fake := sgStalePages(t).
+		routeErr("https://acme.softgarden.io/", &StatusError{Method: "GET", Code: 429, Challenge: true})
+
+	jobs, err := NewSoftgarden(fake).Fetch(context.Background(), CompanyEntry{Company: "Acme", Board: "acme"})
+	if err == nil || errors.Is(err, ErrBoardGone) {
+		t.Fatalf("jobs=%d err=%v, want a failed read that is not ErrBoardGone", len(jobs), err)
+	}
+}
+
+// Age alone, or one dead page, is no evidence against a feed: a live tenant's evergreen ads are
+// just as old.
 func TestSoftgardenOldFeedWithAServedPostingIsKept(t *testing.T) {
-	gone := &StatusError{Method: "GET", Code: 404, URL: "https://acme.career.softgarden.de/jobs/1/"}
+	const newestDate, oldestDate = "2025-05-05T09:58:08.225+02:00", "2021-03-17T10:00:00.000+01:00"
+	feed := sgDeadFeed(t)
 	for name, fake := range map[string]*routedHTTP{
 		"newest page answers": (&routedHTTP{}).
-			route("jobs.feed.json", sgDeadFeed(t)).
+			route("jobs.feed.json", feed).
 			route("/jobs/55884177/", "<html></html>").
-			routeErr("/jobs/2300261/", gone),
+			routeErr("/jobs/2300261/", sgGone),
 		"only the newest was taken down": (&routedHTTP{}).
-			route("jobs.feed.json", sgDeadFeed(t)).
-			routeErr("/jobs/55884177/", gone).
+			route("jobs.feed.json", feed).
+			routeErr("/jobs/55884177/", sgGone).
 			route("/jobs/2300261/", "<html></html>"),
+		"the first of two dated alike was taken down": (&routedHTTP{}).
+			route("jobs.feed.json", strings.Replace(feed, newestDate, oldestDate, 1)).
+			routeErr("/jobs/2300261/", sgGone).
+			route("/jobs/55884177/", "<html></html>"),
+		"the second of two dated alike was taken down": (&routedHTTP{}).
+			route("jobs.feed.json", strings.Replace(feed, newestDate, oldestDate, 1)).
+			routeErr("/jobs/55884177/", sgGone).
+			route("/jobs/2300261/", "<html></html>"),
+		"an undated posting may be recent": sgStalePagesOf(strings.Replace(feed, newestDate, "", 1)),
 		"pages cannot be read": (&routedHTTP{}).
-			route("jobs.feed.json", sgDeadFeed(t)).
+			route("jobs.feed.json", feed).
 			routeErr("/jobs/", &StatusError{Method: "GET", Code: 403}),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -288,6 +322,16 @@ func TestSoftgardenFreshFeedRequestsNoPostingPage(t *testing.T) {
 	if err != nil || len(jobs) != 2 || fake.calls != 1 {
 		t.Fatalf("jobs=%d err=%v requests=%d, want both postings from the feed alone", len(jobs), err, fake.calls)
 	}
+}
+
+// sgStalePages serves the dead tenant's feed and answers 404 for the posting pages it lists.
+func sgStalePages(t *testing.T) *routedHTTP {
+	t.Helper()
+	return sgStalePagesOf(sgDeadFeed(t))
+}
+
+func sgStalePagesOf(feed string) *routedHTTP {
+	return (&routedHTTP{}).route("jobs.feed.json", feed).routeErr("acme.career.softgarden.de/jobs/", sgGone)
 }
 
 func sgDeadFeed(t *testing.T) string {

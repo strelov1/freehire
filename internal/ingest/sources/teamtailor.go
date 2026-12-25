@@ -72,11 +72,11 @@ func (t teamtailor) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 // page only for an id the catalogue does not already have. A seen posting is emitted as a liveness
 // refresh (identity only, no detail request, no content rewrite). This costs a request per new
 // posting instead of per posting, which keeps the fleet under Teamtailor's edge limits (it answers
-// heavy crawls with 403).
+// heavy crawls with 403). A board read from its feed (feedJobs) is sent whole, seen or not.
 func (t teamtailor) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	urls, err := t.jobURLs(ctx, e)
 	if errors.Is(err, errTTRepeatedPage) {
-		return t.feedJobs(ctx, e, urls, err) // the feed carries every posting whole: nothing to hydrate
+		return t.feedJobs(ctx, e, urls, err)
 	}
 	if err != nil {
 		return nil, err

@@ -31,8 +31,9 @@ import (
 // (bounded-concurrency). That listing is a single page: softgarden paginates via a Wicket
 // AJAX callback rather than a stable ?page=N URL, so a large tenant is truncated to it.
 //
-// A deactivated tenant's feed keeps serving its years-old ads while their pages answer 404, so a
-// feed with nothing recent has one or two posting pages checked (abandoned).
+// A tenant that left the feed host keeps a feed of years-old ads whose pages answer 404. Such a
+// feed (abandoned) is dropped for the HTML path: the tenant either still lists its postings there
+// (radiobremen) or is gone from the platform.
 //
 // Both paths yield the same native posting id, so a board moving between them updates its
 // stored rows in place.
@@ -58,10 +59,14 @@ func (s softgarden) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	if errors.As(err, &se) && (se.Code == http.StatusBadRequest || se.Code == http.StatusNotFound) {
 		return s.fetchListing(ctx, e) // this tenant has no feed under that name
 	}
+	if err == nil && s.abandoned(ctx, jobs) {
+		return s.fetchListing(ctx, e)
+	}
 	return jobs, err
 }
 
-// fetchListing is the legacy path: the HTML listing, then one detail page per posting.
+// fetchListing is the legacy path: the HTML listing, then one detail page per posting. A tenant
+// the platform does not know answers 404 here.
 func (s softgarden) fetchListing(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	// base carries the scheme+host; the listing's relative job hrefs ("../job/…") resolve
 	// against it into fetchable absolute URLs.
@@ -71,6 +76,10 @@ func (s softgarden) fetchListing(ctx context.Context, e CompanyEntry) ([]Job, er
 	}
 
 	root, err := s.http.GetHTML(ctx, base.String())
+	var se *StatusError
+	if errors.As(err, &se) && se.Code == http.StatusNotFound {
+		return nil, fmt.Errorf("softgarden: listing %s: %w", e.Board, ErrBoardGone)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("softgarden: listing %s: %w", e.Board, err)
 	}
@@ -196,9 +205,6 @@ func (s softgarden) fetchFeed(ctx context.Context, e CompanyEntry) ([]Job, error
 			PostedAt:    parseRFC3339(p.DatePosted),
 		})
 	}
-	if s.abandoned(ctx, jobs) {
-		return nil, fmt.Errorf("softgarden: feed %s: its postings' pages answer 404: %w", e.Board, ErrBoardGone)
-	}
 	return jobs, nil
 }
 
@@ -206,25 +212,26 @@ func (s softgarden) fetchFeed(ctx context.Context, e CompanyEntry) ([]Job, error
 // tenant may keep an evergreen ad far longer, so age alone says nothing.
 const sgStaleFeedAge = 365 * 24 * time.Hour
 
-// abandoned reports whether the feed belongs to a dead tenant: nothing in it is newer than
-// sgStaleFeedAge, and both the newest and the oldest posting's page answer 404. Any other answer,
-// a failed request included, is no evidence and keeps the feed.
+// abandoned reports whether the feed is a leftover: every posting in it is older than
+// sgStaleFeedAge, and both the newest and the oldest one's page answer 404. An undated posting, or
+// any other answer, a failed request included, is no evidence and keeps the feed.
 func (s softgarden) abandoned(ctx context.Context, jobs []Job) bool {
-	var oldest, newest *Job
+	if len(jobs) == 0 {
+		return false
+	}
+	newest, oldest := &jobs[0], &jobs[0]
 	for i := range jobs {
 		j := &jobs[i]
-		if j.PostedAt == nil {
-			continue
+		if j.PostedAt == nil || time.Since(*j.PostedAt) <= sgStaleFeedAge {
+			return false
 		}
-		if newest == nil || j.PostedAt.After(*newest.PostedAt) {
+		if j.PostedAt.After(*newest.PostedAt) {
 			newest = j
 		}
-		if oldest == nil || j.PostedAt.Before(*oldest.PostedAt) {
+		// A tie moves oldest, never newest, so postings dated alike still have two pages checked.
+		if !j.PostedAt.After(*oldest.PostedAt) {
 			oldest = j
 		}
-	}
-	if newest == nil || time.Since(*newest.PostedAt) <= sgStaleFeedAge {
-		return false
 	}
 	gone := func(j *Job) bool {
 		_, err := s.http.GetHTML(ctx, j.URL)
