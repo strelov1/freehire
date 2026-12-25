@@ -26,7 +26,7 @@ func TestSearchInputBecomesOurOwnQueryVocabulary(t *testing.T) {
 	for key, want := range map[string]string{
 		"q":      "go engineer",
 		"cities": "Berlin",
-		// Lowercase: the facet is stored that way, and NormalizeCountry canonicalises to it.
+		// Lowercase: the facet is stored that way, and CountryCode canonicalises to it.
 		"countries":          "de",
 		"work_mode":          "remote",
 		"employment_type":    "full_time",
@@ -151,6 +151,16 @@ func TestSearchInputResolvesHoweverAnAgentSpellsACountry(t *testing.T) {
 				t.Errorf("unsupported = %v, want none for a country we can place", unsupported)
 			}
 		})
+	}
+}
+
+func TestSearchInputReadsBackTheCountryCodeOfAPosting(t *testing.T) {
+	// We publish addressCountry "GA" for a posting in Gabon. Georgia has a field of its own,
+	// location.state, so the code sent back here is the country.
+	values, unsupported := SearchInput{Location: &SearchLocation{Country: "GA"}}.QueryValues()
+
+	if got := values.Get("countries"); got != "ga" || len(unsupported) != 0 {
+		t.Errorf("countries = %q, unsupported = %v, want Gabon", got, unsupported)
 	}
 }
 
