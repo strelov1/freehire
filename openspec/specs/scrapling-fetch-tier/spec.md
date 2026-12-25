@@ -27,7 +27,7 @@ status.
 The service SHALL serve `http` mode through Scrapling's TLS-impersonating HTTP fetcher for any
 method, and `browser` mode through a stealth browser session that solves Cloudflare
 challenges. `browser` mode SHALL accept only `GET`. `http` mode SHALL send the caller's headers
-and SHALL NOT add a `Referer`.
+except `User-Agent` and the transport's own, and SHALL NOT add a `Referer`.
 
 #### Scenario: No invented Referer
 - **WHEN** an `http` request names no `Referer`

@@ -92,7 +92,9 @@ curl -s 127.0.0.1:8098/fetch -H "Authorization: Bearer $TOKEN" \
 ```
 
 On host2 it runs under a systemd unit kept in `freehire-ops` (`provision/host2/`). `release.sh`
-does not build or restart it: an image bump is a manual `docker build` and unit restart.
+does not build or restart it: an image bump is a manual `docker build` and unit restart. When a
+crawler starts sending what this service stops adding (HelloWork's own `Referer`), restart only
+after the release with that crawler is live.
 
 ## Test
 
