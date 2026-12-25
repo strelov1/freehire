@@ -4,11 +4,64 @@ import (
 	"context"
 	"encoding/xml"
 	"net/url"
+	"os"
 	"strings"
+	"sync"
+	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 	"golang.org/x/net/html"
 )
+
+// readFixture returns a file, given by its path from this directory.
+func readFixture(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path) //nolint:gosec // a fixture the test names
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func parseFixture(t *testing.T, path string) *html.Node {
+	t.Helper()
+	return parseHTML(t, readFixture(t, path))
+}
+
+func parseHTML(t *testing.T, s string) *html.Node {
+	t.Helper()
+	n, err := html.Parse(strings.NewReader(s))
+	if err != nil {
+		t.Fatalf("parse html: %v", err)
+	}
+	return n
+}
+
+// urlsetXML renders a sitemap listing the given page URLs.
+func urlsetXML(locs ...string) string {
+	return `<?xml version="1.0" encoding="UTF-8"?><urlset>` + locElements("url", locs) + `</urlset>`
+}
+
+// sitemapIndexXML renders a sitemap index pointing at the given sub-sitemaps.
+func sitemapIndexXML(locs ...string) string {
+	return `<?xml version="1.0" encoding="UTF-8"?><sitemapindex>` + locElements("sitemap", locs) + `</sitemapindex>`
+}
+
+func locElements(tag string, locs []string) string {
+	var b strings.Builder
+	for _, l := range locs {
+		b.WriteString("<" + tag + "><loc>" + l + "</loc></" + tag + ">")
+	}
+	return b.String()
+}
+
+func jobsByID(jobs []Job) map[string]Job {
+	out := map[string]Job{}
+	for _, j := range jobs {
+		out[j.ExternalID] = j
+	}
+	return out
+}
 
 // unreadableMarkers returns the postings an adapter marked Unreadable — what it yields in
 // place of a detail it could not read, so the crawl reports a hole in its evidence rather
@@ -124,4 +177,17 @@ func deref(p *int) any {
 		return nil
 	}
 	return *p
+}
+
+// servePage records a request for u in gets and answers pages[u] parsed, or code when the fake holds
+// no such page.
+func servePage(mu *sync.Mutex, gets *[]string, pages map[string]string, u string, code int) (*html.Node, error) {
+	mu.Lock()
+	*gets = append(*gets, u)
+	mu.Unlock()
+	body, ok := pages[u]
+	if !ok {
+		return nil, &StatusError{Method: "GET", Code: code, URL: u}
+	}
+	return html.Parse(strings.NewReader(body))
 }
