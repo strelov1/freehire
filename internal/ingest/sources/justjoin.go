@@ -226,6 +226,11 @@ func (s justjoinSite) list(ctx context.Context) ([]justjoinPosting, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: sitemap %s: %w", s.provider, part.Loc, err)
 		}
+		// A 200 that is not a sitemap (an error document) decodes without error and would read as
+		// a part that lists nothing.
+		if doc.XMLName.Local != "urlset" {
+			return nil, fmt.Errorf("%s: sitemap %s: root element %q, want urlset", s.provider, part.Loc, doc.XMLName.Local)
+		}
 		for _, loc := range doc.URLs {
 			p, ok := s.parsePosting(loc)
 			if !ok || seen[p.slug] {
@@ -296,13 +301,17 @@ type justjoinPay struct {
 	Unit           string   `json:"unit"`
 }
 
-// errJustJoinNoOffer marks a page that answered without an offer object. An unknown slug answers
-// 404, so this is the absence of an answer (a changed page, a challenge), not a gone offer.
-var errJustJoinNoOffer = errors.New("page carries no offer")
+// errJustJoinNoOffer marks a page that answered without an offer object, and errJustJoinBareOffer
+// one whose active offer states no title, employer or body. An unknown slug answers 404, so either
+// is the absence of an answer (a changed page, a challenge), not a gone offer.
+var (
+	errJustJoinNoOffer   = errors.New("page carries no offer")
+	errJustJoinBareOffer = errors.New("active offer states no title, employer or body")
+)
 
 // detail reads one offer page. ok=false with a nil error is the site's answer that the offer is
 // gone (404/410, or the page's own isOfferActive=false — the sitemap still names an expired offer
-// for about a day) or carries no usable posting; an error is the absence of an answer.
+// for about a day); an error is the absence of an answer.
 func (s justjoinSite) detail(ctx context.Context, p justjoinPosting) (Job, bool, error) {
 	if err := s.limiter.Wait(ctx); err != nil {
 		return Job{}, false, err
@@ -339,7 +348,10 @@ func (s justjoinSite) detail(ctx context.Context, p justjoinPosting) (Job, bool,
 		o.Body = row
 	}
 	job, ok := s.job(o, p)
-	return job, ok, nil
+	if !ok {
+		return Job{}, false, errJustJoinBareOffer
+	}
+	return job, true, nil
 }
 
 // job maps an offer to a Job. ok is false for one with no title, employer or body.

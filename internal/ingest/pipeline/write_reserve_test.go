@@ -51,3 +51,44 @@ func TestRunWritesWhatACutBoardReadWithinTheWriteReserve(t *testing.T) {
 		t.Errorf("QualifyingBoards = %v, want only the board finished in time", names)
 	}
 }
+
+// deadlineStreamSource emits one posting, then reads on until its context ends unless the board
+// is "fast".
+type deadlineStreamSource struct{ deadlineSource }
+
+func (s deadlineStreamSource) FetchStream(ctx context.Context, e sources.CompanyEntry, emit func(sources.Job)) error {
+	emit(sources.Job{ExternalID: "1", Title: "Backend Engineer", Company: e.Company})
+	if e.Board == "fast" {
+		return nil
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// A stream writes in batches, so the postings of its last one are still in memory when the
+// deadline cuts it. They must be written like a buffered board's.
+func TestRunWritesTheLastBatchOfACutStreamWithinTheWriteReserve(t *testing.T) {
+	store := deadlineAwareStore{&fakeStore{}}
+	src := deadlineStreamSource{deadlineSource{provider: "taleo"}}
+	r := Runner{Registry: registry(src), Store: store, WriteReserve: 300 * time.Millisecond}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+
+	stats, err := r.Run(ctx, []sources.CompanyEntry{
+		{Company: "Fast Co", Provider: "taleo", Board: "fast"},
+		{Company: "Slow Co", Provider: "taleo", Board: "slow"},
+	})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Run error = %v, want one wrapping the deadline: the run did not finish every board", err)
+	}
+	if got := len(store.saved); got != 2 {
+		t.Fatalf("saved %d postings, want 2: the cut stream's last batch must be written", got)
+	}
+	got := stats["taleo"]
+	if got.Interrupted != 1 || got.Skipped != 0 {
+		t.Errorf("Interrupted = %d, Skipped = %d; want 1, 0", got.Interrupted, got.Skipped)
+	}
+	if names := boardNames(got.QualifyingBoards); !slices.Equal(names, []string{"fast"}) {
+		t.Errorf("QualifyingBoards = %v, want only the board finished in time", names)
+	}
+}

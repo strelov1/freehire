@@ -22,6 +22,9 @@ const streamBatchSize = 100
 // durable mid-run and the counts are the same. A board-level FetchStream error counts the board
 // failed but keeps whatever was already saved, and withholds the board from the company and source
 // closes (Stats.SkippedBoards), so the tail it did not reach is not read as gone.
+//
+// The crawl ends WriteReserve ahead of ctx and the writes run on ctx, as for a buffered board, so
+// the batch still in memory when the deadline cuts the crawl is written too.
 func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sources.StreamingSource) (Stats, []string) {
 	var (
 		mu        sync.Mutex // the adapter may emit concurrently
@@ -75,7 +78,9 @@ func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sou
 		}
 	}
 
-	err := ss.FetchStream(ctx, e, emit)
+	fetchCtx, cancelFetch := r.fetchContext(ctx)
+	defer cancelFetch()
+	err := ss.FetchStream(fetchCtx, e, emit)
 	flush()
 	st := t.st
 	var refreshedCompanies []string
@@ -89,7 +94,7 @@ func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sou
 		log.Printf("ingest: %s board %q (%s): skipped %d/%d jobs on save error (e.g. %v)",
 			e.Provider, e.Board, e.Company, st.Skipped, total, t.firstErr)
 	}
-	markInterrupted(ctx, &st)
+	markInterrupted(fetchCtx, &st)
 	if err != nil {
 		log.Printf("ingest: %s board %q (%s) failed after %d saved: %v",
 			e.Provider, e.Board, e.Company, st.Ingested, err)
