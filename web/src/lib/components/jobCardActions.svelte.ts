@@ -1,7 +1,7 @@
 import { api } from '#lib/api.js';
 import { isUnauthorized } from '#lib/api-core.js';
 import { currentUser, isAuthenticated } from '#lib/auth.svelte.js';
-import { markDismissed, markUndismissed } from '#lib/dismissedJobs.svelte.js';
+import { followDismissed, markDismissed, markUndismissed } from '#lib/dismissedJobs.svelte.js';
 import { ensureSavedLoaded, isSaved, markSaved, markUnsaved } from '#lib/savedJobs.svelte.js';
 import { promptSignIn } from '#lib/signin.js';
 
@@ -82,7 +82,7 @@ export class JobCardActions {
     const userID = currentUser()?.id;
     markDismissed(slug);
     try {
-      await api.dismissJob(slug);
+      await followDismissed(slug, api.dismissJob(slug));
       if (currentUser()?.id === userID) this.onHide()?.(slug);
     } catch (e) {
       if (currentUser()?.id !== userID) return;

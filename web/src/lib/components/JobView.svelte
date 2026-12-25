@@ -90,7 +90,7 @@
   // and both chips side by side would state one fact twice.
   const appliedToCompany = $derived(hasAppliedToCompany(job.company_slug));
   const saved = $derived(tracking.current?.saved_at != null);
-  const hidden = $derived(tracking.current?.dismissed_at != null);
+  const hidden = $derived(tracking.hidden);
 
   // The content tabs: Description, Company, Application, Discussion (see JobContentTabs).
   const tabs = new JobContentTabs(

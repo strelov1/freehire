@@ -9,8 +9,13 @@ vi.mock('#lib/api.js', () => ({
 let userID = 'u1';
 vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => true, currentUser: () => ({ id: userID }) }));
 vi.mock('#lib/signin.js', () => ({ promptSignIn: vi.fn() }));
+const followDismissed = vi.fn();
 const markUndismissed = vi.fn();
 vi.mock('#lib/dismissedJobs.svelte.js', () => ({
+  followDismissed: (s: string, record: Promise<unknown>) => {
+    followDismissed(s, record);
+    return record;
+  },
   markDismissed: vi.fn(),
   markUndismissed: (s: string) => markUndismissed(s),
 }));
@@ -35,7 +40,15 @@ describe('JobCardActions session loss', () => {
     userID = 'u1';
     dismissJob.mockReset();
     saveJob.mockReset();
+    followDismissed.mockClear();
     markUndismissed.mockClear();
+  });
+
+  it('has the shared set follow the answer to a hide', async () => {
+    const answer = Promise.resolve(undefined);
+    dismissJob.mockReturnValueOnce(answer);
+    await make().hide();
+    expect(followDismissed).toHaveBeenCalledExactlyOnceWith('a', answer);
   });
 
   it.each([

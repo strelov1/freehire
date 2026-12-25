@@ -1,5 +1,5 @@
 import { api } from '#lib/api.js';
-import { markUndismissed } from '#lib/dismissedJobs.svelte.js';
+import { followDismissed, markUndismissed } from '#lib/dismissedJobs.svelte.js';
 
 /**
  * The pending "Job hidden — Undo" toast, or null. Set when a card is hidden; the toast owns
@@ -24,7 +24,7 @@ export class HiddenJobUndo {
     markUndismissed(pending.slug);
     this.pending = null;
     try {
-      await api.undismissJob(pending.slug);
+      await followDismissed(pending.slug, api.undismissJob(pending.slug));
     } catch {
       // Swallow: the job is already back in the feed optimistically, and Activity →
       // Hidden remains the durable way to manage hidden jobs.

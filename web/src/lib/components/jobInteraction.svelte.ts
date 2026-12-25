@@ -2,15 +2,10 @@ import { api } from '#lib/api.js';
 import { track } from '#lib/analytics.js';
 import { currentUser } from '#lib/auth.svelte.js';
 import { markAppliedToCompany } from '#lib/appliedCompanies.svelte.js';
-import { markDismissed, markUndismissed } from '#lib/dismissedJobs.svelte.js';
+import { followDismissed, isDismissed } from '#lib/dismissedJobs.svelte.js';
 import { markSaved, markUnsaved } from '#lib/savedJobs.svelte.js';
 import type { Job, UserJob } from '#lib/types.js';
 import { markViewed } from '#lib/viewedJobs.svelte.js';
-
-/** Jobs whose hide or undo is still with the server. Outside the class: the reader can leave
- *  the page and open it anew before the answer. */
-// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a guard, never read in a reactive context
-const hidesInFlight = new Set<string>();
 
 /**
  * The signed-in user's interaction with the job page's posting: the view it records, the
@@ -31,12 +26,6 @@ export class JobInteraction {
 
   constructor(private readonly job: () => Job) {}
 
-  /** A reply is the whole record as its own action left it, and two actions sent together can
-   *  be answered in either order, so a reply brings only the mark its action set. */
-  private take(reply: UserJob, mark: 'applied_at' | 'saved_at' | 'dismissed_at') {
-    this.current = this.current ? { ...this.current, [mark]: reply[mark] } : reply;
-  }
-
   /** A different posting: forget everything said about the last one. */
   reset() {
     this.visit++;
@@ -49,8 +38,9 @@ export class JobInteraction {
    *  not break the page. */
   record(slug: string) {
     const visit = this.visit;
-    api
-      .recordJobView(slug)
+    const record = api.recordJobView(slug);
+    followDismissed(slug, record, 'read').catch(() => {});
+    record
       .then((rec) => {
         // Mark it locally so its card dims on back-navigation without a reload.
         markViewed(slug);
@@ -74,7 +64,7 @@ export class JobInteraction {
     markAppliedToCompany(company);
     track('job_track', { slug, stage: 'applied' });
     if (this.job().public_slug !== slug) return;
-    this.take(result, 'applied_at');
+    this.current = result;
     this.askApplied = false;
     this.justApplied = true;
   };
@@ -114,7 +104,7 @@ export class JobInteraction {
     const slug = this.job().public_slug;
     try {
       const result = this.current?.saved_at != null ? await api.unsaveJob(slug) : await api.saveJob(slug);
-      if (this.job().public_slug === slug) this.take(result, 'saved_at');
+      if (this.job().public_slug === slug) this.current = result;
       // Keep the shared saved set in sync so a browse card's bookmark reflects this on
       // back-navigation without a reload (mirrors markViewed above).
       if (result.saved_at != null) {
@@ -126,24 +116,19 @@ export class JobInteraction {
     }
   };
 
+  /** The page and the feed read one set, so they cannot disagree. */
+  get hidden(): boolean {
+    return isDismissed(this.job().public_slug);
+  }
+
   /** Hide the posting from the reader's feed, or take that back. Like the save toggle it flips
    *  on the server's answer, so Undo is never offered for a hide that is still on its way. */
   toggleHidden = async () => {
     const slug = this.job().public_slug;
-    if (hidesInFlight.has(slug)) return;
-    hidesInFlight.add(slug);
-    const userID = currentUser()?.id;
     try {
-      const result = this.current?.dismissed_at != null ? await api.undismissJob(slug) : await api.dismissJob(slug);
-      if (currentUser()?.id !== userID) return;
-      if (this.job().public_slug === slug) this.take(result, 'dismissed_at');
-      // The feed reads the shared set, so the card is gone when the reader goes back to it.
-      if (result.dismissed_at != null) markDismissed(slug);
-      else markUndismissed(slug);
+      await followDismissed(slug, this.hidden ? api.undismissJob(slug) : api.dismissJob(slug));
     } catch {
       // Leave the current state; the user can retry.
-    } finally {
-      hidesInFlight.delete(slug);
     }
   };
 }

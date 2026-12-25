@@ -137,20 +137,32 @@ export abstract class UserResource<T> {
  */
 export abstract class SlugSet extends UserResource<string[]> {
   #slugs = $state(new SvelteSet<string>());
-  // Every slug marked or unmarked here, in order: a read finds the changes made after it was
-  // asked at the end.
+  // Every slug marked or unmarked here, in order. The server's answer is as old as its
+  // question, so it gives way to the changes made after it was asked.
   #changed: string[] = [];
 
   /** Fetch the user's slugs. */
   protected abstract list(): Promise<string[]>;
 
-  /** An answer is as old as its question, so what the user changed meanwhile stays as it is
-   *  here. A refresh may overlap the first load; the rule holds for both. */
   protected async load(): Promise<string[]> {
     const asked = this.#changed.length;
     const slugs = await this.list();
     const newer = this.#changed.slice(asked);
     return [...slugs.filter((slug) => !newer.includes(slug)), ...newer.filter((slug) => this.has(slug))];
+  }
+
+  /** Follow the server's answer about one slug. A read can miss a write still on its way, whose
+   *  own answer must win over it, so only the answer to a write counts as a change. */
+  async follow(slug: string, answer: Promise<boolean>, to: 'read' | 'write'): Promise<void> {
+    const session = this.generation;
+    const asked = this.#changed.length;
+    const marked = await answer;
+    if (session !== this.generation || this.#changed.includes(slug, asked)) return;
+    // One that agrees is no change either: the opposite write, sent since, must not give way to it.
+    if (marked === this.has(slug)) return;
+    if (marked) this.#slugs.add(slug);
+    else this.#slugs.delete(slug);
+    if (to === 'write') this.#changed.push(slug);
   }
 
   has(slug: string): boolean {

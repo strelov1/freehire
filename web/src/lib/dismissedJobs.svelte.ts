@@ -12,6 +12,7 @@
 // nothing is excluded, the correct degraded state.
 
 import { api } from '#lib/api.js';
+import type { UserJob } from '#lib/types.js';
 import { SlugSet } from '#lib/userResource.svelte.js';
 
 class DismissedJobs extends SlugSet {
@@ -32,6 +33,16 @@ export function markDismissed(slug: string) {
 
 export function markUndismissed(slug: string) {
   dismissedJobs.unmark(slug);
+}
+
+/** Take a job's mark from the record the server answers a hide or an undo with, or a view
+ *  (`read`). Needs no list, so a page about one job does not load them all. */
+export function followDismissed(slug: string, record: Promise<UserJob>, to: 'read' | 'write' = 'write'): Promise<void> {
+  return dismissedJobs.follow(
+    slug,
+    record.then((it) => it.dismissed_at != null),
+    to,
+  );
 }
 
 export function ensureDismissedLoaded(): Promise<void> {
