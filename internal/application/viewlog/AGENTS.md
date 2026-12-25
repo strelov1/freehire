@@ -17,7 +17,9 @@ SSR→backend boundary) — lets us filter bots and cover anonymous + API unifor
 - `Classify(Record) (Signal, ok)` — a 2xx GET of `/jobs/<slug>` or its SvelteKit SPA
   data request `/jobs/<slug>/__data.json` (`KindPage`), or `/api/v1/jobs/<slug>`
   (`KindAPI`) → the slug; everything else ignored (a slug is one path segment, so
-  lists and sub-resources like `/similar`, `/fit` don't count).
+  lists and sub-resources like `/similar`, `/fit` don't count). The signed-in door,
+  `/api/v1/me/api/jobs/<slug>`, is the same `KindAPI` read: nginx logs the address the
+  client asked for, and the browser extension opens every job there.
 - **A non-empty `Sec-Purpose` is never a view.** The app sets
   `data-sveltekit-preload-data="hover"`, so moving the pointer across a listing
   fetches `/jobs/<slug>/__data.json` for every card it passes — each of which
