@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"math/rand/v2"
 	"net/url"
 	"strconv"
 	"strings"
@@ -40,9 +41,9 @@ const (
 	arbeitsagenturPageSize      = 100
 	// arbeitsagenturMaxPages is the API's depth cap: a page past 10 000 results answers 400.
 	arbeitsagenturMaxPages = 10000 / arbeitsagenturPageSize
-	// arbeitsagenturMaxNewPerRun bounds one field's detail reads in a run, so a field's first
-	// crawls fit the run's time. Later runs meet only the day's new postings.
-	arbeitsagenturMaxNewPerRun   = 3000
+	// arbeitsagenturMaxNewPerRun bounds one field's detail reads in a run. After some 2,800 details in
+	// a row the exchange answers an address 403 for minutes; the four fields together stay at 2,000.
+	arbeitsagenturMaxNewPerRun   = 500
 	arbeitsagenturDeadlineMargin = 5 * time.Minute
 )
 
@@ -53,8 +54,8 @@ func NewArbeitsagentur(c arbeitsagenturHTTP) Source {
 
 func (arbeitsagentur) Provider() string { return "arbeitsagentur" }
 
-// A field is walked to the end its own total states, and any page failing, short or past the
-// depth cap fails the board, so a stored posting no finished walk names is gone.
+// A field is walked to the end its own total states, and a walk that fails, comes up short or
+// passes the depth cap fails the board, so a stored posting no finished walk names is gone.
 func (arbeitsagentur) FullBoardListing() {}
 
 // arbeitsagenturSearch is one search-API page.
@@ -109,8 +110,8 @@ func (a arbeitsagentur) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error
 }
 
 // FetchNew walks a field's whole listing, refreshes the postings already stored and reads the
-// details of up to maxNewPerRun others, newest first as the listing orders them. A posting whose
-// detail cannot be read is left for a later run.
+// details of up to maxNewPerRun others. They are a random sample, so repeated runs reach every
+// posting, also under INGEST_REFETCH_ALL, where each run finds the whole field unread again.
 func (a arbeitsagentur) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	postings, err := a.list(ctx, e.Board)
 	if err != nil {
@@ -118,14 +119,22 @@ func (a arbeitsagentur) FetchNew(ctx context.Context, e CompanyEntry, seen func(
 	}
 	return hydrateNew(ctx, hydration{Provider: "arbeitsagentur", Noun: "posting", Plural: "postings", Unit: "postings",
 		MaxNewPerRun: a.maxNewPerRun, Workers: defaultDetailWorkers, Deadline: arbeitsagenturDeadlineMargin, DeferIdentities: true},
-		postings, seen, DetailGate{}, nil, arbeitsagenturBaseJob,
+		postings, seen, DetailGate{},
+		func(unseen []arbeitsagenturPosting) {
+			rand.Shuffle(len(unseen), func(i, j int) { unseen[i], unseen[j] = unseen[j], unseen[i] }) //nolint:gosec // Only selects which postings to crawl this run.
+		},
+		arbeitsagenturBaseJob,
 		func(p arbeitsagenturPosting) any { return p.Referenznummer }, a.detail)
 }
 
-// list returns every open first-party posting of a professional field.
+// list returns every open first-party posting of a professional field. Pages are answered by index
+// copies that differ a little: the stated total moves by a posting or two and postings of one
+// publication date change places, so a whole walk comes out a little short of the highest total
+// (0.33% at most in twelve). One page is at least 1% of any field the API can page through, so a
+// walk under 99% is incomplete.
 func (a arbeitsagentur) list(ctx context.Context, field string) ([]arbeitsagenturPosting, error) {
 	var kept []arbeitsagenturPosting
-	listed := map[string]bool{} // postings of one publication date change places between pages
+	named := map[string]bool{}
 	rows, total := 0, 0
 	for page := 1; page <= arbeitsagenturMaxPages; page++ {
 		var resp arbeitsagenturSearch
@@ -133,22 +142,23 @@ func (a arbeitsagentur) list(ctx context.Context, field string) ([]arbeitsagentu
 			return nil, fmt.Errorf("arbeitsagentur: search board %q page %d: %w", field, page, err)
 		}
 		for _, p := range resp.Ergebnisliste {
-			if strings.TrimSpace(p.ExterneURL) != "" || p.Referenznummer == "" || listed[p.Referenznummer] {
-				continue // first-party only, each once
+			if p.Referenznummer == "" || named[p.Referenznummer] {
+				continue
 			}
-			listed[p.Referenznummer] = true
-			kept = append(kept, p)
+			named[p.Referenznummer] = true
+			if strings.TrimSpace(p.ExterneURL) == "" { // first-party only
+				kept = append(kept, p)
+			}
 		}
 		rows += len(resp.Ergebnisliste)
-		if resp.MaxErgebnisse > 0 { // a later page that states no total does not end the walk
-			total = resp.MaxErgebnisse
+		total = max(total, resp.MaxErgebnisse)
+		if len(resp.Ergebnisliste) == arbeitsagenturPageSize && rows < total {
+			continue
 		}
-		if rows >= total {
-			return kept, nil
+		if (total == 0 && rows > 0) || len(named)*100 < total*99 {
+			return nil, fmt.Errorf("arbeitsagentur: board %q named %d postings of the stated %d", field, len(named), total)
 		}
-		if n := len(resp.Ergebnisliste); n < arbeitsagenturPageSize {
-			return nil, fmt.Errorf("arbeitsagentur: search board %q page %d carries %d postings, short of the stated %d", field, page, n, total)
-		}
+		return kept, nil
 	}
 	return nil, fmt.Errorf("arbeitsagentur: board %q holds more than the %d postings the API can page through", field, arbeitsagenturMaxPages*arbeitsagenturPageSize)
 }

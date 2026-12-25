@@ -12,12 +12,14 @@ The system SHALL provide an `arbeitsagentur` source adapter that queries the Bun
 Arbeit search API at `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs`,
 attaching the static public `X-API-Key: jobboerse-jobsuche` header. The adapter SHALL filter by the
 `berufsfeld` professional-field value carried as the board's name, and SHALL paginate (`size=100`,
-`page=1..N`) until the pages carry as many postings as the API states (`maxErgebnisse`). It SHALL
+`page=1..N`) until the pages carry as many rows as the API states (`maxErgebnisse`). It SHALL
 NOT bound the listing by publication date: a posting older than the bound would read as gone.
 
 The adapter is a full board listing: a stored posting that finished crawls of its field stop naming
-is closed. A crawl SHALL therefore fail when any page fails, when the pages carry fewer postings
-than the stated total, or when the field holds more than the 10,000 the API can page through.
+is closed. A crawl SHALL therefore fail when any page fails, when no page states a total, when the
+walk names fewer than 99% of the highest total a page stated, or when the field holds more than the
+10,000 the API can page through. The missing 1% is allowed because the API answers from index copies
+that differ by a posting or two and order postings of one publication date differently.
 
 The adapter is board-based (the `board` is the `berufsfeld`) and multi-company (each posting's
 company is its `firma`); it carries neither the boardless nor the aggregator marker. The public
@@ -31,8 +33,8 @@ key is a constant, so the provider registers unconditionally.
 
 #### Scenario: An incomplete walk closes nothing
 
-- **WHEN** a later page fails, the pages carry fewer postings than the stated total, or the field
-  is past the API's depth cap
+- **WHEN** a later page fails, the walk names under 99% of the highest stated total or no total is
+  stated, or the field is past the API's depth cap
 - **THEN** the crawl of that board fails and none of its postings are closed
 
 ### Requirement: Arbeitsagentur keeps only first-party postings
@@ -61,8 +63,9 @@ The work mode SHALL be `remote` only when the detail states `homeofficeprozent` 
 other posting with `homeofficemoeglich`, and unset without it.
 
 A posting past the bound, or whose detail cannot be read, SHALL be left to a later run without
-failing the crawl. A detail answered 404 or 410 SHALL drop the posting. A crawl whose every detail
-request fails SHALL fail.
+failing the crawl. The bound SHALL go to a random sample, so repeated runs reach every posting. A
+detail answered 404 or 410 SHALL drop the posting. A crawl whose every detail request fails SHALL
+fail.
 
 #### Scenario: A first-party posting maps to a job
 

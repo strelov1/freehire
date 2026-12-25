@@ -216,21 +216,23 @@ func TestArbeitsagenturScrapesDescription(t *testing.T) {
 
 func TestArbeitsagenturWalksTheWholeField(t *testing.T) {
 	fake := &arbeitsagenturFake{searchByPage: map[int]string{
-		1: arbeitsagenturPage(arbeitsagenturPageSize, 1, arbeitsagenturPageSize+4),
-		// Between the two reads one posting closed and another moved: a row of page 1 comes again.
-		2: arbeitsagenturPage(3, arbeitsagenturPageSize, arbeitsagenturPageSize+3),
+		1: arbeitsagenturPage(arbeitsagenturPageSize, 1, 304),
+		2: arbeitsagenturPage(arbeitsagenturPageSize, 101, 303),
+		3: arbeitsagenturPage(arbeitsagenturPageSize, 201, 304),
+		// Another index copy answers: it holds one posting less, and a row of page 3 comes again.
+		4: arbeitsagenturPage(3, 300, 303),
 	}}
 	jobs, err := NewArbeitsagentur(fake).Fetch(context.Background(), CompanyEntry{Board: "Informatik"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if !slices.Equal(fake.searchPages, []int{1, 2}) {
-		t.Errorf("requested pages = %v, want [1 2]", fake.searchPages)
+	if !slices.Equal(fake.searchPages, []int{1, 2, 3, 4}) {
+		t.Errorf("requested pages = %v, want [1 2 3 4]", fake.searchPages)
 	}
-	if want := arbeitsagenturPageSize + 2; len(jobs) != want || len(fake.detailRefs) != want {
+	if want := 302; len(jobs) != want || len(fake.detailRefs) != want {
 		t.Errorf("%d jobs from %d details, want %d of each", len(jobs), len(fake.detailRefs), want)
 	}
-	want := url.Values{"berufsfeld": {"Informatik"}, "externestellenboersen": {"false"}, "size": {"100"}, "page": {"2"}}
+	want := url.Values{"berufsfeld": {"Informatik"}, "externestellenboersen": {"false"}, "size": {"100"}, "page": {"4"}}
 	if fake.searchQuery.Encode() != want.Encode() {
 		t.Errorf("search query = %s, want %s: any other filter hides open postings and closes them", fake.searchQuery.Encode(), want.Encode())
 	}
@@ -238,50 +240,62 @@ func TestArbeitsagenturWalksTheWholeField(t *testing.T) {
 
 // The board-scoped sweep closes what a finished walk did not name, so an incomplete one must fail.
 func TestArbeitsagenturFailsAnIncompleteWalk(t *testing.T) {
-	full := func(total int) string { return arbeitsagenturPage(arbeitsagenturPageSize, 1, total) }
+	full := func(page, total int) string {
+		return arbeitsagenturPage(arbeitsagenturPageSize, (page-1)*arbeitsagenturPageSize+1, total)
+	}
 	pastTheCap := map[int]string{}
 	for page := 1; page <= arbeitsagenturMaxPages; page++ {
-		pastTheCap[page] = full(10001)
+		pastTheCap[page] = full(page, 10001)
 	}
-	for name, fake := range map[string]*arbeitsagenturFake{
-		"a later page fails":             {searchByPage: map[int]string{1: full(150)}, searchErr: map[int]bool{2: true}},
-		"a page is short of the total":   {searchByPage: map[int]string{1: full(300), 2: arbeitsagenturPage(40, 101, 300)}},
-		"the last page is short":         {searchByPage: map[int]string{1: full(150), 2: arbeitsagenturPage(20, 101, 150)}},
-		"a later page states no total":   {searchByPage: map[int]string{1: full(300)}},
-		"the field is past the page cap": {searchByPage: pastTheCap},
+	for name, tc := range map[string]struct {
+		fake *arbeitsagenturFake
+		want string
+	}{
+		"a later page fails":             {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 150)}, searchErr: map[int]bool{2: true}}, "page 2: search boom"},
+		"a page is short":                {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 300), 2: arbeitsagenturPage(40, 101, 300)}}, "named 140 postings of the stated 300"},
+		"a later page is empty":          {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 300)}}, "named 100 postings of the stated 300"},
+		"a later page states far less":   {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 150), 2: arbeitsagenturPage(20, 101, 120)}}, "named 120 postings of the stated 150"},
+		"a page comes twice":             {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 200), 2: full(1, 200)}}, "named 100 postings of the stated 200"},
+		"no total is stated":             {&arbeitsagenturFake{searchByPage: map[int]string{1: full(1, 0)}}, "named 100 postings of the stated 0"},
+		"the field is past the page cap": {&arbeitsagenturFake{searchByPage: pastTheCap}, "holds more than the 10000 postings"},
 	} {
-		if jobs, err := NewArbeitsagentur(fake).Fetch(context.Background(), CompanyEntry{Board: "Informatik"}); err == nil {
-			t.Errorf("%s: %d jobs and no error, want the board to fail", name, len(jobs))
+		jobs, err := NewArbeitsagentur(tc.fake).Fetch(context.Background(), CompanyEntry{Board: "Informatik"})
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %d jobs, error %v, want the board to fail with %q", name, len(jobs), err, tc.want)
 		}
 	}
 }
 
 // A stored posting is refreshed from the listing alone; details are read for new ones, up to the
-// run's bound.
+// run's bound, and repeated runs reach the ones left over.
 func TestArbeitsagenturReadsDetailsOfNewPostingsOnly(t *testing.T) {
-	fake := &arbeitsagenturFake{searchByPage: map[int]string{1: arbeitsagenturPage(4, 1, 4)}}
+	fake := &arbeitsagenturFake{searchByPage: map[int]string{1: arbeitsagenturPage(5, 1, 5)}}
 	src := arbeitsagentur{http: fake, maxNewPerRun: 2}
-	jobs, err := src.FetchNew(context.Background(), CompanyEntry{Board: "Informatik"}, func(id string) bool { return id == "R-1" })
-	if err != nil {
-		t.Fatalf("FetchNew: %v", err)
-	}
-	slices.Sort(fake.detailRefs)
-	if !slices.Equal(fake.detailRefs, []string{"R-2", "R-3"}) {
-		t.Errorf("details read = %v, want [R-2 R-3]", fake.detailRefs)
-	}
-	got := map[string]string{}
-	for _, j := range jobs {
-		switch {
-		case j.SeenRefresh:
-			got[j.ExternalID] = "refreshed"
-		case j.Deferred:
-			got[j.ExternalID] = "deferred"
-		default:
-			got[j.ExternalID] = "read"
+	read := map[string]bool{}
+	for run := 0; run < 200 && len(read) < 4; run++ {
+		fake.detailRefs = nil
+		jobs, err := src.FetchNew(context.Background(), CompanyEntry{Board: "Informatik"}, func(id string) bool { return id == "R-1" })
+		if err != nil {
+			t.Fatalf("FetchNew: %v", err)
+		}
+		refreshed, deferred := 0, 0
+		for _, j := range jobs {
+			switch {
+			case j.SeenRefresh:
+				refreshed++
+			case j.Deferred:
+				deferred++
+			}
+		}
+		if len(jobs) != 5 || refreshed != 1 || deferred != 2 || len(fake.detailRefs) != 2 {
+			t.Fatalf("%d postings, %d refreshed, %d deferred, details of %v; want 5, 1, 2 and two details", len(jobs), refreshed, deferred, fake.detailRefs)
+		}
+		for _, ref := range fake.detailRefs {
+			read[ref] = true
 		}
 	}
-	if want := map[string]string{"R-1": "refreshed", "R-2": "read", "R-3": "read", "R-4": "deferred"}; !maps.Equal(got, want) {
-		t.Errorf("postings = %v, want %v", got, want)
+	if want := map[string]bool{"R-2": true, "R-3": true, "R-4": true, "R-5": true}; !maps.Equal(read, want) {
+		t.Errorf("details read over repeated runs = %v, want %v", read, want)
 	}
 }
 
