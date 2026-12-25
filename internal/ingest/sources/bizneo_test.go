@@ -7,9 +7,10 @@ import (
 	"testing"
 )
 
-// bizneoFixture reads a page captured verbatim from grupo-euroformac.careers.ats.bizneo.cloud
+// bizneoFixture reads a page captured from grupo-euroformac.careers.ats.bizneo.cloud
 // (2026-10-27: 19 postings over two listing pages, and an empty third) or, for the JobPosting
-// variant, from somos-grupo-mas. The S3 signatures of the image URLs are redacted.
+// variant, from somos-grupo-mas. The S3 signatures of the image URLs are redacted and
+// two scripts are cut.
 func bizneoFixture(t *testing.T, name string) string {
 	t.Helper()
 	b, err := os.ReadFile("testdata/bizneo/" + name)

@@ -14,9 +14,10 @@ import (
 // The fixtures under testdata/idealtraits were recorded live on 2026-10-20 from the Comma
 // Insurance board (business id 1162292, five postings) and one posting of another board
 // (370499, the only shape of the three "Remote Type" values Comma's postings lack). The posting
-// pages are byte-for-byte what the site served except for third-party widget tokens (a reCAPTCHA
-// site key, two apply-widget API tokens, Cloudflare beacon ids), replaced with "redacted" so the
-// secret scanner does not read them as leaked credentials; the adapter reads none of them.
+// pages are what the site served without styles and most scripts. Third-party widget tokens (a
+// reCAPTCHA site key, two apply-widget API tokens, Cloudflare beacon ids) are replaced with
+// "redacted" so the secret scanner does not read them as leaked credentials; the adapter reads
+// none of them.
 // listing_8739_empty.json is a real board with no openings.
 
 func idealtraitsFixture(t *testing.T, name string) string {
