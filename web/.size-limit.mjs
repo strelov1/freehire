@@ -42,7 +42,7 @@ const ROUTE_LIMITS = {
   // moved beside the company) tip it 80 B over; 358.8 kB: the measured 357.78 kB plus ~1 kB of room.
   // 2026-12-17: two source labels (dou, themuse) and their contract values add ~120 B; 359.9 kB: the measured 358.82 kB plus ~1 kB of room.
   // 2026-12-25: hiding a job from its own page brings the button, the notice with its undo and
-  // the toggle; 361 kB: the measured 360.01 kB plus ~1 kB of room.
+  // its requests; 361 kB: the measured 360.28 kB plus ~0.7 kB of room.
   '/jobs/[slug]': 361_000,
   // 2026-12-19: same canonical-skill comparison as /jobs; 291.6 kB: the measured
   // 290.55 kB plus ~1 kB of room.
