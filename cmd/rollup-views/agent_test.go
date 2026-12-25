@@ -5,12 +5,10 @@ import (
 	"time"
 )
 
-func TestAgentParamsAreOrderedByJobThenDay(t *testing.T) {
-	// The same lock-order rule buildParams documents: a random map order inside one long
-	// transaction is a deadlock waiting for an ingest writer.
+func TestAgentRowsAreOrderedByJobThenDay(t *testing.T) {
 	d1 := time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)
 	d2 := d1.AddDate(0, 0, 1)
-	params := buildAgentParams(map[time.Time]map[int64]int{
+	rows := buildAgentRows(map[time.Time]map[int64]int{
 		d2: {9: 1, 3: 2},
 		d1: {9: 4},
 	})
@@ -18,12 +16,12 @@ func TestAgentParamsAreOrderedByJobThenDay(t *testing.T) {
 		id  int64
 		day time.Time
 	}{{3, d2}, {9, d1}, {9, d2}}
-	if len(params) != len(want) {
-		t.Fatalf("params = %d, want %d", len(params), len(want))
+	if len(rows) != len(want) {
+		t.Fatalf("rows = %d, want %d", len(rows), len(want))
 	}
 	for i, w := range want {
-		if params[i].JobID != w.id || !params[i].Day.Time.Equal(w.day) {
-			t.Errorf("params[%d] = %d/%v, want %d/%v", i, params[i].JobID, params[i].Day.Time, w.id, w.day)
+		if rows[i].jobID != w.id || !rows[i].day.Time.Equal(w.day) {
+			t.Errorf("rows[%d] = %d/%v, want %d/%v", i, rows[i].jobID, rows[i].day.Time, w.id, w.day)
 		}
 	}
 }
