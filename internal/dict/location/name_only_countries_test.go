@@ -116,6 +116,11 @@ func TestCallersCountryNamesTheTown(t *testing.T) {
 	if !reflect.DeepEqual(queens.Countries, []string{"us"}) || !reflect.DeepEqual(queens.Cities, []string{"Jamaica"}) {
 		t.Errorf(`ParseIn("Jamaica, US", jm) = %v %v, want the town in Queens`, queens.Countries, queens.Cities)
 	}
+	// So does the country's own code, which names no country on its own.
+	africa := ParseIn("Liberia, LR", []string{"cr"})
+	if !reflect.DeepEqual(africa.Countries, []string{"lr"}) || len(africa.Cities) != 0 {
+		t.Errorf(`ParseIn("Liberia, LR", cr) = %v %v, want the country alone`, africa.Countries, africa.Cities)
+	}
 }
 
 // TestCountryNameInsideAHyphenatedToken pins that a name-only country named between hyphens
@@ -130,6 +135,8 @@ func TestCountryNameInsideAHyphenatedToken(t *testing.T) {
 		{"Papua New Guinea-Port Moresby", []string{"pg"}},
 		{"NY-Jamaica", []string{"us"}},
 		{"MS-Grenada", []string{"us"}},
+		{"Jamaica-NY", []string{"us"}},
+		{"Cuba-MO", []string{"us"}},
 		{"Briarwood-Jamaica, NY, US", []string{"us"}},
 		{"Cuba-Rushford Central School District, New York", []string{"us"}},
 		{"Cuba-Rushford Central School District, Buffalo", []string{"us"}},

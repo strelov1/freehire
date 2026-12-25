@@ -224,10 +224,18 @@ func statedBeside(tok, town string) string {
 	if c, ok := resolveSubdivision(tok, town); ok {
 		return c
 	}
-	if isBareCode(tok) {
+	// Any other code speaks beside its own country's name only: "Liberia, LR".
+	if isBareCode(tok) || tok == nameToCountry[town] {
 		return tok
 	}
 	return ""
+}
+
+// stateOfNamesake returns the country of state, a US state or a Canadian province, when it
+// has a town called like name, a nameOnlyCountries country: "ny" and "jamaica".
+func stateOfNamesake(state, name string) (string, bool) {
+	owner, ok := subdivisionToCountry[state]
+	return owner, ok && isNameOnlyCode(nameToCountry[name]) && hasTownCalled(name, owner)
 }
 
 // hasTownCalled reports whether country has a town called name, whatever else the name is

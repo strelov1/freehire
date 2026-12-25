@@ -464,7 +464,7 @@ func (p *parseState) resolveDashExport(tok string) {
 	lead := strings.TrimSpace(parts[0])
 	for _, part := range parts[1:] {
 		part = strings.TrimSpace(part)
-		if owner, ok := subdivisionToCountry[lead]; ok && isNameOnlyCode(nameToCountry[part]) && hasTownCalled(part, owner) {
+		if _, ok := stateOfNamesake(lead, part); ok {
 			// "NY-Jamaica", "MO-Cuba": the state's own town.
 			tailResolved = true
 		} else if !p.holdNameOnlyCountry(part) && resolveGeoName(part, p.countrySet, p.regionSet) {
@@ -483,6 +483,12 @@ func (p *parseState) resolveDashExport(tok string) {
 				p.regionSet[r] = struct{}{}
 			}
 		}
+	}
+	if owner, ok := stateOfNamesake(strings.TrimSpace(parts[len(parts)-1]), lead); ok {
+		// The same town the other way round: "Jamaica-NY".
+		p.countrySet[owner] = struct{}{}
+		p.regionSet[countryToRegion[owner]] = struct{}{}
+		return
 	}
 	if p.holdNameOnlyCountry(lead) {
 		return
