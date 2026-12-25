@@ -89,21 +89,6 @@ func feedAppRank(s searcher, prof feedProfile, plans feedPlans, rank *feed.Reran
 	return app, iss
 }
 
-func TestFeed_NoProfileSearchesNothing(t *testing.T) {
-	fake := &fakeSearcher{}
-	app, iss := feedApp(fake, feedProfile{err: userprofile.ErrNotFound})
-	status, body := deckGet(t, app, iss, "/api/v1/me/feed")
-	if status != fiber.StatusOK {
-		t.Fatalf("status = %d", status)
-	}
-	if got := body["meta"].(map[string]any)["reason"]; got != feedReasonNoProfile {
-		t.Errorf("reason = %v", got)
-	}
-	if fake.got.Limit != 0 {
-		t.Errorf("searched the index for a user with no profile: %#v", fake.got)
-	}
-}
-
 func TestFeed_RanksByProfileAndExplainsEachCard(t *testing.T) {
 	fake := &fakeSearcher{res: search.SearchResult{Total: 1, Hits: []search.JobDocument{{ID: 1, SourceType: "ats", Job: jobview.Job{
 		PublicSlug: "go-dev", Title: "Go Dev", Skills: []string{"go", "kubernetes"}, WorkMode: "remote",

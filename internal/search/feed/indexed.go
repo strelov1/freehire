@@ -28,9 +28,8 @@ func IndexedUpTo(ctx context.Context, index jobsIndex, now time.Time) (int64, er
 	if err != nil {
 		return 0, fmt.Errorf("feed: newest indexed job: %w", err)
 	}
-	last := now.Unix() - 1 // the current second is not over: it can still gain jobs
 	if len(res.Hits) == 0 {
-		return last, nil
+		return 0, nil // an empty index has got nowhere: every job it gets later is new
 	}
-	return min(res.Hits[0].CreatedTS, last), nil
+	return min(res.Hits[0].CreatedTS, now.Unix()-1), nil // the current second can still gain jobs
 }

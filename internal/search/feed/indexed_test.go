@@ -28,7 +28,7 @@ func TestIndexedUpTo(t *testing.T) {
 		want int64
 	}{
 		"the newest indexed job":              {hits: []search.JobDocument{{CreatedTS: now.Unix() - 3000}}, want: now.Unix() - 3000},
-		"an index with no jobs":               {want: now.Unix() - 1},
+		"an index with no jobs":               {want: 0},
 		"a job created in the current second": {hits: []search.JobDocument{{CreatedTS: now.Unix()}}, want: now.Unix() - 1},
 	} {
 		t.Run(name, func(t *testing.T) {

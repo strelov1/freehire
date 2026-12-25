@@ -247,10 +247,6 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 	if src.searchID != nil && src.search == nil {
 		return empty(feedReasonSearchDeleted, nil)
 	}
-	cur, err := h.pageCursor(c, userID, src.key)
-	if err != nil {
-		return err
-	}
 
 	profile, err := h.profiles.Get(c.Context(), userID)
 	if errors.Is(err, userprofile.ErrNotFound) && src.search == nil {
@@ -289,6 +285,12 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 		}
 		// Followed titles come back as the search text (title:"…" OR …).
 		q = vals.Get("q")
+	}
+	// Last, because a new session asks the search index for its cutoff: the reasons above must
+	// reach the candidate even while search is down.
+	cur, err := h.pageCursor(c, userID, src.key)
+	if err != nil {
+		return err
 	}
 	if c.Query("cursor") != "" && (cur.Version != version || cur.RankingVersion != rankingVersion) {
 		return empty(feedReasonSourceChanged, nil)
