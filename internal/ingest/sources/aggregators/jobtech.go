@@ -147,7 +147,9 @@ func (s jobtech) FetchStream(ctx context.Context, _ kit.CompanyEntry, emit func(
 	}
 
 	removed := make(map[string]bool)
-	removalsErr := eachJobtechItem(ctx, spool, func(it jobtechItem) {
+	// The removals are applied even when ctx ended with the download: they are on disk, and the
+	// pipeline keeps time after a fetch for writing what it read.
+	removalsErr := eachJobtechItem(context.WithoutCancel(ctx), spool, func(it jobtechItem) {
 		if it.Removed && it.ID != "" && !removed[it.ID] {
 			removed[it.ID] = true
 			emit(kit.Job{ExternalID: it.ID, Removed: true})
