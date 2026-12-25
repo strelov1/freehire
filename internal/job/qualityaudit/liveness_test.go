@@ -346,6 +346,23 @@ func TestAuditFollowsFiveRedirects(t *testing.T) {
 	}
 }
 
+// A Rails host answers in the first format asked for, and 404 when it has no posting in that one.
+func TestAuditAsksForThePageFirst(t *testing.T) {
+	s := &site{live: map[string]bool{"/job/665733": true}, unknown: http.StatusNotFound}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.Header.Get("Accept"), "text/html") {
+			http.NotFound(w, r)
+			return
+		}
+		s.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	got := newAuditor(100).Run(context.Background(), []Posting{posting(1, "hiringthing", srv.URL, "acme:665733", "/job/665733")})
+	if got[0].Outcome != Live {
+		t.Fatalf("a live posting = %+v", got)
+	}
+}
+
 // AppOne's SPA route can 404 while its authoritative JSON detail is still live.
 func TestAuditAppOneUsesPostingAPI(t *testing.T) {
 	for _, externalID := range []string{"6af32ead3c3083588ad823e0", "zoomtan:6af32ead3c3083588ad823e0"} {
