@@ -118,14 +118,6 @@ func newTestClearedJobs(f *clearedjobsFake) clearedjobs {
 	}
 }
 
-func jobsByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestClearedJobsHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	f := &clearedjobsFake{}
 	jobs, err := newTestClearedJobs(f).FetchNew(context.Background(), CompanyEntry{}, func(id string) bool { return id == "1541169" })
