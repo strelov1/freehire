@@ -186,8 +186,8 @@ func TestRunCrawlsWhenPausesCannotBeRead(t *testing.T) {
 	}
 }
 
-// Every board the run skipped — quiet or cooled — reaches the sweep as its BoardPattern, so the
-// company- and source-scoped closes leave its unseen rows alone.
+// Every board the run skipped — quiet or cooled — reaches the sweep by name, so the company- and
+// source-scoped closes leave its unseen rows alone.
 func TestRunReportsSkippedBoardsForTheSweep(t *testing.T) {
 	// "broken" really is down, so the recovery probe cannot clear its cooldown before the main loop.
 	src := boardKeyedSource{provider: "greenhouse", failBoards: map[string]bool{"broken": true}}
@@ -205,10 +205,54 @@ func TestRunReportsSkippedBoardsForTheSweep(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	got := slices.Sorted(slices.Values(stats["greenhouse"].SkippedBoards))
-	// The underscore is escaped: unescaped, LIKE would read it as "any one character".
-	want := []string{"broken:%", `calm\_one:%`}
+	// The name as it is: the sweep matches its rows (externalid.SplitBoards), so nothing is escaped.
+	want := []string{"broken", "calm_one"}
 	if !slices.Equal(got, want) {
 		t.Errorf("SkippedBoards = %q, want %q", got, want)
+	}
+}
+
+// A board whose fetch failed read nothing of its rows either, so it reaches the sweep the same
+// way: its company's other board, crawled fine, must not let the company scope close them.
+func TestRunWithholdsAFailedBoardFromTheSweep(t *testing.T) {
+	src := boardKeyedSource{provider: "greenhouse", failBoards: map[string]bool{"acme_jobs": true}}
+	r := Runner{Registry: registry(src), Store: &fakeStore{}, BoardHealth: &fakeHealth{}}
+	stats, err := r.Run(context.Background(), []sources.CompanyEntry{
+		{Company: "Acme", Provider: "greenhouse", Board: "acme_main"},
+		{Company: "Acme", Provider: "greenhouse", Board: "acme_jobs"},
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	st := stats["greenhouse"]
+	if st.Failed != 1 || st.Ingested != 1 {
+		t.Fatalf("Failed = %d, Ingested = %d, want 1 and 1", st.Failed, st.Ingested)
+	}
+	if want := []string{"acme_jobs"}; !slices.Equal(st.SkippedBoards, want) {
+		t.Errorf("SkippedBoards = %q, want %q (the failed board only)", st.SkippedBoards, want)
+	}
+}
+
+// A streaming board that fails is withheld the same way, whether it failed before emitting a
+// posting or after saving some, and the postings it saved are kept.
+func TestRunWithholdsAFailedStreamFromTheSweep(t *testing.T) {
+	for _, failAfter := range []int{0, 1} {
+		src := fakeStreamingSource{provider: "taleo", failAfter: failAfter, jobs: []sources.Job{
+			{ExternalID: "1", Title: "Dev", Company: "Acme"},
+			{ExternalID: "2", Title: "Ops", Company: "Acme"},
+		}}
+		r := Runner{Registry: registry(src), Store: &fakeStore{}, BoardHealth: &fakeHealth{}}
+		stats, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "taleo", Board: "acme"}})
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		st := stats["taleo"]
+		if st.Failed != 1 || st.Ingested != failAfter {
+			t.Fatalf("failAfter=%d: Failed = %d, Ingested = %d, want 1 and %d", failAfter, st.Failed, st.Ingested, failAfter)
+		}
+		if want := []string{"acme"}; !slices.Equal(st.SkippedBoards, want) {
+			t.Errorf("failAfter=%d: SkippedBoards = %q, want %q", failAfter, st.SkippedBoards, want)
+		}
 	}
 }
 
@@ -244,13 +288,13 @@ func (s deferringSource) FetchNew(_ context.Context, e sources.CompanyEntry, see
 // A crawl that left new postings un-hydrated has work pending, so it must not count as quiet:
 // otherwise a board whose budget keeps running out looks unchanged and its backlog starves.
 func TestRunPassesNoFingerprintWhenNewPostingsWereDeferred(t *testing.T) {
-	src := deferringSource{provider: "seek", listed: []string{"1", "2", "3"}, hydrate: 1}
+	src := deferringSource{provider: "hydrating", listed: []string{"1", "2", "3"}, hydrate: 1}
 	health := &fakeHealth{cooldowns: map[string]time.Time{}}
 	r := Runner{Registry: registry(src), Store: &fakeStore{}, BoardHealth: health}
-	if _, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "seek", Board: "6287"}}); err != nil {
+	if _, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "hydrating", Board: "6287"}}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if got := health.fingerprints["seek/6287/"]; len(got) != 1 || got[0] != "" {
+	if got := health.fingerprints["hydrating/6287/"]; len(got) != 1 || got[0] != "" {
 		t.Errorf("fingerprints = %q, want one neutral \"\" for a crawl that deferred postings", got)
 	}
 }
@@ -258,14 +302,14 @@ func TestRunPassesNoFingerprintWhenNewPostingsWereDeferred(t *testing.T) {
 // A hydrating crawl that hydrated every new posting is complete, and the fingerprint covers
 // every id it listed — the seen ones included.
 func TestRunFingerprintsACompleteHydratingCrawl(t *testing.T) {
-	src := deferringSource{provider: "seek", listed: []string{"1", "2"}, hydrate: 2}
+	src := deferringSource{provider: "hydrating", listed: []string{"1", "2"}, hydrate: 2}
 	store := &fakeStore{seenByBrd: map[string]map[string]bool{"6287": {"6287:1": true}}}
 	health := &fakeHealth{cooldowns: map[string]time.Time{}}
 	r := Runner{Registry: registry(src), Store: store, BoardHealth: health}
-	if _, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "seek", Board: "6287"}}); err != nil {
+	if _, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "hydrating", Board: "6287"}}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if got, want := health.fingerprints["seek/6287/"], listingFingerprint([]string{"1", "2"}); len(got) != 1 || got[0] != want {
+	if got, want := health.fingerprints["hydrating/6287/"], listingFingerprint([]string{"1", "2"}); len(got) != 1 || got[0] != want {
 		t.Errorf("fingerprints = %q, want [%s]", got, want)
 	}
 }
@@ -341,5 +385,36 @@ func TestCompleteListingFingerprintSkipsIndeed(t *testing.T) {
 	}
 	if got := r.completeListingFingerprint(context.Background(), fakeSource{provider: "greenhouse"}, []string{"a"}, Stats{}); got == "" {
 		t.Error("greenhouse fingerprint is empty, want one")
+	}
+}
+
+type maxUnseenSource struct{ fakeSource }
+
+func (maxUnseenSource) MaxUnseen() time.Duration { return 30 * time.Minute }
+
+// The shortest quiet pause outlasts such a source's limit, so an unchanged listing must not
+// pause it: the sweep would then close every posting it has.
+func TestRunNeverQuietsASourceThatLimitsUnseen(t *testing.T) {
+	src := maxUnseenSource{fakeSource{provider: "partner", jobs: []sources.Job{{ExternalID: "1", Title: "Engineer", URL: "https://example.com/1", Company: "Acme"}}}}
+	health := &fakeHealth{cooldowns: map[string]time.Time{}}
+	r := Runner{Registry: registry(src), Store: &fakeStore{}, BoardHealth: health}
+	stats, err := r.Run(context.Background(), []sources.CompanyEntry{{Company: "Acme", Provider: "partner", Board: "b"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stats.Total(); got.Ingested != 1 || got.Failed != 0 {
+		t.Fatalf("stats = %+v, want one clean ingest", got)
+	}
+	if got := health.fingerprints["partner/b/"]; len(got) != 1 || got[0] != "" {
+		t.Errorf("fingerprints = %q, want one empty", got)
+	}
+}
+
+func TestRunStatsLaunchedKeepsAnExistingEntry(t *testing.T) {
+	rs := RunStats{"a": {Ingested: 2}}
+	rs.Launched("a")
+	rs.Launched("b")
+	if _, ok := rs["b"]; !ok || rs["a"].Ingested != 2 {
+		t.Errorf("stats = %+v, want a kept and an empty b", rs)
 	}
 }

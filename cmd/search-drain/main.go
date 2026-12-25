@@ -8,10 +8,14 @@
 //
 // Routing every write through one outbox collapses however many boards changed in a
 // window into one Meilisearch task; a task per board forced a full index re-merge each.
+//
+// With -cleanup it runs the daily housekeeping instead (cleanup.go): it deletes the queued
+// entries no drain can ever take, and touches no index.
 package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log"
 	"net/http"
@@ -30,12 +34,19 @@ func main() {
 }
 
 func run() int {
-	ctx, cfg, pool, cleanup, err := worker.Bootstrap(context.Background())
+	housekeeping := flag.Bool("cleanup", false, "delete queued entries no drain can take, then exit")
+	flag.Parse()
+
+	ctx, cfg, pool, closePool, err := worker.Bootstrap(context.Background())
 	if err != nil {
 		log.Printf("database: %v", err)
 		return 1
 	}
-	defer cleanup()
+	defer closePool()
+
+	if *housekeeping {
+		return cleanup(ctx, db.New(pool))
+	}
 
 	// Bootstrap owns config + pool, so this required-config check lands just after the
 	// pool opens (mirrors cmd/embed). Without a Meili key the worker has nothing to
@@ -55,7 +66,6 @@ func run() int {
 		return 1
 	}
 	store := newDBStore(pool)
-	store.reapDue = reapDue(cfg.RedisURL)
 	runner := searchdrain.Runner{
 		Store:   store,
 		Indexer: searchIndexer{client: client, q: q, mirror: facetd.mirror()},
@@ -71,7 +81,8 @@ func run() int {
 	}
 
 	// Alternate one wave of each queue so an indexing backlog cannot hold up
-	// removals. A short wave ends that queue's pass until the next scheduled run.
+	// removals. A short indexing wave ends its pass; removals are rechecked while
+	// an indexing backlog keeps this invocation running.
 	deletions := searchdrain.DeletionRunner{
 		Store:   newDeletionStore(pool),
 		Deleter: facetDeleter{client: client, q: db.New(pool), mirror: facetd.mirror()},
@@ -96,18 +107,23 @@ type facetdSetup struct {
 	q      *db.Queries
 }
 
-// newFacetd reads FACETD_URL and FACETD_WRITE_TIMEOUT (default 10s). Unset URL: no facetd
-// calls and no queue writes.
+// defaultFacetdTimeout bounds one facetd write. A wave of 40,000 documents takes facetd 5 to 30 s,
+// and after one that misses the timeout the retry pass reads and sends that wave and every later
+// one again: 51 minutes at the end of a run of four, at 10 s (2026-12-24).
+const defaultFacetdTimeout = 2 * time.Minute
+
+// newFacetd reads FACETD_URL and FACETD_WRITE_TIMEOUT. Unset URL: no facetd calls and no queue
+// writes.
 func newFacetd(q *db.Queries) (facetdSetup, error) {
 	url := os.Getenv("FACETD_URL")
 	if url == "" {
 		return facetdSetup{}, nil
 	}
-	timeout := 10 * time.Second
+	timeout := defaultFacetdTimeout
 	if v := os.Getenv("FACETD_WRITE_TIMEOUT"); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil || d <= 0 {
-			return facetdSetup{}, fmt.Errorf("FACETD_WRITE_TIMEOUT %q: want a positive duration like 10s", v)
+			return facetdSetup{}, fmt.Errorf("FACETD_WRITE_TIMEOUT %q: want a positive duration like 90s", v)
 		}
 		timeout = d
 	}

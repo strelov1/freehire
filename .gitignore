@@ -68,6 +68,7 @@ hire
 /harvest-ats
 /harvest-boards
 /harvest-erecruiter
+/harvest-inventory
 /harvest-linkedin
 /harvest-loxo
 /harvest-orphans
@@ -78,6 +79,7 @@ hire
 /import-company-industries
 /import-yc
 /ingest
+/ingest-events
 /ingest-scheduler
 /limit-nudge-mail
 /linkedin-auth
@@ -130,6 +132,7 @@ hire
 /promote-job-source
 /similar-backfill
 /social-digest
+/sweep-subscription-matches
 /sweep-tracer-clicks
 /sync-searches
 /tg-extract
@@ -227,6 +230,8 @@ extension/*.zip
 
 # Go / Vitest coverage profiles and HTML (make cover, pnpm test:coverage).
 /coverage/
+# make mutation output (scripts/mutation.sh).
+/mutation/
 /web/coverage/
 
 # Playwright e2e run artifacts (pnpm --dir web run test:e2e).

@@ -29,11 +29,12 @@
     expandedBody = null;
     bodyLoading = true;
     try {
-      expandedBody = await api.getEmail(id);
+      const body = await api.getEmail(id);
+      if (expandedId === id) expandedBody = body;
     } catch {
       /* leave the row collapsed-open with no body; the list still shows */
     } finally {
-      bodyLoading = false;
+      if (expandedId === id) bodyLoading = false;
     }
   }
 </script>

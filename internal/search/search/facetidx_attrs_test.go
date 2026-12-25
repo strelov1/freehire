@@ -14,6 +14,7 @@ func TestFacetidxIndexesEveryFilterableAttribute(t *testing.T) {
 	for _, a := range facetSettings().FilterableAttributes {
 		switch a {
 		case "id", "is_closed", "is_duplicate": // facetidx's id map and closed/duplicate bitmaps
+		case "closed_ts": // Meilisearch's retention task is the only consumer
 		default:
 			want = append(want, a)
 		}

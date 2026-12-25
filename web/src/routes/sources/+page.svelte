@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import Seo from '#lib/components/Seo.svelte';
   import SourceCatalog from '#lib/components/SourceCatalog.svelte';
+  import { BYTEFUL_URL } from '#lib/sponsorLinks.js';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -30,6 +31,29 @@
       <a href={resolve('/status')} class="underline underline-offset-4">the status page</a>.
     </p>
   </header>
+
+  <!-- Our proxy sponsor, as a thin strip above the catalog search: this is the page about
+       how we read the sources, and the crawl reaches them through Byteful's proxies. -->
+  <!-- eslint-disable svelte/no-navigation-without-resolve -- external sponsor site opened in a new tab; not an internal route -->
+  <a
+    href={BYTEFUL_URL}
+    target="_blank"
+    rel="noopener sponsored"
+    class="mb-6 flex flex-col gap-2 rounded-lg border border-border px-4 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted sm:flex-row sm:items-center sm:gap-4"
+  >
+    <span class="flex shrink-0 items-center gap-2">
+      <span class="text-xs">Sponsored by</span>
+      <img src="/brands/byteful.svg" alt="Byteful" width="74" height="20" class="h-5 w-auto dark:hidden" />
+      <img src="/brands/byteful-dark.svg" alt="Byteful" width="74" height="20" class="hidden h-5 w-auto dark:block" />
+    </span>
+    <span class="min-w-0 flex-1">Ethical proxies for scraping and AI automation.</span>
+    <span
+      class="shrink-0 self-start rounded-md border border-dashed border-primary px-2 py-0.5 text-xs text-foreground sm:self-auto"
+    >
+      <b class="font-mono">FREEHIRE10</b>: 10% off
+    </span>
+    <span class="shrink-0 font-medium text-foreground">Get proxies →</span>
+  </a><!-- eslint-enable svelte/no-navigation-without-resolve -->
 
   <SourceCatalog sources={data.sources} />
 

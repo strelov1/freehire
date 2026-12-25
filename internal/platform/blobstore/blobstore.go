@@ -15,8 +15,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
 
 // Store stores and retrieves blobs by key.
@@ -28,12 +31,10 @@ type Store interface {
 	List(ctx context.Context, prefix string) ([]string, error)
 }
 
-// IsNotFound reports whether err, from Get or from reading the io.ReadCloser it returned,
-// means the object does not exist, as opposed to a backend failure. Get is lazy, so a
-// missing object can surface from either call site. It matches through %w wrapping.
+// IsNotFound reports whether an error wraps S3's missing-object response.
 func IsNotFound(err error) bool {
-	var resp minio.ErrorResponse
-	return errors.As(err, &resp) && resp.Code == minio.NoSuchKey
+	var nokey *s3types.NoSuchKey
+	return errors.As(err, &nokey)
 }
 
 // Config is the generic S3 connection settings, read from the environment. Any
@@ -43,8 +44,7 @@ type Config struct {
 	Bucket    string
 	AccessKey string
 	SecretKey string
-	// Region is optional. Set it for providers that do not answer the bucket-location probe
-	// minio otherwise makes before the first signed request (Hetzner: "hel1", "fsn1", "nbg1").
+	// Region overrides the signing region inferred from the endpoint.
 	Region string
 }
 
@@ -55,8 +55,7 @@ func (c Config) configured() bool {
 // ResumeUploadKey is the object key one résumé upload is written under: the authenticated user
 // id (never client input), the upload's instant and a random suffix, so each upload has its own
 // object. Readers take the key from the pointer on the users row; old rows point at the fixed
-// `resumes/<id>`. Parts are joined with "-", not "/": MinIO refuses an object under a prefix
-// that is itself an object.
+// `resumes/<id>`. The flat key also works on providers that reject keys below an existing object.
 func ResumeUploadKey(userID int64, at time.Time) string {
 	return fmt.Sprintf("%s%d-%s", ResumeUploadPrefix(userID), at.UnixNano(), rand.Text()[:16])
 }
@@ -87,7 +86,7 @@ func PhotoKey(userID int64) string {
 // to buffer and are fetched by the customer straight from the bucket.
 type Bucket interface {
 	Store
-	// PutStream uploads r until EOF as a multipart upload (about 64 MiB held in memory).
+	// PutStream uploads r until EOF, using multipart uploads for large objects.
 	PutStream(ctx context.Context, key, contentType string, r io.Reader) error
 	// PresignGet returns a URL that serves the object without credentials until ttl runs out.
 	PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error)
@@ -116,48 +115,84 @@ func newS3(c Config) (*s3Store, error) {
 	if !c.configured() {
 		return nil, nil
 	}
-	// minio wants the bare host plus a Secure flag, not a scheme.
-	host := c.Endpoint
-	secure := true
-	if strings.Contains(host, "://") {
-		u, err := url.Parse(c.Endpoint)
-		if err != nil {
-			return nil, fmt.Errorf("blobstore: parse endpoint: %w", err)
-		}
-		host = u.Host
-		secure = u.Scheme != "http"
+	endpoint := c.Endpoint
+	if !strings.Contains(endpoint, "://") {
+		endpoint = "https://" + endpoint
 	}
-	client, err := minio.New(host, &minio.Options{
-		Creds:  credentials.NewStaticV4(c.AccessKey, c.SecretKey, ""),
-		Secure: secure,
-		Region: c.Region,
-	})
+	u, err := url.Parse(endpoint)
 	if err != nil {
-		return nil, fmt.Errorf("blobstore: %w", err)
+		return nil, fmt.Errorf("blobstore: parse endpoint: %w", err)
 	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return nil, errors.New("blobstore: endpoint must be an HTTP(S) host")
+	}
+	region := c.Region
+	if region == "" {
+		region = signingRegion(u.Hostname())
+	}
+	client := s3.New(s3.Options{
+		Credentials:                credentials.NewStaticCredentialsProvider(c.AccessKey, c.SecretKey, ""),
+		Region:                     region,
+		BaseEndpoint:               aws.String(endpoint),
+		UsePathStyle:               true,
+		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
+	})
 	return &s3Store{client: client, bucket: c.Bucket}, nil
 }
 
+func signingRegion(host string) string {
+	host = strings.ToLower(host)
+	if region, ok := strings.CutSuffix(host, ".your-objectstorage.com"); ok {
+		return region
+	}
+	if subdomain, ok := strings.CutSuffix(strings.TrimSuffix(host, ".cn"), ".amazonaws.com"); ok {
+		for _, prefix := range []string{"s3.dualstack.", "s3-fips.dualstack.", "s3-fips.", "s3.", "s3-"} {
+			if region, ok := strings.CutPrefix(subdomain, prefix); ok &&
+				!strings.Contains(region, ".") && strings.Count(region, "-") >= 2 {
+				return region
+			}
+		}
+	}
+	return "us-east-1"
+}
+
 type s3Store struct {
-	client *minio.Client
+	client *s3.Client
 	bucket string
 }
 
 func (s *s3Store) Put(ctx context.Context, key, contentType string, r io.Reader, size int64) error {
-	_, err := s.client.PutObject(ctx, s.bucket, key, r, size, minio.PutObjectOptions{ContentType: contentType})
+	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:        aws.String(s.bucket),
+		Key:           aws.String(key),
+		Body:          r,
+		ContentLength: aws.Int64(size),
+		ContentType:   aws.String(contentType),
+	})
 	if err != nil {
 		return fmt.Errorf("blobstore: put %s: %w", key, err)
 	}
 	return nil
 }
 
-// streamPartSize is the multipart part size of PutStream. Without a known length minio sizes
-// parts for a 5 TiB object (~525 MiB each); 64 MiB keeps memory modest and still allows 640 GB
-// (10000 parts).
+// 64 MiB parts let the catalogue export stream up to 625 GiB within S3's 10,000-part limit.
 const streamPartSize = 64 << 20
 
 func (s *s3Store) PutStream(ctx context.Context, key, contentType string, r io.Reader) error {
-	_, err := s.client.PutObject(ctx, s.bucket, key, r, -1, minio.PutObjectOptions{ContentType: contentType, PartSize: streamPartSize})
+	uploader := transfermanager.New(s.client, func(o *transfermanager.Options) {
+		o.PartSizeBytes = streamPartSize
+		o.MultipartUploadThreshold = streamPartSize
+		o.Concurrency = 1
+		o.FailTimeout = 15 * time.Second
+		o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
+	})
+	_, err := uploader.UploadObject(ctx, &transfermanager.UploadObjectInput{
+		Bucket:      aws.String(s.bucket),
+		Key:         aws.String(key),
+		Body:        r,
+		ContentType: aws.String(contentType),
+	})
 	if err != nil {
 		return fmt.Errorf("blobstore: put %s: %w", key, err)
 	}
@@ -165,39 +200,44 @@ func (s *s3Store) PutStream(ctx context.Context, key, contentType string, r io.R
 }
 
 func (s *s3Store) PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error) {
-	u, err := s.client.PresignedGetObject(ctx, s.bucket, key, ttl, nil)
+	presigner := s3.NewPresignClient(s.client)
+	req, err := presigner.PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket), Key: aws.String(key),
+	}, s3.WithPresignExpires(ttl))
 	if err != nil {
 		return "", fmt.Errorf("blobstore: presign %s: %w", key, err)
 	}
-	return u.String(), nil
+	return req.URL, nil
 }
 
 func (s *s3Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
-	// The request is lazy: a missing object surfaces as a read error.
-	obj, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
 	if err != nil {
 		return nil, fmt.Errorf("blobstore: get %s: %w", key, err)
 	}
-	return obj, nil
+	return out.Body, nil
 }
 
 func (s *s3Store) Delete(ctx context.Context, key string) error {
-	if err := s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{}); err != nil {
+	if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}); err != nil {
 		return fmt.Errorf("blobstore: delete %s: %w", key, err)
 	}
 	return nil
 }
 
 func (s *s3Store) List(ctx context.Context, prefix string) ([]string, error) {
-	// Cancelling stops the listing goroutine on early return.
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	var keys []string
-	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
-		if obj.Err != nil {
-			return nil, fmt.Errorf("blobstore: list %s: %w", prefix, obj.Err)
+	p := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{
+		Bucket: aws.String(s.bucket), Prefix: aws.String(prefix),
+	})
+	for p.HasMorePages() {
+		page, err := p.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("blobstore: list %s: %w", prefix, err)
 		}
-		keys = append(keys, obj.Key)
+		for _, obj := range page.Contents {
+			keys = append(keys, aws.ToString(obj.Key))
+		}
 	}
 	return keys, nil
 }

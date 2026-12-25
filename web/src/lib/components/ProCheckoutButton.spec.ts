@@ -3,16 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProCheckoutButton from './ProCheckoutButton.svelte';
 import type { PublicPrice } from '#lib/types.js';
 
-const { promptSignIn, billingCheckout, authed, user } = vi.hoisted(() => ({
+const { promptSignIn, openCheckout, authed, user } = vi.hoisted(() => ({
   promptSignIn: vi.fn(),
-  billingCheckout: vi.fn(),
+  openCheckout: vi.fn(),
   authed: { value: false },
-  user: { value: null as { tier: string } | null },
+  user: { value: null as { id: number; tier: string } | null },
 }));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p }));
 vi.mock('#lib/signin.js', () => ({ promptSignIn }));
 vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => authed.value, currentUser: () => user.value }));
-vi.mock('#lib/api.js', () => ({ api: { billingCheckout } }));
+vi.mock('#lib/checkout.js', () => ({ openCheckout }));
 
 const price = {
   id: 'price_m',
@@ -25,7 +25,8 @@ const price = {
 
 beforeEach(() => {
   promptSignIn.mockReset();
-  billingCheckout.mockReset();
+  openCheckout.mockReset();
+  openCheckout.mockResolvedValue(undefined);
   authed.value = false;
   user.value = null;
 });
@@ -40,31 +41,33 @@ describe('ProCheckoutButton', () => {
     render(ProCheckoutButton, { price });
     await fireEvent.click(screen.getByRole('button', { name: 'Get Pro — $5/mo' }));
     expect(promptSignIn).toHaveBeenCalledOnce();
-    expect(billingCheckout).not.toHaveBeenCalled();
+    expect(openCheckout).not.toHaveBeenCalled();
   });
 
   it('opens checkout for a signed-in visitor', async () => {
     authed.value = true;
-    billingCheckout.mockResolvedValue({ url: 'https://checkout.example/s' });
+    user.value = { id: 7, tier: 'free' };
     render(ProCheckoutButton, { price });
     await fireEvent.click(screen.getByRole('button', { name: 'Get Pro — $5/mo' }));
-    expect(billingCheckout).toHaveBeenCalledWith('price_m');
+    expect(openCheckout).toHaveBeenCalledWith('price_m');
+  });
+
+  it('keeps the button usable and says so when the checkout does not open', async () => {
+    authed.value = true;
+    openCheckout.mockRejectedValue(new Error('down'));
+    render(ProCheckoutButton, { price });
+    const button = screen.getByRole('button', { name: 'Get Pro — $5/mo' });
+    await fireEvent.click(button);
+    expect(await screen.findByText(/Checkout is not available/)).toBeTruthy();
+    expect((button as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('sends a paid account to its plan page, never to checkout', () => {
     authed.value = true;
-    user.value = { tier: 'pro' };
+    user.value = { id: 7, tier: 'pro' };
     render(ProCheckoutButton, { price });
     expect(screen.getByRole('link', { name: 'Manage your plan' }).getAttribute('href')).toBe('/my/plan');
     expect(screen.queryByRole('button')).toBeNull();
-    expect(billingCheckout).not.toHaveBeenCalled();
-  });
-
-  it('says so when checkout fails', async () => {
-    authed.value = true;
-    billingCheckout.mockRejectedValue(new Error('down'));
-    render(ProCheckoutButton, { price });
-    await fireEvent.click(screen.getByRole('button', { name: 'Get Pro — $5/mo' }));
-    expect(await screen.findByText(/Checkout is not available/)).toBeTruthy();
+    expect(openCheckout).not.toHaveBeenCalled();
   });
 });

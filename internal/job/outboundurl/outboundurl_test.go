@@ -91,3 +91,24 @@ func TestApplyURL(t *testing.T) {
 		t.Errorf("ApplyURL = %q, want %q", got, want)
 	}
 }
+
+func TestTagForLeavesAPaidFeedURLUntouched(t *testing.T) {
+	const tracked = "https://tracking.example.com/v2/job?jx=abc&jz=def&utm_source=partner"
+	if got := TagFor("joveo", tracked); got != tracked {
+		t.Errorf("TagFor(joveo) = %q, want it unchanged", got)
+	}
+	const partner = "https://wantapply.com/backend-at-acme"
+	if got := TagFor("wantapply", partner); got != partner {
+		t.Errorf("TagFor(wantapply) = %q, want it unchanged", got)
+	}
+	const referral = "https://jobs.micro1.ai/post/x?referralCode=c&utm_campaign=job_referral&utm_medium=share&utm_source=referral"
+	if got := TagFor("micro1", referral); got != referral {
+		t.Errorf("TagFor(micro1) = %q, want it unchanged", got)
+	}
+	if got, want := TagFor("micro1", "https://jobs.micro1.ai/post/x"), "https://jobs.micro1.ai/post/x?utm_source=freehire.me"; got != want {
+		t.Errorf("TagFor(micro1, no referral) = %q, want %q", got, want)
+	}
+	if got, want := TagFor("greenhouse", "https://example.com/j?id=1"), "https://example.com/j?id=1&utm_source=freehire.me"; got != want {
+		t.Errorf("TagFor(greenhouse) = %q, want %q", got, want)
+	}
+}

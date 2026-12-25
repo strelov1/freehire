@@ -357,9 +357,10 @@ func TestCVEditToolDescriptionRoutesProjectsAndTemplateHeading(t *testing.T) {
 // is why closing a requirement no longer costs three calls.
 func TestCVEditAppliesAWholeBatchAtOnce(t *testing.T) {
 	// Every claim-bearing op in the batch cites, because one uncited op refuses the whole
-	// batch — that rule is why a batch is worth testing through the real gate at all.
+	// batch — that rule is why a batch is worth testing through the real gate at all. The
+	// evidence names the employer, since a company the evidence never states is refused.
 	bank := newStubBank()
-	atom := bank.add(3, experience.Atom{Claim: "Ran the cluster", Provenance: experience.ProvenanceCVImport})
+	atom := bank.add(3, experience.Atom{Claim: "Ran the cluster", Context: "at Acme Corp", Provenance: experience.ProvenanceCVImport})
 	id := atom.ID.String()
 	a, repo := cvToolsAPIWithBank(t, oneExperienceCV, bank)
 

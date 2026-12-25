@@ -1,29 +1,18 @@
 import { render, screen, cleanup } from '@testing-library/svelte';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import SourceBadge from './SourceBadge.svelte';
 
-vi.mock('#lib/sourceKinds.js', () => ({
-  loadSourceKinds: async () =>
-    new Map([
-      ['greenhouse', 'ats'],
-      ['whatjobs', 'aggregator'],
-      ['apple', 'company'],
-      ['telegram', 'social'],
-      ['manual', 'other'],
-    ]),
-}));
 afterEach(cleanup);
 
 it.each([
-  ['greenhouse', 'Greenhouse', 'ATS'],
-  ['whatjobs-uk', 'WhatJobs', 'Aggregator'],
-  ['apple', 'Apple', 'Company'],
-  ['telegram', 'Telegram', 'Community'],
-  ['manual', 'Manual', 'Other'],
-])('shows the brand and authoritative category for %s', async (source, brand, kind) => {
-  render(SourceBadge, { source });
+  ['greenhouse', 'ats', 'Greenhouse', 'ATS'],
+  ['whatjobs-uk', 'aggregator', 'WhatJobs', 'Aggregator'],
+  ['apple', 'company', 'Apple', 'Company'],
+  ['telegram', 'social', 'Telegram', 'Community'],
+])('shows the brand and supplied category for %s', (source, sourceType, brand, kind) => {
+  render(SourceBadge, { source, sourceType });
   expect(screen.getByText(brand)).toBeTruthy();
-  expect(await screen.findByText(kind)).toBeTruthy();
+  expect(screen.getByText(kind)).toBeTruthy();
 });
 
 it('keeps an unknown source visible without guessing its category', () => {

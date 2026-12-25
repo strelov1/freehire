@@ -43,18 +43,38 @@ const (
 	// jobgetherMaxNewPerRun bounds the pages one run buys. The sitemap names ~100k postings, so
 	// the first runs work through a backlog; a steady state needs only the day's new postings.
 	jobgetherMaxNewPerRun = 3000
+	// jobgetherBrowserMaxNewPerRun is the bound when the pages come through the Scrapling browser
+	// (scraplingtier.go). A page there takes ~6 s, so the two detail workers read about 800 in the
+	// 50 minutes a one-hour run leaves the crawl; a bigger bound would only be cut by the deadline,
+	// one "failed; deferring" line for every page it never reached.
+	jobgetherBrowserMaxNewPerRun = 700
+	// jobgetherSitemapAttempts is how often one sitemap document is asked for before the run
+	// fails. Through the Scrapling browser a warm session often cannot hand back a shard's page
+	// (the service answers 502 and retires the session, and the next session is served): on
+	// 2026-12-18 each of the seven shards took two tries and the index three.
+	jobgetherSitemapAttempts = 4
 )
 
 // jobgetherPostingPath matches a posting URL and captures its id, the 24-hex Mongo ObjectId that
 // opens the path segment (the slug after it is the title and can change).
 var jobgetherPostingPath = regexp.MustCompile(`^https://jobgether\.com/offer/([0-9a-f]{24})-[^/?#]+$`)
 
-// NewJobgether builds the Jobgether adapter over the given client.
-func NewJobgether(c sitemapBoardHTTP) Source {
+// NewJobgether builds the Jobgether adapter over the given client, bounded to
+// jobgetherMaxNewPerRun new pages a run.
+func NewJobgether(c sitemapBoardHTTP) Source { return newJobgether(c, jobgetherMaxNewPerRun) }
+
+// NewJobgetherBounded is NewJobgether with an explicit page budget. The Scrapling tier passes
+// jobgetherBrowserMaxNewPerRun; the sweep's integration test passes a small one to prove what a
+// run does with the postings past it.
+func NewJobgetherBounded(c sitemapBoardHTTP, maxNewPerRun int) Source {
+	return newJobgether(c, maxNewPerRun)
+}
+
+func newJobgether(c sitemapBoardHTTP, maxNewPerRun int) jobgether {
 	return jobgether{
 		http:    c,
 		limiter: rate.NewLimiter(rate.Every(jobgetherRequestInterval), 1),
-		maxNew:  jobgetherMaxNewPerRun,
+		maxNew:  maxNewPerRun,
 	}
 }
 
@@ -66,6 +86,14 @@ func (jobgether) Boardless() {}
 // Employers post here, each named per posting, and most are reposts of an ATS posting we may
 // already hold, which the aggregator-duplicate pass relies on this marker to settle.
 func (jobgether) Aggregator() {}
+
+// Every run reads the whole offers sitemap or fails (see locs), so the post-run sweep may close
+// an unseen posting by source alone — retiring a company whose last posting left the sitemap,
+// which the crawled-company scope cannot reach (freehire#5329). Every posting the sitemap names
+// reaches the pipeline by the id its URL carries: a stored one as SeenRefresh, a read one as
+// itself, and one left for a later run (past maxNew, or a failed page) as a Deferred identity,
+// so none hides a live posting from a finished run and none withholds the close.
+func (jobgether) FullCatalog() {}
 
 // jobgetherID returns the posting id a sitemap URL carries, or "".
 func jobgetherID(loc string) string {
@@ -81,13 +109,14 @@ func (s jobgether) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 }
 
 // FetchNew refreshes the postings already stored by identity and hydrates up to maxNew of the
-// rest. Unreadable details retain their listing identity when at least one attempted detail answers.
+// rest. A posting past the bound or whose page fails keeps its listing identity as a Deferred
+// marker, as long as at least one requested page answers.
 func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	locs, err := s.locs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var unseen []string
+	var unseen, deferredJobs []string
 	jobs := make([]Job, 0, len(locs))
 	for _, loc := range locs {
 		id := jobgetherID(loc)
@@ -102,20 +131,30 @@ func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 	if deferred := len(unseen) - s.maxNew; deferred > 0 {
 		log.Printf("jobgether: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNew)
 		rand.Shuffle(len(unseen), func(i, j int) { unseen[i], unseen[j] = unseen[j], unseen[i] }) //nolint:gosec // Only selects which postings to crawl this run.
-		unseen = unseen[:s.maxNew]
+		unseen, deferredJobs = unseen[:s.maxNew], unseen[s.maxNew:]
 	}
 	var answered atomic.Int64
 	read := fetchDetails(unseen, sitemapBoardDetailWorkers, func(loc string) (Job, bool) {
 		job, ok, err := s.detail(ctx, loc)
 		if err != nil {
 			log.Printf("jobgether: posting %s failed; deferring: %v", loc, err)
-			return unreadableDetail(jobgetherID(loc), loc, ""), true
+			return deferredDetail(jobgetherID(loc), loc, ""), true
 		}
 		answered.Add(1)
 		return job, ok
 	})
 	if len(unseen) > 0 && answered.Load() == 0 {
 		return nil, fmt.Errorf("jobgether: requested %d posting pages and none answered", len(unseen))
+	}
+	// A deferred posting is still named by the sitemap, and under INGEST_REFETCH_ALL or a body
+	// refresh the seen-set withholds STORED rows too, so one of them may be a live stored posting.
+	// Yielding nothing for it would let the source-wide close retire a posting the catalogue
+	// still lists, so its identity refreshes the stored row instead. The sitemap names it by the
+	// id a read would store, so it does not withhold the close either (Job.Deferred): the backlog
+	// past the bound lasts for days, and withholding the close for it kept every posting that
+	// left the sitemap open that long.
+	for _, loc := range deferredJobs {
+		jobs = append(jobs, deferredDetail(jobgetherID(loc), loc, ""))
 	}
 	return append(jobs, read...), nil
 }
@@ -124,7 +163,7 @@ func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 // An unreadable shard or one that names no posting fails the run. A shorter listing could let
 // the unseen sweep close the missed postings.
 func (s jobgether) locs(ctx context.Context) ([]string, error) {
-	index, err := getSitemap(ctx, s.http, jobgetherSitemapURL)
+	index, err := getSitemapAttempts(ctx, s.http, s.limiter, jobgetherSitemapURL, jobgetherSitemapAttempts)
 	if err != nil {
 		return nil, fmt.Errorf("jobgether: sitemap index: %w", err)
 	}
@@ -134,10 +173,7 @@ func (s jobgether) locs(ctx context.Context) ([]string, error) {
 	var out []string
 	dup := map[string]bool{}
 	for _, sm := range index.Sitemaps {
-		if err := s.limiter.Wait(ctx); err != nil {
-			return nil, err
-		}
-		shard, err := getSitemap(ctx, s.http, sm.Loc)
+		shard, err := getSitemapAttempts(ctx, s.http, s.limiter, sm.Loc, jobgetherSitemapAttempts)
 		if err != nil {
 			return nil, fmt.Errorf("jobgether: sitemap %s: %w", sm.Loc, err)
 		}

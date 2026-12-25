@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/strelov1/freehire/internal/candidate/cv"
 )
 
 func TestUndoingAnOlderEditKeepsTheNewerOnes(t *testing.T) {
@@ -300,5 +302,120 @@ func TestRevertBatchRefusesWhenAForeignEditReshapedTheSameList(t *testing.T) {
 	}
 	if !reflect.DeepEqual(repo.state.Experience[0].Bullets, before) {
 		t.Fatalf("a refused undo changed the document: %v", repo.state.Experience[0].Bullets)
+	}
+}
+
+// An undo is recorded under an origin of its own. Typing right after it carries the editor's
+// origin, so it must start a revision instead of being folded into the undo, whose inverse
+// still holds the text that was just undone.
+func TestTypingAfterUndoingARunIsItsOwnRevision(t *testing.T) {
+	repo := newFakeRepo()
+	e, c := newEditor(repo, nil)
+	cvID := repo.cvID
+	batch := uuid.New()
+	const path = "experience[0].bullets[0]"
+
+	if _, _, err := e.Commit(context.Background(), cvID, 1, Change{
+		Actor: ActorAgent, Origin: OriginTailorAgent, BatchID: batch,
+		Ops: []Op{{Kind: OpSet, Path: mustParse(t, path), Value: "Shipped it on time"}},
+	}); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	c.at = c.at.Add(5 * time.Second)
+	if _, err := e.RevertBatch(context.Background(), cvID, 1, batch); err != nil {
+		t.Fatalf("RevertBatch: %v", err)
+	}
+
+	assertTypingAfterAnUndoIsSeparate(t, e, c, repo)
+}
+
+func TestTypingAfterASingleUndoIsItsOwnRevision(t *testing.T) {
+	repo := newFakeRepo()
+	e, c := newEditor(repo, nil)
+	cvID := repo.cvID
+
+	edit := commitSet(t, e, repo, ActorCandidate, OriginEditor, "experience[0].bullets[0]", "Shipped it on time")
+	c.at = c.at.Add(5 * time.Second)
+	if _, _, err := e.Revert(context.Background(), cvID, 1, edit.ID); err != nil {
+		t.Fatalf("Revert: %v", err)
+	}
+
+	assertTypingAfterAnUndoIsSeparate(t, e, c, repo)
+}
+
+// assertTypingAfterAnUndoIsSeparate types into the bullet the newest revision (an undo) just
+// restored, inside the coalescing window, and checks the typing is filed on its own and that
+// undoing it brings back the state right after the undo.
+func assertTypingAfterAnUndoIsSeparate(t *testing.T, e *Editor, c *clock, repo *fakeRepo) {
+	t.Helper()
+	ctx := context.Background()
+	undone := sample().Experience[0].Bullets[0]
+
+	undo := repo.revisions[len(repo.revisions)-1]
+	count := len(repo.revisions)
+
+	c.at = c.at.Add(5 * time.Second)
+	if c.at.Sub(undo.UpdatedAt) > coalesceWindow {
+		t.Fatalf("the typing is outside the coalescing window; the test proves nothing")
+	}
+	next := repo.state
+	next.Experience = append([]cv.ExperienceItem(nil), next.Experience...)
+	next.Experience[0].Bullets = []string{"Shipped it twice", next.Experience[0].Bullets[1]}
+	_, typing, err := e.CommitDocument(ctx, repo.cvID, 1, ActorCandidate, OriginEditor, next)
+	if err != nil {
+		t.Fatalf("CommitDocument: %v", err)
+	}
+
+	if len(repo.revisions) != count+1 {
+		t.Fatalf("got %d revisions, want %d: the typing was folded into the undo", len(repo.revisions), count+1)
+	}
+	if typing.ID == undo.ID {
+		t.Fatalf("the typing was recorded as the undo revision")
+	}
+	if got := repo.revisions[count-1]; !reflect.DeepEqual(got.Ops, undo.Ops) || !reflect.DeepEqual(got.Inverse, undo.Inverse) {
+		t.Fatalf("the undo revision changed: %+v, was %+v", got, undo)
+	}
+
+	if _, _, err := e.Revert(ctx, repo.cvID, 1, typing.ID); err != nil {
+		t.Fatalf("Revert(typing): %v", err)
+	}
+	if got := repo.state.Experience[0].Bullets[0]; got != undone {
+		t.Fatalf("undoing the typing left %q, want %q (the run stays undone)", got, undone)
+	}
+}
+
+// The undo's own redo is the precise inverse unless the sanitizer moved something. Undoing
+// the last edit that kept an entry alive empties it and the sanitizer drops it, so every later
+// index shifts; the redo must then come from a diff against the stored document, or undoing
+// the undo addresses an entry that no longer exists.
+func TestUndoingAnUndoThatEmptiedAnEntry(t *testing.T) {
+	repo := newFakeRepo()
+	repo.state.Experience[1] = cv.ExperienceItem{Bullets: []string{"Learned"}}
+	e, c := newEditor(repo, nil)
+	ctx := context.Background()
+
+	a := commitSet(t, e, repo, ActorCandidate, OriginEditor, "experience[1].company", "Initech")
+	c.at = c.at.Add(2 * time.Minute)
+	commitSet(t, e, repo, ActorCandidate, OriginEditor, "experience[1].bullets[0]", "")
+	c.at = c.at.Add(2 * time.Minute)
+	if len(repo.state.Experience) != 2 {
+		t.Fatalf("setup: got %d entries, want the entry to survive on its company", len(repo.state.Experience))
+	}
+	beforeUndo := repo.state
+
+	_, undo, err := e.Revert(ctx, repo.cvID, 1, a.ID)
+	if err != nil {
+		t.Fatalf("Revert: %v", err)
+	}
+	if len(repo.state.Experience) != 1 {
+		t.Fatalf("the emptied entry was not dropped: %+v", repo.state.Experience)
+	}
+
+	if _, _, err := e.Revert(ctx, repo.cvID, 1, undo.ID); err != nil {
+		t.Fatalf("undoing the undo: %v", err)
+	}
+	if !Equal(beforeUndo, repo.state) {
+		t.Fatalf("undoing the undo did not restore the document:\n got  %+v\n want %+v",
+			repo.state.Experience, beforeUndo.Experience)
 	}
 }

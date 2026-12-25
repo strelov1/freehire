@@ -98,6 +98,11 @@ func (ess) Boardless() {}
 // Thousands of employers post here, each named per vacancy.
 func (ess) Aggregator() {}
 
+// The search walk reads every page the listing's total implies and fails short of it, so a
+// stored posting no finished run names is gone. Without this the company-scoped sweep never
+// reaches the postings of an employer that left the listing entirely (freehire#4412).
+func (ess) FullCatalog() {}
+
 // One country's market (see nationalMarket).
 func (ess) marketCountries(CompanyEntry) []string { return []string{"si"} }
 

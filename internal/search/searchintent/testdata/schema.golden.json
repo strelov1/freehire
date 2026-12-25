@@ -72,6 +72,10 @@
           "legal",
           "operations",
           "customer_success",
+          "learning_development",
+          "instructional_design",
+          "digital_learning",
+          "learning_strategy",
           "other"
         ],
         "type": "string"
@@ -109,6 +113,7 @@
           "eastern-roots",
           "indian-roots",
           "ai-native",
+          "talent-networks",
           "uk-skilled-worker-sponsor",
           "nl-recognised-sponsor",
           "us-h1b-sponsor",
@@ -202,7 +207,8 @@
           "part_time",
           "contract",
           "internship",
-          "fellowship"
+          "fellowship",
+          "freelance"
         ],
         "type": "string"
       },

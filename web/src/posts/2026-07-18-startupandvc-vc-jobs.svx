@@ -9,7 +9,7 @@ tags:
 draft: false
 ---
 
-The catalogue now includes **Startup & VC** — a curated board of jobs at venture
+The catalogue now includes *Startup & VC* — a curated board of jobs at venture
 firms: associate, analyst, principal, partner and platform roles at funds around
 the world.
 

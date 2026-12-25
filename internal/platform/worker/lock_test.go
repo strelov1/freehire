@@ -153,3 +153,18 @@ func TestHeavyIndexLockKey_IsRegisteredAndUnique(t *testing.T) {
 		t.Errorf("key %#x appears %d times in the registry, want exactly 1", HeavyIndexLockKey, seen)
 	}
 }
+
+// A -requested run must not share the scheduled run's key (it would wait out a run lasting
+// hours), and its key must be in the registry like every other one.
+func TestLivenessRequestedLockKey_IsRegisteredAndDistinct(t *testing.T) {
+	if LivenessRequestedLockKey == LivenessLockKey {
+		t.Fatal("LivenessRequestedLockKey equals LivenessLockKey")
+	}
+	src, err := os.ReadFile("../migrate/migrate.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(src), fmt.Sprintf("%#x", LivenessRequestedLockKey)); n != 1 {
+		t.Errorf("key %#x appears %d times in migrate.go's registry, want exactly 1", LivenessRequestedLockKey, n)
+	}
+}

@@ -47,7 +47,7 @@ const (
 	// breaks the limit; a 429 answers the rest of the day. TestJooblePageBudgetStaysWithinTheDailyCeiling holds the arithmetic; the timer
 	// cadence lives outside this repo, in freehire-ops' provision/host2/systemd.
 	joobleMaxPages = 4
-	// joobleSweepGrace widens the unseen sweep for the reason adzunaSweepGrace does: `link`
+	// joobleSweepGrace widens the unseen sweep for the reason careerjetSweepGrace does: `link`
 	// routes through Jooble's own domain, so a posting's liveness cannot be probed directly, and
 	// the crawl reaches only a bounded slice of a much deeper feed.
 	joobleSweepGrace = 14 * 24 * time.Hour

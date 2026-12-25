@@ -60,7 +60,7 @@ func (d *nativeDiscovery) discoverCompanyBoard(ctx context.Context, slug string,
 	}
 	source, board := destination.Source, destination.Board
 	found := source != "" && board != ""
-	if !found || d.registry[source] == nil || sources.ProviderKind(d.registry, source) != "ats" {
+	if !found || d.registry[source] == nil || sources.ProviderKind(d.registry, source) != sources.KindATS {
 		if ctx.Err() == nil {
 			reason := "career_site_unresolved"
 			switch {

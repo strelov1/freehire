@@ -141,27 +141,23 @@ func umFallbackCountries(host string) []string {
 	return nil
 }
 
+// UmantisPostingLink is one posting that a Umantis listing page (/Jobs/All) links.
+type UmantisPostingLink struct {
+	ID    string     // the vacancy number alone
+	URL   string     // absolute, with the query and fragment dropped
+	Title string     // the link's own text, trimmed
+	Node  *html.Node // the <a> that links it, for a caller that reads the enclosing row
+}
+
 // umVacancyPattern captures the vacancy id from a posting link's path; the trailing number is
 // the rendering language and is deliberately not part of the id.
 var umVacancyPattern = regexp.MustCompile(`^/Vacancies/(\d+)/Description/\d+`)
 
-// umLocationElements are the listing's fixed element ids that Umantis templates use for the
-// place, in preference order: the "place" column most sites show, then the postal-code-and-town
-// column of the newer table layout.
-var umLocationElements = []string{"tableaslist_element_1152495", "tableaslist_element_1184124"}
-
-// umDateElement is the element id of the "Online since: dd.mm.yyyy" column.
-const umDateElement = "tableaslist_element_1152487"
-
-var (
-	umDatePattern  = regexp.MustCompile(`(\d{2})\.(\d{2})\.(\d{4})`)
-	umLabelPattern = regexp.MustCompile(`^[^:\d]{1,30}:\s*`)
-)
-
-// umRows returns the postings a listing page links, resolved against base, with the title,
-// location and date of their row.
-func umRows(base *url.URL, root *html.Node) []umRow {
-	var out []umRow
+// UmantisPostingLinks returns every posting a listing page links, in document order and not
+// de-duplicated, resolving each relative href against base. A link that addresses no vacancy is
+// skipped. Shared with the board prober (cmd/harvest-boards), so the two read a listing alike.
+func UmantisPostingLinks(base *url.URL, root *html.Node) []UmantisPostingLink {
+	var out []UmantisPostingLink
 	walk(root, func(n *html.Node) bool {
 		if n.Type != html.ElementNode || n.Data != "a" {
 			return true
@@ -176,9 +172,37 @@ func umRows(base *url.URL, root *html.Node) []umRow {
 		}
 		abs := base.ResolveReference(ref)
 		abs.RawQuery, abs.Fragment = "", ""
-		row := umEnclosingRow(n)
-		r := umRow{id: id, url: abs.String(), title: strings.TrimSpace(textContent(n))}
-		if row != nil {
+		out = append(out, UmantisPostingLink{
+			ID: id, URL: abs.String(), Title: strings.TrimSpace(textContent(n)), Node: n,
+		})
+		return true
+	})
+	return out
+}
+
+// umLocationElements are the listing's fixed element ids that Umantis templates use for the
+// place, in preference order: the "place" column most sites show, then the postal-code-and-town
+// column of the newer table layout.
+var umLocationElements = []string{"tableaslist_element_1152495", "tableaslist_element_1184124"}
+
+// umDateElement is the element id of the "Online since: dd.mm.yyyy" column.
+const umDateElement = "tableaslist_element_1152487"
+
+var (
+	umDatePattern  = regexp.MustCompile(`(\d{2})\.(\d{2})\.(\d{4})`)
+	umLabelPattern = regexp.MustCompile(`^[^:\d]{1,30}:\s*`)
+)
+
+// umRows returns the postings a listing page links (UmantisPostingLinks) with the location and
+// date of their row. A link with no text names no title and is dropped.
+func umRows(base *url.URL, root *html.Node) []umRow {
+	var out []umRow
+	for _, link := range UmantisPostingLinks(base, root) {
+		if link.Title == "" {
+			continue
+		}
+		r := umRow{id: link.ID, url: link.URL, title: link.Title}
+		if row := umEnclosingRow(link.Node); row != nil {
 			// A cell labelled as the place wins: in the labelled layout an element id can be
 			// any column, so the fixed ids are only the fallback.
 			r.location = umLabelledPlace(row)
@@ -194,11 +218,8 @@ func umRows(base *url.URL, root *html.Node) []umRow {
 				r.postedAt = parseDate(m[3] + "-" + m[2] + "-" + m[1])
 			}
 		}
-		if r.title != "" {
-			out = append(out, r)
-		}
-		return true
-	})
+		out = append(out, r)
+	}
 	return out
 }
 

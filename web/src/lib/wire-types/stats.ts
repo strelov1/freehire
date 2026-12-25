@@ -93,7 +93,8 @@ export type EngagementStats = components['schemas']['Engagement'];
  *  Meilisearch's index actually holds — what /jobs itself would show unfiltered, and
  *  reads far lower than `open_jobs` since that one counts every repost across boards.
  *  `sources`, `ats_platforms` and `telegram_channels` describe reach — what the crawler
- *  can read, whether or not each currently holds an open posting.
+ *  can read, whether or not each currently holds an open posting. `sources` is the number
+ *  of entries /sources lists, and `ats_platforms` the entries of kind ATS.
  *
  *  `exact` is false when the backend had no published snapshot and fell back to an
  *  approximate open-job count. On that path only `open_jobs`, `sources` and

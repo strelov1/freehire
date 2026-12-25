@@ -352,6 +352,7 @@ func (r *QueriesRepository) ListInteractions(
 			PostedAt:            pgconv.TimePtr(row.PostedAt),
 			CreatedAt:           pgconv.TimePtr(row.CreatedAt),
 			Blurb:               row.Blurb,
+			Description:         row.GeoDescription,
 		})
 		items = append(items, TrackedJob{
 			ID:             row.PublicSlug,
@@ -379,7 +380,8 @@ func (r *QueriesRepository) ListInteractions(
 	}
 
 	// Applications whose posting is gone: the query above is driven by user_jobs rows, which
-	// cascade away with the posting. Only the board, applied and all views include them.
+	// cascade away with the posting. Only the board, applied and all views include them, each
+	// under the same per-tab rule the posting-backed rows follow.
 	if filter == FilterBoard || filter == FilterApplied || filter == FilterAll {
 		orphanLimit := limit - int32(len(items))
 		if orphanLimit > 0 {
@@ -388,7 +390,7 @@ func (r *QueriesRepository) ListInteractions(
 				return nil, err
 			}
 			orphans, err := r.q.ListOrphanedApplications(ctx, db.ListOrphanedApplicationsParams{
-				UserID: userID, Limit: orphanLimit, Offset: orphanOffset,
+				UserID: userID, Filter: string(filter), PageLimit: orphanLimit, PageOffset: orphanOffset,
 			})
 			if err != nil {
 				return nil, err
@@ -423,7 +425,7 @@ func (r *QueriesRepository) orphanOffset(
 }
 
 // postingBackedCount picks the CountUserJobs column matching the ListUserJobs filter.
-// "viewed" and "dismissed" never reach here (their views carry no orphans), and an
+// "viewed", "saved" and "dismissed" never reach here (their views carry no orphans), and an
 // unrecognised filter reads as zero rather than as a guess.
 func postingBackedCount(row db.CountUserJobsRow, filter Filter) int64 {
 	switch filter {
@@ -433,6 +435,8 @@ func postingBackedCount(row db.CountUserJobsRow, filter Filter) int64 {
 		return row.Applied
 	case FilterBoard:
 		return row.Board
+	case FilterViewed, FilterSaved, FilterDismissed:
+		return 0
 	default:
 		return 0
 	}
@@ -465,7 +469,8 @@ func orphanedTracked(orphans []db.ListOrphanedApplicationsRow) []TrackedJob {
 //
 // CountUserJobs reads user_jobs, which cascades away with a posting, so it misses orphaned
 // applications. CountOrphanedApplications is added into "all", "applied" and "board" (the
-// filters ListInteractions merges orphans into) and left out of the rest.
+// filters ListInteractions merges orphans into), each by the column that applies that
+// filter's own rule, and left out of the rest.
 func (r *QueriesRepository) CountInteractions(ctx context.Context, userID int64) (Counts, error) {
 	row, err := r.q.CountUserJobs(ctx, userID)
 	if err != nil {
@@ -476,11 +481,11 @@ func (r *QueriesRepository) CountInteractions(ctx context.Context, userID int64)
 		return Counts{}, err
 	}
 	return Counts{
-		All:       row.All + orphaned,
+		All:       row.All + orphaned.All,
 		Viewed:    row.Viewed,
 		Saved:     row.Saved,
-		Applied:   row.Applied + orphaned,
-		Board:     row.Board + orphaned,
+		Applied:   row.Applied + orphaned.Applied,
+		Board:     row.Board + orphaned.Board,
 		Dismissed: row.Dismissed,
 	}, nil
 }
@@ -566,7 +571,10 @@ func (r *QueriesRepository) ReplyRateCounts(ctx context.Context, userID int64) (
 
 	you = userjob.ReplyRateSide{Applications: int64(youRow.Applications), Answered: int64(youRow.Answered)}
 	globalTotal := userjob.ReplyRateSide{Applications: int64(globalRow.Applications), Answered: int64(globalRow.Answered)}
-	global = userjob.ExcludeCallerFromGlobal(you, globalTotal)
+	// The rollup leaves private-job applications out, so only the caller's public share is
+	// in it to be subtracted; `you` keeps every application they track.
+	youInGlobal := userjob.ReplyRateSide{Applications: int64(youRow.PublicApplications), Answered: int64(youRow.PublicAnswered)}
+	global = userjob.ExcludeCallerFromGlobal(youInGlobal, globalTotal)
 	return you, global, nil
 }
 

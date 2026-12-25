@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/minio/minio-go/v7"
 
 	"github.com/strelov1/freehire/internal/candidate/resumeextract"
 	"github.com/strelov1/freehire/internal/platform/blobstore"
@@ -37,7 +37,7 @@ func (f *fakeBlobs) Get(_ context.Context, key string) (io.ReadCloser, error) {
 	if !ok {
 		// Mirrors the shape blobstore.IsNotFound actually recognizes, so this fake
 		// exercises the real translation to ErrNotStored rather than a stand-in error.
-		return nil, minio.ErrorResponse{Code: minio.NoSuchKey}
+		return nil, &s3types.NoSuchKey{}
 	}
 	return io.NopCloser(bytes.NewReader(data)), nil
 }
@@ -66,7 +66,7 @@ type fakeRepo struct {
 	structAt   map[int64]pgtype.Timestamptz // simulates users.resume_structured_uploaded_at
 	geo        map[int64]storedGeo          // simulates users.resume_countries/regions/cities
 	contacts   map[int64][]byte
-	extractSt  map[int64]string
+	extractSt  map[int64]ExtractState
 	extractDet map[int64]string
 	extractFor map[int64]pgtype.Timestamptz
 }
@@ -88,7 +88,7 @@ func newFakeRepo() *fakeRepo {
 		structAt:   map[int64]pgtype.Timestamptz{},
 		geo:        map[int64]storedGeo{},
 		contacts:   map[int64][]byte{},
-		extractSt:  map[int64]string{},
+		extractSt:  map[int64]ExtractState{},
 		extractDet: map[int64]string{},
 		extractFor: map[int64]pgtype.Timestamptz{},
 	}
@@ -120,7 +120,7 @@ func (r *fakeRepo) GetStructured(_ context.Context, userID int64) (db.GetUserRes
 		ResumeStructuredUploadedAt: r.structAt[userID],
 		ResumeUploadedAt:           r.uploadedAt[userID],
 		CandidateContacts:          r.contacts[userID],
-		ResumeExtractStatus:        pgtype.Text{String: r.extractSt[userID], Valid: r.extractSt[userID] != ""},
+		ResumeExtractStatus:        pgtype.Text{String: string(r.extractSt[userID]), Valid: r.extractSt[userID] != ""},
 		ResumeExtractDetail:        pgtype.Text{String: r.extractDet[userID], Valid: r.extractDet[userID] != ""},
 		ResumeExtractFor:           r.extractFor[userID],
 	}, nil

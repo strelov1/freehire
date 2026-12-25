@@ -198,6 +198,10 @@ type startupjobsFakeSite struct {
 	posting []byte
 	status  map[string]int
 	asked   []string
+	// hangAfter is the number of posting pages served promptly; every later one takes hangFor
+	// to answer the same page (or fails, if the context ends first): a slow page read.
+	hangAfter int
+	hangFor   time.Duration
 }
 
 func newStartupjobsFakeSite(t *testing.T) *startupjobsFakeSite {
@@ -213,7 +217,7 @@ func newStartupjobsFakeSite(t *testing.T) *startupjobsFakeSite {
 	return &startupjobsFakeSite{home: home, posting: posting, status: map[string]int{}}
 }
 
-func (s *startupjobsFakeSite) GetHTML(_ context.Context, url string) (*html.Node, error) {
+func (s *startupjobsFakeSite) GetHTML(ctx context.Context, url string) (*html.Node, error) {
 	s.mu.Lock()
 	s.asked = append(s.asked, url)
 	code := s.status[url]
@@ -223,6 +227,17 @@ func (s *startupjobsFakeSite) GetHTML(_ context.Context, url string) (*html.Node
 	}
 	if url == startupjobsBaseURL+"/" {
 		return html.Parse(bytes.NewReader(s.home))
+	}
+	s.mu.Lock()
+	s.hangAfter--
+	hang := s.hangAfter < 0 && s.hangFor > 0
+	s.mu.Unlock()
+	if hang {
+		select {
+		case <-time.After(s.hangFor):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	return html.Parse(bytes.NewReader(s.posting))
 }
@@ -348,6 +363,28 @@ func TestStartupJobsMapsARealHit(t *testing.T) {
 	}
 	if !slices.Equal(mcgill.Countries, []string{"ca"}) {
 		t.Errorf("McGill countries = %v, want [ca]", mcgill.Countries)
+	}
+}
+
+// startup.jobs files some German employers as "bei <Name>", the preposition its title parser
+// left in; the employer must key under its own name so its ATS twin is found.
+func TestStartupJobsDropsTheGermanBeiFromTheCompany(t *testing.T) {
+	for in, want := range map[string]string{
+		"bei Menlo Systems GmbH": "Menlo Systems GmbH",
+		"bei  zollsoft GmbH":     "zollsoft GmbH",
+		"bei ":                   "bei ",
+		"Bei Mir Bistro":         "Bei Mir Bistro",
+		"beitragsservice":        "beitragsservice",
+		"Fonzi":                  "Fonzi",
+	} {
+		if got := startupjobsCompany(in); got != want {
+			t.Errorf("startupjobsCompany(%q) = %q, want %q", in, got, want)
+		}
+	}
+	hit := startupjobsHit{ObjectID: "10987738", Path: "/physiker-bei-menlo-systems-gmbh-10987738", Title: "Physiker", CompanyName: "bei Menlo Systems GmbH"}
+	job, ok := hit.toJob()
+	if !ok || job.Company != "Menlo Systems GmbH" {
+		t.Errorf("toJob company = %q (ok=%v), want Menlo Systems GmbH", job.Company, ok)
 	}
 }
 

@@ -207,25 +207,29 @@ type AutoApplyEvent struct {
 }
 
 type AutoApplyQueue struct {
-	ID                int64              `json:"id"`
-	UserID            int64              `json:"user_id"`
-	JobID             int64              `json:"job_id"`
-	Attempts          int32              `json:"attempts"`
-	ClaimedAt         pgtype.Timestamptz `json:"claimed_at"`
-	FailedAt          pgtype.Timestamptz `json:"failed_at"`
-	BlockedAt         pgtype.Timestamptz `json:"blocked_at"`
-	LastError         string             `json:"last_error"`
-	Unmapped          []byte             `json:"unmapped"`
-	CreatedAt         pgtype.Timestamptz `json:"created_at"`
-	TailoredCvID      *uuid.UUID         `json:"tailored_cv_id"`
-	ReviewedAt        pgtype.Timestamptz `json:"reviewed_at"`
-	ReviewDecision    pgtype.Text        `json:"review_decision"`
-	ResolvedPreview   []byte             `json:"resolved_preview"`
-	PreviewAttempts   int32              `json:"preview_attempts"`
-	PreviewFailedAt   pgtype.Timestamptz `json:"preview_failed_at"`
-	TailorFailedAt    pgtype.Timestamptz `json:"tailor_failed_at"`
-	CaptchaAttempts   int32              `json:"captcha_attempts"`
-	SubmitUncertainAt pgtype.Timestamptz `json:"submit_uncertain_at"`
+	ID                   int64              `json:"id"`
+	UserID               int64              `json:"user_id"`
+	JobID                int64              `json:"job_id"`
+	Attempts             int32              `json:"attempts"`
+	ClaimedAt            pgtype.Timestamptz `json:"claimed_at"`
+	FailedAt             pgtype.Timestamptz `json:"failed_at"`
+	BlockedAt            pgtype.Timestamptz `json:"blocked_at"`
+	LastError            string             `json:"last_error"`
+	Unmapped             []byte             `json:"unmapped"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	TailoredCvID         *uuid.UUID         `json:"tailored_cv_id"`
+	ReviewedAt           pgtype.Timestamptz `json:"reviewed_at"`
+	ReviewDecision       pgtype.Text        `json:"review_decision"`
+	ResolvedPreview      []byte             `json:"resolved_preview"`
+	PreviewAttempts      int32              `json:"preview_attempts"`
+	PreviewFailedAt      pgtype.Timestamptz `json:"preview_failed_at"`
+	TailorFailedAt       pgtype.Timestamptz `json:"tailor_failed_at"`
+	CaptchaAttempts      int32              `json:"captcha_attempts"`
+	SubmitUncertainAt    pgtype.Timestamptz `json:"submit_uncertain_at"`
+	PreviewVersion       int32              `json:"preview_version"`
+	PreviewedAt          pgtype.Timestamptz `json:"previewed_at"`
+	PersonReviewRequired bool               `json:"person_review_required"`
+	ReviewCycle          int64              `json:"review_cycle"`
 }
 
 type BillingEvent struct {
@@ -311,6 +315,11 @@ type BookingLinkBooking struct {
 	CalendarEventKey         pgtype.UUID        `json:"calendar_event_key"`
 	CalendarInvitationNextAt pgtype.Timestamptz `json:"calendar_invitation_next_at"`
 	CalendarInvitedAt        pgtype.Timestamptz `json:"calendar_invited_at"`
+	CancelledAt              pgtype.Timestamptz `json:"cancelled_at"`
+	CancelledBy              pgtype.Text        `json:"cancelled_by"`
+	NoticeKind               pgtype.Text        `json:"notice_kind"`
+	NoticeNextAt             pgtype.Timestamptz `json:"notice_next_at"`
+	CalendarCancelAt         pgtype.Timestamptz `json:"calendar_cancel_at"`
 }
 
 // Send ledger for one-off campaigns. PK (user_id, campaign) = one send per pair, ever.
@@ -850,6 +859,16 @@ type EmailEventDaily struct {
 	Count    int64       `json:"count"`
 }
 
+type EmailSignInCode struct {
+	Email           string             `json:"email"`
+	CodeHash        string             `json:"code_hash"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	Attempts        int32              `json:"attempts"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	WindowStartedAt pgtype.Timestamptz `json:"window_started_at"`
+	WindowSends     int32              `json:"window_sends"`
+}
+
 type EmployerActivity struct {
 	ID            int64              `json:"id"`
 	CompanySlug   string             `json:"company_slug"`
@@ -877,6 +896,38 @@ type EnrichmentOutbox struct {
 	FailedAt      pgtype.Timestamptz `json:"failed_at"`
 	LastError     string             `json:"last_error"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
+type Event struct {
+	ID                 int64              `json:"id"`
+	Source             string             `json:"source"`
+	ExternalID         string             `json:"external_id"`
+	Slug               string             `json:"slug"`
+	Kind               string             `json:"kind"`
+	Title              string             `json:"title"`
+	URL                string             `json:"url"`
+	Summary            string             `json:"summary"`
+	Organizer          string             `json:"organizer"`
+	ImageUrl           string             `json:"image_url"`
+	StartsAt           pgtype.Timestamptz `json:"starts_at"`
+	EndsAt             pgtype.Timestamptz `json:"ends_at"`
+	Format             string             `json:"format"`
+	Location           string             `json:"location"`
+	City               string             `json:"city"`
+	Country            string             `json:"country"`
+	RegistrationEndsAt pgtype.Timestamptz `json:"registration_ends_at"`
+	CfpUrl             string             `json:"cfp_url"`
+	CfpEndsAt          pgtype.Timestamptz `json:"cfp_ends_at"`
+	Prize              string             `json:"prize"`
+	PrizeUsd           pgtype.Int8        `json:"prize_usd"`
+	Themes             []string           `json:"themes"`
+	Participants       pgtype.Int8        `json:"participants"`
+	NormTitle          string             `json:"norm_title"`
+	SourceRank         int16              `json:"source_rank"`
+	DuplicateOf        pgtype.Int8        `json:"duplicate_of"`
+	FirstSeenAt        pgtype.Timestamptz `json:"first_seen_at"`
+	LastSeenAt         pgtype.Timestamptz `json:"last_seen_at"`
+	ClosedAt           pgtype.Timestamptz `json:"closed_at"`
 }
 
 type ExperienceAtom struct {
@@ -986,6 +1037,8 @@ type IngestRunState struct {
 	LastFinishedAt pgtype.Timestamptz `json:"last_finished_at"`
 	LastExitCode   pgtype.Int4        `json:"last_exit_code"`
 	LastError      pgtype.Text        `json:"last_error"`
+	// The shard count the current claim was launched with: the unit name and the --shard=i/n selector come from it, and the in-flight queries read it back instead of recounting. NULL while the row is unclaimed.
+	ClaimedShards pgtype.Int4 `json:"claimed_shards"`
 }
 
 // Per-provider ingest scheduling OVERRIDES. The roster is boards; a provider absent from this table is scheduled on the column defaults. enabled=false requires a disabled_reason. managed is rollout-only and is dropped once every provider is cut over — see openspec/changes/ingest-scheduler-in-db/tasks.md task 8.5.
@@ -1272,14 +1325,17 @@ type Job struct {
 	LivenessStrikes           int32              `json:"liveness_strikes"`
 	Team                      string             `json:"team"`
 	ApplicationUrl            string             `json:"application_url"`
+	HoursPerWeekMin           pgtype.Int4        `json:"hours_per_week_min"`
+	HoursPerWeekMax           pgtype.Int4        `json:"hours_per_week_max"`
 }
 
 type JobActivity struct {
-	JobID           int64              `json:"job_id"`
-	LastSeenAt      pgtype.Timestamptz `json:"last_seen_at"`
-	HydratedAt      pgtype.Timestamptz `json:"hydrated_at"`
-	LivenessStrikes int32              `json:"liveness_strikes"`
-	StateVersion    int64              `json:"state_version"`
+	JobID            int64              `json:"job_id"`
+	LastSeenAt       pgtype.Timestamptz `json:"last_seen_at"`
+	HydratedAt       pgtype.Timestamptz `json:"hydrated_at"`
+	LivenessStrikes  int32              `json:"liveness_strikes"`
+	StateVersion     int64              `json:"state_version"`
+	LivenessProbedAt pgtype.Timestamptz `json:"liveness_probed_at"`
 }
 
 type JobAll struct {
@@ -1357,6 +1413,8 @@ type JobAll struct {
 	LivenessStrikes           int32              `json:"liveness_strikes"`
 	Team                      string             `json:"team"`
 	ApplicationUrl            string             `json:"application_url"`
+	HoursPerWeekMin           pgtype.Int4        `json:"hours_per_week_min"`
+	HoursPerWeekMax           pgtype.Int4        `json:"hours_per_week_max"`
 }
 
 type JobChange struct {
@@ -1366,6 +1424,13 @@ type JobChange struct {
 	Reason string             `json:"reason"`
 	At     pgtype.Timestamptz `json:"at"`
 	Xid    int64              `json:"xid"`
+}
+
+// Resume point of an internal job_changes reader: the last entry id it finished. Machine-owned; a missing row means start at the beginning of the log.
+type JobChangeCursor struct {
+	Reader    string             `json:"reader"`
+	AfterID   int64              `json:"after_id"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
 type JobDailyStat struct {
@@ -1417,6 +1482,16 @@ type JobReminder struct {
 	LastError   string             `json:"last_error"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	DeliveredAt pgtype.Timestamptz `json:"delivered_at"`
+}
+
+type JobRemoval struct {
+	ID              int64              `json:"id"`
+	JobID           int64              `json:"job_id"`
+	StripeSessionID string             `json:"stripe_session_id"`
+	PaymentIntentID string             `json:"payment_intent_id"`
+	AmountCents     int64              `json:"amount_cents"`
+	PayerEmail      string             `json:"payer_email"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 }
 
 type JobReport struct {
@@ -1508,7 +1583,9 @@ type JobRow struct {
 	// Department or team the source ATS files the posting under, verbatim and trimmed; empty when unstated.
 	Team string `json:"team"`
 	// Verified application destination; empty falls back to the source posting URL. Independent of ingest and liveness.
-	ApplicationUrl string `json:"application_url"`
+	ApplicationUrl  string      `json:"application_url"`
+	HoursPerWeekMin pgtype.Int4 `json:"hours_per_week_min"`
+	HoursPerWeekMax pgtype.Int4 `json:"hours_per_week_max"`
 }
 
 type JobSearchPing struct {
@@ -1582,6 +1659,13 @@ type LinkedinPostingsRead struct {
 	ReadAt      pgtype.Timestamptz `json:"read_at"`
 }
 
+type LivenessProbeRequest struct {
+	JobID       int64              `json:"job_id"`
+	RequestedAt pgtype.Timestamptz `json:"requested_at"`
+	ClaimedAt   pgtype.Timestamptz `json:"claimed_at"`
+	ProbedAt    pgtype.Timestamptz `json:"probed_at"`
+}
+
 // The shared one-optional-letter-a-day claim. PK (user_id, day), day in UTC; source says who took it.
 type MailDayClaim struct {
 	UserID    int64              `json:"user_id"`
@@ -1597,7 +1681,7 @@ type Mailbox struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
-// Resume point of a cmd/reindex pass. Per-company duplicate-marker passes store the last company a run finished (empty means start from the top); the search-time-crossings pass stores the RFC 3339 instant its last run covered up to.
+// Resume point of a machine-owned pass. cmd/reindex: per-company duplicate-marker passes store the last company a run finished (empty means start from the top); the search-time-crossings pass stores the RFC 3339 instant its last run covered up to. cmd/enrich: enrich-enqueue-top, enrich-enqueue-sweep and enrich-reap store a job id.
 type MarkerPassCursor struct {
 	Pass         string             `json:"pass"`
 	AfterCompany string             `json:"after_company"`
@@ -2132,6 +2216,11 @@ type SubscriptionMatch struct {
 	QueryRevision  int32              `json:"query_revision"`
 }
 
+type SubscriptionSweptDelivery struct {
+	SubscriptionID int64              `json:"subscription_id"`
+	LastNotifiedAt pgtype.Timestamptz `json:"last_notified_at"`
+}
+
 type TelegramChannel struct {
 	ID        int64              `json:"id"`
 	Channel   string             `json:"channel"`
@@ -2265,6 +2354,17 @@ type User struct {
 	InterviewSchedulingEnabledAt    pgtype.Timestamptz `json:"interview_scheduling_enabled_at"`
 }
 
+// Accounts active per UTC day, written on the first authenticated request of the day. Sign-up days are in users.created_at; query user_activity_days.
+type UserActiveDay struct {
+	UserID int64       `json:"user_id"`
+	Day    pgtype.Date `json:"day"`
+}
+
+type UserActivityDay struct {
+	UserID int64       `json:"user_id"`
+	Day    pgtype.Date `json:"day"`
+}
+
 type UserAvailability struct {
 	ID        int64              `json:"id"`
 	UserID    int64              `json:"user_id"`
@@ -2353,6 +2453,7 @@ type UserProfile struct {
 	ExcludedSources     []string           `json:"excluded_sources"`
 	ExcludedCompanies   []string           `json:"excluded_companies"`
 	JobLanguages        []string           `json:"job_languages"`
+	Titles              []string           `json:"titles"`
 }
 
 type UserPushToken struct {

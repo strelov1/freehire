@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -11,12 +12,14 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-// A telegram posting that relays a LinkedIn job is closed by LinkedIn's closed marker; a t.me
-// post is never probed and only the age rule closes it.
+// A telegram posting that relays a LinkedIn job is closed by LinkedIn's closed marker; one that
+// relays an Ashby page is closed with its native twin; a t.me post is never probed and only the
+// age rule closes it.
 func TestTelegramLinkedInPostingClosesOnTheClosedMarker(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
@@ -57,6 +60,43 @@ func TestTelegramLinkedInPostingClosesOnTheClosedMarker(t *testing.T) {
 		t.Fatalf("telegram linkedin posting not probe-closed: reason=%q err=%v", reason, err)
 	}
 
+	// A telegram post that relays an Ashby page is not probed (its host is SPA-shelled), but
+	// its native twin being closed on evidence closes the relay with it. The twin is found by
+	// the (source, external_id) the relay's url names, so the native row carries the id the
+	// ingest pipeline stores (externalid.Namespace); a twin still open leaves the relay alone.
+	ashbyURL := "https://jobs.ashbyhq.com/acme/62661b07-ac6b-4283-ae38-6c3255c47bd4"
+	liveURL := "https://jobs.ashbyhq.com/acme/11111111-1111-4111-8111-111111111111"
+	const insertTwin = `INSERT INTO jobs (source,external_id,url,title,public_slug,posted_at,closed_at,closed_reason)
+		VALUES ('ashby',$2,$1,'Engineer',$2,now(),%s,%s)`
+	if _, err := pool.Exec(ctx, fmt.Sprintf(insertTwin, "now()", "'unseen'"), ashbyURL, "acme:62661b07-ac6b-4283-ae38-6c3255c47bd4"); err != nil {
+		t.Fatal(err)
+	}
+	// An OPEN native twin: its relay must not close on it.
+	if _, err := pool.Exec(ctx, fmt.Sprintf(insertTwin, "NULL", "''"), liveURL, "acme:11111111-1111-4111-8111-111111111111"); err != nil {
+		t.Fatal(err)
+	}
+	// Older than the age cutoff: the twin pass runs BEFORE the age rule, so the evidence
+	// close wins and the reason is twin_closed, not the guess's expired.
+	relayed := seed("tg-ashby", ashbyURL+"?utm_source=telegram", 50)
+	relayedLive := seed("tg-ashby-live", liveURL+"/senior-engineer", 10)
+	rows, err = q.SelectOrphanLivenessCandidates(ctx, classifiedProviderKeys())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// (The LinkedIn row above is closed by now, so it is no longer a candidate at all.)
+	if orphans, routed := routeUnsignalled(rows, map[string][]candidate{}); len(orphans) != 0 || routed != 0 {
+		t.Fatalf("an Ashby relay must not be probed: orphans=%+v routed=%d", orphans, routed)
+	}
+	if err := closeRelaysOfClosedTwins(ctx, pool, q, unsignalledSources); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT closed_reason FROM jobs WHERE id=$1 AND closed_at IS NOT NULL`, relayed).Scan(&reason); err != nil || reason != "twin_closed" {
+		t.Fatalf("relay of a closed native twin not closed: reason=%q err=%v", reason, err)
+	}
+	if isClosed(t, pool, relayedLive) {
+		t.Fatal("a relay whose native twin is not closed must stay open")
+	}
+
 	if n, err := q.CloseStaleUnsignalledJobs(ctx, db.CloseStaleUnsignalledJobsParams{Sources: unsignalledSources,
 		Cutoff: pgtype.Timestamptz{Time: time.Now().Add(-expiryWindow), Valid: true}}); err != nil || n != 1 {
 		t.Fatalf("age rule: count=%d err=%v", n, err)
@@ -64,4 +104,13 @@ func TestTelegramLinkedInPostingClosesOnTheClosedMarker(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT closed_reason FROM jobs WHERE id=$1`, post).Scan(&reason); err != nil || reason != "expired" {
 		t.Fatalf("t.me posting: reason=%q err=%v", reason, err)
 	}
+}
+
+func isClosed(t *testing.T, pool *pgxpool.Pool, id int64) bool {
+	t.Helper()
+	var closed bool
+	if err := pool.QueryRow(context.Background(), `SELECT closed_at IS NOT NULL FROM jobs WHERE id=$1`, id).Scan(&closed); err != nil {
+		t.Fatal(err)
+	}
+	return closed
 }

@@ -144,6 +144,10 @@ export function dockToastOffsetClass(windows: readonly DockWindow[]): string {
 export class DraftBook {
   #drafts = new Map<number, string>();
 
+  get hasDrafts(): boolean {
+    return this.#drafts.size > 0;
+  }
+
   get(id: number): string {
     return this.#drafts.get(id) ?? '';
   }

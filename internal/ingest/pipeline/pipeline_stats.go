@@ -30,6 +30,11 @@ type Stats struct {
 	// unreadable posting is missing from the crawl's evidence, and the sweep must not read a
 	// posting it could not see as a posting that is gone. See boardReadWhatItListed.
 	Unreadable int
+	// Deferred counts the listed postings an adapter left for a later run under the identity a
+	// read would store (sources.Job.Deferred): past its detail budget, or a read that failed.
+	// Their stored rows are refreshed as Unreadable's are, but their listing accounts for them,
+	// so they withhold no close scope. They still leave work pending, so the board is not quiet.
+	Deferred int
 	// Interrupted counts boards whose crawl was still under way when the run's context ended —
 	// the crawl deadline cmd/ingest sets ahead of its unit's timeout, or a signal. Such a board
 	// stopped at an arbitrary point: its fetch, or the writes that refresh last_seen_at, reached
@@ -67,10 +72,13 @@ type Stats struct {
 	// that failed, since a board that could not read part of itself has proved nothing about
 	// any of the employers on it.
 	UnprovenCompanies []string
-	// SkippedBoards is the externalid.BoardPattern of every board this run skipped — in quiet
-	// pause or in failure cooldown. The company- and source-scoped unseen closes exclude them: a
-	// skipped board was not looked at, so its rows' age since last seen says nothing about them,
-	// and a quiet pause lasts longer than the sweep's 48h window.
+	// SkippedBoards is the name of every board whose rows this run did not look at: skipped in
+	// quiet pause or failure cooldown, failed to fetch, or never given to the run (another
+	// shard's, or filtered out), which cmd/ingest adds with RunStats.SkipBoards. The company- and
+	// source-scoped unseen closes exclude them (externalid.SplitBoards says how their rows are
+	// matched): such a board's rows' age since last seen says nothing about them, a quiet pause
+	// lasts longer than the sweep's 48h window, and a failed board's company can still reach the
+	// company scope through another board the run crawled.
 	SkippedBoards []string
 }
 
@@ -86,6 +94,7 @@ func (s *Stats) add(o Stats) {
 	s.Refreshed += o.Refreshed
 	s.RefreshFailed += o.RefreshFailed
 	s.Unreadable += o.Unreadable
+	s.Deferred += o.Deferred
 	s.Interrupted += o.Interrupted
 	s.SeenUnknown += o.SeenUnknown
 	s.RecentUnsupported += o.RecentUnsupported
@@ -99,6 +108,23 @@ func (s *Stats) add(o Stats) {
 // (a mixed board file), and the post-run unseen-job sweep is per provider, so the breakdown
 // is kept rather than a single aggregate; Total folds it back when only the sum is needed.
 type RunStats map[string]Stats
+
+// SkipBoards adds boards to every provider's SkippedBoards: the boards the run was never given
+// (OutOfScopeBoards), which the sweep leaves alone as it leaves the ones the run skipped.
+func (rs RunStats) SkipBoards(boards []string) {
+	for provider, s := range rs {
+		s.SkippedBoards = append(s.SkippedBoards, boards...)
+		rs[provider] = s
+	}
+}
+
+// Launched makes sure provider has an entry. A run stopped before it admitted a board has none, yet
+// the sweep's close by age (closePastMaxUnseen in cmd/ingest) must still see that it ran.
+func (rs RunStats) Launched(provider string) {
+	if _, ok := rs[provider]; !ok {
+		rs[provider] = Stats{}
+	}
+}
 
 // Total sums the per-provider stats into one aggregate (for the run's done-log line).
 func (rs RunStats) Total() Stats {

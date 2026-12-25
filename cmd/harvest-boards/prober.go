@@ -8,7 +8,6 @@ import (
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/ingest/sources/ats"
-	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // httpClient is the transport a prober needs: GetJSON, PostJSON (Workday CXS), GetXML (iCIMS/Deel
@@ -49,7 +48,8 @@ type idProber interface {
 
 // greenhouseProber probes the Greenhouse public boards API. The jobs endpoint lists only
 // live postings, so a non-empty list means a live board. The company name comes from the
-// board-metadata endpoint, fetched only once a board is known to have jobs.
+// board-metadata endpoint, fetched only once a board is known to have jobs; it is "" when that
+// request fails or states none.
 type greenhouseProber struct{}
 
 func greenhouseJobsURL(slug string) string {
@@ -90,11 +90,7 @@ func (greenhouseProber) probe(ctx context.Context, c httpClient, slug string) (s
 		Name string `json:"name"`
 	}
 	_ = c.GetJSON(ctx, fmt.Sprintf("%s/%s", ats.GreenhouseBaseURL, slug), &meta)
-	name := meta.Name
-	if name == "" {
-		name = slug
-	}
-	return name, len(jr.Jobs), nil
+	return meta.Name, len(jr.Jobs), nil
 }
 
 // greenhouseBoardsHost is the web host Common Crawl actually visits. Validation still goes through
@@ -114,19 +110,28 @@ func (greenhouseProber) dedupKey(boardID string) string { return strings.ToLower
 // leverProber probes the Lever postings API. The JSON-mode endpoint returns a bare array
 // of live postings, so a non-empty array is a live board. The posting API exposes no company
 // name, but the board's storefront titles itself after the employer, so the name is read
-// there once the board is known to be live.
-type leverProber struct{}
+// there once the board is known to be live. region "eu" asks Lever's EU data-residency hosts,
+// which serve a separate set of boards (see inRegion).
+type leverProber struct{ region string }
 
-func leverPostingsURL(slug string) string {
-	return fmt.Sprintf("https://api.lever.co/v0/postings/%s?mode=json", slug)
+// host is the Lever host prefix for the prober's region: "api.lever.co" or "api.eu.lever.co".
+func (p leverProber) host(sub string) string {
+	if p.region == "eu" {
+		return sub + ".eu.lever.co"
+	}
+	return sub + ".lever.co"
+}
+
+func (p leverProber) postingsURL(slug string) string {
+	return fmt.Sprintf("https://%s/v0/postings/%s?mode=json", p.host("api"), slug)
 }
 
 // postingIDs lists the live posting ids; one response carries the complete list.
-func (leverProber) postingIDs(ctx context.Context, c httpClient, slug string) ([]string, error) {
+func (p leverProber) postingIDs(ctx context.Context, c httpClient, slug string) ([]string, error) {
 	var postings []struct {
 		ID string `json:"id"`
 	}
-	if err := c.GetJSON(ctx, leverPostingsURL(slug), &postings); err != nil {
+	if err := c.GetJSON(ctx, p.postingsURL(slug), &postings); err != nil {
 		return nil, err
 	}
 	ids := make([]string, 0, len(postings))
@@ -136,17 +141,22 @@ func (leverProber) postingIDs(ctx context.Context, c httpClient, slug string) ([
 	return ids, nil
 }
 
-func (leverProber) probe(ctx context.Context, c httpClient, slug string) (string, int, error) {
+func (p leverProber) probe(ctx context.Context, c httpClient, slug string) (string, int, error) {
 	var postings []struct {
 		ID string `json:"id"`
 	}
-	if err := c.GetJSON(ctx, leverPostingsURL(slug), &postings); err != nil {
+	if err := c.GetJSON(ctx, p.postingsURL(slug), &postings); err != nil {
 		return "", 0, nil
 	}
 	if len(postings) == 0 {
 		return "", 0, nil
 	}
-	return storefrontEmployer(ctx, c, fmt.Sprintf("https://jobs.lever.co/%s", slug), ""), len(postings), nil
+	return storefrontEmployer(ctx, c, fmt.Sprintf("https://%s/%s", p.host("jobs"), slug), ""), len(postings), nil
+}
+
+// inRegion: Lever's only other region is EU.
+func (leverProber) inRegion(region string) (prober, bool) {
+	return leverProber{region: region}, region == "eu"
 }
 
 // ashbyProber probes the Ashby job-board API. A non-empty list is a live board; the name is read
@@ -255,13 +265,10 @@ func (workdayProber) probe(ctx context.Context, c httpClient, boardID string) (s
 	return "", n, nil
 }
 
-// icimsProber judges liveness from the XML sitemap (no JSON API): a live board lists ≥1 /jobs/<id>/
-// URL. A missing site 404s; an empty one lists only /jobs/search and /jobs/intro. The name is the slug.
+// icimsProber judges liveness by the adapter's own listing (sources.IcimsJobLocs): a live board
+// lists ≥1 job loc, in either the classic or the careers-home form, flat or under a sitemap index.
+// A missing site fails the listing; an empty one lists no job locs. The name is the slug.
 type icimsProber struct{}
-
-// icimsJobLocPattern matches the /jobs/<id>/ segment the adapter keys off; duplicated to avoid
-// widening the sources API.
-var icimsJobLocPattern = regexp.MustCompile(`/jobs/\d+/`)
 
 // dedupKey folds "careers-<slug>.icims.com" to "<slug>", since the catalogue holds both spellings.
 // Only that form folds: "pppl-princeton.icims.com" and bare "pppl-princeton" are different hosts.
@@ -276,24 +283,11 @@ func (icimsProber) dedupKey(boardID string) string {
 }
 
 func (icimsProber) probe(ctx context.Context, c httpClient, slug string) (string, int, error) {
-	var sitemap struct {
-		URLs []struct {
-			Loc string `xml:"loc"`
-		} `xml:"url"`
-	}
-	if err := c.GetXML(ctx, "https://"+sources.IcimsHost(slug)+"/sitemap.xml", &sitemap); err != nil {
+	locs, err := sources.IcimsJobLocs(ctx, c, slug)
+	if err != nil || len(locs) == 0 {
 		return "", 0, nil
 	}
-	n := 0
-	for _, u := range sitemap.URLs {
-		if icimsJobLocPattern.MatchString(u.Loc) {
-			n++
-		}
-	}
-	if n == 0 {
-		return "", 0, nil
-	}
-	return "", n, nil
+	return "", len(locs), nil
 }
 
 // discoverer is the opt-in capability of a prober that enumerates its own candidate board ids;
@@ -302,8 +296,8 @@ type discoverer interface {
 	discover(ctx context.Context, c httpClient) ([]string, error)
 }
 
-// probeClienter is the opt-in capability of a prober whose platform refuses the default
-// client the way it refuses the adapter's (an edge that filters on the User-Agent): its
+// probeClienter is the opt-in capability of a prober that needs a client of its own (an edge that
+// filters on the User-Agent, a slow or connection-reusing server): its
 // non-nil client replaces the provider's default egress for the whole run, pacing included.
 type probeClienter interface {
 	probeClient() *sources.Client
@@ -345,6 +339,7 @@ func (workdayProber) boardID(seedToken string) string {
 
 // probers maps a provider key to its prober. Adding an ATS is one entry here plus the prober type.
 var probers = map[string]prober{
+	"umantis":           umantisProber{},
 	"adp":               adpProber{},
 	"adpmyjobs":         adpMyJobsProber{},
 	"greenhouse":        greenhouseProber{},
@@ -389,7 +384,6 @@ var probers = map[string]prober{
 	"recruitify":        recruitifyProber{},
 	"isolvedhire":       isolvedProber{host: "isolvedhire.com"},
 	"applicantpro":      isolvedProber{host: "applicantpro.com"},
-	"apploi":            apploiProber{},
 	"paylocity":         paylocityProber{},
 	"hireology":         hireologyProber{},
 	"higherme":          highermeProber{},

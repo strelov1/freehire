@@ -115,3 +115,47 @@ func TestIDsFromCookies(t *testing.T) {
 		t.Fatalf("no cookies must give no ids, got %q %q", cid, sid)
 	}
 }
+
+func TestPurchasePostsTransactionValueAndItem(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(b, &got)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	c := &Client{measurementID: "G-X", apiSecret: "s", baseURL: srv.URL, http: srv.Client()}
+	if err := c.Purchase(context.Background(), "123.456", "1700000000", "cs_9", "usd", "ultra", 49); err != nil {
+		t.Fatal(err)
+	}
+	if got["client_id"] != "123.456" {
+		t.Fatalf("client_id = %v", got["client_id"])
+	}
+	ev := got["events"].([]any)[0].(map[string]any)
+	p := ev["params"].(map[string]any)
+	item := p["items"].([]any)[0].(map[string]any)
+	if ev["name"] != "purchase" || p["transaction_id"] != "cs_9" || p["currency"] != "USD" || p["value"] != float64(49) ||
+		p["session_id"] != "1700000000" || item["item_id"] != "ultra" || item["price"] != float64(49) || item["quantity"] != float64(1) {
+		t.Fatalf("event = %v", ev)
+	}
+}
+
+func TestPurchaseIsInertWithoutAClientAndRefusesAForgedID(t *testing.T) {
+	var nilClient *Client
+	if err := nilClient.Purchase(context.Background(), "1.2", "", "cs_1", "usd", "pro", 1); err != nil {
+		t.Fatalf("nil client must be a no-op, got %v", err)
+	}
+	c := &Client{measurementID: "G-X", apiSecret: "s", baseURL: "http://127.0.0.1:0", http: http.DefaultClient}
+	if err := c.Purchase(context.Background(), "1.2;drop", "", "cs_1", "usd", "pro", 1); err == nil {
+		t.Fatal("a forged client id must be refused")
+	}
+}
+
+func TestIDsFromCookiesDropsOversizedValues(t *testing.T) {
+	long := strings.Repeat("9", 501)
+	jar := map[string]string{"_ga": "GA1.1." + long + ".1700000000", "_ga_6P1PZ719T0": "GS2.1.s" + long + "$o1"}
+	if cid, sid := IDsFromCookies(func(k string) string { return jar[k] }, "G-6P1PZ719T0"); cid != "" || sid != "" {
+		t.Fatalf("oversized ids must be dropped, got %q %q", cid, sid)
+	}
+}

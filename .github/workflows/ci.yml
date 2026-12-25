@@ -169,6 +169,8 @@ jobs:
 
       # Ratchet mode: only fails on issues in lines this PR touches, not the
       # pre-existing backlog. Mirrors the design-system token ratchet.
+      # exhaustive is the exception: make lint runs it over the whole repo, since a
+      # new enum member leaves switches stale in files the PR never touches.
       - name: Lint
         if: matrix.task == 'checks'
         run: make lint
@@ -363,7 +365,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -433,12 +435,13 @@ jobs:
       # the `sqlc` and `contracts` jobs; it lives here because the generator loads
       # filters.ts through Vite, whose toolchain this job already installed. The same run
       # writes static/openapi.yaml, the narrow ChatGPT Actions schema (linted in
-      # `artifacts`, guarded by `api-breaking`).
+      # `artifacts`, guarded by `api-breaking`), and static/docs/api.md, the short search
+      # guide served at /docs/api.md.
       - name: Assert the generated API reference matches the contract
         run: |
           pnpm run gen:api-docs
-          if [ -n "$(git status --porcelain -- ../docs/API.md ../docs/API.internal.md src/lib/docs/generated static/openapi.yaml)" ]; then
-            git --no-pager diff --stat -- ../docs/API.md ../docs/API.internal.md src/lib/docs/generated static/openapi.yaml
+          if [ -n "$(git status --porcelain -- ../docs/API.md ../docs/API.internal.md src/lib/docs/generated static/openapi.yaml static/docs/api.md)" ]; then
+            git --no-pager diff --stat -- ../docs/API.md ../docs/API.internal.md src/lib/docs/generated static/openapi.yaml static/docs/api.md
             echo
             echo 'The API reference is stale. Run "pnpm run gen:api-docs" in web/ and commit the result. This is not a bug in the code: regenerating fixes it (the api-docs-drift pre-commit hook does it for you).'
             exit 1

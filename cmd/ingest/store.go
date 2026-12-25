@@ -40,6 +40,8 @@ type dbStore struct {
 	// websites holds the company slugs whose website this run has already offered, so one
 	// employer's many postings cost one statement rather than one each.
 	websites sync.Map
+	// seenSets reuses each provider-wide seen-set across the run's boards; see seenCache.
+	seenSets *seenCache
 }
 
 // seenPolicy gathers the three independent reasons a stored posting is offered to a hydrating adapter for another detail fetch; they are one decision, made in ExistingExternalIDs.
@@ -72,6 +74,7 @@ func newDBStore(pool *pgxpool.Pool, targetVersion int, crawled *crawledSet, tall
 		crawled:       crawled,
 		tally:         tally,
 		seen:          seen,
+		seenSets:      newSeenCache(),
 	}
 }
 
@@ -373,6 +376,11 @@ func (s *dbStore) saveOnce(ctx context.Context, j job.Job, form *applyform.Form,
 
 	if err := tx.Commit(ctx); err != nil {
 		return err
+	}
+	// A body-less row stays out of the seen-set until its retry window passes, and a body reused
+	// from the catalogue was not read, so it stays withheld as stale (ExistingExternalIDs).
+	if params.Description != "" && !params.BodyFromCatalogue {
+		s.seenSets.remember(params.Source, params.ExternalID, params.IsTech.Valid && params.IsTech.Bool)
 	}
 
 	// Queue a form capture for a provider whose form costs its own request, AFTER the commit and never fatal: a failed statement would abort the transaction and discard the posting. The crash gap closes itself because the enqueue is gated on no stored form, not on the row being new.

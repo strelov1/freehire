@@ -2,128 +2,82 @@ package sources
 
 import (
 	"context"
-	"embed"
-	"errors"
-	"net/url"
 	"testing"
-
-	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-//go:embed testdata/authenticjobs
-var authenticjobsFixtures embed.FS
-
-// authenticjobsFake serves trimmed live fixtures (2026-11-22) by URL and records every URL asked.
-type authenticjobsFake struct {
-	routes map[string]string // URL -> fixture; a missing route answers 404
-	errs   map[string]error
-	asked  []string
-}
-
-func (f *authenticjobsFake) PostFormJSON(_ context.Context, u string, _ url.Values, v any) error {
-	return f.get(u, v)
-}
-
-func (f *authenticjobsFake) GetJSON(_ context.Context, u string, v any) error { return f.get(u, v) }
-
-func (f *authenticjobsFake) get(u string, v any) error {
-	f.asked = append(f.asked, u)
-	if err := f.errs[u]; err != nil {
-		return err
-	}
-	name, ok := f.routes[u]
-	if !ok {
-		return &StatusError{Method: "GET", Code: 404, URL: u}
-	}
-	raw, err := authenticjobsFixtures.ReadFile("testdata/authenticjobs/" + name)
-	if err != nil {
-		panic(err)
-	}
-	return json.Unmarshal(raw, v)
-}
+// The fixtures are trimmed from live authenticjobs.com responses fetched 2026-12-17: the
+// job-sitemap cut to two postings plus a non-posting page and one page the site has taken down,
+// and two posting pages cut to their JobPosting block (description shortened).
 
 const (
-	ajListing = authenticjobsBase + "/jm-ajax/get_listings/"
-	ajREST    = authenticjobsBase + "/wp-json/wp/v2/"
+	authenticjobsStripeURL     = "https://authenticjobs.com/job/40049/stripe-staff-software-engineer-core-infrastructure/"
+	authenticjobsDatabricksURL = "https://authenticjobs.com/job/40066/databricks-sr-forward-deployed-engineer-financial-services/"
 )
 
-func newAuthenticjobsFake() *authenticjobsFake {
-	return &authenticjobsFake{routes: map[string]string{
-		ajListing:                     "listing.json",
-		ajREST + "job-listings/36676": "36676.json",
-		ajREST + "job-listings/36673": "36673.json",
-		ajREST + "job-listings/36600": "36600.json",
-		ajREST + "job-categories/21":  "cat21.json",
-		ajREST + "job-categories/23":  "cat23.json",
+func newAuthenticjobsFake(t *testing.T) *sitemapBoardFake {
+	t.Helper()
+	return &sitemapBoardFake{t: t, dir: "authenticjobs", files: map[string]string{
+		authenticjobsSitemapURL:    "sitemap.xml",
+		authenticjobsStripeURL:     "posting-stripe.html",
+		authenticjobsDatabricksURL: "posting-databricks.html",
 	}}
 }
 
-func fetchAuthenticjobs(f *authenticjobsFake) ([]Job, error) {
-	return authenticjobs{http: f, limiter: noWait{}}.Fetch(context.Background(), CompanyEntry{})
+func fastAuthenticjobs(f *sitemapBoardFake) authenticjobs {
+	s := NewAuthenticJobs(f).(authenticjobs)
+	s.limiter = noWait{}
+	return s
 }
 
-func TestAuthenticJobsFetch(t *testing.T) {
-	f := newAuthenticjobsFake()
-	jobs, err := fetchAuthenticjobs(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(jobs) != 2 {
-		t.Fatalf("got %d jobs, want 2 (the filled posting is dropped): %+v", len(jobs), jobs)
-	}
-	d, r := jobs[0], jobs[1]
-	if d.ExternalID != "36676" || d.Title != "Product Designer, Growth" || d.Company != "Discord" ||
-		d.Location != "San Francisco Bay Area" || d.EmploymentType != "full_time" || d.IsTechHint || d.Remote || d.WorkMode != "" {
-		t.Errorf("designer posting mapped wrong: %+v", d)
-	}
-	if d.URL != "https://authenticjobs.com/job/36676/discord-product-designer-growth/" || d.PostedAt == nil || d.Description == "" {
-		t.Errorf("designer url/date/body wrong: %+v", d)
-	}
-	if r.Company != "Reddit" || r.EmploymentType != "contract" || !r.IsTechHint || r.WorkMode != "remote" || !r.Remote {
-		t.Errorf("engineer posting mapped wrong: %+v", r)
-	}
-	for _, u := range f.asked {
-		if parsed, err := url.Parse(u); err != nil || parsed.RawQuery != "" {
-			t.Errorf("requested %s: robots.txt disallows query strings", u)
+func TestAuthenticjobsID(t *testing.T) {
+	for loc, want := range map[string]string{
+		authenticjobsStripeURL:                           "40049",
+		"https://authenticjobs.com/pricing/":             "",
+		"https://authenticjobs.com/job/":                 "",
+		"https://authenticjobs.com/job/abc/x/":           "",
+		authenticjobsStripeURL + "?utm=1":                "",
+		"https://example.com/job/40049/stripe-staff-sw/": "",
+	} {
+		if got := authenticjobsID(loc); got != want {
+			t.Errorf("authenticjobsID(%q) = %q, want %q", loc, got, want)
 		}
 	}
 }
 
-func TestAuthenticJobsEmptyListing(t *testing.T) {
-	f := &authenticjobsFake{routes: map[string]string{ajListing: "empty.json"}}
-	jobs, err := fetchAuthenticjobs(f)
-	if err != nil || len(jobs) != 0 {
-		t.Fatalf("empty listing = %v, %v; want no jobs, no error", jobs, err)
-	}
-}
-
-func TestAuthenticJobsUnreadableDetailIsAMarker(t *testing.T) {
-	f := newAuthenticjobsFake()
-	f.errs = map[string]error{ajREST + "job-listings/36673": errors.New("boom")}
-	jobs, err := fetchAuthenticjobs(f)
+func TestAuthenticjobsMapsPostingsAndDropsAGonePage(t *testing.T) {
+	f := newAuthenticjobsFake(t)
+	jobs, err := fastAuthenticjobs(f).Fetch(context.Background(), CompanyEntry{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(unreadableMarkers(jobs)) != 1 || len(readPostings(jobs)) != 1 {
-		t.Fatalf("want one marker and one read posting, got %+v", jobs)
+	if len(jobs) != 2 {
+		t.Fatalf("got %d jobs, want 2 (the gone page yields nothing): %+v", len(jobs), jobs)
+	}
+	byID := map[string]Job{}
+	for _, j := range jobs {
+		byID[j.ExternalID] = j
+	}
+	s, ok := byID["40049"]
+	if !ok {
+		t.Fatalf("stripe posting missing: %+v", jobs)
+	}
+	if s.Company != "Stripe" || s.Title != "Staff Software Engineer, Core Infrastructure" || s.URL != authenticjobsStripeURL {
+		t.Errorf("stripe = %+v", s)
+	}
+	if s.Location == "" || s.Description == "" || s.PostedAt == nil || s.EmploymentType == "" {
+		t.Errorf("stripe lacks location, body, date or employment type: %+v", s)
+	}
+	if d := byID["40066"]; d.Company != "Databricks" || d.Location == "" {
+		t.Errorf("databricks = %+v", d)
 	}
 }
 
-func TestAuthenticJobsFailsWhenNothingIsRead(t *testing.T) {
-	f := newAuthenticjobsFake()
-	f.errs = map[string]error{
-		ajREST + "job-listings/36676": errors.New("boom"),
-		ajREST + "job-listings/36673": errors.New("boom"),
+func TestAuthenticjobsIsABoardlessAggregator(t *testing.T) {
+	s := NewAuthenticJobs(newAuthenticjobsFake(t))
+	if _, ok := s.(interface{ Boardless() }); !ok {
+		t.Error("not boardless")
 	}
-	if _, err := fetchAuthenticjobs(f); err == nil {
-		t.Fatal("a crawl that read none of its listed postings must fail")
-	}
-}
-
-func TestAuthenticJobsMultiPageListingFails(t *testing.T) {
-	f := newAuthenticjobsFake()
-	f.routes[ajListing] = "multipage.json"
-	if _, err := fetchAuthenticjobs(f); err == nil {
-		t.Fatal("a listing spanning several pages must fail, not truncate")
+	if _, ok := s.(interface{ Aggregator() }); !ok {
+		t.Error("not an aggregator")
 	}
 }

@@ -153,6 +153,7 @@ func (st State) refusal() error {
 		return ErrAlreadyApplied
 	case StateSending:
 		return ErrInProgress
+	case StateNone, StateUnsent:
 	}
 	return nil
 }
@@ -437,6 +438,9 @@ func prefill(form applyform.Form, banked map[string]string) map[string]string {
 			if slices.ContainsFunc(f.Options, func(o applyform.Option) bool { return o.Value == v }) {
 				answer = v
 			}
+		case applyform.TypeText, applyform.TypeTextarea, applyform.TypeMultiSelect, applyform.TypeFile,
+			applyform.TypeDate, applyform.TypeNumber, applyform.TypeHidden, applyform.TypeInfo:
+			answer = v
 		default:
 			answer = v
 		}

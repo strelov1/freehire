@@ -364,17 +364,18 @@ func (s journeyDrainStore) Reap(ctx context.Context, maxRows int) (int64, error)
 
 type journeyIndexer struct{ client *search.Client }
 
-func (ix journeyIndexer) IndexBatch(ctx context.Context, jobs []db.Job) error {
+func (ix journeyIndexer) IndexBatch(ctx context.Context, jobs []db.Job) (searchdrain.Wait, error) {
 	sourceType := sources.SourceTypes(sources.Taxonomy())
 	docs := make([]search.JobDocument, 0, len(jobs))
 	for _, j := range jobs {
 		doc, err := search.FromJob(j, sourceType(j.Source))
 		if err != nil {
-			return err
+			return nil, err
 		}
 		docs = append(docs, doc)
 	}
-	return ix.client.IndexJobs(ctx, docs)
+	index := ix.client.Async()
+	return index.Wait, index.IndexJobs(ctx, docs)
 }
 
 // journeyMailer records the alert emails instead of sending them through SES.

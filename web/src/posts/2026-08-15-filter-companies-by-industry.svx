@@ -10,8 +10,8 @@ tags:
 draft: false
 ---
 
-The [companies page](/companies) now filters by industry. Pick **Fintech** and you get
-2 016 companies; **Healthcare** gives 7 423. Before today that filter existed only for
+The [companies page](/companies) now filters by industry. Pick *Fintech* and you get
+2 016 companies; *Healthcare* gives 7 423. Before today that filter existed only for
 companies in the Y Combinator directory, which is a small slice of the catalogue.
 
 ### Why it took a rewrite rather than a checkbox
@@ -31,7 +31,7 @@ is not stored — no guessing, no inventing a category from a label nobody agree
 
 While the catalogue was open we filled two gaps that had nothing to do with filtering:
 
-- **16 601 companies** gained a link to their actual website, where there was none before.
-- **9 858 companies** gained a short description.
+- *16 601 companies* gained a link to their actual website, where there was none before.
+- *9 858 companies* gained a short description.
 
 Existing descriptions and links were left alone — the new data only filled blanks.

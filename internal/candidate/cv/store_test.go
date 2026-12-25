@@ -47,10 +47,8 @@ type fakeRow struct {
 	sessionID  string
 	// tracerLinks is the candidate's consent for this CV's links to be traced.
 	tracerLinks bool
-	// report is the last autopilot run's log; undo is the document as it stood before
-	// that run started. Both nil until a run happens.
+	// report is the last autopilot run's log; nil until a run happens.
 	report []byte
-	undo   []byte
 }
 
 func newFakeRepo() *fakeRepo { return &fakeRepo{rows: map[uuid.UUID]fakeRow{}} }
@@ -64,18 +62,6 @@ func (f *fakeRepo) Create(_ context.Context, userID int64, title, templateID str
 	f.writes++
 	f.rows[id] = fakeRow{seq: f.writes, userID: userID, title: title, templateID: templateID, data: data}
 	return db.CreateCVRow{ID: id, Title: title, TemplateID: templateID, CreatedAt: stamp(), UpdatedAt: stamp()}, nil
-}
-
-func (f *fakeRepo) List(_ context.Context, userID int64) ([]db.ListCVsByUserRow, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	var out []db.ListCVsByUserRow
-	for id, r := range f.rows {
-		if r.userID == userID {
-			out = append(out, db.ListCVsByUserRow{ID: id, Title: r.title, TemplateID: r.templateID, CreatedAt: stamp(), UpdatedAt: stamp()})
-		}
-	}
-	return out, nil
 }
 
 func (f *fakeRepo) Get(_ context.Context, id uuid.UUID, userID int64) (db.GetCVByIDRow, error) {
@@ -128,17 +114,6 @@ func (f *fakeRepo) ListTailored(_ context.Context, userID int64) ([]db.ListTailo
 	return out, nil
 }
 
-func (f *fakeRepo) Update(_ context.Context, id uuid.UUID, userID int64, title, templateID string, data []byte) (db.UpdateCVRow, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	r, ok := f.rows[id]
-	if !ok || r.userID != userID {
-		return db.UpdateCVRow{}, pgx.ErrNoRows
-	}
-	f.rows[id] = fakeRow{seq: r.seq, userID: userID, title: title, templateID: templateID, data: data, jobID: r.jobID, baseID: r.baseID, handEdited: r.handEdited, sessionID: r.sessionID, report: r.report, undo: r.undo}
-	return db.UpdateCVRow{ID: id, Title: title, TemplateID: templateID, CreatedAt: stamp(), UpdatedAt: stamp()}, nil
-}
-
 func (f *fakeRepo) Delete(_ context.Context, id uuid.UUID, userID int64) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -147,6 +122,12 @@ func (f *fakeRepo) Delete(_ context.Context, id uuid.UUID, userID int64) (int64,
 	}
 	delete(f.rows, id)
 	return 1, nil
+}
+
+// WithBaseSeedLock hands fn the fake itself: a fake has no lock to hold. A test that models
+// one (seedLockRepo in store_tailor_test.go) embeds the fake and overrides it.
+func (f *fakeRepo) WithBaseSeedLock(_ context.Context, _ int64, fn func(Repository) error) error {
+	return fn(f)
 }
 
 // GetBase models GetBaseCVByUser: the base the newest tailored copy was made from while it

@@ -70,6 +70,42 @@ Part of [notifications](../notifications.md): what makes matching idempotent, ho
   deliverable half is worth alerting on. Change the rule in one place and change it in the
   other. A failed expiry fails the delivery stage rather than claiming around it.
 
+- **The rows of a posting that left the listing are deleted once it has been gone a week.**
+  The ledger otherwise only grows: a row is kept after delivery so a re-scan cannot record
+  the posting again, but the matcher only ever sees LISTED postings (every search goes
+  through `search.withOpenJobs`, and a private posting is never indexed), so the row of a
+  closed, duplicate or private posting dedups nothing. `cmd/sweep-subscription-matches` runs
+  `SweepUnlistedJobMatches`: it reads the departures from `job_changes` after its cursor in
+  `job_change_cursors` (reader `sweep-subscription-matches`), so a run's work follows the
+  closings, not the size of the ledger. A posting qualifies when a `closed` entry at least
+  `MATCH_SWEEP_GRACE_DAYS` (7) old is still its latest entry and its `jobs` row agrees. The
+  grace is never shorter than the freshness window and a day (4 days), so expiry has already
+  taken the posting's undelivered matches out of the pending set. A failed row stays: it is
+  the dead-letter record. So does a row leased to an in-flight send, and the DELETE checks
+  the lease again on the row it removes, so a send that takes a row mid-statement keeps it.
+  Such a row holds the window: the cursor stays, the run stops, and a later run deletes the
+  row once the send has finished or its lease has run out. One statement reads 1000 entries
+  and at most 5000 rows, and moves the cursor only once every row of the window's postings
+  is gone, so a posting with many rows is drained over several statements and never skipped.
+  The cost to watch is WAL: a posting's rows sit on different heap pages, so a deleted row
+  usually costs a full-page image (about 1.2 KB with zstd), and autovacuum then rewrites the
+  same pages and every index leaf it touches; `MATCH_SWEEP_MAX_ROWS` bounds a run. Two
+  limits are deliberate. A posting that comes back after its rows went, or while the
+  statement deleting them runs (a reopen, or a duplicate released when its owner closes),
+  can be recorded and announced once more, but only if the matcher still reaches it: it was
+  created after the subscription's `start_at` and is either among the `MatchLimit` newest
+  hits of its search or inside the paging back to the previous search. And a posting that
+  left before `job_changes` began, and never changed since, has no `closed` entry, so its
+  rows stay. Two readers do not depend on the swept rows. The same statement keeps the
+  newest `notified_at` of the rows it deletes, per subscription, in
+  `subscription_swept_deliveries` (only the sweep writes it, so it waits on no one; no
+  foreign key, so an alert or account deletion cannot deadlock with it, and each run first
+  removes the rows of subscriptions deleted since), and `ListSubscriptionDeliveryStats`
+  reads the last delivery from there as well as from the ledger: no send is lost, not one
+  from before the sweep and not an `instant` one, which stamps nothing on the subscription.
+  `ListSubscriptionUpdates` applies the same listing rule (closed, duplicate, private), so a
+  swept row is one it already leaves out, unless its posting comes back.
+
 - **A subscription digest is recorded BEFORE it is sent** (`RecordNotification` is `:one`), so
   the message can link to its own `/my/notifications/<id>/jobs`. A failed send withdraws the row
   (`DeleteNotification`) — best-effort: if that delete also fails it is logged, and one history

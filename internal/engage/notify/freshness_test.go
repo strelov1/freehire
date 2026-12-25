@@ -147,12 +147,20 @@ func TestDeliver_UncountableCoverAnnouncesOnlyWhatItCarries(t *testing.T) {
 	}
 }
 
-// Stale matches leave the pending set BEFORE the claim reads it, in bounded
-// statements repeated until one comes back short.
-func TestDeliver_ExpiresStaleMatchesInBatchesBeforeClaiming(t *testing.T) {
+// Stale matches leave the pending set BEFORE the claim reads it, in one walk over the
+// pending set: each window resumes after the last key the previous one scanned, and a
+// short window ends it.
+func TestDeliver_ExpiresStaleMatchesWindowByWindowBeforeClaiming(t *testing.T) {
+	at := func(h int) pgtype.Timestamptz {
+		return pgtype.Timestamptz{Time: time.Date(2026, 12, 1, h, 0, 0, 0, time.UTC), Valid: true}
+	}
 	store := &fakeStore{
-		expireResults: []int64{expireBatch, expireBatch, 7},
-		claimed:       []db.ClaimSubscriptionMatchesRow{{SubscriptionID: 1, JobID: 10}},
+		expireResults: []db.ExpireStaleSubscriptionMatchesRow{
+			{Scanned: expireWindow, Expired: 3, LastSubscriptionID: 4, LastMatchedAt: at(1), LastJobID: 40},
+			{Scanned: expireWindow, Expired: 0, LastSubscriptionID: 9, LastMatchedAt: at(2), LastJobID: 90},
+			{Scanned: 12, Expired: 7, LastSubscriptionID: 11, LastMatchedAt: at(3), LastJobID: 110},
+		},
+		claimed: []db.ClaimSubscriptionMatchesRow{{SubscriptionID: 1, JobID: 10}},
 		delivery: map[int64]db.GetSubscriptionForDeliveryRow{
 			1: {ID: 1, Channel: ChannelTelegram, TelegramChatID: pgtype.Int8{Int64: 1, Valid: true}},
 		},
@@ -167,16 +175,27 @@ func TestDeliver_ExpiresStaleMatchesInBatchesBeforeClaiming(t *testing.T) {
 	if want := []string{"expire", "expire", "expire", "candidates", "claim"}; !reflect.DeepEqual(store.calls, want) {
 		t.Errorf("calls = %v, want %v", store.calls, want)
 	}
-	if want := 2*expireBatch + 7; stats.Expired != want {
-		t.Errorf("Expired = %d, want %d", stats.Expired, want)
+	if stats.Expired != 10 {
+		t.Errorf("Expired = %d, want 10", stats.Expired)
 	}
-	want := db.ExpireStaleSubscriptionMatchesParams{
+	first := db.ExpireStaleSubscriptionMatchesParams{
+		AfterMatchedAt:   pgtype.Timestamptz{InfinityModifier: pgtype.NegativeInfinity, Valid: true},
+		ScanRows:         expireWindow,
 		LeaseSeconds:     DefaultConfig().LeaseSeconds,
 		FreshnessSeconds: int32((72 * time.Hour).Seconds()),
-		BatchSize:        expireBatch,
 	}
-	if store.expireCalls[0] != want {
-		t.Errorf("expire params = %+v, want %+v", store.expireCalls[0], want)
+	if store.expireCalls[0] != first {
+		t.Errorf("first expire params = %+v, want %+v", store.expireCalls[0], first)
+	}
+	for i, want := range []struct {
+		sub, job int64
+		at       pgtype.Timestamptz
+	}{{4, 40, at(1)}, {9, 90, at(2)}} {
+		got := store.expireCalls[i+1]
+		if got.AfterSubscriptionID != want.sub || got.AfterJobID != want.job || got.AfterMatchedAt != want.at {
+			t.Errorf("window %d resumes after (%d, %v, %d), want (%d, %v, %d)", i+2,
+				got.AfterSubscriptionID, got.AfterMatchedAt.Time, got.AfterJobID, want.sub, want.at.Time, want.job)
+		}
 	}
 }
 

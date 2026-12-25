@@ -17,6 +17,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/application/jobtracking"
@@ -141,7 +142,7 @@ func TestMyPipelineEndpoint(t *testing.T) {
 		// read a count of nothing without telling it apart from a key the server forgot.
 		var sum int64
 		for _, s := range userjob.Stages {
-			n, ok := body.Data.Stages[s]
+			n, ok := body.Data.Stages[string(s)]
 			if !ok {
 				t.Errorf("stages is missing %q; every stage key is always present", s)
 			}

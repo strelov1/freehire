@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/meilisearch/meilisearch-go"
+
+	"github.com/strelov1/freehire/internal/job/collections"
 )
 
 // SitemapDocument is the slim projection a sitemap URL needs: a slug and a lastmod. The slug
@@ -25,8 +27,9 @@ const (
 
 // jobSitemapFilter narrows the job sitemap to the postings this site vouches for: the whole
 // findable index (open, canonical, public, with a body, per cmd/reindex's splitJobs) minus the
-// likely-evergreen reality class. Technical, non-technical and uncategorized ("other", #4412)
-// postings alike are included.
+// likely-evergreen reality class and the talent networks' postings (collections.TalentNetworks,
+// which the job page marks noindex). Technical, non-technical and uncategorized ("other",
+// #4412) postings alike are included.
 //
 // is_tech still decides spend (enrichment, embeddings, digest) and Indexing API ordering
 // (internal/job/searchping), not what the sitemap asserts.
@@ -36,8 +39,11 @@ const (
 // sitemap every two weeks. likely-evergreen is the one accusing class, and /features/ghost-jobs
 // publishes it on the pages the sitemap would otherwise invite crawlers to.
 //
-// The attribute is already filterable (facetSettings), so no settings patch or reindex is needed.
-const jobSitemapFilter = `reality.class != "likely-evergreen" AND ` + openJobsFilter
+// Both attributes are already filterable (facetSettings), so no settings patch is needed. A
+// posting leaves the sitemap once its search document carries the collections tag:
+// cmd/import-collections writes it to jobs.collections and queues the posting for the drain.
+const jobSitemapFilter = `reality.class != "likely-evergreen" AND collections != "` +
+	collections.TalentNetworks + `" AND ` + openJobsFilter
 
 // sitemapPage is the shared body of the two sitemap readers: one offset-addressed page of an
 // index projected to a slug and lastmod, plus the index's total document count.
@@ -71,7 +77,7 @@ func (c *Client) sitemapPage(ctx context.Context, idx meilisearch.IndexManager, 
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, 0, fmt.Errorf("search: sitemap page: %w", ctxErr)
 		}
-		return nil, 0, fmt.Errorf("search: sitemap page: %w", err)
+		return nil, 0, sitemapErr("search: sitemap page", err)
 	}
 	// Decoded through a map because the slug attribute is named per index.
 	var raw []map[string]any
@@ -79,6 +85,16 @@ func (c *Client) sitemapPage(ctx context.Context, idx meilisearch.IndexManager, 
 		return nil, 0, fmt.Errorf("search: sitemap page: decode: %w", err)
 	}
 	return sitemapDocs(raw, slugField), resp.Total, nil
+}
+
+// sitemapErr tags a busy engine (a full or stalled search queue) as ErrBusy, so a crawler
+// fetching a sitemap page then is told to retry instead of the API reporting a fault. Unlike
+// queryErr it leaves a 400 untagged: the sitemap filter is ours, so a rejected one is a defect.
+func sitemapErr(op string, err error) error {
+	if isBusy(err) {
+		return fmt.Errorf("%s: %w: %w", op, ErrBusy, err)
+	}
+	return fmt.Errorf("%s: %w", op, err)
 }
 
 // sitemapDocs projects decoded index rows onto the sitemap's slim shape. Both readers share it:
@@ -147,7 +163,7 @@ func (c *Client) ListFreshSitemapPage(ctx context.Context, offset, limit int) ([
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, fmt.Errorf("search: fresh sitemap page: %w", ctxErr)
 		}
-		return nil, fmt.Errorf("search: fresh sitemap page: %w", err)
+		return nil, sitemapErr("search: fresh sitemap page", err)
 	}
 	// Decoded through a map for the same reason as sitemapPage.
 	var raw []map[string]any

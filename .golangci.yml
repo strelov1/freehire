@@ -28,6 +28,7 @@ linters:
     - misspell
     - depguard
     - gocritic
+    - exhaustive
   settings:
     depguard:
       rules:
@@ -206,6 +207,16 @@ linters:
           deny:
             - pkg: github.com/strelov1/freehire/internal/ingest
               desc: "a sources family imports only sources/kit and applyform of ingest (#4586)."
+    exhaustive:
+      # A `default:` branch does not count as covering the missing members: adding a status
+      # must fail the lint at every switch that has not decided what to do with it.
+      default-signifies-exhaustive: false
+      # Open-ended standard-library enums: a switch over them names the few members it cares about.
+      ignore-types:
+        - reflect.Kind
+        - html.TokenType
+        - time.Weekday
+        - atom.Atom
     errcheck:
       # Best-effort cleanup calls whose error has no actionable recipient: a deferred
       # Close/RemoveAll/Rollback runs after the operation it's cleaning up already

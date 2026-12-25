@@ -51,9 +51,9 @@ func (s *profileStore) CloseCovered(ctx context.Context, source string, ids []st
 	defer s.record("close", time.Now())
 	return s.dbStore.CloseCovered(ctx, source, ids)
 }
-func (s *profileStore) CanonicalCompanySlugs(ctx context.Context, keys []string) (map[string]string, error) {
+func (s *profileStore) CanonicalCompanies(ctx context.Context, keys []string) (map[string]pipeline.CanonicalCompany, error) {
 	defer s.record("aliases", time.Now())
-	return s.dbStore.CanonicalCompanySlugs(ctx, keys)
+	return s.dbStore.CanonicalCompanies(ctx, keys)
 }
 
 type profileSource struct{ jobs []sources.Job }

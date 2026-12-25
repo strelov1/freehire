@@ -59,10 +59,6 @@ var scraplingProviders = map[string]scraplingProvider{
 		plain := NewClient()
 		return NewClinch(plain, pacedHTMLGetter(clinchDetailHTTP{plain: plain, migrated: f}, clinchRequestInterval, clinchRequestBurst))
 	}},
-	// Only North Memorial's custom PageUp host needs this lane; canonical tenants stay direct.
-	"pageup": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
-		return NewPageUp(pageupCustomHTTP{plain: NewClient(), custom: f})
-	}},
 	// Direct HTTP returned 498; browser listing pages and vacancy details passed.
 	"rwb": {scraplingRoute{mode: scraplingfetch.ModeBrowser, proxy: false}, func(f *Client) Source {
 		return NewRWB(f)
@@ -88,6 +84,13 @@ var scraplingProviders = map[string]scraplingProvider{
 	"njoyn": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewNjoyn(f)
 	}},
+	// Only the boards on a host in sitemapldjsonTierHosts (TokyoDev): its posting pages answer
+	// 403 to every plain client from the crawl host, and the impersonating fetcher from the crawl
+	// host's own IP is served. Every other sitemap board stays on a plain client.
+	"sitemapldjson": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		f.httpClient.CheckRedirect = sitemapldjsonTierRedirect
+		return NewSitemapLDJSON(sitemapldjsonHostSplit{plain: NewClient(), tier: f})
+	}},
 	// Cloudflare refuses direct egress; HTTP + proxy serves the sitemaps and posting bodies.
 	"spainjobs": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewSpainJobs(f)
@@ -97,20 +100,15 @@ var scraplingProviders = map[string]scraplingProvider{
 	"infojobs": {scraplingRoute{scraplingfetch.ModeBrowser, true}, func(f *Client) Source {
 		return NewInfoJobs(f)
 	}},
-	// Cloudflare-managed challenge: 403 to every plain request, direct or proxied; the browser
-	// solves it from the crawl host's own IP.
-	"bayt": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
-		return NewBayt(f)
+	// Cloudflare's challenge to every plain client. Since 2026-12-21 the crawl host's own IP gets
+	// one the browser cannot solve; some of the proxy's exits are not challenged (nextExit).
+	"bayt": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewBayt(nextExit{f})
 	}},
 	// Its sitemap answered a Cloudflare challenge to http + proxy; the browser reads sitemap and
 	// pages alike.
 	"gulftalent": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
 		return NewGulfTalent(f)
-	}},
-	// The global catalogue's public listing must come from .com. The Cyprus
-	// catalogue is a separate provider, never a fallback for a refused global page.
-	"wantapply": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
-		return NewWantapply(f)
 	}},
 	// 403 to a plain request; the impersonating fetcher through the proxy is served. Its role
 	// slices are crawled concurrently, so the in-flight cap the hosted tier needed is kept.
@@ -119,15 +117,17 @@ var scraplingProviders = map[string]scraplingProvider{
 	}},
 	// Only detail hydration: through the proxy the detail pages redirect to a DDoS-Guard
 	// captcha, and the impersonating fetcher reads them direct. The listing keeps a fresh plain
-	// client, never a proxied one: its own pages were never blocked.
+	// client, never a proxied one: its own pages were never blocked. Detail is paced: a burst
+	// of vacancy pages gets the IP a captcha (see hhDetailInterval).
 	"hh": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
-		return NewHHWithDetailGetter(NewClient(), f)
+		return NewHHWithDetailGetter(NewClient(), pacedHHDetail(f))
 	}},
 	// Only its Cloudflare-challenged pages, still paced: the sitemap CDN and the public Algolia
-	// index have no Cloudflare in front and stay on the plain client.
-	"startupjobs": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
+	// index have no Cloudflare in front and stay on the plain client. Refused like bayt.
+	"startupjobs": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		plain := NewClient()
-		return NewStartupJobs(pacedStartupJobsSite(f), plain, plain, 0)
+		site := pacedResolvedGetter(f, startupjobsDetailInterval, startupjobsDetailBurst)
+		return NewStartupJobs(nextExit{site}, plain, plain, 0)
 	}},
 	// 403 to the Go client's TLS fingerprint and to every proxied request; Chrome's fingerprint
 	// from the crawl host is served.
@@ -142,6 +142,11 @@ var scraplingProviders = map[string]scraplingProvider{
 	// it draws challenges there, the next step is the proxy, then the browser mode.
 	"cryptojobslist": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
 		return NewCryptoJobsList(f, f)
+	}},
+	// Cloudflare challenges a plain client on every path, sitemap included; the impersonating
+	// fetcher is served from the crawl host's own IP, no proxy (2026-12-04).
+	"jobbankdk": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		return NewJobbankDK(f, f)
 	}},
 	// Only the posting pages: Akamai bot management holds a plain request open without
 	// answering, and the impersonating fetcher is served from the crawl host's own IP. The
@@ -193,12 +198,24 @@ var scraplingProviders = map[string]scraplingProvider{
 	"wuzzuf": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
 		return NewWuzzuf(pacedWuzzufSite(f))
 	}},
-	// Cloudflare's challenge on the listing to every datacenter IP: through the proxy a plain
-	// request and the impersonating fetcher pass only partly, while the browser from the crawl
-	// host's own IP passes. The posting JSON on oferta.occ.com.mx is not challenged and stays on
-	// a plain client with the browser-compatible User-Agent.
-	"occ": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
-		return NewOCC(occSplit{HTMLGetter: f, JSONGetter: NewCompatibleUAClient()})
+	// Only the listing, refused like bayt. The posting JSON on oferta.occ.com.mx is not challenged
+	// and stays on a plain client with the browser-compatible User-Agent.
+	"occ": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewOCC(occSplit{HTMLGetter: nextExit{f}, JSONGetter: NewCompatibleUAClient()})
+	}},
+	// Since 2026-12-19 Cloudflare challenges every plain client on the listing and the posting
+	// pages. Refused like bayt, still paced.
+	"tenstreet": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewTenstreet(nextExit{pacedTenstreet(f)})
+	}},
+	// Since 2026-12-17 Cloudflare challenges every client without Chrome's TLS fingerprint, from
+	// every address; the impersonating fetcher from the crawl host's own IP is served the landing
+	// and the posting pages, the latter only when the request names a referer: 0 of 9 without
+	// one, 9 of 9 with the site's own home page (2026-12-24). The adapter paces itself. No
+	// redirect is followed, as on the plain client: robots.txt forbids every query string, and a
+	// redirect can add one.
+	"hellowork": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		return NewHelloWork(withoutRedirects(withReferer(f, helloworkHome)))
 	}},
 	// The fixed proxy exit is 429'd on every detail page once a run has spent its budget, so a
 	// large hydration run times out with nothing stored. The impersonating fetcher over the
@@ -258,6 +275,13 @@ var scraplingProviders = map[string]scraplingProvider{
 	"foundit": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return NewFoundit(f)
 	}},
+	// founditgulf.com is the same platform behind the same Akamai: from the crawl host the sitemap
+	// index, the two active-jobs files, robots.txt, the seeker page and the /job/ page all answer
+	// 403 to a plain client and 200 through the fetch service in `http` mode over the proxy, and
+	// 403 again without it (measured 2026-12-17).
+	"founditgulf": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewFounditGulf(f)
+	}},
 	// Only the posting pages. The first live run (2026-11-17, crawl host) was refused 1,460 of 1,500
 	// reads of the gateway's /job on every route (the Scrapling fetcher with and without the
 	// proxy, plain, plain over the proxy), while the posting page answers 200 through the fetcher
@@ -265,6 +289,28 @@ var scraplingProviders = map[string]scraplingProvider{
 	// state. The search answers a plain client, so it stays on one.
 	"kariyernet": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		return pacedKariyerNet(NewClient(), f)
+	}},
+	// Cloudflare's managed challenge (403) answers every plain client; the impersonating fetcher
+	// over the proxy is served the category RSS feeds, the listing and the posting pages, and is
+	// refused 403 without it (measured 2026-12-17 from the crawl host; the sitemap stays
+	// challenged on this route, and the adapter does not read it).
+	"dou": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewDOU(f)
+	}},
+	// Cloudflare's "Just a moment..." (403) to every plain client. The impersonating fetcher from
+	// the crawl host's own IP, no proxy, is served the sitemaps and the posting pages (measured
+	// 2026-12-17). The adapter paces itself.
+	"themuse": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
+		return NewTheMuse(f)
+	}},
+	// Cloudflare's managed challenge (403) on every path since 2026-12-11, sitemaps and posting
+	// pages alike, to a plain client and to the impersonating fetcher, direct or through the
+	// proxy (a rotating exit passes now and then, never reliably). The browser over the proxy is
+	// served both, a 15,000-posting shard in 9 s and a posting page in ~6 s; from the crawl
+	// host's own IP it timed out on the challenge (measured 2026-12-18). Every page costs a
+	// browser navigation, so a run is bounded to what fits its deadline.
+	"jobgether": {scraplingRoute{scraplingfetch.ModeBrowser, true}, func(f *Client) Source {
+		return NewJobgetherBounded(f, jobgetherBrowserMaxNewPerRun)
 	}},
 }
 

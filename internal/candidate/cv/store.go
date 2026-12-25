@@ -95,10 +95,13 @@ type BaseItem struct {
 // that, and one here would bypass revisions, policy and the evidence gate.
 type Repository interface {
 	Create(ctx context.Context, userID int64, title, templateID string, data []byte) (db.CreateCVRow, error)
-	List(ctx context.Context, userID int64) ([]db.ListCVsByUserRow, error)
 	Get(ctx context.Context, id uuid.UUID, userID int64) (db.GetCVByIDRow, error)
 	Delete(ctx context.Context, id uuid.UUID, userID int64) (int64, error)
 	GetBase(ctx context.Context, userID int64) (db.GetBaseCVByUserRow, error)
+	// WithBaseSeedLock runs fn with the user's base-CV seed lock held, on a repository bound to
+	// the same transaction. Tailor's "no base" check and the insert it seeds are one step
+	// under it.
+	WithBaseSeedLock(ctx context.Context, userID int64, fn func(Repository) error) error
 	ListBases(ctx context.Context, userID int64) ([]db.ListBaseCVsByUserRow, error)
 	// Duplicate copies an owned base CV under a new title; pgx.ErrNoRows for a foreign, missing
 	// or tailored id.
@@ -149,20 +152,6 @@ func (s *Store) Create(ctx context.Context, userID int64, title, templateID stri
 		CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time}, nil
 }
 
-// List returns the user's CVs as metadata, newest edit first.
-func (s *Store) List(ctx context.Context, userID int64) ([]Meta, error) {
-	rows, err := s.repo.List(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Meta, len(rows))
-	for i, r := range rows {
-		out[i] = Meta{ID: r.ID, Title: r.Title, TemplateID: r.TemplateID,
-			CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time}
-	}
-	return out, nil
-}
-
 // Get returns one owned CV with its document, or ErrNotFound.
 func (s *Store) Get(ctx context.Context, id uuid.UUID, userID int64) (Record, error) {
 	row, err := s.repo.Get(ctx, id, userID)
@@ -181,7 +170,7 @@ func recordFromRow(row db.GetCVByIDRow) (Record, error) {
 		Meta:               Meta{ID: row.ID, Title: row.Title, TemplateID: row.TemplateID, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time},
 		JobID:              int8Value(row.JobID),
 		IsTailored:         row.IsTailored,
-		AgentSessionID:     textValue(row.AgentSessionID),
+		AgentSessionID:     pgconv.TextString(row.AgentSessionID),
 		TracerLinksEnabled: row.TracerLinksEnabled,
 		CompanySlug:        row.CompanySlug,
 		Document:           doc,
@@ -212,14 +201,6 @@ func int8Value(v pgtype.Int8) int64 {
 		return v.Int64
 	}
 	return 0
-}
-
-// textValue unwraps a nullable text column to its value, mapping NULL to "".
-func textValue(v pgtype.Text) string {
-	if v.Valid {
-		return v.String
-	}
-	return ""
 }
 
 // SetSession binds (or rebinds) the agent session to an owned CV, or returns ErrNotFound.
@@ -264,7 +245,7 @@ func (s *Store) ListTailored(ctx context.Context, userID int64) ([]TailoredItem,
 			JobSlug:        r.JobSlug,
 			JobTitle:       r.JobTitle,
 			JobCompany:     r.JobCompany,
-			AgentSessionID: textValue(r.AgentSessionID),
+			AgentSessionID: pgconv.TextString(r.AgentSessionID),
 		}
 	}
 	return out, nil
@@ -399,37 +380,28 @@ func (s *Store) createTailored(ctx context.Context, userID, jobID int64, baseID 
 // Tailor ensures the user has a base CV — seeding one from their extracted résumé when they
 // have none — then creates a vacancy-bound tailored copy of it. baseID names the base to copy
 // (ErrNotFound for a foreign or missing id, ErrNotBase for a tailored one); uuid.Nil means the
-// default base. preferred is the vacancy's
-// skilltag.PreferredFromText map; when non-empty the copy is surface-aligned before insert
-// so the stored document never held the unaligned wording. It returns the base and tailored
-// metadata plus whether THIS call is the one that just created the tailored copy (false when an
-// existing one was reused instead). It returns ErrNoResume when there is nothing to seed a base
-// from. The base CV is never modified: tailoring only ever writes the new tailored row.
+// default base. Under the user's base-seed lock the "no base" check and the insert are one
+// step, so concurrent first tailors share the base the first of them seeds. preferred is the
+// vacancy's skilltag.PreferredFromText map; when non-empty the copy is surface-aligned before
+// insert so the stored document never held the unaligned wording. It returns the base and
+// tailored metadata plus whether THIS call is the one that just created the tailored copy
+// (false when an existing one was reused instead). It returns ErrNoResume when there is
+// nothing to seed a base from. The base CV is never modified: tailoring only ever writes the
+// new tailored row.
 func (s *Store) Tailor(ctx context.Context, userID, jobID int64, baseID uuid.UUID, tailoredTitle string, seeder Seeder, preferred map[string]string) (Meta, Meta, bool, error) {
 	base, ok, err := s.BaseOrDefault(ctx, userID, baseID)
 	if err != nil {
 		return Meta{}, Meta{}, false, err
 	}
 	if !ok {
-		st, hasResume, err := seeder.Structured(ctx, userID)
+		// The unlocked read above saw no base. Re-check under the user's seed lock: a concurrent
+		// first tailor that took it first has seeded one, and this call reuses it instead of
+		// adding a second. The lock is a transaction advisory lock, so it is released when fn
+		// returns — before the model runs.
+		base, err = s.baseOrSeed(ctx, userID, seeder)
 		if err != nil {
 			return Meta{}, Meta{}, false, err
 		}
-		if !hasResume {
-			return Meta{}, Meta{}, false, ErrNoResume
-		}
-		defaults, _, err := s.GetAppearanceDefaults(ctx, userID)
-		if err != nil {
-			return Meta{}, Meta{}, false, err
-		}
-		doc := Seed(st)
-		doc.Style = defaults.Style
-		doc.Margins = defaults.Margins
-		meta, err := s.Create(ctx, userID, defaultBaseTitle, defaults.TemplateID, doc)
-		if err != nil {
-			return Meta{}, Meta{}, false, err
-		}
-		base = Record{Meta: meta, Document: doc}
 	}
 	// One tailored copy per vacancy: the workspace address carries no CV reference, so a reload
 	// re-runs this request, and a second copy would orphan the candidate's conversation.
@@ -454,6 +426,45 @@ func (s *Store) Tailor(ctx context.Context, userID, jobID int64, baseID uuid.UUI
 		return Meta{}, Meta{}, false, err
 	}
 	return base.Meta, tailored, true, nil
+}
+
+// baseOrSeed returns the user's default base, seeding one from their extracted résumé when they
+// have none. The résumé is read BEFORE the lock: it goes through the seeder's own pool
+// connection, and under the lock it would need a second one while every waiter holds its own —
+// a full pool would then deadlock. Under the lock only transaction-bound queries run: the
+// "no base" re-check and the insert, so two first tailors cannot each seed a base.
+func (s *Store) baseOrSeed(ctx context.Context, userID int64, seeder Seeder) (Record, error) {
+	st, hasResume, err := seeder.Structured(ctx, userID)
+	if err != nil {
+		return Record{}, err
+	}
+	if !hasResume {
+		return Record{}, ErrNoResume
+	}
+	var base Record
+	err = s.repo.WithBaseSeedLock(ctx, userID, func(repo Repository) error {
+		locked := Store{repo: repo}
+		if b, ok, err := locked.BaseCV(ctx, userID); err != nil {
+			return err
+		} else if ok {
+			base = b
+			return nil
+		}
+		defaults, _, err := locked.GetAppearanceDefaults(ctx, userID)
+		if err != nil {
+			return err
+		}
+		doc := Seed(st)
+		doc.Style = defaults.Style
+		doc.Margins = defaults.Margins
+		meta, err := locked.Create(ctx, userID, defaultBaseTitle, defaults.TemplateID, doc)
+		if err != nil {
+			return err
+		}
+		base = Record{Meta: meta, Document: doc}
+		return nil
+	})
+	return base, err
 }
 
 // existingCopyBase is the base to report alongside an already-existing tailored copy: its own
@@ -504,86 +515,4 @@ func mapNotFound(err error) error {
 		return ErrNotFound
 	}
 	return err
-}
-
-// --- db-backed repository ---
-
-type queriesRepository struct{ q *db.Queries }
-
-// NewQueriesRepository adapts the generated *db.Queries to the owner-scoped Repository.
-func NewQueriesRepository(q *db.Queries) Repository { return queriesRepository{q: q} }
-
-func (r queriesRepository) Create(ctx context.Context, userID int64, title, templateID string, data []byte) (db.CreateCVRow, error) {
-	return r.q.CreateCV(ctx, db.CreateCVParams{UserID: userID, Title: title, TemplateID: templateID, Data: data})
-}
-
-func (r queriesRepository) List(ctx context.Context, userID int64) ([]db.ListCVsByUserRow, error) {
-	return r.q.ListCVsByUser(ctx, userID)
-}
-
-func (r queriesRepository) Get(ctx context.Context, id uuid.UUID, userID int64) (db.GetCVByIDRow, error) {
-	return r.q.GetCVByID(ctx, db.GetCVByIDParams{ID: id, UserID: userID})
-}
-
-func (r queriesRepository) Delete(ctx context.Context, id uuid.UUID, userID int64) (int64, error) {
-	return r.q.DeleteCV(ctx, db.DeleteCVParams{ID: id, UserID: userID})
-}
-
-func (r queriesRepository) GetBase(ctx context.Context, userID int64) (db.GetBaseCVByUserRow, error) {
-	return r.q.GetBaseCVByUser(ctx, userID)
-}
-
-func (r queriesRepository) ListBases(ctx context.Context, userID int64) ([]db.ListBaseCVsByUserRow, error) {
-	return r.q.ListBaseCVsByUser(ctx, userID)
-}
-
-func (r queriesRepository) Duplicate(ctx context.Context, id uuid.UUID, userID int64, title string) (db.DuplicateBaseCVRow, error) {
-	return r.q.DuplicateBaseCV(ctx, db.DuplicateBaseCVParams{ID: id, UserID: userID, Title: title})
-}
-
-func (r queriesRepository) CreateTailored(ctx context.Context, userID, jobID int64, baseID uuid.UUID, title, templateID string, data []byte) (db.CreateTailoredCVRow, error) {
-	return r.q.CreateTailoredCV(ctx, db.CreateTailoredCVParams{
-		UserID: userID, Title: title, TemplateID: templateID, Data: data,
-		JobID:    pgtype.Int8{Int64: jobID, Valid: true},
-		BaseCvID: pgtype.UUID{Bytes: baseID, Valid: baseID != uuid.Nil},
-	})
-}
-
-func (r queriesRepository) SetSession(ctx context.Context, id uuid.UUID, userID int64, sessionID string) (int64, error) {
-	return r.q.SetCVSession(ctx, db.SetCVSessionParams{
-		ID: id, UserID: userID,
-		AgentSessionID: pgconv.Text(sessionID),
-	})
-}
-
-func (r queriesRepository) SetTracerLinks(ctx context.Context, id uuid.UUID, userID int64, enabled bool) (int64, error) {
-	return r.q.SetCVTracerLinks(ctx, db.SetCVTracerLinksParams{ID: id, UserID: userID, TracerLinksEnabled: enabled})
-}
-
-func (r queriesRepository) ListTailored(ctx context.Context, userID int64) ([]db.ListTailoredCVsByUserRow, error) {
-	return r.q.ListTailoredCVsByUser(ctx, userID)
-}
-
-func (r queriesRepository) SetAutopilotReport(ctx context.Context, id uuid.UUID, userID int64, report []byte) (int64, error) {
-	return r.q.SetCVAutopilotReport(ctx, db.SetCVAutopilotReportParams{ID: id, UserID: userID, AutopilotReport: report})
-}
-
-func (r queriesRepository) MergeAutopilotEntry(ctx context.Context, id uuid.UUID, userID int64, entry []byte) (int64, error) {
-	return r.q.MergeCVAutopilotEntry(ctx, db.MergeCVAutopilotEntryParams{ID: id, UserID: userID, Entry: entry})
-}
-
-func (r queriesRepository) GetTailoredForJob(ctx context.Context, userID, jobID int64) (db.GetTailoredCVForJobRow, error) {
-	return r.q.GetTailoredCVForJob(ctx, db.GetTailoredCVForJobParams{
-		UserID: userID, JobID: pgtype.Int8{Int64: jobID, Valid: true},
-	})
-}
-
-func (r queriesRepository) GetAppearanceDefaults(ctx context.Context, userID int64) (db.CvAppearanceDefault, error) {
-	return r.q.GetCVAppearanceDefaults(ctx, userID)
-}
-
-func (r queriesRepository) UpsertAppearanceDefaults(ctx context.Context, userID int64, templateID string, style, margins []byte) (db.CvAppearanceDefault, error) {
-	return r.q.UpsertCVAppearanceDefaults(ctx, db.UpsertCVAppearanceDefaultsParams{
-		UserID: userID, TemplateID: templateID, Style: style, Margins: margins,
-	})
 }

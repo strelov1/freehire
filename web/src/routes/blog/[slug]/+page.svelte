@@ -2,7 +2,7 @@
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import Seo from '#lib/components/Seo.svelte';
-  import { jsonLdScript } from '#lib/seo.js';
+  import { faqPageJsonLd, jsonLdScript } from '#lib/seo.js';
   import { articleJsonLd } from '#lib/seoAppJsonLd.js';
   import type { PageData } from './$types';
 
@@ -10,7 +10,14 @@
 
   const canonical = $derived(`${page.url.origin}/blog/${data.meta.slug}`);
   const ogImage = $derived(`${page.url.origin}/blog/${data.meta.slug}/og.png`);
-  const jsonLd = $derived(jsonLdScript(articleJsonLd(data.meta, page.url.origin)));
+  // A post's FAQ renders under the body and feeds the FAQPage JSON-LD from the same
+  // frontmatter list, so the structured data can never disagree with what the page shows.
+  // A post without one keeps the single Article object it always had.
+  const faq = $derived(data.meta.faq ?? []);
+  const jsonLd = $derived.by(() => {
+    const article = articleJsonLd(data.meta, page.url.origin);
+    return jsonLdScript(faq.length > 0 ? [article, faqPageJsonLd(faq)] : article);
+  });
 
   // The compiled mdsvex body component, passed through from the universal load.
   const Body = $derived(data.component);
@@ -51,5 +58,15 @@
     <div class="prose prose-neutral max-w-none dark:prose-invert">
       <Body />
     </div>
+
+    {#if faq.length > 0}
+      <section aria-labelledby="post-faq" class="prose prose-neutral mt-10 max-w-none dark:prose-invert">
+        <h2 id="post-faq">Questions people ask</h2>
+        {#each faq as item (item.question)}
+          <h3>{item.question}</h3>
+          <p>{item.answer}</p>
+        {/each}
+      </section>
+    {/if}
   </article>
 </div>

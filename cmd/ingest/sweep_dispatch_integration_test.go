@@ -14,6 +14,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/ingest/pipeline"
 	"github.com/strelov1/freehire/internal/ingest/sources"
+	"github.com/strelov1/freehire/internal/ingest/sources/ats"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/externalid"
 	"github.com/strelov1/freehire/internal/platform/testdb"
@@ -97,7 +98,7 @@ func TestSweepDispatchForZeroIngestBoardEvidence(t *testing.T) {
 				if tc.interrupt {
 					feed.interrupt = cancel
 				}
-				src = sources.NewPersonio(feed)
+				src = ats.NewPersonio(feed)
 			}
 			crawled := newCrawledSet()
 			runner := pipeline.Runner{

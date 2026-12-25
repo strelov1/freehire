@@ -92,6 +92,10 @@ func (builtin) Boardless()                {}
 func (builtin) Aggregator()               {}
 func (builtin) SweepGrace() time.Duration { return builtinSweepGrace }
 
+// A run reads a day's slice of the catalogue, and a posting unseen past builtinSweepGrace has
+// outlived the validThrough Built In gives it.
+func (builtin) SliceBoardListing() {}
+
 // builtinCard is what a listing card states about a posting: enough for identity, for the
 // coverage gate (employer).
 type builtinCard struct {
@@ -272,7 +276,9 @@ func builtinIconText(card *xhtml.Node, icon string) string {
 // row is seen and would never be hydrated again once past pipeline.HydrationRetryWindow, while a
 // deferred one is simply new on a later run. Once the edge refuses one request the rest of the
 // run's hydration is deferred too: the refusal is about the IP, and every further request would
-// be refused alike and only prolong it.
+// be refused alike and only prolong it. A deferred posting is yielded by identity: the seen-set
+// withholds a stored one whose body is due a re-read, and yielding nothing for it would let the
+// sweep close a posting the site still lists.
 func (s builtin) hydrate(ctx context.Context, cards []builtinCard, seen func(string) bool,
 	covered map[string]bool) ([]Job, error) {
 	var out, toHydrate []Job
@@ -289,6 +295,7 @@ func (s builtin) hydrate(ctx context.Context, cards []builtinCard, seen func(str
 			toHydrate = append(toHydrate, base)
 		default:
 			deferred++
+			out = append(out, deferredDetail(c.ID, c.URL, c.Company))
 		}
 	}
 	if deferred > 0 {
@@ -296,34 +303,37 @@ func (s builtin) hydrate(ctx context.Context, cards []builtinCard, seen func(str
 	}
 
 	var refused atomic.Bool
-	var failed atomic.Int64
+	var read, failed atomic.Int64
 	hydrated := fetchDetails(toHydrate, builtinDetailWorkers, func(base Job) (Job, bool) {
+		unread := deferredDetail(base.ExternalID, base.URL, base.Company)
 		if refused.Load() {
-			return Job{}, false
+			return unread, true
 		}
 		root, err := s.http.GetHTML(ctx, base.URL)
 		if err != nil {
 			if isRateLimited(err) && !refused.Swap(true) {
 				log.Printf("builtin: posting pages refused (%v); deferring the rest of this run's hydration", err)
 			}
-			if detailUnreadable(err) { // a 404/410 is the posting gone, which is an answer
-				failed.Add(1)
+			if isGone(err) { // the posting is gone, which is an answer
+				return Job{}, false
 			}
-			return Job{}, false
+			failed.Add(1)
+			return unread, true
 		}
 		job, ok := parseBuiltInPosting(root, base)
 		if !ok {
 			failed.Add(1)
 			log.Printf("builtin: %s carries no usable JobPosting; deferring", base.URL)
-			return Job{}, false
+			return unread, true
 		}
+		read.Add(1)
 		return job, true
 	})
 	if n := failed.Load(); n > 0 {
 		log.Printf("builtin: %d/%d posting pages could not be read; deferred to a later run", n, len(toHydrate))
 	}
 	// A run that needed bodies and read none of them is broken, not quiet.
-	if failed.Load() > 0 && len(hydrated) == 0 {
+	if failed.Load() > 0 && read.Load() == 0 {
 		return nil, fmt.Errorf("builtin: needed %d posting pages and read none of them", len(toHydrate))
 	}
 	return append(out, hydrated...), nil

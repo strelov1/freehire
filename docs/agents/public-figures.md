@@ -26,6 +26,13 @@ jobs list's `meta.total`, the `/about` and `/open` strips — reads ONE snapshot
   unreachable Meilisearch costs that one figure, not the snapshot. Unlike the channel count
   it then keeps the PREVIOUSLY published value (zero on a first publication), and the snapshot
   still says `exact: true` — so the figure can be stale while marked exact.
+- **`sources` and `ats_platforms` count what `/sources` lists.** `catalogstats.Reach`
+  counts `sourcestats.Listed` over the registry and the stored `source_stats` names, the
+  rows `GET /api/v1/sources` returns, and the rows of kind `ats` among them. A source is a
+  family, not an adapter (WhatJobs' per-country adapters are one), and a source with
+  postings but no adapter (`telegram`) counts. The snapshot is published before this run
+  rebuilds `source_stats`, so a source first seen today is counted from the next run; the
+  degraded path counts the registry's share alone.
 
 ## Weekly hiring demand
 
@@ -40,7 +47,8 @@ the percentage change undefined.
 
 ## Per-source figures
 
-`GET /api/v1/sources` and the public `/sources` page read ONE snapshot, `source_stats`,
+`GET /api/v1/sources`, the public `/sources` page and its per-platform pages
+(`/sources/<platform>`, `web/src/lib/atsPages.ts`) read ONE snapshot, `source_stats`,
 rebuilt by a pass inside `cmd/rollup-stats` (`internal/ingest/sourcestats`) as an atomic
 delete-and-reinsert.
 
@@ -58,7 +66,8 @@ delete-and-reinsert.
   postings and no adapter — `telegram`, absent from `sources.Taxonomy()` — is dropped),
   and the KEYS of the snapshot being replaced (without it a source in neither of the first
   two vanishes the moment it goes quiet). Only names carry over; every figure is
-  re-measured. `GET /api/v1/sources` calls the same `Union` rather than keeping its own copy.
+  re-measured. `GET /api/v1/sources` calls the same `Union` rather than keeping its own copy,
+  through `sourcestats.Listed`, which first folds a family's adapters into one entry.
 - **ATS overlap** counts rows the dedup pass matched to a first-party ATS posting
   (`jobs.duplicate_of_aggregator`); the remainder is `ats_unmatched` and is **never** called
   exclusive, on the wire or on the page — the pass finding no pair is absence of evidence.
@@ -114,11 +123,31 @@ is false, because GA4 has no event-level dedup and both sending would count the 
 twice. Never send a client id the visitor did not give: it exists only after they accepted
 analytics, and refusing consent expires the `_ga` cookies (`web/src/lib/consent.ts`).
 
+## Purchase attribution
+
+A paid subscription checkout is reported to GA4 as `purchase` from the server, not the browser,
+so a buyer who closes the tab on the provider's page is counted. `POST /billing/checkout` reads
+the buyer's `_ga` / `_ga_<container>` cookies (`markGAIDs`) into the checkout session metadata
+(`ga_client_id`, `ga_session_id`, plus `checkout_plan`). When the webhook (or `cmd/billing-sync`)
+applies `checkout.session.completed` / `async_payment_succeeded`, `billing.Service` re-reads the
+session and, if it is a paid subscription with a client id, sends the event through
+`ga4mp.Client.Purchase` (`transaction_id` = the Checkout Session id). Best effort: a failure is
+logged and never fails or retries the payment. The browser keeps PostHog's `subscribe` and must
+not send GA a `purchase` (`POSTHOG_ONLY` in `web/src/lib/analytics.ts`). In-place plan changes
+(Pro to Ultra) open no Checkout Session and are not reported.
+
 An account created inside an OAuth client's sign-in (Claude, ChatGPT, Cursor over MCP) never
 loads the SPA, so the browser report never comes. Approving the consent screen
 (`OAuthAuthorizeSubmit`) records it instead, with `utm_medium = 'oauth_app'` and the client's
 https redirect host as `referrer_host`, and sends the GA4 `sign_up` from the visitor's own
 `_ga` cookies when they are present.
+
+Agent hosts open links without a referrer, so every page link back to this site that an agent
+surface hands out carries its own tag (the `/api/v1/go/<slug>` apply redirect does not: it
+leaves for the employer): the MCP tools' job and company pages
+(`utm_source=mcp&utm_medium=agent`, `internal/api/mcpapp/projector.go`) and the OJCP
+posting page (`utm_source=ojcp&utm_medium=agent`, `internal/api/ojcp/jobposting.go`).
+Without it such a visit lands in the untagged, referrer-less bucket with direct traffic.
 
 Source report — a LEFT JOIN, since accounts from before 0228, from mobile, or whose browser
 could not report have no row:

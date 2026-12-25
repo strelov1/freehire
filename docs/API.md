@@ -17,6 +17,7 @@ Base URL: `https://freehire.me/api/v1`
 - [External vs internal endpoints](#external-vs-internal-endpoints)
 - [Filtering jobs](#filtering-jobs)
 - [Onboarding](#onboarding)
+- [Job removal](#job-removal)
 - [Booking links](#booking-links)
 - [Availability](#availability)
 - [Catalogue export](#catalogue-export)
@@ -24,6 +25,7 @@ Base URL: `https://freehire.me/api/v1`
 - [Jobs](#jobs)
 - [Fit](#fit)
 - [Companies](#companies)
+- [Events](#events)
 - [Search](#search)
 - [Company feedback](#company-feedback)
 - [Auth](#auth)
@@ -56,7 +58,7 @@ Base URL: `https://freehire.me/api/v1`
 
 ## Base URL
 
-All endpoints are served under `https://freehire.me/api/v1`. The API is read-first and open: the job, search, facet, and company endpoints need no authentication and may be called cross-origin.
+All endpoints are served under `https://freehire.me/api/v1`. The API is read-first and open: the job, search, facet, and company endpoints need no authentication for personal and non-commercial use; a product needs an API plan (see API plans below). Browsers allow cross-origin reads only from freehire's own sites, so call the API from a server or a script.
 
 Authenticated endpoints accept either the browser session cookie (set by sign-in, same-origin) or a personal API key sent as a Bearer token — see the authentication model below. Keys are created in your account, at [freehire.me/my/integrations/api-keys](https://freehire.me/my/integrations/api-keys), not through this API.
 
@@ -74,11 +76,13 @@ Single items are wrapped as `{ "data": ... }`. Collections add pagination metada
 
 ## Pagination
 
-List and search endpoints page with `limit` (default 20, max 100) and `offset` (default 0). `meta.total` reports the total matching the current filters, so you can compute the number of pages.
+List and search endpoints page with `limit` (default 20, max 100, unless the endpoint's `limit` parameter says otherwise) and `offset` (default 0). On those, and on `GET /jobs/changes` and `GET /jobs/{slug}/similar`, a whole-number `limit` above the endpoint's maximum is lowered to it, an empty one is the default, and any other that is not a whole number of at least 1 is refused with 400; `meta.limit`, where the response has one, reports the page size used. `GET /jobs/{slug}/copies` follows the same rule with its own bounds (default 50, max 200); it is exceptional only in reporting, returning just `meta.total`, so the effective page size is not reported there. `GET /talent` instead serves its default for a `limit` it cannot use and names the parameter in `meta.ignored_params`. Other endpoints that take a `limit` but no `offset` can read it their own way: `GET /me/conversations/{id}/messages` serves its default, 50, for a `limit` below 1 or one that does not read, and has no `meta`.
 
-Pagination is bounded on **every** list endpoint: `offset + limit` may not exceed 10000, or 2000 on `GET /companies/{slug}/closed-jobs` (`pagination too deep` → 400). This is deep-paging protection, not a cap on the reported total — use filters to narrow rather than paging that far.
+When present, `meta.total` reports the total matching the current filters, so you can compute the number of pages — unless `meta.total_is_lower_bound` is `true`, as on signed-in `GET /jobs/search` requests that page by `sort=match` with `min_skill_match`: there the total is only a minimum, and computing the number of pages from it can stop you before the results end. `GET /companies/{slug}/closed-jobs` uses `meta.has_more` to indicate whether another page is available. `GET /me/buddies/similar` and `GET /moderation/conversation-reports` return only `limit` and `offset` in `meta`.
 
-The bound is a refusal rather than a clamp, deliberately: a clamped page would answer 200 carrying rows you did not ask for, and a client walking pages would loop over the same page forever without being able to tell. A 400 means "there is no such page", which is the truth.
+Deep paging is refused on the public list endpoints: `offset + limit` may not exceed 10000, or 2000 on `GET /companies/{slug}/closed-jobs` (`pagination too deep` → 400). This is deep-paging protection, not a cap on the reported total — use filters to narrow rather than paging that far. Lists of one signed-in user's own resources do not refuse it: notifications, tracking, the watchlist and the inbox clamp `limit` and `offset` instead, so a page that far out simply comes back empty.
+
+Where it applies, the bound is a refusal rather than a clamp, deliberately: a clamped page would answer 200 carrying rows you did not ask for, and a client walking pages would loop over the same page forever without being able to tell. A 400 means "there is no such page", which is the truth.
 
 ## Errors
 
@@ -94,12 +98,12 @@ Send a full-access key as `Authorization: Bearer <token>`, or use the OAuth acce
 | --- | --- | --- | --- | --- | --- | --- |
 | Guest | none | none | no | 300 per IP for ordinary reads (`/jobs/search`, `/jobs/{slug}` and the rest), plus a separate 300 per IP for `/agent/jobs/search` | 100 | free |
 | Free account | full-access key or OAuth (without one, the request is a guest's) | free sign-up | no | 300 per account, shared by ordinary reads and agent search | 100 | free |
-| API plan | full-access key or OAuth | any freehire account | yes, under the data licence | 1,200 per account, shared by ordinary reads and agent search; the original-link endpoints are counted apart, also at 1,200 | 100 | $29 / month ($39 from 1 December 2026) |
-| Data plan | full-access key or OAuth | any freehire account | yes, under the data licence | 6,000 per account on the original-link endpoints (`/data/jobs/search`, `/data/jobs/{slug}`), counted apart; the API plan's 1,200 everywhere else | 100 | $99 / month ($129 from 1 December 2026) |
+| API plan | full-access key or OAuth | any freehire account | yes, under the data licence | 1,200 per account, shared by ordinary reads and agent search; the original-link endpoints are counted apart, also at 1,200 | 100 | $39 / month, or $372 / year |
+| Data plan | full-access key or OAuth | any freehire account | yes, under the data licence | 6,000 per account on the original-link endpoints (`/data/jobs/search`, `/data/jobs/{slug}`), counted apart; the API plan's 1,200 everywhere else | 100 | $129 / month, or $1,236 / year |
 
-Pro and Ultra accounts (the AI job-search plans, which do not license the data) read at 800 and 1,000 requests per 60 seconds. Every tier gets the same filters, and no paid or free tier has a daily request cap. Prices are monthly, as of November 2026; [freehire.me/pricing](https://freehire.me/pricing) shows what is charged today.
+Pro and Ultra accounts (the AI job-search plans, which do not license the data) read at 800 and 1,000 requests per 60 seconds. Every tier gets the same filters, and no paid or free tier has a daily request cap. Prices are in US dollars; [freehire.me/pricing](https://freehire.me/pricing) shows what is charged today.
 
-Job reads do not carry the employer's own links: `url` is empty and `source_url` absent wherever `apply_url`, the freehire redirect to the same page, is set. The `/data/jobs` endpoints serve both to either paid API plan. The account shares one budget across its full-access API keys and OAuth connections, including public REST reads and agent search. A browser session cookie does not select the paid API rate.
+Job reads do not carry the employer's own links: `url` is empty and `source_url` absent wherever `apply_url`, the freehire redirect to the same page, is set. Adzuna postings keep both, for the attribution Adzuna requires: Adzuna's own page is `source_url` when present, otherwise `url`. The `/data/jobs` endpoints serve both to either paid API plan. The account shares one budget across its full-access API keys and OAuth connections, including public REST reads and agent search. A browser session cookie does not select the paid API rate.
 
 The limit counts HTTP requests, not returned listings or unique vacancies. A page containing 100 listings costs one request. Re-fetching the same page or vacancy costs another request, including when the data has not changed. There is no separate cooldown for refreshing a vacancy.
 
@@ -111,7 +115,7 @@ The gateway returns `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLim
 
 Freshness in one line: each posting is re-read on its source's crawl schedule (no fixed interval is promised), and a posting a complete crawl stops listing is closed after 48 hours unseen by default (some sources wait longer, up to 35 days, when the source itself keeps postings up that long).
 
-A posting is **open** until something closes it, and a closed posting carries `closed_at` and a `closed_reason`. Nothing is deleted. These are the closers, with the `closed_reason` each writes:
+A posting is **open** until something closes it. A closed posting carries `closed_at`, and its `closed` change in the change feed (`GET /jobs/changes`, below) carries the `closed_reason`; `GET /jobs/{slug}` does not return the reason. Nothing is deleted. These are the closers, with the `closed_reason` each writes:
 
 - The crawl no longer lists the posting: `unseen`. A crawl that ran incompletely, or whose board failed, closes nothing.
 - A source that streams removals reports the posting taken down: `feed_removed`.
@@ -119,6 +123,7 @@ A posting is **open** until something closes it, and a closed posting carries `c
 - A source with no close signal at all is closed by age (`expired`), and so is a posting whose application deadline has passed. The age rule is a guess, which is why the reason says so.
 - A board whose crawl has failed for a long time (`board_unreachable`, `board_gone`) or has listed nothing for a long time (`feed_empty`), or a board that was retired (`board_retired`).
 - An aggregator's copy of a posting whose employer's own board freehire already crawls closes in favour of that copy (`ats_covered`).
+- A post that only relays another site's vacancy (a Telegram post linking to an employer's ATS page) closes once the catalogue's own posting for that vacancy has been closed on evidence (`twin_closed`). This needs the link to name the posting's id on a platform freehire can read it from (Ashby, Lever, Greenhouse, SmartRecruiters, Teamtailor); when it does not, or the catalogue holds no such posting, the relay stays open until another closer (the age rule) reaches it.
 - A moderator (`moderated`), or the employer on a posting they published themselves (`employer_closed`).
 - The employer deleting a posting they published themselves (`employer_deleted`). Unlike every other closer this is final: the posting leaves every list and `GET /jobs/{slug}` answers 404. The row is kept for the applications that reference it.
 
@@ -207,17 +212,11 @@ This reference covers every endpoint a client can call from outside the browser:
 Except where noted below, these parameters apply to `GET /jobs/search` and `GET /jobs/facets`. Combine any of them with full-text `q`.
 
 - Pass multiple values as a comma-separated list to OR them: `skills=go,rust` matches either. Repeating the param (`skills=go&skills=rust`) also works.
-
 - Add `<param>_mode=and` to require all selected values: `skills=go,rust&skills_mode=and` matches both.
-
 - Add `<param>_exclude=<value>` to exclude matches: `company_type_exclude=outstaff` drops outstaff jobs.
-
 - Different facets are ANDed together; numeric and boolean filters are ANDed too. The geography facets are the one exception — see below.
-
 - Geography is a single OR group: `regions`, `countries`, `metros` and `cities` widen each other instead of narrowing. `regions=eu&countries=IT` means "in Europe **or** in Italy", so it returns everything `regions=eu` alone would. To search one country, drop the region: `countries=IT`. The four name a single concept — *where* — so picking two places reads as "either", which is what makes `regions=eu&countries=BR` ("Europe or Brazil") useful. There is no AND to switch on: `_mode=and` does not apply to geography.
-
 - Use `regions=none` to match jobs with no resolved geography (an empty region set); it ORs with real region values and supports `_exclude` like any region.
-
 - A param no filter reads is ignored rather than refused — so old links and saved searches keep working — and comes back in `meta.ignored_params`, with `did_you_mean` when it is only the singular of a real facet. Check it: a dropped filter otherwise looks like a genuinely broad result. At most 10 are listed per response. The same report rides on `/jobs/facets`, `/market/coverage` and `/companies`, which answer `{"data": ...}` and grow a `meta` block only when there is something to warn about. `/companies` filters on its own vocabulary, so a jobs facet sent there is reported as ignored.
 
 ### Facets
@@ -225,135 +224,76 @@ Except where noted below, these parameters apply to `GET /jobs/search` and `GET 
 Every facet below supports repeat-OR, `_mode=and`, and `_exclude` as described above.
 
 | Param | Filter | Values |
-
 | --- | --- | --- |
-
-| `collections` | Collection | yc, techstars, a16z-portfolio, a16z-speedrun, sequoia, accel, greylock, usv, bond, lightspeed, index-ventures, softbank-vision-fund, founders-fund, european, ai, mag7, bigtech, unicorn, fortune500, eastern-roots, indian-roots, ai-native, uk-skilled-worker-sponsor, nl-recognised-sponsor, us-h1b-sponsor, ca-lmia-employer, ie-permit-employer, dk-fast-track-company |
-
+| `collections` | Collection | yc, techstars, a16z-portfolio, a16z-speedrun, sequoia, accel, greylock, usv, bond, lightspeed, index-ventures, softbank-vision-fund, founders-fund, european, ai, mag7, bigtech, unicorn, fortune500, eastern-roots, indian-roots, ai-native, talent-networks, uk-skilled-worker-sponsor, nl-recognised-sponsor, us-h1b-sponsor, ca-lmia-employer, ie-permit-employer, dk-fast-track-company |
 | `regions` | Region | global, north_america, latam, eu, uk, mena, africa, apac, cis, none |
-
 | `work_mode` | Work format | remote, hybrid, onsite |
-
-| `category` | Specialization | software_engineering, backend, frontend, fullstack, mobile, devops, sre, network_engineering, system_administration, telecommunications_engineering, it_support, data_engineering, data_science, data_analytics, ml_ai, ai_engineering, qa, security, hardware, embedded, blockchain, architecture, design, creative, engineering_design, industrial_engineering, occupational_safety, product, project_management, healthcare, skilled_trades, retail, hospitality, logistics, education, personal_services, administration, social_services, science, manufacturing, public_safety, marketing, sales, support, business_analysis, solutions_engineering, developer_relations, technical_writing, recruiting, hr, finance, legal, operations, customer_success, other. The retired value management is still accepted and answered as role_type=people_manager |
-
+| `category` | Specialization | software_engineering, backend, frontend, fullstack, mobile, devops, sre, network_engineering, system_administration, telecommunications_engineering, it_support, data_engineering, data_science, data_analytics, ml_ai, ai_engineering, qa, security, hardware, embedded, blockchain, architecture, design, creative, engineering_design, industrial_engineering, occupational_safety, product, project_management, healthcare, skilled_trades, retail, hospitality, logistics, education, personal_services, administration, social_services, science, manufacturing, public_safety, marketing, sales, support, business_analysis, solutions_engineering, developer_relations, technical_writing, recruiting, hr, finance, legal, operations, customer_success, learning_development, instructional_design, digital_learning, learning_strategy, other. The retired value management is still accepted and answered as role_type=people_manager |
 | `ai_archetype` | AI Specialization | rag_app_builder, agent_builder, cloud_ml_platform_engineer, ml_trainer_researcher, fullstack_ai_engineer, devops_infra_engineer |
-
 | `seniority` | Seniority | intern, junior, middle, senior, lead, staff, principal, c_level |
-
 | `role_type` | Role type | people_manager — the title names a people-management role. One value only: carrying nothing means no management marker was found, NOT that the posting is individual-contributor work, so role_type_exclude means "no marker", not "IC" |
-
 | `skills` | Skills | Open vocabulary — call /jobs/facets for live values |
-
 | `domains` | Industry | fintech, crypto, ecommerce, gambling, gamedev, media, travel, healthcare, edtech, govtech, devtools, cybersecurity, ai, hrtech, adtech, proptech, logistics, mobility, climatetech, other |
-
 | `company_type` | Company type | product, startup, outsource, outstaff, agency, inhouse, government |
-
 | `countries` | Countries | Open vocabulary — call /jobs/facets for live values |
-
 | `cities` | City | Open vocabulary — call /jobs/facets for live values. Recognized dictionary aliases such as München and Köln resolve to their canonical city names. |
-
 | `metros` | Metro area | Open vocabulary — call /jobs/facets for live values |
-
 | `relocation` | Relocation | not_supported, supported, required |
-
-| `employment_type` | Employment | full_time, part_time, contract, internship, fellowship |
-
+| `employment_type` | Employment | full_time, part_time, contract, internship, fellowship, freelance |
 | `engagement` | Contract terms | ir35_outside, ir35_inside, w2, 1099, c2c, contract_to_hire, b2b, uop, umowa_zlecenie, umowa_o_dzielo, clt, pj, tk, gph, samozanyaty, ip, freiberuflich, arbeitnehmerueberlassung, zzp, auto_entrepreneur, portage_salarial, autonomo, monotributo — employee or own business, in each market's own term (UK IR35, US W-2/1099/C2C, Polish B2B and umowy, Brazilian CLT/PJ, Russian ТК/ГПХ/самозанятость/ИП, German, Dutch, French, Spanish and Argentine freelance statuses), as the title, the description or a source's own contract-type field states it; a posting offering several carries each, one that does not say carries none. Separate from employment_type |
-
 | `english_level` | English | none, a1, a2, b1, b2, c1, c2, native |
-
 | `posting_language` | Job language | Open vocabulary — call /jobs/facets for live values |
-
 | `reality` | Posting reality | fresh, stale, likely-evergreen |
-
 | `salary_currency` | Currency | USD, EUR, GBP, RUB |
-
 | `perks` | Perks mentioned | generous_pto, four_day_week, 401k_match, parental_leave, retirement_plan, tuition_reimbursement, unlimited_pto, health_insurance, mental_health, learning_budget, home_office_stipend, sabbatical, sign_on_bonus — matched from the description; a posting without one does not mention it, which is not the same as not offering it |
-
 | `equity` | Equity | salary_and_equity, equity_only, not_stated — not_stated means none was read, not that the job offers no equity |
-
 | `company_slug` | Company | Open vocabulary — call /jobs/facets for live values |
-
 | `source_type` | Source type | ats, company, aggregator, social |
-
 | `clearance_levels` | Clearance level | none, confidential, secret, top_secret, ts_sci, public_trust, interim, other. none = no detected clearance requirement (the same postings as requires_clearance=false); other = a non-US scheme (UK SC/DV, AU NV1, NATO) or a clearance stated with no level; interim is stated beside a level, not instead of one |
-
 | `source` | Source | Open vocabulary — call /jobs/facets for live values |
-
 | `company_size` | Company size | 1-10, 11-50, 51-200, 201-500, 501-1000, 1000+ |
-
 | `education_level` | Education level | none, bachelor, master, phd |
-
 | `salary_period` | Salary period | year, month, day, hour |
-
 | `is_tech` | Technical role | tech, non_tech |
 
 ### Numeric & boolean filters
 
 | Param | Filter | Values |
-
 | --- | --- | --- |
-
 | `visa_sponsorship` | Visa sponsorship | true, false |
-
 | `requires_clearance` | Security clearance required | true, false |
-
 | `via_recruiter` | Posting says a recruiter publishes it for a client | true — the description says so; false — every posting not marked, including recruiter posts that never say so |
-
 | `former_employers` | Hiring again: companies you have worked at and left | true — signed in only, read from your experience bank; a name that does not resolve to exactly one company is left out. Anonymous, it is reported in meta.ignored_params. `/jobs/facets` never applies this filter, so its counts ignore it even for signed-in callers |
-
 | `watchlist` | Your watchlist: companies you follow | true — signed in only; an empty watchlist matches nothing. Anonymous, it is reported in meta.ignored_params. Kept in a saved search, so `watchlist=true` is the alert for new postings at the companies you follow. `/jobs/facets` never applies this filter, so its counts ignore it |
-
 | `new_hiring` | Just started hiring: companies that began hiring this month | true — companies with nothing open for the 90 days before the last 30 that then posted, recomputed daily (the companies `/insights/companies?sort=new` lists, without its `min_open` floor); empty until the first daily run. Not applied by alerts or by `/jobs/facets`, so its counts ignore it |
-
 | `salary_min` | Minimum salary | integer — jobs whose minimum salary is at least this (pair with salary_currency) |
-
 | `salary_max` | Maximum salary | integer — jobs whose maximum salary is at most this (pair with salary_currency) |
-
 | `experience_years_min` | Minimum experience | integer — jobs requiring at least this many years |
-
 | `experience_years_max` | Maximum experience | integer — jobs requiring at most this many years, the same figure experience_years_min bounds from below. Use 0 for jobs stating no prior experience is required. Either bound excludes jobs that state no requirement at all, unless experience_include_unspecified is set |
-
 | `experience_include_unspecified` | Include unstated experience | true — with either experience bound, also keep the jobs that state no experience requirement (most of the catalogue). Has no effect without a bound |
-
 | `experience_only_seniority_unspecified` | Experience only without a level | true — apply either experience bound only to the jobs that carry no seniority level; a job with a level passes the bound whatever it states. With seniority and seniority_include_unspecified this reads "one of these levels, or no level and within the bound". Has no effect without a bound |
-
 | `seniority_include_unspecified` | Include unstated seniority | true — with seniority, also keep the jobs that carry no seniority level (most of the catalogue). Has no effect without an included seniority |
-
 | `posted_within_days` | Posted within | integer — jobs whose SOURCE states a posting date in the last N days. Some boards restate that date on every crawl, so a job open for months can satisfy a narrow bound here; open_within_days is the one that cannot be rewritten from outside |
-
 | `open_within_days` | Open within | integer — jobs first recorded by freehire in the last N days, i.e. how long the posting has been in the catalogue regardless of the date its source states. Independent of posted_within_days; both may be set and they narrow together |
-
 | `apply_questions_max` | Application questions | integer ≥ 0 — jobs whose application form requires at most N questions beyond name, contact details and CV (3 = the "short form" filter). Jobs with no form freehire could read are excluded: unknown is not short |
-
+| `hours_per_week_min` | Weekly hours, from | integer ≥ 0 — jobs whose stated weekly hours reach at least this many: the range a job states ("10-20 hours per week", "up to 30", "20+") only has to overlap the one you ask for, so hours_per_week_min=10&hours_per_week_max=20 keeps a 15-25 hour job. A decimal figure is widened to the whole hours around it ("37.5 hours" reads as 37-38, so hours_per_week_min=38 keeps it). Jobs that state no weekly figure are excluded; "part-time" alone is not a figure |
+| `hours_per_week_max` | Weekly hours, up to | integer ≥ 0 — jobs whose stated weekly hours start at or below this many (overlap, as hours_per_week_min); hours_per_week_max=30 keeps 20-hour and "up to 40 hours" jobs and drops 40-hour ones. A value below hours_per_week_min asks for an empty range and matches nothing. Jobs that state no weekly figure are excluded |
 | `auto_apply_available` | Auto-apply can attempt it | true — only postings whose ATS freehire auto-apply can currently attempt to fill and submit for; a provider-eligibility signal, never a guarantee the submission succeeds |
-
 | `work_mode_remote_anywhere` | Remote from anywhere, other modes at home | true — with `remote` and a physical work_mode both selected and a geography facet set, reads "remote anywhere, OR hybrid/onsite within the geography" instead of ANDing them. Otherwise, or with work_mode_mode=and, it changes nothing |
-
 | `work_mode_remote_regions` | Remote arm: regions | Region values, as regions — bound the remote arm of work_mode_remote_anywhere. Read only while it is in force |
-
 | `work_mode_remote_countries` | Remote arm: countries | ISO 3166-1 alpha-2 codes, as countries — bound the remote arm of work_mode_remote_anywhere, ORed with work_mode_remote_regions. Read only while it is in force |
-
 | `countries_only` | Hide remote jobs open to many countries | true — drops postings open to more than one country unless they are hybrid or onsite, so a worldwide remote role that merely lists the selected country among many disappears while offices in several countries stay. Read only beside an included `countries` value; alone it changes nothing |
 
 ### Recipes
 
 - **Senior Go, remote, in the CIS region** — `q=go&seniority=senior&work_mode=remote&regions=cis`
-
 - **Backend roles, freshest first, in Germany** — `category=backend&countries=DE&sort=posted_at&order=desc`
-
 - **One country only — no region param, or it widens back out** — `countries=IT&employment_type=contract`
-
 - **Must use both Go and Rust** — `skills=go,rust&skills_mode=and`
-
 - **Exclude outstaff companies** — `company_type_exclude=outstaff`
-
 - **At least $100k, with visa sponsorship** — `salary_currency=USD&salary_min=100000&visa_sponsorship=true`
-
 - **Excluding jobs that need a security clearance** — `clearance_levels=none`
-
 - **Jobs stating Secret or Top Secret clearance** — `clearance_levels=secret,top_secret`
-
 - **Only jobs that need a security clearance** — `requires_clearance=true`
 
 ## Onboarding
@@ -375,6 +315,28 @@ visitor who has no account and so no stored profile. Answers the top ten.
 
 ```bash
 curl -X POST "https://freehire.me/api/v1/onboarding/matches" -H 'Content-Type: application/json' -d '{"skills":["go","kubernetes","postgresql"],"query":"work_mode=remote&category=backend&posted_within_days=7"}'
+```
+
+## Job removal
+
+### `POST /job-removals`
+
+**Auth:** Public
+
+Start a paid job posting removal.
+
+Returns a Stripe Checkout URL that pays for removing one job posting. Once paid, the posting
+answers 404 and leaves search for good. 404 for a reference that names no listed public
+posting, or when payments are not configured; 429 past ten tries a minute from one address.
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `job` | string | yes | The posting's freehire URL (`https://freehire.me/jobs/<slug>`) or its slug. |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/job-removals" -H 'Content-Type: application/json' -d '{"job":"https://freehire.me/jobs/senior-go-engineer-acme-bwbio6jg"}'
 ```
 
 ## Booking links
@@ -403,6 +365,31 @@ Book one of a link's slots. A taken or no longer offered slot is 409 `slot_unava
 
 ```bash
 curl -X POST "https://freehire.me/api/v1/booking/<token>/bookings" -H 'Content-Type: application/json' -d '{"starts_at":"2026-12-01T09:00:00Z","name":"Jane Recruiter","email":"jane@example.com"}'
+```
+
+### `POST /booking/{token}/bookings/{bookingId}/cancel`
+
+**Auth:** Public
+
+Cancel a booking through its link, with the manage token from the confirmation.
+
+A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404 when the link does not resolve, or the booking is not this link's, already cancelled or already begun.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `token` | string | yes |  |
+| `bookingId` | integer (int64) | yes |  |
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `manage_token` | string | yes | The manage token the confirmation email's cancellation link carries. |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/booking/<token>/bookings/<bookingId>/cancel" -H 'Content-Type: application/json' -d '{"manage_token":"q7Xf2LmN9pR4sT8vW1yZ3aB6cD0eG5hJ"}'
 ```
 
 ### `GET /booking/{token}/slots`
@@ -869,7 +856,9 @@ Other open postings in the same role cluster (per-city duplicates).
 The per-city openings folded under one canonical card by content-dedup — each keeps its
 own `location` and `apply_url` so a seeker picks their city. The anchor job itself is
 included. `meta.total` is the whole cluster size, so it stays accurate when the list is
-a capped page.
+a capped page. A cluster of more than 1000 openings is read only that far: the answer then
+carries `meta.total_capped: true`, `meta.total` is a lower bound, and the list holds the
+openings that were read, ordered by location, not the first of the whole cluster.
 
 **Path parameters**
 
@@ -1632,6 +1621,90 @@ curl "https://freehire.me/api/v1/companies/<slug>/hiring"
 }
 ```
 
+## Events
+
+Public reads of upcoming hackathons, conferences, CTFs and programming contests, crawled from public event platforms. Separate from jobs: an event has dates, a format and prizes, and its page keeps answering after it ends.
+
+### `GET /events`
+
+**Auth:** Public
+
+List upcoming tech events: hackathons, conferences, CTFs, contests.
+
+Upcoming and running hackathons, conferences, CTFs and programming contests, crawled from
+public event platforms several times a day. The same event listed on two platforms appears
+once. Soonest first; `sort=deadline` orders by the nearest registration or CFP close still
+ahead. Repeat a facet param to OR its values (`kind=hackathon&kind=ctf`).
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | string | no | Words to match in the title, organizer, themes and summary. (e.g. `ai`) |
+| `kind` | string | no | `hackathon`, `conference`, `ctf`, `contest` or `competition`; repeatable. |
+| `format` | string | no | `online`, `in_person` or `hybrid`; repeatable. |
+| `country` | string | no | Lowercase ISO alpha-2 country of the venue; repeatable. (e.g. `de`) |
+| `theme` | string | no | A theme as the source names it; repeatable. (e.g. `Machine Learning/AI`) |
+| `open_cfp` | string | no | `true` keeps only conferences whose call for papers is still open. |
+| `sort` | string | no | `start` (default) or `deadline`. |
+| `limit` | string | no | Page size, 1–100. (e.g. `20`) |
+| `offset` | string | no | Rows to skip. (e.g. `0`) |
+
+```bash
+curl "https://freehire.me/api/v1/events"
+```
+
+```json
+{
+  "data": [
+    {
+      "slug": "hack-canada-2027-1a2b3c4d",
+      "kind": "hackathon",
+      "title": "Hack Canada 2027",
+      "url": "https://hackcanada.org",
+      "source": "mlh",
+      "starts_at": "2027-01-08T22:00:00Z",
+      "ends_at": "2027-01-10T22:00:00Z",
+      "format": "in_person",
+      "location": "Toronto, Ontario",
+      "city": "Toronto",
+      "country": "ca",
+      "registration_ends_at": null,
+      "cfp_ends_at": null,
+      "prize_usd": null,
+      "themes": [
+        "Hardware"
+      ],
+      "participants": null,
+      "closed_at": null
+    }
+  ],
+  "meta": {
+    "total": 1,
+    "limit": 20,
+    "offset": 0
+  }
+}
+```
+
+### `GET /events/{slug}`
+
+**Auth:** Public
+
+Get one tech event.
+
+One event by slug, also after it is over (`closed_at` is then set). `404` when unknown.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `slug` | string | yes |  |
+
+```bash
+curl "https://freehire.me/api/v1/events/<slug>"
+```
+
 ## Search
 
 Full-text job search with the shared filter vocabulary, facet counts, similar jobs and the reference data behind search.
@@ -1686,6 +1759,37 @@ curl "https://freehire.me/api/v1/agent/jobs/search"
     "total": 137,
     "limit": 20,
     "offset": 0
+  }
+}
+```
+
+### `GET /dictionary/title`
+
+**Auth:** Public
+
+Read the specialization and level a job title names.
+
+Reads a job title with the dictionary that files postings: `Senior Product Manager` is
+the `product` specialization at the `senior` level. Either field is absent when the
+title does not name it; the dictionary never guesses. Runs no search and no model, so it
+answers per keystroke. A blank `q` answers with neither field; a `q` over 200 characters
+is a 400.
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | string | no | The job title as typed. (e.g. `Senior Product Manager`) |
+
+```bash
+curl "https://freehire.me/api/v1/dictionary/title"
+```
+
+```json
+{
+  "data": {
+    "category": "product",
+    "seniority": "senior"
   }
 }
 ```
@@ -1843,7 +1947,7 @@ empty list when location or specialization is unknown or no visible matches rema
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
-| `limit` | string | no | Max similar jobs. (e.g. `10`) |
+| `limit` | string | no | Max similar jobs, 1–20 (default 6). (e.g. `10`) |
 
 ```bash
 curl "https://freehire.me/api/v1/jobs/<slug>/similar"
@@ -1912,7 +2016,7 @@ Signed-in users leave a 1–5 star rating plus category and text about a company
 
 List a company's feedback, newest first.
 
-Newest first. A page param that does not read falls back to its default.
+Newest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0.
 
 **Path parameters**
 
@@ -1955,6 +2059,26 @@ curl "https://freehire.me/api/v1/companies/<slug>/feedback"
 ## Auth
 
 Register/login set the session cookie and return the user. Logout clears it. `me` resolves the caller (cookie or API key). OAuth sign-in is a redirect flow.
+
+### `POST /auth/code/request`
+
+**Auth:** Public
+
+Mail a passwordless sign-in code.
+
+Mails a six-digit sign-in code to the address. The same code and the same answer whether
+or not the address has an account — spending it at `POST /auth/code/verify` signs in or
+creates the account. `429` inside the per-address resend cooldown or over its hourly cap.
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | string | no | The address to mail the sign-in code to. (e.g. `me@example.com`) |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/auth/code/request" -H 'Content-Type: application/json' -d '{"email":"me@example.com"}'
+```
 
 ### `GET /auth/me`
 
@@ -2172,6 +2296,37 @@ curl -X POST "https://freehire.me/api/v1/auth/oauth/exchange"
     "id": 1,
     "email": "me@example.com",
     "role": "user"
+  }
+}
+```
+
+### `POST /auth/code/verify`
+
+**Auth:** Public
+
+Sign in or sign up with a mailed code and start a session.
+
+Spends the code mailed by `POST /auth/code/request`. Signs into the account holding the address, or creates a passwordless, verified one (`201`). A wrong, used or unknown code is `400` whether or not the address has an account; an expired one is `400` asking for a new code; a suspended account is `403`.
+
+**Body**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | string | yes | The address the code was mailed to. |
+| `code` | string | yes | The mailed six-digit code. |
+| `timezone` | string | no | Browser IANA timezone, used only when the code creates the account. |
+
+```bash
+curl -X POST "https://freehire.me/api/v1/auth/code/verify" -H 'Content-Type: application/json' -d '{"email":"me@example.com","code":"123456"}'
+```
+
+```json
+{
+  "data": {
+    "id": 1,
+    "email": "me@example.com",
+    "role": "user",
+    "email_verified": true
   }
 }
 ```
@@ -2705,7 +2860,8 @@ what a list row draws: slug, title, company, closed_at, the stated facets, skill
 collections, posted_at, and a `blurb` already cut to length. It does NOT carry the
 description; the full job view is on `GET /me/tracking/:slug`. `meta.counts` gives the
 per-filter totals for tab badges. Closed jobs stay listed so your history never
-shrinks.
+shrinks. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+refused with 400. An `offset` that does not read is 0.
 
 **Query parameters**
 
@@ -2713,7 +2869,7 @@ shrinks.
 | --- | --- | --- | --- |
 | `filter` | string | no | Subset to return: `all`, `viewed`, `saved`, `applied`, or `board` (default `all`; an unknown value is a 400). (e.g. `applied`) |
 | `compact` | string | no |  |
-| `limit` | string | no | Page size, 1–100. (e.g. `20`) |
+| `limit` | string | no | Page size, 1–500. (e.g. `20`) |
 | `offset` | string | no | Rows to skip. (e.g. `0`) |
 
 ```bash
@@ -3681,6 +3837,81 @@ curl -X POST "https://freehire.me/api/v1/market/coverage" -H "Authorization: Bea
 }
 ```
 
+### `GET /me/profile/ats-report`
+
+**Auth:** Session or API key
+
+CV ATS-readiness report (deterministic + any cached LLM review).
+
+Scores your stored CV’s structure and its keyword match against the selected role.
+`has_cv` is false when no CV is stored; no profile is a `404`; `503` when search is
+unavailable.
+
+```bash
+curl "https://freehire.me/api/v1/me/profile/ats-report" -H "Authorization: Bearer $FREEHIRE_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "has_cv": true,
+    "report": {
+      "overall": 78,
+      "potential": 90,
+      "categories": [
+        {
+          "id": "structure",
+          "label": "Structure",
+          "score": 18,
+          "max": 20,
+          "items": [
+            {
+              "...": "..."
+            }
+          ]
+        }
+      ],
+      "strong_keywords": [
+        "go",
+        "postgresql"
+      ],
+      "recommended_keywords": [
+        "kubernetes"
+      ],
+      "reviewed": false
+    }
+  }
+}
+```
+
+### `POST /me/profile/ats-report`
+
+**Auth:** Session or API key
+
+Run the optional LLM qualitative ATS review and cache it.
+
+Runs the LLM review over your stored CV and folds it into the report
+(`reviewed: true`). Needs a paid plan (`402` otherwise); it draws on no daily
+allowance. Best-effort: an unconfigured or failing LLM returns the deterministic
+report (200).
+
+```bash
+curl -X POST "https://freehire.me/api/v1/me/profile/ats-report" -H "Authorization: Bearer $FREEHIRE_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "has_cv": true,
+    "report": {
+      "overall": 78,
+      "reviewed": true,
+      "...": "..."
+    }
+  }
+}
+```
+
 ## Account
 
 ### `GET /me/agent-permissions`
@@ -3730,6 +3961,7 @@ curl "https://freehire.me/api/v1/me/profile" -H "Authorization: Bearer $FREEHIRE
     "excluded_sources": [],
     "job_languages": [],
     "excluded_companies": [],
+    "titles": [],
     "location_preferences": {
       "work_modes": [
         "remote"
@@ -3746,6 +3978,150 @@ curl "https://freehire.me/api/v1/me/profile" -H "Authorization: Bearer $FREEHIRE
     "cv": null,
     "created_at": "2026-06-19T10:00:00Z",
     "updated_at": "2026-06-19T10:00:00Z"
+  }
+}
+```
+
+### `GET /me/profile/export`
+
+**Auth:** Session or API key
+
+Export your profile and experience bank as JSON.
+
+The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep
+or to load back with `POST /me/profile/import`. Save the value of `data` as the import
+document. Three sections:
+
+- `profile`: the job-search preferences (specializations, skills, seniorities, excluded
+skills, sources and companies, job languages, followed titles, location preferences).
+- `about`: the profile text: headline, summary, total years, languages, certifications,
+education.
+- `experience`: the experience bank: `employments` (each with its `achievements`) and
+`unplaced` achievements. Every achievement carries its `provenance`.
+
+`profile` and `about` are left out when there is nothing in them; `experience` is present
+whenever it is asked for, empty lists included. In `about`, a field the user cleared on
+purpose comes as `""` or `[]`, so loading the document restores the clear. Unset text and
+total years are omitted, and unset lists are `null`. Contacts (name, email, phone, links)
+are never exported. `400` for an unknown section.
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sections` | string | no | Comma-separated sections to export: `profile`, `about`, `experience`. Default: all three. |
+
+```bash
+curl "https://freehire.me/api/v1/me/profile/export" -H "Authorization: Bearer $FREEHIRE_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "format": "freehire.profile",
+    "version": 1,
+    "exported_at": "2026-12-09T10:00:00Z",
+    "profile": {
+      "specializations": [
+        "backend"
+      ],
+      "skills": [
+        "go",
+        "postgresql"
+      ],
+      "seniorities": [
+        "senior"
+      ],
+      "excluded_skills": [],
+      "excluded_sources": [],
+      "excluded_companies": [],
+      "titles": [],
+      "job_languages": [
+        "en"
+      ],
+      "location_preferences": {
+        "work_modes": [
+          "remote"
+        ]
+      }
+    },
+    "experience": {
+      "employments": [
+        {
+          "kind": "job",
+          "company": "Acme",
+          "role": "Senior Backend Engineer",
+          "start": {
+            "year": 2023,
+            "month": 2
+          },
+          "current": true,
+          "achievements": [
+            {
+              "claim": "Cut p99 checkout latency by 40%",
+              "metrics": [
+                "40%"
+              ],
+              "skills": [
+                "go"
+              ],
+              "provenance": "cv_import"
+            }
+          ]
+        }
+      ],
+      "unplaced": []
+    }
+  }
+}
+```
+
+### `POST /me/profile/import`
+
+**Auth:** Session or API key
+
+Import a profile and experience bank from JSON, whole or in parts.
+
+Send the export response's `data` object as the request body. You can send any subset of
+the three sections and any subset of the places and achievements. If you provide a
+`version`, it must be `1`.
+
+- `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a
+list); a field left out, or `null`, is kept. `location_preferences: null` clears it.
+Skills the skill dictionary does not know are not saved and come back in
+`not_in_dictionary`.
+- `experience` is additive: a place matches an existing one on company and role (only its
+blank fields are filled). Achievement matching ignores case, punctuation and whitespace.
+Matched achievements are skipped, and nothing is deleted. A large bank can be sent in several calls, and
+repeating a call changes nothing. From the user's own session an achievement's
+`provenance` can only lower its standing: one marked `agent_inferred` (or with an unknown
+label) stays out of CVs until confirmed, any other is recorded as `manual`. Through an API
+key every imported achievement is recorded as `agent_inferred`.
+- `experience` is applied first, so a `profile.skills` list sent in the same call is the
+one that stays (new achievements otherwise add their skills to the profile).
+
+Each section is applied on its own; `imported` lists those that landed and `failed` the
+reason for any that failed. If an experience or preferences write fails after applying some
+changes, those changes stay and the report identifies the failed section. The experience
+report also includes the counts. `400` for a malformed document, `413` past 300 places or
+3000 achievements in one call.
+
+```bash
+curl -X POST "https://freehire.me/api/v1/me/profile/import" -H "Authorization: Bearer $FREEHIRE_API_KEY" -H 'Content-Type: application/json' -d '{"experience":{"employments":[{"kind":"job","company":"Acme","role":"Senior Backend Engineer","achievements":[{"claim":"Cut p99 checkout latency by 40%"}]}]}}'
+```
+
+```json
+{
+  "data": {
+    "imported": [
+      "experience"
+    ],
+    "experience": {
+      "employments_created": 1,
+      "employments_matched": 0,
+      "achievements_created": 1,
+      "achievements_skipped": 0
+    }
   }
 }
 ```
@@ -3925,7 +4301,7 @@ curl "https://freehire.me/api/v1/stats/catalog-history"
 How much of the catalogue carries a semantic embedding, and how fast the rest is going.
 
 Backs the public /semantic-search page. `eligible` and `snapshot_covered` come from a
-snapshot `cmd/rollup-stats` measures every few hours (the count is too slow for a
+snapshot `cmd/rollup-stats` measures once a day (the count is too slow for a
 request); `queued` is the embedding queue, sampled every 15 seconds, and `covered` is
 `snapshot_covered` plus how much the queue has drained since that snapshot — not
 `eligible − queued`, since the queue also carries closed postings waiting to be
@@ -5806,7 +6182,8 @@ List your mail, newest first, excluding deleted.
 `?body=1` returns each message's readable text inline and marks nothing read — that is
 the agent read path, so sweeping a backlog never zeroes the owner's unread count
 (`GET /me/emails/{id}` does mark read). Pages carrying bodies are capped at 50. An
-unknown `source`, `status` or `link` value is a 400, never a silently empty page.
+unknown `source`, `status` or `link` value is a 400, never a silently empty page. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+refused with 400. An `offset` that does not read is 0.
 
 **Query parameters**
 
@@ -6229,28 +6606,6 @@ curl "https://freehire.me/api/v1/me/auto-apply" -H "Authorization: Bearer $FREEH
     "attempts": []
   }
 }
-```
-
-### `POST /me/auto-apply/{queueId}/review`
-
-**Auth:** Session or API key
-
-Records the approve or decline decision for a tailored queue entry.
-
-**Path parameters**
-
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `queueId` | string | yes |  |
-
-**Body**
-
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `decision` | string | no | `approved` or `declined`. |
-
-```bash
-curl -X POST "https://freehire.me/api/v1/me/auto-apply/<queueId>/review" -H "Authorization: Bearer $FREEHIRE_API_KEY"
 ```
 
 ## Autofill

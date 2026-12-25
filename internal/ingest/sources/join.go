@@ -163,7 +163,8 @@ func markdownToHTML(md string) string {
 	return b.String()
 }
 
-const joinGraphQLURL = "https://join.com/candidate-api/graphql"
+// JoinGraphQLURL is the public candidate API the adapter and the harvest prober both read.
+const JoinGraphQLURL = "https://join.com/candidate-api/graphql"
 const joinListQuery = `query PublicJobsList($input: PublicJobsQueryInput!) {
  publicJobs(input: $input) {
  items { id idParam title createdAt workplaceType city { cityName countryName } }
@@ -181,7 +182,7 @@ func (j join) query(ctx context.Context, query string, input any, result any) er
 			Message string `json:"message"`
 		} `json:"errors"`
 	}
-	err := j.http.PostJSON(ctx, joinGraphQLURL, map[string]any{"query": query, "variables": map[string]any{"input": input}}, &response)
+	err := j.http.PostJSON(ctx, JoinGraphQLURL, map[string]any{"query": query, "variables": map[string]any{"input": input}}, &response)
 	if err != nil {
 		return err
 	}

@@ -52,9 +52,9 @@ func (r *QueriesRepository) CreateOffer(ctx context.Context, in OfferInput) (Off
 
 // DecideOffer applies a moderator decision, mapping the no-row update (offer absent or
 // already decided) to ErrOfferNotPending.
-func (r *QueriesRepository) DecideOffer(ctx context.Context, offerID uuid.UUID, moderatorID int64, status string) (Offer, error) {
+func (r *QueriesRepository) DecideOffer(ctx context.Context, offerID uuid.UUID, moderatorID int64, status OfferStatus) (Offer, error) {
 	row, err := r.q.DecideReferralOffer(ctx, db.DecideReferralOfferParams{
-		ID: offerID, Status: status, DecidedBy: int8Val(moderatorID),
+		ID: offerID, Status: string(status), DecidedBy: int8Val(moderatorID),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Offer{}, ErrOfferNotPending
@@ -175,7 +175,7 @@ func (r *QueriesRepository) CreateRequest(ctx context.Context, in RequestInput) 
 		SeekerUserID:    in.SeekerUserID,
 		CompanySlug:     in.CompanySlug,
 		JobID:           int8Ptr(in.JobID),
-		CvKind:          in.CVKind,
+		CvKind:          string(in.CVKind),
 		CvID:            in.CVID,
 		LinkedinUrl:     in.LinkedInURL,
 		ContactTelegram: pgconv.Text(in.ContactTelegram),
@@ -205,9 +205,9 @@ func (r *QueriesRepository) GetRequest(ctx context.Context, id uuid.UUID) (Reque
 
 // ResolveRequest applies a referrer's mark, mapping the no-row update (already resolved) to
 // ErrRequestNotOpen.
-func (r *QueriesRepository) ResolveRequest(ctx context.Context, id uuid.UUID, actorID int64, status string) (Request, error) {
+func (r *QueriesRepository) ResolveRequest(ctx context.Context, id uuid.UUID, actorID int64, status RequestStatus) (Request, error) {
 	row, err := r.q.ResolveReferralRequest(ctx, db.ResolveReferralRequestParams{
-		ID: id, Status: status, ActedBy: int8Val(actorID),
+		ID: id, Status: string(status), ActedBy: int8Val(actorID),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Request{}, ErrRequestNotOpen
@@ -262,7 +262,7 @@ func offerFromRow(row db.ReferralOffer) Offer {
 		CompanySlug: row.CompanySlug,
 		LinkedInURL: row.LinkedinUrl,
 		ProofKey:    row.ProofObjectKey,
-		Status:      row.Status,
+		Status:      OfferStatus(row.Status),
 		DecidedBy:   int64PtrFrom(row.DecidedBy),
 		DecidedAt:   pgconv.TimePtr(row.DecidedAt),
 		CreatedAt:   pgconv.TimePtr(row.CreatedAt),
@@ -275,13 +275,13 @@ func requestFromRow(row db.ReferralRequest) Request {
 		SeekerUserID:    row.SeekerUserID,
 		CompanySlug:     row.CompanySlug,
 		JobID:           int64PtrFrom(row.JobID),
-		CVKind:          row.CvKind,
+		CVKind:          CVKind(row.CvKind),
 		CVID:            row.CvID,
 		LinkedInURL:     row.LinkedinUrl,
 		ContactTelegram: row.ContactTelegram.String,
 		ContactEmail:    row.ContactEmail.String,
 		Note:            row.Note,
-		Status:          row.Status,
+		Status:          RequestStatus(row.Status),
 		ActedBy:         int64PtrFrom(row.ActedBy),
 		ActedAt:         pgconv.TimePtr(row.ActedAt),
 		CreatedAt:       pgconv.TimePtr(row.CreatedAt),

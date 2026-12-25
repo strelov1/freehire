@@ -225,10 +225,11 @@ type Store interface {
 	// context, so the worker leases only the ones deliverable now (see deliveryHold).
 	ListDeliveryCandidates(ctx context.Context) ([]db.ListDeliveryCandidatesRow, error)
 	ClaimSubscriptionMatches(ctx context.Context, arg db.ClaimSubscriptionMatchesParams) ([]db.ClaimSubscriptionMatchesRow, error)
-	// ExpireStaleSubscriptionMatches takes up to BatchSize stale matches (older
-	// than the freshness window, or for a closed job) out of the pending set and
-	// returns how many it took.
-	ExpireStaleSubscriptionMatches(ctx context.Context, arg db.ExpireStaleSubscriptionMatchesParams) (int64, error)
+	// ExpireStaleSubscriptionMatches takes the stale matches (older than the
+	// freshness window, or for a closed job) out of the next ScanRows pending
+	// matches after the cursor, and returns how many it scanned and took and the
+	// last key it scanned.
+	ExpireStaleSubscriptionMatches(ctx context.Context, arg db.ExpireStaleSubscriptionMatchesParams) (db.ExpireStaleSubscriptionMatchesRow, error)
 	// CountCoveredMatches and MarkCoveredMatchesNotified measure and then retire
 	// the pending matches a full claim left behind it — the ones a digest counts
 	// in its Total without carrying. Same predicate, same cutoff.
@@ -272,10 +273,9 @@ type Config struct {
 	// LeaseSeconds is the delivery lease: a claimed-but-undelivered match is
 	// reclaimable after this, which doubles as the crash reaper.
 	LeaseSeconds int32
-	// ClaimBatch bounds how many pending matches one pass delivers, across all
-	// subscriptions. It is a backstop: a pass normally claims SnapshotCap per
-	// subscription. Keep it above SnapshotCap x the active subscription count, or the
-	// cut falls on whichever subscriptions the scan reached last (starvation).
+	// ClaimBatch bounds how many pending matches one claim leases. It sizes a claim, not the
+	// pass: a pass keeps claiming until everybody due is served. What one claim leases must be
+	// sent within LeaseSeconds.
 	ClaimBatch int32
 	// MaxAttempts dead-letters a match after this many failed deliveries.
 	MaxAttempts int32
@@ -303,8 +303,8 @@ func DefaultConfig() Config {
 	return Config{
 		MatchLimit:   200,
 		LeaseSeconds: 600,
-		// 200 per subscription x room for 250 active subscriptions; the headroom is
-		// deliberate, since hitting this bound is what starvation looks like.
+		// 250 subscriptions a claim at SnapshotCap each, sent in 3 to 5 minutes: under a
+		// second a message, measured on prod.
 		ClaimBatch:  50000,
 		MaxAttempts: 5,
 		// Matches MaxAttempts: five chances, whether spread across matches or one
@@ -329,7 +329,7 @@ type Stats struct {
 	FailedQueries  int // distinct queries whose search or record step errored and was skipped
 	Matched        int // newly recorded (subscription, job) matches
 	Delivered      int // messages sent (one per person and channel, carrying a digest per subscription)
-	SoftSkips      int // digests skipped (e.g. Telegram not linked)
+	SoftSkips      int // digests skipped (e.g. Telegram not linked, or a channel that is off this pass)
 	Deferred       int // digests held back by quiet hours or a not-yet-due daily digest time
 	Expired        int // pending matches that went stale (too old, or the job closed) undelivered
 	Failed         int // digest deliveries that errored

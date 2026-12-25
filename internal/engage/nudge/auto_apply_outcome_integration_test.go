@@ -288,7 +288,7 @@ func TestGetNudgeForDelivery_ReviewPendingBoundToEpisode(t *testing.T) {
 		return created
 	}
 	episode := queue()
-	if _, err := queries.RecordNudge(ctx, db.RecordNudgeParams{UserID: userID, JobID: jobID, Kind: KindAutoApplyReviewReady, EpisodeKey: episode}); err != nil {
+	if _, err := queries.RecordNudge(ctx, db.RecordNudgeParams{UserID: userID, JobID: jobID, Kind: string(KindAutoApplyReviewReady), EpisodeKey: episode}); err != nil {
 		t.Fatal(err)
 	}
 	var nudgeID int64

@@ -1,12 +1,8 @@
 #!/usr/bin/env node
 // Checks that every relative Markdown link in the repository points at a file that exists.
 //
-// This repository navigates by document. AGENTS.md is a table of links into the blocks,
-// each block's AGENTS.md links into its packages, and the architecture doc links across all
-// of it — a reader, human or otherwise, is expected to follow those rather than to search.
-// A link that no longer resolves does not merely fail: it sends the reader somewhere
-// confidently, which is worse than saying nothing. Nothing else in the repository reads
-// them, and a rename is silent.
+// The compact root instructions point to a separate module directory. Check both
+// directions so a new package guide cannot silently disappear from navigation.
 //
 // Usage: node scripts/check-doc-links.mjs
 
@@ -84,6 +80,8 @@ function isExternal(target) {
 }
 
 const broken = [];
+const directory = 'AGENT-REFERENCE-MODULES.md';
+const unlisted = new Set([...TRACKED].filter((file) => file.endsWith('/AGENTS.md')));
 let checked = 0;
 
 for (const file of TRACKED) {
@@ -93,15 +91,18 @@ for (const file of TRACKED) {
     const target = m[1].split('#')[0].trim();
     if (!target || isExternal(target)) continue;
     checked += 1;
-    if (!resolvesInRepo(file, decodeURIComponent(target))) {
+    const path = decodeURIComponent(target);
+    if (file === directory) unlisted.delete(normalize(path));
+    if (!resolvesInRepo(file, path)) {
       broken.push({ file, target, line: text.slice(0, m.index).split('\n').length });
     }
   }
 }
 
-if (broken.length > 0) {
+if (unlisted.size || broken.length) {
+  for (const path of unlisted) console.error(`${directory}: add a link to ${path}`);
   for (const b of broken) console.error(`${b.file}:${b.line}: broken link -> ${b.target}`);
-  console.error(`\n${broken.length} broken link(s) out of ${checked} relative links checked.`);
+  console.error(`\n${broken.length} broken link(s) in ${checked} relative links, ${unlisted.size} unlisted guide(s).`);
   process.exit(1);
 }
 

@@ -109,3 +109,16 @@ func TestGenericSkipsNonVacancy(t *testing.T) {
 		t.Error("ok=true, want false for a page with no JobPosting block")
 	}
 }
+
+// A bare trailing "?" is an empty query that url.URL.String keeps, so without clearing it a
+// posting linked as ".../jobs/1?" would be stored under a different id than ".../jobs/1".
+func TestGenericCanonicalDropsBareQueryMark(t *testing.T) {
+	c := (&fakeClient{}).route("/jobs/1", genericJobHTML, "")
+	job, ok, err := NewGeneric(c).Resolve(context.Background(), "https://careers.vairix.com/jobs/1?")
+	if err != nil || !ok {
+		t.Fatalf("Resolve ok=%v err=%v", ok, err)
+	}
+	if job.ExternalID != "https://careers.vairix.com/jobs/1" || job.URL != job.ExternalID {
+		t.Errorf("ExternalID = %q, URL = %q, want the URL without a trailing ?", job.ExternalID, job.URL)
+	}
+}

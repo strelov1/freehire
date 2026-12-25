@@ -93,9 +93,7 @@ func (c *fingerprintHTTP) getWith(ctx context.Context, url string, h fhttp.Heade
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		// The shared client's *StatusError, so detailUnreadable and isRateLimited can tell a
-		// posting that is gone (404/410) from an edge that refused us (403/429).
-		return nil, &StatusError{Method: fhttp.MethodGet, Code: resp.StatusCode, URL: url}
+		return nil, fpStatusError(fhttp.MethodGet, url, resp)
 	}
 	body, err := io.ReadAll(newCappedReader(resp.Body, url, maxResponseBody))
 	if err != nil {
@@ -169,13 +167,25 @@ func (c *fingerprintHTTP) post(ctx context.Context, url string, payload []byte) 
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("sources: POST %s: status %d", url, resp.StatusCode)
+		return nil, fpStatusError(fhttp.MethodPost, url, resp)
 	}
 	body, err := io.ReadAll(newCappedReader(resp.Body, url, maxResponseBody))
 	if err != nil {
 		return nil, fmt.Errorf("sources: read %s: %w", url, err)
 	}
 	return body, nil
+}
+
+// fpStatusError is a non-2xx answer as the shared client's *StatusError, so detailUnreadable and
+// isRateLimited can tell a posting that is gone (404/410) from an edge that refused us (403/429),
+// and a Cloudflare challenge names itself.
+func fpStatusError(method, url string, resp *fhttp.Response) *StatusError {
+	return &StatusError{
+		Method:    method,
+		Code:      resp.StatusCode,
+		URL:       url,
+		Challenge: resp.Header.Get("Cf-Mitigated") == "challenge",
+	}
 }
 
 // PostJSON sends a Chrome-shaped POST with the JSON-encoded body and decodes the JSON

@@ -22,6 +22,7 @@ type parityCase struct {
 		ExcludedSources     []string        `json:"excluded_sources"`
 		ExcludedCompanies   []string        `json:"excluded_companies"`
 		JobLanguages        []string        `json:"job_languages"`
+		Titles              []string        `json:"titles"`
 		LocationPreferences json.RawMessage `json:"location_preferences"`
 	} `json:"profile"`
 	Params map[string]string `json:"params"`
@@ -33,7 +34,7 @@ func (c parityCase) profile() userprofile.Profile {
 		Specializations: p.Specializations, Skills: p.Skills, Seniorities: p.Seniorities,
 		ExcludedSkills: p.ExcludedSkills, ExcludedSources: p.ExcludedSources,
 		ExcludedCompanies: p.ExcludedCompanies, JobLanguages: p.JobLanguages,
-		LocationPreferences: p.LocationPreferences,
+		Titles: p.Titles, LocationPreferences: p.LocationPreferences,
 	}
 }
 
@@ -79,16 +80,17 @@ func TestProfileQuerySharesCasesWithTheWeb(t *testing.T) {
 }
 
 // Every param the port emits must be one the search reads, or the feed would widen silently.
+// q is the feed's own: it runs it as the search text (the followed titles).
 func TestProfileQueryNarrowsTheSearch(t *testing.T) {
 	for _, c := range loadParityCases(t) {
 		if len(c.Params) == 0 {
 			continue
 		}
 		v, _ := ProfileQuery(c.profile())
-		if search.FilterFromValues(v) == nil {
+		if search.FilterFromValues(v) == nil && v.Get("q") == "" {
 			t.Errorf("%s: FilterFromValues(%s) = nil", c.Name, v.Encode())
 		}
-		if unknown := search.UnknownParams(v, nil); len(unknown) > 0 {
+		if unknown := search.UnknownParams(v, []string{"q"}); len(unknown) > 0 {
 			t.Errorf("%s: params the search does not read: %v", c.Name, unknown)
 		}
 	}

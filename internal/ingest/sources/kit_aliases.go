@@ -4,11 +4,15 @@ import (
 	"context"
 	"time"
 
+	"golang.org/x/net/html"
+
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// The adapter kernel moved to sources/kit (#4586). These names keep this package's API and the
-// adapters still in it compiling unchanged while the families move out one at a time.
+// The adapter kernel moved to sources/kit (#4586), then the DOM walk and the schema.org
+// JobPosting decoder. These names keep this package's API and the adapters still in it
+// compiling unchanged while the families move out one at a time.
 // shortcut: one alias per kernel name; delete each when nothing in sources uses it, and the file
 // with the last adapter.
 
@@ -62,6 +66,9 @@ func IsRemote(location string) bool          { return kit.IsRemote(location) }
 func UnescapeEncodedHTML(s string) string    { return kit.UnescapeEncodedHTML(s) }
 func LenientPercentUnescape(s string) string { return kit.LenientPercentUnescape(s) }
 
+// ErrBoardGone is the shared sentinel for a platform that explicitly says a board is gone.
+var ErrBoardGone = kit.ErrBoardGone
+
 var (
 	parseRFC3339             = kit.ParseRFC3339
 	parseDate                = kit.ParseDate
@@ -81,6 +88,11 @@ var (
 	firstNonEmpty            = kit.FirstNonEmpty
 	firstSubmatch            = kit.FirstSubmatch
 	headedSection            = kit.HeadedSection
+	walk                     = kit.Walk
+	Attr                     = kit.Attr
+	textContent              = kit.TextContent
+	ldJobPosting             = kit.LDJobPosting
+	jobPostingNode           = kit.JobPostingNode
 	isRateLimited            = kit.IsRateLimited
 	isRefusedOrTransient     = kit.IsRefusedOrTransient
 	isRemote                 = kit.IsRemote
@@ -88,6 +100,7 @@ var (
 	retryWhile               = kit.RetryWhile
 	trimURLSuffix            = kit.TrimURLSuffix
 	unreadableDetail         = kit.UnreadableDetail
+	deferredDetail           = kit.DeferredDetail
 	workModeFromRemote       = kit.WorkModeFromRemote
 	workModeFromRemoteHybrid = kit.WorkModeFromRemoteHybrid
 	workplaceTypeMode        = kit.WorkplaceTypeMode
@@ -119,3 +132,13 @@ func fetchDetailsStream[P any](postings []P, workers int, fetch func(P) (Job, bo
 func distinctJoin[T any](items []T, sep string, label func(T) string) string {
 	return kit.DistinctJoin(items, sep, label)
 }
+
+// LDJobPostings decodes EVERY schema.org JobPosting block on the page, for listing pages that
+// inline multiple postings as separate ld+json blocks (e.g. a static careers page that renders
+// each vacancy's JobPosting alongside it). Unlike LDJobPosting (first block only) it walks all
+// ld+json scripts and returns each posting's raw JSON so a multi-job adapter maps every one.
+func LDJobPostings(root *html.Node) []json.RawMessage { return kit.LDJobPostings(root) }
+
+// LDJobPosting is the exported form of ldJobPosting, for sibling packages that parse a
+// server-rendered detail page into a sources.Job (e.g. internal/ingest/linksource).
+func LDJobPosting(root *html.Node, v any) bool { return kit.LDJobPosting(root, v) }

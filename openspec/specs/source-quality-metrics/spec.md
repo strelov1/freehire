@@ -9,11 +9,22 @@ The per-source snapshot SHALL record, for each source, how many of its open, non
 postings have no work mode, no country and no region, no company, have gone unseen for
 more than 7 days, and were posted more than 60 days ago.
 
+A posting whose source states no posting date SHALL NOT count as posted more than 60 days ago:
+how long it has been stored is not its age. A source that may leave a live posting unlisted for
+more than 7 days (`sources.UnseenWindows` gives it a wider window, or none) SHALL record zero
+unseen postings.
+
 #### Scenario: Counted in the existing scan
 
 - **WHEN** `cmd/rollup-stats` rebuilds `source_stats`
 - **THEN** the five counts come from the same grouped scan that measures `open_jobs`
 - **AND** a source with no open posting records zero for each
+
+#### Scenario: A source that lists only its newest postings
+
+- **WHEN** a source's declared sweep grace is 31 days and half of its open postings were last
+  listed more than 7 days ago
+- **THEN** it records zero unseen postings
 
 ### Requirement: Published as gauges
 

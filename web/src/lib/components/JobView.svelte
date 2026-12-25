@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ArrowRight, SquarePen } from '@lucide/svelte';
+  import { ArrowRight, Info, SquarePen } from '@lucide/svelte';
   import JobActionStrip from './JobActionStrip.svelte';
   import JobAutoApplyButton from './JobAutoApplyButton.svelte';
   import JobSaveButton from './JobSaveButton.svelte';
@@ -14,6 +14,7 @@
   import { ensureAppliedCompaniesLoaded, hasAppliedToCompany } from '#lib/appliedCompanies.svelte.js';
   import { track } from '#lib/analytics.js';
   import { foreignContentLang } from '#lib/seo.js';
+  import { isTalentNetworkJob } from '#lib/talentNetworks.js';
   import type { Display } from '#lib/generated/contracts.js';
   import type { Job } from '#lib/types.js';
   import { profileStore } from '#lib/profile.svelte.js';
@@ -37,7 +38,6 @@
   import JobScrollPadding from './JobScrollPadding.svelte';
   import JobProvenanceLine from './JobProvenanceLine.svelte';
   import JobClosedNotice from './JobClosedNotice.svelte';
-  import ReportDialog from './ReportDialog.svelte';
 
   // The job is server-rendered: it arrives as a prop from the route's `load`, so
   // the article's content is in the initial HTML. Only the per-user interactions
@@ -79,8 +79,8 @@
   // Signed-out gate: the "Apply" click offers sign-in before opening the posting.
   let showSignInPrompt = $state(false);
   let mobileSignInFeedback: HTMLDivElement | undefined = $state();
-  // The report dialog (a problem-with-this-job complaint) opens over the page.
-  let showReport = $state(false);
+  let reportSlug = $state<string | null>(null);
+  const reportDialog = new LazyDialog(() => import('./ReportDialog.svelte'));
   // The application form of a vacancy its employer publishes here (job.direct_apply). The
   // dialog is imported on the click that opens it, like ReferralBlock's modal: only those
   // few vacancies ever show it, so it stays out of every other job page's module graph.
@@ -135,6 +135,8 @@
     showSignInPrompt = false;
     directApply.close();
     referralMessage.close();
+    reportSlug = null;
+    reportDialog.close();
     directApplied = false;
     if (!isAuthenticated()) return; // effects run client-only, so no browser guard needed
     untrack(ensureAppliedCompaniesLoaded);
@@ -204,7 +206,8 @@
       promptSignIn();
       return;
     }
-    showReport = true;
+    reportSlug = job.public_slug;
+    void reportDialog.show();
   }
 
   // Auto-apply (openspec/changes/archive/2026-11-25-auto-apply-submit-trigger): Pro (or above) and one of the
@@ -213,7 +216,7 @@
   const autoApplyQueue = new JobAutoApply(() => job);
   const autoApplyState = $derived(
     autoApplyButtonState(
-      job.source,
+      job.auto_apply_available === true,
       autoApplyQueue.overrideStatus ?? autoApplyQueue.callerStatus ?? job.auto_apply_status,
       applied,
       autoApplyQueue.isPro,
@@ -377,14 +380,15 @@
 
     <JobClosedNotice {job} {hasSimilar} />
 
-    {#if isDismissed(job.public_slug) && hiddenUndo.pending?.slug !== job.public_slug}
-      <JobHiddenNotice
-        hiding={hideAction.hiding}
-        onUndo={() => {
-          hiddenUndo.onHide(job.public_slug);
-          void hiddenUndo.undo();
-        }}
-      />
+    <!-- Where the posting comes from, as a plain fact (see talentNetworks.ts). -->
+    {#if isTalentNetworkJob(job)}
+      <p class="flex items-start gap-2 text-sm text-muted-foreground">
+        <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          This posting comes from a talent network: people apply to join its pool, and it matches its members to client
+          work.
+        </span>
+      </p>
     {/if}
 
     <!-- The CTAs take a row of their own under the title rather than riding its right
@@ -405,11 +409,13 @@
          badges, so the dates read here instead — a caption under the title rather than
          right-aligned, which on one phone-width column would only look adrift. -->
 
-    <!-- Keep the metadata left and the compact actions at the right edge, even when
-         longer metadata wraps onto its own line. -->
-    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border pb-2 lg:hidden">
-      <JobPostingMeta {job} className="flex min-w-0 flex-wrap" />
-      <JobActionStrip className="ml-auto -mr-2 flex max-w-full flex-wrap justify-end" iconOnly {...strip} />
+    <!-- The dates on the left, the icon-only actions pushed to the right edge of the same
+         row, lined up with the facts card's values below. When the row is too narrow (a
+         second date, the link out, a small phone) the strip wraps onto a line of its own
+         and stays right-aligned, so it never hangs mid-row with a hole beside it. -->
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2 lg:hidden">
+      <JobPostingMeta {job} className="flex min-w-0 flex-wrap gap-y-1" />
+      <JobActionStrip className="-mr-2 ml-auto flex max-w-full flex-wrap justify-end" iconOnly {...strip} />
     </div>
 
     <JobAsides {job} onTailor={() => void tailor.start()} />
@@ -453,6 +459,10 @@
       <span role="alert" class="text-sm text-destructive">Could not open the draft form. Please try again.</span>
     {/if}
 
+    {#if reportSlug === job.public_slug && reportDialog.failed}
+      <span role="alert" class="text-sm text-destructive">Could not open the report form. Please try again.</span>
+    {/if}
+
     <JobApplyNotices
       askApplied={tracking.askApplied && !applied}
       justApplied={tracking.justApplied}
@@ -485,13 +495,14 @@
 
   <!-- Mobile apply CTA. It sticks to the bottom of the viewport while the job
        scrolls, then releases at the article's end so it never covers the related
-       jobs below; the safe-area padding clears the home indicator. The bar is a
-       near-opaque panel with a top rule, full-bleed via negative margins that cancel
+       jobs below; the safe-area padding clears the home indicator. The bar is an
+       opaque panel with a top rule, full-bleed via negative margins that cancel
        the page gutter. Not frosted glass: a `backdrop-filter` on a sticky bar is
        re-rasterised on every scroll frame (the cost TopBar avoids for its own
        reasons), and over a 15% background the description read straight through
-       the buttons. pointer-events-none lets a swipe that starts on the bar's gutter
-       still scroll the page, with pointer-events-auto re-enabling the buttons.
+       the buttons. Fully opaque for the same reason: at 95% the description's text
+       still ghosted through behind the buttons on a dark theme. pointer-events-none
+       lets a swipe that starts on the bar's gutter still scroll the page, with pointer-events-auto re-enabling the buttons.
        Desktop uses the inline header buttons instead (hidden at lg).
        Two controls, side by side at half width each rather than stacked, so the bar is no
        taller than it was with one: `Tailor my CV` — the page's primary CTA, which must not
@@ -501,7 +512,7 @@
        title picks the apply link up whenever auto-apply has taken this bar. -->
   {#if !closed}
     <div
-      class="pointer-events-none sticky bottom-0 z-30 -mx-5 flex flex-col gap-2 border-t border-border bg-background/95 px-5 pb-safe pt-3 shadow-lg sm:-mx-4 sm:px-4 lg:hidden"
+      class="pointer-events-none sticky bottom-0 z-30 -mx-5 flex flex-col gap-2 border-t border-border bg-background px-5 pb-safe pt-3 shadow-lg sm:-mx-4 sm:px-4 lg:hidden"
     >
       <div class="pointer-events-auto lg:hidden" bind:this={mobileSignInFeedback}>
         {@render signInFeedback()}
@@ -518,8 +529,8 @@
   {/if}
 </article>
 
-{#if showReport}
-  <ReportDialog slug={job.public_slug} companySlug={job.company_slug} onClose={() => (showReport = false)} />
+{#if reportSlug === job.public_slug && reportDialog.open && reportDialog.component}
+  <reportDialog.component slug={job.public_slug} companySlug={job.company_slug} onClose={reportDialog.close} />
 {/if}
 
 {#if referralMessage.open && referralMessage.component}

@@ -26,7 +26,12 @@ status.
 ### Requirement: Fetch modes
 The service SHALL serve `http` mode through Scrapling's TLS-impersonating HTTP fetcher for any
 method, and `browser` mode through a stealth browser session that solves Cloudflare
-challenges. `browser` mode SHALL accept only `GET`.
+challenges. `browser` mode SHALL accept only `GET`. `http` mode SHALL send the caller's headers
+except `User-Agent` and the transport's own, and SHALL NOT add a `Referer`.
+
+#### Scenario: No invented Referer
+- **WHEN** an `http` request names no `Referer`
+- **THEN** the upstream request carries none
 
 #### Scenario: Non-GET in browser mode
 - **WHEN** a caller sends `method: POST` with `mode: browser`
@@ -126,7 +131,7 @@ so one dead page cannot cost several browser timeouts.
 `cmd/ingest` SHALL rebuild the providers named in `scraplingProviders` over the Scrapling
 transport at startup, each with its own mode and proxy flag, when `SCRAPLING_FETCH_URL` is set.
 When it is unset, every provider SHALL keep its existing transport. The allowlist SHALL cover
-infojobs, bayt, gulftalent, wantapply, wellfound, hh (detail only), startupjobs (its
+infojobs, bayt, gulftalent, wellfound, hh (detail only), startupjobs (its
 Cloudflare-challenged pages only), cleverstaff and kontur.
 
 #### Scenario: Unset means unchanged

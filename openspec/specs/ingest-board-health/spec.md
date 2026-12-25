@@ -212,9 +212,10 @@ fingerprint or apply a quiet pause, because its emissions are changes, not a lis
 
 ### Requirement: A board the run skipped is never swept by the company or source scope
 The post-run unseen sweep SHALL exclude every posting of a board the run skipped — in quiet pause or in
-failure cooldown — from its company-scoped and source-scoped closes. A skipped board's postings were
-not looked at, so their age since last seen says nothing about them. Without this, a quiet pause longer
-than the sweep window (48h) would close the live postings of a company whose other board the run did crawl.
+failure cooldown — or whose fetch failed from its company-scoped and source-scoped closes. Such a board's
+postings were not looked at, so their age since last seen says nothing about them. Without this, a quiet
+pause longer than the sweep window (48h), or a board failing for that long, would close the live postings
+of a company whose other board the run did crawl.
 
 #### Scenario: Quiet board of a company the run crawled elsewhere
 - **WHEN** a company has two boards on one provider, the run crawls one and skips the other as quiet, and the skipped board's postings were last seen 60h ago
@@ -223,6 +224,14 @@ than the sweep window (48h) would close the live postings of a company whose oth
 #### Scenario: Cooled board under a source-scoped close
 - **WHEN** a full-catalogue provider's run skips one of its boards in failure cooldown
 - **THEN** the source-scoped close leaves that board's postings open
+
+#### Scenario: Failed board of a company the run crawled elsewhere
+- **WHEN** a company has two boards on one provider, the run crawls one and the other's fetch fails, and the failed board's postings were last seen 60h ago
+- **THEN** the company-scoped close leaves the failed board's postings open
+
+#### Scenario: Streaming board that fails partway
+- **WHEN** a streaming board saves some of its postings and then fails, in a run that crawls another board of its company
+- **THEN** the postings it saved stay written, and the company-scoped close leaves its other postings open
 
 ### Requirement: A quiet board reads as fresh in health rollups
 While a board's quiet pause holds, the provider health rollups that back the public status page and the

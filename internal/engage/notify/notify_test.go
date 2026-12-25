@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -313,6 +314,7 @@ func TestDeliver_OneDigestPerSubscription(t *testing.T) {
 		t.Fatalf("digests sent = %d, want 2 (one per subscription)", len(notifier.sent))
 	}
 	// Subscription 1's digest carries both its jobs; all claimed marked notified.
+	sortDigests(notifier.sent)
 	if notifier.sent[0].Total != 2 || len(notifier.sent[0].Jobs) != 2 {
 		t.Errorf("first digest = %+v, want 2 jobs", notifier.sent[0])
 	}
@@ -643,5 +645,19 @@ func TestRecipient_PushWithoutDeviceIsNotDeliverable(t *testing.T) {
 	}
 	if dest != "" {
 		t.Errorf("recipient dest = %q, want empty", dest)
+	}
+}
+
+// The paging bound reads the oldest hit of a page; that is only the page's oldest
+// under a newest-first sort.
+func TestMatch_SearchesNewestFirst(t *testing.T) {
+	now := time.Date(2026, 11, 11, 12, 0, 0, 0, time.UTC)
+	store := &fakeStore{active: []db.ListActiveSubscriptionsRow{{ID: 1, Query: "q=go", StartAt: ts(now)}}}
+	s := &fakeSearcher{}
+	if _, err := New(store, s, &fakeNotifier{}, DefaultConfig()).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.calls) == 0 || !slices.Equal(s.calls[0].Sort, []string{"created_at:desc"}) {
+		t.Fatalf("calls = %+v", s.calls)
 	}
 }

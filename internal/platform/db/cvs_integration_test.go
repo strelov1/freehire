@@ -66,11 +66,6 @@ func TestCVsCRUDRoundTrip(t *testing.T) {
 		t.Errorf("data not round-tripped: %s", got.Data)
 	}
 
-	list, err := q.ListCVsByUser(ctx, user)
-	if err != nil || len(list) != 1 {
-		t.Fatalf("list: err=%v len=%d", err, len(list))
-	}
-
 	updated, err := q.UpdateCV(ctx, UpdateCVParams{ID: created.ID, UserID: user, Title: "Tailored", TemplateID: "classic-ats", Data: []byte(`{"summary":"x"}`)})
 	if err != nil {
 		t.Fatalf("update: %v", err)
@@ -110,9 +105,6 @@ func TestCVsOwnerIsolation(t *testing.T) {
 	}
 	if n, err := q.DeleteCV(ctx, DeleteCVParams{ID: created.ID, UserID: other}); err != nil || n != 0 {
 		t.Errorf("foreign delete: err=%v n=%d, want n=0", err, n)
-	}
-	if list, err := q.ListCVsByUser(ctx, other); err != nil || len(list) != 0 {
-		t.Errorf("foreign list: err=%v len=%d, want 0", err, len(list))
 	}
 }
 

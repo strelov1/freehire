@@ -80,6 +80,7 @@ var engineeringPhraseAliases1 = []phraseAlias{
 	// spellings collapse to one canonical to keep the facet un-fragmented.
 	{"data pipeline", "data-pipelines"}, {"data pipelines", "data-pipelines"},
 	{"infrastructure as code", "infrastructure-as-code"},
+	{"gitlab ci", "gitlab-ci"}, {"gitlab ci/cd", "gitlab-ci"},
 	{"sql server", "sql-server"}, {"t-sql", "sql-server"},
 	{"data science", "data-science"},
 	{"data engineering", "data-engineering"},
@@ -176,13 +177,23 @@ var engineeringPhraseAliases1 = []phraseAlias{
 	// No {"sap s4hana"}: the bare "s4hana" alias declared with the mined batch below
 	// matches inside it, so the two-word form is dead weight.
 	{"s/4hana", "sap-s4hana"},
+	{"sap ecc", "sap-ecc"}, {"sap erp ecc", "sap-ecc"},
 	{"sap mm", "sap-mm"},
 	{"siemens nx", "siemens-nx"},
 	{"premiere pro", "premiere-pro"},
 	{"adobe analytics", "adobe-analytics"},
 	{"google tag manager", "google-tag-manager"},
 	{"monday.com", "monday-com"},
+	// Make (formerly Integromat). The bare word "make" is an English verb, so only the domain
+	// and the old name resolve here; a capitalised "Make" listed beside Zapier or n8n is
+	// casedContextPhrases' job.
+	{"make.com", "make-com"}, {"integromat", "make-com"},
+	// GoHighLevel, the agency CRM, is written both run together and spaced. Bare
+	// "HighLevel" is not here: "high level" is everyday prose.
+	{"gohighlevel", "gohighlevel"}, {"go high level", "gohighlevel"}, {"go highlevel", "gohighlevel"},
+	{"highlevel crm", "gohighlevel"},
 	{"claude code", "claude-code"},
+	{"cursor ide", "cursor"}, {"cursor editor", "cursor"}, {"cursor ai", "cursor"},
 	{"unreal engine", "unreal-engine"},
 	{"hyper-v", "hyper-v"}, {"hyper v", "hyper-v"},
 	{"sd-wan", "sd-wan"},

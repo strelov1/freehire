@@ -15,6 +15,10 @@ Chrome's TLS fingerprint; `ModeBrowser` is a navigation in a stealth browser tha
 Cloudflare challenges, GET only. `proxy` asks the service to egress through its own
 `SOURCES_PROXY_URL` — the credential never crosses this wire.
 
+**The request's headers are the caller's.** `ModeHTTP` sends them (all but `User-Agent` and the
+transport's own) and adds none, a `Referer` included: see the service's README before adding one
+here. `ModeBrowser` takes only the URL, and the browser writes its own headers.
+
 **The upstream status is a response, a service failure is an error.** A 403 page comes back as
 a 403 response, so the caller's ordinary status handling sees it. A service that is down,
 answers 5xx, or answers malformed is a transport error. A non-200 service response carries

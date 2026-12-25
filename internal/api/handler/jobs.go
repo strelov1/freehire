@@ -45,10 +45,37 @@ type jobsHandlers struct {
 	estimator catalogstats.Estimator
 	// recruiterContacts says the contact finder is configured, so the detail read may offer it.
 	recruiterContacts bool
+	// views is the job page beacon's store; nil means queries. Tests put a fake here.
+	views livenessViewStore
 }
 
 func newJobsHandlers(queries *db.Queries, moderation *moderation.Service, postings sources.PostingURLResolver, c cache.Cache) *jobsHandlers {
 	return &jobsHandlers{queries: queries, moderation: moderation, postings: postings, cache: c, estimator: queries}
+}
+
+var jobSourceType = sources.SourceTypes(sources.Taxonomy())
+
+func jobViewFromRow(row db.Job) (jobview.Job, error) {
+	view, err := jobview.FromRow(row)
+	view.SourceType = jobSourceType(view.Source)
+	return view, err
+}
+
+func jobViewsFromRows(rows []db.Job) ([]jobview.Job, error) {
+	views, err := jobview.FromRows(rows)
+	for i := range views {
+		views[i].SourceType = jobSourceType(views[i].Source)
+	}
+	return views, err
+}
+
+func jobViewFromHit(hit search.JobDocument) jobview.Job {
+	view := hit.Job
+	view.SourceType = hit.SourceType
+	if view.SourceType == "" {
+		view.SourceType = jobSourceType(view.Source)
+	}
+	return view
 }
 
 func (h *jobsHandlers) register(api fiber.Router, mw middleware, contract fiber.Handler) {
@@ -65,6 +92,8 @@ func (h *jobsHandlers) register(api fiber.Router, mw middleware, contract fiber.
 	api.Get("/jobs/:slug/copies", contract)
 	api.Get("/jobs/:slug/apply-form", contract)
 	api.Get("/jobs/:slug/skill-fit", contract)
+	// The job page's beacon: a person's view may queue a liveness probe (liveness_request.go).
+	api.Post("/jobs/:slug/viewed", markHumanClient, contract)
 	// The paid API plans' reads with the employer links the public ones hide (data_jobs.go).
 	api.Get("/data/jobs/search", mw.key, mw.dataPlan, contract)
 	api.Get("/data/jobs/:slug", mw.key, mw.dataPlan, contract)
@@ -100,7 +129,7 @@ func (h *jobsHandlers) ListJobs(ctx context.Context, _ apigen.ListJobsParams) (*
 
 	total := h.openJobTotal(ctx)
 
-	views, err := jobview.FromRows(jobs)
+	views, err := jobViewsFromRows(jobs)
 	if err != nil {
 		return nil, err
 	}
@@ -161,8 +190,7 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 	if err := jobVisibleToCaller(job, callerID, signedIn); err != nil {
 		return nil, err
 	}
-
-	view, err := jobview.FromRow(job)
+	view, err := jobViewFromRow(job)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +198,10 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 	// Widen the geography with the reposts this posting stands for, the same union its
 	// search document carries, so a role found under many countries does not name one on
 	// its own page. Best-effort: a failed lookup leaves the row's own geography.
-	if rows, err := h.queries.DuplicateClosureGeoFor(ctx, []int64{job.ID}); err == nil {
+	if rows, err := h.queries.DuplicateClosureGeoFor(ctx, db.DuplicateClosureGeoForParams{
+		OwnerIds:    []int64{job.ID},
+		Aggregators: sources.TaxonomyAggregatorProviders(),
+	}); err == nil {
 		for _, g := range rows {
 			view.MergeClosureGeography(jobview.ClosureGeo{Countries: g.Countries, Regions: g.Regions, Cities: g.Cities, Metros: g.Metros})
 		}
@@ -244,7 +275,7 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 		if entry, err := h.queries.GetAutoApplyQueueEntryForJob(ctx, db.GetAutoApplyQueueEntryForJobParams{
 			UserID: userID, JobID: job.ID,
 		}); err == nil {
-			status := string(autoapply.EntryStatusOf(entry.ReviewDecision, entry.FailedAt, entry.BlockedAt))
+			status := string(autoapply.EntryStatusOf(entry))
 			view.AutoApplyStatus = &status
 		}
 	}
@@ -299,9 +330,7 @@ func (h *jobsHandlers) attachGhostToRows(ctx context.Context, rows []db.Job, vie
 	}
 }
 
-// clusterKey identifies one role cluster. The bulk count query matches its two sets
-// as a cross product, so the caller keys by the exact pair rather than trusting that
-// every returned row belongs to a card on this page.
+// clusterKey identifies one role cluster.
 type clusterKey struct {
 	companySlug     string
 	roleFingerprint string
@@ -340,7 +369,7 @@ func (h *jobsHandlers) roleClusterCounts(ctx context.Context, rows []db.Job) map
 	}
 	out := make(map[clusterKey]clusterCount, len(rowsOut))
 	for _, r := range rowsOut {
-		out[clusterKey{r.CompanySlug, r.RoleFingerprint.String}] = clusterCount{int(r.RepostCount), int(r.MassCount)}
+		out[clusterKey{r.CompanySlug, r.RoleFingerprint}] = clusterCount{int(r.RepostCount), int(r.MassCount)}
 	}
 	return out
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"time"
 
 	"github.com/go-faster/jx"
 	"github.com/gofiber/fiber/v2"
@@ -17,6 +18,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/userprofile"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/llm"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -24,7 +26,7 @@ import (
 // satisfies it; a fake backs the DB-less handler tests.
 type atsReviewStore interface {
 	GetUserATSAnalysis(ctx context.Context, id int64) ([]byte, error)
-	SetUserATSAnalysis(ctx context.Context, arg db.SetUserATSAnalysisParams) error
+	SetUserATSAnalysis(ctx context.Context, arg db.SetUserATSAnalysisParams) (int64, error)
 }
 
 // atsResponse is the wire shape for the CV ATS report. HasCV is false when the
@@ -37,7 +39,7 @@ type atsResponse struct {
 
 // GetATSReport serves the CV ATS-readiness report for one of the caller's profiles:
 // the deterministic structural + keyword score merged with any cached LLM review.
-// Cookie-only, owner-scoped (404); 503 when search is unconfigured; 200 with
+// Cookie or full-scope key, owner-scoped; 503 when search is unconfigured; 200 with
 // has_cv=false when no CV is stored.
 func (h *resumeHandlers) GetAtsReport(ctx context.Context) (*apigen.GetAtsReportOK, error) {
 	userID, profile, err := h.atsContext(ctx)
@@ -73,8 +75,8 @@ func atsReportOK[T any, PT interface {
 
 // PostATSReport runs the optional LLM qualitative review over the caller's stored
 // CV, caches it per user, and returns the report with it folded in. Best-effort: an
-// unconfigured or failing LLM returns the deterministic report (200). Cookie-only,
-// owner-scoped.
+// unconfigured or failing LLM returns the deterministic report (200). Cookie or
+// full-scope key, owner-scoped.
 func (h *resumeHandlers) PostAtsReport(ctx context.Context) (*apigen.PostAtsReportOK, error) {
 	userID, profile, err := h.atsContext(ctx)
 	if err != nil {
@@ -92,7 +94,7 @@ func (h *resumeHandlers) PostAtsReport(ctx context.Context) (*apigen.PostAtsRepo
 	// the raw CV — and deliberately not the experience bank. This report judges the
 	// document, not the person: feeding it banked evidence would have it praise a CV for
 	// experience that appears nowhere in the CV.
-	candidate, ok := reviewableResume(ctx, h.resume, userID)
+	candidate, uploadedAt, ok := reviewableResume(ctx, h.resume, userID)
 	if !ok {
 		// No current structure to review: serve the deterministic report rather than
 		// asking the model to judge a document it cannot see.
@@ -111,11 +113,15 @@ func (h *resumeHandlers) PostAtsReport(ctx context.Context) (*apigen.PostAtsRepo
 	}
 	if review != nil {
 		if blob, err := json.Marshal(review); err == nil {
-			if err := h.atsCache.SetUserATSAnalysis(ctx, db.SetUserATSAnalysisParams{
+			rows, err := h.atsCache.SetUserATSAnalysis(ctx, db.SetUserATSAnalysisParams{
 				ID:                userID,
 				ResumeAtsAnalysis: blob,
-			}); err != nil {
+				ResumeUploadedAt:  pgconv.Instant(uploadedAt),
+			})
+			if err != nil {
 				log.Printf("atscheck: cache review for user %d: %v", userID, err)
+			} else if rows == 0 {
+				return atsReportOK[apigen.PostAtsReportOK](atsResponse{HasCV: true, Report: report})
 			}
 		}
 		report.ApplyReview(review)
@@ -123,15 +129,15 @@ func (h *resumeHandlers) PostAtsReport(ctx context.Context) (*apigen.PostAtsRepo
 	return atsReportOK[apigen.PostAtsReportOK](atsResponse{HasCV: true, Report: report})
 }
 
-// atsContext resolves the authenticated caller, their profile (404 when none), and
-// enforces that search is configured (503).
+// atsContext resolves the authenticated caller and their optional role defaults.
+// The stored CV belongs to the account and can exist without a profile.
 func (h *resumeHandlers) atsContext(ctx context.Context) (int64, userprofile.Profile, error) {
 	userID, err := requireUserIDFromContext(ctx)
 	if err != nil {
 		return 0, userprofile.Profile{}, err
 	}
 	profile, err := h.userProfile.Get(ctx, userID)
-	if err != nil {
+	if err != nil && !errors.Is(err, userprofile.ErrNotFound) {
 		return 0, userprofile.Profile{}, profileError(err)
 	}
 	if h.facets == nil {
@@ -198,13 +204,13 @@ func (h *resumeHandlers) storedCVText(ctx context.Context, userID int64) (string
 // This is the FILE's structure, and it is what surfaces judging the document read. The fit
 // chain reads matchHandlers.candidateProfile instead — a composition of the experience bank
 // and this structure — because it judges the candidate rather than their CV.
-func reviewableResume(ctx context.Context, resumeStore *resume.Store, userID int64) (resumeextract.Professional, bool) {
+func reviewableResume(ctx context.Context, resumeStore *resume.Store, userID int64) (resumeextract.Professional, time.Time, bool) {
 	if resumeStore == nil || !resumeStore.Enabled() {
-		return resumeextract.Professional{}, false
+		return resumeextract.Professional{}, time.Time{}, false
 	}
-	st, ok, err := resumeStore.Structured(ctx, userID)
-	if err != nil || !ok {
-		return resumeextract.Professional{}, false
+	read, err := resumeStore.ProfileReadForUser(ctx, userID)
+	if err != nil || !read.Current {
+		return resumeextract.Professional{}, time.Time{}, false
 	}
-	return st.Professional(), true
+	return read.Structure.Professional(), read.UploadedAt, true
 }

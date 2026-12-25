@@ -41,6 +41,9 @@ var boardIdentity = map[string]func(board string) string{
 	// career site under the same path, so "<tenant>/corp/<clid>" and "clients/corp/<clid>"
 	// are one board (see njoyn.go).
 	"njoyn": njoynClientID,
+	// WorkLLama lists postings by company code; the portal subdomain before it only builds
+	// their links, so "agileonepharma/merck" and "merck" are one board (see workllama.go).
+	"workllama": workllamaCompanyCode,
 }
 
 // BoardDedupeKey is the identity two catalog rows are the same crawl target under:

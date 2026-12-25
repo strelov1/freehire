@@ -2,7 +2,12 @@ package atsboard
 
 import (
 	"net/url"
+	"path"
 	"strings"
+
+	"golang.org/x/net/publicsuffix"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // Recognize parses a pasted job link into the company board it belongs to: the source
@@ -178,6 +183,9 @@ func recognizeQuery(u *url.URL, host, src, mode, apex string) (source, board, ca
 	if !configured || q.boardPattern == nil {
 		return "", "", "", false
 	}
+	if q.pathPrefix != "" && !strings.HasPrefix(strings.ToLower(path.Clean(u.Path)+"/"), q.pathPrefix) {
+		return "", "", "", false // a page outside the career center (a login) names no board
+	}
 	value := u.Query().Get(q.param)
 	if !q.keepCase {
 		value = strings.ToLower(value)
@@ -206,7 +214,7 @@ func recognizeQuery(u *url.URL, host, src, mode, apex string) (source, board, ca
 		query[k] = v
 	}
 	u.Fragment = ""
-	u.Path = q.listingPath
+	u.Path, u.RawPath = q.listingPath, ""
 	u.RawQuery = query.Encode()
 	return src, board, u.String(), true
 }
@@ -238,9 +246,12 @@ func recognizeAPI(u *url.URL, host string) (source, board, canonical string, ok 
 
 // matchHost returns the ATS entry for a host. path/subdomain entries match the host exactly or
 // as a subdomain of the entry host (the returned apex). A host entry keys on a domain LABEL
-// (e.g. "zohorecruit") and matches any host containing ".<label>." — a tenant subdomain on any
-// regional TLD (<tenant>.zohorecruit.eu/.com/.in); the bare apex ("zohorecruit.com") does not
-// match, so it is never taken as a board.
+// (e.g. "zohorecruit") and matches a host containing ".<label>." whose remainder is exactly an
+// ICANN public suffix — a tenant subdomain on a real regional TLD (<tenant>.zohorecruit.eu/
+// .com/.com.au); a look-alike on a foreign domain (acme.zohorecruit.attacker.example) or a
+// private suffix (acme.zohorecruit.github.io) is declined. The check validates the suffix, not
+// ownership of the vendor's domain under it. The bare apex ("zohorecruit.com") does not match,
+// so it is never taken as a board.
 func matchHost(host string) (source, mode, apex string, ok bool) {
 	for _, a := range atsBoards {
 		if a.mode == modeHost {
@@ -252,7 +263,7 @@ func matchHost(host string) (source, mode, apex string, ok bool) {
 				}
 				continue
 			}
-			if strings.Contains(host, "."+a.host+".") {
+			if _, tld, found := strings.Cut(host, "."+a.host+"."); found && isICANNSuffix(tld) {
 				return a.source, a.mode, a.host, true
 			}
 			continue
@@ -262,6 +273,13 @@ func matchHost(host string) (source, mode, apex string, ok bool) {
 		}
 	}
 	return "", "", "", false
+}
+
+// isICANNSuffix reports whether s is exactly an ICANN-managed public suffix (com, com.au),
+// not a private one (github.io) and not a registrable domain beneath a suffix.
+func isICANNSuffix(s string) bool {
+	ps, icann := publicsuffix.PublicSuffix(s)
+	return icann && ps == s
 }
 
 // icimsBoardFromHost derives an iCIMS board from a *.icims.com host, mirroring the ingest
@@ -306,4 +324,62 @@ func subdomainLabel(host, apex string) string {
 		return ""
 	}
 	return sub
+}
+
+var (
+	postingUUID   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	postingNumber = regexp.MustCompile(`^[0-9]+$`)
+)
+
+// PostingID returns the posting id a job URL carries in the platform's own id space — the
+// value the ingest adapter stores as external_id — or "" when the URL names none. source is the
+// provider key Recognize returned for rawURL; a provider outside this table yields "".
+//
+// Only the platforms whose URL states the id where the adapter reads it are listed. A harvest
+// uses it as evidence that a board carries a given posting (a seed's expect_id), so an id read
+// from anywhere but the adapter's own position would vouch for the wrong thing.
+func PostingID(source, rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	switch source {
+	case "ashby", "lever":
+		if len(parts) >= 2 && postingUUID.MatchString(parts[1]) {
+			return parts[1]
+		}
+	case "greenhouse":
+		if len(parts) >= 3 && parts[1] == "jobs" && postingNumber.MatchString(parts[2]) {
+			return parts[2]
+		}
+		if id := u.Query().Get("token"); postingNumber.MatchString(id) {
+			return id
+		}
+	case "smartrecruiters":
+		// The posting segment leads with the id the adapter stores (a number or a UUID), the
+		// title slug after the hyphen, or is a numeric id alone. The slug is never read: a slug
+		// that merely ends in a sibling's id (boardcoverage's segmentEndsWithID case) would vouch
+		// for the wrong row. A one-click /publication/<uuid> segment is another identifier and
+		// carries no slug, so it is never read either.
+		if n := len(parts); n >= 2 {
+			// The UUID spelling carries hyphens of its own, so the id is matched, not Cut.
+			if seg := parts[n-1]; smartrecruitersPosting.MatchString(seg) {
+				return strings.TrimSuffix(seg[:smartrecruitersPosting.FindStringIndex(seg)[1]], "-")
+			}
+		}
+	case "teamtailor":
+		// <board>/jobs/<numeric id>[-<title slug>][/apply], the id the adapter reads with
+		// ttJobID. An application page keeps the posting segment, so the id is read after
+		// "jobs" wherever it sits.
+		for i := 0; i+1 < len(parts); i++ {
+			if parts[i] != "jobs" {
+				continue
+			}
+			if id, _, _ := strings.Cut(parts[i+1], "-"); postingNumber.MatchString(id) {
+				return id
+			}
+		}
+	}
+	return ""
 }

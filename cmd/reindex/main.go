@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/ingest/applyform"
@@ -41,9 +42,17 @@ const progressInterval = 60 * time.Second
 // drainHoldTTL is how long the drain stays paused if this process dies without lifting it.
 const drainHoldTTL = 30 * time.Minute
 
-// lookupWorkMem is the sort and hash budget for the closure geo lookup on the primary, as in the
-// rollups: at the default it spills to disk for hours.
-const lookupWorkMem = "256MB"
+// The settings the two whole-catalogue lookups run under (see withLocal).
+const (
+	// sortInMemory is the sort and hash budget for the closure geo lookup on the primary, as in the
+	// rollups: at the default it spills to disk for hours.
+	sortInMemory = "work_mem = '256MB'"
+	// readInHeapOrder keeps the reality lookup off the index that covers it. That scan goes in key order and
+	// still visits the table for every entry on a recently changed page, one random read each: it ran past
+	// the reader's 30-minute statement_timeout on 2026-12-22, where reading all of jobs in heap order took
+	// 6m35s (39.9M rows, 2026-12-23).
+	readInHeapOrder = "enable_indexonlyscan = off"
+)
 
 func main() {
 	worker.Main(run)
@@ -107,7 +116,7 @@ func run() int {
 		return 0
 	}
 
-	// Marker-only mode stops here, before anything Meilisearch-related; see config.Reindex.DedupOnly.
+	// Marker-only mode stops here, before the rebuild; see config.Reindex.DedupOnly.
 	//
 	// It is also the one mode whose exit code carries the passes' outcome: they are log-and-continue so a
 	// failure cannot stop the rebuild after them, but here there is no rebuild to protect.
@@ -117,7 +126,16 @@ func run() int {
 			ctx, cancel = context.WithTimeout(ctx, rcfg.DedupBudget)
 			defer cancel()
 		}
-		return dedupOnlyExit(ctx, q, int(fuzzyWorkers))
+		expire := func(context.Context) error { return nil } // no engine configured: nothing holds the class
+		if cfg.MeiliKey != "" {
+			client := search.NewClient(cfg.MeiliURL, cfg.MeiliKey)
+			var facetd facetdWriter
+			if facetdURL != "" {
+				facetd = search.NewFacetdClient(facetdURL, nil)
+			}
+			expire = func(ctx context.Context) error { return expireFresh(ctx, client, facetd, time.Now()) }
+		}
+		return dedupOnlyExit(ctx, q, int(fuzzyWorkers), expire)
 	}
 
 	// Captured before anything else runs: a full facet reindex reads every job's CURRENT content, so any
@@ -137,7 +155,7 @@ func run() int {
 
 	// Guard free disk for the swap rebuild up front, BEFORE the recompute, so a refusal is a true no-op.
 	if !*facetdOnly {
-		if err := guardDisk(rcfg.MeiliDataDir, rcfg.MinFreeGB, statfsFree); err != nil {
+		if err := guardDisk(ctx, rcfg, client.RebuildSizes); err != nil {
 			log.Printf("reindex: %v", err)
 			return 1
 		}
@@ -164,7 +182,7 @@ func run() int {
 	defer analytics.Close()
 	done := worker.Stage("reality lookup")
 	lookup, err := worker.RetryStandbyConflict(ctx, "RoleClusterCountsAll", func() (realityLookup, error) {
-		return buildRealityLookup(ctx, db.New(analytics))
+		return withLocal(ctx, analytics, readInHeapOrder, buildRealityLookup)
 	})
 	if err != nil {
 		log.Printf("reindex: build reality lookup: %v", err)
@@ -175,11 +193,7 @@ func run() int {
 	// The closure geo lookup stays on the primary: measured 2026-11-23 it ran 72 min on the standby,
 	// past the reader's 30-minute statement_timeout, with the volume's reads as the bottleneck.
 	done = worker.Stage("closure geo lookup")
-	var geo closureGeoLookup
-	err = withLookupMemory(ctx, pool, func(q *db.Queries) (err error) {
-		geo, err = buildClosureGeoLookup(ctx, q)
-		return err
-	})
+	geo, err := withLocal(ctx, pool, sortInMemory, buildClosureGeoLookup)
 	if err != nil {
 		log.Printf("reindex: build closure geo lookup: %v", err)
 		return 1
@@ -242,10 +256,11 @@ func run() int {
 	return 0
 }
 
-// dedupOnlyExit is the whole of the marker-only mode: the three passes, and their outcome as an exit code.
-// It is a function so a test can assert the exit code without run()'s pool, config and Meilisearch client;
-// otherwise re-introducing a swallowed outcome (`refreshDuplicateMarkers(ctx, q); return 0`) would keep every test green.
-func dedupOnlyExit(ctx context.Context, q *db.Queries, fuzzyWorkers int) int {
+// dedupOnlyExit is the whole of the marker-only mode: what time alone changed, the three passes, and their
+// outcome as an exit code. It is a function so a test can assert the exit code without run()'s pool, config and
+// Meilisearch client; otherwise re-introducing a swallowed outcome (`refreshDuplicateMarkers(ctx, q); return 0`)
+// would keep every test green.
+func dedupOnlyExit(ctx context.Context, q *db.Queries, fuzzyWorkers int, expire func(context.Context) error) int {
 	// Riding the marker-only schedule, which runs several times a day: without it a posting
 	// that only aged would reach search at a full rebuild, and those no longer run on a timer.
 	// First, because it is one query and the marker passes are what the unit's timeout cuts.
@@ -254,7 +269,18 @@ func dedupOnlyExit(ctx context.Context, q *db.Queries, fuzzyWorkers int) int {
 		failed++
 		log.Printf("reindex: time crossings: %v", err)
 	}
+	// Beside the marker passes, not before them: Meilisearch runs one task at a time, so this edit
+	// can wait most of an hour behind a drain wave.
+	expired := make(chan error, 1)
+	go func() { expired <- expire(ctx) }()
 	failed += refreshDuplicateMarkers(ctx, q, fuzzyWorkers)
+	switch err := <-expired; {
+	case err != nil && budgetSpent(ctx, err):
+		log.Print("reindex: expire the fresh class: run budget spent before the engine got to it")
+	case err != nil:
+		failed++
+		log.Printf("reindex: expire the fresh class: %v", err)
+	}
 	return worker.ExitCode(failed, 0)
 }
 
@@ -437,20 +463,18 @@ type realityLookup func(companySlug, fingerprint string) (repost, mass int)
 // widening entirely (tests that do not exercise clustering).
 type closureGeoLookup func(ownerID int64) jobview.ClosureGeo
 
-// withLookupMemory runs read in a transaction with the lookups' sort and hash budget.
-func withLookupMemory(ctx context.Context, pool *pgxpool.Pool, read func(*db.Queries) error) error {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
+// withLocal runs read in a transaction under one SET LOCAL setting.
+func withLocal[T any](ctx context.Context, pool *pgxpool.Pool, setting string, read func(context.Context, *db.Queries) (T, error)) (T, error) {
+	var result T
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SET LOCAL "+setting); err != nil {
+			return err
+		}
+		var err error
+		result, err = read(ctx, db.New(tx))
 		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, "SET LOCAL work_mem = '"+lookupWorkMem+"'"); err != nil {
-		return err
-	}
-	if err := read(db.New(pool).WithTx(tx)); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	})
+	return result, err
 }
 
 // buildRealityLookup precomputes the whole-catalogue role-cluster counts once, so classification is a map read.
@@ -475,7 +499,7 @@ func buildRealityLookup(ctx context.Context, q *db.Queries) (realityLookup, erro
 // (DuplicateClosureGeoAll returns only rows representing at least one other open row). A row representing
 // nobody is absent and resolves to a zero ClosureGeo, a no-op widening.
 func buildClosureGeoLookup(ctx context.Context, q *db.Queries) (closureGeoLookup, error) {
-	rows, err := q.DuplicateClosureGeoAll(ctx)
+	rows, err := q.DuplicateClosureGeoAll(ctx, sources.TaxonomyAggregatorProviders())
 	if err != nil {
 		return nil, err
 	}

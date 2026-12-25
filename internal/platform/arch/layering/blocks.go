@@ -66,7 +66,7 @@ var blocks = map[string][]string{
 	},
 	"ai": {
 		"aiarchetype", "assistant", "autofillagent", "browsertools", "embed",
-		"enrich", "llmkey",
+		"enrich", "evalkit", "llmkey",
 		// plan holds the user's plan and the per-day allowance of each metered feature. It reads
 		// users.pro_until, which argues for identity, but identity shares this layer and
 		// assistant and speech could not call it. It reads that column through platform/db.
@@ -162,7 +162,7 @@ var blocks = map[string][]string{
 	// computed in-process on the READ path (load.go), so the snapshot cannot carry them.
 	"ingest": {
 		"adzunadesc", "applyform", "atsboard", "atsdetect", "boardcatalog", "boardresolve",
-		"catalogstats", "contribution", "directapply", "employer", "ingestsched", "jdresolve", "linkimport",
+		"catalogstats", "contribution", "directapply", "employer", "events", "ingestsched", "jdresolve", "linkimport",
 		"linksource", "moderation", "pipeline", "rederive", "screeninganswers", "sources", "sources/aggregators", "sources/ats", "sources/kit", "sourcestats",
 		"submission", "sweep", "telegram",
 	},
@@ -210,7 +210,7 @@ var blocks = map[string][]string{
 		// slots is the pure availability engine (rules, expansion, slicing) shared by mentorship
 		// and buddy mock interviews; standard library only.
 		"slots",
-		"socialdigest", "sponsored", "subscription",
+		"jobremoval", "socialdigest", "sponsored", "subscription",
 		"telegramnotify", "vote", "webhooknotify",
 	},
 	// atsapply and candidateprofile sit here because both reach ingest (applyform,

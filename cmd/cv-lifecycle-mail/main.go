@@ -192,6 +192,7 @@ func newContent(cfg config.Settings, queries *db.Queries) (*cvlifecycle.Content,
 		Bucket:    cfg.S3Bucket,
 		AccessKey: cfg.S3AccessKey,
 		SecretKey: cfg.S3SecretKey,
+		Region:    cfg.S3Region,
 	})
 	if err != nil {
 		return nil, err
@@ -242,6 +243,8 @@ func composePreview(ctx context.Context, content *cvlifecycle.Content, step cvli
 		return cvlifecycle.Letter{Step: step, Paywall: &cvlifecycle.Paywall{
 			Feature: "tailor", JobTitle: "Senior Go Engineer", Company: "Example Co", JobSlug: "senior-go-engineer-example-co",
 		}}, nil
+	case cvlifecycle.StepATS, cvlifecycle.StepPotential, cvlifecycle.StepOffer:
+		// The numbered letters read the stored CV, so the content composer builds them.
 	}
 	return content.Compose(ctx, step, userID)
 }

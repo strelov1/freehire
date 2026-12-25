@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/meilisearch/meilisearch-go"
+	"github.com/strelov1/freehire/internal/dict/skillvec"
 )
 
 // The retired `desc` embedder (#4417) left its chunk vectors inside every document that
@@ -36,11 +37,11 @@ func TestIntegration_MarkersSurviveLegacyDescriptionVectors(t *testing.T) {
 			// then retire the embedder so its vectors move into the documents, as in production.
 			awaitOK(t, ctx, c, func() (*meilisearch.TaskInfo, error) {
 				return c.facet.UpdateEmbedders(ctx, map[string]meilisearch.Embedder{
-					SkillEmbedder: {Source: meilisearch.UserProvidedEmbedderSource, Dimensions: 1280},
+					SkillEmbedder: {Source: meilisearch.UserProvidedEmbedderSource, Dimensions: skillvec.Dimensions},
 					"desc":        {Source: meilisearch.UserProvidedEmbedderSource, Dimensions: 768},
 				})
 			})
-			skills := make([]float32, 1280)
+			skills := make([]float32, skillvec.Dimensions)
 			skills[0] = 1
 			doc := func(id int, chunks int) map[string]any {
 				emb := make([][]float32, chunks)

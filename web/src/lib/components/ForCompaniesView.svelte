@@ -45,7 +45,7 @@
   const benefits = [
     {
       title: 'Free & open-source',
-      body: 'freehire is a non-commercial aggregator. Listing your board costs nothing — no fees, no paywall, no upsell.',
+      body: 'freehire does not charge employers to list their jobs: no fees, no paywall, no upsell.',
     },
     {
       title: 'A developer audience',

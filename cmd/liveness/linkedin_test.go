@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/job/liveness"
 )
@@ -50,6 +51,10 @@ func TestLinkedInProbeRequiresExplicitPostingEvidence(t *testing.T) {
 			}
 			if tc.want == liveness.Expired && got.reason != "linkedin_post_closed" && got.reason != "linkedin_post_gone" {
 				t.Fatalf("wrong reason: %s", got.reason)
+			}
+			// Only the notice is LinkedIn's own statement; a missing page waits for a second read.
+			if got.stated != (tc.name == "closed") {
+				t.Fatalf("stated = %v for %+v", got.stated, got)
 			}
 		})
 	}
@@ -137,5 +142,16 @@ func TestLinkedInProbeRetriesRefusalOnlyWhenProxied(t *testing.T) {
 		if calls != tc.wantCalls || got.refused != tc.refused {
 			t.Errorf("proxied=%v refusals=%d: calls=%d verdict=%+v", tc.proxied, tc.refusals, calls, got)
 		}
+	}
+}
+
+// A proxied refusal names one exit, not the host: the pass waits it out and goes on, and
+// three in a row still end it. Without the proxy a refusal is the host's limit: stop at once.
+func TestLinkedInPassBacksOffOnlyThroughTheProxy(t *testing.T) {
+	if p := linkedInPass(nil, true); p.refusalPause != time.Minute || p.refusalLimit != 3 || !p.bothEnds {
+		t.Errorf("proxied pass pause=%s limit=%d bothEnds=%v, want 1m 3 true", p.refusalPause, p.refusalLimit, p.bothEnds)
+	}
+	if p := linkedInPass(nil, false); p.refusalPause != 0 {
+		t.Errorf("direct pass pauses %s on a refusal, want none", p.refusalPause)
 	}
 }

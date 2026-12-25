@@ -48,7 +48,7 @@ type SearchInput struct {
 	// RequireAllSkills turns skills from "any of" into "all of".
 	RequireAllSkills bool       `json:"require_all_skills,omitempty" jsonschema:"true: every listed skill must be present, not just one"`
 	ExcludeSkills    stringList `json:"exclude_skills,omitempty" jsonschema:"technologies the posting must not ask for, e.g. php"`
-	EmploymentType   stringList `json:"employment_type,omitempty" jsonschema:"any of full_time, part_time, contract, internship"`
+	EmploymentType   stringList `json:"employment_type,omitempty" jsonschema:"any of full_time, part_time, contract, internship, fellowship, freelance (per-task gig work)"`
 	// Engagement is the contract form, which employment_type cannot tell apart: a contract
 	// role may be freelance B2B or a fixed-term employment contract.
 	Engagement stringList `json:"engagement,omitempty" jsonschema:"contract form, e.g. b2b, c2c, ir35_outside, uop"`

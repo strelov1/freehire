@@ -31,18 +31,7 @@ func (h *feedHandlers) pageCursor(c *fiber.Ctx, userID int64, source string) (fe
 		// Rounded up to the next whole second: a save made earlier in this same second is
 		// still before the cutoff, so a refetch right after an action leaves the job out.
 		acted := now.Unix() + 1
-		// The job snapshot is the last fully elapsed second: a job created later in the current
-		// one may land after this read, and must still be new on the next visit.
-		snap := now.Unix() - 1
-		hw, ok, err := h.state.SearchDrainHighWater(c.Context())
-		if err != nil {
-			return feed.Cursor{}, err
-		}
-		// A job still in search_outbox is not in the index yet; staying strictly below its
-		// second keeps it out of this session, so the next visit sees it as new.
-		if ok && hw.Unix()-1 < snap {
-			snap = hw.Unix() - 1
-		}
+		snap := h.state.SearchSnapshotAt(now)
 		seen, err := h.state.GetOrInitFeedSeen(c.Context(), userID, source, time.Unix(snap, 0))
 		if err != nil {
 			return feed.Cursor{}, err

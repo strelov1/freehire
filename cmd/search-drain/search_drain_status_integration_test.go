@@ -22,6 +22,15 @@ import (
 	"github.com/strelov1/freehire/internal/search/searchdrain"
 )
 
+// removeWave takes one removal wave from the queue's ids to the engine having applied it.
+func removeWave(ctx context.Context, d facetDeleter, ids ...int64) error {
+	wait, err := d.DeleteBatch(ctx, ids)
+	if err != nil {
+		return err
+	}
+	return wait(ctx)
+}
+
 func TestIntegration_DuplicateStatusRetainsContentAndRestoresCanonicalJob(t *testing.T) {
 	ctx := context.Background()
 	url, key := startMeili(t)
@@ -78,7 +87,7 @@ func TestIntegration_DuplicateStatusRetainsContentAndRestoresCanonicalJob(t *tes
 	if after["title"] != before["title"] || !reflect.DeepEqual(after["_vectors"], before["_vectors"]) {
 		t.Fatal("duplicate update lost text or vectors")
 	}
-	if err := deleter.DeleteBatch(ctx, []int64{dup, absent}); err != nil {
+	if err := removeWave(ctx, deleter, dup, absent); err != nil {
 		t.Fatal(err)
 	}
 	engineStats, err := engine.GetStats(ctx, nil)
@@ -155,7 +164,7 @@ func TestIntegration_DuplicateStatusRetainsContentAndRestoresCanonicalJob(t *tes
 	if _, err := pool.Exec(ctx, `UPDATE jobs SET is_private=true, duplicate_of_role=$2 WHERE id=$1`, dup, canon); err != nil {
 		t.Fatal(err)
 	}
-	if err := deleter.DeleteBatch(ctx, []int64{dup}); err != nil {
+	if err := removeWave(ctx, deleter, dup); err != nil {
 		t.Fatal(err)
 	}
 	if found, _ := meiliDoc(t, url, key, dup); found {

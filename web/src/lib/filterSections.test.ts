@@ -137,6 +137,16 @@ describe('searchCategoryGroups', () => {
     expect(values('фронтенд')).toContain('frontend');
   });
 
+  it('finds the whole Learning & Development group by name', () => {
+    expect(values('Learning & Development')).toEqual([
+      'learning_development',
+      'instructional_design',
+      'digital_learning',
+      'learning_strategy',
+    ]);
+    expect(values('LMS Administrator')).toContain('digital_learning');
+  });
+
   it('matches nothing for an unknown term', () => {
     expect(searchCategoryGroups('zzqx whisperer')).toEqual([]);
   });

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"log"
-	"math/rand/v2"
 	"slices"
 	"sync"
 	"time"
@@ -13,20 +12,52 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
+// verdictStore is the part of *db.Queries a paced pass writes through; narrow so a unit test
+// can watch the probe-memory write without a database.
+type verdictStore interface {
+	MarkLivenessExpired(ctx context.Context, arg db.MarkLivenessExpiredParams) (db.MarkLivenessExpiredRow, error)
+	ResetLivenessStrikes(ctx context.Context, id int64) error
+	TouchLivenessProbes(ctx context.Context, jobIds []int64) error
+}
+
 // pacedVerdict is one paced probe's outcome: the verdict, its close reason, and whether the
 // source refused to answer (a rate limit, a captcha) — the signal to stop probing that source
 // for the rest of the run.
 type pacedVerdict struct {
 	verdict liveness.Verdict
 	reason  string
+	// stated marks an Expired verdict the posting's own page puts in words ("No longer accepting
+	// applications"). It closes on one read. The second read is there to absorb a transient
+	// status, and a sentence is not one: all 26 LinkedIn postings sampled with one strike were
+	// still closed (2026-12-24), while 93k waited over a week for that second read.
+	stated  bool
 	refused bool
+}
+
+func (v pacedVerdict) threshold() int32 {
+	if v.stated {
+		return 1
+	}
+	return closeThreshold
 }
 
 // pacedPass is a source probed one request at a time instead of on applyVerdicts' fan-out:
 // its rate limit is per IP and shared with the crawl, so pacing must hold across the whole
-// pass and a refusal must end it before it holds the crawl in the limit too.
+// pass and a refusal must end it before it holds the crawl in the limit too — unless the pass
+// probes through rotating exits (refusalPause), where a refusal names one exit, not the host.
 type pacedPass struct {
 	source string
+	// oldestFirst breaks ties by last_seen_at, oldest first; otherwise the most recently unseen go
+	// first. It suits a pool the budget covers, which it drains in order (dice).
+	oldestFirst bool
+	// bothEnds suits a pool that outgrows the budget (linkedin), where either order alone never
+	// reaches the other end: never-probed postings are read in turn from the most recently unseen
+	// and from the longest unseen.
+	bothEnds bool
+	// refusalPause is how long to wait out a refused probe before the next one. Zero stops the
+	// pass at the first refusal; with it, refusalLimit consecutive refusals still end the pass.
+	refusalPause time.Duration
+	refusalLimit int
 	// interval spaces consecutive probes.
 	interval time.Duration
 	// maxPerRun bounds one run, so a backlog is worked off across runs instead of in one
@@ -35,44 +66,122 @@ type pacedPass struct {
 	check     func(ctx context.Context, c candidate) pacedVerdict
 }
 
-// applyPaced probes a bounded sample of one source's candidates one at a time, spaced by
-// p.interval, and stops at the first refusal.
-//
-// The sample puts struck candidates first (a close takes two consecutive Expired reads) and
-// shuffles the rest so successive runs reach every row of a backlog bigger than one run.
-func (s *stats) applyPaced(ctx context.Context, queries *db.Queries, candidates []candidate, p pacedPass) {
+// order sorts the candidates into the order the pass reads them: struck ones first (an unstated
+// close takes two consecutive Expired reads), then the least recently probed (never probed first —
+// liveness_probed_at, which the pass stamps on every row it answered, so a pool larger than the
+// budget yields a different slice each run and live head rows cannot starve the rest), with
+// last_seen_at as the tiebreak (oldestFirst, bothEnds).
+func (p pacedPass) order(candidates []candidate) {
+	slices.SortStableFunc(candidates, func(a, b candidate) int {
+		if c := cmp.Compare(min(b.strikes, 1), min(a.strikes, 1)); c != 0 {
+			return c
+		}
+		if c := leastRecentlyProbed(a, b); c != 0 {
+			return c
+		}
+		if p.oldestFirst {
+			return a.lastSeenAt.Time.Compare(b.lastSeenAt.Time)
+		}
+		return b.lastSeenAt.Time.Compare(a.lastSeenAt.Time)
+	})
+	struck, neverProbed := 0, 0
+	for _, c := range candidates {
+		switch {
+		case c.strikes > 0:
+			struck++
+		case !c.lastProbedAt.Valid:
+			neverProbed++
+		}
+	}
+	log.Printf("liveness: %s has %d candidates (%d struck, %d never probed), probing up to %d",
+		p.source, len(candidates), struck, neverProbed, p.maxPerRun)
+	if p.bothEnds {
+		alternateEnds(candidates[struck : struck+neverProbed])
+	}
+}
+
+// alternateEnds reorders s as its first, its last, its second, its last but one, and so on.
+func alternateEnds(s []candidate) {
+	sorted := slices.Clone(s)
+	for i := range s {
+		if i%2 == 0 {
+			s[i] = sorted[i/2]
+		} else {
+			s[i] = sorted[len(s)-1-i/2]
+		}
+	}
+}
+
+// applyPaced probes a bounded sample of one source's candidates one at a time, in the pass's own
+// order, spaced by p.interval, and stops at the first refusal unless the pass backs off.
+func (s *stats) applyPaced(ctx context.Context, queries verdictStore, candidates []candidate, p pacedPass) {
 	if len(candidates) == 0 {
 		return
 	}
-	rand.Shuffle(len(candidates), func(i, j int) { candidates[i], candidates[j] = candidates[j], candidates[i] })
-	slices.SortStableFunc(candidates, func(a, b candidate) int {
-		return cmp.Compare(min(b.strikes, 1), min(a.strikes, 1))
-	})
+	p.order(candidates)
 	if len(candidates) > p.maxPerRun {
+		s.skip(candidates[p.maxPerRun:])
 		candidates = candidates[:p.maxPerRun]
 	}
+	var probed []int64
+	refusals := 0
 	tick := time.NewTicker(p.interval)
+	touch := func() {
+		// One write per pass, after the probes: an unanswered (refused) probe is not memory.
+		if len(probed) == 0 || queries == nil {
+			return
+		}
+		// A cancelled run still answers for the rows it did probe; without the write the next
+		// run would read them again.
+		tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		{
+			if err := queries.TouchLivenessProbes(tctx, probed); err != nil {
+				s.failed.Add(1) // the exit code sees a failure; the rows are re-probed next run
+				log.Printf("liveness: %s touch %d probed rows: %v", p.source, len(probed), err)
+			}
+		}
+	}
+	defer touch()
 	defer tick.Stop()
 	for i, c := range candidates {
 		if i > 0 {
 			select {
 			case <-ctx.Done():
+				s.skip(candidates[i:])
 				return
 			case <-tick.C:
 			}
 		}
 		v := p.check(ctx, c)
-		if v.refused {
-			log.Printf("liveness: %s refused probe %d of %d — stopping %s for this run", p.source, i+1, len(candidates), p.source)
-			return
+		if !v.refused {
+			probed = append(probed, c.id)
 		}
-		s.apply(ctx, queries, c, v.verdict, v.reason)
+		if v.refused {
+			s.skip(candidates[i : i+1])
+			refusals++
+			if p.refusalPause == 0 || refusals >= p.refusalLimit {
+				log.Printf("liveness: %s refused probe %d of %d (%d in a row) — stopping %s for this run", p.source, i+1, len(candidates), refusals, p.source)
+				s.skip(candidates[i+1:])
+				return
+			}
+			log.Printf("liveness: %s refused probe %d of %d — pausing %s", p.source, i+1, len(candidates), p.refusalPause)
+			select {
+			case <-ctx.Done():
+				s.skip(candidates[i+1:])
+				return
+			case <-time.After(p.refusalPause):
+			}
+			continue
+		}
+		refusals = 0
+		s.apply(ctx, queries, c, v.verdict, v.reason, v.threshold())
 	}
 }
 
 // applyPacedPasses runs every pass at once over its own source's candidates. No two passes
 // share a site, so the run lasts as long as the slowest pass, not the sum.
-func (s *stats) applyPacedPasses(ctx context.Context, queries *db.Queries, bySource map[string][]candidate, passes []pacedPass) {
+func (s *stats) applyPacedPasses(ctx context.Context, queries verdictStore, bySource map[string][]candidate, passes []pacedPass) {
 	var wg sync.WaitGroup
 	for _, p := range passes {
 		wg.Add(1)
@@ -82,4 +191,18 @@ func (s *stats) applyPacedPasses(ctx context.Context, queries *db.Queries, bySou
 		}()
 	}
 	wg.Wait()
+}
+
+// leastRecentlyProbed orders two unstruck candidates by their last probe: never probed (NULL)
+// first, then the oldest probe. Zero when both are equal, for the last_seen_at tiebreak.
+func leastRecentlyProbed(a, b candidate) int {
+	switch {
+	case !a.lastProbedAt.Valid && !b.lastProbedAt.Valid:
+		return 0
+	case !a.lastProbedAt.Valid:
+		return -1
+	case !b.lastProbedAt.Valid:
+		return 1
+	}
+	return a.lastProbedAt.Time.Compare(b.lastProbedAt.Time)
 }

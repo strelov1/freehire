@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/http"
@@ -47,8 +48,15 @@ const (
 // ttJobListID is the id of the element a standard Teamtailor listing renders its postings in.
 const ttJobListID = "jobs_list_container"
 
+// errTTRepeatedPage is a listing that serves one page for every ?page=N. jobURLs returns it with the
+// links of that page, for feedJobs.
+var errTTRepeatedPage = errors.New("repeated non-empty listing page")
+
 func (t teamtailor) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	urls, err := t.jobURLs(ctx, e)
+	if errors.Is(err, errTTRepeatedPage) {
+		return t.feedJobs(ctx, e, urls, err, func(string) bool { return false })
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +75,9 @@ func (t teamtailor) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 // heavy crawls with 403).
 func (t teamtailor) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	urls, err := t.jobURLs(ctx, e)
+	if errors.Is(err, errTTRepeatedPage) {
+		return t.feedJobs(ctx, e, urls, err, seen)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +175,7 @@ func (t teamtailor) jobURLs(ctx context.Context, e CompanyEntry) ([]string, erro
 			signature := strings.Join(signatureLinks, "\n")
 			pageVisits[signature]++
 			if pageVisits[signature] >= 3 {
-				return nil, fmt.Errorf("teamtailor: listing %s page %d: repeated non-empty listing page", e.Board, page)
+				return urls, fmt.Errorf("teamtailor: listing %s page %d: %w", e.Board, page, errTTRepeatedPage)
 			}
 		}
 		for _, link := range links {
@@ -223,12 +234,16 @@ func (t teamtailor) detail(ctx context.Context, e CompanyEntry, jobURL, remoteSt
 		Company:     e.Company,
 		Location:    location,
 		Description: sanitizeHTML(html.UnescapeString(p.Description)),
-		// The stated arrangement is the authoritative remote signal; isRemote(location) is
-		// only a fallback (never the title, which false-positives on "Remote …" role names).
-		Remote:   workMode == "remote" || (workMode == "" && isRemote(location)),
-		WorkMode: workMode,
-		PostedAt: parseRFC3339(p.DatePosted),
+		Remote:      ttRemote(workMode, location),
+		WorkMode:    workMode,
+		PostedAt:    parseRFC3339(p.DatePosted),
 	}, true
+}
+
+// ttRemote reads the stated arrangement as the authoritative remote signal; isRemote(location) is
+// only a fallback (never the title, which false-positives on "Remote …" role names).
+func ttRemote(workMode, location string) bool {
+	return workMode == "remote" || (workMode == "" && isRemote(location))
 }
 
 // ttJobIDPattern captures the numeric posting id from a job URL's /jobs/<id> segment.
@@ -301,9 +316,8 @@ func (t teamtailor) remoteStatuses(ctx context.Context, e CompanyEntry, urls []s
 	}
 	out := make(map[string]string, len(want))
 	for page := 0; page < ttFeedMaxPages && len(want) > 0; page++ {
-		feedURL := fmt.Sprintf("https://%s/jobs.rss?offset=%d&per_page=%d", e.Board, page*ttFeedPageSize, ttFeedPageSize)
 		var feed ttFeed
-		if err := t.http.GetXML(ctx, feedURL, &feed); err != nil {
+		if err := t.http.GetXML(ctx, ttFeedURL(e.Board, page*ttFeedPageSize), &feed); err != nil {
 			return out
 		}
 		for _, it := range feed.Channel.Items {
@@ -320,14 +334,97 @@ func (t teamtailor) remoteStatuses(ctx context.Context, e CompanyEntry, urls []s
 	return out
 }
 
+func ttFeedURL(board string, offset int) string {
+	return fmt.Sprintf("https://%s/jobs.rss?offset=%d&per_page=%d", board, offset, ttFeedPageSize)
+}
+
+// feedJobs builds the board from its jobs.rss, for an employer's own page that ignores ?page=N and so
+// cannot show where the board ends. The feed paginates and carries each posting whole, and such a site
+// needs both: its links often lead to an application form or to a page without a JobPosting. pageURLs
+// are the postings that page names. The feed counts only when it reaches its empty end and names all
+// of them; otherwise listingErr stands, with what was wrong with the feed. A seen posting is a
+// liveness refresh, as in FetchNew.
+func (t teamtailor) feedJobs(ctx context.Context, e CompanyEntry, pageURLs []string, listingErr error, seen func(externalID string) bool) ([]Job, error) {
+	var jobs []Job
+	fed := make(map[string]bool)
+	received := 0
+	for range ttFeedMaxPages {
+		var feed ttFeed
+		// By the items received, not the page size asked for: a server may cap per_page lower.
+		if err := t.http.GetXML(ctx, ttFeedURL(e.Board, received), &feed); err != nil {
+			return nil, fmt.Errorf("%w; its feed: %w", listingErr, err)
+		}
+		if len(feed.Channel.Items) == 0 {
+			for _, u := range pageURLs {
+				if !fed[ttJobID(u)] {
+					return nil, fmt.Errorf("%w; its feed lacks %s", listingErr, u)
+				}
+			}
+			return jobs, nil
+		}
+		received += len(feed.Channel.Items)
+		known := len(jobs)
+		for _, it := range feed.Channel.Items {
+			id := ttJobID(it.Link)
+			if id == "" || it.Title == "" {
+				return nil, fmt.Errorf("%w; its feed has a posting without an id or a title", listingErr)
+			}
+			if fed[id] {
+				continue
+			}
+			fed[id] = true
+			if seen(id) {
+				jobs = append(jobs, Job{ExternalID: id, URL: it.Link, Company: e.Company, SeenRefresh: true})
+			} else {
+				jobs = append(jobs, it.job(id, e.Company))
+			}
+		}
+		if len(jobs) == known {
+			return nil, fmt.Errorf("%w; its feed repeats a page too", listingErr)
+		}
+	}
+	return nil, fmt.Errorf("%w; its feed does not end within %d pages", listingErr, ttFeedMaxPages)
+}
+
 // ttFeed is the part of a Teamtailor jobs.rss the adapter reads.
 type ttFeed struct {
+	// XMLName makes any other document served with a 200 a decode error, not an empty feed.
+	XMLName xml.Name `xml:"rss"`
 	Channel struct {
-		Items []struct {
-			Link         string `xml:"link"`
-			RemoteStatus string `xml:"remoteStatus"`
-		} `xml:"item"`
+		Items []ttFeedItem `xml:"item"`
 	} `xml:"channel"`
+}
+
+type ttFeedItem struct {
+	Title        string `xml:"title"`
+	Description  string `xml:"description"`
+	PubDate      string `xml:"pubDate"`
+	Link         string `xml:"link"`
+	RemoteStatus string `xml:"remoteStatus"`
+	Locations    []struct {
+		City    string `xml:"city"`
+		Country string `xml:"country"`
+	} `xml:"locations>location"`
+}
+
+// job maps the item as detail maps a job page: the first location, and the stated arrangement.
+func (it ttFeedItem) job(id, company string) Job {
+	var location string
+	if len(it.Locations) > 0 {
+		location = joinNonEmpty(it.Locations[0].City, it.Locations[0].Country)
+	}
+	workMode := ttRemoteStatusMode(it.RemoteStatus)
+	return Job{
+		ExternalID:  id,
+		URL:         it.Link,
+		Title:       it.Title,
+		Company:     company,
+		Location:    location,
+		Description: sanitizeHTML(it.Description),
+		Remote:      ttRemote(workMode, location),
+		WorkMode:    workMode,
+		PostedAt:    parsePubDate(it.PubDate),
+	}
 }
 
 // Values seen are none, onsite, hybrid and fully (Teamtailor also documents temporary). "none" is

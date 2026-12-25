@@ -16,6 +16,7 @@
 import { browser } from '$app/env';
 import { api } from '#lib/api.js';
 import { messageActionFor } from '#lib/buddies.js';
+import { BEFORE_EDGE_RELOAD } from '#lib/edgeChallenge.js';
 import {
   closeDockWindow,
   dismissalLifted,
@@ -160,6 +161,10 @@ class MessagingDockStore extends UserResource<Conversation[]> {
   }
 
   /** The composer text a conversation was left with, kept across minimize and remount. */
+  get hasDrafts(): boolean {
+    return this.#drafts.hasDrafts;
+  }
+
   draft(id: number): string {
     return this.#drafts.get(id);
   }
@@ -199,3 +204,9 @@ class MessagingDockStore extends UserResource<Conversation[]> {
 }
 
 export const messagingDock = new MessagingDockStore();
+
+if (browser) {
+  window.addEventListener(BEFORE_EDGE_RELOAD, (event) => {
+    if (messagingDock.hasDrafts) event.preventDefault();
+  });
+}

@@ -185,6 +185,33 @@ func TestLinkedInRelatedDeduplicatesAgainstEveryPrimaryPage(t *testing.T) {
 	}
 }
 
+func TestLinkedInRelatedRefreshesSeenRecommendationsWithoutReadingThem(t *testing.T) {
+	site := &linkedInRelatedSite{
+		listings:  map[string]string{"0": linkedInRelatedListing("123")},
+		companion: relatedTestPage(relatedTestCard("456", "https://www.linkedin.com/jobs/view/456/") + relatedTestCard("789", "https://www.linkedin.com/jobs/view/789/")),
+	}
+	source := NewLinkedIn(site).(linkedIn)
+	source.pace, source.backoff = &recordingWaiter{}, 0
+	jobs, err := source.FetchNew(context.Background(), CompanyEntry{Board: "software engineer", Region: "Netherlands"}, func(id string) bool { return id == "456" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 3 || jobs[0].ExternalID != "123" || jobs[0].SeenRefresh || jobs[0].Description == "" {
+		t.Fatalf("seed not read normally: %+v", jobs)
+	}
+	if jobs[1].ExternalID != "456" || !jobs[1].SeenRefresh || jobs[1].Description != "" {
+		t.Fatalf("seen recommendation not an identity-only refresh: %+v", jobs[1])
+	}
+	if jobs[2].ExternalID != "789" || jobs[2].SeenRefresh || jobs[2].Description == "" {
+		t.Fatalf("unseen recommendation not read: %+v", jobs[2])
+	}
+	for _, raw := range site.requests {
+		if strings.Contains(raw, "/jobs-guest/jobs/api/jobPosting/456") {
+			t.Fatalf("seen recommendation cost a detail read: %v", site.requests)
+		}
+	}
+}
+
 func TestLinkedInRelatedDoesNotRecurseIntoRecommendations(t *testing.T) {
 	site := &linkedInRelatedSite{
 		listings:    map[string]string{"0": linkedInRelatedListing("123")},

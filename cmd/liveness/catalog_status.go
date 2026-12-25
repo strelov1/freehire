@@ -22,11 +22,11 @@ func catalogStatusPasses(client *http.Client) []pacedPass {
 		resource           *regexp.Regexp
 		interval           time.Duration
 	}{
+		{"remotejobsfinder", "remotejobsfinder.co", "/en/", nil, 2 * time.Second},
 		{"instaffo", "jobs.instaffo.com", "/de/job/", nil, 2 * time.Second},
 		{"remotedotcom", "remote.com", "/jobs/", nil, 2 * time.Second},
 		{"thehub", "thehub.io", "/jobs/", nil, 2 * time.Second},
 		{"reed", "www.reed.co.uk", "/jobs/", nil, 2 * time.Second},
-		{"arbeitsagentur", "www.arbeitsagentur.de", "", regexp.MustCompile(`^/jobsuche/jobdetail/([0-9]+-[A-Za-z0-9_]+-[A-Z])/?$`), 2 * time.Second},
 		{"xing", "www.xing.com", "", regexp.MustCompile(`^/jobs/[a-z0-9-]+-([0-9]+)/?$`), 2 * time.Second},
 		{"gradcracker", "www.gradcracker.com", "", regexp.MustCompile(`^/hub/[0-9]+/[a-z0-9-]+/(?:graduate-job|work-placement-internship|degree-apprenticeship)/([0-9]+)/[a-z0-9-]+/?$`), 10 * time.Second},
 		{"engage", "en-gage.net", "", regexp.MustCompile(`^/[A-Za-z0-9_-]+/work_([0-9]+)/$`), 3500 * time.Millisecond},

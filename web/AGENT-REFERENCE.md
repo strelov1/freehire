@@ -21,7 +21,7 @@ production; in dev the Vite proxy (`web/vite.config.ts`) forwards `/api` to the 
 - Some actions need a *second* proof on top of the session — creating and revoking an API
   key, changing the password or email, connecting a sign-in provider, deleting the account — and answer `428 recent_auth_required`
   without one. `ConfirmIdentity.svelte` is the only surface that asks for it: it decides
-  whether the account confirms by password or by provider, `prove()` produces the proof (and
+  whether the account confirms by password, or by provider or a code mailed to its own address, `prove()` produces the proof (and
   refuses to send a blank one), and `handleRefusal()` words the `401`/`428` so no caller
   keeps its own copy. Inside a `Dialog`, pass `active={open}` — `Dialog` renders its children
   unconditionally, so an always-active instance fetches providers on pages whose dialog is
@@ -85,6 +85,8 @@ production; in dev the Vite proxy (`web/vite.config.ts`) forwards `/api` to the 
   a precache whose every URL 404ed. `web/static/sw.js` is a kill switch for browsers that still
   have the old worker registered — it clears their caches and unregisters itself; nothing
   registers it otherwise. Do not bring a service worker back without a reason it serves.
+  `web/static/pwa-512x512.png` is kept as a plain file, with no manifest pointing at it: the
+  freehire-mcp registry entry (`server.json`) and the CLI's listing copy use its URL as the icon.
 - The boundaries between the app's parts are checked by easement against
   [easement.yml](easement.yml): a component never imports a route or `lib/server`,
   `src/lib` never imports a component, and only routes, hooks and tests reach `lib/server`.

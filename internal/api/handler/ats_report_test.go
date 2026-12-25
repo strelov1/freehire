@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"reflect"
 	"testing"
 	"time"
 
@@ -22,16 +24,24 @@ import (
 )
 
 // fakeATSCache is an in-memory atsReviewStore for the DB-less handler tests.
-type fakeATSCache struct{ blob map[int64][]byte }
+type fakeATSCache struct {
+	blob        map[int64][]byte
+	lastWrite   db.SetUserATSAnalysisParams
+	rejectWrite bool
+}
 
 func newFakeATSCache() *fakeATSCache { return &fakeATSCache{blob: map[int64][]byte{}} }
 
 func (f *fakeATSCache) GetUserATSAnalysis(_ context.Context, id int64) ([]byte, error) {
 	return f.blob[id], nil
 }
-func (f *fakeATSCache) SetUserATSAnalysis(_ context.Context, arg db.SetUserATSAnalysisParams) error {
+func (f *fakeATSCache) SetUserATSAnalysis(_ context.Context, arg db.SetUserATSAnalysisParams) (int64, error) {
+	f.lastWrite = arg
+	if f.rejectWrite {
+		return 0, nil
+	}
 	f.blob[arg.ID] = arg.ResumeAtsAnalysis
-	return nil
+	return 1, nil
 }
 
 // atsModel is a canned llms.Model for the LLM review path.
@@ -128,11 +138,37 @@ func TestGetATS_FacetsUnconfigured503(t *testing.T) {
 	}
 }
 
-func TestGetATS_NotOwned404(t *testing.T) {
+func TestGetATS_NoProfileOrCV(t *testing.T) {
 	repo := &fakeProfileRepo{getErr: userprofile.ErrNotFound}
-	app, token := atsApp(t, repo, atsFacets(), storeWithCV(t, "x"))
-	if status, _ := getATS(t, app, "/api/v1/me/profile/ats-report", token); status != fiber.StatusNotFound {
-		t.Fatalf("status = %d, want 404", status)
+	store := resume.New(newFakeResumeBlobs(), &fakeResumeRepo{})
+	app, token := atsApp(t, repo, atsFacets(), store)
+	status, body := getATS(t, app, "/api/v1/me/profile/ats-report", token)
+	if status != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	if data := body["data"].(map[string]any); data["has_cv"] != false {
+		t.Errorf("has_cv = %v, want false", data["has_cv"])
+	}
+}
+
+func TestGetATS_ScoresStoredCVWithoutProfile(t *testing.T) {
+	repo := &fakeProfileRepo{getErr: userprofile.ErrNotFound}
+	facets := atsFacets()
+	app, token := atsApp(t, repo, facets, storeWithCV(t, "Senior Backend Engineer\nGolang and Kafka"))
+	status, body := getATS(t, app, "/api/v1/me/profile/ats-report?category=backend", token)
+	if status != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	data := body["data"].(map[string]any)
+	if data["has_cv"] != true {
+		t.Fatalf("has_cv = %v, want true", data["has_cv"])
+	}
+	if report := data["report"].(map[string]any); report["overall"].(float64) <= 0 {
+		t.Errorf("overall = %v, want > 0", report["overall"])
+	}
+	want := search.FilterFromValues(url.Values{"category": {"backend"}})
+	if want == nil || !reflect.DeepEqual(facets.got.Filter, want) {
+		t.Errorf("facet filter = %v, want category backend (%v)", facets.got.Filter, want)
 	}
 }
 
@@ -207,6 +243,30 @@ func TestPostATS_RunsLLMReviewAndCaches(t *testing.T) {
 	}
 	if len(cache.blob[1]) == 0 {
 		t.Errorf("review was not cached for the user")
+	}
+	if stamp := cache.lastWrite.ResumeUploadedAt; !stamp.Valid || !stamp.Time.Equal(resumeUploadedAt) {
+		t.Errorf("cached review stamp = %v, want %v", stamp, resumeUploadedAt)
+	}
+}
+
+func TestPostATS_DropsReviewWhenUploadWasReplaced(t *testing.T) {
+	cache := newFakeATSCache()
+	cache.rejectWrite = true
+	analyzer := atscheck.NewAnalyzer(llm.NewWithModel(atsModel{
+		resp: `{"content_quality":80,"suggestions":["Quantify your impact."]}`,
+	}))
+	app, token := atsAppWith(t, ownedProfile(), atsFacets(), storeWithCV(t, "some cv text here"), analyzer, cache)
+
+	status, body := postATS(t, app, "/api/v1/me/profile/ats-report", token)
+	if status != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	report := dataOf(t, body)["report"].(map[string]any)
+	if report["reviewed"] == true || report["suggestions"] != nil {
+		t.Errorf("replaced upload applied the old review: reviewed=%v suggestions=%v", report["reviewed"], report["suggestions"])
+	}
+	if cache.lastWrite.ID != 1 {
+		t.Errorf("cache write attempt for user %d, want 1", cache.lastWrite.ID)
 	}
 }
 

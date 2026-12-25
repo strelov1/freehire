@@ -240,8 +240,8 @@ func fillOne(parent context.Context, f ResolvedField, by addressing) error {
 	sel := fieldSelector(f.ID, by)
 
 	switch f.Kind {
-	case "textarea", "text":
-		// Text and react-select autocomplete fields (country, candidate-location) are
+	case "textarea", "text", "number":
+		// Text, number and react-select autocomplete fields (country, candidate-location) are
 		// indistinguishable in the DOM scan: both are a plain <input type="text">. The trailing
 		// Enter is a no-op on a plain field and commits the highlighted suggestion on an
 		// autocomplete. Known, accepted risk: a React SPA form may bind Enter to submit and

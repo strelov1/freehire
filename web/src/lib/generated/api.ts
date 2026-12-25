@@ -230,6 +230,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/code/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a passwordless sign-in code.
+         * @description Mails a six-digit sign-in code to the address. The same code and the same answer whether
+         *     or not the address has an account — spending it at `POST /auth/code/verify` signs in or
+         *     creates the account. `429` inside the per-address resend cooldown or over its hourly cap.
+         */
+        post: operations["requestSignInCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/me": {
         parameters: {
             query?: never;
@@ -379,10 +401,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 404 when checkout is unconfigured or the price is not offered. Cookie session only. */
-        get: operations["getBillingCheckout"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** @description Opens a checkout for the price. For an account that already pays, it instead switches the subscription to that price at once and charges the prorated difference, which is why this is a POST: a link on another site carries the session cookie, a POST from that site does not. 404 when checkout is unconfigured or the price is not offered. Cookie session only. */
+        post: operations["createBillingCheckout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -464,6 +486,26 @@ export interface paths {
          * @description Book one of a link's slots. A taken or no longer offered slot is 409 `slot_unavailable`.
          */
         post: operations["bookBookingLinkSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/booking/{token}/bookings/{bookingId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a booking through its link, with the manage token from the confirmation.
+         * @description A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404 when the link does not resolve, or the booking is not this link's, already cancelled or already begun.
+         */
+        post: operations["cancelBookingLinkBooking"];
         delete?: never;
         options?: never;
         head?: never;
@@ -588,7 +630,7 @@ export interface paths {
         };
         /**
          * List a company's feedback, newest first.
-         * @description Newest first. A page param that does not read falls back to its default.
+         * @description Newest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0.
          */
         get: operations["listCompanyFeedback"];
         put?: never;
@@ -912,6 +954,30 @@ export interface paths {
          *     cookie only.
          */
         post: operations["recordDictionaryGap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dictionary/title": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the specialization and level a job title names.
+         * @description Reads a job title with the dictionary that files postings: `Senior Product Manager` is
+         *     the `product` specialization at the `senior` level. Either field is absent when the
+         *     title does not name it; the dictionary never guesses. Runs no search and no model, so it
+         *     answers per keystroke. A blank `q` answers with neither field; a `q` over 200 characters
+         *     is a 400.
+         */
+        get: operations["readTitle"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1479,6 +1545,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List upcoming tech events: hackathons, conferences, CTFs, contests.
+         * @description Upcoming and running hackathons, conferences, CTFs and programming contests, crawled from
+         *     public event platforms several times a day. The same event listed on two platforms appears
+         *     once. Soonest first; `sort=deadline` orders by the nearest registration or CFP close still
+         *     ahead. Repeat a facet param to OR its values (`kind=hackathon&kind=ctf`).
+         */
+        get: operations["listEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List open event slugs for the sitemap.
+         * @description Every open event page's slug with its last crawl time, for the sitemap.
+         */
+        get: operations["eventSitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one tech event.
+         * @description One event by slug, also after it is over (`closed_at` is then set). `404` when unknown.
+         */
+        get: operations["getEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/geo/cities": {
         parameters: {
             query?: never;
@@ -1660,6 +1789,28 @@ export interface paths {
         get: operations["insightsVelocity"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/job-removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a paid job posting removal.
+         * @description Returns a Stripe Checkout URL that pays for removing one job posting. Once paid, the posting
+         *     answers 404 and leaves search for good. 404 for a reference that names no listed public
+         *     posting, or when payments are not configured; 429 past ten tries a minute from one address.
+         */
+        post: operations["createJobRemoval"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1962,7 +2113,9 @@ export interface paths {
          * @description The per-city openings folded under one canonical card by content-dedup — each keeps its
          *     own `location` and `apply_url` so a seeker picks their city. The anchor job itself is
          *     included. `meta.total` is the whole cluster size, so it stays accurate when the list is
-         *     a capped page.
+         *     a capped page. A cluster of more than 1000 openings is read only that far: the answer then
+         *     carries `meta.total_capped: true`, `meta.total` is a lower bound, and the list holds the
+         *     openings that were read, ordered by location, not the first of the whole cluster.
          */
         get: operations["jobCopies"];
         put?: never;
@@ -2300,6 +2453,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{slug}/viewed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a job page as viewed in a browser.
+         * @description The job page's beacon, sent from the browser once it has loaded. A visit by a person
+         *     may queue a stale LinkedIn posting for a liveness re-check; a bot's visit does not.
+         *     Always answers `204`, whatever the slug, so it tells nothing about a job.
+         */
+        post: operations["markJobViewed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{slug}/vote": {
         parameters: {
             query?: never;
@@ -2584,7 +2759,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Records the approve or decline decision for a tailored queue entry. */
+        /** @description Records the person's approve or decline decision for a tailored queue entry. Session only. */
         post: operations["postAutoApplyReview"];
         delete?: never;
         options?: never;
@@ -2732,6 +2907,26 @@ export interface paths {
          * @description Remove one of the caller's own rules.
          */
         delete: operations["deleteAvailabilityEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/booking-links/bookings/{interviewId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel one of the caller's booking-link meetings.
+         * @description Cancel a meeting the caller booked through a link, by the interview it wrote. 404 when it is not theirs, already cancelled or begun.
+         */
+        post: operations["cancelBookingLinkInterview"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4213,7 +4408,8 @@ export interface paths {
          * @description `?body=1` returns each message's readable text inline and marks nothing read — that is
          *     the agent read path, so sweeping a backlog never zeroes the owner's unread count
          *     (`GET /me/emails/{id}` does mark read). Pages carrying bodies are capped at 50. An
-         *     unknown `source`, `status` or `link` value is a 400, never a silently empty page.
+         *     unknown `source`, `status` or `link` value is a 400, never a silently empty page. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+         *     refused with 400. An `offset` that does not read is 0.
          */
         get: operations["getInbox"];
         put?: never;
@@ -4883,8 +5079,9 @@ export interface paths {
         /**
          * Run the optional LLM qualitative ATS review and cache it.
          * @description Runs the LLM review over your stored CV and folds it into the report
-         *     (`reviewed: true`). Best-effort: an unconfigured or failing LLM returns the
-         *     deterministic report (200).
+         *     (`reviewed: true`). Needs a paid plan (`402` otherwise); it draws on no daily
+         *     allowance. Best-effort: an unconfigured or failing LLM returns the deterministic
+         *     report (200).
          */
         post: operations["postAtsReport"];
         delete?: never;
@@ -4931,6 +5128,108 @@ export interface paths {
          *     has no profile. Cookie-only.
          */
         delete: operations["restoreCompany"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export your profile and experience bank as JSON.
+         * @description The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep
+         *     or to load back with `POST /me/profile/import`. Save the value of `data` as the import
+         *     document. Three sections:
+         *
+         *     - `profile`: the job-search preferences (specializations, skills, seniorities, excluded
+         *     skills, sources and companies, job languages, followed titles, location preferences).
+         *     - `about`: the profile text: headline, summary, total years, languages, certifications,
+         *     education.
+         *     - `experience`: the experience bank: `employments` (each with its `achievements`) and
+         *     `unplaced` achievements. Every achievement carries its `provenance`.
+         *
+         *     `profile` and `about` are left out when there is nothing in them; `experience` is present
+         *     whenever it is asked for, empty lists included. In `about`, a field the user cleared on
+         *     purpose comes as `""` or `[]`, so loading the document restores the clear. Unset text and
+         *     total years are omitted, and unset lists are `null`. Contacts (name, email, phone, links)
+         *     are never exported. `400` for an unknown section.
+         */
+        get: operations["exportProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a profile and experience bank from JSON, whole or in parts.
+         * @description Send the export response's `data` object as the request body. You can send any subset of
+         *     the three sections and any subset of the places and achievements. If you provide a
+         *     `version`, it must be `1`.
+         *
+         *     - `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a
+         *     list); a field left out, or `null`, is kept. `location_preferences: null` clears it.
+         *     Skills the skill dictionary does not know are not saved and come back in
+         *     `not_in_dictionary`.
+         *     - `experience` is additive: a place matches an existing one on company and role (only its
+         *     blank fields are filled). Achievement matching ignores case, punctuation and whitespace.
+         *     Matched achievements are skipped, and nothing is deleted. A large bank can be sent in several calls, and
+         *     repeating a call changes nothing. From the user's own session an achievement's
+         *     `provenance` can only lower its standing: one marked `agent_inferred` (or with an unknown
+         *     label) stays out of CVs until confirmed, any other is recorded as `manual`. Through an API
+         *     key every imported achievement is recorded as `agent_inferred`.
+         *     - `experience` is applied first, so a `profile.skills` list sent in the same call is the
+         *     one that stays (new achievements otherwise add their skills to the profile).
+         *
+         *     Each section is applied on its own; `imported` lists those that landed and `failed` the
+         *     reason for any that failed. If an experience or preferences write fails after applying some
+         *     changes, those changes stay and the report identifies the failed section. The experience
+         *     report also includes the counts. `400` for a malformed document, `413` past 300 places or
+         *     3000 achievements in one call.
+         */
+        post: operations["importProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the job titles you follow.
+         * @description Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the
+         *     match feed and the profile alert to postings with one of these titles, whatever their
+         *     specialization. Each title has its double quotes dropped and its spaces folded, and a title
+         *     repeating another in any letter case is dropped. `400` for more than 5 titles, one over
+         *     100 characters, or titles too long together for the profile alert's query, where a
+         *     non-Latin character counts six to nine times. Cookie-only.
+         */
+        put: operations["putProfileTitles"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5480,7 +5779,8 @@ export interface paths {
          *     collections, posted_at, and a `blurb` already cut to length. It does NOT carry the
          *     description; the full job view is on `GET /me/tracking/:slug`. `meta.counts` gives the
          *     per-filter totals for tab badges. Closed jobs stay listed so your history never
-         *     shrinks.
+         *     shrinks. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+         *     refused with 400. An `offset` that does not read is 0.
          */
         get: operations["listTrackedJobs"];
         put?: never;
@@ -5768,7 +6068,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description One page, newest first. A page param that does not read falls back to its default. */
+        /** @description One page, newest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0. */
         get: operations["listWatchlist"];
         put?: never;
         post?: never;
@@ -5918,7 +6218,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Moderators only: the reported conversations. Page params that do not read fall back to their defaults. */
+        /** @description Moderators only: the reported conversations. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0. */
         get: operations["listConversationReports"];
         put?: never;
         post?: never;
@@ -6410,7 +6710,7 @@ export interface paths {
         /**
          * How much of the catalogue carries a semantic embedding, and how fast the rest is going.
          * @description Backs the public /semantic-search page. `eligible` and `snapshot_covered` come from a
-         *     snapshot `cmd/rollup-stats` measures every few hours (the count is too slow for a
+         *     snapshot `cmd/rollup-stats` measures once a day (the count is too slow for a
          *     request); `queued` is the embedding queue, sampled every 15 seconds, and `covered` is
          *     `snapshot_covered` plus how much the queue has drained since that snapshot — not
          *     `eligible − queued`, since the queue also carries closed postings waiting to be
@@ -7221,6 +7521,10 @@ export interface components {
         AuthPasswordResetResult: {
             reset: boolean;
         };
+        AuthSignInCodeRequest: {
+            /** @description The address to mail the sign-in code to. (e.g. `me@example.com`) */
+            email?: string;
+        };
         /** @description The account as the SPA and the CLI read it. */
         AuthUser: {
             /** Format: int64 */
@@ -7419,6 +7723,15 @@ export interface components {
             /** @description The label of the applied discount, empty when none. */
             discount_source: string;
         };
+        /** @description What to buy, and the page the purchase was started on. */
+        BillingCheckoutRequest: {
+            /** @description A price ID from `GET /api/v1/plans`. Omitted: the default Pro price. */
+            price?: string;
+            /** @description The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and the checkout still succeeds. */
+            source?: string;
+            /** @description The site path visited before `source`, or the referring host. Same rule as `source`: stored when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout. */
+            from?: string;
+        };
         BillingInvoice: {
             id: string;
             /** Format: date-time */
@@ -7495,6 +7808,10 @@ export interface components {
             starts_at: string;
             /** Format: date-time */
             ends_at: string;
+        };
+        BookingLinkCancelBody: {
+            /** @description The manage token the confirmation email's cancellation link carries. */
+            manage_token: string;
         };
         BookingLinkEnableBody: {
             /** @description The candidate's IANA zone, sent by the browser; the default hours are wall-clock times in it. */
@@ -9329,6 +9646,8 @@ export interface components {
             location?: string;
             /** @description Origin slug — the ATS or board this posting was crawled from. */
             source?: string;
+            /** @description Origin category (`ats`, `company`, `aggregator`, or `social`), when classified. */
+            source_type?: string;
             /** @description The source's own identifier for the posting. */
             external_id?: string;
             /**
@@ -9429,6 +9748,19 @@ export interface components {
              *     database may omit it.
              */
             apply_questions?: number;
+            /**
+             * @description The lower end of the weekly working hours the posting states ("20 hours per week",
+             *     "10-20 hrs/week"). Equal to `hours_per_week_max` for a single whole figure; a decimal one
+             *     widens to the whole hours around it ("37.5 hours" gives 37 and 38). Absent for a
+             *     ceiling ("up to 30 hours a week") and when the posting states no weekly figure.
+             *     "Part-time" alone is not a figure. Filter with `hours_per_week_min`/`hours_per_week_max`.
+             */
+            hours_per_week_min?: number;
+            /**
+             * @description The upper end of the weekly working hours the posting states. Absent for a floor ("at
+             *     least 20 hours a week", "20+ hours") and when the posting states no weekly figure.
+             */
+            hours_per_week_max?: number;
             /** @description Mirror of `enrichment.seniority`. Absent when unknown. */
             experience_level?: string;
             /** @description Mirror of `enrichment.category`. Absent when unknown. */
@@ -9496,9 +9828,10 @@ export interface components {
             recruiter_contacts_available?: boolean;
             /**
              * @description The caller's own auto-apply status for the posting: `queued` (live, undecided),
-             *     `failed` (given up: dead-lettered, or parked for missing form data) or `declined`
-             *     (the candidate's permanent decision). Served by `getJob` to a signed-in caller with
-             *     an attempt; absent for everyone else.
+             *     `failed` (stopped: dead-lettered, parked for missing form data, or left without a
+             *     tailored CV or an answer preview; the caller can retry it, unless the submission may
+             *     already have reached the employer) or `declined` (the candidate's permanent decision).
+             *     Served by `getJob` to a signed-in caller with an attempt; absent for everyone else.
              * @enum {string}
              */
             auto_apply_status?: "queued" | "failed" | "declined";
@@ -9597,9 +9930,11 @@ export interface components {
         JobCopiesMeta: {
             /**
              * Format: int64
-             * @description The whole closure's open size, even when the list is a capped page.
+             * @description The whole closure's open size, even when the list is a capped page. A lower bound when `total_capped` is true.
              */
             total: number;
+            /** @description Present and true when the group is larger than the 1000 openings this endpoint reads: `total` then means "at least this many", and paging ends at it. */
+            total_capped?: boolean;
         };
         JobCopiesPage: {
             data: components["schemas"]["JobCopy"][];
@@ -9757,6 +10092,23 @@ export interface components {
             mass_posting_count?: number;
             /** @description True when the stated posting date looks refreshed rather than real. */
             fake_freshness?: boolean;
+        };
+        JobRemovalCheckout: {
+            /** @description Stripe Checkout page to send the browser to. */
+            url: string;
+            /** @description The posting it removes, so the page can name it. */
+            job_slug: string;
+            job_title: string;
+            job_company: string;
+            /**
+             * Format: int64
+             * @description What the removal costs, in USD cents.
+             */
+            price_cents: number;
+        };
+        JobRemovalRequest: {
+            /** @description The posting's freehire URL (`https://freehire.me/jobs/<slug>`) or its slug. */
+            job: string;
         };
         JobReport: {
             /** Format: int64 */
@@ -10192,7 +10544,7 @@ export interface components {
          *     `auto_apply_tailor_ready`, which only historical rows carry.
          * @enum {string}
          */
-        NotificationKind: "subscription_digest" | "reminder" | "nudge_follow_up" | "nudge_interview_prep" | "nudge_job_closed" | "nudge_auto_apply_submitted" | "nudge_auto_apply_blocked" | "nudge_auto_apply_failed" | "auto_apply_tailor_ready" | "auto_apply_ready_for_review" | "auto_apply_tailoring_failed" | "buddy_mock_booked" | "buddy_mock_cancelled" | "buddy_mock_reminder" | "buddy_reaction" | "buddy_message" | "buddy_invitation";
+        NotificationKind: "subscription_digest" | "reminder" | "nudge_follow_up" | "nudge_interview_prep" | "nudge_job_closed" | "nudge_auto_apply_submitted" | "nudge_auto_apply_blocked" | "nudge_auto_apply_failed" | "auto_apply_tailor_ready" | "auto_apply_ready_for_review" | "auto_apply_tailoring_failed" | "buddy_mock_booked" | "buddy_mock_cancelled" | "buddy_mock_reminder" | "buddy_reaction" | "buddy_message" | "buddy_invitation" | "booking_link_cancelled";
         NotificationListMeta: {
             /** Format: int64 */
             total: number;
@@ -10441,6 +10793,12 @@ export interface components {
             job_languages: string[];
             excluded_companies: string[];
             /**
+             * @description Exact job titles the caller follows (max 5). When set they narrow the match feed and the
+             *     profile alert to postings with one of these titles, whatever their specialization.
+             *     Written only by `PUT /me/profile/titles`.
+             */
+            titles: string[];
+            /**
              * @description What the caller asserted, shaped like LocationPreferences, sent exactly as stored;
              *     null when they set none.
              */
@@ -10490,6 +10848,11 @@ export interface components {
             name?: string;
             link?: string;
             highlights?: string[];
+        };
+        /** @description The exact job titles to follow. */
+        ProfileTitlesUpdate: {
+            /** @description Up to 5 job titles as postings name them; `[]` clears them. (e.g. `["Product Owner"]`) */
+            titles: string[];
         };
         /** @description The profile as saved. */
         ProfileUpdate: {
@@ -10954,6 +11317,8 @@ export interface components {
             join_url?: string;
             /** @description suggested, confirmed or cancelled. A cancelled meeting is served. */
             status: string;
+            /** @description calendar_google, booking_link or another source. Only a booking_link meeting can be cancelled from here. */
+            source?: string;
             company_slug: string;
             role_title?: string;
             job_slug?: string;
@@ -11480,6 +11845,54 @@ export interface components {
             current?: boolean;
             stack?: string[];
         };
+        /** @description A tech event: a hackathon, conference, CTF, programming contest or competition. */
+        TechEvent: {
+            /** @description Stable URL key of the event page (`/events/{slug}`). */
+            slug: string;
+            /** @description `hackathon`, `conference`, `ctf`, `contest` or `competition`. */
+            kind: string;
+            title: string;
+            /** @description The event's own page, where one registers. */
+            url: string;
+            /** @description Platform it was crawled from (`devpost`, `mlh`, `confstech`, …). */
+            source: string;
+            /** @description Plain-text summary, at most a few hundred characters. Absent when the source has none. */
+            summary?: string;
+            organizer?: string;
+            image_url?: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** @description Null when the source gives no end. */
+            ends_at: string | null;
+            /** @description `online`, `in_person` or `hybrid`. */
+            format: string;
+            /** @description The venue as the source words it. */
+            location?: string;
+            city?: string;
+            /** @description Lowercase ISO alpha-2, absent when unknown or online. */
+            country?: string;
+            /** @description Last moment to register or submit, when the source says. */
+            registration_ends_at: string | null;
+            /** @description Where to submit a talk (conferences). */
+            cfp_url?: string;
+            /** @description When the call for papers closes. */
+            cfp_ends_at: string | null;
+            /** @description The prize pool as the source words it (`$120,000`). */
+            prize?: string;
+            /** @description The prize pool in US dollars, when it is stated in dollars. */
+            prize_usd: number | null;
+            themes: string[];
+            /** @description Registered participants, when the source counts them. */
+            participants: number | null;
+            /** @description Set once the event is over or was withdrawn; its page still answers. */
+            closed_at: string | null;
+        };
+        /** @description One event page in the sitemap. */
+        TechEventSitemapEntry: {
+            slug: string;
+            /** Format: date-time */
+            lastmod: string;
+        };
         Thread: {
             /** Format: int64 */
             id: number;
@@ -11571,6 +11984,13 @@ export interface components {
             to: string;
             /** Format: int64 */
             count: number;
+        };
+        /** @description How the title dictionary reads a job title: the values postings with that title are filed under. */
+        TitleReading: {
+            /** @description The specialization, as a `category` filter value. Absent when the title names none. */
+            category?: string;
+            /** @description The level the title states, as a `seniority` filter value. Absent when it states none. */
+            seniority?: string;
         };
         ToolJob: {
             public_slug: string;
@@ -12350,6 +12770,42 @@ export interface operations {
             };
         };
     };
+    requestSignInCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "email": "me@example.com"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AuthSignInCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The request has been accepted for processing, but processing has not yet completed. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getAuthMe: {
         parameters: {
             query?: never;
@@ -12651,20 +13107,24 @@ export interface operations {
             };
         };
     };
-    getBillingCheckout: {
+    createBillingCheckout: {
         parameters: {
-            query?: {
-                price?: string;
-                /** @description The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and the checkout still succeeds. */
-                source?: string;
-                /** @description The site path visited before `source`, or the referring host. Same rule as `source`: stored when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout. */
-                from?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "price": "price_123",
+                 *       "source": "/pricing"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BillingCheckoutRequest"];
+            };
+        };
         responses: {
             /** @description The request has succeeded. */
             200: {
@@ -12812,6 +13272,49 @@ export interface operations {
         responses: {
             /** @description The request has succeeded and a new resource has been created as a result. */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BookingLinkBooking"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelBookingLinkBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                bookingId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "manage_token": "q7Xf2LmN9pR4sT8vW1yZ3aB6cD0eG5hJ"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BookingLinkCancelBody"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13936,6 +14439,48 @@ export interface operations {
             };
         };
     };
+    readTitle: {
+        parameters: {
+            query?: {
+                /** @description The job title as typed. (e.g. `Senior Product Manager`) */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "category": "product",
+                     *         "seniority": "senior"
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: components["schemas"]["TitleReading"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getEmailPrefs: {
         parameters: {
             query?: {
@@ -14078,7 +14623,7 @@ export interface operations {
                 job?: string;
                 /** @description Only applications at this stage. (e.g. `new`) */
                 stage?: string;
-                /** @description Page size, 1–100. (e.g. `50`) */
+                /** @description Page size, 1–100 (default 50). (e.g. `50`) */
                 limit?: string;
                 /** @description Rows to skip. (e.g. `0`) */
                 offset?: string;
@@ -14150,7 +14695,7 @@ export interface operations {
                 job?: string;
                 /** @description Only applications at this stage. */
                 stage?: string;
-                /** @description Maximum applications to return. */
+                /** @description Maximum applications to return, 1–100 (default 50). */
                 limit?: string;
                 /** @description Number of matching applications to skip. */
                 offset?: string;
@@ -15304,6 +15849,153 @@ export interface operations {
             };
         };
     };
+    listEvents: {
+        parameters: {
+            query?: {
+                /** @description Words to match in the title, organizer, themes and summary. (e.g. `ai`) */
+                q?: string;
+                /** @description `hackathon`, `conference`, `ctf`, `contest` or `competition`; repeatable. */
+                kind?: string;
+                /** @description `online`, `in_person` or `hybrid`; repeatable. */
+                format?: string;
+                /** @description Lowercase ISO alpha-2 country of the venue; repeatable. (e.g. `de`) */
+                country?: string;
+                /** @description A theme as the source names it; repeatable. (e.g. `Machine Learning/AI`) */
+                theme?: string;
+                /** @description `true` keeps only conferences whose call for papers is still open. */
+                open_cfp?: string;
+                /** @description `start` (default) or `deadline`. */
+                sort?: string;
+                /** @description Page size, 1–100. (e.g. `20`) */
+                limit?: string;
+                /** @description Rows to skip. (e.g. `0`) */
+                offset?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "slug": "hack-canada-2027-1a2b3c4d",
+                     *           "kind": "hackathon",
+                     *           "title": "Hack Canada 2027",
+                     *           "url": "https://hackcanada.org",
+                     *           "source": "mlh",
+                     *           "starts_at": "2027-01-08T22:00:00Z",
+                     *           "ends_at": "2027-01-10T22:00:00Z",
+                     *           "format": "in_person",
+                     *           "location": "Toronto, Ontario",
+                     *           "city": "Toronto",
+                     *           "country": "ca",
+                     *           "registration_ends_at": null,
+                     *           "cfp_ends_at": null,
+                     *           "prize_usd": null,
+                     *           "themes": [
+                     *             "Hardware"
+                     *           ],
+                     *           "participants": null,
+                     *           "closed_at": null
+                     *         }
+                     *       ],
+                     *       "meta": {
+                     *         "total": 1,
+                     *         "limit": 20,
+                     *         "offset": 0
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: components["schemas"]["TechEvent"][];
+                        meta: components["schemas"]["ListMeta"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    eventSitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TechEventSitemapEntry"][];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TechEvent"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     searchCities: {
         parameters: {
             query?: {
@@ -15756,6 +16448,47 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["VelocityAnswer"];
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createJobRemoval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "job": "https://freehire.me/jobs/senior-go-engineer-acme-bwbio6jg"
+                 *     }
+                 */
+                "application/json": components["schemas"]["JobRemovalRequest"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["JobRemovalCheckout"];
+                    };
                 };
             };
             /** @description An unexpected error response. */
@@ -17408,7 +18141,7 @@ export interface operations {
     similarJobs: {
         parameters: {
             query?: {
-                /** @description Max similar jobs. (e.g. `10`) */
+                /** @description Max similar jobs, 1–20 (default 6). (e.g. `10`) */
                 limit?: string;
             };
             header?: never;
@@ -17680,6 +18413,36 @@ export interface operations {
                         data: components["schemas"]["Interaction"];
                     };
                 };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    markJobViewed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`) */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no content to send for this request, but the headers may be useful. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An unexpected error response. */
             default: {
@@ -18788,6 +19551,39 @@ export interface operations {
             };
         };
     };
+    cancelBookingLinkInterview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interviewId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BookingLinkBooking"];
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     buddyStatus: {
         parameters: {
             query?: never;
@@ -19596,6 +20392,7 @@ export interface operations {
     buddySimilar: {
         parameters: {
             query?: {
+                /** @description Page size, 1–50 (default 20). */
                 limit?: string;
                 offset?: string;
             };
@@ -24181,6 +24978,7 @@ export interface operations {
                      *         "excluded_sources": [],
                      *         "job_languages": [],
                      *         "excluded_companies": [],
+                     *         "titles": [],
                      *         "location_preferences": {
                      *           "work_modes": [
                      *             "remote"
@@ -24250,6 +25048,7 @@ export interface operations {
                      *         "excluded_sources": [],
                      *         "job_languages": [],
                      *         "excluded_companies": [],
+                     *         "titles": [],
                      *         "location_preferences": null,
                      *         "derived_location": null,
                      *         "cv": null,
@@ -24467,6 +25266,211 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["Profile"] | null;
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    exportProfile: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated sections to export: `profile`, `about`, `experience`. Default: all three. */
+                sections?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "format": "freehire.profile",
+                     *         "version": 1,
+                     *         "exported_at": "2026-12-09T10:00:00Z",
+                     *         "profile": {
+                     *           "specializations": [
+                     *             "backend"
+                     *           ],
+                     *           "skills": [
+                     *             "go",
+                     *             "postgresql"
+                     *           ],
+                     *           "seniorities": [
+                     *             "senior"
+                     *           ],
+                     *           "excluded_skills": [],
+                     *           "excluded_sources": [],
+                     *           "excluded_companies": [],
+                     *           "titles": [],
+                     *           "job_languages": [
+                     *             "en"
+                     *           ],
+                     *           "location_preferences": {
+                     *             "work_modes": [
+                     *               "remote"
+                     *             ]
+                     *           }
+                     *         },
+                     *         "experience": {
+                     *           "employments": [
+                     *             {
+                     *               "kind": "job",
+                     *               "company": "Acme",
+                     *               "role": "Senior Backend Engineer",
+                     *               "start": {
+                     *                 "year": 2023,
+                     *                 "month": 2
+                     *               },
+                     *               "current": true,
+                     *               "achievements": [
+                     *                 {
+                     *                   "claim": "Cut p99 checkout latency by 40%",
+                     *                   "metrics": [
+                     *                     "40%"
+                     *                   ],
+                     *                   "skills": [
+                     *                     "go"
+                     *                   ],
+                     *                   "provenance": "cv_import"
+                     *                 }
+                     *               ]
+                     *             }
+                     *           ],
+                     *           "unplaced": []
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: unknown;
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    importProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "experience": {
+                 *         "employments": [
+                 *           {
+                 *             "kind": "job",
+                 *             "company": "Acme",
+                 *             "role": "Senior Backend Engineer",
+                 *             "achievements": [
+                 *               {
+                 *                 "claim": "Cut p99 checkout latency by 40%"
+                 *               }
+                 *             ]
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "imported": [
+                     *           "experience"
+                     *         ],
+                     *         "experience": {
+                     *           "employments_created": 1,
+                     *           "employments_matched": 0,
+                     *           "achievements_created": 1,
+                     *           "achievements_skipped": 0
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        data: unknown;
+                    };
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putProfileTitles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "titles": [
+                 *         "Product Owner",
+                 *         "Product Manager"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["ProfileTitlesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Profile"];
                     };
                 };
             };
@@ -26085,7 +27089,7 @@ export interface operations {
                  */
                 filter?: string;
                 compact?: string;
-                /** @description Page size, 1–100. (e.g. `20`) */
+                /** @description Page size, 1–500. (e.g. `20`) */
                 limit?: string;
                 /** @description Rows to skip. (e.g. `0`) */
                 offset?: string;
@@ -26812,6 +27816,7 @@ export interface operations {
             query?: {
                 /** @description A substring of the company name. */
                 q?: string;
+                /** @description Page size, 1–100 (default 50). (e.g. `50`) */
                 limit?: string;
                 offset?: string;
             };
@@ -27187,6 +28192,7 @@ export interface operations {
     listConversationReports: {
         parameters: {
             query?: {
+                /** @description Page size, 1–100 (default 50). */
                 limit?: string;
                 offset?: string;
                 include_resolved?: string;

@@ -91,6 +91,7 @@ func (p Provenance) Publishable() bool {
 	switch p {
 	case ProvenanceCVImport, ProvenanceStatedInChat, ProvenanceManual:
 		return true
+	case ProvenanceAgentInferred:
 	}
 	return false
 }

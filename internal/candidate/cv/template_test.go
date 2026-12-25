@@ -36,7 +36,10 @@ func TestRegisteredTemplatesResolveToSource(t *testing.T) {
 }
 
 func TestExpectedTemplatesRegistered(t *testing.T) {
-	ids := TemplateIDs()
+	var ids []string
+	for _, ti := range Templates() {
+		ids = append(ids, ti.ID)
+	}
 	for _, want := range []string{"classic-ats", "centered", "modern-sans", "timeline", "compact", "mono-tech", "sidebar", "portrait", "headshot"} {
 		if !slices.Contains(ids, want) {
 			t.Errorf("template %q not registered; got %v", want, ids)
@@ -79,16 +82,5 @@ func TestResolveTemplateCarriesThePhotoFlag(t *testing.T) {
 		if tmpl.Photo != ti.Photo {
 			t.Errorf("template %q: resolved photo = %v, registry says %v", ti.ID, tmpl.Photo, ti.Photo)
 		}
-	}
-}
-
-func TestTemplateIDsMatchTemplates(t *testing.T) {
-	ids := TemplateIDs()
-	if !slices.Contains(ids, DefaultTemplateID) {
-		t.Errorf("TemplateIDs() = %v, want to contain %q", ids, DefaultTemplateID)
-	}
-	// TemplateIDs is derived from the same registry Templates() reports.
-	if len(ids) != len(Templates()) {
-		t.Errorf("TemplateIDs() has %d ids but Templates() has %d entries", len(ids), len(Templates()))
 	}
 }

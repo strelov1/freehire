@@ -88,8 +88,7 @@ func (rexxProber) probe(ctx context.Context, c httpClient, board string) (string
 // rexxProbeLinks returns a listing page's posting permalinks, absolute, without the session id.
 func rexxProbeLinks(base *url.URL, root *html.Node) []string {
 	var out []string
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode && n.Data == "a" {
 			if ref, err := url.Parse(sources.Attr(n, "href")); err == nil {
 				u := base.ResolveReference(ref)
@@ -99,11 +98,7 @@ func rexxProbeLinks(base *url.URL, root *html.Node) []string {
 				}
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			walk(ch)
-		}
-	}
-	walk(root)
+	})
 	return out
 }
 

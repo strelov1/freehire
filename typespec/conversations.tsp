@@ -138,12 +138,13 @@ op sendConversationMessage(@path id: string, @body body: ConversationSendRequest
 @post
 op markConversationRead(@path id: string, @body body: ConversationReadRequest): NoContentResponse | Problem;
 
-/** Moderators only: the reported conversations. Page params that do not read fall back to their defaults. */
+/** Moderators only: the reported conversations. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `offset` that does not read is 0. */
 @extension("x-audience", "moderator")
 @tag("Conversations")
 @route("/moderation/conversation-reports")
 @get
 op listConversationReports(
+  /** Page size, 1–100 (default 50). */
   @query limit?: string,
   @query offset?: string,
   @query include_resolved?: string,

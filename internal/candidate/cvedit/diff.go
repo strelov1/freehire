@@ -33,7 +33,7 @@ func diffValue(old, next reflect.Value, path string, ops *[]Op) {
 	case reflect.Slice:
 		diffSlice(old, next, path, ops)
 	default:
-		if old.Interface() != next.Interface() {
+		if !reflect.DeepEqual(old.Interface(), next.Interface()) {
 			*ops = append(*ops, Op{Kind: OpSet, Path: Path(path), Value: next.Interface()})
 		}
 	}

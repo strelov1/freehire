@@ -11,15 +11,125 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const closeStaleUnseenUnprobeableJobs = `-- name: CloseStaleUnseenUnprobeableJobs :one
+const claimLivenessProbeRequests = `-- name: ClaimLivenessProbeRequests :many
+UPDATE liveness_probe_requests
+SET claimed_at = now()
+WHERE job_id IN (
+    SELECT r.job_id
+    FROM liveness_probe_requests r
+    WHERE r.probed_at IS NULL
+      AND (r.claimed_at IS NULL OR r.claimed_at < now() - interval '1 hour')
+    ORDER BY r.requested_at
+    LIMIT $1
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING job_id
+`
+
+// Leases the oldest pending requests to one `liveness -requested` run for an hour and returns
+// their job ids. The lease, not probed_at, marks the claim: a run that dies or returns before it
+// probes leaves rows an hour later's run retakes. SKIP LOCKED keeps two claimers apart.
+func (q *Queries) ClaimLivenessProbeRequests(ctx context.Context, lim int32) ([]int64, error) {
+	rows, err := q.db.Query(ctx, claimLivenessProbeRequests, lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var job_id int64
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const closeRelayedPostingsOfClosedTwin = `-- name: CloseRelayedPostingsOfClosedTwin :one
 WITH cand AS (
+    SELECT j.id
+    FROM unnest($1::bigint[]) WITH ORDINALITY AS u(id, idx)
+    JOIN job_activity a ON a.job_id = u.id
+    JOIN jobs j ON j.id = u.id
+    JOIN jobs twin ON twin.id = ($2::bigint[])[u.idx::integer]
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND twin.closed_at IS NOT NULL
+      AND twin.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
+    ORDER BY j.id
+    FOR NO KEY UPDATE OF a
+), closed AS (
+    UPDATE jobs j
+    SET closed_at     = now(),
+        closed_reason = 'twin_closed',
+        updated_at    = now()
+    FROM cand c
+    WHERE j.id = c.id AND j.closed_at IS NULL
+    RETURNING j.id
+), queued AS (
+    INSERT INTO search_delete_outbox (job_id)
+    SELECT id FROM closed
+    ON CONFLICT (job_id) DO NOTHING
+)
+SELECT count(*) FROM closed
+`
+
+type CloseRelayedPostingsOfClosedTwinParams struct {
+	RelayIds []int64 `json:"relay_ids"`
+	TwinIds  []int64 `json:"twin_ids"`
+}
+
+// Closes relay rows — ids as LockRelayedPostingsOfClosedTwin returned them, in the SAME
+// transaction — whose native row for the same posting was closed by evidence. The twin was
+// found by its dedup key (source, external_id), which the caller resolved from the relay's url
+// offline; see LockRelayedPostingsOfClosedTwin for the key, the twin rule and the locks.
+//
+// A relay row is one from an unsignalled source (telegram): no crawl re-visits it, so nothing
+// would ever stop listing it, and its stored url is the vacancy's own page on an ATS a probe
+// cannot read (an SPA shell). The same vacancy is usually also stored under its native source,
+// from the employer's board, and the ordinary unseen sweep closes THAT row correctly; before
+// this the two were unlinked, so the relay outlived the vacancy until the 45-day age guess
+// reached it.
+//
+// Only the EVIDENCE closers count as a twin's verdict — never 'expired', 'ats_covered',
+// 'native_source_pending' or this statement's own 'twin_closed', which are our guesses or
+// catalogue decisions rather than the market saying the vacancy is gone; a relay must not
+// chain onto another relay's close. A twin still OPEN proves nothing either way, so the relay
+// is left to its own closers (the age rule stays its backstop).
+//
+// This is the SECOND statement: jobs were locked first (the global lock order), the activity
+// row second, here. Recheck the native twin in this statement's snapshot, so a twin
+// that reopened after the relay was locked cannot close its relay. Never reopens.
+//
+// The removal enqueue rides the statement for the reason CloseUnseenJobs gives.
+// :one rather than :execrows because the CTE moves the row count out of the command tag.
+func (q *Queries) CloseRelayedPostingsOfClosedTwin(ctx context.Context, arg CloseRelayedPostingsOfClosedTwinParams) (int64, error) {
+	row := q.db.QueryRow(ctx, closeRelayedPostingsOfClosedTwin, arg.RelayIds, arg.TwinIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const closeStaleUnseenUnprobeableJobs = `-- name: CloseStaleUnseenUnprobeableJobs :one
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = ANY($1::text[])
-      AND COALESCE(j.posted_at, j.created_at) < $2
-      AND a.last_seen_at < $3
+      AND a.last_seen_at < $2
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = ANY($1::text[])
+      AND COALESCE(j.posted_at, j.created_at) < $3
+      AND a.last_seen_at < $2
     ORDER BY j.id
     FOR NO KEY UPDATE OF j, a
 ), closed AS (
@@ -40,8 +150,8 @@ SELECT count(*) FROM closed
 
 type CloseStaleUnseenUnprobeableJobsParams struct {
 	Sources    []string           `json:"sources"`
-	Cutoff     pgtype.Timestamptz `json:"cutoff"`
 	SeenCutoff pgtype.Timestamptz `json:"seen_cutoff"`
+	Cutoff     pgtype.Timestamptz `json:"cutoff"`
 }
 
 // The same age rule as CloseStaleUnsignalledJobs, for a source that IS re-crawled but
@@ -68,8 +178,18 @@ type CloseStaleUnseenUnprobeableJobsParams struct {
 // statement above does.
 //
 // last_seen_at is job_activity's; locking and freshness recheck: see CloseUnseenJobs.
+//
+// Split into hit and cand like CloseUnseenJobsForBoards, and for the same reason: a locking scan
+// cannot be index-only. As one locking scan the planner ANDed a bitmap of every row of these
+// sources (closed ones included) with one of every aged open posting (millions), the bitmap went
+// lossy, and each run re-read ~8 GB of jobs heap on prod. hit, with no lock, walks only these
+// sources' open rows index-only on jobs_source_id_open_cover_idx (migration 0338) and keeps the
+// ones the crawl stopped listing; MATERIALIZED keeps the planner from folding it back. cand reads
+// and locks just those rows, applies the age rule (posted_at is not in the index) and repeats
+// every predicate so the lock's recheck of the latest row version still decides. Keep hit's jobs
+// filter on indexed columns, or every open row of these sources goes back to the heap.
 func (q *Queries) CloseStaleUnseenUnprobeableJobs(ctx context.Context, arg CloseStaleUnseenUnprobeableJobsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, closeStaleUnseenUnprobeableJobs, arg.Sources, arg.Cutoff, arg.SeenCutoff)
+	row := q.db.QueryRow(ctx, closeStaleUnseenUnprobeableJobs, arg.Sources, arg.SeenCutoff, arg.Cutoff)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -129,6 +249,166 @@ func (q *Queries) CloseStaleUnsignalledJobs(ctx context.Context, arg CloseStaleU
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const finishLivenessProbeRequests = `-- name: FinishLivenessProbeRequests :exec
+UPDATE liveness_probe_requests
+SET claimed_at = NULL,
+    probed_at = CASE WHEN job_id = ANY($1::bigint[]) THEN NULL ELSE now() END
+WHERE job_id = ANY($2::bigint[])
+`
+
+type FinishLivenessProbeRequestsParams struct {
+	Unreached []int64 `json:"unreached"`
+	Claimed   []int64 `json:"claimed"`
+}
+
+// Ends a -requested run's lease on every job it claimed. The jobs it judged (probed, or dropped
+// as ineligible) are marked probed, which starts the 6-hour cooldown; the ones a pass never
+// reached (`unreached`: cut by its per-run cap, or after a refusal) go straight back to pending.
+func (q *Queries) FinishLivenessProbeRequests(ctx context.Context, arg FinishLivenessProbeRequestsParams) error {
+	_, err := q.db.Exec(ctx, finishLivenessProbeRequests, arg.Unreached, arg.Claimed)
+	return err
+}
+
+const listClosedJobsByReason = `-- name: ListClosedJobsByReason :many
+SELECT j.id, j.external_id, j.url, j.public_slug
+FROM jobs j
+WHERE j.source = $1
+  AND j.id >= $2 AND j.id < $3
+  AND j.closed_at IS NOT NULL
+  AND j.closed_reason = $4
+  AND NOT j.is_private
+  AND NOT EXISTS (
+      SELECT 1 FROM ingest_company_blocklist b
+      WHERE b.company_slug = j.company_slug AND (b.source IS NULL OR b.source = j.source)
+  )
+ORDER BY j.id DESC
+LIMIT $5
+`
+
+type ListClosedJobsByReasonParams struct {
+	Source       string `json:"source"`
+	FromID       int64  `json:"from_id"`
+	BeforeID     int64  `json:"before_id"`
+	ClosedReason string `json:"closed_reason"`
+	MaxRows      int32  `json:"max_rows"`
+}
+
+type ListClosedJobsByReasonRow struct {
+	ID         int64  `json:"id"`
+	ExternalID string `json:"external_id"`
+	URL        string `json:"url"`
+	PublicSlug string `json:"public_slug"`
+}
+
+// One source's public postings closed for one reason, newest id first, for a repair that asks the
+// source about each again (cmd/adzuna-liveness -reopen). A blocked company's posting is left out:
+// it stays closed whatever its page says. The id bounds keep a page a range scan of
+// (source, id) even once the matches run out.
+func (q *Queries) ListClosedJobsByReason(ctx context.Context, arg ListClosedJobsByReasonParams) ([]ListClosedJobsByReasonRow, error) {
+	rows, err := q.db.Query(ctx, listClosedJobsByReason,
+		arg.Source,
+		arg.FromID,
+		arg.BeforeID,
+		arg.ClosedReason,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClosedJobsByReasonRow{}
+	for rows.Next() {
+		var i ListClosedJobsByReasonRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ExternalID,
+			&i.URL,
+			&i.PublicSlug,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockRelayedPostingsOfClosedTwin = `-- name: LockRelayedPostingsOfClosedTwin :many
+WITH closed_twins AS MATERIALIZED (
+    SELECT DISTINCT r.relay_id, r.relay_url, t.id AS twin_id
+    FROM unnest($1::text[]) AS s(spec),
+    LATERAL (SELECT split_part(s.spec, '|', 1)::bigint AS relay_id,
+                    split_part(s.spec, '|', 2) AS twin_source,
+                    split_part(s.spec, '|', 3) AS twin_external_id,
+                    regexp_replace(s.spec, '^[^|]*\|[^|]*\|[^|]*\|', '') AS relay_url) AS r
+    JOIN jobs relay ON relay.id = r.relay_id
+    JOIN jobs t ON t.source = r.twin_source AND t.external_id = r.twin_external_id
+    WHERE t.closed_at IS NOT NULL
+      AND t.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
+      AND t.source <> relay.source
+)
+SELECT j.id AS relay_id, c.twin_id
+FROM jobs j
+JOIN closed_twins c ON c.relay_id = j.id
+WHERE j.closed_at IS NULL
+  AND NOT j.is_private
+  AND normalize_job_url(j.url) = normalize_job_url(c.relay_url)
+ORDER BY j.id
+FOR NO KEY UPDATE OF j
+`
+
+type LockRelayedPostingsOfClosedTwinRow struct {
+	RelayID int64 `json:"relay_id"`
+	TwinID  int64 `json:"twin_id"`
+}
+
+// The FIRST statement of the twin close, in the same transaction as the close. It finds each
+// relay's native twin by its dedup key (source, external_id) — one index lookup per spec on
+// jobs_source_extid_seen_cover_idx, never a normalize_job_url over closed rows, which has no
+// index (0291 dropped it on purpose) and would scan the table once per run — and returns the
+// ids of relays whose twin is closed on EVIDENCE, with their jobs tuples locked FOR NO KEY
+// UPDATE in id order.
+//
+// Only the evidence closers count as a twin's verdict — never 'expired', 'ats_covered',
+// 'native_source_pending' or this statement's own 'twin_closed', which are our guesses or
+// catalogue decisions rather than the market saying the vacancy is gone; a relay must not
+// chain onto another relay's close. A twin still OPEN proves nothing either way.
+//
+// One entry per relay, spelled "<relay id>|<twin source>|<twin external id>|<relay url>":
+// sqlc's analyzer rejects a multi-array unnest, and one text[] keeps the statement free of
+// composite types. The url is the REST of the entry after the third separator, so a url
+// carrying a '|' of its own is read whole. An empty list selects and locks nothing.
+//
+// The twin is a row of ANOTHER source than the relay's, found by its key: two vacancies from
+// one Telegram post share one url, and a sibling relay closed as moderated or probe_expired
+// must not close the other as twin_closed — a relay never chains onto another relay's close.
+//
+// The relay's url is rechecked under its lock against the url the spec was resolved from:
+// the resolution ran in an earlier statement, and a concurrent re-extraction of the post may
+// have rewritten jobs.url since (to a t.me link for several vacancies, say). A row whose url
+// no longer names the closed twin is left alone.
+func (q *Queries) LockRelayedPostingsOfClosedTwin(ctx context.Context, relays []string) ([]LockRelayedPostingsOfClosedTwinRow, error) {
+	rows, err := q.db.Query(ctx, lockRelayedPostingsOfClosedTwin, relays)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockRelayedPostingsOfClosedTwinRow{}
+	for rows.Next() {
+		var i LockRelayedPostingsOfClosedTwinRow
+		if err := rows.Scan(&i.RelayID, &i.TwinID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markLivenessExpired = `-- name: MarkLivenessExpired :one
@@ -206,6 +486,30 @@ func (q *Queries) MarkLivenessExpired(ctx context.Context, arg MarkLivenessExpir
 	return i, err
 }
 
+const requestLivenessProbe = `-- name: RequestLivenessProbe :exec
+INSERT INTO liveness_probe_requests (job_id)
+SELECT $1::bigint
+WHERE NOT EXISTS (
+    SELECT 1 FROM liveness_probe_requests
+    WHERE job_id = $1
+      AND (probed_at IS NULL OR probed_at >= now() - interval '6 hours')
+)
+ON CONFLICT (job_id) DO UPDATE
+SET requested_at = now(), claimed_at = NULL, probed_at = NULL
+WHERE liveness_probe_requests.probed_at IS NOT NULL
+  AND liveness_probe_requests.probed_at < now() - interval '6 hours'
+`
+
+// Queues one job for a liveness probe when a visitor opens it. A pending request is never
+// rewritten (no write per page view), and a probed one is re-armed only after 6 hours, so a
+// popular posting costs at most four probes a day. The caller owns eligibility. The NOT EXISTS
+// guard keeps a view of a pending or recent job from touching (locking, WAL-logging) its row;
+// the conflict clause only decides the rare race and the re-arm.
+func (q *Queries) RequestLivenessProbe(ctx context.Context, jobID int64) error {
+	_, err := q.db.Exec(ctx, requestLivenessProbe, jobID)
+	return err
+}
+
 const resetLivenessStrikes = `-- name: ResetLivenessStrikes :exec
 UPDATE job_activity
 SET liveness_strikes = 0
@@ -221,8 +525,46 @@ func (q *Queries) ResetLivenessStrikes(ctx context.Context, id int64) error {
 	return err
 }
 
+const selectOpenUnsignalledPostings = `-- name: SelectOpenUnsignalledPostings :many
+SELECT j.id, j.url
+FROM jobs j
+WHERE j.closed_at IS NULL
+  AND NOT j.is_private
+  AND j.source = ANY($1::text[])
+`
+
+type SelectOpenUnsignalledPostingsRow struct {
+	ID  int64  `json:"id"`
+	URL string `json:"url"`
+}
+
+// The unsignalled sources' open postings (id, url), for a caller that resolves each url to
+// another source's stored identity offline and looks THAT row up by key (see
+// CloseRelayedPostingsOfClosedTwin). Ids only, not rows to close: the close re-reads every
+// row under its lock. ANY() fails CLOSED on an empty list.
+func (q *Queries) SelectOpenUnsignalledPostings(ctx context.Context, sources []string) ([]SelectOpenUnsignalledPostingsRow, error) {
+	rows, err := q.db.Query(ctx, selectOpenUnsignalledPostings, sources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SelectOpenUnsignalledPostingsRow{}
+	for rows.Next() {
+		var i SelectOpenUnsignalledPostingsRow
+		if err := rows.Scan(&i.ID, &i.URL); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const selectOrphanLivenessCandidates = `-- name: SelectOrphanLivenessCandidates :many
-SELECT j.id, j.source, j.url, j.public_slug, COALESCE(a.liveness_strikes, 0)::integer AS liveness_strikes
+SELECT j.id, j.source, j.url, j.public_slug, a.last_seen_at, a.liveness_probed_at,
+       COALESCE(a.liveness_strikes, 0)::integer AS liveness_strikes
 FROM jobs j
 LEFT JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
@@ -231,11 +573,13 @@ WHERE j.closed_at IS NULL
 `
 
 type SelectOrphanLivenessCandidatesRow struct {
-	ID              int64  `json:"id"`
-	Source          string `json:"source"`
-	URL             string `json:"url"`
-	PublicSlug      string `json:"public_slug"`
-	LivenessStrikes int32  `json:"liveness_strikes"`
+	ID               int64              `json:"id"`
+	Source           string             `json:"source"`
+	URL              string             `json:"url"`
+	PublicSlug       string             `json:"public_slug"`
+	LastSeenAt       pgtype.Timestamptz `json:"last_seen_at"`
+	LivenessProbedAt pgtype.Timestamptz `json:"liveness_probed_at"`
+	LivenessStrikes  int32              `json:"liveness_strikes"`
 }
 
 // Orphan-job liveness (probe-orphan-job-liveness): open jobs whose source is NOT a
@@ -244,7 +588,8 @@ type SelectOrphanLivenessCandidatesRow struct {
 // ATS provider set from the sources registry; <> ALL excludes them, so a new adapter
 // never silently becomes a probe target. Closed jobs are skipped (already not open), and
 // so is a posting with no outside page (an employer vacancy taking applications on
-// freehire): there is nothing to request, and its employer closes it.
+// freehire): there is nothing to request, and its employer closes it. last_seen_at rides along
+// for the paced passes' read order (cmd/liveness/paced.go); NULL when no activity row exists.
 func (q *Queries) SelectOrphanLivenessCandidates(ctx context.Context, atsProviders []string) ([]SelectOrphanLivenessCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, selectOrphanLivenessCandidates, atsProviders)
 	if err != nil {
@@ -259,6 +604,8 @@ func (q *Queries) SelectOrphanLivenessCandidates(ctx context.Context, atsProvide
 			&i.Source,
 			&i.URL,
 			&i.PublicSlug,
+			&i.LastSeenAt,
+			&i.LivenessProbedAt,
 			&i.LivenessStrikes,
 		); err != nil {
 			return nil, err
@@ -303,9 +650,9 @@ type SelectScraplingLivenessCandidatesRow struct {
 // strands a posting whose company left every role slice the crawl reads, out of the sweep's
 // reach. The source's own page settles both, and that worker reads it.
 //
-// ORDER BY random() rather than by age because most adzuna probes end on a challenge page and
-// leave the row untouched: a fixed order would hand the same unanswered rows to every
-// bounded run and never reach the rest. Sampling reaches every row with nothing to store.
+// ORDER BY random() rather than by age because a live or unanswered probe leaves the row
+// untouched: a fixed order would hand the same rows to every bounded run and never reach the
+// rest. Sampling reaches every row with nothing to store.
 func (q *Queries) SelectScraplingLivenessCandidates(ctx context.Context, arg SelectScraplingLivenessCandidatesParams) ([]SelectScraplingLivenessCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, selectScraplingLivenessCandidates, arg.Source, arg.Cutoff, arg.MaxRows)
 	if err != nil {
@@ -333,7 +680,7 @@ func (q *Queries) SelectScraplingLivenessCandidates(ctx context.Context, arg Sel
 }
 
 const selectStaleRegisteredCandidates = `-- name: SelectStaleRegisteredCandidates :many
-SELECT j.id, j.source, j.url, j.external_id, j.public_slug, a.liveness_strikes
+SELECT j.id, j.source, j.url, j.external_id, j.public_slug, a.last_seen_at, a.liveness_probed_at, a.liveness_strikes
 FROM jobs j
 JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
@@ -347,12 +694,14 @@ type SelectStaleRegisteredCandidatesParams struct {
 }
 
 type SelectStaleRegisteredCandidatesRow struct {
-	ID              int64  `json:"id"`
-	Source          string `json:"source"`
-	URL             string `json:"url"`
-	ExternalID      string `json:"external_id"`
-	PublicSlug      string `json:"public_slug"`
-	LivenessStrikes int32  `json:"liveness_strikes"`
+	ID               int64              `json:"id"`
+	Source           string             `json:"source"`
+	URL              string             `json:"url"`
+	ExternalID       string             `json:"external_id"`
+	PublicSlug       string             `json:"public_slug"`
+	LastSeenAt       pgtype.Timestamptz `json:"last_seen_at"`
+	LivenessProbedAt pgtype.Timestamptz `json:"liveness_probed_at"`
+	LivenessStrikes  int32              `json:"liveness_strikes"`
 }
 
 // Liveness backstop for a registered provider whose ingest sweep cannot reach every open
@@ -380,6 +729,8 @@ func (q *Queries) SelectStaleRegisteredCandidates(ctx context.Context, arg Selec
 			&i.URL,
 			&i.ExternalID,
 			&i.PublicSlug,
+			&i.LastSeenAt,
+			&i.LivenessProbedAt,
 			&i.LivenessStrikes,
 		); err != nil {
 			return nil, err
@@ -390,4 +741,17 @@ func (q *Queries) SelectStaleRegisteredCandidates(ctx context.Context, arg Selec
 		return nil, err
 	}
 	return items, nil
+}
+
+const touchLivenessProbes = `-- name: TouchLivenessProbes :exec
+UPDATE job_activity
+SET liveness_probed_at = now()
+WHERE job_id = ANY($1::bigint[])
+`
+
+// Probe memory for the paced passes' read order: one UPDATE for every posting a pass
+// actually probed this run (Live, Uncertain or Expired; a refused probe does not count).
+func (q *Queries) TouchLivenessProbes(ctx context.Context, jobIds []int64) error {
+	_, err := q.db.Exec(ctx, touchLivenessProbes, jobIds)
+	return err
 }

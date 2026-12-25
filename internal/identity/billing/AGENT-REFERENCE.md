@@ -84,6 +84,21 @@ answer 404, and its worker exits without opening a connection.
 - **A cancelled subscription still entitles until its period ends.** Cancelling says "do not
   renew", not "refund me". They bought that time.
 
+- **Unless that period was never paid for: then cancelling ends it at once.** The portal
+  cancels at the period's end, and an unpaid renewal invoice goes on being retried until then,
+  so a customer can be charged days after cancelling. `endCancelledUnpaid` runs on every Stripe
+  re-read: it voids the invoice, then ends the subscription. It leaves alone a payment that is on
+  its way (`active` with an open invoice, or a void the provider refuses), because ending the
+  subscription then takes the money and the access both. Only a renewal counts: with a declined
+  plan change the time left is already paid for. This is the one write a re-read makes, and it
+  too branches on the state, never on the event type.
+
+- **Deleting an account ends its Stripe subscriptions first** (`EndSubscriptions`), and an
+  account whose subscription cannot be ended is not deleted. Afterwards nothing here names the
+  customer, and nobody has an account to cancel from. Its open checkout pages are expired before
+  that, or one paid later would start a subscription nobody owns. No refund. A store subscription
+  cannot be ended from here, so the deletion surface says so.
+
 - **A `Discount` is executed, never interpreted.** `CheckoutURL` takes a percentage and a
   label and mints a `duration=once` coupon from it; `CreditAccount` places a positive amount
   of credit on the account's customer, creating one if it has never bought. What decides that
@@ -226,7 +241,7 @@ A top-up is a checkout session with `metadata.kind=sponsored_topup`. The same in
 - **Record, answer 200, then apply; processed only after the credit.** The event is stamped
   processed only after the credit committed. A failed credit (or no crediter wired) leaves it
   unprocessed and `cmd/billing-sync` replays it; the stored payload is read back for that, since
-  the session id lives in it. A permanently invalid payment (`ErrTopupInvalid`) is stamped, not
+  the session id lives in it. A permanently invalid payment (`ErrPaymentInvalid`) is stamped, not
   retried forever. Other events of the same payment (payment_intent, charge) are stamped without
   a subscription sync, which would find no customer and mislabel them unattributable.
 - **Layering.** `engage/sponsored` imports billing, never the reverse: billing defines
@@ -238,6 +253,18 @@ A top-up is a checkout session with `metadata.kind=sponsored_topup`. The same in
 - Top-ups never touch `users` entitlement columns. The minimum amount is
   `SPONSORED_MIN_TOPUP_CENTS` (default 2900), enforced when the checkout is created.
 
+## Paid job removals (one-off payments)
+
+A removal is a checkout session with `metadata.kind=job_removal` and `metadata.job_id`, opened
+by the public `POST /api/v1/job-removals` (the /job-removal page) without an account, at a
+fixed $100 (`removalCents`, also stated on the page). It shares the top-up path in `payment.go`: the
+session is re-read, only a paid USD `mode=payment` session is applied, and the event is stamped
+only after the removal committed. `engage/jobremoval` applies it through the `JobRemover` seam:
+one statement records `job_removals` (UNIQUE `stripe_session_id`) and closes the job as
+`employer_deleted`, which `jobs_read` hides and the ingest write paths never reopen, then purges
+`/jobs/<slug>` from the Cloudflare cache by prefix (`CLOUDFLARE_ZONE_ID`,
+`CLOUDFLARE_PURGE_TOKEN`; without them the cached page expires within a day). No refund path.
+
 ## The provider contract, as read
 
 From Stripe's documentation on **2026-09-03**. Re-read it if the client starts failing in a
@@ -247,7 +274,7 @@ way the tests do not reproduce.
   id, which is what makes it the idempotency key.
 - Signature: `Stripe-Signature: t=<unix>,v1=<hex>[,v0=…]`, HMAC-SHA256 over
   `"<t>.<raw body>"` with the `whsec_` endpoint secret.
-- Subscriptions: `GET /v1/subscriptions?customer=…&status=all&expand[]=data.items.data.price`
+- Subscriptions: `GET /v1/subscriptions?customer=…&status=all&expand[]=data.items.data.price&expand[]=data.latest_invoice`
   with `Authorization: Bearer sk_…`. **The price must be expanded** or the items carry a bare
   id string with nothing to match on, and **`current_period_end` is on the item** — verified
   against a real subscription rather than a stub, which is the only way that one shows up.
@@ -280,3 +307,5 @@ owns those and they are one API call away; a copy here could only disagree.
 
 **A cancellation flow of our own.** The provider's portal owns it, and we link to it. A flow
 we wrote would be one more thing that can disagree with what actually happened to the money.
+What we end ourselves is only what the customer has already ended: a cancelled plan whose
+renewal is unpaid, and the plan of a deleted account.

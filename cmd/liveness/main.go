@@ -11,12 +11,16 @@
 // arbeitnow.go). A source with the same leak but no readable evidence
 // (expireDespiteRegistered) falls back to an age-based guess instead of a verdict.
 //
+// A relay posting (a Telegram post whose link names an ATS page) is closed by a third path:
+// its native twin (the catalogue's own row for the same posting) closing on evidence closes the
+// relay with it (CloseRelayedPostingsOfClosedTwin).
+//
 // It is a run-once-and-exit worker: select candidates, probe each, apply the
 // strike/close/reset update, and exit. Re-running is safe. Only a definitive death
 // signal confirmed twice in a row closes a job, so orphans (which have no re-ingest to
-// reopen them) stay open rather than risk a false close. It exits non-zero when a
+// reopen them) stay open rather than risk a false close. A LinkedIn or Dice page that says
+// in words that it is closed needs one read (pacedVerdict.stated). It exits non-zero when a
 // probe could not apply its DB update, so cron can alert.
-// could not apply its DB update, so cron can alert.
 package main
 
 import (
@@ -50,53 +54,6 @@ const (
 	concurrency = 8
 )
 
-// unsignalledSources carry no close signal at all: no re-crawl that could stop seeing
-// them, no change feed, and a stored URL that is a container outliving the vacancy rather
-// than its own page, so a probe can never reach a death verdict. Only telegram qualifies:
-// its URL is usually the Telegram post, which stays live after the job is filled, and an
-// apply link it names is mostly LinkedIn, which answers a bot with a login wall.
-//
-// This one list is both the probe exclusion and the age-close set, so a source can never
-// be dropped from the probe without something else taking over its closes. The exception
-// is a posting whose stored URL is itself a LinkedIn or Workday posting (a channel that
-// relays the link): unsignalledPass routes it to that host's paced pass, and the age rule
-// stays its backstop.
-var unsignalledSources = []string{"telegram"}
-
-// unsignalledPass names the paced pass that can judge an unsignalledSource posting by its
-// stored URL, or "" when none can (a t.me post, an unknown host) and only age closes it.
-// The plain GET probe is deliberately not used: Workday, Ashby and other SPA hosts answer
-// it with a JS shell that Classify reads as expired.
-func unsignalledPass(rawURL string) string {
-	switch {
-	case sources.LinkedInPostingID(rawURL) != "":
-		return "linkedin"
-	case workdayJobAPI(rawURL) != "":
-		return "workday"
-	}
-	return ""
-}
-
-// routeUnsignalled returns the orphans the plain GET probe judges and adds every
-// unsignalledSource posting unsignalledPass can judge to that pass's queue in paced, so it
-// shares the host's pace and per-run budget. The rest are dropped: only age closes them.
-func routeUnsignalled(rows []db.SelectOrphanLivenessCandidatesRow, paced map[string][]candidate) (orphans []db.SelectOrphanLivenessCandidatesRow, routed int) {
-	for _, r := range rows {
-		if !slices.Contains(unsignalledSources, r.Source) {
-			orphans = append(orphans, r)
-		} else if pass := unsignalledPass(r.URL); pass != "" {
-			paced[pass] = append(paced[pass], orphanCandidate(r))
-			routed++
-		}
-	}
-	return orphans, routed
-}
-
-// expiryWindow is how old an unsignalledSource posting must be before it is presumed
-// filled. Generous on purpose: this is the only close that rests on a guess, so it takes
-// the same under-closing bias as the probe.
-const expiryWindow = 45 * 24 * time.Hour
-
 // probeDespiteRegistered lists registered ATS providers whose ingest sweep still can't
 // close every open job: each is a recency-ordered aggregator whose crawl budget (page
 // count, offset cap or freshness window) is smaller than its live catalogue, so a company
@@ -109,13 +66,14 @@ const expiryWindow = 45 * 24 * time.Hour
 // read the rest; djinni lists only the last month, arbeitnow the last week; 4dayweek
 // drops an employer's company from the sweep scope when it leaves the feed; torre's
 // sitemap still names some closed postings; jobtech is never swept, it closes from its
-// change feed, and a removal missed inside the feed's 72h window is never resent.
-var probeDespiteRegistered = []string{"himalayas", "echojobs", "jobicy", "remoteok", "hh", "empregos", "djinni", "4dayweek", "torre", "arbeitnow", "jobtech", "instaffo", "remotedotcom", "thehub", "reed", "arbeitsagentur", "xing", "gradcracker", "engage", "betterteam", "linkedin", "hellowork", "dice"}
+// change feed, and a removal missed inside the feed's 72h window is never resent;
+// remotejobsfinder's sitemap is gone, so its crawl fails and is never swept.
+var probeDespiteRegistered = []string{"himalayas", "echojobs", "jobicy", "remoteok", "hh", "empregos", "djinni", "4dayweek", "torre", "arbeitnow", "jobtech", "instaffo", "remotedotcom", "thehub", "reed", "xing", "gradcracker", "engage", "betterteam", "linkedin", "hellowork", "dice", "cerulean", "nodesk", "cryptocurrencyjobs", "remotejobsfinder"}
 
 // probeDespiteRegisteredGET is the probeDespiteRegistered subset verified by the plain
 // GET-then-Classify probe. Every other member needs its own evidence path, decided case by
 // case: there is no generic per-source plugin, since a GET is not guaranteed to work.
-var probeDespiteRegisteredGET = []string{"jobicy", "remoteok", "empregos"}
+var probeDespiteRegisteredGET = []string{"jobicy", "remoteok", "empregos", "nodesk", "cryptocurrencyjobs"}
 
 // pacedPasses are the probeDespiteRegistered members probed one request at a time rather than
 // on the fan-out: each meters the host the crawl reads it from (see paced.go), and each reads
@@ -131,6 +89,7 @@ func pacedPasses(client *http.Client) []pacedPass {
 		jobtechPass(client, jobtechAdAPI),
 		linkedInPass(linkedInClient(client)),
 		dicePass(client),
+		ceruleanPass(client, ceruleanJobsAPI),
 		workdayPass(client),
 	}, catalogStatusPasses(client)...)
 }
@@ -142,11 +101,11 @@ const staleCutoff = sources.DefaultSweepGrace
 // expireDespiteRegisteredPrefixes lists registered-provider FAMILIES with the same
 // company_slug/keyword-scope leak as probeDespiteRegistered but no evidence a probe can
 // read. whatjobs' jobs.url is the ad network's billing landing page (see whatjobs.go);
-// adzuna's stored `/land/ad/<id>` tracking redirect answers 403 to a bot, which classifies
-// uncertain, so this worker can never close an adzuna posting (cmd/adzuna-liveness reads
-// the hosted page, and this age rule is the backstop); careerjet's jobs.url is a
-// jobviewtrack.com click-tracking link with no page to read; jooble's `link` is a jooble.org
-// tracking URL with no probe at all. All four also lose postings from a date-ordered, bounded crawl that never revisits an ageing one.
+// careerjet's jobs.url is a jobviewtrack.com click-tracking link with no page to read; jooble's
+// `link` is a jooble.org tracking URL with no probe at all. All three also lose postings from a
+// date-ordered, bounded crawl that never revisits an ageing one. adzuna loses them the same way
+// and is not here: cmd/adzuna-liveness reads each posting's own page, so an age guess could only
+// close one that page still calls live.
 //
 // Unlike unsignalledSources, these are re-crawled, so the age guess must agree with what
 // the crawl last saw before it may close anything (CloseStaleUnseenUnprobeableJobs and
@@ -159,7 +118,7 @@ const staleCutoff = sources.DefaultSweepGrace
 //
 // A prefix, not a list: whatjobs runs one registered provider per country ("whatjobs" for
 // the US, "whatjobs-<cc>" otherwise), so a new market is covered automatically.
-var expireDespiteRegisteredPrefixes = []string{"whatjobs", "adzuna", "careerjet", "jooble", "indeed"}
+var expireDespiteRegisteredPrefixes = []string{"whatjobs", "careerjet", "jooble", "indeed", "secrettelaviv"}
 
 // optionalExpirePrefixes are expireDespiteRegisteredPrefixes members a host may crawl without:
 // careerjet and jooble are new and optional, and registeredAgeFallback reads membership from
@@ -184,6 +143,7 @@ func run() int {
 	// (or age-expiring) the rest of the catalogue in the same run.
 	sourceFilter := flag.String("source", "", "restrict this run to one source, for debugging (empty = every eligible source)")
 	jobIDsFlag := flag.String("job-ids", "", "probe only these comma-separated IDs (max 500); skips all bulk expiry")
+	requested := flag.Bool("requested", false, "probe the jobs visitors queued by opening them (claims up to LIVENESS_REQUESTED_MAX, default 500); exclusive with -job-ids and -source")
 	flag.Parse()
 	explicitJobIDs := false
 	flag.Visit(func(f *flag.Flag) {
@@ -193,6 +153,10 @@ func run() int {
 	})
 	if explicitJobIDs && *jobIDsFlag == "" {
 		log.Print("liveness: explicit job-ids must not be empty")
+		return 1
+	}
+	if *requested && (explicitJobIDs || *sourceFilter != "") {
+		log.Print("liveness: -requested cannot be combined with -job-ids or -source")
 		return 1
 	}
 	jobIDs, err := parseProbeJobIDs(*jobIDsFlag)
@@ -212,7 +176,13 @@ func run() int {
 	// Single-flight: hold a session-scoped advisory lock on a dedicated connection
 	// for the whole run so overlapping cron invocations can't strike the same orphan
 	// twice within one burst. A run that can't take the lock exits cleanly.
-	release, locked, err := worker.TryLock(ctx, pool, worker.LivenessLockKey)
+	// A -requested run takes its own key: it serializes requested runs among themselves, and the
+	// check below makes them yield to a running full run.
+	lockKey := worker.LivenessLockKey
+	if *requested {
+		lockKey = worker.LivenessRequestedLockKey
+	}
+	release, locked, err := worker.TryLock(ctx, pool, lockKey)
 	if err != nil {
 		log.Printf("liveness lock: %v", err)
 		return 1
@@ -222,6 +192,14 @@ func run() int {
 		return 0
 	}
 	defer release()
+
+	if *requested {
+		claimed, code, ok := claimRequested(ctx, pool, queries)
+		if !ok {
+			return code
+		}
+		jobIDs = claimed
+	}
 
 	// The candidate set is "every open job whose source is not a registered ATS
 	// provider" — the taxonomy keys are the exclusion list, so a new adapter never
@@ -351,6 +329,15 @@ func run() int {
 			log.Printf("liveness: expired %d jobs past their application deadline", deadlineExpired)
 		}
 
+		// What its own evidence cannot judge, the native twin's evidence does: an unsignalled
+		// posting whose stored URL is another site's vacancy follows that site's own row. Runs
+		// before the age rule so an evidence-closed row keeps reason twin_closed rather than
+		// the age guess's expired — the reason is what insights counts a close by.
+		if err := closeRelaysOfClosedTwins(ctx, pool, queries, filterSources(unsignalledSources, *sourceFilter)); err != nil {
+			log.Printf("liveness: close relayed postings of closed twins: %v", err)
+			st.failed.Add(1)
+		}
+
 		// What the probe cannot judge, age judges. Runs before probing so a run that dies
 		// partway still expires. A -source run on an unrelated source expires nothing here.
 		sourcesToExpire := filterSources(unsignalledSources, *sourceFilter)
@@ -401,6 +388,11 @@ func run() int {
 	// side by side.
 	st.applyPacedPasses(ctx, queries, pacedStale, paced)
 
+	if *requested {
+		// Only here, after every pass: a run that returns earlier leaves its lease to expire.
+		finishRequested(ctx, queries, jobIDs, &st)
+	}
+
 	probed, closed, struck, failed := st.probed.Load(), st.closed.Load(), st.struck.Load(), st.failed.Load()
 	log.Printf("liveness done: probed=%d closed=%d struck=%d failed=%d", probed, closed, struck, failed)
 	return worker.ExitCode(int(failed), 0)
@@ -416,6 +408,10 @@ type candidate struct {
 	externalID string
 	strikes    int32
 	seenBefore pgtype.Timestamptz
+	// lastSeenAt is when the crawl last saw the posting; lastProbedAt when a liveness pass
+	// last answered a probe on it (NULL: never). The paced passes order by both.
+	lastSeenAt   pgtype.Timestamptz
+	lastProbedAt pgtype.Timestamptz
 }
 
 func orphanCandidates(rows []db.SelectOrphanLivenessCandidatesRow) []candidate {
@@ -427,12 +423,12 @@ func orphanCandidates(rows []db.SelectOrphanLivenessCandidatesRow) []candidate {
 }
 
 func orphanCandidate(r db.SelectOrphanLivenessCandidatesRow) candidate {
-	return candidate{id: r.ID, publicSlug: r.PublicSlug, source: r.Source, url: r.URL, strikes: r.LivenessStrikes}
+	return candidate{id: r.ID, publicSlug: r.PublicSlug, source: r.Source, url: r.URL, strikes: r.LivenessStrikes, lastSeenAt: r.LastSeenAt, lastProbedAt: r.LivenessProbedAt}
 }
 
 func staleCandidate(r db.SelectStaleRegisteredCandidatesRow, cutoff time.Time) candidate {
 	return candidate{
 		id: r.ID, publicSlug: r.PublicSlug, source: r.Source, url: r.URL,
-		externalID: r.ExternalID, strikes: r.LivenessStrikes, seenBefore: pgconv.Instant(cutoff),
+		externalID: r.ExternalID, strikes: r.LivenessStrikes, lastSeenAt: r.LastSeenAt, lastProbedAt: r.LivenessProbedAt, seenBefore: pgconv.Instant(cutoff),
 	}
 }

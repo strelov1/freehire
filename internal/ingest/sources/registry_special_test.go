@@ -1,6 +1,10 @@
 package sources
 
-import "testing"
+import (
+	"net/http"
+	"strings"
+	"testing"
+)
 
 func TestCrawlRegistryRequiresCompleteCredentialPairs(t *testing.T) {
 	providers := []struct {
@@ -46,5 +50,46 @@ func TestCrawlRegistryRequiresJoobleKey(t *testing.T) {
 		if _, registered := All(NewClient())["jooble"]; registered != want {
 			t.Errorf("All(client) registered jooble with key %q = %t, want %t", key, registered, want)
 		}
+	}
+}
+
+func TestCrawlRegistryRequiresWantapplyKey(t *testing.T) {
+	for key, want := range map[string]bool{"": false, "test-key": true} {
+		t.Setenv("WANTAPPLY_API_KEY", key)
+		if _, registered := All(NewClient())["wantapply"]; registered != want {
+			t.Errorf("All(client) registered wantapply with key %q = %t, want %t", key, registered, want)
+		}
+	}
+}
+
+// The partner key goes in a custom header, which net/http would forward to a redirect's target.
+func TestWantapplyKeyNeverFollowsARedirect(t *testing.T) {
+	t.Setenv("WANTAPPLY_API_KEY", "test-key")
+	for _, target := range []string{"https://elsewhere.example/jobs", "http://api.wantapply.com/jobs"} {
+		var asked []string
+		c := &Client{httpClient: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			asked = append(asked, r.URL.String())
+			return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {target}}, Body: http.NoBody, Request: r}, nil
+		})}}
+		if _, err := All(c)["wantapply"].Fetch(t.Context(), CompanyEntry{}); err == nil {
+			t.Errorf("redirect to %s: Fetch succeeded", target)
+		}
+		if len(asked) != 1 || !strings.HasPrefix(asked[0], "https://api.wantapply.com/") {
+			t.Errorf("redirect to %s: requests = %v, want only the feed", target, asked)
+		}
+	}
+}
+
+// Workday's Cloudflare edge challenges the plain Go TLS fingerprint on most of its data centers
+// (wd1, wd5, wd103 answered 429 "cf-mitigated: challenge" to nearly every listing request from the
+// crawl host in December 2026), so the crawl must ride the Chrome-fingerprint transport.
+func TestWorkdayRidesTheFingerprintTransport(t *testing.T) {
+	src := All(NewClient())["workday"]
+	wd, ok := src.(workday)
+	if !ok {
+		t.Fatalf("All(client)[workday] = %T, want workday", src)
+	}
+	if _, fp := wd.http.(*fingerprintHTTP); !fp {
+		t.Errorf("workday transport = %T, want *fingerprintHTTP", wd.http)
 	}
 }

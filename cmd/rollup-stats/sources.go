@@ -12,6 +12,7 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/ingest/sourcestats"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/worker"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -41,7 +42,7 @@ func rebuildSourceStats(ctx context.Context, reader, pool *pgxpool.Pool, meiliUR
 func publishSourceStats(ctx context.Context, reader, pool *pgxpool.Pool, meiliURL, meiliKey string) (int, error) {
 	q := db.New(pool)
 
-	agg, err := db.New(reader).AggregateOpenJobsBySource(ctx)
+	agg, err := openJobsBySource(ctx, db.New(reader))
 	if err != nil {
 		return 0, err
 	}
@@ -53,11 +54,7 @@ func publishSourceStats(ctx context.Context, reader, pool *pgxpool.Pool, meiliUR
 		return 0, err
 	}
 
-	// Taxonomy, not a crawl registry: a keyed adapter is absent from a crawl registry
-	// wherever its credential is unset. Built once because it assembles every adapter.
-	registry := slices.Collect(maps.Keys(sources.Taxonomy()))
-
-	rows := sourcestats.Rows(registry, agg, previous, fetchBrowsableCounts(ctx, meiliURL, meiliKey), time.Now().UTC())
+	rows := sourceRows(agg, previous, fetchBrowsableCounts(ctx, meiliURL, meiliKey))
 
 	// Delete-and-reinsert in one transaction so a reader never sees a partial snapshot.
 	tx, err := pool.Begin(ctx)
@@ -79,6 +76,29 @@ func publishSourceStats(ctx context.Context, reader, pool *pgxpool.Pool, meiliUR
 		return 0, err
 	}
 	return len(rows), nil
+}
+
+// sourceRows folds the scan into the snapshot's rows, one per source.
+func sourceRows(agg []db.AggregateOpenJobsBySourceRow, previous []db.ListSourceStatsRow, browsable sourcestats.BrowsableCounts) []db.InsertSourceStatParams {
+	// Taxonomy, not a crawl registry: a keyed adapter is absent from a crawl registry
+	// wherever its credential is unset. Built once because it assembles every adapter.
+	taxonomy := sources.Taxonomy()
+	sourcestats.DropExpectedUnseen(agg, sources.UnseenWindows(taxonomy, sourcestats.UnseenAge))
+	return sourcestats.Rows(slices.Collect(maps.Keys(taxonomy)), agg, previous, browsable, time.Now().UTC())
+}
+
+// sourceAggregator is the one standby query the source snapshot reads.
+type sourceAggregator interface {
+	AggregateOpenJobsBySource(ctx context.Context) ([]db.AggregateOpenJobsBySourceRow, error)
+}
+
+// openJobsBySource counts every source's open postings on the analytics standby. The scan
+// takes minutes, long enough for replay to cancel it: on 2026-12-16 a recovery conflict
+// cost that day's snapshot. So it is rerun the way the rollups' statements are.
+func openJobsBySource(ctx context.Context, reader sourceAggregator) ([]db.AggregateOpenJobsBySourceRow, error) {
+	return worker.RetryStandbyConflict(ctx, "AggregateOpenJobsBySource", func() ([]db.AggregateOpenJobsBySourceRow, error) {
+		return reader.AggregateOpenJobsBySource(ctx)
+	})
 }
 
 // fetchBrowsableCounts asks Meilisearch for the de-duplicated open count of every source in

@@ -10,17 +10,20 @@ import (
 func TestMovedATSAdaptersKeepTheirMarkers(t *testing.T) {
 	reg := All(nil)
 	full, empty := FullBoardListingProviders(reg), EmptyBoardListingProviders(reg)
-	for _, p := range []string{"greenhouse", "lever", "ashby", "recruitee"} {
+	for _, p := range []string{"greenhouse", "lever", "ashby", "recruitee", "breezy", "bamboohr", "personio"} {
 		if !full[p] || !empty[p] {
 			t.Errorf("%s: FullBoardListing=%v EmptyBoardListing=%v, want both", p, full[p], empty[p])
 		}
+	}
+	if _, ok := reg["pinpoint"]; !ok {
+		t.Error("All() does not register pinpoint")
 	}
 }
 
 func TestMovedAggregatorsKeepTheirRegistryStanding(t *testing.T) {
 	reg := All(nil)
 	filterable, aggregators := FilterableProviders(), AggregatorProviders(reg)
-	for _, p := range []string{"adzuna", "careerjet", "eures", "indeed", "jobnet", "jobtech", "nofluffjobs"} {
+	for _, p := range []string{"adzuna", "careerjet", "eures", "indeed", "jobnet", "jobroom", "jobtech", "nofluffjobs", "teamlyzer", "startupmap", "wantapply"} {
 		if _, ok := reg[p]; !ok {
 			t.Errorf("All() does not register %s", p)
 		}
@@ -34,10 +37,14 @@ func TestMovedAggregatorsKeepTheirRegistryStanding(t *testing.T) {
 	if !slices.Contains(BoardKeyedProviders(reg), "eures") || slices.Contains(FullCatalogProviders(reg), "eures") {
 		t.Error("eures: want board-keyed (board = country) and not fullCatalog")
 	}
-	if !slices.Contains(FullCatalogProviders(reg), "jobnet") {
-		t.Error("jobnet: want fullCatalog")
+	for _, p := range []string{"jobnet", "jobroom", "teamlyzer", "startupmap", "wantapply"} {
+		if !slices.Contains(FullCatalogProviders(reg), p) {
+			t.Errorf("%s: want fullCatalog", p)
+		}
 	}
-	if !slices.Contains(UnseenSweepExemptProviders(reg), "jobtech") {
-		t.Error("jobtech: want exempt from the unseen sweep")
+	for _, p := range []string{"jobtech", "adzuna"} {
+		if !slices.Contains(UnseenSweepExemptProviders(reg), p) {
+			t.Errorf("%s: want exempt from the unseen sweep", p)
+		}
 	}
 }

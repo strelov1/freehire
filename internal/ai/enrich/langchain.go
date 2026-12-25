@@ -33,18 +33,29 @@ func NewLangChainProvider(c *llm.Client) *LangChainProvider {
 // Enrich asks the model for a structured Enrichment and parses the JSON response. It does
 // not validate the result.
 func (p *LangChainProvider) Enrich(ctx context.Context, job JobInput) (Enrichment, error) {
+	raw, err := p.generate(ctx, job)
+	if err != nil {
+		return Enrichment{}, err
+	}
+	return parseEnrichment(raw)
+}
+
+// generate sends the enrichment request and returns the model's raw JSON answer. The golden
+// eval records this text as its offline fixture, so it must stay the exact input of
+// parseEnrichment.
+func (p *LangChainProvider) generate(ctx context.Context, job JobInput) (string, error) {
 	askGeo := !job.GeoPinned
 
 	schema, name, err := requestSchema(askGeo)
 	if err != nil {
-		return Enrichment{}, err
+		return "", err
 	}
 	raw, err := p.client.GenerateJSON(ctx, buildSystemPrompt(askGeo), userPrompt(job),
 		llm.WithSchema(name, schema))
 	if err != nil {
-		return Enrichment{}, fmt.Errorf("enrich: %w", err)
+		return "", fmt.Errorf("enrich: %w", err)
 	}
-	return parseEnrichment(raw)
+	return raw, nil
 }
 
 // errUnparseableResponse marks a model response that wasn't valid JSON. The runner skips

@@ -4,22 +4,27 @@
 --
 -- RoleClusterCountsAll exists beside this and is not a substitute: it aggregates the
 -- whole catalogue, which is right for a reindex building its lookup once and ruinous
--- for a request. Filtering on role_fingerprint alone would not do either, since
--- jobs_company_role_fingerprint_idx leads with company_slug; leading with the company
--- set keeps the index usable.
+-- for a request.
 --
--- The two sets are matched as a cross product here and narrowed to the exact pairs by
--- the caller. A pair-wise join would need a two-argument unnest the query analyzer
--- cannot type, and the surplus is bounded: a page holds few distinct companies, and a
--- fingerprint belonging to another of them simply has no rows.
-SELECT j.company_slug,
-       j.role_fingerprint,
-       COUNT(*)::bigint AS repost_count,
-       COUNT(*) FILTER (WHERE j.closed_at IS NULL)::bigint AS mass_count
-FROM jobs j
-WHERE j.company_slug = ANY(sqlc.arg(company_slugs)::text[])
-  AND j.role_fingerprint = ANY(sqlc.arg(role_fingerprints)::text[])
-GROUP BY j.company_slug, j.role_fingerprint;
+-- The two arrays are one set of pairs, zipped by position, and each pair is one probe of
+-- jobs_company_role_fingerprint_closed_idx. Matched as two independent sets instead, they are a
+-- cross product: a search wave of 40,000 pairs read every index entry of each of its companies,
+-- 9 minutes of the wave (2026-12-24). A pair with no rows returns none.
+SELECT p.company_slug::text AS company_slug,
+       p.role_fingerprint::text AS role_fingerprint,
+       c.repost_count,
+       c.mass_count
+FROM (
+    SELECT unnest(sqlc.arg(company_slugs)::text[]) AS company_slug,
+           unnest(sqlc.arg(role_fingerprints)::text[]) AS role_fingerprint
+) p
+CROSS JOIN LATERAL (
+    SELECT COUNT(*)::bigint AS repost_count,
+           COUNT(*) FILTER (WHERE j.closed_at IS NULL)::bigint AS mass_count
+    FROM jobs j
+    WHERE j.company_slug = p.company_slug AND j.role_fingerprint = p.role_fingerprint
+) c
+WHERE c.repost_count > 0;
 
 -- name: CompaniesWithFuzzyDedupCandidates :many
 -- Company slugs worth running the fuzzy-description pass over: a company that still has more
@@ -38,10 +43,17 @@ GROUP BY j.company_slug, j.role_fingerprint;
 -- have closed since. A collapse-only worklist never visits it again, which is how 42 633 open
 -- duplicates (prod, 2026-09-01) came to sit behind a closed owner with no pass that would ever
 -- let them go. This mirrors CompaniesWithRoleClusters, which unions the same two reasons.
+--
+-- Each arm is shaped for an index, since a walk of every open row reads tens of GB of heap.
+-- The collapse arm drops private postings, as FuzzyDedupCandidateTitlesForCompany does (a
+-- company whose second candidate is private has nothing for the pass to compare), and so
+-- matches jobs_open_fuzzy_candidate_idx and runs index-only. The release arm is served by
+-- jobs_open_fuzzy_marked_idx (migration 0341), which holds only the marked open rows.
 SELECT company_slug
 FROM jobs
 WHERE closed_at IS NULL AND company_slug <> ''
   AND duplicate_of_aggregator IS NULL AND duplicate_of_role IS NULL
+  AND NOT is_private
 GROUP BY company_slug
 HAVING COUNT(*) > 1
 UNION
@@ -76,15 +88,29 @@ ORDER BY id;
 -- (jobdedup.CanonicalForFuzzy). THE PREDICATE MUST STAY IDENTICAL to that query's: the two tiers
 -- agree on the canon only while they see the same candidate set (an integration test pins it).
 -- Served by jobs_open_fuzzy_candidate_idx (migration 0276) in id order, so the cost is bounded
--- by max_rows rows, not by the company's size. The caller asks for
--- cap+1 rows and skips the check when it gets more than cap: a company that large is left to the
--- batch pass rather than paying a scan on every insert.
-SELECT id, title
-FROM jobs
-WHERE company_slug = sqlc.arg(company) AND closed_at IS NULL
-  AND duplicate_of_aggregator IS NULL AND duplicate_of_role IS NULL
-  AND NOT is_private
-ORDER BY id
+-- by max_rows rows, not by the company's size. The caller asks with max_rows = cap+1: a company
+-- with max_rows candidates or more is over the cap, is left to the batch pass, and gets NO rows.
+-- over_cap decides that with an index-only count (the heap is touched only for pages not yet
+-- all-visible), and the title read never runs for an over-cap company: reading titles only to
+-- discard them was ~44% of the rows this statement read for the busiest inserting companies on
+-- prod (2026-12-19). Both reads carry the same predicate.
+WITH over_cap AS (
+    SELECT count(*) >= sqlc.arg(max_rows)::int AS yes
+    FROM (
+        SELECT 1 FROM jobs c
+        WHERE c.company_slug = sqlc.arg(company) AND c.closed_at IS NULL
+          AND c.duplicate_of_aggregator IS NULL AND c.duplicate_of_role IS NULL
+          AND NOT c.is_private
+        LIMIT sqlc.arg(max_rows)::int
+    ) candidates
+)
+SELECT j.id, j.title
+FROM jobs j
+WHERE j.company_slug = sqlc.arg(company) AND j.closed_at IS NULL
+  AND j.duplicate_of_aggregator IS NULL AND j.duplicate_of_role IS NULL
+  AND NOT j.is_private
+  AND NOT (SELECT yes FROM over_cap)
+ORDER BY j.id
 LIMIT sqlc.arg(max_rows)::int;
 
 -- name: MarkJobDuplicateOfFuzzy :one

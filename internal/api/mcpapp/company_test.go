@@ -16,7 +16,7 @@ func TestACompanySearchResultCarriesItsPageAndItsOpenCount(t *testing.T) {
 		Slug: "acme", Name: "Acme", Tagline: "We make things", JobCount: 12,
 	})
 
-	if got.URL != "https://freehire.me/companies/acme" {
+	if got.URL != "https://freehire.me/companies/acme?utm_source=mcp&utm_medium=agent" {
 		t.Errorf("url = %q, want the employer's page on freehire", got.URL)
 	}
 	if got.OpenJobs != 12 {

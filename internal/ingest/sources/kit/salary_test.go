@@ -10,8 +10,10 @@ func TestRoundSalaryPart(t *testing.T) {
 		{35.22, intPtr(35)}, // rounds, never truncates (a stray decimal must not inflate)
 		{35.5, intPtr(36)},  // rounds half up
 		{100000, intPtr(100000)},
-		{0, nil},  // the shape some ATS APIs emit for "not set"
-		{-5, nil}, // nonsensical
+		{0, nil},     // the shape some ATS APIs emit for "not set"
+		{-5, nil},    // nonsensical
+		{1e308, nil}, // beyond int64: dropped, not wrapped negative
+		{1e19, nil},
 	}
 	for _, c := range cases {
 		got := RoundSalaryPart(c.in)

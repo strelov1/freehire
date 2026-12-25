@@ -49,7 +49,13 @@ func (n telegramCopy) render(ms []Message) string {
 	var b strings.Builder
 	b.WriteString(n.batchHeadline(kind, len(ms)) + "\n\n")
 
-	tailReserve := telegramnotify.UTF16Len(n.moreLine(len(ms), kind))
+	// A reader who already applied needs a way to say so; the overflow tail is otherwise
+	// the batch's only board link.
+	applied := ""
+	if kind == KindApplyPending {
+		applied = fmt.Sprintf("\nAlready applied? <a href=%q>Mark it on your tracking board</a>", n.batchURL(kind))
+	}
+	tailReserve := telegramnotify.UTF16Len(n.moreLine(len(ms), kind)) + telegramnotify.UTF16Len(applied)
 	used := telegramnotify.UTF16Len(b.String())
 	fitted := 0
 	shown, _ := notify.Listed(ms)
@@ -66,12 +72,13 @@ func (n telegramCopy) render(ms []Message) string {
 	if omitted := len(ms) - fitted; omitted > 0 {
 		b.WriteString(n.moreLine(omitted, kind))
 	}
+	b.WriteString(applied)
 	return b.String()
 }
 
 // batchHeadline is the one line saying what this batch is about. It holds only a
 // count, so nothing is escaped.
-func (n telegramCopy) batchHeadline(kind string, count int) string {
+func (n telegramCopy) batchHeadline(kind Kind, count int) string {
 	switch kind {
 	case KindFollowUp:
 		return fmt.Sprintf("👋 <b>%d</b> of your applications have gone quiet. Worth a follow-up?", count)
@@ -87,6 +94,8 @@ func (n telegramCopy) batchHeadline(kind string, count int) string {
 		return fmt.Sprintf("Auto-apply couldn't submit <b>%d</b> applications, and won't try again.", count)
 	case KindAutoApplyReviewReady:
 		return fmt.Sprintf("📝 <b>%d</b> tailored applications are waiting for your OK before auto-apply sends them.", count)
+	case KindApplyPending:
+		return fmt.Sprintf("✉️ You started <b>%d</b> applications but haven't sent them yet. The jobs are still open.", count)
 	default:
 		return fmt.Sprintf("<b>%d</b> updates on jobs you are tracking.", count)
 	}
@@ -109,7 +118,7 @@ func (n telegramCopy) jobLine(m Message) string {
 
 // moreLine is the overflow tail, or "" when nothing is omitted. It leads where the
 // batch's own call to action leads.
-func (n telegramCopy) moreLine(more int, kind string) string {
+func (n telegramCopy) moreLine(more int, kind Kind) string {
 	if more <= 0 {
 		return ""
 	}
@@ -117,7 +126,7 @@ func (n telegramCopy) moreLine(more int, kind string) string {
 }
 
 // batchURL is where a batch sends the reader, per batchDestination.
-func (n telegramCopy) batchURL(kind string) string {
+func (n telegramCopy) batchURL(kind Kind) string {
 	path, _ := batchDestination(kind)
 	return n.origin + path
 }
@@ -125,17 +134,30 @@ func (n telegramCopy) batchURL(kind string) string {
 // batchDestination decides where a batch of `kind` leads and what the action is
 // called: the tracking board, or the saved list for job-closed. Both channels read
 // it, so they never point different ways.
-func batchDestination(kind string) (path, label string) {
+func batchDestination(kind Kind) (path, label string) {
 	if kind == KindJobClosed {
 		return "/my/activity", "Open your saved jobs"
 	}
 	return "/my/tracking", "Open your tracking board"
 }
 
+// maxNameRunes caps a job title or company name in a single Telegram message. The
+// batch path drops lines that do not fit MaxMessageLen; a single message has nothing
+// to drop, so an unbounded title would make Telegram reject it on every retry. Even
+// fully HTML-escaped, two capped names plus the copy and links stay well under 4096.
+const maxNameRunes = 200
+
+func clipName(s string) string {
+	if r := []rune(s); len(r) > maxNameRunes {
+		return string(r[:maxNameRunes-1]) + "…"
+	}
+	return s
+}
+
 // renderOne is the single-nudge body; a batch of one must render as a real single
 // message, never as a one-item batch headline.
 func (n telegramCopy) renderOne(m Message) string {
-	title, company := html.EscapeString(m.JobTitle), html.EscapeString(m.Company)
+	title, company := html.EscapeString(clipName(m.JobTitle)), html.EscapeString(clipName(m.Company))
 	trackingURL, jobURL := n.origin+"/my/tracking", n.origin+"/jobs/"+m.Slug
 	applicationURL := n.origin + "/my/tracking/" + m.Slug
 	switch m.Kind {
@@ -167,6 +189,10 @@ func (n telegramCopy) renderOne(m Message) string {
 		return fmt.Sprintf(
 			"📝 Your application to <b>%s</b> at <b>%s</b> is tailored and waiting for your OK.\n<a href=\"%s\">Review and send →</a>",
 			title, company, applicationURL)
+	case KindApplyPending:
+		return fmt.Sprintf(
+			"✉️ You started an application for <b>%s</b> at <b>%s</b> but haven't sent it yet. It's still open.\n<a href=\"%s\">Apply now →</a>\nAlready applied? <a href=\"%s\">Mark it on your tracking board</a>",
+			title, company, jobURL, trackingURL)
 	default:
 		return fmt.Sprintf("<b>%s</b> at <b>%s</b>: <a href=\"%s\">Open your tracking board →</a>", title, company, trackingURL)
 	}
@@ -229,7 +255,7 @@ var batchTemplate = template.Must(mailtpl.Partials().New("nudge-batch").Parse(`
 {{template "button" (mailLink .URL .CTA)}}`))
 
 // renderBatch builds the multi-nudge mail for one kind.
-func (n emailCopy) renderBatch(kind string, ms []Message, unsubscribe string) (subject, htmlBody, textBody string, err error) {
+func (n emailCopy) renderBatch(kind Kind, ms []Message, unsubscribe string) (subject, htmlBody, textBody string, err error) {
 	shown, more := notify.Listed(ms)
 	rows := make([]mailtpl.Job, 0, len(shown))
 	for _, m := range shown {
@@ -269,7 +295,7 @@ func (n emailCopy) renderBatch(kind string, ms []Message, unsubscribe string) (s
 }
 
 // batchCopy is the per-kind wording for a batch of `count` nudges.
-func (n emailCopy) batchCopy(kind string, count int) (subject, head, pre, lead string) {
+func (n emailCopy) batchCopy(kind Kind, count int) (subject, head, pre, lead string) {
 	switch kind {
 	case KindFollowUp:
 		return fmt.Sprintf("Time to follow up on %d applications", count),
@@ -306,6 +332,11 @@ func (n emailCopy) batchCopy(kind string, count int) (subject, head, pre, lead s
 			fmt.Sprintf("%d applications are waiting for your OK", count),
 			fmt.Sprintf("%d tailored applications are waiting for your OK", count),
 			"Auto-apply tailored your CV for these jobs. Nothing is sent until you approve each one."
+	case KindApplyPending:
+		return fmt.Sprintf("You haven't applied to %d jobs yet", count),
+			"Your applications are waiting to be sent",
+			fmt.Sprintf("You started %d applications for jobs that are still open", count),
+			"You started applications for these jobs, and they're still open. Already applied to some? Mark them on your tracking board so we stop asking."
 	default:
 		return fmt.Sprintf("%d updates on jobs you are tracking", count),
 			"An update on your applications",
@@ -316,7 +347,7 @@ func (n emailCopy) batchCopy(kind string, count int) (subject, head, pre, lead s
 
 // batchCTA is the mail's single action, per batchDestination, tagged with an email
 // UTM source.
-func (n emailCopy) batchCTA(kind string) (url, label string) {
+func (n emailCopy) batchCTA(kind Kind) (url, label string) {
 	path, label := batchDestination(kind)
 	return n.origin + path + "?utm_source=email&utm_medium=email", label
 }
@@ -331,7 +362,7 @@ func (n emailCopy) jobURL(m Message) string {
 
 // stoppedAttempt is a kind whose job links open the application chat, where a stopped
 // auto-apply attempt is answered and retried, rather than the job page.
-func stoppedAttempt(kind string) bool {
+func stoppedAttempt(kind Kind) bool {
 	return kind == KindAutoApplyBlocked || kind == KindAutoApplyFailed
 }
 
@@ -385,6 +416,11 @@ var bodies = template.Must(mailtpl.Partials().New("nudge").Parse(`
 {{define "auto_apply_review_ready"}}{{template "job-row" .Job}}
 <div style="height:18px;"></div>
 {{template "p" "Auto-apply tailored your CV for this job. Nothing is sent until you approve it."}}
+{{template "button" (mailLink .URL .CTA)}}{{end}}
+
+{{define "apply_pending"}}{{template "job-row" .Job}}
+<div style="height:18px;"></div>
+{{template "p" "You started an application for this job, and it's still open. Already applied? Mark it on your tracking board so we stop asking."}}
 {{template "button" (mailLink .URL .CTA)}}{{end}}
 `))
 
@@ -443,6 +479,12 @@ func (n emailCopy) renderOne(m Message, unsubscribe string) (subject, htmlBody, 
 		data.URL, data.CTA = applicationURL, "Review and send"
 		textBody = fmt.Sprintf("Auto-apply tailored your CV for %s at %s. Nothing is sent until you approve it.\n\nReview and send: %s\n",
 			m.JobTitle, m.Company, data.URL)
+	case KindApplyPending:
+		block, head, pre = "apply_pending", "Your application is waiting to be sent", "This job is still open"
+		subject = fmt.Sprintf("You haven't applied yet: %s at %s", m.JobTitle, m.Company)
+		data.URL, data.CTA = jobURL, "Apply now"
+		textBody = fmt.Sprintf("You started an application for %s at %s, and it's still open.\n\nApply now: %s\n\nAlready applied? Mark it on your tracking board: %s\n",
+			m.JobTitle, m.Company, jobURL, trackingURL)
 	default:
 		block, head, pre = "plain", fmt.Sprintf("%s at %s", m.JobTitle, m.Company), "An update on a job you are tracking"
 		subject = fmt.Sprintf("%s at %s", m.JobTitle, m.Company)

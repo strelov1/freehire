@@ -25,18 +25,21 @@ var probedButWithheld = map[string]string{
 	// 64 of 100 such rows sampled when the probe landed were dead (~7k of ~11k), and the probe
 	// reads ~5k a day, so the marker would put them back in search for days. Grant it once the
 	// backlog is worked off and only the live tail is left unseen.
-	"arbeitnow":      "the probe's backlog is days deep",
-	"instaffo":       "the probe's backlog is days deep",
-	"remotedotcom":   "the probe's backlog is days deep",
-	"thehub":         "the probe's backlog is days deep",
-	"reed":           "the probe's backlog is days deep",
-	"arbeitsagentur": "the probe's backlog is days deep",
-	"xing":           "the probe's backlog is days deep",
-	"gradcracker":    "the probe's backlog is days deep",
-	"engage":         "the probe's backlog is days deep",
-	"betterteam":     "the probe's backlog is days deep",
-	"hellowork":      "a bounded probe must verify jobs omitted by partial landing pages",
-	"dice":           "keep the 31-day unseen window while the bounded probe samples the backlog",
+	"arbeitnow":    "the probe's backlog is days deep",
+	"instaffo":     "the probe's backlog is days deep",
+	"remotedotcom": "the probe's backlog is days deep",
+	"thehub":       "the probe's backlog is days deep",
+	"reed":         "the probe's backlog is days deep",
+	"xing":         "the probe's backlog is days deep",
+	"gradcracker":  "the probe's backlog is days deep",
+	"engage":       "the probe's backlog is days deep",
+	"betterteam":   "the probe's backlog is days deep",
+	"hellowork":    "a bounded probe must verify jobs omitted by partial landing pages",
+	"dice":         "keep the 31-day unseen window while the bounded probe samples the backlog",
+	// Expired pages piled up behind a ten-item feed, so grant the marker once they are closed.
+	"nodesk":             "the probe has not yet worked off the expired backlog",
+	"cryptocurrencyjobs": "the probe has not yet worked off the expired backlog",
+	"remotejobsfinder":   "the probe's backlog is days deep",
 }
 
 // A source this worker probes is usually one whose crawl cannot re-list every live posting, so
@@ -141,33 +144,21 @@ func TestUnseenWindowNeverNarrowsBelowTheDefault(t *testing.T) {
 	}
 }
 
-// adzuna is a single provider, not a family, so it exercises the bare-name arm of the match
-// while whatjobs exercises the dashed one. The negative half matters as much: "adzuna" must
+// jooble is a single provider, not a family, so it exercises the bare-name arm of the match
+// while whatjobs exercises the dashed one. The negative half matters as much: "jooble" must
 // not sweep up an unrelated provider that merely starts with those letters, since every
 // member it matches is closed by a guess rather than by evidence.
-func TestMatchingProvidersResolvesAdzunaWithoutOverreaching(t *testing.T) {
-	providers := []string{"adzuna", "adzunajobs", "greenhouse", "whatjobs-de"}
-	got := matchingProviders(providers, []string{"adzuna"})
-	want := []string{"adzuna"}
+func TestMatchingProvidersResolvesABareNameWithoutOverreaching(t *testing.T) {
+	providers := []string{"jooble", "jooblejobs", "greenhouse", "whatjobs-de"}
+	got := matchingProviders(providers, []string{"jooble"})
+	want := []string{"jooble"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("matchingProviders() = %v, want %v", got, want)
 	}
 }
 
-// Both members declare a 14-day sweep grace today, so adding adzuna must not move the second
-// clock the age rule takes. If either ever widens its own window, this asserts the rule
-// follows the more patient of them rather than silently keeping the old number.
-func TestUnseenWindowUnchangedByAddingAdzuna(t *testing.T) {
-	declared := sources.SweepGraceWindows(sources.All(nil))
-	whatjobsOnly := unseenWindow([]string{"whatjobs"}, declared)
-	withAdzuna := unseenWindow([]string{"whatjobs", "adzuna"}, declared)
-	if withAdzuna < whatjobsOnly {
-		t.Fatalf("adding adzuna narrowed the unseen window: %v -> %v", whatjobsOnly, withAdzuna)
-	}
-}
-
-// Every expireDespiteRegistered member is credential-gated — adzuna registers only when
-// ADZUNA_APP_ID/ADZUNA_APP_KEY are set, each whatjobs market only when its publisher id is —
+// Every expireDespiteRegistered member is credential-gated — jooble registers only when
+// JOOBLE_API_KEY is set, each whatjobs market only when its publisher id is —
 // and this worker builds the registry from the same credential-gated constructor the crawler
 // uses. On a host missing the credential the source silently leaves the age rule AND enters
 // the URL probe, so which lifecycle mechanism owns a source would turn on an environment
@@ -175,24 +166,24 @@ func TestUnseenWindowUnchangedByAddingAdzuna(t *testing.T) {
 // refusal instead.
 func TestUnmatchedPrefixesNamesAPrefixNoProviderMatches(t *testing.T) {
 	providers := []string{"whatjobs", "whatjobs-de", "greenhouse"}
-	got := unmatchedPrefixes(providers, []string{"whatjobs", "adzuna"})
-	want := []string{"adzuna"}
+	got := unmatchedPrefixes(providers, []string{"whatjobs", "jooble"})
+	want := []string{"jooble"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("unmatchedPrefixes() = %v, want %v", got, want)
 	}
 }
 
 func TestUnmatchedPrefixesEmptyWhenEveryPrefixMatches(t *testing.T) {
-	providers := []string{"whatjobs", "whatjobs-de", "adzuna", "greenhouse"}
-	if got := unmatchedPrefixes(providers, []string{"whatjobs", "adzuna"}); len(got) != 0 {
+	providers := []string{"whatjobs", "whatjobs-de", "jooble", "greenhouse"}
+	if got := unmatchedPrefixes(providers, []string{"whatjobs", "jooble"}); len(got) != 0 {
 		t.Fatalf("unmatchedPrefixes() = %v, want empty", got)
 	}
 }
 
-// The bare-name match must count: adzuna is one provider, not a family, so a check that only
+// The bare-name match must count: jooble is one provider, not a family, so a check that only
 // recognised "<prefix>-" members would refuse to run on a perfectly healthy host.
 func TestUnmatchedPrefixesAcceptsABareNameMatch(t *testing.T) {
-	if got := unmatchedPrefixes([]string{"adzuna"}, []string{"adzuna"}); len(got) != 0 {
+	if got := unmatchedPrefixes([]string{"jooble"}, []string{"jooble"}); len(got) != 0 {
 		t.Fatalf("unmatchedPrefixes() = %v, want empty", got)
 	}
 }

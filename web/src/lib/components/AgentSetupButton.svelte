@@ -4,7 +4,7 @@
   import { Check, Copy } from '@lucide/svelte';
   import { announce } from '#lib/announce.svelte.js';
 
-  // One line a terminal agent (Claude Code, Codex, Cursor, Gemini CLI) can act on: it
+  // One line a terminal agent (Claude Code, Codex, Grok Build, Antigravity CLI) can act on: it
   // fetches web/static/agent-setup.md and runs the steps for whichever host it is. A chat
   // app with no shell cannot, which is why this sits on /agents and /mcp, not site-wide.
   const prompt = $derived(
@@ -40,7 +40,9 @@
     {copied ? 'Copied — paste it into your agent' : 'Onboard your agent to freehire'}
     {#if copied}<Check class="size-4" aria-hidden="true" />{:else}<Copy class="size-4" aria-hidden="true" />{/if}
   </button>
-  <span class="text-sm text-muted-foreground">Copies a setup prompt for Claude Code, Codex, Cursor or Gemini CLI.</span>
+  <span class="text-sm text-muted-foreground"
+    >Copies a setup prompt for Claude Code, Codex, Grok Build or Antigravity CLI.</span
+  >
 </div>
 {#if failed}
   <label class="mt-3 block text-sm text-muted-foreground">

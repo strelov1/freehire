@@ -40,8 +40,8 @@ type unknownOrigin interface{ UnknownOrigin() }
 // stream's removal events are the authoritative close signal instead. See UnseenSweepExemptProviders.
 type selfClosing interface{ SelfClosing() }
 
-// probeClosing marks a bounded search whose missing postings can only be closed by
-// cmd/liveness, never by a company-, board-, or source-scoped unseen sweep.
+// probeClosing marks a bounded search whose missing postings can only be closed by a probe
+// (cmd/liveness, cmd/adzuna-liveness), never by a company-, board-, or source-scoped unseen sweep.
 type probeClosing interface{ ProbeClosing() }
 
 // fullCatalog marks an aggregator whose every crawl lists the WHOLE catalogue in one run —
@@ -65,7 +65,8 @@ type fullCatalog interface{ FullCatalog() }
 // not. Without the marker such a provider closed only through the company scope, which leaked
 // every posting whose company had drifted out of every slice (only cmd/liveness's age rule ever
 // reached them). Granting it to an adapter without a sweepGrace would close on the 48h default
-// every posting past the budget, so a test holds every member to one. See
+// every posting past the budget, so a test holds every member to one. A boardless member (builtin)
+// has one slice, the source itself, so its unseen postings close by source on that window. See
 // SliceBoardListingProviders.
 type sliceBoardListing interface{ SliceBoardListing() }
 
@@ -90,6 +91,14 @@ type sliceBoardListing interface{ SliceBoardListing() }
 //
 // See SweepGraceWindows.
 type sweepGrace interface{ SweepGrace() time.Duration }
+
+// maxUnseen marks an adapter whose source forbids showing its postings once they are older than
+// the given time since the last successful refresh. The sweep then closes the source's postings
+// past it even when the run failed, the one close that needs no proof of what the run covered:
+// it says the source's terms no longer let us show them, not that they are gone, and the next
+// successful crawl reopens them. Grant it only on the source's written terms, with a crawl
+// cadence that fits at least two runs into the window. See MaxUnseenWindows.
+type maxUnseen interface{ MaxUnseen() time.Duration }
 
 // livenessProbed marks an adapter whose crawl cannot re-list every live posting it holds — it
 // reads only the newest slice of a feed deeper than any run can walk, so an older posting is

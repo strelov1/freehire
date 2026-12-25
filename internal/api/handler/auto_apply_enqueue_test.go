@@ -175,7 +175,7 @@ func TestAutoApplyEnqueuer_ANilDependencyStaysNil(t *testing.T) {
 	e.BaseCV = func(context.Context, int64) (bool, error) { return true, nil }
 	e.Seeder = cv.Seeder(hasResume{})
 	e.Queue = unmeteredQueue{}
-	err := e.Start(context.Background(), 7, "acme-1")
+	err := e.Start(context.Background(), 7, "acme-1", false)
 	var refused *autoapply.Refusal
 	if !errors.As(err, &refused) || refused.Reason != autoapply.RefusalNoPlanMeter {
 		t.Fatalf("a start without a meter = %v, want RefusalNoPlanMeter", err)

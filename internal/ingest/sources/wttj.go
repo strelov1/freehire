@@ -453,13 +453,15 @@ func (h wttjHit) toJob() Job {
 	return job
 }
 
-// wttjWorkMode maps WTTJ's remote policy. "punctual" (occasional remote work allowed) is not a
-// working arrangement and is left to the description, as is "unknown".
+// wttjWorkMode maps WTTJ's remote policy. "punctual" (occasional remote work allowed, WTTJ's
+// enum for the "télétravail occasionnel" its French postings write) is hybrid, the mode the
+// description states for it far more often than any other; left empty it let a stray remote
+// phrase in the description label the posting remote. "unknown" is left to the description.
 func wttjWorkMode(remote string) string {
 	switch remote {
 	case "fulltime":
 		return "remote"
-	case "partial":
+	case "partial", "punctual":
 		return "hybrid"
 	case "no":
 		return "onsite"

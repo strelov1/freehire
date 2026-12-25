@@ -11,8 +11,7 @@ import (
 // pyjamahr).
 func pageTitle(root *html.Node) string {
 	var title string
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if title != "" {
 			return
 		}
@@ -20,11 +19,7 @@ func pageTitle(root *html.Node) string {
 			title = strings.TrimSpace(n.FirstChild.Data)
 			return
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			walk(ch)
-		}
-	}
-	walk(root)
+	})
 	return title
 }
 
@@ -33,8 +28,7 @@ func pageTitle(root *html.Node) string {
 // on the listing.
 func metaProperty(root *html.Node, property string) string {
 	var content string
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if content != "" {
 			return
 		}
@@ -53,10 +47,6 @@ func metaProperty(root *html.Node, property string) string {
 				return
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			walk(ch)
-		}
-	}
-	walk(root)
+	})
 	return content
 }

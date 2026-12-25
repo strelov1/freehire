@@ -47,8 +47,7 @@ func (bizneoProber) probe(ctx context.Context, c httpClient, board string) (stri
 	cards := 0
 	total := -1
 	bundle := bizneoCloudHost.MatchString(board)
-	var visit func(*html.Node)
-	visit = func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if n.Type == html.ElementNode {
 			if n.Data == "a" && sources.HasClass(n, "job-card") {
 				cards++
@@ -62,11 +61,7 @@ func (bizneoProber) probe(ctx context.Context, c httpClient, board string) (stri
 				}
 			}
 		}
-		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
-			visit(ch)
-		}
-	}
-	visit(root)
+	})
 	if !bundle {
 		return "", 0, nil
 	}
@@ -84,15 +79,10 @@ func (bizneoProber) discover(ctx context.Context, c httpClient) ([]string, error
 // bizneoNodeText is the concatenated text under n.
 func bizneoNodeText(n *html.Node) string {
 	var b strings.Builder
-	var visit func(*html.Node)
-	visit = func(m *html.Node) {
+	walk(n, func(m *html.Node) {
 		if m.Type == html.TextNode {
 			b.WriteString(m.Data)
 		}
-		for ch := m.FirstChild; ch != nil; ch = ch.NextSibling {
-			visit(ch)
-		}
-	}
-	visit(n)
+	})
 	return b.String()
 }

@@ -35,7 +35,7 @@ import "slices"
 // left unresolved must not be read as French. Before it, the main table is asked once
 // more of the gender-cut title: "Data Analyst (F/H)" reads fine, but "Développeur.se
 // Full Stack" and "Ingénieur·e DevOps" hide an alias behind the notice.
-var frenchCategoryTable = slices.Concat(frenchCategoryHeads, frenchCategoryTrades)
+var frenchCategoryTable = slices.Concat(frenchPeopleDevelopment, frenchCategoryHeads, frenchCategoryTrades)
 
 // frenchCategoryHeads is band 1; bands 2 to 4 are frenchCategoryTrades.
 var frenchCategoryHeads = []aliasEntry{

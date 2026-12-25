@@ -3,7 +3,7 @@
 # Each block is providers x keywords x regions. A provider named anywhere here is MANAGED:
 # its curator boards that this file does not list are retired on the next sync, and a search
 # listed here and missing from the catalogue is added as pending. Providers not named here
-# (hh, trudvsem, seek: their boards are ids, not keywords) are never touched.
+# (hh, trudvsem: their boards are ids, not keywords) are never touched.
 #
 # regions: omitted = the provider default (whole country / the account). tenants: only used when
 # a search is first added; an existing board keeps what it has. Keyword groups can be shared with
@@ -114,8 +114,19 @@ searches:
     keywords: ["entwickler"]
     regions: ["Austria", "Switzerland"]
     tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  # Turkey, in the words Turkish postings are titled with. Software roles:
   - providers: [linkedin]
-    keywords: ["yazılım geliştirici"]
+    keywords: ["yazılım geliştirici", "yazılım mimarı", "yazılım mühendisi", "yazılım uzmanı", "ön yüz geliştirici"]
+    regions: ["Turkey"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  # Turkey, engineering leadership:
+  - providers: [linkedin]
+    keywords: ["engineering manager", "tech lead", "yazılım müdürü"]
+    regions: ["Turkey"]
+    tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
+  # Turkey, e-commerce and SEO:
+  - providers: [linkedin]
+    keywords: ["e-ticaret uzmanı", "seo uzmanı"]
     regions: ["Turkey"]
     tenants: {pages: "10", jobage: "30", easyapply_pages: "40"}
   - providers: [careerjet]

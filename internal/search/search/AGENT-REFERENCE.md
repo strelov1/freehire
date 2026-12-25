@@ -109,13 +109,15 @@ HNSW index were dropped by `0228_drop_precomputed_similar_jobs.sql` and
   `internal/search/searchdrain`), collapsing many small pushes into few, fat, awaited ones.
 - `swapIndexes` calls `POST /swap-indexes` over raw HTTP, not the SDK: the pinned
   meilisearch-go always serializes a `rename` field that engine v1.13 rejects.
-- Indexed descriptions are capped at `maxIndexedDescriptionRunes`; `maxTotalHits` is the
+- Indexed descriptions are capped at `maxIndexedDescriptionRunes` (displayed HTML) and the searched plain text `description_text` at `maxSearchedDescriptionRunes`; the q_fields name `description` resolves to `description_text`. `withSkillNames` appends the posting's tagged skills that the kept text does not name, so `q=kubernetes` finds a posting that asks for it in its last paragraph or writes "K8s". An existing document gains the names only when it is written again (the drain or a rebuild). Making `description_text` searchable is a settings change: the live index declares it only after a rebuild swaps in, and until then a `q_fields=description` request asks Meili for an attribute it does not search, so run the reindex before the binary. The swap opens a reader and a writer window for previous-version binaries: follow [Adding a document field](ADDING-A-DOCUMENT-FIELD.md). `maxTotalHits` is the
   count-honesty cap, **not** the pagination guard (that's `maxPageWindow` in the handler,
   which bounds the Postgres-backed lists too since the 2026-09-14 deep-offset outage).
 - **Both indexes are also what the sitemaps page** (`sitemap.go` → `/api/v1/jobs/sitemap`
   and `/api/v1/companies/sitemap`), which makes the withholding rules above (no body, unseen)
   a decision about what Google crawls, not only about what search
-  returns. They read through `GET /indexes/<uid>/documents` — offset-addressed, unaffected
+  returns. The job sitemap also leaves out talent networks' postings (`jobSitemapFilter`),
+  read from the document's `collections`, so a newly tagged posting leaves the sitemap once
+  the drain has pushed it (`import-collections` queues it). They read through `GET /indexes/<uid>/documents` — offset-addressed, unaffected
   by `maxTotalHits` and `maxPageWindow` (both bound `/search`, not this route), and
   measured flat in the offset: 0 and 1.2M both answer under 0.25s on prod. That replaced a
   Postgres `row_number()` walk which had grown to 64s over 3.4M rows and was timing out

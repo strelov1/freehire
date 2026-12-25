@@ -39,6 +39,10 @@ func newConfiguredAuthHandlers(cfg Config, queries *db.Queries, issuer *auth.Iss
 	authH.recentAuth = recentauth.NewStore(cfg.Pool, cfg.RecentAuthTTL)
 	authH.appleNative = cfg.AppleNative
 	authH.appleGrantKeys = cfg.AppleGrantKeys
+	// Same nil-interface trap as jobSearch: only a configured store goes into the interface.
+	if photos := headshot.New(cfg.Blob, headshot.NewQueriesRepository(queries)); photos.Enabled() {
+		authH.photos = photos
+	}
 	if needsExplicitServedHosts(cfg.ServedHosts, cfg.CookieDomains) {
 		log.Printf("oauth: COOKIE_DOMAIN is set (%v) but SERVED_HOSTS is not — "+
 			"the redirect origin falls back to %s for every other host, which breaks "+
@@ -168,7 +172,7 @@ func newBookingLinkSurface(cfg Config, q *db.Queries, plans *plan.Store) *bookin
 	}
 	// A database dump alone cannot rebuild a link's URL.
 	service := bookinglink.New(bookinglink.NewQueriesRepository(q, cfg.Pool), plans, []byte(cfg.JWTSecret), calendar)
-	return newBookingLinkHandlers(service, cfg.FrontendOrigin)
+	return newBookingLinkHandlers(service, bookinglink.NewNoticeQueries(q), cfg.FrontendOrigin)
 }
 
 func newAvailabilitySurface(q *db.Queries, plans *plan.Store) *availabilityHandlers {

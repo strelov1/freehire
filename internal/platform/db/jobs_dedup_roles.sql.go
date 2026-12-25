@@ -45,7 +45,7 @@ type CanonicalJobForRoleRow struct {
 // A canon must be open AND not itself a duplicate, or marking would build a chain (A -> B -> C)
 // that no reader expects. The row being written is excluded by its own dedup identity, because
 // a re-import of the same URL would otherwise find itself. Served by the partial
-// jobs_open_role_cluster_idx (migration 0013), with jobs_company_role_fingerprint_idx as the
+// jobs_open_role_cluster_cover_idx (migration 0351), with jobs_company_role_fingerprint_closed_idx as the
 // non-partial fallback.
 // A canon must not be private either. InsertPrivateJob derives company_slug and
 // role_fingerprint like every other write path, so a pasted JD can land in a public
@@ -244,37 +244,40 @@ func (q *Queries) GetJobDuplicateOwner(ctx context.Context, jobID int64) (int64,
 
 const listJobCopies = `-- name: ListJobCopies :many
 WITH RECURSIVE up AS (
-    SELECT a.id, a.duplicate_of, 0 AS depth
+    SELECT a.id, a.duplicate_of, a.closed_at IS NULL AND NOT a.is_private AS listed, 0 AS depth
     FROM jobs a
-    WHERE a.id = $3
+    WHERE a.id = $4
     UNION ALL
-    SELECT p.id, p.duplicate_of, u.depth + 1
+    SELECT p.id, p.duplicate_of, p.closed_at IS NULL AND NOT p.is_private, u.depth + 1
     FROM up u
     JOIN jobs p ON p.id = u.duplicate_of
     WHERE u.depth < 8
 ),
 owner AS (
-    SELECT id FROM up WHERE duplicate_of IS NULL LIMIT 1
+    SELECT id, listed FROM up WHERE duplicate_of IS NULL LIMIT 1
 ),
 member AS (
-    SELECT o.id AS member_id, 0 AS depth FROM owner o
+    SELECT o.id AS member_id, o.listed, 0 AS depth FROM owner o
     UNION ALL
-    SELECT c.id, m.depth + 1
+    SELECT c.id, NOT c.is_private, m.depth + 1
     FROM member m
     JOIN jobs c ON c.duplicate_of = m.member_id
     WHERE c.closed_at IS NULL AND m.depth < 8
+),
+walked AS (
+    SELECT member_id FROM member WHERE listed LIMIT $1::int + 1
 )
 SELECT j.public_slug, j.source, j.external_id, j.location, COALESCE(NULLIF(j.application_url, ''), j.url)::text AS url, j.posted_at,
-    COUNT(*) OVER()::bigint AS total
-FROM member m
+    COUNT(*) OVER()::bigint AS total,
+    ((SELECT COUNT(*) FROM walked) > $1::int)::boolean AS capped
+FROM (SELECT member_id FROM walked LIMIT $1::int) m
 JOIN jobs j ON j.id = m.member_id
-WHERE j.closed_at IS NULL
-  AND NOT j.is_private
 ORDER BY j.location, j.id
-LIMIT $2 OFFSET $1
+LIMIT $3 OFFSET $2
 `
 
 type ListJobCopiesParams struct {
+	MemberCap int32 `json:"member_cap"`
 	RowOffset int32 `json:"row_offset"`
 	RowLimit  int32 `json:"row_limit"`
 	JobID     int64 `json:"job_id"`
@@ -288,11 +291,24 @@ type ListJobCopiesRow struct {
 	URL        string             `json:"url"`
 	PostedAt   pgtype.Timestamptz `json:"posted_at"`
 	Total      int64              `json:"total"`
+	Capped     bool               `json:"capped"`
 }
 
 // The open postings the anchor's OWNER represents — the "N openings across cities" list for a
 // collapsed role. Each copy keeps its own location and apply URL, so a seeker picks their city;
 // the owner itself is included (it is one of the openings). Ordered by location.
+//
+// At most member_cap openings are read. A retail employer folds thousands of per-store postings
+// under one canon, and reading them all to sort and count one page ran into the statement
+// timeout. The walk stops itself because nothing sorts or aggregates between the recursion and
+// the LIMIT in walked: Postgres evaluates a recursive CTE only as far as its reader fetches, so
+// an ORDER BY, a count or a join added inside that LIMIT would bring the whole walk back. It
+// reads one opening past the cap to learn that there is more. Then `capped` is true on every
+// row, total is the cap (a lower bound), and the pages cover the openings read, ordered by
+// location, not the first locations of the whole group; that is the one way this list omits a
+// city the closure below claims in search. Only a `listed` member takes a place under the cap,
+// so a closed owner or a private member changes neither the total nor `capped`. Passing over
+// one still costs its heap read.
 //
 // Membership is the DUPLICATE CLOSURE, not a shared role_fingerprint, and it is deliberately
 // the same closure DuplicateClosureGeoAll unions geography over. The two must not disagree: a
@@ -312,17 +328,22 @@ type ListJobCopiesRow struct {
 // a marker cycle simply resolves to no owner and lists nothing.
 //
 // The upward walk does not test closed_at. An anchor pointing at a closed parent still resolves
-// through it to the open owner, so the closed row costs the group nothing; the final filter is
-// what keeps closed rows out of the OUTPUT. That makes this list broader than search in one
+// through it to the open owner, so the closed row costs the group nothing; `listed` is what
+// keeps closed rows out of the OUTPUT. That makes this list broader than search in one
 // direction only — it can show an open posting search does not — which is the safe direction:
 // listing a posting a candidate can apply to is never a leak, and hiding one is the complaint.
 //
-// AND NOT j.is_private excludes the jd-tailor-intake private-job path: without it, a private
+// NOT is_private in `listed` excludes the jd-tailor-intake private-job path: without it, a private
 // job inside the same closure would surface (slug, location, url) to anyone browsing that
 // PUBLIC job's copies — a listing leak, not merely "you'd need the direct link", which is what
 // never indexing/listing it is for.
 func (q *Queries) ListJobCopies(ctx context.Context, arg ListJobCopiesParams) ([]ListJobCopiesRow, error) {
-	rows, err := q.db.Query(ctx, listJobCopies, arg.RowOffset, arg.RowLimit, arg.JobID)
+	rows, err := q.db.Query(ctx, listJobCopies,
+		arg.MemberCap,
+		arg.RowOffset,
+		arg.RowLimit,
+		arg.JobID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -338,6 +359,7 @@ func (q *Queries) ListJobCopies(ctx context.Context, arg ListJobCopiesParams) ([
 			&i.URL,
 			&i.PostedAt,
 			&i.Total,
+			&i.Capped,
 		); err != nil {
 			return nil, err
 		}
@@ -413,20 +435,23 @@ WITH canon AS (
       AND NOT jobs.is_private
     GROUP BY jobs.role_fingerprint
 ),
-target AS (
+target AS MATERIALIZED (
     SELECT j.id,
         CASE WHEN c.n > 1 AND j.id <> c.canon_id THEN c.canon_id END AS new_dup,
-        j.duplicate_of AS was_duplicate_of
+        j.duplicate_of AS was_duplicate_of,
+        j.duplicate_of_role AS was_role_duplicate_of
     FROM jobs j
     JOIN canon c ON j.role_fingerprint = c.role_fingerprint
-    WHERE j.company_slug = ANY($1::text[]) AND j.closed_at IS NULL
+    WHERE j.company_slug = ANY($1::text[]) AND j.closed_at IS NULL AND j.role_fingerprint <> ''
 ),
 updated AS (
     UPDATE jobs j
     SET duplicate_of_role = t.new_dup,
         updated_at        = now()
     FROM target t
-    WHERE j.id = t.id
+    -- The first test drops an unchanged row before its heap probe; the second re-checks the live row.
+    WHERE t.was_role_duplicate_of IS DISTINCT FROM t.new_dup
+      AND j.id = t.id
       AND j.duplicate_of_role IS DISTINCT FROM t.new_dup
     RETURNING j.id,
               t.was_duplicate_of,
@@ -459,7 +484,10 @@ SELECT count(*)::bigint FROM updated
 // cannot merge two different companies' rows. Canon = min(id) among a role's open rows;
 // the canon and any singleton/empty-fp row get duplicate_of NULL, the other reposts
 // point to the canon. Rows are never deleted, so the reality counts are untouched. The
-// (company_slug, role_fingerprint) index makes both scans range scans over the batch.
+// covering (company_slug, role_fingerprint) index (migration 0351) makes both scans index-only range
+// scans over the batch, and target keeps only the rows whose marker changes, so the heap is read just
+// for those: reading every open row of the batch from the heap cost ~15 s a call on prod (2026-12-18).
+// Every jobs column canon and target read must stay in that index's INCLUDE list.
 // The IS DISTINCT FROM guard makes re-runs cheap and idempotent, and a closed canon
 // fails over to the next min(id) on the next run.
 // A private row is never canon, the rule CanonicalJobForRole states at write time: a JD pasted
@@ -467,6 +495,8 @@ SELECT count(*)::bigint FROM updated
 // and electing it would mark those postings duplicates of a row nothing lists, taking them out
 // of search. It still joins target below, so it can be marked a duplicate of a public canon,
 // which costs nothing to a row that is already invisible.
+// MATERIALIZED, or target is flattened into the UPDATE, whose re-check marks this scan of jobs to
+// return each row's ctid, which an index-only scan cannot return: the scan would read the heap again.
 func (q *Queries) RecomputeRoleDuplicatesForCompanies(ctx context.Context, companies []string) (int64, error) {
 	row := q.db.QueryRow(ctx, recomputeRoleDuplicatesForCompanies, companies)
 	var column_1 int64

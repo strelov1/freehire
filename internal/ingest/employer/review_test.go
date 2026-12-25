@@ -31,12 +31,30 @@ func TestListPendingClaims_ExplainsCurrentDomainCheck(t *testing.T) {
 			if err != nil || len(claims) != 1 {
 				t.Fatalf("claims = %+v, err = %v", claims, err)
 			}
-			if claims[0].Website != tt.website || string(claims[0].ReviewReason) != tt.reason {
+			if claims[0].Website != tt.website || claims[0].ReviewReason != ReviewReason(tt.reason) {
 				t.Fatalf("claim = %+v, want website %q, reason %q", claims[0], tt.website, tt.reason)
 			}
 			if claims[0].Status != StatusPending {
 				t.Fatal("reading the queue must not activate a claim")
 			}
 		})
+	}
+}
+
+// Every input gets a reason, and ConfirmClaim and the queue read the same one: a matching
+// domain answers ReviewManual, which is what keeps ConfirmClaim from activating.
+func TestReviewReasonOf_IsTotal(t *testing.T) {
+	for _, tt := range []struct {
+		website, email string
+		reason         ReviewReason
+	}{
+		{"", "hr@acme.test", ReviewUnknownWebsite},
+		{"https://acme.test", "hr@other.test", ReviewDomainMismatch},
+		{"https://example.edu", "student@example.edu", ReviewAcademicDomain},
+		{"https://acme.test", "hr@acme.test", ReviewManual},
+	} {
+		if reason := reviewReasonOf(tt.website, tt.email); reason != tt.reason {
+			t.Errorf("reviewReasonOf(%q, %q) = %q, want %q", tt.website, tt.email, reason, tt.reason)
+		}
 	}
 }

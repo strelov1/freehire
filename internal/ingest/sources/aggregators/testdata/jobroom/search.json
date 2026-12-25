@@ -1,0 +1,333 @@
+[
+ {
+  "jobAdvertisement": {
+   "id": "556d8341-aed8-470b-a5e7-070410008887",
+   "createdTime": "2026-12-07T02:05:23.14",
+   "updatedTime": "2026-12-07T02:05:23.142",
+   "status": "PUBLISHED_PUBLIC",
+   "sourceSystem": "API",
+   "externalReference": "4541",
+   "stellennummerEgov": "242942779",
+   "stellennummerAvam": null,
+   "fingerprint": null,
+   "reportingObligation": false,
+   "reportingObligationEndDate": null,
+   "reportToAvam": false,
+   "jobCenterCode": null,
+   "jobCenterUserId": null,
+   "approvalDate": null,
+   "rejectionDate": null,
+   "rejectionCode": null,
+   "rejectionReason": null,
+   "cancellationDate": null,
+   "cancellationCode": null,
+   "jobContent": {
+    "externalUrl": "https://ohws.prospective.ch/public/v1/jobs/c5f08aab-ad08-4750-9de8-11f200710b13",
+    "numberOfJobs": "1",
+    "jobDescriptions": [
+     {
+      "languageIsoCode": "de",
+      "title": "Ressortleiter/-in Kundenmanagement",
+      "description": "**Das Amt für Informatik des Kantons Thurga** u sucht **per 1.2.2027 oder nach Vereinbarung** eine/ einen\n\n**Welche Aufgaben erwarten Dich bei uns:**\n\n<br />\n\n* Operative und fachliche Leitung des Ressorts Kundenmanagement\n* Sicherstellung einer effizienten und effektiven Kundenbetreuung inkl. Demand Management\n* Wirkungsorientierte Weiterentwicklung des Teams\n* Wirkungsorientierte Weiterentwicklung der Kundenbetreuung (Ämter der kantonalen Verwaltung sowie vom AFI belieferte Thurgauer Gemeinden)\n* Laufende Identifikation und Realisierung von Optimierungspotenzial\n* Management des Service-Port"
+     }
+    ],
+    "company": {
+     "name": "Amt für Informatik",
+     "street": "Im Roos 6",
+     "houseNumber": null,
+     "postalCode": "8570",
+     "city": "Weinfelden",
+     "countryIsoCode": "CH",
+     "postOfficeBoxNumber": null,
+     "postOfficeBoxPostalCode": null,
+     "postOfficeBoxCity": null,
+     "phone": null,
+     "email": null,
+     "website": null,
+     "surrogate": false
+    },
+    "employment": {
+     "startDate": null,
+     "endDate": null,
+     "shortEmployment": false,
+     "immediately": true,
+     "permanent": true,
+     "workloadPercentageMin": "100",
+     "workloadPercentageMax": "100",
+     "workForms": []
+    },
+    "location": {
+     "id": null,
+     "remarks": null,
+     "city": "Frauenfeld",
+     "postalCode": "8510",
+     "communalCode": "4566",
+     "regionCode": "TG04",
+     "cantonCode": "TG",
+     "countryIsoCode": "CH",
+     "coordinates": {
+      "lon": "8.907",
+      "lat": "47.552"
+     }
+    },
+    "occupations": [
+     {
+      "avamOccupationCode": "101007",
+      "workExperience": "NO_EXPERIENCE",
+      "educationCode": null,
+      "qualificationCode": null
+     }
+    ],
+    "languageSkills": [],
+    "applyChannel": {
+     "rawPostAddress": null,
+     "postAddress": null,
+     "emailAddress": null,
+     "phoneNumber": null,
+     "formUrl": "https://ohws.prospective.ch/public/v1/redirect/c5f08aab-ad08-4750-9de8-11f200710b13/ats",
+     "additionalInfo": null
+    },
+    "publicContact": null
+   },
+   "publication": {
+    "startDate": "2026-12-07",
+    "endDate": "2027-01-05",
+    "euresDisplay": false,
+    "euresAnonymous": false,
+    "publicDisplay": true,
+    "restrictedDisplay": true,
+    "companyAnonymous": false
+   },
+   "owner": null
+  },
+  "favouriteItem": null
+ },
+ {
+  "jobAdvertisement": {
+   "id": "b4f6568d-52a3-4577-871a-e1201d405566",
+   "createdTime": "2026-12-07T00:19:54.945",
+   "updatedTime": "2026-12-07T00:19:54.947",
+   "status": "PUBLISHED_PUBLIC",
+   "sourceSystem": "API",
+   "externalReference": "jobtoo_db:5325511",
+   "stellennummerEgov": "242942755",
+   "stellennummerAvam": null,
+   "fingerprint": null,
+   "reportingObligation": false,
+   "reportingObligationEndDate": null,
+   "reportToAvam": false,
+   "jobCenterCode": null,
+   "jobCenterUserId": null,
+   "approvalDate": null,
+   "rejectionDate": null,
+   "rejectionCode": null,
+   "rejectionReason": null,
+   "cancellationDate": null,
+   "cancellationCode": null,
+   "jobContent": {
+    "externalUrl": "https://www.job-too.ch/emploi/constructeur-metallique-constructrice-metallique-5325511.html?utm_source=job-room.ch&utm_medium=job-board&utm_campaign=jobroom-publication&utm_content=jobtoo_db-5325511",
+    "numberOfJobs": "1",
+    "jobDescriptions": [
+     {
+      "languageIsoCode": "fr",
+      "title": "Constructeur métallique / Constructrice métallique",
+      "description": "Vous appréciez la fabrication de structures métalliques ? Cette fonction associe usinage, soudure et assemblage de différents éléments.\n\nNous recherchons pour l'un de nos clients un/e constructeur métallique/constructrice métallique\n\nResponsabilités\n\n- Lire les plans\n- Prendre les mesures\n- Débiter, usiner, souder, assembler diverses pièces métalliques\n- Soudure TIG/MIG/MAG\n- Réaliser différents éléments : charpentes métalliques, façades, portes, escaliers\n\nVotre profil\n\n- Être bénéficiaire d'un AFP ou CFC de constructeur métallique ou une bonne expérience dans le domaine\n\n- Personne autonome "
+     }
+    ],
+    "company": {
+     "name": "Moreno Placements",
+     "street": null,
+     "houseNumber": null,
+     "postalCode": "1860",
+     "city": "Aigle",
+     "countryIsoCode": "CH",
+     "postOfficeBoxNumber": null,
+     "postOfficeBoxPostalCode": null,
+     "postOfficeBoxCity": null,
+     "phone": null,
+     "email": null,
+     "website": null,
+     "surrogate": false
+    },
+    "employment": {
+     "startDate": null,
+     "endDate": null,
+     "shortEmployment": false,
+     "immediately": true,
+     "permanent": false,
+     "workloadPercentageMin": "100",
+     "workloadPercentageMax": "100",
+     "workForms": []
+    },
+    "location": {
+     "id": null,
+     "remarks": null,
+     "city": "Aigle",
+     "postalCode": "1860",
+     "communalCode": "5401",
+     "regionCode": "VD05",
+     "cantonCode": "VD",
+     "countryIsoCode": "CH",
+     "coordinates": {
+      "lon": "6.968",
+      "lat": "46.317"
+     }
+    },
+    "occupations": [
+     {
+      "avamOccupationCode": "102048",
+      "workExperience": null,
+      "educationCode": null,
+      "qualificationCode": null
+     }
+    ],
+    "languageSkills": [],
+    "applyChannel": {
+     "rawPostAddress": null,
+     "postAddress": null,
+     "emailAddress": null,
+     "phoneNumber": null,
+     "formUrl": "https://www.job-too.ch/emploi/constructeur-metallique-constructrice-metallique-5325511.html?utm_source=job-room.ch&utm_medium=job-board&utm_campaign=jobroom-publication&utm_content=jobtoo_db-5325511",
+     "additionalInfo": null
+    },
+    "publicContact": null
+   },
+   "publication": {
+    "startDate": "2026-12-07",
+    "endDate": "2027-02-04",
+    "euresDisplay": true,
+    "euresAnonymous": false,
+    "publicDisplay": true,
+    "restrictedDisplay": true,
+    "companyAnonymous": false
+   },
+   "owner": null
+  },
+  "favouriteItem": null
+ },
+ {
+  "jobAdvertisement": {
+   "id": "54bcb7b8-f1cb-4e31-88e8-26ae861181ba",
+   "createdTime": "2026-12-03T14:48:55.013",
+   "updatedTime": "2026-12-04T02:44:04.559",
+   "status": "PUBLISHED_PUBLIC",
+   "sourceSystem": "JOBROOM",
+   "externalReference": null,
+   "stellennummerEgov": "242940810",
+   "stellennummerAvam": "00002561201",
+   "fingerprint": "S00002561201242940810",
+   "reportingObligation": false,
+   "reportingObligationEndDate": null,
+   "reportToAvam": true,
+   "jobCenterCode": "FRP10",
+   "jobCenterUserId": "70828",
+   "approvalDate": "2026-12-03",
+   "rejectionDate": null,
+   "rejectionCode": null,
+   "rejectionReason": null,
+   "cancellationDate": null,
+   "cancellationCode": null,
+   "jobContent": {
+    "externalUrl": null,
+    "numberOfJobs": "1",
+    "jobDescriptions": [
+     {
+      "languageIsoCode": "fr",
+      "title": "EMPLOYEE DE PRODUCTION POLYVALENTE / MONTAGE CAPTEURS (80 - 100%)",
+      "description": "Profil:\nEMPLOYEE DE PRODUCTION POLYVALENTE / MONTAGE CAPTEURS (80 - 100%)\n\n Exigences:\n•\tUne personne minutieuse, calme et fiable.\n•\tQuelques années d'expérience dans le montage de capteurs ou de systèmes intégrant des composants électroniques.\n•\tSi possible avec pratique du travail sous microscope et expérience de soudure à l’étain.\n•\tMaîtrise du français avec capacité de lire et comprendre des instructions de montage en français.\n\n Tâches:\n•\tMontage, câblage, collage de jauges, test et ajustage de diverses capteurs (électromécanique). \n•\tPréparation et contrôle de cartes électroniques ainsi "
+     }
+    ],
+    "company": {
+     "name": "Arbeitgeberservice",
+     "street": "Route des Arsenaux",
+     "houseNumber": "15",
+     "postalCode": "1700",
+     "city": "Fribourg",
+     "countryIsoCode": "CH",
+     "postOfficeBoxNumber": null,
+     "postOfficeBoxPostalCode": null,
+     "postOfficeBoxCity": null,
+     "phone": "+41263059580",
+     "email": "pole.entreprises@fr.ch",
+     "website": null,
+     "surrogate": true
+    },
+    "employment": {
+     "startDate": "2027-01-04",
+     "endDate": null,
+     "shortEmployment": false,
+     "immediately": false,
+     "permanent": true,
+     "workloadPercentageMin": "80",
+     "workloadPercentageMax": "100",
+     "workForms": []
+    },
+    "location": {
+     "id": null,
+     "remarks": "Si possible avec expérience de soudure à l’étain",
+     "city": "Rossens FR",
+     "postalCode": "1728",
+     "communalCode": "2236",
+     "regionCode": "FR04",
+     "cantonCode": "FR",
+     "countryIsoCode": "CH",
+     "coordinates": {
+      "lon": "7.101",
+      "lat": "46.72"
+     }
+    },
+    "occupations": [
+     {
+      "avamOccupationCode": "101892",
+      "workExperience": "MORE_THAN_1_YEAR",
+      "educationCode": "199",
+      "qualificationCode": "UNSKILLED"
+     }
+    ],
+    "languageSkills": [
+     {
+      "languageIsoCode": "fr",
+      "spokenLevel": "PROFICIENT",
+      "writtenLevel": "PROFICIENT"
+     }
+    ],
+    "applyChannel": {
+     "rawPostAddress": null,
+     "postAddress": {
+      "name": "Arbeitgeberservice",
+      "street": "Route des Arsenaux",
+      "houseNumber": "15",
+      "postalCode": "1700",
+      "city": "Fribourg",
+      "postOfficeBoxNumber": null,
+      "postOfficeBoxPostalCode": null,
+      "postOfficeBoxCity": null,
+      "countryIsoCode": "CH"
+     },
+     "emailAddress": "pole.entreprises@fr.ch",
+     "phoneNumber": "+41263059580",
+     "formUrl": null,
+     "additionalInfo": "Responsable du poste Pôle Entreprises / M. Pascal Amstutz, Répondant Entreprises"
+    },
+    "publicContact": {
+     "salutation": "MR",
+     "firstName": "Pascal",
+     "lastName": "Amstutz",
+     "phone": "+41263059633",
+     "email": "pascal.amstutz@fr.ch"
+    }
+   },
+   "publication": {
+    "startDate": "2026-12-03",
+    "endDate": "9999-12-31",
+    "euresDisplay": false,
+    "euresAnonymous": false,
+    "publicDisplay": true,
+    "restrictedDisplay": true,
+    "companyAnonymous": true
+   },
+   "owner": null
+  },
+  "favouriteItem": null
+ }
+]

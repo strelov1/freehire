@@ -56,7 +56,9 @@ A posting is eligible when the search index would hold it: open, canonical, publ
 a body (`search.DescriptionMissing`) — **technical or not, categorized or not** (an
 uncategorized posting is indexed under `other`, #4412). The catalogue is broader than IT on purpose; a healthcare or
 logistics posting with a category is a page the site claims, sits in the sitemap, and
-carries the same `JobPosting` markup, so it is as legitimate a page to announce.
+carries the same `JobPosting` markup, so it is as legitimate a page to announce. The one
+indexed posting left out is a talent network's (`collections.TalentNetworks` on
+`jobs.collections`): its page is noindex and the sitemap leaves it out too.
 
 `is_tech` no longer gates this package; it **orders** it. New postings are drawn in two
 tiers — `TierTech` (`is_tech` true), then `TierBeyondTech` (every other categorised

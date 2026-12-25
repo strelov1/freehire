@@ -61,6 +61,8 @@ type fakeRepo struct {
 	delUserID int64
 	delCalled bool
 	delErr    error
+
+	titles []string
 }
 
 func (f *fakeRepo) Get(_ context.Context, userID int64) (userprofile.Profile, error) {
@@ -100,6 +102,11 @@ func (f *fakeRepo) ExcludeCompany(_ context.Context, userID int64, slug string, 
 func (f *fakeRepo) UnexcludeCompany(_ context.Context, userID int64, slug string) (userprofile.Profile, error) {
 	f.excluded = slug
 	return f.excludeRet, f.excludeErr
+}
+
+func (f *fakeRepo) SetTitles(_ context.Context, userID int64, titles []string) (userprofile.Profile, error) {
+	f.titles = titles
+	return userprofile.Profile{UserID: userID, Titles: titles}, nil
 }
 
 func (f *fakeRepo) Delete(_ context.Context, userID int64) error {

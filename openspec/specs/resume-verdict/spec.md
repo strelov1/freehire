@@ -5,8 +5,10 @@ TBD - created by syncing change resume-verdict. Update Purpose after archive.
 ## Requirements
 ### Requirement: Verdict endpoint authentication and ownership
 
-The profile sub-resource endpoints SHALL require an authenticated session
-(cookie-only) and SHALL operate only on the caller's own single profile. These
+The profile sub-resource endpoints SHALL require an authenticated caller and
+SHALL operate only on the caller's own single profile. The verdict is cookie-only;
+the ATS report also admits a full-scope API key (a narrow `cv` key is 403), so the
+person's own agent can read the feedback on their CV. These
 endpoints are the market-coverage verdict and the CV ATS-readiness report, and
 SHALL be addressed without a profile id in the path: the verdict as
 `GET /me/profile/verdict`, the ATS report as `GET`/`POST /me/profile/ats-report`.
@@ -25,7 +27,7 @@ When the caller has no profile, these endpoints SHALL respond 404.
 - **THEN** the response is 404
 
 #### Scenario: Unauthenticated request refused
-- **WHEN** a request without a valid session cookie hits `GET /me/profile/verdict` or `/me/profile/ats-report`
+- **WHEN** a request without a valid session cookie hits `GET /me/profile/verdict`, or one with neither a valid cookie nor a full-scope API key hits `/me/profile/ats-report`
 - **THEN** the response is 401
 
 ### Requirement: Vacancy coverage of the selected role

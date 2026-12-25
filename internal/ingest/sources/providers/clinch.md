@@ -32,7 +32,8 @@ for Clinch alongside this adapter change (preserving explicit overrides). Withou
 old empty rows beyond the hydration retry window and future body edits may remain
 unread. Do not enable refresh by stamping or resetting stored activity. This adapter does not declare `fullBoardListing` or `emptyBoardListing`;
 a sitemap-only run does not establish readable-body coverage or prove an employer
-has no vacancies. Do not use such a run to justify retiring its former PageUp board.
+has no vacancies. An employer's PageUp board, where it has one, lists the same postings with their
+bodies, dates and closing dates from one feed ([pageup.md](pageup.md)), so prefer it to a new clinch board.
 
 With Scrapling configured, the registry keeps sitemaps on the direct client and
 routes the 38 verified migrated hosts' and Waymo's details through HTTP + proxy beneath the same provider-wide limiter

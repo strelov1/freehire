@@ -68,6 +68,8 @@ func authorOf(p Provenance) Author {
 		return AuthorQuoted
 	case ProvenanceAgentInferred:
 		return AuthorAgent
+	case ProvenanceCVImport, ProvenanceManual:
+		fallthrough
 	default:
 		return AuthorCandidate
 	}

@@ -335,6 +335,7 @@
             <!-- eslint-disable svelte/no-navigation-without-resolve -- an API route the browser must navigate to so Google can redirect it back, not a SvelteKit page to resolve -->
             <a
               href="/api/v1/me/calendar/connect"
+              data-sveltekit-reload
               class="shrink-0 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
               >Connect</a
             >
@@ -361,7 +362,7 @@
           </h3>
           <p class="mt-1 text-xs text-muted-foreground">
             Let Freehire offer times and reply to recruiters from your Gmail. It can book Google Meet interviews and
-            invite recruiters from your Calendar. See what happened in one daily email. Pro and Ultra only.
+            invite recruiters from your Calendar. See what happened in one daily email. Available with Pro.
           </p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-2">

@@ -9,7 +9,6 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/applyform"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/job"
-	"github.com/strelov1/freehire/internal/platform/externalid"
 )
 
 // save writes the posting, taking the form along when the adapter yielded one and the
@@ -91,10 +90,10 @@ func (r Runner) fetchBoard(ctx context.Context, e sources.CompanyEntry, src sour
 }
 
 // seenScope is the board argument of the seen-set lookup: the namespace the provider's rows are
-// stored under. LinkedIn and Indeed rows are keyed by the global posting id, not board:id
+// stored under. LinkedIn, Indeed and Cerulean rows are keyed by the global posting id, not board:id
 // (jobIdentity), so no board pattern matches them and the lookup is provider-wide.
 func seenScope(e sources.CompanyEntry) string {
-	if e.Provider == "linkedin" || e.Provider == "indeed" {
+	if e.Provider == "linkedin" || e.Provider == "indeed" || e.Provider == "cerulean" {
 		return ""
 	}
 	return e.Board
@@ -132,12 +131,13 @@ func (r Runner) touch(ctx context.Context, e sources.CompanyEntry, j sources.Job
 	return t.Touch(ctx, source, externalID, j.ApplicationDeadline)
 }
 
-// skippedBoard is the sweep exclusion for a board the run skipped. A boardless entry has no
-// namespace of its own — skipping it skips the whole provider, which then ingests nothing and
-// is not swept at all — so it contributes no pattern.
+// skippedBoard is the sweep exclusion for a board the run did not read: its name, which cmd/ingest
+// matches to the board's rows (externalid.SplitBoards). A boardless entry has no namespace of its
+// own — skipping it skips the whole provider, which then ingests nothing and is not swept at all —
+// so it contributes no name.
 func skippedBoard(e sources.CompanyEntry) []string {
 	if e.Board == "" {
 		return nil
 	}
-	return []string{externalid.BoardPattern(e.Board)}
+	return []string{e.Board}
 }

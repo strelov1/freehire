@@ -1,6 +1,7 @@
 package jobview
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -40,6 +41,33 @@ func geoFacet(dictCountries, dictRegions, llmCountries, llmRegions []string) (co
 		return countries, regions // the LLM knows no more than the dict — keep it
 	}
 	return llmC, llmR
+}
+
+// descriptionGeography cleans the model's countries and regions with what the posting
+// says, before geoFacet folds them under the dictionary. A remote job whose description
+// states a worldwide arrangement loses the model's places (worldwide is true); otherwise,
+// when the dictionary pinned nothing, the countries the description refuses are removed.
+// excluded lists the refused countries so the caller can apply them to places of its own;
+// it is read only when the dictionary is unpinned or needExcluded is set, and is nil
+// otherwise.
+func descriptionGeography(dictCountries, dictRegions []string, workMode, line, description string,
+	llmCountries, llmRegions []string, needExcluded bool,
+) (countries, regions, excluded []string, worldwide bool) {
+	pinned := geoPinned(dictCountries, dictRegions)
+	if !pinned && slices.Contains(dictRegions, "global") && workMode == "remote" &&
+		location.WorldwideRemoteFromDescription(description) {
+		return nil, nil, nil, true
+	}
+	if pinned && !needExcluded {
+		return llmCountries, llmRegions, nil, false
+	}
+	excluded = location.ExcludedCountriesFromDescription(description)
+	if len(excluded) == 0 || pinned {
+		return llmCountries, llmRegions, excluded, false
+	}
+	countries, regions = location.WithoutExcludedGeography(
+		normalizeSet(llmCountries), location.NormalizeRegions(llmRegions), excluded, line, description)
+	return countries, regions, excluded, false
 }
 
 // geoPinned reports whether the dictionary resolved a concrete place: a country, or a

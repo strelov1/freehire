@@ -70,7 +70,7 @@
     Every tech job, for your agent.
   </h1>
   <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-    Plug the whole catalogue into Claude, ChatGPT, Cursor or Codex over MCP, script it from the CLI, or build on the
+    Plug the whole catalogue into Claude, ChatGPT, Grok Build or Codex over MCP, script it from the CLI, or build on the
     API. Search is free and needs no account; open source end to end.
   </p>
   <AgentSetupButton />

@@ -113,6 +113,10 @@ func TestRetainEmploymentType(t *testing.T) {
 		{"ats part time with no phrase is kept", "part_time", "Analyst", "Build the risk platform.", "part_time"},
 		{"real part-time sentence is kept", "part_time", "Barista", "This is a part-time role, 20h/week. " + disclaimer, "part_time"},
 		{"disclaimer-only part time is dropped", "part_time", "Manager", disclaimer, ""},
+		{"german adverb-only internship is dropped", "internship", "Business Analyst (m/w/d)", "Bei uns kannst du intern aufzusteigen.", ""},
+		{"german experience-only internship is dropped", "internship", "Business Analyst (m/w/d)", "Erfahrungen durch Praktika oder Werkstudentenjobs sind von Vorteil.", ""},
+		{"real german internship is kept", "internship", "Praktikant (m/w/d)", "Wir bieten ein Praktikum an.", "internship"},
+		{"ats internship with no phrase is kept", "internship", "Analyst", "Build the risk platform.", "internship"},
 		{"empty stays empty", "", "Manager", disclaimer, ""},
 	}
 	for _, c := range cases {
@@ -134,16 +138,44 @@ func TestDerive_StructuredEducationAndEnglishLevelWin(t *testing.T) {
 		Company:    "Acme",
 		Source:     "profession",
 		ExternalID: "4",
-		// The description would parse to bachelor and c1 on its own.
-		Description:    "Bachelor's degree required. Fluent English.",
-		EducationLevel: "master",
+		// The description would parse to master and c1 on its own.
+		Description:    "Master's degree required. Fluent English.",
+		EducationLevel: "bachelor",
 		EnglishLevel:   "b2",
 	})
-	if got.EducationLevel != "master" {
-		t.Errorf("EducationLevel = %q, want master (structured wins over the bachelor in the text)", got.EducationLevel)
+	if got.EducationLevel != "bachelor" {
+		t.Errorf("EducationLevel = %q, want bachelor (structured wins over the master in the text)", got.EducationLevel)
 	}
 	if got.EnglishLevel != "b2" {
 		t.Errorf("EnglishLevel = %q, want b2 (structured wins over the fluent in the text)", got.EnglishLevel)
+	}
+}
+
+// A posting requires the lowest degree it names, and a picklist is one more naming: the
+// description lowers a stated education level, never raises it.
+func TestDerive_DescriptionLowersStatedEducation(t *testing.T) {
+	cases := []struct{ name, stated, description, want string }{
+		{"a lower alternative in the text", "master", "A Bachelor's or Master's degree in Business.", "bachelor"},
+		{"a negated lower degree in the text", "master", "Master's degree required. We do not require a Bachelor's degree.", "master"},
+		{"a degree-first negation in the text", "master", "Master's degree required. A bachelor's degree is not a requirement.", "master"},
+		{"a higher degree in the text", "bachelor", "Master's degree required.", "bachelor"},
+		{"no degree stated beside a degree in the text", "none", "Bachelor's degree required.", "none"},
+		{"a text the matcher cannot read", "master", "Egyetemi végzettség szükséges.", "master"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := Derive(Input{
+				Title:          "Fejlesztő",
+				Company:        "Acme",
+				Source:         "profession",
+				ExternalID:     "6",
+				Description:    c.description,
+				EducationLevel: c.stated,
+			})
+			if got.EducationLevel != c.want {
+				t.Errorf("EducationLevel = %q, want %q", got.EducationLevel, c.want)
+			}
+		})
 	}
 }
 
@@ -263,6 +295,21 @@ func TestDerive_SourceSkillsUnionWithDictionary(t *testing.T) {
 	}
 }
 
+func TestDeriveLearningDevelopmentSkills(t *testing.T) {
+	got := Derive(Input{
+		Title:       "LMS Administrator",
+		Company:     "Acme",
+		Source:      "greenhouse",
+		ExternalID:  "1",
+		Description: "You will own LMS administration and publish SCORM courses.",
+	})
+	for _, skill := range []string{"lms-administration", "scorm"} {
+		if !slices.Contains(got.Skills, skill) {
+			t.Errorf("Skills = %v, want %q", got.Skills, skill)
+		}
+	}
+}
+
 // The job's resolved category is passed into skilltag.Parse's category-scoped
 // acronym tier (refine-ai-role-classification), so a bare "RAG" mention resolves
 // to the "rag" skill on an AI-category job — closing the under-tagging gap the
@@ -353,9 +400,21 @@ func TestDerive_IsPure(t *testing.T) {
 func TestDerive_DropsImplausibleExperienceYears(t *testing.T) {
 	years := func(n int) *int { return &n }
 
-	// The description talks about the EMPLOYER's age. "N years of experience" is
-	// syntactically identical whether the subject is the candidate, the company or the
-	// product, so the text parse cannot tell them apart — only the ceiling can.
+	t.Run("an internship does not inherit the company's age below the ceiling", func(t *testing.T) {
+		d := Derive(Input{
+			Title:  "Software Engineering Intern",
+			Source: "manual", ExternalID: "6",
+			Description: "X is an international company with 20+ years of experience in developing modems.",
+		})
+		if d.Seniority != "intern" {
+			t.Errorf("Seniority = %q, want intern", d.Seniority)
+		}
+		if d.ExperienceYearsMin != nil {
+			t.Errorf("ExperienceYearsMin = %d, want nil", *d.ExperienceYearsMin)
+		}
+	})
+
+	// The ceiling still catches company histories with no explicit employer subject.
 	t.Run("a company's age in the description is not read as a requirement", func(t *testing.T) {
 		d := Derive(Input{
 			Title:  "System Engineer",
@@ -467,6 +526,8 @@ func TestDerive_WorldwideLineBeatsStructuredCountry(t *testing.T) {
 		{"Worldwide", []string{"de"}, []string{"eu"}},
 		{"Remote / Worldwide", []string{"us"}, []string{"north_america"}},
 		{"Remote, Worldwide", []string{"us"}, nil},
+		{"Remote - World Wide", []string{"us"}, nil},
+		{"World-Wide", []string{"us"}, nil},
 		{"Global Remote", []string{"us"}, nil},
 		{"Remote - Global", []string{"sg"}, []string{"apac"}},
 		{"Remote (Global)", []string{"co"}, nil},

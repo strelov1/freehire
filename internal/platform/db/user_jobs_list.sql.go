@@ -135,6 +135,12 @@ SELECT jobs.id, jobs.public_slug, jobs.title, jobs.company, jobs.company_slug, j
         END)::text AS blurb,
        ARRAY(SELECT jsonb_array_elements_text(jobs.enrichment -> 'countries'))::text[] AS llm_countries,
        ARRAY(SELECT jsonb_array_elements_text(jobs.enrichment -> 'regions'))::text[]   AS llm_regions,
+       (CASE WHEN cardinality(jobs.countries) = 0
+                  AND jobs.regions <@ ARRAY['global']::text[]
+                  AND (jobs.enrichment ?| ARRAY['countries','regions'])
+             THEN jobs.description
+             ELSE ''
+        END)::text AS geo_description,
        uj.viewed_at, uj.saved_at, a.applied_at, a.stage, a.notes,
        -- When tracking was recorded, not the user-editable historical apply date.
        -- Preparing has no applied_at; passive views and notes alone do not join the board.
@@ -164,15 +170,10 @@ SELECT jobs.id, jobs.public_slug, jobs.title, jobs.company, jobs.company_slug, j
        -- clock that only starts once mail arrives would never fire on the applications ignored
        -- outright, which are the ones worth reporting. NULL on a row that is not an
        -- application: a job merely viewed or saved is not waiting on anyone.
-       (CASE WHEN a.applied_at IS NOT NULL
-             THEN GREATEST(a.applied_at, mail.newest_mail_at,
-                   (SELECT max(ev.occurred_at)
-                      FROM application_events ev
-                     WHERE ev.application_id = a.id
-                       AND ev.kind = 'stage_set'
-                       AND ev.source = 'employer'
-                       AND ev.retracted_at IS NULL))
-        END)::timestamptz AS last_activity_at,
+       --
+       -- The rule is application_last_activity (0324), shared with the drawer, the follow-up
+       -- nudge, the weekly digest and the ghost signal; this board is where it was defined.
+       application_last_activity(a)::timestamptz AS last_activity_at,
        -- The raw columns behind the card's auto-apply badge. aaq.id is the presence marker:
        -- a LEFT JOIN with no match leaves every column NULL, which is indistinguishable from
        -- a real attempt that has not been tailored yet unless the row's own existence is
@@ -192,7 +193,6 @@ LEFT JOIN applications a ON a.user_id = uj.user_id AND a.job_id = uj.job_id
 LEFT JOIN auto_apply_queue aaq ON aaq.user_id = uj.user_id AND aaq.job_id = jobs.id
 LEFT JOIN LATERAL (
     SELECT count(*) FILTER (WHERE e.job_id = jobs.id)                AS email_count,
-           max(e.received_at) FILTER (WHERE e.job_id = jobs.id)      AS newest_mail_at,
            bool_or(e.suggested_job_id = jobs.id
                    AND e.application_id IS NULL)                     AS suggestion_pending
       FROM emails e
@@ -250,6 +250,7 @@ type ListUserJobsRow struct {
 	Blurb                    string             `json:"blurb"`
 	LlmCountries             []string           `json:"llm_countries"`
 	LlmRegions               []string           `json:"llm_regions"`
+	GeoDescription           string             `json:"geo_description"`
 	ViewedAt                 pgtype.Timestamptz `json:"viewed_at"`
 	SavedAt                  pgtype.Timestamptz `json:"saved_at"`
 	AppliedAt                pgtype.Timestamptz `json:"applied_at"`
@@ -290,7 +291,14 @@ type ListUserJobsRow struct {
 // Only the geography arrives raw: the wire value is a dict-then-LLM hybrid, so both sides have
 // to reach the projection. They are pulled out of the enrichment by key instead of shipping
 // the whole JSONB.
-// One pass over this job's mail for all three facts. They were three correlated subqueries
+//
+// The description reaches the card in one case only: geo_description. The model's geography
+// is cleaned against the description before it is served (a worldwide arrangement drops it,
+// refused countries are removed), and that clean-up matters only when the dictionary pinned
+// no place (no country, regions at most 'global') and the model has geography to offer — the
+// jobview.geoPinned test and the fallback in jobview.NewCard. CASE skips the de-TOAST for
+// every other row, so the bulk of the list still ships no description.
+// One pass over this job's mail for both facts. They were correlated subqueries
 // over the same rows with the same predicate written three times; the "pending" test in
 // particular has to stay the one the follow-up gate, the ghost signal and the inbox's link
 // filter make, and three spellings of it were three chances to drift.
@@ -337,6 +345,7 @@ func (q *Queries) ListUserJobs(ctx context.Context, arg ListUserJobsParams) ([]L
 			&i.Blurb,
 			&i.LlmCountries,
 			&i.LlmRegions,
+			&i.GeoDescription,
 			&i.ViewedAt,
 			&i.SavedAt,
 			&i.AppliedAt,

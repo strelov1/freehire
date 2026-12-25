@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 
 	"golang.org/x/net/html"
 	"golang.org/x/time/rate"
@@ -16,10 +17,15 @@ type waiter interface {
 }
 
 // paceCall waits for admission, then runs the probe: the one wait line every verb below is written
-// over. A refused admission (a cancelled run) is returned as is and the probe never runs: the
-// pacer exists to keep requests off the wire.
+// over. A refused admission is returned and the probe never runs: the pacer exists to keep
+// requests off the wire. A limiter refuses not only a cancelled context but also one whose
+// deadline comes before the next free slot, without cancelling it; that refusal is reported as
+// context.DeadlineExceeded, so callers can tell a probe that ran out of time from one that failed.
 func paceCall(ctx context.Context, limiter waiter, probe func() error) error {
 	if err := limiter.Wait(ctx); err != nil {
+		if ctx.Err() == nil {
+			return fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
+		}
 		return err
 	}
 	return probe()

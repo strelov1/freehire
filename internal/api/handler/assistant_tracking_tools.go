@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
@@ -78,12 +79,12 @@ func (h *assistantHandlers) trackJobTool() assistant.Tool {
 		// Replaces the note it is given: the previous text is gone.
 		Effect: assistant.EffectOverwrites,
 		Description: "Set the application stage and/or a free-text note on a vacancy the user is tracking. " +
-			"Omit a field to leave it unchanged. Valid stages: " + strings.Join(userjob.Stages, ", ") + ".",
+			"Omit a field to leave it unchanged. Valid stages: " + strings.Join(stageNames(), ", ") + ".",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"slug":  vacancySlugProperty,
-				"stage": map[string]any{"type": "string", "enum": userjob.Stages, "description": "The application stage to set."},
+				"stage": map[string]any{"type": "string", "enum": stageNames(), "description": "The application stage to set."},
 				"note":  map[string]any{"type": "string", "description": "A free-text note to store against the application."},
 			},
 			"required": []string{"slug"},
@@ -105,8 +106,8 @@ func (h *assistantHandlers) trackJobTool() assistant.Tool {
 			}
 			// Reject an invented stage here rather than letting the service's generic
 			// error come back: the model needs to see the closed vocabulary to retry.
-			if in.Stage != nil && !userjob.ValidStage(*in.Stage) {
-				return nil, fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("unknown stage %q — valid stages are: %s", *in.Stage, strings.Join(userjob.Stages, ", ")))
+			if in.Stage != nil && !userjob.ValidStage(userjob.Stage(*in.Stage)) {
+				return nil, fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("unknown stage %q — valid stages are: %s", *in.Stage, strings.Join(stageNames(), ", ")))
 			}
 			if h.tracking == nil || h.tracking.tracking == nil {
 				return nil, unavailable("job tracking")
@@ -172,4 +173,14 @@ func trackingToolError(slug string, err error) error {
 		return jobNotFound(slug)
 	}
 	return err
+}
+
+// stageNames is the stage vocabulary as the model reads it: the schema enum and the list a
+// refusal names, so it retries with one of them.
+func stageNames() []string {
+	names := make([]string, len(userjob.Stages))
+	for i, s := range userjob.Stages {
+		names[i] = string(s)
+	}
+	return names
 }

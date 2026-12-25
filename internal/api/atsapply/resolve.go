@@ -3,11 +3,14 @@ package atsapply
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/dict/answertopic"
+	"github.com/strelov1/freehire/internal/ingest/applyform"
+	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
 // ResolvedField is one field ready to fill, with the exact value the widget expects: an
@@ -49,7 +52,12 @@ var answerKeyFor = map[string]string{
 	"address":   "location",
 	"full_name": "full_name",
 	// Recruitee's control name for the same field.
-	"name":                    "full_name",
+	"name": "full_name",
+	// Teamtailor's control names, all under candidate[...] (ingest/applyform/teamtailor.go).
+	"candidate[first_name]":   "first_name",
+	"candidate[last_name]":    "last_name",
+	"candidate[email]":        "email",
+	"candidate[phone]":        "phone",
 	"email":                   "email",
 	"phone":                   "phone",
 	"location":                "location",
@@ -63,9 +71,24 @@ var answerKeyFor = map[string]string{
 	"notice_period":           "notice_period",
 	"willing_to_relocate":     "willing_to_relocate",
 	"age_18_or_older":         "age_18_or_older",
-	"_systemfield_name":       "full_name",
-	"_systemfield_email":      "email",
+	// Greenhouse's own field id for "Preferred First Name" (optional on that template).
+	"preferred_name":     "first_name",
+	"_systemfield_name":  "full_name",
+	"_systemfield_email": "email",
+	// Manatal names its built-in candidate fields by slug (ingest/applyform/manatal.go);
+	// full_name and email already share the keys above. Its notice period is a select of
+	// durations (matchNoticePeriod) and its salary takes a currency and a pay period too
+	// (salary_units.go).
+	"phone_number":                  "phone",
+	applyform.ManatalNoticePeriodID: "notice_period",
+	"expected_salary":               "desired_salary",
 }
+
+// PreviewResolverVersion names what Resolve can answer. Bump it in any change that lets
+// Resolve answer a field it used to leave to the candidate: cmd/auto-apply then recomputes
+// every answer preview still awaiting review (ClaimAutoApplyPreviewBatch), so an entry the
+// new resolver fully answers goes out without asking.
+const PreviewResolverVersion = 2
 
 // Resolve matches every merged field against the candidate's known answers. A required
 // field with no usable answer goes to Unmapped rather than being guessed; an optional one
@@ -74,10 +97,17 @@ var answerKeyFor = map[string]string{
 // hasApprovedCV (Claimed.TailoredCVID != 0) is the one fact that lets a résumé file field
 // resolve. Whether that CV can be rendered is Client.Submit's park path, not this
 // function's.
-func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool) Plan {
+//
+// facts carries what is known about THIS posting (see Facts); omitted, it is the zero value
+// and a question that needs it parks as it always did.
+func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool, facts ...Facts) Plan {
+	var fact Facts
+	if len(facts) > 0 {
+		fact = facts[0]
+	}
 	var plan Plan
 	for _, f := range fields {
-		resolved, reason, ok := resolveOne(f, answers, hasApprovedCV)
+		resolved, reason, ok := resolveOne(f, answers, hasApprovedCV, fact)
 		switch {
 		case ok:
 			plan.Fields = append(plan.Fields, resolved)
@@ -95,22 +125,27 @@ func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool
 // for custom employer questions whose opaque numeric id (Greenhouse's question_NNNNN)
 // never matches by id even when candidateprofile holds the fact.
 //
-// Deliberately narrow: "Are you authorized to work in [this posting's country]" is NOT
-// covered. authorized_countries is a list, not a yes/no for THIS country, the job's
-// location is unavailable here, and freehire-apply treats work authorization as sensitive.
-// visa_sponsorship_needed is a plain "Yes"/"No"
-// (screeninganswers.Answers.AutofillFields), so it cannot give a wrong-country answer.
+// "Are you authorized to work in [this posting's country]" is NOT a key here: its answer
+// needs the posting's country against the candidate's list, which a plain key cannot
+// express — resolveWorkAuth (standard.go) answers it. visa_sponsorship_needed is a plain
+// "Yes"/"No" (screeninganswers.Answers.AutofillFields), so it cannot give a wrong-country
+// answer.
 //
 // Enforced, not just observed: the answer bank is a second route to a label, so
 // matchBankAnswerKey refuses the same category through answertopic.Recallable.
+//
+// keywords: ALL must appear (substring, case-insensitive). anyOf: ONE must appear as a
+// whole word or phrase, unless the label carries an except term.
 var labelAnswerKeyFor = []struct {
 	answerKey string
-	keywords  []string // ALL must appear (case-insensitive) for the rule to fire
+	keywords  []string
+	anyOf     []string
+	except    []string
 }{
-	{"visa_sponsorship_needed", []string{"visa", "sponsor"}},
+	{"visa_sponsorship_needed", []string{"visa", "sponsor"}, nil, nil},
 	// Ashby asks LinkedIn as a custom question with a random uuid id, so only a label rule
 	// matches.
-	{"linkedin", []string{"linkedin"}},
+	{"linkedin", nil, []string{"linkedin"}, nil},
 	// Desired salary: Greenhouse gives custom questions opaque ids, so only a label rule
 	// reaches it.
 	//
@@ -120,35 +155,94 @@ var labelAnswerKeyFor = []struct {
 	//
 	// `salary` stays on sensitive.go's list: a model may never draft a figure, but using the
 	// one the candidate stored is fine.
-	{"desired_salary", []string{"desired", "salary"}},
-	{"desired_salary", []string{"desired", "compensation"}},
-	{"desired_salary", []string{"salary", "expect"}},
-	{"desired_salary", []string{"compensation", "expect"}},
+	{"desired_salary", []string{"desired", "salary"}, nil, nil},
+	{"desired_salary", []string{"desired", "compensation"}, nil, nil},
+	{"desired_salary", []string{"salary", "expect"}, nil, nil},
+	{"desired_salary", []string{"compensation", "expect"}, nil, nil},
 	// Being of age: screening_answers.age_18_or_older holds the answer and forms give it an
 	// opaque id. Each rule carries the number 18, which keeps an age RANGE question (a
 	// demographic one) out.
-	{"age_18_or_older", []string{"at least 18"}},
-	{"age_18_or_older", []string{"over the age of 18"}},
-	{"age_18_or_older", []string{"18 years of age or older"}},
-	{"age_18_or_older", []string{"18 or older"}},
+	{"age_18_or_older", []string{"at least 18"}, nil, nil},
+	{"age_18_or_older", []string{"over the age of 18"}, nil, nil},
+	{"age_18_or_older", []string{"18 years of age or older"}, nil, nil},
+	{"age_18_or_older", []string{"18 or older"}, nil, nil},
+	// Contact facts behind an opaque id, by what the label asks for. Whole words: a substring
+	// "phone" would also sit inside "smartphone". Location leaves a PREFERENCE (a preferred or
+	// office location, a hub), a subdivision ask and a residency-cum-relocation ask to park.
+	{"location", nil, []string{"location", "based", "live"}, []string{"preferred", "office", "hub", "target", "state", "province", "relocat", "resid"}},
+	{"phone", nil, []string{"phone", "mobile"}, []string{"area code", "country code"}},
+	{"github", nil, []string{"github", "gitlab"}, nil},
+	{"portfolio", nil, []string{"portfolio", "website", "personal site"}, nil},
+	// A name asked in two halves behind opaque ids, as Ashby forms do when the employer adds a
+	// "Last Name" question beside the built-in name field (65 of 3000 sampled, 2026-12-16).
+	// Whole phrases. A label naming another part too ("Prénom et nom de famille", "First and
+	// middle name") asks for more than this half: it parks.
+	{"last_name", nil, lastNamePhrases, slices.Concat([]string{"first", "given", "middle"}, firstNamePhrases, notTheCandidatesName)},
+	{"first_name", nil, firstNamePhrases, slices.Concat([]string{"last", "surname", "family", "middle"}, lastNamePhrases, notTheCandidatesName)},
+	// A preferred or chosen name is the profile's first name.
+	{"first_name", []string{"preferred name"}, nil, nil},
+	{"first_name", []string{"preferred first name"}, nil, nil},
+	{"first_name", []string{"chosen name"}, nil, nil},
 }
+
+// firstNamePhrases and lastNamePhrases are how the forms ask for each half of a name. Each
+// rule above also refuses the other's, so a label asking for both halves fills neither.
+var (
+	firstNamePhrases = []string{"first name", "given name", "vorname", "prénom"}
+	lastNamePhrases  = []string{"last name", "surname", "family name", "nachname", "apellido", "apellidos", "sobrenome", "nom de famille"}
+)
+
+// notTheCandidatesName are the words that turn a name question into one about some other name:
+// a former one, how to say it, or another person's.
+var notTheCandidatesName = []string{
+	"previous", "former", "other", "maiden", "birth", "pronunc", "pronounc", "phonetic",
+	"emergency", "contact", "reference", "referral", "referred", "referrer", "recruiter", "manager", "supervisor",
+	"spouse", "partner", "parent", "father", "mother",
+}
+
+// freeTextFacts are label-matched facts that are never one of a form's offered options. A
+// field with options whose label names one asks ABOUT it ("Do you have a preferred first
+// name?" Yes/No) rather than for it, so the fact is not a source for that field.
+var freeTextFacts = map[string]bool{"first_name": true, "last_name": true, "phone": true, "github": true, "portfolio": true}
 
 // matchLabelAnswerKey returns the answer key a field's label matches, if any.
 func matchLabelAnswerKey(label string) (string, bool) {
-	lower := strings.ToLower(label)
 	for _, rule := range labelAnswerKeyFor {
-		matched := true
-		for _, kw := range rule.keywords {
-			if !strings.Contains(lower, kw) {
-				matched = false
-				break
+		if len(rule.anyOf) > 0 {
+			if !containsAnyTerm(label, rule.except) && containsAnyWholePhrase(label, rule.anyOf) {
+				return rule.answerKey, true
 			}
+			continue
 		}
-		if matched {
+		if containsAllTerms(label, rule.keywords) {
 			return rule.answerKey, true
 		}
 	}
 	return "", false
+}
+
+// containsAllTerms reports whether the label contains EVERY term, case-insensitively.
+func containsAllTerms(label string, terms []string) bool {
+	return !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(strings.ToLower(label), term) })
+}
+
+// containsAnyWholePhrase reports whether the label carries any of phrases as a whole word or
+// phrase. Both sides are folded the same way (lower-case, every non-letter run to one
+// space), so "phone" matches "Phone number" and "phone-number" but not "smartphone", and
+// "personal site" matches "Personal site / blog".
+func containsAnyWholePhrase(label string, phrases []string) bool {
+	padded := " " + phraseFold(label) + " "
+	for _, p := range phrases {
+		if strings.Contains(padded, " "+phraseFold(p)+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+// phraseFold lower-cases text and collapses every non-letter run to a single space.
+func phraseFold(text string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) }), " ")
 }
 
 // bankAnswerKeyPrefix namespaces banked answers inside the same map the deterministic
@@ -186,7 +280,7 @@ func matchBankAnswerKey(f MergedField) (string, bool) {
 // resolveOne resolves a single field's answer. A Multi field (checkbox group) matches at
 // most ONE option's value: AnswerSource supplies only single-value facts today (see
 // runner.go), so there is never a second candidate value.
-func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool) (ResolvedField, string, bool) {
+func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool, facts Facts) (ResolvedField, string, bool) {
 	if f.Kind == "file" {
 		// Other file fields (a cover letter) have no artifact plumbing. The résumé resolves once
 		// the entry has an approved tailored CV; Value stays empty here and Client.Submit sets it
@@ -207,17 +301,32 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool) (R
 		return resolved, "", true
 	}
 
+	// Before the keyed sources: each of these decides from the label and a structured fact.
+	// When the label is one of theirs and no fact answers it, the question PARKS here rather
+	// than falling through: the answer bank and the drafter must not supply what these
+	// declined to (a demographic value, an authorization for a country nothing here knows, a
+	// relocation "Yes" the candidate never stated).
+	if resolved, park, ok := resolveStandard(f, answers, facts); ok || park != "" {
+		return resolved, park, ok
+	}
+
 	keys := answerKeysFor(f)
 	if len(keys) == 0 {
 		return ResolvedField{}, fmt.Sprintf("no known answer source for %q", f.ID), false
 	}
-	value, stated := firstStated(answers, withoutOtherPayPeriods(f, answers, keys))
+	value, stated := firstStated(answers, withSalaryUnits(f, answers, withoutOtherPayPeriods(f, answers, keys)))
 	if !stated {
 		// Named after the most specific key; the others were tried and are empty too.
 		return ResolvedField{}, fmt.Sprintf("candidate has not stated %q", keys[0]), false
 	}
+	if reason, ok := salaryUnitsStated(f, value); !ok {
+		return ResolvedField{}, reason, false
+	}
 
 	platformValue, matched := matchOption(f, value)
+	if !matched {
+		platformValue, matched = matchNoticePeriod(f, value)
+	}
 	if !matched {
 		return ResolvedField{}, fmt.Sprintf("answer %q matches none of this field's offered options", value), false
 	}
@@ -233,18 +342,38 @@ func resolveOne(f MergedField, answers map[string]string, hasApprovedCV bool) (R
 // wherever it answers the question.
 func answerKeysFor(f MergedField) []string {
 	var keys []string
+	add := func(key string) {
+		if !slices.Contains(keys, key) {
+			keys = append(keys, key)
+		}
+	}
+	labelKey, labelMatched := matchLabelAnswerKey(f.Label)
+	bankKey, banked := matchBankAnswerKey(f)
+	// A name half is the profile's full name split at its first space (candidateprofile's
+	// splitName): "Juan Carlos de la Vega" has the surname "Carlos de la Vega". The candidate
+	// never typed it, so what they banked for this same question goes before it.
+	if banked && labelMatched && (labelKey == "first_name" || labelKey == "last_name") {
+		add(bankKey)
+	}
 	if key, ok := answerKeyFor[f.ID]; ok {
-		keys = append(keys, key)
+		// A built-in full-name field the employer relabelled as a first name (Ashby's
+		// _systemfield_name as "First Name", 80 of 3000 sampled forms): such a form asks the
+		// last name as a question of its own, so the full name here would repeat the surname.
+		// The full name stays the fallback where no first name is stated.
+		if key == "full_name" && labelMatched && labelKey == "first_name" {
+			add(labelKey)
+		}
+		add(key)
 	}
 	// An opaque id (a custom question): match its label against the known categories. An id
 	// match is more trustworthy and is never shadowed by this.
-	if key, ok := matchLabelAnswerKey(f.Label); ok {
-		keys = append(keys, key)
+	if labelMatched && (len(f.Options) == 0 || !freeTextFacts[labelKey]) {
+		add(labelKey)
 	}
 	// The bank: an answer given to this same question earlier. Last, so a typed fact always
 	// wins (see matchBankAnswerKey).
-	if key, ok := matchBankAnswerKey(f); ok {
-		keys = append(keys, key)
+	if banked {
+		add(bankKey)
 	}
 	return keys
 }
@@ -307,14 +436,13 @@ func payPeriods(text string) []string {
 var resumeLabelWords = []string{"resume", "résumé", "резюме", "cv", "lebenslauf", "currículum", "curriculum"}
 
 // isResumeField reports whether a file upload is the résumé, the one file this package can
-// produce. "resume" is Greenhouse's field id (applyform/display.go agrees). Not a
-// catch-all: treating a cover letter or portfolio as the résumé would upload the CV into it.
+// produce: by its id (applyform.IsResumeID) or, where the id says nothing, by a résumé word in
+// its label. Not a catch-all: treating a cover letter or portfolio as the résumé would upload
+// the CV into it.
 func isResumeField(f MergedField) bool {
-	// Ashby keys built-in fields as "_systemfield_<name>" (ingest/applyform/ashby.go), which a
-	// bare-id check misses.
-	id := strings.ToLower(strings.TrimSpace(f.ID))
-	id = strings.TrimPrefix(id, "_systemfield_")
-	if id == "resume" || id == "cv" {
+	// By id first, from the list OJCP reads too: what it tells agents is submittable must be
+	// what this package uploads into.
+	if applyform.IsResumeID(f.ID) {
 		return true
 	}
 	// Word-bounded: "cv" is two letters that turn up inside ordinary words, and the label is
@@ -353,6 +481,35 @@ func matchOption(f MergedField, text string) (value string, ok bool) {
 	for _, opt := range f.Options {
 		if strings.EqualFold(strings.TrimSpace(opt.Label), text) {
 			return opt.Value, true
+		}
+	}
+	return "", false
+}
+
+// noticePeriodDays reads a notice period stated as a number of days, the shape the profile
+// stores it in ("30 days", screeninganswers.Answers.AutofillFields).
+var noticePeriodDays = regexp.MustCompile(`(?i)^\s*([0-9]+)\s*days?\s*$`)
+
+// matchNoticePeriod matches a notice period of N days onto Manatal's notice-period select by
+// the duration it submits (applyform.ManatalNoticePeriodValue): "0 days" is the option
+// labelled "Immediately", which matchOption's label match cannot see. A count the select
+// does not offer (14 days) matches nothing and parks — rounding would state another notice.
+func matchNoticePeriod(f MergedField, text string) (string, bool) {
+	if f.ID != applyform.ManatalNoticePeriodID {
+		return "", false
+	}
+	m := noticePeriodDays.FindStringSubmatch(text)
+	if m == nil {
+		return "", false
+	}
+	days, err := strconv.Atoi(m[1])
+	if err != nil {
+		return "", false
+	}
+	want := applyform.ManatalNoticePeriodValue(days)
+	for _, opt := range f.Options {
+		if opt.Value == want {
+			return want, true
 		}
 	}
 	return "", false

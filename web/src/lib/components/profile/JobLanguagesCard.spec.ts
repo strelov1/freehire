@@ -46,6 +46,24 @@ describe('job language preferences', () => {
     await waitFor(() => expect(changed).toHaveBeenCalledOnce());
   });
 
+  it('makes no second write while a save is pending', async () => {
+    mock.counts.mockResolvedValue({ facets: { posting_language: { en: 12, ru: 5, de: 3 } } });
+    let finish: (value: unknown) => void = () => {};
+    mock.update.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(JobLanguagesCard);
+    const input = screen.getByRole('combobox');
+    await fireEvent.focus(input);
+    await fireEvent.click(await screen.findByRole('option', { name: 'Russian' }));
+    expect(mock.update).toHaveBeenCalledOnce();
+    expect(mock.update).toHaveBeenCalledWith(['en', 'ru']);
+    await fireEvent.focus(input);
+    await fireEvent.click(await screen.findByRole('option', { name: 'German' }));
+    expect(mock.update).toHaveBeenCalledOnce();
+    finish({});
+    await waitFor(() => expect(input.hasAttribute('disabled')).toBe(false));
+    expect(mock.update).toHaveBeenCalledOnce();
+  });
+
   it('allows clearing a saved language even if it disappears from the catalogue', async () => {
     mock.counts.mockResolvedValue({ facets: { posting_language: { ru: 5 } } });
     render(JobLanguagesCard);

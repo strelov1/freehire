@@ -1,0 +1,277 @@
+{
+  "provider": "teamtailor",
+  "fields": [
+    {
+      "id": "candidate[answers_attributes][0][boolean]",
+      "label": "Do you have a preferred first name?",
+      "type": "boolean",
+      "raw_type": "radio",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "true"
+        },
+        {
+          "label": "No",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "id": "candidate[answers_attributes][1][text]",
+      "label": "Preferred First Name",
+      "type": "text",
+      "raw_type": "text",
+      "required": false
+    },
+    {
+      "id": "candidate[answers_attributes][2][boolean]",
+      "label": "Are you legally authorized to work in the United States?",
+      "type": "boolean",
+      "raw_type": "radio",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "true"
+        },
+        {
+          "label": "No",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "id": "candidate[answers_attributes][3][boolean]",
+      "label": "Are you at least 16 years of age?",
+      "type": "boolean",
+      "raw_type": "radio",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "true"
+        },
+        {
+          "label": "No",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "id": "candidate[answers_attributes][4][boolean]",
+      "label": "Are you at least 18 (eighteen) years of age? Needed to help determine if a work permit will be required.",
+      "type": "boolean",
+      "raw_type": "radio",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "true"
+        },
+        {
+          "label": "No",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "id": "candidate[answers_attributes][5][choice]",
+      "label": "How many years of retail management experience do you have?",
+      "type": "select",
+      "raw_type": "radio",
+      "required": true,
+      "options": [
+        {
+          "label": "5 or more",
+          "value": "1"
+        },
+        {
+          "label": "3-4",
+          "value": "2"
+        },
+        {
+          "label": "1-2",
+          "value": "3"
+        },
+        {
+          "label": "None",
+          "value": "4"
+        }
+      ]
+    },
+    {
+      "id": "candidate[answers_attributes][6][choice]",
+      "label": "Are you comfortable working in a commission sales environment? Select the option that best describes you:",
+      "type": "select",
+      "raw_type": "radio",
+      "required": true,
+      "options": [
+        {
+          "label": "Very comfortable",
+          "value": "1"
+        },
+        {
+          "label": "Comfortable",
+          "value": "2"
+        },
+        {
+          "label": "Open to learning more",
+          "value": "3"
+        },
+        {
+          "label": "Not Comfortable",
+          "value": "4"
+        }
+      ]
+    },
+    {
+      "id": "candidate[answers_attributes][7][text]",
+      "label": "How would you describe yourself: introverted or extroverted? Please explain why.",
+      "type": "textarea",
+      "raw_type": "textarea",
+      "required": true
+    },
+    {
+      "id": "candidate[answers_attributes][8][text]",
+      "label": "Can you describe your proudest moment or accomplishment as a manager?",
+      "type": "text",
+      "raw_type": "text",
+      "required": true
+    },
+    {
+      "id": "candidate[answers_attributes][9][boolean]",
+      "label": "This position requires open availability, including nights, weekends, and holidays. Are you able to meet this requirement?",
+      "type": "boolean",
+      "raw_type": "radio",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "true"
+        },
+        {
+          "label": "No",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "id": "candidate[answers_attributes][10][boolean]",
+      "label": "This position requires prolonged standing and walking for up to 12 hours per shift and regularly lifting items weighing up to 50 pounds. Are you able to perform these tasks?",
+      "type": "boolean",
+      "raw_type": "radio",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "true"
+        },
+        {
+          "label": "No",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "id": "candidate[answers_attributes][11][text]",
+      "label": "Why do you want to work at Example?",
+      "type": "textarea",
+      "raw_type": "textarea",
+      "required": true
+    },
+    {
+      "id": "candidate[answers_attributes][12][boolean]",
+      "label": "Have you ever worked at any Example location before?",
+      "type": "boolean",
+      "raw_type": "radio",
+      "required": true,
+      "options": [
+        {
+          "label": "Yes",
+          "value": "true"
+        },
+        {
+          "label": "No",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "id": "candidate[first_name]",
+      "label": "First name",
+      "type": "text",
+      "raw_type": "text",
+      "required": true
+    },
+    {
+      "id": "candidate[last_name]",
+      "label": "Last name",
+      "type": "text",
+      "raw_type": "text",
+      "required": true
+    },
+    {
+      "id": "candidate[email]",
+      "label": "Email",
+      "type": "text",
+      "raw_type": "email",
+      "required": true
+    },
+    {
+      "id": "candidate[phone]",
+      "label": "Phone",
+      "type": "text",
+      "raw_type": "tel",
+      "required": true
+    },
+    {
+      "id": "candidate[resume_remote_url]",
+      "label": "Upload resume",
+      "type": "file",
+      "raw_type": "file",
+      "required": false
+    },
+    {
+      "id": "candidate[file_remote_url]",
+      "label": "Additional files",
+      "type": "file",
+      "raw_type": "file",
+      "required": false
+    },
+    {
+      "id": "candidate[job_applications_attributes][0][cover_letter]",
+      "label": "Cover letter",
+      "type": "textarea",
+      "raw_type": "textarea",
+      "required": false
+    },
+    {
+      "id": "candidate[consent_given]",
+      "label": "By providing your phone number and submitting this application, you agree to receive SMS messages from Example regarding your job application, interview scheduling, and recruitment updates. Message and data rates may apply. Message frequency may vary. You can reply STOP at any time to opt out.",
+      "type": "boolean",
+      "raw_type": "checkbox",
+      "required": true,
+      "options": [
+        {
+          "label": "1",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "id": "candidate[consent_given_sms]",
+      "label": "Example can use my phone number for recruiting-related communication via SMS.",
+      "type": "boolean",
+      "raw_type": "checkbox",
+      "required": false,
+      "options": [
+        {
+          "label": "1",
+          "value": "1"
+        }
+      ]
+    }
+  ]
+}

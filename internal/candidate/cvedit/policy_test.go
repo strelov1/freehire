@@ -15,15 +15,20 @@ type bank struct{ calls int }
 
 var errNotPublishable = errors.New("that achievement is recorded as your own reading rather than the candidate's statement")
 
-func (b *bank) Publishable(_ context.Context, _ int64, evidenceID string) error {
+// bankedEvidence is what the "banked" achievement says: every fact the tests below write.
+const bankedEvidence = "Ran Kubernetes in production. Ran the cluster. Mentored two juniors. " +
+	"Cut P95 latency from 20s to 1s in 2021 - 2022. Senior Engineer, Acme Corp (2020 - 2023). " +
+	"Sandrock Trading Bot. NewProject. Freelance Consulting, Game Jam 2021."
+
+func (b *bank) Publishable(_ context.Context, _ int64, evidenceID string) (Evidence, error) {
 	b.calls++
 	switch evidenceID {
 	case "banked":
-		return nil
+		return Evidence{Text: bankedEvidence}, nil
 	case "inferred":
-		return errNotPublishable
+		return Evidence{}, errNotPublishable
 	default:
-		return errors.New("no banked achievement with that id")
+		return Evidence{}, errors.New("no banked achievement with that id")
 	}
 }
 

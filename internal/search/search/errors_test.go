@@ -48,3 +48,49 @@ func TestQueryErrTagsAFullSearchQueueAsBusy(t *testing.T) {
 		t.Errorf("500: err = %v, want no ErrBusy", err)
 	}
 }
+
+// A sitemap page read during a search-queue stall is a busy engine, not a fault, but a 400 on
+// the sitemap's own filter stays an untagged fault.
+func TestSitemapErrTagsOnlyABusyEngine(t *testing.T) {
+	for _, code := range []int{http.StatusServiceUnavailable, http.StatusRequestTimeout} {
+		if err := sitemapErr("search: sitemap page", &meilisearch.Error{StatusCode: code}); !errors.Is(err, ErrBusy) {
+			t.Errorf("%d: err = %v, want ErrBusy", code, err)
+		}
+	}
+	for _, code := range []int{http.StatusBadRequest, http.StatusInternalServerError} {
+		err := sitemapErr("search: sitemap page", &meilisearch.Error{StatusCode: code})
+		if errors.Is(err, ErrBusy) || errors.Is(err, ErrBadQuery) {
+			t.Errorf("%d: err = %v, want an untagged fault", code, err)
+		}
+	}
+}
+
+// An engine that cannot be reached or cannot answer is not a verdict on the documents sent to
+// it, so IsUnavailable must single it out for queue workers that otherwise charge an attempt.
+func TestIsUnavailable(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"communication error", &meilisearch.Error{ErrCode: meilisearch.CommunicationError}, true},
+		{"timeout error", &meilisearch.Error{ErrCode: meilisearch.TimeoutError}, true},
+		{"max retries exceeded", &meilisearch.Error{ErrCode: meilisearch.MaxRetriesExceeded}, true},
+		{"wrapped communication error", fmt.Errorf("search: index documents: %w", &meilisearch.Error{ErrCode: meilisearch.CommunicationError}), true},
+		{"502", &meilisearch.Error{StatusCode: http.StatusBadGateway}, true},
+		{"wrapped 503", fmt.Errorf("search: index documents: %w", &meilisearch.Error{StatusCode: http.StatusServiceUnavailable}), true},
+		{"504", &meilisearch.Error{StatusCode: http.StatusGatewayTimeout}, true},
+		{"400 is a rejection", &meilisearch.Error{StatusCode: http.StatusBadRequest}, false},
+		{"413 is a rejection", &meilisearch.Error{StatusCode: http.StatusRequestEntityTooLarge}, false},
+		{"500 is not unavailability", &meilisearch.Error{StatusCode: http.StatusInternalServerError}, false},
+		{"plain error", errors.New("search: task 7 failed: invalid document"), false},
+		{"nil", nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IsUnavailable(tt.err); got != tt.want {
+				t.Errorf("IsUnavailable = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

@@ -224,27 +224,6 @@ func TestWorkdayFetchNewWithoutSeenSetHydratesEverything(t *testing.T) {
 	}
 }
 
-func TestWorkdayFetchSkipsFailedDetail(t *testing.T) {
-	// JR-2 has no detail route -> its detail fetch errors and the posting is skipped,
-	// but JR-1 still comes through.
-	fake := (&routedHTTP{}).
-		route("/Careers/jobs", `{"total": 2, "jobPostings": [
-			{"title": "Engineer", "externalPath": "/job/X/JR-1", "locationsText": "Berlin"},
-			{"title": "Broken", "externalPath": "/job/Y/JR-2", "locationsText": "NYC"}
-		]}`).
-		route("/job/X/JR-1", `{"jobPostingInfo": {"title": "Engineer", "jobDescription": "<p>ok</p>", "location": "Berlin"}}`)
-
-	jobs, err := NewWorkday(fake).Fetch(context.Background(), CompanyEntry{
-		Company: "Acme", Provider: "workday", Board: "acme.wd1.myworkdayjobs.com/Careers",
-	})
-	if err != nil {
-		t.Fatalf("Fetch should not abort the board on one failed detail: %v", err)
-	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "/job/X/JR-1" {
-		t.Fatalf("want only JR-1 to survive, got %d jobs", len(jobs))
-	}
-}
-
 // pagedWorkday returns a canned list page per call (in order), delegating detail
 // GetJSONs to the embedded routedHTTP. It mimics pg.wd5.myworkdayjobs.com, which
 // reports the real `total` only on the first page and `total:0` thereafter.
@@ -358,10 +337,9 @@ func TestWorkdayRetriesRateLimitedListing(t *testing.T) {
 	}
 }
 
-// A non-rate-limit failure (e.g. 404) must not be retried — retry stays scoped to the
-// rate-limit case, and the board fails fast instead of retrying a request that will never
-// succeed.
-func TestWorkdayDoesNotRetryNonRateLimitListingError(t *testing.T) {
+// A 4xx other than 403/429 (here 404) is the platform's answer, not a refusal or a failure: the
+// board fails fast instead of retrying a request that will never succeed.
+func TestWorkdayDoesNotRetryNotFoundListing(t *testing.T) {
 	fake := &rateLimitedWorkday{
 		routedHTTP:   &routedHTTP{},
 		listFailCode: 404,
@@ -374,7 +352,7 @@ func TestWorkdayDoesNotRetryNonRateLimitListingError(t *testing.T) {
 		t.Fatal("Fetch: want an error for a non-retryable listing failure, got nil")
 	}
 	if fake.listCalls != 1 {
-		t.Errorf("listCalls = %d, want 1 (no retry for a non-rate-limit error)", fake.listCalls)
+		t.Errorf("listCalls = %d, want 1 (no retry for a 404)", fake.listCalls)
 	}
 }
 

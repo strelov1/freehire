@@ -64,6 +64,25 @@ afterEach(() => {
 });
 
 describe('MCP job-card actions over the host bridge', () => {
+  it('links the Cerulean credit to the original listing on both search and detail cards', async () => {
+    const sourceURL = 'https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/';
+    const posting = {
+      ...job,
+      source: 'cerulean',
+      source_url: sourceURL,
+      apply_url: 'https://freehire.me/api/v1/go/test?src=mcp',
+    };
+    const ui = mount({ posting });
+    for (const result of [{ jobs: [posting] }, { ...posting, description: 'Full description from the listing' }]) {
+      ui.toolResult({ structuredContent: result });
+      await ui.tick();
+      const anchors = [...ui.window.document.querySelectorAll('.card a')];
+      expect(anchors.find((a) => a.textContent === 'via Cerulean')?.href).toBe(sourceURL);
+      expect(anchors.find((a) => a.textContent === 'Open on freehire')?.href).toBe(job.url);
+      expect(anchors.find((a) => a.textContent === 'Apply')?.href).toBe(posting.apply_url);
+    }
+  });
+
   it('saves the exact posting only after a click and waits for a confirmed result', async () => {
     const ui = mount();
     await ui.tick();

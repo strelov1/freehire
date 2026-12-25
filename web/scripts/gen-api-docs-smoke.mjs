@@ -4,7 +4,15 @@
 //
 //   node scripts/gen-api-docs-smoke.mjs   # asserts; exits non-zero on failure
 
-import { accessOf, loadSources, mergeSupplement, renderMarkdown, renderOpenApi } from './gen-api-docs.mjs';
+import { readFile } from 'node:fs/promises';
+import {
+  accessOf,
+  loadSources,
+  mergeSupplement,
+  renderAgentGuide,
+  renderMarkdown,
+  renderOpenApi,
+} from './gen-api-docs.mjs';
 import { renderChatGptSchema } from './chatgptSchema.mjs';
 
 const checks = [];
@@ -40,6 +48,11 @@ async function main() {
   assert('has a string facet (seniority)', external.includes('`seniority`'));
   assert('has the exclude modifier', external.includes('_exclude'));
   assert('has the first recipe query', external.includes(filters.RECIPES[0].query));
+  // A blank line between two table rows ends the table, and the rest renders as paragraphs.
+  assert(
+    'the facet table rows are consecutive',
+    /\| Param \| Filter \| Values \|\n\| --- \| --- \| --- \|\n\| `/.test(external),
+  );
 
   // Audience: GET /jobs is public, POST /jobs is moderator-only — one path, both sides.
   assert('external documents GET /jobs', external.includes('### `GET /jobs`'));
@@ -78,6 +91,15 @@ async function main() {
     'a supplement route already in the contract throws',
     throws(() => mergeSupplement(doc, { paths: { '/jobs': { get: {} } } })),
   );
+
+  // /docs/api.md: the search client's cut of the external reference, small enough to read whole.
+  const guide = renderAgentGuide(extDoc, await readFile(new URL('agent-guide-intro.md', import.meta.url), 'utf8'));
+  assert('guide: documents the search', guide.includes('### `GET /jobs/search`'));
+  assert('guide: carries the filter vocabulary', guide.includes('## Filtering jobs') && guide.includes('`work_mode`'));
+  assert('guide: carries the plans and limits', guide.includes('## API plans'));
+  assert('guide: leaves out the signed-in-only search params', !guide.includes('`hide_seen`'));
+  assert('guide: leaves out the other operations', !guide.includes('### `GET /jobs/facets`'));
+  assert('guide: stays small', Buffer.byteLength(guide) < 32_000);
 
   // Access rules.
   assert('public: empty requirement', accessOf({ security: [{}] }, doc) === 'public');

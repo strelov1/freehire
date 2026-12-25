@@ -38,9 +38,9 @@ func TestSearchFiltersByAutoApplyAvailableFacet(t *testing.T) {
 			Enrichment: enrichedJSON(t, enrich.Enrichment{}),
 		},
 		{
-			ID: 51, Title: "Backend Engineer", Company: "Recruiteeco", Location: "Remote",
-			PublicSlug: "backend-engineer-recruiteeco-ddd", CompanySlug: "recruiteeco",
-			Source:     "recruitee",
+			ID: 51, Title: "Backend Engineer", Company: "Smartrecruitersco", Location: "Remote",
+			PublicSlug: "backend-engineer-smartrecruitersco-ddd", CompanySlug: "smartrecruitersco",
+			Source:     "smartrecruiters",
 			PostedAt:   posted,
 			Enrichment: enrichedJSON(t, enrich.Enrichment{}),
 		},
@@ -70,7 +70,7 @@ func TestSearchFiltersByAutoApplyAvailableFacet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("search auto_apply_available=false: %v", err)
 	}
-	if len(res.Hits) != 1 || res.Hits[0].PublicSlug != "backend-engineer-recruiteeco-ddd" {
+	if len(res.Hits) != 1 || res.Hits[0].PublicSlug != "backend-engineer-smartrecruitersco-ddd" {
 		t.Fatalf("auto_apply_available=false hits = %+v, want only the ineligible-provider posting", res.Hits)
 	}
 

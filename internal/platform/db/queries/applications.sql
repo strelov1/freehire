@@ -12,6 +12,11 @@
 -- The board reads these alongside the posting-backed rows and merges the two; they are
 -- few by nature — one appears only when a posting a candidate applied to is deleted.
 --
+-- Takes the tab filter and applies the rules ListUserJobs applies to posting-backed rows:
+-- "applied" is applied_at IS NOT NULL and "board" is applied_at or stage set. An orphan has
+-- no user_jobs row, so it carries no saved_at and never counts as saved. A row whose progress
+-- was cleared (applied_at and stage both NULL) therefore stays under "all" only.
+--
 -- Takes OFFSET as well as LIMIT so a caller paging the merged board (ListInteractions)
 -- can advance past the first page of orphans instead of re-reading the same top-N rows
 -- on every page. The query alone cannot fix that: ListInteractions is what divides the
@@ -25,35 +30,30 @@ SELECT a.id, a.company_slug, a.role_title, a.applied_at, a.stage, a.notes, a.fol
           FROM emails e
          WHERE e.application_id = a.id
            AND e.deleted_at IS NULL AND e.direction = 'incoming') AS email_count,
-       -- Same last-activity rule as the posting-backed rows: the apply date, the newest
-       -- linked message, or the employer's newest freehire pipeline move, whichever is
-       -- latest. Mail and events are reached through the application, never through the
-       -- posting, which no longer exists.
-       (CASE WHEN a.applied_at IS NOT NULL THEN
-          GREATEST(a.applied_at,
-                   (SELECT max(e.received_at)
-                      FROM emails e
-                     WHERE e.application_id = a.id
-                       AND e.deleted_at IS NULL AND e.direction = 'incoming'),
-                   (SELECT max(ev.occurred_at)
-                      FROM application_events ev
-                     WHERE ev.application_id = a.id
-                       AND ev.kind = 'stage_set'
-                       AND ev.source = 'employer'
-                       AND ev.retracted_at IS NULL))
-        END)::timestamptz AS last_activity_at
+       -- last_activity_at is application_last_activity (0324), the same rule as the
+       -- posting-backed rows. The function reads mail by the application when the posting
+       -- is gone, so this row's mail counts exactly as it did when the rule was spelled out
+       -- here.
+       application_last_activity(a)::timestamptz AS last_activity_at
   FROM applications a
  WHERE a.user_id = $1
    AND a.job_id IS NULL
+   AND (sqlc.arg(filter)::text = 'all'
+        OR (sqlc.arg(filter)::text = 'applied' AND a.applied_at IS NOT NULL)
+        OR (sqlc.arg(filter)::text = 'board' AND (a.applied_at IS NOT NULL OR a.stage IS NOT NULL)))
  ORDER BY a.applied_at DESC NULLS LAST, a.id DESC
- LIMIT $2 OFFSET $3;
+ LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: CountOrphanedApplications :one
--- How many of the caller's applications have no posting left — see
--- ListOrphanedApplications. CountUserJobs is driven entirely FROM user_jobs, whose
--- rows cascade away with a deleted posting, so it never counts these; this is added
--- to its "all"/"applied"/"board" totals by the caller.
-SELECT count(*) FROM applications WHERE user_id = $1 AND job_id IS NULL;
+-- How many of the caller's applications have no posting left, per tab — see
+-- ListOrphanedApplications, whose filter predicates these mirror. CountUserJobs is driven
+-- entirely FROM user_jobs, whose rows cascade away with a deleted posting, so it never
+-- counts these; each column is added to the matching total by the caller.
+SELECT count(*) AS "all",
+       count(*) FILTER (WHERE applied_at IS NOT NULL) AS applied,
+       count(*) FILTER (WHERE applied_at IS NOT NULL OR stage IS NOT NULL) AS board
+  FROM applications
+ WHERE user_id = $1 AND job_id IS NULL;
 
 -- name: TrackApplicationByID :one
 -- Set an application's stage and/or notes, naming the application itself.

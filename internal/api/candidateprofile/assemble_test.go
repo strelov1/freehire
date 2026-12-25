@@ -399,3 +399,6 @@ func TestAssemble_PropagatesABankReadFailure(t *testing.T) {
 		t.Fatalf("Assemble error = %v, want the bank's own failure", err)
 	}
 }
+
+// resumeextractZero is an empty structured résumé, for a test with no résumé to seed from.
+func resumeextractZero() resumeextract.Structured { return resumeextract.Structured{} }

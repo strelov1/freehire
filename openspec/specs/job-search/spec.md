@@ -12,7 +12,9 @@ text (title, company, description, location), the filterable facets, the
 sortable fields, and the display fields returned to clients.
 
 The index SHALL declare:
-- **searchable attributes**: title, company, description, location.
+- **searchable attributes**: title, company, description, location. The searched
+  description SHALL be its opening text followed by the names of the job's `skills`
+  that this text does not mention, so a skill named later in the posting still matches.
 - **filterable attributes**: source, company_slug, work_mode, employment_type,
   seniority, category, domains, regions, countries, company_type, company_size,
   visa_sponsorship, salary_currency, salary_period, skills, salary_min,
@@ -86,6 +88,13 @@ buys no freshness.
   description is indexed
 - **THEN** the `jobs` index holds one document keyed by that job's `id` whose
   searchable text includes the title, company, and description
+
+#### Scenario: A skill named past the searched text is found by keyword
+
+- **WHEN** a job tagged `kubernetes` mentions it only past the searched part of its
+  description
+- **THEN** keyword searches for `kubernetes` and for `k8s` return the job, and the
+  description served to clients does not carry the added names
 
 #### Scenario: Unenriched job is still indexed with its parsed geography
 

@@ -1,5 +1,21 @@
 # Knowledge update history
 
+## 2026-12-23
+
+- Replaced the two WantApply site inventories with its keyed partner feed. Evidence is the
+  adapter, its tests and one full read of the live feed; the production switch is applied separately.
+
+## 2026-12-08
+
+- Recorded how Matches uses the background index cutoff when opening a feed.
+- Documented how the Jobs filter uses CV experience when applying a profile, including
+  the profile API's distinction between zero and unknown years.
+
+## 2026-12-07
+
+- Documented the Learning & Development categories, group filter, and skill tags.
+  Evidence is the title dictionary, filter tests, and skill dictionary tests.
+
 ## 2026-11-30
 
 Regexp and JSON go through `internal/platform/regexp` and `internal/platform/json`, which

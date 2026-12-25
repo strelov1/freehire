@@ -28,6 +28,17 @@ describe('onboarding CV parse', () => {
     expect(parse.first_name).toBe('Ana');
   });
 
+  it('posts the same PDF to the dictionary read', async () => {
+    const seen: Seen = {};
+    const api = createApi(answering(seen, 200, { data: { skills: ['go'], categories: [] } }));
+    const parse = await api.onboardingParseCvDictionary(pdf());
+    expect(seen.url).toBe('/api/v1/onboarding/cv/dictionary');
+    expect(seen.init?.method).toBe('POST');
+    const body = seen.init?.body as FormData;
+    expect(body.get('file')).toBeInstanceOf(File);
+    expect(parse.skills).toEqual(['go']);
+  });
+
   it('maps a 429 to the daily-limit error', async () => {
     const api = createApi(answering({}, 429, { error: 'rate limited' }));
     const err = await api.onboardingParseCv(pdf()).catch((e: unknown) => e);
@@ -53,6 +64,16 @@ describe('onboarding CV parse', () => {
   });
 });
 
+describe('onboarding CV text', () => {
+  it('posts pasted CV text as JSON', async () => {
+    const seen: Seen = {};
+    const api = createApi(answering(seen, 200, { data: { first_name: 'Ana' } }));
+    await api.onboardingParseCv('Ana Lima\nBackend engineer');
+    expect(seen.url).toBe('/api/v1/onboarding/cv');
+    expect(JSON.parse(seen.init?.body as string)).toEqual({ text: 'Ana Lima\nBackend engineer' });
+  });
+});
+
 describe('onboarding matches', () => {
   it('posts skills and the query as JSON and returns jobs with the total', async () => {
     const seen: Seen = {};
@@ -71,6 +92,14 @@ describe('onboarding matches', () => {
     });
     expect(res.data[0]?.match_percent).toBe(80);
     expect(res.meta.total).toBe(12);
+  });
+
+  it('passes the caller’s signal, so a newer search can cancel it', async () => {
+    const seen: Seen = {};
+    const api = createApi(answering(seen, 200, { data: [], meta: { total: 0, limit: 10, offset: 0 } }));
+    const ctl = new AbortController();
+    await api.onboardingMatches([], '', ctl.signal);
+    expect(seen.init?.signal).toBe(ctl.signal);
   });
 });
 

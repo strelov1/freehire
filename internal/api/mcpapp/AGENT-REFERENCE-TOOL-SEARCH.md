@@ -24,3 +24,17 @@ provenance, `DeleteEmployment` refusing to cascade. `cv_tailor` first passes the
 its route sits behind (`requirePaidAI`), then the handler's own allowance check, so this door
 is not a way around paying. `cv_render` renders and returns a `pdf_url` the signed-in person
 opens, not the bytes. Nothing here replaces the person's source CV: that stays a website act.
+
+The fit-analysis and ATS tools (`fit_analysis_get`, `fit_analysis_run`, `ats_report`,
+`ats_review`; `internal/api/handler/mcp_fit_tools.go`) joined unlisted on 2026-12-04 the same
+way: grants and full-scope keys, each running its route's contract handler. The two that call a
+model pass `requirePaidAI` first. `fit_analysis_run` answers a fresh cached analysis without a
+model call, otherwise runs POST's `runMatchAnalysis` on a detached context and waits at most
+`fitToolWait` (45s): the chain often outlasts the ~60s many clients give a tool call, so past
+that it answers `status: "running"`, the run finishes and caches, and `fit_analysis_get` serves
+it. The allowance is reserved before any model call, normally in milliseconds, so a 402 comes
+back on the same call; only a reservation slower than the wait answers `running` first and
+leaves the 402 to the next run. A
+second run for the same vacancy follows the one in flight (`fitanalysis.Claim`) instead of
+paying for another chain. The tailored CV's `job-match` and `ats-delta` have no tool: they are
+cookie-only so a tailoring agent cannot read the score of the CV it edits.

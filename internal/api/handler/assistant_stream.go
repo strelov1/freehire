@@ -8,8 +8,10 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/strelov1/freehire/internal/ai/assistant"
 	"github.com/strelov1/freehire/internal/identity/auth"
+	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/valyala/fasthttp"
 )
 
@@ -26,6 +28,12 @@ func (h *assistantHandlers) streamTurn(c *fiber.Ctx, sess assistant.Session, pro
 }
 
 // streamContinue is streamTurn for a retry: same SSE machinery, no new prompt.
+//
+// On an apply conversation a retry may be resuming a sync's failed narration. The cursor
+// then still sits where that sync read it, and nothing but a sync moves it: the next one would
+// find the same unseen events again and narrate them a second time. So once the resumed turn
+// has answered from a status note, the retry moves the cursor — as far as the events that note
+// was built from, and no further (narratedByRetry).
 func (h *assistantHandlers) streamContinue(c *fiber.Ctx, sess assistant.Session, turn assistant.TurnConfig) error {
 	return h.streamSSE(c, sess, h.meterRetry, func(ctx context.Context, runner *assistant.Runner, reg *assistant.Registry, system string, emit func(assistant.Event)) error {
 		if sess.SearchContext != nil {
@@ -42,8 +50,60 @@ func (h *assistantHandlers) streamContinue(c *fiber.Ctx, sess assistant.Session,
 			reg = assistant.NewRegistry(h.shortlistDiscoveryTools(sess, shown)...)
 			reg.MaxResultBytes = assistantResultCap
 		}
-		return runner.Continue(ctx, sess, reg, system, turn, emit)
+		err := runner.Continue(ctx, sess, reg, system, turn, emit)
+		if err == nil && sess.Preset == assistant.PresetApply && sess.JobID != nil {
+			h.narratedByRetry(ctx, sess)
+		}
+		return err
 	})
+}
+
+// narratedByRetry advances an apply session's cursor when the turn that just ended answered
+// from a status note. Read fresh, after the turn: the note is what the model last replied to
+// only if no later message follows it.
+//
+// The cursor goes no further than the events the note was built from. Events may have arrived
+// between the sync that wrote the note and this retry; they are unseen now but were never
+// narrated, and the next sync must find them. The note row carries no event id, so its
+// created_at is the bound: it and the events' are the same database's now(), and an event was
+// in the note when it existed at the moment the note was written.
+func (h *assistantHandlers) narratedByRetry(ctx context.Context, sess assistant.Session) {
+	transcript, err := h.queries.ListAssistantMessages(ctx, sess.ID)
+	if err != nil {
+		log.Printf("assistant: apply session %s: reading the transcript after a retry: %v", sess.ID, err)
+		return
+	}
+	// Asked of the turn's inputs, not of every non-assistant row: a retried turn that called a
+	// tool ends in a tool row (note, assistant, tool, assistant), and that row is the note's
+	// answer in progress, not what the model replied to.
+	var note db.AssistantMessage
+	for _, m := range transcript {
+		if m.Role == assistant.RoleUser || m.Role == assistant.RoleNote {
+			note = m
+		}
+	}
+	if note.Role != assistant.RoleNote {
+		return
+	}
+	cursor, unseen, err := h.unnarrated(ctx, sess)
+	if err != nil {
+		log.Printf("assistant: apply session %s: reading the narration cursor: %v", sess.ID, err)
+		return
+	}
+	last := cursor
+	for _, e := range unseen {
+		// Events come oldest first; the first one written after the note ends the narration.
+		if !e.CreatedAt.Valid || e.CreatedAt.Time.After(note.CreatedAt.Time) {
+			break
+		}
+		last = pgtype.Int8{Int64: e.ID, Valid: true}
+	}
+	if !last.Valid || last.Int64 == cursor.Int64 {
+		return
+	}
+	if err := h.advanceNarrated(ctx, sess, cursor, last.Int64); err != nil {
+		log.Printf("assistant: apply session %s: moving the narration cursor after a retry: %v", sess.ID, err)
+	}
 }
 
 // streamSSE owns the SSE headers, turn claim/queue, keepalive and writer. start is the

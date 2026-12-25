@@ -6,7 +6,7 @@ import "context"
 // its own. Each matched URL is turned into a board id by atsboard's recogniser, so a hit names a
 // board the same way the catalogue does. See commonCrawlCandidates for the pattern shapes.
 var crawlPatterns = map[string][]string{
-	// No jobs.eu.lever.co: leverProber only asks api.lever.co, so an EU board would probe as empty.
+	// Default region only: an EU board (jobs.eu.lever.co) comes from a seed, probed with -region eu.
 	"lever":           {"jobs.lever.co/*"},
 	"smartrecruiters": {"jobs.smartrecruiters.com/*", "careers.smartrecruiters.com/*"},
 	"workable":        {"apply.workable.com/*"},

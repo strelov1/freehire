@@ -278,3 +278,9 @@ func TestOptiusPicklists(t *testing.T) {
 		}
 	}
 }
+
+func TestOptiusIsAFullCatalog(t *testing.T) {
+	if !isFullCatalog(NewOptius(nil)) {
+		t.Error("optius is not registered as a fullCatalog source")
+	}
+}

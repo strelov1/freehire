@@ -9,8 +9,10 @@ import "github.com/strelov1/freehire/internal/application/autoapply"
 // The résumé file field is omitted: resolveOne leaves its Value blank (the tailored CV is
 // rendered only at submit time) and the drawer shows the CV separately. Any other file
 // field (a cover letter) has no resolution path and is reported as pending.
-func PreviewAnswers(fields []MergedField, answers map[string]string, hasApprovedCV bool) autoapply.ResolvedPreview {
-	plan := Resolve(fields, answers, hasApprovedCV)
+// facts carries what is known about the posting, as Client.resolve does: the preview must
+// resolve exactly what the submission will.
+func PreviewAnswers(fields []MergedField, answers map[string]string, hasApprovedCV bool, facts ...Facts) autoapply.ResolvedPreview {
+	plan := Resolve(fields, answers, hasApprovedCV, facts...)
 	byID := make(map[string]MergedField, len(fields))
 	for _, f := range fields {
 		byID[f.ID] = f

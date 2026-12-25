@@ -39,12 +39,15 @@ func (h *assistantHandlers) autoApplyEntryForSlug(ctx context.Context, userID in
 //
 // An attempt with no tailored CV yet has nothing the worker can pick up on its own: the
 // orchestrator that tailors it ran and ended, so it is started again.
-func (h *assistantHandlers) retryAutoApply(ctx context.Context, userID int64, slug string) error {
+//
+// personReview is true for a connected agent: the attempt goes back to the person's own
+// review, approval included, so nothing the agent changed is sent unseen.
+func (h *assistantHandlers) retryAutoApply(ctx context.Context, userID int64, slug string, personReview bool) error {
 	_, entry, err := h.autoApplyEntryForSlug(ctx, userID, slug)
 	if err != nil {
 		return err
 	}
-	row, err := h.queries.RetryAutoApplyEntry(ctx, db.RetryAutoApplyEntryParams{ID: entry.ID, UserID: userID})
+	row, err := h.queries.RetryAutoApplyEntry(ctx, db.RetryAutoApplyEntryParams{ID: entry.ID, UserID: userID, PersonReview: personReview})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fiber.NewError(fiber.StatusConflict, autoApplyNotRetryableReason(entry))
 	}
@@ -114,7 +117,7 @@ func (h *assistantHandlers) PostJobAutoApplyRetry(ctx context.Context, params ap
 	if err != nil {
 		return nil, err
 	}
-	if err := h.retryAutoApply(ctx, userID, params.Slug); err != nil {
+	if err := h.retryAutoApply(ctx, userID, params.Slug, false); err != nil {
 		return nil, err
 	}
 	return &apigen.PostJobAutoApplyRetryOK{Data: apigen.AutoApplyRetried{Retried: true}}, nil

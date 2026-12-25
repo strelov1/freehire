@@ -23,7 +23,7 @@ const accountProfileInstructions = " and keeps the job-search profile. Call get_
 const accountSetupInstructions = "get_setup_status: the next setup step. "
 
 // The capability line already says auto-apply prepares applications for review.
-const accountAutoApplyInstructions = "Auto-apply: saved answers may be sent to employers. " +
+const accountAutoApplyInstructions = "Auto-apply: the person approves each application on freehire. " +
 	"Check get_setup_status before the first auto_apply_start; its refusals are final for that call, so relay the reason instead of retrying. "
 
 // accountPlanInstructions is one clause; the tool's description covers the rest. Only for a

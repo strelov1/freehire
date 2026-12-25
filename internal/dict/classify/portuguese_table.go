@@ -29,6 +29,23 @@ package classify
 var portugueseCategoryTable = []aliasEntry{
 	// Band 1: a head and field whose answer is not the field's.
 
+	// Change and people development, as the English change and L&D titles. The ITIL
+	// change desk writes "gestão de mudanças" and is no alias.
+	{"mudanca climatica", "occupational_safety"}, // the sustainability seat, as in English
+	{"mudancas climaticas", "occupational_safety"},
+	{"gestao da mudanca itil", "devops"},
+	{"gestao da mudanca (itil)", "devops"},
+	{"itil gestao da mudanca", "devops"},
+	{"itil em gestao da mudanca", "devops"},
+	{"gestao da mudanca", "project_management"},
+	{"gestor da mudanca", "project_management"},
+	{"mudanca organizacional", "project_management"},
+	{"analista de treinamento", "learning_development"},
+	{"coordenador de treinamento", "learning_development"},
+	{"formacao e desenvolvimento", "learning_development"},
+	{"tecnico de formacao", "learning_development"},
+	{"formador interno", "learning_development"},
+
 	// Software, before the business and product developer: "desenvolvedor" alone is
 	// the software developer on the Brazilian crawl, but the business developer sells
 	// and the product developer of a food or fashion house develops recipes.
@@ -42,7 +59,7 @@ var portugueseCategoryTable = []aliasEntry{
 	// Human and organisational development is HR, not software.
 	{"desenvolvimento humano", "hr"},
 	{"desenvolvimento organizacional", "hr"},
-	{"treinamento e desenvolvimento", "hr"},
+	{"treinamento e desenvolvimento", "learning_development"},
 	{"desenvolvedor", "software_engineering"},
 	{"desenvolvedora", "software_engineering"},
 	{"desenvolvedores", "software_engineering"},
@@ -237,6 +254,9 @@ var portugueseCategoryTable = []aliasEntry{
 
 	// Hospitality. European "restauração" is the food-service trade, not restoration.
 	{"cozinheira", "hospitality"},
+	{"empregado de refeitorio", "hospitality"},
+	{"empregada de refeitorio", "hospitality"},
+	{"empregado/a de refeitorio", "hospitality"},
 	{"cozinheiros", "hospitality"},
 	{"cozinha", "hospitality"},
 	{"chapeiro", "hospitality"},

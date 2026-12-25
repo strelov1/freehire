@@ -3,11 +3,15 @@
 // is an index that points at chunked sub-sitemaps (static pages, job chunks,
 // company chunks). Each chunk is one keyset page fetched by cursor.
 
+import { ATS_PAGES, atsPagePath } from './atsPages';
 import { collectionSlugs } from './collections';
 import { COLLECTION_SECTIONS } from './collectionSections';
+import { RIVALS, comparePath } from './compare';
 import { contributorGroups } from './contributors';
 import type { ContributorsSnapshot } from './contributors';
 import contributorsSnapshot from './data/contributors.json';
+import { collectionPageRobots } from './seo';
+import { isSearchBusy } from './transientNoise';
 
 // Must equal the backend's companySitemapChunk — the page size the offsets are
 // computed with — so each sub-sitemap holds exactly one index page. Well under the
@@ -74,6 +78,8 @@ export function sitemapIndexLocs(params: {
   // thousand URLs and enumerating it reads nothing, so there is nothing to shard away
   // from — unlike the role landings below, where each shard pays its own facet call.
   locs.push(`${origin}/sitemap-skills.xml`);
+  // The events section in one file: about a thousand open events, listed by one read.
+  locs.push(`${origin}/sitemap-events.xml`);
   // One role sub-sitemap per category. The category list is a compile-time constant,
   // so naming all of them costs no read here — each shard pays its own single facet
   // call when a crawler actually follows it.
@@ -108,8 +114,13 @@ export const STATIC_PATHS = [
   '/tools/job-fit',
   '/tools/interview-prep',
   '/about',
+  '/app',
   '/companies',
   '/collections',
+  // The events list. Here rather than in sitemap-events.xml because the header menu
+  // links it (siteNav.spec holds every nav destination to this list); its landings
+  // and event pages ride in that file.
+  '/events',
   // The public Talent Network catalogue. Indexable and linked from the header menu
   // and the footer, but it was in neither the sitemap nor anything a crawler reads,
   // so nothing told a search engine it exists. The per-candidate cards under it are
@@ -174,15 +185,31 @@ export const STATIC_PATHS = [
   '/roles',
 ];
 
-/** The curated collection landing pages (`/collections/:slug`), one per collection,
- *  plus the hub section pages (`/collections/group/:slug`).
+/** The curated collection landing pages (`/collections/:slug`), one per collection
+ *  whose landing is indexable (collectionPageRobots), plus the hub section pages
+ *  (`/collections/group/:slug`).
  *  A small, fixed set, so they ride in the static-pages sub-sitemap alongside
  *  STATIC_PATHS rather than needing their own chunked file. */
 export function collectionPaths(): string[] {
   return [
-    ...collectionSlugs().map((slug) => `/collections/${slug}`),
+    ...collectionSlugs()
+      .filter((slug) => collectionPageRobots(slug) === undefined)
+      .map((slug) => `/collections/${slug}`),
     ...COLLECTION_SECTIONS.map((section) => `/collections/group/${section.slug}`),
   ];
+}
+
+/** The comparison hub and one page per compared product (`/compare/:slug`). A small,
+ *  hand-written set, so it rides in the static-pages sub-sitemap like the collections. */
+export function comparePaths(): string[] {
+  return [comparePath(), ...RIVALS.map((rival) => comparePath(rival.slug))];
+}
+
+/** The per-platform pages under /sources (`/sources/:platform`), one per applicant tracking
+ *  system in #lib/atsPages. A small, hand-written set, so it rides in the static-pages
+ *  sub-sitemap like the comparisons. */
+export function atsPagePaths(): string[] {
+  return ATS_PAGES.map((ats) => atsPagePath(ats.source));
 }
 
 /** The per-contributor profile pages (`/contributors/:login`), one per person the
@@ -262,6 +289,15 @@ export function skillGlossaryPaths(describedSlugs: readonly string[]): string[] 
   return ['/skills', ...describedSlugs.map((slug) => `/skills/${slug}`)];
 }
 
+/** Sitemap entries for the events section: each kind landing and every open event
+ *  page, undated. The API's per-event time is the last crawl, which advances on every
+ *  unchanged re-ingest — not a content change, so it is no honest lastmod. `/events`
+ *  itself is in STATIC_PATHS. Takes the slugs (from the API's event sitemap) so it
+ *  stays pure. */
+export function eventSitemapPaths(landingPaths: readonly string[], slugs: readonly string[]): PathEntry[] {
+  return [...landingPaths.map((path) => ({ path })), ...slugs.map((slug) => ({ path: `/events/${slug}` }))];
+}
+
 /** A sitemap path with the date its content last changed, before an origin is
  *  prefixed. `lastmod` is undefined when there is no honest date to state — a
  *  guessed one is worse than none, since a crawler that learns the dates are
@@ -317,4 +353,24 @@ export function xmlResponse(body: string): Response {
       'cache-control': 'public, max-age=3600',
     },
   });
+}
+
+/** Build a sitemap that reads the API, answering a temporary failure (a busy search
+ *  engine, or a read past the SSR deadline) as 503 with Retry-After (the API's
+ *  `search.BusyRetryAfter`) and no caching, so a crawler retries shortly instead of
+ *  recording a 500. Any other failure still throws and is reported. */
+export async function retryableSitemap(build: () => Promise<Response>): Promise<Response> {
+  try {
+    return await build();
+  } catch (err) {
+    if (!isSearchBusy(err) && !isDeadline(err)) throw err;
+    return new Response(null, { status: 503, headers: { 'retry-after': '10', 'cache-control': 'no-store' } });
+  }
+}
+
+/** The SSR read deadline: `call()` in #lib/api turns it into ApiError 504, but one that
+ *  passes while the body is being read is still AbortSignal.timeout's TimeoutError. */
+function isDeadline(err: unknown): boolean {
+  const e = err as { name?: unknown; status?: unknown } | null | undefined;
+  return e?.name === 'TimeoutError' || (e?.name === 'ApiError' && e.status === 504);
 }

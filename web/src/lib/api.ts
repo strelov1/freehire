@@ -11,8 +11,10 @@
 // requests from sharing (and racing on) a session.
 
 import { ApiError, type Http, MovedError, openCoverLetterStream, toApiError } from './api-core';
+import { isEdgeChallenge, reloadForChallenge } from './edgeChallenge';
 import { jobsApi } from './api-methods/jobs';
 import { companiesApi } from './api-methods/companies';
+import { eventsApi } from './api-methods/events';
 import { mentorsApi } from './api-methods/mentors';
 import { insightsApi } from './api-methods/insights';
 import { authApi } from './api-methods/auth';
@@ -33,6 +35,7 @@ import { feedbackApi } from './api-methods/feedback';
 import { emailPrefsApi } from './api-methods/email-prefs';
 import { onboardingApi } from './api-methods/onboarding';
 import { bookingApi } from './api-methods/booking';
+import { jobRemovalApi } from './api-methods/job-removal';
 import { sponsoredApi } from './api-methods/sponsored';
 import { availabilityApi } from './api-methods/availability';
 
@@ -57,6 +60,7 @@ export type {
   InboxSource,
   InboxMessage,
   EmailBody,
+  TechEvent,
 } from './api-types';
 export {
   RESUME_MAX_MB,
@@ -131,6 +135,8 @@ export function createApi(
       throw new MovedError(decodeURIComponent(slug));
     }
     if (!res.ok) {
+      // The edge's challenge, not our API: only a page load can pass it (#lib/edgeChallenge).
+      if (isEdgeChallenge(res)) reloadForChallenge();
       throw await toApiError(res);
     }
     return res;
@@ -151,6 +157,7 @@ export function createApi(
   return {
     ...jobsApi(http),
     ...companiesApi(http),
+    ...eventsApi(http),
     ...mentorsApi(http),
     ...insightsApi(http),
     ...authApi(http),
@@ -172,6 +179,7 @@ export function createApi(
     ...onboardingApi(http),
     ...bookingApi(http),
     ...sponsoredApi(http),
+    ...jobRemovalApi(http),
     ...availabilityApi(http),
     openCoverLetterStream,
   };

@@ -2,7 +2,9 @@ package sources
 
 import (
 	"context"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,9 +14,10 @@ import (
 func TestInploiReadsStructuredSearchCredentials(t *testing.T) {
 	fixture := inploiSearchFixture(t, "pk_live_example_key_1", "248")
 	fake := &inploiFake{pages: map[string]string{inploiSearchURL("compass"): fixture}, final: map[string]string{inploiSearchURL("compass"): "https://jobs.compass-group.co.uk/search"}}
-	key, segment, host, err := (inploi{http: fake}).creds(context.Background(), "compass")
-	if err != nil || key != "pk_live_example_key_1" || segment != "248" || host != "jobs.compass-group.co.uk" {
-		t.Fatalf("credentials=%q/%q host=%q err=%v", key, segment, host, err)
+	key, filters, host, err := (inploi{http: fake}).creds(context.Background(), "compass")
+	if err != nil || key != "pk_live_example_key_1" || host != "jobs.compass-group.co.uk" ||
+		!maps.EqualFunc(filters, inploiFilters{"segment_ids": {"248"}}, slices.Equal) {
+		t.Fatalf("credentials=%q/%v host=%q err=%v", key, filters, host, err)
 	}
 }
 
@@ -23,15 +26,13 @@ func TestInploiRejectsUnrelatedOrIncompleteSearchConfig(t *testing.T) {
 		name, old   string
 		replacement any
 	}{
-		{"wrong filter", "segment_ids", "department_ids"},
-		{"wrong filter schema", "jobSearchFilter", "otherComponent"},
-		{"missing default", "defaultValue", "unrelatedValue"},
-		{"wrong segment type", "248", true},
-		{"numeric segment is not a string", "248", 248},
+		{"missing default filter", "defaultFilters", "otherFilters"},
+		{"wrong filter type", "248", true},
+		{"numeric value is not a string", "248", 248},
+		{"empty value", "248", ""},
 		{"missing page schema", "page", "otherPage"},
 		{"missing SDK schema", "sdk", "otherSDK"},
-		{"invalid segment", "248", "0"},
-		{"invalid value", "pk_test_inploi_fixture_123456", "invalid"},
+		{"invalid key", "pk_test_inploi_fixture_123456", "invalid"},
 		{"wrong key property", "apiKey", "secretKey"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -41,6 +42,34 @@ func TestInploiRejectsUnrelatedOrIncompleteSearchConfig(t *testing.T) {
 				t.Fatal("invalid config accepted")
 			}
 		})
+	}
+}
+
+// The employer's key without a filter also lists what the site hides.
+func TestInploiRefusesAnEmptyDefaultFilter(t *testing.T) {
+	const filter = `{\"_45\":56}`
+	fixture := inploiSearchFixture(t, "pk_live_example_key_1", "248")
+	if strings.Count(fixture, filter) != 1 {
+		t.Fatal("the fixture's default filter moved")
+	}
+	fake := inploiOne(t, `{"data":[],"pagination":{"total":0,"current_page":1,"last_page":1}}`)
+	fake.pages[inploiSearchURL("compass")] = strings.Replace(fixture, filter, `{}`, 1)
+	if _, err := NewInploi(fake).Fetch(context.Background(), CompanyEntry{Board: "compass"}); err == nil {
+		t.Error("a search page that starts from no filter was read")
+	}
+}
+
+// The site searches by whatever its page names as the default filter: Oxford Health's is not a
+// segment.
+func TestInploiSendsThePagesDefaultFilter(t *testing.T) {
+	fixture := strings.ReplaceAll(inploiSearchFixture(t, "pk_live_example_key_1", "false"), "segment_ids", "custom_data.is_internal")
+	fake := inploiOne(t, `{"data":[],"pagination":{"total":0,"current_page":1,"last_page":1}}`)
+	fake.pages[inploiSearchURL("nhs-oxford")] = fixture
+	if _, err := NewInploi(fake).Fetch(context.Background(), CompanyEntry{Board: "nhs-oxford"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := fake.query.Get("filters[custom_data.is_internal][0]"); got != "false" || fake.query.Has("filters[segment_ids][0]") {
+		t.Errorf("query = %v, want the page's own default filter alone", fake.query)
 	}
 }
 

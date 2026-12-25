@@ -6,18 +6,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // authenticated caller on a sold Pro plan, so that is the state this file renders.
 vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => true }));
 vi.mock('#lib/signin.js', () => ({ promptSignIn: vi.fn() }));
-const { promoPreview, promoRedeem, billingCheckout, myPlan, getApiPlan } = vi.hoisted(() => ({
+const { promoPreview, promoRedeem, billingCheckout, getApiPlan } = vi.hoisted(() => ({
   promoPreview: vi.fn<() => Promise<{ percent_off: number }>>(),
   promoRedeem: vi.fn<() => Promise<{ percent_off: number }>>(),
   billingCheckout: vi.fn<() => Promise<{ url: string }>>(),
-  myPlan: vi.fn<() => Promise<{ plan: string }>>(),
   getApiPlan: vi.fn<() => Promise<{ tier: string }>>(),
 }));
 // The real ApiError class: the page reads `status` off it, so a stand-in shape would let
 // the test pass against a class the page never sees.
 vi.mock('#lib/api.js', async () => ({
   ApiError: (await import('#lib/api-core.js')).ApiError,
-  api: { promoPreview, promoRedeem, billingCheckout, myPlan, getApiPlan },
+  api: { promoPreview, promoRedeem, billingCheckout, getApiPlan },
 }));
 
 import { ApiError } from '#lib/api-core.js';
@@ -51,7 +50,6 @@ const codeInput = () => screen.getByLabelText('Have a promo code?');
 const notAvailable = 'That code is not available.';
 
 beforeEach(() => {
-  myPlan.mockReset().mockResolvedValue({ plan: 'free' });
   // ApiPlans asks which API tier the caller holds whenever it renders for a signed-in
   // visitor; a refusal there is swallowed by the component, so it is the quiet default.
   getApiPlan.mockReset().mockRejectedValue(new ApiError(404, 'no plan'));

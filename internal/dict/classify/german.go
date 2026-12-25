@@ -349,6 +349,27 @@ var germanCategoryTable = []aliasEntry{
 	{"-personalsachbearbeiter", "hr"},
 	{"-personalleiter", "hr"},
 	{"-personalleitung", "hr"},
+	// People development, filed as the English L&D and OD titles are. A bare "Trainer"
+	// is the football club's and the gym's, so only the in-house trainer resolves.
+	{"-personalentwickler", "learning_development"},
+	{"-personalentwicklung", "learning_development"},
+	{"-organisationsentwickler", "hr"},
+	{"-organisationsentwicklung", "hr"},
+	{"-führungskräfteentwicklung", "learning_development"},
+	{"-inhouse-trainer", "learning_development"},
+
+	// Change and transformation, with the English change manager. The ITIL change desk
+	// goes to devops first; "Änderungsmanagement" is the design office's engineering
+	// change and is no alias.
+	{"-exchange-manager", categoryNone}, // a currency or stock exchange, not a change
+	{"-exchangemanager", categoryNone},
+	{"-it-change-manager", "devops"},
+	{"it change-manager", "devops"},
+	{"-change-manager", "project_management"},
+	{"-changemanager", "project_management"},
+	{"-veränderungsmanager", "project_management"},
+	{"-veränderungsmanagement", "project_management"},
+	{"-transformationsmanager", "project_management"},
 
 	// The office.
 	{"-sachbearbeiter", "administration"},

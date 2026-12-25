@@ -3,7 +3,9 @@ import type { UserProfile } from './types';
 import { type JobFilters, appliesWorkModeRemoteAnywhere, emptyFacet, emptyFilters, isPhysicalMode } from './facetModel';
 import { facetAdd, facetSetSign, signOf } from './facetSign';
 
-// How many characters each profile list may contribute to a profile-derived query.
+// How many characters each profile list may contribute to a profile-derived query, counted
+// as the list takes them in the URL-encoded query (queryLength), which is what the
+// saved-search bound measures.
 //
 // Skills are the reason this exists: a profile may hold up to 200 skills and,
 // independently, up to 200 excluded skills (userprofile.go's own `maxSkills`), each up to
@@ -29,11 +31,25 @@ const SOURCE_CHAR_BUDGET = 200;
 
 const COMPANY_CHAR_BUDGET = 400;
 
+const utf8 = new TextEncoder();
+// What a URL-encoded query leaves as it is (a space is sent as +); anything else becomes a
+// three-character escape per UTF-8 byte.
+const PLAIN_IN_QUERY = /^[A-Za-z0-9 ._-]$/;
+
+/** A ceiling on the characters `text` takes in a URL-encoded query. Mirrors the server's
+ *  userprofile.QueryLen. */
+export function queryLength(text: string): number {
+  let n = 0;
+  for (const ch of text) n += PLAIN_IN_QUERY.test(ch) ? 1 : 3 * utf8.encode(ch).length;
+  return n;
+}
+
 /** Values from `values`, in the profile's own order, until `maxChars` is spent.
  *
- *  Bounded by total character count rather than item count: a real pick from the skill
+ *  Bounded by total encoded length rather than item count: a real pick from the skill
  *  autocomplete runs ~8 characters, so the budget comfortably covers a rich real-world
- *  profile while still capping the free-text worst case. Stops at a whole value rather
+ *  profile while still capping the free-text worst case, a non-Latin one included (a
+ *  Cyrillic letter takes six characters once escaped). Stops at a whole value rather
  *  than truncating one mid-string — half a source key filters on a source that does not
  *  exist. */
 function charBudget(values: string[], maxChars: number): string[] {
@@ -42,7 +58,7 @@ function charBudget(values: string[], maxChars: number): string[] {
   for (const raw of values) {
     const v = raw.trim();
     if (!v) continue;
-    const cost = v.length + (out.length > 0 ? 1 : 0); // +1 for the joining comma
+    const cost = queryLength(v) + (out.length > 0 ? 3 : 0); // the joining comma, %2C
     if (used + cost > maxChars) break;
     out.push(v);
     used += cost;
@@ -70,8 +86,21 @@ function entryExperienceCap(seniorities: string[]): number | null {
 /** A facet that includes each of `values`. */
 const seed = (values: string[]) => values.reduce(facetAdd, emptyFacet());
 
+/** The search text for the followed titles: each quoted after `title:`, joined by OR, which
+ *  the search runs as one title query per alternative. The store keeps at most the search's
+ *  five alternatives and no double quotes (userprofile.NormalizeTitles). Mirrored by the Go
+ *  feed's titleQuery (internal/search/feed/profilequery.go). */
+export function titleQuery(titles: readonly string[]): string {
+  return titles
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((t) => `title:"${t}"`)
+    .join(' OR ');
+}
+
 /** Build a fresh filter set seeded from a user profile — the reset-and-seed behind
- *  "Apply my profile". Specializations become `category` values, skills become included
+ *  "Apply my profile". Followed titles become the title search (`titleQuery`) and, when
+ *  there are any, replace the specializations; otherwise specializations become `category` values, skills become included
  *  `skills` values, and excluded skills become EXCLUDED `skills` values (rendering
  *  `skills_exclude=…` → `skills != "X"`). A skill that is somehow both wanted and avoided
  *  stays wanted (include wins), mirroring the server's overlap rule so the two never
@@ -86,7 +115,11 @@ const seed = (values: string[]) => values.reduce(facetAdd, emptyFacet());
  *  is bounded by `charBudget` before seeding — see its own comment. */
 export function filtersFromProfile(profile: UserProfile): JobFilters {
   const f = emptyFilters();
-  f.facets.category = seed(profile.specializations);
+  // Followed titles narrow the whole selection, and the specializations step aside: a title's
+  // postings are filed under whatever category each resolves to (a Product Owner reads as
+  // product, project management or nothing), so the category would drop real matches.
+  f.q = titleQuery(profile.titles ?? []);
+  if (!f.q) f.facets.category = seed(profile.specializations);
   f.facets.posting_language = seed(profile.job_languages ?? []);
   // The selected levels are included, together with the postings that carry no level at
   // all — most of the catalogue, which an include alone would drop. Including rather than
@@ -112,13 +145,16 @@ export function filtersFromProfile(profile: UserProfile): JobFilters {
     }
   }
   // Skills: wanted → include, avoided → exclude. Only stage an exclude for a token not
-  // already wanted (signOf === 'off'), so a stray overlap keeps the wanted value.
-  f.facets.skills = charBudget(profile.excluded_skills ?? [], SKILL_CHAR_BUDGET).reduce(
+  // already wanted (signOf === 'off'), so a stray overlap keeps the wanted value. Followed
+  // titles take their room in the alert query out of the two skill budgets, half each, so a
+  // profile whose alert fit before it followed titles still fits with them.
+  const skillBudget = SKILL_CHAR_BUDGET - Math.ceil(queryLength(f.q) / 2);
+  f.facets.skills = charBudget(profile.excluded_skills ?? [], skillBudget).reduce(
     (st, raw) => {
       const v = raw.trim();
       return v && signOf(st, v) === 'off' ? facetSetSign(st, v, 'exclude') : st;
     },
-    seed(charBudget(profile.skills, SKILL_CHAR_BUDGET)),
+    seed(charBudget(profile.skills, skillBudget)),
   );
 
   // Sources and companies: avoided → excluded. Neither has a wanted counterpart, so there is

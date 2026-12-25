@@ -34,7 +34,7 @@ func TestScraplingTierCarriesTheMeasuredProviders(t *testing.T) {
 		got = append(got, name)
 	}
 	sort.Strings(got)
-	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "echojobs", "epreselec", "foundit", "glints", "gradcracker", "gulftalent", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pageup", "pracuj", "rwb", "senior", "spainjobs", "startupjobs", "turijobs", "vagas", "viterbit", "wantapply", "wellfound", "wuzzuf"}
+	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "dou", "echojobs", "epreselec", "foundit", "founditgulf", "glints", "gradcracker", "gulftalent", "hellowork", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobbankdk", "jobgether", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pracuj", "rwb", "senior", "sitemapldjson", "spainjobs", "startupjobs", "tenstreet", "themuse", "turijobs", "vagas", "viterbit", "wellfound", "wuzzuf"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("scraplingProviders = %v, want %v", got, want)
 	}
@@ -90,19 +90,18 @@ func TestApplyScraplingEgressRewiresOnlyRegisteredProviders(t *testing.T) {
 func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 	want := map[string]scraplingRoute{
 		"clinch":         {scraplingfetch.ModeHTTP, true},
-		"pageup":         {scraplingfetch.ModeHTTP, true},
 		"rwb":            {scraplingfetch.ModeBrowser, false},
 		"senior":         {scraplingfetch.ModeHTTP, true},
 		"gradcracker":    {scraplingfetch.ModeHTTP, false},
 		"infojobsbr":     {scraplingfetch.ModeHTTP, true},
 		"spainjobs":      {scraplingfetch.ModeHTTP, true},
 		"infojobs":       {scraplingfetch.ModeBrowser, true},
-		"bayt":           {scraplingfetch.ModeBrowser, false},
+		"bayt":           {scraplingfetch.ModeHTTP, true},
 		"gulftalent":     {scraplingfetch.ModeBrowser, false},
-		"wantapply":      {scraplingfetch.ModeBrowser, false},
 		"wellfound":      {scraplingfetch.ModeHTTP, true},
 		"hh":             {scraplingfetch.ModeHTTP, false},
-		"startupjobs":    {scraplingfetch.ModeBrowser, false},
+		"startupjobs":    {scraplingfetch.ModeHTTP, true},
+		"tenstreet":      {scraplingfetch.ModeHTTP, true},
 		"cleverstaff":    {scraplingfetch.ModeHTTP, false},
 		"kontur":         {scraplingfetch.ModeHTTP, true},
 		"neogov":         {scraplingfetch.ModeHTTP, true},
@@ -110,11 +109,13 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"linkedin":       {scraplingfetch.ModeHTTP, true},
 		"echojobs":       {scraplingfetch.ModeBrowser, true},
 		"wuzzuf":         {scraplingfetch.ModeBrowser, false},
-		"occ":            {scraplingfetch.ModeBrowser, false},
+		"occ":            {scraplingfetch.ModeHTTP, true},
+		"hellowork":      {scraplingfetch.ModeHTTP, false},
 		"vagas":          {scraplingfetch.ModeHTTP, true},
 		"instahyre":      {scraplingfetch.ModeHTTP, false},
 		"epreselec":      {scraplingfetch.ModeHTTP, true},
 		"turijobs":       {scraplingfetch.ModeHTTP, false},
+		"jobbankdk":      {scraplingfetch.ModeHTTP, false},
 		"cadremploi":     {scraplingfetch.ModeHTTP, false},
 		"clearedjobs":    {scraplingfetch.ModeHTTP, true},
 		"pracuj":         {scraplingfetch.ModeHTTP, false},
@@ -123,6 +124,7 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"cryptojobslist": {scraplingfetch.ModeHTTP, false},
 		"levtech":        {scraplingfetch.ModeHTTP, true},
 		"foundit":        {scraplingfetch.ModeHTTP, true},
+		"founditgulf":    {scraplingfetch.ModeHTTP, true},
 		"glints":         {scraplingfetch.ModeHTTP, false},
 		"kariyernet":     {scraplingfetch.ModeHTTP, true},
 		"job104":         {scraplingfetch.ModeHTTP, true},
@@ -130,6 +132,10 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"indeed":         {scraplingfetch.ModeBrowser, false},
 		"jobbankca":      {scraplingfetch.ModeHTTP, false},
 		"naukrigulf":     {scraplingfetch.ModeHTTP, true},
+		"dou":            {scraplingfetch.ModeHTTP, true},
+		"themuse":        {scraplingfetch.ModeHTTP, false},
+		"jobgether":      {scraplingfetch.ModeBrowser, true},
+		"sitemapldjson":  {scraplingfetch.ModeHTTP, false},
 	}
 	for name, p := range scraplingProviders {
 		if p.route != want[name] {
@@ -205,8 +211,56 @@ func TestHHListingStaysOnAPlainClient(t *testing.T) {
 	if c, ok := h.http.(*Client); !ok || isScrapling(c) {
 		t.Error("hh's listing must stay on a plain client")
 	}
-	if c, ok := h.detailHTTP.(*Client); !ok || !isScrapling(c) {
+	paced, ok := h.detailHTTP.(rateLimitedHTMLGetter)
+	if !ok {
+		t.Fatalf("hh's detail getter is %T, want it paced", h.detailHTTP)
+	}
+	if c, ok := paced.inner.(*Client); !ok || !isScrapling(c) {
 		t.Error("hh's detail pages must go through the Scrapling tier")
+	}
+}
+
+// Only a board on a host in sitemapldjsonTierHosts goes through the tier; every other
+// sitemapldjson board keeps the plain client it had.
+func TestSitemapLDJSONSendsOnlyTokyoDevThroughTheTier(t *testing.T) {
+	scraplingEnv(t)
+	registry := map[string]Source{"sitemapldjson": NewSitemapLDJSON(NewClient())}
+	if err := ApplyScraplingEgress(registry); err != nil {
+		t.Fatal(err)
+	}
+	s, ok := registry["sitemapldjson"].(sitemapldjson)
+	if !ok {
+		t.Fatalf("sitemapldjson rebuilt as %T", registry["sitemapldjson"])
+	}
+	split, ok := s.http.(sitemapldjsonHostSplit)
+	if !ok {
+		t.Fatalf("sitemapldjson transport is %T, want sitemapldjsonHostSplit", s.http)
+	}
+	for raw, wantTier := range map[string]bool{
+		"https://www.tokyodev.com/sitemap.xml":                          true,
+		"https://WWW.TokyoDev.com/companies/acme/jobs/backend-engineer": true,
+		"https://vseti.app/sitemap.xml":                                 false,
+		"https://tokyodev.com.example.org/sitemap.xml":                  false,
+	} {
+		c, ok := split.client(raw).(*Client)
+		if !ok || isScrapling(c) != wantTier {
+			t.Errorf("%s through the tier = %t, want %t", raw, ok && isScrapling(c), wantTier)
+		}
+	}
+	// A redirect may not carry a tier request off the tier hosts.
+	tier := split.tier.(*Client).httpClient
+	for raw, wantOK := range map[string]bool{
+		"https://www.tokyodev.com/companies/acme/jobs/renamed": true,
+		"https://example.com/elsewhere":                        false,
+		"http://169.254.169.254/latest/meta-data/":             false,
+	} {
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, raw, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tier.CheckRedirect(req, nil); (err == nil) != wantOK {
+			t.Errorf("redirect to %s allowed = %t, want %t", raw, err == nil, wantOK)
+		}
 	}
 }
 
@@ -342,6 +396,7 @@ func TestScraplingAggregatorBudgetsAndPacing(t *testing.T) {
 		"gradcracker": NewGradcracker(nil, 0),
 		"infojobsbr":  NewInfoJobsBR(nil),
 		"spainjobs":   NewSpainJobs(nil),
+		"jobgether":   NewJobgether(nil),
 	}
 	if err := ApplyScraplingEgress(reg); err != nil {
 		t.Fatal(err)
@@ -370,6 +425,13 @@ func TestScraplingAggregatorBudgetsAndPacing(t *testing.T) {
 	}
 	if c, ok := s.http.(*Client); !ok || !isScrapling(c) {
 		t.Fatal("SpainJobs bypasses Scrapling")
+	}
+	j := reg["jobgether"].(jobgether)
+	if j.maxNew != 700 {
+		t.Fatalf("Jobgether's browser budget = %d, want 700", j.maxNew)
+	}
+	if c, ok := j.http.(*Client); !ok || !isScrapling(c) {
+		t.Fatal("Jobgether bypasses Scrapling")
 	}
 }
 

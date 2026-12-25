@@ -229,5 +229,12 @@
       <Button href={resolve('/jobs')} variant="primary">Browse jobs</Button>
       <Button href={resolve('/my/tracking')} variant="ghost">Your tracking board</Button>
     </div>
+    <p class="text-sm text-muted-foreground">
+      Checking a posting by hand?
+      <a
+        href={resolve('/blog/[slug]', { slug: '2026-12-18-how-to-tell-if-a-job-posting-is-still-real' })}
+        class="font-medium text-foreground underline-offset-4 hover:underline">The five-minute check</a
+      >.
+    </p>
   </section>
 </article>

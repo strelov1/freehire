@@ -27,7 +27,7 @@ import (
 // is the only way a vacancy reaches the screen, so in Claude or ChatGPT (no card renderer) a
 // model obeying it would show nothing. Without it the model writes the links search_jobs gives.
 func mcpAccountTools(assistants *assistantHandlers, origin string) []assistant.Tool {
-	all := append(mcpKeyTools(assistants, origin), assistants.autoApplyMCPTools()...)
+	all := append(mcpKeyTools(assistants, origin), assistants.autoApplyMCPTools(origin)...)
 	// Dictionary suggestions are cookie-only over REST; keep the corresponding
 	// account tool with OAuth grants rather than widening full-scope API keys.
 	all = append(all, assistants.dictionaryMCPTools()...)
@@ -60,6 +60,11 @@ func mcpKeyTools(assistants *assistantHandlers, origin string) []assistant.Tool 
 	// The experience bank and tailored CVs: every route behind them takes a key over REST
 	// (the npm package reaches them so), and each tool runs that route's own handler.
 	all = append(all, assistants.cvMCPTools(origin)...)
+	// The whole profile as JSON: GET /me/profile/export and POST /me/profile/import take a key.
+	all = append(all, assistants.profileTransferMCPTools()...)
+	// The fit analysis and the ATS report: their routes take a key over REST too, and each tool
+	// runs that route's handler, behind the paid gate where the route has one.
+	all = append(all, assistants.fitMCPTools()...)
 	// An MCP client keeps every result in its context, so it gets the bounded facets.
 	// search_jobs, get_job and get_company are listed only so the instructions and prompts see
 	// them as served; the catalogue's own tools answer those names.

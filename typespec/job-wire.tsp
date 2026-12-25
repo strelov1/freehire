@@ -49,6 +49,9 @@ model Job {
   /** Origin slug — the ATS or board this posting was crawled from. */
   source?: string;
 
+  /** Origin category (`ats`, `company`, `aggregator`, or `social`), when classified. */
+  source_type?: string;
+
   /** The source's own identifier for the posting. */
   external_id?: string;
 
@@ -161,6 +164,25 @@ model Job {
   @minValue(0)
   apply_questions?: integer;
 
+  /**
+   * The lower end of the weekly working hours the posting states ("20 hours per week",
+   * "10-20 hrs/week"). Equal to `hours_per_week_max` for a single whole figure; a decimal one
+   * widens to the whole hours around it ("37.5 hours" gives 37 and 38). Absent for a
+   * ceiling ("up to 30 hours a week") and when the posting states no weekly figure.
+   * "Part-time" alone is not a figure. Filter with `hours_per_week_min`/`hours_per_week_max`.
+   */
+  @minValue(1)
+  @maxValue(80)
+  hours_per_week_min?: integer;
+
+  /**
+   * The upper end of the weekly working hours the posting states. Absent for a floor ("at
+   * least 20 hours a week", "20+ hours") and when the posting states no weekly figure.
+   */
+  @minValue(1)
+  @maxValue(80)
+  hours_per_week_max?: integer;
+
   /** Mirror of `enrichment.seniority`. Absent when unknown. */
   experience_level?: string;
 
@@ -249,9 +271,10 @@ model Job {
 
   /**
    * The caller's own auto-apply status for the posting: `queued` (live, undecided),
-   * `failed` (given up: dead-lettered, or parked for missing form data) or `declined`
-   * (the candidate's permanent decision). Served by `getJob` to a signed-in caller with
-   * an attempt; absent for everyone else.
+   * `failed` (stopped: dead-lettered, parked for missing form data, or left without a
+   * tailored CV or an answer preview; the caller can retry it, unless the submission may
+   * already have reached the employer) or `declined` (the candidate's permanent decision).
+   * Served by `getJob` to a signed-in caller with an attempt; absent for everyone else.
    */
   auto_apply_status?: "queued" | "failed" | "declined";
 }

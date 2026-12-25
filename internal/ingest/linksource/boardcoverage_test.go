@@ -358,6 +358,52 @@ func TestResolveOnBoardMatchesAnIDPrefixedSegmentWithAStaleSlug(t *testing.T) {
 	}
 }
 
+// An Eightfold vanity career site (careers.telekom.com) writes the posting id at the END of its
+// last path segment, after the title slug, and links to its own host rather than the vendor
+// URL the adapter returns. The trailing id must still pick, and hydrate only, that posting.
+func TestResolveOnBoardHydratesASlugSuffixedNumericID(t *testing.T) {
+	board := &fakeHydratingBoard{
+		provider: "eightfold",
+		jobs: []sources.Job{
+			{ExternalID: "563465375003909", URL: "https://telekom-growthhub.eightfold.ai/careers/job/563465375003909", Title: "Junior Go"},
+			{ExternalID: "563465375027473", URL: "https://telekom-growthhub.eightfold.ai/careers/job/563465375027473", Title: "Machine Vision Trainee"},
+		},
+	}
+	reg := map[string]sources.Source{"eightfold": board}
+
+	raw := "https://careers.telekom.com/en/jobs/machine-vision-trainee-m-f-d-563465375027473"
+	job, ok, err := ResolveOnBoard(context.Background(), reg, nil, "eightfold", "telekom-growthhub.eightfold.ai/telekom-growthhub.com", raw)
+	if err != nil || !ok {
+		t.Fatalf("ResolveOnBoard = (ok %v, err %v), want the linked vacancy", ok, err)
+	}
+	if job.Title != "Machine Vision Trainee" || job.SeenRefresh {
+		t.Errorf("resolved %+v, want the hydrated Machine Vision Trainee posting", job)
+	}
+	if want := []string{"563465375027473"}; !slices.Equal(board.hydrated, want) {
+		t.Errorf("hydrated postings = %v, want only %v", board.hydrated, want)
+	}
+}
+
+// A short id at the end of a slug is a title's own number, not a posting reference.
+func TestSegmentEndsWithIDIgnoresAShortSlugSuffix(t *testing.T) {
+	if segmentEndsWithID("senior-go-engineer-2", "2") {
+		t.Error(`segmentEndsWithID("senior-go-engineer-2", "2") = true, want false`)
+	}
+}
+
+// A SmartRecruiters "<id>-<slug>" whose slug ends in a sibling's id names the LEADING id, even
+// when the board lists the sibling first.
+func TestPickPostingPrefersTheLeadingIDOverASlugSuffix(t *testing.T) {
+	jobs := []sources.Job{
+		{ExternalID: "744000011111111", URL: "https://jobs.smartrecruiters.com/Acme/744000011111111-junior-go", Title: "Junior Go"},
+		{ExternalID: "744000022222222", URL: "https://jobs.smartrecruiters.com/Acme/744000022222222-senior-go", Title: "Senior Go"},
+	}
+	job, ok := pickPosting(jobs, "https://jobs.smartrecruiters.com/Acme/744000022222222-senior-go-744000011111111")
+	if !ok || job.ExternalID != "744000022222222" {
+		t.Errorf("pickPosting = (%q, %v), want 744000022222222", job.ExternalID, ok)
+	}
+}
+
 // TestImportRegistryOrder pins the resolver order the import path depends on. Getting it
 // wrong is silent and expensive: board coverage ahead of the host-scoped adapters would fetch
 // a whole board where a per-job API call would do, and anything after generic would never be
@@ -461,5 +507,21 @@ func TestBoardCoverageDoesNotReadAClearCompanyCareerPageAsAPosting(t *testing.T)
 				t.Errorf("resolved %s, want nothing: the career page names no posting", job.ExternalID)
 			}
 		})
+	}
+}
+
+func TestBoardCoverageResolvesWorkllamaVanityPosting(t *testing.T) {
+	board := &fakeBoard{provider: "workllama", jobs: []sources.Job{
+		{ExternalID: "7310090", URL: "https://matrixcare.workllama.com/atsuser/jobdetails/7310090"},
+		{ExternalID: "7297834", URL: "https://matrixcare.workllama.com/atsuser/jobdetails/7297834"},
+	}}
+	coverage := NewBoardCoverage(map[string]sources.Source{"workllama": board}, nil)
+	raw := "https://matrixcarejobs.agscandidateconnection.com/job/vp-quality-engineering-in-remote-us-7297834"
+	job, found, err := coverage.Resolve(context.Background(), raw)
+	if err != nil || !found {
+		t.Fatalf("Resolve() found %v, err %v", found, err)
+	}
+	if want := externalid.Namespace("matrixcare", "7297834"); job.ExternalID != want {
+		t.Errorf("external ID = %q, want %q", job.ExternalID, want)
 	}
 }

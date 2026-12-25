@@ -30,7 +30,7 @@ func setLocation(t *testing.T, pool *pgxpool.Pool, ext, loc string) {
 func copiesOf(t *testing.T, q *Queries, anchorID int64) []ListJobCopiesRow {
 	t.Helper()
 	rows, err := q.ListJobCopies(context.Background(),
-		ListJobCopiesParams{JobID: anchorID, RowLimit: 100, RowOffset: 0})
+		ListJobCopiesParams{JobID: anchorID, MemberCap: 100, RowLimit: 100, RowOffset: 0})
 	if err != nil {
 		t.Fatalf("ListJobCopies(%d): %v", anchorID, err)
 	}
@@ -187,6 +187,84 @@ func TestListJobCopies_AMarkerCycleTerminates(t *testing.T) {
 	}
 }
 
+// The walk stops at the cap, so a group of thousands costs no more than a group of the cap's
+// size. Every page comes out of that walked set, and Capped says the total is a lower bound.
+func TestListJobCopies_StopsAtTheMemberCap(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	truncate(t, pool)
+
+	mustUpsert(t, q, withFingerprint("acme:1", "Staff Engineer", "role-cap"))
+	anchorID, _ := dupOf(t, pool, "acme:1")
+	for _, ext := range []string{"acme:2", "acme:3", "acme:4", "acme:5"} {
+		mustUpsert(t, q, withFingerprint(ext, "Staff Engineer", "role-cap"))
+		id, _ := dupOf(t, pool, ext)
+		markDuplicate(t, pool, id, anchorID)
+	}
+
+	for _, tc := range []struct {
+		cap, offset int32
+		rows        int
+		total       int64
+		capped      bool
+	}{
+		{cap: 3, rows: 2, total: 3, capped: true},
+		{cap: 3, offset: 2, rows: 1, total: 3, capped: true},
+		{cap: 3, offset: 3, rows: 0},
+		{cap: 5, rows: 2, total: 5, capped: false},
+	} {
+		rows, err := q.ListJobCopies(context.Background(), ListJobCopiesParams{
+			JobID: anchorID, MemberCap: tc.cap, RowLimit: 2, RowOffset: tc.offset,
+		})
+		if err != nil {
+			t.Fatalf("cap %d offset %d: %v", tc.cap, tc.offset, err)
+		}
+		if len(rows) != tc.rows {
+			t.Fatalf("cap %d offset %d: %d rows, want %d", tc.cap, tc.offset, len(rows), tc.rows)
+		}
+		if len(rows) > 0 && (rows[0].Total != tc.total || rows[0].Capped != tc.capped) {
+			t.Errorf("cap %d offset %d: total %d capped %t, want %d %t",
+				tc.cap, tc.offset, rows[0].Total, rows[0].Capped, tc.total, tc.capped)
+		}
+	}
+}
+
+// Only an opening the list shows takes a place under the cap: a closed owner and a private member
+// neither push an opening out nor mark a complete list as partial.
+func TestListJobCopies_OnlyListedMembersCountTowardsTheCap(t *testing.T) {
+	pool := startPostgres(t)
+	q := New(pool)
+	truncate(t, pool)
+
+	mustUpsert(t, q, withFingerprint("acme:owner", "Staff Engineer", "role-mixed"))
+	ownerID, _ := dupOf(t, pool, "acme:owner")
+	for _, ext := range []string{"acme:private", "acme:open-1", "acme:open-2", "acme:open-3"} {
+		mustUpsert(t, q, withFingerprint(ext, "Staff Engineer", "role-mixed"))
+		id, _ := dupOf(t, pool, ext)
+		markDuplicate(t, pool, id, ownerID)
+	}
+	if _, err := pool.Exec(context.Background(), `UPDATE jobs SET
+			closed_at = CASE WHEN external_id = 'acme:owner' THEN now() END,
+			is_private = external_id = 'acme:private'
+		WHERE external_id IN ('acme:owner', 'acme:private')`); err != nil {
+		t.Fatalf("close the owner and hide a member: %v", err)
+	}
+
+	for memberCap, want := range map[int32]struct {
+		total  int64
+		capped bool
+	}{3: {total: 3}, 2: {total: 2, capped: true}} {
+		rows, err := q.ListJobCopies(context.Background(),
+			ListJobCopiesParams{JobID: ownerID, MemberCap: memberCap, RowLimit: 100})
+		if err != nil {
+			t.Fatalf("cap %d: %v", memberCap, err)
+		}
+		if int64(len(rows)) != want.total || rows[0].Total != want.total || rows[0].Capped != want.capped {
+			t.Errorf("cap %d: rows = %+v, want %d of them, capped %t", memberCap, rows, want.total, want.capped)
+		}
+	}
+}
+
 // An offset past the end is an empty page, never an error. The handler clamps into int32 via
 // pageParamsBounded (TestOffsetIsParsedOnlyByTheSharedHelper pins that it must), but the query
 // has to survive the clamped extreme too — this endpoint is public and unauthenticated, and it
@@ -204,7 +282,7 @@ func TestListJobCopies_AnOffsetPastTheEndIsAnEmptyPage(t *testing.T) {
 
 	for _, offset := range []int32{2, 1 << 30, 1<<31 - 1} {
 		rows, err := q.ListJobCopies(context.Background(),
-			ListJobCopiesParams{JobID: anchorID, RowLimit: 100, RowOffset: offset})
+			ListJobCopiesParams{JobID: anchorID, MemberCap: 100, RowLimit: 100, RowOffset: offset})
 		if err != nil {
 			t.Fatalf("offset %d must yield an empty page, not an error: %v", offset, err)
 		}

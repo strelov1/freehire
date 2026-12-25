@@ -97,9 +97,14 @@ func (b boardCoverage) Match(u *url.URL) bool {
 // vacancy) — the caller should record the link rather than retry. A non-nil error is a board
 // fetch failure, which is worth retrying and must not be mistaken for "no such vacancy".
 func (b boardCoverage) Resolve(ctx context.Context, raw string) (sources.Job, bool, error) {
-	source, board, _, ok := atsboard.Recognize(raw)
+	source, board, canonical, ok := atsboard.Recognize(raw)
 	if !ok || board == "" {
 		return sources.Job{}, false, nil
+	}
+	// The WorkLLama vanity path embeds the posting ID in a slug on another host.
+	// The recognizer already extracted the exact posting URL for this board.
+	if source == "workllama" {
+		raw = canonical
 	}
 	return ResolveOnBoard(ctx, b.reg, b.catalog, source, board, raw)
 }
@@ -200,7 +205,9 @@ func fetchForResolve(ctx context.Context, adapter sources.Source, e sources.Comp
 	}
 	want := postingRefs(raw)
 	seen := func(externalID string) bool {
-		return !slices.ContainsFunc(want, func(seg string) bool { return segmentNamesID(seg, externalID) })
+		return !slices.ContainsFunc(want, func(seg string) bool {
+			return segmentNamesID(seg, externalID) || segmentEndsWithID(seg, externalID)
+		})
 	}
 	return hs.FetchNew(ctx, e, seen)
 }
@@ -215,6 +222,19 @@ func segmentNamesID(seg, id string) bool {
 	}
 	return id != "" && (sameRef(seg, id) || strings.HasPrefix(seg, id+"-"))
 }
+
+// segmentEndsWithID reports whether a path segment ends in a long numeric posting id after a
+// slug, as an Eightfold vanity career site spells it ("<title-slug>-563465375027473" on
+// careers.telekom.com). It is weaker evidence than segmentNamesID: a SmartRecruiters
+// "<id>-<slug>" whose slug happens to end in a sibling's id names the leading id, so callers
+// try it only after segmentNamesID found nothing.
+func segmentEndsWithID(seg, id string) bool {
+	return !strings.HasPrefix(seg, "/") && longNumericID.MatchString(id) && strings.HasSuffix(seg, "-"+id)
+}
+
+// longNumericID is an id long enough that a slug ending in it cannot be a title's own number
+// (a year, a version, a headcount): only such an id is matched at the end of a slug.
+var longNumericID = regexp.MustCompile(`^[0-9]{10,}$`)
 
 // guidShape is a GUID in its canonical 8-4-4-4-12 hex spelling.
 var guidShape = regexp.MustCompile(`^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$`)
@@ -262,13 +282,17 @@ func pickPosting(jobs []sources.Job, raw string) (sources.Job, bool) {
 			return j, true
 		}
 	}
-	for _, seg := range postingRefs(raw) {
-		for _, j := range jobs {
-			if j.Unreadable || !queryAgrees(raw, j.URL) {
-				continue
-			}
-			if segmentNamesID(seg, j.ExternalID) {
-				return j, true
+	// A leading or whole-segment id outranks an id at the end of a slug (segmentEndsWithID).
+	refs := postingRefs(raw)
+	for _, names := range []func(seg, id string) bool{segmentNamesID, segmentEndsWithID} {
+		for _, seg := range refs {
+			for _, j := range jobs {
+				if j.Unreadable || !queryAgrees(raw, j.URL) {
+					continue
+				}
+				if names(seg, j.ExternalID) {
+					return j, true
+				}
 			}
 		}
 	}
@@ -348,7 +372,10 @@ func normalizeURL(raw string) string {
 		return ""
 	}
 	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
-	return host + strings.TrimSuffix(u.Path, "/")
+	if host == "" {
+		return "" // "https://:/0" parses with Host ":" but names no host
+	}
+	return host + strings.TrimRight(u.Path, "/")
 }
 
 // postingRefs returns what in a link may name the posting's id, in the order to try them: the

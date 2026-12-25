@@ -46,6 +46,40 @@ func NewRotatingRefusalRetryClient(proxy *url.URL) *Client {
 	return c
 }
 
+// withoutRedirects returns c refusing every redirect. It is for a site that forbids addresses a
+// redirect can lead to, and for a feed whose key travels in a custom header: net/http drops
+// Authorization on a cross-host redirect but forwards any other header. A client that is not a
+// *Client (the taxonomy's nil, a test double) comes back unchanged.
+func withoutRedirects(c HTTPClient) HTTPClient {
+	direct, ok := c.(*Client)
+	if !ok || direct == nil {
+		return c
+	}
+	guarded, transport := *direct, *direct.httpClient
+	transport.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	guarded.httpClient = &transport
+	return &guarded
+}
+
+// withReferer returns c naming referer in every request but a streamed one, for a site that
+// refuses a page to a request that does not say where it came from.
+func withReferer(c *Client, referer string) *Client {
+	named, transport := *c, *c.httpClient
+	next := transport.Transport
+	transport.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		req = req.Clone(req.Context()) // a RoundTripper must leave the caller's request as it is
+		req.Header.Set("Referer", referer)
+		return next.RoundTrip(req)
+	})
+	named.httpClient = &transport
+	return &named
+}
+
+// roundTripFunc is an http.RoundTripper made of one function.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func freshConnectionPerRequest(c *http.Client) {
 	if t, ok := c.Transport.(*http.Transport); ok {
 		t.DisableKeepAlives = true
@@ -101,8 +135,10 @@ func newSingleUseConnClient() *Client {
 // ALLOWS.
 //
 // Use it only for providers that allow the path in robots.txt and refuse the client anyway; it is
-// not a way around a Disallow. Exported for cmd/liveness, whose 4dayweek probe sits behind the
-// same edge.
+// not a way around a Disallow. The one owner-approved exception is devglobaljobs: its edge answers
+// 403 to any named client, and its robots.txt disallows /api/ even though the site publishes that
+// API as its free public display API. Exported for cmd/liveness, whose 4dayweek probe sits behind
+// the same edge.
 const BrowserUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
 
 // newBrowserUAClient is NewClient with BrowserUserAgent. Unexported: nothing outside this package
@@ -139,6 +175,21 @@ func withUserAgent(c HTTPClient, ua string) HTTPClient {
 	}
 	cp := *cl
 	cp.userAgent = ua
+	return &cp
+}
+
+// withLongTimeout returns a copy of c that waits longTimeout for a buffered request, for a provider
+// with slow pages that must ALSO egress through whatever transport the registry wiring hands it
+// (unstop, rebuilt over the proxied client by ApplyProxyEgress). A client that is not a *Client
+// (the taxonomy's nil, a test double) comes back unchanged.
+func withLongTimeout(c HTTPClient) HTTPClient {
+	cl, ok := c.(*Client)
+	if !ok || cl == nil {
+		return c
+	}
+	cp, patient := *cl, *cl.httpClient
+	patient.Timeout = longTimeout
+	cp.httpClient = &patient
 	return &cp
 }
 

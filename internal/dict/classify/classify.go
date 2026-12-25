@@ -4,6 +4,7 @@ package classify
 import (
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -27,10 +28,26 @@ func Parse(title string) Classification {
 	}
 }
 
-// foldCategoryText is the title as the category tables read it: the Brazilian-Portuguese gender parentheticals folded ("Operador(a) de Caixa" must not be recognised as non-technical yet filed nowhere, as IsNonTech folds them), the French "chef de ..."/"CFO" folded, and runs of spaces collapsed. Parse and Categories read the same text.
+// foldCategoryText is the title as the category tables read it: a tab or a no-break space read as a plain space (a multi-word alias, a veto as much as a craft, must match across it), the Brazilian-Portuguese gender parentheticals folded ("Operador(a) de Caixa" must not be recognised as non-technical yet filed nowhere, as IsNonTech folds them), the French "chef de ..."/"CFO" folded, and runs of spaces collapsed. A newline is kept: Categories reads each line on its own. Parse and Categories read the same text.
 func foldCategoryText(lower string) string {
-	return collapseCategorySpaces(unchefFrench(ptGenderSuffix.Replace(lower)))
+	return collapseCategorySpaces(unchefFrench(ptGenderSuffix.Replace(plainSpaces(lower))))
 }
+
+// plainSpaces turns every horizontal space that is not a plain one (a tab, a no-break space) into a plain space.
+func plainSpaces(text string) string {
+	if !strings.ContainsFunc(text, otherSpace) {
+		return text
+	}
+	return strings.Map(func(r rune) rune {
+		if otherSpace(r) {
+			return ' '
+		}
+		return r
+	}, text)
+}
+
+// otherSpace reports a tab or a horizontal space outside ASCII (no-break, em, ideographic).
+func otherSpace(r rune) bool { return r == '\t' || (r > unicode.MaxASCII && unicode.Is(unicode.Zs, r)) }
 
 // matchCategory resolves the role category of an already-lowercased title: the ordered table walk plus one translation, categoryNone (the sentinel a blind alias carries) is served as "".
 func matchCategory(lower string) string {
@@ -174,6 +191,8 @@ var (
 //
 // A blind alias contributes nothing: categoryNone is not a category.
 //
+// The product-leadership tail is read under a stricter rule: one of its aliases counts only where it runs into no claimed span, overlapping it or meeting it across a space. Its prefixed forms name the craft right after them ("Head of Product Design" is design, "Head of Product Engineering" nothing), and that craft lies beside the prefix, not around it; a role set apart still counts ("Head of Product / Backend Engineer").
+//
 // The text is folded and, on every line the main table resolves nothing for, read through the per-language chain exactly as Parse reads a title, so the category Parse gives a title is among the ones Categories returns. Both steps run per line: the folds look at the whole string they get (the French "CFO" rewrite fires on any French maintenance word), and the language folds join whitespace, which would let an alias span a line break of a résumé.
 func Categories(text string) []string {
 	lines := strings.Split(strings.ToLower(text), "\n")
@@ -181,8 +200,11 @@ func Categories(text string) []string {
 		lines[i] = foldCategoryText(line)
 	}
 	lower := strings.Join(lines, "\n")
-	out := matchAllOrdered(mainCategoryView(lower), categoryTable)
-	out = slices.DeleteFunc(out, func(c string) bool { return c == categoryNone })
+	view := mainCategoryView(lower)
+	var r spanReader
+	r.read(view, primaryCategoryTable, within)
+	r.read(view, productLeadershipTable, runsInto(view))
+	out := slices.DeleteFunc(r.out, func(c string) bool { return c == categoryNone })
 	for _, line := range lines {
 		if matchOrdered(mainCategoryView(line), categoryTable) != "" {
 			continue
@@ -212,25 +234,35 @@ func collapseCategorySpaces(text string) string {
 //
 // An occurrence wholly inside the span an EARLIER alias already matched does not count: the table's precedence applied per occurrence. "Front End Cashier" was read by the retail alias declared above the frontend one, and "Information Security Officer" must not pick up the guard category of the "security officer" it contains. A shorter alias that also occurs OUTSIDE every claimed span still counts: "Security Officer, Information Security" names both.
 func matchAllOrdered(title string, tables ...[]aliasEntry) []string {
-	var out []string
-	seen := map[string]bool{}
-	var claimed [][2]int
+	var r spanReader
 	for _, table := range tables {
-		for _, e := range table {
-			hit := false
-			for _, span := range occurrences(title, e.alias) {
-				if !within(span, claimed) {
-					hit = true
-				}
-				claimed = append(claimed, span)
+		r.read(title, table, within)
+	}
+	return r.out
+}
+
+// spanReader is matchAllOrdered's state across tables: the distinct canonicals found, in
+// order, and every span an alias has claimed so far.
+type spanReader struct {
+	out     []string
+	claimed [][2]int
+}
+
+// read counts each alias of table that occurs in title unless hidden says a claimed span
+// hides that occurrence. Every occurrence claims its span, counted or not.
+func (r *spanReader) read(title string, table []aliasEntry, hidden func(span [2]int, claimed [][2]int) bool) {
+	for _, e := range table {
+		hit := false
+		for _, span := range occurrences(title, e.alias) {
+			if !hidden(span, r.claimed) {
+				hit = true
 			}
-			if hit && !seen[e.canonical] {
-				seen[e.canonical] = true
-				out = append(out, e.canonical)
-			}
+			r.claimed = append(r.claimed, span)
+		}
+		if hit && !slices.Contains(r.out, e.canonical) {
+			r.out = append(r.out, e.canonical)
 		}
 	}
-	return out
 }
 
 // occurrences returns the [start,end) spans of every whole-word occurrence of term in s.
@@ -259,6 +291,24 @@ func within(span [2]int, claimed [][2]int) bool {
 		}
 	}
 	return false
+}
+
+// runsInto reports, for a span of text, whether it overlaps a claimed span or meets one
+// across a single space (the category folds turn every horizontal space into one plain
+// space).
+func runsInto(text string) func(span [2]int, claimed [][2]int) bool {
+	return func(span [2]int, claimed [][2]int) bool {
+		next := -1
+		if span[1] < len(text) && text[span[1]] == ' ' {
+			next = span[1] + 1
+		}
+		for _, c := range claimed {
+			if (span[0] < c[1] && c[0] < span[1]) || c[0] == next {
+				return true
+			}
+		}
+		return false
+	}
 }
 
 // CategoryAliases maps each category canonical to the title aliases that resolve to it (the inverse of the alias table); SeniorityAliases does the same for grades. Exposed so the web role picker can search roles by shorthand ("sre"/"sysadmin"/"sr").

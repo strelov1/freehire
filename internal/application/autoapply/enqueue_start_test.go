@@ -130,7 +130,7 @@ func newStart() *startFixture {
 
 func (f *startFixture) start(t *testing.T) error {
 	t.Helper()
-	return f.e.Start(context.Background(), 7, "acme-1")
+	return f.e.Start(context.Background(), 7, "acme-1", false)
 }
 
 // nothingHappened fails the test when a refused or failed start charged, wrote or published.
@@ -275,6 +275,8 @@ func TestStart_WhenTheInsertLoses_TheExistingEntryDecides(t *testing.T) {
 		{"submit uncertain", db.GetAutoApplyQueueEntryForJobRow{FailedAt: at, SubmitUncertainAt: at}, RefusalSubmitUncertain},
 		{"dead-lettered", db.GetAutoApplyQueueEntryForJobRow{FailedAt: at}, RefusalStuck},
 		{"parked", db.GetAutoApplyQueueEntryForJobRow{BlockedAt: at}, RefusalStuck},
+		{"no tailored CV", db.GetAutoApplyQueueEntryForJobRow{TailorFailedAt: at}, RefusalStuck},
+		{"no answer preview", db.GetAutoApplyQueueEntryForJobRow{PreviewFailedAt: at}, RefusalStuck},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newStart()

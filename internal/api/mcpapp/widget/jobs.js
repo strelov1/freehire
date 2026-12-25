@@ -276,7 +276,14 @@
     if (hostCapabilities.serverTools && typeof job.slug === "string" && job.slug.trim()) {
       actions.append(accountActions(job));
     }
-    if (job.source) actions.append(el("span", "source", "via " + job.source));
+    const sourcePage = safeURL(job.source_url);
+    if (job.source === "cerulean" && sourcePage) {
+      const credit = link("via Cerulean", sourcePage, false);
+      credit.className = "source";
+      actions.append(credit);
+    } else if (job.source) {
+      actions.append(el("span", "source", "via " + job.source));
+    }
     body.append(actions);
     // Updating only the strip preserves focused controls and the save live region.
     const matchSlot = el("div");

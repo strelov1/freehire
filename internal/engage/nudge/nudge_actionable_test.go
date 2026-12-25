@@ -53,6 +53,50 @@ func TestDeliver_FollowUp_CancelsWhenNoLongerSilent(t *testing.T) {
 	}
 }
 
+// The pre-send re-check must honour the same unconfirmed-reply guard as MATCH:
+// a follow-up matched while silent is cancelled once a reply sits unconfirmed.
+func TestDeliver_FollowUp_CancelsWhenReplyUnconfirmed(t *testing.T) {
+	chat := int64(555)
+	row := deliveryRow(KindFollowUp, "applied", 25, true, true, []string{"telegram"}, &chat, "")
+	row.HasPendingSuggestion = true
+	store := &fakeStore{due: []int64{1}, row: row}
+	notifier := &fakeNotifier{}
+	r := newRunner(store, notifier)
+
+	stats, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(notifier.sent) != 0 {
+		t.Errorf("must not send while a reply is unconfirmed, sent %v", notifier.sent)
+	}
+	if len(store.cancelled) != 1 {
+		t.Errorf("must cancel at fire, cancelled = %v", store.cancelled)
+	}
+	if stats.Cancelled != 1 {
+		t.Errorf("stats.Cancelled = %d, want 1", stats.Cancelled)
+	}
+}
+
+// Interview prep is only worth sending while the listing is still open, even
+// though the stage is still interview (settlement skips native-pending rows).
+func TestDeliver_InterviewPrep_CancelsWhenJobClosed(t *testing.T) {
+	chat := int64(555)
+	store := &fakeStore{due: []int64{1}, row: deliveryRow(KindInterviewPrep, "interview", 0, true, false, []string{"telegram"}, &chat, "")}
+	notifier := &fakeNotifier{}
+	r := newRunner(store, notifier)
+
+	if _, err := r.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(notifier.sent) != 0 {
+		t.Errorf("must not send interview prep for a closed job, sent %v", notifier.sent)
+	}
+	if len(store.cancelled) != 1 {
+		t.Errorf("must cancel at fire, cancelled = %v", store.cancelled)
+	}
+}
+
 func TestDeliver_InterviewPrep_DeliversWhileStillInterview(t *testing.T) {
 	chat := int64(555)
 	store := &fakeStore{due: []int64{1}, row: deliveryRow(KindInterviewPrep, "interview", 0, true, true, []string{"telegram"}, &chat, "")}
@@ -157,7 +201,7 @@ func TestDeliver_CancelsWhenJobClosed(t *testing.T) {
 // UntrackJob/UntrackApplicationByID) between MATCH and DELIVER: the LEFT JOIN
 // leaves Stage invalid, same as a row that exists with a NULL stage, but
 // ApplicationExists is false only for the former.
-func untrackedRow(kind string) db.GetNudgeForDeliveryRow {
+func untrackedRow(kind Kind) db.GetNudgeForDeliveryRow {
 	chat := int64(555)
 	row := deliveryRow(kind, "", 25, true, true, []string{"telegram"}, &chat, "")
 	row.ApplicationExists = false
@@ -165,8 +209,8 @@ func untrackedRow(kind string) db.GetNudgeForDeliveryRow {
 }
 
 func TestActionable_FailsClosedWhenApplicationGone(t *testing.T) {
-	for _, kind := range []string{KindFollowUp, KindInterviewPrep, KindJobClosed} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []Kind{KindFollowUp, KindInterviewPrep, KindJobClosed} {
+		t.Run(string(kind), func(t *testing.T) {
 			r := newRunner(&fakeStore{}, &fakeNotifier{})
 			row := untrackedRow(kind)
 			if kind == KindInterviewPrep {
@@ -187,8 +231,8 @@ func TestActionable_FailsClosedWhenApplicationGone(t *testing.T) {
 // so actionable() ignores stage/job-open/application-existence entirely. They answer an
 // attempt the candidate started, so the nudge opt-in does not gate them either.
 func TestActionable_AutoApplyOutcomeKinds_IgnoreEverything(t *testing.T) {
-	for _, kind := range []string{KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []Kind{KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed} {
+		t.Run(string(kind), func(t *testing.T) {
 			r := newRunner(&fakeStore{}, &fakeNotifier{})
 			row := untrackedRow(kind) // no tracked application, job closed — still actionable
 			if !r.actionable(row) {
@@ -205,15 +249,15 @@ func TestActionable_AutoApplyOutcomeKinds_IgnoreEverything(t *testing.T) {
 // An account that never enabled a channel still hears about its auto-apply outcome, by
 // email; every other kind keeps the account's own channels.
 func TestChannelsFor_AutoApplyFallsBackToEmail(t *testing.T) {
-	off := db.GetNudgeForDeliveryRow{Kind: KindAutoApplyBlocked}
+	off := db.GetNudgeForDeliveryRow{Kind: string(KindAutoApplyBlocked)}
 	if got := channelsFor(off); len(got) != 1 || got[0] != "email" {
 		t.Errorf("channelsFor(blocked, no rule) = %v, want [email]", got)
 	}
-	tg := db.GetNudgeForDeliveryRow{Kind: KindAutoApplyBlocked, NotificationsEnabled: true, Channels: []string{"telegram"}}
+	tg := db.GetNudgeForDeliveryRow{Kind: string(KindAutoApplyBlocked), NotificationsEnabled: true, Channels: []string{"telegram"}}
 	if got := channelsFor(tg); len(got) != 1 || got[0] != "telegram" {
 		t.Errorf("channelsFor(blocked, telegram rule) = %v, want [telegram]", got)
 	}
-	if got := channelsFor(db.GetNudgeForDeliveryRow{Kind: KindFollowUp}); len(got) != 0 {
+	if got := channelsFor(db.GetNudgeForDeliveryRow{Kind: string(KindFollowUp)}); len(got) != 0 {
 		t.Errorf("channelsFor(follow-up, no rule) = %v, want none", got)
 	}
 }

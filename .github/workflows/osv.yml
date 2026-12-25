@@ -14,6 +14,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The PR gate scans the base commit too.
+          fetch-depth: 0
       - name: Install OSV-Scanner
         env:
           OSV_VERSION: 2.7.1
@@ -24,5 +26,50 @@ jobs:
           chmod +x /tmp/osv-scanner
       # Explicit lockfiles exclude go.mod: govulncheck owns Go reachability analysis.
       # No secrets or dependency installation; Dependabot receives the same gate.
+      #
+      # The daily run (and a manual one) fails on any known vulnerability: that is the
+      # signal to bump or to add a dated ignore.
       - name: Scan JS dependencies
+        if: github.event_name != 'pull_request'
         run: /tmp/osv-scanner scan source --lockfile=pnpm-lock.yaml --lockfile=web/pnpm-lock.yaml --lockfile=design-system/pnpm-lock.yaml --lockfile=extension/pnpm-lock.yaml
+      # A pull request fails only on vulnerabilities its base does not have. An advisory
+      # published against a dependency main already ships used to fail every open PR at
+      # once, whatever it touched; those are reported here as warnings and left to the
+      # daily run and the PR that bumps the dependency.
+      - name: Scan JS dependencies (new vulnerabilities only)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          lockfiles=(pnpm-lock.yaml web/pnpm-lock.yaml design-system/pnpm-lock.yaml extension/pnpm-lock.yaml)
+          # osv-scanner exits 1 when it finds vulnerabilities; anything else is a failed scan.
+          scan() {
+            local dir=$1 out=$2 args=() code=0
+            for f in "${lockfiles[@]}"; do [[ -f "$dir/$f" ]] && args+=("--lockfile=$dir/$f"); done
+            /tmp/osv-scanner scan source --format=json "${args[@]}" > "$out" || code=$?
+            if (( code > 1 )); then echo "::error::osv-scanner failed on $dir (exit $code)"; exit "$code"; fi
+          }
+          # One line per package and advisory group, keyed on the lockfile's path inside the
+          # repo, so a version bump that keeps an advisory open is not counted as new.
+          keys() {
+            jq -r --arg root "$1/" '.results[]? | (.source.path | ltrimstr($root)) as $lock
+              | .packages[] | "\($lock) \(.package.name) \(.groups[].ids | sort | join(","))"' "$2" | sort -u
+          }
+          git worktree add --detach /tmp/base "$BASE_SHA" >/dev/null
+          scan "$PWD" /tmp/head.json
+          scan /tmp/base /tmp/base.json
+          keys "$PWD" /tmp/head.json > /tmp/head.keys
+          keys /tmp/base /tmp/base.json > /tmp/base.keys
+          comm -12 /tmp/head.keys /tmp/base.keys | while read -r lock pkg ids; do
+            echo "::warning file=$lock::$pkg has $ids on main as well (not introduced by this PR)"
+          done
+          comm -23 /tmp/head.keys /tmp/base.keys > /tmp/new.keys
+          if [[ -s /tmp/new.keys ]]; then
+            while read -r lock pkg ids; do
+              echo "::error file=$lock::$pkg: $ids (introduced by this PR)"
+            done < /tmp/new.keys
+            /tmp/osv-scanner scan source "${lockfiles[@]/#/--lockfile=}" || true
+            exit 1
+          fi
+          echo "No vulnerability introduced by this PR."

@@ -29,10 +29,13 @@ type statsHandlers struct {
 
 	// pool backs the site-status database check (IngestStatus), a live pool.Ping like /health.
 	pool *pgxpool.Pool
+
+	// health serves the provider health rollup behind /sources and /status. A nil one queries live.
+	health *providerHealthCache
 }
 
 func newStatsHandlers(queries *db.Queries, c cache.Cache, pool *pgxpool.Pool) *statsHandlers {
-	return &statsHandlers{queries: queries, cache: c, estimator: queries, pool: pool}
+	return &statsHandlers{queries: queries, cache: c, estimator: queries, pool: pool, health: newProviderHealthCache(queries)}
 }
 
 // register mounts the stats and insights reads. optionalAuth attaches the caller when

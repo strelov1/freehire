@@ -24,6 +24,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/llm"
 	"github.com/strelov1/freehire/internal/platform/tokencrypt"
 	"github.com/strelov1/freehire/internal/search/embedprogress"
+	"github.com/strelov1/freehire/internal/search/feed"
 	"github.com/strelov1/freehire/internal/search/search"
 	"github.com/strelov1/freehire/internal/search/suggest"
 )
@@ -51,7 +52,9 @@ type Config struct {
 	OAuthRegistry           *oauth.Registry
 	AuthV2Enabled           bool
 	// MeFeedEnabled registers GET /me/feed; off, the route does not exist.
-	MeFeedEnabled       bool
+	MeFeedEnabled bool
+	// FeedIndexSnapshot holds the latest confirmed search index cutoff for a new feed.
+	FeedIndexSnapshot   *feed.IndexSnapshot
 	MobileAuthCallbacks map[string]string
 	RecentAuthTTL       time.Duration
 	AppleNative         *appleauth.Client

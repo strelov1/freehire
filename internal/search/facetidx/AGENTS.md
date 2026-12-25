@@ -27,6 +27,15 @@ that calls it is `internal/search/search/route.go`, and full rebuilds come from 
   below 65536 values). Forward arrays exist only for facets with at least 64 values, or 16 when
   multi-valued.
 
+- **Each top-level filter element is evaluated once per generation** (`evalcache.go`). The
+  API asks for a page as one total plus one call per facet, at once, each under the page
+  filter minus one group, so the same groups (a 50-skill OR, a `posted_ts` range) arrive ~26
+  times in parallel; evaluating each copy was what pushed pages past the API's facetd timeout
+  on production. Concurrent callers of one element wait for a single evaluation. Cached
+  bitmaps are shared: nothing may modify a bitmap the evaluator returns. A batch's generation
+  starts with an empty cache (`apply`, `Replace`, snapshot load); the forward-array refresh
+  keeps it, since its answers are the same. 256 MB per generation, cleared when full.
+
 ## Meilisearch rules this copies (pinned by `parity_integration_test.go`, 1,103 queries)
 
 - `F != x` matches every document whose F is not x, those WITHOUT F included; but when no
@@ -51,9 +60,11 @@ that calls it is `internal/search/search/route.go`, and full rebuilds come from 
 ## Writes, generations, snapshots
 
 - **`Batch`** (`write.go`): `Upserts` (full document JSON, a full replace), `Close`, `Duplicate`,
-  `Delete` (job ids). Applied in that order; unknown ids are ignored; idempotent. An upsert
-  sets the closed and duplicate marks from the document, so a reopened job is reopened. A
-  batch with an undecodable document fails whole, before anything is built.
+  `Delete` (job ids), `Assign` (one value of a string attribute for every document a filter
+  matches, closed and duplicate ones included). Applied in that order; unknown ids are ignored;
+  idempotent. An upsert sets the closed and duplicate marks from the document, so a reopened
+  job is reopened. A batch with an undecodable document, or an assignment whose attribute or
+  filter the index does not know, fails whole.
 - **`Store`** holds an `atomic.Pointer[Index]`: `Current()` is lock-free, `Apply` and
   `Replace` are serialised by a mutex. `Apply` clones only what the batch touches: marks,
   `live`, the fields it writes (their four per-field bitmaps, the value bitmaps whose
@@ -109,5 +120,6 @@ that calls it is `internal/search/search/route.go`, and full rebuilds come from 
 
 ## Not here yet
 Range filters build a bitmap from the sorted column, so a bound that
-selects most of a multi-valued column costs a pass over it; a bucketed index is the seam if it
-shows in shadow traffic.
+selects most of a multi-valued column costs a pass over it. The evaluation cache makes that
+once per generation instead of once per call; a bucketed index is the seam if the first call
+of a generation still shows.

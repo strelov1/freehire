@@ -1,0 +1,72 @@
+<source>
+  <publisher>Freehire.me CPA USD</publisher>
+  <publisherurl>https://freehire.me/</publisherurl>
+  <job>
+    <date><![CDATA[2026-12-03 17:35:43.000 UTC]]></date>
+    <advertiser><![CDATA[Example Co]]></advertiser>
+    <country><![CDATA[US]]></country>
+    <city><![CDATA[Atlanta]]></city>
+    <referencenumber><![CDATA[00000000-0000-4000-8000-000000000001]]></referencenumber>
+    <description><![CDATA[<p>Finance & Accounting Specialist (QuickBooks) — short test description.</p>]]></description>
+    <title><![CDATA[Finance & Accounting Specialist (QuickBooks)]]></title>
+    <type><![CDATA[]]></type>
+    <url><![CDATA[https://tracking.example.com/v2/job?jx=test001&jz=campaign1]]></url>
+    <cpa><![CDATA[USD 5.00]]></cpa>
+    <postalcode><![CDATA[]]></postalcode>
+    <cpc><![CDATA[]]></cpc>
+    <company><![CDATA[Example Co]]></company>
+    <state><![CDATA[Georgia]]></state>
+    <category><![CDATA[Finance & Accounting]]></category>
+  </job>
+  <job>
+    <date><![CDATA[2026-12-03 17:35:43.000 UTC]]></date>
+    <advertiser><![CDATA[Example Co]]></advertiser>
+    <country><![CDATA[US]]></country>
+    <city><![CDATA[Atlanta]]></city>
+    <referencenumber><![CDATA[00000000-0000-4000-8000-000000000001-expVer-1104]]></referencenumber>
+    <description><![CDATA[<p>Finance & Accounting Specialist (QuickBooks) — short test description.</p>]]></description>
+    <title><![CDATA[Finance & Accounting Specialist (QuickBooks)]]></title>
+    <type><![CDATA[]]></type>
+    <url><![CDATA[https://tracking.example.com/v2/job?jx=test002&jz=campaign1]]></url>
+    <cpa><![CDATA[USD 5.00]]></cpa>
+    <postalcode><![CDATA[]]></postalcode>
+    <cpc><![CDATA[]]></cpc>
+    <company><![CDATA[Example Co]]></company>
+    <state><![CDATA[Georgia]]></state>
+    <category><![CDATA[Finance & Accounting]]></category>
+  </job>
+  <job>
+    <date><![CDATA[2026-12-03 17:35:43.000 UTC]]></date>
+    <advertiser><![CDATA[Example Co]]></advertiser>
+    <country><![CDATA[United States]]></country>
+    <city><![CDATA[Mesa]]></city>
+    <referencenumber><![CDATA[00000000-0000-4000-8000-000000000001-expVer-1004]]></referencenumber>
+    <description><![CDATA[<p>Finance & Accounting Specialist (QuickBooks) — short test description.</p>]]></description>
+    <title><![CDATA[Finance & Accounting Specialist (QuickBooks)]]></title>
+    <type><![CDATA[]]></type>
+    <url><![CDATA[https://tracking.example.com/v2/job?jx=test003&jz=campaign1]]></url>
+    <cpa><![CDATA[USD 5.00]]></cpa>
+    <postalcode><![CDATA[]]></postalcode>
+    <cpc><![CDATA[]]></cpc>
+    <company><![CDATA[Example Co]]></company>
+    <state><![CDATA[Arizona]]></state>
+    <category><![CDATA[Finance & Accounting]]></category>
+  </job>
+  <job>
+    <date><![CDATA[2026-12-03 17:35:43.000 UTC]]></date>
+    <advertiser><![CDATA[Example Co]]></advertiser>
+    <country><![CDATA[US]]></country>
+    <city><![CDATA[Atlanta]]></city>
+    <referencenumber><![CDATA[00000000-0000-4000-8000-000000000001-expVer-14]]></referencenumber>
+    <description><![CDATA[<p>Finance Administrator (Remote) — short test description.</p>]]></description>
+    <title><![CDATA[Finance Administrator (Remote)]]></title>
+    <type><![CDATA[]]></type>
+    <url><![CDATA[https://tracking.example.com/v2/job?jx=test004&jz=campaign1]]></url>
+    <cpa><![CDATA[USD 5.00]]></cpa>
+    <postalcode><![CDATA[]]></postalcode>
+    <cpc><![CDATA[]]></cpc>
+    <company><![CDATA[Example Co]]></company>
+    <state><![CDATA[Georgia]]></state>
+    <category><![CDATA[Finance & Accounting]]></category>
+  </job>
+</source>

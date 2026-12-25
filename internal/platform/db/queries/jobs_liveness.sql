@@ -66,9 +66,27 @@ SELECT count(*) FROM closed;
 -- statement above does.
 --
 -- last_seen_at is job_activity's; locking and freshness recheck: see CloseUnseenJobs.
-WITH cand AS (
+--
+-- Split into hit and cand like CloseUnseenJobsForBoards, and for the same reason: a locking scan
+-- cannot be index-only. As one locking scan the planner ANDed a bitmap of every row of these
+-- sources (closed ones included) with one of every aged open posting (millions), the bitmap went
+-- lossy, and each run re-read ~8 GB of jobs heap on prod. hit, with no lock, walks only these
+-- sources' open rows index-only on jobs_source_id_open_cover_idx (migration 0338) and keeps the
+-- ones the crawl stopped listing; MATERIALIZED keeps the planner from folding it back. cand reads
+-- and locks just those rows, applies the age rule (posted_at is not in the index) and repeats
+-- every predicate so the lock's recheck of the latest row version still decides. Keep hit's jobs
+-- filter on indexed columns, or every open row of these sources goes back to the heap.
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = ANY(sqlc.arg(sources)::text[])
+      AND a.last_seen_at < sqlc.arg(seen_cutoff)
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = ANY(sqlc.arg(sources)::text[])
@@ -98,8 +116,10 @@ SELECT count(*) FROM closed;
 -- ATS provider set from the sources registry; <> ALL excludes them, so a new adapter
 -- never silently becomes a probe target. Closed jobs are skipped (already not open), and
 -- so is a posting with no outside page (an employer vacancy taking applications on
--- freehire): there is nothing to request, and its employer closes it.
-SELECT j.id, j.source, j.url, j.public_slug, COALESCE(a.liveness_strikes, 0)::integer AS liveness_strikes
+-- freehire): there is nothing to request, and its employer closes it. last_seen_at rides along
+-- for the paced passes' read order (cmd/liveness/paced.go); NULL when no activity row exists.
+SELECT j.id, j.source, j.url, j.public_slug, a.last_seen_at, a.liveness_probed_at,
+       COALESCE(a.liveness_strikes, 0)::integer AS liveness_strikes
 FROM jobs j
 LEFT JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
@@ -117,7 +137,7 @@ WHERE j.closed_at IS NULL
 -- evidence the sweep is structurally unable to reach them, not a race with it.
 -- external_id rides along for sources verified by a per-posting API keyed on it rather
 -- than by fetching the stored url (echojobs: see cmd/liveness/echojobs.go).
-SELECT j.id, j.source, j.url, j.external_id, j.public_slug, a.liveness_strikes
+SELECT j.id, j.source, j.url, j.external_id, j.public_slug, a.last_seen_at, a.liveness_probed_at, a.liveness_strikes
 FROM jobs j
 JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
@@ -131,9 +151,9 @@ WHERE j.closed_at IS NULL
 -- strands a posting whose company left every role slice the crawl reads, out of the sweep's
 -- reach. The source's own page settles both, and that worker reads it.
 --
--- ORDER BY random() rather than by age because most adzuna probes end on a challenge page and
--- leave the row untouched: a fixed order would hand the same unanswered rows to every
--- bounded run and never reach the rest. Sampling reaches every row with nothing to store.
+-- ORDER BY random() rather than by age because a live or unanswered probe leaves the row
+-- untouched: a fixed order would hand the same rows to every bounded run and never reach the
+-- rest. Sampling reaches every row with nothing to store.
 SELECT j.id, j.external_id, j.url, j.public_slug, a.liveness_strikes
 FROM jobs j
 JOIN job_activity a ON a.job_id = j.id
@@ -142,6 +162,25 @@ WHERE j.closed_at IS NULL
   AND j.source = sqlc.arg(source)
   AND a.last_seen_at < sqlc.arg(cutoff)
 ORDER BY random()
+LIMIT sqlc.arg(max_rows);
+
+-- name: ListClosedJobsByReason :many
+-- One source's public postings closed for one reason, newest id first, for a repair that asks the
+-- source about each again (cmd/adzuna-liveness -reopen). A blocked company's posting is left out:
+-- it stays closed whatever its page says. The id bounds keep a page a range scan of
+-- (source, id) even once the matches run out.
+SELECT j.id, j.external_id, j.url, j.public_slug
+FROM jobs j
+WHERE j.source = sqlc.arg(source)
+  AND j.id >= sqlc.arg(from_id) AND j.id < sqlc.arg(before_id)
+  AND j.closed_at IS NOT NULL
+  AND j.closed_reason = sqlc.arg(closed_reason)
+  AND NOT j.is_private
+  AND NOT EXISTS (
+      SELECT 1 FROM ingest_company_blocklist b
+      WHERE b.company_slug = j.company_slug AND (b.source IS NULL OR b.source = j.source)
+  )
+ORDER BY j.id DESC
 LIMIT sqlc.arg(max_rows);
 
 -- name: MarkLivenessExpired :one
@@ -199,6 +238,13 @@ FROM bumped b
 WHERE jobs.id = b.job_id
 RETURNING jobs.id, b.strikes AS liveness_strikes, jobs.closed_at;
 
+-- name: TouchLivenessProbes :exec
+-- Probe memory for the paced passes' read order: one UPDATE for every posting a pass
+-- actually probed this run (Live, Uncertain or Expired; a refused probe does not count).
+UPDATE job_activity
+SET liveness_probed_at = now()
+WHERE job_id = ANY(sqlc.arg(job_ids)::bigint[]);
+
 -- name: ResetLivenessStrikes :exec
 -- A healthy (not-expired) probe clears any accumulated strikes, so only CONSECUTIVE
 -- expired probes can close a job. Guarded to the non-zero case so probing an
@@ -207,3 +253,158 @@ RETURNING jobs.id, b.strikes AS liveness_strikes, jobs.closed_at;
 UPDATE job_activity
 SET liveness_strikes = 0
 WHERE job_id = sqlc.arg(id) AND liveness_strikes <> 0;
+
+-- name: RequestLivenessProbe :exec
+-- Queues one job for a liveness probe when a visitor opens it. A pending request is never
+-- rewritten (no write per page view), and a probed one is re-armed only after 6 hours, so a
+-- popular posting costs at most four probes a day. The caller owns eligibility. The NOT EXISTS
+-- guard keeps a view of a pending or recent job from touching (locking, WAL-logging) its row;
+-- the conflict clause only decides the rare race and the re-arm.
+INSERT INTO liveness_probe_requests (job_id)
+SELECT @job_id::bigint
+WHERE NOT EXISTS (
+    SELECT 1 FROM liveness_probe_requests
+    WHERE job_id = @job_id
+      AND (probed_at IS NULL OR probed_at >= now() - interval '6 hours')
+)
+ON CONFLICT (job_id) DO UPDATE
+SET requested_at = now(), claimed_at = NULL, probed_at = NULL
+WHERE liveness_probe_requests.probed_at IS NOT NULL
+  AND liveness_probe_requests.probed_at < now() - interval '6 hours';
+
+
+-- name: ClaimLivenessProbeRequests :many
+-- Leases the oldest pending requests to one `liveness -requested` run for an hour and returns
+-- their job ids. The lease, not probed_at, marks the claim: a run that dies or returns before it
+-- probes leaves rows an hour later's run retakes. SKIP LOCKED keeps two claimers apart.
+UPDATE liveness_probe_requests
+SET claimed_at = now()
+WHERE job_id IN (
+    SELECT r.job_id
+    FROM liveness_probe_requests r
+    WHERE r.probed_at IS NULL
+      AND (r.claimed_at IS NULL OR r.claimed_at < now() - interval '1 hour')
+    ORDER BY r.requested_at
+    LIMIT @lim
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING job_id;
+
+-- name: FinishLivenessProbeRequests :exec
+-- Ends a -requested run's lease on every job it claimed. The jobs it judged (probed, or dropped
+-- as ineligible) are marked probed, which starts the 6-hour cooldown; the ones a pass never
+-- reached (`unreached`: cut by its per-run cap, or after a refusal) go straight back to pending.
+UPDATE liveness_probe_requests
+SET claimed_at = NULL,
+    probed_at = CASE WHEN job_id = ANY(@unreached::bigint[]) THEN NULL ELSE now() END
+WHERE job_id = ANY(@claimed::bigint[]);
+
+-- name: SelectOpenUnsignalledPostings :many
+-- The unsignalled sources' open postings (id, url), for a caller that resolves each url to
+-- another source's stored identity offline and looks THAT row up by key (see
+-- CloseRelayedPostingsOfClosedTwin). Ids only, not rows to close: the close re-reads every
+-- row under its lock. ANY() fails CLOSED on an empty list.
+SELECT j.id, j.url
+FROM jobs j
+WHERE j.closed_at IS NULL
+  AND NOT j.is_private
+  AND j.source = ANY(sqlc.arg(sources)::text[]);
+
+-- name: LockRelayedPostingsOfClosedTwin :many
+-- The FIRST statement of the twin close, in the same transaction as the close. It finds each
+-- relay's native twin by its dedup key (source, external_id) — one index lookup per spec on
+-- jobs_source_extid_seen_cover_idx, never a normalize_job_url over closed rows, which has no
+-- index (0291 dropped it on purpose) and would scan the table once per run — and returns the
+-- ids of relays whose twin is closed on EVIDENCE, with their jobs tuples locked FOR NO KEY
+-- UPDATE in id order.
+--
+-- Only the evidence closers count as a twin's verdict — never 'expired', 'ats_covered',
+-- 'native_source_pending' or this statement's own 'twin_closed', which are our guesses or
+-- catalogue decisions rather than the market saying the vacancy is gone; a relay must not
+-- chain onto another relay's close. A twin still OPEN proves nothing either way.
+--
+-- One entry per relay, spelled "<relay id>|<twin source>|<twin external id>|<relay url>":
+-- sqlc's analyzer rejects a multi-array unnest, and one text[] keeps the statement free of
+-- composite types. The url is the REST of the entry after the third separator, so a url
+-- carrying a '|' of its own is read whole. An empty list selects and locks nothing.
+--
+-- The twin is a row of ANOTHER source than the relay's, found by its key: two vacancies from
+-- one Telegram post share one url, and a sibling relay closed as moderated or probe_expired
+-- must not close the other as twin_closed — a relay never chains onto another relay's close.
+--
+-- The relay's url is rechecked under its lock against the url the spec was resolved from:
+-- the resolution ran in an earlier statement, and a concurrent re-extraction of the post may
+-- have rewritten jobs.url since (to a t.me link for several vacancies, say). A row whose url
+-- no longer names the closed twin is left alone.
+WITH closed_twins AS MATERIALIZED (
+    SELECT DISTINCT r.relay_id, r.relay_url, t.id AS twin_id
+    FROM unnest(sqlc.arg(relays)::text[]) AS s(spec),
+    LATERAL (SELECT split_part(s.spec, '|', 1)::bigint AS relay_id,
+                    split_part(s.spec, '|', 2) AS twin_source,
+                    split_part(s.spec, '|', 3) AS twin_external_id,
+                    regexp_replace(s.spec, '^[^|]*\|[^|]*\|[^|]*\|', '') AS relay_url) AS r
+    JOIN jobs relay ON relay.id = r.relay_id
+    JOIN jobs t ON t.source = r.twin_source AND t.external_id = r.twin_external_id
+    WHERE t.closed_at IS NOT NULL
+      AND t.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
+      AND t.source <> relay.source
+)
+SELECT j.id AS relay_id, c.twin_id
+FROM jobs j
+JOIN closed_twins c ON c.relay_id = j.id
+WHERE j.closed_at IS NULL
+  AND NOT j.is_private
+  AND normalize_job_url(j.url) = normalize_job_url(c.relay_url)
+ORDER BY j.id
+FOR NO KEY UPDATE OF j;
+
+-- name: CloseRelayedPostingsOfClosedTwin :one
+-- Closes relay rows — ids as LockRelayedPostingsOfClosedTwin returned them, in the SAME
+-- transaction — whose native row for the same posting was closed by evidence. The twin was
+-- found by its dedup key (source, external_id), which the caller resolved from the relay's url
+-- offline; see LockRelayedPostingsOfClosedTwin for the key, the twin rule and the locks.
+--
+-- A relay row is one from an unsignalled source (telegram): no crawl re-visits it, so nothing
+-- would ever stop listing it, and its stored url is the vacancy's own page on an ATS a probe
+-- cannot read (an SPA shell). The same vacancy is usually also stored under its native source,
+-- from the employer's board, and the ordinary unseen sweep closes THAT row correctly; before
+-- this the two were unlinked, so the relay outlived the vacancy until the 45-day age guess
+-- reached it.
+--
+-- Only the EVIDENCE closers count as a twin's verdict — never 'expired', 'ats_covered',
+-- 'native_source_pending' or this statement's own 'twin_closed', which are our guesses or
+-- catalogue decisions rather than the market saying the vacancy is gone; a relay must not
+-- chain onto another relay's close. A twin still OPEN proves nothing either way, so the relay
+-- is left to its own closers (the age rule stays its backstop).
+--
+-- This is the SECOND statement: jobs were locked first (the global lock order), the activity
+-- row second, here. Recheck the native twin in this statement's snapshot, so a twin
+-- that reopened after the relay was locked cannot close its relay. Never reopens.
+--
+-- The removal enqueue rides the statement for the reason CloseUnseenJobs gives.
+-- :one rather than :execrows because the CTE moves the row count out of the command tag.
+WITH cand AS (
+    SELECT j.id
+    FROM unnest(sqlc.arg(relay_ids)::bigint[]) WITH ORDINALITY AS u(id, idx)
+    JOIN job_activity a ON a.job_id = u.id
+    JOIN jobs j ON j.id = u.id
+    JOIN jobs twin ON twin.id = (sqlc.arg(twin_ids)::bigint[])[u.idx::integer]
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND twin.closed_at IS NOT NULL
+      AND twin.closed_reason IN ('unseen', 'feed_removed', 'probe_expired', 'employer_closed', 'moderated')
+    ORDER BY j.id
+    FOR NO KEY UPDATE OF a
+), closed AS (
+    UPDATE jobs j
+    SET closed_at     = now(),
+        closed_reason = 'twin_closed',
+        updated_at    = now()
+    FROM cand c
+    WHERE j.id = c.id AND j.closed_at IS NULL
+    RETURNING j.id
+), queued AS (
+    INSERT INTO search_delete_outbox (job_id)
+    SELECT id FROM closed
+    ON CONFLICT (job_id) DO NOTHING
+)
+SELECT count(*) FROM closed;

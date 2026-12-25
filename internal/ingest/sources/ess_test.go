@@ -369,3 +369,9 @@ func TestESSSalary(t *testing.T) {
 		}
 	}
 }
+
+func TestESSIsAFullCatalog(t *testing.T) {
+	if !isFullCatalog(NewESS(nil)) {
+		t.Error("ess is not registered as a fullCatalog source")
+	}
+}

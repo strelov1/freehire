@@ -59,7 +59,7 @@ func (h *assistantHandlers) meterTurn(c *fiber.Ctx, sess assistant.Session) (tur
 	}
 	// The turn about to be recorded is the next one; charging under that number lets the retry below land
 	// on the same reference and consume nothing further.
-	return h.chargeTurn(c, sess, turns+1, true)
+	return h.chargeTurn(c, sess, turns+1, true, h.consumeAssistant(c, sess.UserID))
 }
 
 // meterRetry is meterTurn for a resumed turn: the message already exists, so the turn paid for is the
@@ -67,6 +67,8 @@ func (h *assistantHandlers) meterTurn(c *fiber.Ctx, sess assistant.Session) (tur
 func (h *assistantHandlers) meterRetry(c *fiber.Ctx, sess assistant.Session) (turnCharge, bool, error) {
 	turns, ok := h.sessionTurns(c, sess)
 	if !ok || turns == 0 {
+		// Nothing was counted, so there is nothing a retry could owe or draw on: a turn whose only
+		// input is a status note (an apply conversation's first) is unmetered and so is resuming it.
 		return turnCharge{}, false, nil
 	}
 	if sess.Preset == assistant.PresetTailor {
@@ -74,7 +76,7 @@ func (h *assistantHandlers) meterRetry(c *fiber.Ctx, sess assistant.Session) (tu
 		// against a count that includes that message would refuse the very turn the ceiling admitted.
 		return turnCharge{}, false, nil
 	}
-	return h.chargeTurn(c, sess, turns, false)
+	return h.chargeTurn(c, sess, turns, false, h.consumeAssistant(c, sess.UserID))
 }
 
 // sessionTurns is how many turns the session has run, and whether metering can proceed. No meter or an
@@ -91,6 +93,13 @@ func (h *assistantHandlers) sessionTurns(c *fiber.Ctx, sess assistant.Session) (
 	return int(turns), true
 }
 
+// consumeAssistant reserves one assistant allowance for the caller under a reference.
+func (h *assistantHandlers) consumeAssistant(c *fiber.Ctx, userID int64) func(string) (plan.Decision, error) {
+	return func(ref string) (plan.Decision, error) {
+		return h.plans.Consume(c.Context(), userID, plan.FeatureAssistant, ref)
+	}
+}
+
 // chargeTurn takes one assistant allowance for turn number n of this session. The number makes a retry
 // idempotent: a resumed turn appends no second user message, so it charges under the original reference.
 // fresh says this request brings a NEW message. n is read from the persisted count, and a running or
@@ -99,10 +108,9 @@ func (h *assistantHandlers) sessionTurns(c *fiber.Ctx, sess assistant.Session) (
 // reference is taken (reserveTurnRef); a resume must not.
 // A charge handle comes back ONLY when this request really took an allowance. Consume also answers yes
 // for a reference already paid for, and a handle then would arm a release over somebody else's charge.
-func (h *assistantHandlers) chargeTurn(c *fiber.Ctx, sess assistant.Session, n int, fresh bool) (turnCharge, bool, error) {
-	consume := func(ref string) (plan.Decision, error) {
-		return h.plans.Consume(c.Context(), sess.UserID, plan.FeatureAssistant, ref)
-	}
+//
+// consume is a parameter so the reference rule can be tested against a ledger that is a map.
+func (h *assistantHandlers) chargeTurn(c *fiber.Ctx, sess assistant.Session, n int, fresh bool, consume func(string) (plan.Decision, error)) (turnCharge, bool, error) {
 	var (
 		ref string
 		d   plan.Decision
@@ -116,6 +124,9 @@ func (h *assistantHandlers) chargeTurn(c *fiber.Ctx, sess assistant.Session, n i
 	}
 	switch {
 	case err == nil && d.Charge == 0 && fresh:
+		// Every reference a new message may take is already held: a running or queued turn
+		// reserved it before appending its message, and letting this one run would spend
+		// nothing and answer for free.
 		return turnCharge{}, true, fiber.NewError(fiber.StatusConflict, errTurnQueueFull.Error())
 	case err == nil && d.Charge == 0:
 		return turnCharge{}, false, nil // already paid for — this request owes nothing back

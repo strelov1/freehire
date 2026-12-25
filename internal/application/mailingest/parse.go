@@ -47,7 +47,7 @@ func Parse(raw []byte) (Parsed, error) {
 
 	p := Parsed{
 		MessageID:          trimAngles(env.GetHeader("Message-ID")),
-		SystemNotification: mailmeta.IsDigest(env.GetHeader(mailmeta.NotificationHeader), env.GetHeader("Auto-Submitted")),
+		SystemNotification: mailmeta.IsOwnNotification(env.GetHeader(mailmeta.NotificationHeader), env.GetHeader("Auto-Submitted")),
 		AutoSubmitted:      env.GetHeader("Auto-Submitted"),
 		Subject:            env.GetHeader("Subject"),
 		TextBody:           env.Text,

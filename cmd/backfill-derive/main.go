@@ -19,8 +19,10 @@
 // Preserved when already set: work_mode (jobderive keeps an existing, possibly adapter-structured
 // value over the parsed-location hint) and employment_type (jobderive.RetainEmploymentType),
 // except a stored part_time whose only textual evidence is a pay-policy sentence ("salaries for
-// part-time roles will be pro-rated"): that is the false positive, and keeping it would freeze
-// the mislabel. An ATS part_time whose description never says the words is kept.
+// part-time roles will be pro-rated") and a stored internship whose only textual evidence is a
+// German non-role trainee word ("intern aufzusteigen", an experience-phrase Praktika mention):
+// those are the false positives, and keeping them would freeze the mislabel. An ATS value whose
+// description never says the words is kept.
 // Other structured-source facets are NOT preserved: an adapter that emits a grade, category,
 // skills or required experience directly (e.g. getmatch) supplies them only at ingest, and this
 // command overwrites seniority/category/skills/experience_years_min with the dictionary's,

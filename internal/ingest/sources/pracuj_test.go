@@ -227,6 +227,25 @@ func TestPracujBoundsNewPostingsNewestFirst(t *testing.T) {
 	}
 }
 
+func TestPracujReadOrderPutsTheITSliceFirst(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC) }
+	ps := []pracujPosting{
+		{GroupID: "other-new", publishedAt: day(18)},
+		{GroupID: "it-old", tech: true, publishedAt: day(2)},
+		{GroupID: "other-old", publishedAt: day(1)},
+		{GroupID: "it-new", tech: true, publishedAt: day(17)},
+	}
+	pracujReadOrder(ps)
+	var got []string
+	for _, p := range ps {
+		got = append(got, p.GroupID)
+	}
+	want := "it-new it-old other-new other-old"
+	if strings.Join(got, " ") != want {
+		t.Errorf("order = %v, want %s", got, want)
+	}
+}
+
 func TestPracujDeduplicatesAcrossSlicesKeepingTheTechSignal(t *testing.T) {
 	f := &pracujFake{}
 	postings, err := newTestPracuj(f).list(context.Background())

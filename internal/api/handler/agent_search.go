@@ -43,7 +43,7 @@ func (h *searchHandlers) AgentSearchJobs(ctx context.Context, _ apigen.AgentSear
 	views := make([]jobview.Job, len(res.Hits))
 	for i, hit := range res.Hits {
 		hit.Description = formatDescription(hit.Description, format)
-		views[i] = hit.Job
+		views[i] = jobViewFromHit(hit)
 	}
 	hideOrigins(ctx, views)
 

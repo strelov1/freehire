@@ -11,7 +11,7 @@
 <!-- rumdl-disable-next-line MD001 -->
 ### Every tech job, straight from the source — for you and your agent.
 
-**5M+ live postings pulled directly from company career pages — no recruiters, no reposts, no dead links. Fully open source.**
+**Millions of live postings pulled directly from company career pages: no recruiters, no reposts, no dead links. Fully open source.**
 
 [**Try it live →**](https://freehire.me/?utm_source=github&utm_medium=readme&utm_campaign=hero) · [Features](docs/features.md) · [Architecture](docs/architecture.md) · [Sources](#sources) · [API](#api) · [Add a source](#adding-a-source) · [Contributing](CONTRIBUTING.md)
 
@@ -39,17 +39,20 @@
 </a>
 <a href="https://trendshift.io/repositories/55060?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-55060" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/55060" alt="strelov1%2Ffreehire | Trendshift" width="250" height="55"/></a>
 
-<a href="https://datacircle.dev/best-full-job-posting-api"><img src="docs/assets/readme-datacircle.svg" alt="Freehire ranked #1 for job postings APIs by Datacircle in November 2026" width="250" height="54"></a>
+<!-- Datacircle's ranking and our sponsor, side by side. Byteful's link is their own,
+     UTM tags included, as they asked for it. -->
+<a href="https://datacircle.dev/best-full-job-posting-api"><img src="docs/assets/readme-datacircle.svg" alt="Freehire ranked #1 in Datacircle's ranking of the best full job posting APIs, November 2026" width="250" height="54"></a>
+<a href="https://byteful.com/?utm_source=github&amp;utm_medium=github-sponsor&amp;utm_campaign=freehire_github_sponsorship"><img src="docs/assets/readme-byteful.svg" alt="Sponsored by Byteful: ethical proxies. Code FREEHIRE10 for 10% off residential proxies" width="250" height="54"></a>
 
 <br>
 
-<a href="https://www.linkedin.com/in/istrelov/"><img src="docs/assets/readme-linkedin.svg" alt="Follow Igor Strelov on LinkedIn" width="250" height="54"></a>
+<a href="https://www.linkedin.com/in/istrelov/"><img src="docs/assets/readme-linkedin.svg" alt="Follow Ilya Strelov on LinkedIn" width="250" height="54"></a>
 <a href="https://x.com/strelov1"><img src="docs/assets/readme-x.svg" alt="Follow @strelov1 on X" width="250" height="54"></a>
 <a href="https://discord.gg/79cgB9RRfx"><img src="docs/assets/readme-discord.svg" alt="Join the Freehire Discord community" width="250" height="54"></a>
 
 <br>
 
-<img src="docs/assets/freehire.gif" alt="freehire — faceted search narrowing 4.9M+ live postings by region, work format, specialization and seniority, each linking straight to the company's own careers page" width="860">
+<img src="docs/assets/freehire.gif" alt="freehire: faceted search narrowing millions of live postings by region, work format, specialization and seniority, each linking straight to the company's own careers page" width="860">
 
 </div>
 
@@ -71,11 +74,11 @@
   workspace on top of the catalogue — see [Beyond the catalogue](#beyond-the-catalogue).
   Use the hosted site, run your own, or build on top.
 
-Aggregating **4.9M+ unique live postings** from **700,000+ companies** across
-**168 ATS platforms**, a long tail of aggregators and direct feeds, and **97
-Telegram channels** — **437 sources** in all, see [Sources](#sources) for the full
-breakdown. Reposts of one job across boards are collapsed, so every figure here is
-what [freehire.me/jobs](https://freehire.me/jobs?utm_source=github&utm_medium=readme&utm_campaign=stats) actually shows.
+Aggregating **millions of unique live postings** from **over a million companies**,
+read from ATS platforms, a long tail of aggregators and direct feeds, and Telegram
+channels. Reposts of one job across boards are collapsed. The live counts are on
+[freehire.me/open](https://freehire.me/open?utm_source=github&utm_medium=readme&utm_campaign=stats),
+and [Sources](#sources) breaks down a dated snapshot.
 
 ## Free and Pro
 
@@ -84,11 +87,11 @@ for good: every posting and every filter, AI search, alerts by email, Telegram a
 push, the application board, the inbox that sorts employer replies, and search from
 ChatGPT, Claude or any agent over MCP.
 
-**Pro — $5/month** adds the AI that does the applying with you:
+**Pro ($9/month)** adds the AI that does the applying with you:
 
 - **CV tailoring for each vacancy**, with a cover letter — it invents nothing
 - **The AI assistant**, unlimited
-- **The browser extension fills application forms** for you
+- **The browser extension's AI agent fills application forms** for you
 - **Auto-apply in the background**, within a daily limit
 
 Cancel any time; not what you expected — email within 14 days for a refund.
@@ -109,7 +112,7 @@ same repository, under the same licence.
 | **Apply** | CV builder with ATS-safe PDF templates, deterministic CV↔vacancy scoring, AI fit analysis, CV tailoring that invents nothing, tracer links, referrals |
 | **Track** | An application board with stages, a mail inbox that links recruiter replies to the application they answer, an append-only event ledger, reminders |
 | **Ask** | An in-process agent with five presets — chat, browse, profile, CV tailoring, interview rehearsal — with no shell and no minted credential |
-| **Build on** | A keyless public API, a [CLI](https://github.com/strelov1/freehire-cli), an [MCP server](https://github.com/strelov1/freehire-mcp) for Claude Desktop and Claude Code, a form-filling browser extension, ChatGPT Actions |
+| **Build on** | A public API that needs no key for personal use, a [CLI](https://github.com/strelov1/freehire-cli), a hosted MCP server at `https://freehire.me/api/v1/mcp` (OAuth sign-in, [setup](https://freehire.me/mcp)) and a [local one](https://github.com/strelov1/freehire-mcp) (`npx -y freehire-mcp`), a form-filling browser extension, ChatGPT Actions |
 
 **[Full feature reference → `docs/features.md`](docs/features.md)** — what each one
 does, where it lives in the tree, and which need an LLM endpoint configured.
@@ -268,31 +271,42 @@ It is the map; the per-package `AGENTS.md` files it links to are the territory.
 
 ## API
 
-The catalogue is served over a public, keyless HTTP API — `GET
-https://freehire.me/api/v1/jobs` needs no credential. All responses use
-`{"data": ...}` (single), `{"data": ..., "meta": {...}}` (lists), or
-`{"error": msg}`; jobs and companies are addressed by their public slug.
+The catalogue is served over a public HTTP API. Search and filter it with
+`GET https://freehire.me/api/v1/jobs/search`; `GET /api/v1/jobs` is a newest-first
+list that ignores filters. Personal and non-commercial use needs no key. Showing or
+storing the postings in a product you offer to others needs an
+[API plan](https://freehire.me/jobs-api?utm_source=github&utm_medium=readme&utm_campaign=api)
+and a key. All responses use `{"data": ...}` (single), `{"data": ..., "meta": {...}}`
+(lists), or `{"error": msg}`; jobs and companies are addressed by their public slug.
 
-**Full reference — every endpoint, its parameters, auth mode and the whole
-search-filter vocabulary: [freehire.me/docs/api](https://freehire.me/docs/api?utm_source=github&utm_medium=readme&utm_campaign=api).**
+```bash
+curl "https://freehire.me/api/v1/jobs/search?work_mode=remote&category=backend&limit=5"
+```
+
+**For scripts and agents, the search part in one short Markdown file:
+[freehire.me/docs/api.md](https://freehire.me/docs/api.md). Full reference, with every
+endpoint, its parameters, auth mode and the whole search-filter vocabulary:
+[freehire.me/docs/api](https://freehire.me/docs/api?utm_source=github&utm_medium=readme&utm_campaign=api).**
 
 ## Sources
 
-Snapshot of 2026-10-30 — **4,785,488 unique open postings** across **701,972
-companies**, from **421 sources**; **400** of them carry a posting today. Counts are
+Snapshot of 2026-12-03 — **8,296,795 unique open postings** across **1,026,809
+companies**, from **486 registered source adapters**, 432 of them in the per-source snapshot;
+**412** carry a posting today, 409 across the three kinds below and 3 manual-import
+feeds. Counts are
 unique open postings: a job reposted on several boards is counted once (the
 per-kind sums below run slightly higher, since a posting two sources carry is
 counted under each). Every source is one of three kinds:
 
 - **ATS platforms** — one adapter per multi-tenant applicant-tracking system,
   each serving many companies (Workday, Greenhouse, Lever, iCIMS…).
-  **160 platforms with postings · 3,827,693 open postings.**
+  **176 platforms with postings · 5,672,182 open postings.**
 - **Aggregators & job boards** — third-party feeds that republish many
-  companies' postings (Adzuna, trudvsem, himalayas, **97 Telegram channels**…).
-  **179 with postings · 937,728 open postings.**
+  companies' postings (Adzuna, francetravail, himalayas, **97 Telegram channels**…).
+  **173 with postings · 2,597,090 open postings.**
 - **Company career sites** — direct single-company feeds crawled from a
   company's own careers page (Amazon, Apple, Google, Yandex, Sber…).
-  **58 feeds with postings · 25,350 open postings.**
+  **60 feeds with postings · 34,151 open postings.**
 
 A source's kind is not configuration but a property of the adapter's own Go type,
 so `internal/ingest/sources` classifies every provider without a network call.

@@ -86,7 +86,8 @@ Three conditions each stop a way of losing an edit:
 
 The inverse is applied to the *current* state as a NEW revision naming what it reversed. Later
 edits survive; the log is never rewritten, so an undo can itself be undone and the feed keeps
-describing what actually happened. When the inverse no longer applies — the place it would
+describing what actually happened. An undo is recorded under its own origin (`undo`), so typing
+right after it is never folded into it. When the inverse no longer applies — the place it would
 restore is gone — the attempt fails with `ErrCannotUndo`; that cannot be known without trying,
 which is why the control is offered and the failure explained.
 
@@ -128,6 +129,38 @@ reopened the hole one level up.
 
 `EvidenceID` sits on the operation, and one uncited operation refuses the whole batch —
 otherwise a claim could ride in among valid ones.
+
+## Grounding: what a cited claim may say
+
+The gate answers only "does this id name the candidate's own achievement". Until 2026-12 that was
+the whole check, so ANY valid id let arbitrary text through, and the only fidelity check was
+`check_evidence_fidelity`, which the model ran (or did not) after the edit had landed. A replay of
+1,300 production tailoring edits through the rule below would have refused about 30% of them:
+bullets citing another employer's achievement, technologies and titles from the vacancy, repeated
+bullets.
+
+`refuseUngrounded` (grounding.go, agent only) checks each claim against the CV as it stood before
+the batch plus the evidence that op cites (`Evidence`: the atom's claim, context, metrics, skills
+and its role's employer, title, dates and stack — `bankGate.evidenceOf`). It refuses:
+
+- a **number** or a **capitalised name** that neither states (the first word of a sentence is
+  skipped; a short all-capitalised string such as a company or role is checked whole). A spelling
+  the skill dictionary maps to a known technology passes. Chips (`skills…`, `….stack…`) are checked
+  whole, because they are often lowercase. Prose is NOT run through `skilltag.Parse`: it tags
+  concepts ("analytics", "automation") a faithful rephrasing introduces, and refused those;
+- a claim under `experience[i]` whose evidence was banked under a **different employer**, or that
+  **names another role's employer**;
+- a bullet that **repeats** another bullet of the same entry (word-set Jaccard >= 0.8), judged on
+  the finished batch (a swap by two sets is not a repeat) and inside a whole entry written at once.
+
+Each string of a whole-entry write is judged by its own address (bullet = prose, stack = chip,
+role and company = names). Employer names match as whole words ("Meta" is not "Metabase"), and
+one name inside the other counts as the same employer ("Acme", "Acme Inc.").
+
+Ops are applied one at a time, so each is judged where it landed. It runs inside the locked
+transaction because it needs the document, but it is pure computation: the bank was read before
+the lock. Scope and seniority ("led" vs "helped") are still judgment, left to
+`check_evidence_fidelity`.
 
 ## Titles
 

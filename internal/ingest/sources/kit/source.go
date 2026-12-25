@@ -139,12 +139,13 @@ type CompanyDescriber interface {
 
 // RegionScopedBoards marks an adapter whose board id repeats across REGIONS of one provider
 // (boards' UNIQUE(provider, lower(board), region)) while the stored external_id carries no
-// region — jobstreet's subclass "6290" is a board in six markets. The board-scoped close keys on
+// region — one industry code being a board in every market. The board-scoped close keys on
 // external_id alone, so such a board name is refused as ambiguous (pipeline.ambiguousRegionBoards)
 // unless the adapter can say where one region's postings live: BoardURLPrefix returns the prefix
 // every posting URL of that region starts with, which the close adds as a url predicate. It must
 // be exact — a prefix shared by two regions would let one region's crawl close the other's rows —
-// and ok=false for a region it does not know. See the package-level BoardURLPrefix.
+// and ok=false for a region it does not know. See the package-level BoardURLPrefix. No registered
+// adapter carries it today.
 type RegionScopedBoards interface {
 	BoardURLPrefix(region string) (prefix string, ok bool)
 }

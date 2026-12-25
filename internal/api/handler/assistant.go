@@ -43,6 +43,9 @@ type assistantHandlers struct {
 	turns turnRegistry
 
 	queries *db.Queries
+	// origin is the website's origin (FRONTEND_ORIGIN): where the person reviews an automatic
+	// application an agent prepared. Set by Register; empty in tests that do not need it.
+	origin string
 	// fit reads the cached fit analysis the tailoring and interview tools ground on. Held directly,
 	// not via the CV handlers: tools must not depend on which HTTP surface assembles it.
 	fit *fitanalysis.Service
@@ -62,7 +65,13 @@ type assistantHandlers struct {
 	// experienceH serves the MCP experience-bank tools (mcp_cv_tools.go): the handler behind
 	// /me/experience, so the two doors cannot disagree. Set by routes before mountMCP.
 	experienceH *experienceHandlers
-	cv          *cvHandlers
+	// transferH serves the MCP profile export/import tools: the handler behind
+	// /me/profile/export and /me/profile/import. Set by routes before mountMCP.
+	transferH *profileTransferHandlers
+	// matchH serves the MCP fit-analysis tools (mcp_fit_tools.go): the handler behind
+	// /jobs/:slug/match-analysis. Set by routes before mountMCP.
+	matchH *matchHandlers
+	cv     *cvHandlers
 	// profile backs the get_profile tool. Reusing the profile handlers keeps the tool and
 	// GET /me/profile on one assembly.
 	profile *profileHandlers
@@ -228,11 +237,14 @@ func (h *assistantHandlers) register(api fiber.Router, mw middleware, contract f
 	// the candidate can watch it happen and undo it.
 	api.Post("/assistant/sessions/:id/autopilot", mw.cookie, mw.paidAI(plan.FeatureTailor), h.PostAssistantAutopilot)
 
-	// The external auto-apply pipeline's own two endpoints: API key or cookie, never a session id
-	// from the caller. See auto_apply_tailor.go for why these are not variants of /autopilot.
+	// The external auto-apply pipeline's tailoring endpoint: API key or cookie, never a session id
+	// from the caller. See auto_apply_tailor.go for why it is not a variant of /autopilot.
 	api.Get("/me/auto-apply", mw.key, contract)
 	api.Post("/me/auto-apply/:queueId/tailor", mw.autoApplyGate, h.PostAutoApplyTailor)
-	api.Post("/me/auto-apply/:queueId/review", mw.autoApplyGate, contract)
+	// The review decision is the person's own, so cookie-only: an API key is an agent, and an
+	// approval from it would let an application be sent that the person never saw. The
+	// orchestrator never calls it (autoapplyorchestrate waits for the decided event instead).
+	api.Post("/me/auto-apply/:queueId/review", mw.cookie, contract)
 
 	// The candidate-facing trigger for the sequence above: cookie-only, never mw.key or
 	// mw.autoApplyGate (see auto_apply_enqueue.go).
@@ -285,8 +297,12 @@ func (h *assistantHandlers) PostAssistantRetry(c *fiber.Ctx) error {
 		return err
 	}
 	// Asked of the role, not the text: a message that was only an attached document has no text
-	// and is still something to retry.
-	if !slices.ContainsFunc(transcript, func(m assistant.Message) bool { return m.Role == assistant.RoleUser }) {
+	// and is still something to retry. A status note counts too — the runner resumes on one
+	// (Runner.Continue), and an apply conversation's first input is a sync's note with no user
+	// message behind it. Refusing here would leave a failed narration with no way back.
+	if !slices.ContainsFunc(transcript, func(m assistant.Message) bool {
+		return m.Role == assistant.RoleUser || m.Role == assistant.RoleNote
+	}) {
 		return fiber.NewError(fiber.StatusConflict, "nothing to retry — send a message first")
 	}
 	turn := turnBounds(sess, lastUserText(transcript))

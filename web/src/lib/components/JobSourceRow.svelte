@@ -4,6 +4,7 @@
   import { sourceFamily, sourceLabel } from '#lib/sourceLabels.js';
   import { filterHref } from '#lib/enrichment.js';
   import SourceBadge from './SourceBadge.svelte';
+  import CeruleanAttribution from './CeruleanAttribution.svelte';
   import { profileStore } from '#lib/profile.svelte.js';
   import { syncProfileAlert } from '#lib/profileAlertSync.js';
   import { promptSignIn } from '#lib/signin.js';
@@ -17,9 +18,11 @@
   // control that edits a profile deserves a test that does not have to mount a job page.
   let {
     source: posted,
+    sourceType,
     jobUrl,
+    externalId,
     manuallyAdded = false,
-  }: { source: string; jobUrl: string; manuallyAdded?: boolean } = $props();
+  }: { source: string; sourceType?: string; jobUrl: string; externalId?: string; manuallyAdded?: boolean } = $props();
 
   // A regional market (whatjobs-uk) is shown, linked and avoided as its brand.
   const source = $derived(sourceFamily(posted.toLowerCase()));
@@ -73,7 +76,7 @@
   <span class={cn(badgeVariants({ variant: 'outline' }), 'gap-1.5 pl-1')}>
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- internal /jobs filter link from filterHref; query-only, no route to resolve -->
     <a href={filterHref('source', source)} class="inline-flex items-center gap-1.5 transition hover:text-foreground">
-      <SourceBadge {source} framed={false} />
+      <SourceBadge {source} {sourceType} framed={false} />
     </a>
 
     <!-- Hidden from signed-out readers, who have no profile to write to. -->
@@ -110,6 +113,8 @@
          in the provenance row beside the source chip, which is where a reader already looks
          to find out where a posting came from. -->
     <AdzunaAttribution {jobUrl} />
+  {:else if source === 'cerulean'}
+    <CeruleanAttribution {externalId} />
   {:else if source === 'devglobaljobs'}
     <!-- Required by Dev Global Jobs API terms: visible link to https://devglobaljobs.com
          wherever postings from their feed are shown. -->

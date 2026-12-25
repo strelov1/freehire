@@ -2,7 +2,7 @@
   import { Check, Clock, Eye, RefreshCw } from '@lucide/svelte';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import type { Job } from '#lib/types.js';
-  import { formatDateOrAgo, formatDateTime } from '#lib/utils.js';
+  import { formatDateOrAgo, formatDateTime, formatPostedAt } from '#lib/utils.js';
 
   // The job page's posting line: when it was posted and updated, the deadline, and how many
   // looked and applied. `className` is the caller's display and layout classes.
@@ -11,12 +11,12 @@
   // Both read as an age for their first day ("20 minutes ago") and as a date after it —
   // the same label the feed's card already gives a posting, so a reader arriving from
   // the list meets the answer in the form they just left.
-  const posted = $derived(formatDateOrAgo(job.posted_at, locale(), 'short'));
+  const posted = $derived(formatDateOrAgo(job.posted_at, locale(), 'short', job.posted_at));
   // When the posting's own content last changed. `jobs.updated_at` is deliberately left
   // unstamped by the liveness refresh (internal/platform/db/queries/jobs.sql), so the column
   // means "the words moved", not "the crawler came back" — which is the only reading that
   // earns a line beside the posting date.
-  const updated = $derived(formatDateOrAgo(job.updated_at, locale(), 'short'));
+  const updated = $derived(formatDateOrAgo(job.updated_at, locale(), 'short', job.posted_at));
   // Engagement counters (distinct signed-in viewers / applicants), served on the
   // job. A zero metric is omitted so the line never reads as a dead "0 views".
   const views = $derived(job.view_count ?? 0);
@@ -48,7 +48,7 @@
     {#if posted}
       <span
         class="inline-flex items-center gap-1 whitespace-nowrap"
-        title={`Posted ${formatDateTime(job.posted_at, locale())}`}
+        title={`Posted ${formatPostedAt(job.posted_at, locale())}`}
       >
         <Clock class="size-3.5 shrink-0" aria-hidden="true" />
         <span class="sr-only">Posted</span>

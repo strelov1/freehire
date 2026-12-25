@@ -41,6 +41,11 @@ func (p ResolvedPreview) AsksCandidate() bool {
 	return false
 }
 
+// ReasonJobClosed is the reason both a SidecarResult and a PreviewResult carry when the
+// board reported the posting closed. The submit pass has StatusJobClosed for it; the
+// preview pass has only this string, so the two sides must share the one spelling.
+const ReasonJobClosed = "posting_closed"
+
 // PreviewResult is what a PreviewSidecar returns for one attempt.
 type PreviewResult struct {
 	Preview ResolvedPreview

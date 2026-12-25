@@ -1,5 +1,7 @@
 package sources
 
+import "github.com/strelov1/freehire/internal/ingest/sources/aggregators"
+
 // registerLongTimeoutTransports adds the adapters whose answers outlast the standard 15s client
 // timeout and so ride the long-timeout transport (registerSpecialTransports' slow group). It
 // follows All's rule: on the taxonomy path (c == nil) every provider registers, transport-free.
@@ -69,7 +71,7 @@ func registerLongTimeoutTransports(registry map[string]Source, c HTTPClient) {
 	if c == nil {
 		registry["tenstreet"] = NewTenstreet(nil)
 	} else {
-		registry["tenstreet"] = NewTenstreet(newTenstreetClient())
+		registry["tenstreet"] = NewTenstreet(pacedTenstreet(longTimeout))
 	}
 	// Paradox: frontline-hiring ATS, board = "<host>/<site>". The listing API is slow per
 	// row, so a 100-row page can take ~11 s, too close to the standard 15 s timeout — and the
@@ -89,6 +91,15 @@ func registerLongTimeoutTransports(registry map[string]Source, c HTTPClient) {
 	} else {
 		registry["hireclick"] = NewHireClick(limitedHireClick(longTimeout))
 	}
+	// RU federal open-data aggregator: board-based, sharded per region (board = OKATO code). A page
+	// took 14-29 s in December 2026 whatever its size, past the standard 15s client timeout.
+	// Concurrency-limited: its gov API degrades under the pipeline's board concurrency (500s and
+	// slow reads), so its in-flight requests are capped to a gentle few. See trudvsem.go.
+	if c == nil {
+		registry["trudvsem"] = NewTrudvsem(nil)
+	} else {
+		registry["trudvsem"] = NewTrudvsem(limitedTrudvsemGetter(longTimeout))
+	}
 	// HerKey's posting resource answers in 4-15 s, close enough to the standard 15 s timeout
 	// that a share of every run would time out, so it rides the long-timeout transport, paced
 	// (see herkeyRequestInterval).
@@ -97,6 +108,14 @@ func registerLongTimeoutTransports(registry map[string]Source, c HTTPClient) {
 	} else {
 		registry["herkey"] = NewHerKey(pacedHerKeyGetter(longTimeout))
 	}
+	// Job-Room (job-room.ch): Switzerland's public job portal, read whole from its search API a
+	// publication-day range at a time, 8,000 whole postings (~38 MB) a page. A page took ~15s on
+	// a home line, at the standard 15s timeout. See aggregators/jobroom.go.
+	if c == nil {
+		registry["jobroom"] = aggregators.NewJobroom(nil)
+	} else {
+		registry["jobroom"] = aggregators.NewJobroom(longTimeout)
+	}
 	// ESS: the Employment Service of Slovenia's job search, read through the public JSON API its
 	// search page calls, each new vacancy's body from the detail endpoint. A listing page of 500
 	// is slow to answer, near the standard 15s client timeout. See ess.go.
@@ -104,5 +123,24 @@ func registerLongTimeoutTransports(registry map[string]Source, c HTTPClient) {
 		registry["ess"] = NewESS(nil)
 	} else {
 		registry["ess"] = NewESS(longTimeout)
+	}
+	// PageUp: board = numeric institution id, one RSS document per career portal with every posting
+	// body inline. See pageup.go.
+	if c == nil {
+		registry["pageup"] = NewPageUp(nil)
+	} else {
+		registry["pageup"] = NewPageUp(NewPageUpClient())
+	}
+	// Workforce Australia: the Australian government's job board. Boardless; the search's
+	// excludeExternal filter keeps the ~8k postings employers placed there (the other ~172k rows
+	// of its 181k are syndicated Adzuna copies with no employer). One walk of ~82 pages, rows
+	// carry the whole body so there is no detail request. A 100-row page weighs ~400 KB and took
+	// 3-8 s from the crawl host, and one page past 15 s failed the first production walk (any
+	// failed page fails the crawl), so it rides the long-timeout transport.
+	// See workforceaustralia.go.
+	if c == nil {
+		registry["workforceaustralia"] = NewWorkforceAustralia(nil)
+	} else {
+		registry["workforceaustralia"] = NewWorkforceAustralia(longTimeout)
 	}
 }

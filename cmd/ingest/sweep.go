@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -61,9 +62,11 @@ func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources
 	// cannot prove a full listing — but its grace window absorbs that, so its finished boards
 	// close within themselves on that window (see sweepableBoards).
 	sliceBoardListing := sources.SliceBoardListingProviders(registry)
+	boardKeyed := sources.BoardKeyedProviders(registry)
 	// An emptyBoardListing provider's adapter answers an emptied board distinguishably from a
 	// failed fetch, so a finished board that listed nothing joins its board scope too.
 	emptyBoardListing := sources.EmptyBoardListingProviders(registry)
+	failed += closePastMaxUnseen(ctx, queries, sources.MaxUnseenWindows(registry), runStats, now)
 	for _, provider := range sweeppolicy.SweepableProviders(runStats) {
 		if sweepExempt[provider] {
 			continue
@@ -74,7 +77,9 @@ func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources
 		// Board evidence admits this provider to dispatch without granting the broader
 		// company/source scope: that still requires an ingested or refreshed posting.
 		if !truncated && sweeppolicy.ShouldSweep(runStats[provider]) {
-			bySource := sweeppolicy.SweepBySource(runStats[provider], fullCatalog[provider])
+			// A boardless slice (builtin) has no board scope below: its one slice is the source.
+			boardlessSlice := sliceBoardListing[provider] && hasGrace && !slices.Contains(boardKeyed, provider)
+			bySource := sweeppolicy.SweepBySource(runStats[provider], fullCatalog[provider] || boardlessSlice)
 			companySlugs := sweeppolicy.SweepableCompanies(crawled.slugs(provider), runStats[provider])
 			closed, skipped, err := sweepProvider(ctx, queries, provider, cutoff, companySlugs, runStats[provider].SkippedBoards, bySource)
 			if err != nil {
@@ -116,9 +121,29 @@ func sweep(ctx context.Context, queries *db.Queries, registry map[string]sources
 	return failed
 }
 
+// closePastMaxUnseen closes the postings a source's terms no longer allow to be shown
+// (sources.MaxUnseenWindows). It runs for every provider of the run whatever its outcome: a failed
+// or cooled crawl is the case it exists for. It returns how many providers' closes failed.
+func closePastMaxUnseen(ctx context.Context, queries *db.Queries, windows map[string]time.Duration, runStats pipeline.RunStats, now time.Time) (failed int) {
+	for provider, window := range windows {
+		if _, ran := runStats[provider]; !ran {
+			continue
+		}
+		closed, skipped, err := sweepProvider(ctx, queries, provider, pgconv.Instant(now.Add(-window)), nil, nil, true)
+		if err != nil || skipped > 0 {
+			failed++
+			log.Printf("close %s jobs not refreshed for %s: skipped %d: %v", provider, window, skipped, err)
+		}
+		if closed > 0 {
+			log.Printf("closed %d %s jobs not refreshed for %s", closed, provider, window)
+		}
+	}
+	return failed
+}
+
 // sweepBoards closes every qualifying board's unseen jobs in one statement per url scope, one
 // scan of the provider's open rows rather than a round trip per board. Every provider but a
-// region-scoped one has a single (empty) scope; a region-scoped one (jobstreet) gets one statement
+// region-scoped one has a single (empty) scope; a region-scoped one gets one statement
 // per region, narrowed to its url prefix (sources.BoardURLPrefix). sweeppolicy.SweepableBoards
 // has already cleared the region of every board of an unscoped provider.
 func sweepBoards(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, boards []pipeline.BoardRef, src sources.Source) (closed int64, failed int) {
@@ -196,18 +221,21 @@ func sweepBoardScope(ctx context.Context, queries *db.Queries, provider string, 
 // skippedBoards (pipeline.Stats.SkippedBoards) are left out of either scope: the run did not
 // look at them, so their rows' age says nothing about whether they are still listed.
 func sweepProvider(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, companySlugs, skippedBoards []string, bySource bool) (closed int64, skipped int, err error) {
+	prefixes, patterns := externalid.SplitBoards(skippedBoards)
 	if bySource {
 		closed, err = queries.CloseUnseenJobsBySource(ctx, db.CloseUnseenJobsBySourceParams{
 			Source:               provider,
 			Cutoff:               cutoff,
-			SkippedBoardPatterns: skippedBoards,
+			SkippedBoardPrefixes: prefixes,
+			SkippedBoardPatterns: patterns,
 		})
 	} else {
 		closed, err = queries.CloseUnseenJobs(ctx, db.CloseUnseenJobsParams{
 			Source:               provider,
 			Cutoff:               cutoff,
 			CompanySlugs:         companySlugs,
-			SkippedBoardPatterns: skippedBoards,
+			SkippedBoardPrefixes: prefixes,
+			SkippedBoardPatterns: patterns,
 		})
 	}
 	if err == nil {
@@ -227,10 +255,11 @@ func sweepProvider(ctx context.Context, queries *db.Queries, provider string, cu
 // provider. Slower than the bulk path; it only runs after the fast path failed.
 func sweepRowByRow(ctx context.Context, queries *db.Queries, provider string, cutoff pgtype.Timestamptz, companySlugs, skippedBoards []string, bySource bool) (closed int64, skipped int, err error) {
 	var ids []int64
+	prefixes, patterns := externalid.SplitBoards(skippedBoards)
 	if bySource {
-		ids, err = queries.UnseenJobIDsBySource(ctx, db.UnseenJobIDsBySourceParams{Source: provider, Cutoff: cutoff, SkippedBoardPatterns: skippedBoards})
+		ids, err = queries.UnseenJobIDsBySource(ctx, db.UnseenJobIDsBySourceParams{Source: provider, Cutoff: cutoff, SkippedBoardPrefixes: prefixes, SkippedBoardPatterns: patterns})
 	} else {
-		ids, err = queries.UnseenJobIDs(ctx, db.UnseenJobIDsParams{Source: provider, Cutoff: cutoff, CompanySlugs: companySlugs, SkippedBoardPatterns: skippedBoards})
+		ids, err = queries.UnseenJobIDs(ctx, db.UnseenJobIDsParams{Source: provider, Cutoff: cutoff, CompanySlugs: companySlugs, SkippedBoardPrefixes: prefixes, SkippedBoardPatterns: patterns})
 	}
 	if err != nil {
 		return 0, 0, fmt.Errorf("list candidates: %w", err)

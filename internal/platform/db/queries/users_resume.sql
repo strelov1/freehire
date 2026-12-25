@@ -69,11 +69,11 @@ SELECT resume_ats_analysis
 FROM users
 WHERE id = $1;
 
--- name: SetUserATSAnalysis :exec
--- Cache the derived CV ATS review for the user (keyed to their stored CV).
+-- name: SetUserATSAnalysis :execrows
+-- Cache the review only if the CV it analyzed is still current.
 UPDATE users
 SET resume_ats_analysis = $2
-WHERE id = $1;
+WHERE id = $1 AND resume_uploaded_at = $3;
 
 -- name: GetUserResumeStructured :one
 -- The user's derived structured résumé plus its provenance stamps (the LLM model and

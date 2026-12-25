@@ -57,6 +57,8 @@ func ProvenanceFor(author Author, existing Provenance) Provenance {
 			return existing
 		}
 		return ProvenanceAgentInferred
+	case AuthorAgent:
+		fallthrough
 	default:
 		// Every unrecognised authorship reads as the model speaking. A new entry point that
 		// forgets to name itself must land on the label the evidence gate refuses, never on

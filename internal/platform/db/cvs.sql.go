@@ -379,48 +379,6 @@ func (q *Queries) ListBaseCVsByUser(ctx context.Context, userID int64) ([]ListBa
 	return items, nil
 }
 
-const listCVsByUser = `-- name: ListCVsByUser :many
-SELECT id, title, template_id, created_at, updated_at
-FROM cvs
-WHERE user_id = $1
-ORDER BY updated_at DESC
-`
-
-type ListCVsByUserRow struct {
-	ID         uuid.UUID          `json:"id"`
-	Title      string             `json:"title"`
-	TemplateID string             `json:"template_id"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
-}
-
-// A user's CVs as metadata (no data blob), newest edit first.
-func (q *Queries) ListCVsByUser(ctx context.Context, userID int64) ([]ListCVsByUserRow, error) {
-	rows, err := q.db.Query(ctx, listCVsByUser, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListCVsByUserRow{}
-	for rows.Next() {
-		var i ListCVsByUserRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Title,
-			&i.TemplateID,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listTailoredCVsByUser = `-- name: ListTailoredCVsByUser :many
 SELECT c.id, c.title, c.template_id, c.agent_session_id, j.public_slug AS job_slug,
        j.title AS job_title, j.company AS job_company, c.created_at, c.updated_at
@@ -473,6 +431,18 @@ func (q *Queries) ListTailoredCVsByUser(ctx context.Context, userID int64) ([]Li
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockUserBaseCVSeed = `-- name: LockUserBaseCVSeed :exec
+SELECT pg_advisory_xact_lock(hashtextextended('cv_base_seed:' || $1::bigint::text, 0))
+`
+
+// Serializes one user's base-CV seeding for the transaction, so "has no base" and the
+// insert of one are a single step: two first tailors cannot each seed a base. Never held
+// across model calls; only the seed check and insert.
+func (q *Queries) LockUserBaseCVSeed(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, lockUserBaseCVSeed, userID)
+	return err
 }
 
 const markCVHandEdited = `-- name: MarkCVHandEdited :execrows

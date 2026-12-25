@@ -31,11 +31,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
-// htmlTagRE matches an HTML tag; descriptions are raw ATS HTML, so tags are
-// replaced with a space before matching to keep markup tokens (div, href) out of
-// the result and to avoid gluing words across a tag boundary.
-var htmlTagRE = regexp.MustCompile(`<[^>]*>`)
-
 // wordTokenRE splits normalized text into bare alphanumeric tokens for the word
 // pass. Punctuated terms (c++, node.js) are handled separately by the phrase pass.
 //
@@ -53,20 +48,28 @@ var wordTokenRE = regexp.MustCompile(`[\p{L}\p{N}]+`)
 // guards (a leading '-' is not a word start) are preserved.
 var sepRE = regexp.MustCompile(`[-_\s]+`)
 
-// urlRE matches an absolute URL — a scheme-prefixed or bare "www." link — up to the
-// next whitespace. Descriptions embed apply-links whose host and path segments
-// tokenize into skill aliases: the ".html" in "about-us.html", a ".php" query. Those
-// name a location, not a tech requirement, so URLs are dropped before matching (after
-// HTML tags, so hrefs inside <a …> are already gone and only visible link text remains).
-var urlRE = regexp.MustCompile(`(?i)\b(?:https?://|www\.)\S+`)
+const codingAssistant = `(?i:\b(?:claude(?:\s+code)?|github\s+copilot|codex|windsurf)\b)`
+const toolListSeparator = `[\s,、，・/&]+(?:(?i:and|or)\s+)?`
 
-// stripMarkup drops HTML tags, URLs, and currency amounts from raw description text,
-// replacing each with a space (not empty) to preserve word boundaries so
-// "<b>Go</b>Engineer" cannot fuse and a URL's segments cannot tokenize into skill
-// aliases. Used by both the case-preserved acronym pass and normalize.
-func stripMarkup(text string) string {
-	return stripCurrencyAmounts(urlRE.ReplaceAllString(htmlTagRE.ReplaceAllString(text, " "), " "))
-}
+// besideAnotherCodingTool is the context a bare "Cursor" needs: named in a list with another
+// AI coding tool, on either side.
+var besideAnotherCodingTool = regexp.MustCompile(codingAssistant + toolListSeparator + `\bCursor\b|\bCursor\b` + toolListSeparator + codingAssistant)
+
+const automationTool = `(?i:\b(?:zapier|n8n|integromat|gohighlevel|go\s+high\s*level|highlevel\s+crm|airtable|pipedream|workato|power\s+automate)\b)`
+
+// automationListSeparator is toolListSeparator without the bare space: "Zapier Make sure" is
+// two sentences that an inline tag joined, not a list. A line break is a boundary: stripMarkup
+// turns a list item's tags into one, and structured skill lists are joined with it.
+const automationListSeparator = `(?:\s*[,、，・/&;]\s*(?:(?i:and|or)\s+)?|\s+(?i:and|or)\s+|[ \t]*\n\s*)`
+
+// makeItemEnd closes "Make" as a list item, so a capitalised verb after a tool ("Zapier, Make
+// sure …") is not read as the product. A conjunction closes it only when another name follows
+// ("Make or n8n", "Make and HubSpot"): "Zapier, Make and test flows" is the verb.
+const makeItemEnd = `(?:\s*[,、，・/&;:)]|\s+(?i:and|or)\s+(?:\p{Lu}|` + automationTool + `)|\.(?:\s|$)|[ \t]*\n|\s*$)`
+
+// besideAnotherAutomationTool is the context a bare "Make" needs: the capitalised name as an
+// item in a list with another no-code automation tool ("Zapier, Make or n8n"), on either side.
+var besideAnotherAutomationTool = regexp.MustCompile(automationTool + automationListSeparator + `\bMake` + makeItemEnd + `|\bMake` + automationListSeparator + automationTool)
 
 // currencyCodes are the ISO 4217 codes a skill alias also spells: PHP is the
 // Philippine peso, CAD the Canadian dollar. A posting quoting pay as
@@ -307,6 +310,58 @@ func WithSkillList() Option {
 	return func(o *options) { o.skillList = true }
 }
 
+// dddAreaCodeRE matches "DDD" written as a Brazilian telephone area code ("DDD 11", "DDD (21)"),
+// on one line: "DDD\n12-factor apps" is the method.
+var dddAreaCodeRE = regexp.MustCompile(`\bDDD:?[ \t]*\(?\d{2}\b`)
+
+// phraseGate is the condition a phrase canonical matches under. Each field is optional; a
+// canonical with no entry in phraseGates always matches.
+type phraseGate struct {
+	// excludes erases its matches from the normalized text before the phrase is read: the
+	// phrases that spell one of the canonical's aliases and name another thing.
+	excludes *regexp.Regexp
+	// requiresContext must also hold on that text for the phrase to count.
+	requiresContext func(string) bool
+	// allowedCategories satisfies the gate for a call whose WithAcronymCategory is on the
+	// list, standing in for requiresContext there. The same allow-list notion
+	// categoryScopedAcronyms uses.
+	allowedCategories map[string]bool
+}
+
+// phraseGates is the per-canonical condition a phrase resolves under, keyed by canonical so the
+// dictionary entry stays a plain {alias, canonical} pair. Every canonical here must be one some
+// phrase alias emits (a gate on nothing would be a typo that silently never fires).
+var phraseGates = map[string]phraseGate{
+	// A site reliability engineer is no equipment reliability engineer: the site-reliability
+	// phrase is erased, and what remains counts only in an industrial category or beside the
+	// equipment qualification.
+	"reliability-engineering": {
+		excludes:          siteReliabilityEngineeringRE,
+		requiresContext:   equipmentReliabilityEngineering.matches,
+		allowedCategories: industrialMaintenanceCategories,
+	},
+	// An ITIL change request is no organisational change, an API's service design no
+	// service-design practice, and so on: each is erased before its canonical is read.
+	"change-management":      {excludes: itilChangeManagementRE},
+	"service-design":         {excludes: engineeringServiceDesignRE},
+	"learning-design":        {excludes: machineLearningMethodRE},
+	"learning-strategy":      {excludes: machineLearningMethodRE},
+	"learning-analytics":     {excludes: machineLearningMethodRE},
+	"training-evaluation":    {excludes: machineLearningMethodRE},
+	"facilitation":           {excludes: paymentFacilitatorRE},
+	"leadership-development": {excludes: leadershipDevelopmentPerkRE},
+	"sound-design":           {excludes: adjectiveSoundDesignRE, requiresContext: audioDesignContextRE.MatchString},
+	"system-design":          {excludes: brandSystemDesignRE, requiresContext: softwareDesignContextRE.MatchString},
+	"solid-principles":       {requiresContext: softwareDesignContextRE.MatchString},
+	// Also a fire drill and a warehouse exercise: "incident response" is the technical
+	// discipline only beside a security context.
+	"incident-response": {requiresContext: incidentResponseContextRE.MatchString},
+}
+
+// Separators are any run of space, hyphen or underscore: markup and line breaks reach this
+// text as whitespace, and normalize keeps them as they came.
+var incidentResponseContextRE = regexp.MustCompile(`\b(?:cyber[-_\s]*security|(?:cyber|security)[-_\s]+incident[-_\s]+response|information[-_\s]+security|security[-_\s]+operations|infosec|threat[-_\s]+hunting|siem|csoc)\b`)
+
 // Parse scans free text and returns the curated canonical skill slugs it contains,
 // sorted and deduplicated. Returns nil when nothing resolves. It runs three passes
 // that union into a set: a case-preserving acronym pass over the HTML-stripped
@@ -322,10 +377,6 @@ func WithSkillList() Option {
 // must also be written with a leading capital somewhere in the text, because a
 // non-tech post that names Zendesk still says "react quickly" in lowercase. Unambiguous forms (reactjs, "react native",
 // "spring boot") stay strong, so a genuinely-named stack never needs corroboration.
-// dddAreaCodeRE matches "DDD" written as a Brazilian telephone area code ("DDD 11", "DDD (21)"),
-// on one line: "DDD\n12-factor apps" is the method.
-var dddAreaCodeRE = regexp.MustCompile(`\bDDD:?[ \t]*\(?\d{2}\b`)
-
 func Parse(text string, opts ...Option) []string {
 	var o options
 	for _, fn := range opts {
@@ -344,6 +395,12 @@ func Parse(text string, opts ...Option) []string {
 	// carries no punctuation, so the dotted/hyphenated-suffix guard has nothing to
 	// protect here.
 	cased := stripMarkup(text)
+	for _, p := range casedContextPhrases {
+		// A capital is a fact here, not a preference: "cursor" lowercase is the pointer.
+		if strings.Contains(cased, p.surface) && p.requiresContext.MatchString(cased) {
+			strong[p.canonical] = struct{}{}
+		}
+	}
 	matchAcronyms(cased, sharedAcronyms, strong, standalone)
 	if o.resumeAcronyms {
 		matchAcronyms(cased, resumeAcronyms, strong, standalone)
@@ -370,22 +427,28 @@ func Parse(text string, opts ...Option) []string {
 		tagLanguageWorkTitle(o.jobTitle, standalone)
 	}
 	for _, m := range phraseMatchers {
+		// A gated canonical (phraseGates): its excluded occurrences are erased, and the
+		// remaining match counts only when the call's category is allowed or the required
+		// context is present.
 		phraseText := norm
-		if m.canonical == "reliability-engineering" {
-			phraseText = siteReliabilityEngineeringRE.ReplaceAllString(norm, " ")
-			if !industrialMaintenanceCategories[o.acronymCategory] && !equipmentReliabilityEngineering.matches(phraseText) {
-				continue
-			}
+		gate, gated := phraseGates[m.canonical]
+		if gated && gate.excludes != nil {
+			phraseText = gate.excludes.ReplaceAllString(norm, " ")
 		}
-		if m.matches(phraseText) {
-			// A phrase that names a discipline rather than a technology tags itself
-			// but must not rescue the gated single-word canonicals: "AI-powered
-			// content marketing" describes the prose, not an AI requirement.
-			if nonCorroboratingPhrases[m.canonical] {
-				standalone[m.canonical] = struct{}{}
-			} else {
-				strong[m.canonical] = struct{}{}
-			}
+		if !m.matches(phraseText) {
+			continue
+		}
+		if gated && gate.requiresContext != nil && !gate.allowedCategories[o.acronymCategory] &&
+			!gate.requiresContext(phraseText) {
+			continue
+		}
+		// A phrase that names a discipline rather than a technology tags itself
+		// but must not rescue the gated single-word canonicals: "AI-powered
+		// content marketing" describes the prose, not an AI requirement.
+		if nonCorroboratingPhrases[m.canonical] {
+			standalone[m.canonical] = struct{}{}
+		} else {
+			strong[m.canonical] = struct{}{}
 		}
 	}
 	// Whether a proper-noun word is written only in lowercase, decided once per word

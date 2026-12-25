@@ -287,16 +287,17 @@ WITH batch AS (
     SELECT id
     FROM jobs
     WHERE id < COALESCE(NULLIF($1::bigint, 0), 9223372036854775807)
+      AND id > $2::bigint
       AND closed_at IS NULL
       AND duplicate_of IS NULL
-      AND (enriched_at IS NULL OR enrichment_version < $2::int)
-      AND (is_tech IS TRUE OR $3::boolean)
+      AND (enriched_at IS NULL OR enrichment_version < $3::int)
+      AND (is_tech IS TRUE OR $4::boolean)
       AND description <> ''
     ORDER BY id DESC
-    LIMIT NULLIF($4::int, 0)
+    LIMIT NULLIF($5::int, 0)
 ), ins AS (
     INSERT INTO enrichment_outbox (job_id, target_version)
-    SELECT id, $2::int FROM batch
+    SELECT id, $3::int FROM batch
     ON CONFLICT (job_id, target_version) DO NOTHING
     RETURNING 1
 )
@@ -306,6 +307,7 @@ SELECT COALESCE((SELECT min(id) FROM batch), 0)::bigint AS last_id,
 
 type EnqueuePendingJobsParams struct {
 	BeforeID       int64 `json:"before_id"`
+	AboveID        int64 `json:"above_id"`
 	TargetVersion  int32 `json:"target_version"`
 	IncludeNonTech bool  `json:"include_non_tech"`
 	ChunkSize      int32 `json:"chunk_size"`
@@ -338,9 +340,14 @@ type EnqueuePendingJobsRow struct {
 // deploys killed it and rolled it back, and its uncommitted rows blocked ingest's own
 // enqueue on the same keys; a chunk commits on its own. Zero before_id and zero chunk_size
 // mean no cursor and no limit (one pass, as the integration tests use it).
+//
+// above_id is the walk's floor (0 for none). The run's top pass sets it to the highest id the
+// previous run reached, so it reads only what was written since instead of the catalogue: an
+// unbounded chunk scans down until it has chunk_size eligible rows, however far that is.
 func (q *Queries) EnqueuePendingJobs(ctx context.Context, arg EnqueuePendingJobsParams) (EnqueuePendingJobsRow, error) {
 	row := q.db.QueryRow(ctx, enqueuePendingJobs,
 		arg.BeforeID,
+		arg.AboveID,
 		arg.TargetVersion,
 		arg.IncludeNonTech,
 		arg.ChunkSize,

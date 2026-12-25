@@ -40,7 +40,8 @@ type contractHandlers struct {
 	*talentCatalogHandlers
 	*companyWatchHandlers
 	*jobs.GeoHandlers
-	*suggestHandlers
+	*jobs.SuggestHandlers
+	*jobs.TitleHandlers
 	*agentPermissionHandlers
 	*autoApplySettingsHandlers
 	*usageHandlers
@@ -77,10 +78,12 @@ type contractHandlers struct {
 	*submissionHandlers
 	*trackingHandlers
 	*experienceHandlers
+	*profileTransferHandlers
 	*employerHandlers
 	*referralHandlers
 	*billingHandlers
 	*sponsoredHandlers
+	*jobRemovalHandlers
 	*planHandlers
 	*catalogueHandlers
 	*directApplyHandlers
@@ -92,6 +95,7 @@ type contractHandlers struct {
 	*embedProgressHandlers
 	*assistantHandlers
 	*companiesHandlers
+	*eventsHandlers
 	*resumeHandlers
 	*cvHandlers
 	*inboxHandlers
@@ -369,6 +373,22 @@ func nilDateTime(t *time.Time) apigen.NilDateTime {
 		return apigen.NilDateTime{Null: true}
 	}
 	return apigen.NewNilDateTime(*t)
+}
+
+// nilTimestamptz is an always-present nullable timestamp read straight from a row column, in UTC.
+func nilTimestamptz(t pgtype.Timestamptz) apigen.NilDateTime {
+	if !t.Valid {
+		return apigen.NilDateTime{Null: true}
+	}
+	return apigen.NewNilDateTime(t.Time.UTC())
+}
+
+// nilInt8 is an always-present nullable integer read straight from a row column.
+func nilInt8(n pgtype.Int8) apigen.NilInt64 {
+	if !n.Valid {
+		return apigen.NilInt64{Null: true}
+	}
+	return apigen.NewNilInt64(n.Int64)
 }
 
 // nilInt64 is an always-present nullable integer set from a domain pointer: null for nil.

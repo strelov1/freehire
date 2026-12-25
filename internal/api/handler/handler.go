@@ -82,13 +82,7 @@ func Register(app *fiber.App, cfg Config) {
 	jobsH.recruiterContacts = cfg.RecruiterContacts != nil
 	statsH := newStatsHandlers(queries, cfg.Cache, cfg.Pool)
 	recentFeedH := newRecentFeedHandlers(cfg.RecentJobsFeed)
-	// A nil *Sampler in an interface is not a nil interface, so the 503 path needs the
-	// conversion skipped, not done.
-	var embedProgressSrc embedProgressSource
-	if cfg.EmbedProgress != nil {
-		embedProgressSrc = cfg.EmbedProgress
-	}
-	embedProgressH := newEmbedProgressHandlers(embedProgressSrc)
+	embedProgressH := newEmbedProgressHandlers(embedProgressFrom(cfg.EmbedProgress))
 	ogH := newOGHandlers(queries, cfg.Cache)
 	votesH := newVoteHandlers(queries, cfg.Pool)
 	companyWatchH := newCompanyWatchHandlers(queries)
@@ -165,6 +159,7 @@ func Register(app *fiber.App, cfg Config) {
 	catalogueH := newCatalogueHandlers(queries, cfg.Export)
 	billingSvc := billing.New(cfg.Billing, queries)
 	sponsoredH := wireSponsored(cfg.Pool, queries, billingSvc)
+	jobRemovalH := wireJobRemoval(queries, billingSvc)
 	// The store provider reads its own environment: it is enabled and credentialed
 	// independently of Stripe.
 	storeSvc := billing.NewRevenueCat(billing.RevenueCatConfigFromEnv(), queries)
@@ -182,16 +177,11 @@ func Register(app *fiber.App, cfg Config) {
 	matchH := newMatchHandlers(queries, profileSvc, resumeStore, matchAnalyzer, fitSvc, plans)
 	// The CV store is shared: the CV surface owns the write path, referrals render from it and
 	// autofill reads the base CV's contact header from it.
-	cvStore := cv.NewStore(cv.NewQueriesRepository(queries))
+	cvStore := cv.NewStore(cv.NewQueriesRepositoryWithLocks(queries, cfg.Pool))
 	// The conversation store is shared: the assistant runs turns in it and the tailoring
 	// bootstrap mints a session in it. Both get the same one.
 	assistantStore := assistant.NewStore(queries)
-	// The renderer is shared with referrals and enabled only when a typst binary was resolved.
-	// Assign only a NON-NIL renderer: a typed nil would defeat the 501 gate.
-	var cvRenderer cv.Renderer
-	if r := cv.NewTypstRenderer(cfg.TypstBin); r != nil {
-		cvRenderer = r
-	}
+	cvRenderer := newCVRenderer(cfg.TypstBin)
 	// Who each model call is spent as: one resolver for every per-user surface. A nil gateway
 	// client leaves it inert and every call on the service credential.
 	llmKeys := llmkey.NewResolver(queries, cfg.LLMKeys)
@@ -224,9 +214,11 @@ func Register(app *fiber.App, cfg Config) {
 	}
 	// Account deletion reaches past the FK cascade: cfg.Blob is nil when storage is
 	// unconfigured and the revoker is nil when Gmail is, and neither may stop a member from
-	// leaving. The gateway credential is the third external system; attached below.
+	// leaving.
 	accountDeletion := accountdelete.New(accountdelete.NewQueriesRepository(queries), cfg.Blob, inboxH.revokeGmailGrant).
-		WithAppleGrants(authH.mobileAuth.ReleaseAppleGrantsForDeletion)
+		WithAppleGrants(authH.mobileAuth.ReleaseAppleGrantsForDeletion).
+		WithSubscriptions(billingSvc.EndSubscriptions).
+		WithGatewayKeys(llmKeys.Revoke)
 	authH.withAccountDeletion(accountDeletion, queries)
 	sb := newSearchBackends(cfg)
 	jobSearch, facets, companySearch := sb.jobs, sb.facets, sb.companies
@@ -234,12 +226,13 @@ func Register(app *fiber.App, cfg Config) {
 	searchH := newSearchHandlers(jobSearch, facets, queries, cfg.Cache, profileSvc)
 	searchH.agentViews = cfg.AgentViews
 	ojcpH, mcpappH := newAgentSurfaces(cfg, queries, sb)
-	suggestH := newSuggestHandlers(cfg)
+	suggestH := jobs.NewSuggestHandlers(suggestService(cfg))
 	// Reads the same saved profile as the assistant, so a profile-seeded search and a
 	// profile-aware conversation agree.
 	intentH := newIntentHandlers(llmBinding{client: cmp.Or(cfg.SearchIntentLLM, cfg.LLM), keys: llmKeys})
 	companiesH := newCompaniesHandlers(queries, companySearch)
 	geoH := jobs.NewGeoHandlers()
+	titleH := jobs.NewTitleHandlers()
 	// One reminder service, handed to tracking as its Reminders port and kept by the tracking
 	// handlers for the notification-settings endpoints. Save/unsave/apply schedule and cancel
 	// inside tracking, so every caller gets the same side effect.
@@ -254,7 +247,11 @@ func Register(app *fiber.App, cfg Config) {
 	searchH.removals = queries
 	searchH.enableSponsored(cfg, queries)
 	timelineH := newTimelineHandlers(queries)
-	feedH := newFeedHandlers(cfg.MeFeedEnabled, jobSearch, profileSvc, tracking, plans, cvStore, feedStateDB{q: queries}, cfg.TypesafeAPIKey, cfg.Cache, []byte(cfg.JWTSecret))
+	feedH := newFeedHandlers(
+		cfg.MeFeedEnabled, jobSearch, profileSvc, tracking, plans, cvStore,
+		feedStateDB{q: queries, snapshot: cfg.FeedIndexSnapshot},
+		cfg.TypesafeAPIKey, cfg.Cache, []byte(cfg.JWTSecret),
+	)
 	resumeH := newResumeHandlers(resumeStore, structuredExtractor, facets, profileSvc, atsAnalyzer, queries)
 	photoH := newPhotoHandlers(photoStore)
 	// Same nil-interface trap as jobSearch: assign only when non-nil, or the handler's "no
@@ -300,10 +297,10 @@ func Register(app *fiber.App, cfg Config) {
 	autofillH := newAutofillHandlers(cvStore, resumeStore, queries, screeningAnswersSvc, answerBank, a.browserTools, llmBinding{client: cfg.LLM, keys: llmKeys}, cfg.TypesafeAPIKey)
 	autofillH.profiles.WithProfileLocation(profileSvc)
 	usageH := newUsageHandlers(cfg.LLMKeys, llmKeys)
-	accountDeletion.WithGatewayKeys(llmKeys.Revoke)
 
 	mail := newAPIMail(cfg, queries, authH.accounts, reportsH)
 	mailClient := mail.client
+	assistantH.origin = cfg.FrontendOrigin
 	assistantH.wireOptional(cfg, assistantStore, answerBank, reportsH, mailClient)
 	employerSvc, employerH := newEmployerSurfaces(cfg, queries, authH.accounts, mail.claimMailer, mailClient, moderationSvc, submissionsH.prefiller)
 	directApplyH := newDirectApplySurface(cfg, queries, mailClient, cvRenderer, cvPDF, resumeStore, employerSvc, employerH, tracking, answerBank)
@@ -352,7 +349,8 @@ func Register(app *fiber.App, cfg Config) {
 		buddyHandlers:                buddyH,
 		companyWatchHandlers:         companyWatchH,
 		GeoHandlers:                  geoH,
-		suggestHandlers:              suggestH,
+		SuggestHandlers:              suggestH,
+		TitleHandlers:                titleH,
 		agentPermissionHandlers:      agentPermissionsH,
 		autoApplySettingsHandlers:    autoApplySettingsH,
 		usageHandlers:                usageH,
@@ -383,16 +381,19 @@ func Register(app *fiber.App, cfg Config) {
 		submissionHandlers:           submissionsH,
 		trackingHandlers:             trackingH,
 		experienceHandlers:           experienceH,
+		profileTransferHandlers:      newProfileTransferHandlers(profileH, bank),
 		employerHandlers:             employerH,
 		referralHandlers:             referralsH,
 		billingHandlers:              billingH,
 		sponsoredHandlers:            sponsoredH,
+		jobRemovalHandlers:           jobRemovalH,
 		planHandlers:                 planH,
 		catalogueHandlers:            catalogueH,
 		directApplyHandlers:          directApplyH,
 		jobsHandlers:                 jobsH,
 		searchHandlers:               searchH,
 		companiesHandlers:            companiesH,
+		eventsHandlers:               &eventsHandlers{queries: queries},
 		cvHandlers:                   cvH,
 		inboxHandlers:                inboxH,
 		recruiterContactHandlers:     &recruiterContactHandlers{queries: queries, plans: plans, finder: cfg.RecruiterContacts}}

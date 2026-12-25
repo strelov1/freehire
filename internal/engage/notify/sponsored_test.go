@@ -90,7 +90,7 @@ func TestEmailDigestCarriesOneSponsoredJob(t *testing.T) {
 		t.Errorf("claims = %+v, %v", c, err)
 	}
 	p := s.calls[0]
-	if p.Query != "go" || p.Limit != 1 || p.Sort[0] != "sponsored_cpc:desc" || !strings.Contains(fmt.Sprint(p.Filter), "sponsored = true") {
+	if p.Query != "go" || p.Limit != 2 || p.Sort[0] != "sponsored_cpc:desc" || !strings.Contains(fmt.Sprint(p.Filter), "sponsored = true") {
 		t.Errorf("params = %+v", p)
 	}
 	_ = imp.Flush(context.Background())
@@ -138,5 +138,60 @@ func TestOtherChannelsGetNoSponsored(t *testing.T) {
 	n := runWithAds(t, store, s, adKey, nil)
 	if len(n.sent) != 1 || n.sent[0].Sponsored != nil || len(s.calls) != 0 {
 		t.Errorf("sent=%+v calls=%d", n.sent, len(s.calls))
+	}
+}
+
+// A sponsored posting that matches the alert's own query is also one of its cards. The
+// email must not show it twice, so the slot takes the next pick, or stays empty.
+func TestEmailDigestDoesNotRepeatASponsoredJob(t *testing.T) {
+	base := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name string
+		hits []search.JobDocument
+		want string // the sponsored slot's job slug, empty for no slot
+	}{
+		{"only pick is a listed card", nil, ""},
+		{"next pick fills the slot", []search.JobDocument{adHit(51)}, "s-51"},
+	} {
+		store := emailStore("q=go&remote=remote")
+		// The match stage records job 50 for subscription 1: it is an open posting matching the query.
+		store.active = []db.ListActiveSubscriptionsRow{{ID: 1, UserID: 42, Channel: ChannelEmail, Query: "q=go&remote=remote", StartAt: ts(base)}}
+		store.claimed = []db.ClaimSubscriptionMatchesRow{{SubscriptionID: 1, JobID: 50}}
+		store.digestJobs = map[int64]db.GetJobsForDigestRow{50: {ID: 50, Title: "Sponsored role", Company: "Acme", PublicSlug: "s-50"}}
+		// Call 1 is the match stage's search; call 2 is sponsored.Find's (the fake answers per call).
+		s := &fakeSearcher{results: []search.SearchResult{
+			{Hits: []search.JobDocument{hitWithSkills(50, base.Add(time.Hour), "go")}},
+			{Hits: append([]search.JobDocument{adHit(50)}, c.hits...)},
+		}}
+		r := New(store, s, &fakeNotifier{}, DefaultConfig()).WithSponsored(serving{50: 500, 51: 501}, adKey, nil)
+		r.now = func() time.Time { return base.Add(2 * time.Hour) }
+		n := &fakeNotifier{}
+		r.notifier = n
+		if _, err := r.Run(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if len(n.sent) != 1 || len(n.sent[0].Jobs) != 1 || n.sent[0].Jobs[0].Slug != "s-50" {
+			t.Fatalf("%s: sent = %+v", c.name, n.sent)
+		}
+		var got string
+		if slot := n.sent[0].Sponsored; slot != nil {
+			got = slot.Job.Slug
+		}
+		if got != c.want {
+			t.Errorf("%s: sponsored slot = %q, want %q", c.name, got, c.want)
+		}
+		if p := s.calls[1]; p.Limit != 2 {
+			t.Errorf("%s: sponsored lookup limit = %d, want 2", c.name, p.Limit)
+		}
+	}
+}
+
+// A watchlist alert is scoped to its owner's companies; the sponsored lookup does not
+// apply that scope, so it gets no slot at all.
+func TestWatchlistAlertGetsNoSponsoredSlot(t *testing.T) {
+	s := &fakeSearcher{results: []search.SearchResult{{Hits: []search.JobDocument{adHit(50)}}}}
+	n := runWithAds(t, emailStore("watchlist=true&q=go"), s, adKey, nil)
+	if len(n.sent) != 1 || n.sent[0].Sponsored != nil {
+		t.Fatalf("sent = %+v", n.sent)
 	}
 }

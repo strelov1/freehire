@@ -78,7 +78,7 @@ func TestEverySearchResultNamesItsSourceAndItsLinks(t *testing.T) {
 	if got.Source != "greenhouse" {
 		t.Errorf("source = %q, want the board it came from", got.Source)
 	}
-	if got.URL != "https://freehire.me/jobs/senior-go-engineer-acme-abc123" {
+	if got.URL != "https://freehire.me/jobs/senior-go-engineer-acme-abc123?utm_source=mcp&utm_medium=agent" {
 		t.Errorf("url = %q, want the posting's page on freehire", got.URL)
 	}
 	if want := "https://freehire.me/api/v1/go/senior-go-engineer-acme-abc123?src=mcp"; got.ApplyURL != want {
@@ -90,6 +90,26 @@ func TestEverySearchResultNamesItsSourceAndItsLinks(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "boards.greenhouse.io") {
 		t.Errorf("summary carries the employer's own URL: %s", raw)
+	}
+}
+
+func TestCeruleanResearchAndCardsKeepTheSourceCitation(t *testing.T) {
+	const listing = "https://ceruleanjobs.com/jobs/netjets-software-engineer-columbus-2026-11-23/"
+	const employer = "https://employer.example/apply/123"
+	p := NewProjector(testOrigin)
+	row := aJob(t, func(j *db.Job) {
+		j.Source, j.ExternalID, j.URL, j.ApplicationUrl = "cerulean", "netjets-software-engineer-columbus-2026-11-23", listing, employer
+	})
+	summary := p.JobSummary(row)
+	detail := p.JobDetail(row, nil)
+	hit := researchResults(SearchJobsResult{Jobs: []JobSummary{summary}}).Results[0]
+	doc := researchDocument(detail)
+	page := testOrigin + "/jobs/" + row.PublicSlug + "?utm_source=mcp&utm_medium=agent"
+	if summary.SourceURL != listing || detail.SourceURL != listing || !strings.Contains(hit.Title, "via Cerulean") || !strings.Contains(doc.Text, "Listed on Cerulean: "+listing) {
+		t.Fatalf("missing source credit: summary=%q detail=%q text=%q", summary.SourceURL, detail.SourceURL, doc.Text)
+	}
+	if summary.URL != page || hit.URL != page || doc.URL != page || summary.ApplyURL != testOrigin+"/api/v1/go/"+row.PublicSlug+"?src=mcp" {
+		t.Errorf("FreeHire links changed: page=%q hit=%q doc=%q apply=%q", summary.URL, hit.URL, doc.URL, summary.ApplyURL)
 	}
 }
 

@@ -20,9 +20,10 @@ import (
 // fakeStructuredResume is a structuredResumeReader returning a canned structured résumé,
 // so the profile read can be exercised without a database or an LLM.
 type fakeStructuredResume struct {
-	ret resumeextract.Structured
-	ok  bool
-	err error
+	ret   resumeextract.Structured
+	ok    bool
+	err   error
+	owned *resume.Owned
 	// provisional is identity-only contacts when the stamp is stale; provisionalOK is
 	// whether StructureForSeed should compose them in place of a current extract.
 	provisional   resumeextract.Structured
@@ -47,6 +48,9 @@ func (f fakeStructuredResume) Geography(context.Context, int64) (resume.Geograph
 func (f fakeStructuredResume) CandidateOwned(context.Context, int64) (resume.Owned, error) {
 	if f.err != nil {
 		return resume.Owned{}, f.err
+	}
+	if f.owned != nil {
+		return *f.owned, nil
 	}
 	if f.ok {
 		return resume.OwnedFromStructured(f.ret), nil
@@ -163,6 +167,18 @@ func TestGetProfile_CVBlockCarriesTheResumeWithoutContacts(t *testing.T) {
 		if _, ok := cv[key]; !ok {
 			t.Errorf("cv block is missing the professional field %q", key)
 		}
+	}
+}
+
+func TestGetProfile_CVBlockCarriesExplicitZeroYears(t *testing.T) {
+	app, token := profileAppWithResume(t, savedProfile(), fakeStructuredResume{
+		owned: &resume.Owned{TotalYearsSet: true},
+	})
+	resp := doProfile(t, app, http.MethodGet, "", token)
+	defer resp.Body.Close()
+	cv, _ := profileCV(t, resp)
+	if got := string(cv["total_years"]); got != "0" {
+		t.Fatalf("profile CV total_years = %q, want 0", got)
 	}
 }
 

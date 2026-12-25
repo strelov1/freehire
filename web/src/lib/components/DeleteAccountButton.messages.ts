@@ -18,8 +18,7 @@ export const messages = defineMessages(
     discussionsNote:
       "Discussions you started stay up so other members don't lose their replies, but your handle is removed from them — they are shown as written by a deleted member.",
     subscriptionNote:
-      'If you pay for Pro, deleting your account here does not cancel that subscription — cancel it first, or you will keep being charged for an account that no longer exists.',
-    manageSubscription: 'Manage subscription',
+      'A plan you pay for on this website is cancelled together with your account: it ends right away and will not renew. The days left are not refunded automatically. A plan bought in the iPhone app is run by Apple: cancel it in your App Store settings first, or Apple will keep charging you.',
     confirmPrefix: 'Type',
     confirmSuffix: 'to confirm',
     // The `prompt` handed to ConfirmIdentity: why THIS action is worth confirming.
@@ -45,8 +44,7 @@ export const messages = defineMessages(
       discussionsNote:
         'Начатые вами обсуждения останутся видны, чтобы другие участники не потеряли свои ответы, но ваш ник будет из них убран — они будут показаны как написанные удалённым участником.',
       subscriptionNote:
-        'Если у вас оплачен Pro, удаление аккаунта здесь не отменяет подписку — сначала отмените её, иначе списания продолжатся за уже несуществующий аккаунт.',
-      manageSubscription: 'Управление подпиской',
+        'Подписка, оплаченная на сайте, отменяется вместе с аккаунтом: она заканчивается сразу и больше не продлевается. Деньги за оставшиеся дни автоматически не возвращаются. Подпиской из приложения для iPhone управляет Apple: сначала отмените её в настройках App Store, иначе Apple продолжит списывать деньги.',
       confirmPrefix: 'Введите',
       confirmSuffix: 'для подтверждения',
       confirmPrompt: 'Удаление аккаунта нельзя отменить, поэтому мы проверяем, что это вы.',

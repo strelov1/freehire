@@ -79,6 +79,7 @@ func (g generic) Resolve(ctx context.Context, raw string) (sources.Job, bool, er
 	canonical := final
 	if fu, err := url.Parse(final); err == nil {
 		fu.RawQuery = ""
+		fu.ForceQuery = false // a bare trailing "?" is a query too: "/jobs/1?" must dedup with "/jobs/1"
 		fu.Fragment = ""
 		canonical = fu.String()
 	}

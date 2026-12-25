@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/application/jobtracking"
@@ -340,7 +343,7 @@ type savepointMirror struct {
 	build func(db.DBTX) StageMirror
 }
 
-func (m savepointMirror) Mirror(ctx context.Context, userID, jobID int64, stage string) (bool, error) {
+func (m savepointMirror) Mirror(ctx context.Context, userID, jobID int64, stage userjob.Stage) (bool, error) {
 	sp, err := m.tx.Begin(ctx) // a savepoint: pgx nests a transaction begun on a transaction
 	if err != nil {
 		return false, err

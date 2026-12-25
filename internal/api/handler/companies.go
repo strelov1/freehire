@@ -389,7 +389,7 @@ func (h *companiesHandlers) GetCompany(c *fiber.Ctx) error {
 		return err
 	}
 
-	views, err := jobview.FromRows(jobs)
+	views, err := jobViewsFromRows(jobs)
 	if err != nil {
 		return err
 	}
@@ -452,7 +452,7 @@ func (h *companiesHandlers) CompanyClosedJobs(c *fiber.Ctx) error {
 		rows = rows[:limit]
 	}
 
-	views, err := jobview.FromRows(rows)
+	views, err := jobViewsFromRows(rows)
 	if err != nil {
 		return err
 	}

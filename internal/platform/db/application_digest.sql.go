@@ -171,31 +171,18 @@ const listApplicationDigestSilentCandidates = `-- name: ListApplicationDigestSil
 SELECT a.id, a.job_id, coalesce(j.public_slug, '')::text AS job_slug,
  a.company_slug, a.role_title, coalesce(a.stage, '')::text AS stage,
  a.applied_at, a.followed_up_at,
- greatest(a.applied_at, mail.newest_mail_at, emp.newest_move_at)::timestamptz AS last_activity_at,
+ application_last_activity(a)::timestamptz AS last_activity_at,
  coalesce(mail.suggestion_pending, false)::boolean AS has_pending_suggestion
 FROM applications a
 LEFT JOIN jobs j ON j.id = a.job_id
 LEFT JOIN LATERAL (
- SELECT max(e.received_at) FILTER (WHERE e.application_id = a.id OR e.job_id = a.job_id) AS newest_mail_at,
- bool_or(e.suggested_job_id = a.job_id AND e.application_id IS NULL) AS suggestion_pending
+ SELECT bool_or(e.suggested_job_id = a.job_id AND e.application_id IS NULL) AS suggestion_pending
  FROM emails e WHERE e.user_id = a.user_id AND e.deleted_at IS NULL AND e.direction = 'incoming'
- AND (e.application_id = a.id OR e.job_id = a.job_id OR e.suggested_job_id = a.job_id)
- AND e.received_at <= $1::timestamptz
+ AND e.suggested_job_id = a.job_id AND e.application_id IS NULL
 ) mail ON true
-LEFT JOIN LATERAL (
- SELECT max(ev.occurred_at) AS newest_move_at FROM application_events ev
- WHERE ev.application_id = a.id AND ev.kind = 'stage_set' AND ev.source = 'employer'
- AND ev.retracted_at IS NULL AND ev.occurred_at <= $1::timestamptz
-) emp ON true
-WHERE a.user_id = $2 AND a.applied_at IS NOT NULL
- AND (a.stage IS NULL OR a.stage IN ('preparing', 'applied', 'screening', 'responded', 'interview', 'offer'))
+WHERE a.user_id = $1 AND application_awaits_reply(a)
 ORDER BY last_activity_at, a.id
 `
-
-type ListApplicationDigestSilentCandidatesParams struct {
-	NowAt  pgtype.Timestamptz `json:"now_at"`
-	UserID int64              `json:"user_id"`
-}
 
 type ListApplicationDigestSilentCandidatesRow struct {
 	ID                   int64              `json:"id"`
@@ -210,9 +197,20 @@ type ListApplicationDigestSilentCandidatesRow struct {
 	HasPendingSuggestion bool               `json:"has_pending_suggestion"`
 }
 
-// Mirror the board's activity clock: a candidate's chase or stage edit is not a reply.
-func (q *Queries) ListApplicationDigestSilentCandidates(ctx context.Context, arg ListApplicationDigestSilentCandidatesParams) ([]ListApplicationDigestSilentCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, listApplicationDigestSilentCandidates, arg.NowAt, arg.UserID)
+// An account's applications that may be silent, with the raw ingredients for the
+// silence verdict. The verdict itself is a Go-side decision (silence.StateFor),
+// made once for the board, the nudge and this digest.
+//
+// The activity clock is application_last_activity and the gate is application_awaits_reply
+// (0324): the same definitions the board, the drawer and the follow-up nudge read, so the
+// follow-ups this mail offers cannot disagree with the badge on the board. That includes
+// the closed-posting rule, which the nudge always applied and this query used to omit.
+//
+// mail is read here, not inside the function, because the pending-suggestion test needs
+// suggested_job_id: unconfirmed mail that may belong to this application turns a silence
+// claim into a question, as on the board.
+func (q *Queries) ListApplicationDigestSilentCandidates(ctx context.Context, userID int64) ([]ListApplicationDigestSilentCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, listApplicationDigestSilentCandidates, userID)
 	if err != nil {
 		return nil, err
 	}

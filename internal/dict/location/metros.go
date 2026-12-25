@@ -43,11 +43,9 @@ func loadMetros(tsv string) (map[metroKey]string, map[[2]string]string) {
 		}
 		if f[1] == "in" {
 			// The city table speaks folded Indian names (foldIndianName), so this one does too.
-			f[0], f[3] = foldIndianName(f[0]), foldIndianName(f[3])
+			f[0] = foldIndianName(f[0])
 		}
-		if v, ok := metroLabelOverrides[f[3]]; ok {
-			f[3] = v
-		}
+		f[3] = MetroLabel(f[3], f[1])
 		ek := metroKey{f[0], f[1], f[2]}
 		if prev, ok := exact[ek]; ok && prev != f[3] {
 			exactAmbiguous[ek] = true
@@ -66,6 +64,20 @@ func loadMetros(tsv string) (map[metroKey]string, map[[2]string]string) {
 		delete(seen, k)
 	}
 	return exact, seen
+}
+
+// MetroLabel is the metro value the index serves for a label as metros.tsv writes it
+// for a place in country (lowercase ISO code): Indian labels folded to ASCII, then
+// metroLabelOverrides applied. "Rājkot (IN)" → "Rajkot (IN)", "Ciudad de Las Heras (AR)"
+// → "Mendoza (AR)". tools/gen-metro-points keys the job map's points by it.
+func MetroLabel(label, country string) string {
+	if country == "in" {
+		label = foldIndianName(label)
+	}
+	if v, ok := metroLabelOverrides[label]; ok {
+		return v
+	}
+	return label
 }
 
 // metroFor resolves one city of a location line. stated is the set of US/CA subdivision

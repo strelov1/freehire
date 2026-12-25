@@ -53,7 +53,8 @@ type Input struct {
 	// publishes both, on every posting). They obey the same contract as the scalars
 	// above — a member of vocab.EducationLevelValues / vocab.EnglishLevelValues, set
 	// only from a stated field and never from an adapter's own reading of the text,
-	// so an adapter with nothing to say leaves them empty and the matchers decide.
+	// so an adapter with nothing to say leaves them empty and the matchers decide. A
+	// stated education level still yields to a lower one the description names.
 	EducationLevel string
 	EnglishLevel   string
 	// SalaryMin/SalaryMax/SalaryCurrency/SalaryPeriod are the caller's structured
@@ -127,6 +128,12 @@ type Derived struct {
 	EducationLevel     string
 	EnglishLevel       string
 	ExperienceYearsMin *int
+	// HoursPerWeekMin and HoursPerWeekMax are the weekly working hours the title or
+	// description states (jobfacts.HoursPerWeek): equal for a single figure, one of them nil
+	// for a floor ("at least 20") or a ceiling ("up to 30"), both nil when no weekly figure is
+	// stated. There is no structured tier: no adapter reads a weekly-hours field today.
+	HoursPerWeekMin *int
+	HoursPerWeekMax *int
 	// SalaryMin/SalaryMax/SalaryCurrency/SalaryPeriod pass Input's structured salary
 	// signal through unchanged — see Input's doc for why there is no dictionary
 	// fallback here.

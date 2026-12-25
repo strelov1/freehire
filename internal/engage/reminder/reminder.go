@@ -73,8 +73,27 @@ type Settings struct {
 	QuietHoursEnd       *time.Duration
 }
 
-// ScheduleContext is the account's daily notification hour and the timezone it is
-// read in. Nil means unconfigured, not zero: midnight is a choosable hour.
+// SettingsPatch is a partial edit of Settings: a nil consent is left as stored. Only
+// the two digest consents and DigestTime are merged here — every other field is a
+// full-replacement write whose wire zero value is the stored value (see
+// UpdateSettings). A nil DigestTime is ambiguous on the wire (absent or null), so it
+// is inherited from the stored rule whenever the merged rule needs a time.
+type SettingsPatch struct {
+	Enabled                  *bool
+	InboxDigestEnabled       *bool
+	ApplicationDigestEnabled *bool
+	Channels                 []string
+	DigestFrequency          string
+	DigestTime               *time.Duration
+	DigestIntervalHours      int
+	QuietHoursStart          *time.Duration
+	QuietHoursEnd            *time.Duration
+}
+
+// ScheduleContext is when an account wants to hear from us: the daily notification
+// hour and the timezone that hour is read in. Both are optional, and a nil is the
+// unconfigured state rather than a zero — midnight is a choosable hour, so it
+// cannot double as "never chose one".
 type ScheduleContext struct {
 	NotificationHour *time.Duration
 	Location         *time.Location
@@ -222,6 +241,45 @@ func (s *Service) HasFasterAlerts(ctx context.Context, userID int64) (bool, erro
 		return false, fmt.Errorf("%w: %w", ErrPlanUnavailable, err)
 	}
 	return paid, nil
+}
+
+// PatchSettings merges a partial edit onto the stored rule, then validates and
+// stores it through UpdateSettings. An omitted consent keeps its stored value. An
+// omitted DigestTime takes the stored one whenever the merged rule needs a time
+// (a digest is on, or the frequency is daily), whether the request named that
+// digest or not: turning a digest on must not demand a time the account already
+// chose. A sent time always wins.
+func (s *Service) PatchSettings(ctx context.Context, userID int64, p SettingsPatch) (Settings, error) {
+	if p.InboxDigestEnabled == nil || p.ApplicationDigestEnabled == nil || p.DigestTime == nil {
+		current, err := s.repo.GetSettings(ctx, userID)
+		if err != nil {
+			return Settings{}, err
+		}
+		inbox := current.InboxDigestEnabled
+		app := current.ApplicationDigestEnabled
+		if p.InboxDigestEnabled != nil {
+			inbox = *p.InboxDigestEnabled
+		}
+		if p.ApplicationDigestEnabled != nil {
+			app = *p.ApplicationDigestEnabled
+		}
+		needsTime := inbox || app || p.DigestFrequency == notify.FrequencyDaily
+		if p.DigestTime == nil && needsTime {
+			p.DigestTime = current.DigestTime
+		}
+		p.InboxDigestEnabled, p.ApplicationDigestEnabled = &inbox, &app
+	}
+	return s.UpdateSettings(ctx, userID, Settings{
+		Enabled:                  p.Enabled != nil && *p.Enabled,
+		InboxDigestEnabled:       *p.InboxDigestEnabled,
+		ApplicationDigestEnabled: *p.ApplicationDigestEnabled,
+		Channels:                 p.Channels,
+		DigestFrequency:          p.DigestFrequency,
+		DigestTime:               p.DigestTime,
+		DigestIntervalHours:      p.DigestIntervalHours,
+		QuietHoursStart:          p.QuietHoursStart,
+		QuietHoursEnd:            p.QuietHoursEnd,
+	})
 }
 
 // resolveIntervalHours decides the interval to store. The sent value is read only

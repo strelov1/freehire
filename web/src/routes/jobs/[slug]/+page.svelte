@@ -9,7 +9,7 @@
   import { filterHref } from '#lib/enrichment.js';
   import { categoryLabel } from '#lib/labels.js';
   import { categoryLandingLink } from '#lib/roleLandings.js';
-  import { breadcrumbJsonLd, jobPageTitle, jsonLdScript, metaDescription } from '#lib/seo.js';
+  import { breadcrumbJsonLd, jobPageRobots, jobPageTitle, jsonLdScript, metaDescription } from '#lib/seo.js';
   import { jobPostingJsonLd } from '#lib/seoJobPosting.js';
   import type { Job } from '#lib/types.js';
   import { Breadcrumbs } from '#lib/ui/index.js';
@@ -33,6 +33,16 @@
       current = false;
       similar = [];
     };
+  });
+
+  // The view beacon: a person's visit may queue the posting for a liveness re-check. Sent from
+  // the browser only (an $effect never runs in SSR), so server renders queue nothing; crawlers
+  // that run JavaScript are dropped by the server's user-agent check.
+  // Once per posting (keyed on the slug, so a reload of the same job's data does not resend);
+  // a failure is ignored and never shows on the page.
+  const viewedSlug = $derived(data.job.public_slug);
+  $effect(() => {
+    api.markJobViewed(viewedSlug).catch(() => {});
   });
 
   const marketLink = $derived(categoryLandingLink(data.job.enrichment.category));
@@ -93,14 +103,8 @@
   );
 </script>
 
-<!-- A closed posting stays readable (its history is the record), but drops out of search results. -->
-<Seo
-  title={jobPageTitle(data.job)}
-  {description}
-  {canonical}
-  image={ogImage}
-  robots={data.job.closed_at ? 'noindex, follow' : undefined}
-/>
+<!-- A closed posting, and a talent network's, stays readable but drops out of search results. -->
+<Seo title={jobPageTitle(data.job)} {description} {canonical} image={ogImage} robots={jobPageRobots(data.job)} />
 
 <svelte:head>
   <!-- JobPosting structured data — eligible for Google Jobs. -->
@@ -118,7 +122,13 @@
        on the Similar tab whenever there are similar postings, which is the only case in
        which JobView offers the link. Full page width: the rail above has ended by here. -->
   <div id="similar-jobs">
-    <JobRelated {similar} copies={data.copies} copiesTotal={data.copiesTotal} slug={data.job.public_slug} />
+    <JobRelated
+      {similar}
+      copies={data.copies}
+      copiesTotal={data.copiesTotal}
+      copiesTotalCapped={data.copiesTotalCapped}
+      slug={data.job.public_slug}
+    />
   </div>
 
   <!-- Below the related postings and right above "See also" on every width: at the top

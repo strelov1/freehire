@@ -1,8 +1,30 @@
 -- name: CloseUnseenJobs :one
--- skipped_board_patterns (externalid.BoardPattern of every board the run SKIPPED — in quiet pause
--- or failure cooldown) are excluded: a skipped board was not looked at, so its rows' age since
--- last seen says nothing about them, and a quiet pause outlasts the 48h window. COALESCE because a
--- NULL array would make NOT (LIKE ANY(NULL)) NULL and silently close nothing at all.
+-- The boards the run did NOT READ are excluded: boards it skipped (quiet pause, failure cooldown),
+-- whose fetch FAILED, or that are not on its crawl list at all (another shard's, or outside its
+-- --board/--region). Such a board was not looked at, so its rows' age since last seen says nothing
+-- about them: a quiet pause or an idle shard outlasts the 48h window, and one employer's postings
+-- can sit on boards of several shards. A board's rows are the external_ids that start with
+-- "board:" (externalid.BoardPattern); externalid.SplitBoards hands them over as two arrays.
+--
+-- skipped_board_prefixes ("acme:", "cid:site:") are matched against the row's own prefixes: the
+-- text up to its first ':' and the text up to its second ':'. A board with no ':' in its name is
+-- the first, one with a single ':' (adp's "cid:ccId") the second, so a sibling board that shares
+-- the first half of the name is not excluded with it. Neither is ever NULL: a row with no second
+-- ':' repeats the first prefix, and one with no ':' at all gets '', which no prefix equals.
+-- COALESCE because a NULL array would make the whole NOT (...) NULL and silently close nothing.
+--
+-- It is a lookup, not a LIKE, because a sharded run leaves out every other shard's boards (join,
+-- paylocity: ~15,000). A constant array of that size is hashed (Postgres 14+), so the check costs
+-- one lookup a row. The array is a bound parameter, and Postgres plans the first five executions
+-- of a statement on a connection with the actual values, which makes it a constant: the worker
+-- runs this statement once. A generic plan, from the sixth execution on, would scan the array
+-- for every row instead (seconds here): still right, slower. LIKE ANY tried every pattern on
+-- every row and also pushed the planner off jobs_source_id_open_cover_idx onto the heap: on 130k
+-- open rows, 15,330 patterns turned a 0.1 s close into 5 s.
+--
+-- skipped_board_patterns are the LIKE patterns of the boards that have no such prefix: a name
+-- with two or more ':'. None exists today; whoever has one pays for the LIKE, no other board does.
+--
 -- Post-ingest sweep (see job-lifecycle spec): close every open job of ONE source not
 -- seen since the cutoff, scoped to the company slugs the run actually crawled. Scoped
 -- by source because ingest runs per provider (a greenhouse run must not close jobs
@@ -32,7 +54,13 @@
 -- toucher already holds the activity row, and FOR UPDATE would deadlock against it. ORDER BY j.id
 -- takes the locks in one order across overlapping sweeps. INNER JOIN: the lock needs the row, and
 -- every job has one (insert trigger + backfill gate).
-WITH cand AS (
+--
+-- Split into hit and cand for the reason CloseUnseenJobsForBoards gives: a locking scan reads
+-- every row it considers through the jobs heap. hit has no lock and runs index-only on
+-- jobs_source_id_open_cover_idx (migration 0338), which carries company_slug, external_id and
+-- is_private. cand locks only the rows hit found and repeats every predicate, so the lock's
+-- recheck still decides on the latest row version. Keep hit's jobs filter on indexed columns.
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
     JOIN job_activity a ON a.job_id = j.id
@@ -40,7 +68,25 @@ WITH cand AS (
       AND j.source = sqlc.arg(source)
       AND a.last_seen_at < sqlc.arg(cutoff)
       AND j.company_slug = ANY(sqlc.arg(company_slugs)::text[])
-      AND NOT (j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}')))
+      AND NOT (
+            left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+         OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+         OR j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}'))
+      )
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = sqlc.arg(source)
+      AND a.last_seen_at < sqlc.arg(cutoff)
+      AND j.company_slug = ANY(sqlc.arg(company_slugs)::text[])
+      AND NOT (
+            left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+         OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE(sqlc.arg(skipped_board_prefixes)::text[], '{}'))
+         OR j.external_id LIKE ANY(COALESCE(sqlc.arg(skipped_board_patterns)::text[], '{}'))
+      )
     ORDER BY j.id
     FOR NO KEY UPDATE OF j, a
 ), closed AS (
@@ -91,8 +137,8 @@ SELECT count(*) FROM closed;
 -- place this posting lived did not list it — reaching rows its scope previously could not.
 --
 -- url_pattern narrows the close to one REGION of a board, for an adapter whose board id repeats
--- across regions while external_id carries no region (jobstreet: subclass "6290" is a board in
--- six markets). Each region's postings live on that market's own host, so the pattern is the
+-- across regions while external_id carries no region (one industry code being a board in every
+-- market). Each region's postings live on that market's own host, so the pattern is the
 -- LIKE-escaped prefix of the region's posting URLs (sources.BoardURLPrefix); '' is no narrowing,
 -- which is every other provider. A predicate on the url rather than a region in external_id
 -- because the latter would re-key every stored row of the provider, and the dedup key with it.
@@ -143,11 +189,31 @@ SELECT count(*) FROM closed;
 --
 -- url_pattern is CloseUnseenJobsForBoard's: '' for every provider but a region-scoped one, whose
 -- caller issues one statement per region, all of that region's boards in it.
--- Locking and freshness recheck: see CloseUnseenJobs. The scan joins one primary-key probe on
--- job_activity per open row of the provider: re-EXPLAIN it on workday-sized data.
-WITH cand AS (
+-- Locking and freshness recheck: see CloseUnseenJobs.
+--
+-- The scan is split in two because a locking scan can never be index-only: FOR NO KEY UPDATE
+-- needs each row's ctid, so Postgres visits the jobs heap for every row it reads, and the
+-- board filter would read every open row of the provider on the heap (~190 MB a call on prod,
+-- most of it rows of boards this run did not cover). hit, with no lock, walks the provider's
+-- open rows on jobs_source_id_open_cover_idx (migration 0338), which carries external_id and
+-- is_private, so the board filter runs index-only; it also drops rows seen since the cutoff.
+-- MATERIALIZED keeps the planner from folding it back into the locking scan. cand then reads
+-- and locks only those rows, and repeats every predicate so the lock's recheck of the latest
+-- row version still decides. url is only in cand: an index-only scan cannot read it. Keep hit's
+-- jobs filter on indexed columns, or every open row of the provider goes back to the heap.
+-- Re-EXPLAIN it on workday-sized data.
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = sqlc.arg(source)
+      AND a.last_seen_at < sqlc.arg(cutoff)
+      AND j.external_id LIKE ANY(sqlc.arg(board_patterns)::text[])
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = sqlc.arg(source)

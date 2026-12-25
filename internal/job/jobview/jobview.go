@@ -28,6 +28,7 @@ import (
 type Job struct {
 	PublicSlug string `json:"public_slug"`
 	Source     string `json:"source"`
+	SourceType string `json:"source_type,omitempty"`
 	// ManuallyAdded marks a hand-curated posting added by a moderator (created_by set),
 	// decoupled from Source. The authoring user id is never exposed.
 	ManuallyAdded bool   `json:"manually_added"`
@@ -131,6 +132,13 @@ type Job struct {
 	// serialized; the two must never read alike. Not set by FromRow, which sees only the
 	// jobs row: the search-index writers and the detail endpoint attach it from apply_forms.
 	ApplyQuestions *int `json:"apply_questions,omitempty"`
+	// HoursPerWeekMin and HoursPerWeekMax are the weekly working hours the posting states
+	// (internal/job/jobfacts.HoursPerWeek, never the LLM): equal for a single figure, only Max
+	// for a ceiling ("up to 30"), only Min for a floor ("at least 20"). Both absent when it
+	// states no weekly figure; "part-time" alone is not one. They back the `hours_per_week_*`
+	// filters, which read the pair as a range.
+	HoursPerWeekMin *int `json:"hours_per_week_min,omitempty"`
+	HoursPerWeekMax *int `json:"hours_per_week_max,omitempty"`
 	// ExperienceLevel, Category, EducationLevel and Remote are top-level mirrors of facts
 	// already served (enrichment.seniority, .category, .education_level, and work_mode), for
 	// consumers that read a flat posting; EmploymentType below is the fourth. Remote is a
@@ -224,19 +232,16 @@ func FromDomain(j job.Job, x job.Extras) (Job, error) {
 	// Search indexing uses this same projection. Do not let stale model
 	// geography replace an explicit worldwide arrangement or revive exclusions.
 	if len(e.Countries)+len(e.Regions)+len(e.Cities) > 0 {
-		pinned := geoPinned(f.Countries, f.Regions)
-		if !pinned && slices.Contains(f.Regions, "global") && f.WorkMode == "remote" &&
-			location.WorldwideRemoteFromDescription(f.Description) {
-			e.Countries, e.Regions, e.Cities = nil, nil, nil
-		} else if !pinned || (len(f.Cities) == 0 && len(e.Cities) > 0) {
-			if excluded := location.ExcludedCountriesFromDescription(f.Description); len(excluded) > 0 {
-				enrichmentCountries := normalizeSet(e.Countries)
-				if !pinned {
-					e.Countries, e.Regions = location.WithoutExcludedGeography(
-						enrichmentCountries, location.NormalizeRegions(e.Regions), excluded, f.Location, f.Description)
-				}
-				e.Cities, _ = location.WithoutExcludedPlaces(e.Cities, nil, enrichmentCountries, excluded)
-			}
+		enrichmentCountries := normalizeSet(e.Countries)
+		cityFallback := len(f.Cities) == 0 && len(e.Cities) > 0
+		var excluded []string
+		var worldwide bool
+		e.Countries, e.Regions, excluded, worldwide = descriptionGeography(f.Countries, f.Regions,
+			f.WorkMode, f.Location, f.Description, e.Countries, e.Regions, cityFallback)
+		if worldwide {
+			e.Cities = nil
+		} else if len(excluded) > 0 {
+			e.Cities, _ = location.WithoutExcludedPlaces(e.Cities, nil, enrichmentCountries, excluded)
 		}
 	}
 	countries, regions := geoFacet(f.Countries, f.Regions, e.Countries, e.Regions)
@@ -349,6 +354,8 @@ func FromDomain(j job.Job, x job.Extras) (Job, error) {
 		ClosedAt:            rfc3339Ptr(f.ClosedAt),
 		ApplicationDeadline: dateString(f.ApplicationDeadline),
 		Team:                f.Team,
+		HoursPerWeekMin:     f.HoursPerWeekMin,
+		HoursPerWeekMax:     f.HoursPerWeekMax,
 		Enrichment:          e,
 		EnrichedAt:          rfc3339Ptr(f.EnrichedAt),
 		EnrichmentVersion:   f.EnrichmentVersion,

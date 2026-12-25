@@ -24,24 +24,31 @@ import (
 
 // Offer status vocabulary: an offer waits pending until a moderator approves or rejects
 // it, and only an approved offer makes a company referral-eligible.
+type OfferStatus string
+
 const (
-	OfferPending  = "pending"
-	OfferApproved = "approved"
-	OfferRejected = "rejected"
+	OfferPending  OfferStatus = "pending"
+	OfferApproved OfferStatus = "approved"
+	OfferRejected OfferStatus = "rejected"
 )
 
 // Request status vocabulary: a request is sent until a referrer marks it contacted or
 // declined, which frees the seeker to request that company again.
+type RequestStatus string
+
 const (
-	RequestSent      = "sent"
-	RequestContacted = "contacted"
-	RequestDeclined  = "declined"
+	RequestSent      RequestStatus = "sent"
+	RequestContacted RequestStatus = "contacted"
+	RequestDeclined  RequestStatus = "declined"
 )
 
-// CV attachment kinds: the seeker's stored original résumé, or a builder CV (cv_id).
+// CVKind is what a referral request attaches: the seeker's stored original résumé, or a
+// builder CV (cv_id).
+type CVKind string
+
 const (
-	CVOriginal = "original"
-	CVBuilt    = "built"
+	CVOriginal CVKind = "original"
+	CVBuilt    CVKind = "built"
 )
 
 // Sentinel errors, mapped to HTTP statuses by the handler.
@@ -122,7 +129,7 @@ type Offer struct {
 	// moderator can vet it. Required and shape-validated at submission.
 	LinkedInURL string
 	ProofKey    string
-	Status      string
+	Status      OfferStatus
 	DecidedBy   *int64
 	DecidedAt   *time.Time
 	CreatedAt   *time.Time
@@ -140,7 +147,7 @@ type Request struct {
 	// fall back to the slug.
 	CompanyName string
 	JobID       *int64
-	CVKind      string
+	CVKind      CVKind
 	CVID        *uuid.UUID
 	// LinkedInURL is the seeker's own profile, shown to the referrer in the inbox alongside
 	// the contact channels. Required and shape-validated at submission.
@@ -148,7 +155,7 @@ type Request struct {
 	ContactTelegram string
 	ContactEmail    string
 	Note            string
-	Status          string
+	Status          RequestStatus
 	ActedBy         *int64
 	ActedAt         *time.Time
 	CreatedAt       *time.Time
@@ -176,7 +183,7 @@ type RequestInput struct {
 	SeekerUserID    int64
 	CompanySlug     string
 	JobID           *int64
-	CVKind          string
+	CVKind          CVKind
 	CVID            *uuid.UUID
 	LinkedInURL     string
 	ContactTelegram string
@@ -190,7 +197,7 @@ type RequestInput struct {
 // no-row update (the status guard) to ErrOfferNotPending / ErrRequestNotOpen.
 type Repository interface {
 	CreateOffer(ctx context.Context, in OfferInput) (Offer, error)
-	DecideOffer(ctx context.Context, offerID uuid.UUID, moderatorID int64, status string) (Offer, error)
+	DecideOffer(ctx context.Context, offerID uuid.UUID, moderatorID int64, status OfferStatus) (Offer, error)
 	GetOffer(ctx context.Context, offerID uuid.UUID) (Offer, bool, error)
 	DeleteOffer(ctx context.Context, offerID uuid.UUID, userID int64) error
 	ListOffersByUser(ctx context.Context, userID int64) ([]Offer, error)
@@ -205,7 +212,7 @@ type Repository interface {
 
 	CreateRequest(ctx context.Context, in RequestInput) (Request, error)
 	GetRequest(ctx context.Context, id uuid.UUID) (Request, bool, error)
-	ResolveRequest(ctx context.Context, id uuid.UUID, actorID int64, status string) (Request, error)
+	ResolveRequest(ctx context.Context, id uuid.UUID, actorID int64, status RequestStatus) (Request, error)
 	ListRequestsBySeeker(ctx context.Context, seekerID int64) ([]Request, error)
 	ListIncomingRequests(ctx context.Context, referrerID int64) ([]Request, error)
 }

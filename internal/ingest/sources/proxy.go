@@ -20,8 +20,7 @@ var proxiedProviders = map[string]func(HTTPClient) Source{
 	// Also paced (pacedEightfoldGetter): the proxy alone recovers an outright IP blocklist, but
 	// eightfold's failures are volume rate-limiting (a per-window cap spent by this crawl's own
 	// aggregate rate across the shared proxy IP). See pacer.go.
-	"eightfold":    func(c HTTPClient) Source { return NewEightfold(pacedEightfoldGetter(c)) },
-	"wantapply-cy": func(c HTTPClient) Source { return NewWantapplyCy(c) },
+	"eightfold": func(c HTTPClient) Source { return NewEightfold(pacedEightfoldGetter(c)) },
 	// djinni.co IP-blocklists the prod datacenter IP: a fast crawl escalates to a hard "your IP has
 	// been blocked" page, while a residential IP is served the full JSON-LD listing.
 	"djinni": func(c HTTPClient) Source { return NewDjinni(c) },
@@ -107,6 +106,22 @@ var proxiedProviders = map[string]func(HTTPClient) Source{
 	"naukri": func(c HTTPClient) Source {
 		return NewNaukri(pacedNaukriGetter(withUserAgent(c, naukriUserAgent)))
 	},
+	// jobkorea.co.kr drops the crawl host's IP at TCP connect, while the proxy is served the
+	// sitemaps, the posting pages and the body frames. The adapter paces itself.
+	"jobkorea": func(c HTTPClient) Source { return NewJobKorea(c) },
+	// Computrabajo's AWS edge answers 403 to both crawl hosts' ranges, while the proxy is served.
+	// It refuses the project's bare User-Agent on any IP, so the compatible form is re-applied.
+	"computrabajo": func(c HTTPClient) Source {
+		return NewComputrabajo(withUserAgent(c, compatibleUserAgent))
+	},
+	// api.oorwin.ai's AWS edge answers 403 to the crawl host's IP, while the proxy is served.
+	"oorwin": func(c HTTPClient) Source { return NewOorwin(limitedOorwinPoster(c)) },
+	// clearancejobs.com's CloudFront edge answers 403 to the crawl host's IP on every path,
+	// while the proxy is served.
+	"clearancejobs": func(c HTTPClient) Source { return NewClearanceJobs(c) },
+	// unstop.com's CloudFront edge answers 403 to both crawl hosts' ranges, while the proxy is
+	// served. Its multi-megabyte pages need the longer timeout on this lane too.
+	"unstop": func(c HTTPClient) Source { return NewUnstop(pacedUnstopGetter(withLongTimeout(c))) },
 }
 
 // rotatingProxyProviders are the providers whose PROXY lane uses the ROTATING gateway
@@ -186,6 +201,11 @@ var refusalRetryProviders = map[string]func(HTTPClient) Source{
 	"adpmyjobs": func(c HTTPClient) Source {
 		return NewADPMyJobs(pacedADPMyJobsGetter(c))
 	},
+	// Pandapé's edge answers 403 to about one request in seven once a run has held the adapter's
+	// pace for a few minutes, and one refused page fails the whole career site: a tenant of a
+	// hundred pages never got through. The refused request goes out once through the proxy; the
+	// adapter keeps its own pacer.
+	"pandape": func(c HTTPClient) Source { return NewPandape(c) },
 }
 
 // ApplyProxyEgress rewires the proxiedProviders in registry to egress through the proxy named by
@@ -243,17 +263,6 @@ func ApplyProxyEgress(registry map[string]Source) error {
 			client = NewRotatingRefusalRetryClient(p)
 		}
 		registry[name] = build(client)
-	}
-	// The SEEK network keeps the direct IP and gets a proxy lane for its GraphQL detail only,
-	// taken after SEEK refuses the direct one (seekDetailNetwork). Unlike refusalRetryProviders
-	// the refusal is a 200 carrying a GraphQL error, which the client cannot see, so the switch
-	// is the adapter's. Both providers are rebuilt over ONE network so they share its state.
-	seekDirect := NewClient()
-	seekNetwork := newSeekDetailNetwork(pacedSeekPoster(seekDirect), pacedSeekProxyPoster(NewProxyClient(u)))
-	for name, build := range seekNetworkProviders {
-		if _, ok := registry[name]; ok {
-			registry[name] = build(seekDirect, seekNetwork)
-		}
 	}
 	// Homerun keeps the direct IP and moves the rest of a run onto the ROTATING gateway after
 	// its edge first refuses the direct one (homerunEgress). Never the fixed exit: one address

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -118,7 +119,7 @@ func TestAdapterProbeFindsBoardsOfACompanyGatedAdapter(t *testing.T) {
 	// One candidate the seed names an employer for, one it does not.
 	expected := map[string]expectation{"energinet": {company: "Energinet"}}
 
-	kept, failures, _ := probeAll(context.Background(), nil, p, []string{"energinet", "aab"}, expected, defaultProbeWorkers)
+	kept, failures, _ := probeAll(context.Background(), nil, p, []string{"energinet", "aab"}, expected, defaultProbeWorkers, time.Minute)
 
 	if failures != 0 {
 		t.Errorf("failures = %d, want 0", failures)
@@ -147,7 +148,7 @@ func (failingSource) Fetch(context.Context, sources.CompanyEntry) ([]sources.Job
 func TestAdapterProbeCountsAFetchErrorAsAFailure(t *testing.T) {
 	p := adapterProber{provider: "failing", newSource: func() sources.Source { return failingSource{} }}
 
-	kept, failures, _ := probeAll(context.Background(), nil, p, []string{"a", "b"}, nil, defaultProbeWorkers)
+	kept, failures, _ := probeAll(context.Background(), nil, p, []string{"a", "b"}, nil, defaultProbeWorkers, time.Minute)
 
 	if len(kept) != 0 || failures != 2 {
 		t.Errorf("kept=%d failures=%d, want 0 and 2 — a dead platform must not read as empty boards", len(kept), failures)

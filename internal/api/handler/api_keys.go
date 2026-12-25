@@ -194,6 +194,7 @@ func apiPlanFrom(row db.GetUserAPIEntitlementRow, now time.Time) apiPlanResponse
 		out.Until = &dataUntil
 	case billing.APITierAPI:
 		out.Until = &apiUntil
+	case billing.APITierNone:
 	}
 	return out
 }

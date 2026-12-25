@@ -22,7 +22,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health h
           WHERE h.provider = $1
-            AND h.board = $3
+            AND lower(h.board) = lower($3) AND h.board = $3
             AND h.region = $4
             AND h.consecutive_board_gone_failures >= 3
             AND h.board_gone_since < now() - $5::interval
@@ -86,7 +86,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = $1
-            AND bh.board = $3
+            AND lower(bh.board) = lower($3) AND bh.board = $3
             AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - $4::interval)
               OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - $4::interval))
       )
@@ -153,7 +153,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = $1
-            AND bh.board = ''
+            AND lower(bh.board) = '' AND bh.board = ''
             AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - $2::interval)
               OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - $2::interval))
       )
@@ -196,7 +196,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = $1
-            AND bh.board = $3
+            AND lower(bh.board) = lower($3) AND bh.board = $3
             AND bh.last_yield_at IS NOT NULL
             AND bh.last_yield_at < now() - $4::interval
             AND bh.last_success_at IS NOT NULL
@@ -260,7 +260,7 @@ WITH closed AS (
       AND EXISTS (
           SELECT 1 FROM board_health bh
           WHERE bh.provider = $1
-            AND bh.board = ''
+            AND lower(bh.board) = '' AND bh.board = ''
             AND bh.last_yield_at IS NOT NULL
             AND bh.last_yield_at < now() - $2::interval
             AND bh.last_success_at IS NOT NULL
@@ -388,14 +388,31 @@ func (q *Queries) CloseUnseenJobByID(ctx context.Context, arg CloseUnseenJobByID
 }
 
 const closeUnseenJobsBySource = `-- name: CloseUnseenJobsBySource :one
-WITH cand AS (
+WITH hit AS MATERIALIZED (
     SELECT j.id
     FROM jobs j
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.closed_at IS NULL AND NOT j.is_private
       AND j.source = $1
       AND a.last_seen_at < $2
-      AND NOT (j.external_id LIKE ANY(COALESCE($3::text[], '{}')))
+      AND NOT (
+            left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE($3::text[], '{}'))
+         OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE($3::text[], '{}'))
+         OR j.external_id LIKE ANY(COALESCE($4::text[], '{}'))
+      )
+), cand AS (
+    SELECT j.id
+    FROM hit
+    JOIN jobs j ON j.id = hit.id
+    JOIN job_activity a ON a.job_id = j.id
+    WHERE j.closed_at IS NULL AND NOT j.is_private
+      AND j.source = $1
+      AND a.last_seen_at < $2
+      AND NOT (
+            left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE($3::text[], '{}'))
+         OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE($3::text[], '{}'))
+         OR j.external_id LIKE ANY(COALESCE($4::text[], '{}'))
+      )
     ORDER BY j.id
     FOR NO KEY UPDATE OF j, a
 ), closed AS (
@@ -417,10 +434,11 @@ SELECT count(*) FROM closed
 type CloseUnseenJobsBySourceParams struct {
 	Source               string             `json:"source"`
 	Cutoff               pgtype.Timestamptz `json:"cutoff"`
+	SkippedBoardPrefixes []string           `json:"skipped_board_prefixes"`
 	SkippedBoardPatterns []string           `json:"skipped_board_patterns"`
 }
 
-// skipped_board_patterns: the boards the run skipped are excluded, as in CloseUnseenJobs.
+// The boards the run did not read are excluded, as in CloseUnseenJobs.
 //
 // The removal enqueue rides this statement (see CloseUnseenJobs for why): feeding
 // search_delete_outbox from the UPDATE's own RETURNING keeps it atomic with the close and
@@ -435,9 +453,15 @@ type CloseUnseenJobsBySourceParams struct {
 // company-scoped CloseUnseenJobs cannot reach. cmd/ingest calls this ONLY after a zero-Failed run
 // of a fullCatalog provider (a truncated crawl, which such adapters surface as an error, would
 // otherwise mass-close everything it never reached); a partial run falls back to CloseUnseenJobs.
-// Locking and freshness recheck: see CloseUnseenJobs (jobs_close_unseen.sql).
+// Locking and freshness recheck, and the hit/cand split that keeps the unlocked prefilter
+// index-only: see CloseUnseenJobs (jobs_close_unseen.sql).
 func (q *Queries) CloseUnseenJobsBySource(ctx context.Context, arg CloseUnseenJobsBySourceParams) (int64, error) {
-	row := q.db.QueryRow(ctx, closeUnseenJobsBySource, arg.Source, arg.Cutoff, arg.SkippedBoardPatterns)
+	row := q.db.QueryRow(ctx, closeUnseenJobsBySource,
+		arg.Source,
+		arg.Cutoff,
+		arg.SkippedBoardPrefixes,
+		arg.SkippedBoardPatterns,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -452,7 +476,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health h
       WHERE h.provider = $1
-        AND h.board = $3
+        AND lower(h.board) = lower($3) AND h.board = $3
         AND h.region = $4
         AND h.consecutive_board_gone_failures >= 3
         AND h.board_gone_since < now() - $5::interval
@@ -504,7 +528,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = $1
-        AND bh.board = $3
+        AND lower(bh.board) = lower($3) AND bh.board = $3
         AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - $4::interval)
           OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - $4::interval))
   )
@@ -539,7 +563,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = $1
-        AND bh.board = ''
+        AND lower(bh.board) = '' AND bh.board = ''
         AND ((bh.last_success_at IS NOT NULL AND bh.last_success_at < now() - $2::interval)
           OR (bh.last_success_at IS NULL AND bh.first_seen_at < now() - $2::interval))
   )
@@ -567,7 +591,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = $1
-        AND bh.board = $3
+        AND lower(bh.board) = lower($3) AND bh.board = $3
         AND bh.last_yield_at IS NOT NULL
         AND bh.last_yield_at < now() - $4::interval
         AND bh.last_success_at IS NOT NULL
@@ -605,7 +629,7 @@ WHERE closed_at IS NULL
   AND EXISTS (
       SELECT 1 FROM board_health bh
       WHERE bh.provider = $1
-        AND bh.board = ''
+        AND lower(bh.board) = '' AND bh.board = ''
         AND bh.last_yield_at IS NOT NULL
         AND bh.last_yield_at < now() - $2::interval
         AND bh.last_success_at IS NOT NULL
@@ -635,20 +659,22 @@ WHERE j.closed_at IS NULL
   AND j.source = $1
   AND a.last_seen_at < $2
   AND j.company_slug = ANY($3::text[])
-  AND NOT (j.external_id LIKE ANY(COALESCE($4::text[], '{}')))
+  AND NOT (
+        left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE($4::text[], '{}'))
+     OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE($4::text[], '{}'))
+     OR j.external_id LIKE ANY(COALESCE($5::text[], '{}'))
+  )
 `
 
 type UnseenJobIDsParams struct {
 	Source               string             `json:"source"`
 	Cutoff               pgtype.Timestamptz `json:"cutoff"`
 	CompanySlugs         []string           `json:"company_slugs"`
+	SkippedBoardPrefixes []string           `json:"skipped_board_prefixes"`
 	SkippedBoardPatterns []string           `json:"skipped_board_patterns"`
 }
 
-// skipped_board_patterns (externalid.BoardPattern of every board the run SKIPPED — in quiet pause
-// or failure cooldown) are excluded: a skipped board was not looked at, so its rows' age since
-// last seen says nothing about them, and a quiet pause outlasts the 48h window. COALESCE because a
-// NULL array would make NOT (LIKE ANY(NULL)) NULL and silently close nothing at all.
+// The boards the run did not read are excluded, as in CloseUnseenJobs, which says why and how.
 // Same candidate set as CloseUnseenJobs, unmaterialized. The sweep's fallback path
 // (see CloseUnseenJobByID) uses this to close row by row when the single bulk UPDATE
 // fails — e.g. a heap/index-corrupted row aborts the whole batch (2026-08-11 incident:
@@ -660,6 +686,7 @@ func (q *Queries) UnseenJobIDs(ctx context.Context, arg UnseenJobIDsParams) ([]i
 		arg.Source,
 		arg.Cutoff,
 		arg.CompanySlugs,
+		arg.SkippedBoardPrefixes,
 		arg.SkippedBoardPatterns,
 	)
 	if err != nil {
@@ -686,19 +713,29 @@ JOIN job_activity a ON a.job_id = j.id
 WHERE j.closed_at IS NULL
   AND j.source = $1
   AND a.last_seen_at < $2
-  AND NOT (j.external_id LIKE ANY(COALESCE($3::text[], '{}')))
+  AND NOT (
+        left(j.external_id, strpos(j.external_id, ':')) = ANY(COALESCE($3::text[], '{}'))
+     OR left(j.external_id, strpos(j.external_id, ':') + strpos(substr(j.external_id, strpos(j.external_id, ':') + 1), ':')) = ANY(COALESCE($3::text[], '{}'))
+     OR j.external_id LIKE ANY(COALESCE($4::text[], '{}'))
+  )
 `
 
 type UnseenJobIDsBySourceParams struct {
 	Source               string             `json:"source"`
 	Cutoff               pgtype.Timestamptz `json:"cutoff"`
+	SkippedBoardPrefixes []string           `json:"skipped_board_prefixes"`
 	SkippedBoardPatterns []string           `json:"skipped_board_patterns"`
 }
 
-// skipped_board_patterns: the boards the run skipped are excluded, as in CloseUnseenJobs.
+// The boards the run did not read are excluded, as in CloseUnseenJobs.
 // Row-by-row fallback candidate set for CloseUnseenJobsBySource — see UnseenJobIDs.
 func (q *Queries) UnseenJobIDsBySource(ctx context.Context, arg UnseenJobIDsBySourceParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, unseenJobIDsBySource, arg.Source, arg.Cutoff, arg.SkippedBoardPatterns)
+	rows, err := q.db.Query(ctx, unseenJobIDsBySource,
+		arg.Source,
+		arg.Cutoff,
+		arg.SkippedBoardPrefixes,
+		arg.SkippedBoardPatterns,
+	)
 	if err != nil {
 		return nil, err
 	}

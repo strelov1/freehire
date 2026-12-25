@@ -1,6 +1,10 @@
 package handler
 
-import "context"
+import (
+	"context"
+
+	"github.com/strelov1/freehire/internal/platform/db"
+)
 
 // stubVersions is the session-generation loader the handler tests mount their routes
 // with. Accounts start at generation 1 and none of these tests revoke a session, so a
@@ -8,7 +12,7 @@ import "context"
 // internal/identity/auth (middleware) and internal/platform/db (the counter's SQL).
 type stubVersions struct{ version int32 }
 
-func (s stubVersions) GetUserTokenVersion(context.Context, int64) (int32, error) {
+func (s stubVersions) ResolveSessionVersion(context.Context, db.ResolveSessionVersionParams) (int32, error) {
 	return s.version, nil
 }
 

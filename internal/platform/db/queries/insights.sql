@@ -39,7 +39,7 @@ FROM (
         count(*) FILTER (WHERE closed_at IS NULL)::int AS open_count,
         count(*) FILTER (WHERE LEAST(posted_at, created_at) <= sqlc.arg('prev_ts') AND (closed_at IS NULL OR closed_at > sqlc.arg('prev_ts')))::int AS open_count_prev
     FROM jobs
-    WHERE category <> '' AND seniority <> ''
+    WHERE category <> '' AND seniority <> '' AND NOT is_private
     GROUP BY category, seniority
 ) t
 WHERE open_count > 0 OR open_count_prev > 0;
@@ -61,7 +61,7 @@ FROM (
         count(*) FILTER (WHERE closed_at IS NULL)::int AS open_count,
         count(*) FILTER (WHERE LEAST(posted_at, created_at) <= sqlc.arg('prev_ts') AND (closed_at IS NULL OR closed_at > sqlc.arg('prev_ts')))::int AS open_count_prev
     FROM jobs, unnest(countries) AS country
-    WHERE category <> '' AND seniority <> ''
+    WHERE category <> '' AND seniority <> '' AND NOT is_private
     GROUP BY category, seniority, country
 ) t
 WHERE open_count > 0 OR open_count_prev > 0;
@@ -257,6 +257,7 @@ FROM (
         count(*) FILTER (WHERE closed_at IS NULL)::int AS open_count,
         count(*) FILTER (WHERE LEAST(posted_at, created_at) <= sqlc.arg('prev_ts') AND (closed_at IS NULL OR closed_at > sqlc.arg('prev_ts')))::int AS open_count_prev
     FROM jobs, unnest(skills) AS skill
+    WHERE NOT is_private
     GROUP BY skill
 ) t
 WHERE open_count > 0 OR open_count_prev > 0;
@@ -277,7 +278,7 @@ FROM (
         count(*) FILTER (WHERE closed_at IS NULL)::int AS open_count,
         count(*) FILTER (WHERE LEAST(posted_at, created_at) <= sqlc.arg('prev_ts') AND (closed_at IS NULL OR closed_at > sqlc.arg('prev_ts')))::int AS open_count_prev
     FROM jobs, unnest(skills) AS skill
-    WHERE category <> ''
+    WHERE category <> '' AND NOT is_private
     GROUP BY skill, category
 ) t
 WHERE open_count > 0 OR open_count_prev > 0;
@@ -298,6 +299,7 @@ FROM (
         count(*) FILTER (WHERE closed_at IS NULL)::int AS open_count,
         count(*) FILTER (WHERE LEAST(posted_at, created_at) <= sqlc.arg('prev_ts') AND (closed_at IS NULL OR closed_at > sqlc.arg('prev_ts')))::int AS open_count_prev
     FROM jobs, unnest(skills) AS skill, unnest(countries) AS country
+    WHERE NOT is_private
     GROUP BY skill, country
 ) t
 WHERE open_count > 0 OR open_count_prev > 0;
@@ -322,7 +324,7 @@ LIMIT sqlc.arg('lim')::int;
 -- Appends this ISO week's global (category='', country='') skill open-counts
 -- to the history table, reading the rollup this same transaction just
 -- rebuilt rather than re-aggregating jobs. ON CONFLICT DO NOTHING is what
--- makes this safe to call on every intra-day rollup-stats run: only the
+-- makes this safe to call on every rollup-stats run: only the
 -- first run of a given week actually inserts, every later run this week is
 -- a no-op.
 INSERT INTO insights_skill_history (skill, week_start, open_count)
@@ -388,6 +390,7 @@ CROSS JOIN LATERAL (
     FROM unnest(j.countries) AS c
     WHERE j.closed_at IS NOT NULL
 ) e
+WHERE NOT j.is_private
 GROUP BY day, facet_kind, facet_value;
 
 -- name: ListInsightsVelocity :many

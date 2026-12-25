@@ -165,7 +165,8 @@ func TestEightfoldFetchListsAndFetchesDetail(t *testing.T) {
 			`{"id": 111, "displayJobId": "200001", "name": "Backend Engineer",
 			  "locations": ["United States, Washington, Redmond"], "postedTs": 1781691482,
 			  "workLocationOption": "onsite", "atsJobId": "200001"}`,
-			`{"id": 222, "name": "Data Engineer", "locations": ["Remote"], "postedTs": 0,
+			// 0.0, not 0: a live tenant sends the float form, which an int64 field rejects.
+			`{"id": 222, "name": "Data Engineer", "locations": ["Remote"], "postedTs": 0.0,
 			  "workLocationOption": "remote"}`)).
 		route("jobs/111", `{"id": 111, "job_description": "<p>Build the backend.</p>",
 			"canonicalPositionUrl": "https://apply.careers.microsoft.com/careers/job/111"}`).
@@ -225,7 +226,7 @@ func TestEightfoldFetchListsAndFetchesDetail(t *testing.T) {
 		t.Errorf("URL = %q, want the host/careers/job fallback", data.URL)
 	}
 	if data.PostedAt != nil {
-		t.Errorf("PostedAt = %v, want nil for postedTs=0", data.PostedAt)
+		t.Errorf("PostedAt = %v, want nil for postedTs=0.0", data.PostedAt)
 	}
 }
 

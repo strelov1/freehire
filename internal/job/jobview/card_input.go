@@ -32,12 +32,21 @@ type CardInput struct {
 	PostedAt            *time.Time
 	CreatedAt           *time.Time
 	Blurb               string
+	// Description is the posting text, set only for a row whose geography the description
+	// can still change (see geo_description in ListUserJobs); empty otherwise.
+	Description string
 }
 
 // NewCard projects a listing row into the card wire shape, applying the same
-// geography rule as the full projection.
+// geography rule as the full projection. It differs only in what it does not serve: the
+// card has no cities, and it reads the description only when the row carries it.
 func NewCard(in CardInput) Card {
-	countries, regions := geoFacet(in.DictCountries, in.DictRegions, in.LLMCountries, in.LLMRegions)
+	llmCountries, llmRegions := in.LLMCountries, in.LLMRegions
+	if len(llmCountries)+len(llmRegions) > 0 {
+		llmCountries, llmRegions, _, _ = descriptionGeography(in.DictCountries, in.DictRegions,
+			in.WorkMode, in.Location, in.Description, llmCountries, llmRegions, false)
+	}
+	countries, regions := geoFacet(in.DictCountries, in.DictRegions, llmCountries, llmRegions)
 	return Card{
 		ApplicationDeadline: dateString(in.ApplicationDeadline),
 		PublicSlug:          in.PublicSlug,

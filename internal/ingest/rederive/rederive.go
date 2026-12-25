@@ -45,6 +45,15 @@ func Row(j db.Job, canon map[string]string) (params db.UpdateJobDerivedParams, c
 		// dictionary cannot resolve would have is_tech silently rederived back to
 		// unknown on every pass (issue #2601).
 		IsTechHint: sources.ProfessionConfirmsTech(j.Source, j.ExternalID),
+		// A picklist level likewise lives only on the stored row. Re-read from the body, it comes
+		// back "" (the matchers read English prose, these bodies are mostly Hungarian, Korean or
+		// Russian), and education_level is hashed, so the next crawl's cheap refresh would never
+		// write it back. The row cannot say whether its level came from the picklist or from the
+		// description. For education that does not matter: the description still lowers it
+		// (jobderive's lowerEducation). An English level the description supplied stays as
+		// stored until a detail refresh.
+		EducationLevel: picklistLevel(sources.StatesEducationLevel(j.Source), j.EducationLevel),
+		EnglishLevel:   picklistLevel(sources.StatesEnglishLevel(j.Source), j.EnglishLevel),
 	})
 	// jobderive is pure, so it re-derives the spelling the SOURCE used. Resolving through the
 	// alias registry here is what stops a backfill silently undoing every merge — and it must
@@ -89,10 +98,21 @@ func Row(j db.Job, canon map[string]string) (params db.UpdateJobDerivedParams, c
 		EducationLevel:      d.EducationLevel,
 		EnglishLevel:        d.EnglishLevel,
 		ExperienceYearsMin:  experience,
+		HoursPerWeekMin:     pgconv.Int4(d.HoursPerWeekMin),
+		HoursPerWeekMax:     pgconv.Int4(d.HoursPerWeekMax),
 		RoleFingerprint:     pgconv.TextValid(fingerprint),
 		CompanySlug:         d.CompanySlug,
 	}
 	return params, FacetsDiffer(params, j) || fingerprintMoved || slugMoved, slugMoved
+}
+
+// picklistLevel is the stored level when the source states it from a picklist, and "" otherwise,
+// which leaves it to the description matchers.
+func picklistLevel(stated bool, stored string) string {
+	if stated {
+		return stored
+	}
+	return ""
 }
 
 // FacetsDiffer reports whether any derived facet in params differs from the stored row,
@@ -116,6 +136,8 @@ func FacetsDiffer(p db.UpdateJobDerivedParams, j db.Job) bool {
 		p.EducationLevel != j.EducationLevel ||
 		p.EnglishLevel != j.EnglishLevel ||
 		p.ExperienceYearsMin != j.ExperienceYearsMin ||
+		p.HoursPerWeekMin != j.HoursPerWeekMin ||
+		p.HoursPerWeekMax != j.HoursPerWeekMax ||
 		requirementsMoved(p.RequirementsDerived, j.RequirementsDerived)
 }
 

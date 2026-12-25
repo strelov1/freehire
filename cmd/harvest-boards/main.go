@@ -55,15 +55,17 @@ func run() int {
 	// prober must support it), 2 = provider plus seed path.
 	pace := flag.Float64("pace", 0, "cap the probe rate at this many requests per second (0 = unpaced)")
 	workers := flag.Int("workers", defaultProbeWorkers, "concurrent probes in flight")
+	probeTimeout := flag.Duration("probe-timeout", 60*time.Second, "deadline for each board probe, including identity checks")
 	apply := flag.Bool("apply", false, "actually add the boards it kept; without it the run only reports")
 	auditFeeds := flag.Bool("audit-feeds", false, "compare documented feeds with the current adapter (scalis, teamtailor); read-only JSON lines")
 	auditLimit := flag.Int("audit-limit", 20, "maximum boards for -audit-feeds; uses the catalog when no seed is supplied")
 	auditTimeout := flag.Duration("audit-timeout", 2*time.Minute, "per-board deadline for -audit-feeds, including the adapter comparison")
+	region := flag.String("region", "", "probe and add boards of this data-residency region (lever: eu, mokahr: r1); needs a seed file")
 	rotating := flag.Bool("rotating", false, "probe every request through SOURCES_ROTATING_PROXY_URL instead of the provider's usual egress")
 	flag.Parse()
 	args := flag.Args()
 	if len(args) != 1 && len(args) != 2 {
-		log.Printf("usage: harvest-boards [-pace N] [-workers N] <provider> [seed.json]")
+		log.Printf("usage: harvest-boards [-pace N] [-workers N] [-region R] <provider> [seed.json]")
 		return 2
 	}
 	provider := args[0]
@@ -73,6 +75,10 @@ func run() int {
 	}
 	if *workers < 1 {
 		log.Printf("harvest-boards: -workers must be at least 1")
+		return 2
+	}
+	if *probeTimeout <= 0 {
+		log.Printf("harvest-boards: -probe-timeout must be positive")
 		return 2
 	}
 	if *auditFeeds {
@@ -90,6 +96,16 @@ func run() int {
 	if !ok {
 		log.Printf("harvest-boards: no prober for provider %q, and no board-keyed adapter to fall "+
 			"back on", provider)
+		return 2
+	}
+	p, err := proberInRegion(provider, p, *region)
+	if err != nil {
+		log.Printf("harvest-boards: %v", err)
+		return 2
+	}
+	// Discovery sweeps the default region's hosts, so a regional run probes what a seed names.
+	if *region != "" && seedPath == "" {
+		log.Printf("harvest-boards: -region needs a seed file")
 		return 2
 	}
 	if a, viaAdapter := p.(adapterProber); viaAdapter {
@@ -128,7 +144,7 @@ func run() int {
 		log.Printf("harvest-boards: pacing probes at %.2f req/s with %d workers", probeRate, *workers)
 	}
 
-	raw, expected, err := runCandidates(ctx, provider, p, client, seedPath)
+	raw, expected, seedFailures, err := runCandidates(ctx, provider, p, client, seedPath)
 	if err != nil {
 		log.Printf("harvest-boards: %v", err)
 		return 1
@@ -139,43 +155,20 @@ func run() int {
 		log.Printf("harvest-boards: load catalog for %s: %v", provider, err)
 		return 1
 	}
-	existing := make(map[string]bool, len(listed))
-	for _, e := range listed {
-		existing[e.Board] = true
-	}
+	existing := boardsInRegion(listed, *region)
 
 	candidates := newBoards(raw, existing, dedupKeyOf(p))
 	log.Printf("harvest-boards: %s candidates=%d existing=%d new-candidates=%d",
 		provider, len(raw), len(existing), len(candidates))
 
-	kept, failures, mismatches := probeAll(ctx, client, p, candidates, expected, *workers)
-	log.Printf("harvest-boards: live boards found=%d probe-failures=%d mismatches=%d refused=%d answered=%d",
-		len(kept), failures, mismatches, client.refused(), client.answered())
-	// A run the platform mostly turned away found nothing because it was not allowed to look. The
-	// probers report a refusal as an absent board, so this is the only guard that tells a truncated
-	// harvest from an exhausted one.
-	if refusalsDominated(client.refused(), client.answered()) {
-		log.Printf("harvest-boards: %d requests refused against %d answered — the platform is "+
-			"rate-limiting this run; nothing written. Retry later, or lower -pace",
-			client.refused(), client.answered())
-		return 1
-	}
-	// Every candidate erroring means the probe itself is broken (API change, auth wall, outage),
-	// not "no new boards". Fail loudly so the empty result is not mistaken for an exhausted list.
-	if failures > 0 && failures == len(candidates) {
-		log.Printf("harvest-boards: all %d probes failed", failures)
-		return 1
-	}
-	// Every live board disagreeing with its seed means the gate itself is wrong (a prober reporting
-	// a platform-wide name, a seed built against the wrong employers, ids from a different id
-	// space), not "no new boards". Same as the all-probes-failed guard: do not exit 0. A single
-	// rejection is the gate working, so the alarm needs more than one.
-	if mismatches > 1 && len(kept) == 0 {
-		log.Printf("harvest-boards: every live board (%d) disagreed with what its seed expected", mismatches)
-		return 1
-	}
-	if len(kept) == 0 {
-		return 0
+	kept, failures, mismatches := probeAll(ctx, client, p, candidates, expected, *workers, *probeTimeout)
+	log.Printf("harvest-boards: live boards found=%d seed-failures=%d probe-failures=%d mismatches=%d refused=%d answered=%d",
+		len(kept), seedFailures, failures, mismatches, client.refused(), client.answered())
+	if exit, stop, msg := probeVerdict(len(candidates), len(kept), failures, mismatches, client.refused(), client.answered()); stop {
+		if msg != "" {
+			log.Print(msg)
+		}
+		return exit
 	}
 	sort.Slice(kept, func(i, j int) bool { return kept[i].Board < kept[j].Board })
 
@@ -186,19 +179,48 @@ func run() int {
 		log.Printf("harvest-boards: %d boards would be added — re-run with --apply to persist", len(kept))
 		return 0
 	}
-	return addBoards(ctx, repo, provider, kept)
+	return addBoards(ctx, repo, provider, *region, kept)
+}
+
+// probeVerdict decides whether a finished probe pass may go on to be reported or written. stop
+// ends the run with exit; msg, when not empty, is its log line. The checks run in this order.
+func probeVerdict(candidates, kept, failures, mismatches, refused, answered int) (exit int, stop bool, msg string) {
+	// A run the platform mostly turned away found nothing because it was not allowed to look. The
+	// probers report a refusal as an absent board, so this is the only guard that tells a truncated
+	// harvest from an exhausted one.
+	if refusalsDominated(refused, answered) {
+		return 1, true, fmt.Sprintf("harvest-boards: %d requests refused against %d answered — the platform is "+
+			"rate-limiting this run; nothing written. Retry later, or lower -pace", refused, answered)
+	}
+	// Every candidate erroring means the probe itself is broken (API change, auth wall, outage),
+	// not "no new boards". Fail loudly so the empty result is not mistaken for an exhausted list.
+	if failures > 0 && failures == candidates {
+		return 1, true, fmt.Sprintf("harvest-boards: all %d probes failed", failures)
+	}
+	// Every live board disagreeing with its seed means the gate itself is wrong (a prober reporting
+	// a platform-wide name, a seed built against the wrong employers, ids from a different id
+	// space), not "no new boards". Same as the all-probes-failed guard: do not exit 0. A single
+	// rejection is the gate working, so the alarm needs more than one.
+	if mismatches > 1 && kept == 0 {
+		return 1, true, fmt.Sprintf("harvest-boards: every live board (%d) disagreed with what its seed expected", mismatches)
+	}
+	if kept == 0 {
+		return 0, true, ""
+	}
+	return 0, false, ""
 }
 
 // addBoards persists the probed-live boards at status='pending'. A duplicate is counted, not an
 // error: a concurrent harvest or curator landing the same board first is the unique index doing
 // its job.
-func addBoards(ctx context.Context, repo boardcatalog.Repository, provider string, kept []entry) int {
+func addBoards(ctx context.Context, repo boardcatalog.Repository, provider, region string, kept []entry) int {
 	ins := boardcatalog.NewInserter(repo, sources.All(sources.NewClient()))
 	added, duplicate := 0, 0
 	for _, e := range kept {
 		b, err := ins.Insert(ctx, boardcatalog.InsertInput{
 			Provider: provider,
 			Board:    e.Board,
+			Region:   region,
 			Company:  e.Company,
 			Surface:  "cli",
 		}, boardcatalog.StatusPending)
@@ -224,30 +246,31 @@ func addBoards(ctx context.Context, repo boardcatalog.Repository, provider strin
 // runCandidates is resolveCandidates for a run: a seedless run also discovers through the Common
 // Crawl sweep when the prober cannot discover by itself, and then forgets the discovery traffic so
 // the refusal guard judges the platform being probed, not the index discovery read.
-func runCandidates(ctx context.Context, provider string, p prober, client *countingClient, seedPath string) ([]string, map[string]expectation, error) {
+func runCandidates(ctx context.Context, provider string, p prober, client *countingClient, seedPath string) ([]string, map[string]expectation, int, error) {
 	if seedPath != "" {
 		return resolveCandidates(ctx, p, client, seedPath)
 	}
-	raw, expected, err := resolveCandidates(ctx, crawlDiscovery(provider, p), client, seedPath)
+	raw, expected, failed, err := resolveCandidates(ctx, crawlDiscovery(provider, p), client, seedPath)
 	client.reset()
-	return raw, expected, err
+	return raw, expected, failed, err
 }
 
 // resolveCandidates supplies a run's candidate board ids. With no seed file the prober must
 // support discovery and enumerates its own candidates; otherwise they come from the seed file,
-// mapped through the prober.
-func resolveCandidates(ctx context.Context, p prober, c httpClient, seedPath string) ([]string, map[string]expectation, error) {
+// mapped through the prober. failed counts the seeds whose resolution errored; when there are some
+// and no seed resolved to a board, that is an error: the run never got to look.
+func resolveCandidates(ctx context.Context, p prober, c httpClient, seedPath string) (kept []string, expected map[string]expectation, failed int, err error) {
 	if seedPath == "" {
 		d, ok := p.(discoverer)
 		if !ok {
-			return nil, nil, fmt.Errorf("provider needs a seed file (it has no discovery support)")
+			return nil, nil, 0, fmt.Errorf("provider needs a seed file (it has no discovery support)")
 		}
 		boards, err := d.discover(ctx, c)
-		return boards, nil, err
+		return boards, nil, 0, err
 	}
 	items, err := loadSeedItems(seedPath)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, 0, err
 	}
 	tokens := make([]string, len(items))
 	for i, it := range items {
@@ -255,12 +278,11 @@ func resolveCandidates(ctx context.Context, p prober, c httpClient, seedPath str
 	}
 	var boards []string
 	if r, ok := p.(seedResolver); ok {
-		boards = resolveSeeds(ctx, r, c, tokens)
+		boards, failed = resolveSeeds(ctx, r, c, tokens)
 	} else {
 		boards = mapSeeds(p, tokens)
 	}
-	expected := make(map[string]expectation)
-	var kept []string
+	expected = make(map[string]expectation)
 	for i, b := range boards {
 		if b == "" {
 			continue // a seed that names no board on this platform
@@ -270,13 +292,16 @@ func resolveCandidates(ctx context.Context, p prober, c httpClient, seedPath str
 			expected[b] = expectation{company: items[i].Company, postingID: items[i].ExpectID}
 		}
 	}
-	return kept, expected, nil
+	if failed > 0 && len(kept) == 0 {
+		return nil, nil, failed, fmt.Errorf("no seed resolved: %d of %d resolutions failed", failed, len(tokens))
+	}
+	return kept, expected, failed, nil
 }
 
 // resolveSeeds maps every token through a seedResolver, one at a time over the run's paced
 // client, leaving "" where a token names no board. A failed resolution is logged and skipped
-// like a failed probe.
-func resolveSeeds(ctx context.Context, r seedResolver, c httpClient, tokens []string) []string {
+// like a failed probe, and counted.
+func resolveSeeds(ctx context.Context, r seedResolver, c httpClient, tokens []string) ([]string, int) {
 	boards := make([]string, len(tokens))
 	failed := 0
 	for i, tok := range tokens {
@@ -289,7 +314,7 @@ func resolveSeeds(ctx context.Context, r seedResolver, c httpClient, tokens []st
 		boards[i] = b
 	}
 	log.Printf("harvest-boards: resolved %d seeds, %d failed", len(tokens), failed)
-	return boards
+	return boards, failed
 }
 
 // probeAll probes every candidate concurrently (bounded), returning the live boards as
@@ -298,10 +323,11 @@ func resolveSeeds(ctx context.Context, r seedResolver, c httpClient, tokens []st
 // logged and the candidate skipped; the caller fails the run when EVERY probe errored. expected
 // supplies what the seed claims about each candidate: the employer it should belong to, which
 // gates the board when the platform reports a name and labels it when it reports none
-// (chooseCompany), and/or the id of a posting the board should carry.
+// (chooseCompany), and/or the id of a posting the board should carry. timeout bounds each
+// candidate, identity checks included, so one hung board cannot hold the whole run.
 // Mismatches are counted apart from failures: a wave of mismatches means the candidates or the
 // prober's name extraction are wrong, which the failure count would hide.
-func probeAll(ctx context.Context, client httpClient, p prober, candidates []string, expected map[string]expectation, workers int) ([]entry, int, int) {
+func probeAll(ctx context.Context, client httpClient, p prober, candidates []string, expected map[string]expectation, workers int, timeout time.Duration) ([]entry, int, int) {
 	sem := make(chan struct{}, workers)
 	var (
 		mu         sync.Mutex
@@ -316,6 +342,8 @@ func probeAll(ctx context.Context, client httpClient, p prober, candidates []str
 		go func(slug string) {
 			defer wg.Done()
 			defer func() { <-sem }()
+			ctx, cancel := context.WithTimeout(ctx, timeout)
+			defer cancel()
 			want := expected[slug]
 			var (
 				name string
@@ -326,6 +354,9 @@ func probeAll(ctx context.Context, client httpClient, p prober, candidates []str
 				name, n, err = sp.probeSeeded(ctx, client, slug, want.company)
 			} else {
 				name, n, err = p.probe(ctx, client, slug)
+			}
+			if err == nil {
+				err = ctx.Err()
 			}
 			if err != nil {
 				log.Printf("harvest-boards: probe %s: %v", slug, err)
@@ -338,7 +369,21 @@ func probeAll(ctx context.Context, client httpClient, p prober, candidates []str
 				return
 			}
 			// The board is live. It still has to be the board we were looking for.
-			if reason := mismatchReason(ctx, client, p, slug, name, want); reason != "" {
+			reason, err := mismatchReason(ctx, client, p, slug, name, want)
+			// The identity check makes requests of its own under the same deadline. One that
+			// ran out (a cancelled context, or a pacer that could not admit the request before
+			// it) is a failed probe, never a fallback to the weaker name check.
+			if err == nil {
+				err = ctx.Err()
+			}
+			if err != nil {
+				log.Printf("harvest-boards: probe %s: identity check: %v", slug, err)
+				mu.Lock()
+				failures++
+				mu.Unlock()
+				return
+			}
+			if reason != "" {
 				log.Printf("harvest-boards: %s: %s — skipped", slug, reason)
 				mu.Lock()
 				mismatches++

@@ -45,7 +45,7 @@ func TestEveryClosedVocabularyIsChecked(t *testing.T) {
 		{"work_mode", SearchInput{WorkMode: []string{"anywhere"}}},
 		{"seniority", SearchInput{Seniority: []string{"rockstar"}}},
 		{"category", SearchInput{Category: []string{"ai"}}},
-		{"employment_type", SearchInput{EmploymentType: []string{"freelance"}}},
+		{"employment_type", SearchInput{EmploymentType: []string{"gig"}}},
 		{"english_level", SearchInput{EnglishLevel: []string{"fluent"}}},
 		{"regions", SearchInput{Regions: []string{"europe"}}},
 		{"relocation", SearchInput{Relocation: []string{"yes"}}},
@@ -89,6 +89,42 @@ func TestAnythingThatIsNotACountryCodeIsNamed(t *testing.T) {
 	}
 	if got := in.Unsupported(); !slices.Contains(got, "countries=germany") {
 		t.Errorf("unsupported = %v, want it to name countries=germany", got)
+	}
+}
+
+func TestUKIsSentAsTheCodePostingsCarry(t *testing.T) {
+	// The location dictionary stores British postings as gb; a filter on "UK" matches none.
+	for _, value := range []string{"UK", "uk"} {
+		jobs := SearchInput{Countries: []string{value}}
+		if got := jobs.QueryValues().Get("countries"); got != "gb" {
+			t.Errorf("search_jobs countries=%q sent as %q, want gb", value, got)
+		}
+		if got := jobs.Unsupported(); len(got) != 0 {
+			t.Errorf("search_jobs unsupported = %v, want none", got)
+		}
+
+		companies := CompanySearchInput{Countries: []string{value}}
+		if got := companies.QueryValues().Get("countries"); got != "gb" {
+			t.Errorf("search_companies countries=%q sent as %q, want gb", value, got)
+		}
+		if got := companies.Unsupported(); len(got) != 0 {
+			t.Errorf("search_companies unsupported = %v, want none", got)
+		}
+	}
+}
+
+func TestAResolvedCountryKeepsItsNeighbours(t *testing.T) {
+	in := SearchInput{Countries: []string{"DE", "UK"}}
+	if got := in.QueryValues().Get("countries"); got != "DE,gb" {
+		t.Errorf("countries = %q, want DE,gb", got)
+	}
+}
+
+func TestACodeTheDictionaryDoesNotKnowPassesAsWritten(t *testing.T) {
+	// The search core treats countries as an open vocabulary, so "ZZ" is not ours to refuse.
+	in := SearchInput{Countries: []string{"ZZ"}}
+	if got := in.QueryValues().Get("countries"); got != "ZZ" {
+		t.Errorf("countries = %q, want ZZ", got)
 	}
 }
 

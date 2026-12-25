@@ -1,0 +1,299 @@
+{
+ "recDxYZBvMpyjNSvv": {
+  "resource": "job-details",
+  "scope": "public",
+  "job": {
+   "recordId": "recDxYZBvMpyjNSvv",
+   "role": "Senior Test Engineer",
+   "isWarmSeat": false,
+   "client": "Kadaster",
+   "location": "Arnhem",
+   "dateAgo": "1 week geleden",
+   "category": [
+    "Tech",
+    "None"
+   ],
+   "status": "3. Active",
+   "description": "<p>De Senior Test Engineer versterkt een ervaren Agile/Scrum-team dat werkt aan de vernieuwing van een complex landinrichtingssysteem met een maatschappelijk doel. De opdracht omvat het testen en ontwikkelen van een nieuw product en het actief delen van kennis binnen het team. Het team werkt in sprints van twee weken en stemt nauw af met andere teams binnen een complexe samenwerkingsomgeving.</p>\n<p>Het systeem bestaat uit Java-microservices aan de backend en een Angular-frontend. De testwerkzaamheden bestrijken zowel API’s als de gebruikersinterface. De Test Engineer bewaakt de kwaliteit van de software, ondersteunt de voortgang van stories en verzorgt waar nodig zelf testwerkzaamheden en deployments.</p>\n<h2>Werkzaamheden</h2>\n<p>De werkzaamheden bestaan uit het opzetten, uitvoeren en onderhouden van testautomatisering met Robot Framework, waaronder smoke- en regressietesten. De testautomatisering wordt in samenwerking met ontwikkelaars geïntegreerd in de ontwikkelstraat voor Continuous Integration en Continuous Delivery. Daarnaast ontwerpt en beheert de Test Engineer testspecificaties en de testbasis, past teststandaarden toe en houdt deze bij, en voert functionele en regressietesten uit.</p>\n<p>De rol omvat ook het bespreken van ontwerpkeuzes en toekomstbestendige oplossingen, het uitvoeren van deployments en het kritisch bewaken van kwaliteit en standaarden voor een beheersbaar eindproduct. De werkzaamheden vinden plaats in een Agile-omgeving volgens Nexus/SAFe. Daarbij wordt gebruikgemaakt van onder meer Python, Postman, Git, OpenShift, Docker en Jira.</p>",
+   "requirements": "De kandidaat beheerst de Nederlandse taal vloeiend, in woord en geschrift.\nISTQB Full Advanced-certificering.\nISTQB CT-TAS- en CTAL-TAE2-certificeringen.\nRobot Framework Certified Professional-certificering.\nMinimaal 0,5 jaar aantoonbare werkervaring met PostGIS-databases.\nMinimaal 2 jaar aantoonbare werkervaring met Python.\nMinimaal 4 jaar aantoonbare werkervaring met het testen van IT-systemen.\nMinimaal 4 jaar aantoonbare werkervaring met testautomatisering.\nMinimaal 4 jaar aantoonbare werkervaring met Robot Framework.\nMinimaal 0,5 jaar aantoonbare ervaring met werken via Nexus of SAFe.",
+   "wishes": "",
+   "type": "Platform",
+   "tags": [],
+   "createdDate": "2026-11-27T07:03:05.000Z",
+   "rateOfPayMin": 90,
+   "rateOfPayMax": 0,
+   "typeOfRateOfPay": "per uur",
+   "rateLabel": "€90 per uur",
+   "industry": "",
+   "hoursPerWeek": 40,
+   "engagementType": "Detachering",
+   "duration": "31 uur",
+   "durationType": "uur",
+   "startDate": "2027-01-04",
+   "endDate": "2027-12-31",
+   "applicationDeadline": "2026-12-06T07:00:00.000Z",
+   "isPublic": false,
+   "applicationUrl": "",
+   "visibility": {
+    "raw": "show_all",
+    "showAll": true,
+    "showRedacted": false,
+    "externalApply": false
+   }
+  },
+  "relatedJobs": []
+ },
+ "rec3fY5JkWcbWcjuA": {
+  "resource": "job-details",
+  "scope": "public",
+  "job": {
+   "recordId": "rec3fY5JkWcbWcjuA",
+   "role": "Senior Data Analyst",
+   "isWarmSeat": false,
+   "client": "",
+   "location": "Amersfoort",
+   "dateAgo": "2 dagen geleden",
+   "category": [
+    "Research",
+    "Tech"
+   ],
+   "status": "2. New",
+   "description": "<p>Als senior data-analist werk je aan de basis van dataproducten binnen de energiesector. Je brengt gegevens uit uiteenlopende bronnen en processen samen en vertaalt deze naar betrouwbare, herbruikbare en goed uitlegbare informatiemodellen. Daarmee help je collega’s en stakeholders data eenduidig te begrijpen en toe te passen.</p>\n<p>Je overziet de samenhang tussen brondata, definities, bedrijfsprocessen, modellen en dataproducten. Je draagt bij aan het samenbrengen van gegevens op een analytisch dataplatform en aan de ontwikkeling van gestandaardiseerde, herbruikbare dimensionele modellen.</p>\n<h2>Werkzaamheden</h2>\n<p>Je geeft inhoudelijk richting aan het analyseren, structureren en modelleren van complexe data. Je werkt nauw samen met data engineers, andere data-analisten, product owners en stakeholders. Je onderzoekt databronnen, processen en informatiebehoeften en vertaalt businessvragen naar requirements, definities en datamodellen. Ook ontwikkel je herbruikbare dataproducten waarin gegevens uit verschillende bronnen worden gecombineerd.</p>\n<p>Je bewaakt de samenhang tussen definities, brondata en technische realisatie, signaleert datakwaliteitsproblemen en verbetert controles en validaties. Je stemt modelleerkeuzes af met betrokken collega’s en stakeholders, begeleidt workshops en documenteert modellen en ontwerpbesluiten. Daarnaast draag je kennis over en help je standaarden en werkwijzen voor modellering, datakwaliteit en governance verder te ontwikkelen.</p>\n<h2>Werkomgeving</h2>\n<p>Je werkt in een multidisciplinair data- en analyticsteam dat gegevens structureert en modelleert voor integratie en uiteenlopende dataproducten. Het team ontwikkelt gedeelde begrippen en herbruikbare modellen en werkt samen met andere teams. De werkzaamheden dragen bij aan betrouwbare dataoplossingen voor de energietransitie.</p>\n<p>De functie is voor 40 uur per week en kent een hybride werkregeling: twee dagen per week op kantoor in een centrale Nederlandse locatie, doorgaans woensdag en vrijdag. De overige werkdagen kunnen op afstand worden uitgevoerd.</p>",
+   "requirements": "Wo-werk- en denkniveau.\nMinimaal acht jaar relevante ervaring in data-analyse, business intelligence, datawarehousing of analytics.\nMinimaal vijf jaar ervaring in een senior of inhoudelijk richtinggevende rol.\nMinimaal vijf jaar ervaring met SQL en enterprise databases of datawarehouses.\nMinimaal drie jaar ervaring met dimensioneel modelleren volgens de principes van Kimball.\nMinimaal drie jaar ervaring met moderne BI-, analytics- of cloudplatformen.\nMinimaal drie jaar ervaring met rapportage- of visualisatietooling.\nMinimaal vijf jaar ervaring met complexe brondata, datakwaliteit en governance.\nMinimaal drie jaar ervaring met stakeholdermanagement en het vertalen van businessvragen naar dataoplossingen.\nErvaring met kennisoverdracht, coaching of inhoudelijke begeleiding.\nMinimaal drie jaar ervaring met een clouddatawarehouse.\nMinimaal drie jaar ervaring met een tool voor het ontwikkelen, testen en documenteren van datamodellen.\nMeer dan drie jaar ervaring met CI/CD en versiebeheer.\nMeerdere jaren ervaring met het end-to-end begeleiden van datavraagstukken, van informatiebehoefte en architectuur tot dimensioneel model, technische realisatie en ingebruikname.\nMinimaal drie jaar ervaring met het toepassen van Kimball-principes in zowel traditionele datawarehouseomgevingen als moderne cloud- en lakehouseplatformen.\nGoede beheersing van de Nederlandse en Engelse taal.\nBereidheid om twee dagen per week op kantoor te werken.",
+   "wishes": "",
+   "type": "DAS",
+   "tags": [
+    "Hybrid"
+   ],
+   "createdDate": "2026-12-04T13:07:12.000Z",
+   "rateOfPayMin": 6300,
+   "rateOfPayMax": 6800,
+   "typeOfRateOfPay": "per maand",
+   "rateLabel": "€6300 - €6800 per maand",
+   "industry": "",
+   "hoursPerWeek": 40,
+   "engagementType": "Detachering",
+   "duration": "12 maanden",
+   "durationType": "maanden",
+   "startDate": "2027-01-01",
+   "endDate": "2027-12-31",
+   "applicationDeadline": "2026-12-07T08:30:00.000Z",
+   "isPublic": false,
+   "applicationUrl": "",
+   "visibility": {
+    "raw": "show_redacted",
+    "showAll": false,
+    "showRedacted": true,
+    "externalApply": false
+   }
+  },
+  "relatedJobs": [
+   {
+    "recordId": "recOSehDSv2yj1et1",
+    "role": "Civieltechnisch Projectleider",
+    "client": "Gemeente Berg en Dal",
+    "clientLogo": [
+     {
+      "url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSnn3-6lLCKNs4R2vFrBd8v6VUulnhPSs5YtEVqj6BdNQ&s=10",
+      "filename": "images",
+      "width": 481,
+      "height": 105
+     }
+    ],
+    "location": "Berg en Dal, Gelderland",
+    "dateAgo": "4 dagen geleden",
+    "status": "2. New",
+    "hoursPerWeek": 24,
+    "rateOfPayMin": 100000,
+    "rateOfPayMax": null,
+    "typeOfRateOfPay": "per jaar",
+    "rateLabel": "€100000 per jaar",
+    "engagementType": "Detachering",
+    "duration": "24 maanden"
+   },
+   {
+    "recordId": "recTy9m9NVijGtQv0",
+    "role": "Consultant D",
+    "client": "Alliander",
+    "clientLogo": [
+     {
+      "url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ8yk6WvE0f9_dUpqCc17GPAJPUOfUyCK0A6Wcjb-SZlA&s=10",
+      "filename": "images",
+      "width": 225,
+      "height": 225
+     }
+    ],
+    "location": "Arnhem",
+    "dateAgo": "2 dagen geleden",
+    "status": "2. New",
+    "hoursPerWeek": 36,
+    "rateOfPayMin": 125,
+    "rateOfPayMax": 125,
+    "typeOfRateOfPay": "per uur",
+    "rateLabel": "€125 per uur",
+    "engagementType": "Freelance",
+    "duration": "12 maanden"
+   }
+  ]
+ },
+ "rec28zX6w6mahY1Hm": {
+  "resource": "job-details",
+  "scope": "public",
+  "job": {
+   "recordId": "rec28zX6w6mahY1Hm",
+   "role": "Scrum Master",
+   "isWarmSeat": false,
+   "client": "Ministerie van Justitie en Veiligheid",
+   "location": "Rijnstraat 8 in Den Haag",
+   "dateAgo": "2 weken geleden",
+   "category": [
+    "Management & ops"
+   ],
+   "status": "3. Active",
+   "description": "<p>De opdracht richt zich op het aantoonbaar verbeteren van de effectiviteit, zelfstandigheid en voorspelbaarheid van de agile samenwerking binnen een scrumteam. De agile werkwijze wordt geanalyseerd, verbetermogelijkheden worden vastgesteld en passende werkmethodieken worden ingericht en toegepast. Het doel is de zelforganisatie, het eigenaarschap, de transparantie, de samenwerking en de continue verbetering te versterken, zodat het team de werkwijzen na afloop zelfstandig kan voortzetten.</p><h2>Werkzaamheden</h2><p>De Scrum Master analyseert de bestaande werkwijze en samenwerkingsstructuur, brengt knelpunten in kaart en beoordeelt overlegstructuren, agile events, backlogs en hulpmiddelen. Op basis daarvan wordt een verbeteradvies opgesteld met concrete interventies en beoogde resultaten.</p><p>De rol omvat het ontwikkelen en invoeren van verbeteringen, waaronder het optimaliseren van sprintplanning, reviews, retrospectives en andere agile werkvormen. Ook wordt de samenwerking tussen het team, de Product Owner en stakeholders versterkt, worden procesmatige belemmeringen weggenomen en wordt gewerkt aan meer eigenaarschap, zelforganisatie en gezamenlijke resultaatverantwoordelijkheid.</p><p>Daarnaast worden workshops over agile methodieken, samenwerking en continue verbetering ontwikkeld en verzorgd. Praktische methodieken en passende hulpmiddelen en meetmethodieken worden aangereikt om inzicht in voortgang en kwaliteit te vergroten. De ontwikkelde werkwijzen en verbetermaatregelen worden vastgelegd in overdraagbare documentatie en hulpmiddelen, met kennisoverdracht en aanbevelingen voor verdere professionalisering.</p><h2>Resultaten en context</h2><p>De opdracht levert een analyse en verbeterplan op, een bij de behoeften en ontwikkelfase van het team passende agile werkwijze en concrete verbeteringen in agile events, backlogbeheer, transparantie en samenwerking. De resultaten worden geëvalueerd aan de hand van indicatoren zoals voorspelbaarheid, transparantie en de effectiviteit van verbetercycli. De afronding omvat documentatie van methodieken en werkafspraken en een rapportage met resultaten, resterende verbeterpunten en aanbevelingen.</p><p>De opdracht vindt plaats binnen een publieke organisatie die verantwoordelijk is voor de opvang van asielzoekers. Het scrumteam werkt in een ICT-context waarin wordt afgestemd met onder meer de Product Owner, ontwikkelaars, testers, applicatiebeheerders, architecten en andere stakeholders. De ICT-afdelingen zijn gevestigd aan de Rijnstraat 8 in Den Haag. Er zijn geen specifieke afspraken over thuiswerken of het aantal dagen op locatie vermeld.</p>",
+   "requirements": "Senior ervaring met en zelfstandige uitvoering van agile verbeteropdrachten.\nErvaring met het ontwikkelen en verzorgen van workshops over agile methodieken.\nKennis van of affiniteit met hulpmiddelen en meetmethodieken, waaronder Azure DevOps en Jira.\nEen geldige Verklaring Omtrent het Gedrag (VOG) vóór aanvang van de opdracht.",
+   "wishes": "",
+   "type": "Platform",
+   "tags": [],
+   "createdDate": "2026-11-20T14:17:54.000Z",
+   "rateOfPayMin": 0,
+   "rateOfPayMax": 0,
+   "typeOfRateOfPay": "",
+   "rateLabel": "",
+   "industry": "",
+   "hoursPerWeek": 32,
+   "engagementType": "Freelance",
+   "duration": "12 maanden",
+   "durationType": "maanden",
+   "startDate": "2026-11-23",
+   "endDate": "2027-11-23",
+   "applicationDeadline": null,
+   "isPublic": false,
+   "applicationUrl": "",
+   "visibility": {
+    "raw": "show_all",
+    "showAll": true,
+    "showRedacted": false,
+    "externalApply": false
+   }
+  },
+  "relatedJobs": [
+   {
+    "recordId": "recyNJorll7qswSq8",
+    "role": "Scrummaster",
+    "client": "Uitvoeringsinstituut Werknemersverzekeringen",
+    "clientLogo": [
+     {
+      "url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRNdy3qXYa2EiL3ZZW95V3aNIicTzJyJ4SO0eMEJ7bY3w&s=10",
+      "filename": "images",
+      "width": 245,
+      "height": 206
+     }
+    ],
+    "location": "Amsterdam",
+    "dateAgo": "1 maand geleden",
+    "status": "3. Active",
+    "hoursPerWeek": 38,
+    "rateOfPayMin": 83.49,
+    "rateOfPayMax": 90.06,
+    "typeOfRateOfPay": "per uur",
+    "rateLabel": "€83.49 - €90.06 per uur",
+    "engagementType": "Detachering",
+    "duration": "12 maanden"
+   }
+  ]
+ },
+ "recF8GD89y8KhFrvs": {
+  "resource": "job-details",
+  "scope": "public",
+  "job": {
+   "recordId": "recF8GD89y8KhFrvs",
+   "role": "Technische Security Experts",
+   "isWarmSeat": false,
+   "client": "Stedin",
+   "location": "Blaak in Rotterdam",
+   "dateAgo": "1 maand geleden",
+   "category": [
+    "Tech",
+    "Management & ops"
+   ],
+   "status": "3. Active",
+   "description": "<h2>Werk om trots op te zijn</h2><p>Als Cybersecurity Expert vertaal je beleid naar toepasbare maatregelen en begeleid je teams bij Security by Design. Je adviseert met inachtneming van relevante wet- en regelgeving, sectorkaders, architectuurkaders en het informatiebeveiligingsbeleid, en zorgt dat beveiligingsmaatregelen praktisch uitvoerbaar zijn. Zo draag je bij aan een organisatie die cybersecurity aantoonbaar verbetert en waarin teams bewuster en veiliger werken.</p><p>Je analyseert beveiligingsrisico’s en voert risico-assessments uit in de OT-omgeving op basis van IEC 62443. Samen met betrokken teams bepaal je welke maatregelen nodig zijn. Je adviseert over cybersecurityvraagstukken, ondersteunt collega’s bij beveiligingsafwegingen en bewaakt dat afgesproken maatregelen effectief worden uitgevoerd. Ook houd je toezicht op de naleving van cybersecurity-eisen en werk je samen met verschillende teams aan een veilige en weerbare organisatie.</p><h2>Team en werkomgeving</h2><p>Je maakt deel uit van het team Technische Security Experts voor OT, binnen de afdeling Corporate Cybersecurity van Stedin. Het team bestaat uit acht ervaren specialisten en werkt aan de weerbaarheid van de operationele techniek. De werksfeer is open en collegiaal, met ruimte voor samenwerking en nieuwe ideeën.</p><p>Je werkt vanuit locatie Blaak in Rotterdam, op kantoor in Delft of vanuit huis. Er is geen vast aantal kantoor- of thuiswerkdagen vermeld.</p>",
+   "requirements": "Een afgeronde en relevante hbo-opleiding\nMinimaal 5 jaar relevante cybersecurityervaring binnen een netbeheerder\nMinimaal 5 jaar relevante cybersecurityervaring met operationele techniek",
+   "wishes": "",
+   "type": "DAS",
+   "tags": [],
+   "createdDate": "2026-10-29T09:22:40.000Z",
+   "rateOfPayMin": 0,
+   "rateOfPayMax": 115,
+   "typeOfRateOfPay": "per uur",
+   "rateLabel": "€115 per uur",
+   "industry": "",
+   "hoursPerWeek": 40,
+   "engagementType": "Detachering",
+   "duration": "6 maanden",
+   "durationType": "maanden",
+   "startDate": null,
+   "endDate": "2026-11-04",
+   "applicationDeadline": null,
+   "isPublic": false,
+   "applicationUrl": "",
+   "visibility": {
+    "raw": "show_all",
+    "showAll": true,
+    "showRedacted": false,
+    "externalApply": false
+   }
+  },
+  "relatedJobs": []
+ },
+ "recKQc3WDqKpCuOVN": {
+  "resource": "job-details",
+  "scope": "public",
+  "job": {
+   "recordId": "recKQc3WDqKpCuOVN",
+   "role": "Senior Frontend Developer – Commercial Digital Platforms",
+   "isWarmSeat": false,
+   "client": "",
+   "location": "Schiphol - Noord-Holland",
+   "dateAgo": "1 week geleden",
+   "category": [
+    "Tech"
+   ],
+   "status": "5. Closed",
+   "description": "<p>Een senior frontend developer werkt binnen een multidisciplinair team aan de ontwikkeling en het beheer van een grootschalig digitaal platform in de reis- en vervoerssector. Het platform ondersteunt veel reizigers gedurende hun reis met onder meer actuele reisinformatie, updates, digitale kaarten en navigatie, parkeermogelijkheden en aanvullende diensten. De opdracht richt zich op de kwaliteit, toegankelijkheid, betrouwbaarheid en gebruiksvriendelijkheid van de digitale dienstverlening.</p><h2>Werkzaamheden</h2><p>Je ontwikkelt en onderhoudt de frontend en vertaalt complexe vraagstukken naar gebruiksvriendelijke digitale oplossingen. Je bouwt toegankelijke, responsive en cross-browser applicaties, werkt met server-side en client-side rendering en integreert API’s en andere databronnen. Daarnaast ontwikkel je herbruikbare componenten, schrijf je testbare code en pas je geautomatiseerde tests toe.</p><p>Je bewaakt en verbetert de technische kwaliteit, maakt afwegingen tussen oplossingen voor de korte en lange termijn en communiceert technische keuzes met verschillende stakeholders. Ook draag je bij aan kennisdeling, feedback en code reviews binnen het team.</p><h2>Technische omgeving</h2><p>De werkzaamheden omvatten moderne frontendtechnologieën, digitale toegankelijkheid, herbruikbare componenten en geautomatiseerd testen. Ook komen versiebeheer, build- en lintingtools en CI/CD aan bod. De precieze technische invulling sluit aan op de behoeften van het platform.</p>",
+   "requirements": "Gevorderde kennis van semantische HTML, CSS en TypeScript\nErvaring met React en React Router, inclusief server-side rendering (SSR) en client-side rendering\nErvaring met responsive en cross-browser development\nErvaring met digitale toegankelijkheid conform WCAG 2.2 AA\nErvaring met REST- en GraphQL-API's en datakoppelingen\nErvaring met een utility-first CSS-framework, design tokens en herbruikbare componenten\nErvaring met testbare code en geautomatiseerde unit-, integratie- en end-to-endtesten\nErvaring met versiebeheer, package managers, build- en lintingtools en CI/CD\nErvaring met multidisciplinaire samenwerking, code reviews en kennisdeling",
+   "wishes": "",
+   "type": "Platform",
+   "tags": [],
+   "createdDate": "2026-11-24T09:32:55.000Z",
+   "rateOfPayMin": 0,
+   "rateOfPayMax": 0,
+   "typeOfRateOfPay": "",
+   "rateLabel": "",
+   "industry": "",
+   "hoursPerWeek": 40,
+   "engagementType": "Detachering",
+   "duration": "12 maanden",
+   "durationType": "maanden",
+   "startDate": "2027-01-04",
+   "endDate": "2027-12-31",
+   "applicationDeadline": "2026-12-10T08:00:00.000Z",
+   "isPublic": false,
+   "applicationUrl": "",
+   "visibility": {
+    "raw": "show_redacted",
+    "showAll": false,
+    "showRedacted": true,
+    "externalApply": false
+   }
+  },
+  "relatedJobs": []
+ },
+ "recZZZZZZZZZZZZZZ": {
+  "resource": "job-details",
+  "scope": "public",
+  "job": null,
+  "relatedJobs": []
+ }
+}

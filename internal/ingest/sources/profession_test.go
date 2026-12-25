@@ -480,3 +480,56 @@ func TestProfessionConfirmsTech(t *testing.T) {
 		})
 	}
 }
+
+// TestProfessionKeepsTheIdentityOfAPageItCouldNotRead pins what the fullBoardListing marker rests
+// on. Under INGEST_REFETCH_ALL or a body refresh the seen-set withholds stored rows, so a stored
+// posting's page is requested again; when that read fails (a timeout, a 5xx) the listing still
+// names it. Dropping the identity left Unreadable at zero, the board qualified, and the sweep
+// closed a live posting. The platform's own 404/410 stays a drop: that one is evidence it is gone.
+func TestProfessionKeepsTheIdentityOfAPageItCouldNotRead(t *testing.T) {
+	const live = "https://www.profession.hu/allas/rendszergazda-acme-kft-gyor-2990001"
+	for name, status := range map[string]int{"service unavailable": 503, "forbidden": 403} {
+		t.Run(name, func(t *testing.T) {
+			http := professionFixture().routeErr("-2990001", &StatusError{Method: "GET", Code: status, URL: live})
+			jobs, err := NewProfession(http).Fetch(context.Background(), professionEntry())
+			if err != nil {
+				t.Fatalf("Fetch: %v", err)
+			}
+			var unreadable *Job
+			for i := range jobs {
+				if jobs[i].ExternalID == "2990001" {
+					unreadable = &jobs[i]
+				}
+			}
+			if unreadable == nil || !unreadable.Unreadable || unreadable.URL != live {
+				t.Fatalf("a page the crawl could not read must keep its identity: %+v", jobs)
+			}
+		})
+	}
+	// A taken-down posting answers 200 with no JobPosting: the platform said it is gone, so the
+	// identity is dropped and the sweep may close it.
+	jobs, err := NewProfession(professionFixture()).Fetch(context.Background(), professionEntry())
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	for _, j := range jobs {
+		if j.ExternalID == "2989827" {
+			t.Errorf("a posting the platform took down must stay a drop, got %+v", j)
+		}
+	}
+}
+
+// TestProfessionDropsAGonePostingAnswered404: 404 is the platform's own answer, not a failed read.
+func TestProfessionDropsAGonePostingAnswered404(t *testing.T) {
+	const gone = "https://www.profession.hu/allas/senior-engineer-gone-kft-2989827"
+	http := professionFixture().routeErr("-2989827", &StatusError{Method: "GET", Code: 404, URL: gone})
+	jobs, err := NewProfession(http).Fetch(context.Background(), professionEntry())
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	for _, j := range jobs {
+		if j.ExternalID == "2989827" {
+			t.Errorf("a 404 must stay a drop, got %+v", j)
+		}
+	}
+}

@@ -29,9 +29,9 @@ func (h *assistantHandlers) assistantApplyTools(jobID int64) []assistant.Tool {
 		return job.PublicSlug, nil
 	}
 	return []assistant.Tool{
-		bindToJob(h.autoApplyGetTool(), slugOf),
+		bindToJob(h.autoApplyGetTool(h.origin), slugOf),
 		bindToJob(h.autoApplyReviewTool(), slugOf),
-		bindToJob(h.autoApplyRetryTool(), slugOf),
+		bindToJob(h.autoApplyRetryTool(h.origin), slugOf),
 		bindToJob(h.autoApplyCancelTool(), slugOf),
 		h.answerBankListTool(),
 		h.answerBankSaveTool(),

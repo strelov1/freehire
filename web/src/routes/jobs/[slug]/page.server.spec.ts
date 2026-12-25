@@ -72,3 +72,37 @@ describe('job page load: application form', () => {
     expect(api.getApplyForm).not.toHaveBeenCalled();
   });
 });
+
+describe('job page load: reserved slugs', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.getJobCopies.mockResolvedValue({ copies: [], total: 0 });
+    api.facetCounts.mockResolvedValue(null);
+  });
+
+  it.each(['changes', 'find', 'search', 'facets', 'sitemap', 'resolve', 'Changes', 'SEARCH'])(
+    'returns 404 for /jobs/%s without asking the API',
+    async (slug) => {
+      await expect(run(slug)).rejects.toMatchObject({ status: 404 });
+      expect(api.getJob).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still returns 404 for an ordinary missing job', async () => {
+    api.getJob.mockRejectedValue(new ApiError(404, 'not found'));
+
+    await expect(run('gone')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('still loads a real job', async () => {
+    api.getJob.mockResolvedValue(job);
+
+    await expect(run('a-1')).resolves.toMatchObject({ job });
+  });
+
+  it('keeps an upstream outage as 503, not 404', async () => {
+    api.getJob.mockRejectedValue(new ApiError(503, 'down'));
+
+    await expect(run('a-1')).rejects.toMatchObject({ status: 503 });
+  });
+});

@@ -40,16 +40,40 @@ func New(apiKey, baseURL string, httpClient *http.Client) *Client {
 // RunResult is one run's terminal outcome.
 type RunResult struct {
 	ID     string
-	Status string // "completed", "failed", or "cancelled" once terminal
+	Status RunStatus
 	// Result is the agent's final report; empty until terminal, and empty if the run failed first.
 	Result       string
 	Error        string
 	TotalCostUSD float64
+	// SessionID is the session the run belongs to; pass it in RunOptions.SessionID to start a
+	// follow-up turn that reuses this run's open browser.
+	SessionID string
 }
 
-// terminalStatuses are the run states Wait stops polling on: every documented value except
-// queued/dispatching/running.
-var terminalStatuses = map[string]bool{"completed": true, "failed": true, "cancelled": true}
+// RunStatus is a run's state as the API reports it.
+type RunStatus string
+
+// The documented run states.
+const (
+	RunQueued      RunStatus = "queued"
+	RunDispatching RunStatus = "dispatching"
+	RunRunning     RunStatus = "running"
+	RunCompleted   RunStatus = "completed"
+	RunFailed      RunStatus = "failed"
+	RunCancelled   RunStatus = "cancelled"
+)
+
+// terminal reports whether Wait stops polling on s. A state the API adds later reads as not
+// terminal, so Wait keeps polling until its timeout rather than returning an unfinished run.
+func (s RunStatus) terminal() bool {
+	switch s {
+	case RunCompleted, RunFailed, RunCancelled:
+		return true
+	case RunQueued, RunDispatching, RunRunning:
+		return false
+	}
+	return false
+}
 
 // RunOptions carries CreateRun's optional per-run settings. The zero value (no workspace,
 // no attached files) is valid.
@@ -58,6 +82,11 @@ type RunOptions struct {
 	// sees only files uploaded into the workspace it names.
 	WorkspaceID     string
 	AttachedFileIDs []string
+	// SessionID continues an existing session (a follow-up turn); empty starts a new one.
+	SessionID string
+	// KeepAliveSeconds keeps the session's browser open this long after the run ends, so a
+	// follow-up reuses the same page (API range 120-14400; 0 leaves the default 120).
+	KeepAliveSeconds int
 }
 
 // CreateRun starts one run with the given task instruction and returns its id.
@@ -68,7 +97,12 @@ func (c *Client) CreateRun(ctx context.Context, task string, maxCostUSD float64,
 		MaxCostUSD      float64  `json:"maxCostUsd,omitempty"`
 		WorkspaceID     string   `json:"workspaceId,omitempty"`
 		AttachedFileIDs []string `json:"attachedFileIds,omitempty"`
-	}{Task: task, MaxCostUSD: maxCostUSD, WorkspaceID: opts.WorkspaceID, AttachedFileIDs: opts.AttachedFileIDs}
+		SessionID       string   `json:"sessionId,omitempty"`
+		KeepAlive       int      `json:"keepAlive,omitempty"`
+	}{
+		Task: task, MaxCostUSD: maxCostUSD, WorkspaceID: opts.WorkspaceID, AttachedFileIDs: opts.AttachedFileIDs,
+		SessionID: opts.SessionID, KeepAlive: opts.KeepAliveSeconds,
+	}
 
 	var resp struct {
 		ID string `json:"id"`
@@ -155,16 +189,16 @@ func (c *Client) UploadFile(ctx context.Context, uploadURL, contentType string, 
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		respBody, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("browseruse: upload file: status %d: %s", resp.StatusCode, string(respBody))
+		return &APIError{StatusCode: resp.StatusCode, Op: "PUT upload", Body: string(respBody)}
 	}
 	return nil
 }
 
 // PollStatus reads a run's current status, the cheap target for repeated checks; GetResult
 // is the fuller, pricier fetch.
-func (c *Client) PollStatus(ctx context.Context, runID string) (status string, err error) {
+func (c *Client) PollStatus(ctx context.Context, runID string) (status RunStatus, err error) {
 	var resp struct {
-		Status string `json:"status"`
+		Status RunStatus `json:"status"`
 	}
 	if err := c.doJSON(ctx, http.MethodGet, "/runs/"+runID+"/status", nil, &resp); err != nil {
 		return "", err
@@ -175,16 +209,17 @@ func (c *Client) PollStatus(ctx context.Context, runID string) (status string, e
 // GetResult fetches a run's full summary; before a terminal status, Result/Error read empty.
 func (c *Client) GetResult(ctx context.Context, runID string) (RunResult, error) {
 	var resp struct {
-		ID           string  `json:"id"`
-		Status       string  `json:"status"`
-		Result       *string `json:"result"`
-		Error        *string `json:"error"`
-		TotalCostUsd string  `json:"totalCostUsd"`
+		ID           string    `json:"id"`
+		Status       RunStatus `json:"status"`
+		Result       *string   `json:"result"`
+		Error        *string   `json:"error"`
+		TotalCostUsd string    `json:"totalCostUsd"`
+		SessionID    string    `json:"sessionId"`
 	}
 	if err := c.doJSON(ctx, http.MethodGet, "/runs/"+runID, nil, &resp); err != nil {
 		return RunResult{}, err
 	}
-	out := RunResult{ID: resp.ID, Status: resp.Status}
+	out := RunResult{ID: resp.ID, Status: resp.Status, SessionID: resp.SessionID}
 	if resp.Result != nil {
 		out.Result = *resp.Result
 	}
@@ -198,6 +233,12 @@ func (c *Client) GetResult(ctx context.Context, runID string) (RunResult, error)
 	return out, nil
 }
 
+// EndSession ends a session and cancels its run, so a kept-alive browser stops billing now
+// instead of when keepAlive lapses. Only call it once the session's run is terminal.
+func (c *Client) EndSession(ctx context.Context, sessionID string) error {
+	return c.doJSON(ctx, http.MethodDelete, "/sessions/"+sessionID, nil, nil)
+}
+
 // Wait polls status every pollInterval until the run reaches a terminal state or timeout
 // elapses, then fetches and returns the full result exactly once.
 func (c *Client) Wait(ctx context.Context, runID string, pollInterval, timeout time.Duration) (RunResult, error) {
@@ -207,7 +248,7 @@ func (c *Client) Wait(ctx context.Context, runID string, pollInterval, timeout t
 		if err != nil {
 			return RunResult{}, err
 		}
-		if terminalStatuses[status] {
+		if status.terminal() {
 			return c.GetResult(ctx, runID)
 		}
 		if time.Now().After(deadline) {
@@ -250,7 +291,7 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body, out any)
 		return fmt.Errorf("browseruse: read response: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("browseruse: %s %s: status %d: %s", method, path, resp.StatusCode, string(data))
+		return &APIError{StatusCode: resp.StatusCode, Op: method + " " + path, Body: string(data)}
 	}
 	if out != nil {
 		if err := json.Unmarshal(data, out); err != nil {

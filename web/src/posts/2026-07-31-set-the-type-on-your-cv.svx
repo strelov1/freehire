@@ -15,13 +15,13 @@ switch templates and lose the layout you wanted.
 The Settings tab in the [CV workspace](/features/tailor) now has a Typography block with the three
 adjustments people actually reach for:
 
-- **Font** — Libertinus Serif, or one of three faces matched to what recruiters and CV-scanning
+- *Font* — Libertinus Serif, or one of three faces matched to what recruiters and CV-scanning
   software expect: Tinos (Times New Roman), Liberation Sans (Arial), Carlito (Calibri).
-- **Font size** — 8.5 to 12 points, half a point at a time. Headings and your name scale with it,
+- *Font size* — 8.5 to 12 points, half a point at a time. Headings and your name scale with it,
   so the CV keeps its shape.
-- **Line height** — Compact, Standard, Relaxed, or Loose.
+- *Line height* — Compact, Standard, Relaxed, or Loose.
 
-Each one is optional. Leave it on **Template default** and the template decides, exactly as before —
+Each one is optional. Leave it on *Template default* and the template decides, exactly as before —
 so nothing about your existing CVs has changed, and switching templates still changes everything you
 have not set yourself. One button clears all three.
 

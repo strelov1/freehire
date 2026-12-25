@@ -15,26 +15,17 @@
 -- the employer answered somewhere we cannot see. Absence of a reply is evidence only
 -- where a reply would have been observed.
 --
--- last_activity_at (apply date, linked incoming mail, the employer's freehire pipeline moves)
--- and has_pending_suggestion mirror ListTrackedJobs deliberately: one definition of "when did
--- this application last move", not two.
+-- last_activity_at is application_last_activity (0324): the one definition of "when did
+-- this application last move" that the board, the drawer, the follow-up nudge and the
+-- weekly application digest read — not a second spelling of it here.
+-- has_pending_suggestion mirrors ListUserJobs the same way: one test for "mail awaiting
+-- confirmation that may belong to this application".
 -- job_id is nullable on applications, but the filter below matches it against a page of
 -- real ids, so a row that reaches the select always carries one.
 SELECT a.job_id::bigint AS job_id,
        a.user_id,
        coalesce(a.stage, '')::text AS stage,
-       GREATEST(a.applied_at,
-                (SELECT max(e.received_at)
-                   FROM emails e
-                  WHERE e.user_id = a.user_id
-                    AND e.job_id = a.job_id
-                    AND e.deleted_at IS NULL AND e.direction = 'incoming'),
-                (SELECT max(ev.occurred_at)
-                   FROM application_events ev
-                  WHERE ev.application_id = a.id
-                    AND ev.kind = 'stage_set'
-                    AND ev.source = 'employer'
-                    AND ev.retracted_at IS NULL))::timestamptz AS last_activity_at,
+       application_last_activity(a)::timestamptz AS last_activity_at,
        (EXISTS (SELECT 1
                   FROM emails e
                  WHERE e.user_id = a.user_id

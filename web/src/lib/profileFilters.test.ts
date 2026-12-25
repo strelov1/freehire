@@ -2,32 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { filtersFromParams, filtersToParams, emptyFilters } from './facetModel';
 import { filtersFromProfile } from './profileFilters';
 import { SENIORITY_VALUES } from './generated/contracts';
-import type { LocationPreferences, UserProfile } from './types';
-
-// Build a UserProfile with just the fields the seeder reads.
-function mkProfile(
-  specializations: string[],
-  skills: string[],
-  location: LocationPreferences | null = null,
-  excludedSkills: string[] = [],
-  excludedSources: string[] = [],
-  excludedCompanies: string[] = [],
-): UserProfile {
-  return {
-    specializations,
-    skills,
-    seniorities: [],
-    excluded_skills: excludedSkills,
-    excluded_sources: excludedSources,
-    excluded_companies: excludedCompanies,
-    job_languages: [],
-    location_preferences: location,
-    derived_location: null,
-    cv: null,
-    created_at: null,
-    updated_at: null,
-  };
-}
+import type { LocationPreferences } from './types';
+import { mkProfile } from './profileFiltersTestUtils';
 
 // filtersFromProfile is the pure reset-and-seed used by "Apply my profile": from a
 // clean slate it stages the user's profile specializations as `category` values, skills
@@ -316,65 +292,6 @@ describe('filtersFromProfile', () => {
       // A prefix of the profile's own order, whole values only — half a slug excludes an
       // employer that does not exist and lets the real one through.
       expect(many.slice(0, kept.length)).toEqual(kept);
-    });
-  });
-
-  describe('bounding the skills contribution', () => {
-    // Longer than any real dictionary skill name, to model the free-text worst case
-    // rather than the ~8-character average a real pick from the skill picker produces.
-    const longSkills = (prefix: string, count: number) =>
-      Array.from({ length: count }, (_, i) => `${prefix}-${String(i).padStart(50, '0')}`);
-
-    it('keeps the query well under the server-side length limit for a maximally sized profile', () => {
-      const location: LocationPreferences = {
-        work_modes: ['remote', 'onsite', 'hybrid'],
-        remote: { regions: ['latam', 'eu', 'apac'], countries: Array.from({ length: 20 }, (_, i) => `c${i}`) },
-        base: { country: 'br', city: 'Florianópolis' },
-        relocation: {
-          open: true,
-          regions: ['africa', 'mena'],
-          countries: Array.from({ length: 20 }, (_, i) => `r${i}`),
-          cities: Array.from({ length: 10 }, (_, i) => `City${i}`),
-        },
-      };
-      // Every list the seeder reads at its stored cap, so a budget added for one more list
-      // is measured against the others rather than alone.
-      const profile = mkProfile(
-        ['backend', 'devops'],
-        longSkills('skill', 200),
-        location,
-        longSkills('avoid', 200),
-        longSkills('source', 200),
-        longSkills('company', 200),
-      );
-      const query = filtersToParams(filtersFromProfile(profile)).toString();
-      // The saved-search service's own bound (internal/search/savedsearch/savedsearch.go);
-      // duplicated as a literal because this module stays free of any Go/API import.
-      expect(query.length).toBeLessThan(4000);
-    });
-
-    it('truncates skills as a prefix of the profile’s own order, not a scattered subset', () => {
-      const skills = longSkills('skill', 200);
-      const p = filtersToParams(filtersFromProfile(mkProfile([], skills)));
-      const kept = p.getAll('skills')[0]?.split(',') ?? [];
-      expect(kept.length).toBeGreaterThan(0);
-      expect(kept.length).toBeLessThan(skills.length);
-      expect(skills.slice(0, kept.length)).toEqual(kept);
-    });
-
-    it('truncates excluded skills independently of included skills', () => {
-      const excluded = longSkills('avoid', 200);
-      const p = filtersToParams(filtersFromProfile(mkProfile([], ['go'], null, excluded)));
-      const kept = p.getAll('skills_exclude')[0]?.split(',') ?? [];
-      expect(kept.length).toBeGreaterThan(0);
-      expect(kept.length).toBeLessThan(excluded.length);
-      expect(p.getAll('skills')).toEqual(['go']);
-    });
-
-    it('leaves an ordinary profile’s skills untouched', () => {
-      const skills = ['go', 'kubernetes', 'terraform', 'postgres'];
-      const p = filtersToParams(filtersFromProfile(mkProfile([], skills)));
-      expect(p.getAll('skills')).toEqual([skills.join(',')]);
     });
   });
 });

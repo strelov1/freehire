@@ -241,11 +241,10 @@ func TestMicro1ApplyURLCarriesTheReferralCode(t *testing.T) {
 	m := micro1{referral: micro1TestReferralCode}
 	got := m.applyURL("https://jobs.micro1.ai/post/5b80dfdc-b737-4626-99f2-50baf207b94e")
 
-	// micro1's own share shape: the posting id moved onto the referral host, code on the query.
-	// The two hosts share one posting-id space, so the id carries across unchanged.
-	want := "https://req.micro1.ai/post/5b80dfdc-b737-4626-99f2-50baf207b94e" +
+	// micro1's own share shape: the canonical posting with the code and campaign tags on the query.
+	want := "https://jobs.micro1.ai/post/5b80dfdc-b737-4626-99f2-50baf207b94e" +
 		"?referralCode=" + micro1TestReferralCode +
-		"&utm_campaign=data_referral&utm_medium=share&utm_source=referral"
+		"&utm_campaign=job_referral&utm_medium=share&utm_source=referral"
 	if got != want {
 		t.Errorf("applyURL() = %q, want %q", got, want)
 	}

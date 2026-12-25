@@ -34,8 +34,9 @@ func (a *API) mountRoutes(app *fiber.App, api fiber.Router, mw middleware, contr
 	// Job search surfaces first: their literal /jobs/* routes must precede the
 	// /jobs/:slug param route so they are not read as slugs (see searchHandlers).
 	h.searchHandlers.register(api, mw, contract)
-	h.suggestHandlers.register(api, contract)
+	h.SuggestHandlers.Register(api, contract)
 	h.dictionaryHandlers.register(api, mw, contract)
+	h.TitleHandlers.Register(api, contract)
 	// Beside the search it builds a filter for, though it shares none of its
 	// dependencies: interpretation needs a model and the caller's profile, not the
 	// index.
@@ -46,13 +47,18 @@ func (a *API) mountRoutes(app *fiber.App, api fiber.Router, mw middleware, contr
 	h.ojcp.register(api, mw)
 	// The MCP server: bearer-gated by an MCP OAuth grant or a full-scope key, reusing the
 	// assistant's tool set so the two surfaces cannot disagree about a tool.
-	// Its experience-bank tools run the /me/experience handler itself.
+	// Its experience-bank and fit-analysis tools run the /me/experience and
+	// /jobs/:slug/match-analysis handlers themselves.
 	h.experienceH = h.experienceHandlers
+	h.transferH = h.profileTransferHandlers
+	h.matchH = h.matchHandlers
 	mountMCP(api, h.assistantHandlers, h.mcpapp)
 	h.jobsHandlers.register(api, mw, contract)
 	h.companiesHandlers.register(api, mw, contract)
+	h.eventsHandlers.register(api, contract)
 	h.companyRelationHandlers.register(api, mw, contract)
 	h.sponsoredHandlers.register(api, mw, contract)
+	h.jobRemovalHandlers.register(api, contract)
 	h.GeoHandlers.Register(api, contract)
 
 	// Saved searches + the public shared-board read (see savedSearchHandlers).
@@ -154,6 +160,7 @@ func (a *API) mountRoutes(app *fiber.App, api fiber.Router, mw middleware, contr
 	h.surveyHandlers.register(api, mw, contract)
 	h.marketPulseHandlers.register(api, mw, contract)
 	h.experienceHandlers.register(api, mw, contract)
+	h.profileTransferHandlers.register(api, mw, contract)
 	h.talentNetworkHandlers.register(api, mw, contract)
 	h.talentCatalogHandlers.register(api, contract)
 

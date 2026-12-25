@@ -27,6 +27,12 @@ vi.mock('#lib/auth.svelte.js', () => ({
 }));
 vi.mock('#lib/analytics.js', () => ({ track() {} }));
 
+const deferredReport = vi.hoisted(() => Promise.withResolvers<undefined>());
+vi.mock('./ReportDialog.svelte', async (importOriginal) => {
+  await deferredReport.promise;
+  return importOriginal();
+});
+
 const {
   dismissJob,
   undismissJob,
@@ -179,6 +185,23 @@ it.each([true, false])('records an anonymous employer vacancy Apply click (direc
   expect(recordEmployerVacancyApplyClick).toHaveBeenCalledExactlyOnceWith('acme-job');
 });
 
+it('only opens a report for the job the user clicked', async () => {
+  const view = render(JobView, { job });
+  const [firstReport] = screen.getAllByRole('button', { name: 'Report this job' });
+  if (!firstReport) throw new Error('Missing first job report button');
+  await fireEvent.click(firstReport);
+  await view.rerender({ job: { ...job, public_slug: 'another-job', company_slug: '' } });
+  deferredReport.resolve(undefined);
+  await import('./ReportDialog.svelte');
+  await tick();
+  expect(screen.queryByRole('dialog')).toBeNull();
+
+  const [nextReport] = screen.getAllByRole('button', { name: 'Report this job' });
+  if (!nextReport) throw new Error('Missing second job report button');
+  await fireEvent.click(nextReport);
+  expect(await screen.findByRole('dialog')).toBeTruthy();
+});
+
 describe('JobView application completion', () => {
   it('does not mark an employer in a replacement account after a delayed application', async () => {
     const response = Promise.withResolvers<UserJob>();
@@ -226,6 +249,17 @@ describe('JobView application completion', () => {
     expect(hasAppliedToCompany('globex')).toBe(false);
     expect(screen.queryByText('Applied')).toBeNull();
   }, 20_000);
+});
+
+it('links the card and detail credits to the Cerulean posting independently of Apply', () => {
+  const slug = 'netjets-software-engineer-columbus-2026-11-23';
+  const posting = { ...job, source: 'cerulean', external_id: slug, url: '', apply_url: '/api/v1/go/acme-job' };
+  const original = `https://ceruleanjobs.com/jobs/${slug}/`;
+  const card = render(JobRow, { job: posting });
+  expect(screen.getByRole('link', { name: 'View on Cerulean' }).getAttribute('href')).toBe(original);
+  card.unmount();
+  render(JobView, { job: posting });
+  expect(screen.getByRole('link', { name: 'View on Cerulean' }).getAttribute('href')).toBe(original);
 });
 
 it('includes the applied employer in the card link description', () => {
@@ -279,6 +313,16 @@ it('shows an approved in-product referrer before the LinkedIn option', () => {
   const referral = screen.getByRole('button', { name: 'Ask for a referral' });
   const people = screen.getByRole('link', { name: /^Find people at .+ on LinkedIn$/ });
   expect(referral.compareDocumentPosition(people) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+});
+
+it("states under the title that a talent network's posting comes from one", () => {
+  render(JobView, { job: { ...job, collections: ['yc', 'talent-networks'] } });
+  expect(screen.getByText(/^This posting comes from a talent network:/)).not.toBeNull();
+});
+
+it('says nothing of talent networks on any other posting', () => {
+  render(JobView, { job: { ...job, collections: ['yc'] } });
+  expect(screen.queryByText(/comes from a talent network/)).toBeNull();
 });
 
 it.each([JobView, JobRow])('shows the equity and application-form chips when the posting carries them', (component) => {

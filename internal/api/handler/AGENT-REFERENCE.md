@@ -26,7 +26,8 @@ Fiber HTTP handlers: feature handler structs, route registration, auth surface, 
   arguments to an exported `Register`, and `contractHandlers` embeds it under a name unique
   across surfaces (`*jobs.GeoHandlers`). Route tests that go through `newContract` or
   `Register` stay in `handler`; the surface keeps its own unit tests. Moved so far:
-  `jobs/geo.go` (city autocomplete). `web/static/openapi.yaml` does not change on a move.
+  `jobs/geo.go` (city autocomplete) and `jobs/suggest.go` (search-box completion, `GET /suggest`).
+  `web/static/openapi.yaml` does not change on a move.
 - Two couplings worth knowing: `cvHandlers` holds a `*matchHandlers` (it reuses the
   blocker/plan helpers for tailoring), and `jobs_moderation.go` carries the
   moderator-authored writes behind the `moderator` gate.
@@ -104,7 +105,7 @@ metadata is attribution only; it never grants application permissions.
 
 - `DELETE /api/v1/me` erases the caller's account permanently — no soft-delete, no grace period, no restore. Cookie-only (`RequireAuth`), never `keyAuth`: a leaked API key must not destroy the account that issued it.
 - The body confirms the caller's **own** email (case-insensitive, matching the login lookup); a mismatch is 400 and erases nothing. Success is 204 plus an expired session cookie.
-- The orchestration lives in `internal/identity/accountdelete`, not here: object keys are collected, the Gmail grant revoked (best-effort, shared with `GmailDisconnect` via `revokeGmailGrant`), objects deleted, and only then the row — so a storage failure leaves the account whole. That case surfaces as **503**, meaning "nothing was deleted, retry", and is the one status worth knowing: `ErrStorageUnavailable` must not fall through to a 500.
+- The orchestration lives in `internal/identity/accountdelete`, not here: object keys are collected, the web subscriptions ended, the Apple grants released, objects deleted, the Gmail grant revoked (best-effort, shared with `GmailDisconnect` via `revokeGmailGrant`), and only then the row — so a storage or payment provider failure leaves the account whole. Both surface as **503**, meaning "nothing was deleted, retry", and that is the one status worth knowing: neither `ErrStorageUnavailable` nor `ErrBillingUnavailable` may fall through to a 500.
 
 ## User Job Handlers (`user_jobs.go`)
 
@@ -193,8 +194,11 @@ Moved to [AGENT-REFERENCE-ASSISTANT.md](AGENT-REFERENCE-ASSISTANT.md#assistant-a
   gzips today.
 - `POST /me/resume/extract` takes an optional session: the AI search lets a guest attach a
   CV. For a guest it stores nothing and derives nothing (no structured extraction, so no
-  model call); for a signed-in caller it is unchanged, storing the file when S3 is
-  configured.
+  model call); for a signed-in caller it stores the file when S3 is configured and folds
+  the CV's categories and skills into the profile (`userprofile.MergeResume`, creating one
+  when there is none), reporting what it added as `profile`. Every web upload goes through
+  it, so a CV uploaded anywhere (direct apply, referral, AI search, a /roast carry-over)
+  fills the profile.
 
 ## Application forms (`apply_form.go`)
 

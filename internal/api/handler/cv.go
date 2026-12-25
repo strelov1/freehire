@@ -5,9 +5,12 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/strelov1/freehire/internal/ai/assistant"
@@ -120,7 +123,7 @@ func (s trackingBoarder) EnsureOnBoard(ctx context.Context, userID, jobID int64)
 	if row.Stage != nil && *row.Stage != "" {
 		return nil
 	}
-	stage := "preparing"
+	stage := string(userjob.StagePreparing)
 	_, err = s.repo.TrackJob(ctx, userID, jobID, &stage, nil, appevent.SourceSystem)
 	return err
 }
@@ -162,6 +165,15 @@ func newCVHandlers(pool *pgxpool.Pool, queries *db.Queries, cvStore *cv.Store, a
 // nothing to seed from" and "the seeder was not wired" are different statements:
 // collapsing them hands a client that asked for a pre-filled CV a blank one, and passing
 // the nil interface down to cv.Store.Tailor panics on the first tailoring bootstrap.
+// newCVRenderer returns the shared Typst renderer, or a nil cv.Renderer when no typst binary
+// was resolved. Assign only a NON-NIL renderer: a typed nil would defeat the 501 gate.
+func newCVRenderer(typstBin string) cv.Renderer {
+	if r := cv.NewTypstRenderer(typstBin); r != nil {
+		return r
+	}
+	return nil
+}
+
 func (h *cvHandlers) seedSource() cv.Seeder {
 	if h.seeder != nil {
 		return h.seeder
@@ -352,6 +364,9 @@ func mapCVError(err error) error {
 			strings.TrimPrefix(err.Error(), cvedit.ErrInvalidOp.Error()+": "))
 	case errors.Is(err, cvedit.ErrForbiddenPath), errors.Is(err, cvedit.ErrEvidenceRequired):
 		return fiber.NewError(fiber.StatusForbidden, err.Error())
+	case errors.Is(err, cvedit.ErrUngrounded):
+		// Model-facing: the error names the unsupported terms and how to recover.
+		return fiber.NewError(fiber.StatusUnprocessableEntity, err.Error())
 	case errors.Is(err, cvedit.ErrProjectLooksLikeJob):
 		// Model-facing: the error already names the project and the fix (experience[]).
 		return fiber.NewError(fiber.StatusUnprocessableEntity, err.Error())

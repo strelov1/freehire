@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/strelov1/freehire/internal/platform/db"
 )
 
 // TestRequireAuthWS_DBOutage_Clean503Response validates that when the database is down,
@@ -180,7 +181,7 @@ type dynamicVersions struct {
 	ver int32
 }
 
-func (d *dynamicVersions) GetUserTokenVersion(_ context.Context, _ int64) (int32, error) {
+func (d *dynamicVersions) ResolveSessionVersion(_ context.Context, _ db.ResolveSessionVersionParams) (int32, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.err != nil {

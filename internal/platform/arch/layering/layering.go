@@ -45,6 +45,8 @@ func (v Violation) String() string {
 		return fmt.Sprintf("%s: %s is directly under internal/, not in a block", v.Kind, v.From)
 	case KindUnknownBlock:
 		return fmt.Sprintf("%s: %s is under unknown block %q", v.Kind, v.From, v.Block)
+	case KindUpward, KindSameLayer:
+		fallthrough
 	default:
 		return fmt.Sprintf("%s: %s (layer %d) imports %s (layer %d)", v.Kind, v.From, v.FromLayer, v.To, v.ToLayer)
 	}

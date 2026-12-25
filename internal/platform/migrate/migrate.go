@@ -39,6 +39,8 @@ const noTxMarker = "migrate: no-transaction"
 //
 //	728391      internal/platform/migrate     — this one, a blocking pg_advisory_lock
 //	0x66686c76  cmd/liveness         — "fhlv", a non-blocking pg_try_advisory_lock
+//	0x66686c72  cmd/liveness -requested — "fhlr", likewise; its own key so the long scheduled run
+//	            never blocks the view-triggered probe
 //	0x66686763  cmd/ghost-crosscheck — "fhgc", likewise
 //	0x66687363  cmd/ingest-scheduler — "fhsc", likewise; it makes the fleet's concurrency
 //	                                   cap atomic, which a check-then-act pair is not
@@ -67,6 +69,12 @@ const noTxMarker = "migrate: no-transaction"
 //	                                   around the CV pointer write (never the object
 //	                                   upload); a first-CV-only upload cannot interleave
 //	                                   with another upload or a delete
+//	hashtextextended('cv_base_seed:<user id>')
+//	            internal/candidate/cv — a blocking pg_advisory_xact_lock per account around
+//	                                   the base-CV seed in Store.Tailor (the "no base" read
+//	                                   and the insert, never the model call); two first
+//	                                   tailors, from the API or the auto-apply worker,
+//	                                   cannot each seed a base
 const advisoryLockKey int64 = 728391
 
 // lockTimeout bounds how long a migration may WAIT for a lock, not how long a statement

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiError, api } from '#lib/api.js';
+  import { BEFORE_EDGE_RELOAD } from '#lib/edgeChallenge.js';
   import type { Conversation } from '#lib/types.js';
   import { Button, Dialog } from '#lib/ui/index.js';
 
@@ -24,6 +25,16 @@
       body = '';
       error = '';
     }
+  });
+
+  function protectDraft(event: Event) {
+    if (body.trim()) event.preventDefault();
+  }
+
+  $effect(() => {
+    if (!open) return;
+    window.addEventListener(BEFORE_EDGE_RELOAD, protectDraft);
+    return () => window.removeEventListener(BEFORE_EDGE_RELOAD, protectDraft);
   });
 
   async function send() {

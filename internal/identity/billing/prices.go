@@ -27,6 +27,10 @@ type PublicPrice struct {
 	// subscription confers. A string, not plan.Tier, because this package must not import
 	// internal/ai/plan.
 	Tier string `json:"tier"`
+	// archived is the provider's own word that the price is no longer sold. Its subscribers
+	// keep paying it, so it stays configured and keeps entitling them, but it is never listed
+	// or sold again (see readTiers).
+	archived bool
 }
 
 // Price tier names as they travel on the wire; they match internal/ai/plan's spellings.
@@ -53,6 +57,28 @@ type priceCache struct {
 	until    time.Time
 	entries  []PublicPrice
 	fetching bool
+	// sold is what each tier had on sale at its latest full read, for a checkout that cannot read
+	// the provider. A tier missing here has never been read, which is not the same as an empty
+	// tier: the page's list cannot tell them apart, since it omits a product whose read failed.
+	sold map[string]tierRead
+	// reads numbers each read as it starts (see startRead).
+	reads uint64
+}
+
+// tierRead is what one read found on sale in a tier, and the number it started with.
+type tierRead struct {
+	seq    uint64
+	onSale []PublicPrice
+}
+
+// startRead numbers a read before it asks the provider anything. Reads overlap, and the
+// provider may change between them, so a read that started later is the newer answer however
+// late an older one finishes.
+func (p *priceCache) startRead() uint64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.reads++
+	return p.reads
 }
 
 // claim reports whether this caller should refresh, and returns what is held either way.
@@ -65,6 +91,29 @@ func (p *priceCache) claim() (entries []PublicPrice, mine bool) {
 	}
 	p.fetching = true
 	return p.entries, true
+}
+
+// remember records what a full read of one tier found on sale, unless a read that started
+// after it has already reported: an older answer must not undo a newer retirement.
+func (p *priceCache) remember(tier string, read tierRead) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.sold == nil {
+		p.sold = map[string]tierRead{}
+	}
+	if read.seq < p.sold[tier].seq {
+		return
+	}
+	p.sold[tier] = read
+}
+
+// lastSold is what one tier had on sale at its latest full read, however old, and whether it
+// has been read at all.
+func (p *priceCache) lastSold(tier string) ([]PublicPrice, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	latest, read := p.sold[tier]
+	return latest.onSale, read
 }
 
 // publish stores a refresh's outcome and returns what callers should now be given.
@@ -122,9 +171,17 @@ type priceTier struct {
 //
 // Only the first price of each tier and interval is listed. A later one is an old price kept
 // configured so its existing subscribers stay entitled at what they pay; it is not sold again.
+//
+// A first price the provider has archived takes its interval off sale. It still claims the
+// interval, so an older price behind it is not sold in its place: the replaced prices stay
+// active at the provider only because their subscribers still renew on them.
+//
+// Each tier read in full is remembered for checkout (see sells).
 func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPrice, error) {
+	seq := s.prices.startRead()
 	var out []PublicPrice
 	for _, list := range tiers {
+		var onSale []PublicPrice
 		listed := map[string]bool{}
 		for i, id := range list.ids {
 			p, err := s.client.price(ctx, id)
@@ -135,11 +192,16 @@ func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPri
 				continue
 			}
 			listed[p.Interval] = true
+			if p.archived {
+				continue
+			}
 			// The first of each list is that tier's default.
 			p.Default = i == 0
 			p.Tier = list.tier
-			out = append(out, p)
+			onSale = append(onSale, p)
 		}
+		s.prices.remember(list.tier, tierRead{seq: seq, onSale: onSale})
+		out = append(out, onSale...)
 	}
 	return out, nil
 }
@@ -150,7 +212,10 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 		ID         string `json:"id"`
 		UnitAmount int64  `json:"unit_amount"`
 		Currency   string `json:"currency"`
-		Recurring  struct {
+		// A pointer so that only an explicit false archives: a reply without the field
+		// keeps selling what is configured, as before the field was read.
+		Active    *bool `json:"active"`
+		Recurring struct {
 			Interval      string `json:"interval"`
 			IntervalCount int    `json:"interval_count"`
 		} `json:"recurring"`
@@ -163,6 +228,7 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 		AmountCents: raw.UnitAmount,
 		Currency:    raw.Currency,
 		Interval:    intervalName(raw.Recurring.Interval, raw.Recurring.IntervalCount),
+		archived:    raw.Active != nil && !*raw.Active,
 	}, nil
 }
 
@@ -176,24 +242,34 @@ func intervalName(interval string, count int) string {
 }
 
 // sells reports whether checkout may open for this price: a configured one, and not an old
-// price that a newer one of the same tier and interval replaced on the page. It reads the
-// provider, not the page's cache, which is empty while another request fills it. When the
-// price's tier cannot be read, the configuration alone decides.
+// price that a newer one of the same tier and interval replaced on the page, nor one archived
+// at the provider. It reads the provider, not the page's cache, which is empty while another
+// request fills it. Reads overlap and need not see the provider in the order they started, so
+// the price must be on sale both in its own read and in the tier's latest full read; when its
+// own read fails, the latest one decides alone. So neither a failed read nor a slow one can put
+// a retired price back on sale; only a tier never read yet is left to the configuration alone.
 func (s *Service) sells(ctx context.Context, priceID string) bool {
 	if !s.cfg.Sells(priceID) {
 		return false
 	}
-	listed, err := s.readTiers(ctx, []priceTier{s.cfg.listOf(priceID)})
-	if err != nil {
+	tier := s.cfg.listOf(priceID)
+	own, err := s.readTiers(ctx, []priceTier{tier})
+	latest, read := s.prices.lastSold(tier.tier)
+	switch {
+	case !read:
 		log.Printf("billing: reading prices for checkout: %v (trusting the configuration)", err)
 		return true
+	case err != nil:
+		log.Printf("billing: reading prices for checkout: %v (deciding from the last read)", err)
+		return lists(latest, priceID)
+	default:
+		return lists(own, priceID) && lists(latest, priceID)
 	}
-	for _, p := range listed {
-		if p.ID == priceID {
-			return true
-		}
-	}
-	return false
+}
+
+// lists reports whether a price is among those listed.
+func lists(listed []PublicPrice, priceID string) bool {
+	return slices.ContainsFunc(listed, func(p PublicPrice) bool { return p.ID == priceID })
 }
 
 // listOf returns the configured list a price appears in, named as PublicPrice.Tier spells it.

@@ -42,7 +42,8 @@ func TestEveryStageBelongsToExactlyOneGroup(t *testing.T) {
 // employer we have no basis for.
 func TestGroupOf(t *testing.T) {
 	tests := []struct {
-		stage, want string
+		stage Stage
+		want  string
 	}{
 		{"applied", "applied"},
 		{"screening", "applied"},

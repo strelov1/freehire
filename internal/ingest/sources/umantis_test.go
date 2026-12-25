@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -232,7 +233,43 @@ func TestUmantisIsPacedProviderWide(t *testing.T) {
 		t.Fatal("umantis is not paced")
 	}
 	limiter := paced.limiter.(*rate.Limiter)
-	if limiter.Limit() != rate.Every(umantisRequestInterval) || limiter.Burst() != umantisRequestBurst {
+	if limiter.Limit() != rate.Every(UmantisRequestInterval) || limiter.Burst() != umantisRequestBurst {
 		t.Fatal("umantis budget changed")
+	}
+}
+
+// UmantisPostingLinks is shared with the board prober (cmd/harvest-boards), so what it returns
+// is a contract for two readers: one entry per vacancy link in document order, resolved against
+// the listing and stripped of its query, and nothing for a link that addresses no vacancy.
+func TestUmantisPostingLinks(t *testing.T) {
+	base, err := url.Parse("https://jobs.example.com/Jobs/All?tc1=p2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := `<html><body>` +
+		`<a href="/Vacancies/9307/Description/2?v4login=1#top">  Event <b>Manager</b> </a>` +
+		`<a href="/Vacancies/9307/Description/3">Duplicate language</a>` +
+		`<a href="https://other.example/Vacancies/456/Description/2">Other host</a>` +
+		`<a href="/Vacancies/abc/Description/2">Not a vacancy number</a>` +
+		`<a href="/Vacancies/789/Application/CheckLogin/2">An apply link</a>` +
+		`<a href="/Jobs/All?page=2">Next</a>` +
+		`</body></html>`
+	root, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := UmantisPostingLinks(base, root)
+	want := []UmantisPostingLink{
+		{ID: "9307", URL: "https://jobs.example.com/Vacancies/9307/Description/2", Title: "Event Manager"},
+		{ID: "9307", URL: "https://jobs.example.com/Vacancies/9307/Description/3", Title: "Duplicate language"},
+		{ID: "456", URL: "https://other.example/Vacancies/456/Description/2", Title: "Other host"},
+	}
+	if len(links) != len(want) {
+		t.Fatalf("got %d links, want %d: %+v", len(links), len(want), links)
+	}
+	for i := range want {
+		if links[i].ID != want[i].ID || links[i].URL != want[i].URL || links[i].Title != want[i].Title || links[i].Node == nil {
+			t.Errorf("link[%d] = %+v, want %+v with its <a>", i, links[i], want[i])
+		}
 	}
 }

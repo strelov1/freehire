@@ -76,12 +76,17 @@ var industrialMaintenancePhraseAliases = []phraseAlias{
 	{"анализ первопричин", "root-cause-analysis"},
 }
 
-// A site reliability engineering phrase names software operations rather than
-// industrial equipment. Mask only that occurrence when reading the industrial skill.
+// A site reliability engineering phrase names software operations rather than industrial
+// equipment, so it is erased before the plant skill is read.
 var siteReliabilityEngineeringRE = regexp.MustCompile(`\bsite[-_\s]+reliability[-_\s]+engineering\b`)
 
+// The qualification that makes a bare "reliability engineering" the plant discipline even
+// outside an industrial category.
 var equipmentReliabilityEngineering = compilePhraseMatcher("reliability-engineering", "equipment reliability engineering")
 
+// A software SRE post says "reliability engineering" too, so the plant skill is gated: the
+// site-reliability phrase is erased, and what remains counts only in an industrial category or
+// beside the equipment qualification.
 var industrialMaintenanceCategories = map[string]bool{
 	"industrial_engineering": true,
 	"manufacturing":          true,

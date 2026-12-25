@@ -3,6 +3,7 @@ package maillink
 import (
 	"github.com/strelov1/freehire/internal/application/mailclassify"
 	"github.com/strelov1/freehire/internal/application/mailmatch"
+	"github.com/strelov1/freehire/internal/application/userjob"
 )
 
 // thresholds gates the two confidence-driven decisions: auto-link vs suggestion,
@@ -46,9 +47,9 @@ func stageAdvance(jobID int64, currentStage string, cls mailclassify.Classificat
 	if jobID == 0 || cls.Confidence < cfg.stage {
 		return ""
 	}
-	stage, ok := mailclassify.AdvanceStage(currentStage, cls.Signal)
+	stage, ok := mailclassify.AdvanceStage(userjob.Stage(currentStage), cls.Signal)
 	if !ok {
 		return ""
 	}
-	return stage
+	return string(stage)
 }

@@ -3,6 +3,7 @@ package candidateprofile
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -26,27 +27,45 @@ func (a *Assembler) WithProfileLocation(r ProfileReader) *Assembler {
 	return a
 }
 
-// baseLocation renders the profile's base as "City, Country" (or whichever is stated);
-// empty when there is no profile or base.
-func (a *Assembler) baseLocation(ctx context.Context, userID int64) (string, error) {
+// locationPreferences returns the job-search profile's location preferences, or the zero
+// value when there is no profile or it states none.
+func (a *Assembler) locationPreferences(ctx context.Context, userID int64) (userprofile.LocationPreferences, error) {
 	if a.profiles == nil {
-		return "", nil
+		return userprofile.LocationPreferences{}, nil
 	}
 	profile, err := a.profiles.Get(ctx, userID)
 	if errors.Is(err, userprofile.ErrNotFound) {
-		return "", nil
+		return userprofile.LocationPreferences{}, nil
 	}
+	if err != nil {
+		return userprofile.LocationPreferences{}, err
+	}
+	var prefs userprofile.LocationPreferences
+	if len(profile.LocationPreferences) == 0 {
+		return prefs, nil
+	}
+	if err := json.Unmarshal(profile.LocationPreferences, &prefs); err != nil {
+		return userprofile.LocationPreferences{}, err
+	}
+	return prefs, nil
+}
+
+// baseLocation renders the profile's base as "City, Country" (or whichever is stated);
+// empty when there is no profile or base.
+func (a *Assembler) baseLocation(ctx context.Context, userID int64) (string, error) {
+	prefs, err := a.locationPreferences(ctx, userID)
 	if err != nil {
 		return "", err
 	}
-	if len(profile.LocationPreferences) == 0 {
-		return "", nil
-	}
-	var prefs userprofile.LocationPreferences
-	if err := json.Unmarshal(profile.LocationPreferences, &prefs); err != nil {
-		return "", err
-	}
 	return formatBase(prefs.Base), nil
+}
+
+// workModes lists the profile's accepted work modes, sorted and comma-joined; empty when it
+// states none.
+func workModes(prefs userprofile.LocationPreferences) string {
+	modes := slices.Clone(prefs.WorkModes)
+	slices.Sort(modes)
+	return strings.Join(modes, ", ")
 }
 
 // formatBase joins the base's city and English country name. An unknown country code is

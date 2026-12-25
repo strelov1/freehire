@@ -12,7 +12,7 @@ import (
 // their own (a cookie session, a long timeout, a TLS fingerprint). It follows All's rule: on the
 // taxonomy path (c == nil) every provider registers, transport-free.
 func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
-	// usajobs, reed, whatjobs, adzuna, careerjet, jooble and arc are the keyed sources: each needs a credential read from
+	// usajobs, reed, whatjobs, adzuna, careerjet, jooble, wantapply and arc are the keyed sources: each needs a credential read from
 	// the environment, never from a board file. The credential gates the CRAWL registry only — a
 	// host without it must not register a provider whose every board would fail to authenticate,
 	// so its board file fails config validation before a request goes out. The taxonomy path
@@ -59,6 +59,10 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// sees US listings only). The key is a URL path segment, so the adapter redacts it from errors.
 	if key := os.Getenv("JOOBLE_API_KEY"); c == nil || key != "" {
 		registry["jooble"] = aggregators.NewJooble(c, key)
+	}
+	// WantApply issues the key to freehire as a feed partner; it expires and is replaced by hand.
+	if key := os.Getenv("WANTAPPLY_API_KEY"); c == nil || key != "" {
+		registry["wantapply"] = aggregators.NewWantapply(withoutRedirects(c), key)
 	}
 	// whatjobs' credential is a publisher id rather than an API key, and it is per-country — one
 	// account per market, each under its own provider name (whatjobsMarkets). Rather than one
@@ -143,6 +147,9 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// client, so the crawl is really served once ApplyScraplingEgress rebuilds it over the fetch
 	// service (scraplingtier.go). See foundit.go.
 	registry["foundit"] = NewFoundit(c)
+	// founditgulf.com: the same platform for the Gulf states and Egypt, behind the same Akamai
+	// and the same Scrapling row; the country comes from the sitemap URL's slug.
+	registry["founditgulf"] = NewFounditGulf(c)
 	// hirist.tech and iimjobs.com: one Indian job platform on two sites, enumerated by category
 	// (board) through the API their web app calls, hydrating each new posting's body from the
 	// posting API. Every request of a run is paced to one a second. See hirist.go.
@@ -193,6 +200,12 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// SwissDevJobs: Switzerland's IT-only job board, enumerated from its public jobsLight feed, each
 	// new posting's body read from its page's server-rendered state. See swissdevjobs.go.
 	registry["swissdevjobs"] = NewSwissDevJobs(c)
+	// The same platform's other sites (germantechjobs.de, devitjobs.uk/.nl/.com) are the same
+	// adapter under their own provider keys: same feed, same pages. See swissdevjobs.go.
+	registry["germantechjobs"] = NewGermanTechJobs(c)
+	registry["devitjobsuk"] = NewDevITJobsUK(c)
+	registry["devitjobsnl"] = NewDevITJobsNL(c)
+	registry["devitjobscom"] = NewDevITJobsCom(c)
 	// Cadremploi: France's job board for managers and professionals, enumerated from its paged
 	// online-postings sitemap, each new posting's body read from its page's schema.org JobPosting.
 	// Behind Cloudflare: crawled through the Scrapling tier (scraplingProviders). See cadremploi.go.
@@ -233,6 +246,11 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// posting pages need the Scrapling tier (see scraplingProviders), so over this plain client
 	// only the sitemap is read. See turijobs.go.
 	registry["turijobs"] = NewTurijobs(c, c)
+	// Akademikernes Jobbank (jobbank.dk): the Danish graduates' board, enumerated from its jobs
+	// sitemap, each new posting read from its page's JobPosting. Cloudflare challenges a plain
+	// client on every path, so over this client nothing is read; see scraplingProviders and
+	// jobbankdk.go.
+	registry["jobbankdk"] = NewJobbankDK(c, c)
 	// CryptoJobsList: the web3 job board, enumerated from its jobs sitemap, each new posting read
 	// from its page's Next.js state. Cloudflare refuses a plain client on every path, so over
 	// this client nothing is read; see scraplingProviders and cryptojobslist.go.
@@ -274,12 +292,12 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// need the shared Chrome-fingerprint transport (fingerprintHTTP, also used by the
 	// bayt/gulftalent aggregators, by jobleads — whose search edge rejects the plain Go
 	// fingerprint the same way and serves a Chrome one 200, keyless — and by startupjobs' and
-	// gradcracker's Cloudflare-challenged pages, and by darwinbox's careers API). Build it only when there
-	// is a real client to serve (the c == nil marker/listing path — e.g. FilterableProviders —
-	// must stay transport-free, so these register with a nil client there; Provider()/boardless()
-	// never touch it). If the deterministic transport build ever fails, all nine are left
-	// unregistered so config validation fails fast on their board entries, rather than
-	// registering a client guaranteed to be rejected by the edge.
+	// gradcracker's Cloudflare-challenged pages, by darwinbox's careers API and by workday). Build
+	// it only when there is a real client to serve (the c == nil marker/listing path — e.g.
+	// FilterableProviders — must stay transport-free, so these register with a nil client there;
+	// Provider()/boardless() never touch it). If the deterministic transport build ever fails, all
+	// ten are left unregistered so config validation fails fast on their board entries, rather
+	// than registering a client guaranteed to be rejected by the edge.
 	if c == nil {
 		registry["meta"] = NewMetaCareers(nil)
 		registry["bayt"] = NewBayt(nil)
@@ -294,6 +312,7 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 		registry["startupjobs"] = NewStartupJobs(nil, nil, nil, 0)
 		registry["gradcracker"] = NewGradcracker(nil, 0)
 		registry["darwinbox"] = NewDarwinbox(nil)
+		registry["workday"] = NewWorkday(nil)
 	} else if fp, err := newFingerprintHTTP(); err == nil {
 		registry["meta"] = NewMetaCareers(fp)
 		registry["bayt"] = NewBayt(fp)
@@ -313,5 +332,10 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 		registry["gradcracker"] = NewGradcracker(pacedGradcracker(fp), 0)
 		// Darwinbox's careers API sits behind Cloudflare, which 403s the plain Go fingerprint.
 		registry["darwinbox"] = NewDarwinbox(fp)
+		// Workday's Cloudflare edge answers the plain Go fingerprint with a challenge (a 429,
+		// "cf-mitigated: challenge") on its busiest data centers (wd1, wd5, wd103). The Chrome
+		// one is challenged only now and then, and the adapter's own 403/429 retry gets the
+		// next attempt served.
+		registry["workday"] = NewWorkday(fp)
 	}
 }

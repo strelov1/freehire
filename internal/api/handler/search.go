@@ -45,7 +45,8 @@ type searchHandlers struct {
 	// cache holds facet distributions for facetCacheTTL. Best-effort and optional:
 	// a nil cache (search configured but no Redis) simply recomputes every request,
 	// the shape every facet test but the caching ones runs under.
-	cache cache.Cache
+	cache     cache.Cache
+	firstPage *firstSearchPage
 	// userProfile reads the caller's profile skills for the match sort. Nil disables
 	// that sort entirely, which is exactly how it degrades everywhere else.
 	userProfile profileReader
@@ -96,6 +97,7 @@ func newSearchHandlers(search searcher, facets facetCounter, queries *db.Queries
 	// Assign only when set: a nil *db.Queries in the interface would be non-nil.
 	if queries != nil {
 		h.companyNames = queries
+		h.firstPage = &firstSearchPage{visible: queries.ListVisibleSearchJobIDs}
 		h.formerEmployers = formeremployer.NewStore(queries)
 		h.watchlist = companywatch.New(queries)
 		h.newHiring = queries
@@ -182,7 +184,7 @@ func (h *searchHandlers) SearchJobs(ctx context.Context, _ apigen.SearchJobsPara
 	data := isDataPlanRequest(ctx)
 	out, err := h.runJobSearch(ctx, vals, userID, seen, appliedFrag, match, !data)
 	if errors.Is(err, context.DeadlineExceeded) {
-		return nil, fiber.NewError(fiber.StatusServiceUnavailable, "search temporarily unavailable")
+		return nil, fmt.Errorf("%w: %w", search.ErrBusy, err)
 	}
 	if err != nil {
 		return nil, err
@@ -200,7 +202,7 @@ func (h *searchHandlers) SearchJobs(ctx context.Context, _ apigen.SearchJobsPara
 
 	views := make([]jobview.Job, len(res.Hits))
 	for i, hit := range res.Hits {
-		views[i] = hit.Job
+		views[i] = jobViewFromHit(hit)
 	}
 	h.attachGhost(ctx, res.Hits, views)
 	h.markSponsored(res.Hits, views, out.ads)
@@ -315,7 +317,7 @@ func (h *searchHandlers) runJobSearch(ctx context.Context, vals url.Values, user
 	if err != nil {
 		return jobSearchOutcome{}, err
 	}
-	out, err := h.executeJobSearch(ctx, vals, jobSearchInput{limit: limit, offset: offset, former: former, hasFormer: formerApplied, watch: watch, hasWatch: watchApplied, vector: h.matchVectorFor(ctx, userID, vals), exclude: exclude, personal: personal, match: match, sponsored: withSponsored})
+	out, err := h.executeJobSearch(ctx, vals, jobSearchInput{limit: limit, offset: offset, former: former, hasFormer: formerApplied, watch: watch, hasWatch: watchApplied, vector: h.matchVectorFor(ctx, userID, vals), exclude: exclude, personal: personal, match: match, sponsored: withSponsored, cacheFirstPage: withSponsored && userID == 0})
 	// Both are one person's own sets; no shared cache may keep the answer.
 	out.private = formerApplied || watchApplied
 	return out, err
@@ -333,7 +335,8 @@ type jobSearchInput struct {
 	strict        bool
 	match         *skillMatchFilter
 	// sponsored asks for the paid slots (see sponsoredPlacement); only the public job search does.
-	sponsored bool
+	sponsored      bool
+	cacheFirstPage bool
 }
 
 func (h *searchHandlers) executeJobSearch(ctx context.Context, vals url.Values, in jobSearchInput) (jobSearchOutcome, error) {
@@ -388,9 +391,13 @@ func (h *searchHandlers) executeJobSearch(ctx context.Context, vals url.Values, 
 	}
 	var res search.SearchResult
 	degraded := false
-	if in.match != nil {
+	useFirstPage := h.firstPage != nil && in.cacheFirstPage && firstPageQuery(vals, limit, offset)
+	switch {
+	case in.match != nil:
 		res, err = in.match.scan(ctx, h.search, params)
-	} else {
+	case useFirstPage:
+		res, err = h.firstPage.search(ctx, h.search, params)
+	default:
 		res, err = h.search.Search(ctx, params)
 	}
 
@@ -420,7 +427,9 @@ func (h *searchHandlers) executeJobSearch(ctx context.Context, vals url.Values, 
 		degraded = true
 	}
 
-	res = h.dropPendingRemovals(ctx, res)
+	if !useFirstPage {
+		res = h.dropPendingRemovals(ctx, res)
+	}
 	h.recordQuery(vals.Get("q"))
 	var ads sponsoredAds
 	if adCh != nil {

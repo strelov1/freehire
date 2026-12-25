@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"unicode"
 
 	"github.com/strelov1/freehire/internal/candidate/cv"
 	"github.com/strelov1/freehire/internal/candidate/resumeextract"
@@ -41,6 +42,15 @@ type Profile struct {
 	// BankAnswers is topic → answer for questions answered on earlier applications. Not a fixed
 	// field because employer questions are not a fixed set.
 	BankAnswers map[string]string `json:"-"`
+
+	// EnglishLevel is the level on the CV's own English entry ("C1", "Fluent"); empty when the
+	// CV states no level. WorkModes are the job-search profile's accepted modes, comma-joined
+	// and sorted; RelocationOpen is "yes" when the profile says it is open to relocating.
+	// Resolver facts: read only by the application-form resolver
+	// (FieldsWithBankedAnswers), never by the autofill prompt.
+	EnglishLevel   string `json:"-"`
+	WorkModes      string `json:"-"`
+	RelocationOpen string `json:"-"`
 }
 
 // Fields flattens Profile into the keyed values a form-filler grounds its plan in, keyed as
@@ -83,7 +93,29 @@ func (p Profile) FieldsWithBankedAnswers() map[string]string {
 	for topic, answer := range p.BankAnswers {
 		fields["topic:"+topic] = answer
 	}
+	fields["english_level"] = p.EnglishLevel
+	fields["work_modes"] = p.WorkModes
+	fields["relocation_open"] = p.RelocationOpen
 	return fields
+}
+
+// englishLevel reads the level off the CV's English entry. The entry must carry one: an
+// English entry with no level states the language is spoken, not how well.
+func englishLevel(languages []cv.Language) string {
+	for _, l := range languages {
+		name, level := strings.ToLower(strings.TrimSpace(l.Name)), strings.TrimSpace(l.Level)
+		// Some CVs put the whole entry in one field ("English — B2").
+		if name == "" && strings.HasPrefix(strings.ToLower(level), "english") {
+			name, level = "english", strings.TrimSpace(level[len("english"):])
+		}
+		if !strings.HasPrefix(name, "english") {
+			continue
+		}
+		for _, word := range strings.FieldsFunc(level, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+			return word
+		}
+	}
+	return ""
 }
 
 // CVReader is the one base-CV read Assemble makes. The query (GetBaseCVByUser filters NOT
@@ -140,9 +172,11 @@ func NewAssembler(cvs CVReader, resumes ResumeReader, accounts AccountReader, sc
 // denies the tailoring agent the header), then the structured résumé that seeded it.
 func (a *Assembler) Assemble(ctx context.Context, userID int64) (Profile, error) {
 	var fromCV cv.Header
-	if rec, ok, err := a.cvs.BaseCV(ctx, userID); err != nil {
+	rec, hasCV, err := a.cvs.BaseCV(ctx, userID)
+	if err != nil {
 		return Profile{}, err
-	} else if ok {
+	}
+	if hasCV {
 		fromCV = rec.Document.Header
 	}
 
@@ -164,13 +198,16 @@ func (a *Assembler) Assemble(ctx context.Context, userID int64) (Profile, error)
 	if profile.Location == "" {
 		profile.Location = fromResume.Location
 	}
-	if profile.Location == "" {
-		base, err := a.baseLocation(ctx, userID)
-		if err != nil {
-			return Profile{}, err
-		}
-		profile.Location = base
+	prefs, err := a.locationPreferences(ctx, userID)
+	if err != nil {
+		return Profile{}, err
 	}
+	if profile.Location == "" {
+		profile.Location = formatBase(prefs.Base)
+	}
+	profile.EnglishLevel = englishLevel(rec.Document.Languages)
+	profile.WorkModes = workModes(prefs)
+	profile.RelocationOpen = map[bool]string{true: "yes"}[prefs.Relocation.Open]
 	if err := applyScreeningFields(ctx, &profile, a.screeningAnswers, userID); err != nil {
 		return Profile{}, err
 	}

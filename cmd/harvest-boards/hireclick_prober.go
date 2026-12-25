@@ -30,6 +30,13 @@ type hireclickProber struct {
 	}
 }
 
+// probeClient makes the run treat the client above as its egress, so -rotating is refused rather
+// than ignored.
+func (p hireclickProber) probeClient() *sources.Client {
+	c, _ := p.client.(*sources.Client)
+	return c
+}
+
 func (p hireclickProber) probe(ctx context.Context, _ httpClient, slug string) (string, int, error) {
 	c := p.client
 	origin := fmt.Sprintf("https://%s.hireclick.com", slug)

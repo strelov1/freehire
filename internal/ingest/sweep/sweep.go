@@ -160,17 +160,20 @@ func ShouldSweep(stats pipeline.Stats) bool {
 }
 
 // SweepBySource reports whether a provider's run may close its unseen jobs by source alone,
-// dropping the crawled-company scope. Only a fullCatalog source qualifies (it lists the whole
-// catalogue each run, so an unseen job is truly gone), and only when the run had zero board
+// dropping the crawled-company scope. Only a wholeSource one qualifies: a fullCatalog source (it
+// lists the whole catalogue each run, so an unseen job is truly gone) or a boardless slice on its
+// grace window (sources.sliceBoardListing). And only when the run had zero board
 // failures: a fullCatalog adapter errors a truncated crawl, so Failed>0 means the listing was
 // incomplete and a source-scoped close would mass-close the postings it never reached. Such a run
 // falls back to the safe company-scoped CloseUnseenJobs. Callers gate on ShouldSweep first.
 //
 // A posting the crawl could not READ disqualifies it too, and here with no tolerance at all
-// (unlike the board scope's maxUnreadablePercent): this is the broadest close in the system, it
-// drops the company scope that SweepableCompanies uses to withhold anything, and no fullCatalog
-// adapter emits the marker today — so the strict reading costs nothing now and is the one that
-// stays right if one ever does.
+// (unlike the board scope's maxUnreadablePercent): this is the broadest close in the system, and
+// it drops the company scope that SweepableCompanies uses to withhold anything. A posting the
+// adapter left for a later run under the identity a read would store is counted apart
+// (Stats.Deferred) and does not disqualify it: its listing accounts for it and its stored row
+// was refreshed. Jobgether defers thousands of new postings a run, so counting them here would
+// keep this close from ever running.
 //
 // So does a board crawled without the catalogue's seen-set (Stats.SeenUnknown): every stored
 // posting then reads as new, and a hydrating adapter with a detail budget refreshes none of
@@ -179,8 +182,8 @@ func ShouldSweep(stats pipeline.Stats) bool {
 // And so does a covered posting whose refresh failed (Stats.RefreshFailed): the listing named
 // it, but its stored row keeps its old last_seen_at, and a covered row is never written again,
 // so a wrong close would never be undone by a later crawl.
-func SweepBySource(stats pipeline.Stats, fullCatalog bool) bool {
-	return fullCatalog && stats.Failed == 0 && stats.Unreadable == 0 && stats.SeenUnknown == 0 &&
+func SweepBySource(stats pipeline.Stats, wholeSource bool) bool {
+	return wholeSource && stats.Failed == 0 && stats.Unreadable == 0 && stats.SeenUnknown == 0 &&
 		stats.RefreshFailed == 0
 }
 

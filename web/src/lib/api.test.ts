@@ -123,6 +123,15 @@ describe('job path segment encoding', () => {
 
     await expect(client.getJob('search')).rejects.toMatchObject({ status: 404 });
   });
+
+  // `/api/v1/events/sitemap` is the same trap for the event page: a static sibling
+  // of `/events/:slug` answering a list where one event belongs.
+  it('treats a non-event body as a missing event', async () => {
+    const listBody = '{"data":[{"slug":"a","lastmod":"2026-12-01T00:00:00Z"}]}';
+    const fetcher = (() => Promise.resolve(new Response(listBody, { status: 200 }))) as unknown as typeof fetch;
+
+    await expect(createApi(fetcher).getEvent('sitemap')).rejects.toMatchObject({ status: 404 });
+  });
 });
 
 describe('recent authentication adapters', () => {
@@ -247,4 +256,12 @@ describe('timezone adoption', () => {
     await client.updateTimezone('Europe/Berlin');
     expect(JSON.parse(String(seen.init?.body))).toEqual({ timezone: 'Europe/Berlin', only_if_unset: false });
   });
+});
+
+it.each([
+  [{ total: 4 }, false],
+  [{ total: 1000, total_capped: true }, true],
+])('reads whether a copies total is a lower bound from meta %o', async (meta, totalCapped) => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [], meta }));
+  expect(await createApi(fetcher).getJobCopies('a', 10)).toEqual({ copies: [], total: meta.total, totalCapped });
 });

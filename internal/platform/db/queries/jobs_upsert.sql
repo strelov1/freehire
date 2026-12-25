@@ -43,15 +43,30 @@ company_upsert AS (
     INSERT INTO companies (slug, name)
     SELECT sqlc.arg(company_slug), sqlc.arg(company)
     WHERE sqlc.arg(company_slug) <> ''
-    -- The WHERE is what keeps a crawl from rewriting one company row once per posting. Without
-    -- it a board of 5,000 vacancies updated its company 5,000 times per pass: measured on prod
-    -- 2026-08-02, 286M updates against 305k rows, leaving that table 32% dead tuples at 26 KB
-    -- per live row. The guard sits on the UPDATE branch only, so a new company is still created.
-    -- companies.updated_at is also served as a hiring company's sitemap <lastmod>, so this stops
-    -- it claiming every company changed on every crawl.
+    -- The NOT EXISTS keeps a crawl from touching its company row once per posting. It sits
+    -- outside the ON CONFLICT because ON CONFLICT DO UPDATE locks the existing row even when
+    -- its own WHERE rejects the update, and holds that lock until the posting's transaction
+    -- commits (dedup lookups included). Guarded only there, every write of a big employer's
+    -- postings queued on one company row: prod 2026-12-17, UpsertJob averaged 350-470 ms,
+    -- mostly Lock:tuple waits on companies. So only a new company or a real rename reaches the
+    -- upsert; the WHERE on the UPDATE stays for a rename to the same name that lands meanwhile.
+    -- FOR KEY SHARE is what a foreign key would take: writers share it without waiting on each
+    -- other or on a rename, but an orphan cleanup deleting the row (DeleteOrphanCompanies*) holds
+    -- it off, and once that commits the row is gone, the guard passes and the insert recreates
+    -- the company. A plain read would see the row in its snapshot and commit the posting
+    -- without a company.
+    --
+    -- Unguarded, a board of 5,000 vacancies rewrote its company 5,000 times per pass (prod
+    -- 2026-08-02: 286M updates against 305k rows, 32% dead tuples), and companies.updated_at,
+    -- served as a hiring company's sitemap <lastmod>, claimed every company changed each crawl.
     --
     -- Only this copy is guarded. The same CTE in UpsertManualJob and UpdateManualJob fires once
     -- per moderator action, where the write costs nothing worth guarding.
+      AND NOT EXISTS (
+          SELECT 1 FROM companies c
+          WHERE c.slug = sqlc.arg(company_slug) AND c.name IS NOT DISTINCT FROM sqlc.arg(company)
+          FOR KEY SHARE
+      )
     ON CONFLICT (slug) DO UPDATE SET
         name       = EXCLUDED.name,
         updated_at = now()
@@ -60,9 +75,9 @@ company_upsert AS (
 INSERT INTO jobs (
     source, external_id, url, title, company, company_slug, company_slug_folded, location, remote, description, posted_at,
     public_slug, countries, regions, cities, metros, work_mode, skills, seniority, category, is_tech, requires_clearance, via_recruiter, equity, clearance_levels, perks, engagement,
-    posting_language, employment_type, education_level, english_level, experience_years_min,
+    posting_language, employment_type, education_level, english_level, experience_years_min, hours_per_week_min, hours_per_week_max,
     salary_min_source, salary_max_source, salary_currency_source, salary_period_source,
-    content_hash, role_fingerprint, requirements_derived, application_deadline, closed_at, closed_reason, team
+    content_hash, role_fingerprint, requirements_derived, application_deadline, closed_at, closed_reason, team, collections
 ) VALUES (
     sqlc.arg(source), sqlc.arg(external_id), sqlc.arg(url), sqlc.arg(title),
     sqlc.arg(company), sqlc.arg(company_slug), replace(sqlc.arg(company_slug), '-', ''), sqlc.arg(location), sqlc.arg(remote),
@@ -70,7 +85,7 @@ INSERT INTO jobs (
     sqlc.arg(public_slug),
     COALESCE(sqlc.arg(countries)::text[], '{}'), COALESCE(sqlc.arg(regions)::text[], '{}'), COALESCE(sqlc.arg(cities)::text[], '{}'), COALESCE(sqlc.arg(metros)::text[], '{}'),
     sqlc.arg(work_mode), COALESCE(sqlc.arg(skills)::text[], '{}'), sqlc.arg(seniority), sqlc.arg(category), sqlc.arg(is_tech), sqlc.arg(requires_clearance), sqlc.arg(via_recruiter), sqlc.arg(equity), COALESCE(sqlc.arg(clearance_levels)::text[], '{}'), COALESCE(sqlc.arg(perks)::text[], '{}'), COALESCE(sqlc.arg(engagement)::text[], '{}'),
-    sqlc.arg(posting_language), sqlc.arg(employment_type), sqlc.arg(education_level), sqlc.arg(english_level), sqlc.arg(experience_years_min),
+    sqlc.arg(posting_language), sqlc.arg(employment_type), sqlc.arg(education_level), sqlc.arg(english_level), sqlc.arg(experience_years_min), sqlc.arg(hours_per_week_min), sqlc.arg(hours_per_week_max),
     sqlc.arg(salary_min_source), sqlc.arg(salary_max_source), sqlc.arg(salary_currency_source), sqlc.arg(salary_period_source),
     sqlc.arg(content_hash), sqlc.arg(role_fingerprint),
     -- The requirements the posting states as a list under a recognized heading
@@ -83,7 +98,11 @@ INSERT INTO jobs (
     sqlc.narg(application_deadline)::date,
     CASE WHEN sqlc.narg(application_deadline)::date < (now() AT TIME ZONE 'UTC')::date THEN now() END,
     CASE WHEN sqlc.narg(application_deadline)::date < (now() AT TIME ZONE 'UTC')::date THEN 'expired' ELSE '' END,
-    sqlc.arg(team)
+    sqlc.arg(team),
+    -- The company's curated-collection set, so search can filter a new posting by it at once. The
+    -- conflict below leaves a stored set alone, also when the posting moves to another company:
+    -- cmd/import-collections finds the ones that differ and tells search about each.
+    COALESCE((SELECT c.collections FROM companies c WHERE c.slug = sqlc.arg(company_slug)), '{}')
 )
 -- public_slug is deliberately NOT in the DO UPDATE SET: the slug is minted once
 -- at insert and is the row's stable public identity. Re-ingest of the same
@@ -156,6 +175,18 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     education_level      = EXCLUDED.education_level,
     english_level        = EXCLUDED.english_level,
     experience_years_min = EXCLUDED.experience_years_min,
+    -- Read from the title and the description; most postings state the week in the body, so
+    -- an empty incoming description (a failed detail fetch) keeps what the stored one says.
+    -- When the stored body is empty too, the title is all either was read from, so the
+    -- incoming reading of it wins.
+    hours_per_week_min = CASE
+        WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.hours_per_week_min
+        ELSE jobs.hours_per_week_min
+    END,
+    hours_per_week_max = CASE
+        WHEN EXCLUDED.description <> '' OR jobs.description = '' THEN EXCLUDED.hours_per_week_max
+        ELSE jobs.hours_per_week_max
+    END,
     salary_min_source      = EXCLUDED.salary_min_source,
     salary_max_source      = EXCLUDED.salary_max_source,
     salary_currency_source = EXCLUDED.salary_currency_source,
@@ -182,11 +213,15 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     -- Reopening is the state trigger's business (migration 0258): it resets the strike count on a
     -- closed-to-open flip, so the two-strike grace survives a reopen. The crawl's observation
     -- (last_seen_at, hydrated_at) is job_activity's and is stamped by ObserveJobActivity.
+    -- A posting removed for good (employer_deleted: a paid removal, internal/engage/jobremoval)
+    -- stays closed whatever the source says: a re-listing must not bring it back.
     closed_at = CASE
+        WHEN jobs.closed_reason = 'employer_deleted' THEN jobs.closed_at
         WHEN COALESCE(EXCLUDED.application_deadline, jobs.application_deadline) < (now() AT TIME ZONE 'UTC')::date
         THEN COALESCE(jobs.closed_at, now())
         ELSE NULL END,
     closed_reason = CASE
+        WHEN jobs.closed_reason = 'employer_deleted' THEN jobs.closed_reason
         WHEN COALESCE(EXCLUDED.application_deadline, jobs.application_deadline) < (now() AT TIME ZONE 'UTC')::date
         THEN 'expired' ELSE '' END,
     updated_at   = now()
@@ -215,134 +250,3 @@ RETURNING jobs.id, jobs.source, jobs.company_slug, jobs.duplicate_of, jobs.is_pr
         OR (SELECT team FROM existing) IS DISTINCT FROM jobs.team,
         false
     )::boolean AS changed;
-
--- name: RefreshUnchangedJob :one
--- The cheap half of the ingest write path, tried before UpsertJob: a crawl that re-sees a
--- posting identical to the stored row refreshes its liveness and writes NOTHING else. Matching
--- nothing (pgx.ErrNoRows) is the signal to run the full upsert — which is also what a brand-new
--- posting gets, since it too matches no row, and both want the same statement.
---
--- Why this exists: UpsertJob's DO UPDATE carries no WHERE, so a re-ingest rewrites the whole
--- tuple — re-TOASTing a ~2.5KB description and touching every index on the table — to move a
--- timestamp.
---
--- The ONLY write is to job_activity (last_seen_at and hydrated_at); the jobs tuple is read,
--- never written and never locked, which is what the split is for. The match key is read from jobs
--- in `hit`; the target of the UPDATE is the activity row, so a writer that changed the row while
--- this statement waited for the activity lock is detected by state_version (see FENCE below).
---
--- updated_at is deliberately NOT stamped, so the column comes to mean "content last changed"
--- rather than "last crawled". Two live readers see that: the jobs sitemap serves it as <lastmod>
--- (ListJobSitemapFreshest -> internal/api/handler/sitemap.go), where a timestamp that stopped
--- claiming every posting changed on every crawl is the honest signal rather than the one search
--- engines learn to discount; and jobview puts it on the public wire. It also makes
--- ListJobsUpdatedAfter viable for the first time — that query is currently dormant (no caller,
--- and cmd/reindex has no --since flag despite what its comment says), because a column stamped
--- on every crawl selects the whole catalogue and answers nothing.
---
--- The match key is (content_hash, cities, salary_*_source, english_level, is_tech), not the
--- hash alone. Those are what the upsert writes that jobhash.Of does not read — a caller's
--- structured city list overrides the location-derived one, a structured salary
--- (Lever/Ashby/Recruitee) is a base fact rather than something Of hashes, english_level gained
--- a structured tier of its own (profession.hu states it as a picklist) so it too can move while
--- every hashed field stands still, and is_tech can now move the same way: a source's structured
--- IsTechHint (Profession's dedicated itdev/itops boards, issue #2601) can flip it from unknown
--- to true while title/category/every hashed field stay put. Folding them into the hash instead
--- would change every stored content_hash at once and make the first crawl after deploy rewrite
--- and re-index the whole catalogue — 6.6M rows through a queue that drains at ~9 documents a
--- second. engagement is in the key for the same reason as english_level: a Brazilian board's
--- CLT/PJ picklist (sources.Job.Engagement) can move it while every hashed field stands still,
--- and a dictionary extension moves it for the postings whose text gains a term — both reach
--- the full upsert, and its search enqueue, on the next crawl. Note the asymmetry with education_level, which IS hashed: it was hashed before either
--- had a structured tier, and moving it out now would cost exactly the storm this key exists to
--- avoid. IS NOT DISTINCT FROM (not =) on the nullable salary bounds and on is_tech so a NULL
--- (unset/unknown) still matches its own kind — a plain = would push every sourceless/unknown job
--- off the cheap path forever. Whether the key still covers every written column is enforced by
--- TestUpsertParams_CheapWriteMatchKeyCoversEveryColumnItWrites (internal/job); add a derived
--- column outside the hash and it fails there. metros is covered the way countries and regions
--- are: Derive reads it off the location, which the hash covers, or off a caller's structured
--- cities (in the key) and countries.
---
--- A NULL stored content_hash (a legacy row predating the column) compares unequal and so takes
--- the full path, which is right: nothing is known about what it holds.
---
--- closed_at IS NULL is correctness, not economy. A closed posting that reappears with identical
--- content must reach UpsertJob, which is what clears closed_at and resets the strike count.
--- Refreshing its liveness here would leave it closed while the unseen sweep kept seeing it.
---
--- RETURNING is four narrow columns, NOT sqlc.embed(jobs), and that is the point rather than an
--- economy: embedding the row would detoast the ~2.5KB description and ship semantic_embedding
--- back for every re-seen posting, adding read amplification to the path built to remove write
--- amplification. These four are everything the caller reads on this branch — the id for the
--- enrichment enqueue and the apply-form capture queue, source and company_slug for the
--- crawled-set that scopes the post-run sweep, and duplicate_of for the index-push gate. The
--- fuller row is only ever needed to BUILD a search document, which by construction this branch
--- never does. TouchJob, the hydrating-source sibling, returns company_slug alone for the same
--- reason.
--- hydrated_at IS stamped, unlike updated_at, and the two say different things on purpose:
--- updated_at means "content last changed", hydrated_at means "last written from a body we had
--- just fetched". Reaching this statement at all means the crawl carried a body — an adapter
--- that cannot fetch a posting's detail drops the posting rather than writing a body-less row
--- (echojobs.FetchNew, workday.detail) — and that the body was identical to the stored one,
--- which is precisely the case a staleness check over updated_at would misread as never-read.
---
--- FENCE. A refresh that waits for the activity row (a closer, a content write, a metadata
--- rekey holds it) is re-evaluated on the LATEST version of that row but against the SNAPSHOT of
--- jobs, so a predicate on jobs cannot notice the change. job_activity.state_version is bumped by
--- the state trigger (migration 0258) on every write to a column this match key reads, so
--- comparing it with the version read in the same snapshot catches exactly that. A snapshot hit
--- the fence rejected comes back with fenced = true and writes and enqueues nothing; no row at
--- all means nothing matched (pgx.ErrNoRows, the signal for the full upsert). A fenced statement
--- has ALREADY locked the activity row and keeps the lock to the end of its transaction, so the
--- caller must roll back and retry from a fresh transaction; falling through to UpsertJob in the
--- same one takes the jobs tuple after the activity row, the reverse of the global lock order.
---
--- One thing IS queued: a canonical posting re-seen after search had withheld it for going
--- unseen (search.Withheld). Its content is unchanged, but its document was removed, so the
--- drain must bring it back; prev carries the last_seen_at the update replaces. The cutoff is
--- search.UnseenWindow, the shortest window — a source with a longer one gets a harmless
--- extra push.
-WITH hit AS MATERIALIZED (
-    SELECT j.id, j.source, j.company_slug, j.duplicate_of, j.is_private,
-           COALESCE(j.posted_at, j.created_at) AS eff_posted_at,
-           a.last_seen_at AS prev_seen_at, a.state_version AS ver
-    FROM jobs j
-    JOIN job_activity a ON a.job_id = j.id
-    WHERE j.source = sqlc.arg(source)
-      AND j.external_id = sqlc.arg(external_id)
-      AND j.content_hash = sqlc.arg(content_hash)
-      AND j.cities = COALESCE(sqlc.arg(cities)::text[], '{}')
-      AND j.salary_min_source IS NOT DISTINCT FROM sqlc.arg(salary_min_source)
-      AND j.salary_max_source IS NOT DISTINCT FROM sqlc.arg(salary_max_source)
-      AND j.salary_currency_source = sqlc.arg(salary_currency_source)
-      AND j.salary_period_source = sqlc.arg(salary_period_source)
-      AND j.english_level = sqlc.arg(english_level)
-      AND j.is_tech IS NOT DISTINCT FROM sqlc.arg(is_tech)
-      AND j.engagement = COALESCE(sqlc.arg(engagement)::text[], '{}')
-      AND j.team = sqlc.arg(team)
-      AND j.application_deadline IS NOT DISTINCT FROM COALESCE(sqlc.narg(application_deadline)::date, j.application_deadline)
-      AND (j.application_deadline IS NULL OR j.application_deadline >= (now() AT TIME ZONE 'UTC')::date)
-      AND j.closed_at IS NULL
-), refreshed AS (
-    UPDATE job_activity a
-    SET last_seen_at = GREATEST(now(), a.last_seen_at),
-        -- Not when the "identical" body is the stored one the pipeline substituted for a failed
-        -- fetch (job.Draft.BodyFromCatalogue): that body was not read.
-        hydrated_at  = CASE WHEN sqlc.arg(body_from_catalogue)::boolean THEN a.hydrated_at
-                            ELSE GREATEST(now(), a.hydrated_at) END
-    FROM hit h
-    WHERE a.job_id = h.id AND a.state_version = h.ver
-    RETURNING h.id, h.source, h.company_slug, h.duplicate_of, h.is_private, h.prev_seen_at, h.eff_posted_at
-), requeued AS (
-    INSERT INTO search_outbox (job_id, job_posted_at)
-    SELECT id, eff_posted_at FROM refreshed
-    WHERE duplicate_of IS NULL AND NOT is_private
-      AND prev_seen_at < sqlc.arg(withheld_if_seen_before)::timestamptz
-    -- Re-stamped: a drain wave holding this entry may be removing the document right now.
-    ON CONFLICT (job_id) DO UPDATE
-        SET id = DEFAULT, created_at = now(), attempts = 0, last_error = '', failed_at = NULL
-)
-SELECT id, source, company_slug, duplicate_of, false::boolean AS fenced FROM refreshed
-UNION ALL
-SELECT id, source, company_slug, duplicate_of, true::boolean FROM hit
-WHERE NOT EXISTS (SELECT 1 FROM refreshed);

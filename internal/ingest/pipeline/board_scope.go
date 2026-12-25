@@ -15,7 +15,7 @@ func boardReachedPostings(st Stats) bool {
 // boardListedAnyPosting reports whether the board's LISTING named at least one posting, whatever
 // became of it afterwards. It is what board_health.last_yield_at is stamped from (migration
 // 0158), and it is deliberately NOT boardReachedPostings, even though the two differ only by
-// Skipped and Unreadable.
+// Skipped, Unreadable and Deferred.
 //
 // The difference is which direction is safe, and the two callers need opposite ones.
 // boardReachedPostings is a PERMISSION gate: false there means "this run may not prove coverage",
@@ -33,7 +33,7 @@ func boardReachedPostings(st Stats) bool {
 // feed is not empty, our reading of it is broken, and that is a different diagnosis with a
 // different remedy.
 func boardListedAnyPosting(st Stats) bool {
-	return st.Ingested+st.Discovered+st.Skipped+st.Unreadable > 0
+	return st.Ingested+st.Discovered+st.Skipped+st.Unreadable+st.Deferred > 0
 }
 
 // maxUnreadablePercent is the share of a board's listed postings that may be unreadable before
@@ -77,13 +77,14 @@ const maxUnreadablePercent = 5
 // as removal.
 //
 // The denominator is every posting the board yielded, which the counters partition exactly:
-// Ingested, Discovered and Skipped between them account for every posting the crawl
-// read, and Unreadable for every one it did not. Postings the platform answered 404/410 for are
-// deliberately NOT in it — the adapter never yields those, because a posting the platform says
+// Ingested, Discovered and Skipped between them account for every posting the crawl read,
+// Unreadable for every one it could not, and Deferred for every one it left for a later run
+// under its stored identity, which the listing accounts for, so it is no hole. Postings the
+// platform answered 404/410 for are deliberately NOT in it — the adapter never yields those, because a posting the platform says
 // is gone is evidence rather than a hole, and a board whose listing has gone entirely stale
 // should still be allowed to retire it.
 func boardReadWhatItListed(st Stats) bool {
-	listed := st.Ingested + st.Discovered + st.Skipped + st.Unreadable
+	listed := st.Ingested + st.Discovered + st.Skipped + st.Unreadable + st.Deferred
 	return st.Unreadable*100 <= listed*maxUnreadablePercent
 }
 
@@ -169,9 +170,9 @@ type providerBoard struct{ provider, board string }
 // alive, so an ambiguous board name never qualifies through this scope, regardless of how any
 // single region's crawl went — it falls back to the company scope instead.
 //
-// A provider whose adapter scopes boards by region (sources.ScopesBoardsByRegion — jobstreet,
-// whose subclass ids repeat in all six markets) is exempt: its close carries the region as a
-// predicate on the posting URL, so each region's crawl proves coverage of that region alone.
+// A provider whose adapter scopes boards by region (sources.ScopesBoardsByRegion) is exempt:
+// its close carries the region as a predicate on the posting URL, so each region's crawl proves
+// coverage of that region alone.
 func ambiguousRegionBoards(entries []sources.CompanyEntry, registry map[string]sources.Source) map[providerBoard]bool {
 	regions := make(map[providerBoard]map[string]bool)
 	for _, e := range entries {
@@ -215,4 +216,41 @@ func AmbiguousBoardNames(entries []sources.CompanyEntry, registry map[string]sou
 		names[pb.board] = true
 	}
 	return names
+}
+
+// OutOfScopeBoards returns the name of every board in catalog that crawl leaves out: the boards
+// another shard owns, or that --board and --region filtered away. cmd/ingest calls it with the
+// FULL list read from the catalog and the list left after sources.Config.Shard and FilterBoard
+// narrowed it, as it calls AmbiguousBoardNames: a Run sees only its own slice.
+//
+// The run did not look at these boards, so the age of their rows says nothing, exactly as for a
+// board it skipped (Stats.SkippedBoards). Yet the company-scoped close reaches them: Shard deals
+// boards out by company LABEL, while an aggregator's boards hold the postings of many employers
+// under labels of their own (instahyre's three company-size buckets are one shard each), so one
+// employer's postings sit on boards of several shards. A shard that recovers before the others
+// would close that employer's postings on the boards it never read, and they would stay closed
+// until those boards' own shards ran. RunStats.SkipBoards hands the result to the sweep, which then
+// leaves these boards out of the company and source scopes as it leaves out one it skipped.
+//
+// A board name crawled in one region and left out in another is returned: external_id carries no
+// region, so a row cannot be told to either, and leaving it out is the safe side. A boardless
+// entry has no namespace to leave out and is skipped. Like AmbiguousBoardNames, the result is not
+// keyed by provider: cmd/ingest crawls one per run. A provider whose ids are global (linkedin,
+// indeed, cerulean — jobIdentity) has no board in external_id, so its boards match no row; the
+// same was true of the boards it skipped.
+func OutOfScopeBoards(catalog, crawl []sources.CompanyEntry) []string {
+	crawling := make(map[boardKey]bool, len(crawl))
+	for _, e := range crawl {
+		crawling[boardKey{e.Provider, e.Board, e.Region}] = true
+	}
+	var boards []string
+	seen := make(map[string]bool)
+	for _, e := range catalog {
+		if e.Board == "" || seen[e.Board] || crawling[boardKey{e.Provider, e.Board, e.Region}] {
+			continue
+		}
+		seen[e.Board] = true
+		boards = append(boards, e.Board)
+	}
+	return boards
 }

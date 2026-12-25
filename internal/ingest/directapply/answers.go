@@ -80,10 +80,19 @@ func checkAnswer(f applyform.Field, v string) error {
 			}
 		}
 		return fmt.Errorf("takes one of its listed options")
+	case applyform.TypeText, applyform.TypeTextarea, applyform.TypeMultiSelect, applyform.TypeFile,
+		applyform.TypeDate, applyform.TypeNumber, applyform.TypeHidden, applyform.TypeInfo:
+		return checkLength(v)
 	default:
-		if len([]rune(v)) > maxAnswer {
-			return fmt.Errorf("takes at most %d characters", maxAnswer)
-		}
+		return checkLength(v)
+	}
+	return nil
+}
+
+// checkLength bounds a free-form answer.
+func checkLength(v string) error {
+	if len([]rune(v)) > maxAnswer {
+		return fmt.Errorf("takes at most %d characters", maxAnswer)
 	}
 	return nil
 }

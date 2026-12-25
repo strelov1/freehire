@@ -18,6 +18,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/candidate/resume"
 	"github.com/strelov1/freehire/internal/identity/auth"
+	"github.com/strelov1/freehire/internal/identity/userprofile"
 )
 
 // resumeApp mounts the extraction endpoint through the real register, behind a real
@@ -135,6 +136,66 @@ func TestExtractResumeProfile_SignedInStillStores(t *testing.T) {
 	}
 	if len(blobs.objs) != 1 {
 		t.Errorf("stored %d objects for a signed-in caller, want 1", len(blobs.objs))
+	}
+	var result struct {
+		Data struct {
+			Stored bool `json:"stored"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !result.Data.Stored {
+		t.Error("the response did not confirm storage")
+	}
+}
+
+// A signed-in upload fills the profile from the CV, making one for an account with none,
+// and reports what it added.
+func TestExtractResumeProfile_SignedInFillsTheProfile(t *testing.T) {
+	repo := &fakeProfileRepo{getErr: userprofile.ErrNotFound}
+	app, token := resumeAppWith(t, &resumeHandlers{userProfile: userprofile.New(repo)})
+
+	resp := postResumeJSON(t, app, `{"text":"Senior Backend Engineer\nExperienced with PostgreSQL and Docker."}`, token)
+	defer resp.Body.Close()
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	if repo.creates != 1 {
+		t.Fatalf("profile creates = %d, want 1", repo.creates)
+	}
+	if got := strings.Join(repo.upserted.Skills, ","); got != "docker,postgresql" {
+		t.Errorf("profile skills = %q, want docker,postgresql", got)
+	}
+	if got := strings.Join(repo.upserted.Specializations, ","); got != "backend" {
+		t.Errorf("profile specializations = %q, want backend", got)
+	}
+	var body struct {
+		Data struct {
+			Profile *userprofile.ResumeMerge `json:"profile"`
+			Stored  *bool                    `json:"stored"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Data.Stored == nil || *body.Data.Stored {
+		t.Error("the response must report that storage was unavailable")
+	}
+	if body.Data.Profile == nil || body.Data.Profile.AddedSkills != 2 {
+		t.Errorf("profile = %+v, want 2 skills added", body.Data.Profile)
+	}
+}
+
+// A guest's CV fills no profile: there is no account to hold one.
+func TestExtractResumeProfile_GuestFillsNoProfile(t *testing.T) {
+	repo := &fakeProfileRepo{getErr: userprofile.ErrNotFound}
+	app, _ := resumeAppWith(t, &resumeHandlers{userProfile: userprofile.New(repo)})
+
+	resp := postResumeJSON(t, app, `{"text":"Experienced with PostgreSQL."}`, "")
+	defer resp.Body.Close()
+	if repo.creates != 0 {
+		t.Errorf("profile creates = %d for a guest, want 0", repo.creates)
 	}
 }
 

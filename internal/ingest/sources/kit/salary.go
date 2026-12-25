@@ -12,7 +12,9 @@ import (
 // rather than a fabricated zero, as enrich.Sanitize does; min and max are independent, so a
 // one-sided "up to $X" range still comes through.
 func RoundSalaryPart(v float64) *int {
-	if v <= 0 {
+	// Beyond int64 the conversion is platform-defined (amd64 wraps negative, arm64 saturates), so an
+	// absurd bound is dropped like an unset one.
+	if v <= 0 || v >= math.MaxInt64 {
 		return nil
 	}
 	r := int(math.Round(v))

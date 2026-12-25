@@ -34,11 +34,6 @@ func TaxonomyAggregatorProviders() []string { return slices.Clone(taxonomyAggreg
 // HTTP client across them. Adding a platform is a new adapter plus one line here.
 // A nil client builds the transport-free taxonomy registry — call Taxonomy for that.
 func All(c HTTPClient) map[string]Source {
-	// SEEK, JobStreet and JobsDB share the same frontend/GraphQL infrastructure and our
-	// crawl egresses from one IP, so their detail requests must compete for ONE token bucket
-	// and share one ban state and run budget (seekDetailNetwork). Two independent networks would
-	// silently double the safe rate. The proxy lane is attached by ApplyProxyEgress.
-	seekNetworkDetail := newSeekDetailNetwork(pacedSeekPoster(c), nil)
 	registry := reg(slices.Concat(
 		[]Source{
 			ats.NewGreenhouse(c),
@@ -69,17 +64,28 @@ func All(c HTTPClient) map[string]Source {
 			// hydrated from the posting API for new postings only. Paced: its edge refuses a fast
 			// client with a 403 (see pacer.go).
 			NewAppOne(pacedAppOneGetter(c)),
+			// HireBridge: board = the numeric company id (cid) every page on recruit.hirebridge.com
+			// carries; one keyless JSON request to the hbapi host returns the whole listing (no
+			// pagination), bodies hydrated for new postings only.
+			NewHirebridge(c),
+			// WorkLLama: board = the tenant company code the SPA's own subdomain spells, or
+			// "<subdomain>/<company code>" where the two differ; one
+			// keyless JSON POST to the shared hiring host returns the whole listing page
+			// (descriptions included), pages walked to the natural end.
+			NewWorkllama(withUserAgent(c, workllamaUserAgent)),
+			// SourceFlow: UK recruitment-agency website platform; board = the agency site's host.
+			// One keyless JSON POST per 50-row page returns full descriptions, walked to total_size.
+			NewSourceflow(c),
 			NewSolides(c),
-			NewPersonio(c),
+			ats.NewPersonio(c),
 			NewPeopleForce(c),
 			NewCatsone(c),
 			NewOpencats(c),
 			NewOdoo(c),
 			NewTalentLyft(c),
-			NewPinpoint(c),
+			ats.NewPinpoint(c),
 			NewRippling(c),
-			NewBambooHR(c),
-			NewWorkday(c),
+			ats.NewBambooHR(c),
 			NewHuntflow(c),
 			// FriendWork: Russian ATS, board = career-portal token; one keyless JSON request returns
 			// the whole list with bodies. Run sequentially at a conservative pace (see pacer.go).
@@ -121,7 +127,7 @@ func All(c HTTPClient) map[string]Source {
 			NewRadancy(c),
 			NewJazzHR(c),
 			NewWPYoast(c),
-			NewBreezy(c),
+			ats.NewBreezy(c),
 			NewHerp(c),
 			NewTrinetHire(c),
 			// Rate-paced (gohirePacedGetter): the platform answers 429 to a modest burst and keeps
@@ -172,8 +178,8 @@ func All(c HTTPClient) map[string]Source {
 			NewRecruiterCoKR(c),
 			// Abacus Umantis: board is the careers host (recruitingapp-<n>.umantis.com or a customer's
 			// vanity domain). Paced provider-wide: the tenant hosts share one origin that rate-limits
-			// per client IP (see umantisRequestInterval). See umantis.go.
-			NewUmantis(pacedHTMLGetter(c, umantisRequestInterval, umantisRequestBurst)),
+			// per client IP (see UmantisRequestInterval). See umantis.go.
+			NewUmantis(pacedHTMLGetter(c, UmantisRequestInterval, umantisRequestBurst)),
 			NewBetterteam(c),
 			// White-labelled ATS: the board is the full careers host, because the same tenant is
 			// served under the vendor's domain and under each reseller's.
@@ -186,7 +192,6 @@ func All(c HTTPClient) map[string]Source {
 			// JSON listing ten rows a page; the body is hydrated per new posting. See hcshiring.go.
 			NewHCSHiring(c),
 			NewEarcu(c),
-			NewPageUp(c),
 			NewNeogov(c),
 			NewDeel(c),
 			NewScalis(c),
@@ -241,10 +246,16 @@ func All(c HTTPClient) map[string]Source {
 			// companies that host their application there instead of on an ATS of their own.
 			NewSpeedrun(c),
 		},
-		aggregatorSources(c, seekNetworkDetail),
+		aggregatorSources(c),
+		europeanSources(c),
+		publicJobBoards(c),
+		dutchSources(c),
 		indeedSources(c),
 		boardlessJobBoardSources(c),
 		remoteBoardSources(c),
+		apacCISSources(c),
+		catalogBoardSources(c),
+		feedBoardSources(c),
 		ruCompanySources(c),
 	)...)
 	registerSpecialTransports(registry, c)

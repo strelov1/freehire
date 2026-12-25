@@ -35,8 +35,11 @@ model JobCopy {
 }
 
 model JobCopiesMeta {
-  /** The whole closure's open size, even when the list is a capped page. */
+  /** The whole closure's open size, even when the list is a capped page. A lower bound when `total_capped` is true. */
   total: int64;
+
+  /** Present and true when the group is larger than the 1000 openings this endpoint reads: `total` then means "at least this many", and paging ends at it. */
+  total_capped?: boolean;
 }
 
 model JobCopiesPage {
@@ -301,6 +304,19 @@ op findJob(/** The posting's URL in the wild. (e.g. `https://boards.greenhouse.i
 @get
 op getJob(/** The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`) */ @path slug: string): Data<Job> | Problem;
 
+/**
+ * The job page's beacon, sent from the browser once it has loaded. A visit by a person
+ * may queue a stale LinkedIn posting for a liveness re-check; a bot's visit does not.
+ * Always answers `204`, whatever the slug, so it tells nothing about a job.
+ */
+@summary("Mark a job page as viewed in a browser.")
+@extension("x-audience", "hidden")
+@useAuth(NoAuth)
+@tag("Jobs")
+@route("/jobs/{slug}/viewed")
+@post
+op markJobViewed(/** The job `public_slug`. (e.g. `senior-go-engineer-acme-1a2b`) */ @path slug: string): NoContentResponse | Problem;
+
 model ToolJob {
   public_slug: string;
   title: string;
@@ -373,7 +389,9 @@ op getInterviewPrep(/** The public posting slug. */ @path slug: string): Data<In
  * The per-city openings folded under one canonical card by content-dedup — each keeps its
  * own `location` and `apply_url` so a seeker picks their city. The anchor job itself is
  * included. `meta.total` is the whole cluster size, so it stays accurate when the list is
- * a capped page.
+ * a capped page. A cluster of more than 1000 openings is read only that far: the answer then
+ * carries `meta.total_capped: true`, `meta.total` is a lower bound, and the list holds the
+ * openings that were read, ordered by location, not the first of the whole cluster.
  */
 @summary("Other open postings in the same role cluster (per-city duplicates).")
 @useAuth(NoAuth)

@@ -1,0 +1,17 @@
+# talent-networks collection membership (canonical company slugs, one per line).
+# Talent networks: companies where people apply to join a pool and are matched to client
+# work, such as AI training projects (see TalentNetworks in collections.go).
+# Matched to our catalogue via normalize.CompanySlug at import (cmd/import-collections);
+# unmatched slugs are logged by name. Lines starting with # are comments.
+# Not `outlier`: that catalogue entry mixes Scale AI's Outlier (listed below as
+# outlier-by-scale-ai) with unrelated employers of the same name.
+alignerr
+crossing-hurdles
+dataannotation
+mercor
+# Mercor and micro1 roles relisted by AI Gig Scout, filed under these names.
+mercor-via-ai-gig-scout
+micro1
+micro1-via-ai-gig-scout
+outlier-by-scale-ai
+turing

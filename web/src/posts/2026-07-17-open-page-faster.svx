@@ -9,7 +9,7 @@ tags:
 draft: false
 ---
 
-Our **[open metrics](/open)** page shows what's inside the catalogue — top
+Our *[open metrics](/open)* page shows what's inside the catalogue — top
 countries, skills, seniority, and remote share — alongside our live scale and
 growth numbers.
 

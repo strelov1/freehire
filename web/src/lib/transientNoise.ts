@@ -36,6 +36,15 @@
  *    arrives here on a real response through `toApiError`. */
 const TRANSIENT_API_STATUS = new Set([499, 504]);
 
+/** A 503 is noise only with one of these messages: the API's words for a search engine that
+ *  is busy or stalled (`classify` for `search.ErrBusy`, and the search handler's timeout in
+ *  `internal/api/handler/search.go`). One short stall would otherwise be one report per
+ *  visitor per page. The API answers 503 for many other things too — a Postgres read that
+ *  failed in the session check, a deployment wired without search, a plan it cannot verify —
+ *  and `classify` reports none of them, so the web report is their only signal. Hence the
+ *  status alone is not enough here. */
+const SEARCH_BUSY_MESSAGES = new Set(['search is busy, try again shortly', 'search temporarily unavailable']);
+
 /** The module-load wording of TRANSIENT_MESSAGES: each browser's words for "a JS chunk did
  *  not load". It stays noise for the window listeners (a tab left open across a deploy), but
  *  when SvelteKit's handleError sees it the visitor is already looking at the error page, so
@@ -110,10 +119,43 @@ export function isTransientNoise(err: unknown): boolean {
   if (e.name === 'ApiError' && typeof e.status === 'number' && TRANSIENT_API_STATUS.has(e.status)) {
     return true;
   }
+  if (isSearchBusy(err)) return true;
+  if (isUnparsedModule(err)) return true;
 
   if (typeof e.message !== 'string') return false;
   const message = e.message.toLowerCase();
   return TRANSIENT_MESSAGES.some((fragment) => message.includes(fragment));
+}
+
+/** True when this failure is the API's 503 for a busy or stalled search engine. */
+export function isSearchBusy(err: unknown): boolean {
+  if (err == null || typeof err !== 'object') return false;
+  const e = err as { name?: unknown; message?: unknown; status?: unknown };
+  return (
+    e.name === 'ApiError' && e.status === 503 && typeof e.message === 'string' && SEARCH_BUSY_MESSAGES.has(e.message)
+  );
+}
+
+/** What a search-backed SSR page answers when the API reported search busy
+ *  (`throwSearchPageError` in #lib/server/api). Shared so the page and the filter cannot
+ *  drift apart. */
+export const SEARCH_BUSY_PAGE_MESSAGE = 'Job search is busy. Reload this page in a moment.';
+
+/** What a page answers when the API did not answer within the SSR deadline
+ *  (`rethrowUpstream` in #lib/server/upstream). Shared for the same reason. */
+export const DEADLINE_PAGE_MESSAGE = 'Gateway timeout';
+
+/** True when this is the page-level error a route renders for a busy search engine or an API
+ *  past the SSR deadline. `isTransientNoise` drops the ApiError it came from, but the route
+ *  rethrows it as SvelteKit's own `{ status, message }`, which reaches handleError as a kit
+ *  error rather than an ApiError, so one stall was still one report per visitor per page. */
+export function isTransientPage(err: unknown): boolean {
+  if (err == null || typeof err !== 'object') return false;
+  const e = err as { message?: unknown; status?: unknown };
+  return (
+    (e.status === 503 && e.message === SEARCH_BUSY_PAGE_MESSAGE) ||
+    (e.status === 504 && e.message === DEADLINE_PAGE_MESSAGE)
+  );
 }
 
 /** True when this failure is a browser's report that a JS module (chunk) did not load. */
@@ -123,4 +165,20 @@ export function isModuleLoadFailure(err: unknown): boolean {
   if (typeof message !== 'string') return false;
   const lower = message.toLowerCase();
   return MODULE_LOAD_MESSAGES.some((fragment) => lower.includes(fragment));
+}
+
+/** True when a JS chunk arrived but did not link: a frameless SyntaxError. Every chunk we
+ *  ship parses and exports what its importers ask for (the e2e run loads them all), so a
+ *  module that fails either here was altered on the way — a proxy or a flaky link truncating
+ *  the response. Chrome rejects the import with "Unexpected end of input" (or "Invalid or
+ *  unexpected token" when the cut lands inside a string, or "does not provide an export named"
+ *  when the trailing export statement is what went missing) and a stack of the message alone.
+ *  On 2026-12-19 and again on 2026-12-21 a distributed crawler hit that on the job pages it
+ *  opened, one report per page view. It is the same condition as a chunk that did not load:
+ *  noise for the window listeners, and in handleError the same once-only reload and report.
+ *  A parse error with frames, or a missing export after a deploy, is not this and still
+ *  reports. */
+export function isUnparsedModule(err: unknown): boolean {
+  if (!(err instanceof Error) || err.name !== 'SyntaxError' || typeof err.stack !== 'string') return false;
+  return err.stack.trim() === `SyntaxError: ${err.message}`;
 }

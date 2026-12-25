@@ -6,17 +6,11 @@
   import { NumberedGrid, SectionLabel } from '#lib/ui/index.js';
   import { GITHUB } from './homeLinks';
   import HomeClosing from './HomeClosing.svelte';
+  import { CATALOG_FALLBACK, compactFigure } from '#lib/catalogFigures.js';
 
   // Live catalogue figures from the page's server load, all from one snapshot. Any may
   // be null when the API is unreachable, so each has a static fallback (see `figures`).
   const { stats }: { stats: { jobs: number | null; companies: number | null; sources: number | null } } = $props();
-
-  // Compact display for the live figures (2,939,967 → "2.9M+"). The fallbacks are
-  // rounded DOWN from the last measured totals: the catalogue does not only grow
-  // (postings close and are deduplicated away), so a fallback rounded up would eventually
-  // overstate a count the API can no longer back.
-  const nf = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
-  const compact = (n: number | null, fallback: string) => (n == null ? fallback : `${nf.format(n)}+`);
 
   // The under-the-fold stats strip: three live figures plus the licensing constant.
   //
@@ -25,9 +19,9 @@
   // are aggregators and 30 are single-company career feeds, so the label was counting
   // things it did not describe. It is live now, so it also stops going stale.
   const figures = $derived([
-    { value: compact(stats.jobs, '4.9M+'), label: 'unique jobs' },
-    { value: compact(stats.companies, '700K+'), label: 'companies' },
-    { value: stats.sources == null ? '430+' : String(stats.sources), label: 'sources' },
+    { value: compactFigure(stats.jobs, CATALOG_FALLBACK.jobs), label: 'unique jobs' },
+    { value: compactFigure(stats.companies, CATALOG_FALLBACK.companies), label: 'companies' },
+    { value: stats.sources == null ? CATALOG_FALLBACK.sources : String(stats.sources), label: 'sources' },
     { value: '100%', label: 'open source' },
   ]);
 
@@ -266,8 +260,8 @@
   <section class="py-16 sm:py-20">
     <SectionLabel text="Mission" />
     <p class="mt-6 max-w-3xl text-2xl font-medium leading-snug tracking-tight sm:text-3xl">
-      A job board that works for you, not for recruiters. No paywalls, no sponsored listings, no CV harvesting. Free to
-      use, and free to fork.
+      A job board that works for you, not for recruiters. No sponsored listings, no CV harvesting. Free to search, and
+      free to fork.
     </p>
   </section>
 

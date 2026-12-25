@@ -41,6 +41,9 @@ func usageEntryLabel(kind string, feature plan.Feature, subject string) (label, 
 		return "Assistant message", ""
 	case plan.FeatureDictation:
 		return "Dictation", ""
+	case plan.FeatureCoverLetter, plan.FeatureAutoApply, plan.FeatureMailReply,
+		plan.FeatureRecruiterContact, plan.FeatureSupport:
+		return "Used", ""
 	default:
 		return "Used", ""
 	}
@@ -124,6 +127,9 @@ func resolveUsageSubjects(ctx context.Context, queries *db.Queries, userID int64
 			}
 			sessionRefs = append(sessionRefs, session)
 			sessionByRef[r.Ref.String] = session
+		case plan.FeatureAssistant, plan.FeatureDictation, plan.FeatureCoverLetter, plan.FeatureAutoApply,
+			plan.FeatureMailReply, plan.FeatureRecruiterContact, plan.FeatureSupport:
+			// These references name nothing the history resolves to a subject.
 		}
 	}
 

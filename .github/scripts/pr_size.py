@@ -19,6 +19,7 @@ GENERATED = (
     "internal/platform/db/querier.go",
     "internal/api/apigen/**",
     "web/src/lib/generated/**",
+    "web/src/lib/data/metroPoints.json",  # tools/gen-metro-points
     "openapi/api.openapi.json",
     "web/static/openapi.yaml",
     "**/go.sum",

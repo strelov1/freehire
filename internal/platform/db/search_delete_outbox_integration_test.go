@@ -266,6 +266,22 @@ func TestEveryClosingQueryQueuesTheRemoval(t *testing.T) {
 			})
 			return err
 		}, nil},
+		// The twin pass (cmd/liveness): a relay row follows its native twin's evidence close.
+		// The twin is closed here by raw SQL with an evidence reason the statement accepts.
+		{"CloseRelayedPostingsOfClosedTwin", func(ctx context.Context, q *Queries, jobID int64) error {
+			var twinID int64
+			err := q.db.QueryRow(ctx, `INSERT INTO jobs (source,external_id,url,title,public_slug,company_slug,closed_at,closed_reason)
+				VALUES ('ashby','acme:twin','https://jobs.ashbyhq.com/acme/twin','Engineer','acme-twin','acme',now(),'unseen')
+				RETURNING id`).Scan(&twinID)
+			if err != nil {
+				return err
+			}
+			_, err = q.CloseRelayedPostingsOfClosedTwin(ctx, CloseRelayedPostingsOfClosedTwinParams{
+				RelayIds: []int64{jobID},
+				TwinIds:  []int64{twinID},
+			})
+			return err
+		}, nil},
 		{"CloseStaleUnseenUnprobeableJobs", func(ctx context.Context, q *Queries, _ int64) error {
 			_, err := q.CloseStaleUnseenUnprobeableJobs(ctx, CloseStaleUnseenUnprobeableJobsParams{
 				Sources:    []string{"greenhouse"},

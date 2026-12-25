@@ -186,8 +186,8 @@ func (f *fakeFuzzyQuerier) FuzzyDedupCandidateTitlesForCompanyCapped(_ context.C
 	if f.rowsErr != nil {
 		return nil, f.rowsErr
 	}
-	if len(f.rows) > int(arg.MaxRows) {
-		return f.rows[:arg.MaxRows], nil
+	if len(f.rows) >= int(arg.MaxRows) { // the query's over-cap rule: no rows at all
+		return nil, nil
 	}
 	return f.rows, nil
 }

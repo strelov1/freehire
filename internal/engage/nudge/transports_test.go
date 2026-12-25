@@ -32,7 +32,7 @@ func (s *captureSender) Send(_ context.Context, m emailnotify.Message) error {
 
 // batchOf builds n distinct nudges of one kind, so a test can push a message past
 // its bounds without hand-writing the list.
-func batchOf(kind string, n int) []Message {
+func batchOf(kind Kind, n int) []Message {
 	ms := make([]Message, n)
 	for i := range ms {
 		id := strconv.Itoa(i)
@@ -94,8 +94,8 @@ func TestEmailNotifier_InterviewPrepBatchLeadsToTheTrackingBoard(t *testing.T) {
 // follow-up and interview-prep single-message notifications still lead to the
 // general tracking board — only the three auto-apply outcome kinds deep-link.
 func TestEmailNotifier_FollowUpAndInterviewPrepSingle_LeadToTheGeneralBoard(t *testing.T) {
-	for _, kind := range []string{KindFollowUp, KindInterviewPrep} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []Kind{KindFollowUp, KindInterviewPrep} {
+		t.Run(string(kind), func(t *testing.T) {
 			sender := &captureSender{}
 			n := NewEmailNotifier(sender, "jobs@freehire.me", "https://freehire.me", testLinks())
 			ms := []Message{{UserID: testUserID, Kind: kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}}
@@ -118,7 +118,7 @@ func TestEmailNotifier_FollowUpAndInterviewPrepSingle_LeadToTheGeneralBoard(t *t
 // follow-up/interview-prep, deep-links straight to that application's drawer.
 func TestEmailNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 	cases := []struct {
-		kind        string
+		kind        Kind
 		wantSubject string
 	}{
 		{KindAutoApplySubmitted, "Submitted"},
@@ -127,7 +127,7 @@ func TestEmailNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 		{KindAutoApplyReviewReady, "Ready to send"},
 	}
 	for _, c := range cases {
-		t.Run(c.kind+"/single", func(t *testing.T) {
+		t.Run(string(c.kind)+"/single", func(t *testing.T) {
 			sender := &captureSender{}
 			n := NewEmailNotifier(sender, "jobs@freehire.me", "https://freehire.me", testLinks())
 			ms := []Message{{UserID: testUserID, Kind: c.kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}}
@@ -141,7 +141,7 @@ func TestEmailNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 				t.Errorf("html = %q, want a deep link to the specific application", sender.html)
 			}
 		})
-		t.Run(c.kind+"/batch", func(t *testing.T) {
+		t.Run(string(c.kind)+"/batch", func(t *testing.T) {
 			sender := &captureSender{}
 			n := NewEmailNotifier(sender, "jobs@freehire.me", "https://freehire.me", testLinks())
 			if err := n.Send(context.Background(), "email", "u@x.com", batchOf(c.kind, 2)); err != nil {
@@ -158,8 +158,8 @@ func TestEmailNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 }
 
 func TestTelegramNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
-	for _, kind := range []string{KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed, KindAutoApplyReviewReady} {
-		t.Run(kind+"/single", func(t *testing.T) {
+	for _, kind := range []Kind{KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed, KindAutoApplyReviewReady} {
+		t.Run(string(kind)+"/single", func(t *testing.T) {
 			n := newTelegramCopy("https://freehire.me")
 			got := n.render([]Message{{Kind: kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}})
 			if !strings.Contains(got, "Go Dev") || !strings.Contains(got, "Acme") {
@@ -169,7 +169,7 @@ func TestTelegramNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 				t.Errorf("render = %q, want a deep link to the specific application", got)
 			}
 		})
-		t.Run(kind+"/batch", func(t *testing.T) {
+		t.Run(string(kind)+"/batch", func(t *testing.T) {
 			n := newTelegramCopy("https://freehire.me")
 			got := n.render(batchOf(kind, 2))
 			if !strings.Contains(got, "<b>2</b>") {
@@ -185,8 +185,8 @@ func TestTelegramNotifier_AutoApplyOutcomeKinds_SingleAndBatch(t *testing.T) {
 // follow-up and interview-prep single-message notifications still lead to the
 // general tracking board — only the three auto-apply outcome kinds deep-link.
 func TestTelegramNotifier_FollowUpAndInterviewPrepSingle_LeadToTheGeneralBoard(t *testing.T) {
-	for _, kind := range []string{KindFollowUp, KindInterviewPrep} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []Kind{KindFollowUp, KindInterviewPrep} {
+		t.Run(string(kind), func(t *testing.T) {
 			n := newTelegramCopy("https://freehire.me")
 			got := n.render([]Message{{Kind: kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}})
 			if !strings.Contains(got, "https://freehire.me/my/tracking\"") {
@@ -214,7 +214,7 @@ func TestTelegramNotifier_InterviewPrepBatchHeadlinesTheCount(t *testing.T) {
 // The mail's button and the bot's tail read one rule, so they cannot point different
 // ways for the same kind.
 func TestBatchDestination_IsOneRuleForBothChannels(t *testing.T) {
-	for _, kind := range []string{
+	for _, kind := range []Kind{
 		KindFollowUp, KindInterviewPrep, KindJobClosed,
 		KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed,
 	} {
@@ -318,6 +318,66 @@ func TestTelegramNotifier_BatchEscapesSourceData(t *testing.T) {
 	}
 }
 
+// Telegram parses these messages as HTML, so a title or company carrying
+// markup characters must reach it escaped in both the single and the batch
+// rendering: a raw AT&T or <Lead> makes Telegram reject every retry.
+func TestTelegramNotifier_EscapesTitleAndCompany(t *testing.T) {
+	n := newTelegramCopy("https://freehire.me")
+	for name, ms := range map[string][]Message{
+		"single": {{Kind: KindFollowUp, JobTitle: "R&D <Lead>", Company: "AT&T", Slug: "s", DaysSilent: 3}},
+		"batch": {
+			{Kind: KindFollowUp, JobTitle: "R&D <Lead>", Company: "AT&T", Slug: "a"},
+			{Kind: KindFollowUp, JobTitle: "R&D <Lead>", Company: "AT&T", Slug: "b"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := n.render(ms)
+			if !strings.Contains(got, "R&amp;D &lt;Lead&gt;") || !strings.Contains(got, "AT&amp;T") {
+				t.Errorf("render = %q, want the title and company HTML-escaped", got)
+			}
+			if strings.Contains(got, "AT&T") || strings.Contains(got, "<Lead>") {
+				t.Errorf("render = %q, must not carry a raw AT&T or <Lead>", got)
+			}
+		})
+	}
+}
+
+// A failed attempt, like a blocked one, is answered in the application chat:
+// both channels link the job there, not to the job page.
+func TestJobLinks_FailedAttemptOpensChat(t *testing.T) {
+	mail, tg := emailCopy{origin: "https://x"}, newTelegramCopy("https://x")
+	failed := Message{Kind: KindAutoApplyFailed, Slug: "s", JobTitle: "T"}
+	if got, want := mail.jobURL(failed), "https://x/my/tracking/s?utm_source=email&utm_medium=email&tab=auto_apply"; got != want {
+		t.Errorf("email jobURL(failed) = %q, want %q", got, want)
+	}
+	if got := tg.jobLine(failed); !strings.Contains(got, `"https://x/my/tracking/s?tab=auto_apply"`) {
+		t.Errorf("telegram jobLine(failed) = %q, want the chat link", got)
+	}
+}
+
+// The single stopped-attempt mail's button opens the chat tab where the
+// question waits, in both the HTML and the text body.
+func TestEmailNotifier_StoppedAttemptSingleOpensChatTab(t *testing.T) {
+	for _, kind := range []Kind{KindAutoApplyBlocked, KindAutoApplyFailed} {
+		t.Run(string(kind), func(t *testing.T) {
+			sender := &captureSender{}
+			n := NewEmailNotifier(sender, "jobs@freehire.me", "https://freehire.me", testLinks())
+			ms := []Message{{UserID: testUserID, Kind: kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}}
+			if err := n.Send(context.Background(), "email", "u@x.com", ms); err != nil {
+				t.Fatalf("Send: %v", err)
+			}
+			wantText := "/my/tracking/go-dev-acme?utm_source=email&utm_medium=email&tab=auto_apply"
+			wantHTML := "/my/tracking/go-dev-acme?utm_source=email&amp;utm_medium=email&amp;tab=auto_apply"
+			if !strings.Contains(sender.html, wantHTML) {
+				t.Errorf("html = %q, want the chat-tab link %q", sender.html, wantHTML)
+			}
+			if !strings.Contains(sender.text, wantText) {
+				t.Errorf("text = %q, want the chat-tab link %q", sender.text, wantText)
+			}
+		})
+	}
+}
+
 func TestPushNotifier_BatchIsOneNotificationWithoutADeepLink(t *testing.T) {
 	lister := &fakePushTokenLister{tokens: map[int64][]db.UserPushToken{42: {{Token: "tok-1"}}}}
 	transport := &fakePushTransport{}
@@ -394,6 +454,75 @@ func TestEmailNotifier_RenderErrorSendsNothing(t *testing.T) {
 			}
 			if sender.subject != "" || sender.html != "" {
 				t.Errorf("a mail was rendered for sending after the template failed: subject %q", sender.subject)
+			}
+		})
+	}
+}
+
+// Telegram nudges are sent with parse_mode=HTML; both single-nudge copy
+// (renderOne) and batch lines (jobLine) must escape job titles and companies.
+func TestTelegramCopy_EscapesHTMLInSingleAndBatch(t *testing.T) {
+	n := newTelegramCopy("https://freehire.me")
+
+	single := n.render([]Message{{
+		Kind:       KindFollowUp,
+		JobTitle:   "R&D <Lead>",
+		Company:    "AT&T",
+		Slug:       "rd-lead-att",
+		DaysSilent: 14,
+	}})
+	if !strings.Contains(single, "R&amp;D &lt;Lead&gt;") || !strings.Contains(single, "AT&amp;T") {
+		t.Errorf("single render = %q, want HTML-escaped title and company", single)
+	}
+	if strings.Contains(single, "AT&T") || strings.Contains(single, "<Lead>") {
+		t.Errorf("single render = %q, contains unescaped HTML", single)
+	}
+
+	batch := n.render([]Message{
+		{Kind: KindFollowUp, JobTitle: "R&D <Lead>", Company: "AT&T", Slug: "job-a", DaysSilent: 14},
+		{Kind: KindFollowUp, JobTitle: "Staff Dev", Company: "Johnson & Johnson", Slug: "job-b", DaysSilent: 15},
+	})
+	if !strings.Contains(batch, "R&amp;D &lt;Lead&gt;") || !strings.Contains(batch, "AT&amp;T") || !strings.Contains(batch, "Johnson &amp; Johnson") {
+		t.Errorf("batch render = %q, want HTML-escaped title and companies", batch)
+	}
+	if strings.Contains(batch, "AT&T") || strings.Contains(batch, "Johnson & Johnson") || strings.Contains(batch, "<Lead>") {
+		t.Errorf("batch render = %q, contains unescaped HTML", batch)
+	}
+}
+
+// Failed auto-apply attempts must link to the application chat (?tab=auto_apply)
+// in both email jobURL and Telegram batch lines, just like blocked attempts.
+func TestStoppedAttemptLinks_FailedOpensChat(t *testing.T) {
+	e := emailCopy{origin: "https://freehire.me"}
+	gotURL := e.jobURL(Message{Kind: KindAutoApplyFailed, Slug: "go-dev-acme"})
+	if !strings.Contains(gotURL, "/my/tracking/go-dev-acme") || !strings.Contains(gotURL, "tab=auto_apply") {
+		t.Errorf("emailCopy.jobURL(failed) = %q, want /my/tracking/<slug> with tab=auto_apply", gotURL)
+	}
+
+	tg := newTelegramCopy("https://freehire.me")
+	gotTG := tg.render(batchOf(KindAutoApplyFailed, 2))
+	if !strings.Contains(gotTG, "/my/tracking/job-0") || !strings.Contains(gotTG, "tab=auto_apply") {
+		t.Errorf("telegram batch(failed) = %q, want /my/tracking/<slug> with tab=auto_apply", gotTG)
+	}
+}
+
+// Single blocked and failed auto-apply emails must point their CTA to the
+// application's auto_apply chat tab in both HTML and plain text.
+func TestEmailNotifier_StoppedAttemptSingle_LinksToAutoApplyChatTab(t *testing.T) {
+	for _, kind := range []Kind{KindAutoApplyBlocked, KindAutoApplyFailed} {
+		t.Run(string(kind), func(t *testing.T) {
+			sender := &captureSender{}
+			n := NewEmailNotifier(sender, "jobs@freehire.me", "https://freehire.me", testLinks())
+			ms := []Message{{UserID: testUserID, Kind: kind, JobTitle: "Go Dev", Company: "Acme", Slug: "go-dev-acme"}}
+			if err := n.Send(context.Background(), "email", "u@x.com", ms); err != nil {
+				t.Fatalf("Send: %v", err)
+			}
+			wantText := "/my/tracking/go-dev-acme?utm_source=email&utm_medium=email&tab=auto_apply"
+			if !strings.Contains(sender.text, wantText) {
+				t.Errorf("text = %q, want %q", sender.text, wantText)
+			}
+			if !strings.Contains(sender.html, "/my/tracking/go-dev-acme") || !strings.Contains(sender.html, "tab=auto_apply") {
+				t.Errorf("html = %q, want /my/tracking/go-dev-acme with tab=auto_apply", sender.html)
 			}
 		})
 	}

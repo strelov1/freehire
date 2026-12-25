@@ -215,6 +215,7 @@ func (r rule) asserted(text, title string) bool {
 				return true
 			case refused:
 				refusedUntil = loc[1] + aliasWindow
+			case rejected:
 			}
 		}
 	}

@@ -17,10 +17,12 @@ import (
 
 // Account status values. company_accounts.status is CHECK-constrained to exactly these
 // three (migration 0174).
+type Status string
+
 const (
-	StatusPending = "pending"
-	StatusActive  = "active"
-	StatusRevoked = "revoked"
+	StatusPending Status = "pending"
+	StatusActive  Status = "active"
+	StatusRevoked Status = "revoked"
 )
 
 // Sentinel errors, mapped to HTTP statuses by the handler.
@@ -66,7 +68,7 @@ type Account struct {
 	WorkEmail   string
 	Member      bool
 	Role        string
-	Status      string
+	Status      Status
 	VerifiedAt  *time.Time
 	// EmailConfirmedAt is when the claimant consumed the code mailed to WorkEmail; nil
 	// until then. An unconfirmed claim is invisible to moderators and cannot be activated.
@@ -104,8 +106,10 @@ type Repository interface {
 	// when the user holds none.
 	GetByUserID(ctx context.Context, userID int64) (Account, error)
 	// ListPending is the moderator review queue, oldest first: pending claims whose work
-	// email is confirmed.
-	ListPending(ctx context.Context) ([]PendingClaim, error)
+	// email is confirmed, each with the catalogue's current website for its company (""
+	// when it has no companies row). A pure read model — the review reason is not stored
+	// and is never a repository's to fill in; Service.ListPendingClaims derives it.
+	ListPending(ctx context.Context) ([]PendingAccount, error)
 	// ConfirmEmail records that the claimant consumed the work-email code.
 	// ErrClaimNotPending when the account is missing or not pending.
 	ConfirmEmail(ctx context.Context, userID int64) (Account, error)

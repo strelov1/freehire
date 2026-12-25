@@ -40,6 +40,7 @@ type planNode struct {
 	ActualLoops   float64    `json:"Actual Loops"`
 	FilteredRows  float64    `json:"Rows Removed by Filter"`
 	RecheckedRows float64    `json:"Rows Removed by Index Recheck"`
+	HeapFetches   float64    `json:"Heap Fetches"`
 	Plans         []planNode `json:"Plans"`
 }
 

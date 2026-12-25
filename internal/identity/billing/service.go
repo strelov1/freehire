@@ -229,6 +229,10 @@ type Service struct {
 	prices priceCache
 	// crediter applies a verified sponsored top-up; set by the wiring (see TopupCrediter).
 	crediter TopupCrediter
+	// remover hides a job after a paid removal; set by the wiring (see JobRemover).
+	remover JobRemover
+	// purchases reports a paid checkout to analytics; set by the wiring, nil reports nothing.
+	purchases PurchaseReporter
 }
 
 // New constructs a Service. It never fails: an unconfigured Service is disabled and refuses
@@ -266,15 +270,17 @@ func NewWithBase(cfg Config, q *db.Queries, baseURL string) *Service {
 //
 // The returned Discount is what was actually APPLIED: an in-place update never applies one, and
 // echoing the input would tell a subscriber a discount was used when their bill never showed it.
-func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string, discount Discount, recordFeedback bool, meta map[string]string) (string, Discount, error) {
+func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string, discount Discount, meta map[string]string) (string, Discount, error) {
 	if !s.cfg.CanCheckout() {
 		return "", Discount{}, ErrNoCheckout
 	}
 
 	// A price the browser named must be one we actually sell, or a caller could name a free one.
+	// The default is held to the same test: an archived first price is no longer an offer.
 	if priceID == "" {
 		priceID = s.cfg.CheckoutPrice()
-	} else if !s.sells(ctx, priceID) {
+	}
+	if !s.sells(ctx, priceID) {
 		return "", Discount{}, fmt.Errorf("%w: price %q is not offered", ErrNoCheckout, priceID)
 	}
 
@@ -347,11 +353,11 @@ func (s *Service) CheckoutURL(ctx context.Context, userID int64, priceID string,
 
 	// Success and cancel differ by one marker; see Config.SuccessURL.
 	session, err := s.client.createCheckoutSession(ctx, userID, "",
-		priceID, s.cfg.SuccessURL(), s.cfg.ReturnURL(), customerID, couponID, meta)
+		priceID, s.cfg.SuccessURL(), s.cfg.ReturnURL(), customerID, couponID, s.withPlan(meta, priceID))
 	if err != nil {
 		return "", Discount{}, err
 	}
-	if recordFeedback && !s.cfg.isAPIPrice(priceID) && session.ID != "" && session.Created > 0 {
+	if !s.cfg.isAPIPrice(priceID) && session.ID != "" && session.Created > 0 {
 		// Feedback is optional. Keep a stalled bookkeeping write off the redirect's critical path.
 		recordCtx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 		defer cancel()
@@ -461,8 +467,8 @@ func (s *Service) newCustomerFor(ctx context.Context, userID int64, idempotencyK
 }
 
 // CheckoutPriceCents is what a new subscriber is sold, in the smallest currency unit. It reads
-// the provider's price through the public price cache rather than storing a copy; a wrong
-// answer would misprice a referral reward that can never be recomputed.
+// the provider's price rather than storing a copy; a wrong answer would misprice a referral
+// reward that can never be recomputed.
 func (s *Service) CheckoutPriceCents(ctx context.Context) (int64, error) {
 	price, err := s.checkoutPrice(ctx)
 	if err != nil {
@@ -481,17 +487,20 @@ func (s *Service) checkoutCurrency(ctx context.Context) (string, error) {
 	return price.Currency, nil
 }
 
-// checkoutPrice is the configured sale price as the provider reports it. An unreadable price is
-// an error, not a default: PublicPrices returns an empty list when the provider is unreachable,
-// and treating that as zero would silently pay a referral reward of nothing.
+// checkoutPrice is the configured sale price as the provider reports it. It is read on its own,
+// not from the public list: a reward is priced and paid in it whether or not the page still
+// offers it, and an archived price drops off that list. An unreadable price is an error, not a
+// default, since treating it as zero would silently pay a referral reward of nothing.
 func (s *Service) checkoutPrice(ctx context.Context) (PublicPrice, error) {
 	wanted := s.cfg.CheckoutPrice()
-	for _, price := range s.PublicPrices(ctx) {
-		if price.ID == wanted {
-			return price, nil
-		}
+	if !s.cfg.Enabled() {
+		return PublicPrice{}, fmt.Errorf("billing: cannot read price %q: %w", wanted, ErrDisabled)
 	}
-	return PublicPrice{}, fmt.Errorf("billing: cannot read price %q from the provider", wanted)
+	price, err := s.client.price(ctx, wanted)
+	if err != nil {
+		return PublicPrice{}, fmt.Errorf("billing: cannot read price %q from the provider: %w", wanted, err)
+	}
+	return price, nil
 }
 
 // ManagementURL is the provider's own page where this subscriber changes their card or cancels.

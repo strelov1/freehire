@@ -43,7 +43,7 @@ func loadAgentJob(ctx context.Context, load func(context.Context, string) (db.Jo
 	if err != nil {
 		return db.Job{}, jobview.Job{}, err
 	}
-	view, err := jobview.FromRow(row)
+	view, err := jobViewFromRow(row)
 	if err != nil {
 		return db.Job{}, jobview.Job{}, err
 	}
@@ -67,7 +67,7 @@ func (h *searchHandlers) markdownJobs(ctx context.Context, hits []search.JobDocu
 	for i, hit := range hits {
 		hit.Description = formatDescription(hit.Description, "markdown")
 		hit.ApplyURL = hit.ApplyURLFor(outboundurl.SrcAssistant)
-		jobs[i] = hit.Job
+		jobs[i] = jobViewFromHit(hit)
 	}
 	return jobs, nil
 }

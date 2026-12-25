@@ -132,7 +132,7 @@ func (e *Editor) undo(ctx context.Context, tx Tx, cvID uuid.UUID, inverse []Op,
 	rev, err := tx.Insert(ctx, Revision{
 		CVID:        cvID,
 		Actor:       ActorCandidate,
-		Origin:      OriginEditor,
+		Origin:      OriginUndo,
 		Title:       title,
 		Ops:         inverse,
 		Inverse:     redo,

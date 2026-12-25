@@ -32,7 +32,7 @@ func enqueueTimeCrossings(t *testing.T, q *Queries, since, until pgtype.Timestam
 	t.Helper()
 	ctx := context.Background()
 	n, err := q.EnqueueSearchAgeCrossings(ctx, EnqueueSearchAgeCrossingsParams{
-		AgeDays: []int32{15, 90}, PostedAgeDays: []int32{15}, Since: since, Until: until,
+		OldDays: 90, StaleDays: 15, Since: since, Until: until,
 	})
 	if err != nil {
 		t.Fatalf("enqueue age crossings: %v", err)
@@ -192,7 +192,11 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 		otherSource := insertChunkTestJob(t, pool, "other", "acme")
 		// Re-posted long after it was first seen: fake freshness ends 15 days after posted_at.
 		repostedFresh := insertChunkTestJob(t, pool, "reposted", "acme")
-		exec(t, "UPDATE jobs SET created_at = $1 WHERE id = $2", ts(-15*24*time.Hour-time.Hour), crossedAge)
+		// Both its dates turned 15 days old: its class is corrected in the index, and it is too young
+		// to carry the fake-freshness flag.
+		turnedStale := insertChunkTestJob(t, pool, "turned-stale", "acme")
+		exec(t, "UPDATE jobs SET created_at = $1, posted_at = $1 WHERE id = $2", ts(-15*24*time.Hour-time.Hour), turnedStale)
+		exec(t, "UPDATE jobs SET created_at = $1 WHERE id = $2", ts(-90*24*time.Hour-time.Hour), crossedAge)
 		exec(t, "UPDATE jobs SET created_at = $1 WHERE id = $2", ts(-10*24*time.Hour), young)
 		exec(t, "UPDATE jobs SET created_at = $1 WHERE id = $2", ts(-14*24*time.Hour-time.Hour), wentUnseen)
 		exec(t, "UPDATE job_activity SET last_seen_at = $1 WHERE job_id = $2", ts(-14*24*time.Hour-time.Hour), wentUnseen)
@@ -202,7 +206,7 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 			ts(-100*24*time.Hour), ts(-15*24*time.Hour-time.Hour), repostedFresh)
 		// Crossed, but not listable: a closed posting on the age half, a repost on the unseen half.
 		closedAged := insertChunkTestJob(t, pool, "closed-aged", "acme")
-		exec(t, "UPDATE jobs SET created_at = $1, closed_at = now() WHERE id = $2", ts(-15*24*time.Hour-time.Hour), closedAged)
+		exec(t, "UPDATE jobs SET created_at = $1, closed_at = now() WHERE id = $2", ts(-90*24*time.Hour-time.Hour), closedAged)
 		dupUnseen := insertChunkTestJob(t, pool, "dup-unseen", "acme")
 		exec(t, "UPDATE jobs SET duplicate_of_role = $1 WHERE id = $2", wentUnseen, dupUnseen)
 		exec(t, "UPDATE job_activity SET last_seen_at = $1 WHERE job_id = $2", ts(-14*24*time.Hour-time.Hour), dupUnseen)
@@ -214,7 +218,7 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 			t.Errorf("queued %d postings, want 3", n)
 		}
 		for id, want := range map[int64]int{
-			crossedAge: 1, young: 0, wentUnseen: 1, otherSource: 0, repostedFresh: 1, closedAged: 0, dupUnseen: 0,
+			crossedAge: 1, young: 0, wentUnseen: 1, otherSource: 0, repostedFresh: 1, turnedStale: 0, closedAged: 0, dupUnseen: 0,
 		} {
 			if got := searchOutboxCount(t, pool, id); got != want {
 				t.Errorf("job %d queued %d, want %d", id, got, want)
@@ -227,7 +231,7 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 	t.Run("a crossing skipped under an in-flight wave is caught by the overlapping next run", func(t *testing.T) {
 		reset(t)
 		id := insertChunkTestJob(t, pool, "held-aged", "acme")
-		exec(t, "UPDATE jobs SET created_at = $1 WHERE id = $2", ts(-15*24*time.Hour-10*time.Minute), id)
+		exec(t, "UPDATE jobs SET created_at = $1 WHERE id = $2", ts(-90*24*time.Hour-10*time.Minute), id)
 		clearOutbox(t, pool)
 		exec(t, "INSERT INTO search_outbox (job_id, job_posted_at, claimed_at) VALUES ($1, now(), now())", id)
 		var held int64

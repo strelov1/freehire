@@ -3,17 +3,18 @@
   import { page } from '$app/state';
   import { ApiError, api } from '#lib/api.js';
   import { promptSignIn } from '#lib/signin.js';
-  import { formatMinorUnits } from '#lib/money.js';
-  import { PRICE_INCREASE_LABEL, upcomingCents } from '#lib/priceIncrease.js';
+  import { openCheckout } from '#lib/checkout.js';
+  import { money, savingPercent } from '#lib/planPrice.js';
   import { isAuthenticated } from '#lib/auth.svelte.js';
   import { PRO_PERKS } from '#lib/proPerks.js';
   import Seo from '#lib/components/Seo.svelte';
   import { SectionLabel, buttonVariants, cn } from '#lib/ui/index.js';
-  import type { PlanTierAllowance, PlansMatrix, PublicPrice } from '#lib/types.js';
+  import type { PlanTierAllowance, PlansMatrix } from '#lib/types.js';
   import { Check } from '@lucide/svelte';
   import type { PageData } from './$types';
   import ApiPlans from '#lib/components/ApiPlans.svelte';
-  import { tablist } from '#lib/actions/tablist.js';
+  import BillingIntervalTabs from '#lib/components/BillingIntervalTabs.svelte';
+  import PlanPrice from '#lib/components/PlanPrice.svelte';
 
   const { data }: { data: PageData } = $props();
 
@@ -30,55 +31,34 @@
   const annual = $derived(proPrices.find((p) => p.interval === 'year') ?? null);
   // Three months at a discount, between the month and the year; a tab only when it is sold.
   const quarterly = $derived(proPrices.find((p) => p.interval === 'quarter') ?? null);
-  // A weekly Pro for somebody who only wants to try it; shown only when the deployment sells one.
-  const weekly = $derived(proPrices.find((p) => p.interval === 'week') ?? null);
-  // Offered only to a signed-in free account: checkout moves a live subscription onto the
-  // price it is given, so a paying subscriber must never be one click from the weekly price.
-  let onFreePlan = $state(false);
-  $effect(() => {
-    onFreePlan = false;
-    if (!isAuthenticated()) return;
-    let alive = true;
-    api
-      .myPlan()
-      .then((p) => alive && (onFreePlan = p.plan === 'free'))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  });
   const ultraMonthly = $derived(ultraPrices.find((p) => p.interval === 'month') ?? null);
   const ultraAnnual = $derived(ultraPrices.find((p) => p.interval === 'year') ?? null);
 
   // One toggle drives both plans, so the two columns can never show different intervals.
-  let interval = $state<'month' | 'quarter' | 'year'>('month');
+  // Three months is the default: a job search outlasts one month, and monthly buyers mostly
+  // cancelled at their first renewal. Falls back to the first tab sold (see activeTab).
+  let interval = $state<'month' | 'quarter' | 'year'>('quarter');
 
-  const money = (p: PublicPrice) => formatMinorUnits(p.amount_cents, p.currency, undefined, { trimWhole: true });
+  // The search result's snippet quotes the price checkout charges, like the headline, or
+  // none at all when the plans could not be read.
+  const description = $derived(
+    `For job seekers: search, alerts, tracking, the inbox and agent access over MCP are free; Pro adds CV tailoring, the AI assistant, the AI agent in the browser extension and background auto-apply${monthly ? ` for ${money(monthly)} a month` : ''}. For builders: the Jobs API licenses the catalogue for your product at a flat monthly price.`,
+  );
 
   // What one tier's allowance reads as. `unlimited` makes the number a fair-use guard rather
   // than a ceiling, so it is not shown — quoting a guard as a limit would promise less than
   // the plan gives. Zero is "not on this plan" rather than "nothing today".
   const allowanceText = (a: PlanTierAllowance) => (a.unlimited ? 'Unlimited' : a.limit > 0 ? `${a.limit} / day` : '—');
 
-  // What a longer price saves against the same months paid monthly, as a whole percentage.
-  // Zero when there is no real saving — a "save 0%" badge is worse than none.
-  const savingOf = (p: PublicPrice | null, months: number) => {
-    if (!monthly || !p) return 0;
-    const full = monthly.amount_cents * months;
-    if (full <= p.amount_cents) return 0;
-    return Math.round(((full - p.amount_cents) / full) * 100);
-  };
   const tabs = $derived(
     (
       [
         { id: 'month', label: 'Monthly', price: monthly, saving: 0 },
-        { id: 'quarter', label: '3 months', price: quarterly, saving: savingOf(quarterly, 3) },
-        { id: 'year', label: 'Yearly', price: annual, saving: savingOf(annual, 12) },
+        { id: 'quarter', label: '3 months', price: quarterly, saving: savingPercent(quarterly, monthly) },
+        { id: 'year', label: 'Yearly', price: annual, saving: savingPercent(annual, monthly) },
       ] as const
     ).filter((t) => t.price),
   );
-  const PERIOD: Record<string, string> = { quarter: '3 months', year: 'year' };
-  const per = (p: PublicPrice) => PERIOD[p.interval] ?? 'month';
   // The picked tab, or the first one sold when it is not (a deployment with no monthly price).
   const activeTab = $derived(tabs.find((t) => t.id === interval) ?? tabs[0] ?? null);
   const chosen = $derived(activeTab?.price ?? null);
@@ -119,8 +99,12 @@
     { text: 'Daily saved-search alerts by email, Telegram and push', href: resolve('/features/notifications') },
     { text: 'Application tracking board', href: resolve('/features/tracking') },
     { text: 'Inbox that sorts employer replies into your applications', href: resolve('/features/inbox') },
-    { text: 'Ghost-job warnings on every posting', href: resolve('/features/ghost-jobs') },
+    {
+      text: 'Every posting checked, with a ghost-job warning when it looks stale or reposted',
+      href: resolve('/features/ghost-jobs'),
+    },
     { text: 'Search from ChatGPT, Claude or any agent over MCP, and the CLI', href: resolve('/mcp') },
+    { text: 'Browser extension with match scores and basic autofill', href: resolve('/features/extension') },
     { text: 'Anonymous employee referrals', href: resolve('/features/referrals') },
   ];
 
@@ -168,15 +152,15 @@
     busy = true;
     error = null;
     try {
-      const { url } = await api.billingCheckout(ultraChosen.id);
-      window.location.href = url;
+      await openCheckout(ultraChosen.id);
     } catch {
       error = 'Checkout is not available right now. Please try again in a moment.';
       busy = false;
     }
   }
 
-  async function buy(price: PublicPrice | null = chosen) {
+  async function buy() {
+    const price = chosen;
     if (!price || busy) return;
     busy = true;
     error = null;
@@ -211,8 +195,7 @@
     }
 
     try {
-      const { url } = await api.billingCheckout(price.id);
-      window.location.href = url;
+      await openCheckout(price.id);
     } catch {
       error = 'Checkout is not available right now. Please try again in a moment.';
       busy = false;
@@ -220,11 +203,7 @@
   }
 </script>
 
-<Seo
-  title="Pricing — freehire"
-  description="For job seekers: search, alerts, tracking, the inbox and agent access over MCP are free; Pro adds CV tailoring, the AI assistant, the extension that fills applications and background auto-apply for $5 a month. For builders: the Jobs API licenses the catalogue for your product at a flat monthly price."
-  canonical={`${origin}/pricing`}
-/>
+<Seo title="Pricing — freehire" {description} canonical={`${origin}/pricing`} />
 
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-12 sm:py-16">
   <header class="flex flex-col items-center gap-3 text-center">
@@ -242,36 +221,7 @@
   <SectionLabel text="For job seekers" class="-mb-6 text-center" />
 
   {#if tabs.length > 1}
-    <div class="flex justify-center">
-      <div
-        class="inline-flex rounded-lg border border-border p-1"
-        role="tablist"
-        aria-label="Billing interval"
-        use:tablist={activeTab?.id}
-      >
-        {#each tabs as t (t.id)}
-          <button
-            type="button"
-            role="tab"
-            id="pricing-tab-{t.id}"
-            aria-selected={activeTab?.id === t.id}
-            aria-controls="pricing-plans"
-            class="rounded-md px-4 py-1.5 text-sm font-medium {activeTab?.id === t.id
-              ? 'bg-secondary text-foreground shadow-xs'
-              : 'text-muted-foreground'}"
-            onclick={() => (interval = t.id)}
-          >
-            {t.label}
-            {#if t.saving > 0}
-              <!-- The saving is the reason to pick this tab, so it gets the accent, not a fade. -->
-              <span class="ml-1 rounded-full bg-brand-muted px-1.5 py-0.5 text-xs font-semibold text-brand-strong"
-                >−{t.saving}%</span
-              >
-            {/if}
-          </button>
-        {/each}
-      </div>
-    </div>
+    <BillingIntervalTabs {tabs} active={activeTab?.id} onSelect={(id) => (interval = id)} panelId="pricing-plans" />
   {/if}
 
   <!-- What a plan includes, each line linking to the page that explains it. -->
@@ -310,7 +260,7 @@
   <div
     id="pricing-plans"
     role={tabs.length > 1 ? 'tabpanel' : undefined}
-    aria-labelledby={tabs.length > 1 ? `pricing-tab-${activeTab?.id}` : undefined}
+    aria-labelledby={tabs.length > 1 ? `pricing-plans-tab-${activeTab?.id}` : undefined}
     class="grid gap-4 sm:grid-cols-2 {ultraChosen ? 'lg:grid-cols-3' : ''}"
   >
     <!-- Free. As tall as its own content (`self-start`): stretched to Pro's height it opened a
@@ -339,18 +289,9 @@
       <div class="flex flex-col gap-1">
         <h2 class="text-lg font-semibold">Pro</h2>
         {#if chosen}
-          {@const next = upcomingCents(chosen)}
-          <p class="text-3xl font-semibold tracking-tight">
-            {#if next}<s class="mr-1 text-xl font-normal text-muted-foreground"
-                >{formatMinorUnits(next, chosen.currency, undefined, { trimWhole: true })}</s
-              >{/if}
-            {money(chosen)}
-            <span class="text-base font-normal text-muted-foreground">/ {per(chosen)}</span>
-          </p>
-          {#if next}
-            <p class="text-sm font-medium text-brand">
-              Price goes up on {PRICE_INCREASE_LABEL}. Subscribe now and keep {money(chosen)}.
-            </p>
+          <PlanPrice price={chosen} {monthly} />
+          {#if chosen.interval === 'quarter'}
+            <p class="text-sm text-muted-foreground">A job search usually takes a few months.</p>
           {/if}
         {:else}
           <p class="text-3xl font-semibold tracking-tight text-muted-foreground">—</p>
@@ -395,24 +336,9 @@
               <p class="text-sm text-destructive">{codeError}</p>
             {/if}
           </div>
-          <button
-            type="button"
-            class={buttonVariants({ variant: 'cta', size: 'lg' })}
-            disabled={busy}
-            onclick={() => buy()}
-          >
+          <button type="button" class={buttonVariants({ variant: 'cta', size: 'lg' })} disabled={busy} onclick={buy}>
             {busy ? 'Opening checkout…' : 'Upgrade to Pro'}
           </button>
-          {#if weekly && onFreePlan}
-            <button
-              type="button"
-              class={buttonVariants({ variant: 'outline', size: 'lg' })}
-              disabled={busy}
-              onclick={() => buy(weekly)}
-            >
-              Just trying it? {money(weekly)} a week, cancel anytime
-            </button>
-          {/if}
         {:else}
           <!-- Signing in first is not a hurdle we invented: the purchase is attached to an
                account, and a payment made before there is one lands on nobody. The dialog
@@ -422,12 +348,6 @@
             class={cn(buttonVariants({ variant: 'cta', size: 'lg' }), 'mt-auto')}
             onclick={promptSignIn}>Sign in to upgrade</button
           >
-          <!-- A guest has no subscription to move, so the trial is safe to show; buying still needs an account. -->
-          {#if weekly}
-            <button type="button" class={buttonVariants({ variant: 'outline', size: 'lg' })} onclick={promptSignIn}>
-              Just trying it? {money(weekly)} a week, cancel anytime
-            </button>
-          {/if}
         {/if}
         {#if error}
           <p class="text-sm text-destructive">{error}</p>
@@ -441,10 +361,7 @@
       <section class="flex flex-col gap-4 rounded-xl border border-border p-6">
         <div class="flex flex-col gap-1">
           <h2 class="text-lg font-semibold">Ultra</h2>
-          <p class="text-3xl font-semibold tracking-tight">
-            {money(ultraChosen)}
-            <span class="text-base font-normal text-muted-foreground">/ {per(ultraChosen)}</span>
-          </p>
+          <PlanPrice price={ultraChosen} monthly={ultraMonthly} />
           <p class="text-sm text-muted-foreground">
             Everything in Pro, and apply to as many jobs as you like, unattended.
           </p>
@@ -471,6 +388,13 @@
     {/if}
   </div>
 
+  <!-- A price gets weighed against the alternatives; the comparison pages do it with sources. -->
+  <p class="-mt-4 text-center text-sm text-muted-foreground">
+    Weighing it against Simplify, Jobright or AIApply? <a href={resolve('/compare')} class="underline"
+      >See how freehire compares</a
+    > on features and price.
+  </p>
+
   {#if plans}
     {#if plans.prices.some((p) => p.tier === 'api' || p.tier === 'api_data')}
       <SectionLabel text="For builders" class="-mb-6 text-center" />
@@ -482,7 +406,12 @@
        to is the question people actually hesitate on. -->
   <p class="text-center text-sm text-muted-foreground">
     Cancel any time — you keep your plan until the end of the period you have paid for. Nothing you have created is ever
-    withdrawn when a plan lapses. Not what you expected? Email us within 14 days and we'll refund it, no questions
-    asked.
+    withdrawn when a plan lapses. Bought on the web and not what you expected? Email us within 14 days and we'll refund
+    it, no questions asked.
+  </p>
+  <p class="text-center text-sm text-muted-foreground">
+    Pro in the iPhone app is sold through the App Store at its own price, which the App Store shows in your currency
+    before you buy. The prices on this page are for the web. App Store subscriptions are managed and refunded through
+    Apple.
   </p>
 </div>

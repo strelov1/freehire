@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,8 +37,8 @@ func parseProbeJobIDs(raw string) ([]int64, error) {
 		if !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
-		if len(ids) > 500 {
-			return nil, fmt.Errorf("job-ids supports at most 500 distinct IDs")
+		if len(ids) > maxProbeJobIDs {
+			return nil, fmt.Errorf("job-ids supports at most %d distinct IDs", maxProbeJobIDs)
 		}
 	}
 	return ids, nil
@@ -76,4 +77,21 @@ func selectProbeCandidates(ctx context.Context, q candidateQueries, scope probeS
 		}
 	}
 	return orphans, stale, nil
+}
+
+// maxProbeJobIDs is the most IDs one targeted run takes.
+const maxProbeJobIDs = 500
+
+// requestedMax is how many queued probes one -requested run claims: LIVENESS_REQUESTED_MAX,
+// default and ceiling maxProbeJobIDs (the targeted path's own limit).
+func requestedMax() int32 {
+	return parseRequestedMax(os.Getenv("LIVENESS_REQUESTED_MAX"))
+}
+
+func parseRequestedMax(raw string) int32 {
+	n, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 32)
+	if err != nil || n <= 0 || n > maxProbeJobIDs {
+		return maxProbeJobIDs
+	}
+	return int32(n)
 }

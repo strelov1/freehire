@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"golang.org/x/net/html"
+
+	"github.com/strelov1/freehire/internal/platform/json"
 )
 
 //go:embed testdata/hellowork
@@ -413,6 +415,49 @@ func TestHelloWorkRegistryPacesEachAttemptAndStopsRedirects(t *testing.T) {
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK || attempts.Load() != before+1 {
 		t.Error("shared client must still follow redirects")
+	}
+}
+
+// On the Scrapling tier too, a redirect must not lead to a query string.
+func TestHelloWorkFollowsNoRedirectOnTheTier(t *testing.T) {
+	scraplingEnv(t)
+	registry := map[string]Source{"hellowork": NewHelloWork(nil)}
+	if err := ApplyScraplingEgress(registry); err != nil {
+		t.Fatal(err)
+	}
+	s := registry["hellowork"].(hellowork)
+	const landing = "https://www.hellowork.com/fr-fr/emploi/domaine_informatique.html"
+	var asked []string
+	s.http.(*Client).httpClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		asked = append(asked, r.URL.String())
+		return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {landing + "?p=2"}}, Body: http.NoBody, Request: r}, nil
+	})
+	if _, _, err := s.page(t.Context(), landing); err == nil || !slices.Equal(asked, []string{landing}) {
+		t.Errorf("asked for %v, err = %v; want the landing page alone and its redirect refused", asked, err)
+	}
+}
+
+// HelloWork refuses a posting page to a request without a Referer, and the fetch service adds none.
+func TestHelloWorkNamesItsOwnHomePageAsRefererOnTheTier(t *testing.T) {
+	var asked struct{ Headers map[string]string }
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&asked); err != nil {
+			t.Error(err)
+		}
+		_, _ = w.Write([]byte(`{"status":200}`))
+	}))
+	defer service.Close()
+	scraplingEnv(t)
+	t.Setenv("SCRAPLING_FETCH_URL", service.URL)
+	registry := map[string]Source{"hellowork": NewHelloWork(nil)}
+	if err := ApplyScraplingEgress(registry); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := registry["hellowork"].(hellowork).page(t.Context(), fmt.Sprintf(helloworkPostingURL, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if got := asked.Headers["Referer"]; got != helloworkHome {
+		t.Errorf("Referer = %q, want %q", got, helloworkHome)
 	}
 }
 

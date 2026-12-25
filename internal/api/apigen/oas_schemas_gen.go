@@ -1704,6 +1704,22 @@ func (s *AuthPasswordResetResult) SetReset(val bool) {
 	s.Reset = val
 }
 
+// Ref: #/components/schemas/AuthSignInCodeRequest
+type AuthSignInCodeRequest struct {
+	// The address to mail the sign-in code to. (e.g. `me@example.com`).
+	Email OptString `json:"email"`
+}
+
+// GetEmail returns the value of Email.
+func (s *AuthSignInCodeRequest) GetEmail() OptString {
+	return s.Email
+}
+
+// SetEmail sets the value of Email.
+func (s *AuthSignInCodeRequest) SetEmail(val OptString) {
+	s.Email = val
+}
+
 // The account as the SPA and the CLI read it.
 // Ref: #/components/schemas/AuthUser
 type AuthUser struct {
@@ -2894,6 +2910,50 @@ func (s *BillingCheckout) SetDiscountSource(val string) {
 	s.DiscountSource = val
 }
 
+// What to buy, and the page the purchase was started on.
+// Ref: #/components/schemas/BillingCheckoutRequest
+type BillingCheckoutRequest struct {
+	// A price ID from `GET /api/v1/plans`. Omitted: the default Pro price.
+	Price OptString `json:"price"`
+	// The site path the checkout was opened on, e.g. `/pricing`. Stored on the checkout session for
+	// attribution when it is 1–200 characters of `A-Z a-z 0-9 / _ . : -`; any other value is omitted and
+	// the checkout still succeeds.
+	Source OptString `json:"source"`
+	// The site path visited before `source`, or the referring host. Same rule as `source`: stored when it
+	// is 1–200 characters of `A-Z a-z 0-9 / _ . : -`, otherwise omitted without failing the checkout.
+	From OptString `json:"from"`
+}
+
+// GetPrice returns the value of Price.
+func (s *BillingCheckoutRequest) GetPrice() OptString {
+	return s.Price
+}
+
+// GetSource returns the value of Source.
+func (s *BillingCheckoutRequest) GetSource() OptString {
+	return s.Source
+}
+
+// GetFrom returns the value of From.
+func (s *BillingCheckoutRequest) GetFrom() OptString {
+	return s.From
+}
+
+// SetPrice sets the value of Price.
+func (s *BillingCheckoutRequest) SetPrice(val OptString) {
+	s.Price = val
+}
+
+// SetSource sets the value of Source.
+func (s *BillingCheckoutRequest) SetSource(val OptString) {
+	s.Source = val
+}
+
+// SetFrom sets the value of From.
+func (s *BillingCheckoutRequest) SetFrom(val OptString) {
+	s.From = val
+}
+
 // Ref: #/components/schemas/BillingInvoice
 type BillingInvoice struct {
 	ID   string    `json:"id"`
@@ -3318,6 +3378,22 @@ func (s *BookingLinkBooking) SetStartsAt(val time.Time) {
 // SetEndsAt sets the value of EndsAt.
 func (s *BookingLinkBooking) SetEndsAt(val time.Time) {
 	s.EndsAt = val
+}
+
+// Ref: #/components/schemas/BookingLinkCancelBody
+type BookingLinkCancelBody struct {
+	// The manage token the confirmation email's cancellation link carries.
+	ManageToken string `json:"manage_token"`
+}
+
+// GetManageToken returns the value of ManageToken.
+func (s *BookingLinkCancelBody) GetManageToken() string {
+	return s.ManageToken
+}
+
+// SetManageToken sets the value of ManageToken.
+func (s *BookingLinkCancelBody) SetManageToken(val string) {
+	s.ManageToken = val
 }
 
 // Ref: #/components/schemas/BookingLinkEnableBody
@@ -5306,6 +5382,36 @@ func (s *BuddyUnreactOK) SetData(val BuddyReactions) {
 
 // CancelAssistantTurnNoContent is response for CancelAssistantTurn operation.
 type CancelAssistantTurnNoContent struct{}
+
+// A single item: `{"data": ...}`.
+type CancelBookingLinkBookingOK struct {
+	Data BookingLinkBooking `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *CancelBookingLinkBookingOK) GetData() BookingLinkBooking {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *CancelBookingLinkBookingOK) SetData(val BookingLinkBooking) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
+type CancelBookingLinkInterviewOK struct {
+	Data BookingLinkBooking `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *CancelBookingLinkInterviewOK) GetData() BookingLinkBooking {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *CancelBookingLinkInterviewOK) SetData(val BookingLinkBooking) {
+	s.Data = val
+}
 
 // A single item: `{"data": ...}`.
 type CancelSessionOK struct {
@@ -7898,6 +8004,21 @@ func (s *CreateAssistantSessionOK) SetData(val AssistantSession) {
 func (*CreateAssistantSessionOK) createAssistantSessionRes() {}
 
 // A single item: `{"data": ...}`.
+type CreateBillingCheckoutOK struct {
+	Data BillingCheckout `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *CreateBillingCheckoutOK) GetData() BillingCheckout {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *CreateBillingCheckoutOK) SetData(val BillingCheckout) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
 type CreateCVCreated struct {
 	Data CvRecord `json:"data"`
 }
@@ -7970,6 +8091,47 @@ func (s *CreateJobCreated) GetData() jx.Raw {
 // SetData sets the value of Data.
 func (s *CreateJobCreated) SetData(val jx.Raw) {
 	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
+type CreateJobRemovalOK struct {
+	Data JobRemovalCheckout `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *CreateJobRemovalOK) GetData() JobRemovalCheckout {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *CreateJobRemovalOK) SetData(val JobRemovalCheckout) {
+	s.Data = val
+}
+
+// CreateJobRemovalOKHeaders wraps CreateJobRemovalOK with response headers.
+type CreateJobRemovalOKHeaders struct {
+	CacheControl string
+	Response     CreateJobRemovalOK
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *CreateJobRemovalOKHeaders) GetCacheControl() string {
+	return s.CacheControl
+}
+
+// GetResponse returns the value of Response.
+func (s *CreateJobRemovalOKHeaders) GetResponse() CreateJobRemovalOK {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *CreateJobRemovalOKHeaders) SetCacheControl(val string) {
+	s.CacheControl = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CreateJobRemovalOKHeaders) SetResponse(val CreateJobRemovalOK) {
+	s.Response = val
 }
 
 // A single item: `{"data": ...}`.
@@ -12715,6 +12877,21 @@ func (s *EngagementStatsOK) SetData(val Engagement) {
 }
 
 // A single item: `{"data": ...}`.
+type EventSitemapOK struct {
+	Data []TechEventSitemapEntry `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *EventSitemapOK) GetData() []TechEventSitemapEntry {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *EventSitemapOK) SetData(val []TechEventSitemapEntry) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
 type ExcludeCompanyOK struct {
 	Data Profile `json:"data"`
 }
@@ -13146,6 +13323,21 @@ func (s *ExperienceProvenance) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// A single item: `{"data": ...}`.
+type ExportProfileOK struct {
+	Data jx.Raw `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ExportProfileOK) GetData() jx.Raw {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ExportProfileOK) SetData(val jx.Raw) {
+	s.Data = val
 }
 
 // Ref: #/components/schemas/FacetRange
@@ -13690,21 +13882,6 @@ func (s *GetAvailabilityOK) SetData(val AvailabilityOut) {
 }
 
 // A single item: `{"data": ...}`.
-type GetBillingCheckoutOK struct {
-	Data BillingCheckout `json:"data"`
-}
-
-// GetData returns the value of Data.
-func (s *GetBillingCheckoutOK) GetData() BillingCheckout {
-	return s.Data
-}
-
-// SetData sets the value of Data.
-func (s *GetBillingCheckoutOK) SetData(val BillingCheckout) {
-	s.Data = val
-}
-
-// A single item: `{"data": ...}`.
 type GetBillingManageOK struct {
 	Data BillingUrl `json:"data"`
 }
@@ -14048,6 +14225,21 @@ func (s *GetEmployerVacancyOutboundClicksOK) GetData() EmployerOutboundClicks {
 
 // SetData sets the value of Data.
 func (s *GetEmployerVacancyOutboundClicksOK) SetData(val EmployerOutboundClicks) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
+type GetEventOK struct {
+	Data TechEvent `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *GetEventOK) GetData() TechEvent {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *GetEventOK) SetData(val TechEvent) {
 	s.Data = val
 }
 
@@ -15069,6 +15261,21 @@ func (s *IgnoredParam) SetParam(val string) {
 // SetDidYouMean sets the value of DidYouMean.
 func (s *IgnoredParam) SetDidYouMean(val OptString) {
 	s.DidYouMean = val
+}
+
+// A single item: `{"data": ...}`.
+type ImportProfileOK struct {
+	Data jx.Raw `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ImportProfileOK) GetData() jx.Raw {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ImportProfileOK) SetData(val jx.Raw) {
+	s.Data = val
 }
 
 // A single item: `{"data": ...}`.
@@ -16613,8 +16820,12 @@ func (s *JobChangesPage) SetMeta(val JobChangesMeta) {
 
 // Ref: #/components/schemas/JobCopiesMeta
 type JobCopiesMeta struct {
-	// The whole closure's open size, even when the list is a capped page.
+	// The whole closure's open size, even when the list is a capped page. A lower bound when
+	// `total_capped` is true.
 	Total int64 `json:"total"`
+	// Present and true when the group is larger than the 1000 openings this endpoint reads: `total` then
+	// means "at least this many", and paging ends at it.
+	TotalCapped OptBool `json:"total_capped"`
 }
 
 // GetTotal returns the value of Total.
@@ -16622,9 +16833,19 @@ func (s *JobCopiesMeta) GetTotal() int64 {
 	return s.Total
 }
 
+// GetTotalCapped returns the value of TotalCapped.
+func (s *JobCopiesMeta) GetTotalCapped() OptBool {
+	return s.TotalCapped
+}
+
 // SetTotal sets the value of Total.
 func (s *JobCopiesMeta) SetTotal(val int64) {
 	s.Total = val
+}
+
+// SetTotalCapped sets the value of TotalCapped.
+func (s *JobCopiesMeta) SetTotalCapped(val OptBool) {
+	s.TotalCapped = val
 }
 
 // Ref: #/components/schemas/JobCopiesPage
@@ -17063,6 +17284,84 @@ func (s *JobFoundPosting) GetPublicSlug() string {
 // SetPublicSlug sets the value of PublicSlug.
 func (s *JobFoundPosting) SetPublicSlug(val string) {
 	s.PublicSlug = val
+}
+
+// Ref: #/components/schemas/JobRemovalCheckout
+type JobRemovalCheckout struct {
+	// Stripe Checkout page to send the browser to.
+	URL string `json:"url"`
+	// The posting it removes, so the page can name it.
+	JobSlug    string `json:"job_slug"`
+	JobTitle   string `json:"job_title"`
+	JobCompany string `json:"job_company"`
+	// What the removal costs, in USD cents.
+	PriceCents int64 `json:"price_cents"`
+}
+
+// GetURL returns the value of URL.
+func (s *JobRemovalCheckout) GetURL() string {
+	return s.URL
+}
+
+// GetJobSlug returns the value of JobSlug.
+func (s *JobRemovalCheckout) GetJobSlug() string {
+	return s.JobSlug
+}
+
+// GetJobTitle returns the value of JobTitle.
+func (s *JobRemovalCheckout) GetJobTitle() string {
+	return s.JobTitle
+}
+
+// GetJobCompany returns the value of JobCompany.
+func (s *JobRemovalCheckout) GetJobCompany() string {
+	return s.JobCompany
+}
+
+// GetPriceCents returns the value of PriceCents.
+func (s *JobRemovalCheckout) GetPriceCents() int64 {
+	return s.PriceCents
+}
+
+// SetURL sets the value of URL.
+func (s *JobRemovalCheckout) SetURL(val string) {
+	s.URL = val
+}
+
+// SetJobSlug sets the value of JobSlug.
+func (s *JobRemovalCheckout) SetJobSlug(val string) {
+	s.JobSlug = val
+}
+
+// SetJobTitle sets the value of JobTitle.
+func (s *JobRemovalCheckout) SetJobTitle(val string) {
+	s.JobTitle = val
+}
+
+// SetJobCompany sets the value of JobCompany.
+func (s *JobRemovalCheckout) SetJobCompany(val string) {
+	s.JobCompany = val
+}
+
+// SetPriceCents sets the value of PriceCents.
+func (s *JobRemovalCheckout) SetPriceCents(val int64) {
+	s.PriceCents = val
+}
+
+// Ref: #/components/schemas/JobRemovalRequest
+type JobRemovalRequest struct {
+	// The posting's freehire URL (`https://freehire.me/jobs/<slug>`) or its slug.
+	Job string `json:"job"`
+}
+
+// GetJob returns the value of Job.
+func (s *JobRemovalRequest) GetJob() string {
+	return s.Job
+}
+
+// SetJob sets the value of Job.
+func (s *JobRemovalRequest) SetJob(val string) {
+	s.Job = val
 }
 
 // Ref: #/components/schemas/JobReport
@@ -17912,6 +18211,32 @@ func (s *ListEmployerVacanciesOK) GetData() []jx.Raw {
 // SetData sets the value of Data.
 func (s *ListEmployerVacanciesOK) SetData(val []jx.Raw) {
 	s.Data = val
+}
+
+// A list: `{"data": [...], "meta": {...}}`.
+type ListEventsOK struct {
+	Data []TechEvent `json:"data"`
+	Meta ListMeta    `json:"meta"`
+}
+
+// GetData returns the value of Data.
+func (s *ListEventsOK) GetData() []TechEvent {
+	return s.Data
+}
+
+// GetMeta returns the value of Meta.
+func (s *ListEventsOK) GetMeta() ListMeta {
+	return s.Meta
+}
+
+// SetData sets the value of Data.
+func (s *ListEventsOK) SetData(val []TechEvent) {
+	s.Data = val
+}
+
+// SetMeta sets the value of Meta.
+func (s *ListEventsOK) SetMeta(val ListMeta) {
+	s.Meta = val
 }
 
 // A single item: `{"data": ...}`.
@@ -18771,6 +19096,9 @@ func (s *MarkEmployerApplicationRepliesReadOK) GetData() EmployerApplicationRepl
 func (s *MarkEmployerApplicationRepliesReadOK) SetData(val EmployerApplicationReplyReadState) {
 	s.Data = val
 }
+
+// MarkJobViewedNoContent is response for MarkJobViewed operation.
+type MarkJobViewedNoContent struct{}
 
 // MarkNotificationReadNoContent is response for MarkNotificationRead operation.
 type MarkNotificationReadNoContent struct{}
@@ -21680,6 +22008,7 @@ const (
 	NotificationKindBuddyReaction            NotificationKind = "buddy_reaction"
 	NotificationKindBuddyMessage             NotificationKind = "buddy_message"
 	NotificationKindBuddyInvitation          NotificationKind = "buddy_invitation"
+	NotificationKindBookingLinkCancelled     NotificationKind = "booking_link_cancelled"
 )
 
 // AllValues returns all NotificationKind values.
@@ -21702,6 +22031,7 @@ func (NotificationKind) AllValues() []NotificationKind {
 		NotificationKindBuddyReaction,
 		NotificationKindBuddyMessage,
 		NotificationKindBuddyInvitation,
+		NotificationKindBookingLinkCancelled,
 	}
 }
 
@@ -21741,6 +22071,8 @@ func (s NotificationKind) MarshalText() ([]byte, error) {
 	case NotificationKindBuddyMessage:
 		return []byte(s), nil
 	case NotificationKindBuddyInvitation:
+		return []byte(s), nil
+	case NotificationKindBookingLinkCancelled:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -21800,6 +22132,9 @@ func (s *NotificationKind) UnmarshalText(data []byte) error {
 		return nil
 	case NotificationKindBuddyInvitation:
 		*s = NotificationKindBuddyInvitation
+		return nil
+	case NotificationKindBookingLinkCancelled:
+		*s = NotificationKindBookingLinkCancelled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -25237,6 +25572,10 @@ type Profile struct {
 	ExcludedSources   []string `json:"excluded_sources"`
 	JobLanguages      []string `json:"job_languages"`
 	ExcludedCompanies []string `json:"excluded_companies"`
+	// Exact job titles the caller follows (max 5). When set they narrow the match feed and the profile
+	// alert to postings with one of these titles, whatever their specialization. Written only by
+	// `PUT /me/profile/titles`.
+	Titles []string `json:"titles"`
 	// What the caller asserted, shaped like LocationPreferences, sent exactly as stored; null when they
 	// set none.
 	LocationPreferences jx.Raw `json:"location_preferences"`
@@ -25282,6 +25621,11 @@ func (s *Profile) GetJobLanguages() []string {
 // GetExcludedCompanies returns the value of ExcludedCompanies.
 func (s *Profile) GetExcludedCompanies() []string {
 	return s.ExcludedCompanies
+}
+
+// GetTitles returns the value of Titles.
+func (s *Profile) GetTitles() []string {
+	return s.Titles
 }
 
 // GetLocationPreferences returns the value of LocationPreferences.
@@ -25344,6 +25688,11 @@ func (s *Profile) SetExcludedCompanies(val []string) {
 	s.ExcludedCompanies = val
 }
 
+// SetTitles sets the value of Titles.
+func (s *Profile) SetTitles(val []string) {
+	s.Titles = val
+}
+
 // SetLocationPreferences sets the value of LocationPreferences.
 func (s *Profile) SetLocationPreferences(val jx.Raw) {
 	s.LocationPreferences = val
@@ -25367,6 +25716,23 @@ func (s *Profile) SetCreatedAt(val NilDateTime) {
 // SetUpdatedAt sets the value of UpdatedAt.
 func (s *Profile) SetUpdatedAt(val NilDateTime) {
 	s.UpdatedAt = val
+}
+
+// The exact job titles to follow.
+// Ref: #/components/schemas/ProfileTitlesUpdate
+type ProfileTitlesUpdate struct {
+	// Up to 5 job titles as postings name them; `[]` clears them. (e.g. `["Product Owner"]`).
+	Titles []string `json:"titles"`
+}
+
+// GetTitles returns the value of Titles.
+func (s *ProfileTitlesUpdate) GetTitles() []string {
+	return s.Titles
+}
+
+// SetTitles sets the value of Titles.
+func (s *ProfileTitlesUpdate) SetTitles(val []string) {
+	s.Titles = val
 }
 
 // The profile as saved.
@@ -25868,6 +26234,21 @@ func (s *PutProfileOK) SetMeta(val OptIgnoredFieldsMeta) {
 }
 
 // A single item: `{"data": ...}`.
+type PutProfileTitlesOK struct {
+	Data Profile `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *PutProfileTitlesOK) GetData() Profile {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *PutProfileTitlesOK) SetData(val Profile) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
 type PutResumeContactsOK struct {
 	Data jx.Raw `json:"data"`
 }
@@ -25897,6 +26278,21 @@ func (s *ReactivateMentorProfileOK) GetData() MentorshipOwnMentor {
 
 // SetData sets the value of Data.
 func (s *ReactivateMentorProfileOK) SetData(val MentorshipOwnMentor) {
+	s.Data = val
+}
+
+// A single item: `{"data": ...}`.
+type ReadTitleOK struct {
+	Data TitleReading `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ReadTitleOK) GetData() TitleReading {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ReadTitleOK) SetData(val TitleReading) {
 	s.Data = val
 }
 
@@ -27255,6 +27651,9 @@ type RequestEmailChangeAccepted struct{}
 
 // RequestEmailVerificationAccepted is response for RequestEmailVerification operation.
 type RequestEmailVerificationAccepted struct{}
+
+// RequestSignInCodeAccepted is response for RequestSignInCode operation.
+type RequestSignInCodeAccepted struct{}
 
 // A single item: `{"data": ...}`.
 type ReseedBaseCVOK struct {
@@ -28873,7 +29272,10 @@ type ScheduledInterview struct {
 	Title   OptString   `json:"title"`
 	JoinURL OptString   `json:"join_url"`
 	// Suggested, confirmed or cancelled. A cancelled meeting is served.
-	Status      string    `json:"status"`
+	Status string `json:"status"`
+	// Calendar_google, booking_link or another source. Only a booking_link meeting can be cancelled from
+	// here.
+	Source      OptString `json:"source"`
 	CompanySlug string    `json:"company_slug"`
 	RoleTitle   OptString `json:"role_title"`
 	JobSlug     OptString `json:"job_slug"`
@@ -28912,6 +29314,11 @@ func (s *ScheduledInterview) GetJoinURL() OptString {
 // GetStatus returns the value of Status.
 func (s *ScheduledInterview) GetStatus() string {
 	return s.Status
+}
+
+// GetSource returns the value of Source.
+func (s *ScheduledInterview) GetSource() OptString {
+	return s.Source
 }
 
 // GetCompanySlug returns the value of CompanySlug.
@@ -28962,6 +29369,11 @@ func (s *ScheduledInterview) SetJoinURL(val OptString) {
 // SetStatus sets the value of Status.
 func (s *ScheduledInterview) SetStatus(val string) {
 	s.Status = val
+}
+
+// SetSource sets the value of Source.
+func (s *ScheduledInterview) SetSource(val OptString) {
+	s.Source = val
 }
 
 // SetCompanySlug sets the value of CompanySlug.
@@ -32405,6 +32817,296 @@ func (s *TalentRole) SetStack(val []string) {
 	s.Stack = val
 }
 
+// A tech event: a hackathon, conference, CTF, programming contest or competition.
+// Ref: #/components/schemas/TechEvent
+type TechEvent struct {
+	// Stable URL key of the event page (`/events/{slug}`).
+	Slug string `json:"slug"`
+	// `hackathon`, `conference`, `ctf`, `contest` or `competition`.
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+	// The event's own page, where one registers.
+	URL string `json:"url"`
+	// Platform it was crawled from (`devpost`, `mlh`, `confstech`, …).
+	Source string `json:"source"`
+	// Plain-text summary, at most a few hundred characters. Absent when the source has none.
+	Summary   OptString `json:"summary"`
+	Organizer OptString `json:"organizer"`
+	ImageURL  OptString `json:"image_url"`
+	StartsAt  time.Time `json:"starts_at"`
+	// Null when the source gives no end.
+	EndsAt NilDateTime `json:"ends_at"`
+	// `online`, `in_person` or `hybrid`.
+	Format string `json:"format"`
+	// The venue as the source words it.
+	Location OptString `json:"location"`
+	City     OptString `json:"city"`
+	// Lowercase ISO alpha-2, absent when unknown or online.
+	Country OptString `json:"country"`
+	// Last moment to register or submit, when the source says.
+	RegistrationEndsAt NilDateTime `json:"registration_ends_at"`
+	// Where to submit a talk (conferences).
+	CfpURL OptString `json:"cfp_url"`
+	// When the call for papers closes.
+	CfpEndsAt NilDateTime `json:"cfp_ends_at"`
+	// The prize pool as the source words it (`$120,000`).
+	Prize OptString `json:"prize"`
+	// The prize pool in US dollars, when it is stated in dollars.
+	PrizeUsd NilInt64 `json:"prize_usd"`
+	Themes   []string `json:"themes"`
+	// Registered participants, when the source counts them.
+	Participants NilInt64 `json:"participants"`
+	// Set once the event is over or was withdrawn; its page still answers.
+	ClosedAt NilDateTime `json:"closed_at"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *TechEvent) GetSlug() string {
+	return s.Slug
+}
+
+// GetKind returns the value of Kind.
+func (s *TechEvent) GetKind() string {
+	return s.Kind
+}
+
+// GetTitle returns the value of Title.
+func (s *TechEvent) GetTitle() string {
+	return s.Title
+}
+
+// GetURL returns the value of URL.
+func (s *TechEvent) GetURL() string {
+	return s.URL
+}
+
+// GetSource returns the value of Source.
+func (s *TechEvent) GetSource() string {
+	return s.Source
+}
+
+// GetSummary returns the value of Summary.
+func (s *TechEvent) GetSummary() OptString {
+	return s.Summary
+}
+
+// GetOrganizer returns the value of Organizer.
+func (s *TechEvent) GetOrganizer() OptString {
+	return s.Organizer
+}
+
+// GetImageURL returns the value of ImageURL.
+func (s *TechEvent) GetImageURL() OptString {
+	return s.ImageURL
+}
+
+// GetStartsAt returns the value of StartsAt.
+func (s *TechEvent) GetStartsAt() time.Time {
+	return s.StartsAt
+}
+
+// GetEndsAt returns the value of EndsAt.
+func (s *TechEvent) GetEndsAt() NilDateTime {
+	return s.EndsAt
+}
+
+// GetFormat returns the value of Format.
+func (s *TechEvent) GetFormat() string {
+	return s.Format
+}
+
+// GetLocation returns the value of Location.
+func (s *TechEvent) GetLocation() OptString {
+	return s.Location
+}
+
+// GetCity returns the value of City.
+func (s *TechEvent) GetCity() OptString {
+	return s.City
+}
+
+// GetCountry returns the value of Country.
+func (s *TechEvent) GetCountry() OptString {
+	return s.Country
+}
+
+// GetRegistrationEndsAt returns the value of RegistrationEndsAt.
+func (s *TechEvent) GetRegistrationEndsAt() NilDateTime {
+	return s.RegistrationEndsAt
+}
+
+// GetCfpURL returns the value of CfpURL.
+func (s *TechEvent) GetCfpURL() OptString {
+	return s.CfpURL
+}
+
+// GetCfpEndsAt returns the value of CfpEndsAt.
+func (s *TechEvent) GetCfpEndsAt() NilDateTime {
+	return s.CfpEndsAt
+}
+
+// GetPrize returns the value of Prize.
+func (s *TechEvent) GetPrize() OptString {
+	return s.Prize
+}
+
+// GetPrizeUsd returns the value of PrizeUsd.
+func (s *TechEvent) GetPrizeUsd() NilInt64 {
+	return s.PrizeUsd
+}
+
+// GetThemes returns the value of Themes.
+func (s *TechEvent) GetThemes() []string {
+	return s.Themes
+}
+
+// GetParticipants returns the value of Participants.
+func (s *TechEvent) GetParticipants() NilInt64 {
+	return s.Participants
+}
+
+// GetClosedAt returns the value of ClosedAt.
+func (s *TechEvent) GetClosedAt() NilDateTime {
+	return s.ClosedAt
+}
+
+// SetSlug sets the value of Slug.
+func (s *TechEvent) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetKind sets the value of Kind.
+func (s *TechEvent) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetTitle sets the value of Title.
+func (s *TechEvent) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetURL sets the value of URL.
+func (s *TechEvent) SetURL(val string) {
+	s.URL = val
+}
+
+// SetSource sets the value of Source.
+func (s *TechEvent) SetSource(val string) {
+	s.Source = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *TechEvent) SetSummary(val OptString) {
+	s.Summary = val
+}
+
+// SetOrganizer sets the value of Organizer.
+func (s *TechEvent) SetOrganizer(val OptString) {
+	s.Organizer = val
+}
+
+// SetImageURL sets the value of ImageURL.
+func (s *TechEvent) SetImageURL(val OptString) {
+	s.ImageURL = val
+}
+
+// SetStartsAt sets the value of StartsAt.
+func (s *TechEvent) SetStartsAt(val time.Time) {
+	s.StartsAt = val
+}
+
+// SetEndsAt sets the value of EndsAt.
+func (s *TechEvent) SetEndsAt(val NilDateTime) {
+	s.EndsAt = val
+}
+
+// SetFormat sets the value of Format.
+func (s *TechEvent) SetFormat(val string) {
+	s.Format = val
+}
+
+// SetLocation sets the value of Location.
+func (s *TechEvent) SetLocation(val OptString) {
+	s.Location = val
+}
+
+// SetCity sets the value of City.
+func (s *TechEvent) SetCity(val OptString) {
+	s.City = val
+}
+
+// SetCountry sets the value of Country.
+func (s *TechEvent) SetCountry(val OptString) {
+	s.Country = val
+}
+
+// SetRegistrationEndsAt sets the value of RegistrationEndsAt.
+func (s *TechEvent) SetRegistrationEndsAt(val NilDateTime) {
+	s.RegistrationEndsAt = val
+}
+
+// SetCfpURL sets the value of CfpURL.
+func (s *TechEvent) SetCfpURL(val OptString) {
+	s.CfpURL = val
+}
+
+// SetCfpEndsAt sets the value of CfpEndsAt.
+func (s *TechEvent) SetCfpEndsAt(val NilDateTime) {
+	s.CfpEndsAt = val
+}
+
+// SetPrize sets the value of Prize.
+func (s *TechEvent) SetPrize(val OptString) {
+	s.Prize = val
+}
+
+// SetPrizeUsd sets the value of PrizeUsd.
+func (s *TechEvent) SetPrizeUsd(val NilInt64) {
+	s.PrizeUsd = val
+}
+
+// SetThemes sets the value of Themes.
+func (s *TechEvent) SetThemes(val []string) {
+	s.Themes = val
+}
+
+// SetParticipants sets the value of Participants.
+func (s *TechEvent) SetParticipants(val NilInt64) {
+	s.Participants = val
+}
+
+// SetClosedAt sets the value of ClosedAt.
+func (s *TechEvent) SetClosedAt(val NilDateTime) {
+	s.ClosedAt = val
+}
+
+// One event page in the sitemap.
+// Ref: #/components/schemas/TechEventSitemapEntry
+type TechEventSitemapEntry struct {
+	Slug    string    `json:"slug"`
+	Lastmod time.Time `json:"lastmod"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *TechEventSitemapEntry) GetSlug() string {
+	return s.Slug
+}
+
+// GetLastmod returns the value of Lastmod.
+func (s *TechEventSitemapEntry) GetLastmod() time.Time {
+	return s.Lastmod
+}
+
+// SetSlug sets the value of Slug.
+func (s *TechEventSitemapEntry) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetLastmod sets the value of Lastmod.
+func (s *TechEventSitemapEntry) SetLastmod(val time.Time) {
+	s.Lastmod = val
+}
+
 // TestChangeWebhookNoContent is response for TestChangeWebhook operation.
 type TestChangeWebhookNoContent struct{}
 
@@ -32991,6 +33693,35 @@ func (s *TimelineMeta) SetTo(val time.Time) {
 // SetCount sets the value of Count.
 func (s *TimelineMeta) SetCount(val int64) {
 	s.Count = val
+}
+
+// How the title dictionary reads a job title: the values postings with that title are filed under.
+// Ref: #/components/schemas/TitleReading
+type TitleReading struct {
+	// The specialization, as a `category` filter value. Absent when the title names none.
+	Category OptString `json:"category"`
+	// The level the title states, as a `seniority` filter value. Absent when it states none.
+	Seniority OptString `json:"seniority"`
+}
+
+// GetCategory returns the value of Category.
+func (s *TitleReading) GetCategory() OptString {
+	return s.Category
+}
+
+// GetSeniority returns the value of Seniority.
+func (s *TitleReading) GetSeniority() OptString {
+	return s.Seniority
+}
+
+// SetCategory sets the value of Category.
+func (s *TitleReading) SetCategory(val OptString) {
+	s.Category = val
+}
+
+// SetSeniority sets the value of Seniority.
+func (s *TitleReading) SetSeniority(val OptString) {
+	s.Seniority = val
 }
 
 // Ref: #/components/schemas/ToolJob

@@ -1,6 +1,10 @@
 package skilltag
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
+)
 
 // nonCorroboratingPhrases are the phrase canonicals that tag on their own but do NOT vouch for
 // the gated single-word canonicals in ambiguousWords. Every other phrase match is strong, and a
@@ -21,6 +25,8 @@ var nonCorroboratingPhrases = func() map[string]bool {
 		"structured-cabling":    true,
 		// A design discipline: "AI-powered digital product design" is no AI requirement.
 		"product-design": true,
+		// A duty of every coordinating role: "stakeholder engagement as we bring in AI" is no AI requirement.
+		"stakeholder-management": true,
 
 		// An electrician installs "sieci komputerowe" too.
 		"networking":                     true,
@@ -31,6 +37,7 @@ var nonCorroboratingPhrases = func() map[string]bool {
 		"demand-generation":              true,
 		"lifecycle-marketing":            true,
 		"marketing-automation":           true,
+		"workflow-automation":            true,
 		"generative-engine-optimization": true,
 		"content-marketing":              true,
 		"email-marketing":                true,
@@ -96,6 +103,7 @@ var nonCorroboratingPhrases = func() map[string]bool {
 		// German market: a clerk's tools named in a requirement clause ("SAP-Kenntnisse", "Erfahrung mit
 		// DATEV"), so the tool tags and does not vouch.
 		"sap":      true,
+		"sap-ecc":  true,
 		"sap-fico": true,
 		"datev":    true,
 		"erp":      true,
@@ -144,7 +152,7 @@ var nonCorroboratingPhrases = func() map[string]bool {
 	// Not covered, because neither is a phrase: the EHS platforms (Enablon, Cority are products you
 	// administer, like "Ahrefs") and the word aliases osha/epa/nfpa/rcra/hazop, where a regulator's
 	// name is not English prose. Both stay corroborating.
-	for _, p := range slices.Concat(occupationalSafetyPhraseAliases, industrialMaintenancePhraseAliases, procurementPhraseAliases, languageWorkPhraseAliases) {
+	for _, p := range slices.Concat(occupationalSafetyPhraseAliases, industrialMaintenancePhraseAliases, procurementPhraseAliases, languageWorkPhraseAliases, peopleDevelopmentPhraseAliases, requestedOccupationalPhraseAliases) {
 		out[p.canonical] = true
 	}
 	return out
@@ -166,6 +174,10 @@ var sharedAcronyms = map[string]string{
 	"UAT": "user-acceptance-testing", "KYC": "kyc", "GMP": "gmp", "cGMP": "gmp",
 	"QMS": "quality-management-system", "CAPA": "corrective-action",
 	"RFQ": "rfx", "RFQs": "rfx", "RFP": "rfx", "RFPs": "rfx", "RFx": "rfx",
+	// Objectives and key results, and the ADDIE model of instructional design. Lowercase "okr"
+	// is the Czech and Slovak abbreviation of a district ("okr. Praha-východ"), "addie" a name.
+	"OKR": "okrs", "OKRs": "okrs", "ADDIE": "instructional-design",
+	"SCORM": "scorm", "xAPI": "xapi", "XAPI": "xapi",
 }
 
 // resumeAcronyms resolve ONLY when parsing résumés (Parse with WithResumeAcronyms).
@@ -238,4 +250,21 @@ var categoryScopedAcronyms = map[string]categoryScopedAcronym{
 	// this table must resolve to an existing canonical, and those three name credentials, not skills,
 	// so they live in `internal/dict/certification` beside PMP and CISSP.
 	"BBS": {canonical: "behavior-based-safety", allowedCategories: map[string]bool{"occupational_safety": true}},
+}
+
+// casedContextPhrase is a surface that resolves ONLY by its capitalization and ONLY beside a
+// context: both facts are stated here, and Parse carries neither. It is NOT an alias tier for
+// aliasIndex: "Cursor" is the ordinary word for a pointer in every other sentence, so listing it
+// as a spelling of the skill would tell the glossary that "cursor" means the editor.
+type casedContextPhrase struct {
+	surface, canonical string
+	// requiresContext is matched against the case-preserved text (the acronym pass's input).
+	requiresContext *regexp.Regexp
+}
+
+// casedContextPhrases: "Cursor" is a bare capitalised word, unlike the lowercase phrases above
+// ("cursor ide") that already resolve it unconditionally.
+var casedContextPhrases = []casedContextPhrase{
+	{"Cursor", "cursor", besideAnotherCodingTool},
+	{"Make", "make-com", besideAnotherAutomationTool},
 }

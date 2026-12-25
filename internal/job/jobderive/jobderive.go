@@ -83,14 +83,13 @@ func Derive(in Input) Derived {
 	// Education and English precedence: structured source signal → description text
 	// parse. Both matchers read English prose only, so on a posting written in another
 	// language they are the weaker source by a wide margin, not merely the later one.
-	educationLevel := in.EducationLevel
-	if educationLevel == "" {
-		educationLevel = jobfacts.EducationLevel(in.Description)
-	}
+	// The description may still lower a stated education level (lowerEducation).
+	educationLevel := lowerEducation(in.EducationLevel, jobfacts.EducationLevel(in.Description))
 	englishLevel := in.EnglishLevel
 	if englishLevel == "" {
 		englishLevel = jobfacts.EnglishLevel(in.Description)
 	}
+	hoursMin, hoursMax := jobfacts.HoursPerWeek(title, in.Description)
 	return Derived{
 		CompanySlug: normalize.CompanySlug(in.Company),
 		PublicSlug:  normalize.JobSlug(in.Title, in.Company, in.Source, in.ExternalID),
@@ -112,7 +111,7 @@ func Derive(in Input) Derived {
 		IsTech:             isTech,
 		RequiresClearance:  trueOrNil(len(clearanceLevels) > 0),
 		ViaRecruiter:       trueOrNil(jobfacts.ViaRecruiter(in.Description)),
-		Equity:             jobfacts.Equity(in.Title, in.Description),
+		Equity:             jobfacts.Equity(title, in.Description),
 		ClearanceLevels:    clearanceLevels,
 		Perks:              perks.FromDescription(in.Description),
 		Engagement:         deriveEngagement(in.Engagement, title, in.Description),
@@ -121,6 +120,8 @@ func Derive(in Input) Derived {
 		EducationLevel:     educationLevel,
 		EnglishLevel:       englishLevel,
 		ExperienceYearsMin: experience,
+		HoursPerWeekMin:    hoursMin,
+		HoursPerWeekMax:    hoursMax,
 		SalaryMin:          in.SalaryMin,
 		SalaryMax:          in.SalaryMax,
 		SalaryCurrency:     in.SalaryCurrency,
@@ -258,14 +259,18 @@ func RetainEmploymentType(stored, title, description string) string {
 	if stored == "part_time" && jobfacts.PartTimePayPolicyOnly(title, description) {
 		return ""
 	}
+	if stored == "internship" && jobfacts.InternshipBoilerplateOnly(title, description) {
+		return ""
+	}
 	return stored
 }
 
 // deriveEngagement is the engagement column for a posting: the structured signal unioned
 // with what the title and description state, in vocab order, anything outside the
-// vocabulary dropped; nil when neither names a term.
+// vocabulary dropped; nil when neither names a term. title is the cleaned title
+// (normalize.CleanTitle), not the raw one.
 func deriveEngagement(signal []string, title, description string) []string {
-	text := engagement.FromText(normalize.CleanTitle(title), description)
+	text := engagement.FromText(title, description)
 	var out []string
 	for _, v := range vocab.EngagementValues {
 		if slices.Contains(signal, v) || slices.Contains(text, v) {
@@ -427,6 +432,25 @@ func unionSkills(source, dict []string) []string {
 		set[s] = struct{}{}
 	}
 	return stringset.Sorted(set)
+}
+
+// lowerEducation is the stated education level unless the description names a lower one,
+// and the described level when nothing is stated. A posting requires the lowest degree it
+// names (internal/dict/edulevel.ForRequirement), and a picklist is one more naming:
+// Profession.hu's "Egyetem", a master's, beside "Bachelor's or Master's degree" asks for a
+// bachelor's. A description never raises a stated level, and one the matcher reads as
+// nothing, like a posting in another language, leaves it alone.
+//
+// This is also what lets internal/ingest/rederive pass a stored level as the stated one. A
+// row cannot tell a picklist's level from one an older matcher read off the description,
+// but that matcher took the HIGHEST degree named, so the lower of the two is today's reading
+// either way.
+func lowerEducation(stated, described string) string {
+	rank := func(level string) int { return slices.Index(vocab.EducationLevelValues, level) }
+	if stated == "" || (described != "" && rank(described) < rank(stated)) {
+		return described
+	}
+	return stated
 }
 
 // believableExperience drops a years-of-experience figure outside the range a posting

@@ -98,3 +98,30 @@ op suggest(
   data: Suggestion[];
   meta: SuggestMeta;
 } | Problem;
+
+/** How the title dictionary reads a job title: the values postings with that title are filed under. */
+model TitleReading {
+  /** The specialization, as a `category` filter value. Absent when the title names none. */
+  category?: string;
+
+  /** The level the title states, as a `seniority` filter value. Absent when it states none. */
+  seniority?: string;
+}
+
+/**
+ * Reads a job title with the dictionary that files postings: `Senior Product Manager` is
+ * the `product` specialization at the `senior` level. Either field is absent when the
+ * title does not name it; the dictionary never guesses. Runs no search and no model, so it
+ * answers per keystroke. A blank `q` answers with neither field; a `q` over 200 characters
+ * is a 400.
+ */
+@summary("Read the specialization and level a job title names.")
+@useAuth(NoAuth)
+@opExample(#{
+  parameters: #{ q: "Senior Product Manager" },
+  returnType: #{ data: #{ category: "product", seniority: "senior" } },
+})
+@tag("Search")
+@route("/dictionary/title")
+@get
+op readTitle(/** The job title as typed. (e.g. `Senior Product Manager`) */ @query q?: string): Data<TitleReading> | Problem;

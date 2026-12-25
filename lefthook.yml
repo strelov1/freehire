@@ -140,6 +140,7 @@ pre-commit:
         - "web/scripts/gen-api-docs.mjs"
         - "web/scripts/chatgptSchema.mjs"
         - "web/scripts/chatgpt-openapi-info.md"
+        - "web/scripts/agent-guide-intro.md"
         - "web/scripts/renderFilterSection.mjs"
         - "web/src/lib/docs/*.json"
         - "web/src/lib/docs/api-supplement/*.json"
@@ -148,11 +149,12 @@ pre-commit:
         - "docs/API.md"
         - "docs/API.internal.md"
         - "web/static/openapi.yaml"
+        - "web/static/docs/api.md"
       run: |
         set -e
         pnpm --dir web exec svelte-kit sync
         pnpm --dir web run gen:api-docs
-        stale="$(git diff --name-only -- docs/API.md docs/API.internal.md web/src/lib/docs/generated web/static/openapi.yaml)"
+        stale="$(git ls-files --modified --others --exclude-standard -- docs/API.md docs/API.internal.md web/src/lib/docs/generated web/static/openapi.yaml web/static/docs/api.md)"
         if [ -n "$stale" ]; then
           printf '%s\n' $stale
           echo 'API docs were stale — the generator has just fixed them; stage the result.'

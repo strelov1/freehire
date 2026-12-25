@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isModuleLoadFailure, isTransientNoise } from './transientNoise';
+import {
+  DEADLINE_PAGE_MESSAGE,
+  isModuleLoadFailure,
+  isTransientNoise,
+  isTransientPage,
+  isUnparsedModule,
+  SEARCH_BUSY_PAGE_MESSAGE,
+} from './transientNoise';
 
 /** The shape `#lib/api`'s `call()` throws, without importing it — see the module's own
  *  note on why the filter duck-types instead. */
@@ -12,6 +19,8 @@ describe('isTransientNoise', () => {
   it.each([
     ['FREEHIRE-WEB-A: the SSR read timeout', apiError(504, 'The API did not answer within 10000ms: /api/v1/jobs/x')],
     ['FREEHIRE-WEB-1P: the visitor navigated away', apiError(499, 'client closed request')],
+    ['a search-queue stall the API answered busy', apiError(503, 'search is busy, try again shortly')],
+    ['a search the API timed out', apiError(503, 'search temporarily unavailable')],
     ['FREEHIRE-WEB-1K: undici could not reach the API', new TypeError('fetch failed')],
     ['FREEHIRE-WEB-X: Safari', new TypeError('Load failed')],
     ['FREEHIRE-WEB-F: Chrome', new TypeError('Failed to fetch')],
@@ -56,6 +65,13 @@ describe('isTransientNoise', () => {
     // A status alone proves nothing: only our own ApiError carries one that means "the
     // upstream was slow", so the same number on anything else must still be reported.
     ['a 504 on something that is not an ApiError', Object.assign(new Error('boom'), { status: 504 })],
+    [
+      'a 503 on something that is not an ApiError',
+      Object.assign(new Error('search is busy, try again shortly'), { status: 503 }),
+    ],
+    // Only search's busy 503 is a condition: the API's other 503s go unreported there.
+    ['a 503 for a deployment without search', apiError(503, 'search is not available')],
+    ['a 503 for a failed session read', apiError(503, 'service temporarily unavailable')],
   ])('reports %s', (_, err) => {
     expect(isTransientNoise(err)).toBe(false);
   });
@@ -91,5 +107,61 @@ describe('isModuleLoadFailure', () => {
     ['a string', 'Importing a module script failed.'],
   ])('ignores %s', (_label, error) => {
     expect(isModuleLoadFailure(error)).toBe(false);
+  });
+});
+
+describe('isUnparsedModule', () => {
+  const frameless = (message: string) => Object.assign(new SyntaxError(message), { stack: `SyntaxError: ${message}` });
+
+  // Production 2026-12-19: a crawler's truncated chunk responses, one report per page view.
+  // Production 2026-12-21: the same crawler, same frameless stack, but the chunk parsed and
+  // only its export was missing.
+  it.each([
+    ['Unexpected end of input'],
+    ['Invalid or unexpected token'],
+    ["The requested module './a.js' does not provide an export named 't'"],
+  ])('recognizes a chunk that did not link: %s', (message) => {
+    expect(isUnparsedModule(frameless(message))).toBe(true);
+    expect(isTransientNoise(frameless(message))).toBe(true);
+  });
+
+  it.each([
+    [
+      'a parse error with frames',
+      Object.assign(new SyntaxError('Unexpected token'), {
+        stack: 'SyntaxError: Unexpected token\n    at parse (https://freehire.me/_app/immutable/chunks/a.js:1:2)',
+      }),
+    ],
+    [
+      'a missing export after a deploy',
+      Object.assign(new SyntaxError("The requested module './a.js' does not provide an export named 't'"), {
+        stack: "SyntaxError: The requested module './a.js' does not provide an export named 't'\n    at x",
+      }),
+    ],
+    ['a frameless error of another class', Object.assign(new TypeError('x'), { stack: 'TypeError: x' })],
+    ['no error at all', undefined],
+  ])('ignores %s', (_label, error) => {
+    expect(isUnparsedModule(error)).toBe(false);
+  });
+});
+
+describe('isTransientPage', () => {
+  it.each([
+    [
+      "the 503 a search-backed route renders for the API's busy 503",
+      { status: 503, message: SEARCH_BUSY_PAGE_MESSAGE },
+    ],
+    ['the 504 a route renders for an API past the SSR deadline', { status: 504, message: DEADLINE_PAGE_MESSAGE }],
+  ])('recognizes %s', (_label, error) => {
+    expect(isTransientPage(error)).toBe(true);
+  });
+
+  it.each([
+    ['another 503 page', { status: 503, message: 'Service unavailable' }],
+    ['the same words on a 500', { status: 500, message: SEARCH_BUSY_PAGE_MESSAGE }],
+    ['an unhandled exception', new Error(SEARCH_BUSY_PAGE_MESSAGE)],
+    ['no error at all', undefined],
+  ])('reports %s', (_label, error) => {
+    expect(isTransientPage(error)).toBe(false);
   });
 });

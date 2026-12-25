@@ -20,10 +20,12 @@ The per-user job-tracking use cases — **`RecordView`** (touches `viewed_at`), 
 
 | file | question | guard |
 |---|---|---|
-| `stages.go` | which stages exist (`Stages`, `ValidStage`) | — |
-| `pipeline.go` | how far along is it, is it settled, and who may move it (`activeRank`, `terminalStages`, `Forward`, `IsTerminal`, `EmployerMay`) | `TestEveryStageIsRankedOrTerminal` |
+| `stages.go` | which stages exist (`Stage`, its constants, `Stages`, `ValidStage`) | — |
+| `pipeline.go` | how far along is it, is it settled, and who may move it (`activeRank`, `IsTerminal`, `Forward`, `EmployerMay`) | `TestEveryStageIsRankedOrTerminal` |
 | `internal/job/silence` | how long may it go quiet (`thresholds`, `StateFor`) | `TestSilenceThresholdsCoverExactlyTheActiveStages` (here, in `pipeline_test.go`) |
 | `groups.go` | what coarse state does it show as, and what is it called (`Groups`, `GroupOf`, `Label`) | `TestEveryStageBelongsToExactlyOneGroup` |
+
+**A stage is a `userjob.Stage`, and every per-stage answer here is a `switch` over it** (`activeRank`, `IsTerminal`, `Label`), so a stage added to `Stages` fails the `exhaustive` lint at each one until it is decided there; the tests above still bind the answers to each other. Rows and wire fields keep `string` (the column is free text) and convert where a decision is made; `internal/job/silence` keys on strings too, since it sits a layer below this package.
 
 `counts.go` folds per-stage rows into the pipeline snapshot (`CountByStage`). The day someone states they applied on is not stage-keyed and lives in `internal/job/applydate`: it bounds that day (`Validate`, `MaxAgeDays`, all behind the `ErrOutOfRange` sentinel the handler maps to 400) and places it at the hour applications are stored at (`Instant` — noon UTC, so the stored instant renders as the day typed for readers west of Greenwich). Two surfaces take such a date — the tracker's dated apply and the ghost report — so the window lives there rather than in either caller. The counterpart distinction sits in `internal/application/jobtracking`: `MarkAppliedAt` (mail's upper bound — keeps an existing date) versus `MarkAppliedOn` (the candidate's stated day — overwrites).
 

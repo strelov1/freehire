@@ -109,7 +109,7 @@ func TestResolveCandidatesResolvesPostingSeeds(t *testing.T) {
 	if err := os.WriteFile(seed, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	boards, expected, err := resolveCandidates(context.Background(), apponeProber{}, g, seed)
+	boards, expected, _, err := resolveCandidates(context.Background(), apponeProber{}, g, seed)
 	if err != nil {
 		t.Fatalf("resolveCandidates: %v", err)
 	}

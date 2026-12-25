@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -205,5 +206,45 @@ func TestMatchPausesLegacyInvalidVisaFiltersInsteadOfWideningThem(t *testing.T) 
 	}
 	if len(searcher.calls) != 3 || stats.FailedQueries != 0 {
 		t.Errorf("search calls=%d failed=%d, want only valid or absent boolean queries searched", len(searcher.calls), stats.FailedQueries)
+	}
+}
+
+// A query whose search failed must keep its previous last_searched_at: the next
+// successful pass pages back to it, so nothing found during the outage is lost.
+func TestMatch_FailedQueryIsNotStampedSearched(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	last := base.Add(-2 * time.Hour)
+	store := &fakeStore{active: []db.ListActiveSubscriptionsRow{{ID: 1, Query: "q=go", StartAt: ts(base), LastSearchedAt: ts(last)}}}
+	r := New(store, &fakeSearcher{err: errors.New("meilisearch: connection refused")}, &fakeNotifier{}, DefaultConfig())
+	r.now = func() time.Time { return base }
+	stats, err := r.Run(context.Background())
+	if err != nil || stats.FailedQueries != 1 {
+		t.Fatalf("stats = %+v, %v", stats, err)
+	}
+	if len(store.searched) != 0 {
+		t.Fatalf("a failed query was stamped searched: %+v", store.searched)
+	}
+}
+
+type pauseFails struct{ *fakeStore }
+
+func (p pauseFails) DeactivateSubscriptions(context.Context, db.DeactivateSubscriptionsParams) (int64, error) {
+	return 0, errors.New("db down")
+}
+
+// When the pause write fails, the unrunnable query is still left out of this pass:
+// searching it would record matches from a silently widened filter.
+func TestMatch_AFailedPauseStillSkipsTheSearch(t *testing.T) {
+	now := time.Date(2026, 11, 11, 12, 0, 0, 0, time.UTC)
+	inner := &fakeStore{active: []db.ListActiveSubscriptionsRow{{ID: 1, UserID: 1, Channel: ChannelEmail, Query: "work_mode=remote&visa_sponsorship=1", StartAt: ts(now)}}}
+	s := &fakeSearcher{}
+	r := New(pauseFails{inner}, s, &fakeNotifier{}, DefaultConfig())
+	r.now = func() time.Time { return now }
+	stats, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Queries != 0 || len(s.calls) != 0 {
+		t.Fatalf("the unrunnable query was searched: queries=%d calls=%d params=%+v", stats.Queries, len(s.calls), s.calls)
 	}
 }

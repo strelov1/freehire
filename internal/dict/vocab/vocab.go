@@ -27,7 +27,9 @@ var (
 		"global", "north_america", "latam", "eu", "uk",
 		"mena", "africa", "apac", "cis",
 	}
-	EmploymentTypeValues = []string{"full_time", "part_time", "contract", "internship", "fellowship"}
+	// EmploymentTypeValues: "freelance" is per-task gig work (paid per assignment, no
+	// hours, no tenure), set by a source that states it; "contract" is a fixed-term role.
+	EmploymentTypeValues = []string{"full_time", "part_time", "contract", "internship", "fellowship", "freelance"}
 	RelocationValues     = []string{"not_supported", "supported", "required"}
 	SalaryPeriodValues   = []string{"year", "month", "day", "hour"}
 	SeniorityValues      = []string{"intern", "junior", "middle", "senior", "lead", "staff", "principal", "c_level"}
@@ -176,6 +178,7 @@ var (
 		// IT-company roles: 4 technical, 6 business.
 		"business_analysis", "solutions_engineering", "developer_relations", "technical_writing",
 		"recruiting", "hr", "finance", "legal", "operations", "customer_success",
+		"learning_development", "instructional_design", "digital_learning", "learning_strategy",
 		"other",
 	}
 	// NonTechCategories are the CategoryValues for confidently non-technical roles: a
@@ -190,6 +193,7 @@ var (
 	NonTechCategories = []string{
 		"marketing", "sales", "support",
 		"recruiting", "hr", "finance", "legal", "operations", "customer_success",
+		"learning_development", "instructional_design", "digital_learning", "learning_strategy",
 		"engineering_design", "industrial_engineering", "occupational_safety",
 		"healthcare", "skilled_trades", "retail", "hospitality",
 		"logistics", "education", "personal_services", "administration",

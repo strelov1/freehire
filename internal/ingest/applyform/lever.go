@@ -253,6 +253,17 @@ func attr(n *html.Node, name string) string {
 	return ""
 }
 
+// hasAttr reports whether a boolean attribute is present. attr cannot: it returns "" both for
+// an absent attribute and for one written bare (`<input disabled>`).
+func hasAttr(n *html.Node, name string) bool {
+	for _, a := range n.Attr {
+		if a.Key == name {
+			return true
+		}
+	}
+	return false
+}
+
 func hasClass(n *html.Node, class string) bool {
 	for _, c := range strings.Fields(attr(n, "class")) {
 		if c == class {

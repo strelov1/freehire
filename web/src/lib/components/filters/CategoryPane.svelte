@@ -4,7 +4,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import type { FacetStore } from '#lib/facets.js';
   import type { FacetCounts } from '#lib/types.js';
-  import { searchCategoryGroups } from '#lib/filterSections.js';
+  import { CATEGORY_GROUPS, searchCategoryGroups } from '#lib/filterSections.js';
   import FacetHeader from './FacetHeader.svelte';
   import { pillClass, pillPressed, pillTitle } from '../facets/pill';
   import PillMeta from '../facets/PillMeta.svelte';
@@ -49,6 +49,9 @@
   const onToggle = (v: string) => (excludable ? store.cycle('category', v) : store.pick('category', v));
 
   const groups = $derived(searchCategoryGroups(query));
+  const learningCategories =
+    CATEGORY_GROUPS.find((group) => group.name === 'Learning & Development')?.options.map(({ value }) => value) ?? [];
+  const allLearningSelected = $derived(learningCategories.every((value) => st.include.includes(value)));
 </script>
 
 <FacetHeader {store} param="category" label="Specialization" />
@@ -94,6 +97,16 @@
     </h3>
     {#if !isCollapsed}
       <div class="flex flex-wrap gap-2 pb-3">
+        {#if !plain && g.name === 'Learning & Development' && store.setAlternatives}
+          <button
+            type="button"
+            class={pillClass(allLearningSelected, false, 'px-3 py-1.5 text-sm')}
+            aria-pressed={allLearningSelected}
+            onclick={() => store.setAlternatives?.('category', learningCategories, !allLearningSelected)}
+          >
+            All Learning & Development
+          </button>
+        {/if}
         {#each g.options as o (o.value)}
           {@const excluded = st.exclude.includes(o.value)}
           {@const included = st.include.includes(o.value)}

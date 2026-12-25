@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgerr"
 )
 
 // Store-level sentinel errors. Both are facts about the bank rather than failures, and
@@ -256,7 +257,8 @@ func (s *Store) insertAtom(ctx context.Context, userID int64, a Atom) (Atom, err
 }
 
 // UpdateAtom replaces an owned atom's content. The claim key moves with the claim, so
-// the uniqueness guarantee holds after an edit as well as after an insert.
+// the uniqueness guarantee holds after an edit as well as after an insert: an edit onto a
+// claim the owner already banked comes back as ErrAlreadyBanked, as an add does.
 func (s *Store) UpdateAtom(ctx context.Context, id uuid.UUID, userID int64, a Atom, author Author) (Atom, error) {
 	// AuthorRewrite keeps the standing the claim already had, and it does so WITHOUT reading
 	// it: the statement simply omits the column. Reading the label and writing it back would
@@ -291,6 +293,11 @@ func (s *Store) UpdateAtom(ctx context.Context, id uuid.UUID, userID int64, a At
 	row, err := write(ctx, id, userID, a, ClaimKey(a.Claim))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Atom{}, ErrNotFound
+	}
+	// An UPDATE has no ON CONFLICT to absorb a duplicate the way AddAtom's insert does, so the
+	// violation itself is the signal. (user_id, claim_key) is the only unique index an edit can hit.
+	if pgerr.IsUniqueViolation(err) {
+		return Atom{}, ErrAlreadyBanked
 	}
 	if err != nil {
 		return Atom{}, fmt.Errorf("update atom: %w", err)

@@ -13,7 +13,7 @@ import (
 
 const claimSearchOutboxBatch = `-- name: ClaimSearchOutboxBatch :many
 WITH claimable AS (
-    SELECT o.id, o.job_id
+    SELECT o.job_id
     FROM search_outbox o
     WHERE o.failed_at IS NULL
       AND (o.claimed_at IS NULL
@@ -42,7 +42,7 @@ WITH claimable AS (
 UPDATE search_outbox o
 SET claimed_at = now()
 FROM claimable c
-WHERE o.id = c.id
+WHERE o.job_id = c.job_id
 RETURNING o.id, o.job_id
 `
 
@@ -80,6 +80,11 @@ type ClaimSearchOutboxBatchRow struct {
 // FOR UPDATE OF o locks only outbox rows; SKIP LOCKED lets concurrent workers take
 // disjoint rows; the lease predicate reclaims entries whose worker died (stale
 // claimed_at), so no separate reaper process is needed.
+//
+// The locked rows are stamped by job_id, not id: a writer that re-stamped an entry after this
+// statement began gave it a new id, which the statement cannot look up. Such entries dropped out,
+// and a short wave ends a run: three in a row stopped with 350,000 to 600,000 entries queued,
+// because their last wave was 2 to 5 short of 40,000 (2026-12-23).
 func (q *Queries) ClaimSearchOutboxBatch(ctx context.Context, arg ClaimSearchOutboxBatchParams) ([]ClaimSearchOutboxBatchRow, error) {
 	rows, err := q.db.Query(ctx, claimSearchOutboxBatch, arg.LeaseSeconds, arg.BatchSize)
 	if err != nil {
@@ -186,43 +191,47 @@ INSERT INTO search_outbox (job_id, job_posted_at)
 SELECT c.id, c.posted_at
 FROM (
     SELECT j.id, COALESCE(j.posted_at, j.created_at) AS posted_at
-    FROM unnest($1::int[]) AS d(days)
-    JOIN jobs j
-      ON j.closed_at IS NULL
-     AND j.created_at >  $2::timestamptz - make_interval(days => d.days)
-     AND j.created_at <= $3::timestamptz - make_interval(days => d.days)
-    WHERE j.duplicate_of IS NULL AND NOT j.is_private
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+      AND j.created_at >  $1::timestamptz - make_interval(days => $2::int)
+      AND j.created_at <= $3::timestamptz - make_interval(days => $2::int)
     UNION
     SELECT j.id, COALESCE(j.posted_at, j.created_at)
-    FROM unnest($4::int[]) AS d(days)
-    JOIN jobs j
-      ON j.closed_at IS NULL
-     AND j.posted_at IS NOT NULL
-     AND COALESCE(j.posted_at, j.created_at) >  $2::timestamptz - make_interval(days => d.days)
-     AND COALESCE(j.posted_at, j.created_at) <= $3::timestamptz - make_interval(days => d.days)
-    WHERE j.duplicate_of IS NULL AND NOT j.is_private
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+      AND j.posted_at IS NOT NULL
+      AND COALESCE(j.posted_at, j.created_at) >  $1::timestamptz - make_interval(days => $4::int)
+      AND COALESCE(j.posted_at, j.created_at) <= $3::timestamptz - make_interval(days => $4::int)
+      AND j.created_at <= $3::timestamptz - make_interval(days => $2::int)
 ) c
 ORDER BY c.id
 ON CONFLICT (job_id) DO NOTHING
 `
 
 type EnqueueSearchAgeCrossingsParams struct {
-	AgeDays       []int32            `json:"age_days"`
-	Since         pgtype.Timestamptz `json:"since"`
-	Until         pgtype.Timestamptz `json:"until"`
-	PostedAgeDays []int32            `json:"posted_age_days"`
+	Since     pgtype.Timestamptz `json:"since"`
+	OldDays   int32              `json:"old_days"`
+	Until     pgtype.Timestamptz `json:"until"`
+	StaleDays int32              `json:"stale_days"`
 }
 
 // Queue the open canonical postings whose search document changed in the window (since, until]
-// through their age alone, with no write to the row: their created_at age crossed one of
-// age_days — the reality class turns at fixed ages (jobreality.AgeCrossingDays) — or their
-// posted_at age crossed one of posted_age_days, where the fake-freshness flag turns
-// (jobreality.PostedAgeCrossingDays). Nothing else would ever queue them, so without this pass
-// they waited for a full rebuild. EnqueueSearchUnseenCrossings is the other half of the pass.
+// through their age alone, with no write to the row, and has to be built again to show it:
+//   - first seen old_days ago (jobreality.OldAgeDays): the "old" signal fires, and the class
+//     then depends on signals only this database has;
+//   - already that old when their posted date turned stale_days old (jobreality.StaleAgeDays):
+//     the fake-freshness flag turns off. A younger posting has no such flag, so its posted date
+//     changes nothing: without that condition this half queued ~140,000 postings a day for a
+//     couple of thousand real changes (2026-12-24).
+//
+// Nothing else would ever queue them, so without this pass they waited for a full rebuild. The
+// commonest crossing is not here: at stale_days since first seen a fresh posting turns stale,
+// which needs nothing from this database, so the pass edits those documents where they are
+// (search.Client.ExpireFresh). EnqueueSearchUnseenCrossings is the other half of the queue.
 //
 // Each band is a range scan: created_at on jobs_open_created_idx, posted_at on
 // jobs_open_enrich_freshness_idx (COALESCE(posted_at, created_at) is posted_at whenever
-// posted_at is set). One OR over the three conditions read the whole jobs heap, 41 minutes on
+// posted_at is set). One OR over the conditions read the whole jobs heap, 41 minutes on
 // average on prod (2026-11-22), and a bare posted_at range made the planner skip-scan
 // jobs_company_slug_idx instead.
 //
@@ -234,10 +243,10 @@ type EnqueueSearchAgeCrossingsParams struct {
 // last hour of this window for exactly that case (cmd/reindex timeCrossingsOverlap).
 func (q *Queries) EnqueueSearchAgeCrossings(ctx context.Context, arg EnqueueSearchAgeCrossingsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, enqueueSearchAgeCrossings,
-		arg.AgeDays,
 		arg.Since,
+		arg.OldDays,
 		arg.Until,
-		arg.PostedAgeDays,
+		arg.StaleDays,
 	)
 	if err != nil {
 		return 0, err
@@ -343,6 +352,48 @@ func (q *Queries) EnqueueSearchUnseenCrossings(ctx context.Context, arg EnqueueS
 	return i, err
 }
 
+const reapIneligibleSearchOutboxAfter = `-- name: ReapIneligibleSearchOutboxAfter :one
+WITH candidates AS MATERIALIZED (
+    SELECT id, job_id FROM search_outbox
+    WHERE id > $1::bigint AND id <= $2::bigint
+      AND failed_at IS NULL
+    ORDER BY id
+    LIMIT $3::int
+), removed AS (
+    DELETE FROM search_outbox o
+    USING candidates c LEFT JOIN jobs j ON j.id = c.job_id
+    WHERE o.id = c.id AND o.failed_at IS NULL
+      AND (j.id IS NULL OR j.closed_at IS NOT NULL OR j.duplicate_of IS NOT NULL OR j.is_private)
+    RETURNING o.id
+)
+SELECT COALESCE((SELECT max(id) FROM candidates), 0)::bigint AS last_id,
+       (SELECT count(*) FROM removed)::bigint AS reaped
+`
+
+type ReapIneligibleSearchOutboxAfterParams struct {
+	AfterID int64 `json:"after_id"`
+	Ceiling int64 `json:"ceiling"`
+	MaxRows int32 `json:"max_rows"`
+}
+
+type ReapIneligibleSearchOutboxAfterRow struct {
+	LastID int64 `json:"last_id"`
+	Reaped int64 `json:"reaped"`
+}
+
+// The daily cleanup's step (search-drain -cleanup): the same predicate as
+// DeleteIneligibleSearchOutbox, over the next max_rows live entries by id after after_id
+// (up to ceiling). Walking the primary key in order reads each entry once; the unordered
+// bounded DELETE rescans the rows it already kept on every batch, which made a whole pass
+// take ~40 s on a 90k queue instead of ~1 s. last_id is the cursor for the next step and
+// comes back 0 once nothing is left.
+func (q *Queries) ReapIneligibleSearchOutboxAfter(ctx context.Context, arg ReapIneligibleSearchOutboxAfterParams) (ReapIneligibleSearchOutboxAfterRow, error) {
+	row := q.db.QueryRow(ctx, reapIneligibleSearchOutboxAfter, arg.AfterID, arg.Ceiling, arg.MaxRows)
+	var i ReapIneligibleSearchOutboxAfterRow
+	err := row.Scan(&i.LastID, &i.Reaped)
+	return i, err
+}
+
 const recordSearchOutboxFailure = `-- name: RecordSearchOutboxFailure :one
 UPDATE search_outbox
 SET attempts   = attempts + 1,
@@ -393,4 +444,16 @@ ON CONFLICT (job_id) DO UPDATE
 func (q *Queries) RequeueSearchOutbox(ctx context.Context, jobID int64) error {
 	_, err := q.db.Exec(ctx, requeueSearchOutbox, jobID)
 	return err
+}
+
+const searchOutboxMaxID = `-- name: SearchOutboxMaxID :one
+SELECT COALESCE(max(id), 0)::bigint AS max_id FROM search_outbox
+`
+
+// The cleanup's ceiling: entries enqueued after it starts wait for the next daily run.
+func (q *Queries) SearchOutboxMaxID(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, searchOutboxMaxID)
+	var max_id int64
+	err := row.Scan(&max_id)
+	return max_id, err
 }

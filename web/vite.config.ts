@@ -2,7 +2,7 @@ import adapter from '@sveltejs/adapter-node';
 import { defineConfig } from 'vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { svelteOptions } from './svelte.options.ts';
+import { markdownPlugin, svelteOptions } from './svelte.options.ts';
 import { scalarHtmlPlugin } from './src/lib/docs/scalarSsr.ts';
 
 export default defineConfig({
@@ -20,6 +20,7 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     scalarHtmlPlugin(),
+    markdownPlugin(),
     // Kit 3 reads no svelte.config.js: what used to live there is passed here.
     sveltekit({
       ...svelteOptions,

@@ -25,8 +25,8 @@ import (
 // tier's impersonating fetcher (see scraplingProviders). The listing is the site's own search,
 // server-rendered with its results in __NEXT_DATA__, walked in a few category slices because the
 // unfiltered search fails at depth; each new posting's body comes from its offer page's
-// __NEXT_DATA__, bought only for postings the catalogue lacks, newest first, within a per-run
-// budget and at the slow pace Cloudflare's rate limit on offer pages allows. The rest are
+// __NEXT_DATA__, bought only for postings the catalogue lacks, the IT slice's first, within a
+// per-run budget and at the slow pace Cloudflare's rate limit on offer pages allows. The rest are
 // refreshed by identity.
 type pracuj struct {
 	http    HTMLGetter
@@ -74,7 +74,7 @@ const (
 	pracujMaxPages = 600
 	// pracujMaxNewPerRun bounds the offer pages of one run so that the listing, the offer pages at
 	// pracujOfferInterval and the deadline margin fit in the schedule's run timeout. A cold catalogue
-	// is taken in slices, newest first.
+	// is taken in slices, the IT slice's postings first (see pracujReadOrder).
 	pracujMaxNewPerRun   = 360
 	pracujDeadlineMargin = 5 * time.Minute
 )
@@ -201,7 +201,7 @@ func (s pracuj) FetchNew(ctx context.Context, e CompanyEntry, seen func(external
 }
 
 // FetchNewGated walks every slice of the search, refreshes the postings already stored, and reads
-// up to maxNewPerRun of the rest, newest first. A posting the pipeline will discard anyway is
+// up to maxNewPerRun of the rest in pracujReadOrder. A posting the pipeline will discard anyway is
 // judged on its search result and yielded body-less without a request. A posting whose page
 // cannot be read is not yielded; a later run tries again.
 func (s pracuj) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool, gate DetailGate) ([]Job, error) {
@@ -282,8 +282,8 @@ func (s pracuj) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(ext
 	return append(jobs, read...), nil
 }
 
-// list walks every slice to its end and returns the postings with a named employer, newest first.
-// A posting listed by two slices is kept once, marked technical if the IT slice listed it. Any
+// list walks every slice to its end and returns the postings with a named employer, in
+// pracujReadOrder. A posting listed by two slices is kept once, marked technical if the IT slice listed it. Any
 // page failing fails the crawl — a partial listing would let the company-scoped sweep close the
 // postings of the employers it did see on the pages it did not.
 func (s pracuj) list(ctx context.Context) ([]pracujPosting, error) {
@@ -320,8 +320,21 @@ func (s pracuj) list(ctx context.Context) ([]pracujPosting, error) {
 	for _, id := range order {
 		out = append(out, *byID[id])
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].publishedAt.After(out[j].publishedAt) })
+	pracujReadOrder(out)
 	return out, nil
+}
+
+// pracujReadOrder sorts postings into the order a run spends its offer-page budget in: the IT
+// slice's postings first, each group newest first. Non-IT postings far outnumber IT ones, so on a
+// cold catalogue the bound would otherwise go almost all to them. While an IT backlog exceeds the
+// bound, new non-IT postings wait for a later run.
+func pracujReadOrder(ps []pracujPosting) {
+	sort.SliceStable(ps, func(i, j int) bool {
+		if ps[i].tech != ps[j].tech {
+			return ps[i].tech
+		}
+		return ps[i].publishedAt.After(ps[j].publishedAt)
+	})
 }
 
 // walkSlice reads one slice: its first page states the slice's total, and the rest are read two

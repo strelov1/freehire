@@ -47,10 +47,10 @@
 - The listing is incomplete even for employers it names: `probeClosing` excludes ALL unseen
   sweeps and the chronic/empty-feed/board-gone safety nets, and `livenessProbed` excludes search's unseen timeout. `cmd/liveness` checks stale
   postings at one request per two seconds, at most 300 per run, stopping on 403/429/999.
-- A primary closed notice is the only supported death signal; HTTP 200 alone is not live,
-  and even 404/410 remain uncertain until a larger sample validates them. A complete page
-  with the primary Apply control is live. Final and canonical URLs must match the native ID.
-  Conflicting signals and login pages are uncertain. Closure takes the existing two strikes.
+- The primary closed notice closes a posting on one read, a 404/410 for the guest posting URL
+  itself on two; HTTP 200 alone is not live. A complete page with the primary Apply control is
+  live. Final and canonical URLs must match the native ID. Conflicting signals and login pages
+  are uncertain.
   Rediscovery reopens through ingest; the worker does not periodically revisit closed rows.
 - Add boards with `cmd/add-board --provider=linkedin --board='software engineer'
   --region='United Kingdom' --company='LinkedIn UK software' --apply`, then arrange the

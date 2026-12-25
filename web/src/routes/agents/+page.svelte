@@ -20,7 +20,7 @@
 
 <Seo
   title="freehire for AI agents — MCP, CLI and Jobs API"
-  description="Every tech job, straight from company ATS boards, for your agent: connect Claude, ChatGPT, Cursor or Codex over MCP, script it from the CLI, or build on the Jobs API. Free search, open source."
+  description="Every tech job, straight from company ATS boards, for your agent: connect Claude, ChatGPT, Grok Build or Codex over MCP, script it from the CLI, or build on the Jobs API. Free search, open source."
   {canonical}
 />
 

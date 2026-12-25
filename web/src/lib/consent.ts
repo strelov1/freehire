@@ -9,15 +9,25 @@ export type ConsentChoice = 'granted' | 'denied';
 /** localStorage key holding the consent choice. */
 export const CONSENT_KEY = 'hire.consent';
 
-// EEA/EU territories that sit outside the `Europe/*` timezone prefix. Kept explicit
+// EU/EEA territories whose timezones sit outside the `Europe/*` prefix. Kept explicit
 // and small; erring toward inclusion only ever shows the banner to a few extra
 // visitors, which is harmless.
-const EEA_ATLANTIC_ZONES = new Set([
+const EEA_ZONES_OUTSIDE_EUROPE = new Set([
   'Atlantic/Canary', // Spain
   'Atlantic/Madeira', // Portugal
   'Atlantic/Azores', // Portugal
   'Atlantic/Reykjavik', // Iceland (EEA)
   'Atlantic/Faroe', // Denmark
+  'Africa/Ceuta', // Spain (Ceuta, Melilla)
+  'Asia/Nicosia', // Cyprus
+  'Asia/Famagusta', // Cyprus
+  'Arctic/Longyearbyen', // Norway (EEA)
+  'America/Cayenne', // France (French Guiana)
+  'America/Guadeloupe', // France
+  'America/Martinique', // France
+  'America/Marigot', // France (Saint Martin)
+  'Indian/Reunion', // France
+  'Indian/Mayotte', // France
 ]);
 
 /** True when a browser timezone places the visitor in a consent-required region
@@ -26,8 +36,8 @@ const EEA_ATLANTIC_ZONES = new Set([
 export function regionNeedsConsent(timezone: string): boolean {
   if (!timezone) return true;
   if (timezone.startsWith('Europe/')) return true;
-  if (EEA_ATLANTIC_ZONES.has(timezone)) return true;
-  // A valid IANA zone that is neither European nor an EEA Atlantic one is not
+  if (EEA_ZONES_OUTSIDE_EUROPE.has(timezone)) return true;
+  // A valid IANA zone that is neither European nor an EEA one listed above is not
   // consent-required; anything Intl rejects as unknown fails toward asking.
   try {
     Intl.DateTimeFormat(undefined, { timeZone: timezone });

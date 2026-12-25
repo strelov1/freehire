@@ -100,3 +100,14 @@ func TestProbeScopeRejectsMoreThan500DistinctIDs(t *testing.T) {
 		t.Fatal("accepted an oversized scope")
 	}
 }
+
+func TestParseRequestedMax(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want int32
+	}{{"", 500}, {"abc", 500}, {"0", 500}, {"-3", 500}, {"501", 500}, {"120", 120}, {" 120 ", 120}} {
+		if got := parseRequestedMax(tc.raw); got != tc.want {
+			t.Errorf("parseRequestedMax(%q) = %d, want %d", tc.raw, got, tc.want)
+		}
+	}
+}

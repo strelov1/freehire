@@ -1,6 +1,9 @@
 import { API_INTERNAL_URL, SSR_API_TIMEOUT_MS } from '$app/env/private';
-import { createApi } from '#lib/api.js';
+import { error, type RequestEvent } from '@sveltejs/kit';
+import { ApiError, createApi } from '#lib/api.js';
+import { isSearchBusy, SEARCH_BUSY_PAGE_MESSAGE } from '#lib/transientNoise.js';
 import { withDailyFacetCache, withFacetCache } from './facetCache.js';
+import { rethrowUpstream } from './upstream.js';
 
 /** Build an API client for use inside a SvelteKit server `load` or endpoint.
  *  Pass the event's `fetch`, and the incoming request's `cookie` header for any
@@ -24,6 +27,15 @@ export function serverApi(fetchImpl: typeof fetch, cookie?: string | null) {
     facetCounts: withFacetCache(api.facetCounts),
     facetCountsDaily: withDailyFacetCache(api.facetCounts),
   };
+}
+
+export function throwSearchPageError(cause: unknown, setHeaders: RequestEvent['setHeaders']): never {
+  if (isSearchBusy(cause)) {
+    setHeaders({ 'retry-after': '10' });
+    error(503, SEARCH_BUSY_PAGE_MESSAGE);
+  }
+  if (cause instanceof ApiError && (cause.status === 503 || cause.status === 504)) rethrowUpstream(cause);
+  throw cause;
 }
 
 /** How long a server-side API call may take before it is aborted. Every SSR call is

@@ -83,6 +83,7 @@ type Profile struct {
 	ExcludedSources     []string
 	JobLanguages        []string
 	ExcludedCompanies   []string
+	Titles              []string // the exact job titles followed; only SetTitles writes them
 	LocationPreferences json.RawMessage
 	CreatedAt           *time.Time
 	UpdatedAt           *time.Time
@@ -105,6 +106,8 @@ type Repository interface {
 	ExcludeCompany(ctx context.Context, userID int64, slug string, max int32) (Profile, error)
 	// UnexcludeCompany removes slug atomically; ErrNotFound when there is no profile.
 	UnexcludeCompany(ctx context.Context, userID int64, slug string) (Profile, error)
+	// SetTitles replaces the followed titles, creating a minimal profile when none exists.
+	SetTitles(ctx context.Context, userID int64, titles []string) (Profile, error)
 }
 
 // Service implements the user-profile use cases.
@@ -162,6 +165,19 @@ func (s *Service) ExcludeCompany(ctx context.Context, userID int64, slug string)
 		return Profile{}, ErrInvalidCompany
 	}
 	return s.repo.ExcludeCompany(ctx, userID, slug, maxExcludedCount)
+}
+
+// NormalizeExcludedCompanies checks a whole replacement list up front, so a caller replacing
+// the list can refuse it before touching the stored one: blanks are dropped, duplicates
+// folded, a slug past maxExcludedLen is ErrInvalidCompany and a list past maxExcludedCount is
+// ErrCompaniesFull.
+func NormalizeExcludedCompanies(slugs []string) ([]string, error) {
+	for _, raw := range slugs {
+		if len(strings.TrimSpace(raw)) > maxExcludedLen {
+			return nil, ErrInvalidCompany
+		}
+	}
+	return normalizeExcludedSet(slugs, maxExcludedLen, maxExcludedCount, ErrCompaniesFull)
 }
 
 // UnexcludeCompany restores one company. ErrNotFound when the caller has no profile; an
@@ -244,14 +260,7 @@ func (s *Service) mergeSkillsOnce(ctx context.Context, userID int64, skills []st
 	if !changed {
 		return nil
 	}
-	if profile.UpdatedAt == nil {
-		// No version to guard on, so write unconditionally. The real Repository always sets
-		// UpdatedAt (NOT NULL); only fakes leave it nil.
-		_, err = s.repo.Upsert(ctx, userID, profile.Specializations, merged, profile.Seniorities, profile.ExcludedSkills, profile.ExcludedSources, profile.JobLanguages, profile.LocationPreferences)
-		return err
-	}
-	_, err = s.repo.UpsertIfUnchanged(ctx, userID, profile.Specializations, merged, profile.Seniorities, profile.ExcludedSkills, profile.ExcludedSources, profile.JobLanguages, profile.LocationPreferences, *profile.UpdatedAt)
-	return err
+	return s.writeMerged(ctx, userID, profile, profile.Specializations, merged)
 }
 
 // mergeSkills appends additions that are neither held nor excluded, up to maxSkills,

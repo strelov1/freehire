@@ -2,7 +2,11 @@ package sources
 
 import (
 	"context"
+	"io"
 	"maps"
+	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -62,10 +66,11 @@ func TestProfessionSitemapPostings(t *testing.T) {
 // closed the connection on the rest: it rate-limits hard enough that this alone took a
 // board harvest from working to reporting every category as unreachable.
 func TestProfessionResolvesTheSitemapIndexOnce(t *testing.T) {
+	// Each category names a posting: a category sitemap that names none fails the board now.
 	fixture := &professionRecorder{routedHTTP: (&routedHTTP{}).
 		route("sitemap-listings-index-hu.xml", professionSitemapIndexXML).
-		route("sitemap-listings-itdev-hu.xml", professionCategorySitemapXML()).
-		route("sitemap-listings-itops-hu.xml", professionCategorySitemapXML())}
+		route("sitemap-listings-itdev-hu.xml", professionCategorySitemapXML("https://www.profession.hu/allas/fejleszto-acme-kft-budapest-2990001")).
+		route("sitemap-listings-itops-hu.xml", professionCategorySitemapXML("https://www.profession.hu/allas/rendszergazda-acme-kft-gyor-2990002"))}
 
 	src := NewProfession(fixture)
 	for _, board := range []string{"itdev", "itops"} {
@@ -115,5 +120,77 @@ func TestProfessionGetsASingleUseConnectionClient(t *testing.T) {
 	// or invent one on the way to Provider()/marker assertions.
 	if got := All(nil)["profession"].Provider(); got != "profession" {
 		t.Errorf("transport-free registry Provider() = %q", got)
+	}
+}
+
+// TestProfessionIsFullBoardListing pins the marker that lets the sweep close unseen postings
+// within each category a run crawled: without it a company whose last posting left the category
+// never re-enters the crawled-company scope, so that posting was never swept (freehire#5356).
+func TestProfessionIsFullBoardListing(t *testing.T) {
+	if !FullBoardListingProviders(All(nil))["profession"] {
+		t.Error("profession must be registered as fullBoardListing")
+	}
+	// It is not fullCatalog: two of the platform's 23 categories are crawled, not the catalogue.
+	if slices.Contains(FullCatalogProviders(All(nil)), "profession") {
+		t.Error("profession crawls a slice of the categories and must not claim fullCatalog")
+	}
+}
+
+// TestProfessionFailsWhenCategorySitemapNamesNoPosting pins the bar the fullBoardListing
+// marker rests on. The board-scoped close takes a board that listed nothing as emptied, so an
+// answer that decoded to no posting must fail the board instead: a well-formed document that is
+// not a urlset (an error page served as 200) decodes to nothing without an error.
+func TestProfessionFailsWhenCategorySitemapNamesNoPosting(t *testing.T) {
+	for name, sitemap := range map[string]string{
+		"empty urlset": professionCategorySitemapXML(),
+		"not a urlset": `<html><body><h1>Service Unavailable</h1></body></html>`,
+		"other listings": `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` +
+			`<url><loc>https://www.profession.hu/kategoria/oktatas</loc></url></urlset>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			http := (&routedHTTP{}).
+				route("sitemap-listings-index-hu.xml", professionSitemapIndexXML).
+				route("sitemap-listings-itdev-hu.xml", sitemap)
+			_, err := NewProfession(http).Fetch(context.Background(), professionEntry())
+			if err == nil {
+				t.Fatal("a category sitemap naming no posting must fail the board, not read as empty")
+			}
+			if !strings.Contains(err.Error(), "itdev") {
+				t.Errorf("error should name the board: %v", err)
+			}
+		})
+	}
+}
+
+// TestProfessionTruncatedSitemapFailsTheBoard pins the other half of the fullBoardListing bar
+// against the client the crawl really uses: the platform has served a category sitemap cut short
+// (379 bytes of a 76 KB document, see providers/profession.md), and a cut body must fail the
+// board rather than decode as a shorter category. Covered here for cut points a strict reader
+// could accept: after a whole entry and inside one.
+func TestProfessionTruncatedSitemapFailsTheBoard(t *testing.T) {
+	full := professionCategorySitemapXML(
+		"https://www.profession.hu/allas/backend-fejleszto-acme-kft-budapest-2990578",
+		"https://www.profession.hu/allas/rendszergazda-acme-kft-gyor-2990001",
+	)
+	for name, sitemap := range map[string]string{
+		"after an entry": full[:len(full)-len("</urlset>")],
+		"mid loc":        full[:len(full)-len("<lastmod>2026-09-02T17:12:04+02:00</lastmod></url></urlset>")],
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				// No Content-Length: the handler's chunked framing ends "cleanly", so only the
+				// document's own missing end can reveal the cut.
+				_, _ = io.WriteString(w, sitemap)
+			}))
+			defer srv.Close()
+			c := newSingleUseConnClient()
+			c.httpClient, c.maxRetries, c.backoff = srv.Client(), 0, nil
+			src := NewProfession(c).(profession)
+			src.index = &professionIndex{sitemaps: map[string]string{"itdev": srv.URL}}
+			jobs, err := src.FetchNew(context.Background(), professionEntry(), func(string) bool { return false })
+			if err == nil || len(jobs) != 0 {
+				t.Fatalf("got %d jobs and %v, want the cut sitemap to fail the board", len(jobs), err)
+			}
+		})
 	}
 }

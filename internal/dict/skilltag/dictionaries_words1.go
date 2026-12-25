@@ -174,6 +174,7 @@ var wordAliases1 = map[string]string{
 	"azure":         "azure",
 	"linux":         "linux",
 	"nginx":         "nginx",
+	"infoblox":      "infoblox",
 	"prometheus":    "prometheus",
 	"grafana":       "grafana",
 	"jenkins":       "jenkins",

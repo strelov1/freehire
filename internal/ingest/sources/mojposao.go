@@ -103,6 +103,13 @@ func (mojposao) Provider() string { return "mojposao" }
 // Thousands of employers post here, each named per posting.
 func (mojposao) Aggregator() {}
 
+// A market's search is walked to the page count it states and any page failing or coming back
+// empty inside that range fails the crawl, so a stored posting no finished run of its market
+// names is gone. Board-scoped rather than fullCatalog because the two markets are separate
+// boards a run may crawl apart. Without this the company-scoped sweep never reaches the postings
+// of an employer that left the search entirely (freehire#4412).
+func (mojposao) FullBoardListing() {}
+
 // Each board is one country's market (see nationalMarket): mojposao.hr Croatia, mojposao.ba Bosnia.
 func (mojposao) marketCountries(e CompanyEntry) []string {
 	if m, ok := mojposaoMarkets[strings.ToLower(strings.TrimSpace(e.Board))]; ok {

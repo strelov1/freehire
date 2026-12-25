@@ -216,6 +216,21 @@ type Handler interface {
 	//
 	// POST /assistant/sessions/{id}/cancel
 	CancelAssistantTurn(ctx context.Context, params CancelAssistantTurnParams) error
+	// CancelBookingLinkBooking implements cancelBookingLinkBooking operation.
+	//
+	// A recruiter cancels from the link in their confirmation. 403 when the manage token is wrong; 404
+	// when the link does not resolve, or the booking is not this link's, already cancelled or already
+	// begun.
+	//
+	// POST /booking/{token}/bookings/{bookingId}/cancel
+	CancelBookingLinkBooking(ctx context.Context, req *BookingLinkCancelBody, params CancelBookingLinkBookingParams) (*CancelBookingLinkBookingOK, error)
+	// CancelBookingLinkInterview implements cancelBookingLinkInterview operation.
+	//
+	// Cancel a meeting the caller booked through a link, by the interview it wrote. 404 when it is not
+	// theirs, already cancelled or begun.
+	//
+	// POST /me/booking-links/bookings/{interviewId}/cancel
+	CancelBookingLinkInterview(ctx context.Context, params CancelBookingLinkInterviewParams) (*CancelBookingLinkInterviewOK, error)
 	// CancelSession implements cancelSession operation.
 	//
 	// POST /me/mentorship/sessions/{id}/cancel
@@ -377,6 +392,15 @@ type Handler interface {
 	//
 	// POST /assistant/sessions
 	CreateAssistantSession(ctx context.Context, req OptAssistantSessionRequest, params CreateAssistantSessionParams) (CreateAssistantSessionRes, error)
+	// CreateBillingCheckout implements createBillingCheckout operation.
+	//
+	// Opens a checkout for the price. For an account that already pays, it instead switches the
+	// subscription to that price at once and charges the prorated difference, which is why this is a POST:
+	// a link on another site carries the session cookie, a POST from that site does not. 404 when checkout
+	// is unconfigured or the price is not offered. Cookie session only.
+	//
+	// POST /billing/checkout
+	CreateBillingCheckout(ctx context.Context, req *BillingCheckoutRequest) (*CreateBillingCheckoutOK, error)
 	// CreateCV implements createCV operation.
 	//
 	// Create a CV, optionally seeded from your stored history.
@@ -412,6 +436,14 @@ type Handler interface {
 	//
 	// POST /jobs
 	CreateJob(ctx context.Context, req *JobCreate) (*CreateJobCreated, error)
+	// CreateJobRemoval implements createJobRemoval operation.
+	//
+	// Returns a Stripe Checkout URL that pays for removing one job posting. Once paid, the posting answers
+	// 404 and leaves search for good. 404 for a reference that names no listed public posting, or when
+	// payments are not configured; 429 past ten tries a minute from one address.
+	//
+	// POST /job-removals
+	CreateJobRemoval(ctx context.Context, req *JobRemovalRequest) (*CreateJobRemovalOKHeaders, error)
 	// CreateJobReport implements createJobReport operation.
 	//
 	// 404 for an unknown job, 409 for a second open report by the same person.
@@ -644,6 +676,12 @@ type Handler interface {
 	//
 	// GET /stats/engagement
 	EngagementStats(ctx context.Context) (*EngagementStatsOK, error)
+	// EventSitemap implements eventSitemap operation.
+	//
+	// Every open event page's slug with its last crawl time, for the sitemap.
+	//
+	// GET /events/sitemap
+	EventSitemap(ctx context.Context) (*EventSitemapOK, error)
 	// ExcludeCompany implements excludeCompany operation.
 	//
 	// Adds the company to `excluded_companies`, creating a minimal profile when there is none. Repeating
@@ -652,6 +690,26 @@ type Handler interface {
 	//
 	// POST /me/profile/excluded-companies
 	ExcludeCompany(ctx context.Context, req *ExcludeCompanyRequest) (*ExcludeCompanyOK, error)
+	// ExportProfile implements exportProfile operation.
+	//
+	// The whole profile as one JSON document (`format: "freehire.profile"`, `version: 1`), to keep or to
+	// load back with `POST /me/profile/import`. Save the value of `data` as the import document. Three
+	// sections:
+	//
+	//  - `profile`: the job-search preferences (specializations, skills, seniorities, excluded skills,
+	//    sources and companies, job languages, followed titles, location preferences).
+	//  - `about`: the profile text: headline, summary, total years, languages, certifications, education.
+	//  - `experience`: the experience bank: `employments` (each with its `achievements`) and `unplaced`
+	//    achievements. Every achievement carries its `provenance`.
+	//
+	// `profile` and `about` are left out when there is nothing in them; `experience` is present whenever
+	// it is asked for, empty lists included. In `about`, a field the user cleared on purpose comes as `""`
+	// or `[]`, so loading the document restores the clear. Unset text and total years are omitted, and
+	// unset lists are `null`. Contacts (name, email, phone, links) are never exported. `400` for an
+	// unknown section.
+	//
+	// GET /me/profile/export
+	ExportProfile(ctx context.Context, params ExportProfileParams) (*ExportProfileOK, error)
 	// FileProcessReport implements fileProcessReport operation.
 	//
 	// 409 when the caller already reported this kind.
@@ -766,12 +824,6 @@ type Handler interface {
 	//
 	// GET /billing/attempts
 	GetBillingAttempts(ctx context.Context) (*BillingAttemptsHeaders, error)
-	// GetBillingCheckout implements getBillingCheckout operation.
-	//
-	// 404 when checkout is unconfigured or the price is not offered. Cookie session only.
-	//
-	// GET /billing/checkout
-	GetBillingCheckout(ctx context.Context, params GetBillingCheckoutParams) (*GetBillingCheckoutOK, error)
 	// GetBillingManage implements getBillingManage operation.
 	//
 	// 404 when there is no subscription to manage. Cookie session only.
@@ -877,7 +929,7 @@ type Handler interface {
 	// GetEmbeddingProgress implements getEmbeddingProgress operation.
 	//
 	// Backs the public /semantic-search page. `eligible` and `snapshot_covered` come from a snapshot
-	// `cmd/rollup-stats` measures every few hours (the count is too slow for a request); `queued` is the
+	// `cmd/rollup-stats` measures once a day (the count is too slow for a request); `queued` is the
 	// embedding queue, sampled every 15 seconds, and `covered` is `snapshot_covered` plus how much the
 	// queue has drained since that snapshot — not `eligible − queued`, since the queue also carries
 	// closed postings waiting to be cleared. `rate_per_minute` counts only what left the queue over the
@@ -924,12 +976,19 @@ type Handler interface {
 	//
 	// GET /employer/jobs/{slug}/outbound-clicks
 	GetEmployerVacancyOutboundClicks(ctx context.Context, params GetEmployerVacancyOutboundClicksParams) (*GetEmployerVacancyOutboundClicksOK, error)
+	// GetEvent implements getEvent operation.
+	//
+	// One event by slug, also after it is over (`closed_at` is then set). `404` when unknown.
+	//
+	// GET /events/{slug}
+	GetEvent(ctx context.Context, params GetEventParams) (*GetEventOK, error)
 	// GetInbox implements getInbox operation.
 	//
 	// `?body=1` returns each message's readable text inline and marks nothing read — that is the agent
 	// read path, so sweeping a backlog never zeroes the owner's unread count (`GET /me/emails/{id}` does
 	// mark read). Pages carrying bodies are capped at 50. An unknown `source`, `status` or `link` value is
-	// a 400, never a silently empty page.
+	// a 400, never a silently empty page. An empty `limit` is the default; any other that is not a whole
+	// number of at least 1 is refused with 400. An `offset` that does not read is 0.
 	//
 	// GET /me/inbox
 	GetInbox(ctx context.Context, params GetInboxParams) (*InboxPage, error)
@@ -1229,6 +1288,31 @@ type Handler interface {
 	//
 	// POST /company-feedback/{id}/hide
 	HideCompanyFeedback(ctx context.Context, params HideCompanyFeedbackParams) error
+	// ImportProfile implements importProfile operation.
+	//
+	// Send the export response's `data` object as the request body. You can send any subset of the three
+	// sections and any subset of the places and achievements. If you provide a `version`, it must be `1`.
+	//
+	//  - `profile` and `about`: a field that is sent replaces the stored one (`[]` clears a list); a field
+	//    left out, or `null`, is kept. `location_preferences: null` clears it. Skills the skill dictionary
+	//    does not know are not saved and come back in `not_in_dictionary`.
+	//  - `experience` is additive: a place matches an existing one on company and role (only its blank
+	//    fields are filled). Achievement matching ignores case, punctuation and whitespace. Matched
+	//    achievements are skipped, and nothing is deleted. A large bank can be sent in several calls, and
+	//    repeating a call changes nothing. From the user's own session an achievement's `provenance` can
+	//    only lower its standing: one marked `agent_inferred` (or with an unknown label) stays out of CVs
+	//    until confirmed, any other is recorded as `manual`. Through an API key every imported achievement
+	//    is recorded as `agent_inferred`.
+	//  - `experience` is applied first, so a `profile.skills` list sent in the same call is the one that
+	//    stays (new achievements otherwise add their skills to the profile).
+	//
+	// Each section is applied on its own; `imported` lists those that landed and `failed` the reason for
+	// any that failed. If an experience or preferences write fails after applying some changes, those
+	// changes stay and the report identifies the failed section. The experience report also includes the
+	// counts. `400` for a malformed document, `413` past 300 places or 3000 achievements in one call.
+	//
+	// POST /me/profile/import
+	ImportProfile(ctx context.Context, req jx.Raw) (*ImportProfileOK, error)
 	// ImportWatchlist implements importWatchlist operation.
 	//
 	// Adds the companies the names identify and reports what it could not resolve.
@@ -1335,7 +1419,10 @@ type Handler interface {
 	//
 	// The per-city openings folded under one canonical card by content-dedup — each keeps its own
 	// `location` and `apply_url` so a seeker picks their city. The anchor job itself is included.
-	// `meta.total` is the whole cluster size, so it stays accurate when the list is a capped page.
+	// `meta.total` is the whole cluster size, so it stays accurate when the list is a capped page. A
+	// cluster of more than 1000 openings is read only that far: the answer then carries
+	// `meta.total_capped: true`, `meta.total` is a lower bound, and the list holds the openings that were
+	// read, ordered by location, not the first of the whole cluster.
 	//
 	// GET /jobs/{slug}/copies
 	JobCopies(ctx context.Context, params JobCopiesParams) (*JobCopiesPage, error)
@@ -1471,7 +1558,8 @@ type Handler interface {
 	ListCompanies(ctx context.Context, params ListCompaniesParams) (*ListCompaniesOK, error)
 	// ListCompanyFeedback implements listCompanyFeedback operation.
 	//
-	// Newest first. A page param that does not read falls back to its default.
+	// Newest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is
+	// refused with 400. An `offset` that does not read is 0.
 	//
 	// GET /companies/{slug}/feedback
 	ListCompanyFeedback(ctx context.Context, params ListCompanyFeedbackParams) (*CompanyFeedbackPage, error)
@@ -1483,8 +1571,8 @@ type Handler interface {
 	ListConversationMessages(ctx context.Context, params ListConversationMessagesParams) (*ListConversationMessagesOK, error)
 	// ListConversationReports implements listConversationReports operation.
 	//
-	// Moderators only: the reported conversations. Page params that do not read fall back to their
-	// defaults.
+	// Moderators only: the reported conversations. An empty `limit` is the default; any other that is not
+	// a whole number of at least 1 is refused with 400. An `offset` that does not read is 0.
 	//
 	// GET /moderation/conversation-reports
 	ListConversationReports(ctx context.Context, params ListConversationReportsParams) (*ConversationReportsPage, error)
@@ -1528,6 +1616,15 @@ type Handler interface {
 	//
 	// GET /employer/jobs
 	ListEmployerVacancies(ctx context.Context) (*ListEmployerVacanciesOK, error)
+	// ListEvents implements listEvents operation.
+	//
+	// Upcoming and running hackathons, conferences, CTFs and programming contests, crawled from public
+	// event platforms several times a day. The same event listed on two platforms appears once. Soonest
+	// first; `sort=deadline` orders by the nearest registration or CFP close still ahead. Repeat a facet
+	// param to OR its values (`kind=hackathon&kind=ctf`).
+	//
+	// GET /events
+	ListEvents(ctx context.Context, params ListEventsParams) (*ListEventsOK, error)
 	// ListExperience implements listExperience operation.
 	//
 	// Your employments and their evidence atoms.
@@ -1740,7 +1837,8 @@ type Handler interface {
 	// row draws: slug, title, company, closed_at, the stated facets, skills, collections, posted_at, and a
 	// `blurb` already cut to length. It does NOT carry the description; the full job view is on
 	// `GET /me/tracking/:slug`. `meta.counts` gives the per-filter totals for tab badges. Closed jobs stay
-	// listed so your history never shrinks.
+	// listed so your history never shrinks. An empty `limit` is the default; any other that is not a whole
+	// number of at least 1 is refused with 400. An `offset` that does not read is 0.
 	//
 	// GET /me/tracking
 	ListTrackedJobs(ctx context.Context, params ListTrackedJobsParams) (*TrackedJobPage, error)
@@ -1752,7 +1850,8 @@ type Handler interface {
 	ListViewedSlugs(ctx context.Context) (*ListViewedSlugsOK, error)
 	// ListWatchlist implements listWatchlist operation.
 	//
-	// One page, newest first. A page param that does not read falls back to its default.
+	// One page, newest first. An empty `limit` is the default; any other that is not a whole number of at
+	// least 1 is refused with 400. An `offset` that does not read is 0.
 	//
 	// GET /me/watchlist
 	ListWatchlist(ctx context.Context, params ListWatchlistParams) (*WatchlistPageHeaders, error)
@@ -1792,6 +1891,14 @@ type Handler interface {
 	//
 	// POST /employer/applications/{id}/messages/read
 	MarkEmployerApplicationRepliesRead(ctx context.Context, req *EmployerApplicationRepliesRead, params MarkEmployerApplicationRepliesReadParams) (*MarkEmployerApplicationRepliesReadOK, error)
+	// MarkJobViewed implements markJobViewed operation.
+	//
+	// The job page's beacon, sent from the browser once it has loaded. A visit by a person may queue a
+	// stale LinkedIn posting for a liveness re-check; a bot's visit does not. Always answers `204`,
+	// whatever the slug, so it tells nothing about a job.
+	//
+	// POST /jobs/{slug}/viewed
+	MarkJobViewed(ctx context.Context, params MarkJobViewedParams) error
 	// MarkNotificationRead implements markNotificationRead operation.
 	//
 	// Returns `204 No Content`.
@@ -1925,14 +2032,15 @@ type Handler interface {
 	PostAssistantVoiceTurn(ctx context.Context, req *AssistantVoiceTurn, params PostAssistantVoiceTurnParams) error
 	// PostAtsReport implements postAtsReport operation.
 	//
-	// Runs the LLM review over your stored CV and folds it into the report (`reviewed: true`).
-	// Best-effort: an unconfigured or failing LLM returns the deterministic report (200).
+	// Runs the LLM review over your stored CV and folds it into the report (`reviewed: true`). Needs a
+	// paid plan (`402` otherwise); it draws on no daily allowance. Best-effort: an unconfigured or failing
+	// LLM returns the deterministic report (200).
 	//
 	// POST /me/profile/ats-report
 	PostAtsReport(ctx context.Context) (*PostAtsReportOK, error)
 	// PostAutoApplyReview implements postAutoApplyReview operation.
 	//
-	// Records the approve or decline decision for a tailored queue entry.
+	// Records the person's approve or decline decision for a tailored queue entry. Session only.
 	//
 	// POST /me/auto-apply/{queueId}/review
 	PostAutoApplyReview(ctx context.Context, req *AutoApplyReviewRequest, params PostAutoApplyReviewParams) (*PostAutoApplyReviewOK, error)
@@ -1989,6 +2097,17 @@ type Handler interface {
 	//
 	// PUT /me/profile
 	PutProfile(ctx context.Context, req *ProfileUpdate) (*PutProfileOK, error)
+	// PutProfileTitles implements putProfileTitles operation.
+	//
+	// Replaces `titles`, creating a minimal profile when there is none. Saved titles narrow the match feed
+	// and the profile alert to postings with one of these titles, whatever their specialization. Each
+	// title has its double quotes dropped and its spaces folded, and a title repeating another in any
+	// letter case is dropped. `400` for more than 5 titles, one over 100 characters, or titles too long
+	// together for the profile alert's query, where a non-Latin character counts six to nine times.
+	// Cookie-only.
+	//
+	// PUT /me/profile/titles
+	PutProfileTitles(ctx context.Context, req *ProfileTitlesUpdate) (*PutProfileTitlesOK, error)
 	// PutResumeContacts implements putResumeContacts operation.
 	//
 	// Each body field is owned per field: a value you set here takes over that field from whatever the
@@ -2007,6 +2126,15 @@ type Handler interface {
 	//
 	// POST /me/mentorship/profile/reactivate
 	ReactivateMentorProfile(ctx context.Context) (*ReactivateMentorProfileOK, error)
+	// ReadTitle implements readTitle operation.
+	//
+	// Reads a job title with the dictionary that files postings: `Senior Product Manager` is the `product`
+	// specialization at the `senior` level. Either field is absent when the title does not name it; the
+	// dictionary never guesses. Runs no search and no model, so it answers per keystroke. A blank `q`
+	// answers with neither field; a `q` over 200 characters is a 400.
+	//
+	// GET /dictionary/title
+	ReadTitle(ctx context.Context, params ReadTitleParams) (*ReadTitleOK, error)
 	// RecallApplicationMail implements recallApplicationMail operation.
 	//
 	// For an application whose mail arrived before you connected an inbox, or that a sync missed. Runs an
@@ -2157,6 +2285,14 @@ type Handler interface {
 	//
 	// POST /auth/verify/request
 	RequestEmailVerification(ctx context.Context) error
+	// RequestSignInCode implements requestSignInCode operation.
+	//
+	// Mails a six-digit sign-in code to the address. The same code and the same answer whether or not the
+	// address has an account — spending it at `POST /auth/code/verify` signs in or creates the account.
+	// `429` inside the per-address resend cooldown or over its hourly cap.
+	//
+	// POST /auth/code/request
+	RequestSignInCode(ctx context.Context, req *AuthSignInCodeRequest) error
 	// ReseedBaseCV implements reseedBaseCV operation.
 	//
 	// Replaces the base (non-tailored) document from the current seed (experience bank first, your

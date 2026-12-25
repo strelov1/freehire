@@ -162,6 +162,11 @@ func run() int {
 		log.Printf("ingest: shard %d/%d — crawling %d of %d boards for %s", i, n, len(sourceCfg.Sources), full, provider)
 	}
 
+	// The boards left out of this run, read against the same FULL list: the sweep's company and
+	// source scopes must not close what the run never read (see pipeline.OutOfScopeBoards).
+	// They join the run's skipped boards once it is done.
+	outOfScopeBoards := pipeline.OutOfScopeBoards(boards, sourceCfg.Sources)
+
 	// Start the boards waited on longest, so a deadline-cut run rotates through the catalog
 	// (see orderOldestRunFirst). Best-effort: without the read the catalog order stands.
 	if lastRun, err := loadLastRuns(ctx, db.New(pool), provider); err != nil {
@@ -203,6 +208,8 @@ func run() int {
 	}
 	runStats, crawlErr := runner.Run(crawlCtx, sourceCfg.Sources)
 	cancelCrawl()
+	runStats.Launched(provider)
+	runStats.SkipBoards(outOfScopeBoards)
 
 	// Everything after the crawl runs on its own context, detached from the crawl's, so the
 	// crawl deadline does not cancel closes the run already earned (see runBudget).
@@ -217,8 +224,8 @@ func run() int {
 	}
 
 	total := runStats.Total()
-	log.Printf("ingest done: provider=%s providers=%d ingested=%d failed=%d skipped=%d unreadable=%d interrupted=%d cooled=%d quiet=%d recent_unsupported=%d truncated=%t outbound_discoveries=%d",
-		strconv.Quote(provider), len(runStats), total.Ingested, total.Failed, total.Skipped, total.Unreadable, total.Interrupted, total.Cooled, total.Quiet, total.RecentUnsupported, truncated, total.Discovered)
+	log.Printf("ingest done: provider=%s providers=%d ingested=%d failed=%d skipped=%d unreadable=%d deferred=%d interrupted=%d cooled=%d quiet=%d recent_unsupported=%d truncated=%t outbound_discoveries=%d",
+		strconv.Quote(provider), len(runStats), total.Ingested, total.Failed, total.Skipped, total.Unreadable, total.Deferred, total.Interrupted, total.Cooled, total.Quiet, total.RecentUnsupported, truncated, total.Discovered)
 
 	// A provider at 0% never took the cheap write: a hashed field churns between crawls,
 	// costing a full row rewrite and an index push every pass.
@@ -229,7 +236,10 @@ func run() int {
 	// Post-run sweep (job-lifecycle spec): per provider, close open jobs unseen for the whole
 	// grace window, only for companies this run crawled (crawled.slugs). Per provider so one
 	// run never closes another's jobs; only providers that ingested a job, so a total outage
-	// cannot mass-close a catalogue; per company so a PARTIAL run closes only what it saw.
+	// cannot mass-close a catalogue; per company so a PARTIAL run closes only what it saw, and
+	// never on a board it did not read: one it skipped or failed to fetch, or another shard's or
+	// a filtered-out one (both in Stats.SkippedBoards, since one employer can sit on boards of
+	// several shards).
 	//
 	// Deliberate under-close: a company is swept only when the run wrote a job for it, so a
 	// board that returned zero postings, or a removed company, is NOT retired here and its

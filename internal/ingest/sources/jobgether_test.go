@@ -177,19 +177,19 @@ func TestJobgetherFailsWhenOnlyStoredPostingsAreReadable(t *testing.T) {
 	}
 }
 
-func TestJobgetherKeepsUnreadableIdentityOnPartialFailure(t *testing.T) {
+func TestJobgetherKeepsAFailedPagesIdentityAsDeferred(t *testing.T) {
 	f := newJobgetherFake(t)
 	f.files[jobgetherUSURL] = "posting-markup-only.html"
 	jobs, err := fastJobgether(f).Fetch(context.Background(), CompanyEntry{})
 	if err != nil || len(jobs) != 2 {
-		t.Fatalf("got %d jobs and %v, want the BR posting and an unreadable marker", len(jobs), err)
+		t.Fatalf("got %d jobs and %v, want the BR posting and a deferred marker", len(jobs), err)
 	}
 	for _, j := range jobs {
-		if j.URL == jobgetherUSURL && j.ExternalID == "6b02a8451870ab7f4cb42437" && j.Unreadable && !j.SeenRefresh {
+		if j.URL == jobgetherUSURL && j.ExternalID == "6b02a8451870ab7f4cb42437" && j.Unreadable && j.Deferred && !j.SeenRefresh {
 			return
 		}
 	}
-	t.Fatalf("missing unreadable US posting identity: %+v", jobs)
+	t.Fatalf("missing deferred US posting identity: %+v", jobs)
 }
 
 func TestJobgetherFailsWhenNoRequestedDescriptionHasText(t *testing.T) {
@@ -240,6 +240,49 @@ func TestJobgetherFailsWhenNoShardReadable(t *testing.T) {
 	}
 }
 
+// flakySitemaps refuses the first `refusals` reads of each sitemap document with a 502, the way
+// the Scrapling service answers when a browser session cannot hand a page back.
+type flakySitemaps struct {
+	*sitemapBoardFake
+	refusals int
+	asked    map[string]int
+}
+
+func (f *flakySitemaps) GetXML(ctx context.Context, url string, v any) error {
+	f.asked[url]++
+	if f.asked[url] <= f.refusals {
+		return &StatusError{Method: "GET", Code: 502, URL: url}
+	}
+	return f.sitemapBoardFake.GetXML(ctx, url, v)
+}
+
+func fastFlakyJobgether(f *flakySitemaps) jobgether {
+	s := NewJobgether(f).(jobgether)
+	s.limiter = noWait{}
+	return s
+}
+
+func TestJobgetherAsksARefusedSitemapAgain(t *testing.T) {
+	f := &flakySitemaps{sitemapBoardFake: newJobgetherFake(t), refusals: jobgetherSitemapAttempts - 1, asked: map[string]int{}}
+	jobs, err := fastFlakyJobgether(f).Fetch(context.Background(), CompanyEntry{})
+	if err != nil {
+		t.Fatalf("every sitemap answered on its last try, want the run to read the catalogue: %v", err)
+	}
+	if len(jobs) != 2 {
+		t.Fatalf("got %d jobs, want the same 2 as an unrefused run", len(jobs))
+	}
+}
+
+func TestJobgetherFailsWhenASitemapIsRefusedEveryTry(t *testing.T) {
+	f := &flakySitemaps{sitemapBoardFake: newJobgetherFake(t), refusals: jobgetherSitemapAttempts, asked: map[string]int{}}
+	if _, err := fastFlakyJobgether(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
+		t.Fatal("a sitemap refused on every try must fail the run, not yield a shorter catalogue")
+	}
+	if n := f.asked[jobgetherSitemapURL]; n != jobgetherSitemapAttempts {
+		t.Errorf("the index was asked for %d times, want %d", n, jobgetherSitemapAttempts)
+	}
+}
+
 func TestJobgetherIsABoardlessAggregator(t *testing.T) {
 	s := NewJobgether(newJobgetherFake(t))
 	if _, ok := s.(interface{ Boardless() }); !ok {
@@ -247,5 +290,71 @@ func TestJobgetherIsABoardlessAggregator(t *testing.T) {
 	}
 	if _, ok := s.(interface{ Aggregator() }); !ok {
 		t.Error("not an aggregator")
+	}
+}
+
+// TestJobgetherIsFullCatalog pins the marker that lets a clean run close its unseen postings by
+// source: without it a company whose last posting left the sitemap never re-enters the
+// crawled-company scope, so that posting was never swept (freehire#5329).
+func TestJobgetherIsFullCatalog(t *testing.T) {
+	if !slices.Contains(FullCatalogProviders(All(nil)), "jobgether") {
+		t.Error("jobgether must be registered as fullCatalog")
+	}
+}
+
+// TestJobgetherKeepsADeferredPostingsIdentity pins what the fullCatalog marker rests on when the
+// seen-set withholds STORED rows (INGEST_REFETCH_ALL, a body refresh): a posting past the maxNew
+// bound is still named by the sitemap, so it must reach the pipeline as an identity. Yielding
+// nothing for it left a live stored posting with an old last_seen_at for the source-wide close.
+func TestJobgetherKeepsADeferredPostingsIdentity(t *testing.T) {
+	f := newJobgetherFake(t)
+	s := fastJobgether(f)
+	s.maxNew = 1 // the sitemap names four postings: one page is read, three are deferred
+	jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The listing as the adapter itself read it, before the bound was taken. Reading it again
+	// costs no page request; it is the same two shards.
+	listed := map[string]bool{}
+	locs, err := s.locs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, loc := range locs {
+		listed[jobgetherID(loc)] = true
+	}
+	if len(listed) != 4 {
+		t.Fatalf("fixture lists %d postings, want 4", len(listed))
+	}
+	deferred := map[string]bool{}
+	for _, j := range jobs {
+		if j.Unreadable {
+			if !j.Deferred || j.ExternalID != jobgetherID(j.URL) || j.URL == "" || j.SeenRefresh {
+				t.Errorf("a deferred identity must carry only the listing's id and url: %+v", j)
+			}
+			deferred[j.ExternalID] = true
+		}
+	}
+	// Which pages were requested is read back off the fake by id (the page URL carries a slug):
+	// a read page may legitimately yield no job (gone, lapsed), so the returned jobs cannot
+	// answer it. The bound admits exactly one page, and every OTHER listed posting is kept.
+	readIDs := map[string]bool{}
+	for _, u := range f.got {
+		if id := jobgetherID(u); id != "" {
+			readIDs[id] = true
+		}
+	}
+	if len(readIDs) != 1 {
+		t.Errorf("read %d posting pages, want the bound of 1", len(readIDs))
+	}
+	var missing []string
+	for id := range listed {
+		if !deferred[id] && !readIDs[id] {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) != 0 || len(deferred) != 3 {
+		t.Errorf("deferred identities = %d, want 3; listed postings neither read nor kept: %v", len(deferred), missing)
 	}
 }

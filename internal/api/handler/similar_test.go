@@ -130,7 +130,7 @@ func TestSimilarViewsPreservesSearchOrderAndChecksCurrentVisibility(t *testing.T
 		{ID: 3, PublicSlug: "closed", ClosedAt: pgtype.Timestamptz{Valid: true}},
 		{ID: 4, PublicSlug: "duplicate", DuplicateOf: pgtype.Int8{Valid: true, Int64: 1}},
 		{ID: 5, PublicSlug: "unseen", Source: "greenhouse", LastSeenAt: pgtype.Timestamptz{Valid: true, Time: time.Now().Add(-30 * 24 * time.Hour)}},
-		{ID: 6, PublicSlug: "second"}, similarSource(),
+		{ID: 6, PublicSlug: "second", Source: "greenhouse"}, similarSource(),
 	}
 	hits := []search.JobDocument{{ID: 99}, {ID: 2}, {ID: 6}, {ID: 3}, {ID: 4}, {ID: 5}, {ID: 1000}, {ID: 6}, {ID: 1}}
 	idx := &similarSearch{keyword: search.SearchResult{Hits: hits}}
@@ -144,6 +144,9 @@ func TestSimilarViewsPreservesSearchOrderAndChecksCurrentVisibility(t *testing.T
 	}
 	if fmt.Sprint(slugs) != "[second first]" {
 		t.Fatalf("views = %v", slugs)
+	}
+	if got := views[0].SourceType; got != "ats" {
+		t.Errorf("source_type = %q, want ats", got)
 	}
 }
 

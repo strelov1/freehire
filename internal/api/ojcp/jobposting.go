@@ -14,6 +14,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/dict/vocab"
 	"github.com/strelov1/freehire/internal/job/jobview"
+	"github.com/strelov1/freehire/internal/job/outboundurl"
 	"github.com/strelov1/freehire/internal/platform/htmltext"
 )
 
@@ -138,13 +139,20 @@ func jobPostingFrom(j jobview.Job, origin string) JobPosting {
 		BaseSalary:      salaryFrom(j),
 		AgentNotes:      agentNotesFor(j),
 	}
+	if credit := outboundurl.CeruleanCreditURL(j.Source, j.ExternalID); credit != "" {
+		posting.AgentNotes = strings.TrimSpace("Listed on Cerulean: " + credit + "\n" + posting.AgentNotes)
+	}
 	posting.SkillsRequired, posting.SkillsPreferred = skillsFor(j)
 	// Without an origin the URL would be a relative path, which `format: uri` rejects.
 	if j.PublicSlug != "" && origin != "" {
-		posting.URL = strings.TrimSuffix(origin, "/") + "/jobs/" + j.PublicSlug
+		posting.URL = strings.TrimSuffix(origin, "/") + "/jobs/" + j.PublicSlug + pageCampaign
 	}
 	return posting
 }
+
+// pageCampaign tags the posting's page link. Agents open it without a referrer, so without
+// it the visit reads as direct traffic in the sign-up attribution (web/src/lib/attribution.ts).
+const pageCampaign = "?utm_source=ojcp&utm_medium=agent"
 
 // seniorityFor translates where the vocabularies agree exactly and passes ours through
 // otherwise. See experienceLevel.

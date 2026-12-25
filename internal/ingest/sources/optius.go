@@ -63,6 +63,11 @@ func (optius) Boardless() {}
 // Hundreds of employers and agencies post here, each named per posting.
 func (optius) Aggregator() {}
 
+// The search walk reads every page the listing's total implies and fails short of it, so a
+// stored posting no finished run names is gone. Without this the company-scoped sweep never
+// reaches the postings of an employer that left the listing entirely (freehire#4412).
+func (optius) FullCatalog() {}
+
 // One country's market (see nationalMarket).
 func (optius) marketCountries(CompanyEntry) []string { return []string{"si"} }
 

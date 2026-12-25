@@ -12,6 +12,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -57,7 +58,8 @@ func newTailorAPI(t *testing.T) (*cvHandlers, *auth.Issuer, *pgxpool.Pool) {
 	bank := experience.NewStore(experience.NewQueriesRepository(queries))
 	resumeStore := resume.New(nil, resume.NewQueriesRepository(queries))
 	h := &cvHandlers{queries: queries, jobReader: queries,
-		cvStore: cv.NewStore(cv.NewQueriesRepository(queries)),
+		// Wired with the pool, as Register does: Tailor's base seed is serialized per user.
+		cvStore: cv.NewStore(cv.NewQueriesRepositoryWithLocks(queries, pool)),
 		// The REAL gate, built exactly as Register builds it. A nil gate here would be a
 		// configuration production does not have: newCVHandlers always receives
 		// bankGate{bank}, so an API-key PATCH edits as the agent and an uncited claim is
@@ -486,4 +488,74 @@ func seedSubscriber(t *testing.T, pool *pgxpool.Pool, email string, verified boo
 	id := seedAccount(t, pool, email, verified)
 	makePro(t, pool, id)
 	return id
+}
+
+// Eight first tailors for one user with a résumé and no base CV, on real connections, must
+// leave ONE base: the seed check and insert run under the user's advisory lock, so the first
+// caller seeds and the rest reuse. Without it each would seed its own (and, per the reviews on
+// #5460, a created_at order that differs from commit order made "delete the loser" unsafe).
+func TestTailorConcurrentFirstTailorsSeedOneBase(t *testing.T) {
+	h, _, pool := newTailorAPI(t)
+	ctx := context.Background()
+	userID := seedAccount(t, pool, "race@example.com", false)
+	blob, _ := json.Marshal(resumeextract.Structured{
+		FullName: "Ada Lovelace", Email: "ada@example.com", Summary: "seed summary", Skills: []string{"Go"},
+	})
+	if _, err := pool.Exec(ctx,
+		`UPDATE users SET resume_object_key = 'k', resume_uploaded_at = now(),
+		 resume_structured = $2, resume_structured_uploaded_at = now(),
+		 resume_structured_model = 'test' WHERE id = $1`, userID, blob); err != nil {
+		t.Fatalf("seed résumé: %v", err)
+	}
+	const callers = 8
+	jobIDs := make([]int64, callers)
+	for i := range jobIDs {
+		jobIDs[i] = seedJobSlug(t, pool, "race-job-"+uuid.NewString()[:8])
+	}
+	var start sync.WaitGroup
+	start.Add(1)
+	var wg sync.WaitGroup
+	bases := make([]cv.Meta, callers)
+	errs := make([]error, callers)
+	for i, jobID := range jobIDs {
+		wg.Add(1)
+		go func(i int, jobID int64) {
+			defer wg.Done()
+			start.Wait() // release every caller at once, so they really race
+			bases[i], _, _, errs[i] = h.cvStore.Tailor(ctx, userID, jobID, uuid.Nil, "Tailored", h.seedSource(), nil)
+		}(i, jobID)
+	}
+	start.Done()
+	wg.Wait()
+
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("tailor call %d: %v", i, err)
+		}
+	}
+	basesRows, err := h.cvStore.Bases(ctx, userID)
+	if err != nil {
+		t.Fatalf("bases: %v", err)
+	}
+	if len(basesRows) != 1 {
+		names := make([]string, len(basesRows))
+		for i, b := range basesRows {
+			names[i] = b.ID.String()
+		}
+		t.Fatalf("bases = %d (%v), want 1", len(basesRows), names)
+	}
+	for i, b := range bases {
+		if b.ID != basesRows[0].ID {
+			t.Errorf("call %d reported base %s, want the one base %s", i, b.ID, basesRows[0].ID)
+		}
+	}
+	// And every caller still got its tailored copy, bound to the shared base.
+	var copies int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cvs WHERE user_id = $1 AND is_tailored AND base_cv_id = $2`,
+		userID, basesRows[0].ID).Scan(&copies); err != nil {
+		t.Fatalf("count copies: %v", err)
+	}
+	if copies != callers {
+		t.Errorf("tailored copies on the shared base = %d, want %d", copies, callers)
+	}
 }

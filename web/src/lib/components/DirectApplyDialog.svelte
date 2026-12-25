@@ -3,6 +3,7 @@
   import { FilePen, FileUp, Paperclip } from '@lucide/svelte';
   import { announce } from '#lib/announce.svelte.js';
   import { api, ApiError, RESUME_MAX_MB } from '#lib/api.js';
+  import { uploadCvIntoProfile } from '#lib/profile.svelte.js';
   import type { DirectApplyForm } from '#lib/types.js';
   import { Button, Dialog, FormField } from '#lib/ui/index.js';
 
@@ -69,7 +70,7 @@
     uploading = true;
     uploadError = null;
     try {
-      await api.extractResumeProfile(file);
+      await uploadCvIntoProfile(file);
       const fresh = await api.getDirectApplyForm(slug);
       if (!fresh.cvs.has_resume) throw new Error('not stored');
       form = fresh;

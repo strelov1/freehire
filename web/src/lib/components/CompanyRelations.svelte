@@ -115,7 +115,7 @@
           <span>
             the same employer as another company here
             <span class="block text-xs text-muted-foreground">
-              Its jobs move to that company, and this page redirects there.
+              Its jobs move to that company and take its name, and this page redirects there.
             </span>
           </span>
         </label>

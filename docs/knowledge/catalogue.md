@@ -4,20 +4,25 @@ title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
   by: codex
-  at: 2026-11-23T13:46:18Z
+  at: 2026-12-08T14:52:12Z
 sources:
+  - resource: ../../internal/api/handler/search_first_page.go
+  - resource: ../../internal/search/feed/index_snapshot.go
+  - resource: ../../internal/search/search/closure.go
   - resource: ../../docs/agents/public-figures.md
   - resource: ../../internal/platform/db/queries/insights_role_demand.sql
   - resource: ../../internal/ingest/sources/providers/jobsacuk.md
   - resource: ../../internal/ingest/sources/providers/charityjob.md
   - resource: ../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md
   - resource: ../../tools/gen-contracts/vocab.go
+  - resource: ../../internal/dict/classify/learning.go
+  - resource: ../../web/src/lib/filterSections.ts
   - resource: ../../internal/job/job/upsert.go
   - resource: ../../internal/platform/db/queries/jobs_linkedin_identity.sql
   - resource: ../../cmd/harvest-linkedin/register.go
   - resource: ../../harvest/linkedin-queries.yml
   - resource: ../../internal/ingest/sources/linkedin_search_options.go
-  - resource: ../../internal/ingest/sources/wantapply.go
+  - resource: ../../internal/ingest/sources/aggregators/wantapply.go
   - resource: ../../internal/ingest/pipeline/pipeline_write.go
   - resource: ../../internal/ingest/sources/providers/linkedin.md
   - resource: ../../internal/ingest/linkimport/native_write.go
@@ -50,6 +55,16 @@ Background enrichment uses `enrichment_outbox`; embedding uses `semantic_outbox`
 Search indexing has its own drain and rebuild paths. PostgreSQL stores the
 catalogue, while Meilisearch serves search documents.
 
+Unfiltered anonymous job search can reuse its first page during Meilisearch
+overload. PostgreSQL rechecks cached job visibility before the response.
+The search drain timestamps closure markers for Meilisearch retention. A closed
+job remains in PostgreSQL for direct links and history.
+
+Matches caps each new feed session at the last confirmed index cutoff. A
+[background sampler](../../internal/search/feed/index_snapshot.go) refreshes
+it on demand. A slow refresh can delay the newest postings while the feed keeps
+serving indexed results.
+
 The [weekly hiring-demand figures](../agents/public-figures.md#weekly-hiring-demand)
 use a PostgreSQL snapshot of publication counts by specialty.
 
@@ -58,6 +73,11 @@ use a PostgreSQL snapshot of publication counts by specialty.
 The [title dictionaries](../../internal/dict/classify/AGENT-REFERENCE-LANGUAGES.md)
 resolve role categories and seniority during ingestion. The [web contract generator](../../tools/gen-contracts/vocab.go)
 builds role picker search terms from the shared alias tables.
+
+The Specialization picker groups L&D programs, instructional design, digital
+learning, and learning strategy under Learning & Development. Selecting the
+entire group sends the four category values in one filter change. The skill
+dictionary separately tags explicit methods and tools in the description.
 
 ## Investigating a missing posting
 
@@ -101,15 +121,12 @@ region to the signed-in contributor, and queues unreadable or unverified destina
 without publishing them. A recorded board adopts its provider even after a failed posting
 read, while an existing operator pause remains unchanged.
 
-## WantApply regional inventory
+## WantApply partner feed
 
-WantApply global (`wantapply.com`, source `wantapply`) and Cyprus (`wantapply.cy`,
-source `wantapply-cy`) have independent vacancy sets. Neither domain substitutes the
-other. Original-posting boards bypass company-wide ingest coverage: another open
-vacancy at an employer does not establish that its whole inventory is present.
-Posting-level duplicate matching remains in place. See the
-[adapter](../../internal/ingest/sources/wantapply.go) and
-[coverage rule](../../internal/ingest/pipeline/pipeline_write.go).
+WantApply (`wantapply`) is read from its keyed partner feed, which covers both of its sites; the
+sites themselves are no longer crawled, and the separate Cyprus source is gone. The feed carries
+summaries instead of descriptions, and its postings close when it has not been refreshed for about
+an hour. See the [provider note](../../internal/ingest/sources/providers/wantapply.md).
 
 ## LinkedIn source identity and related discovery
 

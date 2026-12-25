@@ -1,8 +1,8 @@
 # CI gates and linters
 
 What each check beyond `go build`/`go vet`/`go test` enforces, how to pass it, and its
-escape hatch. Read the entry before touching what it guards. The root
-[AGENTS.md](../../AGENTS.md) keeps a one-line summary of each.
+escape hatch. Read the entry before touching what it guards. The
+[command reference](../../AGENT-REFERENCE.md#commands) summarizes the checks.
 
 ## Migrations: `pnpm check:sql`
 
@@ -126,10 +126,10 @@ and comment triggers only become active after the workflow is on the default bra
   wrapped line beginning `#659` into a heading), so run `rumdl check` and read the diff of a
   `fmt`.
 - **`pnpm check:links`** (the `docs` CI job and a pre-commit hook) resolves every relative
-  Markdown link in the repository. A dead link in the module table sends a reader somewhere
-  confidently. The hook carries no glob on purpose: what breaks a link is renaming its
-  **target**, usually a `.go` or `.svelte` file. It strips `#fragment` before resolving, so a link to a
-  renamed heading still passes: check section links by hand.
+  Markdown link in the repository. It checks that the [module directory](../../AGENT-REFERENCE-MODULES.md)
+  links to each nested `AGENTS.md`. The hook runs for all changes because renaming a
+  `.go` or `.svelte` target can break a link. It strips `#fragment` before resolving,
+  so check section links by hand.
 
 ## Syntax rules: ast-grep
 
@@ -211,6 +211,29 @@ backlog blocks nothing.
   reason in review.
 - diff-cover is installed from `.github/requirements/diff-cover.txt` (hash-pinned, in a
   virtualenv); `COVERAGE_FAIL_UNDER=<n>` overrides both thresholds for one local run.
+
+## Mutation testing: gremlins
+
+`.github/workflows/mutation.yml` runs [gremlins](https://github.com/go-gremlins/gremlins)
+nightly (and on manual dispatch) over four pure-logic packages: `internal/candidate/cvmatch`,
+`internal/dict/normalize`, `internal/search/searchintent` and `internal/job/jobhash`. It
+never runs on a pull request and gates nothing. The score table and every surviving mutant
+land in the job summary; the per-package JSON is the `mutation-results` artifact.
+
+A mutant is the code with one small change (a flipped comparison, a shifted bound). KILLED
+means a test failed, TIMED OUT counts as caught (the change made a loop spin), and LIVED means
+every test still passed, so no assertion depends on that line being right. NOT COVERED means
+no test runs it. Efficacy is killed over killed plus lived. Read a LIVED entry as a missing
+test case, usually a boundary (`>` against `>=`) the fixtures never sit on; a score is only
+worth comparing with its own history. Boundary and arithmetic mutants in size hints or
+capacities are often equivalent, behavior-preserving changes and need no test.
+
+Locally: `make mutation` runs the nightly set, `make mutation PKG=./internal/dict/normalize`
+one package (several are space-separated). It needs `gremlins` and `jq` on PATH (`mise install`
+has the pinned gremlins) and writes `mutation/report.md` plus a JSON per package; a package
+takes one to two minutes. Add a package to `DEFAULT_PKGS` in `scripts/mutation.sh` only while
+its tests are unit-only and fast, since gremlins runs them once per mutant. Settings live in
+`.gremlins.yaml`; the version is pinned in the workflow and `.mise.toml`, so bump both.
 
 ## Python lint: Ruff
 

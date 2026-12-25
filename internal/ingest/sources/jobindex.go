@@ -63,37 +63,19 @@ func (jobindex) Aggregator() {}
 type jobindexStash struct {
 	List struct {
 		StoreData struct {
-			Categories     []jobindexCategoryGroup `json:"subjobcategory_list"`
+			Categories     []jobindexCategoryGroup `json:"jobcategoryGroups"`
 			SearchResponse jobindexSearchResponse  `json:"searchResponse"`
 		} `json:"storeData"`
 	} `json:"jobsearch/result_app/list"`
 }
 
-// jobindexCategoryGroup is one `[groupName, [[name, subid], ...]]` entry of the category list.
+// jobindexCategoryGroup is one entry of the category list: a group and its subcategories. A
+// subcategory can sit under several groups.
 type jobindexCategoryGroup struct {
-	SubIDs []int
-}
-
-func (g *jobindexCategoryGroup) UnmarshalJSON(b []byte) error {
-	var pair []json.RawMessage
-	if err := json.Unmarshal(b, &pair); err != nil {
-		return err
-	}
-	if len(pair) != 2 {
-		return fmt.Errorf("category group has %d elements, want 2", len(pair))
-	}
-	var subs [][2]json.RawMessage
-	if err := json.Unmarshal(pair[1], &subs); err != nil {
-		return err
-	}
-	for _, s := range subs {
-		var id int
-		if err := json.Unmarshal(s[1], &id); err != nil {
-			return fmt.Errorf("subcategory id: %w", err)
-		}
-		g.SubIDs = append(g.SubIDs, id)
-	}
-	return nil
+	Name          string `json:"name"`
+	Subcategories []struct {
+		ID int `json:"id"`
+	} `json:"subcategories"`
 }
 
 type jobindexSearchResponse struct {
@@ -127,7 +109,10 @@ func (s jobindex) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, fmt.Errorf("jobindex: category list: %w", err)
 	}
-	subIDs := jobindexSubIDs(first.List.StoreData.Categories)
+	subIDs, err := jobindexSubIDs(first.List.StoreData.Categories)
+	if err != nil {
+		return nil, err
+	}
 	if len(subIDs) == 0 {
 		return nil, fmt.Errorf("jobindex: the search page listed no subcategories")
 	}
@@ -164,19 +149,26 @@ func (s jobindex) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 
 // jobindexSubIDs flattens the category list into distinct subcategory ids, in page order. A
 // subcategory sits under several groups (IT-ledelse is both IT and management), so it is
-// walked once.
-func jobindexSubIDs(groups []jobindexCategoryGroup) []int {
+// walked once. A group with no subcategories or an entry with no id is a changed markup, not an
+// empty group: skipping it would leave a slice unwalked and the sweep would close its postings.
+func jobindexSubIDs(groups []jobindexCategoryGroup) ([]int, error) {
 	var ids []int
 	seen := make(map[int]bool)
 	for _, g := range groups {
-		for _, id := range g.SubIDs {
-			if !seen[id] {
-				seen[id] = true
-				ids = append(ids, id)
+		if len(g.Subcategories) == 0 {
+			return nil, fmt.Errorf("jobindex: category group %q lists no subcategories", g.Name)
+		}
+		for _, sub := range g.Subcategories {
+			if sub.ID <= 0 {
+				return nil, fmt.Errorf("jobindex: category group %q has a subcategory without an id", g.Name)
+			}
+			if !seen[sub.ID] {
+				seen[sub.ID] = true
+				ids = append(ids, sub.ID)
 			}
 		}
 	}
-	return ids
+	return ids, nil
 }
 
 // slice walks one subcategory newest-first to its last page or the page cap the site declares,

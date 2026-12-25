@@ -84,6 +84,8 @@ func tierLabel(t plan.Tier) (string, error) {
 		return "Pro", nil
 	case plan.TierUltra:
 		return "Ultra", nil
+	case plan.TierFree:
+		return "", ErrNotPaying
 	default:
 		return "", ErrNotPaying
 	}

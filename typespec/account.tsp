@@ -222,6 +222,8 @@ enum NotificationKind {
   buddy_reaction,
   buddy_message,
   buddy_invitation,
+  /** The recruiter cancelled a booking-link meeting (GH #4919). */
+  booking_link_cancelled,
 }
 
 /** One job of a multi-job digest, as recorded at delivery (notify.SnapshotJob). */
@@ -272,6 +274,11 @@ model AuthEmailChange {
 
 model AuthPasswordForgot {
   /** Account email. (e.g. `me@example.com`) */
+  email?: string;
+}
+
+model AuthSignInCodeRequest {
+  /** The address to mail the sign-in code to. (e.g. `me@example.com`) */
   email?: string;
 }
 
@@ -677,6 +684,27 @@ op forgotPassword(@body body: AuthPasswordForgot): {
 @route("/auth/password/reset")
 @post
 op resetPassword(@body body: AuthPasswordReset): Data<AuthPasswordResetResult> | Problem;
+
+/**
+ * Mails a six-digit sign-in code to the address. The same code and the same answer whether
+ * or not the address has an account — spending it at `POST /auth/code/verify` signs in or
+ * creates the account. `429` inside the per-address resend cooldown or over its hourly cap.
+ */
+@summary("Mail a passwordless sign-in code.")
+@useAuth(NoAuth)
+@opExample(#{
+  parameters: #{
+    body: #{
+      email: "me@example.com",
+    },
+  },
+})
+@tag("Auth")
+@route("/auth/code/request")
+@post
+op requestSignInCode(@body body: AuthSignInCodeRequest): {
+  @statusCode _: 202;
+} | Problem;
 
 /** The names of the enabled sign-in providers. */
 @summary("List the enabled OAuth providers.")

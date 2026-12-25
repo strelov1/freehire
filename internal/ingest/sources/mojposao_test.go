@@ -274,3 +274,11 @@ func TestMojPosaoExperience(t *testing.T) {
 		}
 	}
 }
+
+// Each market is its own board, crawled on its own, so mojposao closes by board, never by source.
+func TestMojPosaoIsAFullBoardListing(t *testing.T) {
+	s := NewMojPosao(nil)
+	if !isFullBoardListing(s) || isFullCatalog(s) {
+		t.Error("mojposao must be fullBoardListing and not fullCatalog")
+	}
+}

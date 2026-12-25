@@ -120,9 +120,10 @@ func (h *trackingHandlers) GetNotificationSettings(ctx context.Context) (*apigen
 	return &apigen.GetNotificationSettingsOK{Data: notificationSettingsOut(s, faster)}, nil
 }
 
-// UpdateNotificationSettings validates and stores the caller's rule. An enabled rule needs
-// at least one valid channel. An omitted digest_interval_hours reads as the default.
-// Cookie-only.
+// UpdateNotificationSettings validates and stores the caller's rule. An enabled
+// rule needs at least one valid channel. Cookie-only. An omitted digest_interval_hours
+// reads as the default, so a client that predates the field keeps working. An
+// omitted or null consent keeps the stored one; the merge lives in the service.
 func (h *trackingHandlers) UpdateNotificationSettings(ctx context.Context, req *apigen.NotificationSettingsUpdate) (*apigen.UpdateNotificationSettingsOK, error) {
 	userID, err := requireUserIDFromContext(ctx)
 	if err != nil {
@@ -140,27 +141,10 @@ func (h *trackingHandlers) UpdateNotificationSettings(ctx context.Context, req *
 	if err != nil {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "quiet_hours_end must be HH:MM")
 	}
-	applicationEnabled, applicationExplicit := req.ApplicationDigestEnabled.Get()
-	inboxEnabled, inboxExplicit := req.InboxDigestEnabled.Get()
-	if !applicationExplicit || !inboxExplicit {
-		current, err := h.reminder.GetSettings(ctx, userID)
-		if err != nil {
-			return nil, err
-		}
-		if !applicationExplicit {
-			applicationEnabled = current.ApplicationDigestEnabled
-		}
-		if !inboxExplicit {
-			inboxEnabled = current.InboxDigestEnabled
-		}
-		if digestTime == nil && ((!applicationExplicit && applicationEnabled) || (!inboxExplicit && inboxEnabled)) {
-			digestTime = current.DigestTime
-		}
-	}
-	s, err := h.reminder.UpdateSettings(ctx, userID, reminder.Settings{
-		Enabled:                  req.Enabled.Value,
-		InboxDigestEnabled:       inboxEnabled,
-		ApplicationDigestEnabled: applicationEnabled,
+	s, err := h.reminder.PatchSettings(ctx, userID, reminder.SettingsPatch{
+		Enabled:                  ptrOf(req.Enabled.Get),
+		InboxDigestEnabled:       ptrOf(req.InboxDigestEnabled.Get),
+		ApplicationDigestEnabled: ptrOf(req.ApplicationDigestEnabled.Get),
 		Channels:                 req.Channels.Value,
 		DigestFrequency:          req.DigestFrequency.Value,
 		DigestTime:               digestTime,

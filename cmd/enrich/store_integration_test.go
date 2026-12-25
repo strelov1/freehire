@@ -220,3 +220,62 @@ func TestClaimTakesUncategorizedJobsFirst(t *testing.T) {
 		}
 	}
 }
+
+// The enqueue's top pass reads only what was written since the last run, and the catalogue
+// pass resumes where it stopped instead of restarting from the newest id every run.
+func TestEnqueueResumesFromItsCursors(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	q := db.New(pool)
+	insert := func(slug string) int64 {
+		j, err := q.UpsertJob(ctx, db.UpsertJobParams{Source: "test", ExternalID: slug, URL: "https://example.com/" + slug, Title: "Go Engineer", Company: "Acme", PublicSlug: slug, CompanySlug: "acme", Description: "Build Go services.", IsTech: pgtype.Bool{Bool: true, Valid: true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return j.ID
+	}
+	queued := func() int {
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM enrichment_outbox").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	old := insert("enq-old")
+	store := newDBStore(pool, false)
+	if _, err := store.Enqueue(ctx, enrich.Version); err != nil || queued() != 1 {
+		t.Fatalf("first enqueue: queued %d, %v; want the one job", queued(), err)
+	}
+	top, err := store.cursor(ctx, enqueueTopCursor)
+	if err != nil || top != old {
+		t.Fatalf("top cursor = %d, %v; want %d", top, err, old)
+	}
+
+	// The old entry is drained; a new posting arrives. The top pass queues the new one without
+	// the catalogue: the pass cursor wrapped to the top, so the slice re-queues the old one too.
+	if _, err := pool.Exec(ctx, "DELETE FROM enrichment_outbox"); err != nil {
+		t.Fatal(err)
+	}
+	fresh := insert("enq-new")
+	if _, err := store.Enqueue(ctx, enrich.Version); err != nil {
+		t.Fatal(err)
+	}
+	var ids []int64
+	rows, err := pool.Query(ctx, "SELECT job_id FROM enrichment_outbox ORDER BY job_id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	if len(ids) != 2 || ids[0] != old || ids[1] != fresh {
+		t.Fatalf("queued %v; want old %d and new %d", ids, old, fresh)
+	}
+	if top, _ := store.cursor(ctx, enqueueTopCursor); top != fresh {
+		t.Errorf("top cursor = %d; want %d", top, fresh)
+	}
+}

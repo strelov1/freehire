@@ -15,7 +15,7 @@ func TestCountByStageKeepsTheWholeVocabulary(t *testing.T) {
 	// Every stage is present, including the ones nobody is at: a caller reading a count of
 	// nothing must not have to tell it apart from a key the server left out.
 	for _, stage := range Stages {
-		if _, ok := got.Stages[stage]; !ok {
+		if _, ok := got.Stages[string(stage)]; !ok {
 			t.Errorf("Stages is missing %q", stage)
 		}
 	}

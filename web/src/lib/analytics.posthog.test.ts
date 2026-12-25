@@ -8,7 +8,7 @@ describe('PostHog before_send', () => {
   it('strips booking-link tokens from event and person URL properties', async () => {
     Object.assign(globalThis, {
       window: globalThis,
-      location: { hostname: 'freehire.me' },
+      location: { hostname: 'freehire.me', pathname: '/' },
       document: { createElement: () => ({}), head: { appendChild: () => {} } },
     });
     const { initTrackers } = await import('./analytics');

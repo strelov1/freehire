@@ -97,7 +97,7 @@ func clampUnit(v float64) float64 {
 // They are separate because a rejection implies `rejected` yet must never move the
 // application by itself.
 type StageImplication struct {
-	Stage    string
+	Stage    userjob.Stage
 	Advances bool
 }
 
@@ -106,18 +106,18 @@ type StageImplication struct {
 // Non-progress signals are absent on purpose: `info_request` and `incomplete_application` are
 // to-dos, and `other` means the classifier could not tell. None implies a stage.
 var signalStage = map[StatusSignal]StageImplication{
-	SignalAcknowledgement:     {Stage: "applied", Advances: true},
-	SignalScreening:           {Stage: "screening", Advances: true},
-	SignalAssessment:          {Stage: "screening", Advances: true},
-	SignalInterviewInvitation: {Stage: "interview", Advances: true},
-	SignalOffer:               {Stage: "offer", Advances: true},
-	SignalRejection:           {Stage: "rejected", Advances: false},
+	SignalAcknowledgement:     {Stage: userjob.StageApplied, Advances: true},
+	SignalScreening:           {Stage: userjob.StageScreening, Advances: true},
+	SignalAssessment:          {Stage: userjob.StageScreening, Advances: true},
+	SignalInterviewInvitation: {Stage: userjob.StageInterview, Advances: true},
+	SignalOffer:               {Stage: userjob.StageOffer, Advances: true},
+	SignalRejection:           {Stage: userjob.StageRejected, Advances: false},
 }
 
 // StageFor reports the stage a signal implies and whether it may be applied automatically.
 // An empty stage means the signal implies none. Exported for readers that show what an
 // email implies or offer a suggestion when the two disagree.
-func StageFor(sig StatusSignal) (stage string, advances bool) {
+func StageFor(sig StatusSignal) (stage userjob.Stage, advances bool) {
 	imp, ok := signalStage[sig]
 	if !ok {
 		return "", false
@@ -131,7 +131,7 @@ func StageFor(sig StatusSignal) (stage string, advances bool) {
 // This is the seam: which stage a SIGNAL implies is mail's question; whether an application
 // may MOVE between stages is a tracking rule owned by internal/application/userjob with the
 // stage vocabulary.
-func AdvanceStage(current string, sig StatusSignal) (string, bool) {
+func AdvanceStage(current userjob.Stage, sig StatusSignal) (userjob.Stage, bool) {
 	target, advances := StageFor(sig)
 	if !advances {
 		return "", false

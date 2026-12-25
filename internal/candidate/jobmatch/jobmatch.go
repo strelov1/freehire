@@ -2,13 +2,16 @@
 // user's profile skills. It is a pure, deterministic set operation over canonical
 // skilltag slugs, plus the curated adjacency dictionary from
 // internal/dict/skilladjacency — no LLM, no market data. Each job skill is exact (held),
-// adjacent (a neighbour is held, naming the via skill), or missing.
+// adjacent (a neighbour is held, naming the via skill), or missing. A skill that is not a
+// personal competency (skilltag.NotACompetency: a business model, a vendor) is left out
+// entirely, on both sides.
 package jobmatch
 
 import (
 	"math"
 
 	"github.com/strelov1/freehire/internal/dict/skilladjacency"
+	"github.com/strelov1/freehire/internal/dict/skilltag"
 )
 
 // AdjacentSkill is a job skill the profile does not hold exactly but for which it
@@ -37,18 +40,23 @@ type JobMatch struct {
 func Compute(jobSkills, profileSkills []string) JobMatch {
 	held := make(map[string]bool, len(profileSkills))
 	for _, s := range profileSkills {
-		held[s] = true
+		if !skilltag.NotACompetency(s) {
+			held[s] = true
+		}
 	}
 
 	// Non-nil slices so an empty result serialises as [] rather than null.
 	r := JobMatch{
-		Total:    len(jobSkills),
 		Matched:  []string{},
 		Adjacent: []AdjacentSkill{},
 		Missing:  []string{},
 	}
 
 	for _, skill := range jobSkills {
+		if skilltag.NotACompetency(skill) {
+			continue
+		}
+		r.Total++
 		if _, included := skilladjacency.IncludedVia(skill, held); held[skill] || included {
 			r.Matched = append(r.Matched, skill)
 		} else if via, ok := skilladjacency.AdjacentVia(skill, held); ok {

@@ -132,13 +132,18 @@ func TestMCPAccountTools_DeclareTheirEffect(t *testing.T) {
 		"answer_bank_list":      assistant.EffectReads,
 		"screening_answers_get": assistant.EffectReads,
 		"auto_apply_start":      assistant.EffectAdds,
-		// Approving sends a real application in the person's name; a client should ask.
-		"auto_apply_review":     assistant.EffectOverwrites,
 		"auto_apply_retry":      assistant.EffectOverwrites,
 		"auto_apply_cancel":     assistant.EffectOverwrites,
 		"answer_bank_save":      assistant.EffectOverwrites,
 		"answer_bank_delete":    assistant.EffectOverwrites,
 		"screening_answers_set": assistant.EffectOverwrites,
+
+		"fit_analysis_get": assistant.EffectReads,
+		"ats_report":       assistant.EffectReads,
+		// Caches a model's reading of the candidate; nothing the person wrote is touched.
+		"fit_analysis_run": assistant.EffectAdds,
+		// Replaces the earlier review with a new one.
+		"ats_review": assistant.EffectOverwrites,
 
 		// Lists headers without touching read_at.
 		"list_unread_mail": assistant.EffectReads,
@@ -167,6 +172,10 @@ func TestMCPAccountTools_DeclareTheirEffect(t *testing.T) {
 		"buddy_mock_settings_set":        assistant.EffectOverwrites,
 		"buddy_mock_schedule_set_weekly": assistant.EffectOverwrites,
 		"buddy_mock_schedule_delete":     assistant.EffectOverwrites,
+
+		"profile_export": assistant.EffectReads,
+		// Replaces the preferences and profile text it carries.
+		"profile_import": assistant.EffectOverwrites,
 
 		"experience_list": assistant.EffectReads,
 		"cv_list":         assistant.EffectReads,
@@ -270,7 +279,7 @@ func TestMCPKeyTools_ServeAlertsButNotAutoApply(t *testing.T) {
 			t.Errorf("%s: a job-alert tool missing from the key's set", tool.Name)
 		}
 	}
-	for _, tool := range h.autoApplyMCPTools() {
+	for _, tool := range h.autoApplyMCPTools(testMCPOrigin) {
 		if served[tool.Name] {
 			t.Errorf("%s: an auto-apply tool served to an API key", tool.Name)
 		}

@@ -206,6 +206,20 @@ func TestFacetdClientWriteAndReady(t *testing.T) {
 	if strings.Contains(string(got["upserts"]), "0.5") {
 		t.Fatalf("vectors sent: %s", got["upserts"])
 	}
+	if _, sent := got["assign"]; sent {
+		t.Fatalf("assign sent with nothing to assign: %s", got["assign"])
+	}
+	if err := c.Write(context.Background(), FreshExpiry(time.Unix(1_800_000_000, 0))); err != nil {
+		t.Fatal(err)
+	}
+	var assign []FacetdAssign
+	if err := json.Unmarshal(got["assign"], &assign); err != nil {
+		t.Fatal(err)
+	}
+	want := FacetdAssign{Filter: `reality.class = "fresh" AND created_ts <= 1798704000`, Attr: "reality.class", Value: "stale"}
+	if len(assign) != 1 || assign[0] != want {
+		t.Fatalf("assign = %+v, want one %+v", assign, want)
+	}
 	if err := c.Ready(context.Background()); err != nil {
 		t.Fatal(err)
 	}

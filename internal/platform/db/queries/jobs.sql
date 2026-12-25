@@ -88,7 +88,7 @@ LIMIT sqlc.arg(batch_size);
 -- REOPENS: ingest's Toucher refreshes liveness "(last_seen_at, reopen if closed) ...
 -- WITHOUT rewriting its content" (internal/ingest/pipeline/pipeline_ports.go), and a posting
 -- that merely drifts out of a feed for 48h is closed and reopened as it drifts back
--- (see the notes in sources/seek.go and sources/whatjobs.go). Skipping it on
+-- (see the note in sources/whatjobs.go). Skipping it on
 -- `closed_at IS NULL` would return it to the catalogue carrying the facets the old
 -- dictionary gave it, with nothing downstream reporting the staleness.
 --
@@ -336,6 +336,12 @@ LIMIT $2 OFFSET $3;
 -- The top of the id space cmd/serve-probe draws its random sample windows from. One
 -- backward probe of the primary key, so it stays cheap on the whole table.
 SELECT COALESCE(MAX(id), 0)::bigint FROM jobs;
+
+-- name: ListVisibleSearchJobIDs :many
+SELECT id
+FROM jobs
+WHERE id = ANY(sqlc.arg(ids)::bigint[])
+  AND closed_at IS NULL AND duplicate_of IS NULL AND NOT is_private;
 
 -- name: ListPendingSearchRemovals :many
 -- Which of these jobs are closed but still have a document in the live index: the ones

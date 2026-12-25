@@ -85,21 +85,21 @@ func (r *QueriesRepository) GetByUserID(ctx context.Context, userID int64) (Acco
 		WorkEmail:        row.ActingEmail,
 		Member:           row.Member,
 		Role:             row.Role,
-		Status:           row.Status,
+		Status:           Status(row.Status),
 		VerifiedAt:       pgconv.TimePtr(row.VerifiedAt),
 		EmailConfirmedAt: pgconv.TimePtr(row.EmailConfirmedAt),
 		CreatedAt:        row.CreatedAt.Time,
 	}, nil
 }
 
-func (r *QueriesRepository) ListPending(ctx context.Context) ([]PendingClaim, error) {
+func (r *QueriesRepository) ListPending(ctx context.Context) ([]PendingAccount, error) {
 	rows, err := r.q.ListPendingCompanyAccounts(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]PendingClaim, len(rows))
+	out := make([]PendingAccount, len(rows))
 	for i, row := range rows {
-		out[i] = PendingClaim{Account: fromRow(row.CompanyAccount), Website: row.Website}
+		out[i] = PendingAccount{Account: fromRow(row.CompanyAccount), Website: row.Website}
 	}
 	return out, nil
 }
@@ -372,7 +372,7 @@ func fromRow(row db.CompanyAccount) Account {
 		CompanySlug:      row.CompanySlug,
 		CompanyName:      row.CompanyName,
 		WorkEmail:        row.WorkEmail,
-		Status:           row.Status,
+		Status:           Status(row.Status),
 		VerifiedAt:       pgconv.TimePtr(row.VerifiedAt),
 		EmailConfirmedAt: pgconv.TimePtr(row.EmailConfirmedAt),
 		CreatedAt:        row.CreatedAt.Time,

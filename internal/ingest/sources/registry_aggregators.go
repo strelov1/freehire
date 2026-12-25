@@ -2,16 +2,17 @@ package sources
 
 import (
 	"os"
+	"time"
 
 	"github.com/strelov1/freehire/internal/ingest/sources/aggregators"
 )
 
 // aggregatorSources are the multi-company aggregators and national job boards, one
-// registry entry each (see All). seekNetworkDetail is the detail network SEEK and
-// JobStreet share.
-func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Source {
+// registry entry each (see All).
+func aggregatorSources(c HTTPClient) []Source {
 	return []Source{
 		// Multi-company aggregators (boardless): one global feed, company per posting.
+		aggregators.NewCerulean(c),
 		NewLinkedIn(c),
 		NewTecla(c),
 		NewTeamex(c),
@@ -52,9 +53,11 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		NewWorkAtAStartup(c),
 		NewJobStash(c),
 		NewArbeitnow(c),
-		// devglobaljobs rates list and detail requests at 120 req/min per IP; paced
-		// (pacedDevGlobalJobsGetter) so pagination and detail hydration share the bucket.
-		NewDevGlobalJobs(pacedDevGlobalJobsGetter(c)),
+		// devglobaljobs: 120 req/min per IP, paced so pagination and hydration share one
+		// bucket; browser UA, an owner-approved exception (see BrowserUserAgent).
+		browserUASource(c, func(g JSONGetter) Source {
+			return NewDevGlobalJobs(pacedDevGlobalJobsGetter(g))
+		}),
 		// Cutshort: Indian hiring platform, one public syndication XML carrying every
 		// posting's body and structured facets inline. City-expanded rows collapse on
 		// partnerJobId. See cutshort.go.
@@ -66,7 +69,6 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		NewHackerNews(c),
 		browserUASource(c, NewFourDayWeek),
 		NewFunctionalWorks(c),
-		NewTheHub(c),
 		NewCompleo(c),
 		NewInstaffo(c),
 		NewTechTree(c),
@@ -93,7 +95,6 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		// (classification/dedup must know about it) but every crawl attempt simply 403s, the
 		// same shape bayt/gulftalent already have.
 		NewWellfound(c),
-		NewLandingJobs(c),
 		NewTheMuse(c),
 		aggregators.NewNoFluffJobs(c),
 		// Just Join IT (justjoin.it) and its non-IT sibling RocketJobs (rocketjobs.pl): one
@@ -104,8 +105,6 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		// Centralna Baza Ofert Pracy (oferty.praca.gov.pl): Poland's public job board, listed whole
 		// from the portal's search API, whose rows carry the full offer. See cbop.go.
 		NewCBOP(c),
-		NewWantapply(c),
-		NewWantapplyCy(c),
 		NewInfoJobs(c),
 		aggregators.NewJobtech(c),
 		aggregators.NewJobnet(c),
@@ -119,8 +118,11 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		// and partner-board feeds across EU/EFTA countries. Board-based (board =
 		// country), aggregator-marked (see eures.go for the confirmed re-listing evidence).
 		aggregators.NewEures(c),
+		// Joveo: a paid publisher feed, board = the campaign's XML feed URL. See joveo.go.
+		aggregators.NewJoveo(c),
 		// International single-company adapters (boardless).
 		NewTelegramCareers(c),
+		NewEmployerCareers(pacedHTMLGetter(c, time.Second, 1)),
 		NewAmazon(c),
 		NewGoogle(c),
 		NewApple(c),
@@ -225,13 +227,9 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		NewTalentstorm(c),
 		NewMicro1(c, os.Getenv("MICRO1_REFERRAL_CODE")),
 		NewBairesDev(c, os.Getenv("BAIRESDEV_REFERRER_CODE")),
-		// RU federal open-data aggregator: board-based, sharded per region (board = OKATO code).
-		// Concurrency-limited: its gov API degrades under the pipeline's board concurrency (500s +
-		// read-timeouts), so its in-flight requests are capped to a gentle few.
-		NewTrudvsem(limitedTrudvsemGetter(c)),
 		// hh.ru: multi-company aggregator, enumerated by professional_role (board), reading the
-		// server-rendered search page's embedded state.
-		NewHH(c),
+		// server-rendered search page's embedded state. Detail is paced (see hhDetailInterval).
+		NewHHWithDetailGetter(c, pacedHHDetail(c)),
 		// SolidJobs: Polish job board, multi-company aggregator enumerated by division (board),
 		// same keyword-as-board shape as whatjobs.
 		NewSolidJobs(c),
@@ -239,20 +237,15 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		// keyless API, enumerated by search keyword (board) because few of its postings are
 		// technical and the platform's own category taxonomy cannot select them. Hydrating.
 		NewSchoolSpring(c),
-		// SEEK: the dominant AU/NZ job board, multi-company aggregator enumerated by ICT
-		// subclassification (board) with the market in region, reading its frontend search API and
-		// hydrating descriptions from its GraphQL endpoint. Keyless.
-		// Its GraphQL detail endpoint meters by a per-IP request budget, so only that path is
-		// rate-paced; the search listing stays on the bare client.
-		NewSeek(c, seekNetworkDetail),
-		NewJobStreet(c, seekNetworkDetail),
 		// Japan Dev: curated Japan technology aggregator. One public sitemap lists posting URLs;
 		// detail pages carry structured Nuxt SSR state and official ATS apply links when available.
 		NewJapanDev(c),
 		// sitemapldjson: board is a sitemap URL (plain XML or .xml.gz, index walked
 		// to a fixed depth). Region is an optional URL glob. Pages with no JobPosting
-		// are skipped. Hydrating, with a per-run cap on new detail fetches.
+		// are skipped. Hydrating, with a per-run cap on new detail fetches. A posting that
+		// leaves the sitemap is closed.
 		NewSitemapLDJSON(c),
+		NewStaffAM(pacedHTMLGetter(c, time.Second, 1)),
 		// Get in IT: German entry-level IT board. The public sitemap names the whole catalogue;
 		// posting pages carry a schema.org JobPosting. Paced, see getinit.go.
 		NewGetInIT(c),
@@ -323,12 +316,6 @@ func aggregatorSources(c HTTPClient, seekNetworkDetail *seekDetailNetwork) []Sou
 		// Workwise: a German recruiting platform whose one posting sitemap names the whole
 		// catalogue; each new posting is hydrated from its page's ld+json. See workwise.go.
 		NewWorkwise(c),
-		// Dutch public boards: the central government (werkenvoornederland), the municipalities
-		// (gemeentebanen) and the universities and research institutes (academictransfer). Each
-		// is one posting sitemap; every new posting is hydrated from its page's ld+json.
-		NewWerkenVoorNederland(c),
-		NewGemeentebanen(c),
-		NewAcademicTransfer(c),
 		NewJobsACUK(c),
 		pacedCharityJob(c),
 		// CHECK-IN (mein-check-in.de): a German applicant portal of savings banks, cooperative

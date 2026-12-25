@@ -119,6 +119,16 @@ export function profileApi({ call, request, requestData }: Http) {
     );
   }
 
+  /** Replace the exact job titles the user follows (max 5; `[]` clears them). Its own write,
+   *  like the companies to avoid, so a stale autosave cannot erase it, and it creates a
+   *  minimal profile when there is none. 400 past 5 titles or for one over 100 characters. */
+  async function putProfileTitles(titles: string[]): Promise<UserProfile> {
+    return requestData<UserProfile>(
+      '/api/v1/me/profile/titles',
+      jsonBody('PUT', { titles } satisfies components['schemas']['ProfileTitlesUpdate']),
+    );
+  }
+
   /** Take a company back off the list; null when the user has no profile. Safe to repeat. */
   async function restoreCompany(slug: string): Promise<UserProfile | null> {
     return requestData<UserProfile | null>(`/api/v1/me/profile/excluded-companies/${encodeURIComponent(slug)}`, {
@@ -242,9 +252,10 @@ export function profileApi({ call, request, requestData }: Http) {
 
   /** Store (or replace) the caller's CV, which also starts its free background parse. Fails
    *  loudly where `extractResumeProfile` would not: 501 means storage is unconfigured and
-   *  nothing was stored. Cookie-only. */
-  async function putResume(file: File): Promise<ResumeMeta> {
-    if (file.size > RESUME_MAX_BYTES) {
+   *  nothing was stored. Cookie-only. A string is stored as a plain-text CV (a CV pasted
+   *  into the onboarding). */
+  async function putResume(file: File | string): Promise<ResumeMeta> {
+    if (typeof file !== 'string' && file.size > RESUME_MAX_BYTES) {
       throw new ApiError(
         413,
         `This PDF is larger than ${RESUME_MAX_MB} MB. Compress it or export a lighter PDF and try again.`,
@@ -334,6 +345,7 @@ export function profileApi({ call, request, requestData }: Http) {
     saveProfile,
     excludeCompany,
     restoreCompany,
+    putProfileTitles,
     getScreeningAnswers,
     updateScreeningAnswers,
     getSurvey,

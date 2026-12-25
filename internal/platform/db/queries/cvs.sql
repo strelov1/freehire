@@ -7,13 +7,6 @@ INSERT INTO cvs (user_id, title, template_id, data, is_tailored)
 VALUES ($1, $2, $3, $4, false)
 RETURNING id, title, template_id, created_at, updated_at;
 
--- name: ListCVsByUser :many
--- A user's CVs as metadata (no data blob), newest edit first.
-SELECT id, title, template_id, created_at, updated_at
-FROM cvs
-WHERE user_id = $1
-ORDER BY updated_at DESC;
-
 -- name: ListTailoredCVsByUser :many
 -- A user's TAILORED CVs (bound to a vacancy), newest edit first — the re-open list. Carries the
 -- vacancy's public slug and the bound agent session so each row links back to its workspace.
@@ -62,6 +55,12 @@ RETURNING id, title, template_id, created_at, updated_at;
 -- when nothing was deleted (foreign or missing id).
 DELETE FROM cvs
 WHERE id = $1 AND user_id = $2;
+
+-- name: LockUserBaseCVSeed :exec
+-- Serializes one user's base-CV seeding for the transaction, so "has no base" and the
+-- insert of one are a single step: two first tailors cannot each seed a base. Never held
+-- across model calls; only the seed check and insert.
+SELECT pg_advisory_xact_lock(hashtextextended('cv_base_seed:' || sqlc.arg(user_id)::bigint::text, 0));
 
 -- name: GetBaseCVByUser :one
 -- The user's DEFAULT base CV — the one used wherever a single base is needed without asking

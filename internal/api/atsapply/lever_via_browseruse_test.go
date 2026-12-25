@@ -1,6 +1,10 @@
 package atsapply
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/strelov1/freehire/internal/application/autoapply"
+)
 
 // Lever's forms carry an invisible hCaptcha — measured 2026-09-10 on 10 of 12 live
 // postings — and this package's own headless Chrome passes it about one attempt in eight,
@@ -23,8 +27,10 @@ func TestLeverGoesThroughTheCloudAgent(t *testing.T) {
 func TestCloudAgentIsSentTheFormsOwnPage(t *testing.T) {
 	posting := "https://jobs.lever.co/acme/abc-123"
 
-	got := agentTargetURL("lever", posting)
-
+	got, err := agentTargetURL(autoapply.Claimed{Provider: "lever", ExternalID: "acme:abc-123", JobURL: posting})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if want := posting + "/apply"; got != want {
 		t.Errorf("agentTargetURL = %q, want %q", got, want)
 	}
@@ -32,9 +38,13 @@ func TestCloudAgentIsSentTheFormsOwnPage(t *testing.T) {
 
 // A provider whose posting URL IS the form page is handed it unchanged.
 func TestCloudAgentTargetIsUnchangedWhereTheFormLivesOnThePosting(t *testing.T) {
-	posting := "https://jobs.ashbyhq.com/acme/abc-123"
+	posting := "https://acme.recruitee.com/o/backend-engineer"
 
-	if got := agentTargetURL("ashby", posting); got != posting {
+	got, err := agentTargetURL(autoapply.Claimed{Provider: "recruitee", ExternalID: "acme:12345", JobURL: posting})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != posting {
 		t.Errorf("agentTargetURL = %q, want it unchanged", got)
 	}
 }
@@ -69,5 +79,21 @@ func TestSubmittableProvidersOmitsTheCloudAgentInShadowMode(t *testing.T) {
 	t.Setenv("AUTO_APPLY_BROWSERUSE_ENFORCE", "")
 	if got := SubmittableProviders(); got["greenhouse"] || got["workable"] {
 		t.Errorf("SubmittableProviders() = %v in shadow mode", got)
+	}
+}
+
+// Recruitee's form is on the posting page itself: measured 2026-11-27 on three open live
+// postings (a *.recruitee.com board and a custom careers domain), each answering 200 with
+// <form id="offer-application-form"> and no redirect. So, like Ashby, it needs no URL
+// derivation — the posting URL is the form page.
+func TestCloudAgentTargetIsThePostingURLForRecruitee(t *testing.T) {
+	posting := "https://careers.acme.com/o/staff-backend-engineer"
+
+	got, err := agentTargetURL(autoapply.Claimed{Provider: "recruitee", ExternalID: "acme:2709227", JobURL: posting})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != posting {
+		t.Errorf("agentTargetURL = %q, want the posting URL unchanged", got)
 	}
 }

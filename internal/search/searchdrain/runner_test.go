@@ -34,9 +34,10 @@ type fakeStore struct {
 	failCalls       []failCall
 	attempts        map[int64]int // outbox id -> attempts so far
 
-	reapCalls []int // max_rows per Reap call
-	reaped    int64 // rows Reap reports removed
-	reapErr   error
+	reapDeadline time.Time
+	reapCalls    []int // max_rows per Reap call
+	reaped       int64 // rows Reap reports removed
+	reapErr      error
 }
 
 type failCall struct {
@@ -86,7 +87,10 @@ func (s *fakeStore) Jobs(_ context.Context, ids []int64) ([]db.Job, error) {
 	return out, nil
 }
 
-func (s *fakeStore) Complete(_ context.Context, entries []Claimed) error {
+func (s *fakeStore) Complete(ctx context.Context, entries []Claimed) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var ids []int64
@@ -109,56 +113,12 @@ func (s *fakeStore) Fail(_ context.Context, outboxID int64, msg string, maxAttem
 	return s.attempts[outboxID] >= maxAttempts, nil
 }
 
-func (s *fakeStore) Reap(_ context.Context, maxRows int) (int64, error) {
+func (s *fakeStore) Reap(ctx context.Context, maxRows int) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.reapDeadline, _ = ctx.Deadline()
 	s.reapCalls = append(s.reapCalls, maxRows)
 	return s.reaped, s.reapErr
-}
-
-func TestRunnerReapsIneligibleEntriesBeforeDraining(t *testing.T) {
-	store := newFakeStore()
-	store.reaped = 7
-	ix := newFakeIndexer()
-	seed(store, 1, 2)
-
-	stats, err := Runner{Store: store, Indexer: ix}.Run(context.Background(), opt())
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-
-	if len(store.reapCalls) != 1 {
-		t.Fatalf("Reap called %d times, want exactly once per run", len(store.reapCalls))
-	}
-	if stats.Reaped != 7 {
-		t.Errorf("stats.Reaped = %d, want 7", stats.Reaped)
-	}
-	// Reaping first means the claim does not have to scan past rows it would only
-	// skip, and the depth gauge stops counting work nobody will ever do.
-	if stats.Indexed != 2 {
-		t.Errorf("stats.Indexed = %d, want 2 — reaping must not disturb the drain", stats.Indexed)
-	}
-}
-
-func TestRunnerDrainsEvenWhenReapFails(t *testing.T) {
-	store := newFakeStore()
-	store.reapErr = errors.New("deadlock detected")
-	ix := newFakeIndexer()
-	seed(store, 1, 2, 3)
-
-	stats, err := Runner{Store: store, Indexer: ix}.Run(context.Background(), opt())
-
-	// Reaping is housekeeping. Letting it fail the run would trade a queue that is
-	// merely untidy for one that is not being drained at all.
-	if err != nil {
-		t.Fatalf("Run returned %v, want the reap failure to be logged and the drain to continue", err)
-	}
-	if stats.Indexed != 3 {
-		t.Errorf("stats.Indexed = %d, want 3", stats.Indexed)
-	}
-	if stats.Reaped != 0 {
-		t.Errorf("stats.Reaped = %d, want 0 when the reap failed", stats.Reaped)
-	}
 }
 
 // fakeIndexer records IndexBatch calls. batchFails makes any multi-job IndexBatch
@@ -173,6 +133,9 @@ type fakeIndexer struct {
 	// return its error — simulating a push that is genuinely still working server-side
 	// (Meilisearch never reported a failure) but outran the caller's CallTimeout.
 	blockUntilCtxDone bool
+	// blockSingles hangs only single-job calls until the context ends, so a batch can fail
+	// for an ordinary reason and the per-entry retry then outruns CallTimeout.
+	blockSingles bool
 	// stopRun cancels the run's own context from inside a push, standing in for the
 	// SIGTERM freehire-reindexw sends this service before every rebuild.
 	stopRun context.CancelFunc
@@ -188,14 +151,20 @@ type fakeIndexer struct {
 
 func newFakeIndexer() *fakeIndexer { return &fakeIndexer{indexErr: map[int64]error{}} }
 
-func (ix *fakeIndexer) IndexBatch(ctx context.Context, jobs []db.Job) error {
+// IndexBatch accepts every wave and fails it, if at all, when it is waited for: that is how the
+// engine reports a document it rejects.
+func (ix *fakeIndexer) IndexBatch(_ context.Context, jobs []db.Job) (Wait, error) {
+	return func(ctx context.Context) error { return ix.apply(ctx, jobs) }, nil
+}
+
+func (ix *fakeIndexer) apply(ctx context.Context, jobs []db.Job) error {
 	ix.mu.Lock()
 	ids := make([]int64, len(jobs))
 	for i, j := range jobs {
 		ids[i] = j.ID
 	}
 	ix.indexCalls = append(ix.indexCalls, ids)
-	block, stop, opaque := ix.blockUntilCtxDone, ix.stopRun, ix.opaqueErr
+	block, stop, opaque := ix.blockUntilCtxDone || (ix.blockSingles && len(jobs) == 1), ix.stopRun, ix.opaqueErr
 	ix.mu.Unlock()
 
 	if stop != nil {

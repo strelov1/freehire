@@ -22,7 +22,11 @@ const (
 // RecordLinkedInRead remembers a LinkedIn posting read as not on-site. Implements
 // pipeline.PostingReadRecorder.
 func (s *dbStore) RecordLinkedInRead(ctx context.Context, postingID, applyMethod string) error {
-	return s.q.UpsertLinkedInPostingRead(ctx, db.UpsertLinkedInPostingReadParams{PostingID: postingID, ApplyMethod: applyMethod})
+	if err := s.q.UpsertLinkedInPostingRead(ctx, db.UpsertLinkedInPostingReadParams{PostingID: postingID, ApplyMethod: applyMethod}); err != nil {
+		return err
+	}
+	s.seenSets.remember("linkedin", postingID, false)
+	return nil
 }
 
 // linkedInReadCutoff is the age bound of a usable cache row: the store's body-refresh cutoff

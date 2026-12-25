@@ -16,12 +16,12 @@ import (
 func TestParse_ITAdjacentCoverage(t *testing.T) {
 	cases := []struct{ title, wantCategory string }{
 		// technical_writing — content/localization crafts, guard: beat bare designer
-		{"Instructional Designer", "technical_writing"},
-		{"Senior Instructional Designer", "technical_writing"},
-		{"Learning Designer", "technical_writing"},
-		{"Curriculum Designer", "technical_writing"},
-		{"Learning Experience Designer", "technical_writing"},
-		{"E-Learning Developer", "technical_writing"},
+		{"Instructional Designer", "instructional_design"},
+		{"Senior Instructional Designer", "instructional_design"},
+		{"Learning Designer", "instructional_design"},
+		{"Curriculum Designer", "instructional_design"},
+		{"Learning Experience Designer", "instructional_design"},
+		{"E-Learning Developer", "digital_learning"},
 		{"Translator", "technical_writing"},
 		{"French Translator", "technical_writing"},
 		{"Localization Engineer", "technical_writing"},

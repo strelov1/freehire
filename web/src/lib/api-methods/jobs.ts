@@ -26,6 +26,7 @@ import type { components } from '#lib/generated/api.js';
 import { ApiError, jsonBody, query, toSlice } from '../api-core';
 
 export type ToolJob = components['schemas']['ToolJob'];
+type TitleReading = components['schemas']['TitleReading'];
 export type ResumeReviewPosting = components['schemas']['ResumeReviewPosting'];
 export type InterviewPrepSheet = components['schemas']['InterviewPrepSheet'];
 
@@ -53,6 +54,12 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
    *  renders them; the source job is excluded by the backend. */
   async function getSimilarJobs(slug: string): Promise<Job[]> {
     return requestData<Job[]>(`/api/v1/jobs/${slug}/similar`);
+  }
+
+  /** The job page's beacon, sent once the page has loaded in a browser: a person's view may
+   *  queue a stale LinkedIn posting for a liveness re-check. Always 204; the answer is ignored. */
+  async function markJobViewed(slug: string): Promise<void> {
+    await call(`/api/v1/jobs/${encodeURIComponent(slug)}/viewed`, { method: 'POST' });
   }
 
   /** Up to three people who recruit for the job's company. Paid: 402 without a plan or with
@@ -86,20 +93,21 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
 
   /** The open postings sharing this job's role cluster — the "openings across cities"
    *  list under a collapsed role. `total` is the whole cluster's open size (pre-limit),
-   *  so the header stays accurate when `copies` is a capped page. */
+   *  so the header stays accurate when `copies` is a capped page. `totalCapped` says the
+   *  cluster is larger than the API reads, and `total` is then a lower bound. */
   async function getJobCopies(
     slug: string,
     limit?: number,
     offset?: number,
-  ): Promise<{ copies: JobCopy[]; total: number }> {
+  ): Promise<{ copies: JobCopy[]; total: number; totalCapped: boolean }> {
     const qs = new URLSearchParams();
     if (limit != null) qs.set('limit', String(limit));
     if (offset != null) qs.set('offset', String(offset));
     const suffix = qs.toString() ? `?${qs}` : '';
-    const res = await request<{ data: JobCopy[]; meta: { total: number } }>(`/api/v1/jobs/${slug}/copies${suffix}`);
+    const res = await request<components['schemas']['JobCopiesPage']>(`/api/v1/jobs/${slug}/copies${suffix}`);
     // Every list endpoint returns a `meta` envelope (see the backend contract), so
     // access it directly — same convention as toSlice/listMyJobs/getInbox.
-    return { copies: res.data, total: res.meta.total };
+    return { copies: res.data, total: res.meta.total, totalCapped: res.meta.total_capped ?? false };
   }
 
   /** How well the job addressed by `slug` is covered by the caller's profile skills:
@@ -172,6 +180,13 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
     return requestData<ApiSuggestion[]>(`/api/v1/suggest?${params}`, { signal });
   }
 
+  /** How the title dictionary reads a typed job title: the specialization (`category`) and
+   *  level (`seniority`) postings with that title are filed under, each absent when the title
+   *  names none. Public and model-free, so the role picker asks once typing settles. */
+  function readTitle(q: string, signal?: AbortSignal): Promise<TitleReading> {
+    return requestData<TitleReading>(`/api/v1/dictionary/title?${new URLSearchParams({ q })}`, { signal });
+  }
+
   /** Ask for a specialization, skill, or industry the dictionary does not hold yet. Signed-in
    *  only; 409 when the term already resolves, 429 past the daily cap. */
   function recordDictionaryGap(
@@ -182,7 +197,7 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
   }
 
   /** Turn a written description of a job search into filter values (the AI filter).
-   *  Signed-in only. `previous` refines an interpretation already on screen: the
+   *  Open to guests too. `previous` refines an interpretation already on screen: the
    *  server returns a complete replacement search, not a diff, so the caller always
    *  has one coherent result to show. Nothing is stored on either side. */
   async function interpretSearch(text: string, previous?: Interpretation): Promise<Interpretation> {
@@ -351,6 +366,7 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
     getResumeReviewPosting,
     getJob,
     getSimilarJobs,
+    markJobViewed,
     findRecruiterContacts,
     getApplyForm,
     getDirectApplyForm,
@@ -363,6 +379,7 @@ export function jobsApi({ call, request, requestData, baseUrl }: Http) {
     recentJobsFeedUrl,
     searchJobs,
     suggest,
+    readTitle,
     recordDictionaryGap,
     interpretSearch,
     swipeDeck,

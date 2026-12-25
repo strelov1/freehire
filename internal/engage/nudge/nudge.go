@@ -4,6 +4,8 @@
 // interview-prep (a stage_set moved an application into `interview`), and
 // job-closed (a listing the candidate is still actively tracking closed) — over
 // the same account-level notification_settings rule internal/engage/reminder reads.
+// Beside them, the auto-apply outcome kinds and apply-pending (an application started
+// on an open job and never sent) answer something the candidate started and skip the opt-in.
 //
 // One pass (Runner.Run) does MATCH then DELIVER, mirroring internal/engage/notify:
 // MATCH records new candidates in the application_nudges ledger; DELIVER leases
@@ -18,12 +20,12 @@ package nudge
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"time"
 
-	"github.com/strelov1/freehire/internal/engage/batchnotify"
+	"github.com/strelov1/freehire/internal/application/userjob"
+
 	"github.com/strelov1/freehire/internal/engage/deliverywindow"
 	"github.com/strelov1/freehire/internal/engage/notify"
 	"github.com/strelov1/freehire/internal/job/silence"
@@ -31,30 +33,39 @@ import (
 	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
+// Kind is a nudge kind, the value of application_nudges.kind.
+type Kind string
+
 // Nudge kinds. Also the CHECK constraint on application_nudges.kind.
 const (
-	KindFollowUp      = "follow_up"
-	KindInterviewPrep = "interview_prep"
-	KindJobClosed     = "job_closed"
+	KindFollowUp      Kind = "follow_up"
+	KindInterviewPrep Kind = "interview_prep"
+	KindJobClosed     Kind = "job_closed"
 	// KindAutoApplySubmitted, KindAutoApplyBlocked and KindAutoApplyFailed report an
 	// unattended auto-apply attempt's terminal outcome. Their condition is permanent
 	// once written, so Runner.actionable treats them as unconditionally actionable.
 	// The Blocked and Failed candidate queries are mutually exclusive (failed_at
 	// wins), so one attempt never matches as both.
-	KindAutoApplySubmitted = "auto_apply_submitted"
-	KindAutoApplyBlocked   = "auto_apply_blocked"
-	KindAutoApplyFailed    = "auto_apply_failed"
+	KindAutoApplySubmitted Kind = "auto_apply_submitted"
+	KindAutoApplyBlocked   Kind = "auto_apply_blocked"
+	KindAutoApplyFailed    Kind = "auto_apply_failed"
 	// KindAutoApplyReviewReady reminds the candidate that a tailored entry waits for their
 	// approval. Actionable only while the job is open; it skips the in-app record because
 	// cmd/auto-apply already wrote one per entry when the preview landed.
-	KindAutoApplyReviewReady = "auto_apply_review_ready"
+	KindAutoApplyReviewReady Kind = "auto_apply_review_ready"
+	// KindApplyPending reminds the candidate of applications they started (stage
+	// 'preparing', often a CV tailored for the job) and never sent. Like the auto-apply
+	// kinds it answers something the candidate started, so it is sent without the nudge
+	// opt-in, falling back to email; an activity group turned off still stops it. See
+	// apply_pending.go.
+	KindApplyPending Kind = "apply_pending"
 )
 
 // Message is the display shape of one nudge, rendered by a Notifier into a
 // channel-specific message. No internal ids leak into it. DaysSilent is set for
 // KindFollowUp only.
 type Message struct {
-	Kind       string
+	Kind       Kind
 	JobTitle   string
 	Company    string
 	Slug       string
@@ -100,6 +111,7 @@ type Store interface {
 	ListAutoApplyBlockedCandidates(ctx context.Context, windowDays int32) ([]db.ListAutoApplyBlockedCandidatesRow, error)
 	ListAutoApplyFailedCandidates(ctx context.Context, windowDays int32) ([]db.ListAutoApplyFailedCandidatesRow, error)
 	ListAutoApplyReviewReadyCandidates(ctx context.Context, windowDays int32) ([]db.ListAutoApplyReviewReadyCandidatesRow, error)
+	ListApplyPendingCandidates(ctx context.Context, arg db.ListApplyPendingCandidatesParams) ([]db.ListApplyPendingCandidatesRow, error)
 	RecordNudge(ctx context.Context, arg db.RecordNudgeParams) (int64, error)
 	ClaimDueNudges(ctx context.Context, arg db.ClaimDueNudgesParams) ([]int64, error)
 	GetNudgeForDelivery(ctx context.Context, id int64) (db.GetNudgeForDeliveryRow, error)
@@ -131,6 +143,12 @@ type Config struct {
 	AutoApplyOutcomeWindowDays int32
 	// AutoApplyReviewWindowDays bounds ListAutoApplyReviewReadyCandidates' created_at.
 	AutoApplyReviewWindowDays int32
+	// ApplyPendingMinAgeDays is how long a prepared application waits before it is worth
+	// a reminder; ApplyPendingWindowDays bounds how far back the scan looks, and
+	// ApplyPendingCooldownDays is the least time between two such mails to one account.
+	ApplyPendingMinAgeDays   int32
+	ApplyPendingWindowDays   int32
+	ApplyPendingCooldownDays int32
 	// LeaseSeconds is the delivery lease: a claimed-but-unfinished nudge is
 	// reclaimable after this, which doubles as the crash reaper.
 	LeaseSeconds int32
@@ -154,6 +172,9 @@ func DefaultConfig() Config {
 		JobClosedWindowDays:        7,
 		AutoApplyOutcomeWindowDays: 7,
 		AutoApplyReviewWindowDays:  30,
+		ApplyPendingMinAgeDays:     2,
+		ApplyPendingWindowDays:     10,
+		ApplyPendingCooldownDays:   3,
 		LeaseSeconds:               600,
 		ClaimBatch:                 500,
 		MaxAttempts:                5,
@@ -186,7 +207,7 @@ type batch struct {
 // different kinds are different errands.
 type batchKey struct {
 	userID int64
-	kind   string
+	kind   Kind
 }
 
 // Runner executes MATCH+DELIVER passes.
@@ -243,7 +264,7 @@ func (r *Runner) match(ctx context.Context, stats *Stats) error {
 			continue
 		}
 		affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
-			UserID: c.UserID, JobID: c.JobID.Int64, Kind: KindFollowUp,
+			UserID: c.UserID, JobID: c.JobID.Int64, Kind: string(KindFollowUp),
 			EpisodeKey: c.LastActivityAt,
 		})
 		if err != nil {
@@ -261,7 +282,7 @@ func (r *Runner) match(ctx context.Context, stats *Stats) error {
 			continue // defensive: the query's WHERE clause already guarantees both are set
 		}
 		affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
-			UserID: e.UserID, JobID: e.JobID.Int64, Kind: KindInterviewPrep,
+			UserID: e.UserID, JobID: e.JobID.Int64, Kind: string(KindInterviewPrep),
 			EpisodeKey: e.OccurredAt,
 		})
 		if err != nil {
@@ -276,7 +297,10 @@ func (r *Runner) match(ctx context.Context, stats *Stats) error {
 	}
 	stats.Matched += int(closed)
 
-	return r.matchAutoApply(ctx, stats)
+	if err := r.matchAutoApply(ctx, stats); err != nil {
+		return err
+	}
+	return r.matchApplyPending(ctx, stats)
 }
 
 // deliver leases due nudges and fires each.
@@ -306,7 +330,7 @@ func (r *Runner) collect(ctx context.Context, due []int64, stats *Stats) []*batc
 		if !ok {
 			continue
 		}
-		key := batchKey{userID: info.UserID, kind: info.Kind}
+		key := batchKey{userID: info.UserID, kind: Kind(info.Kind)}
 		b := byKey[key]
 		if b == nil {
 			b = &batch{info: info}
@@ -338,12 +362,15 @@ func (r *Runner) validate(ctx context.Context, id int64, stats *Stats) (db.GetNu
 		return info, false
 	}
 	if !r.actionable(info) {
-		if _, err := r.store.CancelNudgeAtFire(ctx, id); err != nil {
+		n, err := r.store.CancelNudgeAtFire(ctx, id)
+		if err != nil {
 			log.Printf("nudge: cancel-at-fire %d: %v", id, err)
 			r.release(ctx, id)
 			return info, false
 		}
-		stats.Cancelled++
+		if n > 0 {
+			stats.Cancelled++
+		}
 		return info, false
 	}
 	if deliverywindow.InQuietHours(r.now(), info.Timezone.String, pgconv.DurationPtr(info.QuietHoursStart), pgconv.DurationPtr(info.QuietHoursEnd)) {
@@ -359,51 +386,13 @@ func (r *Runner) validate(ctx context.Context, id int64, stats *Stats) (db.GetNu
 // message projects one delivery row into the display shape a channel renders.
 func (r *Runner) message(info db.GetNudgeForDeliveryRow) Message {
 	msg := Message{
-		Kind: info.Kind, JobTitle: info.Title, Company: info.Company,
+		Kind: Kind(info.Kind), JobTitle: info.Title, Company: info.Company,
 		Slug: info.PublicSlug, URL: info.URL, UserID: info.UserID,
 	}
-	if info.Kind == KindFollowUp && info.LastActivityAt.Valid {
+	if Kind(info.Kind) == KindFollowUp && info.LastActivityAt.Valid {
 		msg.DaysSilent = silence.Days(r.now(), info.LastActivityAt.Time)
 	}
 	return msg
-}
-
-// deliverBatch sends one (account, kind) batch as a single message per channel and
-// finalizes every ledger row in it: one send outcome decides all of its nudges.
-func (r *Runner) deliverBatch(ctx context.Context, b *batch, stats *Stats) {
-	sent, failedErr := r.deliverChannels(ctx, b.info, b.msgs)
-
-	switch {
-	case sent > 0:
-		if failedErr != nil {
-			log.Printf("nudge: user %d %s delivered with a co-channel error: %v", b.info.UserID, b.info.Kind, failedErr)
-		}
-		for _, id := range b.ids {
-			if _, err := r.store.MarkNudgeDelivered(ctx, id); err != nil {
-				log.Printf("nudge: mark delivered %d: %v", id, err)
-			}
-		}
-		r.recordNotification(ctx, b)
-		stats.Delivered += len(b.ids)
-		stats.Messages += sent
-	case failedErr != nil:
-		log.Printf("nudge: deliver %s batch for user %d: %v", b.info.Kind, b.info.UserID, failedErr)
-		for _, id := range b.ids {
-			if err := r.store.RecordNudgeDeliveryFailure(ctx, db.RecordNudgeDeliveryFailureParams{
-				ID:          id,
-				LastError:   failedErr.Error(),
-				MaxAttempts: r.cfg.MaxAttempts,
-			}); err != nil {
-				log.Printf("nudge: record failure %d: %v", id, err)
-			}
-		}
-		stats.Failed += len(b.ids)
-	default:
-		for _, id := range b.ids {
-			r.release(ctx, id)
-		}
-		stats.SoftSkips += len(b.ids)
-	}
 }
 
 // actionable re-derives the triggering condition from the live delivery context: a
@@ -413,14 +402,21 @@ func (r *Runner) deliverBatch(ctx context.Context, b *batch, stats *Stats) {
 // outcomes or removing the application cancel the notification. The auto-apply
 // outcome kinds need no re-derivation: their condition cannot lapse.
 func (r *Runner) actionable(info db.GetNudgeForDeliveryRow) bool {
-	if !info.NotificationsEnabled && !isAutoApplyOutcome(info.Kind) {
+	if !info.NotificationsEnabled && !withoutOptIn(Kind(info.Kind)) {
+		return false
+	}
+	// The kinds sent without the nudge opt-in still stop at an explicit
+	// activity opt-out: every such mail carries that group's unsubscribe
+	// link, so the link has to work for them too. A missing settings row
+	// is not an opt-out and still sends.
+	if info.HasNotificationSettings && !info.NotificationsEnabled && withoutOptIn(Kind(info.Kind)) {
 		return false
 	}
 	stage := ""
 	if info.Stage.Valid {
 		stage = info.Stage.String
 	}
-	switch info.Kind {
+	switch Kind(info.Kind) {
 	case KindFollowUp:
 		if !info.JobOpen || !info.ApplicationExists {
 			return false
@@ -431,67 +427,41 @@ func (r *Runner) actionable(info db.GetNudgeForDeliveryRow) bool {
 		}
 		return silence.StateFor(stage, days, info.HasPendingSuggestion) == silence.Silent
 	case KindInterviewPrep:
-		return info.JobOpen && info.ApplicationExists && stage == "interview"
+		return info.JobOpen && info.ApplicationExists && userjob.Stage(stage) == userjob.StageInterview
 	case KindJobClosed:
 		if !info.ApplicationExists || !info.JobClosedEpisodeCurrent {
 			return false
 		}
 		_, active := silence.ThresholdDays(stage)
-		return !info.JobOpen && (active || stage == "expired")
+		return !info.JobOpen && (active || userjob.Stage(stage) == userjob.StageExpired)
 	case KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed:
 		// Permanent once matched; nothing to re-derive.
 		return true
 	case KindAutoApplyReviewReady:
 		return info.JobOpen && info.AutoApplyReviewPending
+	case KindApplyPending:
+		return applyPendingActionable(info, stage)
 	default:
 		return false
 	}
 }
 
-// deliverChannels attempts each configured channel that has a usable destination,
-// sending the whole batch as one message per channel. It reports how many messages
-// landed (a count, since email plus Telegram is two) and the last hard error; a
-// channel with no destination or no notifier is a soft-skip. One successful channel
-// makes the batch delivered.
-func (r *Runner) deliverChannels(ctx context.Context, info db.GetNudgeForDeliveryRow, msgs []Message) (sent int, failedErr error) {
-	for _, ch := range channelsFor(info) {
-		dest, ok := notify.Recipient(ch, recipientInfo(info))
-		if !ok {
-			continue
-		}
-		err := r.notifier.Send(ctx, ch, dest, msgs)
-		if errors.Is(err, ErrChannelNotConfigured) {
-			continue
-		}
-		// Closed for good: forget it and skip this channel without recording a
-		// failure; a nudge whose other channel worked is still delivered.
-		if errors.Is(err, ErrRecipientGone) {
-			batchnotify.UnlinkTelegram(ctx, r.store, "nudge", info.UserID, err)
-			continue
-		}
-		if err != nil {
-			failedErr = err
-			continue
-		}
-		sent++
-	}
-	return sent, failedErr
-}
-
 // isAutoApplyOutcome reports the kinds that answer an attempt the candidate started
 // themselves. They are transactional notices: sent without the nudge opt-in.
-func isAutoApplyOutcome(kind string) bool {
+func isAutoApplyOutcome(kind Kind) bool {
 	switch kind {
 	case KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed, KindAutoApplyReviewReady:
 		return true
+	case KindFollowUp, KindInterviewPrep, KindJobClosed, KindApplyPending:
+		return false
 	}
 	return false
 }
 
-// channelsFor is the account's own channels, or email for an auto-apply outcome when the
-// account never enabled any: without it most auto-apply users would hear nothing.
+// channelsFor is the account's own channels, or email for a kind sent without the opt-in
+// when the account never enabled any: without it most candidates would hear nothing.
 func channelsFor(info db.GetNudgeForDeliveryRow) []string {
-	if isAutoApplyOutcome(info.Kind) && (!info.NotificationsEnabled || len(info.Channels) == 0) {
+	if withoutOptIn(Kind(info.Kind)) && (!info.NotificationsEnabled || len(info.Channels) == 0) {
 		return []string{notify.ChannelEmail}
 	}
 	return info.Channels
@@ -515,10 +485,18 @@ func recipientInfo(info db.GetNudgeForDeliveryRow) notify.RecipientInfo {
 // A failure here must not fail the delivery: the batch was already sent and marked
 // delivered.
 func (r *Runner) recordNotification(ctx context.Context, b *batch) {
-	if b.info.Kind == KindAutoApplyReviewReady {
+	switch Kind(b.info.Kind) {
+	case KindAutoApplyReviewReady:
 		return // cmd/auto-apply recorded each entry's own notification already
+	case KindApplyPending:
+		// The notification center's kinds are a closed API enum, and the tracking board
+		// already lists every prepared application; the mail is the point of this kind.
+		return
+	case KindFollowUp, KindInterviewPrep, KindJobClosed,
+		KindAutoApplySubmitted, KindAutoApplyBlocked, KindAutoApplyFailed:
+		// Recorded below.
 	}
-	title, body := renderNudgeBatch(b.info.Kind, b.msgs)
+	title, body := renderNudgeBatch(Kind(b.info.Kind), b.msgs)
 	arg := db.RecordNotificationParams{
 		UserID: b.info.UserID,
 		Kind:   "nudge_" + b.info.Kind,

@@ -83,9 +83,11 @@ func TestGreenhouseProbe(t *testing.T) {
 		"https://boards-api.greenhouse.io/v1/boards/acme/jobs":  `{"jobs":[{"id":1},{"id":2}]}`,
 		"https://boards-api.greenhouse.io/v1/boards/acme":       `{"name":"Acme Inc"}`,
 		"https://boards-api.greenhouse.io/v1/boards/empty/jobs": `{"jobs":[]}`,
-		// A board whose jobs endpoint works but metadata lacks a name falls back to the slug.
+		// A board whose jobs endpoint works but metadata states no name, or does not answer,
+		// reports none.
 		"https://boards-api.greenhouse.io/v1/boards/noname/jobs": `{"jobs":[{"id":7}]}`,
 		"https://boards-api.greenhouse.io/v1/boards/noname":      `{}`,
+		"https://boards-api.greenhouse.io/v1/boards/nometa/jobs": `{"jobs":[{"id":8}]}`,
 	}
 
 	cases := []struct {
@@ -95,7 +97,8 @@ func TestGreenhouseProbe(t *testing.T) {
 	}{
 		{"acme", "Acme Inc", 2},
 		{"empty", "", 0},
-		{"noname", "noname", 1},
+		{"noname", "", 1},
+		{"nometa", "", 1},
 		{"gone", "", 0}, // absent from greenhouse (getter error) => skip, not failure
 	}
 	for _, tc := range cases {
@@ -106,6 +109,36 @@ func TestGreenhouseProbe(t *testing.T) {
 		if name != tc.wantName || n != tc.wantN {
 			t.Errorf("%s: got (%q,%d), want (%q,%d)", tc.slug, name, n, tc.wantName, tc.wantN)
 		}
+	}
+}
+
+// A live board whose employer name could not be read reports "", so the seed's company labels it
+// and the corroboration gate does not test a board token the employer never chose.
+func TestAnUnreadableNameLeavesTheSeedCompany(t *testing.T) {
+	getter := fakeGetter{
+		"https://boards-api.greenhouse.io/v1/boards/acmeinc/jobs": `{"jobs":[{"id":1}]}`,
+		sources.GupyJobsURL + "?subdomain=acmeinc":                `{"data":[{"id":1}]}`,
+		"https://acmeinc.pandape.infojobs.com.br/Vacancies":       `<html><head><title>Vagas</title></head><body><span id="subTotal">1</span></body></html>`,
+	}
+	want := expectation{company: "Acme Inc"}
+	for provider, p := range map[string]prober{
+		"greenhouse": greenhouseProber{},
+		"gupy":       gupyProber{},
+		"pandape":    pandapeBrazilProber,
+	} {
+		t.Run(provider, func(t *testing.T) {
+			name, n, err := p.probe(context.Background(), getter, "acmeinc")
+			if err != nil || n != 1 {
+				t.Fatalf("probe = (%q, %d, %v), want a live board", name, n, err)
+			}
+			reason, err := mismatchReason(context.Background(), getter, p, "acmeinc", name, want)
+			if reason != "" || err != nil {
+				t.Errorf(`mismatchReason = (%q, %v), want ("", nil)`, reason, err)
+			}
+			if got := chooseCompany(name, want.company, "acmeinc"); got != "Acme Inc" {
+				t.Errorf("chooseCompany = %q, want the seed's company", got)
+			}
+		})
 	}
 }
 
@@ -185,6 +218,28 @@ func TestICIMSProbe(t *testing.T) {
 	}
 	if name, n, err := p.probe(context.Background(), vanity, "pppl-princeton.icims.com"); err != nil || name != "" || n != 1 {
 		t.Errorf("vanity: got (%q,%d,%v), want (\"\",1,nil)", name, n, err)
+	}
+
+	// A careers-home board serves a sitemap index whose sub-sitemap lists /jobs/<id>?lang=… locs,
+	// and the same loc form can sit in a flat urlset; the crawl reads both.
+	careersHome := fakeGetter{
+		"https://careers.example.com/sitemap.xml": `<?xml version="1.0" encoding="utf-8"?>` +
+			`<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` +
+			`<sitemap><loc>https://careers.example.com/sitemap1.xml</loc></sitemap></sitemapindex>`,
+		"https://careers.example.com/sitemap1.xml": icimsSitemap(
+			"https://careers.example.com/jobs/27897?lang=en-us",
+			"https://careers.example.com/jobs/27898?lang=en-us",
+			"https://careers.example.com/jobs/search",
+		),
+		"https://flat.example.com/sitemap.xml": icimsSitemap(
+			"https://flat.example.com/jobs/501?lang=en-us",
+		),
+	}
+	if name, n, err := p.probe(context.Background(), careersHome, "careers.example.com"); err != nil || name != "" || n != 2 {
+		t.Errorf("sitemap index: got (%q,%d,%v), want (\"\",2,nil)", name, n, err)
+	}
+	if name, n, err := p.probe(context.Background(), careersHome, "flat.example.com"); err != nil || name != "" || n != 1 {
+		t.Errorf("flat careers-home: got (%q,%d,%v), want (\"\",1,nil)", name, n, err)
 	}
 }
 
@@ -342,31 +397,6 @@ func TestGemProbe(t *testing.T) {
 	// A board the API rejects (getter error) => skip, not failure.
 	if name, n, err := p.probe(context.Background(), fakeGetter{}, "gone"); err != nil || name != "" || n != 0 {
 		t.Errorf("gone: got (%q,%d,%v), want (\"\",0,nil)", name, n, err)
-	}
-}
-
-// TestApploiProberRejectsNonNumericSlug guards the fix for a confirmed live false-positive
-// (see #1884): api.apploi.com/v1/jobs?employer=<slug> answers a non-empty, "live" jobs list
-// even when slug isn't a real employer id — it silently ignores a value it can't parse. The
-// canned response below WOULD read as a live board if the guard were missing and the request
-// went out at all, so this test fails loudly if the numeric-slug check regresses.
-func TestApploiProberRejectsNonNumericSlug(t *testing.T) {
-	getter := fakeGetter{
-		"https://api.apploi.com/v1/jobs?employer=101-edu&limit=100": `{"data":[{"published":true,"archived":false}]}`,
-	}
-	if _, n, err := (apploiProber{}).probe(context.Background(), getter, "101-edu"); err != nil || n != 0 {
-		t.Errorf("got (%d,%v), want (0,nil) for a non-numeric slug", n, err)
-	}
-}
-
-// TestApploiProberAcceptsNumericSlug confirms the guard doesn't also reject apploi's real
-// board-id shape.
-func TestApploiProberAcceptsNumericSlug(t *testing.T) {
-	getter := fakeGetter{
-		"https://api.apploi.com/v1/jobs?employer=55591&limit=100": `{"data":[{"published":true,"archived":false},{"published":false,"archived":true}]}`,
-	}
-	if _, n, err := (apploiProber{}).probe(context.Background(), getter, "55591"); err != nil || n != 1 {
-		t.Errorf("got (%d,%v), want (1,nil) for a numeric slug", n, err)
 	}
 }
 

@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -15,6 +17,7 @@ import (
 	"github.com/strelov1/freehire/internal/candidate/cvedit"
 	"github.com/strelov1/freehire/internal/candidate/cvmatch"
 	"github.com/strelov1/freehire/internal/candidate/experience"
+	"github.com/strelov1/freehire/internal/candidate/perioddate"
 )
 
 // opBatch is an edit batch as it arrives from a model: either the array the schema asks for, or a
@@ -392,23 +395,62 @@ func (h *assistantHandlers) cvGetTool(cvID uuid.UUID) assistant.Tool {
 // refusal names what to do next, since that message is the model's only route to self-correction.
 type bankGate struct{ bank experienceBankTools }
 
-func (g bankGate) Publishable(ctx context.Context, userID int64, evidenceID string) error {
+func (g bankGate) Publishable(ctx context.Context, userID int64, evidenceID string) (cvedit.Evidence, error) {
 	id, err := uuid.Parse(evidenceID)
 	if err != nil {
-		return errors.New("evidence_id must be an achievement id from experience_search")
+		return cvedit.Evidence{}, errors.New("evidence_id must be an achievement id from experience_search")
 	}
 	atom, err := g.bank.GetAtom(ctx, id, userID)
 	if errors.Is(err, experience.ErrNotFound) {
 		// Named, not "that id": a batch cites one per operation, so a bare refusal leaves the model guessing.
-		return fmt.Errorf("no banked achievement with id %s — take evidence_id from experience_search", id)
+		return cvedit.Evidence{}, fmt.Errorf("no banked achievement with id %s — take evidence_id from experience_search", id)
 	}
 	if err != nil {
-		return err
+		return cvedit.Evidence{}, err
 	}
 	if !atom.Provenance.Publishable() {
-		return errors.New("that achievement is recorded as your own reading rather than the candidate's " +
+		return cvedit.Evidence{}, errors.New("that achievement is recorded as your own reading rather than the candidate's " +
 			"statement, so it cannot go on their CV. Ask them to confirm it, then record what they say " +
 			"with experience_add and use the new id")
 	}
-	return nil
+	return g.evidenceOf(ctx, userID, atom)
+}
+
+// evidenceOf is what the grounding check reads from an achievement: its own words, and the
+// role it was banked under — that role's employer, title and dates are facts the candidate
+// stated too, and what a bullet citing it must sit under.
+func (g bankGate) evidenceOf(ctx context.Context, userID int64, atom experience.Atom) (cvedit.Evidence, error) {
+	parts := append([]string{atom.Claim, atom.Context}, atom.Metrics...)
+	parts = append(parts, atom.Skills...)
+	ev := cvedit.Evidence{}
+	if atom.EmploymentID != nil {
+		places, err := g.bank.ListEmployments(ctx, userID)
+		if err != nil {
+			return cvedit.Evidence{}, err
+		}
+		for _, p := range places {
+			if p.ID != *atom.EmploymentID {
+				continue
+			}
+			parts = append(parts, p.Company, p.Role, p.Location, p.Summary, periodText(p.Start), periodText(p.End))
+			parts = append(parts, p.Stack...)
+			if p.Kind == experience.KindJob {
+				ev.Company = p.Company
+			}
+		}
+	}
+	ev.Text = strings.Join(parts, "\n")
+	return ev, nil
+}
+
+func periodText(d *perioddate.PeriodDate) string {
+	if d == nil {
+		return ""
+	}
+	if d.Month < 1 || d.Month > 12 {
+		return strconv.Itoa(d.Year)
+	}
+	// The month is a fact in every spelling a bullet may use: "4", "April", "Apr".
+	month := time.Month(d.Month).String()
+	return fmt.Sprintf("%d %d %s %s", d.Year, d.Month, month, month[:3])
 }

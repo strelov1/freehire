@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -43,6 +44,27 @@ func echoJobsJudge(client *http.Client) judge {
 // and the exit code is read off failed.
 type stats struct {
 	probed, closed, struck, failed atomic.Int64
+
+	// skipped holds the IDs a paced pass chose not to probe this run (cut by maxPerRun, or
+	// left behind by a refusal). A -requested run releases them back to the queue.
+	skippedMu sync.Mutex
+	skipped   []int64
+}
+
+// skip records candidates a pass did not probe.
+func (s *stats) skip(cs []candidate) {
+	s.skippedMu.Lock()
+	defer s.skippedMu.Unlock()
+	for _, c := range cs {
+		s.skipped = append(s.skipped, c.id)
+	}
+}
+
+// skippedIDs returns the IDs recorded by skip.
+func (s *stats) skippedIDs() []int64 {
+	s.skippedMu.Lock()
+	defer s.skippedMu.Unlock()
+	return slices.Clone(s.skipped)
 }
 
 // applyVerdicts judges every candidate at `concurrency` and applies each verdict as it
@@ -58,22 +80,22 @@ func (s *stats) applyVerdicts(ctx context.Context, queries *db.Queries, candidat
 			defer wg.Done()
 			defer func() { <-sem }()
 			verdict, reason := decide(ctx, c)
-			s.apply(ctx, queries, c, verdict, reason)
+			s.apply(ctx, queries, c, verdict, reason, closeThreshold)
 		}(c)
 	}
 	wg.Wait()
 }
 
-// apply writes one verdict: advances/closes on Expired, clears strikes on Live, and leaves
-// Uncertain untouched. Every evidence path in this worker ends here, so the
+// apply writes one verdict: advances on Expired and closes at threshold strikes, clears strikes on
+// Live, and leaves Uncertain untouched. Every evidence path in this worker ends here, so the
 // close/strike/reset semantics live in exactly one place.
-func (s *stats) apply(ctx context.Context, queries *db.Queries, c candidate, verdict liveness.Verdict, reason string) {
+func (s *stats) apply(ctx context.Context, queries verdictStore, c candidate, verdict liveness.Verdict, reason string, threshold int32) {
 	s.probed.Add(1)
 	switch verdict {
 	case liveness.Expired:
 		res, err := queries.MarkLivenessExpired(ctx, db.MarkLivenessExpiredParams{
 			ID:         c.id,
-			Threshold:  closeThreshold,
+			Threshold:  threshold,
 			SeenBefore: c.seenBefore,
 		})
 		if c.seenBefore.Valid && errors.Is(err, pgx.ErrNoRows) {
@@ -92,7 +114,7 @@ func (s *stats) apply(ctx context.Context, queries *db.Queries, c candidate, ver
 			log.Printf("liveness: closed %s (%s, %s)", c.publicSlug, c.source, reason)
 		} else {
 			s.struck.Add(1)
-			log.Printf("liveness: strike %d/%d %s (%s)", res.LivenessStrikes, closeThreshold, c.publicSlug, reason)
+			log.Printf("liveness: strike %d/%d %s (%s)", res.LivenessStrikes, threshold, c.publicSlug, reason)
 		}
 	case liveness.Live:
 		// Clear any accumulated strikes. Skip the write when there is nothing to

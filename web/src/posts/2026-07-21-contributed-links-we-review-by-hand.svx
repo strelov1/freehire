@@ -16,6 +16,6 @@ Until now, a link we couldn't place got a flat "not a supported ATS" — and was
 was throwing away real leads: careers pages on tools we simply hadn't wired up yet.
 
 Now those links are kept. Paste something we don't recognize and you'll see it land in your
-contributions marked **under review** — no credit yet, but not gone either. We check by
+contributions marked *under review* — no credit yet, but not gone either. We check by
 hand whether we can pull jobs from that source; if we can, you get the credit. Recognized
 boards still credit instantly, exactly as before.

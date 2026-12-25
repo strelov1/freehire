@@ -59,9 +59,11 @@ func (remotedotcom) Boardless() {}
 func (remotedotcom) Aggregator() {}
 
 // remotedotcomListing is the listing's "jobsData" object. totalPages bounds the walk exactly,
-// so the adapter never guesses a page budget.
+// so the adapter never guesses a page budget. totalCount is read only to refuse an emptied
+// board — see crawl.
 type remotedotcomListing struct {
 	Jobs       []remotedotcomPosting `json:"jobs"`
+	TotalCount int                   `json:"totalCount"`
 	TotalPages int                   `json:"totalPages"`
 }
 
@@ -203,6 +205,11 @@ func (s remotedotcom) hydrate(ctx context.Context, postings []remotedotcomPostin
 // crawl walks the listing and returns every posting. It obeys the repo-wide paginated-walk
 // rule: the FIRST page failing is a board-level error, a LATER page failing ends the walk with
 // what it has, so a mid-listing hiccup costs a slice of the board rather than the whole run.
+//
+// An EMPTY first page is a board-level error too. remote.com is a live aggregator that never
+// has zero postings, so "No jobs match that search" under a well-formed jobsData means the
+// board moved behind something the adapter cannot read. Reported as a quiet success it keeps
+// board_health green and nothing sweeps the dead postings (#5355).
 func (s remotedotcom) crawl(ctx context.Context) ([]remotedotcomPosting, error) {
 	var out []remotedotcomPosting
 	for page := 1; page <= remotedotcomMaxPages; page++ {
@@ -217,6 +224,9 @@ func (s remotedotcom) crawl(ctx context.Context) ([]remotedotcomPosting, error) 
 		// A page past the end answers 200 with an empty jobs array rather than an error, so
 		// this is the honest stop even when totalPages is missing or stale.
 		if len(listing.Jobs) == 0 {
+			if page == 1 {
+				return nil, fmt.Errorf("remotedotcom: listing is empty (totalCount %d)", listing.TotalCount)
+			}
 			break
 		}
 		out = append(out, listing.Jobs...)

@@ -16,7 +16,7 @@ export const load: PageServerLoad = async ({ params, url, fetch }) => {
       if (e instanceof ApiError && e.status === 404) error(404, 'Job not found');
       rethrowUpstream(e);
     }),
-    api.getJobCopies(params.slug, PAGE_SIZE, offset).catch(() => ({ copies: [], total: 0 })),
+    api.getJobCopies(params.slug, PAGE_SIZE, offset).catch(() => ({ copies: [], total: 0, totalCapped: false })),
   ]);
-  return { job, copies: result.copies, total: result.total, offset, pageSize: PAGE_SIZE };
+  return { job, ...result, offset, pageSize: PAGE_SIZE };
 };

@@ -38,8 +38,13 @@ ON CONFLICT (job_id) DO NOTHING;
 -- FOR UPDATE OF o locks only outbox rows; SKIP LOCKED lets concurrent workers take
 -- disjoint rows; the lease predicate reclaims entries whose worker died (stale
 -- claimed_at), so no separate reaper process is needed.
+--
+-- The locked rows are stamped by job_id, not id: a writer that re-stamped an entry after this
+-- statement began gave it a new id, which the statement cannot look up. Such entries dropped out,
+-- and a short wave ends a run: three in a row stopped with 350,000 to 600,000 entries queued,
+-- because their last wave was 2 to 5 short of 40,000 (2026-12-23).
 WITH claimable AS (
-    SELECT o.id, o.job_id
+    SELECT o.job_id
     FROM search_outbox o
     WHERE o.failed_at IS NULL
       AND (o.claimed_at IS NULL
@@ -68,7 +73,7 @@ WITH claimable AS (
 UPDATE search_outbox o
 SET claimed_at = now()
 FROM claimable c
-WHERE o.id = c.id
+WHERE o.job_id = c.job_id
 RETURNING o.id, o.job_id;
 
 -- name: DeleteSearchOutboxEntries :exec
@@ -128,6 +133,33 @@ WHERE id IN (
     LIMIT sqlc.arg(max_rows)
 );
 
+-- name: SearchOutboxMaxID :one
+-- The cleanup's ceiling: entries enqueued after it starts wait for the next daily run.
+SELECT COALESCE(max(id), 0)::bigint AS max_id FROM search_outbox;
+
+-- name: ReapIneligibleSearchOutboxAfter :one
+-- The daily cleanup's step (search-drain -cleanup): the same predicate as
+-- DeleteIneligibleSearchOutbox, over the next max_rows live entries by id after after_id
+-- (up to ceiling). Walking the primary key in order reads each entry once; the unordered
+-- bounded DELETE rescans the rows it already kept on every batch, which made a whole pass
+-- take ~40 s on a 90k queue instead of ~1 s. last_id is the cursor for the next step and
+-- comes back 0 once nothing is left.
+WITH candidates AS MATERIALIZED (
+    SELECT id, job_id FROM search_outbox
+    WHERE id > sqlc.arg(after_id)::bigint AND id <= sqlc.arg(ceiling)::bigint
+      AND failed_at IS NULL
+    ORDER BY id
+    LIMIT sqlc.arg(max_rows)::int
+), removed AS (
+    DELETE FROM search_outbox o
+    USING candidates c LEFT JOIN jobs j ON j.id = c.job_id
+    WHERE o.id = c.id AND o.failed_at IS NULL
+      AND (j.id IS NULL OR j.closed_at IS NOT NULL OR j.duplicate_of IS NOT NULL OR j.is_private)
+    RETURNING o.id
+)
+SELECT COALESCE((SELECT max(id) FROM candidates), 0)::bigint AS last_id,
+       (SELECT count(*) FROM removed)::bigint AS reaped;
+
 -- name: RecordSearchOutboxFailure :one
 -- Count a failed attempt: bump attempts, record the error, and dead-letter (set
 -- failed_at) once attempts reach the max. The lease (claimed_at) is intentionally
@@ -157,15 +189,21 @@ ON CONFLICT (job_id) DO UPDATE
 
 -- name: EnqueueSearchAgeCrossings :execrows
 -- Queue the open canonical postings whose search document changed in the window (since, until]
--- through their age alone, with no write to the row: their created_at age crossed one of
--- age_days — the reality class turns at fixed ages (jobreality.AgeCrossingDays) — or their
--- posted_at age crossed one of posted_age_days, where the fake-freshness flag turns
--- (jobreality.PostedAgeCrossingDays). Nothing else would ever queue them, so without this pass
--- they waited for a full rebuild. EnqueueSearchUnseenCrossings is the other half of the pass.
+-- through their age alone, with no write to the row, and has to be built again to show it:
+--   * first seen old_days ago (jobreality.OldAgeDays): the "old" signal fires, and the class
+--     then depends on signals only this database has;
+--   * already that old when their posted date turned stale_days old (jobreality.StaleAgeDays):
+--     the fake-freshness flag turns off. A younger posting has no such flag, so its posted date
+--     changes nothing: without that condition this half queued ~140,000 postings a day for a
+--     couple of thousand real changes (2026-12-24).
+-- Nothing else would ever queue them, so without this pass they waited for a full rebuild. The
+-- commonest crossing is not here: at stale_days since first seen a fresh posting turns stale,
+-- which needs nothing from this database, so the pass edits those documents where they are
+-- (search.Client.ExpireFresh). EnqueueSearchUnseenCrossings is the other half of the queue.
 --
 -- Each band is a range scan: created_at on jobs_open_created_idx, posted_at on
 -- jobs_open_enrich_freshness_idx (COALESCE(posted_at, created_at) is posted_at whenever
--- posted_at is set). One OR over the three conditions read the whole jobs heap, 41 minutes on
+-- posted_at is set). One OR over the conditions read the whole jobs heap, 41 minutes on
 -- average on prod (2026-11-22), and a bare posted_at range made the planner skip-scan
 -- jobs_company_slug_idx instead.
 --
@@ -179,21 +217,18 @@ INSERT INTO search_outbox (job_id, job_posted_at)
 SELECT c.id, c.posted_at
 FROM (
     SELECT j.id, COALESCE(j.posted_at, j.created_at) AS posted_at
-    FROM unnest(sqlc.arg(age_days)::int[]) AS d(days)
-    JOIN jobs j
-      ON j.closed_at IS NULL
-     AND j.created_at >  sqlc.arg(since)::timestamptz - make_interval(days => d.days)
-     AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => d.days)
-    WHERE j.duplicate_of IS NULL AND NOT j.is_private
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+      AND j.created_at >  sqlc.arg(since)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
+      AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
     UNION
     SELECT j.id, COALESCE(j.posted_at, j.created_at)
-    FROM unnest(sqlc.arg(posted_age_days)::int[]) AS d(days)
-    JOIN jobs j
-      ON j.closed_at IS NULL
-     AND j.posted_at IS NOT NULL
-     AND COALESCE(j.posted_at, j.created_at) >  sqlc.arg(since)::timestamptz - make_interval(days => d.days)
-     AND COALESCE(j.posted_at, j.created_at) <= sqlc.arg(until)::timestamptz - make_interval(days => d.days)
-    WHERE j.duplicate_of IS NULL AND NOT j.is_private
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+      AND j.posted_at IS NOT NULL
+      AND COALESCE(j.posted_at, j.created_at) >  sqlc.arg(since)::timestamptz - make_interval(days => sqlc.arg(stale_days)::int)
+      AND COALESCE(j.posted_at, j.created_at) <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(stale_days)::int)
+      AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
 ) c
 ORDER BY c.id
 ON CONFLICT (job_id) DO NOTHING;

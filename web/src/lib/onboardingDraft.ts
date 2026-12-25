@@ -1,4 +1,5 @@
-// The onboarding flow's draft: the visitor's CV, what was read from it and their answers,
+// The onboarding flow's draft: the visitor's CV (when they gave one), what was read from it
+// and the panel as they left it,
 // held in the browser only for the hop to the sign-in page and back.
 //
 // IndexedDB, not sessionStorage: the draft has to survive an OAuth round trip (a full page
@@ -12,14 +13,16 @@
 // best-effort — private browsing may refuse IndexedDB, and the flow then runs without a
 // draft (after the sign-in it asks for the CV again).
 
-import { currentQuestion, type Answers } from './onboardingFlow';
+import type { Panel } from './onboardingFlow';
 import type { OnboardingParse } from './types';
 
 export interface OnboardingDraft {
-  file: Blob;
+  /** The CV as given — a PDF, or pasted text; null when the visitor described the search
+   *  in a phrase instead. */
+  file: Blob | null;
   fileName: string;
-  parse: OnboardingParse;
-  answers: Answers;
+  parse: OnboardingParse | null;
+  panel: Panel;
   /** Epoch milliseconds. */
   savedAt: number;
   /** When this visitor left the results for the sign-in page (epoch ms). The sign-in page
@@ -48,7 +51,6 @@ export function arrivalAction(
   const marked = draft.pendingSignupAt;
   if (marked == null || ctx.now - marked > PENDING_SIGNUP_MS) return 'discard';
   if (!ctx.authenticated) return 'restore';
-  if (currentQuestion(draft.answers) !== null) return 'discard';
   // New means created by this sign-up — after the visitor left for /signin. Not "never
   // onboarded": migration 0207 cleared that mark for existing accounts too.
   const createdBySignup = ctx.accountCreatedAt != null && ctx.accountCreatedAt >= marked - CLOCK_SKEW_MS;
@@ -69,7 +71,13 @@ export interface DraftBackend {
 function isDraft(v: unknown): v is OnboardingDraft {
   if (!v || typeof v !== 'object') return false;
   const d = v as Record<string, unknown>;
-  return d.file instanceof Blob && typeof d.savedAt === 'number' && typeof d.parse === 'object' && d.parse !== null;
+  return (
+    (d.file === null || d.file instanceof Blob) &&
+    typeof d.savedAt === 'number' &&
+    typeof d.parse === 'object' &&
+    typeof d.panel === 'object' &&
+    d.panel !== null
+  );
 }
 
 export function createDraftStore(open: () => Promise<DraftBackend | null>) {
@@ -114,7 +122,6 @@ export function createDraftStore(open: () => Promise<DraftBackend | null>) {
 
 const DB_NAME = 'freehire-onboarding';
 const STORE = 'draft';
-const KEY = 'current';
 
 function done<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -125,7 +132,13 @@ function done<T>(req: IDBRequest<T>): Promise<T> {
 
 let db: Promise<IDBDatabase> | null = null;
 
-function openIndexedDb(): Promise<DraftBackend | null> {
+export interface ConsumableDraftBackend extends DraftBackend {
+  take(): Promise<unknown>;
+}
+
+/** The one-record backend under `key` in the drafts database. Each sign-up-carrying flow
+ *  keeps its draft under its own key (onboarding's `current`, /roast's `roast`). */
+export function openIndexedDb(key: string): Promise<ConsumableDraftBackend | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   if (!db) {
     const req = indexedDB.open(DB_NAME, 1);
@@ -148,11 +161,23 @@ function openIndexedDb(): Promise<DraftBackend | null> {
       });
     };
     return {
-      get: () => done(store('readonly').get(KEY)),
-      put: (value: unknown) => write((s) => s.put(value, KEY)),
-      delete: () => write((s) => s.delete(KEY)),
+      get: () => done(store('readonly').get(key)),
+      put: (value: unknown) => write((s) => s.put(value, key)),
+      delete: () => write((s) => s.delete(key)),
+      async take() {
+        let value: unknown;
+        await write((s) => {
+          const req = s.get(key);
+          req.addEventListener('success', () => {
+            value = req.result;
+            s.delete(key);
+          });
+          return req;
+        });
+        return value;
+      },
     };
   });
 }
 
-export const onboardingDraft = createDraftStore(openIndexedDb);
+export const onboardingDraft = createDraftStore(() => openIndexedDb('current'));

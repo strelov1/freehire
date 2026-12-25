@@ -63,15 +63,14 @@ type excludedJobs interface {
 	FeedExcludedJobIDs(ctx context.Context, userID int64, before time.Time) ([]int64, error)
 }
 
-// feedState holds the per-source "seen" watermark and the search drain high-water.
+// feedState holds the per-source "seen" watermark and the latest index snapshot.
 // feedStateDB in production.
 type feedState interface {
 	// GetOrInitFeedSeen returns the watermark, storing initAt on the first read.
 	GetOrInitFeedSeen(ctx context.Context, userID int64, source string, initAt time.Time) (time.Time, error)
 	// AdvanceFeedSeen moves the watermark forward only.
 	AdvanceFeedSeen(ctx context.Context, userID int64, source string, at time.Time) error
-	// SearchDrainHighWater is the oldest recent open job not yet indexed; false when none.
-	SearchDrainHighWater(ctx context.Context) (time.Time, bool, error)
+	SearchSnapshotAt(now time.Time) int64
 	// FeedSource is the chosen saved search id; false means the profile (the default).
 	FeedSource(ctx context.Context, userID int64) (int64, bool, error)
 	// SetFeedSource stores the chosen source: a saved search id, or nil for the profile.
@@ -87,7 +86,10 @@ type feedSearch struct {
 	UpdatedAt time.Time
 }
 
-type feedStateDB struct{ q *db.Queries }
+type feedStateDB struct {
+	q        *db.Queries
+	snapshot *feed.IndexSnapshot
+}
 
 func (s feedStateDB) GetOrInitFeedSeen(ctx context.Context, userID int64, source string, initAt time.Time) (time.Time, error) {
 	v, err := s.q.GetOrInitFeedSeen(ctx, db.GetOrInitFeedSeenParams{UserID: userID, Source: source, InitAt: pgconv.Instant(initAt)})
@@ -98,9 +100,8 @@ func (s feedStateDB) AdvanceFeedSeen(ctx context.Context, userID int64, source s
 	return s.q.AdvanceFeedSeen(ctx, db.AdvanceFeedSeenParams{UserID: userID, Source: source, At: pgconv.Instant(at)})
 }
 
-func (s feedStateDB) SearchDrainHighWater(ctx context.Context) (time.Time, bool, error) {
-	v, err := s.q.SearchDrainHighWater(ctx)
-	return v.Time, v.Valid, err
+func (s feedStateDB) SearchSnapshotAt(now time.Time) int64 {
+	return s.snapshot.At(now)
 }
 
 func (s feedStateDB) FeedSource(ctx context.Context, userID int64) (int64, bool, error) {
@@ -154,6 +155,7 @@ func newFeedHandlers(on bool, s searcher, p profileReader, e excludedJobs, pl fe
 	if !on {
 		return nil
 	}
+	feedDuration.WithLabelValues("error")
 	return &feedHandlers{search: s, profiles: p, excluded: e, plans: pl, rank: newFeedReranker(jevKey, c), cvs: cvs, state: st, cursors: feed.NewSigner(cursorKey)}
 }
 
@@ -284,6 +286,8 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 		if vals, reason = feed.ProfileQuery(bare); reason != "" {
 			return empty(reason, nil)
 		}
+		// Followed titles come back as the search text (title:"…" OR …).
+		q = vals.Get("q")
 	}
 	if c.Query("cursor") != "" && (cur.Version != version || cur.RankingVersion != rankingVersion) {
 		return empty(feedReasonSourceChanged, nil)
@@ -321,8 +325,11 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 		if q == "" {
 			sp.Vector = vector
 		}
-		if src.search != nil && vector == nil {
-			sp.Sort = []string{"created_at:desc"} // no match vector: newest first, still only the keyword hits
+		if vector == nil && (src.search != nil || q != "") {
+			// No match vector: newest first, still only the keyword hits. A profile without
+			// one reaches here with followed titles as its text; without them its empty
+			// query is already newest first.
+			sp.Sort = []string{"created_at:desc"}
 		}
 		return h.search.Search(c.Context(), sp)
 	}
@@ -330,8 +337,9 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 	segment := func(hits []search.JobDocument, isNew bool) ([]feedCard, string) {
 		cards := make([]feedCard, len(hits))
 		for i, hit := range hits {
-			hit.HideOrigin()
-			cards[i] = feedCard{Job: hit.Job, Match: matchBlock(hit.Job, profile.Skills), IsNew: isNew}
+			job := jobViewFromHit(hit)
+			job.HideOrigin()
+			cards[i] = feedCard{Job: job, Match: matchBlock(job, profile.Skills), IsNew: isNew}
 		}
 		if meta.Degraded != "" {
 			return cards, "date"

@@ -8,14 +8,14 @@ import (
 // facetSettings is the single source of truth for the jobs index configuration.
 func facetSettings() *meilisearch.Settings {
 	return &meilisearch.Settings{
-		SearchableAttributes: []string{"title", "company", "description", "location"},
+		SearchableAttributes: []string{"title", "company", descriptionTextField, "location"},
 		// Enrichment facets are nested and filtered via dot paths; geography (regions,
 		// countries), work_mode and skills are served top-level and filtered on the bare attribute.
 		FilterableAttributes: []string{
 			// id backs the swipe deck's `id NOT IN [...]` exclusion. A new filterable attribute
 			// needs a reindex, and must be declared in the live settings BEFORE a binary that filters
 			// on it, or /jobs 500s. That applies to every attribute below.
-			"id", "is_closed", "is_duplicate",
+			"id", "is_closed", "closed_ts", "is_duplicate",
 			"source", "company_slug",
 			"work_mode", "regions", "countries", "cities", "metros", "skills", "collections",
 			// multi_country is derived at index time from the posting's country list; it backs
@@ -56,6 +56,11 @@ func facetSettings() *meilisearch.Settings {
 			// and ABSENT when no form was captured, so `apply_questions <= N` never matches an unread
 			// form. Numeric, behind `apply_questions_max`.
 			"apply_questions",
+			// hours_per_week_min/max are the weekly hours the posting states, top-level and absent
+			// when not stated (either end may be absent alone). Numeric, behind the
+			// `hours_per_week_*` overlap filter (query_filter_hours.go); existing rows get them
+			// from cmd/backfill-derive, followed by make reindex.
+			"hours_per_week_min", "hours_per_week_max",
 			"enrichment.employment_type", "enrichment.education_level", "enrichment.seniority",
 			"enrichment.category", "enrichment.domains",
 			"enrichment.company_type", "enrichment.company_size", "enrichment.visa_sponsorship",

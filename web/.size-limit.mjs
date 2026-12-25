@@ -29,22 +29,50 @@ const nodeKey = (n) => `.svelte-kit/generated/build/client-optimized/nodes/${n}.
 const ENTRY_LIMIT = 77_300;
 const ROUTE_LIMITS = {
   '/': 366_500,
-  '/jobs': 258_700,
+  // 2026-12-19: pinScope compares skill exclusions by canonical tag, so the skill alias
+  // dictionary ships with the scoped feeds; 274.9 kB: the measured 273.89 kB plus ~1 kB of room.
+  '/jobs': 274_900,
   // 2026-11-24: main raised this to 354.3 kB for its own growth; the provider-link change
   // then adds ~220 B through the confirmation transport this page already loads
   // (recentAuth.ts, the auth API client); the link flow itself lives in providerLink.ts,
   // which this page does not load. 355.5 kB: the measured 354.48 kB plus ~1 kB of room.
   // 2026-11-30: svelte 5.59.1 adds 320 B; 356.6 kB: the measured 355.59 kB plus ~1 kB of room.
   // 2026-12-01: checkout attribution (source/from on the Stripe session) adds ~100 B; 357.7 kB: the measured 356.7 kB plus ~1 kB of room.
-  '/jobs/[slug]': 357_700,
-  '/companies/[slug]': 275_900,
+  // 2026-12-08: the phone header fixes (reality facts rendered one by one, the backer mark
+  // moved beside the company) tip it 80 B over; 358.8 kB: the measured 357.78 kB plus ~1 kB of room.
+  // 2026-12-17: two source labels (dou, themuse) and their contract values add ~120 B; 359.9 kB: the measured 358.82 kB plus ~1 kB of room.
+  '/jobs/[slug]': 359_900,
+  // 2026-12-19: same canonical-skill comparison as /jobs; 291.6 kB: the measured
+  // 290.55 kB plus ~1 kB of room.
+  '/companies/[slug]': 291_600,
   // The CV-first flow replaced the seven-step tour on 2026-11-12: 180.9 kB measured, plus ~10%.
-  '/onboarding': 199_000,
-  '/my/tracking': 315_700,
+  // 2026-12-11: one input, the profile panel, the reading checklist and live matches (the skill
+  // alias dictionary loads on demand); 200.1 kB: the measured 199.09 kB plus ~1 kB of room.
+  // 2026-12-11: the Save banner signs up in place with a mailed code (EmailCodeSignIn);
+  // 202.1 kB: the measured 201.03 kB plus ~1 kB of room.
+  // 2026-12-16: followed job titles reach the profile filters (the title query, the
+  // encoded-length budgets) and the profile store; 203.2 kB: the measured 202.19 kB plus
+  // ~1 kB of room.
+  '/onboarding': 203_200,
+  // The expanded skill catalogue measures 316.49 kB on this route.
+  // 2026-12-10: the events section adds its API methods to the shared client and its link to
+  // the header and footer; 319.1 kB: the measured 318.03 kB plus ~1 kB of room.
+  // 2026-12-16: followed job titles (profile filters, profile store and its API method);
+  // 320.3 kB: the measured 319.26 kB plus ~1 kB of room.
+  // 2026-12-21: cancelling a booked meeting (GH #4919) puts the inline CancelInterviewButton
+  // and its messages on the application drawer's History tab; 322 kB: the measured 320.89 kB
+  // plus ~1 kB of room.
+  '/my/tracking': 322_000,
   '/agents': 312_200,
   // 2026-11-30: svelte 5.59.1 adds 210 B; 178.2 kB: the measured 177.19 kB plus ~1 kB of room.
   // 2026-12-01: the reference documents checkout's source/from params; 179.3 kB: the measured 178.28 kB plus ~1 kB of room.
-  '/docs/api': 179_300,
+  // Shared API client changes put the docs route at 179.6 kB brotli before the dictionary expansion.
+  // The expanded skill catalogue adds about 2 kB to that route.
+  // 2026-12-10: the events section (shared API client, header, footer); 184 kB: the measured
+  // 183.01 kB plus ~1 kB of room.
+  // 2026-12-23: tailwind-merge 3.7.3 adds class groups to the merge config; 185 kB: the measured
+  // 184.16 kB plus ~1 kB of room.
+  '/docs/api': 185_000,
 };
 
 function fail(message) {

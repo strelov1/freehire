@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,9 +22,9 @@ import (
 // Chrome-fingerprint transport (fingerprintHTTP) rather than the shared client. Keyless.
 //
 // That fingerprint stopped passing: Bayt's Cloudflare-managed challenge 403s every plain request,
-// direct or proxied, so production crawls it through the Scrapling tier's browser (scraplingtier.go).
-// A browser page is slow (seconds), so the whole listing is walked (the sweep relies on it) but only
-// NEW postings are hydrated, up to maxNewPerRun per country per run.
+// direct or proxied, so production crawls it through the Scrapling tier (scraplingtier.go). A page
+// takes seconds there, so the whole listing is walked (the sweep relies on it) but only NEW postings
+// are hydrated, up to maxNewPerRun per country per run.
 
 // baytHTTP is the transport bayt needs: HTML listing and detail pages.
 type baytHTTP interface{ HTMLGetter }
@@ -60,7 +61,7 @@ const (
 	// baytMaxPages caps the per-country pagination so a listing that never runs dry (or a
 	// markup change that keeps yielding "new" links) cannot loop unboundedly.
 	baytMaxPages = 2000
-	// baytMaxNewPerRun is the default hydration budget per country per run, (browser pages are slow).
+	// baytMaxNewPerRun is the default hydration budget per country per run (a page takes seconds).
 	baytMaxNewPerRun = 300
 	// baytDetailWorkers bounds the detail fan-out well below the shared defaultDetailWorkers (8):
 	// Bayt's Akamai edge throttles a fast burst to 403 (observed live), and the fingerprint
@@ -147,9 +148,14 @@ func (b bayt) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID
 	if deferred > 0 {
 		log.Printf("bayt: %s: hydration budget %d reached; %d new postings deferred to a later run", e.Board, budget, deferred)
 	}
-	return append(jobs, fetchDetails(fresh, baytDetailWorkers, func(link string) (Job, bool) {
+	hydrated := fetchDetails(fresh, baytDetailWorkers, func(link string) (Job, bool) {
 		return b.detail(ctx, e, link)
-	})...), nil
+	})
+	// A posting that is gone was dropped, so every row left here is one that was read or was not.
+	if len(hydrated) > 0 && !slices.ContainsFunc(hydrated, func(j Job) bool { return !j.Unreadable }) {
+		return nil, fmt.Errorf("bayt: %s: listed %d new postings and read none of their pages", e.Board, len(hydrated))
+	}
+	return append(jobs, hydrated...), nil
 }
 
 // listing walks the country's listing pages sequentially (one request at a time: the edge's burst

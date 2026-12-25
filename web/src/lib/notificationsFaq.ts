@@ -8,7 +8,7 @@ export const NOTIFICATIONS_FAQ: FaqItem[] = [
   {
     question: 'How fast does a job alert arrive?',
     answer:
-      'Free accounts get new matches in one daily digest at a time you set. Pro and Ultra can also choose Instant, sent when the next match run finds a job (runs are a few minutes apart, outside quiet hours), or a batch every 1 to 23 hours. Either way it goes over email, Telegram or push, whichever you connect.',
+      'Free accounts get new matches in one daily digest at a time you set. Pro can also choose Instant, sent when the next match run finds a job (runs are a few minutes apart, outside quiet hours), or a batch every 1 to 23 hours. Either way it goes over email, Telegram or push, whichever you connect.',
   },
   {
     question: 'What besides new jobs sends a notification?',
