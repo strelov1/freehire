@@ -268,7 +268,7 @@ func TestJustJoinDefersTheOffersItLeavesUnread(t *testing.T) {
 // offer that is gone.
 func TestJustJoinDefersAnActiveOfferWithoutABody(t *testing.T) {
 	const bodiless = "kamsoft-s-a--programista-programistka-net-katowice-net"
-	s := NewJustJoin(&justjoinBodilessFake{slug: bodiless}).(justjoinSite)
+	s := NewJustJoin(&justjoinBodilessFake{t: t, slug: bodiless}).(justjoinSite)
 	s.limiter = noWait{}
 	jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
 	if err != nil {
@@ -282,6 +282,7 @@ func TestJustJoinDefersAnActiveOfferWithoutABody(t *testing.T) {
 // justjoinBodilessFake serves the fixtures with the body reference taken out of one offer.
 type justjoinBodilessFake struct {
 	justjoinFake
+	t    *testing.T
 	slug string
 }
 
@@ -292,7 +293,7 @@ func (f *justjoinBodilessFake) GetText(ctx context.Context, u string) (string, e
 	}
 	const body = `\"body\":\"$81\"`
 	if !strings.Contains(page, body) {
-		return "", errors.New("fixture no longer carries the body reference this fake removes")
+		f.t.Error("fixture no longer carries the body reference this fake removes")
 	}
 	return strings.Replace(page, body, `\"body\":\"\"`, 1), nil
 }

@@ -52,6 +52,100 @@ func TestRunWritesWhatACutBoardReadWithinTheWriteReserve(t *testing.T) {
 	}
 }
 
+// windowedStream reads its board whole at once and publishes the context it was given.
+type windowedStream struct {
+	deadlineSource
+	fetchCtx chan context.Context
+}
+
+func (s windowedStream) FetchStream(ctx context.Context, e sources.CompanyEntry, emit func(sources.Job)) error {
+	s.fetchCtx <- ctx
+	emit(sources.Job{ExternalID: "1", Title: "Backend Engineer", Company: e.Company})
+	return nil
+}
+
+// reserveStore saves only once the stream's fetch window has closed.
+type reserveStore struct {
+	deadlineAwareStore
+	fetchCtx chan context.Context
+}
+
+func (s reserveStore) Save(ctx context.Context, j job.Job) error {
+	<-(<-s.fetchCtx).Done()
+	return s.deadlineAwareStore.Save(ctx, j)
+}
+
+// A stream read to its end is whole however long its last writes take: the reserve is there for
+// them. Read as cut short, it made the run report itself truncated and skip its source-wide close.
+func TestRunKeepsAStreamWholeWhoseLastWritesUseTheReserve(t *testing.T) {
+	fetchCtx := make(chan context.Context, 1)
+	store := reserveStore{deadlineAwareStore{&fakeStore{}}, fetchCtx}
+	src := windowedStream{deadlineSource{provider: "taleo"}, fetchCtx}
+	r := Runner{Registry: registry(src), Store: store, WriteReserve: 5 * time.Second}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second+300*time.Millisecond)
+	defer cancel()
+
+	stats, err := r.Run(ctx, []sources.CompanyEntry{{Company: "Acme", Provider: "taleo", Board: "acme"}})
+	if err != nil {
+		t.Errorf("Run error = %v, want none: the run read and saved everything", err)
+	}
+	got := stats["taleo"]
+	if got.Ingested != 1 || got.Interrupted != 0 {
+		t.Errorf("Ingested = %d, Interrupted = %d; want 1, 0", got.Ingested, got.Interrupted)
+	}
+	if names := boardNames(got.QualifyingBoards); !slices.Equal(names, []string{"acme"}) {
+		t.Errorf("QualifyingBoards = %v, want the board that was read whole", names)
+	}
+}
+
+// emptyHandedStream ends without a posting, on the error fail returns.
+type emptyHandedStream struct {
+	deadlineSource
+	fail func(context.Context) error
+}
+
+func (s emptyHandedStream) FetchStream(ctx context.Context, _ sources.CompanyEntry, _ func(sources.Job)) error {
+	return s.fail(ctx)
+}
+
+// A stream that ends empty-handed is the board's failure, unless the run ended it: the fetch
+// window closes while the run's own context is still live, so that context does not say it.
+func TestRunRecordsAnEmptyHandedStreamUnlessTheRunEndedIt(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fail                      func(context.Context) error
+		wantFailures, interrupted int
+	}{
+		"the fetch window closed": {func(ctx context.Context) error {
+			<-ctx.Done()
+			return ctx.Err()
+		}, 0, 1},
+		"a limiter refused ahead of it": {func(ctx context.Context) error {
+			_, err := limiterRefusedSource{}.Fetch(ctx, sources.CompanyEntry{})
+			return err
+		}, 0, 1},
+		"the board is down": {func(context.Context) error { return errors.New("503") }, 1, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			health := &fakeHealth{}
+			src := emptyHandedStream{deadlineSource{provider: "taleo"}, tc.fail}
+			r := Runner{Registry: registry(src), Store: &fakeStore{}, BoardHealth: health, WriteReserve: 5 * time.Second}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second+200*time.Millisecond)
+			defer cancel()
+
+			stats, _ := r.Run(ctx, []sources.CompanyEntry{{Company: "Acme", Provider: "taleo", Board: "acme"}})
+			if got := len(health.failures); got != tc.wantFailures {
+				t.Errorf("recorded %d failures, want %d", got, tc.wantFailures)
+			}
+			if len(health.successes) != 0 {
+				t.Errorf("successes = %v, want none for a stream that read nothing", health.successes)
+			}
+			if got := stats["taleo"].Interrupted; got != tc.interrupted {
+				t.Errorf("Interrupted = %d, want %d", got, tc.interrupted)
+			}
+		})
+	}
+}
+
 // deadlineStreamSource emits one posting, then reads on until its context ends unless the board
 // is "fast".
 type deadlineStreamSource struct{ deadlineSource }

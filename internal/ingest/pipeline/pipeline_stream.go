@@ -20,8 +20,9 @@ const streamBatchSize = 100
 // ingestStream drives a streaming board: it writes the postings the adapter emits batch by batch
 // as they are crawled, through the writers of the buffered path (writeBoard), so progress is
 // durable mid-run and the counts are the same. A board-level FetchStream error counts the board
-// failed but keeps whatever was already saved, and withholds the board from the company and source
-// closes (Stats.SkippedBoards), so the tail it did not reach is not read as gone.
+// failed, or interrupted when the run's end caused it, but keeps whatever was already saved, and
+// withholds the board from the company and source closes (Stats.SkippedBoards), so the tail it did
+// not reach is not read as gone.
 //
 // The crawl ends WriteReserve ahead of ctx and the writes run on ctx, as for a buffered board, so
 // the batch still in memory when the deadline cuts the crawl is written too.
@@ -81,6 +82,8 @@ func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sou
 	fetchCtx, cancelFetch := r.fetchContext(ctx)
 	defer cancelFetch()
 	err := ss.FetchStream(fetchCtx, e, emit)
+	// Read before the writes below: they may outlast the fetch window, and that cuts nothing short.
+	cut := fetchCtx.Err() != nil || (err != nil && limiterOutOfRun(err))
 	flush()
 	st := t.st
 	var refreshedCompanies []string
@@ -94,11 +97,18 @@ func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sou
 		log.Printf("ingest: %s board %q (%s): skipped %d/%d jobs on save error (e.g. %v)",
 			e.Provider, e.Board, e.Company, st.Skipped, total, t.firstErr)
 	}
-	markInterrupted(fetchCtx, &st)
+	if cut {
+		st.Interrupted = 1
+	}
+	markInterrupted(ctx, &st)
 	if err != nil {
-		log.Printf("ingest: %s board %q (%s) failed after %d saved: %v",
-			e.Provider, e.Board, e.Company, st.Ingested, err)
-		st.Failed = 1
+		outcome := "interrupted by the run's end"
+		if !cut {
+			outcome = "failed"
+			st.Failed = 1
+		}
+		log.Printf("ingest: %s board %q (%s) %s after %d saved: %v",
+			e.Provider, e.Board, e.Company, outcome, st.Ingested, err)
 		st.SkippedBoards = append(st.SkippedBoards, skippedBoard(e)...) // as ingestBoard does for a failed fetch
 	}
 	return st, listed
