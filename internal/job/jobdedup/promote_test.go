@@ -136,6 +136,31 @@ func TestPromoteCopiesStopsAtAFailedPage(t *testing.T) {
 	}
 }
 
+// A run cut short after a busy page has to come back to that page, whether it stopped before or while
+// reading it again.
+func TestPromoteCopiesCutShortStartsAgainAtItsFirstBusyPage(t *testing.T) {
+	covered := promoteNow.Add(-2 * time.Hour).Truncate(time.Microsecond)
+	for name, failAt := range map[string]int{"a later page fails": 5, "the busy page fails when read again": 7} {
+		t.Run(name, func(t *testing.T) {
+			// Six pages; the third, the first to reach past the cursor's place, is busy.
+			f := &fakePromoteStore{
+				cursor: covered.Format(time.RFC3339Nano), entryEvery: time.Second,
+				busyAt: map[int]bool{3: true}, failAt: failAt,
+			}
+			st, err := PromoteCopies(context.Background(), f, promoteNow)
+			if err == nil || len(f.read) != failAt {
+				t.Fatalf("err = %v after %d pages, want the failure of page %d", err, len(f.read), failAt)
+			}
+			if st.Busy != 2 {
+				t.Errorf("busy = %d, want the 2 copies left behind", st.Busy)
+			}
+			if want := f.read[2].Format(time.RFC3339Nano); f.cursor != want {
+				t.Errorf("cursor = %q, want the start of the busy page %q", f.cursor, want)
+			}
+		})
+	}
+}
+
 func TestPromoteCopiesRefusesAnUnreadableCursor(t *testing.T) {
 	f := &fakePromoteStore{cursor: "co-mensch", entryEvery: time.Second}
 	if _, err := PromoteCopies(context.Background(), f, promoteNow); err == nil || len(f.read) != 0 {

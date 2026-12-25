@@ -44,9 +44,10 @@ type PromoteStats struct {
 }
 
 // PromoteCopies gives the open copies of every posting closed since the last run a new original
-// (db.PromoteCopiesOfClosedJobs), one page of the change feed at a time up to now. The cursor moves after
-// each page, so a run cut short is taken up where it stopped. A page that fails ends the run, and the next
-// run reads it again.
+// (db.PromoteCopiesOfClosedJobs), one page of the change feed at a time up to now. A page with a busy copy
+// is read once more at the end: the next run reads only an hour back, which a run that catches up on days
+// has left behind. The cursor moves after each page and waits before the first busy one, so whatever cuts
+// a run short, a page that fails included, the next run goes on from there.
 func PromoteCopies(ctx context.Context, q PromoteStore, now time.Time) (PromoteStats, error) {
 	// Postgres keeps microseconds: the end it reports back would stay below a finer now for ever.
 	now = now.Truncate(time.Microsecond)
@@ -59,7 +60,11 @@ func PromoteCopies(ctx context.Context, q PromoteStore, now time.Time) (PromoteS
 		from = covered.Add(-promoteOverlap)
 	}
 	st := PromoteStats{Since: from}
-	var busy []db.PromoteCopiesOfClosedJobsParams
+	type busyPage struct {
+		page   db.PromoteCopiesOfClosedJobsParams
+		copies int64
+	}
+	var busy []busyPage
 	for from.Before(now) {
 		page := db.PromoteCopiesOfClosedJobsParams{
 			Since: pgconv.Instant(from), Until: pgconv.Instant(now), MaxEntries: promotePage,
@@ -69,28 +74,25 @@ func PromoteCopies(ctx context.Context, q PromoteStore, now time.Time) (PromoteS
 			return st, err
 		}
 		if r.Moved < r.Found {
-			busy = append(busy, page)
+			busy = append(busy, busyPage{page, r.Found - r.Moved})
 		}
 		from = r.CoveredTo.Time
-		if !from.After(covered) {
-			continue // still inside the overlap: saving it would move the cursor back
+		if len(busy) == 0 && from.After(covered) { // inside the overlap it would move the cursor back
+			if err := savePromoteCursor(ctx, q, from); err != nil {
+				return st, err
+			}
 		}
-		if err := q.SetMarkerPassCursor(ctx, db.SetMarkerPassCursorParams{
-			Pass: promotePass, AfterCompany: from.UTC().Format(time.RFC3339Nano),
-		}); err != nil {
-			return st, fmt.Errorf("save cursor: %w", err)
-		}
-		covered = from
 	}
-	// The next run reads only an hour back, which a run that catches up on days has left behind.
-	for _, page := range busy {
-		r, err := promoteOnePage(ctx, q, page, &st)
-		if err != nil {
+	if len(busy) == 0 {
+		return st, nil
+	}
+	for _, b := range busy {
+		if _, err := promoteOnePage(ctx, q, b.page, &st); err != nil {
 			return st, err
 		}
-		st.Busy += r.Found - r.Moved
+		st.Busy -= b.copies // this read has counted those still busy
 	}
-	return st, nil
+	return st, savePromoteCursor(ctx, q, now)
 }
 
 func promoteOnePage(ctx context.Context, q PromoteStore, page db.PromoteCopiesOfClosedJobsParams, st *PromoteStats) (db.PromoteCopiesOfClosedJobsRow, error) {
@@ -100,6 +102,7 @@ func promoteOnePage(ctx context.Context, q PromoteStore, page db.PromoteCopiesOf
 	}
 	st.Promoted += r.Promoted
 	st.Moved += r.Moved
+	st.Busy += r.Found - r.Moved
 	return r, nil
 }
 
@@ -117,4 +120,14 @@ func promoteCursor(ctx context.Context, q PromoteStore) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("parse cursor: %w", err)
 	}
 	return covered, nil
+}
+
+func savePromoteCursor(ctx context.Context, q PromoteStore, covered time.Time) error {
+	err := q.SetMarkerPassCursor(ctx, db.SetMarkerPassCursorParams{
+		Pass: promotePass, AfterCompany: covered.UTC().Format(time.RFC3339Nano),
+	})
+	if err != nil {
+		return fmt.Errorf("save cursor: %w", err)
+	}
+	return nil
 }

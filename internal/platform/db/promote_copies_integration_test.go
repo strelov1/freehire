@@ -151,6 +151,32 @@ func TestPromoteCopies_ALoneCopyIsQueuedForSearch(t *testing.T) {
 	}
 }
 
+// A drain that claimed the copy's entry and then read it as a copy takes it out of the index and deletes
+// the entry it claimed. The promotion that came in between has to stay queued.
+func TestPromoteCopies_ADrainInFlightDoesNotAcknowledgeThePromotion(t *testing.T) {
+	pool, q := promotable(t, "original", "copy")
+	ctx := context.Background()
+	id, _ := dupOf(t, pool, "copy")
+	clearQueues(t, pool)
+	if err := q.EnqueueSearchOutbox(ctx, id); err != nil {
+		t.Fatalf("enqueue: %v", err)
+	}
+	claimed, err := q.ClaimSearchOutboxBatch(ctx, ClaimSearchOutboxBatchParams{LeaseSeconds: 600, BatchSize: 10})
+	if err != nil || len(claimed) != 1 {
+		t.Fatalf("claimed %v (%v), want the copy's entry", claimed, err)
+	}
+	markCopy(t, pool, "copy", "duplicate_of_role", "original")
+	closeFor(t, pool, "original", "unseen")
+
+	assertPromoted(t, q, 1, 1)
+	if err := q.DeleteSearchOutboxEntries(ctx, []int64{claimed[0].ID}); err != nil {
+		t.Fatalf("acknowledge: %v", err)
+	}
+	if !queued(t, pool, "search_outbox")[id] {
+		t.Error("the promoted copy is no longer queued for search")
+	}
+}
+
 // The role pass elects MIN(id) as well, so it finds nothing to change after a promotion.
 func TestPromoteCopies_TheRolePassAgrees(t *testing.T) {
 	pool, q := promotable(t)
