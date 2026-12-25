@@ -25,6 +25,11 @@ import (
 type Claimed struct {
 	OutboxID int64
 	JobID    int64
+	// ClaimedAt tells this claim of the entry from a later one, made once the lease ran out.
+	ClaimedAt time.Time
+	// JobUpdatedAt is the job's updated_at as the wave read it, set by that read. A removal needs
+	// neither time and leaves both zero.
+	JobUpdatedAt time.Time
 }
 
 // Store is the persistence the runner needs. The real implementation wraps the
@@ -35,7 +40,9 @@ type Store interface {
 	// Jobs returns the persisted rows the documents are built from. A corrupted row
 	// aborts the whole load, so the runner retries such a batch per item to isolate it.
 	Jobs(ctx context.Context, ids []int64) ([]db.Job, error)
-	// Complete deletes the outbox entries for a wave that was successfully indexed.
+	// Complete deletes the outbox entries of a wave that was successfully indexed. The entry of a job
+	// that changed after the wave read it (Claimed.JobUpdatedAt) stays, free for the next claim. An
+	// entry that was claimed again since (Claimed.ClaimedAt) is left to that claim.
 	Complete(ctx context.Context, entries []Claimed) error
 	// Fail records a failed attempt for one entry; it reports whether it dead-lettered.
 	Fail(ctx context.Context, outboxID int64, errMsg string, maxAttempts int) (deadLettered bool, err error)
@@ -198,9 +205,9 @@ func (rn *run) submit(ctx context.Context, entries []Claimed) settle {
 		}
 		// Not under the call timeout: the wave is indexed, however long the wait and facetd took.
 		if err := rn.store.Complete(ctx, entries); err != nil {
-			// The documents are already indexed and Complete is one DELETE that cannot fail on a row's
-			// content, so a per-item fallback would only re-push every document. Leave the wave claimed
-			// for lease expiry; the later re-push is idempotent.
+			// The documents are already indexed and Complete cannot fail on a row's content, so a
+			// per-item fallback would only re-push every document. Leave the wave claimed for lease
+			// expiry; the later re-push is idempotent.
 			log.Printf("search-drain: complete indexed batch of %d (leaving claimed for "+
 				"lease-expiry retry): %v", len(entries), err)
 			return nil
@@ -211,7 +218,8 @@ func (rn *run) submit(ctx context.Context, entries []Claimed) settle {
 	}
 }
 
-// push loads a wave's rows and hands their documents to the engine.
+// push loads a wave's rows, notes in entries how it found each job, and hands their documents to the
+// engine.
 func (rn *run) push(ctx context.Context, entries []Claimed) (Wait, error) {
 	jobs, err := rn.store.Jobs(ctx, jobIDs(entries))
 	if err != nil {
@@ -219,6 +227,13 @@ func (rn *run) push(ctx context.Context, entries []Claimed) (Wait, error) {
 	}
 	if len(jobs) != len(entries) {
 		return nil, fmt.Errorf("loaded %d of %d jobs", len(jobs), len(entries))
+	}
+	read := make(map[int64]time.Time, len(jobs))
+	for _, job := range jobs {
+		read[job.ID] = job.UpdatedAt.Time
+	}
+	for i := range entries {
+		entries[i].JobUpdatedAt = read[entries[i].JobID]
 	}
 	wait, err := rn.indexer.IndexBatch(ctx, jobs)
 	if err != nil {
@@ -284,6 +299,7 @@ func (rn *run) processOne(ctx context.Context, entry Claimed) {
 		rn.failN(entry, fmt.Errorf("job %d not found", entry.JobID), 1)
 		return
 	}
+	entry.JobUpdatedAt = jobs[0].UpdatedAt.Time
 	wait, err := rn.indexer.IndexBatch(callCtx, jobs)
 	if err == nil {
 		err = wait(callCtx)
