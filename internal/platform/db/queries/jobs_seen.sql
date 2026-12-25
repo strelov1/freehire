@@ -68,7 +68,8 @@ WHERE NOT EXISTS (SELECT 1 FROM touched);
 -- withheld-then-seen requeue compares, is read from the locked activity row. A job with no
 -- activity row matches nothing (the insert trigger gives every job one; ObserveJobActivity treats
 -- its absence as an error as well). This is the FULL touch: the ordinary re-listing of an open,
--- unexpired posting takes TouchOpenJob and never reaches the jobs tuple at all.
+-- unexpired posting takes TouchOpenJob and never reaches the jobs tuple at all. A posting this same
+-- deadline has already closed is locked but not rewritten: a listing may go on naming it for weeks.
 WITH existing AS MATERIALIZED (
     SELECT j.id, j.company_slug, j.closed_at, j.closed_reason, j.is_private, j.duplicate_of, a.last_seen_at, j.application_deadline AS previous_deadline,
            COALESCE(sqlc.narg(application_deadline)::date, j.application_deadline) AS deadline,
@@ -76,7 +77,11 @@ WITH existing AS MATERIALIZED (
            -- A row withheld as native_source_pending, or removed for good as employer_deleted,
            -- is never reopened by a touch (see below).
            (j.closed_at IS NOT NULL AND j.closed_reason NOT IN ('native_source_pending', 'employer_deleted') AND (COALESCE(sqlc.narg(application_deadline)::date, j.application_deadline) IS NULL
-                                         OR COALESCE(sqlc.narg(application_deadline)::date, j.application_deadline) >= (now() AT TIME ZONE 'UTC')::date)) AS would_reopen
+                                         OR COALESCE(sqlc.narg(application_deadline)::date, j.application_deadline) >= (now() AT TIME ZONE 'UTC')::date)) AS would_reopen,
+           -- The touch would write what the row already says.
+           COALESCE(j.closed_at IS NOT NULL AND j.closed_reason = 'expired'
+                    AND j.application_deadline < (now() AT TIME ZONE 'UTC')::date
+                    AND j.application_deadline = COALESCE(sqlc.narg(application_deadline)::date, j.application_deadline), false) AS already_expired
     FROM jobs j
     JOIN job_activity a ON a.job_id = j.id
     WHERE j.source = sqlc.arg(source) AND j.external_id = sqlc.arg(external_id)
@@ -101,6 +106,7 @@ WITH existing AS MATERIALIZED (
     -- so a touch leaves such a row exactly as it is, whatever allow_reopen says. So does a
     -- posting removed for good (employer_deleted, a paid removal): it never comes back.
     WHERE jobs.id = e.id AND e.closed_reason NOT IN ('native_source_pending', 'employer_deleted')
+      AND NOT e.already_expired
       AND (sqlc.arg(allow_reopen)::boolean OR NOT e.would_reopen)
     RETURNING jobs.id, jobs.company_slug, jobs.closed_at,
               jobs.application_deadline, COALESCE(jobs.posted_at, jobs.created_at) AS job_posted_at
@@ -136,7 +142,7 @@ WITH existing AS MATERIALIZED (
 SELECT e.id, COALESCE(t.company_slug, e.company_slug)::text AS company_slug,
        (t.id IS NULL AND e.would_reopen)::boolean AS deferred,
        (t.id IS NOT NULL AND t.closed_at IS NULL AND e.closed_at IS NOT NULL)::boolean AS reopened,
-       (t.id IS NOT NULL AND e.closed_at IS NOT NULL)::boolean AS reset_strikes
+       ((t.id IS NOT NULL OR e.already_expired) AND e.closed_at IS NOT NULL)::boolean AS reset_strikes
 FROM existing e LEFT JOIN touched t ON t.id = e.id;
 
 -- name: CloseJobsPastApplicationDeadline :one

@@ -42,31 +42,34 @@ func (r Runner) resolveCompanyAliases(ctx context.Context, e sources.CompanyEntr
 // resolveSlugAliases is resolveCompanyAliases over already-derived distinct slugs, so the
 // callers with already-derived company slugs share the same batched lookup.
 func (r Runner) resolveSlugAliases(ctx context.Context, e sources.CompanyEntry, slugs []string) companyCanonical {
-	if r.Aliases == nil {
-		return nil
+	canon, err := r.lookupSlugAliases(ctx, slugs)
+	if err != nil {
+		log.Printf("ingest: %s board %q (%s): company-alias lookup failed, postings keep their derived slugs: %v",
+			e.Provider, e.Board, e.Company, err)
 	}
-	if len(slugs) == 0 {
-		return nil
+	return canon
+}
+
+// lookupSlugAliases is the lookup behind resolveSlugAliases, for a caller that must not take a
+// failed one for "no alias". The result is nil when it failed or found nothing.
+func (r Runner) lookupSlugAliases(ctx context.Context, slugs []string) (companyCanonical, error) {
+	if r.Aliases == nil || len(slugs) == 0 {
+		return nil, nil
 	}
 	keys := make([]string, len(slugs))
 	for i, s := range slugs {
 		keys[i] = normalize.FoldSlug(s)
 	}
 	canonByKey, err := r.Aliases.CanonicalCompanies(ctx, keys)
-	if err != nil {
-		log.Printf("ingest: %s board %q (%s): company-alias lookup failed, postings keep their derived slugs: %v",
-			e.Provider, e.Board, e.Company, err)
-		return nil
-	}
-	if len(canonByKey) == 0 {
-		return nil
+	if err != nil || len(canonByKey) == 0 {
+		return nil, err
 	}
 	return func(derived string) CanonicalCompany {
 		if canonical, ok := canonByKey[normalize.FoldSlug(derived)]; ok {
 			return canonical
 		}
 		return CanonicalCompany{Slug: derived}
-	}
+	}, nil
 }
 
 // distinctCompanySlugs derives the company scope using the same normalization as stored jobs.
