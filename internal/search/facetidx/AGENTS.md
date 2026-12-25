@@ -60,9 +60,11 @@ that calls it is `internal/search/search/route.go`, and full rebuilds come from 
 ## Writes, generations, snapshots
 
 - **`Batch`** (`write.go`): `Upserts` (full document JSON, a full replace), `Close`, `Duplicate`,
-  `Delete` (job ids). Applied in that order; unknown ids are ignored; idempotent. An upsert
-  sets the closed and duplicate marks from the document, so a reopened job is reopened. A
-  batch with an undecodable document fails whole, before anything is built.
+  `Delete` (job ids), `Assign` (one value of a string attribute for every document a filter
+  matches, closed and duplicate ones included). Applied in that order; unknown ids are ignored;
+  idempotent. An upsert sets the closed and duplicate marks from the document, so a reopened
+  job is reopened. A batch with an undecodable document, or an assignment whose attribute or
+  filter the index does not know, fails whole.
 - **`Store`** holds an `atomic.Pointer[Index]`: `Current()` is lock-free, `Apply` and
   `Replace` are serialised by a mutex. `Apply` clones only what the batch touches: marks,
   `live`, the fields it writes (their four per-field bitmaps, the value bitmaps whose

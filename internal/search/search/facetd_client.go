@@ -163,18 +163,29 @@ func facetdErrBody(r io.Reader) string {
 	return strings.TrimSpace(string(b))
 }
 
-// FacetdWrite is one /write batch: documents to upsert and ids to close, mark duplicate or
-// delete. Empty groups are omitted from the wire.
+// FacetdWrite is one /write batch: documents to upsert, ids to close, mark duplicate or
+// delete, and values to assign by filter.
 type FacetdWrite struct {
 	Upserts   []JobDocument
 	Close     []int64
 	Duplicate []int64
 	Delete    []int64
+	// Assign names no job, so IDs cannot list its changes and facetd_outbox cannot hold them: a
+	// caller whose write failed has to send it again.
+	Assign []FacetdAssign
+}
+
+// FacetdAssign sets the string attribute Attr to Value on every document Filter (one fragment)
+// matches, facetd's counterpart of Meilisearch's edit by function.
+type FacetdAssign struct {
+	Filter string `json:"filter"`
+	Attr   string `json:"attr"`
+	Value  string `json:"value"`
 }
 
 // Empty reports whether the batch carries nothing to send.
 func (w FacetdWrite) Empty() bool {
-	return len(w.Upserts)+len(w.Close)+len(w.Duplicate)+len(w.Delete) == 0
+	return len(w.Upserts)+len(w.Close)+len(w.Duplicate)+len(w.Delete)+len(w.Assign) == 0
 }
 
 // Write applies one batch to facetd (POST /write). Documents go without `_vectors`: facetd
@@ -187,11 +198,12 @@ func (c *FacetdClient) Write(ctx context.Context, w FacetdWrite) error {
 		slim[i] = d
 	}
 	body := struct {
-		Upserts   []JobDocument `json:"upserts"`
-		Close     []int64       `json:"close"`
-		Duplicate []int64       `json:"duplicate"`
-		Delete    []int64       `json:"delete"`
-	}{slim, w.Close, w.Duplicate, w.Delete}
+		Upserts   []JobDocument  `json:"upserts"`
+		Close     []int64        `json:"close"`
+		Duplicate []int64        `json:"duplicate"`
+		Delete    []int64        `json:"delete"`
+		Assign    []FacetdAssign `json:"assign,omitempty"`
+	}{slim, w.Close, w.Duplicate, w.Delete, w.Assign}
 	return c.post(ctx, "/write", body, &struct{}{})
 }
 
@@ -215,7 +227,7 @@ func (c *FacetdClient) Ready(ctx context.Context) error {
 	return fmt.Errorf("facetd /ready: status %d", resp.StatusCode)
 }
 
-// IDs lists the job id of every change in the batch.
+// IDs lists the job id of every change in the batch but Assign's.
 func (w FacetdWrite) IDs() []int64 {
 	ids := make([]int64, 0, len(w.Upserts)+len(w.Close)+len(w.Duplicate)+len(w.Delete))
 	for _, d := range w.Upserts {

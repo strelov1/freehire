@@ -129,6 +129,15 @@ func TestWriteApplies(t *testing.T) {
 	if c, _ := call(t, h, "POST", "/write", `{"upserts":[{"id":"x"}]}`); c != 400 {
 		t.Errorf("bad doc = %d, want 400", c)
 	}
+	if c, _ := call(t, h, "POST", "/write", `{"assign":[{"filter":"source = b","attr":"source","value":"c"}]}`); c != 200 {
+		t.Fatalf("assign = %d", c)
+	}
+	if b, c := total(t, h, `"source = b"`), total(t, h, `"source = c"`); b != 0 || c != 2 {
+		t.Errorf("after the assignment b = %v, c = %v, want 0 and 2", b, c)
+	}
+	if c, _ := call(t, h, "POST", "/write", `{"assign":[{"attr":"source","value":"c"}]}`); c != 400 {
+		t.Errorf("assignment with no filter = %d, want 400", c)
+	}
 }
 
 // During the first rebuild there is no index to apply to, yet a bad write is still refused
