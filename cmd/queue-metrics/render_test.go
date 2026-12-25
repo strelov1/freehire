@@ -335,7 +335,7 @@ func TestRenderOmitsAnEmptyOptionalFamilyEntirely(t *testing.T) {
 
 	got := render(s)
 
-	for _, unwanted := range []string{"freehire_queue_blocked", "freehire_queue_dead_letters"} {
+	for _, unwanted := range []string{"freehire_queue_blocked", "freehire_queue_dead_letters", "freehire_catalogue_figures_measured_timestamp_seconds"} {
 		if strings.Contains(got, unwanted) {
 			t.Errorf("render() emitted %s with no samples\ngot:\n%s", unwanted, got)
 		}
