@@ -75,21 +75,14 @@ func New(repo Repository, blobs blobstore.Store, revoke RevokeFunc) *Service {
 
 // Delete erases the account and everything it owns, permanently.
 //
-// Every step that can hard-fail runs before the irrecoverable one, object deletion. Apple
-// grants go first (a failure aborts with nothing lost). Object keys are collected next,
-// since mail and referral-proof keys are only knowable through rows about to disappear.
-// Subscriptions end after that: an ended one cannot be brought back, so storage has to have
-// answered first.
+// Every step that can hard-fail runs before the irrecoverable one, object deletion. Object
+// keys are collected first, since mail and referral-proof keys are only knowable through rows
+// about to disappear. Subscriptions end next: an ended one cannot be brought back, so storage
+// has to have answered by then. Apple grants go after them, so that the payment provider, the
+// step most likely to fail, stops deletion with nothing released.
 // Objects go before the rows: if that fails the member can retry, whereas the reverse would
 // strand their objects with no key left to find them. Object deletes are idempotent.
 func (s *Service) Delete(ctx context.Context, userID int64) error {
-	// Runs first: unlike the best-effort steps below, a failure stops deletion, and it must
-	// do so before the objects, which cannot be un-deleted, are gone.
-	if s.appleGrants != nil {
-		if err := s.appleGrants(ctx, userID); err != nil {
-			return fmt.Errorf("accountdelete: release apple grants: %w", err)
-		}
-	}
 	keys, err := s.objectKeys(ctx, userID)
 	if err != nil {
 		return err
@@ -97,6 +90,13 @@ func (s *Service) Delete(ctx context.Context, userID int64) error {
 	if s.endSubscriptions != nil {
 		if err := s.endSubscriptions(ctx, userID); err != nil {
 			return fmt.Errorf("%w: %w", ErrBillingUnavailable, err)
+		}
+	}
+	// Unlike the best-effort steps below, a failure stops deletion, and it must do so before
+	// the objects, which cannot be un-deleted, are gone.
+	if s.appleGrants != nil {
+		if err := s.appleGrants(ctx, userID); err != nil {
+			return fmt.Errorf("accountdelete: release apple grants: %w", err)
 		}
 	}
 	if err := s.deleteObjects(ctx, keys); err != nil {

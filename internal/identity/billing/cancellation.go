@@ -68,19 +68,25 @@ func (p *stripeProvider) endCancelledUnpaid(ctx context.Context, sub subscriber)
 	return nil
 }
 
-// EndSubscriptions ends, at once, every subscription this account holds at Stripe. It is for an
-// account being deleted: nobody would be left to cancel them. Nothing is refunded. An account
-// that never bought anything, a customer Stripe does not know and a deployment without billing
-// all have nothing to end.
+// EndSubscriptions ends, at once, every subscription this account holds at Stripe, and closes the
+// payment pages that could still start one. It is for an account being deleted: nobody would be
+// left to cancel them. Nothing is refunded. An account that never bought anything and a customer
+// Stripe does not know have nothing to end.
 func (s *Service) EndSubscriptions(ctx context.Context, userID int64) error {
-	if !s.cfg.Enabled() {
-		return nil
-	}
 	customer, err := s.stripe().customerOf(ctx, userID)
 	if errors.Is(err, ErrNoSubscription) {
 		return nil
 	}
 	if err != nil {
+		return err
+	}
+	// After the customer is found: one that a deployment can no longer ask about may still be
+	// charged, which is not the same as having nothing to end.
+	if !s.cfg.Enabled() {
+		return ErrDisabled
+	}
+	// The pages first: one that was paid a moment ago has its subscription in the read below.
+	if err := s.client.expireCheckouts(ctx, customer); err != nil && !unknownToProvider(err) {
 		return err
 	}
 	sub, err := s.client.subscriberState(ctx, customer)
@@ -103,6 +109,27 @@ func (s *Service) EndSubscriptions(ctx context.Context, userID int64) error {
 		// Ending the subscription stopped the retries; this only closes the payment page.
 		if err := s.client.voidInvoice(ctx, held.InvoiceID); err != nil {
 			log.Printf("billing: subscription %s of deleted user %d ended, but its invoice %s stays open: %v", held.ID, userID, held.InvoiceID, err)
+		}
+	}
+	return nil
+}
+
+// expireCheckouts closes every payment page this customer has open. One that has just been paid
+// or has run out cannot be closed, and need not be.
+func (c *client) expireCheckouts(ctx context.Context, customerID string) error {
+	query := url.Values{"customer": {customerID}, "status": {"open"}, "limit": {"100"}}
+	var open struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/checkout/sessions?"+query.Encode(), nil, "", &open); err != nil {
+		return err
+	}
+	for _, session := range open.Data {
+		err := c.do(ctx, http.MethodPost, "/checkout/sessions/"+url.PathEscape(session.ID)+"/expire", nil, "", nil)
+		if err != nil && !refusedByProvider(err) && !unknownToProvider(err) {
+			return fmt.Errorf("billing: expiring checkout %s: %w", session.ID, err)
 		}
 	}
 	return nil

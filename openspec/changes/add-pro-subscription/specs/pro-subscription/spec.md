@@ -139,9 +139,9 @@ requires no action to withdraw.
 
 Deleting an account SHALL erase the billing events recorded against it, together with the
 rest of that member's data. The system SHALL first end, at once, every subscription the member
-bought on the web, because nobody is left to cancel it afterwards. It SHALL NOT refund it, and
-it cannot end one bought in an app store. The deletion surface SHALL say all of this before the
-member confirms.
+bought on the web and close every payment page they still have open, because nobody is left to
+cancel a subscription afterwards. It SHALL NOT refund it, and it cannot end one bought in an app
+store. The deletion surface SHALL say all of this before the member confirms.
 
 #### Scenario: A subscriber deletes their account
 

@@ -95,8 +95,9 @@ answer 404, and its worker exits without opening a connection.
 
 - **Deleting an account ends its Stripe subscriptions first** (`EndSubscriptions`), and an
   account whose subscription cannot be ended is not deleted. Afterwards nothing here names the
-  customer, and nobody has an account to cancel from. No refund. A store subscription cannot be
-  ended from here, so the deletion surface says so.
+  customer, and nobody has an account to cancel from. Its open checkout pages are expired before
+  that, or one paid later would start a subscription nobody owns. No refund. A store subscription
+  cannot be ended from here, so the deletion surface says so.
 
 - **A `Discount` is executed, never interpreted.** `CheckoutURL` takes a percentage and a
   label and mints a `duration=once` coupon from it; `CreditAccount` places a positive amount

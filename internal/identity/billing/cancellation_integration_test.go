@@ -4,12 +4,15 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/db"
 )
 
 // heldSubscription is one subscription as the provider lists it, on proPrice.
@@ -23,15 +26,19 @@ func heldSubscription(id, status, invoiceStatus string, cancelAt, periodEnd time
 		id, status, cancel, id, invoiceStatus, id, periodEnd.Unix(), proPrice)
 }
 
-// changesTo serves the given subscriptions and records every request that is not a read.
+// changesTo serves the given subscriptions and one open payment page of cus_1, and records every
+// request that is not a read.
 func changesTo(calls *[]string, subscriptions ...string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
+		data := strings.Join(subscriptions, ",")
+		query := r.URL.Query()
+		switch {
+		case r.Method != http.MethodGet:
 			*calls = append(*calls, r.Method+" "+r.URL.Path)
-			_, _ = w.Write([]byte(`{}`))
-			return
+		case r.URL.Path == "/checkout/sessions" && query.Get("status") == "open" && query.Get("customer") == "cus_1":
+			data = `{"id":"cs_open"}`
 		}
-		_, _ = fmt.Fprintf(w, `{"object":"list","data":[%s]}`, strings.Join(subscriptions, ","))
+		_, _ = fmt.Fprintf(w, `{"object":"list","data":[%s]}`, data)
 	}
 }
 
@@ -84,9 +91,32 @@ func TestEndSubscriptions(t *testing.T) {
 		if err := s.EndSubscriptions(context.Background(), userID); err != nil {
 			t.Fatalf("end: %v", err)
 		}
-		want := []string{"DELETE /subscriptions/sub_pro", "DELETE /subscriptions/sub_api", "POST /invoices/in_sub_api/void"}
+		want := []string{
+			"POST /checkout/sessions/cs_open/expire",
+			"DELETE /subscriptions/sub_pro", "DELETE /subscriptions/sub_api", "POST /invoices/in_sub_api/void",
+		}
 		if !slices.Equal(calls, want) {
 			t.Errorf("calls = %q, want %q", calls, want)
+		}
+	})
+
+	t.Run("a payment page paid a moment ago still loses its subscription", func(t *testing.T) {
+		var calls []string
+		provider := changesTo(&calls, heldSubscription("sub_new", "active", "paid", time.Time{}, periodEnd))
+		s, pool := newService(t, func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasSuffix(r.URL.Path, "/expire") {
+				w.WriteHeader(http.StatusBadRequest)
+			}
+			provider(w, r)
+		})
+		userID := insertUser(t, pool, "leaving@example.com")
+		bound(t, s, userID)
+
+		if err := s.EndSubscriptions(context.Background(), userID); err != nil {
+			t.Fatalf("end: %v", err)
+		}
+		if want := "DELETE /subscriptions/sub_new"; !slices.Contains(calls, want) {
+			t.Errorf("calls = %q, want %q among them", calls, want)
 		}
 	})
 
@@ -94,6 +124,19 @@ func TestEndSubscriptions(t *testing.T) {
 		s, pool := newService(t, func(http.ResponseWriter, *http.Request) { t.Error("the provider was asked") })
 		if err := s.EndSubscriptions(context.Background(), insertUser(t, pool, "free@example.com")); err != nil {
 			t.Fatalf("end: %v", err)
+		}
+	})
+
+	t.Run("without billing only a paying account is held back", func(t *testing.T) {
+		s, pool := newService(t, nil)
+		paying, free := insertUser(t, pool, "leaving@example.com"), insertUser(t, pool, "free@example.com")
+		bound(t, s, paying)
+		off := New(Config{}, db.New(pool))
+		if err := off.EndSubscriptions(context.Background(), paying); !errors.Is(err, ErrDisabled) {
+			t.Errorf("err = %v, want ErrDisabled: the customer may still be charged", err)
+		}
+		if err := off.EndSubscriptions(context.Background(), free); err != nil {
+			t.Errorf("err = %v, want none: a deployment without billing has nothing to end", err)
 		}
 	})
 
