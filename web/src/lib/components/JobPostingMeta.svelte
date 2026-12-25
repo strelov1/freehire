@@ -16,7 +16,7 @@
   // unstamped by the liveness refresh (internal/platform/db/queries/jobs.sql), so the column
   // means "the words moved", not "the crawler came back" — which is the only reading that
   // earns a line beside the posting date.
-  const updated = $derived(formatDateOrAgo(job.updated_at, locale(), 'short'));
+  const updated = $derived(formatDateOrAgo(job.updated_at, locale(), 'short', job.posted_at));
   // Engagement counters (distinct signed-in viewers / applicants), served on the
   // job. A zero metric is omitted so the line never reads as a dead "0 views".
   const views = $derived(job.view_count ?? 0);
