@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ArrowRight, Info, SquarePen } from '@lucide/svelte';
+  import { ArrowRight, SquarePen } from '@lucide/svelte';
   import JobActionStrip from './JobActionStrip.svelte';
   import JobAutoApplyButton from './JobAutoApplyButton.svelte';
   import JobSaveButton from './JobSaveButton.svelte';
@@ -14,7 +14,6 @@
   import { ensureAppliedCompaniesLoaded, hasAppliedToCompany } from '#lib/appliedCompanies.svelte.js';
   import { track } from '#lib/analytics.js';
   import { foreignContentLang } from '#lib/seo.js';
-  import { isTalentNetworkJob } from '#lib/talentNetworks.js';
   import type { Display } from '#lib/generated/contracts.js';
   import type { Job } from '#lib/types.js';
   import { profileStore } from '#lib/profile.svelte.js';
@@ -33,6 +32,8 @@
   import JobScrollPadding from './JobScrollPadding.svelte';
   import JobProvenanceLine from './JobProvenanceLine.svelte';
   import JobClosedNotice from './JobClosedNotice.svelte';
+  import JobHiddenNotice from './JobHiddenNotice.svelte';
+  import JobTalentNetworkNotice from './JobTalentNetworkNotice.svelte';
 
   // The job is server-rendered: it arrives as a prop from the route's `load`, so
   // the article's content is in the initial HTML. Only the per-user interactions
@@ -89,6 +90,7 @@
   // and both chips side by side would state one fact twice.
   const appliedToCompany = $derived(hasAppliedToCompany(job.company_slug));
   const saved = $derived(tracking.current?.saved_at != null);
+  const hidden = $derived(tracking.hidden);
 
   // The content tabs: Description, Company, Application, Discussion (see JobContentTabs).
   const tabs = new JobContentTabs(
@@ -182,6 +184,15 @@
     void tracking.toggleSave();
   }
 
+  // So does hiding.
+  function onHideClick() {
+    if (!isAuthenticated()) {
+      promptSignIn();
+      return;
+    }
+    void tracking.hide();
+  }
+
   // Reporting also requires an account (the report is attributed to the user).
   function onReportClick() {
     if (!isAuthenticated()) {
@@ -215,6 +226,8 @@
     saved,
     onSaveClick,
     onReportClick,
+    hidden,
+    onHideClick,
     applyUrl: cta.autoApply?.leads || cta.autoApply?.chat ? job.apply_url || job.url : null,
     applyLabel: cta.external.label,
     onApplyClick,
@@ -359,15 +372,10 @@
 
     <JobClosedNotice {job} {hasSimilar} />
 
-    <!-- Where the posting comes from, as a plain fact (see talentNetworks.ts). -->
-    {#if isTalentNetworkJob(job)}
-      <p class="flex items-start gap-2 text-sm text-muted-foreground">
-        <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>
-          This posting comes from a talent network: people apply to join its pool, and it matches its members to client
-          work.
-        </span>
-      </p>
+    <JobTalentNetworkNotice {job} />
+
+    {#if hidden}
+      <JobHiddenNotice onUndo={tracking.unhide} />
     {/if}
 
     <!-- The CTAs take a row of their own under the title rather than riding its right
