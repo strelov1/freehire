@@ -34,33 +34,41 @@ function parseTs(ts: string | null | undefined): Date | null {
 // to disagree about how a month is spelled.
 const DATE_PARTS = { year: 'numeric', month: 'short', day: 'numeric' } as const;
 
-const DAY_MS = 86400 * 1000;
-
-/** Whether d is a bare day: many sources state only the date a job was posted, and it
- *  arrives as midnight UTC. In the visitor's zone that is the day before anywhere west
- *  of UTC, so a bare day is read in UTC. */
-function isBareDay(d: Date): boolean {
-  return d.getTime() % DAY_MS === 0;
-}
-
-/** Format an RFC3339 timestamp as a short local date, a bare day as the day it states;
- *  '' for null/invalid. `locale` is required — always the page's own resolved locale
- *  (`locale()` from `#lib/i18n/currentLocale.svelte`), never the visitor's browser
- *  default, so a date never disagrees with the text around it. */
+/** Format an RFC3339 timestamp as a short local date; '' for null/invalid. `locale` is
+ *  required — always the page's own resolved locale (`locale()` from
+ *  `#lib/i18n/currentLocale.svelte`), never the visitor's browser default, so a date
+ *  never disagrees with the text around it. */
 export function formatDate(ts: string | null | undefined, locale: Locale): string {
   const d = parseTs(ts);
-  if (!d) return '';
-  return d.toLocaleDateString(locale, isBareDay(d) ? { ...DATE_PARTS, timeZone: 'UTC' } : DATE_PARTS);
+  return d ? d.toLocaleDateString(locale, DATE_PARTS) : '';
 }
 
 /** The same instant with the clock time, for a `title` behind a formatDate or
  *  formatDateOrAgo label: the visible line stays short, and a reader who cares about
- *  the hour gets it on hover rather than in a second column. A bare day has no hour and
- *  stays a date. '' for null/invalid. See `formatDate` for why `locale` is required. */
+ *  the hour gets it on hover rather than in a second column. '' for null/invalid. See
+ *  `formatDate` for why `locale` is required. */
 export function formatDateTime(ts: string | null | undefined, locale: Locale): string {
   const d = parseTs(ts);
-  if (!d || isBareDay(d)) return formatDate(ts, locale);
-  return d.toLocaleString(locale, { ...DATE_PARTS, hour: '2-digit', minute: '2-digit' });
+  return d ? d.toLocaleString(locale, { ...DATE_PARTS, hour: '2-digit', minute: '2-digit' }) : '';
+}
+
+const DAY_MS = 86400 * 1000;
+
+function utcDate(d: Date, locale: Locale): string {
+  return d.toLocaleDateString(locale, { ...DATE_PARTS, timeZone: 'UTC' });
+}
+
+/** The day a posting date states, '' when it carries a time. Many sources state only the day,
+ *  which arrives as midnight UTC: in the visitor's zone that is the day before anywhere west of
+ *  UTC. Only a posting date is read this way. Any other stamp at midnight UTC is an instant. */
+function statedDay(postedAt: string | null | undefined, locale: Locale): string {
+  const d = parseTs(postedAt);
+  return d && d.getTime() % DAY_MS === 0 ? utcDate(d, locale) : '';
+}
+
+/** formatDateTime for a posting date, which has no hour to show when only the day is stated. */
+export function formatPostedAt(postedAt: string | null | undefined, locale: Locale): string {
+  return statedDay(postedAt, locale) || formatDateTime(postedAt, locale);
 }
 
 /** Whether s is a LinkedIn personal-profile URL: an http(s) link on linkedin.com (or a
@@ -154,18 +162,19 @@ const RECENT_MS = DAY_MS;
  *  abbreviate, and a date a reader is comparing against another posting's must not be
  *  shortened out from under them. See `formatDate` for why `locale` is required.
  *
- *  `day` is the posting date this label stands beside. When that is a bare day and ts falls
- *  inside it, the date is that day: west of UTC its first hours read as the day before. */
+ *  `postedAt` is the date of the posting the label belongs to. When only its day is stated, a ts
+ *  inside that day prints as that day: the posting date itself, and an edit in its first hours,
+ *  which would otherwise read as made the day before the posting. */
 export function formatDateOrAgo(
   ts: string | null | undefined,
   locale: Locale,
   style: TimeAgoStyle = 'long',
-  day?: string | null,
+  postedAt?: string | null,
 ): string {
   const d = parseTs(ts);
   if (!d) return '';
   const age = Date.now() - d.getTime();
   if (age >= 0 && age < RECENT_MS) return timeAgo(ts, locale, style);
-  const utcDay = d.getTime() - (d.getTime() % DAY_MS);
-  return formatDate(parseTs(day)?.getTime() === utcDay ? day : ts, locale);
+  const day = statedDay(postedAt, locale);
+  return day && utcDate(d, locale) === day ? day : formatDate(ts, locale);
 }
