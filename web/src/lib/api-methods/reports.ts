@@ -1,4 +1,5 @@
 import type { Http } from '../api-core';
+import type { DecisionKind } from '../reports';
 import type { GhostReportInput, ProcessReportKind, ProcessReportResult, Report, ReportInput } from '../types';
 import { jsonBody } from '../api-core';
 import type { components } from '#lib/generated/api.js';
@@ -62,12 +63,22 @@ export function reportsApi({ call, requestData }: Http) {
     return requestData<Report[]>('/api/v1/reports');
   }
 
-  /** Resolve a pending report; optionally soft-close the reported job. The note is
-   *  emailed to the reporter when `notifyReporter` is set. */
-  async function resolveReport(id: number, closeJob: boolean, note = '', notifyReporter = false): Promise<Report> {
+  /** Resolve a pending report and, as `kind` says, close the reported job, remove it for good or
+   *  leave it up. The note is emailed to the reporter when `notifyReporter` is set. */
+  async function resolveReport(
+    id: number,
+    kind: Exclude<DecisionKind, 'dismiss'>,
+    note = '',
+    notifyReporter = false,
+  ): Promise<Report> {
     return requestData<Report>(
       `/api/v1/reports/${id}/resolve`,
-      jsonBody('POST', { close_job: closeJob, note, notify_reporter: notifyReporter }),
+      jsonBody('POST', {
+        close_job: kind === 'close',
+        remove_job: kind === 'remove',
+        note,
+        notify_reporter: notifyReporter,
+      } satisfies components['schemas']['ResolveJobReportRequest']),
     );
   }
 

@@ -23,9 +23,10 @@ describe('reportReasonLabel', () => {
 
 describe('decisionLabel', () => {
   it('names each decision the way the button reads', () => {
-    const labels = (['close', 'resolve', 'dismiss'] as DecisionKind[]).map(decisionLabel);
-    expect(new Set(labels).size).toBe(3);
+    const labels = (['close', 'remove', 'resolve', 'dismiss'] as DecisionKind[]).map(decisionLabel);
+    expect(new Set(labels).size).toBe(4);
     expect(decisionLabel('close')).toMatch(/close/i);
+    expect(decisionLabel('remove')).toMatch(/scam/i);
   });
 });
 

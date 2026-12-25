@@ -76,6 +76,18 @@ func TestNotice_ResolvedWithTheJobClosed(t *testing.T) {
 	}
 }
 
+func TestNotice_JobWithoutAPageIsNotLinked(t *testing.T) {
+	d := reported()
+	d.JobClosed, d.JobSlug = true, ""
+	got := notice(t, d)
+
+	for name, body := range map[string]string{"HTML": got.html, "text": got.text} {
+		if strings.Contains(body, "/jobs/") || strings.Contains(body, "Open the listing") {
+			t.Errorf("the %s body links to a page that is gone:\n%s", name, body)
+		}
+	}
+}
+
 func TestNotice_ResolvedWithTheJobLeftOpen(t *testing.T) {
 	d := reported()
 	d.Note = "Fixed — the job is now marked hybrid"

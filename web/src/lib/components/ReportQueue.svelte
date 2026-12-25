@@ -70,7 +70,7 @@
       const decided =
         kind === 'dismiss'
           ? await api.dismissReport(r.id, text, notifyReporter)
-          : await api.resolveReport(r.id, kind === 'close', text, notifyReporter);
+          : await api.resolveReport(r.id, kind, text, notifyReporter);
       actionNotice = decisionOutcome({
         notifyRequested: notifyReporter,
         notified: decided.notified ?? false,
@@ -91,8 +91,9 @@
   <div class="flex flex-col gap-1">
     <h2 class="text-xl font-semibold tracking-tight">Reported jobs</h2>
     <p class="text-sm text-muted-foreground">
-      Reports awaiting review. Closing removes the vacancy from listings; dismissing leaves it live. Either way the
-      reporter can be emailed what you decided.
+      Reports awaiting review. Closing removes the vacancy from listings, but its page stays and links to the source.
+      Removing it as a scam takes the page down too, for good. Dismissing leaves it live. Either way the reporter can be
+      emailed what you decided.
     </p>
   </div>
 
@@ -151,7 +152,12 @@
                 Email this to {r.reporter_email ?? 'the reporter'}
               </label>
               <div class="flex flex-wrap gap-2">
-                <Button variant="primary" size="sm" disabled={acting !== null} onclick={() => decide(r)}>
+                <Button
+                  variant={deciding.kind === 'remove' ? 'destructive' : 'primary'}
+                  size="sm"
+                  disabled={acting !== null}
+                  onclick={() => decide(r)}
+                >
                   {decisionLabel(deciding.kind)}
                 </Button>
                 <Button variant="ghost" size="sm" disabled={acting !== null} onclick={cancel}>Cancel</Button>
@@ -161,6 +167,9 @@
             <div class="flex shrink-0 flex-wrap gap-2">
               <Button variant="primary" size="sm" disabled={acting !== null} onclick={() => open(r, 'close')}>
                 {decisionLabel('close')}
+              </Button>
+              <Button variant="outline" size="sm" disabled={acting !== null} onclick={() => open(r, 'remove')}>
+                {decisionLabel('remove')}
               </Button>
               <Button variant="outline" size="sm" disabled={acting !== null} onclick={() => open(r, 'resolve')}>
                 {decisionLabel('resolve')}

@@ -29,14 +29,17 @@ export function reportReasonLabel(reason: ReportPickerValue): string {
   return reportReasons.find((r) => r.value === reason)?.label ?? reason;
 }
 
-/** What a moderator decided: close the vacancy too, resolve and leave it up, or dismiss. */
-export type DecisionKind = 'close' | 'resolve' | 'dismiss';
+/** What a moderator decided: close the vacancy too, remove it for good because it is a scam,
+ *  resolve and leave it up, or dismiss. */
+export type DecisionKind = 'close' | 'remove' | 'resolve' | 'dismiss';
 
 /** The button label for each decision. */
 export function decisionLabel(kind: DecisionKind): string {
   switch (kind) {
     case 'close':
       return 'Resolve and close job';
+    case 'remove':
+      return 'Remove as a scam';
     case 'resolve':
       return 'Resolve, keep open';
     case 'dismiss':
