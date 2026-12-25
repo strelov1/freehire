@@ -214,9 +214,11 @@ func Register(app *fiber.App, cfg Config) {
 	}
 	// Account deletion reaches past the FK cascade: cfg.Blob is nil when storage is
 	// unconfigured and the revoker is nil when Gmail is, and neither may stop a member from
-	// leaving. The gateway credential is the third external system; attached below.
+	// leaving.
 	accountDeletion := accountdelete.New(accountdelete.NewQueriesRepository(queries), cfg.Blob, inboxH.revokeGmailGrant).
-		WithAppleGrants(authH.mobileAuth.ReleaseAppleGrantsForDeletion)
+		WithAppleGrants(authH.mobileAuth.ReleaseAppleGrantsForDeletion).
+		WithSubscriptions(billingSvc.EndSubscriptions).
+		WithGatewayKeys(llmKeys.Revoke)
 	authH.withAccountDeletion(accountDeletion, queries)
 	sb := newSearchBackends(cfg)
 	jobSearch, facets, companySearch := sb.jobs, sb.facets, sb.companies
@@ -295,7 +297,6 @@ func Register(app *fiber.App, cfg Config) {
 	autofillH := newAutofillHandlers(cvStore, resumeStore, queries, screeningAnswersSvc, answerBank, a.browserTools, llmBinding{client: cfg.LLM, keys: llmKeys}, cfg.TypesafeAPIKey)
 	autofillH.profiles.WithProfileLocation(profileSvc)
 	usageH := newUsageHandlers(cfg.LLMKeys, llmKeys)
-	accountDeletion.WithGatewayKeys(llmKeys.Revoke)
 
 	mail := newAPIMail(cfg, queries, authH.accounts, reportsH)
 	mailClient := mail.client

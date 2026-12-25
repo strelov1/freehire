@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -31,8 +32,8 @@ type deleteAccountBody struct {
 }
 
 // DeleteAccount permanently erases the caller's account: every user-owned row, every
-// object in storage, and the Gmail grant at Google. There is no grace period and no
-// restore path.
+// object in storage, and the Gmail grant at Google. A subscription bought on the web ends with
+// it. There is no grace period and no restore path.
 //
 // Cookie-only, deliberately: an API key must not be able to destroy the account that
 // issued it. The session cookie is expired in the response, and every other device's cookie
@@ -58,6 +59,10 @@ func (h *authHandlers) DeleteAccount(c *fiber.Ctx) error {
 		if errors.Is(err, accountdelete.ErrStorageUnavailable) {
 			// Nothing was erased — the account is intact and the request can be retried.
 			return fiber.NewError(fiber.StatusServiceUnavailable, "could not erase your stored files; nothing was deleted, please try again")
+		}
+		if errors.Is(err, accountdelete.ErrBillingUnavailable) {
+			log.Printf("deleting user %d: %v", userID, err)
+			return fiber.NewError(fiber.StatusServiceUnavailable, "could not cancel your subscription; nothing was deleted, please try again")
 		}
 		return err
 	}

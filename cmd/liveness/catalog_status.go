@@ -22,6 +22,7 @@ func catalogStatusPasses(client *http.Client) []pacedPass {
 		resource           *regexp.Regexp
 		interval           time.Duration
 	}{
+		{"remotejobsfinder", "remotejobsfinder.co", "/en/", nil, 2 * time.Second},
 		{"instaffo", "jobs.instaffo.com", "/de/job/", nil, 2 * time.Second},
 		{"remotedotcom", "remote.com", "/jobs/", nil, 2 * time.Second},
 		{"thehub", "thehub.io", "/jobs/", nil, 2 * time.Second},

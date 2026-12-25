@@ -2,10 +2,13 @@ package sources
 
 import (
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -217,8 +220,8 @@ func TestTeamtailorFetchFailsWhenAPageRepeatsAnEarlierLink(t *testing.T) {
 	if err == nil {
 		t.Fatal("Fetch succeeded despite every page repeating the same link — a repeated non-empty page must not be treated as the board's natural end")
 	}
-	if fake.calls != 3 {
-		t.Fatalf("listing requests = %d, want 3", fake.calls)
+	if fake.calls != 4 {
+		t.Fatalf("requests = %d, want three listing pages and one look at jobs.rss", fake.calls)
 	}
 }
 
@@ -472,5 +475,125 @@ func TestTeamtailorEmptyListingYieldsNoJobsNoError(t *testing.T) {
 	}
 	if len(jobs) != 0 {
 		t.Fatalf("got %d jobs, want 0", len(jobs))
+	}
+}
+
+// ttUnpaginatedHTTP is an employer's own page that serves the same listing for every ?page=N, with a
+// jobs.rss that does paginate, two postings at a time.
+type ttUnpaginatedHTTP struct {
+	listing string
+	feed    []string // the feed's <item> elements
+	feedErr error
+	// sameFeed makes the feed ignore offset, as a redirect that drops the query does.
+	sameFeed bool
+}
+
+func (h ttUnpaginatedHTTP) GetHTML(_ context.Context, u string) (*html.Node, error) {
+	if !strings.Contains(u, "?page=") {
+		return nil, fmt.Errorf("unexpected job page request %s", u)
+	}
+	return html.Parse(strings.NewReader(h.listing))
+}
+
+func (h ttUnpaginatedHTTP) GetXML(_ context.Context, u string, v any) error {
+	if h.feedErr != nil {
+		return h.feedErr
+	}
+	parsed, err := url.Parse(u)
+	if err != nil {
+		return err
+	}
+	offset, err := strconv.Atoi(parsed.Query().Get("offset"))
+	if err != nil {
+		return err
+	}
+	if h.sameFeed {
+		offset = 0
+	}
+	rest := h.feed[min(offset, len(h.feed)):]
+	items := strings.Join(rest[:min(2, len(rest))], "")
+	return xml.Unmarshal([]byte("<rss><channel>"+items+"</channel></rss>"), v)
+}
+
+func ttUnpaginatedSite(t *testing.T) ttUnpaginatedHTTP {
+	t.Helper()
+	listing, err := os.ReadFile("testdata/teamtailor/unpaginated_listing.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rss, err := os.ReadFile("testdata/teamtailor/jobs.rss")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var feed struct {
+		Items []struct {
+			Inner string `xml:",innerxml"`
+		} `xml:"channel>item"`
+	}
+	if err := xml.Unmarshal(rss, &feed); err != nil {
+		t.Fatal(err)
+	}
+	site := ttUnpaginatedHTTP{listing: string(listing)}
+	for _, it := range feed.Items {
+		site.feed = append(site.feed, "<item>"+it.Inner+"</item>")
+	}
+	return site
+}
+
+func TestTeamtailorReadsAnUnpaginatedSiteFromItsFeed(t *testing.T) {
+	src := NewTeamtailor(ttUnpaginatedSite(t)).(HydratingSource)
+	entry := CompanyEntry{Company: "Example", Board: "careers.example.com"}
+	fetched, err := src.Fetch(context.Background(), entry)
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if len(fetched) != 3 {
+		t.Fatalf("got %d postings, want the 2 the page names and the one only the feed does", len(fetched))
+	}
+	posted := fetched[0].PostedAt
+	if posted == nil || !posted.Equal(time.Date(2026, 11, 17, 22, 2, 23, 0, time.UTC)) {
+		t.Errorf("PostedAt = %v, want 2026-11-17 17:02:23 -0500", posted)
+	}
+	want := Job{
+		ExternalID: "600058", URL: "https://careers.example.com/jobs/600058-appointment-setter",
+		Title: "Appointment Setter", Company: "Example", Location: "Montreal, Canada",
+		Description: "<p>Book <b>meetings</b> for the sales team.</p>", Remote: true, WorkMode: "remote", PostedAt: posted,
+	}
+	if !reflect.DeepEqual(fetched[0], want) {
+		t.Errorf("got %+v, want %+v", fetched[0], want)
+	}
+	if j := fetched[2]; j.ExternalID != "172901" || j.Location != "" || j.Remote || j.WorkMode != "onsite" {
+		t.Errorf("a posting without a location = %+v", j)
+	}
+
+	// A known posting is a refresh by identity, as on a board that paginates.
+	hydrated, err := src.FetchNew(context.Background(), entry, func(id string) bool { return id == want.ExternalID })
+	if err != nil {
+		t.Fatalf("FetchNew: %v", err)
+	}
+	fetched[0] = Job{ExternalID: want.ExternalID, URL: want.URL, Company: "Example", SeenRefresh: true}
+	if !reflect.DeepEqual(hydrated, fetched) {
+		t.Errorf("FetchNew = %+v, want %+v", hydrated, fetched)
+	}
+}
+
+func TestTeamtailorUnpaginatedSiteFailsWhenItsFeedIsNotTheBoard(t *testing.T) {
+	for name, change := range map[string]func(*ttUnpaginatedHTTP){
+		"the page names a posting the feed does not": func(h *ttUnpaginatedHTTP) { h.feed = h.feed[:1] },
+		"the feed ignores offset":                    func(h *ttUnpaginatedHTTP) { h.sameFeed = true },
+		"the feed has a posting without a title": func(h *ttUnpaginatedHTTP) {
+			h.feed = append(h.feed, "<item><link>https://careers.example.com/jobs/999-more</link></item>")
+		},
+		"the feed is empty": func(h *ttUnpaginatedHTTP) { h.feed = nil },
+		"no feed":           func(h *ttUnpaginatedHTTP) { h.feedErr = &StatusError{Method: "GET", Code: 404} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			site := ttUnpaginatedSite(t)
+			change(&site)
+			jobs, err := NewTeamtailor(site).Fetch(context.Background(), CompanyEntry{Board: "careers.example.com"})
+			if !errors.Is(err, errTTRepeatedPage) || jobs != nil {
+				t.Fatalf("jobs=%d err=%v, want the unproven listing to fail", len(jobs), err)
+			}
+		})
 	}
 }

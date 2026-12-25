@@ -84,6 +84,21 @@ answer 404, and its worker exits without opening a connection.
 - **A cancelled subscription still entitles until its period ends.** Cancelling says "do not
   renew", not "refund me". They bought that time.
 
+- **Unless that period was never paid for: then cancelling ends it at once.** The portal
+  cancels at the period's end, and an unpaid renewal invoice goes on being retried until then,
+  so a customer can be charged days after cancelling. `endCancelledUnpaid` runs on every Stripe
+  re-read: it voids the invoice, then ends the subscription. It leaves alone a payment that is on
+  its way (`active` with an open invoice, or a void the provider refuses), because ending the
+  subscription then takes the money and the access both. Only a renewal counts: with a declined
+  plan change the time left is already paid for. This is the one write a re-read makes, and it
+  too branches on the state, never on the event type.
+
+- **Deleting an account ends its Stripe subscriptions first** (`EndSubscriptions`), and an
+  account whose subscription cannot be ended is not deleted. Afterwards nothing here names the
+  customer, and nobody has an account to cancel from. Its open checkout pages are expired before
+  that, or one paid later would start a subscription nobody owns. No refund. A store subscription
+  cannot be ended from here, so the deletion surface says so.
+
 - **A `Discount` is executed, never interpreted.** `CheckoutURL` takes a percentage and a
   label and mints a `duration=once` coupon from it; `CreditAccount` places a positive amount
   of credit on the account's customer, creating one if it has never bought. What decides that
@@ -259,7 +274,7 @@ way the tests do not reproduce.
   id, which is what makes it the idempotency key.
 - Signature: `Stripe-Signature: t=<unix>,v1=<hex>[,v0=…]`, HMAC-SHA256 over
   `"<t>.<raw body>"` with the `whsec_` endpoint secret.
-- Subscriptions: `GET /v1/subscriptions?customer=…&status=all&expand[]=data.items.data.price`
+- Subscriptions: `GET /v1/subscriptions?customer=…&status=all&expand[]=data.items.data.price&expand[]=data.latest_invoice`
   with `Authorization: Bearer sk_…`. **The price must be expanded** or the items carry a bare
   id string with nothing to match on, and **`current_period_end` is on the item** — verified
   against a real subscription rather than a stub, which is the only way that one shows up.
@@ -292,3 +307,5 @@ owns those and they are one API call away; a copy here could only disagree.
 
 **A cancellation flow of our own.** The provider's portal owns it, and we link to it. A flow
 we wrote would be one more thing that can disagree with what actually happened to the money.
+What we end ourselves is only what the customer has already ended: a cancelled plan whose
+renewal is unpaid, and the plan of a deleted account.

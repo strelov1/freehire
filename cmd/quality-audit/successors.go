@@ -22,6 +22,7 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/atsboard"
 	"github.com/strelov1/freehire/internal/ingest/atsdetect"
 	"github.com/strelov1/freehire/internal/ingest/boardcatalog"
+	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/qualityaudit"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/externalid"
@@ -296,12 +297,16 @@ func findSuccessors(ctx context.Context, q successorQueries, finder successorPro
 	}
 	rand.Shuffle(len(rows), func(i, j int) { rows[i], rows[j] = rows[j], rows[i] }) //nolint:gosec // Only selects which boards a capped run probes.
 
+	providers := sources.Taxonomy()
 	var boards []qualityaudit.ChronicBoard
 	for _, r := range rows {
 		if len(boards) >= int(maxBoards) {
 			break
 		}
-		if r.Board == "" { // a boardless provider's own record has no board to move
+		// A boardless provider's own record has no board to move. An aggregator's board is a search: it
+		// cannot move either, and one jobleads keyword holds some 90,000 postings, read again for each
+		// of its regions.
+		if r.Board == "" || sources.IsAggregator(providers, r.Provider) {
 			continue
 		}
 		jobs, err := q.SuccessorAuditBoardJobs(ctx, db.SuccessorAuditBoardJobsParams{

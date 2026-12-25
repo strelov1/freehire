@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The shape of a Teamtailor jobs.rss, 2026-12-24: the channel link is the listing, one item per posting. -->
+<rss xmlns:tt="https://teamtailor.com/locations" version="2.0"><channel><link>https://careers.example.com/jobs</link>
+<item>
+  <title>Appointment Setter</title>
+  <description>&lt;p&gt;Book &lt;b&gt;meetings&lt;/b&gt; for the sales team.&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;</description>
+  <pubDate>Tue, 17 Nov 2026 17:02:23 -0500</pubDate>
+  <link>https://careers.example.com/jobs/600058-appointment-setter</link>
+  <remoteStatus>fully</remoteStatus>
+  <tt:locations>
+    <tt:location><tt:name>HQ</tt:name><tt:address>1 Example Street</tt:address><tt:zip/><tt:city>Montreal</tt:city><tt:country>Canada</tt:country></tt:location>
+    <tt:location><tt:name>Toronto</tt:name><tt:address/><tt:zip/><tt:city>Toronto</tt:city><tt:country>Canada</tt:country></tt:location>
+  </tt:locations>
+</item>
+<item>
+  <title>Business Development Associate</title>
+  <description>&lt;p&gt;Find new clients.&lt;/p&gt;</description>
+  <pubDate>Mon, 02 Nov 2026 09:00:00 +0100</pubDate>
+  <link>https://careers.example.com/jobs/172956-business-development-associate</link>
+  <remoteStatus>none</remoteStatus>
+  <tt:locations><tt:location><tt:name/><tt:address/><tt:zip/><tt:city>Oslo</tt:city><tt:country>Norway</tt:country></tt:location></tt:locations>
+</item>
+<item>
+  <title>Open Application</title>
+  <description>&lt;p&gt;Tell us about yourself.&lt;/p&gt;</description>
+  <pubDate>Fri, 02 Oct 2026 08:30:00 +0200</pubDate>
+  <link>https://careers.example.com/jobs/172901-open-application</link>
+  <remoteStatus>onsite</remoteStatus>
+  <tt:locations></tt:locations>
+</item>
+</channel></rss>

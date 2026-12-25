@@ -2,8 +2,11 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/strelov1/freehire/internal/platform/db"
 )
@@ -42,10 +45,17 @@ func (p *stripeProvider) account(ctx context.Context, ev Event) (int64, bool) {
 			return id, true
 		}
 	}
-	if id, ok := userIDFromRef(ev.UserRef); ok {
-		return id, true
+	id, ok := userIDFromRef(ev.UserRef)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	// A subscription keeps naming its account after that account is deleted, and billing_events has
+	// a foreign key on user_id: a vanished id would fail the insert and answer 500 to every retry.
+	// Only a confirmed absence counts, so a failing database still makes the provider retry.
+	if _, err := p.q.UserEmail(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+		return 0, false
+	}
+	return id, true
 }
 
 // bind records which provider customer an account is. Idempotent (guarded by IS DISTINCT
@@ -71,6 +81,9 @@ func (p *stripeProvider) knows(ctx context.Context, userID int64) (bool, error) 
 // reach reads Stripe's current subscriptions for one account and reduces them to the furthest
 // point a conferring one still stands, per tier. One listing serves every tier, since the
 // tier is only which configured price list the price is in.
+//
+// It first ends the ones cancelled with their period unpaid (see endCancelledUnpaid): every
+// delivery and every reconciler pass comes through here, so none of them is left charging.
 func (p *stripeProvider) reach(ctx context.Context, userID int64) (entitlement, error) {
 	customer, err := p.customerOf(ctx, userID)
 	if err != nil {
@@ -78,6 +91,9 @@ func (p *stripeProvider) reach(ctx context.Context, userID int64) (entitlement, 
 	}
 	sub, err := p.client.subscriberState(ctx, customer)
 	if err != nil {
+		return entitlement{}, err
+	}
+	if err := p.endCancelledUnpaid(ctx, sub); err != nil {
 		return entitlement{}, err
 	}
 	return entitlementFrom(sub, p.cfg), nil
