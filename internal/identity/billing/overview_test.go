@@ -96,6 +96,51 @@ func TestSubscriptionOverviewReadsTheSubscribedPrice(t *testing.T) {
 	}
 }
 
+// writePriceInTwoCurrencies answers with a monthly price sold in dollars and in reais. As at the
+// provider, its own amount is the dollar one, and the other currency is there only when the read
+// asks for it.
+func writePriceInTwoCurrencies(w http.ResponseWriter, r *http.Request, id string, usd, brl int64) {
+	options := ""
+	if r.URL.Query().Get("expand[]") == "currency_options" {
+		options = fmt.Sprintf(`,"currency_options":{"brl":{"unit_amount":%d},"usd":{"unit_amount":%d}}`, brl, usd)
+	}
+	_, _ = fmt.Fprintf(w, `{"id":%q,"unit_amount":%d,"currency":"usd","recurring":{"interval":"month"}%s}`, id, usd, options)
+}
+
+// TestSubscriptionOverviewShowsTheCurrencyTheSubscriptionIsBilledIn: one price carries an amount
+// per currency, and its own amount is only the default one. A subscriber charged R$29.00 was
+// shown "$5 / month" above receipts for R$29.00.
+func TestSubscriptionOverviewShowsTheCurrencyTheSubscriptionIsBilledIn(t *testing.T) {
+	billedIn := func(currency string) *Service {
+		return serviceWithProvider(t, func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/subscriptions":
+				_, _ = fmt.Fprintf(w, `{"object":"list","data":[{"status":"active","currency":%q,"items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_pro_monthly"}}]}}]}`, currency)
+			case "/prices/price_pro_monthly":
+				writePriceInTwoCurrencies(w, r, "price_pro_monthly", 500, 2900)
+			default:
+				_, _ = w.Write([]byte(`{"object":"list","data":[]}`))
+			}
+		})
+	}
+
+	for currency, want := range map[string]int64{"brl": 2900, "usd": 500} {
+		out, err := billedIn(currency).overviewFor(context.Background(), "cus_9")
+		if err != nil {
+			t.Fatalf("%s: want no error, got %v", currency, err)
+		}
+		if out.AmountCents != want || out.Currency != currency {
+			t.Errorf("%s: overview shows %d %s, want %d %s", currency, out.AmountCents, out.Currency, want, currency)
+		}
+	}
+
+	// A currency the price does not name is an unreadable price, never the dollar amount
+	// under another currency's sign.
+	if out, err := billedIn("jpy").overviewFor(context.Background(), "cus_9"); err == nil {
+		t.Errorf("want an error for a currency the price does not carry, got %+v", out)
+	}
+}
+
 // subscribedTo answers the provider with one active subscription per price, and the price
 // behind each. The unix timestamps are the period ends, so a test says in one line which
 // subscriptions stand and how far each reaches.
@@ -231,12 +276,7 @@ func heldByCustomer(apiCurrency string) http.HandlerFunc {
 		case "/prices/price_pro_monthly":
 			_, _ = w.Write([]byte(`{"id":"price_pro_monthly","unit_amount":300,"currency":"usd","active":false,"recurring":{"interval":"week"}}`))
 		case "/prices/price_api_monthly":
-			// As at the provider, the other currencies are there only when the read asks.
-			options := ""
-			if r.URL.Query().Get("expand[]") == "currency_options" {
-				options = `,"currency_options":{"brl":{"unit_amount":16900},"usd":{"unit_amount":2900}}`
-			}
-			_, _ = fmt.Fprintf(w, `{"id":"price_api_monthly","unit_amount":2900,"currency":"usd","recurring":{"interval":"month"}%s}`, options)
+			writePriceInTwoCurrencies(w, r, "price_api_monthly", 2900, 16900)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
