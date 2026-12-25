@@ -63,13 +63,13 @@ describe('ScreeningAnswersForm — autosave', () => {
   it('offers only the countries the server accepts', async () => {
     render(ScreeningAnswersForm, { props: { answers: {} } });
 
-    // Afghanistan is an ISO country the server's dictionary does not place, so the
+    // North Korea is an ISO country the server's dictionary does not place, so the
     // endpoint would refuse it.
     await fireEvent.input(screen.getByRole('textbox', { name: 'Authorized to work in' }), {
-      target: { value: 'Afghan' },
+      target: { value: 'North K' },
     });
 
-    expect(screen.queryByRole('button', { name: /Afghanistan/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /North Korea/ })).toBeNull();
   });
 
   it("finds a country by its name in the reader's language", async () => {

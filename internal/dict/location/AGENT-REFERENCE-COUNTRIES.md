@@ -29,8 +29,8 @@ Part of [AGENT-REFERENCE.md](AGENT-REFERENCE.md): sections moved out of it for s
   A small town's own hyphens are not a dash export ("Meslay-du-Maine" named Maine). Regions
   (current and pre-2016) and departments state France, no city; withheld: Vienne, Jura,
   Manche, Nord, Ardennes, Meuse. Martinique, Guadeloupe, Guyane, Réunion and French
-  Polynesia keep their own ISO codes (placed in latam, africa and apac); New
-  Caledonia and Mayotte are absent (their codes are North Carolina's and Yukon's). Catalogue-wide: a US state or Canadian province after a
+  Polynesia keep their own ISO codes (placed in latam, africa and apac); New Caledonia and
+  Mayotte too, by name only (`nameOnlyCountries`). Catalogue-wide: a US state or Canadian province after a
   town the curated tables place abroad names the namesake and withdraws the other country
   ("Paris, TX", "London, ON"), unless the town is itself a province ("Saint-Laurent,
   Quebec, CA"); a held-back contested alias names the line's country's place when that
