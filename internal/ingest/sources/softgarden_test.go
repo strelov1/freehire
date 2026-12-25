@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -156,7 +157,9 @@ func TestSoftgardenKeepsApartUnreadableAndGoneDetails(t *testing.T) {
 	}
 }
 
-const sgFeedJSON = `{"@type":"DataFeed","numberOfItems":2,"dataFeedElement":[
+// sgFeedJSON is a live tenant's feed. Its second posting is dated today, so the feed never ages into a
+// leftover (sgStaleFeedAge), whose pages are requested too.
+var sgFeedJSON = fmt.Sprintf(`{"@type":"DataFeed","numberOfItems":2,"dataFeedElement":[
  {"@type":"DataFeedItem","item":{"@type":"JobPosting","title":"Senior Account Executive",
   "url":"https://acme.career.softgarden.de/jobs/62349294/Senior-Account-Executive/",
   "datePosted":"2026-09-23T10:37:06.121+02:00","identifier":{"@type":"PropertyValue","value":62349294},
@@ -164,12 +167,12 @@ const sgFeedJSON = `{"@type":"DataFeed","numberOfItems":2,"dataFeedElement":[
   "jobLocation":{"@type":"Place","address":{"addressLocality":"Berlin","addressCountry":"Deutschland"}}}},
  {"@type":"DataFeedItem","item":{"@type":"JobPosting","title":"Engineer",
   "url":"https://acme.career.softgarden.de/jobs/63710444/Engineer/",
-  "datePosted":"2026-10-01T08:00:00.000+02:00","identifier":{"@type":"PropertyValue","value":63710444},
+  "datePosted":"%s","identifier":{"@type":"PropertyValue","value":63710444},
   "description":"<p>Build</p>",
   "jobLocation":[{"address":{"addressLocality":"Hamburg","addressCountry":"Deutschland"}},
                  {"address":{"addressLocality":"Remote","addressCountry":"Deutschland"}},
                  {"address":{"addressLocality":"Hamburg","addressCountry":"Deutschland"}}]}}
-]}`
+]}`, time.Now().Format(time.RFC3339))
 
 func TestSoftgardenFetchesWholeBoardFromTheFeed(t *testing.T) {
 	fake := (&routedHTTP{}).route("acme.career.softgarden.de/jobs.feed.json", sgFeedJSON)
@@ -206,9 +209,24 @@ func TestSoftgardenFetchesWholeBoardFromTheFeed(t *testing.T) {
 	}
 }
 
+// A feed can name a posting's page only in its @id (opseo-intensivpflege, 2026-12-25).
+func TestSoftgardenFeedPostingWithoutURLLinksToThePageInItsID(t *testing.T) {
+	feed := `{"dataFeedElement":[{"item":{"title":"Nurse","identifier":{"value":"11478442"},
+	  "@id":"https://acme.softgarden.io/job/11478437/Nurse/?jobDbPVId=172188603#jobposting"}}]}`
+	fake := (&routedHTTP{}).route("career.softgarden.de", feed)
+
+	jobs, err := NewSoftgarden(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"})
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("jobs=%+v err=%v, want one posting", jobs, err)
+	}
+	if want := "https://acme.softgarden.io/job/11478437/Nurse/?jobDbPVId=172188603"; jobs[0].URL != want {
+		t.Errorf("URL = %q, want %q", jobs[0].URL, want)
+	}
+}
+
 func TestSoftgardenFeedErrorOtherThanMissingDoesNotFallBack(t *testing.T) {
 	// A 500 on the feed is a failed crawl, not "this tenant has no feed": falling back would
-	// mask an outage behind a truncated one-page listing.
+	// mask an outage and request every posting's page.
 	fake := (&routedHTTP{}).routeErr("career.softgarden.de", &StatusError{Method: "GET", Code: 500})
 
 	_, err := NewSoftgarden(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"})

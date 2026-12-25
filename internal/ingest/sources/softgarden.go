@@ -20,16 +20,15 @@ import (
 //
 // The primary path is the tenant's machine feed, "<board>.career.softgarden.de/jobs.feed.json":
 // a schema.org DataFeed of JobPosting items that carries every open posting WITH its full
-// description in one request, so a tenant costs one fetch however many postings it holds and
-// is never truncated to a first page.
+// description in one request, so a tenant costs one fetch however many postings it holds.
 //
 // A tenant whose feed is not served (400/404 — the feed host does not always carry the same
 // tenant name as "<board>.softgarden.io") falls back to the legacy HTML path: the root page
 // of "<board>.softgarden.io" is a server-rendered (Apache Wicket) listing whose anchors link
 // each posting at /job/<id>/<slug>?jobDbPVId=<n>, and each job page carries a schema.org
 // JobPosting ld+json block, so the description comes from a per-job detail fetch
-// (bounded-concurrency). That listing is a single page: softgarden paginates via a Wicket
-// AJAX callback rather than a stable ?page=N URL, so a large tenant is truncated to it.
+// (bounded-concurrency). That page holds the whole board and a script pages through it in the
+// browser: vinci's carried 1,857 postings, 50 shown at a time, to its feed's 1,856 (2026-12-25).
 //
 // A tenant that left the feed host keeps a feed of years-old ads whose pages answer 404. Such a
 // feed (abandoned) is dropped for the HTML path: the tenant either still lists its postings there
@@ -153,6 +152,8 @@ type sgFeed struct {
 }
 
 type sgFeedPosting struct {
+	// PageID is the posting's page with a "#jobposting" fragment.
+	PageID      string `json:"@id"`
 	Title       string `json:"title"`
 	URL         string `json:"url"`
 	Description string `json:"description"`
@@ -184,6 +185,11 @@ func (s softgarden) fetchFeed(ctx context.Context, e CompanyEntry) ([]Job, error
 		if id == "" {
 			return nil, fmt.Errorf("softgarden: feed %s: posting %q has no native id", e.Board, p.Title)
 		}
+		// Some feeds leave url out of their postings, a few or all (319 of 3,796 boards, 2026-12-25).
+		pageURL := p.URL
+		if pageURL == "" {
+			pageURL, _, _ = strings.Cut(p.PageID, "#")
+		}
 		var locations []string
 		for _, pl := range p.JobLocation {
 			if loc := pl.Address.Location(); loc != "" && !slices.Contains(locations, loc) {
@@ -195,7 +201,7 @@ func (s softgarden) fetchFeed(ctx context.Context, e CompanyEntry) ([]Job, error
 		remote := isRemote(location)
 		jobs = append(jobs, Job{
 			ExternalID:  id,
-			URL:         p.URL,
+			URL:         pageURL,
 			Title:       p.Title,
 			Company:     e.Company,
 			Location:    location,
