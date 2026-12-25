@@ -855,12 +855,13 @@ Other open postings in the same role cluster (per-city duplicates).
 
 The per-city openings folded under one canonical card by content-dedup — each keeps its
 own `location` and `apply_url` so a seeker picks their city. The anchor job itself is
-included while it is open; an opening folded under one that has since closed is left out
-until the next dedup pass moves it. `meta.total` is the whole cluster size on every page that
-holds an opening, and 0 on a page past the last one. A cluster of more than 1000 openings is
-read only that far: the answer then carries `meta.total_capped: true`, `meta.total` is a lower
-bound, and the list holds the openings that were read, ordered by location, not the first of
-the whole cluster; the anchor job may not be among them.
+included while it is open. An opening folded under another duplicate that has since closed,
+the anchor too, is left out until a dedup pass moves it. `meta.total` is the whole cluster
+size on every page that holds an opening, and 0 on a page past the last one. A cluster of
+more than 1000 openings is read only that far: the answer then carries
+`meta.total_capped: true`, `meta.total` is a lower bound, and the list holds the openings
+that were read, ordered by location, not the first of the whole cluster; the anchor job may
+not be among them.
 
 **Path parameters**
 
