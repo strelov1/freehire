@@ -262,7 +262,8 @@ func TestSchemaEmploymentType(t *testing.T) {
 	}
 	// A list stands for its first value that maps.
 	for raw, want := range map[string]string{
-		`"FULL_TIME"`: "full_time", `["OTHER","PART_TIME"]`: "part_time", `["OTHER"]`: "", `null`: "", `42`: "",
+		`"FULL_TIME"`: "full_time", `["FULL_TIME","PART_TIME"]`: "full_time", `["OTHER","PART_TIME"]`: "part_time",
+		`["OTHER"]`: "", `null`: "", `42`: "",
 	} {
 		if got := SchemaEmploymentRaw(json.RawMessage(raw)); got != want {
 			t.Errorf("SchemaEmploymentRaw(%s) = %q, want %q", raw, got, want)
