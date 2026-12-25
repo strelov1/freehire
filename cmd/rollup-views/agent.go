@@ -15,7 +15,6 @@ import (
 
 	"github.com/strelov1/freehire/internal/application/agentview"
 	"github.com/strelov1/freehire/internal/application/viewlog"
-	"github.com/strelov1/freehire/internal/platform/db"
 )
 
 // agentLogRetention is how long a day's agent-view file is kept after the run that
@@ -33,7 +32,10 @@ func processAgent(ctx context.Context, pool *pgxpool.Pool, dir string, now time.
 	// A failing file is reported and kept; the days are independent, so later ones still apply.
 	var errs []error
 	for _, f := range files {
-		applied, err := applyAgentDay(ctx, pool, f.Path)
+		applied, err := applyNew(ctx, pool, viewlog.LogFile{Path: f.Path}, func(int64) ([]viewRow, error) {
+			counts, err := aggregateAgentFile(f.Path)
+			return buildAgentRows(counts), err
+		})
 		switch {
 		case errors.Is(err, errAlreadyApplied):
 		case err != nil:
@@ -50,26 +52,6 @@ func processAgent(ctx context.Context, pool *pgxpool.Pool, dir string, now time.
 		}
 	}
 	return nFiles, nViews, errors.Join(errs...)
-}
-
-// applyAgentDay applies one day file unless a run already has.
-func applyAgentDay(ctx context.Context, pool *pgxpool.Pool, path string) (int, error) {
-	sig, err := signature(viewlog.LogFile{Path: path})
-	if err != nil {
-		return 0, err
-	}
-	done, err := db.New(pool).IsViewLogFileProcessed(ctx, sig)
-	if err != nil {
-		return 0, err
-	}
-	if done {
-		return 0, errAlreadyApplied
-	}
-	counts, err := aggregateAgentFile(path)
-	if err != nil {
-		return 0, err
-	}
-	return applyFile(ctx, pool, sig, filepath.Base(path), buildAgentRows(counts))
 }
 
 // aggregateAgentFile reads one day file. A file whose every line is unreadable fails the run

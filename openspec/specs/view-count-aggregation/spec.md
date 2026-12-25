@@ -133,10 +133,9 @@ table keyed by a signature of the file's decompressed content, and SHALL skip an
 file whose signature is already marked. The signature SHALL be stable across
 logrotate's rename and gzip, so the same content is recognized whether stored
 uncompressed or gzipped. It SHALL only process files carrying logrotate's number, never
-the live `access.log` or a copy kept beside it. A run SHALL process every unmarked file
-newer than the newest marked one, oldest first; the run that fills the empty totals SHALL
-process every unmarked file. Re-running the worker or the backfill SHALL NOT reprocess an
-already-marked file.
+the live `access.log` or a copy kept beside it. Every run SHALL process every unmarked file,
+newest first; a file it cannot read SHALL fail the run without holding back the others.
+Re-running the worker SHALL NOT reprocess an already-marked file.
 
 #### Scenario: Already-processed file is skipped
 
@@ -152,33 +151,15 @@ already-marked file.
 
 #### Scenario: A missed run loses no day
 
-- **WHEN** a run did not happen and its file has since been renamed and gzipped
-- **THEN** the next run applies that file, and then the newest one
+- **WHEN** a run did not happen, or failed on a file, and the file has since been renamed and
+  gzipped
+- **THEN** the next run applies the newest file, and then that one
 
 #### Scenario: The live log is not processed
 
 - **WHEN** the worker scans the log directory
 - **THEN** the currently-written `access.log` is skipped and only rotated files are
   processed
-
-### Requirement: One-shot backfill from historical logs
-
-The worker SHALL provide a backfill mode that processes all retained rotated
-(possibly gzipped) access-log files, seeding `job_daily_views` and the jobs' totals.
-Backfill SHALL share the per-file idempotency so it composes with
-ongoing daily runs and can run on the current numeric-suffix logs before any ops
-format change.
-
-#### Scenario: Backfill seeds counts from retained history
-
-- **WHEN** backfill runs over retained rotated logs
-- **THEN** each unprocessed file is aggregated into `job_daily_views` and added to
-  `view_count`, and each is marked in `processed_view_logs`
-
-#### Scenario: Backfill skips files already processed
-
-- **WHEN** backfill encounters a file already in `processed_view_logs`
-- **THEN** it does not reprocess that file
 
 ### Requirement: No log file is a no-op
 

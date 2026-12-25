@@ -9,10 +9,9 @@
 // the job's total in job_view_counts. The day comes from each line's timestamp, so a file
 // spanning midnight is bucketed correctly and a day split across two files sums right.
 //
-// Files are applied oldest first, each in one transaction with its processed mark (applyFile),
-// so a re-run is idempotent and no reader meets a file half applied. An ordinary run looks back
-// to the newest file already applied, which makes up for a run that did not happen; --backfill,
-// and a run that had to fill job_view_counts, check the whole .gz history. With no log dir
+// Each file is applied in one transaction with its processed mark (applyFile), so a re-run is
+// idempotent and no reader meets a file half applied. Every run checks every file logrotate
+// keeps, so a day that a run missed or failed on is made up by the next one. With no log dir
 // (local/dev) it is a clean no-op.
 // Run-once-and-exit, scheduled daily, non-zero exit on failure.
 //
@@ -28,7 +27,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"hash"
 	"hash/fnv"
@@ -52,9 +50,6 @@ import (
 func main() { worker.Main(run) }
 
 func run() int {
-	backfill := flag.Bool("backfill", false, "check every rotated file, not only those newer than the last one applied")
-	flag.Parse()
-
 	ctx, cfg, pool, cleanup, err := worker.Bootstrap(context.Background())
 	if err != nil {
 		log.Printf("database: %v", err)
@@ -86,9 +81,7 @@ func run() int {
 		log.Printf("rollup-views: no rotated logs to process in %s", dir)
 	default:
 		done := worker.Stage("nginx logs")
-		// The version before job_view_counts could miss a day and still apply the next one, so the
-		// first run on the new table checks the whole history.
-		nFiles, nViews, err := process(ctx, pool, files, *backfill || filled > 0)
+		nFiles, nViews, err := process(ctx, pool, files)
 		done()
 		reportFiles(nFiles, nViews)
 		if err != nil {
@@ -142,57 +135,52 @@ func reportFiles(nFiles, nViews int) {
 	worker.ReportWork(int64(nFiles), int64(changed))
 }
 
-// process applies the files no run has applied yet, oldest first. It returns how many it applied
-// and the total views added.
-func process(ctx context.Context, pool *pgxpool.Pool, files []viewlog.LogFile, backfill bool) (nFiles, nViews int, err error) {
-	pending, err := unapplied(ctx, db.New(pool), files, backfill)
-	if err != nil {
-		return 0, 0, err
-	}
-	for _, f := range slices.Backward(pending) {
-		rows, err := readFile(ctx, pool, f)
-		if err != nil {
-			return nFiles, nViews, fmt.Errorf("read %s: %w", filepath.Base(f.Path), err)
-		}
-		applied, err := applyFile(ctx, pool, f.sig, filepath.Base(f.Path), rows)
-		if errors.Is(err, errAlreadyApplied) {
-			continue
-		}
-		if err != nil {
-			return nFiles, nViews, fmt.Errorf("apply %s: %w", filepath.Base(f.Path), err)
-		}
-		nFiles++
-		nViews += applied
-	}
-	return nFiles, nViews, nil
-}
-
-type pendingFile struct {
-	viewlog.LogFile
-	sig int64
-}
-
-// unapplied picks the files (newest first, as RotatedFiles lists them) that no run has applied.
-// Without backfill it stops at the first applied one: process goes oldest first, so everything
-// behind that file is applied too, and the rest of the history need not be read.
-func unapplied(ctx context.Context, q *db.Queries, files []viewlog.LogFile, backfill bool) ([]pendingFile, error) {
-	var pending []pendingFile
+// process applies the files no run has applied yet. It returns how many it applied and the total
+// views added.
+//
+// Newest first, as RotatedFiles lists them: social-digest waits for yesterday, not for a gap. The
+// files behind it are read only to find them applied, about five minutes for two weeks of logs.
+func process(ctx context.Context, pool *pgxpool.Pool, files []viewlog.LogFile) (nFiles, nViews int, err error) {
+	// A failing file is reported and left; the days are independent, so the others still apply.
+	var errs []error
 	for _, f := range files {
-		sig, err := signature(f)
-		if err != nil {
-			return nil, err
+		if ctx.Err() != nil { // stopped: do not read the rest for nothing
+			return nFiles, nViews, errors.Join(append(errs, ctx.Err())...)
 		}
-		applied, err := q.IsViewLogFileProcessed(ctx, sig)
-		if err != nil {
-			return nil, err
-		}
-		if !applied {
-			pending = append(pending, pendingFile{f, sig})
-		} else if !backfill {
-			break
+		applied, err := applyNew(ctx, pool, f, func(sig int64) ([]viewRow, error) {
+			return readFile(ctx, pool, f, sig)
+		})
+		switch {
+		case errors.Is(err, errAlreadyApplied):
+		case err != nil:
+			errs = append(errs, fmt.Errorf("%s: %w", filepath.Base(f.Path), err))
+		default:
+			nFiles++
+			nViews += applied
 		}
 	}
-	return pending, nil
+	return nFiles, nViews, errors.Join(errs...)
+}
+
+// applyNew applies a file unless a run already has, which it reports as errAlreadyApplied. read
+// turns the file into rows, given the signature it was checked under.
+func applyNew(ctx context.Context, pool *pgxpool.Pool, f viewlog.LogFile, read func(sig int64) ([]viewRow, error)) (int, error) {
+	sig, err := signature(f)
+	if err != nil {
+		return 0, err
+	}
+	done, err := db.New(pool).IsViewLogFileProcessed(ctx, sig)
+	if err != nil {
+		return 0, err
+	}
+	if done {
+		return 0, errAlreadyApplied
+	}
+	rows, err := read(sig)
+	if err != nil {
+		return 0, err
+	}
+	return applyFile(ctx, pool, sig, filepath.Base(f.Path), rows)
 }
 
 // signature identifies a file by its decompressed content (FNV-64), so it stays the same across
@@ -219,7 +207,7 @@ func signed(h hash.Hash64) int64 {
 // readFile aggregates a rotated file's views into the rows applyFile takes. It hashes the content
 // again: a log rotation since the signature was taken puts another day under the same name, and
 // that day must not be applied as this one.
-func readFile(ctx context.Context, pool *pgxpool.Pool, f pendingFile) ([]viewRow, error) {
+func readFile(ctx context.Context, pool *pgxpool.Pool, f viewlog.LogFile, sig int64) ([]viewRow, error) {
 	rc, err := f.Open()
 	if err != nil {
 		return nil, err
@@ -230,7 +218,7 @@ func readFile(ctx context.Context, pool *pgxpool.Pool, f pendingFile) ([]viewRow
 	if err != nil {
 		return nil, err
 	}
-	if signed(h) != f.sig {
+	if signed(h) != sig {
 		return nil, errors.New("the logs were rotated during the run")
 	}
 	ids, err := resolveSlugs(ctx, pool, counts)

@@ -82,7 +82,7 @@ func TestProcessAppliesAFileInChunks(t *testing.T) {
 	withChunkRows(t, 2)
 
 	files, ids, want := chunkFixture(t, pool)
-	nFiles, nViews, err := process(ctx, pool, files, false)
+	nFiles, nViews, err := process(ctx, pool, files)
 	if err != nil {
 		t.Fatalf("process: %v", err)
 	}
@@ -111,7 +111,7 @@ func TestAFailedRunAppliesNothing(t *testing.T) {
 			FOR EACH ROW EXECUTE FUNCTION fail_job_5();`, ids[4])); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := process(ctx, pool, files, false); err == nil || !strings.Contains(err.Error(), "injected failure") {
+	if _, _, err := process(ctx, pool, files); err == nil || !strings.Contains(err.Error(), "injected failure") {
 		t.Fatalf("first run err = %v, want the injected failure", err)
 	}
 	var left int
@@ -126,7 +126,7 @@ func TestAFailedRunAppliesNothing(t *testing.T) {
 	if _, err := pool.Exec(ctx, `DROP TRIGGER fail_job_5 ON job_daily_views`); err != nil {
 		t.Fatal(err)
 	}
-	nFiles, nViews, err := process(ctx, pool, files, false)
+	nFiles, nViews, err := process(ctx, pool, files)
 	if err != nil {
 		t.Fatalf("re-run: %v", err)
 	}
@@ -164,7 +164,7 @@ func TestFirstRunTakesOverAHalfAppliedFile(t *testing.T) {
 	if n, err := fillViewCounts(ctx, pool); err != nil || n != 3 {
 		t.Fatalf("fillViewCounts = %d, %v; want 3 jobs", n, err)
 	}
-	nFiles, nViews, err := process(ctx, pool, files, false)
+	nFiles, nViews, err := process(ctx, pool, files)
 	if err != nil {
 		t.Fatalf("process: %v", err)
 	}

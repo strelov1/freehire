@@ -48,8 +48,8 @@ already publishes.
   fresh host beats silent daily.
 - **The timer has to follow the rollup.** Both live in `freehire-ops`: the rollup starts at
   17:00 UTC and the digest at 21:00 UTC. A log file is applied whole, and its day becomes
-  finished with it, so a digest that comes too early finds the day before, already published,
-  and sends nothing; that day's post is lost.
+  finished with it, so a digest that comes too early takes the day before: only a channel that
+  failed on it gets a post, and the new day's post is lost.
 - `Service.Build` / `Service.Dispatch` — assemble, then deliver. Every publisher is
   attempted even after one fails, and the failures are joined: a Discord outage must
   not cost the day everywhere, and the log should name every channel that broke.

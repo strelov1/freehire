@@ -100,7 +100,7 @@ func TestProcessAppliesAndIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	nFiles, nViews, err := process(ctx, pool, files, false)
+	nFiles, nViews, err := process(ctx, pool, files)
 	if err != nil {
 		t.Fatalf("process: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestProcessAppliesAndIsIdempotent(t *testing.T) {
 	}
 
 	// Re-running over the same file must NOT double-count (processed-file cursor).
-	nFiles2, _, err := process(ctx, pool, files, false)
+	nFiles2, _, err := process(ctx, pool, files)
 	if err != nil {
 		t.Fatalf("re-run process: %v", err)
 	}
@@ -159,10 +159,9 @@ func TestProcessAppliesAndIsIdempotent(t *testing.T) {
 	}
 }
 
-// A run that did not happen must not lose its day: the next one looks back past the newest file,
-// to the newest it knows, however logrotate has renamed and compressed it since. What lies behind
-// that file is left to --backfill.
-func TestProcessLooksBackToTheNewestAppliedFile(t *testing.T) {
+// A day that a run missed or failed on must not be lost: the next run finds it, however logrotate
+// has renamed and compressed its file since, and whatever was applied after it.
+func TestProcessAppliesEveryFileNoRunHas(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	id := seedJob(t, pool, "acme")
@@ -170,13 +169,13 @@ func TestProcessLooksBackToTheNewestAppliedFile(t *testing.T) {
 	visit := func(day int) string {
 		return logLine("1.1.1.1", "/jobs/acme", "human", fmt.Sprintf("%d/Jul/2026:12:00:00 +0000", day))
 	}
-	run := func(dir string, backfill bool, wantFiles int, wantViews int32) {
+	run := func(dir string, wantFiles int, wantViews int32) {
 		t.Helper()
 		files, err := viewlog.RotatedFiles(dir, "access.log")
 		if err != nil {
 			t.Fatal(err)
 		}
-		n, _, err := process(ctx, pool, files, backfill)
+		n, _, err := process(ctx, pool, files)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -188,7 +187,7 @@ func TestProcessLooksBackToTheNewestAppliedFile(t *testing.T) {
 		}
 	}
 
-	run(writeLog(t, "access.log.1", visit(21)), false, 1, 1)
+	run(writeLog(t, "access.log.1", visit(21)), 1, 1)
 
 	// Two days on. Nothing ran on the 23rd, and the 20th was never applied at all.
 	dir := t.TempDir()
@@ -196,10 +195,35 @@ func TestProcessLooksBackToTheNewestAppliedFile(t *testing.T) {
 	addLog(t, dir, "access.log.2.gz", visit(22))
 	addLog(t, dir, "access.log.3.gz", visit(21))
 	addLog(t, dir, "access.log.4.gz", visit(20))
-	run(dir, false, 2, 3)
-	run(dir, false, 0, 3)
-	run(dir, true, 1, 4)
-	run(dir, true, 0, 4)
+	run(dir, 3, 4)
+	run(dir, 0, 4)
+}
+
+// A broken .gz stays beside the logs for two weeks, so it must not hold back the days around it.
+func TestProcessAppliesTheFilesAroundAnUnreadableOne(t *testing.T) {
+	pool := startPostgres(t)
+	id := seedJob(t, pool, "acme")
+
+	dir := writeLog(t, "access.log.1", logLine("1.1.1.1", "/jobs/acme", "human", "23/Jul/2026:12:00:00 +0000"))
+	if err := os.WriteFile(filepath.Join(dir, "access.log.2.gz"), []byte("not gzip"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	addLog(t, dir, "access.log.3.gz", logLine("1.1.1.1", "/jobs/acme", "human", "21/Jul/2026:12:00:00 +0000"))
+	files, err := viewlog.RotatedFiles(dir, "access.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nFiles, nViews, err := process(context.Background(), pool, files)
+	if err == nil || !strings.Contains(err.Error(), "access.log.2.gz") {
+		t.Errorf("err = %v, want the unreadable file named", err)
+	}
+	if nFiles != 2 || nViews != 2 {
+		t.Errorf("got %d files / %d views, want 2 / 2", nFiles, nViews)
+	}
+	if v := viewCount(t, pool, id); v != 2 {
+		t.Errorf("view_count = %d, want 2", v)
+	}
 }
 
 // A day whose lines span two rotated files must sum across both, in BOTH counters.
@@ -229,7 +253,7 @@ func TestProcessSumsBothCountersAcrossTwoFiles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := process(ctx, pool, files, false); err != nil {
+		if _, _, err := process(ctx, pool, files); err != nil {
 			t.Fatalf("process %s: %v", dir, err)
 		}
 	}

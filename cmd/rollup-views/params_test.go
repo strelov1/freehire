@@ -97,8 +97,7 @@ func TestReadFileRefusesAnotherDayUnderTheSameName(t *testing.T) {
 	if err := os.WriteFile(path, []byte("the day after\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f := pendingFile{LogFile: viewlog.LogFile{Path: path}, sig: 1}
-	if _, err := readFile(context.Background(), nil, f); err == nil || !strings.Contains(err.Error(), "rotated during the run") {
+	if _, err := readFile(context.Background(), nil, viewlog.LogFile{Path: path}, 1); err == nil || !strings.Contains(err.Error(), "rotated during the run") {
 		t.Errorf("err = %v, want the rotation named", err)
 	}
 }
