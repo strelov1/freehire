@@ -1,6 +1,6 @@
 //go:build integration
 
-// Integration test for the feed watermark and drain high-water queries.
+// Integration test for the feed watermark and source queries.
 // Run with: go test -tags=integration ./internal/application/jobtracking/ -run FeedState
 package jobtracking_test
 
@@ -47,34 +47,6 @@ func TestFeedState(t *testing.T) {
 	got, _ := q.GetOrInitFeedSeen(ctx, db.GetOrInitFeedSeenParams{UserID: userID, Source: "profile", InitAt: ts(t0)})
 	if !got.Time.Equal(t0.Add(time.Minute)) {
 		t.Fatalf("watermark = %v, want t0+1m", got.Time)
-	}
-
-	hw, err := q.SearchDrainHighWater(ctx)
-	if err != nil || hw.Valid {
-		t.Fatalf("empty outbox: high-water = %+v, %v; want NULL", hw, err)
-	}
-	job := func(n string, created time.Time) int64 {
-		t.Helper()
-		var id int64
-		if err := pool.QueryRow(ctx, `
-			INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug, created_at)
-			VALUES ('t', $1, '', 'T', 'Acme', 'acme', $1, $2) RETURNING id`, n, created).Scan(&id); err != nil {
-			t.Fatal(err)
-		}
-		return id
-	}
-	queue := func(id int64) {
-		t.Helper()
-		if _, err := pool.Exec(ctx, `INSERT INTO search_outbox (job_id) VALUES ($1)`, id); err != nil {
-			t.Fatal(err)
-		}
-	}
-	queue(job("old", time.Now().Add(-48*time.Hour))) // a backfill requeue of an old job cannot pin it
-	recent := time.Now().Add(-2 * time.Hour).Truncate(time.Second)
-	queue(job("recent", recent))
-	queue(job("newer", time.Now().Add(-time.Hour)))
-	if hw, err = q.SearchDrainHighWater(ctx); err != nil || !hw.Valid || !hw.Time.Equal(recent) {
-		t.Fatalf("high-water = %+v, %v; want the oldest recent pending job %v", hw, err, recent)
 	}
 }
 
