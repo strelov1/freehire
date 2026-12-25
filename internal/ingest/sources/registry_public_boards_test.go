@@ -66,14 +66,19 @@ func TestPublicBoardParsers(t *testing.T) {
 
 	t.Run("RemJobs worldwide preview", func(t *testing.T) {
 		const path = "/job/example/software-engineer-0000000000000001"
-		root := publicBoardHTML(t, `<ul><li>
-			<h3><a href="`+path+`">Software Engineer</a></h3><p><span>Example</span></p>
+		card := func(path, place string) string {
+			return `<li>
+			<h3><a href="` + path + `">Software Engineer</a></h3><p title="Example · IT"><span>Example</span><span> · </span><span>IT</span></p>
 			<span class="rounded bg-chip">Software engineering</span>
-			<p><span>Remote, Worldwide<span> · </span><time datetime="2026-01-01T13:00:00Z">today</time></span></p>
-			</li></ul>`)
+			<p><span>` + place + `<span><svg></svg><time dateTime="2026-01-01T13:00:00Z">today</time></span></span></p>
+			</li>`
+		}
+		root := publicBoardHTML(t, `<ul>`+
+			card(path, `<span title="Remote, Worldwide"><svg></svg><span>Remote, Worldwide</span></span>`)+
+			card("/job/example/unplaced-0000000000000002", "Remote")+`</ul>`)
 		jobs := parseRemJobs(root)
 		if len(jobs) != 1 {
-			t.Fatalf("parsed %d jobs, want one", len(jobs))
+			t.Fatalf("parsed %d jobs, want the one that names its place", len(jobs))
 		}
 		job := jobs[0]
 		if job.ExternalID != "0000000000000001" || job.URL != remJobsOrigin+path || job.Company != "Example" ||

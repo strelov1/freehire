@@ -5,7 +5,8 @@
 // companies the run wrote, so when a company's LAST posting left the listing its slug never
 // re-entered the crawled set and that posting was never swept. Both adapters read each listing
 // whole or fail, so the sweep may close outside the company scope: jobgether by source
-// (fullCatalog), profession within each category board (fullBoardListing).
+// (fullCatalog), profession within each category board (fullBoardListing). Jobylon leaked the
+// same way when 629 employers left its sitemap on 2026-12-16, and closes by source since.
 // Run with: go test -tags=integration ./cmd/ingest/
 // Requires Docker (testcontainers spins up a throwaway Postgres with the migrations).
 package main
@@ -80,10 +81,11 @@ func TestSweepClosesThePostingOfACompanyThatLeftTheListing(t *testing.T) {
 	for _, tc := range []struct {
 		provider   string
 		externalID string
-		// board is the entry the run crawls: empty for the boardless jobgether.
+		// board is the entry the run crawls: empty for a boardless provider.
 		board string
 	}{
 		{"jobgether", externalid.Namespace("", "6b02a8451870ab7f4cb42437"), ""},
+		{"jobylon", externalid.Namespace("", "304092"), ""},
 		{"profession", externalid.Namespace("itdev", "2990001"), "itdev"},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {

@@ -39,6 +39,12 @@ func (jobylon) Boardless() {}
 
 func (jobylon) Aggregator() {}
 
+// fullCatalog: the one sitemap names every public posting, and a run that cannot read it fails.
+// None of the 72 postings sampled outside it on 2026-12-25 was still public there: each was
+// closed, marked noindex or moved to the employer's own site. Without the marker an employer
+// that leaves the sitemap whole never enters the company scope, and its postings stay open.
+func (jobylon) FullCatalog() {}
+
 const (
 	// jobylonSitemapIndex is the global sitemap index; its "sitemap-jobs" child lists every job.
 	jobylonSitemapIndex = "https://emp.jobylon.com/sitemap.xml"

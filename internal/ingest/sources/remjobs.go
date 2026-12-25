@@ -69,9 +69,11 @@ func parseRemJobs(root *xhtml.Node) []Job {
 	return jobs
 }
 
+// parseRemJobsCard reads one vacancy card. A card without a place is not read, so a changed card
+// layout fails the crawl instead of storing postings nobody finds by country.
 func parseRemJobsCard(card *xhtml.Node) (Job, bool) {
-	var heading, link, location *xhtml.Node
-	var company string
+	var heading, link *xhtml.Node
+	var company, place string
 	var labels []string
 	var postedAt *time.Time
 	kit.Walk(card, func(node *xhtml.Node) bool {
@@ -86,8 +88,8 @@ func parseRemJobsCard(card *xhtml.Node) (Job, bool) {
 				link = node
 			}
 		case "p":
-			if link != nil && company == "" {
-				company = kit.TextContent(node)
+			if link != nil && company == "" && node.FirstChild != nil {
+				company = kit.TextContent(node.FirstChild) // the industry may follow
 			}
 		case "span":
 			if slices.Contains(strings.Fields(kit.Attr(node, "class")), "bg-chip") {
@@ -96,33 +98,28 @@ func parseRemJobsCard(card *xhtml.Node) (Job, bool) {
 				}
 			}
 		case "time":
-			if link != nil && node.Parent != nil {
+			if link != nil && node.Parent != nil && node.Parent.PrevSibling != nil {
 				postedAt = NotFuture(parseRFC3339OrDate(kit.Attr(node, "datetime")))
-				location = node.Parent
+				place = strings.TrimSpace(kit.Attr(node.Parent.PrevSibling, "title"))
 			}
 		}
 		return true
 	})
-	if link == nil || location == nil || company == "" {
+	if link == nil || place == "" || company == "" {
 		return Job{}, false
 	}
 	title := kit.TextContent(link)
 	if title == "" {
 		return Job{}, false
 	}
-	var place strings.Builder
-	for node := location.FirstChild; node != nil && node.Type == xhtml.TextNode; node = node.NextSibling {
-		place.WriteString(node.Data)
-	}
 	path := kit.Attr(link, "href")
-	workLocation := strings.TrimSpace(place.String())
-	preview := strings.Join(append([]string{title + " at " + company, workLocation}, labels...), " · ")
+	preview := strings.Join(append([]string{title + " at " + company, place}, labels...), " · ")
 	return Job{
 		ExternalID:  firstSubmatch(remJobsPostingPath, path),
 		URL:         remJobsOrigin + path,
 		Title:       title,
 		Company:     company,
-		Location:    workLocation,
+		Location:    place,
 		Description: "<p>" + html.EscapeString(preview) + "</p>",
 		Remote:      true,
 		WorkMode:    "remote",
