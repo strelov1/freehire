@@ -13,34 +13,40 @@ import (
 	"github.com/strelov1/freehire/internal/platform/externalid"
 )
 
-// ingestStream drives a streaming board: it persists each posting the adapter emits as it is
-// crawled, so progress is durable mid-run. The emit sink normalizes and saves under a mutex
-// (the adapter may emit concurrently) and tallies the same ingested/skipped counts as the
-// buffered path; a board-level FetchStream error counts the board failed but keeps whatever was
-// already saved, and withholds the board from the company and source closes (Stats.SkippedBoards),
-// so the tail it did not reach is not read as gone.
+// streamBatchSize is how many streamed postings are written together: enough to keep
+// saveConcurrency writers busy, few enough that an interrupted crawl loses only its last moments.
+const streamBatchSize = 100
+
+// ingestStream drives a streaming board: it writes the postings the adapter emits batch by batch
+// as they are crawled, through the writers of the buffered path (writeBoard), so progress is
+// durable mid-run and the counts are the same. A board-level FetchStream error counts the board
+// failed but keeps whatever was already saved, and withholds the board from the company and source
+// closes (Stats.SkippedBoards), so the tail it did not reach is not read as gone.
 func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sources.StreamingSource) (Stats, []string) {
 	var (
-		mu     sync.Mutex
-		t      boardTally
-		total  int
-		listed []string // every posting the stream named, for the listing fingerprint
+		mu        sync.Mutex // the adapter may emit concurrently
+		t         boardTally
+		total     int
+		listed    []string // every posting the stream named, for the listing fingerprint
+		companies []string // the canonical slug of every company it named
+		batch     []sources.Job
+		batched   = make(map[string]bool, streamBatchSize)
 	)
-	// The buffered path resolves a whole board's companies in one batched call because it
-	// already has every posting in hand. A streaming source resolves and memoizes one company at a time as
-	// postings arrive. cache is read/written only from within emit, which already serializes
-	// access via mu, so it needs no locking of its own.
-	canon := r.streamCompanyCanonical(ctx, e)
-	listedCompanies := make(map[string]struct{})
+	flush := func() {
+		slugs := distinctCompanySlugs(batch)
+		canon := r.resolveSlugAliases(ctx, e, slugs)
+		companies = append(companies, resolveAll(canon, slugs)...)
+		t.add(r.writeBoard(ctx, e, batch, canon))
+		batch = batch[:0]
+		clear(batched)
+	}
 	emit := func(j sources.Job) {
 		mu.Lock()
 		defer mu.Unlock()
 		total++
-		if !j.Removed {
-			listed = append(listed, j.ExternalID)
-			if slug := normalize.CompanySlug(companyScopeName(j)); slug != "" {
-				listedCompanies[slug] = struct{}{}
-			}
+		// The writers of a batch keep no order, so two states of one posting never share one.
+		if batched[j.ExternalID] {
+			flush()
 		}
 		// A self-closing source emits removed postings: close by identity instead of
 		// upserting. The Store must implement Closer (the ingest dbStore does); a Store
@@ -61,23 +67,23 @@ func (r Runner) ingestStream(ctx context.Context, e sources.CompanyEntry, ss sou
 			// A close is not counted as ingested — Stats.Ingested is saved jobs only.
 			return
 		}
-		if j.Unreadable {
-			t.recordUnreadable(e, j)
-			return
+		listed = append(listed, j.ExternalID)
+		batch = append(batch, j)
+		batched[j.ExternalID] = true
+		if len(batch) == streamBatchSize {
+			flush()
 		}
-		r.saveOne(ctx, e, j, canon, &t)
 	}
 
 	err := ss.FetchStream(ctx, e, emit)
+	flush()
 	st := t.st
 	var refreshedCompanies []string
 	st.Refreshed, st.RefreshFailed, refreshedCompanies = r.refreshCovered(ctx, e, t.refreshIDs)
 	if !boardReadWhatItListed(st) {
-		for slug := range listedCompanies {
-			refreshedCompanies = append(refreshedCompanies, canonicalOf(canon, slug))
-		}
-		slices.Sort(refreshedCompanies)
-		st.UnprovenCompanies = slices.Compact(refreshedCompanies)
+		companies = append(companies, refreshedCompanies...)
+		slices.Sort(companies)
+		st.UnprovenCompanies = slices.Compact(companies)
 	}
 	if st.Skipped > 0 {
 		log.Printf("ingest: %s board %q (%s): skipped %d/%d jobs on save error (e.g. %v)",

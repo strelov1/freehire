@@ -111,7 +111,8 @@ func (r Runner) fillCompanyDescription(ctx context.Context, e sources.CompanyEnt
 	// Through canonicalOf, like the posting upsert: a board whose company a merge retired must
 	// not write (or insert a 0-job row) under the retired slug, which would shadow the alias
 	// redirect and leave the canonical company without the description.
-	slug := canonicalOf(r.streamCompanyCanonical(ctx, e), normalize.CompanySlug(e.Company))
+	slug := normalize.CompanySlug(e.Company)
+	slug = canonicalOf(r.resolveSlugAliases(ctx, e, []string{slug}), slug)
 	due, err := filler.CompanyDescriptionDue(ctx, slug, time.Now().Add(-CompanyDescriptionRefreshWindow))
 	if err != nil {
 		log.Printf("ingest: %s board %q (%s): company description due-check: %v", e.Provider, e.Board, e.Company, err)
