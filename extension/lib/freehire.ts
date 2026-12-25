@@ -150,6 +150,13 @@ async function unwrap<T>(path: string, res: Response): Promise<T> {
   return (JSON.parse(body) as { data: T }).data;
 }
 
+/** The door's address for an API path: `/api/v1/me/api/<rest>` serves `/api/v1/<rest>` to a
+ *  signed-in caller (internal/api/handler/signed_in_door.go). `/api/v1/me/*` is behind the
+ *  same exemption already and stays as it is. Pure. */
+export function signedInPath(path: string): string {
+  return path.startsWith('/api/v1/me/') ? path : path.replace(/^\/api\/v1\//, '/api/v1/me/api/');
+}
+
 // `credentials: 'omit'` is explicit, not the default's redundant restatement: this
 // extension holds host_permissions for every origin, and Chrome attaches a target
 // site's cookies to a privileged extension-page fetch even without `include` — so a
@@ -157,8 +164,13 @@ async function unwrap<T>(path: string, res: Response): Promise<T> {
 // this forces it off. Endpoints that gate on "the extension's own Bearer connection"
 // (e.g. POST /me/autofill/run) read a cookie's mere presence as a *different* caller
 // and 403, regardless of the Bearer token also being valid.
+//
+// That leaves nothing to carry a Cloudflare clearance either. The edge challenges the
+// hosting and VPN networks, a fetch cannot solve a challenge, and on a VPN every catalogue
+// call answered 403 while the panel said "Signed in". So these calls go through the
+// server's signed-in door, whose path the edge exempts.
 function authedFetch(path: string, token: string, init?: RequestInit): Promise<Response> {
-  return fetch(`${HIRE_ORIGIN}${path}`, {
+  return fetch(`${HIRE_ORIGIN}${signedInPath(path)}`, {
     ...init,
     credentials: 'omit',
     headers: { Authorization: `Bearer ${token}`, ...init?.headers },

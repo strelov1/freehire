@@ -164,6 +164,12 @@ content --PAGE_SNAPSHOT--> background --> panel --> relay --> the agent, mid-tur
   cannot land stale. For the same reason the page announces a mutation only when
   the NUMBER of controls changes — typing is covered by the input/change
   listeners, where it does not.
+- **Every API call goes to a path Cloudflare does not challenge.** The edge challenges
+  the hosting and VPN networks. A fetch cannot solve a challenge, and `credentials: 'omit'`
+  leaves behind the clearance the browser earned, so on a VPN such a call is a bare 403
+  while the panel still says "Signed in". Exempt are `/me/*`, `/auth/me`, `/assistant/*`
+  and `/tools/ws`; `authedFetch` sends everything else through the signed-in door
+  (`/me/api/<rest>`, see `signedInPath`). A new call belongs in `authedFetch`.
 - **"Add this job" is offered only on a plausible vacancy** (`offersAddJob`): a URL
   `/jobs/find` reports as a recognised ATS board (`meta.ats_board`, from the
   server's `atsboard.Recognize` — never copy its host list here), or a page carrying
