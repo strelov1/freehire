@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// concludisFixture reads a page captured verbatim from hhla.concludis.de (2026-10-25): the
+// concludisFixture reads a page captured from hhla.concludis.de (2026-10-25, most scripts cut): the
 // complete list's two pages ("46 Stellen gefunden", 25 + 21 lines), what ?page=3 answers (the
 // last page again), one posting page, and dlr.concludis.de's list, which has no opening.
 func concludisFixture(t *testing.T, name string) string {

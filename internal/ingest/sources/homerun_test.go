@@ -12,7 +12,7 @@ import (
 	"golang.org/x/net/html"
 )
 
-// homerunFixture reads a document captured verbatim on 2026-10-25: autokan's feed (four
+// homerunFixture reads a document captured on 2026-10-25, long styles cut: autokan's feed (four
 // vacancies on the employer's own domain, werkenbijautokan.nl, two of them located by the
 // employer as "Hybride" and "Remote") with each vacancy's page; bluegem's lobster-consultant, a
 // page whose JobPosting states TELECOMMUTE; and acato's new-business-developer, whose office has
