@@ -9,7 +9,8 @@ import {
 } from '#lib/appliedCompanies.svelte.js';
 import { resetUserStores } from '#lib/userResource.svelte.js';
 import { profileStore } from '#lib/profile.svelte.js';
-import { markViewed } from '#lib/viewedJobs.svelte.js';
+import { isSaved } from '#lib/savedJobs.svelte.js';
+import { hasViewed, markViewed } from '#lib/viewedJobs.svelte.js';
 import JobView from './JobView.svelte';
 import JobRow from './JobRow.svelte';
 
@@ -35,6 +36,8 @@ vi.mock('./ReportDialog.svelte', async (importOriginal) => {
 
 const {
   markJobApplied,
+  recordJobView,
+  saveJob,
   listAppliedCompanySlugs,
   listSavedSlugs,
   getProfile,
@@ -44,6 +47,8 @@ const {
 } = vi.hoisted(() => ({
   getCompany: vi.fn(async () => ({ company: null as unknown })),
   markJobApplied: vi.fn(),
+  recordJobView: vi.fn(),
+  saveJob: vi.fn(),
   listAppliedCompanySlugs: vi.fn(),
   listSavedSlugs: vi.fn(),
   getProfile: vi.fn(),
@@ -55,6 +60,8 @@ vi.mock('#lib/api.js', () => ({
   RESUME_MAX_MB: 10,
   api: {
     markJobApplied,
+    recordJobView,
+    saveJob,
     listAppliedCompanySlugs,
     listSavedSlugs,
     getProfile,
@@ -62,7 +69,6 @@ vi.mock('#lib/api.js', () => ({
     recordEmployerVacancyApplyClick,
     countThreads: async () => 0,
     myPlan: async () => null,
-    recordJobView: async () => null,
     getMatchAnalysis: async () => null,
     getCompany,
     listThreads: async () => ({ threads: [], nextCursor: undefined }),
@@ -108,6 +114,8 @@ beforeEach(() => {
   );
   resetUserStores();
   markJobApplied.mockReset();
+  recordJobView.mockReset().mockResolvedValue(null);
+  saveJob.mockReset();
   recordEmployerVacancyApplyClick.mockClear();
   listAppliedCompanySlugs.mockReset().mockResolvedValue([]);
   listSavedSlugs.mockReset().mockResolvedValue([]);
@@ -176,6 +184,17 @@ it.each([true, false])('records an anonymous employer vacancy Apply click (direc
   expect(recordEmployerVacancyApplyClick).toHaveBeenCalledExactlyOnceWith('acme-job');
 });
 
+it('sends a signed-out reader who hides a job to sign in', async () => {
+  session.userID = null;
+  goto.mockClear();
+  render(JobView, { job });
+  const [hide] = screen.getAllByRole('button', { name: 'Hide this job' });
+  if (!hide) throw new Error('Missing hide button');
+  await fireEvent.click(hide);
+  expect(String(goto.mock.calls.at(-1)?.[0])).toContain('/onboarding');
+  expect(screen.queryByText('Job hidden')).toBeNull();
+});
+
 it('only opens a report for the job the user clicked', async () => {
   const view = render(JobView, { job });
   const [firstReport] = screen.getAllByRole('button', { name: 'Report this job' });
@@ -191,6 +210,25 @@ it('only opens a report for the job the user clicked', async () => {
   if (!nextReport) throw new Error('Missing second job report button');
   await fireEvent.click(nextReport);
   expect(await screen.findByRole('dialog')).toBeTruthy();
+});
+
+it('does not mark a job viewed or saved in a replacement account after delayed replies', async () => {
+  const [view, save] = [Promise.withResolvers<Partial<UserJob>>(), Promise.withResolvers<Partial<UserJob>>()];
+  recordJobView.mockReturnValue(view.promise);
+  saveJob.mockReturnValue(save.promise);
+  render(JobView, { job });
+  const [button] = screen.getAllByRole('button', { name: 'Save to board' });
+  if (!button) throw new Error('Missing save button');
+  await fireEvent.click(button);
+  session.userID = 8;
+  resetUserStores();
+  view.resolve({ dismissed_at: null });
+  save.resolve({ saved_at: '2026-10-31T12:00:00Z' });
+  await Promise.all([view.promise, save.promise]);
+  await tick();
+
+  expect(hasViewed('acme-job')).toBe(false);
+  expect(isSaved('acme-job')).toBe(false);
 });
 
 describe('JobView application completion', () => {
