@@ -1,7 +1,7 @@
 import { api } from '#lib/api.js';
 import { isUnauthorized } from '#lib/api-core.js';
 import { currentUser, isAuthenticated } from '#lib/auth.svelte.js';
-import { markDismissed, markUndismissed } from '#lib/dismissedJobs.svelte.js';
+import { hideJob } from '#lib/dismissedJobs.svelte.js';
 import { ensureSavedLoaded, isSaved, markSaved, markUnsaved } from '#lib/savedJobs.svelte.js';
 import { promptSignIn } from '#lib/signin.js';
 
@@ -80,14 +80,11 @@ export class JobCardActions {
     this.hiding = true;
     const slug = this.slug();
     const userID = currentUser()?.id;
-    markDismissed(slug);
     try {
-      await api.dismissJob(slug);
+      await hideJob(slug);
       if (currentUser()?.id === userID) this.onHide()?.(slug);
     } catch (e) {
-      if (currentUser()?.id !== userID) return;
-      markUndismissed(slug);
-      if (isUnauthorized(e)) this.onUnauthorized()?.();
+      if (currentUser()?.id === userID && isUnauthorized(e)) this.onUnauthorized()?.();
     } finally {
       this.hiding = false;
     }
