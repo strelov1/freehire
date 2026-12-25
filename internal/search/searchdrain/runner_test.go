@@ -87,7 +87,10 @@ func (s *fakeStore) Jobs(_ context.Context, ids []int64) ([]db.Job, error) {
 	return out, nil
 }
 
-func (s *fakeStore) Complete(_ context.Context, entries []Claimed) error {
+func (s *fakeStore) Complete(ctx context.Context, entries []Claimed) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var ids []int64

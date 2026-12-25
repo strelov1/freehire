@@ -1,9 +1,12 @@
 package searchdrain
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
+	"slices"
+	"time"
 )
 
 // Drain alternates deletion and indexing waves with independent per-queue budgets.
@@ -28,21 +31,29 @@ func Drain(ctx context.Context, indexing Runner, removals DeletionRunner, opt Ru
 
 func drain(ctx context.Context, index *run, remove *deletionRun, opt RunOptions) error {
 	// unsettled are the waves handed to the engine and not waited for yet, oldest first.
-	var unsettled []func()
-	settle := func(waves int) {
+	var unsettled []settle
+	settleOldest := func(waves int) {
 		if waves == 0 {
 			return
 		}
-		for _, wave := range unsettled[:waves] {
-			wave()
+		var retries []func()
+		for i := 0; i < waves; i++ {
+			if retry := unsettled[i](); retry != nil {
+				retries = append(retries, retry)
+				waves = len(unsettled) // a retry comes after every wave handed over
+			}
 		}
-		unsettled = unsettled[waves:]
+		// Delete also lets go of the settled waves: each still holds its documents.
+		unsettled = slices.Delete(unsettled, 0, waves)
+		for _, retry := range retries {
+			retry()
+		}
 		log.Printf("search-drain: progress indexed=%d deleted=%d failed=%d dead=%d",
 			index.stats.Indexed, remove.stats.Deleted, index.stats.Failed+remove.stats.Failed,
 			index.stats.DeadLettered+remove.stats.DeadLettered)
 	}
 	// However the run ends, what the engine already holds is completed.
-	defer func() { settle(len(unsettled)) }()
+	defer func() { settleOldest(len(unsettled)) }()
 
 	indexDone, deleteDone := false, false
 	for !indexDone || !deleteDone {
@@ -74,9 +85,49 @@ func drain(ctx context.Context, index *run, remove *deletionRun, opt RunOptions)
 			unsettled = append(unsettled, index.submit(ctx, entries))
 			indexDone = len(entries) < size || waveSize(opt, index.stats.Claimed) == 0
 		}
-		settle(previous)
+		settleOldest(previous)
 	}
 	return nil
+}
+
+// settle waits for a wave the engine was handed and completes it. If the engine rejected the wave,
+// retry reads its jobs again and sends them in smaller parts. Run it only once every wave handed
+// over so far is settled: settling also writes to facetd, where a removal prepared before the retry
+// read its jobs would land after it.
+type settle func() (retry func())
+
+// now settles a wave that no other wave was handed over after, and retries it at once if rejected.
+func (s settle) now() {
+	if retry := s(); retry != nil {
+		retry()
+	}
+}
+
+// handOver gives a wave to the engine through submit and returns the wait for it. Each has the
+// whole timeout to itself, because the drain reads other waves in between. ended is why the context
+// ended under the one that failed, if it did: such a wave is abandoned, not at fault.
+func handOver(ctx context.Context, timeout time.Duration, submit func(context.Context) (Wait, error)) (await func() (ended, err error)) {
+	callCtx, cancel := callContext(ctx, timeout)
+	defer cancel()
+	wait, err := submit(callCtx)
+	ended := callCtx.Err()
+	return func() (error, error) {
+		if err != nil {
+			return cmp.Or(ended, ctx.Err()), err // the run may have been stopped since
+		}
+		callCtx, cancel := callContext(ctx, timeout)
+		defer cancel()
+		err := wait(callCtx)
+		return callCtx.Err(), err
+	}
+}
+
+// callContext bounds one call to timeout; 0 is no bound.
+func callContext(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	if timeout <= 0 {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeout(ctx, timeout)
 }
 
 // waveSize is how many entries the next wave of a queue may claim: a batch, or what is left of the

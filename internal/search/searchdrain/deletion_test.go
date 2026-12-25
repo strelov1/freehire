@@ -44,7 +44,10 @@ func (s *fakeDeleteStore) Claim(_ context.Context, batch, _ int) ([]Claimed, err
 	return out, nil
 }
 
-func (s *fakeDeleteStore) Complete(_ context.Context, entries []Claimed) error {
+func (s *fakeDeleteStore) Complete(ctx context.Context, entries []Claimed) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.completed = append(s.completed, entries...)
 	return nil
 }

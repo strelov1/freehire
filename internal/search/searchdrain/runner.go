@@ -70,8 +70,8 @@ type RunOptions struct {
 	MaxAttempts  int
 	// Stop, when set, is asked before each wave of Drain; true ends the run cleanly.
 	Stop func() bool
-	// CallTimeout bounds a single batch's (or fallback item's) index operation; 0
-	// means no per-call timeout.
+	// CallTimeout bounds a batch's read and hand-over to the engine, and then the wait for it,
+	// each on its own. A fallback item's index operation has it once. 0 means no timeout.
 	CallTimeout time.Duration
 	// MaxPerRun independently bounds claimed entries from each queue; 0 is
 	// unbounded. Deferred waves consume this budget without spending attempts.
@@ -166,47 +166,47 @@ func (rn *run) processWave(ctx context.Context, batch []Claimed) (outbox.Stats, 
 
 // processBatch takes a wave from its rows to its completed entries.
 func (rn *run) processBatch(ctx context.Context, entries []Claimed) {
-	rn.submit(ctx, entries)()
+	rn.submit(ctx, entries).now()
 }
 
-// submit reads a wave's rows and hands their documents to the engine. settle is the rest: it waits
-// for the engine and completes the wave in one call, or splits a wave that failed (see split), so
-// one bad entry cannot sink it. The caller may submit further waves in between, but must settle in
-// the order of the submits: settling also writes to facetd, where an older wave would undo a newer.
-func (rn *run) submit(ctx context.Context, entries []Claimed) (settle func()) {
+// submit reads a wave's rows and hands their documents to the engine. Settling it waits for the
+// engine and completes the wave in one call; the retry of a wave that failed splits it (see split),
+// so one bad entry cannot sink it. The caller may submit further waves in between, but must settle
+// in the order of the submits: settling also writes to facetd, where an older wave would undo a
+// newer.
+func (rn *run) submit(ctx context.Context, entries []Claimed) settle {
 	if len(entries) == 0 {
-		return func() {}
+		return func() (retry func()) { return nil }
 	}
 	start := time.Now()
-	callCtx, cancel := rn.callContext(ctx)
-	wait, err := rn.push(callCtx, entries)
-	return func() {
-		defer cancel()
-		if err == nil {
-			err = wait(callCtx)
-		}
+	await := handOver(ctx, rn.opt.CallTimeout, func(ctx context.Context) (Wait, error) {
+		return rn.push(ctx, entries)
+	})
+	return func() (retry func()) {
+		ended, err := await()
 		if err != nil {
-			if rn.skipOnContextEnd(callCtx, entries, err) {
-				return
+			if rn.skipOnContextEnd(ended, entries, err) {
+				return nil
 			}
 			if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
 				log.Printf("search-drain: batch of %d not indexed, leaving claimed for "+
 					"lease-expiry retry: %v", len(entries), err)
-				return
+				return nil
 			}
-			rn.split(ctx, entries, err)
-			return
+			return func() { rn.split(ctx, entries, err) }
 		}
-		if err := rn.store.Complete(callCtx, entries); err != nil {
+		// Not under the call timeout: the wave is indexed, however long the wait and facetd took.
+		if err := rn.store.Complete(ctx, entries); err != nil {
 			// The documents are already indexed and Complete is one DELETE that cannot fail on a row's
 			// content, so a per-item fallback would only re-push every document. Leave the wave claimed
 			// for lease expiry; the later re-push is idempotent.
 			log.Printf("search-drain: complete indexed batch of %d (leaving claimed for "+
 				"lease-expiry retry): %v", len(entries), err)
-			return
+			return nil
 		}
 		rn.stats.Indexed += len(entries)
 		log.Printf("search-drain: indexed batch of %d in %s", len(entries), since(start))
+		return nil
 	}
 }
 
@@ -226,20 +226,19 @@ func (rn *run) push(ctx context.Context, entries []Claimed) (Wait, error) {
 	return wait, nil
 }
 
-// skipOnContextEnd reports whether callCtx ended before the wave was through (CallTimeout or run
-// cancellation) and, if so, logs and leaves the wave claimed so a later run retries it whole.
+// skipOnContextEnd reports whether the call's context ended before the wave was through (CallTimeout
+// or run cancellation) and, if so, logs and leaves the wave claimed so a later run retries it whole.
 // It classifies on the context, not the error: not every error after an ended context wraps it.
 // Falling back per item on a timeout would turn one slow batch into len(entries) equally slow
 // calls. On cancellation it is wrong: reindexw stops this service before every rebuild, and each
 // item's Fail reaches Postgres on a background context, so three stops would set failed_at and
 // the entry would never be re-enqueued (ON CONFLICT DO NOTHING) until the next full rebuild.
-func (rn *run) skipOnContextEnd(callCtx context.Context, entries []Claimed, err error) bool {
-	cause := callCtx.Err()
-	if cause == nil {
+func (rn *run) skipOnContextEnd(ended error, entries []Claimed, err error) bool {
+	if ended == nil {
 		return false
 	}
 	log.Printf("search-drain: batch of %d abandoned (%v, budget %s) — leaving claimed for "+
-		"lease-expiry retry, not falling back to per-item: %v", len(entries), cause, rn.opt.CallTimeout, err)
+		"lease-expiry retry, not falling back to per-item: %v", len(entries), ended, rn.opt.CallTimeout, err)
 	return true
 }
 
@@ -265,7 +264,7 @@ func (rn *run) split(ctx context.Context, entries []Claimed, cause error) {
 }
 
 func (rn *run) processOne(ctx context.Context, entry Claimed) {
-	callCtx, cancel := rn.callContext(ctx)
+	callCtx, cancel := callContext(ctx, rn.opt.CallTimeout)
 	defer cancel()
 
 	jobs, err := rn.store.Jobs(callCtx, []int64{entry.JobID})
@@ -292,19 +291,11 @@ func (rn *run) processOne(ctx context.Context, entry Claimed) {
 		rn.fail(callCtx, entry, fmt.Errorf("index: %w", err))
 		return
 	}
-	if err := rn.store.Complete(callCtx, []Claimed{entry}); err != nil {
-		rn.fail(callCtx, entry, fmt.Errorf("complete: %w", err))
+	if err := rn.store.Complete(ctx, []Claimed{entry}); err != nil {
+		rn.fail(ctx, entry, fmt.Errorf("complete: %w", err))
 		return
 	}
 	rn.stats.Indexed++
-}
-
-// callContext derives the per-batch timeout context (a no-op when CallTimeout is 0).
-func (rn *run) callContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	if rn.opt.CallTimeout <= 0 {
-		return context.WithCancel(ctx)
-	}
-	return context.WithTimeout(ctx, rn.opt.CallTimeout)
 }
 
 // fail records a failed attempt against one entry, unless the call context ended first: an

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/strelov1/freehire/internal/platform/db"
 )
@@ -16,12 +18,14 @@ type slowEngine struct {
 	log []string
 	// reject fails a wave of more than one job that holds this job.
 	reject int64
-	// waited runs at the start of each wait.
-	waited func()
+	// waited runs at the start of each wait. mirrored runs at the end of one that succeeds, where
+	// the write to facetd goes on whatever the context says.
+	waited, mirrored func()
 }
 
 func (e *slowEngine) take(verb string, ids []int64) Wait {
-	e.log = append(e.log, fmt.Sprint(verb, " ", ids))
+	wave := fmt.Sprint(verb, " ", ids)
+	e.log = append(e.log, wave)
 	return func(ctx context.Context) error {
 		if e.waited != nil {
 			e.waited()
@@ -29,9 +33,12 @@ func (e *slowEngine) take(verb string, ids []int64) Wait {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		e.log = append(e.log, fmt.Sprint("wait ", ids))
+		e.log = append(e.log, "wait "+wave)
 		if len(ids) > 1 && has(ids, e.reject) {
 			return errors.New("document rejected")
+		}
+		if e.mirrored != nil {
+			e.mirrored()
 		}
 		return nil
 	}
@@ -62,9 +69,9 @@ func TestDrainHandsOverTheNextWaveBeforeWaiting(t *testing.T) {
 	}
 	want := []string{
 		"remove [11 12]", "index [1 2]",
-		"remove [13]", "index [3 4]", "wait [11 12]", "wait [1 2]",
-		"index [5 6]", "wait [13]", "wait [3 4]",
-		"wait [5 6]",
+		"remove [13]", "index [3 4]", "wait remove [11 12]", "wait index [1 2]",
+		"index [5 6]", "wait remove [13]", "wait index [3 4]",
+		"wait index [5 6]",
 	}
 	if !reflect.DeepEqual(engine.log, want) {
 		t.Errorf("engine log:\n%q\nwant\n%q", engine.log, want)
@@ -74,27 +81,85 @@ func TestDrainHandsOverTheNextWaveBeforeWaiting(t *testing.T) {
 	}
 }
 
-// A rejected wave is read again in its own turn: after the wave handed over since, before that one
-// is settled.
-func TestDrainRetriesARejectedWaveInItsTurn(t *testing.T) {
+// A retry reads its jobs again, so facetd must get it after the removal of the same job that was
+// handed over before. Facetd gets a wave at the end of its wait.
+func TestDrainRetriesARejectedWaveAfterTheWavesSince(t *testing.T) {
 	engine := &slowEngine{reject: 2}
-	store := queuedIndexStore(1, 2, 3)
+	store, removals := queuedIndexStore(1, 2, 3), newFakeDeleteStore(11, 12, 1)
 
-	indexed, _, err := Drain(context.Background(), Runner{Store: store, Indexer: engine},
-		DeletionRunner{Store: newFakeDeleteStore(), Deleter: engine}, deleteOptions())
+	indexed, deleted, err := Drain(context.Background(), Runner{Store: store, Indexer: engine},
+		DeletionRunner{Store: removals, Deleter: engine}, deleteOptions())
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
-		"index [1 2]", "index [3]", "wait [1 2]",
-		"index [1]", "wait [1]", "index [2]", "wait [2]",
-		"wait [3]",
+		"remove [11 12]", "index [1 2]",
+		"remove [1]", "index [3]", "wait remove [11 12]", "wait index [1 2]",
+		"wait remove [1]", "wait index [3]",
+		"index [1]", "wait index [1]", "index [2]", "wait index [2]",
 	}
 	if !reflect.DeepEqual(engine.log, want) {
 		t.Errorf("engine log:\n%q\nwant\n%q", engine.log, want)
 	}
-	if indexed.Indexed != 3 || indexed.Failed != 0 {
-		t.Errorf("stats = %+v, want all 3 indexed", indexed)
+	if indexed.Indexed != 3 || indexed.Failed != 0 || deleted.Deleted != 3 {
+		t.Errorf("indexed %+v, deleted %+v, want all 3 of each", indexed, deleted)
+	}
+}
+
+// slowStore takes a while to read a wave's rows.
+type slowStore struct {
+	*fakeStore
+	read  time.Duration
+	reads int
+}
+
+func (s *slowStore) Jobs(ctx context.Context, ids []int64) ([]db.Job, error) {
+	s.reads++
+	time.Sleep(s.read)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return s.fakeStore.Jobs(ctx, ids)
+}
+
+// Reading the next wave must not use up the time of the one in the engine, and a wave the engine
+// is through with is completed however long facetd took: a wave left claimed is indexed again.
+func TestDrainBoundsTheReadAndTheWaitOfAWaveOnTheirOwn(t *testing.T) {
+	for name, tc := range map[string]struct {
+		read, engine, facetd time.Duration
+		reject               int64
+		reads, indexed       int
+	}{
+		"read and wait in time":  {read: 9 * time.Minute, engine: 9 * time.Minute, reads: 2, indexed: 4},
+		"read too slow":          {read: 11 * time.Minute, reads: 2},
+		"engine too slow":        {engine: 11 * time.Minute, reads: 2},
+		"facetd slow":            {facetd: 11 * time.Minute, reads: 2, indexed: 4},
+		"facetd slow on a retry": {facetd: 11 * time.Minute, reject: 2, reads: 4, indexed: 4},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				store := &slowStore{fakeStore: queuedIndexStore(1, 2, 3, 4), read: tc.read}
+				engine := &slowEngine{
+					reject:   tc.reject,
+					waited:   func() { time.Sleep(tc.engine) },
+					mirrored: func() { time.Sleep(tc.facetd) },
+				}
+				opts := deleteOptions()
+				opts.CallTimeout = 10 * time.Minute
+
+				indexed, _, err := Drain(t.Context(), Runner{Store: store, Indexer: engine},
+					DeletionRunner{Store: newFakeDeleteStore(), Deleter: engine}, opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if indexed.Indexed != tc.indexed || len(store.completed) != tc.indexed {
+					t.Errorf("stats = %+v, completed %v, want %d", indexed, store.completed, tc.indexed)
+				}
+				if store.reads != tc.reads || len(store.failCalls) != 0 {
+					t.Errorf("%d reads, charged %v; want %d reads and nobody charged", store.reads, store.failCalls, tc.reads)
+				}
+			})
+		})
 	}
 }
 
@@ -141,6 +206,30 @@ func TestDrainSettlesWhatItHandedOverWhenItStopsEarly(t *testing.T) {
 					indexed, queue.completed, len(queue.pending))
 			}
 		})
+	}
+}
+
+// A refused wave is retried only when it is settled, and the run may have been stopped by then. The
+// retry would go through every entry on a dead context.
+func TestDrainRetriesNothingOnceTheRunIsCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	calls := 0
+	deleter := deleteBatchFunc(func(context.Context, []int64) error {
+		if calls++; calls == 2 {
+			cancel()
+		}
+		return errors.New("payload too large")
+	})
+	removals := newFakeDeleteStore(11, 12, 13, 14)
+
+	_, _, err := Drain(ctx, Runner{Store: newFakeStore(), Indexer: newFakeIndexer()},
+		DeletionRunner{Store: removals, Deleter: deleter}, deleteOptions())
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want the cancellation", err)
+	}
+	if calls != 2 || len(removals.failed) != 0 {
+		t.Errorf("%d calls, charged %v; want only the two waves and nobody charged", calls, removals.failed)
 	}
 }
 
