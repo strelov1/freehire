@@ -134,6 +134,10 @@ func (m *MailNotifier) compose(d Decision) (string, string, noticeMail) {
 	}
 
 	switch {
+	case d.JobSlug == "" && !d.JobClosed: // removed before this decision
+		mail.Lead = "You reported " + title + ", and it is no longer on freehire."
+		mail.Action = "What we found:"
+		return "The job you reported is no longer on freehire", "The listing is gone", mail
 	case d.Outcome == OutcomeDismissed:
 		mail.Lead = "We looked into your report on " + title + " and left the listing as it is."
 		mail.Action = "Why:"

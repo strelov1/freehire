@@ -18,6 +18,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
 
+	"github.com/strelov1/freehire/internal/engage/jobremoval"
 	"github.com/strelov1/freehire/internal/engage/report"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -60,7 +61,7 @@ func TestReportsEndToEnd(t *testing.T) {
 	user2Cookie, _ := iss.Issue(user2ID, testTokenVersion)
 	queries := db.New(pool)
 	notifier := &recordingNotifier{}
-	h := newReportHandlers(queries)
+	h := newReportHandlers(queries, jobremoval.New(queries, nil))
 	h.report.WithNotifier(notifier)
 
 	app := fiber.New(fiber.Config{ErrorHandler: RenderError})

@@ -110,9 +110,11 @@ reviewing moderator. When the request asks to close the reported job, the system
 that job through the existing soft-close lifecycle (`closed_at`), so the job leaves the
 list/search surfaces while its detail page and history survive. When the request asks to
 remove the job, which is meant for a scam, the system MUST remove it for good instead: its
-page, its API entry and its link to the source are gone, and no crawl brings it back. The
-moderator decides which of the two it is, whatever reason the reporter gave. Resolving a
-report that is not `pending` MUST be rejected with `409`.
+page, its API entry and its link to the source are gone, and no crawl brings it back. When
+the cached page cannot be cleared, the request MUST fail and leave the report `pending`, so
+that the moderator can repeat it. The moderator decides which of the two it is, whatever
+reason the reporter gave. Resolving a report that is not `pending` MUST be rejected with
+`409`.
 
 The request MAY carry a moderator `note`, which MUST be stored on the report as its review
 reason. When the request asks to notify the reporter, the system MUST mail the reporter the

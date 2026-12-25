@@ -8,6 +8,7 @@
     decisionNotePlaceholder,
     decisionNotePrompt,
     decisionOutcome,
+    queueAfter,
     reportReasonLabel,
     type DecisionKind,
   } from '#lib/reports.js';
@@ -37,10 +38,6 @@
   });
   const status = $derived(reportsData.status);
   const queue = $derived(reportsData.value);
-
-  function drop(id: number) {
-    reportsData.value = reportsData.value.filter((r) => r.id !== id);
-  }
 
   // Open the decision form for one report, starting from a clean draft.
   function open(r: Report, kind: DecisionKind) {
@@ -78,7 +75,7 @@
         jobTitle: r.job_title,
       });
       deciding = null;
-      drop(r.id);
+      reportsData.value = queueAfter(reportsData.value, r, kind);
     } catch {
       actionError = `Could not decide the report on "${r.job_title}". It may have already been decided.`;
     } finally {

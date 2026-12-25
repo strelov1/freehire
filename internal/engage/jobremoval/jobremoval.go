@@ -114,29 +114,27 @@ func (s *Service) RemovePaidJob(ctx context.Context, r billing.Removal) error {
 	}
 	for _, slug := range slugs {
 		log.Printf("jobremoval: removed job %d (%s), paid by session %s", r.JobID, slug, r.SessionID)
-	}
-	s.purge(ctx, slugs)
-	return nil
-}
-
-// Remove hides the posting for good without a payment. Repeating it changes nothing.
-func (s *Service) Remove(ctx context.Context, jobID int64) error {
-	slugs, err := s.q.RemoveJob(ctx, jobID)
-	if err != nil {
-		return err
-	}
-	s.purge(ctx, slugs)
-	return nil
-}
-
-// purge drops the hidden postings' pages from the edge cache.
-func (s *Service) purge(ctx context.Context, slugs []string) {
-	if s.purger == nil {
-		return
-	}
-	for _, slug := range slugs {
-		if err := s.purger.PurgeJob(ctx, slug); err != nil {
+		if err := s.purge(ctx, slug); err != nil {
 			log.Printf("jobremoval: edge purge of %s failed, the cached page expires on its own: %v", slug, err)
 		}
 	}
+	return nil
+}
+
+// Remove hides the posting for good without a payment. A failed edge purge is an error, since a
+// cached scam page would stay up for a day; repeating the call only purges again.
+func (s *Service) Remove(ctx context.Context, jobID int64) error {
+	slug, err := s.q.RemoveJob(ctx, jobID)
+	if err != nil {
+		return err
+	}
+	return s.purge(ctx, slug)
+}
+
+// purge drops a hidden posting's pages from the edge cache.
+func (s *Service) purge(ctx context.Context, slug string) error {
+	if s.purger == nil {
+		return nil
+	}
+	return s.purger.PurgeJob(ctx, slug)
 }

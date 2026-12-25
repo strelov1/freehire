@@ -19,10 +19,9 @@ type reportHandlers struct {
 	queries *db.Queries
 }
 
-func newReportHandlers(queries *db.Queries) *reportHandlers {
+func newReportHandlers(queries *db.Queries, removals *jobremoval.Service) *reportHandlers {
 	repo := report.NewQueriesRepository(queries)
-	closer := jobCloser{repo, jobremoval.New(queries, jobremoval.PurgerFromEnv())}
-	return &reportHandlers{report: report.New(repo, closer), queries: queries}
+	return &reportHandlers{report: report.New(repo, jobCloser{repo, removals}), queries: queries}
 }
 
 // jobCloser is the report.JobCloser: the report repository closes a job, and jobremoval

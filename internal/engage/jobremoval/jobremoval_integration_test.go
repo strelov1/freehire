@@ -12,9 +12,16 @@ import (
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-type recordingPurger struct{ slugs []string }
+// recordingPurger records what it purged; with err set it purges nothing.
+type recordingPurger struct {
+	slugs []string
+	err   error
+}
 
 func (p *recordingPurger) PurgeJob(_ context.Context, slug string) error {
+	if p.err != nil {
+		return p.err
+	}
 	p.slugs = append(p.slugs, slug)
 	return nil
 }
@@ -87,7 +94,8 @@ func TestRemovePaidJobHidesThePostingOnceAndForGood(t *testing.T) {
 	}
 }
 
-// A moderator confirms a scam, here one already closed: its page goes too, and it goes once.
+// A moderator confirms a scam, here one already closed: its page goes too. While the edge still
+// serves a cached copy the removal is an error, and the same call finishes it.
 func TestRemoveHidesAClosedPosting(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
@@ -98,15 +106,17 @@ func TestRemoveHidesAClosedPosting(t *testing.T) {
 		 RETURNING id`).Scan(&jobID); err != nil {
 		t.Fatal(err)
 	}
-	purger := &recordingPurger{}
+	purger := &recordingPurger{err: errors.New("the edge is down")}
 	svc := New(db.New(pool), purger)
 	if _, err := svc.Resolve(ctx, "engineer-acme-abcd5678"); err != nil {
 		t.Fatalf("a closed posting still has a page: %v", err)
 	}
-	for range 2 {
-		if err := svc.Remove(ctx, jobID); err != nil {
-			t.Fatal(err)
-		}
+	if err := svc.Remove(ctx, jobID); !errors.Is(err, purger.err) {
+		t.Errorf("error = %v, want the failed purge", err)
+	}
+	purger.err = nil
+	if err := svc.Remove(ctx, jobID); err != nil {
+		t.Fatal(err)
 	}
 	if len(purger.slugs) != 1 || purger.slugs[0] != "engineer-acme-abcd5678" {
 		t.Errorf("purged %v, want the slug once", purger.slugs)

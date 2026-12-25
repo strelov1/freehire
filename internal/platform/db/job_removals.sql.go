@@ -9,7 +9,7 @@ import (
 	"context"
 )
 
-const removeJob = `-- name: RemoveJob :many
+const removeJob = `-- name: RemoveJob :one
 WITH removed AS (
     UPDATE jobs
     SET closed_at     = COALESCE(closed_at, now()),
@@ -17,36 +17,23 @@ WITH removed AS (
         updated_at    = now()
     WHERE jobs.id = $1
       AND jobs.closed_reason <> 'employer_deleted'
-    RETURNING jobs.id, jobs.public_slug
+    RETURNING jobs.id
 ), queued AS (
     INSERT INTO search_delete_outbox (job_id)
     SELECT id FROM removed
     ON CONFLICT (job_id) DO NOTHING
 )
-SELECT public_slug::text FROM removed
+SELECT jobs.public_slug FROM jobs WHERE jobs.id = $1
 `
 
 // Hides one posting for good the way RemoveJobPaid does, with no payment behind it: a moderator
-// found it is a scam (internal/engage/report). Returns the slug of the posting this call hid,
-// nothing for one that was already gone.
-func (q *Queries) RemoveJob(ctx context.Context, id int64) ([]string, error) {
-	rows, err := q.db.Query(ctx, removeJob, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var public_slug string
-		if err := rows.Scan(&public_slug); err != nil {
-			return nil, err
-		}
-		items = append(items, public_slug)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+// found it is a scam (internal/engage/report). Returns the posting's slug, also when it was
+// already gone, so that repeating the call retries an edge purge that failed.
+func (q *Queries) RemoveJob(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRow(ctx, removeJob, id)
+	var public_slug string
+	err := row.Scan(&public_slug)
+	return public_slug, err
 }
 
 const removeJobPaid = `-- name: RemoveJobPaid :many
