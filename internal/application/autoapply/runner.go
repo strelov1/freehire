@@ -91,6 +91,9 @@ const (
 // about an hour and a half; bounded so a closed posting is eventually reported as given up.
 const captchaMaxAttempts = 20
 
+// finalWriteTimeout bounds each write finalWriteContext lets outlive the run.
+const finalWriteTimeout = 10 * time.Second
+
 // SidecarResult is what the sidecar returned for one attempt.
 type SidecarResult struct {
 	Status SubmitStatus
@@ -315,12 +318,23 @@ func (rn *run) withdraw(ctx context.Context, c Claimed, reason string) outbox.Ou
 	return outbox.Discarded
 }
 
+// finalWriteContext is what the write that ends an attempt after a possible submission runs on:
+// ctx without its cancellation. A stop signal cancels the run while the sidecar's submission may
+// already be with the employer, and a row that write leaves claimable is submitted again by the
+// next run. Every other write stays on the run's context: losing one costs a lease and another
+// sidecar call, never a second application.
+func finalWriteContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), finalWriteTimeout)
+}
+
 // recordApplied handles the outcome that must never take the ordinary retry path: the
 // sidecar already submitted for real, so a failed local record is not a transient error.
 // Fail() would re-arm the row and the sidecar would submit a second time; forcing an
 // immediate dead-letter (maxAttempts=1) surfaces it for a human instead.
 func (rn *run) recordApplied(ctx context.Context, c Claimed) outbox.Outcome {
-	err := rn.store.Submit(ctx, c)
+	writeCtx, cancel := finalWriteContext(ctx)
+	defer cancel()
+	err := rn.store.Submit(writeCtx, c)
 	if err == nil {
 		return outbox.Succeeded
 	}
@@ -332,7 +346,9 @@ func (rn *run) recordApplied(ctx context.Context, c Claimed) outbox.Outcome {
 // shared ending where retrying risks a second real submission (a lost post-submit record, an
 // unconfirmed submission). The row never becomes reclaimable; a human must look at it.
 func (rn *run) deadLetterImmediately(ctx context.Context, c Claimed, reason string) outbox.Outcome {
-	if failErr := rn.store.DeadLetterUncertain(ctx, c.QueueID, reason); failErr != nil {
+	writeCtx, cancel := finalWriteContext(ctx)
+	defer cancel()
+	if failErr := rn.store.DeadLetterUncertain(writeCtx, c.QueueID, reason); failErr != nil {
 		// The write that should have made this row terminal failed: it stays claimed, its lease
 		// runs out, and a later run could reclaim it as an ordinary attempt, reopening the
 		// double-submit risk. CRITICAL because retrying cannot fix it; only a person can block the

@@ -161,3 +161,40 @@ func TestGetJob_AutoApplyStatusOverlay_FailedEntry(t *testing.T) {
 		t.Fatalf("auto_apply_queue rows = %d, want 1 (no second row)", count)
 	}
 }
+
+// An attempt can also stop before the review: no tailored CV (tailor_failed_at) or no answer
+// preview (preview_failed_at). Neither sets failed_at or blocked_at, so both read back as "queued"
+// for good, and starting again answered as if a run were under way.
+func TestGetJob_AutoApplyStatusOverlay_StoppedBeforeReview(t *testing.T) {
+	pool := startPostgres(t)
+	truncateAutoApplyEnqueueTables(t, pool)
+	iss := auth.NewIssuer("test-secret", time.Hour)
+	app, _ := newAutoApplyEnqueueApp(pool, iss, nil)
+	userID, cookie := autoApplyTailorUser(t, pool, iss, "stopped@example.test")
+	makePro(t, pool, userID)
+	insertBaseCV(t, pool, userID)
+
+	for slug, marker := range map[string]string{
+		"no-tailored-cv":    "tailor_failed_at",
+		"no-answer-preview": "preview_failed_at",
+	} {
+		t.Run(marker, func(t *testing.T) {
+			jobID := seedEnqueueJob(t, pool, "greenhouse", slug)
+			if _, err := pool.Exec(context.Background(),
+				"INSERT INTO auto_apply_queue (user_id, job_id, "+marker+") VALUES ($1, $2, now())", userID, jobID); err != nil {
+				t.Fatalf("seed stopped entry: %v", err)
+			}
+
+			resp := getJobRequest(t, app, slug, cookie)
+			defer resp.Body.Close()
+			if got := decodeAutoApplyStatus(t, resp); got == nil || *got != string(autoapply.EntryFailed) {
+				t.Errorf("status = %v, want %q", got, autoapply.EntryFailed)
+			}
+			repeat := enqueueRequest(t, app, slug, cookie)
+			defer repeat.Body.Close()
+			if repeat.StatusCode != fiber.StatusConflict {
+				t.Errorf("repeat enqueue status = %d, want 409", repeat.StatusCode)
+			}
+		})
+	}
+}
