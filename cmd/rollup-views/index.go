@@ -49,8 +49,8 @@ type countedJob struct{ id, n int64 }
 
 // pushViewCounts writes the current view_count of every job this run moved into a new
 // step, most viewed first, so the head of the "Most viewed" sort is right even when the
-// deadline cuts the push short. It reads the figure from jobs rather than adding the run's
-// deltas, so a rerun after a failed push writes the same values again. It returns how
+// deadline cuts the push short. It reads the figure from job_view_counts rather than adding the
+// run's deltas, so a rerun after a failed push writes the same values again. It returns how
 // many it wrote and how many it left for the deadline.
 func pushViewCounts(ctx context.Context, q *db.Queries, idx viewCountSetter, deltas map[int64]int64, deadline time.Time) (int, int, error) {
 	var crossed []countedJob
@@ -61,8 +61,8 @@ func pushViewCounts(ctx context.Context, q *db.Queries, idx viewCountSetter, del
 		}
 		for _, r := range rows {
 			n := int64(r.ViewCount)
-			if viewStep(n) != viewStep(n-deltas[r.ID]) {
-				crossed = append(crossed, countedJob{r.ID, n})
+			if viewStep(n) != viewStep(n-deltas[r.JobID]) {
+				crossed = append(crossed, countedJob{r.JobID, n})
 			}
 		}
 	}

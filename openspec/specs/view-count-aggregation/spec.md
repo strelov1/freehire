@@ -97,9 +97,10 @@ identity SHALL be `hash(client-IP + User-Agent)`, and the dedup key SHALL be
 For each processed file, the worker SHALL apply its per-`(day, slug)` uniques with
 an additive upsert into `job_daily_views(day, job_id, uniques)`
 (`ON CONFLICT (day, job_id) DO UPDATE SET uniques = uniques + EXCLUDED.uniques`) and
-add the same per-`(day, job)` delta to `jobs.view_count`, in a single batched
-statement. Slugs that do not resolve to a job SHALL be ignored. Additivity ensures
-a day whose lines span two files sums correctly across both.
+add the same per-`(day, job)` delta to the job's total in `job_view_counts`, all in one
+transaction with the file's processed mark. It SHALL NOT write the `jobs` table. Slugs
+that do not resolve to a job SHALL be ignored. Additivity ensures a day whose lines span
+two files sums correctly across both.
 
 #### Scenario: Counter reflects a processed file
 
@@ -114,6 +115,12 @@ a day whose lines span two files sums correctly across both.
 - **THEN** the `job_daily_views` row for `(day, job)` holds the sum of both files'
   contributions
 
+#### Scenario: A failed apply leaves nothing behind
+
+- **WHEN** the worker fails while applying a file
+- **THEN** neither the daily rows nor the totals hold any of it, and the file is not marked
+- **AND** the next run applies it whole
+
 #### Scenario: Unknown slug is ignored
 
 - **WHEN** a counted line references a slug that matches no job
@@ -125,9 +132,10 @@ The worker SHALL record each fully processed file in a `processed_view_logs` mar
 table keyed by a signature of the file's decompressed content, and SHALL skip any
 file whose signature is already marked. The signature SHALL be stable across
 logrotate's rename and gzip, so the same content is recognized whether stored
-uncompressed or gzipped. It SHALL only process rotated files, never the live
-`access.log`. Re-running the worker or the backfill SHALL NOT reprocess an
-already-marked file.
+uncompressed or gzipped. It SHALL only process files carrying logrotate's number, never
+the live `access.log` or a copy kept beside it. A run SHALL process every unmarked file
+newer than the newest marked one, oldest first. Re-running the worker or the backfill
+SHALL NOT reprocess an already-marked file.
 
 #### Scenario: Already-processed file is skipped
 
@@ -141,10 +149,10 @@ already-marked file.
   the same content gzipped (a new inode, same bytes)
 - **THEN** the content signature matches and the file is not reprocessed
 
-#### Scenario: A file is marked processed after its update commits
+#### Scenario: A missed run loses no day
 
-- **WHEN** the worker finishes applying a file's counts
-- **THEN** that file's `(device, inode)` is recorded in `processed_view_logs`
+- **WHEN** a run did not happen and its file has since been renamed and gzipped
+- **THEN** the next run applies that file, and then the newest one
 
 #### Scenario: The live log is not processed
 
@@ -155,8 +163,8 @@ already-marked file.
 ### Requirement: One-shot backfill from historical logs
 
 The worker SHALL provide a backfill mode that processes all retained rotated
-(possibly gzipped) access-log files, seeding `job_daily_views` and
-`jobs.view_count`. Backfill SHALL share the per-file idempotency so it composes with
+(possibly gzipped) access-log files, seeding `job_daily_views` and the jobs' totals.
+Backfill SHALL share the per-file idempotency so it composes with
 ongoing daily runs and can run on the current numeric-suffix logs before any ops
 format change.
 
