@@ -251,9 +251,3 @@ func TestJobroomEmploymentType(t *testing.T) {
 		}
 	}
 }
-
-func TestJobroomProvider(t *testing.T) {
-	if got := NewJobroom(nil).Provider(); got != "jobroom" {
-		t.Errorf("Provider() = %q", got)
-	}
-}

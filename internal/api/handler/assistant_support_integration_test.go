@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -27,6 +28,7 @@ import (
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/engage/emailnotify"
 	"github.com/strelov1/freehire/internal/identity/auth"
+	"github.com/strelov1/freehire/internal/identity/billing"
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -367,6 +369,85 @@ func TestMyAccountReturnsOnlyTheCallersOwnData(t *testing.T) {
 		if strings.Contains(out, leak) {
 			t.Errorf("the output carries %q: %s", leak, out)
 		}
+	}
+}
+
+// TestMyAccountReportsWhatTheCallerPays: a subscriber on a price no longer sold asked what a
+// charge was, and support answered that it matched no plan, because it knew today's prices only.
+func TestMyAccountReportsWhatTheCallerPays(t *testing.T) {
+	pool := startPostgres(t)
+	ctx := context.Background()
+	iss := auth.NewIssuer("test-secret", time.Hour)
+	_, h := supportApp(t, pool, iss, &gateCountingModel{}, plan.DefaultConfig().Enforcing(), nil)
+	payer, _ := assistantUser(t, pool, iss, "own-price-payer@example.test", false)
+	other, _ := assistantUser(t, pool, iss, "own-price-other@example.test", false)
+	for id, customer := range map[int64]string{payer: "cus_payer", other: "cus_other"} {
+		if _, err := pool.Exec(ctx, `UPDATE users SET stripe_customer_id = $2 WHERE id = $1`, id, customer); err != nil {
+			t.Fatalf("bind customer: %v", err)
+		}
+	}
+	never, _ := assistantUser(t, pool, iss, "own-price-never@example.test", false)
+
+	var down, cancelled atomic.Bool
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/prices/price_month":
+			_, _ = io.WriteString(w, `{"id":"price_month","unit_amount":900,"currency":"usd","recurring":{"interval":"month"}}`)
+		case r.URL.Path == "/prices/price_old_week":
+			_, _ = io.WriteString(w, `{"id":"price_old_week","unit_amount":300,"currency":"usd","active":false,"recurring":{"interval":"week"}}`)
+		case down.Load():
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case r.URL.Query().Get("customer") == "cus_payer":
+			ends := ""
+			if cancelled.Load() {
+				ends = `"cancel_at":4102444800,"canceled_at":1797465600,`
+			}
+			_, _ = io.WriteString(w, `{"data":[{"status":"active","currency":"usd",`+ends+`"items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_old_week"}}]}}]}`)
+		default:
+			_, _ = io.WriteString(w, `{"data":[]}`)
+		}
+	}))
+	defer stub.Close()
+	cfg := enabledBillingConfig()
+	cfg.Prices = []string{"price_month", "price_old_week"}
+	h.support.billing = billing.NewWithBase(cfg, db.New(pool), stub.URL)
+
+	read := func(user int64) accountSummary {
+		t.Helper()
+		got, err := h.myAccountTool().Run(ctx, user, nil)
+		if err != nil {
+			t.Fatalf("my_account: %v", err)
+		}
+		return got.(accountSummary)
+	}
+
+	got := read(payer)
+	if today := time.Now().UTC().Format("2006-01-02"); got.Today != today {
+		t.Errorf("today = %q, want %q", got.Today, today)
+	}
+	if want := []accountPrice{{Plan: "pro", Amount: "3.00 USD", Interval: "week"}}; !slices.Equal(got.OwnPrices, want) {
+		t.Errorf("own prices = %+v, want %+v", got.OwnPrices, want)
+	}
+	if want := []accountPrice{{Plan: "pro", Amount: "9.00 USD", Interval: "month"}}; !slices.Equal(got.Prices, want) {
+		t.Errorf("current prices = %+v, want %+v", got.Prices, want)
+	}
+	for name, user := range map[string]int64{"another customer": other, "an account that never paid": never} {
+		if got := read(user); len(got.OwnPrices) != 0 {
+			t.Errorf("%s is told it pays %+v", name, got.OwnPrices)
+		}
+	}
+
+	// A cancelled plan runs to the end of its period, and must not read as one still charged.
+	cancelled.Store(true)
+	want := []accountPrice{{Plan: "pro", Amount: "3.00 USD", Interval: "week", CancelledOn: "2026-12-17"}}
+	if got := read(payer); !slices.Equal(got.OwnPrices, want) {
+		t.Errorf("own prices after cancelling = %+v, want %+v", got.OwnPrices, want)
+	}
+
+	// The rest of the account does not depend on the provider answering.
+	down.Store(true)
+	if got := read(payer); len(got.OwnPrices) != 0 || got.Plan == "" {
+		t.Errorf("with the provider down: own prices %+v, plan %q", got.OwnPrices, got.Plan)
 	}
 }
 

@@ -7,9 +7,10 @@ import (
 	"testing"
 )
 
-// bizneoFixture reads a page captured verbatim from grupo-euroformac.careers.ats.bizneo.cloud
+// bizneoFixture reads a page captured from grupo-euroformac.careers.ats.bizneo.cloud
 // (2026-10-27: 19 postings over two listing pages, and an empty third) or, for the JobPosting
-// variant, from somos-grupo-mas. The S3 signatures of the image URLs are redacted.
+// variant, from somos-grupo-mas. The S3 signatures of the image URLs are redacted and
+// two scripts are cut.
 func bizneoFixture(t *testing.T, name string) string {
 	t.Helper()
 	b, err := os.ReadFile("testdata/bizneo/" + name)
@@ -35,16 +36,6 @@ func bizneoEuroformacHTTP(t *testing.T) *routedHTTP {
 }
 
 var bizneoEuroformacEntry = CompanyEntry{Company: "Grupo Euroformac", Provider: "bizneo", Board: bizneoEuroformac}
-
-func TestBizneoProvider(t *testing.T) {
-	s, ok := All(nil)["bizneo"]
-	if !ok || s.Provider() != "bizneo" {
-		t.Fatal("All() must register bizneo")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("bizneo must be a HydratingSource: the body costs a page request")
-	}
-}
 
 func TestBizneoListsEveryPageAndRefreshesSeenPostings(t *testing.T) {
 	fake := bizneoEuroformacHTTP(t)

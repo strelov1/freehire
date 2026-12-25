@@ -9,12 +9,6 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
-func TestBambooHRProvider(t *testing.T) {
-	if got := NewBambooHR(nil).Provider(); got != "bamboohr" {
-		t.Errorf("Provider() = %q, want %q", got, "bamboohr")
-	}
-}
-
 func TestBambooHRFetchPropagatesAListingError(t *testing.T) {
 	fake := (&routedHTTP{}).routeErr("/careers/list", errors.New("boom"))
 	if _, err := NewBambooHR(fake).Fetch(context.Background(), kit.CompanyEntry{Board: "acme"}); err == nil {

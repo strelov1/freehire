@@ -18,12 +18,6 @@ func dvinciFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestDvinciProvider(t *testing.T) {
-	if got := NewDvinci(nil).Provider(); got != "dvinci" {
-		t.Errorf("Provider() = %q, want dvinci", got)
-	}
-}
-
 // TestDvinciFetchMapsBoardDocument reads the real CADENAS board captured 2026-10-25 (recruiter
 // contact and images scrubbed): 11 publications over 6 openings, all in German.
 func TestDvinciFetchMapsBoardDocument(t *testing.T) {

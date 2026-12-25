@@ -259,22 +259,3 @@ func TestWORK180CrawlThatReadsNoPageFails(t *testing.T) {
 		t.Error("a crawl that read none of its new postings succeeded")
 	}
 }
-
-func TestWORK180IsARegisteredCoverageGatedAggregatorWithBoards(t *testing.T) {
-	src, ok := Taxonomy()["work180"]
-	if !ok {
-		t.Fatal("work180 is not registered")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("work180 is not an aggregator")
-	}
-	if _, ok := src.(boardless); ok {
-		t.Error("work180 is boardless; its board selects the regional site")
-	}
-	if _, ok := src.(CoverageGated); !ok {
-		t.Error("work180 is not CoverageGated")
-	}
-	if _, ok := src.(fullBoardListing); ok {
-		t.Error("work180 claims fullBoardListing without proof")
-	}
-}

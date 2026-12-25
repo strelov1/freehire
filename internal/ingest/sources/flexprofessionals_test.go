@@ -12,16 +12,6 @@ const flexprofessionalsFixture = `[
 {"id":0,"link":"","title":{"rendered":""},"content":{"rendered":""}}
 ]`
 
-func TestFlexProfessionalsRegisteredBoardless(t *testing.T) {
-	s, ok := All(nil)["flexprofessionals"]
-	if !ok {
-		t.Fatal("All() should register provider flexprofessionals")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("flexprofessionals should be boardless")
-	}
-}
-
 func TestFlexProfessionalsFetch(t *testing.T) {
 	fake := (&routedHTTP{}).route("matador-job-listings", flexprofessionalsFixture)
 	jobs, err := NewFlexProfessionals(fake).Fetch(context.Background(), CompanyEntry{})

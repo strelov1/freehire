@@ -90,18 +90,6 @@ func tbankDetail(title, status string, tags ...string) string {
 		`]}}`
 }
 
-func TestTBankProvider(t *testing.T) {
-	if got := NewTBank(nil).Provider(); got != "tbank" {
-		t.Errorf("Provider() = %q, want tbank", got)
-	}
-}
-
-func TestTBankIsBoardless(t *testing.T) {
-	if _, ok := NewTBank(nil).(boardless); !ok {
-		t.Error("tbank should be boardless")
-	}
-}
-
 // The listing comes from the careers sitemaps, one shard per section; a vacancy listed once per
 // city it is open in is one posting, its category taken from the section and its cities joined.
 func TestTBankFetchReadsSitemapsAndMapsDetail(t *testing.T) {

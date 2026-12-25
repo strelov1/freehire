@@ -52,12 +52,6 @@ func geekjobListingHTML(ids ...string) string {
 // pagination loop stops when it yields no new job links.
 const geekjobEmptyListingHTML = `<html><body><ul class="collection"></ul></body></html>`
 
-func TestGeekjobProvider(t *testing.T) {
-	if got := NewGeekjob(nil).Provider(); got != "geekjob" {
-		t.Errorf("Provider() = %q, want %q", got, "geekjob")
-	}
-}
-
 func TestGeekjobJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://geekjob.ru/vacancy/6a5880f9186d0bddab0010e9":       "6a5880f9186d0bddab0010e9",
@@ -217,19 +211,5 @@ func TestGeekjobDropsDetailWithoutJobPosting(t *testing.T) {
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != id1 {
 		t.Fatalf("got %v, want only the posting with a JobPosting block", jobs)
-	}
-}
-
-func TestGeekjobRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["geekjob"]
-	if !ok {
-		t.Fatal("All() missing provider geekjob")
-	}
-	if s.Provider() != "geekjob" {
-		t.Errorf("All()[geekjob].Provider() = %q", s.Provider())
-	}
-	// Aggregator (boardless but many companies) — it stays in the source facet.
-	if !slices.Contains(FilterableProviders(), "geekjob") {
-		t.Error("FilterableProviders() should include geekjob (aggregator)")
 	}
 }

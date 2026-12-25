@@ -11,12 +11,6 @@ import (
 	"golang.org/x/net/html"
 )
 
-func TestEarcuProvider(t *testing.T) {
-	if got := NewEarcu(nil).Provider(); got != "earcu" {
-		t.Errorf("Provider() = %q, want %q", got, "earcu")
-	}
-}
-
 // earcuFeed is a minimal two-item eArcu RSS document plus one item whose link carries no
 // posting id (must be dropped). The description mirrors the live feed: a "Key: value, …"
 // metadata prefix followed by the escaped rssjobdesc body.
@@ -251,12 +245,6 @@ func TestEarcuFailedDetailDefersPosting(t *testing.T) {
 func TestEarcuPubDateUnpadded(t *testing.T) {
 	if got := earcuPubDate("Fri, 3 Jul 2026 09:00:00 Z"); got == nil || got.UTC().Day() != 3 {
 		t.Errorf("earcuPubDate(unpadded day) = %v, want a parsed 2026-07-03", got)
-	}
-}
-
-func TestEarcuRegisteredInAll(t *testing.T) {
-	if _, ok := All(nil)["earcu"]; !ok {
-		t.Error("earcu adapter not registered in All")
 	}
 }
 

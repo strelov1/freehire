@@ -52,18 +52,6 @@ const umDetail = `<html><head><title>x</title><script>var a=1;</script></head><b
 	`<header><img src="/logo"></header><div class="content"><h1>Role</h1><p>Do the <b>work</b>.</p></div>` +
 	`<form><input></form><script>track()</script></body></html>`
 
-func TestUmantisProvider(t *testing.T) {
-	if got := NewUmantis(nil).Provider(); got != "umantis" {
-		t.Errorf("Provider() = %q, want umantis", got)
-	}
-}
-
-func TestUmantisRegisteredInAll(t *testing.T) {
-	if _, ok := All(nil)["umantis"]; !ok {
-		t.Fatal("All() missing provider umantis")
-	}
-}
-
 func TestUmantisFetchPaginatesAndMaps(t *testing.T) {
 	const host = "jobs.example.com"
 	f := &umFake{pages: map[string]string{

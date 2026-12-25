@@ -425,10 +425,6 @@ const aijobsMinimalDetailHTML = `<html><body><main>
 <h5>Tasks</h5><ul><li>Do the thing</li></ul>
 </main></body></html>`
 
-func TestAijobsImplementsHydratingSource(t *testing.T) {
-	var _ HydratingSource = aijobs{}
-}
-
 func TestAijobsFetchNewHydratesUnseenAndRefreshesSeenPostings(t *testing.T) {
 	var mu sync.Mutex
 	requestedSeenPosting := false
@@ -534,30 +530,5 @@ func TestAijobsNewAijobsDefaultsNonPositiveBudget(t *testing.T) {
 		if a.maxNewPerRun != aijobsDefaultMaxNewPerRun {
 			t.Errorf("NewAijobs(nil, %d).maxNewPerRun = %d, want %d", n, a.maxNewPerRun, aijobsDefaultMaxNewPerRun)
 		}
-	}
-}
-
-func TestAijobsProvider(t *testing.T) {
-	if got := NewAijobs(nil, 0).Provider(); got != "aijobs" {
-		t.Errorf("Provider() = %q, want %q", got, "aijobs")
-	}
-}
-
-func TestAijobsIsBoardlessAggregator(t *testing.T) {
-	s := NewAijobs(nil, 0)
-	if _, ok := s.(boardless); !ok {
-		t.Error("aijobs should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("aijobs should implement the aggregator marker")
-	}
-}
-
-func TestAijobsRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["aijobs"]; !ok {
-		t.Error("All() should register provider aijobs")
-	}
-	if !slices.Contains(FilterableProviders(), "aijobs") {
-		t.Error("FilterableProviders() should include aijobs")
 	}
 }

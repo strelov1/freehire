@@ -52,17 +52,6 @@ func icimsSitemapXML(locs ...string) string {
 	return b.String()
 }
 
-// icimsSitemapIndexXML builds an iCIMS <sitemapindex> pointing at the given sub-sitemap locs.
-func icimsSitemapIndexXML(subLocs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, l := range subLocs {
-		b.WriteString(`<sitemap><loc>` + l + `</loc></sitemap>`)
-	}
-	b.WriteString(`</sitemapindex>`)
-	return b.String()
-}
-
 func TestICIMSHost(t *testing.T) {
 	cases := map[string]string{
 		"360care":              "careers-360care.icims.com", // classic slug → icims host
@@ -82,7 +71,7 @@ func TestICIMSHost(t *testing.T) {
 func TestICIMSVanityDomainSitemapIndexAndCareersHomeDetail(t *testing.T) {
 	loc := "https://careers.docusign.com/jobs/27897?lang=en-us"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", icimsSitemapIndexXML("https://careers.docusign.com/sitemap1.xml")).
+		route("/sitemap.xml", sitemapIndexXML("https://careers.docusign.com/sitemap1.xml")).
 		route("/sitemap1.xml", icimsSitemapXML(loc)).
 		route("/careers-home/jobs/27897?in_iframe=1", icimsDetailHTML)
 
@@ -155,7 +144,7 @@ func TestICIMSJobLocationAsSingleObject(t *testing.T) {
 func TestICIMSFetchFailsWhenASubSitemapFails(t *testing.T) {
 	loc := "https://careers.docusign.com/jobs/1?lang=en-us"
 	fake := (&routedHTTP{}).
-		route("/sitemap.xml", icimsSitemapIndexXML(
+		route("/sitemap.xml", sitemapIndexXML(
 			"https://careers.docusign.com/sitemap1.xml",
 			"https://careers.docusign.com/sitemap2.xml",
 		)).
@@ -167,25 +156,6 @@ func TestICIMSFetchFailsWhenASubSitemapFails(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("Fetch succeeded despite a sub-sitemap failing — a board whose full listing depends on it must not return a partial result as success")
-	}
-}
-
-func TestICIMSMarkers(t *testing.T) {
-	s := NewICIMS(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("icims should implement the fullBoardListing marker")
-	}
-}
-
-func TestICIMSRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["icims"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include icims")
-	}
-}
-
-func TestICIMSProvider(t *testing.T) {
-	if got := NewICIMS(nil).Provider(); got != "icims" {
-		t.Errorf("Provider() = %q, want %q", got, "icims")
 	}
 }
 

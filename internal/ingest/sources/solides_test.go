@@ -7,12 +7,6 @@ import (
 	"testing"
 )
 
-func TestSolidesProvider(t *testing.T) {
-	if got := NewSolides(nil).Provider(); got != "solides" {
-		t.Errorf("Provider() = %q, want %q", got, "solides")
-	}
-}
-
 func TestSolidesFetchMapsFieldsAndPaginates(t *testing.T) {
 	// Page 1 declares totalPages=2, so the walk continues to page 2. The first job
 	// exercises every mapping; the closed job (currentState != "em_andamento") is

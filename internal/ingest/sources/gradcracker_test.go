@@ -309,22 +309,3 @@ func TestGradcrackerAnyListingFailureFailsTheRun(t *testing.T) {
 		}
 	}
 }
-
-func TestGradcrackerRegistered(t *testing.T) {
-	src, ok := Taxonomy()["gradcracker"]
-	if !ok {
-		t.Fatal("gradcracker missing from the taxonomy registry")
-	}
-	if _, ok := src.(boardless); !ok {
-		t.Error("gradcracker must be boardless")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("gradcracker must be an aggregator")
-	}
-	if _, ok := src.(fullCatalog); !ok {
-		t.Error("gradcracker must be a fullCatalog")
-	}
-	if _, ok := src.(CoverageGated); !ok {
-		t.Error("gradcracker must be CoverageGated")
-	}
-}

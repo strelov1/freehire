@@ -4,7 +4,7 @@
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
   import { isAuthenticated } from '#lib/auth.svelte.js';
-  import { markUndismissed } from '#lib/dismissedJobs.svelte.js';
+  import { unhideJob } from '#lib/dismissedJobs.svelte.js';
   import { Paginator } from '#lib/paginated.svelte.js';
   import JobRow from './JobRow.svelte';
   import { LoadMore } from '#lib/ui/index.js';
@@ -25,15 +25,13 @@
   // Guards against a double-click firing two un-hide requests for the same job.
   let unhiding = $state('');
 
-  // Un-hide: clear the dismissed mark, drop the row from this list, and update the
-  // shared set so the job reappears in the feed. Optimistic — a failed request still
-  // leaves the job usable (the mark simply stays until a later retry).
+  // Un-hide: clear the dismissed mark, so the job reappears in the feed, and drop the row
+  // from this list. A failed request leaves both as they were, until a later retry.
   async function unhide(slug: string) {
     if (unhiding) return;
     unhiding = slug;
     try {
-      await api.undismissJob(slug);
-      markUndismissed(slug);
+      await unhideJob(slug);
       page.items = page.items.filter((it) => it.job?.public_slug !== slug);
     } finally {
       unhiding = '';

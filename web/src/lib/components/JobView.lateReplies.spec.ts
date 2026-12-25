@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import type { Job, UserJob } from '#lib/types.js';
 import { resetUserStores } from '#lib/userResource.svelte.js';
 import { isSaved } from '#lib/savedJobs.svelte.js';
+import { isDismissed } from '#lib/dismissedJobs.svelte.js';
 import JobView from './JobView.svelte';
 
 // The late-reply cases of JobView, apart from JobView.spec.ts for the file size limit.
@@ -17,9 +18,22 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => true, currentUser: () => ({ id: 7 }) }));
 vi.mock('#lib/analytics.js', () => ({ track() {} }));
 
-const { saveJob, unsaveJob, autoApplyJob, getJob, myPlan, recordJobView } = vi.hoisted(() => ({
+const {
+  saveJob,
+  unsaveJob,
+  dismissJob,
+  undismissJob,
+  listDismissedSlugs,
+  autoApplyJob,
+  getJob,
+  myPlan,
+  recordJobView,
+} = vi.hoisted(() => ({
   saveJob: vi.fn(),
   unsaveJob: vi.fn(),
+  dismissJob: vi.fn(),
+  undismissJob: vi.fn(),
+  listDismissedSlugs: vi.fn(),
   autoApplyJob: vi.fn(),
   getJob: vi.fn(),
   myPlan: vi.fn(),
@@ -31,6 +45,9 @@ vi.mock('#lib/api.js', () => ({
   api: {
     saveJob,
     unsaveJob,
+    dismissJob,
+    undismissJob,
+    listDismissedSlugs,
     autoApplyJob,
     getJob,
     myPlan,
@@ -84,6 +101,9 @@ beforeEach(() => {
   resetUserStores();
   saveJob.mockReset();
   unsaveJob.mockReset();
+  dismissJob.mockReset();
+  undismissJob.mockReset();
+  listDismissedSlugs.mockReset().mockResolvedValue([]);
   autoApplyJob.mockReset();
   getJob.mockReset();
   myPlan.mockReset().mockResolvedValue(null);
@@ -195,6 +215,125 @@ describe('per-job replies that land late', () => {
     await land(first, interaction());
     await land(again, savedReply);
 
+    expect(boardButtons()).not.toHaveLength(0);
+  });
+
+  const hiddenReply = interaction({ dismissed_at: '2026-10-31T12:00:00Z' });
+  const hideButtons = () => screen.queryAllByRole('button', { name: 'Hide this job' });
+  const undoHide = () => screen.queryByRole('button', { name: 'Undo hide' });
+
+  async function clickHide() {
+    const [hide] = hideButtons();
+    if (!hide) throw new Error('Missing hide button');
+    await fireEvent.click(hide);
+  }
+
+  const clickUndo = async () => fireEvent.click(await screen.findByRole('button', { name: 'Undo hide' }));
+
+  it('hides a job and takes it back on the same page', async () => {
+    dismissJob.mockResolvedValue(hiddenReply);
+    undismissJob.mockResolvedValue(interaction());
+    render(JobView, { job });
+    await clickHide();
+    expect(await screen.findByText('Job hidden')).not.toBeNull();
+    expect(dismissJob).toHaveBeenCalledExactlyOnceWith('acme-job');
+    expect(hideButtons()).toHaveLength(0);
+    expect(isDismissed('acme-job')).toBe(true);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Undo hide' }));
+    await waitFor(() => expect(screen.queryByText('Job hidden')).toBeNull());
+    expect(undismissJob).toHaveBeenCalledExactlyOnceWith('acme-job');
+    expect(hideButtons()).not.toHaveLength(0);
+    expect(isDismissed('acme-job')).toBe(false);
+  });
+
+  it('says that a job hidden earlier is hidden', async () => {
+    recordJobView.mockResolvedValue(hiddenReply);
+    render(JobView, { job });
+
+    expect(await screen.findByText('Job hidden')).not.toBeNull();
+    expect(hideButtons()).toHaveLength(0);
+  });
+
+  it('leaves the job as it was when hiding fails, and hides it on the next try', async () => {
+    const reply = Promise.withResolvers<UserJob>();
+    dismissJob.mockReturnValueOnce(reply.promise).mockResolvedValueOnce(hiddenReply);
+    render(JobView, { job });
+    await clickHide();
+    expect(undoHide()).not.toBeNull();
+    reply.reject(new Error('boom'));
+
+    await waitFor(() => expect(undoHide()).toBeNull());
+    expect(isDismissed('acme-job')).toBe(false);
+
+    await clickHide();
+    expect(await screen.findByText('Job hidden')).not.toBeNull();
+  });
+
+  it('keeps a hide reply for the previous job off the next one', async () => {
+    const reply = Promise.withResolvers<UserJob>();
+    dismissJob.mockReturnValue(reply.promise);
+    const view = render(JobView, { job });
+    await clickHide();
+    await view.rerender({ job: globex });
+    await land(reply, hiddenReply);
+
+    // The feed's set is keyed by slug, so the job that was hidden still leaves the feed.
+    await waitFor(() => expect(isDismissed('acme-job')).toBe(true));
+    expect(isDismissed('globex-job')).toBe(false);
+    expect(screen.queryByText('Job hidden')).toBeNull();
+    expect(hideButtons()).not.toHaveLength(0);
+  });
+
+  it('shows a hide still on its way on the page opened anew, and sends the undo after it', async () => {
+    const reply = Promise.withResolvers<UserJob>();
+    dismissJob.mockReturnValue(reply.promise);
+    undismissJob.mockResolvedValue(interaction());
+    recordJobView.mockResolvedValue(interaction());
+    const view = render(JobView, { job });
+    await clickHide();
+    view.unmount();
+    render(JobView, { job });
+    await waitFor(() => expect(recordJobView).toHaveBeenCalledTimes(2));
+    await tick();
+    await clickUndo();
+    expect(undoHide()).toBeNull();
+    expect(undismissJob).not.toHaveBeenCalled();
+
+    await land(reply, hiddenReply);
+    await waitFor(() => expect(undismissJob).toHaveBeenCalledExactlyOnceWith('acme-job'));
+    expect(undoHide()).toBeNull();
+    expect(isDismissed('acme-job')).toBe(false);
+  });
+
+  it('does not hide the job again on the second click of a double undo', async () => {
+    recordJobView.mockResolvedValue(hiddenReply);
+    undismissJob.mockResolvedValue(interaction());
+    render(JobView, { job });
+    const undo = await screen.findByRole('button', { name: 'Undo hide' });
+    await Promise.all([fireEvent.click(undo), fireEvent.click(undo)]);
+
+    await waitFor(() => expect(undismissJob).toHaveBeenCalledTimes(2));
+    expect(dismissJob).not.toHaveBeenCalled();
+    expect(undoHide()).toBeNull();
+  });
+
+  // Each reply is the record as its own action left it, so neither one carries the other's mark.
+  it.each([
+    ['save', 'hide'],
+    ['hide', 'save'],
+  ] as const)('keeps both marks when a %s is answered before a %s', async (first, second) => {
+    const replies = { save: Promise.withResolvers<UserJob>(), hide: Promise.withResolvers<UserJob>() };
+    const records = { save: savedReply, hide: hiddenReply };
+    saveJob.mockReturnValue(replies.save.promise);
+    dismissJob.mockReturnValue(replies.hide.promise);
+    render(JobView, { job });
+    await clickSave();
+    await clickHide();
+    await land(replies[first], records[first]);
+    await land(replies[second], records[second]);
+
+    await waitFor(() => expect(undoHide()).not.toBeNull());
     expect(boardButtons()).not.toHaveLength(0);
   });
 

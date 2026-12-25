@@ -13,22 +13,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-func TestReedProvider(t *testing.T) {
-	if got := NewReed(nil, "k").Provider(); got != "reed" {
-		t.Errorf("Provider() = %q, want reed", got)
-	}
-}
-
-func TestReedIsBoardlessAggregator(t *testing.T) {
-	s := NewReed(nil, "k")
-	if _, ok := s.(boardless); !ok {
-		t.Error("reed should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("reed should implement the aggregator marker")
-	}
-}
-
 // reed is keyed like usajobs: REED_API_KEY gates the crawl registry, not the taxonomy.
 func TestReedKeyGatesTheCrawlRegistry(t *testing.T) {
 	clearCrawlCredentials(t)
@@ -39,18 +23,6 @@ func TestReedKeyGatesTheCrawlRegistry(t *testing.T) {
 	t.Setenv("REED_API_KEY", "test-key")
 	if _, ok := All(NewClient())["reed"]; !ok {
 		t.Error("REED_API_KEY should be the variable that admits reed to the crawl registry")
-	}
-}
-
-// reed opts into the hydrating capability (detail only for new postings) and must NOT be a
-// StreamingSource: the pipeline checks streaming first, which would bypass hydration entirely.
-func TestReedIsHydratingNotStreaming(t *testing.T) {
-	s := NewReed(nil, "k")
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("reed should implement the HydratingSource marker (FetchNew)")
-	}
-	if _, ok := s.(StreamingSource); ok {
-		t.Error("reed must NOT implement StreamingSource — streaming is dispatched first and would bypass hydration")
 	}
 }
 

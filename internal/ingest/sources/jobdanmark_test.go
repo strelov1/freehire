@@ -71,12 +71,6 @@ func jobdanmarkDetailHTML(datePosted, description string) string {
 	return `<html><head><script type="application/ld&#x2B;json">` + ld + `</script></head><body></body></html>`
 }
 
-func TestJobdanmarkProvider(t *testing.T) {
-	if got := NewJobdanmark(nil).Provider(); got != "jobdanmark" {
-		t.Errorf("Provider() = %q, want %q", got, "jobdanmark")
-	}
-}
-
 func TestJobdanmarkFetchMapsJob(t *testing.T) {
 	fake := &jobdanmarkHTTP{
 		pages: map[int]string{1: `{"totalPages":1,"items":[

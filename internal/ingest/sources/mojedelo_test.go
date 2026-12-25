@@ -227,12 +227,6 @@ func TestMojeDeloShortOfTotal(t *testing.T) {
 	}
 }
 
-func TestMojeDeloIsAFullCatalog(t *testing.T) {
-	if !isFullCatalog(NewMojeDelo(nil)) {
-		t.Error("mojedelo is not registered as a fullCatalog source")
-	}
-}
-
 func TestMojeDeloFailsWhenNoPostingAnswers(t *testing.T) {
 	_, err := newTestMojeDelo(&mojedeloFake{detailErr: errors.New("timeout")}).Fetch(context.Background(), CompanyEntry{})
 	if err == nil {

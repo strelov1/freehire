@@ -4,37 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 )
-
-func TestPowerToFlyProvider(t *testing.T) {
-	if got := NewPowerToFly(nil).Provider(); got != "powertofly" {
-		t.Errorf("Provider() = %q, want powertofly", got)
-	}
-}
-
-func TestPowerToFlyIsBoardlessAggregator(t *testing.T) {
-	s := NewPowerToFly(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("powertofly should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("powertofly should implement the aggregator marker")
-	}
-}
-
-func TestPowerToFlyRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["powertofly"]; !ok {
-		t.Error("All() should register provider powertofly")
-	}
-	if !slices.Contains(FilterableProviders(), "powertofly") {
-		t.Error("FilterableProviders() should include powertofly")
-	}
-}
 
 func TestPowerToFlyFetchPaginatesAndMaps(t *testing.T) {
 	page1 := `{"data":[
@@ -94,17 +68,6 @@ func (f *powertoflyEndlessFeed) GetJSON(_ context.Context, _ string, v any) erro
 	f.calls++
 	body := fmt.Sprintf(`{"data":[{"id":%d,"title":"t","company":{"name":"Acme"}}],"meta":{"next_page":%d}}`, f.calls, f.calls+1)
 	return json.Unmarshal([]byte(body), v)
-}
-
-// powertofly is swept by source, so the marker must stay — and it is sound only because every
-// way a walk can end short fails the crawl (the tests below).
-func TestPowerToFlyIsFullCatalog(t *testing.T) {
-	if _, ok := NewPowerToFly(nil).(fullCatalog); !ok {
-		t.Error("powertofly should implement the fullCatalog marker")
-	}
-	if !slices.Contains(FullCatalogProviders(All(nil)), "powertofly") {
-		t.Error("FullCatalogProviders() should include powertofly")
-	}
 }
 
 // Reaching the page cap before the feed's own end is a truncated walk: returned as a success

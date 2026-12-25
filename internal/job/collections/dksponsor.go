@@ -8,11 +8,12 @@ import (
 )
 
 // dkSponsorURL is SIRI's list of companies certified for the Danish Fast-track
-// scheme, a single stable page like the IND register.
+// scheme, a single page like the IND register. In December 2026 it moved from the
+// Certified-companies page, which now only links one list per scheme, to its own sub-page.
 //
 // The list is narrower than "employers that sponsor": companies can also hire through the Pay
 // Limit or Positive List schemes uncertified, so the credential's copy names the scheme.
-const dkSponsorURL = "https://www.nyidanmark.dk/en-GB/Words-and-concepts/SIRI/Certified-companies"
+const dkSponsorURL = "https://www.nyidanmark.dk/en-GB/Words-and-concepts/SIRI/Certified-companies/The-Fast-track-Scheme%27s-certified-companies"
 
 // dkSponsorRow matches one row of the table: company name, then CVR number. The
 // table is pasted into a CMS, so cell markup varies row to row; only the two-cell shape is

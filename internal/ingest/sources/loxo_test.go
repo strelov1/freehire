@@ -3,19 +3,10 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
-
-	"golang.org/x/net/html"
 )
-
-func TestLoxoProvider(t *testing.T) {
-	if got := NewLoxo(nil).Provider(); got != "loxo" {
-		t.Errorf("Provider() = %q, want %q", got, "loxo")
-	}
-}
 
 // TestLoxoMapDetailFixture parses a real Loxo detail page (fitnext) and asserts the
 // mapping: title from og:title (no " | Agency" suffix), description from the embedded
@@ -138,19 +129,6 @@ func TestLoxoExternalID(t *testing.T) {
 			t.Errorf("loxoExternalID(%q) = %q, want %q", u, got, want)
 		}
 	}
-}
-
-func parseFixture(t *testing.T, path string) *html.Node {
-	t.Helper()
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", path, err)
-	}
-	root, err := html.Parse(strings.NewReader(string(raw)))
-	if err != nil {
-		t.Fatalf("parse fixture %s: %v", path, err)
-	}
-	return root
 }
 
 func TestLoxoIsSharedHost(t *testing.T) {

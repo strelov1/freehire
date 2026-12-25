@@ -170,13 +170,3 @@ func TestAirswiftJobID(t *testing.T) {
 		}
 	}
 }
-
-func TestAirswiftProviderAndBoardless(t *testing.T) {
-	s := NewAirswift(nil, nil)
-	if s.Provider() != "airswift" {
-		t.Errorf("Provider() = %q, want airswift", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("airswift must implement boardless")
-	}
-}

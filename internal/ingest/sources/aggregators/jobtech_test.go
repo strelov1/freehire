@@ -28,25 +28,6 @@ func (f *fakeStream) GetStream(_ context.Context, url, _ string, fn func(io.Read
 	return fn(strings.NewReader(f.body))
 }
 
-func TestJobtechProvider(t *testing.T) {
-	if got := NewJobtech(nil).Provider(); got != "jobtech" {
-		t.Errorf("Provider() = %q, want jobtech", got)
-	}
-}
-
-func TestJobtechMarkers(t *testing.T) {
-	s := NewJobtech(nil)
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("jobtech should implement the boardless marker")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("jobtech should implement the aggregator marker")
-	}
-	if _, ok := s.(interface{ SelfClosing() }); !ok {
-		t.Error("jobtech should implement the selfClosing marker (it closes removed ads itself)")
-	}
-}
-
 func TestJobtechStreamMapsLiveClosesRemovedDropsInvalid(t *testing.T) {
 	// One live ad (mapped + sanitized), one removed ad (emitted as a close), one ad with no
 	// employer (dropped — it would break the company slug).

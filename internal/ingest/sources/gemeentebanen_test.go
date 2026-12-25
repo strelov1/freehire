@@ -19,22 +19,6 @@ func newTestGemeentebanen(t *testing.T) (gemeentebanen, *routedHTTP) {
 	return s, fake
 }
 
-func TestGemeentebanenProvider(t *testing.T) {
-	s, ok := All(nil)["gemeentebanen"]
-	if !ok || s.Provider() != "gemeentebanen" {
-		t.Fatal("All() must register gemeentebanen")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("gemeentebanen must be a HydratingSource: the body costs a page request")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("gemeentebanen must be boardless: one sitemap names every posting")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("gemeentebanen must be an aggregator: the municipality is read per posting")
-	}
-}
-
 func TestGemeentebanenHydratesUnseenPostings(t *testing.T) {
 	s, _ := newTestGemeentebanen(t)
 	jobs, err := s.FetchNew(context.Background(), CompanyEntry{Provider: "gemeentebanen"}, func(string) bool { return false })

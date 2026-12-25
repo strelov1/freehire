@@ -406,18 +406,20 @@ func TestUpsertApplyFormQueuesSearch(t *testing.T) {
 			t.Fatalf("claim: %v, %v", claimed, err)
 		}
 		upsert(t, job, "second")
-		if err := q.DeleteSearchOutboxEntries(ctx, []int64{claimed[0].ID}); err != nil {
-			t.Fatal(err)
+		claimAgain := func() int {
+			t.Helper()
+			again, err := q.ClaimSearchOutboxBatch(ctx, ClaimSearchOutboxBatchParams{LeaseSeconds: 3600, BatchSize: 10})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return len(again)
 		}
-		if !searchOutboxHas(t, pool, job) {
-			t.Fatal("old claim deleted the changed form's pending update")
-		}
-		again, err := q.ClaimSearchOutboxBatch(ctx, ClaimSearchOutboxBatchParams{LeaseSeconds: 3600, BatchSize: 10})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(again) != 0 {
+		if claimAgain() != 0 {
 			t.Fatal("new generation must retain the in-flight write's lease")
+		}
+		completeSearchEntry(t, q, claimed[0].ID, job)
+		if claimAgain() != 1 {
+			t.Fatal("completing the old claim must leave the changed form's update free to claim")
 		}
 	})
 

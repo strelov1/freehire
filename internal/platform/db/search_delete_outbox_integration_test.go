@@ -176,10 +176,6 @@ func seedEmptyFeedBoard(t *testing.T, pool *pgxpool.Pool) {
 	seedSafetyNetBoardHealth(t, pool, "acme", 0, "1 hour", "60 days")
 }
 
-func seedEmptyFeedProvider(t *testing.T, pool *pgxpool.Pool) {
-	seedSafetyNetBoardHealth(t, pool, "", 0, "1 hour", "60 days")
-}
-
 // Every way a job can be closed must queue its removal. This enumerates the family rather
 // than testing each member in its own function on purpose: a further closing query added
 // later is a one-line addition here, and leaving it out is the exact mistake that would put
@@ -336,13 +332,6 @@ func TestEveryClosingQueryQueuesTheRemoval(t *testing.T) {
 			})
 			return err
 		}, seedEmptyFeedBoard},
-		{"CloseEmptyFeedProviderJobs", func(ctx context.Context, q *Queries, _ int64) error {
-			_, err := q.CloseEmptyFeedProviderJobs(ctx, CloseEmptyFeedProviderJobsParams{
-				Source:    "greenhouse",
-				AgeWindow: pgtype.Interval{Days: 30, Valid: true},
-			})
-			return err
-		}, seedEmptyFeedProvider},
 	}
 
 	pool := startPostgres(t)

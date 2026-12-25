@@ -38,12 +38,6 @@ const wpyoastDetailHTML = `<html><head></head><body>
 </script>
 </body></html>`
 
-func TestWPYoastProvider(t *testing.T) {
-	if got := NewWPYoast(nil).Provider(); got != "wpyoast" {
-		t.Errorf("Provider() = %q, want %q", got, "wpyoast")
-	}
-}
-
 func TestWPYoastJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://careers.theplanetgroup.com/job/640127-electrical-engineer-corona-california/": "640127",

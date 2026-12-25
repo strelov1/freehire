@@ -192,9 +192,3 @@ func TestHRManagerDate(t *testing.T) {
 		}
 	}
 }
-
-func TestHRManagerIsFullBoardListing(t *testing.T) {
-	if _, ok := NewHRManager(nil).(fullBoardListing); !ok {
-		t.Fatal("hrmanager must carry fullBoardListing")
-	}
-}

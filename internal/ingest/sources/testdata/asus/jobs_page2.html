@@ -59,19 +59,6 @@
 <link rel="stylesheet" type="text/css" href="https://recruit.asus.com/ui-jQuery/autocomplete/autocomplete.css">
 <link rel="stylesheet" type="text/css" href="https://recruit.asus.com/app.css">
 <!-- Google Tag Manager -->
-<script>
-    (function (w, d, s, l, i) {
-        w[l] = w[l] || []; w[l].push({
-            'gtm.start':
-
-                new Date().getTime(), event: 'gtm.js'
-        }); var f = d.getElementsByTagName(s)[0],
-
-            j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src =
-
-                'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);
-
-    })(window, document, 'script', 'dataLayer', 'GTM-NJRLM8');</script>
 
 <!-- End Google Tag Manager -->
 <script>
@@ -146,36 +133,6 @@
             
 
 
-<style>
-
-    @media (min-width:0) and (max-width:800px) {
-        /*修正職缺搜尋查詢條件 mobile 跑版問題*/
-        #searchForm.Style-Form * {
-            vertical-align: unset;
-        }
-    }
-    @media (min-width:1280px){
-        /*修正職缺搜尋查詢條件 mobile 跑版問題*/
-        .job-name-header {
-            width:400px;
-        }
-    }
-
-    @media (min-width:1000px)and (max-width:1279px) {
-        /*修正職缺搜尋查詢條件 mobile 跑版問題*/
-        .job-name-header {
-            width: 340px;
-        }
-    }
-
-    @media (min-width:801px)and (max-width:999px) {
-        /*修正職缺搜尋查詢條件 mobile 跑版問題*/
-        .job-name-header {
-            width: 220px;
-        }
-    }
-
-</style>
 
 <div class="w3-div-32"></div>
 <div class="w3-div-32 w3-hide-ei-in"></div>
@@ -596,20 +553,6 @@
     w3.includeHTML();
 </script>
 <!--//// My-UI //// -->
-<script src="/ui-jQuery/air-datepicker/datepicker.js"></script>
-<script src="/ui-jQuery/air-datepicker/datepicker.en.js"></script>
-<script src="/ui-jQuery/equal-height/jquery-equal-height.js"></script>
-<script src="/ui-jQuery/equal-height/myset.js"></script>
-<script src='/ui-jQuery/owl-carousel-thumb/lib/owl.carousel.js'></script>
-<script src="/ui-jQuery/owl-carousel-thumb/myset.js"></script>
-<script src="/lib/iziModal.min.js"></script>
-<script src="/ui-jQuery/izimodal/myset.js"></script>
-<script src="/ui-jQuery/primary-menu/primary-menu.js"></script>
-<script src="/ui-jQuery/collapsible-expand/collapsible-expand.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.devbridge-autocomplete/1.4.11/jquery.autocomplete.min.js" integrity="sha384-VFCnnBhJh7Ub924NSypn15gKCIdFPb9ifgk02QP9RutDKsVO5qzoRazWLB4fE+j7" crossorigin="anonymous"></script>
-<script src="/lib/HtmlSanitizer.js"></script>
-<script src="/lib/jquery.validate.min.js"></script>
-<script src="/lib/jquery.validate.unobtrusive.min.js"></script>
 
 
 <input name="__RequestVerificationToken" type="hidden" value="CfDJ8AC_a_ewr1FAir8RImWb1hAE8GPIG99qmRCaITNPJ3zt1xBc1Xfg3d3guGZrAdDXYUU2V7lcpc6223wVT0rRT1DXFXtEMzDIHLkRnpqY7l3aG_b6P3SyGUIoCc18sA9AxiqHL7-Mt_-7L1xhS0myv00" />
@@ -622,189 +565,6 @@
 </script>
 
 <!-- app main scripts -->
-<script>
-    // 通用的輸入字符計數功能
-    var InputLengthHelper = {
-        // 初始化字符計數器
-        init: function (inputName, counterId, maxLength) {
-            if (!inputName || !counterId || !maxLength) {
-                console.warn('InputLengthHelper.init: 缺少必要參數');
-                return;
-            }
-
-            var input = $('input[name="' + inputName + '"]');
-            if (input.length > 0) {
-                // 設置 maxlength 屬性
-                input.attr('maxlength', maxLength);
-
-                // 移除現有的事件監聽器以避免重複綁定
-                input.off('input.lengthHelper');
-
-                // 綁定 input 事件來更新計數
-                input.on('input.lengthHelper', function () {
-                    InputLengthHelper.updateCount(this, counterId, maxLength);
-                });
-
-                // 初始化計數顯示
-                InputLengthHelper.updateCount(input[0], counterId, maxLength);
-            } else {
-                console.warn('InputLengthHelper.init: 找不到輸入框 ' + inputName);
-            }
-        },
-
-        // 更新字符計數顯示
-        updateCount: function (inputElement, counterId, maxLength) {
-            if (!inputElement || !counterId) {
-                return;
-            }
-
-            var currentLength = inputElement.value.length;
-            var counter = $('#' + counterId);
-            if (counter.length > 0) {
-                counter.text(currentLength + '/' + maxLength);
-            }
-        },
-
-        // 批量初始化多個字符計數器
-        initMultiple: function (configs) {
-            if (!Array.isArray(configs)) {
-                console.warn('InputLengthHelper.initMultiple: 參數必須是陣列');
-                return;
-            }
-
-            configs.forEach(function (config) {
-                if (config.inputName && config.counterId && config.maxLength) {
-                    InputLengthHelper.init(config.inputName, config.counterId, config.maxLength);
-                }
-            });
-        },
-
-        // 自動初始化所有帶有 input-length-counter 類別的元素
-        autoInit: function () {
-            $('.input-length-counter:not(.initialized)').each(function () {
-                var $counter = $(this);
-                var inputName = $counter.data('input-name');
-                var maxLength = $counter.data('max-length');
-                var counterId = $counter.attr('id');
-
-                if (inputName && maxLength && counterId) {
-                    InputLengthHelper.init(inputName, counterId, maxLength);
-                    $counter.addClass('initialized'); // 標記為已初始化
-                }
-            });
-        },
-
-        // 設置 DOM 變化監聽器
-        setupMutationObserver: function () {
-            if (typeof MutationObserver !== 'undefined') {
-                var observer = new MutationObserver(function (mutations) {
-                    var shouldAutoInit = false;
-                    mutations.forEach(function (mutation) {
-                        if (mutation.type === 'childList') {
-                            mutation.addedNodes.forEach(function (node) {
-                                if (node.nodeType === 1) { // Element node
-                                    var $node = $(node);
-                                    if ($node.hasClass('input-length-counter') || $node.find('.input-length-counter').length > 0) {
-                                        shouldAutoInit = true;
-                                    }
-                                }
-                            });
-                        }
-                    });
-
-                    if (shouldAutoInit) {
-                        setTimeout(function () {
-                            InputLengthHelper.autoInit();
-                        }, 100);
-                    }
-                });
-
-                observer.observe(document.body, {
-                    childList: true,
-                    subtree: true
-                });
-            }
-        }
-    };
-
-    // 頁面加載完成後自動初始化
-    $(document).ready(function () {
-        InputLengthHelper.autoInit();
-        InputLengthHelper.setupMutationObserver();
-    });
-</script>
-        
-    <script>
-        $(function () {
-            showCriteria()
-        });
-        $("#Location").change(function () {
-            var country = $(this).val();
-            var url = "/Jobs/GetCities";
-
-            $.getJSON(url, { countryTw: country }, function (data) {
-                var item = '<option value="">請選擇</option>';
-
-                $("#City").empty();
-                $.each(data, function (i, city) {
-                    item += '<option value="' + city.Value + '">' + city.Text + '</option>'
-                });
-                $("#City").html(item);
-                showCriteria();
-            });
-        });
-
-        $("input[name='REQ_TYPEs_Prefix'],#WORK_EXP,#CityTw,#CountryTw").change(function () {
-            showCriteria();
-        });
-
-        function ApplyJob(rid, rsn, coid) {
-
-            $.post("/Jobs/ApplyJob", { req_id: rid, req_sn: rsn, co_id: coid })
-                .done(function (data) {
-                    if (data.errCode == 1) {
-                        window.location.href = '/Resume/Preview';
-                    } else if (data.errCode == 2) {
-                        toastr.warning(data.msg);
-                    } else {
-                        toastr.success(data.msg)
-                    }
-                }).fail(function (e) {
-                    toastr.error('發生錯誤');
-                });
-        }
-
-        function submit() {
-            $('#searchForm').submit();
-        }
-        function showCriteria() {
-            var obj = [];
-            var reqTypes = $("input[name='REQ_TYPEs_Prefix']");
-            var wyear = $("#WORK_EXP option:selected").text();
-            //var co = $("#CO_ID option:selected").text();
-            var Location = $("#Location option:selected").text();
-            var city = $("#City option:selected").text();
-            if (reqTypes && reqTypes.length > 0)
-            {
-                var reqTypesQuery = '';
-                reqTypes.each(function (idx) {
-                    if ($(reqTypes[idx]).is(":checked")) {
-                        reqTypesQuery += '【' + $(reqTypes[idx]).val() + '】'
-                    }
-                });
-                obj.push(reqTypesQuery);
-
-            };
-
-            //if (co != '' && co!='請選擇') obj.push(co);
-            //if (country != '' && country!='請選擇') obj.push(country);
-            if (Location != '' && Location != '請選擇') obj.push(Location);
-            if (city != '' && city!='請選擇') obj.push(city);
-            if (wyear != '' && wyear!='請選擇') obj.push(wyear);
-            var data = obj.join(' / ');
-            $('#criteria').text(data);
-        }
-    </script>
 
 </body>
 </html>

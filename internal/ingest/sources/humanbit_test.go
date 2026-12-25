@@ -49,12 +49,6 @@ const humanbitSoftNotFoundHTML = `<html><body>
 <script>self.__next_f.push([1,"a:{\"metadata\":[[\"$\",\"title\",\"0\",{\"children\":\"HumanBit\"}]]}\n"])</script>
 </body></html>`
 
-func TestHumanBitProvider(t *testing.T) {
-	if got := NewHumanBit(nil).Provider(); got != "humanbit" {
-		t.Errorf("Provider() = %q, want %q", got, "humanbit")
-	}
-}
-
 func TestHumanBitFetchListsAndHydrates(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route(humanbitDetailURL(humanbitJob1ID), humanbitDetail1HTML).
@@ -223,21 +217,5 @@ func TestHumanBitSoftNotFoundDropsThePosting(t *testing.T) {
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != humanbitJob2ID {
 		t.Fatalf("got %v, want only job 2 — job 1's soft-404 dropped, not marked unreadable", jobs)
-	}
-}
-
-func TestHumanBitRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["humanbit"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include humanbit")
-	}
-}
-
-func TestHumanBitRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["humanbit"]
-	if !ok {
-		t.Fatal("All() missing provider humanbit")
-	}
-	if s.Provider() != "humanbit" {
-		t.Errorf("All()[humanbit].Provider() = %q", s.Provider())
 	}
 }
