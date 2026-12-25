@@ -17,7 +17,8 @@ import (
 // its Details button, the share links), and the pager's "next" link is the only way on.
 func avatureSearchHTML(next string, postings ...string) string {
 	var b strings.Builder
-	b.WriteString(`<html><body><a href="https://koch.avature.net/en_US/careers/Login">Sign in</a>`)
+	b.WriteString(`<html><body><a href="https://koch.avature.net/en_US/careers/Login">Sign in</a>` +
+		`<form method="post" action="https://koch.avature.net/en_US/careers/SearchJobs"></form>`)
 	for _, p := range postings {
 		b.WriteString(`<article><h3><a href="` + p + `">Title</a></h3>` +
 			`<a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fkoch.avature.net%2Fen_US%2Fcareers%2FJobDetail%2FOther%2F999999">Share</a>` +
@@ -54,8 +55,9 @@ func avatureIDs(jobs []Job) []string {
 
 func TestAvatureReadsTheSearchPageWhenTheSitemapNamesNoPostings(t *testing.T) {
 	fake := avatureKoch().
-		// A page may repeat a posting of the one before.
-		route("jobOffset=2", avatureSearchHTML("", avatureKochPortal+"JobDetail/Tax-Manager/198423", avatureKochPortal+"JobDetail/Product-Engineer/199649")).
+		// A page may repeat a posting of the one before, or link another tenant's.
+		route("jobOffset=2", avatureSearchHTML("", avatureKochPortal+"JobDetail/Tax-Manager/198423", avatureKochPortal+"JobDetail/Product-Engineer/199649",
+			"https://georgiapacific.avature.net/careers/JobDetail/Sister-Company/7")).
 		route("/careers/SearchJobs", avatureSearchHTML(avatureKochPage2,
 			avatureKochPortal+"JobDetail/ASIC-Design-Engineer/19066?businessTitle=Verification+Design+Engineer",
 			avatureKochPortal+"JobDetail/Tax-Manager/198423")).
@@ -98,12 +100,25 @@ func TestAvatureTruncatedSearchWalkFailsTheBoard(t *testing.T) {
 	stuck := board().
 		route("jobOffset=2", avatureSearchHTML(avatureKochPortal+"SearchJobs/?jobOffset=4", avatureKochPortal+"JobDetail/Product-Engineer/199649")).
 		route("/careers/SearchJobs", first)
+	blankEnd := board().route("jobOffset=2", "<html></html>").route("/careers/SearchJobs", first)
+	repeatedEnd := board().
+		route("jobOffset=2", avatureSearchHTML("", avatureKochPortal+"JobDetail/Product-Engineer/199649")).
+		route("/careers/SearchJobs", first)
+	blankAtOnce := board().route("/careers/SearchJobs", "<html></html>")
+	foreign := board().route("/careers/SearchJobs", avatureSearchHTML("", "https://georgiapacific.avature.net/careers/JobDetail/Sister-Company/7"))
+	elsewhere := board().
+		route("/careers/SearchJobs", avatureSearchHTML("https://georgiapacific.avature.net/careers/SearchJobs/?jobOffset=2", avatureKochPortal+"JobDetail/Product-Engineer/199649"))
 
 	for name, fake := range map[string]*routedHTTP{
-		"a later page is refused":    refused,
-		"the first page is refused":  refusedAtOnce,
-		"a later page lists nothing": blank,
-		"a later page repeats":       stuck,
+		"a later page is refused":           refused,
+		"the first page is refused":         refusedAtOnce,
+		"a later page lists nothing":        blank,
+		"a later page repeats":              stuck,
+		"the last page is blank":            blankEnd,
+		"the last page repeats":             repeatedEnd,
+		"the first page is blank":           blankAtOnce,
+		"every posting is another tenant's": foreign,
+		"the next page is another tenant's": elsewhere,
 	} {
 		jobs, err := NewAvature(fake).Fetch(context.Background(), CompanyEntry{Board: "koch.avature.net"})
 		if !errors.Is(err, errAvatureSearch) {
@@ -113,6 +128,9 @@ func TestAvatureTruncatedSearchWalkFailsTheBoard(t *testing.T) {
 
 	for name, fake := range map[string]*routedHTTP{
 		"no search page":    board().routeErr("/careers/SearchJobs", &StatusError{Code: 404}),
+		"an empty listing":  board().route("/careers/SearchJobs", avatureSearchHTML("")),
+		"a login page":      board().route("/careers/SearchJobs", `<form><input type="password" name="password"></form>`),
+		"a login elsewhere": board().route("/careers/SearchJobs", `<form action="https://login.example.com/saml2"><input type="hidden" name="SAMLRequest"></form>`),
 		"no careers portal": board().routeErr("/careers/sitemap_index.xml", &StatusError{Code: 404}),
 	} {
 		jobs, err := NewAvature(fake).Fetch(context.Background(), CompanyEntry{Board: "koch.avature.net"})

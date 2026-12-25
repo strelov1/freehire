@@ -120,10 +120,13 @@ func avaturePostedAt(root *html.Node, ld avatureLD) *time.Time {
 			return t
 		}
 	}
-	if t := parseLayout("1/2/2006", strings.ReplaceAll(stated, "-", "/")); t != nil && t.Day() > 12 {
-		return t
+	numeric := strings.ReplaceAll(stated, "-", "/")
+	for _, layout := range []string{"1/2/2006", "2/1/2006"} {
+		if t := parseLayout(layout, numeric); t != nil && t.Day() > 12 {
+			return t
+		}
 	}
-	return parseDate(ld.DatePosted)
+	return parseRFC3339OrDate(ld.DatePosted)
 }
 
 // avatureBody returns the ad's markup: Avature's field blocks, else what a tenant's own layout marks as

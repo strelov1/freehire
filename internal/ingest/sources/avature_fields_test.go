@@ -87,11 +87,13 @@ func TestAvaturePostedAt(t *testing.T) {
 		"written out":               {avatureFieldsHTML("Posted Date", "Tuesday, December 1, 2026"), "2026-12-01"},
 		"numeric, day past 12":      {avatureFieldsHTML("POSTING DATE", "11/24/2026"), "2026-11-24"},
 		"numeric with dashes":       {avatureFieldsHTML("Date Posted", "11-24-2026"), "2026-11-24"},
+		"numeric, day first":        {avatureFieldsHTML("Date Posted", "24/11/2026"), "2026-11-24"},
 		"numeric, ambiguous":        {avatureFieldsHTML("Date Posted", "11/10/2026"), ""},
 		"in the future":             {avatureFieldsHTML("Date", "12/31/2099"), ""},
 		"not a date":                {avatureFieldsHTML("Date", "Open until filled"), ""},
 		"Platinion's marks":         {`<p class="fieldSetLabel"> Posted </p><div class="fieldSetValue"> 25-Jun-2026 </div>`, "2026-06-25"},
 		"ambiguous, stated in data": {avatureFieldsHTML("Date Published", "12-08-2026") + avatureLDHTML(`"datePosted":"2026-12-08"`), "2026-12-08"},
+		"a time in the data":        {avatureLDHTML(`"datePosted":"2026-11-24T08:00:00Z"`), "2026-11-24"},
 		"the page's own date first": {avatureFieldsHTML("Date Posted", "10-Jun-2026") + avatureLDHTML(`"datePosted":"2026-04-09"`), "2026-06-10"},
 	}
 	for name, tc := range cases {

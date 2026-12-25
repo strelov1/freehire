@@ -215,7 +215,8 @@ func avatureSearchLocs(ctx context.Context, c avatureHTTP, searchURL string) ([]
 // avatureSearchWalk follows a search listing by its own "next" link and returns the postings that
 // other, the walk from the other end, has not listed. The page size is the tenant's choice (6 to 25)
 // and a request cannot raise it. whole tells that the walk reached the listing's end or a page of
-// other's postings before avatureSearchDepth.
+// other's postings before avatureSearchDepth. A page that is blank, only repeats postings or leads off
+// the portal's host is not an end: it fails the walk.
 func avatureSearchWalk(ctx context.Context, c avatureHTTP, pageURL string, other map[string]bool) (entries []avaturePosting, whole bool, err error) {
 	listed := map[string]bool{}
 	for len(entries) < avatureSearchDepth {
@@ -232,11 +233,17 @@ func avatureSearchWalk(ctx context.Context, c avatureHTTP, pageURL string, other
 		}
 		links := jobLinks(base, root, func(href string) bool { return avatureJobID(href) != "" })
 		if len(links) == 0 && len(entries) == 0 {
+			if !avatureListsNothing(root) {
+				return nil, false, fmt.Errorf("%w: page %s is not a search page", errAvatureSearch, pageURL)
+			}
 			return nil, true, nil
 		}
 		places := avatureListedPlaces(root)
 		known, met := len(entries), false
 		for _, loc := range links {
+			if u, err := url.Parse(loc); err != nil || u.Host != base.Host {
+				continue // another tenant's posting
+			}
 			id := avatureJobID(loc)
 			if other[id] {
 				met = true
@@ -252,15 +259,37 @@ func avatureSearchWalk(ctx context.Context, c avatureHTTP, pageURL string, other
 		if err != nil {
 			return nil, false, fmt.Errorf("%w: page %s: next link: %w", errAvatureSearch, pageURL, err)
 		}
-		if next.String() == pageURL || met && len(entries) == known {
+		added := len(entries) > known
+		switch {
+		case met && !added:
 			return entries, true, nil
-		}
-		if len(entries) == known {
+		case !added:
 			return nil, false, fmt.Errorf("%w: page %s lists nothing new", errAvatureSearch, pageURL)
+		case next.String() == pageURL:
+			return entries, true, nil
+		case next.Host != base.Host:
+			return nil, false, fmt.Errorf("%w: page %s leads to %s", errAvatureSearch, pageURL, next.Host)
 		}
 		pageURL = next.String()
 	}
 	return entries, false, nil
+}
+
+// avatureListsNothing tells a portal without public postings from a blank or foreign answer: its page
+// holds the search form, or the login (a password field or a SAML request) that the staff portals
+// send every visitor to.
+func avatureListsNothing(root *html.Node) bool {
+	found := false
+	walk(root, func(n *html.Node) bool {
+		switch n.Data {
+		case "form":
+			found = found || strings.Contains(Attr(n, "action"), "/SearchJobs")
+		case "input":
+			found = found || Attr(n, "type") == "password" || Attr(n, "name") == "SAMLRequest"
+		}
+		return !found
+	})
+	return found
 }
 
 // avatureFirstGone reports whether the first postings a walk met are all gone; an honest listing
