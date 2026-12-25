@@ -9,12 +9,9 @@ vi.mock('#lib/api.js', () => ({
 let userID = 'u1';
 vi.mock('#lib/auth.svelte.js', () => ({ isAuthenticated: () => true, currentUser: () => ({ id: userID }) }));
 vi.mock('#lib/signin.js', () => ({ promptSignIn: vi.fn() }));
-const ensureDismissedLoaded = vi.fn();
-const markDismissed = vi.fn();
 const markUndismissed = vi.fn();
 vi.mock('#lib/dismissedJobs.svelte.js', () => ({
-  ensureDismissedLoaded: () => ensureDismissedLoaded(),
-  markDismissed: (s: string) => markDismissed(s),
+  markDismissed: vi.fn(),
   markUndismissed: (s: string) => markUndismissed(s),
 }));
 vi.mock('#lib/savedJobs.svelte.js', () => ({
@@ -38,8 +35,6 @@ describe('JobCardActions session loss', () => {
     userID = 'u1';
     dismissJob.mockReset();
     saveJob.mockReset();
-    ensureDismissedLoaded.mockReset();
-    markDismissed.mockClear();
     markUndismissed.mockClear();
   });
 
@@ -66,39 +61,12 @@ describe('JobCardActions session loss', () => {
     const write = Promise.withResolvers<undefined>();
     dismissJob.mockReturnValueOnce(write.promise);
     const pending = make(undefined, onHide).hide();
-    await vi.waitFor(() => expect(dismissJob).toHaveBeenCalledWith('a'));
 
     userID = 'u2';
     write.resolve(undefined);
     await pending;
 
     expect(onHide).not.toHaveBeenCalled();
-  });
-
-  it('hides only once the list of hidden jobs has landed, so the list never undoes it', async () => {
-    const list = Promise.withResolvers<undefined>();
-    ensureDismissedLoaded.mockReturnValueOnce(list.promise);
-    const pending = make().hide();
-    expect(markDismissed).not.toHaveBeenCalled();
-
-    list.resolve(undefined);
-    await pending;
-
-    expect(markDismissed).toHaveBeenCalledExactlyOnceWith('a');
-    expect(dismissJob).toHaveBeenCalledExactlyOnceWith('a');
-  });
-
-  it('drops a hide when the account changes before the list lands', async () => {
-    const list = Promise.withResolvers<undefined>();
-    ensureDismissedLoaded.mockReturnValueOnce(list.promise);
-    const pending = make().hide();
-
-    userID = 'u2';
-    list.resolve(undefined);
-    await pending;
-
-    expect(markDismissed).not.toHaveBeenCalled();
-    expect(dismissJob).not.toHaveBeenCalled();
   });
 
   it('tells an opted-in surface about a 401 on hide and on save, after the usual rollback', async () => {

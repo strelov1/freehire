@@ -127,7 +127,7 @@ export abstract class UserResource<T> {
  * a SvelteSet in $state, `has`, `mark`, sometimes `unmark`, and the two hooks that swap the
  * set on load and drop it on reset. Only the endpoint differed.
  *
- * A subclass supplies `load()` and nothing else. `unmark` is here rather than in the two
+ * A subclass supplies `list()` and nothing else. `unmark` is here rather than in the two
  * subclasses that had it because the third simply never needed it — an absent caller is not a
  * different rule.
  *
@@ -137,6 +137,21 @@ export abstract class UserResource<T> {
  */
 export abstract class SlugSet extends UserResource<string[]> {
   #slugs = $state(new SvelteSet<string>());
+  // Every slug marked or unmarked here, in order: a read finds the changes made after it was
+  // asked at the end.
+  #changed: string[] = [];
+
+  /** Fetch the user's slugs. */
+  protected abstract list(): Promise<string[]>;
+
+  /** An answer is as old as its question, so what the user changed meanwhile stays as it is
+   *  here. A refresh may overlap the first load; the rule holds for both. */
+  protected async load(): Promise<string[]> {
+    const asked = this.#changed.length;
+    const slugs = await this.list();
+    const newer = this.#changed.slice(asked);
+    return [...slugs.filter((slug) => !newer.includes(slug)), ...newer.filter((slug) => this.has(slug))];
+  }
 
   has(slug: string): boolean {
     return this.#slugs.has(slug);
@@ -144,11 +159,13 @@ export abstract class SlugSet extends UserResource<string[]> {
 
   /** Record a slug locally, so the card reacts immediately without re-fetching the set. */
   mark(slug: string) {
+    this.#changed.push(slug);
     this.#slugs.add(slug);
   }
 
   /** Drop a slug's mark locally, after the write that undid it succeeded. */
   unmark(slug: string) {
+    this.#changed.push(slug);
     this.#slugs.delete(slug);
   }
 
@@ -157,6 +174,7 @@ export abstract class SlugSet extends UserResource<string[]> {
   }
 
   protected clearState() {
+    this.#changed = [];
     this.#slugs = new SvelteSet();
   }
 }
