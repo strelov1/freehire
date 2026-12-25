@@ -137,5 +137,3 @@ This document is a map; the files below are the territory. [`AGENTS.md`](../AGEN
 | The browser extension | [`extension/AGENTS.md`](../extension/AGENTS.md) |
 | What a feature does, rather than how | [`docs/features.md`](features.md) |
 | Endpoints and parameters | [freehire.me/docs/api](https://freehire.me/docs/api) |
-
-An older hand-drawn view of the ingest path is kept at [`docs/diagrams/job-pipeline.excalidraw`](diagrams/job-pipeline.excalidraw); the diagrams above supersede it.

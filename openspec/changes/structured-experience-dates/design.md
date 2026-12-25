@@ -1,8 +1,7 @@
 ## Context
 
 See `proposal.md` for motivation. Full file-level design (every touched file,
-per-consumer detail) was worked out and approved with the user beforehand at
-`docs/superpowers/specs/2026-09-04-structured-experience-dates-design.md`; this
+per-consumer detail) was worked out and approved with the user beforehand; this
 document summarizes the decisions in OpenSpec's format and is the source the
 task list is built from.
 
