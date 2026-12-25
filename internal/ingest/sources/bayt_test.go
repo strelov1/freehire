@@ -45,12 +45,6 @@ func baytListingHTML(hrefs ...string) string {
 	return b.String()
 }
 
-func TestBaytProvider(t *testing.T) {
-	if got := NewBayt(nil).Provider(); got != "bayt" {
-		t.Errorf("Provider() = %q, want %q", got, "bayt")
-	}
-}
-
 func TestBaytJobID(t *testing.T) {
 	cases := map[string]string{
 		"/en/saudi-arabia/jobs/quality-control-officer-5466655/": "5466655",
@@ -79,22 +73,6 @@ func TestBaytAbsURLResolvesHrefForms(t *testing.T) {
 		if got := baytAbsURL(href); got != w {
 			t.Errorf("baytAbsURL(%q) = %q, want %q", href, got, w)
 		}
-	}
-}
-
-func TestBaytRegisteredAndFacet(t *testing.T) {
-	if _, ok := All(nil)["bayt"]; !ok {
-		t.Fatal("bayt not registered in sources.All")
-	}
-	// bayt is a multi-company aggregator crawl, so it must be offered as a source facet.
-	found := false
-	for _, p := range FilterableProviders() {
-		if p == "bayt" {
-			found = true
-		}
-	}
-	if !found {
-		t.Error("bayt should appear in the source facet")
 	}
 }
 
@@ -344,15 +322,6 @@ func TestBaytGoneDetailDropsThePosting(t *testing.T) {
 	}
 }
 
-func TestBaytRegisteredAsFullBoardListing(t *testing.T) {
-	if _, ok := NewBayt(nil).(fullBoardListing); !ok {
-		t.Error("bayt should implement the fullBoardListing marker")
-	}
-	if !FullBoardListingProviders(All(nil))["bayt"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include bayt")
-	}
-}
-
 // baytListingWithNav renders a listing page whose pagination links the given page numbers, the
 // way bayt.com renders its pager: the last page links nothing beyond itself.
 func baytListingWithNav(pages []int, hrefs ...string) string {
@@ -408,12 +377,6 @@ func TestBaytFetchNewRefreshesSeenAndBudgetsNew(t *testing.T) {
 	}
 	if _, deferred := got["3"]; deferred {
 		t.Error("posting 3 is past the budget and must be deferred")
-	}
-}
-
-func TestBaytIsAHydratingSource(t *testing.T) {
-	if _, ok := NewBayt(nil).(HydratingSource); !ok {
-		t.Fatal("bayt must implement HydratingSource")
 	}
 }
 

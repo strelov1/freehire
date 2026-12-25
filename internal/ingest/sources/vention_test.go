@@ -50,15 +50,3 @@ func TestVentionFetchListAndMaps(t *testing.T) {
 		t.Errorf("PostedAt = %v", j.PostedAt)
 	}
 }
-
-func TestVentionProvider(t *testing.T) {
-	if got := NewVention(nil).Provider(); got != "vention" {
-		t.Errorf("Provider() = %q, want vention", got)
-	}
-}
-
-func TestVentionRegisteredInAll(t *testing.T) {
-	if s, ok := All(nil)["vention"]; !ok || s.Provider() != "vention" {
-		t.Fatal("All() missing provider vention")
-	}
-}

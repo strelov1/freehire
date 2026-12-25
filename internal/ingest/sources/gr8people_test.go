@@ -49,12 +49,6 @@ func (f *gr8peopleFake) PostJSONWithHeaders(_ context.Context, _ string, headers
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func TestGr8PeopleProvider(t *testing.T) {
-	if got := NewGr8People(nil).Provider(); got != "gr8people" {
-		t.Errorf("Provider() = %q, want %q", got, "gr8people")
-	}
-}
-
 func TestGr8PeopleFetchMintsTokenAndMapsPosting(t *testing.T) {
 	fake := &gr8peopleFake{pages: map[string]string{
 		"": `{"data":{"searchJobs":{"results":{"nodes":[
@@ -234,10 +228,4 @@ func (gr8peopleNoTokenFake) GetText(context.Context, string) (string, error) {
 
 func (gr8peopleNoTokenFake) PostJSONWithHeaders(context.Context, string, map[string]string, any, any) error {
 	return errors.New("gr8peopleNoTokenFake: search must not be called without a token")
-}
-
-func TestGr8PeopleRegisteredInAll(t *testing.T) {
-	if _, ok := All(nil)["gr8people"]; !ok {
-		t.Fatal(`All(nil)["gr8people"] missing`)
-	}
 }

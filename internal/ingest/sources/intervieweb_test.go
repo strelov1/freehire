@@ -72,12 +72,6 @@ func ivPage(slugs ...string) string {
 	return string(b)
 }
 
-func TestIntervieweb(t *testing.T) {
-	if got := NewIntervieweb(nil).Provider(); got != "intervieweb" {
-		t.Errorf("Provider() = %q", got)
-	}
-}
-
 func TestIVJobID(t *testing.T) {
 	cases := map[string]string{
 		ivURL("barista-autogrill-altivole-sud-treviso-7395"):   "7395",

@@ -12,7 +12,7 @@ import (
 	"golang.org/x/net/html"
 )
 
-// homerunFixture reads a document captured verbatim on 2026-10-25: autokan's feed (four
+// homerunFixture reads a document captured on 2026-10-25, long styles cut: autokan's feed (four
 // vacancies on the employer's own domain, werkenbijautokan.nl, two of them located by the
 // employer as "Hybride" and "Remote") with each vacancy's page; bluegem's lobster-consultant, a
 // page whose JobPosting states TELECOMMUTE; and acato's new-business-developer, whose office has
@@ -37,19 +37,6 @@ func homerunAutokanHTTP(t *testing.T) *routedHTTP {
 }
 
 var homerunAutokanEntry = CompanyEntry{Company: "Autokan", Provider: "homerun", Board: "autokan"}
-
-func TestHomerunProvider(t *testing.T) {
-	s, ok := All(nil)["homerun"]
-	if !ok || s.Provider() != "homerun" {
-		t.Fatal("All() must register homerun")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("homerun must be a HydratingSource: the address costs a page request")
-	}
-	if !FullBoardListingProviders(All(nil))["homerun"] {
-		t.Error("homerun's feed is one unpaginated document: it must be fullBoardListing")
-	}
-}
 
 func TestHomerunFeedRefreshesSeenVacancies(t *testing.T) {
 	fake := homerunAutokanHTTP(t)

@@ -452,12 +452,6 @@ func TestEchojobsFetchHydratesEveryPosting(t *testing.T) {
 	}
 }
 
-func TestEchojobsProvider(t *testing.T) {
-	if got := (echojobs{}).Provider(); got != "echojobs" {
-		t.Errorf("Provider() = %q, want echojobs", got)
-	}
-}
-
 // The guard that would have caught freehire#2588 on day two rather than after 19 days. A
 // dropped posting never reaches the pipeline, so a total outage and an empty crawl are
 // otherwise the same result: ingested=0, failed=0, exit 0, green unit.

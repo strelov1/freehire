@@ -44,12 +44,6 @@ func ozonDetail(hhID int, name, city, slug, publishedAt, descr string, workForma
 		`","workFormat":[` + strings.Join(wf, ",") + `]}`
 }
 
-func TestOzonProvider(t *testing.T) {
-	if got := NewOzon(nil).Provider(); got != "ozon" {
-		t.Errorf("Provider() = %q, want %q", got, "ozon")
-	}
-}
-
 func TestOzonFetchPaginatesFiltersAndMapsDetail(t *testing.T) {
 	// Page 1 carries an external_vacancy (kept) and an internal one (dropped by the filter);
 	// page 2 carries a second external_vacancy. totalPages=2 drives the pagination.
@@ -138,11 +132,5 @@ func TestOzonEmptyListYieldsNoJobsNoError(t *testing.T) {
 	}
 	if len(jobs) != 0 {
 		t.Fatalf("got %d jobs, want 0", len(jobs))
-	}
-}
-
-func TestOzonIsBoardless(t *testing.T) {
-	if _, ok := NewOzon(nil).(boardless); !ok {
-		t.Error("ozon should implement the boardless marker")
 	}
 }

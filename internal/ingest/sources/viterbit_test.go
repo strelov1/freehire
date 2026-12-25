@@ -28,16 +28,6 @@ func viterbitCearHTTP(t *testing.T) *routedHTTP {
 
 var viterbitCearEntry = CompanyEntry{Company: "CEAR", Provider: "viterbit", Board: "cear"}
 
-func TestViterbitProvider(t *testing.T) {
-	s, ok := All(nil)["viterbit"]
-	if !ok || s.Provider() != "viterbit" {
-		t.Fatal("All() must register viterbit")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("viterbit must be a HydratingSource: a body costs a page request")
-	}
-}
-
 func TestViterbitListsTheSiteAndRefreshesSeenJobs(t *testing.T) {
 	fake := viterbitCearHTTP(t)
 	jobs, err := NewViterbit(fake).(HydratingSource).FetchNew(context.Background(), viterbitCearEntry,

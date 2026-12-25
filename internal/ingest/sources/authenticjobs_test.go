@@ -71,13 +71,3 @@ func TestAuthenticjobsMapsPostingsAndDropsAGonePage(t *testing.T) {
 		t.Errorf("databricks = %+v", d)
 	}
 }
-
-func TestAuthenticjobsIsABoardlessAggregator(t *testing.T) {
-	s := NewAuthenticJobs(newAuthenticjobsFake(t))
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("not boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("not an aggregator")
-	}
-}

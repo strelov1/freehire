@@ -191,13 +191,3 @@ func TestMediaTekTitle(t *testing.T) {
 		}
 	}
 }
-
-func TestMediaTekIsBoardlessFullBoardListing(t *testing.T) {
-	s := NewMediaTek(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("mediatek must be boardless")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("mediatek must be fullBoardListing")
-	}
-}

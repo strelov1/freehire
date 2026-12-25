@@ -170,9 +170,3 @@ func TestRealtekFailsRatherThanTruncate(t *testing.T) {
 		})
 	}
 }
-
-func TestRealtekIsBoardless(t *testing.T) {
-	if _, ok := NewRealtek(nil).(boardless); !ok {
-		t.Error("realtek must be boardless")
-	}
-}

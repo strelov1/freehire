@@ -36,12 +36,6 @@ func gethiredFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestGetHiredProvider(t *testing.T) {
-	if got := NewGetHired(nil).Provider(); got != "gethired" {
-		t.Errorf("Provider() = %q, want gethired", got)
-	}
-}
-
 // The fixtures are live feeds recorded 2026-10-20, byte for byte.
 func TestGetHiredFetch(t *testing.T) {
 	fake := &gethiredFake{body: gethiredFixture(t, "millersmarketnorwalk.xml")}

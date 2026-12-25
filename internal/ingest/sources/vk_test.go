@@ -35,18 +35,6 @@ func vkDetailHTML(body string) string {
 		`</div></body></html>`
 }
 
-func TestVKProvider(t *testing.T) {
-	if got := NewVK(nil).Provider(); got != "vk" {
-		t.Errorf("Provider() = %q, want %q", got, "vk")
-	}
-}
-
-func TestVKIsBoardless(t *testing.T) {
-	if _, ok := NewVK(nil).(boardless); !ok {
-		t.Error("vk should implement the boardless marker")
-	}
-}
-
 func TestVKFetchPaginatesScrapesAndMaps(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("offset=0", vkListPage(

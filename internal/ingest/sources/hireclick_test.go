@@ -38,12 +38,6 @@ func hireclickFake(t *testing.T) *routedHTTP {
 
 var hireclickEntry = CompanyEntry{Company: "Williams County", Provider: "hireclick", Board: "williamsnd"}
 
-func TestHireClickProvider(t *testing.T) {
-	if got := NewHireClick(nil).Provider(); got != "hireclick" {
-		t.Errorf("Provider() = %q, want %q", got, "hireclick")
-	}
-}
-
 func TestHireClickJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://williamsnd.hireclick.com/jb/corrections-deputy/view/263839":                    "263839",

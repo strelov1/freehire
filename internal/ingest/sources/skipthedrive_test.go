@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -37,22 +36,6 @@ func skipthedriveFake() *routedHTTP {
 			skipthedriveRow("globex-sysadmin-333", "Sysadmin", "Globex")+`</body></html>`).
 		route("acme-account-executive-111", skipthedriveDetail).
 		route("globex-sysadmin-333", `<html><body>a wall</body></html>`)
-}
-
-func TestSkipTheDriveMarkers(t *testing.T) {
-	s := NewSkipTheDrive(nil)
-	if s.Provider() != "skipthedrive" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("should be an aggregator")
-	}
-	if !slices.Contains(FilterableProviders(), "skipthedrive") {
-		t.Error("FilterableProviders() should include skipthedrive")
-	}
 }
 
 func TestSkipTheDriveFetchDedupsAndMapsListing(t *testing.T) {

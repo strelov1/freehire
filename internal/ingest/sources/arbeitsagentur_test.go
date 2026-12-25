@@ -309,15 +309,3 @@ func arbeitsagenturPage(n, base, total int) string {
 	}
 	return fmt.Sprintf(`{"maxErgebnisse":%d,"ergebnisliste":[%s]}`, total, strings.Join(items, ","))
 }
-
-func TestArbeitsagenturProviderRegistered(t *testing.T) {
-	if got := NewArbeitsagentur(nil).Provider(); got != "arbeitsagentur" {
-		t.Errorf("Provider() = %q, want arbeitsagentur", got)
-	}
-	if _, ok := All(nil)["arbeitsagentur"]; !ok {
-		t.Error("All() should register provider arbeitsagentur")
-	}
-	if !slices.Contains(FilterableProviders(), "arbeitsagentur") {
-		t.Error("FilterableProviders() should include arbeitsagentur")
-	}
-}

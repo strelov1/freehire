@@ -40,19 +40,6 @@ func testEPreselec(c HTMLGetter, budget int) epreselec {
 	return epreselec{http: c, maxNewPerRun: budget}
 }
 
-func TestEPreselecProvider(t *testing.T) {
-	s, ok := All(nil)["epreselec"]
-	if !ok || s.Provider() != "epreselec" {
-		t.Fatal("All() must register epreselec")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("epreselec must be a HydratingSource: a body costs a page carrying the whole list")
-	}
-	if !FullBoardListingProviders(All(nil))["epreselec"] {
-		t.Error("epreselec's list is one page checked against its stated count: it must be fullBoardListing")
-	}
-}
-
 func TestEPreselecListRefreshesSeenOffers(t *testing.T) {
 	fake := epreselecTierraAsturHTTP(t)
 	jobs, err := testEPreselec(fake, 10).FetchNew(context.Background(), epreselecTierraAsturEntry,

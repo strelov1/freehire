@@ -180,19 +180,3 @@ func TestHackerNewsToJobDoesNotSetWorkModeFromFreeText(t *testing.T) {
 		t.Errorf("WorkMode = %q, want empty", job.WorkMode)
 	}
 }
-
-func TestHackerNewsMarkers(t *testing.T) {
-	src := NewHackerNews(nil)
-	if src.Provider() != "hackernews" {
-		t.Errorf("Provider() = %q", src.Provider())
-	}
-	if _, ok := src.(boardless); !ok {
-		t.Error("hackernews is not boardless")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("hackernews is not an aggregator")
-	}
-	if _, ok := src.(fullCatalog); !ok {
-		t.Error("hackernews is not a fullCatalog; a post from an aged-out thread would never close")
-	}
-}

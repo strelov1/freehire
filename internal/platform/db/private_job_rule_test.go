@@ -44,8 +44,7 @@ var privatePredicateExemptions = map[string]string{
 	// does not check, and a count that filtered rows its close does not would report a number
 	// the --apply run then disagrees with — turning the report a human reads before arming the
 	// net into a lie about what arming it does.
-	"CountEmptyFeedBoardJobs":    "the empty-feed safety net's dry-run count, scoped the same way as its chronic twin above: one board_health-registered provider's source, which a private posting's source is never one of",
-	"CountEmptyFeedProviderJobs": "the same safety net's boardless-provider count, scoped to one crawled source",
+	"CountEmptyFeedBoardJobs": "the empty-feed safety net's dry-run count, scoped the same way as its chronic twin above: one board_health-registered provider's source, which a private posting's source is never one of",
 
 	// --- Writes back to the private row itself: the effect stays inside the row, so it
 	// reaches its creator and nobody else. ---

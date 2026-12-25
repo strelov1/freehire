@@ -16,8 +16,8 @@ import (
 // carries, so the two can never tell different stories.
 func TestRenderPublishesAllPassesAndTheirArmedState(t *testing.T) {
 	out := render(
-		closeReport{boardsProcessed: 94, boardsSkippedAmbiguous: 2, jobsAffected: 6637},
-		closeReport{boardsProcessed: 1, boardsSkippedAmbiguous: 0, jobsAffected: 2},
+		closeReport{boardsProcessed: 94, boardsSkippedAmbiguous: 2, boardsLeft: 5, jobsAffected: 6637},
+		closeReport{boardsProcessed: 1, boardsSkippedAmbiguous: 0, jobsAffected: 2, silentSources: map[string]int64{"avito": 120, "teamex": 1}},
 		closeReport{boardsProcessed: 3, boardsSkippedAmbiguous: 1, jobsAffected: 17},
 		false, true, false,
 	)
@@ -31,6 +31,10 @@ func TestRenderPublishesAllPassesAndTheirArmedState(t *testing.T) {
 		`freehire_chronic_boards{pass="board_gone"} 3`,
 		`freehire_chronic_boards_skipped{pass="board_gone"} 1`,
 		`freehire_chronic_board_jobs{pass="board_gone"} 17`,
+		`freehire_chronic_boards_left{pass="unreachable"} 5`,
+		`freehire_chronic_boards_left{pass="empty_feed"} 0`,
+		`freehire_silent_source_jobs{source="avito"} 120`,
+		`freehire_silent_source_jobs{source="teamex"} 1`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
@@ -52,7 +56,7 @@ func TestRenderPublishesAllPassesAndTheirArmedState(t *testing.T) {
 }
 
 func TestRenderIsValidTextfileFormat(t *testing.T) {
-	out := render(closeReport{}, closeReport{}, closeReport{}, false, false, false)
+	out := render(closeReport{}, closeReport{silentSources: map[string]int64{"avito": 120}}, closeReport{}, false, false, false)
 
 	// Every family needs its HELP and TYPE before its samples, or node_exporter drops the file
 	// and the metric is silently absent — the same failure mode as not publishing at all.
@@ -61,6 +65,8 @@ func TestRenderIsValidTextfileFormat(t *testing.T) {
 		"freehire_chronic_boards_skipped",
 		"freehire_chronic_board_jobs",
 		"freehire_chronic_boards_armed",
+		"freehire_chronic_boards_left",
+		"freehire_silent_source_jobs",
 	} {
 		if !strings.Contains(out, "# HELP "+family+" ") {
 			t.Errorf("no HELP for %s", family)

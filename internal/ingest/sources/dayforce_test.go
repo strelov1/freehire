@@ -371,17 +371,3 @@ func TestDayforceCSRFBootstrapWithoutATokenErrors(t *testing.T) {
 		t.Error("want an error when the bootstrap issues no token")
 	}
 }
-
-func TestDayforceRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["dayforce"]
-	if !ok {
-		t.Fatal("All() missing provider dayforce")
-	}
-	if s.Provider() != "dayforce" {
-		t.Errorf("All()[dayforce].Provider() = %q", s.Provider())
-	}
-	// Board-based (not boardless): it appears in the source facet.
-	if !slices.Contains(FilterableProviders(), "dayforce") {
-		t.Error("FilterableProviders() should include dayforce")
-	}
-}

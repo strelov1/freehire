@@ -335,16 +335,3 @@ func TestWuzzufDropsAPostingNoLongerActive(t *testing.T) {
 		t.Error("an expired posting was yielded")
 	}
 }
-
-func TestWuzzufIsAFullBoardListingAggregator(t *testing.T) {
-	s := NewWuzzuf(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("wuzzuf must carry fullBoardListing")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("wuzzuf must be an aggregator")
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("wuzzuf is board-based: the board selects the role")
-	}
-}

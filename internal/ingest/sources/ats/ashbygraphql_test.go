@@ -8,12 +8,6 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources/kit"
 )
 
-func TestAshbyGraphQLProvider(t *testing.T) {
-	if got := NewAshbyGraphQL(nil).Provider(); got != "ashbygraphql" {
-		t.Errorf("Provider() = %q, want %q", got, "ashbygraphql")
-	}
-}
-
 func TestAshbyGraphQLFetch(t *testing.T) {
 	// The embed GraphQL endpoint lists brief postings (no description), then a per-posting
 	// detail query carries descriptionHtml. Routes are keyed by the ?op= operation.

@@ -40,7 +40,7 @@
 <style>
   /* Map Scalar's own theme surface onto the design system's live tokens (not a
      static snapshot) so it tracks the site's light/dark toggle automatically —
-     see openspec/changes/migrate-api-docs-scalar/design.md, Decision 6.
+     see openspec/changes/archive/2026-09-08-migrate-api-docs-scalar/design.md, Decision 6.
 
      Targets `.light-mode`/`.dark-mode` unscoped, not `#scalar-app` or any
      selector requiring them as its descendant: Scalar's `useColorMode` applies

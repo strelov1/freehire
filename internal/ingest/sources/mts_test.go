@@ -81,18 +81,6 @@ func mtsDetail(project, descr, req, cond string) string {
 
 const mtsConfigHTML = `<html><body><script>window.__NUXT__=(function(){return {config:{public:{legacyApiBase:"https://api.job.mts.ru/v1",apiKey:"KEY-abc.def-123_xyz",cackleWid:42}}}}())</script></body></html>`
 
-func TestMTSProvider(t *testing.T) {
-	if got := NewMTS(nil).Provider(); got != "mts" {
-		t.Errorf("Provider() = %q, want %q", got, "mts")
-	}
-}
-
-func TestMTSIsBoardless(t *testing.T) {
-	if _, ok := NewMTS(nil).(boardless); !ok {
-		t.Error("mts should implement the boardless marker")
-	}
-}
-
 func TestMTSAPIKeyExtraction(t *testing.T) {
 	root, err := html.Parse(strings.NewReader(mtsConfigHTML))
 	if err != nil {

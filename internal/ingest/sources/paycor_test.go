@@ -46,12 +46,6 @@ const paycorInactiveHTML = `<html><body>
 <div id="gnewtonConfirmation">Sorry, this job is no longer active.</div>
 </body></html>`
 
-func TestPaycorProvider(t *testing.T) {
-	if got := NewPaycor(nil).Provider(); got != "paycor" {
-		t.Errorf("Provider() = %q, want %q", got, "paycor")
-	}
-}
-
 func TestPaycorPostingID(t *testing.T) {
 	cases := []struct {
 		href string

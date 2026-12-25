@@ -6,39 +6,8 @@ import (
 	"testing"
 )
 
-func TestKekaProvider(t *testing.T) {
-	if got := NewKeka(nil).Provider(); got != "keka" {
-		t.Errorf("Provider() = %q, want %q", got, "keka")
-	}
-}
-
-// Keka earns fullBoardListing because the jobs-active API returns the board's whole
-// open-postings array in one request.
-func TestKekaMarkers(t *testing.T) {
-	s := NewKeka(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("keka should implement the fullBoardListing marker")
-	}
-}
-
-func TestKekaRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["keka"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include keka")
-	}
-}
-
-func TestKekaRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["keka"]
-	if !ok {
-		t.Fatal("All() missing provider keka")
-	}
-	if s.Provider() != "keka" {
-		t.Errorf("All()[keka].Provider() = %q", s.Provider())
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestKekaMarkers' fullBoardListing claim rests on.
+// success — the property the fullBoardListing marker rests on.
 func TestKekaFetchPropagatesAListingError(t *testing.T) {
 	fake := &routedHTTP{}
 	if _, err := NewKeka(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {

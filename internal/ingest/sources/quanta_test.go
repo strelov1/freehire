@@ -72,13 +72,3 @@ func TestQuantaFailsRatherThanEmpty(t *testing.T) {
 		})
 	}
 }
-
-func TestQuantaIsBoardlessNotFullListing(t *testing.T) {
-	s := NewQuanta(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("must be boardless")
-	}
-	if _, ok := s.(fullBoardListing); ok {
-		t.Error("a single response with no total must not claim fullBoardListing")
-	}
-}

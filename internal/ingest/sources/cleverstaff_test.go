@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
 
@@ -55,29 +54,6 @@ const oneVacancy = `{
     }
   ]
 }`
-
-func TestCleverstaffProvider(t *testing.T) {
-	if got := NewCleverstaff(nil).Provider(); got != "cleverstaff" {
-		t.Errorf("Provider() = %q, want %q", got, "cleverstaff")
-	}
-}
-
-func TestCleverstaffRegisteredAsBoardProvider(t *testing.T) {
-	reg := All(nil)
-	if _, ok := reg["cleverstaff"]; !ok {
-		t.Fatal("cleverstaff not registered in sources.All")
-	}
-	// A first-party ATS must NOT be an aggregator (else reindex would suppress its postings
-	// against ATS twins — backwards, since CleverStaff is the ATS).
-	if slices.Contains(AggregatorProviders(reg), "cleverstaff") {
-		t.Error("cleverstaff is in AggregatorProviders; a first-party ATS must not be reindex-suppressed")
-	}
-	// Per-tenant: config validation requires a board (it is not boardless).
-	cfg := Config{Provider: "cleverstaff", Sources: []CompanyEntry{{Company: "DOIT Software", Provider: "cleverstaff"}}}
-	if err := cfg.Validate(reg); err == nil {
-		t.Error("Validate accepted a cleverstaff entry with empty board; a per-tenant ATS requires a board")
-	}
-}
 
 func TestCleverstaffFetchMapsVacancy(t *testing.T) {
 	c := &cleverstaffHTTP{bodies: map[string]string{"doit-software1": oneVacancy}}

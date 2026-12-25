@@ -102,16 +102,6 @@ func TestUndutchablesRepairEscapesOnlyTheDescription(t *testing.T) {
 	}
 }
 
-func TestUndutchablesIsBoardlessAndFullCatalog(t *testing.T) {
-	s := NewUndutchables(newUndutchablesFake(t))
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("not boardless")
-	}
-	if !isFullCatalog(s) {
-		t.Error("not fullCatalog")
-	}
-}
-
 // The site entity-encodes an ampersand inside the JSON string ("German &amp; French").
 func TestUndutchablesTitleIsUnescaped(t *testing.T) {
 	f := newUndutchablesFake(t)

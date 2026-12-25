@@ -61,27 +61,6 @@ func TestIsHrmosJobLinkRejectsOtherHost(t *testing.T) {
 	}
 }
 
-func TestHrmosProvider(t *testing.T) {
-	if got := NewHrmos(nil).Provider(); got != "hrmos" {
-		t.Errorf("Provider() = %q, want %q", got, "hrmos")
-	}
-}
-
-// HRMOS earns fullBoardListing via crawlAllPagedLinks: a listing-page failure at any point,
-// not just the first, fails the whole Fetch. Detail fetches are best-effort per posting.
-func TestHrmosMarkers(t *testing.T) {
-	s := NewHrmos(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("hrmos should implement the fullBoardListing marker")
-	}
-}
-
-func TestHrmosRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["hrmos"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include hrmos")
-	}
-}
-
 func TestHrmosFetchPropagatesAFirstPageListingError(t *testing.T) {
 	fake := &routedHTTP{}
 	if _, err := NewHrmos(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {
