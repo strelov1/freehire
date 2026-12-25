@@ -53,11 +53,15 @@ func (r Runner) ingestBoard(ctx context.Context, e sources.CompanyEntry) Stats {
 	// until the whole board finishes.
 	if ss, streaming := src.(sources.StreamingSource); streaming && !r.recent() {
 		st, listed := r.ingestStream(ctx, e, ss)
-		// A streaming board that made no progress at all AND failed is a true outage;
-		// partial progress is a success signal, not a board failure.
-		if st.Failed > 0 && st.Ingested == 0 {
+		switch {
+		case st.Failed > 0 && st.Ingested == 0:
+			// A streaming board that made no progress at all AND failed is a true outage;
+			// partial progress is a success signal, not a board failure.
 			r.recordFailure(ctx, e, errors.New("streaming board failed with no progress"))
-		} else {
+		case st.Interrupted > 0 && !boardListedAnyPosting(st):
+			// The run ended before the board named a posting, which says nothing about the
+			// board: its health stays as it was, like an interrupted buffered board's below.
+		default:
 			r.recordSuccess(ctx, e, st.Ingested, boardListedAnyPosting(st), r.completeListingFingerprint(ctx, src, listed, st))
 		}
 		return st
@@ -111,7 +115,8 @@ func (r Runner) fillCompanyDescription(ctx context.Context, e sources.CompanyEnt
 	// Through canonicalOf, like the posting upsert: a board whose company a merge retired must
 	// not write (or insert a 0-job row) under the retired slug, which would shadow the alias
 	// redirect and leave the canonical company without the description.
-	slug := canonicalOf(r.streamCompanyCanonical(ctx, e), normalize.CompanySlug(e.Company))
+	slug := normalize.CompanySlug(e.Company)
+	slug = canonicalOf(r.resolveSlugAliases(ctx, e, []string{slug}), slug)
 	due, err := filler.CompanyDescriptionDue(ctx, slug, time.Now().Add(-CompanyDescriptionRefreshWindow))
 	if err != nil {
 		log.Printf("ingest: %s board %q (%s): company description due-check: %v", e.Provider, e.Board, e.Company, err)

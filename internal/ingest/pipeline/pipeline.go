@@ -76,7 +76,7 @@ type CanonicalCompany struct {
 
 // companyCanonical maps a derived slug to its canonical employer; Slug is the derived slug
 // itself when the registry has nothing to say. Nil keeps the derived slug.
-// Buffered boards resolve one batch; streaming boards memoize each company as it arrives.
+// A buffered board resolves its companies in one lookup, a streaming board in one per batch.
 type companyCanonical func(derivedSlug string) CanonicalCompany
 
 // resolveAll canonicalizes and deduplicates the company scope a stale sweep must withhold.
