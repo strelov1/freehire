@@ -7,29 +7,18 @@ import DeleteAccountButton from './DeleteAccountButton.svelte';
 // BEFORE its confirmation block is replaced by the shared component, then pin the new
 // behaviour: the dialog survives a provider round trip, and the typed address does not.
 
-const {
-  deleteAccount,
-  reauthenticatePassword,
-  connectedIdentities,
-  billingManageUrl,
-  begin,
-  expiry,
-  forget,
-  goto,
-  invalidateAll,
-  user,
-} = vi.hoisted(() => ({
-  deleteAccount: vi.fn(),
-  reauthenticatePassword: vi.fn(),
-  connectedIdentities: vi.fn(),
-  billingManageUrl: vi.fn(),
-  begin: vi.fn(),
-  expiry: vi.fn(),
-  forget: vi.fn(),
-  goto: vi.fn(),
-  invalidateAll: vi.fn(),
-  user: { current: null as User | null },
-}));
+const { deleteAccount, reauthenticatePassword, connectedIdentities, begin, expiry, forget, goto, invalidateAll, user } =
+  vi.hoisted(() => ({
+    deleteAccount: vi.fn(),
+    reauthenticatePassword: vi.fn(),
+    connectedIdentities: vi.fn(),
+    begin: vi.fn(),
+    expiry: vi.fn(),
+    forget: vi.fn(),
+    goto: vi.fn(),
+    invalidateAll: vi.fn(),
+    user: { current: null as User | null },
+  }));
 
 const draft = vi.hoisted(() => ({ next: null as unknown }));
 
@@ -48,7 +37,7 @@ vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p, base: '', assets: '' }));
 vi.mock('$app/navigation', () => ({ goto, invalidateAll }));
 vi.mock('#lib/api.js', () => ({
-  api: { deleteAccount, reauthenticatePassword, connectedIdentities, billingManageUrl },
+  api: { deleteAccount, reauthenticatePassword, connectedIdentities },
   ApiError: StubApiError,
 }));
 vi.mock('#lib/auth.svelte.js', () => ({ currentUser: () => user.current }));
@@ -93,7 +82,6 @@ beforeEach(() => {
   expiry.mockReset().mockReturnValue(null);
   deleteAccount.mockReset().mockResolvedValue(undefined);
   reauthenticatePassword.mockReset().mockResolvedValue('2099-01-01T00:00:00Z');
-  billingManageUrl.mockReset().mockResolvedValue({ url: null });
   connectedIdentities.mockReset().mockResolvedValue({
     has_password: false,
     identities: [{ provider: 'google', status: 'active', linked_at: '', can_unlink: true }],
@@ -112,6 +100,15 @@ describe('DeleteAccountButton — guarantees that must not move', () => {
     });
 
     expect(deleteButton().disabled).toBe(false);
+  });
+
+  it('says what happens to a paid plan before anything is deleted', async () => {
+    signedIn(true);
+    render(DeleteAccountButton);
+    await openDialog();
+
+    expect(within(dialog()).getByText(/on this website is cancelled together with your account/)).toBeTruthy();
+    expect(within(dialog()).getByText(/cancel it in your App Store settings first/)).toBeTruthy();
   });
 
   it('will not delete on a near-miss of the typed address', async () => {

@@ -52,6 +52,25 @@ export function formatDateTime(ts: string | null | undefined, locale: Locale): s
   return d ? d.toLocaleString(locale, { ...DATE_PARTS, hour: '2-digit', minute: '2-digit' }) : '';
 }
 
+const DAY_MS = 86400 * 1000;
+
+function utcDate(d: Date, locale: Locale): string {
+  return d.toLocaleDateString(locale, { ...DATE_PARTS, timeZone: 'UTC' });
+}
+
+/** The day a posting date states, '' when it carries a time. Many sources state only the day,
+ *  which arrives as midnight UTC: in the visitor's zone that is the day before anywhere west of
+ *  UTC. Only a posting date is read this way. Any other stamp at midnight UTC is an instant. */
+function statedDay(postedAt: string | null | undefined, locale: Locale): string {
+  const d = parseTs(postedAt);
+  return d && d.getTime() % DAY_MS === 0 ? utcDate(d, locale) : '';
+}
+
+/** formatDateTime for a posting date, which has no hour to show when only the day is stated. */
+export function formatPostedAt(postedAt: string | null | undefined, locale: Locale): string {
+  return statedDay(postedAt, locale) || formatDateTime(postedAt, locale);
+}
+
 /** Whether s is a LinkedIn personal-profile URL: an http(s) link on linkedin.com (or a
  *  country/www subdomain) whose path is /in/<handle>. Mirrors the backend's shape check —
  *  the server re-validates on submit, so this is just for inline form feedback. */
@@ -132,7 +151,7 @@ export function timeAgo(ts: string | null | undefined, locale: Locale, style: Ti
 // A day. Inside it "20 minutes ago" is the answer a reader wants and a date cannot
 // give; past it the relative form starts losing to the date it replaced — "3 days
 // ago" is what a reader has to convert back before comparing two postings.
-const RECENT_MS = 86400 * 1000;
+const RECENT_MS = DAY_MS;
 
 /** timeAgo while the instant is still within the last day, formatDate once it is
  *  not; '' for null/invalid, like both. A timestamp in the FUTURE takes the date
@@ -141,10 +160,21 @@ const RECENT_MS = 86400 * 1000;
  *
  *  `style` reaches only the relative branch. Past the day boundary there is nothing to
  *  abbreviate, and a date a reader is comparing against another posting's must not be
- *  shortened out from under them. See `formatDate` for why `locale` is required. */
-export function formatDateOrAgo(ts: string | null | undefined, locale: Locale, style: TimeAgoStyle = 'long'): string {
+ *  shortened out from under them. See `formatDate` for why `locale` is required.
+ *
+ *  `postedAt` is the date of the posting the label belongs to. When only its day is stated, a ts
+ *  inside that day prints as that day: the posting date itself, and an edit in its first hours,
+ *  which would otherwise read as made the day before the posting. */
+export function formatDateOrAgo(
+  ts: string | null | undefined,
+  locale: Locale,
+  style: TimeAgoStyle = 'long',
+  postedAt?: string | null,
+): string {
   const d = parseTs(ts);
   if (!d) return '';
   const age = Date.now() - d.getTime();
-  return age >= 0 && age < RECENT_MS ? timeAgo(ts, locale, style) : formatDate(ts, locale);
+  if (age >= 0 && age < RECENT_MS) return timeAgo(ts, locale, style);
+  const day = statedDay(postedAt, locale);
+  return day && utcDate(d, locale) === day ? day : formatDate(ts, locale);
 }

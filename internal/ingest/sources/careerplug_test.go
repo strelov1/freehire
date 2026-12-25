@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -200,6 +201,38 @@ func TestCareerPlugUnreadableDetailIsMarkedNotDropped(t *testing.T) {
 					"the run withholds", markers[0].Company)
 			}
 		})
+	}
+}
+
+// An account with one posting answers GET /jobs with a redirect into that posting's application
+// form, whose anchors are the form's Spanish variant and the app.careerplug.com twin. Both name the
+// posting, so the listing must yield its canonical page once: the form in another language carries
+// a translated title.
+func TestCareerPlugApplyFormListingReadsThePostingPage(t *testing.T) {
+	form, err := os.ReadFile("testdata/careerplug/apply_form.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := (&routedHTTP{}).
+		route("?loc=es", strings.Replace(string(form), "Certified Personal Trainer", "Entrenador personal certificado", 2)).
+		route("/jobs/3697864", string(form)).
+		route("/jobs", string(form))
+
+	jobs, err := NewCareerPlug(fake).Fetch(context.Background(), CompanyEntry{
+		Company: "Acme Fitness", Provider: "careerplug", Board: "acme-fitness",
+	})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if len(jobs) != 1 {
+		t.Fatalf("got %d jobs, want the one posting: %+v", len(jobs), jobs)
+	}
+	j := jobs[0]
+	if j.ExternalID != "3697864" || j.URL != "https://acme-fitness.careerplug.com/jobs/3697864" {
+		t.Errorf("identity = %q %q, want the posting id and its canonical page", j.ExternalID, j.URL)
+	}
+	if j.Title != "Certified Personal Trainer" {
+		t.Errorf("Title = %q, want the posting page's own", j.Title)
 	}
 }
 
