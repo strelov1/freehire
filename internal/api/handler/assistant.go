@@ -151,7 +151,7 @@ func newAssistantHandlers(
 	screeningAnswers *screeninganswers.Store,
 	plans *plan.Store,
 	letter coverLetterDeps,
-	prices func(context.Context) []billing.PublicPrice,
+	billingSvc *billing.Service,
 ) *assistantHandlers {
 	h := &assistantHandlers{
 		experience:       bank,
@@ -172,7 +172,7 @@ func newAssistantHandlers(
 		stages:           queries,
 		plans:            plans,
 		extractPDFText:   resume.ExtractPDFText,
-		support:          supportDeps{prices: prices},
+		support:          supportDeps{billing: billingSvc},
 	}
 	// The fit reads come from the service, not from whichever handler holds it, so reshaping the
 	// CV surface cannot break a tool that grounds on the cached analysis.
