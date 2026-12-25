@@ -59,6 +59,7 @@ func seedProbeClosedBoard(t *testing.T, pool *pgxpool.Pool, q *db.Queries, kind 
 	case "chronic":
 		seedChronicBoard(t, pool, "linkedin", "engineer", 70)
 	case "empty-feed":
+		seedYieldingBoard(t, pool, "linkedin")
 		seedEmptyFeedBoard(t, pool, "linkedin", "engineer", 40)
 	case "board-gone":
 		seedBoardGoneBoard(t, pool, q, "linkedin", "engineer", "")

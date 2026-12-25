@@ -156,6 +156,7 @@ func TestCloseBoardGoneWorkerReportsCapAndQueryFailure(t *testing.T) {
 	truncate(t, pool)
 	for _, board := range []string{"gone-a", "gone-b", "gone-c"} {
 		seedBoardGoneBoard(t, pool, q, "teamtailor", board, "")
+		upsertBoardGoneJob(t, q, board, "1")
 	}
 	seedBoardGoneSibling(t, q, "teamtailor")
 	logs := captureLog(t)
@@ -163,10 +164,10 @@ func TestCloseBoardGoneWorkerReportsCapAndQueryFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("capped board-gone dry run: %v", err)
 	}
-	if report.boardsProcessed != 2 {
-		t.Fatalf("processed %d boards, want cap of 2", report.boardsProcessed)
+	if report.boardsProcessed != 2 || report.boardsLeft != 1 {
+		t.Fatalf("report = %+v, want 2 boards read and 1 left", report)
 	}
-	if !strings.Contains(logs.String(), "1 more board-gone board(s) exist") {
+	if !strings.Contains(logs.String(), "1 more board-gone board(s) not read") {
 		t.Fatalf("cap truncation was not reported: %s", logs.String())
 	}
 

@@ -165,9 +165,9 @@ LIMIT sqlc.arg(max_boards);
 -- Ordered oldest-evidence-first, so both callers see the worst boards first without a second
 -- sort. max_boards mirrors ListUnhealthyBoards's cap (see cmd/ingest's unhealthyBoardsCap,
 -- freehire 2026-08-14 incident): the per-run report passes a small one, the safety-net closer
--- passes a generous one large enough that a real chronic backlog is never silently truncated —
--- the two callers' needs differ, so one query with a caller-supplied cap serves both rather
--- than duplicating the threshold logic across an uncapped and a capped variant. total is the
+-- asks for every board, because one it has drained stays on this list and a cap would hide the
+-- boards behind it (freehire#5880) — the two callers' needs differ, so one query with a
+-- caller-supplied cap serves both rather than duplicating the threshold logic. total is the
 -- FULL count before the cap, same convention as ListUnhealthyBoards.Total.
 -- Only scheduled (active/pending) catalog identities participate; history stays in health.
 --
@@ -211,18 +211,25 @@ LIMIT sqlc.arg(max_boards);
 --     Requiring a CURRENT clean crawl rather than merely a recent one costs only a cycle's
 --     latency on a board that is genuinely empty and transiently failing.
 --
--- Ordered oldest-evidence-first and capped by max_boards, same convention as ListChronicBoards;
--- total is the FULL count before the cap.
-SELECT provider, board, region, last_success_at, last_yield_at, first_seen_at,
-       count(*) OVER () AS total
+-- Ordered oldest-evidence-first and uncapped: a board stays on this list after its jobs are
+-- closed, so a cap here would hide every board behind the oldest ones (freehire#5880).
+SELECT provider, board, region, last_success_at, last_yield_at, first_seen_at
 FROM board_health
 WHERE last_yield_at IS NOT NULL
   AND last_yield_at < now() - sqlc.arg(age_window)::interval
   AND last_success_at IS NOT NULL
   AND last_success_at >= now() - sqlc.arg(age_window)::interval
   AND consecutive_failures = 0
-ORDER BY last_yield_at, provider, board, region
-LIMIT sqlc.arg(max_boards);
+ORDER BY last_yield_at, provider, board, region;
+
+-- name: ListYieldingProviders :many
+-- The providers some board of which yielded a posting in the last week: the evidence that an
+-- adapter still reads its source, without which an empty board of it proves nothing. A week,
+-- not ListEmptyFeedBoards' window: when an adapter goes blind its boards leave that window over
+-- days, and the last to leave would vouch for the first. An unchanged board is re-read within
+-- three days (pipeline.QuietFor), so a source that works yields well inside a week.
+SELECT DISTINCT provider FROM board_health
+WHERE last_yield_at >= now() - interval '7 days';
 
 -- name: CountBoardHealthRegions :one
 -- How many board_health rows exist for one (provider, board) name across every region it has
@@ -302,9 +309,9 @@ WHERE provider = $1;
 
 -- name: ListBoardGoneBoards :many
 -- Boards with repeated explicit disappearance evidence spanning age_window, plus a recent
--- successful sibling crawl as a guard against provider-wide outages.
-SELECT h.provider, h.board, h.region, h.consecutive_board_gone_failures,
-       h.board_gone_since, count(*) OVER () AS total
+-- successful sibling crawl as a guard against provider-wide outages. Uncapped, for the reason
+-- ListEmptyFeedBoards gives.
+SELECT h.provider, h.board, h.region, h.consecutive_board_gone_failures, h.board_gone_since
 FROM board_health h
 WHERE h.board <> ''
   AND h.consecutive_board_gone_failures >= 3
@@ -318,5 +325,4 @@ WHERE h.board <> ''
         AND sibling.consecutive_failures = 0
         AND sibling.last_success_at >= now() - interval '48 hours'
   )
-ORDER BY h.board_gone_since, h.provider, h.board, h.region
-LIMIT sqlc.arg(max_boards);
+ORDER BY h.board_gone_since, h.provider, h.board, h.region;

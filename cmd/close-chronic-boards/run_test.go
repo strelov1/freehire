@@ -275,35 +275,39 @@ func captureLog(t *testing.T) *bytes.Buffer {
 	return &buf
 }
 
-// TestCloseChronicBoardsLogsWhenTheCapTruncates pins that a run bound by maxBoards says so: a
-// run at exactly the cap must not look identical to one with many more chronic boards behind
-// it, since maxChronicBoardsPerRun's own comment (main.go) argues that case would itself be
-// worth a human noticing.
-func TestCloseChronicBoardsLogsWhenTheCapTruncates(t *testing.T) {
+// TestCloseChronicBoardsLimitCountsBoardsClosedOn: a board with nothing left to close must not use
+// up the per-run limit, and a run the limit stops must say what it left.
+func TestCloseChronicBoardsLimitCountsBoardsClosedOn(t *testing.T) {
 	pool := startPostgres(t)
 	q := db.New(pool)
 	ctx := context.Background()
 	truncate(t, pool)
 
-	seedChronicBoard(t, pool, "greenhouse", "dead-board-1", 61)
-	seedChronicBoard(t, pool, "greenhouse", "dead-board-2", 61)
-	seedChronicBoard(t, pool, "greenhouse", "dead-board-3", 61)
+	seedChronicBoard(t, pool, "greenhouse", "drained", 90)
+	for i, board := range []string{"first", "second", "third"} {
+		seedChronicBoard(t, pool, "greenhouse", board, 80-i)
+		if _, err := q.UpsertJob(ctx, ingestParams(externalid.Namespace(board, "1"), "Chronic")); err != nil {
+			t.Fatalf("upsert %s: %v", board, err)
+		}
+	}
 
 	logs := captureLog(t)
-	report, err := closeChronicBoards(ctx, q, 60, 2, false) // cap of 2 against 3 chronic boards
+	report, err := closeChronicBoards(ctx, q, 60, 2, false)
 	if err != nil {
 		t.Fatalf("closeChronicBoards: %v", err)
 	}
-	if report.boardsProcessed != 2 {
-		t.Fatalf("boardsProcessed = %d, want 2 (bound by the cap)", report.boardsProcessed)
+	if report.boardsProcessed != 3 || report.jobsAffected != 2 || report.boardsLeft != 1 {
+		t.Fatalf("report = %+v, want 3 boards read, 2 jobs and 1 board left", report)
 	}
 	if !strings.Contains(logs.String(), "1 more chronic board") {
-		t.Errorf("log did not report the truncation: %s", logs.String())
+		t.Errorf("log did not report the board left unread: %s", logs.String())
+	}
+	if strings.Contains(logs.String(), "greenhouse/drained") {
+		t.Errorf("log has a line for a board with nothing to close: %s", logs.String())
 	}
 }
 
-// A run that is NOT truncated (fewer chronic boards than the cap) must not print a false "more
-// boards exist" line.
+// A run the limit did not stop must not print a false "more boards" line.
 func TestCloseChronicBoardsDoesNotLogTruncationWhenNotCapped(t *testing.T) {
 	pool := startPostgres(t)
 	q := db.New(pool)
@@ -311,12 +315,16 @@ func TestCloseChronicBoardsDoesNotLogTruncationWhenNotCapped(t *testing.T) {
 	truncate(t, pool)
 
 	seedChronicBoard(t, pool, "greenhouse", "dead-board", 61)
+	if _, err := q.UpsertJob(ctx, ingestParams(externalid.Namespace("dead-board", "1"), "Chronic")); err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
 
 	logs := captureLog(t)
-	if _, err := closeChronicBoards(ctx, q, 60, 100, false); err != nil {
+	report, err := closeChronicBoards(ctx, q, 60, 1, false) // exactly at the limit
+	if err != nil {
 		t.Fatalf("closeChronicBoards: %v", err)
 	}
-	if strings.Contains(logs.String(), "more chronic board") {
-		t.Errorf("log falsely reported truncation with no cap hit: %s", logs.String())
+	if report.boardsLeft != 0 || strings.Contains(logs.String(), "more chronic board") {
+		t.Errorf("report = %+v, log falsely reported boards left: %s", report, logs.String())
 	}
 }

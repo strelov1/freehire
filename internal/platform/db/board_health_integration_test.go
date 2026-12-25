@@ -191,8 +191,8 @@ func TestListBoardGoneBoardsRequiresRecentHealthySibling(t *testing.T) {
 	if _, err := pool.Exec(ctx, "UPDATE board_health SET board_gone_since = now() - interval '8 days'"); err != nil {
 		t.Fatalf("age board-gone evidence: %v", err)
 	}
-	params := ListBoardGoneBoardsParams{AgeWindow: pgtype.Interval{Days: 7, Valid: true}, MaxBoards: 10}
-	rows, err := q.ListBoardGoneBoards(ctx, params)
+	ageWindow := pgtype.Interval{Days: 7, Valid: true}
+	rows, err := q.ListBoardGoneBoards(ctx, ageWindow)
 	if err != nil {
 		t.Fatalf("list without healthy sibling: %v", err)
 	}
@@ -209,7 +209,7 @@ func TestListBoardGoneBoardsRequiresRecentHealthySibling(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("record healthy sibling: %v", err)
 	}
-	rows, err = q.ListBoardGoneBoards(ctx, params)
+	rows, err = q.ListBoardGoneBoards(ctx, ageWindow)
 	if err != nil {
 		t.Fatalf("list with healthy sibling: %v", err)
 	}
