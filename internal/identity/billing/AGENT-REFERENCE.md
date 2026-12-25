@@ -67,6 +67,12 @@ answer 404, and its worker exits without opening a connection.
   `tierFirst` ORDERS the ids and never filters them: a price we no longer sell is still the
   price somebody is being charged.
 
+- **What an account pays is read off its own subscriptions, never off the price list**
+  (`HeldPrices`). A subscriber keeps the price they bought at, and one price can carry a fixed
+  amount per currency, so `PublicPrices` says only what a new buyer pays. It covers both
+  products, and it is all or nothing: the support agent matches a charge against it, and a list
+  missing one price would disown a charge the account does owe.
+
 - **The source column is derived whole, never adjusted.** That is what makes a repeat free, an
   out-of-order delivery harmless, and refunds, cancellations and failed cards need no code
   of their own — they are already reflected in what we re-read.

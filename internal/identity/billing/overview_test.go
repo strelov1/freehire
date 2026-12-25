@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -212,5 +213,76 @@ func TestSubscriptionOverviewDoesNotFlagASingleSubscription(t *testing.T) {
 	}
 	if out.MultipleSubscriptions {
 		t.Fatalf("a single subscription must never be reported as a duplicate: %+v", out)
+	}
+}
+
+// heldByCustomer is a customer with a live subscription in each product, both on prices a new
+// buyer is not offered: a retired weekly Pro and an API plan billed in reais. An ended
+// subscription and one for something that is not a plan stand beside them.
+func heldByCustomer(apiCurrency string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/subscriptions":
+			_, _ = fmt.Fprintf(w, `{"object":"list","data":[`+
+				`{"status":"active","currency":"usd","items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_pro_monthly"}}]}},`+
+				`{"status":"past_due","currency":%q,"items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_api_monthly"}}]}},`+
+				`{"status":"canceled","currency":"usd","items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_pro_monthly"}}]}},`+
+				`{"status":"active","currency":"usd","items":{"data":[{"current_period_end":4102444800,"price":{"id":"price_something_else"}}]}}]}`, apiCurrency)
+		case "/prices/price_pro_monthly":
+			_, _ = w.Write([]byte(`{"id":"price_pro_monthly","unit_amount":300,"currency":"usd","active":false,"recurring":{"interval":"week"}}`))
+		case "/prices/price_api_monthly":
+			// As at the provider, the other currencies are there only when the read asks.
+			options := ""
+			if r.URL.Query().Get("expand[]") == "currency_options" {
+				options = `,"currency_options":{"brl":{"unit_amount":16900},"usd":{"unit_amount":2900}}`
+			}
+			_, _ = fmt.Fprintf(w, `{"id":"price_api_monthly","unit_amount":2900,"currency":"usd","recurring":{"interval":"month"}%s}`, options)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}
+}
+
+// TestHeldPricesAreWhatTheAccountPays covers the answer the public price list cannot give: what
+// THIS account is charged. Both live subscriptions are on it, each at its own price and in the
+// currency it is billed in.
+func TestHeldPricesAreWhatTheAccountPays(t *testing.T) {
+	t.Setenv("STRIPE_API_PRICE_IDS", apiPrice)
+	s := serviceWithProvider(t, heldByCustomer("brl"))
+
+	held, err := s.heldPricesOf(context.Background(), "cus_9")
+	if err != nil {
+		t.Fatalf("want no error, got %v", err)
+	}
+	var got []string
+	for _, p := range held {
+		got = append(got, fmt.Sprintf("%s %d %s/%s", p.Tier, p.AmountCents, p.Currency, p.Interval))
+	}
+	want := []string{"pro 300 usd/week", "api 16900 brl/month"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("held prices = %q, want %q", got, want)
+	}
+}
+
+// TestHeldPricesAreAllOrNothing: with one of two prices missing, a real charge would look like
+// one that belongs to nothing the account holds.
+func TestHeldPricesAreAllOrNothing(t *testing.T) {
+	t.Setenv("STRIPE_API_PRICE_IDS", apiPrice)
+	outage := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/prices/price_api_monthly" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		heldByCustomer("brl")(w, r)
+	}
+	for name, provider := range map[string]http.HandlerFunc{
+		"a price that cannot be read":                    outage,
+		"a price with no amount in the currency charged": heldByCustomer("jpy"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if held, err := serviceWithProvider(t, provider).heldPricesOf(context.Background(), "cus_9"); err == nil {
+				t.Fatalf("want an error, got %+v", held)
+			}
+		})
 	}
 }

@@ -2,6 +2,7 @@ package billing
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -206,12 +207,26 @@ func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPri
 	return out, nil
 }
 
-// price reads one price from the provider.
+// price reads one price from the provider, in the price's own currency.
 func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
+	return c.priceIn(ctx, id, "")
+}
+
+// priceIn is price as a subscription billed in this currency pays it. One price can carry a
+// fixed amount per currency, and its unit_amount is only the default one. A currency it does not
+// carry is an error: the default amount would be a wrong one.
+func (c *client) priceIn(ctx context.Context, id, currency string) (PublicPrice, error) {
+	path := "/prices/" + url.PathEscape(id)
+	if currency != "" {
+		path += "?" + url.Values{"expand[]": {"currency_options"}}.Encode()
+	}
 	var raw struct {
-		ID         string `json:"id"`
-		UnitAmount int64  `json:"unit_amount"`
-		Currency   string `json:"currency"`
+		ID              string `json:"id"`
+		UnitAmount      int64  `json:"unit_amount"`
+		Currency        string `json:"currency"`
+		CurrencyOptions map[string]struct {
+			UnitAmount int64 `json:"unit_amount"`
+		} `json:"currency_options"`
 		// A pointer so that only an explicit false archives: a reply without the field
 		// keeps selling what is configured, as before the field was read.
 		Active    *bool `json:"active"`
@@ -220,8 +235,15 @@ func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 			IntervalCount int    `json:"interval_count"`
 		} `json:"recurring"`
 	}
-	if err := c.do(ctx, http.MethodGet, "/prices/"+url.PathEscape(id), nil, "", &raw); err != nil {
+	if err := c.do(ctx, http.MethodGet, path, nil, "", &raw); err != nil {
 		return PublicPrice{}, err
+	}
+	if currency != "" && currency != raw.Currency {
+		option, ok := raw.CurrencyOptions[currency]
+		if !ok {
+			return PublicPrice{}, fmt.Errorf("billing: price %q has no amount in %q", id, currency)
+		}
+		raw.UnitAmount, raw.Currency = option.UnitAmount, currency
 	}
 	return PublicPrice{
 		ID:          raw.ID,

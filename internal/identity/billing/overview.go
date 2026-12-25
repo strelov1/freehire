@@ -123,6 +123,49 @@ func (s *Service) priceOf(ctx context.Context, sub subscription, tierPrices []st
 	return 0, "", "", lastErr
 }
 
+// HeldPrices is what this account pays by card now, one entry per plan it holds in either
+// product, tagged with the plan. PublicPrices cannot answer that: whoever bought at a price since
+// replaced goes on paying it, and it is on no public list.
+//
+// Like SubscriptionOverview it returns ErrNoSubscription for an account that never transacted.
+func (s *Service) HeldPrices(ctx context.Context, userID int64) ([]PublicPrice, error) {
+	if !s.cfg.Enabled() {
+		return nil, ErrDisabled
+	}
+	customer, err := s.stripe().customerOf(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return s.heldPricesOf(ctx, customer)
+}
+
+// heldPricesOf is HeldPrices once the customer is known, split out so it can be tested without a
+// database. All or nothing: a list missing one price would disown a charge the account does owe.
+func (s *Service) heldPricesOf(ctx context.Context, customer string) ([]PublicPrice, error) {
+	sub, err := s.client.subscriberState(ctx, customer)
+	if err != nil {
+		return nil, err
+	}
+	var out []PublicPrice
+	for _, held := range sub.Subscriptions {
+		if !entitlingStatuses[held.Status] {
+			continue
+		}
+		for _, id := range held.PriceIDs {
+			if !s.cfg.Sells(id) {
+				continue
+			}
+			p, err := s.client.priceIn(ctx, id, held.Currency)
+			if err != nil {
+				return nil, err
+			}
+			p.Tier = s.cfg.listOf(id).tier
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
 // invoices lists this customer's charges, newest first. A failure returns an empty list so
 // losing receipts does not take down the subscription details.
 func (c *client) invoices(ctx context.Context, customerID string) []Invoice {

@@ -21,6 +21,9 @@ type subscription struct {
 	ID     string
 	ItemID string
 	Status string
+	// Currency is what this subscription is billed in, which need not be its price's own (see
+	// client.priceIn).
+	Currency string
 	// CurrentPeriodEnd is when the paid period runs out. Zero means unreadable and entitles
 	// nobody (see the note on the missing sentinel below).
 	CurrentPeriodEnd time.Time

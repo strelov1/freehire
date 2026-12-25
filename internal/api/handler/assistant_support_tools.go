@@ -82,9 +82,11 @@ type accountSummary struct {
 	Allowances   []accountAllowance    `json:"allowances_today"`
 	SupportToday supportAllowance      `json:"support_messages_today"`
 	Recent       []accountHistoryEntry `json:"recent_activity"`
-	// Prices is what each plan costs today, so a charge the user names can be matched to a
-	// plan ("$29 is the API plan") instead of being handed over unexplained.
-	Prices []accountPrice `json:"current_prices,omitempty"`
+	// OwnPrices is what this account pays by card for each plan it holds, so a charge the user
+	// names can be matched to a plan instead of being handed over unexplained. Prices is what a
+	// new buyer pays today, which a subscriber who bought earlier does not.
+	OwnPrices []accountPrice `json:"own_prices,omitempty"`
+	Prices    []accountPrice `json:"current_prices,omitempty"`
 }
 
 type accountPrice struct {
@@ -107,6 +109,22 @@ func accountPrices(prices []billing.PublicPrice) []accountPrice {
 	return out
 }
 
+// ownPrices is what this account pays by card. Nil when it pays nothing by card, and when the
+// provider cannot say: a charge is then handed to a person, and the rest of the account still
+// answers.
+func (h *assistantHandlers) ownPrices(ctx context.Context, userID int64) []accountPrice {
+	ctx, cancel := context.WithTimeout(ctx, applyTimeout)
+	defer cancel()
+	held, err := h.support.billing.HeldPrices(ctx, userID)
+	if err != nil {
+		if !billingAbsent(err) {
+			log.Printf("support: could not read what user %d pays: %v", userID, err)
+		}
+		return nil
+	}
+	return accountPrices(held)
+}
+
 func paymentSourceLabel(source string) string {
 	switch source {
 	case "stripe":
@@ -126,7 +144,7 @@ func (h *assistantHandlers) myAccountTool() assistant.Tool {
 		Title:  "Read my plan and usage",
 		Effect: assistant.EffectReads,
 		Description: "Read the signed-in user's own plan: the tier, when it is valid until, how it was paid " +
-			"(card, app store or granted), their API plan if they hold one (a separate subscription from Pro), what each plan costs today, what is left of today's allowances, how many support messages are left today and their latest plan activity. " +
+			"(card, app store or granted), their API plan if they hold one (a separate subscription from Pro), what they pay by card for each plan they hold, what each plan costs a new buyer today, what is left of today's allowances, how many support messages are left today and their latest plan activity. " +
 			"Call it before saying anything about their plan, payment or limits. Takes no arguments.",
 		Schema: assistant.EmptySchema,
 		Run: func(ctx context.Context, userID int64, _ json.RawMessage) (any, error) {
@@ -178,8 +196,9 @@ func (h *assistantHandlers) myAccountTool() assistant.Tool {
 			for _, e := range history {
 				out.Recent = append(out.Recent, accountHistoryEntry{Label: e.Label, Date: e.Day})
 			}
-			if h.support.prices != nil {
-				out.Prices = accountPrices(h.support.prices(ctx))
+			if h.support.billing != nil {
+				out.OwnPrices = h.ownPrices(ctx, userID)
+				out.Prices = accountPrices(h.support.billing.PublicPrices(ctx))
 			}
 			return out, nil
 		},

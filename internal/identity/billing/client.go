@@ -125,6 +125,7 @@ type stripeSubscriptionList struct {
 	Data []struct {
 		ID                string `json:"id"`
 		Status            string `json:"status"`
+		Currency          string `json:"currency"`
 		CurrentPeriodEnd  int64  `json:"current_period_end"`
 		CancelAt          int64  `json:"cancel_at"`
 		CancelAtPeriodEnd bool   `json:"cancel_at_period_end"`
@@ -166,7 +167,7 @@ func (c *client) subscriberState(ctx context.Context, customerID string) (subscr
 	out := subscriber{Subscriptions: make([]subscription, 0, len(raw.Data))}
 	for _, s := range raw.Data {
 		sub := subscription{
-			ID: s.ID, Status: s.Status,
+			ID: s.ID, Status: s.Status, Currency: s.Currency,
 			InvoiceID: s.LatestInvoice.ID, InvoiceStatus: s.LatestInvoice.Status, InvoiceReason: s.LatestInvoice.BillingReason,
 		}
 		if s.CancelAt > 0 {
