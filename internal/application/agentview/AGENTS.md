@@ -19,5 +19,5 @@ every MCP call is a POST to one URL and a search answer is a list.
 - **Two kinds, one count.** `kind` (`search`/`detail`) stays in the log for analysis;
   `Aggregate` dedups on `(viewer, job, day)` alone.
 - **Dropping beats blocking.** A full buffer drops the event and counts it.
-- `cmd/rollup-views` applies the counts to `job_daily_views.agent_uniques` and
-  `jobs.view_count`; `uniques` and `page_uniques` never move from here.
+- `cmd/rollup-views` applies the counts to `job_daily_views.agent_uniques` and the posting's
+  total in `job_view_counts`; `uniques` and `page_uniques` never move from here.

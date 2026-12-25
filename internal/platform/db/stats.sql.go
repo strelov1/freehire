@@ -159,9 +159,8 @@ type GetPageViewTotalsRow struct {
 //
 // "viewed" is the human view total (anonymous + signed-in, every visitor) produced by
 // the nginx-log aggregation worker. It sums the worker's per-day rollup
-// (job_daily_views), NOT jobs.view_count — a SUM over the 6M-row jobs table seqscans
-// for ~90s and times the endpoint out. (The per-job "N views" on the job card still
-// reads jobs.view_count directly, no scan.)
+// (job_daily_views), NOT the per-job totals: those are `uniques` + `agent_uniques`, which
+// mixes in API reads and agents. (The "N views" on the job card is that total.)
 //
 // **The rollup is not small.** This comment used to call it "small and fast", which was
 // wrong and expensive: measured 2026-09-16 it holds 9,944,162 rows in 843 MB, carries
@@ -191,10 +190,9 @@ type GetPageViewTotalsRow struct {
 // Migration 0138 added `page_uniques` with a `DEFAULT 0` and deliberately did not
 // backfill it, so every row the worker wrote before that day carries a zero: measured
 // 2026-09-16, July held 203,781 `uniques` and August 5,194,396, both against a
-// `page_uniques` of 0. Neither is recoverable. `cmd/rollup-views --backfill` reads the
-// older .gz history, but `processed_view_logs` marks a file applied by its filesystem
-// identity and skips it forever after — which is the same cursor that stops a re-run
-// double-counting `uniques` — and the host's logrotate keeps 12 days, so the July and
+// `page_uniques` of 0. Neither is recoverable: `processed_view_logs` marks a file applied
+// and `cmd/rollup-views` skips it forever after, which is what stops a re-run
+// double-counting `uniques`, and the host's logrotate keeps two weeks, so the July and
 // August logs are gone from disk regardless. Publishing the sum as a cumulative total
 // would trade "inflated by robots" for "silently the last fortnight", so the window is
 // published beside the number instead. It is DERIVED (the earliest day the column

@@ -363,8 +363,8 @@ export interface Job {
   enriched_at?: string;
   enrichment_version: number /* int32 */;
   /**
-   * ViewCount/AppliedCount are the materialized counters of distinct signed-in users who
-   * viewed and who marked applied, served straight from the jobs columns.
+   * ViewCount is the posting's total views, people, API and agents (cmd/rollup-views).
+   * AppliedCount counts the distinct signed-in users who marked applied.
    */
   view_count: number /* int32 */;
   applied_count: number /* int32 */;
