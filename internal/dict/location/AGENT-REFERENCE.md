@@ -43,19 +43,19 @@ Curated dictionary deriving ISO 3166-1 alpha-2 country codes, region codes, and 
   counts right after a place of its own country or the country's name (`codeAfterItsPlace`:
   "Libreville, GA", "Kingston, JM") and in a source's country field (`NormalizeCountry`),
   except "NA" ("not applicable") and a code that is also a state's or a province's: adapters
-  pass states there too. A value that is a country for certain, picked in a form or stored,
-  goes through `CountryCode`, which takes every code. `isBareCode` is the check for free
-  text, `countryToRegion` the full map for regions. A new country goes there unless its bare
-  code is measured to be safe.
+  pass states there too. A value that is a country for certain (picked in a form, stored, or
+  sent in the country field of a search) goes through `CountryCode`, which takes every code.
+  `isBareCode` is the check for free text, `countryToRegion` the full map for regions. A new
+  country goes there unless its bare code is measured to be safe.
 - **A country name that is also a town in another country is that town when the rest of its
   location names that country and no other** (`townNamedLikeCountry`, `nameOnlyCountries`
   only): "Jamaica, US" (Queens), "Liberia, Guanacaste, Costa Rica", "Niger, Nigeria" (the
   state). A town several countries share names none of them, so "Kingston, Jamaica" stays
   Jamaica. A location that names nothing else is read by the caller's countries (`ParseIn`:
   pandapelatam's "Liberia" beside `cr`). Inside a hyphenated token the name speaks only where
-  nothing else states a country (`holdNameOnlyCountry`): "OCONUS-Bahamas" is the Bahamas,
-  "Briarwood-Jamaica, NY" is not Jamaica. A name that is mostly the other place is withheld
-  instead; the list is on `nameOnlyCountryNames`.
+  no country is stated and no city places the line (`holdNameOnlyCountry`): "OCONUS-Bahamas"
+  is the Bahamas, "Briarwood-Jamaica, NY" is not Jamaica. A name that is mostly the other
+  place is withheld instead; the list is on `nameOnlyCountryNames`.
 - **Non-US/CA region names live in `foreignSubdivisionNames`** (`foreign_subdivisions.go`),
   merged into `nameToCountry` at init. Names only; a name with a second reading
   (`Punjab`, `Victoria`, `Berkshire`) is withheld, and the contested territories (Crimea,

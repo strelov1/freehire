@@ -2,6 +2,7 @@ package location
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -84,8 +85,10 @@ func TestTownNamedLikeACountry(t *testing.T) {
 		{"Benin, Edo, Nigeria", []string{"ng"}},
 		{"Niger, Nigeria", []string{"ng"}},
 		{"Palau, Coahuila, Mexico", []string{"mx"}},
+		{"Jamaica, Based in United States", []string{"us"}},
 		// The country, when its own places or several countries stand beside it.
 		{"Montego Bay, Jamaica", []string{"jm"}},
+		{"Montego Bay, Jamaica, US", []string{"jm", "us"}},
 		{"Jamaica, Canada, United States", []string{"ca", "jm", "us"}},
 		{"New York, NY; Kingston, Jamaica", []string{"jm", "us"}},
 		// A country that has no such town leaves both stated.
@@ -108,6 +111,10 @@ func TestCallersCountryNamesTheTown(t *testing.T) {
 	if g := ParseIn("Liberia", []string{"lr"}); !reflect.DeepEqual(g.Countries, []string{"lr"}) {
 		t.Errorf(`ParseIn("Liberia", lr) countries = %v, want [lr]`, g.Countries)
 	}
+	// The line states its own country, so the caller's is not asked.
+	if g := ParseIn("Jamaica, US", []string{"jm"}); !reflect.DeepEqual(g.Countries, []string{"us"}) {
+		t.Errorf(`ParseIn("Jamaica, US", jm) countries = %v, want [us]`, g.Countries)
+	}
 }
 
 // TestCountryNameInsideAHyphenatedToken pins that a name-only country named between hyphens
@@ -124,12 +131,25 @@ func TestCountryNameInsideAHyphenatedToken(t *testing.T) {
 		{"MS-Grenada", []string{"us"}},
 		{"Briarwood-Jamaica, NY, US", []string{"us"}},
 		{"Cuba-Rushford Central School District, New York", []string{"us"}},
+		{"Cuba-Rushford Central School District, Buffalo", []string{"us"}},
 		{"Palau-solità i Plegamans", []string{"es"}},
 	}
 	for _, tt := range tests {
 		if g := Parse(tt.location); !reflect.DeepEqual(g.Countries, tt.countries) {
 			t.Errorf("Parse(%q) countries = %v, want %v", tt.location, g.Countries, tt.countries)
 		}
+	}
+}
+
+// TestRepeatedCountryNameCostsNoMore pins that the places beside a country name are read once
+// per location: a line repeating the name must not read all of itself again at each one.
+func TestRepeatedCountryNameCostsNoMore(t *testing.T) {
+	allocs := func(names int) float64 {
+		line := strings.TrimSuffix(strings.Repeat("Bahamas, ", names), ", ")
+		return testing.AllocsPerRun(1, func() { Parse(line) })
+	}
+	if short, long := allocs(200), allocs(800); long > 6*short {
+		t.Errorf("four times the names take %.0f allocations instead of %.0f", long, short)
 	}
 }
 

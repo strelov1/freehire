@@ -57,8 +57,8 @@ var alpha3ToAlpha2 = map[string]string{
 // CountryCode maps a country, written as alpha-2, alpha-3 or a plain name, to freehire's
 // canonical lowercase alpha-2 code, and a value outside the curated set (countryToRegion)
 // to "". It is for a value that is a country for certain: a person's choice in a form, a
-// stored code. The name case reuses nameToCountry, the lookup Parse uses for a location
-// string's country token.
+// stored code, the country field of a search. The name case reuses nameToCountry, the
+// lookup Parse uses for a location string's country token.
 func CountryCode(value string) string {
 	c := strings.ToLower(strings.TrimSpace(value))
 	if _, ok := countryToRegion[c]; ok {

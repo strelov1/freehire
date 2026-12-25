@@ -58,6 +58,11 @@ type parseState struct {
 	// seen, held back until the whole string has been read and applied only if nothing
 	// else stated one AND they agree. See applyCityFallback.
 	cityFallbackCountries map[string]struct{}
+	// heldCountries are the nameOnlyCountries named inside a hyphenated token, which speak
+	// only where neither a stated country nor a city does. See holdNameOnlyCountry.
+	heldCountries map[string]struct{}
+	// beside keeps townNamedLikeCountry's reading of the location it was last asked about.
+	beside locationNames
 	// Subdivision codes the line states, and the cities it names, are collected over the
 	// whole line: the state usually FOLLOWS the city ("Roseville, CA").
 	statedSubdivisions map[string]struct{}
@@ -102,6 +107,7 @@ func newParseState(location string, known []string) *parseState {
 		tokCountry:            map[string]struct{}{},
 		tokRegion:             map[string]struct{}{},
 		cityFallbackCountries: map[string]struct{}{},
+		heldCountries:         map[string]struct{}{},
 		statedSubdivisions:    map[string]struct{}{},
 		segmentSubdivisions:   map[string]map[string]struct{}{},
 		countryVotes:          map[string]int{},
@@ -137,9 +143,7 @@ func (p *parseState) cleanToken(tok string) (_ string, parenthetical, ok bool) {
 	if tok == "" {
 		return "", false, false
 	}
-	tok = stripCityPrefix(tok)
-	tok = stripAreaWords(tok)
-	tok = stripPostalPrefix(tok)
+	tok = cutPlacePrefix(tok)
 	if p.foreignPostcodes {
 		// The postcode alone, or after its town ("Saint-Denis 97400, La Réunion").
 		if isUSZip(tok) {
@@ -150,6 +154,17 @@ func (p *parseState) cleanToken(tok string) (_ string, parenthetical, ok bool) {
 			tok = strings.Join(f[:len(f)-1], " ")
 		}
 	}
+	tok = cutPlaceWords(tok)
+	return tok, parenthetical, tok != ""
+}
+
+// cutPlacePrefix cuts what stands before the name of the place a token states.
+func cutPlacePrefix(tok string) string {
+	return stripPostalPrefix(stripAreaWords(stripCityPrefix(tok)))
+}
+
+// cutPlaceWords cuts the words around the name of the place a token states.
+func cutPlaceWords(tok string) string {
 	// The city of an arrondissement, and a compound town written with spaces for its
 	// hyphens ("Issy les Moulineaux"); see location_fr.go.
 	tok = hyphenFolded(frenchPlaceToken(tok))
@@ -160,8 +175,7 @@ func (p *parseState) cleanToken(tok string) (_ string, parenthetical, ok bool) {
 	// "Remote within Canada" -> "canada"; see stripPlacePreposition.
 	tok = stripWorkmodeWords(stripPlacePreposition(tok))
 	// After the work-mode strip, so the known-place guard sees the same token that resolves.
-	tok = stripStoreCode(tok)
-	return tok, parenthetical, tok != ""
+	return stripStoreCode(tok)
 }
 
 // readToken reads the i-th comma-token, already cleaned: each stage either consumes it or
@@ -492,6 +506,6 @@ func (p *parseState) holdNameOnlyCountry(name string) bool {
 	if !isNameOnlyCode(code) {
 		return false
 	}
-	p.cityFallbackCountries[code] = struct{}{}
+	p.heldCountries[code] = struct{}{}
 	return true
 }

@@ -139,17 +139,50 @@ var countryNamesakes = map[string]string{
 // Costa Rica; "Kingston, Jamaica" and a list of several countries keep the country. A
 // location that names nothing else is read by the caller's countries.
 func (p *parseState) townNamedLikeCountry(i int, tok string) bool {
-	code := nameToCountry[tok]
-	if !isNameOnlyCode(code) {
+	if !isNameOnlyCode(nameToCountry[tok]) {
 		return false
 	}
+	if p.beside.isTown == nil || p.beside.loc != p.segs[i] {
+		p.beside = p.namesIn(i)
+	}
+	town, asked := p.beside.isTown[tok]
+	if !asked {
+		town = isTownBeside(tok, p.beside.places, p.hint)
+		p.beside.isTown[tok] = town
+	}
+	return town
+}
+
+// locationNames is what townNamedLikeCountry has read of one location: a line may repeat a
+// country name thousands of times.
+type locationNames struct {
+	loc    tokenLocation
+	places map[string]struct{} // every place the location names
+	isTown map[string]bool     // the answers given, by country name
+}
+
+// namesIn collects the places of the location toks[i] belongs to.
+func (p *parseState) namesIn(i int) locationNames {
+	names := locationNames{loc: p.segs[i], places: map[string]struct{}{}, isTown: map[string]bool{}}
+	first := i
+	for first > 0 && p.segs[first-1] == names.loc {
+		first--
+	}
+	for j := first; j < len(p.toks) && p.segs[j] == names.loc; j++ {
+		names.places[cutPlaceWords(cutPlacePrefix(trimToken(p.toks[j])))] = struct{}{}
+	}
+	return names
+}
+
+// isTownBeside is townNamedLikeCountry's rule: tok, a country's name, beside the places of
+// its location. The caller's countries (known) speak only where the location is silent.
+func isTownBeside(tok string, places, known map[string]struct{}) bool {
 	// A country, a subdivision or a curated city outranks a name only the city table knows:
 	// "Edo" beside "Nigeria" is the state, though alone it reads as Tokyo.
 	stated, inferred := map[string]struct{}{}, map[string]struct{}{}
-	for j := range p.toks {
-		place := stripWorkmodeWords(trimToken(p.toks[j]))
-		// The name written twice proves nothing: "Jamaica - Jamaica, NY 11418".
-		if p.segs[j] != p.segs[i] || place == tok {
+	for place := range places {
+		if place == tok {
+			// The name written twice proves nothing: "Jamaica - Jamaica, NY 11418".
 			continue
 		}
 		if c := statedBeside(place, tok); c != "" {
@@ -158,20 +191,22 @@ func (p *parseState) townNamedLikeCountry(i int, tok string) bool {
 			inferred[ce.Country] = struct{}{}
 		}
 	}
-	var others map[string]struct{}
-	for _, set := range []map[string]struct{}{stated, inferred, p.hint} {
-		if _, own := set[code]; own {
-			return false
-		}
-		if len(others) == 0 {
-			others = set
-		}
+	own := nameToCountry[tok]
+	if _, ok := inferred[own]; ok {
+		return false
+	}
+	others := stated
+	if len(others) == 0 {
+		others = inferred
+	}
+	if len(others) == 0 {
+		others = known
 	}
 	if len(others) != 1 {
 		return false
 	}
 	for country := range others {
-		return hasTownCalled(tok, country)
+		return country != own && hasTownCalled(tok, country)
 	}
 	return false
 }
