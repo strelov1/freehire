@@ -260,10 +260,13 @@
       {#if providers.length > 0 && !isRecovery}
         <div class="flex flex-col gap-3">
           {#each providers as provider (provider)}
+            <!-- An API address, not a page: without the reload flag the router reports a 404 before it
+                 lets the browser go there. -->
             <Button
               variant="outline"
               class={buttonSizeClass}
               href={`/api/v1/auth/oauth/${provider}/start?returnTo=${encodeURIComponent(returnTo)}`}
+              data-sveltekit-reload
             >
               <ProviderIcon {provider} class="size-5" />
               Continue with {providerLabels[provider]}

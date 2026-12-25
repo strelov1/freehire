@@ -106,10 +106,14 @@ GROUP BY g.owner_id;
 -- change one here alone and the wave's answer stops matching the rebuild's, which surfaces as
 -- a canon whose countries change every time the drain touches it.
 --
--- One deliberate difference: the seed carries no EXISTS test. The caller named these rows, and
+-- Two deliberate differences. The seed carries no EXISTS test. The caller named these rows, and
 -- a row representing nobody answers with its own geography — a self-union, and a documented
 -- no-op merge. That keeps the caller to one error branch instead of making it tell "this row
 -- owns nothing" apart from a failure.
+--
+-- And the walk carries each member's geography along instead of joining jobs again for it: for a
+-- wave's 40,000 owners the planner answered that join by reading the whole table, 10 minutes of
+-- the wave (2026-12-24). The rebuild reads the whole table anyway.
 --
 -- An id matching no open canonical row simply yields no row for that id, which the caller
 -- reads as "no widening".
@@ -118,14 +122,16 @@ WITH RECURSIVE member AS (
            NOT (o.source = ANY(coalesce(sqlc.arg(aggregators)::text[], '{}')))
                AND (cardinality(array_remove(o.countries, '')) > 0
                     OR cardinality(array_remove(array_remove(o.regions, ''), 'global')) > 0) AS owner_pinned,
-           true AS adds_countries
+           true AS adds_countries,
+           o.countries, o.regions, o.cities, o.metros
     FROM jobs o
     WHERE o.id = ANY(sqlc.arg(owner_ids)::bigint[])
       AND o.closed_at IS NULL
       AND o.duplicate_of IS NULL
     UNION ALL
     SELECT m.owner_id, c.id, m.depth + 1, m.owner_pinned,
-           NOT (m.owner_pinned AND c.source = ANY(coalesce(sqlc.arg(aggregators)::text[], '{}')))
+           NOT (m.owner_pinned AND c.source = ANY(coalesce(sqlc.arg(aggregators)::text[], '{}'))),
+           c.countries, c.regions, c.cities, c.metros
     FROM member m
     JOIN jobs c ON c.duplicate_of = m.member_id
     WHERE c.closed_at IS NULL AND m.depth < 8
@@ -137,14 +143,13 @@ SELECT
     array_agg(DISTINCT t.val) FILTER (WHERE t.kind = 'y' AND t.val <> '')::text[] AS cities,
     array_agg(DISTINCT t.val) FILTER (WHERE t.kind = 'm' AND t.val <> '')::text[] AS metros
 FROM member m
-JOIN jobs o ON o.id = m.member_id
 LEFT JOIN LATERAL (
-    SELECT 'c'::text AS kind, e AS val FROM unnest(o.countries) AS e WHERE m.adds_countries
+    SELECT 'c'::text AS kind, e AS val FROM unnest(m.countries) AS e WHERE m.adds_countries
     UNION ALL
-    SELECT 'r', e FROM unnest(o.regions) AS e WHERE m.adds_countries
+    SELECT 'r', e FROM unnest(m.regions) AS e WHERE m.adds_countries
     UNION ALL
-    SELECT 'y', e FROM unnest(o.cities) AS e
+    SELECT 'y', e FROM unnest(m.cities) AS e
     UNION ALL
-    SELECT 'm', e FROM unnest(o.metros) AS e
+    SELECT 'm', e FROM unnest(m.metros) AS e
 ) t ON true
 GROUP BY m.owner_id;

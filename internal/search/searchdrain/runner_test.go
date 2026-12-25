@@ -87,7 +87,10 @@ func (s *fakeStore) Jobs(_ context.Context, ids []int64) ([]db.Job, error) {
 	return out, nil
 }
 
-func (s *fakeStore) Complete(_ context.Context, entries []Claimed) error {
+func (s *fakeStore) Complete(ctx context.Context, entries []Claimed) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var ids []int64
@@ -148,7 +151,13 @@ type fakeIndexer struct {
 
 func newFakeIndexer() *fakeIndexer { return &fakeIndexer{indexErr: map[int64]error{}} }
 
-func (ix *fakeIndexer) IndexBatch(ctx context.Context, jobs []db.Job) error {
+// IndexBatch accepts every wave and fails it, if at all, when it is waited for: that is how the
+// engine reports a document it rejects.
+func (ix *fakeIndexer) IndexBatch(_ context.Context, jobs []db.Job) (Wait, error) {
+	return func(ctx context.Context) error { return ix.apply(ctx, jobs) }, nil
+}
+
+func (ix *fakeIndexer) apply(ctx context.Context, jobs []db.Job) error {
 	ix.mu.Lock()
 	ids := make([]int64, len(jobs))
 	for i, j := range jobs {

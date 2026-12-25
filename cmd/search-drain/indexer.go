@@ -32,9 +32,6 @@ type docBuilder struct {
 }
 
 // clusterKey identifies one role cluster, which is how the job-reality counts are grouped.
-// RoleClusterCountsFor matches its two input sets as a cross product (see that query's doc
-// comment), so the caller keys results by the exact pair rather than trusting that every
-// returned row belongs to a job in this wave.
 type clusterKey struct {
 	companySlug     string
 	roleFingerprint string
@@ -48,24 +45,38 @@ var sourceTypeOf = sources.SourceTypes(sources.Taxonomy())
 // withholds them (search.Withheld), resolved once from the same adapter taxonomy.
 var unseenWindows = search.UnseenWindows(sources.UnseenWindows(sources.Taxonomy(), search.UnseenWindow))
 
-func (ix searchIndexer) IndexBatch(ctx context.Context, jobs []db.Job) error {
+func (ix searchIndexer) IndexBatch(ctx context.Context, jobs []db.Job) (searchdrain.Wait, error) {
 	docs, withheld, err := docBuilder{ix.q}.build(ctx, jobs)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := ix.client.IndexJobs(ctx, docs); err != nil {
-		return err
+	index := ix.client.Async()
+	if err := index.IndexJobs(ctx, docs); err != nil {
+		return nil, err
 	}
 	// A withheld job may still have a document from before search withheld it. It is marked closed,
 	// because a deletion task costs minutes on this index whatever it is given. Not through
 	// search_delete_outbox: that queue treats an open canonical job as reopened and puts it
 	// straight back on this one.
-	if err := ix.client.CloseJobs(ctx, withheld); err != nil {
-		return fmt.Errorf("%w: hide withheld jobs: %w", searchdrain.ErrSkipWave, err)
+	hide := ix.client.Async()
+	if err := hide.CloseJobs(ctx, withheld); err != nil {
+		return nil, hideErr(err)
 	}
-	// After Meilisearch accepted the wave. A failure here is queued, never returned.
-	ix.mirror.Apply(ctx, search.FacetdWrite{Upserts: docs, Delete: withheld})
-	return nil
+	return func(ctx context.Context) error {
+		if err := index.Wait(ctx); err != nil {
+			return err
+		}
+		if err := hide.Wait(ctx); err != nil {
+			return hideErr(err)
+		}
+		// After Meilisearch accepted the wave. A failure here is queued, never returned.
+		ix.mirror.Apply(ctx, search.FacetdWrite{Upserts: docs, Delete: withheld})
+		return nil
+	}, nil
+}
+
+func hideErr(err error) error {
+	return fmt.Errorf("%w: hide withheld jobs: %w", searchdrain.ErrSkipWave, err)
 }
 
 // build returns the documents of the jobs search shows and the ids of those it withholds.
@@ -98,7 +109,7 @@ func (b docBuilder) build(ctx context.Context, jobs []db.Job) ([]search.JobDocum
 			log.Printf("search-drain: role-cluster counts for wave: %v", err)
 		} else {
 			for _, r := range rows {
-				counts[clusterKey{r.CompanySlug, r.RoleFingerprint.String}] = r
+				counts[clusterKey{r.CompanySlug, r.RoleFingerprint}] = r
 			}
 		}
 	}
@@ -187,13 +198,10 @@ type facetDeleter struct {
 	mirror *facetdMirror // nil when FACETD_URL is unset
 }
 
-func (d facetDeleter) DeleteBatch(ctx context.Context, jobIDs []int64) error {
+func (d facetDeleter) DeleteBatch(ctx context.Context, jobIDs []int64) (searchdrain.Wait, error) {
 	rows, err := d.q.PrepareSearchDeletions(ctx, jobIDs)
 	if err != nil {
-		return fmt.Errorf("%w: prepare removals: %v", searchdrain.ErrSkipWave, err)
-	}
-	if len(rows) == 0 {
-		return nil
+		return nil, fmt.Errorf("%w: prepare removals: %w", searchdrain.ErrSkipWave, err)
 	}
 	var closed, duplicates, removed []int64
 	for _, row := range rows {
@@ -208,15 +216,28 @@ func (d facetDeleter) DeleteBatch(ctx context.Context, jobIDs []int64) error {
 			}
 		}
 	}
-	if err := d.client.CloseJobs(ctx, closed); err != nil {
-		return fmt.Errorf("%w: update closure markers: %v", searchdrain.ErrSkipWave, err)
+	mark, remove := d.client.Async(), d.client.Async()
+	if err := mark.CloseJobs(ctx, closed); err != nil {
+		return nil, markErr(err)
 	}
-	if err := d.client.MarkDuplicateJobs(ctx, duplicates); err != nil {
-		return fmt.Errorf("%w: update duplicate markers: %v", searchdrain.ErrSkipWave, err)
+	if err := mark.MarkDuplicateJobs(ctx, duplicates); err != nil {
+		return nil, markErr(err)
 	}
-	if err := d.client.DeleteJobs(ctx, removed); err != nil {
-		return err
+	if err := remove.DeleteJobs(ctx, removed); err != nil {
+		return nil, err
 	}
-	d.mirror.Apply(ctx, search.FacetdWrite{Close: closed, Duplicate: duplicates, Delete: removed})
-	return nil
+	return func(ctx context.Context) error {
+		if err := mark.Wait(ctx); err != nil {
+			return markErr(err)
+		}
+		if err := remove.Wait(ctx); err != nil {
+			return err
+		}
+		d.mirror.Apply(ctx, search.FacetdWrite{Close: closed, Duplicate: duplicates, Delete: removed})
+		return nil
+	}, nil
+}
+
+func markErr(err error) error {
+	return fmt.Errorf("%w: update visibility markers: %w", searchdrain.ErrSkipWave, err)
 }

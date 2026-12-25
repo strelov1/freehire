@@ -38,8 +38,13 @@ ON CONFLICT (job_id) DO NOTHING;
 -- FOR UPDATE OF o locks only outbox rows; SKIP LOCKED lets concurrent workers take
 -- disjoint rows; the lease predicate reclaims entries whose worker died (stale
 -- claimed_at), so no separate reaper process is needed.
+--
+-- The locked rows are stamped by job_id, not id: a writer that re-stamped an entry after this
+-- statement began gave it a new id, which the statement cannot look up. Such entries dropped out,
+-- and a short wave ends a run: three in a row stopped with 350,000 to 600,000 entries queued,
+-- because their last wave was 2 to 5 short of 40,000 (2026-12-23).
 WITH claimable AS (
-    SELECT o.id, o.job_id
+    SELECT o.job_id
     FROM search_outbox o
     WHERE o.failed_at IS NULL
       AND (o.claimed_at IS NULL
@@ -68,7 +73,7 @@ WITH claimable AS (
 UPDATE search_outbox o
 SET claimed_at = now()
 FROM claimable c
-WHERE o.id = c.id
+WHERE o.job_id = c.job_id
 RETURNING o.id, o.job_id;
 
 -- name: DeleteSearchOutboxEntries :exec

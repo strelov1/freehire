@@ -330,9 +330,7 @@ func (h *jobsHandlers) attachGhostToRows(ctx context.Context, rows []db.Job, vie
 	}
 }
 
-// clusterKey identifies one role cluster. The bulk count query matches its two sets
-// as a cross product, so the caller keys by the exact pair rather than trusting that
-// every returned row belongs to a card on this page.
+// clusterKey identifies one role cluster.
 type clusterKey struct {
 	companySlug     string
 	roleFingerprint string
@@ -371,7 +369,7 @@ func (h *jobsHandlers) roleClusterCounts(ctx context.Context, rows []db.Job) map
 	}
 	out := make(map[clusterKey]clusterCount, len(rowsOut))
 	for _, r := range rowsOut {
-		out[clusterKey{r.CompanySlug, r.RoleFingerprint.String}] = clusterCount{int(r.RepostCount), int(r.MassCount)}
+		out[clusterKey{r.CompanySlug, r.RoleFingerprint}] = clusterCount{int(r.RepostCount), int(r.MassCount)}
 	}
 	return out
 }
