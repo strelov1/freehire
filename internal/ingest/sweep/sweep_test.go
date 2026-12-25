@@ -403,8 +403,35 @@ func refs(boards ...string) []pipeline.BoardRef {
 	return out
 }
 
+func TestSitemapLDJSONRereadsStoredDeadlines(t *testing.T) {
+	now := time.Date(2027, time.January, 31, 12, 0, 0, 0, time.UTC)
+	off, err := BodyRefreshFor("", "", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cutoff := time.Date(2026, time.December, 26, 0, 0, 0, 0, time.UTC)
+	if off.WithDetailReread("sitemapldjson", cutoff.Add(-time.Hour)).Enabled() {
+		t.Error("a refresh before the cutoff would keep offering the same pages")
+	}
+	want := BodyRefresh{Cutoff: cutoff, Slices: 64, Slot: 36}
+	if got := off.WithDetailReread("sitemapldjson", now); got != want {
+		t.Fatalf("deadline refresh = %+v, want %+v", got, want)
+	}
+	// The window crosses New Year, and every slice still gets its three days.
+	passes := map[int64]int{}
+	for day := range 200 {
+		if r := off.WithDetailReread("sitemapldjson", cutoff.AddDate(0, 0, day)); r.Enabled() {
+			passes[r.Slot]++
+		}
+	}
+	for slot := range int64(64) {
+		if passes[slot] != 3 {
+			t.Errorf("slice %d is read on %d days, want 3", slot, passes[slot])
+		}
+	}
+}
+
 func TestWithDetailReread(t *testing.T) {
-	// 2026-11-04 is day 308 of the year; 308 % 7 = 0.
 	now := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
 	off, err := BodyRefreshFor("", "", now)
 	if err != nil {
@@ -412,7 +439,7 @@ func TestWithDetailReread(t *testing.T) {
 	}
 
 	got := off.WithDetailReread("ess", now)
-	want := BodyRefresh{Cutoff: detailFieldAdded["ess"], Slices: detailRereadSlices, Slot: 0}
+	want := BodyRefresh{Cutoff: deadlineReadLive, Slices: 7, Slot: 0}
 	if got != want {
 		t.Errorf("listed provider = %+v, want %+v", got, want)
 	}
@@ -422,7 +449,7 @@ func TestWithDetailReread(t *testing.T) {
 	}
 
 	// A row that can never be stamped must not come back for as long as the source lists it.
-	over := detailFieldAdded["ess"].Add(detailRereadWindow + time.Hour)
+	over := deadlineReadLive.Add(21*24*time.Hour + time.Hour)
 	if got := off.WithDetailReread("ess", over); got.Enabled() {
 		t.Errorf("past the window = %+v, want disabled", got)
 	}

@@ -116,7 +116,7 @@ func run() int {
 		return 0
 	}
 
-	// Marker-only mode stops here, before anything Meilisearch-related; see config.Reindex.DedupOnly.
+	// Marker-only mode stops here, before the rebuild; see config.Reindex.DedupOnly.
 	//
 	// It is also the one mode whose exit code carries the passes' outcome: they are log-and-continue so a
 	// failure cannot stop the rebuild after them, but here there is no rebuild to protect.
@@ -126,7 +126,16 @@ func run() int {
 			ctx, cancel = context.WithTimeout(ctx, rcfg.DedupBudget)
 			defer cancel()
 		}
-		return dedupOnlyExit(ctx, q, int(fuzzyWorkers))
+		expire := func(context.Context) error { return nil } // no engine configured: nothing holds the class
+		if cfg.MeiliKey != "" {
+			client := search.NewClient(cfg.MeiliURL, cfg.MeiliKey)
+			var facetd facetdWriter
+			if facetdURL != "" {
+				facetd = search.NewFacetdClient(facetdURL, nil)
+			}
+			expire = func(ctx context.Context) error { return expireFresh(ctx, client, facetd, time.Now()) }
+		}
+		return dedupOnlyExit(ctx, q, int(fuzzyWorkers), expire)
 	}
 
 	// Captured before anything else runs: a full facet reindex reads every job's CURRENT content, so any
@@ -247,10 +256,11 @@ func run() int {
 	return 0
 }
 
-// dedupOnlyExit is the whole of the marker-only mode: the three passes, and their outcome as an exit code.
-// It is a function so a test can assert the exit code without run()'s pool, config and Meilisearch client;
-// otherwise re-introducing a swallowed outcome (`refreshDuplicateMarkers(ctx, q); return 0`) would keep every test green.
-func dedupOnlyExit(ctx context.Context, q *db.Queries, fuzzyWorkers int) int {
+// dedupOnlyExit is the whole of the marker-only mode: what time alone changed, the three passes, and their
+// outcome as an exit code. It is a function so a test can assert the exit code without run()'s pool, config and
+// Meilisearch client; otherwise re-introducing a swallowed outcome (`refreshDuplicateMarkers(ctx, q); return 0`)
+// would keep every test green.
+func dedupOnlyExit(ctx context.Context, q *db.Queries, fuzzyWorkers int, expire func(context.Context) error) int {
 	// Riding the marker-only schedule, which runs several times a day: without it a posting
 	// that only aged would reach search at a full rebuild, and those no longer run on a timer.
 	// First, because it is one query and the marker passes are what the unit's timeout cuts.
@@ -259,7 +269,18 @@ func dedupOnlyExit(ctx context.Context, q *db.Queries, fuzzyWorkers int) int {
 		failed++
 		log.Printf("reindex: time crossings: %v", err)
 	}
+	// Beside the marker passes, not before them: Meilisearch runs one task at a time, so this edit
+	// can wait most of an hour behind a drain wave.
+	expired := make(chan error, 1)
+	go func() { expired <- expire(ctx) }()
 	failed += refreshDuplicateMarkers(ctx, q, fuzzyWorkers)
+	switch err := <-expired; {
+	case err != nil && budgetSpent(ctx, err):
+		log.Print("reindex: expire the fresh class: run budget spent before the engine got to it")
+	case err != nil:
+		failed++
+		log.Printf("reindex: expire the fresh class: %v", err)
+	}
 	return worker.ExitCode(failed, 0)
 }
 

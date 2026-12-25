@@ -120,21 +120,41 @@ func TestClassify_Deterministic(t *testing.T) {
 	}
 }
 
-func TestAgeCrossingDaysAreWhereClassifyChanges(t *testing.T) {
+func TestExportedAgesAreWhereClassifyChanges(t *testing.T) {
 	created := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	// An evergreen marker makes "old" the second signal, so the old-age crossing shows.
-	at := func(days int, evergreen bool) Result {
-		return Classify(Input{
-			Now: created.Add(time.Duration(days) * 24 * time.Hour), CreatedAt: created,
-			RepostCount: 1, MassPostingCount: 1, HasEvergreenText: evergreen,
-		})
+	at := func(days int, in Input) Result {
+		in.Now, in.CreatedAt = created.Add(time.Duration(days)*24*time.Hour), created
+		in.RepostCount, in.MassPostingCount = max(in.RepostCount, 1), max(in.MassPostingCount, 1)
+		return Classify(in)
 	}
-	got := AgeCrossingDays()
-	fresh, old := int(got[0]), int(got[1])
-	if at(fresh-1, false).Class != ClassFresh || at(fresh, false).Class != ClassStale {
-		t.Errorf("fresh crossing %d: class does not turn there", fresh)
+	// Alone, or with the one signal a fresh job may carry: fresh turns to stale and nothing else,
+	// which is what lets the index be corrected from the age alone.
+	for name, in := range map[string]Input{
+		"no signal":   {},
+		"reposted":    {RepostCount: 1 + repostThreshold},
+		"mass-posted": {RepostCount: massThreshold, MassPostingCount: massThreshold},
+	} {
+		if before, after := at(StaleAgeDays-1, in).Class, at(StaleAgeDays, in).Class; before != ClassFresh || after != ClassStale {
+			t.Errorf("%s: class goes %q -> %q at day %d, want fresh -> stale", name, before, after, StaleAgeDays)
+		}
 	}
-	if at(old-1, true).Class != ClassStale || at(old, true).Class != ClassLikelyEvergreen {
-		t.Errorf("old crossing %d: class does not turn there", old)
+	// An evergreen marker makes "old" the second signal, so its crossing shows.
+	evergreen := Input{HasEvergreenText: true}
+	if before, after := at(OldAgeDays-1, evergreen).Class, at(OldAgeDays, evergreen).Class; before != ClassStale || after != ClassLikelyEvergreen {
+		t.Errorf("class goes %q -> %q at day %d, want stale -> likely-evergreen", before, after, OldAgeDays)
+	}
+	// The posted date matters only to a job already old, and stops mattering at StaleAgeDays.
+	for _, tc := range []struct {
+		age, postedAge int
+		want           bool
+	}{
+		{OldAgeDays, StaleAgeDays - 1, true},
+		{OldAgeDays, StaleAgeDays, false},
+		{OldAgeDays - 1, StaleAgeDays - 1, false},
+	} {
+		in := Input{HasPostedAt: true, PostedAt: created.Add(time.Duration(tc.age-tc.postedAge) * 24 * time.Hour)}
+		if got := at(tc.age, in).Evidence.IsFakeFreshness; got != tc.want {
+			t.Errorf("fake freshness at age %d, posted %d days ago = %t, want %t", tc.age, tc.postedAge, got, tc.want)
+		}
 	}
 }

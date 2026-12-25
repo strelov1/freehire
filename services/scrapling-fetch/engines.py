@@ -126,6 +126,9 @@ def http_fetcher(proxies: ProxyConfig, send=_scrapling_send):
             timeout=HTTP_TIMEOUT_SECONDS,
             follow_redirects=False,
             retries=1,
+            # Otherwise Scrapling adds a Google Referer, and Cloudflare refuses the request for it
+            # (2026-12-24: 0 of 20 KariyerNet pages served with it, 20 of 20 without).
+            stealthy_headers=False,
         )
         if req.body and req.method in ("POST", "PUT"):
             kwargs["data"] = req.body

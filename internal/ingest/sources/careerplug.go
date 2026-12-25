@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
 	"golang.org/x/net/html"
@@ -119,10 +120,19 @@ func careerplugJobID(u string) string {
 	return firstSubmatch(careerplugJobIDPattern, u)
 }
 
-// careerplugJobLinks returns the absolute, deduplicated hrefs of all /jobs/<id> job-page
-// anchors, resolved against base (a card links the same job from its title and other controls).
+// careerplugJobLinks returns the posting page https://<host>/jobs/<id> of every job anchor, once
+// per id. The href itself is not the posting's address: GET /jobs of an account with one opening
+// redirects into its application form, whose anchors are the form's other-language variants
+// (?loc=es, with a translated title) and its app.careerplug.com twin.
 func careerplugJobLinks(base *url.URL, root *html.Node) []string {
-	return jobLinks(base, root, func(href string) bool { return careerplugJobID(href) != "" })
+	var out []string
+	for _, href := range jobLinks(base, root, func(href string) bool { return careerplugJobID(href) != "" }) {
+		page := base.JoinPath("jobs", careerplugJobID(href)).String()
+		if !slices.Contains(out, page) {
+			out = append(out, page)
+		}
+	}
+	return out
 }
 
 // careerplugPosting is the schema.org JobPosting decoded from a CareerPlug job page's

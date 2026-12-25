@@ -100,10 +100,10 @@ var scraplingProviders = map[string]scraplingProvider{
 	"infojobs": {scraplingRoute{scraplingfetch.ModeBrowser, true}, func(f *Client) Source {
 		return NewInfoJobs(f)
 	}},
-	// Cloudflare-managed challenge: 403 to every plain request, direct or proxied; the browser
-	// solves it from the crawl host's own IP.
-	"bayt": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
-		return NewBayt(f)
+	// Cloudflare's challenge to every plain client. Since 2026-12-21 the crawl host's own IP gets
+	// one the browser cannot solve; some of the proxy's exits are not challenged (nextExit).
+	"bayt": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewBayt(nextExit{f})
 	}},
 	// Its sitemap answered a Cloudflare challenge to http + proxy; the browser reads sitemap and
 	// pages alike.
@@ -123,10 +123,11 @@ var scraplingProviders = map[string]scraplingProvider{
 		return NewHHWithDetailGetter(NewClient(), pacedHHDetail(f))
 	}},
 	// Only its Cloudflare-challenged pages, still paced: the sitemap CDN and the public Algolia
-	// index have no Cloudflare in front and stay on the plain client.
-	"startupjobs": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
+	// index have no Cloudflare in front and stay on the plain client. Refused like bayt.
+	"startupjobs": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
 		plain := NewClient()
-		return NewStartupJobs(pacedStartupJobsSite(f), plain, plain, 0)
+		site := pacedResolvedGetter(f, startupjobsDetailInterval, startupjobsDetailBurst)
+		return NewStartupJobs(nextExit{site}, plain, plain, 0)
 	}},
 	// 403 to the Go client's TLS fingerprint and to every proxied request; Chrome's fingerprint
 	// from the crawl host is served.
@@ -197,19 +198,24 @@ var scraplingProviders = map[string]scraplingProvider{
 	"wuzzuf": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
 		return NewWuzzuf(pacedWuzzufSite(f))
 	}},
-	// Cloudflare's challenge on the listing to every datacenter IP: through the proxy a plain
-	// request and the impersonating fetcher pass only partly, while the browser from the crawl
-	// host's own IP passes. The posting JSON on oferta.occ.com.mx is not challenged and stays on
-	// a plain client with the browser-compatible User-Agent.
-	"occ": {scraplingRoute{scraplingfetch.ModeBrowser, false}, func(f *Client) Source {
-		return NewOCC(occSplit{HTMLGetter: f, JSONGetter: NewCompatibleUAClient()})
+	// Only the listing, refused like bayt. The posting JSON on oferta.occ.com.mx is not challenged
+	// and stays on a plain client with the browser-compatible User-Agent.
+	"occ": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewOCC(occSplit{HTMLGetter: nextExit{f}, JSONGetter: NewCompatibleUAClient()})
+	}},
+	// Since 2026-12-19 Cloudflare challenges every plain client on the listing and the posting
+	// pages. Refused like bayt, still paced.
+	"tenstreet": {scraplingRoute{scraplingfetch.ModeHTTP, true}, func(f *Client) Source {
+		return NewTenstreet(nextExit{pacedTenstreet(f)})
 	}},
 	// Since 2026-12-17 Cloudflare challenges every client without Chrome's TLS fingerprint, from
 	// every address; the impersonating fetcher from the crawl host's own IP is served the landing
-	// and the posting pages. The adapter paces itself. No redirect is followed, as on the plain
-	// client: robots.txt forbids every query string, and a redirect can add one.
+	// and the posting pages, the latter only when the request names a referer: 0 of 9 without
+	// one, 9 of 9 with the site's own home page (2026-12-24). The adapter paces itself. No
+	// redirect is followed, as on the plain client: robots.txt forbids every query string, and a
+	// redirect can add one.
 	"hellowork": {scraplingRoute{scraplingfetch.ModeHTTP, false}, func(f *Client) Source {
-		return NewHelloWork(withoutRedirects(f))
+		return NewHelloWork(withoutRedirects(withReferer(f, helloworkHome)))
 	}},
 	// The fixed proxy exit is 429'd on every detail page once a run has spent its budget, so a
 	// large hydration run times out with nothing stored. The impersonating fetcher over the

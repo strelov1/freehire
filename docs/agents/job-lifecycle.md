@@ -86,7 +86,9 @@ So `board_health.last_yield_at` records when a board last YIELDED a posting. **B
 ### Boardless catalogue status backstops
 
 The November 2026 audit found dead postings from `instaffo`, `remotedotcom` and
-`thehub` outside the company-scoped sweep. Reed's bounded keyword union has the
+`thehub` outside the company-scoped sweep. `remotejobsfinder` joined them when its
+posting sitemap disappeared (2026-12-18): every crawl of it fails, so no sweep
+reaches its rows. Reed's bounded keyword union has the
 same scope gap and is covered for its own stored Reed posting URLs; employer
 redirect URLs are deliberately excluded. None claims `fullCatalog`, so when an
 employer leaves the listing its last postings never re-enter that sweep's scope.

@@ -1,0 +1,44 @@
+package sources
+
+import (
+	"context"
+	"time"
+
+	"golang.org/x/net/html"
+)
+
+// nextExit asks for a page again while the site refuses it. It is for a site that challenges most
+// of the rotating proxy's addresses and serves the rest: every ask leaves from other ones. A paced
+// site hands it the paced getter, so that every ask, and not only the first, waits its turn.
+type nextExit struct{ site HTMLResolvedGetter }
+
+const (
+	// nextExitAsks bounds the asks for one page. Of the sites on it the strictest served two asks
+	// in five (2026-12-24; the fetch service tries three addresses in each), so all 15 fail for
+	// about one page in two thousand. A listing walk needs every page of hundreds.
+	nextExitAsks = 15
+	// nextExitWindow is how long after the first ask another may still start. A refusal takes
+	// seconds, but an address that never answers holds its ask for scraplingHTTPTimeout.
+	nextExitWindow = 3 * time.Minute
+	// nextExitBudget bounds the whole call: the last ask can also wait out a hold that another
+	// page's 429 put on the site. It stays inside the five minutes a run keeps free at its end
+	// (startupjobsDeadlineMargin).
+	nextExitBudget = nextExitWindow + scraplingHTTPTimeout
+)
+
+func (n nextExit) GetHTML(ctx context.Context, url string) (*html.Node, error) {
+	root, _, err := n.GetHTMLResolved(ctx, url)
+	return root, err
+}
+
+func (n nextExit) GetHTMLResolved(ctx context.Context, url string) (root *html.Node, final string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, nextExitBudget)
+	defer cancel()
+	start := time.Now()
+	again := func(err error) bool { return isRefusedOrTransient(err) && time.Since(start) < nextExitWindow }
+	err = retryWhile(ctx, nextExitAsks-1, 0, again, func() (err error) {
+		root, final, err = n.site.GetHTMLResolved(ctx, url)
+		return err
+	})
+	return root, final, err
+}

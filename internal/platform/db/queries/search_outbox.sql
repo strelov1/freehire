@@ -184,15 +184,21 @@ ON CONFLICT (job_id) DO UPDATE
 
 -- name: EnqueueSearchAgeCrossings :execrows
 -- Queue the open canonical postings whose search document changed in the window (since, until]
--- through their age alone, with no write to the row: their created_at age crossed one of
--- age_days — the reality class turns at fixed ages (jobreality.AgeCrossingDays) — or their
--- posted_at age crossed one of posted_age_days, where the fake-freshness flag turns
--- (jobreality.PostedAgeCrossingDays). Nothing else would ever queue them, so without this pass
--- they waited for a full rebuild. EnqueueSearchUnseenCrossings is the other half of the pass.
+-- through their age alone, with no write to the row, and has to be built again to show it:
+--   * first seen old_days ago (jobreality.OldAgeDays): the "old" signal fires, and the class
+--     then depends on signals only this database has;
+--   * already that old when their posted date turned stale_days old (jobreality.StaleAgeDays):
+--     the fake-freshness flag turns off. A younger posting has no such flag, so its posted date
+--     changes nothing: without that condition this half queued ~140,000 postings a day for a
+--     couple of thousand real changes (2026-12-24).
+-- Nothing else would ever queue them, so without this pass they waited for a full rebuild. The
+-- commonest crossing is not here: at stale_days since first seen a fresh posting turns stale,
+-- which needs nothing from this database, so the pass edits those documents where they are
+-- (search.Client.ExpireFresh). EnqueueSearchUnseenCrossings is the other half of the queue.
 --
 -- Each band is a range scan: created_at on jobs_open_created_idx, posted_at on
 -- jobs_open_enrich_freshness_idx (COALESCE(posted_at, created_at) is posted_at whenever
--- posted_at is set). One OR over the three conditions read the whole jobs heap, 41 minutes on
+-- posted_at is set). One OR over the conditions read the whole jobs heap, 41 minutes on
 -- average on prod (2026-11-22), and a bare posted_at range made the planner skip-scan
 -- jobs_company_slug_idx instead.
 --
@@ -206,21 +212,18 @@ INSERT INTO search_outbox (job_id, job_posted_at)
 SELECT c.id, c.posted_at
 FROM (
     SELECT j.id, COALESCE(j.posted_at, j.created_at) AS posted_at
-    FROM unnest(sqlc.arg(age_days)::int[]) AS d(days)
-    JOIN jobs j
-      ON j.closed_at IS NULL
-     AND j.created_at >  sqlc.arg(since)::timestamptz - make_interval(days => d.days)
-     AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => d.days)
-    WHERE j.duplicate_of IS NULL AND NOT j.is_private
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+      AND j.created_at >  sqlc.arg(since)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
+      AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
     UNION
     SELECT j.id, COALESCE(j.posted_at, j.created_at)
-    FROM unnest(sqlc.arg(posted_age_days)::int[]) AS d(days)
-    JOIN jobs j
-      ON j.closed_at IS NULL
-     AND j.posted_at IS NOT NULL
-     AND COALESCE(j.posted_at, j.created_at) >  sqlc.arg(since)::timestamptz - make_interval(days => d.days)
-     AND COALESCE(j.posted_at, j.created_at) <= sqlc.arg(until)::timestamptz - make_interval(days => d.days)
-    WHERE j.duplicate_of IS NULL AND NOT j.is_private
+    FROM jobs j
+    WHERE j.closed_at IS NULL AND j.duplicate_of IS NULL AND NOT j.is_private
+      AND j.posted_at IS NOT NULL
+      AND COALESCE(j.posted_at, j.created_at) >  sqlc.arg(since)::timestamptz - make_interval(days => sqlc.arg(stale_days)::int)
+      AND COALESCE(j.posted_at, j.created_at) <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(stale_days)::int)
+      AND j.created_at <= sqlc.arg(until)::timestamptz - make_interval(days => sqlc.arg(old_days)::int)
 ) c
 ORDER BY c.id
 ON CONFLICT (job_id) DO NOTHING;

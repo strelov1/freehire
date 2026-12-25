@@ -85,17 +85,23 @@ var deadlineReadLive = time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
 // freehire#4052 taught these five to read the application deadline, and every posting they
 // already held went on showing none (freehire#4124).
 //
-// Add an entry when an adapter fix changes what its detail yields, having checked that a
-// seventh of the provider's stored postings fits its bound (see detailRereadSlices). The write
+// Add an entry when an adapter fix changes what its detail yields, sizing each day's slice
+// to fit the provider's detail budget alongside new postings. The write
 // stamps hydrated_at past the date, so a posting read once leaves the re-read whether or not the
-// source states the field. An entry past detailRereadWindow does nothing and can be deleted. A
+// source states the field. An entry past three passes does nothing and can be deleted. A
 // fix to what the LISTING yields is not repaired this way; that remains INGEST_REFETCH_ALL's job.
-var detailFieldAdded = map[string]time.Time{
-	"ess":      deadlineReadLive,
-	"infostud": deadlineReadLive,
-	"mojposao": deadlineReadLive,
-	"nsz":      deadlineReadLive,
-	"optius":   deadlineReadLive,
+var detailFieldAdded = map[string]struct {
+	added  time.Time
+	slices int64
+}{
+	"ess":      {deadlineReadLive, detailRereadSlices},
+	"infostud": {deadlineReadLive, detailRereadSlices},
+	"mojposao": {deadlineReadLive, detailRereadSlices},
+	"nsz":      {deadlineReadLive, detailRereadSlices},
+	"optius":   {deadlineReadLive, detailRereadSlices},
+	// The board in #5857 lists about 8,000 postings. At 125 per day on average,
+	// new pages still have room under the 200-page cap per board and run.
+	"sitemapldjson": {time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC), 64},
 }
 
 // detailRereadSlices spreads a detailFieldAdded re-read over a week. The slice is what keeps the
@@ -106,23 +112,23 @@ var detailFieldAdded = map[string]time.Time{
 // fits, and a row outside today's slice is refreshed as usual.
 const detailRereadSlices = 7
 
-// detailRereadWindow ends a re-read after three passes over the catalogue. Not every row can
-// leave by being read: a detail that keeps failing, or a posting the listing gate turns away, is
-// never stamped and would otherwise come back every week for as long as the source lists it.
-const detailRereadWindow = 3 * detailRereadSlices * 24 * time.Hour
-
-// WithDetailReread applies provider's detailFieldAdded entry while it is inside
-// detailRereadWindow. A provider with BODY_REFRESH_DAYS set keeps that policy: it re-reads the
-// same rows on the operator's own cadence.
+// WithDetailReread stops after three passes so a detail that keeps failing does not come
+// back forever. A provider with BODY_REFRESH_DAYS set keeps the operator's own cadence.
 func (b BodyRefresh) WithDetailReread(provider string, now time.Time) BodyRefresh {
-	added, ok := detailFieldAdded[provider]
-	if !ok || b.Enabled() || now.After(added.Add(detailRereadWindow)) {
+	field, ok := detailFieldAdded[provider]
+	if !ok || b.Enabled() || now.Before(field.added) {
+		return b
+	}
+	// Counted from the entry's own day, not the day of the year: that restarts on January 1 and
+	// would give some slices only two of the three passes.
+	day := int64(now.Sub(field.added) / (24 * time.Hour))
+	if day >= 3*field.slices {
 		return b
 	}
 	return BodyRefresh{
-		Cutoff: added,
-		Slices: detailRereadSlices,
-		Slot:   sliceOfDay(now, detailRereadSlices),
+		Cutoff: field.added,
+		Slices: field.slices,
+		Slot:   day % field.slices,
 	}
 }
 

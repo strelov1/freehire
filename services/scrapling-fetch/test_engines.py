@@ -368,3 +368,24 @@ def test_http_redirect_to_metadata_is_never_followed():
     assert result.status == 302
     assert result.headers["Location"] == Redirect.headers["Location"]
     assert calls == [Redirect.url]
+
+
+def test_http_sends_the_callers_headers_and_adds_none():
+    # Scrapling adds a Google Referer by default, and walls that check it against the rest of
+    # the request refuse for it. A source that needs a Referer names it itself.
+    class Page:
+        status = 200
+        url = "https://ex.com"
+        headers: ClassVar[dict[str, str]] = {}
+        body = b""
+
+    seen = []
+
+    async def request(url, **kwargs):
+        seen.append((kwargs["headers"], kwargs["stealthy_headers"]))
+        return Page()
+
+    fetch = http_fetcher(ProxyConfig(None, []), send=lambda method: request)
+    for headers in ({}, {"Referer": "https://ex.com/jobs"}):
+        asyncio.run(fetch(FetchRequest(url=Page.url, headers=headers)))
+    assert seen == [({}, False), ({"Referer": "https://ex.com/jobs"}, False)]

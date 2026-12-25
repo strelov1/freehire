@@ -34,7 +34,7 @@ func TestScraplingTierCarriesTheMeasuredProviders(t *testing.T) {
 		got = append(got, name)
 	}
 	sort.Strings(got)
-	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "dou", "echojobs", "epreselec", "foundit", "founditgulf", "glints", "gradcracker", "gulftalent", "hellowork", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobbankdk", "jobgether", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pracuj", "rwb", "senior", "sitemapldjson", "spainjobs", "startupjobs", "themuse", "turijobs", "vagas", "viterbit", "wellfound", "wuzzuf"}
+	want := []string{"bayt", "cadremploi", "charityjob", "clearedjobs", "cleverstaff", "clinch", "cryptojobslist", "dou", "echojobs", "epreselec", "foundit", "founditgulf", "glints", "gradcracker", "gulftalent", "hellowork", "hh", "indeed", "infojobs", "infojobsbr", "instahyre", "job104", "jobbankca", "jobbankdk", "jobgether", "jobteaser", "kariyernet", "kontur", "levtech", "linkedin", "naukrigulf", "neogov", "njoyn", "occ", "pracuj", "rwb", "senior", "sitemapldjson", "spainjobs", "startupjobs", "tenstreet", "themuse", "turijobs", "vagas", "viterbit", "wellfound", "wuzzuf"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("scraplingProviders = %v, want %v", got, want)
 	}
@@ -96,11 +96,12 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"infojobsbr":     {scraplingfetch.ModeHTTP, true},
 		"spainjobs":      {scraplingfetch.ModeHTTP, true},
 		"infojobs":       {scraplingfetch.ModeBrowser, true},
-		"bayt":           {scraplingfetch.ModeBrowser, false},
+		"bayt":           {scraplingfetch.ModeHTTP, true},
 		"gulftalent":     {scraplingfetch.ModeBrowser, false},
 		"wellfound":      {scraplingfetch.ModeHTTP, true},
 		"hh":             {scraplingfetch.ModeHTTP, false},
-		"startupjobs":    {scraplingfetch.ModeBrowser, false},
+		"startupjobs":    {scraplingfetch.ModeHTTP, true},
+		"tenstreet":      {scraplingfetch.ModeHTTP, true},
 		"cleverstaff":    {scraplingfetch.ModeHTTP, false},
 		"kontur":         {scraplingfetch.ModeHTTP, true},
 		"neogov":         {scraplingfetch.ModeHTTP, true},
@@ -108,7 +109,7 @@ func TestScraplingRoutesAreTheMeasuredOnes(t *testing.T) {
 		"linkedin":       {scraplingfetch.ModeHTTP, true},
 		"echojobs":       {scraplingfetch.ModeBrowser, true},
 		"wuzzuf":         {scraplingfetch.ModeBrowser, false},
-		"occ":            {scraplingfetch.ModeBrowser, false},
+		"occ":            {scraplingfetch.ModeHTTP, true},
 		"hellowork":      {scraplingfetch.ModeHTTP, false},
 		"vagas":          {scraplingfetch.ModeHTTP, true},
 		"instahyre":      {scraplingfetch.ModeHTTP, false},

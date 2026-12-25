@@ -94,10 +94,16 @@ func (s nodesk) detail(ctx context.Context, it nodeskItem) (Job, bool) {
 		return job, true
 	}
 	var p struct {
-		Description string `json:"description"`
+		Description  string `json:"description"`
+		ValidThrough string `json:"validThrough"`
 	}
-	if ldJobPosting(root, &p) && p.Description != "" {
-		job.Description = sanitizeHTML(xhtml.UnescapeString(p.Description))
+	if ldJobPosting(root, &p) {
+		if p.Description != "" {
+			job.Description = sanitizeHTML(xhtml.UnescapeString(p.Description))
+		}
+		// An expired posting stays up under 200 and leaves the newest-items feed long before,
+		// so its stated deadline is what closes it.
+		job.ApplicationDeadline = helloworkDeadline(p.ValidThrough)
 	}
 	return job, true
 }
