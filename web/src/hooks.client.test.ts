@@ -49,7 +49,25 @@ it('drops a hydration error thrown inside an extension wrapper around appendChil
 it('reports a hydration error our own frame threw', () => {
   const error = hydrationError('    at wn (https://freehire.test/_app/immutable/chunks/BDwGBI6l.js:1:16908)');
   const result = handle(error);
-  expect(capture).toHaveBeenCalledWith(error, { errorId: (result as { id: string }).id, reportNoise: false });
+  expect(capture).toHaveBeenCalledWith(error, {
+    errorId: (result as { id: string }).id,
+    reportNoise: false,
+    kitError: false,
+  });
+});
+
+it("vouches for SvelteKit's own errors, so the report says which one it was", () => {
+  // Production 2026-12-24: every click on a sign-in provider reached here as a framework 404 and
+  // was reported as an opaque "Non-Error exception", about 1,500 a day (#5341).
+  const error = { status: 404, message: 'Not Found' };
+  handleError({ error, kind: 'framework' } as Parameters<typeof handleError>[0]);
+  expect(capture).toHaveBeenCalledWith(error, expect.objectContaining({ kitError: true }));
+});
+
+it("does not vouch for a thrown object that only looks like one of SvelteKit's errors", () => {
+  const error = { status: 422, message: 'me@example.com is taken' };
+  handle(error);
+  expect(capture).toHaveBeenCalledWith(error, expect.objectContaining({ kitError: false }));
 });
 
 it('reloads on the first module-load failure without reporting it, and reports the one the reload did not cure', () => {
@@ -64,7 +82,11 @@ it('reloads on the first module-load failure without reporting it, and reports t
   const error = failure();
   const result = handle(error);
   expect(reload).toHaveBeenCalledTimes(1);
-  expect(capture).toHaveBeenCalledWith(error, { errorId: (result as { id: string }).id, reportNoise: true });
+  expect(capture).toHaveBeenCalledWith(error, {
+    errorId: (result as { id: string }).id,
+    reportNoise: true,
+    kitError: false,
+  });
 });
 
 it('reports an uncured module-load failure once per URL, not on every reopened page load', () => {
@@ -91,5 +113,9 @@ it('treats a chunk that arrived truncated like one that did not load', () => {
   handle(failure());
   expect(reload).toHaveBeenCalledTimes(1);
   expect(capture).toHaveBeenCalledTimes(1);
-  expect(capture).toHaveBeenCalledWith(error, { errorId: (result as { id: string }).id, reportNoise: true });
+  expect(capture).toHaveBeenCalledWith(error, {
+    errorId: (result as { id: string }).id,
+    reportNoise: true,
+    kitError: false,
+  });
 });
