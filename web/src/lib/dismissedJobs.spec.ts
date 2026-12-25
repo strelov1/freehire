@@ -103,8 +103,10 @@ describe('a read of the marks', () => {
   };
   const cases = (['list', 'view'] as const).flatMap((read) =>
     (['hide', 'undo'] as const).flatMap((write) =>
-      (['before', 'during'] as const).flatMap((asked) =>
-        (['during', 'after'] as const).map((answered) => ({ read, write, asked, answered })),
+      (['accepted', 'refused'] as const).flatMap((outcome) =>
+        (['before', 'during'] as const).flatMap((asked) =>
+          (['during', 'after'] as const).map((answered) => ({ read, write, outcome, asked, answered })),
+        ),
       ),
     ),
   );
@@ -116,13 +118,13 @@ describe('a read of the marks', () => {
   });
 
   it.each(cases)(
-    'does not take back a $write the $read missed, asked $asked and answered $answered it',
-    async ({ read, write, asked, answered }) => {
+    'with a $outcome $write the $read has not seen, asked $asked and answered $answered it, ends as the server has it',
+    async ({ read, write, outcome, asked, answered }) => {
       const { send, request, hidden } = writes[write];
       const [writeReply, readReply] = [Promise.withResolvers<UserJob>(), Promise.withResolvers<boolean>()];
       request.mockReturnValueOnce(writeReply.promise);
       const early = asked === 'before' ? reads[read](readReply.promise) : undefined;
-      const writing = send('acme-job');
+      const writing = Promise.allSettled([send('acme-job')]);
       const reading = early ?? reads[read](readReply.promise);
       const answerRead = () => {
         readReply.resolve(!hidden);
@@ -131,19 +133,31 @@ describe('a read of the marks', () => {
 
       if (answered === 'during') await answerRead();
       expect(isDismissed('acme-job')).toBe(hidden);
-      writeReply.resolve(record(hidden));
+      if (outcome === 'accepted') writeReply.resolve(record(hidden));
+      else writeReply.reject(new Error('refused'));
       await writing;
       if (answered === 'after') await answerRead();
-      expect(isDismissed('acme-job')).toBe(hidden);
+      expect(isDismissed('acme-job')).toBe(outcome === 'accepted' ? hidden : !hidden);
     },
   );
 
-  it('gives way to a newer view', async () => {
-    const older = Promise.withResolvers<boolean>();
-    const reading = reads.view(older.promise);
-    await reads.view(Promise.resolve(true));
-    older.resolve(false);
-    await reading;
+  it.each([
+    { older: 'view', newer: 'view', first: 'older' },
+    { older: 'view', newer: 'view', first: 'newer' },
+    { older: 'view', newer: 'list', first: 'older' },
+    { older: 'view', newer: 'list', first: 'newer' },
+    { older: 'list', newer: 'view', first: 'older' },
+    { older: 'list', newer: 'view', first: 'newer' },
+  ] as const)('gives way to a newer one: a $older, then a $newer, the $first answered first', async (order) => {
+    const replies = { older: Promise.withResolvers<boolean>(), newer: Promise.withResolvers<boolean>() };
+    const reading = {
+      older: reads[order.older](replies.older.promise),
+      newer: reads[order.newer](replies.newer.promise),
+    };
+    for (const which of [order.first, order.first === 'older' ? 'newer' : 'older'] as const) {
+      replies[which].resolve(which === 'newer');
+      await reading[which];
+    }
     expect(isDismissed('acme-job')).toBe(true);
   });
 
