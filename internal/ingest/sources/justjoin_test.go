@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -20,10 +21,12 @@ type justjoinFake struct {
 	partErr   error
 	noOffer   bool
 	pageErr   error
+	pageErrOn string // the one slug pageErr applies to; "" is every page
 	mu        sync.Mutex
 	pages     []string
 	sitemaps  []string
 	indexBody string
+	part1Body string
 }
 
 func (f *justjoinFake) GetXML(_ context.Context, u string, v any) error {
@@ -42,6 +45,8 @@ func (f *justjoinFake) GetXML(_ context.Context, u string, v any) error {
 			return f.partErr
 		}
 		path = "testdata/justjoin/sitemap_part0.xml"
+	case "https://justjoin.it/sitemaps/active-jobs/part1.xml":
+		return xml.Unmarshal([]byte(f.part1Body), v)
 	default:
 		return &StatusError{Method: "GET", Code: 404, URL: u}
 	}
@@ -56,7 +61,7 @@ func (f *justjoinFake) GetText(_ context.Context, u string) (string, error) {
 	f.mu.Lock()
 	f.pages = append(f.pages, u)
 	f.mu.Unlock()
-	if f.pageErr != nil {
+	if f.pageErr != nil && strings.HasSuffix(u, f.pageErrOn) {
 		return "", f.pageErr
 	}
 	if f.noOffer {
@@ -184,6 +189,17 @@ func TestJustJoinFailsOnAPartialListing(t *testing.T) {
 	if _, err := newTestJustJoin(f).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false }); err == nil {
 		t.Fatal("an index naming no part must fail the crawl")
 	}
+	// The bucket's own error document is XML and answers no request error, so without the root
+	// check it reads as a part that lists nothing.
+	f = &justjoinFake{
+		indexBody: `<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+			<sitemap><loc>https://justjoin.it/sitemaps/active-jobs/part0.xml</loc></sitemap>
+			<sitemap><loc>https://justjoin.it/sitemaps/active-jobs/part1.xml</loc></sitemap></sitemapindex>`,
+		part1Body: `<Error><Code>AccessDenied</Code></Error>`,
+	}
+	if _, err := newTestJustJoin(f).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false }); err == nil {
+		t.Fatal("a part that is not a urlset must fail the crawl")
+	}
 }
 
 func TestJustJoinFailsWhenNoPageAnswers(t *testing.T) {
@@ -205,8 +221,89 @@ func TestJustJoinStopsHydratingNearTheDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.pages) != 0 || len(jobs) != 0 {
-		t.Errorf("inside the margin no page may be bought: pages %v jobs %d", f.pages, len(jobs))
+	if len(f.pages) != 0 || len(justjoinDeferred(jobs)) != 4 || len(jobs) != 4 {
+		t.Errorf("inside the margin no page may be bought and all four offers are deferred: pages %v jobs %+v", f.pages, jobs)
+	}
+}
+
+// justjoinDeferred returns the slugs of the offers yielded by identity alone.
+func justjoinDeferred(jobs []Job) []string {
+	var slugs []string
+	for _, j := range jobs {
+		if j.Deferred && j.URL == "https://justjoin.it/job-offer/"+j.ExternalID {
+			slugs = append(slugs, j.ExternalID)
+		}
+	}
+	return slugs
+}
+
+// A stored offer whose body is due a re-read is unseen to the adapter. If its page is then left
+// unread, only the deferred identity keeps the source-wide sweep from closing it.
+func TestJustJoinDefersTheOffersItLeavesUnread(t *testing.T) {
+	unseen := func(string) bool { return false }
+
+	bounded := newTestJustJoin(&justjoinFake{})
+	bounded.freshPerRun, bounded.backlogPerRun = 1, 0
+	jobs, err := bounded.FetchNew(context.Background(), CompanyEntry{}, unseen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := justjoinDeferred(jobs); len(got) != 3 {
+		t.Errorf("deferred %v, want the three offers past a bound of one page", got)
+	}
+
+	const failing = "kamsoft-s-a--programista-programistka-net-katowice-net"
+	jobs, err = newTestJustJoin(&justjoinFake{pageErr: &StatusError{Method: "GET", Code: 503}, pageErrOn: failing}).
+		FetchNew(context.Background(), CompanyEntry{}, unseen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The expired offer and the one answering 404 are gone, so neither is named.
+	if got := justjoinDeferred(jobs); !slices.Equal(got, []string{failing}) {
+		t.Errorf("deferred %v, want only the offer whose page answered 503", got)
+	}
+}
+
+// An offer the page calls active but states no body for is a page the adapter cannot read, not an
+// offer that is gone.
+func TestJustJoinDefersAnActiveOfferWithoutABody(t *testing.T) {
+	const bodiless = "kamsoft-s-a--programista-programistka-net-katowice-net"
+	s := NewJustJoin(&justjoinBodilessFake{t: t, slug: bodiless}).(justjoinSite)
+	s.limiter = noWait{}
+	jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := justjoinDeferred(jobs); !slices.Equal(got, []string{bodiless}) {
+		t.Errorf("deferred %v, want the active offer without a body", got)
+	}
+}
+
+// justjoinBodilessFake serves the fixtures with the body reference taken out of one offer.
+type justjoinBodilessFake struct {
+	justjoinFake
+	t    *testing.T
+	slug string
+}
+
+func (f *justjoinBodilessFake) GetText(ctx context.Context, u string) (string, error) {
+	page, err := f.justjoinFake.GetText(ctx, u)
+	if err != nil || !strings.HasSuffix(u, f.slug) {
+		return page, err
+	}
+	const body = `\"body\":\"$81\"`
+	if !strings.Contains(page, body) {
+		f.t.Error("fixture no longer carries the body reference this fake removes")
+	}
+	return strings.Replace(page, body, `\"body\":\"\"`, 1), nil
+}
+
+func TestJustJoinSitesListTheirWholeCatalogue(t *testing.T) {
+	got := FullCatalogProviders(Taxonomy())
+	for _, want := range []string{"justjoin", "rocketjobs"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("FullCatalogProviders() lacks %q, so an employer's last offer never closes", want)
+		}
 	}
 }
 

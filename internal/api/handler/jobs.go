@@ -275,7 +275,7 @@ func (h *jobsHandlers) GetJob(ctx context.Context, params apigen.GetJobParams) (
 		if entry, err := h.queries.GetAutoApplyQueueEntryForJob(ctx, db.GetAutoApplyQueueEntryForJobParams{
 			UserID: userID, JobID: job.ID,
 		}); err == nil {
-			status := string(autoapply.EntryStatusOf(entry.ReviewDecision, entry.FailedAt, entry.BlockedAt))
+			status := string(autoapply.EntryStatusOf(entry))
 			view.AutoApplyStatus = &status
 		}
 	}

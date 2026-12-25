@@ -15,7 +15,7 @@ export type AutoApplyButtonState =
   | { kind: 'queued' } // a live, undecided attempt already exists
   | { kind: 'declined' } // the candidate's own prior decision, permanent
   | { kind: 'applied' } // a completed auto-apply already submitted this job for real
-  | { kind: 'failed' }; // cmd/auto-apply stopped this attempt (parked on a question or dead-lettered)
+  | { kind: 'failed' }; // the attempt stopped until the candidate acts (a question to answer, or a retry)
 
 /** Decides the auto-apply button's state from whether the job's ATS is one auto-apply can
  *  queue against (the job response's own `auto_apply_available`, which the API computes from
