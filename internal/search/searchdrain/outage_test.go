@@ -76,23 +76,25 @@ func (s *leaseStore) Reap(context.Context, int) (int64, error) { return 0, nil }
 // unreachableIndexer pushes through the real client, so the error is the one the SDK reports.
 type unreachableIndexer struct{ c *search.Client }
 
-func (u unreachableIndexer) IndexBatch(ctx context.Context, jobs []db.Job) error {
+func (u unreachableIndexer) IndexBatch(ctx context.Context, jobs []db.Job) (searchdrain.Wait, error) {
 	docs := make([]search.JobDocument, len(jobs))
 	for i, j := range jobs {
 		docs[i] = search.JobDocument{ID: j.ID}
 	}
-	return u.c.IndexJobs(ctx, docs)
+	index := u.c.Async()
+	return index.Wait, index.IndexJobs(ctx, docs)
 }
 
 // hardDeleteOnly is what facetDeleter does for a wave of private or missing jobs: no closes or
 // markers, only a physical delete.
 type hardDeleteOnly struct{ c *search.Client }
 
-func (h hardDeleteOnly) DeleteBatch(ctx context.Context, ids []int64) error {
-	if err := h.c.CloseJobs(ctx, nil); err != nil {
-		return err
+func (h hardDeleteOnly) DeleteBatch(ctx context.Context, ids []int64) (searchdrain.Wait, error) {
+	remove := h.c.Async()
+	if err := remove.CloseJobs(ctx, nil); err != nil {
+		return nil, err
 	}
-	return h.c.DeleteJobs(ctx, ids)
+	return remove.Wait, remove.DeleteJobs(ctx, ids)
 }
 
 // An unreachable engine is not the entries' fault: three runs against it must leave every

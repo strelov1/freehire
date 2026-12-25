@@ -46,9 +46,14 @@ type Store interface {
 
 // Indexer pushes a batch of jobs into the live facet index.
 type Indexer interface {
-	// IndexBatch builds and pushes the jobs' documents as one Meili task.
-	IndexBatch(ctx context.Context, jobs []db.Job) error
+	// IndexBatch builds the jobs' documents and hands them to the engine as one wave. The wave is
+	// indexed once wait returns nil; before that the engine may still be busy with earlier ones.
+	IndexBatch(ctx context.Context, jobs []db.Job) (wait Wait, err error)
 }
+
+// Wait blocks until the engine is through with a wave it was handed, and returns why the wave
+// failed. It runs once.
+type Wait func(ctx context.Context) error
 
 // ErrSkipWave is what an Indexer returns when it could not assemble the wave's documents
 // completely because something every document needs was unavailable.
@@ -94,36 +99,20 @@ type Runner struct {
 	Indexer Indexer
 }
 
-// Run drains the queue until no claimable entries remain. A failure on a single
-// entry is recorded and never aborts the run.
+// Run drains the queue until no claimable entries remain, one wave after the other. A failure on a
+// single entry is recorded and never aborts the run.
 func (r Runner) Run(ctx context.Context, opt RunOptions) (Stats, error) {
-	return r.run(ctx, opt, false)
-}
-
-func (r Runner) run(ctx context.Context, opt RunOptions, oneWave bool) (Stats, error) {
 	rn := &run{store: r.Store, indexer: r.Indexer, opt: opt}
+	rn.stats.Reaped = reap(ctx, r.Store)
 
-	if !oneWave {
-		rn.stats.Reaped = reap(ctx, r.Store)
-	}
-
-	_, err := outbox.RunBatch(ctx, outbox.ClaimFunc[Claimed](func(ctx context.Context, batch, lease int) ([]Claimed, error) {
-		if oneWave && rn.stats.Claimed > 0 {
-			return nil, nil
-		}
-		entries, err := r.Store.Claim(ctx, batch, lease)
-		rn.stats.Claimed += len(entries)
-		return entries, err
-	}), outbox.RunOptions{
+	_, err := outbox.RunBatch(ctx, outbox.ClaimFunc[Claimed](rn.claim), outbox.RunOptions{
 		BatchSize:    opt.BatchSize,
 		LeaseSeconds: opt.LeaseSeconds,
 		MaxPerRun:    opt.MaxPerRun,
 		OnWave: func(outbox.Stats) {
 			// Heartbeat per wave so a long drain does not go silent.
-			if !oneWave {
-				log.Printf("search-drain: progress indexed=%d failed=%d dead=%d",
-					rn.stats.Indexed, rn.stats.Failed, rn.stats.DeadLettered)
-			}
+			log.Printf("search-drain: progress indexed=%d failed=%d dead=%d",
+				rn.stats.Indexed, rn.stats.Failed, rn.stats.DeadLettered)
 		},
 	}, rn.processWave, nil)
 	if err != nil {
@@ -147,12 +136,18 @@ func reap(ctx context.Context, store Store) int {
 	return int(n)
 }
 
-// run accumulates one Run's options and tallies. Waves are sequential, so no lock.
+// run accumulates one Run's options and tallies. One goroutine drives the waves, so no lock.
 type run struct {
 	store   Store
 	indexer Indexer
 	opt     RunOptions
 	stats   Stats
+}
+
+func (rn *run) claim(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error) {
+	entries, err := rn.store.Claim(ctx, batch, leaseSeconds)
+	rn.stats.Claimed += len(entries)
+	return entries, err
 }
 
 // processWave is search-drain's outbox.BatchProcessor: it runs processBatch and reports the
@@ -169,67 +164,82 @@ func (rn *run) processWave(ctx context.Context, batch []Claimed) (outbox.Stats, 
 	return delta, nil
 }
 
-// processBatch indexes a whole wave in one batch and completes it in one call. Any batch-level
-// failure splits the wave (see split) so one bad entry cannot sink it.
+// processBatch takes a wave from its rows to its completed entries.
 func (rn *run) processBatch(ctx context.Context, entries []Claimed) {
+	rn.submit(ctx, entries)()
+}
+
+// submit reads a wave's rows and hands their documents to the engine. settle is the rest: it waits
+// for the engine and completes the wave in one call, or splits a wave that failed (see split), so
+// one bad entry cannot sink it. The caller may submit further waves in between, but must settle in
+// the order of the submits: settling also writes to facetd, where an older wave would undo a newer.
+func (rn *run) submit(ctx context.Context, entries []Claimed) (settle func()) {
 	if len(entries) == 0 {
-		return
+		return func() {}
 	}
 	start := time.Now()
 	callCtx, cancel := rn.callContext(ctx)
-	defer cancel()
-
-	jobs, err := rn.store.Jobs(callCtx, jobIDs(entries))
-	if err != nil {
-		if rn.skipOnContextEnd(callCtx, entries, "load jobs") {
+	wait, err := rn.push(callCtx, entries)
+	return func() {
+		defer cancel()
+		if err == nil {
+			err = wait(callCtx)
+		}
+		if err != nil {
+			if rn.skipOnContextEnd(callCtx, entries, err) {
+				return
+			}
+			if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
+				log.Printf("search-drain: batch of %d not indexed, leaving claimed for "+
+					"lease-expiry retry: %v", len(entries), err)
+				return
+			}
+			rn.split(ctx, entries, err)
 			return
 		}
-		rn.split(ctx, entries, fmt.Errorf("load jobs: %w", err))
-		return
-	}
-	if len(jobs) != len(entries) {
-		rn.split(ctx, entries, fmt.Errorf("loaded %d of %d jobs", len(jobs), len(entries)))
-		return
-	}
-	if err := rn.indexer.IndexBatch(callCtx, jobs); err != nil {
-		if rn.skipOnContextEnd(callCtx, entries, "index") {
+		if err := rn.store.Complete(callCtx, entries); err != nil {
+			// The documents are already indexed and Complete is one DELETE that cannot fail on a row's
+			// content, so a per-item fallback would only re-push every document. Leave the wave claimed
+			// for lease expiry; the later re-push is idempotent.
+			log.Printf("search-drain: complete indexed batch of %d (leaving claimed for "+
+				"lease-expiry retry): %v", len(entries), err)
 			return
 		}
-		if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
-			log.Printf("search-drain: batch of %d not indexed, leaving claimed for "+
-				"lease-expiry retry: %v", len(entries), err)
-			return
-		}
-		rn.split(ctx, entries, fmt.Errorf("index: %w", err))
-		return
+		rn.stats.Indexed += len(entries)
+		log.Printf("search-drain: indexed batch of %d in %s", len(entries), since(start))
 	}
-	if err := rn.store.Complete(callCtx, entries); err != nil {
-		// The documents are already indexed and Complete is one DELETE that cannot fail on a row's
-		// content, so a per-item fallback would only re-push every document. Leave the wave claimed
-		// for lease expiry; the later re-push is idempotent.
-		log.Printf("search-drain: complete indexed batch of %d (leaving claimed for "+
-			"lease-expiry retry): %v", len(entries), err)
-		return
-	}
-	rn.stats.Indexed += len(entries)
-	log.Printf("search-drain: indexed batch of %d in %s", len(entries), since(start))
 }
 
-// skipOnContextEnd reports whether callCtx ended before the stage finished (CallTimeout or run
+// push loads a wave's rows and hands their documents to the engine.
+func (rn *run) push(ctx context.Context, entries []Claimed) (Wait, error) {
+	jobs, err := rn.store.Jobs(ctx, jobIDs(entries))
+	if err != nil {
+		return nil, fmt.Errorf("load jobs: %w", err)
+	}
+	if len(jobs) != len(entries) {
+		return nil, fmt.Errorf("loaded %d of %d jobs", len(jobs), len(entries))
+	}
+	wait, err := rn.indexer.IndexBatch(ctx, jobs)
+	if err != nil {
+		return nil, fmt.Errorf("index: %w", err)
+	}
+	return wait, nil
+}
+
+// skipOnContextEnd reports whether callCtx ended before the wave was through (CallTimeout or run
 // cancellation) and, if so, logs and leaves the wave claimed so a later run retries it whole.
-// It classifies on the context, not the error: Meilisearch's *Error has no Unwrap, so errors.Is
-// against a context sentinel is blind to it.
+// It classifies on the context, not the error: not every error after an ended context wraps it.
 // Falling back per item on a timeout would turn one slow batch into len(entries) equally slow
 // calls. On cancellation it is wrong: reindexw stops this service before every rebuild, and each
 // item's Fail reaches Postgres on a background context, so three stops would set failed_at and
 // the entry would never be re-enqueued (ON CONFLICT DO NOTHING) until the next full rebuild.
-func (rn *run) skipOnContextEnd(callCtx context.Context, entries []Claimed, stage string) bool {
+func (rn *run) skipOnContextEnd(callCtx context.Context, entries []Claimed, err error) bool {
 	cause := callCtx.Err()
 	if cause == nil {
 		return false
 	}
-	log.Printf("search-drain: batch of %d abandoned during %s (%v, budget %s) — leaving claimed "+
-		"for lease-expiry retry, not falling back to per-item", len(entries), stage, cause, rn.opt.CallTimeout)
+	log.Printf("search-drain: batch of %d abandoned (%v, budget %s) — leaving claimed for "+
+		"lease-expiry retry, not falling back to per-item: %v", len(entries), cause, rn.opt.CallTimeout, err)
 	return true
 }
 
@@ -274,7 +284,11 @@ func (rn *run) processOne(ctx context.Context, entry Claimed) {
 		rn.failN(entry, fmt.Errorf("job %d not found", entry.JobID), 1)
 		return
 	}
-	if err := rn.indexer.IndexBatch(callCtx, jobs); err != nil {
+	wait, err := rn.indexer.IndexBatch(callCtx, jobs)
+	if err == nil {
+		err = wait(callCtx)
+	}
+	if err != nil {
 		rn.fail(callCtx, entry, fmt.Errorf("index: %w", err))
 		return
 	}

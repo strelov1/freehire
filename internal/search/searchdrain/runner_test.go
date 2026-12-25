@@ -148,7 +148,13 @@ type fakeIndexer struct {
 
 func newFakeIndexer() *fakeIndexer { return &fakeIndexer{indexErr: map[int64]error{}} }
 
-func (ix *fakeIndexer) IndexBatch(ctx context.Context, jobs []db.Job) error {
+// IndexBatch accepts every wave and fails it, if at all, when it is waited for: that is how the
+// engine reports a document it rejects.
+func (ix *fakeIndexer) IndexBatch(_ context.Context, jobs []db.Job) (Wait, error) {
+	return func(ctx context.Context) error { return ix.apply(ctx, jobs) }, nil
+}
+
+func (ix *fakeIndexer) apply(ctx context.Context, jobs []db.Job) error {
 	ix.mu.Lock()
 	ids := make([]int64, len(jobs))
 	for i, j := range jobs {
