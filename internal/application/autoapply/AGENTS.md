@@ -68,7 +68,10 @@ and `SidecarClient` are ports; `cmd/auto-apply` supplies the real implementation
   reclaim and risk calling the browser driver again for a job that may already have been
   applied to, which the "never submit twice" invariant forbids outright. The second case was
   found by code review, not the original design — an earlier version mapped an unconfirmed
-  result to a plain `error`, which took the ordinary (retryable) path.
+  result to a plain `error`, which took the ordinary (retryable) path. `Store.Submit` and
+  `Store.DeadLetterUncertain` therefore run on `finalWriteContext`, which a stop signal does
+  not cancel: a deploy can stop the worker while the employer already holds the application,
+  and a write refused on the run's ended context leaves the row for the next run to submit.
 - **`SidecarClient.Submit` takes the whole `Claimed`, not its individual fields** — mirroring
   `internal/ingest/applyform.Fetcher.Fetch`'s own reasoning: what a submission needs is not the same
   for every provider (Greenhouse/Ashby need `ExternalID`, not just `JobURL`), so the seam
