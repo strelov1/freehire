@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -20,6 +21,7 @@ type justjoinFake struct {
 	partErr   error
 	noOffer   bool
 	pageErr   error
+	pageErrOn string // the one slug pageErr applies to; "" is every page
 	mu        sync.Mutex
 	pages     []string
 	sitemaps  []string
@@ -56,7 +58,7 @@ func (f *justjoinFake) GetText(_ context.Context, u string) (string, error) {
 	f.mu.Lock()
 	f.pages = append(f.pages, u)
 	f.mu.Unlock()
-	if f.pageErr != nil {
+	if f.pageErr != nil && strings.HasSuffix(u, f.pageErrOn) {
 		return "", f.pageErr
 	}
 	if f.noOffer {
@@ -205,8 +207,55 @@ func TestJustJoinStopsHydratingNearTheDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.pages) != 0 || len(jobs) != 0 {
-		t.Errorf("inside the margin no page may be bought: pages %v jobs %d", f.pages, len(jobs))
+	if len(f.pages) != 0 || len(justjoinDeferred(jobs)) != 4 || len(jobs) != 4 {
+		t.Errorf("inside the margin no page may be bought and all four offers are deferred: pages %v jobs %+v", f.pages, jobs)
+	}
+}
+
+// justjoinDeferred returns the slugs of the offers yielded by identity alone.
+func justjoinDeferred(jobs []Job) []string {
+	var slugs []string
+	for _, j := range jobs {
+		if j.Deferred && j.URL == "https://justjoin.it/job-offer/"+j.ExternalID {
+			slugs = append(slugs, j.ExternalID)
+		}
+	}
+	return slugs
+}
+
+// A stored offer whose body is due a re-read is unseen to the adapter. If its page is then left
+// unread, only the deferred identity keeps the source-wide sweep from closing it.
+func TestJustJoinDefersTheOffersItLeavesUnread(t *testing.T) {
+	unseen := func(string) bool { return false }
+
+	bounded := newTestJustJoin(&justjoinFake{})
+	bounded.freshPerRun, bounded.backlogPerRun = 1, 0
+	jobs, err := bounded.FetchNew(context.Background(), CompanyEntry{}, unseen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := justjoinDeferred(jobs); len(got) != 3 {
+		t.Errorf("deferred %v, want the three offers past a bound of one page", got)
+	}
+
+	const failing = "kamsoft-s-a--programista-programistka-net-katowice-net"
+	jobs, err = newTestJustJoin(&justjoinFake{pageErr: &StatusError{Method: "GET", Code: 503}, pageErrOn: failing}).
+		FetchNew(context.Background(), CompanyEntry{}, unseen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The expired offer and the one answering 404 are gone, so neither is named.
+	if got := justjoinDeferred(jobs); !slices.Equal(got, []string{failing}) {
+		t.Errorf("deferred %v, want only the offer whose page answered 503", got)
+	}
+}
+
+func TestJustJoinSitesListTheirWholeCatalogue(t *testing.T) {
+	got := FullCatalogProviders(Taxonomy())
+	for _, want := range []string{"justjoin", "rocketjobs"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("FullCatalogProviders() lacks %q, so an employer's last offer never closes", want)
+		}
 	}
 }
 

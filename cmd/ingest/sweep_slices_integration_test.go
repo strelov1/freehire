@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/strelov1/freehire/internal/ingest/pipeline"
 	"github.com/strelov1/freehire/internal/ingest/sources"
 	"github.com/strelov1/freehire/internal/job/job"
@@ -40,6 +42,42 @@ func (s keywordSliceSource) Fetch(context.Context, sources.CompanyEntry) ([]sour
 	}}, nil
 }
 
+// seedUnlistedPosting stores an open posting the crawl under test does not list, last seen seenAgo.
+func seedUnlistedPosting(t *testing.T, pool *pgxpool.Pool, provider, externalID, company string, seenAgo time.Duration) int64 {
+	t.Helper()
+	ctx := context.Background()
+	j, err := job.New(job.Draft{
+		Input: jobderive.Input{
+			Source: provider, ExternalID: externalID, Title: "Data Engineer",
+			Company: company, Location: "London, United Kingdom",
+			Description: "<p>A posting the crawl no longer lists.</p>",
+		},
+		URL: "https://example.com/" + externalID,
+	})
+	if err != nil {
+		t.Fatalf("build %s: %v", externalID, err)
+	}
+	// A throwaway store, so the seeds do not join the crawled companies the run's sweep reads.
+	if err := newDBStore(pool, 1, newCrawledSet(), nil, defaultSeenPolicy()).Save(ctx, j); err != nil {
+		t.Fatalf("seed %s: %v", externalID, err)
+	}
+	row, err := db.New(pool).GetJobBySourceExternalID(ctx, db.GetJobBySourceExternalIDParams{Source: provider, ExternalID: externalID})
+	if err != nil {
+		t.Fatalf("load %s: %v", externalID, err)
+	}
+	ageJobForSweepTest(t, pool, row.ID, seenAgo)
+	return row.ID
+}
+
+func jobIsClosed(t *testing.T, q *db.Queries, id int64) bool {
+	t.Helper()
+	row, err := q.GetJob(context.Background(), id)
+	if err != nil {
+		t.Fatalf("get %d: %v", id, err)
+	}
+	return row.ClosedAt.Valid
+}
+
 func TestSliceBoardListingClosesWhatAFinishedKeywordBoardStoppedListing(t *testing.T) {
 	const provider = "whatjobs-uk"
 	// Taxonomy, not All: the markers the sweep reads must not depend on this host holding the
@@ -56,28 +94,7 @@ func TestSliceBoardListingClosesWhatAFinishedKeywordBoardStoppedListing(t *testi
 
 	seed := func(board, id, company string, seenAgo time.Duration) int64 {
 		t.Helper()
-		externalID := externalid.Namespace(board, id)
-		j, err := job.New(job.Draft{
-			Input: jobderive.Input{
-				Source: provider, ExternalID: externalID, Title: "Data Engineer",
-				Company: company, Location: "London, United Kingdom",
-				Description: "<p>A posting the keyword no longer lists.</p>",
-			},
-			URL: "https://example.com/" + id,
-		})
-		if err != nil {
-			t.Fatalf("build %s: %v", externalID, err)
-		}
-		// A throwaway store, so the seeds do not join the crawled companies the run's sweep reads.
-		if err := newDBStore(pool, 1, newCrawledSet(), nil, defaultSeenPolicy()).Save(ctx, j); err != nil {
-			t.Fatalf("seed %s: %v", externalID, err)
-		}
-		row, err := q.GetJobBySourceExternalID(ctx, db.GetJobBySourceExternalIDParams{Source: provider, ExternalID: externalID})
-		if err != nil {
-			t.Fatalf("load %s: %v", externalID, err)
-		}
-		ageJobForSweepTest(t, pool, row.ID, seenAgo)
-		return row.ID
+		return seedUnlistedPosting(t, pool, provider, externalid.Namespace(board, id), company, seenAgo)
 	}
 	gone := seed("data engineer", "2002", "Gone Corp", grace+24*time.Hour)
 	drifting := seed("data engineer", "3003", "Drift Ltd", grace-24*time.Hour)
@@ -99,11 +116,7 @@ func TestSliceBoardListingClosesWhatAFinishedKeywordBoardStoppedListing(t *testi
 
 	closed := func(id int64) bool {
 		t.Helper()
-		row, err := q.GetJob(ctx, id)
-		if err != nil {
-			t.Fatalf("get %d: %v", id, err)
-		}
-		return row.ClosedAt.Valid
+		return jobIsClosed(t, q, id)
 	}
 	if !closed(gone) {
 		t.Error("a posting the finished keyword board has not listed for the grace window must close, whatever its company")
@@ -120,5 +133,41 @@ func TestSliceBoardListingClosesWhatAFinishedKeywordBoardStoppedListing(t *testi
 	}
 	if listed.ClosedAt.Valid {
 		t.Error("the posting the crawl listed this run must stay open")
+	}
+}
+
+// builtin is a slice with no board: its postings close by source, whatever their company, once they
+// are past its grace window (6,210 of its 7,254 open postings had been unseen for a week or more on
+// 2026-12-24).
+func TestBoardlessSliceClosesWhatItStoppedListing(t *testing.T) {
+	const provider = "builtin"
+	registry := sources.Taxonomy()
+	grace, ok := sources.SweepGraceWindows(registry)[provider]
+	if !ok || !sources.SliceBoardListingProviders(registry)[provider] {
+		t.Fatalf("fixture: %s must be a sliceBoardListing provider with a sweepGrace", provider)
+	}
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	q := db.New(pool)
+	gone := seedUnlistedPosting(t, pool, provider, externalid.Namespace("", "2002"), "Gone Corp", grace+24*time.Hour)
+	drifting := seedUnlistedPosting(t, pool, provider, externalid.Namespace("", "3003"), "Drift Ltd", grace-24*time.Hour)
+
+	crawled := newCrawledSet()
+	runner := pipeline.Runner{
+		Registry: map[string]sources.Source{provider: keywordSliceSource{provider}},
+		Store:    newDBStore(pool, 1, crawled, nil, defaultSeenPolicy()),
+	}
+	runStats, err := runner.Run(ctx, []sources.CompanyEntry{{Company: "Built In", Provider: provider}})
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if failed := sweep(ctx, q, registry, runStats, crawled, nil, false, false); failed != 0 {
+		t.Fatalf("sweep reported %d failures", failed)
+	}
+	if !jobIsClosed(t, q, gone) {
+		t.Error("a posting unseen past the grace window must close, whatever its company")
+	}
+	if jobIsClosed(t, q, drifting) {
+		t.Error("a posting unseen for less than the grace window was closed")
 	}
 }

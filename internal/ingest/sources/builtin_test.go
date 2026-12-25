@@ -312,3 +312,14 @@ func TestBuiltInWalksEveryFamilyTechnicalFirst(t *testing.T) {
 		t.Errorf("categories = %v", builtinCategories)
 	}
 }
+
+// Boardless, so the board scope never reaches it: its slice is the source, closed on the window.
+func TestBuiltInIsABoardlessSlice(t *testing.T) {
+	reg := Taxonomy()
+	if !SliceBoardListingProviders(reg)["builtin"] {
+		t.Error("SliceBoardListingProviders() lacks builtin, so an employer's last posting never closes")
+	}
+	if slices.Contains(BoardKeyedProviders(reg), "builtin") {
+		t.Error("builtin has no per-tenant board to scope a close to")
+	}
+}

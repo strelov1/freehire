@@ -111,6 +111,12 @@ func (justjoinSite) Boardless() {}
 // Thousands of employers and agencies post here, each named per offer.
 func (justjoinSite) Aggregator() {}
 
+// Every run reads the whole sitemap or fails (see list), and every offer it names reaches the
+// pipeline by its slug: a stored one as SeenRefresh, a read one as itself, one left for a later run
+// as a Deferred identity. So the sweep may close an unseen offer by source alone, which the
+// crawled-company scope never does for an employer with no other offer (#5856).
+func (justjoinSite) FullCatalog() {}
+
 // justjoinPosting is one sitemap entry: the offer's slug, its URL and when the site last touched
 // it.
 type justjoinPosting struct {
@@ -147,8 +153,9 @@ func (s justjoinSite) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) 
 }
 
 // FetchNew lists every offer the sitemap names, refreshes the ones already stored, and reads the
-// pages hydrationLanes picks out of the rest. An offer whose page cannot be read is not yielded;
-// a later run tries again.
+// pages hydrationLanes picks out of the rest. An offer left unread keeps its identity as a Deferred
+// marker: the seen-set withholds a stored offer whose body is due a re-read, and yielding nothing
+// for it would let the sweep close an offer the site still lists.
 func (s justjoinSite) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	postings, err := s.list(ctx)
 	if err != nil {
@@ -164,16 +171,25 @@ func (s justjoinSite) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 		unseen = append(unseen, p)
 	}
 	picked := hydrationLanes(unseen, s.freshPerRun, s.backlogPerRun, s.now())
+	toRead := make(map[string]bool, len(picked))
+	for _, p := range picked {
+		toRead[p.slug] = true
+	}
+	for _, p := range unseen {
+		if !toRead[p.slug] {
+			jobs = append(jobs, deferredDetail(p.slug, p.url, ""))
+		}
+	}
 	var answered, outOfTime atomic.Int64
 	read := fetchDetails(picked, justjoinDetailWorkers, func(p justjoinPosting) (Job, bool) {
 		if nearDeadline(ctx, s.deadlineMargin) {
 			outOfTime.Add(1)
-			return Job{}, false
+			return deferredDetail(p.slug, p.url, ""), true
 		}
 		job, ok, err := s.detail(ctx, p)
 		if err != nil {
 			log.Printf("%s: offer %s failed; deferring: %v", s.provider, p.slug, err)
-			return Job{}, false
+			return deferredDetail(p.slug, p.url, ""), true
 		}
 		answered.Add(1)
 		return job, ok

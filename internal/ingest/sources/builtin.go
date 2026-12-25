@@ -92,6 +92,10 @@ func (builtin) Boardless()                {}
 func (builtin) Aggregator()               {}
 func (builtin) SweepGrace() time.Duration { return builtinSweepGrace }
 
+// A run reads a day's slice of the catalogue, and a posting unseen past builtinSweepGrace has
+// outlived the validThrough Built In gives it.
+func (builtin) SliceBoardListing() {}
+
 // builtinCard is what a listing card states about a posting: enough for identity, for the
 // coverage gate (employer).
 type builtinCard struct {
