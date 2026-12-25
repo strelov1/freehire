@@ -1,6 +1,7 @@
 package sources
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -77,14 +78,19 @@ func TestPublicBoardParsers(t *testing.T) {
 			card(path, `<span title="Remote, Worldwide"><svg></svg><span>Remote, Worldwide</span></span>`)+
 			card("/job/example/unplaced-0000000000000002", "Remote")+`</ul>`)
 		jobs := parseRemJobs(root)
-		if len(jobs) != 1 {
-			t.Fatalf("parsed %d jobs, want the one that names its place", len(jobs))
+		if len(jobs) != 2 || !jobs[1].Unreadable || jobs[1].ExternalID != "0000000000000002" {
+			t.Fatalf("parsed %+v, want one job and an unreadable card without a place", jobs)
 		}
 		job := jobs[0]
 		if job.ExternalID != "0000000000000001" || job.URL != remJobsOrigin+path || job.Company != "Example" ||
 			job.Location != "Remote, Worldwide" || job.PostedAt == nil || !job.Remote || job.ExternalApplyURL != "" ||
 			job.Description != "<p>Software Engineer at Example · Remote, Worldwide · Software engineering</p>" {
 			t.Fatalf("unexpected preview: %+v", job)
+		}
+
+		hub := (&routedHTTP{}).route("/jobs/remote", `<ul>`+card(path, "Remote")+`</ul>`)
+		if jobs, err := (remJobs{http: hub}).Fetch(context.Background(), CompanyEntry{}); err == nil {
+			t.Fatalf("a hub with no readable card: got %+v and no error", jobs)
 		}
 	})
 }

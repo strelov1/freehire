@@ -42,8 +42,8 @@ func (s remJobs) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 			return nil, fmt.Errorf("remjobs %s: %w", path, err)
 		}
 		page := parseRemJobs(root)
-		if len(page) == 0 {
-			return nil, fmt.Errorf("remjobs %s: no public vacancy cards", path)
+		if !slices.ContainsFunc(page, func(job Job) bool { return !job.Unreadable }) {
+			return nil, fmt.Errorf("remjobs %s: no readable vacancy cards", path)
 		}
 		for _, job := range page {
 			if !seen[job.ExternalID] {
@@ -69,8 +69,9 @@ func parseRemJobs(root *xhtml.Node) []Job {
 	return jobs
 }
 
-// parseRemJobsCard reads one vacancy card. A card without a place is not read, so a changed card
-// layout fails the crawl instead of storing postings nobody finds by country.
+// parseRemJobsCard reads one vacancy card. One without a title, a company or a place is reported
+// unreadable, so a changed card layout fails the crawl instead of storing postings nobody finds by
+// country, and does not close the postings it still names.
 func parseRemJobsCard(card *xhtml.Node) (Job, bool) {
 	var heading, link *xhtml.Node
 	var company, place string
@@ -105,17 +106,18 @@ func parseRemJobsCard(card *xhtml.Node) (Job, bool) {
 		}
 		return true
 	})
-	if link == nil || place == "" || company == "" {
-		return Job{}, false
-	}
-	title := kit.TextContent(link)
-	if title == "" {
+	if link == nil {
 		return Job{}, false
 	}
 	path := kit.Attr(link, "href")
+	externalID := firstSubmatch(remJobsPostingPath, path)
+	title := kit.TextContent(link)
+	if title == "" || company == "" || place == "" {
+		return unreadableDetail(externalID, remJobsOrigin+path, company), true
+	}
 	preview := strings.Join(append([]string{title + " at " + company, place}, labels...), " · ")
 	return Job{
-		ExternalID:  firstSubmatch(remJobsPostingPath, path),
+		ExternalID:  externalID,
 		URL:         remJobsOrigin + path,
 		Title:       title,
 		Company:     company,
