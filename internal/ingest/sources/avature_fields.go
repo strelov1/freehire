@@ -66,7 +66,7 @@ func avatureTitlePlace(root *html.Node, posting, id string) string {
 	if page == nil {
 		return ""
 	}
-	rest, titled := strings.CutPrefix(strings.Join(strings.Fields(textContent(page)), " "), posting+" - ")
+	rest, titled := strings.CutPrefix(collapseSpace(textContent(page)), collapseSpace(posting)+" - ")
 	place, _, numbered := strings.Cut(rest, " - "+id)
 	if !titled || !numbered {
 		return ""
@@ -137,7 +137,9 @@ func avatureBody(root *html.Node, ld avatureLD) string {
 	}
 	var sections []string
 	for _, n := range findItemprops(root, "description") {
-		sections = append(sections, innerHTML(n))
+		if collapseSpace(textContent(n)) != "" {
+			sections = append(sections, innerHTML(n))
+		}
 	}
 	if len(sections) > 0 {
 		return strings.Join(sections, "\n")

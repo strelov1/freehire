@@ -216,7 +216,8 @@ func avatureSearchLocs(ctx context.Context, c avatureHTTP, searchURL string) ([]
 // other, the walk from the other end, has not listed. The page size is the tenant's choice (6 to 25)
 // and a request cannot raise it. whole tells that the walk reached the listing's end or a page of
 // other's postings before avatureSearchDepth. A page that is blank, only repeats postings or leads off
-// the portal's host is not an end: it fails the walk.
+// the portal's host is not an end: it fails the walk. Nor is a first page without a posting that has a
+// next one: Maximus's 402 postings looked like that until their URLs were known.
 func avatureSearchWalk(ctx context.Context, c avatureHTTP, pageURL string, other map[string]bool) (entries []avaturePosting, whole bool, err error) {
 	listed := map[string]bool{}
 	for len(entries) < avatureSearchDepth {
@@ -231,10 +232,15 @@ func avatureSearchWalk(ctx context.Context, c avatureHTTP, pageURL string, other
 		if err != nil {
 			return nil, false, fmt.Errorf("%w: page %s: %w", errAvatureSearch, pageURL, err)
 		}
+		next, err := base.Parse(ElementAttr(root, "a", "paginationNextLink", "href"))
+		if err != nil {
+			return nil, false, fmt.Errorf("%w: page %s: next link: %w", errAvatureSearch, pageURL, err)
+		}
+		last := next.String() == pageURL
 		links := jobLinks(base, root, func(href string) bool { return avatureJobID(href) != "" })
 		if len(links) == 0 && len(entries) == 0 {
-			if !avatureListsNothing(root) {
-				return nil, false, fmt.Errorf("%w: page %s is not a search page", errAvatureSearch, pageURL)
+			if !last || !avatureListsNothing(root) {
+				return nil, false, fmt.Errorf("%w: page %s names no posting and is not an empty listing", errAvatureSearch, pageURL)
 			}
 			return nil, true, nil
 		}
@@ -255,17 +261,13 @@ func avatureSearchWalk(ctx context.Context, c avatureHTTP, pageURL string, other
 		if known == 0 && avatureFirstGone(ctx, c, entries) {
 			return nil, false, errAvatureListsClosed
 		}
-		next, err := base.Parse(ElementAttr(root, "a", "paginationNextLink", "href"))
-		if err != nil {
-			return nil, false, fmt.Errorf("%w: page %s: next link: %w", errAvatureSearch, pageURL, err)
-		}
 		added := len(entries) > known
 		switch {
 		case met && !added:
 			return entries, true, nil
 		case !added:
 			return nil, false, fmt.Errorf("%w: page %s lists nothing new", errAvatureSearch, pageURL)
-		case next.String() == pageURL:
+		case last:
 			return entries, true, nil
 		case next.Host != base.Host:
 			return nil, false, fmt.Errorf("%w: page %s leads to %s", errAvatureSearch, pageURL, next.Host)
@@ -391,9 +393,9 @@ func (s avature) detail(ctx context.Context, e CompanyEntry, entry avaturePostin
 }
 
 // avatureJobIDPattern captures the numeric posting id of a posting URL, in any shape a portal links:
-// ".../JobDetail/<title-slug>/<id>", ".../FolderDetail/<title-slug>/<id>" (Rosewood) or
-// ".../JobDetail?jobId=<id>" (Macquarie).
-var avatureJobIDPattern = regexp.MustCompile(`/(?:Job|Folder)Detail(?:/[^/?#]+/|/?\?jobId=)(\d+)/?(?:[?&#]|$)`)
+// ".../JobDetail/<title-slug>/<id>", ".../FolderDetail/<title-slug>/<id>" (Rosewood),
+// ".../Job-Description/<title-slug>/<id>" (Maximus) or ".../JobDetail?jobId=<id>" (Macquarie).
+var avatureJobIDPattern = regexp.MustCompile(`/(?:JobDetail|FolderDetail|Job-Description)(?:/[^/?#]+/|/?\?jobId=)(\d+)/?(?:[?&#]|$)`)
 
 // avatureJobID extracts the native numeric posting id from a job page URL, "" when it has none.
 func avatureJobID(loc string) string {

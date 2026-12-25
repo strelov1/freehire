@@ -62,6 +62,7 @@ func TestAvatureJobID(t *testing.T) {
 		"https://synopsys.avature.net/careers/JobDetail/Intern/20191?businessTitle=ZeBu":  "20191",
 		"https://careers.dubaiholding.com/en_US/careers/SearchJobs/?jobOffset=6":          "",
 		"https://careers.rosewoodhotelgroup.com/en_US/careers/FolderDetail/Waiter/432458": "432458",
+		"https://maximus.avature.net/careers/Job-Description/Diagnostic-Capper/45696":     "45696",
 	}
 	for loc, want := range cases {
 		if got := avatureJobID(loc); got != want {

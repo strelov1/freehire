@@ -120,6 +120,7 @@ func TestAvatureDetailReadsPagesWithoutFieldBlocks(t *testing.T) {
 	}{
 		"marked sections (NVA)":   {title + sections, true, nil, []string{"Greets clients.", "A licence"}},
 		"schema.org (Metro Bank)": {avatureLDHTML(`"title":"R&amp;D Nurse","description":"&lt;p&gt;Greets clients.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;A licence&lt;/li&gt;&lt;/ul&gt;"`), true, nil, []string{"<p>Greets clients.</p>", "<li>A licence</li>"}},
+		"an empty marked section": {avatureLDHTML(`"title":"R&amp;D Nurse","description":"&lt;p&gt;Greets clients.&lt;/p&gt;"`) + `<div itemprop="description"> <br></div>`, true, nil, []string{"<p>Greets clients.</p>"}},
 		"marked noindex (Epic)":   {`<meta name="robots" content="noindex">` + title + sections, false, nil, nil},
 		"a challenge page":        {`<meta name="robots" content="noindex, nofollow"><p>Checking your browser.</p>`, false, errAvatureHusk, nil},
 	}
@@ -148,16 +149,17 @@ func TestAvatureTakesThePlaceFromTheSearchPageOrTheTitle(t *testing.T) {
 	const listed = `<span class="list-item-location"> Los Angeles,  CA, USA </span>`
 	fake := avatureKoch().
 		route("/careers/SearchJobs", `<article>`+link("JobDetail/Nurse/1")+listed+`</article><article>`+link("JobDetail/Nurse/2")+listed+
-			`</article><article>`+link("JobDetail/Nurse/3")+`</article><article>`+link("JobDetail/Nurse/4")+`</article>`).
+			`</article><article>`+link("JobDetail/Nurse/3")+`</article><article>`+link("JobDetail/Nurse/4")+`</article><article>`+link("JobDetail/Nurse/5")+`</article>`).
 		route("/JobDetail/Nurse/1", page).
 		route("/JobDetail/Nurse/2", page+avatureFieldsHTML("Location", "Santa Monica")).
 		route("/JobDetail/Nurse/3", `<title>Nurse - Birmingham, AL, United States - 3 - Optavise</title>`+page).
-		route("/JobDetail/Nurse/4", `<title>Nurse -  - 4 - UCLA Health</title>`+page)
+		route("/JobDetail/Nurse/4", `<title>Nurse -  - 4 - UCLA Health</title>`+page).
+		route("/JobDetail/Nurse/5", `<title>Night  Nurse - Boston - 5 - Optavise</title>`+strings.Replace(page, "Nurse", "Night  Nurse", 1))
 	jobs, err := NewAvature(fake).Fetch(context.Background(), CompanyEntry{Board: "koch.avature.net"})
-	if err != nil || len(jobs) != 4 {
+	if err != nil || len(jobs) != 5 {
 		t.Fatalf("Fetch: %d jobs, %v", len(jobs), err)
 	}
-	want := map[string]string{"1": "Los Angeles, CA, USA", "2": "Santa Monica", "3": "Birmingham, AL, United States", "4": ""}
+	want := map[string]string{"1": "Los Angeles, CA, USA", "2": "Santa Monica", "3": "Birmingham, AL, United States", "4": "", "5": "Boston"}
 	for _, job := range jobs {
 		if job.Location != want[job.ExternalID] {
 			t.Errorf("posting %s: location = %q, want %q", job.ExternalID, job.Location, want[job.ExternalID])

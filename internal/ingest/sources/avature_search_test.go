@@ -105,6 +105,7 @@ func TestAvatureTruncatedSearchWalkFailsTheBoard(t *testing.T) {
 		route("jobOffset=2", avatureSearchHTML("", avatureKochPortal+"JobDetail/Product-Engineer/199649")).
 		route("/careers/SearchJobs", first)
 	blankAtOnce := board().route("/careers/SearchJobs", "<html></html>")
+	unreadable := board().route("/careers/SearchJobs", avatureSearchHTML(avatureKochPage2))
 	foreign := board().route("/careers/SearchJobs", avatureSearchHTML("", "https://georgiapacific.avature.net/careers/JobDetail/Sister-Company/7"))
 	elsewhere := board().
 		route("/careers/SearchJobs", avatureSearchHTML("https://georgiapacific.avature.net/careers/SearchJobs/?jobOffset=2", avatureKochPortal+"JobDetail/Product-Engineer/199649"))
@@ -117,6 +118,7 @@ func TestAvatureTruncatedSearchWalkFailsTheBoard(t *testing.T) {
 		"the last page is blank":            blankEnd,
 		"the last page repeats":             repeatedEnd,
 		"the first page is blank":           blankAtOnce,
+		"no posting but a next page":        unreadable,
 		"every posting is another tenant's": foreign,
 		"the next page is another tenant's": elsewhere,
 	} {
