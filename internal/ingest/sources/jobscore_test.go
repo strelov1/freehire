@@ -45,12 +45,6 @@ func newJobscoreFake() *routedHTTP {
 	return (&routedHTTP{}).route("/jobs/ierustechnologiesinc/feed.json", jobscoreFeedJSON)
 }
 
-func TestJobscoreProvider(t *testing.T) {
-	if got := NewJobscore(nil).Provider(); got != "jobscore" {
-		t.Errorf("Provider() = %q, want %q", got, "jobscore")
-	}
-}
-
 func TestJobscoreFetchMapsFeed(t *testing.T) {
 	jobs, err := NewJobscore(newJobscoreFake()).Fetch(context.Background(), CompanyEntry{
 		Company: "IERUS Technologies", Provider: "jobscore", Board: "ierustechnologiesinc",

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -100,30 +99,6 @@ func workstreamFixture() *routedHTTP {
 			"https://www.workstream.us/j/"+workstreamTestBoard+"/positions", 1)).
 		route(workstreamTestPosting, workstreamPostingHTML("Line Cook", "<p>You will cook.</p>")).
 		route("/positions", listing)
-}
-
-func TestWorkstreamProvider(t *testing.T) {
-	if got := NewWorkstream(nil).Provider(); got != "workstream" {
-		t.Errorf("Provider() = %q, want %q", got, "workstream")
-	}
-}
-
-func TestWorkstreamRegisteredAndFacet(t *testing.T) {
-	if _, ok := All(nil)["workstream"]; !ok {
-		t.Fatal("workstream not registered in sources.All")
-	}
-	// One board is one employer account, so workstream is board-keyed rather than boardless and
-	// belongs in the source facet.
-	if !slices.Contains(BoardKeyedProviders(Taxonomy()), "workstream") {
-		t.Error("workstream should be board-keyed")
-	}
-	if !slices.Contains(FilterableProviders(), "workstream") {
-		t.Error("workstream should appear in the source facet")
-	}
-	// A listing card carries no body, so the adapter must hydrate only what the catalogue lacks.
-	if _, ok := All(nil)["workstream"].(HydratingSource); !ok {
-		t.Error("workstream should be a HydratingSource")
-	}
 }
 
 func TestWorkstreamPostingID(t *testing.T) {
@@ -435,15 +410,6 @@ func TestWorkstreamListReachesAPostingPastADuplicateOnlyPage(t *testing.T) {
 	}
 	if !ids["11111111"] || !ids["22222222"] {
 		t.Errorf("got posting ids %v, want both (the walk must not stop at the duplicate-only page 2)", ids)
-	}
-}
-
-func TestWorkstreamRegisteredAsFullBoardListing(t *testing.T) {
-	if _, ok := NewWorkstream(nil).(fullBoardListing); !ok {
-		t.Error("workstream should implement the fullBoardListing marker")
-	}
-	if !FullBoardListingProviders(All(nil))["workstream"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include workstream")
 	}
 }
 

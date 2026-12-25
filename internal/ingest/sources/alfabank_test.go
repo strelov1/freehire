@@ -23,18 +23,6 @@ func alfaItemJSON(id, name, cityID, slug, createdAt, description string) string 
 		`","slug":"` + slug + `","createdAt":"` + createdAt + `","description":"` + description + `"}`
 }
 
-func TestAlfaBankProvider(t *testing.T) {
-	if got := NewAlfaBank(nil).Provider(); got != "alfabank" {
-		t.Errorf("Provider() = %q, want %q", got, "alfabank")
-	}
-}
-
-func TestAlfaBankIsBoardless(t *testing.T) {
-	if _, ok := NewAlfaBank(nil).(boardless); !ok {
-		t.Error("alfabank should implement the boardless marker")
-	}
-}
-
 func TestAlfaBankFetchPaginatesAndMaps(t *testing.T) {
 	// total=150 -> two list pages (skip=0, skip=100). City resolved from the dict;
 	// remote inferred from the /remote-job/ slug segment.

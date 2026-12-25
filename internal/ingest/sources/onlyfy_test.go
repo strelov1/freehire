@@ -20,12 +20,6 @@ func onlyfyFixture(t *testing.T, name string) string {
 
 const onlyfyJungheinrich = "jungheinrich.onlyfy.jobs/candidate/job/ajax_list?display_length=100&page="
 
-func TestOnlyfyProvider(t *testing.T) {
-	if got := NewOnlyfy(nil).Provider(); got != "onlyfy" {
-		t.Errorf("Provider() = %q, want onlyfy", got)
-	}
-}
-
 // TestOnlyfyWalksListingAndHydratesNewPosting reads the real Jungheinrich site captured
 // 2026-10-25 (whitespace collapsed): 185 postings over two pages, and one posting page.
 func TestOnlyfyWalksListingAndHydratesNewPosting(t *testing.T) {

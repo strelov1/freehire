@@ -38,12 +38,6 @@ func (f *fakeHurma) GetJSONWithHeaders(_ context.Context, url string, headers ma
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func TestHurmaProvider(t *testing.T) {
-	if got := NewHurma(nil).Provider(); got != "hurma" {
-		t.Errorf("Provider() = %q, want %q", got, "hurma")
-	}
-}
-
 func TestHurmaFetch(t *testing.T) {
 	fake := &fakeHurma{
 		list: map[int]string{

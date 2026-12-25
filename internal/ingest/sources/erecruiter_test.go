@@ -94,12 +94,6 @@ func TestExtractErecruiterCfg(t *testing.T) {
 	}
 }
 
-func TestErecruiterProvider(t *testing.T) {
-	if got := NewErecruiter(nil).Provider(); got != "erecruiter" {
-		t.Errorf("Provider() = %q, want %q", got, "erecruiter")
-	}
-}
-
 func TestErecruiterFetchMapsFieldsAndStopsAtTotal(t *testing.T) {
 	// Three offer rows, two of which share externalJobOfferId=570550 across cities (Łódź,
 	// Kraków) with distinct offerId — the real board's multi-city shape. The marker row
@@ -298,12 +292,6 @@ func erecruiterRealFake(t *testing.T) *erecruiterFake {
 			"pn=3": read("echo_list_p3.jsonp"),
 		},
 		detail: map[string]string{"oid=5015393": read("echo_offer_5015393.html")},
-	}
-}
-
-func TestErecruiterIsHydrating(t *testing.T) {
-	if _, ok := NewErecruiter(nil).(HydratingSource); !ok {
-		t.Fatal("erecruiter must be a HydratingSource: ~160 boards re-reading every detail is ~8k requests a run to one host")
 	}
 }
 

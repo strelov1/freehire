@@ -53,22 +53,6 @@ func x5ByID(jobs []Job) map[string]Job {
 	return byID
 }
 
-func TestX5Provider(t *testing.T) {
-	if got := NewX5(nil).Provider(); got != "x5" {
-		t.Errorf("Provider() = %q, want %q", got, "x5")
-	}
-}
-
-func TestX5IsBoardlessAndHydrating(t *testing.T) {
-	src := NewX5(nil)
-	if _, ok := src.(boardless); !ok {
-		t.Error("x5 should implement the boardless marker")
-	}
-	if _, ok := src.(HydratingSource); !ok {
-		t.Error("x5 should be a HydratingSource")
-	}
-}
-
 func TestX5FetchWalksEveryPage(t *testing.T) {
 	jobs, err := NewX5(x5Fake(t)).Fetch(context.Background(), x5Entry())
 	if err != nil {

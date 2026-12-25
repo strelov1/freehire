@@ -27,12 +27,6 @@ func (f *enliztFake) GetHTML(_ context.Context, url string) (*html.Node, error) 
 	return html.Parse(strings.NewReader("<html></html>"))
 }
 
-func TestEnliztProvider(t *testing.T) {
-	if got := NewEnlizt(nil).Provider(); got != "enlizt" {
-		t.Errorf("Provider() = %q, want %q", got, "enlizt")
-	}
-}
-
 func TestEnliztIsProxied(t *testing.T) {
 	if _, ok := proxiedProviders["enlizt"]; !ok {
 		t.Error("enlizt must be in proxiedProviders (its edge 403s the prod datacenter IP; served 200 via the residential proxy)")

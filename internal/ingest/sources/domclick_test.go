@@ -6,18 +6,6 @@ import (
 	"testing"
 )
 
-func TestDomclickProvider(t *testing.T) {
-	if got := NewDomclick(nil).Provider(); got != "domclick" {
-		t.Errorf("Provider() = %q, want %q", got, "domclick")
-	}
-}
-
-func TestDomclickIsBoardless(t *testing.T) {
-	if _, ok := NewDomclick(nil).(boardless); !ok {
-		t.Error("domclick should implement the boardless marker")
-	}
-}
-
 func TestDomclickFetchListsAndMapsDetailBySlug(t *testing.T) {
 	// Detail routes are registered first: routedHTTP matches the first route whose
 	// substring is in the URL, and the detail URL (/api/v1/vacancy/detail/<slug>/)

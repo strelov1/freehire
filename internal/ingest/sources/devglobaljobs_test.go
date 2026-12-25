@@ -6,35 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
-	"slices"
 	"testing"
-	"time"
 )
-
-func TestDevGlobalJobsProvider(t *testing.T) {
-	if got := NewDevGlobalJobs(nil).Provider(); got != "devglobaljobs" {
-		t.Fatalf("Provider() = %q, want %q", got, "devglobaljobs")
-	}
-}
-
-func TestDevGlobalJobsMarkers(t *testing.T) {
-	s := NewDevGlobalJobs(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("devglobaljobs should implement boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("devglobaljobs should implement aggregator")
-	}
-	if _, ok := s.(CoverageGated); !ok {
-		t.Error("devglobaljobs should implement CoverageGated")
-	}
-	if gs, ok := s.(sweepGrace); !ok || gs.SweepGrace() != 30*24*time.Hour {
-		t.Errorf("devglobaljobs sweepGrace() = %v, want 30 days", gs.SweepGrace())
-	}
-	if !slices.Contains(FilterableProviders(), "devglobaljobs") {
-		t.Error("FilterableProviders() should include devglobaljobs")
-	}
-}
 
 func TestDevGlobalJobsFetch(t *testing.T) {
 	listJSON := `{

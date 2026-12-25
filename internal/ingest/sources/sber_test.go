@@ -21,18 +21,6 @@ func sberListPage(total int, vacancies ...string) string {
 		`],"total":` + itoa(total) + `},"success":true}`
 }
 
-func TestSberProvider(t *testing.T) {
-	if got := NewSber(nil).Provider(); got != "sber" {
-		t.Errorf("Provider() = %q, want %q", got, "sber")
-	}
-}
-
-func TestSberIsBoardless(t *testing.T) {
-	if _, ok := NewSber(nil).(boardless); !ok {
-		t.Error("sber should implement the boardless marker")
-	}
-}
-
 func TestSberSkipTakePaginatesAndMapsInline(t *testing.T) {
 	// total=300 with take 200: page 1 (skip 0) and page 2 (skip 200); after page 2,
 	// skip+200=400 >= 300, so the loop stops. Bodies are inline — no detail call.

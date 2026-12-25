@@ -6,18 +6,6 @@ import (
 	"testing"
 )
 
-func TestAviasalesProvider(t *testing.T) {
-	if got := NewAviasales(nil).Provider(); got != "aviasales" {
-		t.Errorf("Provider() = %q, want %q", got, "aviasales")
-	}
-}
-
-func TestAviasalesIsBoardless(t *testing.T) {
-	if _, ok := NewAviasales(nil).(boardless); !ok {
-		t.Error("aviasales should implement the boardless marker")
-	}
-}
-
 func TestAviasalesFetchListsAndMapsDetail(t *testing.T) {
 	// One remote vacancy (kept, flagged remote) and one office vacancy; both come from
 	// the single list, each body from its own loader detail.

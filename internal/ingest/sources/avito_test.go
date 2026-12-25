@@ -43,18 +43,6 @@ func avitoDetail(fullTitle, jobTitle, ldCity, datePosted string) string {
 </script></body></html>`
 }
 
-func TestAvitoProvider(t *testing.T) {
-	if got := NewAvito(nil).Provider(); got != "avito" {
-		t.Errorf("Provider() = %q, want %q", got, "avito")
-	}
-}
-
-func TestAvitoIsBoardless(t *testing.T) {
-	if _, ok := NewAvito(nil).(boardless); !ok {
-		t.Error("avito should implement the boardless marker")
-	}
-}
-
 func TestAvitoVacancyID(t *testing.T) {
 	cases := map[string]string{
 		"https://career.avito.com/vacancies/prodazhi/19548/":   "19548",

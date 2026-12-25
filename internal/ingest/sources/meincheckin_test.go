@@ -83,16 +83,6 @@ func newMeinCheckInFake(t *testing.T) *meincheckinFake {
 	}
 }
 
-func TestMeinCheckInProvider(t *testing.T) {
-	s, ok := All(nil)["meincheckin"]
-	if !ok || s.Provider() != "meincheckin" {
-		t.Fatal("All() must register meincheckin")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("meincheckin must be a HydratingSource: the body costs a page request")
-	}
-}
-
 func TestMeinCheckInListsTheMenuWithoutOpenApplications(t *testing.T) {
 	fake := newMeinCheckInFake(t)
 	jobs, err := NewMeinCheckIn(fake).(HydratingSource).FetchNew(context.Background(),

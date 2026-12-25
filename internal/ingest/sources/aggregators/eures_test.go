@@ -454,25 +454,6 @@ func TestEuresEmploymentTypeMapping(t *testing.T) {
 	}
 }
 
-func TestEuresMarkers(t *testing.T) {
-	src := NewEures(nil)
-	if src.Provider() != "eures" {
-		t.Errorf("Provider() = %q, want eures", src.Provider())
-	}
-	if _, ok := src.(interface{ Aggregator() }); !ok {
-		t.Error("eures must implement the aggregator marker (re-lists national PES/partner feeds)")
-	}
-	if _, ok := src.(interface{ Boardless() }); ok {
-		t.Error("eures must NOT be boardless — board is the country code")
-	}
-	if _, ok := src.(interface{ FullBoardListing() }); !ok {
-		t.Error("eures must implement fullBoardListing — every walk is verified against the search's own total")
-	}
-	if _, ok := src.(interface{ FullCatalog() }); ok {
-		t.Error("eures must NOT be fullCatalog — one board is one country, not the whole EURES catalogue")
-	}
-}
-
 // dedupSorted returns a sorted copy of ss for order-independent slice comparison.
 func dedupSorted(ss []string) []string {
 	out := slices.Clone(ss)

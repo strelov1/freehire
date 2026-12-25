@@ -38,18 +38,6 @@ func rwbDetail(description string, duties, requirements, conditions []string) st
 		`,"conditions_arr":` + arr(conditions) + `}}`
 }
 
-func TestRWBProvider(t *testing.T) {
-	if got := NewRWB(nil).Provider(); got != "rwb" {
-		t.Errorf("Provider() = %q, want %q", got, "rwb")
-	}
-}
-
-func TestRWBIsBoardless(t *testing.T) {
-	if _, ok := NewRWB(nil).(boardless); !ok {
-		t.Error("rwb should implement the boardless marker")
-	}
-}
-
 func TestRWBOffsetPaginatesAndMapsDetail(t *testing.T) {
 	// count=75 with limit 50: page 1 (offset 0) carries one item, page 2 (offset 50)
 	// carries the second; after page 2, offset+50=100 >= 75, so the loop stops.

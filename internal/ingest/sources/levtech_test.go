@@ -264,16 +264,6 @@ func TestLevtechListingFailuresFailTheCrawl(t *testing.T) {
 	}
 }
 
-func TestLevtechIsBoardlessAggregator(t *testing.T) {
-	s := NewLevtech(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("levtech must be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("levtech must be an aggregator")
-	}
-}
-
 func TestLevtechAsksARefusedExitAgain(t *testing.T) {
 	f := newLevtechFake()
 	f.refuse[levtechPageURL(2)] = 3

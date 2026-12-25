@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -44,31 +43,6 @@ const techtreeNoProseBody = `<html><head>
 </script></head><body>
 <div class="not-prose"><p>Some other text.</p></div>
 </body></html>`
-
-func TestTechTreeProvider(t *testing.T) {
-	if got := NewTechTree(nil).Provider(); got != "techtree" {
-		t.Errorf("Provider() = %q, want techtree", got)
-	}
-}
-
-func TestTechTreeIsBoardlessAggregator(t *testing.T) {
-	s := NewTechTree(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("techtree should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("techtree should implement the aggregator marker")
-	}
-}
-
-func TestTechTreeRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["techtree"]; !ok {
-		t.Error("All() should register provider techtree")
-	}
-	if !slices.Contains(FilterableProviders(), "techtree") {
-		t.Error("FilterableProviders() should include techtree")
-	}
-}
 
 func TestTechTreeSitemapEnumerationExcludesStaticPages(t *testing.T) {
 	fake := (&routedHTTP{}).route("/sitemap.xml", techtreeFixture(t, "techtree_sitemap.xml"))

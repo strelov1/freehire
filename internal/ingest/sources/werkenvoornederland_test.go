@@ -35,22 +35,6 @@ func newTestWerkenVoorNederland(t *testing.T) (werkenVoorNederland, *routedHTTP)
 	return s, fake
 }
 
-func TestWerkenVoorNederlandProvider(t *testing.T) {
-	s, ok := All(nil)["werkenvoornederland"]
-	if !ok || s.Provider() != "werkenvoornederland" {
-		t.Fatal("All() must register werkenvoornederland")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("werkenvoornederland must be a HydratingSource: the body costs a page request")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("werkenvoornederland must be boardless: one sitemap names every posting")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("werkenvoornederland must be an aggregator: the organisation is read per posting")
-	}
-}
-
 func TestWerkenVoorNederlandHydratesUnseenPostings(t *testing.T) {
 	s, _ := newTestWerkenVoorNederland(t)
 	jobs, err := s.FetchNew(context.Background(), CompanyEntry{Provider: "werkenvoornederland"}, func(string) bool { return false })

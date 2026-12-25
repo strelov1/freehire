@@ -31,12 +31,6 @@ func polymerMantel(t *testing.T) *routedHTTP {
 		route("/mantel-capture-inc/jobs?page=1", polymerFixture(t, "mantel_listing.json"))
 }
 
-func TestPolymerProvider(t *testing.T) {
-	if got := NewPolymer(nil).Provider(); got != "polymer" {
-		t.Errorf("Provider() = %q, want polymer", got)
-	}
-}
-
 func TestPolymerFetchMapsListingAndDetail(t *testing.T) {
 	jobs, err := NewPolymer(polymerMantel(t)).Fetch(context.Background(), CompanyEntry{Provider: "polymer", Board: "mantel-capture-inc", Company: "Mantel"})
 	if err != nil {

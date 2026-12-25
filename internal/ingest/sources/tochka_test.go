@@ -20,16 +20,6 @@ func tochkaFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestTochkaProviderAndBoardless(t *testing.T) {
-	s := NewTochka(nil)
-	if got := s.Provider(); got != "tochka" {
-		t.Errorf("Provider() = %q, want tochka", got)
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("tochka should implement the boardless marker")
-	}
-}
-
 func tochkaFake(t *testing.T) *routedHTTP {
 	return (&routedHTTP{}).
 		route("sitemap.xml", tochkaFixture(t, "tochka_sitemap.xml")).

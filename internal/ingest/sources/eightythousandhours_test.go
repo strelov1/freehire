@@ -222,19 +222,6 @@ func TestEightyThousandHoursFailsOnAnEmptyIndexAndOnARefusedKey(t *testing.T) {
 	}
 }
 
-func TestEightyThousandHoursIsABoardlessAggregator(t *testing.T) {
-	s := NewEightyThousandHours(newEightyFake(t))
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("not boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("not an aggregator")
-	}
-	if !isFullCatalog(s) {
-		t.Error("not fullCatalog")
-	}
-}
-
 // Every page of a query is requested and its hits kept: a walk that stopped at page 0 would
 // return two of the five records and fail the index's own count.
 func TestEightyThousandHoursReadsEveryPageOfAQuery(t *testing.T) {

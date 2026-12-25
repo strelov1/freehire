@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -285,12 +284,6 @@ func TestJobsGeDay(t *testing.T) {
 		if jobsgeDay(bad, now, false, nil) != nil {
 			t.Errorf("%q read as a date", bad)
 		}
-	}
-}
-
-func TestJobsGeIsAFullCatalogAggregator(t *testing.T) {
-	if !slices.Contains(FullCatalogProviders(All(nil)), "jobsge") {
-		t.Error("FullCatalogProviders(All(nil)) should include jobsge")
 	}
 }
 

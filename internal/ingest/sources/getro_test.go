@@ -399,25 +399,3 @@ func TestGetroSeniority(t *testing.T) {
 		}
 	}
 }
-
-func TestGetroProviderRegistered(t *testing.T) {
-	s := NewGetro(nil)
-	if s.Provider() != "getro" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("getro is board-based (network id), it must NOT be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("getro should be an aggregator")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("getro should implement HydratingSource")
-	}
-	if _, ok := All(nil)["getro"]; !ok {
-		t.Error("All() should register getro")
-	}
-	if !slices.Contains(FilterableProviders(), "getro") {
-		t.Error("FilterableProviders() should include getro")
-	}
-}

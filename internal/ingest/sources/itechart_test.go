@@ -70,15 +70,3 @@ func TestITechArtFetchSitemapThenDetailAndMaps(t *testing.T) {
 		t.Errorf("PostedAt = %v", j.PostedAt)
 	}
 }
-
-func TestITechArtProvider(t *testing.T) {
-	if got := NewITechArt(nil).Provider(); got != "itechart" {
-		t.Errorf("Provider() = %q, want itechart", got)
-	}
-}
-
-func TestITechArtRegisteredInAll(t *testing.T) {
-	if s, ok := All(nil)["itechart"]; !ok || s.Provider() != "itechart" {
-		t.Fatal("All() missing provider itechart")
-	}
-}

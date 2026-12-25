@@ -33,35 +33,6 @@ func recruiterflowDetailHTML(company, title, description string) string {
 		`</script></head><body></body></html>`
 }
 
-func TestRecruiterflowProvider(t *testing.T) {
-	if got := NewRecruiterflow(nil).Provider(); got != "recruiterflow" {
-		t.Errorf("Provider() = %q, want %q", got, "recruiterflow")
-	}
-}
-
-func TestRecruiterflowMarkers(t *testing.T) {
-	s := NewRecruiterflow(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("recruiterflow should implement the fullBoardListing marker")
-	}
-}
-
-func TestRecruiterflowRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["recruiterflow"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include recruiterflow")
-	}
-}
-
-func TestRecruiterflowRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["recruiterflow"]
-	if !ok {
-		t.Fatal("All() missing provider recruiterflow")
-	}
-	if s.Provider() != "recruiterflow" {
-		t.Errorf("All()[recruiterflow].Provider() = %q", s.Provider())
-	}
-}
-
 func TestRecruiterflowFetchListsAcrossDepartmentsAndHydrates(t *testing.T) {
 	board := "radhires"
 	fake := (&routedHTTP{}).

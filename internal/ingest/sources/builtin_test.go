@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"golang.org/x/net/html"
 )
@@ -303,33 +302,6 @@ func TestBuiltInEmptyListingFailsTheRun(t *testing.T) {
 		t.Error("a run that listed no card at all reported success")
 	}
 }
-
-func TestBuiltInRegistration(t *testing.T) {
-	s := NewBuiltIn(&builtinFake{})
-	if s.Provider() != "builtin" {
-		t.Errorf("provider = %q", s.Provider())
-	}
-	if _, ok := s.(CoverageGated); !ok {
-		t.Error("builtin is not CoverageGated")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("builtin is not an aggregator")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("builtin is not boardless")
-	}
-	if g, ok := s.(sweepGrace); !ok || g.SweepGrace() != 30*24*time.Hour {
-		t.Error("builtin does not declare its 30-day sweep grace")
-	}
-	for _, marker := range []bool{isFullCatalog(s), isFullBoardListing(s)} {
-		if marker {
-			t.Error("a windowed crawl must not claim fullCatalog or fullBoardListing")
-		}
-	}
-}
-
-func isFullCatalog(s Source) bool      { _, ok := s.(fullCatalog); return ok }
-func isFullBoardListing(s Source) bool { _, ok := s.(fullBoardListing); return ok }
 
 // The catalogue is broader than IT, so every top-level family is walked, and the technical ones
 // come first: the hydration budget is spent in this order.

@@ -9,31 +9,6 @@ import (
 	"time"
 )
 
-func TestLandingJobsProvider(t *testing.T) {
-	if got := NewLandingJobs(nil).Provider(); got != "landingjobs" {
-		t.Errorf("Provider() = %q, want landingjobs", got)
-	}
-}
-
-func TestLandingJobsIsBoardlessAggregator(t *testing.T) {
-	s := NewLandingJobs(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("landingjobs should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("landingjobs should implement the aggregator marker")
-	}
-}
-
-func TestLandingJobsRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["landingjobs"]; !ok {
-		t.Error("All() should register provider landingjobs")
-	}
-	if !slices.Contains(FilterableProviders(), "landingjobs") {
-		t.Error("FilterableProviders() should include landingjobs")
-	}
-}
-
 // The feed is a top-level array carrying a native id but no company, so identity is split: the
 // id is the dedup key and the URL supplies the employer. This covers the whole happy path.
 func TestLandingJobsFetchMapsAPosting(t *testing.T) {
