@@ -20745,7 +20745,7 @@
               "failed",
               "declined"
             ],
-            "description": "The caller's own auto-apply status for the posting: `queued` (live, undecided),\n`failed` (given up: dead-lettered, or parked for missing form data) or `declined`\n(the candidate's permanent decision). Served by `getJob` to a signed-in caller with\nan attempt; absent for everyone else."
+            "description": "The caller's own auto-apply status for the posting: `queued` (live, undecided),\n`failed` (stopped: dead-lettered, parked for missing form data, or left without a\ntailored CV or an answer preview; the caller can retry it, unless the submission may\nalready have reached the employer) or `declined` (the candidate's permanent decision).\nServed by `getJob` to a signed-in caller with an attempt; absent for everyone else."
           }
         },
         "description": "One posting, as every job endpoint serves it. TestJobSchemaCoversWireShape\n(internal/job/jobview) fails when jobview.Job serves a key this model lacks.",

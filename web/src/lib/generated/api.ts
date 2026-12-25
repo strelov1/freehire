@@ -9828,9 +9828,10 @@ export interface components {
             recruiter_contacts_available?: boolean;
             /**
              * @description The caller's own auto-apply status for the posting: `queued` (live, undecided),
-             *     `failed` (given up: dead-lettered, or parked for missing form data) or `declined`
-             *     (the candidate's permanent decision). Served by `getJob` to a signed-in caller with
-             *     an attempt; absent for everyone else.
+             *     `failed` (stopped: dead-lettered, parked for missing form data, or left without a
+             *     tailored CV or an answer preview; the caller can retry it, unless the submission may
+             *     already have reached the employer) or `declined` (the candidate's permanent decision).
+             *     Served by `getJob` to a signed-in caller with an attempt; absent for everyone else.
              * @enum {string}
              */
             auto_apply_status?: "queued" | "failed" | "declined";

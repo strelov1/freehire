@@ -154,14 +154,14 @@ func (e *Enqueuer) Start(ctx context.Context, userID int64, slug string, personR
 		if ferr != nil {
 			return ferr
 		}
-		switch EntryStatusOf(existing.ReviewDecision, existing.FailedAt, existing.BlockedAt) {
+		switch EntryStatusOf(existing) {
 		case EntryDeclined:
 			return &Refusal{Reason: RefusalAlreadyDeclined}
 		case EntryFailed:
 			if existing.SubmitUncertainAt.Valid {
 				return &Refusal{Reason: RefusalSubmitUncertain}
 			}
-			// cmd/auto-apply gave up on this entry; "queued" would hide that it is stuck. It is retryable.
+			// The attempt stopped; "queued" would hide that it is stuck. It is retryable.
 			return &Refusal{Reason: RefusalStuck}
 		case EntryQueued:
 			fallthrough
@@ -182,22 +182,23 @@ type EntryStatus string
 const (
 	// EntryQueued: the entry is live and undecided.
 	EntryQueued EntryStatus = "queued"
-	// EntryFailed: cmd/auto-apply gave up on the entry — dead-lettered (failed_at) or parked for
-	// missing form data (blocked_at). Both leave review_decision 'approved', so without those
-	// columns a stuck attempt would read as queued forever.
+	// EntryFailed: the attempt stopped and waits for the candidate: dead-lettered (failed_at),
+	// parked for missing form data (blocked_at), or given up on before the review, with no tailored
+	// CV (tailor_failed_at) or no answer preview (preview_failed_at). review_decision shows none of
+	// these, so without the columns a stuck attempt would read as queued forever.
 	EntryFailed EntryStatus = "failed"
 	// EntryDeclined: the candidate declined the tailored CV.
 	EntryDeclined EntryStatus = "declined"
 )
 
-// EntryStatusOf derives the entry's status from the columns GetAutoApplyQueueEntryForJob reads.
+// EntryStatusOf derives the entry's status from the row GetAutoApplyQueueEntryForJob reads.
 // Declined is checked first: DeclineAutoApplyReview also sets blocked_at, so checking
 // blocked first would report a decline as a failure.
-func EntryStatusOf(reviewDecision pgtype.Text, failedAt, blockedAt pgtype.Timestamptz) EntryStatus {
-	if reviewDecision.Valid && reviewDecision.String == string(EntryDeclined) {
+func EntryStatusOf(e db.GetAutoApplyQueueEntryForJobRow) EntryStatus {
+	if e.ReviewDecision.Valid && e.ReviewDecision.String == string(EntryDeclined) {
 		return EntryDeclined
 	}
-	if failedAt.Valid || blockedAt.Valid {
+	if e.FailedAt.Valid || e.BlockedAt.Valid || e.TailorFailedAt.Valid || e.PreviewFailedAt.Valid {
 		return EntryFailed
 	}
 	return EntryQueued
