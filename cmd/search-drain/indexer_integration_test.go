@@ -17,11 +17,10 @@ import (
 	"github.com/strelov1/freehire/internal/search/searchdrain"
 )
 
-// The marks go to the engine before the documents (see IndexBatch), so an engine that refuses the
-// documents has taken the marks by then. The wave must fail all the same, and with an error the runner
-// splits it on: under ErrSkipWave a wave over the engine's payload limit would come back unchanged
-// with every lease.
-func TestIntegration_RefusedDocumentsFailAWaveWhoseMarksWentAhead(t *testing.T) {
+// The engine gets a wave's marks before its documents (see IndexBatch), and refusing one does not hold
+// back the other. Refused documents have to fail the wave with an error the runner splits it on: under
+// ErrSkipWave a wave over the engine's payload limit would come back unchanged with every lease.
+func TestIntegration_EngineRefusesTheMarksOrTheDocumentsOfAWave(t *testing.T) {
 	ctx := context.Background()
 	pool := testdb.Pool(t)
 	q := db.New(pool)
@@ -36,25 +35,29 @@ func TestIntegration_RefusedDocumentsFailAWaveWhoseMarksWentAhead(t *testing.T) 
 	}
 
 	const marks, documents = "/indexes/jobs/documents/edit", "/indexes/jobs/documents"
-	var sent []string
-	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		sent = append(sent, r.URL.Path)
-		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == documents {
-			w.WriteHeader(http.StatusRequestEntityTooLarge)
-			_, _ = io.WriteString(w, `{"message":"too large","code":"payload_too_large","type":"invalid_request","link":""}`)
-			return
-		}
-		w.WriteHeader(http.StatusAccepted)
-		_, _ = io.WriteString(w, `{"taskUid":1}`)
-	}))
-	defer engine.Close()
+	for _, refused := range []string{marks, documents} {
+		t.Run(refused, func(t *testing.T) {
+			var sent []string
+			engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				sent = append(sent, r.URL.Path)
+				w.Header().Set("Content-Type", "application/json")
+				if r.URL.Path == refused {
+					w.WriteHeader(http.StatusRequestEntityTooLarge)
+					_, _ = io.WriteString(w, `{"message":"too large","code":"payload_too_large","type":"invalid_request","link":""}`)
+					return
+				}
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = io.WriteString(w, `{"taskUid":1}`)
+			}))
+			defer engine.Close()
 
-	_, err = searchIndexer{client: search.NewClient(engine.URL, "test-key"), q: q}.IndexBatch(ctx, jobs)
-	if err == nil || errors.Is(err, searchdrain.ErrSkipWave) {
-		t.Errorf("IndexBatch returned %v, want the engine's refusal", err)
-	}
-	if want := []string{marks, documents}; !slices.Equal(sent, want) {
-		t.Errorf("the engine was sent %v, want %v", sent, want)
+			_, err := searchIndexer{client: search.NewClient(engine.URL, "test-key"), q: q}.IndexBatch(ctx, jobs)
+			if err == nil || errors.Is(err, searchdrain.ErrSkipWave) != (refused == marks) {
+				t.Errorf("IndexBatch returned %v; want an error, ErrSkipWave only for the marks", err)
+			}
+			if want := []string{marks, documents}; !slices.Equal(sent, want) {
+				t.Errorf("the engine was sent %v, want %v", sent, want)
+			}
+		})
 	}
 }

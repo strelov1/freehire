@@ -58,14 +58,16 @@ func (ix searchIndexer) IndexBatch(ctx context.Context, jobs []db.Job) (searchdr
 	// The marks go before the documents: an idle engine starts on the first task at once, the marks
 	// take it 16-31 s and all parts of a wave arrive within 4 s, so it merges those into one pass
 	// over the index. With the documents first, part one had a pass of its own, which cost the first
-	// wave of a run 18-24 minutes (2026-12-25).
+	// wave of a run 18-24 minutes (2026-12-25). Refused marks do not hold the documents back: search
+	// gets them now, and the wave is retried whole.
 	hide := ix.client.Async()
-	if err := hide.CloseJobs(ctx, withheld); err != nil {
-		return nil, hideErr(err)
-	}
+	refused := hide.CloseJobs(ctx, withheld)
 	index := ix.client.Async()
 	if err := index.IndexJobs(ctx, docs); err != nil {
 		return nil, err
+	}
+	if refused != nil {
+		return nil, hideErr(refused)
 	}
 	return func(ctx context.Context) error {
 		if err := index.Wait(ctx); err != nil {
