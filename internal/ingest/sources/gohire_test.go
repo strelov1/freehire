@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// gohireFixture reads a page captured verbatim from jobs.gohire.io (2026-10-24). The site is
+// gohireFixture reads a page captured from jobs.gohire.io (2026-10-24, styles cut). The site is
 // dexerto-de5jlhjo, whose listing states "Page 1 of 3, Total 21 jobs"; list_dexerto_past_end is
 // what it answers for ?page=99 — the stated count, and no card.
 func gohireFixture(t *testing.T, name string) string {

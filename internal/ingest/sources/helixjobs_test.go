@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// helixjobsFixture reads a page captured verbatim from helixjobs.com (2026-10-25): apetito's
+// helixjobsFixture reads a page captured from helixjobs.com (2026-10-25, styles cut): apetito's
 // list (iid 146, "Suchergebnis: 62 Treffer") over three pages of 25 + 25 + 12 lines, what
 // ?page=4 answers (no line), one posting page, and iid 1's list, which has no posting.
 func helixjobsFixture(t *testing.T, name string) string {
