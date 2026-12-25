@@ -566,13 +566,14 @@ func TestTeamtailorReadsAnUnpaginatedSiteFromItsFeed(t *testing.T) {
 		t.Errorf("a posting without a location = %+v", j)
 	}
 
-	// A known posting costs no request either, so it is saved whole, not as a refresh.
-	known, err := src.FetchNew(context.Background(), entry, func(string) bool { return true })
+	// A known posting is a refresh by identity, as on a board that paginates.
+	hydrated, err := src.FetchNew(context.Background(), entry, func(id string) bool { return id == want.ExternalID })
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	if !reflect.DeepEqual(known, fetched) {
-		t.Errorf("FetchNew = %+v, want what Fetch returns", known)
+	fetched[0] = Job{ExternalID: want.ExternalID, URL: want.URL, Company: "Example", SeenRefresh: true}
+	if !reflect.DeepEqual(hydrated, fetched) {
+		t.Errorf("FetchNew = %+v, want %+v", hydrated, fetched)
 	}
 }
 

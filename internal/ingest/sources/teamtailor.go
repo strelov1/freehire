@@ -55,7 +55,7 @@ var errTTRepeatedPage = errors.New("repeated non-empty listing page")
 func (t teamtailor) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	urls, err := t.jobURLs(ctx, e)
 	if errors.Is(err, errTTRepeatedPage) {
-		return t.feedJobs(ctx, e, urls, err)
+		return t.feedJobs(ctx, e, urls, err, func(string) bool { return false })
 	}
 	if err != nil {
 		return nil, err
@@ -72,11 +72,11 @@ func (t teamtailor) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 // page only for an id the catalogue does not already have. A seen posting is emitted as a liveness
 // refresh (identity only, no detail request, no content rewrite). This costs a request per new
 // posting instead of per posting, which keeps the fleet under Teamtailor's edge limits (it answers
-// heavy crawls with 403). A board read from its feed (feedJobs) is sent whole, seen or not.
+// heavy crawls with 403).
 func (t teamtailor) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalID string) bool) ([]Job, error) {
 	urls, err := t.jobURLs(ctx, e)
 	if errors.Is(err, errTTRepeatedPage) {
-		return t.feedJobs(ctx, e, urls, err)
+		return t.feedJobs(ctx, e, urls, err, seen)
 	}
 	if err != nil {
 		return nil, err
@@ -342,8 +342,9 @@ func ttFeedURL(board string, offset int) string {
 // cannot show where the board ends. The feed paginates and carries each posting whole, and such a site
 // needs both: its links often lead to an application form or to a page without a JobPosting. pageURLs
 // are the postings that page names. The feed counts only when it reaches its empty end and names all
-// of them; otherwise listingErr stands, with what was wrong with the feed.
-func (t teamtailor) feedJobs(ctx context.Context, e CompanyEntry, pageURLs []string, listingErr error) ([]Job, error) {
+// of them; otherwise listingErr stands, with what was wrong with the feed. A seen posting is a
+// liveness refresh, as in FetchNew.
+func (t teamtailor) feedJobs(ctx context.Context, e CompanyEntry, pageURLs []string, listingErr error, seen func(externalID string) bool) ([]Job, error) {
 	var jobs []Job
 	fed := make(map[string]bool)
 	received := 0
@@ -368,8 +369,13 @@ func (t teamtailor) feedJobs(ctx context.Context, e CompanyEntry, pageURLs []str
 			if id == "" || it.Title == "" {
 				return nil, fmt.Errorf("%w; its feed has a posting without an id or a title", listingErr)
 			}
-			if !fed[id] {
-				fed[id] = true
+			if fed[id] {
+				continue
+			}
+			fed[id] = true
+			if seen(id) {
+				jobs = append(jobs, Job{ExternalID: id, URL: it.Link, Company: e.Company, SeenRefresh: true})
+			} else {
 				jobs = append(jobs, it.job(id, e.Company))
 			}
 		}

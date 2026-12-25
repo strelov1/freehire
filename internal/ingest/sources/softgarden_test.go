@@ -128,17 +128,18 @@ func TestSoftgardenFetchListingThenDetailAndMaps(t *testing.T) {
 	}
 }
 
-func TestSoftgardenDropsDetailWithoutJobPosting(t *testing.T) {
-	// A job page carrying no schema.org JobPosting drops just that posting; the rest of the
-	// board still ingests.
+// A posting whose page could not be read is still listed: it is yielded as unreadable, and only a
+// page answering 404 is dropped.
+func TestSoftgardenKeepsApartUnreadableAndGoneDetails(t *testing.T) {
 	d := sgDetailHTML("Role", "&lt;p&gt;x&lt;/p&gt;", "2026-07-21T12:43:08.524+02:00", "Oslo", "Norway")
 	fake := (&routedHTTP{}).
 		routeErr("career.softgarden.de", sgNoFeed).
-		route("/job/111", d).                                           // first posting resolves
-		route("/job/222", `<html><body>no ld+json here</body></html>`). // second has no JobPosting → drops
+		route("/job/111", d).
+		route("/job/222", `<html><body>no ld+json here</body></html>`).
+		routeErr("/job/333", &StatusError{Method: "GET", Code: 429, Challenge: true}).
+		routeErr("/job/444", sgGone).
 		route("bundesdruckerei.softgarden.io/", sgListingHTML(
-			"../job/111/role-a",
-			"../job/222/role-b"))
+			"../job/111/role-a", "../job/222/role-b", "../job/333/role-c", "../job/444/role-d"))
 
 	jobs, err := NewSoftgarden(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "B", Board: "bundesdruckerei",
@@ -146,8 +147,12 @@ func TestSoftgardenDropsDetailWithoutJobPosting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if len(jobs) != 1 {
-		t.Fatalf("got %d jobs, want 1 (one detail dropped)", len(jobs))
+	got := map[string]bool{} // id → unreadable
+	for _, j := range jobs {
+		got[j.ExternalID] = j.Unreadable
+	}
+	if want := map[string]bool{"111": false, "222": true, "333": true}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("postings and whether they are unreadable = %v, want %v", got, want)
 	}
 }
 

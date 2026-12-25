@@ -91,21 +91,21 @@ func (s softgarden) fetchListing(ctx context.Context, e CompanyEntry) ([]Job, er
 	}), nil
 }
 
-// detail fetches one job page and maps its JobPosting ld+json to a Job, returning ok=false
-// when the page fetch fails, carries no JobPosting, or has no parseable id, so the caller
-// skips just that posting.
+// detail fetches one job page and maps its JobPosting ld+json to a Job. A page answering 404 or
+// 410, or a URL without an id, is dropped (ok=false); a page that could not be read, or carries no
+// JobPosting, is yielded as unreadable, so the sweep does not take it for a gone posting.
 func (s softgarden) detail(ctx context.Context, e CompanyEntry, jobURL string) (Job, bool) {
 	id := sgJobID(jobURL)
 	if id == "" {
 		return Job{}, false // no native id → would collide on the dedup key; skip it
 	}
 	root, err := s.http.GetHTML(ctx, jobURL)
-	if err != nil {
+	if isGone(err) {
 		return Job{}, false
 	}
 	var p sgPosting
-	if !ldJobPosting(root, &p) {
-		return Job{}, false
+	if err != nil || !ldJobPosting(root, &p) {
+		return unreadableDetail(id, jobURL, e.Company), true
 	}
 
 	location := p.JobLocation.Address.Location()
