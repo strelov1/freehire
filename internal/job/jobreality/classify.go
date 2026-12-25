@@ -16,10 +16,21 @@ const (
 // Thresholds. One signal is weak; the verdict requires convergence.
 const (
 	freshWindowDays = 14 // age at or under which a job with no evergreen signal is fresh
-	oldAgeDays      = 90 // age at or over which the "old" signal fires
 	repostThreshold = 3  // distinct postings of one role (any status) that count as reposting
 	massThreshold   = 5  // concurrent open postings of one role that count as mass-posting
 	convergence     = 2  // number of independent signals required for likely-evergreen
+)
+
+// The ages, in whole days, at which Classify's answer changes with nothing else moving. No
+// write to the job marks them, so an index that stores the answer has to be corrected there.
+const (
+	// StaleAgeDays is the first age past the fresh window. At this age since CreatedAt a fresh
+	// job is stale, whatever else is known of it: with two evergreen signals it would not have
+	// been fresh. At this age since PostedAt an old job's IsFakeFreshness turns off.
+	StaleAgeDays = freshWindowDays + 1
+	// OldAgeDays is the age since CreatedAt at or over which the "old" signal fires. Whether that
+	// changes the class depends on the other signals.
+	OldAgeDays = 90
 )
 
 // Input is the history + text facts a classification reads. RepostCount is the number
@@ -58,7 +69,7 @@ type Result struct {
 func Classify(in Input) Result {
 	ageDays := int(in.Now.Sub(in.CreatedAt).Hours() / 24)
 
-	old := ageDays >= oldAgeDays
+	old := ageDays >= OldAgeDays
 	// Reposting and mass-posting must be independent signals. MassPostingCount (open)
 	// is a subset of RepostCount (any status), so the repost signal counts only the
 	// historical churn beyond the concurrent open postings.
@@ -91,19 +102,4 @@ func Classify(in Input) Result {
 			IsFakeFreshness:  fakeFreshness,
 		},
 	}
-}
-
-// AgeCrossingDays are the ages, in whole days since CreatedAt, at which Classify's answer
-// can change with nothing else moving: a job stops being fresh at freshWindowDays+1 and
-// gains the "old" signal at oldAgeDays. A search index that stores the class must refresh
-// a job at these ages, since no write to the job marks them.
-func AgeCrossingDays() []int32 {
-	return []int32{freshWindowDays + 1, oldAgeDays}
-}
-
-// PostedAgeCrossingDays are the ages, in whole days since PostedAt, at which Classify's
-// evidence changes with nothing else moving: IsFakeFreshness turns off once the posted date
-// is older than freshWindowDays.
-func PostedAgeCrossingDays() []int32 {
-	return []int32{freshWindowDays + 1}
 }

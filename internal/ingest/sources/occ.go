@@ -21,7 +21,7 @@ import (
 //
 // The listing is the server-rendered category search (/empleos/trabajo-en-<board>/?page=N, 20
 // cards a page). It sits behind a Cloudflare challenge to datacenter IPs, so in production it is
-// read through the Scrapling tier's browser (scraplingtier.go); the posting JSON is not challenged
+// read through the Scrapling tier (scraplingtier.go); the posting JSON is not challenged
 // and keeps a plain client (occSplit). The posting itself is the JSON the site's own split view
 // loads from
 // oferta.occ.com.mx, so this is a HydratingSource that buys one small JSON document only for a

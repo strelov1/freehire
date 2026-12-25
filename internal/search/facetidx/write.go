@@ -1,6 +1,7 @@
 package facetidx
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -14,7 +15,7 @@ import (
 const overlayMax = 1 << 16
 
 // Batch is one unit of writes, applied in this order: upserts, closes, duplicate marks,
-// deletes. Applying a batch twice gives the same index.
+// deletes, assignments. Applying a batch twice gives the same index.
 type Batch struct {
 	// Upserts are full documents exactly as the search drain sends them to Meilisearch; each
 	// replaces everything the index knew about that job, the closed and duplicate marks too.
@@ -23,10 +24,20 @@ type Batch struct {
 	Close, Duplicate []int64
 	// Delete are job ids removed from the index. Unknown ids are ignored everywhere.
 	Delete []int64
+	// Assign are values written by filter, for a change no job was written for.
+	Assign []Assign
+}
+
+// Assign makes Value the only value of the string attribute Attr on every document Filter (one
+// fragment) matches, closed and duplicate ones included.
+type Assign struct {
+	Filter string `json:"filter"`
+	Attr   string `json:"attr"`
+	Value  string `json:"value"`
 }
 
 func (b Batch) empty() bool {
-	return len(b.Upserts)+len(b.Close)+len(b.Duplicate)+len(b.Delete) == 0
+	return len(b.Upserts)+len(b.Close)+len(b.Duplicate)+len(b.Delete)+len(b.Assign) == 0
 }
 
 type fieldAdd struct {
@@ -36,7 +47,7 @@ type fieldAdd struct {
 
 // apply builds the next generation. Nothing the receiver reaches is modified: a bitmap, slice
 // or map the batch touches is cloned first, everything else is shared. A batch with an
-// undecodable document fails whole, before anything is built.
+// undecodable document or an assignment the index cannot answer fails whole.
 func (ix *Index) apply(b Batch) (*Index, error) {
 	fls := make([]flattened, 0, len(b.Upserts))
 	last := make(map[int64]int, len(b.Upserts))
@@ -155,7 +166,33 @@ func (ix *Index) apply(b Batch) (*Index, error) {
 			next.fields[name] = f.patch(gone, adds)
 		}
 	}
+	for _, a := range b.Assign {
+		if err := next.assign(a); err != nil {
+			return nil, err
+		}
+	}
 	return &next, nil
+}
+
+// assign applies a to ix, a generation still being built whose field map is its own.
+func (ix *Index) assign(a Assign) error {
+	f, ok := ix.fields[a.Attr]
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrUnknownFacet, a.Attr)
+	}
+	docs, err := ix.evalFragment(a.Filter)
+	if err != nil {
+		return err
+	}
+	docs = roaring.AndNot(docs, ix.deleted) // a deleted document has no postings and gets none here
+	value := new(posting)
+	value.add(a.Value)
+	adds := make([]fieldAdd, 0, docs.GetCardinality())
+	for it := docs.Iterator(); it.HasNext(); {
+		adds = append(adds, fieldAdd{it.Next(), value})
+	}
+	ix.fields[a.Attr] = f.patch(docs, adds)
+	return nil
 }
 
 func setBit(bm *roaring.Bitmap, d uint32, on bool) {

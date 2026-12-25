@@ -86,7 +86,8 @@ Three conditions each stop a way of losing an edit:
 
 The inverse is applied to the *current* state as a NEW revision naming what it reversed. Later
 edits survive; the log is never rewritten, so an undo can itself be undone and the feed keeps
-describing what actually happened. When the inverse no longer applies — the place it would
+describing what actually happened. An undo is recorded under its own origin (`undo`), so typing
+right after it is never folded into it. When the inverse no longer applies — the place it would
 restore is gone — the attempt fails with `ErrCannotUndo`; that cannot be known without trying,
 which is why the control is offered and the failure explained.
 

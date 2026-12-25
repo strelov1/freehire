@@ -1,8 +1,10 @@
 package cvedit
 
 import (
+	"context"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/strelov1/freehire/internal/candidate/cv"
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
@@ -185,4 +187,62 @@ func TestDiffHandlesAWholeSectionAppearing(t *testing.T) {
 	want.Education = []cv.EducationItem{{Institution: "TU Delft", Degree: "MSc"}}
 
 	applyingTheDiffReproducesTheTarget(t, old, want)
+}
+
+// datedState allocates its dates anew on every call, as a state decoded from jsonb and one
+// decoded from a request body do: equal values behind different addresses.
+func datedState() State {
+	s := sample()
+	s.Experience[0].Start = &perioddate.PeriodDate{Year: 2020, Month: 3}
+	s.Experience[1].Start = &perioddate.PeriodDate{Year: 2018}
+	return s
+}
+
+func TestDiffTreatsEqualPointerDatesAsUnchanged(t *testing.T) {
+	old := datedState()
+	want := datedState()
+	want.Experience[0].Bullets[0] = "Shipped it fast"
+
+	ops := applyingTheDiffReproducesTheTarget(t, old, want)
+
+	if len(ops) != 1 || ops[0].Kind != OpSet {
+		t.Fatalf("got %+v, want a single set", ops)
+	}
+	if got := string(ops[0].Path); got != "experience[0].bullets[0]" {
+		t.Fatalf("path = %q, want the bullet's own address", got)
+	}
+}
+
+func TestUndoingABulletEditKeepsALaterDateEdit(t *testing.T) {
+	repo := newFakeRepo()
+	repo.state = datedState()
+	e, clk := newEditor(repo, nil)
+	ctx := context.Background()
+
+	first := datedState()
+	first.Experience[0].Bullets[0] = "Shipped it fast"
+	_, bullet, err := e.CommitDocument(ctx, repo.cvID, 1, ActorCandidate, OriginEditor, first)
+	if err != nil {
+		t.Fatalf("CommitDocument(bullet): %v", err)
+	}
+
+	clk.at = clk.at.Add(coalesceWindow + time.Second)
+	second := datedState()
+	second.Experience[0].Bullets[0] = "Shipped it fast"
+	second.Experience[1].Start = &perioddate.PeriodDate{Year: 2017, Month: 6}
+	if _, _, err := e.CommitDocument(ctx, repo.cvID, 1, ActorCandidate, OriginEditor, second); err != nil {
+		t.Fatalf("CommitDocument(date): %v", err)
+	}
+
+	if _, _, err := e.Revert(ctx, repo.cvID, 1, bullet.ID); err != nil {
+		t.Fatalf("Revert: %v", err)
+	}
+
+	if got := repo.state.Experience[0].Bullets[0]; got != "Shipped it" {
+		t.Fatalf("bullet = %q, want the original restored", got)
+	}
+	want := perioddate.PeriodDate{Year: 2017, Month: 6}
+	if got := repo.state.Experience[1].Start; got == nil || *got != want {
+		t.Fatalf("experience[1].start = %+v, want %+v: undo reverted a later date edit", got, want)
+	}
 }
