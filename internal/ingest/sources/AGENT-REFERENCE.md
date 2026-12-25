@@ -98,6 +98,7 @@ none-answered failure (`vagas`, `infojobsbr`, `devglobaljobs`).
 mode — `http` (one request with Chrome's TLS fingerprint, ~0.2-2 s) or `browser` (a stealth
 Chromium navigation that solves Cloudflare challenges, ~5-9 s once the first page on a host has
 paid ~110 s for the challenge) — and whether it egresses through the proxy the service holds.
+`http` mode sends no `Referer` unless the row names one (`withReferer`, as `hellowork` needs).
 Every row is the cheapest route the 2026-10-20 spike measured to pass;
 [the design](../../../docs/superpowers/specs/2026-10-20-scrapling-fetch-design.md) has the
 per-source, per-mode table, including the sources that spike did NOT rescue (echojobs, neogov,

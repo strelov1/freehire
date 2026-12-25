@@ -80,7 +80,7 @@ func newMojposaoLane(rotating *url.URL) *mojposaoLane {
 func (l *mojposaoLane) counted(c *Client) *Client {
 	c.maxRetries = 0
 	inner := c.httpClient.Transport
-	c.httpClient.Transport = mojposaoRoundTrip(func(req *http.Request) (*http.Response, error) {
+	c.httpClient.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		resp, err := inner.RoundTrip(req)
 		if err == nil && resp.Body != nil {
 			resp.Body = mojposaoCountingBody{ReadCloser: resp.Body, n: &l.bytes}
@@ -89,10 +89,6 @@ func (l *mojposaoLane) counted(c *Client) *Client {
 	})
 	return c
 }
-
-type mojposaoRoundTrip func(*http.Request) (*http.Response, error)
-
-func (f mojposaoRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 type mojposaoCountingBody struct {
 	io.ReadCloser
