@@ -115,65 +115,53 @@ func TestLatestViewDayOnAnEmptyTable(t *testing.T) {
 	}
 }
 
-func TestLatestViewDayPicksTheNewest(t *testing.T) {
-	pool := testdb.Pool(t)
-	id := seedJob(t, pool, seed{slug: "acme-1"})
-	seedViews(t, pool, id, day("2026-09-01"), 5, 5)
-	seedViews(t, pool, id, day("2026-09-03"), 5, 5)
-	seedViews(t, pool, id, day("2026-09-02"), 5, 5)
-
-	got, ok, err := repo(pool).LatestViewDay(context.Background())
-	if err != nil {
-		t.Fatal(err)
+// The regression this query exists to prevent, and the reason it is not a plain max(day). A
+// rotated file runs a few minutes past midnight, so applying day D also leaves a handful of rows
+// on D+1. Reading that stub as "the freshest day" makes every digest a quiet day: nothing in a
+// few minutes of traffic clears MinPageUniques and the run exits 0. A rule on the clock ("not
+// today") missed the evening D+1's own file had not been applied yet, when the stub was yesterday.
+func TestLatestViewDayPicksTheNewestFinishedDay(t *testing.T) {
+	type dayRows struct {
+		day                  string
+		uniques, page, agent int
 	}
-	if !ok || !got.Equal(day("2026-09-03")) {
-		t.Errorf("got (%s, %v), want 2026-09-03", got.Format(DayLayout), ok)
-	}
-}
+	finished := []dayRows{{"2026-09-01", 40, 40, 90}, {"2026-09-02", 40, 40, 90}}
+	stub := dayRows{"2026-09-03", 1, 1, 0}
 
-// The regression this query exists to prevent, and the reason it is not a plain
-// max(day). a rotated file cmd/rollup-views reads spans midnight, so it lands a handful of rows on the day still in progress. Reading
-// that stub as "the freshest day" makes every digest a quiet day: nothing in a few
-// hours of traffic clears MinPageUniques, the run exits 0, and the completed day beside
-// it is lost for good, because tomorrow's max(day) is fresher still.
-//
-// The days are relative to now on purpose. Fixed dates would make this test agree with
-// a plain max(day) the moment they fell into the past, which is exactly the shape of
-// the bug — it only shows on the day the rollup is writing.
-func TestLatestViewDayIgnoresTheDayInProgress(t *testing.T) {
-	pool := testdb.Pool(t)
-	id := seedJob(t, pool, seed{slug: "acme-1"})
-
-	today := truncateDay(time.Now())
-	yesterday := today.AddDate(0, 0, -1)
-	seedViews(t, pool, id, yesterday, 40, 40) // a completed day
-	seedViews(t, pool, id, today, 1, 1)       // the stub the rollup just wrote
-
-	got, ok, err := repo(pool).LatestViewDay(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !ok || !got.Equal(yesterday) {
-		t.Errorf("got (%s, %v), want %s", got.Format(DayLayout), ok, yesterday.Format(DayLayout))
-	}
-}
-
-// A rollup holding only the day in progress has produced no publishable day at all.
-// Reporting that as "no data" is deliberate: the service turns it into ErrNoViewData
-// and the run exits non-zero. The alternative — treating it as a quiet day — is the
-// silent exit 0 that hid this bug in the first place, so the loud answer is the right
-// one even though a freshly deployed host sees it once.
-func TestLatestViewDayWithOnlyTheDayInProgress(t *testing.T) {
-	pool := testdb.Pool(t)
-	id := seedJob(t, pool, seed{slug: "acme-1"})
-	seedViews(t, pool, id, truncateDay(time.Now()), 1, 1)
-
-	got, ok, err := repo(pool).LatestViewDay(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ok {
-		t.Errorf("got (%s, true), want no completed day", got.Format(DayLayout))
+	for _, c := range []struct {
+		name string
+		rows []dayRows
+		want string // empty: no finished day
+	}{
+		{"the stub beside the finished day", append(finished[:2:2], stub), "2026-09-02"},
+		{"the stub's own agent views are in, its nginx file is not",
+			append(finished[:2:2], dayRows{"2026-09-03", 1, 1, 90}), "2026-09-02"},
+		{"agent views alone do not finish the day before them",
+			append(finished[:2:2], stub, dayRows{"2026-09-04", 0, 0, 90}), "2026-09-02"},
+		{"a day whose nginx file was lost holds agent views alone",
+			append(finished[:2:2], dayRows{"2026-09-03", 0, 0, 90}, dayRows{"2026-09-04", 1, 1, 0}), "2026-09-02"},
+		// "No data" on purpose: the service turns it into ErrNoViewData and the run exits
+		// non-zero. A silent exit 0 is what hid this bug in the first place.
+		{"nothing but a stub", []dayRows{stub}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pool := testdb.Pool(t)
+			id := seedJob(t, pool, seed{slug: "acme-1"})
+			for _, r := range c.rows {
+				if _, err := pool.Exec(context.Background(),
+					`INSERT INTO job_daily_views (day, job_id, uniques, page_uniques, agent_uniques) VALUES ($1, $2, $3, $4, $5)`,
+					day(r.day), id, r.uniques, r.page, r.agent); err != nil {
+					t.Fatalf("seed %s: %v", r.day, err)
+				}
+			}
+			got, ok, err := repo(pool).LatestViewDay(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok != (c.want != "") || ok && !got.Equal(day(c.want)) {
+				t.Errorf("got (%s, %v), want %q", got.Format(DayLayout), ok, c.want)
+			}
+		})
 	}
 }
 
