@@ -138,6 +138,8 @@ func TestLatestViewDayPicksTheNewestFinishedDay(t *testing.T) {
 			append(finished[:2:2], dayRows{"2026-09-03", 1, 1, 90}), "2026-09-02"},
 		{"agent views alone do not finish the day before them",
 			append(finished[:2:2], stub, dayRows{"2026-09-04", 0, 0, 90}), "2026-09-02"},
+		{"a day whose nginx file was lost holds agent views alone",
+			append(finished[:2:2], dayRows{"2026-09-03", 0, 0, 90}, dayRows{"2026-09-04", 1, 1, 0}), "2026-09-02"},
 		// "No data" on purpose: the service turns it into ErrNoViewData and the run exits
 		// non-zero. A silent exit 0 is what hid this bug in the first place.
 		{"nothing but a stub", []dayRows{stub}, ""},

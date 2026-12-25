@@ -37,7 +37,8 @@ const latestJobViewDay = `-- name: LatestJobViewDay :one
 
 SELECT max(day)::date AS day
 FROM job_daily_views
-WHERE day < (SELECT max(day) FROM job_daily_views WHERE uniques > 0)
+WHERE uniques > 0
+  AND day < (SELECT max(day) FROM job_daily_views WHERE uniques > 0)
 `
 
 // Queries behind the daily social digest (internal/engage/socialdigest, cmd/social-digest).
@@ -58,7 +59,8 @@ WHERE day < (SELECT max(day) FROM job_daily_views WHERE uniques > 0)
 // only those few minutes from the file before it. A plain max(day) returned that stub, and three
 // digests were lost to it in 2026-09 (38 postings above the floor on the finished day, none on the
 // stub beside it). "Before today" returned it too on 2026-12-24, with the rollup a day behind.
-// Agent rows (uniques = 0) come from another log and say nothing about this one.
+// Agent rows (uniques = 0) come from another log and say nothing about this one: a day that holds
+// nothing else is no day to publish.
 //
 // Returns NULL when there is no finished day; the caller treats that as a broken pipeline, not
 // as an empty day.
