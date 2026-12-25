@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -191,10 +190,7 @@ func TestJobroomFailsAnUnprovenRead(t *testing.T) {
 }
 
 func TestJobroomMapsALivePage(t *testing.T) {
-	raw, err := os.ReadFile("testdata/jobroom/search.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/jobroom/search.json"))
 	var hits []jobroomHit
 	if err := json.Unmarshal(raw, &hits); err != nil {
 		t.Fatal(err)
