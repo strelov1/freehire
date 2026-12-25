@@ -72,6 +72,9 @@ type accountHistoryEntry struct {
 // accountSummary is an allowlist: every field is named here on purpose, so a column added to
 // the plan or the ledger later reaches the model only by being added here.
 type accountSummary struct {
+	// Today is the day the other dates are read against: the model has no clock, and a charge
+	// taken "today" came after a cancellation only if that was on an earlier day.
+	Today         string `json:"today"`
 	Plan          string `json:"plan"`
 	ValidUntil    string `json:"valid_until,omitempty"`
 	PaymentSource string `json:"payment_source,omitempty"`
@@ -106,7 +109,8 @@ func accountPrices(prices []billing.PublicPrice) []accountPrice {
 }
 
 // accountPriceOf formats one of the provider's prices for the model; an amount in cents is the
-// one thing it would otherwise get wrong by a factor of a hundred.
+// one thing it would otherwise get wrong by a factor of a hundred. Every currency we sell in has
+// hundredths; one that has none, like the yen, would need its own scale here.
 func accountPriceOf(p billing.PublicPrice) accountPrice {
 	return accountPrice{
 		Plan:     p.Tier,
@@ -181,8 +185,10 @@ func (h *assistantHandlers) myAccountTool() assistant.Tool {
 			if err != nil {
 				return nil, err
 			}
-			apiPlan := apiPlanFrom(ent, time.Now())
+			now := time.Now().UTC()
+			apiPlan := apiPlanFrom(ent, now)
 			out := accountSummary{
+				Today: now.Format("2006-01-02"),
 				SupportToday: supportAllowance{
 					Limit: support.Limit, Used: support.Used, Remaining: support.Remaining,
 					ResetsAt: support.ResetsAt.UTC().Format(time.RFC3339),

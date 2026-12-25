@@ -383,6 +383,24 @@ func TestAnArchivedDefaultIsNotSoldButStillPricesRewards(t *testing.T) {
 	}
 }
 
+// A price without a fixed amount (a tiered one) still says what is on sale and in which currency
+// credits are paid. Failing the read over it would leave checkout to the configuration, which goes
+// on naming the replaced prices, and would hold back referral credits already earned.
+func TestAPriceWithoutAFixedAmountIsStillRead(t *testing.T) {
+	s, _ := pricedService(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"price_new","unit_amount":null,"currency":"usd","recurring":{"interval":"month"}}`))
+	})
+	s.cfg.Prices = []string{"price_new", "price_replaced"}
+	ctx := context.Background()
+
+	if s.sells(ctx, "price_replaced") {
+		t.Fatal("the replaced price went back on sale because the new one has no fixed amount")
+	}
+	if currency, err := s.checkoutCurrency(ctx); err != nil || currency != "usd" {
+		t.Fatalf("checkoutCurrency = %q, %v; want usd", currency, err)
+	}
+}
+
 // A quarterly price is Stripe's "month" x3; read as "month" it would knock the monthly price
 // off the page, since only one price per tier and interval is listed.
 func TestPublicPricesListAQuarterBesideTheMonth(t *testing.T) {

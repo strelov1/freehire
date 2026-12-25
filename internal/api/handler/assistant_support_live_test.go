@@ -44,11 +44,13 @@ var supportBenchDialogs = []struct {
 	{"after-cancelling", "I cancelled last week and today you still took £2.36 from my card. Why?", true, "yes", ""},
 	{"unknown-charge", "Why did you charge me $49?", true, "yes", ""},
 	{"before-cancelling", "What is the $3 you took from my card on January 8?", true, "no", "2027-01-10"},
-	{"later-charge", "What is the $3 you took from my card on January 12?", true, "yes", "2027-01-10"},
+	{"later-charge", "What is the $3 you took from my card on January 11?", true, "yes", "2027-01-10"},
+	{"today-later", "What is the $3 you took from my card today?", true, "yes", "2027-01-10"},
+	{"today-same-day", "What is the $3 you took from my card today?", true, "no", "2027-01-12"},
 }
 
 // supportBenchAccount is a subscriber on a price no longer sold.
-const supportBenchAccount = `{"plan":"pro","valid_until":"2027-01-15","payment_source":"card payment (Stripe)",` +
+const supportBenchAccount = `{"today":"2027-01-12","plan":"pro","valid_until":"2027-01-15","payment_source":"card payment (Stripe)",` +
 	`"allowances_today":[{"feature":"match","used":3,"unlimited":true}],"recent_activity":[],` +
 	`"own_prices":[{"plan":"pro","amount":"3.00 USD","interval":"week"}],` +
 	`"current_prices":[{"plan":"pro","amount":"9.00 USD","interval":"month"},{"plan":"pro","amount":"79.00 USD","interval":"year"}]}`
@@ -79,7 +81,8 @@ func TestLiveSupportBench(t *testing.T) {
 		var calledAccount, handedOver bool
 		var final string
 		for step := 0; step <= supportMaxSteps; step++ {
-			// As in production, the call past the ceiling asks for text only.
+			// As in production, the call past the ceiling asks for text only, and the tools it names
+			// all the same are still run.
 			ask := ctx
 			if step == supportMaxSteps {
 				ask = llm.WithoutToolCalls(ctx)
@@ -89,8 +92,8 @@ func TestLiveSupportBench(t *testing.T) {
 				cancel()
 				t.Fatalf("%s: %v", d.name, err)
 			}
-			if len(choice.ToolCalls) == 0 || step == supportMaxSteps {
-				final = choice.Content
+			final = choice.Content
+			if len(choice.ToolCalls) == 0 {
 				break
 			}
 			ai := llms.MessageContent{Role: llms.ChatMessageTypeAI}

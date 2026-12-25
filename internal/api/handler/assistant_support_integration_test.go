@@ -422,6 +422,9 @@ func TestMyAccountReportsWhatTheCallerPays(t *testing.T) {
 	}
 
 	got := read(payer)
+	if today := time.Now().UTC().Format("2006-01-02"); got.Today != today {
+		t.Errorf("today = %q, want %q", got.Today, today)
+	}
 	if want := []accountPrice{{Plan: "pro", Amount: "3.00 USD", Interval: "week"}}; !slices.Equal(got.OwnPrices, want) {
 		t.Errorf("own prices = %+v, want %+v", got.OwnPrices, want)
 	}

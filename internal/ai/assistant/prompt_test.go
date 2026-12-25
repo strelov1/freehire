@@ -400,7 +400,7 @@ func TestSupportPromptAnswersSupportMessageQuestionsFromItsOwnField(t *testing.T
 // called one that belongs to no plan (2026-12-24).
 func TestSupportPromptMatchesAChargeToTheUsersOwnPrice(t *testing.T) {
 	p := SystemPrompt(PresetSupport, "en")
-	for _, want := range []string{"`own_prices`", "Without `own_prices` you cannot match a charge", "a charge taken after they cancelled", "even if `my_account` shows no cancellation", "later than `cancelled_on`"} {
+	for _, want := range []string{"`own_prices`", "Without `own_prices` you cannot match a charge", "a charge taken after they cancelled", "even if `my_account` shows no cancellation", "later than `cancelled_on`", "the day in `today`"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("support prompt lacks %q", want)
 		}

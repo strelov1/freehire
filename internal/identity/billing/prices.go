@@ -207,7 +207,8 @@ func (s *Service) readTiers(ctx context.Context, tiers []priceTier) ([]PublicPri
 	return out, nil
 }
 
-// price reads one price from the provider, in the price's own currency.
+// price reads one price from the provider, in the price's own currency. One without a fixed amount
+// (a tiered one) reads as zero, not as an error: what is on sale does not depend on it.
 func (c *client) price(ctx context.Context, id string) (PublicPrice, error) {
 	return c.priceIn(ctx, id, "")
 }
@@ -222,10 +223,10 @@ func (c *client) priceIn(ctx context.Context, id, currency string) (PublicPrice,
 	}
 	var raw struct {
 		ID              string `json:"id"`
-		UnitAmount      *int64 `json:"unit_amount"`
+		UnitAmount      int64  `json:"unit_amount"`
 		Currency        string `json:"currency"`
 		CurrencyOptions map[string]struct {
-			UnitAmount *int64 `json:"unit_amount"`
+			UnitAmount int64 `json:"unit_amount"`
 		} `json:"currency_options"`
 		// A pointer so that only an explicit false archives: a reply without the field
 		// keeps selling what is configured, as before the field was read.
@@ -238,15 +239,17 @@ func (c *client) priceIn(ctx context.Context, id, currency string) (PublicPrice,
 	if err := c.do(ctx, http.MethodGet, path, nil, "", &raw); err != nil {
 		return PublicPrice{}, err
 	}
-	if currency != "" && currency != raw.Currency {
-		raw.UnitAmount, raw.Currency = raw.CurrencyOptions[currency].UnitAmount, currency
-	}
-	if raw.UnitAmount == nil {
-		return PublicPrice{}, fmt.Errorf("billing: price %q has no fixed amount in %q", id, raw.Currency)
+	if currency != "" {
+		if currency != raw.Currency {
+			raw.UnitAmount, raw.Currency = raw.CurrencyOptions[currency].UnitAmount, currency
+		}
+		if raw.UnitAmount == 0 {
+			return PublicPrice{}, fmt.Errorf("billing: price %q has no fixed amount in %q", id, currency)
+		}
 	}
 	return PublicPrice{
 		ID:          raw.ID,
-		AmountCents: *raw.UnitAmount,
+		AmountCents: raw.UnitAmount,
 		Currency:    raw.Currency,
 		Interval:    intervalName(raw.Recurring.Interval, raw.Recurring.IntervalCount),
 		archived:    raw.Active != nil && !*raw.Active,
