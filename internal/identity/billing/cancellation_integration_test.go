@@ -128,6 +128,26 @@ func TestEndSubscriptions(t *testing.T) {
 		}
 	})
 
+	t.Run("an invoice that could not be voided is left for the next attempt", func(t *testing.T) {
+		var calls []string
+		s, pool := newService(t, func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasSuffix(r.URL.Path, "/void") {
+				w.WriteHeader(http.StatusBadGateway)
+			}
+			changesTo(&calls, heldSubscription("sub_api", "past_due", "open", time.Time{}, periodEnd))(w, r)
+		})
+		userID := insertUser(t, pool, "leaving@example.com")
+		bound(t, s, userID)
+
+		if err := s.EndSubscriptions(context.Background(), userID); err == nil {
+			t.Error("err = nil, want the failure reported")
+		}
+		want := []string{"POST /checkout/sessions/cs_open/expire", "POST /invoices/in_sub_api/void"}
+		if !slices.Equal(calls, want) {
+			t.Errorf("calls = %q, want %q: an ended subscription is passed over next time", calls, want)
+		}
+	})
+
 	t.Run("an account that never paid asks the provider nothing", func(t *testing.T) {
 		s, pool := newService(t, func(http.ResponseWriter, *http.Request) { t.Error("the provider was asked") })
 		if err := s.EndSubscriptions(context.Background(), insertUser(t, pool, "free@example.com")); err != nil {
