@@ -68,7 +68,8 @@ type RunOptions struct {
 	BatchSize    int
 	LeaseSeconds int
 	MaxAttempts  int
-	// Stop, when set, is asked before each wave of Drain; true ends the run cleanly.
+	// Stop, when set, is asked before each wave of Drain and before the retry of a rejected one; true
+	// ends the run cleanly.
 	Stop func() bool
 	// CallTimeout bounds a batch's read and hand-over to the engine, and then the wait for it,
 	// each on its own. A fallback item's index operation has it once. 0 means no timeout.

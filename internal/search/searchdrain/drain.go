@@ -26,10 +26,12 @@ func Drain(ctx context.Context, indexing Runner, removals DeletionRunner, opt Ru
 	index := &run{store: indexing.Store, indexer: indexing.Indexer, opt: opt}
 	remove := &deletionRun{store: removals.Store, deleter: removals.Deleter, opt: opt}
 	err := drain(ctx, index, remove, opt)
-	return index.stats, remove.stats, err
+	// A stop can come during the last wait, after the loop is through.
+	return index.stats, remove.stats, cmp.Or(err, ctx.Err())
 }
 
 func drain(ctx context.Context, index *run, remove *deletionRun, opt RunOptions) error {
+	paused := func() bool { return opt.Stop != nil && opt.Stop() }
 	// unsettled are the waves handed to the engine and not waited for yet, oldest first.
 	var unsettled []unsettledWave
 	settleOldest := func(waves int) {
@@ -46,6 +48,10 @@ func drain(ctx context.Context, index *run, remove *deletionRun, opt RunOptions)
 		// Delete also lets go of the settled waves: each still holds its documents.
 		unsettled = slices.Delete(unsettled, 0, waves)
 		for _, retry := range retries {
+			if paused() {
+				log.Print("search-drain: paused, leaving what the engine rejected claimed for lease-expiry retry")
+				break
+			}
 			retry()
 		}
 		log.Printf("search-drain: progress indexed=%d deleted=%d failed=%d dead=%d",
@@ -62,7 +68,7 @@ func drain(ctx context.Context, index *run, remove *deletionRun, opt RunOptions)
 		}
 		// Checked between waves: a backlog can make one run last hours, and a rebuild reaching its
 		// bulk load must stop this run. Queued entries stay queued.
-		if opt.Stop != nil && opt.Stop() {
+		if paused() {
 			log.Printf("search-drain: paused, claiming no more after %d to index and %d to delete",
 				index.stats.Claimed, remove.stats.Claimed)
 			return nil

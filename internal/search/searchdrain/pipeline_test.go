@@ -306,6 +306,39 @@ func TestDrainRetriesNothingOnceTheRunIsCancelled(t *testing.T) {
 	}
 }
 
+// A retry is new work for the engine, and a pause means a rebuild needs it. The rejected wave stays
+// claimed and comes back when its lease ends.
+func TestDrainRetriesNothingOnceTheRunIsPaused(t *testing.T) {
+	store, engine := queuedIndexStore(1, 2, 3, 4), &slowEngine{reject: 2}
+	opts := deleteOptions()
+	opts.Stop = func() bool { return len(engine.log) > 0 }
+
+	_, _, err := Drain(context.Background(), Runner{Store: store, Indexer: engine},
+		DeletionRunner{Store: newFakeDeleteStore(), Deleter: engine}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"index [1 2]", "wait index [1 2]"}; !reflect.DeepEqual(engine.log, want) {
+		t.Errorf("engine log = %q, want %q: nothing sent after the pause", engine.log, want)
+	}
+	if len(store.completed)+len(store.failCalls) != 0 {
+		t.Errorf("completed %v, charged %v; want neither", store.completed, store.failCalls)
+	}
+}
+
+// The last wait comes after the loop is through, and the caller must hear of a stop during it too.
+func TestDrainReportsAStopDuringTheLastWait(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store, engine := queuedIndexStore(1, 2), &slowEngine{waited: cancel}
+
+	_, _, err := Drain(ctx, Runner{Store: store, Indexer: engine},
+		DeletionRunner{Store: newFakeDeleteStore(), Deleter: engine}, deleteOptions())
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want the cancellation", err)
+	}
+}
+
 // A stop mid-run leaves every wave in flight claimed, and charges none of them.
 func TestDrainLeavesWavesInFlightClaimedWhenTheRunIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
