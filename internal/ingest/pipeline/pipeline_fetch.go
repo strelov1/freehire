@@ -82,7 +82,9 @@ func (r Runner) fetchBoard(ctx context.Context, e sources.CompanyEntry, src sour
 		return false
 	}
 	if cg, ok := src.(sources.CoverageGated); ok {
-		gate := sources.DetailGate{Covered: r.refusedCompanies(e.Provider)}
+		gate := sources.DetailGate{Covered: func(companies []string) map[string]bool {
+			return r.refusedCompanies(ctx, e, companies)
+		}}
 		jobs, err := cg.FetchNewGated(ctx, e, seen, gate)
 		return fetchedBoard{jobs: jobs, deferred: deferredAny(jobs), seenUnknown: seenUnknown}, err
 	}
@@ -91,22 +93,27 @@ func (r Runner) fetchBoard(ctx context.Context, e sources.CompanyEntry, src sour
 }
 
 // refusedCompanies answers DetailGate.Covered: which of the listed employers the Store will not
-// write. A name that reaches its blocked slug only through the alias registry is not recognised
-// here: its pages are read, and the write refuses them.
-func (r Runner) refusedCompanies(source string) func(companies []string) map[string]bool {
-	return func(companies []string) map[string]bool {
-		b, ok := r.Store.(CompanyBlocker)
-		if !ok {
-			return nil
-		}
-		refused := map[string]bool{}
-		for _, company := range companies {
-			if b.BlocksCompany(source, normalize.CompanySlug(company)) {
-				refused[company] = true
-			}
-		}
-		return refused
+// write. Names are resolved through the alias registry, as the write resolves them: an employer
+// refused here and accepted there would be stored without a description. So a failed lookup
+// refuses nobody.
+func (r Runner) refusedCompanies(ctx context.Context, e sources.CompanyEntry, companies []string) map[string]bool {
+	b, ok := r.Store.(CompanyBlocker)
+	if !ok {
+		return nil
 	}
+	canon, err := r.lookupSlugAliases(ctx, distinctSlugs(companies))
+	if err != nil {
+		log.Printf("ingest: %s board %q: company-alias lookup failed, reading the postings of blocked employers too: %v",
+			e.Provider, e.Board, err)
+		return nil
+	}
+	refused := map[string]bool{}
+	for _, company := range companies {
+		if b.BlocksCompany(e.Provider, canonicalOf(canon, normalize.CompanySlug(company))) {
+			refused[company] = true
+		}
+	}
+	return refused
 }
 
 // seenScope is the board argument of the seen-set lookup: the namespace the provider's rows are

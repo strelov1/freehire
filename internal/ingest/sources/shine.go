@@ -54,23 +54,20 @@ const (
 	// posting past the bound is read by a later run.
 	shineMaxNewPerRun = 1500
 
+	// shineRotation is how long the runs, one every shineRunEvery, take to read the page of every
+	// listed posting once; a stored posting past shineValidityDays is read twice in that time. On
+	// 2026-12-25 that was about 1,250 pages a run. It equals pipeline.DeadlineRecheckWindow, for
+	// which a closed row stays out of the seen-set: a longer rotation would leave the runs until
+	// its next turn refreshing, and so rewriting, a row that is closed.
+	shineRotation = 14 * 24 * time.Hour
+	shineRunEvery = 2 * time.Hour
 	// shineValidityDays is the longest a posting stays up: its page states a validThrough 60 days
 	// after the posting date and answers 404 a day or two later (about 300 pages, 2026-12-25).
 	shineValidityDays = 60
 	// shineFreshDays is the shorter validity, given to many postings since 2026-12-09; only the
-	// page tells which. An unstored posting older than that is mostly over (the seen-set leaves a
-	// closed one out too, see shineRecheckDays), so it is read in rotation and not on every run.
+	// page tells which. An unstored posting older than that is mostly over (a closed row looks
+	// unstored too, see shineRotation), so it is read in its turn and not on every run.
 	shineFreshDays = 15
-	// shineRecheckDays is pipeline.DeadlineRecheckWindow: how long after its deadline a stored row
-	// is left out of the seen-set.
-	shineRecheckDays = 14
-
-	// shineRotation is how long the runs, one every shineRunEvery, take to read the page of every
-	// listed posting once: about 800 pages a run for the 135,000 within their validity on
-	// 2026-12-25. It is no longer than shineRecheckDays, so the closed row of a gone posting is
-	// not refreshed on every run until its next turn.
-	shineRotation = shineRecheckDays * 24 * time.Hour
-	shineRunEvery = 2 * time.Hour
 	// shineAllGone is how many pages, every one of them gone, it takes to say that the site
 	// changed and not the postings.
 	shineAllGone = 20
@@ -115,9 +112,11 @@ func (p shinePosting) ageDays(today time.Time) int {
 	return int(today.Sub(p.posted) / (24 * time.Hour))
 }
 
-// due reports whether the run at now is the one of the rotation that reads p's page.
-func (p shinePosting) due(now time.Time) bool {
-	const runs = int64(shineRotation / shineRunEvery)
+// due reports whether the run at now is the one of the rotation that reads p's page. A turn that
+// no run takes (they start up to 40 minutes late), or whose page is past the budget or fails, is
+// made up in the next rotation: the adapter keeps no record of what it has read.
+func (p shinePosting) due(now time.Time, rotation time.Duration) bool {
+	runs := int64(rotation / shineRunEvery)
 	return p.id%runs == now.UnixNano()/int64(shineRunEvery)%runs
 }
 
@@ -128,9 +127,9 @@ func (p shinePosting) job() Job {
 
 // over is the refresh that closes p's stored row. It states a passed deadline because the sitemaps
 // go on listing the posting, and a refresh without one would open the row again.
-func (p shinePosting) over(lastDay time.Time) Job {
-	j := p.job()
-	j.SeenRefresh, j.ApplicationDeadline = true, &lastDay
+func (p shinePosting) over(today time.Time) Job {
+	j, yesterday := p.job(), today.AddDate(0, 0, -1)
+	j.SeenRefresh, j.ApplicationDeadline = true, &yesterday
 	return j
 }
 
@@ -169,8 +168,9 @@ func (s shine) FetchNew(ctx context.Context, e CompanyEntry, seen func(externalI
 //
 // The listing alone cannot show that a posting is over: the site regenerates it when it likes
 // (nothing changed in it from 2026-12-11 to the 25th, while 27,508 stored postings ran out). So
-// an entry past the longest validity closes its stored row, and the pages of the stored postings
-// are read again in rotation: a live one states its own deadline, a gone one closes its row.
+// the pages of the stored postings are read again in rotation: a live one states its own deadline,
+// a gone one closes its row. A posting's age only brings its turn forward. It never closes a row:
+// the validity is the site's to change, and has changed.
 //
 // A posting the pipeline will discard anyway is judged on what its URL spells and yielded
 // body-less without a request: it is never stored, so without the gate every run would buy it
@@ -183,25 +183,18 @@ func (s shine) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(exte
 	now := s.now()
 	today := now.UTC().Truncate(24 * time.Hour)
 	var postings []shinePosting
-	var closing []Job
 	reread := map[string]bool{} // the stored postings whose page this run reads again
 	for _, p := range listed {
-		id, age, due := p.externalID(), p.ageDays(today), p.due(now)
-		stored := seen(id)
-		switch {
-		case age > shineValidityDays:
-			// One refresh closes the row, and the seen-set then leaves it out for shineRecheckDays.
-			// After those a stored row is almost always a closed one, so it is refreshed only in
-			// its turn, for the few still open.
-			if stored && (due || age <= shineValidityDays+shineRecheckDays) {
-				closing = append(closing, p.over(p.posted.AddDate(0, 0, shineValidityDays)))
-			}
-		case !stored && !due && age > shineFreshDays:
-			// Read when its turn comes.
-		default:
-			if stored && due {
-				reread[id] = true
-			}
+		id, age := p.externalID(), p.ageDays(today)
+		stored, rotation := seen(id), shineRotation
+		if stored && age > shineValidityDays {
+			rotation /= 2
+		}
+		due := p.due(now, rotation)
+		if stored && due {
+			reread[id] = true
+		}
+		if stored || due || age <= shineFreshDays {
 			postings = append(postings, p)
 		}
 	}
@@ -219,7 +212,7 @@ func (s shine) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(exte
 				if !reread[p.externalID()] {
 					return Job{}, false, nil
 				}
-				return p.over(today.AddDate(0, 0, -1)), true, nil
+				return p.over(today), true, nil
 			}
 			if ok {
 				live.Add(1)
@@ -232,8 +225,16 @@ func (s shine) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(exte
 	if n := gone.Load(); n >= shineAllGone && live.Load() == 0 {
 		return nil, fmt.Errorf("shine: all %d posting pages read are gone", n)
 	}
-	// The closing refreshes go first: a run cut short in its writes must not leave them all to the next.
-	return append(closing, jobs...), nil
+	// What the pages said goes first: a run cut short in its writes must not lose it.
+	var read, refreshes []Job
+	for _, j := range jobs {
+		if j.SeenRefresh && j.ApplicationDeadline == nil {
+			refreshes = append(refreshes, j)
+		} else {
+			read = append(read, j)
+		}
+	}
+	return append(read, refreshes...), nil
 }
 
 // list reads every posting sitemap the index names and returns their postings, newest id first.

@@ -81,7 +81,7 @@ func newTestShine(f *shineFake) shine {
 func shineTurn(t *testing.T, id int64, day time.Time) time.Time {
 	t.Helper()
 	for at := day; at.Before(day.Add(shineRotation)); at = at.Add(shineRunEvery) {
-		if (shinePosting{id: id}).due(at) {
+		if (shinePosting{id: id}).due(at, shineRotation) {
 			return at
 		}
 	}
@@ -107,8 +107,9 @@ func TestShineHydratesNewPostingsNewestFirst(t *testing.T) {
 	for _, j := range jobs {
 		byID[j.ExternalID] = j
 	}
-	if len(jobs) != 2 || !byID["19825107"].SeenRefresh {
-		t.Fatalf("jobs = %+v, want the stored posting refreshed and one read", jobs)
+	// The one read comes first, though the stored one is newer: a run may be cut short in its writes.
+	if len(jobs) != 2 || jobs[0].ExternalID != shinePageID || !byID["19825107"].SeenRefresh {
+		t.Fatalf("jobs = %+v, want one read, then the stored posting refreshed", jobs)
 	}
 	j := byID[shinePageID]
 	if j.Title != "Java Developer - Solution Design & Implementation" || j.Company != "CrossRoad Solution" {
@@ -131,39 +132,37 @@ func TestShineHydratesNewPostingsNewestFirst(t *testing.T) {
 	}
 }
 
-// The sitemaps go on naming a posting that is over (freehire#5881). Past the longest validity its
-// stored row is closed by the deadline the listing implies, without reading a page, and a posting
-// the catalogue lacks is not read at all.
-func TestShineClosesPostingsPastTheirValidity(t *testing.T) {
-	const stored = "19825107" // listed as posted on 2026-10-15
-	lastDay := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
-	after := func(days int) time.Time { return lastDay.AddDate(0, 0, days) }
+// Past the longest validity a stored posting is almost surely over, so its page is read twice as
+// often. The age itself closes nothing (freehire#5881): the validity is the site's to change.
+func TestShineRereadsOverduePostingsTwiceAsOften(t *testing.T) {
+	const id = 19825107 // listed as posted on 2026-10-15: at most valid through 2026-12-14
+	halfway := func(after time.Time) time.Time { return shineTurn(t, id, after).Add(shineRotation / 2) }
+	valid := halfway(time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC))
+	overdue := halfway(time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC))
 	for _, tc := range []struct {
 		name string
 		now  time.Time
 		want bool
 	}{
-		{"on its last day", lastDay, false},
-		{"the day after", after(1), true},
-		{"until the seen-set names closed rows again", after(shineRecheckDays), true},
-		{"later", after(shineRecheckDays + 1), false},
-		{"later, in its turn", shineTurn(t, 19825107, after(shineRecheckDays+1)), true},
+		{"half a rotation later, still valid", valid, false},
+		{"half a rotation later, overdue", overdue, true},
+		{"overdue, out of turn", overdue.Add(shineRunEvery), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &shineFake{}
 			s := newTestShine(f)
 			s.now = func() time.Time { return tc.now }
-			jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(id string) bool { return id == stored })
+			jobs, err := s.FetchNew(context.Background(), CompanyEntry{}, func(id string) bool { return id == "19825107" })
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(f.pages) != 0 {
-				t.Errorf("read %v, want no page", f.pages)
+			read := slices.ContainsFunc(f.pages, func(u string) bool { return strings.HasSuffix(u, "/19825107") })
+			i := slices.IndexFunc(jobs, func(j Job) bool { return j.ExternalID == "19825107" })
+			if i < 0 || !jobs[i].SeenRefresh {
+				t.Fatalf("jobs = %+v, want the stored posting refreshed", jobs)
 			}
-			closed := len(jobs) == 1 && jobs[0].ExternalID == stored && jobs[0].SeenRefresh &&
-				jobs[0].ApplicationDeadline != nil && jobs[0].ApplicationDeadline.Equal(lastDay)
-			if closed != tc.want {
-				t.Errorf("jobs = %+v, want the row closed: %v", jobs, tc.want)
+			if closed := jobs[i].ApplicationDeadline != nil; read != tc.want || closed != tc.want {
+				t.Errorf("page read %v, row closed %v, want both %v", read, closed, tc.want)
 			}
 		})
 	}

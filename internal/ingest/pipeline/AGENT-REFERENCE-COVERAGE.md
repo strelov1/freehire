@@ -11,8 +11,9 @@ identity, role fingerprints, aggregator/ATS title matching, and fuzzy matching. 
 markers hide copies without discarding the source posting.
 
 The gate a `CoverageGated` adapter receives condemns only the employers on ingest's blocklist
-(`CompanyBlocker`, `ingest_company_blocklist`): their postings are never stored, so without it every
-run reads their pages again. No other posting is refused by employer or title (#4764, #4412).
+(`CompanyBlocker`, `ingest_company_blocklist`), resolved through the alias registry as the write
+resolves them: their postings are never stored, so without it every run reads their pages again.
+No other posting is refused by employer or title (#4764, #4412).
 Unreadable details keep the existing open-only liveness refresh and withhold stale-close scopes
 when the unreadable share exceeds the normal threshold.
 
