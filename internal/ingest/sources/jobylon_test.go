@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -57,11 +58,12 @@ func TestJobylonFetchMapsJob(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
-	// 369523 maps; 111 is dropped (empty company); the /companies/ url is skipped (not a posting).
-	if len(jobs) != 1 {
-		t.Fatalf("jobs = %d, want 1", len(jobs))
+	// 369523 maps; 111 has no company; the /companies/ url is skipped (not a posting).
+	read := readPostings(jobs)
+	if len(read) != 1 {
+		t.Fatalf("read %d postings, want 1", len(read))
 	}
-	j := jobs[0]
+	j := read[0]
 	if j.ExternalID != "369523" {
 		t.Errorf("external_id = %q, want 369523", j.ExternalID)
 	}
@@ -88,31 +90,67 @@ func TestJobylonFetchMapsJob(t *testing.T) {
 	}
 }
 
-func TestJobylonDropsUnusablePostings(t *testing.T) {
-	// 369523 maps; 111 (empty company) and 222 (no JobPosting ld+json) are dropped.
+func TestJobylonTellsAnUnreadPostingFromAWithdrawnOne(t *testing.T) {
+	// The source is swept whole, so a posting the sitemap names must reach the pipeline by identity
+	// unless its page says that it is no longer public.
+	page := func(id string) string { return "https://emp.jobylon.com/jobs/" + id + "-x/" }
 	fake := (&routedHTTP{}).
-		route("sitemap-jobs", jobylonJobsXMLWith222).
+		route("sitemap-jobs", urlsetXML(page("369523"), page("111"), page("222"), page("333"), page("444"), page("555"))).
 		route("sitemap.xml", jobylonIndexXML).
 		route("/jobs/369523-", jobylonAcmeHTML).
 		route("/jobs/111-", jobylonEmptyCoHTML).
-		route("/jobs/222-", `<html><body>no structured data here</body></html>`)
+		route("/jobs/222-", `<html><body>no structured data here</body></html>`).
+		routeErr("/jobs/333-", &StatusError{Code: 503}).
+		routeErr("/jobs/444-", &StatusError{Code: 404}).
+		route("/jobs/555-", strings.Replace(jobylonAcmeHTML, "<head>", `<head><meta name="robots" content="noindex, nofollow">`, 1))
 
 	jobs, err := NewJobylon(fake).Fetch(context.Background(), CompanyEntry{Company: "Jobylon"})
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
-	if len(jobs) != 1 || jobs[0].ExternalID != "369523" {
-		t.Fatalf("jobs = %+v, want only 369523 (111 empty-company and 222 no-ld+json dropped)", jobs)
+	if read := readPostings(jobs); len(read) != 1 || read[0].ExternalID != "369523" {
+		t.Errorf("read %+v, want only 369523", read)
+	}
+	left := jobsByID(unreadableMarkers(jobs))
+	for id, why := range map[string]string{"111": "no company", "222": "no JobPosting", "333": "a failed request"} {
+		if !left[id].Deferred {
+			t.Errorf("%s (%s) must keep its identity in the crawl", id, why)
+		}
+	}
+	if len(left) != 3 {
+		t.Errorf("left unread: %v, want 111, 222 and 333 without the gone 444 and the noindex 555", left)
 	}
 }
 
-// jobylonJobsXMLWith222 adds a third job whose page carries no JobPosting.
-const jobylonJobsXMLWith222 = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://emp.jobylon.com/jobs/369523-acme-engineer/</loc></url>
-<url><loc>https://emp.jobylon.com/jobs/111-globex-designer/</loc></url>
-<url><loc>https://emp.jobylon.com/jobs/222-empty-void/</loc></url>
-</urlset>`
+func TestJobylonReadsEveryJobsSitemapOrFails(t *testing.T) {
+	const second = "https://emp.jobylon.com/sitemap-jobs-2.xml"
+	index := sitemapIndexXML("https://emp.jobylon.com/sitemap-jobs-1.xml", "https://emp.jobylon.com/sitemap-companies.xml", second)
+	board := func() *routedHTTP {
+		return (&routedHTTP{}).
+			route("sitemap.xml", index).
+			route("sitemap-jobs-1", urlsetXML("https://emp.jobylon.com/jobs/1-a/")).
+			routeErr("sitemap-companies", errors.New("not a jobs sitemap"))
+	}
+	fetch := func(fake *routedHTTP) (map[string]Job, error) {
+		jobs, err := NewJobylon(fake).(HydratingSource).
+			FetchNew(context.Background(), CompanyEntry{Company: "Jobylon"}, func(string) bool { return true })
+		return jobsByID(jobs), err
+	}
+
+	jobs, err := fetch(board().route("sitemap-jobs-2", urlsetXML("https://emp.jobylon.com/jobs/2-b/")))
+	if err != nil || len(jobs) != 2 || !jobs["1"].SeenRefresh || !jobs["2"].SeenRefresh {
+		t.Errorf("two jobs sitemaps: got %+v, %v; want both postings", jobs, err)
+	}
+	for name, fake := range map[string]*routedHTTP{
+		"one is refused":  board().routeErr("sitemap-jobs-2", &StatusError{Code: 503}),
+		"one is empty":    board().route("sitemap-jobs-2", urlsetXML()),
+		"none is indexed": (&routedHTTP{}).route("sitemap.xml", sitemapIndexXML("https://emp.jobylon.com/sitemap-companies.xml")),
+	} {
+		if jobs, err := fetch(fake); err == nil {
+			t.Errorf("%s: got %d postings and no error", name, len(jobs))
+		}
+	}
+}
 
 func TestJobylonFetchNewHydratesOnlyUnseen(t *testing.T) {
 	// 111 is already ingested (seen) → refreshed by identity, no detail fetch. 369523 is new →
