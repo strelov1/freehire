@@ -132,10 +132,9 @@ func (in SearchInput) applyLocation(values url.Values) []string {
 		values.Set("cities", loc.City)
 	}
 	// Resolved, which doubles as the check: "US", "USA" and "United States" all work, and an
-	// unplaceable value would narrow to an empty result that looks honest. A state has a field
-	// of its own, so "GA" is the country here, as in the addressCountry we publish.
+	// unplaceable value would narrow to an empty result that looks honest.
 	if loc.Country != "" {
-		if country := location.CountryCode(loc.Country); country != "" {
+		if country := location.NormalizeCountry(loc.Country); country != "" {
 			values.Set("countries", country)
 		} else {
 			unsupported = append(unsupported, "location.country")
