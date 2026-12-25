@@ -31,14 +31,14 @@ func Drain(ctx context.Context, indexing Runner, removals DeletionRunner, opt Ru
 
 func drain(ctx context.Context, index *run, remove *deletionRun, opt RunOptions) error {
 	// unsettled are the waves handed to the engine and not waited for yet, oldest first.
-	var unsettled []settle
+	var unsettled []unsettledWave
 	settleOldest := func(waves int) {
 		if waves == 0 {
 			return
 		}
 		var retries []func()
 		for i := 0; i < waves; i++ {
-			if retry := unsettled[i](); retry != nil {
+			if retry := unsettled[i].settle(); retry != nil {
 				retries = append(retries, retry)
 				waves = len(unsettled) // a retry comes after every wave handed over
 			}
@@ -69,25 +69,44 @@ func drain(ctx context.Context, index *run, remove *deletionRun, opt RunOptions)
 		}
 		previous := len(unsettled)
 		if size := waveSize(opt, remove.stats.Claimed); size > 0 {
-			entries, err := remove.claim(ctx, size, opt.LeaseSeconds)
+			start := time.Now()
+			entries, err := remove.claim(ctx, size, leaseSeconds(opt, unsettled))
 			if err != nil {
 				return fmt.Errorf("claim deletions: %w", err)
 			}
-			unsettled = append(unsettled, remove.submit(ctx, entries))
+			unsettled = append(unsettled, unsettledWave{start, remove.submit(ctx, entries)})
 			deleteDone = len(entries) < size || waveSize(opt, remove.stats.Claimed) == 0
 		}
 		if !indexDone {
 			size := waveSize(opt, index.stats.Claimed)
-			entries, err := index.claim(ctx, size, opt.LeaseSeconds)
+			start := time.Now()
+			entries, err := index.claim(ctx, size, leaseSeconds(opt, unsettled))
 			if err != nil {
 				return fmt.Errorf("claim: %w", err)
 			}
-			unsettled = append(unsettled, index.submit(ctx, entries))
+			unsettled = append(unsettled, unsettledWave{start, index.submit(ctx, entries)})
 			indexDone = len(entries) < size || waveSize(opt, index.stats.Claimed) == 0
 		}
 		settleOldest(previous)
 	}
 	return nil
+}
+
+// unsettledWave is a wave the engine was handed.
+type unsettledWave struct {
+	claimed time.Time // just before its claim
+	settle  settle
+}
+
+// leaseSeconds is the lease the next claim goes by: the configured one, or longer when the oldest
+// unsettled wave was claimed before that. Such a wave waits for the reads and the engine tasks of
+// its neighbours, and a claim past its lease would take it a second time. The minute covers the
+// claim's own way to the database.
+func leaseSeconds(opt RunOptions, unsettled []unsettledWave) int {
+	if len(unsettled) == 0 {
+		return opt.LeaseSeconds
+	}
+	return max(opt.LeaseSeconds, int((time.Since(unsettled[0].claimed) + time.Minute).Seconds()))
 }
 
 // settle waits for a wave the engine was handed and completes it. If the engine rejected the wave,

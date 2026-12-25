@@ -75,8 +75,10 @@ in the order it got them, so a removal prepared after an indexing wave was read 
 not move a read or a submit to a goroutine of its own, and settle in the order of the submits,
 since settling writes to facetd. For the same reason a rejected wave is retried only after every wave
 handed over since is settled: the retry reads its rows again. The call timeout bounds a wave's read
-and its wait each on its own, since the next wave is read in between. The gain needs runs of several
-waves: one that ends after each wave has nothing to read ahead.
+and its wait each on its own, since the next wave is read in between. A wave in flight can therefore
+outlive the configured lease, so a claim passes one that reaches past the oldest such wave
+(`leaseSeconds`). The gain needs runs of several waves: one that ends after each wave has nothing to
+read ahead.
 
 It exists because nothing removed documents incrementally. `ClaimSearchOutboxBatch` filters
 `closed_at IS NULL`, so a job that closes is never claimed again and its document simply

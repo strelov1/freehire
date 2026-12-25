@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -160,6 +161,78 @@ func TestDrainBoundsTheReadAndTheWaitOfAWaveOnTheirOwn(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// leasedQueue hands an entry out again once its lease is over, as the queue tables do.
+type leasedQueue struct {
+	ids     []int64 // queued, in claim order; job and entry share an id
+	claimed map[int64]time.Time
+}
+
+func newLeasedQueue(ids ...int64) *leasedQueue {
+	return &leasedQueue{ids: ids, claimed: map[int64]time.Time{}}
+}
+
+func (q *leasedQueue) Claim(_ context.Context, batch, leaseSeconds int) ([]Claimed, error) {
+	var wave []Claimed
+	for _, id := range q.ids {
+		at, held := q.claimed[id]
+		if held && time.Since(at) <= time.Duration(leaseSeconds)*time.Second {
+			continue
+		}
+		if len(wave) == batch {
+			break
+		}
+		q.claimed[id] = time.Now()
+		wave = append(wave, Claimed{OutboxID: id, JobID: id})
+	}
+	return wave, nil
+}
+
+func (q *leasedQueue) Complete(_ context.Context, entries []Claimed) error {
+	done := jobIDs(entries)
+	q.ids = slices.DeleteFunc(q.ids, func(id int64) bool { return has(done, id) })
+	return nil
+}
+
+func (q *leasedQueue) Fail(context.Context, int64, string, int) (bool, error) {
+	return false, errors.New("nothing fails here")
+}
+
+// While the next wave is read, the one in the engine can outlive its lease. Claimed again, it would
+// be indexed twice and use up the budget of the run.
+func TestDrainDoesNotClaimAWaveInFlightAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		engine := &slowEngine{waited: func() { time.Sleep(time.Minute) }}
+		jobs, removals := newLeasedQueue(1, 2, 3, 4, 5, 6), newLeasedQueue(11, 12, 13, 14, 15, 16)
+		store := struct {
+			*slowStore
+			*leasedQueue
+		}{&slowStore{fakeStore: queuedIndexStore(jobs.ids...), read: 9 * time.Minute}, jobs}
+		opts := deleteOptions()
+		opts.CallTimeout, opts.LeaseSeconds, opts.MaxPerRun = 10*time.Minute, 600, 6
+
+		indexed, deleted, err := Drain(t.Context(), Runner{Store: store, Indexer: engine},
+			DeletionRunner{Store: removals, Deleter: engine}, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if indexed.Indexed != 6 || deleted.Deleted != 6 || len(jobs.ids)+len(removals.ids) != 0 {
+			t.Errorf("indexed %+v, deleted %+v, still queued %v and %v; want every entry handled once\nengine log: %q",
+				indexed, deleted, jobs.ids, removals.ids, engine.log)
+		}
+	})
+}
+
+// A claim never goes below the configured lease: that one guards the waves of other runs.
+func TestLeaseSecondsReachesPastTheOldestWaveInFlight(t *testing.T) {
+	opt := RunOptions{LeaseSeconds: 600}
+	for age, want := range map[time.Duration]int{time.Minute: 600, 20 * time.Minute: 21 * 60} {
+		inFlight := []unsettledWave{{claimed: time.Now().Add(-age)}, {claimed: time.Now()}}
+		if got := leaseSeconds(opt, inFlight); got != want {
+			t.Errorf("oldest wave claimed %s ago: lease %d s, want %d", age, got, want)
+		}
 	}
 }
 
