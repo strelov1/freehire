@@ -249,50 +249,6 @@ func (q *Queries) CloseEmptyFeedBoardJobs(ctx context.Context, arg CloseEmptyFee
 	return count, err
 }
 
-const closeEmptyFeedProviderJobs = `-- name: CloseEmptyFeedProviderJobs :one
-WITH closed AS (
-    UPDATE jobs
-    SET closed_at     = now(),
-        closed_reason = 'feed_empty',
-        updated_at    = now()
-    WHERE closed_at IS NULL
-      AND source = $1
-      AND EXISTS (
-          SELECT 1 FROM board_health bh
-          WHERE bh.provider = $1
-            AND lower(bh.board) = '' AND bh.board = ''
-            AND bh.last_yield_at IS NOT NULL
-            AND bh.last_yield_at < now() - $2::interval
-            AND bh.last_success_at IS NOT NULL
-            AND bh.last_success_at >= now() - $2::interval
-            AND bh.consecutive_failures = 0
-      )
-    RETURNING id
-), queued AS (
-    INSERT INTO search_delete_outbox (job_id)
-    SELECT id FROM closed
-    ON CONFLICT (job_id) DO NOTHING
-)
-SELECT count(*) FROM closed
-`
-
-type CloseEmptyFeedProviderJobsParams struct {
-	Source    string          `json:"source"`
-	AgeWindow pgtype.Interval `json:"age_window"`
-}
-
-// The empty-feed safety net's source-scoped sibling, for a BOARDLESS provider's record
-// (board = ”, see ingest-board-health spec): such a record already stands for the provider's
-// whole crawl, so closing "this board's jobs" means the whole provider's open jobs, by source
-// alone. Mirrors CloseChronicProviderJobs, carrying the same re-validation EXISTS clause as
-// CloseEmptyFeedBoardJobs and for the same reason.
-func (q *Queries) CloseEmptyFeedProviderJobs(ctx context.Context, arg CloseEmptyFeedProviderJobsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, closeEmptyFeedProviderJobs, arg.Source, arg.AgeWindow)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const closeJobBySourceExternalID = `-- name: CloseJobBySourceExternalID :one
 WITH closed AS (
     UPDATE jobs
@@ -617,36 +573,6 @@ func (q *Queries) CountEmptyFeedBoardJobs(ctx context.Context, arg CountEmptyFee
 		arg.Board,
 		arg.AgeWindow,
 	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
-const countEmptyFeedProviderJobs = `-- name: CountEmptyFeedProviderJobs :one
-SELECT count(*) FROM jobs
-WHERE closed_at IS NULL
-  AND source = $1
-  AND EXISTS (
-      SELECT 1 FROM board_health bh
-      WHERE bh.provider = $1
-        AND lower(bh.board) = '' AND bh.board = ''
-        AND bh.last_yield_at IS NOT NULL
-        AND bh.last_yield_at < now() - $2::interval
-        AND bh.last_success_at IS NOT NULL
-        AND bh.last_success_at >= now() - $2::interval
-        AND bh.consecutive_failures = 0
-  )
-`
-
-type CountEmptyFeedProviderJobsParams struct {
-	Source    string          `json:"source"`
-	AgeWindow pgtype.Interval `json:"age_window"`
-}
-
-// What CloseEmptyFeedProviderJobs would close, for the safety-net worker's dry-run report.
-// Same board_health re-validation as its close counterpart.
-func (q *Queries) CountEmptyFeedProviderJobs(ctx context.Context, arg CountEmptyFeedProviderJobsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countEmptyFeedProviderJobs, arg.Source, arg.AgeWindow)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
