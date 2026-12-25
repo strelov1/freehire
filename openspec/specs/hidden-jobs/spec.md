@@ -29,11 +29,12 @@ an overlay sibling of the card link, like the save control).
 ### Requirement: Hiding a job from its own page
 
 The job page SHALL offer the same hide control among its quiet actions, at every
-width. Once the server has recorded the hide, the page SHALL say under the title
-that the job is hidden and offer to undo it, for as long as the job stays hidden,
-and SHALL withdraw the control. A signed-out user who activates the control SHALL
-be routed to sign-in and the job SHALL NOT be hidden. An answer about a job the
-reader has left SHALL NOT change the page of the job now shown.
+width. While the job is hidden, the page SHALL say so under the title and offer to
+undo it in place of the control. The page and the feed SHALL show the same state:
+a hide or an undo at once, and what the server has when it refuses one. Requests
+about one job SHALL reach the server in the order the user made them. A signed-out
+user who activates the control SHALL be routed to sign-in and the job SHALL NOT be
+hidden.
 
 #### Scenario: Authenticated user hides the job being read
 
@@ -47,6 +48,18 @@ reader has left SHALL NOT change the page of the job now shown.
 - **WHEN** the user activates the undo on the page of a hidden job
 - **THEN** the job's dismissed mark is cleared
 - **AND** the hide control is offered again
+
+#### Scenario: Undo of a hide that is still on its way
+
+- **WHEN** the user undoes a hide the server has not answered yet
+- **THEN** the undo is sent after that answer
+- **AND** the job ends up not hidden
+
+#### Scenario: The server refuses the hide
+
+- **WHEN** the request to hide the job fails
+- **THEN** the page offers the hide control again
+- **AND** the job stays in the browse feed
 
 #### Scenario: Opening a job that was hidden before
 

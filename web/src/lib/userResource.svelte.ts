@@ -121,6 +121,14 @@ export abstract class UserResource<T> {
   }
 }
 
+/** The writes about one slug that are still on their way. */
+interface PendingWrites {
+  /** Settles with the last of them, and never rejects. */
+  last: Promise<void>;
+  /** The mark as the server has it. */
+  confirmed: boolean;
+}
+
 /**
  * SlugSet is a UserResource whose payload is a set of job slugs — "which jobs has this user
  * saved / viewed / dismissed". All three answered that question with the same thirty lines:
@@ -137,9 +145,11 @@ export abstract class UserResource<T> {
  */
 export abstract class SlugSet extends UserResource<string[]> {
   #slugs = $state(new SvelteSet<string>());
-  // Every slug marked or unmarked here, in order. The server's answer is as old as its
-  // question, so it gives way to the changes made after it was asked.
+  // Every slug whose mark was set here, in order, and the writes still on their way. A read is
+  // as old as its question, so it gives way to both.
   #changed: string[] = [];
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never read in a reactive context
+  #pending = new Map<string, PendingWrites>();
 
   /** Fetch the user's slugs. */
   protected abstract list(): Promise<string[]>;
@@ -147,22 +157,8 @@ export abstract class SlugSet extends UserResource<string[]> {
   protected async load(): Promise<string[]> {
     const asked = this.#changed.length;
     const slugs = await this.list();
-    const newer = this.#changed.slice(asked);
+    const newer = [...this.#changed.slice(asked), ...this.#pending.keys()];
     return [...slugs.filter((slug) => !newer.includes(slug)), ...newer.filter((slug) => this.has(slug))];
-  }
-
-  /** Follow the server's answer about one slug. A read can miss a write still on its way, whose
-   *  own answer must win over it, so only the answer to a write counts as a change. */
-  async follow(slug: string, answer: Promise<boolean>, to: 'read' | 'write'): Promise<void> {
-    const session = this.generation;
-    const asked = this.#changed.length;
-    const marked = await answer;
-    if (session !== this.generation || this.#changed.includes(slug, asked)) return;
-    // One that agrees is no change either: the opposite write, sent since, must not give way to it.
-    if (marked === this.has(slug)) return;
-    if (marked) this.#slugs.add(slug);
-    else this.#slugs.delete(slug);
-    if (to === 'write') this.#changed.push(slug);
   }
 
   has(slug: string): boolean {
@@ -171,14 +167,53 @@ export abstract class SlugSet extends UserResource<string[]> {
 
   /** Record a slug locally, so the card reacts immediately without re-fetching the set. */
   mark(slug: string) {
-    this.#changed.push(slug);
-    this.#slugs.add(slug);
+    this.#set(slug, true);
   }
 
   /** Drop a slug's mark locally, after the write that undid it succeeded. */
   unmark(slug: string) {
+    this.#set(slug, false);
+  }
+
+  #set(slug: string, marked: boolean) {
     this.#changed.push(slug);
-    this.#slugs.delete(slug);
+    if (marked) this.#slugs.add(slug);
+    else this.#slugs.delete(slug);
+  }
+
+  /** Take one slug's mark from a read of it. */
+  async read(slug: string, answer: Promise<boolean>): Promise<void> {
+    const session = this.generation;
+    const asked = this.#changed.length;
+    const marked = await answer;
+    if (session !== this.generation || this.#pending.has(slug) || this.#changed.includes(slug, asked)) return;
+    this.#set(slug, marked);
+  }
+
+  /**
+   * Set one slug's mark here at once and tell the server. Writes about one slug wait for each
+   * other, so the server takes them in the order the user made them. After the last one the mark
+   * is what the server has, so a refused write is taken back; the promise rejects with it.
+   */
+  async write(slug: string, marked: boolean, send: () => Promise<unknown>): Promise<void> {
+    const session = this.generation;
+    const pending = this.#pending.get(slug) ?? { last: Promise.resolve(), confirmed: this.has(slug) };
+    this.#pending.set(slug, pending);
+    this.#set(slug, marked);
+
+    const sent = pending.last.then(async () => {
+      if (session !== this.generation) return; // not with the next account's session
+      await send();
+      pending.confirmed = marked;
+    });
+    const settled = sent.catch(() => {});
+    pending.last = settled;
+    await settled;
+    if (session === this.generation && pending.last === settled) {
+      this.#pending.delete(slug);
+      this.#set(slug, pending.confirmed);
+    }
+    return sent;
   }
 
   protected apply(slugs: string[]) {
@@ -187,6 +222,7 @@ export abstract class SlugSet extends UserResource<string[]> {
 
   protected clearState() {
     this.#changed = [];
+    this.#pending.clear();
     this.#slugs = new SvelteSet();
   }
 }

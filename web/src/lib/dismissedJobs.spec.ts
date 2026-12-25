@@ -3,103 +3,156 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // The store only runs its load in a browser; the components project's stub says otherwise.
 vi.mock('$app/env', () => ({ browser: true }));
 
-const { listDismissedSlugs, undismissJob } = vi.hoisted(() => ({ listDismissedSlugs: vi.fn(), undismissJob: vi.fn() }));
-vi.mock('#lib/api.js', () => ({ api: { listDismissedSlugs, undismissJob } }));
+const { listDismissedSlugs, dismissJob, undismissJob } = vi.hoisted(() => ({
+  listDismissedSlugs: vi.fn(),
+  dismissJob: vi.fn(),
+  undismissJob: vi.fn(),
+}));
+vi.mock('#lib/api.js', () => ({ api: { listDismissedSlugs, dismissJob, undismissJob } }));
 
 import type { UserJob } from '#lib/types.js';
 import { resetUserStores } from '#lib/userResource.svelte.js';
-import {
-  ensureDismissedLoaded,
-  followDismissed,
-  isDismissed,
-  markDismissed,
-  markUndismissed,
-} from './dismissedJobs.svelte';
+import { ensureDismissedLoaded, hideJob, isDismissed, readDismissed, unhideJob } from './dismissedJobs.svelte';
 import { HiddenJobUndo } from './components/hiddenJobUndo.svelte';
+
+const record = (hidden: boolean) => ({ dismissed_at: hidden ? '2026-12-25T12:00:00Z' : null }) as UserJob;
 
 beforeEach(() => {
   resetUserStores();
   listDismissedSlugs.mockReset();
+  dismissJob.mockReset().mockResolvedValue(record(true));
+  undismissJob.mockReset().mockResolvedValue(record(false));
 });
 
-it('keeps a hide and an undo made while the list was on its way', async () => {
-  const list = Promise.withResolvers<string[]>();
-  listDismissedSlugs.mockReturnValue(list.promise);
-  const loading = ensureDismissedLoaded();
-  markDismissed('hidden-now');
-  markUndismissed('taken-back');
-  list.resolve(['taken-back', 'hidden-before']);
-  await loading;
-
-  expect(isDismissed('hidden-now')).toBe(true);
-  expect(isDismissed('taken-back')).toBe(false);
-  expect(isDismissed('hidden-before')).toBe(true);
-});
-
-describe('the answer about one job', () => {
-  const hiddenRecord = { dismissed_at: '2026-12-25T12:00:00Z' } as UserJob;
-  const plainRecord = { dismissed_at: null } as UserJob;
-
-  it('gives way to an unhide made in Activity meanwhile', async () => {
-    const hide = Promise.withResolvers<UserJob>();
-    const following = followDismissed('acme-job', hide.promise);
-    markUndismissed('acme-job');
-    hide.resolve(hiddenRecord);
-    await following;
-    expect(isDismissed('acme-job')).toBe(false);
-  });
-
-  it('is dropped when the reader has signed out meanwhile', async () => {
-    const hide = Promise.withResolvers<UserJob>();
-    const following = followDismissed('acme-job', hide.promise);
-    resetUserStores();
-    hide.resolve(hiddenRecord);
-    await following;
-    expect(isDismissed('acme-job')).toBe(false);
-  });
-
-  // The view of the job's page, recorded before the write that was sent first.
-  it('wins over a view that missed the hide of a card', async () => {
-    const hide = Promise.withResolvers<UserJob>();
-    markDismissed('acme-job');
-    const following = followDismissed('acme-job', hide.promise);
-    await followDismissed('acme-job', Promise.resolve(plainRecord), 'read');
-    hide.resolve(hiddenRecord);
-    await following;
+describe('hiding a job and taking that back', () => {
+  it('shows at once and is sent in order, without holding up another job', async () => {
+    const [hide, undo] = [Promise.withResolvers<UserJob>(), Promise.withResolvers<UserJob>()];
+    dismissJob.mockReturnValueOnce(hide.promise);
+    undismissJob.mockReturnValueOnce(undo.promise);
+    const hiding = hideJob('acme-job');
     expect(isDismissed('acme-job')).toBe(true);
-  });
+    const undoing = unhideJob('acme-job');
+    expect(isDismissed('acme-job')).toBe(false);
+    await hideJob('globex-job');
+    expect(isDismissed('globex-job')).toBe(true);
+    expect(undismissJob).not.toHaveBeenCalled();
 
-  it('wins over a view that missed the undo of the toast', async () => {
-    const reply = Promise.withResolvers<UserJob>();
-    undismissJob.mockReturnValue(reply.promise);
-    const toast = new HiddenJobUndo();
-    toast.onHide('acme-job');
-    const undoing = toast.undo();
-    await followDismissed('acme-job', Promise.resolve(hiddenRecord), 'read');
-    reply.resolve(plainRecord);
+    hide.resolve(record(true));
+    await hiding;
+    await vi.waitFor(() => expect(undismissJob).toHaveBeenCalledExactlyOnceWith('acme-job'));
+    expect(isDismissed('acme-job')).toBe(false); // the hide is through, the undo is not
+    undo.resolve(record(false));
     await undoing;
     expect(isDismissed('acme-job')).toBe(false);
   });
 
-  it('restores the mark of a card when the list was read before the hide was recorded', async () => {
+  it.each([
+    { refused: 'the hide', requests: [dismissJob], hidden: false },
+    { refused: 'the undo', requests: [undismissJob], hidden: true },
+    { refused: 'both', requests: [dismissJob, undismissJob], hidden: false },
+  ])('ends as the server has it when it refuses $refused', async ({ requests, hidden }) => {
+    for (const request of requests) request.mockRejectedValue(new Error('refused'));
+    const results = await Promise.allSettled([hideJob('acme-job'), unhideJob('acme-job')]);
+
+    expect(results.filter(({ status }) => status === 'rejected')).toHaveLength(requests.length);
+    expect(isDismissed('acme-job')).toBe(hidden);
+  });
+
+  it('leaves the next account alone', async () => {
     const hide = Promise.withResolvers<UserJob>();
-    markDismissed('acme-job');
-    const following = followDismissed('acme-job', hide.promise);
-    listDismissedSlugs.mockResolvedValue([]);
-    await ensureDismissedLoaded();
+    dismissJob.mockReturnValueOnce(hide.promise).mockReturnValueOnce(hide.promise);
+    const earlier = [hideJob('acme-job'), unhideJob('acme-job'), hideJob('globex-job')];
+    await vi.waitFor(() => expect(dismissJob).toHaveBeenCalledTimes(2));
+    resetUserStores();
+    await hideJob('acme-job');
+
+    hide.resolve(record(true));
+    await Promise.all(earlier);
+    expect(undismissJob).not.toHaveBeenCalled();
+    expect(isDismissed('acme-job')).toBe(true);
+    expect(isDismissed('globex-job')).toBe(false);
+  });
+
+  it.each([
+    { answer: 'accepts', refused: false },
+    { answer: 'refuses', refused: true },
+  ])('follows the server when it $answer the undo of the toast', async ({ refused }) => {
+    if (refused) undismissJob.mockRejectedValue(new Error('refused'));
+    await hideJob('acme-job');
+    const toast = new HiddenJobUndo();
+    toast.onHide('acme-job');
+    const undoing = toast.undo();
     expect(isDismissed('acme-job')).toBe(false);
-    hide.resolve(hiddenRecord);
-    await following;
+    await undoing;
+    expect(isDismissed('acme-job')).toBe(refused);
+  });
+});
+
+describe('a read of the marks', () => {
+  // Both learn whether acme-job is hidden: the list of the feed, and the view of the job's page.
+  const reads = {
+    list: (answer: Promise<boolean>) => {
+      listDismissedSlugs.mockReturnValue(answer.then((hidden) => (hidden ? ['acme-job', 'other-job'] : ['other-job'])));
+      return ensureDismissedLoaded();
+    },
+    view: (answer: Promise<boolean>) => readDismissed('acme-job', answer.then(record)),
+  };
+  const writes = {
+    hide: { send: hideJob, request: dismissJob, hidden: true },
+    undo: { send: unhideJob, request: undismissJob, hidden: false },
+  };
+  const cases = (['list', 'view'] as const).flatMap((read) =>
+    (['hide', 'undo'] as const).flatMap((write) =>
+      (['before', 'during'] as const).flatMap((asked) =>
+        (['during', 'after'] as const).map((answered) => ({ read, write, asked, answered })),
+      ),
+    ),
+  );
+
+  it.each(['list', 'view'] as const)('is taken from the %s', async (read) => {
+    await reads[read](Promise.resolve(true));
+    expect(isDismissed('acme-job')).toBe(true);
+    expect(isDismissed('other-job')).toBe(read === 'list');
+  });
+
+  it.each(cases)(
+    'does not take back a $write the $read missed, asked $asked and answered $answered it',
+    async ({ read, write, asked, answered }) => {
+      const { send, request, hidden } = writes[write];
+      const [writeReply, readReply] = [Promise.withResolvers<UserJob>(), Promise.withResolvers<boolean>()];
+      request.mockReturnValueOnce(writeReply.promise);
+      const early = asked === 'before' ? reads[read](readReply.promise) : undefined;
+      const writing = send('acme-job');
+      const reading = early ?? reads[read](readReply.promise);
+      const answerRead = () => {
+        readReply.resolve(!hidden);
+        return reading;
+      };
+
+      if (answered === 'during') await answerRead();
+      expect(isDismissed('acme-job')).toBe(hidden);
+      writeReply.resolve(record(hidden));
+      await writing;
+      if (answered === 'after') await answerRead();
+      expect(isDismissed('acme-job')).toBe(hidden);
+    },
+  );
+
+  it('gives way to a newer view', async () => {
+    const older = Promise.withResolvers<boolean>();
+    const reading = reads.view(older.promise);
+    await reads.view(Promise.resolve(true));
+    older.resolve(false);
+    await reading;
     expect(isDismissed('acme-job')).toBe(true);
   });
 
-  it('outlives a list that was asked for before it', async () => {
-    const list = Promise.withResolvers<string[]>();
-    listDismissedSlugs.mockReturnValue(list.promise);
-    const loading = ensureDismissedLoaded();
-    await followDismissed('acme-job', Promise.resolve(hiddenRecord));
-    list.resolve([]);
-    await loading;
-    expect(isDismissed('acme-job')).toBe(true);
+  it('is dropped when the reader has signed out meanwhile', async () => {
+    const view = Promise.withResolvers<boolean>();
+    const reading = reads.view(view.promise);
+    resetUserStores();
+    view.resolve(true);
+    await reading;
+    expect(isDismissed('acme-job')).toBe(false);
   });
 });

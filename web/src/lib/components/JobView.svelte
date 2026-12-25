@@ -190,7 +190,7 @@
       promptSignIn();
       return;
     }
-    void tracking.toggleHidden();
+    void tracking.hide();
   }
 
   // Reporting also requires an account (the report is attributed to the user).
@@ -375,7 +375,7 @@
     <JobTalentNetworkNotice {job} />
 
     {#if hidden}
-      <JobHiddenNotice onUndo={tracking.toggleHidden} />
+      <JobHiddenNotice onUndo={tracking.unhide} />
     {/if}
 
     <!-- The CTAs take a row of their own under the title rather than riding its right

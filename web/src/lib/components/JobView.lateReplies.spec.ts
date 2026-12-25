@@ -4,7 +4,7 @@ import { tick } from 'svelte';
 import type { Job, UserJob } from '#lib/types.js';
 import { resetUserStores } from '#lib/userResource.svelte.js';
 import { isSaved } from '#lib/savedJobs.svelte.js';
-import { ensureDismissedLoaded, isDismissed } from '#lib/dismissedJobs.svelte.js';
+import { isDismissed } from '#lib/dismissedJobs.svelte.js';
 import JobView from './JobView.svelte';
 
 // The late-reply cases of JobView, apart from JobView.spec.ts for the file size limit.
@@ -260,11 +260,10 @@ describe('per-job replies that land late', () => {
     dismissJob.mockReturnValueOnce(reply.promise).mockResolvedValueOnce(hiddenReply);
     render(JobView, { job });
     await clickHide();
+    expect(undoHide()).not.toBeNull();
     reply.reject(new Error('boom'));
-    await reply.promise.catch(() => {});
-    await tick();
 
-    expect(screen.queryByText('Job hidden')).toBeNull();
+    await waitFor(() => expect(undoHide()).toBeNull());
     expect(isDismissed('acme-job')).toBe(false);
 
     await clickHide();
@@ -286,92 +285,37 @@ describe('per-job replies that land late', () => {
     expect(hideButtons()).not.toHaveLength(0);
   });
 
-  // An undo sent before the hide is recorded could be overtaken by it.
-  it('offers no undo for a hide still on its way when the reader comes back to the job', async () => {
+  it('shows a hide still on its way on the page opened anew, and sends the undo after it', async () => {
     const reply = Promise.withResolvers<UserJob>();
     dismissJob.mockReturnValue(reply.promise);
+    undismissJob.mockResolvedValue(interaction());
     recordJobView.mockResolvedValue(interaction());
     const view = render(JobView, { job });
     await clickHide();
-    await view.rerender({ job: globex });
-    await view.rerender({ job });
-    await tick();
-    expect(undoHide()).toBeNull();
-
-    await land(reply, hiddenReply);
-    await waitFor(() => expect(undoHide()).not.toBeNull());
-  });
-
-  // The view recorded on the way back can already know of the hide, and bring Undo with it.
-  it.each([
-    ['before', ['hide', 'undo']],
-    ['after', ['undo', 'hide']],
-  ] as const)('leaves an undone hide undone when the hide is answered %s the undo', async (_place, order) => {
-    const replies = { hide: Promise.withResolvers<UserJob>(), undo: Promise.withResolvers<UserJob>() };
-    const records = { hide: hiddenReply, undo: interaction() };
-    dismissJob.mockReturnValue(replies.hide.promise);
-    undismissJob.mockReturnValue(replies.undo.promise);
-    const view = render(JobView, { job });
-    await clickHide();
-    await view.rerender({ job: globex });
-    recordJobView.mockResolvedValue(hiddenReply);
-    await view.rerender({ job });
-    await clickUndo();
-    for (const action of order) await land(replies[action], records[action]);
-
-    expect(undoHide()).toBeNull();
-    expect(isDismissed('acme-job')).toBe(false);
-  });
-
-  it('keeps a hide over the late answer to the second click of a double undo', async () => {
-    const late = Promise.withResolvers<UserJob>();
-    recordJobView.mockResolvedValue(hiddenReply);
-    undismissJob.mockResolvedValueOnce(interaction()).mockReturnValueOnce(late.promise);
-    dismissJob.mockResolvedValue(hiddenReply);
-    render(JobView, { job });
-    const undo = await screen.findByRole('button', { name: 'Undo hide' });
-    await Promise.all([fireEvent.click(undo), fireEvent.click(undo)]);
-    expect(undismissJob).toHaveBeenCalledTimes(2);
-    await waitFor(() => expect(hideButtons()).not.toHaveLength(0));
-    await clickHide();
-    await waitFor(() => expect(undoHide()).not.toBeNull());
-
-    await land(late, interaction());
-    expect(undoHide()).not.toBeNull();
-    expect(isDismissed('acme-job')).toBe(true);
-  });
-
-  it.each([
-    { action: 'hide', before: interaction(), after: hiddenReply },
-    { action: 'undo', before: hiddenReply, after: interaction() },
-  ])('shows the answer to the $action on the page opened anew before it', async ({ before, after }) => {
-    const reply = Promise.withResolvers<UserJob>();
-    recordJobView.mockResolvedValue(before);
-    dismissJob.mockReturnValue(reply.promise);
-    undismissJob.mockReturnValue(reply.promise);
-    const view = render(JobView, { job });
-    await (before === hiddenReply ? clickUndo() : clickHide());
     view.unmount();
     render(JobView, { job });
     await waitFor(() => expect(recordJobView).toHaveBeenCalledTimes(2));
     await tick();
-    expect(undoHide() !== null).toBe(before === hiddenReply);
+    await clickUndo();
+    expect(undoHide()).toBeNull();
+    expect(undismissJob).not.toHaveBeenCalled();
 
-    await land(reply, after);
-    await waitFor(() => expect(undoHide() !== null).toBe(after === hiddenReply));
+    await land(reply, hiddenReply);
+    await waitFor(() => expect(undismissJob).toHaveBeenCalledExactlyOnceWith('acme-job'));
+    expect(undoHide()).toBeNull();
+    expect(isDismissed('acme-job')).toBe(false);
   });
 
-  it('keeps a job hidden when the list of hidden jobs was asked for before the hide', async () => {
-    const list = Promise.withResolvers<string[]>();
-    listDismissedSlugs.mockReturnValue(list.promise);
-    void ensureDismissedLoaded(); // the feed the reader came from
-    dismissJob.mockResolvedValue(hiddenReply);
+  it('does not hide the job again on the second click of a double undo', async () => {
+    recordJobView.mockResolvedValue(hiddenReply);
+    undismissJob.mockResolvedValue(interaction());
     render(JobView, { job });
-    await clickHide();
-    await land(list, []);
+    const undo = await screen.findByRole('button', { name: 'Undo hide' });
+    await Promise.all([fireEvent.click(undo), fireEvent.click(undo)]);
 
-    expect(await screen.findByText('Job hidden')).not.toBeNull();
-    expect(isDismissed('acme-job')).toBe(true);
+    await waitFor(() => expect(undismissJob).toHaveBeenCalledTimes(2));
+    expect(dismissJob).not.toHaveBeenCalled();
+    expect(undoHide()).toBeNull();
   });
 
   // Each reply is the record as its own action left it, so neither one carries the other's mark.
