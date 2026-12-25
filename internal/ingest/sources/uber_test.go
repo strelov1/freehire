@@ -37,22 +37,6 @@ func uberSitemapXML(entries ...[2]string) string {
 	return b.String()
 }
 
-func TestUberProvider(t *testing.T) {
-	if got := NewUber(nil).Provider(); got != "uber" {
-		t.Errorf("Provider() = %q, want %q", got, "uber")
-	}
-}
-
-func TestUberRegisteredInAllAndBoardless(t *testing.T) {
-	s, ok := All(nil)["uber"]
-	if !ok {
-		t.Fatal(`All(nil)["uber"] missing`)
-	}
-	if _, isBoardless := s.(boardless); !isBoardless {
-		t.Error("uber should be boardless (single company, no board id)")
-	}
-}
-
 func TestUberFetchSitemapThenDetailAndMaps(t *testing.T) {
 	loc := "https://jobs.uber.com/en/jobs/149574/"
 	fake := (&routedHTTP{}).

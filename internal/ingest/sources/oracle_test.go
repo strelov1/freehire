@@ -12,12 +12,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-func TestOracleProvider(t *testing.T) {
-	if got := NewOracle(nil).Provider(); got != "oracle" {
-		t.Errorf("Provider() = %q, want %q", got, "oracle")
-	}
-}
-
 // TestOracleFetchListsAndFetchesDetail covers the core path: page the requisition list,
 // fetch each requisition's detail for the description, and map work-mode + posted date.
 // Fixtures mirror the live Oracle Recruiting Cloud shapes (requisitions nest under

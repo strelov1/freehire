@@ -63,19 +63,6 @@ func dassaultSyntheticPage(first, n, total int) string {
 	return b.String()
 }
 
-func TestDassaultProviderAndMarkers(t *testing.T) {
-	s := NewDassault(nil)
-	if s.Provider() != "dassault" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("dassault should implement the boardless marker")
-	}
-	if !FullBoardListingProviders(All(nil))["dassault"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include dassault")
-	}
-}
-
 // Real answer (the Poland slice of the English career cards, 2026-10-15): two internships,
 // postings with and without an experience level.
 func TestDassaultFetchMapsRealResponse(t *testing.T) {

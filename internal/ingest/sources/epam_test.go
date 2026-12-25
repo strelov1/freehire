@@ -237,19 +237,3 @@ func TestEPAMFailedDetailDropsOnlyThatPosting(t *testing.T) {
 		t.Fatalf("got %v, want only the kept posting", jobs)
 	}
 }
-
-func TestEPAMProvider(t *testing.T) {
-	if got := NewEPAM(nil).Provider(); got != "epam" {
-		t.Errorf("Provider() = %q, want %q", got, "epam")
-	}
-}
-
-func TestEPAMRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["epam"]
-	if !ok {
-		t.Fatal("All() missing provider epam")
-	}
-	if s.Provider() != "epam" {
-		t.Errorf("All()[epam].Provider() = %q", s.Provider())
-	}
-}

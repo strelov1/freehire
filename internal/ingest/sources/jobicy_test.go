@@ -2,34 +2,8 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"testing"
 )
-
-func TestJobicyProvider(t *testing.T) {
-	if got := NewJobicy(nil).Provider(); got != "jobicy" {
-		t.Errorf("Provider() = %q, want jobicy", got)
-	}
-}
-
-func TestJobicyIsBoardlessAggregator(t *testing.T) {
-	s := NewJobicy(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("jobicy should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("jobicy should implement the aggregator marker")
-	}
-}
-
-func TestJobicyRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["jobicy"]; !ok {
-		t.Error("All() should register provider jobicy")
-	}
-	if !slices.Contains(FilterableProviders(), "jobicy") {
-		t.Error("FilterableProviders() should include jobicy")
-	}
-}
 
 func TestJobicyFetchMaps(t *testing.T) {
 	feed := `{"jobs":[

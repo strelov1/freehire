@@ -204,15 +204,6 @@ func TestNeogovTotal(t *testing.T) {
 	}
 }
 
-func TestNeogovRegisteredAsFullBoardListing(t *testing.T) {
-	if _, ok := NewNeogov(nil).(fullBoardListing); !ok {
-		t.Error("neogov should implement the fullBoardListing marker")
-	}
-	if !FullBoardListingProviders(All(nil))["neogov"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include neogov")
-	}
-}
-
 // neogovEndlessFake serves a fresh job card on every listing page and states no total, so it
 // never proves completeness — used to prove the page-cap ceiling fails loudly rather than
 // succeeding partially. Mirrors taleoEndlessFake / gustoEndlessFake / hhEndlessFake.

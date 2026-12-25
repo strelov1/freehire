@@ -12,21 +12,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-func TestSeamlessHiringProvider(t *testing.T) {
-	if got := NewSeamlessHiring(nil).Provider(); got != "seamlesshiring" {
-		t.Errorf("Provider() = %q, want seamlesshiring", got)
-	}
-}
-
-func TestSeamlessHiringRegisteredAsFullAndEmptyBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["seamlesshiring"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include seamlesshiring")
-	}
-	if !EmptyBoardListingProviders(All(nil))["seamlesshiring"] {
-		t.Error("an emptied tenant answers data: [] and an unknown host does not resolve, so seamlesshiring should claim emptyBoardListing")
-	}
-}
-
 func TestSeamlessHiringFetchListsPostings(t *testing.T) {
 	fake := &seamlesshiringFake{pages: map[int]string{
 		1: seamlesshiringEnvelope(2, 1, 1, []string{

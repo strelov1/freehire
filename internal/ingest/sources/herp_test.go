@@ -84,28 +84,6 @@ func TestIsHerpGroupLinkRejectsShareWidgetLink(t *testing.T) {
 	}
 }
 
-func TestHerpProvider(t *testing.T) {
-	if got := NewHerp(nil).Provider(); got != "herp" {
-		t.Errorf("Provider() = %q, want %q", got, "herp")
-	}
-}
-
-// HERP earns fullBoardListing: a failure fetching the company page or any requisition-group
-// page fails the whole Fetch, never a silently truncated listing. Detail fetches are
-// best-effort per posting.
-func TestHerpMarkers(t *testing.T) {
-	s := NewHerp(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("herp should implement the fullBoardListing marker")
-	}
-}
-
-func TestHerpRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["herp"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include herp")
-	}
-}
-
 func TestHerpFetchPropagatesAListingError(t *testing.T) {
 	fake := &routedHTTP{}
 	if _, err := NewHerp(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {

@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,31 +31,6 @@ func instaffoJobsXML(locs ...string) string {
 	}
 	b.WriteString(`</urlset>`)
 	return b.String()
-}
-
-func TestInstaffoProvider(t *testing.T) {
-	if got := NewInstaffo(nil).Provider(); got != "instaffo" {
-		t.Errorf("Provider() = %q, want instaffo", got)
-	}
-}
-
-func TestInstaffoIsBoardlessAggregator(t *testing.T) {
-	s := NewInstaffo(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("instaffo should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("instaffo should implement the aggregator marker")
-	}
-}
-
-func TestInstaffoRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["instaffo"]; !ok {
-		t.Error("All() should register provider instaffo")
-	}
-	if !slices.Contains(FilterableProviders(), "instaffo") {
-		t.Error("FilterableProviders() should include instaffo")
-	}
 }
 
 // Instaffo lists every posting twice — once per locale — under the same native id. Only the

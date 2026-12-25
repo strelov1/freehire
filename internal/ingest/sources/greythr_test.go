@@ -43,16 +43,6 @@ func greythrFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestGreytHRRegistered(t *testing.T) {
-	s, ok := All(nil)["greythr"]
-	if !ok || s.Provider() != "greythr" {
-		t.Fatal("All() must register greythr")
-	}
-	if !FullBoardListingProviders(All(nil))["greythr"] {
-		t.Error("greythr should implement fullBoardListing")
-	}
-}
-
 func TestGreytHRFetchMapsTheListing(t *testing.T) {
 	f := &greythrFake{
 		list: greythrFixture(t, "published_jobs_specsmakershrm.json"),

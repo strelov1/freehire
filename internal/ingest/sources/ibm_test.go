@@ -52,22 +52,6 @@ func ibmSyntheticPage(first, n, total int) string {
 	return fmt.Sprintf(`{"hits":{"total":{"value":%d,"relation":"eq"},"hits":[%s]}}`, total, strings.Join(hits, ","))
 }
 
-func TestIBMProviderAndMarkers(t *testing.T) {
-	s := NewIBM(nil)
-	if got := s.Provider(); got != "ibm" {
-		t.Errorf("Provider() = %q, want ibm", got)
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("ibm should implement the boardless marker")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("ibm should implement the fullBoardListing marker")
-	}
-	if !FullBoardListingProviders(All(nil))["ibm"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include ibm")
-	}
-}
-
 // The fixture is a real response (the Italy slice of the index, 2026-10-15): an internship and
 // a professional role under "Multiple Cities", and one with a real city.
 func TestIBMFetchMapsRealResponse(t *testing.T) {

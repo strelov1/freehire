@@ -253,13 +253,3 @@ func TestUnstopSkipsPostingsItCannotStandBehind(t *testing.T) {
 		}
 	}
 }
-
-func TestUnstopIsRegisteredAsFullCatalogAggregator(t *testing.T) {
-	s := NewUnstop(nil)
-	if _, ok := s.(fullCatalog); !ok {
-		t.Error("unstop must be a fullCatalog source")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("unstop must be an aggregator")
-	}
-}

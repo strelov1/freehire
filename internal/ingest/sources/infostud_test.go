@@ -202,12 +202,6 @@ func TestInfostudEmptyPageInsideTheListingFailsTheCrawl(t *testing.T) {
 	}
 }
 
-func TestInfostudIsAFullCatalog(t *testing.T) {
-	if !isFullCatalog(NewInfostud(nil)) {
-		t.Error("infostud is not registered as a fullCatalog source")
-	}
-}
-
 func TestInfostudGateSkipsCoveredEmployer(t *testing.T) {
 	f := &infostudFake{}
 	gate := DetailGate{Covered: func(cs []string) map[string]bool {

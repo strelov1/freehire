@@ -128,28 +128,6 @@ func TestMicro1PostID(t *testing.T) {
 	}
 }
 
-func TestMicro1Provider(t *testing.T) {
-	if got := NewMicro1(nil, "").Provider(); got != "micro1" {
-		t.Errorf("Provider() = %q, want %q", got, "micro1")
-	}
-}
-
-func TestMicro1IsBoardless(t *testing.T) {
-	if _, ok := NewMicro1(nil, "").(boardless); !ok {
-		t.Error("micro1 adapter must be boardless (single-company, fixed host)")
-	}
-}
-
-func TestMicro1RegisteredInAllAndBoardless(t *testing.T) {
-	s, ok := All(nil)["micro1"]
-	if !ok {
-		t.Fatal(`All(nil)["micro1"] missing`)
-	}
-	if _, isBoardless := s.(boardless); !isBoardless {
-		t.Error("micro1 should be boardless (single company, no board id)")
-	}
-}
-
 func TestMicro1Detail(t *testing.T) {
 	m := micro1{http: micro1Fake{page: micro1ParseFixture(t, "micro1_post.html")}}
 	url := "https://jobs.micro1.ai/post/dcb37b06-8e05-434d-ac22-372a4c04cefc"

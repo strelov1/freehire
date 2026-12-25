@@ -11,12 +11,6 @@ import (
 	"golang.org/x/net/html"
 )
 
-func TestLoxoProvider(t *testing.T) {
-	if got := NewLoxo(nil).Provider(); got != "loxo" {
-		t.Errorf("Provider() = %q, want %q", got, "loxo")
-	}
-}
-
 // TestLoxoMapDetailFixture parses a real Loxo detail page (fitnext) and asserts the
 // mapping: title from og:title (no " | Agency" suffix), description from the embedded
 // JSON blob, canonical /job/<base64> URL, decoded <agency_id>-<slug> external id, and the

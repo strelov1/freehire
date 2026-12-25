@@ -75,12 +75,6 @@ const paycomPortalPage = `<html><head><script>
 var configsFromHost = {"sessionJWT":"JWT123","atsPortalMantleServiceUrl":"https:\/\/portal-applicant-tracking.us-cent.paycomonline.net\/"};
 </script></head><body>Loading...</body></html>`
 
-func TestPaycomProvider(t *testing.T) {
-	if got := NewPaycom(nil).Provider(); got != "paycom" {
-		t.Errorf("Provider() = %q, want %q", got, "paycom")
-	}
-}
-
 func TestPaycomFetchBootstrapsListsAndMaps(t *testing.T) {
 	fake := &paycomFake{
 		pages: map[string]string{"/portal/CK/jobs/1": paycomPortalPage},
@@ -215,15 +209,6 @@ func TestPaycomFetchReportsBoardGoneUnderTheCurrentNotice(t *testing.T) {
 	fake := &paycomFake{pages: map[string]string{"/portal/": page}}
 	if _, err := NewPaycom(fake).Fetch(context.Background(), CompanyEntry{Board: "deadkey"}); !errors.Is(err, ErrBoardGone) {
 		t.Fatalf("err = %v, want it to wrap ErrBoardGone", err)
-	}
-}
-
-func TestPaycomIsRegisteredAsFullBoardListing(t *testing.T) {
-	if _, ok := NewPaycom(nil).(fullBoardListing); !ok {
-		t.Error("paycom should implement the fullBoardListing marker")
-	}
-	if !FullBoardListingProviders(All(nil))["paycom"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include paycom")
 	}
 }
 

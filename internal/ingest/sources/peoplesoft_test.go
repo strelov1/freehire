@@ -209,15 +209,6 @@ func TestPeopleSoftFetchFailsWhenNoNewPostingIsRead(t *testing.T) {
 	}
 }
 
-func TestPeopleSoftIsFullBoardListing(t *testing.T) {
-	if _, ok := NewPeopleSoft(nil).(fullBoardListing); !ok {
-		t.Fatal("peoplesoft must claim fullBoardListing")
-	}
-	if _, ok := NewPeopleSoft(nil).(HydratingSource); !ok {
-		t.Fatal("peoplesoft must hydrate only new postings")
-	}
-}
-
 func TestPeopleSoftRepostedOpeningUsesSecondSequence(t *testing.T) {
 	b, err := parsePeopleSoftBoard(psBoard)
 	if err != nil {

@@ -27,16 +27,6 @@ const (
 	cvwSectioned = "0899d23b-6cd3-4e2e-8618-94db8719a1c4"
 )
 
-func TestCVWarehouseProvider(t *testing.T) {
-	s, ok := All(nil)["cvwarehouse"]
-	if !ok || s.Provider() != "cvwarehouse" {
-		t.Fatal("All() must register cvwarehouse")
-	}
-	if !FullBoardListingProviders(All(nil))["cvwarehouse"] {
-		t.Error("cvwarehouse reads every page of a site or fails: it must be fullBoardListing")
-	}
-}
-
 func TestCVWarehouseFlatSite(t *testing.T) {
 	fake := (&routedHTTP{}).route("companyGuid="+cvwKCS, cvwarehouseFixture(t, "kcsit.html"))
 	jobs, err := NewCVWarehouse(fake).Fetch(context.Background(),

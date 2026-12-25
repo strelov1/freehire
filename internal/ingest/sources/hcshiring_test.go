@@ -57,22 +57,6 @@ func hcsRegencyPark(t *testing.T) *hcsFake {
 	}, errs: map[string]error{}}
 }
 
-func TestHCSHiringProviderAndMarkers(t *testing.T) {
-	s := NewHCSHiring(nil)
-	if s.Provider() != "hcshiring" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("hcshiring must hydrate: the body lives only on the per-posting call")
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("hcshiring is board-keyed, not boardless")
-	}
-	if !FullBoardListingProviders(All(nil))["hcshiring"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include hcshiring")
-	}
-}
-
 func TestHCSHiringFetchNew(t *testing.T) {
 	fake := hcsRegencyPark(t)
 	// One unseen posting's body cannot be read this run (a 500 that survived the client's

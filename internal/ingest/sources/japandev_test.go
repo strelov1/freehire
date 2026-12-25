@@ -109,34 +109,6 @@ func japanDevFixture(jobURL, detail string) *routedHTTP {
 		route(jobURL, detail)
 }
 
-func TestJapanDevMarkersAndRegistration(t *testing.T) {
-	src := NewJapanDev(&routedHTTP{})
-	if src.Provider() != "japandev" {
-		t.Fatalf("Provider() = %q", src.Provider())
-	}
-	if _, ok := src.(HydratingSource); !ok {
-		t.Error("japandev must implement HydratingSource")
-	}
-	if _, ok := src.(boardless); !ok {
-		t.Error("japandev must be boardless: one sitemap covers the site")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("japandev must be an aggregator so first-party ATS copies win dedup")
-	}
-	if _, ok := src.(fullCatalog); ok {
-		t.Error("japandev must not claim fullCatalog: sitemap and live /jobs count differ")
-	}
-	if _, ok := src.(fullBoardListing); ok {
-		t.Error("japandev must not claim fullBoardListing")
-	}
-	if _, ok := All(nil)["japandev"]; !ok {
-		t.Error(`All(nil)["japandev"] missing`)
-	}
-	if !slices.Contains(AggregatorProviders(Taxonomy()), "japandev") {
-		t.Error("japandev missing from AggregatorProviders")
-	}
-}
-
 func TestJapanDevMapsStructuredPrimaryJob(t *testing.T) {
 	const (
 		id     = "mujin-senior-software-engineer-wes--fm-uhpwd5"

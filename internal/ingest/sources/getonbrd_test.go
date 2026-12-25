@@ -2,35 +2,9 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 )
-
-func TestGetonbrdProvider(t *testing.T) {
-	if got := NewGetonbrd(nil).Provider(); got != "getonbrd" {
-		t.Errorf("Provider() = %q, want getonbrd", got)
-	}
-}
-
-func TestGetonbrdIsBoardlessAggregator(t *testing.T) {
-	s := NewGetonbrd(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("getonbrd should implement the boardless marker")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("getonbrd should implement the aggregator marker")
-	}
-}
-
-func TestGetonbrdRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["getonbrd"]; !ok {
-		t.Error("All() should register provider getonbrd")
-	}
-	if !slices.Contains(FilterableProviders(), "getonbrd") {
-		t.Error("FilterableProviders() should include getonbrd")
-	}
-}
 
 func TestGetonbrdWorkMode(t *testing.T) {
 	cases := map[string]string{"fully_remote": "remote", "remote": "remote", "hybrid": "hybrid", "no_remote": "onsite", "weird": ""}

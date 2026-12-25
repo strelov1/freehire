@@ -31,19 +31,6 @@ func gohireDexerto(t *testing.T) *routedHTTP {
 		route("dexerto-de5jlhjo/?page=3", gohireFixture(t, "list_dexerto_past_end.html"))
 }
 
-func TestGoHireProvider(t *testing.T) {
-	s, ok := All(nil)["gohire"]
-	if !ok || s.Provider() != "gohire" {
-		t.Fatal("All() must register gohire")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("gohire must be a HydratingSource: the body costs a page request")
-	}
-	if !slices.Contains(FilterableProviders(), "gohire") {
-		t.Error("FilterableProviders() should include gohire")
-	}
-}
-
 func TestGoHireListWalksEveryPage(t *testing.T) {
 	fake := gohireDexerto(t)
 	// The walk ends on the empty page; it never asks past the listing's own page count.

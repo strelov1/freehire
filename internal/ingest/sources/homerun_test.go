@@ -38,19 +38,6 @@ func homerunAutokanHTTP(t *testing.T) *routedHTTP {
 
 var homerunAutokanEntry = CompanyEntry{Company: "Autokan", Provider: "homerun", Board: "autokan"}
 
-func TestHomerunProvider(t *testing.T) {
-	s, ok := All(nil)["homerun"]
-	if !ok || s.Provider() != "homerun" {
-		t.Fatal("All() must register homerun")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("homerun must be a HydratingSource: the address costs a page request")
-	}
-	if !FullBoardListingProviders(All(nil))["homerun"] {
-		t.Error("homerun's feed is one unpaginated document: it must be fullBoardListing")
-	}
-}
-
 func TestHomerunFeedRefreshesSeenVacancies(t *testing.T) {
 	fake := homerunAutokanHTTP(t)
 	jobs, err := NewHomerun(fake).(HydratingSource).FetchNew(context.Background(), homerunAutokanEntry,

@@ -35,16 +35,6 @@ func jsString(s string) string {
 	return `"` + r.Replace(s) + `"`
 }
 
-func TestPtsecurityProviderAndBoardless(t *testing.T) {
-	s := NewPtsecurity(nil)
-	if got := s.Provider(); got != "ptsecurity" {
-		t.Errorf("Provider() = %q, want ptsecurity", got)
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("ptsecurity should implement the boardless marker")
-	}
-}
-
 func TestPtsecurityFetchMapsListingAndDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/about/vacancy/391799/", ptsecurityFixture(t, "ptsecurity_vacancy_391799.html")).

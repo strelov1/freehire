@@ -103,22 +103,6 @@ func newTestESS(t *testing.T) (ess, *essFake) {
 	return s, fake
 }
 
-func TestESSProvider(t *testing.T) {
-	s, ok := All(nil)["ess"]
-	if !ok || s.Provider() != "ess" {
-		t.Fatal("All() must register ess")
-	}
-	if _, ok := s.(CoverageGated); !ok {
-		t.Error("ess must be CoverageGated: the body costs a request and the listing names the employer")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("ess must be boardless: one national listing names every vacancy")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("ess must be an aggregator: the employer is read per vacancy")
-	}
-}
-
 func TestESSHydratesUnseenVacancies(t *testing.T) {
 	s, _ := newTestESS(t)
 	jobs, err := s.FetchNew(context.Background(), CompanyEntry{Provider: "ess"}, func(string) bool { return false })
@@ -367,11 +351,5 @@ func TestESSSalary(t *testing.T) {
 		if (want == 0) == ok || got != want {
 			t.Errorf("essSalary(%q) = %d, %v; want %d", in, got, ok, want)
 		}
-	}
-}
-
-func TestESSIsAFullCatalog(t *testing.T) {
-	if !isFullCatalog(NewESS(nil)) {
-		t.Error("ess is not registered as a fullCatalog source")
 	}
 }

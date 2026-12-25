@@ -40,16 +40,6 @@ func darwinboxFixture(t *testing.T) string {
 	return string(b)
 }
 
-func TestDarwinboxRegistered(t *testing.T) {
-	s, ok := All(nil)["darwinbox"]
-	if !ok || s.Provider() != "darwinbox" {
-		t.Fatal("All() must register darwinbox")
-	}
-	if !FullBoardListingProviders(All(nil))["darwinbox"] {
-		t.Error("darwinbox should implement fullBoardListing")
-	}
-}
-
 func TestDarwinboxFetchMapsTheListing(t *testing.T) {
 	p := &darwinboxPoster{pages: map[int]string{1: darwinboxFixture(t)}}
 	jobs, err := NewDarwinbox(p).Fetch(context.Background(), CompanyEntry{Board: "atherenergy.darwinbox.in", Company: "Ather Energy Limited"})

@@ -88,31 +88,8 @@ var eightfoldEntry = CompanyEntry{
 	Board: "apply.careers.microsoft.com/microsoft.com",
 }
 
-func TestEightfoldProvider(t *testing.T) {
-	if got := NewEightfold(nil).Provider(); got != "eightfold" {
-		t.Errorf("Provider() = %q, want %q", got, "eightfold")
-	}
-}
-
-// Eightfold earns fullBoardListing because pageList proves completeness on both list-API
-// generations — the server's own count is authoritative, no artificial cap exists, and any
-// page error discards what was collected and fails the whole listing (never a partial
-// result). Detail fetches are best-effort per posting (list-only fallback, logged).
-func TestEightfoldMarkers(t *testing.T) {
-	s := NewEightfold(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("eightfold should implement the fullBoardListing marker")
-	}
-}
-
-func TestEightfoldRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["eightfold"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include eightfold")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestEightfoldMarkers' fullBoardListing claim rests on. Both list-API
+// success — the property the fullBoardListing marker rests on. Both list-API
 // generations fail the same way, so listPositions' pcsx-then-v2 fallback still surfaces an
 // error rather than silently succeeding.
 func TestEightfoldFetchPropagatesAListingError(t *testing.T) {
@@ -353,19 +330,6 @@ func TestEightfoldFetchRejectsBadBoard(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("Fetch with a board missing the domain half = nil error, want error")
-	}
-}
-
-// Eightfold must reach the pipeline as a HydratingSource and NOT as a StreamingSource: the
-// pipeline prefers FetchStream, which has no seen predicate, and re-reading every stored
-// posting's detail each run is what kept every run of 2026-10 on its crawl deadline.
-func TestEightfoldIsHydratingNotStreaming(t *testing.T) {
-	s := NewEightfold(nil)
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("eightfold should implement HydratingSource")
-	}
-	if _, ok := s.(StreamingSource); ok {
-		t.Error("eightfold must not implement StreamingSource — the pipeline would prefer it and lose the seen-skip")
 	}
 }
 

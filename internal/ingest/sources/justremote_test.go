@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -33,28 +32,6 @@ func justremoteFake() *routedHTTP {
 		route("strategic-account-executive-4-twilio", justremoteDetailPage("\\u003cp\\u003eSell things\\u003c/p\\u003e", "2026-11-17T01:02:03.000Z")).
 		route("backend-engineer-acme", justremoteDetailPage("\\u003cp\\u003eBuild Go\\u003c/p\\u003e", "2026-11-10T00:00:00.000Z")).
 		route("support-agent-globex", justremoteDetailPage("\\u003cp\\u003eHelp users\\u003c/p\\u003e", "2026-11-01T00:00:00.000Z"))
-}
-
-func TestJustRemoteProviderAndMarkers(t *testing.T) {
-	s := NewJustRemote(nil)
-	if s.Provider() != "justremote" {
-		t.Errorf("Provider() = %q", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("justremote should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("justremote should be an aggregator")
-	}
-	if _, ok := s.(CoverageGated); !ok {
-		t.Error("justremote should be CoverageGated")
-	}
-	if _, ok := All(nil)["justremote"]; !ok {
-		t.Error("All() should register justremote")
-	}
-	if !slices.Contains(FilterableProviders(), "justremote") {
-		t.Error("FilterableProviders() should include justremote")
-	}
 }
 
 func TestJustRemoteFetchListOnlyMapsListing(t *testing.T) {

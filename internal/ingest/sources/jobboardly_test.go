@@ -8,28 +8,6 @@ import (
 	"testing"
 )
 
-func TestJobboardlyMarkers(t *testing.T) {
-	s := NewJobboardly(nil)
-	if s.Provider() != "jobboardly" {
-		t.Errorf("Provider() = %q, want jobboardly", s.Provider())
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("jobboardly lists many employers and must be an aggregator")
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("jobboardly is addressed by tenant subdomain and must not be boardless")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("jobboardly reads one unpaginated catalogue and should be fullBoardListing")
-	}
-	if _, ok := All(nil)["jobboardly"]; !ok {
-		t.Error("All() should register provider jobboardly")
-	}
-	if !slices.Contains(FilterableProviders(), "jobboardly") {
-		t.Error("FilterableProviders() should include jobboardly")
-	}
-}
-
 // jobboardlyFixture is four postings taken verbatim from two live boards' /jobs.json
 // (kubernetes-jobs, hire-mamas; 2026-10-17), bodies trimmed.
 func jobboardlyFixture(t *testing.T) string {

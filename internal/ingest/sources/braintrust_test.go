@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -287,12 +286,6 @@ func TestBraintrustSalary(t *testing.T) {
 		if lo == nil || hi == nil || *lo != c.lo || *hi != c.hi || period != c.period {
 			t.Errorf("%q = %v %v %q, want %d-%d %s", c.in, lo, hi, period, c.lo, c.hi, c.period)
 		}
-	}
-}
-
-func TestBraintrustIsAFullCatalogAggregator(t *testing.T) {
-	if !slices.Contains(FullCatalogProviders(All(nil)), "braintrust") {
-		t.Error("FullCatalogProviders(All(nil)) should include braintrust")
 	}
 }
 

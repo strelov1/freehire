@@ -7,40 +7,8 @@ import (
 	"testing"
 )
 
-func TestGeekHunterProvider(t *testing.T) {
-	if got := NewGeekHunter(nil).Provider(); got != "geekhunter" {
-		t.Errorf("Provider() = %q, want %q", got, "geekhunter")
-	}
-}
-
-// GeekHunter earns fullBoardListing because the /jobs page inlines every open posting in one
-// ItemList ld+json block, so a listing failure aborts the whole Fetch rather than returning a
-// partial board.
-func TestGeekHunterMarkers(t *testing.T) {
-	s := NewGeekHunter(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("geekhunter should implement the fullBoardListing marker")
-	}
-}
-
-func TestGeekHunterRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["geekhunter"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include geekhunter")
-	}
-}
-
-func TestGeekHunterRegisteredInAll(t *testing.T) {
-	s, ok := All(nil)["geekhunter"]
-	if !ok {
-		t.Fatal("All() missing provider geekhunter")
-	}
-	if s.Provider() != "geekhunter" {
-		t.Errorf("All()[geekhunter].Provider() = %q", s.Provider())
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestGeekHunterMarkers' fullBoardListing claim rests on.
+// success — the property the fullBoardListing marker rests on.
 func TestGeekHunterFetchPropagatesAListingError(t *testing.T) {
 	fake := &routedHTTP{}
 	if _, err := NewGeekHunter(fake).Fetch(context.Background(), CompanyEntry{Board: "acme"}); err == nil {

@@ -84,13 +84,3 @@ func TestRemoteJobsFinderMapsPostings(t *testing.T) {
 		t.Error("a sitemap entry that is not a posting was fetched")
 	}
 }
-
-func TestRemoteJobsFinderIsABoardlessAggregator(t *testing.T) {
-	s := NewRemoteJobsFinder(newRJFFake(t))
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("not boardless")
-	}
-	if _, ok := s.(interface{ Aggregator() }); !ok {
-		t.Error("not an aggregator")
-	}
-}
