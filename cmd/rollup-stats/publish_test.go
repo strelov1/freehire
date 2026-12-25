@@ -78,9 +78,13 @@ func TestPublishSnapshotReportsFailureWithoutPanicking(t *testing.T) {
 
 	t.Run("storing fails", func(t *testing.T) {
 		counts := stubCounter{row: db.CountCatalogueScaleRow{OpenJobs: 1, Companies: 1}}
-		err := publishSnapshot(ctx, counts, unwritableCache{}, &stubRecorder{}, 95, 2_075_865)
+		history := &stubRecorder{}
+		err := publishSnapshot(ctx, counts, unwritableCache{}, history, 95, 2_075_865)
 		if err == nil {
 			t.Error("publishSnapshot returned nil when the store failed")
+		}
+		if len(history.got) != 0 {
+			t.Errorf("recorded size = %+v, want none: cmd/queue-metrics would read it as a fresh publication", history.got)
 		}
 	})
 
