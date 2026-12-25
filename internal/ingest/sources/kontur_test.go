@@ -153,11 +153,6 @@ func TestKonturFailsWhenNoNewPostingIsRead(t *testing.T) {
 	}
 }
 
-// roundTripFunc lets a test stand in for the network beneath the real Client.
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
 // Recon saw kontur.ru answer a short stub with no vacancies to a request without a browser Accept
 // header. The adapter reads through the shared client's GetHTML, which always sends
 // "Accept: text/html"; this pins that the listing request, through the real Client, carries it.
