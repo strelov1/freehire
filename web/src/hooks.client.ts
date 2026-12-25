@@ -31,7 +31,7 @@ if (telemetry) {
  *  one error per page view. A stack the foreign-code filter rejects is not reported: an
  *  extension wrapping appendChild throws inside our hydration, which lands here rather than
  *  on the window listeners. */
-export const handleError: HandleClientError = ({ error }) => {
+export const handleError: HandleClientError = ({ error, kind }) => {
   const id = Math.random().toString(36).slice(2, 10); // a lookup code, not a secret
   const moduleLoad = isModuleLoadFailure(error) || isUnparsedModule(error);
   if (moduleLoad) {
@@ -42,7 +42,9 @@ export const handleError: HandleClientError = ({ error }) => {
     }
     if (!claimModuleReport(store, location.href, Date.now())) return { id };
   }
-  if (!fromForeignCodeOnly(error)) telemetry?.capture(error, { errorId: id, reportNoise: moduleLoad });
+  if (!fromForeignCodeOnly(error)) {
+    telemetry?.capture(error, { errorId: id, reportNoise: moduleLoad, kitError: kind !== 'unknown' });
+  }
   return { id };
 };
 
