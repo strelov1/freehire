@@ -323,7 +323,7 @@ jobstash boardless aggregator fullCatalog
 jobteaser aggregator hydrating coverageGated
 jobtech boardless aggregator selfClosing streaming
 jobvite fullBoardListing
-jobylon boardless aggregator hydrating
+jobylon boardless aggregator fullCatalog hydrating
 join fullBoardListing
 jooble aggregator sweepGrace=336h0m0s
 joppy boardless aggregator
