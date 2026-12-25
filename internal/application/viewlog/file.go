@@ -3,9 +3,11 @@ package viewlog
 import (
 	"compress/gzip"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -16,11 +18,11 @@ type LogFile struct {
 	Path string
 }
 
-// RotatedFiles lists the rotated access-log files in dir — those whose name starts
-// with base+"." (e.g. access.log.1, access.log.2.gz) — skipping the live `base`
-// file, which is still being written. A missing directory yields an empty list and
-// no error, so the worker is a clean no-op where no logs exist (local/dev). Results
-// are sorted by name for deterministic processing.
+// RotatedFiles lists the access-log files logrotate has put aside in dir, newest first: base.1,
+// then base.2.gz and up. The live `base` file is skipped because it is still being written, and
+// so is any other name under the prefix, a copy somebody kept beside the log. A missing
+// directory yields an empty list and no error, so the worker is a clean no-op where no logs
+// exist (local/dev).
 func RotatedFiles(dir, base string) ([]LogFile, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -29,15 +31,26 @@ func RotatedFiles(dir, base string) ([]LogFile, error) {
 		}
 		return nil, err
 	}
-	prefix := base + "."
-	var files []LogFile
+	byAge := map[int]LogFile{}
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasPrefix(e.Name(), prefix) {
+		suffix, ok := strings.CutPrefix(e.Name(), base+".")
+		if !ok || e.IsDir() {
 			continue
 		}
-		files = append(files, LogFile{Path: filepath.Join(dir, e.Name())})
+		n, err := strconv.Atoi(strings.TrimSuffix(suffix, ".gz"))
+		if err != nil {
+			continue
+		}
+		// Both names of one file exist while it is being compressed. The plain one is the whole
+		// one, and it sorts first.
+		if _, seen := byAge[n]; !seen {
+			byAge[n] = LogFile{Path: filepath.Join(dir, e.Name())}
+		}
 	}
-	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
+	files := make([]LogFile, 0, len(byAge))
+	for _, n := range slices.Sorted(maps.Keys(byAge)) {
+		files = append(files, byAge[n])
+	}
 	return files, nil
 }
 

@@ -255,17 +255,12 @@ func TestSearchReachWithoutRebuild(t *testing.T) {
 		id := insertChunkTestJob(t, pool, "viewed", "acme")
 		clearOutbox(t, pool)
 
-		day := pgtype.Date{Time: time.Now(), Valid: true}
-		q.ApplyDailyView(ctx, []ApplyDailyViewParams{{Day: day, JobID: id, TotalDelta: 2, PageDelta: 1}}).Exec(func(_ int, err error) {
-			if err != nil {
-				t.Fatalf("apply view: %v", err)
-			}
-		})
-		q.ApplyDailyAgentView(ctx, []ApplyDailyAgentViewParams{{Day: day, JobID: id, Delta: 3}}).Exec(func(_ int, err error) {
-			if err != nil {
-				t.Fatalf("apply agent view: %v", err)
-			}
-		})
+		if err := q.ApplyViews(ctx, ApplyViewsParams{
+			Days: []pgtype.Date{{Time: time.Now(), Valid: true}}, JobIds: []int64{id},
+			Uniques: []int32{2}, PageUniques: []int32{1}, AgentUniques: []int32{3},
+		}); err != nil {
+			t.Fatalf("apply views: %v", err)
+		}
 		// cmd/rollup-views writes view_count to the index itself; queuing it flooded the drain.
 		if got := searchOutboxCount(t, pool, id); got != 0 {
 			t.Errorf("job queued %d after views, want 0", got)

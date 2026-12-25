@@ -2,7 +2,7 @@
 -- Record (or refresh) a user's view of a job. Idempotent on (user_id, job_id):
 -- the first view creates the row, a repeat view touches viewed_at. Returns the
 -- row so the caller learns the current applied_at in the same round-trip. This
--- does NOT touch jobs.view_count — that materialized counter is maintained solely
+-- does NOT count the view — a job's view_count is maintained solely
 -- by the nginx-log aggregation worker (cmd/rollup-views), which counts all traffic
 -- (anonymous + signed-in + API), so the signed-in beacon must not double-count.
 -- The interaction shape the caller has always received is now assembled from two

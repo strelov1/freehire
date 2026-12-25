@@ -11,36 +11,79 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const advanceViewLogCursor = `-- name: AdvanceViewLogCursor :execrows
-INSERT INTO view_log_cursors AS c (signature, filename, job_id, day)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (signature) DO UPDATE
-    SET job_id = EXCLUDED.job_id, day = EXCLUDED.day, updated_at = now()
-    WHERE c.job_id = $5 AND c.day = $6
+const applyViews = `-- name: ApplyViews :exec
+WITH v AS (
+    SELECT unnest($1::date[]) AS day,
+           unnest($2::bigint[]) AS job_id,
+           unnest($3::integer[]) AS uniques,
+           unnest($4::integer[]) AS page_uniques,
+           unnest($5::integer[]) AS agent_uniques
+), daily AS (
+    INSERT INTO job_daily_views AS d (day, job_id, uniques, page_uniques, agent_uniques)
+    SELECT v.day, v.job_id, v.uniques, v.page_uniques, v.agent_uniques FROM v
+    ON CONFLICT (day, job_id)
+        DO UPDATE SET uniques       = d.uniques + EXCLUDED.uniques,
+                      page_uniques  = d.page_uniques + EXCLUDED.page_uniques,
+                      agent_uniques = d.agent_uniques + EXCLUDED.agent_uniques
+)
+INSERT INTO job_view_counts AS c (job_id, view_count)
+SELECT v.job_id, sum(v.uniques + v.agent_uniques)::integer
+FROM v
+GROUP BY v.job_id
+ORDER BY v.job_id
+ON CONFLICT (job_id)
+    DO UPDATE SET view_count = c.view_count + EXCLUDED.view_count
 `
 
-type AdvanceViewLogCursorParams struct {
-	Signature int64       `json:"signature"`
-	Filename  string      `json:"filename"`
-	JobID     int64       `json:"job_id"`
-	Day       pgtype.Date `json:"day"`
-	PrevJobID pgtype.Int8 `json:"prev_job_id"`
-	PrevDay   pgtype.Date `json:"prev_day"`
+type ApplyViewsParams struct {
+	Days         []pgtype.Date `json:"days"`
+	JobIds       []int64       `json:"job_ids"`
+	Uniques      []int32       `json:"uniques"`
+	PageUniques  []int32       `json:"page_uniques"`
+	AgentUniques []int32       `json:"agent_uniques"`
 }
 
-// Move a file's cursor from the key this run read to the last key of the chunk it is
-// applying, in the chunk's own transaction. A compare-and-swap: with no previous key it
-// only inserts, and with one it only moves a cursor still standing there — so 0 rows means
-// another run has applied this file since, and the chunk must roll back.
-func (q *Queries) AdvanceViewLogCursor(ctx context.Context, arg AdvanceViewLogCursorParams) (int64, error) {
-	result, err := q.db.Exec(ctx, advanceViewLogCursor,
-		arg.Signature,
-		arg.Filename,
-		arg.JobID,
-		arg.Day,
-		arg.PrevJobID,
-		arg.PrevDay,
+// Add a chunk of per-(day, job) view counts to the daily rollup and to each job's total. The
+// arrays are parallel, one index per row, and no (day, job) pair may repeat within a chunk.
+// Both writes ADD, which is what lets a day spanning two rotated files sum right; the caller
+// runs a file's chunks in the transaction that marks the file processed, so none is added twice.
+//
+// The nginx pass fills two of the three counts, not one plus a breakdown. `uniques` counts the
+// visitors who produced EITHER signal and is what GET /api/v1/stats/catalog reads, so it must not
+// move. `page_uniques` counts the visitors who opened the PAGE, the only bot-filtered signal of
+// the two. A visitor who did both is one visitor in each, so the two do not sum with an API count;
+// the only relation between them is page_uniques <= uniques. The agent pass fills `agent_uniques`
+// alone. A job's total is uniques + agent_uniques.
+//
+// The new totals are NOT queued for the drain: cmd/rollup-views writes them to the index itself at
+// the end of the run (search.SetViewCounts). Queuing them re-built ~1.7M whole documents a day and
+// kept search_outbox from ever emptying (2026-11-14).
+func (q *Queries) ApplyViews(ctx context.Context, arg ApplyViewsParams) error {
+	_, err := q.db.Exec(ctx, applyViews,
+		arg.Days,
+		arg.JobIds,
+		arg.Uniques,
+		arg.PageUniques,
+		arg.AgentUniques,
 	)
+	return err
+}
+
+const fillJobViewCounts = `-- name: FillJobViewCounts :execrows
+INSERT INTO job_view_counts (job_id, view_count)
+SELECT job_id, sum(uniques + agent_uniques)::integer
+FROM job_daily_views
+WHERE NOT EXISTS (SELECT 1 FROM job_view_counts)
+GROUP BY job_id
+HAVING sum(uniques + agent_uniques) > 0
+ORDER BY job_id
+`
+
+// Total every job's daily rows into an EMPTY job_view_counts: the first run after migration 0358,
+// or a rebuild after a TRUNCATE. A table with any row in it is left alone, without reading
+// job_daily_views.
+func (q *Queries) FillJobViewCounts(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, fillJobViewCounts)
 	if err != nil {
 		return 0, err
 	}
@@ -48,30 +91,24 @@ func (q *Queries) AdvanceViewLogCursor(ctx context.Context, arg AdvanceViewLogCu
 }
 
 const getJobViewCounts = `-- name: GetJobViewCounts :many
-SELECT id, view_count FROM jobs
-WHERE id = ANY($1::bigint[])
-  AND closed_at IS NULL AND duplicate_of IS NULL AND NOT is_private
+SELECT job_id, view_count FROM job_view_counts
+WHERE job_id = ANY($1::bigint[])
 `
 
-type GetJobViewCountsRow struct {
-	ID        int64 `json:"id"`
-	ViewCount int32 `json:"view_count"`
-}
-
-// The current view_count of the jobs a rollup run touched, for the index write that
-// replaces the old per-view search_outbox enqueue. Only jobs public search can return:
-// closed and duplicate documents are filtered out of every query, so writing their count
-// only costs index time, and a reopened job is rewritten whole by the drain.
-func (q *Queries) GetJobViewCounts(ctx context.Context, ids []int64) ([]GetJobViewCountsRow, error) {
+// The totals of the jobs a rollup run touched, for the index write that replaces the old per-view
+// search_outbox enqueue. Closed and duplicate postings are not left out: telling them apart takes a
+// random read of jobs per id (82 minutes of the run of 2026-12-24), while the index write skips a
+// document it does not hold and search never returns a closed one.
+func (q *Queries) GetJobViewCounts(ctx context.Context, ids []int64) ([]JobViewCount, error) {
 	rows, err := q.db.Query(ctx, getJobViewCounts, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []GetJobViewCountsRow{}
+	items := []JobViewCount{}
 	for rows.Next() {
-		var i GetJobViewCountsRow
-		if err := rows.Scan(&i.ID, &i.ViewCount); err != nil {
+		var i JobViewCount
+		if err := rows.Scan(&i.JobID, &i.ViewCount); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -91,7 +128,8 @@ type GetViewLogCursorRow struct {
 	Day   pgtype.Date `json:"day"`
 }
 
-// The last (job_id, day) key applied from a part-applied file. No row: nothing applied.
+// The last (job_id, day) key a version that committed a file in chunks applied from it. Nothing
+// writes view_log_cursors any more; a file it left half applied still has to resume from here.
 func (q *Queries) GetViewLogCursor(ctx context.Context, signature int64) (GetViewLogCursorRow, error) {
 	row := q.db.QueryRow(ctx, getViewLogCursor, signature)
 	var i GetViewLogCursorRow
@@ -126,8 +164,8 @@ type MarkViewLogFileProcessedParams struct {
 }
 
 // Cursor write: mark a rotated file applied. Idempotent — a concurrent/rerun mark
-// is a no-op. It reports whether THIS call claimed the file, so a pass that marks
-// first, inside the transaction that applies the counts, applies a file at most
+// is a no-op. It reports whether THIS call claimed the file: the worker marks
+// first, inside the transaction that applies the counts, so a file is applied at most
 // once even when two runs race past the IsViewLogFileProcessed read.
 func (q *Queries) MarkViewLogFileProcessed(ctx context.Context, arg MarkViewLogFileProcessedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markViewLogFileProcessed, arg.Signature, arg.Filename)
