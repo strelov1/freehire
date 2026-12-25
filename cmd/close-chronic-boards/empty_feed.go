@@ -33,7 +33,7 @@ func closeEmptyFeedBoards(ctx context.Context, q *db.Queries, closeWindowDays in
 	for i, r := range rows {
 		refs[i] = boardRef{provider: r.Provider, board: r.Board}
 	}
-	refs, silent, err := splitSilentSources(ctx, q, refs, ageWindow)
+	proven, silent, err := splitSilentSources(ctx, q, refs)
 	if err != nil {
 		return closeReport{}, err
 	}
@@ -42,13 +42,16 @@ func closeEmptyFeedBoards(ctx context.Context, q *db.Queries, closeWindowDays in
 		closeOrCount: func(ctx context.Context, ref boardRef) (int64, error) {
 			return closeOrCountOneEmptyFeedBoard(ctx, q, ref, ageWindow, apply)
 		},
-	}.closeBoards(ctx, q, refs, maxBoards)
-	report.silentSources = silent
+	}.closeBoards(ctx, q, proven, maxBoards)
+	if err != nil {
+		return report, err
+	}
+	report.silentSources, err = reportSilentSources(ctx, q, silent, ageWindow)
 	return report, err
 }
 
-// splitSilentSources takes out the boards of every source no board of which yields any more
-// (ListYieldingProviders), and returns the open jobs those boards hold, by source.
+// splitSilentSources separates the boards of every source no board of which yields any more
+// (ListYieldingProviders) from the boards whose emptiness proves something.
 //
 // An empty board is evidence only while its adapter still reads the source. An adapter whose site
 // changed answers the same clean zero for every board: avito moved its vacancies to new URLs on
@@ -57,7 +60,7 @@ func closeEmptyFeedBoards(ctx context.Context, q *db.Queries, closeWindowDays in
 //
 // Regional twins of one adapter vouch for each other (vocab.SourceFamilyOf): an emptied WhatJobs
 // market still closes.
-func splitSilentSources(ctx context.Context, q *db.Queries, refs []boardRef, ageWindow pgtype.Interval) ([]boardRef, map[string]int64, error) {
+func splitSilentSources(ctx context.Context, q *db.Queries, refs []boardRef) (proven, silent []boardRef, err error) {
 	providers, err := q.ListYieldingProviders(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -66,32 +69,38 @@ func splitSilentSources(ctx context.Context, q *db.Queries, refs []boardRef, age
 	for _, provider := range providers {
 		yielding[vocab.SourceFamilyOf(provider)] = true
 	}
-
-	proven := make([]boardRef, 0, len(refs))
-	silent := make(map[string]int64)
-	counted := make(map[boardRef]bool)
 	for _, ref := range refs {
 		if yielding[vocab.SourceFamilyOf(ref.provider)] {
 			proven = append(proven, ref)
-			continue
+		} else {
+			silent = append(silent, ref)
 		}
+	}
+	return proven, silent, nil
+}
+
+// reportSilentSources logs and returns the open jobs left on the silent sources' boards, by source.
+func reportSilentSources(ctx context.Context, q *db.Queries, refs []boardRef, ageWindow pgtype.Interval) (map[string]int64, error) {
+	jobs := make(map[string]int64)
+	counted := make(map[boardRef]bool)
+	for _, ref := range refs {
 		if counted[ref] {
 			continue // the same board in another region: one set of external ids
 		}
 		counted[ref] = true
 		n, err := closeOrCountOneEmptyFeedBoard(ctx, q, ref, ageWindow, false)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if n > 0 {
-			silent[ref.provider] += n
+			jobs[ref.provider] += n
 		}
 	}
-	for _, source := range slices.Sorted(maps.Keys(silent)) {
+	for _, source := range slices.Sorted(maps.Keys(jobs)) {
 		log.Printf("close-chronic-boards: leaving %d open job(s) of %s: no board of this source has yielded a posting for a week, "+
-			"so its adapter may have stopped reading it. Check the site, then fix the adapter or retire the board", silent[source], source)
+			"so its adapter may have stopped reading it. Check the site, then fix the adapter or retire the board", jobs[source], source)
 	}
-	return proven, silent, nil
+	return jobs, nil
 }
 
 // closeOrCountOneEmptyFeedBoard closes (or, without apply, counts) one empty-feed row's jobs.

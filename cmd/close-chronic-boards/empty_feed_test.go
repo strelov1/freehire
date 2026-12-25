@@ -8,10 +8,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -350,6 +352,49 @@ func TestCloseEmptyFeedBoardsLeavesASilentSourceAlone(t *testing.T) {
 				t.Errorf("log does not name the silent source: %s", logs.String())
 			}
 		})
+	}
+}
+
+// failingCount is a database that cannot count an empty-feed board's jobs. An armed pass counts
+// only the silent sources' boards.
+type failingCount struct{ db.DBTX }
+
+func (f failingCount) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	if strings.Contains(sql, "name: CountEmptyFeedBoardJobs") {
+		return failedRow{}
+	}
+	return f.DBTX.QueryRow(ctx, sql, args...)
+}
+
+type failedRow struct{}
+
+func (failedRow) Scan(...any) error { return errors.New("count failed") }
+
+// TestCloseEmptyFeedBoardsClosesBeforeReportingSilentSources: the report on the sources the pass
+// leaves alone fails the run, but must not cost the others their closes.
+func TestCloseEmptyFeedBoardsClosesBeforeReportingSilentSources(t *testing.T) {
+	pool := startPostgres(t)
+	q := db.New(pool)
+	ctx := context.Background()
+	truncate(t, pool)
+
+	seedEmptyFeedBoard(t, pool, "avito", "", 40)
+	seedYieldingBoard(t, pool, "greenhouse")
+	seedEmptyFeedBoard(t, pool, "greenhouse", "drained-board", 40)
+	job, err := q.UpsertJob(ctx, ingestParams(externalid.Namespace("drained-board", "1"), "Stale"))
+	if err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+
+	if _, err := closeEmptyFeedBoards(ctx, db.New(failingCount{pool}), 30, 100, true); err == nil {
+		t.Error("closeEmptyFeedBoards hid the failed count")
+	}
+	after, err := q.GetJob(ctx, job.ID)
+	if err != nil {
+		t.Fatalf("get job: %v", err)
+	}
+	if !after.ClosedAt.Valid {
+		t.Error("a failed count of a silent source kept another source's drained board open")
 	}
 }
 
