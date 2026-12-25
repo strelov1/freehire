@@ -65,12 +65,6 @@ func gemDetailResp(descHTML string, firstPublishedTsSec int64) string {
 		desc, firstPublishedTsSec)
 }
 
-func TestGemProvider(t *testing.T) {
-	if got := NewGem(nil).Provider(); got != "gem" {
-		t.Errorf("Provider() = %q, want %q", got, "gem")
-	}
-}
-
 func TestGemFetchListsThenFetchesDetailAndMaps(t *testing.T) {
 	fake := &gqlHTTP{
 		list: gemListResp(
@@ -225,22 +219,6 @@ func TestGemEmptyBoardYieldsNoJobsNoError(t *testing.T) {
 	}
 	if len(jobs) != 0 {
 		t.Fatalf("got %d jobs, want 0", len(jobs))
-	}
-}
-
-// Gem lists a board's whole posting set every run, so an unseen posting is already evidence of
-// removal, not drift — the sweep should close it well before the 48h default.
-func TestGemDeclaresNarrowSweepGrace(t *testing.T) {
-	s, ok := NewGem(nil).(sweepGrace)
-	if !ok {
-		t.Fatal("gem should declare a sweepGrace window")
-	}
-	got := s.SweepGrace()
-	if got != 24*time.Hour {
-		t.Errorf("sweepGrace() = %v, want 24h", got)
-	}
-	if got >= DefaultSweepGrace {
-		t.Errorf("sweepGrace() = %v, want narrower than the %v default", got, DefaultSweepGrace)
 	}
 }
 

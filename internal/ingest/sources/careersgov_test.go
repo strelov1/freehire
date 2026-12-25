@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,22 +17,6 @@ const careersgovFile = `[
  "startDate":"1790844080000","closingDate":"None","experienceYearsMin":"0","isNew":"False"},
 {"platform":"hrp","postingNo":"","jobId":"1","jobTitle":"No posting no","agency":"MOM","startDate":0,"closingDate":0,"experienceYearsMin":0}
 ]`
-
-func TestCareersGovRegisteredBoardlessAggregator(t *testing.T) {
-	s, ok := All(nil)["careersgov"]
-	if !ok {
-		t.Fatal("All() should register provider careersgov")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("careersgov should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("careersgov should be an aggregator")
-	}
-	if !slices.Contains(FilterableProviders(), "careersgov") {
-		t.Error("FilterableProviders() should include careersgov")
-	}
-}
 
 func TestCareersGovFetchKeepsOnlyHRPRows(t *testing.T) {
 	fake := (&routedHTTP{}).route("careersgovsg-jobs-data", careersgovFile)

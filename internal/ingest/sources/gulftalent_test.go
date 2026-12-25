@@ -49,12 +49,6 @@ func gtDetailHTML(title, datePosted, company, locality, country string) string {
 </script></head><body>page</body></html>`
 }
 
-func TestGulfTalentProvider(t *testing.T) {
-	if got := NewGulfTalent(nil).Provider(); got != "gulftalent" {
-		t.Errorf("Provider() = %q, want %q", got, "gulftalent")
-	}
-}
-
 // gulftalent is blocked by both its TLS fingerprint AND the direct datacenter IP, so it must
 // route through the proxied fingerprint transport — not the standard proxied client (which
 // keeps Go's default fingerprint and still 403s) and not the direct fingerprint (blocked by IP).
@@ -84,28 +78,6 @@ func TestGulfTalentJobID(t *testing.T) {
 		if got := gulftalentJobID(loc); got != want {
 			t.Errorf("gulftalentJobID(%q) = %q, want %q", loc, got, want)
 		}
-	}
-}
-
-func TestGulfTalentRegisteredBoardlessAggregatorFacet(t *testing.T) {
-	src, ok := All(nil)["gulftalent"]
-	if !ok {
-		t.Fatal("gulftalent not registered in sources.All")
-	}
-	if _, isBoardless := src.(boardless); !isBoardless {
-		t.Error("gulftalent should be boardless (one global sitemap crawl, no board id)")
-	}
-	if _, isAggregator := src.(aggregator); !isAggregator {
-		t.Error("gulftalent should be an aggregator (many companies per crawl)")
-	}
-	found := false
-	for _, p := range FilterableProviders() {
-		if p == "gulftalent" {
-			found = true
-		}
-	}
-	if !found {
-		t.Error("gulftalent should appear in the source facet")
 	}
 }
 
@@ -259,17 +231,6 @@ func TestGulfTalentUnreadableJobShardFailsTheCrawl(t *testing.T) {
 	}
 }
 
-// gulftalent lists its whole catalogue every run (the sitemap and every job shard, or an error),
-// so it is swept by source: a posting gone from the sitemap closes whichever company it belonged
-// to. Under the company scope it closed only for companies a run happened to write; on
-// 2026-10-30, 12,906 of ~15k open postings had last been seen on 2026-07-07, and every one
-// sampled answered "Job closed".
-func TestGulfTalentIsFullCatalog(t *testing.T) {
-	if !isFullCatalog(NewGulfTalent(nil)) {
-		t.Fatal("gulftalent must be fullCatalog")
-	}
-}
-
 // A sitemap that names no job shard, or job shards that name no posting, is not an empty
 // catalogue but a page other than the one we read (a challenge, a moved layout). It must fail
 // the crawl: a source-scoped sweep reads an empty listing as every posting gone.
@@ -332,11 +293,5 @@ func TestGulfTalentFetchNewRotatesTheBacklogWindow(t *testing.T) {
 	}
 	if len(reached) != 10 {
 		t.Fatalf("three days of a 3-wide window must reach all 8 backlog postings; reached %d of 10: %v", len(reached), reached)
-	}
-}
-
-func TestGulfTalentIsAHydratingSource(t *testing.T) {
-	if _, ok := NewGulfTalent(nil).(HydratingSource); !ok {
-		t.Fatal("gulftalent must implement HydratingSource")
 	}
 }

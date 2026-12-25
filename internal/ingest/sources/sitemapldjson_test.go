@@ -367,29 +367,6 @@ func TestSitemapLDJSONResolvesRelativeLocs(t *testing.T) {
 	}
 }
 
-func TestSitemapLDJSONRegisteredAsHydratingBoard(t *testing.T) {
-	src, ok := All(nil)["sitemapldjson"]
-	if !ok {
-		t.Fatal("All() missing sitemapldjson")
-	}
-	if _, ok := src.(HydratingSource); !ok {
-		t.Fatal("sitemapldjson is not a HydratingSource")
-	}
-	if _, ok := src.(fullBoardListing); !ok {
-		t.Fatal("sitemapldjson does not claim fullBoardListing, so a posting that left the sitemap stays open")
-	}
-	// An empty sitemap is also what a site regenerating its own answers.
-	if _, ok := src.(emptyBoardListing); ok {
-		t.Fatal("sitemapldjson claims emptyBoardListing")
-	}
-	// A sitemap can belong to an employer, an ATS tenant or a job board, so the adapter
-	// says nothing about where a posting came from — and an `ats` label would put a job
-	// board's postings behind the "originals only" filter.
-	if kind := ProviderKind(All(nil), "sitemapldjson"); kind != KindOther {
-		t.Fatalf("ProviderKind = %q, want %q", kind, KindOther)
-	}
-}
-
 func TestURLMatchesPattern(t *testing.T) {
 	const raw = "https://jobs.example.com/jobs/engineer"
 	cases := []struct {

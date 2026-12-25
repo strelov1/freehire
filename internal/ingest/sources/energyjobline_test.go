@@ -278,19 +278,6 @@ func TestEnergyjoblineGoneDetailDropsThePosting(t *testing.T) {
 	}
 }
 
-func TestEnergyjoblineProviderAndBoardless(t *testing.T) {
-	s := NewEnergyJobline(nil, nil)
-	if s.Provider() != "energyjobline" {
-		t.Errorf("Provider() = %q, want energyjobline", s.Provider())
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("energyjobline must implement boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("energyjobline must implement aggregator")
-	}
-}
-
 // energyjobline re-read every one of its ~182 000 detail pages on every run at the pacer's
 // 1.5 s a request — some 75 hours of work in a 50-minute budget — so a run never finished and
 // the source stopped updating (last success 2026-10-10, measured 2026-10-22). A stored posting

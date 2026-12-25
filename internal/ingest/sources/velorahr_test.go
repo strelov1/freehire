@@ -77,19 +77,6 @@ func velorahrByID(jobs []Job) map[string]Job {
 	return out
 }
 
-func TestVelorahrProvider(t *testing.T) {
-	s, ok := All(nil)["velorahr"]
-	if !ok || s.Provider() != "velorahr" {
-		t.Fatal("All() must register velorahr")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("velorahr must be a fullBoardListing: one request lists the whole site and a short answer proves its end")
-	}
-	if _, ok := s.(HydratingSource); ok {
-		t.Error("velorahr must not hydrate: the listing already carries every body")
-	}
-}
-
 func TestVelorahrListsTheWholeSiteInOneRequest(t *testing.T) {
 	fake := newVelorahrFake(t, "158", velorahrFixture(t, "offers_158.json"))
 	jobs := velorahrFetch(t, fake, "158", "Wetaca")

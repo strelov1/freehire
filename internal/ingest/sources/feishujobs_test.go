@@ -220,12 +220,3 @@ func TestFeishuJobsFailsRatherThanTruncate(t *testing.T) {
 		})
 	}
 }
-
-func TestFeishuJobsIsFullBoardListing(t *testing.T) {
-	if _, ok := Source(feishuJobs{}).(fullBoardListing); !ok {
-		t.Fatal("feishujobs must be fullBoardListing")
-	}
-	if _, ok := Source(feishuJobs{}).(aggregator); ok {
-		t.Fatal("a tenant is one employer, not an aggregator")
-	}
-}

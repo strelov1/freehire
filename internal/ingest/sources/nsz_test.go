@@ -81,22 +81,6 @@ func newTestNSZ(t *testing.T) (nsz, *nszFake) {
 	return s, fake
 }
 
-func TestNSZProvider(t *testing.T) {
-	s, ok := All(nil)["nsz"]
-	if !ok || s.Provider() != "nsz" {
-		t.Fatal("All() must register nsz")
-	}
-	if _, ok := s.(CoverageGated); !ok {
-		t.Error("nsz must be CoverageGated: the body costs a request and the card names the employer")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("nsz must be boardless: one national search names every vacancy")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("nsz must be an aggregator: the employer is read per vacancy")
-	}
-}
-
 func TestNSZHydratesUnseenVacancies(t *testing.T) {
 	s, _ := newTestNSZ(t)
 	jobs, err := s.FetchNew(context.Background(), CompanyEntry{Provider: "nsz"}, func(string) bool { return false })

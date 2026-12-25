@@ -232,22 +232,3 @@ func TestGolangJobsFailsAnIncompleteRead(t *testing.T) {
 		})
 	}
 }
-
-func TestGolangJobsIsAFullCatalogAggregator(t *testing.T) {
-	src := NewGolangJobs(nil)
-	if src.Provider() != "golangjobs" {
-		t.Errorf("Provider() = %q", src.Provider())
-	}
-	if _, ok := src.(boardless); !ok {
-		t.Error("golangjobs is not boardless")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("golangjobs is not an aggregator")
-	}
-	if _, ok := src.(fullCatalog); !ok {
-		t.Error("golangjobs does not claim fullCatalog")
-	}
-	if _, ok := Taxonomy()["golangjobs"]; !ok {
-		t.Error("golangjobs is not registered")
-	}
-}

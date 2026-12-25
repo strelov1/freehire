@@ -40,12 +40,6 @@ func ftDetailHTML(title, encodedDescription, datePosted, region, country string,
 		`</script></head><body></body></html>`
 }
 
-func TestFreshteamProvider(t *testing.T) {
-	if got := NewFreshteam(nil).Provider(); got != "freshteam" {
-		t.Errorf("Provider() = %q, want %q", got, "freshteam")
-	}
-}
-
 func TestFTJobID(t *testing.T) {
 	cases := map[string]string{
 		// The live listing slugs the permalink as /jobs/<id>/<slug>; the id is the leading

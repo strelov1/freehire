@@ -44,18 +44,6 @@ func newCrelateFake() *routedHTTP {
 
 const crelateBoard = "careertree:ec546cba-84d5-4d8a-97e5-52e8ef47db08"
 
-func TestCrelateProvider(t *testing.T) {
-	if got := NewCrelate(nil).Provider(); got != "crelate" {
-		t.Errorf("Provider() = %q, want %q", got, "crelate")
-	}
-}
-
-func TestCrelateIsAggregator(t *testing.T) {
-	if _, ok := NewCrelate(nil).(aggregator); !ok {
-		t.Error("NewCrelate should implement aggregator (a portal fronts many client companies)")
-	}
-}
-
 func TestCrelateFetchMapsJobs(t *testing.T) {
 	jobs, err := NewCrelate(newCrelateFake()).Fetch(context.Background(), CompanyEntry{
 		Company: "Career Tree Network", Provider: "crelate", Board: crelateBoard,

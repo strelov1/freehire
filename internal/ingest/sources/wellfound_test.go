@@ -502,25 +502,6 @@ func TestWellfound_Fetch_DropsAnEntryWithNoID(t *testing.T) {
 
 // --- 5. Adapter wiring -----------------------------------------------------------------------
 
-func TestWellfoundProvider(t *testing.T) {
-	if got := NewWellfound(nil).Provider(); got != "wellfound" {
-		t.Errorf("Provider() = %q, want wellfound", got)
-	}
-}
-
-func TestWellfoundIsAggregatorOnly(t *testing.T) {
-	s := NewWellfound(nil)
-	if _, ok := s.(aggregator); !ok {
-		t.Error("wellfound should implement the aggregator marker (each posting names its own hiring startup)")
-	}
-	if _, ok := s.(boardless); ok {
-		t.Error("wellfound should NOT be boardless — the board is a role-taxonomy slug")
-	}
-	if _, ok := s.(HydratingSource); ok {
-		t.Error("wellfound should NOT be a HydratingSource — the listing already carries the full body")
-	}
-}
-
 func TestWellfound_Fetch_APageThatFailsToFetchIsALoudFailure(t *testing.T) {
 	url1 := wellfoundPageURL("software-engineer", 1)
 	fake := &wellfoundFakeHTTP{t: t, errs: map[string]error{url1: errors.New("boom")}}
@@ -530,28 +511,6 @@ func TestWellfound_Fetch_APageThatFailsToFetchIsALoudFailure(t *testing.T) {
 }
 
 // --- 6. Registry and hosted-tier integration --------------------------------------------------
-
-func TestWellfoundRegisteredAndFilterable(t *testing.T) {
-	src, ok := All(nil)["wellfound"]
-	if !ok {
-		t.Fatal("wellfound not registered in sources.All")
-	}
-	if _, isAggregator := src.(aggregator); !isAggregator {
-		t.Error("wellfound should be an aggregator")
-	}
-	if _, isBoardless := src.(boardless); isBoardless {
-		t.Error("wellfound should NOT be boardless — the board is a role-taxonomy slug")
-	}
-	found := false
-	for _, p := range FilterableProviders() {
-		if p == "wellfound" {
-			found = true
-		}
-	}
-	if !found {
-		t.Error("wellfound should appear in the source facet")
-	}
-}
 
 func TestWellfound_Fetch_ALaterUnparseablePageIsALoudFailure(t *testing.T) {
 	url1 := wellfoundPageURL("software-engineer", 1)

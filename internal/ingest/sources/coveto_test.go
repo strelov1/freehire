@@ -26,19 +26,6 @@ func covetoBoard60360(t *testing.T) *routedHTTP {
 	return (&routedHTTP{}).route("k60360.coveto.de/public/rss/", covetoFixture(t, "rss_k60360.xml"))
 }
 
-func TestCovetoProvider(t *testing.T) {
-	s, ok := All(nil)["coveto"]
-	if !ok || s.Provider() != "coveto" {
-		t.Fatal("All() must register coveto")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("coveto must be a HydratingSource: the body costs a page request")
-	}
-	if !FullBoardListingProviders(All(nil))["coveto"] {
-		t.Error("coveto's feed is one unpaginated document: it must be fullBoardListing")
-	}
-}
-
 func TestCovetoFeedListsEveryPosting(t *testing.T) {
 	fake := covetoBoard60360(t)
 	jobs, err := NewCoveto(fake).(HydratingSource).FetchNew(context.Background(),

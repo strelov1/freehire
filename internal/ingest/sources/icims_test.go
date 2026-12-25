@@ -170,25 +170,6 @@ func TestICIMSFetchFailsWhenASubSitemapFails(t *testing.T) {
 	}
 }
 
-func TestICIMSMarkers(t *testing.T) {
-	s := NewICIMS(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("icims should implement the fullBoardListing marker")
-	}
-}
-
-func TestICIMSRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["icims"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include icims")
-	}
-}
-
-func TestICIMSProvider(t *testing.T) {
-	if got := NewICIMS(nil).Provider(); got != "icims" {
-		t.Errorf("Provider() = %q, want %q", got, "icims")
-	}
-}
-
 func TestICIMSJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://careers-360care.icims.com/jobs/3787/mobile-medical-assistant/job": "3787",

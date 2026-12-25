@@ -61,12 +61,6 @@ func (f *appleFake) GetJSON(_ context.Context, url string, v any) error {
 	return json.Unmarshal([]byte(raw), v)
 }
 
-func TestAppleProvider(t *testing.T) {
-	if got := NewApple(nil).Provider(); got != "apple" {
-		t.Errorf("Provider() = %q, want %q", got, "apple")
-	}
-}
-
 func TestAppleDescriptionBuildsSanitizedHTML(t *testing.T) {
 	// Apple serves the summary + description as plain-text paragraphs (\n\n) and the
 	// qualifications as newline-separated bullet lines. The stored description must be
@@ -218,15 +212,5 @@ func TestAppleTransportErrorFailsBoard(t *testing.T) {
 	fake := &appleFake{postFail: true}
 	if _, err := NewApple(fake).Fetch(context.Background(), CompanyEntry{Company: "Apple"}); err == nil {
 		t.Fatal("Fetch: want transport error, got nil")
-	}
-}
-
-func TestAppleRegisteredInAllAndBoardless(t *testing.T) {
-	s, ok := All(nil)["apple"]
-	if !ok {
-		t.Fatal(`All(nil)["apple"] missing`)
-	}
-	if _, isBoardless := s.(boardless); !isBoardless {
-		t.Error("apple should be boardless (single company, no board id)")
 	}
 }

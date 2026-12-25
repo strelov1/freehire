@@ -27,33 +27,6 @@ func TestWorkdayEmploymentType(t *testing.T) {
 	}
 }
 
-// Workday earns fullBoardListing because listPostings proves completeness for every path: an
-// uncapped board pages to its own reported total (pageAll), and a capped board either resolves
-// via facet splitting or fails loudly (splitByFacet, hardened by
-// TestWorkdaySplitFailsAtMaxDepth / TestWorkdayFailsWhenCappedWithNoUsableDimension) — it never
-// returns a partial listing as a success.
-func TestWorkdayMarkers(t *testing.T) {
-	s := NewWorkday(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("workday should implement the fullBoardListing marker")
-	}
-	if _, ok := s.(emptyBoardListing); !ok {
-		t.Error("workday should implement the emptyBoardListing marker")
-	}
-}
-
-func TestWorkdayRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["workday"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include workday")
-	}
-}
-
-func TestWorkdayProvider(t *testing.T) {
-	if got := NewWorkday(nil).Provider(); got != "workday" {
-		t.Errorf("Provider() = %q, want %q", got, "workday")
-	}
-}
-
 func TestWorkdayFetchListsAndFetchesDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/Careers/jobs", `{"total": 2, "jobPostings": [

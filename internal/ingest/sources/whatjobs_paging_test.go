@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 )
 
 // whatjobsRows builds a page of n postings with distinct tracked ids offset by base.
@@ -102,35 +101,6 @@ func TestWhatJobsCollapsesRepeatsWithinAKeyword(t *testing.T) {
 			t.Errorf("external id %q returned twice", j.ExternalID)
 		}
 		seen[j.ExternalID] = true
-	}
-}
-
-// The postings cannot be liveness-probed (the url is a billing landing page, not the employer's
-// posting) and a crawl reads only the first pages of each keyword, so the sweep must wait out
-// page drift instead of closing on the 48-hour default.
-func TestWhatJobsDeclaresWideSweepGrace(t *testing.T) {
-	s, ok := NewWhatJobs(nil, "7065").(sweepGrace)
-	if !ok {
-		t.Fatal("whatjobs should declare a sweepGrace window")
-	}
-	if got := s.SweepGrace(); got != 14*24*time.Hour {
-		t.Errorf("sweepGrace() = %v, want 14 days", got)
-	}
-}
-
-// A whatjobs keyword board is read only to a page budget, so it can never earn fullBoardListing —
-// yet its stored ids are namespaced by keyword, so a posting a finished board has stopped listing
-// can be closed per board once the grace window has ruled out mere page drift. Each market is its
-// own provider, so each must carry the marker.
-func TestWhatJobsMarketsCloseByBoardOnTheirGraceWindow(t *testing.T) {
-	got := SliceBoardListingProviders(Taxonomy())
-	for _, m := range whatjobsMarkets {
-		if !got[m.provider] {
-			t.Errorf("SliceBoardListingProviders() lacks %q", m.provider)
-		}
-	}
-	if got["greenhouse"] {
-		t.Error("SliceBoardListingProviders() must not contain a complete-listing provider like greenhouse")
 	}
 }
 

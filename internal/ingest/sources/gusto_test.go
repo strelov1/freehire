@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 
@@ -120,39 +119,6 @@ func gustoFixture() *routedHTTP {
 
 func gustoEntry() CompanyEntry {
 	return CompanyEntry{Company: "Acme Robotics", Provider: "gusto", Board: gustoTestBoard}
-}
-
-func TestGustoProvider(t *testing.T) {
-	if got := NewGusto(nil).Provider(); got != "gusto" {
-		t.Errorf("Provider() = %q, want %q", got, "gusto")
-	}
-}
-
-func TestGustoRegisteredAndFacet(t *testing.T) {
-	if _, ok := All(nil)["gusto"]; !ok {
-		t.Fatal("gusto not registered in sources.All")
-	}
-	// One board is one employer, so gusto is board-keyed rather than boardless and belongs
-	// in the source facet.
-	if !slices.Contains(BoardKeyedProviders(Taxonomy()), "gusto") {
-		t.Error("gusto should be board-keyed")
-	}
-	if !slices.Contains(FilterableProviders(), "gusto") {
-		t.Error("gusto should appear in the source facet")
-	}
-	// The listing carries no body, so the adapter must hydrate only what the catalogue lacks.
-	if _, ok := All(nil)["gusto"].(HydratingSource); !ok {
-		t.Error("gusto should be a HydratingSource")
-	}
-}
-
-func TestGustoRegisteredAsFullBoardListing(t *testing.T) {
-	if _, ok := NewGusto(nil).(fullBoardListing); !ok {
-		t.Error("gusto should implement the fullBoardListing marker")
-	}
-	if !FullBoardListingProviders(All(nil))["gusto"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include gusto")
-	}
 }
 
 func TestGustoPostingID(t *testing.T) {

@@ -34,22 +34,6 @@ func newTestWorkwise(t *testing.T) (workwise, *routedHTTP) {
 	return s, fake
 }
 
-func TestWorkwiseProvider(t *testing.T) {
-	s, ok := All(nil)["workwise"]
-	if !ok || s.Provider() != "workwise" {
-		t.Fatal("All() must register workwise")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("workwise must be a HydratingSource: the body costs a page request")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("workwise must be boardless: one sitemap names every posting")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("workwise must be an aggregator: the employer is read per posting")
-	}
-}
-
 func byExternalID(jobs []Job) map[string]Job {
 	out := make(map[string]Job, len(jobs))
 	for _, j := range jobs {

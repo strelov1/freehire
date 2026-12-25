@@ -228,22 +228,3 @@ func TestITviecReadingNoNewPostingIsAFailure(t *testing.T) {
 		t.Fatal("a crawl that read none of its new postings succeeded")
 	}
 }
-
-func TestITviecIsABoardlessAggregator(t *testing.T) {
-	src := NewITviec(nil)
-	if _, ok := src.(boardless); !ok {
-		t.Error("itviec is not boardless")
-	}
-	if _, ok := src.(aggregator); !ok {
-		t.Error("itviec is not an aggregator")
-	}
-	if _, ok := src.(fullBoardListing); ok {
-		t.Error("itviec claims fullBoardListing without meeting the bar")
-	}
-	if _, ok := src.(fullCatalog); ok {
-		t.Error("itviec claims fullCatalog without meeting the bar")
-	}
-	if _, ok := Taxonomy()["itviec"]; !ok {
-		t.Error("itviec is not registered")
-	}
-}

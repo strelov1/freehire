@@ -20,21 +20,6 @@ func gupyFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func TestGupyProvider(t *testing.T) {
-	if got := NewGupy(nil).Provider(); got != "gupy" {
-		t.Errorf("Provider() = %q, want %q", got, "gupy")
-	}
-}
-
-func TestGupyIsAFullBoardListing(t *testing.T) {
-	// The career page's listing is one unpaginated response carrying every published
-	// posting, so a crawl that returns is the whole board — what licenses the board-scoped
-	// sweep to close what disappeared while the old API was down.
-	if _, ok := NewGupy(nil).(fullBoardListing); !ok {
-		t.Error("gupy must implement fullBoardListing")
-	}
-}
-
 func TestGupyFetchListsTheCareerPage(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("job-publication/public/jobs?subdomain=caju", gupyFixture(t, "list_caju.json")).

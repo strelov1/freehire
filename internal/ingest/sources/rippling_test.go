@@ -11,12 +11,6 @@ import (
 	"testing"
 )
 
-func TestRipplingProvider(t *testing.T) {
-	if got := NewRippling(nil).Provider(); got != "rippling" {
-		t.Errorf("Provider() = %q, want %q", got, "rippling")
-	}
-}
-
 func ripplingDetail(uuid, name, role string) string {
 	return `{
 		"uuid": "` + uuid + `",

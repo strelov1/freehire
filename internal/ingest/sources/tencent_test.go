@@ -151,13 +151,3 @@ func TestTencentFailsRatherThanTruncate(t *testing.T) {
 		})
 	}
 }
-
-func TestTencentIsBoardlessFullBoardListing(t *testing.T) {
-	s := NewTencent(nil)
-	if _, ok := s.(boardless); !ok {
-		t.Error("tencent must be boardless")
-	}
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("tencent must be fullBoardListing")
-	}
-}

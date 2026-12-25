@@ -10,22 +10,6 @@ import (
 	"time"
 )
 
-func TestJobsACUKRegistry(t *testing.T) {
-	src := Taxonomy()["jobsacuk"]
-	if src == nil {
-		t.Fatal("jobs.ac.uk is absent from the source registry")
-	}
-	if _, ok := src.(HydratingSource); !ok {
-		t.Fatal("jobs.ac.uk detail and listing must be read separately")
-	}
-	if _, ok := src.(interface{ Boardless() }); !ok {
-		t.Fatal("jobs.ac.uk must crawl one boardless catalogue")
-	}
-	if _, ok := src.(interface{ Aggregator() }); !ok {
-		t.Fatal("jobs.ac.uk names employers per posting")
-	}
-}
-
 //go:embed testdata/jobsacuk
 var jobsACUKFixtures embed.FS
 

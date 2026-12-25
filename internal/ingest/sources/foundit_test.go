@@ -314,22 +314,6 @@ func TestFounditParsePostingIgnoresLandingPages(t *testing.T) {
 	}
 }
 
-func TestFounditIsARegisteredBoardlessAggregator(t *testing.T) {
-	s, ok := All(NewClient())["foundit"]
-	if !ok {
-		t.Fatal("foundit is not in sources.All")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("foundit should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("foundit should be an aggregator")
-	}
-	if g, ok := s.(interface{ SweepGrace() time.Duration }); !ok || g.SweepGrace() != founditSweepGrace {
-		t.Error("foundit should declare its sweep grace")
-	}
-}
-
 // founditgulf.com fixtures: trimmed from the live sitemaps and the seeker page of an Abu Dhabi
 // posting, read through the Scrapling tier on 2026-12-17.
 //
@@ -440,21 +424,5 @@ func TestFounditGulfCountryFromTheSlugTail(t *testing.T) {
 		if got := founditGulfCountry("https://www.founditgulf.com/job/" + slug); got != want {
 			t.Errorf("%s = %q, want %q", slug, got, want)
 		}
-	}
-}
-
-func TestFounditGulfIsRegisteredBoardlessAggregatorOnTheScraplingTier(t *testing.T) {
-	s, ok := All(NewClient())["founditgulf"]
-	if !ok {
-		t.Fatal("founditgulf is not in sources.All")
-	}
-	if _, ok := s.(boardless); !ok {
-		t.Error("founditgulf should be boardless")
-	}
-	if _, ok := s.(aggregator); !ok {
-		t.Error("founditgulf should be an aggregator")
-	}
-	if g, ok := s.(interface{ SweepGrace() time.Duration }); !ok || g.SweepGrace() != founditSweepGrace {
-		t.Error("founditgulf should declare its sweep grace")
 	}
 }

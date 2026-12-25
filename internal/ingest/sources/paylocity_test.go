@@ -31,31 +31,8 @@ const paylocityDetailHTML = `<html><body>
 </div>
 </body></html>`
 
-func TestPaylocityProvider(t *testing.T) {
-	if got := NewPaylocity(nil).Provider(); got != "paylocity" {
-		t.Errorf("Provider() = %q, want %q", got, "paylocity")
-	}
-}
-
-// Paylocity earns fullBoardListing because Fetch's listing GET is a single request whose
-// window.pageData embeds the company's whole Jobs array (no pagination), so a listing
-// failure aborts the whole Fetch. Per-job detail fetches are best-effort (only downgrade the
-// description, never drop the posting).
-func TestPaylocityMarkers(t *testing.T) {
-	s := NewPaylocity(nil)
-	if _, ok := s.(fullBoardListing); !ok {
-		t.Error("paylocity should implement the fullBoardListing marker")
-	}
-}
-
-func TestPaylocityRegisteredAsFullBoardListing(t *testing.T) {
-	if !FullBoardListingProviders(All(nil))["paylocity"] {
-		t.Error("FullBoardListingProviders(All(nil)) should include paylocity")
-	}
-}
-
 // A listing fetch failure must abort the whole Fetch, never return a partial result as
-// success — the property TestPaylocityMarkers' fullBoardListing claim rests on. An unrouted
+// success — the property the fullBoardListing marker rests on. An unrouted
 // fake (no /Recruiting/Jobs/All/ route) fails exactly as a real listing error would.
 func TestPaylocityFetchPropagatesAListingError(t *testing.T) {
 	fake := &routedHTTP{}

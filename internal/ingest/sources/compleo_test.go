@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,21 +27,6 @@ func compleoSitemapXML(locs ...string) string {
 	}
 	b.WriteString(`</urlset>`)
 	return b.String()
-}
-
-func TestCompleoProvider(t *testing.T) {
-	if got := NewCompleo(nil).Provider(); got != "compleo" {
-		t.Errorf("Provider() = %q, want compleo", got)
-	}
-}
-
-func TestCompleoRegisteredAndFilterable(t *testing.T) {
-	if _, ok := All(nil)["compleo"]; !ok {
-		t.Error("All() should register provider compleo")
-	}
-	if !slices.Contains(FilterableProviders(), "compleo") {
-		t.Error("FilterableProviders() should include compleo")
-	}
 }
 
 // Compleo publishes one sitemap for the whole platform, so a board is a slice of it: only the

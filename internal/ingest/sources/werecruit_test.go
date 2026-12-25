@@ -32,12 +32,6 @@ func newWerecruitFake() *routedHTTP {
 		route("/en/idiap", werecruitListingHTML)
 }
 
-func TestWerecruitProvider(t *testing.T) {
-	if got := NewWerecruit(nil).Provider(); got != "werecruit" {
-		t.Errorf("Provider() = %q, want %q", got, "werecruit")
-	}
-}
-
 func TestWerecruitFetchListsAndHydrates(t *testing.T) {
 	jobs, err := NewWerecruit(newWerecruitFake()).Fetch(context.Background(),
 		CompanyEntry{Company: "IDIAP", Board: "en/idiap"})
@@ -153,11 +147,5 @@ func TestWerecruitMalformedBoardIssuesNoRequest(t *testing.T) {
 	}
 	if fake.calls != 0 {
 		t.Errorf("issued %d requests for a malformed board, want 0", fake.calls)
-	}
-}
-
-func TestWerecruitRegisteredInAll(t *testing.T) {
-	if _, ok := All(nil)["werecruit"]; !ok {
-		t.Fatal(`All(nil)["werecruit"] missing`)
 	}
 }

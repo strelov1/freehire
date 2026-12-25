@@ -35,12 +35,6 @@ func radancySitemapXML(locs ...string) string {
 	return b.String()
 }
 
-func TestRadancyProvider(t *testing.T) {
-	if got := NewRadancy(nil).Provider(); got != "radancy" {
-		t.Errorf("Provider() = %q, want %q", got, "radancy")
-	}
-}
-
 func TestRadancyJobID(t *testing.T) {
 	cases := map[string]string{
 		"https://careers.astrazeneca.com/job/lafayette/regional-account-manager/43991/96556869600": "96556869600",

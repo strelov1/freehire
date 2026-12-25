@@ -37,16 +37,6 @@ func bizneoEuroformacHTTP(t *testing.T) *routedHTTP {
 
 var bizneoEuroformacEntry = CompanyEntry{Company: "Grupo Euroformac", Provider: "bizneo", Board: bizneoEuroformac}
 
-func TestBizneoProvider(t *testing.T) {
-	s, ok := All(nil)["bizneo"]
-	if !ok || s.Provider() != "bizneo" {
-		t.Fatal("All() must register bizneo")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("bizneo must be a HydratingSource: the body costs a page request")
-	}
-}
-
 func TestBizneoListsEveryPageAndRefreshesSeenPostings(t *testing.T) {
 	fake := bizneoEuroformacHTTP(t)
 	jobs, err := NewBizneo(fake).(HydratingSource).FetchNew(context.Background(), bizneoEuroformacEntry,

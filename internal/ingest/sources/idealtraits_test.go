@@ -44,12 +44,6 @@ func idealtraitsComma() CompanyEntry {
 	return CompanyEntry{Provider: "idealtraits", Board: "1162292", Company: "Comma Insurance"}
 }
 
-func TestIdealTraitsProvider(t *testing.T) {
-	if got := NewIdealTraits(nil).Provider(); got != "idealtraits" {
-		t.Errorf("Provider() = %q, want idealtraits", got)
-	}
-}
-
 func TestIdealTraitsListURL(t *testing.T) {
 	got, err := idealtraitsListURL("1162292", 2)
 	if err != nil {

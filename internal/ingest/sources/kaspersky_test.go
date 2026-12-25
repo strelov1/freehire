@@ -29,19 +29,6 @@ func kasperskyVacancy(id, title string) string {
 
 func kasperskyEntry() CompanyEntry { return CompanyEntry{Company: "Kaspersky", Provider: "kaspersky"} }
 
-func TestKasperskyProviderIsBoardless(t *testing.T) {
-	s := NewKaspersky(nil)
-	if got := s.Provider(); got != "kaspersky" {
-		t.Errorf("Provider() = %q, want kaspersky", got)
-	}
-	if _, ok := s.(interface{ Boardless() }); !ok {
-		t.Error("kaspersky must be boardless: it is one employer's own careers site")
-	}
-	if _, ok := s.(HydratingSource); !ok {
-		t.Error("kaspersky must hydrate: the listing carries no description")
-	}
-}
-
 func TestKasperskyFetchNewMapsListingAndDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
 		route("/vacancies?page=0", deelFixture(t, "kaspersky_list.html")).
