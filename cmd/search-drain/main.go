@@ -107,18 +107,23 @@ type facetdSetup struct {
 	q      *db.Queries
 }
 
-// newFacetd reads FACETD_URL and FACETD_WRITE_TIMEOUT (default 10s). Unset URL: no facetd
-// calls and no queue writes.
+// defaultFacetdTimeout bounds one facetd write. A wave of 40,000 documents takes facetd 5 to 30 s,
+// and after one that misses the timeout the retry pass reads and sends that wave and every later
+// one again: 51 minutes at the end of a run of four, at 10 s (2026-12-24).
+const defaultFacetdTimeout = 2 * time.Minute
+
+// newFacetd reads FACETD_URL and FACETD_WRITE_TIMEOUT. Unset URL: no facetd calls and no queue
+// writes.
 func newFacetd(q *db.Queries) (facetdSetup, error) {
 	url := os.Getenv("FACETD_URL")
 	if url == "" {
 		return facetdSetup{}, nil
 	}
-	timeout := 10 * time.Second
+	timeout := defaultFacetdTimeout
 	if v := os.Getenv("FACETD_WRITE_TIMEOUT"); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil || d <= 0 {
-			return facetdSetup{}, fmt.Errorf("FACETD_WRITE_TIMEOUT %q: want a positive duration like 10s", v)
+			return facetdSetup{}, fmt.Errorf("FACETD_WRITE_TIMEOUT %q: want a positive duration like 90s", v)
 		}
 		timeout = d
 	}

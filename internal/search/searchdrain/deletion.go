@@ -21,9 +21,10 @@ type DeletionStore interface {
 
 // Deleter removes documents from the live facet index by job id.
 type Deleter interface {
-	// DeleteBatch removes the whole wave as one index task. Removing an id that is not
-	// indexed is a no-op, so a wave of ids that were never indexed still succeeds.
-	DeleteBatch(ctx context.Context, jobIDs []int64) error
+	// DeleteBatch hands the removal of the whole wave to the engine; it is done once wait returns
+	// nil. Removing an id that is not indexed is a no-op, so a wave of ids that were never indexed
+	// still succeeds.
+	DeleteBatch(ctx context.Context, jobIDs []int64) (wait Wait, err error)
 }
 
 // DeletionStats reports what a deletion run did.
@@ -45,28 +46,15 @@ type DeletionRunner struct {
 // Run drains the removal queue. A failure on a single entry is recorded and never aborts the
 // run.
 func (r DeletionRunner) Run(ctx context.Context, opt RunOptions) (DeletionStats, error) {
-	return r.run(ctx, opt, false)
-}
-
-func (r DeletionRunner) run(ctx context.Context, opt RunOptions, oneWave bool) (DeletionStats, error) {
 	rn := &deletionRun{store: r.Store, deleter: r.Deleter, opt: opt}
 
-	_, err := outbox.RunBatch(ctx, outbox.ClaimFunc[Claimed](func(ctx context.Context, batch, lease int) ([]Claimed, error) {
-		if oneWave && rn.stats.Claimed > 0 {
-			return nil, nil
-		}
-		entries, err := r.Store.Claim(ctx, batch, lease)
-		rn.stats.Claimed += len(entries)
-		return entries, err
-	}), outbox.RunOptions{
+	_, err := outbox.RunBatch(ctx, outbox.ClaimFunc[Claimed](rn.claim), outbox.RunOptions{
 		BatchSize:    opt.BatchSize,
 		LeaseSeconds: opt.LeaseSeconds,
 		MaxPerRun:    opt.MaxPerRun,
 		OnWave: func(outbox.Stats) {
-			if !oneWave {
-				log.Printf("search-drain: progress deleted=%d failed=%d dead=%d",
-					rn.stats.Deleted, rn.stats.Failed, rn.stats.DeadLettered)
-			}
+			log.Printf("search-drain: progress deleted=%d failed=%d dead=%d",
+				rn.stats.Deleted, rn.stats.Failed, rn.stats.DeadLettered)
 		},
 	}, rn.processWave, nil)
 	if err != nil {
@@ -82,9 +70,15 @@ type deletionRun struct {
 	stats   DeletionStats
 }
 
+func (rn *deletionRun) claim(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error) {
+	entries, err := rn.store.Claim(ctx, batch, leaseSeconds)
+	rn.stats.Claimed += len(entries)
+	return entries, err
+}
+
 func (rn *deletionRun) processWave(ctx context.Context, batch []Claimed) (outbox.Stats, error) {
 	before := rn.stats
-	rn.processBatch(ctx, batch)
+	rn.submit(ctx, batch).now()
 	delta := outbox.Stats{
 		Succeeded:    rn.stats.Deleted - before.Deleted,
 		Failed:       rn.stats.Failed - before.Failed,
@@ -94,50 +88,59 @@ func (rn *deletionRun) processWave(ctx context.Context, batch []Claimed) (outbox
 	return delta, nil
 }
 
-// processBatch removes a wave as one index task, falling back to per-item removal if that fails.
-func (rn *deletionRun) processBatch(ctx context.Context, entries []Claimed) {
+// submit hands a wave's removals to the engine. Settling it waits for the engine and completes the
+// wave; the retry of a wave that failed removes its jobs one by one. Its rules are run.submit's.
+func (rn *deletionRun) submit(ctx context.Context, entries []Claimed) settle {
 	if len(entries) == 0 {
-		return
+		return func() (retry func()) { return nil }
 	}
-	callCtx, cancel := rn.callContext(ctx)
-	defer cancel()
-
-	err := rn.deleter.DeleteBatch(callCtx, jobIDs(entries))
-	if err == nil {
-		if err := rn.store.Complete(ctx, entries); err != nil {
-			log.Printf("search-drain: complete deletion wave: %v", err)
-			return
+	await := handOver(ctx, rn.opt.CallTimeout, func(ctx context.Context) (Wait, error) {
+		return rn.deleter.DeleteBatch(ctx, jobIDs(entries))
+	})
+	return func() (retry func()) {
+		ended, err := await()
+		if err == nil {
+			if err := rn.store.Complete(ctx, entries); err != nil {
+				log.Printf("search-drain: complete deletion wave: %v", err)
+				return nil
+			}
+			rn.stats.Deleted += len(entries)
+			return nil
 		}
-		rn.stats.Deleted += len(entries)
-		return
-	}
 
-	// An ended call context is not a per-document defect: leave the wave claimed so lease expiry
-	// retries it. Falling back would turn one slow call into BatchSize slow ones.
-	if ctxErr := callCtx.Err(); ctxErr != nil {
-		log.Printf("search-drain: deletion wave of %d abandoned (%v), skipping (lease will retry): %v",
-			len(entries), ctxErr, err)
-		return
-	}
+		// An ended call context is not a per-document defect: leave the wave claimed so lease expiry
+		// retries it. Falling back would turn one slow call into BatchSize slow ones.
+		if ended != nil {
+			log.Printf("search-drain: deletion wave of %d abandoned (%v), skipping (lease will retry): %v",
+				len(entries), ended, err)
+			return nil
+		}
 
-	// An unreachable engine is not a per-document defect either. A dead-lettered removal leaves a
-	// private or deleted job in the public index, and nothing re-queues a job that is gone.
-	if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
-		log.Printf("search-drain: deletion wave of %d left claimed for lease-expiry retry: %v", len(entries), err)
-		return
-	}
+		// An unreachable engine is not a per-document defect either. A dead-lettered removal leaves a
+		// private or deleted job in the public index, and nothing re-queues a job that is gone.
+		if errors.Is(err, ErrSkipWave) || search.IsUnavailable(err) {
+			log.Printf("search-drain: deletion wave of %d left claimed for lease-expiry retry: %v", len(entries), err)
+			return nil
+		}
 
-	log.Printf("search-drain: deletion wave of %d failed, falling back per item: %v", len(entries), err)
-	for _, entry := range entries {
-		rn.processOne(ctx, entry)
+		return func() {
+			log.Printf("search-drain: deletion wave of %d failed, falling back per item: %v", len(entries), err)
+			for _, entry := range entries {
+				rn.processOne(ctx, entry)
+			}
+		}
 	}
 }
 
 func (rn *deletionRun) processOne(ctx context.Context, entry Claimed) {
-	callCtx, cancel := rn.callContext(ctx)
+	callCtx, cancel := callContext(ctx, rn.opt.CallTimeout)
 	defer cancel()
 
-	if err := rn.deleter.DeleteBatch(callCtx, []int64{entry.JobID}); err != nil {
+	wait, err := rn.deleter.DeleteBatch(callCtx, []int64{entry.JobID})
+	if err == nil {
+		err = wait(callCtx)
+	}
+	if err != nil {
 		// Same rule as the wave: an abandoned call keeps the entry's attempt budget and claim.
 		if ctxErr := callCtx.Err(); ctxErr != nil {
 			log.Printf("search-drain: deletion for job %d abandoned (%v), leaving claimed: %v",
@@ -165,13 +168,4 @@ func (rn *deletionRun) processOne(ctx context.Context, entry Claimed) {
 		return
 	}
 	rn.stats.Deleted++
-}
-
-// callContext bounds one index operation, or returns the parent unchanged when no timeout is set.
-// The untimed branch returns the parent so cancellation still reads as an ended context.
-func (rn *deletionRun) callContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	if rn.opt.CallTimeout <= 0 {
-		return ctx, func() {}
-	}
-	return context.WithTimeout(ctx, rn.opt.CallTimeout)
 }
