@@ -248,7 +248,9 @@ func TestCloseEmptyFeedBoardsSkipsARegionAmbiguousBoard(t *testing.T) {
 	seedYieldingBoard(t, pool, "careerjet")
 	seedEmptyFeedBoardRegion(t, pool, "careerjet", "developer", "hu_HU", 40)
 	seedEmptyFeedBoardRegion(t, pool, "careerjet", "developer", "de_AT", 40)
-	if _, err := q.UpsertJob(ctx, ingestParams(externalid.Namespace("developer", "1"), "Ambiguous")); err != nil {
+	p := ingestParams(externalid.Namespace("developer", "1"), "Ambiguous")
+	p.Source = "careerjet"
+	if _, err := q.UpsertJob(ctx, p); err != nil {
 		t.Fatalf("upsert: %v", err)
 	}
 
@@ -344,6 +346,13 @@ func TestCloseEmptyFeedBoardsLeavesASilentSourceAlone(t *testing.T) {
 			}
 			if report.jobsAffected != 0 {
 				t.Fatalf("report = %+v, want nothing closed on a source no board of which yields", report)
+			}
+			var closed int
+			if err := pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE closed_at IS NOT NULL`).Scan(&closed); err != nil {
+				t.Fatalf("count closed jobs: %v", err)
+			}
+			if closed != 0 {
+				t.Errorf("%d job(s) of a silent source closed", closed)
 			}
 			if got := report.silentSources[tc.source]; got != tc.wantJobs {
 				t.Errorf("silentSources[%s] = %d, want its %d open job(s)", tc.source, got, tc.wantJobs)
