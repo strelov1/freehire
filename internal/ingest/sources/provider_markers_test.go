@@ -112,7 +112,7 @@ ashby fullBoardListing emptyBoardListing
 ashbygraphql
 asus boardless fullBoardListing hydrating
 authenticjobs boardless aggregator hydrating
-avature
+avature hydrating
 aviasales boardless
 avito boardless
 awwwards boardless aggregator hydrating
