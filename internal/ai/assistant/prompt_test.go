@@ -396,6 +396,20 @@ func TestSupportPromptAnswersSupportMessageQuestionsFromItsOwnField(t *testing.T
 	}
 }
 
+// A subscriber keeps the price they bought at, so a charge matched against today's prices was
+// called one that belongs to no plan (2026-12-24).
+func TestSupportPromptMatchesAChargeToTheUsersOwnPrice(t *testing.T) {
+	p := SystemPrompt(PresetSupport, "en")
+	for _, want := range []string{"`own_prices`", "Without `own_prices` you cannot match a charge", "a charge taken after they cancelled", "even if `my_account` shows no cancellation", "later than `cancelled_on`", "the day in `today`"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("support prompt lacks %q", want)
+		}
+	}
+	if strings.Contains(p, "Without `current_prices`") {
+		t.Error("support prompt still matches a charge against today's prices")
+	}
+}
+
 // A user asked support to "connect to claude" and was told it was impossible, then asked for the
 // API keys page and was told there was no link (2026-11-09). Both facts must stay in the FAQ.
 func TestSupportPromptKnowsTheMCPConnectorAndTheIntegrationsLink(t *testing.T) {

@@ -152,7 +152,8 @@ ceiling.
 
 `support` is first-line support, open to every signed-in account, free or paid. It carries the FAQ
 inline in `supportPrompt` and exactly three tools: `my_account` (an allowlisted read of the
-caller's own plan, expiry, payment source, today's allowances and last five plan events),
+caller's own plan, expiry, payment source, what they pay by card, today's allowances and last
+five plan events),
 `escalate_to_human` (one email to the support inbox per session, at most three a day per
 account, claimed in `assistant_sessions.escalated_at` BEFORE the send and released when the
 send fails; the summary is flattened to one inert line and Reply-To is the account address

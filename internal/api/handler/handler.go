@@ -287,7 +287,7 @@ func Register(app *fiber.App, cfg Config) {
 		screeningAnswersSvc,
 		plans,
 		letterDeps,
-		billingSvc.PublicPrices,
+		billingSvc,
 	)
 	resumeH.llm = llmBinding{client: cfg.LLM, keys: llmKeys}
 	matchH.llm = llmBinding{client: cfg.LLM, keys: llmKeys}
