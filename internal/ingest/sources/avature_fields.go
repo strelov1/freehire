@@ -137,8 +137,8 @@ func avatureBody(root *html.Node, ld avatureLD) string {
 	}
 	var sections []string
 	for _, n := range findItemprops(root, "description") {
-		if collapseSpace(textContent(n)) != "" {
-			sections = append(sections, innerHTML(n))
+		if section := innerHTML(n); strings.TrimSpace(sanitizeHTML(section)) != "" {
+			sections = append(sections, section)
 		}
 	}
 	if len(sections) > 0 {

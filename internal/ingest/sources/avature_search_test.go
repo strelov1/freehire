@@ -176,6 +176,7 @@ type avatureLongList struct {
 	*routedHTTP
 	size    int
 	ordered bool // whether the page honours jobSortDirection
+	cut     int  // where the pager of the newest-first listing ends too early, 0 when it does not
 }
 
 func (f avatureLongList) GetHTML(ctx context.Context, pageURL string) (*html.Node, error) {
@@ -197,7 +198,7 @@ func (f avatureLongList) GetHTML(ctx context.Context, pageURL string) (*html.Nod
 		postings = append(postings, fmt.Sprintf("%sJobDetail/Posting/%d", avatureKochPortal, id))
 	}
 	next := ""
-	if offset+20 < f.size {
+	if offset+20 < f.size && (f.cut == 0 || offset < f.cut || query.Get("jobSortDirection") == "ASC") {
 		query.Set("jobOffset", strconv.Itoa(offset+20))
 		next = avatureKochPortal + "SearchJobs/?" + query.Encode()
 	}
@@ -205,15 +206,15 @@ func (f avatureLongList) GetHTML(ctx context.Context, pageURL string) (*html.Nod
 }
 
 func TestAvatureListsMoreThanOneSearchWalkCanReach(t *testing.T) {
-	read := func(size int, ordered bool) ([]string, error) {
-		fake := avatureLongList{avatureKoch().route("/JobDetail/", avatureDetailHTML), size, ordered}
+	read := func(size int, ordered bool, cut int) ([]string, error) {
+		fake := avatureLongList{avatureKoch().route("/JobDetail/", avatureDetailHTML), size, ordered, cut}
 		jobs, err := NewAvature(fake).(HydratingSource).FetchNew(context.Background(),
 			CompanyEntry{Board: "koch.avature.net"}, func(string) bool { return true })
 		return avatureIDs(jobs), err
 	}
 
 	for _, size := range []int{1890, 2150, 3790} {
-		ids, err := read(size, true)
+		ids, err := read(size, true, 0)
 		if err != nil {
 			t.Fatalf("%d postings: %v", size, err)
 		}
@@ -225,10 +226,13 @@ func TestAvatureListsMoreThanOneSearchWalkCanReach(t *testing.T) {
 			t.Errorf("%d postings: listed %d, want each once and the newest first", size, len(ids))
 		}
 	}
-	if ids, err := read(4000, true); !errors.Is(err, errAvatureSearch) {
+	if ids, err := read(4000, true, 0); !errors.Is(err, errAvatureSearch) {
 		t.Errorf("walks that do not meet: got %d postings, %v; want errAvatureSearch", len(ids), err)
 	}
-	if ids, err := read(2150, false); !errors.Is(err, errAvatureSearch) {
+	if ids, err := read(3790, true, 600); !errors.Is(err, errAvatureSearch) {
+		t.Errorf("the second walk ends before it meets the first: got %d postings, %v; want errAvatureSearch", len(ids), err)
+	}
+	if ids, err := read(2150, false, 0); !errors.Is(err, errAvatureSearch) {
 		t.Errorf("a page that ignores the order: got %d postings, %v; want errAvatureSearch", len(ids), err)
 	}
 }

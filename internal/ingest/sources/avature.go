@@ -214,8 +214,8 @@ func avatureSearchLocs(ctx context.Context, c avatureHTTP, searchURL string) ([]
 
 // avatureSearchWalk follows a search listing by its own "next" link and returns the postings that
 // other, the walk from the other end, has not listed. The page size is the tenant's choice (6 to 25)
-// and a request cannot raise it. whole tells that the walk reached the listing's end or a page of
-// other's postings before avatureSearchDepth. A page that is blank, only repeats postings or leads off
+// and a request cannot raise it. whole tells that the walk reached the listing's end or, given other, a
+// page of its postings before avatureSearchDepth. A page that is blank, only repeats postings or leads off
 // the portal's host is not an end: it fails the walk. Nor is a first page without a posting that has a
 // next one: Maximus's 402 postings looked like that until their URLs were known.
 func avatureSearchWalk(ctx context.Context, c avatureHTTP, pageURL string, other map[string]bool) (entries []avaturePosting, whole bool, err error) {
@@ -268,7 +268,7 @@ func avatureSearchWalk(ctx context.Context, c avatureHTTP, pageURL string, other
 		case !added:
 			return nil, false, fmt.Errorf("%w: page %s lists nothing new", errAvatureSearch, pageURL)
 		case last:
-			return entries, true, nil
+			return entries, met || other == nil, nil
 		case next.Host != base.Host:
 			return nil, false, fmt.Errorf("%w: page %s leads to %s", errAvatureSearch, pageURL, next.Host)
 		}
