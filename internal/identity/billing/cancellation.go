@@ -100,15 +100,17 @@ func (s *Service) EndSubscriptions(ctx context.Context, userID int64) error {
 		if held.Status == "canceled" || held.Status == "incomplete_expired" {
 			continue
 		}
+		// First, because a retry after a failure passes over a subscription that has ended.
+		if held.InvoiceStatus == "open" {
+			err := s.client.voidInvoice(ctx, held.InvoiceID)
+			if refusedByProvider(err) {
+				log.Printf("billing: user %d is leaving, but invoice %s cannot be voided now: %v", userID, held.InvoiceID, err)
+			} else if err != nil {
+				return err
+			}
+		}
 		if err := s.client.cancelSubscription(ctx, held.ID); err != nil {
 			return err
-		}
-		if held.InvoiceStatus != "open" {
-			continue
-		}
-		// Ending the subscription stopped the retries; this only closes the payment page.
-		if err := s.client.voidInvoice(ctx, held.InvoiceID); err != nil {
-			log.Printf("billing: subscription %s of deleted user %d ended, but its invoice %s stays open: %v", held.ID, userID, held.InvoiceID, err)
 		}
 	}
 	return nil

@@ -93,21 +93,26 @@ func TestEndSubscriptions(t *testing.T) {
 		}
 		want := []string{
 			"POST /checkout/sessions/cs_open/expire",
-			"DELETE /subscriptions/sub_pro", "DELETE /subscriptions/sub_api", "POST /invoices/in_sub_api/void",
+			"DELETE /subscriptions/sub_pro", "POST /invoices/in_sub_api/void", "DELETE /subscriptions/sub_api",
 		}
 		if !slices.Equal(calls, want) {
 			t.Errorf("calls = %q, want %q", calls, want)
 		}
 	})
 
-	t.Run("a payment page paid a moment ago still loses its subscription", func(t *testing.T) {
+	// The provider refuses to close a page and an invoice that are being paid. The subscription
+	// such a page starts is there only after the refusal, so it has to be read after it.
+	t.Run("what is being paid right now ends too", func(t *testing.T) {
 		var calls []string
-		provider := changesTo(&calls, heldSubscription("sub_new", "active", "paid", time.Time{}, periodEnd))
 		s, pool := newService(t, func(w http.ResponseWriter, r *http.Request) {
-			if strings.HasSuffix(r.URL.Path, "/expire") {
+			var held []string
+			if len(calls) > 0 {
+				held = append(held, heldSubscription("sub_new", "active", "open", time.Time{}, periodEnd))
+			}
+			if r.Method == http.MethodPost {
 				w.WriteHeader(http.StatusBadRequest)
 			}
-			provider(w, r)
+			changesTo(&calls, held...)(w, r)
 		})
 		userID := insertUser(t, pool, "leaving@example.com")
 		bound(t, s, userID)
@@ -115,8 +120,11 @@ func TestEndSubscriptions(t *testing.T) {
 		if err := s.EndSubscriptions(context.Background(), userID); err != nil {
 			t.Fatalf("end: %v", err)
 		}
-		if want := "DELETE /subscriptions/sub_new"; !slices.Contains(calls, want) {
-			t.Errorf("calls = %q, want %q among them", calls, want)
+		want := []string{
+			"POST /checkout/sessions/cs_open/expire", "POST /invoices/in_sub_new/void", "DELETE /subscriptions/sub_new",
+		}
+		if !slices.Equal(calls, want) {
+			t.Errorf("calls = %q, want %q", calls, want)
 		}
 	})
 
