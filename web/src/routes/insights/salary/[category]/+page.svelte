@@ -17,7 +17,6 @@
   // is how "· freehire" ended up inside the <h1>.
   const heading = $derived(`${data.label} Salaries`);
   const title = $derived(`${heading} · freehire`);
-  const updated = $derived(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   const jsonLd = $derived(
     jsonLdScript([
       datasetJsonLd(`${data.label} salaries`, data.intro, canonical, origin),
@@ -30,11 +29,7 @@
   );
 </script>
 
-<Seo {title} description={data.intro} {canonical} />
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD from jsonLdScript, which escapes `<` -->
-  {@html jsonLd}
-</svelte:head>
+<Seo {title} description={data.intro} {canonical} {jsonLd} />
 
 <InsightsPageShell
   category={data.category}
@@ -42,7 +37,6 @@
   kind="salary"
   {heading}
   intro={data.intro}
-  {updated}
   covered={data.covered}
 >
   <SalaryHistoryChart rows={data.history} currentMonth={data.currentMonth} />

@@ -165,14 +165,6 @@ export function profileApi({ call, request, requestData }: Http) {
     return requestData<SurveyAnswers>('/api/v1/me/survey');
   }
 
-  /** Partially update the user's survey answers: a field the patch omits keeps whatever was
-   *  already stored, and there is no way to clear one back to unstated. A value outside its
-   *  vocabulary, a note alongside a challenge other than `other`, a malformed currency, or a
-   *  non-positive income is a 400 naming the offending field. */
-  async function updateSurvey(patch: Partial<SurveyAnswers>): Promise<SurveyAnswers> {
-    return requestData<SurveyAnswers>('/api/v1/me/survey', jsonBody('PUT', patch));
-  }
-
   /** Record that this account has been through the onboarding flow, so the layout stops
    *  routing it there. Idempotent — a second call keeps the original timestamp. */
   async function completeOnboarding(): Promise<void> {
@@ -349,7 +341,6 @@ export function profileApi({ call, request, requestData }: Http) {
     getScreeningAnswers,
     updateScreeningAnswers,
     getSurvey,
-    updateSurvey,
     completeOnboarding,
     getTalentNetwork,
     setTalentNetworkVisibility,

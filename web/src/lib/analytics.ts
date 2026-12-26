@@ -4,8 +4,8 @@
 // without PUBLIC_POSTHOG_KEY PostHog stays inert. Both trackers start only
 // through initTrackers, which the caller gates on cookie consent.
 //
-// Only the pure/guarded surface (isPrivateRoute, track no-op, isFeatureEnabled
-// fallback) is unit-tested; the SDK side effects (identify/reset/replay, gtag) are
+// Only the pure/guarded surface (isPrivateRoute, track no-op)
+// is unit-tested; the SDK side effects (identify/reset/replay, gtag) are
 // exercised via visual verification, per the frontend testing convention.
 //
 // The PostHog SDK (~40KB gzip) is dynamically imported inside initPostHog, so it
@@ -435,12 +435,4 @@ export function syncReplayForRoute(path: string): void {
 /** Capture a pageview for the current SPA route. */
 export function capturePageview(): void {
   withPostHog((sdk) => sdk.capture('$pageview'));
-}
-
-/** Generic feature-flag reader: the flag's value when loaded, else the fallback.
- *  Wiring a concrete product default to a flag is left to the caller. */
-export function isFeatureEnabled(flag: string, fallback: boolean): boolean {
-  if (!ph) return fallback;
-  const value = ph.isFeatureEnabled(flag);
-  return value === undefined ? fallback : value;
 }

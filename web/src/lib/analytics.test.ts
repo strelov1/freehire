@@ -7,7 +7,6 @@ import {
   isHandoffReferrer,
   isPrivateRoute,
   track,
-  isFeatureEnabled,
   redactBookingToken,
 } from './analytics';
 
@@ -43,13 +42,6 @@ describe('isPrivateRoute', () => {
 describe('track (uninitialized)', () => {
   it('is a safe no-op when PostHog is not initialized', () => {
     expect(() => track('job_apply', { slug: 'x', source: 'greenhouse' })).not.toThrow();
-  });
-});
-
-describe('isFeatureEnabled (uninitialized)', () => {
-  it('returns the caller-supplied fallback when PostHog is inert', () => {
-    expect(isFeatureEnabled('some-flag', true)).toBe(true);
-    expect(isFeatureEnabled('other-flag', false)).toBe(false);
   });
 });
 

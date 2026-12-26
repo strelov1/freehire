@@ -132,12 +132,8 @@ function parseOrNull(body: string): unknown {
 }
 
 function serverReason(body: string): string {
-  try {
-    const { error } = JSON.parse(body) as { error?: unknown };
-    return typeof error === 'string' ? error.trim() : '';
-  } catch {
-    return '';
-  }
+  const error = (parseOrNull(body) as { error?: unknown } | null)?.error;
+  return typeof error === 'string' ? error.trim() : '';
 }
 
 /** Reads the body once: as the payload when the call succeeded, as the reason when it did not.
@@ -408,18 +404,11 @@ export async function findJob(url: string, token: string): Promise<FoundJob> {
   return { slug: parsed.data?.public_slug ?? null, atsBoard: parsed.meta?.ats_board === true };
 }
 
-/** A tailored CV as `GET /me/cvs` lists it — mirrors internal/api/handler's
+/** A tailored CV as `GET /me/cvs` lists it — a subset of internal/api/handler's
  *  cvTailoredResponse. That endpoint only ever lists tailored copies, never the base CV. */
 export interface TailoredCV {
   id: string;
-  title: string;
-  template_id: string;
-  created_at: string;
-  updated_at: string;
   job_slug: string;
-  job_title: string;
-  job_company: string;
-  agent_session_id: string;
 }
 
 /**

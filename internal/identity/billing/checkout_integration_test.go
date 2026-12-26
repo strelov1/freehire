@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // checkoutRouter dispatches the provider stub paths CheckoutURL can reach, recording which
@@ -114,7 +116,7 @@ func TestCheckoutBindsCustomerBeforeFailedFirstPurchase(t *testing.T) {
 		}
 	})
 	ctx := context.Background()
-	id := insertUser(t, pool, "first-attempt@example.com")
+	id := testdb.User(t, pool, "first-attempt@example.com")
 	if _, _, err := s.CheckoutURL(ctx, id, proPrice, Discount{}, nil); err == nil {
 		t.Fatal("expected the first checkout to fail")
 	}
@@ -156,7 +158,7 @@ func TestCheckoutURLUpdatesAnExistingSubscriptionInPlace(t *testing.T) {
 	s, pool := newTieredService(t, router.handler())
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "upgrader-inplace@example.com")
+	userID := testdb.User(t, pool, "upgrader-inplace@example.com")
 	bindCustomer(t, pool, userID, "cus_inplace")
 
 	// A discount is offered but must never be applied to an in-place update — design.md's
@@ -208,7 +210,7 @@ func TestCheckoutURLOpensACheckoutSessionForAKnownCustomerWithNoSubscription(t *
 	s, pool := newTieredService(t, router.handler())
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "lapsed@example.com")
+	userID := testdb.User(t, pool, "lapsed@example.com")
 	bindCustomer(t, pool, userID, "cus_lapsed")
 
 	offered := Discount{PercentOff: 20, Label: "invite", Key: "k2"}
@@ -282,7 +284,7 @@ func TestCheckoutURLRefusesToGuessOnAnAmbiguousSubscription(t *testing.T) {
 	s, pool := newTieredService(t, router.handler())
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "ambiguous@example.com")
+	userID := testdb.User(t, pool, "ambiguous@example.com")
 	bindCustomer(t, pool, userID, "cus_ambiguous")
 
 	if _, _, err := s.CheckoutURL(ctx, userID, "price_pro_annual", Discount{}, nil); err == nil {
@@ -311,7 +313,7 @@ func TestCheckoutURLAppliesNoDiscountToTheAPIProduct(t *testing.T) {
 	s.cfg.APIPrices = []string{apiPrice}
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "api-with-promo@example.com")
+	userID := testdb.User(t, pool, "api-with-promo@example.com")
 	bindCustomer(t, pool, userID, "cus_api_promo")
 
 	url, applied, err := s.CheckoutURL(ctx, userID, apiPrice, Discount{PercentOff: 90, Label: "promo", Key: "k9"}, nil)
@@ -340,7 +342,7 @@ func TestCheckoutURLAppliesNoDiscountToTheAPIProduct(t *testing.T) {
 func TestCheckoutURLReplacesACouponADeclinedAttemptSpent(t *testing.T) {
 	router := &checkoutRouter{spent: map[string]bool{"co_test1": true}}
 	s, pool := newTieredService(t, router.handler())
-	userID := insertUser(t, pool, "declined-once@example.com")
+	userID := testdb.User(t, pool, "declined-once@example.com")
 
 	offer := Discount{PercentOff: 90, Label: "promo", Key: "promo_k"}
 	_, applied, err := s.CheckoutURL(context.Background(), userID, "", offer, nil)
@@ -363,7 +365,7 @@ func TestCheckoutURLReplacesACouponADeclinedAttemptSpent(t *testing.T) {
 func TestCheckoutURLSharesOneReplacementAcrossCheckouts(t *testing.T) {
 	router := &checkoutRouter{spent: map[string]bool{"co_test1": true}}
 	s, pool := newTieredService(t, router.handler())
-	userID := insertUser(t, pool, "two-tabs@example.com")
+	userID := testdb.User(t, pool, "two-tabs@example.com")
 	offer := Discount{PercentOff: 90, Label: "promo", Key: "promo_t"}
 
 	var forms []string
@@ -388,7 +390,7 @@ func TestCheckoutURLSharesOneReplacementAcrossCheckouts(t *testing.T) {
 func TestCheckoutURLWalksPastASpentReplacement(t *testing.T) {
 	router := &checkoutRouter{spent: map[string]bool{"co_test1": true, "co_test2": true}}
 	s, pool := newTieredService(t, router.handler())
-	userID := insertUser(t, pool, "declined-twice@example.com")
+	userID := testdb.User(t, pool, "declined-twice@example.com")
 
 	if _, _, err := s.CheckoutURL(context.Background(), userID, "", Discount{PercentOff: 90, Label: "promo", Key: "promo_w"}, nil); err != nil {
 		t.Fatalf("CheckoutURL: %v", err)

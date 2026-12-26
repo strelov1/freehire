@@ -47,17 +47,6 @@ export const FEED_WINDOW = 2000;
  *  404 rather than a clamped duplicate — see pageWithinWindow. */
 export const MAX_PAGE = FEED_WINDOW / PAGE_SIZE;
 
-/** Whether one more page can be fetched after `loaded` rows starting at `offset`.
- *
- *  Infinite scroll otherwise runs off the end of the window and surfaces the end of
- *  the reachable results as "Couldn't load more" — an error message for what is
- *  simply the end. `hasMore` can't answer this on its own: the search reports
- *  hundreds of thousands of matches, of which only the first FEED_WINDOW are
- *  retrievable here. */
-export function canFetchMore(offset: number, loaded: number): boolean {
-  return offset + loaded + PAGE_SIZE <= FEED_WINDOW;
-}
-
 /** The `?page=N` a URL asks for: 1 for anything absent or malformed.
  *  Crawlers follow whatever they find and URLs get hand-edited, so every bad value
  *  has to mean page 1 rather than a negative offset or a 400.

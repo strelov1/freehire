@@ -18,7 +18,7 @@ import { rethrowUpstream } from './upstream.js';
  *  cookies, so the session cookie is forwarded explicitly when provided. Public
  *  reads can omit it. */
 export function serverApi(fetchImpl: typeof fetch, cookie?: string | null) {
-  const api = createApi(fetchImpl, API_INTERNAL_URL ?? '', cookie ? { cookie } : {}, timeoutMs());
+  const api = createApi(fetchImpl, API_INTERNAL_URL ?? '', cookie ? { cookie } : {}, ssrTimeoutMs());
   // Facet counts are public and identical for every visitor, so renders share them for a
   // while instead of each asking the API (see facetCache). `facetCountsDaily` holds them
   // for a day, for the expensive, slow-moving skills distribution only.
@@ -51,10 +51,6 @@ const DEFAULT_TIMEOUT_MS = 10_000;
  *  OJCP manifest proxy, which forwards one raw JSON document rather than calling a typed
  *  endpoint. Exported so there is one figure rather than two that drift. */
 export function ssrTimeoutMs(): number {
-  return timeoutMs();
-}
-
-function timeoutMs(): number {
   const configured = Number(SSR_API_TIMEOUT_MS);
   return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_TIMEOUT_MS;
 }

@@ -1,24 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLocale, isTranslatedLocale, LOCALE_COOKIE, SUPPORTED_LOCALES, TRANSLATED_LOCALES } from './locale';
-
-describe('isLocale', () => {
-  it('accepts every supported locale', () => {
-    for (const locale of SUPPORTED_LOCALES) expect(isLocale(locale)).toBe(true);
-  });
-
-  it('rejects an unsupported code', () => {
-    expect(isLocale('xx')).toBe(false);
-    // Case-sensitive: `users.language` stores the lowercase form, and accepting
-    // 'EN' here would admit a value the backend's CHECK constraint would not.
-    expect(isLocale('EN')).toBe(false);
-  });
-
-  it('rejects null, undefined, and the empty string', () => {
-    expect(isLocale(null)).toBe(false);
-    expect(isLocale(undefined)).toBe(false);
-    expect(isLocale('')).toBe(false);
-  });
-});
+import { isTranslatedLocale, LOCALE_COOKIE, SUPPORTED_LOCALES, TRANSLATED_LOCALES } from './locale';
 
 describe('LOCALE_COOKIE', () => {
   it('is a stable, distinct cookie name', () => {
@@ -53,7 +34,7 @@ describe('the two locale lists', () => {
   it('keeps every translated locale within the supported set', () => {
     // A locale here that `users.language` does not accept could never be
     // resolved, and would look like a translation that simply never renders.
-    const unsupported = TRANSLATED_LOCALES.filter((l) => !isLocale(l));
+    const unsupported = TRANSLATED_LOCALES.filter((l) => !SUPPORTED_LOCALES.includes(l));
     expect(unsupported, 'translated locales missing from SUPPORTED_LOCALES').toEqual([]);
   });
 

@@ -4,7 +4,7 @@
   import { page } from '$app/state';
   import { api, ApiError } from '#lib/api.js';
   import { isAuthenticated } from '#lib/auth.svelte.js';
-  import { markEmployerAccount } from '#lib/employerAccount.svelte.js';
+  import { employerAccount } from '#lib/employerAccount.svelte.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { format, t } from '#lib/i18n/t.js';
   import { messages } from './EmployerView.messages';
@@ -79,7 +79,7 @@
         claimTarget ? { slug: claimTarget.slug } : { name: companyName.trim() },
         workEmail.trim(),
       );
-      markEmployerAccount();
+      employerAccount.markAccount();
     } catch (err) {
       claimError = err instanceof ApiError ? err.message : s.loadError;
     } finally {

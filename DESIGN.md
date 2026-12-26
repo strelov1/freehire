@@ -287,7 +287,7 @@ Mobile Safari zooms into any focused field under 16px.
 
 ## Layout
 
-A 4px spacing scale (`--spacing-1` … `--spacing-24`): 4px icon gaps, 8–12px compact padding,
+A 4px spacing scale, Tailwind's default: 4px icon gaps, 8–12px compact padding,
 16px base padding inside cards and inputs, 24px between sections, 32px between stacked cards,
 48px between page sections, 96px for hero spacing. Mobile-first with Tailwind's breakpoints;
 the main responsive switch is at `sm`. Scrolling strips (tab bars, board columns) scroll
@@ -353,11 +353,11 @@ App code imports every primitive from `#lib/ui`, never from `freehire-design-sys
 ### Navigation
 - **TabStrip:** a row of 14px medium labels over a hairline; the active tab gets a 2px brand
   underline and `foreground` text, inactive tabs are `muted-foreground`. Scrolls horizontally on
-  narrow screens. **Breadcrumbs** and **Pager** cover hierarchy and paging.
+  narrow screens. **Breadcrumbs** cover hierarchy.
 
 ### Dialogs
 - **Dialog** is a centred modal: `title` and `description` form the header, children the body,
-  the action row is the last child. `ConfirmDialog` and `NoticeDialog` cover the common cases.
+  the action row is the last child. `ConfirmDialog` covers the common case.
 - There is no Sheet primitive yet: the job drawer, filter modal and cookie banner are hand-built.
 
 ### Icons

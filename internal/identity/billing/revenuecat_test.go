@@ -12,20 +12,11 @@ func rcBody(entitlements string) []byte {
 	return []byte(`{"subscriber":{"entitlements":{` + entitlements + `}}}`)
 }
 
-func mustTime(t *testing.T, s string) time.Time {
-	t.Helper()
-	at, err := time.Parse(time.RFC3339, s)
-	if err != nil {
-		t.Fatalf("parse %q: %v", s, err)
-	}
-	return at
-}
-
 // TestRevenueCatReach is the whole entitlement rule, driven from the wire shape rather than
 // from a struct we built: what the provider sends is what decides a plan, so that is what the
 // table holds.
 func TestRevenueCatReach(t *testing.T) {
-	now := mustTime(t, "2026-09-04T12:00:00Z")
+	now := at(t, "2026-09-04T12:00:00Z")
 
 	cases := []struct {
 		name    string
@@ -36,26 +27,26 @@ func TestRevenueCatReach(t *testing.T) {
 		{
 			name: "an active entitlement reaches its expiry",
 			body: rcBody(`"pro":{"expires_date":"2026-10-04T12:00:00Z"}`),
-			want: mustTime(t, "2026-10-04T12:00:00Z"),
+			want: at(t, "2026-10-04T12:00:00Z"),
 		},
 		{
 			// The same reasoning that puts Stripe's past_due among the entitling statuses: a
 			// card being retried has not stopped paying.
 			name: "a grace period extends the reach",
 			body: rcBody(`"pro":{"expires_date":"2026-09-03T12:00:00Z","grace_period_expires_date":"2026-09-20T12:00:00Z"}`),
-			want: mustTime(t, "2026-09-20T12:00:00Z"),
+			want: at(t, "2026-09-20T12:00:00Z"),
 		},
 		{
 			name: "a grace period shorter than the expiry does not shorten it",
 			body: rcBody(`"pro":{"expires_date":"2026-10-04T12:00:00Z","grace_period_expires_date":"2026-09-05T12:00:00Z"}`),
-			want: mustTime(t, "2026-10-04T12:00:00Z"),
+			want: at(t, "2026-10-04T12:00:00Z"),
 		},
 		{
 			// Cancelled but paid for. The date is in the future and that is all that matters:
 			// cancelling says "do not renew", not "refund me".
 			name: "a cancelled subscription still reaches the end of what was paid for",
 			body: rcBody(`"pro":{"expires_date":"2026-09-20T12:00:00Z","unsubscribe_detected_at":"2026-09-04T09:00:00Z"}`),
-			want: mustTime(t, "2026-09-20T12:00:00Z"),
+			want: at(t, "2026-09-20T12:00:00Z"),
 		},
 		{
 			// A past date is returned rather than zeroed. Whether the plan is over is
@@ -63,7 +54,7 @@ func TestRevenueCatReach(t *testing.T) {
 			// only record of when the subscription ended.
 			name: "an expired entitlement returns the date it ended",
 			body: rcBody(`"pro":{"expires_date":"2026-08-04T12:00:00Z"}`),
-			want: mustTime(t, "2026-08-04T12:00:00Z"),
+			want: at(t, "2026-08-04T12:00:00Z"),
 		},
 		{
 			name: "no entitlements at all confer nothing",
@@ -107,7 +98,7 @@ func TestRevenueCatReach(t *testing.T) {
 			// A grace period alone is still a readable reach.
 			name: "a grace period without an expiry still confers",
 			body: rcBody(`"pro":{"grace_period_expires_date":"2026-09-20T12:00:00Z"}`),
-			want: mustTime(t, "2026-09-20T12:00:00Z"),
+			want: at(t, "2026-09-20T12:00:00Z"),
 		},
 	}
 

@@ -68,7 +68,6 @@
 <FilterModalShell
   {open}
   {onClose}
-  title="All filters"
   {rail}
   {sections}
   {staged}

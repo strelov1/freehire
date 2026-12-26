@@ -196,6 +196,84 @@
   mask-image: radial-gradient(ellipse 90% 75% at 50% 0%, #000 18%, transparent 80%);
 }
 
+/* One orchestrated page-load: each .reveal rises in, staggered by its --d. */
+.reveal {
+  opacity: 0;
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Shimmer over the spinner verb. background-clip masks the text shape onto
+   a moving gradient — no JS, no repaints beyond the GPU-composited layer. */
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-muted-foreground) 0%,
+    var(--color-muted-foreground) 35%,
+    var(--color-foreground) 50%,
+    var(--color-muted-foreground) 65%,
+    var(--color-muted-foreground) 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer-pan 2.4s linear infinite;
+}
+@keyframes shimmer-pan {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.star-glow {
+  color: var(--color-foreground);
+  animation: star-pulse 1.8s ease-in-out infinite;
+}
+@keyframes star-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-glow {
+    animation: none;
+    opacity: 1;
+  }
+  .shimmer {
+    animation: none;
+    background: none;
+    color: var(--color-foreground);
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
 /* CLI promo strip: hidden before first paint for a visitor who closed it this session.
    The banner is server-rendered on purpose — it lives in the document flow, so
    mounting it after hydration would shove the page down under someone mid-read. The

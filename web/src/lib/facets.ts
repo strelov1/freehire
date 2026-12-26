@@ -11,7 +11,7 @@ export { WORK_MODE_OPTIONS, REGION_OPTIONS, countryLabel } from './locationOptio
 // option values, and labels.ts is the single source of their display text. A new
 // backend value appears automatically here, title-cased, unless labels.ts overrides
 // it — except for categories, whose map is exhaustive and fails its test until the
-// new value is named. REGION and CURRENCY are curated subsets not driven by
+// new value is named. REGION_OPTIONS and CURRENCY_OPTIONS are curated subsets not driven by
 // generated arrays — leave those alone. Job language is a dynamic facet: its
 // options come from the live distribution (any detected language), labelled via
 // languageLabel.
@@ -94,7 +94,7 @@ export interface FacetSelection {
 /** The narrow store contract FacetSection drives — the subset of FilterStore's
  *  surface a facet control touches. Both the job FilterStore and the company
  *  filter store satisfy it, so the same section/control components render either.
- *  (cycle/toggleSign move a value between include and exclude; the company registry
+ *  (cycle moves a value between include and exclude; the company registry
  *  has no excludable facets, so pick/add/remove only ever land values in include.) */
 export interface FacetStore {
   facet(param: string): FacetSelection;
@@ -102,8 +102,6 @@ export interface FacetStore {
   cycle(param: string, v: string): void;
   /** Select dropdown: add a value to include, or clear it if already selected. */
   pick(param: string, v: string): void;
-  /** Per-chip toggle: flip a value between include and exclude. */
-  toggleSign(param: string, v: string): void;
   add(param: string, raw: string): void;
   remove(param: string, v: string): void;
   clearFacet(param: string): void;
@@ -176,13 +174,6 @@ export function options(values: readonly string[], labels: Record<string, string
   return values.map((value) => ({ value, label: labels[value] ?? titleCase(value) }));
 }
 
-// The backend's `regions` reach vocabulary (vocab.RegionValues): one consistent
-// macro level (continents/macro-regions, plus `global` and the distinct `uk`).
-// Country-level filtering lives in the Countries facet, so the US sits under
-// `north_america` and Russia under `cis`. Built from the shared REGION_LABELS
-// whose insertion order is the curated display order.
-const REGION = REGION_OPTIONS;
-
 // Reserved `regions` value selecting jobs with no resolved geography (an empty
 // regions array) — the "region not specified" bucket — rather than a real region
 // code. The backend maps it to Meilisearch's IS EMPTY (see search.RegionUnspecified),
@@ -191,17 +182,22 @@ const REGION = REGION_OPTIONS;
 // overlap, which has no empty-set sentinel).
 export const REGION_UNSPECIFIED = 'none';
 
-// Job region options: the macro-regions plus the "Not specified" sentinel chip,
-// appended last so it reads after the real regions.
-const JOB_REGION: FacetOption[] = [...REGION, { value: REGION_UNSPECIFIED, label: 'Not specified' }];
+// Job region options: the backend's `regions` reach vocabulary (vocab.RegionValues),
+// one consistent macro level (continents/macro-regions, plus `global` and the distinct
+// `uk`), then the "Not specified" sentinel chip. Country-level filtering lives in the
+// Countries facet, so the US sits under `north_america` and Russia under `cis`.
+const JOB_REGION: FacetOption[] = [...REGION_OPTIONS, { value: REGION_UNSPECIFIED, label: 'Not specified' }];
 
-const WORK_MODE = WORK_MODE_OPTIONS;
-const SENIORITY: FacetOption[] = options(SENIORITY_VALUES, SENIORITY_LABELS);
+// Seniority and employment-type options are exported for the submit form so a submitter's
+// choice aligns with the filter panel's vocabulary/order instead of duplicating it.
+export const SENIORITY_OPTIONS: FacetOption[] = options(SENIORITY_VALUES, SENIORITY_LABELS);
 export const COMPANY_TYPE: FacetOption[] = options(COMPANY_TYPE_VALUES, COMPANY_TYPE_LABELS);
-const EMPLOYMENT: FacetOption[] = options(EMPLOYMENT_TYPE_VALUES, EMPLOYMENT_LABELS);
+export const EMPLOYMENT_TYPE_OPTIONS: FacetOption[] = options(EMPLOYMENT_TYPE_VALUES, EMPLOYMENT_LABELS);
 const RELOCATION: FacetOption[] = options(RELOCATION_VALUES, RELOCATION_LABELS);
 const ENGLISH: FacetOption[] = options(ENGLISH_LEVEL_VALUES, ENGLISH_LEVEL_LABELS);
-const CATEGORY: FacetOption[] = options(CATEGORY_VALUES, JOB_CATEGORY_LABELS);
+// The category facet options, exported for reuse outside the filter panel (the search
+// profile's specialization picker) so the same labels/order are shared, not duplicated.
+export const CATEGORY_OPTIONS: FacetOption[] = options(CATEGORY_VALUES, JOB_CATEGORY_LABELS);
 
 // IANA timezone REGIONS — the part before the slash. What a recruiter asking "can we
 // overlap for a call" means is a continent, not a city's zone; there are dozens of zones
@@ -210,11 +206,7 @@ const CATEGORY: FacetOption[] = options(CATEGORY_VALUES, JOB_CATEGORY_LABELS);
 // the way of the ones they will.
 export const TIMEZONE_REGION: FacetOption[] = TIMEZONE_REGIONS.map((r) => ({ value: r, label: r }));
 
-// The category facet options, exported for reuse outside the filter panel (the search
-// profile's specialization picker) so the same labels/order are shared, not duplicated.
-export const CATEGORY_OPTIONS: FacetOption[] = CATEGORY;
-
-// Six fixed values (internal/aiarchetype) — a static select like CATEGORY/DOMAINS,
+// Six fixed values (internal/aiarchetype) — a static select like CATEGORY_OPTIONS/DOMAINS,
 // not a dynamic (distribution-driven) control like role/skills.
 const AI_ARCHETYPE: FacetOption[] = options(AI_ARCHETYPE_VALUES, AI_ARCHETYPE_LABELS);
 const ROLE_TYPE: FacetOption[] = options(ROLE_TYPE_VALUES, ROLE_TYPE_LABELS);
@@ -240,14 +232,6 @@ const EQUITY: FacetOption[] = [
   ...options(EQUITY_VALUES, EQUITY_LABELS),
   { value: EQUITY_NOT_STATED, label: 'Not stated', uncounted: true },
 ];
-
-// Work-mode and region options, exported for the profile's location preferences editor so
-// it shares the filter panel's vocabulary/order instead of duplicating it.
-
-// Seniority and employment-type options, exported for the submit form so a submitter's
-// choice aligns with the filter panel's vocabulary/order instead of duplicating it.
-export const SENIORITY_OPTIONS: FacetOption[] = SENIORITY;
-export const EMPLOYMENT_TYPE_OPTIONS: FacetOption[] = EMPLOYMENT;
 
 const DOMAINS: FacetOption[] = options(DOMAIN_VALUES, DOMAIN_LABELS);
 
@@ -307,7 +291,7 @@ const PERK_ALIASES: Record<string, readonly string[]> = {
 };
 
 // The job-reality classes (internal/jobreality) — a small closed set, spelled out
-// like CURRENCY (not a generated values array). Offered excludable so the common use
+// like CURRENCY_OPTIONS (not a generated values array). Offered excludable so the common use
 // is "exclude Likely evergreen" to hide probable ghost postings; not hidden by default.
 const REALITY: FacetOption[] = [
   { value: 'fresh', label: 'Fresh' },
@@ -315,16 +299,14 @@ const REALITY: FacetOption[] = [
   { value: 'likely-evergreen', label: 'Likely evergreen' },
 ];
 
-const CURRENCY: FacetOption[] = [
+// The salary currency vocabulary, reused by the submit form so a submitter's choice
+// aligns with the filter's currency facet.
+export const CURRENCY_OPTIONS: FacetOption[] = [
   { value: 'USD', label: 'USD' },
   { value: 'EUR', label: 'EUR' },
   { value: 'GBP', label: 'GBP' },
   { value: 'RUB', label: 'RUB' },
 ];
-
-// The salary currency vocabulary, reused by the submit form so a submitter's choice
-// aligns with the filter's currency facet.
-export const CURRENCY_OPTIONS: FacetOption[] = CURRENCY;
 
 // The company-tag registry as pill options, from the generated registry the
 // /collections hub also renders, so the label/slug pairs cannot drift.
@@ -372,12 +354,12 @@ export const EMPLOYER_CREDENTIALS: FacetOption[] = COLLECTION.filter((o) => o.gr
 export const FACETS: FacetDef[] = [
   { param: 'collections', label: 'Collection', control: 'pills', options: COLLECTION, excludable: false },
   { param: 'regions', label: 'Region', control: 'pills', options: JOB_REGION, excludable: true },
-  { param: 'work_mode', label: 'Work format', control: 'pills', options: WORK_MODE, excludable: true },
+  { param: 'work_mode', label: 'Work format', control: 'pills', options: WORK_MODE_OPTIONS, excludable: true },
   {
     param: 'category',
     label: 'Specialization',
     control: 'select',
-    options: CATEGORY,
+    options: CATEGORY_OPTIONS,
     excludable: true,
     placeholder: 'Search specializations',
     searchAliases: SPECIALIZATION_ALIASES,
@@ -390,7 +372,7 @@ export const FACETS: FacetDef[] = [
     excludable: true,
     placeholder: 'Search AI specializations',
   },
-  { param: 'seniority', label: 'Seniority', control: 'pills', options: SENIORITY, excludable: true },
+  { param: 'seniority', label: 'Seniority', control: 'pills', options: SENIORITY_OPTIONS, excludable: true },
   { param: 'role_type', label: 'Role type', control: 'pills', options: ROLE_TYPE, excludable: true },
   {
     param: 'skills',
@@ -429,7 +411,13 @@ export const FACETS: FacetDef[] = [
     placeholder: 'Search metro areas',
   },
   { param: 'relocation', label: 'Relocation', control: 'pills', options: RELOCATION, excludable: true },
-  { param: 'employment_type', label: 'Employment', control: 'pills', options: EMPLOYMENT, excludable: true },
+  {
+    param: 'employment_type',
+    label: 'Employment',
+    control: 'pills',
+    options: EMPLOYMENT_TYPE_OPTIONS,
+    excludable: true,
+  },
   // Excludable: both values are statements, so "hide Inside IR35" keeps the postings that
   // do not say — unlike perks, where an exclusion would hide jobs that never mentioned one.
   { param: 'engagement', label: 'Contract terms', control: 'pills', options: ENGAGEMENT, excludable: true },
@@ -443,7 +431,7 @@ export const FACETS: FacetDef[] = [
     placeholder: 'Search languages',
   },
   { param: 'reality', label: 'Posting reality', control: 'pills', options: REALITY, excludable: true },
-  { param: 'salary_currency', label: 'Currency', control: 'pills', options: CURRENCY, excludable: true },
+  { param: 'salary_currency', label: 'Currency', control: 'pills', options: CURRENCY_OPTIONS, excludable: true },
   // Include-only: a posting without a perk is one whose description does not MENTION it,
   // so "exclude 401(k) matching" would hide jobs that may well offer it.
   {

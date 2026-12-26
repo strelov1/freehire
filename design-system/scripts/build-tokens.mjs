@@ -20,16 +20,7 @@ StyleDictionary.registerTransform({
 
 StyleDictionary.registerTransformGroup({
   name: 'css-with-shadow',
-  transforms: [
-    'attribute/cti',
-    'name/kebab',
-    'time/seconds',
-    'size/rem',
-    'color/css',
-    'fontFamily/css',
-    'cubicBezier/css',
-    'shadow/css',
-  ],
+  transforms: ['attribute/cti', 'name/kebab', 'time/seconds', 'size/rem', 'color/css', 'fontFamily/css', 'shadow/css'],
 });
 
 // Two SD instances — one per theme — because platform-level `source` doesn't
@@ -38,11 +29,9 @@ StyleDictionary.registerTransformGroup({
 // Light carries every family; it lands on `:root` and is the whole scale.
 const lightSources = [
   './tokens/color.tokens.json',
-  './tokens/spacing.tokens.json',
   './tokens/typography.tokens.json',
   './tokens/radius.tokens.json',
   './tokens/shadow.tokens.json',
-  './tokens/motion.tokens.json',
   './tokens/z-index.tokens.json',
 ];
 

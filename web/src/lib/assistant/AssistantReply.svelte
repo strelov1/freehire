@@ -97,60 +97,6 @@
 {/if}
 
 <style>
-  /* Shimmer over the spinner verb. background-clip masks the text shape onto
-     a moving gradient — no JS, no repaints beyond the GPU-composited layer. */
-  .shimmer {
-    background: linear-gradient(
-      90deg,
-      var(--color-muted-foreground) 0%,
-      var(--color-muted-foreground) 35%,
-      var(--color-foreground) 50%,
-      var(--color-muted-foreground) 65%,
-      var(--color-muted-foreground) 100%
-    );
-    background-size: 200% 100%;
-    background-clip: text;
-    -webkit-background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
-    animation: shimmer-pan 2.4s linear infinite;
-  }
-  @keyframes shimmer-pan {
-    0% {
-      background-position: 200% 0;
-    }
-    100% {
-      background-position: -200% 0;
-    }
-  }
-
-  .star-glow {
-    color: var(--color-foreground);
-    animation: star-pulse 1.8s ease-in-out infinite;
-  }
-  @keyframes star-pulse {
-    0%,
-    100% {
-      opacity: 0.7;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .star-glow {
-      animation: none;
-      opacity: 1;
-    }
-    .shimmer {
-      animation: none;
-      background: none;
-      color: var(--color-foreground);
-      -webkit-text-fill-color: currentColor;
-    }
-  }
-
   /* Markdown rendering — scoped, applied with :global to reach @html output. */
   .md :global(*:first-child) {
     margin-top: 0;

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // heldSubscription is one subscription as the provider lists it, on proPrice.
@@ -49,7 +50,7 @@ func TestCancellingAnUnpaidRenewalEndsThePlanNow(t *testing.T) {
 	periodEnd := time.Now().Add(4 * 24 * time.Hour)
 	s, pool := newService(t, changesTo(&calls, heldSubscription("sub_1", "past_due", "open", periodEnd, periodEnd)))
 	ctx := context.Background()
-	userID := insertUser(t, pool, "cancelled-unpaid@example.com")
+	userID := testdb.User(t, pool, "cancelled-unpaid@example.com")
 
 	ev := event("evt_cancelled", "cus_1", fmt.Sprint(userID))
 	rowID, _, err := s.Record(ctx, ev)
@@ -85,7 +86,7 @@ func TestEndSubscriptions(t *testing.T) {
 			heldSubscription("sub_api", "past_due", "open", time.Time{}, periodEnd),
 			heldSubscription("sub_old", "canceled", "open", time.Time{}, periodEnd),
 		))
-		userID := insertUser(t, pool, "leaving@example.com")
+		userID := testdb.User(t, pool, "leaving@example.com")
 		bound(t, s, userID)
 
 		if err := s.EndSubscriptions(context.Background(), userID); err != nil {
@@ -114,7 +115,7 @@ func TestEndSubscriptions(t *testing.T) {
 			}
 			changesTo(&calls, held...)(w, r)
 		})
-		userID := insertUser(t, pool, "leaving@example.com")
+		userID := testdb.User(t, pool, "leaving@example.com")
 		bound(t, s, userID)
 
 		if err := s.EndSubscriptions(context.Background(), userID); err != nil {
@@ -136,7 +137,7 @@ func TestEndSubscriptions(t *testing.T) {
 			}
 			changesTo(&calls, heldSubscription("sub_api", "past_due", "open", time.Time{}, periodEnd))(w, r)
 		})
-		userID := insertUser(t, pool, "leaving@example.com")
+		userID := testdb.User(t, pool, "leaving@example.com")
 		bound(t, s, userID)
 
 		if err := s.EndSubscriptions(context.Background(), userID); err == nil {
@@ -150,14 +151,14 @@ func TestEndSubscriptions(t *testing.T) {
 
 	t.Run("an account that never paid asks the provider nothing", func(t *testing.T) {
 		s, pool := newService(t, func(http.ResponseWriter, *http.Request) { t.Error("the provider was asked") })
-		if err := s.EndSubscriptions(context.Background(), insertUser(t, pool, "free@example.com")); err != nil {
+		if err := s.EndSubscriptions(context.Background(), testdb.User(t, pool, "free@example.com")); err != nil {
 			t.Fatalf("end: %v", err)
 		}
 	})
 
 	t.Run("without billing only a paying account is held back", func(t *testing.T) {
 		s, pool := newService(t, nil)
-		paying, free := insertUser(t, pool, "leaving@example.com"), insertUser(t, pool, "free@example.com")
+		paying, free := testdb.User(t, pool, "leaving@example.com"), testdb.User(t, pool, "free@example.com")
 		bound(t, s, paying)
 		off := New(Config{}, db.New(pool))
 		if err := off.EndSubscriptions(context.Background(), paying); !errors.Is(err, ErrDisabled) {
@@ -182,7 +183,7 @@ func TestEndSubscriptions(t *testing.T) {
 				w.WriteHeader(tc.status)
 				_, _ = w.Write([]byte(tc.body))
 			})
-			userID := insertUser(t, pool, "leaving@example.com")
+			userID := testdb.User(t, pool, "leaving@example.com")
 			bound(t, s, userID)
 			if err := s.EndSubscriptions(context.Background(), userID); (err != nil) != tc.wantErr {
 				t.Errorf("err = %v, want an error: %v", err, tc.wantErr)
@@ -197,7 +198,7 @@ func TestEndSubscriptions(t *testing.T) {
 func TestAnEventOfADeletedAccountIsRecorded(t *testing.T) {
 	s, pool := newService(t, nil)
 	ctx := context.Background()
-	userID := insertUser(t, pool, "deleted@example.com")
+	userID := testdb.User(t, pool, "deleted@example.com")
 	if _, err := pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID); err != nil {
 		t.Fatalf("delete the account: %v", err)
 	}

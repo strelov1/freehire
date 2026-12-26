@@ -24,6 +24,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -66,13 +67,8 @@ func TestStoreSyncNamesOnlyItsCaller(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var caller, victim int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('store-caller@example.test') RETURNING id`).Scan(&caller); err != nil {
-		t.Fatalf("seed caller: %v", err)
-	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('store-victim@example.test') RETURNING id`).Scan(&victim); err != nil {
-		t.Fatalf("seed victim: %v", err)
-	}
+	caller := testdb.User(t, pool, "store-caller@example.test")
+	victim := testdb.User(t, pool, "store-victim@example.test")
 
 	// NEITHER account is seeded with a store footprint, and that is the point rather than an
 	// omission. A first-time buyer has none — that is what "first" means — so seeding one
@@ -213,10 +209,7 @@ func TestPlanNamesWhereProCameFrom(t *testing.T) {
 
 	seed := func(t *testing.T, email, columns string) int64 {
 		t.Helper()
-		var id int64
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-			t.Fatalf("seed %s: %v", email, err)
-		}
+		id := testdb.User(t, pool, email)
 		if columns != "" {
 			if _, err := pool.Exec(ctx, `UPDATE users SET `+columns+` WHERE id = $1`, id); err != nil {
 				t.Fatalf("seed columns for %s: %v", email, err)
@@ -271,10 +264,7 @@ func TestStoreWebhookRecordsAndApplies(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('store-hook@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "store-hook@example.test")
 
 	until := time.Now().UTC().Add(45 * 24 * time.Hour).Truncate(time.Second)
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -333,10 +323,7 @@ func TestStoreSyncServesAFirstPurchase(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var buyer int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('first-buy@example.test') RETURNING id`).Scan(&buyer); err != nil {
-		t.Fatalf("seed buyer: %v", err)
-	}
+	buyer := testdb.User(t, pool, "first-buy@example.test")
 
 	until := time.Now().UTC().Add(30 * 24 * time.Hour).Truncate(time.Second)
 	var asked atomic.Int64

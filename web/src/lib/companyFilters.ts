@@ -100,7 +100,6 @@ export class CompanyFilterStore implements FacetStore {
 
   // The companies endpoint has no exclude/AND-OR modes and no company facet opts
   // into them, so these are inert — present only to satisfy the FacetStore contract.
-  toggleSign() {}
   setMatchAll() {}
 
   clear() {

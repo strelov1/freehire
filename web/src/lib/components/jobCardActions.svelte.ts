@@ -2,7 +2,7 @@ import { api } from '#lib/api.js';
 import { isUnauthorized } from '#lib/api-core.js';
 import { currentUser, isAuthenticated } from '#lib/auth.svelte.js';
 import { hideJob } from '#lib/dismissedJobs.svelte.js';
-import { ensureSavedLoaded, isSaved, markSaved, markUnsaved } from '#lib/savedJobs.svelte.js';
+import { savedJobs } from '#lib/savedJobs.svelte.js';
 import { promptSignIn } from '#lib/signin.js';
 
 /**
@@ -39,17 +39,17 @@ export class JobCardActions {
     this.saving = true;
     const slug = this.slug();
     const userID = currentUser()?.id;
-    let wasSaved = isSaved(slug);
+    let wasSaved = savedJobs.has(slug);
     let changed = false;
     try {
       // Read the final set before changing it: a late initial load must never undo
       // the user's toggle, and a handoff to another account cancels this action.
-      await ensureSavedLoaded();
+      await savedJobs.ensureLoaded();
       if (currentUser()?.id !== userID) return;
-      wasSaved = isSaved(slug);
+      wasSaved = savedJobs.has(slug);
       this.justSaved = false;
-      if (wasSaved) markUnsaved(slug);
-      else markSaved(slug);
+      if (wasSaved) savedJobs.unmark(slug);
+      else savedJobs.mark(slug);
       changed = true;
       if (wasSaved) {
         await this.unsave()(slug);
@@ -60,8 +60,8 @@ export class JobCardActions {
     } catch (e) {
       if (currentUser()?.id !== userID) return;
       if (changed) {
-        if (wasSaved) markSaved(slug);
-        else markUnsaved(slug);
+        if (wasSaved) savedJobs.mark(slug);
+        else savedJobs.unmark(slug);
       }
       if (isUnauthorized(e)) this.onUnauthorized()?.();
     } finally {

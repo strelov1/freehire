@@ -221,7 +221,7 @@
 <div class="jobs-api">
   <!-- Hero: the pitch on the left, a live request on the right. The reader this page is for
        decides by the payload, so trying it is the first thing on offer. -->
-  <section class="grid-bg relative -mx-4 px-4 pb-14 pt-12 sm:pt-16">
+  <section class="dot-grid relative -mx-4 px-4 pb-14 pt-12 sm:pt-16">
     <div class="grid items-center gap-12 lg:grid-cols-2">
       <div>
         <h1 class="text-balance text-4xl font-semibold leading-none tracking-tighter sm:text-6xl">
@@ -506,7 +506,7 @@
   </section>
 
   <section class="py-14 sm:py-16">
-    <div class="grid-bg relative overflow-hidden rounded-2xl border border-border px-6 py-14 text-center">
+    <div class="dot-grid relative overflow-hidden rounded-2xl border border-border px-6 py-14 text-center">
       <h2 class="text-balance text-2xl font-semibold tracking-tight sm:text-4xl">
         Your first request takes ten seconds.
       </h2>
@@ -529,19 +529,5 @@
   .jobs-api :global(li),
   .jobs-api :global(dd) {
     text-wrap: pretty;
-  }
-
-  /* Dotted hero background, faded toward the edges — the device /agents, /cli and the
-     homepage heroes use, duplicated because component styles are scoped. */
-  .grid-bg::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-image: radial-gradient(var(--muted-foreground) 1px, transparent 1.2px);
-    background-size: 22px 22px;
-    opacity: 0.16;
-    -webkit-mask-image: radial-gradient(ellipse 90% 75% at 25% 0%, currentColor 18%, transparent 80%);
-    mask-image: radial-gradient(ellipse 90% 75% at 25% 0%, currentColor 18%, transparent 80%);
   }
 </style>

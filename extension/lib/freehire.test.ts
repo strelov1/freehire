@@ -138,17 +138,7 @@ describe('partitionBlockers', () => {
 });
 
 describe('pickTailoredCVForJob', () => {
-  const cv = (id: string, jobSlug: string): TailoredCV => ({
-    id,
-    title: `Tailored for ${jobSlug}`,
-    template_id: 'classic-ats',
-    created_at: '2026-09-01T00:00:00Z',
-    updated_at: '2026-09-01T00:00:00Z',
-    job_slug: jobSlug,
-    job_title: 'Backend Engineer',
-    job_company: 'Acme',
-    agent_session_id: '',
-  });
+  const cv = (id: string, jobSlug: string): TailoredCV => ({ id, job_slug: jobSlug });
 
   it('returns the tailored CV matching the job slug', () => {
     const cvs = [cv('a', 'frontend-acme'), cv('b', 'backend-acme')];

@@ -11,7 +11,7 @@ import {
   type JobFilters,
 } from './facetModel';
 import { canonicalQuery, savedSearchQuery, queryNarrows, unsavableFilter } from './savedSearchQuery';
-import { signOf, facetSetSign, facetCycle, facetPick, facetToggleSign, facetAdd, facetRemove } from './facetSign';
+import { signOf, facetSetSign, facetCycle, facetPick, facetAdd, facetRemove } from './facetSign';
 import { withQuery, withSkills } from './facetModelTestUtils';
 import { must } from './utils';
 
@@ -306,11 +306,6 @@ describe('sign transitions (pure)', () => {
     expect(signOf(facetPick(emptyFacet(), 'go'), 'go')).toBe('include');
     expect(signOf(facetPick({ include: ['go'], exclude: [], matchAll: false }, 'go'), 'go')).toBe('off');
     expect(signOf(facetPick({ include: [], exclude: ['go'], matchAll: false }, 'go'), 'go')).toBe('off');
-  });
-
-  it('facetToggleSign flips include and exclude', () => {
-    expect(signOf(facetToggleSign({ include: ['go'], exclude: [], matchAll: false }, 'go'), 'go')).toBe('exclude');
-    expect(signOf(facetToggleSign({ include: [], exclude: ['go'], matchAll: false }, 'go'), 'go')).toBe('include');
   });
 
   it('facetAdd adds to include, no-op on blank or existing value', () => {

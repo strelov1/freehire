@@ -5,7 +5,7 @@
   import { resolve } from '$app/paths';
   import { navigating, page } from '$app/state';
   import type { TechEvent } from '#lib/api.js';
-  import { EventFilterStore } from '#lib/eventFilters.svelte.js';
+  import { EVENT_FACETS, EventFilterStore } from '#lib/eventFilters.svelte.js';
   import { setListSearchTarget } from '#lib/listSearch.svelte.js';
   import { pageCount } from '#lib/pagination.js';
   import { breadcrumbJsonLd, collectionPageJsonLd, jsonLdScript } from '#lib/seo.js';
@@ -22,7 +22,7 @@
   import { Button, EmptyState } from '#lib/ui/index.js';
   import EventCard from './EventCard.svelte';
   import EventFilterModal from './filters/EventFilterModal.svelte';
-  import EventFilterSummary from './filters/EventFilterSummary.svelte';
+  import FacetFilterSummary from './filters/FacetFilterSummary.svelte';
   import ListToolbar from './ListToolbar.svelte';
   import Pagination from './Pagination.svelte';
   import Seo from './Seo.svelte';
@@ -162,7 +162,7 @@
       <div
         class="sticky top-header-air max-h-[calc(100vh-6.5rem)] overflow-y-auto rounded-xl border border-border bg-card p-4"
       >
-        <EventFilterSummary store={filters} onOpen={() => (modalOpen = true)} />
+        <FacetFilterSummary facets={EVENT_FACETS} store={filters} onOpen={() => (modalOpen = true)} />
       </div>
     </aside>
 

@@ -123,17 +123,6 @@ describe('stored CV upload', () => {
   });
 });
 
-describe('survey', () => {
-  it('PUTs the patch as JSON', async () => {
-    const seen: Seen = {};
-    const api = createApi(answering(seen, 200, { data: { biggest_challenges: ['english'] } }));
-    await api.updateSurvey({ biggest_challenges: ['english'] });
-    expect(seen.url).toBe('/api/v1/me/survey');
-    expect(seen.init?.method).toBe('PUT');
-    expect(JSON.parse(seen.init?.body as string)).toEqual({ biggest_challenges: ['english'] });
-  });
-});
-
 describe('survey read', () => {
   it('GETs the stored answers', async () => {
     const seen: Seen = {};

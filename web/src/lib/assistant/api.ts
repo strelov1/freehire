@@ -127,11 +127,7 @@ export class VoiceModeUnavailable extends Error {
  *  API key and 401s. `model` rides along for the same reason `calls_url` does — the
  *  browser has no way to learn either fact on its own, and hardcoding either would
  *  drift silently from the backend's REALTIME_MODEL/LLM_BASE_URL. */
-export interface VoiceToken {
-  value: string;
-  model: string;
-  calls_url: string;
-}
+export type VoiceToken = components['schemas']['AssistantVoiceToken'];
 
 /** Mint a short-lived Realtime API client secret scoped to one interview session. The
  *  browser takes this to the gateway's own `callsUrl` to negotiate the WebRTC call —

@@ -22,12 +22,8 @@
   title="freehire for AI agents — MCP, CLI and Jobs API"
   description="Every tech job, straight from company ATS boards, for your agent: connect Claude, ChatGPT, Grok Build or Codex over MCP, script it from the CLI, or build on the Jobs API. Free search, open source."
   {canonical}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <AgentsLandingView />

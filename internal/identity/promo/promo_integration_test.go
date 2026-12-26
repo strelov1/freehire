@@ -31,17 +31,6 @@ func newRepo(t *testing.T) (*QueriesRepository, *pgxpool.Pool) {
 	return NewQueriesRepository(db.New(pool)), pool
 }
 
-func addUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id)
-	if err != nil {
-		t.Fatalf("inserting user %s: %v", email, err)
-	}
-	return id
-}
-
 // codeSeq numbers the codes a test run creates, so two tests in one package cannot collide
 // on the primary key.
 var codeSeq atomic.Int64
@@ -71,8 +60,8 @@ func TestTheLastSeatIsWonOnce(t *testing.T) {
 	one := int32(1)
 	code := addCode(t, pool, 50, &one)
 
-	first := addUser(t, pool, "one@example.test")
-	second := addUser(t, pool, "two@example.test")
+	first := testdb.User(t, pool, "one@example.test")
+	second := testdb.User(t, pool, "two@example.test")
 
 	// Concurrent, because the moment a launch offer runs out of seats is exactly the moment
 	// it is popular. A read-then-write would let both of these through.
@@ -117,7 +106,7 @@ func TestASecondCodeNeverTouchesItsSeatCount(t *testing.T) {
 	first := addCode(t, pool, 50, nil)
 	second := addCode(t, pool, 90, nil)
 
-	userID := addUser(t, pool, "greedy@example.test")
+	userID := testdb.User(t, pool, "greedy@example.test")
 	if _, err := repo.Redeem(ctx, userID, first); err != nil {
 		t.Fatalf("first redemption: %v", err)
 	}
@@ -139,8 +128,8 @@ func TestAnOldAccountCannotBeAttributed(t *testing.T) {
 	repo, pool := newRepo(t)
 	ctx := context.Background()
 
-	referrer := addUser(t, pool, "referrer@example.test")
-	old := addUser(t, pool, "old@example.test")
+	referrer := testdb.User(t, pool, "referrer@example.test")
+	old := testdb.User(t, pool, "old@example.test")
 	if _, err := pool.Exec(ctx,
 		`UPDATE users SET created_at = now() - interval '2 years' WHERE id = $1`, old); err != nil {
 		t.Fatalf("ageing the account: %v", err)
@@ -161,9 +150,9 @@ func TestAnInviteeIsWorthOneRewardForLife(t *testing.T) {
 	repo, pool := newRepo(t)
 	ctx := context.Background()
 
-	first := addUser(t, pool, "first-referrer@example.test")
-	second := addUser(t, pool, "second-referrer@example.test")
-	invitee := addUser(t, pool, "invitee@example.test")
+	first := testdb.User(t, pool, "first-referrer@example.test")
+	second := testdb.User(t, pool, "second-referrer@example.test")
+	invitee := testdb.User(t, pool, "invitee@example.test")
 
 	if written, err := repo.Attribute(ctx, first, invitee); err != nil || !written {
 		t.Fatalf("first attribution: written=%v err=%v", written, err)
@@ -190,10 +179,10 @@ func TestAStoreOnlyInviteeIsNeverAskedAbout(t *testing.T) {
 	repo, pool := newRepo(t)
 	ctx := context.Background()
 
-	referrer := addUser(t, pool, "ref@example.test")
+	referrer := testdb.User(t, pool, "ref@example.test")
 	// An invitee who subscribed through the App Store: entitled, no Stripe customer, and
 	// therefore no invoice anybody here can read.
-	storeBuyer := addUser(t, pool, "store@example.test")
+	storeBuyer := testdb.User(t, pool, "store@example.test")
 	if _, err := pool.Exec(ctx,
 		`UPDATE users SET pro_until_revenuecat = now() + interval '30 days' WHERE id = $1`,
 		storeBuyer); err != nil {
@@ -217,8 +206,8 @@ func TestGrantAndDeliverAreEachIdempotent(t *testing.T) {
 	repo, pool := newRepo(t)
 	ctx := context.Background()
 
-	referrer := addUser(t, pool, "earner@example.test")
-	invitee := addUser(t, pool, "payer@example.test")
+	referrer := testdb.User(t, pool, "earner@example.test")
+	invitee := testdb.User(t, pool, "payer@example.test")
 	if _, err := repo.Attribute(ctx, referrer, invitee); err != nil {
 		t.Fatalf("Attribute: %v", err)
 	}
@@ -277,12 +266,12 @@ func TestTheCeilingRefusesAGrantOverIt(t *testing.T) {
 	repo, pool := newRepo(t)
 	ctx := context.Background()
 
-	referrer := addUser(t, pool, "prolific@example.test")
+	referrer := testdb.User(t, pool, "prolific@example.test")
 
 	// Two pending rewards, and a ceiling of two with one seat already spent.
 	ids := make([]int64, 0, 2)
 	for _, name := range []string{"a@example.test", "b@example.test"} {
-		invitee := addUser(t, pool, name)
+		invitee := testdb.User(t, pool, name)
 		if _, err := repo.Attribute(ctx, referrer, invitee); err != nil {
 			t.Fatalf("Attribute: %v", err)
 		}
@@ -295,7 +284,7 @@ func TestTheCeilingRefusesAGrantOverIt(t *testing.T) {
 	}
 
 	// One already earned, so the ceiling of two leaves exactly one seat.
-	seedInvitee := addUser(t, pool, "seed@example.test")
+	seedInvitee := testdb.User(t, pool, "seed@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO invite_rewards (referrer_id, referee_id, status, amount_cents, granted_at)
 		 VALUES ($1, $2, 'granted', 250, now())`, referrer, seedInvitee); err != nil {
@@ -333,7 +322,7 @@ func TestNobodyRefersThemselves(t *testing.T) {
 	repo, pool := newRepo(t)
 	ctx := context.Background()
 
-	userID := addUser(t, pool, "solo@example.test")
+	userID := testdb.User(t, pool, "solo@example.test")
 	// Straight at the repository, bypassing the service's own check — the constraint is the
 	// backstop, and a backstop nobody has hit is a backstop nobody has checked.
 	if _, err := repo.Attribute(ctx, userID, userID); err == nil {
@@ -345,7 +334,7 @@ func TestAnInviteCodeIsMintedOnceAndNeverRotates(t *testing.T) {
 	repo, pool := newRepo(t)
 	ctx := context.Background()
 
-	userID := addUser(t, pool, "sharer@example.test")
+	userID := testdb.User(t, pool, "sharer@example.test")
 	first, err := repo.EnsureInviteCode(ctx, userID, strings.Repeat("A", 20))
 	if err != nil {
 		t.Fatalf("first EnsureInviteCode: %v", err)
