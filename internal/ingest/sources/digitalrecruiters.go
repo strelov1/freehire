@@ -44,21 +44,15 @@ import (
 // are bounded across ALL boards (runBudget), not only per board, or the first sites hydrated
 // would starve the rest of their listing read before the deadline.
 type digitalrecruiters struct {
-	http           digitalrecruitersHTTP
+	http           JSONGetPoster
 	limiter        waiter
 	maxNewPerRun   int
 	runBudget      *atomic.Int64
 	deadlineMargin time.Duration
 }
 
-// digitalrecruitersHTTP is the transport the adapter needs: JSON GETs and the listing's POST.
-type digitalrecruitersHTTP interface {
-	JSONGetter
-	JSONPoster
-}
-
 // NewDigitalrecruiters builds the DigitalRecruiters adapter over the given HTTP client.
-func NewDigitalrecruiters(c digitalrecruitersHTTP) Source {
+func NewDigitalrecruiters(c JSONGetPoster) Source {
 	return digitalrecruiters{
 		http:           c,
 		limiter:        rate.NewLimiter(drVendorRate, 1),

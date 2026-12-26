@@ -4,32 +4,23 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// easycruitFixture reads an export captured verbatim from jeugdzorg.easycruit.com (2026-10-25):
+// testdata/easycruit holds exports captured verbatim from jeugdzorg.easycruit.com (2026-10-25):
 // the list (three open vacancies, one published under two departments) and each vacancy's
 // detail; list_empty.xml is vre.easycruit.com's, a site with no openings.
-func easycruitFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/easycruit/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 const easycruitJeugdzorg = "jeugdzorg.easycruit.com/export/xml/vacancy/"
 
 func easycruitJeugdzorgHTTP(t *testing.T) *routedHTTP {
 	r := &routedHTTP{}
 	for _, id := range []string{"3643611", "3643615", "3667721"} {
-		r.route(easycruitJeugdzorg+id+".xml", easycruitFixture(t, "detail_jeugdzorg_"+id+".xml"))
+		r.route(easycruitJeugdzorg+id+".xml", readFixture(t, "testdata/easycruit/detail_jeugdzorg_"+id+".xml"))
 	}
-	return r.route(easycruitJeugdzorg+"list.xml", easycruitFixture(t, "list_jeugdzorg.xml"))
+	return r.route(easycruitJeugdzorg+"list.xml", readFixture(t, "testdata/easycruit/list_jeugdzorg.xml"))
 }
 
 var easycruitJeugdzorgEntry = CompanyEntry{Company: "Jeugdbescherming Rotterdam Rijnmond", Provider: "easycruit", Board: "jeugdzorg"}
@@ -56,10 +47,7 @@ func TestEasyCruitMapsADetail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 3 {
 		t.Fatalf("jobs = %d, want 3", len(byID))
 	}
@@ -132,7 +120,7 @@ func TestEasyCruitEmploymentType(t *testing.T) {
 }
 
 func TestEasyCruitEmptySite(t *testing.T) {
-	fake := (&routedHTTP{}).route("vre.easycruit.com/export/xml/vacancy/list.xml", easycruitFixture(t, "list_empty.xml"))
+	fake := (&routedHTTP{}).route("vre.easycruit.com/export/xml/vacancy/list.xml", readFixture(t, "testdata/easycruit/list_empty.xml"))
 	jobs, err := NewEasyCruit(fake).Fetch(context.Background(), CompanyEntry{Provider: "easycruit", Board: "vre"})
 	if err != nil || len(jobs) != 0 {
 		t.Fatalf("jobs/err = %d/%v, want an empty board", len(jobs), err)
@@ -159,15 +147,12 @@ func TestEasyCruitUnreadableDetailIsAMarker(t *testing.T) {
 		routeErr(easycruitJeugdzorg+"3643611.xml", &StatusError{Method: http.MethodGet, Code: http.StatusBadGateway}).
 		routeErr(easycruitJeugdzorg+"3643615.xml", &StatusError{Method: http.MethodGet, Code: http.StatusNotFound}).
 		route(easycruitJeugdzorg+"3667721.xml", `<Vacancy id="1"><Versions><Version><Title>x</Title></Version></Versions></Vacancy>`).
-		route(easycruitJeugdzorg+"list.xml", easycruitFixture(t, "list_jeugdzorg.xml"))
+		route(easycruitJeugdzorg+"list.xml", readFixture(t, "testdata/easycruit/list_jeugdzorg.xml"))
 	jobs, err := NewEasyCruit(fake).Fetch(context.Background(), easycruitJeugdzorgEntry)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["3643611"].Unreadable {
 		t.Error("a 502 on the detail must be an unreadable marker")
 	}
