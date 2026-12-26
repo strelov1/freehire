@@ -40,6 +40,21 @@ describe('buildLocationPreferences', () => {
     expect(buildLocationPreferences(fields({ baseCity: '   ' }))).toBeNull();
   });
 
+  // No format picked means any format, and the reach still bounds the search. Onboarding saves
+  // "I want a job in Portugal" this way, and the alert reads it.
+  it('keeps the reach when no work format is picked', () => {
+    const loc = buildLocationPreferences(fields({ remoteCountries: ['pt'], baseCountry: 'pt' }));
+    expect(loc?.work_modes).toEqual([]);
+    expect(loc?.remote).toEqual({ regions: [], countries: ['pt'] });
+  });
+
+  it('keeps a reach stated with neither a format nor a base', () => {
+    expect(buildLocationPreferences(fields({ remoteRegions: ['eu'] }))?.remote).toEqual({
+      regions: ['eu'],
+      countries: [],
+    });
+  });
+
   // The other gate is unchanged: a sub-form the current work format hides must not save
   // its lingering draft.
   it('drops a remote reach drafted before remote was deselected', () => {
