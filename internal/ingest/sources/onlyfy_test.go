@@ -4,19 +4,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 )
-
-func onlyfyFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/onlyfy/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 const onlyfyJungheinrich = "jungheinrich.onlyfy.jobs/candidate/job/ajax_list?display_length=100&page="
 
@@ -24,9 +14,9 @@ const onlyfyJungheinrich = "jungheinrich.onlyfy.jobs/candidate/job/ajax_list?dis
 // 2026-10-25 (whitespace collapsed): 185 postings over two pages, and one posting page.
 func TestOnlyfyWalksListingAndHydratesNewPosting(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route(onlyfyJungheinrich+"1&", onlyfyFixture(t, "jungheinrich_page1.html")).
-		route(onlyfyJungheinrich+"2&", onlyfyFixture(t, "jungheinrich_page2.html")).
-		route("/job/qqeva17cjz1xgg6jzmc9hw4jnsc68o7", onlyfyFixture(t, "jungheinrich_detail.html"))
+		route(onlyfyJungheinrich+"1&", readFixture(t, "testdata/onlyfy/jungheinrich_page1.html")).
+		route(onlyfyJungheinrich+"2&", readFixture(t, "testdata/onlyfy/jungheinrich_page2.html")).
+		route("/job/qqeva17cjz1xgg6jzmc9hw4jnsc68o7", readFixture(t, "testdata/onlyfy/jungheinrich_detail.html"))
 	jobs, err := NewOnlyfy(fake).(onlyfy).FetchNew(context.Background(),
 		CompanyEntry{Provider: "onlyfy", Board: "jungheinrich", Company: "Jungheinrich"},
 		func(id string) bool { return id != "qqeva17cjz1xgg6jzmc9hw4jnsc68o7" })
@@ -73,13 +63,13 @@ func TestOnlyfyWalksListingAndHydratesNewPosting(t *testing.T) {
 // listing on to the sweep.
 func TestOnlyfyShortWalkFails(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route(onlyfyJungheinrich+"1&", onlyfyFixture(t, "jungheinrich_page1.html")).
-		route(onlyfyJungheinrich+"2&", onlyfyFixture(t, "empty_page1.html"))
+		route(onlyfyJungheinrich+"1&", readFixture(t, "testdata/onlyfy/jungheinrich_page1.html")).
+		route(onlyfyJungheinrich+"2&", readFixture(t, "testdata/onlyfy/empty_page1.html"))
 	if _, err := NewOnlyfy(fake).Fetch(context.Background(), CompanyEntry{Board: "jungheinrich"}); err == nil {
 		t.Fatal("100 of 185 postings passed as the whole board")
 	}
 	failing := (&routedHTTP{}).
-		route(onlyfyJungheinrich+"1&", onlyfyFixture(t, "jungheinrich_page1.html")).
+		route(onlyfyJungheinrich+"1&", readFixture(t, "testdata/onlyfy/jungheinrich_page1.html")).
 		routeErr(onlyfyJungheinrich+"2&", &StatusError{Code: http.StatusBadGateway})
 	if _, err := NewOnlyfy(failing).Fetch(context.Background(), CompanyEntry{Board: "jungheinrich"}); err == nil {
 		t.Fatal("a failed second page passed as a complete listing")
@@ -87,7 +77,7 @@ func TestOnlyfyShortWalkFails(t *testing.T) {
 }
 
 func TestOnlyfyEmptyAndGoneBoards(t *testing.T) {
-	empty := (&routedHTTP{}).route("cms-rrh.onlyfy.jobs/candidate/job/ajax_list", onlyfyFixture(t, "empty_page1.html"))
+	empty := (&routedHTTP{}).route("cms-rrh.onlyfy.jobs/candidate/job/ajax_list", readFixture(t, "testdata/onlyfy/empty_page1.html"))
 	if jobs, err := NewOnlyfy(empty).Fetch(context.Background(), CompanyEntry{Board: "cms-rrh"}); err != nil || len(jobs) != 0 {
 		t.Errorf("empty board: jobs=%d err=%v", len(jobs), err)
 	}
@@ -125,9 +115,9 @@ func TestOnlyfyDetailFailures(t *testing.T) {
 func TestOnlyfyTemplateSiteFallsBackToJobAdView(t *testing.T) {
 	const id = "jyxrsg8kld15ge09aecmu2d3covtccs"
 	fake := (&routedHTTP{}).
-		route("de-cix.onlyfy.jobs/candidate/job/ajax_list", onlyfyFixture(t, "decix_page1.html")).
-		route("/job/show/"+id+"/full", onlyfyFixture(t, "decix_full.html")).
-		route("/job/"+id, onlyfyFixture(t, "decix_posting.html"))
+		route("de-cix.onlyfy.jobs/candidate/job/ajax_list", readFixture(t, "testdata/onlyfy/decix_page1.html")).
+		route("/job/show/"+id+"/full", readFixture(t, "testdata/onlyfy/decix_full.html")).
+		route("/job/"+id, readFixture(t, "testdata/onlyfy/decix_posting.html"))
 	jobs, err := NewOnlyfy(fake).(onlyfy).FetchNew(context.Background(),
 		CompanyEntry{Provider: "onlyfy", Board: "de-cix", Company: "DE-CIX"},
 		func(x string) bool { return x != id })
