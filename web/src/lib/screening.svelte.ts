@@ -11,9 +11,9 @@
 
 import { api } from '#lib/api.js';
 import type { Answers } from '#lib/generated/contracts.js';
-import { same } from '#lib/ownEdit.js';
 import { serialQueue } from '#lib/serialQueue.js';
 import { UserResource } from '#lib/userResource.svelte.js';
+import { same } from '#lib/values.js';
 
 class ScreeningStore extends UserResource<Answers | null> {
   // Reassigned (never mutated in place) on every change, so $state.raw is enough.

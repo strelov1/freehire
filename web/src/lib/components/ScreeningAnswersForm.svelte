@@ -4,8 +4,8 @@
   import { Input } from '#lib/ui/index.js';
   import { SaveStatus } from '#lib/saveStatus.svelte.js';
   import { screeningStore } from '#lib/screening.svelte.js';
-  import { same } from '#lib/ownEdit.js';
   import { TextAutosave } from '#lib/textAutosave.svelte.js';
+  import { same } from '#lib/values.js';
   import SaveStatusLine from './SaveStatus.svelte';
   import SearchSelect from './facets/SearchSelect.svelte';
   import { messages } from './ScreeningAnswersForm.messages';

@@ -14,10 +14,10 @@
   import { Award, GraduationCap, Languages as LanguagesIcon, Plus, X } from '@lucide/svelte';
   import { resumeStore } from '#lib/resume.svelte.js';
   import { SaveStatus } from '#lib/saveStatus.svelte.js';
-  import { same } from '#lib/ownEdit.js';
   import { TextAutosave } from '#lib/textAutosave.svelte.js';
   import type { ResumeEducation, ResumeStructured } from '#lib/types.js';
   import { Button } from '#lib/ui/index.js';
+  import { same } from '#lib/values.js';
   import PeriodDateInput from '#lib/components/PeriodDateInput.svelte';
   import SaveStatusLine from '../SaveStatus.svelte';
   import { messages } from './EducationCard.messages';

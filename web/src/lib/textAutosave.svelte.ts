@@ -15,8 +15,9 @@
 // - Boxes with nothing changed in them save nothing, so leaving an untouched field is free.
 
 import { untrack } from 'svelte';
-import { same, withEdit } from '#lib/ownEdit.js';
+import { withEdit } from '#lib/ownEdit.js';
 import type { SaveStatus } from '#lib/saveStatus.svelte.js';
+import { same } from '#lib/values.js';
 
 const SAVE_AFTER_MS = 1000;
 

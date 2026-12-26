@@ -2,9 +2,7 @@
 // upload, the assistant. The form shows an older copy of that value, so it must save the change
 // and not the copy.
 
-export function same(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
+import { same } from './values';
 
 /** `stored` with the change from `from` to `to` made to it, and everything else left as it is.
  *  A list gains and loses items one by one. An object changes field by field, a list among
