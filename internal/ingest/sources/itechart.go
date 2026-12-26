@@ -14,16 +14,11 @@ import (
 // so this is the SuccessFactors/EPAM shape (sitemap to enumerate, per-job detail fetch over
 // the shared ld+json helper).
 type itechart struct {
-	http itechartHTTP
-}
-
-type itechartHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 // NewITechArt builds the iTechArt adapter over the given HTTP client.
-func NewITechArt(c itechartHTTP) Source { return itechart{http: c} }
+func NewITechArt(c sitemapBoardHTTP) Source { return itechart{http: c} }
 
 func (itechart) Provider() string { return "itechart" }
 

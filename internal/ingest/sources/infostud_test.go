@@ -77,14 +77,6 @@ func newInfostudTest(f *infostudFake) infostud {
 	return s
 }
 
-func infostudByID(jobs []Job) map[string]Job {
-	m := make(map[string]Job, len(jobs))
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
-}
-
 func TestInfostudFetchNewGated(t *testing.T) {
 	f := &infostudFake{}
 	jobs, err := newInfostudTest(f).FetchNewGated(context.Background(), CompanyEntry{},
@@ -98,7 +90,7 @@ func TestInfostudFetchNewGated(t *testing.T) {
 	if len(f.details) != 3 {
 		t.Errorf("detail requests = %v, want the three unseen postings", f.details)
 	}
-	got := infostudByID(jobs)
+	got := jobsByID(jobs)
 	if len(got) != 4 {
 		t.Fatalf("jobs = %d, want 4 (page 2 answering as page 1 adds nothing)", len(got))
 	}
@@ -218,7 +210,7 @@ func TestInfostudGateSkipsCoveredEmployer(t *testing.T) {
 			t.Errorf("a covered employer's posting page was requested: %s", u)
 		}
 	}
-	if j := infostudByID(jobs)["759819"]; j.Description != "" || j.Title == "" {
+	if j := jobsByID(jobs)["759819"]; j.Description != "" || j.Title == "" {
 		t.Errorf("covered posting = %+v, want body-less with its identity", j)
 	}
 }
