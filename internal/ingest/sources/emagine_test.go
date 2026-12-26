@@ -77,10 +77,7 @@ func emagineFetch(t *testing.T, f *emagineFake) map[string]Job {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	return byID
 }
 
