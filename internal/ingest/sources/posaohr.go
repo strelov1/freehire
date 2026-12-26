@@ -94,9 +94,6 @@ func (posaoHR) Boardless() {}
 // Hundreds of employers and agencies post here, each named per posting.
 func (posaoHR) Aggregator() {}
 
-// One country's market (see nationalMarket).
-func (posaoHR) marketCountries(CompanyEntry) []string { return []string{"hr"} }
-
 // posaoHRCard is one listing card: what the gate and the job need before the page is bought.
 type posaoHRCard struct {
 	id       int64
@@ -246,7 +243,7 @@ func posaoHRCards(root *html.Node) (cards []posaoHRCard, republished bool) {
 		if n.Type != html.ElementNode || n.Data != "a" {
 			return true
 		}
-		grid := posaoHRFirstElementChild(n)
+		grid := firstElementChild(n)
 		if grid == nil || grid.Data != "div" || !HasClass(grid, "search_grid") {
 			return true
 		}
@@ -260,15 +257,6 @@ func posaoHRCards(root *html.Node) (cards []posaoHRCard, republished bool) {
 		return false
 	})
 	return cards, republished
-}
-
-func posaoHRFirstElementChild(n *html.Node) *html.Node {
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if c.Type == html.ElementNode {
-			return c
-		}
-	}
-	return nil
 }
 
 // posaoHRRepublishedCard reports whether a card is an employment-service (HZZ) vacancy: its title

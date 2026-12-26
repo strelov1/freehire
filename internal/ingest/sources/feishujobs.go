@@ -29,16 +29,9 @@ import (
 // stopped honouring would otherwise read as a much larger board. See the Feishu Jobs traps in
 // AGENTS.md.
 type feishuJobs struct {
-	get      JSONGetter
-	post     JSONPoster
+	get      JSONGetter // the tenant's filter configuration
+	post     JSONPoster // the search
 	pageSize int
-}
-
-// feishuJobsHTTP is the transport the adapter needs: GET for the tenant's filter
-// configuration, POST for the search.
-type feishuJobsHTTP interface {
-	JSONGetter
-	JSONPoster
 }
 
 const (
@@ -64,7 +57,7 @@ var feishuJobsTenantRE = regexp.MustCompile(`^[a-z0-9-]+\.jobs\.feishu\.cn$`)
 
 // NewFeishuJobs builds the Feishu Jobs adapter over the given HTTP client, which must send a
 // macOS browser User-Agent (see macBrowserUserAgent).
-func NewFeishuJobs(c feishuJobsHTTP) Source {
+func NewFeishuJobs(c JSONGetPoster) Source {
 	return feishuJobs{get: c, post: c, pageSize: feishuJobsPageSize}
 }
 
