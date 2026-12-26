@@ -88,6 +88,17 @@ func TestGroundingRefusesAnotherKindOfTheSameCraft(t *testing.T) {
 	}
 }
 
+// "M&A" is one name for what the evidence writes in full, not two stray letters.
+func TestGroundingReadsAnInitialismWhole(t *testing.T) {
+	ev := Evidence{Text: "Led mergers and acquisitions for the group"}
+	bullet := mustParse(t, "experience[0].bullets[0]")
+	if _, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: bullet, Value: "Led group M&A"}); err != nil {
+		t.Errorf("M&A was refused: %v", err)
+	}
+	repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: bullet, Value: "Led group FP&A"})
+	requireUngrounded(t, err, repo, "FP&A")
+}
+
 func TestGroundingRefusesAnInventedRole(t *testing.T) {
 	repo, err := groundingEdit(t, Evidence{Text: "Led the platform team"}, Op{Kind: OpInsert,
 		Path:  mustParse(t, "experience[0]"),

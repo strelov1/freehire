@@ -45,6 +45,7 @@ const duplicateSimilarity = 0.8
 
 var (
 	wordPattern    = regexp.MustCompile(`[\p{L}\p{N}][\p{L}\p{N}+#]*`)
+	namePattern    = regexp.MustCompile(wordPattern.String() + `(?:&[\p{L}\p{N}]+)*`) // "M&A" is one name
 	numberPattern  = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
 	sentenceBreak  = regexp.MustCompile(`[.!?;:•]+(?:\s+|$)|\n+|\s+[—–-]\s+`)
 	experiencePath = regexp.MustCompile(`^experience\[(\d+)\]`)
@@ -238,7 +239,7 @@ func namedWords(text string, prose bool) []string {
 	for _, leaf := range strings.Split(text, "\n") {
 		name := !prose && isName(leaf)
 		for _, sentence := range sentenceBreak.Split(leaf, -1) {
-			for i, w := range wordPattern.FindAllString(sentence, -1) {
+			for i, w := range namePattern.FindAllString(sentence, -1) {
 				if (i == 0 && !name) || w == "I" || !hasUpper(w) || isNumeric(w) {
 					continue
 				}
