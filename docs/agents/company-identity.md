@@ -30,6 +30,10 @@ for display names, and [internal/job/collections](../../internal/job/collections
 - **A Japanese form is kept as a mark, not dropped** (`株式会社Speee` → `speee-kk`). Dropping it
   failed the test above: 726 small Japanese firms landed on an unrelated namesake's key
   (株式会社タケダ on Takeda), because a romanised short name is so often someone else's word.
+- **HTML codes in a name are decoded, never read as words.** Some feeds send "Barnes &amp;
+  Noble"; until 2026-12-26 that opened a second company at `barnes-amp-noble` (422 of them, moved
+  by a one-off with redirects). `CompanySlug` decodes for every caller (`normalize.DecodeText`),
+  `job.New` decodes the name it stores and `boardcatalog.Inserter` a new board's.
 - **`company_slug_aliases` is the one company-adjacent table that is NOT derived from `jobs`.**
   Everything else here is rebuilt by `SyncCompaniesFromJobs`, and `DeleteOrphanCompanies`
   removes any `companies` row no job references. A canonical decision recorded there would

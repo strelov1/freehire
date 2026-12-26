@@ -43,10 +43,7 @@ func TestSberSkipTakePaginatesAndMapsInline(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 across two skip/take pages", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["uuid-111"]
 	if !ok {

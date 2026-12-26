@@ -68,10 +68,7 @@ func TestSchoolSpringFetchNewMapsAPosting(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2: %+v", len(jobs), jobs)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	got := byID["5911831"]
 	if got.Title != "Network Administrator" {

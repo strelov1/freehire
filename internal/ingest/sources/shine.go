@@ -23,16 +23,10 @@ import (
 // schema.org JobPosting. The sitemaps go on naming postings that are over, so being listed does
 // not keep a posting open for good: see FetchNewGated.
 type shine struct {
-	http         shineHTTP
+	http         sitemapBoardHTTP
 	limiter      waiter
 	maxNewPerRun int
 	now          func() time.Time
-}
-
-// shineHTTP is the transport the adapter needs: the sitemaps as XML and each posting page.
-type shineHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -74,7 +68,7 @@ const (
 )
 
 // NewShine builds the adapter over the given client.
-func NewShine(c shineHTTP) Source {
+func NewShine(c sitemapBoardHTTP) Source {
 	return shine{
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(shineRequestInterval), 1),

@@ -33,6 +33,13 @@ Part of the [notifications](../notifications.md) conventions, the bullets of its
   page, and a request names the document fields matching reads (`matchAttributes`): 200 of
   those subscriptions took 31 s. A field missing from that list reads as empty, without an
   error, so whatever `recordHits` starts to read must be added to it.
+- **A posting is matched only when it holds every word of the query** (`SearchParams.AllWords`).
+  Without it Meilisearch drops words from the end once the full matches run out, newest first
+  within each step, so "account manager berlin" also recorded every new account manager
+  elsewhere: in 42 of 111 such searches more than half of the recorded postings lacked a word
+  (2026-12-26). The price is that a long list of words may find nothing at all: 12 of the 129
+  searches of several words. The site's search still lists the looser postings below the full
+  matches, so its total can be larger than what a digest finds.
 - **A saved search's minimum skill match is applied per subscriber, after the search.**
   `min_skill_match` is a web filter the search never reads: the percent depends on the reader, so
   `Runner.match` computes it per (hit, subscription) pair against the subscriber's live
