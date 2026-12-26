@@ -5,6 +5,8 @@ package db
 import (
 	"context"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // A wave shorter than asked for ends a drain run, so a full queue must fill it. Writers re-stamp a
@@ -45,6 +47,17 @@ func TestClaimSearchOutboxBatchIsFullWhileEntriesAreRestamped(t *testing.T) {
 		}
 	}()
 
+	// The table lock lets the release in between two re-stamps. Both lock many rows in no fixed
+	// order, so side by side they could wait for each other.
+	release := func() error {
+		return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `LOCK TABLE search_outbox IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `UPDATE search_outbox SET claimed_at = NULL`)
+			return err
+		})
+	}
 	for range 20 {
 		claimed, err := q.ClaimSearchOutboxBatch(ctx, ClaimSearchOutboxBatchParams{LeaseSeconds: 600, BatchSize: batch})
 		if err != nil {
@@ -55,7 +68,7 @@ func TestClaimSearchOutboxBatchIsFullWhileEntriesAreRestamped(t *testing.T) {
 			t.Errorf("claimed %d of %d queued entries, want %d", len(claimed), queued, batch)
 			break
 		}
-		if _, err := pool.Exec(ctx, `UPDATE search_outbox SET claimed_at = NULL`); err != nil {
+		if err := release(); err != nil {
 			t.Error(err)
 			break
 		}
