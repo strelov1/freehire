@@ -44,8 +44,8 @@ func parseKeyRing(raw string) map[string][]byte {
 	return out
 }
 
-// splitCSV parses a comma-separated env value into trimmed, non-empty entries (nil if none).
-func splitCSV(s string) []string {
+// SplitCSV parses a comma-separated env or flag value into trimmed, non-empty entries (nil if none).
+func SplitCSV(s string) []string {
 	var out []string
 	for _, p := range strings.Split(s, ",") {
 		if p = strings.TrimSpace(p); p != "" {

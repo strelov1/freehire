@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestDirectApplications(t *testing.T) {
@@ -21,10 +23,7 @@ func TestDirectApplications(t *testing.T) {
 	ctx := context.Background()
 	truncate(t, pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('c@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	userID := testdb.User(t, pool, "c@example.test")
 	vacancy := func(externalID string) int64 {
 		t.Helper()
 		p := ingestParams(externalID, "Platform Engineer")

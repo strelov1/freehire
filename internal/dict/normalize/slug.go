@@ -36,3 +36,19 @@ func Slug(name string) string {
 	}
 	return strings.TrimRight(b.String(), "-")
 }
+
+// TitleCaseSlug capitalises each hyphen-separated word: "data-engineering" → "Data
+// Engineering". Only the first rune is touched, so a slug that already carries an inner
+// capital keeps it.
+func TitleCaseSlug(slug string) string {
+	words := strings.Split(slug, "-")
+	for i, w := range words {
+		if w == "" {
+			continue
+		}
+		r := []rune(w)
+		r[0] = unicode.ToUpper(r[0])
+		words[i] = string(r)
+	}
+	return strings.Join(words, " ")
+}

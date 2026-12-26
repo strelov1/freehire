@@ -59,14 +59,9 @@ func run() int {
 		log.Printf("report-geo-gaps: %v", err)
 		return 1
 	}
-	resume, err := worker.EnvInt64("REPORT_GEO_GAPS_FROM_ID", 0)
-	if err != nil {
-		log.Printf("report-geo-gaps: %v", err)
-		return 1
-	}
 
 	q := db.New(pool)
-	bounds, err := q.GeoGapReportBounds(ctx)
+	bounds, err := q.JobIDBounds(ctx)
 	if err != nil {
 		log.Printf("report-geo-gaps: bounds: %v", err)
 		return 1
@@ -77,10 +72,7 @@ func run() int {
 	}
 
 	from := bounds.MinID
-	if resume > from {
-		from = resume
-	}
-	log.Printf("report-geo-gaps: ids %d..%d from %d, chunk=%d", bounds.MinID, bounds.MaxID, from, step)
+	log.Printf("report-geo-gaps: ids %d..%d, chunk=%d", bounds.MinID, bounds.MaxID, step)
 
 	var groups []dictgap.LocationCountries
 	lastLog := time.Now()
@@ -106,8 +98,7 @@ func run() int {
 		}
 		select {
 		case <-ctx.Done():
-			log.Printf("report-geo-gaps: cancelled at id=%d after %d groups — resume with REPORT_GEO_GAPS_FROM_ID=%d",
-				from, len(groups), from)
+			log.Printf("report-geo-gaps: cancelled at id=%d after %d groups", from, len(groups))
 			return 1
 		case <-time.After(pauseBetweenChunks):
 		}

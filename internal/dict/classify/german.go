@@ -191,7 +191,6 @@ var germanCategoryTable = []aliasEntry{
 	// Engineering.
 	{"-bauingenieur", "industrial_engineering"},
 	{"-elektroingenieur", "industrial_engineering"},
-	{"-maschinenbauingenieur", "industrial_engineering"},
 	{"-verfahrensingenieur", "industrial_engineering"},
 	{"-konstrukteur", "engineering_design"},
 	{"-bauzeichner", "engineering_design"},

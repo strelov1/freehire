@@ -19,10 +19,7 @@ func TestStoreRoundTripAndOneZone(t *testing.T) {
 	pool := testdb.Pool(t)
 	store := availability.New(db.New(pool))
 
-	var user int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('avail@example.test') RETURNING id`).Scan(&user); err != nil {
-		t.Fatal(err)
-	}
+	user := testdb.User(t, pool, "avail@example.test")
 	for _, q := range []string{
 		`INSERT INTO buddy_members (user_id, handle) VALUES ($1, 'avail')`,
 		`INSERT INTO buddy_mock_settings (user_id, timezone, meeting_url, topics) VALUES ($1, 'UTC', 'https://meet.example/x', '{coding}')`,

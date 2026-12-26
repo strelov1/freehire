@@ -41,25 +41,6 @@ func setSemanticStamp(t *testing.T, pool *pgxpool.Pool, jobID int64, model, hash
 	}
 }
 
-func semanticOutboxJobIDs(t *testing.T, pool *pgxpool.Pool) []int64 {
-	t.Helper()
-	rows, err := pool.Query(context.Background(),
-		"SELECT job_id FROM semantic_outbox ORDER BY job_id")
-	if err != nil {
-		t.Fatalf("select semantic_outbox: %v", err)
-	}
-	defer rows.Close()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			t.Fatalf("scan job_id: %v", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids
-}
-
 // semanticOutboxJobPostedAt reads the denormalized freshness key ClaimSemanticBatch
 // sorts by directly, avoiding a join to jobs on every claim (see
 // openspec/changes/prod-semantic-embed-steady-state/design.md Decision 8).
@@ -99,7 +80,7 @@ func TestSemanticEnqueue(t *testing.T) {
 		truncate(t, pool)
 		j := insertJob(t, pool, "fresh")
 		enqueue(t)
-		if got := semanticOutboxJobIDs(t, pool); len(got) != 1 || got[0] != j {
+		if got := outboxJobIDs(t, pool, "semantic_outbox"); len(got) != 1 || got[0] != j {
 			t.Errorf("enqueued = %v, want [%d]", got, j)
 		}
 	})
@@ -110,7 +91,7 @@ func TestSemanticEnqueue(t *testing.T) {
 		setContentHash(t, pool, j, "new-hash")
 		setSemanticStamp(t, pool, j, targetModel, "old-hash") // embedded, but content moved on
 		enqueue(t)
-		if got := semanticOutboxJobIDs(t, pool); len(got) != 1 || got[0] != j {
+		if got := outboxJobIDs(t, pool, "semantic_outbox"); len(got) != 1 || got[0] != j {
 			t.Errorf("enqueued = %v, want [%d] (hash mismatch)", got, j)
 		}
 	})
@@ -121,7 +102,7 @@ func TestSemanticEnqueue(t *testing.T) {
 		setContentHash(t, pool, j, "h1")
 		setSemanticStamp(t, pool, j, "older-model", "h1") // same content, older model
 		enqueue(t)
-		if got := semanticOutboxJobIDs(t, pool); len(got) != 1 || got[0] != j {
+		if got := outboxJobIDs(t, pool, "semantic_outbox"); len(got) != 1 || got[0] != j {
 			t.Errorf("enqueued = %v, want [%d] (model mismatch)", got, j)
 		}
 	})
@@ -132,7 +113,7 @@ func TestSemanticEnqueue(t *testing.T) {
 		setContentHash(t, pool, j, "h1")
 		setSemanticStamp(t, pool, j, targetModel, "h1") // model + hash both match
 		enqueue(t)
-		if got := semanticOutboxJobIDs(t, pool); len(got) != 0 {
+		if got := outboxJobIDs(t, pool, "semantic_outbox"); len(got) != 0 {
 			t.Errorf("enqueued = %v, want none (up to date)", got)
 		}
 	})
@@ -146,7 +127,7 @@ func TestSemanticEnqueue(t *testing.T) {
 		unresolved := insertJob(t, pool, "empty")
 		setIsTech(t, pool, unresolved, nil)
 		enqueue(t)
-		got := semanticOutboxJobIDs(t, pool)
+		got := outboxJobIDs(t, pool, "semantic_outbox")
 		if len(got) != 1 || got[0] != tech {
 			t.Errorf("enqueued = %v, want [%d] (non-tech and unresolved excluded)", got, tech)
 		}
@@ -175,7 +156,7 @@ func TestSemanticEnqueue(t *testing.T) {
 		goneUnembedded := insertJob(t, pool, "gone-unembedded") // never embedded
 		closeJob(t, pool, goneUnembedded)
 		enqueue(t)
-		got := semanticOutboxJobIDs(t, pool)
+		got := outboxJobIDs(t, pool, "semantic_outbox")
 		want := []int64{open, goneEmbedded}
 		sort.Slice(want, func(i, j int) bool { return want[i] < want[j] })
 		if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
@@ -213,7 +194,7 @@ func TestSemanticEnqueue(t *testing.T) {
 		setSemanticStamp(t, pool, j, targetModel, "h1")
 		closeJob(t, pool, j)
 		enqueue(t)
-		if got := semanticOutboxJobIDs(t, pool); len(got) != 1 || got[0] != j {
+		if got := outboxJobIDs(t, pool, "semantic_outbox"); len(got) != 1 || got[0] != j {
 			t.Errorf("enqueued = %v, want [%d] (closed non-tech still removed)", got, j)
 		}
 	})
@@ -363,7 +344,7 @@ func TestSemanticStampClearFailure(t *testing.T) {
 		if _, err := q.EnqueuePendingSemanticJobs(ctx, targetModel); err != nil {
 			t.Fatal(err)
 		}
-		if got := semanticOutboxJobIDs(t, pool); len(got) != 0 {
+		if got := outboxJobIDs(t, pool, "semantic_outbox"); len(got) != 0 {
 			t.Errorf("enqueued = %v, want none (NULL hash matches NULL content_hash)", got)
 		}
 	})
@@ -381,7 +362,7 @@ func TestSemanticStampClearFailure(t *testing.T) {
 		if err := q.DeleteSemanticEntriesBatch(ctx, []int64{claimed[0].ID}); err != nil {
 			t.Fatal(err)
 		}
-		if got := semanticOutboxJobIDs(t, pool); len(got) != 0 {
+		if got := outboxJobIDs(t, pool, "semantic_outbox"); len(got) != 0 {
 			t.Errorf("outbox = %v, want empty after delete", got)
 		}
 	})

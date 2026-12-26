@@ -21,6 +21,7 @@
 package skilltag
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -28,7 +29,6 @@ import (
 
 	"github.com/strelov1/freehire/internal/dict/wordmatch"
 	"github.com/strelov1/freehire/internal/platform/regexp"
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // wordTokenRE splits normalized text into bare alphanumeric tokens for the word
@@ -473,7 +473,7 @@ func Parse(text string, opts ...Option) []string {
 	for c := range standalone {
 		strong[c] = struct{}{}
 	}
-	return stringset.Sorted(strong)
+	return slices.Sorted(maps.Keys(strong))
 }
 
 // writtenCapitalized reports whether the case-preserved text carries word as a

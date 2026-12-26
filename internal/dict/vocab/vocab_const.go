@@ -68,3 +68,12 @@ func IsCurrencyCode(s string) bool { return currencyRE.MatchString(s) }
 // round, careers are not. Measure the served COLUMN, not the enrichment blob: other
 // producers write it too.
 const MaxExperienceYears = 25
+
+// BelievableYears drops a years-of-experience figure that is negative or past
+// MaxExperienceYears, leaving the facet unstated rather than clamped.
+func BelievableYears(n *int) *int {
+	if n == nil || (*n >= 0 && *n <= MaxExperienceYears) {
+		return n
+	}
+	return nil
+}

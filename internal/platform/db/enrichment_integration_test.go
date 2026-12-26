@@ -12,6 +12,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/platform/testdb"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -89,22 +90,16 @@ func setDescription(t *testing.T, pool *pgxpool.Pool, jobID int64, description s
 	}
 }
 
-// enqueuedJobIDs returns the outbox's job_ids in ascending order for assertions.
-func enqueuedJobIDs(t *testing.T, pool *pgxpool.Pool) []int64 {
+// outboxJobIDs lists the jobs queued in one of the outbox tables.
+func outboxJobIDs(t *testing.T, pool *pgxpool.Pool, table string) []int64 {
 	t.Helper()
-	rows, err := pool.Query(context.Background(),
-		"SELECT job_id FROM enrichment_outbox ORDER BY job_id")
+	rows, err := pool.Query(context.Background(), "SELECT job_id FROM "+table+" ORDER BY job_id")
 	if err != nil {
-		t.Fatalf("select outbox: %v", err)
+		t.Fatalf("select %s: %v", table, err)
 	}
-	defer rows.Close()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			t.Fatalf("scan job_id: %v", err)
-		}
-		ids = append(ids, id)
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		t.Fatalf("read %s: %v", table, err)
 	}
 	return ids
 }
@@ -344,7 +339,7 @@ func TestEnqueueGatesOnIsTech(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		got := enqueuedJobIDs(t, pool)
+		got := outboxJobIDs(t, pool, "enrichment_outbox")
 		if len(got) != 1 || got[0] != tech {
 			t.Fatalf("enqueued = %v, want [%d] (only the tech job)", got, tech)
 		}
@@ -365,7 +360,7 @@ func TestEnqueueGatesOnIsTech(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got := enqueuedJobIDs(t, pool); len(got) != 3 {
+		if got := outboxJobIDs(t, pool, "enrichment_outbox"); len(got) != 3 {
 			t.Fatalf("enqueued = %v, want all three jobs", got)
 		}
 	})
@@ -385,7 +380,7 @@ func TestEnqueueGatesOnIsTech(t *testing.T) {
 		if n != 0 {
 			t.Errorf("enqueued rows = %d, want 0 for a confirmed non-tech job", n)
 		}
-		if got := enqueuedJobIDs(t, pool); len(got) != 0 {
+		if got := outboxJobIDs(t, pool, "enrichment_outbox"); len(got) != 0 {
 			t.Errorf("outbox = %v, want empty", got)
 		}
 	})
@@ -405,7 +400,7 @@ func TestEnqueueGatesOnIsTech(t *testing.T) {
 		if n != 0 {
 			t.Errorf("enqueued rows = %d, want 0 for an is_tech-unresolved job", n)
 		}
-		if got := enqueuedJobIDs(t, pool); len(got) != 0 {
+		if got := outboxJobIDs(t, pool, "enrichment_outbox"); len(got) != 0 {
 			t.Errorf("outbox = %v, want empty", got)
 		}
 	})
@@ -428,7 +423,7 @@ func TestEnqueueGatesOnDescription(t *testing.T) {
 		if _, err := q.EnqueuePendingJobs(ctx, EnqueuePendingJobsParams{TargetVersion: targetVersion}); err != nil {
 			t.Fatal(err)
 		}
-		if got := enqueuedJobIDs(t, pool); len(got) != 0 {
+		if got := outboxJobIDs(t, pool, "enrichment_outbox"); len(got) != 0 {
 			t.Errorf("enqueued = %v, want none (blank description)", got)
 		}
 	})
@@ -448,7 +443,7 @@ func TestEnqueueGatesOnDescription(t *testing.T) {
 		if n != 0 {
 			t.Errorf("enqueued rows = %d, want 0 for a blank-description job", n)
 		}
-		if got := enqueuedJobIDs(t, pool); len(got) != 0 {
+		if got := outboxJobIDs(t, pool, "enrichment_outbox"); len(got) != 0 {
 			t.Errorf("outbox = %v, want empty", got)
 		}
 	})

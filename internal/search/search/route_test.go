@@ -257,7 +257,7 @@ func TestRouteFacetdRegionWideningAndDisjunctive(t *testing.T) {
 		if len(facets) > 0 {
 			return FacetEngineAnswer{Distribution: map[string]map[string]int64{facets[0]: {"eu": 100, "uk": 30}}}, nil
 		}
-		if g, ok := filter.([][]string); ok && len(g) == 1 && g[0][0] == `regions IN ["eu", "uk"]` {
+		if filter == `regions IN ["eu", "uk"]` {
 			return FacetEngineAnswer{Total: 120}, nil
 		}
 		return FacetEngineAnswer{Total: 500}, nil

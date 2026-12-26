@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // Indian postings state the arrangement in a register of their own: "WFO" (work from
@@ -43,7 +44,7 @@ var indianLabelRemote = regexp.MustCompile(`\b(?:location|work mode|work type|mo
 var indianOnsitePhrases = []string{"work from office", "work-from-office", "working from office", "wfo"}
 
 func indianWorkMode(desc, lower string) string {
-	if !containsAny(lower, indianWorkModeTriggers) {
+	if !stringset.ContainsAny(lower, indianWorkModeTriggers) {
 		return ""
 	}
 	text := foldMarkup(desc)

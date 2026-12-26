@@ -50,19 +50,6 @@ func (c *Client) FacetCounts(ctx context.Context, p FacetParams) (FacetResult, e
 	return res, nil
 }
 
-// andFragment ANDs a fragment onto a filter as FilterFromValues builds it (nil or
-// [][]string). Any other shape is refused: dropping it would count the whole catalogue.
-func andFragment(filter any, frag string) (any, error) {
-	switch f := filter.(type) {
-	case nil:
-		return [][]string{{frag}}, nil
-	case [][]string:
-		return append(slices.Clone(f), []string{frag}), nil
-	default:
-		return nil, fmt.Errorf("search: cannot narrow a %T filter", filter)
-	}
-}
-
 // widenImpliedRegionCounts replaces each implying region's bucket with what choosing it
 // returns (see regionImplies): documents carrying ANY of its regions, counted once. Summing
 // buckets would double-count an EMEA posting carrying both "eu" and "uk", so it asks the
@@ -76,11 +63,7 @@ func widenImpliedRegionCounts(ctx context.Context, query string, filter any, dis
 		if !slices.ContainsFunc(set, func(r string) bool { return dist[r] > 0 }) {
 			continue
 		}
-		widened, err := andFragment(filter, InStrings("regions", set))
-		if err != nil {
-			return err
-		}
-		resp, err := search(ctx, query, widened, nil)
+		resp, err := search(ctx, query, AndFragment(filter, InStrings("regions", set)), nil)
 		if err != nil {
 			return queryErr(ctx, "search: region count "+val, err)
 		}

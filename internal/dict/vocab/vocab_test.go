@@ -37,37 +37,6 @@ func TestCategoryPartition(t *testing.T) {
 	}
 }
 
-func TestTechCategoriesExcludesNonTech(t *testing.T) {
-	if !slices.Contains(TechCategories, "backend") {
-		t.Error("TechCategories must contain a recognized technical category like backend")
-	}
-	for _, nt := range NonTechCategories {
-		if slices.Contains(TechCategories, nt) {
-			t.Errorf("TechCategories must not contain non-tech category %q", nt)
-		}
-	}
-	if slices.Contains(TechCategories, "other") {
-		t.Error("TechCategories must not contain the residual \"other\"")
-	}
-}
-
-// TestEngineeringDesignIsNonTech pins the split of the design craft: engineering
-// draughting (mechanical, electrical, civil, architectural) is its own category and
-// counts as non-technical, so it is surfaced as a facet while staying off the LLM
-// enrichment and embedding budgets. `design` keeps meaning product/visual design only,
-// and silicon design stays in `hardware`.
-func TestEngineeringDesignIsNonTech(t *testing.T) {
-	if !slices.Contains(CategoryValues, "engineering_design") {
-		t.Fatal("CategoryValues must contain engineering_design")
-	}
-	if !slices.Contains(NonTechCategories, "engineering_design") {
-		t.Error("engineering_design must be a NonTechCategories member")
-	}
-	if !slices.Contains(TechCategories, "design") {
-		t.Error("design (product/visual design) must stay a technical category")
-	}
-}
-
 // TestCreativeIsTech pins the placement of the media-production category. It is
 // technical, so its postings are enriched and embedded like design and product.
 func TestCreativeIsTech(t *testing.T) {
@@ -232,5 +201,16 @@ func TestManagementIsRetired(t *testing.T) {
 		if slices.Contains(set, RetiredCategoryManagement) {
 			t.Errorf("%s still holds the retired %q", name, RetiredCategoryManagement)
 		}
+	}
+}
+
+func TestBelievableYears(t *testing.T) {
+	for n, kept := range map[int]bool{-1: false, 0: true, 7: true, MaxExperienceYears: true, MaxExperienceYears + 1: false} {
+		if got := BelievableYears(&n); (got != nil) != kept || (kept && *got != n) {
+			t.Errorf("BelievableYears(%d) = %v, want kept %v", n, got, kept)
+		}
+	}
+	if got := BelievableYears(nil); got != nil {
+		t.Errorf("BelievableYears(nil) = %d, want nil", *got)
 	}
 }

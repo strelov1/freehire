@@ -3,6 +3,7 @@ package location
 import (
 	"strings"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -255,19 +256,10 @@ func stripUKPostcode(tok string) (string, bool) {
 func isUSZip(s string) bool {
 	switch len(s) {
 	case 5:
-		return allDigits(s)
+		return normalize.AllDigits(s)
 	case 10:
-		return s[5] == '-' && allDigits(s[:5]) && allDigits(s[6:])
+		return s[5] == '-' && normalize.AllDigits(s[:5]) && normalize.AllDigits(s[6:])
 	default:
 		return false
 	}
-}
-
-func allDigits(s string) bool {
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return s != ""
 }

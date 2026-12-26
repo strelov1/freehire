@@ -13,6 +13,7 @@ package search
 import (
 	"context"
 	"net/url"
+	"slices"
 	"testing"
 )
 
@@ -154,17 +155,17 @@ func TestIntegration_CompanySearch_IndustryPrecedence(t *testing.T) {
 
 	got := slugs(res.Hits)
 	for _, want := range []string{"curated-fin", "derived-nil", "derived-empty"} {
-		if !contains(got, want) {
+		if !slices.Contains(got, want) {
 			t.Errorf("industries=fintech → %v, missing %s", got, want)
 		}
 	}
 	if len(got) != 3 {
 		t.Errorf("industries=fintech → %v, want exactly the three above", got)
 	}
-	if contains(got, "big-classified") {
+	if slices.Contains(got, "big-classified") {
 		t.Error("a company curated as logistics was matched through its raw domains")
 	}
-	if contains(got, "wide-domains") {
+	if slices.Contains(got, "wide-domains") {
 		t.Error("a company above the domain-count threshold was matched through its raw domains")
 	}
 }

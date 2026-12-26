@@ -127,8 +127,8 @@ type CompaniesWithFreshNonAggregatorCoverageParams struct {
 // selected (one primary-key probe on job_activity each), and EXISTS stops at the first fresh one
 // so a large employer costs no more than a small one.
 //
-// countries scopes the answer to a national-market aggregator's countries (sources.MarketCountries;
-// empty = unscoped): a covering row must hire in one of them or state no country, the same rule
+// countries scopes the answer to the asked posting's own countries (empty = unscoped): a covering
+// row must hire in one of them or state no country, the same rule
 // SuppressAggregatorDuplicatesForCompanies matches twins by. Matching on the name alone let a
 // foreign employer of the same name discard a local one's postings (issue #4412).
 func (q *Queries) CompaniesWithFreshNonAggregatorCoverage(ctx context.Context, arg CompaniesWithFreshNonAggregatorCoverageParams) ([]string, error) {

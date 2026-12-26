@@ -7,6 +7,7 @@ package availability
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -70,11 +71,33 @@ type Busy struct {
 // ValidZone reports whether name is an IANA place. It refuses what time.LoadLocation accepts
 // but is not one ("Local" is the SERVER's zone; "EST" and "Factory" are nowhere).
 func ValidZone(name string) bool {
+	_, ok := Zone(name)
+	return ok
+}
+
+// Zone loads the IANA zone name, under ValidZone's rule: requiring a slash, or exactly "UTC",
+// is what mentorship's validateMentorZone states too.
+func Zone(name string) (*time.Location, bool) {
 	if name != "UTC" && !strings.Contains(name, "/") {
-		return false
+		return nil, false
 	}
-	_, err := time.LoadLocation(name)
-	return err == nil
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return nil, false
+	}
+	return loc, true
+}
+
+// When states a meeting in one reader's zone, naming the zone. An empty or non-IANA zone
+// falls back to UTC AND SAYS SO, never to the other participant's zone: a time labelled with
+// a zone that is not the reader's is undetectably wrong.
+func When(start, end time.Time, zoneName string) string {
+	zone, ok := Zone(zoneName)
+	if !ok {
+		zone, zoneName = time.UTC, "UTC"
+	}
+	return fmt.Sprintf("%s – %s (%s)",
+		start.In(zone).Format("Monday 2 January 2006, 15:04"), end.In(zone).Format("15:04"), zoneName)
 }
 
 // Store reads and writes availability.

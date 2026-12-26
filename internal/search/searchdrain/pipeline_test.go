@@ -35,7 +35,7 @@ func (e *slowEngine) take(verb string, ids []int64) Wait {
 			return err
 		}
 		e.log = append(e.log, "wait "+wave)
-		if len(ids) > 1 && has(ids, e.reject) {
+		if len(ids) > 1 && slices.Contains(ids, e.reject) {
 			return errors.New("document rejected")
 		}
 		if e.mirrored != nil {
@@ -192,7 +192,7 @@ func (q *leasedQueue) Claim(_ context.Context, batch, leaseSeconds int) ([]Claim
 
 func (q *leasedQueue) Complete(_ context.Context, entries []Claimed) error {
 	done := jobIDs(entries)
-	q.ids = slices.DeleteFunc(q.ids, func(id int64) bool { return has(done, id) })
+	q.ids = slices.DeleteFunc(q.ids, func(id int64) bool { return slices.Contains(done, id) })
 	return nil
 }
 

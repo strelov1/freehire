@@ -5,12 +5,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// poolStatter is the slice of *pgxpool.Pool these gauges read. An interface rather than the
-// concrete type so the collector can be driven in a test without opening a database.
-type poolStatter interface {
-	Stat() *pgxpool.Stat
-}
-
 // poolCollector publishes the connection pool's occupancy.
 //
 // Pool occupancy matters because a crawl holding every connection leaves pool.Ping fast and the
@@ -19,7 +13,7 @@ type poolStatter interface {
 // A Collector, not a polled gauge: Stat() reads in-memory counters, so scrape-time reads are
 // cheaper and fresher, with no interval or ticker to manage.
 type poolCollector struct {
-	pool poolStatter
+	pool *pgxpool.Pool
 
 	acquired  *prometheus.Desc
 	idle      *prometheus.Desc
@@ -30,7 +24,7 @@ type poolCollector struct {
 
 // NewPoolCollector builds the collector for one pool. Register it on the default registry
 // with prometheus.MustRegister; cmd/server does.
-func NewPoolCollector(pool poolStatter) prometheus.Collector {
+func NewPoolCollector(pool *pgxpool.Pool) prometheus.Collector {
 	return &poolCollector{
 		pool: pool,
 		acquired: prometheus.NewDesc("freehire_db_pool_acquired_connections",

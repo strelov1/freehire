@@ -16,6 +16,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // readLastActivity evaluates the function on one application row.
@@ -53,7 +55,7 @@ func insertStageSet(t *testing.T, pool *pgxpool.Pool, uid, appID, jobID int64, s
 // check: an employer-sourced stage_set is activity and a candidate-sourced one is not.
 func TestLastActivityCountsTheEmployersMoveOnPostgres(t *testing.T) {
 	pool := startPostgres(t)
-	uid := seedAPIKeyUser(t, pool, "shared-clock-employer@example.test")
+	uid := testdb.VerifiedUser(t, pool, "shared-clock-employer@example.test")
 	jid := insertJob(t, pool, "shared-clock-employer")
 	applied := time.Now().Add(-30 * 24 * time.Hour).UTC().Truncate(time.Second)
 	applyAt(t, New(pool), uid, jid, applied)
@@ -82,7 +84,7 @@ func TestLastActivityCountsTheEmployersMoveOnPostgres(t *testing.T) {
 func TestLastActivityReadsOrphanMailByApplication(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	uid := seedAPIKeyUser(t, pool, "shared-clock-orphan@example.test")
+	uid := testdb.VerifiedUser(t, pool, "shared-clock-orphan@example.test")
 	jid := insertJob(t, pool, "shared-clock-orphan")
 	applied := time.Now().Add(-30 * 24 * time.Hour).UTC().Truncate(time.Second)
 	applyAt(t, New(pool), uid, jid, applied)
@@ -117,7 +119,7 @@ func TestLastActivityReadsOrphanMailByApplication(t *testing.T) {
 func TestSilentCandidatesShareTheAwaitsReplyGate(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	uid := seedAPIKeyUser(t, pool, "shared-gate@example.test")
+	uid := testdb.VerifiedUser(t, pool, "shared-gate@example.test")
 	q := New(pool)
 	applied := time.Now().Add(-40 * 24 * time.Hour).UTC().Truncate(time.Second)
 
@@ -166,7 +168,7 @@ func TestSilentCandidatesShareTheAwaitsReplyGate(t *testing.T) {
 func TestLastActivityIsNullOnceProgressIsCleared(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	uid := seedAPIKeyUser(t, pool, "shared-clock-cleared@example.test")
+	uid := testdb.VerifiedUser(t, pool, "shared-clock-cleared@example.test")
 	q := New(pool)
 	applied := time.Now().Add(-40 * 24 * time.Hour).UTC().Truncate(time.Second)
 

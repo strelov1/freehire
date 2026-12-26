@@ -4,8 +4,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/regexp"
-	"golang.org/x/text/unicode/norm"
 )
 
 // polishOnlyWords are words no other language reaching the fallback spells this way,
@@ -115,13 +115,7 @@ func foldPolish(lower string) string {
 	lower = foldPolishGender(lower)
 	lower = polishJuniorAbbrev.ReplaceAllString(lower, "${1}mlodszy ")
 	lower = strings.ReplaceAll(lower, "ł", "l")
-	var b strings.Builder
-	for _, r := range norm.NFD.String(lower) {
-		if !unicode.Is(unicode.Mn, r) {
-			b.WriteRune(r)
-		}
-	}
-	return polishSeniorAbbrev.ReplaceAllString(b.String(), "${1}starszy $2")
+	return polishSeniorAbbrev.ReplaceAllString(normalize.DropMarks(lower), "${1}starszy $2")
 }
 
 // polishJuniorAbbrev is "Mł." — the abbreviated "Młodszy". Only the spelling with
