@@ -22,9 +22,10 @@ var (
 	// HAVE INSURANCE LICENSE" is a real vacancy.
 	placeholderWarnRe = regexp.MustCompile(`(?i)\b(do\s*n[o']?t\s+apply|please\s+ignore)\b`)
 	testWordRe        = regexp.MustCompile(`(?i)\btest(ing)?\b`)
-	// unfilledTitleRe is Cornerstone's prompt left in place of a title. All 397 open postings that
-	// carried it on 2026-12-26 had the prompt for a description too.
-	unfilledTitleRe = regexp.MustCompile(`(?i)ENTER DISPLAY JOB TITLE`)
+	// unfilledTitleRe is Cornerstone's prompt left in place of a title, or only the brackets of
+	// that prompt. All 964 open postings that carried it on 2026-12-26 had a blank template for a
+	// description too. The brackets must stand alone: ">> Fahrer (m/w/d) <<" is a real vacancy.
+	unfilledTitleRe = regexp.MustCompile(`(?i)enter \w+ job title|stellenbezeichnung eintragen|^\s*[<>]+(\s*\(w/m\))?(\s*-\s*copy)*\s*$`)
 )
 
 // placeholderTitle reports whether a posting's title says it is a test placeholder.
