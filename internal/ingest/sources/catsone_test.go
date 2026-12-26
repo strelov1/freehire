@@ -65,10 +65,7 @@ func TestCatsoneFetchListingThenDetailAndMaps(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j, ok := byID["16831828"]
 	if !ok {
 		t.Fatalf("missing job 16831828 in %v", byID)

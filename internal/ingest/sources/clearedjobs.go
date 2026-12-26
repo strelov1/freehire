@@ -2,10 +2,8 @@ package sources
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -38,7 +36,7 @@ import (
 // "Security Clearance:" line, which the clearance dictionary (internal/dict/location) reads into
 // requires_clearance and clearance_levels the same way it reads an employer's own label.
 type clearedjobs struct {
-	http clearedjobsHTTP
+	http sitemapBoardHTTP
 	// limiter paces every request of a run, sitemap, listing and posting page alike.
 	limiter waiter
 	// freshPerRun and backlogPerRun bound one run's posting pages; see clearedjobsFreshPerRun.
@@ -51,11 +49,6 @@ type clearedjobs struct {
 	// retryBackoff is the first pause before a refused request is asked again; it doubles.
 	retryBackoff time.Duration
 	now          func() time.Time
-}
-
-type clearedjobsHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -103,7 +96,7 @@ const (
 )
 
 // NewClearedJobs builds the adapter over the given client.
-func NewClearedJobs(c clearedjobsHTTP) Source {
+func NewClearedJobs(c sitemapBoardHTTP) Source {
 	return clearedjobs{
 		http:           c,
 		limiter:        rate.NewLimiter(rate.Every(clearedjobsRequestInterval), 1),
@@ -235,17 +228,12 @@ func (s clearedjobs) list(ctx context.Context) ([]clearedjobsPosting, error) {
 // retry paces and runs call, asking again after a refusal (403/429) or a server failure, which
 // the Scrapling client does not retry itself.
 func (s clearedjobs) retry(ctx context.Context, call func() error) error {
-	return retryWhile(ctx, clearedjobsRetries, s.retryBackoff, clearedjobsRefused, func() error {
+	return retryWhile(ctx, clearedjobsRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
 		return call()
 	})
-}
-
-func clearedjobsRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // clearedjobsLD is the part of the posting page's schema.org JobPosting the adapter reads.
@@ -322,27 +310,11 @@ func clearedjobsJob(ld clearedjobsLD, p clearedjobsPosting) (Job, bool) {
 			strings.TrimSpace(addr.Region),
 			strings.TrimSpace(addr.Country),
 		),
-		EmploymentType: clearedjobsEmploymentType(ld.EmploymentType),
+		EmploymentType: schemaEmploymentType(ld.EmploymentType),
 		PostedAt:       NotFuture(parseRFC3339(strings.TrimSpace(ld.DatePosted))),
 	}
 	if code := location.NormalizeCountry(strings.TrimSpace(addr.Country)); code != "" {
 		j.Countries = []string{code}
 	}
 	return j, true
-}
-
-// clearedjobsEmploymentType maps the JobPosting's employment type; "OTHER", which is half the
-// board, says nothing.
-func clearedjobsEmploymentType(s string) string {
-	switch strings.ToUpper(strings.TrimSpace(s)) {
-	case "FULL_TIME":
-		return "full_time"
-	case "PART_TIME":
-		return "part_time"
-	case "CONTRACTOR", "TEMPORARY":
-		return "contract"
-	case "INTERN":
-		return "internship"
-	}
-	return ""
 }
