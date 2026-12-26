@@ -143,7 +143,8 @@ const expiredRereadSlices = 7
 // id weeks after the deadline and only the detail states the new date, so without the re-read the
 // posting stays closed for as long as the source shows it. A source may also just go on listing
 // expired postings (EURES), hence one day a week. A page that yields no posting leaves no stamp
-// and is asked for on every crawl, of that day alone.
+// and is asked for on every crawl, of that day alone. A quiet board, crawled every three days at
+// the least (pipeline.QuietFor), meets each of its days within three weeks.
 func ExpiredReread(now time.Time) BodyRefresh {
 	const day = 24 * time.Hour
 	return BodyRefresh{

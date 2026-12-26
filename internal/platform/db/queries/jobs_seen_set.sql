@@ -36,8 +36,10 @@
 -- posting would otherwise cost a detail request on every crawl for good. Past the bound the row
 -- is withheld on one day of the week, expired_reread_slot (hashed as the body slot is), until it
 -- has been read that day (expired_reread_cutoff): employers republish a vacancy under its old id
--- weeks after the deadline. Written as an OR over the kept cases rather than NOT over the withheld
--- ones: a NULL deadline (most sources) would make the NOT form NULL and drop the row from the set.
+-- weeks after the deadline. That stamp is read by a scalar subquery and not EXISTS, which the
+-- planner may turn into a hash of all of job_activity (42M rows) for a large source. Written as an
+-- OR over the kept cases rather than NOT over the withheld ones: a NULL deadline (most sources)
+-- would make the NOT form NULL and drop the row from the set.
 --
 -- The read is shaped to stay index-only, because it covers the provider's every stored row
 -- (linkedin's ~640k, closed ones included) and visiting the jobs heap for each made it the
@@ -66,8 +68,8 @@ WHERE j.source = sqlc.arg(source)
        OR (j.application_deadline < sqlc.arg(deadline_recheck_from)::date
            AND (abs(hashtext(j.external_id)::bigint) % sqlc.arg(expired_reread_slices)::bigint
                    <> sqlc.arg(expired_reread_slot)::bigint
-                OR EXISTS (SELECT 1 FROM job_activity a
-                           WHERE a.job_id = j.id AND a.hydrated_at >= sqlc.arg(expired_reread_cutoff)))));
+                OR (SELECT a.hydrated_at FROM job_activity a
+                    WHERE a.job_id = j.id) >= sqlc.arg(expired_reread_cutoff))));
 
 -- name: ExistingExternalIDsByBoard :many
 -- Seen-set of ONE board of a multi-board provider. The lookup runs once per crawled board, so a
@@ -106,6 +108,6 @@ WHERE j.source = sqlc.arg(source)
        OR (j.application_deadline < sqlc.arg(deadline_recheck_from)::date
            AND (abs(hashtext(j.external_id)::bigint) % sqlc.arg(expired_reread_slices)::bigint
                    <> sqlc.arg(expired_reread_slot)::bigint
-                OR EXISTS (SELECT 1 FROM job_activity a
-                           WHERE a.job_id = j.id AND a.hydrated_at >= sqlc.arg(expired_reread_cutoff)))));
+                OR (SELECT a.hydrated_at FROM job_activity a
+                    WHERE a.job_id = j.id) >= sqlc.arg(expired_reread_cutoff))));
 

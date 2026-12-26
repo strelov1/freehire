@@ -279,11 +279,22 @@ func TestSaraminEmptyListingFails(t *testing.T) {
 
 func TestSaraminLabels(t *testing.T) {
 	now := time.Date(2026, 12, 30, 3, 0, 0, 0, time.UTC)
-	if d := saraminDeadline("~01.05(월)", now); d == nil || d.Format("2006-01-02") != "2027-01-05" {
-		t.Errorf("a deadline across new year = %v", d)
-	}
-	if d := saraminDeadline("~12.31(목)", now); d == nil || d.Format("2006-01-02") != "2026-12-31" {
-		t.Errorf("same-year deadline = %v", d)
+	// The label omits the year, and its weekday tells it. A posting may stay listed past its
+	// deadline: reading that one as next year's would reopen it until then.
+	for _, tc := range []struct{ label, today, want string }{
+		{"~12.31(목)", "2026-12-30", "2026-12-31"},
+		{"~01.05(화)", "2026-12-30", "2027-01-05"},
+		{"~12.20(일)", "2027-01-05", "2026-12-20"},
+		{"~09.20(일)", "2026-12-30", "2026-09-20"},
+		{"~09.20(월)", "2026-12-30", "2027-09-20"},
+	} {
+		today, err := time.Parse(time.DateOnly, tc.today)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d := saraminDeadline(tc.label, today); d == nil || d.Format(time.DateOnly) != tc.want {
+			t.Errorf("%s read on %s = %v, want %s", tc.label, tc.today, d, tc.want)
+		}
 	}
 	for _, open := range []string{"상시채용", "채용시", ""} {
 		if d := saraminDeadline(open, now); d != nil {
