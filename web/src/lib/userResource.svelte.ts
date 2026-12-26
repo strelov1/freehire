@@ -103,12 +103,14 @@ export abstract class UserResource<T> {
   }
 
   /** Re-fetch after a write, which `ensureLoaded` would no-op once loaded. Best-effort:
-   *  a failure keeps the previous copy rather than blanking it. */
-  async refresh(): Promise<void> {
+   *  a failure keeps the previous copy rather than blanking it, and resolves false, as a
+   *  superseded read does (see reload). */
+  async refresh(): Promise<boolean> {
     try {
-      await this.reload();
+      return await this.reload();
     } catch (err) {
       console.warn('user store: refresh failed', err);
+      return false;
     }
   }
 
