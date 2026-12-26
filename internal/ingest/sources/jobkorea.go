@@ -5,12 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
@@ -142,38 +140,14 @@ func (s jobkorea) FetchNew(ctx context.Context, _ CompanyEntry, seen func(extern
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []jobkoreaPosting
-	for _, p := range postings {
-		if seen(p.externalID()) {
-			jobs = append(jobs, Job{ExternalID: p.externalID(), URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
 	// Expired and gone postings remain unseen. Reserve a moving window so a prefix of
 	// terminal or unreadable postings cannot take every slot on every run.
-	backlog := min(jobkoreaBacklogLane, s.maxNewPerRun)
-	picked := hydrationLanes(unseen, s.maxNewPerRun-backlog, backlog, s.now())
-	var answered atomic.Int64
-	read := fetchDetails(picked, jobkoreaDetailWorkers, func(p jobkoreaPosting) (Job, bool) {
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("jobkorea: posting %d failed; deferring: %v", p.id, err)
-			return unreadableDetail(p.externalID(), p.url, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone or expired.
-	if len(picked) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("jobkorea: requested %d posting pages and none answered", len(picked))
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("jobkorea: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "jobkorea", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Backlog: jobkoreaBacklogLane, Now: s.now(),
+		Workers: jobkoreaDetailWorkers, MarkUnreadable: true}, postings, seen, DetailGate{}, nil,
+		func(p jobkoreaPosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
+		func(p jobkoreaPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads every posting sitemap the index names and returns their postings, newest id first.

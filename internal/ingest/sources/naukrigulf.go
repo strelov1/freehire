@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
@@ -144,43 +142,17 @@ func (s naukrigulf) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exte
 	if err != nil {
 		return nil, err
 	}
-	var jobs, unseen []Job
-	deferred := 0
+	var listed []Job
 	for _, r := range rows {
-		base, ok := naukrigulfBaseJob(r)
-		if !ok {
-			continue
+		if base, ok := naukrigulfBaseJob(r); ok {
+			listed = append(listed, base)
 		}
-		if seen(base.ExternalID) {
-			base.SeenRefresh = true
-			jobs = append(jobs, base)
-			continue
-		}
-		if len(unseen) >= s.maxNewPerRun {
-			deferred++
-			continue
-		}
-		unseen = append(unseen, base)
 	}
-	var answered atomic.Int64
-	jobs = append(jobs, fetchDetails(unseen, naukrigulfDetailWorkers, func(base Job) (Job, bool) {
-		job, ok, err := s.withDetail(ctx, base)
-		if err != nil {
-			log.Printf("naukrigulf: posting %s failed; deferring: %v", base.ExternalID, err)
-			return unreadableDetail(base.ExternalID, base.URL, base.Company), true
-		}
-		answered.Add(1)
-		return job, ok
-	})...)
-	// A crawl that asked for details and got no answer to any is broken, not quiet. "Answered"
-	// counts a posting the site reported gone.
-	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("naukrigulf: requested %d posting details and none answered", len(unseen))
-	}
-	if deferred > 0 {
-		log.Printf("naukrigulf: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
-	}
-	return jobs, nil
+	return hydrateNew(ctx, hydration{Provider: "naukrigulf", Noun: "posting", Plural: "postings", Unit: "posting details",
+		MaxNewPerRun: s.maxNewPerRun, Workers: naukrigulfDetailWorkers, MarkUnreadable: true}, listed, seen, DetailGate{}, nil,
+		func(base Job) Job { return base },
+		func(base Job) any { return base.ExternalID },
+		s.withDetail)
 }
 
 // list walks the search by Offset to the first empty page and returns every distinct posting,

@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"sort"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -145,42 +143,12 @@ func (s cadremploi) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exte
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []cadremploiPosting
-	for _, p := range postings {
-		if seen(p.id) {
-			jobs = append(jobs, Job{ExternalID: p.id, URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.freshPerRun, s.backlogPerRun, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, cadremploiDetailWorkers, func(p cadremploiPosting) (Job, bool) {
-		if nearDeadline(ctx, s.deadlineMargin) {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("cadremploi: posting %s failed; deferring: %v", p.id, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone; postings left for want of time are not failures.
-	if int64(len(picked)) > outOfTime.Load() && answered.Load() == 0 {
-		return nil, fmt.Errorf("cadremploi: requested %d posting pages and none answered", int64(len(picked))-outOfTime.Load())
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("cadremploi: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("cadremploi: %d new postings past this run's bound of %d, deferred to later runs", deferred, len(picked))
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "cadremploi", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.freshPerRun + s.backlogPerRun, Backlog: s.backlogPerRun, Now: s.now(),
+		Workers: cadremploiDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, DetailGate{}, nil,
+		func(p cadremploiPosting) Job { return Job{ExternalID: p.id, URL: p.url} },
+		func(p cadremploiPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads the sitemap's pages until one answers 404 and returns their postings, most recently

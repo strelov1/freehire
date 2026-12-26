@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -84,27 +83,15 @@ func (s awwwards) FetchNew(ctx context.Context, _ CompanyEntry, seen func(extern
 		return nil, err
 	}
 	dev := s.developmentSlugs(ctx)
-	var attempted, answered atomic.Int64
-	jobs := fetchDetails(postings, awwwardsDetailWorkers, func(p awwwardsPosting) (Job, bool) {
-		if seen(p.slug) {
-			return Job{ExternalID: p.slug, URL: p.url, SeenRefresh: true}, true
-		}
-		attempted.Add(1)
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("awwwards: posting %s failed; deferring: %v", p.slug, err)
-			return unreadableDetail(p.slug, p.url, ""), true
-		}
-		answered.Add(1)
-		job.IsTechHint = dev[p.slug]
-		return job, ok
-	})
-	// Postings were due a page and none answered: the pages changed shape or are walled, which
-	// a list-only success would report as a healthy crawl.
-	if attempted.Load() > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("awwwards: requested %d posting pages and none answered", attempted.Load())
-	}
-	return jobs, nil
+	return hydrateNew(ctx, hydration{Provider: "awwwards", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: len(postings), Workers: awwwardsDetailWorkers, MarkUnreadable: true}, postings, seen, DetailGate{}, nil,
+		func(p awwwardsPosting) Job { return Job{ExternalID: p.slug, URL: p.url} },
+		func(p awwwardsPosting) any { return p.slug },
+		func(ctx context.Context, p awwwardsPosting) (Job, bool, error) {
+			job, ok, err := s.detail(ctx, p)
+			job.IsTechHint = dev[p.slug]
+			return job, ok, err
+		})
 }
 
 // developmentSlugs is the set of postings the site's "programming" category lists. The hint is

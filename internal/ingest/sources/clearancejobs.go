@@ -6,13 +6,11 @@ import (
 	"fmt"
 	stdhtml "html"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
@@ -140,37 +138,11 @@ func (s clearancejobs) FetchNew(ctx context.Context, _ CompanyEntry, seen func(e
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []clearancejobsPosting
-	deferred := 0
-	for _, p := range live {
-		if seen(p.externalID()) {
-			jobs = append(jobs, Job{ExternalID: p.externalID(), URL: p.url, SeenRefresh: true})
-			continue
-		}
-		if len(unseen) >= s.maxNewPerRun {
-			deferred++
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	var answered atomic.Int64
-	read := fetchDetails(unseen, clearancejobsDetailWorkers, func(p clearancejobsPosting) (Job, bool) {
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("clearancejobs: posting %d failed; deferring: %v", p.id, err)
-			return unreadableDetail(p.externalID(), p.url, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("clearancejobs: requested %d posting pages and none answered", len(unseen))
-	}
-	if deferred > 0 {
-		log.Printf("clearancejobs: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "clearancejobs", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Workers: clearancejobsDetailWorkers, MarkUnreadable: true}, live, seen, DetailGate{}, nil,
+		func(p clearancejobsPosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
+		func(p clearancejobsPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads every posting sitemap the index names and returns their postings, oldest id first.
