@@ -17,12 +17,8 @@
   title="Recruiter contacts — write to the person who hires | freehire"
   description="On any job page, see who recruits at that company and their work email, and draft a short personal note from your CV. A lookup that finds nobody is not counted. Part of Pro."
   {canonical}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <RecruiterContactsLandingView price={data.price} />

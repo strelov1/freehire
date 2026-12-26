@@ -31,12 +31,8 @@
   description="Search millions of tech jobs indexed straight from company career boards, deduplicated and tagged by stack, seniority and location. Free, open source, no walls."
   canonical={seo.canonical}
   robots={seo.robots}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <!-- Primary heading kept for search engines and assistive tech, but visually

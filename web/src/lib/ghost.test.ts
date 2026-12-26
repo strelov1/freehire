@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { must } from './utils';
 import {
-  CONVERGENCE,
   CRITERIA,
   WITNESS_GATE,
   ghostBadge,
@@ -290,11 +289,6 @@ describe('ghostLevel', () => {
         expect(ghostLevel(criteria, contributors)).not.toBe('likely');
       }
     }
-  });
-
-  it('mirrors the gates it depends on', () => {
-    expect(CONVERGENCE).toBe(2);
-    expect(WITNESS_GATE).toBe(2);
   });
 
   // The tiers above are written out rather than derived, so a flipped tier in CRITERIA

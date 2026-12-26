@@ -15,12 +15,8 @@
   title="Ghost jobs — which postings are not being filled, and why we think so | freehire"
   description="Between 18% and 27% of listings are jobs nobody is working to fill. freehire watches how a posting behaves and what happened to people who applied, then shows the facts behind every warning — never a claim about an employer's intent."
   {canonical}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <GhostLandingView />

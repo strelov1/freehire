@@ -17,7 +17,7 @@ import {
   filtersWithParts,
 } from './facetModel';
 import { type JobSort } from './jobSort';
-import { type Sign, facetSetSign, facetCycle, facetPick, facetToggleSign, facetAdd, facetRemove } from './facetSign';
+import { type Sign, facetSetSign, facetCycle, facetPick, facetAdd, facetRemove } from './facetSign';
 
 export * from './facetModel';
 export * from './facetSign';
@@ -217,11 +217,6 @@ export class FilterStore {
   /** Select-dropdown interaction: add a value to include, or clear it if selected. */
   pick(param: string, v: string) {
     this.#setFacet(param, facetPick(this.facet(param), v));
-  }
-
-  /** Per-chip toggle: flip a value between include and exclude. */
-  toggleSign(param: string, v: string) {
-    this.#setFacet(param, facetToggleSign(this.facet(param), v));
   }
 
   /** Add a token to a facet's include set (token inputs); no-op on blank or duplicate. */

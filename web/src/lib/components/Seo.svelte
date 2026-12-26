@@ -11,6 +11,7 @@
     ogType = 'website',
     image,
     robots,
+    jsonLd,
   }: {
     title: string;
     description?: string;
@@ -24,12 +25,18 @@
     // default (indexable), which is what nearly every page wants. Routes that
     // suppress themselves conditionally build this with `listingRobots`.
     robots?: string;
+    // A structured-data <script> built by `jsonLdScript`.
+    jsonLd?: string;
   } = $props();
 
   const previewImage = $derived(image ?? `${page.url.origin}/og.png`);
 </script>
 
 <svelte:head>
+  {#if jsonLd}
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
+    {@html jsonLd}
+  {/if}
   <title>{title}</title>
   {#if description}
     <meta name="description" content={description} />

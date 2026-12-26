@@ -29,9 +29,6 @@ export const messages = defineMessages(
     empty: 'Nothing here yet. Apply to a job, follow one up, or move an application along, and the day lights up.',
     emptyCta: 'Go to your board',
     panelNothing: 'Nothing happened on this day.',
-    recordedByYou: 'recorded by you',
-    applicationLink: 'application',
-    messageLink: 'message',
   },
   {
     ru: {
@@ -51,9 +48,6 @@ export const messages = defineMessages(
       empty: 'Пока пусто. Откликнитесь на вакансию, напомните о себе или передвиньте отклик — и день загорится.',
       emptyCta: 'Перейти на доску',
       panelNothing: 'В этот день ничего не происходило.',
-      recordedByYou: 'записано вами',
-      applicationLink: 'отклик',
-      messageLink: 'письмо',
     },
   },
 );

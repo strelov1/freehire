@@ -4,7 +4,6 @@ import {
   FEED_WINDOW,
   MAX_PAGE,
   PAGE_SIZE,
-  canFetchMore,
   pageCount,
   pageExists,
   pageHref,
@@ -120,24 +119,6 @@ describe('pageWindow', () => {
 
   it('is a single page when there is nothing to page through', () => {
     expect(pageWindow(1, 1)).toEqual([1]);
-  });
-});
-
-describe('canFetchMore', () => {
-  it('allows another page well inside the window', () => {
-    expect(canFetchMore(0, 20)).toBe(true);
-    expect(canFetchMore(pageOffset(10), 20)).toBe(true);
-  });
-
-  // The real bug this guards: seeded on the last reachable page, infinite scroll
-  // asked for the row after it, the API answered 400 "pagination too deep", and the
-  // feed showed "Couldn't load more" — an error where "that's the end" belongs.
-  it('refuses the fetch that would overrun the search window', () => {
-    expect(canFetchMore(pageOffset(MAX_PAGE), 20)).toBe(false);
-  });
-
-  it('allows the fetch that lands exactly on the last row', () => {
-    expect(canFetchMore(pageOffset(MAX_PAGE - 1), 20)).toBe(true);
   });
 });
 

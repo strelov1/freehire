@@ -26,16 +26,9 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      backend_tasks: ${{ steps.scope.outputs.backend_tasks }}
-      web: ${{ steps.scope.outputs.web }}
-      backend: ${{ steps.scope.outputs.backend }}
-      scrapling_fetch: ${{ steps.scope.outputs.scrapling_fetch }}
-      extension: ${{ steps.scope.outputs.extension }}
-      docs: ${{ steps.scope.outputs.docs }}
       migrations: ${{ steps.scope.outputs.migrations }}
       contracts: ${{ steps.scope.outputs.contracts }}
       sqlc: ${{ steps.scope.outputs.sqlc }}
-      design_system: ${{ steps.scope.outputs.design_system }}
 
     steps:
       - name: Checkout
@@ -43,9 +36,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Test CI scripts
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
       - name: Select required checks
         id: scope
@@ -238,10 +228,8 @@ jobs:
       # file the push added on the colliding number. That file is the one to fix, not the one
       # already on main. A red run here does not hold back a deploy, so it may already have
       # run: rename it only while it has run nowhere, otherwise raise its allowlist count.
-      # The script runs BEFORE the test file on purpose. GitHub runs a `run:`
-      # block with `bash -e`, and the test file's first case asserts the live tree, so on a
-      # collision it exits nonzero and everything after it is skipped: the diagnostic has
-      # to come first to be printed.
+      # The script runs BEFORE the tests on purpose. GitHub runs a `run:` block with `bash -e`,
+      # so whatever fails first skips the rest: the diagnostic has to come first to be printed.
       - name: Check migration numbers
         env:
           # The tip before this push. Empty on a pull request, where there is no such

@@ -26,14 +26,6 @@ jobs:
     outputs:
       backend_tasks: ${{ steps.scope.outputs.backend_tasks }}
       web: ${{ steps.scope.outputs.web }}
-      backend: ${{ steps.scope.outputs.backend }}
-      scrapling_fetch: ${{ steps.scope.outputs.scrapling_fetch }}
-      extension: ${{ steps.scope.outputs.extension }}
-      docs: ${{ steps.scope.outputs.docs }}
-      migrations: ${{ steps.scope.outputs.migrations }}
-      contracts: ${{ steps.scope.outputs.contracts }}
-      sqlc: ${{ steps.scope.outputs.sqlc }}
-      design_system: ${{ steps.scope.outputs.design_system }}
 
     steps:
       - name: Checkout

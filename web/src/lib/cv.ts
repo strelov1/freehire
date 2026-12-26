@@ -19,19 +19,13 @@ import type {
   Analysis,
   AutopilotEntry,
 } from './generated/contracts';
+import type { components } from './generated/api';
 import type { PeriodDate } from './types';
 import { formatPeriodDate, formatPeriodRange } from './periodDate';
 
-/** CV metadata (list rows and mutation responses). */
-export interface CvMeta {
-  /** A CV id is a random UUID the client treats as opaque — never parsed, never
-   *  compared for order, only passed back. */
-  id: string;
-  title: string;
-  template_id: string;
-  created_at: string;
-  updated_at: string;
-}
+/** CV metadata (list rows and mutation responses). A CV id is a random UUID the client treats
+ *  as opaque — never parsed, never compared for order, only passed back. */
+export type CvMeta = components['schemas']['CvMeta'];
 
 /** The candidate's saved defaults for a NEW CV's template/typography/margins — or, when they
  *  have never saved any, the system's standard CV defaults (never an absent/empty shape). */
@@ -86,15 +80,7 @@ export interface CvRecord extends CvMeta {
  *
  *  `distinct_visitors` is absent — not zero — when the deployment cannot identify visitors at
  *  all. Rendering an absent count as 0 would say "nobody" about any number of people. */
-export interface CvTracerLink {
-  source_path: string;
-  destination_url: string;
-  traced_url: string;
-  clicks: number;
-  bot_clicks: number;
-  distinct_visitors?: number;
-  last_click_at?: string;
-}
+export type CvTracerLink = components['schemas']['CvTracerLink'];
 
 /** A tailored CV in the /my/cvs re-open list: metadata plus the vacancy (slug, title, company)
  *  and the bound agent session, so a row renders as a company card linking to its workspace. */
@@ -139,13 +125,7 @@ export interface UpdateCvInput {
 /** Request body for POST /api/v1/me/jd/resolve — exactly one of `job_slug`/`url`/`text`.
  *  `title`/`company` are optional hints used only alongside `text` (they improve
  *  classification/skill derivation but are not required). */
-export interface JdResolveInput {
-  job_slug?: string;
-  url?: string;
-  text?: string;
-  title?: string;
-  company?: string;
-}
+export type JdResolveInput = components['schemas']['JobDescriptionSource'];
 
 /** A CV template the user can pick in the gallery. `photo` marks the templates that print the
  *  profile headshot — the gallery prompts for an upload when there is none. Mirrors
@@ -282,11 +262,6 @@ export const blankLanguage = (): Language => ({ name: '', level: '' });
 export const blankProject = (): Project => ({ name: '', link: '', bullets: [''] });
 
 export const blankCertification = (): Certification => ({ name: '', issuer: '', year: undefined });
-
-/** The title to show for a CV whose title is blank. */
-export function cvTitle(title: string): string {
-  return title.trim() || 'Untitled CV';
-}
 
 // ---- Preview projections ----
 // Pure string composers that mirror the classic-ats Typst template's layout rules, so the live

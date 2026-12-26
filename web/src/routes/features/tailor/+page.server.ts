@@ -6,9 +6,6 @@ import type { PageServerLoad } from './$types';
 // reads no cookie: this page is cached by URL alone. A failed load drops the price, and
 // the button falls back to /pricing — a missing price is better than a stale one.
 export const load: PageServerLoad = async ({ fetch }) => {
-  try {
-    return { price: proMonthlyPrice(await serverApi(fetch).plans()) };
-  } catch {
-    return { price: null };
-  }
+  const api = serverApi(fetch);
+  return { price: proMonthlyPrice(await api.plans().catch(() => null)) };
 };
