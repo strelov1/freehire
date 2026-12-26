@@ -21,11 +21,6 @@ export type MyJob = Omit<components['schemas']['TrackedJob'], 'job'> & {
   job: JobCard | null;
 };
 
-/** One required question an auto-apply answer preview has no answer for yet.
- *  `will_draft_at_submission` distinguishes "the real submission will fill this in
- *  automatically" from "nothing can answer this". */
-export type AutoApplyPreviewPending = components['schemas']['AutoApplyPreviewPending'];
-
 /** What a tracked job's own drawer read (`TrackedApplication.auto_apply`) surfaces about
  *  its live auto-apply attempt (openspec/changes/archive/2026-09-05-auto-apply-review-tracking).
  *  `resolved_preview` is present only when `status` is `pending_review`; `unmapped` only
