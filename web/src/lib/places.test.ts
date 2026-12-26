@@ -64,6 +64,14 @@ describe('searchPlaces', () => {
     expect(await named('none')).toBeUndefined();
   });
 
+  it('does not decide on a name still being typed, even with one match', async () => {
+    answer('Lisbon/pt');
+    expect(await named('Lisbo', 'pt')).toBeUndefined();
+    expect(await named('Lisbo, Portugal')).toBeUndefined();
+    answer();
+    expect(await named('Kazakh', 'kz')).toBeUndefined();
+  });
+
   it('puts the known country first, so a shared name means the place there', async () => {
     answer('Valencia/ve', 'Valencia/es');
     expect(await named('Valencia')).toBe('Valencia, Venezuela');

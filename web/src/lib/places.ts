@@ -41,7 +41,9 @@ export async function searchPlaces(text: string, home = ''): Promise<{ places: P
   if (suffix && !within) return { places };
   const exact = places.find((p) => keysOf(p).includes(key));
   // A local name: the server matches "Lisboa" and answers "Lisbon". Its lone answer to a word
-  // that is no place can be odd ("none" finds Richmond), so the country has to agree.
-  const local = places.length === 1 ? places.find((p) => p.country === (within ?? home)) : undefined;
+  // that is no place can be odd ("none" finds Richmond), so the country has to agree. The
+  // start of the answer itself ("Lisbo") is a name still being typed.
+  const [lone] = places.length === 1 ? cities : [];
+  const local = lone?.country === (within ?? home) && !cityKey(lone.city).startsWith(key) ? lone : undefined;
   return { places, named: exact ?? local };
 }
