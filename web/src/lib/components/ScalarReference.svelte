@@ -34,8 +34,11 @@
   });
 </script>
 
+<!-- The element is part of the raw string: Svelte puts a marker comment before {@html} output, and
+     Vue hydrates #scalar-app from its first child. With the marker inside, it finds no match and
+     draws the whole reference a second time. -->
 <!-- eslint-disable-next-line svelte/no-at-html-tags -- server-rendered by renderApiReferenceToString from the generated OpenAPI document, no user input -->
-<div id="scalar-app">{@html scalarHtml}</div>
+{@html `<div id="scalar-app">${scalarHtml}</div>`}
 
 <style>
   /* Map Scalar's own theme surface onto the design system's live tokens (not a
