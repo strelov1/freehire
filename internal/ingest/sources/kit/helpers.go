@@ -1,11 +1,13 @@
 package kit
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -67,16 +69,19 @@ func FetchDetails[P any](postings []P, workers int, fetch func(P) (Job, bool)) [
 // postings; what it re-reads in passing is the cost of not keeping a record of declined ids,
 // which nothing in the pipeline does.
 func HydrationLanes[P any](unseen []P, fresh, backlog int, now time.Time) []P {
+	picked, _ := splitLanes(unseen, fresh, backlog, now)
+	return picked
+}
+
+// splitLanes is HydrationLanes together with the postings it leaves for a later run.
+func splitLanes[P any](unseen []P, fresh, backlog int, now time.Time) (picked, left []P) {
 	if len(unseen) <= fresh+backlog {
-		return unseen
+		return unseen, nil
 	}
-	picked := append([]P(nil), unseen[:fresh]...)
 	rest := unseen[fresh:]
 	start := int((now.Unix() / 3600 * int64(backlog)) % int64(len(rest)))
-	for i := 0; i < backlog; i++ {
-		picked = append(picked, rest[(start+i)%len(rest)])
-	}
-	return picked
+	turned := slices.Concat(rest[start:], rest[:start])
+	return slices.Concat(unseen[:fresh], turned[:backlog]), turned[backlog:]
 }
 
 // Hydration is what one bounded, per-posting-detail aggregator tells the shared walk about
@@ -91,11 +96,19 @@ type Hydration struct {
 	MaxNewPerRun int
 	Workers      int
 	Deadline     time.Duration
+	// Backlog is how much of MaxNewPerRun goes to the moving window of HydrationLanes; the rest,
+	// by default all of it, goes to the head of the unseen postings. Now is the clock that moves
+	// the window, the wall clock when zero.
+	Backlog int
+	Now     time.Time
+	// MarkUnreadable yields an UnreadableDetail marker for a posting whose detail failed, unless
+	// DeferIdentities names it. Without either the posting is dropped until a later run reads it.
+	MarkUnreadable bool
 	// DeferIdentities yields a DeferredDetail marker for every listed posting left unread —
-	// past the budget, out of time, or a failed detail. A fullCatalog adapter sets it so a
-	// posting the run did not read still refreshes its stored row by identity (and does not
-	// withhold the source-scoped close); the listing must name each posting by the identity a
-	// detail read would store.
+	// past the budget, out of time, or a failed detail — after the ones it read. A fullCatalog
+	// adapter sets it so a posting the run did not read still refreshes its stored row by identity
+	// (and does not withhold the source-scoped close); the listing must name each posting by the
+	// identity a detail read would store.
 	DeferIdentities bool
 }
 
@@ -115,30 +128,47 @@ func (h Hydration) nearDeadline(ctx context.Context) bool { return NearDeadline(
 
 // HydrateNew is the walk every such adapter shares: list, refresh the postings the catalogue
 // already holds, yield body-less the ones the coverage gate condemns, and read up to
-// maxNewPerRun of the rest in listing order through FetchDetails. It fails when it asked for at
-// least one page and none answered (see AGENT-REFERENCE.md, "A crawl that reads nothing of what
-// it listed must fail"); a page left unread for want of time or of budget is logged and deferred
-// to a later run, never counted as a failure.
+// MaxNewPerRun of the rest through FetchDetails. It fails when it asked for at least one page
+// and none answered (see AGENT-REFERENCE.md, "A crawl that reads nothing of what it listed must
+// fail"); a page left unread for want of time or of budget is logged and deferred to a later
+// run, never counted as a failure.
 //
-// order, when given, sorts the unseen postings before the budget is taken from their head (an
-// adapter whose listing is not newest first); the budget otherwise follows the listing's order.
+// The budget is taken from the head of the unseen postings, in the listing's order or, when order
+// is given, in the one it puts them into. Backlog spends a part of it on the window of
+// HydrationLanes instead.
 //
 // base builds a posting's body-less Job; its Company is both the key the gate is asked about and
-// the key a covered posting is recognised by, so an adapter whose listing names no employer
-// (turijobs, hzz) passes a zero DetailGate and nothing is condemned. label is the posting's id as
-// its adapter logs it (an int or a string), printed with %v.
+// the key a covered posting is recognised by. A posting with none is never condemned, so an
+// adapter whose listing names no employer (turijobs, hzz) passes a zero DetailGate. label is the
+// posting's id as its adapter logs it (an int or a string), printed with %v.
 func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func(externalID string) bool, gate DetailGate, order func([]P), base func(P) Job, label func(P) any, detail func(context.Context, P) (Job, bool, error)) ([]Job, error) {
 	var covered map[string]bool
 	if gate.Covered != nil {
 		companies := make([]string, 0, len(postings))
 		for _, p := range postings {
-			companies = append(companies, base(p).Company)
+			if company := base(p).Company; company != "" {
+				companies = append(companies, company)
+			}
 		}
 		covered = gate.Covered(companies)
 	}
 
+	// left is what this run does not read, held only when DeferIdentities has to name it. The
+	// detail workers add to it side by side.
+	var mu sync.Mutex
+	var left []P
+	leave := func(ps ...P) {
+		if h.DeferIdentities {
+			mu.Lock()
+			defer mu.Unlock()
+			left = append(left, ps...)
+		}
+	}
+	// An order of the adapter's own and a backlog lane both pick from every unseen posting;
+	// without either the listing's order stands and the loop never holds more than the budget.
+	pickLater := order != nil || h.Backlog > 0
 	var kept []Job
-	var unseen, deferredPostings []P
+	var unseen []P
 	deferred := 0
 	for _, p := range postings {
 		b := base(p)
@@ -148,66 +178,41 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 			kept = append(kept, b)
 		case covered[b.Company]:
 			kept = append(kept, b)
-		case order != nil || len(unseen) < h.MaxNewPerRun:
+		case pickLater || len(unseen) < h.MaxNewPerRun:
 			unseen = append(unseen, p)
 		default:
-			if h.DeferIdentities {
-				deferredPostings = append(deferredPostings, p)
-			}
 			deferred++
+			leave(p)
 		}
 	}
-	// order is the adapter's own idea of which unseen pages the budget buys first, so it must see
-	// every candidate before the budget is taken from the head; without one the listing's order
-	// stands and the loop never holds more than the budget.
 	if order != nil {
 		order(unseen)
-		if n := len(unseen) - h.MaxNewPerRun; n > 0 {
-			deferred = n
-			if h.DeferIdentities {
-				deferredPostings = append(deferredPostings, unseen[h.MaxNewPerRun:]...)
-			}
-			unseen = unseen[:h.MaxNewPerRun]
-		}
 	}
-	deferredMarker := func(p P) Job {
-		b := base(p)
-		return DeferredDetail(b.ExternalID, b.URL, b.Company)
-	}
-	deferredJobs := make([]Job, 0, len(deferredPostings))
-	for _, p := range deferredPostings {
-		deferredJobs = append(deferredJobs, deferredMarker(p))
-	}
+	backlog := min(h.Backlog, h.MaxNewPerRun)
+	picked, past := splitLanes(unseen, h.MaxNewPerRun-backlog, backlog, cmp.Or(h.Now, time.Now()))
+	deferred += len(past)
+	leave(past...)
 
 	var answered, outOfTime atomic.Int64
-	var failedMu sync.Mutex
-	var failedJobs []Job
-	read := FetchDetails(unseen, h.Workers, func(p P) (Job, bool) {
+	read := FetchDetails(picked, h.Workers, func(p P) (Job, bool) {
 		if h.nearDeadline(ctx) {
 			outOfTime.Add(1)
-			if h.DeferIdentities {
-				failedMu.Lock()
-				failedJobs = append(failedJobs, deferredMarker(p))
-				failedMu.Unlock()
-			}
+			leave(p)
 			return Job{}, false
 		}
 		job, ok, err := detail(ctx, p)
 		if err != nil {
 			log.Printf("%s: %s %v failed; deferring: %v", h.Provider, h.Noun, label(p), err)
-			if h.DeferIdentities {
-				failedMu.Lock()
-				failedJobs = append(failedJobs, deferredMarker(p))
-				failedMu.Unlock()
-			}
-			return Job{}, false
+			leave(p)
+			b := base(p)
+			return UnreadableDetail(b.ExternalID, b.URL, b.Company), h.MarkUnreadable && !h.DeferIdentities
 		}
 		answered.Add(1)
 		return job, ok
 	})
 	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
 	// site reported gone; postings left for want of time are not failures.
-	if asked := int64(len(unseen)) - outOfTime.Load(); asked > 0 && answered.Load() == 0 {
+	if asked := int64(len(picked)) - outOfTime.Load(); asked > 0 && answered.Load() == 0 {
 		return nil, fmt.Errorf("%s: requested %d %s and none answered", h.Provider, asked, h.Unit)
 	}
 	if n := outOfTime.Load(); n > 0 {
@@ -216,13 +221,12 @@ func HydrateNew[P any](ctx context.Context, h Hydration, postings []P, seen func
 	if deferred > 0 {
 		log.Printf("%s: %d new %s past this run's bound of %d, deferred to later runs", h.Provider, deferred, h.Plural, h.MaxNewPerRun)
 	}
-	out := kept
-	out = append(out, read...)
-	if h.DeferIdentities {
-		out = append(out, deferredJobs...)
-		out = append(out, failedJobs...)
+	kept = append(slices.Grow(kept, len(read)+len(left)), read...)
+	for _, p := range left {
+		b := base(p)
+		kept = append(kept, DeferredDetail(b.ExternalID, b.URL, b.Company))
 	}
-	return out, nil
+	return kept, nil
 }
 
 // FetchDetailsStream maps each posting to a Job via fetch, concurrently with a bounded worker

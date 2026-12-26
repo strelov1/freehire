@@ -8,7 +8,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -162,56 +161,14 @@ func (s jobteaser) FetchNewGated(ctx context.Context, e CompanyEntry, seen func(
 	if err != nil {
 		return nil, err
 	}
-	var covered map[string]bool
-	if gate.Covered != nil {
-		var employers []string
-		for _, p := range postings {
-			if p.employer != "" {
-				employers = append(employers, p.employer)
-			}
-		}
-		covered = gate.Covered(employers)
-	}
-	var jobs []Job
-	var unseen []jobteaserPosting
-	for _, p := range postings {
-		base := Job{ExternalID: p.id, URL: p.url, Title: p.title, Company: p.employer}
-		if seen(p.id) {
-			base.SeenRefresh = true
-			jobs = append(jobs, base)
-			continue
-		}
-		if p.employer != "" && covered[p.employer] {
-			jobs = append(jobs, base)
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.freshPerRun, s.backlogPerRun, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, jobteaserDetailWorkers, func(p jobteaserPosting) (Job, bool) {
-		if d, ok := ctx.Deadline(); ok && time.Until(d) < s.deadlineMargin {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("jobteaser: posting %s failed; deferring: %v", p.id, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if asked := int64(len(picked)) - outOfTime.Load(); asked > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("jobteaser: requested %d posting pages and none answered", asked)
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("jobteaser: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("jobteaser: %d new postings past this run's bound of %d, deferred to later runs", deferred, len(picked))
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "jobteaser", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.freshPerRun + s.backlogPerRun, Backlog: s.backlogPerRun, Now: s.now(),
+		Workers: jobteaserDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, gate, nil,
+		func(p jobteaserPosting) Job {
+			return Job{ExternalID: p.id, URL: p.url, Title: p.title, Company: p.employer}
+		},
+		func(p jobteaserPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads every job-ads sitemap the index names and returns the board's postings, most

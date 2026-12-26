@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -126,40 +125,12 @@ func (s dualoo) FetchNew(ctx context.Context, _ CompanyEntry, seen func(external
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []dualooPosting
-	for _, p := range postings {
-		if seen(p.id) {
-			jobs = append(jobs, Job{ExternalID: p.id, URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.fresh, s.backlog, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, dualooDetailWorkers, func(p dualooPosting) (Job, bool) {
-		if d, ok := ctx.Deadline(); ok && time.Until(d) < s.deadlineMargin {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("dualoo: posting %s failed; deferring: %v", p.id, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if asked := int64(len(picked)) - outOfTime.Load(); asked > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("dualoo: requested %d posting pages and none answered", asked)
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("dualoo: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if n := len(unseen) - len(picked); n > 0 {
-		log.Printf("dualoo: %d new postings past this run's bound of %d, deferred to later runs", n, s.fresh+s.backlog)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "dualoo", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.fresh + s.backlog, Backlog: s.backlog, Now: s.now(),
+		Workers: dualooDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, DetailGate{}, nil,
+		func(p dualooPosting) Job { return Job{ExternalID: p.id, URL: p.url} },
+		func(p dualooPosting) any { return p.id },
+		s.detail)
 }
 
 // list walks the sitemap index and every customer sitemap it names, newest lastmod first. The
