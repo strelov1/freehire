@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -130,43 +129,12 @@ func (s jobbankca) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []string
-	for _, id := range ids {
-		if seen(id) {
-			jobs = append(jobs, Job{ExternalID: id, URL: jobbankcaPostingLink(id), SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, id)
-	}
-	sortJobBankIDsNewestFirst(unseen)
-	picked := hydrationLanes(unseen, s.freshPerRun, s.backlogPerRun, s.now())
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, 1, func(id string) (Job, bool) {
-		if nearDeadline(ctx, s.deadlineMargin) {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, id)
-		if err != nil {
-			log.Printf("jobbankca: posting %s failed; deferring: %v", id, err)
-			return unreadableDetail(id, jobbankcaPostingLink(id), ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone; postings left for want of time are not failures.
-	if requested := int64(len(picked)) - outOfTime.Load(); requested > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("jobbankca: requested %d posting pages and none answered", requested)
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("jobbankca: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("jobbankca: %d new postings past this run's bound of %d, deferred to later runs", deferred, len(picked))
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "jobbankca", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.freshPerRun + s.backlogPerRun, Backlog: s.backlogPerRun, Now: s.now(),
+		Workers: 1, Deadline: s.deadlineMargin, MarkUnreadable: true}, ids, seen, DetailGate{}, sortJobBankIDsNewestFirst,
+		func(id string) Job { return Job{ExternalID: id, URL: jobbankcaPostingLink(id)} },
+		func(id string) any { return id },
+		s.detail)
 }
 
 func jobbankcaPostingLink(id string) string { return fmt.Sprintf(jobbankcaPostingURL, id) }

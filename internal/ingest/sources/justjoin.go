@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/url"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -161,51 +159,12 @@ func (s justjoinSite) FetchNew(ctx context.Context, _ CompanyEntry, seen func(ex
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []justjoinPosting
-	for _, p := range postings {
-		if seen(p.slug) {
-			jobs = append(jobs, Job{ExternalID: p.slug, URL: p.url, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	picked := hydrationLanes(unseen, s.freshPerRun, s.backlogPerRun, s.now())
-	toRead := make(map[string]bool, len(picked))
-	for _, p := range picked {
-		toRead[p.slug] = true
-	}
-	for _, p := range unseen {
-		if !toRead[p.slug] {
-			jobs = append(jobs, deferredDetail(p.slug, p.url, ""))
-		}
-	}
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(picked, justjoinDetailWorkers, func(p justjoinPosting) (Job, bool) {
-		if nearDeadline(ctx, s.deadlineMargin) {
-			outOfTime.Add(1)
-			return deferredDetail(p.slug, p.url, ""), true
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("%s: offer %s failed; deferring: %v", s.provider, p.slug, err)
-			return deferredDetail(p.slug, p.url, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts an offer the site
-	// reported gone; offers left for want of time are not failures.
-	if int64(len(picked)) > outOfTime.Load() && answered.Load() == 0 {
-		return nil, fmt.Errorf("%s: requested %d offer pages and none answered", s.provider, int64(len(picked))-outOfTime.Load())
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("%s: %d new offers left unread as the run neared its deadline, deferred to later runs", s.provider, n)
-	}
-	if deferred := len(unseen) - len(picked); deferred > 0 {
-		log.Printf("%s: %d new offers past this run's bound of %d, deferred to later runs", s.provider, deferred, len(picked))
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: s.provider, Noun: "offer", Plural: "offers", Unit: "offer pages",
+		MaxNewPerRun: s.freshPerRun + s.backlogPerRun, Backlog: s.backlogPerRun, Now: s.now(),
+		Workers: justjoinDetailWorkers, Deadline: s.deadlineMargin, DeferIdentities: true}, postings, seen, DetailGate{}, nil,
+		func(p justjoinPosting) Job { return Job{ExternalID: p.slug, URL: p.url} },
+		func(p justjoinPosting) any { return p.slug },
+		s.detail)
 }
 
 // list reads the sitemap index and every part it names, and returns their offers, most recently

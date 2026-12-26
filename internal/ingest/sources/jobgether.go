@@ -5,11 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"math/rand/v2"
 	"net/url"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -116,35 +114,10 @@ func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 	if err != nil {
 		return nil, err
 	}
-	var unseen, deferredJobs []string
-	jobs := make([]Job, 0, len(locs))
-	for _, loc := range locs {
-		id := jobgetherID(loc)
-		if seen(id) {
-			jobs = append(jobs, Job{ExternalID: id, URL: loc, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, loc)
-	}
 	// A random slice, not the sitemap's first: a page that stays unreadable stays unseen, and a
 	// fixed prefix would hand it the same slot every run while later pages starve.
-	if deferred := len(unseen) - s.maxNew; deferred > 0 {
-		log.Printf("jobgether: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNew)
+	shuffle := func(unseen []string) {
 		rand.Shuffle(len(unseen), func(i, j int) { unseen[i], unseen[j] = unseen[j], unseen[i] }) //nolint:gosec // Only selects which postings to crawl this run.
-		unseen, deferredJobs = unseen[:s.maxNew], unseen[s.maxNew:]
-	}
-	var answered atomic.Int64
-	read := fetchDetails(unseen, sitemapBoardDetailWorkers, func(loc string) (Job, bool) {
-		job, ok, err := s.detail(ctx, loc)
-		if err != nil {
-			log.Printf("jobgether: posting %s failed; deferring: %v", loc, err)
-			return deferredDetail(jobgetherID(loc), loc, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("jobgether: requested %d posting pages and none answered", len(unseen))
 	}
 	// A deferred posting is still named by the sitemap, and under INGEST_REFETCH_ALL or a body
 	// refresh the seen-set withholds STORED rows too, so one of them may be a live stored posting.
@@ -153,10 +126,11 @@ func (s jobgether) FetchNew(ctx context.Context, _ CompanyEntry, seen func(exter
 	// id a read would store, so it does not withhold the close either (Job.Deferred): the backlog
 	// past the bound lasts for days, and withholding the close for it kept every posting that
 	// left the sitemap open that long.
-	for _, loc := range deferredJobs {
-		jobs = append(jobs, deferredDetail(jobgetherID(loc), loc, ""))
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "jobgether", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNew, Workers: sitemapBoardDetailWorkers, DeferIdentities: true}, locs, seen, DetailGate{}, shuffle,
+		func(loc string) Job { return Job{ExternalID: jobgetherID(loc), URL: loc} },
+		func(loc string) any { return loc },
+		s.detail)
 }
 
 // locs walks the offers sitemap index to every shard and returns the posting URLs, each once.
