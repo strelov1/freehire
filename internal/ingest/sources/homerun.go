@@ -35,17 +35,11 @@ import (
 // ErrBoardGone. The tenant HOST is no such signal: tenants whose site redirects to 404.homerun.co
 // can still serve live vacancies on their feed.
 type homerun struct {
-	http homerunGetter
-}
-
-// homerunGetter is the transport the adapter needs: the feed as XML, each vacancy page as HTML.
-type homerunGetter interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 // NewHomerun builds the Homerun adapter over the given HTTP client.
-func NewHomerun(c homerunGetter) Source { return homerun{http: c} }
+func NewHomerun(c sitemapBoardHTTP) Source { return homerun{http: c} }
 
 func (homerun) Provider() string { return "homerun" }
 

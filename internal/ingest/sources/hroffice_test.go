@@ -3,30 +3,21 @@ package sources
 import (
 	"context"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 )
 
-// hrofficeFixture reads an answer captured verbatim from middendelfland.inhroffice.com
+// testdata/hroffice holds answers captured verbatim from middendelfland.inhroffice.com
 // (2026-10-25): the listing (three open vacancies) and each vacancy's page.
-func hrofficeFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/hroffice/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 const hrofficeMDF = "middendelfland.inhroffice.com"
 
 func hrofficeMDFHTTP(t *testing.T) *routedHTTP {
 	r := &routedHTTP{}
 	for _, id := range []string{"391727", "391710", "317503"} {
-		r.route(hrofficeMDF+"/nl/job/"+id, hrofficeFixture(t, "job_middendelfland_"+id+".html"))
+		r.route(hrofficeMDF+"/nl/job/"+id, readFixture(t, "testdata/hroffice/job_middendelfland_"+id+".html"))
 	}
-	return r.route(hrofficeMDF+"/api/nl/vacancies", hrofficeFixture(t, "list_middendelfland.json"))
+	return r.route(hrofficeMDF+"/api/nl/vacancies", readFixture(t, "testdata/hroffice/list_middendelfland.json"))
 }
 
 var hrofficeMDFEntry = CompanyEntry{Company: "Gemeente Midden-Delfland", Provider: "hroffice", Board: "middendelfland"}
@@ -53,10 +44,7 @@ func TestHROfficeMapsAPage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	g := byID["391727"]
 	if g.Title != "Medewerker groen en bomen – werken in de buitenruimte" || g.Company != "Gemeente Midden-Delfland" {
 		t.Errorf("Title/Company = %q/%q", g.Title, g.Company)
@@ -77,15 +65,12 @@ func TestHROfficeFailures(t *testing.T) {
 		routeErr(hrofficeMDF+"/nl/job/391727", &StatusError{Method: http.MethodGet, Code: http.StatusBadGateway}).
 		routeErr(hrofficeMDF+"/nl/job/391710", &StatusError{Method: http.MethodGet, Code: http.StatusNotFound}).
 		route(hrofficeMDF+"/nl/job/317503", `<html><body><p>maintenance</p></body></html>`).
-		route(hrofficeMDF+"/api/nl/vacancies", hrofficeFixture(t, "list_middendelfland.json"))
+		route(hrofficeMDF+"/api/nl/vacancies", readFixture(t, "testdata/hroffice/list_middendelfland.json"))
 	jobs, err := NewHROffice(fake).Fetch(context.Background(), hrofficeMDFEntry)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["391727"].Unreadable || !byID["317503"].Unreadable {
 		t.Error("a 502 and a page without its main column must be unreadable markers")
 	}

@@ -29,7 +29,7 @@ import (
 // The listing carries dates (createdate "11/9/2026", M/D/YYYY) and a busunitname department, but
 // no description body; the detail hydrates unseen postings only, so this is a HydratingSource.
 type hirebridge struct {
-	http hirebridgeHTTP
+	http JSONGetter
 }
 
 // hirebridgeAPIBase is HireBridge's public careers API host, the one the career-center pages
@@ -47,13 +47,8 @@ const (
 	hirebridgeDateLayout = "1/2/2006"
 )
 
-// hirebridgeHTTP is the transport the adapter needs: the GET listing and the GET detail.
-type hirebridgeHTTP interface {
-	JSONGetter
-}
-
 // NewHirebridge builds the HireBridge adapter over the given HTTP client.
-func NewHirebridge(c hirebridgeHTTP) Source { return hirebridge{http: c} }
+func NewHirebridge(c JSONGetter) Source { return hirebridge{http: c} }
 
 func (hirebridge) Provider() string { return "hirebridge" }
 
@@ -108,13 +103,7 @@ func (s hirebridge) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	for _, p := range rows {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(rows, hirebridgeListing.toJob), nil
 }
 
 // FetchNew is the hydrating crawl: it lists the board, then fetches a posting's detail (the
