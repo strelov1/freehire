@@ -32,10 +32,13 @@ const baseProfile: UserProfile = {
   updated_at: null,
 };
 
-const { addSkill, removeSkill } = vi.hoisted(() => ({
+const { addSkill, removeSkill, announce } = vi.hoisted(() => ({
   addSkill: vi.fn(),
   removeSkill: vi.fn(),
+  announce: vi.fn(),
 }));
+
+vi.mock('#lib/announce.svelte.js', () => ({ announce }));
 
 vi.mock('#lib/profile.svelte.js', () => ({
   profileStore: {
@@ -68,8 +71,15 @@ describe('SkillsCard', () => {
   it('autosaves removal of the last skill', async () => {
     baseProfile.skills = ['go'];
     render(SkillsCard, { props: {} });
-    await fireEvent.click(screen.getByTitle('go'));
+    await fireEvent.click(screen.getByTitle('Go'));
     expect(removeSkill).toHaveBeenCalledWith('go');
+  });
+
+  it('names a skill by its label, on the chip and in what a screen reader hears', async () => {
+    baseProfile.skills = ['p-and-l-management'];
+    render(SkillsCard, { props: {} });
+    await fireEvent.click(screen.getByTitle('P&L Management'));
+    expect(announce).toHaveBeenCalledWith('P&L Management removed');
   });
 
   it('notifies onProfileChanged after removing a skill succeeds', async () => {
@@ -78,7 +88,7 @@ describe('SkillsCard', () => {
 
     // `go` is already a selected skill, so RemoteSearchSelect renders it as a chip
     // (title=labelOf(value)) regardless of the debounced search/dictionary.
-    await fireEvent.click(screen.getByTitle('go'));
+    await fireEvent.click(screen.getByTitle('Go'));
 
     expect(removeSkill).toHaveBeenCalledWith('go');
     expect(onProfileChanged).toHaveBeenCalledTimes(1);
@@ -89,7 +99,7 @@ describe('SkillsCard', () => {
     const onProfileChanged = vi.fn();
     render(SkillsCard, { props: { onProfileChanged } });
 
-    await fireEvent.click(screen.getByTitle('go'));
+    await fireEvent.click(screen.getByTitle('Go'));
 
     expect(onProfileChanged).not.toHaveBeenCalled();
   });
@@ -100,7 +110,7 @@ describe('SkillsCard', () => {
     // optional callback being present.
     render(SkillsCard, { props: {} });
 
-    await fireEvent.click(screen.getByTitle('go'));
+    await fireEvent.click(screen.getByTitle('Go'));
 
     expect(removeSkill).toHaveBeenCalledWith('go');
   });
@@ -120,9 +130,9 @@ describe('SkillsCard — Russian locale', () => {
     removeSkill.mockReset().mockRejectedValue(new Error('network error'));
     render(SkillsCard, { props: {} });
 
-    await fireEvent.click(screen.getByTitle('go'));
+    await fireEvent.click(screen.getByTitle('Go'));
 
-    expect(await screen.findByText('Не удалось сохранить go.')).toBeTruthy();
+    expect(await screen.findByText('Не удалось сохранить Go.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Повторить' })).toBeTruthy();
   });
 });

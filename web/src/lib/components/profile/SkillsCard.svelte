@@ -1,5 +1,6 @@
 <script lang="ts">
   // Skills autosave straight to the same profile, including an incomplete one.
+  import { skillLabel } from '#lib/facets.js';
   import { profileStore } from '#lib/profile.svelte.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { format, t } from '#lib/i18n/t.js';
@@ -28,12 +29,13 @@
   async function toggleSkill(skill: string) {
     if (status.saving) return;
     const removing = skills.includes(skill);
+    const name = { skill: skillLabel(skill) };
     await status.run(
       async () => {
         await (removing ? profileStore.removeSkill(skill) : profileStore.addSkill(skill));
         onProfileChanged?.();
       },
-      { saved: format(removing ? s.removed : s.added, { skill }), failed: format(s.saveFailed, { skill }) },
+      { saved: format(removing ? s.removed : s.added, name), failed: format(s.saveFailed, name) },
     );
   }
 </script>

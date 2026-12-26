@@ -76,7 +76,7 @@ describe('AvoidCard', () => {
     const onProfileChanged = vi.fn();
     render(AvoidCard, { props: { onProfileChanged } });
 
-    await fireEvent.click(screen.getByTitle('java'));
+    await fireEvent.click(screen.getByTitle('Java'));
 
     expect(unavoidSkill).toHaveBeenCalledWith('java');
     expect(onProfileChanged).toHaveBeenCalledTimes(1);
@@ -111,15 +111,16 @@ describe('AvoidCard', () => {
     const onProfileChanged = vi.fn();
     render(AvoidCard, { props: { onProfileChanged } });
 
-    await fireEvent.click(screen.getByTitle('java'));
+    await fireEvent.click(screen.getByTitle('Java'));
 
     expect(onProfileChanged).not.toHaveBeenCalled();
+    expect(await screen.findByText("Couldn't save Java.")).toBeTruthy();
   });
 
   it('still un-avoids the skill when no onProfileChanged prop is given', async () => {
     render(AvoidCard, { props: {} });
 
-    await fireEvent.click(screen.getByTitle('java'));
+    await fireEvent.click(screen.getByTitle('Java'));
 
     expect(unavoidSkill).toHaveBeenCalledWith('java');
   });
