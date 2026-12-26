@@ -29,16 +29,10 @@ import (
 // page: its schema.org JobPosting, or the page itself when it carries none. The adapter hydrates
 // only postings the catalogue lacks, most recently modified first, within a per-run budget.
 type spainjobs struct {
-	http           spainjobsHTTP
+	http           sitemapBoardHTTP
 	limiter        waiter
 	maxNewPerRun   int
 	deadlineMargin time.Duration
-}
-
-// spainjobsHTTP is the transport the adapter needs: the sitemaps as XML and each posting page.
-type spainjobsHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -62,7 +56,7 @@ const (
 )
 
 // NewSpainJobs builds the adapter over the given client.
-func NewSpainJobs(c spainjobsHTTP) Source {
+func NewSpainJobs(c sitemapBoardHTTP) Source {
 	return spainjobs{
 		http:           c,
 		limiter:        rate.NewLimiter(rate.Every(spainjobsRequestInterval), 1),
@@ -211,17 +205,6 @@ type spainjobsPlace struct {
 	} `json:"address"`
 }
 
-// spainjobsOneOrMany decodes a schema.org field the site writes as one value or as a list.
-func spainjobsOneOrMany[T any](raw json.RawMessage) []T {
-	var one T
-	if err := json.Unmarshal(raw, &one); err == nil {
-		return []T{one}
-	}
-	var many []T
-	_ = json.Unmarshal(raw, &many)
-	return many
-}
-
 // detail reads one posting page. ok=false with a nil error is the site's answer that the posting
 // is gone (404/410) or a page carrying no usable posting; an error is the absence of an answer.
 func (s spainjobs) detail(ctx context.Context, p spainjobsPosting) (Job, bool, error) {
@@ -312,7 +295,7 @@ func spainjobsJob(ld spainjobsLD, p spainjobsPosting, applyURL string) (Job, boo
 		j.URL = applyURL
 	}
 	var places []string
-	for _, pl := range spainjobsOneOrMany[spainjobsPlace](ld.JobLocation) {
+	for _, pl := range turijobsOneOrMany[spainjobsPlace](ld.JobLocation) {
 		city, region := strings.TrimSpace(pl.Address.Locality), strings.TrimSpace(pl.Address.Region)
 		switch {
 		case city != "" && region != "" && !strings.EqualFold(city, region):
@@ -331,7 +314,7 @@ func spainjobsJob(ld spainjobsLD, p spainjobsPosting, applyURL string) (Job, boo
 	if IsTelecommute(ld.JobLocationType) {
 		j.WorkMode, j.Remote = "remote", true
 	}
-	for _, t := range spainjobsOneOrMany[string](ld.EmploymentType) {
+	for _, t := range turijobsOneOrMany[string](ld.EmploymentType) {
 		switch strings.ToUpper(strings.TrimSpace(t)) {
 		case "FULL_TIME":
 			j.EmploymentType = "full_time"

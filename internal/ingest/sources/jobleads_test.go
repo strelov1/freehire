@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -297,7 +298,7 @@ func TestJobleadsFetchNewDefersNewPostingsPastTheBudget(t *testing.T) {
 		pages:   []string{jobleadsSearchPage(jobleadsP1, jobleadsP2)},
 		details: map[string]string{"ecde1148d365affee309f0df8bb2812a8": `{"status":"OK","payload":{"content":{"jobSummary":"<p>x</p>"}}}`},
 	}
-	jobs, err := jobleads{http: fake, maxNewPerBoard: 1}.FetchNew(context.Background(), CompanyEntry{Board: "React Developer"},
+	jobs, err := jobleads{http: fake, maxNewPerBoard: 1, details: &sync.Map{}}.FetchNew(context.Background(), CompanyEntry{Board: "React Developer"},
 		func(string) bool { return false })
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)

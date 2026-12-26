@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 
@@ -12,17 +11,9 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// talentclueFixture reads a capture of Henneo's client (2026-10-27): four entries of its API
-// listing — one marked archived by hand — and the page of its hybrid Hiberus posting with scripts
-// and styles stripped.
-func talentclueFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/talentclue/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
+// testdata/talentclue holds a capture of Henneo's client (2026-10-27): four entries of its API
+// listing — one marked archived by hand — and the page of its hybrid Hiberus posting with
+// scripts and styles stripped.
 
 const talentclueHenneoClient = "4c5d0b2e8a1f4e6b9c3d7a1e5f2b8c90"
 
@@ -30,8 +21,8 @@ var talentclueHenneoEntry = CompanyEntry{Company: "Henneo", Provider: "talentclu
 
 func talentclueHenneoHTTP(t *testing.T) *routedHTTP {
 	return (&routedHTTP{}).
-		route("/jswidget/jobs/"+talentclueHenneoClient+"/", talentclueFixture(t, "list_henneo.json")).
-		route("/node/119990106/", talentclueFixture(t, "job_119990106.html"))
+		route("/jswidget/jobs/"+talentclueHenneoClient+"/", readFixture(t, "testdata/talentclue/list_henneo.json")).
+		route("/node/119990106/", readFixture(t, "testdata/talentclue/job_119990106.html"))
 }
 
 // newTestTalentclue is the adapter without its crawl-delay pacing.
@@ -136,7 +127,7 @@ func TestTalentclueBoundsPagesPerRun(t *testing.T) {
 
 func TestTalentclueDetailFailures(t *testing.T) {
 	gone := (&routedHTTP{}).
-		route("/jswidget/jobs/", talentclueFixture(t, "list_henneo.json")).
+		route("/jswidget/jobs/", readFixture(t, "testdata/talentclue/list_henneo.json")).
 		routeErr("/node/", &StatusError{Method: "GET", Code: http.StatusNotFound})
 	jobs, err := newTestTalentclue(gone).FetchNew(context.Background(), talentclueHenneoEntry,
 		func(id string) bool { return id != "119990106" })
@@ -148,7 +139,7 @@ func TestTalentclueDetailFailures(t *testing.T) {
 	}
 
 	refused := (&routedHTTP{}).
-		route("/jswidget/jobs/", talentclueFixture(t, "list_henneo.json")).
+		route("/jswidget/jobs/", readFixture(t, "testdata/talentclue/list_henneo.json")).
 		routeErr("/node/", &StatusError{Method: "GET", Code: http.StatusForbidden})
 	jobs, err = newTestTalentclue(refused).FetchNew(context.Background(), talentclueHenneoEntry,
 		func(id string) bool { return id != "119990106" })

@@ -22,13 +22,7 @@ import (
 // title, body, date and country come from it, while the city, salary, schedule and experience
 // come from the server-rendered page header, which is where the site itself shows them.
 type kaspi struct {
-	http kaspiHTTP
-}
-
-// kaspiHTTP is the transport kaspi needs: the XML sitemap plus HTML vacancy pages.
-type kaspiHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 const (
@@ -43,7 +37,7 @@ const (
 )
 
 // NewKaspi builds the Kaspi.kz adapter over the given HTTP client.
-func NewKaspi(c kaspiHTTP) Source { return kaspi{http: c} }
+func NewKaspi(c sitemapBoardHTTP) Source { return kaspi{http: c} }
 
 func (kaspi) Provider() string { return "kaspi" }
 

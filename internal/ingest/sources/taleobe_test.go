@@ -5,7 +5,6 @@ import (
 	"encoding/xml"
 	"errors"
 	"net/url"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -24,15 +23,6 @@ type taleobeFake struct {
 func (f *taleobeFake) GetXMLResolved(_ context.Context, url string, v any) (string, error) {
 	f.gotURL = url
 	return f.final, xml.Unmarshal([]byte(f.body), v)
-}
-
-func taleobeFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/taleobe/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
 }
 
 // The request goes through the dispatcher, never to a pod: the org's pod is not part of the
@@ -65,7 +55,7 @@ func TestTaleoBEFeedURL(t *testing.T) {
 // The fixture is a live feed recorded 2026-10-20, byte for byte.
 func TestTaleoBEFetch(t *testing.T) {
 	fake := &taleobeFake{
-		body:  taleobeFixture(t, "amerinc_52.xml"),
+		body:  readFixture(t, "testdata/taleobe/amerinc_52.xml"),
 		final: "https://phh.tbe.taleo.net/phh02/ats/servlet/Rss?org=AMERINC&cws=52",
 	}
 	jobs, err := NewTaleoBE(fake).Fetch(context.Background(), CompanyEntry{
@@ -108,7 +98,7 @@ func TestTaleoBEFetch(t *testing.T) {
 // A posting with no structured address keeps the career site's own place label and states no
 // country — "Nairobi, Kenya" is free text, left to the pipeline's location dictionary.
 func TestTaleoBEFetchWithoutStructuredAddress(t *testing.T) {
-	fake := &taleobeFake{body: taleobeFixture(t, "ifpri_50.xml")}
+	fake := &taleobeFake{body: readFixture(t, "testdata/taleobe/ifpri_50.xml")}
 	jobs, err := NewTaleoBE(fake).Fetch(context.Background(), CompanyEntry{
 		Provider: "taleobe", Board: "IFPRI:50", Company: "IFPRI",
 	})
@@ -125,7 +115,7 @@ func TestTaleoBEFetchWithoutStructuredAddress(t *testing.T) {
 
 // A career site with no open postings publishes a feed with an empty channel.
 func TestTaleoBEFetchEmptyBoard(t *testing.T) {
-	fake := &taleobeFake{body: taleobeFixture(t, "sigsource_37.xml")}
+	fake := &taleobeFake{body: readFixture(t, "testdata/taleobe/sigsource_37.xml")}
 	jobs, err := NewTaleoBE(fake).Fetch(context.Background(), CompanyEntry{Provider: "taleobe", Board: "SIGSOURCE:37"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)

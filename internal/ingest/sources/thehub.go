@@ -15,18 +15,12 @@ import (
 // block, so the description comes from a per-job detail fetch (bounded-concurrency), like
 // the other HTML detail adapters.
 
-// thehubHTTP is the transport thehub needs: an XML sitemap plus HTML detail pages.
-type thehubHTTP interface {
-	XMLGetter
-	HTMLGetter
-}
-
 type thehub struct {
-	http thehubHTTP
+	http sitemapBoardHTTP
 }
 
 // NewTheHub builds the TheHub adapter over the given HTTP client.
-func NewTheHub(c thehubHTTP) Source { return thehub{http: c} }
+func NewTheHub(c sitemapBoardHTTP) Source { return thehub{http: c} }
 
 func (thehub) Provider() string { return "thehub" }
 

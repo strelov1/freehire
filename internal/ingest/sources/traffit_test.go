@@ -56,10 +56,7 @@ func TestTraffitFetchMapsFieldsAndPaginates(t *testing.T) {
 		t.Fatalf("fake.calls = %d, want 2 (no third page once count is reached)", fake.calls)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	if _, ok := byID["0"]; ok {
 		t.Error("id-less posting should be dropped, but a job with ExternalID \"0\" was kept")

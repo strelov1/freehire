@@ -3,25 +3,16 @@ package sources
 import (
 	"context"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 )
 
-// tenmlFixture reads a trimmed copy of a live 10ml.com page (captured 2026-10-23): the listing
+// testdata/tenml holds trimmed copies of live 10ml.com pages (captured 2026-10-23): the listing
 // keeps its role anchors plus the language-switcher links to the bare /careers, and each detail
 // page keeps only its ld+json blocks — the Organization graph and breadcrumbs as well as the
 // JobPosting, so the decoder has to pick the right block.
-func tenmlFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/tenml/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 func TestTenMLSlug(t *testing.T) {
 	cases := map[string]string{
@@ -53,9 +44,9 @@ func TestTenMLFetch(t *testing.T) {
 	// JobPosting — the unreadable path, not a closure.
 	fake := (&routedHTTP{}).
 		routeErr("/careers/"+gone, &StatusError{Method: http.MethodGet, Code: http.StatusNotFound}).
-		route("/careers/"+engineer, tenmlFixture(t, engineer+".html")).
-		route("/careers/"+decanter, tenmlFixture(t, decanter+".html")).
-		route("10ml.com/careers", tenmlFixture(t, "listing.html"))
+		route("/careers/"+engineer, readFixture(t, "testdata/tenml/"+engineer+".html")).
+		route("/careers/"+decanter, readFixture(t, "testdata/tenml/"+decanter+".html")).
+		route("10ml.com/careers", readFixture(t, "testdata/tenml/listing.html"))
 
 	jobs, err := NewTenML(fake).Fetch(context.Background(), CompanyEntry{Company: "10ML", Provider: "10ml"})
 	if err != nil {

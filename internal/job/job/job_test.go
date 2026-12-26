@@ -54,11 +54,11 @@ func TestNew_DerivesFacetsFromDraft(t *testing.T) {
 	}
 }
 
-// A source may hand the title and the place over still HTML-encoded. The site shows both as
-// plain text, so the codes are decoded before anything is derived from them or stored.
-func TestNew_DecodesHTMLCodesInTheTitleAndThePlace(t *testing.T) {
+// A source may hand the title, the company and the place over still HTML-encoded. The site shows
+// them as plain text, so the codes are decoded before anything is derived from them or stored.
+func TestNew_DecodesHTMLCodesInPlainTextFields(t *testing.T) {
 	j, err := job.New(job.Draft{Input: jobderive.Input{
-		Source: "bayt", ExternalID: "ae:1", Title: "Food &amp; Beverage Manager", Company: "Acme",
+		Source: "bayt", ExternalID: "ae:1", Title: "Food &amp; Beverage Manager", Company: "Smith &amp; Sons Ltd",
 		Location: "M&#252;nchen",
 	}})
 	if err != nil {
@@ -68,7 +68,10 @@ func TestNew_DecodesHTMLCodesInTheTitleAndThePlace(t *testing.T) {
 	if f.Title != "Food & Beverage Manager" {
 		t.Errorf("Title = %q, want the characters", f.Title)
 	}
-	if want := normalize.JobSlug("Food & Beverage Manager", "Acme", "bayt", "ae:1"); f.PublicSlug != want {
+	if f.Company != "Smith & Sons Ltd" || f.CompanySlug != "smith-sons" {
+		t.Errorf("company = %q at %q, want Smith & Sons Ltd at smith-sons", f.Company, f.CompanySlug)
+	}
+	if want := normalize.JobSlug("Food & Beverage Manager", "Smith & Sons Ltd", "bayt", "ae:1"); f.PublicSlug != want {
 		t.Errorf("PublicSlug = %q, want %q", f.PublicSlug, want)
 	}
 	if f.Location != "München" || !slices.Equal(f.Countries, []string{"de"}) {

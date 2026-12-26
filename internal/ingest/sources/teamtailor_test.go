@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"reflect"
 	"strconv"
 	"strings"
@@ -495,14 +494,8 @@ func (h ttUnpaginatedHTTP) GetXML(_ context.Context, u string, v any) error {
 
 func ttUnpaginatedSite(t *testing.T) ttUnpaginatedHTTP {
 	t.Helper()
-	listing, err := os.ReadFile("testdata/teamtailor/unpaginated_listing.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rss, err := os.ReadFile("testdata/teamtailor/jobs.rss")
-	if err != nil {
-		t.Fatal(err)
-	}
+	listing := readFixture(t, "testdata/teamtailor/unpaginated_listing.html")
+	rss := []byte(readFixture(t, "testdata/teamtailor/jobs.rss"))
 	var feed struct {
 		Items []struct {
 			Inner string `xml:",innerxml"`
@@ -511,7 +504,7 @@ func ttUnpaginatedSite(t *testing.T) ttUnpaginatedHTTP {
 	if err := xml.Unmarshal(rss, &feed); err != nil {
 		t.Fatal(err)
 	}
-	site := ttUnpaginatedHTTP{listing: string(listing)}
+	site := ttUnpaginatedHTTP{listing: listing}
 	for _, it := range feed.Items {
 		site.feed = append(site.feed, "<item>"+it.Inner+"</item>")
 	}

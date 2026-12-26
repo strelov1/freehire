@@ -3,8 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,11 +39,8 @@ func (f *talentsoftFake) GetHTMLResolved(_ context.Context, u string) (*html.Nod
 	}
 	body := r.body
 	if r.fixture != "" {
-		raw, err := os.ReadFile(filepath.Join("testdata", "talentsoft", r.fixture))
-		if err != nil {
-			f.t.Fatalf("fixture %s: %v", r.fixture, err)
-		}
-		body = string(raw)
+		raw := readFixture(f.t, "testdata/talentsoft/"+r.fixture)
+		body = raw
 	}
 	root, err := html.Parse(strings.NewReader(body))
 	return root, firstNonEmpty(r.final, u), err

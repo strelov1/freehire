@@ -15,6 +15,7 @@ func TestDecodeTextTurnsHTMLCodesIntoCharacters(t *testing.T) {
 		"HR &paralegal":                         "HR &paralegal",
 		"Smith &ltd; Driver":                    "Smith &ltd; Driver", // no such code, though "&lt" is one
 		"C&num;&semi; .NET":                     "C#; .NET",
+		"Levi Strauss &Amp; Co":                 "Levi Strauss & Co",
 	} {
 		if got := DecodeText(in); got != want {
 			t.Errorf("DecodeText(%q) = %q, want %q", in, got, want)
