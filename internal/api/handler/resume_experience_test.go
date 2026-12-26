@@ -114,23 +114,39 @@ func titledCV(titles ...string) resumeextract.Structured {
 }
 
 func TestFillProfileFromTitles_NamesTheRoleOfABlankProfile(t *testing.T) {
-	updatedAt := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	repo := &fakeProfileRepo{getRet: userprofile.Profile{Skills: []string{"kyc"}, UpdatedAt: &updatedAt}}
-	h := &resumeHandlers{
-		userProfile: userprofile.New(repo),
-		resume:      resume.New(newFakeResumeBlobs(), &fakeResumeRepo{set: true}),
+	cases := map[string]struct {
+		titles    []string
+		wantLevel []string
+	}{
+		"the latest title": {titles: []string{"Senior Backend Engineer", "QA Engineer"}, wantLevel: []string{"senior"}},
+		// The title that names the role can be years old, so its level is not today's.
+		"an older title, the latest states no level": {titles: []string{"Consultant", "Junior Backend Engineer", "QA Engineer"}},
+		"an older title, the latest states a level": {
+			titles:    []string{"Senior Consultant", "Junior Backend Engineer"},
+			wantLevel: []string{"senior"},
+		},
 	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			updatedAt := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+			repo := &fakeProfileRepo{getRet: userprofile.Profile{Skills: []string{"kyc"}, UpdatedAt: &updatedAt}}
+			h := &resumeHandlers{
+				userProfile: userprofile.New(repo),
+				resume:      resume.New(newFakeResumeBlobs(), &fakeResumeRepo{set: true}),
+			}
 
-	h.fillProfileFromTitles(context.Background(), 7, titledCV("Consultant", "Senior Backend Engineer", "QA Engineer"), resumeUploadedAt)
+			h.fillProfileFromTitles(context.Background(), 7, titledCV(tc.titles...), resumeUploadedAt)
 
-	if got, want := repo.upserted.Specializations, []string{"backend"}; !slices.Equal(got, want) {
-		t.Errorf("specializations = %q, want %q from the latest title that names a role", got, want)
-	}
-	if got, want := repo.upserted.Seniorities, []string{"senior"}; !slices.Equal(got, want) {
-		t.Errorf("seniorities = %q, want %q", got, want)
-	}
-	if got, want := repo.upserted.Skills, []string{"kyc"}; !slices.Equal(got, want) {
-		t.Errorf("skills = %q, want %q kept", got, want)
+			if got, want := repo.upserted.Specializations, []string{"backend"}; !slices.Equal(got, want) {
+				t.Errorf("specializations = %q, want %q from the latest title that names a role", got, want)
+			}
+			if got := repo.upserted.Seniorities; !slices.Equal(got, tc.wantLevel) {
+				t.Errorf("seniorities = %q, want %q", got, tc.wantLevel)
+			}
+			if got, want := repo.upserted.Skills, []string{"kyc"}; !slices.Equal(got, want) {
+				t.Errorf("skills = %q, want %q kept", got, want)
+			}
+		})
 	}
 }
 

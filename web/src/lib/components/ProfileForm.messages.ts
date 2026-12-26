@@ -53,6 +53,7 @@ export const messages = defineMessages(
     limitReached: 'Reached the {max}-specialization limit — nothing more added.',
     noSkills: 'No known skills found in the CV.',
     alreadyListed: 'Everything from your CV was already listed.',
+    skillsAlreadyListed: 'The skills from your CV were already listed.',
   },
   {
     ru: {
@@ -108,6 +109,7 @@ export const messages = defineMessages(
       limitReached: 'Достигнут лимит в {max} специализаций — новые не добавлены.',
       noSkills: 'В резюме не найдены известные навыки.',
       alreadyListed: 'Все навыки и специализации из резюме уже добавлены.',
+      skillsAlreadyListed: 'Все навыки из резюме уже добавлены.',
     },
   },
 );

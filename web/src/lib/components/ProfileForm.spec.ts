@@ -69,10 +69,11 @@ describe('ProfileForm', () => {
     uploadCvIntoProfile.mockReset().mockResolvedValue({ skills: ['go'], categories: [] });
     mergeResumeExtraction.mockResolvedValue({ addedSkills: 0, addedSpecializations: 0, droppedSpecializations: 0 });
     const onSaved = vi.fn();
-    render(ProfileForm, { props: { hasCv: false, onSaved } });
+    const { findByText } = render(ProfileForm, { props: { hasCv: false, onSaved } });
 
     await uploadResume(new File(['pdf'], 'cv.pdf', { type: 'application/pdf' }));
-    await vi.waitFor(() => expect(uploadCvIntoProfile).toHaveBeenCalled());
+    // Of the skills only: the background parse may still add a role.
+    await findByText('The skills from your CV were already listed.');
 
     expect(mergeResumeExtraction).toHaveBeenCalledWith(['go'], []);
     expect(onSaved).not.toHaveBeenCalled();

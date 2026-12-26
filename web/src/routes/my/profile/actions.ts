@@ -22,8 +22,11 @@ export function handleSaved() {
 export async function handleCvUploaded() {
   resumeStore.noteUpload();
   if (await resumeStore.waitForParse()) {
-    void profileStore.refresh().then(handleSaved);
     void experienceBankStore.refresh();
+    const before = profileStore.profile;
+    await profileStore.refresh();
+    // A failed read leaves the copy from before the parse, and the alert must not follow that one.
+    if (profileStore.profile !== before) handleSaved();
   }
 }
 

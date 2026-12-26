@@ -197,10 +197,11 @@ Moved to [AGENT-REFERENCE-ASSISTANT.md](AGENT-REFERENCE-ASSISTANT.md#assistant-a
   when there is none), reporting what it added as `profile`. Every web upload goes through
   it, so a CV uploaded anywhere (direct apply, referral, AI search, a /roast carry-over)
   fills the profile. The categories and grade come from the first lines of the CV only; when
-  they name no role, the background parse does it from the latest job title that names one
-  (`fillProfileFromTitles`), seconds after the response and only on a profile that still
-  states no role. It runs before the parse is stored: `parse_status` turns `ok` with that
-  write, and the profile page re-reads the profile then.
+  they name no role, the background parse does it from the latest job title that names one,
+  with the level the latest title states (`fillProfileFromTitles`), seconds after the
+  response and only on a profile that still states no role. It runs before the parse is
+  stored: `parse_status` turns `ok` with that write, and the profile page re-reads the
+  profile then.
 
 ## Application forms (`apply_form.go`)
 
