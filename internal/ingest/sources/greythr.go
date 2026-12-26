@@ -20,16 +20,11 @@ import (
 // description included, so there is no detail request; and GET /hire/api/greythr/emp-category/
 // maps the opening's location ids to the tenant's own names ("519" -> "KARAIKUDI").
 type greythr struct {
-	http greythrHTTP
-}
-
-type greythrHTTP interface {
-	JSONGetter
-	JSONPoster
+	http JSONGetPoster
 }
 
 // NewGreytHR builds the greytHR Hire adapter over the given client.
-func NewGreytHR(c greythrHTTP) Source { return greythr{http: c} }
+func NewGreytHR(c JSONGetPoster) Source { return greythr{http: c} }
 
 func (greythr) Provider() string { return "greythr" }
 
