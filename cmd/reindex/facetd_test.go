@@ -97,7 +97,9 @@ func TestFacetdRebuildWire(t *testing.T) {
 		}
 		if r.URL.Path == "/rebuild/commit" {
 			http.Error(w, "boom", http.StatusInternalServerError)
+			return
 		}
+		_, _ = io.WriteString(w, `{"ok":true}`)
 	}))
 	defer srv.Close()
 	f := newFacetdRebuild(srv.URL + "/")

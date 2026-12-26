@@ -12,6 +12,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
 	"github.com/strelov1/freehire/internal/engage/messaging"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func handleOf(t *testing.T, svc *buddy.Service, userID int64) string {
@@ -45,10 +46,10 @@ func TestBlockClosesTheChatAndHidesThePairEverywhere(t *testing.T) {
 	if err := chat(pool).Block(ctx, a, id); err != nil {
 		t.Fatalf("second block: %v", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2`, a, b); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2`, a, b); n != 1 {
 		t.Fatalf("block rows = %d", n)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations WHERE id = $1 AND status = 'closed' AND closed_at IS NOT NULL`, id); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations WHERE id = $1 AND status = 'closed' AND closed_at IS NOT NULL`, id); n != 1 {
 		t.Fatalf("conversation not closed")
 	}
 
@@ -114,7 +115,7 @@ func TestBlockHidesTheFeedBothWays(t *testing.T) {
 func TestModeratorReadsBuddyReportsByHandle(t *testing.T) {
 	pool, svc, a, b, id := openChat(t)
 	ctx := context.Background()
-	moderator := seedUser(t, pool, "mod@example.test")
+	moderator := testdb.User(t, pool, "mod@example.test")
 	aHandle, bHandle := handleOf(t, svc, a), handleOf(t, svc, b)
 	if _, err := chat(pool).Send(ctx, b, id, "send me money"); err != nil {
 		t.Fatal(err)

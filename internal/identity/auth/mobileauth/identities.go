@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
 	"github.com/strelov1/freehire/internal/identity/auth/apple"
 	"github.com/strelov1/freehire/internal/identity/auth/recentauth"
 	"github.com/strelov1/freehire/internal/platform/pgerr"
@@ -226,26 +227,8 @@ func (s *Store) releaseAppleGrantsForDeletionOnce(ctx context.Context, userID in
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	type appleGrant struct {
-		id                       uuid.UUID
-		subject, clientID, keyID string
-		ciphertext, nonce        []byte
-	}
-	rows, err := tx.Query(ctx, `SELECT id,provider_user_id,client_id,refresh_token_ciphertext,refresh_token_nonce,encryption_key_id FROM apple_grants WHERE user_id=$1 AND provider='apple' FOR UPDATE`, userID)
+	grants, err := lockedAppleGrants(ctx, tx, userID)
 	if err != nil {
-		return err
-	}
-	var grants []appleGrant
-	for rows.Next() {
-		var g appleGrant
-		if err = rows.Scan(&g.id, &g.subject, &g.clientID, &g.ciphertext, &g.nonce, &g.keyID); err != nil {
-			rows.Close()
-			return err
-		}
-		grants = append(grants, g)
-	}
-	rows.Close()
-	if err = rows.Err(); err != nil {
 		return err
 	}
 	for _, g := range grants {
@@ -260,6 +243,31 @@ func (s *Store) releaseAppleGrantsForDeletionOnce(ctx context.Context, userID in
 		}
 	}
 	return tx.Commit(ctx)
+}
+
+type appleGrant struct {
+	id                       uuid.UUID
+	subject, clientID, keyID string
+	ciphertext, nonce        []byte
+}
+
+// lockedAppleGrants reads the user's Apple grants and locks them for the rest of tx.
+func lockedAppleGrants(ctx context.Context, tx pgx.Tx, userID int64) ([]appleGrant, error) {
+	rows, err := tx.Query(ctx, `SELECT id,provider_user_id,client_id,refresh_token_ciphertext,refresh_token_nonce,encryption_key_id FROM apple_grants WHERE user_id=$1 AND provider='apple' ORDER BY provider_user_id FOR UPDATE`, userID)
+	if err != nil {
+		return nil, err
+	}
+	var grants []appleGrant
+	for rows.Next() {
+		var g appleGrant
+		if err = rows.Scan(&g.id, &g.subject, &g.clientID, &g.ciphertext, &g.nonce, &g.keyID); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		grants = append(grants, g)
+	}
+	rows.Close()
+	return grants, rows.Err()
 }
 
 // LinkIdentity attaches a provider identity to the signed-in member's own account. It is
@@ -425,26 +433,8 @@ func (s *Store) unlinkIdentityOnce(ctx context.Context, userID int64, tokenVersi
 		}
 		return false, err
 	}
-	type appleGrant struct {
-		id                       uuid.UUID
-		subject, clientID, keyID string
-		ciphertext, nonce        []byte
-	}
-	grantRows, err := tx.Query(ctx, `SELECT id,provider_user_id,client_id,refresh_token_ciphertext,refresh_token_nonce,encryption_key_id FROM apple_grants WHERE user_id=$1 AND provider='apple' ORDER BY provider_user_id FOR UPDATE`, userID)
+	grants, err := lockedAppleGrants(ctx, tx, userID)
 	if err != nil {
-		return false, err
-	}
-	var grants []appleGrant
-	for grantRows.Next() {
-		var grant appleGrant
-		if err = grantRows.Scan(&grant.id, &grant.subject, &grant.clientID, &grant.ciphertext, &grant.nonce, &grant.keyID); err != nil {
-			grantRows.Close()
-			return false, err
-		}
-		grants = append(grants, grant)
-	}
-	grantRows.Close()
-	if err = grantRows.Err(); err != nil {
 		return false, err
 	}
 	if len(grants) == 0 {

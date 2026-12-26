@@ -41,13 +41,6 @@ type TelegramSender interface {
 	SendMessage(ctx context.Context, chatID int64, html string) error
 }
 
-// Silencer answers whether an account has turned a group of mail off; *emailprefs.Service
-// satisfies it. It governs the email channel only — Telegram is something the account
-// connected themselves and turns off where they connected it.
-type Silencer interface {
-	Silenced(ctx context.Context, userID int64, g emailprefs.Group) bool
-}
-
 // NotifyResult counts one NotifyUnread pass.
 type NotifyResult struct {
 	// Notified is the number of notices delivered on at least one channel.
@@ -63,7 +56,9 @@ type NotifierConfig struct {
 	From     string
 	Telegram TelegramSender
 	Links    *emailprefs.Links
-	Silencer Silencer
+	// Silencer governs the email channel only: Telegram is something the account connected
+	// itself and turns off where it connected it.
+	Silencer *emailprefs.Service
 	// Origin is the site origin the chat link and the mail shell point at.
 	Origin string
 	// MaxPerRun bounds one pass; zero means DefaultNotifyMaxPerRun.

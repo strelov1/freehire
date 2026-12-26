@@ -9,7 +9,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/json"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/candidate/resumeextract"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -168,7 +167,7 @@ func recordFromRow(row db.GetCVByIDRow) (Record, error) {
 	}
 	return Record{
 		Meta:               Meta{ID: row.ID, Title: row.Title, TemplateID: row.TemplateID, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time},
-		JobID:              int8Value(row.JobID),
+		JobID:              row.JobID.Int64,
 		IsTailored:         row.IsTailored,
 		AgentSessionID:     pgconv.TextString(row.AgentSessionID),
 		TracerLinksEnabled: row.TracerLinksEnabled,
@@ -193,14 +192,6 @@ func (s *Store) GetForModel(ctx context.Context, id uuid.UUID, userID int64) (Re
 	}
 	rec.Document = rec.Document.withoutContacts()
 	return rec, nil
-}
-
-// int8Value unwraps a nullable bigint to its value, mapping NULL to 0.
-func int8Value(v pgtype.Int8) int64 {
-	if v.Valid {
-		return v.Int64
-	}
-	return 0
 }
 
 // SetSession binds (or rebinds) the agent session to an owned CV, or returns ErrNotFound.

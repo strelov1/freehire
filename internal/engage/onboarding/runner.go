@@ -16,10 +16,8 @@ import (
 type Store interface {
 	maildaily.Store
 	ListWelcomeCandidates(ctx context.Context, arg db.ListWelcomeCandidatesParams) ([]db.ListWelcomeCandidatesRow, error)
-	ListAdvancedSearchCandidates(ctx context.Context, arg db.ListAdvancedSearchCandidatesParams) ([]db.ListAdvancedSearchCandidatesRow, error)
+	ListGreetedCandidates(ctx context.Context, arg db.ListGreetedCandidatesParams) ([]db.ListGreetedCandidatesRow, error)
 	ListNoAlertCandidates(ctx context.Context, arg db.ListNoAlertCandidatesParams) ([]db.ListNoAlertCandidatesRow, error)
-	ListExtensionCandidates(ctx context.Context, arg db.ListExtensionCandidatesParams) ([]db.ListExtensionCandidatesRow, error)
-	ListOpenSourceCandidates(ctx context.Context, arg db.ListOpenSourceCandidatesParams) ([]db.ListOpenSourceCandidatesRow, error)
 	ListTailorCandidates(ctx context.Context, arg db.ListTailorCandidatesParams) ([]db.ListTailorCandidatesRow, error)
 	ListBuddiesCandidates(ctx context.Context, arg db.ListBuddiesCandidatesParams) ([]db.ListBuddiesCandidatesRow, error)
 	RecordOnboardingEmail(ctx context.Context, arg db.RecordOnboardingEmailParams) error
@@ -121,115 +119,67 @@ func (r *Runner) Run(ctx context.Context) (Stats, error) {
 
 // recipient is one person to mail.
 type recipient struct {
-	userID int64
-	email  string
+	ID    int64
+	Email string
+}
+
+// recipients converts the rows of a candidate query: they all have this one shape, and the
+// conversion ignores the tags.
+func recipients[R ~struct {
+	ID    int64  `json:"id"`
+	Email string `json:"email"`
+}](rows []R, err error) ([]recipient, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := make([]recipient, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, recipient(row))
+	}
+	return out, nil
 }
 
 func (r *Runner) candidates(ctx context.Context, step Step) ([]recipient, error) {
 	switch step {
 	case StepWelcome:
-		rows, err := r.store.ListWelcomeCandidates(ctx, db.ListWelcomeCandidatesParams{
+		return recipients(r.store.ListWelcomeCandidates(ctx, db.ListWelcomeCandidatesParams{
 			WindowDays: r.cfg.WindowDays,
 			MaxRows:    r.cfg.MaxPerStep,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out := make([]recipient, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, recipient{userID: row.ID, email: row.Email})
-		}
-		return out, nil
+		}))
 
-	case StepAdvancedSearch:
-		rows, err := r.store.ListAdvancedSearchCandidates(ctx, db.ListAdvancedSearchCandidatesParams{
+	case StepAdvancedSearch, StepExtension, StepOpenSource:
+		afterDays := map[Step]int32{
+			StepAdvancedSearch: r.cfg.AdvancedSearchAfterDays,
+			StepExtension:      r.cfg.ExtensionAfterDays,
+			StepOpenSource:     r.cfg.OpenSourceAfterDays,
+		}[step]
+		return recipients(r.store.ListGreetedCandidates(ctx, db.ListGreetedCandidatesParams{
+			Step:       string(step),
 			WindowDays: r.cfg.WindowDays,
-			AfterDays:  r.cfg.AdvancedSearchAfterDays,
+			AfterDays:  afterDays,
 			MaxRows:    r.cfg.MaxPerStep,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out := make([]recipient, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, recipient{userID: row.ID, email: row.Email})
-		}
-		return out, nil
+		}))
 
 	case StepNoAlert:
-		rows, err := r.store.ListNoAlertCandidates(ctx, db.ListNoAlertCandidatesParams{
+		return recipients(r.store.ListNoAlertCandidates(ctx, db.ListNoAlertCandidatesParams{
 			WindowDays: r.cfg.WindowDays,
 			AfterDays:  r.cfg.NoAlertAfterDays,
 			MaxRows:    r.cfg.MaxPerStep,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out := make([]recipient, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, recipient{userID: row.ID, email: row.Email})
-		}
-		return out, nil
-
-	case StepExtension:
-		rows, err := r.store.ListExtensionCandidates(ctx, db.ListExtensionCandidatesParams{
-			WindowDays: r.cfg.WindowDays,
-			AfterDays:  r.cfg.ExtensionAfterDays,
-			MaxRows:    r.cfg.MaxPerStep,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out := make([]recipient, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, recipient{userID: row.ID, email: row.Email})
-		}
-		return out, nil
-
-	case StepOpenSource:
-		rows, err := r.store.ListOpenSourceCandidates(ctx, db.ListOpenSourceCandidatesParams{
-			WindowDays: r.cfg.WindowDays,
-			AfterDays:  r.cfg.OpenSourceAfterDays,
-			MaxRows:    r.cfg.MaxPerStep,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out := make([]recipient, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, recipient{userID: row.ID, email: row.Email})
-		}
-		return out, nil
+		}))
 
 	case StepTailor:
-		rows, err := r.store.ListTailorCandidates(ctx, db.ListTailorCandidatesParams{
+		return recipients(r.store.ListTailorCandidates(ctx, db.ListTailorCandidatesParams{
 			WindowDays: r.cfg.WindowDays,
 			AfterDays:  r.cfg.TailorAfterDays,
 			MaxRows:    r.cfg.MaxPerStep,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out := make([]recipient, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, recipient{userID: row.ID, email: row.Email})
-		}
-		return out, nil
+		}))
 
 	case StepBuddies:
-		rows, err := r.store.ListBuddiesCandidates(ctx, db.ListBuddiesCandidatesParams{
+		return recipients(r.store.ListBuddiesCandidates(ctx, db.ListBuddiesCandidatesParams{
 			WindowDays: r.cfg.BuddiesWindowDays,
 			AfterDays:  r.cfg.BuddiesAfterDays,
 			MaxRows:    r.cfg.MaxPerStep,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out := make([]recipient, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, recipient{userID: row.ID, email: row.Email})
-		}
-		return out, nil
+		}))
 	}
 	return nil, fmt.Errorf("unknown step %q", step)
 }
@@ -261,16 +211,16 @@ const (
 // An account-level refusal (emailnotify.ErrSendingPaused) writes no row, so the next pass
 // finds the step again.
 func (r *Runner) deliver(ctx context.Context, step Step, rec recipient) outcome {
-	claim, ok, err := r.claims.Take(ctx, rec.userID)
+	claim, ok, err := r.claims.Take(ctx, rec.ID)
 	if err != nil {
-		log.Printf("onboarding: %s to user %d: %v", step, rec.userID, err)
+		log.Printf("onboarding: %s to user %d: %v", step, rec.ID, err)
 		return outcomeFailed
 	}
 	if !ok {
 		return outcomeDeferred
 	}
 
-	sendErr := r.mailer.Send(ctx, step, rec.userID, rec.email)
+	sendErr := r.mailer.Send(ctx, step, rec.ID, rec.Email)
 	if errors.Is(sendErr, emailnotify.ErrSendingPaused) {
 		r.release(ctx, claim)
 		return outcomePaused
@@ -279,18 +229,18 @@ func (r *Runner) deliver(ctx context.Context, step Step, rec recipient) outcome 
 	var errText string
 	if sendErr != nil {
 		errText = sendErr.Error()
-		log.Printf("onboarding: %s to user %d failed: %v", step, rec.userID, sendErr)
+		log.Printf("onboarding: %s to user %d failed: %v", step, rec.ID, sendErr)
 		r.release(ctx, claim)
 	}
 
 	if err := r.store.RecordOnboardingEmail(ctx, db.RecordOnboardingEmailParams{
-		UserID: rec.userID,
+		UserID: rec.ID,
 		Step:   string(step),
 		Error:  errText,
 	}); err != nil {
 		// The mail went out but the ledger did not record it: log loudly, since the next pass
 		// will send a duplicate greeting.
-		log.Printf("onboarding: recording %s for user %d failed (mail may repeat): %v", step, rec.userID, err)
+		log.Printf("onboarding: recording %s for user %d failed (mail may repeat): %v", step, rec.ID, err)
 	}
 	if sendErr != nil {
 		return outcomeFailed

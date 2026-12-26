@@ -19,18 +19,12 @@ import (
 	"github.com/strelov1/freehire/internal/platform/externalid"
 )
 
-type companyBoardResolver interface {
-	linkimport.BoardResolver
-	ResolveCompany(context.Context, string) (string, string, string, bool)
-}
-
 type nativeDiscovery struct {
 	pool      *pgxpool.Pool
 	q         *db.Queries
 	registry  map[string]sources.Source
 	store     *dbStore
 	importer  *linkimport.Importer
-	boards    companyBoardResolver
 	companies sync.Map
 }
 
@@ -42,7 +36,7 @@ type discoveredCompany struct {
 
 func newNativeDiscovery(pool *pgxpool.Pool, registry map[string]sources.Source, store *dbStore) *nativeDiscovery {
 	q, boards := db.New(pool), boardresolve.New()
-	return &nativeDiscovery{pool: pool, q: q, registry: registry, store: store, boards: boards,
+	return &nativeDiscovery{pool: pool, q: q, registry: registry, store: store,
 		importer: linkimport.New(pool, q, nil, sources.NewClient(), registry, boards)}
 }
 

@@ -295,10 +295,10 @@ func retryFixture() (*fakeRetryStore, *fakeTarget, facetdRetry) {
 
 func TestRetryPassSendsCurrentStateInOneWrite(t *testing.T) {
 	st, tg, r := retryFixture()
-	res := r.Run(context.Background(), searchdrain.RunOptions{BatchSize: 10, LeaseSeconds: 1, MaxAttempts: 3})
+	r.Run(context.Background(), searchdrain.RunOptions{BatchSize: 10, LeaseSeconds: 1, MaxAttempts: 3})
 
-	if len(tg.writes) != 1 || res.Sent != 3 {
-		t.Fatalf("writes %d sent %d", len(tg.writes), res.Sent)
+	if len(tg.writes) != 1 {
+		t.Fatalf("writes %d", len(tg.writes))
 	}
 	w := tg.writes[0]
 	if len(w.Upserts) != 1 || w.Upserts[0].ID != 5 || !slices.Equal(w.Close, []int64{6}) || !slices.Equal(w.Delete, []int64{50}) {
@@ -321,9 +321,9 @@ func TestRetryPassSkipsWhileFacetdNotReady(t *testing.T) {
 func TestRetryPassFailsBatchAndStops(t *testing.T) {
 	st, tg, r := retryFixture()
 	tg.write = errors.New("boom")
-	res := r.Run(context.Background(), searchdrain.RunOptions{BatchSize: 2, MaxAttempts: 3})
-	if res.Failed != 2 || !slices.Equal(st.failed, []int64{10, 11}) || len(st.completed) != 0 || st.claims != 1 {
-		t.Fatalf("res %+v failed %v completed %v claims %d", res, st.failed, st.completed, st.claims)
+	r.Run(context.Background(), searchdrain.RunOptions{BatchSize: 2, MaxAttempts: 3})
+	if !slices.Equal(st.failed, []int64{10, 11}) || len(st.completed) != 0 || st.claims != 1 {
+		t.Fatalf("failed %v completed %v claims %d", st.failed, st.completed, st.claims)
 	}
 	if r.mirror.failures.Load() != 1 {
 		t.Fatalf("failures %d", r.mirror.failures.Load())
@@ -336,10 +336,7 @@ func TestRetryPassIsolatesRejectedJob(t *testing.T) {
 	st.queued = append(st.queued, searchdrain.Claimed{OutboxID: 13, JobID: 7})
 	st.jobs = append(st.jobs, db.Job{ID: 7})
 	tg.reject = 5
-	res := r.Run(context.Background(), searchdrain.RunOptions{BatchSize: 10, MaxAttempts: 3})
-	if res.Sent != 3 || res.Failed != 1 {
-		t.Fatalf("res %+v", res)
-	}
+	r.Run(context.Background(), searchdrain.RunOptions{BatchSize: 10, MaxAttempts: 3})
 	if !slices.Equal(st.dead, []int64{10}) || !slices.Equal(st.failed, []int64{10}) {
 		t.Fatalf("dead %v failed %v", st.dead, st.failed)
 	}
@@ -362,12 +359,9 @@ func TestRetryPassFailureAfterRejectionKeepsDeadLetter(t *testing.T) {
 			tg.write = errors.New("boom")
 		}
 	}
-	res := r.Run(context.Background(), searchdrain.RunOptions{BatchSize: 10, MaxAttempts: 3})
+	r.Run(context.Background(), searchdrain.RunOptions{BatchSize: 10, MaxAttempts: 3})
 	if !slices.Equal(st.dead, []int64{10}) || !slices.Equal(st.failed, []int64{10, 12, 13}) || !slices.Equal(st.completed, []int64{11}) {
 		t.Fatalf("dead %v failed %v completed %v", st.dead, st.failed, st.completed)
-	}
-	if res.Sent != 1 || res.Failed != 3 {
-		t.Fatalf("res %+v", res)
 	}
 }
 

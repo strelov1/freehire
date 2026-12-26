@@ -112,16 +112,3 @@ func rexxProbeID(u string) string {
 	}
 	return ""
 }
-
-// discover enumerates candidate portals from Common Crawl's index of both vendor domains.
-func (rexxProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	var out []string
-	for _, pattern := range []string{"*.rexx-systems.com", "*.rexx-recruitment.com"} {
-		boards, err := commonCrawlCandidates(ctx, c, pattern, recognizedBoard("rexx"))
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, boards...)
-	}
-	return out, nil
-}

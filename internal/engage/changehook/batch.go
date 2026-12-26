@@ -2,6 +2,7 @@ package changehook
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -43,16 +44,7 @@ type Filter struct {
 }
 
 func (f Filter) match(r db.ListJobChangesForWebhookRow) bool {
-	return contains(f.Kinds, r.Kind) && (len(f.CompanySlugs) == 0 || contains(f.CompanySlugs, r.CompanySlug))
-}
-
-func contains(set []string, s string) bool {
-	for _, v := range set {
-		if v == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(f.Kinds, r.Kind) && (len(f.CompanySlugs) == 0 || slices.Contains(f.CompanySlugs, r.CompanySlug))
 }
 
 // Batch is the changes of one feed page the subscription wants, in feed order. Rows it does

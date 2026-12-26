@@ -9,7 +9,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// fakePushTokenLister is a DB-free PushTokenLister serving canned tokens keyed
+// fakePushTokenLister is a DB-free pushnotify.TokenLister serving canned tokens keyed
 // by user id.
 type fakePushTokenLister struct {
 	tokens map[int64][]db.UserPushToken

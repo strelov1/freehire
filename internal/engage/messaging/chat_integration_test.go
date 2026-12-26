@@ -55,9 +55,9 @@ func TestSendIsDeliveredAndCountsAsUnread(t *testing.T) {
 func TestSendRefusesAPendingDeclinedOrForeignConversation(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
-	third := seedUser(t, pool, "c@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
+	third := testdb.VerifiedUser(t, pool, "c@example.test")
 	c, err := start(ctx, svc, a, b, "hello")
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestSendRefusesAPendingDeclinedOrForeignConversation(t *testing.T) {
 	if _, err := svc.Send(ctx, b, c.ID, "hi"); !errors.Is(err, messaging.ErrState) {
 		t.Fatalf("declined: %v", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM messages`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM messages`); n != 1 {
 		t.Fatalf("messages = %d, want 1", n)
 	}
 }
@@ -133,7 +133,7 @@ func TestConcurrentCloseNeverLetsAMessageIn(t *testing.T) {
 	}()
 	// Let the send reach the row lock before the close commits.
 	deadline := time.Now().Add(5 * time.Second)
-	for countRows(t, pool, `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%messages%'`) == 0 {
+	for testdb.Count(t, pool, `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%messages%'`) == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("the send never blocked behind the close")
 		}
@@ -145,7 +145,7 @@ func TestConcurrentCloseNeverLetsAMessageIn(t *testing.T) {
 	if err := <-done; !errors.Is(err, messaging.ErrState) {
 		t.Fatalf("send behind a close: %v, want ErrConversationState", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM messages WHERE conversation_id = $1`, id); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM messages WHERE conversation_id = $1`, id); n != 1 {
 		t.Fatalf("messages = %d, want only the invitation", n)
 	}
 }
@@ -155,8 +155,8 @@ func TestConcurrentCloseNeverLetsAMessageIn(t *testing.T) {
 func TestOutsiderCannotReachAConversation(t *testing.T) {
 	pool, svc, _, b, open := openChat(t)
 	ctx := context.Background()
-	c := seedUser(t, pool, "c@example.test")
-	pending, err := start(ctx, svc, b, seedUser(t, pool, "d@example.test"), "hi")
+	c := testdb.VerifiedUser(t, pool, "c@example.test")
+	pending, err := start(ctx, svc, b, testdb.VerifiedUser(t, pool, "d@example.test"), "hi")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,13 +176,13 @@ func TestOutsiderCannotReachAConversation(t *testing.T) {
 			}
 		}
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM user_blocks`) + countRows(t, pool, `SELECT count(*) FROM conversation_reports`); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM user_blocks`) + testdb.Count(t, pool, `SELECT count(*) FROM conversation_reports`); n != 0 {
 		t.Fatalf("an outsider wrote %d block/report rows", n)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM messages`); n != 2 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM messages`); n != 2 {
 		t.Fatalf("messages = %d, want the two first messages", n)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations WHERE status = 'pending'`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations WHERE status = 'pending'`); n != 1 {
 		t.Fatal("an outsider answered a request")
 	}
 }
@@ -269,13 +269,13 @@ func TestMarkReadZeroesUnreadAndIsMonotonic(t *testing.T) {
 func TestListConversationsStatusesOrderAndHiddenDecline(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	me := seedUser(t, pool, "me@example.test")
-	incoming := seedUser(t, pool, "in@example.test")
-	outgoing := seedUser(t, pool, "out@example.test")
-	open := seedUser(t, pool, "open@example.test")
-	closedU := seedUser(t, pool, "closed@example.test")
-	iDeclined := seedUser(t, pool, "d1@example.test")
-	theyDeclined := seedUser(t, pool, "d2@example.test")
+	me := testdb.VerifiedUser(t, pool, "me@example.test")
+	incoming := testdb.VerifiedUser(t, pool, "in@example.test")
+	outgoing := testdb.VerifiedUser(t, pool, "out@example.test")
+	open := testdb.VerifiedUser(t, pool, "open@example.test")
+	closedU := testdb.VerifiedUser(t, pool, "closed@example.test")
+	iDeclined := testdb.VerifiedUser(t, pool, "d1@example.test")
+	theyDeclined := testdb.VerifiedUser(t, pool, "d2@example.test")
 
 	invite := func(from, to int64) int64 {
 		t.Helper()
@@ -354,8 +354,8 @@ func TestListConversationsStatusesOrderAndHiddenDecline(t *testing.T) {
 func TestUnreachableCounterpartServesNothing(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 	// The persona hides B from everybody, yet tries to hand over a detail anyway.
 	svc := messaging.New(messaging.NewQueriesRepository(db.New(pool)), stubPersona{hidden: map[int64]bool{b: true}})
 	c, err := start(ctx, svc, a, b, "hi")
@@ -381,8 +381,8 @@ func TestUnreachableCounterpartServesNothing(t *testing.T) {
 func TestRecipientReadsAPendingInvitation(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 	c, err := start(ctx, svc, a, b, "hello there")
 	if err != nil {
 		t.Fatal(err)

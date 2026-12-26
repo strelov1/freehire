@@ -16,10 +16,7 @@ import (
 func seed(t *testing.T, pool *pgxpool.Pool) (userID int64) {
 	t.Helper()
 	ctx := context.Background()
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('proposer@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID = testdb.User(t, pool, "proposer@example.test")
 	for _, c := range []struct {
 		slug, name string
 		jobs       int

@@ -74,7 +74,3 @@ func inploiCompanyName(page string) string {
 	}
 	return strings.TrimSpace(company[1])
 }
-
-func (inploiProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "www.inploi.com/company/*", recognizedBoard("inploi"))
-}

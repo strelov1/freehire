@@ -19,8 +19,5 @@ func (jobviteProber) probe(ctx context.Context, c httpClient, slug string) (stri
 		return "", 0, nil
 	}
 	n := countMatchingLinks(root, sources.JobviteJobIDPattern)
-	if n == 0 {
-		return "", 0, nil
-	}
 	return "", n, nil
 }

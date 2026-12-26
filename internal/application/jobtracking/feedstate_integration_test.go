@@ -23,10 +23,7 @@ func TestFeedState(t *testing.T) {
 	q := db.New(pool)
 	ts := func(tm time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: tm, Valid: true} }
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('fs@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatal(err)
-	}
+	userID := testdb.User(t, pool, "fs@example.test")
 	t0 := time.Now().Truncate(time.Second)
 	first, err := q.GetOrInitFeedSeen(ctx, db.GetOrInitFeedSeenParams{UserID: userID, Source: "profile", InitAt: ts(t0)})
 	if err != nil || !first.Time.Equal(t0) {
@@ -57,10 +54,7 @@ func TestFeedSource(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('fsrc@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatal(err)
-	}
+	userID := testdb.User(t, pool, "fsrc@example.test")
 	if _, err := q.GetFeedSource(ctx, userID); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("no row: err = %v, want pgx.ErrNoRows", err)
 	}
@@ -85,10 +79,7 @@ func TestFeedSourceSurvivesDeletingTheSearch(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('fsdel@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatal(err)
-	}
+	userID := testdb.User(t, pool, "fsdel@example.test")
 	row, err := q.CreateSavedSearch(ctx, db.CreateSavedSearchParams{UserID: userID, Name: "Go", Query: "q=go"})
 	if err != nil {
 		t.Fatal(err)

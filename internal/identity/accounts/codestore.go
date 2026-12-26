@@ -28,6 +28,18 @@ func NewQueriesCodeStore(q *db.Queries, pool *pgxpool.Pool) *QueriesCodeStore {
 
 var _ CodeStore = (*QueriesCodeStore)(nil)
 
+// The pool is what makes a code flow transactional, and a constructor signature is the only
+// place that can insist on it: the wrong construction compiles, runs and returns success.
+//
+// It was variadic until 2026-09-06, and this is not a hypothetical: a55cc537 is the commit
+// that found BOTH production call sites — the server wiring and the integration-test helper
+// — constructing the store without a pool. Begin then returned (nil, nil), so the FOR UPDATE
+// read that bounds guessing to five attempts never took a lock, and "spend the code, write
+// the password, bump token_version" was three unrelated statements. The service carried
+// eight `if tx != nil` branches to make that legal, which is what stopped anything from
+// failing. None of it ran in production for the life of that release.
+var _ func(*db.Queries, *pgxpool.Pool) *QueriesCodeStore = NewQueriesCodeStore
+
 // WithTx returns a transactional copy of QueriesCodeStore.
 func (s *QueriesCodeStore) WithTx(tx pgx.Tx) CodeStore {
 	return &QueriesCodeStore{
@@ -51,24 +63,6 @@ func (s *QueriesCodeStore) UpsertCode(ctx context.Context, userID int64, purpose
 		ExpiresAt:   pgconv.Instant(expiresAt),
 		TargetEmail: pgconv.Text(target),
 	})
-}
-
-// Code returns the outstanding code, or ErrNoCode when nothing is pending.
-func (s *QueriesCodeStore) Code(ctx context.Context, userID int64, purpose string) (StoredCode, error) {
-	row, err := s.q.GetEmailCode(ctx, db.GetEmailCodeParams{UserID: userID, Purpose: purpose})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return StoredCode{}, ErrNoCode
-	}
-	if err != nil {
-		return StoredCode{}, err
-	}
-	return StoredCode{
-		Hash:      row.CodeHash,
-		ExpiresAt: row.ExpiresAt.Time,
-		Attempts:  row.Attempts,
-		IssuedAt:  row.CreatedAt.Time,
-		Target:    row.TargetEmail.String,
-	}, nil
 }
 
 // GetEmailCodeForUpdate returns the outstanding code locked for update, or ErrNoCode when nothing is pending.

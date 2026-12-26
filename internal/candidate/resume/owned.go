@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/platform/llm"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
 // ExtractState is a parse status persisted on users.resume_extract_status. The zero value
@@ -293,11 +295,10 @@ func ResolveExtractStatus(row db.GetUserResumeStructuredRow) ExtractStatus {
 	}
 	if row.ResumeExtractFor.Valid && row.ResumeExtractFor.Time.Equal(row.ResumeUploadedAt.Time) &&
 		row.ResumeExtractStatus.Valid && row.ResumeExtractStatus.String != "" {
-		detail := ""
-		if row.ResumeExtractDetail.Valid {
-			detail = row.ResumeExtractDetail.String
+		return ExtractStatus{
+			Status: ExtractState(row.ResumeExtractStatus.String),
+			Detail: pgconv.TextString(row.ResumeExtractDetail),
 		}
-		return ExtractStatus{Status: ExtractState(row.ResumeExtractStatus.String), Detail: detail}
 	}
 	if stampsEqual(row.ResumeStructuredUploadedAt, row.ResumeUploadedAt) && len(row.ResumeStructured) > 0 {
 		return ExtractStatus{Status: ExtractStatusOK}
@@ -355,60 +356,12 @@ func (s *Store) FillEmptyOwnedFromStructured(ctx context.Context, userID int64, 
 	return err
 }
 
+// ownedEqual compares the stored form, so an education year counts by value: Sanitize (see
+// clipEducation) always allocates a fresh *PeriodDate, even for an unchanged date.
 func ownedEqual(a, b Owned) bool {
-	if a.FullName != b.FullName || a.Email != b.Email || a.Phone != b.Phone || a.Location != b.Location ||
-		a.Headline != b.Headline || a.Summary != b.Summary {
-		return false
-	}
-	if a.HeadlineSet != b.HeadlineSet || a.SummarySet != b.SummarySet || a.LanguagesSet != b.LanguagesSet ||
-		a.CertificationsSet != b.CertificationsSet || a.EducationSet != b.EducationSet {
-		return false
-	}
-	if a.TotalYears != b.TotalYears || a.TotalYearsSet != b.TotalYearsSet {
-		return false
-	}
-	return stringsEqual(a.Links, b.Links) && stringsEqual(a.Languages, b.Languages) &&
-		stringsEqual(a.Certifications, b.Certifications) && educationEqual(a.Education, b.Education)
-}
-
-func educationEqual(a, b []resumeextract.Education) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i].Degree != b[i].Degree || a[i].Institution != b[i].Institution || !periodDateEqual(a[i].Year, b[i].Year) {
-			return false
-		}
-	}
-	return true
-}
-
-// periodDateEqual compares by value: Sanitize (see clipEducation) always allocates a
-// fresh *PeriodDate, even for an unchanged date, so a plain != on Education structs
-// would compare that pointer's address instead of what it points to.
-func periodDateEqual(a, b *perioddate.PeriodDate) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
-}
-
-func stringsEqual(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
-// ReplaceOwnedFromStructured overwrites the owned overrides from a current structure —
-// the "replace from CV" action.
-func (s *Store) ReplaceOwnedFromStructured(ctx context.Context, userID int64, st resumeextract.Structured) (Owned, error) {
-	return s.SetCandidateOwned(ctx, userID, OwnedFromStructured(st))
+	x, errA := json.Marshal(a)
+	y, errB := json.Marshal(b)
+	return errA == nil && errB == nil && bytes.Equal(x, y)
 }
 
 // MarkExtractFailed records a failed extract for the given upload stamp.

@@ -45,8 +45,3 @@ func (easycruitProber) probe(ctx context.Context, c httpClient, board string) (s
 	}
 	return name, len(list.Vacancies), nil
 }
-
-// discover enumerates candidate sites from Common Crawl's index of *.easycruit.com.
-func (easycruitProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.easycruit.com", recognizedBoard("easycruit"))
-}

@@ -419,8 +419,8 @@ func TestEmailNotifier_PausedTransportSoftSkips(t *testing.T) {
 	n := NewEmailNotifier(pausedSender{}, "jobs@freehire.me", "https://freehire.me", testLinks())
 
 	err := n.Send(context.Background(), "email", "u@x.com", batchOf(KindFollowUp, 1))
-	if !errors.Is(err, ErrChannelNotConfigured) {
-		t.Errorf("Send = %v, want a soft-skip (ErrChannelNotConfigured)", err)
+	if !errors.Is(err, notify.ErrChannelNotConfigured) {
+		t.Errorf("Send = %v, want a soft-skip (notify.ErrChannelNotConfigured)", err)
 	}
 }
 
@@ -431,7 +431,7 @@ func TestEmailNotifier_RenderErrorSendsNothing(t *testing.T) {
 		"single": func() {
 			previous := bodies
 			t.Cleanup(func() { bodies = previous })
-			bodies = template.Must(mailtpl.Partials().New("nudge").Parse(`{{define "followup"}}{{template "no-such-partial" .}}{{end}}`))
+			bodies = template.Must(mailtpl.Partials().New("nudge").Parse(`{{template "no-such-partial" .}}`))
 		},
 		"batch": func() {
 			previous := batchTemplate

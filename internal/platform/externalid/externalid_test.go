@@ -73,3 +73,17 @@ func TestLikePrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestNumericID(t *testing.T) {
+	cases := map[string]string{"96:136011204": "136011204", "136011204": "136011204", ":136011204": "136011204"}
+	for in, want := range cases {
+		if got, ok := NumericID(in); !ok || got != want {
+			t.Errorf("NumericID(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"", "96:", "96:abc", "96:1/2"} {
+		if got, ok := NumericID(in); ok || got != "" {
+			t.Errorf("NumericID(%q) = %q, %v; want rejected", in, got, ok)
+		}
+	}
+}

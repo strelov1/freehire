@@ -186,16 +186,7 @@ func (e *Enrichment) Sanitize() {
 	}
 
 	// Unlike salary, years take an absolute ceiling: a career has a length.
-	e.ExperienceYearsMin = believableYears(e.ExperienceYearsMin)
-}
-
-// believableYears drops a years-of-experience figure that is negative or past
-// vocab.MaxExperienceYears, leaving the field unstated rather than clamped.
-func believableYears(n *int) *int {
-	if n == nil || (*n >= 0 && *n <= vocab.MaxExperienceYears) {
-		return n
-	}
-	return nil
+	e.ExperienceYearsMin = vocab.BelievableYears(e.ExperienceYearsMin)
 }
 
 // positiveOrNil drops a non-positive salary figure to nil.

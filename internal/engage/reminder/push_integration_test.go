@@ -21,16 +21,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-func insertReminderIntegrationUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
-}
-
 func insertReminderIntegrationJob(t *testing.T, pool *pgxpool.Pool, externalID string) int64 {
 	t.Helper()
 	var id int64
@@ -89,7 +79,7 @@ func TestRun_DeliversPushReminderToARegisteredDevice(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := insertReminderIntegrationUser(t, pool, "push-reminder-has-device@example.test")
+	userID := testdb.User(t, pool, "push-reminder-has-device@example.test")
 	jobID := insertReminderIntegrationJob(t, pool, "push-has-device")
 	reminderID := seedSavedJobReminder(t, pool, userID, jobID)
 	insertPushToken(t, pool, userID, "ExponentPushToken[has-device]")
@@ -118,7 +108,7 @@ func TestRun_SoftSkipsPushReminderWithNoRegisteredDevice(t *testing.T) {
 	queries := db.New(pool)
 	ctx := context.Background()
 
-	userID := insertReminderIntegrationUser(t, pool, "push-reminder-no-device@example.test")
+	userID := testdb.User(t, pool, "push-reminder-no-device@example.test")
 	jobID := insertReminderIntegrationJob(t, pool, "push-no-device")
 	reminderID := seedSavedJobReminder(t, pool, userID, jobID)
 	// No user_push_tokens row for this user.

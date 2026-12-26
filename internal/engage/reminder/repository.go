@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
 	"github.com/strelov1/freehire/internal/ai/plan"
 	"github.com/strelov1/freehire/internal/engage/notify"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -41,6 +42,10 @@ func (r *QueriesRepository) GetSettings(ctx context.Context, userID int64) (Sett
 	if err != nil {
 		return Settings{}, err
 	}
+	return settingsFromRow(row), nil
+}
+
+func settingsFromRow(row db.NotificationSetting) Settings {
 	return Settings{
 		Enabled:                  row.Enabled,
 		InboxDigestEnabled:       row.InboxDigestEnabled,
@@ -51,7 +56,7 @@ func (r *QueriesRepository) GetSettings(ctx context.Context, userID int64) (Sett
 		DigestIntervalHours:      int(row.DigestIntervalHours),
 		QuietHoursStart:          pgconv.DurationPtr(row.QuietHoursStart),
 		QuietHoursEnd:            pgconv.DurationPtr(row.QuietHoursEnd),
-	}, nil
+	}
 }
 
 // HasPushDevice reports whether the account has a registered push device.
@@ -59,23 +64,10 @@ func (r *QueriesRepository) HasPushDevice(ctx context.Context, userID int64) (bo
 	return r.q.UserHasPushToken(ctx, userID)
 }
 
-// UpsertSettings creates or replaces the caller's rule. Digest defaults are applied
-// here too, as the last stop before the column CHECKs: a zero interval must store
+// UpsertSettings creates or replaces the caller's rule. The interval default is applied
+// here too, as the last stop before the column CHECK: a zero interval must store
 // as the default, not violate digest_interval_hours' bounds.
 func (r *QueriesRepository) UpsertSettings(ctx context.Context, userID int64, s Settings) (Settings, error) {
-	freq := s.DigestFrequency
-	digestTime := s.DigestTime
-	if freq == "" {
-		freq = notify.FrequencyDaily
-		if digestTime == nil {
-			t := notify.DefaultDigestTime
-			digestTime = &t
-		}
-	}
-	if (s.InboxDigestEnabled || s.ApplicationDigestEnabled) && digestTime == nil {
-		t := notify.DefaultDigestTime
-		digestTime = &t
-	}
 	hours := s.DigestIntervalHours
 	if hours == 0 {
 		hours = notify.DefaultIntervalHours
@@ -86,8 +78,8 @@ func (r *QueriesRepository) UpsertSettings(ctx context.Context, userID int64, s 
 		InboxDigestEnabled:       s.InboxDigestEnabled,
 		ApplicationDigestEnabled: s.ApplicationDigestEnabled,
 		Channels:                 s.Channels,
-		DigestFrequency:          freq,
-		DigestTime:               pgconv.Duration(digestTime),
+		DigestFrequency:          s.DigestFrequency,
+		DigestTime:               pgconv.Duration(s.DigestTime),
 		DigestIntervalHours:      int16(hours),
 		QuietHoursStart:          pgconv.Duration(s.QuietHoursStart),
 		QuietHoursEnd:            pgconv.Duration(s.QuietHoursEnd),
@@ -95,17 +87,7 @@ func (r *QueriesRepository) UpsertSettings(ctx context.Context, userID int64, s 
 	if err != nil {
 		return Settings{}, err
 	}
-	return Settings{
-		Enabled:                  row.Enabled,
-		InboxDigestEnabled:       row.InboxDigestEnabled,
-		ApplicationDigestEnabled: row.ApplicationDigestEnabled,
-		Channels:                 row.Channels,
-		DigestFrequency:          row.DigestFrequency,
-		DigestTime:               pgconv.DurationPtr(row.DigestTime),
-		DigestIntervalHours:      int(row.DigestIntervalHours),
-		QuietHoursStart:          pgconv.DurationPtr(row.QuietHoursStart),
-		QuietHoursEnd:            pgconv.DurationPtr(row.QuietHoursEnd),
-	}, nil
+	return settingsFromRow(row), nil
 }
 
 // GetScheduleContext reads the account's notification hour and timezone. A NULL in

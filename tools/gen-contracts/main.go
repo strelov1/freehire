@@ -61,67 +61,39 @@ func genStructs() (string, error) {
 	}
 	defer os.RemoveAll(tmp)
 
-	enrichTS := filepath.Join(tmp, "enrich.ts")
-	jobviewTS := filepath.Join(tmp, "jobview.ts")
-	bundleTS := filepath.Join(tmp, "bundle.ts")
-	verdictTS := filepath.Join(tmp, "verdict.ts")
-	atscheckTS := filepath.Join(tmp, "atscheck.ts")
-	cvmatchTS := filepath.Join(tmp, "cvmatch.ts")
-	jobmatchTS := filepath.Join(tmp, "jobmatch.ts")
-	hardconstraintTS := filepath.Join(tmp, "hardconstraint.ts")
-	matchanalysisTS := filepath.Join(tmp, "matchanalysis.ts")
-	coverletterTS := filepath.Join(tmp, "coverletter.ts")
-	resumeextractTS := filepath.Join(tmp, "resumeextract.ts")
-	resumeTS := filepath.Join(tmp, "resume.ts")
-	cvTS := filepath.Join(tmp, "cv.ts")
-	cveditTS := filepath.Join(tmp, "cvedit.ts")
-	applyformTS := filepath.Join(tmp, "applyform.ts")
-	screeninganswersTS := filepath.Join(tmp, "screeninganswers.ts")
-	surveyTS := filepath.Join(tmp, "survey.ts")
-	talentnetworkTS := filepath.Join(tmp, "talentnetwork.ts")
-
 	cfg := &tygo.Config{
 		Packages: []*tygo.PackageConfig{
 			{
 				Path:         "github.com/strelov1/freehire/internal/ai/enrich",
-				OutputPath:   enrichTS,
+				OutputPath:   filepath.Join(tmp, "enrich.ts"),
 				IncludeFiles: []string{"enrichment.go"},
 			},
 			{
 				Path:         "github.com/strelov1/freehire/internal/job/jobview",
-				OutputPath:   jobviewTS,
+				OutputPath:   filepath.Join(tmp, "jobview.ts"),
 				IncludeFiles: []string{"jobview.go", "detail_facts.go", "card.go", "reality.go", "ghost.go"},
 				TypeMappings: map[string]string{"enrich.Enrichment": "Enrichment"},
 			},
 			{
 				// The curated skill bundles the verdict reports coverage of.
 				Path:         "github.com/strelov1/freehire/internal/dict/skillbundle",
-				OutputPath:   bundleTS,
+				OutputPath:   filepath.Join(tmp, "bundle.ts"),
 				IncludeFiles: []string{"skillbundle.go"},
 			},
 			{
 				// The market-coverage verdict wire shape (Verdict + Gap + SkillRow +
 				// []skillbundle.Bundle → Bundle).
 				Path:         "github.com/strelov1/freehire/internal/job/verdict",
-				OutputPath:   verdictTS,
+				OutputPath:   filepath.Join(tmp, "verdict.ts"),
 				IncludeFiles: []string{"verdict.go"},
 				TypeMappings: map[string]string{"skillbundle.Bundle": "Bundle"},
-			},
-			{
-				// The application-form display shape (Display + Question). Only display.go —
-				// the rest of the package is the capture: the stored Form keeps each
-				// platform's own identifiers and option values, which exist to be handed
-				// back to that platform and are of no use to a browser.
-				Path:         "github.com/strelov1/freehire/internal/ingest/applyform",
-				OutputPath:   applyformTS,
-				IncludeFiles: []string{"display.go"},
 			},
 			{
 				// The CV ATS-readiness report wire shape (Report + Check + Status) and the
 				// two-report comparison (Delta + CategoryChange). Self-contained — only
 				// primitives, []Check and []CategoryChange.
 				Path:         "github.com/strelov1/freehire/internal/candidate/atscheck",
-				OutputPath:   atscheckTS,
+				OutputPath:   filepath.Join(tmp, "atscheck.ts"),
 				IncludeFiles: []string{"atscheck.go", "delta.go"},
 			},
 			{
@@ -130,27 +102,27 @@ func genStructs() (string, error) {
 				// the same shape atscheck already emitted, and the panel renders both scorers'
 				// rows through one component, so the generated LineItem is shared.
 				Path:         "github.com/strelov1/freehire/internal/candidate/cvmatch",
-				OutputPath:   cvmatchTS,
+				OutputPath:   filepath.Join(tmp, "cvmatch.ts"),
 				IncludeFiles: []string{"cvmatch.go"},
 			},
 			{
 				// The per-job profile-match wire shape (JobMatch + AdjacentSkill).
 				Path:         "github.com/strelov1/freehire/internal/candidate/jobmatch",
-				OutputPath:   jobmatchTS,
+				OutputPath:   filepath.Join(tmp, "jobmatch.ts"),
 				IncludeFiles: []string{"jobmatch.go"},
 			},
 			{
 				// The hard-constraint blocker wire shape (Blocker + Category/Severity enums).
 				// Only blocker.go — the evaluator inputs/logic are server-only.
 				Path:         "github.com/strelov1/freehire/internal/candidate/hardconstraint",
-				OutputPath:   hardconstraintTS,
+				OutputPath:   filepath.Join(tmp, "hardconstraint.ts"),
 				IncludeFiles: []string{"blocker.go"},
 			},
 			{
 				// The on-demand LLM fit analysis wire shape (Analysis + Dimension +
 				// Requirement). Only matchanalysis.go — analyzer.go holds server-only types.
 				Path:         "github.com/strelov1/freehire/internal/candidate/matchanalysis",
-				OutputPath:   matchanalysisTS,
+				OutputPath:   filepath.Join(tmp, "matchanalysis.ts"),
 				IncludeFiles: []string{"matchanalysis.go"},
 				TypeMappings: map[string]string{"hardconstraint.Blocker": "Blocker"},
 			},
@@ -159,37 +131,18 @@ func genStructs() (string, error) {
 				// chain, the store and the evidence gathering are server-only, and Bounds is
 				// a server-owned ceiling the client has no business restating.
 				Path:         "github.com/strelov1/freehire/internal/candidate/coverletter",
-				OutputPath:   coverletterTS,
+				OutputPath:   filepath.Join(tmp, "coverletter.ts"),
 				IncludeFiles: []string{"coverletter.go"},
 				// A uuid is a string on the wire; without the mapping tygo emits `any`, and the client loses
 				// the compile error when the shape moves.
 				TypeMappings: map[string]string{"uuid.UUID": "string"},
 			},
 			{
-				// The public Talent Network catalogue's wire shape (Member + Card +
-				// CardRole). Only card.go: catalogue.go beside it holds the serving
-				// machinery — the snapshot, the Store interface, the filter — none of
-				// which crosses the wire.
-				// Generated rather than hand-written: the card is a whitelist of what a stranger may see
-				// about a person, and a hand-kept copy would drift when a field is added.
-				Path:         "github.com/strelov1/freehire/internal/candidate/talentnetwork",
-				OutputPath:   talentnetworkTS,
-				IncludeFiles: []string{"card.go"},
-				TypeMappings: map[string]string{
-					// Same inlining resumeextract needs below, for the same reason:
-					// PeriodDate's Go name is Date, which collides with the language's own
-					// global.
-					"perioddate.PeriodDate": "{ year: number; month?: number }",
-					// An RFC3339 timestamp on the wire; without the mapping tygo emits `any`.
-					"time.Time": "string",
-				},
-			},
-			{
 				// The read-only structured résumé wire shape (Structured + Experience +
 				// Education). Only structured.go — resumeextract.go holds the server-only
 				// Extractor.
 				Path:         "github.com/strelov1/freehire/internal/candidate/resumeextract",
-				OutputPath:   resumeextractTS,
+				OutputPath:   filepath.Join(tmp, "resumeextract.ts"),
 				IncludeFiles: []string{"structured.go"},
 				// perioddate.PeriodDate is inlined rather than generated: it is two fields shared by this
 				// package and cv below, and its Go name (Date) would collide with TypeScript's global Date.
@@ -199,7 +152,7 @@ func genStructs() (string, error) {
 				// GET /me/resume and the owned overrides PUT /me/resume/contacts takes and
 				// returns. Only wire.go — the overlay rules and the store stay server-only.
 				Path:         "github.com/strelov1/freehire/internal/candidate/resume",
-				OutputPath:   resumeTS,
+				OutputPath:   filepath.Join(tmp, "resume.ts"),
 				IncludeFiles: []string{"wire.go"},
 				TypeMappings: map[string]string{
 					"resumeextract.Structured": "Structured",
@@ -212,7 +165,7 @@ func genStructs() (string, error) {
 				// Certification) and the tailoring Patch. Only the wire files — seed/store/
 				// renderer are server-only.
 				Path:       "github.com/strelov1/freehire/internal/candidate/cv",
-				OutputPath: cvTS,
+				OutputPath: filepath.Join(tmp, "cv.ts"),
 				// autopilot.go carries the run report's wire shape; its server-side rules
 				// (sanitizing, the owner-scoped writes) live in autopilot_store.go and stay here.
 				IncludeFiles: []string{"cv.go", "autopilot.go"},
@@ -224,14 +177,23 @@ func genStructs() (string, error) {
 				// path policy and the repository are the server's, and the feed carries the
 				// addresses a revision touched rather than what it did with them.
 				Path:         "github.com/strelov1/freehire/internal/candidate/cvedit",
-				OutputPath:   cveditTS,
+				OutputPath:   filepath.Join(tmp, "cvedit.ts"),
 				IncludeFiles: []string{"wire.go"},
+			},
+			{
+				// The application-form display shape (Display + Question). Only display.go —
+				// the rest of the package is the capture: the stored Form keeps each
+				// platform's own identifiers and option values, which exist to be handed
+				// back to that platform and are of no use to a browser.
+				Path:         "github.com/strelov1/freehire/internal/ingest/applyform",
+				OutputPath:   filepath.Join(tmp, "applyform.ts"),
+				IncludeFiles: []string{"display.go"},
 			},
 			{
 				// The candidate's own screening answers wire shape (Answers). Only
 				// screeninganswers.go — store.go and repository.go are server-only.
 				Path:         "github.com/strelov1/freehire/internal/ingest/screeninganswers",
-				OutputPath:   screeninganswersTS,
+				OutputPath:   filepath.Join(tmp, "screeninganswers.ts"),
 				IncludeFiles: []string{"screeninganswers.go"},
 			},
 			{
@@ -241,8 +203,27 @@ func genStructs() (string, error) {
 				// The type is `Responses`, not `Answers`: screeninganswers already exports `Answers`, and this
 				// file is one flat namespace.
 				Path:         "github.com/strelov1/freehire/internal/candidate/survey",
-				OutputPath:   surveyTS,
+				OutputPath:   filepath.Join(tmp, "survey.ts"),
 				IncludeFiles: []string{"survey.go"},
+			},
+			{
+				// The public Talent Network catalogue's wire shape (Member + Card +
+				// CardRole). Only card.go: catalogue.go beside it holds the serving
+				// machinery — the snapshot, the Store interface, the filter — none of
+				// which crosses the wire.
+				// Generated rather than hand-written: the card is a whitelist of what a stranger may see
+				// about a person, and a hand-kept copy would drift when a field is added.
+				Path:         "github.com/strelov1/freehire/internal/candidate/talentnetwork",
+				OutputPath:   filepath.Join(tmp, "talentnetwork.ts"),
+				IncludeFiles: []string{"card.go"},
+				TypeMappings: map[string]string{
+					// Same inlining resumeextract needs above, for the same reason:
+					// PeriodDate's Go name is Date, which collides with the language's own
+					// global.
+					"perioddate.PeriodDate": "{ year: number; month?: number }",
+					// An RFC3339 timestamp on the wire; without the mapping tygo emits `any`.
+					"time.Time": "string",
+				},
 			},
 		},
 	}
@@ -250,79 +231,14 @@ func genStructs() (string, error) {
 		return "", fmt.Errorf("tygo: %w", err)
 	}
 
-	enrichBody, err := readBody(enrichTS)
-	if err != nil {
-		return "", err
+	// The config order is the order of the output.
+	bodies := make([]string, len(cfg.Packages))
+	for i, pkg := range cfg.Packages {
+		if bodies[i], err = readBody(pkg.OutputPath); err != nil {
+			return "", err
+		}
 	}
-	jobviewBody, err := readBody(jobviewTS)
-	if err != nil {
-		return "", err
-	}
-	bundleBody, err := readBody(bundleTS)
-	if err != nil {
-		return "", err
-	}
-	verdictBody, err := readBody(verdictTS)
-	if err != nil {
-		return "", err
-	}
-	atscheckBody, err := readBody(atscheckTS)
-	if err != nil {
-		return "", err
-	}
-	cvmatchBody, err := readBody(cvmatchTS)
-	if err != nil {
-		return "", err
-	}
-	jobmatchBody, err := readBody(jobmatchTS)
-	if err != nil {
-		return "", err
-	}
-	hardconstraintBody, err := readBody(hardconstraintTS)
-	if err != nil {
-		return "", err
-	}
-	matchanalysisBody, err := readBody(matchanalysisTS)
-	if err != nil {
-		return "", err
-	}
-	coverletterBody, err := readBody(coverletterTS)
-	if err != nil {
-		return "", err
-	}
-	resumeextractBody, err := readBody(resumeextractTS)
-	if err != nil {
-		return "", err
-	}
-	resumeBody, err := readBody(resumeTS)
-	if err != nil {
-		return "", err
-	}
-	cvBody, err := readBody(cvTS)
-	if err != nil {
-		return "", err
-	}
-	cveditBody, err := readBody(cveditTS)
-	if err != nil {
-		return "", err
-	}
-	applyformBody, err := readBody(applyformTS)
-	if err != nil {
-		return "", err
-	}
-	surveyBody, err := readBody(surveyTS)
-	if err != nil {
-		return "", err
-	}
-	screeninganswersBody, err := readBody(screeninganswersTS)
-	if err != nil {
-		return "", err
-	}
-	talentnetworkBody, err := readBody(talentnetworkTS)
-	if err != nil {
-		return "", err
-	}
-	return enrichBody + "\n" + jobviewBody + "\n" + bundleBody + "\n" + verdictBody + "\n" + atscheckBody + "\n" + cvmatchBody + "\n" + jobmatchBody + "\n" + hardconstraintBody + "\n" + matchanalysisBody + "\n" + coverletterBody + "\n" + resumeextractBody + "\n" + resumeBody + "\n" + cvBody + "\n" + cveditBody + "\n" + applyformBody + "\n" + screeninganswersBody + "\n" + surveyBody + "\n" + talentnetworkBody, nil
+	return strings.Join(bodies, "\n"), nil
 }
 
 // readBody returns a tygo output file's body with its leading preamble removed, so

@@ -8,7 +8,9 @@ import (
 	"github.com/strelov1/freehire/internal/ingest/sources"
 )
 
-// statusGetter serves canned bodies like fakeGetter and answers the listed status for a URL.
+// statusGetter serves canned bodies like fakeGetter and answers the listed status for a URL read as
+// JSON: a prober must tell a portal that does not exist (404) from a request the edge turned away
+// (403).
 type statusGetter struct {
 	fakeGetter
 	status map[string]int
@@ -110,7 +112,7 @@ func TestPolymerFlatchrProbersRegistered(t *testing.T) {
 		if _, fellBack := p.(adapterProber); fellBack {
 			t.Errorf("%s resolved to the adapter fallback, got %T", provider, p)
 		}
-		if _, ok := p.(discoverer); !ok {
+		if _, ok := crawlDiscovery(provider, p).(discoverer); !ok {
 			t.Errorf("%s prober cannot discover", provider)
 		}
 	}

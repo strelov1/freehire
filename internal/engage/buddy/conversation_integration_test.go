@@ -15,12 +15,13 @@ import (
 
 	"github.com/strelov1/freehire/internal/engage/buddy"
 	"github.com/strelov1/freehire/internal/engage/messaging"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // member seeds a user and joins them to the network.
 func member(t *testing.T, pool *pgxpool.Pool, svc *buddy.Service, email string) (int64, string) {
 	t.Helper()
-	id := seedUser(t, pool, email)
+	id := testdb.User(t, pool, email)
 	m, err := svc.Join(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
@@ -43,15 +44,6 @@ func openChat(t *testing.T) (pool *pgxpool.Pool, svc *buddy.Service, a, b, convI
 		t.Fatal(err)
 	}
 	return pool, svc, a, b, c.ID
-}
-
-func countRows(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {
-	t.Helper()
-	var n int
-	if err := pool.QueryRow(context.Background(), query, args...).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	return n
 }
 
 func TestInviteCreatesPendingConversationWithFirstMessage(t *testing.T) {
@@ -122,10 +114,10 @@ func TestInviteRefusesSecondConversationForPairInAnyStatus(t *testing.T) {
 	if _, err := svc.Invite(ctx, b, aHandle, "my turn"); !errors.Is(err, messaging.ErrExists) {
 		t.Fatalf("declined, other direction: %v", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations`); n != 1 {
 		t.Fatalf("conversations = %d, want 1", n)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM messages`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM messages`); n != 1 {
 		t.Fatalf("messages = %d, want 1", n)
 	}
 }
@@ -163,7 +155,7 @@ func TestInviteConcurrentDuplicateIsConflictNotError(t *testing.T) {
 	if created != 1 {
 		t.Fatalf("%d invitations succeeded, want 1", created)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM messages`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM messages`); n != 1 {
 		t.Fatalf("messages = %d, want 1", n)
 	}
 }
@@ -186,7 +178,7 @@ func TestInviteRefusesBadMessage(t *testing.T) {
 	if _, err := svc.Invite(ctx, a, bHandle, strings.Repeat("щ", buddy.MaxInvitationRunes)); err != nil {
 		t.Fatalf("500 runes: %v", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations`); n != 1 {
 		t.Fatalf("conversations = %d, want 1", n)
 	}
 }
@@ -199,7 +191,7 @@ func TestInviteRefusesUnavailableRecipients(t *testing.T) {
 	left, leftHandle := member(t, pool, svc, "left@example.test")
 	blocked, blockedHandle := member(t, pool, svc, "blocked@example.test")
 	blocker, blockerHandle := member(t, pool, svc, "blocker@example.test")
-	outsider := seedUser(t, pool, "outsider@example.test")
+	outsider := testdb.User(t, pool, "outsider@example.test")
 	if err := svc.Leave(ctx, left); err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +217,7 @@ func TestInviteRefusesUnavailableRecipients(t *testing.T) {
 	if _, err := svc.Invite(ctx, left, bHandle, "hi"); !errors.Is(err, buddy.ErrNotMember) {
 		t.Fatalf("left inviter: %v", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations`); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations`); n != 0 {
 		t.Fatalf("conversations = %d, want 0", n)
 	}
 }

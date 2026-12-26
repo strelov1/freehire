@@ -2,6 +2,7 @@ package cv
 
 import (
 	"cmp"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -39,7 +40,7 @@ func Align(doc Document, preferred map[string]string) (Document, bool) {
 			out.Projects[i].Bullets = alignProseList(doc.Projects[i].Bullets, rules)
 		}
 	}
-	return out, !documentsEqualForAlign(doc, out)
+	return out, !reflect.DeepEqual(doc, out)
 }
 
 func alignSkillGroups(groups []SkillGroup, preferred map[string]string) []SkillGroup {
@@ -182,36 +183,4 @@ func asciiLower(s string) string {
 		}
 	}
 	return string(b)
-}
-
-func documentsEqualForAlign(a, b Document) bool {
-	if a.Summary != b.Summary {
-		return false
-	}
-	if len(a.Skills) != len(b.Skills) {
-		return false
-	}
-	for i := range a.Skills {
-		if a.Skills[i].Group != b.Skills[i].Group || !slices.Equal(a.Skills[i].Items, b.Skills[i].Items) {
-			return false
-		}
-	}
-	if len(a.Experience) != len(b.Experience) {
-		return false
-	}
-	for i := range a.Experience {
-		ae, be := a.Experience[i], b.Experience[i]
-		if ae.Summary != be.Summary || !slices.Equal(ae.Bullets, be.Bullets) || !slices.Equal(ae.Stack, be.Stack) {
-			return false
-		}
-	}
-	if len(a.Projects) != len(b.Projects) {
-		return false
-	}
-	for i := range a.Projects {
-		if !slices.Equal(a.Projects[i].Bullets, b.Projects[i].Bullets) {
-			return false
-		}
-	}
-	return true
 }

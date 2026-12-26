@@ -127,9 +127,6 @@ func (s *Service) ResolveSuggestion(ctx context.Context, userID, id int64, accep
 // Mail still carrying a pending suggestion is refused, so the link's provenance
 // is not silently overwritten.
 func (s *Service) RecordApplication(ctx context.Context, userID, id int64, slug string) (Message, error) {
-	if s.apps == nil {
-		return Message{}, ErrUnavailable
-	}
 	if slug == "" {
 		return Message{}, ErrSlugRequired
 	}

@@ -89,7 +89,7 @@ func (r *QueriesRepository) DeleteAvailabilityRule(ctx context.Context, ruleID, 
 
 // ListBusy is the mentor's occupied time across every product.
 func (r *QueriesRepository) ListBusy(ctx context.Context, mentorID int64, from, to time.Time) ([]slots.Interval, error) {
-	booked, busy, err := r.listBusyByKind(ctx, mentorID, from, to)
+	booked, busy, err := r.ListBusyByKind(ctx, mentorID, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -99,10 +99,6 @@ func (r *QueriesRepository) ListBusy(ctx context.Context, mentorID int64, from, 
 // ListBusyByKind is ListBusy split into the sessions this mentor gives and everything else,
 // for the mentor's own calendar breakdown.
 func (r *QueriesRepository) ListBusyByKind(ctx context.Context, mentorID int64, from, to time.Time) (booked, busy []slots.Interval, err error) {
-	return r.listBusyByKind(ctx, mentorID, from, to)
-}
-
-func (r *QueriesRepository) listBusyByKind(ctx context.Context, mentorID int64, from, to time.Time) (booked, busy []slots.Interval, err error) {
 	userID, err := r.q.GetMentorUserID(ctx, mentorID)
 	if err != nil {
 		return nil, nil, err

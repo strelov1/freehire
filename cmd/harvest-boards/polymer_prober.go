@@ -45,13 +45,6 @@ func (polymerProber) probe(ctx context.Context, c httpClient, board string) (str
 	return strings.TrimSpace(page.Meta.OrganizationName), *page.Meta.Count, nil
 }
 
-// discover enumerates candidate boards from Common Crawl's index of jobs.polymer.co, the host
-// every board and posting is served under. Recognition goes through atsboard, the same reading
-// the contribution flow gives a pasted link.
-func (polymerProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "jobs.polymer.co/*", recognizedBoard("polymer"))
-}
-
 // recognizedBoard slices a crawled URL to the board atsboard reads in it for provider, for a
 // platform whose URL shape atsboard already knows.
 func recognizedBoard(provider string) func(string) (string, bool) {

@@ -51,7 +51,6 @@ func RequireAuthWS(iss *Issuer, versions TokenVersionLoader, keys APIKeyAuthenti
 		c.Locals(LocalsUserID, b.userID)
 		if b.viaKey {
 			c.Locals(localsViaAPIKey, true)
-			c.Locals(localsKeyScope, b.scope)
 		}
 		return c.Next()
 	}

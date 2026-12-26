@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
@@ -43,7 +44,7 @@ func scopeApp(mw fiber.Handler) *fiber.App {
 	app := fiber.New()
 	app.Get("/probe", mw, func(c *fiber.Ctx) error {
 		id, _ := UserID(c)
-		return c.JSON(fiber.Map{"id": id, "scope": KeyScope(c)})
+		return c.JSON(fiber.Map{"id": id})
 	})
 	return app
 }
@@ -114,24 +115,5 @@ func TestRequireAuthOrScopedKey_StillRejectsUnknownKey(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != fiber.StatusUnauthorized {
 		t.Errorf("status = %d, want 401 — an unknown key is unauthenticated, not under-scoped", resp.StatusCode)
-	}
-}
-
-func TestKeyScope_EmptyForCookieAuth(t *testing.T) {
-	iss := NewIssuer("secret", time.Hour)
-	token, err := iss.Issue(7, 1)
-	if err != nil {
-		t.Fatalf("Issue: %v", err)
-	}
-
-	req := httptest.NewRequestWithContext(context.Background(), fiber.MethodGet, "/probe", nil)
-	req.AddCookie(&http.Cookie{Name: CookieName, Value: token})
-	resp, err := scopeApp(RequireAuthOrScopedKey(iss, anyVersion{1}, fakeScopedKeys{}, ScopeCV)).Test(req)
-	if err != nil {
-		t.Fatalf("Test: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != fiber.StatusOK {
-		t.Fatalf("status = %d, want 200 for a cookie session", resp.StatusCode)
 	}
 }

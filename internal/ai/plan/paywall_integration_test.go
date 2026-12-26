@@ -9,6 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func insertPaywallJob(t *testing.T, pool *pgxpool.Pool, slug string) int64 {
@@ -74,7 +76,7 @@ func countPaywallHits(t *testing.T, pool *pgxpool.Pool, userID int64) int {
 func TestRecordPaywallHitResolvesTheJobFromEachIdentifier(t *testing.T) {
 	s, pool := newStore(t, enforcing(), time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	ctx := context.Background()
-	user := insertUser(t, pool, "paywall-resolve@example.test")
+	user := testdb.User(t, pool, "paywall-resolve@example.test")
 	job := insertPaywallJob(t, pool, "paywall-job")
 	cv := insertPaywallCV(t, pool, user, job)
 	session := insertPaywallSession(t, pool, user, job)
@@ -99,8 +101,8 @@ func TestRecordPaywallHitResolvesTheJobFromEachIdentifier(t *testing.T) {
 func TestRecordPaywallHitNeverResolvesAJobItCannotProve(t *testing.T) {
 	s, pool := newStore(t, enforcing(), time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	ctx := context.Background()
-	user := insertUser(t, pool, "paywall-free@example.test")
-	other := insertUser(t, pool, "paywall-other@example.test")
+	user := testdb.User(t, pool, "paywall-free@example.test")
+	other := testdb.User(t, pool, "paywall-other@example.test")
 	job := insertPaywallJob(t, pool, "someone-elses-job")
 	foreignCV := insertPaywallCV(t, pool, other, job)
 	foreignSession := insertPaywallSession(t, pool, other, job)
@@ -132,7 +134,7 @@ func TestRecordPaywallHitNeverResolvesAJobItCannotProve(t *testing.T) {
 func TestRecordPaywallHitResolvesAPrivateJobForItsCreator(t *testing.T) {
 	s, pool := newStore(t, enforcing(), time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	ctx := context.Background()
-	owner := insertUser(t, pool, "paywall-owner@example.test")
+	owner := testdb.User(t, pool, "paywall-owner@example.test")
 	job := insertPaywallJob(t, pool, "owners-private-job")
 	if _, err := pool.Exec(ctx, `UPDATE jobs SET is_private = true, created_by = $1 WHERE id = $2`, owner, job); err != nil {
 		t.Fatalf("mark job private: %v", err)
@@ -149,7 +151,7 @@ func TestRecordPaywallHitIsOncePerUserFeatureJobDay(t *testing.T) {
 	now := time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC)
 	s, pool := newStore(t, enforcing(), now)
 	ctx := context.Background()
-	user := insertUser(t, pool, "paywall-dedupe@example.test")
+	user := testdb.User(t, pool, "paywall-dedupe@example.test")
 	insertPaywallJob(t, pool, "job-a")
 	insertPaywallJob(t, pool, "job-b")
 
@@ -179,7 +181,7 @@ func TestRecordPaywallHitIsOncePerUserFeatureJobDay(t *testing.T) {
 func TestDeletingTheUserErasesTheirPaywallHits(t *testing.T) {
 	s, pool := newStore(t, enforcing(), time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	ctx := context.Background()
-	user := insertUser(t, pool, "paywall-erase@example.test")
+	user := testdb.User(t, pool, "paywall-erase@example.test")
 	insertPaywallJob(t, pool, "erase-job")
 	if err := s.RecordPaywallHit(ctx, user, "match", PaywallJob{Slug: "erase-job"}); err != nil {
 		t.Fatalf("record: %v", err)
@@ -195,7 +197,7 @@ func TestDeletingTheUserErasesTheirPaywallHits(t *testing.T) {
 func TestDeletingTheJobKeepsTheHitWithoutIt(t *testing.T) {
 	s, pool := newStore(t, enforcing(), time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	ctx := context.Background()
-	user := insertUser(t, pool, "paywall-jobgone@example.test")
+	user := testdb.User(t, pool, "paywall-jobgone@example.test")
 	job := insertPaywallJob(t, pool, "vanishing-job")
 	if err := s.RecordPaywallHit(ctx, user, "match", PaywallJob{Slug: "vanishing-job"}); err != nil {
 		t.Fatalf("record: %v", err)

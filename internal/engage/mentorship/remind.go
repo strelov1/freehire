@@ -26,10 +26,7 @@ const reminderWindow = time.Hour
 
 // reminderFloor is the bottom of one offset's window, never below zero.
 func reminderFloor(offset time.Duration) time.Duration {
-	if floor := offset - reminderWindow; floor > 0 {
-		return floor
-	}
-	return 0
+	return max(offset-reminderWindow, 0)
 }
 
 // ReminderStats is what one run did.

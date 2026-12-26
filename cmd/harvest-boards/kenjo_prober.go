@@ -38,8 +38,3 @@ func (kenjoProber) probe(ctx context.Context, c httpClient, board string) (strin
 	}
 	return strings.TrimSpace(site.CompanyName), len(*site.ActivePositions), nil
 }
-
-// discover enumerates candidate sites from Common Crawl's index of *.kenjo.io.
-func (kenjoProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.kenjo.io", recognizedBoard("kenjo"))
-}

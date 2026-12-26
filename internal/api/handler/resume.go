@@ -451,7 +451,7 @@ func (h *resumeHandlers) ReplaceResumeContactsFromCv(ctx context.Context) (*apig
 	if !ok {
 		return nil, fiber.NewError(fiber.StatusConflict, "no current structured résumé to copy contacts from")
 	}
-	out, err := h.resume.ReplaceOwnedFromStructured(ctx, userID, st)
+	out, err := h.resume.SetCandidateOwned(ctx, userID, resume.OwnedFromStructured(st))
 	if err != nil {
 		return nil, err
 	}

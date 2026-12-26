@@ -11,7 +11,6 @@ import (
 	"context"
 	"fmt"
 	"html/template"
-	"strings"
 
 	"github.com/strelov1/freehire/internal/engage/emailnotify"
 	"github.com/strelov1/freehire/internal/engage/emailprefs"
@@ -47,19 +46,12 @@ type Campaign struct {
 // Mailer renders and sends campaigns.
 type Mailer struct {
 	*foundermail.Mailer
-	baseURL string
-	layout  *mailtpl.Layout
 }
 
 // NewMailer builds a Mailer. replyTo is the human inbox that answers; a campaign signed by a person
 // and answerable by nobody is worse than none, so the caller is expected to require it.
 func NewMailer(sender emailnotify.Sender, from, replyTo, baseURL string, links *emailprefs.Links) *Mailer {
-	base := strings.TrimRight(baseURL, "/")
-	return &Mailer{
-		Mailer:  foundermail.New(sender, from, replyTo, links),
-		baseURL: base,
-		layout:  mailtpl.New(base),
-	}
+	return &Mailer{foundermail.New(sender, from, replyTo, baseURL, links)}
 }
 
 // Send delivers one campaign to one recipient.
@@ -72,7 +64,7 @@ func (m *Mailer) Send(ctx context.Context, c Campaign, userID int64, to string) 
 	if err != nil {
 		return fmt.Errorf("broadcast: unsubscribe link for user %d: %w", userID, err)
 	}
-	html := m.layout.Render(mailtpl.Body{
+	html := m.Layout.Render(mailtpl.Body{
 		Preheader:      c.Preheader,
 		Heading:        c.Heading,
 		Content:        template.HTML(body.String()), //nolint:gosec // trusted templates over package constants; no user data reaches them
@@ -80,7 +72,7 @@ func (m *Mailer) Send(ctx context.Context, c Campaign, userID int64, to string) 
 		UnsubscribeURL: unsubscribe,
 	})
 	return m.Mailer.Send(ctx, to, unsubscribe, emailnotify.Message{
-		Subject: c.Subject, HTML: html, Text: c.text(m.baseURL) + emailprefs.TextFooter(unsubscribe),
+		Subject: c.Subject, HTML: html, Text: c.text(m.BaseURL) + emailprefs.TextFooter(unsubscribe),
 		Campaign: c.Name, Variant: c.Half,
 	})
 }
@@ -101,15 +93,15 @@ type assets struct {
 
 func (m *Mailer) assets() assets {
 	return assets{
-		PortraitURL:    m.baseURL + "/ilya.jpg",
-		DiscordIcon:    m.baseURL + "/email-icon-discord.png",
+		PortraitURL:    m.BaseURL + "/ilya.jpg",
+		DiscordIcon:    m.BaseURL + "/email-icon-discord.png",
 		DiscordURL:     mailtpl.DiscordURL,
-		LinkedInIcon:   m.baseURL + "/email-icon-linkedin.png",
+		LinkedInIcon:   m.BaseURL + "/email-icon-linkedin.png",
 		LinkedInURL:    mailtpl.LinkedInURL,
-		BuddiesURL:     m.baseURL + "/features/interview-buddies",
-		BuddiesDemoURL: m.baseURL + "/email-buddies-demo.gif",
-		PricingURL:     m.baseURL + "/pricing",
-		DataDocsURL:    m.baseURL + "/docs/api/data",
+		BuddiesURL:     m.BaseURL + "/features/interview-buddies",
+		BuddiesDemoURL: m.BaseURL + "/email-buddies-demo.gif",
+		PricingURL:     m.BaseURL + "/pricing",
+		DataDocsURL:    m.BaseURL + "/docs/api/data",
 	}
 }
 

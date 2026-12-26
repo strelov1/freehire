@@ -67,12 +67,6 @@ func (s *Service) mergeResumeOnce(ctx context.Context, userID int64, specializat
 // writeMerged stores a merge computed from profile: guarded on its updated_at, so a Save that
 // landed since the read is never overwritten (ErrConflict asks the caller to re-read).
 func (s *Service) writeMerged(ctx context.Context, userID int64, profile Profile, specs, skills []string) error {
-	if profile.UpdatedAt == nil {
-		// No version to guard on, so write unconditionally. The real Repository always sets
-		// UpdatedAt (NOT NULL); only fakes leave it nil.
-		_, err := s.repo.Upsert(ctx, userID, specs, skills, profile.Seniorities, profile.ExcludedSkills, profile.ExcludedSources, profile.JobLanguages, profile.LocationPreferences)
-		return err
-	}
 	_, err := s.repo.UpsertIfUnchanged(ctx, userID, specs, skills, profile.Seniorities, profile.ExcludedSkills, profile.ExcludedSources, profile.JobLanguages, profile.LocationPreferences, *profile.UpdatedAt)
 	return err
 }

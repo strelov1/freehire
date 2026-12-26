@@ -24,14 +24,9 @@ func (r *Runner) matchApplyPending(ctx context.Context, stats *Stats) error {
 		if !p.JobID.Valid {
 			continue // defensive: the query's JOIN already guarantees it is set
 		}
-		affected, err := r.store.RecordNudge(ctx, db.RecordNudgeParams{
-			UserID: p.UserID, JobID: p.JobID.Int64, Kind: string(KindApplyPending),
-			EpisodeKey: p.CreatedAt,
-		})
-		if err != nil {
-			return fmt.Errorf("record apply-pending nudge: %w", err)
+		if err := r.record(ctx, stats, KindApplyPending, p.UserID, p.JobID.Int64, p.CreatedAt); err != nil {
+			return err
 		}
-		stats.Matched += int(affected)
 	}
 	return nil
 }

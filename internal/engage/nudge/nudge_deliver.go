@@ -79,13 +79,13 @@ func (r *Runner) deliverChannels(ctx context.Context, info db.GetNudgeForDeliver
 		}
 		sawDestination = true
 		err := r.notifier.Send(ctx, ch, dest, msgs)
-		if errors.Is(err, ErrChannelNotConfigured) {
+		if errors.Is(err, notify.ErrChannelNotConfigured) {
 			sawUnconfigured = true
 			continue
 		}
 		// Closed for good: forget it and skip this channel without recording a
 		// failure; a nudge whose other channel worked is still delivered.
-		if errors.Is(err, ErrRecipientGone) {
+		if errors.Is(err, notify.ErrRecipientGone) {
 			batchnotify.UnlinkTelegram(ctx, r.store, "nudge", info.UserID, err)
 			continue
 		}

@@ -12,13 +12,14 @@ import (
 	"testing"
 
 	"github.com/strelov1/freehire/internal/engage/messaging"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestStartCreatesPendingConversationWithBothSidesAndFirstMessage(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 
 	c, err := start(ctx, svc, a, b, "  Interviewing for the same role?  ")
 	if err != nil {
@@ -36,7 +37,7 @@ func TestStartCreatesPendingConversationWithBothSidesAndFirstMessage(t *testing.
 	if body != "Interviewing for the same role?" || sender != a {
 		t.Fatalf("first message = %q from %d", body, sender)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversation_participants WHERE conversation_id = $1 AND user_id IN ($2, $3)`, c.ID, a, b); n != 2 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversation_participants WHERE conversation_id = $1 AND user_id IN ($2, $3)`, c.ID, a, b); n != 2 {
 		t.Fatalf("participants = %d, want 2", n)
 	}
 	list, err := svc.List(ctx, b)
@@ -48,8 +49,8 @@ func TestStartCreatesPendingConversationWithBothSidesAndFirstMessage(t *testing.
 func TestStartRefusesBadBodiesAndSelf(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 	for name, body := range map[string]string{
 		"empty": "", "blank": " \t ", "too long": strings.Repeat("щ", messaging.MaxMessageRunes+1),
 	} {
@@ -60,7 +61,7 @@ func TestStartRefusesBadBodiesAndSelf(t *testing.T) {
 	if _, err := start(ctx, svc, a, a, "me"); !errors.Is(err, messaging.ErrUnavailable) {
 		t.Fatalf("self: %v", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations`); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations`); n != 0 {
 		t.Fatalf("conversations = %d, want 0", n)
 	}
 }
@@ -68,8 +69,8 @@ func TestStartRefusesBadBodiesAndSelf(t *testing.T) {
 func TestPairKeyRefusesSecondConversationInEveryStatusButClosed(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 	c, err := start(ctx, svc, a, b, "hello")
 	if err != nil {
 		t.Fatal(err)
@@ -83,10 +84,10 @@ func TestPairKeyRefusesSecondConversationInEveryStatusButClosed(t *testing.T) {
 			t.Fatalf("%s: %v, want ErrExists", status, err)
 		}
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations`); n != 1 {
 		t.Fatalf("conversations = %d, want 1", n)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM messages`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM messages`); n != 1 {
 		t.Fatalf("messages = %d, want 1", n)
 	}
 }
@@ -94,8 +95,8 @@ func TestPairKeyRefusesSecondConversationInEveryStatusButClosed(t *testing.T) {
 func TestConcurrentStartsOnOnePairMakeOneConversation(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 
 	var wg sync.WaitGroup
 	errs := make([]error, 8)
@@ -123,7 +124,7 @@ func TestConcurrentStartsOnOnePairMakeOneConversation(t *testing.T) {
 	if created != 1 {
 		t.Fatalf("%d starts succeeded, want 1", created)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM messages`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM messages`); n != 1 {
 		t.Fatalf("messages = %d, want 1", n)
 	}
 }
@@ -146,7 +147,7 @@ func TestStartReopensAConversationClosedWithoutABlock(t *testing.T) {
 	if c.ID != id || c.Status != messaging.StatusPending || !c.Starter || c.AcceptedAt != nil {
 		t.Fatalf("reopened = %+v, want conversation %d pending, started by B", c, id)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations`); n != 1 {
 		t.Fatalf("conversations = %d, want 1", n)
 	}
 	msgs, err := svc.Messages(ctx, a, id, 0, 50)
@@ -167,8 +168,8 @@ func TestStartReopensAConversationClosedWithoutABlock(t *testing.T) {
 func TestStartAcrossABlockIsRefusedWithoutSayingSo(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 	if _, err := pool.Exec(ctx, `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, b, a); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +179,7 @@ func TestStartAcrossABlockIsRefusedWithoutSayingSo(t *testing.T) {
 			t.Fatalf("start from %d: %v, want ErrUnavailable", from, err)
 		}
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations`); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations`); n != 0 {
 		t.Fatalf("conversations = %d, want 0", n)
 	}
 }
@@ -192,7 +193,7 @@ func TestABlockKeepsAClosedConversationClosed(t *testing.T) {
 	if _, err := start(ctx, svc, a, b, "hi"); !errors.Is(err, messaging.ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrUnavailable", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations WHERE id = $1 AND status = 'closed'`, id); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations WHERE id = $1 AND status = 'closed'`, id); n != 1 {
 		t.Fatal("the blocked conversation reopened")
 	}
 }
@@ -200,9 +201,9 @@ func TestABlockKeepsAClosedConversationClosed(t *testing.T) {
 func TestAcceptOpensAndDeclineIsSilent(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
-	c := seedUser(t, pool, "c@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
+	c := testdb.VerifiedUser(t, pool, "c@example.test")
 	toB, _ := start(ctx, svc, a, b, "hi")
 	toC, _ := start(ctx, svc, a, c, "hi")
 
@@ -230,8 +231,8 @@ func TestAcceptOpensAndDeclineIsSilent(t *testing.T) {
 func TestOnlyTheRecipientAnswersAndOnlyOnce(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 	c, err := start(ctx, svc, a, b, "hi")
 	if err != nil {
 		t.Fatal(err)
@@ -256,8 +257,8 @@ func TestOnlyTheRecipientAnswersAndOnlyOnce(t *testing.T) {
 func TestAnswerWriteRefusesABlockedPair(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
-	a := seedUser(t, pool, "a@example.test")
-	b := seedUser(t, pool, "b@example.test")
+	a := testdb.VerifiedUser(t, pool, "a@example.test")
+	b := testdb.VerifiedUser(t, pool, "b@example.test")
 	c, err := start(ctx, svc, a, b, "hi")
 	if err != nil {
 		t.Fatal(err)
@@ -268,7 +269,7 @@ func TestAnswerWriteRefusesABlockedPair(t *testing.T) {
 	if _, err := svc.Accept(ctx, b, c.ID); !errors.Is(err, messaging.ErrState) {
 		t.Fatalf("accept across a block = %v, want ErrState", err)
 	}
-	if n := countRows(t, pool, `SELECT count(*) FROM conversations WHERE status = 'pending'`); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM conversations WHERE status = 'pending'`); n != 1 {
 		t.Fatal("the conversation moved")
 	}
 }

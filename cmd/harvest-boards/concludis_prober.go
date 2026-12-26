@@ -65,8 +65,3 @@ func (concludisProber) probe(ctx context.Context, c httpClient, board string) (s
 	}
 	return name, n, nil
 }
-
-// discover enumerates candidate tenants from Common Crawl's index of *.concludis.de.
-func (concludisProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.concludis.de", recognizedBoard("concludis"))
-}

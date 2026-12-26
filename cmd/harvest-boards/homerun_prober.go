@@ -42,9 +42,3 @@ func (homerunProber) probe(ctx context.Context, c httpClient, board string) (str
 	name := homerunTitleHeading.ReplaceAllString(strings.TrimSpace(feed.Title), "")
 	return strings.TrimSpace(name), len(feed.Entries), nil
 }
-
-// discover enumerates candidate tenants from Common Crawl's index of *.homerun.co. Homerun's DNS
-// answers every label, so a sweep proves nothing; the crawl's tenant hosts are the seed.
-func (homerunProber) discover(ctx context.Context, c httpClient) ([]string, error) {
-	return commonCrawlCandidates(ctx, c, "*.homerun.co", recognizedBoard("homerun"))
-}

@@ -47,9 +47,7 @@ const (
 	// this are pruned every run, so the table stays roughly this many weeks deep.
 	skillHistoryRetentionWeeks = 26
 	// defaultMinRoleSkillSample is the smallest number of a role's postings a skill
-	// must appear in to be published in that role's distribution. Unlike the floors
-	// above it is overridable per run (ROLE_SKILL_MIN_SAMPLE), because its correct value is not
-	// yet known: set it from a production run's output. Fold it back into a constant once proven.
+	// must appear in to be published in that role's distribution.
 	defaultMinRoleSkillSample = 5
 )
 

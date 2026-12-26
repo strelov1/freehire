@@ -17,7 +17,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/job/job"
-	"github.com/strelov1/freehire/internal/job/jobderive"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
@@ -26,21 +25,7 @@ import (
 // Adzuna description fetch, so a re-crawl's post-commit queues cannot touch the jobs tuple: the
 // tuple invariants below then say something about the write path alone.
 func activityPosting(externalID, title string) job.Job {
-	j, err := job.New(job.Draft{
-		Input: jobderive.Input{
-			Source:      "himalayas",
-			ExternalID:  externalID,
-			Title:       title,
-			Company:     "Acme",
-			Location:    "Berlin, Germany",
-			Description: "<p>We are looking for a backend engineer to build services.</p>",
-		},
-		URL: "https://himalayas.app/acme/" + externalID,
-	})
-	if err != nil {
-		panic(err)
-	}
-	return j
+	return crawledPosting("himalayas", externalID, title, "Acme", "Berlin, Germany", "https://himalayas.app/acme/")
 }
 
 // tuple is a row's physical identity. xmax is compared against its earlier value, never against

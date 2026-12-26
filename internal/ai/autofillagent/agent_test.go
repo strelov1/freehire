@@ -3,6 +3,7 @@ package autofillagent_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/autofillagent"
@@ -122,7 +123,7 @@ func TestRunDropsAValueThatIsNotGroundedInTheProfile(t *testing.T) {
 			t.Fatal("an invented value reached the browser")
 		}
 	}
-	if !contains(rep.Unmapped, "Why do you want this job?") {
+	if !slices.Contains(rep.Unmapped, "Why do you want this job?") {
 		t.Fatalf("unmapped = %v, want the ungrounded field reported", rep.Unmapped)
 	}
 }
@@ -146,7 +147,7 @@ func TestRunDoesNotAnswerAYesNoQuestionTheProfileSaysNothingAbout(t *testing.T) 
 	if len(tools.requested) != 0 {
 		t.Fatalf("fill_simple was asked to write %v; the claim is not the agent's to make", tools.requested)
 	}
-	if !contains(rep.Unmapped, "Willing to relocate") {
+	if !slices.Contains(rep.Unmapped, "Willing to relocate") {
 		t.Fatalf("unmapped = %v, want the unanswered question handed back", rep.Unmapped)
 	}
 }
@@ -162,7 +163,7 @@ func TestRunAcceptsAValueDerivedFromAProfileValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if !contains(rep.Filled, "City") {
+	if !slices.Contains(rep.Filled, "City") {
 		t.Fatalf("filled = %v, want City", rep.Filled)
 	}
 }
@@ -183,7 +184,7 @@ func TestRunFillsAScreeningQuestionFromTheProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if !contains(rep.Filled, "What is your notice period?") {
+	if !slices.Contains(rep.Filled, "What is your notice period?") {
 		t.Fatalf("filled = %v, want the notice-period question", rep.Filled)
 	}
 	if len(tools.requested) != 1 || tools.requested[0].Value != "30 days" {
@@ -208,10 +209,10 @@ func TestRunLeavesAnUntargetedComboboxForTheUser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if !contains(rep.Unmapped, "Country") {
+	if !slices.Contains(rep.Unmapped, "Country") {
 		t.Fatalf("unmapped = %v, want the untargeted combobox", rep.Unmapped)
 	}
-	if contains(rep.Deferred, "Country") || contains(rep.Filled, "Country") {
+	if slices.Contains(rep.Deferred, "Country") || slices.Contains(rep.Filled, "Country") {
 		t.Fatalf("an untargeted combobox was reported as deferred or filled: %+v", rep)
 	}
 }
@@ -229,7 +230,7 @@ func TestRunSkipsTheBrowserEntirelyWhenNothingIsPlanned(t *testing.T) {
 	if tools.requested != nil {
 		t.Fatalf("fill_simple was called with %v despite an empty plan", tools.requested)
 	}
-	if !contains(rep.Unmapped, "Favourite colour") {
+	if !slices.Contains(rep.Unmapped, "Favourite colour") {
 		t.Fatalf("unmapped = %v, want the unplanned field", rep.Unmapped)
 	}
 }
@@ -389,13 +390,4 @@ func TestRunKeepsEveryFieldWhenNoUploadNamesTheApplication(t *testing.T) {
 	if len(tools.requested) != 1 {
 		t.Fatalf("fill_simple was asked to write %+v, want the one field the page asks", tools.requested)
 	}
-}
-
-func contains(list []string, want string) bool {
-	for _, got := range list {
-		if got == want {
-			return true
-		}
-	}
-	return false
 }

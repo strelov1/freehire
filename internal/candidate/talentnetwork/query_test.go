@@ -3,6 +3,7 @@ package talentnetwork
 import (
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -117,17 +118,8 @@ func TestKnownParams_CoversEveryFilterTheQueryReads(t *testing.T) {
 	raw := "categories=a&seniorities=b&skills=c&tz=d&cities=e&specializations=f&min_years=1&limit=2&offset=3"
 	known := KnownParams()
 	for param := range values(raw) {
-		if !contains(known, param) {
+		if !slices.Contains(known, param) {
 			t.Errorf("KnownParams is missing %q, which QueryFromValues reads", param)
 		}
 	}
-}
-
-func contains(haystack []string, needle string) bool {
-	for _, s := range haystack {
-		if s == needle {
-			return true
-		}
-	}
-	return false
 }

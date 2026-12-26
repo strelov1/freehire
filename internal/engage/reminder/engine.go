@@ -46,21 +46,6 @@ type Notifier = notify.Notifier[[]ReminderMessage]
 // engine stays channel-agnostic.
 type Router = notify.Router[[]ReminderMessage]
 
-// Compile-time guarantee that Router is a Notifier.
-var _ Notifier = (Router)(nil)
-
-// ErrChannelNotConfigured is returned by Router.Send for a channel with no
-// registered notifier (e.g. email while SES is unconfigured). The engine treats it
-// as a soft-skip, not a delivery failure.
-var ErrChannelNotConfigured = notify.ErrChannelNotConfigured
-
-// ErrRecipientGone is returned by a Notifier whose channel learned from the send
-// that this recipient is permanently closed to us — the Telegram bot was blocked
-// or removed. Like ErrChannelNotConfigured it is a soft-skip, and additionally the
-// runner forgets the link, so no later reminder, digest or nudge tries that chat
-// again. The same sentinel as notify.ErrRecipientGone, so one errors.Is covers every engine.
-var ErrRecipientGone = notify.ErrRecipientGone
-
 // Compile-time proof that the generated *db.Queries satisfies the engine's Store.
 var _ Store = (*db.Queries)(nil)
 
@@ -77,7 +62,7 @@ type Store interface {
 	// digest, which records before sending, uses it.
 	RecordNotification(ctx context.Context, arg db.RecordNotificationParams) (int64, error)
 	// DeleteTelegramLink forgets a user's Telegram chat, called when a send
-	// reports it permanently closed (ErrRecipientGone).
+	// reports it permanently closed (notify.ErrRecipientGone).
 	DeleteTelegramLink(ctx context.Context, userID int64) (int64, error)
 }
 
@@ -307,13 +292,13 @@ func (r *Runner) deliverChannels(ctx context.Context, info db.GetReminderForDeli
 			continue
 		}
 		err := r.notifier.Send(ctx, ch, dest, msgs)
-		if errors.Is(err, ErrChannelNotConfigured) {
+		if errors.Is(err, notify.ErrChannelNotConfigured) {
 			continue
 		}
 		// The chat is closed to us for good. Forget it and skip this channel
 		// without recording a failure: retrying cannot reach it, and a reminder
 		// whose OTHER channel worked is still delivered.
-		if errors.Is(err, ErrRecipientGone) {
+		if errors.Is(err, notify.ErrRecipientGone) {
 			batchnotify.UnlinkTelegram(ctx, r.store, "reminder", info.UserID, err)
 			continue
 		}

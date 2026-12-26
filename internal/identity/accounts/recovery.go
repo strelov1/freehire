@@ -3,7 +3,6 @@ package accounts
 import (
 	"context"
 	"errors"
-	"fmt"
 )
 
 // RequestPasswordReset mails a reset code if the address has an account. It returns nil
@@ -75,20 +74,10 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	txStore := s.codes.WithTx(tx)
 	txRepo := s.repo.WithTx(tx)
 
-	_, consumeErr := s.consumeCodeTx(ctx, txStore, user.ID, PurposeResetPassword, code)
-	if consumeErr != nil {
-		if errors.Is(consumeErr, ErrInvalidCode) {
-			// Commit the attempt bump: rolling it back would make the attempt limit unreachable.
-			// A failed commit must surface as our error; answering "wrong code" would give the
-			// guesser a free attempt.
-			if err := tx.Commit(ctx); err != nil {
-				return fmt.Errorf("commit the failed attempt: %w", err)
-			}
-		}
-		return consumeErr
+	if _, err := s.consumeCodeOrCommit(ctx, tx, user.ID, PurposeResetPassword, code); err != nil {
+		return err
 	}
 
 	if _, err := txRepo.ResetPassword(ctx, user.ID, hash); err != nil {

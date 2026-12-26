@@ -14,6 +14,7 @@ import (
 	"sort"
 
 	"github.com/strelov1/freehire/internal/dict/skillbundle"
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // MaxGaps caps how many gap skills the verdict carries — the biggest wins, not an
@@ -90,8 +91,8 @@ func Compute(in Input) Verdict {
 // addBreakdown scores the role's top skills against the CV's declared/body sets and
 // fills the market-anchored stats.
 func addBreakdown(v *Verdict, in Input) {
-	declared := toSet(in.Declared)
-	body := toSet(in.Body)
+	declared := stringset.Of(in.Declared...)
+	body := stringset.Of(in.Body...)
 
 	// Measure skill frequency against skill-bearing vacancies, falling back to the
 	// all-vacancy Total when the caller doesn't supply SkilledTotal (see Input).
@@ -214,14 +215,6 @@ func rankGaps(uncoveredSkills map[string]int64, total int64) []Gap {
 		gaps = gaps[:MaxGaps]
 	}
 	return gaps
-}
-
-func toSet(in []string) map[string]bool {
-	m := make(map[string]bool, len(in))
-	for _, s := range in {
-		m[s] = true
-	}
-	return m
 }
 
 // percent is round(n / total × 100), clamped to [0,100] (estimate skew can push a

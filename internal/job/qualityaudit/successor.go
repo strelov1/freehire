@@ -82,26 +82,36 @@ func (f *SuccessorFinder) Run(ctx context.Context, boards []ChronicBoard) []Move
 		key := u.Scheme + "://" + strings.ToLower(u.Host)
 		hosts[key] = append(hosts[key], b)
 	}
+	var budget atomic.Int64
+	budget.Store(f.MaxRequests)
+	return probeHosts(hosts, f.HostWorkers, func(origin string, boards []ChronicBoard) []Move {
+		return f.host(ctx, origin, boards, &budget)
+	})
+}
+
+// probeHosts runs probe once per host, workers hosts at a time, and returns every result, in no
+// particular order.
+func probeHosts[T, R any](hosts map[string][]T, workers int, probe func(origin string, items []T) []R) []R {
+	// Shuffled, so when the budget runs out it is a different set of hosts each week that goes
+	// unmeasured rather than always the same alphabetical tail.
 	order := make([]string, 0, len(hosts))
 	for h := range hosts {
 		order = append(order, h)
 	}
 	rand.Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] }) //nolint:gosec // Only orders which hosts a capped run reaches.
 
-	var budget atomic.Int64
-	budget.Store(f.MaxRequests)
-	var moves []Move
+	var results []R
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	work := make(chan string)
-	for range max(f.HostWorkers, 1) {
+	for range max(workers, 1) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			for origin := range work {
-				m := f.host(ctx, origin, hosts[origin], &budget)
+				r := probe(origin, hosts[origin])
 				mu.Lock()
-				moves = append(moves, m...)
+				results = append(results, r...)
 				mu.Unlock()
 			}
 		}()
@@ -111,7 +121,7 @@ func (f *SuccessorFinder) Run(ctx context.Context, boards []ChronicBoard) []Move
 	}
 	close(work)
 	wg.Wait()
-	return moves
+	return results
 }
 
 // host probes one host's boards, one request at a time, within its robots.txt.

@@ -20,9 +20,7 @@ import (
 func seedUserAndJob(t *testing.T, pool *pgxpool.Pool, email, slug string) (userID, jobID int64) {
 	t.Helper()
 	ctx := context.Background()
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID = testdb.User(t, pool, email)
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug)
 		VALUES ('t', $1, '', 'Site Reliability Engineer', 'Acme', 'acme', $1) RETURNING id`, slug).Scan(&jobID); err != nil {

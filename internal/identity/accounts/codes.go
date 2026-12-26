@@ -79,7 +79,6 @@ type StoredCode struct {
 // password" one act.
 type CodeStore interface {
 	UpsertCode(ctx context.Context, userID int64, purpose, codeHash, target string, expiresAt time.Time) error
-	Code(ctx context.Context, userID int64, purpose string) (StoredCode, error)
 	GetEmailCodeForUpdate(ctx context.Context, userID int64, purpose string) (StoredCode, error)
 	BumpAttempts(ctx context.Context, userID int64, purpose string) (int32, error)
 	DeleteCode(ctx context.Context, userID int64, purpose string) error
@@ -183,6 +182,20 @@ func (s *Service) consumeCodeTx(ctx context.Context, store CodeStore, userID int
 	return stored, store.DeleteCode(ctx, userID, purpose)
 }
 
+// consumeCodeOrCommit is consumeCodeTx for the flow that owns tx: a wrong code is refused,
+// but the attempt bump is committed first, since rolling it back would make the attempt limit
+// unreachable. A failed commit surfaces as our error; answering "wrong code" would give the
+// guesser a free attempt.
+func (s *Service) consumeCodeOrCommit(ctx context.Context, tx pgx.Tx, userID int64, purpose, presented string) (StoredCode, error) {
+	stored, consumeErr := s.consumeCodeTx(ctx, s.codes.WithTx(tx), userID, purpose, presented)
+	if errors.Is(consumeErr, ErrInvalidCode) {
+		if err := tx.Commit(ctx); err != nil {
+			return StoredCode{}, fmt.Errorf("commit the failed attempt: %w", err)
+		}
+	}
+	return stored, consumeErr
+}
+
 // IssueVerificationCode mails a fresh verification code. Reports ErrMailUnavailable
 // without a transport and ErrResendTooSoon inside the cooldown.
 func (s *Service) IssueVerificationCode(ctx context.Context, userID int64, email string) error {
@@ -220,17 +233,9 @@ func (s *Service) ConfirmCode(ctx context.Context, userID int64, purpose, code s
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	txStore := s.codes.WithTx(tx)
 
-	_, consumeErr := s.consumeCodeTx(ctx, txStore, userID, purpose, code)
-	if consumeErr != nil {
-		if errors.Is(consumeErr, ErrInvalidCode) {
-			// Commit the attempt bump even though the confirmation is refused.
-			if err := tx.Commit(ctx); err != nil {
-				return fmt.Errorf("commit the failed attempt: %w", err)
-			}
-		}
-		return consumeErr
+	if _, err := s.consumeCodeOrCommit(ctx, tx, userID, purpose, code); err != nil {
+		return err
 	}
 	return tx.Commit(ctx)
 }
@@ -246,20 +251,10 @@ func (s *Service) ConfirmVerification(ctx context.Context, userID int64, code st
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	txStore := s.codes.WithTx(tx)
 	txRepo := s.repo.WithTx(tx)
 
-	_, consumeErr := s.consumeCodeTx(ctx, txStore, userID, PurposeVerifyEmail, code)
-	if consumeErr != nil {
-		if errors.Is(consumeErr, ErrInvalidCode) {
-			// Commit the attempt bump: rolling it back would make the attempt limit unreachable.
-			// A failed commit must surface as our error; answering "wrong code" would give the
-			// guesser a free attempt.
-			if err := tx.Commit(ctx); err != nil {
-				return fmt.Errorf("commit the failed attempt: %w", err)
-			}
-		}
-		return consumeErr
+	if _, err := s.consumeCodeOrCommit(ctx, tx, userID, PurposeVerifyEmail, code); err != nil {
+		return err
 	}
 
 	if err := txRepo.MarkEmailVerified(ctx, userID); err != nil {

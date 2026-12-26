@@ -24,18 +24,6 @@ func startPostgres(t *testing.T) *pgxpool.Pool {
 	return testdb.Pool(t)
 }
 
-// makeVerifiedUser inserts a verified, free-tier account.
-func makeVerifiedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email,
-	).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
-}
-
 // recordHit inserts a plan_limit_hits row `daysAgo` days back, exactly as
 // plan.Store.Consume's recordLimitHit does on a real refusal.
 func recordHit(t *testing.T, q *db.Queries, userID int64, daysAgo int) {
@@ -52,7 +40,7 @@ func recordHit(t *testing.T, q *db.Queries, userID int64, daysAgo int) {
 func TestRunnerAgainstPostgres_NudgesOnceAcrossTwoRuns(t *testing.T) {
 	pool := startPostgres(t)
 	q := db.New(pool)
-	userID := makeVerifiedUser(t, pool, "nudge-once@example.test")
+	userID := testdb.VerifiedUser(t, pool, "nudge-once@example.test")
 	recordHit(t, q, userID, 0)
 
 	mailer := &fakeMailer{}
@@ -81,7 +69,7 @@ func TestRunnerAgainstPostgres_NudgesOnceAcrossTwoRuns(t *testing.T) {
 func TestRunnerAgainstPostgres_FailedSendStaysACandidate(t *testing.T) {
 	pool := startPostgres(t)
 	q := db.New(pool)
-	userID := makeVerifiedUser(t, pool, "nudge-retry@example.test")
+	userID := testdb.VerifiedUser(t, pool, "nudge-retry@example.test")
 	recordHit(t, q, userID, 0)
 
 	failing := &fakeMailer{failFor: userID}
@@ -103,7 +91,7 @@ func TestRunnerAgainstPostgres_PayingAccountIsNeverACandidate(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	q := db.New(pool)
-	userID := makeVerifiedUser(t, pool, "paying-no-nudge@example.test")
+	userID := testdb.VerifiedUser(t, pool, "paying-no-nudge@example.test")
 	recordHit(t, q, userID, 0)
 	if err := q.SetProUntilGranted(ctx, db.SetProUntilGrantedParams{
 		ID: userID, Until: pgtype.Timestamptz{Time: time.Now().Add(24 * time.Hour), Valid: true},
@@ -125,7 +113,7 @@ func TestRunnerAgainstPostgres_HitOutsideTheWindowIsNotACandidate(t *testing.T) 
 	pool := startPostgres(t)
 	ctx := context.Background()
 	q := db.New(pool)
-	userID := makeVerifiedUser(t, pool, "stale-hit@example.test")
+	userID := testdb.VerifiedUser(t, pool, "stale-hit@example.test")
 	recordHit(t, q, userID, 10) // outside the 3-day window below
 
 	mailer := &fakeMailer{}

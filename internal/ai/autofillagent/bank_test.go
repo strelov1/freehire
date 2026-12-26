@@ -2,6 +2,7 @@ package autofillagent_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/ai/autofillagent"
@@ -35,7 +36,7 @@ func TestRunFillsATypedQuestionFromTheBank(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if !contains(rep.Filled, "Why Anthropic?*") {
+	if !slices.Contains(rep.Filled, "Why Anthropic?*") {
 		t.Fatalf("filled = %v, want the banked question", rep.Filled)
 	}
 	if len(tools.requested) != 1 || tools.requested[0].Value != "I like it" {
@@ -68,10 +69,10 @@ func TestRunDrivesAWidgetWithTheBankedAnswer(t *testing.T) {
 	if got := tools.selected["Have you ever interviewed at Anthropic before?*"]; got != "No" {
 		t.Fatalf("selected %q, want the widget's own spelling of the banked answer", got)
 	}
-	if !contains(rep.Filled, "Have you ever interviewed at Anthropic before?*") {
+	if !slices.Contains(rep.Filled, "Have you ever interviewed at Anthropic before?*") {
 		t.Fatalf("filled = %v, want the banked widget", rep.Filled)
 	}
-	if _, picked := tools.selected["Gender"]; picked || !contains(rep.Unmapped, "Gender") {
+	if _, picked := tools.selected["Gender"]; picked || !slices.Contains(rep.Unmapped, "Gender") {
 		t.Fatalf("a banked answer the widget does not offer was committed or misreported: %+v", rep)
 	}
 }

@@ -66,7 +66,7 @@ func TestDeliver_UndeliverableNudgeDoesNotStarveReachableOnes(t *testing.T) {
 func TestDeliver_ChannelNotConfiguredReleasesWithoutFailure(t *testing.T) {
 	chat := int64(555)
 	store := &fakeStore{due: []int64{1}, row: deliveryRow(KindFollowUp, "applied", 25, true, true, []string{"telegram"}, &chat, "")}
-	notifier := &fakeNotifier{err: ErrChannelNotConfigured}
+	notifier := &fakeNotifier{err: notify.ErrChannelNotConfigured}
 	r := newRunner(store, notifier)
 
 	stats, err := r.Run(context.Background())
@@ -308,7 +308,7 @@ func TestDeliver_RecipientGoneUnlinksTelegramInsteadOfFailing(t *testing.T) {
 	row := deliveryRow(KindFollowUp, "applied", 25, true, true, []string{"telegram"}, &chat, "")
 	row.UserID = 42
 	store := &fakeStore{due: []int64{1}, row: row}
-	r := newRunner(store, &fakeNotifier{err: ErrRecipientGone})
+	r := newRunner(store, &fakeNotifier{err: notify.ErrRecipientGone})
 
 	stats, err := r.Run(context.Background())
 	if err != nil {
@@ -332,7 +332,7 @@ func TestDeliver_RecipientGoneOnOneChannelStillDeliversTheOther(t *testing.T) {
 	row := deliveryRow(KindFollowUp, "applied", 25, true, true, []string{"telegram", "email"}, &chat, "a@b.c")
 	row.UserID = 42
 	store := &fakeStore{due: []int64{1}, row: row}
-	notifier := &fakeNotifier{errByChannel: map[string]error{"telegram": ErrRecipientGone}}
+	notifier := &fakeNotifier{errByChannel: map[string]error{"telegram": notify.ErrRecipientGone}}
 	r := newRunner(store, notifier)
 
 	stats, err := r.Run(context.Background())

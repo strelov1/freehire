@@ -72,7 +72,7 @@ func (m *mailStore) AdvanceUserJobStage(context.Context, db.AdvanceUserJobStageP
 
 // mailAPI wires the assistant handlers over an in-memory mail store.
 func mailAPI(store *mailStore) *assistantHandlers {
-	return &assistantHandlers{mail: &inboxHandlers{inbox: inbox.New(store, nil)}}
+	return &assistantHandlers{mail: &inboxHandlers{inbox: inbox.New(store, nil, nil)}}
 }
 
 // runMailTool calls one mail tool and returns its result.
@@ -295,7 +295,7 @@ func TestInboxSearchTruncatesEachBody(t *testing.T) {
 func TestSearchWithNoLimitStillReturnsAPage(t *testing.T) {
 	store := &mailStore{}
 
-	if _, err := inbox.New(store, nil).Search(context.Background(), 3, inbox.Query{}); err != nil {
+	if _, err := inbox.New(store, nil, nil).Search(context.Background(), 3, inbox.Query{}); err != nil {
 		t.Fatalf("Search: %v", err)
 	}
 	if store.lastList.Lim <= 0 {
