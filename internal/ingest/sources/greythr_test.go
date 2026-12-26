@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
-// greythrHTTP answers the listing POST and the category GET from canned bodies.
+// greythrFake answers the listing POST and the category GET from canned bodies.
 type greythrFake struct {
 	list, cats string
 	listErr    error
@@ -34,19 +33,10 @@ func (f *greythrFake) GetJSON(_ context.Context, url string, v any) error {
 	return json.Unmarshal([]byte(f.cats), v)
 }
 
-func greythrFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/greythr/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 func TestGreytHRFetchMapsTheListing(t *testing.T) {
 	f := &greythrFake{
-		list: greythrFixture(t, "published_jobs_specsmakershrm.json"),
-		cats: greythrFixture(t, "emp_category_specsmakershrm.json"),
+		list: readFixture(t, "testdata/greythr/published_jobs_specsmakershrm.json"),
+		cats: readFixture(t, "testdata/greythr/emp_category_specsmakershrm.json"),
 	}
 	jobs, err := NewGreytHR(f).Fetch(context.Background(), CompanyEntry{Board: "specsmakershrm.greythr.com", Company: "Specsmakers"})
 	if err != nil {
@@ -76,7 +66,7 @@ func TestGreytHRFetchMapsTheListing(t *testing.T) {
 
 // A category map that cannot be read costs the location, never the board.
 func TestGreytHRFetchSurvivesAMissingCategoryMap(t *testing.T) {
-	f := &greythrFake{list: greythrFixture(t, "published_jobs_specsmakershrm.json"), catsErr: errors.New("500")}
+	f := &greythrFake{list: readFixture(t, "testdata/greythr/published_jobs_specsmakershrm.json"), catsErr: errors.New("500")}
 	jobs, err := NewGreytHR(f).Fetch(context.Background(), CompanyEntry{Board: "specsmakershrm.greythr.com"})
 	if err != nil || len(jobs) != 2 || jobs[0].Location != "" {
 		t.Fatalf("got %d jobs err=%v location=%q", len(jobs), err, jobs[0].Location)

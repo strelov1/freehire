@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -78,23 +77,14 @@ func (f *fakeHabrCareer) GetHTML(_ context.Context, url string) (*html.Node, err
 	return html.Parse(strings.NewReader(raw))
 }
 
-func habrFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
 func newHabrFake(t *testing.T) *fakeHabrCareer {
 	return &fakeHabrCareer{
 		pages: map[int]string{
-			1: habrFixture(t, "habr_vacancies_p1.json"),
-			2: habrFixture(t, "habr_vacancies_p2.json"),
+			1: readFixture(t, "testdata/habr_vacancies_p1.json"),
+			2: readFixture(t, "testdata/habr_vacancies_p2.json"),
 		},
 		details: map[int]string{
-			1000166598: habrFixture(t, "habr_vacancy_detail.html"),
+			1000166598: readFixture(t, "testdata/habr_vacancy_detail.html"),
 		},
 		failPage:  map[int]bool{},
 		detailErr: map[int]bool{},
@@ -286,10 +276,7 @@ func TestParseHabrPostingSingleObjectJobLocation(t *testing.T) {
  "jobLocation":{"@type":"Place","address":"Russia"},
  "jobLocationType":"TELECOMMUTE","employmentType":"FULL_TIME"}
 </script></head><body></body></html>`
-	node, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
+	node := parseHTML(t, page)
 	p, ok := ParseHabrPosting(node)
 	if !ok {
 		t.Fatal("ParseHabrPosting ok=false on a single-object jobLocation — the whole posting was dropped")
@@ -313,10 +300,7 @@ func TestParseHabrPostingArrayJobLocation(t *testing.T) {
  "hiringOrganization":{"@type":"Organization","name":"Acme"},
  "jobLocation":[{"@type":"Place","address":"Berlin"}]}
 </script></head><body></body></html>`
-	node, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
+	node := parseHTML(t, page)
 	p, ok := ParseHabrPosting(node)
 	if !ok {
 		t.Fatal("ParseHabrPosting ok=false on an array jobLocation")
