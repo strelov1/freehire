@@ -1,5 +1,10 @@
 # Knowledge update history
 
+## 2026-12-25
+
+- Matches opens at the newest indexed job instead of below the oldest queued one. Evidence is
+  `feed.IndexedUpTo`, its drain integration test and counts from the live index and queue.
+
 ## 2026-12-23
 
 - Replaced the two WantApply site inventories with its keyed partner feed. Evidence is the
