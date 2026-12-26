@@ -19,12 +19,20 @@ Part of the [notifications](../notifications.md) conventions, the bullets of its
   the interval already promised. `subscriptions.last_searched_at` (migration 0239) holds
   when a subscription was last searched, stamped with the pass's START, and a search
   after a gap **pages back** to it (less `matchLag`, an hour, for the drain's indexing
-  delay; at most `maxMatchPages`), so the gap loses nothing a five-minute scan would
-  have recorded. A never-searched subscription is always due and reads one page. The
+  delay; at most `maxMatchHits`), so the gap loses nothing a five-minute scan would
+  have recorded; what the last page holds beyond that point is not recorded. A
+  never-searched subscription is always due and reads one page. The
   run log's `skipped_queries` and `searches` (index requests, counting pages) are what
   measure it. **Carry-over sends are the one seam**: a message released earlier (a
   failed send, a relinked chat) can go out on a pass that did not search, and what was
   indexed since the last search then waits for the next due pass.
+- **Nothing is sent until the pass has matched every due query, so matching speed is when
+  digests arrive.** One query at a time, the 3,600 daily searches India is due at 09:00
+  took hours (2026-12-26), and every other subscriber waited behind them. So `matchWorkers`
+  queries run at once, a query that pages back asks for `matchPageSize` hits after its first
+  page, and a request names the document fields matching reads (`matchAttributes`): 200 of
+  those subscriptions took 31 s. A field missing from that list reads as empty, without an
+  error, so whatever `recordHits` starts to read must be added to it.
 - **A saved search's minimum skill match is applied per subscriber, after the search.**
   `min_skill_match` is a web filter the search never reads: the percent depends on the reader, so
   `Runner.match` computes it per (hit, subscription) pair against the subscriber's live
