@@ -174,15 +174,6 @@ func TestDualooReadsPicturePosting(t *testing.T) {
 	}
 }
 
-// Such a page was read, so it must not count towards a crawl none of whose pages answered.
-func TestDualooPictureWithoutFactsIsAnAnswer(t *testing.T) {
-	page := &fakeHTTP{body: fmt.Sprintf(dualooPicturePage, "Koch", "")}
-	_, ok, err := (dualoo{pages: page, limiter: noWait{}}).detail(context.Background(), dualooPosting{id: "x"})
-	if ok || err != nil {
-		t.Errorf("detail = %v, %v, want no posting and no error", ok, err)
-	}
-}
-
 func TestDualooPostcodeCountry(t *testing.T) {
 	for _, tc := range []struct{ code, company, want string }{
 		{"6018", "Huber Kontech AG", "ch"},
@@ -197,10 +188,15 @@ func TestDualooPostcodeCountry(t *testing.T) {
 }
 
 func TestDualooNoPostingIsNoAnswer(t *testing.T) {
-	_, _, err := (dualoo{pages: emptyPageGetter{}, limiter: noWait{}}).detail(context.Background(),
-		dualooPosting{id: "x", url: "https://jobs.dualoo.com/link/x/detail"})
-	if !errors.Is(err, errNoPosting) {
-		t.Errorf("err = %v, want errNoPosting", err)
+	for name, page := range map[string]HTMLGetter{
+		"empty page":            emptyPageGetter{},
+		"picture without facts": &fakeHTTP{body: fmt.Sprintf(dualooPicturePage, "Koch", "")},
+	} {
+		_, _, err := (dualoo{pages: page, limiter: noWait{}}).detail(context.Background(),
+			dualooPosting{id: "x", url: "https://jobs.dualoo.com/link/x/detail"})
+		if !errors.Is(err, errNoPosting) {
+			t.Errorf("%s: err = %v, want errNoPosting", name, err)
+		}
 	}
 }
 

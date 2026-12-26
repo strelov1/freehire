@@ -37,7 +37,9 @@ func TestParseDutchLocations(t *testing.T) {
 		// "NH", "NB" and "UT" are also New Hampshire, New Brunswick and Utah, "ZH" the canton of Zürich.
 		{"province code OV", "HENGELO OV, Netherlands", []string{"nl"}, []string{"Hengelo"}},
 		{"province code ZH", "RIJSWIJK ZH, Netherlands", []string{"nl"}, []string{"Rijswijk"}},
-		{"Buchs ZH is not in Zuid-Holland", "Buchs ZH", nil, nil},
+		{"ZH after a Swiss town is the canton", "Winterthur ZH", []string{"ch"}, []string{"Winterthur"}},
+		{"ZH after a small Swiss town", "Buchs ZH", []string{"ch"}, []string{"Buchs"}},
+		{"ZH after an unknown town states nothing", "Ottikon ZH", nil, nil},
 		{"province code NB is not New Brunswick", "OOSTERHOUT NB, Netherlands", []string{"nl"}, []string{"Oosterhout"}},
 		{"province code NH is not New Hampshire", "HOORN NH, Netherlands", []string{"nl"}, []string{"Hoorn"}},
 		{"province code UT is not Utah", "VIANEN UT, Netherlands", []string{"nl"}, []string{"Vianen"}},

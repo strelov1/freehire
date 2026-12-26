@@ -231,8 +231,9 @@ func (s dualoo) detail(ctx context.Context, p dualooPosting) (Job, bool, error) 
 		return job, ok, nil
 	}
 	if firstByClass(root, "advertisementPdf") != nil {
-		job, ok := dualooPictureJob(metaProperty(root, "og:title"), metaProperty(root, "og:description"), p)
-		return job, ok, nil
+		if job, ok := dualooPictureJob(metaProperty(root, "og:title"), metaProperty(root, "og:description"), p); ok {
+			return job, true, nil
+		}
 	}
 	// Not a gone answer: the site answers a removed posting with a 404.
 	return Job{}, false, errNoPosting
