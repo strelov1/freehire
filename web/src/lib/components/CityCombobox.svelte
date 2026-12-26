@@ -42,6 +42,8 @@
   let typed = false;
   // Whether the field was left while its search still ran: the answer settles it.
   let left = false;
+  // Whether Enter was pressed while the search still ran: the answer picks what the text names.
+  let entered = false;
   let reqToken = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   // svelte-ignore state_referenced_locally
@@ -52,6 +54,7 @@
     reqToken++;
     loading = false;
     named = undefined;
+    entered = false;
   }
   // The host may be showing another form by the time the search answers.
   onDestroy(dropSearch);
@@ -76,6 +79,7 @@
       loading = false;
       nav.active = -1;
       if (left) settle();
+      else if (entered && named) pick(named);
     }, 250);
   }
 
@@ -118,7 +122,9 @@
   function handleKeydown(e: KeyboardEvent) {
     nav.onKeydown(e);
     // Enter on a name typed in full, with no suggestion highlighted, means that place.
-    if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && onNoPlace && named) pick(named);
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !onNoPlace) return;
+    if (named) pick(named);
+    else entered = loading;
   }
 </script>
 

@@ -79,9 +79,10 @@ sets `base.city` (the bare canonical name) and `base.country`, a country sets
 `base.country` alone.
 
 Typing SHALL NOT change the saved base. The base changes when a suggestion is picked, when
-the field is left on text that names a place in full ("Lisbon", "Lisbon, Portugal",
-"Portugal"), and when the field is left empty, which clears it. A field left on any other
-text SHALL go back to the saved base, so what it shows is what is saved.
+Enter is pressed or the field is left on text that names a place in full ("Lisbon",
+"Lisbon, Portugal", "Portugal"), even before the search has answered, and when the field is
+left empty, which clears it. A field left on any other text SHALL go back to the saved base,
+so what it shows is what is saved.
 
 #### Scenario: Picking a city sets the base
 

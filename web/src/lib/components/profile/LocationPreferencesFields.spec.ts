@@ -212,6 +212,24 @@ describe('the where-based field', () => {
     expect(saved()?.base).toEqual({ country: 'pt', city: 'Porto' });
   });
 
+  it('saves it on Enter pressed before the search answers', async () => {
+    searchCities.mockReset().mockResolvedValue([{ value: 'Porto', country: 'pt' }]);
+    const { base, saved, type } = card(portugal);
+    await type('Porto');
+    await fireEvent.keyDown(base, { key: 'Enter' });
+    await waitFor(() => expect(saved()?.base).toEqual({ country: 'pt', city: 'Porto' }));
+  });
+
+  it('only suggests for a name typed in part, Enter or not', async () => {
+    searchCities.mockReset().mockResolvedValue([{ value: 'Porto', country: 'pt' }]);
+    const { base, onChange, type } = card(portugal);
+    await type('Por');
+    await fireEvent.keyDown(base, { key: 'Enter' });
+    await screen.findByRole('option', { name: 'Porto, Portugal' });
+    expect(base.value).toBe('Por');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('goes back to the saved place when it is left on text that names none', async () => {
     searchCities.mockReset().mockResolvedValue([]);
     const { base, onChange, type } = card(portugal);
