@@ -24,8 +24,9 @@ export async function handleCvUploaded() {
   if (await resumeStore.waitForParse()) {
     void experienceBankStore.refresh();
     // Only this read is known to hold what the parse wrote. The copy left by a failed read is
-    // older, and one left by a newer read may belong to the next account.
-    if (await profileStore.refresh()) handleSaved();
+    // older, and one left by a newer read may belong to the next account. The parse only adds, so
+    // a profile still without a role is no reason to touch the alert: syncing it would remove one.
+    if ((await profileStore.refresh()) && profileStore.profile?.specializations.length) handleSaved();
   }
 }
 

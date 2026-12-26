@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleCvUploaded } from './actions';
 
 const { profileStore, syncProfileAlert } = vi.hoisted(() => ({
-  profileStore: { refresh: vi.fn() },
+  profileStore: { profile: { specializations: [] as string[] }, refresh: vi.fn() },
   syncProfileAlert: vi.fn(),
 }));
 
@@ -19,7 +19,8 @@ beforeEach(() => {
 });
 
 describe('handleCvUploaded', () => {
-  it('makes the profile alert follow the profile the parse filled', async () => {
+  it('makes the profile alert follow the role the parse filled', async () => {
+    profileStore.profile = { specializations: ['finance'] };
     profileStore.refresh.mockResolvedValue(true);
 
     await handleCvUploaded();
@@ -27,8 +28,12 @@ describe('handleCvUploaded', () => {
     expect(syncProfileAlert).toHaveBeenCalledOnce();
   });
 
-  it('leaves the alert alone when the read after the parse was not applied', async () => {
-    profileStore.refresh.mockResolvedValue(false);
+  it.each([
+    ['the read after the parse was not applied', false, ['finance']],
+    ['the profile still states no role', true, []],
+  ])('leaves the alert alone when %s', async (_, applied, specializations) => {
+    profileStore.profile = { specializations };
+    profileStore.refresh.mockResolvedValue(applied);
 
     await handleCvUploaded();
 
