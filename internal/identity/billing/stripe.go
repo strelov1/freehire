@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/pgconv"
 )
 
 // stripeName is what billing_events.provider records for this provider.
@@ -113,8 +114,8 @@ func (p *stripeProvider) store(ctx context.Context, userID int64, ent entitlemen
 // dueSoon goes through the customer binding, so only accounts that have transacted are candidates.
 func (p *stripeProvider) dueSoon(ctx context.Context, from, to time.Time, max int32) ([]int64, error) {
 	rows, err := p.q.ListSubscribersNearProExpiryStripe(ctx, db.ListSubscribersNearProExpiryStripeParams{
-		FromTime: stamp(from),
-		ToTime:   stamp(to),
+		FromTime: pgconv.Instant(from),
+		ToTime:   pgconv.Instant(to),
 		MaxRows:  max,
 	})
 	if err != nil {
