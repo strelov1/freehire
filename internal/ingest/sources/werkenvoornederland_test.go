@@ -3,32 +3,23 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
 	"golang.org/x/time/rate"
 )
 
-// nlFixture reads what the Dutch public boards served on 2026-10-25: each sitemap trimmed to a few
-// entries and each posting page trimmed to its <title>, its JobPosting script and, for
+// testdata holds what the Dutch public boards served on 2026-10-25: each sitemap trimmed to a
+// few entries and each posting page trimmed to its <title>, its JobPosting script and, for
 // werkenvoornederland, the page's sections and analytics script. The recruiter contact section
 // is replaced with a placeholder so the fixture carries no real phone number.
-func nlFixture(t *testing.T, path string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + path)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", path, err)
-	}
-	return string(b)
-}
 
 func newTestWerkenVoorNederland(t *testing.T) (werkenVoorNederland, *routedHTTP) {
 	fake := (&routedHTTP{}).
-		route("/sitemap-vacatures.xml", nlFixture(t, "werkenvoornederland/sitemap.xml")).
-		route("-CJIB-2026-9570", nlFixture(t, "werkenvoornederland/detail_cjib.html")).
-		route("-KM-2026-2837", nlFixture(t, "werkenvoornederland/detail_km.html")).
-		route("-FIN-2026-6979", nlFixture(t, "werkenvoornederland/detail_stage.html")).
+		route("/sitemap-vacatures.xml", readFixture(t, "testdata/werkenvoornederland/sitemap.xml")).
+		route("-CJIB-2026-9570", readFixture(t, "testdata/werkenvoornederland/detail_cjib.html")).
+		route("-KM-2026-2837", readFixture(t, "testdata/werkenvoornederland/detail_km.html")).
+		route("-FIN-2026-6979", readFixture(t, "testdata/werkenvoornederland/detail_stage.html")).
 		routeErr("-DJI-2026-0001", errors.New("unexpected status 404"))
 	s := NewWerkenVoorNederland(fake).(werkenVoorNederland)
 	s.limiter = rate.NewLimiter(rate.Inf, 1)
@@ -41,7 +32,7 @@ func TestWerkenVoorNederlandHydratesUnseenPostings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %d, want the 3 open postings (the closed one is a 404, /bewaard is no posting)", len(jobs))
 	}

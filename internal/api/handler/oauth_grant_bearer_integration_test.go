@@ -21,6 +21,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/auth/oauth2server"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/pgconv"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestOAuthGrant_AuthenticatesLikeAFullScopeAPIKey(t *testing.T) {
@@ -28,7 +29,7 @@ func TestOAuthGrant_AuthenticatesLikeAFullScopeAPIKey(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	userID := seedOAuthUser(t, pool, "oauth-bearer@example.test")
+	userID := testdb.VerifiedUser(t, pool, "oauth-bearer@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, public_slug)
 		 VALUES ('test', 'oauth-bearer-1', 'http://example.test', 'Go Dev', 'go-dev-oauth-bearer')`); err != nil {

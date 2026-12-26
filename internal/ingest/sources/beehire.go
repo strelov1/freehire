@@ -19,15 +19,11 @@ const beehireHost = "app.beehire.com"
 
 var beehireBoard = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,127}$`)
 
-type beehireHTTP interface {
-	JSONGetter
-}
-
 type beehire struct {
-	http beehireHTTP
+	http JSONGetter
 }
 
-func NewBeehire(c beehireHTTP) Source { return beehire{http: c} }
+func NewBeehire(c JSONGetter) Source { return beehire{http: c} }
 
 func (beehire) Provider() string { return "beehire" }
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/strelov1/freehire/internal/application/autoapply"
 	"github.com/strelov1/freehire/internal/ingest/applyform"
+	"github.com/strelov1/freehire/internal/platform/browser"
 )
 
 // StoredFormReader reads a job's previously captured application form. Preview prefers it
@@ -40,7 +41,7 @@ func NewPreviewClient(transport applyform.Transport, forms StoredFormReader) *Pr
 	return &PreviewClient{
 		fetchers:      applyform.Fetchers(transport),
 		forms:         forms,
-		allocatorOpts: stealthAllocatorOptions(),
+		allocatorOpts: browser.LaunchOptions(),
 	}
 }
 
@@ -54,8 +55,8 @@ func (p *PreviewClient) Preview(ctx context.Context, claimed autoapply.Claimed, 
 
 	// Same registry as the submission path: the preview must scan the DOM the submission
 	// will, or the candidate approves answers the fill never sees.
-	if _, canDrive := layoutFor(claimed.Provider); canDrive {
-		return p.previewByLayout(ctx, claimed, answers, hasApprovedCV, facts)
+	if layout, canDrive := layoutFor(claimed.Provider); canDrive {
+		return p.previewByLayout(ctx, claimed, layout, answers, hasApprovedCV, facts)
 	}
 
 	apiForm, err := p.schemaFor(ctx, claimed)
@@ -94,7 +95,7 @@ func (p *PreviewClient) schemaFor(ctx context.Context, claimed autoapply.Claimed
 // previewByLayout scans the live form exactly as Client.Submit does, with the same layout
 // the submission will use, then closes the browser at once; a preview never fills or
 // submits.
-func (p *PreviewClient) previewByLayout(ctx context.Context, claimed autoapply.Claimed, answers map[string]string, hasApprovedCV bool, facts Facts) (autoapply.PreviewResult, error) {
+func (p *PreviewClient) previewByLayout(ctx context.Context, claimed autoapply.Claimed, layout formLayout, answers map[string]string, hasApprovedCV bool, facts Facts) (autoapply.PreviewResult, error) {
 	apiForm, err := p.schemaFor(ctx, claimed)
 	if err != nil {
 		if errors.Is(err, applyform.ErrPostingGone) {
@@ -109,12 +110,6 @@ func (p *PreviewClient) previewByLayout(ctx context.Context, claimed autoapply.C
 	}
 	defer cancel()
 
-	layout, canDrive := layoutFor(claimed.Provider)
-	if !canDrive {
-		// Unreachable (Preview only gets here for a drivable platform), but a discarded lookup
-		// failure would let a later caller scan with a zero-valued layout.
-		return autoapply.PreviewResult{}, fmt.Errorf("no form layout for %q", claimed.Provider)
-	}
 	formURL, err := layout.formURL(claimed.ExternalID, claimed.JobURL)
 	if err != nil {
 		return autoapply.PreviewResult{}, err

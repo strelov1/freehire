@@ -25,6 +25,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/userprofile"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/llm"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // mcpFitFixture is a free account with a stored, structured CV and a banked career, the
@@ -33,10 +34,7 @@ func mcpFitFixture(t *testing.T, pool *pgxpool.Pool, email string, model llms.Mo
 	t.Helper()
 	ctx := context.Background()
 	queries := db.New(pool)
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, email)
 	store := resume.New(newFakeResumeBlobs(), &fakeResumeRepo{})
 	if _, err := store.Put(ctx, userID, "text/plain", []byte("Backend engineer.\nSkills\nGolang, Kafka")); err != nil {
 		t.Fatalf("seed CV: %v", err)

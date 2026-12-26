@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,24 +12,17 @@ import (
 // page past the end, and each posting's page trimmed to its <main>.
 func asusSite(t *testing.T) *routedHTTP {
 	t.Helper()
-	read := func(name string) string {
-		raw, err := os.ReadFile(filepath.Join("testdata/asus", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(raw)
-	}
 	r := (&routedHTTP{}).
-		route(asusListURL+"1", read("jobs_page1.html")).
-		route(asusListURL+"2", read("jobs_page2.html")).
-		route(asusListURL+"3", read("jobs_past_end.html"))
+		route(asusListURL+"1", readFixture(t, "testdata/asus/jobs_page1.html")).
+		route(asusListURL+"2", readFixture(t, "testdata/asus/jobs_page2.html")).
+		route(asusListURL+"3", readFixture(t, "testdata/asus/jobs_past_end.html"))
 	details, err := filepath.Glob("testdata/asus/detail_*.html")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, d := range details {
 		sn := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(d), "detail_"), ".html")
-		r.route(asusJobURL+sn, read(filepath.Base(d)))
+		r.route(asusJobURL+sn, readFixture(t, "testdata/asus/"+filepath.Base(d)))
 	}
 	return r
 }
@@ -52,7 +44,7 @@ func TestASUSFetchWalksToTheEmptyPage(t *testing.T) {
 	if len(jobs) != 10 || r.calls != 13 {
 		t.Fatalf("got %d jobs over %d requests", len(jobs), r.calls)
 	}
-	byID := byExternalID(jobs)
+	byID := jobsByID(jobs)
 
 	sw := byID[asusSoftware]
 	if sw.Title != "2026校園徵才-Windows/MacOS 軟體研發工程師(顯示器)" || sw.Company != "ASUS" ||
@@ -89,7 +81,7 @@ func TestASUSSeenPostingsCostNoDetail(t *testing.T) {
 	if r.calls != 4 || len(jobs) != 10 {
 		t.Fatalf("requests %d, jobs %d", r.calls, len(jobs))
 	}
-	if pm := byExternalID(jobs)[asusPM]; !pm.SeenRefresh || pm.Title != "2026校園徵才-產品經理(PC)" {
+	if pm := jobsByID(jobs)[asusPM]; !pm.SeenRefresh || pm.Title != "2026校園徵才-產品經理(PC)" {
 		t.Errorf("seen posting: %+v", pm)
 	}
 }
@@ -100,7 +92,7 @@ func TestASUSDefersAFailedDetail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := byExternalID(jobs)[asusHardware]; ok || len(jobs) != 9 {
+	if _, ok := jobsByID(jobs)[asusHardware]; ok || len(jobs) != 9 {
 		t.Fatalf("a failed detail must be deferred, got %d jobs", len(jobs))
 	}
 	r = asusSite(t).routeErr("sn="+asusHardware, errors.New("HTTP 500"))

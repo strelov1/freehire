@@ -4,20 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
-
-func polymerFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/polymer/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // polymerMantel routes the real Mantel Capture board captured 2026-10-24: five postings, of
 // which 41420 is answered as gone (the platform's 422) and 41421 as unreadable (a 500).
@@ -25,10 +15,10 @@ func polymerMantel(t *testing.T) *routedHTTP {
 	return (&routedHTTP{}).
 		routeErr("/jobs/41420", &StatusError{Code: http.StatusUnprocessableEntity}).
 		routeErr("/jobs/41421", &StatusError{Code: http.StatusInternalServerError}).
-		route("/mantel-capture-inc/jobs/41648", polymerFixture(t, "mantel_detail_41648.json")).
-		route("/mantel-capture-inc/jobs/40659", polymerFixture(t, "mantel_detail_40659.json")).
-		route("/mantel-capture-inc/jobs/25713", polymerFixture(t, "mantel_detail_25713.json")).
-		route("/mantel-capture-inc/jobs?page=1", polymerFixture(t, "mantel_listing.json"))
+		route("/mantel-capture-inc/jobs/41648", readFixture(t, "testdata/polymer/mantel_detail_41648.json")).
+		route("/mantel-capture-inc/jobs/40659", readFixture(t, "testdata/polymer/mantel_detail_40659.json")).
+		route("/mantel-capture-inc/jobs/25713", readFixture(t, "testdata/polymer/mantel_detail_25713.json")).
+		route("/mantel-capture-inc/jobs?page=1", readFixture(t, "testdata/polymer/mantel_listing.json"))
 }
 
 func TestPolymerFetchMapsListingAndDetail(t *testing.T) {
@@ -36,10 +26,7 @@ func TestPolymerFetchMapsListingAndDetail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 4 {
 		t.Fatalf("got %d jobs, want 4 (41420 is gone, 41421 is an unreadable marker): %v", len(jobs), byID)
 	}

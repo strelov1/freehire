@@ -22,10 +22,7 @@ func wellfoundFixture(t *testing.T, dataJSON string) *html.Node {
 		`<script id="__NEXT_DATA__" type="application/json">` +
 		`{"props":{"pageProps":{"apolloState":{"data":` + dataJSON + `}}}}` +
 		`</script></body></html>`
-	root, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatalf("wellfoundFixture: parse: %v", err)
-	}
+	root := parseHTML(t, page)
 	return root
 }
 
@@ -36,10 +33,7 @@ func wellfoundUnparseableFixture(t *testing.T) *html.Node {
 	page := `<!DOCTYPE html><html><body>` +
 		`<script id="__NEXT_DATA__" type="application/json">{not valid json</script>` +
 		`</body></html>`
-	root, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatalf("wellfoundUnparseableFixture: parse: %v", err)
-	}
+	root := parseHTML(t, page)
 	return root
 }
 
@@ -306,10 +300,7 @@ func TestParseWellfoundPage_UnparseablePageIsAnError(t *testing.T) {
 }
 
 func TestParseWellfoundPage_MissingNextDataIsAnError(t *testing.T) {
-	root, err := html.Parse(strings.NewReader(`<html><body><p>no script here</p></body></html>`))
-	if err != nil {
-		t.Fatalf("parse fixture: %v", err)
-	}
+	root := parseHTML(t, `<html><body><p>no script here</p></body></html>`)
 	if _, err := parseWellfoundPage(root); err == nil {
 		t.Fatal("parseWellfoundPage: got nil error when __NEXT_DATA__ is entirely absent, want an error")
 	}

@@ -32,15 +32,10 @@ var allChangeKinds = []string{"opened", "closed", "reopened"}
 // deliveries themselves are cmd/changes-webhook (internal/engage/changehook).
 type changeWebhookHandlers struct {
 	queries *db.Queries
-	tester  changeWebhookTester
+	tester  webhookTester
 }
 
-// changeWebhookTester sends a signed test event: changehook.Sender in production.
-type changeWebhookTester interface {
-	Test(ctx context.Context, url, secret string) error
-}
-
-func newChangeWebhookHandlers(queries *db.Queries, tester changeWebhookTester) *changeWebhookHandlers {
+func newChangeWebhookHandlers(queries *db.Queries, tester webhookTester) *changeWebhookHandlers {
 	return &changeWebhookHandlers{queries: queries, tester: tester}
 }
 
@@ -211,15 +206,7 @@ func changeWebhookOut(id int64, url string, slugs, kinds []string, failures int6
 		ID: id, URL: url, CompanySlugs: slugs, Kinds: ks, CreatedAt: created.Time,
 		ConsecutiveFailures: failures, LastError: lastErr, DisabledReason: disabledReason,
 	}
-	if t := pgconv.TimePtr(lastOK); t != nil {
-		out.LastSuccessAt.SetTo(*t)
-	} else {
-		out.LastSuccessAt.SetToNull()
-	}
-	if t := pgconv.TimePtr(disabled); t != nil {
-		out.DisabledAt.SetTo(*t)
-	} else {
-		out.DisabledAt.SetToNull()
-	}
+	out.LastSuccessAt = nilDateTime(pgconv.TimePtr(lastOK))
+	out.DisabledAt = nilDateTime(pgconv.TimePtr(disabled))
 	return out
 }

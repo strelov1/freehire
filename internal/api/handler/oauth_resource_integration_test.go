@@ -20,6 +20,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/identity/auth/oauth2server"
@@ -49,7 +50,7 @@ func newResourceFixture(t *testing.T, name string) *resourceFixture {
 	pool := startPostgres(t)
 	q := db.New(pool)
 	f := &resourceFixture{q: q, pool: pool, client: "client-" + name, iss: auth.NewIssuer("test-secret", time.Hour)}
-	f.userID = seedOAuthUser(t, pool, name+"@example.test")
+	f.userID = testdb.VerifiedUser(t, pool, name+"@example.test")
 	seedOAuthTestClient(t, q, f.client, []string{resourceCB})
 	f.h = &authHandlers{queries: q, issuer: f.iss, frontendOrigin: testMCPOrigin}
 	f.tokens = fiber.New(fiber.Config{ErrorHandler: RenderError})

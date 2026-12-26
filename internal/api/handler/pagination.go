@@ -174,9 +174,3 @@ func addIgnored(meta fiber.Map, ignored []search.UnknownParam, values map[string
 		meta["ignored_values"] = values
 	}
 }
-
-// ignoredJobValues is search.IgnoredValues over this request's query, for the
-// endpoints that build a job filter from it.
-func ignoredJobValues(vals url.Values) map[string][]string {
-	return search.IgnoredValues(vals)
-}

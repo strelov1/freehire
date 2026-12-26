@@ -155,20 +155,17 @@ func newWTTJFixture(t *testing.T) *wttjFakeHTTP {
 		f.hits = append(f.hits, wttjFakeHit{raw: raw, ts: ts.Unix(), hasTS: true})
 	}
 	for _, name := range []string{"salary", "remote", "multi", "wkit"} {
-		b, err := os.ReadFile("testdata/wttj/detail_" + name + ".json")
-		if err != nil {
-			t.Fatal(err)
-		}
+		b := readFixture(t, "testdata/wttj/detail_"+name+".json")
 		var d struct {
 			Job struct {
 				Slug string `json:"slug"`
 			} `json:"job"`
 		}
-		if err := json.Unmarshal(b, &d); err != nil {
+		if err := json.Unmarshal([]byte(b), &d); err != nil {
 			t.Fatal(err)
 		}
 		org := map[string]string{"salary": "edf", "remote": "plain-concepts", "multi": "scribd", "wkit": "syspertec-group"}[name]
-		f.details[org+"/"+d.Job.Slug] = string(b)
+		f.details[org+"/"+d.Job.Slug] = b
 	}
 	return f
 }
@@ -182,14 +179,6 @@ func readJSONFixture(t *testing.T, path string, v any) {
 	if err := json.Unmarshal(b, v); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func wttjByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
 }
 
 func TestWTTJWorkMode(t *testing.T) {
@@ -230,7 +219,7 @@ func TestWTTJFetchMapsRealPostings(t *testing.T) {
 	if len(jobs) != 4 {
 		t.Fatalf("got %d jobs, want 4 (the slug-less decoy dropped)", len(jobs))
 	}
-	by := wttjByID(jobs)
+	by := jobsByID(jobs)
 	if _, ok := by["00000000-decoy-0000-0000-000000000000"]; ok {
 		t.Error("decoy without an organization slug was ingested")
 	}
@@ -307,7 +296,7 @@ func TestWTTJFetchNewSkipsSeenAndCovered(t *testing.T) {
 	if len(asked) != 4 {
 		t.Errorf("coverage asked about %v, want the 4 usable employers", asked)
 	}
-	by := wttjByID(jobs)
+	by := jobsByID(jobs)
 	if j := by["b4c67a99-a423-4e69-b3ee-8ca88858efc7"]; !j.SeenRefresh || j.Description != "" {
 		t.Errorf("seen posting = %+v, want a body-less SeenRefresh", j)
 	}
@@ -338,7 +327,7 @@ func TestWTTJDetailFailuresDropTheNewPosting(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(jobs) != 1 || jobs[0].ExternalID != "f5e30c4a-56e0-458d-a133-46079b6de0cb" {
-		t.Errorf("jobs = %v, want only the posting whose detail read cleanly", wttjByID(jobs))
+		t.Errorf("jobs = %v, want only the posting whose detail read cleanly", jobsByID(jobs))
 	}
 }
 

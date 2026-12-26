@@ -58,7 +58,7 @@ func (r *recordingJSON) query(t *testing.T, n int) url.Values {
 func TestWhatJobsRequestCarriesPublisherAndKeyword(t *testing.T) {
 	fake := (&recordingJSON{}).route("jobs.json", `{"data":[]}`)
 
-	if _, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{
+	if _, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{
 		Company: "WhatJobs — Backend",
 		Board:   "backend engineer",
 	}); err != nil {
@@ -87,7 +87,7 @@ func TestWhatJobsRequestCarriesPublisherAndKeyword(t *testing.T) {
 func TestWhatJobsRequestSendsNoUserAgent(t *testing.T) {
 	fake := (&recordingJSON{}).route("jobs.json", `{"data":[]}`)
 
-	if _, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "devops"}); err != nil {
+	if _, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "devops"}); err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
 
@@ -119,7 +119,7 @@ const whatjobsPage = `{"data":[
 func TestWhatJobsFetchMapsPostingsAndSkipsUntrackedOnes(t *testing.T) {
 	fake := (&recordingJSON{}).route("page=1", whatjobsPage)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{
 		Company: "WhatJobs — Backend",
 		Board:   "backend engineer",
 	})
@@ -157,7 +157,7 @@ func TestWhatJobsFetchMapsPostingsAndSkipsUntrackedOnes(t *testing.T) {
 func TestWhatJobsStripsResellerSignature(t *testing.T) {
 	fake := (&recordingJSON{}).route("page=1", whatjobsPage)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "backend engineer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "backend engineer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestWhatJobsStripsResellerSignature(t *testing.T) {
 func TestWhatJobsStatesTheAccountCountry(t *testing.T) {
 	fake := (&recordingJSON{}).route("page=1", whatjobsPage)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "backend engineer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "backend engineer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -207,7 +207,7 @@ func TestWhatJobsCountryOnlyWhenCityMissing(t *testing.T) {
 	 "snippet":"<p>Body.</p>","url":"https://www.whatjobs.com/pub_api__cpl__99__7065"}]}`
 	fake := (&recordingJSON{}).route("page=1", page)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "sre"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "sre"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -226,7 +226,7 @@ func TestWhatJobsCountryOnlyWhenCityMissing(t *testing.T) {
 func TestWhatJobsNeverDatesAPostingFromAge(t *testing.T) {
 	fake := (&recordingJSON{}).route("page=1", whatjobsPage)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "backend engineer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "backend engineer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -330,7 +330,7 @@ func TestWhatJobsRefusesABlankKeyword(t *testing.T) {
 	for _, board := range []string{"", "   ", "\t\n"} {
 		fake := (&recordingJSON{}).route("jobs.json", whatjobsPage)
 
-		_, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{
+		_, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{
 			Company: "WhatJobs — oops",
 			Board:   board,
 		})
@@ -369,7 +369,7 @@ func TestWhatJobsWholeInventoryBoardSendsNoKeywordAndKeepsEverything(t *testing.
 func TestWhatJobsTrimsThePaddedKeyword(t *testing.T) {
 	fake := (&recordingJSON{}).route("jobs.json", `{"data":[]}`)
 
-	if _, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "  golang  "}); err != nil {
+	if _, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "  golang  "}); err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
 	if got := fake.query(t, 0).Get("keyword"); got != "golang" {
@@ -388,7 +388,7 @@ func TestWhatJobsUnrecognizedURLShapeIsAnError(t *testing.T) {
 	 {"title":"B","company":"Acme","location":"Austin","snippet":"<p>y</p>","url":"https://www.whatjobs.com/jobs/b-2"}
 	]}`)
 
-	_, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "golang"})
+	_, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "golang"})
 	if err == nil {
 		t.Fatal("a page of postings with no recognizable ids must fail the board, not read as empty")
 	}
@@ -404,7 +404,7 @@ func TestWhatJobsMixedPageIsNotAnError(t *testing.T) {
 
 	// The keyword must corroborate the fixture's posting, else the drop under test is ambiguous with
 	// a corroboration drop.
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "backend engineer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "backend engineer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -419,7 +419,7 @@ func TestWhatJobsMixedPageIsNotAnError(t *testing.T) {
 func TestWhatJobsRejectedPublisherIsABoardFailure(t *testing.T) {
 	fake := &recordingJSON{err: &StatusError{Method: "GET", Code: 410, URL: whatjobsFeedURL}}
 
-	jobs, err := NewWhatJobs(fake, "bad-id").Fetch(context.Background(), CompanyEntry{Board: "devops"})
+	jobs, err := NewWhatJobsMarket(fake, "bad-id", "us").Fetch(context.Background(), CompanyEntry{Board: "devops"})
 	if err == nil {
 		t.Fatal("Fetch should fail when the feed rejects the publisher id")
 	}

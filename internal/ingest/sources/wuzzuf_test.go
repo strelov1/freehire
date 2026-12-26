@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -35,10 +35,7 @@ func newWuzzufFake(t *testing.T) *wuzzufFakeHTTP {
 }
 
 func (f *wuzzufFakeHTTP) fixture(name string) map[string]any {
-	raw, err := os.ReadFile("testdata/wuzzuf/" + name)
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	raw := []byte(readFixture(f.t, "testdata/wuzzuf/"+name))
 	var body map[string]any
 	if err := json.Unmarshal(raw, &body); err != nil {
 		f.t.Fatal(err)
@@ -107,14 +104,6 @@ func wuzzufFetch(t *testing.T, f *wuzzufFakeHTTP) ([]Job, error) {
 	return s.Fetch(context.Background(), CompanyEntry{Board: wuzzufITBoard})
 }
 
-func wuzzufByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestWuzzufFetchMapsTheBoard(t *testing.T) {
 	f := newWuzzufFake(t)
 	jobs, err := wuzzufFetch(t, f)
@@ -134,7 +123,7 @@ func TestWuzzufFetchMapsTheBoard(t *testing.T) {
 			t.Errorf("page %d: %v", i, q)
 		}
 	}
-	byID := wuzzufByID(jobs)
+	byID := jobsByID(jobs)
 	if _, ok := byID["79aa9412-8b27-4254-ad52-d7bbdae30b97"]; ok {
 		t.Error("the hidden-employer posting was yielded")
 	}
@@ -181,7 +170,7 @@ func TestWuzzufFetchMapsTheBoard(t *testing.T) {
 		devops.Location != "Limassol, Cyprus" {
 		t.Errorf("multi-type / Cyprus: %q %v %q", devops.EmploymentType, devops.Countries, devops.Location)
 	}
-	if !containsString(devops.Skills, "docker") || !containsString(devops.Skills, "linux") {
+	if !slices.Contains(devops.Skills, "docker") || !slices.Contains(devops.Skills, "linux") {
 		t.Errorf("skills: %v", devops.Skills)
 	}
 
@@ -205,15 +194,6 @@ func TestWuzzufFetchMapsTheBoard(t *testing.T) {
 	if dxb := byID["c4c57a94-bb76-4f20-9e43-b2d28a7c4cad"]; len(dxb.Countries) != 1 || dxb.Countries[0] != "ae" {
 		t.Errorf("Dubai: %v %q", dxb.Countries, dxb.Location)
 	}
-}
-
-func containsString(xs []string, want string) bool {
-	for _, x := range xs {
-		if x == want {
-			return true
-		}
-	}
-	return false
 }
 
 func TestWuzzufRejectsABoardThatIsNotARoleName(t *testing.T) {
@@ -298,7 +278,7 @@ func TestWuzzufMarksAListedPostingWithoutItsDocumentUnreadable(t *testing.T) {
 	if len(jobs) != 6 {
 		t.Fatalf("got %d jobs, want 6", len(jobs))
 	}
-	j := wuzzufByID(jobs)["db64539c-1e1d-4c1d-9a37-60d455bbd6e5"]
+	j := jobsByID(jobs)["db64539c-1e1d-4c1d-9a37-60d455bbd6e5"]
 	if !j.Unreadable || j.Company != "Our Education" {
 		t.Fatalf("the posting without a document: %+v", j)
 	}
@@ -331,7 +311,7 @@ func TestWuzzufDropsAPostingNoLongerActive(t *testing.T) {
 	if len(jobs) != 5 {
 		t.Fatalf("got %d jobs, want 5", len(jobs))
 	}
-	if _, ok := wuzzufByID(jobs)["db64539c-1e1d-4c1d-9a37-60d455bbd6e5"]; ok {
+	if _, ok := jobsByID(jobs)["db64539c-1e1d-4c1d-9a37-60d455bbd6e5"]; ok {
 		t.Error("an expired posting was yielded")
 	}
 }

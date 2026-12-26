@@ -26,15 +26,9 @@ type seenJobs interface {
 	ExcludedJobIDs(ctx context.Context, userID int64) ([]int64, error)
 }
 
-// formerEmployerLookup resolves a person's past employers to company slugs.
-// *formeremployer.Store satisfies it; tests inject a fake.
-type formerEmployerLookup interface {
-	Slugs(ctx context.Context, userID int64) ([]string, error)
-}
-
-// watchlistLookup reads a person's watchlist as company slugs. *companywatch.Service
-// satisfies it; tests inject a fake.
-type watchlistLookup interface {
+// slugLookup reads the company slugs tied to a person: their past employers
+// (*formeremployer.Store) or their watchlist (*companywatch.Service). Tests inject a fake.
+type slugLookup interface {
 	Slugs(ctx context.Context, userID int64) ([]string, error)
 }
 

@@ -132,7 +132,7 @@ func (h *buddyHandlers) mockHostsTool() assistant.Tool {
 			if err != nil {
 				return nil, mockToolError(ctx, err)
 			}
-			return map[string]any{"hosts": toBuddyMockHostResponses(res), "timezone": res.Zone}, nil
+			return map[string]any{"hosts": buddyMockHostsOut(res), "timezone": res.Zone}, nil
 		},
 	}
 }
@@ -216,7 +216,7 @@ func (h *buddyHandlers) mockBookTool() assistant.Tool {
 			if err != nil {
 				return nil, mockToolError(ctx, err)
 			}
-			return toBuddyMockResponse(m.EntryFor(userID, time.Now())), nil
+			return buddyMockOut(m.EntryFor(userID, time.Now())), nil
 		},
 	}
 }
@@ -234,8 +234,8 @@ func (h *buddyHandlers) mockListTool() assistant.Tool {
 				return nil, mockToolError(ctx, err)
 			}
 			return map[string]any{
-				"upcoming": toBuddyMockResponses(list.Upcoming),
-				"past":     toBuddyMockResponses(list.Past),
+				"upcoming": buddyMocksOut(list.Upcoming),
+				"past":     buddyMocksOut(list.Past),
 			}, nil
 		}),
 	}

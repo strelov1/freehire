@@ -45,10 +45,7 @@ func TestAlfaBankFetchPaginatesAndMaps(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 across two pages", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["36000"]
 	if !ok {

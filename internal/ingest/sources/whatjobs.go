@@ -148,14 +148,8 @@ var whatjobsMarkets = []whatjobsMarket{
 	{"ru", "whatjobs-ru", "Russia"},
 }
 
-// NewWhatJobs builds the WhatJobs adapter for the default (US) publisher account over the given
-// HTTP client. The publisher id is the account credential; it is read from the environment by
-// All and never from a board file.
-func NewWhatJobs(c JSONGetter, publisherID string) Source {
-	return newWhatJobs(c, publisherID, "us")
-}
-
-// NewWhatJobsMarket builds the WhatJobs adapter for one of the non-default publisher accounts.
+// NewWhatJobsMarket builds the WhatJobs adapter for one publisher account. The publisher id is the
+// account credential; it is read from the environment by All and never from a board file.
 // market must be a code from whatjobsMarkets; All is the only caller that resolves a code read
 // from configuration, so every other caller passes a literal and an unrecognized code is a
 // programmer error.

@@ -19,14 +19,7 @@ import (
 //   - The listing returns one row per (position, location), so a multi-location role recurs under
 //     the same positionId; it is deduped before the detail fan-out so its detail is fetched once.
 type apple struct {
-	http appleHTTP
-}
-
-// appleHTTP is the transport apple needs: a JSON POST for the paged listing and a JSON GET
-// for each posting's detail.
-type appleHTTP interface {
-	JSONPoster
-	JSONGetter
+	http JSONGetPoster
 }
 
 const (
@@ -38,7 +31,7 @@ const (
 )
 
 // NewApple builds the Apple careers adapter over the given HTTP client.
-func NewApple(c appleHTTP) Source { return apple{http: c} }
+func NewApple(c JSONGetPoster) Source { return apple{http: c} }
 
 func (apple) Provider() string { return "apple" }
 

@@ -19,6 +19,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/auth/oauth"
 	"github.com/strelov1/freehire/internal/identity/auth/recentauth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // The "link" purpose end to end: callback, then exchange in the signed-in browser. The
@@ -49,10 +50,7 @@ func TestOAuthLinkV2(t *testing.T) {
 	app.Post("/exchange", h.OAuthExchangeV2)
 
 	seed := func(email string) int64 {
-		var id int64
-		if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-			t.Fatal(err)
-		}
+		id := testdb.VerifiedUser(t, pool, email)
 		return id
 	}
 	alice := seed("link-alice@example.test")

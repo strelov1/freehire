@@ -18,20 +18,13 @@ import (
 // whose schema.org JobPosting ld+json carries the body — the listing-plus-ld+json-detail
 // shape shared with careerspage/icims.
 type paylocity struct {
-	http paylocityHTTP
-}
-
-// paylocityHTTP is the client capability paylocity needs: the listing as raw text (to slice
-// the embedded window.pageData blob) and each detail page as parsed HTML (for its ld+json).
-type paylocityHTTP interface {
-	TextGetter
-	HTMLGetter
+	http HTMLTextGetter // text to slice the listing's window.pageData blob, HTML for a posting's ld+json
 }
 
 const paylocityBase = "https://recruiting.paylocity.com"
 
 // NewPaylocity builds the recruiting.paylocity.com adapter over the given client.
-func NewPaylocity(c paylocityHTTP) Source { return paylocity{http: c} }
+func NewPaylocity(c HTMLTextGetter) Source { return paylocity{http: c} }
 
 func (paylocity) Provider() string { return "paylocity" }
 

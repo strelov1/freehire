@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/application/jobtracking"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -28,11 +29,8 @@ func TestListTrackedJobs_CompactDropsWhatTheBoardDoesNotDraw(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var userID, jobID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('compact@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	var jobID int64
+	userID := testdb.User(t, pool, "compact@example.test")
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, company, company_slug, public_slug, description,
 		                   work_mode, seniority, skills, collections)

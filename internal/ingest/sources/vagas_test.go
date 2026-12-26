@@ -94,10 +94,7 @@ func TestVagasFetch(t *testing.T) {
 		t.Fatalf("want 3 de-duped jobs, got %d: %+v", len(jobs), jobs)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j101, ok := byID["101"]
 	if !ok {
 		t.Fatalf("missing job 101; got %+v", jobs)

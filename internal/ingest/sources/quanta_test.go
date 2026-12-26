@@ -2,25 +2,16 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 )
 
-// quantaFixture is the real QueryJob dump (2026-10-25) trimmed to four vacancies: a hardware
-// and a software R&D posting at the Linkou R&D centre, a Mexican one in the "other" category,
-// and a Hwa Ya plant posting whose requirements are null.
-func quantaFixture(t *testing.T) string {
-	t.Helper()
-	raw, err := os.ReadFile("testdata/quanta/query_job.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
+// testdata/quanta/query_job.json is the real QueryJob dump (2026-10-25) trimmed to four
+// vacancies: a hardware and a software R&D posting at the Linkou R&D centre, a Mexican one in
+// the "other" category, and a Hwa Ya plant posting whose requirements are null.
 
 func TestQuantaFetchMapsTheDump(t *testing.T) {
-	f := (&routedHTTP{}).route(quantaListURL, quantaFixture(t))
+	f := (&routedHTTP{}).route(quantaListURL, readFixture(t, "testdata/quanta/query_job.json"))
 	jobs, err := NewQuanta(f).Fetch(context.Background(), CompanyEntry{Company: "Quanta Computer"})
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +19,7 @@ func TestQuantaFetchMapsTheDump(t *testing.T) {
 	if len(jobs) != 4 || f.calls != 1 {
 		t.Fatalf("got %d jobs over %d requests, want 4 over one", len(jobs), f.calls)
 	}
-	byID := byExternalID(jobs)
+	byID := jobsByID(jobs)
 
 	hw := byID["106"]
 	if hw.Title != "雲端伺服器硬體設計" || hw.Company != "Quanta Computer" || hw.Category != "hardware" ||
@@ -57,7 +48,7 @@ func TestQuantaFetchMapsTheDump(t *testing.T) {
 }
 
 func TestQuantaFailsRatherThanEmpty(t *testing.T) {
-	dup := strings.Replace(quantaFixture(t), `"serial": "2073"`, `"serial": "106"`, 1)
+	dup := strings.Replace(readFixture(t, "testdata/quanta/query_job.json"), `"serial": "2073"`, `"serial": "106"`, 1)
 	cases := map[string]string{
 		"empty dump":    `{"jobResult": []}`,
 		"no result key": `{}`,

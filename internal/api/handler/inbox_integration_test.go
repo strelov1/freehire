@@ -21,16 +21,14 @@ import (
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestInboxReadSideEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var uid int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('triage@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "triage@example.test")
 	// Three messages: an unread rejection, a read interview invite, and an unread
 	// message with no classification — enough to exercise every filter.
 	seed := func(ext, subject, status string, read bool) int64 {
@@ -153,10 +151,7 @@ func TestSoftDeleteAndRestoreReturnNoBody(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var uid int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('nobody@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "nobody@example.test")
 	var id int64
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO emails (user_id, source, external_id, subject, body_text, received_at)
@@ -198,10 +193,7 @@ func TestSoftDeleteSurvivesResync(t *testing.T) {
 	ctx := context.Background()
 	q := db.New(pool)
 
-	var uid int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('resync@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "resync@example.test")
 	now := pgtype.Timestamptz{Time: time.Now(), Valid: true}
 	if err := q.UpsertEmail(ctx, db.UpsertEmailParams{UserID: uid, ExternalID: "g-sync", Subject: "First", ReceivedAt: now}); err != nil {
 		t.Fatalf("initial upsert: %v", err)
@@ -235,11 +227,7 @@ func TestMarkAllReadHonoursEveryFilterTheListingDoes(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var uid int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('markall@example.test') RETURNING id`).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid := testdb.User(t, pool, "markall@example.test")
 	// Three unread messages: one nothing has judged (the unclassified queue), one judged
 	// to be about an application, and one judged irrelevant (the label the listing hides).
 	seed := func(ext, status string, classified bool) {

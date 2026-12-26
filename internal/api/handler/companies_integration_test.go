@@ -516,11 +516,7 @@ func TestGetCompanyOmitsPrivateJobs(t *testing.T) {
 		`INSERT INTO companies (slug, name, job_count) VALUES ('stealthco', 'Stealth Co', 1)`); err != nil {
 		t.Fatalf("seed company: %v", err)
 	}
-	var submitterID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('paster@example.test') RETURNING id`).Scan(&submitterID); err != nil {
-		t.Fatalf("seed submitter: %v", err)
-	}
+	submitterID := testdb.User(t, pool, "paster@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, company, company_slug, description, public_slug)
 		 VALUES ('greenhouse', 'gh:stealth:1', 'http://ats.test/s1', 'Public Role', 'Stealth Co', 'stealthco',

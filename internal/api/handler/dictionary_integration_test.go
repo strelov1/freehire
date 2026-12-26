@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -18,10 +19,7 @@ import (
 func TestDictionaryRecordNormalizesAndDeduplicatesTerms(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, "dict-gap@example.test").Scan(&userID); err != nil {
-		t.Fatal(err)
-	}
+	userID := testdb.User(t, pool, "dict-gap@example.test")
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	token, err := iss.Issue(userID, testTokenVersion)
 	if err != nil {
@@ -66,10 +64,7 @@ func TestDictionaryRecordNormalizesAndDeduplicatesTerms(t *testing.T) {
 func TestIndustryDictionaryGapIsDeduplicatedByTheExistingQueue(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, "industry-gap@example.test").Scan(&userID); err != nil {
-		t.Fatal(err)
-	}
+	userID := testdb.User(t, pool, "industry-gap@example.test")
 	iss := auth.NewIssuer("test-secret", time.Hour)
 	token, err := iss.Issue(userID, testTokenVersion)
 	if err != nil {
@@ -104,10 +99,7 @@ func TestDictionaryMCPAndWebsiteShareQueue(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := t.Context()
 	queries := db.New(pool)
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('dictionary-mcp@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatal(err)
-	}
+	userID := testdb.User(t, pool, "dictionary-mcp@example.test")
 	h := &dictionaryHandlers{queries: queries}
 	issuer := auth.NewIssuer("test-secret", time.Hour)
 	token, err := issuer.Issue(userID, testTokenVersion)

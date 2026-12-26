@@ -10,13 +10,13 @@ import (
 	"github.com/strelov1/freehire/internal/platform/modroot"
 )
 
-func TestToolBandReadsShortAndDefaultsOtherwise(t *testing.T) {
-	if got := toolBand("short"); got != coverletter.BandShort {
+func TestBandOfReadsShortAndDefaultsOtherwise(t *testing.T) {
+	if got := bandOf("short"); got != coverletter.BandShort {
 		t.Errorf("band = %q, want short", got)
 	}
 	for _, s := range []string{"", "standard", "SHORT", "brief"} {
-		if got := toolBand(s); got != coverletter.BandStandard {
-			t.Errorf("toolBand(%q) = %q, want standard", s, got)
+		if got := bandOf(s); got != coverletter.BandStandard {
+			t.Errorf("bandOf(%q) = %q, want standard", s, got)
 		}
 	}
 }

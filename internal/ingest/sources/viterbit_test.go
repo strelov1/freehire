@@ -2,28 +2,19 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 )
 
-// viterbitFixture reads a page captured from cear.viterbit.site through the Scrapling tier
+// testdata/viterbit holds pages captured from cear.viterbit.site through the Scrapling tier
 // (2026-10-27: 20 open jobs); scripts, styles and inline SVG are stripped, the JobPosting kept.
-func viterbitFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/viterbit/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 func viterbitCearHTTP(t *testing.T) *routedHTTP {
 	r := &routedHTTP{}
 	for _, id := range []string{"NvlVV9pBIZOQ", "eSr1YZ8Giy6v"} {
-		r.route("-"+id+"/", viterbitFixture(t, "job_"+id+".html"))
+		r.route("-"+id+"/", readFixture(t, "testdata/viterbit/job_"+id+".html"))
 	}
-	return r.route("cear.viterbit.site/", viterbitFixture(t, "list_cear.html"))
+	return r.route("cear.viterbit.site/", readFixture(t, "testdata/viterbit/list_cear.html"))
 }
 
 var viterbitCearEntry = CompanyEntry{Company: "CEAR", Provider: "viterbit", Board: "cear"}
@@ -53,10 +44,7 @@ func TestViterbitMapsAJobPosting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	a := byID["NvlVV9pBIZOQ"]
 	if a.SeenRefresh || a.Unreadable || a.Title != "Abogado/a Emergencia - Temporal - CEUTA" {
 		t.Fatalf("job = %+v, want it hydrated", a)

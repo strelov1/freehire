@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/gofiber/fiber/v2"
@@ -57,7 +58,7 @@ func TestJobFacets_CompanySlugReportsExactTotalAndNamedTop50(t *testing.T) {
 	if status != fiber.StatusOK {
 		t.Fatalf("status = %d, want 200 (%v)", status, body)
 	}
-	if !contains(fake.got.Facets, "company_slug") {
+	if !slices.Contains(fake.got.Facets, "company_slug") {
 		t.Errorf("facet query = %v, want company_slug requested", fake.got.Facets)
 	}
 	if len(fake.gotDistinct) != 1 || fake.gotDistinct[0] != "company_slug" {
@@ -136,7 +137,7 @@ func TestJobFacets_CompanySlugNotRequestedRunsNoDistinctCount(t *testing.T) {
 		if _, present := data["top_companies"]; present {
 			t.Errorf("%s: top_companies present without being requested", target)
 		}
-		if contains(fake.got.Facets, "company_slug") {
+		if slices.Contains(fake.got.Facets, "company_slug") {
 			t.Errorf("%s: company_slug in the default facet set", target)
 		}
 	}

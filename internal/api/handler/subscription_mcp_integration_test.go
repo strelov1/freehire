@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func newSubscriptionMCPFixture(t *testing.T) (*pgxpool.Pool, *assistantHandlers) {
@@ -21,18 +22,9 @@ func newSubscriptionMCPFixture(t *testing.T) (*pgxpool.Pool, *assistantHandlers)
 	return pool, &assistantHandlers{queries: db.New(pool)}
 }
 
-func countSubscriptionRows(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) int {
-	t.Helper()
-	var n int
-	if err := pool.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
-		t.Fatalf("count: %v", err)
-	}
-	return n
-}
-
 func TestSubscriptionMCP_RefusesASearchThatNarrowsNothing(t *testing.T) {
 	pool, h := newSubscriptionMCPFixture(t)
-	userID := seedOAuthUser(t, pool, "mcp-subs-narrow@example.test")
+	userID := testdb.VerifiedUser(t, pool, "mcp-subs-narrow@example.test")
 	mcpc := newMCPToolCaller(t, h, userID)
 
 	if text, failed := mcpc.call("subscribe", map[string]any{}); !failed || !strings.Contains(text, "add at least one filter") {
@@ -44,14 +36,14 @@ func TestSubscriptionMCP_RefusesASearchThatNarrowsNothing(t *testing.T) {
 	if !failed || !strings.Contains(text, "add at least one filter") || !strings.Contains(text, "skills=golangg") {
 		t.Fatalf("unknown-only subscribe = %q failed=%v, want the refusal naming skills=golangg", text, failed)
 	}
-	if n := countSubscriptionRows(t, pool, `SELECT count(*) FROM saved_searches WHERE user_id = $1`, userID); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM saved_searches WHERE user_id = $1`, userID); n != 0 {
 		t.Fatalf("a refused subscribe left %d saved searches behind", n)
 	}
 }
 
 func TestSubscriptionMCP_NeedsADeliverableChannel(t *testing.T) {
 	pool, h := newSubscriptionMCPFixture(t)
-	userID := seedOAuthUser(t, pool, "mcp-subs-channel@example.test")
+	userID := testdb.VerifiedUser(t, pool, "mcp-subs-channel@example.test")
 	mcpc := newMCPToolCaller(t, h, userID)
 	search := map[string]any{"filters": map[string]any{"skills": []string{"go"}}}
 
@@ -72,7 +64,7 @@ func TestSubscriptionMCP_NeedsADeliverableChannel(t *testing.T) {
 	if !failed || !strings.Contains(text, "/my/integrations") || !strings.Contains(text, "/my/notifications/settings") {
 		t.Fatalf("no-channel subscribe = %q failed=%v, want a refusal with the settings links", text, failed)
 	}
-	if n := countSubscriptionRows(t, pool, `SELECT count(*) FROM subscriptions WHERE user_id = $1`, userID); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM subscriptions WHERE user_id = $1`, userID); n != 0 {
 		t.Fatalf("a subscription nobody can receive was created (%d)", n)
 	}
 }
@@ -80,8 +72,8 @@ func TestSubscriptionMCP_NeedsADeliverableChannel(t *testing.T) {
 func TestSubscriptionMCP_SubscribeListUpdateUnsubscribe(t *testing.T) {
 	pool, h := newSubscriptionMCPFixture(t)
 	ctx := context.Background()
-	alice := seedOAuthUser(t, pool, "mcp-subs-alice@example.test")
-	bob := seedOAuthUser(t, pool, "mcp-subs-bob@example.test")
+	alice := testdb.VerifiedUser(t, pool, "mcp-subs-alice@example.test")
+	bob := testdb.VerifiedUser(t, pool, "mcp-subs-bob@example.test")
 	a := newMCPToolCaller(t, h, alice)
 	b := newMCPToolCaller(t, h, bob)
 
@@ -174,7 +166,7 @@ func TestSubscriptionMCP_SubscribeListUpdateUnsubscribe(t *testing.T) {
 	}); !failed || !strings.Contains(text, "connected: email") {
 		t.Fatalf("telegram update = %q failed=%v, want refusal", text, failed)
 	}
-	if n := countSubscriptionRows(t, pool, `SELECT count(*) FROM saved_searches WHERE user_id = $1 AND name = 'Renamed'`, alice); n != 0 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM saved_searches WHERE user_id = $1 AND name = 'Renamed'`, alice); n != 0 {
 		t.Fatal("a refused update renamed the alert")
 	}
 
@@ -225,7 +217,7 @@ func TestSubscriptionMCP_SubscribeListUpdateUnsubscribe(t *testing.T) {
 			t.Fatalf("bob %s = %q failed=%v, want not found", call.tool, text, failed)
 		}
 	}
-	if n := countSubscriptionRows(t, pool, `SELECT count(*) FROM subscriptions WHERE user_id = $1 AND active`, alice); n != 1 {
+	if n := testdb.Count(t, pool, `SELECT count(*) FROM subscriptions WHERE user_id = $1 AND active`, alice); n != 1 {
 		t.Fatal("bob's calls changed alice's alert")
 	}
 
@@ -240,7 +232,7 @@ func TestSubscriptionMCP_SubscribeListUpdateUnsubscribe(t *testing.T) {
 // message left a plain error would arrive as "something went wrong".
 func TestMCPAccount_CallerRefusalsReachTheAgentVerbatim(t *testing.T) {
 	pool, h := newSubscriptionMCPFixture(t)
-	mcpc := newMCPToolCaller(t, h, seedOAuthUser(t, pool, "mcp-refusal-text@example.test"))
+	mcpc := newMCPToolCaller(t, h, testdb.VerifiedUser(t, pool, "mcp-refusal-text@example.test"))
 
 	for _, tc := range []struct {
 		tool string
@@ -273,7 +265,7 @@ func TestSubscriptionMCP_DeliveryScheduleIsTheEffectiveOne(t *testing.T) {
 		{"paid interval", "ultra_until_revenuecat = now() + interval '1 day'", "interval", "interval", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			userID := seedOAuthUser(t, pool, strings.ReplaceAll(tc.name, " ", "-")+"@example.test")
+			userID := testdb.VerifiedUser(t, pool, strings.ReplaceAll(tc.name, " ", "-")+"@example.test")
 			if _, err := pool.Exec(ctx, `INSERT INTO notification_settings (user_id, digest_frequency, digest_time, digest_interval_hours) VALUES ($1, $2, '07:30', 3)`, userID, tc.freq); err != nil {
 				t.Fatalf("settings: %v", err)
 			}

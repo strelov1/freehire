@@ -22,6 +22,7 @@ import (
 	"github.com/strelov1/freehire/internal/engage/slots"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestModeratorCanPreviewAPendingMentorsPhoto(t *testing.T) {
@@ -34,23 +35,15 @@ func TestModeratorCanPreviewAPendingMentorsPhoto(t *testing.T) {
 	).Scan(&modID); err != nil {
 		t.Fatalf("seed moderator: %v", err)
 	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('mentor-photo-in@example.test') RETURNING id`,
-	).Scan(&optedInUserID); err != nil {
-		t.Fatalf("seed opted-in mentor: %v", err)
-	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('mentor-photo-out@example.test') RETURNING id`,
-	).Scan(&optedOutUserID); err != nil {
-		t.Fatalf("seed opted-out mentor: %v", err)
-	}
+	optedInUserID = testdb.User(t, pool, "mentor-photo-in@example.test")
+	optedOutUserID = testdb.User(t, pool, "mentor-photo-out@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO companies (slug, name) VALUES ('photoco', 'photoco') ON CONFLICT DO NOTHING`); err != nil {
 		t.Fatalf("seed company: %v", err)
 	}
 
 	queries := db.New(pool)
-	svc := mentorship.New(mentorship.NewQueriesRepository(queries, pool), mentorship.Config{})
+	svc := mentorship.New(mentorship.NewQueriesRepository(queries), mentorship.Config{})
 
 	optedIn, err := svc.SubmitProfile(ctx, mentorship.ProfileInput{
 		UserID: optedInUserID, CompanySlug: "photoco", Slug: "photo-in-mentor",

@@ -15,19 +15,13 @@ import (
 // JobPosting ld+json block, so the description comes from a per-job detail fetch
 // (bounded-concurrency), like the other sitemap+ld+json adapters (radancy, successfactors).
 type avito struct {
-	http avitoHTTP
-}
-
-// avitoHTTP is the transport avito needs: an XML sitemap plus HTML detail pages.
-type avitoHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 const avitoSitemapIndexURL = "https://career.avito.com/sitemap.xml"
 
 // NewAvito builds the Avito adapter over the given HTTP client.
-func NewAvito(c avitoHTTP) Source { return avito{http: c} }
+func NewAvito(c sitemapBoardHTTP) Source { return avito{http: c} }
 
 func (avito) Provider() string { return "avito" }
 

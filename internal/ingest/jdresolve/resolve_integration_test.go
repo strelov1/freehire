@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/net/html"
 
 	"github.com/strelov1/freehire/internal/ingest/jdresolve"
@@ -71,18 +70,6 @@ func fingerprintOf(title, companySlug, description string) string {
 	})
 }
 
-// seedUser inserts a throwaway user and returns its id — created_by has a foreign key to
-// users, so a private-job test needs a real row to attribute to.
-func seedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
-}
-
 func TestResolve_KnownJobSlugPassesThrough(t *testing.T) {
 	pool := testdb.Pool(t)
 	q := db.New(pool)
@@ -136,8 +123,8 @@ func TestResolve_PrivateJobSlugIsRefusedForAnotherUser(t *testing.T) {
 	q := db.New(pool)
 	ctx := context.Background()
 
-	owner := seedUser(t, pool, "private-owner@example.test")
-	stranger := seedUser(t, pool, "private-stranger@example.test")
+	owner := testdb.User(t, pool, "private-owner@example.test")
+	stranger := testdb.User(t, pool, "private-stranger@example.test")
 
 	pw := privatejob.NewWriter(q)
 	r := jdresolve.New(q, linkimport.New(pool, q, nil, pageClient{}, nil, nil), pw)
@@ -248,7 +235,7 @@ func TestResolve_GenericURLBecomesAPrivateJob(t *testing.T) {
 	im := linkimport.New(pool, q, nil, pageClient{body: jobPostingPage}, nil, nil)
 	pw := privatejob.NewWriter(q)
 	r := jdresolve.New(q, im, pw)
-	userID := seedUser(t, pool, "generic-url@example.test")
+	userID := testdb.User(t, pool, "generic-url@example.test")
 
 	slug, err := r.Resolve(ctx, userID, jdresolve.Request{URL: "https://careers.mindera.test/jobs/1"})
 	if err != nil {
@@ -311,7 +298,7 @@ func TestResolve_PastedTextBecomesAPrivateJob(t *testing.T) {
 	ctx := context.Background()
 
 	r := jdresolve.New(q, linkimport.New(pool, q, nil, pageClient{}, nil, nil), privatejob.NewWriter(q))
-	userID := seedUser(t, pool, "pasted-text@example.test")
+	userID := testdb.User(t, pool, "pasted-text@example.test")
 
 	slug, err := r.Resolve(ctx, userID, jdresolve.Request{
 		Text:  "We are hiring a backend engineer with Go experience.",
@@ -352,8 +339,8 @@ func TestResolve_SameTextFromTwoUsersCreatesTwoRows(t *testing.T) {
 
 	r := jdresolve.New(q, linkimport.New(pool, q, nil, pageClient{}, nil, nil), privatejob.NewWriter(q))
 	req := jdresolve.Request{Text: "Identical job description.", Title: "Engineer"}
-	userA := seedUser(t, pool, "submitter-a@example.test")
-	userB := seedUser(t, pool, "submitter-b@example.test")
+	userA := testdb.User(t, pool, "submitter-a@example.test")
+	userB := testdb.User(t, pool, "submitter-b@example.test")
 
 	slugA, err := r.Resolve(ctx, userA, req)
 	if err != nil {

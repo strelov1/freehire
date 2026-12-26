@@ -271,7 +271,7 @@ func Register(app *fiber.App, cfg Config) {
 			// Its own per-call timeout: a turn's rounds are slower than a one-shot extraction, and
 			// a call cut short takes the whole run with it. Nil-safe like the fit analysis.
 			Agent: cfg.AssistantLLM.WithTimeout(assistantLLMTimeout), Keys: llmKeys,
-			MaxSteps: cfg.AssistantMaxSteps, MaxPrompt: cfg.AssistantMaxPrompt,
+			MaxPrompt: cfg.AssistantMaxPrompt,
 		},
 		assistantStore,
 		searchH,

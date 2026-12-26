@@ -77,10 +77,7 @@ func TestQuickinFetchResolvesAccountMapsFieldsAndPaginates(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (one unpublished job dropped across two pages)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	py, ok := byID["job1"]
 	if !ok {

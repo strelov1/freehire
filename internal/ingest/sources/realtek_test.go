@@ -74,7 +74,7 @@ func TestRealtekFetchReadsBothHalves(t *testing.T) {
 	if len(jobs) != 4 || strings.Join(f.asked, ",") != "0,1" {
 		t.Fatalf("got %d jobs over halves %v", len(jobs), f.asked)
 	}
-	byID := byExternalID(jobs)
+	byID := jobsByID(jobs)
 
 	layout := byID["18"]
 	if layout.Title != "IC Layout工程師" || layout.Company != "Realtek" || layout.Category != "hardware" ||
@@ -110,7 +110,7 @@ func TestRealtekSeenPostingsCostNoDetail(t *testing.T) {
 	if f.details != 1 || len(jobs) != 4 {
 		t.Fatalf("details read %d, jobs %d", f.details, len(jobs))
 	}
-	if j := byExternalID(jobs)["18"]; !j.SeenRefresh {
+	if j := jobsByID(jobs)["18"]; !j.SeenRefresh {
 		t.Errorf("seen posting not a refresh: %+v", j)
 	}
 }
@@ -121,7 +121,7 @@ func TestRealtekDetailGoneAndFailed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := byExternalID(jobs)
+	byID := jobsByID(jobs)
 	if _, ok := byID["202"]; ok {
 		t.Error("a posting the site answers as not found must be dropped")
 	}

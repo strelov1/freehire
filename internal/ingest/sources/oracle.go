@@ -271,7 +271,7 @@ func (s oracle) detail(ctx context.Context, e CompanyEntry, b oracleBoard, r ora
 		WorkMode:    workMode,
 		PostedAt:    parseDate(r.PostedDate),
 		// JobSchedule is a structured enum, preferred over the free-text parse.
-		EmploymentType: oracleEmploymentType(d.JobSchedule),
+		EmploymentType: workdayEmploymentType(d.JobSchedule),
 	}, true
 }
 
@@ -282,19 +282,6 @@ var oracleTagPattern = regexp.MustCompile(`<[^>]*>`)
 // it triggers the Corporate/Organization description fallback in detail.
 func oracleHasVisibleText(s string) bool {
 	return strings.TrimSpace(html.UnescapeString(oracleTagPattern.ReplaceAllString(s, ""))) != ""
-}
-
-// oracleEmploymentType maps Oracle's JobSchedule ("Full time" / "Part time"); anything else is
-// "" so the description parser decides.
-func oracleEmploymentType(jobSchedule string) string {
-	switch strings.TrimSpace(strings.ToLower(jobSchedule)) {
-	case "full time":
-		return "full_time"
-	case "part time":
-		return "part_time"
-	default:
-		return ""
-	}
 }
 
 // oracleWorkMode maps an ORC workplace-type code to our work-mode vocabulary; an empty or

@@ -55,10 +55,7 @@ func TestVKFetchPaginatesScrapesAndMaps(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (one per page via next)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j1, ok := byID["100"]
 	if !ok {

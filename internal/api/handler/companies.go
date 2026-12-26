@@ -340,15 +340,9 @@ func (h *companiesHandlers) lookupCompany(c *fiber.Ctx, slug string) (company db
 	return company, false, err
 }
 
-// companySlugReader is what resolving a company slug reads. *db.Queries satisfies it.
-type companySlugReader interface {
-	GetCompany(ctx context.Context, slug string) (db.Company, error)
-	GetCompanySlugAlias(ctx context.Context, aliasSlug string) (string, error)
-}
-
 // companyBySlugOrAlias reads a company by slug, falling back to the alias a merge left behind (then canonical is the
 // live slug and the company is zero). The alias lookup runs only after the miss. An unknown slug returns pgx.ErrNoRows.
-func companyBySlugOrAlias(ctx context.Context, q companySlugReader, slug string) (company db.Company, canonical string, err error) {
+func companyBySlugOrAlias(ctx context.Context, q *db.Queries, slug string) (company db.Company, canonical string, err error) {
 	company, err = q.GetCompany(ctx, slug)
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return company, "", err
@@ -487,7 +481,7 @@ func (h *companiesHandlers) companyHitsViaMeili(ctx context.Context, query strin
 var companiesParams = []string{"q", "sort", "limit", "offset"}
 
 // ignoredCompanyParams reports the query params this listing did not filter on.
-// Separate from the jobs endpoints' ignoredParams because the vocabularies differ: a company search reads its own facet list
+// Separate from search.UnknownParams, which the jobs endpoints use, because the vocabularies differ: a company search reads its own facet list
 // and none of the `_exclude` / `_mode` conventions, so a jobs facet sent here is ignored and named as such.
 func ignoredCompanyParams(query url.Values) []search.UnknownParam {
 	return search.UnknownCompanyParams(query, companiesParams)

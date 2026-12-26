@@ -186,32 +186,30 @@ func TestParseOutcome_MarkerNotOnTheLastLineDoesNotCount(t *testing.T) {
 	}
 }
 
-func TestBrowserUseEligible(t *testing.T) {
+func TestBrowserUseProviders(t *testing.T) {
 	cases := []struct {
 		name     string
 		provider string
-		plan     Plan
 		want     bool
 	}{
-		{"ashby with no file field", "ashby", Plan{Fields: []ResolvedField{{ID: "email", Kind: "text"}}}, true},
-		{"workable with no file field", "workable", Plan{}, true},
+		{"ashby", "ashby", true},
+		{"workable", "workable", true},
 		// Greenhouse moved here on 2026-10-25: its own Chrome submitted from this host's
 		// address and lost the invisible reCAPTCHA as often as not. See browserUseProviders.
-		{"greenhouse, whose own Chrome exposed the host and lost the captcha", "greenhouse", Plan{}, true},
+		{"greenhouse, whose own Chrome exposed the host and lost the captcha", "greenhouse", true},
 		// Lever moved here on 2026-09-10: it has a working fill path that loses the
 		// invisible-hCaptcha coin toss seven attempts in eight, and the cloud browser
 		// solves supported captchas itself. See browserUseProviders.
-		{"lever, whose own fill path the captcha mostly blocks", "lever", Plan{}, true},
-		{"unknown provider is never eligible", "smartrecruiters", Plan{}, false},
+		{"lever, whose own fill path the captcha mostly blocks", "lever", true},
+		{"unknown provider is never eligible", "smartrecruiters", false},
 		// Recruitee's form is on the posting page and its schema comes from the stored form,
 		// so a fully-resolved plan is handed to the cloud agent like Ashby's.
-		{"recruitee, whose form is on the posting page", "recruitee", Plan{}, true},
-		{"a resume file field no longer disqualifies the plan", "ashby", Plan{Fields: []ResolvedField{{ID: "resume", Kind: "file"}}}, true},
+		{"recruitee, whose form is on the posting page", "recruitee", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := browserUseEligible(tc.provider, tc.plan); got != tc.want {
-				t.Errorf("browserUseEligible(%q, ...) = %v, want %v", tc.provider, got, tc.want)
+			if got := browserUseProviders[tc.provider]; got != tc.want {
+				t.Errorf("browserUseProviders[%q] = %v, want %v", tc.provider, got, tc.want)
 			}
 		})
 	}

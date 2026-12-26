@@ -368,10 +368,7 @@ func TestBaytFetchNewRefreshesSeenAndBudgetsNew(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := map[string]Job{}
-	for _, j := range jobs {
-		got[j.ExternalID] = j
-	}
+	got := jobsByID(jobs)
 	if len(got) != 3 || !got["9"].SeenRefresh || got["1"].Title != "A" || got["2"].Title != "B" {
 		t.Fatalf("jobs = %+v, want seen 9 refreshed and 1, 2 hydrated (3 deferred)", jobs)
 	}

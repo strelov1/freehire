@@ -22,6 +22,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
@@ -48,9 +49,7 @@ func newHarnessInboxFixture(t *testing.T, email string) *harnessInboxFixture {
 
 	var uid int64
 	// Verified: the fixture mints an API key, which an unproven address cannot do.
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&uid); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	uid = testdb.VerifiedUser(t, pool, email)
 
 	iss := auth.NewIssuer("test-secret-that-is-long-enough-0001", time.Hour)
 	cookie, _ := iss.Issue(uid, testTokenVersion)

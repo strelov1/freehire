@@ -63,17 +63,10 @@ func (m *Minter) Mint(ctx context.Context, cvID uuid.UUID, userID int64, baseURL
 	return out
 }
 
-// QueriesRepository adapts the generated sqlc queries to Repository.
-type QueriesRepository struct {
-	upsert func(ctx context.Context, cvID uuid.UUID, userID int64, token, sourcePath, destURL, destHash string) (string, error)
-}
+// RepositoryFunc adapts the caller's upsert to Repository. Taking a function rather than
+// *db.Queries keeps this package free of the database import.
+type RepositoryFunc func(ctx context.Context, cvID uuid.UUID, userID int64, token, sourcePath, destURL, destHash string) (string, error)
 
-// NewRepository wraps the caller's upsert. Taking a function rather than *db.Queries keeps
-// this package free of the database import.
-func NewRepository(upsert func(ctx context.Context, cvID uuid.UUID, userID int64, token, sourcePath, destURL, destHash string) (string, error)) Repository {
-	return QueriesRepository{upsert: upsert}
-}
-
-func (r QueriesRepository) Upsert(ctx context.Context, cvID uuid.UUID, userID int64, token, sourcePath, destURL, destHash string) (string, error) {
-	return r.upsert(ctx, cvID, userID, token, sourcePath, destURL, destHash)
+func (f RepositoryFunc) Upsert(ctx context.Context, cvID uuid.UUID, userID int64, token, sourcePath, destURL, destHash string) (string, error) {
+	return f(ctx, cvID, userID, token, sourcePath, destURL, destHash)
 }

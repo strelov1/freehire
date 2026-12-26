@@ -59,10 +59,7 @@ func TestAmazonFetchPaginatesAndMaps(t *testing.T) {
 		t.Fatalf("got %d jobs, want 3 (two pages)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j := byID["10449371"]
 	if j.Title != "Software Development Engineer III" {

@@ -219,17 +219,9 @@ func projectAtomViews(atoms []experience.Atom) map[uuid.UUID]atomView {
 }
 
 func atomViewsFor(atoms []experience.Atom, views map[uuid.UUID]atomView) []atomView {
-	if len(atoms) == 0 {
-		return []atomView{}
-	}
 	out := make([]atomView, 0, len(atoms))
 	for _, a := range atoms {
-		if v, ok := views[a.ID]; ok {
-			out = append(out, v)
-			continue
-		}
-		nc, nm := experience.Richness(a)
-		out = append(out, atomView{Atom: a, NeedsContext: nc, NeedsMetrics: nm})
+		out = append(out, views[a.ID])
 	}
 	return out
 }

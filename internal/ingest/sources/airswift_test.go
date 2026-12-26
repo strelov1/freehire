@@ -6,14 +6,6 @@ import (
 	"testing"
 )
 
-func airswiftSitemapXML(locs ...string) string {
-	s := `<?xml version="1.0" encoding="UTF-8"?><urlset>`
-	for _, l := range locs {
-		s += `<url><loc>` + l + `</loc></url>`
-	}
-	return s + `</urlset>`
-}
-
 func airswiftDetailHTML(title, description, datePosted, locality, country string) string {
 	return `<html><head><script type="application/ld+json">` +
 		`{"@context":"https://schema.org/","@type":"JobPosting",` +
@@ -38,7 +30,7 @@ func TestAirswiftFetchSitemapThenDetailAndMaps(t *testing.T) {
 		"2026-10-01", "Doha", "Qatar")
 
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", airswiftSitemapXML(
+		route("sitemap.xml", urlsetXML(
 			jobURL,
 			"https://www.airswift.com/",
 			"https://www.airswift.com/about-us",
@@ -119,7 +111,7 @@ func TestAirswiftGoneDetailDropsThePosting(t *testing.T) {
 	good := airswiftDetailHTML("Good Job", "d", "2026-10-02", "Perth", "Australia")
 
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", airswiftSitemapXML(goodURL, goneURL)).
+		route("sitemap.xml", urlsetXML(goodURL, goneURL)).
 		route("/jobs/good-job-1111111", good).
 		routeErr("/jobs/gone-job-2222222", &StatusError{Method: "GET", Code: 404, URL: goneURL})
 
@@ -140,7 +132,7 @@ func TestAirswiftOtherFetchErrorIsUnreadable(t *testing.T) {
 	good := airswiftDetailHTML("Good Job", "d", "2026-10-02", "Perth", "Australia")
 
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", airswiftSitemapXML(goodURL, badURL)).
+		route("sitemap.xml", urlsetXML(goodURL, badURL)).
 		route("/jobs/good-job-3333333", good).
 		routeErr("/jobs/bad-job-4444444", errors.New("timeout"))
 

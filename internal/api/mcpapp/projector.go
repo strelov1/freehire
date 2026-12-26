@@ -70,7 +70,7 @@ func (p Projector) JobDetail(j jobview.Job, form *applyform.Form) JobResult {
 	}
 	if form != nil {
 		out.ApplyVia = form.Provider
-		out.ApplyRequires = applyRequires(*form)
+		out.ApplyRequires = form.RequiredFieldNames()
 	}
 	out.LastSeenAt = deref(j.LastSeenAt)
 	out.ClosedAt = deref(j.ClosedAt)
@@ -84,27 +84,6 @@ func (p Projector) JobDetail(j jobview.Job, form *applyform.Form) JobResult {
 	if j.Ghost != nil {
 		out.GhostLevel = j.Ghost.Level
 		out.GhostCriteria = j.Ghost.Criteria
-	}
-	return out
-}
-
-// applyRequires lists what the employer's form will refuse the application without.
-//
-// It reads form.ForDisplay() rather than the raw fields (the curation OJCP and the job page
-// use): hidden controls, the mandated diversity survey and consent boilerplate are dropped,
-// since they say nothing about THIS employer.
-func applyRequires(form applyform.Form) []string {
-	display := form.ForDisplay()
-
-	out := make([]string, 0, len(display.Basics)+len(display.Questions))
-	out = append(out, display.Basics...)
-	for _, question := range display.Questions {
-		if question.Required {
-			out = append(out, question.Text)
-		}
-	}
-	if len(out) == 0 {
-		return nil
 	}
 	return out
 }

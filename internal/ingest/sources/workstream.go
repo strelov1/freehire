@@ -48,16 +48,12 @@ import (
 //     (workstreamRequestInterval).
 //   - A retired employer answers 410 Gone rather than 404.
 type workstream struct {
-	http workstreamHTTP
+	http HTMLGetter
 }
-
-// workstreamHTTP is the transport workstream needs: the listing pages and each posting page as
-// HTML.
-type workstreamHTTP interface{ HTMLGetter }
 
 // NewWorkstream builds the Workstream adapter over the given HTTP client (the rate-paced one in
 // production — see registry.go).
-func NewWorkstream(c workstreamHTTP) Source { return workstream{http: c} }
+func NewWorkstream(c HTMLGetter) Source { return workstream{http: c} }
 
 func (workstream) Provider() string { return "workstream" }
 

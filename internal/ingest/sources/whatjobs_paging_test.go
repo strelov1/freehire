@@ -27,7 +27,7 @@ func TestWhatJobsShortPageDoesNotEndPagination(t *testing.T) {
 		route("page=2", whatjobsRows(200, 50)).
 		route("page=3", `{"data":[]}`)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "engineer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "engineer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestWhatJobsEmptyPageEndsPagination(t *testing.T) {
 		route("page=1", whatjobsRows(1, 50)).
 		route("page=2", `{"data":[]}`)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "engineer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "engineer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestWhatJobsPageBudgetBoundsAKeyword(t *testing.T) {
 	// Every page is full, so only the budget can stop this crawl.
 	fake := (&recordingJSON{}).route("jobs.json", whatjobsRows(1, 50))
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "engineer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "engineer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestWhatJobsCollapsesRepeatsWithinAKeyword(t *testing.T) {
 		route("page=2", whatjobsRows(1, 10)).
 		route("page=3", `{"data":[]}`)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "engineer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "engineer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}

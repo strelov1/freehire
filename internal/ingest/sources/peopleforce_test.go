@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -393,13 +392,10 @@ func TestPeopleForceFetchFailsWhenListingExceedsThePageCap(t *testing.T) {
 // from testdata/peopleforce, and returns the single job the crawl yields.
 func fetchPeopleForceFixture(t *testing.T, fixture, slug, title string) Job {
 	t.Helper()
-	page, err := os.ReadFile("testdata/peopleforce/" + fixture)
-	if err != nil {
-		t.Fatal(err)
-	}
+	page := readFixture(t, "testdata/peopleforce/"+fixture)
 	fake := (&routedHTTP{}).
 		route("?page=1", peopleforceListingHTML([2]string{slug, title})).
-		route("/careers/v/"+slug, string(page))
+		route("/careers/v/"+slug, page)
 	jobs, err := NewPeopleForce(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "Acme", Provider: "peopleforce", Board: "acme",
 	})

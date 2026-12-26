@@ -16,16 +16,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-func seedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
-	return id
-}
-
 func seedEmployment(t *testing.T, pool *pgxpool.Pool, userID int64, kind, company, location string, current bool) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
@@ -66,8 +56,8 @@ func TestStoreSlugs(t *testing.T) {
 		t.Fatalf("seed alias: %v", err)
 	}
 
-	me := seedUser(t, pool, "former-employer-me@example.test")
-	other := seedUser(t, pool, "former-employer-other@example.test")
+	me := testdb.User(t, pool, "former-employer-me@example.test")
+	other := testdb.User(t, pool, "former-employer-other@example.test")
 	seedEmployment(t, pool, me, "job", "FE Globex Inc.", "", false)
 	seedEmployment(t, pool, me, "job", "FE Initech", "", false)
 	seedEmployment(t, pool, me, "job", "FEUmbrella", "", false)
@@ -84,7 +74,7 @@ func TestStoreSlugs(t *testing.T) {
 		t.Errorf("Slugs = %v, want %v", got, want)
 	}
 
-	none, err := NewStore(db.New(pool)).Slugs(ctx, seedUser(t, pool, "former-employer-empty@example.test"))
+	none, err := NewStore(db.New(pool)).Slugs(ctx, testdb.User(t, pool, "former-employer-empty@example.test"))
 	if err != nil || none != nil {
 		t.Errorf("Slugs(empty bank) = %v, %v; want nothing, no error", none, err)
 	}

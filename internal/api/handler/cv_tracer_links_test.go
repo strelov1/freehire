@@ -131,7 +131,7 @@ func TestDisablingTracingIsAllowedWithoutASalt(t *testing.T) {
 // the guard short-circuits on it, and a test claiming to pin the consent check would pass with
 // that check deleted.
 func stubMinter() *tracerlink.Minter {
-	return tracerlink.NewMinter(tracerlink.NewRepository(
+	return tracerlink.NewMinter(tracerlink.RepositoryFunc(
 		func(context.Context, uuid.UUID, int64, string, string, string, string) (string, error) {
 			return "acme-x7abc", nil
 		}), nil)

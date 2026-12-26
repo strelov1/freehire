@@ -6,19 +6,11 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// Queries is the generated surface this repository needs, an interface so a caller can
-// substitute one.
-type Queries interface {
-	UpsertScreeningAnswer(ctx context.Context, arg db.UpsertScreeningAnswerParams) error
-	ListScreeningAnswers(ctx context.Context, userID int64) ([]db.ScreeningAnswerBank, error)
-	DeleteScreeningAnswer(ctx context.Context, arg db.DeleteScreeningAnswerParams) (int64, error)
-}
-
 // QueriesRepository adapts the generated queries to Repository.
-type QueriesRepository struct{ q Queries }
+type QueriesRepository struct{ q *db.Queries }
 
 // NewQueriesRepository builds a Repository over the generated queries.
-func NewQueriesRepository(q Queries) *QueriesRepository { return &QueriesRepository{q: q} }
+func NewQueriesRepository(q *db.Queries) *QueriesRepository { return &QueriesRepository{q: q} }
 
 var _ Repository = (*QueriesRepository)(nil)
 

@@ -2,44 +2,27 @@ package sources
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"golang.org/x/time/rate"
 )
 
-// workwiseFixture reads what www.workwise.io served on 2026-10-25: the sitemap index verbatim,
+// testdata/workwise holds what www.workwise.io served on 2026-10-25: the sitemap index verbatim,
 // the posting sitemap trimmed to four entries, and three posting pages trimmed to their <title>
 // and JobPosting script. The closed posting's page carried no JobPosting at all; its fixture
 // keeps the notice it showed instead.
-func workwiseFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/workwise/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 func newTestWorkwise(t *testing.T) (workwise, *routedHTTP) {
 	fake := (&routedHTTP{}).
-		route("workwise.io/sitemap.xml", workwiseFixture(t, "sitemap.xml")).
-		route("/enquiryFocusPagesSitemap.xml", workwiseFixture(t, "focus_sitemap.xml")).
-		route("/job/6952-", workwiseFixture(t, "detail_6952.html")).
-		route("/job/129779-", workwiseFixture(t, "detail_129779.html")).
-		route("/job/125872-", workwiseFixture(t, "detail_remote.html")).
-		route("/job/129778-", workwiseFixture(t, "detail_closed.html"))
+		route("workwise.io/sitemap.xml", readFixture(t, "testdata/workwise/sitemap.xml")).
+		route("/enquiryFocusPagesSitemap.xml", readFixture(t, "testdata/workwise/focus_sitemap.xml")).
+		route("/job/6952-", readFixture(t, "testdata/workwise/detail_6952.html")).
+		route("/job/129779-", readFixture(t, "testdata/workwise/detail_129779.html")).
+		route("/job/125872-", readFixture(t, "testdata/workwise/detail_remote.html")).
+		route("/job/129778-", readFixture(t, "testdata/workwise/detail_closed.html"))
 	s := NewWorkwise(fake).(workwise)
 	s.limiter = rate.NewLimiter(rate.Inf, 1)
 	return s, fake
-}
-
-func byExternalID(jobs []Job) map[string]Job {
-	out := make(map[string]Job, len(jobs))
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
 }
 
 func TestWorkwiseHydratesUnseenPostings(t *testing.T) {
@@ -48,7 +31,7 @@ func TestWorkwiseHydratesUnseenPostings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %d, want the 3 open postings (the closed one carries no JobPosting)", len(jobs))
 	}
@@ -113,7 +96,7 @@ func TestWorkwiseBoundsHydrationNewestFirst(t *testing.T) {
 }
 
 func TestWorkwiseSitemapFailureFailsTheCrawl(t *testing.T) {
-	fake := (&routedHTTP{}).route("workwise.io/sitemap.xml", workwiseFixture(t, "sitemap.xml"))
+	fake := (&routedHTTP{}).route("workwise.io/sitemap.xml", readFixture(t, "testdata/workwise/sitemap.xml"))
 	s := NewWorkwise(fake).(workwise)
 	s.limiter = rate.NewLimiter(rate.Inf, 1)
 	if _, err := s.Fetch(context.Background(), CompanyEntry{Provider: "workwise"}); err == nil {

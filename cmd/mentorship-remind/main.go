@@ -66,7 +66,7 @@ func run() int {
 
 	q := db.New(pool)
 	svc := mentorship.New(
-		mentorship.NewQueriesRepository(q, pool),
+		mentorship.NewQueriesRepository(q),
 		mentorship.Config{
 			Notifier: mentorship.NewMailNotifier(sender, cfg.NotifyEmailFrom,
 				cfg.FrontendOrigin+"/my/sessions"),

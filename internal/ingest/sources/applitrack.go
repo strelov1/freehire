@@ -63,16 +63,14 @@ import (
 //     "Georgia" there is the state, which a location line alone could never say. A state no
 //     dictionary knows (one tenant's renders as "Californicredential or") places nothing.
 type applitrack struct {
-	http applitrackHTTP
+	// Every page of a crawl — the board's listing and a posting — is read as RAW TEXT rather than
+	// through the DOM path: what the platform serves is JavaScript, and the markup only exists once
+	// its document.write arguments have been unescaped.
+	http TextGetter
 }
 
-// applitrackHTTP is the transport this adapter needs. Every page of a crawl — the board's listing
-// and a posting — is read as RAW TEXT rather than through the DOM path: what the platform serves
-// is JavaScript, and the markup only exists once its document.write arguments have been unescaped.
-type applitrackHTTP interface{ TextGetter }
-
 // NewAppliTrack builds the AppliTrack adapter over the given HTTP client.
-func NewAppliTrack(c applitrackHTTP) Source { return applitrack{http: c} }
+func NewAppliTrack(c TextGetter) Source { return applitrack{http: c} }
 
 func (applitrack) Provider() string { return "applitrack" }
 

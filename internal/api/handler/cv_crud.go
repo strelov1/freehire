@@ -191,7 +191,7 @@ func (h *cvHandlers) RenderCVPDF(c *fiber.Ctx) error {
 	if h.pdf.renderer == nil {
 		return fiber.NewError(fiber.StatusNotImplemented, "PDF rendering is not available")
 	}
-	id, err := cvPathID(c)
+	id, err := cvID(c.Params("id"))
 	if err != nil {
 		return err
 	}

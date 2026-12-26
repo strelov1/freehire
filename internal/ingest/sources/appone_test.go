@@ -4,30 +4,21 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
-// apponeFixture reads a response captured verbatim from AppOne's live API (2026-10-20).
-func apponeFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/appone/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
+// testdata/appone holds responses captured verbatim from AppOne's live API (2026-10-20).
 
 // newTestAppOne builds the adapter without the 403 retry's wait.
 func newTestAppOne(c JSONGetter) appone { return appone{http: c} }
 
 func TestAppOneFetchMapsAPortal(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("companyjobposts/streamlineworkcomp", apponeFixture(t, "list_streamlineworkcomp.json")).
-		route("jobposting/6ac795efd03e41f35800e54b", apponeFixture(t, "detail_6ac795efd03e41f35800e54b.json"))
+		route("companyjobposts/streamlineworkcomp", readFixture(t, "testdata/appone/list_streamlineworkcomp.json")).
+		route("jobposting/6ac795efd03e41f35800e54b", readFixture(t, "testdata/appone/detail_6ac795efd03e41f35800e54b.json"))
 	// The portal's other postings answer the platform's own "closed or removed" 404, which drops them.
 	for _, id := range []string{"6aa83a9fa90d13310695e743", "6ad2432cf81766f2f3d5d23b", "6a97171bfb6d8e7b38e8d27e", "69cd37198d092b12d04c794d", "6aad89a0b67bb35e61c6d70b"} {
 		fake.routeErr("jobposting/"+id, &StatusError{Method: http.MethodGet, Code: http.StatusNotFound})
@@ -116,7 +107,7 @@ func TestAppOneFetchMarksAnUnreadableDetail(t *testing.T) {
 	// The detail is the posting's only body, so one this crawl could not read must not read as
 	// gone; it becomes an Unreadable marker the pipeline counts.
 	fake := (&routedHTTP{}).
-		route("companyjobposts/CRWA", apponeFixture(t, "list_crwa.json")).
+		route("companyjobposts/CRWA", readFixture(t, "testdata/appone/list_crwa.json")).
 		routeErr("jobposting/", errors.New("timeout"))
 
 	jobs, err := newTestAppOne(fake).Fetch(context.Background(), CompanyEntry{Company: "CRWA", Provider: "appone", Board: "CRWA"})
@@ -135,7 +126,7 @@ func TestAppOneFetchMarksAnUnreadableDetail(t *testing.T) {
 
 func TestAppOneFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 	// No detail route: requesting one would come back unreadable, which the test rejects.
-	fake := (&routedHTTP{}).route("companyjobposts/CRWA", apponeFixture(t, "list_crwa.json"))
+	fake := (&routedHTTP{}).route("companyjobposts/CRWA", readFixture(t, "testdata/appone/list_crwa.json"))
 
 	var src HydratingSource = newTestAppOne(fake)
 	jobs, err := src.FetchNew(context.Background(), CompanyEntry{Company: "CRWA", Provider: "appone", Board: "CRWA"},
@@ -174,7 +165,7 @@ func (f *flakyForbidden) GetJSON(ctx context.Context, url string, v any) error {
 }
 
 func TestAppOneRetriesAStray403(t *testing.T) {
-	f := &flakyForbidden{forbidden: apponeAttempts - 1, body: apponeFixture(t, "list_crwa.json")}
+	f := &flakyForbidden{forbidden: apponeAttempts - 1, body: readFixture(t, "testdata/appone/list_crwa.json")}
 	postings, err := newTestAppOne(f).list(context.Background(), "CRWA")
 	if err != nil {
 		t.Fatalf("list: %v", err)

@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"math"
 	"net/url"
 	"sort"
 	"strconv"
@@ -25,14 +24,9 @@ import (
 // posting's URL; every fact comes from the posting page's schema.org JobPosting, so the adapter
 // hydrates only the postings the catalogue lacks. See the "Workwise traps" section of AGENTS.md.
 type workwise struct {
-	http         workwiseHTTP
+	http         sitemapBoardHTTP
 	limiter      waiter
 	maxNewPerRun int
-}
-
-type workwiseHTTP interface {
-	XMLGetter
-	HTMLGetter
 }
 
 const (
@@ -55,7 +49,7 @@ const workwiseDetailWorkers = 3
 const workwiseMaxNewPerRun = 2500
 
 // NewWorkwise builds the adapter over the given client.
-func NewWorkwise(c workwiseHTTP) Source {
+func NewWorkwise(c sitemapBoardHTTP) Source {
 	return workwise{
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(workwiseRequestInterval), 1),
@@ -243,8 +237,8 @@ func workwiseDetail(root *xhtml.Node, p workwisePosting) (Job, bool) {
 	}
 	if ld.BaseSalary != nil && strings.EqualFold(ld.BaseSalary.Currency, "EUR") {
 		v := ld.BaseSalary.Value
-		lo, hi := workwiseAmount(firstNonEmpty(v.MinValue, v.Value)), workwiseAmount(firstNonEmpty(v.MaxValue, v.Value))
-		if period := workwiseSalaryPeriod(v.UnitText); period != "" && (lo != nil || hi != nil) {
+		lo, hi := cutshortAmount(firstNonEmpty(v.MinValue, v.Value)), cutshortAmount(firstNonEmpty(v.MaxValue, v.Value))
+		if period := schemaSalaryPeriod(v.UnitText); period != "" && (lo != nil || hi != nil) {
 			j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod = lo, hi, "EUR", period
 		}
 	}
@@ -256,13 +250,9 @@ func workwiseDetail(root *xhtml.Node, p workwisePosting) (Job, bool) {
 // single full- or part-time value states a schedule, and anything mixed with OTHER/TEMPORARY
 // states none.
 func workwiseEmploymentType(raw json.RawMessage) string {
-	var types []string
-	if err := json.Unmarshal(raw, &types); err != nil {
-		var one string
-		if json.Unmarshal(raw, &one) != nil {
-			return ""
-		}
-		types = []string{one}
+	types, err := oneOrMany[string](raw)
+	if err != nil {
+		return ""
 	}
 	for _, t := range types {
 		if t == "INTERN" {
@@ -295,28 +285,6 @@ func workwiseWorkMode(locationType, description string) string {
 		return "remote"
 	case strings.Contains(description, "<span>Remote möglich</span>"), workwiseHomeOfficeDays.MatchString(description):
 		return "hybrid"
-	}
-	return ""
-}
-
-// workwiseAmount parses a salary figure ("54000.00"), or nil when it is absent or not positive.
-func workwiseAmount(s string) *int {
-	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
-	if err != nil || f <= 0 {
-		return nil
-	}
-	v := int(math.Round(f))
-	return &v
-}
-
-func workwiseSalaryPeriod(unit string) string {
-	switch unit {
-	case "YEAR":
-		return "year"
-	case "MONTH":
-		return "month"
-	case "HOUR":
-		return "hour"
 	}
 	return ""
 }

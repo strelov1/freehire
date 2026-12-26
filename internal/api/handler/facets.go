@@ -32,12 +32,7 @@ const facetCacheTTL = 5 * time.Minute
 // cache: a nil cache, a miss or any cache error falls through to a live count.
 // The key hashes the exact FacetParams. The disjunctive path is not routed here:
 // it is the interactive live-modal path and its per-facet fan-out keys poorly.
-func (h *searchHandlers) cachedFacetCounts(ctx context.Context, p search.FacetParams) (search.FacetResult, error) {
-	return cachedFacetCounts(ctx, h.facets, h.cache, p)
-}
-
-// cachedFacetCounts is the cache-through facet read. It is a function so the ChatGPT
-// app's job_market_stats shares the website's cache slots. A nil cache reads through.
+// It is a function so the ChatGPT app's job_market_stats shares the website's cache slots.
 func cachedFacetCounts(ctx context.Context, f facetCounter, c cache.Cache, p search.FacetParams) (search.FacetResult, error) {
 	key := facetCacheKey(p)
 	if res, ok := cachedFacets(ctx, c, key); ok {
@@ -356,9 +351,9 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 		}
 		res, err = h.facets.DisjunctiveFacetCounts(ctx, q, facetReqs(vals), search.FilterFromValues(vals))
 	} else {
-		res, err = h.cachedFacetCounts(ctx, search.FacetParams{
+		res, err = cachedFacetCounts(ctx, h.facets, h.cache, search.FacetParams{
 			Query:  q,
-			Filter: buildSearchFilter(vals),
+			Filter: search.FilterFromValues(vals),
 			Facets: facetAttributes(only...),
 		})
 	}
@@ -373,7 +368,7 @@ func (h *searchHandlers) JobFacets(ctx context.Context, _ apigen.JobFacetsParams
 		return nil, err
 	}
 	out := &apigen.JobFacetsOK{Data: data}
-	ignored, values := ignoredParams(vals, facetsParams), ignoredJobValues(vals)
+	ignored, values := search.UnknownParams(vals, facetsParams), search.IgnoredValues(vals)
 	if len(ignored) > 0 || len(values) > 0 {
 		out.Meta = apigen.NewOptIgnoredMeta(apigen.IgnoredMeta{
 			IgnoredParams: contractIgnoredParams(ignored), IgnoredValues: contractIgnoredValues(values),

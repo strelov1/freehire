@@ -28,6 +28,7 @@ import (
 	"github.com/strelov1/freehire/internal/identity/userprofile"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/llm"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // failingFitModel stands in for an upstream that is down or times out mid-stage — the
@@ -60,11 +61,8 @@ func TestMatchAnalysisStreamEndpoint(t *testing.T) {
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	var userID, jobID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO users (email) VALUES ('stream@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	var jobID int64
+	userID := testdb.User(t, pool, "stream@example.test")
 	makePro(t, pool, userID) // fit analysis is a paid feature
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, description, company_slug, public_slug, skills, content_hash)

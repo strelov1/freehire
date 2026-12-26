@@ -53,10 +53,7 @@ func TestAuthenticjobsMapsPostingsAndDropsAGonePage(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2 (the gone page yields nothing): %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	s, ok := byID["40049"]
 	if !ok {
 		t.Fatalf("stripe posting missing: %+v", jobs)

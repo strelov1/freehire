@@ -19,29 +19,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/pgerr"
 )
 
-// sessionResponse is the wire shape of one conversation.
-type sessionResponse struct {
-	SearchContext *assistant.SearchContext `json:"search_context,omitempty"`
-	ID            string                   `json:"id"`
-	Preset        string                   `json:"preset"`
-	Label         string                   `json:"label"`
-	CVID          *string                  `json:"cv_id,omitempty"`
-	JobID         *int64                   `json:"job_id,omitempty"`
-}
-
-// sessionView renders a session for the client. The id is a string because the
-// client treats session ids as opaque and a CV stores its bound session id as text.
-func sessionView(s assistant.Session) sessionResponse {
-	return sessionResponse{
-		ID:            s.ID.String(),
-		SearchContext: s.SearchContext,
-		Preset:        s.Preset,
-		Label:         s.Label,
-		CVID:          cvIDString(s.CVID),
-		JobID:         s.JobID,
-	}
-}
-
 // assistantSessionID parses the :id route param. A non-UUID cannot name a session, so it is
 // reported as missing, not as a bad request: "not yours" and "not a session" look the same.
 // cvIDString renders a tailoring session's CV binding for the wire as an opaque string, like
@@ -140,14 +117,14 @@ func (h *assistantHandlers) CreateAssistantSession(ctx context.Context, req apig
 	return &apigen.CreateAssistantSessionCreated{Data: view}, nil
 }
 
-// assistantSessionView is sessionView for the contract's assistant operations.
+// assistantSessionView renders a session for the client. The id is a string because the
+// client treats session ids as opaque and a CV stores its bound session id as text.
 func assistantSessionView(s assistant.Session) (apigen.AssistantSession, error) {
-	v := sessionView(s)
-	out := apigen.AssistantSession{ID: v.ID, Preset: v.Preset, Label: v.Label}
-	optNil(v.CVID, out.CvID.SetTo)
-	optNil(v.JobID, out.JobID.SetTo)
-	if v.SearchContext != nil {
-		raw, err := json.Marshal(v.SearchContext)
+	out := apigen.AssistantSession{ID: s.ID.String(), Preset: s.Preset, Label: s.Label}
+	optNil(cvIDString(s.CVID), out.CvID.SetTo)
+	optNil(s.JobID, out.JobID.SetTo)
+	if s.SearchContext != nil {
+		raw, err := json.Marshal(s.SearchContext)
 		if err != nil {
 			return apigen.AssistantSession{}, err
 		}

@@ -6,17 +6,13 @@
 package handler
 
 import (
-	"bytes"
-	"context"
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/candidate/answerbank"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -38,38 +34,12 @@ func newAnswerBankApp(pool *pgxpool.Pool, iss *auth.Issuer) (*fiber.App, *answer
 
 func answerBankUser(t *testing.T, pool *pgxpool.Pool, iss *auth.Issuer, email string) (int64, string) {
 	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
+	id := testdb.User(t, pool, email)
 	token, err := iss.Issue(id, testTokenVersion)
 	if err != nil {
 		t.Fatalf("issue token: %v", err)
 	}
 	return id, token
-}
-
-func answerBankRequest(t *testing.T, app *fiber.App, method, path, cookie string, body any) *http.Response {
-	t.Helper()
-	var reader io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			t.Fatalf("marshal body: %v", err)
-		}
-		reader = bytes.NewReader(b)
-	}
-	req := httptest.NewRequestWithContext(context.Background(), method, path, reader)
-	req.Header.Set(fiber.HeaderContentType, "application/json")
-	if cookie != "" {
-		req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: cookie})
-	}
-	resp, err := app.Test(req, 10_000)
-	if err != nil {
-		t.Fatalf("request %s %s: %v", method, path, err)
-	}
-	return resp
 }
 
 // Saving an answer, then reading it back, is the whole loop the review screen performs.
@@ -79,14 +49,14 @@ func TestAnswerBank_SavedAnswerIsListedBack(t *testing.T) {
 	app, _ := newAnswerBankApp(pool, iss)
 	_, cookie := answerBankUser(t, pool, iss, "bank@example.test")
 
-	save := answerBankRequest(t, app, fiber.MethodPut, "/api/v1/me/answer-bank", cookie,
+	save := assistantRequest(t, app, fiber.MethodPut, "/api/v1/me/answer-bank", cookie,
 		map[string]string{"question": "Which state do you currently reside in?", "answer": "Santa Catarina"})
 	defer save.Body.Close()
 	if save.StatusCode != fiber.StatusOK {
 		t.Fatalf("save status = %d, want 200", save.StatusCode)
 	}
 
-	list := answerBankRequest(t, app, fiber.MethodGet, "/api/v1/me/answer-bank", cookie, nil)
+	list := assistantRequest(t, app, fiber.MethodGet, "/api/v1/me/answer-bank", cookie, nil)
 	defer list.Body.Close()
 	if list.StatusCode != fiber.StatusOK {
 		t.Fatalf("list status = %d, want 200", list.StatusCode)
@@ -114,14 +84,14 @@ func TestAnswerBank_ARephrasedQuestionUpdatesRatherThanDuplicates(t *testing.T) 
 		{"question": "What is your desired salary?", "answer": "5000 USD per year"},
 		{"question": "Salary expectations", "answer": "6000 USD per year"},
 	} {
-		resp := answerBankRequest(t, app, fiber.MethodPut, "/api/v1/me/answer-bank", cookie, body)
+		resp := assistantRequest(t, app, fiber.MethodPut, "/api/v1/me/answer-bank", cookie, body)
 		resp.Body.Close()
 		if resp.StatusCode != fiber.StatusOK {
 			t.Fatalf("save status = %d, want 200", resp.StatusCode)
 		}
 	}
 
-	list := answerBankRequest(t, app, fiber.MethodGet, "/api/v1/me/answer-bank", cookie, nil)
+	list := assistantRequest(t, app, fiber.MethodGet, "/api/v1/me/answer-bank", cookie, nil)
 	defer list.Body.Close()
 	var out struct {
 		Data []struct {
@@ -146,11 +116,11 @@ func TestAnswerBank_AForeignAnswerIsNotFound(t *testing.T) {
 	_, ownerCookie := answerBankUser(t, pool, iss, "owner@example.test")
 	_, otherCookie := answerBankUser(t, pool, iss, "other@example.test")
 
-	save := answerBankRequest(t, app, fiber.MethodPut, "/api/v1/me/answer-bank", ownerCookie,
+	save := assistantRequest(t, app, fiber.MethodPut, "/api/v1/me/answer-bank", ownerCookie,
 		map[string]string{"question": "Which state?", "answer": "SC"})
 	save.Body.Close()
 
-	list := answerBankRequest(t, app, fiber.MethodGet, "/api/v1/me/answer-bank", ownerCookie, nil)
+	list := assistantRequest(t, app, fiber.MethodGet, "/api/v1/me/answer-bank", ownerCookie, nil)
 	defer list.Body.Close()
 	var out struct {
 		Data []struct {
@@ -159,7 +129,7 @@ func TestAnswerBank_AForeignAnswerIsNotFound(t *testing.T) {
 	}
 	decodeJSON(t, list, &out)
 
-	del := answerBankRequest(t, app, fiber.MethodDelete,
+	del := assistantRequest(t, app, fiber.MethodDelete,
 		"/api/v1/me/answer-bank/"+itoa(out.Data[0].ID), otherCookie, nil)
 	defer del.Body.Close()
 	if del.StatusCode != http.StatusNotFound {

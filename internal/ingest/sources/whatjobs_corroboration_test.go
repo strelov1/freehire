@@ -45,7 +45,7 @@ func TestWhatJobsDropsPostingsThatDoNotCorroborate(t *testing.T) {
 	]}`
 	fake := (&recordingJSON{}).route("page=1", page).route("page=2", `{"data":[]}`)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "rust developer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "rust developer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -73,7 +73,7 @@ func TestWhatJobsCorroboratesCaseInsensitively(t *testing.T) {
 		{"node.js developer", "22"},
 	} {
 		fake := (&recordingJSON{}).route("page=1", page).route("page=2", `{"data":[]}`)
-		jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: tc.keyword})
+		jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: tc.keyword})
 		if err != nil {
 			t.Fatalf("Fetch(%q): %v", tc.keyword, err)
 		}
@@ -92,7 +92,7 @@ func TestWhatJobsCorroboratesCaseInsensitively(t *testing.T) {
 func TestWhatJobsGenericKeywordFiltersNothing(t *testing.T) {
 	fake := (&recordingJSON{}).route("page=1", whatjobsRows(1, 5)).route("page=2", `{"data":[]}`)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "developer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "developer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -120,7 +120,7 @@ func TestWhatJobsStopsWhenAPageStopsCorroborating(t *testing.T) {
 	]}`
 	fake := (&recordingJSON{}).route("page=1", page1).route("page=2", page2).route("page=3", whatjobsRows(90, 50))
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "rust developer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "rust developer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestWhatJobsFullyCorroboratingKeywordCrawlsOn(t *testing.T) {
 		route("page=3", fmt.Sprintf(full, 3)).
 		route("page=4", `{"data":[]}`)
 
-	jobs, err := NewWhatJobs(fake, "7065").Fetch(context.Background(), CompanyEntry{Board: "rust developer"})
+	jobs, err := NewWhatJobsMarket(fake, "7065", "us").Fetch(context.Background(), CompanyEntry{Board: "rust developer"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}

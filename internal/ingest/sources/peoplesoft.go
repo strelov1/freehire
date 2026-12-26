@@ -301,7 +301,7 @@ func peoplesoftFormFields(form *html.Node) url.Values {
 		switch n.Data {
 		case "input":
 			typ := strings.ToLower(Attr(n, "type"))
-			if name == "" || ((typ == "checkbox" || typ == "radio") && !peoplesoftHasAttr(n, "checked")) {
+			if name == "" || ((typ == "checkbox" || typ == "radio") && !hasAttr(n, "checked")) {
 				return true
 			}
 			v.Set(name, Attr(n, "value"))
@@ -313,7 +313,7 @@ func peoplesoftFormFields(form *html.Node) url.Values {
 		case "select":
 			if name != "" {
 				walk(n, func(o *html.Node) bool {
-					if o.Type == html.ElementNode && o.Data == "option" && peoplesoftHasAttr(o, "selected") {
+					if o.Type == html.ElementNode && o.Data == "option" && hasAttr(o, "selected") {
 						v.Set(name, Attr(o, "value"))
 					}
 					return true
@@ -324,15 +324,6 @@ func peoplesoftFormFields(form *html.Node) url.Values {
 		return true
 	})
 	return v
-}
-
-func peoplesoftHasAttr(n *html.Node, key string) bool {
-	for _, a := range n.Attr {
-		if a.Key == key {
-			return true
-		}
-	}
-	return false
 }
 
 var (

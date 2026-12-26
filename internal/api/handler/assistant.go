@@ -129,7 +129,6 @@ type assistantModels struct {
 	Agent *llm.Client
 	// Keys names the caller on the gateway. Nil is ordinary: turns spend on the service credential.
 	Keys      *llmkey.Resolver
-	MaxSteps  int
 	MaxPrompt int
 }
 
@@ -186,7 +185,7 @@ func newAssistantHandlers(
 	}
 	if models.Agent != nil {
 		h.llm = models.Agent
-		h.runner = assistant.NewRunner(models.Agent, h.store, assistant.RunnerConfig{MaxSteps: models.MaxSteps})
+		h.runner = assistant.NewRunner(models.Agent, h.store, assistant.RunnerConfig{})
 	}
 	h.keys = models.Keys
 	h.maxPrompt = models.MaxPrompt

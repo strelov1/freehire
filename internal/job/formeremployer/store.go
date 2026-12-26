@@ -8,21 +8,13 @@ import (
 	"github.com/strelov1/freehire/internal/platform/db"
 )
 
-// queries is the slice of *db.Queries the lookup reads: the caller's own banked employers,
-// the alias registry, and the hiring companies its keys can land on.
-type queries interface {
-	ListPastEmployerNames(ctx context.Context, userID int64) ([]db.ListPastEmployerNamesRow, error)
-	ResolveCompanySlugAliases(ctx context.Context, foldedKeys []string) ([]db.ResolveCompanySlugAliasesRow, error)
-	ListHiringCompaniesByFoldedSlug(ctx context.Context, arg db.ListHiringCompaniesByFoldedSlugParams) ([]db.ListHiringCompaniesByFoldedSlugRow, error)
-}
-
 // Store answers the filter for one signed-in person.
 type Store struct {
-	q queries
+	q *db.Queries
 }
 
-// NewStore wraps the queries the lookup reads. *db.Queries satisfies it.
-func NewStore(q queries) *Store { return &Store{q: q} }
+// NewStore wraps the queries the lookup reads.
+func NewStore(q *db.Queries) *Store { return &Store{q: q} }
 
 // Slugs returns the hiring companies the user has worked at and left, resolved by Resolve's
 // rules. An empty answer is real (nothing banked, or nothing resolves): the caller must

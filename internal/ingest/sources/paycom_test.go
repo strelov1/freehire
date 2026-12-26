@@ -99,10 +99,7 @@ func TestPaycomFetchBootstrapsListsAndMaps(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	v, ok := byID["546849"]
 	if !ok {
 		t.Fatalf("missing job 546849; got %v", byID)

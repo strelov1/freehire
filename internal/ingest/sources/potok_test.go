@@ -3,23 +3,12 @@ package sources
 import (
 	"context"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 )
 
-// potokFixture reads a captured Potok page from testdata.
-func potokFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
 func TestPotokListingReadsEveryPosting(t *testing.T) {
-	fake := (&routedHTTP{}).route("skyengteam.potok.io/open/jobs/", potokFixture(t, "potok_list_skyengteam.html"))
+	fake := (&routedHTTP{}).route("skyengteam.potok.io/open/jobs/", readFixture(t, "testdata/potok_list_skyengteam.html"))
 
 	postings, err := potok{http: fake}.list(context.Background(), CompanyEntry{Board: "skyengteam"})
 	if err != nil {
@@ -44,8 +33,8 @@ func TestPotokListingReadsEveryPosting(t *testing.T) {
 
 func TestPotokFetchHydratesFromDetail(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("/open/jobs/2747", potokFixture(t, "potok_detail_2747.html")).
-		route("skyengteam.potok.io/open/jobs/", potokFixture(t, "potok_list_skyengteam.html"))
+		route("/open/jobs/2747", readFixture(t, "testdata/potok_detail_2747.html")).
+		route("skyengteam.potok.io/open/jobs/", readFixture(t, "testdata/potok_list_skyengteam.html"))
 
 	jobs, err := NewPotok(fake).Fetch(context.Background(), CompanyEntry{Company: "Skyeng", Provider: "potok", Board: "skyengteam"})
 	if err != nil {
@@ -84,8 +73,8 @@ func TestPotokFetchHydratesFromDetail(t *testing.T) {
 
 func TestPotokFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("/open/jobs/2747", potokFixture(t, "potok_detail_2747.html")).
-		route("skyengteam.potok.io/open/jobs/", potokFixture(t, "potok_list_skyengteam.html"))
+		route("/open/jobs/2747", readFixture(t, "testdata/potok_detail_2747.html")).
+		route("skyengteam.potok.io/open/jobs/", readFixture(t, "testdata/potok_list_skyengteam.html"))
 
 	seen := func(id string) bool { return id != "2747" }
 	jobs, err := NewPotok(fake).(HydratingSource).FetchNew(context.Background(),
@@ -119,7 +108,7 @@ func TestPotokFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 }
 
 func TestPotokEmptyTenantIsAnEmptyBoard(t *testing.T) {
-	fake := (&routedHTTP{}).route("/open/jobs/", potokFixture(t, "potok_list_empty.html"))
+	fake := (&routedHTTP{}).route("/open/jobs/", readFixture(t, "testdata/potok_list_empty.html"))
 
 	jobs, err := NewPotok(fake).Fetch(context.Background(), CompanyEntry{Company: "Золотое Яблоко", Board: "zolotoe-yabloko"})
 	if err != nil {

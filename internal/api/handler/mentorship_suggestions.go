@@ -11,7 +11,6 @@ import (
 	"github.com/strelov1/freehire/internal/candidate/resumeextract"
 	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/identity/accounts"
-	"github.com/strelov1/freehire/internal/identity/userprofile"
 )
 
 // mentorSuggestionResume is the one résumé read a suggestion needs: StructureForSeed, the same
@@ -19,12 +18,6 @@ import (
 // identity: ApplyBody only touches the five body fields.
 type mentorSuggestionResume interface {
 	StructureForSeed(ctx context.Context, userID int64) (resumeextract.Structured, bool, error)
-}
-
-// mentorSuggestionUserProfile is the one read a suggestion needs from the user's
-// profile: its specializations.
-type mentorSuggestionUserProfile interface {
-	Get(ctx context.Context, userID int64) (userprofile.Profile, error)
 }
 
 // mentorSuggestionAccount is the one read a suggestion needs from the account: its
@@ -62,7 +55,7 @@ type mentorProfileSuggestions struct {
 // database to test.
 type mentorSuggestionsHandlers struct {
 	resume      mentorSuggestionResume
-	userProfile mentorSuggestionUserProfile
+	userProfile profileReader
 	account     mentorSuggestionAccount
 	experience  mentorSuggestionExperience
 	companies   mentorSuggestionCompanies
@@ -70,7 +63,7 @@ type mentorSuggestionsHandlers struct {
 
 func newMentorSuggestionsHandlers(
 	resume mentorSuggestionResume,
-	userProfile mentorSuggestionUserProfile,
+	userProfile profileReader,
 	account mentorSuggestionAccount,
 	exp mentorSuggestionExperience,
 	companies mentorSuggestionCompanies,

@@ -21,16 +21,14 @@ import (
 	"github.com/strelov1/freehire/internal/application/jobtracking"
 	"github.com/strelov1/freehire/internal/identity/auth"
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestExtensionConnectEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var userID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('ext@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "ext@example.test")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO jobs (source, external_id, url, title, public_slug)
 		 VALUES ('test', 'ext-1', 'http://example.test', 'Go Dev', 'go-dev-acme-t35nijto')`); err != nil {
@@ -252,10 +250,7 @@ func fragmentValues(t *testing.T, location string) url.Values {
 
 func TestExtensionConnectSubmit_SwitchAccountSignsOutAndRestartsSignIn(t *testing.T) {
 	pool := startPostgres(t)
-	var userID int64
-	if err := pool.QueryRow(context.Background(), `INSERT INTO users (email) VALUES ('ext-switch@example.test') RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("seed user: %v", err)
-	}
+	userID := testdb.User(t, pool, "ext-switch@example.test")
 	const extID = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	redirectURI := "https://" + extID + ".chromiumapp.org/"
 

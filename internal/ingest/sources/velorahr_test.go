@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -20,14 +19,6 @@ import (
 // Batta's Mexican openings that show their pay, two of Serunion's (one remote, one in a town
 // with a bilingual name), and two entries of Serunion's MASTER site, which re-lists offers its
 // child sites own.
-func velorahrFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/velorahr/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 // velorahrFake answers a GET by the URL's path from canned bodies, a path with no body as 404,
 // and records every URL it was asked for.
@@ -48,7 +39,7 @@ func (f *velorahrFake) GetJSON(_ context.Context, url string, v any) error {
 
 func newVelorahrFake(t *testing.T, site string, listing string) *velorahrFake {
 	return &velorahrFake{bodies: map[string]string{
-		"/api/public/career-site/" + site:             velorahrFixture(t, "site_158.json"),
+		"/api/public/career-site/" + site:             readFixture(t, "testdata/velorahr/site_158.json"),
 		"/api/public/career-site/" + site + "/offers": listing,
 	}}
 }
@@ -69,16 +60,8 @@ func velorahrFetch(t *testing.T, fake *velorahrFake, board, company string) []Jo
 	return jobs
 }
 
-func velorahrByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestVelorahrListsTheWholeSiteInOneRequest(t *testing.T) {
-	fake := newVelorahrFake(t, "158", velorahrFixture(t, "offers_158.json"))
+	fake := newVelorahrFake(t, "158", readFixture(t, "testdata/velorahr/offers_158.json"))
 	jobs := velorahrFetch(t, fake, "158", "Wetaca")
 	if len(jobs) != 5 {
 		t.Fatalf("got %d jobs, want the listing's 5", len(jobs))
@@ -93,7 +76,7 @@ func TestVelorahrListsTheWholeSiteInOneRequest(t *testing.T) {
 }
 
 func TestVelorahrMapsAnOffer(t *testing.T) {
-	jobs := velorahrByID(velorahrFetch(t, newVelorahrFake(t, "158", velorahrFixture(t, "offers_158.json")), "158", "Wetaca"))
+	jobs := jobsByID(velorahrFetch(t, newVelorahrFake(t, "158", readFixture(t, "testdata/velorahr/offers_158.json")), "158", "Wetaca"))
 	j, ok := jobs["7468"]
 	if !ok {
 		t.Fatalf("offer 7468 missing from %d jobs", len(jobs))
@@ -142,7 +125,7 @@ func TestVelorahrMapsAnOffer(t *testing.T) {
 }
 
 func TestVelorahrRequirementsJoinTheBody(t *testing.T) {
-	jobs := velorahrByID(velorahrFetch(t, newVelorahrFake(t, "158", velorahrFixture(t, "offers_158.json")), "158", "Wetaca"))
+	jobs := jobsByID(velorahrFetch(t, newVelorahrFake(t, "158", readFixture(t, "testdata/velorahr/offers_158.json")), "158", "Wetaca"))
 	j := jobs["14979"]
 	if !strings.Contains(j.Description, "Quiénes somos") || !strings.Contains(j.Description, "Quién eres") {
 		t.Errorf("Description must carry the offer and its requirements: %.200q", j.Description)
@@ -150,8 +133,8 @@ func TestVelorahrRequirementsJoinTheBody(t *testing.T) {
 }
 
 func TestVelorahrShownSalaryAndForeignCountry(t *testing.T) {
-	fake := newVelorahrFake(t, "233", velorahrFixture(t, "offers_233.json"))
-	jobs := velorahrByID(velorahrFetch(t, fake, "233", "Grupo Batta"))
+	fake := newVelorahrFake(t, "233", readFixture(t, "testdata/velorahr/offers_233.json"))
+	jobs := jobsByID(velorahrFetch(t, fake, "233", "Grupo Batta"))
 	j, ok := jobs["15215"]
 	if !ok {
 		t.Fatalf("offer 15215 missing")
@@ -172,7 +155,7 @@ func TestVelorahrShownSalaryAndForeignCountry(t *testing.T) {
 }
 
 func TestVelorahrBilingualTownAndHourlySchedule(t *testing.T) {
-	jobs := velorahrByID(velorahrFetch(t, newVelorahrFake(t, "194", velorahrFixture(t, "offers_194.json")), "194", "Serunion"))
+	jobs := jobsByID(velorahrFetch(t, newVelorahrFake(t, "194", readFixture(t, "testdata/velorahr/offers_194.json")), "194", "Serunion"))
 	p := jobs["14279"]
 	if p.Location != "Pamplona, Navarra, ES" {
 		t.Errorf("Location = %q, want the Spanish half of Pamplona/Iruña", p.Location)
@@ -195,12 +178,12 @@ func TestVelorahrBilingualTownAndHourlySchedule(t *testing.T) {
 // A master site re-lists its child sites' offers, each naming the site that owns it; those are
 // crawled under their own board, so the master yields none of them.
 func TestVelorahrSkipsOffersAnotherSiteOwns(t *testing.T) {
-	jobs := velorahrFetch(t, newVelorahrFake(t, "279", velorahrFixture(t, "offers_279.json")), "279", "Serunion")
+	jobs := velorahrFetch(t, newVelorahrFake(t, "279", readFixture(t, "testdata/velorahr/offers_279.json")), "279", "Serunion")
 	if len(jobs) != 0 {
 		t.Errorf("got %d jobs, want none: every offer belongs to site 194", len(jobs))
 	}
 	// The same offers read on the site they name are kept.
-	if jobs := velorahrFetch(t, newVelorahrFake(t, "194", velorahrFixture(t, "offers_279.json")), "194", "Serunion"); len(jobs) != 2 {
+	if jobs := velorahrFetch(t, newVelorahrFake(t, "194", readFixture(t, "testdata/velorahr/offers_279.json")), "194", "Serunion"); len(jobs) != 2 {
 		t.Errorf("got %d jobs on the owning site, want 2", len(jobs))
 	}
 }
@@ -245,9 +228,9 @@ func TestVelorahrFullWindowFailsTheCrawl(t *testing.T) {
 
 // The posting link is only ever a link, but it must be the platform's own page.
 func TestVelorahrDropsAnOfferLinkingOffThePlatform(t *testing.T) {
-	listing := strings.Replace(velorahrFixture(t, "offers_158.json"),
+	listing := strings.Replace(readFixture(t, "testdata/velorahr/offers_158.json"),
 		`https:\/\/wetaca.career.velorahr.com\/wetaca-158\/offers\/7468`, `https:\/\/evil.example\/offers\/7468`, 1)
-	jobs := velorahrByID(velorahrFetch(t, newVelorahrFake(t, "158", listing), "158", "Wetaca"))
+	jobs := jobsByID(velorahrFetch(t, newVelorahrFake(t, "158", listing), "158", "Wetaca"))
 	if _, ok := jobs["7468"]; ok || len(jobs) != 4 {
 		t.Errorf("got %d jobs (7468 kept: %v), want the other 4", len(jobs), ok)
 	}

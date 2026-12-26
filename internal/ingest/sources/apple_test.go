@@ -127,10 +127,7 @@ func TestAppleFetchPaginatesDedupsAndMaps(t *testing.T) {
 		t.Errorf("detail fetched %d times, want 2 (one per distinct position)", n)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j := byID["200600664"]
 	if j.Title != "Software Engineer, Watch Software" {

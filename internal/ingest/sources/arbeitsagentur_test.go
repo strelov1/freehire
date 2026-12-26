@@ -106,10 +106,7 @@ func TestArbeitsagenturFetchMapsFirstPartyAndDropsExterne(t *testing.T) {
 	if fake.gotHeaders["X-API-Key"] != arbeitsagenturAPIKey {
 		t.Errorf("X-API-Key header = %q", fake.gotHeaders["X-API-Key"])
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j, ok := byID["20177-44320844-717-S"]
 	if !ok {
 		t.Fatalf("first-party posting not mapped; got %d jobs", len(jobs))
@@ -197,10 +194,7 @@ func TestArbeitsagenturScrapesDescription(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("len(jobs) = %d, want 3", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// Plain-text newlines must be rebuilt into paragraph structure, not collapsed into one block.
 	if d := byID["OK-1"].Description; !strings.Contains(d, "remote") || !strings.Contains(d, "Zweiter Absatz") || !strings.Contains(d, "<p>") {
 		t.Errorf("OK-1 description = %q, want both paragraphs with rebuilt <p> structure", d)

@@ -18,6 +18,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/strelov1/freehire/internal/platform/json"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 
 	"github.com/strelov1/freehire/internal/engage/subscription"
 	"github.com/strelov1/freehire/internal/identity/auth"
@@ -28,13 +29,8 @@ func TestSubscriptionsEndToEnd(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 
-	var ownerID, otherID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('subs@example.test') RETURNING id`).Scan(&ownerID); err != nil {
-		t.Fatalf("seed owner: %v", err)
-	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('other-subs@example.test') RETURNING id`).Scan(&otherID); err != nil {
-		t.Fatalf("seed other: %v", err)
-	}
+	ownerID := testdb.User(t, pool, "subs@example.test")
+	otherID := testdb.User(t, pool, "other-subs@example.test")
 	var ownerSS, otherSS int64
 	if err := pool.QueryRow(ctx, `INSERT INTO saved_searches (user_id, name, query) VALUES ($1,'Go','q=go') RETURNING id`, ownerID).Scan(&ownerSS); err != nil {
 		t.Fatalf("seed owner saved search: %v", err)

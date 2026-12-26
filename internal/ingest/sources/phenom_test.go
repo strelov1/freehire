@@ -114,10 +114,7 @@ func TestPhenomFetchListsToTheStatedTotalAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 6 (7 listed, S6 without detail)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j, ok := byID["S0"]
 	if !ok {
 		t.Fatal("posting S0 missing")
@@ -249,10 +246,7 @@ func TestPhenomFetchNewHydratesOnlyUnseenPostings(t *testing.T) {
 	if got := strings.Join(slices.Sorted(slices.Values(fake.detailsAsked())), ","); got != "S1,S3" {
 		t.Errorf("details asked for %q, want only the unseen S1,S3", got)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 4 {
 		t.Fatalf("yielded %d postings, want all 4", len(byID))
 	}

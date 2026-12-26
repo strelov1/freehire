@@ -39,21 +39,15 @@ const (
 // the API tenant is the host's first label (here "ringcentral"). The listing endpoint
 // is POST-only and carries no description, so it pages the postings and fetches each
 // posting's detail (bounded-concurrency) to assemble the description.
-// workdayHTTP is the transport workday needs: a POST-only JSON listing plus JSON detail.
-type workdayHTTP interface {
-	JSONGetter
-	JSONPoster
-}
-
 type workday struct {
-	http workdayHTTP
+	http JSONGetPoster
 	// retryBase is the first backoff delay for a retried request — a field, not a package var,
 	// so tests disable sleeping without touching shared state.
 	retryBase time.Duration
 }
 
 // NewWorkday builds the Workday adapter over the given HTTP client.
-func NewWorkday(c workdayHTTP) Source { return workday{http: c, retryBase: workdayRetryBase} }
+func NewWorkday(c JSONGetPoster) Source { return workday{http: c, retryBase: workdayRetryBase} }
 
 func (workday) Provider() string { return "workday" }
 
@@ -413,9 +407,9 @@ func workdayRetryable(err error) bool {
 	return isRefusedOrTransient(err) && !errors.As(err, &typeErr)
 }
 
-// workdayEmploymentType maps Workday's timeType ("Full time" / "Part time") onto the
-// freehire employment-type vocabulary, returning "" for any other/absent value so the
-// description parser decides instead — structured signal only, never a guess.
+// workdayEmploymentType maps Workday's timeType ("Full time" / "Part time"; Oracle's JobSchedule
+// reads the same) onto the freehire employment-type vocabulary, returning "" for any other/absent
+// value so the description parser decides instead — structured signal only, never a guess.
 func workdayEmploymentType(timeType string) string {
 	switch strings.TrimSpace(strings.ToLower(timeType)) {
 	case "full time":
