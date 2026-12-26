@@ -94,7 +94,6 @@ func Register(app *fiber.App, cfg Config) {
 	// Contributions detect the ATS board from the URL alone (network-free), with a network
 	// fallback (boardresolve) that finds an ATS embedded in a company careers page.
 	contributionSvc := contribution.New(contribution.NewQueriesRepository(queries), boardresolve.New())
-	reportsH := newReportHandlers(queries)
 	ghostReportsH := newGhostReportHandlers(queries)
 	savedSearchH := newSavedSearchHandlers(queries)
 	subscriptionH := newSubscriptionHandlers(queries)
@@ -160,6 +159,7 @@ func Register(app *fiber.App, cfg Config) {
 	billingSvc := billing.New(cfg.Billing, queries)
 	sponsoredH := wireSponsored(cfg.Pool, queries, billingSvc)
 	jobRemovalH := wireJobRemoval(queries, billingSvc)
+	reportsH := newReportHandlers(queries, jobRemovalH.svc)
 	// The store provider reads its own environment: it is enabled and credentialed
 	// independently of Stripe.
 	storeSvc := billing.NewRevenueCat(billing.RevenueCatConfigFromEnv(), queries)

@@ -7,7 +7,7 @@ using TypeSpec.OpenAPI;
 namespace Freehire;
 
 // Job reports: a signed-in person (cookie or API key) flags a problem with a live
-// vacancy, and moderators review them. Resolving may soft-close the reported job.
+// vacancy, and moderators review them. Resolving may close the reported job or remove it for good.
 
 /** The closed reason vocabulary (internal/engage/report validReasons and the CHECK on job_reports). */
 enum JobReportReason {
@@ -55,7 +55,12 @@ model JobReportRequest {
 }
 
 model ResolveJobReportRequest {
+  /** Close the job. Its page stays and links to the source, and a crawl that lists it again reopens it. */
   close_job?: boolean;
+
+  /** Remove a scam for good: no page, no link to the source, and no crawl brings it back. Wins over `close_job`. */
+  remove_job?: boolean;
+
   note?: string;
   notify_reporter?: boolean;
 }
@@ -112,7 +117,7 @@ op createJobReport(/** The job `public_slug`. */ @path slug: string, @body body:
 op listPendingJobReports(): Data<JobReport[]> | Problem;
 
 /** Moderators only. The body is optional. 404 for an unknown id, 409 for one already decided. */
-@summary("Resolve a report, optionally closing the job and telling the reporter.")
+@summary("Resolve a report, optionally taking the job down and telling the reporter.")
 @useAuth(SessionOrKey)
 @extension("x-audience", "moderator")
 @tag("Reports")

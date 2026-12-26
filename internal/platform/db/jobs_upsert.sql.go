@@ -203,8 +203,9 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     -- Reopening is the state trigger's business (migration 0258): it resets the strike count on a
     -- closed-to-open flip, so the two-strike grace survives a reopen. The crawl's observation
     -- (last_seen_at, hydrated_at) is job_activity's and is stamped by ObserveJobActivity.
-    -- A posting removed for good (employer_deleted: a paid removal, internal/engage/jobremoval)
-    -- stays closed whatever the source says: a re-listing must not bring it back.
+    -- A posting removed for good (employer_deleted: a scam or a paid removal,
+    -- internal/engage/jobremoval) stays closed whatever the source says: a re-listing must not
+    -- bring it back.
     closed_at = CASE
         WHEN jobs.closed_reason = 'employer_deleted' THEN jobs.closed_at
         WHEN COALESCE(EXCLUDED.application_deadline, jobs.application_deadline) < (now() AT TIME ZONE 'UTC')::date

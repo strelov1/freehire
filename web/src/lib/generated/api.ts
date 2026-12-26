@@ -6421,7 +6421,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Resolve a report, optionally closing the job and telling the reporter.
+         * Resolve a report, optionally taking the job down and telling the reporter.
          * @description Moderators only. The body is optional. 404 for an unknown id, 409 for one already decided.
          */
         post: operations["resolveJobReport"];
@@ -11102,7 +11102,10 @@ export interface components {
             report_reasons: string[];
         };
         ResolveJobReportRequest: {
+            /** @description Close the job. Its page stays and links to the source, and a crawl that lists it again reopens it. */
             close_job?: boolean;
+            /** @description Remove a scam for good: no page, no link to the source, and no crawl brings it back. Wins over `close_job`. */
+            remove_job?: boolean;
             note?: string;
             notify_reporter?: boolean;
         };

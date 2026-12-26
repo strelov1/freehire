@@ -244,6 +244,10 @@ func TestEveryClosingQueryQueuesTheRemoval(t *testing.T) {
 			_, err := q.CloseJobByID(ctx, jobID)
 			return err
 		}, nil},
+		{"RemoveJob", func(ctx context.Context, q *Queries, jobID int64) error {
+			_, err := q.RemoveJob(ctx, jobID)
+			return err
+		}, nil},
 		{"CloseJobBySourceExternalID", func(ctx context.Context, q *Queries, _ int64) error {
 			_, err := q.CloseJobBySourceExternalID(ctx, CloseJobBySourceExternalIDParams{
 				Source:     "greenhouse",
