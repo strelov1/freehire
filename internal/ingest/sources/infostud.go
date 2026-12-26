@@ -134,9 +134,21 @@ type infostudPosting struct {
 	PrimaryCategory *struct {
 		ID int `json:"id"`
 	} `json:"primaryCategory"`
-	WorkingHours *struct {
-		Name string `json:"nameSr"`
-	} `json:"workingHours"`
+	WorkingHours   infostudNamed `json:"workingHours"`
+	EmploymentType infostudNamed `json:"employmentType"`
+	Shift          string        `json:"shift"`
+	// Education names the lowest and the highest accepted level, in that order.
+	Education []struct {
+		Name string `json:"srName"`
+	} `json:"educationRequirements"`
+	Workplaces []struct {
+		City    string `json:"city"`
+		Address string `json:"address"`
+	} `json:"jobWorkplaceAddresses"`
+}
+
+type infostudNamed struct {
+	Name string `json:"nameSr"`
 }
 
 type infostudPostData struct {
@@ -376,7 +388,7 @@ func infostudDeadline(s string) (time.Time, bool) {
 }
 
 // infostudJob maps a posting page and its search result to a Job. ok is false for one with no
-// title, employer or body — an ad published only as an image carries no text.
+// title, employer or body.
 func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 	j := infostudBaseJob(c)
 	if t := collapseSpace(p.Title); t != "" {
@@ -385,7 +397,12 @@ func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 	if co := collapseSpace(p.Company); co != "" {
 		j.Company = co
 	}
-	body := strings.TrimSpace(infostudDropHidden(p.TextAd))
+	body := infostudDropHidden(p.TextAd)
+	if textFromHTML(sanitizeHTML(body)) == "" {
+		// The ad is a picture. A body of bare markup would keep the posting out of the search
+		// index for good, so it is built from what the page states beside the picture.
+		body = infostudFactsBody(p)
+	}
 	if j.Title == "" || j.Company == "" || body == "" {
 		return Job{}, false
 	}
@@ -400,9 +417,6 @@ func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 		}
 	}
 	j.Description = sanitizeHTML(body)
-	if strings.TrimSpace(j.Description) == "" {
-		return Job{}, false
-	}
 	if place := infostudPlace(p.Location); place != "" {
 		j.Location = place
 	}
@@ -415,7 +429,7 @@ func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 	if p.PrimaryCategory != nil {
 		j.IsTechHint = infostudTechCategory(p.PrimaryCategory.ID)
 	}
-	if p.WorkingHours != nil && strings.EqualFold(collapseSpace(p.WorkingHours.Name), "nepuno radno vreme") {
+	if strings.EqualFold(collapseSpace(p.WorkingHours.Name), "nepuno radno vreme") {
 		j.EmploymentType = "part_time"
 	}
 	// The posting page's own date wins; the card's is the same day when both are present.
@@ -425,6 +439,37 @@ func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 		j.ApplicationDeadline = &t
 	}
 	return j, true
+}
+
+// infostudFactsBody renders what the page states about a posting outside its text, "" when it
+// states nothing.
+func infostudFactsBody(p infostudPosting) string {
+	var education, workplaces []string
+	for _, e := range p.Education {
+		if name := collapseSpace(e.Name); name != "" && !slices.Contains(education, name) {
+			education = append(education, name)
+		}
+	}
+	for _, w := range p.Workplaces {
+		if place := strings.Trim(collapseSpace(w.City)+", "+collapseSpace(w.Address), ", "); place != "" {
+			workplaces = append(workplaces, place)
+		}
+	}
+	var items strings.Builder
+	add := func(label, value string) {
+		if value = collapseSpace(value); value != "" {
+			items.WriteString("<li>" + label + ": " + html.EscapeString(value) + "</li>")
+		}
+	}
+	add("Stručna sprema", strings.Join(education, " - "))
+	add("Vrsta angažovanja", p.EmploymentType.Name)
+	add("Radno vreme", p.WorkingHours.Name)
+	add("Smena", p.Shift)
+	add("Mesto rada", strings.Join(workplaces, "; "))
+	if items.Len() == 0 {
+		return ""
+	}
+	return "<ul>" + items.String() + "</ul>"
 }
 
 // infostudSalary reads the posting's structured salary. The figures are in hundredths of the
