@@ -2,23 +2,15 @@ package sources
 
 import (
 	"context"
+	"maps"
 	"net/http"
-	"os"
+	"slices"
 	"testing"
 	"time"
 )
 
-func friendworkFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
 func TestFriendWorkFetchMapsEveryField(t *testing.T) {
-	fake := (&routedHTTP{}).route("token=c656f1c111eb44075d21d77f57216c72", friendworkFixture(t, "friendwork_itgeo.json"))
+	fake := (&routedHTTP{}).route("token=c656f1c111eb44075d21d77f57216c72", readFixture(t, "testdata/friendwork_itgeo.json"))
 
 	jobs, err := NewFriendWork(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "IT Geo", Provider: "friendwork", Board: "c656f1c111eb44075d21d77f57216c72",
@@ -29,14 +21,11 @@ func TestFriendWorkFetchMapsEveryField(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("len(jobs) = %d, want 3", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["6080"]
 	if !ok {
-		t.Fatalf("posting 6080 missing; got ids %v", keysOf(byID))
+		t.Fatalf("posting 6080 missing; got ids %v", slices.Collect(maps.Keys(byID)))
 	}
 	if j.Title != "Middle backend developer (.NET)" {
 		t.Errorf("Title = %q", j.Title)
@@ -82,7 +71,7 @@ func TestFriendWorkFetchMapsEveryField(t *testing.T) {
 }
 
 func TestFriendWorkRemoteAndUnsetEnums(t *testing.T) {
-	fake := (&routedHTTP{}).route("token=wowvendor", friendworkFixture(t, "friendwork_wowvendor.json"))
+	fake := (&routedHTTP{}).route("token=wowvendor", readFixture(t, "testdata/friendwork_wowvendor.json"))
 
 	jobs, err := NewFriendWork(fake).Fetch(context.Background(), CompanyEntry{Company: "WowVendor", Board: "wowvendor"})
 	if err != nil {
