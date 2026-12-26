@@ -81,10 +81,7 @@ func TestHubstaffTalentFetchMapsCardsAndBodies(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3 (the card without a client is dropped)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	a := byID["seo-writer-aa11"]
 	if a.URL != "https://hubstafftalent.net/jobs/seo-writer-aa11" || a.Title != "SEO Writer" || a.Company != "Acme LLC" ||
 		a.CompanyWebsite != "http://acme.example" || a.Location != "Billings, Montana, United States" ||

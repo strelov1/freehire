@@ -123,10 +123,7 @@ func TestISmartRecruitFetch(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j, ok := byID["14208623"]
 	if !ok {
 		t.Fatalf("posting 14208623 missing; got ids %v", byID)
