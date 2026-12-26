@@ -67,15 +67,13 @@ func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string,
 	// "No" takes both sides known, and no other country of the question on the list: "in the US or
 	// Canada?" on a posting in the US is not a "no" from a candidate who may work in Canada.
 	notListed := len(authorized) > 0 && len(asked) > 0 && !listed && !slices.ContainsFunc(named, onList)
-	// "In the US, Canada or Mexico" takes one of them, "in the US, Canada and Mexico" takes each.
-	between := andWord
-	if !orWord.MatchString(sentence) {
-		between = andOrComma
-	}
-	everywhere := !slices.ContainsFunc(between.Split(sentence, -1), func(part string) bool {
-		// The "Lebanon" of "in Lebanon, Pennsylvania" is not a country of the sentence.
-		countries := slices.DeleteFunc(countriesNamedBy(part), func(country string) bool { return !slices.Contains(named, country) })
-		return len(countries) > 0 && !slices.ContainsFunc(countries, onList)
+	// "In the US, Canada or Mexico" and "in the EU" take one country, "in the US, Canada and Mexico" each.
+	everywhere := !slices.ContainsFunc(andWord.Split(sentence, -1), func(part string) bool {
+		countries := countriesNamedBy(part)
+		if oneOfThem.MatchString(part) {
+			return len(countries) > 0 && !slices.ContainsFunc(countries, onList)
+		}
+		return slices.ContainsFunc(countries, func(country string) bool { return !onList(country) })
 	})
 	needs := statedSponsorship(answers)
 	switch ask {
@@ -98,8 +96,8 @@ func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string,
 }
 
 var (
-	andWord    = regexp.MustCompile(`(?i)\s(?:and|&)\s`)
-	andOrComma = regexp.MustCompile(`(?i)\s(?:and|&)\s|,`)
+	andWord   = regexp.MustCompile(`(?i)\s(?:and|&)\s`)
+	oneOfThem = regexp.MustCompile(`(?i)\bor\b|/|\b(?:EU|European Union)\b`)
 	// Whether an employer has to sponsor them is for the candidate to say. Whether they need a visa or a
 	// permit at all follows from their list of countries too.
 	employerSupport = regexp.MustCompile(`(?i)\b(?:sponsor|support|assist|help|petition|immigration case)`)
