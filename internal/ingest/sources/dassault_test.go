@@ -5,7 +5,6 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -35,15 +34,6 @@ func (f *dassaultFake) GetXML(_ context.Context, u string, v any) error {
 	return xml.Unmarshal([]byte(raw), v)
 }
 
-func dassaultFixture(t *testing.T, name string) string {
-	t.Helper()
-	raw, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
 // dassaultSyntheticPage builds a page of n minimal cards with ids from first, stating total.
 func dassaultSyntheticPage(first, n, total int) string {
 	var b strings.Builder
@@ -66,7 +56,7 @@ func dassaultSyntheticPage(first, n, total int) string {
 // Real answer (the Poland slice of the English career cards, 2026-10-15): two internships,
 // postings with and without an experience level.
 func TestDassaultFetchMapsRealResponse(t *testing.T) {
-	f := &dassaultFake{pages: map[int]string{0: dassaultFixture(t, "dassault_search_poland.xml")}}
+	f := &dassaultFake{pages: map[int]string{0: readFixture(t, "testdata/dassault_search_poland.xml")}}
 	jobs, err := NewDassault(f).Fetch(context.Background(), CompanyEntry{Company: "Dassault Systèmes"})
 	if err != nil {
 		t.Fatal(err)
@@ -74,10 +64,7 @@ func TestDassaultFetchMapsRealResponse(t *testing.T) {
 	if len(jobs) != 5 {
 		t.Fatalf("got %d jobs, want 5", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	intern := byID["550372"]
 	if !strings.HasPrefix(intern.URL, "https://www.3ds.com/careers/jobs/") || !strings.HasSuffix(intern.URL, "-550372") {
@@ -112,7 +99,7 @@ func TestDassaultFetchMapsRealResponse(t *testing.T) {
 }
 
 func TestDassaultFetchRealNetherlands(t *testing.T) {
-	f := &dassaultFake{pages: map[int]string{0: dassaultFixture(t, "dassault_search_netherlands.xml")}}
+	f := &dassaultFake{pages: map[int]string{0: readFixture(t, "testdata/dassault_search_netherlands.xml")}}
 	jobs, err := NewDassault(f).Fetch(context.Background(), CompanyEntry{Company: "Dassault Systèmes"})
 	if err != nil {
 		t.Fatal(err)

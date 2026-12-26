@@ -30,10 +30,7 @@ func diceFixture(t *testing.T, name string) *html.Node {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := html.Parse(strings.NewReader(string(b)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, string(b))
 	return root
 }
 
@@ -394,10 +391,7 @@ func TestDiceHydratesOnlyWhatThePipelineKeeps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 5 {
 		t.Fatalf("yielded %v", byID)
 	}
