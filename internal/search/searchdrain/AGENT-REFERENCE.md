@@ -9,6 +9,7 @@ A change that moves a search document without queuing its job waits for a rebuil
 - enrichment (`cmd/enrich`'s `Complete`) — the `enrichment.*` facets;
 - `cmd/import-collections` — the collection tags;
 - a DUPLICATE's change (joins/leaves a cluster, closes/reopens, geography moves) queues its canonical ROOT — the `jobs_enqueue_duplicate_owner` triggers (migration 0240), since the owner's document carries the closure geography and the cluster counts;
+- a copy that takes over its group when the original closes — `cmd/promote-copies`;
 - a posting re-seen after search withheld it as unseen — `RefreshUnchangedJob`/`TouchJob` (`withheld_if_seen_before`);
 - time alone (a job reaches `jobreality.OldAgeDays`, or its source's unseen window runs out) — `EnqueueSearchAgeCrossings` and `EnqueueSearchUnseenCrossings` (the latter in job_activity chunks), run by `cmd/reindex`'s marker-only mode with its cursor in `marker_pass_cursors`.
 
