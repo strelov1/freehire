@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -14,17 +13,9 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// essFixture reads what the ESS API served on 2026-10-29: listing pages trimmed to a few cards
-// (their totals restated to match), and detail records with the contact block and the
-// employer's street address replaced by placeholders.
-func essFixture(t *testing.T, name string) []byte {
-	t.Helper()
-	b, err := os.ReadFile("testdata/ess/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return b
-}
+// testdata/ess holds what the ESS API served on 2026-10-29: listing pages trimmed to a few cards
+// (their totals restated to match), and detail records with the contact block and the employer's
+// street address replaced by placeholders.
 
 // essFake answers the listing by slice and page, and the detail by id.
 type essFake struct {
@@ -84,17 +75,17 @@ func (f *essFake) GetJSON(_ context.Context, url string, v any) error {
 func newTestESS(t *testing.T) (ess, *essFake) {
 	fake := &essFake{
 		listing: map[string][]byte{
-			essFakeKey("", "", 1):          essFixture(t, "listing_1.json"),
-			essFakeKey("", "", 2):          essFixture(t, "listing_2.json"),
-			essFakeKey(essITField, "", 1):  essFixture(t, "listing_it.json"),
-			essFakeKey("", essPartTime, 1): essFixture(t, "listing_parttime.json"),
+			essFakeKey("", "", 1):          []byte(readFixture(t, "testdata/ess/listing_1.json")),
+			essFakeKey("", "", 2):          []byte(readFixture(t, "testdata/ess/listing_2.json")),
+			essFakeKey(essITField, "", 1):  []byte(readFixture(t, "testdata/ess/listing_it.json")),
+			essFakeKey("", essPartTime, 1): []byte(readFixture(t, "testdata/ess/listing_parttime.json")),
 		},
 		listErr: map[string]error{},
 		details: map[string][]byte{
-			"3475977": essFixture(t, "detail_3475977.json"),
-			"3497653": essFixture(t, "detail_3497653.json"),
-			"3488829": essFixture(t, "detail_3488829.json"),
-			"3499064": essFixture(t, "detail_3499064.json"),
+			"3475977": []byte(readFixture(t, "testdata/ess/detail_3475977.json")),
+			"3497653": []byte(readFixture(t, "testdata/ess/detail_3497653.json")),
+			"3488829": []byte(readFixture(t, "testdata/ess/detail_3488829.json")),
+			"3499064": []byte(readFixture(t, "testdata/ess/detail_3499064.json")),
 		},
 		detErr: map[string]error{},
 	}
@@ -112,7 +103,7 @@ func TestESSHydratesUnseenVacancies(t *testing.T) {
 	if len(jobs) != 4 {
 		t.Fatalf("got %d jobs, want 4 (page 2 repeats a page-1 card): %+v", len(jobs), jobs)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 
 	nurse := got["3475977"]
 	if nurse.Title != "SREDNJA MEDICINSKA SESTRA I" {
@@ -174,7 +165,7 @@ func TestESSRefreshesSeenVacancies(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNewGated: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if !got["3475977"].SeenRefresh || got["3475977"].Description != "" {
 		t.Errorf("a stored vacancy must be refreshed by identity: %+v", got["3475977"])
 	}
@@ -199,7 +190,7 @@ func TestESSCoveredEmployerSkipsDetail(t *testing.T) {
 	if len(asked) != 4 {
 		t.Errorf("Covered asked about %v, want every listed employer", asked)
 	}
-	if j := byExternalID(jobs)["3475977"]; j.Description != "" || j.Company != "Dom na Krasu" {
+	if j := jobsByID(jobs)["3475977"]; j.Description != "" || j.Company != "Dom na Krasu" {
 		t.Errorf("covered vacancy = %+v, want body-less with its employer", j)
 	}
 	for _, id := range fake.detCalls {
@@ -211,13 +202,13 @@ func TestESSCoveredEmployerSkipsDetail(t *testing.T) {
 
 func TestESSGoneAndFailedDetails(t *testing.T) {
 	s, fake := newTestESS(t)
-	fake.details["3475977"] = essFixture(t, "detail_gone.json")
+	fake.details["3475977"] = []byte(readFixture(t, "testdata/ess/detail_gone.json"))
 	fake.detErr["3497653"] = errors.New("unexpected status 503")
 	jobs, err := s.FetchNew(context.Background(), CompanyEntry{Provider: "ess"}, func(string) bool { return false })
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if _, ok := got["3475977"]; ok {
 		t.Error("a vacancy the API no longer holds must not be yielded")
 	}

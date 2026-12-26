@@ -91,7 +91,7 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// by a careersection GET's session cookie; a CSRF-protected listing POST authorized by
 	// a plain GET's csrftoken cookie) rather than the shared jar-less client — see
 	// cookieSessionSource.
-	registry["taleo"] = cookieSessionSource[taleoHTTP](c, NewTaleo)
+	registry["taleo"] = cookieSessionSource[TextHeaderPoster](c, NewTaleo)
 	// dayforce needs the same: its listing POST is authorized by a double-submit CSRF pair,
 	// so the token a bootstrap GET mints must ride back as BOTH a header and the cookie the
 	// jar-less shared client would drop.
@@ -105,7 +105,7 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	registry["brassring"] = cookieSessionSource[brassringHTTP](c, NewBrassring)
 	// Lesta's listing answers with a 307 to itself that sets a session cookie; without a jar
 	// the redirect loops until the client gives up.
-	registry["lesta"] = cookieSessionSource[lestaHTTP](c, NewLesta)
+	registry["lesta"] = cookieSessionSource[HTMLJSONGetter](c, NewLesta)
 	aijobsMaxNewPerRun := aijobsMaxNewPerRunFromEnv()
 	registry["aijobs"] = cookieSessionSource[aijobsHTTP](c, func(h aijobsHTTP) Source {
 		return NewAijobs(h, aijobsMaxNewPerRun)
@@ -277,7 +277,7 @@ func registerSpecialTransports(registry map[string]Source, c HTTPClient) {
 	// HZZ: the Croatian Employment Service's job exchange, enumerated from its county RSS feeds,
 	// each new vacancy's employer and body read from its print page. The site answers nothing
 	// without the session cookie its first response sets, hence the cookie client. See hzz.go.
-	registry["hzz"] = cookieSessionSource[hzzGetter](c, NewHZZ)
+	registry["hzz"] = cookieSessionSource[sitemapBoardHTTP](c, NewHZZ)
 	// posao.hr: a Croatian general job board, walked through its county pages, each new
 	// posting's body read from its page; the employment-service vacancies it republishes are
 	// HZZ's own and skipped. The display language lives in the session, hence the cookie

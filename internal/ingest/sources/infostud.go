@@ -76,9 +76,6 @@ func (infostud) Aggregator() {}
 // reaches the postings of an employer that left the listing entirely (freehire#4412).
 func (infostud) FullCatalog() {}
 
-// One country's market (see nationalMarket).
-func (infostud) marketCountries(CompanyEntry) []string { return []string{"rs"} }
-
 // infostudCard is one search result: what the gate and the job need before the body is bought.
 type infostudCard struct {
 	ID              int64  `json:"id"`
