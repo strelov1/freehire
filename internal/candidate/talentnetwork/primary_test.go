@@ -1,6 +1,7 @@
 package talentnetwork
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
@@ -54,6 +55,21 @@ func TestPrimaryTitle_TwoConcurrentCurrentRolesPickTheLaterStart(t *testing.T) {
 	}}
 	if got := PrimaryTitle(s); got != "Backend Engineer" {
 		t.Errorf("PrimaryTitle = %q, want the more recently started current role", got)
+	}
+}
+
+func TestRecentTitles_LatestFirstWithoutUntitledRoles(t *testing.T) {
+	s := resumeextract.Structured{Experience: []resumeextract.Experience{
+		{Title: "Bank Teller", Start: date(2008, 1), End: date(2012, 5)},
+		{Title: "Head of Payments", Start: date(2019, 2), End: date(2023, 8)},
+		{Company: "Untitled", Start: date(2023, 9), Current: true},
+		{Title: "VP Digital Banking", Start: date(2023, 9), Current: true},
+	}}
+	if got, want := RecentTitles(s, 2), []string{"VP Digital Banking", "Head of Payments"}; !slices.Equal(got, want) {
+		t.Errorf("RecentTitles(2) = %q, want %q", got, want)
+	}
+	if got, want := RecentTitles(s, 10), []string{"VP Digital Banking", "Head of Payments", "Bank Teller"}; !slices.Equal(got, want) {
+		t.Errorf("RecentTitles(10) = %q, want %q", got, want)
 	}
 }
 
