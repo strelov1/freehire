@@ -17,11 +17,12 @@ export function handleSaved() {
 
 // The upload answers before its background parse has run, and the summary, education and
 // experience that parse writes land seconds later — read by the cards on these pages and
-// by the tabs' completeness dots. So follow the parse, then re-read what it fed.
+// by the tabs' completeness dots. So follow the parse, then re-read what it fed. The parse
+// can also name the role of a blank profile, which the profile alert has to follow.
 export async function handleCvUploaded() {
   resumeStore.noteUpload();
   if (await resumeStore.waitForParse()) {
-    void profileStore.refresh();
+    void profileStore.refresh().then(handleSaved);
     void experienceBankStore.refresh();
   }
 }

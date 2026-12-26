@@ -88,7 +88,11 @@
 
       if (addedSkills > 0 || addedSpecs > 0) {
         onSaved?.();
-        resumeNote = format(s.added, { skills: String(addedSkills), roles: String(addedSpecs) });
+        // The parse still running can name the role from the job titles, so a zero would soon be wrong.
+        resumeNote = format(addedSpecs > 0 ? s.added : s.addedSkills, {
+          skills: String(addedSkills),
+          roles: String(addedSpecs),
+        });
         if (addedSkills > 0) resumeNote += ' ' + s.seeSkills;
       } else if (cappedSpecs > 0) resumeNote = format(s.limitReached, { max: String(MAX_SPECIALIZATIONS) });
       else if (cv.skills.length === 0 && cv.categories.length === 0) resumeNote = s.noSkills;
