@@ -83,12 +83,16 @@
   }
 
   /** What a list does with a value clicked in it. A click in the reach is an answer to it, also
-   *  when it leaves it empty. */
+   *  when it leaves it empty, unless another tab has hidden that question. */
   function toggleIn(list: 'remoteRegions' | 'remoteCountries' | 'relocRegions' | 'relocCountries' | 'relocCities') {
     const inReach = list === 'remoteRegions' || list === 'remoteCountries';
     return (value: string) => {
       const on = !form[list].includes(value);
-      change((f) => ({ ...f, [list]: withValue(f[list], value, on), reachAsked: f.reachAsked || inReach }));
+      change((f) => ({
+        ...f,
+        [list]: withValue(f[list], value, on),
+        reachAsked: f.reachAsked || (inReach && asksReach(f.workModes)),
+      }));
     };
   }
 

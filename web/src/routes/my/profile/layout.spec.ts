@@ -8,7 +8,7 @@ import ProfileLayout from './+layout.svelte';
 // layout must not open its gate until then.
 
 const { profileStore, resumeStore, screeningStore, auth } = vi.hoisted(() => ({
-  auth: { user: { id: 1, tier: 'free' } as { id: number; tier?: string } | null, reread: () => {} },
+  auth: { user: { tier: 'free' } as { tier?: string } | null, reread: () => {} },
   profileStore: {
     loaded: true,
     profile: { skills: [] } as unknown,
@@ -60,7 +60,7 @@ function createProfile() {
 }
 
 beforeEach(() => {
-  auth.user = { id: 1, tier: 'free' };
+  auth.user = { tier: 'free' };
   profileStore.loaded = true;
   profileStore.profile = { skills: [] };
   profileStore.createIfMissing.mockReset().mockImplementation(async () => createProfile());
@@ -131,20 +131,16 @@ describe('profile layout gate', () => {
     expect(screen.getByText("Couldn't load your profile.")).toBeTruthy();
   });
 
-  it('keeps the open section when the session is read again, and opens it anew for another account', async () => {
+  it('keeps the open section, and what its editors hold, when the session is read again', async () => {
     resumeStore.loaded = true;
     resumeStore.ensureLoaded.mockResolvedValue(undefined);
     render(ProfileLayout, { props: { children } });
     await settle();
     const section = screen.getByText('section content');
-    const signedInAs = async (id: number) => {
-      auth.user = { id, tier: 'free' };
-      auth.reread();
-      await settle();
-      return screen.getByText('section content');
-    };
-    expect(await signedInAs(1)).toBe(section);
-    expect(await signedInAs(2)).not.toBe(section);
+    auth.user = { tier: 'free' };
+    auth.reread();
+    await settle();
+    expect(screen.getByText('section content')).toBe(section);
   });
 });
 
@@ -226,7 +222,7 @@ describe('profile layout plan badge', () => {
   });
 
   it('shows the real paid tier and links it to the account plan', async () => {
-    auth.user = { id: 1, tier: 'ultra' };
+    auth.user = { tier: 'ultra' };
     await open();
     const link = screen.getByRole('link', { name: /ultra plan/i });
     expect(link.getAttribute('href')).toBe('/my/plan');
@@ -237,7 +233,7 @@ describe('profile layout plan badge', () => {
     auth.user = null;
     await open();
     expect(screen.queryByRole('link', { name: /plan/i })).toBeNull();
-    auth.user = { id: 1 };
+    auth.user = {};
     await open();
     expect(screen.queryByRole('link', { name: /plan/i })).toBeNull();
   });

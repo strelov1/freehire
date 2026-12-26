@@ -262,6 +262,18 @@ describe('an answer that the formats hide', () => {
       expect(stored()?.remote).toEqual({ countries: ['pt'] });
     },
   );
+
+  it('is not "anywhere" either when its last place is taken out after another tab hid it', async () => {
+    const { elsewhere, pick, stored } = card({
+      ...onsite,
+      work_modes: ['onsite', 'remote'],
+      remote: { regions: ['eu'] },
+    });
+    elsewhere({ location_preferences: onsite });
+    await pick('Europe');
+    await pick('On-site');
+    expect(stored()?.remote).toEqual({ countries: ['pt'] });
+  });
 });
 
 describe('a place typed in full, with another one shown before its search answers', () => {

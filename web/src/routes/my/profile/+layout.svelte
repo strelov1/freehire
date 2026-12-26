@@ -7,7 +7,7 @@
   import { resolve } from '$app/paths';
   import { TabStrip, tabStripId } from '#lib/ui/index.js';
   import { activeRouteTab } from '#lib/routeTabs.js';
-  import { currentUser } from '#lib/auth.svelte.js';
+  import { currentUser, isAuthenticated } from '#lib/auth.svelte.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
   import { profileCompleteness } from '#lib/profileCompleteness.svelte.js';
@@ -114,14 +114,14 @@
     if (document.visibilityState === 'visible' && status === 'ready') void reread();
   }
 
-  // (Re)load once the session resolves to an account — and only then: a load goes back to the
-  // spinner and unmounts the editors with whatever they hold. The session is read again while
-  // they are open (saving the timezone here does it), which replaces `page.data` and not the
-  // account. And `load` reads every store's `loaded` flag on its way in, so it is not tracked:
+  // (Re)load once the session resolves — and only then: a load goes back to the spinner and
+  // unmounts the editors with whatever they hold. The session is read again while they are open
+  // (saving the timezone here does it), which changes `page.data` and not whether someone is
+  // signed in. And `load` reads every store's `loaded` flag on its way in, so it is not tracked:
   // that would re-run it each time a load finished.
-  const account = $derived(currentUser()?.id);
+  const signedIn = $derived(isAuthenticated());
   $effect(() => {
-    if (account !== undefined) void untrack(() => load());
+    if (signedIn) void untrack(() => load());
   });
 
   // Honour the URL's anchor once the gate opens. The browser and the router both resolve a

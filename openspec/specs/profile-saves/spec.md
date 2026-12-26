@@ -72,8 +72,7 @@ gap.
 
 While a change is not saved, the card SHALL go on showing it. Retry SHALL save that change, and
 SHALL NOT undo what was saved elsewhere since. What the card shows SHALL be what is stored after
-the next save, even if the failed one had been stored and only its answer was lost. The change
-SHALL be dropped once the page shows another account.
+the next save, even if the failed one had been stored and only its answer was lost.
 
 #### Scenario: The save fails
 
