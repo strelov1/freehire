@@ -18,7 +18,7 @@ describe('captureFirstTouch', () => {
         href: 'https://freehire.me/jobs?utm_source=linkedin&utm_medium=social&token=secret',
         referrer: 'https://www.linkedin.com/feed/?x=1',
       },
-      store,
+      () => store,
       'freehire.me',
       never,
     );
@@ -33,10 +33,10 @@ describe('captureFirstTouch', () => {
 
   it('is first-touch: the OAuth redirect back does not overwrite it', () => {
     const store = memory();
-    captureFirstTouch({ href: 'https://freehire.me/?utm_source=ph', referrer: '' }, store, 'freehire.me', never);
+    captureFirstTouch({ href: 'https://freehire.me/?utm_source=ph', referrer: '' }, () => store, 'freehire.me', never);
     captureFirstTouch(
       { href: 'https://freehire.me/auth/callback', referrer: 'https://accounts.google.com/' },
-      store,
+      () => store,
       'freehire.me',
       (r) => new URL(r).hostname === 'accounts.google.com',
     );
@@ -45,12 +45,12 @@ describe('captureFirstTouch', () => {
 
   it('ignores the site itself and handoff hosts as a source', () => {
     const a = memory();
-    captureFirstTouch({ href: 'https://freehire.me/', referrer: 'https://freehire.me/jobs' }, a, 'freehire.me', never);
+    captureFirstTouch({ href: 'https://freehire.me/', referrer: 'https://freehire.me/jobs' }, () => a, 'freehire.me', never);
     expect(readFirstTouch(a).referrer_host).toBeUndefined();
     const b = memory();
     captureFirstTouch(
       { href: 'https://freehire.me/', referrer: 'https://accounts.google.com/' },
-      b,
+      () => b,
       'freehire.me',
       () => true,
     );
@@ -67,9 +67,19 @@ describe('captureFirstTouch', () => {
       },
     };
     expect(() =>
-      captureFirstTouch({ href: 'https://freehire.me/', referrer: '' }, broken, 'freehire.me', never),
+      captureFirstTouch({ href: 'https://freehire.me/', referrer: '' }, () => broken, 'freehire.me', never),
     ).not.toThrow();
     expect(readFirstTouch(broken)).toEqual({});
+  });
+
+  it('survives a browser where merely reaching the storage throws', () => {
+    // Storage blocked: reading `window.sessionStorage` itself raises a SecurityError.
+    const blocked = () => {
+      throw new DOMException('Access is denied for this document.', 'SecurityError');
+    };
+    expect(() =>
+      captureFirstTouch({ href: 'https://freehire.me/jobs', referrer: '' }, blocked, 'freehire.me', never),
+    ).not.toThrow();
   });
 });
 

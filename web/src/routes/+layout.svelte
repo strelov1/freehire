@@ -135,7 +135,7 @@
     // from. Independent of analytics consent: it records the visit, not the visitor.
     captureFirstTouch(
       { href: location.href, referrer: document.referrer },
-      sessionStorage,
+      () => sessionStorage,
       location.hostname,
       isHandoffReferrer,
     );
