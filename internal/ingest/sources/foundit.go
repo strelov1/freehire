@@ -5,13 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/flexjson"
@@ -236,40 +234,12 @@ func (s foundit) FetchNew(ctx context.Context, _ CompanyEntry, seen func(externa
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	var unseen []founditPosting
-	deferred := 0
-	for _, p := range postings {
-		if seen(p.externalID()) {
-			// The slug names no separate title or employer; the pipeline refreshes by identity.
-			jobs = append(jobs, Job{ExternalID: p.externalID(), URL: p.url, SeenRefresh: true})
-			continue
-		}
-		if len(unseen) >= s.maxNewPerRun {
-			deferred++
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	var answered atomic.Int64
-	read := fetchDetails(unseen, founditDetailWorkers, func(p founditPosting) (Job, bool) {
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("%s: posting %d failed; deferring: %v", s.site.provider, p.id, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone.
-	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("%s: requested %d posting pages and none answered", s.site.provider, len(unseen))
-	}
-	if deferred > 0 {
-		log.Printf("%s: %d new postings past this run's bound of %d, deferred to later runs", s.site.provider, deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	// The slug names no separate title or employer; the pipeline refreshes by identity.
+	return hydrateNew(ctx, hydration{Provider: s.site.provider, Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Workers: founditDetailWorkers}, postings, seen, DetailGate{}, nil,
+		func(p founditPosting) Job { return Job{ExternalID: p.externalID(), URL: p.url} },
+		func(p founditPosting) any { return p.id },
+		s.detail)
 }
 
 // list reads every posting sitemap the index names and returns their postings, newest id first.

@@ -3,9 +3,7 @@ package sources
 import (
 	"context"
 	"fmt"
-	"log"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -98,8 +96,7 @@ func (s secrettelaviv) FetchNew(ctx context.Context, _ CompanyEntry, seen func(e
 		return nil, nil
 	}
 	type item struct{ id, loc, company string }
-	var jobs []Job
-	var unseen []item
+	var items []item
 	listed := map[string]bool{}
 	for _, it := range feed.Channel.Items {
 		loc := strings.TrimSpace(it.Link)
@@ -108,31 +105,14 @@ func (s secrettelaviv) FetchNew(ctx context.Context, _ CompanyEntry, seen func(e
 			continue
 		}
 		listed[id] = true
-		if seen(id) {
-			jobs = append(jobs, Job{ExternalID: id, URL: loc, SeenRefresh: true})
-			continue
-		}
-		unseen = append(unseen, item{id, loc, strings.TrimSpace(it.Company)})
+		items = append(items, item{id, loc, strings.TrimSpace(it.Company)})
 	}
-	if len(listed) == 0 {
+	if len(items) == 0 {
 		return nil, fmt.Errorf("secrettelaviv: %d feed items and none links to a posting", len(feed.Channel.Items))
 	}
-	if deferred := len(unseen) - s.maxNew; deferred > 0 {
-		log.Printf("secrettelaviv: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNew)
-		unseen = unseen[:s.maxNew]
-	}
-	var answered atomic.Int64
-	read := fetchDetails(unseen, sitemapBoardDetailWorkers, func(it item) (Job, bool) {
-		job, ok, err := s.detail(ctx, it.loc)
-		if err != nil {
-			log.Printf("secrettelaviv: posting %s failed; deferring: %v", it.loc, err)
-			return unreadableDetail(it.id, it.loc, it.company), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	if len(unseen) > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("secrettelaviv: requested %d posting pages and none answered", len(unseen))
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "secrettelaviv", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNew, Workers: sitemapBoardDetailWorkers, MarkUnreadable: true}, items, seen, DetailGate{}, nil,
+		func(it item) Job { return Job{ExternalID: it.id, URL: it.loc, Company: it.company} },
+		func(it item) any { return it.loc },
+		func(ctx context.Context, it item) (Job, bool, error) { return s.detail(ctx, it.loc) })
 }
