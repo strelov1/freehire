@@ -3,24 +3,15 @@ package sources
 import (
 	"context"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 )
 
-// cvwarehouseFixture reads a page captured from jobpage.cvwarehouse.com (2026-10-27), trimmed to
-// a few vacancies with scripts and styles removed: kcsit.html is a flat site (KCS IT, Portugal)
-// whose page also carries a hidden detail block for an unlisted vacancy (401708); sectioned_* are
-// the home page of a sectioned site (De Zilveren Zwaan, Belgium) and its two sections, one empty;
-// not_available.html is the platform's answer to an unknown companyGuid.
-func cvwarehouseFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/cvwarehouse/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
+// testdata/cvwarehouse holds pages captured from jobpage.cvwarehouse.com (2026-10-27), trimmed
+// to a few vacancies with scripts and styles removed: kcsit.html is a flat site (KCS IT,
+// Portugal) whose page also carries a hidden detail block for an unlisted vacancy (401708);
+// sectioned_* are the home page of a sectioned site (De Zilveren Zwaan, Belgium) and its two
+// sections, one empty; not_available.html is the platform's answer to an unknown companyGuid.
 
 const (
 	cvwKCS       = "488b6259-1e95-443a-aefc-c526c05b2d9a"
@@ -28,7 +19,7 @@ const (
 )
 
 func TestCVWarehouseFlatSite(t *testing.T) {
-	fake := (&routedHTTP{}).route("companyGuid="+cvwKCS, cvwarehouseFixture(t, "kcsit.html"))
+	fake := (&routedHTTP{}).route("companyGuid="+cvwKCS, readFixture(t, "testdata/cvwarehouse/kcsit.html"))
 	jobs, err := NewCVWarehouse(fake).Fetch(context.Background(),
 		CompanyEntry{Provider: "cvwarehouse", Board: strings.ToUpper(cvwKCS)})
 	if err != nil {
@@ -60,9 +51,9 @@ func TestCVWarehouseFlatSite(t *testing.T) {
 
 func TestCVWarehouseSectionedSite(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("section=05c750e4-b056-5260-0d56-9913992e40a0", cvwarehouseFixture(t, "sectioned_05c750e4-b056-5260-0d56-9913992e40a0.html")).
-		route("section=dcdb0dba-31c2-cc14-9b97-6b07a0f0f5c8", cvwarehouseFixture(t, "sectioned_dcdb0dba-31c2-cc14-9b97-6b07a0f0f5c8.html")).
-		route("companyGuid="+cvwSectioned, cvwarehouseFixture(t, "sectioned_home.html"))
+		route("section=05c750e4-b056-5260-0d56-9913992e40a0", readFixture(t, "testdata/cvwarehouse/sectioned_05c750e4-b056-5260-0d56-9913992e40a0.html")).
+		route("section=dcdb0dba-31c2-cc14-9b97-6b07a0f0f5c8", readFixture(t, "testdata/cvwarehouse/sectioned_dcdb0dba-31c2-cc14-9b97-6b07a0f0f5c8.html")).
+		route("companyGuid="+cvwSectioned, readFixture(t, "testdata/cvwarehouse/sectioned_home.html"))
 	jobs, err := NewCVWarehouse(fake).Fetch(context.Background(),
 		CompanyEntry{Provider: "cvwarehouse", Board: cvwSectioned, Company: "De Zilveren Zwaan"})
 	if err != nil {
@@ -80,7 +71,7 @@ func TestCVWarehouseSectionedSite(t *testing.T) {
 }
 
 func TestCVWarehouseFailures(t *testing.T) {
-	bad := (&routedHTTP{}).route("jobpage.cvwarehouse.com", cvwarehouseFixture(t, "not_available.html"))
+	bad := (&routedHTTP{}).route("jobpage.cvwarehouse.com", readFixture(t, "testdata/cvwarehouse/not_available.html"))
 	if _, err := NewCVWarehouse(bad).Fetch(context.Background(),
 		CompanyEntry{Provider: "cvwarehouse", Board: "00000000-1111-2222-3333-444444444444"}); err == nil {
 		t.Error("the platform's not-available page must fail, not read as an empty site")
@@ -91,7 +82,7 @@ func TestCVWarehouseFailures(t *testing.T) {
 	}
 	sectionDown := (&routedHTTP{}).
 		routeErr("section=05c750e4", &StatusError{Method: http.MethodGet, Code: http.StatusBadGateway}).
-		route("companyGuid="+cvwSectioned, cvwarehouseFixture(t, "sectioned_home.html"))
+		route("companyGuid="+cvwSectioned, readFixture(t, "testdata/cvwarehouse/sectioned_home.html"))
 	if _, err := NewCVWarehouse(sectionDown).Fetch(context.Background(),
 		CompanyEntry{Provider: "cvwarehouse", Board: cvwSectioned}); err == nil {
 		t.Error("a section that fails must fail the board: the read must be complete")

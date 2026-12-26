@@ -32,10 +32,7 @@ func newFeishuJobsFake(t *testing.T) *feishuJobsFake {
 
 func newFeishuJobsTenantFake(t *testing.T, host, tenant string) *feishuJobsFake {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/feishujobs/" + tenant + "_rd.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/feishujobs/"+tenant+"_rd.json"))
 	var body struct {
 		Data struct {
 			Posts []map[string]any `json:"job_post_list"`
@@ -177,10 +174,7 @@ func TestFeishuJobsFetchACustomerTenant(t *testing.T) {
 	if q := f.asked[0]; len(q.Categories) != 1 || q.Categories[0] != "6791702736615426317" {
 		t.Errorf("not scoped to R&D: %+v", q)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	be := byID["7641124619067410697"]
 	if be.Category != "backend" || be.URL != "https://vrfi1sk8a0.jobs.feishu.cn/index/position/7641124619067410697/detail" ||
 		be.Location != "Beijing; Shanghai" || len(be.Countries) != 1 || be.Countries[0] != "cn" {

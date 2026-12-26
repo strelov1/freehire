@@ -87,10 +87,7 @@ func TestGemFetchListsThenFetchesDetailAndMaps(t *testing.T) {
 		t.Fatalf("got %d jobs, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	x1 := byID["X1"]
 	if x1.Title != "Backend Engineer" {

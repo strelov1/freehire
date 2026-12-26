@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -80,31 +79,16 @@ func (f *herkeyFake) detailCalls() []string {
 
 func herkeyFixtures(t *testing.T) *herkeyFake {
 	t.Helper()
-	read := func(name string) string {
-		raw, err := os.ReadFile("testdata/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(raw)
-	}
 	f := &herkeyFake{
 		session: `{"status_code":200,"success":true,"body":{"session_id":"test-session"}}`,
-		pages:   map[string]string{"1": read("herkey_list_page1.json"), "2": read("herkey_list_page2.json")},
+		pages:   map[string]string{"1": readFixture(t, "testdata/herkey_list_page1.json"), "2": readFixture(t, "testdata/herkey_list_page2.json")},
 		details: map[string]string{},
 		fail:    map[string]error{},
 	}
 	for _, id := range []string{"194415", "193866", "194409", "194271", "179885"} {
-		f.details[id] = read("herkey_detail_" + id + ".json")
+		f.details[id] = readFixture(t, "testdata/herkey_detail_"+id+".json")
 	}
 	return f
-}
-
-func herkeyByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
 }
 
 func TestHerKeyFetchMapsTheRealFixtures(t *testing.T) {
@@ -117,7 +101,7 @@ func TestHerKeyFetchMapsTheRealFixtures(t *testing.T) {
 	if got := f.headers[fmt.Sprintf(herkeyListURL, 1, herkeyPageSize)]["Authorization"]; got != "Token test-session" {
 		t.Errorf("listing Authorization = %q, want the minted session", got)
 	}
-	got := herkeyByID(jobs)
+	got := jobsByID(jobs)
 	// 179885 is still in the index, but its posting resource reports it inactive (a JobsPikr
 	// copy past its expiry), so it is gone.
 	if len(jobs) != 4 {
@@ -184,7 +168,7 @@ func TestHerKeySeenPostingsCostNoDetail(t *testing.T) {
 	if calls := f.detailCalls(); !slices.Equal(calls, []string{"179885", "194271", "194409"}) {
 		t.Errorf("detail calls = %v, want only the unseen postings", calls)
 	}
-	got := herkeyByID(jobs)
+	got := jobsByID(jobs)
 	if j := got["194415"]; !j.SeenRefresh || j.Description != "" || j.Company != "IT Exchange" {
 		t.Errorf("seen 194415 = %+v, want a body-less SeenRefresh", j)
 	}
@@ -204,7 +188,7 @@ func TestHerKeyGatedPostingsCostNoDetail(t *testing.T) {
 	if calls := f.detailCalls(); !slices.Equal(calls, []string{"179885", "194271", "194415"}) {
 		t.Errorf("detail calls = %v, want none for the covered postings", calls)
 	}
-	got := herkeyByID(jobs)
+	got := jobsByID(jobs)
 	for _, id := range []string{"193866", "194409"} {
 		if j, ok := got[id]; !ok || j.Description != "" {
 			t.Errorf("gated %s = %+v (present %v), want yielded body-less for the pipeline to count", id, j, ok)
@@ -253,7 +237,7 @@ func TestHerKeyDetailAnswers(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Fetch: %v", err)
 		}
-		if _, ok := herkeyByID(jobs)["194271"]; ok || len(jobs) != 3 {
+		if _, ok := jobsByID(jobs)["194271"]; ok || len(jobs) != 3 {
 			t.Errorf("got %d jobs, want 3 with 194271 deferred", len(jobs))
 		}
 	})
@@ -273,7 +257,7 @@ func TestHerKeyDetailAnswers(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Fetch: %v", err)
 		}
-		if _, ok := herkeyByID(jobs)["194409"]; ok {
+		if _, ok := jobsByID(jobs)["194409"]; ok {
 			t.Error(`a "TBD" body must not be stored as the posting's description`)
 		}
 	})

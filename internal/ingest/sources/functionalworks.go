@@ -70,13 +70,7 @@ func (s functionalWorks) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, erro
 	if err := s.http.PostJSON(ctx, functionalWorksURL, body, &resp); err != nil {
 		return nil, fmt.Errorf("functionalworks: query: %w", err)
 	}
-	jobs := make([]Job, 0, len(resp.Data.Jobs))
-	for _, p := range resp.Data.Jobs {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(resp.Data.Jobs, functionalWorksPosting.toJob), nil
 }
 
 // toJob maps a posting to a Job, returning ok=false for an unusable posting (no slug to build

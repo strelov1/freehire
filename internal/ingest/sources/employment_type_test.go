@@ -23,19 +23,6 @@ func TestUKGEmploymentType(t *testing.T) {
 	}
 }
 
-func TestOracleEmploymentType(t *testing.T) {
-	cases := map[string]string{
-		"Full time": "full_time", "full time": "full_time",
-		"Part time": "part_time",
-		"":          "", "On Call": "",
-	}
-	for in, want := range cases {
-		if got := oracleEmploymentType(in); got != want {
-			t.Errorf("oracleEmploymentType(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestWorkableEmploymentType(t *testing.T) {
 	cases := map[string]string{
 		"Full-time": "full_time", "Part-time": "part_time",

@@ -194,10 +194,7 @@ func TestInfojobsFetchNewRefreshesSeenAndHydratesNew(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	aaa, bbb := byID["AAA"], byID["BBB"]
 	if !aaa.SeenRefresh || aaa.URL != "https://www.infojobs.net/madrid/backend/of-iAAA" || aaa.WorkMode != "onsite" {
 		t.Errorf("AAA = %+v, want a liveness refresh with the cleaned URL and onsite", aaa)

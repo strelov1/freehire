@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"encoding/xml"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -45,10 +44,7 @@ func (f *douFake) read(u string) ([]byte, error) {
 	if !ok {
 		return nil, &StatusError{Method: "GET", Code: 404, URL: u}
 	}
-	b, err := os.ReadFile("testdata/dou/" + name) //nolint:gosec // Fixture path chosen by the test.
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	b := []byte(readFixture(f.t, "testdata/dou/"+name))
 	return b, nil
 }
 

@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -19,19 +18,11 @@ import (
 //   - detail.html: the title-to-overview span of PA Consulting's posting 86180, embedded video
 //     panel and feedback-pledge badge included. The tests serve it as the page of whichever
 //     posting they hydrate.
-func gradcrackerFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/gradcracker/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // gradcrackerListing is the listing fixture as a one-page listing: its count lowered to the
 // three cards it keeps. The untouched count is what TestGradcrackerRefusesATruncatedWalk uses.
 func gradcrackerListing(t *testing.T) string {
-	return strings.Replace(gradcrackerFixture(t, "listing.html"), "Show 1455 results", "Show 3 results", 1)
+	return strings.Replace(readFixture(t, "testdata/gradcracker/listing.html"), "Show 1455 results", "Show 3 results", 1)
 }
 
 // fakeGradcracker answers exact URLs (404 for any other) and records every request in order.
@@ -67,17 +58,8 @@ const (
 	gcEmptyDoc = "<html><body><main></main></body></html>"
 )
 
-func mustParse(t *testing.T, doc string) *html.Node {
-	t.Helper()
-	root, err := html.Parse(strings.NewReader(doc))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
-
 func TestParseGradcrackerListing(t *testing.T) {
-	root := mustParse(t, gradcrackerFixture(t, "listing.html"))
+	root := parseFixture(t, "testdata/gradcracker/listing.html")
 	cards := parseGradcrackerListing(root)
 	var ids []string
 	for _, c := range cards {
@@ -118,7 +100,7 @@ func TestParseGradcrackerListing(t *testing.T) {
 }
 
 func TestGradcrackerBodyDropsSiteFurniture(t *testing.T) {
-	body, ok := gradcrackerBody(mustParse(t, gradcrackerFixture(t, "detail.html")))
+	body, ok := gradcrackerBody(parseFixture(t, "testdata/gradcracker/detail.html"))
 	if !ok {
 		t.Fatal("no body")
 	}
@@ -132,7 +114,7 @@ func TestGradcrackerBodyDropsSiteFurniture(t *testing.T) {
 			t.Errorf("body keeps site furniture %q", furniture)
 		}
 	}
-	if _, ok := gradcrackerBody(mustParse(t, gcEmptyDoc)); ok {
+	if _, ok := gradcrackerBody(parseHTML(t, gcEmptyDoc)); ok {
 		t.Error("a page without .body-content yielded a body")
 	}
 }
@@ -141,8 +123,8 @@ func TestGradcrackerFetchNewGated(t *testing.T) {
 	f := &fakeGradcracker{bodies: map[string]string{
 		gcCT1:    gradcrackerListing(t),
 		gcEE1:    gradcrackerListing(t), // the same postings under a second discipline are kept once
-		gcEYTech: gradcrackerFixture(t, "detail.html"),
-		gcEYFin:  gradcrackerFixture(t, "detail.html"),
+		gcEYTech: readFixture(t, "testdata/gradcracker/detail.html"),
+		gcEYFin:  readFixture(t, "testdata/gradcracker/detail.html"),
 	}}
 	// 86360 is stored; 86371 and 86373 are new.
 	seen := func(id string) bool { return id == "86360" }
@@ -155,10 +137,7 @@ func TestGradcrackerFetchNewGated(t *testing.T) {
 	if want := []string{gcCT1, gcCT2, gcEE1, gcEE2, gcEYTech, gcEYFin}; !slices.Equal(f.calls, want) {
 		t.Fatalf("calls = %v\nwant    %v", f.calls, want)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 3 || len(jobs) != 3 {
 		t.Fatalf("jobs = %+v, want 3 distinct", jobs)
 	}
@@ -183,7 +162,7 @@ func TestGradcrackerFetchNewGated(t *testing.T) {
 }
 
 func TestGradcrackerGraduateJobStatesNoEmploymentType(t *testing.T) {
-	cards := parseGradcrackerListing(mustParse(t, gradcrackerFixture(t, "listing.html")))
+	cards := parseGradcrackerListing(parseFixture(t, "testdata/gradcracker/listing.html"))
 	if got := cards[1].job().EmploymentType; got != "" {
 		t.Errorf("graduate job employment type = %q, want none", got)
 	}
@@ -193,7 +172,7 @@ func TestGradcrackerBudgetDefersTheRest(t *testing.T) {
 	f := &fakeGradcracker{bodies: map[string]string{
 		gcCT1:    gradcrackerListing(t),
 		gcEE1:    gradcrackerListing(t),
-		gcEYTech: gradcrackerFixture(t, "detail.html"),
+		gcEYTech: readFixture(t, "testdata/gradcracker/detail.html"),
 	}}
 	jobs, err := NewGradcracker(f, 1).(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
 	if err != nil {
@@ -225,8 +204,8 @@ func TestGradcrackerDefersAnUnreadablePostingPage(t *testing.T) {
 		gcCT1:    gradcrackerListing(t),
 		gcEE1:    gradcrackerListing(t),
 		gcEYTech: gcEmptyDoc, // a page with no body is deferred, not stored empty
-		gcNPL:    gradcrackerFixture(t, "detail.html"),
-		gcEYFin:  gradcrackerFixture(t, "detail.html"),
+		gcNPL:    readFixture(t, "testdata/gradcracker/detail.html"),
+		gcEYFin:  readFixture(t, "testdata/gradcracker/detail.html"),
 	}}
 	jobs, err := NewGradcracker(f, 0).(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, func(string) bool { return false })
 	if err != nil {
@@ -245,7 +224,7 @@ func TestGradcrackerDefersAnUnreadablePostingPage(t *testing.T) {
 // page lost, the site capping a deep page — must fail the run rather than let the
 // source-scoped sweep close everything it missed.
 func TestGradcrackerRefusesATruncatedWalk(t *testing.T) {
-	f := &fakeGradcracker{bodies: map[string]string{gcCT1: gradcrackerFixture(t, "listing.html")}} // "Show 1455 results"
+	f := &fakeGradcracker{bodies: map[string]string{gcCT1: readFixture(t, "testdata/gradcracker/listing.html")}} // "Show 1455 results"
 	if _, err := NewGradcracker(f, 0).Fetch(context.Background(), CompanyEntry{}); err == nil || !strings.Contains(err.Error(), "1455") {
 		t.Fatalf("err = %v, want a truncated-walk refusal", err)
 	}
@@ -254,7 +233,7 @@ func TestGradcrackerRefusesATruncatedWalk(t *testing.T) {
 // Without the listing's own count there is no proof the walk was whole: a page that came back
 // empty mid-walk would end it looking like the last page.
 func TestGradcrackerRefusesAListingWithoutItsCount(t *testing.T) {
-	uncounted := strings.Replace(gradcrackerFixture(t, "listing.html"), "Show 1455 results", "", 1)
+	uncounted := strings.Replace(readFixture(t, "testdata/gradcracker/listing.html"), "Show 1455 results", "", 1)
 	f := &fakeGradcracker{bodies: map[string]string{gcCT1: uncounted, gcCT2: gcEmptyDoc, gcEE1: uncounted, gcEE2: gcEmptyDoc}}
 	all := func(string) bool { return true } // every posting stored: only the walk can fail
 	if _, err := NewGradcracker(f, 0).(HydratingSource).FetchNew(context.Background(), CompanyEntry{}, all); err == nil || !strings.Contains(err.Error(), "result count") {

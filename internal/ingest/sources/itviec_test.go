@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -13,24 +12,6 @@ import (
 // The fixtures are trimmed from live itviec.com responses fetched from the crawl host on
 // 2026-10-15: the listing cards' opening tags and the two "company spotlight" links verbatim,
 // and each posting page's ld+json blocks, heading and header row verbatim.
-
-func itviecFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
-func itviecParse(t *testing.T, name string) *html.Node {
-	t.Helper()
-	root, err := html.Parse(strings.NewReader(itviecFixture(t, name)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
 
 // itviecFake serves fixed pages by URL; an unknown URL is a 404.
 type itviecFake struct {
@@ -57,7 +38,7 @@ const (
 )
 
 func TestITviecCardsReadKeyAndSlugAndIgnoreSpotlightLinks(t *testing.T) {
-	cards := parseITviecCards(itviecParse(t, "itviec_list_page1.html"))
+	cards := parseITviecCards(parseFixture(t, "testdata/itviec_list_page1.html"))
 	if len(cards) != 4 {
 		t.Fatalf("cards = %d, want 4 (three cards and the short-key one): %+v", len(cards), cards)
 	}
@@ -74,14 +55,14 @@ func TestITviecCardsReadKeyAndSlugAndIgnoreSpotlightLinks(t *testing.T) {
 		}
 	}
 	// The page past the end still links the spotlight postings, and has no card.
-	if got := parseITviecCards(itviecParse(t, "itviec_list_past_end.html")); len(got) != 0 {
+	if got := parseITviecCards(parseFixture(t, "testdata/itviec_list_past_end.html")); len(got) != 0 {
 		t.Errorf("past-end page yielded cards: %+v", got)
 	}
 }
 
 func TestITviecPostingWithStructuredSalary(t *testing.T) {
 	l := itviecListing{ID: "ecfb30b1-c7dd-4a9f-b90e-8b4c40f4f7b8", URL: "https://itviec.com/it-jobs/ai-software-engineer-python-go-c-c-ai-agents-mb-bank-5051"}
-	job, ok := parseITviecPosting(itviecParse(t, "itviec_detail_salary.html"), l)
+	job, ok := parseITviecPosting(parseFixture(t, "testdata/itviec_detail_salary.html"), l)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -122,7 +103,7 @@ func TestITviecPostingWithStructuredSalary(t *testing.T) {
 
 func TestITviecPostingWithHiddenSalaryYieldsNone(t *testing.T) {
 	l := itviecListing{ID: "5ec2a660-7001-447f-98ca-964b420e5c60", URL: "https://itviec.com/it-jobs/bridge-system-engineer-japanese-n2-itviec-recruitment-consulting-4252"}
-	job, ok := parseITviecPosting(itviecParse(t, "itviec_detail_hidden_salary.html"), l)
+	job, ok := parseITviecPosting(parseFixture(t, "testdata/itviec_detail_hidden_salary.html"), l)
 	if !ok {
 		t.Fatal("posting not parsed")
 	}
@@ -149,9 +130,9 @@ func TestITviecPageWithoutJobPostingIsNotAPosting(t *testing.T) {
 
 func itviecCatalogue(t *testing.T) *itviecFake {
 	return &itviecFake{pages: map[string]string{
-		itviecListURL:             itviecFixture(t, "itviec_list_page1.html"),
-		itviecListURL + "?page=2": itviecFixture(t, "itviec_list_past_end.html"),
-		itviecFirstCard:           itviecFixture(t, "itviec_detail_salary.html"),
+		itviecListURL:             readFixture(t, "testdata/itviec_list_page1.html"),
+		itviecListURL + "?page=2": readFixture(t, "testdata/itviec_list_past_end.html"),
+		itviecFirstCard:           readFixture(t, "testdata/itviec_detail_salary.html"),
 	}}
 }
 
@@ -214,7 +195,7 @@ func TestITviecLaterPageFailingKeepsWhatWasListed(t *testing.T) {
 }
 
 func TestITviecFirstPageWithoutCardsIsAFailure(t *testing.T) {
-	f := &itviecFake{pages: map[string]string{itviecListURL: itviecFixture(t, "itviec_list_past_end.html")}}
+	f := &itviecFake{pages: map[string]string{itviecListURL: readFixture(t, "testdata/itviec_list_past_end.html")}}
 	if _, err := NewITviec(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("a first page without cards read as an empty market")
 	}

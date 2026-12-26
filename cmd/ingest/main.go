@@ -111,7 +111,7 @@ func run() int {
 		log.Printf("ingest: re-reading stored bodies older than %s, slice %d of %d",
 			bodies.Cutoff.Format(time.DateOnly), bodies.Slot, bodies.Slices)
 	}
-	seen := seenPolicy{hydrationWindow: hydrationWindow, refetchAll: refetchAll, bodies: bodies}
+	seen := seenPolicy{hydrationWindow: hydrationWindow, refetchAll: refetchAll, bodies: bodies, expired: sweeppolicy.ExpiredReread(time.Now())}
 	budget, err := runBudgetFor(os.Getenv("INGEST_RUN_TIMEOUT_SECONDS"), os.Getenv("INGEST_SWEEP_RESERVE_SECONDS"))
 	if err != nil {
 		log.Printf("config: %v", err)

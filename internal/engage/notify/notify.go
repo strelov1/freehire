@@ -267,8 +267,8 @@ type Store interface {
 
 // Config tunes one pass. Defaults come from DefaultConfig.
 type Config struct {
-	// MatchLimit bounds how many recent jobs (by created_at desc) each distinct
-	// query scans per pass. A burst beyond this for one filter is the known seam.
+	// MatchLimit is a query's first page: how many of the newest jobs (by created_at)
+	// every search reads. One that must reach further back pages on (matchPageSize).
 	MatchLimit int
 	// LeaseSeconds is the delivery lease: a claimed-but-undelivered match is
 	// reclaimable after this, which doubles as the crash reaper.

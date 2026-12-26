@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,10 +31,7 @@ type cbopFake struct {
 
 func newCBOPFake(t *testing.T, total int) *cbopFake {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/cbop/page.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/cbop/page.json"))
 	var resp cbopResponse
 	if err := json.Unmarshal(raw, &resp); err != nil {
 		t.Fatal(err)
