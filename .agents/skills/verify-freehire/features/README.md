@@ -6,7 +6,7 @@ instance. Read this index, pick the files your change touches, follow their reci
 ## Baseline preconditions
 
 - An instance from `.agents/skills/verify-freehire/stack.sh up` in this checkout, and
-  `stack.sh doctor` all `ok` (built from the current `HEAD` and source snapshot).
+  `stack.sh doctor` all `ok`.
 - Seed: three fixture postings through the real ingest path by default. Use
   `VERIFY_SEED_MODE=live` for the external `greenhouse/vercel` crawl smoke test.
 - `eval "$(.agents/skills/verify-freehire/stack.sh env)"` for `PLAYWRIGHT_BASE_URL`,
