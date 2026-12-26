@@ -24,10 +24,8 @@ func TestSearchInputBecomesOurOwnQueryVocabulary(t *testing.T) {
 	values, _ := input.QueryValues()
 
 	for key, want := range map[string]string{
-		"q":      "go engineer",
-		"cities": "Berlin",
-		// Lowercase: the facet is stored that way, and NormalizeCountry canonicalises to it.
-		"countries":          "de",
+		"q":                  "go engineer",
+		"cities":             "Berlin",
 		"work_mode":          "remote",
 		"employment_type":    "full_time",
 		"salary_min":         "120000",
@@ -149,6 +147,50 @@ func TestSearchInputResolvesHoweverAnAgentSpellsACountry(t *testing.T) {
 			}
 			if len(unsupported) != 0 {
 				t.Errorf("unsupported = %v, want none for a country we can place", unsupported)
+			}
+		})
+	}
+}
+
+func TestSearchInputReadsBackTheCountryCodeOfAPosting(t *testing.T) {
+	// We publish addressCountry "GA" for a posting in Gabon. Georgia has a field of its own,
+	// location.state, so the code sent back here is the country.
+	values, unsupported := SearchInput{Location: &SearchLocation{Country: "GA"}}.QueryValues()
+
+	if got := values.Get("countries"); got != "ga" || len(unsupported) != 0 {
+		t.Errorf("countries = %q, unsupported = %v, want Gabon", got, unsupported)
+	}
+}
+
+func TestSearchInputKeepsTheCountryOfACityApart(t *testing.T) {
+	// The query ORs its places, so "Berlin" and "de" side by side would answer for all of Germany.
+	for _, tc := range []struct {
+		name                      string
+		location                  *SearchLocation
+		cities, countries, within string
+		ignored                   []string
+	}{
+		{"both", &SearchLocation{City: "Berlin", Country: "DE"}, "Berlin", "", "de", nil},
+		{"country only", &SearchLocation{Country: "DE"}, "", "de", "", nil},
+		{"city only", &SearchLocation{City: "Berlin"}, "Berlin", "", "", nil},
+		{"unknown country", &SearchLocation{City: "Berlin", Country: "Atlantis"}, "Berlin", "", "", []string{"location.country"}},
+		{"no location", nil, "", "", "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := SearchInput{Location: tc.location}
+			values, unsupported := in.QueryValues()
+
+			if got := values.Get("cities"); got != tc.cities {
+				t.Errorf("cities = %q, want %q", got, tc.cities)
+			}
+			if got := values.Get("countries"); got != tc.countries {
+				t.Errorf("countries = %q, want %q", got, tc.countries)
+			}
+			if got := in.CityCountry(); got != tc.within {
+				t.Errorf("CityCountry = %q, want %q", got, tc.within)
+			}
+			if !slices.Equal(unsupported, tc.ignored) {
+				t.Errorf("unsupported = %v, want %v", unsupported, tc.ignored)
 			}
 		})
 	}

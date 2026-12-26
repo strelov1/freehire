@@ -118,6 +118,16 @@ func (in SearchInput) Page() (limit, offset int) {
 	return limit, offset
 }
 
+// CityCountry is the country the searched city has to be in, "" unless the search names both.
+// It is kept out of QueryValues because the query ORs its places: "Berlin" beside "DE" would
+// answer for all of Germany.
+func (in SearchInput) CityCountry() string {
+	if in.Location == nil || in.Location.City == "" {
+		return ""
+	}
+	return location.CountryCode(in.Location.Country)
+}
+
 func (in SearchInput) applyLocation(values url.Values) []string {
 	if in.Location == nil {
 		return nil
@@ -132,12 +142,15 @@ func (in SearchInput) applyLocation(values url.Values) []string {
 		values.Set("cities", loc.City)
 	}
 	// Resolved, which doubles as the check: "US", "USA" and "United States" all work, and an
-	// unplaceable value would narrow to an empty result that looks honest.
+	// unplaceable value would narrow to an empty result that looks honest. A state has a field
+	// of its own, so "GA" is the country here, as in the addressCountry we publish. The country
+	// of a named city is left to CityCountry.
 	if loc.Country != "" {
-		if country := location.NormalizeCountry(loc.Country); country != "" {
-			values.Set("countries", country)
-		} else {
+		switch country := location.CountryCode(loc.Country); {
+		case country == "":
 			unsupported = append(unsupported, "location.country")
+		case loc.City == "":
+			values.Set("countries", country)
 		}
 	}
 	// No state/province facet exists, so the state would be silently ignored.
