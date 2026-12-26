@@ -85,8 +85,9 @@ A failed change is sent again by Retry, with the next save and when the person l
 Yes to the privacy consent is a permission, so when it is sent again it SHALL give way if the stored
 answer is no longer the one it was given over. A No SHALL replace whatever is stored.
 
-A Yes that was stored with its answer lost, and then taken back in another tab, looks the same as
-one that never arrived, and is sent again. Only a version kept by the server would tell them apart.
+A Yes given over a No, stored with its answer lost and then refused in another tab, looks the same
+as one that never arrived, and is sent again. Only a version kept by the server would tell them
+apart.
 
 #### Scenario: The save fails
 
@@ -101,8 +102,8 @@ one that never arrived, and is sent again. Only a version kept by the server wou
 
 #### Scenario: A consent that was not saved is refused in another tab
 
-- **WHEN** saving a Yes to the privacy consent fails, and the person answers No in another tab and
-  then leaves the first one
+- **WHEN** the privacy consent is not answered yet, saving a Yes to it fails, and the person answers
+  No in another tab and then leaves the first one
 - **THEN** No is stored
 
 ### Requirement: An open tab follows what is saved elsewhere
