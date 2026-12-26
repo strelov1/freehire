@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 )
@@ -15,11 +14,8 @@ const highermeBrand = "6078977d8dfec"
 // TestHigherMeFetchRecordedBrand runs the adapter over a live /classic/jobs response recorded
 // 2026-10-20 for one brand: seven published postings on one page, two of them with a salary.
 func TestHigherMeFetchRecordedBrand(t *testing.T) {
-	raw, err := os.ReadFile("testdata/higherme/brand_jobs.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	fake := (&routedHTTP{}).route("/classic/jobs?", string(raw))
+	raw := readFixture(t, "testdata/higherme/brand_jobs.json")
+	fake := (&routedHTTP{}).route("/classic/jobs?", raw)
 
 	jobs, err := NewHigherMe(fake).Fetch(context.Background(), CompanyEntry{Company: "Camp", Board: highermeBrand})
 	if err != nil {
@@ -28,10 +24,7 @@ func TestHigherMeFetchRecordedBrand(t *testing.T) {
 	if len(jobs) != 7 {
 		t.Fatalf("jobs = %d, want 7", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	runner := byID["607aff1be9251"]
 	if runner.Title != "Food Runner" {
