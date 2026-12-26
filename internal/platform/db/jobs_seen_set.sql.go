@@ -24,7 +24,11 @@ WHERE j.source = $1
                   WHERE a.job_id = j.id AND a.hydrated_at >= $5))
   AND (j.application_deadline IS NULL
        OR j.application_deadline >= (now() AT TIME ZONE 'UTC')::date
-       OR j.application_deadline < $6::date)
+       OR (j.application_deadline < $6::date
+           AND (abs(hashtext(j.external_id)::bigint) % $7::bigint
+                   <> $8::bigint
+                OR EXISTS (SELECT 1 FROM job_activity a
+                           WHERE a.job_id = j.id AND a.hydrated_at >= $9))))
 `
 
 type ExistingExternalIDsParams struct {
@@ -34,6 +38,9 @@ type ExistingExternalIDsParams struct {
 	BodyRefreshSlot     int64              `json:"body_refresh_slot"`
 	BodyRefreshCutoff   pgtype.Timestamptz `json:"body_refresh_cutoff"`
 	DeadlineRecheckFrom pgtype.Date        `json:"deadline_recheck_from"`
+	ExpiredRereadSlices int64              `json:"expired_reread_slices"`
+	ExpiredRereadSlot   int64              `json:"expired_reread_slot"`
+	ExpiredRereadCutoff pgtype.Timestamptz `json:"expired_reread_cutoff"`
 }
 
 type ExistingExternalIDsRow struct {
@@ -75,9 +82,11 @@ type ExistingExternalIDsRow struct {
 // only on the detail), so a re-listed posting's touch would close it on the stored date even
 // when the employer has since extended it; re-reading the detail lets the upsert store the
 // current date and reopen the row. Bounded, because a source that keeps listing an expired
-// posting would otherwise cost a detail request on every crawl for good. Written as an OR over
-// the kept cases rather than NOT over the withheld one: a NULL deadline (every source but EURES)
-// would make the NOT form NULL and drop the row from the set.
+// posting would otherwise cost a detail request on every crawl for good. Past the bound the row
+// is withheld on one day of the week, expired_reread_slot (hashed as the body slot is), until it
+// has been read that day (expired_reread_cutoff): employers republish a vacancy under its old id
+// weeks after the deadline. Written as an OR over the kept cases rather than NOT over the withheld
+// ones: a NULL deadline (most sources) would make the NOT form NULL and drop the row from the set.
 //
 // The read is shaped to stay index-only, because it covers the provider's every stored row
 // (linkedin's ~640k, closed ones included) and visiting the jobs heap for each made it the
@@ -87,7 +96,7 @@ type ExistingExternalIDsRow struct {
 // hydration_cutoff) are collected once from the small partial jobs_bodyless_source_created_idx
 // (0342) and excluded by id. description is NOT NULL and id never is, so that is exactly the
 // (description <> ” OR created_at < hydration_cutoff) it replaces. The
-// body-refresh arm probes job_activity only for a row in this run's slot: hydrated_at
+// body-refresh and expired arms probe job_activity only for a row in this run's slot: hydrated_at
 // is job_activity's, and a missing activity row reads as never checked (stale), as the LEFT JOIN
 // this replaced did. Keep every predicate on j to indexed columns, or each row goes back to the
 // heap; re-EXPLAIN on linkedin-sized data.
@@ -99,6 +108,9 @@ func (q *Queries) ExistingExternalIDs(ctx context.Context, arg ExistingExternalI
 		arg.BodyRefreshSlot,
 		arg.BodyRefreshCutoff,
 		arg.DeadlineRecheckFrom,
+		arg.ExpiredRereadSlices,
+		arg.ExpiredRereadSlot,
+		arg.ExpiredRereadCutoff,
 	)
 	if err != nil {
 		return nil, err
@@ -133,7 +145,11 @@ WHERE j.source = $1
                   WHERE a.job_id = j.id AND a.hydrated_at >= $6))
   AND (j.application_deadline IS NULL
        OR j.application_deadline >= (now() AT TIME ZONE 'UTC')::date
-       OR j.application_deadline < $7::date)
+       OR (j.application_deadline < $7::date
+           AND (abs(hashtext(j.external_id)::bigint) % $8::bigint
+                   <> $9::bigint
+                OR EXISTS (SELECT 1 FROM job_activity a
+                           WHERE a.job_id = j.id AND a.hydrated_at >= $10))))
 `
 
 type ExistingExternalIDsByBoardParams struct {
@@ -144,6 +160,9 @@ type ExistingExternalIDsByBoardParams struct {
 	BodyRefreshSlot     int64              `json:"body_refresh_slot"`
 	BodyRefreshCutoff   pgtype.Timestamptz `json:"body_refresh_cutoff"`
 	DeadlineRecheckFrom pgtype.Date        `json:"deadline_recheck_from"`
+	ExpiredRereadSlices int64              `json:"expired_reread_slices"`
+	ExpiredRereadSlot   int64              `json:"expired_reread_slot"`
+	ExpiredRereadCutoff pgtype.Timestamptz `json:"expired_reread_cutoff"`
 }
 
 type ExistingExternalIDsByBoardRow struct {
@@ -165,8 +184,8 @@ type ExistingExternalIDsByBoardRow struct {
 //
 // hydration_cutoff withholds a still-body-less row from the seen-set so its detail is retried,
 // and the body_refresh_* arm withholds one whose stored body has gone stale so an employer's
-// edit is re-read, and the deadline arm re-reads a posting whose stored deadline has just
-// passed; see ExistingExternalIDs for all three.
+// edit is re-read, and the deadline arm re-reads a posting whose stored deadline has passed;
+// see ExistingExternalIDs for all three.
 //
 // Index-only for the same reasons and in the same shape as ExistingExternalIDs; keep the two
 // predicates identical.
@@ -179,6 +198,9 @@ func (q *Queries) ExistingExternalIDsByBoard(ctx context.Context, arg ExistingEx
 		arg.BodyRefreshSlot,
 		arg.BodyRefreshCutoff,
 		arg.DeadlineRecheckFrom,
+		arg.ExpiredRereadSlices,
+		arg.ExpiredRereadSlot,
+		arg.ExpiredRereadCutoff,
 	)
 	if err != nil {
 		return nil, err

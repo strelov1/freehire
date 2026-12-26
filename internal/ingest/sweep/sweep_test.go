@@ -464,6 +464,29 @@ func TestWithDetailReread(t *testing.T) {
 	}
 }
 
+// Each expired posting has its own day of the week. The count must not restart with the year, or
+// some postings would lose a week over New Year.
+func TestExpiredRereadGivesEverySlotOneDayAWeek(t *testing.T) {
+	first := time.Date(2026, time.December, 29, 23, 30, 0, 0, time.UTC)
+	days := map[int64]int{}
+	for day := range 14 {
+		now := first.AddDate(0, 0, day)
+		got := ExpiredReread(now)
+		if got.Slices != 7 {
+			t.Fatalf("slices = %d, want 7", got.Slices)
+		}
+		if midnight := now.Truncate(24 * time.Hour); got.Cutoff.After(midnight) {
+			t.Errorf("cutoff %s is after %s: a page read that morning would be read again", got.Cutoff, midnight)
+		}
+		days[got.Slot]++
+	}
+	for slot := range int64(7) {
+		if days[slot] != 2 {
+			t.Errorf("slot %d came up on %d of 14 days, want 2", slot, days[slot])
+		}
+	}
+}
+
 // An entry naming a provider that does not exist would re-read nothing and look finished.
 func TestDetailFieldAddedNamesRealHydratingProviders(t *testing.T) {
 	registry := sources.All(sources.NewClient())
