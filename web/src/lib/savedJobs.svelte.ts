@@ -21,20 +21,4 @@ class SavedJobs extends SlugSet {
   }
 }
 
-const savedJobs = new SavedJobs();
-
-export function isSaved(slug: string): boolean {
-  return savedJobs.has(slug);
-}
-
-export function markSaved(slug: string) {
-  savedJobs.mark(slug);
-}
-
-export function markUnsaved(slug: string) {
-  savedJobs.unmark(slug);
-}
-
-export function ensureSavedLoaded(): Promise<void> {
-  return savedJobs.ensureLoaded();
-}
+export const savedJobs = new SavedJobs();

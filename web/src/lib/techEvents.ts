@@ -233,6 +233,10 @@ export function eventPrize(event: TechEvent): string | null {
   return null;
 }
 
+/** The event's themes, each once. The server drops repeats when it crawls, but an event
+ *  that closed before it did still carries them, and a repeated key breaks the page. */
+export const eventThemes = (event: TechEvent): string[] => [...new Set(event.themes)];
+
 const ATTENDANCE: Record<string, string> = {
   online: 'https://schema.org/OnlineEventAttendanceMode',
   in_person: 'https://schema.org/OfflineEventAttendanceMode',

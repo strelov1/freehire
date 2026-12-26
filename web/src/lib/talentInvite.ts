@@ -9,6 +9,8 @@
 // the card's `onMount` would fail the mount of the whole account section rather than
 // one banner.
 
+import { readFlag, writeFlag } from './storageFlag';
+
 /** localStorage key holding the candidate's dismissal of the invitation.
  *
  *  Deliberately NOT the camelCase `hire.talentInviteDismissed` this shipped as for a
@@ -23,19 +25,11 @@ export const TALENT_INVITE_DISMISSED_KEY = 'hire.talent-invite-dismissed';
  *  as "not dismissed" — showing the card to someone who closed it is a smaller harm
  *  than a thrown error in the account shell. */
 export function isTalentInviteDismissed(): boolean {
-  try {
-    return localStorage.getItem(TALENT_INVITE_DISMISSED_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return readFlag(TALENT_INVITE_DISMISSED_KEY);
 }
 
 /** Record that the candidate closed the invitation. Silently a no-op when storage is
  *  unavailable — the card then simply returns on the next page load. */
 export function dismissTalentInvite(): void {
-  try {
-    localStorage.setItem(TALENT_INVITE_DISMISSED_KEY, '1');
-  } catch {
-    /* storage unavailable; the dismissal lasts for this page only */
-  }
+  writeFlag(TALENT_INVITE_DISMISSED_KEY);
 }

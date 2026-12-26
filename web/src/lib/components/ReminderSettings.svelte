@@ -316,6 +316,64 @@
   {/if}
 </section>
 
+{#snippet digestSection({
+  title,
+  plansLabel,
+  blurb,
+  on,
+  set,
+  footnote,
+  noun,
+}: {
+  title: string;
+  plansLabel: string;
+  blurb: string;
+  on: boolean;
+  set: (on: boolean) => void;
+  footnote: string;
+  noun: string;
+})}
+  <section class="mt-4 rounded-xl border border-border bg-card p-4">
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <h2 class="flex items-center gap-2 text-sm font-semibold">
+          {title}
+          <a href={resolve('/pricing')} aria-label={plansLabel}><Badge variant="brand">Pro</Badge></a>
+        </h2>
+        <p class="mt-1 text-xs text-muted-foreground">{blurb}</p>
+      </div>
+      <ToggleSwitch
+        {on}
+        label={title}
+        disabled={!on && digestPaid && (!enabled || !channels.includes('email'))}
+        onToggle={() => {
+          // Free accounts see the switch, and turning it on sends them to the plans.
+          if (!on && !digestPaid) {
+            void goto(resolve('/pricing'));
+            return;
+          }
+          set(!on);
+          persist();
+        }}
+      />
+    </div>
+    {#if !digestPaid}
+      <p class="mt-2 text-xs text-muted-foreground">
+        Available with Pro. Delivery pauses when your subscription ends. <a
+          href={resolve('/pricing')}
+          class="font-medium text-brand-strong hover:underline">View plans</a
+        >
+      </p>
+    {/if}
+    <p class="mt-2 text-xs text-muted-foreground">{footnote}</p>
+    {#if !enabled || !channels.includes('email')}
+      <p class="mt-2 text-xs text-muted-foreground">
+        Enable notifications and select Email above to receive the {noun}.
+      </p>
+    {/if}
+  </section>
+{/snippet}
+
 <!-- Delivery timing: digest frequency (interval/instant/daily) governs only saved-search alerts
      (internal/notify), independent of the Notifications toggle above — a
      search-alert subscriber with reminders/nudges off still picks a frequency.
@@ -323,95 +381,27 @@
      design (a chosen time is itself the preference). Both stay visible/editable
      regardless of the toggle above, and use the same debounced-autosave PUT. -->
 {#if status === 'ready'}
-  <section class="mt-4 rounded-xl border border-border bg-card p-4">
-    <div class="flex items-center justify-between gap-3">
-      <div>
-        <h2 class="flex items-center gap-2 text-sm font-semibold">
-          Daily inbox summary
-          <a href={resolve('/pricing')} aria-label="Pro feature, view plans"><Badge variant="brand">Pro</Badge></a>
-        </h2>
-        <p class="mt-1 text-xs text-muted-foreground">
-          New recruiter messages, requests and application updates in one email, grouped by conversation. Empty days
-          send nothing.
-        </p>
-      </div>
-      <ToggleSwitch
-        on={inboxDigestEnabled}
-        label="Daily inbox summary"
-        disabled={!inboxDigestEnabled && digestPaid && (!enabled || !channels.includes('email'))}
-        onToggle={() => {
-          // Free accounts see the switch, and turning it on sends them to the plans.
-          if (!inboxDigestEnabled && !digestPaid) {
-            void goto(resolve('/pricing'));
-            return;
-          }
-          inboxDigestEnabled = !inboxDigestEnabled;
-          persist();
-        }}
-      />
-    </div>
-    {#if !digestPaid}
-      <p class="mt-2 text-xs text-muted-foreground">
-        Available with Pro. Delivery pauses when your subscription ends. <a
-          href={resolve('/pricing')}
-          class="font-medium text-brand-strong hover:underline">View plans</a
-        >
-      </p>
-    {/if}
-    <p class="mt-2 text-xs text-muted-foreground">
-      Uses the daily digest time below and your account timezone. Starts with messages received after you turn it on.
-    </p>
-    {#if !enabled || !channels.includes('email')}
-      <p class="mt-2 text-xs text-muted-foreground">
-        Enable notifications and select Email above to receive the inbox summary.
-      </p>
-    {/if}
-  </section>
-  <section class="mt-4 rounded-xl border border-border bg-card p-4">
-    <div class="flex items-center justify-between gap-3">
-      <div>
-        <h2 class="flex items-center gap-2 text-sm font-semibold">
-          Weekly application summary
-          <a href={resolve('/pricing')} aria-label="Weekly application summary Pro feature, view plans"
-            ><Badge variant="brand">Pro</Badge></a
-          >
-        </h2>
-        <p class="mt-1 text-xs text-muted-foreground">
-          Your applications grouped by status, with overdue follow-ups to help you decide what to do next.
-        </p>
-      </div>
-      <ToggleSwitch
-        on={applicationDigestEnabled}
-        label="Weekly application summary"
-        disabled={!applicationDigestEnabled && digestPaid && (!enabled || !channels.includes('email'))}
-        onToggle={() => {
-          if (!applicationDigestEnabled && !digestPaid) {
-            void goto(resolve('/pricing'));
-            return;
-          }
-          applicationDigestEnabled = !applicationDigestEnabled;
-          persist();
-        }}
-      />
-    </div>
-    {#if !digestPaid}
-      <p class="mt-2 text-xs text-muted-foreground">
-        Available with Pro. Delivery pauses when your subscription ends. <a
-          href={resolve('/pricing')}
-          class="font-medium text-brand-strong hover:underline">View plans</a
-        >
-      </p>
-    {/if}
-    <p class="mt-2 text-xs text-muted-foreground">
-      Every Monday at the digest time below in your account timezone. This weekly email is separate from the daily inbox
-      summary.
-    </p>
-    {#if !enabled || !channels.includes('email')}
-      <p class="mt-2 text-xs text-muted-foreground">
-        Enable notifications and select Email above to receive the application summary.
-      </p>
-    {/if}
-  </section>
+  {@render digestSection({
+    title: 'Daily inbox summary',
+    plansLabel: 'Pro feature, view plans',
+    blurb:
+      'New recruiter messages, requests and application updates in one email, grouped by conversation. Empty days send nothing.',
+    on: inboxDigestEnabled,
+    set: (on) => (inboxDigestEnabled = on),
+    footnote:
+      'Uses the daily digest time below and your account timezone. Starts with messages received after you turn it on.',
+    noun: 'inbox summary',
+  })}
+  {@render digestSection({
+    title: 'Weekly application summary',
+    plansLabel: 'Weekly application summary Pro feature, view plans',
+    blurb: 'Your applications grouped by status, with overdue follow-ups to help you decide what to do next.',
+    on: applicationDigestEnabled,
+    set: (on) => (applicationDigestEnabled = on),
+    footnote:
+      'Every Monday at the digest time below in your account timezone. This weekly email is separate from the daily inbox summary.',
+    noun: 'application summary',
+  })}
   <section class="mt-4 rounded-xl border border-border bg-card p-4">
     <div class="flex flex-col gap-2">
       <span class={sectionLabel}>Search alert frequency</span>

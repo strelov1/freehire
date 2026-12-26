@@ -47,7 +47,7 @@ func setSource(t *testing.T, pool *pgxpool.Pool, userID int64, column string, at
 
 func TestProUntilIsNullWhenNoSourceConfersAnything(t *testing.T) {
 	pool := testdb.Pool(t)
-	id := insertUser(t, pool, "no-source@example.com")
+	id := testdb.User(t, pool, "no-source@example.com")
 
 	if got := proUntil(t, pool, id); got != nil {
 		t.Fatalf("pro_until = %v, want NULL for an account with no source", got)
@@ -60,7 +60,7 @@ func TestProUntilTakesTheOnlySourceThatConfers(t *testing.T) {
 
 	for _, column := range []string{"pro_until_stripe", "pro_until_revenuecat", "pro_until_granted"} {
 		t.Run(column, func(t *testing.T) {
-			id := insertUser(t, pool, column+"-only@example.com")
+			id := testdb.User(t, pool, column+"-only@example.com")
 			setSource(t, pool, id, column, &want)
 
 			got := proUntil(t, pool, id)
@@ -78,7 +78,7 @@ func TestProUntilTakesTheFurthestReach(t *testing.T) {
 	near := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Microsecond)
 	far := time.Now().Add(90 * 24 * time.Hour).UTC().Truncate(time.Microsecond)
 
-	id := insertUser(t, pool, "two-sources@example.com")
+	id := testdb.User(t, pool, "two-sources@example.com")
 	setSource(t, pool, id, "pro_until_stripe", &near)
 	setSource(t, pool, id, "pro_until_revenuecat", &far)
 
@@ -94,7 +94,7 @@ func TestClearingOneSourceLeavesTheOtherStanding(t *testing.T) {
 	pool := testdb.Pool(t)
 	until := time.Now().Add(30 * 24 * time.Hour).UTC().Truncate(time.Microsecond)
 
-	id := insertUser(t, pool, "one-cleared@example.com")
+	id := testdb.User(t, pool, "one-cleared@example.com")
 	setSource(t, pool, id, "pro_until_revenuecat", &until)
 	setSource(t, pool, id, "pro_until_stripe", nil)
 
@@ -108,7 +108,7 @@ func TestClearingOneSourceLeavesTheOtherStanding(t *testing.T) {
 // that would erase another source's grant does not run at all.
 func TestProUntilCannotBeAssigned(t *testing.T) {
 	pool := testdb.Pool(t)
-	id := insertUser(t, pool, "unassignable@example.com")
+	id := testdb.User(t, pool, "unassignable@example.com")
 	at := time.Now().Add(time.Hour)
 
 	_, err := pool.Exec(context.Background(), `UPDATE users SET pro_until = $1 WHERE id = $2`, at, id)
@@ -135,11 +135,11 @@ func TestTheRollbackRestoresAWritableColumnWithoutMovingAnybodysPlan(t *testing.
 	near := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Microsecond)
 	far := time.Now().Add(90 * 24 * time.Hour).UTC().Truncate(time.Microsecond)
 
-	subscriber := insertUser(t, pool, "rollback-two-sources@example.com")
+	subscriber := testdb.User(t, pool, "rollback-two-sources@example.com")
 	setSource(t, pool, subscriber, "pro_until_stripe", &near)
 	setSource(t, pool, subscriber, "pro_until_revenuecat", &far)
 
-	free := insertUser(t, pool, "rollback-free@example.com")
+	free := testdb.User(t, pool, "rollback-free@example.com")
 
 	runSQLFile(t, pool, rollbackScript)
 
@@ -204,9 +204,9 @@ func TestTheMigrationSeparatesExistingPlansByTheirOrigin(t *testing.T) {
 	}
 
 	// The three shapes an account can be in before 0135.
-	bought := insertUser(t, pool, "split-stripe@example.com")
-	granted := insertUser(t, pool, "split-granted@example.com")
-	free := insertUser(t, pool, "split-free@example.com")
+	bought := testdb.User(t, pool, "split-stripe@example.com")
+	granted := testdb.User(t, pool, "split-granted@example.com")
+	free := testdb.User(t, pool, "split-free@example.com")
 
 	if _, err := pool.Exec(ctx,
 		`UPDATE users SET pro_until = $1, stripe_customer_id = 'cus_split' WHERE id = $2`, until, bought); err != nil {

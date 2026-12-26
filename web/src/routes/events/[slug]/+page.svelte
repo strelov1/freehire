@@ -10,6 +10,7 @@
     eventJsonLd,
     eventPlace,
     eventPrize,
+    eventThemes,
     formatEventDates,
     formatEventDay,
     kindLabel,
@@ -72,12 +73,7 @@
 <!-- No `image`: the event's own picture is an arbitrary size and format, while Seo
      declares a 1200×630 PNG, so the site's card stands in. It still reaches search
      through the Event markup. -->
-<Seo {title} {description} {canonical} robots={closed ? 'noindex, follow' : undefined} />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
+<Seo {title} {description} {canonical} robots={closed ? 'noindex, follow' : undefined} {jsonLd} />
 
 <div class="mx-auto w-full max-w-3xl px-4 py-6">
   <Breadcrumbs items={breadcrumbItems} class="mb-4" />
@@ -90,7 +86,7 @@
 
   <div class="flex flex-wrap items-center gap-2">
     <Badge variant="outline">{kind}</Badge>
-    {#each event.themes as theme (theme)}
+    {#each eventThemes(event) as theme (theme)}
       <Badge variant="secondary">{theme}</Badge>
     {/each}
   </div>

@@ -34,12 +34,8 @@
   {canonical}
   ogType="article"
   image={ogImage}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto w-full max-w-3xl px-4 py-6">
   <a href={resolve('/blog')} class="text-sm text-muted-foreground hover:text-foreground"> ← Blog </a>

@@ -23,26 +23,13 @@ class EmployerAccount extends UserResource<boolean> {
     this.has = false;
   }
 
-  // Also marks the resource loaded, so a lookup still in flight cannot land afterwards
-  // with its older "no account" answer.
+  // A claim just went through: the cached "no account" answer is stale, and the next company
+  // page must not offer a second claim. Also marks the resource loaded, so a lookup still in
+  // flight cannot land afterwards with its older answer.
   markAccount() {
     this.has = true;
     this.markLoaded();
   }
 }
 
-const employerAccount = new EmployerAccount();
-
-export function hasEmployerAccount(): boolean {
-  return employerAccount.has;
-}
-
-export function ensureEmployerAccountLoaded(): Promise<void> {
-  return employerAccount.ensureLoaded();
-}
-
-// A claim just went through: the cached "no account" answer is stale, and the next company
-// page must not offer a second claim.
-export function markEmployerAccount() {
-  employerAccount.markAccount();
-}
+export const employerAccount = new EmployerAccount();

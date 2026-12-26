@@ -162,7 +162,6 @@ function buildJobCatalog(): FilterSearchHit[] {
 
 export function jobFilterSearchItems(opts?: {
   exclude?: readonly string[];
-  railKeys?: readonly string[];
   openWithin?: boolean;
   formerEmployers?: boolean;
   watchlist?: boolean;
@@ -170,9 +169,7 @@ export function jobFilterSearchItems(opts?: {
 }): FilterSearchHit[] {
   jobCatalog ??= buildJobCatalog();
   const exclude = new Set(opts?.exclude ?? []);
-  const rails = opts?.railKeys ? new Set(opts.railKeys) : null;
   return jobCatalog.filter((hit) => {
-    if (rails && !rails.has(hit.railKey)) return false;
     if (hit.param && exclude.has(hit.param)) return false;
     if (!opts?.openWithin && hit.action?.startsWith('open:')) return false;
     if (!opts?.formerEmployers && hit.action === 'former-employers') return false;
