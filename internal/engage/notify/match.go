@@ -8,7 +8,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/strelov1/freehire/internal/dict/skillvec"
 	"github.com/strelov1/freehire/internal/engage/deliverywindow"
@@ -22,9 +25,24 @@ import (
 // last search's instant would miss it.
 const matchLag = time.Hour
 
-// maxMatchPages bounds how far one query pages back in a pass; it only cuts a query
+// maxMatchHits bounds how far one query pages back in a pass; it only cuts a query
 // that matches most of the catalogue.
-const maxMatchPages = 50
+const maxMatchHits = 10_000
+
+// matchPageSize is the size of every page after a query's first. The index ranks
+// everything before the offset again for each page, so a broad query is slow in small
+// pages: 40 daily searches took 36 s in pages of 200 and 20 s in pages of 1,000. One page
+// for all the rest took 61 s, since most queries need only a part of it (prod, 2026-12-26).
+const matchPageSize = 1000
+
+// matchWorkers is how many queries are searched at once. One at a time, the daily digests
+// of a single time zone (3,600 queries) were matched for hours, and nothing is sent to
+// anybody until the pass has matched all of them.
+const matchWorkers = 4
+
+// matchAttributes are the document fields matching reads. A whole document carries the
+// job's description, which a broad query would fetch by the thousand.
+var matchAttributes = []string{"id", "created_at", "skills"}
 
 // matchGroup is the set of subscriptions one search serves: those sharing a query. A
 // watchlist query (`watchlist=true`) means different companies to each person, so it is
@@ -50,7 +68,7 @@ type matchGroup struct {
 //
 // A query is searched only when one of its subscriptions is due (searchDue): a search
 // whose result cannot be sent this pass is load on the index for nothing. A query
-// searched after a gap pages back to its previous search (matchLag, maxMatchPages),
+// searched after a gap pages back to its previous search (matchLag, maxMatchHits),
 // so the gap loses nothing.
 func (r *Runner) match(ctx context.Context, stats *Stats) error {
 	now := r.now()
@@ -92,8 +110,11 @@ func (r *Runner) match(ctx context.Context, stats *Stats) error {
 	}
 
 	stats.Queries = len(groups)
-	done := 0
-	var searched []int64
+	var (
+		mu       sync.Mutex // guards stats, done and searched while the queries run
+		done     int
+		searched []int64
+	)
 	// Stamped on every exit, a cancelled one included: what was searched and
 	// recorded must not be searched again next pass. A failed stamp costs only
 	// repeat searches, so it is logged rather than failing the pass.
@@ -110,23 +131,38 @@ func (r *Runner) match(ctx context.Context, stats *Stats) error {
 			log.Printf("notify: stamp %d searched subscriptions: %v", len(searched), err)
 		}
 	}()
+	var g errgroup.Group
+	g.SetLimit(matchWorkers)
 	for key, gsubs := range groups {
-		if err := r.matchQuery(ctx, key, gsubs, skillsByUser, watched[key.userID], stats); err != nil {
-			// Stops but does not fail: the next pass matches what is left, so a plain
-			// `systemctl stop` must not paint the unit red, and returning an error would
-			// skip Run's summary line.
-			if cause := ctx.Err(); cause != nil {
-				log.Printf("notify: matching stopped after %d of %d queries: %v", done, stats.Queries, cause)
+		g.Go(func() error {
+			if ctx.Err() != nil {
 				return nil
 			}
-			stats.FailedQueries++
-			log.Printf("notify: match query %q failed: %v", key.query, err)
-			continue
-		}
-		done++
-		for _, sub := range gsubs {
-			searched = append(searched, sub.ID)
-		}
+			searches, matched, err := r.matchQuery(ctx, key, gsubs, skillsByUser, watched[key.userID])
+			mu.Lock()
+			defer mu.Unlock()
+			stats.Searches += searches
+			stats.Matched += matched
+			if err != nil {
+				if ctx.Err() == nil {
+					stats.FailedQueries++
+					log.Printf("notify: match query %q failed: %v", key.query, err)
+				}
+				return nil
+			}
+			done++
+			for _, sub := range gsubs {
+				searched = append(searched, sub.ID)
+			}
+			return nil
+		})
+	}
+	_ = g.Wait() // always nil: a failed query is counted, not returned
+	// Stops but does not fail: the next pass matches what is left, so a plain
+	// `systemctl stop` must not paint the unit red, and returning an error would
+	// skip Run's summary line.
+	if cause := ctx.Err(); cause != nil {
+		log.Printf("notify: matching stopped after %d of %d queries: %v", done, stats.Queries, cause)
 	}
 	return nil
 }
@@ -316,51 +352,64 @@ func (r *Runner) watchlists(ctx context.Context, userIDs []int64) (map[int64][]s
 // search; with none, no search runs, since dropping the filter would widen the alert
 // to the whole catalogue.
 //
-// It reads the newest MatchLimit hits and keeps paging while a full page still
-// reaches back past the group's previous search (less matchLag).
-func (r *Runner) matchQuery(ctx context.Context, key matchGroup, subs []db.ListActiveSubscriptionsRow, skillsByUser map[int64]subscriberSkills, slugs []string, stats *Stats) error {
+// It reads the newest MatchLimit hits and keeps paging, matchPageSize at a time, while a
+// full page has not yet reached back past the group's previous search (less matchLag).
+// What the last page holds beyond that point is not recorded, so the size of a page
+// changes only the speed. It returns how many index requests it made and how many new
+// matches it recorded, also beside an error.
+func (r *Runner) matchQuery(ctx context.Context, key matchGroup, subs []db.ListActiveSubscriptionsRow, skillsByUser map[int64]subscriberSkills, slugs []string) (searches, matched int, err error) {
 	// A group with a never-searched subscription reads one page.
 	since := oldestSearch(subs)
+	pageBackTo := since.Add(-matchLag)
+	var notBefore time.Time // the first page is recorded whole
 	vals, _ := url.ParseQuery(key.query)
 	minMatch := minSkillMatch(vals)
 	filter := search.FilterFromValues(vals)
 	if key.userID != 0 {
 		if len(slugs) == 0 {
-			return nil
+			return 0, 0, nil
 		}
 		filter = search.AndInStrings(filter, "company_slug", slugs)
 	}
-	for page := 0; page < maxMatchPages; page++ {
+	offset, limit := 0, r.cfg.MatchLimit
+	for offset < maxMatchHits {
 		res, err := r.searcher.Search(ctx, search.SearchParams{
 			Query:  vals.Get("q"),
 			Filter: filter,
 			// Freshest first so the bounded window holds the newest matches; the
 			// ledger dedups re-scans.
-			Sort:   []string{"created_at:desc"},
-			Limit:  r.cfg.MatchLimit,
-			Offset: page * r.cfg.MatchLimit,
+			Sort:       []string{"created_at:desc"},
+			Limit:      limit,
+			Offset:     offset,
+			Attributes: matchAttributes,
 		})
-		stats.Searches++
+		searches++
 		if err != nil {
-			return err
+			return searches, matched, err
 		}
-		if err := r.recordHits(ctx, res.Hits, subs, skillsByUser, minMatch, stats); err != nil {
-			return err
+		n, err := r.recordHits(ctx, res.Hits, subs, skillsByUser, minMatch, notBefore)
+		if err != nil {
+			return searches, matched, err
 		}
-		if since.IsZero() || len(res.Hits) < r.cfg.MatchLimit {
-			return nil
+		matched += n
+		if since.IsZero() || len(res.Hits) < limit {
+			break
 		}
 		oldest, ok := hitCreatedAt(res.Hits[len(res.Hits)-1])
-		if !ok || oldest.Before(since.Add(-matchLag)) {
-			return nil
+		if !ok || oldest.Before(pageBackTo) {
+			break
 		}
+		offset += limit
+		limit = min(matchPageSize, maxMatchHits-offset)
+		notBefore = pageBackTo
 	}
-	return nil
+	return searches, matched, nil
 }
 
-// recordHits records one page of a query's hits for every subscription that shares it.
-func (r *Runner) recordHits(ctx context.Context, hits []search.JobDocument, subs []db.ListActiveSubscriptionsRow, skillsByUser map[int64]subscriberSkills, minMatch int, stats *Stats) error {
-
+// recordHits records one page of a query's hits, but those created before notBefore, for
+// every subscription that shares it. It returns how many pairs are new; already-known
+// pairs are skipped.
+func (r *Runner) recordHits(ctx context.Context, hits []search.JobDocument, subs []db.ListActiveSubscriptionsRow, skillsByUser map[int64]subscriberSkills, minMatch int, notBefore time.Time) (int, error) {
 	// Collect every (subscription, job) pair, then record the batch in one round trip.
 	var subIDs, jobIDs []int64
 	var revisions []int32
@@ -370,6 +419,9 @@ func (r *Runner) recordHits(ctx context.Context, hits []search.JobDocument, subs
 			// Cannot gate against start_at without a date; skip rather than mis-notify.
 			// created_at is NOT NULL, so log it to catch an index change that drops it.
 			log.Printf("notify: hit %d has no created_at, skipping", hit.ID)
+			continue
+		}
+		if created.Before(notBefore) {
 			continue
 		}
 		for _, s := range subs {
@@ -394,7 +446,7 @@ func (r *Runner) recordHits(ctx context.Context, hits []search.JobDocument, subs
 		}
 	}
 	if len(subIDs) == 0 {
-		return nil
+		return 0, nil
 	}
 	n, err := r.store.RecordSubscriptionMatches(ctx, db.RecordSubscriptionMatchesParams{
 		SubscriptionIds: subIDs,
@@ -402,10 +454,9 @@ func (r *Runner) recordHits(ctx context.Context, hits []search.JobDocument, subs
 		QueryRevisions:  revisions,
 	})
 	if err != nil {
-		return fmt.Errorf("record matches: %w", err)
+		return 0, fmt.Errorf("record matches: %w", err)
 	}
-	stats.Matched += int(n) // n is the count of newly recorded pairs; already-known pairs are skipped
-	return nil
+	return int(n), nil
 }
 
 // minSkillMatchParam carries the job list's "Minimum skill match" threshold in a saved
