@@ -157,10 +157,7 @@ func TestEightfoldFetchListsAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j, ok := byID["111"]
 	if !ok {
@@ -244,10 +241,7 @@ func TestEightfoldIngestsListOnlyOnFailedDetail(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2 (failed detail ingests list-only)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !strings.Contains(byID["111"].Description, "kept") {
 		t.Errorf("job 111 Description = %q, want the hydrated detail", byID["111"].Description)
 	}
@@ -287,10 +281,7 @@ func TestEightfoldFetchFallsBackToLegacyV2List(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	j := byID["790"]
 	if j.Title != "UX Designer" {
@@ -351,10 +342,7 @@ func TestEightfoldFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 	if fake.detailCalls != 1 {
 		t.Errorf("detailCalls = %d, want 1 (only the unseen posting is hydrated)", fake.detailCalls)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 2 {
 		t.Fatalf("jobs = %+v, want both postings", jobs)
 	}

@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"encoding/xml"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -23,24 +22,6 @@ const (
 	eployPEI482 = "https://peigroupweb.eploy.net/vacancies/482/account-executive--new-business.html"
 )
 
-func eployFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/eploy/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
-func eployParse(t *testing.T, name string) *html.Node {
-	t.Helper()
-	root, err := html.Parse(strings.NewReader(eployFixture(t, name)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
-
 // eployFake serves fixed bodies by URL; an unknown URL is a 404.
 type eployFake struct {
 	pages map[string]string
@@ -57,14 +38,7 @@ func (f *eployFake) GetXML(_ context.Context, u string, v any) error {
 }
 
 func (f *eployFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
-	f.mu.Lock()
-	f.gets = append(f.gets, u)
-	f.mu.Unlock()
-	body, ok := f.pages[u]
-	if !ok {
-		return nil, &StatusError{Method: "GET", Code: 410, URL: u}
-	}
-	return html.Parse(strings.NewReader(body))
+	return servePage(&f.mu, &f.gets, f.pages, u, 410)
 }
 
 func TestEployListingsKeepOwnAndEployNetHostsOnly(t *testing.T) {
@@ -83,7 +57,7 @@ func TestEployListingsKeepOwnAndEployNetHostsOnly(t *testing.T) {
 }
 
 func TestEployVacancyWithJobPosting(t *testing.T) {
-	job, ok := parseEployVacancy(eployParse(t, "pei_vacancy.html"), eployListing{ID: "442", URL: eployPEI442})
+	job, ok := parseEployVacancy(parseFixture(t, "testdata/eploy/pei_vacancy.html"), eployListing{ID: "442", URL: eployPEI442})
 	if !ok {
 		t.Fatal("vacancy not read")
 	}
@@ -103,7 +77,7 @@ func TestEployVacancyWithJobPosting(t *testing.T) {
 }
 
 func TestEployVacancyWithoutJobPostingStillReads(t *testing.T) {
-	job, ok := parseEployVacancy(eployParse(t, "homeserve_vacancy.html"), eployListing{ID: "5348"})
+	job, ok := parseEployVacancy(parseFixture(t, "testdata/eploy/homeserve_vacancy.html"), eployListing{ID: "5348"})
 	if !ok {
 		t.Fatal("a template without ld+json was not read")
 	}
@@ -113,15 +87,15 @@ func TestEployVacancyWithoutJobPostingStillReads(t *testing.T) {
 	if job.PostedAt != nil || job.Location != "" {
 		t.Errorf("a fact was read from nowhere: %+v", job)
 	}
-	if _, ok := parseEployVacancy(eployParse(t, "homeserve_not_found.html"), eployListing{ID: "5495"}); ok {
+	if _, ok := parseEployVacancy(parseFixture(t, "testdata/eploy/homeserve_not_found.html"), eployListing{ID: "5495"}); ok {
 		t.Error("the vacancy-not-found page was read as a vacancy")
 	}
 }
 
 func TestEployFetchHydratesOnlyNewVacancies(t *testing.T) {
 	f := &eployFake{pages: map[string]string{
-		"https://careers.pei.group/live-jobs.xml": eployFixture(t, "pei_live_jobs.xml"),
-		eployPEI442: eployFixture(t, "pei_vacancy.html"),
+		"https://careers.pei.group/live-jobs.xml": readFixture(t, "testdata/eploy/pei_live_jobs.xml"),
+		eployPEI442: readFixture(t, "testdata/eploy/pei_vacancy.html"),
 		// eployPEI482 answers 410: the sitemap lags the site.
 	}}
 	seen := func(id string) bool { return id == "470" }
@@ -158,7 +132,7 @@ func TestEployFetchFails(t *testing.T) {
 		t.Error("a sitemap index succeeded")
 	}
 	// Every new vacancy unreadable.
-	only := map[string]string{"https://careers.pei.group/live-jobs.xml": eployFixture(t, "pei_live_jobs.xml")}
+	only := map[string]string{"https://careers.pei.group/live-jobs.xml": readFixture(t, "testdata/eploy/pei_live_jobs.xml")}
 	if _, err := NewEploy(&eployFake{pages: only}).Fetch(ctx, e); err == nil {
 		t.Error("a crawl that read no vacancy page succeeded")
 	}

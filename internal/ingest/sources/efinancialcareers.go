@@ -65,12 +65,9 @@ func (efinancialcareers) Aggregator()      {}
 func (efinancialcareers) FullCatalog() {}
 
 type efcFacetValue struct {
-	Value    string `json:"value"`
-	Count    int    `json:"count"`
-	Children []struct {
-		Value string `json:"value"`
-		Count int    `json:"count"`
-	} `json:"children"`
+	Value    string          `json:"value"`
+	Count    int             `json:"count"`
+	Children []efcFacetValue `json:"children"`
 }
 
 type efcPage struct {
@@ -218,7 +215,7 @@ func efcFacet(p efcPage, name, parent string) []efcFacetValue {
 			case parent != "" && r.Value == parent:
 				for _, c := range r.Children {
 					if c.Count > 0 {
-						out = append(out, efcFacetValue{Value: c.Value, Count: c.Count})
+						out = append(out, c)
 					}
 				}
 			}
