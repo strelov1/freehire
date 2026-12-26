@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -45,16 +44,9 @@ func (f *garenaFake) GetJSON(_ context.Context, u string, v any) error {
 
 func garenaFixtures(t *testing.T) *garenaFake {
 	t.Helper()
-	read := func(name string) string {
-		raw, err := os.ReadFile("testdata/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(raw)
-	}
-	f := &garenaFake{list: read("garena_list.json"), details: map[string]string{}}
+	f := &garenaFake{list: readFixture(t, "testdata/garena_list.json"), details: map[string]string{}}
 	for _, id := range []string{"J02058270", "J02104326", "J02187012", "J02186174"} {
-		f.details[id] = read("garena_detail_" + id + ".json")
+		f.details[id] = readFixture(t, "testdata/garena_detail_"+id+".json")
 	}
 	return f
 }
@@ -68,10 +60,7 @@ func TestGarenaFetchMapsRealResponses(t *testing.T) {
 	if len(jobs) != 4 {
 		t.Fatalf("got %d jobs, want 4", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	intern := byID["J02058270"]
 	if intern.URL != "https://careers.garena.com/global/careers/J02058270" || intern.Company != "Garena" {
@@ -103,12 +92,9 @@ func TestGarenaFetchMapsRealResponses(t *testing.T) {
 }
 
 func TestGarenaDetailGoneAndUnreadable(t *testing.T) {
-	gone, err := os.ReadFile("testdata/garena_detail_gone.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	gone := readFixture(t, "testdata/garena_detail_gone.json")
 	f := garenaFixtures(t)
-	f.details["J02104326"] = string(gone) // the platform's own answer for a withdrawn posting
+	f.details["J02104326"] = gone // the platform's own answer for a withdrawn posting
 	f.fail = map[string]error{
 		"J02187012": &StatusError{Code: 404},
 		"J02186174": &StatusError{Code: 503},

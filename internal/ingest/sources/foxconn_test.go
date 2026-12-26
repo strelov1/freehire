@@ -67,7 +67,7 @@ func TestFoxconnFetchMapsThePortal(t *testing.T) {
 	if len(jobs) != 4 || f.details != 4 {
 		t.Fatalf("got %d jobs over %d details", len(jobs), f.details)
 	}
-	byID := byExternalID(jobs)
+	byID := jobsByID(jobs)
 
 	bios := byID[foxconnBIOS]
 	if bios.Title != "BIOS 工程師" || bios.Company != "Foxconn" || !bios.IsTechHint ||
@@ -104,7 +104,7 @@ func TestFoxconnSeenPostingsCostNoDetail(t *testing.T) {
 	if f.details != 1 || len(jobs) != 4 {
 		t.Fatalf("details read %d, jobs %d", f.details, len(jobs))
 	}
-	if j := byExternalID(jobs)[foxconnBIOS]; !j.SeenRefresh {
+	if j := jobsByID(jobs)[foxconnBIOS]; !j.SeenRefresh {
 		t.Errorf("seen posting not a refresh: %+v", j)
 	}
 }
@@ -115,7 +115,7 @@ func TestFoxconnDefersAFailedDetail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := byExternalID(jobs)[foxconnVietnam]; ok || len(jobs) != 3 {
+	if _, ok := jobsByID(jobs)[foxconnVietnam]; ok || len(jobs) != 3 {
 		t.Fatalf("a failed detail must be deferred, got %d jobs", len(jobs))
 	}
 	f = &foxconnFake{failDetail: foxconnVietnam}
@@ -126,14 +126,11 @@ func TestFoxconnDefersAFailedDetail(t *testing.T) {
 }
 
 func TestFoxconnFailsRatherThanEmpty(t *testing.T) {
-	raw, err := os.ReadFile("testdata/foxconn/vacancies.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := readFixture(t, "testdata/foxconn/vacancies.json")
 	cases := map[string]string{
 		"empty listing": `[]`,
-		"duplicate id":  strings.Replace(string(raw), foxconnJava, foxconnBIOS, 1),
-		"malformed id":  strings.Replace(string(raw), foxconnJava, "PP26022700001", 1),
+		"duplicate id":  strings.Replace(raw, foxconnJava, foxconnBIOS, 1),
+		"malformed id":  strings.Replace(raw, foxconnJava, "PP26022700001", 1),
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -15,16 +15,12 @@ import (
 // schema.org ItemList ld+json block naming every open posting's URL, and each posting's own
 // page carries a full schema.org JobPosting ld+json block — so both the listing and the detail
 // come from parsing embedded ld+json rather than a JSON API, like the other ld+json adapters.
-type geekhunterHTTP interface {
-	HTMLGetter
-}
-
 type geekhunter struct {
-	http geekhunterHTTP
+	http HTMLGetter
 }
 
 // NewGeekHunter builds the GeekHunter adapter over the given HTTP client.
-func NewGeekHunter(c geekhunterHTTP) Source { return geekhunter{http: c} }
+func NewGeekHunter(c HTMLGetter) Source { return geekhunter{http: c} }
 
 func (geekhunter) Provider() string { return "geekhunter" }
 
