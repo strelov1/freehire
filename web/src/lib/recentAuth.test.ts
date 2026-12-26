@@ -290,9 +290,9 @@ describe('without usable storage', () => {
         removeItem() {},
       },
     ],
-  ])('refuses to start a round trip it cannot possibly finish: %s', async (_case, storage) => {
+  ])('refuses to start a round trip it cannot possibly finish: %s', async (_case, unusable) => {
     // @ts-expect-error - install a stand-in
-    globalThis.sessionStorage = storage;
+    globalThis.sessionStorage = unusable;
 
     await expect(beginProviderReauthentication('google', '/my/integrations/api-keys')).rejects.toThrow();
     expect(assign).not.toHaveBeenCalled();
