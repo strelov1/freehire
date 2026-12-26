@@ -95,14 +95,6 @@ func newTestHZZ(f *hzzFake) hzz {
 	return s
 }
 
-func hzzByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestHZZParseFeedListsTitlelessItemsAndDecodesCroatian(t *testing.T) {
 	f := &hzzFake{}
 	doc, err := newTestHZZ(f).feed(context.Background(), fmt.Sprintf(hzzCountyFeed, 4))
@@ -132,7 +124,7 @@ func TestHZZFetchNewHydratesNewVacanciesOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	by := hzzByID(jobs)
+	by := jobsByID(jobs)
 	if len(by) != 2 {
 		t.Fatalf("jobs = %d, want 2 (the expired vacancy is dropped): %+v", len(by), jobs)
 	}

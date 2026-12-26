@@ -74,10 +74,7 @@ func TestInfoempleoHydratesNewPostingsNewestFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// The related rail's posting is not a card; 3206515 answers 404 and is not yielded.
 	if len(jobs) != 2 {
 		t.Fatalf("jobs = %+v, want the refreshed and the hydrated posting", jobs)

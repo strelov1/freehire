@@ -123,13 +123,7 @@ func (s infojobs) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	for _, o := range offers {
-		if job, ok := o.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(offers, infojobsOffer.toJob), nil
 }
 
 // FetchNew pages the listing and hydrates only what the catalogue lacks. A seen offer is a

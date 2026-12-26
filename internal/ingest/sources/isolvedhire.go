@@ -18,26 +18,19 @@ import (
 // URLs); each posting's fields come from that detail page's schema.org JobPosting ld+json —
 // the sitemap-plus-ld+json-detail shape shared with successfactors/clinch.
 type isolvedFamily struct {
-	http     isolvedHTTP
+	// The sitemap is read as a stream: some tenants' run past the buffered-body cap (see Fetch).
+	http     HTMLStreamGetter
 	provider string
 	host     string
 }
 
-// isolvedHTTP is the client capability the family needs: the sitemap as a stream (some tenants'
-// sitemaps run past the buffered-body cap — see Fetch) and each detail page as parsed HTML (for
-// its ld+json).
-type isolvedHTTP interface {
-	StreamGetter
-	HTMLGetter
-}
-
 // NewIsolvedHire builds the *.isolvedhire.com adapter.
-func NewIsolvedHire(c isolvedHTTP) Source {
+func NewIsolvedHire(c HTMLStreamGetter) Source {
 	return isolvedFamily{http: c, provider: "isolvedhire", host: "isolvedhire.com"}
 }
 
 // NewApplicantPro builds the *.applicantpro.com adapter (same platform, different host).
-func NewApplicantPro(c isolvedHTTP) Source {
+func NewApplicantPro(c HTMLStreamGetter) Source {
 	return isolvedFamily{http: c, provider: "applicantpro", host: "applicantpro.com"}
 }
 
