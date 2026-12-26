@@ -63,14 +63,15 @@ type excludedJobs interface {
 	FeedExcludedJobIDs(ctx context.Context, userID int64, before time.Time) ([]int64, error)
 }
 
-// feedState holds the per-source "seen" watermark and the latest index snapshot.
+// feedState holds the per-source "seen" watermark and the cutoff a new session opens with.
 // feedStateDB in production.
 type feedState interface {
 	// GetOrInitFeedSeen returns the watermark, storing initAt on the first read.
 	GetOrInitFeedSeen(ctx context.Context, userID int64, source string, initAt time.Time) (time.Time, error)
 	// AdvanceFeedSeen moves the watermark forward only.
 	AdvanceFeedSeen(ctx context.Context, userID int64, source string, at time.Time) error
-	SearchSnapshotAt(now time.Time) int64
+	// SearchSnapshotAt is how far the search index has got (feed.IndexedUpTo).
+	SearchSnapshotAt(ctx context.Context, now time.Time) (int64, error)
 	// FeedSource is the chosen saved search id; false means the profile (the default).
 	FeedSource(ctx context.Context, userID int64) (int64, bool, error)
 	// SetFeedSource stores the chosen source: a saved search id, or nil for the profile.
@@ -87,8 +88,8 @@ type feedSearch struct {
 }
 
 type feedStateDB struct {
-	q        *db.Queries
-	snapshot *feed.IndexSnapshot
+	q      *db.Queries
+	search searcher
 }
 
 func (s feedStateDB) GetOrInitFeedSeen(ctx context.Context, userID int64, source string, initAt time.Time) (time.Time, error) {
@@ -100,8 +101,8 @@ func (s feedStateDB) AdvanceFeedSeen(ctx context.Context, userID int64, source s
 	return s.q.AdvanceFeedSeen(ctx, db.AdvanceFeedSeenParams{UserID: userID, Source: source, At: pgconv.Instant(at)})
 }
 
-func (s feedStateDB) SearchSnapshotAt(now time.Time) int64 {
-	return s.snapshot.At(now)
+func (s feedStateDB) SearchSnapshotAt(ctx context.Context, now time.Time) (int64, error) {
+	return feed.IndexedUpTo(ctx, s.search, now)
 }
 
 func (s feedStateDB) FeedSource(ctx context.Context, userID int64) (int64, bool, error) {
@@ -246,10 +247,6 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 	if src.searchID != nil && src.search == nil {
 		return empty(feedReasonSearchDeleted, nil)
 	}
-	cur, err := h.pageCursor(c, userID, src.key)
-	if err != nil {
-		return err
-	}
 
 	profile, err := h.profiles.Get(c.Context(), userID)
 	if errors.Is(err, userprofile.ErrNotFound) && src.search == nil {
@@ -289,6 +286,12 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 		// Followed titles come back as the search text (title:"…" OR …).
 		q = vals.Get("q")
 	}
+	// Last, because a new session asks the search index for its cutoff: the reasons above must
+	// reach the candidate even while search is down.
+	cur, err := h.pageCursor(c, userID, src.key)
+	if err != nil {
+		return err
+	}
 	if c.Query("cursor") != "" && (cur.Version != version || cur.RankingVersion != rankingVersion) {
 		return empty(feedReasonSourceChanged, nil)
 	}
@@ -305,7 +308,7 @@ func (h *feedHandlers) Feed(c *fiber.Ctx) error {
 	} else {
 		meta.Degraded = "no_match_vector"
 	}
-	// Jobs indexed after the snapshot never shift a window; they appear after a restart.
+	// Jobs created after the snapshot never shift a window; they appear after a restart.
 	// New is (seen, snapshot], rest is everything at or before seen: the two never overlap.
 	query := func(phase string, limit, offset int) (search.SearchResult, error) {
 		f := withExcludedIDs(search.FilterFromValues(vals), excluded)
