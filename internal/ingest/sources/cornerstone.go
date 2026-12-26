@@ -15,17 +15,12 @@ import (
 // token as a Bearer credential, the rec-job-search/external/jobs endpoint returns every
 // requisition with its description inline, so no per-posting detail fetch is needed. One
 // token reads every career site of the tenant, so the board needs no site id.
-type cornerstoneHTTP interface {
-	TextGetter
-	HeaderJSONPoster
-}
-
 type cornerstone struct {
-	http cornerstoneHTTP
+	http TextHeaderPoster
 }
 
 // NewCornerstone builds the Cornerstone adapter over the given HTTP client.
-func NewCornerstone(c cornerstoneHTTP) Source { return cornerstone{http: c} }
+func NewCornerstone(c TextHeaderPoster) Source { return cornerstone{http: c} }
 
 func (cornerstone) Provider() string { return "cornerstone" }
 

@@ -4,10 +4,8 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
-	"slices"
 	"strings"
 
-	"github.com/strelov1/freehire/internal/dict/location"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -198,18 +196,20 @@ func (s coveto) detail(ctx context.Context, e CompanyEntry, p covetoPosting) (Jo
 	// "(Remote)" and "100% Home Office" postings carry it, "Homeoffice möglich" ones do not.
 	// Its absence says nothing, so it never yields "onsite".
 	remote := IsTelecommute(jp.JobLocationType)
+	// The country is left out of the text: it is a bare ISO code ("DE") and travels in Countries.
+	loc, countries := schemaPlacesLocation(jp.JobLocation)
 	j := Job{
 		ExternalID:     p.ID,
 		URL:            p.URL,
 		Title:          firstNonEmpty(strings.TrimSpace(jp.Title), p.Title),
 		Company:        firstNonEmpty(strings.TrimSpace(jp.HiringOrganization.Name), e.Company),
-		Location:       covetoLocation(jp.JobLocation),
+		Location:       loc,
 		Description:    sanitizeHTML(jp.Description),
 		Remote:         remote,
 		WorkMode:       workModeFromRemote(remote),
 		EmploymentType: covetoEmploymentType(jp.EmploymentType),
 		PostedAt:       parsePubDate(p.PubDate),
-		Countries:      covetoCountries(jp.JobLocation),
+		Countries:      countries,
 	}
 	if sal := jp.BaseSalary; sal != nil {
 		if period := schemaSalaryPeriod(sal.Value.UnitText); period != "" && sal.Currency != "" {
@@ -220,29 +220,6 @@ func (s coveto) detail(ctx context.Context, e CompanyEntry, p covetoPosting) (Jo
 		}
 	}
 	return j, true
-}
-
-// covetoLocation joins the workplace addresses. The country is left out of the text: it is a
-// bare ISO code ("DE") and travels in Countries instead.
-func covetoLocation(places schemaPlaces) string {
-	var parts []string
-	for _, pl := range places {
-		if l := joinNonEmpty(pl.Address.AddressLocality, pl.Address.AddressRegion); l != "" && !slices.Contains(parts, l) {
-			parts = append(parts, l)
-		}
-	}
-	return strings.Join(parts, "; ")
-}
-
-// covetoCountries reads the workplace addresses' countries, which coveto writes as ISO codes.
-func covetoCountries(places schemaPlaces) []string {
-	var out []string
-	for _, pl := range places {
-		if c := location.NormalizeCountry(pl.Address.AddressCountry); c != "" && !slices.Contains(out, c) {
-			out = append(out, c)
-		}
-	}
-	return out
 }
 
 // covetoEmploymentType maps the JobPosting employmentType, which coveto writes as one enum or a

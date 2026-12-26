@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -11,15 +10,6 @@ import (
 
 	"github.com/strelov1/freehire/internal/platform/json"
 )
-
-func cakeFixture(t *testing.T, name string) []byte {
-	t.Helper()
-	b, err := os.ReadFile("testdata/cake/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
-}
 
 // cakeFake answers searches through search and details from fixtures keyed by posting path.
 type cakeFake struct {
@@ -55,7 +45,7 @@ func (f *cakeFake) GetJSON(_ context.Context, u string, v any) error {
 	if !ok {
 		return &StatusError{Code: 404}
 	}
-	return json.Unmarshal(cakeFixture(f.t, name), v)
+	return json.Unmarshal([]byte(readFixture(f.t, "testdata/cake/"+name)), v)
 }
 
 const (
@@ -68,7 +58,7 @@ func cakeOnePage(t *testing.T, name string) func(cakeSearchRequest) (any, error)
 		if r.Page != 1 {
 			return map[string]any{"total_entries": 0, "total_relation": "eq", "data": []any{}}, nil
 		}
-		return cakeFixture(t, name), nil
+		return []byte(readFixture(t, "testdata/cake/"+name)), nil
 	}
 }
 
