@@ -95,20 +95,7 @@ var mtsAPIKeyPattern = regexp.MustCompile(`apiKey:"([^"]+)"`)
 
 // mtsExtractAPIKey returns the apiKey embedded in the page's script text, or "" if absent.
 func mtsExtractAPIKey(root *html.Node) string {
-	var found string
-	walk(root, func(n *html.Node) bool {
-		if found != "" {
-			return false
-		}
-		if n.Type == html.TextNode {
-			if m := mtsAPIKeyPattern.FindStringSubmatch(n.Data); m != nil {
-				found = m[1]
-				return false
-			}
-		}
-		return true
-	})
-	return found
+	return firstSubmatch(mtsAPIKeyPattern, textContent(root))
 }
 
 // list pages through every vacancy (offset += limit until pageInfo.total), sending the

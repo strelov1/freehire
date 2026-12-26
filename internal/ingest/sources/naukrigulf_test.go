@@ -90,14 +90,6 @@ func newTestNaukrigulf(f *naukrigulfFake) naukrigulf {
 	return s
 }
 
-func naukrigulfByID(jobs []Job) map[string]Job {
-	m := map[string]Job{}
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
-}
-
 const (
 	naukrigulfFinanceID      = "221126000090"
 	naukrigulfConfidentialID = "221126000078"
@@ -110,7 +102,7 @@ func TestNaukrigulfHydratesNewPostingsAndSkipsAnonymousOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := naukrigulfByID(jobs)
+	byID := jobsByID(jobs)
 	if len(byID) != 2 {
 		t.Fatalf("got %d postings, want 2 (the anonymous one is dropped): %v", len(byID), jobs)
 	}
@@ -158,7 +150,7 @@ func TestNaukrigulfRefreshesSeenPostingsWithoutBuyingTheirBody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := naukrigulfByID(jobs)
+	byID := jobsByID(jobs)
 	if !byID[naukrigulfFinanceID].SeenRefresh || byID[naukrigulfFinanceID].Description != "" {
 		t.Errorf("a stored posting must be a body-less refresh: %+v", byID[naukrigulfFinanceID])
 	}
@@ -261,7 +253,7 @@ func TestNaukrigulfAPostingTheSiteReportsGoneIsNotYielded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := naukrigulfByID(jobs)
+	byID := jobsByID(jobs)
 	if _, ok := byID[naukrigulfFinanceID]; ok || len(byID) != 1 {
 		t.Errorf("jobs = %v, want only the posting still served", jobs)
 	}

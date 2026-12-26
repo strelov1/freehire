@@ -42,15 +42,6 @@ func njoynFixture(t *testing.T, name string) string {
 	return string(b)
 }
 
-func njoynParse(t *testing.T, name string) *html.Node {
-	t.Helper()
-	root, err := html.Parse(strings.NewReader(njoynFixture(t, name)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
-
 var cgiEntry = CompanyEntry{Company: "CGI", Provider: "njoyn", Board: "cgi/corp/21001"}
 
 // testNjoyn is the adapter without its request pacing.
@@ -98,7 +89,7 @@ func TestNjoynBoard(t *testing.T) {
 }
 
 func TestNjoynListingPage(t *testing.T) {
-	rows, at, of, err := njoynListingPage(njoynParse(t, "cgi_listing_page1.html"))
+	rows, at, of, err := njoynListingPage(parseHTML(t, njoynFixture(t, "cgi_listing_page1.html")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,11 +106,11 @@ func TestNjoynListingPage(t *testing.T) {
 }
 
 func TestNjoynListingPageRejectsANonListing(t *testing.T) {
-	if _, _, _, err := njoynListingPage(njoynParse(t, "cgi_detail_J1126-1603.html")); err == nil {
+	if _, _, _, err := njoynListingPage(parseHTML(t, njoynFixture(t, "cgi_detail_J1126-1603.html"))); err == nil {
 		t.Error("a posting page was read as a listing")
 	}
 	for _, page := range []string{"cgi_refused.html", "radware_block.html"} {
-		if _, _, _, err := njoynListingPage(njoynParse(t, page)); !errors.Is(err, errNjoynRefused) {
+		if _, _, _, err := njoynListingPage(parseHTML(t, njoynFixture(t, page))); !errors.Is(err, errNjoynRefused) {
 			t.Errorf("%s read as %v, want errNjoynRefused", page, err)
 		}
 	}
@@ -376,7 +367,7 @@ func TestNjoynListingDoesNotAskAgainAfterARefusal(t *testing.T) {
 var lavalEntry = CompanyEntry{Company: "Société de transport de Laval", Provider: "njoyn", Board: "lavaltransit/cl2/60406"}
 
 func TestNjoynReadsTheSearchtableTemplate(t *testing.T) {
-	rows, at, of, err := njoynListingPage(njoynParse(t, "laval_listing_page1.html"))
+	rows, at, of, err := njoynListingPage(parseHTML(t, njoynFixture(t, "laval_listing_page1.html")))
 	if err != nil {
 		t.Fatal(err)
 	}

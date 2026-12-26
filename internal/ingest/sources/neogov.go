@@ -19,17 +19,11 @@ import (
 // the card's snippet; the absolute posted date and full description live on the detail page
 // (the list shows only a relative "Posted N weeks ago").
 type neogov struct {
-	http neogovHTTP
-}
-
-// neogovHTTP is the transport NEOGOV needs: a text GET that can set the XHR header the
-// endpoint requires to return job cards instead of the SPA shell.
-type neogovHTTP interface {
-	GetTextWithHeaders(ctx context.Context, url string, headers map[string]string) (string, error)
+	http HeaderTextGetter // without the XHR header the endpoint returns the SPA shell, not job cards
 }
 
 // NewNeogov builds the NEOGOV adapter over the given HTTP client.
-func NewNeogov(c neogovHTTP) Source { return neogov{http: c} }
+func NewNeogov(c HeaderTextGetter) Source { return neogov{http: c} }
 
 func (neogov) Provider() string { return "neogov" }
 
