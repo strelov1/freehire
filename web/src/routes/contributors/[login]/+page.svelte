@@ -57,12 +57,7 @@
   );
 </script>
 
-<Seo title="{who.login} — freehire contributors" {description} {canonical} image={`${canonical}/og.png`} />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
+<Seo title="{who.login} — freehire contributors" {description} {canonical} image={`${canonical}/og.png`} {jsonLd} />
 
 <div class="mx-auto w-full max-w-3xl px-4 py-10 sm:py-14">
   <a href={resolve('/contributors')} class="font-mono text-xs text-muted-foreground hover:underline">

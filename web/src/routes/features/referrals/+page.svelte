@@ -15,12 +15,8 @@
   title="Get referred — warm intros over cold applies | freehire"
   description="Ask an employee inside the company to put your name forward — anonymously, for free. freehire's referral marketplace connects job seekers with verified insiders who can refer them, and lets employees offer to refer good people in."
   {canonical}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <ReferralsLandingView />

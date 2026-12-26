@@ -36,17 +36,14 @@
   );
 </script>
 
+<!-- A card is a person, and a search engine's cache of one would outlive their decision
+to leave the network. The list page is indexable; an individual card is not. -->
 <Seo
   title="{heading} — freehire Talent Network"
   description="An anonymous candidate profile from freehire's Talent Network."
+  robots="noindex"
+  {jsonLd}
 />
-<svelte:head>
-  <!-- A card is a person, and a search engine's cache of one would outlive their decision
-  to leave the network. The list page is indexable; an individual card is not. -->
-  <meta name="robots" content="noindex" />
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto w-full max-w-6xl px-5 py-6 sm:px-4">
   <Breadcrumbs items={breadcrumbItems} class="mb-4" />

@@ -12,12 +12,13 @@
   import type { CompanyListItem } from '#lib/types.js';
   import { Badge, CountryFlag, EntityLogo } from '#lib/ui/index.js';
   import { countryLabel } from '#lib/facets.js';
+  import { COMPANY_FACETS } from '#lib/directoryFacets.js';
   import { companyLogoUrl } from '#lib/logo.js';
   import { pageCount, pageOffset } from '#lib/pagination.js';
   import States from './States.svelte';
   import Pagination from './Pagination.svelte';
   import BackerBadge from './BackerBadge.svelte';
-  import CompanyFilterSummary from './filters/CompanyFilterSummary.svelte';
+  import FacetFilterSummary from './filters/FacetFilterSummary.svelte';
   import CompanyFilterModal from './filters/CompanyFilterModal.svelte';
   import ListToolbar from './ListToolbar.svelte';
 
@@ -160,7 +161,7 @@
     <div
       class="sticky top-header-air max-h-[calc(100vh-6.5rem)] overflow-y-auto rounded-xl border border-border bg-card p-4"
     >
-      <CompanyFilterSummary store={filters} onOpen={() => (modalOpen = true)} />
+      <FacetFilterSummary facets={COMPANY_FACETS} store={filters} onOpen={() => (modalOpen = true)} />
     </div>
   </aside>
 

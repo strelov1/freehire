@@ -15,6 +15,7 @@
 // which shares its corner, and a page's own sticky call to action; both rules are below.
 
 import { isAccountArea } from './shellLayout';
+import { readFlag, writeFlag } from './storageFlag';
 
 /** localStorage key holding the visitor's answer to the star request. */
 const SUPPORT_DISMISSED_KEY = 'hire.support-toast-dismissed';
@@ -52,20 +53,5 @@ export function readDismissed(): boolean {
  *  Silently a no-op when storage is unavailable; the toast then returns on the next page
  *  load. */
 export function writeDismissed(): void {
-  try {
-    localStorage.setItem(SUPPORT_DISMISSED_KEY, '1');
-  } catch {
-    /* storage unavailable; the dismissal lasts for this page only */
-  }
-}
-
-/** Unavailable storage (Safari private mode, a blocked origin) reads as "not set" —
- *  showing a toast to someone who closed it is a smaller harm than a throw in the
- *  layout. */
-function readFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === '1';
-  } catch {
-    return false;
-  }
+  writeFlag(SUPPORT_DISMISSED_KEY);
 }

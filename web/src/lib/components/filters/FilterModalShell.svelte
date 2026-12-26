@@ -30,14 +30,12 @@
   let {
     open = false,
     onClose,
-    title = 'All filters',
     rail,
     sections,
     staged,
     entryCount,
     seed,
     apply,
-    applyDisabled = false,
     applyLabel,
     previewCount,
     countsFetch,
@@ -54,7 +52,6 @@
   }: {
     open?: boolean;
     onClose: () => void;
-    title?: string;
     rail: RailEntry[];
     sections: RailSection[];
     staged: StagedSurface;
@@ -63,7 +60,6 @@
     seed: () => void;
     /** Commit the staged copy (or a custom save). A thrown error keeps the modal open. */
     apply: () => void | Promise<void>;
-    applyDisabled?: boolean;
     /** Custom footer label (e.g. "Save"); when absent the button shows the live preview. */
     applyLabel?: string;
     /** Legacy total-only preview: the footer count. Used when `countsFetch` is absent. */
@@ -226,7 +222,7 @@
   let applyError = $state<string | null>(null);
 
   async function runApply() {
-    if (applyDisabled || applyBusy) return;
+    if (applyBusy) return;
     applyBusy = true;
     applyError = null;
     try {
@@ -291,7 +287,7 @@
       ]}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label="All filters"
       bind:this={dialogEl}
       {@attach focusTrap()}
     >
@@ -300,7 +296,7 @@
            onto its own full-width row under them. -->
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 sm:flex-nowrap">
         <h2 class="flex shrink-0 items-center gap-1.5 text-base font-semibold tracking-tight">
-          {title}
+          All filters
           {#if titleHint}{@render titleHint()}{/if}
         </h2>
         {#if searchItems}
@@ -432,7 +428,7 @@
           <button
             type="button"
             onclick={runApply}
-            disabled={applyDisabled || applyBusy}
+            disabled={applyBusy}
             class="inline-flex h-11 items-center gap-1.5 rounded-lg bg-brand px-6 text-sm font-semibold text-brand-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 shadow-sm"
           >
             {#if applyLabel}

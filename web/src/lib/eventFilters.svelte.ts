@@ -150,7 +150,6 @@ abstract class EventFacetOps implements FacetStore {
   }
 
   // No exclude or AND/OR on events; present for the FacetStore contract.
-  toggleSign() {}
   setMatchAll() {}
 
   clear() {

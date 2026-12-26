@@ -57,9 +57,6 @@ describe('jobFilterSearchItems', () => {
     const enabled = jobFilterSearchItems({ hideSeen: true });
     expect(matchFilterSearch(enabled, 'viewed').some((h) => h.action === 'hide-seen')).toBe(true);
     expect(jobFilterSearchItems().some((h) => h.action === 'hide-seen')).toBe(false);
-    expect(jobFilterSearchItems({ hideSeen: true, railKeys: ['salary'] }).some((h) => h.action === 'hide-seen')).toBe(
-      false,
-    );
   });
 
   it('offers Your watchlist only when the personal filters are available', () => {
@@ -81,17 +78,9 @@ describe('jobFilterSearchItems', () => {
         (h) => h.action === 'former-employers',
       ),
     ).toBe(false);
-    expect(
-      jobFilterSearchItems({ formerEmployers: true, railKeys: ['salary'] }).some(
-        (h) => h.action === 'former-employers',
-      ),
-    ).toBe(false);
   });
 
   it('hides panes and params the modal is not showing', () => {
-    const salary = jobFilterSearchItems({ railKeys: ['salary'] });
-    expect(salary.length).toBeGreaterThan(0);
-    expect(salary.every((h) => h.railKey === 'salary')).toBe(true);
     expect(jobFilterSearchItems({ exclude: ['seniority'] }).some((h) => h.param === 'seniority')).toBe(false);
     expect(jobFilterSearchItems().some((h) => h.action?.startsWith('open:'))).toBe(false);
   });

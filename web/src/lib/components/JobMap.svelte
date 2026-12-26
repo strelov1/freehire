@@ -506,7 +506,7 @@
   }
   @media (min-width: 640px) {
     .job-map.panel-open :global(.maplibregl-ctrl-bottom-right) {
-      right: calc(24rem + var(--spacing-3));
+      right: calc(24rem + 0.75rem);
     }
   }
   @media (prefers-reduced-motion: reduce) {

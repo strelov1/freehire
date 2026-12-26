@@ -139,6 +139,12 @@ export function sortBandsBySeniority(bands: InsightSalaryBand[]): InsightSalaryB
   );
 }
 
+/** The text colour of a growth figure: up, down or flat. */
+export function growthTone(growth: number): string {
+  if (growth > 0) return 'text-success-strong';
+  return growth < 0 ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground';
+}
+
 /** Format an integer salary figure in its currency, compactly (e.g. $155,000). */
 export function formatSalary(amount: number, currency: string): string {
   try {

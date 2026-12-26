@@ -9,10 +9,7 @@ vi.mock('#lib/signin.js', () => ({ promptSignIn: vi.fn() }));
 const hideJob = vi.fn();
 vi.mock('#lib/dismissedJobs.svelte.js', () => ({ hideJob: (s: string) => hideJob(s) }));
 vi.mock('#lib/savedJobs.svelte.js', () => ({
-  ensureSavedLoaded: vi.fn(),
-  isSaved: () => false,
-  markSaved: vi.fn(),
-  markUnsaved: vi.fn(),
+  savedJobs: { ensureLoaded: vi.fn(), has: () => false, mark: vi.fn(), unmark: vi.fn() },
 }));
 
 const { JobCardActions } = await import('./jobCardActions.svelte.js');

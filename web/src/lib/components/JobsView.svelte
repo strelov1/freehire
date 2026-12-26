@@ -9,8 +9,8 @@
   import { profileStore } from '#lib/profile.svelte.js';
   import { PUBLIC_OPEN_WITHIN } from '$app/env/public';
   import { openWithinEnabled } from '#lib/features.js';
-  import { ensureViewedLoaded } from '#lib/viewedJobs.svelte.js';
-  import { ensureSavedLoaded } from '#lib/savedJobs.svelte.js';
+  import { viewedJobs } from '#lib/viewedJobs.svelte.js';
+  import { savedJobs } from '#lib/savedJobs.svelte.js';
   import { ensureAppliedCompaniesLoaded } from '#lib/appliedCompanies.svelte.js';
   import { ensureDismissedLoaded, isDismissed } from '#lib/dismissedJobs.svelte.js';
   import { pinScope } from '#lib/feedScope.js';
@@ -226,8 +226,8 @@
     // because app.css already took it out of the flow before first paint.
     nudge.load();
     if (isAuthenticated()) {
-      ensureViewedLoaded();
-      ensureSavedLoaded();
+      viewedJobs.ensureLoaded();
+      savedJobs.ensureLoaded();
       ensureDismissedLoaded();
       ensureAppliedCompaniesLoaded();
     }

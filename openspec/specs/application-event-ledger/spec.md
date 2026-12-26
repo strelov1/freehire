@@ -24,7 +24,7 @@ enforced in a Fiber handler is a rule the in-process agent never meets.
 
 - **WHEN** `jobtracking.MarkApplied` sets `applied_at` for the first time
 - **THEN** the `applied` event is written inside the transaction that already holds
-  `LockJobForApply`, so the row and its event cannot diverge
+  `LockJob`, so the row and its event cannot diverge
 
 #### Scenario: An unchanged value emits nothing
 

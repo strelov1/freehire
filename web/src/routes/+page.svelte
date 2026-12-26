@@ -24,12 +24,8 @@
   title="freehire — the open-source search engine for tech jobs"
   description={`Search ${jobs} tech jobs straight from company career boards on the site, from your AI agent over MCP and the CLI, or through the Jobs API. Deduplicated, tagged by stack, seniority and location. Free search, open source.`}
   canonical="{origin}/"
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <!-- The same container every landing route here brings (/about, /cli,
      /features/*): `main` is a bare `flex-1` with no width or padding of its own, so a

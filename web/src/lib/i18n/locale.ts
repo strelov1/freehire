@@ -5,10 +5,6 @@ export const SUPPORTED_LOCALES = ['en', 'ru', 'es', 'pt', 'de', 'fr'] as const;
 
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
-export function isLocale(value: string | null | undefined): value is Locale {
-  return !!value && (SUPPORTED_LOCALES as readonly string[]).includes(value);
-}
-
 /** The locales the account section is actually WRITTEN in — a subset of
  *  `SUPPORTED_LOCALES`, which is what `users.language` accepts.
  *
