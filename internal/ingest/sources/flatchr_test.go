@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 )
@@ -24,11 +23,8 @@ const flatchrNotFoundPage = `<section class="notFound">
 // TestFlatchrFetchMapsBoardDocument reads the real Mila board captured 2026-10-24 (company
 // prose trimmed): six vacancies spanning all three telework values.
 func TestFlatchrFetchMapsBoardDocument(t *testing.T) {
-	doc, err := os.ReadFile("testdata/flatchr/mila.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	fake := (&routedHTTP{}).route("careers.flatchr.io/company/mila.json", string(doc))
+	doc := readFixture(t, "testdata/flatchr/mila.json")
+	fake := (&routedHTTP{}).route("careers.flatchr.io/company/mila.json", doc)
 	jobs, err := NewFlatchr(fake).Fetch(context.Background(), CompanyEntry{Provider: "flatchr", Board: "mila", Company: "Mila"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -36,10 +32,7 @@ func TestFlatchrFetchMapsBoardDocument(t *testing.T) {
 	if len(jobs) != 6 {
 		t.Fatalf("got %d jobs, want 6", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	remote := byID["D3NVZdqRPMYnMyb6"]
 	if remote.URL != "https://careers.flatchr.io/fr/company/mila/vacancy/d3nvzdqrpmynmyb6-100-teletravail-gestionnaire-senior-sinistres-mri-mrh-f-h/" {

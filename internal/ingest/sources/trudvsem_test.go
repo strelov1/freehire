@@ -82,10 +82,7 @@ func TestTrudvsemFetchMaps(t *testing.T) {
 	if len(fake.gotRegions) == 0 || fake.gotRegions[0] != "7700000000000" {
 		t.Errorf("region path = %v, want first 7700000000000", fake.gotRegions)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j, ok := byID["AA-1"]
 	if !ok {
 		t.Fatalf("AA-1 not mapped")

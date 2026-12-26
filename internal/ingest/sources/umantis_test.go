@@ -242,10 +242,7 @@ func TestUmantisPostingLinks(t *testing.T) {
 		`<a href="/Vacancies/789/Application/CheckLogin/2">An apply link</a>` +
 		`<a href="/Jobs/All?page=2">Next</a>` +
 		`</body></html>`
-	root, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, page)
 	links := UmantisPostingLinks(base, root)
 	want := []UmantisPostingLink{
 		{ID: "9307", URL: "https://jobs.example.com/Vacancies/9307/Description/2", Title: "Event Manager"},

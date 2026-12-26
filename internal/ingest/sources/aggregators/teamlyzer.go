@@ -171,7 +171,7 @@ func (s teamlyzer) list(ctx context.Context) ([]teamlyzerPosting, error) {
 func parseTeamlyzerList(root *xhtml.Node) []teamlyzerPosting {
 	var out []teamlyzerPosting
 	kit.Walk(root, func(n *xhtml.Node) bool {
-		if n.Type != xhtml.ElementNode || n.Data != "a" || !nodeClass(n, "jobcard__title-link") {
+		if n.Type != xhtml.ElementNode || n.Data != "a" || !kit.HasClass(n, "jobcard__title-link") {
 			return true
 		}
 		href := kit.Attr(n, "href")
@@ -189,10 +189,10 @@ func parseTeamlyzerList(root *xhtml.Node) []teamlyzerPosting {
 			Title: kit.TextContent(n),
 		}
 		if card := enclosingClass(n, "jobcard"); card != nil {
-			if c := findClassNode(card, "jobcard__company"); c != nil {
+			if c := kit.FirstByClass(card, "jobcard__company"); c != nil {
 				p.Company = kit.TextContent(c)
 			}
-			if l := findClassNode(card, "jobcard__location"); l != nil {
+			if l := kit.FirstByClass(card, "jobcard__location"); l != nil {
 				p.Location = kit.TextContent(l)
 			}
 		}
@@ -206,7 +206,7 @@ func parseTeamlyzerList(root *xhtml.Node) []teamlyzerPosting {
 
 func enclosingClass(n *xhtml.Node, class string) *xhtml.Node {
 	for p := n.Parent; p != nil; p = p.Parent {
-		if p.Type == xhtml.ElementNode && nodeClass(p, class) {
+		if p.Type == xhtml.ElementNode && kit.HasClass(p, class) {
 			return p
 		}
 	}
@@ -250,7 +250,7 @@ func (s teamlyzer) detail(ctx context.Context, p teamlyzerPosting) (kit.Job, boo
 		Description:         ldDescription(ld.Description),
 		Remote:              remote,
 		WorkMode:            kit.WorkModeFromRemote(remote),
-		EmploymentType:      ldEmploymentType(ld.EmploymentType),
+		EmploymentType:      kit.SchemaEmploymentRaw(ld.EmploymentType),
 		PostedAt:            ldPostedAt(ld.DatePosted),
 		ApplicationDeadline: ldDeadline(ld.ValidThrough),
 	}

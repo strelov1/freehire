@@ -85,10 +85,7 @@ func TestTwoGISFetchListingThenDetailAndMaps(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	remote, ok := byID["406"]
 	if !ok {

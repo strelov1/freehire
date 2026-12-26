@@ -296,10 +296,7 @@ func TestEuresFetchNewSkipsTheDetailOfASeenPosting(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2", len(jobs))
 	}
-	byID := map[string]kit.Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if seen := byID["ID-0"]; !seen.SeenRefresh || seen.Title != "T" || seen.Company != "Co" || seen.URL == "" {
 		t.Errorf("seen posting = %+v, want a SeenRefresh carrying title, company and URL", seen)
 	}
@@ -358,7 +355,7 @@ func TestEuresMapsFieldsHappyPath(t *testing.T) {
 	if !j.IsTechHint {
 		t.Error("IsTechHint = false, want true (adapter is ICT-occupation-scoped)")
 	}
-	if !slices.Equal(dedupSorted(j.Countries), []string{"de", "gr"}) {
+	if !slices.Equal(slices.Sorted(slices.Values(j.Countries)), []string{"de", "gr"}) {
 		t.Errorf("Countries = %v, want [de gr] (EL normalizes to gr)", j.Countries)
 	}
 	if j.EmploymentType != "full_time" {
@@ -452,11 +449,4 @@ func TestEuresEmploymentTypeMapping(t *testing.T) {
 			}
 		})
 	}
-}
-
-// dedupSorted returns a sorted copy of ss for order-independent slice comparison.
-func dedupSorted(ss []string) []string {
-	out := slices.Clone(ss)
-	slices.Sort(out)
-	return out
 }

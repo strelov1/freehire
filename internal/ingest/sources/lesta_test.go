@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -45,21 +44,12 @@ func (f *lestaFake) GetHTML(_ context.Context, url string) (*html.Node, error) {
 	return html.Parse(strings.NewReader(body))
 }
 
-func lestaFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
 // lestaListing is the real listing captured 2026-10-15: 38 vacancies over offsets 0, 15 and 30.
 func lestaListing(t *testing.T) map[string]string {
 	return map[string]string{
-		"https://join.lesta.team/filters?offset=0":  lestaFixture(t, "lesta_filters_0.json"),
-		"https://join.lesta.team/filters?offset=15": lestaFixture(t, "lesta_filters_15.json"),
-		"https://join.lesta.team/filters?offset=30": lestaFixture(t, "lesta_filters_30.json"),
+		"https://join.lesta.team/filters?offset=0":  readFixture(t, "testdata/lesta_filters_0.json"),
+		"https://join.lesta.team/filters?offset=15": readFixture(t, "testdata/lesta_filters_15.json"),
+		"https://join.lesta.team/filters?offset=30": readFixture(t, "testdata/lesta_filters_30.json"),
 	}
 }
 
@@ -67,7 +57,7 @@ func lestaListing(t *testing.T) map[string]string {
 // rather than stored body-less.
 func TestLestaFetchFromFixtures(t *testing.T) {
 	const url575 = "https://join.lesta.team/vacancy/senior-backend-engineer/575"
-	f := &lestaFake{json: lestaListing(t), pages: map[string]string{url575: lestaFixture(t, "lesta_vacancy.html")}}
+	f := &lestaFake{json: lestaListing(t), pages: map[string]string{url575: readFixture(t, "testdata/lesta_vacancy.html")}}
 
 	jobs, err := NewLesta(f).Fetch(context.Background(), CompanyEntry{Company: "Lesta Games"})
 	if err != nil {

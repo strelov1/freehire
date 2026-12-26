@@ -56,18 +56,9 @@ func (f *jobsgeFake) GetHTML(_ context.Context, u string) (*html.Node, error) {
 	return html.Parse(strings.NewReader(body))
 }
 
-func jobsgeFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile(fmt.Sprintf("testdata/jobsge/%s", name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 func newJobsGeFake(t *testing.T) *jobsgeFake {
 	t.Helper()
-	listing := jobsgeFixture(t, "listing.html")
+	listing := readFixture(t, "testdata/jobsge/listing.html")
 	return &jobsgeFake{
 		list: func(int) string { return listing }, // every page repeats: the end after page 1
 		pages: map[string]string{
@@ -119,7 +110,7 @@ func TestJobsGeListingRows(t *testing.T) {
 
 func TestJobsGeListRefusesAPageWithOnlyVIPRows(t *testing.T) {
 	f := newJobsGeFake(t)
-	full := jobsgeFixture(t, "listing.html")
+	full := readFixture(t, "testdata/jobsge/listing.html")
 	vipOnly := strings.Replace(full, `<table id="job_list_table">`, `<table class="vipEntries">`, 1)
 	f.list = func(page int) string {
 		if page == 1 {
@@ -135,7 +126,7 @@ func TestJobsGeListRefusesAPageWithOnlyVIPRows(t *testing.T) {
 func TestJobsGeWalkEndsOnTheRepeatedLastPage(t *testing.T) {
 	f := newJobsGeFake(t)
 	// Page 1 holds the six ads, page 2 two more, every later page repeats page 2.
-	one, two := jobsgeFixture(t, "listing.html"), strings.Replace(jobsgeFixture(t, "listing.html"), `id="774997"`, `id="700001"`, 1)
+	one, two := readFixture(t, "testdata/jobsge/listing.html"), strings.Replace(readFixture(t, "testdata/jobsge/listing.html"), `id="774997"`, `id="700001"`, 1)
 	two = strings.ReplaceAll(two, "view=jobs&id=774997", "view=jobs&id=700001")
 	f.list = func(page int) string {
 		if page == 1 {
@@ -164,7 +155,7 @@ func TestJobsGeListingFailures(t *testing.T) {
 	f = newJobsGeFake(t)
 	f.list = func(page int) string {
 		if page == 1 {
-			return jobsgeFixture(t, "listing.html")
+			return readFixture(t, "testdata/jobsge/listing.html")
 		}
 		return "<html><body></body></html>"
 	}
@@ -187,7 +178,7 @@ func TestJobsGeListingFailures(t *testing.T) {
 	n := 0
 	f.list = func(page int) string {
 		n++
-		return strings.NewReplacer("774997", fmt.Sprint(800000+n), "774995", fmt.Sprint(900000+n)).Replace(jobsgeFixture(t, "listing.html"))
+		return strings.NewReplacer("774997", fmt.Sprint(800000+n), "774995", fmt.Sprint(900000+n)).Replace(readFixture(t, "testdata/jobsge/listing.html"))
 	}
 	if _, err := fastJobsGe(f).list(context.Background()); err == nil {
 		t.Error("an endless listing succeeded")
@@ -200,10 +191,7 @@ func TestJobsGeBodyComesFromTheLanguageTheAdIsWrittenIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	ge := byID["774997"]
 	if !strings.Contains(ge.Description, "მოვალეობები") || strings.Contains(ge.Description, "See full text") {
 		t.Errorf("Georgian ad body = %q", ge.Description)

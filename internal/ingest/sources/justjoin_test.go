@@ -90,14 +90,6 @@ func newTestJustJoin(f *justjoinFake) justjoinSite {
 	return s
 }
 
-func justjoinByID(jobs []Job) map[string]Job {
-	m := make(map[string]Job, len(jobs))
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
-}
-
 func TestJustJoinHydratesNewOffersAndRefreshesSeenOnes(t *testing.T) {
 	f := &justjoinFake{}
 	seenSlug := "link-group-senior-security-developer-krakow-security"
@@ -105,7 +97,7 @@ func TestJustJoinHydratesNewOffersAndRefreshesSeenOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := justjoinByID(jobs)
+	byID := jobsByID(jobs)
 	if len(byID) != 3 {
 		t.Fatalf("got %d jobs, want 3 (seen refresh, Sii, KAMSOFT; DCG expired): %v", len(byID), byID)
 	}
@@ -324,13 +316,10 @@ func TestJustJoinPreferredPay(t *testing.T) {
 }
 
 func TestJustJoinUnresolvedBodyRowIsNoAnswer(t *testing.T) {
-	raw, err := os.ReadFile("testdata/justjoin/offer_kamsoft.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := readFixture(t, "testdata/justjoin/offer_kamsoft.html")
 	// Renaming the body row's id leaves the offer's "$81" reference pointing at nothing.
-	page := strings.Replace(string(raw), "\\n81:T", "\\n9f81:T", 1)
-	if page == string(raw) {
+	page := strings.Replace(raw, "\\n81:T", "\\n9f81:T", 1)
+	if page == raw {
 		t.Fatal("fixture no longer carries the body row this test renames")
 	}
 	f := &justjoinTextFake{page: page}

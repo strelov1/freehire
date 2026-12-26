@@ -81,7 +81,7 @@ func TestMediaTekFetchMapsTheCatalogue(t *testing.T) {
 			t.Errorf("posting page asked without the locale cookie: %q", c)
 		}
 	}
-	byID := byExternalID(jobs)
+	byID := jobsByID(jobs)
 
 	sw := byID["MTK120260519002"]
 	if sw.Title != "System Performance Optimization Technical Manager - HsinChu" || sw.Company != "MediaTek" ||
@@ -117,7 +117,7 @@ func TestMediaTekSeenPostingsCostNoDetail(t *testing.T) {
 	if f.details != 1 || len(jobs) != 3 {
 		t.Fatalf("details read %d, jobs %d", f.details, len(jobs))
 	}
-	if j := byExternalID(jobs)["MTK120260519002"]; !j.SeenRefresh || j.Description != "" {
+	if j := jobsByID(jobs)["MTK120260519002"]; !j.SeenRefresh || j.Description != "" {
 		t.Errorf("seen posting not a bare refresh: %+v", j)
 	}
 }
@@ -128,7 +128,7 @@ func TestMediaTekDefersAFailedDetail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := byExternalID(jobs)["MTK120260630006"]; ok || len(jobs) != 2 {
+	if _, ok := jobsByID(jobs)["MTK120260630006"]; ok || len(jobs) != 2 {
 		t.Fatalf("a failed detail must be deferred, got %d jobs", len(jobs))
 	}
 }
