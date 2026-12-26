@@ -6,7 +6,7 @@ export interface LocationFields {
   workModes: string[];
   remoteRegions: string[];
   remoteCountries: string[];
-  /** Whether the reach was asked at all. If it was, an empty one is an answer too: "anywhere". */
+  /** Whether an empty reach is an answer, "anywhere". If not, it was never asked for. */
   reachAsked: boolean;
   baseCountry: string;
   baseCity: string;
@@ -41,6 +41,11 @@ export function asksReach(workModes: string[]): boolean {
   return workModes.length === 0 || workModes.includes('remote');
 }
 
+/** Whether the reach names any place. */
+function namesReach(f: Pick<LocationFields, 'remoteRegions' | 'remoteCountries'>): boolean {
+  return f.remoteRegions.length > 0 || f.remoteCountries.length > 0;
+}
+
 /** Whether these work formats ask about relocation: only physical work has a place to move to. */
 export function asksRelocation(workModes: string[]): boolean {
   return workModes.includes('onsite') || workModes.includes('hybrid');
@@ -65,9 +70,8 @@ export function asksRelocation(workModes: string[]): boolean {
 export function buildLocationPreferences(f: LocationFields): LocationPreferences | null {
   const baseCountry = f.baseCountry.trim();
   const baseCity = f.baseCity.trim();
-  const statesReach = f.remoteRegions.length > 0 || f.remoteCountries.length > 0;
 
-  if (f.workModes.length === 0 && !statesReach && !baseCountry && !baseCity) return null;
+  if (f.workModes.length === 0 && !namesReach(f) && !baseCountry && !baseCity) return null;
 
   return {
     work_modes: f.workModes,
@@ -85,26 +89,39 @@ export function buildLocationPreferences(f: LocationFields): LocationPreferences
  *  known here before. The block is stored whole as JSONB and echoed back verbatim (see
  *  internal/userprofile/location.go), so one written before a sub-object existed in the schema
  *  can still lack it entirely. */
-export function locationFields(block: LocationPreferences | null, seen = NOTHING_SEEN): LocationFields {
+export function locationFields(block: LocationPreferences | null, seen?: LocationFields): LocationFields {
   const workModes = block?.work_modes ?? [];
   const { regions: remoteRegions = [], countries: remoteCountries = [] } = block?.remote ?? {};
+  const reach = { remoteRegions, remoteCountries };
   const {
     open: relocOpen = false,
     regions: relocRegions = [],
     countries: relocCountries = [],
     cities: relocCities = [],
   } = block?.relocation ?? {};
-  const hasReach = asksReach(workModes) || remoteRegions.length + remoteCountries.length > 0;
   const hasTargets = relocOpen || relocRegions.length + relocCountries.length + relocCities.length > 0;
   return {
+    ...NOTHING_SEEN,
     ...seen,
     workModes,
+    reachAsked: reachAsked(workModes, seen),
     baseCountry: block?.base?.country ?? '',
     baseCity: block?.base?.city ?? '',
-    ...(hasReach && { remoteRegions, remoteCountries, reachAsked: true }),
+    ...((asksReach(workModes) || namesReach(reach)) && reach),
     ...((asksRelocation(workModes) || relocOpen) && { relocOpen }),
     ...(hasTargets && { relocRegions, relocCountries, relocCities }),
   };
+}
+
+/** Whether an empty reach, beside these work formats, is the answer "anywhere". With no format
+ *  picked it is, since the reach alone bounds the search then. Beside remote work it is too, but
+ *  not when that was accepted since the card opened: trying a format is no answer. And once
+ *  another tab has hidden the reach it is not, since it may have changed there before that. */
+function reachAsked(workModes: string[], seen?: LocationFields): boolean {
+  if (workModes.length === 0) return true;
+  if (!seen) return workModes.includes('remote');
+  if (asksReach(seen.workModes) && !asksReach(workModes)) return false;
+  return seen.reachAsked || namesReach(seen);
 }
 
 /** The base a CV was read to say. A CV that names several countries, or none, says no base:
@@ -123,7 +140,7 @@ function onlyOne(list: string[] = []): string {
  *  starts at home then. */
 export function withWorkFormat(f: LocationFields, format: string, on: boolean): LocationFields {
   const workModes = withValue(f.workModes, format, on);
-  const next = { ...f, workModes, reachAsked: f.reachAsked || asksReach(workModes) };
-  if (workModes.length > 0 || f.reachAsked || !f.baseCountry) return next;
+  const next = { ...f, workModes, reachAsked: f.reachAsked || workModes.length === 0 };
+  if (workModes.length > 0 || f.reachAsked || namesReach(f) || !f.baseCountry) return next;
   return { ...next, remoteCountries: [f.baseCountry] };
 }

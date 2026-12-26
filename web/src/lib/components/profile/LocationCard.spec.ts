@@ -250,21 +250,48 @@ describe('an answer that the formats hide', () => {
     await pick('Hybrid');
     expect(stored()).toEqual({ ...anywhere, work_modes: undefined, base: { country: 'pt', city: 'Lisbon' } });
   });
+
+  // The other tab may have named a place before that, and the server forgot it.
+  it.each([{ shown: anywhere }, { shown: { ...anywhere, work_modes: ['remote'] } }])(
+    'is not "anywhere" once another tab hid it, but home',
+    async ({ shown }) => {
+      const { elsewhere, pick, reread, stored } = card(shown);
+      elsewhere({ location_preferences: onsite });
+      await reread();
+      await pick('On-site');
+      expect(stored()?.remote).toEqual({ countries: ['pt'] });
+    },
+  );
 });
 
-describe('a place typed in full', () => {
-  it('is saved once the field is left, though another one is shown before its search answers', async () => {
+describe('a place typed in full, with another one shown before its search answers', () => {
+  async function typed() {
     let answer!: (rows: { value: string; country: string }[]) => void;
     mock.searchCities.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    const { base, elsewhere, pick, stored } = card(portugal);
-    await fireEvent.input(base, { target: { value: 'Berlin' } });
-    await fireEvent.blur(base);
-    elsewhere({ location_preferences: { ...portugal, base: { country: 'es', city: 'Madrid' } } });
-    await pick('Remote');
-    expect(base.value).toBe('Madrid, Spain');
-    answer([{ value: 'Berlin', country: 'de' }]);
+    const tab = card(portugal);
+    await fireEvent.input(tab.base, { target: { value: 'Berlin' } });
+    await fireEvent.blur(tab.base);
+    tab.elsewhere({ location_preferences: { ...portugal, base: { country: 'es', city: 'Madrid' } } });
+    await tab.pick('Remote');
+    expect(tab.base.value).toBe('Madrid, Spain');
+    return { ...tab, answer: () => answer([{ value: 'Berlin', country: 'de' }]) };
+  }
+
+  it('is saved, since the field was left', async () => {
+    const { answer, base, stored } = await typed();
+    answer();
     await waitFor(() => expect(stored()?.base).toEqual({ country: 'de', city: 'Berlin' }));
     expect(base.value).toBe('Berlin, Germany');
+  });
+
+  it('is forgotten once the field is entered again', async () => {
+    const { answer, base, stored } = await typed();
+    await fireEvent.focus(base);
+    answer();
+    await new Promise((resolve) => setTimeout(resolve));
+    await fireEvent.blur(base);
+    expect(base.value).toBe('Madrid, Spain');
+    expect(stored()?.base).toEqual({ country: 'es', city: 'Madrid' });
   });
 });
 

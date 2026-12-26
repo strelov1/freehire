@@ -123,7 +123,7 @@ describe('locationFields', () => {
   });
 
   it.each([
-    { hides: 'the reach', change: { workModes: ['onsite'] } },
+    { hides: 'the reach', change: { workModes: ['onsite'], reachAsked: false } },
     { hides: 'relocation', change: { workModes: ['remote'] } },
     { hides: 'where to move', change: { relocOpen: false } },
   ])('takes an answer the block does not keep from those seen before: $hides', ({ change }) => {
@@ -140,6 +140,31 @@ describe('locationFields', () => {
     expect(locationFields(move, { ...everything, relocOpen: false })).toEqual(
       fields({ workModes: ['remote'], reachAsked: true, relocOpen: true }),
     );
+  });
+});
+
+describe('an empty reach', () => {
+  const isAnswer = (workModes: string[], seen?: Partial<LocationFields>) =>
+    locationFields(buildLocationPreferences(fields({ workModes })), seen && fields(seen)).reachAsked;
+
+  it('is the answer "anywhere" with no format picked, and beside remote work', () => {
+    expect(isAnswer([])).toBe(true);
+    expect(isAnswer(['remote'])).toBe(true);
+    expect(isAnswer(['onsite'])).toBe(false);
+  });
+
+  it('is no answer beside remote work accepted since', () => {
+    expect(isAnswer(['onsite', 'remote'], { workModes: ['onsite'] })).toBe(false);
+  });
+
+  it('is one still when it was hidden here, or another reach was taken out', () => {
+    expect(isAnswer(['onsite'], { workModes: ['onsite'], reachAsked: true })).toBe(true);
+    expect(isAnswer(['remote'], { workModes: ['remote'], remoteRegions: ['eu'] })).toBe(true);
+  });
+
+  it('is none any more when another tab has hidden it', () => {
+    expect(isAnswer(['onsite'], { workModes: [], reachAsked: true })).toBe(false);
+    expect(isAnswer(['onsite'], { workModes: ['remote'], reachAsked: true })).toBe(false);
   });
 });
 
@@ -179,9 +204,14 @@ describe('withWorkFormat', () => {
     expect(withWorkFormat(none, 'onsite', false)).toEqual(none);
   });
 
-  it('counts the reach as asked once remote work is accepted', () => {
+  it('starts it there too after remote work was tried, but keeps a place named meanwhile', () => {
     const remote = withWorkFormat(onsite, 'remote', true);
-    expect(withWorkFormat(withWorkFormat(remote, 'remote', false), 'onsite', false).remoteCountries).toEqual([]);
+    const dropBoth = (f: LocationFields) => withWorkFormat(withWorkFormat(f, 'remote', false), 'onsite', false);
+    expect(dropBoth(remote)).toMatchObject({ remoteRegions: [], remoteCountries: ['pt'] });
+    expect(dropBoth({ ...remote, remoteRegions: ['eu'] })).toMatchObject({
+      remoteRegions: ['eu'],
+      remoteCountries: [],
+    });
   });
 
   it('changes nothing more when it is made twice', () => {

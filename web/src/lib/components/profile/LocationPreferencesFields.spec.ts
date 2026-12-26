@@ -128,11 +128,15 @@ describe('where to take work, with no format picked', () => {
     expect(saved()?.remote.countries).toEqual(['pt']);
   });
 
-  it('starts at home when physical work is dropped, which is where that work was', async () => {
-    const { format, saved } = card(block({ work_modes: ['onsite'], base: { country: 'pt', city: 'Lisbon' } }));
-    await fireEvent.click(format('On-site'));
-    expect(saved()?.remote.countries).toEqual(['pt']);
-  });
+  it.each([{ before: [] }, { before: ['Remote', 'Remote'] }])(
+    'starts at home when physical work is dropped, which is where that work was (after: $before)',
+    async ({ before }) => {
+      const { format, saved } = card(block({ work_modes: ['onsite'], base: { country: 'pt', city: 'Lisbon' } }));
+      for (const name of [...before, 'On-site']) await fireEvent.click(format(name));
+      expect(saved()?.work_modes).toEqual([]);
+      expect(saved()?.remote.countries).toEqual(['pt']);
+    },
+  );
 
   it('keeps "anywhere" when a format is picked and dropped by mistake', async () => {
     const { format, saved } = card(block({ base: { country: 'pt' } }));

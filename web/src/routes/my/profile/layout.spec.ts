@@ -8,7 +8,7 @@ import ProfileLayout from './+layout.svelte';
 // layout must not open its gate until then.
 
 const { profileStore, resumeStore, screeningStore, auth } = vi.hoisted(() => ({
-  auth: { user: { tier: 'free' } as { tier?: string } | null },
+  auth: { user: { tier: 'free' } as { tier?: string } | null, reread: () => {} },
   profileStore: {
     loaded: true,
     profile: { skills: [] } as unknown,
@@ -22,10 +22,17 @@ const { profileStore, resumeStore, screeningStore, auth } = vi.hoisted(() => ({
 
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/my/profile') } }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
-vi.mock('#lib/auth.svelte.js', () => ({
-  isAuthenticated: () => auth.user !== null,
-  currentUser: () => auth.user,
-}));
+vi.mock('#lib/auth.svelte.js', async () => {
+  const { createSubscriber } = await import('svelte/reactivity');
+  const follow = createSubscriber((update) => {
+    auth.reread = update;
+  });
+  const currentUser = () => {
+    follow();
+    return auth.user;
+  };
+  return { currentUser, isAuthenticated: () => currentUser() !== null };
+});
 vi.mock('#lib/profile.svelte.js', () => ({ profileStore }));
 vi.mock('#lib/resume.svelte.js', () => ({ resumeStore }));
 vi.mock('#lib/screening.svelte.js', () => ({ screeningStore }));
@@ -117,6 +124,18 @@ describe('profile layout gate', () => {
     await settle();
     expect(screen.queryByText('section content')).toBeNull();
     expect(screen.getByText("Couldn't load your profile.")).toBeTruthy();
+  });
+
+  it('keeps the open section, and what its editors hold, when the session is read again', async () => {
+    resumeStore.loaded = true;
+    resumeStore.ensureLoaded.mockResolvedValue(undefined);
+    render(ProfileLayout, { props: { children } });
+    await settle();
+    const section = screen.getByText('section content');
+    auth.user = { tier: 'free' };
+    auth.reread();
+    await settle();
+    expect(screen.getByText('section content')).toBe(section);
   });
 });
 

@@ -17,8 +17,10 @@ Retry SHALL follow the same rule.
 
 A choice on the place card can hide a question, and the answer to it is then not stored. While
 the card is open it SHALL remember the last answer it knew, and a choice that asks the question
-again SHALL be saved with that answer. An answer given to a question that a choice made in
-another tab has hidden SHALL NOT be stored, and the card SHALL show that choice.
+again SHALL be saved with that answer. An empty reach that another tab has hidden is the one
+exception: an old tab must not open the search to the whole world (see
+`search-profile-location`). An answer given to a question that a choice made in another tab has
+hidden SHALL NOT be stored, and the card SHALL show that choice.
 
 When the stored record cannot be read, nothing SHALL be saved and the card SHALL say so.
 
@@ -59,6 +61,12 @@ gap.
 - **WHEN** two tabs show a search bounded to Portugal with no work format picked, and a person
   accepts on-site work in one of them, returns to the other and accepts remote work there
 - **THEN** both formats are accepted, and remote work is still bounded to Portugal
+
+#### Scenario: The timezone is saved below the place card
+
+- **WHEN** a person picks Europe with no work format, accepts on-site work, changes the timezone in
+  the same section, and drops on-site work again
+- **THEN** the card was open all along, and the search is bounded to Europe as before
 
 ### Requirement: A failed save keeps what was typed
 

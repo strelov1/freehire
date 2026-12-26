@@ -61,8 +61,8 @@ the saved value is whatever the user submits.
 
 #### Scenario: The base control is pre-filled from the derived geography
 
-- **WHEN** a signed-in user with no saved base country, whose CV derives exactly one
-  country, opens the profile editor
+- **WHEN** a signed-in user with no saved base, whose CV derives exactly one country, opens
+  the profile editor
 - **THEN** the base country control is pre-filled with the derived country, and saving
   without further edits stores it as their stated base
 
@@ -96,9 +96,9 @@ The profile edit UI SHALL present the reach control when remote work is accepted
 no work mode is picked, since no work mode means any. What it shows SHALL be what the
 profile alert and "Apply my profile" search by. Dropping the last work mode SHALL NOT widen
 the search: a user whose reach was never asked, because they accepted physical work only,
-starts with the reach at their base country. Saved preferences with physical work only do not
-tell a reach that was never asked from an empty one, so an editor opened on them treats it as
-never asked.
+starts with the reach at their base country. Remote work tried and taken back does not count as
+asking. Saved preferences with physical work only do not tell a reach that was never asked from
+an empty one. An editor SHALL take it as never asked, unless it hid the empty reach itself.
 
 #### Scenario: A country stated at sign-up survives a change of mind
 
@@ -110,6 +110,18 @@ never asked.
 #### Scenario: Dropping on-site work keeps the search at home
 
 - **WHEN** a user with a base in Portugal who accepts only on-site work drops it
+- **THEN** the reach is saved as Portugal, not as empty
+
+#### Scenario: Remote work tried and taken back
+
+- **WHEN** a user with a base in Portugal who accepts only on-site work accepts remote work, takes
+  it back, and then drops on-site work
+- **THEN** the reach is saved as Portugal
+
+#### Scenario: A place named and hidden in another tab
+
+- **WHEN** an editor shows a base in Portugal, no work mode and an empty reach, and the user names
+  a reach and accepts on-site work in another tab, returns, and drops on-site work here
 - **THEN** the reach is saved as Portugal, not as empty
 
 #### Scenario: The last work modes are dropped in two tabs

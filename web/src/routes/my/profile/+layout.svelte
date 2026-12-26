@@ -112,11 +112,14 @@
     if (document.visibilityState === 'visible' && status === 'ready') reread();
   }
 
-  // (Re)load once the session resolves — and only then. `load` reads every store's
-  // `loaded` flag on its way in, and tracking those would re-run it (back to the spinner,
-  // unmounting the editors and whatever they held) each time a load finished.
+  // (Re)load once the session resolves — and only then: a load goes back to the spinner and
+  // unmounts the editors with whatever they hold. The session is read again while they are open
+  // (saving the timezone here does it), which changes `page.data` and not whether someone is
+  // signed in. And `load` reads every store's `loaded` flag on its way in, so it is not tracked:
+  // that would re-run it each time a load finished.
+  const signedIn = $derived(isAuthenticated());
   $effect(() => {
-    if (isAuthenticated()) void untrack(() => load());
+    if (signedIn) void untrack(() => load());
   });
 
   // Honour the URL's anchor once the gate opens. The browser and the router both resolve a

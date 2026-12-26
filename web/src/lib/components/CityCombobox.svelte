@@ -41,7 +41,7 @@
   // The text typed since the last pick, if any: the host may not keep it.
   let typed = $state<string>();
   // Whether the field was left while its search still ran: the answer settles it.
-  let left = false;
+  let left = $state(false);
   // Whether Enter was pressed while the search still ran: the answer picks what the text names.
   let entered = false;
   let reqToken = 0;
@@ -90,8 +90,8 @@
   }
 
   // The host can put another text in the field meanwhile (a place saved in another tab). What
-  // was typed is off the screen then, and must not be picked when the field is left. Once it is
-  // left, the typed place is the answer, and only waits for its search.
+  // was typed is off the screen then, and must not be picked when the field is left. While the
+  // field is already left, the typed place is the answer, and only waits for its search.
   $effect(() => {
     if (typed !== undefined && typed !== value && !left) finish();
   });
