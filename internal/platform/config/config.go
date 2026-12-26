@@ -442,8 +442,8 @@ func loadOAuth() map[string]OAuthCredentials {
 // interviewSchedulingPilotUserID is 0 (everybody) when unset and -1 (nobody) when unreadable. It is
 // parsed here and not by envInt because a user id is a bigint.
 func interviewSchedulingPilotUserID() int64 {
-	raw := strings.TrimSpace(os.Getenv("INTERVIEW_SCHEDULING_PILOT_USER_ID"))
-	if raw == "" {
+	raw := os.Getenv("INTERVIEW_SCHEDULING_PILOT_USER_ID")
+	if strings.TrimSpace(raw) == "" {
 		return 0
 	}
 	id, err := strconv.ParseInt(raw, 10, 64)

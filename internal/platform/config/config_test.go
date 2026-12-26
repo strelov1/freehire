@@ -585,10 +585,13 @@ func TestSettings_Validate(t *testing.T) {
 
 // 0 opens interview scheduling to everybody and -1 to nobody, so an id must never turn into either.
 func TestLoad_InterviewSchedulingPilot(t *testing.T) {
-	for raw, want := range map[string]int64{"": 0, "42": 42, "3000000000": 3000000000, "me": -1} {
-		t.Setenv("INTERVIEW_SCHEDULING_PILOT_USER_ID", raw)
-		if got := Load().InterviewSchedulingPilotUserID; got != want {
-			t.Errorf("INTERVIEW_SCHEDULING_PILOT_USER_ID=%q = %d, want %d", raw, got, want)
+	for _, tc := range []struct {
+		raw  string
+		want int64
+	}{{"", 0}, {"42", 42}, {"3000000000", 3000000000}, {"me", -1}, {" 0 ", -1}} {
+		t.Setenv("INTERVIEW_SCHEDULING_PILOT_USER_ID", tc.raw)
+		if got := Load().InterviewSchedulingPilotUserID; got != tc.want {
+			t.Errorf("INTERVIEW_SCHEDULING_PILOT_USER_ID=%q = %d, want %d", tc.raw, got, tc.want)
 		}
 	}
 }
