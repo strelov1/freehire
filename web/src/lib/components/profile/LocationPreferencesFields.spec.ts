@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
+import { buildLocationPreferences, locationFields, type LocationEdit } from '#lib/profileLocation.js';
 import type { DerivedLocation, LocationPreferences } from '#lib/types.js';
 import LocationPreferencesFields from './LocationPreferencesFields.svelte';
 
@@ -13,9 +14,7 @@ vi.mock('$app/state', () => ({
 
 describe('LocationPreferencesFields', () => {
   it('renders its own strings in the resolved locale, leaving facet labels untranslated', () => {
-    render(LocationPreferencesFields, {
-      props: { value: null, derivedLocation: null, onChange: vi.fn() },
-    });
+    card(null);
 
     // The component's own prose renders in Russian.
     expect(screen.getByText('Только для настройки фильтров вакансий — необязательно.')).toBeTruthy();
@@ -33,18 +32,7 @@ describe('LocationPreferencesFields', () => {
     // wantsPhysical (onsite/hybrid) gates the relocation block, and relocOpen seeds
     // it expanded — the only way to reach "Open to relocation", "Where you'd
     // relocate", and the "Add a city" picker without simulating a click first.
-    render(LocationPreferencesFields, {
-      props: {
-        value: {
-          work_modes: ['onsite'],
-          remote: {},
-          base: {},
-          relocation: { open: true },
-        },
-        derivedLocation: null,
-        onChange: vi.fn(),
-      },
-    });
+    card(block({ work_modes: ['onsite'], relocation: { open: true } }));
 
     expect(screen.getByText('Готов(а) к переезду')).toBeTruthy();
     expect(screen.getByText('Куда вы готовы переехать (пусто = куда угодно)')).toBeTruthy();
@@ -53,13 +41,8 @@ describe('LocationPreferencesFields', () => {
 
   it('labels the where-based combobox and picks a place with ArrowDown + Enter', async () => {
     searchCities.mockReset().mockResolvedValue([{ value: 'Berlin', country: 'de' }]);
-    const onChange = vi.fn();
-    render(LocationPreferencesFields, {
-      props: { value: null, derivedLocation: null, onChange },
-    });
-
-    const input = screen.getByRole('combobox', { name: 'Где вы базируетесь' });
-    await fireEvent.input(input, { target: { value: 'Berl' } });
+    const { base: input, onChange, type } = card(null);
+    await type('Berl');
     const option = await screen.findByRole('option', { name: /Berlin/ });
 
     await fireEvent.keyDown(input, { key: 'ArrowDown' });
@@ -74,50 +57,42 @@ describe('LocationPreferencesFields', () => {
 
   it('closes the where-based list on Escape', async () => {
     searchCities.mockReset().mockResolvedValue([{ value: 'Berlin', country: 'de' }]);
-    render(LocationPreferencesFields, {
-      props: { value: null, derivedLocation: null, onChange: vi.fn() },
-    });
-
-    const input = screen.getByRole('combobox', { name: 'Где вы базируетесь' });
-    await fireEvent.input(input, { target: { value: 'Ber' } });
+    const { base: input, type } = card(null);
+    await type('Ber');
     await screen.findByRole('option', { name: /Berlin/ });
 
     await fireEvent.keyDown(input, { key: 'Escape' });
     expect(screen.queryByRole('listbox')).toBeNull();
-    expect((input as HTMLInputElement).value).toBe('Ber');
+    expect(input.value).toBe('Ber');
   });
 
   it('shows a saved country-only base, which is what onboarding writes', () => {
-    render(LocationPreferencesFields, {
-      props: {
-        value: { work_modes: ['remote'], remote: {}, base: { country: 'br' }, relocation: { open: false } },
-        derivedLocation: null,
-        onChange: vi.fn(),
-      },
-    });
-
-    const input = screen.getByRole('combobox', { name: 'Где вы базируетесь' }) as HTMLInputElement;
-    expect(input.value).toBe('Brazil');
+    const { base } = card(block({ work_modes: ['remote'], base: { country: 'br' } }));
+    expect(base.value).toBe('Brazil');
   });
 
   it('shows a CV-derived country before saving it with the next change', async () => {
-    const onChange = vi.fn();
-    render(LocationPreferencesFields, {
-      props: { value: null, derivedLocation: { countries: ['de'], regions: [], cities: [] }, onChange },
-    });
+    const { base, format, saved } = card(null, { countries: ['de'], regions: [], cities: [] });
+    expect(base.value).toBe('Germany');
 
-    const input = screen.getByRole('combobox', { name: 'Где вы базируетесь' }) as HTMLInputElement;
-    expect(input.value).toBe('Germany');
-
-    await fireEvent.click(screen.getByText('Remote'));
-    expect(onChange.mock.lastCall?.[0]?.base?.country).toBe('de');
+    await fireEvent.click(format('Remote'));
+    expect(saved()?.base.country).toBe('de');
   });
 });
 
-/** The card over a saved block: what it last handed to `onChange`, and its base field. */
+/** The card over a saved block: what each answer makes of that block, as handed to `onChange`, and
+ *  its base field. */
 function card(value: LocationPreferences | null, derivedLocation: DerivedLocation | null = null) {
   const onChange = vi.fn<(next: LocationPreferences | null) => void>();
-  const { unmount } = render(LocationPreferencesFields, { props: { value, derivedLocation, onChange } });
+  let fields = locationFields(value);
+  const onEdit = (edit: LocationEdit) => {
+    const answers = edit(fields);
+    const next = buildLocationPreferences(answers);
+    fields = locationFields(next, answers);
+    void rerender({ fields });
+    onChange(next);
+  };
+  const { rerender, unmount } = render(LocationPreferencesFields, { props: { fields, derivedLocation, onEdit } });
   const base = screen.getByRole<HTMLInputElement>('combobox', { name: 'Где вы базируетесь' });
   return {
     onChange,
@@ -153,11 +128,15 @@ describe('where to take work, with no format picked', () => {
     expect(saved()?.remote.countries).toEqual(['pt']);
   });
 
-  it('starts at home when physical work is dropped, which is where that work was', async () => {
-    const { format, saved } = card(block({ work_modes: ['onsite'], base: { country: 'pt', city: 'Lisbon' } }));
-    await fireEvent.click(format('On-site'));
-    expect(saved()?.remote.countries).toEqual(['pt']);
-  });
+  it.each([{ before: [] }, { before: ['Remote', 'Remote'] }])(
+    'starts at home when physical work is dropped, which is where that work was (after: $before)',
+    async ({ before }) => {
+      const { format, saved } = card(block({ work_modes: ['onsite'], base: { country: 'pt', city: 'Lisbon' } }));
+      for (const name of [...before, 'On-site']) await fireEvent.click(format(name));
+      expect(saved()?.work_modes).toEqual([]);
+      expect(saved()?.remote.countries).toEqual(['pt']);
+    },
+  );
 
   it('keeps "anywhere" when a format is picked and dropped by mistake', async () => {
     const { format, saved } = card(block({ base: { country: 'pt' } }));
@@ -178,13 +157,15 @@ describe('where to take work, with no format picked', () => {
     expect(saved()?.remote.countries).toEqual([]);
   });
 
-  it('does not bring home back once it was taken out of the reach', async () => {
+  it.each([
+    { taken: 'home', clicks: ['On-site', 'Portugal', 'On-site', 'On-site'] },
+    { taken: 'a region', clicks: ['Remote', 'Europe', 'Europe', 'Remote', 'On-site'] },
+    { taken: 'a country', clicks: ['Remote', 'Albania', 'Albania', 'Remote', 'On-site'] },
+  ])('does not bring home back once $taken was taken out of the reach', async ({ clicks }) => {
     const { format, saved } = card(block({ work_modes: ['onsite'], base: { country: 'pt' } }));
-    await fireEvent.click(format('On-site'));
-    await fireEvent.click(screen.getByRole('button', { name: 'Portugal' }));
-    await fireEvent.click(format('On-site'));
-    await fireEvent.click(format('On-site'));
-    expect(saved()?.remote.countries).toEqual([]);
+    for (const name of clicks) await fireEvent.click(format(name));
+    expect(saved()?.work_modes).toEqual([]);
+    expect(saved()?.remote).toEqual({ regions: [], countries: [] });
   });
 });
 

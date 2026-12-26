@@ -1,13 +1,19 @@
 <script lang="ts">
-  // The "where & how I want to work" fields, shared by the set-up form (ProfileForm, where
-  // they're part of one batched Save) and the Location view (where each change autosaves
-  // immediately, the same way the Skills view's chips do). This component owns no
-  // persistence itself — every edit recomputes the whole block and hands it to `onChange`;
-  // the caller decides whether that means "buffer until Save" or "write it now".
+  // The "where & how I want to work" fields of the Location view. This component owns no
+  // persistence itself: each answer goes to `onEdit` as a change to make to what is saved, and
+  // comes back in `fields`.
   import { COUNTRY_OPTIONS, countryLabel, REGION_OPTIONS, WORK_MODE_OPTIONS } from '#lib/facets.js';
   import { searchCities } from '#lib/facetOptions.js';
-  import { asksReach, asksRelocation, buildLocationPreferences } from '#lib/profileLocation.js';
-  import type { DerivedLocation, LocationPreferences } from '#lib/types.js';
+  import {
+    asksReach,
+    asksRelocation,
+    derivedBase,
+    withWorkFormat,
+    type LocationEdit,
+    type LocationFields,
+  } from '#lib/profileLocation.js';
+  import type { DerivedLocation } from '#lib/types.js';
+  import { withValue } from '#lib/values.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
   import { messages } from './LocationPreferencesFields.messages';
@@ -18,118 +24,82 @@
   const s = $derived(t(messages, locale()));
 
   let {
-    value,
+    fields,
     derivedLocation = null,
-    onChange,
+    onEdit,
   }: {
-    value: LocationPreferences | null;
+    /** The answers as saved, with those given here that are still to be saved. */
+    fields: LocationFields;
     derivedLocation?: DerivedLocation | null;
-    onChange: (next: LocationPreferences | null) => void;
+    onEdit: (edit: LocationEdit) => void;
   } = $props();
-
-  // Seeded once from the incoming value — the caller keys this component on profile
-  // identity (or mounts it fresh inside a popover), so a genuinely different value means a
-  // remount, not a live reseed that would clobber an in-progress edit.
-  // svelte-ignore state_referenced_locally
-  let workModes = $state.raw<string[]>(value?.work_modes ?? []);
-  // Optional chaining past `value?.`: the block is stored whole as JSONB and echoed back
-  // verbatim (see internal/userprofile/location.go), so a row written before a sub-object
-  // existed in the schema can still lack it entirely.
-  // svelte-ignore state_referenced_locally
-  let remoteRegions = $state.raw<string[]>(value?.remote?.regions ?? []);
-  // svelte-ignore state_referenced_locally
-  let remoteCountries = $state.raw<string[]>(value?.remote?.countries ?? []);
-  // Where the user IS. Seeded from what they stated, falling back to what their CV was read
-  // to say — so someone who has uploaded a CV confirms a fact rather than retyping it. The
-  // derivation only ever fills an UNSTATED base: a saved one always wins, a country alone
-  // included, and an ambiguous derivation (more than one country) offers nothing rather than
-  // guessing.
-  // svelte-ignore state_referenced_locally
-  const derived0 = value?.base?.country ? null : derivedLocation;
-  const derivedCountry = (derived0?.countries.length === 1 ? derived0.countries[0] : '') ?? '';
-  const derivedCity = (derived0?.cities.length === 1 ? derived0.cities[0] : '') ?? '';
-  // svelte-ignore state_referenced_locally
-  let baseCountry = $state<string>(value?.base?.country ?? derivedCountry);
-  // svelte-ignore state_referenced_locally
-  let baseCity = $state<string>(value?.base?.city ?? derivedCity);
-  // svelte-ignore state_referenced_locally
-  let relocOpen = $state<boolean>(value?.relocation?.open ?? false);
-  // svelte-ignore state_referenced_locally
-  let relocRegions = $state.raw<string[]>(value?.relocation?.regions ?? []);
-  // svelte-ignore state_referenced_locally
-  let relocCountries = $state.raw<string[]>(value?.relocation?.countries ?? []);
-  // svelte-ignore state_referenced_locally
-  let relocCities = $state.raw<string[]>(value?.relocation?.cities ?? []);
 
   // "Where you're based": one combined search field (city + country in one pick, like a
   // maps-style autocomplete) instead of a country dropdown beside a separate city search
   // — picking a result sets both at once. The base changes only when a place is chosen or
   // the field is left empty: half-typed text is not where anyone lives.
-  const baseText = () => [baseCity, baseCountry && countryLabel(baseCountry)].filter(Boolean).join(', ');
-  let baseQuery = $state(baseText());
-  // Per instance — ProfileForm and the Location view can both be mounted.
-  const baseId = $props.id();
-  const baseInputId = `${baseId}-base`;
+  const baseText = ({ baseCity, baseCountry }: Pick<LocationFields, 'baseCity' | 'baseCountry'>) =>
+    [baseCity, baseCountry && countryLabel(baseCountry)].filter(Boolean).join(', ');
+  const savedBase = $derived(baseText(fields));
+  // What is being typed over it, if anything. It reads `savedBase` only to be reset by it: a base
+  // saved meanwhile, here or in another tab, takes the place of this text.
+  let typing = $derived.by<string | undefined>(() => void savedBase);
 
-  function setBase(city: string, country: string) {
-    baseCity = city;
-    baseCountry = country;
-    emit();
+  // Until the user has said where they are, the field offers what their CV was read to say, so
+  // that they confirm a fact rather than retype it. It never replaces a saved base, a country or
+  // a city alone included, nor what is being typed, and does not come back once taken out here.
+  const cvBase = $derived(derivedBase(derivedLocation));
+  let takenOut = $state(false);
+  const offered = $derived(savedBase || typing !== undefined || takenOut ? null : cvBase);
+  const form = $derived({ ...fields, ...offered });
+  const baseQuery = $derived(typing ?? baseText(form));
+  const uid = $props.id();
+  const baseInputId = `${uid}-base`;
+
+  function setBase(baseCity: string, baseCountry: string) {
+    change((f) => ({ ...f, baseCity, baseCountry }));
   }
 
   function onNoPlace() {
-    if (!baseQuery.trim() && (baseCity || baseCountry)) setBase('', '');
-    baseQuery = baseText();
+    const emptied = !baseQuery.trim();
+    typing = undefined;
+    if (!emptied) return;
+    takenOut = true;
+    if (savedBase) setBase('', '');
+  }
+
+  /** Give one answer. The base offered beside it is on screen and not saved, so it goes along. */
+  function change(edit: LocationEdit) {
+    const base = offered;
+    onEdit((f) => edit({ ...f, ...(!baseText(f) && base) }));
   }
 
   // Work format gates the two "where would you take work" sub-forms (asksReach,
-  // asksRelocation). Hidden fields linger in local state (re-selecting the format restores
-  // the draft) but are not saved — buildLocationPreferences reads the same gates.
-  //
-  // The physical BASE is deliberately not among them — see buildLocationPreferences's doc
-  // comment for why.
-
-  // Whether an empty reach is an answer ("anywhere"). For someone who opened the card with
-  // physical work only it was never asked, until they edit it.
-  // svelte-ignore state_referenced_locally
-  let reachStated = asksReach(workModes) || remoteRegions.length > 0 || remoteCountries.length > 0;
-
-  function toggleFormat(mode: string) {
-    workModes = toggleIn(workModes, mode);
-    // Physical work was bounded by home. Dropping the last format must not open the search
-    // to the whole world, so the reach starts there. With no home known it starts empty, and
-    // from here on the card shows it, so it counts as answered.
-    if (workModes.length === 0 && !reachStated) {
-      if (baseCountry) remoteCountries = [baseCountry];
-      reachStated = true;
-    }
-    emit();
+  // asksRelocation). The physical BASE is deliberately not among them — see
+  // buildLocationPreferences's doc comment for why.
+  function toggleFormat(format: string) {
+    const on = !form.workModes.includes(format);
+    change((f) => withWorkFormat(f, format, on));
   }
 
-  function toggleIn(list: string[], v: string): string[] {
-    return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+  /** What a list does with a value clicked in it. A click in the reach is an answer to it, also
+   *  when it leaves it empty, unless another tab has hidden that question. */
+  function toggleIn(list: 'remoteRegions' | 'remoteCountries' | 'relocRegions' | 'relocCountries' | 'relocCities') {
+    const inReach = list === 'remoteRegions' || list === 'remoteCountries';
+    return (value: string) => {
+      const on = !form[list].includes(value);
+      change((f) => ({
+        ...f,
+        [list]: withValue(f[list], value, on),
+        reachAsked: f.reachAsked || (inReach && asksReach(f.workModes)),
+      }));
+    };
   }
 
   function pillCls(active: boolean): string {
     return active
       ? 'rounded-full bg-brand px-3 py-1 text-sm font-medium text-brand-foreground'
       : 'rounded-full border border-border px-3 py-1 text-sm transition-colors hover:border-brand/60';
-  }
-
-  function emit() {
-    onChange(
-      buildLocationPreferences({
-        workModes,
-        remoteRegions,
-        remoteCountries,
-        baseCountry,
-        baseCity,
-        relocOpen,
-        relocRegions,
-        relocCountries,
-        relocCities,
-      }),
-    );
   }
 </script>
 
@@ -175,9 +145,9 @@
       {#each WORK_MODE_OPTIONS as opt (opt.value)}
         <button
           type="button"
-          aria-pressed={workModes.includes(opt.value)}
+          aria-pressed={form.workModes.includes(opt.value)}
           onclick={() => toggleFormat(opt.value)}
-          class={pillCls(workModes.includes(opt.value))}
+          class={pillCls(form.workModes.includes(opt.value))}
         >
           {opt.label}
         </button>
@@ -193,73 +163,51 @@
     <label for={baseInputId} class="text-xs font-medium text-muted-foreground">{s.whereBased}</label>
     <CityCombobox
       id={baseInputId}
-      bind:value={baseQuery}
+      bind:value={() => baseQuery, (text) => (typing = text)}
       placeholder={s.cityOrCountry}
-      home={baseCountry}
+      home={fields.baseCountry || cvBase.baseCountry}
       onPick={(place) => setBase(place.city, place.country)}
       {onNoPlace}
     />
   </div>
 
   <!-- How far work may be: remote work's reach, or any work's while no format is picked. -->
-  {#if asksReach(workModes)}
+  {#if asksReach(form.workModes)}
     <div class="flex flex-col gap-1.5">
       <span class="text-xs font-medium text-muted-foreground">
-        {workModes.length === 0 ? s.anyFormatReach : s.remoteReach}
+        {form.workModes.length === 0 ? s.anyFormatReach : s.remoteReach}
       </span>
       {@render geoReach(
-        remoteRegions,
-        (v) => {
-          remoteRegions = toggleIn(remoteRegions, v);
-          reachStated = true;
-          emit();
-        },
-        remoteCountries,
-        (v) => {
-          remoteCountries = toggleIn(remoteCountries, v);
-          reachStated = true;
-          emit();
-        },
+        form.remoteRegions,
+        toggleIn('remoteRegions'),
+        form.remoteCountries,
+        toggleIn('remoteCountries'),
       )}
     </div>
   {/if}
 
   <!-- Relocation — only meaningful for someone who would take physical work. -->
-  {#if asksRelocation(workModes)}
+  {#if asksRelocation(form.workModes)}
     <div class="flex flex-col gap-2">
       <label class="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
-          checked={relocOpen}
+          checked={form.relocOpen}
           onchange={(e) => {
-            relocOpen = e.currentTarget.checked;
-            emit();
+            const relocOpen = e.currentTarget.checked;
+            change((f) => ({ ...f, relocOpen }));
           }}
           class="size-4 rounded border-input"
         />
         {s.openToRelocation}
       </label>
-      {#if relocOpen}
+      {#if form.relocOpen}
         <span class="text-xs font-medium text-muted-foreground">{s.relocateWhere}</span>
-        {@render geoReach(
-          relocRegions,
-          (v) => {
-            relocRegions = toggleIn(relocRegions, v);
-            emit();
-          },
-          relocCountries,
-          (v) => {
-            relocCountries = toggleIn(relocCountries, v);
-            emit();
-          },
-        )}
+        {@render geoReach(form.relocRegions, toggleIn('relocRegions'), form.relocCountries, toggleIn('relocCountries'))}
         <RemoteSearchSelect
           search={(q) => searchCities(q)}
-          include={relocCities}
-          onToggle={(v) => {
-            relocCities = toggleIn(relocCities, v);
-            emit();
-          }}
+          include={form.relocCities}
+          onToggle={toggleIn('relocCities')}
           fallbackLabel={(v) => v}
           placeholder={s.addCity}
           clearOnSelect
