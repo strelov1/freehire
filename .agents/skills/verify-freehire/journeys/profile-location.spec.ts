@@ -38,7 +38,8 @@ async function openCard(page: Page) {
 async function saved(page: Page) {
   const res = await page.request.get('/api/v1/me/profile');
   const block = (await res.json()).data.location_preferences;
-  return { modes: block?.work_modes ?? [], reach: block?.remote?.countries ?? [], base: block?.base ?? {} };
+  const { regions = [], countries = [] } = block?.remote ?? {};
+  return { modes: block?.work_modes ?? [], reach: [...regions, ...countries], base: block?.base ?? {} };
 }
 
 test('a country from onboarding survives the card, and the base changes only by choice', async ({ page }) => {
@@ -57,6 +58,20 @@ test('a country from onboarding survives the card, and the base changes only by 
   await button('On-site').click();
   await expect.poll(() => saved(page)).toEqual({ modes: [], reach: ['pt'], base: { country: 'pt' } });
   await card.screenshot({ path: shot('2-format-dropped') });
+
+  // On-site work hides the reach. Saving the timezone below reads the session again, and the card
+  // that remembers the reach stays open.
+  await button('Europe').click();
+  await button('On-site').click();
+  await expect.poll(() => saved(page)).toEqual({ modes: ['onsite'], reach: [], base: { country: 'pt' } });
+  const session = page.waitForResponse('**/__data.json*');
+  await card.getByRole('combobox', { name: 'Timezone' }).selectOption('Asia/Tokyo');
+  await session;
+  await page.waitForLoadState('networkidle');
+  await button('On-site').click();
+  await expect.poll(() => saved(page)).toEqual({ modes: [], reach: ['eu', 'pt'], base: { country: 'pt' } });
+  await button('Europe').click();
+  await expect.poll(async () => (await saved(page)).reach).toEqual(['pt']);
 
   // Half a name is not a place.
   await base.fill('Lis');
