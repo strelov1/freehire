@@ -86,10 +86,7 @@ func TestCryptoJobsListHydratesNewPostingsAndRefreshesSeenOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// director + contract read; the filled posting is dropped; the seen one only refreshed.
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %+v, want two hydrated and one refreshed", jobs)

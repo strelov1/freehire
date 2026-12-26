@@ -3,22 +3,12 @@ package sources
 import (
 	"context"
 	"encoding/xml"
-	"os"
 	"strings"
 	"sync"
 	"testing"
 
 	"golang.org/x/net/html"
 )
-
-func cathoFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/catho/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // cathoFake serves the sitemaps and posting pages from fixtures. pages maps a posting URL to its
 // fixture; a posting listed in redirects lands on the slug's search page, as a closed one does.
@@ -39,7 +29,7 @@ func (f *cathoFake) GetXML(_ context.Context, u string, v any) error {
 	if !ok {
 		return &StatusError{Code: 404}
 	}
-	return xml.Unmarshal([]byte(cathoFixture(f.t, name)), v)
+	return xml.Unmarshal([]byte(readFixture(f.t, "testdata/catho/"+name)), v)
 }
 
 func (f *cathoFake) GetHTMLResolved(_ context.Context, u string) (*html.Node, string, error) {
@@ -48,14 +38,14 @@ func (f *cathoFake) GetHTMLResolved(_ context.Context, u string) (*html.Node, st
 	f.mu.Unlock()
 	if to, ok := f.redirects[u]; ok {
 		// A landing page carrying a posting must still read as gone.
-		root, err := html.Parse(strings.NewReader(cathoFixture(f.t, "detail.html")))
+		root, err := html.Parse(strings.NewReader(readFixture(f.t, "testdata/catho/detail.html")))
 		return root, to, err
 	}
 	name, ok := f.pages[u]
 	if !ok {
 		return nil, "", &StatusError{Code: 500}
 	}
-	root, err := html.Parse(strings.NewReader(cathoFixture(f.t, name)))
+	root, err := html.Parse(strings.NewReader(readFixture(f.t, "testdata/catho/"+name)))
 	return root, u, err
 }
 
@@ -89,20 +79,12 @@ func newTestCatho(h cathoHTTP) catho {
 	return s
 }
 
-func cathoByID(jobs []Job) map[string]Job {
-	m := make(map[string]Job, len(jobs))
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
-}
-
 func TestCathoMapsAPostingPage(t *testing.T) {
 	jobs, err := newTestCatho(newCathoFake(t)).Fetch(context.Background(), CompanyEntry{Provider: "catho"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	j, ok := cathoByID(jobs)["38959057"]
+	j, ok := jobsByID(jobs)["38959057"]
 	if !ok {
 		t.Fatalf("posting 38959057 not yielded: %+v", jobs)
 	}
@@ -145,7 +127,7 @@ func TestCathoDropsHiddenEmployersAndClosedPostings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := cathoByID(jobs)
+	got := jobsByID(jobs)
 	if _, ok := got["38329440"]; ok {
 		t.Error("an Empresa Confidencial posting was yielded")
 	}
@@ -170,7 +152,7 @@ func TestCathoRefreshesSeenAndHydratesNewestFirstWithinTheBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := cathoByID(jobs)
+	got := jobsByID(jobs)
 	if r := got["38329440"]; !r.SeenRefresh || r.URL != cathoConfidentialURL {
 		t.Errorf("seen posting = %+v, want a SeenRefresh", r)
 	}
@@ -262,10 +244,7 @@ func TestCathoCityDropsTheMoreCitiesNote(t *testing.T) {
 		"3 vagas - São Paulo + 12 cidades": "São Paulo",
 		"1 vaga - Eldorado do Sul":         "Eldorado do Sul",
 	} {
-		root, err := html.Parse(strings.NewReader(`<p><span class="icon i_job_location"></span>` + in + `</p>`))
-		if err != nil {
-			t.Fatal(err)
-		}
+		root := parseHTML(t, `<p><span class="icon i_job_location"></span>`+in+`</p>`)
 		if got := cathoCity(root); got != want {
 			t.Errorf("cathoCity(%q) = %q, want %q", in, got, want)
 		}

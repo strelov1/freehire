@@ -3,29 +3,20 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// concludisFixture reads a page captured from hhla.concludis.de (2026-10-25, most scripts cut): the
-// complete list's two pages ("46 Stellen gefunden", 25 + 21 lines), what ?page=3 answers (the
-// last page again), one posting page, and dlr.concludis.de's list, which has no opening.
-func concludisFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/concludis/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
+// testdata/concludis holds pages captured from hhla.concludis.de (2026-10-25, most scripts cut):
+// the complete list's two pages ("46 Stellen gefunden", 25 + 21 lines), what ?page=3 answers
+// (the last page again), one posting page, and dlr.concludis.de's list, which has no opening.
 
 func concludisHHLA(t *testing.T) *routedHTTP {
 	return (&routedHTTP{}).
-		route("GesamtlisteOffenePositionen.htm?page=1", concludisFixture(t, "list_hhla_p1.html")).
-		route("GesamtlisteOffenePositionen.htm?page=2", concludisFixture(t, "list_hhla_p2.html")).
-		route("GesamtlisteOffenePositionen.htm?page=3", concludisFixture(t, "list_hhla_past_end.html"))
+		route("GesamtlisteOffenePositionen.htm?page=1", readFixture(t, "testdata/concludis/list_hhla_p1.html")).
+		route("GesamtlisteOffenePositionen.htm?page=2", readFixture(t, "testdata/concludis/list_hhla_p2.html")).
+		route("GesamtlisteOffenePositionen.htm?page=3", readFixture(t, "testdata/concludis/list_hhla_past_end.html"))
 }
 
 func TestConcludisWalksToTheStatedCount(t *testing.T) {
@@ -53,15 +44,15 @@ func TestConcludisWalksToTheStatedCount(t *testing.T) {
 // that shrank: page 2 failing to add anything must fail the crawl.
 func TestConcludisShortWalkFails(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("?page=1", concludisFixture(t, "list_hhla_p1.html")).
-		route("?page=2", concludisFixture(t, "list_hhla_p1.html"))
+		route("?page=1", readFixture(t, "testdata/concludis/list_hhla_p1.html")).
+		route("?page=2", readFixture(t, "testdata/concludis/list_hhla_p1.html"))
 	if _, err := NewConcludis(fake).Fetch(context.Background(), CompanyEntry{Provider: "concludis", Board: "hhla"}); err == nil {
 		t.Fatal("a walk short of the stated count must fail")
 	}
 }
 
 func TestConcludisMapsAPostingPage(t *testing.T) {
-	fake := concludisHHLA(t).route("/prj/shw/0b94ce08688c6389ce7b68c52ce3f8c7_0/6635/", concludisFixture(t, "detail_hhla.html"))
+	fake := concludisHHLA(t).route("/prj/shw/0b94ce08688c6389ce7b68c52ce3f8c7_0/6635/", readFixture(t, "testdata/concludis/detail_hhla.html"))
 	jobs, err := NewConcludis(fake).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Company: "HHLA", Provider: "concludis", Board: "hhla"},
 		func(id string) bool { return id != "6635" })
@@ -126,7 +117,7 @@ func TestConcludisPostingRedirectedAwayIsDropped(t *testing.T) {
 }
 
 func TestConcludisNoOpeningsIsAnEmptyBoard(t *testing.T) {
-	fake := (&routedHTTP{}).route("dlr.concludis.de", concludisFixture(t, "list_empty.html"))
+	fake := (&routedHTTP{}).route("dlr.concludis.de", readFixture(t, "testdata/concludis/list_empty.html"))
 	jobs, err := NewConcludis(fake).Fetch(context.Background(), CompanyEntry{Provider: "concludis", Board: "dlr"})
 	if err != nil || len(jobs) != 0 {
 		t.Fatalf("jobs/err = %d/%v, want an empty board", len(jobs), err)
