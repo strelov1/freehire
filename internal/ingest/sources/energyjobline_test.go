@@ -6,22 +6,6 @@ import (
 	"testing"
 )
 
-func energyjoblineSitemapIndexXML(subs ...string) string {
-	s := `<?xml version="1.0" encoding="UTF-8"?><sitemapindex>`
-	for _, sm := range subs {
-		s += `<sitemap><loc>` + sm + `</loc></sitemap>`
-	}
-	return s + `</sitemapindex>`
-}
-
-func energyjoblineURLSetXML(locs ...string) string {
-	s := `<?xml version="1.0" encoding="UTF-8"?><urlset>`
-	for _, l := range locs {
-		s += `<url><loc>` + l + `</loc></url>`
-	}
-	return s + `</urlset>`
-}
-
 func energyjoblineDetailHTML(title, company, description, datePosted, locality, country string) string {
 	return `<html><head><script type="application/ld+json">` +
 		`{"@context":"https://schema.org/","@type":"WebSite","name":"Energy Jobline"}` +
@@ -45,17 +29,17 @@ func TestEnergyjoblineFetchWalksIndexThenDetailAndMaps(t *testing.T) {
 		"Field service controls engineering.", "2026-10-01", "Atlanta", "US")
 
 	fake := (&routedHTTP{}).
-		route("sitemap.xml?page=1", energyjoblineURLSetXML(
+		route("sitemap.xml?page=1", urlsetXML(
 			jobURL,
 			"https://www.energyjobline.com/",     // site root, not a job
 			"https://www.energyjobline.com/jobs", // listing root, not a job
 			"https://www.energyjobline.com/news-article/oil-and-gas/some-story", // unrelated
 		)).
-		route("sitemap.xml?page=2", energyjoblineURLSetXML()).
+		route("sitemap.xml?page=2", urlsetXML()).
 		// Registered after the page-specific routes: routedHTTP matches by substring in
 		// append order, and "sitemap.xml" is itself a substring of "sitemap.xml?page=1" —
 		// this generic route must lose that race for the index URL to resolve correctly.
-		route("sitemap.xml", energyjoblineSitemapIndexXML(
+		route("sitemap.xml", sitemapIndexXML(
 			"https://www.energyjobline.com/sitemap.xml?page=1",
 			"https://www.energyjobline.com/sitemap.xml?page=2",
 		)).
@@ -107,8 +91,8 @@ func TestEnergyjoblineBrokenSitemapIndexErrorsTheCrawl(t *testing.T) {
 // result as "today's whole catalogue").
 func TestEnergyjoblineSubSitemapFailureFailsTheCrawl(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("sitemap.xml?page=1", energyjoblineURLSetXML("https://www.energyjobline.com/job/ok-1")).
-		route("sitemap.xml", energyjoblineSitemapIndexXML(
+		route("sitemap.xml?page=1", urlsetXML("https://www.energyjobline.com/job/ok-1")).
+		route("sitemap.xml", sitemapIndexXML(
 			"https://www.energyjobline.com/sitemap.xml?page=1",
 			"https://www.energyjobline.com/sitemap.xml?page=2",
 		)).
@@ -221,8 +205,8 @@ func TestEnergyjoblineOneBadDetailDoesNotFailTheCrawl(t *testing.T) {
 	good := energyjoblineDetailHTML("Good Job", "Real Co", "d", "2026-10-02", "Kent", "GB")
 
 	fake := (&routedHTTP{}).
-		route("sitemap.xml?page=1", energyjoblineURLSetXML(goodURL, badURL)).
-		route("sitemap.xml", energyjoblineSitemapIndexXML("https://www.energyjobline.com/sitemap.xml?page=1")).
+		route("sitemap.xml?page=1", urlsetXML(goodURL, badURL)).
+		route("sitemap.xml", sitemapIndexXML("https://www.energyjobline.com/sitemap.xml?page=1")).
 		route("/job/good-job-22222222", good).
 		routeErr("/job/bad-job-33333333", errors.New("fetch failed"))
 
@@ -262,8 +246,8 @@ func TestEnergyjoblineGoneDetailDropsThePosting(t *testing.T) {
 	good := energyjoblineDetailHTML("Good Job", "Real Co", "d", "2026-10-02", "Kent", "GB")
 
 	fake := (&routedHTTP{}).
-		route("sitemap.xml?page=1", energyjoblineURLSetXML(goodURL, goneURL)).
-		route("sitemap.xml", energyjoblineSitemapIndexXML("https://www.energyjobline.com/sitemap.xml?page=1")).
+		route("sitemap.xml?page=1", urlsetXML(goodURL, goneURL)).
+		route("sitemap.xml", sitemapIndexXML("https://www.energyjobline.com/sitemap.xml?page=1")).
 		route("/job/good-job-44444444", good).
 		routeErr("/job/gone-job-55555555", &StatusError{Method: "GET", Code: 404, URL: goneURL})
 
@@ -291,8 +275,8 @@ func TestEnergyjoblineFetchNewRefreshesSeenAndBudgetsNew(t *testing.T) {
 	// The seen posting's page is deliberately unrouted: reading it would drop the posting
 	// instead of refreshing it.
 	fake := (&routedHTTP{}).
-		route("sitemap.xml?page=1", energyjoblineURLSetXML(seenURL, newA, newB)).
-		route("sitemap.xml", energyjoblineSitemapIndexXML("https://www.energyjobline.com/sitemap.xml?page=1")).
+		route("sitemap.xml?page=1", urlsetXML(seenURL, newA, newB)).
+		route("sitemap.xml", sitemapIndexXML("https://www.energyjobline.com/sitemap.xml?page=1")).
 		route("/job/new-a-22222222", detail).
 		route("/job/new-b-33333333", detail)
 
