@@ -78,10 +78,10 @@ state dir. Do not point a drive at someone else's instance.
 .agents/skills/verify-freehire/stack.sh doctor
 ```
 
-Every line must say `ok`. It checks: the server and its database match the Go sources and the
-migrations of this checkout (dirty and untracked files, embedded assets under `cmd/` and `internal/`,
-vendor files and module/workspace files; `down` + `up` after changing those inputs. An edit or a
-commit of web code needs no restart: the dev server serves the files as they are), the API and web
+Every line must say `ok`. It checks: the Go sources, the migrations and the web lockfiles are the
+same as when `up` built the API (dirty and untracked files, embedded assets under `cmd/` and `internal/`,
+vendor files and module/workspace files too; `down` + `up` after changing those inputs. An edit or a
+commit of other web code needs no restart: the dev server serves the files as they are), the API and web
 processes are the ones `up` started, `/health` sees the database, Meilisearch is healthy,
 search holds seeded postings, `/jobs` renders. The journey helper runs it before every journey and refuses an unhealthy or stale stack.
 

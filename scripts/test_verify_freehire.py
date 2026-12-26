@@ -67,6 +67,8 @@ class HelpersTest(unittest.TestCase):
             "internal/template.typ",
             "go.sum",
             "migrations/1_new.sql",
+            "web/pnpm-lock.yaml",
+            "design-system/pnpm-lock.yaml",
         ):
             added = self.root / path
             added.parent.mkdir(exist_ok=True)
@@ -82,13 +84,11 @@ class HelpersTest(unittest.TestCase):
         self.shell(setup + 'source_fingerprint > "$STATE/source-fingerprint"', env=env)
         self.run_cmd("git", "commit", "-q", "--allow-empty", "-m", "web code")
         healthy = self.shell(setup + "doctor", check=False, env=env)
-        self.assertIn(
-            "ok    API build inputs match the current checkout", healthy.stdout
-        )
+        self.assertIn("ok    build inputs match the current checkout", healthy.stdout)
         self.assertNotIn("HEAD", healthy.stdout)
         (self.root / "internal/new.go").write_text("package main\n")
         stale = self.shell(setup + "doctor", check=False, env=env)
-        self.assertIn("FAIL  API build inputs match the current checkout", stale.stdout)
+        self.assertIn("FAIL  build inputs match the current checkout", stale.stdout)
 
     def test_default_evidence_is_per_instance(self):
         one = self.shell(

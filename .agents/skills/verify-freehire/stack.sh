@@ -75,8 +75,8 @@ print_env() {
 }
 
 source_fingerprint() {
-  # What the running API and its database were made from. HEAD is no measure of that: it stays
-  # when a file is edited, and moves with a commit of web code, which the dev server serves live.
+  # What the API, its database and the web packages are made from. HEAD is no measure of that: it
+  # stays when a file is edited, and moves with a commit of web code, which the dev server serves live.
   python3 - <<'PYTHON'
 import hashlib
 from pathlib import Path
@@ -85,6 +85,7 @@ import subprocess
 paths = subprocess.check_output([
     "git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--",
     "cmd", "internal", "migrations", "vendor", "go.mod", "go.sum", "go.work", "go.work.sum",
+    "web/pnpm-lock.yaml", "design-system/pnpm-lock.yaml",
 ])
 fingerprint = hashlib.sha256()
 for name in sorted(set(paths.split(b"\0")) - {b""}):
@@ -207,7 +208,7 @@ doctor() {
   check() { if eval "$2" >/dev/null 2>&1; then printf 'ok    %s\n' "$1"; else printf 'FAIL  %s\n' "$1"; ok=1; fi; }
   printf 'state %s  api :%s  web :%s  meili :%s  db %s\n' "$STATE" "$API_PORT" "$WEB_PORT" "$MEILI_PORT" "$DB_NAME"
   printf 'head  %s (server built from: %s)\n' "$(git rev-parse --short HEAD)" "$(cat "$STATE/built-from" 2>/dev/null || echo '?')"
-  check "API build inputs match the current checkout" 'fingerprint=$(source_fingerprint) && [ -n "$fingerprint" ] && [ "$(cat "$STATE/source-fingerprint" 2>/dev/null)" = "$fingerprint" ]'
+  check "build inputs match the current checkout" 'fingerprint=$(source_fingerprint) && [ -n "$fingerprint" ] && [ "$(cat "$STATE/source-fingerprint" 2>/dev/null)" = "$fingerprint" ]'
   check "api process is ours and alive" 'alive server'
   check "api /health says database up" 'curl -fsS http://localhost:$API_PORT/health | grep -q "\"database\":\"up\""'
   check "meilisearch healthy" 'curl -fsS $MEILI_URL/health | grep -q available'
