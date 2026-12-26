@@ -79,6 +79,18 @@ test('an older tab keeps the screening answers a newer one gave', async ({ page,
   await expect.poll(async () => (await answers()).notice_period_days).toBeUndefined();
   expect((await answers()).willing_to_relocate).toBe(true);
   await newer.screenshot({ path: shot('3-screening') });
+
+  // A Yes to the privacy consent that was not saved gives way to a No from the other tab.
+  const consent = (tab: Page) => tab.getByLabel(/privacy/i);
+  await older.route('**/api/v1/me/screening-answers', (route) => route.fulfill({ status: 500, json: {} }));
+  await consent(older).selectOption('yes');
+  await expect(older.getByRole('button', { name: 'Retry' })).toBeVisible();
+  await consent(newer).selectOption('no');
+  await expect.poll(answers).toMatchObject({ privacy_consent: false });
+  await older.unroute('**/api/v1/me/screening-answers');
+  await older.getByLabel(/relocate/i).selectOption('no');
+  await expect.poll(answers).toMatchObject({ privacy_consent: false, willing_to_relocate: false });
+  await expect(consent(older)).toHaveValue('no');
 });
 
 test('an older tab keeps the levels and the place answers a newer one gave', async ({ page, context }) => {

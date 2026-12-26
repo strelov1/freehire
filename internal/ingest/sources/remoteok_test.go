@@ -57,10 +57,7 @@ func TestRemoteOKFetchWalksListingAndPrefersAPI(t *testing.T) {
 	if len(jobs) != 4 {
 		t.Fatalf("got %d jobs, want 4 (2 from the API, 2 only in the listing; legal notice dropped)", len(jobs))
 	}
-	by := map[string]Job{}
-	for _, j := range jobs {
-		by[j.ExternalID] = j
-	}
+	by := jobsByID(jobs)
 
 	api := by["1138077"]
 	if api.Location != "München" || !strings.Contains(api.Description, "Schön, you’ll file.") {

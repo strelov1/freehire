@@ -2,30 +2,21 @@ package sources
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// helixjobsFixture reads a page captured from helixjobs.com (2026-10-25, styles cut): apetito's
+// testdata/helixjobs holds pages captured from helixjobs.com (2026-10-25, styles cut): apetito's
 // list (iid 146, "Suchergebnis: 62 Treffer") over three pages of 25 + 25 + 12 lines, what
 // ?page=4 answers (no line), one posting page, and iid 1's list, which has no posting.
-func helixjobsFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/helixjobs/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 func helixjobsApetito(t *testing.T) *routedHTTP {
 	return (&routedHTTP{}).
-		route("iid=146&page=1", helixjobsFixture(t, "list_146_p1.html")).
-		route("iid=146&page=2", helixjobsFixture(t, "list_146_p2.html")).
-		route("iid=146&page=3", helixjobsFixture(t, "list_146_p3.html")).
-		route("iid=146&page=4", helixjobsFixture(t, "list_146_p4.html"))
+		route("iid=146&page=1", readFixture(t, "testdata/helixjobs/list_146_p1.html")).
+		route("iid=146&page=2", readFixture(t, "testdata/helixjobs/list_146_p2.html")).
+		route("iid=146&page=3", readFixture(t, "testdata/helixjobs/list_146_p3.html")).
+		route("iid=146&page=4", readFixture(t, "testdata/helixjobs/list_146_p4.html"))
 }
 
 func TestHelixjobsWalksToTheStatedCount(t *testing.T) {
@@ -54,15 +45,15 @@ func TestHelixjobsWalksToTheStatedCount(t *testing.T) {
 // that shrank.
 func TestHelixjobsShortWalkFails(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("page=1", helixjobsFixture(t, "list_146_p1.html")).
-		route("page=2", helixjobsFixture(t, "list_146_p4.html"))
+		route("page=1", readFixture(t, "testdata/helixjobs/list_146_p1.html")).
+		route("page=2", readFixture(t, "testdata/helixjobs/list_146_p4.html"))
 	if _, err := NewHelixjobs(fake).Fetch(context.Background(), CompanyEntry{Provider: "helixjobs", Board: "146"}); err == nil {
 		t.Fatal("a walk short of the stated count must fail")
 	}
 }
 
 func TestHelixjobsMapsAPostingPage(t *testing.T) {
-	fake := helixjobsApetito(t).route("jobad?prj=146P13181", helixjobsFixture(t, "detail_146P13181.html"))
+	fake := helixjobsApetito(t).route("jobad?prj=146P13181", readFixture(t, "testdata/helixjobs/detail_146P13181.html"))
 	jobs, err := NewHelixjobs(fake).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Company: "apetito", Provider: "helixjobs", Board: "146"},
 		func(id string) bool { return id != "146P13181" })
@@ -110,7 +101,7 @@ func TestHelixjobsRelayedPostingIsDropped(t *testing.T) {
 }
 
 func TestHelixjobsNoResultsIsAnEmptyBoard(t *testing.T) {
-	fake := (&routedHTTP{}).route("iid=1&", helixjobsFixture(t, "list_empty.html"))
+	fake := (&routedHTTP{}).route("iid=1&", readFixture(t, "testdata/helixjobs/list_empty.html"))
 	jobs, err := NewHelixjobs(fake).Fetch(context.Background(), CompanyEntry{Provider: "helixjobs", Board: "1"})
 	if err != nil || len(jobs) != 0 {
 		t.Fatalf("jobs/err = %d/%v, want an empty board", len(jobs), err)

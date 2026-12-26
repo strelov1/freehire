@@ -174,6 +174,34 @@ describe('planLabelFills', () => {
     ]);
   });
 
+  it('reads a lone "Nombre" as the whole name, and as one half beside a field for the other', () => {
+    const name = { fullName: 'Ada Lovelace', firstName: 'Ada', lastName: 'Lovelace' };
+    const filled = (...labels: string[]) =>
+      planLabelFills(
+        labels.map((label) => ({ label })),
+        name,
+      ).map((f) => f.value);
+    expect(filled('Nombre*', 'Correo')).toEqual(['Ada Lovelace']);
+    expect(filled('Nombre*', 'Apellidos*')).toEqual(['Ada', 'Lovelace']);
+    expect(filled('Nom')).toEqual(['Ada Lovelace']);
+    expect(filled('Nom', 'Prénom')).toEqual(['Lovelace', 'Ada']);
+    expect(filled('First name')).toEqual(['Ada']);
+    // The two surnames of Spanish and Mexican forms: the profile cannot tell which is which.
+    expect(filled('Nombre*', 'Primer apellido*', 'Segundo apellido')).toEqual(['Ada']);
+    expect(filled('Nombres*', 'Apellido paterno*', 'Apellido materno*')).toEqual(['Ada']);
+    expect(filled('Nombre', 'Apellidos del contacto de emergencia')).toEqual(['Ada Lovelace']);
+    expect(filled('Nombre', 'Primer apellido del contacto de emergencia')).toEqual(['Ada Lovelace']);
+  });
+
+  it("does not pair a name with the other half in another form, a newsletter's", () => {
+    const name = { fullName: 'Ada Lovelace', firstName: 'Ada', lastName: 'Lovelace' };
+    const fields = [
+      { label: 'Nombre', frame: 0, form: 0 },
+      { label: 'Apellidos', frame: 0, form: 1 },
+    ];
+    expect(planLabelFills(fields, name)[0]?.value).toBe('Ada Lovelace');
+  });
+
   it("carries the field's frame and form onto the fill, so it can be scoped later", () => {
     expect(planLabelFills([{ label: 'First Name', frame: 18, form: 0 }], values)).toEqual([
       { label: 'First Name', value: 'Ilya', frame: 18, form: 0 },

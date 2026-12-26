@@ -319,12 +319,6 @@ func (h *resumeHandlers) extractStructuredResume(userID int64, text string, uplo
 	h.importExperience(ctx, userID, st, uploadedAt.UTC().Format(time.RFC3339))
 }
 
-// wireParseStatus is the parse status a client sees, and whether a structure is still owed.
-// A failure is reported as pending-structure (the retry may fill it).
-func wireParseStatus(es resume.ExtractStatus) (status string, pending bool) {
-	return string(es.Status), es.Status == resume.ExtractStatusPending || es.Status == resume.ExtractStatusFailed
-}
-
 // resumeDataOK answers GetResume with the value as the Go type marshals it.
 func resumeDataOK(v any) (*apigen.GetResumeOK, error) {
 	raw, err := json.Marshal(v)
@@ -371,33 +365,33 @@ func (h *resumeHandlers) GetResume(ctx context.Context) (*apigen.GetResumeOK, er
 		log.Printf("resume structured row: user %d: %v", userID, err)
 	} else {
 		es := resume.ResolveExtractStatus(row)
-		resp.ParseStatus, resp.StructurePending = wireParseStatus(es)
+		resp.ParseStatus = string(es.Status)
 		resp.ParseDetail = es.Detail
 	}
 
-	var st resumeextract.Structured
-	if pr, err := h.resume.ProfileReadForUser(ctx, userID); err != nil {
-		log.Printf("resume structured read: user %d: %v", userID, err)
-	} else {
-		if pr.Pending {
-			resp.StructurePending = true
+	// The profile page saves the CV's lists back too, so they must not be missing from a 200 either.
+	pr, err := h.resume.ProfileReadForUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	// Said by the read the lists come from: a CV may have been read since the one above, and the
+	// page takes "pending" to mean that its lists are not known yet.
+	resp.StructurePending = pr.Pending
+	// pr.Structure already carries only identity fields when !pr.Current.
+	st := pr.Structure
+	st.Experience = nil
+	// Owned overrides win over the latest extract, field by field. Identity and body are gated
+	// separately: blank owned identity fields (only a summary was edited) must NOT blank a
+	// real name/email from the extract.
+	if resp.Contacts != nil {
+		if !resp.Contacts.IdentityEmpty() {
+			st.FullName = resp.Contacts.FullName
+			st.Email = resp.Contacts.Email
+			st.Phone = resp.Contacts.Phone
+			st.Location = resp.Contacts.Location
+			st.Links = append([]string(nil), resp.Contacts.Links...)
 		}
-		// pr.Structure already carries only identity fields when !pr.Current.
-		st = pr.Structure
-		st.Experience = nil
-		// Owned overrides win over the latest extract, field by field. Identity and body are gated
-		// separately: blank owned identity fields (only a summary was edited) must NOT blank a
-		// real name/email from the extract.
-		if resp.Contacts != nil {
-			if !resp.Contacts.IdentityEmpty() {
-				st.FullName = resp.Contacts.FullName
-				st.Email = resp.Contacts.Email
-				st.Phone = resp.Contacts.Phone
-				st.Location = resp.Contacts.Location
-				st.Links = append([]string(nil), resp.Contacts.Links...)
-			}
-			resp.Contacts.ApplyBody(&st)
-		}
+		resp.Contacts.ApplyBody(&st)
 	}
 	if h.bank != nil {
 		history, err := h.bank.SeedHistory(ctx, userID)

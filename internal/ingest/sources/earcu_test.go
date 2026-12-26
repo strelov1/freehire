@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"encoding/xml"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -224,7 +223,7 @@ func TestEarcuFailedDetailDefersPosting(t *testing.T) {
 
 			// The deferred posting is still new on the next crawl, so its detail is retried.
 			fake.detailErr = nil
-			fake.detail = readEarcuFixture(t, "detail_iwg_nairobi.html")
+			fake.detail = readFixture(t, "testdata/earcu/detail_iwg_nairobi.html")
 			fake.detailHit = nil
 			jobs, err = a.FetchNew(context.Background(), entry, seen)
 			if err != nil {
@@ -246,15 +245,6 @@ func TestEarcuPubDateUnpadded(t *testing.T) {
 	if got := earcuPubDate("Fri, 3 Jul 2026 09:00:00 Z"); got == nil || got.UTC().Day() != 3 {
 		t.Errorf("earcuPubDate(unpadded day) = %v, want a parsed 2026-07-03", got)
 	}
-}
-
-func readEarcuFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/earcu/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
 }
 
 // earcuOneItemFeed wraps one real feed item's metadata prefix in a channel. Every eArcu feed
@@ -342,7 +332,7 @@ func TestEarcuHydratesPlaceAndBodyFromDetail(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			fake := &earcuRouted{
 				feed:   earcuOneItemFeed(tc.link, "Some Role (1)", tc.prefix),
-				detail: readEarcuFixture(t, tc.fixture),
+				detail: readFixture(t, "testdata/earcu/"+tc.fixture),
 			}
 			jobs, err := NewEarcu(fake).(HydratingSource).FetchNew(context.Background(),
 				CompanyEntry{Company: "Acme", Provider: "earcu", Board: "careers.example.com"},
@@ -386,7 +376,7 @@ func TestEarcuSeenPostingCostsNoDetail(t *testing.T) {
 	link := "https://careers.iwgplc.com/jobs/vacancy/customer-service-executive-part-time-54066-nairobi/55084/description/"
 	fake := &earcuRouted{
 		feed:   earcuOneItemFeed(link, "Customer Service Executive (Part-time) (54066)", "Region: , Business Area: Customer Service"),
-		detail: readEarcuFixture(t, "detail_iwg_nairobi.html"),
+		detail: readFixture(t, "testdata/earcu/detail_iwg_nairobi.html"),
 	}
 	jobs, err := NewEarcu(fake).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Company: "IWG", Provider: "earcu", Board: "careers.iwgplc.com"},

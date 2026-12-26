@@ -35,15 +35,9 @@ import (
 //     hosts' own IPs are answered with a Cloudflare challenge; the crawl egresses through the
 //     rotating proxy (see proxy.go).
 type cake struct {
-	http         cakeHTTP
+	http         JSONGetPoster
 	maxNewPerRun int
 	backoff      time.Duration
-}
-
-// cakeHTTP is the transport the adapter needs: the POST search and the GET detail.
-type cakeHTTP interface {
-	JSONPoster
-	JSONGetter
 }
 
 const (
@@ -82,7 +76,7 @@ const cakeRefusalRetries = 3
 const cakeRetryBackoff = 2 * time.Second
 
 // NewCake builds the adapter over the given client.
-func NewCake(c cakeHTTP) Source {
+func NewCake(c JSONGetPoster) Source {
 	return cake{http: c, maxNewPerRun: cakeMaxNewPerRun, backoff: cakeRetryBackoff}
 }
 
@@ -328,7 +322,7 @@ func cakeJob(l cakeListing, d cakeDetail) Job {
 		Description:        sanitizeHTML(d.Description + headedSection("Requirements", d.Requirements)),
 		WorkMode:           cakeWorkMode(d.Remote),
 		Remote:             d.Remote == "full_remote_work",
-		EmploymentType:     cakeEmploymentType(d.JobType),
+		EmploymentType:     snakeEmploymentType(d.JobType),
 		Seniority:          cakeSeniority(d.Seniority),
 		ExperienceYearsMin: d.MinExperience,
 		Countries:          countriesFromCodes(codes),
@@ -375,7 +369,9 @@ func cakeWorkMode(remote string) string {
 	}
 }
 
-func cakeEmploymentType(t string) string {
+// snakeEmploymentType maps an enum spelled "full_time" (Cake, Manatal) onto the freehire
+// vocabulary, returning "" for an unset or unknown value so the description parser decides.
+func snakeEmploymentType(t string) string {
 	switch t {
 	case "full_time", "part_time", "internship", "contract":
 		return t

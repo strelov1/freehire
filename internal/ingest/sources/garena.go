@@ -13,14 +13,7 @@ import (
 // `description` is only the summary paragraph, often empty, while the responsibilities and requirements live in the detail alone, so every posting is
 // fetched.
 type garena struct {
-	http garenaHTTP
-}
-
-// garenaHTTP is the transport garena needs: a JSON POST for the listing and a JSON GET for
-// each posting.
-type garenaHTTP interface {
-	JSONPoster
-	JSONGetter
+	http JSONGetPoster
 }
 
 const (
@@ -34,7 +27,7 @@ const (
 )
 
 // NewGarena builds the Garena careers adapter over the given HTTP client.
-func NewGarena(c garenaHTTP) Source { return garena{http: c} }
+func NewGarena(c JSONGetPoster) Source { return garena{http: c} }
 
 func (garena) Provider() string { return "garena" }
 

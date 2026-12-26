@@ -1275,7 +1275,7 @@ curl -X POST "https://freehire.me/api/v1/reports/<id>/dismiss" -b cookies.txt
 
 **Auth:** Moderator
 
-Resolve a report, optionally closing the job and telling the reporter.
+Resolve a report, optionally taking the job down and telling the reporter.
 
 Moderators only. The body is optional. 404 for an unknown id, 409 for one already decided.
 
@@ -1289,7 +1289,8 @@ Moderators only. The body is optional. 404 for an unknown id, 409 for one alread
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
-| `close_job` | boolean | no |  |
+| `close_job` | boolean | no | Close the job. Its page stays and links to the source, and a crawl that lists it again reopens it. |
+| `remove_job` | boolean | no | Remove a scam for good: no page, no link to the source, and no crawl brings it back. Wins over `close_job`. |
 | `note` | string | no |  |
 | `notify_reporter` | boolean | no |  |
 

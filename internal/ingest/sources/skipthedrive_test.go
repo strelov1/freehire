@@ -59,10 +59,7 @@ func TestSkipTheDriveFetchNewHydratesOnlyUnseen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["333"].SeenRefresh {
 		t.Errorf("seen posting should be a bare refresh: %+v", byID["333"])
 	}

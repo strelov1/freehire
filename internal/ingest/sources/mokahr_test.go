@@ -130,10 +130,7 @@ func TestMokaHRMapsATenant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3 (the paused posting is skipped)", len(jobs))
 	}
@@ -189,10 +186,7 @@ func TestMokaHRFailsRatherThanTruncate(t *testing.T) {
 }
 
 func TestMokaHRRejectsAWrongKey(t *testing.T) {
-	raw, err := os.ReadFile("testdata/mokahr/deepseek_encrypted_limit1.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/mokahr/deepseek_encrypted_limit1.json"))
 	var env mokahrEnvelope
 	if err := json.Unmarshal(raw, &env); err != nil {
 		t.Fatal(err)

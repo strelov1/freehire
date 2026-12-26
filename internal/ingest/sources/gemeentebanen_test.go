@@ -10,9 +10,9 @@ import (
 
 func newTestGemeentebanen(t *testing.T) (gemeentebanen, *routedHTTP) {
 	fake := (&routedHTTP{}).
-		route("/sitemap-vacancies.xml", nlFixture(t, "gemeentebanen/sitemap.xml")).
-		route("/vacatures/84133/", nlFixture(t, "gemeentebanen/detail_84133.html")).
-		route("/vacatures/84135/", nlFixture(t, "gemeentebanen/detail_84135.html")).
+		route("/sitemap-vacancies.xml", readFixture(t, "testdata/gemeentebanen/sitemap.xml")).
+		route("/vacatures/84133/", readFixture(t, "testdata/gemeentebanen/detail_84133.html")).
+		route("/vacatures/84135/", readFixture(t, "testdata/gemeentebanen/detail_84135.html")).
 		routeRedirect("/vacatures/80001/", "https://www.gemeentebanen.nl/vacatures/")
 	s := NewGemeentebanen(fake).(gemeentebanen)
 	s.limiter = rate.NewLimiter(rate.Inf, 1)
@@ -25,7 +25,7 @@ func TestGemeentebanenHydratesUnseenPostings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	got := byExternalID(jobs)
+	got := jobsByID(jobs)
 	if len(jobs) != 2 {
 		t.Fatalf("jobs = %d, want the 2 open postings (the closed one redirects, /vacatures is the listing)", len(jobs))
 	}

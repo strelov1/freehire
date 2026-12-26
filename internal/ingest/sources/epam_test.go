@@ -33,17 +33,6 @@ func epamNextDataScript(intro string, resp, req, nice []string, benefitsHTML str
 	return `<script id="__NEXT_DATA__" type="application/json">` + string(b) + `</script>`
 }
 
-// epamSitemapXML builds the (gzip-decoded) sitemap urlset linking the given <loc> URLs.
-func epamSitemapXML(locs ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><urlset>`)
-	for _, l := range locs {
-		b.WriteString(`<url><loc>` + l + `</loc></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
 // epamDetailHTML builds an EPAM vacancy page carrying a JobPosting ld+json block. EPAM
 // emits no jobLocation; location comes from applicantLocationRequirements (an array of
 // Country) and the remote flag from jobLocationType ("TELECOMMUTE").
@@ -98,7 +87,7 @@ func TestEPAMFetchSitemapThenDetailAndMaps(t *testing.T) {
 		"&lt;p&gt;Lead &lt;b&gt;data&lt;/b&gt;.&lt;/p&gt;&lt;script&gt;x&lt;/script&gt;",
 		"2026-06-18", "TELECOMMUTE", "Colombia", "Mexico")
 	fake := (&routedHTTP{}).
-		route("sitemap.xml.gz", epamSitemapXML(jobURL)).
+		route("sitemap.xml.gz", urlsetXML(jobURL)).
 		route("/en/vacancy/data-technology-consultant-blt01b3u51rnautbmxq_en", detail)
 
 	jobs, err := NewEPAM(fake).Fetch(context.Background(), CompanyEntry{
@@ -155,7 +144,7 @@ func TestEPAMDescriptionFromNextDataStructured(t *testing.T) {
 			"2026-07-16", "TELECOMMUTE", "Argentina"),
 		"</body>", nd+"</body>", 1)
 	fake := (&routedHTTP{}).
-		route("sitemap.xml.gz", epamSitemapXML(jobURL)).
+		route("sitemap.xml.gz", urlsetXML(jobURL)).
 		route("/en/vacancy/senior-full-stack-developer-bltx6xf2xw5owhbw1rh_en", detail)
 
 	jobs, err := NewEPAM(fake).Fetch(context.Background(), CompanyEntry{Company: "EPAM Systems", Board: "careers.epam.com"})
@@ -203,7 +192,7 @@ func TestEPAMFiltersNonEnglishAndNonVacancyURLs(t *testing.T) {
 	en := "https://careers.epam.com/en/vacancy/role-blt111aaa_en"
 	detail := epamDetailHTML("Role", "&lt;p&gt;x&lt;/p&gt;", "2026-06-18", "TELECOMMUTE", "Poland")
 	fake := (&routedHTTP{}).
-		route("sitemap.xml.gz", epamSitemapXML(
+		route("sitemap.xml.gz", urlsetXML(
 			"https://careers.epam.com/en",
 			"https://careers.epam.com/en/jobs",
 			"https://careers.epam.com/uk/vacancy/role-blt222bbb_uk", // non-English vacancy → skip
@@ -226,7 +215,7 @@ func TestEPAMFailedDetailDropsOnlyThatPosting(t *testing.T) {
 	detail := epamDetailHTML("Kept", "&lt;p&gt;x&lt;/p&gt;", "2026-06-18", "TELECOMMUTE", "Poland")
 	// No route for the dropped vacancy → GetHTML errors → that posting drops.
 	fake := (&routedHTTP{}).
-		route("sitemap.xml.gz", epamSitemapXML(kept, dropped)).
+		route("sitemap.xml.gz", urlsetXML(kept, dropped)).
 		route("/en/vacancy/kept-blt1keep_en", detail)
 
 	jobs, err := NewEPAM(fake).Fetch(context.Background(), CompanyEntry{Company: "EPAM Systems", Board: "careers.epam.com"})

@@ -23,7 +23,10 @@ import (
 // path), and some return "An Error Occurred in TEE" to the searchjobs POST even with a valid
 // portal — those are onboarded per-tenant only when the recipe verifies live (see sources/taleo.yml).
 type taleo struct {
-	http taleoHTTP
+	// The real client must persist cookies across calls: the searchjobs POST needs the session
+	// cookie the careersection GET established, and the tz headers. A Go cookiejar is host-scoped,
+	// so one client segregates cookies across tenants without per-tenant sessions.
+	http TextHeaderPoster
 	// hosts serializes crawls of the same host. The client's cookie jar is host-scoped, so
 	// the JSESSIONID a careersection GET sets is shared by every board on that host; two
 	// careersections of one tenant (the host/section board id explicitly allows this) crawled
@@ -33,19 +36,10 @@ type taleo struct {
 	hosts *keyedMutex
 }
 
-// taleoHTTP is the transport Taleo needs: a cookie-aware GET (careersection + detail HTML)
-// and a header-carrying POST (searchjobs needs the tz headers and the session cookie the GET
-// established). The real client must persist cookies across calls; a Go cookiejar is
-// host-scoped, so one client segregates cookies across tenants without per-tenant sessions.
-type taleoHTTP interface {
-	TextGetter
-	HeaderJSONPoster
-}
-
 // NewTaleo builds the Taleo adapter. In production it is wired with a cookie-persisting
-// client (see newCookieClient) so the session cookie carries from the careersection GET
+// client (see NewCookieClient) so the session cookie carries from the careersection GET
 // into the searchjobs POST.
-func NewTaleo(c taleoHTTP) Source { return taleo{http: c, hosts: newKeyedMutex()} }
+func NewTaleo(c TextHeaderPoster) Source { return taleo{http: c, hosts: newKeyedMutex()} }
 
 func (taleo) Provider() string { return "taleo" }
 

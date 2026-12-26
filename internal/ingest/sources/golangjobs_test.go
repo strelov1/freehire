@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -45,10 +44,7 @@ type golangJobsFakeHTTP struct {
 
 func newGolangJobsFake(t *testing.T) *golangJobsFakeHTTP {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/golangjobs/jobs.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(readFixture(t, "testdata/golangjobs/jobs.json"))
 	var rows []json.RawMessage
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		t.Fatal(err)
@@ -115,10 +111,7 @@ func TestGolangJobsFetchMapsTheTable(t *testing.T) {
 	if f.headers["apikey"] != "eyJTEST.eyJTEST.TEST" || f.headers["Authorization"] != "Bearer eyJTEST.eyJTEST.TEST" {
 		t.Errorf("anon key not sent from the bundle: %v", f.headers)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// The two 2025 postings and the 2026-08-01 one are past golangJobsMaxAge; six are kept.
 	if len(jobs) != 6 {
 		t.Fatalf("got %d jobs, want 6", len(jobs))

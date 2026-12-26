@@ -11,16 +11,12 @@ import (
 	"github.com/strelov1/freehire/internal/platform/pgerr"
 )
 
-// Compile-time proof that QueriesRepository satisfies both the persistence contract and the
-// job-close seam.
-var (
-	_ Repository = (*QueriesRepository)(nil)
-	_ JobCloser  = (*QueriesRepository)(nil)
-)
+// Compile-time proof that QueriesRepository satisfies the persistence contract.
+var _ Repository = (*QueriesRepository)(nil)
 
-// QueriesRepository adapts *db.Queries to the Repository and JobCloser, mapping unique
-// violation on create to ErrDuplicateOpen, no row on get to not found, and no row on a
-// status-scoped mark to ErrAlreadyDecided.
+// QueriesRepository adapts *db.Queries to the Repository, mapping unique violation on
+// create to ErrDuplicateOpen, no row on get to not found, and no row on a status-scoped
+// mark to ErrAlreadyDecided. It also has the Close half of JobCloser.
 type QueriesRepository struct {
 	q *db.Queries
 }

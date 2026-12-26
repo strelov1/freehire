@@ -76,9 +76,6 @@ func (infostud) Aggregator() {}
 // reaches the postings of an employer that left the listing entirely (freehire#4412).
 func (infostud) FullCatalog() {}
 
-// One country's market (see nationalMarket).
-func (infostud) marketCountries(CompanyEntry) []string { return []string{"rs"} }
-
 // infostudCard is one search result: what the gate and the job need before the body is bought.
 type infostudCard struct {
 	ID              int64  `json:"id"`
@@ -134,9 +131,21 @@ type infostudPosting struct {
 	PrimaryCategory *struct {
 		ID int `json:"id"`
 	} `json:"primaryCategory"`
-	WorkingHours *struct {
-		Name string `json:"nameSr"`
-	} `json:"workingHours"`
+	WorkingHours   infostudNamed `json:"workingHours"`
+	EmploymentType infostudNamed `json:"employmentType"`
+	Shift          string        `json:"shift"`
+	// Education names the lowest and the highest accepted level, in that order.
+	Education []struct {
+		Name string `json:"srName"`
+	} `json:"educationRequirements"`
+	Workplaces []struct {
+		City    string `json:"city"`
+		Address string `json:"address"`
+	} `json:"jobWorkplaceAddresses"`
+}
+
+type infostudNamed struct {
+	Name string `json:"nameSr"`
 }
 
 type infostudPostData struct {
@@ -158,15 +167,15 @@ func (s infostud) FetchNew(ctx context.Context, e CompanyEntry, seen func(extern
 
 // FetchNewGated walks the whole search, refreshes the postings already stored, and reads up to
 // maxNewPerRun of the rest, freshest first. A posting the pipeline will discard anyway is judged on
-// its search result and yielded body-less without a request. A posting whose page cannot be read
-// is not yielded; a later run tries again.
+// its search result and yielded body-less without a request. A posting whose page is not read this
+// time keeps its stored row by identity; a later run tries again.
 func (s infostud) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool, gate DetailGate) ([]Job, error) {
 	cards, err := s.list(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return hydrateNew(ctx, hydration{Provider: "infostud", Noun: "posting", Plural: "postings", Unit: "posting pages",
-		MaxNewPerRun: s.maxNewPerRun, Workers: infostudDetailers, Deadline: s.deadlineMargin}, cards, seen, gate,
+		MaxNewPerRun: s.maxNewPerRun, Workers: infostudDetailers, Deadline: s.deadlineMargin, DeferIdentities: true}, cards, seen, gate,
 		// The search is not ordered by date, so the budget goes to the freshest postings first: an
 		// older one is closer to its expiry and the more likely to be covered elsewhere already.
 		sortInfostudFreshestFirst,
@@ -376,7 +385,7 @@ func infostudDeadline(s string) (time.Time, bool) {
 }
 
 // infostudJob maps a posting page and its search result to a Job. ok is false for one with no
-// title, employer or body — an ad published only as an image carries no text.
+// title, employer or body.
 func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 	j := infostudBaseJob(c)
 	if t := collapseSpace(p.Title); t != "" {
@@ -385,9 +394,11 @@ func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 	if co := collapseSpace(p.Company); co != "" {
 		j.Company = co
 	}
-	body := strings.TrimSpace(infostudDropHidden(p.TextAd))
-	if j.Title == "" || j.Company == "" || body == "" {
-		return Job{}, false
+	body := infostudDropHidden(p.TextAd)
+	if textFromHTML(sanitizeHTML(body)) == "" {
+		// The ad is a picture. A body of bare markup would keep the posting out of the search
+		// index for good, so it is built from what the page states beside the picture.
+		body = infostudFactsBody(p)
 	}
 	if lo, hi, cur, period, ok := infostudSalary(p); ok {
 		j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod = &lo, hi, cur, period
@@ -399,10 +410,10 @@ func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 			}
 		}
 	}
-	j.Description = sanitizeHTML(body)
-	if strings.TrimSpace(j.Description) == "" {
+	if j.Title == "" || j.Company == "" || body == "" {
 		return Job{}, false
 	}
+	j.Description = sanitizeHTML(body)
 	if place := infostudPlace(p.Location); place != "" {
 		j.Location = place
 	}
@@ -415,7 +426,7 @@ func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 	if p.PrimaryCategory != nil {
 		j.IsTechHint = infostudTechCategory(p.PrimaryCategory.ID)
 	}
-	if p.WorkingHours != nil && strings.EqualFold(collapseSpace(p.WorkingHours.Name), "nepuno radno vreme") {
+	if strings.EqualFold(collapseSpace(p.WorkingHours.Name), "nepuno radno vreme") {
 		j.EmploymentType = "part_time"
 	}
 	// The posting page's own date wins; the card's is the same day when both are present.
@@ -425,6 +436,37 @@ func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 		j.ApplicationDeadline = &t
 	}
 	return j, true
+}
+
+// infostudFactsBody renders what the page states about a posting outside its text, "" when it
+// states nothing.
+func infostudFactsBody(p infostudPosting) string {
+	var education, workplaces []string
+	for _, e := range p.Education {
+		if name := collapseSpace(e.Name); name != "" && !slices.Contains(education, name) {
+			education = append(education, name)
+		}
+	}
+	for _, w := range p.Workplaces {
+		if place := strings.Trim(collapseSpace(w.City)+", "+collapseSpace(w.Address), ", "); place != "" {
+			workplaces = append(workplaces, place)
+		}
+	}
+	var items strings.Builder
+	add := func(label, value string) {
+		if value = collapseSpace(value); value != "" {
+			items.WriteString("<li>" + label + ": " + html.EscapeString(value) + "</li>")
+		}
+	}
+	add("Stručna sprema", strings.Join(education, " - "))
+	add("Vrsta angažovanja", p.EmploymentType.Name)
+	add("Radno vreme", p.WorkingHours.Name)
+	add("Smena", p.Shift)
+	add("Mesto rada", strings.Join(workplaces, "; "))
+	if items.Len() == 0 {
+		return ""
+	}
+	return "<ul>" + items.String() + "</ul>"
 }
 
 // infostudSalary reads the posting's structured salary. The figures are in hundredths of the

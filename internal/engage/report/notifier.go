@@ -82,7 +82,7 @@ var noticeHTML = template.Must(mailtpl.Partials().New("notice").Parse(`
 {{if .Note}}{{template "p" .Action}}
 {{template "quote" .Note}}{{end}}
 {{if .Quoted}}{{template "muted" (printf "You reported: %s" .Quoted)}}{{end}}
-{{template "button" (mailLink .JobURL "Open the listing")}}
+{{if .JobURL}}{{template "button" (mailLink .JobURL "Open the listing")}}{{end}}
 {{template "muted" "Thanks for flagging it — reports are how the listings stay honest."}}
 `))
 
@@ -126,12 +126,18 @@ func (m *MailNotifier) compose(d Decision) (string, string, noticeMail) {
 	}
 	mail := noticeMail{
 		JobTitle: title,
-		JobURL:   m.baseURL + "/jobs/" + d.JobSlug,
 		Note:     strings.TrimSpace(d.Note),
 		Quoted:   truncate(strings.TrimSpace(d.Details), maxQuotedDetails),
 	}
+	if d.JobSlug != "" {
+		mail.JobURL = m.baseURL + "/jobs/" + d.JobSlug
+	}
 
 	switch {
+	case d.JobSlug == "" && !d.JobClosed: // removed before this decision
+		mail.Lead = "You reported " + title + ", and it is no longer on freehire."
+		mail.Action = "What we found:"
+		return "The job you reported is no longer on freehire", "The listing is gone", mail
 	case d.Outcome == OutcomeDismissed:
 		mail.Lead = "We looked into your report on " + title + " and left the listing as it is."
 		mail.Action = "Why:"
@@ -158,7 +164,9 @@ func textBody(m noticeMail) string {
 	if m.Quoted != "" {
 		b.WriteString("\n\nYou reported: " + m.Quoted)
 	}
-	b.WriteString("\n\n" + m.JobTitle + ": " + m.JobURL)
+	if m.JobURL != "" {
+		b.WriteString("\n\n" + m.JobTitle + ": " + m.JobURL)
+	}
 	b.WriteString("\n\nThanks for flagging it — reports are how the listings stay honest.")
 	return b.String()
 }

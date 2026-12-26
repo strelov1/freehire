@@ -33665,7 +33665,7 @@ func (s *Server) handleResolveJobReportRequest(args [1]string, argsEscaped bool,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ResolveJobReportOperation,
-			OperationSummary: "Resolve a report, optionally closing the job and telling the reporter.",
+			OperationSummary: "Resolve a report, optionally taking the job down and telling the reporter.",
 			OperationID:      "resolveJobReport",
 			Body:             request,
 			RawBody:          rawBody,

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	stdhtml "html"
 	"io"
-	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -38,17 +37,11 @@ import (
 // page reads), and nothing below it is read or refreshed, which is also what lets the unseen sweep
 // close a posting once it expires.
 type clearancejobs struct {
-	http         clearancejobsHTTP
+	http         HTMLStreamGetter
 	limiter      waiter
 	maxNewPerRun int
 	retryBackoff time.Duration
 	now          func() time.Time
-}
-
-// clearancejobsHTTP is the transport the adapter needs: sitemaps as a raw stream, pages as HTML.
-type clearancejobsHTTP interface {
-	StreamGetter
-	HTMLGetter
 }
 
 const (
@@ -74,7 +67,7 @@ const (
 )
 
 // NewClearanceJobs builds the ClearanceJobs adapter over the given client.
-func NewClearanceJobs(c clearancejobsHTTP) Source {
+func NewClearanceJobs(c HTMLStreamGetter) Source {
 	return clearancejobs{
 		http:         c,
 		limiter:      rate.NewLimiter(rate.Every(clearancejobsRequestInterval), 1),
@@ -274,7 +267,7 @@ type clearancejobsLD struct {
 // posting; an error is the absence of an answer.
 func (s clearancejobs) read(ctx context.Context, p clearancejobsPosting) (clearancejobsLD, bool, error) {
 	var root *html.Node
-	err := retryWhile(ctx, clearancejobsRetries, s.retryBackoff, clearancejobsRefused, func() error {
+	err := retryWhile(ctx, clearancejobsRetries, s.retryBackoff, isRefused, func() error {
 		if err := s.limiter.Wait(ctx); err != nil {
 			return err
 		}
@@ -323,11 +316,6 @@ func (s clearancejobs) detail(ctx context.Context, p clearancejobsPosting) (Job,
 		return Job{}, false, errors.New("posting lacks a title, employer or description")
 	}
 	return job, true, nil
-}
-
-func clearancejobsRefused(err error) bool {
-	var se *StatusError
-	return errors.As(err, &se) && (se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests || se.Code >= 500)
 }
 
 // clearancejobsJob maps a posting's JobPosting to a Job. ok is false for one with no title,

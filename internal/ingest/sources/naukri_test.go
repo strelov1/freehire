@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -83,26 +82,17 @@ func (f *naukriFake) detailCalls() []string {
 	return out
 }
 
-func naukriRead(t *testing.T, name string) string {
-	t.Helper()
-	raw, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
 var naukriFixtureIDs = []string{"181026004692", "181026004690", "240826006851", "181026004646", "181026004273"}
 
 func naukriFixtures(t *testing.T) *naukriFake {
 	t.Helper()
 	f := &naukriFake{
-		pages:   map[string]string{"1": naukriRead(t, "naukri_search.json")},
+		pages:   map[string]string{"1": readFixture(t, "testdata/naukri_search.json")},
 		details: map[string]string{},
 		fail:    map[string]error{},
 	}
 	for _, id := range naukriFixtureIDs {
-		f.details[id] = naukriRead(t, "naukri_job_"+id+".json")
+		f.details[id] = readFixture(t, "testdata/naukri_job_"+id+".json")
 	}
 	return f
 }
@@ -114,7 +104,7 @@ func naukriSyntheticPages(t *testing.T, n, perPage, total int) map[string]string
 	var src struct {
 		JobDetails []map[string]any `json:"jobDetails"`
 	}
-	if err := json.Unmarshal([]byte(naukriRead(t, "naukri_search.json")), &src); err != nil {
+	if err := json.Unmarshal([]byte(readFixture(t, "testdata/naukri_search.json")), &src); err != nil {
 		t.Fatal(err)
 	}
 	pages := map[string]string{}
@@ -138,14 +128,6 @@ func naukriSyntheticPages(t *testing.T, n, perPage, total int) map[string]string
 		pages[strconv.Itoa(p)] = string(raw)
 	}
 	return pages
-}
-
-func naukriByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
 }
 
 func TestNaukriRegistrationAndMarkers(t *testing.T) {
@@ -208,7 +190,7 @@ func TestNaukriFetchMapsTheRealFixtures(t *testing.T) {
 		}
 	}
 
-	by := naukriByID(jobs)
+	by := jobsByID(jobs)
 	tcs := by["181026004692"]
 	if tcs.Title != "Salesforce commerce cloud Support Engineer" || tcs.Company != "Tata Consultancy Services" {
 		t.Errorf("identity = %q / %q", tcs.Title, tcs.Company)
@@ -296,7 +278,7 @@ func TestNaukriFetchNewSkipsSeenPostings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	by := naukriByID(jobs)
+	by := jobsByID(jobs)
 	for id := range seen {
 		j := by[id]
 		if !j.SeenRefresh || j.Description != "" {
@@ -316,7 +298,7 @@ func TestNaukriExpiredPostingIsDroppedAndAFailedDetailDeferred(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	by := naukriByID(jobs)
+	by := jobsByID(jobs)
 	if _, ok := by["181026004646"]; ok {
 		t.Error("an expired posting must not be yielded")
 	}
@@ -411,7 +393,7 @@ func naukriBacklogFake(t *testing.T, n int) *naukriFake {
 	// All n rows sit on page 1, wider than naukriPageSize, so the walk asks for page 2; an empty
 	// page ends it.
 	f.pages["2"] = fmt.Sprintf(`{"noOfJobs":%d,"jobDetails":[]}`, n)
-	body := naukriRead(t, "naukri_job_181026004692.json")
+	body := readFixture(t, "testdata/naukri_job_181026004692.json")
 	var pages struct {
 		JobDetails []struct {
 			JobID string `json:"jobId"`
@@ -507,7 +489,7 @@ func TestNaukriRefusalAfterSomeAnswersKeepsThem(t *testing.T) {
 	if len(jobs) == 0 {
 		t.Fatal("postings hydrated before the refusal must be kept")
 	}
-	if _, ok := naukriByID(jobs)["181026004273"]; ok {
+	if _, ok := jobsByID(jobs)["181026004273"]; ok {
 		t.Error("the refused posting must be deferred, not stored body-less")
 	}
 }

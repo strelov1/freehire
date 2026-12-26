@@ -82,7 +82,7 @@ var deadlineReadLive = time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
 // detailFieldAdded names the hydrating providers whose adapter learned to read a new field from
 // the posting's DETAIL, with the day that reading was live. Such a fix reaches new postings on
 // the next crawl and stored ones never, because a stored posting's detail is not fetched again:
-// freehire#4052 taught these five to read the application deadline, and every posting they
+// freehire#4052 taught five of them to read the application deadline, and every posting they
 // already held went on showing none (freehire#4124).
 //
 // Add an entry when an adapter fix changes what its detail yields, sizing each day's slice
@@ -95,7 +95,6 @@ var detailFieldAdded = map[string]struct {
 	slices int64
 }{
 	"ess":      {deadlineReadLive, detailRereadSlices},
-	"infostud": {deadlineReadLive, detailRereadSlices},
 	"mojposao": {deadlineReadLive, detailRereadSlices},
 	"nsz":      {deadlineReadLive, detailRereadSlices},
 	"optius":   {deadlineReadLive, detailRereadSlices},
@@ -105,6 +104,9 @@ var detailFieldAdded = map[string]struct {
 	// 14,700 of its 15,200 open postings had no place. A third is about two hours of its shared
 	// pace, spread over the day's runs; one left unread is still refreshed (DeferIdentities).
 	"avature": {time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), 3},
+	// An ad published as a picture was stored with a body of bare markup. A quarter of the 2,170
+	// open postings and a weekday's 230 new ones fit the 1,000 posting pages of a run.
+	"infostud": {time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), 4},
 }
 
 // detailRereadSlices spreads a detailFieldAdded re-read over a week. The slice is what keeps the
@@ -132,6 +134,26 @@ func (b BodyRefresh) WithDetailReread(provider string, now time.Time) BodyRefres
 		Cutoff: field.added,
 		Slices: field.slices,
 		Slot:   day % field.slices,
+	}
+}
+
+// expiredRereadSlices gives each posting one day of the week.
+const expiredRereadSlices = 7
+
+// ExpiredReread re-reads the postings a source still lists although their stored deadline passed
+// longer than pipeline.DeadlineRecheckWindow ago. An employer republishes a vacancy under its old
+// id weeks after the deadline and only the detail states the new date, so without the re-read the
+// posting stays closed for as long as the source shows it. A source may also just go on listing
+// expired postings (EURES), hence one UTC day a week, until read that day. A page that yields no
+// posting leaves no stamp and is asked for on every crawl of that day. A quiet board is crawled
+// every few days (pipeline.QuietFor) and can miss a posting's day, so there it may take weeks.
+func ExpiredReread(now time.Time) BodyRefresh {
+	const day = 24 * time.Hour
+	midnight := now.Truncate(day) // UTC: Truncate counts from the zero time
+	return BodyRefresh{
+		Cutoff: midnight,
+		Slices: expiredRereadSlices,
+		Slot:   midnight.Unix() / int64(day/time.Second) % expiredRereadSlices,
 	}
 }
 

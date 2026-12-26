@@ -15,19 +15,13 @@ import (
 // JobPosting ld+json block, so this adapter is the EPAM/SuccessFactors shape — sitemap to
 // enumerate, per-vacancy detail fetch for the posting — over the shared ld+json helper.
 type dataart struct {
-	http dataartHTTP
-}
-
-// dataartHTTP is the transport dataart needs: the XML sitemap plus HTML detail pages.
-type dataartHTTP interface {
-	XMLGetter
-	HTMLGetter
+	http sitemapBoardHTTP
 }
 
 const dataartSitemapURL = "https://www.dataart.team/sitemap.xml"
 
 // NewDataArt builds the DataArt adapter over the given HTTP client.
-func NewDataArt(c dataartHTTP) Source { return dataart{http: c} }
+func NewDataArt(c sitemapBoardHTTP) Source { return dataart{http: c} }
 
 func (dataart) Provider() string { return "dataart" }
 
@@ -117,20 +111,9 @@ type dataartAddress struct {
 // drops DataArt's internal "Remote.*" region codes (see dataartRealPlace) so they don't leak
 // into the user-visible location; a place left with no real part is skipped.
 func (p dataartPosting) location() string {
-	var out []string
-	seen := make(map[string]struct{})
-	for _, pl := range p.JobLocation {
-		s := joinNonEmpty(dataartRealPlace(pl.Address.Locality), dataartRealPlace(pl.Address.Country))
-		if s == "" {
-			continue
-		}
-		if _, dup := seen[s]; dup {
-			continue
-		}
-		seen[s] = struct{}{}
-		out = append(out, s)
-	}
-	return strings.Join(out, "; ")
+	return distinctJoin(p.JobLocation, "; ", func(pl dataartPlace) string {
+		return joinNonEmpty(dataartRealPlace(pl.Address.Locality), dataartRealPlace(pl.Address.Country))
+	})
 }
 
 // remote reports whether any jobLocation carries DataArt's "Remote.*" tag — its explicit

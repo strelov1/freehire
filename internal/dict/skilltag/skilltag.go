@@ -413,11 +413,7 @@ func Parse(text string, opts ...Option) []string {
 		scoped := dddAreaCodeRE.ReplaceAllString(cased, " ")
 		for surface, ca := range categoryScopedAcronyms {
 			if ca.allowedCategories[o.acronymCategory] && wordmatch.Contains(scoped, surface, wordmatch.UnicodeBoundary) {
-				if nonCorroboratingPhrases[ca.canonical] {
-					standalone[ca.canonical] = struct{}{}
-				} else {
-					strong[ca.canonical] = struct{}{}
-				}
+				addCanonical(ca.canonical, strong, standalone)
 			}
 		}
 	}
@@ -442,14 +438,7 @@ func Parse(text string, opts ...Option) []string {
 			!gate.requiresContext(phraseText) {
 			continue
 		}
-		// A phrase that names a discipline rather than a technology tags itself
-		// but must not rescue the gated single-word canonicals: "AI-powered
-		// content marketing" describes the prose, not an AI requirement.
-		if nonCorroboratingPhrases[m.canonical] {
-			standalone[m.canonical] = struct{}{}
-		} else {
-			strong[m.canonical] = struct{}{}
-		}
+		addCanonical(m.canonical, strong, standalone)
 	}
 	// Whether a proper-noun word is written only in lowercase, decided once per word
 	// however often it recurs.
@@ -468,12 +457,8 @@ func Parse(text string, opts ...Option) []string {
 					}
 				}
 				weak[c] = struct{}{}
-			} else if nonCorroboratingPhrases[c] {
-				// The phrase and acronym passes route these to standalone; a word alias
-				// ("m365", "prince2") must not vouch either.
-				standalone[c] = struct{}{}
 			} else {
-				strong[c] = struct{}{}
+				addCanonical(c, strong, standalone)
 			}
 		}
 	}
@@ -500,16 +485,24 @@ func writtenCapitalized(cased, word string) bool {
 		wordmatch.Contains(cased, strings.ToUpper(word), wordmatch.UnicodeBoundary)
 }
 
+// addCanonical files a match that needs no corroboration. A canonical that names a discipline
+// rather than a technology goes to standalone: it tags itself but must not rescue the gated
+// single-word canonicals, since "AI-powered content marketing" describes the prose, not an AI
+// requirement.
+func addCanonical(canonical string, strong, standalone map[string]struct{}) {
+	if nonCorroboratingPhrases[canonical] {
+		standalone[canonical] = struct{}{}
+	} else {
+		strong[canonical] = struct{}{}
+	}
+}
+
 // matchAcronyms adds the canonical of each acronym whose exact surface form occurs
 // as a standalone token in cased (case-preserved) text.
 func matchAcronyms(cased string, acronyms map[string]string, set, standalone map[string]struct{}) {
 	for surface, canonical := range acronyms {
 		if wordmatch.Contains(cased, surface, wordmatch.UnicodeBoundary) {
-			if nonCorroboratingPhrases[canonical] {
-				standalone[canonical] = struct{}{}
-			} else {
-				set[canonical] = struct{}{}
-			}
+			addCanonical(canonical, set, standalone)
 		}
 	}
 }

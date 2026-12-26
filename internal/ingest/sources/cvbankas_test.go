@@ -168,10 +168,7 @@ func TestCVbankasUnparseableDetailIsUnreadable(t *testing.T) {
 		{"total outage", challenge, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			blocked, err := html.Parse(strings.NewReader(tc.html))
-			if err != nil {
-				t.Fatal(err)
-			}
+			blocked := parseHTML(t, tc.html)
 			f := &cvbankasFake{t: t, details: map[string]*html.Node{rows[1].url: blocked}}
 			if tc.allFailed {
 				f.details[rows[0].url] = blocked
