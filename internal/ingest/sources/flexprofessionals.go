@@ -46,13 +46,7 @@ func (s flexprofessionals) Fetch(ctx context.Context, _ CompanyEntry) ([]Job, er
 	if err := s.http.GetJSON(ctx, flexprofessionalsListURL, &posts); err != nil {
 		return nil, fmt.Errorf("flexprofessionals: %w", err)
 	}
-	jobs := make([]Job, 0, len(posts))
-	for _, p := range posts {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(posts, flexprofessionalsPost.toJob), nil
 }
 
 var (

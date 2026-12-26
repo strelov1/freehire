@@ -26,16 +26,10 @@ import (
 // catalogue lacks, newest first, within a per-run budget. Two more listing slices mark the
 // vacancies the site files under IT, and the part-time ones.
 type ess struct {
-	http           essHTTP
+	http           JSONGetPoster
 	limiter        waiter
 	maxNewPerRun   int
 	deadlineMargin time.Duration
-}
-
-// essHTTP is the transport the adapter needs: the listing is a JSON POST, the detail a JSON GET.
-type essHTTP interface {
-	JSONPoster
-	JSONGetter
 }
 
 const (
@@ -81,7 +75,7 @@ const (
 
 // NewESS builds the adapter over the given client. A listing page takes several seconds to
 // answer, so the registry hands it the long-timeout client.
-func NewESS(c essHTTP) Source {
+func NewESS(c JSONGetPoster) Source {
 	return ess{
 		http:           c,
 		limiter:        rate.NewLimiter(rate.Every(essRequestInterval), 1),
@@ -102,9 +96,6 @@ func (ess) Aggregator() {}
 // stored posting no finished run names is gone. Without this the company-scoped sweep never
 // reaches the postings of an employer that left the listing entirely (freehire#4412).
 func (ess) FullCatalog() {}
-
-// One country's market (see nationalMarket).
-func (ess) marketCountries(CompanyEntry) []string { return []string{"si"} }
 
 // essSearchRequest is the listing query the search page posts. Every filter must be present: an
 // absent array is not read as "no filter", and the sort must be a number.
