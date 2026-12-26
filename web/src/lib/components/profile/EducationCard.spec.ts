@@ -98,4 +98,58 @@ describe('EducationCard — autosave', () => {
       ),
     );
   });
+
+  it('keeps the rest of a list the CV gave, though a new CV is being read by the Retry', async () => {
+    putResumeContacts.mockRejectedValueOnce(new Error('offline'));
+    const { rerender } = render(EducationCard, {
+      props: { structured: { ...structured, languages: ['English', 'Urdu'] } },
+    });
+    const box = screen.getByRole('textbox', { name: 'Languages' });
+    await fireEvent.input(box, { target: { value: 'English\nUrdu\nPortuguese' } });
+    await fireEvent.focusOut(box);
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+
+    getResume.mockResolvedValue({ present: true, structure_pending: true });
+    await rerender({ structured: { education: [], languages: [], certifications: [] } });
+    await fireEvent.click(retry);
+
+    await waitFor(() =>
+      expect(putResumeContacts).toHaveBeenLastCalledWith({
+        languages: ['English', 'Urdu', 'Portuguese'],
+        languages_set: true,
+      }),
+    );
+  });
+
+  it('keeps an entry that a new CV has added since', async () => {
+    render(EducationCard, { props: { structured } });
+    getResume.mockResolvedValue({
+      present: true,
+      structured: { ...structured, education: [...structured.education, { degree: 'MSc' }] },
+    });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove 1' }));
+
+    await waitFor(() =>
+      expect(putResumeContacts).toHaveBeenCalledWith({
+        education: [expect.objectContaining({ degree: 'MSc' })],
+        education_set: true,
+      }),
+    );
+  });
+
+  it('keeps an entry added in another tab', async () => {
+    render(EducationCard, { props: { structured } });
+    getResume.mockResolvedValue({
+      contacts: { education: [...structured.education, { degree: 'MSc' }], education_set: true },
+    });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove 1' }));
+
+    await waitFor(() =>
+      expect(putResumeContacts).toHaveBeenCalledWith(
+        expect.objectContaining({ education: [expect.objectContaining({ degree: 'MSc' })] }),
+      ),
+    );
+  });
 });

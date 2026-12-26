@@ -96,4 +96,46 @@ describe('CandidateContactsEditor — autosave', () => {
     await waitFor(() => expect(putResumeContacts).toHaveBeenCalledTimes(2));
     expect(await screen.findByText('Сохранено')).toBeTruthy();
   });
+
+  it('keeps a name whose save failed, and Retry sends it without the empty fields around it', async () => {
+    putResumeContacts.mockRejectedValueOnce(new Error('offline'));
+    render(CandidateContactsEditor, { props: { contacts: { full_name: 'Ada' } } });
+    const name = screen.getByRole<HTMLInputElement>('textbox', { name: 'Полное имя' });
+    await fireEvent.input(name, { target: { value: 'Ada Lovelace' } });
+    await fireEvent.focusOut(name);
+    expect(await screen.findByText('Не удалось сохранить.')).toBeTruthy();
+    expect(name.value).toBe('Ada Lovelace');
+
+    // Meanwhile another tab saved a phone, which this one does not show.
+    getResume.mockResolvedValue({ contacts: { full_name: 'Ada', phone: '+351 900 000 000' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+
+    await waitFor(() => expect(putResumeContacts).toHaveBeenCalledTimes(2));
+    expect(putResumeContacts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ full_name: 'Ada Lovelace', phone: '+351 900 000 000' }),
+    );
+  });
+
+  it('shows what another tab saved once an email waiting to be fixed is saved', async () => {
+    const { rerender } = render(CandidateContactsEditor, { props: { contacts: { email: 'ada@example.com' } } });
+    const email = screen.getByRole('textbox', { name: 'Email' });
+    await fireEvent.input(email, { target: { value: 'ada@' } });
+    await fireEvent.focusOut(email);
+
+    const elsewhere = { email: 'ada@example.com', phone: '+351 900 000 000' };
+    getResume.mockResolvedValue({ contacts: elsewhere });
+    await rerender({ contacts: elsewhere });
+    expect((email as HTMLInputElement).value).toBe('ada@');
+
+    await fireEvent.input(email, { target: { value: 'ada@example.org' } });
+    await fireEvent.focusOut(email);
+    await waitFor(() =>
+      expect(putResumeContacts).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'ada@example.org', phone: '+351 900 000 000' }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Телефон' }).value).toBe('+351 900 000 000'),
+    );
+  });
 });

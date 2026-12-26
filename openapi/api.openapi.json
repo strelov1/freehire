@@ -20332,7 +20332,7 @@
       "get": {
         "operationId": "getResume",
         "summary": "Your résumé status (enabled / present / uploaded_at).",
-        "description": "Always `200`: unconfigured storage or no résumé is a normal state. `structured` carries\nthe read-only structured résumé, or null when none is current.",
+        "description": "Unconfigured storage or no résumé is a normal state, answered with `200`. `structured`\ncarries the read-only structured résumé, or null when none is current.",
         "parameters": [],
         "responses": {
           "200": {
