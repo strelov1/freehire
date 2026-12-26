@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -43,11 +41,8 @@ func (f *drFake) answer(raw string, v any) error {
 		if !ok {
 			return &StatusError{Code: 404}
 		}
-		b, err := os.ReadFile(filepath.Join("testdata", "digitalrecruiters", name))
-		if err != nil {
-			f.t.Fatalf("fixture %s: %v", name, err)
-		}
-		body = string(b)
+		b := readFixture(f.t, "testdata/digitalrecruiters/"+name)
+		body = b
 	}
 	return json.Unmarshal([]byte(body), v)
 }
