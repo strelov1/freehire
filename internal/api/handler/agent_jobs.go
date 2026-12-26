@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/url"
+	"slices"
 
 	"github.com/strelov1/freehire/internal/application/agentview"
 	"github.com/strelov1/freehire/internal/job/jobview"
@@ -19,10 +20,18 @@ import (
 //
 // There is no sort directive or match vector: a text query gets the index's relevance order,
 // an empty one the freshest first (defaultSort).
-func runAgentSearch(ctx context.Context, s searcher, values url.Values, limit, offset int) (search.SearchResult, error) {
+//
+// within holds filter groups every hit must match besides the query's own, for what the query
+// cannot say: it ORs its places.
+func runAgentSearch(ctx context.Context, s searcher, values url.Values, limit, offset int, within ...[]string) (search.SearchResult, error) {
+	filter := search.FilterFromValues(values)
+	if len(within) > 0 {
+		groups, _ := filter.([][]string)
+		filter = slices.Concat(groups, within)
+	}
 	params := search.SearchParams{
 		Query:  values.Get("q"),
-		Filter: search.FilterFromValues(values),
+		Filter: filter,
 		Sort:   defaultSort(values.Get("q")),
 		Limit:  limit,
 		Offset: offset,
