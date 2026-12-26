@@ -283,10 +283,7 @@ func TestBrassringDetailFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 2 || byID["1"].Unreadable || !byID["2"].Unreadable {
 		t.Fatalf("jobs = %+v; want 1 read, 2 unreadable, 3 (gone) dropped", jobs)
 	}
