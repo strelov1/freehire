@@ -15,7 +15,10 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a newer pull request run cancels an older one. On main the run is the verdict the
+  # release waits for, and on a busy day merges come about as often as a run takes: on
+  # 2026-12-25 four commits in a row lost theirs to the next merge.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
