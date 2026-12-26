@@ -8,7 +8,7 @@ import (
 
 // icimsResolvingFake answers every sitemap fetch with a fixed final URL (or error).
 type icimsResolvingFake struct {
-	icimsHTTP
+	sitemapBoardHTTP
 	final string
 	err   error
 }

@@ -3,11 +3,9 @@ package sources
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/url"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -87,33 +85,11 @@ func (s hubstafftalent) FetchNew(ctx context.Context, _ CompanyEntry, seen func(
 	if err != nil {
 		return nil, err
 	}
-	var unseen, jobs []Job
-	for _, j := range cards {
-		switch {
-		case seen(j.ExternalID):
-			j.SeenRefresh = true
-			jobs = append(jobs, j)
-		case len(unseen) < s.maxNewPerRun:
-			unseen = append(unseen, j)
-		}
-	}
-	var read atomic.Int64
-	jobs = append(jobs, fetchDetails(unseen, 2, func(j Job) (Job, bool) {
-		body, err := s.detail(ctx, j)
-		if err != nil {
-			log.Printf("hubstafftalent: body %s failed; deferring: %v", j.ExternalID, err)
-			return Job{}, false
-		}
-		read.Add(1)
-		j.Description = body
-		return j, true
-	})...)
-	// Postings were due a body and none could be read: the pages changed shape or are walled,
-	// which a list-only success would report as a healthy crawl.
-	if len(unseen) > 0 && read.Load() == 0 {
-		return nil, fmt.Errorf("hubstafftalent: fetched %d posting pages and read none of them", len(unseen))
-	}
-	return jobs, nil
+	return hydrateNew(ctx, hydration{Provider: "hubstafftalent", Noun: "body", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Workers: 2}, cards, seen, DetailGate{}, nil,
+		func(j Job) Job { return j },
+		func(j Job) any { return j.ExternalID },
+		s.detail)
 }
 
 // list walks the search pages until one holds no posting. Any page failing fails the crawl: a
@@ -276,21 +252,21 @@ func hubstafftalentWebsite(raw string) string {
 }
 
 // detail reads the posting page's body. A page without one is unreadable, never an empty body.
-func (s hubstafftalent) detail(ctx context.Context, j Job) (string, error) {
+func (s hubstafftalent) detail(ctx context.Context, j Job) (Job, bool, error) {
 	if err := s.limiter.Wait(ctx); err != nil {
-		return "", err
+		return Job{}, false, err
 	}
 	root, err := s.http.GetHTML(ctx, j.URL)
 	if err != nil {
-		return "", err
+		return Job{}, false, err
 	}
 	desc := firstByClass(root, "job-description")
 	if desc == nil {
-		return "", fmt.Errorf("no job-description in the page")
+		return Job{}, false, fmt.Errorf("no job-description in the page")
 	}
-	body := sanitizeHTML(innerHTML(desc))
-	if strings.TrimSpace(body) == "" {
-		return "", fmt.Errorf("empty job-description")
+	j.Description = sanitizeHTML(innerHTML(desc))
+	if strings.TrimSpace(j.Description) == "" {
+		return Job{}, false, fmt.Errorf("empty job-description")
 	}
-	return body, nil
+	return j, true, nil
 }
