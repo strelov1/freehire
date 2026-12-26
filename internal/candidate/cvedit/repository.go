@@ -110,15 +110,11 @@ func (t *queriesTx) Save(ctx context.Context, state State) (cv.Meta, error) {
 }
 
 func (t *queriesTx) Newest(ctx context.Context) (Revision, bool, error) {
-	row, err := t.q.NewestCVRevision(ctx, db.NewestCVRevisionParams{CvID: t.cvID, UserID: t.userID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Revision{}, false, nil
-	}
-	if err != nil {
+	revs, err := t.Feed(ctx, 1)
+	if err != nil || len(revs) == 0 {
 		return Revision{}, false, err
 	}
-	rev, err := revisionFromRow(row)
-	return rev, err == nil, err
+	return revs[0], true, nil
 }
 
 func (t *queriesTx) Revision(ctx context.Context, id uuid.UUID) (Revision, bool, error) {

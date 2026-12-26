@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // resetNudgeTables truncates everything the nudge queries touch, leaving users and
@@ -248,7 +250,7 @@ func TestNudgeClaimAndDelivery(t *testing.T) {
 	ctx := context.Background()
 	resetNudgeTables(t, pool)
 
-	uid := insertVerifiedUser(t, pool, "deliver@example.test")
+	uid := testdb.VerifiedUser(t, pool, "deliver@example.test")
 	jid := insertJob(t, pool, "deliver-job")
 	if _, err := q.UpsertNotificationSettings(ctx, UpsertNotificationSettingsParams{UserID: uid, Enabled: true, DigestFrequency: "instant", DigestIntervalHours: 1, Channels: []string{"email"}}); err != nil {
 		t.Fatalf("upsert settings: %v", err)

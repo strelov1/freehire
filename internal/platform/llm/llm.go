@@ -505,6 +505,26 @@ func TrimTruncateRunes(s string, limit int) string {
 	return strings.TrimSpace(TruncateRunes(strings.TrimSpace(s), limit))
 }
 
+// MapStrings clips each string to max runes.
+func MapStrings(in []string, max int) []string {
+	out := make([]string, len(in))
+	for i, v := range in {
+		out[i] = TrimTruncateRunes(v, max)
+	}
+	return out
+}
+
+// MapEntries applies fn to each entry, keeping only those fn marks as non-empty.
+func MapEntries[T any](in []T, fn func(T) (T, bool)) []T {
+	var out []T
+	for _, v := range in {
+		if cleaned, keep := fn(v); keep {
+			out = append(out, cleaned)
+		}
+	}
+	return out
+}
+
 // Limit returns at most n elements of s (nil-safe, preserves order).
 func Limit[T any](s []T, n int) []T {
 	if len(s) > n {

@@ -112,9 +112,7 @@ type Settings struct {
 
 	// AssistantModel is the model the in-app agent runs on, separate from LLMModel because it
 	// needs reliable tool calling and a large context. Empty falls back to LLMModel.
-	// AssistantMaxSteps bounds tool-calling rounds per turn; zero uses the package default.
-	AssistantModel    string
-	AssistantMaxSteps int
+	AssistantModel string
 	// SearchIntentModel is the model the AI filter runs on. The job is trivial but a user waits
 	// on a spinner, so latency is the bar: use a small fast model. Empty falls back to LLMModel.
 	SearchIntentModel string
@@ -355,7 +353,6 @@ func Load() Settings {
 		SearchIntentModel:  os.Getenv("SEARCH_INTENT_MODEL"),
 		ResumeExtractModel: os.Getenv("RESUME_EXTRACT_MODEL"),
 		SupportModel:       os.Getenv("SUPPORT_MODEL"),
-		AssistantMaxSteps:  envInt("ASSISTANT_MAX_STEPS", 0),
 		AssistantMaxPrompt: envInt("ASSISTANT_MAX_PROMPT", defaultAssistantMaxPrompt),
 
 		STTModel: os.Getenv("STT_MODEL"),
@@ -416,9 +413,9 @@ func Load() Settings {
 
 		OnboardingReplyTo: os.Getenv("ONBOARDING_REPLY_TO"),
 
-		ServedHosts:                splitCSV(os.Getenv("SERVED_HOSTS")),
+		ServedHosts:                SplitCSV(os.Getenv("SERVED_HOSTS")),
 		TracerLinkSalt:             os.Getenv("TRACER_LINK_SALT"),
-		ExtensionRedirectAllowlist: splitCSV(os.Getenv("EXTENSION_REDIRECT_ALLOWLIST")),
+		ExtensionRedirectAllowlist: SplitCSV(os.Getenv("EXTENSION_REDIRECT_ALLOWLIST")),
 	}
 	if s.AssistantMaxPrompt < 1 {
 		s.AssistantMaxPrompt = defaultAssistantMaxPrompt

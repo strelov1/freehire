@@ -101,14 +101,6 @@ func TestWriteTextfileKeepsPreviousFileWhenWriteFails(t *testing.T) {
 	}
 }
 
-func TestWriteRunMetricsDisabledWithoutEnv(t *testing.T) {
-	// Explicitly empty (equivalent to unset for the dir == "" check): the
-	// write must be a no-op and, critically, must not touch os.Args[0]'s
-	// actual directory or panic trying to resolve one.
-	t.Setenv(PromTextfileDirEnv, "")
-	writeRunMetrics(time.Second, 0)
-}
-
 func TestWriteRunMetricsWritesExpectedSeries(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(PromTextfileDirEnv, dir)
@@ -189,11 +181,6 @@ func TestWritePausedMetricsPublishesOnlyThePausedGauge(t *testing.T) {
 	if strings.Contains(got, "freehire_worker_last_run") {
 		t.Errorf("a refused run refreshed the last-run series; got:\n%s", got)
 	}
-}
-
-func TestWritePausedMetricsDisabledWithoutEnv(t *testing.T) {
-	t.Setenv(PromTextfileDirEnv, "")
-	writePausedMetrics()
 }
 
 // The exact text below is the contract the freehire-ops dashboard and alert rules

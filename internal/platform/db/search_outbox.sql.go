@@ -168,47 +168,6 @@ func (q *Queries) CompleteSearchOutbox(ctx context.Context, arg CompleteSearchOu
 	return kept, err
 }
 
-const deleteIneligibleSearchOutbox = `-- name: DeleteIneligibleSearchOutbox :execrows
-DELETE FROM search_outbox
-WHERE id IN (
-    SELECT o.id
-    FROM search_outbox o
-    LEFT JOIN jobs j ON j.id = o.job_id
-    WHERE o.failed_at IS NULL
-      -- The exact complement of ClaimSearchOutboxBatch's EXISTS (open, canonical, NOT
-      -- is_private). A private posting (a user's pasted JD) is never indexed, so its
-      -- entry can never be claimed; without OR j.is_private it stayed queued forever,
-      -- counted in depth and pinned the oldest-age gauge to its own age.
-      AND (j.id IS NULL OR j.closed_at IS NOT NULL OR j.duplicate_of IS NOT NULL OR j.is_private)
-    LIMIT $1
-)
-`
-
-// Reap live entries ClaimSearchOutboxBatch can never take: their job has closed, become
-// a non-canonical repost, or gone. That query's EXISTS requires open AND canonical, so
-// these rows are correctly skipped — there is nothing left to index — but until this
-// existed nothing deleted them either, and they accumulated.
-//
-// DeleteSearchOutboxCreatedBefore does not cover them. It additionally requires
-// jobs.updated_at to predate the reindex, and a job demoted to a duplicate is still in
-// its board's feed, so ingest keeps touching it and its updated_at keeps moving. Measured
-// on prod 2026-08-15: 1,618 such rows, 631 of the day-old ones behind a duplicate_of and
-// 138 behind a closed job, the oldest queued eight days earlier.
-//
-// Dead-lettered rows (failed_at set) are deliberately left alone: they are a deliberate
-// record of repeated failure and are surfaced as freehire_queue_dead_letters, so reaping
-// them here would erase the evidence rather than the garbage.
-//
-// Bounded by max_rows so one drain run cannot turn into an unbounded delete on the first
-// pass over a long-accumulated backlog; the next run takes the next slice.
-func (q *Queries) DeleteIneligibleSearchOutbox(ctx context.Context, maxRows int32) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteIneligibleSearchOutbox, maxRows)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteSearchOutboxCreatedBefore = `-- name: DeleteSearchOutboxCreatedBefore :execrows
 DELETE FROM search_outbox o
 USING jobs j
@@ -436,9 +395,24 @@ type ReapIneligibleSearchOutboxAfterRow struct {
 	Reaped int64 `json:"reaped"`
 }
 
-// The daily cleanup's step (search-drain -cleanup): the same predicate as
-// DeleteIneligibleSearchOutbox, over the next max_rows live entries by id after after_id
-// (up to ceiling). Walking the primary key in order reads each entry once; the unordered
+// The daily cleanup's step (search-drain -cleanup): reap the entries ClaimSearchOutboxBatch can
+// never take, their job closed, a non-canonical repost, private or gone, over the next max_rows
+// live entries by id after after_id (up to ceiling). The predicate is the exact complement of
+// that claim's EXISTS (open, canonical, NOT is_private). A private posting (a user's pasted JD)
+// is never indexed, so its entry can never be claimed; without OR j.is_private it stayed queued
+// forever, counted in depth and pinned the oldest-age gauge to its own age.
+//
+// DeleteSearchOutboxCreatedBefore does not cover these. It additionally requires jobs.updated_at
+// to predate the reindex, and a job demoted to a duplicate is still in its board's feed, so
+// ingest keeps touching it and its updated_at keeps moving. Measured on prod 2026-08-15: 1,618
+// such rows, 631 of the day-old ones behind a duplicate_of and 138 behind a closed job, the
+// oldest queued eight days earlier.
+//
+// Dead-lettered rows (failed_at set) are deliberately left alone: they are a deliberate record of
+// repeated failure and are surfaced as freehire_queue_dead_letters, so reaping them here would
+// erase the evidence rather than the garbage.
+//
+// Walking the primary key in order reads each entry once; the unordered
 // bounded DELETE rescans the rows it already kept on every batch, which made a whole pass
 // take ~40 s on a 90k queue instead of ~1 s. last_id is the cursor for the next step and
 // comes back 0 once nothing is left.

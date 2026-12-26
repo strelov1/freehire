@@ -100,21 +100,6 @@ func parseLever(t *testing.T) Form {
 	return FromLever(doc)
 }
 
-func leverField(t *testing.T, f Form, id string) Field {
-	t.Helper()
-	for _, got := range f.Fields {
-		if got.ID == id {
-			return got
-		}
-	}
-	var ids []string
-	for _, got := range f.Fields {
-		ids = append(ids, got.ID)
-	}
-	t.Fatalf("no control %q among %v", id, ids)
-	return Field{}
-}
-
 func TestFromLeverReadsTheControlShapes(t *testing.T) {
 	form := parseLever(t)
 
@@ -136,7 +121,7 @@ func TestFromLeverReadsTheControlShapes(t *testing.T) {
 		{"cards[82aec075][field0]", "How did you hear about us?", TypeSelect, true},
 		{"consent[store]", "I agree to the storage of my data", TypeBoolean, true},
 	} {
-		got := leverField(t, form, tc.id)
+		got := fieldByID(t, form, tc.id)
 		if got.Label != tc.label {
 			t.Errorf("%s label = %q, want %q", tc.id, got.Label, tc.label)
 		}
@@ -165,7 +150,7 @@ func TestFromLeverFoldsARadioGroupIntoOneControl(t *testing.T) {
 		t.Fatalf("the radio group produced %d controls, want 1", seen)
 	}
 
-	got := leverField(t, form, "cards[115d9079][field0]")
+	got := fieldByID(t, form, "cards[115d9079][field0]")
 	want := []Option{{Label: "Yes", Value: "Yes"}, {Label: "No", Value: "No"}}
 	if len(got.Options) != len(want) {
 		t.Fatalf("options = %+v, want %+v", got.Options, want)
@@ -180,7 +165,7 @@ func TestFromLeverFoldsARadioGroupIntoOneControl(t *testing.T) {
 // A select's two halves differ: the submit token is the option's value attribute and the
 // text a candidate reads is its content. The placeholder is not an answer.
 func TestFromLeverReadsSelectOptions(t *testing.T) {
-	got := leverField(t, parseLever(t), "cards[82aec075][field0]")
+	got := fieldByID(t, parseLever(t), "cards[82aec075][field0]")
 
 	want := []Option{
 		{Label: "A friend told me", Value: "Referral"},
@@ -201,7 +186,7 @@ func TestFromLeverReadsSelectOptions(t *testing.T) {
 // every required question on the page.
 func TestFromLeverStripsTheRequiredGlyph(t *testing.T) {
 	for _, id := range []string{"name", "resume", "cards[115d9079][field0]"} {
-		got := leverField(t, parseLever(t), id)
+		got := fieldByID(t, parseLever(t), id)
 		if strings.ContainsRune(got.Label, '✱') {
 			t.Errorf("%s label = %q, want the marker off the text", id, got.Label)
 		}
@@ -248,7 +233,7 @@ func TestFromLeverLabelsAConsentBoxFromItsOwnText(t *testing.T) {
 		{"consent[marketing]", "Yes, Acme can contact me about future roles for up to 1 year"},
 		{"consent[notify]", "Yes, notify me about future roles that match my profile."},
 	} {
-		got := leverField(t, parseLever(t), tc.id)
+		got := fieldByID(t, parseLever(t), tc.id)
 		if got.Label != tc.want {
 			t.Errorf("%s label = %q, want %q", tc.id, got.Label, tc.want)
 		}

@@ -123,6 +123,46 @@ func Pool(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
+// User inserts an account whose address is not verified and returns its id.
+func User(t *testing.T, pool *pgxpool.Pool, email string) int64 {
+	t.Helper()
+	return insertUser(t, pool, email, false)
+}
+
+// VerifiedUser inserts an account with a verified address and returns its id.
+func VerifiedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
+	t.Helper()
+	return insertUser(t, pool, email, true)
+}
+
+func insertUser(t *testing.T, pool *pgxpool.Pool, email string, verified bool) int64 {
+	t.Helper()
+	var id int64
+	if err := pool.QueryRow(context.Background(),
+		`INSERT INTO users (email, email_verified) VALUES ($1, $2) RETURNING id`, email, verified).Scan(&id); err != nil {
+		t.Fatalf("insert user %s: %v", email, err)
+	}
+	return id
+}
+
+// Exec runs one statement.
+func Exec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), sql, args...); err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+}
+
+// Count returns the one number a query answers.
+func Count(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := pool.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+	return n
+}
+
 func start(t *testing.T) *container {
 	t.Helper()
 	once.Do(func() { shared, bootErr = boot() })

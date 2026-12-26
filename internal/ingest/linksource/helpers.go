@@ -17,6 +17,12 @@ type monetaryAmount struct {
 	} `json:"value"`
 }
 
+// salariedPosting is genericPosting plus the structured salary some boards publish.
+type salariedPosting struct {
+	genericPosting
+	BaseSalary monetaryAmount `json:"baseSalary"`
+}
+
 // salaryParagraph renders a structured salary range as a leading <p>, or "" when no amount
 // is stated. sources.Job has no dedicated salary field, so adapters fold it into the
 // description (sanitize the result — currency is third-party text) to keep it visible and

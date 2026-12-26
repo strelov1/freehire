@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/strelov1/freehire/internal/dict/normalize"
 	"github.com/strelov1/freehire/internal/platform/regexp"
 )
 
@@ -168,7 +169,7 @@ var contestedCities = sync.OnceValue(func() map[[2]string]string {
 		}
 	}
 	for key, name := range out {
-		if ambiguous[key] || !strings.EqualFold(dropAccents(name), dropAccents(key[0])) {
+		if ambiguous[key] || !strings.EqualFold(normalize.DropMarks(name), normalize.DropMarks(key[0])) {
 			delete(out, key)
 		}
 	}

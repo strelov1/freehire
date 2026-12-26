@@ -591,3 +591,12 @@ func TestAuthIntrospectionSecretValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitCSV(t *testing.T) {
+	if got := SplitCSV("himalayas, remoteok ,"); !slices.Equal(got, []string{"himalayas", "remoteok"}) {
+		t.Errorf("SplitCSV = %v, want [himalayas remoteok]", got)
+	}
+	if got := SplitCSV("  "); got != nil {
+		t.Errorf("SplitCSV of blanks = %v, want nil", got)
+	}
+}

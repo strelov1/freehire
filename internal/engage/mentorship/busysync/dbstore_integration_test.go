@@ -18,18 +18,6 @@ import (
 	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
-func pgTimestamptz(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
-
-func seedUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
-}
-
 // seedMentor creates a pending profile, seeding the 'busysyncco' company it belongs to
 // on first use (ON CONFLICT DO NOTHING, so every caller can call this unconditionally).
 func seedMentor(t *testing.T, pool *pgxpool.Pool, queries *db.Queries, userID int64, slug string) int64 {
@@ -74,7 +62,7 @@ func TestListConnectionsRequiresEveryCondition(t *testing.T) {
 	store := NewDBStore(queries, pool)
 
 	seed := func(email, slug string, optedIn bool, scopes []string, status string, approve bool) int64 {
-		uid := seedUser(t, pool, email)
+		uid := testdb.User(t, pool, email)
 		if _, err := pool.Exec(ctx,
 			`INSERT INTO gmail_connections (user_id, email, refresh_token_enc, status, scopes, mentor_busy_sync_opted_in)
 			 VALUES ($1, '', 'enc', $2, $3, $4)`,
@@ -119,7 +107,7 @@ func TestSetNeedsReconsentClearsTheOptInFlag(t *testing.T) {
 	queries := db.New(pool)
 	store := NewDBStore(queries, pool)
 
-	uid := seedUser(t, pool, "revoke@example.test")
+	uid := testdb.User(t, pool, "revoke@example.test")
 	seedApprovedMentor(t, pool, queries, uid, "revoke-mentor")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO gmail_connections (user_id, email, refresh_token_enc, status, scopes, mentor_busy_sync_opted_in)
@@ -159,7 +147,7 @@ func TestReplaceBusyWindowReplacesRatherThanMerges(t *testing.T) {
 	queries := db.New(pool)
 	store := NewDBStore(queries, pool)
 
-	uid := seedUser(t, pool, "replace@example.test")
+	uid := testdb.User(t, pool, "replace@example.test")
 	mentorID := seedApprovedMentor(t, pool, queries, uid, "replace-mentor")
 
 	now := time.Now().Truncate(time.Second)
@@ -174,19 +162,22 @@ func TestReplaceBusyWindowReplacesRatherThanMerges(t *testing.T) {
 		t.Fatalf("ReplaceBusyWindow: %v", err)
 	}
 
-	rows, err := queries.ListMentorBusyIntervals(ctx, db.ListMentorBusyIntervalsParams{
-		MentorID:    mentorID,
-		WindowStart: pgTimestamptz(now.Add(-24 * time.Hour)),
-		WindowEnd:   pgTimestamptz(windowEnd.Add(24 * time.Hour)),
-	})
-	if err != nil {
-		t.Fatalf("ListMentorBusyIntervals: %v", err)
+	// Count and earliest start of the mentor's stored intervals.
+	stored := func() (n int, earliest time.Time) {
+		t.Helper()
+		if err := pool.QueryRow(ctx,
+			`SELECT count(*), min(starts_at) FROM mentor_busy_intervals WHERE mentor_id = $1`,
+			mentorID).Scan(&n, &earliest); err != nil {
+			t.Fatalf("read busy intervals: %v", err)
+		}
+		return n, earliest
 	}
-	if len(rows) != 1 {
-		t.Fatalf("got %d stored intervals, want exactly the fresh one (the stale one must be gone): %+v", len(rows), rows)
+	n, startsAt := stored()
+	if n != 1 {
+		t.Fatalf("got %d stored intervals, want exactly the fresh one (the stale one must be gone)", n)
 	}
-	if !rows[0].StartsAt.Time.Equal(fresh.Start) {
-		t.Errorf("StartsAt = %v, want %v", rows[0].StartsAt.Time, fresh.Start)
+	if !startsAt.Equal(fresh.Start) {
+		t.Errorf("StartsAt = %v, want %v", startsAt, fresh.Start)
 	}
 
 	// A re-sync of the SAME interval must update, not duplicate — the whole point of
@@ -194,15 +185,7 @@ func TestReplaceBusyWindowReplacesRatherThanMerges(t *testing.T) {
 	if err := store.ReplaceBusyWindow(ctx, mentorID, windowEnd, []BusyPeriod{fresh}); err != nil {
 		t.Fatalf("re-sync ReplaceBusyWindow: %v", err)
 	}
-	rows, err = queries.ListMentorBusyIntervals(ctx, db.ListMentorBusyIntervalsParams{
-		MentorID:    mentorID,
-		WindowStart: pgTimestamptz(now.Add(-24 * time.Hour)),
-		WindowEnd:   pgTimestamptz(windowEnd.Add(24 * time.Hour)),
-	})
-	if err != nil {
-		t.Fatalf("ListMentorBusyIntervals after re-sync: %v", err)
-	}
-	if len(rows) != 1 {
-		t.Fatalf("got %d stored intervals after a re-sync of the same period, want 1 (updated, not duplicated): %+v", len(rows), rows)
+	if n, _ := stored(); n != 1 {
+		t.Fatalf("got %d stored intervals after a re-sync of the same period, want 1 (updated, not duplicated)", n)
 	}
 }

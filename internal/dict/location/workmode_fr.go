@@ -1,6 +1,11 @@
 package location
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/strelov1/freehire/internal/dict/normalize"
+	"github.com/strelov1/freehire/internal/platform/stringset"
+)
 
 // frenchWorkModePhrases is the French counterpart of spanishWorkModePhrases, built from the
 // French-language crawl.
@@ -115,8 +120,8 @@ var frenchWorkModeTriggers = []string{"teletravail", "remote", "hybride", "prese
 // The triggers are checked on the decoded text: a description may spell its accents as
 // HTML entities ("t&eacute;l&eacute;travail").
 func frenchWorkMode(desc string) string {
-	text := strings.ReplaceAll(dropAccents(foldMarkup(desc)), "’", "'")
-	if !containsAny(text, frenchWorkModeTriggers) {
+	text := strings.ReplaceAll(normalize.DropMarks(foldMarkup(desc)), "’", "'")
+	if !stringset.ContainsAny(text, frenchWorkModeTriggers) {
 		return ""
 	}
 	for _, wm := range frenchWorkModePhrases {
@@ -152,7 +157,7 @@ func frenchOnsiteBounded(text, p string) bool {
 		}
 		start, end := from+i, from+i+len(p)
 		from = end
-		if !containsAny(sentenceAround(text, start, end), frenchOnsiteBounds) {
+		if !stringset.ContainsAny(sentenceAround(text, start, end), frenchOnsiteBounds) {
 			return false
 		}
 		found = true

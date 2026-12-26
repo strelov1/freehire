@@ -66,22 +66,13 @@ func (c *Client) NewSuggestRebuild() *Rebuild {
 // awaited by Promote. It takes `any` because the document type belongs to the package that
 // mines it, which this package must not import.
 func (r *Rebuild) PushAny(ctx context.Context, docs any) error {
-	pk := r.c.primaryKeyFor(r.rebuildUID)
+	pk := primaryKey
 	task, err := r.rebuild.UpdateDocuments(ctx, docs, &meilisearch.DocumentOptions{PrimaryKey: &pk})
 	if err != nil {
 		return fmt.Errorf("search: rebuild push: %w", err)
 	}
 	r.tasks = append(r.tasks, task.TaskUID)
 	return nil
-}
-
-// primaryKeyFor reports an index's primary key. Both indexes key on `id`, but as a job id
-// in one and a kind-namespaced suggestion id in the other, hence a lookup.
-func (c *Client) primaryKeyFor(uid string) string {
-	if uid == suggestRebuildUID || uid == suggestIndexUID {
-		return "id"
-	}
-	return primaryKey
 }
 
 // AllSuggestions reads the dictionary whole for the in-process recognition set. An empty

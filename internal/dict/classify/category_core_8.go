@@ -285,7 +285,6 @@ var coreCategoryTable8 = []aliasEntry{
 	// Bare tokens, unlike the English entries: Russian puts the technology FIRST ("Java-разработчик",
 	// "Инженер-программист") and a hyphen is a word boundary, so no qualified alias can stand in for the bare one. The more
 	// specific role words (backend, аналитик, тестировщик) are declared far above, so they still win.
-	{"сетевой администратор", "network_engineering"},
 	{"системный администратор", "system_administration"},
 	{"администратор баз данных", "devops"},
 	{"программист", "software_engineering"},

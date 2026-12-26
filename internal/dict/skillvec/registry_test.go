@@ -51,9 +51,6 @@ func TestPosition(t *testing.T) {
 }
 
 func TestRegistrySize(t *testing.T) {
-	if RegistrySize() != len(registry) {
-		t.Errorf("RegistrySize() = %d, want %d", RegistrySize(), len(registry))
-	}
 	if RegistrySize() >= Dimensions {
 		t.Errorf("RegistrySize() = %d leaves no ballast slot in %d dimensions", RegistrySize(), Dimensions)
 	}

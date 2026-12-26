@@ -14,8 +14,8 @@ banked answer serves every phrasing of it.
   be recalled.
 - **A labelless field is not that case.** Greenhouse's DOM-only inputs carry no label —
   `country`, required on nearly every posting, is the commonest of them — and the caller
-  keys those by the field's own id (`internal/api/atsapply`'s `questionText`), which is also
-  the text the review screen titles the input with. This package sees "country" and keys it.
+  keys those by the field's own id (`internal/api/atsapply`'s `questionText`). This package
+  sees "country" and keys it.
   It refused for a while, and the effect was that the single most frequent parking question
   in the product was the one question the bank could never learn.
 - **The fold is Unicode, not ASCII.** This catalogue aggregates Russian- and

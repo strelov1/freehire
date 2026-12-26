@@ -9,7 +9,6 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/candidate/experience"
@@ -45,14 +44,11 @@ func (h *interviewPrepHandlers) GetInterviewPrep(ctx context.Context, params api
 	// A posting may close before an interview. Only the account interviewing for
 	// that posting can prepare from it once it leaves the open catalogue.
 	if posting.ClosedAt.Valid {
-		stage, err := h.queries.GetApplicationStage(ctx, db.GetApplicationStageParams{
-			UserID: userID,
-			JobID:  pgtype.Int8{Int64: posting.ID, Valid: true},
-		})
+		stage, err := h.queries.GetUserJobStage(ctx, db.GetUserJobStageParams{UserID: userID, JobID: posting.ID})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		if !stage.Valid || userjob.Stage(stage.String) != userjob.StageInterview {
+		if userjob.Stage(stage) != userjob.StageInterview {
 			return nil, pgx.ErrNoRows
 		}
 	}
