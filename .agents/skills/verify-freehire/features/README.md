@@ -6,10 +6,9 @@ instance. Read this index, pick the files your change touches, follow their reci
 ## Baseline preconditions
 
 - An instance from `.agents/skills/verify-freehire/stack.sh up` in this checkout, and
-  `stack.sh doctor` all `ok`.
+  `stack.sh doctor` all `ok` (built from the current `HEAD` and source snapshot).
 - Seed: three fixture postings through the real ingest path by default. Use
   `VERIFY_SEED_MODE=live` for the external `greenhouse/vercel` crawl smoke test.
-  The fixtures carry two skills, `postgresql` and `typescript`.
 - `eval "$(.agents/skills/verify-freehire/stack.sh env)"` for `PLAYWRIGHT_BASE_URL`,
   `VERIFY_API_URL`, `DATABASE_URL`, `VERIFY_EVIDENCE`.
 
@@ -38,8 +37,6 @@ Each file: an H1, one paragraph, then `Sub-features`, `How to get to it (user PO
 - [Sign up and save a job](./signup-and-save.md): email + password registration, saving to the tracking board.
 - [Place: onboarding and the Location card](./profile-location.md): the "Where" answer, the card's
   formats, reach and base field. Needs `VERIFY_LLM=stub`.
-- The profile open in two tabs: `../journeys/profile-two-tabs.spec.ts`. What the newer tab saved
-  survives the next save of the older one, and a retried save.
 - [Public search API](./public-api.md): `/api/v1/jobs/search`, a posting by slug, the dropped-filter report.
 - Mobile account navigation: run `verify.sh web/e2e/account-shell.spec.ts` to check
   the drawer on CV readiness and profile pages at a 375px viewport.
