@@ -7,6 +7,7 @@
 // proves a purchase or an entitlement, and a missing or invalid record just means there is
 // nothing to resume, never a blocked checkout.
 import { track } from './analytics';
+import { sessionStore } from './browserStorage';
 import { startCheckout } from './checkout';
 import type { PublicPrice } from './types';
 
@@ -22,15 +23,6 @@ export const TAILOR_CONTEXT_TTL_MS = 2 * 60 * 60 * 1000;
 // Both become part of a local URL, so only characters that cannot change its shape pass.
 const SLUG = /^[a-z0-9][a-z0-9-]{0,199}$/;
 const BASE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-
-/** The tab's own storage, or null where it is blocked (some privacy modes throw on access). */
-export function browserStore(): Store | null {
-  try {
-    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
-  } catch {
-    return null;
-  }
-}
 
 export function saveTailorContext(userId: number, ctx: TailorContext, store: Store, now = Date.now()): void {
   try {
@@ -92,7 +84,7 @@ export async function startTailorCheckout(
   ctx: TailorContext,
   price: PublicPrice,
   surface: 'confirm_tailor' | 'checkout_resume',
-  store: Store | null = browserStore(),
+  store: Store | undefined = sessionStore(),
 ): Promise<string> {
   if (store && userId !== undefined) saveTailorContext(userId, ctx, store);
   track('contextual_pro_checkout_start', { surface, interval: price.interval });

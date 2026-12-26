@@ -1,3 +1,5 @@
+import { sessionStore } from './browserStorage';
+
 /** Session-scoped dismiss after the candidate declines a CV refresh offer so a burst
  *  of bank edits does not become a confirm storm. Survives in-page mutations; clears
  *  when the tab closes. */
@@ -9,7 +11,7 @@ export const TAILOR_REFRESH_MESSAGE =
 export const BASE_REFRESH_MESSAGE =
   'Update your base CV from your experience bank and résumé? Template and typography stay. Tailored copies for specific jobs are not changed.';
 
-export function isCvRefreshDismissed(storage: Pick<Storage, 'getItem'> | null = defaultSession()): boolean {
+export function isCvRefreshDismissed(storage: Pick<Storage, 'getItem'> | undefined = sessionStore()): boolean {
   if (!storage) return false;
   try {
     return storage.getItem(CV_REFRESH_DISMISSED_KEY) === '1';
@@ -18,18 +20,13 @@ export function isCvRefreshDismissed(storage: Pick<Storage, 'getItem'> | null = 
   }
 }
 
-export function dismissCvRefreshOffer(storage: Pick<Storage, 'setItem'> | null = defaultSession()): void {
+export function dismissCvRefreshOffer(storage: Pick<Storage, 'setItem'> | undefined = sessionStore()): void {
   if (!storage) return;
   try {
     storage.setItem(CV_REFRESH_DISMISSED_KEY, '1');
   } catch {
     // private mode / blocked storage — treat as in-memory only (next call may re-ask)
   }
-}
-
-function defaultSession(): Storage | null {
-  if (typeof sessionStorage === 'undefined') return null;
-  return sessionStorage;
 }
 
 /** Ask whether to rebuild a CV from the current seed after a bank edit.

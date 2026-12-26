@@ -1,3 +1,4 @@
+import { sessionStore } from '#lib/browserStorage.js';
 import { onboardingUrl } from '#lib/signin.js';
 
 export { onboardingUrl };
@@ -40,7 +41,7 @@ export const onboardingGate = {
   reset() {
     dismissedThisVisit = false;
     try {
-      sessionStorage.removeItem(GUEST_SKIP_KEY);
+      sessionStore()?.removeItem(GUEST_SKIP_KEY);
     } catch {
       // Storage blocked: nothing was kept.
     }
@@ -48,7 +49,7 @@ export const onboardingGate = {
   /** A guest is leaving /onboarding to authenticate: remember it for the account that appears. */
   skipAsGuest(now = Date.now()) {
     try {
-      sessionStorage.setItem(GUEST_SKIP_KEY, String(now));
+      sessionStore()?.setItem(GUEST_SKIP_KEY, String(now));
     } catch {
       // Storage blocked: the account is routed through onboarding once, as any new one is.
     }
@@ -56,8 +57,9 @@ export const onboardingGate = {
   /** Consumes the pending guest skip: true once, for the first account to appear within the TTL. */
   takeGuestSkip(now = Date.now()): boolean {
     try {
-      const at = Number(sessionStorage.getItem(GUEST_SKIP_KEY));
-      sessionStorage.removeItem(GUEST_SKIP_KEY);
+      const store = sessionStore();
+      const at = Number(store?.getItem(GUEST_SKIP_KEY));
+      store?.removeItem(GUEST_SKIP_KEY);
       return at > 0 && at <= now && now - at <= GUEST_SKIP_TTL_MS;
     } catch {
       return false;
