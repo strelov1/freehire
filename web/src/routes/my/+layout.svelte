@@ -36,7 +36,11 @@
     collapsed = !collapsed;
     // An explicit choice outranks the dock's auto-collapse below, and survives it.
     restoreNavTo = null;
-    localStore()?.setItem('hire.myNavCollapsed', collapsed ? '1' : '0');
+    try {
+      localStore()?.setItem('hire.myNavCollapsed', collapsed ? '1' : '0');
+    } catch {
+      // A full quota: the choice lasts for this visit only.
+    }
   }
 
   // A docked assistant takes 360px off the right of the page. Collapsing the nav for its
