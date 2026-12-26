@@ -51,6 +51,7 @@ notify
 nudge
 onboarding
 pro-welcome-mail
+promote-copies
 publish-logo-domains
 push-receipts
 quality-audit
