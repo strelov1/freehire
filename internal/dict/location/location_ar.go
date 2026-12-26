@@ -263,16 +263,20 @@ func countryCodeClosingCity(tok string, toks []string, segs []tokenLocation, i i
 	if !ok || owner == tok || !isBareCode(tok) {
 		return false
 	}
-	// The location's other place tokens, nearest first; a work-mode word is not a place.
+	// The location's other place tokens, nearest first; a work-mode word is not a place. The ones
+	// after it are read first: two of them already say that the code closes nothing.
 	var before, after []string
-	for j := i - 1; j >= 0 && segs[j] == segs[i]; j-- {
-		if t := stripWorkmodeWords(trimToken(toks[j])); t != "" {
-			before = append(before, t)
-		}
-	}
 	for j := i + 1; j < len(toks) && segs[j] == segs[i]; j++ {
 		if t := stripWorkmodeWords(trimToken(toks[j])); t != "" {
 			after = append(after, t)
+		}
+		if len(after) > 1 {
+			return false
+		}
+	}
+	for j := i - 1; j >= 0 && segs[j] == segs[i]; j-- {
+		if t := stripWorkmodeWords(trimToken(toks[j])); t != "" {
+			before = append(before, t)
 		}
 	}
 	switch {

@@ -194,6 +194,7 @@ func TestCreate_ValidationRejects(t *testing.T) {
 		// would be a row with no outside page AND no way to apply.
 		{"minted id under the default source", moderation.CreateInput{ExternalID: "freehire:1", Title: "T", Company: "C"}},
 		{"minted id without the prefix", moderation.CreateInput{ExternalID: "abc", Source: "employer", Title: "T", Company: "C"}},
+		{"location over the limit", moderation.CreateInput{URL: "https://x/1", Title: "T", Company: "C", Location: strings.Repeat("ü", moderation.MaxLocation+1)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -268,15 +269,22 @@ func TestCreate_RemoteDerivesWorkMode(t *testing.T) {
 	}
 }
 
-func TestUpdate_RejectsBlankRequiredField(t *testing.T) {
-	repo := &fakeRepo{}
-	blank := ""
-	_, _, err := moderation.New(repo).Update(context.Background(), 9, "slug", moderation.UpdatePatch{Company: &blank})
-	if !errors.Is(err, moderation.ErrInvalid) {
-		t.Errorf("err = %v, want ErrInvalid for a blanked company", err)
-	}
-	if repo.updateCalled {
-		t.Error("repo.Update should not be called when validation fails")
+func TestUpdate_ValidationRejects(t *testing.T) {
+	blank, tooLong := "", strings.Repeat("ü", moderation.MaxLocation+1)
+	for name, patch := range map[string]moderation.UpdatePatch{
+		"blanked company":         {Company: &blank},
+		"location over the limit": {Location: &tooLong},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := &fakeRepo{}
+			_, _, err := moderation.New(repo).Update(context.Background(), 9, "slug", patch)
+			if !errors.Is(err, moderation.ErrInvalid) {
+				t.Errorf("err = %v, want ErrInvalid", err)
+			}
+			if repo.updateCalled {
+				t.Error("repo.Update should not be called when validation fails")
+			}
+		})
 	}
 }
 

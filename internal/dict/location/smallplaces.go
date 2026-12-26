@@ -152,10 +152,8 @@ func pendingFor(tok string) pendingCity {
 	if namesInstitution(tok) {
 		return nil
 	}
-	segs := strings.Split(tok, "-")
-	for n := len(segs) - 1; n >= 1; n-- {
-		lead := strings.TrimSpace(strings.Join(segs[:n], "-"))
-		if ce, ok := cityDict[lead]; ok {
+	for i := strings.LastIndexByte(tok, '-'); i >= 0; i = strings.LastIndexByte(tok[:i], '-') {
+		if ce, ok := cityDict[strings.TrimSpace(tok[:i])]; ok {
 			return pendingCity{ce.Country: ce.Name}
 		}
 	}
