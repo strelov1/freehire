@@ -29,10 +29,7 @@ func TestTeamtailorFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 		t.Fatalf("got %d jobs, want 2 (one refresh, one hydrated)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	refresh, ok := byID["1111111"]
 	if !ok {

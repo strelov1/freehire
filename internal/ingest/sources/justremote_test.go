@@ -42,10 +42,7 @@ func TestJustRemoteFetchListOnlyMapsListing(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3 (inactive and company-less dropped)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	tw := byID["29247"]
 	if tw.Title != "Strategic Account Executive 4" || tw.Company != "Twilio" ||
 		tw.URL != "https://justremote.co/remote-manager-exec-jobs/strategic-account-executive-4-twilio" {
@@ -69,10 +66,7 @@ func TestJustRemoteFetchNewHydratesOnlyUnseen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if !byID["29100"].SeenRefresh || byID["29100"].Description != "" {
 		t.Errorf("seen posting should be a bare refresh: %+v", byID["29100"])
 	}

@@ -135,10 +135,7 @@ func TestLiveHireFetchNewHydratesUnseenOnly(t *testing.T) {
 	if len(fake.detailURLs) != 1 || !strings.Contains(fake.detailURLs[0], "/job/flybuys/NEW/2") {
 		t.Fatalf("detail should be fetched for NEW/2 only, got %v", fake.detailURLs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	seenJob, ok := byID["flybuys_SEEN_1"]
 	if !ok || !seenJob.SeenRefresh {
 		t.Errorf("seen posting must be a SeenRefresh, got %+v", seenJob)

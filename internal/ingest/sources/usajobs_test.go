@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 
@@ -41,11 +40,8 @@ func (f *fakeUSAJobs) GetJSONWithHeaders(_ context.Context, url string, headers 
 }
 
 func TestUSAJobsFetchMapsAndPaginates(t *testing.T) {
-	page1, err := os.ReadFile("testdata/usajobs_search.json")
-	if err != nil {
-		t.Fatalf("read fixture: %v", err)
-	}
-	fake := &fakeUSAJobs{page1: string(page1)}
+	page1 := readFixture(t, "testdata/usajobs_search.json")
+	fake := &fakeUSAJobs{page1: page1}
 
 	jobs, err := NewUSAJobs(fake, "secret-key").Fetch(context.Background(), CompanyEntry{})
 	if err != nil {

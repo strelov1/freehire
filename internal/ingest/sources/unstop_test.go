@@ -65,15 +65,6 @@ func newUnstopFake(t *testing.T) *unstopFake {
 	}
 }
 
-func unstopByID(t *testing.T, jobs []Job) map[string]Job {
-	t.Helper()
-	m := map[string]Job{}
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
-}
-
 func TestUnstopFetchMapsJobsAndInternships(t *testing.T) {
 	fake := newUnstopFake(t)
 	jobs, err := NewUnstop(fake).Fetch(context.Background(), CompanyEntry{})
@@ -83,7 +74,7 @@ func TestUnstopFetchMapsJobsAndInternships(t *testing.T) {
 	if len(jobs) != 6 {
 		t.Fatalf("got %d jobs, want 6", len(jobs))
 	}
-	by := unstopByID(t, jobs)
+	by := jobsByID(jobs)
 
 	office := by["1822505"]
 	if office.URL != "https://unstop.com/jobs/sales-executive-naaz-ai-labs-1822505" || office.Company != "Naaz AI Labs" ||
@@ -147,7 +138,7 @@ func TestUnstopFetchPagesToLastPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(unstopByID(t, jobs)); got != 2+3 {
+	if got := len(jobsByID(jobs)); got != 2+3 {
 		t.Errorf("got %d distinct postings, want 5 (two paged jobs + three internships)", got)
 	}
 }
@@ -207,7 +198,7 @@ func TestUnstopPreservesAnUnreadablePostingIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if job := unstopByID(t, jobs)["21"]; !job.Unreadable {
+	if job := jobsByID(jobs)["21"]; !job.Unreadable {
 		t.Fatalf("expected an unreadable marker for the listed internship, got %+v", job)
 	}
 }

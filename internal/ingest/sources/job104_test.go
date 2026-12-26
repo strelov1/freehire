@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"os"
 	"reflect"
 	"strconv"
 	"strings"
@@ -13,15 +12,6 @@ import (
 
 	"github.com/strelov1/freehire/internal/platform/json"
 )
-
-func job104Fixture(t *testing.T, name string) []byte {
-	t.Helper()
-	b, err := os.ReadFile("testdata/job104/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
-}
 
 // job104Fake answers searches through search and the code tables from fixtures.
 type job104Fake struct {
@@ -57,7 +47,7 @@ func (f *job104Fake) GetJSONWithHeaders(_ context.Context, u string, headers map
 func (f *job104Fake) GetJSON(_ context.Context, u string, v any) error {
 	switch u {
 	case job104AreaURL:
-		return json.Unmarshal(job104Fixture(f.t, "area.json"), v)
+		return json.Unmarshal([]byte(readFixture(f.t, "testdata/job104/area.json")), v)
 	case job104JobCatURL:
 		b, _ := json.Marshal(f.jobCats)
 		return json.Unmarshal(b, v)
@@ -76,7 +66,9 @@ func newTestJob104(f *job104Fake) job104 {
 }
 
 func TestJob104MapsASearchRow(t *testing.T) {
-	f := &job104Fake{t: t, search: func(url.Values) (any, error) { return job104Fixture(t, "search_lienchiang.json"), nil }}
+	f := &job104Fake{t: t, search: func(url.Values) (any, error) {
+		return []byte(readFixture(t, "testdata/job104/search_lienchiang.json")), nil
+	}}
 	jobs, err := newTestJob104(f).Fetch(context.Background(), CompanyEntry{Provider: "job104", Board: "6001023000"})
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +108,9 @@ func TestJob104MapsASearchRow(t *testing.T) {
 
 // Promoted rows from other areas ride along on a page and must not be filed under this board.
 func TestJob104DropsRowsAddressedOutsideTheBoard(t *testing.T) {
-	f := &job104Fake{t: t, search: func(url.Values) (any, error) { return job104Fixture(t, "search_promoted.json"), nil }}
+	f := &job104Fake{t: t, search: func(url.Values) (any, error) {
+		return []byte(readFixture(t, "testdata/job104/search_promoted.json")), nil
+	}}
 	jobs, err := newTestJob104(f).Fetch(context.Background(), CompanyEntry{Board: "6002006000"})
 	if err != nil {
 		t.Fatal(err)

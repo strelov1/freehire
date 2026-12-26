@@ -45,15 +45,6 @@ func newTestJooble(h *joobleHTTP) jooble {
 
 var joobleEntry = kit.CompanyEntry{Board: "golang developer", Region: "Kyiv"}
 
-func joobleFixture(t *testing.T) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/jooble_search.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 // joobleFullPage is a page of n postings under a feed that claims total matches.
 func joobleFullPage(total, n int) string {
 	jobs := make([]string, n)
@@ -65,7 +56,7 @@ func joobleFullPage(total, n int) string {
 
 func TestJoobleFetchMapsFields(t *testing.T) {
 	// The fixture claims 3 matches but lists 2, so a second (empty) page is requested.
-	h := &joobleHTTP{pages: []string{joobleFixture(t), `{"totalCount":3,"jobs":[]}`}}
+	h := &joobleHTTP{pages: []string{readFixture(t, "testdata/jooble_search.json"), `{"totalCount":3,"jobs":[]}`}}
 
 	jobs, err := newTestJooble(h).Fetch(context.Background(), joobleEntry)
 	if err != nil {

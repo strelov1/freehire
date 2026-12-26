@@ -64,16 +64,6 @@ func tbankIndex(shards ...string) string {
 	return b.String()
 }
 
-func tbankShard(urls ...string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
-	for _, u := range urls {
-		b.WriteString("<url><loc>" + u + "</loc></url>")
-	}
-	b.WriteString("</urlset>")
-	return b.String()
-}
-
 func tbankVacancyURL(section, city, seo, id string) string {
 	return "https://www.tbank.ru/career/" + section + "/vacancy/" + city + "/" + seo + "/" + id + "/"
 }
@@ -97,11 +87,11 @@ func TestTBankFetchReadsSitemapsAndMapsDetail(t *testing.T) {
 	fake := &tbankFake{
 		xml: map[string]string{
 			tbankSitemapIndexURL: tbankIndex("all.xml", "catalog.xml", "it_0.xml", "back_office_0.xml", "publisher_0.xml"),
-			tbankTestShardBase + "it_0.xml": tbankShard(be,
+			tbankTestShardBase + "it_0.xml": urlsetXML(be,
 				tbankVacancyURL("it", "kazan", "backend-engineer", "11111111-1111-1111-1111-111111111111")),
-			tbankTestShardBase + "back_office_0.xml": tbankShard(
+			tbankTestShardBase + "back_office_0.xml": urlsetXML(
 				tbankVacancyURL("back-office", "moscow", "accountant", "22222222-2222-2222-2222-222222222222")),
-			tbankTestShardBase + "publisher_0.xml": tbankShard(
+			tbankTestShardBase + "publisher_0.xml": urlsetXML(
 				tbankVacancyURL("service", "ufa", "predstavitel", "33333333-3333-3333-3333-333333333333")),
 		},
 		detail: map[string]string{
@@ -117,10 +107,7 @@ func TestTBankFetchReadsSitemapsAndMapsDetail(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3 (the two-city vacancy counted once)", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	j := byID["11111111-1111-1111-1111-111111111111"]
 	if j.Title != "Backend Engineer" || j.Company != "T-Bank" || j.URL != be {
 		t.Errorf("job = %+v, want the detail's title, the configured company and the first listed URL", j)
@@ -162,7 +149,7 @@ func TestTBankManyCitiesAreSummarised(t *testing.T) {
 	fake := &tbankFake{
 		xml: map[string]string{
 			tbankSitemapIndexURL:                   tbankIndex("publisher_0.xml"),
-			tbankTestShardBase + "publisher_0.xml": tbankShard(urls...),
+			tbankTestShardBase + "publisher_0.xml": urlsetXML(urls...),
 		},
 		detail: map[string]string{id: tbankDetail("Представитель", "published")},
 	}
@@ -180,7 +167,7 @@ func TestTBankFailedOrUnpublishedDetailDropsOnlyThatPosting(t *testing.T) {
 	fake := &tbankFake{
 		xml: map[string]string{
 			tbankSitemapIndexURL: tbankIndex("it_0.xml"),
-			tbankTestShardBase + "it_0.xml": tbankShard(
+			tbankTestShardBase + "it_0.xml": urlsetXML(
 				tbankVacancyURL("it", "moscow", "a", ok), tbankVacancyURL("it", "moscow", "b", bad),
 				tbankVacancyURL("it", "moscow", "c", closed)),
 		},
@@ -200,7 +187,7 @@ func TestTBankFailedOrUnpublishedDetailDropsOnlyThatPosting(t *testing.T) {
 func TestTBankUnreadableShardFailsTheCrawl(t *testing.T) {
 	fake := &tbankFake{xml: map[string]string{
 		tbankSitemapIndexURL:            tbankIndex("it_0.xml", "back_office_0.xml"),
-		tbankTestShardBase + "it_0.xml": tbankShard(tbankVacancyURL("it", "moscow", "a", "88888888-8888-8888-8888-888888888888")),
+		tbankTestShardBase + "it_0.xml": urlsetXML(tbankVacancyURL("it", "moscow", "a", "88888888-8888-8888-8888-888888888888")),
 	}}
 	if _, err := NewTBank(fake).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("want an error when a vacancy shard cannot be read")
@@ -213,7 +200,7 @@ func TestTBankUnreadableShardFailsTheCrawl(t *testing.T) {
 func TestTBankEmptyListingIsAnError(t *testing.T) {
 	fake := &tbankFake{xml: map[string]string{
 		tbankSitemapIndexURL:            tbankIndex("it_0.xml"),
-		tbankTestShardBase + "it_0.xml": tbankShard(),
+		tbankTestShardBase + "it_0.xml": urlsetXML(),
 	}}
 	if _, err := NewTBank(fake).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("want an error for a listing with no vacancies")

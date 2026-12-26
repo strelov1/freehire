@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -33,24 +32,15 @@ func (f *konturFake) GetHTML(_ context.Context, url string) (*html.Node, error) 
 	return html.Parse(strings.NewReader(body))
 }
 
-func konturFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
-
 // konturPages maps the real listing (39 vacancies, captured through the proxy 2026-10-15) and the
 // real pages of three vacancies, one per work-format label. The fixtures are trimmed to the
 // listing container and, for a vacancy, its JobPosting script, text column and sidebar.
 func konturPages(t *testing.T) map[string]string {
 	return map[string]string{
-		konturListURL:                             konturFixture(t, "kontur_list.html"),
-		"https://kontur.ru/career/vacancies/655":  konturFixture(t, "kontur_vacancy_655.html"),
-		"https://kontur.ru/career/vacancies/4424": konturFixture(t, "kontur_vacancy_4424.html"),
-		"https://kontur.ru/career/vacancies/5565": konturFixture(t, "kontur_vacancy_5565.html"),
+		konturListURL:                             readFixture(t, "testdata/kontur_list.html"),
+		"https://kontur.ru/career/vacancies/655":  readFixture(t, "testdata/kontur_vacancy_655.html"),
+		"https://kontur.ru/career/vacancies/4424": readFixture(t, "testdata/kontur_vacancy_4424.html"),
+		"https://kontur.ru/career/vacancies/5565": readFixture(t, "testdata/kontur_vacancy_5565.html"),
 	}
 }
 
@@ -67,10 +57,7 @@ func TestKonturFetchFromFixtures(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("want the 3 hydrated postings, got %d", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	// 655: remote-capable (TELECOMMUTE), nine offices, a one-sentence ld+json lead.
 	j := byID["655"]
@@ -114,7 +101,7 @@ func TestKonturFetchFromFixtures(t *testing.T) {
 
 // A stored posting costs no request and keeps the listing's identity.
 func TestKonturFetchNewSkipsSeenDetail(t *testing.T) {
-	f := &konturFake{pages: map[string]string{konturListURL: konturFixture(t, "kontur_list.html")}}
+	f := &konturFake{pages: map[string]string{konturListURL: readFixture(t, "testdata/kontur_list.html")}}
 
 	jobs, err := NewKontur(f).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Company: "Kontur"}, func(string) bool { return true })
@@ -147,7 +134,7 @@ func TestKonturListingWithoutTheListFails(t *testing.T) {
 
 // Listing new postings and reading none of their pages is a broken crawl.
 func TestKonturFailsWhenNoNewPostingIsRead(t *testing.T) {
-	f := &konturFake{pages: map[string]string{konturListURL: konturFixture(t, "kontur_list.html")}}
+	f := &konturFake{pages: map[string]string{konturListURL: readFixture(t, "testdata/kontur_list.html")}}
 	if _, err := NewKontur(f).Fetch(context.Background(), CompanyEntry{}); err == nil {
 		t.Fatal("want an error when no vacancy page could be read")
 	}
@@ -157,7 +144,7 @@ func TestKonturFailsWhenNoNewPostingIsRead(t *testing.T) {
 // header. The adapter reads through the shared client's GetHTML, which always sends
 // "Accept: text/html"; this pins that the listing request, through the real Client, carries it.
 func TestKonturListingRequestSendsHTMLAccept(t *testing.T) {
-	listing := konturFixture(t, "kontur_list.html")
+	listing := readFixture(t, "testdata/kontur_list.html")
 	var accept string
 	c := &Client{httpClient: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.URL.String() == konturListURL {

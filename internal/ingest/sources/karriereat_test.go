@@ -72,10 +72,7 @@ func TestKarriereAtHydratesNewPostingsAndRefreshesSeen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %+v, want the refreshed posting and the two hydrated (the 404 is gone)", jobs)
 	}

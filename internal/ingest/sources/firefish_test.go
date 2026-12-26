@@ -4,29 +4,20 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// firefishFixture reads the RSS document captured verbatim from
+// testdata/firefish holds the RSS document captured verbatim from
 // careers.arnoldclark.com/rss/adverts/latest.aspx (2026-11-07, trimmed to four items covering
 // every mapping branch: salary with bounds and rate, contract day rate, pay withheld, country
 // withheld); list_empty.xml is a well-formed channel with no items.
-func firefishFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/firefish/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 const firefishArnoldClark = "careers.arnoldclark.com/rss/adverts/latest.aspx"
 
 func firefishArnoldClarkHTTP(t *testing.T) *routedHTTP {
-	return (&routedHTTP{}).route(firefishArnoldClark, firefishFixture(t, "list_arnoldclark.xml"))
+	return (&routedHTTP{}).route(firefishArnoldClark, readFixture(t, "testdata/firefish/list_arnoldclark.xml"))
 }
 
 var firefishArnoldClarkEntry = CompanyEntry{Company: "Arnold Clark", Provider: "firefish", Board: "careers.arnoldclark.com"}
@@ -39,10 +30,7 @@ func TestFirefishMapsTheFeed(t *testing.T) {
 	if len(jobs) != 4 {
 		t.Fatalf("jobs = %d, want the fixture's 4", len(jobs))
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	m := byID["92656"]
 	if m.URL != "https://careers.arnoldclark.com/job/mechanic-92656.aspx" || m.Title != "Mechanic" || m.Company != "Arnold Clark" {
@@ -140,7 +128,7 @@ func TestFirefishEmploymentType(t *testing.T) {
 
 // A site with no openings answers a well-formed channel with no items: a successful empty read.
 func TestFirefishEmptySite(t *testing.T) {
-	fake := (&routedHTTP{}).route("quiet.example.com/rss/adverts/latest.aspx", firefishFixture(t, "list_empty.xml"))
+	fake := (&routedHTTP{}).route("quiet.example.com/rss/adverts/latest.aspx", readFixture(t, "testdata/firefish/list_empty.xml"))
 	jobs, err := NewFirefish(fake).Fetch(context.Background(), CompanyEntry{Provider: "firefish", Board: "quiet.example.com"})
 	if err != nil || len(jobs) != 0 {
 		t.Fatalf("jobs/err = %d/%v, want an empty board", len(jobs), err)

@@ -144,13 +144,9 @@ func (s jobsge) list(ctx context.Context) ([]jobsgePosting, error) {
 				added++
 			}
 		}
-		// A page past the end repeats the last one, so a page with no row at all is unreadable
-		// (moved markup, an error page), never the end: it must not close what lies beyond it.
-		if len(rows) == 0 {
-			return nil, fmt.Errorf("jobsge: page %d holds no posting", page)
-		}
-		// The VIP block is the same on every page, so rows from it alone prove nothing: a page
-		// that lost its numbered table must not read as the end.
+		// A page past the end repeats the last one, and the VIP block is the same on every page. So
+		// a page without a numbered row is unreadable (moved markup, an error page), never the end:
+		// it must not close what lies beyond it.
 		if standard == 0 {
 			return nil, fmt.Errorf("jobsge: page %d holds no standard posting", page)
 		}
