@@ -41,6 +41,6 @@ export function ensureAppliedCompaniesLoaded(): Promise<void> {
 }
 
 /** Reconcile after clearing progress: another application may still name the employer. */
-export function refreshAppliedCompanies(): Promise<void> {
-  return appliedCompanies.refresh();
+export async function refreshAppliedCompanies(): Promise<void> {
+  await appliedCompanies.refresh();
 }

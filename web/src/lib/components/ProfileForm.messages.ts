@@ -48,10 +48,12 @@ export const messages = defineMessages(
     level: 'Level',
     levelHint: "Pick every level you'd take",
     added: 'Added from your CV: skills — {skills}; specializations — {roles}.',
+    addedSkills: 'Added from your CV: skills — {skills}.',
     seeSkills: 'See the Skills tab.',
     limitReached: 'Reached the {max}-specialization limit — nothing more added.',
     noSkills: 'No known skills found in the CV.',
     alreadyListed: 'Everything from your CV was already listed.',
+    skillsAlreadyListed: 'The skills from your CV were already listed.',
   },
   {
     ru: {
@@ -102,10 +104,12 @@ export const messages = defineMessages(
       level: 'Уровень',
       levelHint: 'Выберите все подходящие уровни',
       added: 'Добавлено из резюме: навыков — {skills}, специализаций — {roles}.',
+      addedSkills: 'Добавлено из резюме: навыков — {skills}.',
       seeSkills: 'Смотрите вкладку «Навыки».',
       limitReached: 'Достигнут лимит в {max} специализаций — новые не добавлены.',
       noSkills: 'В резюме не найдены известные навыки.',
       alreadyListed: 'Все навыки и специализации из резюме уже добавлены.',
+      skillsAlreadyListed: 'Все навыки из резюме уже добавлены.',
     },
   },
 );
