@@ -97,6 +97,14 @@ func TestGroundingReadsAnInitialismWhole(t *testing.T) {
 	}
 	repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: bullet, Value: "Led group FP&A"})
 	requireUngrounded(t, err, repo, "FP&A")
+
+	// Two names run together are still two: the second is not excused with the opening word.
+	ev = Evidence{Text: "Delivered the AWS migration in C# and F#"}
+	repo, err = groundingEdit(t, ev, Op{Kind: OpInsert, Path: bullet, Value: "AWS&Azure migration delivered"})
+	requireUngrounded(t, err, repo, "Azure")
+	if _, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: bullet, Value: "Delivered the migration in C#&F#"}); err != nil {
+		t.Errorf("C#&F# was refused: %v", err)
+	}
 }
 
 func TestGroundingRefusesAnInventedRole(t *testing.T) {

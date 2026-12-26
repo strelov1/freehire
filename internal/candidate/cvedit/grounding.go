@@ -45,7 +45,7 @@ const duplicateSimilarity = 0.8
 
 var (
 	wordPattern    = regexp.MustCompile(`[\p{L}\p{N}][\p{L}\p{N}+#]*`)
-	namePattern    = regexp.MustCompile(wordPattern.String() + `(?:&[\p{L}\p{N}]+)*`) // "M&A" is one name
+	namePattern    = regexp.MustCompile(`\b[A-Z]{1,2}&[A-Z]\b|` + wordPattern.String()) // "M&A" is one name, "AWS&Azure" two
 	numberPattern  = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
 	sentenceBreak  = regexp.MustCompile(`[.!?;:•]+(?:\s+|$)|\n+|\s+[—–-]\s+`)
 	experiencePath = regexp.MustCompile(`^experience\[(\d+)\]`)
