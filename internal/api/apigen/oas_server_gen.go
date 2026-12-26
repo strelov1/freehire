@@ -1565,7 +1565,8 @@ type Handler interface {
 	ListCompanyFeedback(ctx context.Context, params ListCompanyFeedbackParams) (*CompanyFeedbackPage, error)
 	// ListConversationMessages implements listConversationMessages operation.
 	//
-	// The messages after the given id, oldest first. Params that do not read fall back to their defaults.
+	// The messages after the given id, oldest first. An empty `limit` is the default; any other that is
+	// not a whole number of at least 1 is refused with 400. An `after` that does not read is 0.
 	//
 	// GET /me/conversations/{id}/messages
 	ListConversationMessages(ctx context.Context, params ListConversationMessagesParams) (*ListConversationMessagesOK, error)
