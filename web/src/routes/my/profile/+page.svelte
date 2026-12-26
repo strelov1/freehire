@@ -49,12 +49,7 @@
   </div>
 
   <!-- `account-location` is the target of the setup checklist's location step (see
-       accountCompleteness.ts). LocationPreferencesFields seeds its local edit state once
-       from `profile`, on the explicit contract that the caller remounts it on a genuinely
-       different value. profileStore.refresh() (CV delete/upload) can replace `profile`
-       while this view is open, so key it on the store's re-reads — not on `updated_at`,
-       which the card's own autosave also moves, and remounting on that reset a base-city
-       search mid-edit. -->
+       accountCompleteness.ts). -->
   <section id="account-location" class="mt-8 flex scroll-mt-20 flex-col gap-4 border-t border-border pt-6">
     <div class="flex items-baseline justify-between gap-3">
       <h2 class="flex items-center gap-2 text-base font-semibold">
@@ -62,13 +57,10 @@
       </h2>
       <SaveStatusLine status={locationStatus} />
     </div>
-    {#key profileStore.reads}
-      <LocationCard {profile} status={locationStatus} onProfileChanged={handleSaved} />
-    {/key}
+    <LocationCard {profile} status={locationStatus} onProfileChanged={handleSaved} />
 
     <!-- The timezone belongs with where the candidate is: the Talent Network card shows it,
-         and digests and quiet hours are read in it. Outside the `{#key}` above, so a profile
-         refresh never remounts it mid-pick. `account-timezone` is the target of the
+         and digests and quiet hours are read in it. `account-timezone` is the target of the
          notification settings' "set your timezone" hint. -->
     <div id="account-timezone" class="mt-4 scroll-mt-20">
       <AccountTimezone />

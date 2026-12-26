@@ -39,7 +39,7 @@ Each file: an H1, one paragraph, then `Sub-features`, `How to get to it (user PO
 - [Place: onboarding and the Location card](./profile-location.md): the "Where" answer, the card's
   formats, reach and base field. Needs `VERIFY_LLM=stub`.
 - The profile open in two tabs: `../journeys/profile-two-tabs.spec.ts`. What the newer tab saved
-  survives the next save of the older one, and a retried save.
+  survives the next save of the older one, and a retried save, and shows in it on coming back.
 - [Public search API](./public-api.md): `/api/v1/jobs/search`, a posting by slug, the dropped-filter report.
 - Mobile account navigation: run `verify.sh web/e2e/account-shell.spec.ts` to check
   the drawer on CV readiness and profile pages at a 375px viewport.

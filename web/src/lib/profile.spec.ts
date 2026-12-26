@@ -119,7 +119,7 @@ describe('profile CV merge', () => {
       .mockResolvedValueOnce({ ...emptyProfile, specializations: ['backend'], skills: ['go', 'rust'] });
 
     const upload = uploadCvIntoProfile('My CV');
-    const edit = profileStore.updateLocation(null);
+    const edit = profileStore.updateLocation(() => null);
     await Promise.all([upload, edit]);
 
     expect(getProfile).toHaveBeenCalledTimes(2);
@@ -168,7 +168,7 @@ describe('profile job language saves', () => {
     await profileStore.setJobLanguage('ru', true);
     await profileStore.addSkill('rust');
     await profileStore.setSpecialization('devops', true);
-    await profileStore.updateLocation(null);
+    await profileStore.updateLocation(() => null);
     expect(profileStore.profile?.job_languages).toEqual(['en', 'ru']);
     expect(profileStore.profile?.skills).toEqual(['go', 'rust']);
     expect(profileStore.profile?.specializations).toEqual(['backend', 'devops']);
@@ -358,5 +358,15 @@ describe('a profile saved elsewhere since this tab read it', () => {
     await expect(edit).rejects.toThrow('The session changed.');
     expect(saveProfile).not.toHaveBeenCalled();
     expect(profileStore.profile).toBeNull();
+  });
+});
+
+describe('a location save', () => {
+  it('is made from the row as stored, not from the copy held here', async () => {
+    savedElsewhere({ skills: ['go', 'sql'], location_preferences: from('fr') });
+    const edit = vi.fn(() => from('pt'));
+    await profileStore.updateLocation(edit);
+    expect(edit).toHaveBeenCalledWith(from('fr'));
+    expect(stored).toMatchObject({ skills: ['go', 'sql'], location_preferences: from('pt') });
   });
 });

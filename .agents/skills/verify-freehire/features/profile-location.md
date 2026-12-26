@@ -23,8 +23,9 @@ Preconditions: baseline, with `VERIFY_LLM=stub` on `stack.sh up` or `verify.sh`.
 - **Onboard.** Fill `getByLabel('Paste your CV, or describe the job you want')`, click button
   `Show jobs`, then the answer in `getByRole('group', { name: 'Where' })`, then button
   `Save and go to my feed`. The stub reads only the words in `llm-stub.py`.
-- **Card.** Inside `#account-location`: formats and reach are buttons with `aria-pressed`, the
-  base is the first `combobox`, its suggestions are options inside `[role=listbox]`.
+- **Card.** Inside `#account-location`: formats, regions and picked countries are buttons with
+  `aria-pressed`, the base is the first `combobox`, its suggestions are options inside
+  `[role=listbox]`. The timezone block is in there too, with a heading of its own.
 - **Proof.** On the running stack:
   `.agents/skills/verify-freehire/run-journey.sh .agents/skills/verify-freehire/journeys/profile-location.spec.ts`.
   The saved block is `location_preferences` of `GET /api/v1/me/profile`.
@@ -35,4 +36,9 @@ Preconditions: baseline, with `VERIFY_LLM=stub` on `stack.sh up` or `verify.sh`.
   second read.
 - The base field searches 250 ms after the last key. Leaving it earlier still saves a place
   typed in full, once the search answers.
-- Two tabs of one Playwright context stay visible, so neither fires `visibilitychange` on its own.
+- Another profile tab and back opens the card anew. What it only remembered is gone then: an
+  answer that the formats hide, a place taken out, a save that failed.
+- At 375px the onboarding panel keeps the "Where" answers behind **Edit**.
+- The alert made on sign-up is a saved search: `GET /api/v1/me/searches`.
+- Two tabs of one Playwright context stay visible, so neither fires `visibilitychange` on its own:
+  dispatch it on `document` for the tab the person comes back to.
