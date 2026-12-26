@@ -4,11 +4,18 @@
 -- Whoever chose the old word chose all of it, so this file gives them the new ones. Without it their
 -- feed and their alerts would lose those postings in silence once the title rules use the new words.
 --
+-- The new words also take titles that nothing recognised before: a plain "Director" stated no level,
+-- a "Private Equity Associate" had no category. They are added on purpose, to what a search asks for
+-- and to what it leaves out: a search from senior up to C-level wants the director in between, and
+-- one that leaves out everything above senior does not.
+--
 -- Scope and rule:
---   * user_profiles.specializations and .seniorities, and the `category`, `category_exclude`,
---     `seniority` and `seniority_exclude` clauses of every saved search. A manually saved search is
---     the user's own query and is normally never rewritten (0221). Here a word in it changed its
---     meaning, and the addition keeps what the search has always found, or always left out.
+--   * the `category`, `category_exclude`, `seniority` and `seniority_exclude` clauses of every saved
+--     search, and user_profiles.specializations and .seniorities. A manually saved search is the
+--     user's own query and is normally never rewritten (0221). Here a word in it changed its
+--     meaning.
+--   * the searches come before the profiles. Deleting an account locks them in that order, and the
+--     opposite one could deadlock with it.
 --   * the new category goes right after `finance` and the new levels right before `c_level`, the order
 --     the SPA writes them in (filtersFromProfile). A profile's alert stays the query the SPA builds
 --     from that profile, so its next sync is not an edit. A profile with every level chosen still has
@@ -26,27 +33,10 @@
 --     one did, so a match waiting for its digest is still a match, and none of this is an edit by
 --     the user. A profile's updated_at moves: it is the version that an open feed page and a résumé
 --     merge compare before they go on with what they read.
---   * the searches are locked as they are read, so an edit that lands meanwhile is widened too, not
---     overwritten.
+--   * the searches are locked as they are read, so an edit of one of them that lands meanwhile is
+--     widened, not overwritten.
 --
 -- Idempotent: a list that already holds a new value is skipped.
-
-UPDATE public.user_profiles
-SET specializations = specializations[:array_position(specializations, 'finance')]
-                      || 'financial_services'::text
-                      || specializations[array_position(specializations, 'finance') + 1:],
-    updated_at = now()
-WHERE 'finance' = ANY (specializations)
-  AND NOT 'financial_services' = ANY (specializations)
-  AND cardinality(specializations) < 10;
-
-UPDATE public.user_profiles
-SET seniorities = seniorities[:array_position(seniorities, 'c_level') - 1]
-                  || ARRAY['head', 'director', 'vp']
-                  || seniorities[array_position(seniorities, 'c_level'):],
-    updated_at = now()
-WHERE 'c_level' = ANY (seniorities)
-  AND NOT seniorities && ARRAY['head', 'director', 'vp'];
 
 WITH widened AS (
     SELECT id,
@@ -60,7 +50,7 @@ WITH widened AS (
     FROM public.saved_searches
     WHERE query ~* '(?:^|&)category(?:_exclude)?=(?:[^&]*(?:%2C|,))?finance(?:%2C|,|&|$)'
       AND query !~* '(?:^|&)category(?:_exclude)?=(?:[^&]*(?:%2C|,))?financial_services(?:%2C|,|&|$)'
-    FOR UPDATE
+    FOR NO KEY UPDATE
 )
 UPDATE public.saved_searches s
 SET query = w.query
@@ -81,7 +71,7 @@ WITH widened AS (
     FROM public.saved_searches
     WHERE query ~* '(?:^|&)seniority(?:_exclude)?=(?:[^&]*(?:%2C|,))?c_level(?:%2C|,|&|$)'
       AND query !~* '(?:^|&)seniority(?:_exclude)?=(?:[^&]*(?:%2C|,))?(?:head|director|vp)(?:%2C|,|&|$)'
-    FOR UPDATE
+    FOR NO KEY UPDATE
 )
 UPDATE public.saved_searches s
 SET query = w.query
@@ -89,3 +79,20 @@ FROM widened w
 WHERE s.id = w.id
   AND s.query <> w.query
   AND char_length(w.query) <= 4000;
+
+UPDATE public.user_profiles
+SET specializations = specializations[:array_position(specializations, 'finance')]
+                      || 'financial_services'::text
+                      || specializations[array_position(specializations, 'finance') + 1:],
+    updated_at = now()
+WHERE 'finance' = ANY (specializations)
+  AND NOT 'financial_services' = ANY (specializations)
+  AND cardinality(specializations) < 10;
+
+UPDATE public.user_profiles
+SET seniorities = seniorities[:array_position(seniorities, 'c_level') - 1]
+                  || ARRAY['head', 'director', 'vp']
+                  || seniorities[array_position(seniorities, 'c_level'):],
+    updated_at = now()
+WHERE 'c_level' = ANY (seniorities)
+  AND NOT seniorities && ARRAY['head', 'director', 'vp'];

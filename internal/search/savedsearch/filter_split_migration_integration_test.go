@@ -35,6 +35,8 @@ func TestFilterSplitMigration_KeepsStoredChoices(t *testing.T) {
 			levels: []string{"c_level"}, wantLevels: []string{"head", "director", "vp", "c_level"},
 		},
 		{roles: []string{"sales"}, wantRoles: []string{"sales"}, levels: []string{"senior"}, wantLevels: []string{"senior"}},
+		// Someone who already tells the levels apart is left alone.
+		{levels: []string{"vp", "c_level"}, wantLevels: []string{"vp", "c_level"}},
 	}
 	long := "category=finance&seniority=c_level&q=" + strings.Repeat("x", 3950)
 	longRepeated := strings.Repeat("category=finance&", 4) + "q=" + strings.Repeat("x", 3880)
@@ -68,6 +70,7 @@ func TestFilterSplitMigration_KeepsStoredChoices(t *testing.T) {
 		},
 		// Someone who already tells the two apart is left alone.
 		{before: "category=finance&category_exclude=financial_services", after: "category=finance&category_exclude=financial_services"},
+		{before: "seniority=vp%2Cc_level", after: "seniority=vp%2Cc_level"},
 		{before: long, after: long},
 		{before: longRepeated, after: longRepeated},
 	}
@@ -85,12 +88,9 @@ func TestFilterSplitMigration_KeepsStoredChoices(t *testing.T) {
 			users[0], fmt.Sprint(i), s.before, s.derived, seeded)
 	}
 
-	sql, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", "0359_split_filters_keep_followers.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	sql := filterSplitMigration(t)
 	for _, run := range []string{"first run", "repeat"} {
-		testdb.Exec(t, pool, string(sql))
+		testdb.Exec(t, pool, sql)
 		for i, p := range profiles {
 			var roles, levels []string
 			var updated time.Time
@@ -126,4 +126,58 @@ func TestFilterSplitMigration_KeepsStoredChoices(t *testing.T) {
 	if edited != 0 {
 		t.Errorf("%d searches look edited by the user", edited)
 	}
+}
+
+// The owner may save the search while the file waits for its row: the file widens what they saved.
+func TestFilterSplitMigration_WidensAConcurrentEdit(t *testing.T) {
+	pool := testdb.Pool(t)
+	ctx := context.Background()
+	user := testdb.User(t, pool, "editor@example.test")
+	testdb.Exec(t, pool, `INSERT INTO saved_searches (user_id, name, query) VALUES ($1, 'mine', 'category=finance&q=old')`, user)
+
+	edit, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = edit.Rollback(ctx) }()
+	if _, err := edit.Exec(ctx, `UPDATE saved_searches SET query = 'category=finance&q=new' WHERE user_id = $1`, user); err != nil {
+		t.Fatal(err)
+	}
+	sql := filterSplitMigration(t)
+	done := make(chan error, 1)
+	go func() {
+		_, err := pool.Exec(ctx, sql)
+		done <- err
+	}()
+	for waiting, deadline := false, time.Now().Add(10*time.Second); !waiting; time.Sleep(20 * time.Millisecond) {
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if !waiting && time.Now().After(deadline) {
+			t.Fatal("the migration never waited for the edited row")
+		}
+	}
+	if err := edit.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+
+	var got string
+	if err := pool.QueryRow(ctx, `SELECT query FROM saved_searches WHERE user_id = $1`, user).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if want := "category=finance%2Cfinancial_services&q=new"; got != want {
+		t.Errorf("the edited search became %q, want %q", got, want)
+	}
+}
+
+func filterSplitMigration(t *testing.T) string {
+	t.Helper()
+	sql, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", "0359_split_filters_keep_followers.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(sql)
 }
