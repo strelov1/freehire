@@ -1,0 +1,25 @@
+package location
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestParse_ReadsALongLineToItsLimit(t *testing.T) {
+	// Every offset of the cut inside a name: "Nigeria" must never be read as "Niger".
+	for pad := range len("Nigeria, ") {
+		line := strings.Repeat(" ", pad) + strings.Repeat("Nigeria, ", maxLine/4)
+		if got := Parse(line).Countries; !slices.Equal(got, []string{"ng"}) {
+			t.Fatalf("a long line of Nigeria, shifted by %d: countries = %v, want [ng]", pad, got)
+		}
+	}
+	// A megabyte of codes, which the rules compare with each other: the limit keeps the time to
+	// milliseconds, so the bound here is far from it.
+	start := time.Now()
+	Parse(strings.Repeat("US-CA-", 1<<20/6))
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("reading a one-megabyte line took %s", took)
+	}
+}

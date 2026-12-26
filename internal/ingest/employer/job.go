@@ -158,6 +158,9 @@ func (p VacancyPatch) validate() error {
 	if p.Title != nil && strings.TrimSpace(*p.Title) == "" {
 		return fmt.Errorf("%w: title must not be empty", ErrInvalid)
 	}
+	if err := moderation.CheckLocation(stringOr(p.Location, "")); err != nil {
+		return err
+	}
 	if p.Description != nil {
 		return requireDescription(*p.Description)
 	}

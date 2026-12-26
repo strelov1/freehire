@@ -4,6 +4,24 @@ import (
 	"strings"
 )
 
+// maxLine is how many bytes of a location line are read. The longest real lines, lists of every office of
+// an employer, take about 2,300 (2026-12-26). Some rules compare each part of a line with the others, so
+// the time to read one grows with the square of its length.
+const maxLine = 10_000
+
+// clipLine cuts a line over maxLine at its last separator, so that no name is read in part ("Nigeria"
+// as "Niger").
+func clipLine(line string) string {
+	if len(line) <= maxLine {
+		return line
+	}
+	line = strings.ToValidUTF8(line[:maxLine], "")
+	if i := strings.LastIndexAny(line, ",;|/\n"); i > 0 {
+		return line[:i]
+	}
+	return line
+}
+
 // ParseIn is Parse for a line whose countries the caller already knows from a structured
 // signal — an adapter that writes the town alone and the country beside it (pandapelatam's
 // "Palermo"). When the line itself states no country, those countries let its bare place
@@ -11,7 +29,7 @@ import (
 // contested town, and the metro of a city. They are never added to Countries or Regions —
 // the caller owns that signal — and a line that states its own country ignores them.
 func ParseIn(location string, known []string) Geo {
-	p := newParseState(location, known)
+	p := newParseState(clipLine(location), known)
 	for i, raw := range p.toks {
 		if tok, parenthetical, ok := p.cleanToken(raw); ok {
 			p.readToken(i, tok, parenthetical)
