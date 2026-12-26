@@ -3,29 +3,19 @@ package sources
 import (
 	"context"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 )
-
-func rexxFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/rexx/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // rexxZieglersche routes the real Zieglersche portal captured 2026-10-25 (styles and scripts
 // stripped): 108 postings over two listing pages, an empty third page, and one posting page.
 func rexxZieglersche(t *testing.T) *routedHTTP {
 	const listing = "zieglersche-portal.rexx-recruitment.com/stellenangebote.html?start="
 	return (&routedHTTP{}).
-		route(listing+"0", rexxFixture(t, "zieglersche_start0.html")).
-		route(listing+"100", rexxFixture(t, "zieglersche_start100.html")).
-		route(listing+"200", rexxFixture(t, "zieglersche_start200.html")).
-		route("-de-j3040.html", rexxFixture(t, "zieglersche_detail_3040.html"))
+		route(listing+"0", readFixture(t, "testdata/rexx/zieglersche_start0.html")).
+		route(listing+"100", readFixture(t, "testdata/rexx/zieglersche_start100.html")).
+		route(listing+"200", readFixture(t, "testdata/rexx/zieglersche_start200.html")).
+		route("-de-j3040.html", readFixture(t, "testdata/rexx/zieglersche_detail_3040.html"))
 }
 
 func TestRexxWalksListingAndHydratesNewPosting(t *testing.T) {
@@ -77,7 +67,7 @@ func TestRexxWalksListingAndHydratesNewPosting(t *testing.T) {
 
 // The portal's name is not the employer: hiringOrganization reads "... GmbH Jobportal".
 func TestRexxKeepsCatalogueEmployer(t *testing.T) {
-	fake := (&routedHTTP{}).route("-j3700.html", rexxFixture(t, "hse24_detail_3700.html"))
+	fake := (&routedHTTP{}).route("-j3700.html", readFixture(t, "testdata/rexx/hse24_detail_3700.html"))
 	j, ok := NewRexx(fake).(rexx).detail(context.Background(), CompanyEntry{Company: "HSE"},
 		rexxLink{id: "3700", url: "https://karriere-hse24-portal.rexx-systems.com/Head-of-IT-de-j3700.html"})
 	if !ok || j.Unreadable {
@@ -93,7 +83,7 @@ func TestRexxKeepsCatalogueEmployer(t *testing.T) {
 // answer that the posting is gone.
 func TestRexxDetailFailures(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("-j2630.html", rexxFixture(t, "voss_detail_2630.html")).
+		route("-j2630.html", readFixture(t, "testdata/rexx/voss_detail_2630.html")).
 		routeErr("-j1.html", &StatusError{Code: http.StatusServiceUnavailable}).
 		routeErr("-j2.html", &StatusError{Code: http.StatusNotFound})
 	s := NewRexx(fake).(rexx)
@@ -122,7 +112,7 @@ func TestRexxLaterPageFailureFailsBoard(t *testing.T) {
 func TestRexxForeignPageFailsBoard(t *testing.T) {
 	const listing = "zieglersche-portal.rexx-recruitment.com/stellenangebote.html?start="
 	fake := (&routedHTTP{}).
-		route(listing+"0", rexxFixture(t, "zieglersche_start0.html")).
+		route(listing+"0", readFixture(t, "testdata/rexx/zieglersche_start0.html")).
 		route(listing+"100", "<html><body><h1>Wartungsarbeiten</h1></body></html>")
 	if _, err := NewRexx(fake).Fetch(context.Background(), CompanyEntry{Board: "zieglersche-portal.rexx-recruitment.com"}); err == nil {
 		t.Fatal("a maintenance page passed as the end of the listing")
