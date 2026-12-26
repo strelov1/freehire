@@ -86,10 +86,7 @@ func TestHrmosFetchPagesToExhaustionAndFetchesDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (one per page): %+v", len(jobs), jobs)
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	job1, ok := byID["job1"]
 	if !ok {
 		t.Fatal("job1 (page 1) not found in results")
@@ -133,10 +130,7 @@ func TestHrmosFetchMarksOnlyFailedDetailUnreadable(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(jobs) = %d, want 2 (job1 readable, job2 marked unreadable): %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if job2 := byID["job2"]; !job2.Unreadable {
 		t.Errorf("job2 = %+v, want Unreadable=true", job2)
 	}

@@ -225,13 +225,5 @@ func highermeSalary(lo, hi *float64, typ, country string) (minPay, maxPay *int, 
 	if typ == "hourly" {
 		period = "hour"
 	}
-	return highermeAmount(lo), highermeAmount(hi), currency, period
-}
-
-func highermeAmount(v *float64) *int {
-	if v == nil || *v <= 0 {
-		return nil
-	}
-	n := int(*v + 0.5)
-	return &n
+	return golangJobsSalaryPart(lo), golangJobsSalaryPart(hi), currency, period
 }
