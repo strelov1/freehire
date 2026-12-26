@@ -20,7 +20,8 @@ Part of the [notifications](../notifications.md) conventions, the bullets of its
   when a subscription was last searched, stamped with the pass's START, and a search
   after a gap **pages back** to it (less `matchLag`, an hour, for the drain's indexing
   delay; at most `maxMatchHits`), so the gap loses nothing a five-minute scan would
-  have recorded. A never-searched subscription is always due and reads one page. The
+  have recorded; what the last page holds beyond that point is not recorded. A
+  never-searched subscription is always due and reads one page. The
   run log's `skipped_queries` and `searches` (index requests, counting pages) are what
   measure it. **Carry-over sends are the one seam**: a message released earlier (a
   failed send, a relinked chat) can go out on a pass that did not search, and what was

@@ -354,11 +354,14 @@ func (r *Runner) watchlists(ctx context.Context, userIDs []int64) (map[int64][]s
 //
 // It reads the newest MatchLimit hits and keeps paging, matchPageSize at a time, while a
 // full page has not yet reached back past the group's previous search (less matchLag).
-// It returns how many index requests it made and how many new matches it recorded, also
-// beside an error.
+// What the last page holds beyond that point is not recorded, so the size of a page
+// changes only the speed. It returns how many index requests it made and how many new
+// matches it recorded, also beside an error.
 func (r *Runner) matchQuery(ctx context.Context, key matchGroup, subs []db.ListActiveSubscriptionsRow, skillsByUser map[int64]subscriberSkills, slugs []string) (searches, matched int, err error) {
 	// A group with a never-searched subscription reads one page.
 	since := oldestSearch(subs)
+	pageBackTo := since.Add(-matchLag)
+	var notBefore time.Time // the first page is recorded whole
 	vals, _ := url.ParseQuery(key.query)
 	minMatch := minSkillMatch(vals)
 	filter := search.FilterFromValues(vals)
@@ -384,7 +387,7 @@ func (r *Runner) matchQuery(ctx context.Context, key matchGroup, subs []db.ListA
 		if err != nil {
 			return searches, matched, err
 		}
-		n, err := r.recordHits(ctx, res.Hits, subs, skillsByUser, minMatch)
+		n, err := r.recordHits(ctx, res.Hits, subs, skillsByUser, minMatch, notBefore)
 		if err != nil {
 			return searches, matched, err
 		}
@@ -393,18 +396,20 @@ func (r *Runner) matchQuery(ctx context.Context, key matchGroup, subs []db.ListA
 			break
 		}
 		oldest, ok := hitCreatedAt(res.Hits[len(res.Hits)-1])
-		if !ok || oldest.Before(since.Add(-matchLag)) {
+		if !ok || oldest.Before(pageBackTo) {
 			break
 		}
 		offset += limit
 		limit = min(matchPageSize, maxMatchHits-offset)
+		notBefore = pageBackTo
 	}
 	return searches, matched, nil
 }
 
-// recordHits records one page of a query's hits for every subscription that shares it,
-// and returns how many pairs are new; already-known pairs are skipped.
-func (r *Runner) recordHits(ctx context.Context, hits []search.JobDocument, subs []db.ListActiveSubscriptionsRow, skillsByUser map[int64]subscriberSkills, minMatch int) (int, error) {
+// recordHits records one page of a query's hits, but those created before notBefore, for
+// every subscription that shares it. It returns how many pairs are new; already-known
+// pairs are skipped.
+func (r *Runner) recordHits(ctx context.Context, hits []search.JobDocument, subs []db.ListActiveSubscriptionsRow, skillsByUser map[int64]subscriberSkills, minMatch int, notBefore time.Time) (int, error) {
 	// Collect every (subscription, job) pair, then record the batch in one round trip.
 	var subIDs, jobIDs []int64
 	var revisions []int32
@@ -414,6 +419,9 @@ func (r *Runner) recordHits(ctx context.Context, hits []search.JobDocument, subs
 			// Cannot gate against start_at without a date; skip rather than mis-notify.
 			// created_at is NOT NULL, so log it to catch an index change that drops it.
 			log.Printf("notify: hit %d has no created_at, skipping", hit.ID)
+			continue
+		}
+		if created.Before(notBefore) {
 			continue
 		}
 		for _, s := range subs {

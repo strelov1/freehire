@@ -95,21 +95,23 @@ func TestMatch_SkipsAQuerySearchedThisInterval(t *testing.T) {
 }
 
 // A query searched after a gap pages back to its previous search, so an hour that
-// matched more than one page loses nothing. It stops there, or at the bound.
+// matched more than one page loses nothing. It stops there, or at the bound, and records
+// nothing its last page holds beyond that point.
 func TestMatch_PagesBackToThePreviousSearch(t *testing.T) {
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	type page struct{ offset, limit int }
 	cases := []struct {
-		name  string
-		every time.Duration // between two of the 12,000 postings
-		want  []page
+		name     string
+		every    time.Duration // between two of the 12,000 postings
+		want     []page
+		recorded int
 	}{
-		// 2,401 postings lie within the hour since the last search and the hour of matchLag before it.
-		{"previous search", 3 * time.Second, []page{{0, 200}, {200, 1000}, {1200, 1000}, {2200, 1000}}},
+		// The hour since the last search and the hour of matchLag before it hold 2,401 postings.
+		{"previous search", 3 * time.Second, []page{{0, 200}, {200, 1000}, {1200, 1000}, {2200, 1000}}, 2401},
 		{"bound", 100 * time.Millisecond, []page{
 			{0, 200}, {200, 1000}, {1200, 1000}, {2200, 1000}, {3200, 1000}, {4200, 1000},
 			{5200, 1000}, {6200, 1000}, {7200, 1000}, {8200, 1000}, {9200, 800},
-		}},
+		}, maxMatchHits},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -136,10 +138,9 @@ func TestMatch_PagesBackToThePreviousSearch(t *testing.T) {
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("pages read = %v, want %v", got, tc.want)
 			}
-			last := tc.want[len(tc.want)-1]
-			if read := last.offset + last.limit; len(store.recorded) != read || stats.Matched != read || stats.Searches != len(got) {
-				t.Errorf("recorded=%d matched=%d searches=%d, want every one of the %d hits read in %d searches",
-					len(store.recorded), stats.Matched, stats.Searches, read, len(got))
+			if len(store.recorded) != tc.recorded || stats.Matched != tc.recorded || stats.Searches != len(got) {
+				t.Errorf("recorded=%d matched=%d searches=%d, want %d hits recorded in %d searches",
+					len(store.recorded), stats.Matched, stats.Searches, tc.recorded, len(got))
 			}
 		})
 	}
