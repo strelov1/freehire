@@ -40,8 +40,9 @@ postings. Its canonicals are derived into `nonCorroboratingPhrases`. Rules that 
   good (`internal/dict/skillvec`), so a product or standard seen in a handful of postings has none.
 - **No bare `payments`, `payment processing`, `treasury`, `asset management`, `private equity` or
   `relationship management`**: each means something else, or names the employer, as often as the craft.
-- **Fixed company phrases are masked per canonical** (`phraseGates`): the "Fraud prevention notice" about
-  fake recruiters, "trust in the capital markets", a driving record that "meets underwriting standards".
+- **Fixed company sentences are masked before the phrase pass** (`companyLines` in `finance.go`): a bank
+  that lists its own business lines, a duty of all its staff, a notice about fake recruiters. Without the
+  mask each of them puts a finance skill on every posting of that employer.
 - **`digital transformation` counts bare on a CV only** (`resumeAcronyms`). In a posting it is as often the
   employer's pitch, so there it needs "strategy", "roadmap", "programme" or "project" after it.
 - **SWIFT in capitals beside payments words is the interbank network** (`casedContextPhrases`), which tags

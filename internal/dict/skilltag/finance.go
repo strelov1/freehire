@@ -1,6 +1,10 @@
 package skilltag
 
-import "github.com/strelov1/freehire/internal/platform/regexp"
+import (
+	"strings"
+
+	"github.com/strelov1/freehire/internal/platform/regexp"
+)
 
 // financePhraseAliases is the craft of banks, payment companies, investors and insurers, and the
 // finance words an executive's CV carries ("P&L", "M&A", "FP&A"). Each spelling was counted in
@@ -234,15 +238,57 @@ var financePhraseAliases = []phraseAlias{
 	{"leading digital transformation", "digital-transformation"},
 }
 
-// Company boilerplate that spells a finance skill (phraseGates): a hospital chain's warning about
-// fake recruiters ("Fraud prevention notice"), an applicant check ("AI-based fraud detection, to
-// verify applicant identity"), an auditor's motto ("build trust in the capital markets") and a
-// delivery driver's record that "meets underwriting standards".
-var (
-	fraudNoticeRE         = regexp.MustCompile(`\bfraud[-_\s]+prevention[-_\s]+notice\b|\bfraud[-_\s]+detection,?[-_\s]+to[-_\s]+verify[-_\s]+applicant`)
-	capitalMarketsMottoRE = regexp.MustCompile(`\b(?:trust|confidence)[-_\s]+in[-_\s]+(?:the[-_\s]+)?capital[-_\s]+markets\b`)
-	drivingRecordRE       = regexp.MustCompile(`\bdriving[-_\s]+record\b[^.\n]{0,40}\bunderwriting[-_\s]+(?:standards|guidelines|requirements|criteria)\b`)
-)
+// companyLines are fixed sentences that name a finance skill and say nothing about the job: what the
+// employer is, a duty of everyone who works there, a notice to applicants. Parse reads a posting
+// without them, or every posting of a bank would carry the bank's whole trade, a developer's
+// included. In 19,000 postings of the 320 biggest finance, insurance and consulting employers
+// (2026-12-26) these sentences gave 15% of all finance tags.
+//
+// Each line is a pattern over the normalized text in which a space stands for any run of separators.
+var companyLines = []string{
+	// The employer in its own words.
+	`commercial banking, wealth management and private banking, corporate and investment banking,? and capital markets`, // Scotiabank
+	`leader in investment banking, consumer and small business banking, commercial banking`,                             // J.P. Morgan
+	`investment banking, securities and investment management firm`,                                                     // Goldman Sachs
+	`investment banking, securities, investment management and wealth management services`,                              // Morgan Stanley
+	`wealth management, investment management, wholesale \(global markets and investment banking\)`,                     // Nomura
+	`operations, risk management and legal support`,                                                                     // Nomura
+	`corporate and institutional banking, investment solutions and retail banking`,                                      // BNP Paribas
+	`personal, corporate and investment banking services`,                                                               // SMBC
+	`cross-border capabilities and leading wealth management expertise`,                                                 // Standard Chartered
+	`consumer banking group is in a unique position`,                                                                    // DBS
+	`market leader in the consumer banking business`,                                                                    // DBS
+	`financial and digital banking services`,                                                                            // BDO Unibank
+	`flawless execution, sound risk management`,                                                                         // Bank of America
+	`leader in risk, reinsurance and capital`,                                                                           // Marsh
+	`risk management, insurance, employee benefits, retirement and wealth management`,                                   // HUB International
+	`(?:largest|leading) reinsurance compan(?:y|ies)`,                                                                   // Munich Re
+	`leading investment management companies`,                                                                           // Vanguard
+	`receiving international payments, wise is`,                                                                         // Wise
+	`infrastructure of the global capital markets`,                                                                      // DTCC
+	`(?:trust|confidence) in (?:the )?capital markets`,                                                                  // auditors
+	`results on the p&l`, // Turing
+
+	// A duty of everyone who works there.
+	`support pnc.s enterprise risk management framework`,
+	`by applying our risk management framework`,                                                                 // BMO
+	`risk programs \(credit, market, financial crimes`,                                                          // Wells Fargo
+	`adheres? to internal controls, operational procedures and risk management policies`,                        // Truist
+	`responsible approach toward risk management`,                                                               // Santander
+	`internal control procedures and informing management and/or appropriate officials of potential fraud risk`, // JD's shops
+	`driving record\b[^.\n]{0,40}\bunderwriting (?:standards|guidelines|requirements|criteria)`,                 // delivery fleets
+
+	// A notice to applicants.
+	`fraud prevention notice`,
+	`fraud detection,? to verify applicant`,
+}
+
+var companyLineRE = regexp.MustCompile(strings.ReplaceAll(strings.Join(companyLines, "|"), " ", `[-_\s\x{a0}]+`))
+
+// "Chargeback" is also a retailer's deduction from a supplier's invoice and a department's share of
+// the cloud bill: 9 of 21 random postings that say it. The other spellings of card-payments name a
+// card, an acquirer or merchant services themselves, so they always pass.
+var cardPaymentsContextRE = regexp.MustCompile(`\b(?:cards?|issuers?|acquir(?:ing|ers?)|merchant[-_\s]+services|fraud)\b`)
 
 // The interbank network SWIFT against the programming language Swift (casedContextPhrases). In
 // capitals it needs payments words in the text; in title case, right after it, what the network

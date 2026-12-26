@@ -28,7 +28,7 @@ func TestParse_FinanceCraft(t *testing.T) {
 		{"Roll out real-time payments.", "payment-systems"},
 		{"Cross-border payments and remittances.", "payment-systems"},
 		{"Migrate messages to ISO 20022.", "iso-20022"},
-		{"Handle chargebacks and disputes.", "card-payments"},
+		{"Handle credit card chargebacks.", "card-payments"},
 		{"Enterprise risk management framework.", "risk-management"},
 		{"Set limits for credit risk.", "credit-risk"},
 		{"Market risk reporting (VaR).", "risk-management"},
@@ -110,6 +110,8 @@ func TestParse_FinanceBoilerplateIsNoSkill(t *testing.T) {
 		{"IT asset management.", "investment-management"},
 		{"We do our due diligence.", "due-diligence"},
 		{"Red Sox tickets and warm sox.", "sox"},
+		{"Resolve customer deductions, chargebacks and factoring.", "card-payments"},
+		{"Showback/chargeback across cloud accounts.", "card-payments"},
 		// A duty of the trade vouches for no technology.
 		{"Own the P&L in retail banking and react to change with our AI vision.", "react"},
 		{"Own the P&L in retail banking and react to change with our AI vision.", "ai"},
@@ -118,6 +120,36 @@ func TestParse_FinanceBoilerplateIsNoSkill(t *testing.T) {
 		if got := Parse(tc.text); slices.Contains(got, tc.not) {
 			t.Errorf("Parse(%q) = %v, must not contain %q", tc.text, got, tc.not)
 		}
+	}
+	if got := Parse("Handle chargebacks and fraud claims."); !slices.Contains(got, "card-payments") {
+		t.Errorf("a chargeback beside fraud = %v, want card-payments", got)
+	}
+}
+
+// A bank's sentence about itself puts no skill on its developers' postings, and hides none that the
+// posting asks for elsewhere.
+func TestParse_CompanyLinesNameNoSkill(t *testing.T) {
+	lines := []string{
+		"A broad range of products, including personal and commercial banking, wealth management and private banking,\ncorporate and investment banking, and capital markets.",
+		"Today we are a leader in investment banking, consumer and small business banking, commercial banking and asset management.",
+		"Founded in 1869, we are a leading global investment banking, securities and investment management firm.",
+		"Four business divisions: Wealth Management, Investment Management, Wholesale (Global Markets and Investment Banking), and Banking.",
+		"Our strategy combines cross-border capabilities and leading wealth management expertise.",
+		"DBS Consumer Banking Group is in a\u00a0unique position to help our customers.",
+		"Marsh is a global leader in risk, reinsurance and capital, people and investments.",
+		"Deliver measurable impact, and drive lasting results on the P&amp;L.",
+		"Ensure they adhere to and support PNC’s Enterprise Risk Management Framework.",
+		"Accountable for all applicable risk programs (Credit, Market, Financial Crimes, Operational).",
+		"Ensuring the effectiveness of internal control procedures and informing management and/or appropriate officials of potential fraud risk.",
+	}
+	for _, line := range lines {
+		if got := Parse(line); len(got) != 0 {
+			t.Errorf("Parse(%q) = %v, want nothing", line, got)
+		}
+	}
+	text := lines[0] + " You bring experience in investment banking."
+	if got := Parse(text); !slices.Equal(got, []string{"investment-banking"}) {
+		t.Errorf("Parse(%q) = %v, want investment-banking alone", text, got)
 	}
 }
 

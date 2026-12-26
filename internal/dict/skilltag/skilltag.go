@@ -356,10 +356,7 @@ var phraseGates = map[string]phraseGate{
 	// Also a fire drill and a warehouse exercise: "incident response" is the technical
 	// discipline only beside a security context.
 	"incident-response": {requiresContext: incidentResponseContextRE.MatchString},
-	// Fixed company phrases, each erased before its canonical is read (finance.go).
-	"fraud-prevention": {excludes: fraudNoticeRE},
-	"capital-markets":  {excludes: capitalMarketsMottoRE},
-	"underwriting":     {excludes: drivingRecordRE},
+	"card-payments":     {requiresContext: cardPaymentsContextRE.MatchString},
 }
 
 // Separators are any run of space, hyphen or underscore: markup and line breaks reach this
@@ -428,7 +425,7 @@ func Parse(text string, opts ...Option) []string {
 		}
 	}
 
-	norm := normalize(maskIndustrialAPI(text))
+	norm := companyLineRE.ReplaceAllString(normalize(maskIndustrialAPI(text)), " ")
 	if o.jobTitle != "" {
 		tagLanguageWorkTitle(o.jobTitle, standalone)
 	}
