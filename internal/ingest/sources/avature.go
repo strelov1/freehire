@@ -370,7 +370,7 @@ func (s avature) detail(ctx context.Context, e CompanyEntry, entry avaturePostin
 	if title == "" || description == "" {
 		return Job{}, false, errAvatureHusk
 	}
-	if strings.Contains(metaName(root, "robots"), "noindex") {
+	if strings.Contains(metaContent(root, "name", "robots"), "noindex") {
 		return Job{}, false, nil // read last: a challenge page can carry the mark too
 	}
 
