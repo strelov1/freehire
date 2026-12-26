@@ -166,6 +166,18 @@ describe('where to take work, with no format picked', () => {
     expect(saved()?.remote.countries).toEqual([]);
   });
 
+  it('keeps "anywhere" once the card has shown it, though home is named only after that', async () => {
+    searchCities.mockReset().mockResolvedValue([]);
+    const { format, saved, type } = card(block({ work_modes: ['onsite'] }));
+    await fireEvent.click(format('On-site'));
+    await type('Portugal');
+    await fireEvent.mouseDown(await screen.findByRole('option', { name: 'Portugal' }));
+    await fireEvent.click(format('On-site'));
+    await fireEvent.click(format('On-site'));
+    expect(saved()?.base.country).toBe('pt');
+    expect(saved()?.remote.countries).toEqual([]);
+  });
+
   it('does not bring home back once it was taken out of the reach', async () => {
     const { format, saved } = card(block({ work_modes: ['onsite'], base: { country: 'pt' } }));
     await fireEvent.click(format('On-site'));

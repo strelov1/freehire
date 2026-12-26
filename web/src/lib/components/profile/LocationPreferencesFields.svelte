@@ -97,9 +97,10 @@
   function toggleFormat(mode: string) {
     workModes = toggleIn(workModes, mode);
     // Physical work was bounded by home. Dropping the last format must not open the search
-    // to the whole world, so the reach starts there.
-    if (workModes.length === 0 && !reachStated && baseCountry) {
-      remoteCountries = [baseCountry];
+    // to the whole world, so the reach starts there. With no home known it starts empty, and
+    // from here on the card shows it, so it counts as answered.
+    if (workModes.length === 0 && !reachStated) {
+      if (baseCountry) remoteCountries = [baseCountry];
       reachStated = true;
     }
     emit();

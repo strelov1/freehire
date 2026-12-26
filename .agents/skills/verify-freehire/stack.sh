@@ -154,7 +154,8 @@ start_llm() {
   if ! wait_for "http://127.0.0.1:$LLM_PORT" 10 llm-stub || ! alive llm; then
     log "the model stand-in did not start on :$LLM_PORT"; cat "$STATE/llm.log" >&2; exit 1
   fi
-  export LLM_BASE_URL="http://127.0.0.1:$LLM_PORT/v1" LLM_API_KEY=stub LLM_MODEL=stub
+  # No admin URL, whatever the shell has: the API would create a user's key on a real gateway.
+  export LLM_BASE_URL="http://127.0.0.1:$LLM_PORT/v1" LLM_API_KEY=stub LLM_MODEL=stub LLM_ADMIN_URL=
 }
 
 start_api() {
