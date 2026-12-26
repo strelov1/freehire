@@ -92,14 +92,6 @@ func dataartDetailHTML(title, description, datePosted string, places ...[2]strin
 		`</script></head><body></body></html>`
 }
 
-func dataartSitemapXML(locs ...string) string {
-	s := `<?xml version="1.0" encoding="UTF-8"?><urlset>`
-	for _, l := range locs {
-		s += `<url><loc>` + l + `</loc></url>`
-	}
-	return s + `</urlset>`
-}
-
 func TestDataartFetchSitemapThenDetailAndMaps(t *testing.T) {
 	jobURL := "https://www.dataart.team/vacancies/sla116"
 	detail := dataartDetailHTML(
@@ -109,7 +101,7 @@ func TestDataartFetchSitemapThenDetailAndMaps(t *testing.T) {
 		[2]string{"Almaty", "Kazakhstan"}, [2]string{"Warsaw", "Poland"})
 
 	fake := (&routedHTTP{}).
-		route("sitemap.xml", dataartSitemapXML(
+		route("sitemap.xml", urlsetXML(
 			jobURL,
 			"https://www.dataart.team/es/vacancies/sla116", // localisation, skipped
 			"https://www.dataart.team/vacancies",           // listing root, skipped
