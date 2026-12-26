@@ -55,11 +55,17 @@ func (p *parseState) finish() Geo {
 // The cities must agree. Each is individually unambiguous, but a line naming two
 // of them ("Recife, Benidorm") is not, and picking the first would make the answer
 // depend on word order — a guess wearing a determinism costume.
+//
+// A country named inside a hyphenated token is weaker still, and speaks where no city does.
 func (p *parseState) applyCityFallback() {
-	if len(p.countrySet) != 0 || len(p.cityFallbackCountries) != 1 {
+	from := p.cityFallbackCountries
+	if len(from) == 0 {
+		from = p.heldCountries
+	}
+	if len(p.countrySet) != 0 || len(from) != 1 {
 		return
 	}
-	for country := range p.cityFallbackCountries {
+	for country := range from {
 		p.countrySet[country] = struct{}{}
 		if r, ok := countryToRegion[country]; ok {
 			p.regionSet[r] = struct{}{}

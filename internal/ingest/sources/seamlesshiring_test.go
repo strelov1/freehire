@@ -75,8 +75,8 @@ func TestSeamlessHiringFetchListsPostings(t *testing.T) {
 	if first.EmploymentType != "full_time" || first.WorkMode != "onsite" {
 		t.Errorf("facets = %s %s", first.EmploymentType, first.WorkMode)
 	}
-	if first.Countries != nil {
-		t.Errorf("countries = %v, want none: NA is not in the location dictionary", first.Countries)
+	if len(first.Countries) != 1 || first.Countries[0] != "na" {
+		t.Errorf("countries = %v, want [na] from the name: the code NA also means \"not applicable\"", first.Countries)
 	}
 	if first.SalaryMin != nil || first.SalaryCurrency != "" {
 		t.Errorf("salary stored from an internal currency id: %+v %s", first.SalaryMin, first.SalaryCurrency)

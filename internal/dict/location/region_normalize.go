@@ -60,7 +60,8 @@ func normalizeRegion(raw string) []string {
 	if r, ok := nameToRegion[name]; ok {
 		return []string{r}
 	}
-	if r, ok := countryToRegion[NormalizeCountry(name)]; ok {
+	// A region field and a label hold states too, so there a nameOnlyCountries code is none.
+	if r, ok := countryToRegion[NormalizeCountry(name)]; ok && !isNameOnlyCode(name) {
 		return []string{r}
 	}
 	if country, ok := subdivisionCountry(v); ok {

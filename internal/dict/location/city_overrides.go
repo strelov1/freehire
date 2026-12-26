@@ -55,6 +55,13 @@ var cityOverrides = map[string]cityEntry{
 	"valencia":       {Name: "Valencia", Country: "es"},
 	"zaragoza":       {Name: "Zaragoza", Country: "es"},
 	"madrid capital": {Name: "Madrid", Country: "es"},
+	// Two Catalan towns GeoNames lacks, whose first word is also the country of Palau.
+	"palau-solità i plegamans": {Name: "Palau-solità i Plegamans", Country: "es"},
+	"palau-solita i plegamans": {Name: "Palau-solità i Plegamans", Country: "es"},
+	"palau solità i plegamans": {Name: "Palau-solità i Plegamans", Country: "es"},
+	"palau-saverdera":          {Name: "Palau-saverdera", Country: "es"},
+	// GeoNames files Svalbard's town under a code of its own; a job there is a job in Norway.
+	"longyearbyen": {Name: "Longyearbyen", Country: "no"},
 	// Mexico City's former name, and also Brasília's district: contested, so it names
 	// Mexico City only in a line that states Mexico.
 	"distrito federal": {Name: "Mexico City", Country: "mx", Contested: true},
