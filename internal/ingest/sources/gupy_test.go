@@ -4,26 +4,17 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
 )
 
-// gupyFixture reads a response captured verbatim from Gupy's live API (2026-10-19).
-func gupyFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/gupy/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
+// testdata/gupy holds responses captured verbatim from Gupy's live API (2026-10-19).
 
 func TestGupyFetchListsTheCareerPage(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("job-publication/public/jobs?subdomain=caju", gupyFixture(t, "list_caju.json")).
-		route("job-publication/public/jobs/12691526", gupyFixture(t, "detail_12691526.json"))
+		route("job-publication/public/jobs?subdomain=caju", readFixture(t, "testdata/gupy/list_caju.json")).
+		route("job-publication/public/jobs/12691526", readFixture(t, "testdata/gupy/detail_12691526.json"))
 
 	jobs, err := NewGupy(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "Caju", Provider: "gupy", Board: "caju",
@@ -71,8 +62,8 @@ func TestGupyFetchListsTheCareerPage(t *testing.T) {
 
 func TestGupyFetchMapsAnOnSiteAddress(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("subdomain=origoenergiainterno", gupyFixture(t, "list_origoenergiainterno.json")).
-		route("job-publication/public/jobs/12679978", gupyFixture(t, "detail_12679978.json"))
+		route("subdomain=origoenergiainterno", readFixture(t, "testdata/gupy/list_origoenergiainterno.json")).
+		route("job-publication/public/jobs/12679978", readFixture(t, "testdata/gupy/detail_12679978.json"))
 
 	jobs, err := NewGupy(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "Órigo Energia", Provider: "gupy", Board: "origoenergiainterno",
@@ -111,7 +102,7 @@ func TestGupyFetchDropsAPostingTheDetailSaysIsGone(t *testing.T) {
 	// A 404 on the detail is Gupy's own answer that the posting no longer exists.
 	fake := (&routedHTTP{}).
 		routeErr("job-publication/public/jobs/12691526", &StatusError{Method: http.MethodGet, Code: http.StatusNotFound}).
-		route("subdomain=caju", gupyFixture(t, "list_caju.json"))
+		route("subdomain=caju", readFixture(t, "testdata/gupy/list_caju.json"))
 
 	jobs, err := NewGupy(fake).Fetch(context.Background(), CompanyEntry{Company: "Caju", Provider: "gupy", Board: "caju"})
 	if err != nil {
@@ -127,7 +118,7 @@ func TestGupyFetchMarksAnUnreadableDetail(t *testing.T) {
 	// read as "gone" — it becomes an Unreadable marker the pipeline counts.
 	fake := (&routedHTTP{}).
 		routeErr("job-publication/public/jobs/12691526", errors.New("timeout")).
-		route("subdomain=caju", gupyFixture(t, "list_caju.json"))
+		route("subdomain=caju", readFixture(t, "testdata/gupy/list_caju.json"))
 
 	jobs, err := NewGupy(fake).Fetch(context.Background(), CompanyEntry{Company: "Caju", Provider: "gupy", Board: "caju"})
 	if err != nil {
@@ -145,7 +136,7 @@ func TestGupyFetchMarksADetailWithNoBody(t *testing.T) {
 	// A 200 whose sections are all placeholders carries no posting body; storing it
 	// body-less would never be repaired, so it is a marker too.
 	fake := (&routedHTTP{}).
-		route("subdomain=caju", gupyFixture(t, "list_caju.json")).
+		route("subdomain=caju", readFixture(t, "testdata/gupy/list_caju.json")).
 		route("job-publication/public/jobs/12691526", `{"description":"<p>.</p>","responsibilities":"","prerequisites":"<p>&nbsp;</p>"}`)
 
 	jobs, err := NewGupy(fake).Fetch(context.Background(), CompanyEntry{Company: "Caju", Provider: "gupy", Board: "caju"})
@@ -163,7 +154,7 @@ func TestGupyFetchMarksADetailWithNoBody(t *testing.T) {
 // re-listed as a liveness refresh and costs no detail request; only a new one is hydrated.
 func TestGupyFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 	// No route for the detail: requesting it would come back unreadable, which the test rejects.
-	fake := (&routedHTTP{}).route("subdomain=caju", gupyFixture(t, "list_caju.json"))
+	fake := (&routedHTTP{}).route("subdomain=caju", readFixture(t, "testdata/gupy/list_caju.json"))
 
 	src, ok := NewGupy(fake).(HydratingSource)
 	if !ok {
@@ -189,8 +180,8 @@ func TestGupyFetchNewSkipsDetailForSeenPostings(t *testing.T) {
 
 func TestGupyFetchNewHydratesAnUnseenPosting(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("job-publication/public/jobs?subdomain=caju", gupyFixture(t, "list_caju.json")).
-		route("job-publication/public/jobs/12691526", gupyFixture(t, "detail_12691526.json"))
+		route("job-publication/public/jobs?subdomain=caju", readFixture(t, "testdata/gupy/list_caju.json")).
+		route("job-publication/public/jobs/12691526", readFixture(t, "testdata/gupy/detail_12691526.json"))
 
 	jobs, err := NewGupy(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{
 		Company: "Caju", Provider: "gupy", Board: "caju",
@@ -211,7 +202,7 @@ func TestGupyFetchNewMarksAnUnreadableDetail(t *testing.T) {
 	// the hydrating path: a failure is a marker, not a drop.
 	fake := (&routedHTTP{}).
 		routeErr("job-publication/public/jobs/12691526", errors.New("timeout")).
-		route("subdomain=caju", gupyFixture(t, "list_caju.json"))
+		route("subdomain=caju", readFixture(t, "testdata/gupy/list_caju.json"))
 
 	jobs, err := NewGupy(fake).(HydratingSource).FetchNew(context.Background(), CompanyEntry{
 		Company: "Caju", Provider: "gupy", Board: "caju",

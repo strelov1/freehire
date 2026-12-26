@@ -103,13 +103,7 @@ func (s getro) Fetch(ctx context.Context, e CompanyEntry) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	var jobs []Job
-	for _, p := range postings {
-		if job, ok := p.toJob(); ok {
-			jobs = append(jobs, job)
-		}
-	}
-	return jobs, nil
+	return listedJobs(postings, getroPosting.toJob), nil
 }
 
 // FetchNew is the hydrating crawl: it lists the same board, but fetches a posting's detail (the

@@ -56,10 +56,7 @@ func TestHackerNewsFetchReadsTheTwoNewestHiringThreads(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("len(jobs) = %d, want 3 (deleted, free-form and reply comments skipped): %+v", len(jobs), jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	modash := byID["49522903"]
 	if modash.Company != "Modash.io" || modash.Title != "Senior Product Engineer" || modash.Location != "Remote (Europe)" {
