@@ -39,7 +39,7 @@ type Cursor struct {
 	SeenAt int64 `json:"w,omitempty"`
 	// ActedBefore is the session start, rounded up to the next second (unix seconds): saves,
 	// dismissals and applications before it leave the feed. Kept apart from SnapshotAt, which
-	// can sit well in the past while the search index catches up.
+	// sits in the past by as much as the search index is behind.
 	ActedBefore int64 `json:"a,omitempty"`
 }
 

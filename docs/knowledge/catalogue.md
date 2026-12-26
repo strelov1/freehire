@@ -3,11 +3,11 @@ type: Reference
 title: Catalogue and search flow
 description: Locate ingestion, enrichment and search ownership without guessing runtime state.
 generated:
-  by: codex
-  at: 2026-12-08T14:52:12Z
+  by: claude-code/claude-opus-5-6
+  at: 2026-12-25T19:25:14Z
 sources:
   - resource: ../../internal/api/handler/search_first_page.go
-  - resource: ../../internal/search/feed/index_snapshot.go
+  - resource: ../../internal/search/feed/indexed.go
   - resource: ../../internal/search/search/closure.go
   - resource: ../../docs/agents/public-figures.md
   - resource: ../../internal/platform/db/queries/insights_role_demand.sql
@@ -60,10 +60,11 @@ overload. PostgreSQL rechecks cached job visibility before the response.
 The search drain timestamps closure markers for Meilisearch retention. A closed
 job remains in PostgreSQL for direct links and history.
 
-Matches caps each new feed session at the last confirmed index cutoff. A
-[background sampler](../../internal/search/feed/index_snapshot.go) refreshes
-it on demand. A slow refresh can delay the newest postings while the feed keeps
-serving indexed results.
+Matches opens each new feed session at the
+[newest job the index holds](../../internal/search/feed/indexed.go). The drain
+takes the freshest postings first, so a new posting reaches Matches with its wave,
+an hour or two after the crawl. A job that waits longer, usually an old posting on
+a newly added board, opens among the rest instead of the new ones.
 
 The [weekly hiring-demand figures](../agents/public-figures.md#weekly-hiring-demand)
 use a PostgreSQL snapshot of publication counts by specialty.
