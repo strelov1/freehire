@@ -188,6 +188,10 @@ func TestParse_InterbankSwift(t *testing.T) {
 			t.Errorf("Parse(%q) = %v, want %q and not %q", tc.text, got, tc.want, tc.not)
 		}
 	}
+	const list = "Java\nswift payments"
+	if got := Parse(list, WithSkillList()); !slices.Equal(got, []string{"java", network}) {
+		t.Errorf("Parse(%q) as a skill list = %v, want java and %q", list, got, network)
+	}
 }
 
 // A text may name the network and the language: both count.

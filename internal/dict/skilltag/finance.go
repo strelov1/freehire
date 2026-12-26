@@ -238,6 +238,19 @@ var financePhraseAliases = []phraseAlias{
 	{"leading digital transformation", "digital-transformation"},
 }
 
+var financeTerms = func() map[string]bool {
+	out := make(map[string]bool, len(financePhraseAliases))
+	for _, p := range financePhraseAliases {
+		out[collapseSeparators(p.alias)] = true
+	}
+	return out
+}()
+
+// NamesKind reports a term that names one kind of a wider craft: "operational risk" is filed under
+// risk-management beside "market risk". Both find the same jobs, but on a CV one does not prove the
+// other.
+func NamesKind(term string) bool { return financeTerms[collapseSeparators(normalize(term))] }
+
 // companyLines are fixed sentences that name a finance skill and say nothing about the job: what the
 // employer is, a duty of everyone who works there, a notice to applicants. Parse reads a posting
 // without them, or every posting of a bank would carry the bank's whole trade, a developer's
@@ -291,12 +304,12 @@ var companyLineRE = regexp.MustCompile(strings.ReplaceAll(strings.Join(companyLi
 var cardPaymentsContextRE = regexp.MustCompile(`\b(?:cards?|issuers?|acquir(?:ing|ers?)|merchant[-_\s]+services|fraud)\b`)
 
 // The interbank network SWIFT against the programming language Swift (casedContextPhrases). In
-// capitals it needs payments words in the text; in title case, right after it, what the network
+// capitals it needs payments words in the text; otherwise, right after it, what the network
 // carries. An iOS posting may shout the language's name, and a bank's app team writes about payments
 // too, so a text that names Apple's tools, Kotlin or the language as such always means the language.
 var (
 	paymentsContextRE = regexp.MustCompile(`(?i)\b(?:payments?|iso[-_\s]*20022|sepa|rtgs|correspondent[-_\s]+bank(?:s|ing)?|wire[-_\s]+transfers?|trade[-_\s]+finance|letters?[-_\s]+of[-_\s]+credit|remittances?|settlements?|swift[-_\s]+(?:messag(?:es?|ing)|transfers|network))\b`)
 	appleContextRE    = regexp.MustCompile(`(?i)\b(?:ios|xcode|swiftui|uikit|objective[-_\s]*c|kotlin|swift[-_\s]+(?:programming|language))\b`)
-	swiftMessageRE    = regexp.MustCompile(`\bSwift[-_\s]+(?:payments?|messag(?:es?|ing)|transfers|network)\b`)
+	swiftMessageRE    = regexp.MustCompile(`\b[Ss]wift[-_\s]+(?:payments?|messag(?:es?|ing)|transfers|network)\b`)
 	swiftNetworkRE    = regexp.MustCompile(`\bSWIFT\b|\b[Ss]wift[-_\s]+(?:payments?|messag(?:es?|ing)|transfers|network)\b`)
 )

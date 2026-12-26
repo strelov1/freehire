@@ -221,8 +221,13 @@ func (g grounds) allWords(s string) bool {
 	return true
 }
 
-// technology reports whether term is a spelling of a technology some source names.
+// technology reports whether term is a spelling of a technology some source names. One kind of a
+// craft is no spelling of another ("operational risk" of "market risk"), so only its own words
+// prove it.
 func (g grounds) technology(term string) bool {
+	if skilltag.NamesKind(term) {
+		return false
+	}
 	canon := skilltag.Canonicalize([]string{term}, skilltag.WithResumeAcronyms())
 	return len(canon) == 1 && g.has(func(f facts) bool { return f.skills[canon[0]] })
 }

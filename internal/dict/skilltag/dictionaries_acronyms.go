@@ -291,4 +291,6 @@ var casedContextPhrases = []casedContextPhrase{
 	// The interbank network SWIFT, which the word pass would read as the programming language.
 	{surface: "SWIFT", canonical: "payment-systems", requiresContext: paymentsContextRE, excludesContext: appleContextRE, hides: swiftNetworkRE},
 	{surface: "Swift", canonical: "payment-systems", requiresContext: swiftMessageRE, excludesContext: appleContextRE, hides: swiftNetworkRE},
+	// A skill list has no capitals to go by ("java, swift payments").
+	{surface: "swift", canonical: "payment-systems", requiresContext: swiftMessageRE, excludesContext: appleContextRE, hides: swiftNetworkRE},
 }

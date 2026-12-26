@@ -72,6 +72,19 @@ func TestGroundingRefusesATechnologyOrNameFromNowhere(t *testing.T) {
 	requireUngrounded(t, err, repo, "kubernetes")
 }
 
+// The dictionary files both risks under one skill, which finds jobs and proves nothing on a CV.
+func TestGroundingRefusesAnotherKindOfTheSameCraft(t *testing.T) {
+	ev := Evidence{Text: "Reported market risk to the board and ran KYC reviews"}
+	repo, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "skills[0].items[0]"), Value: "Operational risk"})
+	requireUngrounded(t, err, repo, "Operational risk")
+
+	for _, chip := range []string{"Market risk", "Know Your Customer"} {
+		if _, err := groundingEdit(t, ev, Op{Kind: OpInsert, Path: mustParse(t, "skills[0].items[0]"), Value: chip}); err != nil {
+			t.Errorf("%q was refused: %v", chip, err)
+		}
+	}
+}
+
 func TestGroundingRefusesAnInventedRole(t *testing.T) {
 	repo, err := groundingEdit(t, Evidence{Text: "Led the platform team"}, Op{Kind: OpInsert,
 		Path:  mustParse(t, "experience[0]"),
