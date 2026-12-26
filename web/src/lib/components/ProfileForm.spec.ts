@@ -55,22 +55,25 @@ describe('ProfileForm', () => {
   it('calls onSaved after a CV re-upload merges new skills into an existing profile', async () => {
     uploadCvIntoProfile.mockReset().mockResolvedValue({ skills: ['rust'], categories: [] });
     const onSaved = vi.fn();
-    render(ProfileForm, { props: { hasCv: false, onSaved } });
+    const { getByText } = render(ProfileForm, { props: { hasCv: false, onSaved } });
 
     await uploadResume(new File(['pdf'], 'cv.pdf', { type: 'application/pdf' }));
     await vi.waitFor(() => expect(mergeResumeExtraction).toHaveBeenCalledWith(['rust'], []));
 
     expect(onSaved).toHaveBeenCalledTimes(1);
+    // No count of roles: the background parse may still add one.
+    getByText(/^Added from your CV: skills — 1\./);
   });
 
   it('does not call onSaved when the extraction adds nothing new', async () => {
     uploadCvIntoProfile.mockReset().mockResolvedValue({ skills: ['go'], categories: [] });
     mergeResumeExtraction.mockResolvedValue({ addedSkills: 0, addedSpecializations: 0, droppedSpecializations: 0 });
     const onSaved = vi.fn();
-    render(ProfileForm, { props: { hasCv: false, onSaved } });
+    const { findByText } = render(ProfileForm, { props: { hasCv: false, onSaved } });
 
     await uploadResume(new File(['pdf'], 'cv.pdf', { type: 'application/pdf' }));
-    await vi.waitFor(() => expect(uploadCvIntoProfile).toHaveBeenCalled());
+    // Of the skills only: the background parse may still add a role.
+    await findByText('The skills from your CV were already listed.');
 
     expect(mergeResumeExtraction).toHaveBeenCalledWith(['go'], []);
     expect(onSaved).not.toHaveBeenCalled();

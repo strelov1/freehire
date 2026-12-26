@@ -64,6 +64,49 @@ func (s *Service) mergeResumeOnce(ctx context.Context, userID int64, specializat
 	return res, s.writeMerged(ctx, userID, profile, specs, merged)
 }
 
+// FillFromTitle names the role of a profile that names none from the CV's latest job title: its
+// categories, and its grade when the profile states no level either. It reports whether it wrote.
+//
+// It runs after the CV is parsed, seconds after MergeResume, which reads only the top of the
+// document. A profile that names a role or follows exact titles is the user's choice and is left
+// alone, an empty level included: beside a chosen role it means any level. A user with no profile
+// gets none.
+func (s *Service) FillFromTitle(ctx context.Context, userID int64, specializations []string, seniority string) (bool, error) {
+	specs, _ := appendSpecializations(nil, knownSpecializations(specializations))
+	if len(specs) == 0 {
+		return false, nil
+	}
+	var err error
+	for attempt := 0; attempt < mergeSkillsMaxAttempts; attempt++ {
+		var filled bool
+		filled, err = s.fillFromTitleOnce(ctx, userID, specs, seniority)
+		if !errors.Is(err, ErrConflict) {
+			return filled, err
+		}
+	}
+	return false, err
+}
+
+func (s *Service) fillFromTitleOnce(ctx context.Context, userID int64, specs []string, seniority string) (bool, error) {
+	profile, err := s.repo.Get(ctx, userID)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if len(profile.Specializations) > 0 || len(profile.Titles) > 0 {
+		return false, nil
+	}
+	if len(profile.Seniorities) == 0 && slices.Contains(vocab.SeniorityValues, seniority) {
+		profile.Seniorities = []string{seniority}
+	}
+	if err := s.writeMerged(ctx, userID, profile, specs, profile.Skills); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // writeMerged stores a merge computed from profile: guarded on its updated_at, so a Save that
 // landed since the read is never overwritten (ErrConflict asks the caller to re-read).
 func (s *Service) writeMerged(ctx context.Context, userID int64, profile Profile, specs, skills []string) error {

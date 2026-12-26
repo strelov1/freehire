@@ -106,3 +106,80 @@ func TestMergeResume_RetriesOnConflict(t *testing.T) {
 		t.Errorf("guarded upsert calls = %d, want 2", repo.guardedUpsertCalls)
 	}
 }
+
+// A profile that names neither a role nor a level takes both from the CV's latest job title.
+func TestFillFromTitle_NamesABlankProfile(t *testing.T) {
+	updatedAt := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	repo := &fakeRepo{getRet: userprofile.Profile{
+		UserID: 7, Skills: []string{"fintech"}, JobLanguages: []string{"ar"}, UpdatedAt: &updatedAt,
+	}}
+	filled, err := userprofile.New(repo).FillFromTitle(context.Background(), 7, []string{"finance", "not_a_category"}, "lead")
+	if err != nil {
+		t.Fatalf("FillFromTitle: %v", err)
+	}
+	if !filled || repo.guardedUpsertCalls != 1 {
+		t.Fatalf("filled = %v, guarded upsert calls = %d, want one write", filled, repo.guardedUpsertCalls)
+	}
+	got := repo.guardedUpserted
+	if s := strings.Join(got.Specializations, ","); s != "finance" {
+		t.Errorf("Specializations = %q, want finance (unknown role skipped)", s)
+	}
+	if s := strings.Join(got.Seniorities, ","); s != "lead" {
+		t.Errorf("Seniorities = %q, want lead", s)
+	}
+	if s := strings.Join(got.Skills, ","); s != "fintech" {
+		t.Errorf("Skills = %q, want them kept", s)
+	}
+	if s := strings.Join(got.JobLanguages, ","); s != "ar" {
+		t.Errorf("JobLanguages = %q, want them kept", s)
+	}
+}
+
+// What the user chose decides: a role, an exact title or a level is never changed, and a
+// missing profile is not created.
+func TestFillFromTitle_LeavesAChosenProfileAlone(t *testing.T) {
+	updatedAt := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	for name, repo := range map[string]*fakeRepo{
+		"has a specialization": {getRet: userprofile.Profile{UserID: 7, Specializations: []string{"sales"}, UpdatedAt: &updatedAt}},
+		"follows exact titles": {getRet: userprofile.Profile{UserID: 7, Titles: []string{"Head of Payments"}, UpdatedAt: &updatedAt}},
+		"no profile":           {getErr: userprofile.ErrNotFound},
+	} {
+		t.Run(name, func(t *testing.T) {
+			filled, err := userprofile.New(repo).FillFromTitle(context.Background(), 7, []string{"finance"}, "lead")
+			if err != nil {
+				t.Fatalf("FillFromTitle: %v", err)
+			}
+			if filled || repo.upsertCalled || repo.guardedUpsertCalls != 0 {
+				t.Errorf("filled = %v, wrote a profile that was not blank", filled)
+			}
+		})
+	}
+}
+
+// A chosen level stays when only the role is missing.
+func TestFillFromTitle_KeepsAChosenLevel(t *testing.T) {
+	updatedAt := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	repo := &fakeRepo{getRet: userprofile.Profile{UserID: 7, Seniorities: []string{"c_level"}, UpdatedAt: &updatedAt}}
+	if _, err := userprofile.New(repo).FillFromTitle(context.Background(), 7, []string{"finance"}, "lead"); err != nil {
+		t.Fatalf("FillFromTitle: %v", err)
+	}
+	if s := strings.Join(repo.guardedUpserted.Seniorities, ","); s != "c_level" {
+		t.Errorf("Seniorities = %q, want the user's c_level", s)
+	}
+}
+
+// A Save landing between the read and the write wins; the fill re-reads and retries.
+func TestFillFromTitle_RetriesOnConflict(t *testing.T) {
+	updatedAt := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	repo := &fakeRepo{
+		getRet:            userprofile.Profile{UserID: 7, UpdatedAt: &updatedAt},
+		guardedUpsertErrs: []error{userprofile.ErrConflict, nil},
+	}
+	filled, err := userprofile.New(repo).FillFromTitle(context.Background(), 7, []string{"finance"}, "")
+	if err != nil || !filled {
+		t.Fatalf("FillFromTitle = %v, %v", filled, err)
+	}
+	if repo.guardedUpsertCalls != 2 {
+		t.Errorf("guarded upsert calls = %d, want 2", repo.guardedUpsertCalls)
+	}
+}

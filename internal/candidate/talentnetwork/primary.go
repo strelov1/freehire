@@ -1,6 +1,8 @@
 package talentnetwork
 
 import (
+	"sort"
+
 	"github.com/strelov1/freehire/internal/candidate/perioddate"
 	"github.com/strelov1/freehire/internal/candidate/resumeextract"
 )
@@ -12,18 +14,27 @@ import (
 // The choice is CONTENT-based, never positional: Experience ordering is not enforced
 // (see resumeextract.Anonymous). When two roles are current, the later start wins.
 func PrimaryTitle(s resumeextract.Structured) string {
-	best := ""
-	var bestRank titleRank
+	if titles := RecentTitles(s, 1); len(titles) > 0 {
+		return titles[0]
+	}
+	return ""
+}
+
+// RecentTitles returns up to n role titles in PrimaryTitle's order, the latest first.
+// Untitled roles are skipped.
+func RecentTitles(s resumeextract.Structured, n int) []string {
+	titled := make([]resumeextract.Experience, 0, len(s.Experience))
 	for _, e := range s.Experience {
-		if e.Title == "" {
-			continue
-		}
-		r := rankOf(e)
-		if best == "" || r.after(bestRank) {
-			best, bestRank = e.Title, r
+		if e.Title != "" {
+			titled = append(titled, e)
 		}
 	}
-	return best
+	sort.SliceStable(titled, func(i, j int) bool { return rankOf(titled[i]).after(rankOf(titled[j])) })
+	titles := make([]string, 0, n)
+	for _, e := range titled[:min(n, len(titled))] {
+		titles = append(titles, e.Title)
+	}
+	return titles
 }
 
 // titleRank orders experience entries by recency. current outranks every ended role
