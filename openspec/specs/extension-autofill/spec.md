@@ -195,6 +195,46 @@ group unanswered even when the candidate has stated an answer.
 - **THEN** the plan checks the "United States" and "Germany" options, not a literal "US, DE"
   that would match neither
 
+### Requirement: The deterministic fallback filler reads contact labels in the form's language
+
+A form may ask for the contact block in the reader's language rather than the vacancy's, as
+LinkedIn does. The deterministic filler SHALL recognize the labels for full, first and last
+name, email, phone and city in English, German, Spanish, Portuguese, French and Italian,
+with or without their accents. A word that also opens other questions ("Nombre", "Correo",
+"Ciudad") SHALL count only as the whole label.
+
+A contact detail of someone else SHALL be left to the candidate.
+
+#### Scenario: A Spanish contact block is filled
+
+- **WHEN** a form asks for "Nombre*", "Apellidos*", "Correo electrónico*" and "Teléfono móvil*"
+- **THEN** the filler writes the candidate's first name, last name, email and phone
+
+#### Scenario: A lone name field takes the full name
+
+- **WHEN** a form asks for "Nombre" and has no field for the last name
+- **THEN** the filler writes the candidate's full name there
+
+#### Scenario: Another person's phone is not the candidate's
+
+- **WHEN** a form asks for "Teléfono de emergencia"
+- **THEN** the filler leaves it empty
+
+### Requirement: A double press on Autofill starts one fill
+
+While a fill runs, its button SHALL offer Stop. The second press of a double click on Autofill
+lands on that button and SHALL NOT stop the fill it has just started.
+
+#### Scenario: The candidate double-clicks Autofill
+
+- **WHEN** the candidate presses Autofill twice within half a second
+- **THEN** the fill runs to its end
+
+#### Scenario: The candidate stops a running fill
+
+- **WHEN** the candidate presses Stop after that
+- **THEN** the fill ends after the question it is on, and what was filled stays
+
 ### Requirement: A boolean work-authorization question is not answered from the country list
 
 A plain Yes/No "are you authorized to work \[here\]?" question SHALL NOT be matched to the

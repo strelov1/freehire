@@ -21,6 +21,67 @@ describe('matchFieldKey', () => {
     expect(matchFieldKey('Kündigungsfrist')).toBe('noticePeriod');
   });
 
+  it.each([
+    ['Nombre completo *', 'fullName'],
+    ['Nombre y apellidos', 'fullName'],
+    ['Nome e sobrenome', 'fullName'],
+    ['Nom et prénom', 'fullName'],
+    ['Nome e cognome', 'fullName'],
+    ['Nombre(s)*', 'firstName'],
+    ['Nome', 'firstName'],
+    ['Prénom\n    (obligatoire)\n  \n  e85441b6', 'firstName'],
+    ['Apellidos:', 'lastName'],
+    ['Sobrenome', 'lastName'],
+    ['Nom de famille', 'lastName'],
+    ['Cognome', 'lastName'],
+    ['Correo electrónico', 'email'],
+    ['Dirección de correo electrónico*', 'email'],
+    ['Endereço de e-mail', 'email'],
+    ['Adresse e-mail', 'email'],
+    ['Indirizzo email', 'email'],
+    ['E-mail do candidato', 'email'],
+    ['Teléfono móvil*', 'phone'],
+    ['TELEFONO', 'phone'],
+    ['Número de teléfono móvil', 'phone'],
+    ['Teléfono de contacto (opcional)', 'phone'],
+    ['Teléfono con código de área', 'phone'],
+    ['Celular / WhatsApp', 'phone'],
+    ['Telefone (com DDD)', 'phone'],
+    ['Telemóvel', 'phone'],
+    ['Numéro de téléphone', 'phone'],
+    ['Numero di cellulare', 'phone'],
+    ['Ciudad', 'city'],
+    ['Ubicación (ciudad)*', 'city'],
+    ['Cidade de residência', 'city'],
+    ['Ville', 'city'],
+    ['Città', 'city'],
+  ])('maps the Romance label %j to %s', (label, key) => {
+    expect(matchFieldKey(label)).toBe(key);
+  });
+
+  it.each([
+    'Nombre de la empresa',
+    'Nombre de usuario',
+    'Nome empresa',
+    "Nom de l'entreprise",
+    'Apellido materno',
+    'Ciudad de nacimiento',
+    'Cidade de nascimento',
+    'Ville de naissance',
+    'Teléfono de emergencia',
+    'Teléfono de contacto de emergencia',
+    'Teléfono móvil de tu jefe',
+    'Telefone da empresa',
+    'Téléphone d’urgence',
+    'Dirección de correo electrónico de tu jefe',
+    'E-mail do gestor',
+    'Código de país del teléfono',
+    'Movilidad propia',
+    'Télétravail',
+  ])('leaves %j to the candidate: it asks for something else', (label) => {
+    expect(matchFieldKey(label)).toBeNull();
+  });
+
   it('does not let a German word claim a longer German word', () => {
     expect(matchFieldKey('Ortsteil')).toBeNull();
     expect(matchFieldKey('Landkreis')).toBeNull();

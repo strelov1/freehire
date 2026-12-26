@@ -5,15 +5,73 @@ import { countryLabel } from './labels';
 
 /**
  * Canonical profile keys and the label synonyms that map to them. German ATS forms
- * (Personio, softgarden, SuccessFactors) use the German synonyms. The English
- * 'email' / 'e-mail' prefixes already open "E-Mail-Adresse" and "Email-Adresse"
- * (a hyphen ends the word), so email needs no German entry.
+ * (Personio, softgarden, SuccessFactors) use the German synonyms; LinkedIn asks for the
+ * contact block in the reader's language, hence Spanish, Portuguese, French and Italian.
+ * The English 'email' / 'e-mail' prefixes already open "E-Mail-Adresse" and "Email-Adresse"
+ * (a hyphen ends the word), so email needs no German entry. Accents do not count in the
+ * comparison: "teléfono" covers "telefono" too.
  */
 const FIELD_SYNONYMS: Record<string, string[]> = {
-  fullName: ['full name', 'your name', 'candidate name', 'applicant name'],
-  firstName: ['first name', 'given name', 'legal first name', 'preferred first name', 'vorname'],
-  lastName: ['last name', 'family name', 'surname', 'legal last name', 'nachname', 'familienname'],
-  email: ['email', 'e-mail', 'e-mail address', 'email address'],
+  fullName: [
+    'full name',
+    'your name',
+    'candidate name',
+    'applicant name',
+    'nombre completo',
+    'nombre y apellido',
+    'nombre y apellidos',
+    'nombres y apellidos',
+    'nome completo',
+    'nome e sobrenome',
+    'nome e apelido',
+    'nome e cognome',
+    'nom complet',
+    'nom et prénom',
+    'nom prénom',
+    'prénom et nom',
+  ],
+  firstName: [
+    'first name',
+    'given name',
+    'legal first name',
+    'preferred first name',
+    'vorname',
+    'nombre de pila',
+    'primer nombre',
+    'primeiro nome',
+  ],
+  lastName: [
+    'last name',
+    'family name',
+    'surname',
+    'legal last name',
+    'nachname',
+    'familienname',
+    'último nome',
+    'nom de famille',
+  ],
+  email: [
+    'email',
+    'e-mail',
+    'e-mail address',
+    'email address',
+    'correo electrónico',
+    'dirección de correo',
+    'dirección de correo electrónico',
+    'dirección de email',
+    'dirección de e-mail',
+    'correio eletrónico',
+    'endereço de email',
+    'endereço de e-mail',
+    'courriel',
+    'adresse email',
+    'adresse e-mail',
+    'adresse mail',
+    'adresse électronique',
+    'indirizzo email',
+    'indirizzo e-mail',
+    'posta elettronica',
+  ],
   phone: [
     'phone',
     'mobile',
@@ -26,8 +84,47 @@ const FIELD_SYNONYMS: Record<string, string[]> = {
     'handynummer',
     'rufnummer',
     'mobil',
+    'teléfono',
+    'móvil',
+    'celular',
+    'número de teléfono',
+    'número de celular',
+    'número de móvil',
+    'telefone',
+    'telemóvel',
+    'número de telefone',
+    'número de telemóvel',
+    'número do celular',
+    'téléphone',
+    'numéro de téléphone',
+    'numéro de portable',
+    'cellulare',
+    'numero di telefono',
+    'numero di cellulare',
   ],
-  city: ['city', 'town', 'current location', 'location (city)', 'ort', 'wohnort', 'stadt'],
+  city: [
+    'city',
+    'town',
+    'current location',
+    'location (city)',
+    'ort',
+    'wohnort',
+    'stadt',
+    'ciudad de residencia',
+    'ciudad actual',
+    'lugar de residencia',
+    'ubicación (ciudad)',
+    'cidade de residência',
+    'cidade atual',
+    'localização (cidade)',
+    'localidade (cidade)',
+    'ville de résidence',
+    'lieu de résidence',
+    'lieu (ville)',
+    'localisation (ville)',
+    'città di residenza',
+    'località (città)',
+  ],
   state: ['state', 'province', 'region', 'bundesland'],
   country: ['country', 'land'],
   postalCode: ['postal code', 'zip', 'zip code', 'pincode', 'pin code', 'plz', 'postleitzahl'],
@@ -66,10 +163,8 @@ const FIELD_SYNONYMS: Record<string, string[]> = {
     'what is your salary expectation',
     // LinkedIn Easy Apply asks in the employer's language.
     'cuál es tu expectativa salarial',
-    'cual es tu expectativa salarial',
     'expectativa salarial',
     'pretensión salarial',
-    'pretension salarial',
     'aspiración salarial',
     'qual é a sua pretensão salarial',
     'qual a sua pretensão salarial',
@@ -107,6 +202,36 @@ const FIELD_SYNONYMS: Record<string, string[]> = {
     'will you be 18 years of age',
   ],
 };
+
+/**
+ * Words that ask for a contact detail only as the whole label: "Nombre" is the first name,
+ * "Nombre empresa" is not.
+ */
+const WHOLE_LABELS: Record<string, string[]> = {
+  firstName: ['nombre', 'nombres', 'nome', 'prénom', 'prénoms'],
+  lastName: ['apellido', 'apellidos', 'sobrenome', 'cognome', 'nom'],
+  email: ['correo', 'mail'],
+  phone: ['número de contacto', 'número de contato', 'portable'],
+  city: ['ciudad', 'cidade', 'ville', 'città'],
+};
+
+/** The words among them that name one half of a name beside a field for the other half, and
+ *  the whole name in a form that has no such field. */
+const LONE_NAMES = new Set(['nombre', 'nombres', 'nome', 'nom']);
+
+/** Text with its accents dropped: labels come with and without them. */
+function unaccented(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '');
+}
+
+/** A table above as the matcher reads it: without accents, a longer synonym before its own start. */
+const compared = (table: Record<string, string[]>) =>
+  Object.entries(table).map(([key, list]) => ({
+    key,
+    synonyms: list.map(unaccented).toSorted((a, b) => b.length - a.length),
+  }));
+const SYNONYMS = compared(FIELD_SYNONYMS);
+const WHOLE = compared(WHOLE_LABELS);
 
 /**
  * The profile's authorized-countries field arrives as comma-joined ISO codes ("US, DE" —
@@ -149,22 +274,52 @@ export function normalizeLabel(label: string): string {
  * Only the opening counts, so "explain how your salary expectations change" is not one.
  */
 export function matchFieldKey(label: string): string | null {
-  const normalized = normalizeLabel(label);
+  const normalized = unaccented(normalizeLabel(label));
   if (!normalized) return null;
-  const entries = Object.entries(FIELD_SYNONYMS);
-  for (const [key, synonyms] of entries) {
-    if (synonyms.some((s) => opensWith(normalized, s))) return key;
+  for (const { key, synonyms } of SYNONYMS) {
+    const opening = synonyms.find((s) => opensWith(normalized, s));
+    if (opening === undefined) continue;
+    return CONTACT_KEYS.has(key) && asksOfAnother(normalized.slice(opening.length)) ? null : key;
   }
+  const whole = WHOLE.find(({ synonyms }) => synonyms.includes(undecorated(normalized)));
+  if (whole) return whole.key;
   // The question a preamble leads up to opens its own clause ("..., informe: Qual a sua ...").
   const clauses = normalized
     .split(/[:;?!.]|,\s/)
     .slice(1)
     .map((c) => c.trim());
-  for (const [key, synonyms] of entries) {
+  for (const { key, synonyms } of SYNONYMS) {
     if (!ANYWHERE_KEYS.has(key)) continue;
     if (synonyms.some((s) => s.length >= ANYWHERE_MIN_LEN && clauses.some((c) => opensWith(c, s)))) return key;
   }
   return null;
+}
+
+/** The keys of one form's labels, read together: see LONE_NAMES. */
+export function matchFieldKeys(labels: string[]): (string | null)[] {
+  const keys = labels.map(matchFieldKey);
+  if (keys.includes('firstName') && keys.includes('lastName')) return keys;
+  return labels.map((label, i) =>
+    LONE_NAMES.has(undecorated(normalizeLabel(label))) ? 'fullName' : (keys[i] ?? null),
+  );
+}
+
+/** Label text without what forms hang on it: "(s)", "(obligatorio)", a colon, Greenhouse's hash. */
+function undecorated(text: string): string {
+  return text.replace(/\([^)]*\)|\b[0-9a-f]{8}\b|:/g, ' ').trim();
+}
+
+/** The keys a label may ask for about someone else. */
+const CONTACT_KEYS = new Set(['fullName', 'firstName', 'lastName', 'email', 'phone', 'city']);
+
+/** Whether the words after a contact detail make it someone else's: "Teléfono de emergencia",
+ *  "Téléphone portable d'urgence", "E-mail do gestor". "Teléfono de contacto" and "E-mail do
+ *  candidato" are the candidate's own. */
+function asksOfAnother(rest: string): boolean {
+  const words = undecorated(rest);
+  const ofSomeone = /^(\S+ )?(del?|d[aiou]|des|della|dell|d)[ '’]/;
+  const ofCandidate = / (contact[eo]?|contato|contatto|candidat[eo]?|postulante)$/;
+  return ofSomeone.test(words) && !ofCandidate.test(words);
 }
 
 /** The keys a preamble pushes mid-label (contract terms before the salary question). Not `city`:
@@ -177,7 +332,6 @@ const ANYWHERE_MIN_LEN = 15;
 /** True when the label opens with this synonym and ends it at a word boundary. */
 function opensWith(label: string, synonym: string): boolean {
   if (!label.startsWith(synonym)) return false;
-  // "Citywide preference" is not a `city` question. äöüß count as letters too, so
-  // German "Ort" does not claim "Ortsteil" nor "Land" claim "Landkreis".
-  return !/[a-z0-9äöüß]/.test(label.charAt(synonym.length));
+  // "Citywide preference" is not a `city` question, nor "Landkreis" a `country` one.
+  return !/[\p{L}\p{N}]/u.test(label.charAt(synonym.length));
 }
