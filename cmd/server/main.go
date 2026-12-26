@@ -332,9 +332,8 @@ func runServer(cfg config.Settings) error {
 	go embedProgress.Run(ctx, embedprogress.SampleInterval)
 
 	// Postings served to agents, logged for cmd/rollup-views (internal/application/agentview).
-	// Closed explicitly in the shutdown sequence below, after the server stops serving:
-	// a Write after Close is dropped and counted, so closing late keeps that loss to the
-	// handlers still in flight past a shutdown timeout.
+	// Closed at the end of the shutdown sequence: a Write after Close is dropped and
+	// counted, so closing late loses only post-timeout stragglers.
 	var agentViews agentview.Sink
 	var agentViewWriter *agentview.Writer
 	if agentViewWriter = agentview.NewWriter(cfg.AgentViewLogDir); agentViewWriter != nil {
@@ -440,8 +439,7 @@ func runServer(cfg config.Settings) error {
 	// Site-status daily history sampler: needs only the database, so no gate.
 	handler.StartSiteStatusSampler(ctx, pool, db.New(pool), siteStatusSampleInterval)
 
-	// Announced from the listen hook, which Fiber runs after the port is bound, so
-	// "listening" in the log never precedes a bind failure.
+	// From the listen hook, run after the bind, so the log never precedes a bind failure.
 	app.Hooks().OnListen(func(fiber.ListenData) error {
 		log.Printf("hire listening on :%s", cfg.Port)
 		return nil
@@ -485,12 +483,22 @@ func runServer(cfg config.Settings) error {
 	if err := sponsoredImpressions.Flush(impressionsFlushCtx); err != nil {
 		log.Printf("sponsored: final impressions flush: %v", err)
 	}
-	// Flushes the buffered agent-view events whether or not shutdown finished in time:
-	// Close is safe with handlers still in flight (their Writes are dropped and counted),
-	// so what is already queued reaches disk either way.
-	agentViewWriter.Close()
+	// Flush the buffered agent-view events whether or not shutdown finished in time:
+	// Close is safe with handlers in flight (Writes drop and count). The wait is bounded
+	// like the flushes above, so a stalled filesystem cannot hold the exit open.
+	agentViewsClosed := make(chan struct{})
+	go func() {
+		agentViewWriter.Close()
+		close(agentViewsClosed)
+	}()
+	select {
+	case <-agentViewsClosed:
+	case <-time.After(agentViewCloseTimeout):
+		log.Printf("agentview: drain did not finish within %s; abandoning buffered events", agentViewCloseTimeout)
+	}
+	// A snapshot, not a final count: an in-flight handler can still drop one more.
 	if dropped := agentViewWriter.Dropped(); dropped > 0 {
-		log.Printf("agentview: dropped %d events since start", dropped)
+		log.Printf("agentview: dropped %d events since start (snapshot at shutdown)", dropped)
 	}
 	if shutdownErr != nil {
 		return fmt.Errorf("shutdown: %w", shutdownErr)
@@ -522,3 +530,6 @@ const suggestRefreshInterval = time.Hour
 // apiUsageFlushInterval is how often buffered API request counts are written, and so how
 // many a crash can lose.
 const apiUsageFlushInterval = time.Minute
+
+// agentViewCloseTimeout bounds how long shutdown waits for queued agent views to drain.
+const agentViewCloseTimeout = 5 * time.Second

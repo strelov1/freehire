@@ -97,9 +97,11 @@ func fieldsSetInHandlerConfigLiteral(t *testing.T) map[string]bool {
 }
 
 // TestAgentViewWriterClosesBeforeTheShutdownErrorReturn guards the ordering at the end of
-// runServer: the writer must be closed even when ShutdownWithTimeout fails, so its Close
-// call has to sit before the shutdownErr return, not after it. It used to sit after, and a
-// shutdown timeout silently discarded every buffered agent-view event.
+// runServer: the writer must be closed even when ShutdownWithTimeout fails, so the close
+// has to be a direct, unconditional statement of runServer's body before the shutdownErr
+// return — not after it, and not nested under a condition a shutdown timeout would skip.
+// It used to sit after the return, and a shutdown timeout silently discarded every
+// buffered agent-view event.
 //
 // Source inspection for the same reason as the config test above: runServer cannot be
 // exercised without a database, an LLM client and a Meilisearch, and the invariant is
@@ -109,39 +111,82 @@ func TestAgentViewWriterClosesBeforeTheShutdownErrorReturn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse main.go: %v", err)
 	}
-	var closePos, shutdownReturnPos token.Pos
-	ast.Inspect(file, func(n ast.Node) bool {
-		switch node := n.(type) {
-		case *ast.CallExpr:
-			if sel, ok := node.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Close" {
-				if recv, ok := sel.X.(*ast.Ident); ok && recv.Name == "agentViewWriter" {
-					closePos = node.Pos()
-				}
-			}
-		case *ast.IfStmt:
-			cond, ok := node.Cond.(*ast.BinaryExpr)
+	var runServer *ast.FuncDecl
+	for _, decl := range file.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.Name == "runServer" {
+			runServer = fn
+		}
+	}
+	if runServer == nil || runServer.Body == nil {
+		t.Fatal("found no runServer function in main.go — the test cannot see what it checks")
+	}
+
+	containsClose := func(stmt ast.Stmt) bool {
+		found := false
+		ast.Inspect(stmt, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
 			if !ok {
 				return true
 			}
-			if ident, ok := cond.X.(*ast.Ident); ok && ident.Name == "shutdownErr" {
-				ast.Inspect(node.Body, func(inner ast.Node) bool {
-					if _, ok := inner.(*ast.ReturnStmt); ok {
-						shutdownReturnPos = node.Pos()
-					}
-					return true
-				})
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Close" {
+				if recv, ok := sel.X.(*ast.Ident); ok && recv.Name == "agentViewWriter" {
+					found = true
+				}
+			}
+			return true
+		})
+		return found
+	}
+	isShutdownErrReturn := func(stmt ast.Stmt) bool {
+		ifStmt, ok := stmt.(*ast.IfStmt)
+		if !ok {
+			return false
+		}
+		cond, ok := ifStmt.Cond.(*ast.BinaryExpr)
+		if !ok {
+			return false
+		}
+		ident, ok := cond.X.(*ast.Ident)
+		if !ok || ident.Name != "shutdownErr" {
+			return false
+		}
+		found := false
+		ast.Inspect(ifStmt.Body, func(n ast.Node) bool {
+			if _, ok := n.(*ast.ReturnStmt); ok {
+				found = true
+			}
+			return true
+		})
+		return found
+	}
+
+	closeStmt, shutdownStmt := -1, -1
+	anyClose := false
+	for i, stmt := range runServer.Body.List {
+		if containsClose(stmt) {
+			anyClose = true
+			// A close nested in an if statement is conditional: the very shutdown error
+			// this guards against could be what skips it. Only a direct statement counts.
+			if _, isIf := stmt.(*ast.IfStmt); !isIf && closeStmt == -1 {
+				closeStmt = i
 			}
 		}
-		return true
-	})
-	if closePos == 0 {
-		t.Fatal("found no agentViewWriter.Close() call in main.go — the test cannot see what it checks")
+		if isShutdownErrReturn(stmt) {
+			shutdownStmt = i
+		}
 	}
-	if shutdownReturnPos == 0 {
-		t.Fatal("found no shutdownErr return in main.go — the test cannot see what it checks")
+	if !anyClose {
+		t.Fatal("found no agentViewWriter.Close() call in runServer — the test cannot see what it checks")
 	}
-	if closePos > shutdownReturnPos {
-		t.Error("agentViewWriter.Close() sits after the shutdownErr return in main.go — " +
+	if shutdownStmt == -1 {
+		t.Fatal("found no shutdownErr return in runServer — the test cannot see what it checks")
+	}
+	if closeStmt == -1 {
+		t.Fatal("agentViewWriter.Close() in runServer is nested under a condition — " +
+			"a shutdown timeout can skip a conditional close, so it must be a direct statement")
+	}
+	if closeStmt > shutdownStmt {
+		t.Error("agentViewWriter.Close() sits after the shutdownErr return in runServer — " +
 			"a shutdown timeout skips it and loses every buffered agent-view event")
 	}
 }
