@@ -22409,7 +22409,8 @@ func (s *Server) handleListCompanyFeedbackRequest(args [1]string, argsEscaped bo
 
 // handleListConversationMessagesRequest handles listConversationMessages operation.
 //
-// The messages after the given id, oldest first. Params that do not read fall back to their defaults.
+// The messages after the given id, oldest first. An empty `limit` is the default; any other that is
+// not a whole number of at least 1 is refused with 400. An `after` that does not read is 0.
 //
 // GET /me/conversations/{id}/messages
 func (s *Server) handleListConversationMessagesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
