@@ -3429,7 +3429,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The messages after the given id, oldest first. Params that do not read fall back to their defaults. */
+        /** @description The messages after the given id, oldest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `after` that does not read is 0. */
         get: operations["listConversationMessages"];
         put?: never;
         /** @description Posts a message into an open conversation. */
@@ -20782,6 +20782,7 @@ export interface operations {
         parameters: {
             query?: {
                 after?: string;
+                /** @description Page size, 1–100 (default 50). */
                 limit?: string;
             };
             header?: never;

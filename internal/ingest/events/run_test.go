@@ -3,6 +3,7 @@ package events
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -75,5 +76,21 @@ func TestRunSkipsAFailedSourceWithoutClosingIt(t *testing.T) {
 	}
 	if !store.endedClosed || !store.linked {
 		t.Error("the date close and the duplicate fold must run")
+	}
+}
+
+func TestRunWritesARepeatedThemeOnce(t *testing.T) {
+	store := &fakeStore{}
+	_, err := Run(context.Background(), store, []Source{
+		fakeSource{name: "ok", evs: []Event{{
+			ExternalID: "1", Title: "A", Kind: KindConference, Format: FormatOnline,
+			StartsAt: time.Now().Add(48 * time.Hour), Themes: []string{"web", "ai", "web", "developer", "ai"},
+		}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := store.upserts[0].Themes, []string{"web", "ai", "developer"}; !slices.Equal(got, want) {
+		t.Errorf("themes = %v, want %v", got, want)
 	}
 }

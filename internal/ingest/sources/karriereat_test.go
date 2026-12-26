@@ -143,6 +143,22 @@ func TestKarriereAtFailsWhenEveryPostingLacksABody(t *testing.T) {
 	}
 }
 
+// A posting whose employer stays anonymous states it as a bare string where a JobPosting names an
+// organization. Such pages were read, so a day that lists nothing else new is not a failed crawl.
+func TestKarriereAtDropsHiddenEmployer(t *testing.T) {
+	f := &karriereatFake{pageHTML: `<script type="application/ld+json">
+	{"@type":"JobPosting","title":"Leidenschaftliche Pferdefachkraft","hiringOrganization":"confidential",
+	"description":"<p>Der Arbeitgeber möchte vorerst keine Informationen bekanntgeben.</p>"}
+	</script>`}
+	jobs, err := newTestKarriereAt(f).FetchNew(context.Background(), CompanyEntry{}, func(id string) bool { return id == "7611468" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 1 || jobs[0].ExternalID != "7611468" || !jobs[0].SeenRefresh {
+		t.Fatalf("jobs = %+v, want the stored posting's refresh alone", jobs)
+	}
+}
+
 func TestKarriereAtKeepsUnreadableIdentityOnPartialFailure(t *testing.T) {
 	f := &karriereatFake{pageErr: errors.New("connection refused"), pageErrID: "10039924"}
 	seen := func(id string) bool { return id == "7611468" }

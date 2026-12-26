@@ -10,6 +10,7 @@
     eventJsonLd,
     eventPlace,
     eventPrize,
+    eventThemes,
     formatEventDates,
     formatEventDay,
     kindLabel,
@@ -85,7 +86,7 @@
 
   <div class="flex flex-wrap items-center gap-2">
     <Badge variant="outline">{kind}</Badge>
-    {#each event.themes as theme (theme)}
+    {#each eventThemes(event) as theme (theme)}
       <Badge variant="secondary">{theme}</Badge>
     {/each}
   </div>

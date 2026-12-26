@@ -140,6 +140,10 @@ func (s karriereat) list(ctx context.Context) ([]karriereatPosting, error) {
 	return out, nil
 }
 
+// karriereatHiddenEmployer is what the JobPosting of an anonymous posting states as its
+// hiringOrganization: this bare string, where the others carry an object with a name.
+const karriereatHiddenEmployer = "confidential"
+
 // karriereatLD is the part of the posting page's schema.org JobPosting the adapter reads.
 type karriereatLD struct {
 	Title              string                `json:"title"`
@@ -148,13 +152,11 @@ type karriereatLD struct {
 	EmploymentType     json.RawMessage       `json:"employmentType"`
 	JobLocation        schemaPlaces          `json:"jobLocation"`
 	BaseSalary         *schemaMonetaryAmount `json:"baseSalary"`
-	HiringOrganization struct {
-		Name string `json:"name"`
-	} `json:"hiringOrganization"`
+	HiringOrganization sitemapldjsonOrg      `json:"hiringOrganization"`
 }
 
-// detail reads one posting page. ok=false with a nil error is the site's answer that the posting
-// is gone (404/410); an error is the absence of an answer.
+// detail reads one posting page. ok=false with a nil error is the site's answer that there is no
+// posting to take: it is gone (404/410) or hides its employer. An error is the absence of an answer.
 func (s karriereat) detail(ctx context.Context, p karriereatPosting) (Job, bool, error) {
 	if err := s.limiter.Wait(ctx); err != nil {
 		return Job{}, false, err
@@ -170,6 +172,9 @@ func (s karriereat) detail(ctx context.Context, p karriereatPosting) (Job, bool,
 	if !ldJobPosting(root, &ld) {
 		// Not a gone answer: the site answers a removed posting with a 404.
 		return Job{}, false, errNoPosting
+	}
+	if strings.EqualFold(strings.TrimSpace(ld.HiringOrganization.Name), karriereatHiddenEmployer) {
+		return Job{}, false, nil
 	}
 	job, ok := karriereatJob(ld, p)
 	if !ok {

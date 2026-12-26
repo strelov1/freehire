@@ -6,7 +6,9 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/strelov1/freehire/internal/platform/json"
 )
 
@@ -44,6 +46,37 @@ func (n planNode) heapRowsRead(relation string) float64 {
 	return total
 }
 
+// vacuumJobsAllVisible vacuums jobs until every page of its heap is marked all-visible, as autovacuum
+// keeps 97% of them on prod: without the mark no scan is index-only.
+//
+// The test server commits asynchronously (testdb: synchronous_commit=off), and VACUUM cannot mark a
+// page all-visible while a commit on it is not yet flushed, so CHECKPOINT flushes the WAL first.
+// INDEX_CLEANUP ON: with few dead rows VACUUM skips index cleanup by default, and a page still holding
+// a dead line pointer is never marked either.
+//
+// One pass is not enough when another session of this database holds a snapshot from before the load:
+// VACUUM then marks nothing, and says nothing. Autoanalyze is such a session, and it wakes up for
+// exactly the rows a test has just loaded.
+func vacuumJobsAllVisible(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	ctx := context.Background()
+	var pages, visible int
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		for _, stmt := range []string{`CHECKPOINT`, `VACUUM (ANALYZE, INDEX_CLEANUP ON) jobs`} {
+			if _, err := pool.Exec(ctx, stmt); err != nil {
+				t.Fatalf("%s: %v", stmt, err)
+			}
+		}
+		if err := pool.QueryRow(ctx, `SELECT relpages, relallvisible FROM pg_class WHERE oid = 'jobs'::regclass`).Scan(&pages, &visible); err != nil {
+			t.Fatalf("read the visibility of jobs: %v", err)
+		}
+		if visible >= pages {
+			return
+		}
+	}
+	t.Fatalf("only %d of %d jobs pages are all-visible after 30 s of VACUUM: another session holds an old snapshot", visible, pages)
+}
+
 func TestRecomputeRoleDuplicatesReadsNoHeapRowForAnUnchangedBatch(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
@@ -69,16 +102,7 @@ func TestRecomputeRoleDuplicatesReadsNoHeapRowForAnUnchangedBatch(t *testing.T) 
 	if marked != wantMarked {
 		t.Fatalf("first recompute marked %d rows, want %d (every posting of a role but its oldest)", marked, wantMarked)
 	}
-	// What autovacuum keeps true on prod (97% of the jobs heap all-visible): without it no scan is index-only.
-	// The test server commits asynchronously (testdb: synchronous_commit=off), and VACUUM cannot mark a
-	// page all-visible while a commit on it is not yet flushed, so CHECKPOINT flushes the WAL first.
-	// INDEX_CLEANUP ON: with this few dead rows VACUUM skips index cleanup by default, and a page still
-	// holding a dead line pointer is never marked all-visible either.
-	for _, stmt := range []string{`CHECKPOINT`, `VACUUM (ANALYZE, INDEX_CLEANUP ON) jobs`} {
-		if _, err := pool.Exec(ctx, stmt); err != nil {
-			t.Fatalf("%s: %v", stmt, err)
-		}
-	}
+	vacuumJobsAllVisible(t, pool)
 
 	tx, err := pool.Begin(ctx)
 	if err != nil {

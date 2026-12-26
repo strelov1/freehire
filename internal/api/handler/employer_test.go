@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -9,8 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v2"
+
 	"github.com/strelov1/freehire/internal/api/apigen"
 	"github.com/strelov1/freehire/internal/ingest/employer"
+	"github.com/strelov1/freehire/internal/ingest/moderation"
 )
 
 // A queue row is apigen.EmployerAccount plus two queue-only fields. The wire struct does not
@@ -60,6 +64,16 @@ func TestEmployerPendingClaimOut_CarriesEveryAccountField(t *testing.T) {
 	}
 	if got.Website != claim.Website {
 		t.Errorf("Website = %q, want %q", got.Website, claim.Website)
+	}
+}
+
+// A new vacancy is checked by the moderation package that mints it, so its refusal reaches the employer's
+// handler under that package's ErrInvalid.
+func TestEmployerError_AnInvalidVacancyIsABadRequestWithTheReason(t *testing.T) {
+	refused := moderation.CreateInput{Title: "Engineer", Company: "Acme", URL: "/jobs/1"}.Validate()
+	var got *fiber.Error
+	if !errors.As(employerError(refused), &got) || got.Code != fiber.StatusBadRequest || got.Message != refused.Error() {
+		t.Errorf("employerError(%v) = %v, want a 400 with that text", refused, got)
 	}
 }
 

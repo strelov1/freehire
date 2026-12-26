@@ -37,13 +37,7 @@ func TestFuzzyCandidatesCappedSkipsTheHeapForAnOverCapCompany(t *testing.T) {
 		fuzzyPlanCompanies, fuzzyPlanRowsEach, fuzzyPlanMaxRows+20, fuzzyPlanMaxRows-1); err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	// What autovacuum keeps true on prod: without an all-visible heap no scan is index-only. See
-	// role_recompute_plan_integration_test.go for why CHECKPOINT and INDEX_CLEANUP ON are needed here.
-	for _, stmt := range []string{`CHECKPOINT`, `VACUUM (ANALYZE, INDEX_CLEANUP ON) jobs`} {
-		if _, err := pool.Exec(ctx, stmt); err != nil {
-			t.Fatalf("%s: %v", stmt, err)
-		}
-	}
+	vacuumJobsAllVisible(t, pool)
 
 	big, err := q.FuzzyDedupCandidateTitlesForCompanyCapped(ctx, FuzzyDedupCandidateTitlesForCompanyCappedParams{Company: "big", MaxRows: fuzzyPlanMaxRows})
 	if err != nil {
