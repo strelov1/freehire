@@ -24,8 +24,8 @@ var (
 	testWordRe        = regexp.MustCompile(`(?i)\btest(ing)?\b`)
 	// unfilledTitleRe is Cornerstone's prompt left in place of a title, or only the brackets of
 	// that prompt. All 964 open postings that carried it on 2026-12-26 had a blank template for a
-	// description too. The brackets must stand alone: ">> Fahrer (m/w/d) <<" is a real vacancy.
-	unfilledTitleRe = regexp.MustCompile(`(?i)enter \w+ job title|stellenbezeichnung eintragen|^\s*[<>]+(\s*\(w/m\))?(\s*-\s*copy)*\s*$`)
+	// description too. Brackets around other words are a real vacancy: ">> Fahrer (m/w/d) <<".
+	unfilledTitleRe = regexp.MustCompile(`(?i)^\s*[<>]+\s*(enter\s+\w+\s+job\s+title\b|stellenbezeichnung\s+eintragen\b|(\(w/m\)\s*)?(-\s*copy\s*)*$)`)
 )
 
 // placeholderTitle reports whether a posting's title says it is a test placeholder.
