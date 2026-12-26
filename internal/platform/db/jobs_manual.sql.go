@@ -765,7 +765,8 @@ ON CONFLICT (source, external_id) DO UPDATE SET
     -- A moderator re-create reopens the job. The state trigger (migration 0258) resets the
     -- strike count on that closed-to-open flip, so the two-strike liveness grace survives it.
     -- A paid removal (job_removals, internal/engage/jobremoval) is for good: re-posting the
-    -- same URL must not bring it back. An employer's own delete still reopens here.
+    -- same URL must not bring it back. An employer's own delete still reopens here, and so does
+    -- a scam removal (RemoveJob) of a posting that was created by hand.
     closed_at    = CASE WHEN EXISTS (SELECT 1 FROM job_removals r WHERE r.job_id = jobs.id)
                         THEN jobs.closed_at END,
     closed_reason = CASE WHEN EXISTS (SELECT 1 FROM job_removals r WHERE r.job_id = jobs.id)
