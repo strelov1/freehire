@@ -88,7 +88,7 @@ var answerKeyFor = map[string]string{
 // Resolve answer a field it used to leave to the candidate: cmd/auto-apply then recomputes
 // every answer preview still awaiting review (ClaimAutoApplyPreviewBatch), so an entry the
 // new resolver fully answers goes out without asking.
-const PreviewResolverVersion = 2
+const PreviewResolverVersion = 3
 
 // Resolve matches every merged field against the candidate's known answers. A required
 // field with no usable answer goes to Unmapped rather than being guessed; an optional one
@@ -126,10 +126,10 @@ func Resolve(fields []MergedField, answers map[string]string, hasApprovedCV bool
 // never matches by id even when candidateprofile holds the fact.
 //
 // "Are you authorized to work in [this posting's country]" is NOT a key here: its answer
-// needs the posting's country against the candidate's list, which a plain key cannot
-// express — resolveWorkAuth (standard.go) answers it. visa_sponsorship_needed is a plain
-// "Yes"/"No" (screeninganswers.Answers.AutofillFields), so it cannot give a wrong-country
-// answer.
+// needs the country asked about against the candidate's list, which a plain key cannot
+// express — resolveWorkAuth (standard_workauth.go) answers it. visa_sponsorship_needed is a
+// plain "Yes"/"No" (screeninganswers.Answers.AutofillFields), and a question it does not answer
+// as it stands has parked before the keys are read (sponsorshipAnswers).
 //
 // Enforced, not just observed: the answer bank is a second route to a label, so
 // matchBankAnswerKey refuses the same category through answertopic.Recallable.
@@ -142,7 +142,7 @@ var labelAnswerKeyFor = []struct {
 	anyOf     []string
 	except    []string
 }{
-	{"visa_sponsorship_needed", []string{"visa", "sponsor"}, nil, nil},
+	{"visa_sponsorship_needed", sponsorshipKeywords, nil, nil},
 	// Ashby asks LinkedIn as a custom question with a random uuid id, so only a label rule
 	// matches.
 	{"linkedin", nil, []string{"linkedin"}, nil},
@@ -184,6 +184,8 @@ var labelAnswerKeyFor = []struct {
 	{"first_name", []string{"preferred first name"}, nil, nil},
 	{"first_name", []string{"chosen name"}, nil, nil},
 }
+
+var sponsorshipKeywords = []string{"visa", "sponsor"}
 
 // firstNamePhrases and lastNamePhrases are how the forms ask for each half of a name. Each
 // rule above also refuses the other's, so a label asking for both halves fills neither.
