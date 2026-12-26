@@ -6,6 +6,7 @@
   import {
     eventPlace,
     eventPrize,
+    eventThemes,
     formatEventDates,
     kindLabel,
     sourceLabel,
@@ -40,7 +41,7 @@
   {/if}
   <div class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
     {#if prize}<Badge variant="brand">Prize {prize}</Badge>{/if}
-    {#each event.themes.slice(0, MAX_THEMES) as theme (theme)}
+    {#each eventThemes(event).slice(0, MAX_THEMES) as theme (theme)}
       <Badge variant="secondary">{theme}</Badge>
     {/each}
     <span class="ml-auto">
