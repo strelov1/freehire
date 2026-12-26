@@ -45,11 +45,7 @@
   );
 </script>
 
-<Seo title={`What is ${data.label}? · freehire`} description={metaDescription} {canonical} />
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD from jsonLdScript, which escapes `<` -->
-  {@html jsonLd}
-</svelte:head>
+<Seo title={`What is ${data.label}? · freehire`} description={metaDescription} {canonical} {jsonLd} />
 
 <div class="mx-auto w-full max-w-4xl px-4 py-6">
   <nav class="mb-4 flex items-center gap-2 text-sm text-muted-foreground" aria-label="Breadcrumb">

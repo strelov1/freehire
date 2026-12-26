@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/strelov1/freehire/internal/identity/auth"
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func TestBillingAttemptsArePrivateAndIndependentOfSubscription(t *testing.T) {
@@ -22,9 +23,7 @@ func TestBillingAttemptsArePrivateAndIndependentOfSubscription(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO users (email, stripe_customer_id) VALUES ('attempt-owner@example.test', 'cus_owner') RETURNING id`).Scan(&owner); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('attempt-stranger@example.test') RETURNING id`).Scan(&stranger); err != nil {
-		t.Fatal(err)
-	}
+	stranger = testdb.User(t, pool, "attempt-stranger@example.test")
 	providerCalls := 0
 	providerFails := false
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

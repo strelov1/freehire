@@ -13,9 +13,6 @@ export const load: PageServerLoad = async ({ parent, fetch }) => {
   if (!user) return { signedOut: true, paid: false, price: null };
   if ((user.tier ?? 'free') !== 'free') return { paid: true, price: null };
   // A failed price load drops the price; the button falls back to /pricing.
-  try {
-    return { paid: false, price: proMonthlyPrice(await serverApi(fetch).plans()) };
-  } catch {
-    return { paid: false, price: null };
-  }
+  const api = serverApi(fetch);
+  return { paid: false, price: proMonthlyPrice(await api.plans().catch(() => null)) };
 };

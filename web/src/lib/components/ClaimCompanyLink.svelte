@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import { BadgeCheck } from '@lucide/svelte';
   import { isAuthenticated } from '#lib/auth.svelte.js';
-  import { ensureEmployerAccountLoaded, hasEmployerAccount } from '#lib/employerAccount.svelte.js';
+  import { employerAccount } from '#lib/employerAccount.svelte.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
   import { messages } from './ClaimCompanyLink.messages.js';
@@ -14,11 +14,11 @@
   let { slug, claimed }: { slug: string; claimed: boolean } = $props();
 
   $effect(() => {
-    if (isAuthenticated()) void ensureEmployerAccountLoaded();
+    if (isAuthenticated()) void employerAccount.ensureLoaded();
   });
 </script>
 
-{#if !claimed && !hasEmployerAccount()}
+{#if !claimed && !employerAccount.has}
   <!-- eslint-disable svelte/no-navigation-without-resolve -- resolved route plus a query string -->
   <a
     href={`${resolve('/my/employer')}?company=${encodeURIComponent(slug)}`}

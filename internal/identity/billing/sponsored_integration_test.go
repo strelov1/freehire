@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 type fakeCrediter struct {
@@ -135,7 +137,7 @@ func TestApplyReportsAPaidCheckoutAfterApplyingIt(t *testing.T) {
 			})
 			reporter := &fakePurchases{err: reportErr}
 			s.SetPurchaseReporter(reporter)
-			userID := insertUser(t, pool, "ga-"+name[:3]+"@example.com")
+			userID := testdb.User(t, pool, "ga-"+name[:3]+"@example.com")
 			ev := event("evt_ga", "cus_ga", fmt.Sprint(userID))
 			ev.Type = "checkout.session.completed"
 			ev.Payload = []byte(fmt.Sprintf(`{"id":"cs_9","object":"checkout.session","customer":"cus_ga","client_reference_id":"%d"}`, userID))

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { Button } from '#lib/ui/index.js';
+  import FaqSection from './FaqSection.svelte';
   import { NumberedGrid, SectionLabel } from '#lib/ui/index.js';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { INBOX_FAQ } from '#lib/inboxFaq.js';
@@ -350,18 +351,7 @@ freehire <span class="text-foreground">inbox list --link unlinked</span>    <spa
   </section>
 
   <!-- FAQ. The visible answers and the FAQPage JSON-LD share INBOX_FAQ. -->
-  <section class="border-t border-border py-16 sm:py-20">
-    <SectionLabel text="FAQ" />
-    <h2 class="mt-6 max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">Frequently asked questions.</h2>
-    <dl class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
-      {#each INBOX_FAQ as item (item.question)}
-        <div class="bg-background p-6 sm:p-7">
-          <dt class="text-lg font-semibold tracking-tight">{item.question}</dt>
-          <dd class="mt-2 text-sm leading-relaxed text-muted-foreground">{item.answer}</dd>
-        </div>
-      {/each}
-    </dl>
-  </section>
+  <FaqSection items={INBOX_FAQ} title="Frequently asked questions." />
 
   <!-- Closing CTA. -->
   <section class="border-t border-border py-16 sm:py-20">

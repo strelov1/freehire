@@ -8,11 +8,6 @@
   // visitor's path; that grew the page endlessly and put the footer out of reach,
   // so these links are now the only way through.)
   //
-  // Deliberately NOT `Pager` from the design system, which steps a bound `page` in
-  // local state with buttons. Nothing there reaches the URL, so a shared link opens
-  // page one and a crawler sees twenty rows — which is the whole reason this file
-  // exists separately rather than reusing the primitive.
-  //
   // Not hidden from visitors: a hidden link a crawler is meant to follow is the
   // shape of cloaking, and this doubles as the keyboard/no-JS way through the
   // catalogue. `data-sveltekit-reset="false"` is deliberately absent — following one

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { buildSignupsChart } from '#lib/signupsChart.js';
-  import { pickTickIndices } from '#lib/activityChart.js';
+  import { fullDate, pickTickIndices, shortDate } from '#lib/activityChart.js';
   import { chartTipPosition, nextChartIndex } from '#lib/chartKeys.js';
   import { formatCount } from '#lib/utils.js';
   import type { UserGrowthPoint } from '#lib/types.js';
@@ -56,25 +56,6 @@
     hovered = Math.min(Math.max(i, 0), model.bars.length - 1);
     tipX = e.clientX - rect.left;
     tipY = e.clientY - rect.top;
-  }
-
-  /** Short axis label, e.g. "Jun 1". */
-  function shortDate(date: string): string {
-    return new Date(date + 'T00:00:00Z').toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      timeZone: 'UTC',
-    });
-  }
-
-  /** Full tooltip date, e.g. "1 Jun 2026". */
-  function fullDate(date: string): string {
-    return new Date(date + 'T00:00:00Z').toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
   }
 </script>
 

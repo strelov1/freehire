@@ -171,7 +171,7 @@ type checkoutTarget struct {
 // "unreadable period end entitles nobody" rule so checkout never disagrees with SyncUser and the
 // plan derivation.
 func decideCheckoutTarget(sub subscriber, requestedPrice string, proPrices, ultraPrices []string) checkoutTarget {
-	current := bestEntitling(sub, combinedPrices(proPrices, ultraPrices))
+	current := bestEntitling(sub, slices.Concat(proPrices, ultraPrices))
 	if current.Status == "" {
 		return checkoutTarget{}
 	}
@@ -184,20 +184,11 @@ func decideCheckoutTarget(sub subscriber, requestedPrice string, proPrices, ultr
 	return checkoutTarget{SubscriptionID: current.ID, ItemID: current.ItemID}
 }
 
-// combinedPrices merges both tiers' price lists for callers asking whether a subscription
-// entitles at all, whichever tier.
-func combinedPrices(proPrices, ultraPrices []string) []string {
-	combined := make([]string, 0, len(proPrices)+len(ultraPrices))
-	combined = append(combined, proPrices...)
-	combined = append(combined, ultraPrices...)
-	return combined
-}
-
 // moreThanOneEntitling reports whether a customer holds more than one entitling subscription
 // across both price lists. It counts subscriptions, never price ids: one subscription can
 // carry an item of each tier (see billedSubscription).
 func moreThanOneEntitling(sub subscriber, proPrices, ultraPrices []string) bool {
-	prices := combinedPrices(proPrices, ultraPrices)
+	prices := slices.Concat(proPrices, ultraPrices)
 	count := 0
 	for _, s := range sub.Subscriptions {
 		if s.entitles(prices) {

@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import { UserRound } from '@lucide/svelte';
   import { Button, Chip, NumberedGrid, SectionLabel } from '#lib/ui/index.js';
+  import FaqSection from './FaqSection.svelte';
   import { pillClass, pillTitle } from './facets/pill';
   import { ADVANCED_SEARCH_FAQ } from '#lib/advancedSearchFaq.js';
 
@@ -352,18 +353,7 @@
   </section>
 
   <!-- FAQ. The visible answers and the FAQPage JSON-LD share ADVANCED_SEARCH_FAQ. -->
-  <section class="border-t border-border py-16 sm:py-20">
-    <SectionLabel text="FAQ" />
-    <h2 class="mt-6 max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">Frequently asked questions.</h2>
-    <dl class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
-      {#each ADVANCED_SEARCH_FAQ as item (item.question)}
-        <div class="bg-background p-6 sm:p-7">
-          <dt class="text-lg font-semibold tracking-tight">{item.question}</dt>
-          <dd class="mt-2 text-sm leading-relaxed text-muted-foreground">{item.answer}</dd>
-        </div>
-      {/each}
-    </dl>
-  </section>
+  <FaqSection items={ADVANCED_SEARCH_FAQ} title="Frequently asked questions." />
 
   <!-- Closing CTA. -->
   <section class="border-t border-border py-16 sm:py-20">

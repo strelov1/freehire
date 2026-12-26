@@ -39,12 +39,8 @@
     seed,
     counts = null,
     exclude = [],
-    railKeys,
-    title = 'All filters',
     applyLabel,
     onApply,
-    canApply,
-    plain = false,
     savedSearches = false,
     formerEmployersAvailable = false,
     watchlistAvailable = false,
@@ -54,18 +50,16 @@
     onClose,
     previewCount,
     stagedCounts,
-    extra,
     matchAvailable = false,
   }: FilterModalProps = $props();
 
   const staged = new StagedFilters();
 
-  // The "My filters" tab is present only on the full job modal — the caller enables saved
-  // searches and doesn't restrict the rail to a facet subset (as the profile modal does).
+  // The "My filters" tab is present only where the caller enables saved searches.
   // Gates the tab itself (visibleRail), its data warm-up, and the footer nudge that jumps
   // to it, so the jump never lands on a missing tab.
-  const hasSavedTab = $derived(savedSearches && !railKeys);
-  const showHideSeen = $derived(hideSeenAvailable && !plain && isAuthenticated());
+  const hasSavedTab = $derived(savedSearches);
+  const showHideSeen = $derived(hideSeenAvailable && isAuthenticated());
   // The personal filters are applied by the search only: /jobs/facets ignores them, so a
   // count or a facet distribution fetched with any staged would describe a wider set
   // than "Show results" returns.
@@ -75,9 +69,9 @@
       staged.value.newHiring ||
       (showHideSeen && staged.value.hideSeen),
   );
-  const showFormerEmployers = $derived(formerEmployersAvailable && !plain && isAuthenticated());
-  const showWatchlist = $derived(watchlistAvailable && !plain && isAuthenticated());
-  const showNewHiring = $derived(newHiringAvailable && !plain);
+  const showFormerEmployers = $derived(formerEmployersAvailable && isAuthenticated());
+  const showWatchlist = $derived(watchlistAvailable && isAuthenticated());
+  const showNewHiring = $derived(newHiringAvailable);
 
   // Warm the Telegram feature flag and the user's profile when the modal opens for a
   // signed-in user on the full job modal: the footer "save for TG alerts" nudge gates on
@@ -110,17 +104,15 @@
     hasSavedTab && notifications.telegram.enabled && queryNarrows(savedSearchQuery(staged.value)),
   );
 
-  // The "My filters" (saved searches) tab. It heads the rail on the full job modal, but
-  // not when the caller restricts the rail to a facet subset (e.g. the profile modal),
-  // which has no saved-search context.
+  // The "My filters" (saved searches) tab heads the rail.
   const SAVED_ENTRY: RailEntry = { key: 'saved', label: 'My filters', section: 'SAVED', kind: 'saved' };
   const SECTIONS: RailSection[] = ['SAVED', ...RAIL_SECTIONS];
 
-  // Rail entries visible under the current scope: restricted to `railKeys` when given,
-  // and a 'facet' entry is hidden when its param is excluded (e.g. Company on a company page).
+  // Rail entries visible under the current scope: a 'facet' entry is hidden when its
+  // param is excluded (e.g. Company on a company page).
   const visibleRail = $derived([
     ...(hasSavedTab ? [SAVED_ENTRY] : []),
-    ...RAIL.filter((e) => (!railKeys || railKeys.includes(e.key)) && !(e.facetParam && exclude.includes(e.facetParam))),
+    ...RAIL.filter((e) => !(e.facetParam && exclude.includes(e.facetParam))),
   ]);
 
   function entryCount(e: RailEntry): number {
@@ -136,11 +128,7 @@
   const englishDef = FACETS.find((d) => d.param === 'english_level');
   const postingDef = FACETS.find((d) => d.param === 'posting_language');
 
-  // In plain mode strip the search-only exclude/match toggles from a facet control.
-  function facetDefFor(param: string | undefined) {
-    const d = FACETS.find((x) => x.param === param);
-    return d && plain ? { ...d, excludable: false, hasAndOr: false } : d;
-  }
+  const facetDefFor = (param: string | undefined) => FACETS.find((d) => d.param === param);
 
   function seedStaged() {
     staged.seed(seed ?? store?.value ?? emptyFilters());
@@ -154,7 +142,6 @@
     }
   }
 
-  const applyDisabled = $derived(canApply ? !canApply(staged.value) : false);
   // Read straight from the runtime env rather than threaded through a prop: five callers
   // mount this modal and none of them has an opinion about the flag.
   const openWithinAvailable = openWithinEnabled({ PUBLIC_OPEN_WITHIN });
@@ -180,7 +167,6 @@
       : []),
     ...jobFilterSearchItems({
       exclude,
-      railKeys,
       openWithin: openWithinAvailable,
       formerEmployers: showFormerEmployers,
       watchlist: showWatchlist,
@@ -191,16 +177,8 @@
 
   $effect(() => {
     const q = filterQuery.trim();
-    const wantCompany =
-      open &&
-      q.length >= FILTER_SEARCH_MIN_QUERY &&
-      !exclude.includes('company_slug') &&
-      (!railKeys || railKeys.includes('company_slug'));
-    const wantCities =
-      open &&
-      q.length >= FILTER_SEARCH_MIN_QUERY &&
-      !exclude.includes('cities') &&
-      (!railKeys || railKeys.includes('location'));
+    const wantCompany = open && q.length >= FILTER_SEARCH_MIN_QUERY && !exclude.includes('company_slug');
+    const wantCities = open && q.length >= FILTER_SEARCH_MIN_QUERY && !exclude.includes('cities');
     if (!wantCompany && !wantCities) {
       if (remoteHits.length > 0) remoteHits = [];
       return;
@@ -241,7 +219,7 @@
     };
   });
 
-  const searchSelection = (hit: FilterSearchHit) => searchHitSelection(hit, staged.value, plain);
+  const searchSelection = (hit: FilterSearchHit) => searchHitSelection(hit, staged.value);
 
   function onSearchToggle(hit: FilterSearchHit) {
     const action = splitAction(hit.action);
@@ -280,21 +258,19 @@
         return;
     }
     if (!hit.param || hit.value == null) return;
-    const excludable = !plain && (FACETS.find((d) => d.param === hit.param)?.excludable ?? false);
+    const excludable = FACETS.find((d) => d.param === hit.param)?.excludable ?? false;
     if (excludable) staged.cycle(hit.param, hit.value);
     else staged.pick(hit.param, hit.value);
   }
 
   // Whether this modal offers the "describe your filters in words" entry point. It needs
-  // a live store to write into, and it makes no sense in `plain` reuse (the profile
-  // editor), where a facet value is a plain choice rather than a search.
-  const showAiEntry = $derived(Boolean(store) && !plain);
+  // a live store to write into.
+  const showAiEntry = $derived(Boolean(store));
 </script>
 
 <FilterModalShell
   {open}
   {onClose}
-  {title}
   rail={visibleRail}
   sections={SECTIONS}
   {staged}
@@ -302,14 +278,13 @@
   seed={seedStaged}
   initialKey={RAIL[0]?.key}
   {apply}
-  {applyDisabled}
   {applyLabel}
   {previewCount}
   countsFetch={personalStaged ? undefined : stagedCounts}
   {pane}
   headerAction={showProfileAction ? profileAction : undefined}
   {titleHint}
-  extra={extra || showAiEntry ? aboveThePane : undefined}
+  extra={showAiEntry ? aboveThePane : undefined}
   {footerNote}
   {searchItems}
   {onSearchToggle}
@@ -380,7 +355,6 @@
       <AiFilterButton {store} onApplied={onClose} />
     </div>
   {/if}
-  {@render extra?.(staged)}
 {/snippet}
 
 {#snippet footerNote({ jumpTo, activeKey }: { jumpTo: (key: string) => void; activeKey: string })}
@@ -432,7 +406,7 @@
   {#if entry.kind === 'saved'}
     <SavedSearches store={staged} />
   {:else if entry.kind === 'category'}
-    <CategoryPane store={staged} {plain} counts={c} empty={unrecognizedRole} hintSearch={specializationHint} />
+    <CategoryPane store={staged} counts={c} empty={unrecognizedRole} hintSearch={specializationHint} />
     {#if !exclude.includes('ai_archetype')}
       {@const aiArchetypeDef = facetDefFor('ai_archetype')}
       {#if aiArchetypeDef}

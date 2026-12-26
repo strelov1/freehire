@@ -67,3 +67,40 @@ it('keeps the referral draft when the edge challenges a submission', async () =>
   dialog.unmount();
   expect(canReload()).toBe(true);
 });
+
+// The referral form shares a CV tailored for the request's vacancy or company, or the
+// uploaded one — never a pick from every CV the seeker owns, which once offered CVs tailored
+// for other companies. So it asks the server what fits.
+it('asks what fits the vacancy and sends the fitting tailored CV by itself', async () => {
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json({ data: { tailored: [{ id: 'fits', title: 'Fitting CV' }], has_resume: true } }),
+    )
+    .mockResolvedValueOnce(Response.json({ data: {} }));
+  render(RequestReferralModal, { companySlug: 'example', companyName: 'Example', jobSlug: 'dev', onClose: vi.fn() });
+  await screen.findByText('Fitting CV');
+  await fireEvent.input(screen.getByRole('textbox', { name: 'Your LinkedIn profile' }), {
+    target: { value: 'https://linkedin.com/in/example' },
+  });
+  await fireEvent.input(screen.getByRole('textbox', { name: 'Email' }), { target: { value: 'person@example.test' } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  const [[optionsUrl], [, sent]] = fetchMock.mock.calls as [[string], [string, RequestInit]];
+  expect(optionsUrl).toContain('cv-options');
+  expect(optionsUrl).toContain('dev');
+  expect(JSON.parse(String(sent.body))).toMatchObject({ cv_kind: 'built', cv_id: 'fits' });
+});
+
+it.each([true, false])('offers tailoring only where there is a vacancy to tailor for (%s)', async (hasVacancy) => {
+  fetchMock.mockResolvedValueOnce(Response.json({ data: { tailored: [], has_resume: false } }));
+  const onTailor = hasVacancy ? vi.fn() : undefined;
+  render(RequestReferralModal, { companySlug: 'example', companyName: 'Example', onClose: vi.fn(), onTailor });
+  await screen.findByRole('button', { name: 'Upload my CV' });
+  const tailor = screen.queryByRole('button', { name: 'Tailor my CV for this vacancy' });
+  expect(tailor !== null).toBe(hasVacancy);
+  if (tailor) {
+    await fireEvent.click(tailor);
+    expect(onTailor).toHaveBeenCalledOnce();
+  }
+});

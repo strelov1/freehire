@@ -33,7 +33,6 @@
     onToggle,
     fallbackLabel,
     clearOnSelect = false,
-    closeOnSelect = false,
     expand = false,
     ready = true,
     techIcons = false,
@@ -48,9 +47,6 @@
     // When set, the search field is cleared after picking an option (search →
     // pick a chip → search the next), suited to a build-a-set form.
     clearOnSelect?: boolean;
-    // Close the floating list after a pick, so the new chip below the field is seen
-    // rather than hidden under the list it was picked from. Compact mode only.
-    closeOnSelect?: boolean;
     // Drop the floating panel for a roomy inline pane — for the modal's own scroll area.
     expand?: boolean;
     // False while the candidate list behind `search` (e.g. a facet dictionary) is
@@ -122,7 +118,6 @@
   function pick(value: string) {
     onToggle(value);
     if (clearOnSelect) query = '';
-    if (closeOnSelect && !expand) nav.close();
   }
 
   const selected = $derived([...include, ...exclude]);

@@ -31,12 +31,7 @@
   );
 </script>
 
-<Seo title="{heading} · freehire" description={data.section.description} {canonical} />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
+<Seo title="{heading} · freehire" description={data.section.description} {canonical} {jsonLd} />
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <a

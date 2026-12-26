@@ -19,8 +19,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/strelov1/freehire/internal/identity/billing"
 	"github.com/strelov1/freehire/internal/platform/db"
 	"github.com/strelov1/freehire/internal/platform/testdb"
@@ -69,16 +67,6 @@ func (p *providerStub) handler() http.HandlerFunc {
 	}
 }
 
-func newUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("inserting %s: %v", email, err)
-	}
-	return id
-}
-
 func TestAReferralIsSettledOnceTheInviteeHasPaid(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx := context.Background()
@@ -96,8 +84,8 @@ func TestAReferralIsSettledOnceTheInviteeHasPaid(t *testing.T) {
 	queries := db.New(pool)
 	provider := billing.NewWithBase(billing.ConfigFromEnv(), queries, srv.URL)
 
-	referrer := newUser(t, pool, "referrer@example.com")
-	invitee := newUser(t, pool, "invitee@example.com")
+	referrer := testdb.User(t, pool, "referrer@example.com")
+	invitee := testdb.User(t, pool, "invitee@example.com")
 	if _, err := pool.Exec(ctx,
 		`UPDATE users SET stripe_customer_id = 'cus_invitee' WHERE id = $1`, invitee); err != nil {
 		t.Fatalf("binding the invitee: %v", err)
@@ -180,16 +168,16 @@ func TestTheCeilingStopsAReferrerEarningMore(t *testing.T) {
 	queries := db.New(pool)
 	provider := billing.NewWithBase(billing.ConfigFromEnv(), queries, srv.URL)
 
-	referrer := newUser(t, pool, "popular@example.com")
+	referrer := testdb.User(t, pool, "popular@example.com")
 	// One reward already earned, which at a ceiling of one is the ceiling.
-	spent := newUser(t, pool, "spent@example.com")
+	spent := testdb.User(t, pool, "spent@example.com")
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO invite_rewards (referrer_id, referee_id, status, amount_cents, granted_at, delivered_at)
 		 VALUES ($1, $2, 'granted', 250, now(), now())`, referrer, spent); err != nil {
 		t.Fatalf("seeding the earned reward: %v", err)
 	}
 
-	payer := newUser(t, pool, "payer@example.com")
+	payer := testdb.User(t, pool, "payer@example.com")
 	if _, err := pool.Exec(ctx,
 		`UPDATE users SET stripe_customer_id = 'cus_payer' WHERE id = $1`, payer); err != nil {
 		t.Fatalf("binding the payer: %v", err)

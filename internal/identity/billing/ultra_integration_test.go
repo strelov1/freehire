@@ -67,7 +67,7 @@ func TestAnUltraPriceConfersUltraAndNotPro(t *testing.T) {
 	s, pool := newTieredService(t, subscriptionsFor(ultraPrice, until))
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "ultra-buyer@example.com")
+	userID := testdb.User(t, pool, "ultra-buyer@example.com")
 	bindCustomer(t, pool, userID, "cus_ultra")
 
 	if err := s.SyncCaller(ctx, userID); err != nil {
@@ -92,7 +92,7 @@ func TestSyncingBothTiersIsOneWriteAndClearsWhatLapsed(t *testing.T) {
 	})
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "upgrader@example.com")
+	userID := testdb.User(t, pool, "upgrader@example.com")
 	bindCustomer(t, pool, userID, "cus_upgrade")
 
 	if err := s.SyncCaller(ctx, userID); err != nil {
@@ -124,7 +124,7 @@ func TestAStoreSyncLeavesTheWebUltraEntitlementAlone(t *testing.T) {
 	ctx := context.Background()
 	q := db.New(pool)
 
-	userID := insertUser(t, pool, "both-providers@example.com")
+	userID := testdb.User(t, pool, "both-providers@example.com")
 	if err := q.SetStripeEntitlement(ctx, db.SetStripeEntitlementParams{
 		ID: userID, UltraUntil: pgtype.Timestamptz{Time: until, Valid: true},
 	}); err != nil {
@@ -151,7 +151,7 @@ func TestWithNoUltraPricesNobodyIsEverUltra(t *testing.T) {
 	s, pool := newService(t, subscriptionsFor(proPrice, until))
 	ctx := context.Background()
 
-	userID := insertUser(t, pool, "pro-only@example.com")
+	userID := testdb.User(t, pool, "pro-only@example.com")
 	bindCustomer(t, pool, userID, "cus_prolonly")
 
 	if err := s.SyncCaller(ctx, userID); err != nil {

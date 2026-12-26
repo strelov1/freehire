@@ -3,9 +3,9 @@ import { track } from '#lib/analytics.js';
 import { currentUser } from '#lib/auth.svelte.js';
 import { markAppliedToCompany } from '#lib/appliedCompanies.svelte.js';
 import { hideJob, isDismissed, readDismissed, unhideJob } from '#lib/dismissedJobs.svelte.js';
-import { markSaved, markUnsaved } from '#lib/savedJobs.svelte.js';
+import { savedJobs } from '#lib/savedJobs.svelte.js';
 import type { Job, UserJob } from '#lib/types.js';
-import { markViewed } from '#lib/viewedJobs.svelte.js';
+import { viewedJobs } from '#lib/viewedJobs.svelte.js';
 
 /**
  * The signed-in user's interaction with the job page's posting: the view it records, the
@@ -45,7 +45,7 @@ export class JobInteraction {
       .then((rec) => {
         if (currentUser()?.id !== userID) return;
         // Mark it locally so its card dims on back-navigation without a reload.
-        markViewed(slug);
+        viewedJobs.mark(slug);
         // A save or apply reply that landed first is newer than this record.
         if (this.visit === visit && this.current === null) this.current = rec;
       })
@@ -110,11 +110,11 @@ export class JobInteraction {
       if (currentUser()?.id !== userID) return;
       if (this.job().public_slug === slug) this.current = result;
       // Keep the shared saved set in sync so a browse card's bookmark reflects this on
-      // back-navigation without a reload (mirrors markViewed above).
+      // back-navigation without a reload (mirrors the view mark above).
       if (result.saved_at != null) {
-        markSaved(slug);
+        savedJobs.mark(slug);
         track('job_save', { slug });
-      } else markUnsaved(slug);
+      } else savedJobs.unmark(slug);
     } catch {
       // Leave the current state; the user can retry.
     }

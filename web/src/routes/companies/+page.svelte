@@ -53,12 +53,7 @@
   );
 </script>
 
-<Seo {title} {description} {canonical} {robots} />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
+<Seo {title} {description} {canonical} {robots} {jsonLd} />
 
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
   <!-- Primary heading kept for search engines and assistive tech, but visually

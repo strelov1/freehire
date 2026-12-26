@@ -15,7 +15,7 @@ export function reportsApi({ call, requestData }: Http) {
 
   /** File a ghost-signal claim: applied on this date, never answered. Unlike
    *  reportJob this reaches no moderator and closes nothing — it accumulates as
-   *  evidence, and `withdrawGhostReport` takes it back when an employer answers. */
+   *  evidence, and is taken back when an employer answers. */
   async function reportGhostJob(slug: string, input: GhostReportInput): Promise<void> {
     await call(
       `/api/v1/jobs/${slug}/ghost-report`,
@@ -48,14 +48,6 @@ export function reportsApi({ call, requestData }: Http) {
    *  write surface opens in the right state instead of finding out by being refused. */
   async function myCompanyProcessReports(slug: string): Promise<ProcessReportKind[]> {
     return requestData<ProcessReportKind[]>(`/api/v1/companies/${encodeURIComponent(slug)}/process-reports/mine`);
-  }
-
-  /** Withdraw this caller's ghost claim about a job (204, or 404 if there is none). */
-  async function withdrawGhostReport(slug: string): Promise<void> {
-    // call(), not request(): a 204 carries no body, and .json() on an empty one
-    // throws on a call that in fact succeeded — the mirror of why the endpoint
-    // answers 204 rather than a 200 whose body would read "OK".
-    await call(`/api/v1/jobs/${slug}/ghost-report`, { method: 'DELETE' });
   }
 
   /** The moderator review queue: pending reports, with reporter email and job fields. */
@@ -97,7 +89,6 @@ export function reportsApi({ call, requestData }: Http) {
     reportCompanyProcess,
     withdrawCompanyProcessReport,
     myCompanyProcessReports,
-    withdrawGhostReport,
     listPendingReports,
     resolveReport,
     dismissReport,

@@ -63,19 +63,14 @@ export function loadOnboardingState(): OnboardingLifecycle {
   }
 }
 
-function save(state: OnboardingLifecycle): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    if (state === 'unseen') localStorage.removeItem(ONBOARDING_KEY);
-    else localStorage.setItem(ONBOARDING_KEY, state);
-  } catch {
-    // best-effort: private mode / quota / disabled storage
-  }
-}
-
 /** Record that the visitor dismissed the nudge. Never downgrades a legacy 'done'
  *  value (a completed run of the retired wizard) back to 'seen' — both suppress the
  *  banner identically, so this only matters for not losing information on re-save. */
 export function markSeen(): void {
-  if (loadOnboardingState() !== 'done') save('seen');
+  if (typeof localStorage === 'undefined' || loadOnboardingState() === 'done') return;
+  try {
+    localStorage.setItem(ONBOARDING_KEY, 'seen');
+  } catch {
+    // best-effort: private mode / quota / disabled storage
+  }
 }

@@ -17,7 +17,6 @@ import {
   filtersToParams,
   facetCycle,
   facetPick,
-  facetToggleSign,
   facetAdd,
   facetRemove,
   facetSetSign,
@@ -61,10 +60,6 @@ export class StagedFilters implements FacetStore {
 
   pick(param: string, v: string): void {
     this.#setFacet(param, facetPick(this.facet(param), v));
-  }
-
-  toggleSign(param: string, v: string): void {
-    this.#setFacet(param, facetToggleSign(this.facet(param), v));
   }
 
   add(param: string, raw: string): void {

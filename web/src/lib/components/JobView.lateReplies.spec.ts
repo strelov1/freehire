@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import type { Job, UserJob } from '#lib/types.js';
 import { resetUserStores } from '#lib/userResource.svelte.js';
-import { isSaved } from '#lib/savedJobs.svelte.js';
+import { savedJobs } from '#lib/savedJobs.svelte.js';
 import { isDismissed } from '#lib/dismissedJobs.svelte.js';
 import JobView from './JobView.svelte';
 
@@ -157,8 +157,8 @@ describe('per-job replies that land late', () => {
     expect(screen.queryByText('Applied')).toBeNull();
     expect(boardButtons()).toHaveLength(0);
     // The saved set is keyed by slug, so the job that was saved still reads as saved.
-    expect(isSaved('acme-job')).toBe(true);
-    expect(isSaved('globex-job')).toBe(false);
+    expect(savedJobs.has('acme-job')).toBe(true);
+    expect(savedJobs.has('globex-job')).toBe(false);
   });
 
   it('never unsaves the next job after a late save reply', async () => {

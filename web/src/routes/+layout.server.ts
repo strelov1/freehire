@@ -1,4 +1,3 @@
-import { ApiError } from '#lib/api.js';
 import { hasSessionCookie } from '#lib/authCookie.js';
 import { isTranslatedLocale, LOCALE_COOKIE } from '#lib/i18n/locale.js';
 import { serverApi } from '#lib/server/api.js';
@@ -46,9 +45,8 @@ export const load: LayoutServerLoad = async ({ fetch, request, cookies, url, loc
       maxAge: 60 * 60 * 24 * 365,
     });
     return { user, locale };
-  } catch (e) {
-    if (e instanceof ApiError) return SIGNED_OUT;
-    // A non-API failure (network/parse) shouldn't 500 the whole site over chrome.
+  } catch {
+    // A failed read (an API error, network, parse) shouldn't 500 the whole site over chrome.
     return SIGNED_OUT;
   }
 };

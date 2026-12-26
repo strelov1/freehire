@@ -104,13 +104,15 @@
 </script>
 
 <!-- A closed posting, and a talent network's, stays readable but drops out of search results. -->
-<Seo title={jobPageTitle(data.job)} {description} {canonical} image={ogImage} robots={jobPageRobots(data.job)} />
-
-<svelte:head>
-  <!-- JobPosting structured data — eligible for Google Jobs. -->
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
+<!-- JobPosting structured data — eligible for Google Jobs. -->
+<Seo
+  title={jobPageTitle(data.job)}
+  {description}
+  {canonical}
+  image={ogImage}
+  robots={jobPageRobots(data.job)}
+  {jsonLd}
+/>
 
 <!-- Slightly wider mobile gutter than the site-wide px-4: the description is dense
      raw text with no card wrapper, so 16px reads tight against the edge; sm+ falls

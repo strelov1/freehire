@@ -66,12 +66,8 @@
   title="Compare job search tools: freehire vs Simplify, Jobright, AIApply and more | freehire"
   {description}
   {canonical}
+  {jsonLd}
 />
-
-<svelte:head>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- non-executable JSON-LD built by jsonLdScript, which escapes `<`; raw injection is the only way to emit a structured-data <script> -->
-  {@html jsonLd}
-</svelte:head>
 
 <div class="mx-auto flex w-full max-w-6xl flex-col px-4 py-6">
   <section class="pb-12 pt-8">

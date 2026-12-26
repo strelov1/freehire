@@ -28,7 +28,7 @@ export function splitAction(action: string | undefined): { kind: string; rest: s
 }
 
 /** Whether a search hit is on in the staged filters, and whether it can be excluded. */
-export function searchHitSelection(hit: FilterSearchHit, f: JobFilters, plain: boolean) {
+export function searchHitSelection(hit: FilterSearchHit, f: JobFilters) {
   const off = { included: false, excluded: false, excludable: false };
   const action = splitAction(hit.action);
   switch (action?.kind) {
@@ -58,6 +58,6 @@ export function searchHitSelection(hit: FilterSearchHit, f: JobFilters, plain: b
   return {
     included: selected.include.includes(hit.value),
     excluded: selected.exclude.includes(hit.value),
-    excludable: !plain && (FACETS.find((d) => d.param === hit.param)?.excludable ?? false),
+    excludable: FACETS.find((d) => d.param === hit.param)?.excludable ?? false,
   };
 }
