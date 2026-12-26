@@ -17,7 +17,7 @@ var workAuthWords = wordSet(`
 	a an the this that these which where who there here it its s be is are am was being been do does have has
 	will would can could may might must shall should you your you're you've i i'm i've my we our us
 	to in of for at by on with from as and or if so either both any all each every other another one within
-	inside upon under per via when while during than please yes no
+	inside upon under per via when while during please yes no
 
 	authorized authorised authorization authorisation eligible eligibility entitled entitlement right rights
 	permission permissions permitted permit permits allowed legal legally lawful lawfully law laws valid fully
@@ -65,6 +65,17 @@ func wordSet(list string) map[string]bool {
 	return set
 }
 
+const wordMarks = "-'’&"
+
+// plainWord is a word as the sets have it: "Employer’s" is "employer".
+func plainWord(word string) string {
+	return strings.TrimSuffix(strings.ReplaceAll(strings.ToLower(strings.Trim(word, wordMarks)), "’", "'"), "'s")
+}
+
+func isKnownWord(word string, sets ...map[string]bool) bool {
+	return slices.ContainsFunc(sets, func(set map[string]bool) bool { return set[plainWord(word)] })
+}
+
 // nameLeads are the words before a place or an employer: "in Berlin", "require Phoenix Contact to".
 var nameLeads = []string{"in", "for", "at", "from", "with", "without", "by", "within", "of", "the", "our", "require", "need", "de", "du"}
 
@@ -79,13 +90,12 @@ func unknownWords(sentence string, sets ...map[string]bool) []string {
 	unknown := notAName.FindAllString(strings.Join(words, " "), -1)
 	name := false
 	for _, word := range words {
-		bare := strings.Trim(word, "-'’&")
-		if bare == "" {
+		plain := plainWord(word)
+		if plain == "" {
 			continue
 		}
-		plain := strings.TrimSuffix(strings.ReplaceAll(strings.ToLower(bare), "’", "'"), "'s")
-		capital := unicode.IsUpper([]rune(bare)[0])
-		if slices.ContainsFunc(sets, func(set map[string]bool) bool { return set[plain] }) {
+		capital := unicode.IsUpper([]rune(strings.TrimLeft(word, wordMarks))[0])
+		if isKnownWord(word, sets...) {
 			name = name && capital && plain != "and" || slices.Contains(nameLeads, plain)
 			continue
 		}

@@ -31,8 +31,8 @@ Only from the candidate's own stated facts. `readWorkAuthQuestion` (`workauth_qu
 says what the label asks and `workAuthAnswer` (`standard_workauth.go`) answers it:
 
 - "Are you authorized to work in [country]?", "Do you HAVE a valid work permit?" ←
-  `authorized_countries`: Yes when one of the countries asked about is on the list, No when
-  none is.
+  `authorized_countries`: Yes when one of the countries asked about is on the list ("in the US
+  and Canada" takes both), No when none is.
 - "Do you NEED sponsorship / a visa / a work permit?" ← `visa_sponsorship_needed`, as stated.
   A "No" is not carried to a country the list does not have when the question singles that
   country out, or asks about the visa itself ("Do you require a visa to work in the UK?"): a
@@ -47,22 +47,24 @@ says what the label asks and `workAuthAnswer` (`standard_workauth.go`) answers i
 carried on `autoapply.Claimed`). A question that names some of them is about those: a posting
 in the US and Britain that asks about the US is answered for the US alone. A question that
 names only other countries is about the ones it names. `location.CountriesNamedIn` reads a
-country's own name, never a city or a state. A region ("North America", "Europe") parks: only
-the European Union has a list of its countries.
+country's own name, never a city or a state, and one in the employer's name ("for US Mobile
+Inc") does not count. A region ("North America", "Europe") parks: only the European Union has a
+list of its countries.
 
 A pair of sponsorship STATEMENTS is read by what each one says about the need (`statedNeed`), not
 by the Yes or No it begins with: "No — I will require sponsorship" answers "Are you authorized
 without sponsorship?". The one picked must hold as a whole: one that also asserts the right to
 work ("I am legally authorized to work in Canada and do not require sponsorship") needs a country
-asked about on the list, and one that asserts a citizenship or a permanent residence is never
-picked.
+asked about on the list, whichever way it speaks of the need, and one that asserts a citizenship
+or a permanent residence is never picked.
 
 **A wrong answer here is a false statement to an employer, so a label that does not read plainly
 parks.** Every word of the asking sentence must be on a short list (`workauth_words.go`), a
 country, or the name of a place or an employer. Any other word is a second matter ("... and over
 the age of 18", "... DoD environments", "... been denied a visa"). A label that asks two questions
-parks as well, as does one where "Yes" would claim a citizenship or that no visa is held now, and
-one that is turned after its question mark ("Answer No if you are on any visa").
+parks as well, as does one where "Yes" would claim a citizenship or that no visa is held now, one
+that asks for a "not", and one that says after its question mark how to answer on a visa ("Answer
+Yes if you hold an EAD"): whether the candidate holds one is not stated.
 
 A missing fact parks. On a free-text question only the stored sponsorship yes/no is typed, and
 only where it is the answer as it stands (`sponsorshipAnswers`); anything else parks, or
@@ -72,9 +74,9 @@ that same yes/no by the same rule, or stays blank. The model is never shown thes
 list (`answertopic.IsWorkAuthorization`). A wording missing there ("legally allowed to work",
 "working rights" were, until 2026-12-26) is one the model answers: add it.
 
-Citizenship and immigration standing ("Are you a US citizen?", "US person", a green card, OPT) are
-not on that list: no stated fact answers them, so the candidate does, and the bank may recall that
-answer. The model is kept away by `sensitiveTerms`.
+Citizenship and immigration standing ("Are you a US citizen?", "US person", a green card, OPT,
+"your immigration status") are not on that list: no stated fact answers them, so the candidate
+does, and the bank may recall that answer. The model is kept away by `sensitiveTerms`.
 
 ## English level
 

@@ -59,7 +59,7 @@ func resolveWorkAuth(f MergedField, answers map[string]string, facts Facts) (Res
 //     the list does not have when the question singles it out, or asks about the visa or the permit
 //     itself. A "yes" is not carried to one type of visa.
 func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string, facts Facts) string {
-	named, _ := location.CountriesNamedIn(sentence)
+	named := countriesNamedBy(sentence)
 	asked := countriesAsked(named, facts.JobCountries)
 	authorized := authorizedSet(answers["authorized_countries"])
 	onList := func(country string) bool { return authorized[strings.ToLower(country)] }
@@ -67,6 +67,11 @@ func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string,
 	// "No" takes both sides known, and no other country of the question on the list: "in the US or
 	// Canada?" on a posting in the US is not a "no" from a candidate who may work in Canada.
 	notListed := len(authorized) > 0 && len(asked) > 0 && !listed && !slices.ContainsFunc(named, onList)
+	// "In the US or Canada" takes one of them, "in the US and Canada" takes both.
+	everywhere := !slices.ContainsFunc(andWord.Split(sentence, -1), func(part string) bool {
+		countries := countriesNamedBy(part)
+		return len(countries) > 0 && !slices.ContainsFunc(countries, onList)
+	})
 	needs := statedSponsorship(answers)
 	switch ask {
 	case asksSomethingElse:
@@ -74,7 +79,7 @@ func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string,
 		if notListed {
 			return "no"
 		}
-		if listed && (ask == asksAuthorized || needs == "no") {
+		if listed && everywhere && (ask == asksAuthorized || needs == "no") {
 			return "yes"
 		}
 	case asksSponsorship:
@@ -88,6 +93,7 @@ func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string,
 }
 
 var (
+	andWord = regexp.MustCompile(`(?i)\s(?:and|&)\s`)
 	// Whether an employer has to sponsor them is for the candidate to say. Whether they need a visa or a
 	// permit at all follows from their list of countries too.
 	employerSupport = regexp.MustCompile(`(?i)\b(?:sponsor|support|assist|help|petition|immigration case)`)
@@ -107,6 +113,22 @@ func statedSponsorship(answers map[string]string) string {
 func sponsorshipAnswers(label string, answers map[string]string, facts Facts) bool {
 	ask, sentence := readWorkAuthQuestion(label)
 	return ask == asksSponsorship && workAuthAnswer(ask, sentence, answers, facts) != ""
+}
+
+// employerName is two capitals or more after a word that leads to an employer: "for US Mobile Inc".
+var employerName = regexp.MustCompile(`\b(?:for|at|by|with|from)(?: \p{Lu}[\pL\d&'’-]*){2,}`)
+
+// countriesNamedBy returns the countries a question names, without the one in an employer's name:
+// "authorized to work in Canada for US Mobile Inc" is about Canada.
+func countriesNamedBy(sentence string) []string {
+	named, _ := location.CountriesNamedIn(employerName.ReplaceAllStringFunc(sentence, func(name string) string {
+		_, words := location.CountriesNamedIn(name)
+		if slices.ContainsFunc(words, func(word string) bool { return !isKnownWord(word, workAuthWords, supportWords) }) {
+			return ""
+		}
+		return name
+	}))
+	return named
 }
 
 // countriesAsked returns the countries a question that names these is about: the posting's own, or
@@ -129,6 +151,7 @@ var (
 	leadingYesNo = regexp.MustCompile(`(?i)^\W*(?:yes|no)\b\W*`)
 	// "No, I am not authorized to work in the US without sponsorship" says that it is needed.
 	deniesRight = regexp.MustCompile(`(?i)(?:\bnot|n['’]t) (?:\w+ ){0,3}?(?:authori[sz]ed|eligible|entitled|permitted|allowed|able|have|hold|possess)\b`)
+	claimsRight = regexp.MustCompile(`(?i)\bi(?: am|['’]m| have| hold)\b (?:\w+ ){0,3}?(?:authori[sz]|eligib|entitle|permi|allowed|right)`)
 	statesRight = regexp.MustCompile(`(?i)\b(?:authori[sz]|eligib|entitle|permit|allowed|right|legal|lawful|can work|able to work)`)
 )
 
@@ -159,6 +182,10 @@ func sponsorshipStatement(f MergedField, ask workAuthAsk, answers map[string]str
 		aboutRight = aboutRight || ask == asksSomethingElse || statesRight.MatchString(text)
 	}
 	whole := plainText(f.Label) + " " + text
+	// "I am authorized to work in the US and require sponsorship" states both.
+	if needs == "yes" && claimsRight.MatchString(text) && !deniesRight.MatchString(text) && workAuthAnswer(asksAuthorized, whole, answers, facts) != "yes" {
+		return ""
+	}
 	if aboutRight && workAuthAnswer(asksUnsponsored, whole, answers, facts) == map[string]string{"yes": "no", "no": "yes"}[needs] ||
 		!aboutRight && workAuthAnswer(asksSponsorship, whole, answers, facts) == needs {
 		return picked.Value

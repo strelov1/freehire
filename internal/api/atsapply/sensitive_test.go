@@ -51,6 +51,7 @@ func TestIsSensitiveLabel_CatchesCitizenshipAndImmigrationStanding(t *testing.T)
 		"Are you any of the following “protected individual(s)” as defined in the Immigration and Naturalization Act, 8 U.S.C. 1324b(a)(3)?",
 		"Do you require a work pass to work in Singapore?",
 		"Work Status",
+		"What is your immigration status for the Cayman Islands?",
 		"Are you able to work in the United States?",
 		"Are you currently on OPT or CPT?",
 		"Are you currently in a period of Optional Practical Training (OPT)?",

@@ -20,9 +20,10 @@ import (
 // Recallable.
 var workAuthorizationTerms = []string{
 	"authoriz", "authoris", "eligib", "sponsor", "visa", "work permit",
-	"immigration status", "immigration support", "immigration assistance", "immigration case",
+	"immigration support", "immigration assistance", "immigration case",
 	"right to work", "rights to work", "working rights", "work rights", "right to live", "right to reside",
-	"permit to work", "permission to work", "permissions to work", "permitted to work in", "allowed to work",
+	"permit to work", "permission to work", "permissions to work", "permitted to work in",
+	"allowed to work in", "legally allowed to work",
 	"entitled to work", "entitlement to work",
 	"legally work", "legally able to work", "legally available to work",
 }

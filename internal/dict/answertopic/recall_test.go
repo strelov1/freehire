@@ -14,7 +14,7 @@ func TestRecallable_RefusesWorkAuthorizationOnly(t *testing.T) {
 		"Are you legally allowed to work in the country where this job is located?",
 		"Are you able to legally work in the United States without restrictions?",
 		"Working Rights",
-		"What is your immigration status for the Cayman Islands?",
+		"Do you require immigration support either now OR in the future?",
 		"What is your current right-to-work status?",
 	}
 	for _, q := range refused {
@@ -24,6 +24,8 @@ func TestRecallable_RefusesWorkAuthorizationOnly(t *testing.T) {
 	}
 	allowed := []string{"What is your desired salary?", "Gender", "Have you interviewed with us before?",
 		"Do you have an active non-compete that might prevent you from being permitted to work with Axogen?",
+		"Do you have an active non-compete that might prevent you from being allowed to work with Axogen?",
+		"What is your immigration status for the Cayman Islands?",
 		"How many years of experience do you have in immigration law?", "Are you a U.S. citizen?"}
 	for _, q := range allowed {
 		if !Recallable(q) {

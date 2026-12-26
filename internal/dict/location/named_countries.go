@@ -49,7 +49,13 @@ func CountriesNamedIn(sentence string) (countries, otherWords []string) {
 // countriesNamed returns what the words name when all of them together are one name.
 func countriesNamed(words []string) []string {
 	name := strings.ToLower(strings.Join(words, " "))
+	// A town may have a country's name: "Lebanon, Pennsylvania", Jersey City.
+	if first, rest, _ := strings.Cut(name, " "); len(rest) > 2 && subdivisionToCountry[rest] != "" && namedCountry(first) != "" {
+		return []string{subdivisionToCountry[rest]}
+	}
 	switch name {
+	case "jersey city":
+		return []string{"us"}
 	case "us", "u s":
 		if strings.ToUpper(words[0]) != words[0] {
 			return nil

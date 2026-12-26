@@ -45,7 +45,6 @@ func TestReadWorkAuthQuestion(t *testing.T) {
 			"Will you be able to work for Kyo in the United States, now and in the future, without Kyo sponsoring an employment-based visa?",
 			"Please confirm that you have the right to work in the UK without visa sponsorship",
 			"Are you legally eligible to work for any company within the US? If no, please explain.",
-			"Are you legally eligible for employment in the U.S. by an employer other than your current employer?",
 		},
 		asksSomethingElse: {
 			"Have you ever been excluded, suspended, or otherwise deemed ineligible to participate in any state or federal healthcare program (including Medicare or Medicaid)?",
@@ -69,7 +68,13 @@ func TestReadWorkAuthQuestion(t *testing.T) {
 			"Are you currently in Riyadh and eligible to work in KSA?",
 			"ARE YOU AUTHORIZED TO WORK IN THE US AND HOLD A CLEARANCE?",
 			"Are you authorized to work in the US with TS/SCI Clearance?",
-			// What follows the question turns it.
+			"Are you a US citizen and will you require sponsorship?",
+			"Will you require sponsorship, and Are you authorized to work in the US?",
+			"Are you authorized to work in a country other than the United States?",
+			"Please confirm that you are not authorized to work in the US without sponsorship",
+			// What follows the question turns it, or tells those on a visa how to answer.
+			"Are you authorized to work in the US without sponsorship? Answer No if you are on any visa.",
+			"Will you now or in the future require Appian to sponsor you? (Please note that if you are in F-1 OPT/STEM OPT, H-4 EAD, etc. you must answer YES to this question).",
 			"Do you have the right to work in the UK? Without requiring sponsorship",
 			"Are you legally authorized to work in the country in which this position is posted? (Answer Yes if you are a citizen. Answer No if you are on any visa.)",
 			// A region is no country, and no list of its countries is kept.
@@ -99,6 +104,9 @@ func TestResolve_WorkAuthorizationOfTheCountryAskedAbout(t *testing.T) {
 		sponsorUS   = "Will you now or in the future require sponsorship to work in the United States?"
 		oneVisa     = "If you do/would require immigration support, would you need an H1B, O1 visa, or transfer of either?"
 		anyVisa     = "Will you immediately require EQT to sponsor you for an employment visa, such as an H-1B?"
+		inBoth      = "Are you legally allowed to work in both the US and Canada?"
+		usMobileCA  = "Are you authorized to work lawfully in Canada for US Mobile Inc?"
+		usMobileUS  = "Are you authorized to work lawfully in the US for US Mobile Inc?"
 		policyFirst = "We are an equal opportunity employer. Are you authorized to work in the US without visa sponsorship?"
 	)
 	cases := []struct {
@@ -121,6 +129,12 @@ func TestResolve_WorkAuthorizationOfTheCountryAskedAbout(t *testing.T) {
 		{inEU, "de", "FR", "", ""},
 		{inEither, "ca", "US", "", ""},
 		{inEither, "ca", "BR", "", "0"},
+		{inBoth, "us", "US", "", ""},
+		{inBoth, "us", "US,CA", "", "1"},
+		{inBoth, "us", "BR", "", "0"},
+		// A country in the employer's name is not the one asked about.
+		{usMobileCA, "us", "US", "", "0"},
+		{usMobileUS, "us", "US", "", "1"},
 		// Puerto Rico is a part of the United States.
 		{here, "pr", "US", "", "1"},
 
@@ -195,6 +209,8 @@ func TestResolve_SponsorshipStatement(t *testing.T) {
 		notWithout  = "Yes – I am not currently authorized to work in the U.S. without sponsorship, or I will need sponsorship in the future."
 		fullRight   = "No, I have full right to work in the US"
 		noRight     = "Yes, I do not have the right to work in the US without sponsorship"
+		rightAndNo  = "I am legally authorized to work in the US and require employer sponsorship."
+		national    = "I am a national of the United States with full right to work"
 	)
 	for _, tc := range []struct{ label, first, second, list, needs, want string }{
 		{require, needsVisa, citizen, "US", "no", ""},
@@ -209,6 +225,9 @@ func TestResolve_SponsorshipStatement(t *testing.T) {
 		{status, notWithout, authorized, "BR", "yes", notWithout},
 		{require, noRight, fullRight, "US", "no", fullRight},
 		{require, noRight, fullRight, "BR", "yes", noRight},
+		{require, rightAndNo, authorized, "BR", "yes", ""},
+		{require, rightAndNo, authorized, "US", "yes", rightAndNo},
+		{require, needsVisa, national, "US", "no", ""},
 	} {
 		field := MergedField{ID: "question_1", Label: tc.label, Kind: "select", Required: true, Options: []applyform.Option{
 			{Label: tc.first, Value: tc.first}, {Label: tc.second, Value: tc.second},

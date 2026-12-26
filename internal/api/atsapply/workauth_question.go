@@ -34,8 +34,11 @@ var (
 	// A question and the note that narrows it: "...in the UK? (without a visa or sponsorship)".
 	askedSentence = regexp.MustCompile(`(?i)([^?]*[\pL\d][^?]*)\?+(\s*\(without\b[^)]*\))?`)
 	sentenceEnd   = regexp.MustCompile(`[.!]\s+[\p{Lu}\d*"“(]`)
-	// What stands after a plain question and turns it: "... in the US? Answer No if you are on any visa."
-	turnedAfter = regexp.MustCompile(`(?i)\?[^?]*(?:\bwithout\b|\bnot (?:need|require)\b|\banswer\W+no\b)`)
+	// What stands after a plain question and turns it: "... in the UK? Without requiring sponsorship".
+	turnedAfter = regexp.MustCompile(`(?i)\?[^?]*(?:\bwithout\b|\bnot (?:need|require)\b)`)
+	howToAnswer = regexp.MustCompile(`(?i)\b(?:answer|select|mark|indicate|choose|respond)\w*\b[^?]{0,60}?\b(?:yes|no)\b`)
+	onVisa      = regexp.MustCompile(`(?i)\b(?:f-?1|j-?1|h-?1-?b1?|h-?4|tn|opt|cpt|ead|non-?immigrant|international candidate|already on one)\b` +
+		`|\b(?:on|hold|have|under|your) (?:[\w/-]+ ){0,4}?(?:visas?|permit)\b`)
 	// A capital starts a sentence, whatever stands before it: "We cannot sponsor a visa - Are you...".
 	questionStart = regexp.MustCompile(`\b(?:Are|Do|Does|Will|Would|Can|Could|Have|Is) (?:you|your|the|this)\b`)
 
@@ -63,9 +66,9 @@ var (
 		`|\b(?:need|require) (?:\w+ ){0,4}?(?:authori[sz]ation|permission)\b` +
 		`|\bhave to\b[^?]{0,40}?\bsponsor|\b(?:depend\w*|rel(?:y|ies|iant)) (?:up)?on\b[^?]{0,60}?\b(?:sponsor|visa)`)
 	// "Are you authorized to work in the US, and will you require sponsorship?"
-	authorizedFirst = regexp.MustCompile(`(?i)\b(?:are|do) you\b[^?]{0,40}?\b(?:authori[sz]ed|eligible|entitled|right to work)\b`)
+	authorizedFirst = regexp.MustCompile(`(?i)\b(?:are|do) you\b[^?]{0,40}?\b(?:authori[sz]ed|eligible|entitled|right to work|citizen|resident|green card)\b`)
 	// A right that depends on nobody and does not end.
-	lastingRight = regexp.MustCompile(`(?i)\b(?:any|all|every) (?:\w+ ){0,2}?(?:employers?|company)\b|\bother than your current\b|\bpermanently\b|\bpermanent (?:basis|right|work|legal|authori[sz])\w*|\bindefinite(?:ly)?\b|\bon-?going\b|\b(?:in|and)(?: the)? future\b`)
+	lastingRight = regexp.MustCompile(`(?i)\b(?:any|all|every) (?:\w+ ){0,2}?(?:employers?|company)\b|\bpermanently\b|\bpermanent (?:basis|right|work|legal|authori[sz])\w*|\bindefinite(?:ly)?\b|\bon-?going\b|\b(?:in|and)(?: the)? future\b`)
 
 	supportWord = regexp.MustCompile(`(?i)\b(?:sponsor\w*|visas?|permits?)\b`)
 	holdsPermit = regexp.MustCompile(`(?i)\b(?:have|hold|possess)\b[^?]{0,40}\b(?:permit|visa)\b|\bpermit to work\b`)
@@ -85,7 +88,7 @@ var (
 	joinedRight = regexp.MustCompile(`(?i)\band (?:(?:are|you|legally|currently) ){0,3}(?:authori[sz]ed|eligible|entitled|permitted|allowed)\b`)
 
 	orWord      = regexp.MustCompile(`(?i)\bor\b`)
-	citizenship = regexp.MustCompile(`(?i)\b(?:citizen|passport|residen|green card|US nationals?\b)`)
+	citizenship = regexp.MustCompile(`(?i)\b(?:citizen|passport|residen|green card|US nationals?\b|nationals? of\b)`)
 	workPapers  = regexp.MustCompile(`(?i)\b(?:authori[sz]|permit|visa|right to work)`)
 )
 
@@ -113,7 +116,7 @@ func readWorkAuthQuestion(label string) (ask workAuthAsk, sentence string) {
 	if ask == asksAuthorized {
 		known = known[:1]
 	}
-	if len(unknownWords(sentence, known...)) > 0 || ask != asksSponsorship && claimsCitizenship(sentence) {
+	if len(unknownWords(sentence, known...)) > 0 || ask != asksSponsorship && claimsCitizenship(sentence) || instructsVisaHolders(label) {
 		return asksSomethingElse, ""
 	}
 	switch {
@@ -131,7 +134,7 @@ func workAuthAskOf(sentence string) workAuthAsk {
 	}
 	if !withOrWithout.MatchString(sentence) {
 		if withoutSupport.MatchString(sentence) {
-			if needsSupport.MatchString(withoutSupport.ReplaceAllString(sentence, "?")) || !aboutWork.MatchString(sentence) || theirOwnTerms.MatchString(sentence) {
+			if needsSupport.MatchString(withoutSupport.ReplaceAllString(sentence, "?")) || !aboutWork.MatchString(sentence) || theirOwnTerms.MatchString(sentence) || deniesRight.MatchString(sentence) {
 				return asksSomethingElse
 			}
 			return asksUnsponsored
@@ -146,7 +149,7 @@ func workAuthAskOf(sentence string) workAuthAsk {
 			return asksSomethingElse
 		}
 	}
-	if !rightToWork.MatchString(sentence) || theirOwnTerms.MatchString(sentence) {
+	if !rightToWork.MatchString(sentence) || theirOwnTerms.MatchString(sentence) || deniesRight.MatchString(sentence) {
 		return asksSomethingElse
 	}
 	if at := joinedRight.FindStringIndex(sentence); at != nil && !statesRight.MatchString(sentence[:at[0]]) {
@@ -162,6 +165,13 @@ func claimsCitizenship(sentence string) bool {
 	return citizenship.MatchString(sentence) && !slices.ContainsFunc(orWord.Split(sentence, -1), func(alternative string) bool {
 		return workPapers.MatchString(alternative) && !citizenship.MatchString(alternative)
 	})
+}
+
+// instructsVisaHolders reports whether the form says after its question how to answer on a visa
+// ("Answer Yes if you hold an EAD"). Whether the candidate is on one is not among their facts.
+func instructsVisaHolders(label string) bool {
+	_, after, _ := strings.Cut(label, "?")
+	return howToAnswer.MatchString(after) && onVisa.MatchString(after)
 }
 
 // plainText folds what does not change the question: spaces, dots inside a sentence, examples.
@@ -185,22 +195,26 @@ func askingSentence(label string) (string, bool) {
 		if sentenceEnd.MatchString(text) {
 			return "", false
 		}
-		return fromLastStart(text), true
+		return fromStart(text)
 	case 1:
 		sentence := questions[0][1]
 		if ends := sentenceEnd.FindAllStringIndex(sentence, -1); ends != nil {
 			sentence = strings.TrimLeftFunc(sentence[ends[len(ends)-1][0]+1:], unicode.IsSpace)
 		}
-		return fromLastStart(sentence) + questions[0][2], true
+		sentence, ok := fromStart(sentence)
+		return sentence + questions[0][2], ok
 	}
 	return "", false
 }
 
-// fromLastStart cuts what stands before the last question of a sentence that a list marker, a
-// bracket or a missing dot runs together with it.
-func fromLastStart(sentence string) string {
-	if starts := questionStart.FindAllStringIndex(sentence, -1); starts != nil {
-		return sentence[starts[len(starts)-1][0]:]
+// fromStart cuts what a list marker, a bracket or a missing dot runs together with the question of a
+// sentence. A sentence where two questions start has no such part.
+func fromStart(sentence string) (string, bool) {
+	switch starts := questionStart.FindAllStringIndex(sentence, -1); len(starts) {
+	case 0:
+		return sentence, true
+	case 1:
+		return sentence[starts[0][0]:], true
 	}
-	return sentence
+	return "", false
 }

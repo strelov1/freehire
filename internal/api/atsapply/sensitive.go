@@ -24,7 +24,7 @@ var sensitiveTerms = []string{
 	// Citizenship and immigration standing: "Yes, I am a US citizen" from anybody else is a false claim
 	// that can cost them a visa. The bank still recalls what the candidate answered themselves.
 	"citizen", "green card", "permanent residen", "protected individual", "residence permit",
-	"work pass", "work status", "work legally", "able to work in the u",
+	"immigration status", "work pass", "work status", "work legally", "able to work in the u",
 	"optional practical training", "h-1b", "h1b", "h1-b",
 
 	// The same categories in other languages the catalogue's forms use; the English stems
