@@ -13,10 +13,13 @@ RETURNING *;
 -- name: GetReport :one
 -- Load a single report by id for the review path, with the reporter's email and the
 -- reported job's slug and title — the decision notice needs them, and joining here spares
--- the decision path a second round trip. The resolve/dismiss flow guards the status in the
+-- the decision path a second round trip. The slug is empty for a job removed for good, which
+-- has no page to link to. The resolve/dismiss flow guards the status in the
 -- service; the Mark* queries are additionally scoped to status='pending' as defense-in-depth
 -- against a concurrent second decision.
-SELECT r.*, u.email AS reporter_email, j.public_slug AS job_slug, j.title AS job_title
+SELECT r.*, u.email AS reporter_email,
+       (CASE WHEN j.closed_reason = 'employer_deleted' THEN '' ELSE j.public_slug END)::text AS job_slug,
+       j.title AS job_title
 FROM job_reports r
 JOIN users u ON u.id = r.reported_by
 JOIN jobs j ON j.id = r.job_id
@@ -24,10 +27,13 @@ WHERE r.id = $1;
 
 -- name: ListPendingReports :many
 -- The moderator review queue: pending reports, newest first, with the reporter's email
--- and the reported job's slug and title so the moderator can judge it and link to it.
+-- and the reported job's slug (as in GetReport) and title so the moderator can judge it and
+-- link to it.
 -- Capped at 500 as a runaway-growth guard — far above any plausible backlog; a queue
 -- that deep needs bulk triage, not a longer page.
-SELECT r.*, u.email AS reporter_email, j.public_slug AS job_slug, j.title AS job_title
+SELECT r.*, u.email AS reporter_email,
+       (CASE WHEN j.closed_reason = 'employer_deleted' THEN '' ELSE j.public_slug END)::text AS job_slug,
+       j.title AS job_title
 FROM job_reports r
 JOIN users u ON u.id = r.reported_by
 JOIN jobs j ON j.id = r.job_id
@@ -40,7 +46,7 @@ LIMIT 500;
 -- shares review_reason with dismiss: both answer "why the moderator decided this", and both
 -- are quoted back to the reporter in the decision notice. Scoped to status='pending' so a
 -- concurrent second decision affects no row (the service maps 0 rows to ErrAlreadyDecided).
--- The optional job close is a separate write (CloseJobByID).
+-- Taking the job down is a separate write (CloseJobByID, or RemoveJob for a scam).
 UPDATE job_reports
 SET status        = 'resolved',
     reviewed_by   = sqlc.arg(reviewed_by)::bigint,
