@@ -66,11 +66,29 @@ the saved value is whatever the user submits.
 - **THEN** the base country control is pre-filled with the derived country, and saving
   without further edits stores it as their stated base
 
+#### Scenario: A CV that names several countries offers no base
+
+- **WHEN** a signed-in user with no saved base, whose CV derives two countries and one city,
+  opens the profile editor
+- **THEN** the control is empty, and no base is saved with their other answers
+
 #### Scenario: A stated base is not overwritten by the derivation
 
-- **WHEN** a signed-in user who has already saved a base country opens the profile editor
-  and their CV derives a different country
-- **THEN** the control shows their saved country, not the derived one, and no derived city
+- **WHEN** a signed-in user who has already saved a base, if only its country or its city, opens
+  the profile editor and their CV derives a different place
+- **THEN** the control shows what they saved and nothing of the derived place
+
+#### Scenario: A place the editor has not shown is not saved
+
+- **WHEN** a CV that names Germany is read after a signed-in user opened the editor, and they then
+  accept remote work there
+- **THEN** no base is saved with it, and the control then offers Germany
+
+#### Scenario: A place taken out stays out while the editor is open
+
+- **WHEN** a signed-in user whose CV names Germany takes the place out of the control, and then
+  changes another answer without leaving the editor
+- **THEN** the control stays empty, and no base is saved
 
 ### Requirement: The profile asks where the user would take work whatever they accept
 
@@ -93,6 +111,18 @@ never asked.
 
 - **WHEN** a user with a base in Portugal who accepts only on-site work drops it
 - **THEN** the reach is saved as Portugal, not as empty
+
+#### Scenario: The last work modes are dropped in two tabs
+
+- **WHEN** a user with a base in Portugal who accepts on-site and hybrid work drops one of them in
+  one tab, and the other in a tab opened before that
+- **THEN** the reach is saved as Portugal
+
+#### Scenario: Remote work accepted in another tab keeps its own reach
+
+- **WHEN** a user accepts remote work from anywhere in one tab, and then drops on-site work in a tab
+  opened before that, where it was the only work mode
+- **THEN** remote work is still accepted from anywhere
 
 #### Scenario: Anywhere stays anywhere
 

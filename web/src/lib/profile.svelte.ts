@@ -16,6 +16,7 @@ import { withExcluded, withoutExcluded } from '#lib/profileExclusions.js';
 import { capSpecializations } from '#lib/profileLimits.js';
 import { serialQueue } from '#lib/serialQueue.js';
 import { UserResource } from '#lib/userResource.svelte.js';
+import { withValue } from '#lib/values.js';
 import type { LocationPreferences, ResumeProfile, UserProfile } from '#lib/types.js';
 
 /** What PUT /me/profile writes. The companies to avoid and the titles have their own endpoints. */
@@ -40,19 +41,12 @@ const EMPTY: ProfileFields = {
   job_languages: [],
 };
 
-/** `list` with `value` added at the end or taken out; unchanged when it is that way already. */
-function withValue(list: string[], value: string, on: boolean): string[] {
-  if (list.includes(value) === on) return list;
-  return on ? [...list, value] : list.filter((v) => v !== value);
-}
-
 class ProfileStore extends UserResource<UserProfile | null> {
   // Reassigned (never mutated in place) on every change, so $state.raw is enough and
   // readers ($derived in the view) re-run on each new value. The base's `loaded` is
   // reactive too, so the filter modal can wait for the load to settle before showing
   // its "Apply my profile" action.
   #profile = $state.raw<UserProfile | null>(null);
-  #reads = $state(0);
 
   // Writes go one at a time: two made a moment apart would otherwise read the same row, and
   // the second would drop what the first added.
@@ -94,20 +88,12 @@ class ProfileStore extends UserResource<UserProfile | null> {
     return this.#profile;
   }
 
-  /** Counts the profile reads from the server (the first load and every refresh), but not
-   *  this tab's own writes. A form that seeds its edit state once keys on this to reseed
-   *  when the profile changed elsewhere, without remounting under its own autosave. */
-  get reads(): number {
-    return this.#reads;
-  }
-
   protected load(): Promise<UserProfile | null> {
     return api.getProfile();
   }
 
   protected apply(row: UserProfile | null) {
     this.#profile = row;
-    this.#reads++;
   }
 
   protected clearState() {
@@ -284,9 +270,10 @@ class ProfileStore extends UserResource<UserProfile | null> {
     return this.#edit((p) => ({ job_languages: withValue(p.job_languages ?? [], code, on) }));
   }
 
-  /** Replace the location-preferences block — what the Location view writes on every change. */
-  updateLocation(location: LocationPreferences | null): Promise<UserProfile> {
-    return this.#edit(() => ({ location_preferences: location }));
+  /** Save what `edit` makes of the location preferences — what the Location view writes on
+   *  every change. */
+  updateLocation(edit: (stored: LocationPreferences | null) => LocationPreferences | null): Promise<UserProfile> {
+    return this.#edit((p) => ({ location_preferences: edit(p.location_preferences) }));
   }
 
   /** See uploadCvIntoProfile. */

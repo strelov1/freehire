@@ -1,10 +1,13 @@
-import type { LocationPreferences } from './types';
+import type { DerivedLocation, LocationPreferences } from './types';
+import { withValue } from './values';
 
-/** The flat form fields the profile editor holds while the user edits the location block. */
+/** The answers of the location block, flat, as the profile editor works with them. */
 export interface LocationFields {
   workModes: string[];
   remoteRegions: string[];
   remoteCountries: string[];
+  /** Whether the reach was asked at all. If it was, an empty one is an answer too: "anywhere". */
+  reachAsked: boolean;
   baseCountry: string;
   baseCity: string;
   relocOpen: boolean;
@@ -12,6 +15,24 @@ export interface LocationFields {
   relocCountries: string[];
   relocCities: string[];
 }
+
+const NOTHING_SEEN: LocationFields = {
+  workModes: [],
+  remoteRegions: [],
+  remoteCountries: [],
+  reachAsked: false,
+  baseCountry: '',
+  baseCity: '',
+  relocOpen: false,
+  relocRegions: [],
+  relocCountries: [],
+  relocCities: [],
+};
+
+/** One answer given in the form, as a change to make to the answers saved by then: another tab
+ *  may have changed them since the form was filled. Made twice, it must change nothing more,
+ *  because a save that failed may have been stored all the same. */
+export type LocationEdit = (saved: LocationFields) => LocationFields;
 
 /** Whether these work formats ask how far work may be. No format picked means any format, so
  *  it is asked then too: the reach alone bounds the search, which is how onboarding saves
@@ -57,4 +78,52 @@ export function buildLocationPreferences(f: LocationFields): LocationPreferences
         ? { open: true, regions: f.relocRegions, countries: f.relocCountries, cities: f.relocCities }
         : { open: false },
   };
+}
+
+/** The answers of a saved block, the reverse of buildLocationPreferences. A block keeps no answer
+ *  to a question that its formats hide, so that one comes from `seen`: the answers as they were
+ *  known here before. The block is stored whole as JSONB and echoed back verbatim (see
+ *  internal/userprofile/location.go), so one written before a sub-object existed in the schema
+ *  can still lack it entirely. */
+export function locationFields(block: LocationPreferences | null, seen = NOTHING_SEEN): LocationFields {
+  const workModes = block?.work_modes ?? [];
+  const { regions: remoteRegions = [], countries: remoteCountries = [] } = block?.remote ?? {};
+  const {
+    open: relocOpen = false,
+    regions: relocRegions = [],
+    countries: relocCountries = [],
+    cities: relocCities = [],
+  } = block?.relocation ?? {};
+  const hasReach = asksReach(workModes) || remoteRegions.length + remoteCountries.length > 0;
+  const hasTargets = relocOpen || relocRegions.length + relocCountries.length + relocCities.length > 0;
+  return {
+    ...seen,
+    workModes,
+    baseCountry: block?.base?.country ?? '',
+    baseCity: block?.base?.city ?? '',
+    ...(hasReach && { remoteRegions, remoteCountries, reachAsked: true }),
+    ...((asksRelocation(workModes) || relocOpen) && { relocOpen }),
+    ...(hasTargets && { relocRegions, relocCountries, relocCities }),
+  };
+}
+
+/** The base a CV was read to say. A CV that names several countries, or none, says no base:
+ *  that would be a guess. */
+export function derivedBase(derived: DerivedLocation | null): Pick<LocationFields, 'baseCountry' | 'baseCity'> {
+  const baseCountry = onlyOne(derived?.countries);
+  return { baseCountry, baseCity: baseCountry && onlyOne(derived?.cities) };
+}
+
+function onlyOne(list: string[] = []): string {
+  return (list.length === 1 && list[0]) || '';
+}
+
+/** `f` with one work format accepted or dropped. Physical work was bounded by home, and dropping
+ *  the last of it must not open the search to the whole world. So a reach that was never asked
+ *  starts at home then. */
+export function withWorkFormat(f: LocationFields, format: string, on: boolean): LocationFields {
+  const workModes = withValue(f.workModes, format, on);
+  const next = { ...f, workModes, reachAsked: f.reachAsked || asksReach(workModes) };
+  if (workModes.length > 0 || f.reachAsked || !f.baseCountry) return next;
+  return { ...next, remoteCountries: [f.baseCountry] };
 }

@@ -9,11 +9,16 @@ and the assistant write the same record.
 
 The same profile can be open in several tabs, and a CV upload or the assistant writes it too.
 The contact block, the CV summary, the education lists, the screening answers, the roles, levels
-and skills, the posting languages and the followed titles SHALL be saved as the person's own
-change to what the server holds at that moment. A field they did not touch SHALL keep its stored
-value, and so SHALL an entry of a list they neither added nor removed. An entry changed in two
-tabs SHALL stay in both versions, for the person to choose from. Undo and Retry SHALL follow the
-same rule.
+and skills, the posting languages, the followed titles and the place preferences SHALL be saved
+as the person's own change to what the server holds at that moment. A field they did not touch
+SHALL keep its stored value, and so SHALL an entry of a list they neither added nor removed. An
+entry changed in two tabs SHALL stay in both versions, for the person to choose from. Undo and
+Retry SHALL follow the same rule.
+
+A choice on the place card can hide a question, and the answer to it is then not stored. While
+the card is open it SHALL remember the last answer it knew, and a choice that asks the question
+again SHALL be saved with that answer. An answer given to a question that a choice made in
+another tab has hidden SHALL NOT be stored, and the card SHALL show that choice.
 
 When the stored record cannot be read, nothing SHALL be saved and the card SHALL say so.
 
@@ -43,6 +48,18 @@ gap.
 - **WHEN** a person adds a language in one tab, and then another in a tab opened before that
 - **THEN** the list holds both
 
+#### Scenario: A choice hides a question answered in another tab
+
+- **WHEN** a person accepts remote work from Portugal in one tab, and then on-site work alone in a
+  tab opened before that, where the card stops asking how far remote work may be
+- **THEN** both formats are accepted, and remote work is still bounded to Portugal
+
+#### Scenario: A choice asks a question that another tab has hidden
+
+- **WHEN** two tabs show a search bounded to Portugal with no work format picked, and a person
+  accepts on-site work in one of them, returns to the other and accepts remote work there
+- **THEN** both formats are accepted, and remote work is still bounded to Portugal
+
 ### Requirement: A failed save keeps what was typed
 
 While a change is not saved, the card SHALL go on showing it. Retry SHALL save that change, and
@@ -59,3 +76,26 @@ the next save, even if the failed one had been stored and only its answer was lo
 
 - **WHEN** a save fails after a person changed their name, and they type the old name again
 - **THEN** the old name is saved, and Retry no longer offers the new one
+
+### Requirement: An open tab follows what is saved elsewhere
+
+The profile section SHALL read the profile, the contacts and the screening answers again when it
+opens with copies held from before, and when the person returns to its tab. A card SHALL then
+show what is stored, except for a change of its own that is not saved yet, and for a place being
+typed while the stored one is still the same.
+
+#### Scenario: Coming back to a tab
+
+- **WHEN** a person changes a level and a phone number in another tab, and returns to one opened
+  before that
+- **THEN** it shows both without a reload
+
+#### Scenario: Coming back to a half-typed place
+
+- **WHEN** a person types part of a city, accepts remote work in another tab, and returns
+- **THEN** the card shows remote work as accepted, and the typed text is still in its field
+
+#### Scenario: Another place is saved while one is being typed
+
+- **WHEN** a person types a city in full, saves another place in another tab, and returns
+- **THEN** the field shows the place that was saved, and leaving it changes nothing

@@ -1,11 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { buildLocationPreferences, type LocationFields } from './profileLocation';
+import {
+  buildLocationPreferences,
+  derivedBase,
+  locationFields,
+  withWorkFormat,
+  type LocationFields,
+} from './profileLocation';
 
 function fields(over: Partial<LocationFields> = {}): LocationFields {
   return {
     workModes: [],
     remoteRegions: [],
     remoteCountries: [],
+    reachAsked: false,
     baseCountry: '',
     baseCity: '',
     relocOpen: false,
@@ -88,5 +95,97 @@ describe('buildLocationPreferences', () => {
     expect(loc?.remote).toEqual({ regions: ['latam'], countries: [] });
     expect(loc?.base).toEqual({ country: 'br', city: 'Florianópolis' });
     expect(loc?.relocation).toEqual({ open: true, regions: [], countries: [], cities: ['Berlin'] });
+  });
+});
+
+describe('locationFields', () => {
+  const everything = fields({
+    workModes: ['remote', 'onsite'],
+    remoteRegions: ['latam'],
+    remoteCountries: ['pt'],
+    reachAsked: true,
+    baseCountry: 'br',
+    baseCity: 'Florianópolis',
+    relocOpen: true,
+    relocRegions: ['eu'],
+    relocCountries: ['de'],
+    relocCities: ['Berlin'],
+  });
+
+  it('reads back what the form saved', () => {
+    expect(locationFields(buildLocationPreferences(everything))).toEqual(everything);
+    expect(locationFields(null)).toEqual(fields({ reachAsked: true }));
+  });
+
+  it('reads a row whose empty parts were never stored', () => {
+    const row = { work_modes: ['onsite'] } as Parameters<typeof locationFields>[0];
+    expect(locationFields(row)).toEqual(fields({ workModes: ['onsite'] }));
+  });
+
+  it.each([
+    { hides: 'the reach', change: { workModes: ['onsite'] } },
+    { hides: 'relocation', change: { workModes: ['remote'] } },
+    { hides: 'where to move', change: { relocOpen: false } },
+  ])('takes an answer the block does not keep from those seen before: $hides', ({ change }) => {
+    const answers = { ...everything, ...change };
+    expect(locationFields(buildLocationPreferences(answers), everything)).toEqual(answers);
+  });
+
+  it('takes an answer the block does keep from the block, hidden or empty', () => {
+    const hidden = { work_modes: ['onsite'], remote: { countries: ['es'] }, base: {}, relocation: { open: false } };
+    expect(locationFields(hidden, everything)).toMatchObject({ remoteRegions: [], remoteCountries: ['es'] });
+    expect(locationFields(null, everything)).toMatchObject({ remoteRegions: [], remoteCountries: [] });
+
+    const move = { work_modes: ['remote'], remote: {}, base: {}, relocation: { open: true } };
+    expect(locationFields(move, { ...everything, relocOpen: false })).toEqual(
+      fields({ workModes: ['remote'], reachAsked: true, relocOpen: true }),
+    );
+  });
+});
+
+describe('derivedBase', () => {
+  const read = (countries: string[], cities: string[]) => derivedBase({ countries, regions: [], cities });
+
+  it('is the one country a CV names, with its one city', () => {
+    expect(read(['de'], ['Berlin'])).toEqual({ baseCountry: 'de', baseCity: 'Berlin' });
+    expect(read(['de'], ['Berlin', 'Bonn'])).toEqual({ baseCountry: 'de', baseCity: '' });
+  });
+
+  it('is empty when the CV names several countries, or none', () => {
+    const none = { baseCountry: '', baseCity: '' };
+    expect(read(['de', 'at'], ['Berlin'])).toEqual(none);
+    expect(read([], ['Berlin'])).toEqual(none);
+    expect(derivedBase(null)).toEqual(none);
+  });
+});
+
+describe('withWorkFormat', () => {
+  const onsite = fields({ workModes: ['onsite'], baseCountry: 'pt' });
+
+  it('starts the reach at home once physical work goes, unless the reach was asked before', () => {
+    expect(withWorkFormat(onsite, 'onsite', false)).toEqual({
+      ...onsite,
+      workModes: [],
+      remoteCountries: ['pt'],
+      reachAsked: true,
+    });
+    expect(withWorkFormat({ ...onsite, reachAsked: true }, 'onsite', false).remoteCountries).toEqual([]);
+  });
+
+  it('leaves the reach alone while a format stays, and when none was picked', () => {
+    const both = { ...onsite, workModes: ['onsite', 'hybrid'] };
+    expect(withWorkFormat(both, 'onsite', false)).toEqual({ ...both, workModes: ['hybrid'] });
+    const none = { ...onsite, workModes: [], reachAsked: true };
+    expect(withWorkFormat(none, 'onsite', false)).toEqual(none);
+  });
+
+  it('counts the reach as asked once remote work is accepted', () => {
+    const remote = withWorkFormat(onsite, 'remote', true);
+    expect(withWorkFormat(withWorkFormat(remote, 'remote', false), 'onsite', false).remoteCountries).toEqual([]);
+  });
+
+  it('changes nothing more when it is made twice', () => {
+    const once = withWorkFormat(onsite, 'onsite', false);
+    expect(withWorkFormat(once, 'onsite', false)).toEqual(once);
   });
 });

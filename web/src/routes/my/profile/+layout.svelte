@@ -75,16 +75,24 @@
 
   let status = $state<'loading' | 'error' | 'ready'>('loading');
 
+  // What the cards here show and edit. Another tab may have changed it since this one read it.
+  // The cards follow their stores, so a copy held from before is read again when the section
+  // opens and when the reader returns to this tab.
+  const ANSWERS = [profileStore, resumeStore, screeningStore];
+  function reread(stores = ANSWERS) {
+    for (const store of stores) void store.refresh();
+  }
+
   async function load() {
     status = 'loading';
+    const held = ANSWERS.filter((store) => store.loaded);
     void screeningStore.ensureLoaded();
     void experienceBankStore.ensureLoaded();
     try {
       // The résumé is part of the gate, not a side load: the contact editors (CV summary,
-      // contacts, education) each PUT the WHOLE block built from its copy, so one opened
-      // before that copy arrives would save a partial block over the stored one and wipe
-      // every field it did not carry. ensureLoaded swallows a failure, so `loaded` is
-      // what says whether it arrived.
+      // contacts, education) fill their boxes from it, so one opened without it would show
+      // saved answers as missing. ensureLoaded swallows a failure, so `loaded` is what says
+      // whether it arrived.
       await Promise.all([profileStore.ensureLoaded(), resumeStore.ensureLoaded()]);
       if (!profileStore.loaded || !resumeStore.loaded) {
         status = 'error';
@@ -94,9 +102,14 @@
         await profileStore.createIfMissing();
       }
       status = 'ready';
+      reread(held);
     } catch {
       status = 'error';
     }
+  }
+
+  function onVisibilityChange() {
+    if (document.visibilityState === 'visible' && status === 'ready') reread();
   }
 
   // (Re)load once the session resolves — and only then. `load` reads every store's
@@ -166,6 +179,8 @@
 <svelte:head>
   <title>Profile — freehire</title>
 </svelte:head>
+
+<svelte:document onvisibilitychange={onVisibilityChange} />
 
 <!-- The account shell (my/+layout) owns the container, auth gate, and noindex. The
      heading sits above the gate so the section is titled while it is still loading and

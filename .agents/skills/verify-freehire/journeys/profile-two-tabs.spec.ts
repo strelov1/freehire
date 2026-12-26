@@ -1,5 +1,5 @@
 // Journey: the profile is open in two tabs. What the newer tab saves survives the next save of
-// the older one, a retried save too.
+// the older one, a retried save too, and shows in it when the person comes back.
 import { expect as baseExpect, type Page, test } from '@playwright/test';
 
 // The dev server compiles a route on its first visit (5-15s): wait longer than the 5s default.
@@ -81,10 +81,11 @@ test('an older tab keeps the screening answers a newer one gave', async ({ page,
   await newer.screenshot({ path: shot('3-screening') });
 });
 
-test('an older tab keeps the levels a newer one gave', async ({ page, context }) => {
+test('an older tab keeps the levels and the place answers a newer one gave', async ({ page, context }) => {
   test.setTimeout(120_000);
   await signUp(page);
   const button = (tab: Page, name: string) => tab.getByRole('button', { name, exact: true });
+  const place = (tab: Page) => tab.locator('#account-location');
   const row = () => saved(page, 'profile');
 
   const older = await open(page, '/my/profile');
@@ -93,6 +94,79 @@ test('an older tab keeps the levels a newer one gave', async ({ page, context })
   await expect.poll(row).toMatchObject({ seniorities: ['senior'] });
   await button(older, 'Lead').click();
   await expect.poll(row).toMatchObject({ seniorities: ['senior', 'lead'] });
-  await expect(button(older, 'Senior')).toHaveAttribute('aria-pressed', 'true');
-  await older.screenshot({ path: shot('4-levels') });
+
+  // On-site work alone hides how far remote work may be, and must not erase it.
+  await button(newer, 'Remote').click();
+  await button(newer, 'Europe').click();
+  await expect.poll(async () => (await row()).location_preferences?.remote?.regions).toEqual(['eu']);
+  await button(older, 'On-site').click();
+  await expect
+    .poll(async () => (await row()).location_preferences)
+    .toMatchObject({ work_modes: ['remote', 'onsite'], remote: { regions: ['eu'] } });
+  await expect(button(older, 'Europe')).toHaveAttribute('aria-pressed', 'true');
+  await place(older).screenshot({ path: shot('4-place') });
+
+  // A place save that fails, and its Retry.
+  await older.route('**/api/v1/me/profile', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: {} }) : route.continue(),
+  );
+  await button(older, 'Hybrid').click();
+  const retry = place(older).getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  await button(newer, 'Africa').click();
+  await expect.poll(async () => (await row()).location_preferences?.remote?.regions).toEqual(['eu', 'africa']);
+  await older.unroute('**/api/v1/me/profile');
+  await retry.click();
+  await expect
+    .poll(async () => (await row()).location_preferences)
+    .toMatchObject({ work_modes: ['remote', 'onsite', 'hybrid'], remote: { regions: ['eu', 'africa'] } });
+  await expect(button(older, 'Africa')).toHaveAttribute('aria-pressed', 'true');
+
+  // Coming back to a tab with half a place typed in it.
+  const base = place(older).getByRole('combobox').first();
+  await base.fill('Lis');
+  await button(newer, 'Senior').click();
+  await expect.poll(row).toMatchObject({ seniorities: ['lead'] });
+  await button(newer, 'Remote').click();
+  await expect.poll(async () => (await row()).location_preferences?.work_modes).toEqual(['onsite', 'hybrid']);
+  await older.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(button(older, 'Senior')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(older, 'Remote')).toHaveAttribute('aria-pressed', 'false');
+  await expect(base).toHaveValue('Lis');
+  await older.screenshot({ path: shot('5-back') });
+
+  // Coming back to a whole place typed there, after another one was saved.
+  await base.fill('Madrid, Spain');
+  await expect(place(older).getByRole('option', { name: 'Madrid, Spain' })).toBeVisible();
+  await place(newer).getByRole('combobox').first().fill('Germany');
+  await place(newer).getByRole('option', { name: 'Germany', exact: true }).click();
+  await expect.poll(async () => (await row()).location_preferences?.base).toEqual({ country: 'de' });
+  await older.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(base).toHaveValue('Germany');
+  await expect(place(older).getByRole('listbox')).toHaveCount(0);
+
+  // Opened anew, neither tab knows how far remote work may be. The last two formats go, one in
+  // each tab, and the search stays at home.
+  await open(older, '/my/profile');
+  await open(newer, '/my/profile');
+  await button(newer, 'On-site').click();
+  await expect.poll(async () => (await row()).location_preferences?.work_modes).toEqual(['hybrid']);
+  await button(older, 'Hybrid').click();
+  await expect.poll(async () => (await row()).location_preferences?.remote?.countries).toEqual(['de']);
+  expect((await row()).location_preferences.work_modes).toBeUndefined();
+
+  // Both tabs show that search. On-site work hides it in one, and the server forgets it. The other
+  // one still knows it when the person comes back and accepts remote work there.
+  await newer.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(button(newer, 'Germany')).toHaveAttribute('aria-pressed', 'true');
+  await button(newer, 'On-site').click();
+  await expect.poll(async () => (await row()).location_preferences?.work_modes).toEqual(['onsite']);
+  expect((await row()).location_preferences.remote.countries).toBeUndefined();
+  await older.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(button(older, 'On-site')).toHaveAttribute('aria-pressed', 'true');
+  await button(older, 'Remote').click();
+  await expect
+    .poll(async () => (await row()).location_preferences)
+    .toMatchObject({ work_modes: ['onsite', 'remote'], remote: { countries: ['de'] } });
+  await place(older).screenshot({ path: shot('6-home') });
 });
