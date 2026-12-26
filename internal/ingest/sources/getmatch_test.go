@@ -162,10 +162,7 @@ func TestGetmatchDescriptionFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// Empty detail description → fall back to the list offer_description.
 	if !strings.Contains(byID["10"].Description, "summary ten") {
 		t.Errorf("id 10 description = %q, want fallback to offer_description", byID["10"].Description)

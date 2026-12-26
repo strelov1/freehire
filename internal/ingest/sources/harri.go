@@ -60,19 +60,12 @@ import (
 //   - This is an hourly frontline segment (cooks, servers, store managers); its technical yield
 //     is expected to be near zero, like Workstream's.
 type harri struct {
-	http harriHTTP
-}
-
-// harriHTTP is the transport the adapter needs: the slug lookup and posting detail are GETs, the
-// search is a POST.
-type harriHTTP interface {
-	JSONGetter
-	JSONPoster
+	http JSONGetPoster
 }
 
 // NewHarri builds the Harri adapter over the given HTTP client (the paced one in production —
 // see pacedHarri).
-func NewHarri(c harriHTTP) Source { return harri{http: c} }
+func NewHarri(c JSONGetPoster) Source { return harri{http: c} }
 
 func (harri) Provider() string { return "harri" }
 
@@ -99,7 +92,7 @@ const (
 // rateLimitedHarri gates both of the adapter's request kinds through one limiter, so the search
 // walk and the detail fan-out share a single budget.
 type rateLimitedHarri struct {
-	inner   harriHTTP
+	inner   JSONGetPoster
 	limiter waiter
 }
 
@@ -118,7 +111,7 @@ func (p rateLimitedHarri) PostJSON(ctx context.Context, url string, body, v any)
 }
 
 // pacedHarri wraps a client with a fresh limiter shared across one registry build.
-func pacedHarri(c harriHTTP) harriHTTP {
+func pacedHarri(c JSONGetPoster) JSONGetPoster {
 	return rateLimitedHarri{inner: c, limiter: rate.NewLimiter(rate.Every(harriRequestInterval), harriRequestBurst)}
 }
 
