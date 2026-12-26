@@ -1,4 +1,5 @@
 import { api } from '#lib/api.js';
+import { sessionStore } from '#lib/browserStorage.js';
 
 const verifierKey = 'freehire.reauth.verifier';
 const returnKey = 'freehire.reauth.return';
@@ -11,21 +12,16 @@ const purposeKey = 'freehire.reauth.purpose';
 
 export type ReauthReturnPath = '/my/integrations/api-keys' | '/my/api/keys' | '/my/account';
 
-// This module used to be reachable only from a click handler, so it could touch
-// `sessionStorage` bare. `recentAuthExpiry()` broke that: it is read at component INIT,
-// which runs during SSR, where there is no browser storage at all — and the jsdom test
-// project always provides one, so nothing in a component test could ever have caught it.
-//
-// Reading is also not safe in a browser: Safari with site data blocked THROWS on access
-// rather than answering null, which is why `typeof` alone is not the guard. Same shape as
-// cvRefreshOffer.ts.
+// `recentAuthExpiry()` is read at component INIT, which runs during SSR, where there is no
+// browser storage at all — and the jsdom test project always provides one, so nothing in a
+// component test could ever catch a read that forgets it.
 //
 // Every read degrades to "nothing carried, no proof held" — the correct reading on a
 // server and in a locked-down browser alike. Writes deliberately do NOT degrade: see
 // `beginProviderReauthentication`.
 function readSession(key: string): string | null {
   try {
-    return typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(key);
+    return sessionStore()?.getItem(key) ?? null;
   } catch {
     return null;
   }
@@ -33,7 +29,7 @@ function readSession(key: string): string | null {
 
 function forgetSession(key: string): void {
   try {
-    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(key);
+    sessionStore()?.removeItem(key);
   } catch {
     // Nothing to do: the value is unreachable, which is the state we wanted anyway.
   }
@@ -81,7 +77,7 @@ export function rememberRecentAuthExpiry(answer: string): Date | null {
   // Best effort: the proof cookie is already set, so a storage that refuses the write must
   // not turn a confirmed identity into a failure.
   try {
-    sessionStorage.setItem(expiryKey, String(at));
+    sessionStore()?.setItem(expiryKey, String(at));
   } catch {
     // Private mode or quota: the hint just will not survive a reload.
   }
@@ -191,15 +187,17 @@ export async function startProviderTrip(
   // the return leg can never complete, so swallowing a storage failure here would spend a
   // full-page navigation to arrive at "attempt expired" — failing before the trip says
   // the same thing and costs the member nothing.
-  sessionStorage.setItem(verifierKey, verifier);
-  sessionStorage.setItem(returnKey, returnTo);
+  const store = sessionStore();
+  if (!store) throw new Error('browser storage is blocked');
+  store.setItem(verifierKey, verifier);
+  store.setItem(returnKey, returnTo);
   // Written or cleared, never left alone: a draft from an abandoned earlier trip would
   // otherwise ride along with this one and reopen a surface nobody asked for.
-  if (draft) sessionStorage.setItem(draftKey, JSON.stringify(draft));
+  if (draft) store.setItem(draftKey, JSON.stringify(draft));
   else forgetSession(draftKey);
   // Same rule as the draft: a marker left by an abandoned link trip must not turn a later
   // re-authentication into a link exchange.
-  if (purpose === 'link') sessionStorage.setItem(purposeKey, purpose);
+  if (purpose === 'link') store.setItem(purposeKey, purpose);
   else forgetSession(purposeKey);
   const query = new URLSearchParams({
     platform: 'web',
@@ -223,7 +221,7 @@ export async function completeProviderReauthentication(code: string): Promise<Re
     // only in a comment. An unparseable answer records nothing, which reads downstream as
     // "no proof held".
     const expiresAt = Date.parse(await api.exchangeOAuthReauthentication(code, verifier));
-    if (Number.isFinite(expiresAt)) sessionStorage.setItem(expiryKey, String(expiresAt));
+    if (Number.isFinite(expiresAt)) sessionStore()?.setItem(expiryKey, String(expiresAt));
   } catch (e) {
     // A trip that does not end in a proof leaves nothing behind. The draft only means
     // anything to the surface that is about to be resumed, and there will be no resuming —

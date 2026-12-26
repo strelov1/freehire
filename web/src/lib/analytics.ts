@@ -14,6 +14,7 @@
 // as easymde elsewhere.
 import type { PostHog } from 'posthog-js';
 import { reportSignupAttribution } from './attribution';
+import { localStore } from './browserStorage';
 import { isBuddiesSpace } from './shellLayout.js';
 
 export interface AnalyticsConfig {
@@ -358,8 +359,8 @@ export function claimSignupOnce(userId: number, store: SignupStore): boolean {
  *  that account twice: it arrives here fresh too, just with `has_password` set. */
 export function trackSignupIfNew(user: { id: number; created_at: string | null; has_password: boolean }): void {
   if (!isFreshAccount(user.created_at, Date.now(), SIGNUP_WINDOW_MS)) return;
-  if (typeof localStorage === 'undefined') return;
-  if (!claimSignupOnce(user.id, localStorage)) return;
+  const store = localStore();
+  if (!store || !claimSignupOnce(user.id, store)) return;
   const method = user.has_password ? 'password' : 'oauth';
   // PostHog hears of it now. GA4 is told by the server, which also records where the
   // account came from; only if the server could not (no secret configured, the call

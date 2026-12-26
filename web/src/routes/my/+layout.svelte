@@ -1,13 +1,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
-  import { browser } from '$app/env';
   import { page } from '$app/state';
   import { PanelLeftClose, PanelLeft, ChevronDown, LifeBuoy } from '@lucide/svelte';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { messages, navLabel } from '#lib/i18n/shell.js';
   import { t } from '#lib/i18n/t.js';
   import { cn } from '#lib/ui/index.js';
+  import { localStore } from '#lib/browserStorage.js';
   import { accountNav, activeSection } from '#lib/accountNav.js';
   import { accountNavIcons } from '#lib/accountNavIcons.js';
   import AccountNavDrawer from '#lib/components/AccountNavDrawer.svelte';
@@ -30,13 +30,17 @@
   // Collapsible sidebar (lg+), persisted so it stays across navigations/sessions.
   let collapsed = $state(false);
   onMount(() => {
-    collapsed = localStorage.getItem('hire.myNavCollapsed') === '1';
+    collapsed = localStore()?.getItem('hire.myNavCollapsed') === '1';
   });
   function toggleNav() {
     collapsed = !collapsed;
     // An explicit choice outranks the dock's auto-collapse below, and survives it.
     restoreNavTo = null;
-    if (browser) localStorage.setItem('hire.myNavCollapsed', collapsed ? '1' : '0');
+    try {
+      localStore()?.setItem('hire.myNavCollapsed', collapsed ? '1' : '0');
+    } catch {
+      // A full quota: the choice lasts for this visit only.
+    }
   }
 
   // A docked assistant takes 360px off the right of the page. Collapsing the nav for its

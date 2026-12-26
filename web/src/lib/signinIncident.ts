@@ -1,5 +1,7 @@
 // A correlation ID belongs to one recent incident in one tab. Session storage carries
 // it through a same-tab OAuth redirect without using an account or analytics identifier.
+import { sessionStore } from './browserStorage';
+
 const key = 'freehire:signin-incident';
 const ttl = 30 * 60_000;
 const incidentID = /^[0-9a-f]{8}[-][0-9a-f]{4}[-]4[0-9a-f]{3}[-][89ab][0-9a-f]{3}[-][0-9a-f]{12}$/;
@@ -17,7 +19,8 @@ function read(storage: Storage, now: number): string | undefined {
 export function markSigninIncident(): string | undefined {
   try {
     const now = Date.now();
-    const storage = window.sessionStorage;
+    const storage = sessionStore();
+    if (!storage) return undefined;
     const existing = read(storage, now);
     if (existing) return existing;
 
@@ -32,7 +35,8 @@ export function markSigninIncident(): string | undefined {
 
 export function takeSigninIncident(): string | undefined {
   try {
-    const storage = window.sessionStorage;
+    const storage = sessionStore();
+    if (!storage) return undefined;
     const id = read(storage, Date.now());
     if (id) storage.removeItem(key);
     return id;
