@@ -545,6 +545,11 @@ var displayNames = map[string]string{
 	"infrastructure-as-code": "Infrastructure as Code",
 	"pre-sales":              "Pre-sales",
 	"proof-of-concept":       "Proof of Concept",
+
+	// Finance.
+	"iso-20022": "ISO 20022", "ifrs": "IFRS", "gaap": "GAAP", "sox": "SOX",
+	"fp-and-a": "FP&A", "p-and-l-management": "P&L Management",
+	"mergers-and-acquisitions": "Mergers & Acquisitions (M&A)",
 }
 
 // Label is how a canonical skill slug is written for a reader: the curated name when

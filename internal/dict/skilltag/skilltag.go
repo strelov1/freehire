@@ -356,6 +356,10 @@ var phraseGates = map[string]phraseGate{
 	// Also a fire drill and a warehouse exercise: "incident response" is the technical
 	// discipline only beside a security context.
 	"incident-response": {requiresContext: incidentResponseContextRE.MatchString},
+	// Fixed company phrases, each erased before its canonical is read (finance.go).
+	"fraud-prevention": {excludes: fraudNoticeRE},
+	"capital-markets":  {excludes: capitalMarketsMottoRE},
+	"underwriting":     {excludes: drivingRecordRE},
 }
 
 // Separators are any run of space, hyphen or underscore: markup and line breaks reach this
@@ -402,6 +406,12 @@ func Parse(text string, opts ...Option) []string {
 		}
 	}
 	matchAcronyms(cased, sharedAcronyms, strong, standalone)
+	// The interbank network SWIFT is hidden from the word pass, which knows only the programming
+	// language of that name.
+	wordCased, network := maskInterbankSwift(cased)
+	if network {
+		addCanonical("payment-systems", strong, standalone)
+	}
 	if o.resumeAcronyms {
 		matchAcronyms(cased, resumeAcronyms, strong, standalone)
 	}
@@ -443,13 +453,17 @@ func Parse(text string, opts ...Option) []string {
 	// Whether a proper-noun word is written only in lowercase, decided once per word
 	// however often it recurs.
 	lowercaseOnly := map[string]bool{}
-	for _, tok := range wordTokens(norm) {
+	wordNorm := norm
+	if network {
+		wordNorm = normalize(maskIndustrialAPI(wordCased))
+	}
+	for _, tok := range wordTokens(wordNorm) {
 		if c, ok := wordAliases[tok]; ok {
 			if ambiguousWords[tok] {
 				if properNounWords[tok] && !o.skillList {
 					lower, seen := lowercaseOnly[tok]
 					if !seen {
-						lower = !writtenCapitalized(cased, tok)
+						lower = !writtenCapitalized(wordCased, tok)
 						lowercaseOnly[tok] = lower
 					}
 					if lower {

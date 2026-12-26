@@ -1,0 +1,152 @@
+package skilltag
+
+import (
+	"slices"
+	"testing"
+)
+
+// Every canonical of the finance vocabulary, in the words live postings use.
+func TestParse_FinanceCraft(t *testing.T) {
+	cases := []struct{ text, want string }{
+		{"10 years in retail banking.", "retail-banking"},
+		{"Our Commercial Banking team serves mid-size firms.", "corporate-banking"},
+		{"Private banking clients in Geneva.", "private-banking"},
+		{"Two years in investment banking.", "investment-banking"},
+		{"Grow the use of mobile banking and self-service.", "digital-banking"},
+		{"Launch open banking APIs.", "open-banking"},
+		{"Migrate the core-banking platform.", "core-banking"},
+		{"Structure Sharia-compliant products.", "islamic-finance"},
+		{"Sell transaction banking to corporates.", "corporate-banking"},
+		{"Manage correspondent banking relationships.", "payment-systems"},
+		{"Issue letters of credit and guarantees.", "trade-finance"},
+		{"Own corporate treasury for the group.", "treasury-management"},
+		{"Integrate payment gateways and payment rails.", "payment-systems"},
+		{"Know the rules of the card schemes.", "card-payments"},
+		{"Lead card issuing and acquiring.", "card-payments"},
+		{"Merchant acquiring in five countries.", "card-payments"},
+		{"Apple Pay and other digital wallets.", "payment-systems"},
+		{"Roll out real-time payments.", "payment-systems"},
+		{"Cross-border payments and remittances.", "payment-systems"},
+		{"Migrate messages to ISO 20022.", "iso-20022"},
+		{"Handle chargebacks and disputes.", "card-payments"},
+		{"Enterprise risk management framework.", "risk-management"},
+		{"Set limits for credit risk.", "credit-risk"},
+		{"Market risk reporting (VaR).", "risk-management"},
+		{"Asset-liability management for the bank.", "risk-management"},
+		{"Operational risk events and controls.", "risk-management"},
+		{"Credit appraisal of SME borrowers.", "credit-risk"},
+		{"Build credit scorecards.", "credit-risk"},
+		{"Commercial underwriting authority.", "underwriting"},
+		{"Loan processing from application to closing.", "lending"},
+		{"Loan servicing and escrow.", "lending"},
+		{"Residential mortgage lending.", "mortgage-lending"},
+		{"SME lending and working capital.", "lending"},
+		{"Consumer lending products.", "lending"},
+		{"Fraud detection and prevention in payments.", "fraud-prevention"},
+		{"Review transaction monitoring alerts.", "aml"},
+		{"Sanctions screening against OFAC lists.", "aml"},
+		{"Prevent financial crime.", "aml"},
+		{"Perform enhanced due diligence on clients.", "kyc"},
+		{"Regulatory reporting to the ECB.", "regulatory-reporting"},
+		{"Accounts under IFRS 9.", "ifrs"},
+		{"Accounts under US GAAP.", "gaap"},
+		{"Test SOX controls each quarter.", "sox"},
+		{"Audits under SOX.", "sox"},
+		{"Wealth management for families.", "wealth-management"},
+		{"Institutional investment management.", "investment-management"},
+		{"Portfolio management of 40 loans.", "portfolio-management"},
+		{"Strategic asset allocation.", "investment-management"},
+		{"Publish investment research.", "investment-analysis"},
+		{"Fund administration for private funds.", "fund-accounting"},
+		{"Equity research on banks.", "investment-analysis"},
+		{"Trade fixed income products.", "fixed-income"},
+		{"Price OTC derivatives.", "derivatives"},
+		{"Foreign exchange and money markets.", "foreign-exchange"},
+		{"Capital markets transactions.", "capital-markets"},
+		{"Corporate finance advisory.", "corporate-finance"},
+		{"Structured finance and securitisation.", "corporate-finance"},
+		{"Leveraged finance deals.", "corporate-finance"},
+		{"Project finance for power plants.", "corporate-finance"},
+		{"Advise on M&amp;A.", "mergers-and-acquisitions"},
+		{"Mergers and acquisitions experience.", "mergers-and-acquisitions"},
+		{"Run commercial due diligence.", "due-diligence"},
+		{"Build discounted cash flow and valuation models.", "valuation"},
+		{"Financial analysis of new stores.", "financial-analysis"},
+		{"Lead FP&A for the region.", "fp-and-a"},
+		{"Full P&L responsibility.", "p-and-l-management"},
+		{"Own the profit and loss of the unit.", "p-and-l-management"},
+		{"Budget management for two departments.", "budgeting"},
+		{"Financial forecasting for the group.", "financial-planning"},
+		{"Internal audit plan.", "internal-audit"},
+		{"Design internal controls.", "internal-controls"},
+		{"Claims handling for motor policies.", "claims-management"},
+		{"Treaty reinsurance.", "reinsurance"},
+		{"Actuarial pricing and reserving.", "actuarial-analysis"},
+		{"Lead the digital transformation strategy.", "digital-transformation"},
+	}
+	covered := map[string]bool{}
+	for _, tc := range cases {
+		covered[tc.want] = true
+		if got := Parse(tc.text); !slices.Contains(got, tc.want) {
+			t.Errorf("Parse(%q) = %v, want it to contain %q", tc.text, got, tc.want)
+		}
+	}
+	for _, p := range financePhraseAliases {
+		if !covered[p.canonical] {
+			t.Errorf("no witness for %q", p.canonical)
+		}
+	}
+}
+
+func TestParse_FinanceBoilerplateIsNoSkill(t *testing.T) {
+	cases := []struct{ text, not string }{
+		{"Fraud prevention notice: prospective applicants should be vigilant.", "fraud-prevention"},
+		{"We use automated tools, including AI-based fraud detection, to verify applicant identity.", "fraud-prevention"},
+		{"We build trust in the capital markets.", "capital-markets"},
+		{"A driving record which meets underwriting standards.", "underwriting"},
+		{"Our clients trust us with their digital transformation.", "digital-transformation"},
+		{"Bonus payments twice a year.", "payment-systems"},
+		{"IT asset management.", "investment-management"},
+		{"We do our due diligence.", "due-diligence"},
+		{"Red Sox tickets and warm sox.", "sox"},
+		// A duty of the trade vouches for no technology.
+		{"Own the P&L in retail banking and react to change with our AI vision.", "react"},
+		{"Own the P&L in retail banking and react to change with our AI vision.", "ai"},
+	}
+	for _, tc := range cases {
+		if got := Parse(tc.text); slices.Contains(got, tc.not) {
+			t.Errorf("Parse(%q) = %v, must not contain %q", tc.text, got, tc.not)
+		}
+	}
+}
+
+// On a CV the bare words are work the person did, not an employer's pitch.
+func TestParse_DigitalTransformationOnACV(t *testing.T) {
+	for _, text := range []string{"Skills: Digital Transformation, Payments", "led digital transformation of the branch network"} {
+		if got := Parse(text, WithResumeAcronyms()); !slices.Contains(got, "digital-transformation") {
+			t.Errorf("Parse(%q) on a CV = %v, want digital-transformation", text, got)
+		}
+	}
+}
+
+// SWIFT is the interbank network in a payments text and the programming language elsewhere.
+func TestParse_InterbankSwift(t *testing.T) {
+	const network, language = "payment-systems", "swift"
+	cases := []struct {
+		text      string
+		want, not string
+	}{
+		{"Java services for SEPA, RTGS and SWIFT.", network, language},
+		{"Payments operations in SWIFT, with SQL. Ensure swift resolution of cases.", network, language},
+		{"Java developer for cross-border & Swift payments.", network, language},
+		{"Swift, Kotlin and Java for our payments app.", language, network},
+		{"IOS DEVELOPER: SWIFT, XCODE. Build the payments app.", language, network},
+		{"Senior Swift engineer, SwiftUI, card payments.", language, network},
+	}
+	for _, tc := range cases {
+		got := Parse(tc.text)
+		if !slices.Contains(got, tc.want) || slices.Contains(got, tc.not) {
+			t.Errorf("Parse(%q) = %v, want %q and not %q", tc.text, got, tc.want, tc.not)
+		}
+	}
+}

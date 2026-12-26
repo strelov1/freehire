@@ -29,6 +29,24 @@ gate off `ai` or `crm`. Rules that are easy to undo by accident:
   `MRP` resolves as an acronym only inside an operations-like category (`procurementCategories`).
 - CIPS is a credential, so it lives in `internal/dict/certification` and only affects CVs.
 
+## Finance vocabulary
+
+`finance.go` holds the craft of banks, payment companies, investors and insurers, and the finance words
+of an executive's CV (`p-and-l-management`, `mergers-and-acquisitions`, `fp-and-a`), counted on live
+postings. Its canonicals are derived into `nonCorroboratingPhrases`. Rules that are easy to undo by accident:
+
+- **Kinds of one thing share a canonical**: market and operational risk are `risk-management`, chargebacks
+  and card issuing `card-payments`, transaction monitoring `aml`. A canonical takes a vector position for
+  good (`internal/dict/skillvec`), so a product or standard seen in a handful of postings has none.
+- **No bare `payments`, `payment processing`, `treasury`, `asset management`, `private equity` or
+  `relationship management`**: each means something else, or names the employer, as often as the craft.
+- **Fixed company phrases are masked per canonical** (`phraseGates`): the "Fraud prevention notice" about
+  fake recruiters, "trust in the capital markets", a driving record that "meets underwriting standards".
+- **`digital transformation` counts bare on a CV only** (`resumeAcronyms`). In a posting it is as often the
+  employer's pitch, so there it needs "strategy", "roadmap", "programme" or "project" after it.
+- **SWIFT in capitals beside payments words is the interbank network** (`maskInterbankSwift`), which tags
+  `payment-systems`. A text that names iOS, Xcode or Kotlin always means the language.
+
 ## People-development vocabulary
 
 `people_development.go` holds the craft of changing how an organisation works, in English,

@@ -152,7 +152,7 @@ var nonCorroboratingPhrases = func() map[string]bool {
 	// Not covered, because neither is a phrase: the EHS platforms (Enablon, Cority are products you
 	// administer, like "Ahrefs") and the word aliases osha/epa/nfpa/rcra/hazop, where a regulator's
 	// name is not English prose. Both stay corroborating.
-	for _, p := range slices.Concat(occupationalSafetyPhraseAliases, industrialMaintenancePhraseAliases, procurementPhraseAliases, languageWorkPhraseAliases, peopleDevelopmentPhraseAliases, requestedOccupationalPhraseAliases) {
+	for _, p := range slices.Concat(occupationalSafetyPhraseAliases, industrialMaintenancePhraseAliases, procurementPhraseAliases, languageWorkPhraseAliases, peopleDevelopmentPhraseAliases, requestedOccupationalPhraseAliases, financePhraseAliases) {
 		out[p.canonical] = true
 	}
 	return out
@@ -178,6 +178,8 @@ var sharedAcronyms = map[string]string{
 	// is the Czech and Slovak abbreviation of a district ("okr. Praha-východ"), "addie" a name.
 	"OKR": "okrs", "OKRs": "okrs", "ADDIE": "instructional-design",
 	"SCORM": "scorm", "xAPI": "xapi", "XAPI": "xapi",
+	// The Sarbanes-Oxley Act. "Sox" and "sox" are a baseball team and socks.
+	"SOX": "sox",
 }
 
 // resumeAcronyms resolve ONLY when parsing résumés (Parse with WithResumeAcronyms).
@@ -200,6 +202,10 @@ var resumeAcronyms = map[string]string{
 	"Prisma":         "prisma",
 	"Retool":         "retool",
 	"Product Design": "product-design",
+	// A consultancy's or a vendor's pitch in half of the postings that say it (financePhraseAliases);
+	// on a CV it is work the person did, written in either case.
+	"Digital Transformation": "digital-transformation",
+	"digital transformation": "digital-transformation",
 }
 
 // categoryScopedAcronym pairs a canonical with the job categories it may resolve for (see
