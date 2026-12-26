@@ -36,6 +36,12 @@ func TestCompanySlug(t *testing.T) {
 		{"possessive apostrophe, US style", "Domino's", "dominos"},
 		{"apostrophe inside a name", "Brink's Incorporated", "brinks"},
 		{"typographic apostrophe", "Macy\u2019s", "macys"},
+		// A feed's HTML code is the character it stands for, not a word of the name.
+		{"coded ampersand", "Barnes &amp; Noble", "barnes-noble"},
+		{"coded ampersand before a form", "Tiffany &amp; Co.", "tiffany"},
+		{"coded apostrophe", "Kohl&#39;s", "kohls"},
+		{"coded no-break space", "Acme&nbsp;Ltd", "acme"},
+		{"an ampersand that starts no code", "AT&T; Inc", "at-t"},
 		{"a symbol word is not part of the key", "Acme ™", "acme"},
 		{"a non-latin word is kept and transliterated", "Яндекс ООО", "iandeks-ooo"},
 		// Japanese writes the form with no space, on either side of the name; before it was
