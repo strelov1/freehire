@@ -30,10 +30,7 @@ func saraminFixture(t *testing.T, name string) *html.Node {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := html.Parse(strings.NewReader(string(b)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := parseHTML(t, string(b))
 	return root
 }
 
@@ -138,10 +135,7 @@ func TestSaraminFetchNew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 3 {
 		t.Fatalf("jobs = %d, want 3 (each posting once)", len(byID))
 	}
@@ -253,10 +247,7 @@ func TestSaraminListPageFailureFailsCrawl(t *testing.T) {
 
 func TestSaraminUnexpectedHTMLDoesNotEndCategory(t *testing.T) {
 	f := newSaraminFake(t)
-	page, err := html.Parse(strings.NewReader(`<html><body><div class="info_empty">No suggestions</div></body></html>`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	page := parseHTML(t, `<html><body><div class="info_empty">No suggestions</div></body></html>`)
 	f.lists["2/2"] = page
 	s := newSaraminTest(t, f)
 	if _, err := s.Fetch(context.Background(), CompanyEntry{}); err == nil || !strings.Contains(err.Error(), "category 2: page 2:") {

@@ -69,10 +69,7 @@ func TestReflineHydratesNewJobsAndRefreshesSeen(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("jobs = %+v, want the refreshed job and the hydrated one (the 404 is gone)", jobs)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if r := byID["514915/2891"]; !r.SeenRefresh || r.URL != "https://apply.refline.ch/514915/2891/pub/de/index.html" {
 		t.Errorf("seen job = %+v, want a SeenRefresh at its de publication", r)
 	}
@@ -113,11 +110,8 @@ func TestReflineListsOnePublicationPerJob(t *testing.T) {
 }
 
 func TestReflineSitemapsReadFromRobots(t *testing.T) {
-	raw, err := os.ReadFile("testdata/refline/robots.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := reflineSitemaps(string(raw))
+	raw := readFixture(t, "testdata/refline/robots.txt")
+	got := reflineSitemaps(raw)
 	want := []string{"https://apply.refline.ch/rec01/0/sitemap.xml", "https://apply.refline.ch/rec01/2/sitemap.xml"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("sitemaps = %v, want %v", got, want)

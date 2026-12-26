@@ -4,13 +4,11 @@ import (
 	"context"
 	"strings"
 	"testing"
-
-	"golang.org/x/net/html"
 )
 
 func TestPublicBoardParsers(t *testing.T) {
 	t.Run("JobMesh primary apply link", func(t *testing.T) {
-		root := publicBoardHTML(t, `
+		root := parseHTML(t, `
 			<a href="https://example.com/ignore">Explore jobs</a>
 			<a href="https://example.com/jobs?id=42"> Apply at <!-- -->Example</a>`)
 		if got := jobMeshApplyURL(root); got != "https://example.com/jobs?id=42" {
@@ -25,20 +23,20 @@ func TestPublicBoardParsers(t *testing.T) {
 			"location":"Athens, Greece","country":"Greece","overview":"Public preview",
 			"workMode":"Remote","postedAt":1767225600000,"closed":false}}
 			</script>`
-		job, ok, err := parseAariviPosting(publicBoardHTML(t, page), loc)
+		job, ok, err := parseAariviPosting(parseHTML(t, page), loc)
 		if err != nil || !ok || job.Company != "Example" || job.Description != "Public preview" ||
 			job.PostedAt == nil || job.WorkMode != "remote" || job.ExternalApplyURL != "" {
 			t.Fatalf("unexpected public posting: %+v, %t, %v", job, ok, err)
 		}
 		closed := strings.Replace(page, `"closed":false`, `"closed":true`, 1)
-		if _, ok, err := parseAariviPosting(publicBoardHTML(t, closed), loc); err != nil || ok {
+		if _, ok, err := parseAariviPosting(parseHTML(t, closed), loc); err != nil || ok {
 			t.Fatalf("closed posting: ok=%v err=%v", ok, err)
 		}
 	})
 
 	t.Run("TechReferrals employer distinct from author", func(t *testing.T) {
 		const loc = "https://techreferrals.in/p/00000000-0000-0000-0000-000000000001"
-		root := publicBoardHTML(t, `
+		root := parseHTML(t, `
 			<script type="application/ld+json">{
 			"@type":"SocialMediaPosting","url":"`+loc+`","headline":"Backend Developer at Example",
 			"description":"Build and maintain APIs.","datePublished":"2026-01-01",
@@ -53,7 +51,7 @@ func TestPublicBoardParsers(t *testing.T) {
 
 	t.Run("TechReferrals job posting", func(t *testing.T) {
 		const loc = "https://techreferrals.in/p/00000000-0000-0000-0000-000000000002"
-		root := publicBoardHTML(t, `<script type="application/ld+json">{
+		root := parseHTML(t, `<script type="application/ld+json">{
 			"@type":"JobPosting","title":"Lead Designer","hiringOrganization":{"name":"Example"},
 			"jobLocation":{"address":{"addressCountry":"IN","addressLocality":"Bangalore"}},
 			"description":"Design reliable user interfaces."}</script>`)
@@ -75,7 +73,7 @@ func TestPublicBoardParsers(t *testing.T) {
 			</li>`
 		}
 		const place = `<span title="Remote, Worldwide"><svg></svg><span>Remote, Worldwide</span></span>`
-		root := publicBoardHTML(t, `<ul>`+card(path, place)+
+		root := parseHTML(t, `<ul>`+card(path, place)+
 			card("/job/example/unplaced-0000000000000002", "Remote")+`</ul>`)
 		jobs := parseRemJobs(root)
 		if len(jobs) != 2 || !jobs[1].Unreadable || jobs[1].ExternalID != "0000000000000002" {
@@ -101,13 +99,4 @@ func TestPublicBoardParsers(t *testing.T) {
 			t.Fatalf("a card one hub shows without a place and the next shows whole: got %+v, %v", jobs, err)
 		}
 	})
-}
-
-func publicBoardHTML(t *testing.T, body string) *html.Node {
-	t.Helper()
-	root, err := html.Parse(strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
 }
