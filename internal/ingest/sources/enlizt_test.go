@@ -4,28 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
-
-	"golang.org/x/net/html"
 )
-
-// enliztFake serves a canned HTML body per URL substring for the listing + detail fetches.
-type enliztFake struct {
-	routes []struct{ match, body string }
-}
-
-func (f *enliztFake) route(match, body string) *enliztFake {
-	f.routes = append(f.routes, struct{ match, body string }{match, body})
-	return f
-}
-
-func (f *enliztFake) GetHTML(_ context.Context, url string) (*html.Node, error) {
-	for _, r := range f.routes {
-		if strings.Contains(url, r.match) {
-			return html.Parse(strings.NewReader(r.body))
-		}
-	}
-	return html.Parse(strings.NewReader("<html></html>"))
-}
 
 func TestEnliztIsProxied(t *testing.T) {
 	if _, ok := proxiedProviders["enlizt"]; !ok {
@@ -56,7 +35,7 @@ func TestEnliztFetchListsAndMapsDetail(t *testing.T) {
 		"jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Remote","addressRegion":"","addressCountry":"BR"}}
 	}</script></head></html>`
 
-	fake := (&enliztFake{}).
+	fake := (&routedHTTP{}).
 		route("/vagas/full-stack-280426", full).
 		route("/vagas/analista-090426", analista).
 		route("tributodevido.enlizt.me/", listing)
@@ -71,10 +50,7 @@ func TestEnliztFetchListsAndMapsDetail(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (non-vaga link ignored)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	fs, ok := byID["07f9c460-432b-11f1-aa90-89630f1e6003"]
 	if !ok {
@@ -122,7 +98,7 @@ func TestEnliztDropsPagesWithoutJobPostingAndSubActionLinks(t *testing.T) {
 	}</script></head></html>`
 	empty := `<html><body><p>No structured data here</p></body></html>`
 
-	fake := (&enliztFake{}).
+	fake := (&routedHTTP{}).
 		route("/vagas/real-role-42/candidatar", real). // would double-count if the pattern matched sub-actions
 		route("/vagas/real-role-42", real).
 		route("/vagas/empty-99", empty).

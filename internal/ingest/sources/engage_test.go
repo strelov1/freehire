@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 
@@ -20,13 +19,10 @@ type engageFake struct {
 
 func newEngageFake(t *testing.T) *engageFake {
 	t.Helper()
-	b, err := os.ReadFile("testdata/engage/search_400000_p1.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := readFixture(t, "testdata/engage/search_400000_p1.json")
 	// The recorded page is the whole IT category (17,152 rows); the fake states a total inside the
 	// search's result window, as one of its narrower codes would.
-	body := strings.Replace(string(b), `"totalCount": 17152`, `"totalCount": 9152`, 1)
+	body := strings.Replace(b, `"totalCount": 17152`, `"totalCount": 9152`, 1)
 	return &engageFake{t: t, pages: map[string]string{"1": body}}
 }
 
@@ -44,14 +40,6 @@ func (f *engageFake) GetJSON(_ context.Context, raw string, v any) error {
 	return json.Unmarshal([]byte(body), v)
 }
 
-func engageByID(jobs []Job) map[string]Job {
-	m := map[string]Job{}
-	for _, j := range jobs {
-		m[j.ExternalID] = j
-	}
-	return m
-}
-
 func TestEngageMapsSearchRowsAndSkipsSyndicatedOnes(t *testing.T) {
 	f := newEngageFake(t)
 	// The recorded page says hasMorePages; make page 2 the end.
@@ -60,7 +48,7 @@ func TestEngageMapsSearchRowsAndSkipsSyndicatedOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := engageByID(jobs)
+	got := jobsByID(jobs)
 	// Four rows: three engage postings and one syndicated (is_kb_work, hex id) row.
 	if len(got) != 3 {
 		t.Fatalf("jobs = %d, want 3: %+v", len(got), jobs)
