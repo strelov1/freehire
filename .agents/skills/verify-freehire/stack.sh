@@ -26,6 +26,7 @@ fi
 API_PORT=${VERIFY_API_PORT:-${PORT:-18080}}
 WEB_PORT=$((API_PORT + 1))
 MEILI_PORT=$((API_PORT + 2))
+LLM_PORT=$((API_PORT + 3))
 STATE=${VERIFY_STATE:-/tmp/verify-freehire-$API_PORT}
 EVIDENCE=${VERIFY_EVIDENCE:-/tmp/verify-freehire-evidence-$API_PORT}
 ADMIN_URL=${TESTDB_ADMIN_URL:?TESTDB_ADMIN_URL is unset: run inside the repo with mise, or in the coder runner}
@@ -144,6 +145,14 @@ seed() {
   grep -E 'ingest done|search-drain done' "$STATE/seed.log" >&2 || true
 }
 
+# VERIFY_LLM=stub answers onboarding's phrase reading from a fixed word list (llm-stub.py).
+start_llm() {
+  [ "${VERIFY_LLM:-}" = stub ] || return 0
+  nohup python3 -I "$(dirname "$SELF")/llm-stub.py" "$LLM_PORT" </dev/null >"$STATE/llm.log" 2>&1 &
+  echo $! >"$STATE/llm.pid"
+  export LLM_BASE_URL="http://127.0.0.1:$LLM_PORT/v1" LLM_API_KEY=stub LLM_MODEL=stub
+}
+
 start_api() {
   log "building and starting the API on :$API_PORT"
   local fingerprint
@@ -210,7 +219,7 @@ doctor() {
 
 down() {
   local p
-  for p in web server meili; do
+  for p in web server llm meili; do
     if alive "$p"; then
       killtree "$(cat "$STATE/$p.pid")"
     fi
@@ -232,6 +241,7 @@ case "${1:-}" in
     start_db
     start_meili
     seed
+    start_llm
     start_api
     git rev-parse --short HEAD >"$STATE/built-from"
     start_web

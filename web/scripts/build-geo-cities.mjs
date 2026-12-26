@@ -24,7 +24,7 @@ const ALTERNATES_MIN_POPULATION = 500_000;
 const LATIN = /^[ -ɏḀ-ỿ]+$/;
 
 /** The key `placeCities` looks names up by; must stay identical to `cityKey` in
- *  src/lib/worldMap.ts (the test checks the two agree through `placeCities`). */
+ *  src/lib/cityKey.ts (the test checks the two agree through `placeCities`). */
 export function cityKey(name) {
   return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ');
 }
