@@ -20,6 +20,7 @@ import (
 // pages trimmed to their JobPosting. A posting with no page fixture answers 410, as the site
 // does for a gone posting.
 type jobbankdkFake struct {
+	listed  int // when set, the sitemap names the postings 1 to listed instead
 	pageErr error
 	noLD    bool
 
@@ -30,6 +31,13 @@ type jobbankdkFake struct {
 func (f *jobbankdkFake) GetXML(_ context.Context, u string, v any) error {
 	if u != jobbankdkSitemapURL {
 		return fmt.Errorf("jobbankdkFake: no sitemap %s", u)
+	}
+	if f.listed > 0 {
+		locs := ""
+		for i := range f.listed {
+			locs += fmt.Sprintf("<url><loc>%s/job/%d/</loc></url>", jobbankdkBaseURL, i+1)
+		}
+		return xml.Unmarshal([]byte("<urlset>"+locs+"</urlset>"), v)
 	}
 	raw, err := os.ReadFile("testdata/jobbankdk/sitemap.xml")
 	if err != nil {
@@ -149,28 +157,29 @@ func TestJobbankDKNoPageAnsweringFailsTheCrawl(t *testing.T) {
 }
 
 func TestJobbankDKBacklogWindowReachesOlderPostings(t *testing.T) {
-	// Budget 4: three newest and one from the backlog window; the window starts at the
-	// hour's offset, so a run an hour later reads another old posting.
-	s := jobbankdk{maxNewPerRun: 4}
-	unseen := func() []jobbankdkPosting {
-		var out []jobbankdkPosting
-		for id := int64(10); id >= 1; id-- {
-			out = append(out, jobbankdkPosting{id: id})
-		}
-		return out
-	}
-	picks := map[int64]bool{}
-	for hour := int64(0); hour < 7; hour++ {
+	// Budget 4 of 10 postings: every run reads the three newest and one from the backlog window,
+	// which starts at the hour's offset, so seven runs an hour apart read each older posting once.
+	reads := map[string]int{}
+	for hour := range int64(7) {
+		f := &jobbankdkFake{listed: 10}
+		s := newTestJobbankDK(f)
+		s.maxNewPerRun = 4
 		s.now = func() time.Time { return time.Unix(hour*3600, 0) }
-		u := unseen()
-		s.order(u)
-		if u[0].id != 10 || u[1].id != 9 || u[2].id != 8 {
-			t.Fatalf("hour %d: head = %v, want the newest three first", hour, u[:4])
+		if _, err := s.Fetch(context.Background(), CompanyEntry{}); err != nil {
+			t.Fatal(err)
 		}
-		picks[u[3].id] = true
+		for _, u := range f.pages {
+			reads[u]++
+		}
 	}
-	if len(picks) != 7 {
-		t.Errorf("backlog picks over seven hours = %v, want every older posting once", picks)
+	for id := 1; id <= 10; id++ {
+		want := 1
+		if id > 7 {
+			want = 7
+		}
+		if got := reads[fmt.Sprintf("%s/job/%d/", jobbankdkBaseURL, id)]; got != want {
+			t.Errorf("posting %d read %d times in seven runs, want %d", id, got, want)
+		}
 	}
 }
 
