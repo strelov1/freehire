@@ -13,7 +13,7 @@ import { api } from '#lib/api.js';
 import { nextResumePollDelayMs } from '#lib/onboardingResumeWait.js';
 import { serialQueue } from '#lib/serialQueue.js';
 import { UserResource } from '#lib/userResource.svelte.js';
-import type { CandidateContacts, ResumeMeta } from '#lib/types.js';
+import type { CandidateContacts, ResumeMeta, ResumeStructured } from '#lib/types.js';
 
 class ResumeStore extends UserResource<ResumeMeta | null> {
   // Reassigned (never mutated in place) on every change, so $state.raw is enough.
@@ -88,23 +88,28 @@ class ResumeStore extends UserResource<ResumeMeta | null> {
    *  CV summary, education), in every tab the profile is open in. A save built from the copy
    *  held here would put back what another card or another tab replaced since it was read. So
    *  saves queue here, and each reads the block first and changes the fields `edit` makes of
-   *  it. The re-read that follows (the parse view `structured` shows the owned values merged
-   *  in) is part of the same job, so a slower read can't land after a newer save. */
+   *  it. `edit` also gets what the CV says, unless a new one is still being read. The re-read
+   *  that follows (the parse view `structured` shows the owned values merged in) is part of the
+   *  same job, so a slower read can't land after a newer save. */
   //
   // A save belongs to whoever was signed in when it was made. One still waiting when the
   // account signs out must not go out on the next account's cookie, built from a store that
   // reset() has emptied, so it is refused before sending; one already sent must not refill
   // the store.
-  saveContacts(edit: (stored: CandidateContacts) => Partial<CandidateContacts>): Promise<CandidateContacts> {
+  saveContacts(
+    edit: (stored: CandidateContacts, cv?: ResumeStructured) => Partial<CandidateContacts>,
+  ): Promise<CandidateContacts> {
     const generation = this.generation;
     const check = () => {
       if (generation !== this.generation) throw new Error('signed out before the save was sent');
     };
     return this.#contactsQueue(async () => {
       check();
-      const stored = (await this.load())?.contacts ?? {};
+      const meta = await this.load();
       check();
-      const saved = await api.putResumeContacts({ ...stored, ...edit(stored) });
+      const stored = meta?.contacts ?? {};
+      const cv = meta?.structure_pending ? undefined : (meta?.structured ?? undefined);
+      const saved = await api.putResumeContacts({ ...stored, ...edit(stored, cv) });
       if (generation !== this.generation) return saved;
       if (this.#meta) this.#meta = { ...this.#meta, contacts: saved };
       await this.refresh();

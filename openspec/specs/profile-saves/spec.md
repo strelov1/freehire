@@ -26,6 +26,12 @@ gap.
   that
 - **THEN** both are stored
 
+#### Scenario: An older tab edits a list of the last CV
+
+- **WHEN** a person uploads a new CV in one tab, and then edits the education list in a tab that
+  still shows the one from the last CV
+- **THEN** the entries the new CV added are kept
+
 #### Scenario: A field is cleared while a new CV is read
 
 - **WHEN** a person uploads a CV and clears their headline before it has been read

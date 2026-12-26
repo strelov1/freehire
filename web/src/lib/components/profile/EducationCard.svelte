@@ -64,14 +64,14 @@
   // Owned even when a list ends up empty — otherwise clearing every row is
   // indistinguishable, server-side, from never having edited it, and the CV's own list
   // reappears on the next read (internal/resume/owned.go). A list not owned yet is the CV's,
-  // which nobody edits elsewhere, so the save starts from the one the card was filled with: by
-  // now `structured` may be empty, while a new CV is being read.
+  // which may be a newer one than the card shows. While that one is being read, the save starts
+  // from the list the card was filled with.
   const education = new TextAutosave<ResumeEducation[]>({
     status: educationStatus,
     read: () => cleanEducation(educationRows),
     save: (edit) =>
-      resumeStore.saveContacts((owned) => ({
-        education: edit(owned.education_set ? educationOf(owned) : undefined),
+      resumeStore.saveContacts((owned, cv) => ({
+        education: edit(owned.education_set ? educationOf(owned) : cv && educationOf(cv)),
         education_set: true,
       })),
   });
@@ -79,8 +79,8 @@
     status: languagesStatus,
     read: () => lines(languagesText),
     save: (edit) =>
-      resumeStore.saveContacts((owned) => ({
-        languages: edit(owned.languages_set ? languagesOf(owned) : undefined),
+      resumeStore.saveContacts((owned, cv) => ({
+        languages: edit(owned.languages_set ? languagesOf(owned) : cv && languagesOf(cv)),
         languages_set: true,
       })),
   });
@@ -88,8 +88,8 @@
     status: certificationsStatus,
     read: () => lines(certificationsText),
     save: (edit) =>
-      resumeStore.saveContacts((owned) => ({
-        certifications: edit(owned.certifications_set ? certificationsOf(owned) : undefined),
+      resumeStore.saveContacts((owned, cv) => ({
+        certifications: edit(owned.certifications_set ? certificationsOf(owned) : cv && certificationsOf(cv)),
         certifications_set: true,
       })),
   });

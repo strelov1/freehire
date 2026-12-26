@@ -85,6 +85,7 @@ type fakeResumeRepo struct {
 	structRegions   []string
 	contacts        []byte
 	contactsErr     error
+	structuredErr   error
 	extractStatus   resume.ExtractState
 	extractDetail   string
 	extractFor      pgtype.Timestamptz
@@ -161,7 +162,7 @@ func (r *fakeResumeRepo) GetStructured(_ context.Context, _ int64) (db.GetUserRe
 	if r.set {
 		row.ResumeUploadedAt = pgtype.Timestamptz{Time: resumeUploadedAt, Valid: true}
 	}
-	return row, nil
+	return row, r.structuredErr
 }
 
 func resumeStorageApp(t *testing.T, store *resume.Store) (*fiber.App, string) {
@@ -348,14 +349,20 @@ func TestResume_PutContactsAndGetParseStatus(t *testing.T) {
 	}
 }
 
-// The profile page writes back what it read, so contacts that could not be read must not look
-// like contacts nobody has entered.
-func TestResume_GetFailsWhenContactsCannotBeRead(t *testing.T) {
-	repo := &fakeResumeRepo{key: "resumes/1", set: true, contactsErr: errors.New("database down")}
-	app, token := resumeContactsApp(t, resume.New(newFakeResumeBlobs(), repo))
-
-	if status, _ := resumeReq(t, app, fiber.MethodGet, "", token); status != fiber.StatusInternalServerError {
-		t.Fatalf("GET status = %d, want 500", status)
+// The profile page writes back what it read, so contacts or CV lists that could not be read must
+// not look like ones that nobody has entered.
+func TestResume_GetFailsWhenAPartCannotBeRead(t *testing.T) {
+	down := errors.New("database down")
+	for part, repo := range map[string]*fakeResumeRepo{
+		"contacts": {key: "resumes/1", set: true, contactsErr: down},
+		"CV":       {key: "resumes/1", set: true, structuredErr: down},
+	} {
+		t.Run(part, func(t *testing.T) {
+			app, token := resumeContactsApp(t, resume.New(newFakeResumeBlobs(), repo))
+			if status, _ := resumeReq(t, app, fiber.MethodGet, "", token); status != fiber.StatusInternalServerError {
+				t.Fatalf("GET status = %d, want 500", status)
+			}
+		})
 	}
 }
 
