@@ -279,6 +279,7 @@ func TestResolveWithDrafting_NeverDraftsWorkModeOrBritishSpelledAuthorization(t 
 		"This role requires you to work fully on-site. Are you willing to do so?",
 		"Are you legally eligible to work in the country where this job is located?",
 		"Do you have the right to work in France?",
+		"Are you legally allowed to work in the United States?",
 	}
 	for _, label := range labels {
 		if draftable(MergedField{ID: "q", Label: label, Kind: "select", Required: true}) {
