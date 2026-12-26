@@ -57,18 +57,11 @@ import (
 //   - No metering observed on detail pages at 16-way concurrency (a taken-down posting answers
 //     410), so no pacer is wired. pacer.go is where one would go.
 type edjoin struct {
-	http edjoinHTTP
-}
-
-// edjoinHTTP is the transport edjoin needs: the listing XHR as JSON, and each posting page as
-// HTML so its ld+json block can be read.
-type edjoinHTTP interface {
-	JSONGetter
-	HTMLGetter
+	http HTMLJSONGetter
 }
 
 // NewEdjoin builds the EDJOIN adapter over the given HTTP client.
-func NewEdjoin(c edjoinHTTP) Source { return edjoin{http: c} }
+func NewEdjoin(c HTMLJSONGetter) Source { return edjoin{http: c} }
 
 func (edjoin) Provider() string { return "edjoin" }
 
