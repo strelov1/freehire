@@ -82,11 +82,13 @@
     change((f) => withWorkFormat(f, format, on));
   }
 
-  /** What a list does with a value clicked in it. */
+  /** What a list does with a value clicked in it. A click in the reach is an answer to it, also
+   *  when it leaves it empty. */
   function toggleIn(list: 'remoteRegions' | 'remoteCountries' | 'relocRegions' | 'relocCountries' | 'relocCities') {
+    const inReach = list === 'remoteRegions' || list === 'remoteCountries';
     return (value: string) => {
       const on = !form[list].includes(value);
-      change((f) => ({ ...f, [list]: withValue(f[list], value, on) }));
+      change((f) => ({ ...f, [list]: withValue(f[list], value, on), reachAsked: f.reachAsked || inReach }));
     };
   }
 

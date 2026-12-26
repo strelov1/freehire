@@ -18,7 +18,7 @@ Retry SHALL follow the same rule.
 A choice on the place card can hide a question, and the answer to it is then not stored. While
 the card is open it SHALL remember the last answer it knew, and a choice that asks the question
 again SHALL be saved with that answer. An empty reach that another tab has hidden is the one
-exception: an old tab must not open the search to the whole world (see
+exception: that tab may have named a place first, so it counts as never asked (see
 `search-profile-location`). An answer given to a question that a choice made in another tab has
 hidden SHALL NOT be stored, and the card SHALL show that choice.
 
@@ -72,7 +72,8 @@ gap.
 
 While a change is not saved, the card SHALL go on showing it. Retry SHALL save that change, and
 SHALL NOT undo what was saved elsewhere since. What the card shows SHALL be what is stored after
-the next save, even if the failed one had been stored and only its answer was lost.
+the next save, even if the failed one had been stored and only its answer was lost. The change
+SHALL be dropped once the page shows another account.
 
 #### Scenario: The save fails
 

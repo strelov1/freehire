@@ -115,8 +115,9 @@ export function locationFields(block: LocationPreferences | null, seen?: Locatio
 
 /** Whether an empty reach, beside these work formats, is the answer "anywhere". With no format
  *  picked it is, since the reach alone bounds the search then. Beside remote work it is too, but
- *  not when that was accepted since the card opened: trying a format is no answer. And once
- *  another tab has hidden the reach it is not, since it may have changed there before that. */
+ *  not when that was accepted since the card opened: trying a format is no answer, and taking out
+ *  a place named there is one. And once another tab has hidden the reach it is not, since it may
+ *  have changed there before that. */
 function reachAsked(workModes: string[], seen?: LocationFields): boolean {
   if (workModes.length === 0) return true;
   if (!seen) return workModes.includes('remote');

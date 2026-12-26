@@ -157,7 +157,7 @@ describe('an empty reach', () => {
     expect(isAnswer(['onsite', 'remote'], { workModes: ['onsite'] })).toBe(false);
   });
 
-  it('is one still when it was hidden here, or another reach was taken out', () => {
+  it('is one still when it was hidden here, or another tab took out the place it named', () => {
     expect(isAnswer(['onsite'], { workModes: ['onsite'], reachAsked: true })).toBe(true);
     expect(isAnswer(['remote'], { workModes: ['remote'], remoteRegions: ['eu'] })).toBe(true);
   });

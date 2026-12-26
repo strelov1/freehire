@@ -97,8 +97,9 @@ no work mode is picked, since no work mode means any. What it shows SHALL be wha
 profile alert and "Apply my profile" search by. Dropping the last work mode SHALL NOT widen
 the search: a user whose reach was never asked, because they accepted physical work only,
 starts with the reach at their base country. Remote work tried and taken back does not count as
-asking. Saved preferences with physical work only do not tell a reach that was never asked from
-an empty one. An editor SHALL take it as never asked, unless it hid the empty reach itself.
+asking, and a place named in the reach and taken out again does. Saved preferences with physical
+work only do not tell a reach that was never asked from an empty one. An editor SHALL take it as
+never asked, unless it hid the empty reach itself.
 
 #### Scenario: A country stated at sign-up survives a change of mind
 

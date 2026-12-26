@@ -157,13 +157,15 @@ describe('where to take work, with no format picked', () => {
     expect(saved()?.remote.countries).toEqual([]);
   });
 
-  it('does not bring home back once it was taken out of the reach', async () => {
+  it.each([
+    { taken: 'home', clicks: ['On-site', 'Portugal', 'On-site', 'On-site'] },
+    { taken: 'a region', clicks: ['Remote', 'Europe', 'Europe', 'Remote', 'On-site'] },
+    { taken: 'a country', clicks: ['Remote', 'Albania', 'Albania', 'Remote', 'On-site'] },
+  ])('does not bring home back once $taken was taken out of the reach', async ({ clicks }) => {
     const { format, saved } = card(block({ work_modes: ['onsite'], base: { country: 'pt' } }));
-    await fireEvent.click(format('On-site'));
-    await fireEvent.click(screen.getByRole('button', { name: 'Portugal' }));
-    await fireEvent.click(format('On-site'));
-    await fireEvent.click(format('On-site'));
-    expect(saved()?.remote.countries).toEqual([]);
+    for (const name of clicks) await fireEvent.click(format(name));
+    expect(saved()?.work_modes).toEqual([]);
+    expect(saved()?.remote).toEqual({ regions: [], countries: [] });
   });
 });
 
