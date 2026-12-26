@@ -70,7 +70,7 @@ func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string,
 	// "In the US, Canada or Mexico" and "in the EU" take one country, "in the US, Canada and Mexico" each.
 	everywhere := !slices.ContainsFunc(andWord.Split(sentence, -1), func(part string) bool {
 		countries := countriesNamedBy(part)
-		if oneOfThem.MatchString(part) {
+		if oneOfThem.MatchString(part) || slices.Equal(countries, location.EUMembers) {
 			return len(countries) > 0 && !slices.ContainsFunc(countries, onList)
 		}
 		return slices.ContainsFunc(countries, func(country string) bool { return !onList(country) })
@@ -97,7 +97,7 @@ func workAuthAnswer(ask workAuthAsk, sentence string, answers map[string]string,
 
 var (
 	andWord   = regexp.MustCompile(`(?i)\s(?:and|&)\s`)
-	oneOfThem = regexp.MustCompile(`(?i)\bor\b|/|\b(?:EU|European Union)\b`)
+	oneOfThem = regexp.MustCompile(`(?i)\bor\b|/`)
 	// Whether an employer has to sponsor them is for the candidate to say. Whether they need a visa or a
 	// permit at all follows from their list of countries too.
 	employerSupport = regexp.MustCompile(`(?i)\b(?:sponsor|support|assist|help|petition|immigration case)`)

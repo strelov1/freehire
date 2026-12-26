@@ -121,6 +121,8 @@ func TestResolve_WorkAuthorizationOfTheCountryAskedAbout(t *testing.T) {
 		inTown      = "Are you authorized to work in Lebanon, Pennsylvania?"
 		inTownAndDE = "Are you authorized to work in Lebanon, Pennsylvania and Germany?"
 		withSlash   = "Are you legally authorized to work in the United States/Canada?"
+		inEUAndMore = "Are you authorized to work in the EU, US and Canada?"
+		inEUAndUK   = "Are you authorized to work in the EU and the UK?"
 		policyFirst = "We are an equal opportunity employer. Are you authorized to work in the US without visa sponsorship?"
 	)
 	cases := []struct {
@@ -150,6 +152,9 @@ func TestResolve_WorkAuthorizationOfTheCountryAskedAbout(t *testing.T) {
 		{inEach, "us", "US,CA,MX", "", "1"},
 		{inOneOf, "us", "US,MX", "", "1"},
 		{withSlash, "us", "US", "", "1"},
+		{inEUAndMore, "de", "DE,CA", "", ""},
+		{inEUAndUK, "de", "DE", "", ""},
+		{inEUAndUK, "de", "DE,GB", "", "1"},
 		// A country in the employer's name is not the one asked about.
 		{usMobileCA, "us", "US", "", "0"},
 		{usMobileUS, "us", "US", "", "1"},

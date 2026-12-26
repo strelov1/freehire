@@ -6,8 +6,8 @@ import (
 	"unicode"
 )
 
-// euMembers are the member states of the European Union. The region "eu" is wider: it is Europe.
-var euMembers = []string{
+// EUMembers are the member states of the European Union, sorted. The region "eu" is wider: it is Europe.
+var EUMembers = []string{
 	"at", "be", "bg", "cy", "cz", "de", "dk", "ee", "es", "fi", "fr", "gr", "hr", "hu",
 	"ie", "it", "lt", "lu", "lv", "mt", "nl", "pl", "pt", "ro", "se", "si", "sk",
 }
@@ -70,7 +70,7 @@ func countriesNamed(words []string) []string {
 	case "holland":
 		return []string{"nl"}
 	case "eu", "european union":
-		return euMembers
+		return EUMembers
 	// A right to work is one for the whole of the United Kingdom, and Northern Ireland is not Ireland.
 	case "england", "scotland", "wales", "northern ireland", "great britain", "britain":
 		return []string{"gb"}
