@@ -170,6 +170,7 @@ type Job struct {
 func New(d Draft) (Job, error) {
 	in := d.Input
 	in.Title = normalize.DecodeText(in.Title)
+	in.Company = normalize.DecodeText(in.Company)
 	if in.Source == "" || in.ExternalID == "" || in.Title == "" {
 		return Job{}, ErrInvalidDraft
 	}
@@ -185,7 +186,7 @@ func New(d Draft) (Job, error) {
 		ExternalID:          d.ExternalID,
 		URL:                 d.URL,
 		Title:               in.Title,
-		Company:             d.Company,
+		Company:             in.Company,
 		CompanySlug:         der.CompanySlug,
 		PublicSlug:          der.PublicSlug,
 		Location:            in.Location,
