@@ -165,10 +165,15 @@ func TestAgentViewWriterClosesBeforeTheShutdownErrorReturn(t *testing.T) {
 	for i, stmt := range runServer.Body.List {
 		if containsClose(stmt) {
 			anyClose = true
-			// A close nested in an if statement is conditional: the very shutdown error
-			// this guards against could be what skips it. Only a direct statement counts.
-			if _, isIf := stmt.(*ast.IfStmt); !isIf && closeStmt == -1 {
-				closeStmt = i
+			// A close nested in a conditional or loop statement can be skipped by the
+			// very shutdown error this guards against. Only a direct statement counts.
+			switch stmt.(type) {
+			case *ast.IfStmt, *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt,
+				*ast.ForStmt, *ast.RangeStmt:
+			default:
+				if closeStmt == -1 {
+					closeStmt = i
+				}
 			}
 		}
 		if isShutdownErrReturn(stmt) {
