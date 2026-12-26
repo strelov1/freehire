@@ -19,10 +19,9 @@
   // no file on record. No separate "still parsing" placeholder: a CV can sit pending
   // indefinitely (no LLM configured, a stuck job) and a permanent-looking stuck message
   // reads as broken rather than as progress.
-  import { untrack } from 'svelte';
   import { resumeStore } from '#lib/resume.svelte.js';
   import { SaveStatus } from '#lib/saveStatus.svelte.js';
-  import { TextAutosave } from '#lib/textAutosave.js';
+  import { TextAutosave } from '#lib/textAutosave.svelte.js';
   import type { ResumeStructured } from '#lib/types.js';
   import { Input } from '#lib/ui/index.js';
   import SaveStatusLine from '../SaveStatus.svelte';
@@ -47,26 +46,36 @@
   const status = new SaveStatus();
 
   const read = (): Summary => ({ headline: headline.trim(), summary: summary.trim() });
-  const shown = (): Summary => ({ headline: structured?.headline ?? '', summary: structured?.summary ?? '' });
-
   const autosave = new TextAutosave<Summary>({
     status,
     read,
-    saved: shown,
-    // Owned per field even when the value is "" — otherwise clearing Headline here is
-    // indistinguishable, server-side, from never having set it, and the CV's own headline
-    // reappears on the next read (internal/resume/owned.go).
-    save: (value) => resumeStore.saveContacts({ ...value, headline_set: true, summary_set: true }),
+    // Owned even when emptied (`_set`) — otherwise clearing Headline here is indistinguishable,
+    // server-side, from never having set it, and the CV's own headline reappears on the next
+    // read (internal/resume/owned.go). A field left alone is not claimed, so the next CV can
+    // still replace it. Until it is claimed it is the CV's: `structured`, as the card shows it.
+    save: (edit) =>
+      resumeStore.saveContacts((owned) => {
+        const before = {
+          headline: (owned.headline_set ? owned : structured)?.headline ?? '',
+          summary: (owned.summary_set ? owned : structured)?.summary ?? '',
+        };
+        const after = edit(before);
+        return {
+          ...(after.headline !== before.headline && { headline: after.headline, headline_set: true }),
+          ...(after.summary !== before.summary && { summary: after.summary, summary_set: true }),
+        };
+      }),
   });
 
-  // Follow the shown values when they change elsewhere (an Undo, a fresh CV parse), field
-  // by field and reading the boxes untracked, for the reasons CandidateContactsEditor gives.
+  // Follow the shown values when they change elsewhere (an Undo, another tab, a fresh CV
+  // parse), field by field for the reason CandidateContactsEditor gives.
   $effect(() => {
-    const now = shown();
-    if (autosave.holding) return;
-    const mine = untrack(read);
-    if (now.headline !== mine.headline) headline = now.headline;
-    if (now.summary !== mine.summary) summary = now.summary;
+    const now = { headline: structured?.headline ?? '', summary: structured?.summary ?? '' };
+    autosave.follow(() => {
+      const mine = read();
+      if (now.headline !== mine.headline) headline = now.headline;
+      if (now.summary !== mine.summary) summary = now.summary;
+    });
   });
 
   $effect(() => () => {

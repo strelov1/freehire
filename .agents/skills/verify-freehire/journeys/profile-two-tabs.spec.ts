@@ -1,0 +1,82 @@
+// Journey: the profile is open in two tabs. What the newer tab saves survives the next save of
+// the older one, a retried save too.
+import { expect as baseExpect, type Page, test } from '@playwright/test';
+
+// The dev server compiles a route on its first visit (5-15s): wait longer than the 5s default.
+const expect = baseExpect.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 15_000 });
+
+const shot = (name: string) => `${process.env.VERIFY_EVIDENCE ?? 'test-results'}/profile-two-tabs-${name}.png`;
+
+async function signUp(page: Page) {
+  const account = { email: `verify+${crypto.randomUUID()}@example.com`, password: 'verify-password-123' };
+  expect((await page.request.post('/api/v1/auth/register', { data: account })).ok()).toBe(true);
+  expect((await page.request.post('/api/v1/me/onboarding/complete', { data: {} })).ok()).toBe(true);
+}
+
+async function open(page: Page, path: string) {
+  await page.goto(path);
+  await page.waitForLoadState('networkidle');
+  return page;
+}
+
+/** What the account holds, read back from the API. */
+async function saved(page: Page, path: string) {
+  return (await (await page.request.get(`/api/v1/me/${path}`)).json()).data;
+}
+
+test('an older tab keeps the contacts a newer one saved', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await signUp(page);
+  const contact = (tab: Page, name: string) => tab.locator('#account-contacts').getByLabel(name, { exact: true });
+  const enter = async (tab: Page, name: string, value: string) => {
+    await contact(tab, name).fill(value);
+    await contact(tab, name).press('Tab');
+  };
+  const contacts = async () => (await saved(page, 'resume')).contacts ?? {};
+
+  const older = await open(page, '/my/profile');
+  const newer = await open(await context.newPage(), '/my/profile');
+  await enter(newer, 'Phone', '+351 900 000 000');
+  await expect.poll(contacts).toMatchObject({ phone: '+351 900 000 000' });
+  await enter(older, 'Full name', 'Ada Lovelace');
+  await expect.poll(contacts).toMatchObject({ full_name: 'Ada Lovelace', phone: '+351 900 000 000' });
+
+  // A save that fails stays on screen, and its Retry keeps what was saved meanwhile.
+  await older.route('**/api/v1/me/resume/contacts', (route) => route.fulfill({ status: 500, json: {} }));
+  await enter(older, 'Location', 'Porto');
+  const retry = older.locator('#account-contacts').getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  await expect(contact(older, 'Location')).toHaveValue('Porto');
+  await older.screenshot({ path: shot('1-save-failed') });
+  await enter(newer, 'Phone', '+351 911 111 111');
+  await expect.poll(contacts).toMatchObject({ phone: '+351 911 111 111' });
+  await older.unroute('**/api/v1/me/resume/contacts');
+  await retry.click();
+  await expect
+    .poll(contacts)
+    .toMatchObject({ full_name: 'Ada Lovelace', location: 'Porto', phone: '+351 911 111 111' });
+  await expect(contact(older, 'Phone')).toHaveValue('+351 911 111 111');
+  await older.screenshot({ path: shot('2-retried') });
+});
+
+test('an older tab keeps the screening answers a newer one gave', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await signUp(page);
+  const answers = () => saved(page, 'screening-answers');
+
+  const older = await open(page, '/my/profile/screening');
+  const newer = await open(await context.newPage(), '/my/profile/screening');
+  await newer.getByLabel(/^Notice period/).fill('30');
+  await newer.getByLabel(/^Notice period/).press('Tab');
+  await expect.poll(answers).toMatchObject({ notice_period_days: 30 });
+  await older.getByLabel(/relocate/i).selectOption('yes');
+  await expect.poll(answers).toMatchObject({ notice_period_days: 30, willing_to_relocate: true });
+
+  // Taking one answer back is a change of its own.
+  await newer.getByLabel(/^Notice period/).fill('');
+  await newer.getByLabel(/^Notice period/).press('Tab');
+  await expect.poll(async () => (await answers()).notice_period_days).toBeUndefined();
+  expect((await answers()).willing_to_relocate).toBe(true);
+  await newer.screenshot({ path: shot('3-screening') });
+});

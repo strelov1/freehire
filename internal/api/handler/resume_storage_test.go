@@ -3,6 +3,7 @@ package handler
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -83,6 +84,7 @@ type fakeResumeRepo struct {
 	structCountries []string
 	structRegions   []string
 	contacts        []byte
+	contactsErr     error
 	extractStatus   resume.ExtractState
 	extractDetail   string
 	extractFor      pgtype.Timestamptz
@@ -244,6 +246,16 @@ func TestResume_DisabledStorage(t *testing.T) {
 	}
 }
 
+// The profile page writes back what it read, and contacts can be saved without CV storage.
+func TestResume_DisabledStorageStillReturnsContacts(t *testing.T) {
+	app, token := resumeStorageApp(t, resume.New(nil, &fakeResumeRepo{contacts: []byte(`{"full_name":"Ada"}`)}))
+
+	status, meta := resumeReq(t, app, fiber.MethodGet, "", token)
+	if status != fiber.StatusOK || meta.Contacts == nil || meta.Contacts.FullName != "Ada" {
+		t.Errorf("GET = %d/%+v, want 200 with the saved contacts", status, meta.Contacts)
+	}
+}
+
 func TestResume_GetStructuredShape(t *testing.T) {
 	blob, _ := json.Marshal(resumeextract.Structured{FullName: "Jane Doe", TotalYears: 5})
 
@@ -333,6 +345,17 @@ func TestResume_PutContactsAndGetParseStatus(t *testing.T) {
 	}
 	if meta.Contacts == nil || meta.Contacts.FullName != "Ada" || meta.Contacts.Email != "ada@example.com" {
 		t.Fatalf("contacts = %+v, want Ada / ada@example.com", meta.Contacts)
+	}
+}
+
+// The profile page writes back what it read, so contacts that could not be read must not look
+// like contacts nobody has entered.
+func TestResume_GetFailsWhenContactsCannotBeRead(t *testing.T) {
+	repo := &fakeResumeRepo{key: "resumes/1", set: true, contactsErr: errors.New("database down")}
+	app, token := resumeContactsApp(t, resume.New(newFakeResumeBlobs(), repo))
+
+	if status, _ := resumeReq(t, app, fiber.MethodGet, "", token); status != fiber.StatusInternalServerError {
+		t.Fatalf("GET status = %d, want 500", status)
 	}
 }
 
@@ -426,7 +449,7 @@ func (r *fakeResumeRepo) GetGeography(_ context.Context, _ int64) (db.GetUserRes
 func (r *fakeResumeRepo) GetCandidateContacts(_ context.Context, _ int64) ([]byte, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.contacts, nil
+	return r.contacts, r.contactsErr
 }
 
 func (r *fakeResumeRepo) SetCandidateContacts(_ context.Context, _ int64, blob []byte) error {

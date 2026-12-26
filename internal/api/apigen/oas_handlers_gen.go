@@ -17081,7 +17081,7 @@ func (s *Server) handleGetProfileRequest(args [0]string, argsEscaped bool, w htt
 
 // handleGetResumeRequest handles getResume operation.
 //
-// Always `200`: unconfigured storage or no résumé is a normal state. `structured` carries the
+// Unconfigured storage or no résumé is a normal state, answered with `200`. `structured` carries the
 // read-only structured résumé, or null when none is current.
 //
 // GET /me/resume

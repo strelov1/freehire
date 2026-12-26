@@ -167,8 +167,11 @@ start_api() {
   go build -o "$STATE/hire-server" ./cmd/server
   [ "$fingerprint" = "$(source_fingerprint)" ] || { log "source changed during the API build; run up again"; exit 1; }
   printf '%s\n' "$fingerprint" >"$STATE/source-fingerprint"
+  # Without CV storage GET /me/resume leaves out what the summary and education cards show. No
+  # storage listens there, so a CV upload fails.
   PORT=$API_PORT FRONTEND_ORIGIN="http://localhost:$WEB_PORT" \
     JWT_SECRET=verify-insecure-secret-0123456789abcdef \
+    S3_ENDPOINT=http://127.0.0.1:1 S3_BUCKET=verify S3_ACCESS_KEY=verify S3_SECRET_KEY=verify \
     nohup "$STATE/hire-server" </dev/null >"$STATE/server.log" 2>&1 &
   echo $! >"$STATE/server.pid"
   wait_for "http://localhost:$API_PORT/health" 60 '"database":"up"' || { tail -20 "$STATE/server.log" >&2; exit 1; }

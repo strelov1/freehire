@@ -63,6 +63,7 @@ Logs to read when something is off: `server.log`, `web.log`, `seed.log`, `migrat
 
 Not running, on purpose: Redis (the rate limiter fails open, the log shows `connection
 refused`, harmless), mail (no SES: sign-up works, email verification codes never arrive),
+CV storage (set to a closed port: the typed cards save and load, a CV upload fails),
 OAuth providers, payments, LLM features (no `LLM_*`: AI routes refuse). `VERIFY_LLM=stub`
 starts a stand-in on `api port + 3` that reads a search phrase from a fixed word list
 (`llm-stub.py`), which is enough to walk through `/onboarding`; it proves nothing about
@@ -106,7 +107,10 @@ Rules that came from failed runs:
   after every `goto` that is followed by input.
 - **Cold routes are slow.** `vite dev` compiles each route on its first visit (5-15s), so a
   journey uses `expect.configure({ timeout: 30_000 })` and `test.setTimeout(120_000)`, as
-  the shipped ones do. `up` warms `/jobs` and one job page.
+  the shipped ones do. `up` warms `/jobs` and one job page. Set `actionTimeout` too: without it
+  a click on a control that never comes waits for the whole test.
+- **An account without the onboarding**: `POST /api/v1/auth/register`, then
+  `POST /api/v1/me/onboarding/complete` with `{}`, both through `page.request`.
 - **Stable handles**: `getByTestId('job-card')`, roles with names (`combobox 'Search jobs'`,
   `button 'Create your account'`), `getByLabel('Email')`. When a locator misses, read the
   page snapshot in the failure's `error-context.md`; it lists every role and name.
@@ -118,7 +122,8 @@ Rules that came from failed runs:
 - Some lists open a posting in a new tab: wait for `context.waitForEvent('page')` only when the link has `target="_blank"` (the feed does not).
 - API checks go through the web origin (`page.request.get('/api/v1/...')`) or straight to
   `$VERIFY_API_URL` with curl.
-- Database side effects: `psql "$DATABASE_URL"` after `eval "$(stack.sh env)"`.
+- Database side effects: `psql "$DATABASE_URL"` after `eval "$(stack.sh env)"`, from inside the
+  checkout on the laptop, where mise provides `psql`.
 
 ## Evidence
 
