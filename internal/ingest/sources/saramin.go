@@ -417,7 +417,7 @@ func saraminEmploymentType(label string) string {
 var (
 	saraminYearsRe = regexp.MustCompile(`^경력\s*(\d+)\s*(?:년|~)`)
 	saraminAgoRe   = regexp.MustCompile(`(\d+)\s*(일|시간|분)\s*전`)
-	saraminDateRe  = regexp.MustCompile(`^~\s*(\d{1,2})\.(\d{1,2})`)
+	saraminDateRe  = regexp.MustCompile(`^~\s*(\d{1,2})\.(\d{1,2})\s*\((\S+)\)`)
 	saraminDayRe   = regexp.MustCompile(`^D-(\d+)$`)
 )
 
@@ -478,7 +478,13 @@ func saraminPostedAt(label string, now time.Time) *time.Time {
 	return &d
 }
 
-// saraminDeadline reads "~12.19(토)" (a month and day, the year implied) or "D-3". An open-ended
+// saraminWeekdays reads the weekday of a deadline label.
+var saraminWeekdays = map[string]time.Weekday{
+	"일": time.Sunday, "월": time.Monday, "화": time.Tuesday, "수": time.Wednesday,
+	"목": time.Thursday, "금": time.Friday, "토": time.Saturday,
+}
+
+// saraminDeadline reads "~12.19(토)" (a month, a day and its weekday) or "D-3". An open-ended
 // label ("상시채용", "채용시") carries no deadline.
 func saraminDeadline(label string, now time.Time) *time.Time {
 	today := now.In(saraminKST)
@@ -499,13 +505,16 @@ func saraminDeadline(label string, now time.Time) *time.Time {
 	}
 	mo, _ := strconv.Atoi(m[1])
 	d, _ := strconv.Atoi(m[2])
-	if mo < 1 || mo > 12 || d < 1 || d > 31 {
+	weekday, ok := saraminWeekdays[m[3]]
+	if !ok || mo < 1 || mo > 12 || d < 1 || d > 31 {
 		return nil
 	}
-	t := time.Date(today.Year(), time.Month(mo), d, 0, 0, 0, 0, time.UTC)
-	// A deadline is at most a few months out; one that reads as long past is next year's.
-	if t.Before(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -90)) {
-		t = t.AddDate(1, 0, 0)
+	// The label omits the year. A date falls on a different weekday in each of these three, so
+	// the weekday names the one meant.
+	for _, year := range []int{today.Year(), today.Year() + 1, today.Year() - 1} {
+		if t := time.Date(year, time.Month(mo), d, 0, 0, 0, 0, time.UTC); t.Weekday() == weekday {
+			return &t
+		}
 	}
-	return &t
+	return nil
 }
