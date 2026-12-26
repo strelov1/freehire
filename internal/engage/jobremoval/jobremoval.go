@@ -2,7 +2,8 @@
 // with or without an account, names a posting, pays through billing (internal/identity/billing,
 // job_removal.go), and once the payment is in the posting is hidden for good: its page,
 // shortcode links and search entry are gone, a re-listing at the source does not bring it back,
-// and the edge cache is purged so the 404 shows at once.
+// and the edge cache is purged so the 404 shows at once. A scam a moderator confirmed goes the
+// same way, free of charge (Remove).
 //
 // billing cannot import this package (engage is above identity), so it calls back through
 // billing.JobRemover, which the wiring (handler.go, cmd/billing-sync) sets to a *Service.
@@ -113,12 +114,27 @@ func (s *Service) RemovePaidJob(ctx context.Context, r billing.Removal) error {
 	}
 	for _, slug := range slugs {
 		log.Printf("jobremoval: removed job %d (%s), paid by session %s", r.JobID, slug, r.SessionID)
-		if s.purger == nil {
-			continue
-		}
-		if err := s.purger.PurgeJob(ctx, slug); err != nil {
+		if err := s.purge(ctx, slug); err != nil {
 			log.Printf("jobremoval: edge purge of %s failed, the cached page expires on its own: %v", slug, err)
 		}
 	}
 	return nil
+}
+
+// Remove hides the posting for good without a payment. A failed edge purge is an error, since a
+// cached scam page would stay up for a day; repeating the call only purges again.
+func (s *Service) Remove(ctx context.Context, jobID int64) error {
+	slug, err := s.q.RemoveJob(ctx, jobID)
+	if err != nil {
+		return err
+	}
+	return s.purge(ctx, slug)
+}
+
+// purge drops a hidden posting's pages from the edge cache.
+func (s *Service) purge(ctx context.Context, slug string) error {
+	if s.purger == nil {
+		return nil
+	}
+	return s.purger.PurgeJob(ctx, slug)
 }

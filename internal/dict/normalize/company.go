@@ -85,7 +85,12 @@ var legalSuffixes = map[string]struct{}{
 //
 // A single-word name is never stripped: "Limited" stays "limited", because an empty slug
 // silently matches nothing while a visibly odd company row can be found and fixed.
-func CompanySlug(name string) string { return trimTail(name, IsLegalFormBefore, true) }
+//
+// HTML codes are decoded first ([DecodeText]): "Barnes &amp; Noble" is the employer another
+// source calls "Barnes & Noble", not a second one at `barnes-amp-noble`.
+func CompanySlug(name string) string {
+	return trimTail(DecodeText(name), IsLegalFormBefore, true)
+}
 
 // formQualifiers are the words that are a corporate form only as the first half of a compound,
 // directly before the form it qualifies: the Indian and Sri Lankan "Private Limited", and its
@@ -179,7 +184,7 @@ func IsBoardNameTail(word string) bool {
 // live evidence — a slug that happens to be another employer's board is rejected by the probe
 // and the name gate, not accepted on the resemblance. It must never key a company.
 func BoardNameSlug(name string) string {
-	return trimTail(name, func(word, next string) bool {
+	return trimTail(DecodeText(name), func(word, next string) bool {
 		return IsLegalFormBefore(word, next) || IsBoardNameTail(word)
 	}, false)
 }
