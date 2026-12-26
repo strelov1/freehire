@@ -1,6 +1,9 @@
 package search
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestSearchRequestWithoutAVectorAsksForNoHybridRanking(t *testing.T) {
 	req := buildSearchRequest(SearchParams{Query: "golang", Sort: []string{"posted_at:desc"}, Limit: 20})
@@ -68,6 +71,16 @@ func TestSearchRequestWithQFieldsSetsAttributesToSearchOn(t *testing.T) {
 	req := buildSearchRequest(SearchParams{Query: "systems", QFields: []string{"title"}, Limit: 20})
 	if len(req.AttributesToSearchOn) != 1 || req.AttributesToSearchOn[0] != "title" {
 		t.Errorf("AttributesToSearchOn = %v, want [title]", req.AttributesToSearchOn)
+	}
+}
+
+func TestSearchRequestWithAttributesRetrievesOnlyThose(t *testing.T) {
+	req := buildSearchRequest(SearchParams{Attributes: []string{"id"}, Limit: 20})
+	if !slices.Equal(req.AttributesToRetrieve, []string{"id"}) {
+		t.Errorf("AttributesToRetrieve = %v, want [id]", req.AttributesToRetrieve)
+	}
+	if all := buildSearchRequest(SearchParams{Limit: 20}); all.AttributesToRetrieve != nil {
+		t.Errorf("AttributesToRetrieve = %v without attributes, want nil: the whole document", all.AttributesToRetrieve)
 	}
 }
 
