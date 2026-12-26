@@ -1,6 +1,7 @@
 package job_test
 
 import (
+	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -50,6 +51,32 @@ func TestNew_DerivesFacetsFromDraft(t *testing.T) {
 	}
 	if f.WorkMode != "remote" {
 		t.Errorf("WorkMode = %q, want remote", f.WorkMode)
+	}
+}
+
+// A source may hand the title and the place over still HTML-encoded. The site shows both as
+// plain text, so the codes are decoded before anything is derived from them or stored.
+func TestNew_DecodesHTMLCodesInTheTitleAndThePlace(t *testing.T) {
+	j, err := job.New(job.Draft{Input: jobderive.Input{
+		Source: "bayt", ExternalID: "ae:1", Title: "Food &amp; Beverage Manager", Company: "Acme",
+		Location: "M&#252;nchen",
+	}})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	f := j.Fields()
+	if f.Title != "Food & Beverage Manager" {
+		t.Errorf("Title = %q, want the characters", f.Title)
+	}
+	if want := normalize.JobSlug("Food & Beverage Manager", "Acme", "bayt", "ae:1"); f.PublicSlug != want {
+		t.Errorf("PublicSlug = %q, want %q", f.PublicSlug, want)
+	}
+	if f.Location != "München" || !slices.Equal(f.Countries, []string{"de"}) {
+		t.Errorf("place = %q in %v, want München in [de]", f.Location, f.Countries)
+	}
+
+	if _, err := job.New(job.Draft{Input: jobderive.Input{Source: "bayt", ExternalID: "ae:2", Title: "&nbsp;"}}); !errors.Is(err, job.ErrInvalidDraft) {
+		t.Errorf("a title of nothing but codes for blanks: err = %v, want ErrInvalidDraft", err)
 	}
 }
 

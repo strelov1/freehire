@@ -22,10 +22,13 @@ var (
 	// HAVE INSURANCE LICENSE" is a real vacancy.
 	placeholderWarnRe = regexp.MustCompile(`(?i)\b(do\s*n[o']?t\s+apply|please\s+ignore)\b`)
 	testWordRe        = regexp.MustCompile(`(?i)\btest(ing)?\b`)
+	// unfilledTitleRe is Cornerstone's prompt left in place of a title. All 397 open postings that
+	// carried it on 2026-12-26 had the prompt for a description too.
+	unfilledTitleRe = regexp.MustCompile(`(?i)ENTER DISPLAY JOB TITLE`)
 )
 
 // placeholderTitle reports whether a posting's title says it is a test placeholder.
 func placeholderTitle(title string) bool {
-	return placeholderTitleRe.MatchString(title) ||
+	return placeholderTitleRe.MatchString(title) || unfilledTitleRe.MatchString(title) ||
 		(placeholderWarnRe.MatchString(title) && testWordRe.MatchString(title))
 }
