@@ -16,11 +16,20 @@ and Retry SHALL follow the same rule.
 
 When the stored record cannot be read, nothing SHALL be saved and the card SHALL say so.
 
+The record is read right before it is written, in a request of its own. A change stored between
+the two is not seen and can be replaced: only a conditional write on the server would close that
+gap.
+
 #### Scenario: An older tab saves after a newer one
 
 - **WHEN** a person saves a phone number in one tab, and then their name in a tab opened before
   that
 - **THEN** both are stored
+
+#### Scenario: A field is cleared while a new CV is read
+
+- **WHEN** a person uploads a CV and clears their headline before it has been read
+- **THEN** the headline stays empty, whatever the new CV says
 
 #### Scenario: Two tabs answer screening questions
 

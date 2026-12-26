@@ -38,6 +38,17 @@ describe('CvSummaryCard — autosave', () => {
     await waitFor(() => expect(putResumeContacts).toHaveBeenCalledWith(cleared));
   });
 
+  it('keeps a cleared field owned while a newer CV, still being read, has none', async () => {
+    const { rerender } = render(CvSummaryCard, { props: { structured } });
+    const headline = screen.getByRole('textbox', { name: 'Headline' });
+
+    await fireEvent.input(headline, { target: { value: '' } });
+    await rerender({ structured: { full_name: 'Ada' } });
+    await fireEvent.focusOut(headline);
+
+    await waitFor(() => expect(putResumeContacts).toHaveBeenCalledWith({ headline: '', headline_set: true }));
+  });
+
   it('keeps a summary rewritten in another tab', async () => {
     render(CvSummaryCard, { props: { structured } });
     getResume.mockResolvedValue({ contacts: { summary: 'Rewritten.', summary_set: true } });

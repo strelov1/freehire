@@ -46,23 +46,22 @@
   const status = new SaveStatus();
 
   const read = (): Summary => ({ headline: headline.trim(), summary: summary.trim() });
+  // No trimmed field holds this, so an edit made to it shows which of the two the person changed.
+  // What is stored can't show it: a CV still being read has no headline, like one just cleared.
+  const UNTOUCHED = ' ';
   const autosave = new TextAutosave<Summary>({
     status,
     read,
     // Owned even when emptied (`_set`) — otherwise clearing Headline here is indistinguishable,
     // server-side, from never having set it, and the CV's own headline reappears on the next
     // read (internal/resume/owned.go). A field left alone is not claimed, so the next CV can
-    // still replace it. Until it is claimed it is the CV's: `structured`, as the card shows it.
+    // still replace it.
     save: (edit) =>
-      resumeStore.saveContacts((owned) => {
-        const before = {
-          headline: (owned.headline_set ? owned : structured)?.headline ?? '',
-          summary: (owned.summary_set ? owned : structured)?.summary ?? '',
-        };
-        const after = edit(before);
+      resumeStore.saveContacts(() => {
+        const { headline, summary } = edit({ headline: UNTOUCHED, summary: UNTOUCHED });
         return {
-          ...(after.headline !== before.headline && { headline: after.headline, headline_set: true }),
-          ...(after.summary !== before.summary && { summary: after.summary, summary_set: true }),
+          ...(headline !== UNTOUCHED && { headline, headline_set: true }),
+          ...(summary !== UNTOUCHED && { summary, summary_set: true }),
         };
       }),
   });
