@@ -10,7 +10,7 @@ Where the search profile says the user is and how they work, and the derived geo
 A profile SHALL be able to carry an optional `location_preferences` block recording both where the user **is** and where and how they **want** to work. The block is composed of the parts below — freely combinable and stored whole (as one value); every part and every field within it is optional, and a profile with no location preferences SHALL be represented by the block being absent (`null`). The block SHALL be:
 
 - `work_modes`: a set of accepted work arrangements, each drawn from the controlled work-mode vocabulary (`enrich.WorkModeValues`: `remote`/`hybrid`/`onsite`), deduplicated.
-- `remote`: the remote reach — `{ regions, countries }` — where `regions` is drawn from the controlled region vocabulary (`enrich.RegionValues`) and `countries` is a set of ISO 3166-1 alpha-2 codes; an empty reach means "worldwide".
+- `remote`: the remote reach — `{ regions, countries }` — where `regions` is drawn from the controlled region vocabulary (`enrich.RegionValues`) and `countries` is a set of ISO 3166-1 alpha-2 codes; an empty reach means "worldwide". With no work mode accepted by name, any mode is accepted, and the reach bounds work of every mode.
 - `base`: the user's current single location — `{ country, city }` — where `country` is an ISO 3166-1 alpha-2 code and `city` is free text. `base` is a **fact about the user**, not a preference: it states where they are, and is meaningful for every work arrangement. It MUST NOT be conditioned on which work modes the user accepts, and MUST NOT be dropped on save for a user who accepts only remote work — a remote worker's country still governs their right to work, their taxation, and their overlap with a team.
 - `relocation`: willingness to move — `{ open, regions, countries, cities }` — where `open` is a boolean and the target `regions`/`countries`/`cities` are the acceptable destinations; `open` with empty targets means "anywhere".
 
@@ -70,7 +70,41 @@ the saved value is whatever the user submits.
 
 - **WHEN** a signed-in user who has already saved a base country opens the profile editor
   and their CV derives a different country
-- **THEN** the control shows their saved country, not the derived one
+- **THEN** the control shows their saved country, not the derived one, and no derived city
+
+### Requirement: The profile asks where the user would take work whatever they accept
+
+The profile edit UI SHALL present the reach control when remote work is accepted and when
+no work mode is picked, since no work mode means any. What it shows SHALL be what the
+profile alert and "Apply my profile" search by. Dropping the last work mode SHALL NOT widen
+the search: a user whose reach was never asked, because they accepted physical work only,
+starts with the reach at their base country. Saved preferences with physical work only do not
+tell a reach that was never asked from an empty one, so an editor opened on them treats it as
+never asked.
+
+#### Scenario: A country stated at sign-up survives a change of mind
+
+- **WHEN** a user whose onboarding answer was Portugal, with no work mode, accepts on-site
+  work in the profile editor and then drops it again
+- **THEN** the reach control shows Portugal throughout the time no work mode is picked, and
+  the saved preferences bound the search to Portugal again
+
+#### Scenario: Dropping on-site work keeps the search at home
+
+- **WHEN** a user with a base in Portugal who accepts only on-site work drops it
+- **THEN** the reach is saved as Portugal, not as empty
+
+#### Scenario: Anywhere stays anywhere
+
+- **WHEN** a user with no work mode and an empty reach accepts a work mode and drops it again
+  without leaving the editor
+- **THEN** the reach is still empty
+
+#### Scenario: The onboarding answer "Anywhere" keeps where the user lives
+
+- **WHEN** a user whose CV names Germany finishes onboarding with "Anywhere"
+- **THEN** the saved preferences hold Germany as their base, with no work mode and an empty
+  reach, so the search stays unbounded
 
 ### Requirement: The profile read exposes the derived geography read-only
 

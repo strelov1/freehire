@@ -35,6 +35,8 @@ Each file: an H1, one paragraph, then `Sub-features`, `How to get to it (user PO
 
 - [Job feed and search](./jobs-search.md): the `/jobs` feed, keyword search, opening a posting.
 - [Sign up and save a job](./signup-and-save.md): email + password registration, saving to the tracking board.
+- [Place: onboarding and the Location card](./profile-location.md): the "Where" answer, the card's
+  formats, reach and base field. Needs `VERIFY_LLM=stub`.
 - [Public search API](./public-api.md): `/api/v1/jobs/search`, a posting by slug, the dropped-filter report.
 - Mobile account navigation: run `verify.sh web/e2e/account-shell.spec.ts` to check
   the drawer on CV readiness and profile pages at a 375px viewport.

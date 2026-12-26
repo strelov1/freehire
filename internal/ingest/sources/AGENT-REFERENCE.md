@@ -84,11 +84,14 @@ A bounded, per-page aggregator (a per-run budget, a deadline margin, the coverag
 the listing) writes that walk once: `hydrateNew` (`kit.HydrateNew`) partitions the listing into
 seen refreshes, covered body-less postings and the pages the budget buys, reads them through
 `FetchDetails`, fails on none-answered and logs the deferrals. An adapter supplies its `Hydration`
-(log names, budget, workers, margin), its base-job builder, and — only when its listing is not
-newest first — an `order` for the unseen slice. The adapters it does not fit keep their own loop:
-one that drops postings before the gate (`netempregos`' hidden employers), spends the budget on
-fresh and backlog lanes (`jobsch`, `jobteaser`), stops at a rate limit (`pracuj`), or has no
-none-answered failure (`vagas`, `infojobsbr`, `devglobaljobs`).
+(log names, budget, workers, margin), its base-job builder, and — only when the budget should not
+go to the head of the listing — an `order` for the unseen slice. `Backlog` spends a part of the
+budget on the moving window of `hydrationLanes`. A page that failed is dropped until a later run
+reads it, unless the adapter asks for a marker in its place: `MarkUnreadable`, or `DeferIdentities`
+when the listing names the posting by its stored identity. The adapters it does not fit keep their
+own loop: one that fills its fresh lane from a search (`jobsch`), stores a posting without its body
+when the page failed (`skipthedrive`), stops at a rate limit (`pracuj`), or has no none-answered
+failure (`vagas`, `devglobaljobs`, `xing`).
 
 ## The Scrapling tier (the sources no plain client reaches)
 

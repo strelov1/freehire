@@ -63,7 +63,10 @@ Logs to read when something is off: `server.log`, `web.log`, `seed.log`, `migrat
 
 Not running, on purpose: Redis (the rate limiter fails open, the log shows `connection
 refused`, harmless), mail (no SES: sign-up works, email verification codes never arrive),
-OAuth providers, payments, LLM features (no `LLM_*`: AI routes refuse).
+OAuth providers, payments, LLM features (no `LLM_*`: AI routes refuse). `VERIFY_LLM=stub`
+starts a stand-in on `api port + 3` that reads a search phrase from a fixed word list
+(`llm-stub.py`), which is enough to walk through `/onboarding`; it proves nothing about
+the AI routes themselves.
 
 **Isolation.** Two instances can run side by side if their api ports differ (each worktree
 gets its own `$PORT` from mise). `up` refuses to start over a live instance in the same
