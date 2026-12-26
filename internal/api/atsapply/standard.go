@@ -17,7 +17,7 @@ import (
 // Facts is what the resolver knows about the posting an attempt is for.
 type Facts struct {
 	// JobCountries are the posting's ISO 3166-1 alpha-2 codes (jobs.countries). Empty means
-	// unknown: a work-authorization question that depends on it then parks.
+	// unknown: a work-authorization question that names no country itself then parks.
 	JobCountries []string
 }
 
@@ -87,9 +87,12 @@ func isDemographicLabel(label string) bool {
 // one the candidate answers on every retry and never sees used. Wider than sensitiveTerms'
 // "authoriz"/"visa"/"sponsor": it also carries the British "authoris", eligibility and "work
 // permit", which the sensitive gate missed and the model was drafting. Policy boilerplate
-// ("I authorize ... to contact references") is not one (notAQuestionTerms).
+// ("I authorize ... to contact references") is not one (notAQuestionTerms), unless the label rule for
+// sponsorship would answer it: "We are an equal opportunity employer. Are you authorized to work in
+// the US without visa sponsorship?"
 func isWorkAuthLabel(label string) bool {
-	return !containsAnyTerm(label, notAQuestionTerms) && answertopic.IsWorkAuthorization(label)
+	return answertopic.IsWorkAuthorization(label) &&
+		(!containsAnyTerm(label, notAQuestionTerms) || containsAllTerms(label, sponsorshipKeywords))
 }
 
 // resolveDecline answers a demographic disclosure with the form's own decline option.
@@ -235,15 +238,23 @@ func optionRank(label string) (int, bool) {
 	return 0, false
 }
 
+const workAuthUnanswered = "work authorization is answered only from the candidate's stated countries or sponsorship answer"
+
 // resolveStandard answers, from a structured fact, the standard questions keyed by their
 // label. Exactly one of the three holds:
 //
 //   - ok: answered from a fact, or by the form's own decline option;
 //   - park != "": the label is one of this file's categories and nothing answered it, so the
-//     question parks rather than fall through to the answer bank or the drafter;
+//     question parks rather than fall through to the answer bank or the drafter (an optional
+//     one stays blank);
 //   - neither: the label is none of them, or the field is optional. The ordinary sources apply.
 func resolveStandard(f MergedField, answers map[string]string, facts Facts) (resolved ResolvedField, park string, ok bool) {
 	if !f.Required {
+		// The label rules read an optional question too, and give every one with "visa" and "sponsor"
+		// in it the same answer.
+		if isWorkAuthLabel(f.Label) && !sponsorshipAnswers(f.Label, answers, facts) {
+			return ResolvedField{}, workAuthUnanswered, false
+		}
 		return ResolvedField{}, "", false
 	}
 	// A compound ask across two categories ("willing to work on-site AND legally authorized to
@@ -273,10 +284,11 @@ func resolveStandard(f MergedField, answers map[string]string, facts Facts) (res
 		// A free-text sponsorship question is the one exception: labelAnswerKeyFor fills it
 		// with the candidate's own yes/no. Any other free-text work-authorization question
 		// parks, or "authorized_countries" ("US, BR") would land in the text box as is.
-		if key, matched := matchLabelAnswerKey(f.Label); matched && key == "visa_sponsorship_needed" && len(f.Options) == 0 {
+		if key, matched := matchLabelAnswerKey(f.Label); matched && key == "visa_sponsorship_needed" && len(f.Options) == 0 &&
+			sponsorshipAnswers(f.Label, answers, facts) {
 			return ResolvedField{}, "", false
 		}
-		return ResolvedField{}, "work authorization is answered only from the candidate's stated countries or sponsorship answer", false
+		return ResolvedField{}, workAuthUnanswered, false
 	case isWorkModeLabel(f.Label):
 		return ResolvedField{}, "relocation and on-site questions are answered only from the candidate's stated preferences", false
 	case containsAnyTerm(f.Label, hearAboutTerms):

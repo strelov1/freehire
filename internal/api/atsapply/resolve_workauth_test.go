@@ -99,7 +99,7 @@ func TestResolve_WorkAuthorizationParksWithoutAFact(t *testing.T) {
 		facts       Facts
 	}{
 		{"nothing stated", "Are you currently authorized to work in the U.S.?", map[string]string{}, Facts{JobCountries: []string{"us"}}},
-		{"posting country unknown", "Are you currently authorized to work in the U.S.?", authUS, Facts{}},
+		{"posting country unknown", "Are you currently authorized to work in the country where this job is located?", authUS, Facts{}},
 		{"sponsorship unstated", "Do you now or in the future require sponsorship?", map[string]string{"authorized_countries": "US"}, Facts{}},
 		{"eligibility type asked, not yes/no", "Which best describes your work authorisation status for the location of the posting?", authUS, Facts{JobCountries: []string{"us"}}},
 		{"conditional on eligibility", "If you are eligible, please select the status that allows you to work and live in that Country", authUS, Facts{JobCountries: []string{"us"}}},
@@ -116,22 +116,6 @@ func TestResolve_WorkAuthorizationParksWithoutAFact(t *testing.T) {
 	}
 }
 
-// A country named only inside the question's words is NOT a fact this can use: the location
-// dictionary resolves location lines ("Berlin (Germany)"), not sentences, and reading one out
-// of prose would be a guess. Only the posting's own countries (jobs.countries) count.
-func TestResolve_WorkAuthorizationIgnoresACountryNamedInTheQuestion(t *testing.T) {
-	answers := map[string]string{"authorized_countries": "GB"}
-	plan := Resolve([]MergedField{yesNoField("Do you currently have the right to work in the UK?")}, answers, false, Facts{})
-	if plan.FullyResolved() {
-		t.Fatalf("answered from a country parsed out of the question's words: %+v", plan.Fields)
-	}
-	// The same question on a posting known to be in the UK is answered.
-	plan = Resolve([]MergedField{yesNoField("Do you currently have the right to work in the UK?")}, answers, false, Facts{JobCountries: []string{"gb"}})
-	if len(plan.Unmapped) != 0 || plan.Fields[0].Value != "1" {
-		t.Fatalf("plan = %+v, want Yes from authorized_countries on a UK posting", plan)
-	}
-}
-
 // The stored country list is a list, not an answer: on a free-text work-authorization question
 // it must not be typed into the box as "US, BR". Only the candidate's own sponsorship yes/no
 // reaches a text field, verbatim.
@@ -142,6 +126,10 @@ func TestResolve_WorkAuthorizationTextQuestionNeverTakesTheCountryList(t *testin
 	}
 	if plan := Resolve([]MergedField{text("Are you authorized to work in the US?")}, answers, false, Facts{JobCountries: []string{"us"}}); len(plan.Fields) != 0 {
 		t.Errorf("a free-text authorization question was filled %q: want parked", plan.Fields[0].Value)
+	}
+	// "No" is the answer to "will you require sponsorship", and the opposite of the answer here.
+	if plan := Resolve([]MergedField{text("Are you authorized to work in the US without visa sponsorship?")}, answers, false, Facts{JobCountries: []string{"us"}}); len(plan.Fields) != 0 {
+		t.Errorf("a free-text question about working without sponsorship was filled %q: want parked", plan.Fields[0].Value)
 	}
 	plan := Resolve([]MergedField{text("Will you require visa sponsorship?")}, answers, false, Facts{})
 	if len(plan.Fields) != 1 || plan.Fields[0].Value != "No" {
