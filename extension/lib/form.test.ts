@@ -190,6 +190,7 @@ describe('planLabelFills', () => {
     expect(filled('Nombre*', 'Primer apellido*', 'Segundo apellido')).toEqual(['Ada']);
     expect(filled('Nombres*', 'Apellido paterno*', 'Apellido materno*')).toEqual(['Ada']);
     expect(filled('Nombre', 'Apellidos del contacto de emergencia')).toEqual(['Ada Lovelace']);
+    expect(filled('Nombre', 'Primer apellido del contacto de emergencia')).toEqual(['Ada Lovelace']);
   });
 
   it("does not pair a name with the other half in another form, a newsletter's", () => {

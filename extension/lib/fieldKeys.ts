@@ -328,7 +328,8 @@ export function asksOfAnother(label: string): boolean {
   const opening = openingOf(text, SYNONYMS);
   if (opening) return ofAnother(opening);
   const whole = openingOf(text, WHOLE);
-  if (!whole) return false;
+  // "Primer apellido del contacto de emergencia" opens with no word of the tables.
+  if (!whole) return SURNAME.test(text) && EMERGENCY.test(text);
   return whole.key === 'email' || whole.key === 'phone' ? ofAnother(whole) : EMERGENCY.test(whole.rest);
 }
 
@@ -372,11 +373,11 @@ const EMERGENCY = /emergen[cz]|urgenc|notfall/;
 
 /** Whether the words after a contact detail make it someone else's: "Teléfono de emergencia",
  *  "Téléphone portable d'urgence", "E-mail do gestor". "Teléfono de contacto" and "Vorname des
- *  Bewerbers" are the candidate's own. */
+ *  Bewerbers" are the candidate's own, and "do not use your work email" is English. */
 function ofAnother({ key, rest }: Opening): boolean {
   if (!CONTACT_KEYS.has(key)) return false;
   if (EMERGENCY.test(rest)) return true;
-  const ofSomeone = /^(\S+ )?(del?|d[aiou]|des|della|dell|d)[ '’]/;
+  const ofSomeone = /^(\S+ )?(?!do not )(del?|d[aiou]|des|della|dell|d)[ '’]/;
   const ofCandidate =
     / (contact[eo]?|contato|contatto|candidat[eo]?|postulante|solicitante|bewerbers?|bewerberin|kandidat(en|in))$/;
   // A bracket is read on its own: "Teléfono de contacto (móvil)", "Teléfono (de la empresa)".

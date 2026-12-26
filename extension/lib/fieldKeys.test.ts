@@ -93,6 +93,14 @@ describe('matchFieldKey', () => {
     expect(matchFieldKey(label)).toBeNull();
   });
 
+  // "do" is Portuguese for "of the", and English for something else.
+  it.each([
+    ['Email address (do not use your work email)', 'email'],
+    ['Phone number (please do not add spaces)', 'phone'],
+  ])('reads the English instruction in %j as one', (label, key) => {
+    expect(matchFieldKey(label)).toBe(key);
+  });
+
   it("tells the applicant's own details in German from another person's", () => {
     expect(matchFieldKey('Vorname des Bewerbers')).toBe('firstName');
     expect(matchFieldKey('Telefonnummer des/der Bewerbers/Bewerberin')).toBe('phone');
