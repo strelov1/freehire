@@ -231,16 +231,6 @@ JOIN jobs j ON j.id = c.job_id
 WHERE c.user_id = sqlc.arg(user_id)
   AND c.agent_session_id = ANY(sqlc.arg(session_ids)::text[]);
 
--- name: DeleteUsageForUser :exec
--- Erase one user's consumption ledger. Account deletion does NOT call this: usage_ledger
--- cascades on users (0121), so DeleteUser already erases it, and me_delete's integration
--- test asserts that. These two exist so the plan's own tests can prove the tables empty.
-DELETE FROM usage_ledger WHERE user_id = $1;
-
--- name: DeleteUsageDailyForUser :exec
--- Erase one user's daily counters. See DeleteUsageForUser.
-DELETE FROM usage_daily WHERE user_id = $1;
-
 -- name: GetProUntilSources :one
 -- The plan and where it came from, in one read.
 --

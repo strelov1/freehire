@@ -40,7 +40,7 @@ LIMIT sqlc.arg(batch_size);
 -- Targeted description rewrite shared by the per-source description-repair workers (e.g.
 -- cmd/backfill-echojobs, cmd/backfill-descriptions): sets the description and the refreshed
 -- content_hash (recomputed in Go from the row's indexed fields with the new description) so the
--- row re-indexes. Stamps updated_at, which keeps the row in ListJobsUpdatedAfter's window.
+-- row re-indexes. Stamps updated_at.
 -- Only the description and hash move; the deterministic facets are re-derived separately by
 -- cmd/backfill-derive.
 UPDATE jobs
@@ -48,20 +48,6 @@ SET description  = sqlc.arg(description),
     content_hash = sqlc.arg(content_hash),
     updated_at   = now()
 WHERE id = sqlc.arg(id);
-
--- name: ListJobsUpdatedAfter :many
--- Incremental keyset scan: like ListJobsByIDAfter but only rows changed at or after
--- the cutoff. Currently dormant: cmd/reindex has no --since flag, so nothing outside
--- tests calls it. Every write path (UpsertJob, the close sweeps, SetJobEnrichment,
--- UpdateJobDerived on a fingerprint move) stamps updated_at = now(), so this captures
--- new, re-crawled, closed, and re-enriched jobs — enough to bring an index current
--- without re-pushing the whole table. Returns closed rows too, so the caller deletes
--- a freshly-closed job from the index.
-SELECT *
-FROM jobs_read
-WHERE id > sqlc.arg(after_id) AND updated_at >= sqlc.arg(since)
-ORDER BY id
-LIMIT sqlc.arg(batch_size);
 
 -- name: ListJobIDsAfter :many
 -- Id-only projection of ListJobsByIDAfter, used as the corruption-degrade path:

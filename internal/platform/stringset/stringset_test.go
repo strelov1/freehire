@@ -5,15 +5,20 @@ import (
 	"testing"
 )
 
-func TestSorted(t *testing.T) {
-	if Sorted(nil) != nil {
-		t.Error("empty set must return nil")
+func TestOf(t *testing.T) {
+	if got := Of("go", "c", "go"); !reflect.DeepEqual(got, map[string]bool{"go": true, "c": true}) {
+		t.Errorf("got %v", got)
 	}
-	if Sorted(map[string]struct{}{}) != nil {
-		t.Error("empty (non-nil) set must return nil")
+	if got := Of(); got == nil || len(got) != 0 {
+		t.Errorf("no items must return an empty, non-nil set, got %v", got)
 	}
-	got := Sorted(map[string]struct{}{"go": {}, "c": {}, "rust": {}})
-	if !reflect.DeepEqual(got, []string{"c", "go", "rust"}) {
-		t.Errorf("got %v, want [c go rust]", got)
+}
+
+func TestContainsAny(t *testing.T) {
+	if !ContainsAny("remote first", []string{"office", "remote"}) {
+		t.Error("want a match")
+	}
+	if ContainsAny("remote first", []string{"office"}) || ContainsAny("remote first", nil) {
+		t.Error("want no match")
 	}
 }

@@ -67,8 +67,8 @@ func (r *QueriesRepository) Report(ctx context.Context) ([]ProviderReport, error
 			})),
 			ShardsInState:  int(row.ShardsInState),
 			InFlight:       int(row.InFlight),
-			NextDueAt:      timePtr(row.NextDueAt),
-			LastFinishedAt: timePtr(row.LastFinishedAt),
+			NextDueAt:      pgconv.TimePtr(row.NextDueAt),
+			LastFinishedAt: pgconv.TimePtr(row.LastFinishedAt),
 		})
 	}
 	return out, nil
@@ -101,14 +101,6 @@ func (r *QueriesRepository) SaveOverride(ctx context.Context, in OverrideInput) 
 		return fmt.Errorf("save override for %s: %w", in.Provider, err)
 	}
 	return nil
-}
-
-func timePtr(ts pgtype.Timestamptz) *time.Time {
-	if !ts.Valid {
-		return nil
-	}
-	t := ts.Time
-	return &t
 }
 
 func int4Ptr(v *int) pgtype.Int4 {

@@ -3,7 +3,8 @@ package worker
 import (
 	"fmt"
 	"log"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -95,13 +96,8 @@ freehire_worker_last_run_partial{%s} %d
 `, labels, partial)
 	}
 	if len(work.stages) > 0 {
-		names := make([]string, 0, len(work.stages))
-		for name := range work.stages {
-			names = append(names, name)
-		}
-		sort.Strings(names)
 		b.WriteString("# HELP freehire_worker_stage_seconds How long each stage of the worker's last run took.\n# TYPE freehire_worker_stage_seconds gauge\n")
-		for _, name := range names {
+		for _, name := range slices.Sorted(maps.Keys(work.stages)) {
 			fmt.Fprintf(&b, "freehire_worker_stage_seconds{%s,stage=%q} %f\n", labels, name, work.stages[name])
 		}
 	}

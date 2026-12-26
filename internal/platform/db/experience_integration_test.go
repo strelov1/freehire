@@ -16,18 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-func seedExperienceUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
-}
 
 // The bank's core promise is that import is additive and never duplicates. That rests on
 // the unique index, not on the import code — so this is where it has to be proven.
@@ -36,8 +25,8 @@ func TestExperienceAtomClaimKeyIsUniquePerOwner(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	alice := seedExperienceUser(t, pool, "atoms-alice@example.test")
-	bob := seedExperienceUser(t, pool, "atoms-bob@example.test")
+	alice := insertUser(t, pool, "atoms-alice@example.test")
+	bob := insertUser(t, pool, "atoms-bob@example.test")
 
 	const key = "cut latency 20s to 1s"
 	first, err := q.InsertExperienceAtomIfNew(ctx, InsertExperienceAtomIfNewParams{
@@ -87,7 +76,7 @@ func TestExperienceAtomClaimKeyUpgradesFromAgentInferred(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	alice := seedExperienceUser(t, pool, "upgrade-alice@example.test")
+	alice := insertUser(t, pool, "upgrade-alice@example.test")
 
 	const key = "built reelmente.app with react and next.js"
 	first, err := q.InsertExperienceAtomIfNew(ctx, InsertExperienceAtomIfNewParams{
@@ -136,7 +125,7 @@ func TestExperienceAtomClaimKeyNeverDowngradesFromConfirmed(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	alice := seedExperienceUser(t, pool, "nodowngrade-alice@example.test")
+	alice := insertUser(t, pool, "nodowngrade-alice@example.test")
 
 	const key = "led the postgres migration"
 	first, err := q.InsertExperienceAtomIfNew(ctx, InsertExperienceAtomIfNewParams{
@@ -174,7 +163,7 @@ func TestExperienceAtomClaimKeyStaysUnconfirmedAcrossRepeatedAgentInferred(t *te
 	q := New(pool)
 	ctx := context.Background()
 
-	alice := seedExperienceUser(t, pool, "stillunconfirmed-alice@example.test")
+	alice := insertUser(t, pool, "stillunconfirmed-alice@example.test")
 
 	const key = "shipped the onboarding flow"
 	if _, err := q.InsertExperienceAtomIfNew(ctx, InsertExperienceAtomIfNewParams{
@@ -201,7 +190,7 @@ func TestExperienceFillBlanksNeverOverwrites(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	alice := seedExperienceUser(t, pool, "blanks-alice@example.test")
+	alice := insertUser(t, pool, "blanks-alice@example.test")
 
 	created, err := q.CreateExperienceEmployment(ctx, CreateExperienceEmploymentParams{
 		UserID: alice, Kind: "job",
@@ -292,8 +281,8 @@ func TestExperienceDeleteEmploymentCascadesToAtoms(t *testing.T) {
 	q := New(pool)
 	ctx := context.Background()
 
-	alice := seedExperienceUser(t, pool, "cascade-alice@example.test")
-	bob := seedExperienceUser(t, pool, "cascade-bob@example.test")
+	alice := insertUser(t, pool, "cascade-alice@example.test")
+	bob := insertUser(t, pool, "cascade-bob@example.test")
 
 	job, err := q.CreateExperienceEmployment(ctx, CreateExperienceEmploymentParams{
 		UserID: alice, Kind: "job", Company: "RingCentral", Role: "SWE", Stack: []string{},
@@ -339,7 +328,7 @@ func TestMergeExperienceAtomsIsAtomic(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
-	alice := seedExperienceUser(t, pool, "merge-alice@example.test")
+	alice := insertUser(t, pool, "merge-alice@example.test")
 
 	keep, err := q.InsertExperienceAtomIfNew(ctx, InsertExperienceAtomIfNewParams{
 		UserID: alice, Claim: "Built a plugin for live and batch", ClaimKey: "built a plugin for live and batch",
@@ -401,7 +390,7 @@ func TestMergeExperienceAtomsLeavesLoserWhenKeepIsGone(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
-	alice := seedExperienceUser(t, pool, "merge-keepgone@example.test")
+	alice := insertUser(t, pool, "merge-keepgone@example.test")
 
 	loser, err := q.InsertExperienceAtomIfNew(ctx, InsertExperienceAtomIfNewParams{
 		UserID: alice, Claim: "Untouched claim", ClaimKey: "untouched claim",

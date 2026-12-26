@@ -15,6 +15,7 @@ package db
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -42,7 +43,7 @@ func TestFuzzyDedup_CandidatesExcludeRowsWithoutACompany(t *testing.T) {
 			t.Fatalf("companies include the empty slug: %v", companies)
 		}
 	}
-	if !containsSlug(companies, "acme") {
+	if !slices.Contains(companies, "acme") {
 		t.Errorf("companies = %v, want acme (two open unclaimed rows)", companies)
 	}
 }
@@ -68,7 +69,7 @@ func TestFuzzyDedup_CompaniesIncludeOnesWithOnlyAMarkerToRelease(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CompaniesWithFuzzyDedupCandidates: %v", err)
 	}
-	if !containsSlug(companies, "solo") {
+	if !slices.Contains(companies, "solo") {
 		t.Errorf("companies = %v, want solo — it still holds a fuzzy marker to reconsider", companies)
 	}
 }
@@ -92,7 +93,7 @@ func TestFuzzyDedup_CompaniesSkipOnesWhoseSecondCandidateIsPrivate(t *testing.T)
 	if err != nil {
 		t.Fatalf("CompaniesWithFuzzyDedupCandidates: %v", err)
 	}
-	if containsSlug(companies, "priv") {
+	if slices.Contains(companies, "priv") {
 		t.Errorf("companies = %v, want no priv — its only other candidate is private", companies)
 	}
 }
@@ -291,17 +292,6 @@ func jobWithCompany(externalID, title, companySlug string) UpsertJobParams {
 	p.CompanySlug = companySlug
 	p.Company = companySlug
 	return p
-}
-
-// containsSlug is the string counterpart of the id-keyed contains in
-// job_duplicate_semantic_integration_test.go.
-func containsSlug(haystack []string, needle string) bool {
-	for _, s := range haystack {
-		if s == needle {
-			return true
-		}
-	}
-	return false
 }
 
 // markDuplicate stands in for whatever EXACT pass claimed a row, so a test can assert the fuzzy

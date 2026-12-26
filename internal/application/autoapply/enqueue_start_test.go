@@ -21,7 +21,7 @@ import (
 type fakeQueue struct {
 	applied     bool
 	existing    *db.GetAutoApplyQueueEntryForJobRow
-	stage       pgtype.Text
+	stage       string
 	appliedErr  error
 	existingErr error
 	insertErr   error
@@ -56,7 +56,7 @@ func (q *fakeQueue) GetAutoApplyQueueEntryForJob(context.Context, db.GetAutoAppl
 	return *q.existing, nil
 }
 
-func (q *fakeQueue) GetApplicationStage(context.Context, db.GetApplicationStageParams) (pgtype.Text, error) {
+func (q *fakeQueue) GetUserJobStage(context.Context, db.GetUserJobStageParams) (string, error) {
 	return q.stage, nil
 }
 
@@ -362,7 +362,7 @@ func TestStart_FaultsPassThroughAndCreateNothing(t *testing.T) {
 // Tracking is best-effort, optional, and never moves a job already on the board.
 func TestStart_TrackingIsBestEffortAndNeverMovesAStagedJob(t *testing.T) {
 	f := newStart()
-	f.q.stage = pgtype.Text{String: "interview", Valid: true}
+	f.q.stage = "interview"
 	if err := f.start(t); err != nil {
 		t.Fatalf("start = %v", err)
 	}

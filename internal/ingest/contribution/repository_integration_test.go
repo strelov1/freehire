@@ -27,16 +27,6 @@ func startPostgres(t *testing.T) *pgxpool.Pool {
 	return testdb.Pool(t)
 }
 
-func insertUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	return id
-}
-
 func insertJob(t *testing.T, pool *pgxpool.Pool, source, externalID string) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
@@ -51,7 +41,7 @@ func TestRecordInsertsAPendingBoard(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	repo := NewQueriesRepository(db.New(pool))
-	userID := insertUser(t, pool, "u@example.test")
+	userID := testdb.User(t, pool, "u@example.test")
 
 	in := RecordInput{SubmittedBy: userID, URL: "https://jobs.ashbyhq.com/blitzy", Source: "ashby", Board: "blitzy", Surface: SurfaceCLI}
 
@@ -96,8 +86,8 @@ func TestRecordReopensARejectedBoard(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	repo := NewQueriesRepository(db.New(pool))
-	first := insertUser(t, pool, "rejected-first@example.com")
-	second := insertUser(t, pool, "rejected-second@example.com")
+	first := testdb.User(t, pool, "rejected-first@example.com")
+	second := testdb.User(t, pool, "rejected-second@example.com")
 
 	in := RecordInput{SubmittedBy: first, URL: "https://jobs.ashbyhq.com/dormant", Source: "ashby", Board: "dormant"}
 	rec, err := repo.Record(ctx, in)
@@ -128,7 +118,7 @@ func TestRecordStillRejectsDuplicateOfAnActiveBoard(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	repo := NewQueriesRepository(db.New(pool))
-	userID := insertUser(t, pool, "active-dup@example.com")
+	userID := testdb.User(t, pool, "active-dup@example.com")
 
 	rec, err := repo.Record(ctx, RecordInput{
 		SubmittedBy: userID, URL: "https://jobs.ashbyhq.com/live", Source: "ashby", Board: "live",
@@ -180,7 +170,7 @@ func TestRecordConcurrentDuplicateRecordsOnce(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	repo := NewQueriesRepository(db.New(pool))
-	userID := insertUser(t, pool, "race@example.test")
+	userID := testdb.User(t, pool, "race@example.test")
 
 	in := RecordInput{SubmittedBy: userID, URL: "https://jobs.lever.co/acme", Source: "lever", Board: "acme"}
 
@@ -218,7 +208,7 @@ func TestRecordReviewInsertsAndDedupsAndFeedsListByUser(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	repo := NewQueriesRepository(db.New(pool))
-	userID := insertUser(t, pool, "review@example.test")
+	userID := testdb.User(t, pool, "review@example.test")
 
 	rec, err := repo.RecordReview(ctx, userID, "https://example.test/careers/1", SurfaceWeb)
 	if err != nil {
@@ -271,8 +261,8 @@ func TestListByUserIsScopedToTheCaller(t *testing.T) {
 	pool := startPostgres(t)
 	ctx := context.Background()
 	repo := NewQueriesRepository(db.New(pool))
-	alice := insertUser(t, pool, "alice-list@example.test")
-	bob := insertUser(t, pool, "bob-list@example.test")
+	alice := testdb.User(t, pool, "alice-list@example.test")
+	bob := testdb.User(t, pool, "bob-list@example.test")
 
 	if _, err := repo.Record(ctx, RecordInput{SubmittedBy: alice, URL: "https://jobs.lever.co/a", Source: "lever", Board: "a"}); err != nil {
 		t.Fatalf("Record alice: %v", err)
@@ -298,7 +288,7 @@ func TestInspectLeverBoardDoesNotConfuseDataResidencies(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			pool := startPostgres(t)
 			ctx := context.Background()
-			userID := insertUser(t, pool, "residency-contributor@example.test")
+			userID := testdb.User(t, pool, "residency-contributor@example.test")
 			var originalID int64
 			if err := pool.QueryRow(ctx, `INSERT INTO jobs(source,external_id,url,title,public_slug) VALUES('lever','acme:old-role',$1,'Existing engineer','original-lever-role') RETURNING id`, tc.existingURL).Scan(&originalID); err != nil {
 				t.Fatal(err)

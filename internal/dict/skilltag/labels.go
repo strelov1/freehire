@@ -3,8 +3,8 @@ package skilltag
 import (
 	"maps"
 	"slices"
-	"strings"
-	"unicode"
+
+	namenorm "github.com/strelov1/freehire/internal/dict/normalize"
 )
 
 // Display labels for the canonical skill slugs.
@@ -98,7 +98,7 @@ var displayNames = map[string]string{
 	"mep":                              "MEP",
 	"iso-17025":                        "ISO/IEC 17025",
 	// Occupational safety. Every one of these is an acronym or a vendor's own
-	// stylization, which is what this map is for — titleCase renders them "Osha",
+	// stylization, which is what this map is for — namenorm.TitleCaseSlug renders them "Osha",
 	// "Nfpa" and "Velocityehs".
 	"osha":                          "OSHA",
 	"epa":                           "EPA",
@@ -555,7 +555,7 @@ func Label(canonical string) string {
 	if name, ok := displayNames[canonical]; ok {
 		return name
 	}
-	return titleCase(canonical)
+	return namenorm.TitleCaseSlug(canonical)
 }
 
 // Labels is the whole canonical vocabulary with its display names — the catalog
@@ -590,20 +590,4 @@ func Canonicals() []string {
 		set[a.canonical] = struct{}{}
 	}
 	return slices.Sorted(maps.Keys(set))
-}
-
-// titleCase capitalises each hyphen-separated word: "data-engineering" → "Data
-// Engineering". Only the first rune is touched, so a slug that already carries an inner
-// capital (none do today) would keep it.
-func titleCase(slug string) string {
-	words := strings.Split(slug, "-")
-	for i, w := range words {
-		if w == "" {
-			continue
-		}
-		r := []rune(w)
-		r[0] = unicode.ToUpper(r[0])
-		words[i] = string(r)
-	}
-	return strings.Join(words, " ")
 }

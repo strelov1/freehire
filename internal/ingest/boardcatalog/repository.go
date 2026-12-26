@@ -292,7 +292,7 @@ func (r *QueriesRepository) Entry(ctx context.Context, provider, board string) (
 
 // EntryForRegion retains the exact catalogue identity for ATS API residencies.
 func (r *QueriesRepository) EntryForRegion(ctx context.Context, provider, board, region string) (sources.CompanyEntry, bool, error) {
-	row, err := r.q.GetBoardForResolveInRegion(ctx, db.GetBoardForResolveInRegionParams{Provider: provider, Board: board, Region: region})
+	row, err := r.q.GetBoardForResolve(ctx, db.GetBoardForResolveParams{Provider: provider, Board: board, Region: pgconv.TextValid(region)})
 	return r.resolvedBoardEntry(ctx, provider, board, &region, row, err)
 }
 

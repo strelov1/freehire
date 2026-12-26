@@ -52,7 +52,7 @@ ON CONFLICT (provider, shard) DO NOTHING;
 -- crawl is still executing, so the fleet would under-count itself and launch past its cap —
 -- and the surviving run would finish with nothing to report to. The row goes on the next
 -- tick after it is reaped; until then the provider launches nothing (the layout gate in
--- ClaimDueHeavyRuns), so the extra row changes no run's shard count.
+-- ClaimDueRuns), so the extra row changes no run's shard count.
 DELETE FROM ingest_run_state rs
 WHERE rs.provider = sqlc.arg(provider)
   AND rs.shard > COALESCE(
@@ -73,10 +73,10 @@ DELETE FROM ingest_run_state
 WHERE provider <> ALL (sqlc.arg(providers)::text[])
   AND claimed_at IS NULL;
 
--- name: ClaimDueHeavyRuns :many
--- Take up to max_runs due runs, exactly once each, from the HEAVY pool only. See
--- ClaimDueLightRuns for the sibling that claims from the other pool: the scheduler calls
--- both every tick, each against its own budget (ingestsched.DefaultHeavyCap /
+-- name: ClaimDueRuns :many
+-- Take up to max_runs due runs, exactly once each, from one pool only: the HEAVY one when
+-- heavy is true, the light one when it is false. The scheduler calls it for both pools
+-- every tick, each against its own budget (ingestsched.DefaultHeavyCap /
 -- ingestsched.DefaultCap - DefaultHeavyCap), so a burst of long sharded crawls can never
 -- crowd the short tail out of the fleet the way freehire-ops' scripts/host2/ingest-slot.sh's own HEAVY_SLOTS
 -- split exists to prevent for the flock semaphore this scheduler replaces.
@@ -100,9 +100,8 @@ WHERE provider <> ALL (sqlc.arg(providers)::text[])
 --   - raising 1 shard to 3 with the whole-provider run in flight would start shards 2 and 3
 --     over companies that run already holds.
 --
--- Otherwise identical to ClaimDueLightRuns and to the single query both replace: the CTE
--- resolves cadence/timeout through the same LEFT JOIN and defaults the listing uses, so a
--- claim can never disagree with the report; FOR UPDATE ... SKIP LOCKED is what makes two
+-- The CTE resolves cadence/timeout through the same LEFT JOIN and defaults the listing uses,
+-- so a claim can never disagree with the report; FOR UPDATE ... SKIP LOCKED is what makes two
 -- overlapping scheduler ticks safe, `OF rs` naming only the run-state table since FOR
 -- UPDATE may not apply to the nullable side of an outer join; a row is claimable when due
 -- and unclaimed, or when its claim has outlived the provider's timeout plus grace — a
@@ -137,53 +136,13 @@ WITH candidate AS (
     -- owns it. COALESCE to false: while the column exists, a provider nobody has handed
     -- over is still the static timer's.
     AND COALESCE(s.managed, false)
-    -- The heavy-pool gate. See the query's header for what "heavy" means and why it is
-    -- read the same way in Go and SQL.
+    -- The pool gate. See the query's header for what "heavy" means and why it is read the
+    -- same way in Go and SQL. The gate is never NULL, so every due, managed row belongs to
+    -- exactly one pool.
     AND (COALESCE(s.heavy, false)
          OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
+        = sqlc.arg(heavy)::boolean
     -- The layout gate. See the query's header.
-    AND (SELECT count(*) = COALESCE(s.shards, sqlc.arg(default_shards)::int)
-                AND max(l.shard) = COALESCE(s.shards, sqlc.arg(default_shards)::int)
-                AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
-                             OR l.claimed_shards = COALESCE(s.shards, sqlc.arg(default_shards)::int))
-         FROM ingest_run_state l WHERE l.provider = rs.provider)
-    ORDER BY rs.next_due_at
-    LIMIT sqlc.arg(max_runs)
-    FOR UPDATE OF rs SKIP LOCKED
-)
-UPDATE ingest_run_state rs
-SET claimed_at      = now(),
-    claimed_shards  = c.shards,
-    last_started_at = now(),
-    next_due_at     = now() + make_interval(secs => c.cadence_sec)
-FROM candidate c
-WHERE rs.provider = c.provider AND rs.shard = c.shard
-RETURNING rs.provider, rs.shard, c.shards, c.timeout_sec;
-
--- name: ClaimDueLightRuns :many
--- The LIGHT pool's half of ClaimDueHeavyRuns: identical query, opposite gate. See that
--- query's header for the reasoning shared by both — the predicate, the reclaim arm, the
--- heavy/light split's purpose — and for why sqlc leaves the two written out in full rather
--- than shared.
-WITH candidate AS (
-    SELECT rs.provider,
-           rs.shard,
-           (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider)::int AS shards,
-           COALESCE(s.cadence_sec, sqlc.arg(default_cadence_sec)::int) AS cadence_sec,
-           COALESCE(s.timeout_sec, sqlc.arg(default_timeout_sec)::int) AS timeout_sec
-    FROM ingest_run_state rs
-    LEFT JOIN ingest_schedule s ON s.provider = rs.provider
-    WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
-        OR (rs.claimed_at IS NOT NULL
-            AND rs.claimed_at < now() - make_interval(
-                    secs => COALESCE(s.timeout_sec, sqlc.arg(default_timeout_sec)::int)
-                            + sqlc.arg(grace_sec)::int)))
-    AND COALESCE(s.managed, false)
-    -- The light-pool gate: the negation of ClaimDueHeavyRuns's heavy gate, so every due,
-    -- managed row is claimed by exactly one of the two queries and never by both.
-    AND NOT (COALESCE(s.heavy, false)
-             OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
-    -- The layout gate, as in ClaimDueHeavyRuns.
     AND (SELECT count(*) = COALESCE(s.shards, sqlc.arg(default_shards)::int)
                 AND max(l.shard) = COALESCE(s.shards, sqlc.arg(default_shards)::int)
                 AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
@@ -215,9 +174,9 @@ SET claimed_at       = NULL,
     last_error       = NULLIF(sqlc.arg(last_error)::text, '')
 WHERE provider = sqlc.arg(provider) AND shard = sqlc.arg(shard)::int;
 
--- name: ListInFlightHeavyRuns :many
--- Every claimed HEAVY-pool run, with what the scheduler needs to ask the service manager
--- about it. See ListInFlightLightRuns for the other pool, and ClaimDueHeavyRuns for what
+-- name: ListInFlightRuns :many
+-- Every claimed run of one pool (heavy picks it, as in ClaimDueRuns), with what the
+-- scheduler needs to ask the service manager about it. See ClaimDueRuns for what
 -- "heavy" means and why the two pools are counted apart: the budget each pool claims
 -- against next tick is that pool's own cap minus how many of ITS runs are still going, so a
 -- heavy provider running long must never shrink the light tail's own budget, and vice versa.
@@ -249,34 +208,16 @@ CROSS JOIN LATERAL (
                     (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider))::int AS shards
 ) run
 WHERE rs.claimed_at IS NOT NULL
-  AND (COALESCE(s.heavy, false) OR run.shards > 1)
+  AND (COALESCE(s.heavy, false) OR run.shards > 1) = sqlc.arg(heavy)::boolean
 ORDER BY rs.claimed_at;
 
--- name: ListInFlightLightRuns :many
--- The LIGHT pool's half of ListInFlightHeavyRuns: identical query, opposite gate. See that
--- query's header for why the fleet's claimed runs are counted apart by pool, and why the
--- shard count is the one recorded at claim.
-SELECT rs.provider,
-       rs.shard,
-       run.shards,
-       COALESCE(s.timeout_sec, sqlc.arg(default_timeout_sec)::int) AS timeout_sec
-FROM ingest_run_state rs
-LEFT JOIN ingest_schedule s ON s.provider = rs.provider
-CROSS JOIN LATERAL (
-    SELECT COALESCE(rs.claimed_shards,
-                    (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider))::int AS shards
-) run
-WHERE rs.claimed_at IS NOT NULL
-  AND NOT (COALESCE(s.heavy, false) OR run.shards > 1)
-ORDER BY rs.claimed_at;
-
--- name: PreviewDueHeavyRuns :many
--- What ClaimDueHeavyRuns WOULD take from the heavy pool, without taking it. Shadow mode's
+-- name: PreviewDueRuns :many
+-- What ClaimDueRuns WOULD take from the same pool, without taking it. Shadow mode's
 -- read: the first deployment lands underneath a fleet still driven by the static timers, so
 -- a tick that advanced a due time would desynchronise state the real timers know nothing
--- about. See PreviewDueLightRuns for the other pool.
+-- about.
 --
--- The predicate is copied from ClaimDueHeavyRuns rather than shared, because sqlc has no
+-- The predicate is copied from ClaimDueRuns rather than shared, because sqlc has no
 -- way to share one. A divergence between the two would make the shadow run a measurement of
 -- something other than what apply mode does, so they are asserted equivalent by an
 -- integration test rather than by inspection.
@@ -300,31 +241,7 @@ WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
     AND COALESCE(s.managed, false)
     AND (COALESCE(s.heavy, false)
          OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
-    AND (SELECT count(*) = COALESCE(s.shards, sqlc.arg(default_shards)::int)
-                AND max(l.shard) = COALESCE(s.shards, sqlc.arg(default_shards)::int)
-                AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
-                             OR l.claimed_shards = COALESCE(s.shards, sqlc.arg(default_shards)::int))
-         FROM ingest_run_state l WHERE l.provider = rs.provider)
-ORDER BY rs.next_due_at
-LIMIT sqlc.arg(max_runs);
-
--- name: PreviewDueLightRuns :many
--- The LIGHT pool's half of PreviewDueHeavyRuns: identical query, opposite gate, mirroring
--- ClaimDueLightRuns the same way PreviewDueHeavyRuns mirrors ClaimDueHeavyRuns.
-SELECT rs.provider,
-       rs.shard,
-       (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider)::int AS shards,
-       COALESCE(s.timeout_sec, sqlc.arg(default_timeout_sec)::int) AS timeout_sec
-FROM ingest_run_state rs
-LEFT JOIN ingest_schedule s ON s.provider = rs.provider
-WHERE ((rs.claimed_at IS NULL AND rs.next_due_at <= now())
-    OR (rs.claimed_at IS NOT NULL
-        AND rs.claimed_at < now() - make_interval(
-                secs => COALESCE(s.timeout_sec, sqlc.arg(default_timeout_sec)::int)
-                        + sqlc.arg(grace_sec)::int)))
-    AND COALESCE(s.managed, false)
-    AND NOT (COALESCE(s.heavy, false)
-             OR (SELECT count(*) FROM ingest_run_state peer WHERE peer.provider = rs.provider) > 1)
+        = sqlc.arg(heavy)::boolean
     AND (SELECT count(*) = COALESCE(s.shards, sqlc.arg(default_shards)::int)
                 AND max(l.shard) = COALESCE(s.shards, sqlc.arg(default_shards)::int)
                 AND bool_and(l.claimed_at IS NULL OR l.claimed_shards IS NULL
@@ -340,7 +257,7 @@ LIMIT sqlc.arg(max_runs);
 -- paylocity rows would bury the answer.
 --
 -- shards_in_state is counted from run state rather than read from the override, for the
--- same reason ClaimDueHeavyRuns/ClaimDueLightRuns count it: the rows ARE the shard count,
+-- same reason ClaimDueRuns counts it: the rows ARE the shard count,
 -- and a report that read the intended number instead would show a healthy 24 while 12 rows
 -- existed.
 SELECT b.provider,

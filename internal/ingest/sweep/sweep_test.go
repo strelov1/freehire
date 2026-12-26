@@ -432,14 +432,15 @@ func TestSitemapLDJSONRereadsStoredDeadlines(t *testing.T) {
 }
 
 func TestWithDetailReread(t *testing.T) {
-	now := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
+	added := detailFieldAdded["sitemapldjson"].added
+	now := added.Add(12 * time.Hour)
 	off, err := BodyRefreshFor("", "", now)
 	if err != nil {
 		t.Fatalf("BodyRefreshFor: %v", err)
 	}
 
-	got := off.WithDetailReread("ess", now)
-	want := BodyRefresh{Cutoff: deadlineReadLive, Slices: 7, Slot: 0}
+	got := off.WithDetailReread("sitemapldjson", now)
+	want := BodyRefresh{Cutoff: added, Slices: 64, Slot: 0}
 	if got != want {
 		t.Errorf("listed provider = %+v, want %+v", got, want)
 	}
@@ -449,8 +450,8 @@ func TestWithDetailReread(t *testing.T) {
 	}
 
 	// A row that can never be stamped must not come back for as long as the source lists it.
-	over := deadlineReadLive.Add(21*24*time.Hour + time.Hour)
-	if got := off.WithDetailReread("ess", over); got.Enabled() {
+	over := added.Add(3*64*24*time.Hour + time.Hour)
+	if got := off.WithDetailReread("sitemapldjson", over); got.Enabled() {
 		t.Errorf("past the window = %+v, want disabled", got)
 	}
 
@@ -459,7 +460,7 @@ func TestWithDetailReread(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BodyRefreshFor: %v", err)
 	}
-	if got := set.WithDetailReread("ess", now); got != set {
+	if got := set.WithDetailReread("sitemapldjson", now); got != set {
 		t.Errorf("provider with its own refresh = %+v, want %+v", got, set)
 	}
 }

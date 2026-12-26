@@ -782,47 +782,6 @@ func (q *Queries) ListBookingsDueForReminder(ctx context.Context, arg ListBookin
 	return items, nil
 }
 
-const listMentorBusyIntervals = `-- name: ListMentorBusyIntervals :many
-SELECT starts_at, ends_at
-FROM mentor_busy_intervals
-WHERE mentor_id = $1
-  AND starts_at < $2 AND ends_at > $3
-ORDER BY starts_at
-`
-
-type ListMentorBusyIntervalsParams struct {
-	MentorID    int64              `json:"mentor_id"`
-	WindowEnd   pgtype.Timestamptz `json:"window_end"`
-	WindowStart pgtype.Timestamptz `json:"window_start"`
-}
-
-type ListMentorBusyIntervalsRow struct {
-	StartsAt pgtype.Timestamptz `json:"starts_at"`
-	EndsAt   pgtype.Timestamptz `json:"ends_at"`
-}
-
-// The other half of the busy set: intervals read from the mentor's own calendar. Empty
-// until that sync ships, and carries only the bounds — no title, no attendee.
-func (q *Queries) ListMentorBusyIntervals(ctx context.Context, arg ListMentorBusyIntervalsParams) ([]ListMentorBusyIntervalsRow, error) {
-	rows, err := q.db.Query(ctx, listMentorBusyIntervals, arg.MentorID, arg.WindowEnd, arg.WindowStart)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListMentorBusyIntervalsRow{}
-	for rows.Next() {
-		var i ListMentorBusyIntervalsRow
-		if err := rows.Scan(&i.StartsAt, &i.EndsAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listPendingMentorProfiles = `-- name: ListPendingMentorProfiles :many
 SELECT m.id, m.user_id, m.company_slug, m.slug, m.display_name, m.headline, m.bio, m.topics, m.languages, m.timezone, m.session_duration_min, m.buffer_before_min, m.buffer_after_min, m.min_notice_min, m.horizon_days, m.meeting_url, m.status, m.paused, m.decided_by, m.decided_at, m.created_at, m.updated_at, m.show_photo, m.seniority, c.name AS company_name,
     EXISTS (

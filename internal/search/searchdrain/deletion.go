@@ -10,9 +10,9 @@ import (
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
-// DeletionStore is the persistence the deletion runner needs: Store's lease/retry shape minus Jobs and Reap.
+// DeletionStore is the persistence the deletion runner needs: Store's lease/retry shape minus Jobs.
 // There is no Jobs because a removal is identified by primary key and the job row may already be hard-deleted.
-// There is no Reap because this claim skips nothing, so nothing strands.
+// This claim skips nothing, so nothing strands and no cleanup is needed.
 type DeletionStore interface {
 	Claim(ctx context.Context, batch, leaseSeconds int) ([]Claimed, error)
 	Complete(ctx context.Context, entries []Claimed) error
@@ -52,10 +52,6 @@ func (r DeletionRunner) Run(ctx context.Context, opt RunOptions) (DeletionStats,
 		BatchSize:    opt.BatchSize,
 		LeaseSeconds: opt.LeaseSeconds,
 		MaxPerRun:    opt.MaxPerRun,
-		OnWave: func(outbox.Stats) {
-			log.Printf("search-drain: progress deleted=%d failed=%d dead=%d",
-				rn.stats.Deleted, rn.stats.Failed, rn.stats.DeadLettered)
-		},
 	}, rn.processWave, nil)
 	if err != nil {
 		return rn.stats, fmt.Errorf("claim deletions: %w", err)

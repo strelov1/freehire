@@ -290,7 +290,6 @@ var engineeringPhraseAliases2 = []phraseAlias{
 	{"diseño dirigido por el dominio", "domain-driven-design"},
 	{"diseno dirigido por el dominio", "domain-driven-design"},
 	{"desarrollo dirigido por pruebas", "tdd"},
-	{"sistemas distribuidos", "distributed-systems"},
 	// dictionary requests batch (2026-11). Each ambiguous bare word is reachable only qualified:
 	// "whisper quietly", "group policy" renewals, "midpoint" of a range and "expo" stands are prose.
 	{"material ui", "material-ui"}, {"material-ui", "material-ui"}, {"mui x", "material-ui"},

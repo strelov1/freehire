@@ -18,6 +18,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 // queueJob inserts a job and returns its id, so an outbox row has something to point at.
@@ -415,11 +417,7 @@ func assertRoughlyAgo(t *testing.T, ts pgtype.Timestamptz, want time.Duration) {
 // AGGREGATE makes of each state, not how a row reaches it.
 func queueAutoApplyEntry(t *testing.T, pool *pgxpool.Pool, externalID string, set string) {
 	t.Helper()
-	var userID int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email) VALUES ($1) RETURNING id`, externalID+"@example.test").Scan(&userID); err != nil {
-		t.Fatalf("insert user for %s: %v", externalID, err)
-	}
+	userID := testdb.User(t, pool, externalID+"@example.test")
 	jobID := queueJob(t, pool, externalID)
 	if _, err := pool.Exec(context.Background(),
 		`INSERT INTO auto_apply_queue (user_id, job_id) VALUES ($1, $2)`, userID, jobID); err != nil {

@@ -44,7 +44,7 @@ RETURNING q.id, q.user_id, q.job_id, q.tailored_cv_id, j.source, j.external_id, 
 
 -- name: DeleteAutoApplyEntry :exec
 -- Retire an attempt that submitted successfully. jobtracking's MarkJobApplied (called in
--- the same transaction, alongside LockJobForApply) is the durable record; the queue entry
+-- the same transaction, alongside LockJob) is the durable record; the queue entry
 -- has nothing left to say. Mirrors DeleteApplyFormEntry.
 --
 -- Records the attempt's `submitted` event in the same statement (migration 0196): the
@@ -120,16 +120,6 @@ RETURNING captcha_attempts, failed_at;
 SELECT id, user_id, job_id, tailored_cv_id, review_decision
 FROM auto_apply_queue
 WHERE id = sqlc.arg(id);
-
--- name: GetApplicationStage :one
--- The caller's own current stage for a job, or pgx.ErrNoRows when no application row
--- exists yet — the check behind "put the job on the board at stage preparing when auto-apply
--- starts, but never move a job already on the board" (auto-apply-review-tracking): a NULL
--- stage on an existing row and no row at all are both "not on the board" and both call for
--- the same preparing default: the difference does not matter to the caller.
-SELECT stage
-FROM applications
-WHERE user_id = sqlc.arg(user_id) AND job_id = sqlc.arg(job_id);
 
 -- name: EnqueueAutoApply :one
 -- Creates the candidate-facing entry that starts the tailor-then-review sequence

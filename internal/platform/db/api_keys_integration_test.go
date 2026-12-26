@@ -14,28 +14,17 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
-)
 
-// seedAPIKeyUser creates an account that may hold API keys — verified, because
-// CreateAPIKey refuses an address that was never proven.
-func seedAPIKeyUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
-	t.Helper()
-	var id int64
-	if err := pool.QueryRow(context.Background(),
-		`INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&id); err != nil {
-		t.Fatalf("seed user %s: %v", email, err)
-	}
-	return id
-}
+	"github.com/strelov1/freehire/internal/platform/testdb"
+)
 
 func TestAPIKeyQueries(t *testing.T) {
 	pool := startPostgres(t)
 	q := New(pool)
 	ctx := context.Background()
 
-	alice := seedAPIKeyUser(t, pool, "alice@example.test")
-	bob := seedAPIKeyUser(t, pool, "bob@example.test")
+	alice := testdb.VerifiedUser(t, pool, "alice@example.test")
+	bob := testdb.VerifiedUser(t, pool, "bob@example.test")
 
 	const liveHash = "hash-alice-live"
 	live, err := q.CreateAPIKey(ctx, CreateAPIKeyParams{

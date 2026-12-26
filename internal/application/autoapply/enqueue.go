@@ -51,7 +51,7 @@ type EnqueueStore interface {
 	GetUserJobApplied(ctx context.Context, arg db.GetUserJobAppliedParams) (bool, error)
 	EnqueueAutoApply(ctx context.Context, arg db.EnqueueAutoApplyParams) (int64, error)
 	GetAutoApplyQueueEntryForJob(ctx context.Context, arg db.GetAutoApplyQueueEntryForJobParams) (db.GetAutoApplyQueueEntryForJobRow, error)
-	GetApplicationStage(ctx context.Context, arg db.GetApplicationStageParams) (pgtype.Text, error)
+	GetUserJobStage(ctx context.Context, arg db.GetUserJobStageParams) (string, error)
 }
 
 // Allowance is the plan meter's charge. *plan.Store satisfies it.
@@ -246,15 +246,12 @@ type AllowanceRefusal struct{ Decision plan.Decision }
 
 func (r *AllowanceRefusal) Error() string { return "autoapply: start refused: allowance spent" }
 
-// queueableUnadvertised are the providers auto-apply queues but the auto_apply_available
-// facet does not advertise. Empty today: Recruitee left it once it gained a submit path
-// (atsapply's browserUseProviders). Each entry spends a daily tailoring turn on attempts
-// that cannot end in a submission, so it is a product decision to make on purpose, never
-// one to drift into.
-var queueableUnadvertised = map[string]bool{}
-
 // Queueable reports whether auto-apply may queue an attempt against a posting from source:
-// every provider the auto_apply_available facet advertises, plus queueableUnadvertised.
+// every provider the auto_apply_available facet advertises.
+//
+// Queueing a provider the facet does not advertise spends a daily tailoring turn on attempts
+// that cannot end in a submission, so it is a product decision to make on purpose, never one
+// to drift into.
 //
 // Derived from the facet (jobview.AutoApplyProviders) rather than listed again because one
 // direction is an invariant, not a coincidence: a provider the search filter advertises must
@@ -266,17 +263,14 @@ var queueableUnadvertised = map[string]bool{}
 // executor and enforcement (atsapply.SubmittableProviders); an attempt that cannot still
 // tailors and gets reviewed, then parks with a named reason in cmd/auto-apply.
 func Queueable(source string) bool {
-	return jobview.AutoApplyProviders[source] || queueableUnadvertised[source]
+	return jobview.AutoApplyProviders[source]
 }
 
 // QueueableSources lists every queueable provider, sorted, for callers that must enumerate
 // the set (a test over each source) instead of asking about one.
 func QueueableSources() []string {
-	out := make([]string, 0, len(jobview.AutoApplyProviders)+len(queueableUnadvertised))
+	out := make([]string, 0, len(jobview.AutoApplyProviders))
 	for provider := range jobview.AutoApplyProviders {
-		out = append(out, provider)
-	}
-	for provider := range queueableUnadvertised {
 		out = append(out, provider)
 	}
 	slices.Sort(out)
@@ -353,14 +347,13 @@ func (e *Enqueuer) ensureTracked(ctx context.Context, userID int64, job db.Job) 
 	if e.Tracker == nil {
 		return
 	}
-	current, err := e.Queue.GetApplicationStage(ctx, db.GetApplicationStageParams{
-		UserID: userID, JobID: pgtype.Int8{Int64: job.ID, Valid: true},
-	})
+	// No row and a NULL stage are both "not on the board": both read as empty here.
+	current, err := e.Queue.GetUserJobStage(ctx, db.GetUserJobStageParams{UserID: userID, JobID: job.ID})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		log.Printf("auto-apply: reading current stage for user %d job %d: %v", userID, job.ID, err)
 		return
 	}
-	if current.Valid {
+	if current != "" {
 		return
 	}
 	stage := string(userjob.StagePreparing)

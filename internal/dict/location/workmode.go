@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
+	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // descriptionWorkModePhrases maps a work mode to anchored phrases that signal it in a job
@@ -146,7 +147,7 @@ func (g phraseGuards) withdraws(text string, start, end int) bool {
 	if j := strings.IndexAny(tail, ".;!?"); j >= 0 {
 		tail = tail[:j]
 	}
-	return containsAny(tail, g.refusals) || containsAny(sentenceAround(text, start, end), g.perks)
+	return stringset.ContainsAny(tail, g.refusals) || stringset.ContainsAny(sentenceAround(text, start, end), g.perks)
 }
 
 // startsWordAny reports whether one of words starts a word in s at or after from. A
@@ -304,7 +305,7 @@ const travelPerkQualifierWindow = denialQualifierWindow
 func travelPerkQualified(text string, start, end int) bool {
 	before := text[max(0, start-travelPerkQualifierWindow):start]
 	after := text[end:min(len(text), end+travelPerkQualifierWindow)]
-	return containsAny(before, travelPerkQualifiers) || containsAny(after, travelPerkQualifiers)
+	return stringset.ContainsAny(before, travelPerkQualifiers) || stringset.ContainsAny(after, travelPerkQualifiers)
 }
 
 // remoteDenialPhrases are the sentences with which a posting denies remote work outright. A
@@ -370,20 +371,11 @@ func RemoteContradicted(desc string) bool {
 			if len(tail) > denialQualifierWindow {
 				tail = tail[:denialQualifierWindow]
 			}
-			if !containsAny(tail, denialQualifiers) {
+			if !stringset.ContainsAny(tail, denialQualifiers) {
 				return true
 			}
 			// A qualified denial is not the last word: a posting may hedge one sentence and
 			// state another plainly, so the scan continues rather than returning false.
-		}
-	}
-	return false
-}
-
-func containsAny(s string, subs []string) bool {
-	for _, sub := range subs {
-		if strings.Contains(s, sub) {
-			return true
 		}
 	}
 	return false

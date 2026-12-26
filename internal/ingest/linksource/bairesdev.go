@@ -34,17 +34,6 @@ func (bairesdev) Match(u *url.URL) bool {
 	return host(u) == "applicants.bairesdev.com" && bairesDevJobPath.MatchString(u.Path)
 }
 
-// bairesDevPosting selects the JobPosting ld+json fields the public endpoint returns.
-type bairesDevPosting struct {
-	Title              string `json:"title"`
-	Description        string `json:"description"`
-	DatePosted         string `json:"datePosted"`
-	JobLocationType    string `json:"jobLocationType"`
-	HiringOrganization struct {
-		Name string `json:"name"`
-	} `json:"hiringOrganization"`
-}
-
 // Resolve fetches the posting from the public JobPosting endpoint keyed by the job id parsed
 // from the link. The id is numeric and the API URL is built here (the raw link is never
 // followed), so a hijacked link cannot redirect the fetch to another host.
@@ -59,7 +48,7 @@ func (b bairesdev) Resolve(ctx context.Context, raw string) (sources.Job, bool, 
 	}
 	careerID, jobID := m[1], m[2]
 
-	var p bairesDevPosting
+	var p genericPosting
 	api := "https://applicants.bairesdev.com/api/JobPosting?JobPostingId=" + jobID
 	if err := b.http.GetJSON(ctx, api, &p); err != nil {
 		return sources.Job{}, false, err

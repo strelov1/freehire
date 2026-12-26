@@ -1,10 +1,11 @@
 package location
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/strelov1/freehire/internal/platform/htmltext"
-	"github.com/strelov1/freehire/internal/platform/stringset"
 )
 
 // regionScopePhrases anchor an explicit "this role is restricted to a named place" statement,
@@ -119,7 +120,7 @@ func regionScopeFromClause(clause string) (countries, regions []string) {
 	for _, tok := range strings.Split(separatorReplacer.Replace(clause), ",") {
 		resolveRestrictionToken(tok, countrySet, regionSet)
 	}
-	return stringset.Sorted(countrySet), stringset.Sorted(regionSet)
+	return slices.Sorted(maps.Keys(countrySet)), slices.Sorted(maps.Keys(regionSet))
 }
 
 // resolveRestrictionToken keeps names such as "Bosnia and Herzegovina" whole,

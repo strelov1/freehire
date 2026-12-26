@@ -103,7 +103,7 @@ type DuplicateClosureGeoAllRow struct {
 //
 // A copy on a job board does not add a country to the employer's own posting. When the owner is
 // from a non-aggregator source and its own columns name a place (a country, or a region other
-// than global, as jobview.geoPinned tests), members from an AGGREGATOR source add no countries
+// than global, as enrich.GeoPinned tests), members from an AGGREGATOR source add no countries
 // or regions (owner_pinned, adds_countries). They still add cities and metros, and every
 // non-aggregator member still adds everything, which is the per-city case of issue #2225.
 // Boards stamp their own market or a long eligibility list on what they copy: on 2026-12-18, 58

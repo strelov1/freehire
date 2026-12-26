@@ -89,7 +89,8 @@ func (r *QueriesRepository) ListPending(ctx context.Context) ([]ReportDetail, er
 // MarkResolved marks a pending report resolved, storing the note as the review reason.
 // The query is scoped to status='pending', so a concurrent second decision gets ErrAlreadyDecided.
 func (r *QueriesRepository) MarkResolved(ctx context.Context, id, reviewedBy int64, note string) (Report, error) {
-	rep, err := r.q.MarkReportResolved(ctx, db.MarkReportResolvedParams{
+	rep, err := r.q.MarkReportDecided(ctx, db.MarkReportDecidedParams{
+		Status:       "resolved",
 		ID:           id,
 		ReviewedBy:   reviewedBy,
 		ReviewReason: note,
@@ -105,7 +106,8 @@ func (r *QueriesRepository) MarkResolved(ctx context.Context, id, reviewedBy int
 
 // MarkDismissed marks a pending report dismissed (see MarkResolved for the status scope).
 func (r *QueriesRepository) MarkDismissed(ctx context.Context, id, reviewedBy int64, reviewReason string) (Report, error) {
-	rep, err := r.q.MarkReportDismissed(ctx, db.MarkReportDismissedParams{
+	rep, err := r.q.MarkReportDecided(ctx, db.MarkReportDecidedParams{
+		Status:       "dismissed",
 		ID:           id,
 		ReviewedBy:   reviewedBy,
 		ReviewReason: reviewReason,

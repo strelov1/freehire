@@ -422,58 +422,6 @@ func (q *Queries) ListSubmissionsByUser(ctx context.Context, submittedBy int64) 
 	return items, nil
 }
 
-const markSubmissionRejected = `-- name: MarkSubmissionRejected :one
-UPDATE job_submissions
-SET status        = 'rejected',
-    reviewed_by   = $1::bigint,
-    reviewed_at   = now(),
-    review_reason = $2
-WHERE id = $3 AND status = 'pending'
-RETURNING id, submitted_by, url, source, title, company, location, remote, description, posted_at, status, review_reason, reviewed_by, reviewed_at, job_id, created_at, skills, regions, cities, work_mode, salary_min, salary_max, salary_currency, salary_period, employment_type, seniority
-`
-
-type MarkSubmissionRejectedParams struct {
-	ReviewedBy   int64  `json:"reviewed_by"`
-	ReviewReason string `json:"review_reason"`
-	ID           int64  `json:"id"`
-}
-
-// Mark a pending submission rejected with an optional reason, recording the deciding
-// moderator. Scoped to status='pending' (see ClaimSubmissionForApproval). No job is created.
-func (q *Queries) MarkSubmissionRejected(ctx context.Context, arg MarkSubmissionRejectedParams) (JobSubmission, error) {
-	row := q.db.QueryRow(ctx, markSubmissionRejected, arg.ReviewedBy, arg.ReviewReason, arg.ID)
-	var i JobSubmission
-	err := row.Scan(
-		&i.ID,
-		&i.SubmittedBy,
-		&i.URL,
-		&i.Source,
-		&i.Title,
-		&i.Company,
-		&i.Location,
-		&i.Remote,
-		&i.Description,
-		&i.PostedAt,
-		&i.Status,
-		&i.ReviewReason,
-		&i.ReviewedBy,
-		&i.ReviewedAt,
-		&i.JobID,
-		&i.CreatedAt,
-		&i.Skills,
-		&i.Regions,
-		&i.Cities,
-		&i.WorkMode,
-		&i.SalaryMin,
-		&i.SalaryMax,
-		&i.SalaryCurrency,
-		&i.SalaryPeriod,
-		&i.EmploymentType,
-		&i.Seniority,
-	)
-	return i, err
-}
-
 const markSubmissionsRejectedByIDs = `-- name: MarkSubmissionsRejectedByIDs :many
 UPDATE job_submissions
 SET status        = 'rejected',
@@ -490,9 +438,10 @@ type MarkSubmissionsRejectedByIDsParams struct {
 	Ids          []int64 `json:"ids"`
 }
 
-// Bulk-reject every given id still pending, recording the same moderator and reason on
-// each — the sibling half of RejectAndBlockHost. Scoped to status='pending' like the
-// single-row Mark* queries, so a row already decided by the time this runs is left alone.
+// Reject every given id still pending, with an optional reason, recording the same moderator on
+// each: the single reject and the sibling half of RejectAndBlockHost. Scoped to
+// status='pending' (see ClaimSubmissionForApproval), so a row already decided by the time this
+// runs is left alone. No job is created.
 func (q *Queries) MarkSubmissionsRejectedByIDs(ctx context.Context, arg MarkSubmissionsRejectedByIDsParams) ([]JobSubmission, error) {
 	rows, err := q.db.Query(ctx, markSubmissionsRejectedByIDs, arg.ReviewedBy, arg.ReviewReason, arg.Ids)
 	if err != nil {

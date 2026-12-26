@@ -56,14 +56,9 @@ func run() int {
 		log.Printf("report-skill-gaps: %v", err)
 		return 1
 	}
-	resume, err := worker.EnvInt64("REPORT_SKILL_GAPS_FROM_ID", 0)
-	if err != nil {
-		log.Printf("report-skill-gaps: %v", err)
-		return 1
-	}
 
 	q := db.New(pool)
-	bounds, err := q.SkillGapReportBounds(ctx)
+	bounds, err := q.JobIDBounds(ctx)
 	if err != nil {
 		log.Printf("report-skill-gaps: bounds: %v", err)
 		return 1
@@ -74,10 +69,7 @@ func run() int {
 	}
 
 	from := bounds.MinID
-	if resume > from {
-		from = resume
-	}
-	log.Printf("report-skill-gaps: ids %d..%d from %d, chunk=%d", bounds.MinID, bounds.MaxID, from, step)
+	log.Printf("report-skill-gaps: ids %d..%d, chunk=%d", bounds.MinID, bounds.MaxID, step)
 
 	counts := make(map[string]int)
 	var examined int64
@@ -102,8 +94,7 @@ func run() int {
 		}
 		select {
 		case <-ctx.Done():
-			log.Printf("report-skill-gaps: cancelled at id=%d after %d rows — resume with REPORT_SKILL_GAPS_FROM_ID=%d",
-				from, examined, from)
+			log.Printf("report-skill-gaps: cancelled at id=%d after %d rows", from, examined)
 			return 1
 		case <-time.After(pauseBetweenChunks):
 		}

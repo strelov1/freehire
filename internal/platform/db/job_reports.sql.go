@@ -181,66 +181,36 @@ func (q *Queries) ListPendingReports(ctx context.Context) ([]ListPendingReportsR
 	return items, nil
 }
 
-const markReportDismissed = `-- name: MarkReportDismissed :one
+const markReportDecided = `-- name: MarkReportDecided :one
 UPDATE job_reports
-SET status        = 'dismissed',
-    reviewed_by   = $1::bigint,
+SET status        = $1,
+    reviewed_by   = $2::bigint,
     reviewed_at   = now(),
-    review_reason = $2
-WHERE id = $3 AND status = 'pending'
+    review_reason = $3
+WHERE id = $4 AND status = 'pending'
 RETURNING id, reported_by, job_id, reason, details, contact_telegram, status, review_reason, reviewed_by, reviewed_at, created_at
 `
 
-type MarkReportDismissedParams struct {
+type MarkReportDecidedParams struct {
+	Status       string `json:"status"`
 	ReviewedBy   int64  `json:"reviewed_by"`
 	ReviewReason string `json:"review_reason"`
 	ID           int64  `json:"id"`
 }
 
-// Mark a pending report dismissed with an optional reason, recording the deciding
-// moderator. Scoped to status='pending' (see MarkReportResolved). The job is not touched.
-func (q *Queries) MarkReportDismissed(ctx context.Context, arg MarkReportDismissedParams) (JobReport, error) {
-	row := q.db.QueryRow(ctx, markReportDismissed, arg.ReviewedBy, arg.ReviewReason, arg.ID)
-	var i JobReport
-	err := row.Scan(
-		&i.ID,
-		&i.ReportedBy,
-		&i.JobID,
-		&i.Reason,
-		&i.Details,
-		&i.ContactTelegram,
-		&i.Status,
-		&i.ReviewReason,
-		&i.ReviewedBy,
-		&i.ReviewedAt,
-		&i.CreatedAt,
+// Mark a pending report resolved or dismissed (status), recording the deciding moderator and why.
+// A resolve's note and a dismiss's reason share review_reason: both answer "why the moderator
+// decided this", and both are quoted back to the reporter in the decision notice. Scoped to
+// status='pending' so a concurrent second decision affects no row (the service maps 0 rows to
+// ErrAlreadyDecided). The job is not touched: taking it down is a separate write (CloseJobByID, or
+// RemoveJob for a scam).
+func (q *Queries) MarkReportDecided(ctx context.Context, arg MarkReportDecidedParams) (JobReport, error) {
+	row := q.db.QueryRow(ctx, markReportDecided,
+		arg.Status,
+		arg.ReviewedBy,
+		arg.ReviewReason,
+		arg.ID,
 	)
-	return i, err
-}
-
-const markReportResolved = `-- name: MarkReportResolved :one
-UPDATE job_reports
-SET status        = 'resolved',
-    reviewed_by   = $1::bigint,
-    reviewed_at   = now(),
-    review_reason = $2
-WHERE id = $3 AND status = 'pending'
-RETURNING id, reported_by, job_id, reason, details, contact_telegram, status, review_reason, reviewed_by, reviewed_at, created_at
-`
-
-type MarkReportResolvedParams struct {
-	ReviewedBy   int64  `json:"reviewed_by"`
-	ReviewReason string `json:"review_reason"`
-	ID           int64  `json:"id"`
-}
-
-// Mark a pending report resolved, recording the deciding moderator and their note. The note
-// shares review_reason with dismiss: both answer "why the moderator decided this", and both
-// are quoted back to the reporter in the decision notice. Scoped to status='pending' so a
-// concurrent second decision affects no row (the service maps 0 rows to ErrAlreadyDecided).
-// Taking the job down is a separate write (CloseJobByID, or RemoveJob for a scam).
-func (q *Queries) MarkReportResolved(ctx context.Context, arg MarkReportResolvedParams) (JobReport, error) {
-	row := q.db.QueryRow(ctx, markReportResolved, arg.ReviewedBy, arg.ReviewReason, arg.ID)
 	var i JobReport
 	err := row.Scan(
 		&i.ID,

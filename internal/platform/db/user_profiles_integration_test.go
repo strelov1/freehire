@@ -10,6 +10,8 @@ package db
 import (
 	"context"
 	"testing"
+
+	"github.com/strelov1/freehire/internal/platform/testdb"
 )
 
 func insertUserProfileForExcludedSkillsTest(t *testing.T, q *Queries, email string, excludedSkills []string) int64 {
@@ -41,10 +43,7 @@ func TestListUserProfileSkillSets(t *testing.T) {
 	bob := insertUserProfileForExcludedSkillsTest(t, q, "bob-excluded-skills@example.test", []string{})
 
 	// carol has a users row but no profile at all.
-	var carol int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, "carol-excluded-skills@example.test").Scan(&carol); err != nil {
-		t.Fatalf("insert carol: %v", err)
-	}
+	carol := testdb.User(t, pool, "carol-excluded-skills@example.test")
 
 	rows, err := q.ListUserProfileSkillSets(ctx, []int64{alice, bob, carol})
 	if err != nil {
