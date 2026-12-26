@@ -25,7 +25,7 @@ func (q *Queries) JobChangesAvailableSince(ctx context.Context) (pgtype.Timestam
 }
 
 const jobChangesStartXID = `-- name: JobChangesStartXID :one
-SELECT LEAST(COALESCE(min(xid), 9223372036854775807), pg_snapshot_xmin(pg_current_snapshot())::text::bigint)::bigint AS xid
+SELECT LEAST(COALESCE(min(xid + 0), 9223372036854775807), pg_snapshot_xmin(pg_current_snapshot())::text::bigint)::bigint AS xid
 FROM job_changes
 WHERE at >= $1
 `
@@ -37,6 +37,10 @@ WHERE at >= $1
 // open here may commit before the page query takes its snapshot. Computing both together means
 // no such writer is skipped. The start can reach a little before `since` (a boundary entry may
 // repeat), which a client absorbs through seq. With nothing recorded it is the in-flight bound.
+//
+// min(xid + 0) rather than min(xid), so that the range is read through job_changes_at_idx. The planner
+// does not know that xid and at grow together: for min(xid) it takes job_changes_xid_id_idx, expects to
+// meet a recent entry soon, and walks the whole log before `since`.
 func (q *Queries) JobChangesStartXID(ctx context.Context, since pgtype.Timestamptz) (int64, error) {
 	row := q.db.QueryRow(ctx, jobChangesStartXID, since)
 	var xid int64
