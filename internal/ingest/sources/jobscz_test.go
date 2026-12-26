@@ -182,10 +182,7 @@ func TestJobsCzFetchNew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	if len(byID) != 2 {
 		t.Fatalf("jobs = %d (%v), want the new posting and the seen one", len(byID), byID)
 	}

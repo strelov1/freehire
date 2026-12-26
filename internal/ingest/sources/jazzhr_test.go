@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"golang.org/x/net/html"
 )
 
 // jazzhrDetailHTML is a JazzHR job page: server-rendered HTML whose only payload we read is
@@ -253,10 +251,7 @@ func TestJazzHRDOMFallbackPreservesEncodedLiteralAngleBrackets(t *testing.T) {
 	if len(read) != 1 {
 		t.Fatalf("got %+v, want one readable posting", jobs)
 	}
-	description, err := html.Parse(strings.NewReader(read[0].Description))
-	if err != nil {
-		t.Fatal(err)
-	}
+	description := parseHTML(t, read[0].Description)
 	if !strings.Contains(textContent(description), "Use <T> and <script> as literal text.") {
 		t.Fatalf("literal angle-bracket text was lost: %q", read[0].Description)
 	}

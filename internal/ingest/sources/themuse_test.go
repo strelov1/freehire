@@ -72,10 +72,7 @@ func TestTheMuseReadsEveryJobSitemapAndMapsPostings(t *testing.T) {
 	if f.fetched("https://www.themuse.com/sitemaps/companies.xml") || f.fetched("https://www.themuse.com/sitemaps/base.xml") {
 		t.Error("read a sitemap that lists no posting")
 	}
-	got := map[string]Job{}
-	for _, j := range jobs {
-		got[j.ExternalID] = j
-	}
+	got := jobsByID(jobs)
 	b := got["brex/enterprise-risk-analytics-senior-analyst"]
 	if b.URL != themuseBrexURL || b.Title != "Enterprise Risk Analytics Senior Analyst" || b.Company != "Brex" {
 		t.Errorf("brex identity = %q / %q / %q", b.URL, b.Title, b.Company)

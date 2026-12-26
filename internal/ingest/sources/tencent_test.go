@@ -62,14 +62,6 @@ func (f *tencentFake) GetJSON(_ context.Context, u string, v any) error {
 	return json.Unmarshal(out, v)
 }
 
-func tencentByID(jobs []Job) map[string]Job {
-	out := map[string]Job{}
-	for _, j := range jobs {
-		out[j.ExternalID] = j
-	}
-	return out
-}
-
 func TestTencentFetchMapsTheCatalogue(t *testing.T) {
 	f := &tencentFake{}
 	jobs, err := NewTencent(f).Fetch(context.Background(), CompanyEntry{Company: "Tencent"})
@@ -83,7 +75,7 @@ func TestTencentFetchMapsTheCatalogue(t *testing.T) {
 	if q.Get("parentCategoryId") != "40001" || q.Get("pageSize") != "2000" || q.Get("language") != "en-us" {
 		t.Errorf("listing query: %v", q)
 	}
-	byID := tencentByID(jobs)
+	byID := jobsByID(jobs)
 	be := byID["2071854045013913600"]
 	if be.Title != "混元后台开发工程师（深圳/北京）" || be.Company != "Tencent" || !be.IsTechHint ||
 		be.URL != "https://careers.tencent.com/jobdesc.html?postId=2071854045013913600" {
@@ -111,7 +103,7 @@ func TestTencentSeenPostingsCostNoDetail(t *testing.T) {
 	if f.detailsRead != 1 || len(jobs) != 4 {
 		t.Fatalf("details read %d, jobs %d", f.detailsRead, len(jobs))
 	}
-	if j := tencentByID(jobs)["2083853733489459200"]; !j.SeenRefresh {
+	if j := jobsByID(jobs)["2083853733489459200"]; !j.SeenRefresh {
 		t.Errorf("seen posting not a refresh: %+v", j)
 	}
 }
@@ -122,7 +114,7 @@ func TestTencentDefersAFailedDetail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := tencentByID(jobs)["2083853733489459200"]; ok || len(jobs) != 3 {
+	if _, ok := jobsByID(jobs)["2083853733489459200"]; ok || len(jobs) != 3 {
 		t.Fatalf("a failed detail must be deferred, got %d jobs", len(jobs))
 	}
 }

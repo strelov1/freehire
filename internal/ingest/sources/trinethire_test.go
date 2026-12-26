@@ -4,26 +4,17 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 )
 
-// trinethireFixture reads a page captured verbatim from app.trinethire.com (2026-10-24), with
+// testdata/trinethire holds pages captured verbatim from app.trinethire.com (2026-10-24), with
 // the signed S3 logo URLs and the CSRF/Cloudflare tokens redacted.
-func trinethireFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/trinethire/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
 
 func TestTrinetHireFetchMapsACompany(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("/companies/16150-automox-inc/jobs/26497", trinethireFixture(t, "detail_26497.html")).
-		route("/companies/16150-automox-inc/jobs", trinethireFixture(t, "list_automox.html"))
+		route("/companies/16150-automox-inc/jobs/26497", readFixture(t, "testdata/trinethire/detail_26497.html")).
+		route("/companies/16150-automox-inc/jobs", readFixture(t, "testdata/trinethire/list_automox.html"))
 	// The listing's other four postings answer the platform's 404, which drops them.
 	for _, id := range []string{"26496", "13870", "23908", "12607"} {
 		fake.routeErr("/jobs/"+id+"-", &StatusError{Method: http.MethodGet, Code: http.StatusNotFound})
@@ -65,8 +56,8 @@ func TestTrinetHireFetchMapsACompany(t *testing.T) {
 
 func TestTrinetHireReadsAnHourlySalary(t *testing.T) {
 	fake := (&routedHTTP{}).
-		route("/jobs/122235-", trinethireFixture(t, "detail_122235.html")).
-		route("/companies/31905-adaptation/jobs", trinethireFixture(t, "list_adaptation.html"))
+		route("/jobs/122235-", readFixture(t, "testdata/trinethire/detail_122235.html")).
+		route("/companies/31905-adaptation/jobs", readFixture(t, "testdata/trinethire/list_adaptation.html"))
 	for _, id := range []string{"125950", "125775", "125630", "122234", "125048", "122333"} {
 		fake.routeErr("/jobs/"+id+"-", &StatusError{Method: http.MethodGet, Code: http.StatusNotFound})
 	}
@@ -89,7 +80,7 @@ func TestTrinetHireReadsAnHourlySalary(t *testing.T) {
 }
 
 func TestTrinetHireFetchNewSkipsSeenPostings(t *testing.T) {
-	fake := (&routedHTTP{}).route("/companies/16150-automox-inc/jobs", trinethireFixture(t, "list_automox.html"))
+	fake := (&routedHTTP{}).route("/companies/16150-automox-inc/jobs", readFixture(t, "testdata/trinethire/list_automox.html"))
 	jobs, err := NewTrinetHire(fake).(HydratingSource).FetchNew(context.Background(),
 		CompanyEntry{Company: "Automox", Provider: "trinethire", Board: "16150-automox-inc"},
 		func(string) bool { return true })
@@ -110,7 +101,7 @@ func TestTrinetHireFetchNewSkipsSeenPostings(t *testing.T) {
 }
 
 func TestTrinetHireUnreadableDetailIsAMarker(t *testing.T) {
-	fake := (&routedHTTP{}).route("/companies/16150-automox-inc/jobs", trinethireFixture(t, "list_automox.html"))
+	fake := (&routedHTTP{}).route("/companies/16150-automox-inc/jobs", readFixture(t, "testdata/trinethire/list_automox.html"))
 	fake.routeErr("/jobs/", &StatusError{Method: http.MethodGet, Code: http.StatusForbidden})
 	jobs, err := NewTrinetHire(fake).Fetch(context.Background(), CompanyEntry{
 		Company: "Automox", Provider: "trinethire", Board: "16150-automox-inc",

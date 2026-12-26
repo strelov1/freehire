@@ -46,10 +46,7 @@ func TestSolidesFetchMapsFieldsAndPaginates(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 2 (one closed job dropped across two pages)", len(jobs))
 	}
 
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 
 	be, ok := byID["2001"]
 	if !ok {

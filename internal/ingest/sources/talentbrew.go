@@ -28,16 +28,11 @@ import (
 // The results endpoint is NOT answered without the facet parameters the site's own script sends:
 // a bare CurrentPage/RecordsPerPage query returns an empty fragment with hasJobs=true.
 type talentbrew struct {
-	http talentbrewGetter
-}
-
-type talentbrewGetter interface {
-	JSONGetter
-	HTMLGetter
+	http HTMLJSONGetter
 }
 
 // NewTalentbrew builds the talentbrew adapter over the given HTTP client.
-func NewTalentbrew(c talentbrewGetter) Source { return talentbrew{http: c} }
+func NewTalentbrew(c HTMLJSONGetter) Source { return talentbrew{http: c} }
 
 func (talentbrew) Provider() string { return "talentbrew" }
 

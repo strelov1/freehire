@@ -2,25 +2,16 @@ package sources
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// jobboardlyFixture is four postings taken verbatim from two live boards' /jobs.json
+// testdata/jobboardly/jobs.json is four postings taken verbatim from two live boards' /jobs.json
 // (kubernetes-jobs, hire-mamas; 2026-10-17), bodies trimmed.
-func jobboardlyFixture(t *testing.T) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/jobboardly/jobs.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 func TestJobboardlyFetchMapsPostings(t *testing.T) {
-	fake := (&routedHTTP{}).route("https://kubernetes-jobs.jobboardly.com/jobs.json", jobboardlyFixture(t))
+	fake := (&routedHTTP{}).route("https://kubernetes-jobs.jobboardly.com/jobs.json", readFixture(t, "testdata/jobboardly/jobs.json"))
 	jobs, err := NewJobboardly(fake).Fetch(context.Background(), CompanyEntry{Provider: "jobboardly", Board: "Kubernetes-Jobs", Company: "Kubernetes Jobs"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)

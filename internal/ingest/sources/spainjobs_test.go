@@ -86,10 +86,7 @@ func TestSpainJobsHydratesNewPostings(t *testing.T) {
 	if len(f.xmls) != 2 || f.xmls[1] != spainjobsBaseURL+"/sitemap/jobs-new.xml" {
 		t.Errorf("sitemaps read = %v", f.xmls)
 	}
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
+	byID := jobsByID(jobs)
 	// The gone posting (404) is not yielded; the company page is not a posting.
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %+v, want three", jobs)

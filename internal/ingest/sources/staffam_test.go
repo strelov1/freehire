@@ -71,10 +71,7 @@ func TestStaffAMKeepsListedPostingsWhenDetailsFail(t *testing.T) {
 	if len(jobs) != 3 {
 		t.Fatalf("jobs = %+v, want one readable posting and two unreadable markers", jobs)
 	}
-	byID := make(map[string]Job, len(jobs))
-	for _, job := range jobs {
-		byID[job.ExternalID] = job
-	}
+	byID := jobsByID(jobs)
 	if byID["data/live"].Title != "Data Engineer" || byID["data/live"].Unreadable {
 		t.Errorf("live = %+v", byID["data/live"])
 	}

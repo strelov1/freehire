@@ -3,21 +3,12 @@ package sources
 import (
 	"context"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// megafonFixture reads a trimmed real response captured from job.megafon.ru.
-func megafonFixture(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile("testdata/megafon/" + name)
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", name, err)
-	}
-	return string(b)
-}
+// testdata/megafon holds trimmed real responses captured from job.megafon.ru.
 
 // megafonFake routes the four cities of the fixture set: the two pseudo-cities (remote, "all
 // cities"), Moscow over two pages, and Volgograd, which re-lists one of Moscow's postings.
@@ -25,22 +16,14 @@ func megafonFixture(t *testing.T, name string) string {
 func megafonFake(t *testing.T) *routedHTTP {
 	t.Helper()
 	return (&routedHTTP{}).
-		route("/cities/available", megafonFixture(t, "cities.json")).
-		route("cities=2374&page=1", megafonFixture(t, "vacancies_remote.json")).
-		route("cities=2375&page=1", megafonFixture(t, "vacancies_all_cities.json")).
-		route("cities=1&page=1", megafonFixture(t, "vacancies_moscow_p1.json")).
-		route("cities=1&page=2", megafonFixture(t, "vacancies_moscow_p2.json")).
-		route("cities=16&page=1", megafonFixture(t, "vacancies_volgograd.json")).
-		route("/vacancies/java-razrabotchik-informatsionnyh-sistem-sobstvennoj-roznitsy-4798?cityId=1", megafonFixture(t, "detail_4798.json")).
-		route("/vacancies/android-razrabotchik-4763?cityId=2374", megafonFixture(t, "detail_4763.json"))
-}
-
-func megafonByID(jobs []Job) map[string]Job {
-	byID := map[string]Job{}
-	for _, j := range jobs {
-		byID[j.ExternalID] = j
-	}
-	return byID
+		route("/cities/available", readFixture(t, "testdata/megafon/cities.json")).
+		route("cities=2374&page=1", readFixture(t, "testdata/megafon/vacancies_remote.json")).
+		route("cities=2375&page=1", readFixture(t, "testdata/megafon/vacancies_all_cities.json")).
+		route("cities=1&page=1", readFixture(t, "testdata/megafon/vacancies_moscow_p1.json")).
+		route("cities=1&page=2", readFixture(t, "testdata/megafon/vacancies_moscow_p2.json")).
+		route("cities=16&page=1", readFixture(t, "testdata/megafon/vacancies_volgograd.json")).
+		route("/vacancies/java-razrabotchik-informatsionnyh-sistem-sobstvennoj-roznitsy-4798?cityId=1", readFixture(t, "testdata/megafon/detail_4798.json")).
+		route("/vacancies/android-razrabotchik-4763?cityId=2374", readFixture(t, "testdata/megafon/detail_4763.json"))
 }
 
 // The unfiltered listing pages on a publication timestamp shared by hundreds of postings, so it
@@ -56,7 +39,7 @@ func TestMegafonWalksEveryCityAndMergesByID(t *testing.T) {
 	if len(jobs) != 13 {
 		t.Fatalf("len(jobs) = %d, want 13 unique postings", len(jobs))
 	}
-	byID := megafonByID(jobs)
+	byID := jobsByID(jobs)
 	if got := byID["3876"].Location; got != "Москва; Волгоград" {
 		t.Errorf("3876 Location = %q, want both cities it is listed in", got)
 	}
@@ -71,7 +54,7 @@ func TestMegafonHydratesUnseenPosting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	j, ok := megafonByID(jobs)["4798"]
+	j, ok := jobsByID(jobs)["4798"]
 	if !ok {
 		t.Fatal("posting 4798 missing")
 	}
@@ -123,7 +106,7 @@ func TestMegafonRemotePseudoCity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	byID := megafonByID(jobs)
+	byID := jobsByID(jobs)
 	j := byID["4763"]
 	if j.WorkMode != "remote" {
 		t.Errorf("4763 WorkMode = %q, want remote from the remote pseudo-city", j.WorkMode)
@@ -159,7 +142,7 @@ func TestMegafonAllCitiesPseudoCityIsNationwide(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	j := megafonByID(jobs)["3284"]
+	j := jobsByID(jobs)["3284"]
 	if j.Location != "Россия" {
 		t.Errorf("3284 Location = %q, want Россия", j.Location)
 	}
@@ -178,7 +161,7 @@ func TestMegafonSeenPostingSkipsDetail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	j := megafonByID(jobs)["4798"]
+	j := jobsByID(jobs)["4798"]
 	if !j.SeenRefresh {
 		t.Error("4798 is seen: want a SeenRefresh")
 	}
@@ -198,7 +181,7 @@ func TestMegafonFailedDetailIngestsListOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchNew: %v", err)
 	}
-	j, ok := megafonByID(jobs)["4800"]
+	j, ok := jobsByID(jobs)["4800"]
 	if !ok {
 		t.Fatal("4800 dropped on a failed detail; want it ingested list-only")
 	}

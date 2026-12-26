@@ -27,20 +27,10 @@ func uberDetailHTML(title, datePosted, employmentType string, locations ...[3]st
 </script></head><body>page</body></html>`
 }
 
-func uberSitemapXML(entries ...[2]string) string {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0"?><urlset>`)
-	for _, e := range entries {
-		b.WriteString(`<url><loc>` + e[0] + `</loc><lastmod>` + e[1] + `</lastmod></url>`)
-	}
-	b.WriteString(`</urlset>`)
-	return b.String()
-}
-
 func TestUberFetchSitemapThenDetailAndMaps(t *testing.T) {
 	loc := "https://jobs.uber.com/en/jobs/149574/"
 	fake := (&routedHTTP{}).
-		route("/en/jobs/sitemap.xml", uberSitemapXML([2]string{loc, "2026-06-06T19:38:59Z"})).
+		route("/en/jobs/sitemap.xml", metaSitemapXML([2]string{loc, "2026-06-06T19:38:59Z"})).
 		route("/en/jobs/149574", uberDetailHTML("Sr Staff Engineer", "2026-06-19", "FULL_TIME",
 			[3]string{"Sao Paulo", "SP", "Brazil"}))
 
@@ -85,7 +75,7 @@ func TestUberFetchSitemapThenDetailAndMaps(t *testing.T) {
 func TestUberPostedAtFallsBackToLastmod(t *testing.T) {
 	loc := "https://jobs.uber.com/en/jobs/999/"
 	fake := (&routedHTTP{}).
-		route("/en/jobs/sitemap.xml", uberSitemapXML([2]string{loc, "2026-05-05T12:00:00Z"})).
+		route("/en/jobs/sitemap.xml", metaSitemapXML([2]string{loc, "2026-05-05T12:00:00Z"})).
 		route("/en/jobs/999", uberDetailHTML("Eng", "", "FULL_TIME", [3]string{"Remote", "", "US"}))
 	jobs, err := NewUber(fake).Fetch(context.Background(), CompanyEntry{Company: "Uber"})
 	if err != nil {
@@ -102,7 +92,7 @@ func TestUberPostedAtFallsBackToLastmod(t *testing.T) {
 func TestUberEmptyLocationWhenNoJobLocation(t *testing.T) {
 	loc := "https://jobs.uber.com/en/jobs/888/"
 	fake := (&routedHTTP{}).
-		route("/en/jobs/sitemap.xml", uberSitemapXML([2]string{loc, "2026-06-06T00:00:00Z"})).
+		route("/en/jobs/sitemap.xml", metaSitemapXML([2]string{loc, "2026-06-06T00:00:00Z"})).
 		route("/en/jobs/888", uberDetailHTML("Eng", "2026-04-14", "FULL_TIME"))
 	jobs, err := NewUber(fake).Fetch(context.Background(), CompanyEntry{Company: "Uber"})
 	if err != nil {
@@ -118,7 +108,7 @@ func TestUberFailedDetailDropsOnlyThatPosting(t *testing.T) {
 	bad := "https://jobs.uber.com/en/jobs/222/"
 	// No route for /en/jobs/222 → GetHTML errors → that posting drops.
 	fake := (&routedHTTP{}).
-		route("/en/jobs/sitemap.xml", uberSitemapXML(
+		route("/en/jobs/sitemap.xml", metaSitemapXML(
 			[2]string{ok, "2026-06-06T00:00:00Z"}, [2]string{bad, "2026-06-06T00:00:00Z"})).
 		route("/en/jobs/111", uberDetailHTML("Kept", "2026-04-14", "FULL_TIME", [3]string{"Remote", "", "US"}))
 
@@ -132,7 +122,7 @@ func TestUberFailedDetailDropsOnlyThatPosting(t *testing.T) {
 }
 
 func TestUberEmptySitemapYieldsNoJobsNoError(t *testing.T) {
-	fake := (&routedHTTP{}).route("/en/jobs/sitemap.xml", uberSitemapXML())
+	fake := (&routedHTTP{}).route("/en/jobs/sitemap.xml", metaSitemapXML())
 	jobs, err := NewUber(fake).Fetch(context.Background(), CompanyEntry{Company: "Uber"})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
