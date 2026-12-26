@@ -186,6 +186,9 @@ describe('planLabelFills', () => {
     expect(filled('Nom')).toEqual(['Ada Lovelace']);
     expect(filled('Nom', 'Prénom')).toEqual(['Lovelace', 'Ada']);
     expect(filled('First name')).toEqual(['Ada']);
+    // The two surnames of Spanish and Mexican forms: the profile cannot tell which is which.
+    expect(filled('Nombre*', 'Primer apellido*', 'Segundo apellido')).toEqual(['Ada']);
+    expect(filled('Nombres*', 'Apellido paterno*', 'Apellido materno*')).toEqual(['Ada']);
   });
 
   it("does not pair a name with the other half in another form, a newsletter's", () => {

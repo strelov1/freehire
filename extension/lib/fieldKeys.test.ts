@@ -76,6 +76,8 @@ describe('matchFieldKey', () => {
     'Ville de naissance',
     'Teléfono de emergencia',
     'Teléfono (de emergencia)',
+    'Teléfono emergencia',
+    'Téléphone urgence',
     'Teléfono (contacto de emergencia)',
     'Phone (emergency contact)',
     'Teléfono de contacto de emergencia',

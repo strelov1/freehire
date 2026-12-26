@@ -219,6 +219,10 @@ const WHOLE_LABELS: Record<string, string[]> = {
  *  the whole name in a form that has no such field. */
 const LONE_NAMES = new Set(['nombre', 'nombres', 'nome', 'nom']);
 
+/** The last name asked for in parts the profile does not tell apart: "Primer apellido", "Apellido
+ *  materno". No value for it, but the name beside it is still only the first. */
+const SURNAME = /\b(apellidos?|sobrenomes?|cognome)\b/;
+
 /** Text with its accents dropped: labels come with and without them. */
 function unaccented(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '');
@@ -304,8 +308,10 @@ const formOf = ({ frame, form }: Labelled) => `${frame}:${form}`;
 /** The key of each field, a form's labels read together: see LONE_NAMES. */
 export function matchFieldKeys(fields: Labelled[]): (string | null)[] {
   const keys = fields.map((f) => matchFieldKey(f.label));
-  const formsWith = (key: string) => new Set(fields.filter((_, i) => keys[i] === key).map(formOf));
-  const [first, last] = [formsWith('firstName'), formsWith('lastName')];
+  const formsWith = (asks: (key: string | null, label: string) => boolean) =>
+    new Set(fields.filter((f, i) => asks(keys[i] ?? null, f.label)).map(formOf));
+  const first = formsWith((key) => key === 'firstName');
+  const last = formsWith((key, label) => key === 'lastName' || (key === null && SURNAME.test(plain(label))));
   return fields.map((f, i) => {
     const paired = first.has(formOf(f)) && last.has(formOf(f));
     return !paired && LONE_NAMES.has(undecorated(plain(f.label))) ? 'fullName' : (keys[i] ?? null);

@@ -217,6 +217,12 @@ the open or in brackets, and the panel SHALL NOT offer it for the answer bank.
   the page has one
 - **THEN** the filler writes the candidate's full name there
 
+#### Scenario: The last name is asked for in two fields
+
+- **WHEN** a form asks for "Nombre", "Primer apellido" and "Segundo apellido"
+- **THEN** the filler writes the first name in "Nombre" and leaves both last names to the
+  candidate
+
 #### Scenario: Another person's phone is not the candidate's
 
 - **WHEN** a form asks for "Teléfono de emergencia" or "Teléfono (de emergencia)"
