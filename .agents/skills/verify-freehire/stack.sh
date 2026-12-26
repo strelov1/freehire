@@ -26,6 +26,7 @@ fi
 API_PORT=${VERIFY_API_PORT:-${PORT:-18080}}
 WEB_PORT=$((API_PORT + 1))
 MEILI_PORT=$((API_PORT + 2))
+LLM_PORT=$((API_PORT + 3))
 STATE=${VERIFY_STATE:-/tmp/verify-freehire-$API_PORT}
 EVIDENCE=${VERIFY_EVIDENCE:-/tmp/verify-freehire-evidence-$API_PORT}
 ADMIN_URL=${TESTDB_ADMIN_URL:?TESTDB_ADMIN_URL is unset: run inside the repo with mise, or in the coder runner}
@@ -144,6 +145,19 @@ seed() {
   grep -E 'ingest done|search-drain done' "$STATE/seed.log" >&2 || true
 }
 
+# VERIFY_LLM=stub answers onboarding's phrase reading from a fixed word list (llm-stub.py).
+start_llm() {
+  [ "${VERIFY_LLM:-}" = stub ] || return 0
+  nohup python3 -I "$(dirname "$SELF")/llm-stub.py" "$LLM_PORT" </dev/null >"$STATE/llm.log" 2>&1 &
+  echo $! >"$STATE/llm.pid"
+  # Another process may hold the port: then ours has died, and the API would talk to that one.
+  if ! wait_for "http://127.0.0.1:$LLM_PORT" 10 llm-stub || ! alive llm; then
+    log "the model stand-in did not start on :$LLM_PORT"; cat "$STATE/llm.log" >&2; exit 1
+  fi
+  # No admin URL, whatever the shell has: the API would create a user's key on a real gateway.
+  export LLM_BASE_URL="http://127.0.0.1:$LLM_PORT/v1" LLM_API_KEY=stub LLM_MODEL=stub LLM_ADMIN_URL=
+}
+
 start_api() {
   log "building and starting the API on :$API_PORT"
   local fingerprint
@@ -203,6 +217,7 @@ doctor() {
   else
     printf 'skip  search postings: seeding disabled (total=%s)\n' "${n:-none}"
   fi
+  [ ! -f "$STATE/llm.pid" ] || check "model stand-in is ours and alive" 'alive llm'
   check "web process is ours and alive" 'alive web'
   check "web /jobs answers 200" '[ "$(curl -s -o /dev/null -w %{http_code} http://localhost:$WEB_PORT/jobs)" = 200 ]'
   return $ok
@@ -210,7 +225,7 @@ doctor() {
 
 down() {
   local p
-  for p in web server meili; do
+  for p in web server llm meili; do
     if alive "$p"; then
       killtree "$(cat "$STATE/$p.pid")"
     fi
@@ -232,6 +247,7 @@ case "${1:-}" in
     start_db
     start_meili
     seed
+    start_llm
     start_api
     git rev-parse --short HEAD >"$STATE/built-from"
     start_web
