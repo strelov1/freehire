@@ -81,9 +81,10 @@ SHALL keep what was saved elsewhere since in every field the change does not tou
 shows SHALL be what is stored after the next save, even if the failed one had been stored and only
 its answer was lost.
 
-A failed change is sent again by Retry, with the next save and when the person leaves the card. A
-Yes to the privacy consent is a permission, so when it is sent again it SHALL give way if the stored
-answer is no longer the one it was given over. A No SHALL replace whatever is stored.
+A failed change is sent again by Retry. A card of typed fields also sends it with its next save and
+when the person leaves it, and the place card with its next save. A Yes to the privacy consent is a
+permission, so when it is sent again it SHALL give way if the stored answer is no longer the one it
+was given over. A No SHALL replace whatever is stored.
 
 A Yes given over a No, stored with its answer lost and then refused in another tab, looks the same
 as one that never arrived, and is sent again. Only a version kept by the server would tell them
@@ -111,7 +112,8 @@ apart.
 The profile section SHALL read the profile, the contacts and the screening answers again when it
 opens with copies held from before, and when the person returns to its tab. A card SHALL then
 show what is stored, except for a change of its own that is not saved yet, and for a place being
-typed while the stored one is still the same.
+typed while the stored one is still the same. A card of typed fields waits for such a change with
+all its fields.
 
 #### Scenario: Coming back to a tab
 
