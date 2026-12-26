@@ -1,83 +1,130 @@
 <script lang="ts">
-  // A text field that suggests "City, Country" as you type (api.searchCities). It owns the
-  // typeahead — debounce, stale-response guard, ARIA combobox — and nothing else: the text
-  // is `value` (bindable, so a value set from outside, such as a link prefill, simply shows),
-  // and picking a suggestion reports the structured row through `onPick`. Shared by the
-  // profile's "where you're based" field and the employer vacancy form.
-  import { api } from '#lib/api.js';
+  // A text field that suggests a country or "City, Country" as you type (searchPlaces). It
+  // owns the typeahead — debounce, stale-response guard, ARIA combobox — and nothing else:
+  // the text is `value` (bindable, so a value set from outside, such as a link prefill,
+  // simply shows), and a chosen place is reported through `onPick`. Shared by the profile's
+  // "where you're based" field, which keeps the place, and the employer vacancy form, which
+  // keeps the text.
+  import { onDestroy } from 'svelte';
   import { ComboboxNav } from '#lib/comboboxNav.svelte.js';
-  import { countryLabel } from '#lib/facets.js';
   import { locale } from '#lib/i18n/currentLocale.svelte.js';
   import { t } from '#lib/i18n/t.js';
+  import { searchPlaces, type Place } from '#lib/places.js';
   import { Input } from '#lib/ui/index.js';
   import { messages } from './CityCombobox.messages';
-
-  type CityRow = { value: string; country: string; label: string };
 
   let {
     id,
     value = $bindable(''),
     placeholder,
-    onInput,
+    home,
     onPick,
+    onNoPlace,
   }: {
     id: string;
     value?: string;
     placeholder?: string;
-    /** Fires on every keystroke, before the search: typing invalidates an earlier pick. */
-    onInput?: () => void;
-    onPick?: (row: CityRow) => void;
+    /** The country the person is known to be in: its places come first. */
+    home?: string;
+    onPick?: (place: Place) => void;
+    /** Set by a field that keeps a place rather than text. Leaving it then picks the place
+     *  the text names, and calls this when it names none, so the host can put its own back. */
+    onNoPlace?: () => void;
   } = $props();
 
   const s = $derived(t(messages, locale()));
 
-  let results = $state.raw<CityRow[]>([]);
+  let results = $state.raw<Place[]>([]);
   let loading = $state(false);
+  // The place the text names in full, once its search has answered.
+  let named: Place | undefined;
+  // Whether the text was typed since the last pick, and so may differ from what the host keeps.
+  let typed = false;
+  // Whether the field was left while its search still ran: the answer settles it.
+  let left = false;
+  // Whether Enter was pressed while the search still ran: the answer picks what the text names.
+  let entered = false;
   let reqToken = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   // svelte-ignore state_referenced_locally
   const nav = new ComboboxNav({ id, items: () => results, loading: () => loading, pick });
 
+  function dropSearch() {
+    clearTimeout(timer);
+    reqToken++;
+    loading = false;
+    named = undefined;
+    entered = false;
+  }
+  // The host may be showing another form by the time the search answers.
+  onDestroy(dropSearch);
+
   function handleInput() {
-    onInput?.();
+    dropSearch();
+    typed = true;
     nav.open = true;
     nav.active = -1;
-    clearTimeout(timer);
     const q = value.trim();
     if (q.length < 2) {
-      reqToken++;
       results = [];
-      loading = false;
       return;
     }
     loading = true;
-    const mine = ++reqToken;
+    const mine = reqToken;
     timer = setTimeout(async () => {
-      try {
-        const rows = await api.searchCities(q);
-        if (mine !== reqToken) return;
-        results = rows.map((r) => ({
-          value: r.value,
-          country: r.country,
-          label: `${r.value}, ${countryLabel(r.country)}`,
-        }));
-      } catch {
-        if (mine !== reqToken) return;
-        results = [];
-      } finally {
-        if (mine === reqToken) {
-          loading = false;
-          nav.active = -1;
-        }
-      }
+      const found = await searchPlaces(q, home);
+      if (mine !== reqToken) return;
+      results = found.places;
+      named = found.named;
+      loading = false;
+      nav.active = -1;
+      if (left) settle();
+      else if (entered && named) pick(named);
     }, 250);
   }
 
-  function pick(row: CityRow) {
-    value = row.label;
-    nav.close();
+  function finish() {
+    dropSearch();
     results = [];
-    onPick?.(row);
+    typed = false;
+    nav.close();
+  }
+
+  function pick(place: Place) {
+    finish();
+    value = place.label;
+    onPick?.(place);
+  }
+
+  function settle() {
+    if (!onNoPlace || !typed || loading) return;
+    if (named) {
+      pick(named);
+    } else {
+      finish();
+      onNoPlace();
+    }
+  }
+
+  function handleFocus() {
+    left = false;
+    if (value.trim().length >= 2) nav.open = true;
+  }
+
+  function handleBlur(e: FocusEvent) {
+    setTimeout(nav.close, 120);
+    // Switching to another window blurs the field too, but it keeps the focus: not left yet.
+    if (document.activeElement === e.currentTarget) return;
+    left = true;
+    settle();
+  }
+
+  function handleKeydown(e: KeyboardEvent) {
+    nav.onKeydown(e);
+    // Enter on a name typed in full, with no suggestion highlighted, means that place.
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !onNoPlace) return;
+    if (named) pick(named);
+    else entered = loading;
   }
 </script>
 
@@ -86,9 +133,9 @@
     {id}
     bind:value
     oninput={handleInput}
-    onfocus={() => value.trim().length >= 2 && (nav.open = true)}
-    onblur={() => setTimeout(nav.close, 120)}
-    onkeydown={nav.onKeydown}
+    onfocus={handleFocus}
+    onblur={handleBlur}
+    onkeydown={handleKeydown}
     {placeholder}
     autocomplete="off"
     role="combobox"
@@ -109,7 +156,7 @@
           {s.searching}
         </li>
       {/if}
-      {#each results as row, i (row.value + row.country)}
+      {#each results as place, i (place.label)}
         <!-- mousedown (not click) so the pick lands before the input's blur closes the
              list; tabindex -1 keeps the rows out of the Tab order. -->
         <li
@@ -120,14 +167,14 @@
           onmouseenter={() => (nav.active = i)}
           onmousedown={(e) => {
             e.preventDefault();
-            pick(row);
+            pick(place);
           }}
           class="flex w-full cursor-pointer items-center rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent {nav.active ===
           i
             ? 'bg-accent'
             : ''}"
         >
-          {row.label}
+          {place.label}
         </li>
       {/each}
     </ul>
