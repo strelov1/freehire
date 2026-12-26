@@ -291,6 +291,30 @@ func TestResume_GetStructuredShape(t *testing.T) {
 	}
 }
 
+// Whether a structure is still owed is up to the stored one alone. A failed parse owes it, since a
+// retry may fill it. A CV that has been read does not, whatever its parse status said just before.
+func TestResume_GetTellsWhetherAStructureIsOwed(t *testing.T) {
+	upload := pgtype.Timestamptz{Time: resumeUploadedAt, Valid: true}
+	for name, tc := range map[string]struct {
+		repo *fakeResumeRepo
+		want bool
+	}{
+		"parse failed": {&fakeResumeRepo{key: "resumes/1", set: true,
+			extractStatus: resume.ExtractStatusFailed, extractFor: upload}, true},
+		"read, status behind": {&fakeResumeRepo{key: "resumes/1", set: true, structured: []byte(`{"full_name":"Ada"}`),
+			structAt: upload, extractStatus: resume.ExtractStatusPending, extractFor: upload}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app, token := resumeStorageApp(t, resume.New(newFakeResumeBlobs(), tc.repo))
+			status, meta := resumeReq(t, app, fiber.MethodGet, "", token)
+			if status != fiber.StatusOK || meta.StructurePending != tc.want || meta.ParseStatus != string(tc.repo.extractStatus) {
+				t.Fatalf("GET = %d, structure_pending %v, parse_status %q; want 200, %v, %q",
+					status, meta.StructurePending, meta.ParseStatus, tc.want, tc.repo.extractStatus)
+			}
+		})
+	}
+}
+
 func TestResume_Unauthenticated(t *testing.T) {
 	app, _ := resumeStorageApp(t, resume.New(newFakeResumeBlobs(), &fakeResumeRepo{}))
 	if status, _ := resumeReq(t, app, fiber.MethodGet, "", ""); status != fiber.StatusUnauthorized {

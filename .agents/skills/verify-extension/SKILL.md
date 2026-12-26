@@ -1,19 +1,61 @@
 ---
 name: verify-extension
-description: Install the freehire browser extension built from this checkout into the owner's signed-in Chrome on macOS and drive it like a user through the cua_* computer-use tools, up to (never including) the final submit of an application. Use to prove an extension change on a real site such as LinkedIn Easy Apply, before calling it done, or when asked to install the latest extension build into Chrome.
+description: Prove a change in the freehire browser extension before calling it done. Runs the build from this checkout in a Chromium of its own against a local stack and stand-in pages, or installs it into the owner's signed-in Chrome on macOS and drives it through the cua_* computer-use tools on a real site such as LinkedIn Easy Apply, up to (never including) the final submit. Use also when asked to install the latest extension build into Chrome.
 ---
 
 # verify-extension
 
-Proves an extension change where it runs: the build from THIS checkout, loaded unpacked
-into the owner's real Chrome profile (signed in to LinkedIn and freehire.me), driven through
-the side panel and the employer's page. Vitest on fixtures is not this.
+Proves an extension change where it runs: the build from THIS checkout, driven through the
+side panel and the employer's page. Vitest on fixtures is not this. There are two ways:
 
-The web stack is `verify-freehire`. This skill talks to production freehire.me: a `wxt
-build` reads `extension/.env.production`, so the panel signs in and reads matches against
-the owner's real account.
+- **Without the owner's Chrome**, below. Start here: it is safe to run at any time and needs
+  nobody.
+- **In the owner's Chrome**, the rest of this file, for what only the real site can show: its
+  own markup, scripts and validation. It uses the owner's everyday browser, so ask first.
 
-## Hard rules
+## Without the owner's Chrome
+
+`headless.mjs` builds the extension, loads it into a Chromium with an empty profile, signs in
+as a new account on a local `verify-freehire` stack and shows the panel stand-in pages.
+Requests to the job sites are answered inside the browser, and production is never called.
+
+```bash
+export VERIFY_API_PORT=18630   # any free port; the web server takes the next one
+EXTENSION_REDIRECT_ALLOWLIST=ebhfafmnihndlaoibgjnfjhkjlnaencj \
+  .agents/skills/verify-freehire/stack.sh up
+sh scripts/heavy.sh node .agents/skills/verify-extension/headless.mjs \
+  .agents/skills/verify-extension/journeys/contact-fields.mjs
+.agents/skills/verify-freehire/stack.sh down
+```
+
+It prints `ok <journey>`, or `FAIL` with the reason and the panel's text, and the directory
+with the screenshots (`VERIFY_EVIDENCE` chooses it). A run takes about 20 seconds once the
+stack is up.
+
+A journey is a module whose default export gets:
+
+- `show(html, url)`: opens `html` at `url` and returns the Playwright page. The address must be
+  on `linkedin.com`, `licdn.com` or `greenhouse.io`; add a site to `STAND_INS` for another;
+- `panel`: `press(button, { times, every })`, `sees(text)` which waits, `text()`;
+- `shot(step)`: a screenshot of the page and one of the panel;
+- `person`: the contacts the panel fills; `sleep(ms)`.
+
+Facts that cost a failed run:
+
+- The panel offers Autofill only on a posting the catalogue holds. The seed's are
+  `https://boards.greenhouse.io/freehire-verification/jobs/1` to `/3`; the Easy Apply dialog is
+  recognised by its markup, so it can be shown there too.
+- The form needs a CV upload field, or the panel does not take it for an application.
+- The account is on the free plan: Autofill says so and uses the basic filler. The agent's own
+  filling, CV tailoring and chat need a model and are not reachable here.
+
+## In the owner's Chrome
+
+The unpacked build goes into the owner's real Chrome profile, signed in to LinkedIn and
+freehire.me. It talks to production: a `wxt build` reads `extension/.env.production`, so the
+panel signs in and reads matches against the owner's real account.
+
+### Hard rules
 
 - **Never press the final submit.** On LinkedIn it is the dialog button `Submit
   application`; on any ATS, the button that sends the application. The candidate presses it.
@@ -23,7 +65,7 @@ the owner's real account.
 - Any test value typed into a real application (a placeholder salary, say) is reported to
   the owner before handover, so it never goes out by accident.
 
-## Helpers
+### Helpers
 
 | Command (from the repo root) | What it does |
 |---|---|
@@ -34,7 +76,7 @@ the owner's real account.
 Env: `FH_EXT_DIR` (build target), `FH_CHROME_PROFILE` (default `Profile 1`, the owner's),
 `FH_EVIDENCE_DIR`.
 
-## Launch
+### Launch
 
 1. `extension.sh build`. Ready when it prints `built <version>`.
 2. Chrome must already run (`cua_list_apps` → `com.google.Chrome`). Open the extensions page
@@ -52,13 +94,13 @@ Env: `FH_EXT_DIR` (build target), `FH_CHROME_PROFILE` (default `Profile 1`, the 
    `On, extension enabled`. With both on, two freehire icons and panels compete.
 5. `extension.sh doctor` must print `doctor OK` with `unpacked <built version> enabled=True`.
 
-## Doctor
+### Doctor
 
 `extension.sh doctor` answers "is this the build I mean to test?". Then, in the panel
 header, the version chip must read the built version (for example `v0.1.14`) and the status
 chip `ready`; `offline` means not signed in.
 
-## Drive (cua_* tools)
+### Drive (cua_* tools)
 
 Recipe that held on Chrome 158, cua-driver 0.47:
 
@@ -78,7 +120,7 @@ Recipe that held on Chrome 158, cua-driver 0.47:
 
 Feature journeys: [features/README.md](features/README.md).
 
-## Evidence
+### Evidence
 
 Run `extension.sh evidence` first and save into that directory: a screenshot after each
 action that changes state (panel notice, dialog step), named `NN-what.png`. Copy them from the
@@ -88,7 +130,7 @@ LinkedIn's validation text, not with "no error was shown". Side effects to check
 screen: `extension.sh doctor` (what is installed) and, once marking applied exists, the
 application in freehire's tracker.
 
-## Cleanup
+### Cleanup
 
 Evidence stays in `~/.freehire-verify/evidence/`; nothing below deletes it.
 

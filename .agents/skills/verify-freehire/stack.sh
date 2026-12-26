@@ -75,7 +75,8 @@ print_env() {
 }
 
 source_fingerprint() {
-  # Include untracked files and embedded assets; HEAD alone misses edits after a build.
+  # What the API, its database and the web packages are made from. HEAD is no measure of that: it
+  # stays when a file is edited, and moves with a commit of web code, which the dev server serves live.
   python3 - <<'PYTHON'
 import hashlib
 from pathlib import Path
@@ -83,7 +84,8 @@ import subprocess
 
 paths = subprocess.check_output([
     "git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--",
-    "cmd", "internal", "vendor", "go.mod", "go.sum", "go.work", "go.work.sum",
+    "cmd", "internal", "migrations", "vendor", "go.mod", "go.sum", "go.work", "go.work.sum",
+    "web/pnpm-lock.yaml", "design-system/pnpm-lock.yaml",
 ])
 fingerprint = hashlib.sha256()
 for name in sorted(set(paths.split(b"\0")) - {b""}):
@@ -165,8 +167,11 @@ start_api() {
   go build -o "$STATE/hire-server" ./cmd/server
   [ "$fingerprint" = "$(source_fingerprint)" ] || { log "source changed during the API build; run up again"; exit 1; }
   printf '%s\n' "$fingerprint" >"$STATE/source-fingerprint"
+  # Without CV storage GET /me/resume leaves out what the summary and education cards show. No
+  # storage listens there, so a CV upload fails.
   PORT=$API_PORT FRONTEND_ORIGIN="http://localhost:$WEB_PORT" \
     JWT_SECRET=verify-insecure-secret-0123456789abcdef \
+    S3_ENDPOINT=http://127.0.0.1:1 S3_BUCKET=verify S3_ACCESS_KEY=verify S3_SECRET_KEY=verify \
     nohup "$STATE/hire-server" </dev/null >"$STATE/server.log" 2>&1 &
   echo $! >"$STATE/server.pid"
   wait_for "http://localhost:$API_PORT/health" 60 '"database":"up"' || { tail -20 "$STATE/server.log" >&2; exit 1; }
@@ -206,8 +211,7 @@ doctor() {
   check() { if eval "$2" >/dev/null 2>&1; then printf 'ok    %s\n' "$1"; else printf 'FAIL  %s\n' "$1"; ok=1; fi; }
   printf 'state %s  api :%s  web :%s  meili :%s  db %s\n' "$STATE" "$API_PORT" "$WEB_PORT" "$MEILI_PORT" "$DB_NAME"
   printf 'head  %s (server built from: %s)\n' "$(git rev-parse --short HEAD)" "$(cat "$STATE/built-from" 2>/dev/null || echo '?')"
-  check "built from the current HEAD" '[ "$(cat "$STATE/built-from" 2>/dev/null)" = "$(git rev-parse --short HEAD)" ]'
-  check "API build inputs match the current checkout" 'fingerprint=$(source_fingerprint) && [ -n "$fingerprint" ] && [ "$(cat "$STATE/source-fingerprint" 2>/dev/null)" = "$fingerprint" ]'
+  check "build inputs match the current checkout" 'fingerprint=$(source_fingerprint) && [ -n "$fingerprint" ] && [ "$(cat "$STATE/source-fingerprint" 2>/dev/null)" = "$fingerprint" ]'
   check "api process is ours and alive" 'alive server'
   check "api /health says database up" 'curl -fsS http://localhost:$API_PORT/health | grep -q "\"database\":\"up\""'
   check "meilisearch healthy" 'curl -fsS $MEILI_URL/health | grep -q available'

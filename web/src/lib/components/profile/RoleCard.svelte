@@ -74,16 +74,15 @@
 
   async function toggleSpecialization(value: string) {
     if (specStatus.saving) return;
-    const has = profile.specializations.includes(value);
-    if (!has && profile.specializations.length >= MAX_SPECIALIZATIONS) {
+    const on = !profile.specializations.includes(value);
+    if (on && profile.specializations.length >= MAX_SPECIALIZATIONS) {
       specError = format(s.rolesLimit, { max: String(MAX_SPECIALIZATIONS) });
       return;
     }
-    if (!has && current?.category === value) pickedLevel = current.seniority ?? null;
+    if (on && current?.category === value) pickedLevel = current.seniority ?? null;
     specError = null;
-    const next = has ? profile.specializations.filter((v) => v !== value) : [...profile.specializations, value];
     await specStatus.run(async () => {
-      await profileStore.updateSpecializations(next);
+      await profileStore.setSpecialization(value, on);
       onProfileChanged?.();
     });
   }
@@ -95,11 +94,9 @@
   // list empties, which is the honest reading of "no level stated".
   async function toggleSeniority(value: string) {
     if (levelStatus.saving) return;
-    const next = profile.seniorities.includes(value)
-      ? profile.seniorities.filter((v) => v !== value)
-      : [...profile.seniorities, value];
+    const on = !profile.seniorities.includes(value);
     await levelStatus.run(async () => {
-      await profileStore.updateSeniorities(next);
+      await profileStore.setSeniority(value, on);
       onProfileChanged?.();
     });
   }

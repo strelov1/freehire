@@ -74,9 +74,9 @@
     if (status.saving) return;
     nav.close();
     query = '';
-    const next = selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value];
+    const on = !selected.includes(value);
     void status.run(async () => {
-      await profileStore.updateJobLanguages(next);
+      await profileStore.setJobLanguage(value, on);
       onProfileChanged?.();
     });
   }
