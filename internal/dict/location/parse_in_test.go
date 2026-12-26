@@ -15,10 +15,13 @@ func TestParse_ReadsALongLineToItsLimit(t *testing.T) {
 			t.Fatalf("a long line of Nigeria, shifted by %d: countries = %v, want [ng]", pad, got)
 		}
 	}
+	if got := Parse(strings.Repeat(" ", maxLine-len("Niger")) + "Nigeria").Countries; len(got) != 0 {
+		t.Errorf("a name cut by the limit was read as %v", got)
+	}
 	// A megabyte of codes, which the rules compare with each other: the limit keeps the time to
 	// milliseconds, so the bound here is far from it.
 	start := time.Now()
-	Parse(strings.Repeat("US-CA-", 1<<20/6))
+	Parse(strings.Repeat("US-CA-,", 1<<20/7))
 	if took := time.Since(start); took > 5*time.Second {
 		t.Errorf("reading a one-megabyte line took %s", took)
 	}

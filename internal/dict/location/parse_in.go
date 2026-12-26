@@ -10,16 +10,13 @@ import (
 const maxLine = 10_000
 
 // clipLine cuts a line over maxLine at its last separator, so that no name is read in part ("Nigeria"
-// as "Niger").
+// as "Niger"). One without a separator is no list of places and names nothing.
 func clipLine(line string) string {
 	if len(line) <= maxLine {
 		return line
 	}
-	line = strings.ToValidUTF8(line[:maxLine], "")
-	if i := strings.LastIndexAny(line, ",;|/\n"); i > 0 {
-		return line[:i]
-	}
-	return line
+	line = line[:maxLine]
+	return line[:max(strings.LastIndexAny(line, ",;|/\n"), 0)]
 }
 
 // ParseIn is Parse for a line whose countries the caller already knows from a structured
