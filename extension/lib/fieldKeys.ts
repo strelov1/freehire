@@ -274,17 +274,14 @@ export function normalizeLabel(label: string): string {
  * Only the opening counts, so "explain how your salary expectations change" is not one.
  */
 export function matchFieldKey(label: string): string | null {
-  const normalized = unaccented(normalizeLabel(label));
-  if (!normalized) return null;
-  for (const { key, synonyms } of SYNONYMS) {
-    const opening = synonyms.find((s) => opensWith(normalized, s));
-    if (opening === undefined) continue;
-    return CONTACT_KEYS.has(key) && asksOfAnother(normalized.slice(opening.length)) ? null : key;
-  }
-  const whole = WHOLE.find(({ synonyms }) => synonyms.includes(undecorated(normalized)));
+  const text = plain(label);
+  if (!text) return null;
+  const opening = openingOf(text);
+  if (opening) return ofAnother(opening) ? null : opening.key;
+  const whole = WHOLE.find(({ synonyms }) => synonyms.includes(undecorated(text)));
   if (whole) return whole.key;
   // The question a preamble leads up to opens its own clause ("..., informe: Qual a sua ...").
-  const clauses = normalized
+  const clauses = text
     .split(/[:;?!.]|,\s/)
     .slice(1)
     .map((c) => c.trim());
@@ -295,31 +292,83 @@ export function matchFieldKey(label: string): string | null {
   return null;
 }
 
-/** The keys of one form's labels, read together: see LONE_NAMES. */
-export function matchFieldKeys(labels: string[]): (string | null)[] {
-  const keys = labels.map(matchFieldKey);
-  if (keys.includes('firstName') && keys.includes('lastName')) return keys;
-  return labels.map((label, i) =>
-    LONE_NAMES.has(undecorated(normalizeLabel(label))) ? 'fullName' : (keys[i] ?? null),
-  );
+/** A label with the form it stands in, as the scan numbers them. */
+interface Labelled {
+  label: string;
+  frame?: number;
+  form?: number;
 }
 
-/** Label text without what forms hang on it: "(s)", "(obligatorio)", a colon, Greenhouse's hash. */
+const formOf = ({ frame, form }: Labelled) => `${frame}:${form}`;
+
+/** The key of each field, a form's labels read together: see LONE_NAMES. */
+export function matchFieldKeys(fields: Labelled[]): (string | null)[] {
+  const keys = fields.map((f) => matchFieldKey(f.label));
+  const formsWith = (key: string) => new Set(fields.filter((_, i) => keys[i] === key).map(formOf));
+  const [first, last] = [formsWith('firstName'), formsWith('lastName')];
+  return fields.map((f, i) => {
+    const paired = first.has(formOf(f)) && last.has(formOf(f));
+    return !paired && LONE_NAMES.has(undecorated(plain(f.label))) ? 'fullName' : (keys[i] ?? null);
+  });
+}
+
+/** Whether a label asks for a contact detail of someone else ("E-mail do gestor"): not the
+ *  candidate's to fill, and not an answer to keep for the next form either. */
+export function asksOfAnother(label: string): boolean {
+  const opening = openingOf(plain(label));
+  return opening !== undefined && ofAnother(opening);
+}
+
+/** The form of a label the synonyms are compared to: "Nombre(s) y Apellido(s) *" is "nombre y
+ *  apellido". */
+function plain(label: string): string {
+  return unaccented(normalizeLabel(label)).replace(/\([a-z]{1,2}\)/g, '');
+}
+
+/** Label text without what forms hang on it: "(obligatorio)", a colon, Greenhouse's hash. The
+ *  words of any other bracket stay, for they can change the question: "Nombre (de la empresa)". */
 function undecorated(text: string): string {
-  return text.replace(/\([^)]*\)|\b[0-9a-f]{8}\b|:/g, ' ').trim();
+  return text
+    .replace(
+      /\b((campo|champ) )?(requ|richiest|obligat|obrigat|obbligat|opcion|opzion|option|facultat|facoltat)\w*/g,
+      ' ',
+    )
+    .replace(/\b[0-9a-f]{8}\b|[():,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** The synonym a label opens with, and the words after it. */
+interface Opening {
+  key: string;
+  rest: string;
+}
+
+function openingOf(text: string): Opening | undefined {
+  for (const { key, synonyms } of SYNONYMS) {
+    const synonym = synonyms.find((s) => opensWith(text, s));
+    if (synonym !== undefined) return { key, rest: text.slice(synonym.length) };
+  }
+  return undefined;
 }
 
 /** The keys a label may ask for about someone else. */
 const CONTACT_KEYS = new Set(['fullName', 'firstName', 'lastName', 'email', 'phone', 'city']);
 
 /** Whether the words after a contact detail make it someone else's: "Teléfono de emergencia",
- *  "Téléphone portable d'urgence", "E-mail do gestor". "Teléfono de contacto" and "E-mail do
- *  candidato" are the candidate's own. */
-function asksOfAnother(rest: string): boolean {
-  const words = undecorated(rest);
+ *  "Téléphone portable d'urgence", "E-mail do gestor". "Teléfono de contacto" and "Vorname des
+ *  Bewerbers" are the candidate's own. */
+function ofAnother({ key, rest }: Opening): boolean {
+  if (!CONTACT_KEYS.has(key)) return false;
+  if (/emergen[cz]|urgenc|notfall/.test(rest)) return true;
   const ofSomeone = /^(\S+ )?(del?|d[aiou]|des|della|dell|d)[ '’]/;
-  const ofCandidate = / (contact[eo]?|contato|contatto|candidat[eo]?|postulante)$/;
-  return ofSomeone.test(words) && !ofCandidate.test(words);
+  const ofCandidate =
+    / (contact[eo]?|contato|contatto|candidat[eo]?|postulante|solicitante|bewerbers?|bewerberin|kandidat(en|in))$/;
+  // A bracket is read on its own: "Teléfono de contacto (móvil)", "Teléfono (de la empresa)".
+  return rest
+    .split(/[()]/)
+    .map(undecorated)
+    .some((words) => ofSomeone.test(words) && !ofCandidate.test(words));
 }
 
 /** The keys a preamble pushes mid-label (contract terms before the salary question). Not `city`:

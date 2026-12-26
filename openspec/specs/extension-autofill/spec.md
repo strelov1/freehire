@@ -203,7 +203,8 @@ name, email, phone and city in English, German, Spanish, Portuguese, French and 
 with or without their accents. A word that also opens other questions ("Nombre", "Correo",
 "Ciudad") SHALL count only as the whole label.
 
-A contact detail of someone else SHALL be left to the candidate.
+A contact detail of someone else SHALL be left to the candidate, whether the label says so in
+the open or in brackets, and the panel SHALL NOT offer it for the answer bank.
 
 #### Scenario: A Spanish contact block is filled
 
@@ -212,13 +213,15 @@ A contact detail of someone else SHALL be left to the candidate.
 
 #### Scenario: A lone name field takes the full name
 
-- **WHEN** a form asks for "Nombre" and has no field for the last name
+- **WHEN** a form asks for "Nombre" and has no field for the last name, though another form on
+  the page has one
 - **THEN** the filler writes the candidate's full name there
 
 #### Scenario: Another person's phone is not the candidate's
 
-- **WHEN** a form asks for "Teléfono de emergencia"
+- **WHEN** a form asks for "Teléfono de emergencia" or "Teléfono (de emergencia)"
 - **THEN** the filler leaves it empty
+- **AND** the number the candidate types there is not among the answers offered to keep
 
 ### Requirement: A double press on Autofill starts one fill
 

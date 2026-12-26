@@ -28,6 +28,8 @@ describe('matchFieldKey', () => {
     ['Nom et prénom', 'fullName'],
     ['Nome e cognome', 'fullName'],
     ['Nombre(s)*', 'firstName'],
+    ['Nombre(s) y Apellido(s)*', 'fullName'],
+    ['Nombre (campo obligatorio)', 'firstName'],
     ['Nome', 'firstName'],
     ['Prénom\n    (obligatoire)\n  \n  e85441b6', 'firstName'],
     ['Apellidos:', 'lastName'],
@@ -44,6 +46,7 @@ describe('matchFieldKey', () => {
     ['TELEFONO', 'phone'],
     ['Número de teléfono móvil', 'phone'],
     ['Teléfono de contacto (opcional)', 'phone'],
+    ['Teléfono de contacto (móvil)', 'phone'],
     ['Teléfono con código de área', 'phone'],
     ['Celular / WhatsApp', 'phone'],
     ['Telefone (com DDD)', 'phone'],
@@ -61,14 +64,20 @@ describe('matchFieldKey', () => {
 
   it.each([
     'Nombre de la empresa',
+    'Nombre (de la empresa)',
+    'Nombre (de la empresa, opcional)',
     'Nombre de usuario',
     'Nome empresa',
     "Nom de l'entreprise",
     'Apellido materno',
     'Ciudad de nacimiento',
+    'Ciudad (de nacimiento)',
     'Cidade de nascimento',
     'Ville de naissance',
     'Teléfono de emergencia',
+    'Teléfono (de emergencia)',
+    'Teléfono (contacto de emergencia)',
+    'Phone (emergency contact)',
     'Teléfono de contacto de emergencia',
     'Teléfono móvil de tu jefe',
     'Telefone da empresa',
@@ -80,6 +89,12 @@ describe('matchFieldKey', () => {
     'Télétravail',
   ])('leaves %j to the candidate: it asks for something else', (label) => {
     expect(matchFieldKey(label)).toBeNull();
+  });
+
+  it("tells the applicant's own details in German from another person's", () => {
+    expect(matchFieldKey('Vorname des Bewerbers')).toBe('firstName');
+    expect(matchFieldKey('Telefonnummer des/der Bewerbers/Bewerberin')).toBe('phone');
+    expect(matchFieldKey('Telefonnummer des Ansprechpartners')).toBeNull();
   });
 
   it('does not let a German word claim a longer German word', () => {

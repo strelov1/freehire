@@ -188,6 +188,15 @@ describe('planLabelFills', () => {
     expect(filled('First name')).toEqual(['Ada']);
   });
 
+  it("does not pair a name with the other half in another form, a newsletter's", () => {
+    const name = { fullName: 'Ada Lovelace', firstName: 'Ada', lastName: 'Lovelace' };
+    const fields = [
+      { label: 'Nombre', frame: 0, form: 0 },
+      { label: 'Apellidos', frame: 0, form: 1 },
+    ];
+    expect(planLabelFills(fields, name)[0]?.value).toBe('Ada Lovelace');
+  });
+
   it("carries the field's frame and form onto the fill, so it can be scoped later", () => {
     expect(planLabelFills([{ label: 'First Name', frame: 18, form: 0 }], values)).toEqual([
       { label: 'First Name', value: 'Ilya', frame: 18, form: 0 },

@@ -6,7 +6,7 @@
 //   VERIFY_API_PORT=<port> node .agents/skills/verify-extension/headless.mjs <journey.mjs> [...]
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -19,6 +19,8 @@ const WEB = `http://localhost:${API_PORT + 1}`;
 const CDP_PORT = API_PORT + 9;
 // The id DEV_KEY in extension/wxt.config.ts gives every unpacked build.
 const ID = 'ebhfafmnihndlaoibgjnfjhkjlnaencj';
+/** The sites a stand-in page can pose as: their every request is answered here. */
+const STAND_INS = /(^|\.)(linkedin\.com|licdn\.com|greenhouse\.io)$/;
 
 /** The candidate whose contacts the panel fills. */
 const PERSON = {
@@ -121,13 +123,17 @@ async function openPanel(context) {
 async function run(journeys) {
   const evidence = process.env.VERIFY_EVIDENCE ?? mkdtempSync(join(tmpdir(), 'verify-extension-'));
   const profile = mkdtempSync(join(tmpdir(), 'verify-extension-profile-'));
+  const extension = join(ROOT, 'extension');
+  if (!existsSync(join(extension, 'node_modules'))) {
+    execFileSync('pnpm', ['install', '--frozen-lockfile'], { cwd: extension, stdio: ['ignore', 'ignore', 'inherit'] });
+  }
   // Development mode skips .env.production: no production origin, no usage events.
   execFileSync('npx', ['wxt', 'build', '--mode', 'development'], {
-    cwd: join(ROOT, 'extension'),
+    cwd: extension,
     env: { ...process.env, WXT_HIRE_ORIGIN: WEB },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
-  const build = join(ROOT, 'extension/.output/chrome-mv3-dev');
+  const build = join(extension, '.output/chrome-mv3-dev');
   const { chromium } = createRequire(join(ROOT, 'web/package.json'))('@playwright/test');
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
@@ -143,9 +149,8 @@ async function run(journeys) {
 
     const page = context.pages()[0];
     let html = '';
-    // Every request of these sites is answered here, none leaves the machine.
     await context.route(
-      (url) => /(^|\.)(linkedin\.com|licdn\.com|greenhouse\.io)$/.test(url.hostname),
+      (url) => STAND_INS.test(url.hostname),
       (route) =>
         route.fulfill({
           contentType: 'text/html; charset=utf-8',
@@ -153,6 +158,7 @@ async function run(journeys) {
         }),
     );
     const show = async (body, url) => {
+      if (!STAND_INS.test(new URL(url).hostname)) throw new Error(`no stand-in for ${url}, it would open the real site`);
       html = body;
       await page.goto(url);
       await page.bringToFront();

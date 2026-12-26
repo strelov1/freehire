@@ -35,6 +35,15 @@ describe('answersToOffer', () => {
     expect(offers).toEqual([]);
   });
 
+  // Kept, it would answer the next employer's question with this employer's manager.
+  it("leaves out another person's contact details", () => {
+    const offers = answersToOffer(
+      [field('E-mail do gestor', 'boss@b.c'), field('Teléfono (de emergencia)', '+34 600 000 000')],
+      new Set(),
+    );
+    expect(offers).toEqual([]);
+  });
+
   // What freehire itself wrote came FROM the profile or the bank; offering it back is noise.
   it('leaves out what the autofill wrote', () => {
     const label = 'Have you used our product before?';

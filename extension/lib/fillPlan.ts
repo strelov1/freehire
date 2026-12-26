@@ -56,7 +56,7 @@ export function planLabelFills(
 ): LabelFill[] {
   const asked = new Set<string>();
   const fills: LabelFill[] = [];
-  const keys = matchFieldKeys(fields.map((f) => f.label));
+  const keys = matchFieldKeys(fields);
   for (const [i, { label, frame, form }] of fields.entries()) {
     const value = values[keys[i] ?? ''] ?? '';
     if (!value || asked.has(normalizeLabel(label))) continue;

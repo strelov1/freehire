@@ -1,4 +1,5 @@
-// Journey: a contact block in the reader's own language, a double press on Autofill, and Stop.
+// Journey: a contact block in the reader's own language beside someone else's phone, a double
+// press on Autofill, and Stop.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
@@ -8,7 +9,8 @@ const LABELS = [
   'Correo electrónico*',
   'Teléfono móvil*',
   'Ciudad',
-  'Teléfono de emergencia',
+  'Teléfono (contacto de emergencia)',
+  '¿Cuántos años de experiencia tienes?',
 ];
 const FORM = `<!doctype html><title>Solicitud</title><h1>Solicitud</h1><form>
 ${LABELS.map((label, i) => `<p><label for="f${i}">${label}</label> <input id="f${i}"></p>`).join('\n')}
@@ -30,8 +32,12 @@ export default async function drive({ panel, show, shot, sleep, person }) {
   let page = await show(FORM, `${JOB}/1`);
   await panel.press('Autofill', { times: 2 });
   await panel.sees('✓ Autofilled 5 fields');
-  const filled = ['Quinn', 'Avery Tester', person.email, person.phone, person.location, ''];
+  const filled = ['Quinn', 'Avery Tester', person.email, person.phone, person.location, '', ''];
   assert.deepEqual(await answers(page), filled);
+  await page.fill('#f5', '+34 600 000 000');
+  await page.fill('#f6', '7');
+  // One answer to keep: the years. The other person's number is not one.
+  await panel.sees('Save my answers (1)');
   await shot('1-double-press');
 
   page = await show(FORM, `${JOB}/2`);

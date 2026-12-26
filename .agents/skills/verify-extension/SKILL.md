@@ -34,7 +34,8 @@ stack is up.
 
 A journey is a module whose default export gets:
 
-- `show(html, url)`: opens `html` at `url` and returns the Playwright page;
+- `show(html, url)`: opens `html` at `url` and returns the Playwright page. The address must be
+  on `linkedin.com`, `licdn.com` or `greenhouse.io`; add a site to `STAND_INS` for another;
 - `panel`: `press(button, { times, every })`, `sees(text)` which waits, `text()`;
 - `shot(step)`: a screenshot of the page and one of the panel;
 - `person`: the contacts the panel fills; `sleep(ms)`.
