@@ -102,6 +102,9 @@ var detailFieldAdded = map[string]struct {
 	// The board in #5857 lists about 8,000 postings. At 125 per day on average,
 	// new pages still have room under the 200-page cap per board and run.
 	"sitemapldjson": {time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC), 64},
+	// 14,700 of its 15,200 open postings had no place. A third is about two hours of its shared
+	// pace, spread over the day's runs; one left unread is still refreshed (DeferIdentities).
+	"avature": {time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), 3},
 }
 
 // detailRereadSlices spreads a detailFieldAdded re-read over a week. The slice is what keeps the
