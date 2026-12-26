@@ -83,6 +83,25 @@ export default ts.config(
     },
   },
 
+  // A browser that blocks site data throws on merely reading these, and an unguarded read takes
+  // the page down. browserStorage.ts reads them for everyone and answers undefined there.
+  {
+    files: ['src/**/*.{ts,svelte,svelte.ts}'],
+    ignores: ['**/*.test.ts', '**/*.spec.ts', 'src/lib/browserStorage.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          checkGlobalObject: true, // window.localStorage too
+          globals: [
+            { name: 'localStorage', message: "Use localStore() from '#lib/browserStorage.js'." },
+            { name: 'sessionStorage', message: "Use sessionStore() from '#lib/browserStorage.js'." },
+          ],
+        },
+      ],
+    },
+  },
+
   // Must come last: disables every ESLint rule that oxlint already covers.
   ...oxlint.configs['flat/recommended'],
 );

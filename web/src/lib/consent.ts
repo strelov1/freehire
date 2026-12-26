@@ -3,6 +3,8 @@
 // vitest environment. The reactive wrapper (grant/deny/reopen over $state) lives
 // in consent.svelte.ts; this module holds only pure functions and localStorage IO.
 
+import { localStore } from './browserStorage';
+
 /** The visitor's recorded cookie choice; absence means no choice made yet. */
 export type ConsentChoice = 'granted' | 'denied';
 
@@ -57,7 +59,7 @@ export function needsBanner(regionRequired: boolean, choice: ConsentChoice | nul
  *  unrecognized, or storage is unavailable (SSR). Never throws. */
 export function readConsent(): ConsentChoice | null {
   try {
-    const value = localStorage.getItem(CONSENT_KEY);
+    const value = localStore()?.getItem(CONSENT_KEY);
     return value === 'granted' || value === 'denied' ? value : null;
   } catch {
     return null;
@@ -67,7 +69,7 @@ export function readConsent(): ConsentChoice | null {
 /** Persist the visitor's choice. A no-op when storage is unavailable. Never throws. */
 export function writeConsent(choice: ConsentChoice): void {
   try {
-    localStorage.setItem(CONSENT_KEY, choice);
+    localStore()?.setItem(CONSENT_KEY, choice);
   } catch {
     // Storage unavailable or full (SSR, private mode) — consent simply won't persist.
   }

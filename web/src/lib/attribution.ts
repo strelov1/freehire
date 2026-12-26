@@ -9,6 +9,8 @@
 // provider and back (the case that matters), lives no longer than the tab, and sets no
 // cookie. It never holds a full URL — a query string can carry a token or an address.
 
+import { sessionStore } from './browserStorage';
+
 const STORAGE_KEY = 'fh:first-touch';
 
 /** The slice of Storage this file needs, so a test can hand it a map. */
@@ -37,22 +39,17 @@ function hostOf(url: string): string {
 /** Remember the first touch of this tab. A later page of the same visit never
  *  overwrites it, and neither does the redirect back from an OAuth provider.
  *
- *  `store` is a getter, not the storage itself: where the browser blocks storage, merely
- *  reading `sessionStorage` throws a SecurityError, and that read has to happen inside the
- *  guard below rather than at the call site (the root layout's onMount, on every page).
- *
  *  `isHandoff` marks referrers that are a step of signing in or paying rather than a
  *  source (accounts.google.com, …); `ownHost` is this site, whose own pages are not a
  *  source either. */
 export function captureFirstTouch(
   input: { href: string; referrer: string },
-  store: () => TouchStore,
+  store: TouchStore | undefined,
   ownHost: string,
   isHandoff: (referrer: string) => boolean,
 ): void {
   try {
-    const storage = store();
-    if (storage.getItem(STORAGE_KEY) !== null) return;
+    if (!store || store.getItem(STORAGE_KEY) !== null) return;
     const url = new URL(input.href);
     const touch: FirstTouch = { landing_path: url.pathname };
     for (const key of UTM_KEYS) {
@@ -61,16 +58,16 @@ export function captureFirstTouch(
     }
     const host = hostOf(input.referrer);
     if (host && host !== ownHost && !isHandoff(input.referrer)) touch.referrer_host = host;
-    storage.setItem(STORAGE_KEY, JSON.stringify(touch));
+    store.setItem(STORAGE_KEY, JSON.stringify(touch));
   } catch {
     // A browser that refuses storage simply reports nothing.
   }
 }
 
 /** The remembered first touch, or an empty one. */
-export function readFirstTouch(store: TouchStore): FirstTouch {
+export function readFirstTouch(store: TouchStore | undefined): FirstTouch {
   try {
-    const raw = store.getItem(STORAGE_KEY);
+    const raw = store?.getItem(STORAGE_KEY);
     return raw ? (JSON.parse(raw) as FirstTouch) : {};
   } catch {
     return {};
@@ -110,7 +107,7 @@ export async function reportSignupAttribution(method: 'oauth' | 'password', meas
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ...readFirstTouch(sessionStorage),
+        ...readFirstTouch(sessionStore()),
         method,
         ga_client_id: gaClientId(cookie),
         ga_session_id: gaSessionId(cookie, measurementId),

@@ -14,9 +14,9 @@
   import { track } from '#lib/analytics.js';
   import { api } from '#lib/api.js';
   import { currentUser } from '#lib/auth.svelte.js';
+  import { sessionStore } from '#lib/browserStorage.js';
   import { proMonthlyPrice } from '#lib/proPrice.js';
   import {
-    browserStore,
     clearTailorContext,
     readTailorContext,
     startTailorCheckout,
@@ -68,7 +68,7 @@
   // verdicts and the progress all start over, and (through the cleanup in the effect below)
   // any answer still in flight for the previous account is dropped on arrival.
   $effect(() => {
-    const store = browserStore();
+    const store = sessionStore();
     ctx = store ? readTailorContext(userId, store) : null;
     waiting = false;
     verifiedTier = null;
@@ -138,7 +138,7 @@
       track('contextual_pro_continue', { surface: 'plan' });
       // Only now is the task done with, and only if it is still the one that was resumed:
       // a newer one saved meanwhile must survive.
-      const store = browserStore();
+      const store = sessionStore();
       if (store && sameTask(readTailorContext(owner, store), target)) clearTailorContext(store);
     } catch {
       if (userId === owner) failed = 'workspace';
@@ -167,7 +167,7 @@
   }
 
   function dismiss() {
-    const store = browserStore();
+    const store = sessionStore();
     if (store) clearTailorContext(store);
     ctx = null;
   }
