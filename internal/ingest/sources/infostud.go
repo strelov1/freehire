@@ -170,15 +170,15 @@ func (s infostud) FetchNew(ctx context.Context, e CompanyEntry, seen func(extern
 
 // FetchNewGated walks the whole search, refreshes the postings already stored, and reads up to
 // maxNewPerRun of the rest, freshest first. A posting the pipeline will discard anyway is judged on
-// its search result and yielded body-less without a request. A posting whose page cannot be read
-// is not yielded; a later run tries again.
+// its search result and yielded body-less without a request. A posting whose page is not read this
+// time keeps its stored row by identity; a later run tries again.
 func (s infostud) FetchNewGated(ctx context.Context, _ CompanyEntry, seen func(externalID string) bool, gate DetailGate) ([]Job, error) {
 	cards, err := s.list(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return hydrateNew(ctx, hydration{Provider: "infostud", Noun: "posting", Plural: "postings", Unit: "posting pages",
-		MaxNewPerRun: s.maxNewPerRun, Workers: infostudDetailers, Deadline: s.deadlineMargin}, cards, seen, gate,
+		MaxNewPerRun: s.maxNewPerRun, Workers: infostudDetailers, Deadline: s.deadlineMargin, DeferIdentities: true}, cards, seen, gate,
 		// The search is not ordered by date, so the budget goes to the freshest postings first: an
 		// older one is closer to its expiry and the more likely to be covered elsewhere already.
 		sortInfostudFreshestFirst,
@@ -403,9 +403,6 @@ func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 		// index for good, so it is built from what the page states beside the picture.
 		body = infostudFactsBody(p)
 	}
-	if j.Title == "" || j.Company == "" || body == "" {
-		return Job{}, false
-	}
 	if lo, hi, cur, period, ok := infostudSalary(p); ok {
 		j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod = &lo, hi, cur, period
 		// The figure is net or gross as the poster chose, and the Job has no field for it; the
@@ -415,6 +412,9 @@ func infostudJob(p infostudPosting, c infostudCard) (Job, bool) {
 				body = "<p>Plata: " + label + "</p>" + body
 			}
 		}
+	}
+	if j.Title == "" || j.Company == "" || body == "" {
+		return Job{}, false
 	}
 	j.Description = sanitizeHTML(body)
 	if place := infostudPlace(p.Location); place != "" {

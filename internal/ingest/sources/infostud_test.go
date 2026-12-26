@@ -243,8 +243,18 @@ func TestInfostudStopsNearDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("running out of time is not a failure: %v", err)
 	}
-	if len(f.details) != 0 || len(jobs) != 1 {
-		t.Errorf("details %v jobs %d, want no posting page inside the deadline margin", f.details, len(jobs))
+	if len(f.details) != 0 {
+		t.Errorf("details %v, want no posting page inside the deadline margin", f.details)
+	}
+	// The listing named the three unread ones, so their stored rows must not age into the sweep.
+	deferred := 0
+	for _, j := range jobs {
+		if j.Deferred {
+			deferred++
+		}
+	}
+	if len(jobs) != 4 || deferred != 3 {
+		t.Errorf("jobs %d, deferred %d, want the seen refresh and three deferred identities", len(jobs), deferred)
 	}
 }
 
@@ -332,6 +342,12 @@ func TestInfostudBodyOfAnImageAd(t *testing.T) {
 			`"shift": "2. smena", "salary": "neto 400 RSD (satnica) ",
 			 "unformattedSalary": {"from": "40000", "to": null, "additional": "hourly", "type": "net", "currency": "RSD"}`,
 			"<p>Plata: neto 400 RSD (satnica)</p><ul><li>Smena: 2. smena</li></ul>",
+		},
+		{
+			"a salary and no facts",
+			`"salary": "neto 400 RSD (satnica) ",
+			 "unformattedSalary": {"from": "40000", "to": null, "additional": "hourly", "type": "net", "currency": "RSD"}`,
+			"<p>Plata: neto 400 RSD (satnica)</p>",
 		},
 	}
 	for _, c := range cases {
