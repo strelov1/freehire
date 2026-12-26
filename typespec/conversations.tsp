@@ -113,13 +113,14 @@ op blockConversation(@path id: string): NoContentResponse | Problem;
 @post
 op reportConversation(@path id: string, @body body: ConversationReportRequest): NoContentResponse | Problem;
 
-/** The messages after the given id, oldest first. Params that do not read fall back to their defaults. */
+/** The messages after the given id, oldest first. An empty `limit` is the default; any other that is not a whole number of at least 1 is refused with 400. An `after` that does not read is 0. */
 @tag("Conversations")
 @route("/me/conversations/{id}/messages")
 @get
 op listConversationMessages(
   @path id: string,
   @query after?: string,
+  /** Page size, 1–100 (default 50). */
   @query limit?: string,
 ): Data<ConversationMessage[]> | Problem;
 

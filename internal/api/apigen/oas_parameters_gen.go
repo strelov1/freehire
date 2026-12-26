@@ -12486,6 +12486,7 @@ func decodeListCompanyFeedbackParams(args [1]string, argsEscaped bool, r *http.R
 type ListConversationMessagesParams struct {
 	ID    string
 	After OptString `json:",omitempty,omitzero"`
+	// Page size, 1–100 (default 50).
 	Limit OptString `json:",omitempty,omitzero"`
 }
 

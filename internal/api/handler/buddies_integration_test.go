@@ -297,6 +297,13 @@ func TestBuddyConversationHappyPath(t *testing.T) {
 		t.Fatalf("message mine flag = %v", last)
 	}
 
+	// An unreadable limit is refused, an unreadable position is the beginning.
+	env.want(http.StatusBadRequest, http.MethodGet, convPath(id, "/messages?limit=abc"), "b", nil)
+	page := env.want(http.StatusOK, http.MethodGet, convPath(id, "/messages?limit=1&after=abc"), "b", nil)["data"].([]any)
+	if len(page) != 1 || page[0].(map[string]any)["id"] != msgs[0].(map[string]any)["id"] {
+		t.Fatalf("one message from the beginning = %v, want the first of %v", page, msgs)
+	}
+
 	unread := func(user string) float64 {
 		l := env.want(http.StatusOK, http.MethodGet, "/api/v1/me/conversations", user, nil)["data"].([]any)
 		return l[0].(map[string]any)["unread"].(float64)
