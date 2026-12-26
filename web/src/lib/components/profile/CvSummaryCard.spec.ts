@@ -23,30 +23,43 @@ beforeEach(() => {
 });
 
 describe('CvSummaryCard — autosave', () => {
-  it('keeps a cleared headline owned', async () => {
+  // Only the field edited: claiming the other too would hold on to this CV's text when the next
+  // one is uploaded, maybe in another tab.
+  it.each([
+    { field: 'Headline', cleared: { headline: '', headline_set: true } },
+    { field: 'Summary', cleared: { summary: '', summary_set: true } },
+  ])('keeps a cleared $field owned, and claims nothing else', async ({ field, cleared }) => {
     render(CvSummaryCard, { props: { structured } });
+    const box = screen.getByRole('textbox', { name: field });
+
+    await fireEvent.input(box, { target: { value: '' } });
+    await fireEvent.focusOut(box);
+
+    await waitFor(() => expect(putResumeContacts).toHaveBeenCalledWith(cleared));
+  });
+
+  it('keeps a cleared field owned while a newer CV, still being read, has none', async () => {
+    const { rerender } = render(CvSummaryCard, { props: { structured } });
     const headline = screen.getByRole('textbox', { name: 'Headline' });
 
     await fireEvent.input(headline, { target: { value: '' } });
+    await rerender({ structured: { full_name: 'Ada' } });
+    await fireEvent.focusOut(headline);
+
+    await waitFor(() => expect(putResumeContacts).toHaveBeenCalledWith({ headline: '', headline_set: true }));
+  });
+
+  it('keeps a summary rewritten in another tab', async () => {
+    render(CvSummaryCard, { props: { structured } });
+    getResume.mockResolvedValue({ contacts: { summary: 'Rewritten.', summary_set: true } });
+    const headline = screen.getByRole('textbox', { name: 'Headline' });
+
+    await fireEvent.input(headline, { target: { value: 'Principal Engineer' } });
     await fireEvent.focusOut(headline);
 
     await waitFor(() =>
       expect(putResumeContacts).toHaveBeenCalledWith(
-        expect.objectContaining({ headline: '', headline_set: true, summary_set: true }),
-      ),
-    );
-  });
-
-  it('keeps a cleared summary owned', async () => {
-    render(CvSummaryCard, { props: { structured } });
-    const summary = screen.getByRole('textbox', { name: 'Summary' });
-
-    await fireEvent.input(summary, { target: { value: '' } });
-    await fireEvent.focusOut(summary);
-
-    await waitFor(() =>
-      expect(putResumeContacts).toHaveBeenCalledWith(
-        expect.objectContaining({ summary: '', headline_set: true, summary_set: true }),
+        expect.objectContaining({ headline: 'Principal Engineer', summary: 'Rewritten.' }),
       ),
     );
   });

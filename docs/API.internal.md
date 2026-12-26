@@ -1425,8 +1425,8 @@ curl "https://freehire.me/api/v1/me/profile/verdict" -b cookies.txt
 
 Your résumé status (enabled / present / uploaded_at).
 
-Always `200`: unconfigured storage or no résumé is a normal state. `structured` carries
-the read-only structured résumé, or null when none is current.
+Unconfigured storage or no résumé is a normal state, answered with `200`. `structured`
+carries the read-only structured résumé, or null when none is current.
 
 ```bash
 curl "https://freehire.me/api/v1/me/resume" -b cookies.txt

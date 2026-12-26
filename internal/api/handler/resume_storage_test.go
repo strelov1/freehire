@@ -3,6 +3,7 @@ package handler
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -83,6 +84,8 @@ type fakeResumeRepo struct {
 	structCountries []string
 	structRegions   []string
 	contacts        []byte
+	contactsErr     error
+	structuredErr   error
 	extractStatus   resume.ExtractState
 	extractDetail   string
 	extractFor      pgtype.Timestamptz
@@ -159,7 +162,7 @@ func (r *fakeResumeRepo) GetStructured(_ context.Context, _ int64) (db.GetUserRe
 	if r.set {
 		row.ResumeUploadedAt = pgtype.Timestamptz{Time: resumeUploadedAt, Valid: true}
 	}
-	return row, nil
+	return row, r.structuredErr
 }
 
 func resumeStorageApp(t *testing.T, store *resume.Store) (*fiber.App, string) {
@@ -241,6 +244,16 @@ func TestResume_DisabledStorage(t *testing.T) {
 	status, meta := resumeReq(t, app, fiber.MethodGet, "", token)
 	if status != fiber.StatusOK || meta.Enabled || meta.Present {
 		t.Errorf("GET = %d/%+v, want 200 disabled not-present", status, meta)
+	}
+}
+
+// The profile page writes back what it read, and contacts can be saved without CV storage.
+func TestResume_DisabledStorageStillReturnsContacts(t *testing.T) {
+	app, token := resumeStorageApp(t, resume.New(nil, &fakeResumeRepo{contacts: []byte(`{"full_name":"Ada"}`)}))
+
+	status, meta := resumeReq(t, app, fiber.MethodGet, "", token)
+	if status != fiber.StatusOK || meta.Contacts == nil || meta.Contacts.FullName != "Ada" {
+		t.Errorf("GET = %d/%+v, want 200 with the saved contacts", status, meta.Contacts)
 	}
 }
 
@@ -336,6 +349,23 @@ func TestResume_PutContactsAndGetParseStatus(t *testing.T) {
 	}
 }
 
+// The profile page writes back what it read, so contacts or CV lists that could not be read must
+// not look like ones that nobody has entered.
+func TestResume_GetFailsWhenAPartCannotBeRead(t *testing.T) {
+	down := errors.New("database down")
+	for part, repo := range map[string]*fakeResumeRepo{
+		"contacts": {key: "resumes/1", set: true, contactsErr: down},
+		"CV":       {key: "resumes/1", set: true, structuredErr: down},
+	} {
+		t.Run(part, func(t *testing.T) {
+			app, token := resumeContactsApp(t, resume.New(newFakeResumeBlobs(), repo))
+			if status, _ := resumeReq(t, app, fiber.MethodGet, "", token); status != fiber.StatusInternalServerError {
+				t.Fatalf("GET status = %d, want 500", status)
+			}
+		})
+	}
+}
+
 // Languages ride the same owned-contacts write PutContacts already handles — one PUT,
 // one blob, no separate endpoint. See Contacts.Languages.
 func TestResume_PutContactsLanguagesAndGetReflectsIt(t *testing.T) {
@@ -426,7 +456,7 @@ func (r *fakeResumeRepo) GetGeography(_ context.Context, _ int64) (db.GetUserRes
 func (r *fakeResumeRepo) GetCandidateContacts(_ context.Context, _ int64) ([]byte, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.contacts, nil
+	return r.contacts, r.contactsErr
 }
 
 func (r *fakeResumeRepo) SetCandidateContacts(_ context.Context, _ int64, blob []byte) error {

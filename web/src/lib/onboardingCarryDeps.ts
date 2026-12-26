@@ -35,11 +35,12 @@ export function onboardingCarryDeps(): CarryDeps {
       return saved;
     },
     savePay: ({ amount, currency }) =>
-      screeningStore.save({
+      screeningStore.save((stored) => ({
+        ...stored,
         desired_salary_amount: amount,
         desired_salary_currency: currency,
         desired_salary_period: 'year',
-      }),
+      })),
     async enableAlert(profile) {
       // A panel that narrows nothing (no role, level, skills or place) has no alert to send.
       if (!canEnableProfileAlert(profile)) return;

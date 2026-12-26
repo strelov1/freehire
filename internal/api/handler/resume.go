@@ -334,8 +334,8 @@ func resumeDataOK(v any) (*apigen.GetResumeOK, error) {
 	return &apigen.GetResumeOK{Data: raw}, nil
 }
 
-// GetResume reports whether the caller has a stored résumé (and when). Always 200:
-// unconfigured storage or no résumé is a normal state. Cookie-only.
+// GetResume reports whether the caller has a stored résumé (and when). Unconfigured storage or no
+// résumé is a normal state, answered with 200. Cookie-only.
 // Identity composition follows internal/candidate/resume/AGENTS.md: owned contacts as a block,
 // current structure for semantic sections, provisional contacts while pending.
 func (h *resumeHandlers) GetResume(ctx context.Context) (*apigen.GetResumeOK, error) {
@@ -343,14 +343,28 @@ func (h *resumeHandlers) GetResume(ctx context.Context) (*apigen.GetResumeOK, er
 	if err != nil {
 		return nil, err
 	}
-	if !h.resume.Enabled() {
-		return resumeDataOK(newResumeMeta(false, resume.Meta{}))
+	enabled := h.resume.Enabled()
+	var meta resume.Meta
+	if enabled {
+		if meta, err = h.resume.Status(ctx, userID); err != nil {
+			return nil, err
+		}
 	}
-	meta, err := h.resume.Status(ctx, userID)
+	resp := newResumeMeta(enabled, meta)
+
+	// The profile page saves this block whole, built from what it reads here. Leaving it out of a
+	// 200 would read as "no contacts yet", and the next save would erase them. So it is here
+	// without CV storage too: it is kept in the database.
+	owned, err := h.resume.CandidateOwned(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	resp := newResumeMeta(true, meta)
+	if !owned.Empty() {
+		resp.Contacts = &owned
+	}
+	if !enabled {
+		return resumeDataOK(resp)
+	}
 
 	row, err := h.resume.StructuredRow(ctx, userID)
 	if err != nil {
@@ -361,36 +375,29 @@ func (h *resumeHandlers) GetResume(ctx context.Context) (*apigen.GetResumeOK, er
 		resp.ParseDetail = es.Detail
 	}
 
-	if owned, err := h.resume.CandidateOwned(ctx, userID); err != nil {
-		log.Printf("resume owned: user %d: %v", userID, err)
-	} else if !owned.Empty() {
-		contacts := owned
-		resp.Contacts = &contacts
+	// The profile page saves the CV's lists back too, so they must not be missing from a 200 either.
+	pr, err := h.resume.ProfileReadForUser(ctx, userID)
+	if err != nil {
+		return nil, err
 	}
-
-	var st resumeextract.Structured
-	if pr, err := h.resume.ProfileReadForUser(ctx, userID); err != nil {
-		log.Printf("resume structured read: user %d: %v", userID, err)
-	} else {
-		if pr.Pending {
-			resp.StructurePending = true
+	if pr.Pending {
+		resp.StructurePending = true
+	}
+	// pr.Structure already carries only identity fields when !pr.Current.
+	st := pr.Structure
+	st.Experience = nil
+	// Owned overrides win over the latest extract, field by field. Identity and body are gated
+	// separately: blank owned identity fields (only a summary was edited) must NOT blank a
+	// real name/email from the extract.
+	if resp.Contacts != nil {
+		if !resp.Contacts.IdentityEmpty() {
+			st.FullName = resp.Contacts.FullName
+			st.Email = resp.Contacts.Email
+			st.Phone = resp.Contacts.Phone
+			st.Location = resp.Contacts.Location
+			st.Links = append([]string(nil), resp.Contacts.Links...)
 		}
-		// pr.Structure already carries only identity fields when !pr.Current.
-		st = pr.Structure
-		st.Experience = nil
-		// Owned overrides win over the latest extract, field by field. Identity and body are gated
-		// separately: blank owned identity fields (only a summary was edited) must NOT blank a
-		// real name/email from the extract.
-		if resp.Contacts != nil {
-			if !resp.Contacts.IdentityEmpty() {
-				st.FullName = resp.Contacts.FullName
-				st.Email = resp.Contacts.Email
-				st.Phone = resp.Contacts.Phone
-				st.Location = resp.Contacts.Location
-				st.Links = append([]string(nil), resp.Contacts.Links...)
-			}
-			resp.Contacts.ApplyBody(&st)
-		}
+		resp.Contacts.ApplyBody(&st)
 	}
 	if h.bank != nil {
 		history, err := h.bank.SeedHistory(ctx, userID)
