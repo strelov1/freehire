@@ -209,6 +209,7 @@ type phraseMatcher struct {
 	canonical string
 	re        *regexp.Regexp // multi-segment alias; nil for a single token
 	token     string         // single-token alias (used when re == nil)
+	kind      bool           // names one kind of the canonical's craft (financeTerms)
 }
 
 // matches reports whether the alias occurs in norm as a standalone term. Regex
@@ -247,7 +248,9 @@ var phraseMatchers = compilePhraseMatchers(phraseAliases)
 func compilePhraseMatchers(aliases []phraseAlias) []phraseMatcher {
 	out := make([]phraseMatcher, 0, len(aliases))
 	for _, p := range aliases {
-		out = append(out, compilePhraseMatcher(p.canonical, strings.ToLower(p.alias)))
+		m := compilePhraseMatcher(p.canonical, strings.ToLower(p.alias))
+		m.kind = financeTerms[collapseSeparators(p.alias)]
+		out = append(out, m)
 	}
 	return out
 }
@@ -266,48 +269,6 @@ func nonEmpty(in []string) []string {
 // wordTokens returns the alphanumeric tokens of already-normalized text, in order.
 func wordTokens(norm string) []string {
 	return wordTokenRE.FindAllString(norm, -1)
-}
-
-// Option configures a Parse or Canonicalize call. The zero set is job-safe (default).
-type Option func(*options)
-
-type options struct {
-	resumeAcronyms  bool
-	acronymCategory string
-	skillList       bool
-	jobTitle        string
-}
-
-// WithJobTitle also checks the title for language-work phrases.
-func WithJobTitle(title string) Option {
-	return func(o *options) { o.jobTitle = title }
-}
-
-// WithResumeAcronyms enables the résumé-scoped acronym tier (resumeAcronyms, e.g.
-// RAG) for a Parse or Canonicalize call. Job/vacancy callers omit it so those
-// acronyms never tag job facets; a caller resolving a candidate's own asserted
-// skills (handler.ExtractResumeProfile, an experience atom's Skills/Stack, a
-// profile's claimed skills) sets it.
-func WithResumeAcronyms() Option {
-	return func(o *options) { o.resumeAcronyms = true }
-}
-
-// WithAcronymCategory enables the category-scoped acronym tier
-// (categoryScopedAcronyms, e.g. RAG) for a Parse call, resolving an acronym
-// only when category is on that acronym's own allow-list. The job ingest path
-// (internal/job/jobderive) passes the job's already-resolved category; every other
-// caller omits it, so the tier stays off by default.
-func WithAcronymCategory(category string) Option {
-	return func(o *options) { o.acronymCategory = category }
-}
-
-// WithSkillList tells a Parse call that the text is a list of skill names — a CV's
-// Skills section, an aggregator's structured skill tags — rather than prose. It turns
-// off the proper-noun capital rule (properNounWords): a list carries no English verb
-// for "react" to be, so a lowercase "react, typescript" names the framework. The
-// corroboration rule still applies.
-func WithSkillList() Option {
-	return func(o *options) { o.skillList = true }
 }
 
 // dddAreaCodeRE matches "DDD" written as a Brazilian telephone area code ("DDD 11", "DDD (21)"),
@@ -425,11 +386,17 @@ func Parse(text string, opts ...Option) []string {
 		}
 	}
 
-	norm := companyLineRE.ReplaceAllString(normalize(maskIndustrialAPI(text)), " ")
+	norm := normalize(maskIndustrialAPI(text))
+	if !o.resumeAcronyms {
+		norm = companyLineRE.ReplaceAllString(norm, " ")
+	}
 	if o.jobTitle != "" {
 		tagLanguageWorkTitle(o.jobTitle, standalone)
 	}
 	for _, m := range phraseMatchers {
+		if m.kind && o.spellingsOnly {
+			continue
+		}
 		// A gated canonical (phraseGates): its excluded occurrences are erased, and the
 		// remaining match counts only when the call's category is allowed or the required
 		// context is present.

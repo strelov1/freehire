@@ -145,10 +145,10 @@ and its role's employer, title, dates and stack — `bankGate.evidenceOf`). It r
 
 - a **number** or a **capitalised name** that neither states (the first word of a sentence is
   skipped; a short all-capitalised string such as a company or role is checked whole). A spelling
-  the skill dictionary maps to a known technology passes. A finance term does not
-  (`skilltag.NamesKind`): the dictionary files "market risk" and "operational risk" under one skill,
-  and one does not prove the other. Chips (`skills…`, `….stack…`) are checked
-  whole, because they are often lowercase. Prose is NOT run through `skilltag.Parse`: it tags
+  the skill dictionary maps to a known technology passes. A finance term needs its own words
+  (`skilltag.WithSpellingsOnly`): the dictionary files "market risk" and "operational risk" under
+  one skill, and one does not prove the other. Chips (`skills…`, `….stack…`) are checked whole,
+  because they are often lowercase. Prose is NOT run through `skilltag.Parse`: it tags
   concepts ("analytics", "automation") a faithful rephrasing introduces, and refused those;
 - a claim under `experience[i]` whose evidence was banked under a **different employer**, or that
   **names another role's employer**;

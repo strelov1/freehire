@@ -127,13 +127,14 @@ func TestParse_FinanceBoilerplateIsNoSkill(t *testing.T) {
 }
 
 // A bank's sentence about itself puts no skill on its developers' postings, and hides none that the
-// posting asks for elsewhere.
+// posting asks for elsewhere. On a CV the same words are the person's own.
 func TestParse_CompanyLinesNameNoSkill(t *testing.T) {
 	lines := []string{
 		"A broad range of products, including personal and commercial banking, wealth management and private banking,\ncorporate and investment banking, and capital markets.",
 		"Today we are a leader in investment banking, consumer and small business banking, commercial banking and asset management.",
 		"Founded in 1869, we are a leading global investment banking, securities and investment management firm.",
 		"Four business divisions: Wealth Management, Investment Management, Wholesale (Global Markets and Investment Banking), and Banking.",
+		"World-class capabilities in financial control, operations, risk management and legal support.",
 		"Our strategy combines cross-border capabilities and leading wealth management expertise.",
 		"DBS Consumer Banking Group is in a\u00a0unique position to help our customers.",
 		"Marsh is a global leader in risk, reinsurance and capital, people and investments.",
@@ -146,10 +147,33 @@ func TestParse_CompanyLinesNameNoSkill(t *testing.T) {
 		if got := Parse(line); len(got) != 0 {
 			t.Errorf("Parse(%q) = %v, want nothing", line, got)
 		}
+		if got := Parse(line, WithResumeAcronyms()); len(got) == 0 {
+			t.Errorf("Parse(%q) on a CV = nothing, want its skill", line)
+		}
 	}
 	text := lines[0] + " You bring experience in investment banking."
 	if got := Parse(text); !slices.Equal(got, []string{"investment-banking"}) {
 		t.Errorf("Parse(%q) = %v, want investment-banking alone", text, got)
+	}
+	text = "Lead operations, risk management and legal support."
+	if got := Parse(text); !slices.Equal(got, []string{"risk-management"}) {
+		t.Errorf("Parse(%q) = %v, want risk-management", text, got)
+	}
+}
+
+// Two kinds of a craft share a skill, and WithSpellingsOnly takes neither for the other.
+func TestWithSpellingsOnly_TellsKindsApart(t *testing.T) {
+	text := "Market risk, sanctions screening, Know Your Customer and k8s."
+	if got := Parse(text, WithSpellingsOnly()); !slices.Equal(got, []string{"kubernetes", "kyc"}) {
+		t.Errorf("Parse(%q) = %v, want kubernetes and kyc", text, got)
+	}
+	for _, term := range []string{"Operational risk", "operational-risk", "Operational risk 2024", "Customer due diligence"} {
+		if got := Canonicalize([]string{term}, WithSpellingsOnly()); got != nil {
+			t.Errorf("Canonicalize(%q) = %v, want nothing", term, got)
+		}
+		if got := Canonicalize([]string{term}); len(got) != 1 {
+			t.Errorf("Canonicalize(%q) = %v without the option, want its skill", term, got)
+		}
 	}
 }
 

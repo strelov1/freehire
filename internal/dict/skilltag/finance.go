@@ -238,6 +238,8 @@ var financePhraseAliases = []phraseAlias{
 	{"leading digital transformation", "digital-transformation"},
 }
 
+// financeTerms is what WithSpellingsOnly leaves out: a finance phrase names one kind of its
+// canonical's craft.
 var financeTerms = func() map[string]bool {
 	out := make(map[string]bool, len(financePhraseAliases))
 	for _, p := range financePhraseAliases {
@@ -246,16 +248,12 @@ var financeTerms = func() map[string]bool {
 	return out
 }()
 
-// NamesKind reports a term that names one kind of a wider craft: "operational risk" is filed under
-// risk-management beside "market risk". Both find the same jobs, but on a CV one does not prove the
-// other.
-func NamesKind(term string) bool { return financeTerms[collapseSeparators(normalize(term))] }
-
 // companyLines are fixed sentences that name a finance skill and say nothing about the job: what the
 // employer is, a duty of everyone who works there, a notice to applicants. Parse reads a posting
 // without them, or every posting of a bank would carry the bank's whole trade, a developer's
 // included. In 19,000 postings of the 320 biggest finance, insurance and consulting employers
-// (2026-12-26) these sentences gave 15% of all finance tags.
+// (2026-12-26) these sentences gave 15% of all finance tags. A CV is read whole
+// (WithResumeAcronyms): there the same words are the person's own.
 //
 // Each line is a pattern over the normalized text in which a space stands for any run of separators.
 var companyLines = []string{
@@ -265,7 +263,7 @@ var companyLines = []string{
 	`investment banking, securities and investment management firm`,                                                     // Goldman Sachs
 	`investment banking, securities, investment management and wealth management services`,                              // Morgan Stanley
 	`wealth management, investment management, wholesale \(global markets and investment banking\)`,                     // Nomura
-	`operations, risk management and legal support`,                                                                     // Nomura
+	`financial control, operations, risk management and legal support`,                                                  // Nomura
 	`corporate and institutional banking, investment solutions and retail banking`,                                      // BNP Paribas
 	`personal, corporate and investment banking services`,                                                               // SMBC
 	`cross-border capabilities and leading wealth management expertise`,                                                 // Standard Chartered

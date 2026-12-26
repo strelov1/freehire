@@ -70,7 +70,7 @@ func factsOf(text string) facts {
 	for _, n := range numbersIn(text) {
 		f.numbers[n] = true
 	}
-	for _, s := range skilltag.Parse(text, skilltag.WithResumeAcronyms()) {
+	for _, s := range skilltag.Parse(text, skilltag.WithResumeAcronyms(), skilltag.WithSpellingsOnly()) {
 		f.skills[s] = true
 	}
 	return f
@@ -222,13 +222,10 @@ func (g grounds) allWords(s string) bool {
 }
 
 // technology reports whether term is a spelling of a technology some source names. One kind of a
-// craft is no spelling of another ("operational risk" of "market risk"), so only its own words
-// prove it.
+// craft is no spelling of another ("operational risk" of "market risk"), so both sides are read
+// with the spellings alone (WithSpellingsOnly) and only its own words prove a kind.
 func (g grounds) technology(term string) bool {
-	if skilltag.NamesKind(term) {
-		return false
-	}
-	canon := skilltag.Canonicalize([]string{term}, skilltag.WithResumeAcronyms())
+	canon := skilltag.Canonicalize([]string{term}, skilltag.WithResumeAcronyms(), skilltag.WithSpellingsOnly())
 	return len(canon) == 1 && g.has(func(f facts) bool { return f.skills[canon[0]] })
 }
 
