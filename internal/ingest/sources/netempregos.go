@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/regexp"
@@ -133,65 +133,15 @@ func (s netempregos) FetchNewGated(ctx context.Context, _ CompanyEntry, seen fun
 	if err != nil {
 		return nil, err
 	}
-	var covered map[string]bool
-	if gate.Covered != nil {
-		var companies []string
-		for _, p := range postings {
-			if p.company != "" {
-				companies = append(companies, p.company)
-			}
-		}
-		covered = gate.Covered(companies)
-	}
-	var jobs []Job
-	var unseen []netempregosPosting
-	deferred := 0
-	for _, p := range postings {
-		base := netempregosBaseJob(p)
-		if seen(base.ExternalID) {
-			base.SeenRefresh = true
-			jobs = append(jobs, base)
-			continue
-		}
-		if strings.EqualFold(p.company, netempregosHidden) {
-			continue
-		}
-		if covered[p.company] {
-			jobs = append(jobs, base)
-			continue
-		}
-		if len(unseen) >= s.maxNewPerRun {
-			deferred++
-			continue
-		}
-		unseen = append(unseen, p)
-	}
-	var answered, outOfTime atomic.Int64
-	read := fetchDetails(unseen, netempregosDetailWorkers, func(p netempregosPosting) (Job, bool) {
-		if nearDeadline(ctx, s.deadlineMargin) {
-			outOfTime.Add(1)
-			return Job{}, false
-		}
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("netempregos: posting %d failed; deferring: %v", p.id, err)
-			return Job{}, false
-		}
-		answered.Add(1)
-		return job, ok
+	// A hidden employer's posting is dropped on the write, so its page is not bought.
+	postings = slices.DeleteFunc(postings, func(p netempregosPosting) bool {
+		return strings.EqualFold(p.company, netempregosHidden) && !seen(netempregosBaseJob(p).ExternalID)
 	})
-	// A crawl that read no page at all is broken, not quiet. "Answered" counts a posting the
-	// site reported gone; postings left for want of time are not failures.
-	if int64(len(unseen)) > outOfTime.Load() && answered.Load() == 0 {
-		return nil, fmt.Errorf("netempregos: requested %d posting pages and none answered", int64(len(unseen))-outOfTime.Load())
-	}
-	if n := outOfTime.Load(); n > 0 {
-		log.Printf("netempregos: %d new postings left unread as the run neared its deadline, deferred to later runs", n)
-	}
-	if deferred > 0 {
-		log.Printf("netempregos: %d new postings past this run's bound of %d, deferred to later runs", deferred, s.maxNewPerRun)
-	}
-	return append(jobs, read...), nil
+	return hydrateNew(ctx, hydration{Provider: "netempregos", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: s.maxNewPerRun, Workers: netempregosDetailWorkers, Deadline: s.deadlineMargin}, postings, seen, gate, nil,
+		netempregosBaseJob,
+		func(p netempregosPosting) any { return p.id },
+		s.detail)
 }
 
 // netempregosBaseJob is the body-less Job a posting's feed entries spell.

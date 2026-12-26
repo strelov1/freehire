@@ -3,10 +3,8 @@ package sources
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/url"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/strelov1/freehire/internal/platform/json"
@@ -89,26 +87,11 @@ func (s dribbble) FetchNew(ctx context.Context, _ CompanyEntry, seen func(extern
 	if err != nil {
 		return nil, err
 	}
-	var attempted, answered atomic.Int64
-	jobs := fetchDetails(postings, dribbbleDetailWorkers, func(p dribbblePosting) (Job, bool) {
-		if seen(p.id) {
-			return Job{ExternalID: p.id, URL: p.url, SeenRefresh: true}, true
-		}
-		attempted.Add(1)
-		job, ok, err := s.detail(ctx, p)
-		if err != nil {
-			log.Printf("dribbble: posting %s failed; deferring: %v", p.id, err)
-			return unreadableDetail(p.id, p.url, ""), true
-		}
-		answered.Add(1)
-		return job, ok
-	})
-	// Postings were due a page and none answered: the pages changed shape or are walled, which
-	// a list-only success would report as a healthy crawl.
-	if attempted.Load() > 0 && answered.Load() == 0 {
-		return nil, fmt.Errorf("dribbble: requested %d posting pages and none answered", attempted.Load())
-	}
-	return jobs, nil
+	return hydrateNew(ctx, hydration{Provider: "dribbble", Noun: "posting", Plural: "postings", Unit: "posting pages",
+		MaxNewPerRun: len(postings), Workers: dribbbleDetailWorkers, MarkUnreadable: true}, postings, seen, DetailGate{}, nil,
+		func(p dribbblePosting) Job { return Job{ExternalID: p.id, URL: p.url} },
+		func(p dribbblePosting) any { return p.id },
+		s.detail)
 }
 
 // list walks the listing until a page adds no posting. A posting whose slug ends in -CLOSED is
