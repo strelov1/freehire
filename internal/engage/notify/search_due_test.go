@@ -3,12 +3,17 @@ package notify
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/json"
 	"github.com/strelov1/freehire/internal/search/search"
 )
 
@@ -90,44 +95,136 @@ func TestMatch_SkipsAQuerySearchedThisInterval(t *testing.T) {
 }
 
 // A query searched after a gap pages back to its previous search, so an hour that
-// matched more than one page loses nothing — and stops there.
+// matched more than one page loses nothing. It stops there, or at the bound, and records
+// nothing its last page holds beyond that point.
 func TestMatch_PagesBackToThePreviousSearch(t *testing.T) {
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
-	lastSearched := now.Add(-time.Hour)
-	store := &fakeStore{active: []db.ListActiveSubscriptionsRow{
-		{ID: 1, UserID: 1, Channel: ChannelEmail, Query: "skills=go", StartAt: ts(now.Add(-48 * time.Hour)),
-			DigestFrequency: FrequencyInterval, DigestIntervalHours: 1,
-			LastDigestSentAt: ts(lastSearched), LastSearchedAt: ts(lastSearched)},
-	}}
-	page := func(first int64, oldest time.Time) search.SearchResult {
-		hits := []search.JobDocument{hit(first, now), hit(first+1, oldest)}
-		return search.SearchResult{Hits: hits}
+	type page struct{ offset, limit int }
+	cases := []struct {
+		name     string
+		every    time.Duration // between two of the 12,000 postings
+		want     []page
+		recorded int
+	}{
+		// The hour since the last search and the hour of matchLag before it hold 2,401 postings.
+		{"previous search", 3 * time.Second, []page{{0, 200}, {200, 1000}, {1200, 1000}, {2200, 1000}}, 2401},
+		{"bound", 100 * time.Millisecond, []page{
+			{0, 200}, {200, 1000}, {1200, 1000}, {2200, 1000}, {3200, 1000}, {4200, 1000},
+			{5200, 1000}, {6200, 1000}, {7200, 1000}, {8200, 1000}, {9200, 800},
+		}, maxMatchHits},
 	}
-	searcher := &fakeSearcher{results: []search.SearchResult{
-		page(1, now.Add(-30*time.Minute)),          // newer than the last search
-		page(3, lastSearched.Add(-30*time.Minute)), // still within matchLag of it
-		page(5, lastSearched.Add(-2*time.Hour)),    // past it: the last page read
-		page(7, lastSearched.Add(-3*time.Hour)),    // never read
-	}}
-	cfg := DefaultConfig()
-	cfg.MatchLimit = 2
-	r := New(store, searcher, &fakeNotifier{}, cfg)
-	r.now = func() time.Time { return now }
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{active: []db.ListActiveSubscriptionsRow{
+				{ID: 1, UserID: 1, Channel: ChannelEmail, Query: "skills=go", StartAt: ts(now.Add(-48 * time.Hour)),
+					DigestFrequency: FrequencyInterval, DigestIntervalHours: 1,
+					LastDigestSentAt: ts(now.Add(-time.Hour)), LastSearchedAt: ts(now.Add(-time.Hour))},
+			}}
+			searcher := &indexSearcher{}
+			for i := range 12_000 {
+				searcher.hits = append(searcher.hits, hit(int64(i+1), now.Add(-time.Duration(i)*tc.every)))
+			}
+			r := New(store, searcher, &fakeNotifier{}, DefaultConfig())
+			r.now = func() time.Time { return now }
 
-	stats, err := r.Run(context.Background())
+			stats, err := r.Run(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []page
+			for _, c := range searcher.calls {
+				got = append(got, page{c.Offset, c.Limit})
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("pages read = %v, want %v", got, tc.want)
+			}
+			if len(store.recorded) != tc.recorded || stats.Matched != tc.recorded || stats.Searches != len(got) {
+				t.Errorf("recorded=%d matched=%d searches=%d, want %d hits recorded in %d searches",
+					len(store.recorded), stats.Matched, stats.Searches, tc.recorded, len(got))
+			}
+		})
+	}
+}
+
+// oneSecondQueries is n due subscriptions with a query each, and an index that answers
+// every one with two hits after a second.
+func oneSecondQueries(n int) (*fakeStore, *indexSearcher) {
+	now := time.Now()
+	store := &fakeStore{}
+	for i := range n {
+		id := int64(i + 1)
+		store.active = append(store.active, db.ListActiveSubscriptionsRow{
+			ID: id, UserID: id, Channel: ChannelEmail, Query: fmt.Sprintf("q=go%d", id), StartAt: ts(now.Add(-time.Hour))})
+	}
+	return store, &indexSearcher{hits: []search.JobDocument{hit(1, now), hit(2, now)}, took: time.Second}
+}
+
+// Queries are searched side by side; the counts and the stamps still add up.
+func TestMatch_SearchesSeveralQueriesAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const queries = 5 * matchWorkers
+		store, searcher := oneSecondQueries(queries)
+		start := time.Now()
+
+		stats, err := New(store, searcher, &fakeNotifier{}, DefaultConfig()).Run(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if took := time.Since(start); took != 5*time.Second {
+			t.Errorf("%d one-second searches took %s, want 5s with %d at once", queries, took, matchWorkers)
+		}
+		if stats.Searches != queries || stats.Matched != 2*queries || len(store.recorded) != 2*queries {
+			t.Errorf("searches=%d matched=%d recorded=%d, want %d, %d and %d",
+				stats.Searches, stats.Matched, len(store.recorded), queries, 2*queries, 2*queries)
+		}
+		if len(store.searched) != 1 || len(store.searched[0].Ids) != queries {
+			t.Errorf("stamped = %+v, want all %d subscriptions at once", store.searched, queries)
+		}
+	})
+}
+
+// A stopped pass stamps the searches it finished and starts no more: the next pass runs the rest.
+func TestMatch_AStoppedPassStampsWhatItFinished(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store, searcher := oneSecondQueries(5 * matchWorkers)
+		ctx, stop := context.WithTimeout(t.Context(), 2500*time.Millisecond)
+		defer stop()
+
+		stats, err := New(store, searcher, &fakeNotifier{}, DefaultConfig()).Run(ctx)
+		if err != nil || stats.FailedQueries != 0 {
+			t.Fatalf("err=%v failed=%d, want a stop and not a failure", err, stats.FailedQueries)
+		}
+		if len(store.searched) != 1 || len(store.searched[0].Ids) != 2*matchWorkers {
+			t.Errorf("stamped = %+v, want the %d subscriptions searched in the first two seconds", store.searched, 2*matchWorkers)
+		}
+		if len(searcher.calls) != 3*matchWorkers {
+			t.Errorf("searches = %d, want %d: none may start after the stop", len(searcher.calls), 3*matchWorkers)
+		}
+	})
+}
+
+// The index leaves out a field it does not know without an error, so a wrong name here
+// would read as a posting without a date and record nothing.
+func TestMatchAttributesNameTheFieldsMatchingReads(t *testing.T) {
+	raw, err := json.Marshal(hitWithSkills(7, time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC), "go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(searcher.calls) != 3 || stats.Searches != 3 {
-		t.Fatalf("search calls=%d searches=%d, want 3", len(searcher.calls), stats.Searches)
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
 	}
-	for i, c := range searcher.calls {
-		if c.Offset != i*2 {
-			t.Errorf("call %d offset=%d, want %d", i, c.Offset, i*2)
-		}
+	maps.DeleteFunc(fields, func(name string, _ json.RawMessage) bool { return !slices.Contains(matchAttributes, name) })
+	raw, err = json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(store.recorded) != 6 {
-		t.Errorf("recorded=%d, want 6 (every hit on the three pages read)", len(store.recorded))
+	var got search.JobDocument
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if _, dated := hitCreatedAt(got); got.ID != 7 || !dated || !slices.Equal(got.Skills, []string{"go"}) {
+		t.Errorf("a hit with only %v carries id=%d created_at=%v skills=%v", matchAttributes, got.ID, got.CreatedAt, got.Skills)
 	}
 }
 
