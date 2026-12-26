@@ -4,6 +4,7 @@
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import { track } from '#lib/analytics.js';
+  import { sessionStore } from '#lib/browserStorage.js';
   import { claimCheckoutPurchase } from '#lib/purchaseTracking.js';
   import { api } from '#lib/api.js';
   import { currentUser, isAuthenticated } from '#lib/auth.svelte.js';
@@ -76,7 +77,8 @@
       try {
         const attempts = await api.billingAttempts();
         if (!live) return;
-        const purchase = claimCheckoutPurchase(accountId, attempts, sessionStorage);
+        const store = sessionStore();
+        const purchase = store && claimCheckoutPurchase(accountId, attempts, store);
         if (purchase) {
           track('subscribe', purchase);
           const url = new URL(page.url.href);

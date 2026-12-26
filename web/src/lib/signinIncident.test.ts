@@ -3,19 +3,18 @@ import { markSigninIncident, takeSigninIncident } from './signinIncident';
 
 function stubTab() {
   const values = new Map<string, string>();
-  vi.stubGlobal('window', {
-    crypto: { randomUUID: () => crypto.randomUUID() },
-    sessionStorage: {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
-      removeItem: (key: string) => values.delete(key),
-    },
+  vi.stubGlobal('window', { crypto: { randomUUID: () => crypto.randomUUID() } });
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
   });
   return values;
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(globalThis, 'sessionStorage');
   vi.useRealTimers();
 });
 
@@ -44,8 +43,9 @@ describe('sign-in exception correlation', () => {
   });
 
   it('keeps recording optional when browser storage is blocked', () => {
-    vi.stubGlobal('window', {
-      get sessionStorage() {
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      get() {
         throw new DOMException('Storage blocked', 'SecurityError');
       },
     });

@@ -199,6 +199,27 @@ func TestExtractResumeProfile_GuestFillsNoProfile(t *testing.T) {
 	}
 }
 
+// Storing the CV starts the parse, which fills the profile, so a new user's profile is made first.
+func TestExtractResumeProfile_MakesTheProfileBeforeStoringTheCV(t *testing.T) {
+	cv := &fakeResumeRepo{}
+	repo := &fakeProfileRepo{getFn: func() (userprofile.Profile, error) {
+		if cv.set {
+			t.Error("the CV was stored before the profile was made")
+		}
+		return userprofile.Profile{}, userprofile.ErrNotFound
+	}}
+	app, token := resumeAppWith(t, &resumeHandlers{
+		userProfile: userprofile.New(repo),
+		resume:      resume.New(newFakeResumeBlobs(), cv),
+	})
+
+	resp := postResumeJSON(t, app, `{"text":"Experienced with PostgreSQL."}`, token)
+	defer resp.Body.Close()
+	if repo.creates != 1 || !cv.set {
+		t.Errorf("profile creates = %d, CV stored = %v, want both", repo.creates, cv.set)
+	}
+}
+
 // A guest may not post an encoded body, for the reason RoastCV refuses one: Fiber
 // decompresses it with no ceiling, and no account stands behind the request.
 func TestExtractResumeProfile_RefusesAGuestsEncodedBody(t *testing.T) {

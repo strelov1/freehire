@@ -6,17 +6,9 @@
 // analytics identity (`identifyUser`), so "first" and "later" results are read per account there
 // rather than flagged here.
 
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
+import { localStore } from '../browserStorage';
 
-/** localStorage, or undefined where the browser blocks it (the result then cannot be
- *  deduplicated, so it is not counted). */
-function browserStore(): Store | undefined {
-  try {
-    return localStorage;
-  } catch {
-    return undefined;
-  }
-}
+type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 export interface OutcomeDeps {
   cvId: () => string;
@@ -24,7 +16,8 @@ export interface OutcomeDeps {
   slug: () => string | undefined;
   /** The CV document as last read from the server. */
   document: () => unknown;
-  /** Where "this CV already produced its result" is remembered; undefined disables the event. */
+  /** Where "this CV already produced its result" is remembered. Without one the result cannot be
+   *  deduplicated, so it is not counted. */
   store?: Store | undefined;
   emit: (event: string, props: Record<string, unknown>) => void;
 }
@@ -37,7 +30,7 @@ export class TailorOutcomes {
   #before: string | null = null;
   #edited = false;
   constructor(deps: OutcomeDeps) {
-    this.#d = { store: browserStore(), ...deps };
+    this.#d = { store: localStore(), ...deps };
   }
 
   /** The chat's turn-active signal: a turn beginning is where the baseline is taken. */

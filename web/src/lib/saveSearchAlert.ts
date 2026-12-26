@@ -7,6 +7,7 @@
 // full-page OAuth redirect (mirrors filterStorage.ts's guards).
 
 import { ApiError } from './api';
+import { localStore } from './browserStorage';
 import { filtersFromParams } from './facetModel';
 import { canonicalQuery } from './savedSearchQuery';
 import { FACETS, dynamicLabel } from './facets';
@@ -116,9 +117,8 @@ export const PENDING_ALERT_KEY = 'hire.pendingAlert';
 /** Record the query the user wanted to save, to survive a full-page OAuth redirect.
  *  Best-effort (private mode / SSR never throw). */
 export function setPendingAlert(query: string): void {
-  if (typeof localStorage === 'undefined') return;
   try {
-    localStorage.setItem(PENDING_ALERT_KEY, query);
+    localStore()?.setItem(PENDING_ALERT_KEY, query);
   } catch {
     // best-effort
   }
@@ -127,10 +127,11 @@ export function setPendingAlert(query: string): void {
 /** Read the pending query and clear it (consume exactly once), or null if none. An
  *  empty string is a valid ("all jobs") save and is returned as ''. */
 export function consumePendingAlert(): string | null {
-  if (typeof localStorage === 'undefined') return null;
+  const store = localStore();
+  if (!store) return null;
   try {
-    const v = localStorage.getItem(PENDING_ALERT_KEY);
-    if (v !== null) localStorage.removeItem(PENDING_ALERT_KEY);
+    const v = store.getItem(PENDING_ALERT_KEY);
+    if (v !== null) store.removeItem(PENDING_ALERT_KEY);
     return v;
   } catch {
     return null;

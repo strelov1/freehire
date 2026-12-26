@@ -151,7 +151,8 @@ markers and the default-off flag are specified in
   `location`) is unaffected and fills exactly as before.
 - **The sensitive-keyword gate (`sensitive.go`) runs before the model is ever called, and
   wins absolutely.** A question whose label matches — compensation, work authorization/visa
-  sponsorship, or an EEO/demographic category — is never drafted, regardless of how
+  sponsorship, citizenship and immigration standing ("Are you a US citizen?", "US person", a
+  green card, OPT), or an EEO/demographic category — is never drafted, regardless of how
   confident a draft would be; `draftable` checks it before `Drafter.Draft` is ever invoked.
   `sensitiveTerms` is a port of `freehire-apply`'s own `isSensitive` list, with one fix a
   live smoke check found: the ported `"work authoriz"` is fixed-order and never matches
