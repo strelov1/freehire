@@ -10,8 +10,8 @@ Part of [AGENT-REFERENCE.md](AGENT-REFERENCE.md): sections moved out of it for s
   Provinces state the country and no city; `limburg` is in `regionNotCity` and states no
   country (Dutch, Belgian, and a German town). A province named after its capital
   (`provinceCapitals`) is the province when a town precedes it. `stripDutchProvince` cuts
-  eures' province code after the town ("Hengelo OV"), a code shared with a US state or ISO
-  country (NH, NB, UT, FR…) only when the town is Dutch. Also: "1012 AB" postcodes,
+  eures' province code after the town ("Hengelo OV"), a code shared with a US state, ISO
+  country or Swiss canton (NH, NB, UT, FR, ZH…) only when the town is Dutch. Also: "1012 AB" postcodes,
   "regio X", "X en omgeving", and Recruitee's translated remote label ("Werken op afstand")
   as a remote marker, whole line only.
 - **Polish** (`location_pl.go`, Polish block of `foreignSubdivisionNames`; measured
